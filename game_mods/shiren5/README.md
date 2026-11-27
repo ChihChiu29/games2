@@ -26,6 +26,7 @@ Patches for the Chinese fan-translated Nintendo DS ROM of *Shiren the Wanderer 5
    - Patched `0x0201E806` (`ldrb r0, [r5]` → `b #0x201e822`) to remove scene and "already seen" restrictions so it works in all conversations, and `0x0201E84C` (`0x0400` X-only → `0x0700` R | L | X) so holding **L**, **R**, or **X** rapidly skips through any dialogue while still stopping cleanly at Yes/No choices.
    - Reduced all four `WaitFrames(30)` (`0x1e` = 0.5 s) delays between skipped text boxes (`0x02067C4E`, `0x02067DF4`, `0x0206805E`, `0x0206846E`) down to **1 frame** (`0x01`) for near-instant conversation skipping.
    - Hooked `WaitFrames` (`0x02009A5A` → `0x020D88B0`) so holding **L** or **R** outside dungeons (`scene_id != 2 && scene_id != 3`) collapses cutscene, opening, and animation sleep timers to **1 frame** without interfering with dungeon L/R controls.
+   - Patched `OV9[12]` (`0x0214F2FE` → `0x020D88E8`, `0x0214F316` → `nop`) so pressing **Start**, **X**, **A**, or tapping the screen during the opening anime immediately jumps straight to the "Press Start" title screen (even on first boot).
 
 ## Building
 
@@ -45,6 +46,7 @@ python3 patch_shiren5.py shiren5.nds release/shiren5_custom.nds --bag-size 48 --
 
 ## Changelog
 
+- **1.5** — Pressing **Start**, **X**, **A**, or tapping the screen during the opening anime now immediately jumps to the "Press Start" screen (`OV9[12]` `0x0214F2FE` / `0x0214F316`).
 - **1.4** — Hooked `WaitFrames` so holding **L** or **R** outside dungeons also skips opening/cutscene animation pauses.
 - **1.3** — Reduced L/R/X dialogue skip delay between text boxes from 30 frames (0.5 s) to 1 frame.
 - **1.2** — Added hold **L / R / X** to skip/fast-forward any conversation (stops cleanly at choices).

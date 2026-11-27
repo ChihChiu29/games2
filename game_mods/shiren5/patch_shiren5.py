@@ -239,6 +239,22 @@ def build_waitframes_skip_helper() -> bytes:
     )
 
 
+def build_opening_skip_key_helper() -> bytes:
+    """
+    Thumb-1 helper at RAM 0x020D88E8 called from OV9[12] 0x0214F2FE.
+    Tests r1 (buttons_triggered) against 0x0409 (X | START | A) so pressing
+    Start, X, or A skips the opening anime immediately.
+    """
+    return struct.pack(
+        "<5H",
+        0x2004,  # movs r0, #4
+        0x0200,  # lsls r0, r0, #8  -> 0x0400 (X)
+        0x3009,  # adds r0, #9      -> 0x0409 (X | START | A)
+        0x4208,  # tst  r0, r1
+        0x4770,  # bx   lr
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Patch Shiren 5 NDS (melonDS boot fix + No Night + 3x Gold + Expanded Backpack)"
@@ -508,6 +524,53 @@ def main():
             b"\x05\x1c\x00\x24",  # adds r5, r0, #0; movs r4, #0
             encode_thumb_bl(0x02009A5A, wf_helper_ram),
             "Hook WaitFrames (0x02009A5A) for L/R opening/cutscene skip",
+        )
+
+        # Allow skipping the opening anime immediately with Start, X, A, or Touch (OV9[12])
+        op_helper_ram = 0x020D88E8
+        op_helper = build_opening_skip_key_helper()
+        patch_bytes(
+            rom,
+            ram_to_file(op_helper_ram, arm9_off, arm9_ram),
+            b"\x00" * len(op_helper),
+            op_helper,
+            f"Install OpeningSkip (Start|X|A) helper at {op_helper_ram:#x}",
+        )
+        ov12_ent_off = ov9_off + 12 * 32
+        ov_id, ov_ram, ov_ram_size, ov_bss, ov_si_s, ov_si_e, ov_file_id, ov_flags = struct.unpack_from(
+            "<IIIIIIII", rom, ov12_ent_off
+        )
+        f_start, f_end = struct.unpack_from("<II", rom, fat_off + ov_file_id * 8)
+        ov12_raw = bytes(rom[f_start:f_end])
+        ov12 = blz_decompress(ov12_raw) if (ov_flags & 0x01000000) else bytearray(ov12_raw)
+        assert len(ov12) == ov_ram_size, f"OV9[12] decompressed len {len(ov12)} != {ov_ram_size}"
+
+        patch_bytes(
+            ov12,
+            0x0214F2FE - ov_ram,
+            b"\x09\x20\x08\x42",  # movs r0, #9; tst r0, r1
+            encode_thumb_bl(0x0214F2FE, op_helper_ram),
+            "Hook OV9[12] OpeningAnime skip keys -> Start | X | A",
+        )
+        patch_bytes(
+            ov12,
+            0x0214F316 - ov_ram,
+            b"\x02\xd0",  # beq #0x214f31e (skip blocked when r7 == 0)
+            b"\xc0\x46",  # nop (always allow skipping opening anime!)
+            "Patch OV9[12] OpeningAnime: always allow immediate skip",
+        )
+
+        new_ov12_start = (len(rom) + 0x1FF) & ~0x1FF
+        if new_ov12_start > len(rom):
+            rom.extend(b"\xFF" * (new_ov12_start - len(rom)))
+        rom.extend(ov12)
+        new_ov12_end = len(rom)
+        struct.pack_into("<II", rom, fat_off + ov_file_id * 8, new_ov12_start, new_ov12_end)
+        new_flags = ov_flags & ~0x01FFFFFF
+        struct.pack_into("<I", rom, ov12_ent_off + 28, new_flags)
+        print(
+            f"  [OK] Relocated uncompressed OV9[12] to file {new_ov12_start:#x}..{new_ov12_end:#x} "
+            f"({len(ov12)} B), flags {ov_flags:#x} -> {new_flags:#x}"
         )
 
     # 6. Update total used ROM size header field (0x80) and pad to 64 MiB (0x04000000)

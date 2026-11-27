@@ -384,7 +384,7 @@ MAIN MENU
 
 =======================================================================
 */
-#define	MAIN_ITEMS	5
+#define	MAIN_ITEMS	7
 
 
 void M_Main_Draw (void)
@@ -394,12 +394,14 @@ void M_Main_Draw (void)
 	int ystart;
 	int	xoffset;
 	int widest = -1;
-	int totalheight = 0;
+	int step = 28;
 	char litname[80];
 	char *names[] =
 	{
 		"m_main_game",
 		"m_main_multiplayer",
+		"m_main_botdm",
+		"m_main_zombie",
 		"m_main_options",
 		"m_main_video",
 		"m_main_quit",
@@ -412,29 +414,30 @@ void M_Main_Draw (void)
 
 		if ( w > widest )
 			widest = w;
-		totalheight += ( h + 12 );
 	}
 
-	ystart = ( viddef.height / 2 - 110 );
+	if ( viddef.height <= 240 )
+		step = 27;
+	ystart = ( viddef.height - ( ( MAIN_ITEMS - 1 ) * step + 32 ) ) / 2;
+	if ( ystart < 4 )
+		ystart = 4;
 	xoffset = ( viddef.width - widest + 70 ) / 2;
 
 	for ( i = 0; names[i] != NULL; i++ )
 	{
 		if ( i != m_main_cursor )
-			re.DrawPic( xoffset, ystart + i * 40 + 13, names[i] );
+			re.DrawPic( xoffset, ystart + i * step, names[i] );
 	}
 	strcpy( litname, names[m_main_cursor] );
 	strcat( litname, "_sel" );
-	re.DrawPic( xoffset, ystart + m_main_cursor * 40 + 13, litname );
+	re.DrawPic( xoffset, ystart + m_main_cursor * step, litname );
 
-	M_DrawCursor( xoffset - 25, ystart + m_main_cursor * 40 + 11, (int)(cls.realtime / 100)%NUM_CURSOR_FRAMES );
+	M_DrawCursor( xoffset - 25, ystart + m_main_cursor * step - 2, (int)(cls.realtime / 100)%NUM_CURSOR_FRAMES );
 
 	re.DrawGetPicSize( &w, &h, "m_main_plaque" );
 	re.DrawPic( xoffset - 30 - w, ystart, "m_main_plaque" );
 
 	re.DrawPic( xoffset - 30 - w, ystart + h + 5, "m_main_logo" );
-
-	M_Print( ( viddef.width - 29 * 8 ) / 2, ystart + 215, "PRESS [R] BOT DM | [Z] ZOMBIE" );
 }
 
 
@@ -508,14 +511,22 @@ const char *M_Main_Key (int key)
 			break;
 
 		case 2:
-			M_Menu_Options_f ();
+			M_Menu_RandomDM_f ();
 			break;
 
 		case 3:
-			M_Menu_Video_f ();
+			M_Menu_Zombie_f ();
 			break;
 
 		case 4:
+			M_Menu_Options_f ();
+			break;
+
+		case 5:
+			M_Menu_Video_f ();
+			break;
+
+		case 6:
 			M_Menu_Quit_f ();
 			break;
 		}
@@ -715,14 +726,10 @@ static const char *rdm_official_maps[] = {
 	"q2dm1", "q2dm2", "q2dm3", "q2dm4",
 	"q2dm5", "q2dm6", "q2dm7", "q2dm8"
 };
-static const char *rdm_community_maps[] = {
-	"aeroq2", "ztn2dm1", "ztn2dm2", "ztn2dm3", "ztn2dm4",
-	"ztn2dm5", "q2rdm1", "monastery", "ptrip", "tltf"
-};
 static char rdm_last_map[32] = "";
 
 static const char *rdm_mappool_names[] = {
-	"all (18)", "official (8)", "community (10)", 0
+	"official (8)", 0
 };
 static const char *rdm_bots_names[] = {
 	"random (3-6)", "2", "3", "4", "5", "6", "8", 0
@@ -754,16 +761,8 @@ static void RandomDM_StartFunc( void *unused )
 	int frag_val  = rdm_fraglimit_values[s_rdm_fraglimit_list.curvalue];
 	unsigned int seed;
 
-	if (pool_mode == 0 || pool_mode == 1)
-	{
-		for (i = 0; i < 8; i++)
-			pool[count++] = rdm_official_maps[i];
-	}
-	if (pool_mode == 0 || pool_mode == 2)
-	{
-		for (i = 0; i < 10; i++)
-			pool[count++] = rdm_community_maps[i];
-	}
+	for (i = 0; i < 8; i++)
+		pool[count++] = rdm_official_maps[i];
 
 	seed = (unsigned int)time(NULL) ^ (unsigned int)cls.realtime ^ (unsigned int)rand();
 	srand(seed);
@@ -835,9 +834,7 @@ static void RandomDM_MenuInit( void )
 	s_rdm_mappool_list.generic.y        = y;
 	s_rdm_mappool_list.generic.name     = "map pool";
 	s_rdm_mappool_list.itemnames        = rdm_mappool_names;
-	s_rdm_mappool_list.curvalue         = (int)Cvar_VariableValue("myq2_mappool");
-	if (s_rdm_mappool_list.curvalue < 0 || s_rdm_mappool_list.curvalue > 2)
-		s_rdm_mappool_list.curvalue = 0;
+	s_rdm_mappool_list.curvalue         = 0;
 	y += 12;
 
 	s_rdm_bots_list.generic.type        = MTYPE_SPINCONTROL;
@@ -927,20 +924,29 @@ MYQ2 ZOMBIE SURVIVAL (ROGUELITE) MENU
 */
 static menuframework_s	s_zombie_menu;
 static menuaction_s		s_zm_start_action;
+static menulist_s		s_zm_pool_list;
 static menulist_s		s_zm_diff_list;
 static menulist_s		s_zm_rounds_list;
 static menulist_s		s_zm_hpregen_list;
 static menulist_s		s_zm_ammoregen_list;
 static menulist_s		s_zm_shuffle_list;
 
-/* 11 compact, tight-flowing DM arenas (2.0M - 3.7M area) ideal for Zombie AI */
-static const char *zm_compact_maps[] = {
-	"ptrip", "ztn2dm2", "ztn2dm1", "aeroq2", "q2rdm1",
-	"q2dm2", "ztn2dm5", "q2dm7", "q2dm3", "ztn2dm3", "ztn2dm4"
+/* Official id Software DM maps: 5 compact/medium + all 8 official */
+static const char *zm_compact_official[] = {
+	"q2dm1", "q2dm2", "q2dm3", "q2dm7", "q2dm8"
 };
-#define ZM_NUM_COMPACT_MAPS 11
+#define ZM_NUM_COMPACT_OFFICIAL 5
+
+static const char *zm_all_official[] = {
+	"q2dm1", "q2dm2", "q2dm3", "q2dm4",
+	"q2dm5", "q2dm6", "q2dm7", "q2dm8"
+};
+#define ZM_NUM_ALL_OFFICIAL 8
 static char zm_last_map[32] = "";
 
+static const char *zm_pool_names[] = {
+	"compact (5)", "all official (8)", 0
+};
 static const char *zm_diff_names[] = {
 	"normal", "hard", "nightmare", 0
 };
@@ -951,20 +957,30 @@ static const int zm_rounds_values[] = { 10, 5, 15, 0 };
 
 static void Zombie_StartFunc( void *unused )
 {
-	int pick;
+	const char *pool[ZM_NUM_ALL_OFFICIAL];
+	int count = 0;
+	int i, pick;
 	unsigned int seed;
+	int pool_val   = s_zm_pool_list.curvalue;
 	int diff_val   = s_zm_diff_list.curvalue;
 	int rounds_val = zm_rounds_values[s_zm_rounds_list.curvalue];
 	int hp_val     = s_zm_hpregen_list.curvalue;
 	int ammo_val   = s_zm_ammoregen_list.curvalue;
 	int shuf_val   = s_zm_shuffle_list.curvalue;
 
+	if (pool_val == 0)
+		for (i = 0; i < ZM_NUM_COMPACT_OFFICIAL; i++)
+			pool[count++] = zm_compact_official[i];
+	else
+		for (i = 0; i < ZM_NUM_ALL_OFFICIAL; i++)
+			pool[count++] = zm_all_official[i];
+
 	seed = (unsigned int)time(NULL) ^ (unsigned int)cls.realtime ^ (unsigned int)rand();
 	srand(seed);
-	pick = (int)(rand() % ZM_NUM_COMPACT_MAPS);
-	if (zm_last_map[0] && Q_stricmp(zm_compact_maps[pick], zm_last_map) == 0)
-		pick = (pick + 1) % ZM_NUM_COMPACT_MAPS;
-	Q_strncpyz(zm_last_map, zm_compact_maps[pick], sizeof(zm_last_map));
+	pick = (int)(rand() % count);
+	if (count > 1 && zm_last_map[0] && Q_stricmp(pool[pick], zm_last_map) == 0)
+		pick = (pick + 1) % count;
+	Q_strncpyz(zm_last_map, pool[pick], sizeof(zm_last_map));
 
 	M_ForceMenuOff();
 
@@ -976,6 +992,7 @@ static void Zombie_StartFunc( void *unused )
 	Cvar_SetValue("timelimit", 0);
 	Cvar_SetValue("myq2_random", 0);
 	Cvar_SetValue("myq2_zombie", 1);
+	Cvar_SetValue("myq2_zpool", pool_val);
 	Cvar_SetValue("myq2_zdiff", diff_val);
 	Cvar_SetValue("myq2_zrounds", rounds_val);
 	Cvar_SetValue("myq2_hpregen", hp_val);
@@ -983,7 +1000,7 @@ static void Zombie_StartFunc( void *unused )
 	Cvar_SetValue("myq2_shuffle", shuf_val);
 	Cvar_SetValue("myq2_mutator", 0);
 
-	Cbuf_AddText(va("killserver; set game ace; wait; map %s\n", zm_compact_maps[pick]));
+	Cbuf_AddText(va("killserver; set game ace; wait; map %s\n", pool[pick]));
 	cls.key_dest = key_game;
 }
 
@@ -1005,6 +1022,7 @@ static void Zombie_MenuInit( void )
 	int y = 0;
 	int cur_rounds, i;
 
+	Cvar_Get("myq2_zpool", "0", CVAR_ARCHIVE);
 	Cvar_Get("myq2_zdiff", "0", CVAR_ARCHIVE);
 	Cvar_Get("myq2_zrounds", "10", CVAR_ARCHIVE);
 	Cvar_Get("myq2_hpregen", "1", CVAR_ARCHIVE);
@@ -1020,7 +1038,17 @@ static void Zombie_MenuInit( void )
 	s_zm_start_action.generic.y        = y;
 	s_zm_start_action.generic.name     = " start zombie survival!";
 	s_zm_start_action.generic.callback = Zombie_StartFunc;
-	y += 22;
+	y += 20;
+
+	s_zm_pool_list.generic.type        = MTYPE_SPINCONTROL;
+	s_zm_pool_list.generic.x           = 0;
+	s_zm_pool_list.generic.y           = y;
+	s_zm_pool_list.generic.name        = "arena pool";
+	s_zm_pool_list.itemnames           = zm_pool_names;
+	s_zm_pool_list.curvalue            = (int)Cvar_VariableValue("myq2_zpool");
+	if (s_zm_pool_list.curvalue < 0 || s_zm_pool_list.curvalue > 1)
+		s_zm_pool_list.curvalue = 0;
+	y += 12;
 
 	s_zm_diff_list.generic.type        = MTYPE_SPINCONTROL;
 	s_zm_diff_list.generic.x           = 0;
@@ -1030,7 +1058,7 @@ static void Zombie_MenuInit( void )
 	s_zm_diff_list.curvalue            = (int)Cvar_VariableValue("myq2_zdiff");
 	if (s_zm_diff_list.curvalue < 0 || s_zm_diff_list.curvalue > 2)
 		s_zm_diff_list.curvalue = 0;
-	y += 14;
+	y += 12;
 
 	s_zm_rounds_list.generic.type      = MTYPE_SPINCONTROL;
 	s_zm_rounds_list.generic.x         = 0;
@@ -1042,7 +1070,7 @@ static void Zombie_MenuInit( void )
 	for (i = 0; i < 4; i++)
 		if (zm_rounds_values[i] == cur_rounds)
 			s_zm_rounds_list.curvalue = i;
-	y += 14;
+	y += 12;
 
 	s_zm_hpregen_list.generic.type     = MTYPE_SPINCONTROL;
 	s_zm_hpregen_list.generic.x        = 0;
@@ -1052,7 +1080,7 @@ static void Zombie_MenuInit( void )
 	s_zm_hpregen_list.curvalue         = (int)Cvar_VariableValue("myq2_hpregen");
 	if (s_zm_hpregen_list.curvalue < 0 || s_zm_hpregen_list.curvalue > 2)
 		s_zm_hpregen_list.curvalue = 1;
-	y += 14;
+	y += 12;
 
 	s_zm_ammoregen_list.generic.type   = MTYPE_SPINCONTROL;
 	s_zm_ammoregen_list.generic.x      = 0;
@@ -1062,7 +1090,7 @@ static void Zombie_MenuInit( void )
 	s_zm_ammoregen_list.curvalue       = (int)Cvar_VariableValue("myq2_ammoregen");
 	if (s_zm_ammoregen_list.curvalue < 0 || s_zm_ammoregen_list.curvalue > 2)
 		s_zm_ammoregen_list.curvalue = 1;
-	y += 14;
+	y += 12;
 
 	s_zm_shuffle_list.generic.type     = MTYPE_SPINCONTROL;
 	s_zm_shuffle_list.generic.x        = 0;
@@ -1072,6 +1100,7 @@ static void Zombie_MenuInit( void )
 	s_zm_shuffle_list.curvalue         = Cvar_VariableValue("myq2_shuffle") ? 1 : 0;
 
 	Menu_AddItem( &s_zombie_menu, &s_zm_start_action );
+	Menu_AddItem( &s_zombie_menu, &s_zm_pool_list );
 	Menu_AddItem( &s_zombie_menu, &s_zm_diff_list );
 	Menu_AddItem( &s_zombie_menu, &s_zm_rounds_list );
 	Menu_AddItem( &s_zombie_menu, &s_zm_hpregen_list );

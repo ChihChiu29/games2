@@ -5,7 +5,7 @@
 # 2. Compiles classic baseq2/gamex86.dxe (Classic SP/DM + slow HP/ammo regen)
 # 3. Compiles ace/gamex86.dxe (ACE Bot + Random DM + item shuffle + mutators + regen)
 # 4. Packs community DM maps into baseq2/pak3.pak
-# 5. Packages release/myq2_<VERSION>_dospure.zip with DOSBOX.BAT auto-launcher
+# 5. Packages release/quake2dospure_<VERSION>.zip with DOSBOX.BAT auto-launcher
 
 set -euo pipefail
 
@@ -13,11 +13,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="${1:-$(tr -d '[:space:]' < "${SCRIPT_DIR}/VERSION")}"
 Q2SRC="${SCRIPT_DIR}/src/q2dos"
 PAKS_DIR="${SCRIPT_DIR}/original_paks"
-MAPS_DIR="${SCRIPT_DIR}/community_maps"
 REL_DIR="${SCRIPT_DIR}/release"
 BUILD_TMP="${SCRIPT_DIR}/build_tmp"
 STAGE_DIR="${BUILD_TMP}/pkg"
-OUT_ZIP="${REL_DIR}/myq2_${VERSION}_dospure.zip"
+OUT_ZIP="${REL_DIR}/quake2dospure_${VERSION}.zip"
 
 DJGPP_DIR="/home/chih/Workspace/git/games2/NH5/NetHack/lib/djgpp"
 CWSDPMI_EXE="${DJGPP_DIR}/cwsdpmi/bin/CWSDPMI.EXE"
@@ -75,22 +74,127 @@ if [ -f "${PAKS_DIR}/pak2.pak" ]; then
     cp -f "${PAKS_DIR}/pak2.pak" "${STAGE_DIR}/baseq2/pak2.pak"
 fi
 
-# Pack community DM maps into baseq2/pak3.pak
-python3 - "${MAPS_DIR}" "${STAGE_DIR}/baseq2/pak3.pak" <<'PYEOF'
-import glob, os, struct, sys
+# Pack native Main Menu PCX buttons into baseq2/pak3.pak
+python3 - "${PAKS_DIR}/pak0.pak" "${STAGE_DIR}/baseq2/pak3.pak" <<'PYEOF'
+import io, os, struct, sys
+from PIL import Image, ImageDraw, ImageFont
 
-maps_dir, out_pak = sys.argv[1], sys.argv[2]
-bsps = sorted(glob.glob(os.path.join(maps_dir, "*.bsp")))
+pak0_path, out_pak = sys.argv[1], sys.argv[2]
+
+# Extract exact Quake II 256-color palette and m_main_options pill plaque template from pak0.pak
+with open(pak0_path, "rb") as f:
+    ident, dirofs, dirlen = struct.unpack("<4sII", f.read(12))
+    f.seek(dirofs)
+    entries_pak0 = {
+        name.split(b"\0", 1)[0]: (ofs, length)
+        for name, ofs, length in (struct.unpack("<56sII", f.read(64)) for _ in range(dirlen // 64))
+    }
+    ofs, length = entries_pak0[b"pics/m_main_options.pcx"]
+    f.seek(ofs)
+    tpl_unlit = Image.open(io.BytesIO(f.read(length)))
+    tpl_unlit.load()
+    pal = tpl_unlit.getpalette()
+
+    ofs, length = entries_pak0[b"pics/m_main_options_sel.pcx"]
+    f.seek(ofs)
+    tpl_sel = Image.open(io.BytesIO(f.read(length)))
+    tpl_sel.load()
+
+assert pal is not None, "Could not read Quake II palette from pak0.pak"
+
+def nearest_idx(r, g, b):
+    best_i, best_d = 0, 10**9
+    for i in range(255):  # reserve 255 for transparency!
+        dr = r - pal[i*3]
+        dg = g - pal[i*3+1]
+        db = b - pal[i*3+2]
+        d = dr*dr + dg*dg + db*db
+        if d < best_d:
+            best_d, best_i = d, i
+    return best_i
+
+def make_q2_button_pcx(label, selected):
+    # Clone the authentic 150x32 rounded pill plaque (with bolt hole & rim bevel) from m_main_options
+    img = (tpl_sel if selected else tpl_unlit).copy()
+    w, h = img.size
+    px = img.load()
+
+    # Sample the exact vertical brushed-steel texture from the clean column x=17 (between bolt & text)
+    # so erasing the old text leaves ZERO seam!
+    col_sample = [px[17, y] for y in range(h)]
+    for y in range(4, h - 4):
+        fill_c = col_sample[y] if col_sample[y] != 255 else nearest_idx(47, 43, 43)
+        for x in range(18, w - 9):
+            if px[x, y] != 255:
+                px[x, y] = fill_c
+
+    # Load bold serif font matching Quake II's engraved serif Main Menu typography
+    font = None
+    for fp in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ):
+        if os.path.exists(fp):
+            font = ImageFont.truetype(fp, 21)
+            break
+    if font is None:
+        font = ImageFont.load_default()
+
+    mask = Image.new("L", (w, h), 0)
+    mdraw = ImageDraw.Draw(mask)
+    bbox = mdraw.textbbox((0, 0), label, font=font)
+    th = bbox[3] - bbox[1]
+    # Left-align at x=20 to match GAME / MULTIPLAYER / OPTIONS / VIDEO / QUIT exactly!
+    tx = 20 - bbox[0]
+    ty = (h - th) // 2 - bbox[1] - 1
+    mdraw.text((tx, ty), label, fill=255, font=font)
+    mpx = mask.load()
+
+    # Match Quake II's exact engraved charcoal-steel palette (subtle silver catchlight, dark recess)
+    c_dark = nearest_idx(15, 13, 13)
+    c_mid  = nearest_idx(45, 42, 42)
+    c_hi   = nearest_idx(145, 145, 140) if selected else nearest_idx(102, 98, 96)
+    c_hi2  = nearest_idx(195, 195, 190) if selected else nearest_idx(118, 114, 112)
+
+    # Subtle bottom-right drop shadow + top-left catchlight bevel
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if mpx[x, y] > 120:
+                if mpx[x + 1, y + 1] <= 120 and px[x + 1, y + 1] != 255:
+                    px[x + 1, y + 1] = c_dark
+                if mpx[x - 1, y - 1] <= 120 and px[x - 1, y - 1] != 255:
+                    px[x - 1, y - 1] = c_hi
+
+    # Engraved metallic interior fill
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if mpx[x, y] > 120:
+                if mpx[x, y - 1] <= 120:
+                    px[x, y] = c_hi2
+                elif mpx[x, y + 1] <= 120:
+                    px[x, y] = c_dark
+                else:
+                    px[x, y] = c_mid
+
+    buf = io.BytesIO()
+    img.save(buf, format="PCX")
+    return buf.getvalue()
+
+items = []
+# Add native Main Menu button PCXs
+items.append((b"pics/m_main_botdm.pcx",      make_q2_button_pcx("BOT DM", False)))
+items.append((b"pics/m_main_botdm_sel.pcx",  make_q2_button_pcx("BOT DM", True)))
+items.append((b"pics/m_main_zombie.pcx",     make_q2_button_pcx("ZOMBIE", False)))
+items.append((b"pics/m_main_zombie_sel.pcx", make_q2_button_pcx("ZOMBIE", True)))
+
 entries = []
 offset = 12
-
 with open(out_pak, "wb") as out:
     out.write(b"PACK\x00\x00\x00\x00\x00\x00\x00\x00")
-    for path in bsps:
-        name = f"maps/{os.path.basename(path)}".encode("ascii")
-        assert len(name) < 56, f"Map name too long: {name}"
-        with open(path, "rb") as f:
-            data = f.read()
+    for name, data in items:
+        assert len(name) < 56, f"Entry name too long: {name}"
         out.write(data)
         entries.append((name, offset, len(data)))
         offset += len(data)
@@ -101,7 +205,7 @@ with open(out_pak, "wb") as out:
     out.seek(0)
     out.write(struct.pack("<4sII", b"PACK", dirofs, dirlen))
 
-print(f"Packed {len(entries)} community DM maps into {out_pak}")
+print(f"Packed {len(entries)} entries (maps + menu PCXs) into {out_pak}")
 PYEOF
 
 # Game DXE modules
@@ -132,6 +236,8 @@ bind SPACE "+moveup"
 bind CTRL "+movedown"
 bind MOUSE1 "+attack"
 bind MOUSE2 "+moveup"
+bind MWHEELUP "weapnext"
+bind MWHEELDOWN "weapprev"
 bind q "weapprev"
 bind e "weapnext"
 bind r "menu_randomdm"
@@ -153,9 +259,9 @@ set fraglimit "20"
 echo "MyQ2 loaded! Press [R] on Main Menu (or Multiplayer -> Random Bot DM) to play!"
 CFGEOF
 
-# DOSBOX.BAT auto-launcher for DOSBox-Pure
-printf '@ECHO OFF\r\nQ2.EXE +exec autoexec.cfg\r\n' > "${STAGE_DIR}/DOSBOX.BAT"
-printf '@ECHO OFF\r\nQ2.EXE +exec autoexec.cfg\r\n' > "${STAGE_DIR}/MYQ2.BAT"
+# DOSBOX.BAT auto-launcher for DOSBox-Pure (no +args so d1 demo + Main Menu boot cleanly!)
+printf '@ECHO OFF\r\nQ2.EXE\r\nEXIT\r\n' > "${STAGE_DIR}/DOSBOX.BAT"
+printf '@ECHO OFF\r\nQ2.EXE\r\nEXIT\r\n' > "${STAGE_DIR}/MYQ2.BAT"
 
 rm -f "${OUT_ZIP}"
 (cd "${STAGE_DIR}" && zip -1 -r -q "${OUT_ZIP}" .)

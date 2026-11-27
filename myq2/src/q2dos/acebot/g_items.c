@@ -147,6 +147,8 @@ void DoRespawn (edict_t *ent)
 		}
 	}
 
+	MYQ2_OnItemRespawn (ent);
+
 	ent->svflags &= ~SVF_NOCLIENT;
 	ent->solid = SOLID_TRIGGER;
 	gi.linkentity (ent);
@@ -1090,6 +1092,11 @@ be on an entity that hasn't spawned yet.
 */
 void SpawnItem (edict_t *ent, gitem_t *item)
 {
+	if (MYQ2_ShouldThinItem (item))
+	{
+		G_FreeEdict (ent);
+		return;
+	}
 	item = MYQ2_MaybeShuffleItem (item);
 	PrecacheItem (item);
 

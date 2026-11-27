@@ -76,6 +76,8 @@ typedef struct {
 	edict_t *ent;
 	vec3_t   last_pos;
 	float    last_move_time;
+	float    spawn_time;
+	qboolean aggro_started;
 } zm_mon_track_t;
 
 static int      zm_state = ZM_STATE_IDLE;
@@ -594,6 +596,8 @@ static void ZM_SpawnOneMonster(edict_t *player, qboolean is_boss)
 	zm_tracked[slot].ent = m;
 	VectorCopy(m->s.origin, zm_tracked[slot].last_pos);
 	zm_tracked[slot].last_move_time = level.time;
+	zm_tracked[slot].spawn_time = level.time;
+	zm_tracked[slot].aggro_started = false;
 	zm_alive++;
 }
 
@@ -698,7 +702,7 @@ static void ZM_StartNextRound(edict_t *player)
 	zm_state = ZM_STATE_ACTIVE;
 	zm_next_spawn_time = level.time + 0.4f;
 	zm_next_hud_time = level.time + 5.0f;
-	zm_next_watchdog_time = level.time + 6.0f;
+	zm_next_watchdog_time = level.time + 0.5f;
 
 	boss_round = ((zm_round % 5) == 0) || (d == 2 && (zm_round % 3) == 0);
 
@@ -747,10 +751,28 @@ static void ZM_Watchdog(edict_t *player)
 
 		actual_alive++;
 
-		if (player && player->health > 0 && m->enemy != player)
+		/* Force active pursuit AFTER walkmonster_start_go finishes (~0.2s) and keep refreshing player location */
+		if (player && player->health > 0)
 		{
-			m->enemy = player;
-			FoundTarget(m);
+			m->monsterinfo.aiflags &= ~(AI_STAND_GROUND | AI_TEMP_STAND_GROUND | AI_LOST_SIGHT | AI_PURSUE_TEMP);
+			VectorCopy(player->s.origin, m->monsterinfo.last_sighting);
+			m->monsterinfo.trail_time = level.time;
+
+			if (!zm_tracked[i].aggro_started && level.time >= zm_tracked[i].spawn_time + 0.25f)
+			{
+				zm_tracked[i].aggro_started = true;
+				m->enemy = player;
+				FoundTarget(m);
+				if (m->monsterinfo.run)
+					m->monsterinfo.run(m);
+			}
+			else if (m->enemy != player)
+			{
+				m->enemy = player;
+				FoundTarget(m);
+				if (m->monsterinfo.run)
+					m->monsterinfo.run(m);
+			}
 		}
 
 		VectorSubtract(m->s.origin, zm_tracked[i].last_pos, diff);
@@ -760,7 +782,7 @@ static void ZM_Watchdog(edict_t *player)
 			VectorCopy(m->s.origin, zm_tracked[i].last_pos);
 			zm_tracked[i].last_move_time = level.time;
 		}
-		else if (level.time - zm_tracked[i].last_move_time > 10.0f)
+		else if (level.time - zm_tracked[i].last_move_time > 8.0f)
 		{
 			if (player && !visible(m, player))
 			{
@@ -773,6 +795,10 @@ static void ZM_Watchdog(edict_t *player)
 					gi.linkentity(m);
 					VectorCopy(m->s.origin, zm_tracked[i].last_pos);
 					zm_tracked[i].last_move_time = level.time;
+					m->enemy = player;
+					VectorCopy(player->s.origin, m->monsterinfo.last_sighting);
+					if (m->monsterinfo.run)
+						m->monsterinfo.run(m);
 				}
 			}
 		}
@@ -857,7 +883,7 @@ void MYQ2_ZombieRunFrame(void)
 
 		if (level.time >= zm_next_watchdog_time)
 		{
-			zm_next_watchdog_time = level.time + 4.0f;
+			zm_next_watchdog_time = level.time + 0.5f;
 			ZM_Watchdog(player);
 		}
 

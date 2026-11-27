@@ -43,12 +43,6 @@ static const char *official_maps[] = {
 };
 #define NUM_OFFICIAL_MAPS (int)(sizeof(official_maps) / sizeof(official_maps[0]))
 
-static const char *community_maps[] = {
-	"aeroq2", "ztn2dm1", "ztn2dm2", "ztn2dm3", "ztn2dm4",
-	"ztn2dm5", "q2rdm1", "monastery", "ptrip", "tltf"
-};
-#define NUM_COMMUNITY_MAPS (int)(sizeof(community_maps) / sizeof(community_maps[0]))
-
 static const char *bot_names[] = {
 	"Viper", "Reaper", "Striker", "Phantom",
 	"Krag", "Nova", "Cobra", "Sarge",
@@ -69,6 +63,9 @@ static int active_mutator = MUT_CLASSIC;
 static qboolean bots_spawned_this_level = false;
 static float next_hp_regen_time = 0.0f;
 static float next_ammo_regen_time = 0.0f;
+static int weapon_spawns_seen = 0;
+static int weapon_spawns_kept = 0;
+static qboolean shuffle_precached = false;
 static unsigned int myq2_rng_state = 0x13579BDFu;
 
 static unsigned int MYQ2_Rand(void)
@@ -116,6 +113,9 @@ void MYQ2_OnLevelSpawn(void)
 	bots_spawned_this_level = false;
 	next_hp_regen_time = 2.0f;
 	next_ammo_regen_time = 3.0f;
+	weapon_spawns_seen = 0;
+	weapon_spawns_kept = 0;
+	shuffle_precached = false;
 
 	/* Always restore baseline gravity first */
 	gi.cvar_set("sv_gravity", "800");
@@ -129,6 +129,54 @@ void MYQ2_OnLevelSpawn(void)
 			gi.cvar_set("sv_gravity", "450");
 		}
 	}
+}
+
+static void MYQ2_PrecacheShufflePool(void)
+{
+	static const char *pool[] = {
+		"Shotgun", "Super Shotgun", "Machinegun", "Chaingun",
+		"Grenade Launcher", "Rocket Launcher", "HyperBlaster", "Railgun", "BFG10K",
+		"Jacket Armor", "Combat Armor", "Body Armor", "Armor Shard",
+		"Quad Damage", "Invulnerability", "Adrenaline"
+	};
+	int i;
+	if (shuffle_precached)
+		return;
+	shuffle_precached = true;
+	for (i = 0; i < (int)(sizeof(pool) / sizeof(pool[0])); i++)
+	{
+		gitem_t *it = FindItem((char *)pool[i]);
+		if (it)
+			PrecacheItem(it);
+	}
+}
+
+qboolean MYQ2_ShouldThinItem(gitem_t *item)
+{
+	if (!item || !deathmatch->value || !myq2_shuffle->value)
+		return false;
+	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+		return false;
+
+	/* Reduce weapon clutter: keep ~45% of weapon spawns (always keeping at least 2) */
+	if (item->flags & IT_WEAPON)
+	{
+		if (item->pickup_name &&
+			Q_stricmp(item->pickup_name, "Blaster") != 0 &&
+			Q_stricmp(item->pickup_name, "Grapple") != 0)
+		{
+			weapon_spawns_seen++;
+			if (weapon_spawns_kept < 2)
+			{
+				weapon_spawns_kept++;
+				return false;
+			}
+			if ((MYQ2_Rand() % 100) < 55)
+				return true;
+			weapon_spawns_kept++;
+		}
+	}
+	return false;
 }
 
 gitem_t *MYQ2_MaybeShuffleItem(gitem_t *item)
@@ -161,6 +209,8 @@ gitem_t *MYQ2_MaybeShuffleItem(gitem_t *item)
 	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
 		return item;
 
+	MYQ2_PrecacheShufflePool();
+
 	if (item->flags & IT_WEAPON)
 	{
 		if (item->pickup_name &&
@@ -184,6 +234,29 @@ gitem_t *MYQ2_MaybeShuffleItem(gitem_t *item)
 	}
 
 	return replacement ? replacement : item;
+}
+
+void MYQ2_OnItemRespawn(edict_t *ent)
+{
+	gitem_t *new_item;
+
+	if (!ent || !ent->item || !deathmatch->value || !myq2_shuffle->value)
+		return;
+	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+		return;
+
+	if (!(ent->item->flags & (IT_WEAPON | IT_ARMOR | IT_POWERUP)))
+		return;
+
+	new_item = MYQ2_MaybeShuffleItem(ent->item);
+	if (new_item && new_item != ent->item)
+	{
+		ent->item = new_item;
+		ent->classname = new_item->classname;
+		ent->s.effects = new_item->world_model_flags;
+		if (new_item->world_model)
+			gi.setmodel(ent, new_item->world_model);
+	}
 }
 
 static void MYQ2_GiveItem(edict_t *ent, const char *pickup_name, int count)
@@ -473,32 +546,15 @@ void MYQ2_RunFrame(void)
 
 qboolean MYQ2_EndDMLevel(void)
 {
-	const char *pool[NUM_OFFICIAL_MAPS + NUM_COMMUNITY_MAPS];
-	int count = 0;
-	int i, pick;
-	int pool_mode;
+	int pick;
 
 	if (!myq2_random->value)
 		return false;
 
-	pool_mode = (int)myq2_mappool->value;
-	if (pool_mode == 0 || pool_mode == 1)
-	{
-		for (i = 0; i < NUM_OFFICIAL_MAPS; i++)
-			pool[count++] = official_maps[i];
-	}
-	if (pool_mode == 0 || pool_mode == 2)
-	{
-		for (i = 0; i < NUM_COMMUNITY_MAPS; i++)
-			pool[count++] = community_maps[i];
-	}
-	if (count <= 0)
-		return false;
+	pick = (int)(MYQ2_Rand() % NUM_OFFICIAL_MAPS);
+	if (NUM_OFFICIAL_MAPS > 1 && Q_stricmp(official_maps[pick], level.mapname) == 0)
+		pick = (pick + 1) % NUM_OFFICIAL_MAPS;
 
-	pick = (int)(MYQ2_Rand() % count);
-	if (count > 1 && Q_stricmp(pool[pick], level.mapname) == 0)
-		pick = (pick + 1) % count;
-
-	BeginIntermission(CreateTargetChangeLevel((char *)pool[pick]));
+	BeginIntermission(CreateTargetChangeLevel((char *)official_maps[pick]));
 	return true;
 }

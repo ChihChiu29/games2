@@ -1456,6 +1456,7 @@ void Qcommon_Init (int argc, char **argv)
 
 	Com_sprintf(cfgExecString, sizeof(cfgExecString), "exec %s\n", cfg_default->string);
 	Cbuf_AddText (cfgExecString); /* FS: Use our own so other ports won't stomp over it */
+	Cbuf_AddText ("exec autoexec.cfg\n");
 
 	Cbuf_AddEarlyCommands (true);
 	Cbuf_Execute ();
@@ -1519,6 +1520,7 @@ void Qcommon_Init (int argc, char **argv)
 		if (!dedicated->intValue)
 		{
 			Cbuf_AddText ("d1\n");
+			Cbuf_AddText ("menu_main\n");
 		}
 		else
 		{

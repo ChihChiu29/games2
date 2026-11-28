@@ -27,17 +27,20 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
 
 ## Building
 
-Place `Shiren5Plus_Switch.xci` in `game_mods/shiren5_switch/`, then run:
+Place `Shiren5Plus_Switch.xci` (Base v1.0.0) and `Shiren5Plus_Update_1.0.4.nsp` (Update v1.0.4) in `game_mods/shiren5_switch/`, then run:
 
 ```bash
 cd game_mods/shiren5_switch
 ./build.sh
 ```
 
-Output is written directly to `release/shiren5_switch_mod<VERSION>.nsp` (standalone `.nsp`, ready to run in Eden / Yuzu / Ryujinx or install on Switch CFW with no separate mod folders needed).
+Outputs are written directly to `release/`:
+- `release/shiren5_switch_base_mod<VERSION>.nsp` — Patched Base Game (v1.0.0)
+- `release/shiren5_switch_update1.0.4_mod<VERSION>.nsp` — Patched Update (v1.0.4; install to NAND on top of the base game in Eden / Yuzu / Ryujinx / Switch CFW to run at v1.0.4 with all QoL mods active)
 
 ## Changelog
 
+- **1.3** — Added full **v1.0.4 Update** support (`Build ID FB19CF5B87C694185F8305793DA00C6C94122F3D`), outputting both `shiren5_switch_base_mod1.3.nsp` and `shiren5_switch_update1.0.4_mod1.3.nsp` (preserving ticket/cert encryption & Patch `.cnmt` hashes).
 - **1.2** — Restricted all dialogue & cutscene skip hooks to **`X` key only** (`0x0400`), and gated `WaitFrames` / `WaitFramesSkippable` on `g_SceneManager->scene_id` (`[0x7ED630] + 0x8C`, skipping dungeon scenes `2` & `3`) so normal dungeon move/attack animations are 100% untouched.
 - **1.1** — Truly instant dialogue while holding **X / L / R** (0 frames/char text print, 0-frame page scroll, 0-frame inline `[WAIT]`) + fixed `WaitFrames` / `WaitFramesSkippable` event animation skip (split-pad safe, no false scene_id filter).
 - **1.0** — Initial standalone `.nsp` release: No Night Mode (all dungeons including night-only), 3x Gold earn, 72-slot Backpack (auto-upgrading saves), and L/R/X/B conversation + cutscene + immediate opening skip.

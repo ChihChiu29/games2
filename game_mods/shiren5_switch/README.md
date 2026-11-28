@@ -39,6 +39,7 @@ Output is written directly to a **single all-in-one SuperXCI** in `release/`:
 
 ## Changelog
 
+- **1.5** — Fixed Town vs Dungeon detection (`[DungeonManager+0x100]->[+0xA0] == 2` for Dungeon, `1` for Town) so `WaitFrames` works in Towns/Villages, and added **5x NPC / Cutscene Fiber animation speedup** (`0x15C340` / `0x15C7A0`) while holding **`X`** outside Dungeons (NPC walking, turning, jumping, emoting, and fades during chat run 5x faster; Dungeon animations stay 100% normal 1x speed).
 - **1.4** — Merged Base Game + Patched v1.0.4 Update into a **single standalone SuperXCI** (`release/shiren5_switch_v1.0.4_mod1.4.xci`, ~548 MB, standard Gamecard crypto with ticket stripped into `key_area[2]`, empty OS update partition).
 - **1.3** — Added full **v1.0.4 Update** support (`Build ID FB19CF5B87C694185F8305793DA00C6C94122F3D`), outputting both `shiren5_switch_base_mod1.3.nsp` and `shiren5_switch_update1.0.4_mod1.3.nsp` (preserving ticket/cert encryption & Patch `.cnmt` hashes).
 - **1.2** — Restricted all dialogue & cutscene skip hooks to **`X` key only** (`0x0400`), and gated `WaitFrames` / `WaitFramesSkippable` on `g_SceneManager->scene_id` (`[0x7ED630] + 0x8C`, skipping dungeon scenes `2` & `3`) so normal dungeon move/attack animations are 100% untouched.

@@ -29,7 +29,7 @@ PROFILES = {
         "d_lo": 0x0,
         "d_hi": 0x0,
         "got_page": 0x7ED000,
-        "got_scene_mgr": 0x630,
+        "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
     },
     "FB19CF5B87C694185F8305793DA00C6C94122F3D": {
@@ -38,7 +38,7 @@ PROFILES = {
         "d_lo": 0x40,
         "d_hi": 0x460,
         "got_page": 0x7ED000,
-        "got_scene_mgr": 0x630,
+        "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
     },
 }
@@ -319,10 +319,14 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         print(f"  [OK] {desc} @ {va:#x} ({len(replacement)}B)")
 
     print(f"\n[1] No Night Mode ({prof['label']}, ALL dungeons forced Always Day)...")
-    patch(lo(0x0913C0), struct.pack("<I", 0x370003E0), struct.pack("<I", enc_b(lo(0x0913C0), lo(0x091408))),
+    # 0x091398: tbz w20, #0, #0x91420 -> tbz w20, #0, #0x91408 (frees 0x091420..0x0914d8 = 184B!)
+    # 0x0913bc: bl #0x158970          -> b #0x91408            (frees 0x0913c0..0x091408 = 72B!)
+    patch(lo(0x091398), struct.pack("<I", 0x36000454),
+          struct.pack("<I", 0x36000000 | ((((lo(0x091408) - lo(0x091398)) >> 2) & 0x3FFF) << 5) | 20),
+          "InitFloorDayNight: suspended-save path -> Case 0 (Always Day)")
+    patch(lo(0x0913BC), struct.pack("<I", enc_bl(lo(0x0913BC), hi(0x158970))),
+          struct.pack("<I", enc_b(lo(0x0913BC), lo(0x091408))),
           "InitFloorDayNight: force Case 0 (Always Day, is_night=0, hide Sun/Moon HUD)")
-    patch(lo(0x091438), struct.pack("<I", 0x3607FC60), struct.pack("<I", enc_b(lo(0x091438), lo(0x091408))),
-          "InitFloorDayNight: suspended-save night-demo -> Case 0 (Always Day)")
     patch(lo(0x09A440), struct.pack("<I", 0x394B500D), struct.pack("<I", enc_mov_w_wzr(13)),
           "UpdateDayNight: force floor mode 0 (Always Day)")
 
@@ -360,7 +364,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x16A680), struct.pack("<I", 0x321D07E2), struct.pack("<I", enc_movz_w(2, bag_size)),
           f"ItemBag::ItemBag: capacity 24 -> {bag_size}")
 
-    cave_bag_deser = lo(0x09143C)
+    cave_bag_deser = lo(0x0913F0)  # 24B inside freed 0x0913c0..0x091408
     patch(cave_bag_deser, None, pack_insns([
         0xA9BF7BFD,
         enc_bl(cave_bag_deser + 4, hi(0x187F70)),
@@ -390,17 +394,92 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x16DC00), struct.pack("<I", 0x321D07F5), struct.pack("<I", enc_movz_w(21, 0xFF)),
           "ItemBag::Serialize: bracelet 2 sentinel 0x18 -> 0xFF")
 
-    print("\n[4] Instant Conversation, Cutscene & Opening Movie Skip (X Key Only)...")
+    print("\n[4] Instant Conversation, 5x Town/Cutscene NPC Animations & Opening Skip (X Key Only)...")
     patch(lo(0x0785C0), struct.pack("<I", 0x54FFFC8B), struct.pack("<I", NOP),
           "Opening Movie: remove 500ms skip lock")
-    patch(lo(0x078600), struct.pack("<I", 0x370000A8), struct.pack("<I", enc_b(lo(0x078600), lo(0x078614))),
+    # Jump straight from 0x0785f0 -> 0x078614 (frees 0x0785f4..0x078614 = 32B!)
+    patch(lo(0x0785F0), struct.pack("<I", 0x529FBCE8), struct.pack("<I", enc_b(lo(0x0785F0), lo(0x078614))),
           "Opening Movie: single button press immediately exits opening")
     patch(lo(0x089898), struct.pack("<I", 0x350003CB), struct.pack("<I", enc_b(lo(0x089898), lo(0x089910))),
           "IsMessageAdvance: always enable hold-to-fast-forward (path 1)")
     patch(lo(0x08990C), struct.pack("<I", 0x34FFFC8B), struct.pack("<I", NOP),
           "IsMessageAdvance: always enable hold-to-fast-forward (path 2)")
 
-    cave_msg_skip = lo(0x078604)
+    # Shared helper: is_cutscene_x_held() -> w8 = 1 iff (X key held AND NOT in Dungeon mode == 2)
+    # Checks g_DungeonManagerHolder ([0x7ed6d0]) -> active ([+0x70]) -> dm ([+0x78]) -> info ([+0x100]) -> mode ([+0xa0]):
+    #   mode == 1 is Town/Village (allow skip!), mode == 2 is Dungeon (DO NOT skip!).
+    cave_is_x = lo(0x091420)  # 108B inside 0x091420..0x0914d8
+    patch(cave_is_x, None, pack_insns([
+        enc_adrp(cave_is_x + 0x00, prof["got_page"], 8),      # +00: adrp x8, #0x7ed000
+        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),           # +04: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
+        enc_ldr_x_imm(9, 9, 0),                               # +08: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x0C, cave_is_x + 0x34, 9),       # +0c: cbz x9, check_pad
+        enc_ldrb_w_imm(10, 9, 0x70),                          # +10: ldrb w10, [x9, #0x70] (is_active?)
+        enc_cbz(cave_is_x + 0x14, cave_is_x + 0x34, 10, is64=False),  # +14: cbz w10, check_pad
+        enc_ldr_x_imm(9, 9, 0x78),                            # +18: ldr x9, [x9, #0x78] (DungeonManager*)
+        enc_cbz(cave_is_x + 0x1C, cave_is_x + 0x34, 9),       # +1c: cbz x9, check_pad
+        enc_ldr_x_imm(9, 9, 0x100),                           # +20: ldr x9, [x9, #0x100] (mode_info*)
+        enc_cbz(cave_is_x + 0x24, cave_is_x + 0x34, 9),       # +24: cbz x9, check_pad
+        enc_ldr_w_imm(9, 9, 0xA0),                            # +28: ldr w9, [x9, #0xa0] (1=Town, 2=Dungeon)
+        enc_cmp_w_imm(9, 2),                                  # +2c: cmp w9, #2 (in Dungeon?)
+        enc_bcond(cave_is_x + 0x30, cave_is_x + 0x64, COND_EQ),  # +30: b.eq ret_zero
+        enc_ldr_x_imm(8, 8, prof["got_pad_mgr"]),             # +34: check_pad: ldr x8, [x8, #0x5b0]
+        enc_ldr_x_imm(8, 8, 0),                               # +38: ldr x8, [x8]
+        enc_cbz(cave_is_x + 0x3C, cave_is_x + 0x64, 8),       # +3c: cbz x8, ret_zero
+        enc_ldrb_w_imm(9, 8, 0x1A4),                          # +40: ldrb w9, [x8, #0x1a4] (is_split?)
+        enc_cbz(cave_is_x + 0x44, cave_is_x + 0x50, 9, is64=False),  # +44: cbz w9, unsplit
+        enc_ldr_x_imm(8, 8, 0x188),                           # +48: ldr x8, [x8, #0x188] (split Pad*)
+        enc_b(cave_is_x + 0x4C, cave_is_x + 0x54),            # +4c: b read_pad
+        enc_add_x_imm(8, 8, 8),                               # +50: unsplit: add x8, x8, #8
+        enc_cbz(cave_is_x + 0x54, cave_is_x + 0x64, 8),       # +54: read_pad: cbz x8, ret_zero
+        enc_ldr_w_imm(8, 8, 0x110),                           # +58: ldr w8, [x8, #0x110] (Pad->held)
+        0x530A2908,                                           # +5c: ubfx w8, w8, #10, #1 (X key = 0x400)
+        RET,                                                  # +60: ret
+        enc_mov_w_wzr(8),                                     # +64: ret_zero: mov w8, wzr
+        RET,                                                  # +68: ret
+    ]), "Cave: shared is_cutscene_x_held() helper (Town/Cutscene + X-only, excludes Dungeon)")
+
+    # WaitFrames / WaitFramesSkippable helper (32B @ 0x0785f4..0x078614)
+    cave_wf = lo(0x0785F4)
+    patch(cave_wf, None, pack_insns([
+        0xAA1E03EB,                                           # +00: mov x11, x30
+        enc_cmp_w_imm(0, 1),                                  # +04: cmp w0, #1
+        enc_bcond(cave_wf + 0x08, cave_wf + 0x18, COND_LE),   # +08: b.le done
+        enc_bl(cave_wf + 0x0C, cave_is_x),                    # +0c: bl is_cutscene_x_held
+        enc_cbz(cave_wf + 0x10, cave_wf + 0x18, 8, is64=False),  # +10: cbz w8, done
+        enc_movz_w(0, 1),                                     # +14: mov w0, #1
+        enc_cmp_w_imm(0, 1),                                  # +18: done: cmp w0, #1
+        0xD65F0160,                                           # +1c: ret x11
+    ]), "Cave: WaitFrames / WaitFramesSkippable X-only Town/Cutscene skip helper")
+    patch(lo(0x08689C), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x08689C), cave_wf)),
+          "WaitFrames: hook cmp w0, #1 -> X-only Town/Cutscene skip helper")
+    patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
+          "WaitFramesSkippable: hook cmp w0, #1 -> X-only Town/Cutscene skip helper")
+
+    # 5x NPC / Cutscene Fiber Animation Speedup (52B @ 0x09148C..0x0914C0)
+    # Hooked at main loop Fiber::Yield(0) (0x15c340): ticks all NPC/event fibers 5x per VSync when holding X outside Dungeons!
+    cave_fiber5x = lo(0x09148C)
+    fiber_yield = lo(0x0865D0)
+    patch(cave_fiber5x, None, pack_insns([
+        0xA9BE7BFD,                                           # +00: stp x29, x30, [sp, #-0x20]!
+        0xF9000BF3,                                           # +04: str x19, [sp, #0x10]
+        enc_bl(cave_fiber5x + 0x08, fiber_yield),             # +08: bl Fiber::Yield (tick #1)
+        enc_bl(cave_fiber5x + 0x0C, cave_is_x),               # +0c: bl is_cutscene_x_held
+        enc_cbz(cave_fiber5x + 0x10, cave_fiber5x + 0x28, 8, is64=False),  # +10: cbz w8, done
+        enc_movz_w(19, 4),                                    # +14: mov w19, #4 (4 extra ticks = 5x speed!)
+        0xAA1F03E0,                                           # +18: loop: mov x0, xzr
+        enc_bl(cave_fiber5x + 0x1C, fiber_yield),             # +1c: bl Fiber::Yield
+        0x71000673,                                           # +20: subs w19, w19, #1
+        enc_bcond(cave_fiber5x + 0x24, cave_fiber5x + 0x18, COND_NE),  # +24: b.ne loop
+        0xF9400BF3,                                           # +28: done: ldr x19, [sp, #0x10]
+        0xA8C27BFD,                                           # +2c: ldp x29, x30, [sp], #0x20
+        RET,                                                  # +30: ret
+    ]), "Cave: 5x NPC/Cutscene Fiber animation speedup helper (Town/Cutscene + X-only)")
+    patch(hi(0x15C340), struct.pack("<I", enc_bl(hi(0x15C340), fiber_yield)),
+          struct.pack("<I", enc_bl(hi(0x15C340), cave_fiber5x)),
+          "MainLoop Fiber::Yield: hook -> 5x Town/Cutscene NPC animation speedup")
+
+    cave_msg_skip = lo(0x0914C0)  # 16B @ 0x0914c0..0x0914d0
     patch(cave_msg_skip, None, pack_insns([
         enc_ldr_w_imm(8, 8, 0x110),
         0x7216011F,  # tst w8, #0x400 (X key ONLY)
@@ -411,40 +490,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
           pack_insns([enc_bl(lo(0x089970), cave_msg_skip), NOP]),
           "IsMessageAdvance: hook held-button check -> X-only fast-forward")
 
-    cave_wf = lo(0x09146C)
-    patch(cave_wf, None, pack_insns([
-        enc_cmp_w_imm(0, 1),
-        enc_bcond(cave_wf + 0x04, cave_wf + 0x60, COND_LE),
-        enc_adrp(cave_wf + 0x08, prof["got_page"], 8),
-        enc_ldr_x_imm(9, 8, prof["got_scene_mgr"]),
-        enc_ldr_x_imm(9, 9, 0),
-        enc_cbz(cave_wf + 0x14, cave_wf + 0x28, 9),
-        enc_ldr_w_imm(9, 9, 0x8C),
-        0x121F7929,  # and w9, w9, #0xfffffffe
-        enc_cmp_w_imm(9, 2),
-        enc_bcond(cave_wf + 0x24, cave_wf + 0x5C, COND_EQ),
-        enc_ldr_x_imm(8, 8, prof["got_pad_mgr"]),
-        enc_ldr_x_imm(8, 8, 0),
-        enc_cbz(cave_wf + 0x30, cave_wf + 0x5C, 8),
-        enc_ldrb_w_imm(9, 8, 0x1A4),
-        enc_cbz(cave_wf + 0x38, cave_wf + 0x44, 9, is64=False),
-        enc_ldr_x_imm(8, 8, 0x188),
-        enc_b(cave_wf + 0x40, cave_wf + 0x48),
-        enc_add_x_imm(8, 8, 8),
-        enc_cbz(cave_wf + 0x48, cave_wf + 0x5C, 8),
-        enc_ldr_w_imm(8, 8, 0x110),
-        0x7216011F,  # tst w8, #0x400 (X key ONLY)
-        enc_bcond(cave_wf + 0x54, cave_wf + 0x5C, COND_EQ),
-        enc_movz_w(0, 1),
-        enc_cmp_w_imm(0, 1),
-        RET,
-    ]), "Cave: WaitFrames / WaitFramesSkippable X-only non-dungeon skip helper")
-    patch(lo(0x08689C), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x08689C), cave_wf)),
-          "WaitFrames: hook cmp w0, #1 -> X-only cutscene/event skip helper")
-    patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
-          "WaitFramesSkippable: hook cmp w0, #1 -> X-only cutscene/event skip helper")
-
-    cave_char_delay = lo(0x0913C4)
+    cave_char_delay = lo(0x0913C0)  # 24B @ 0x0913c0..0x0913d8
     patch(cave_char_delay, None, pack_insns([
         enc_ldur_x(9, 29, -0x78),
         enc_ldr_w_imm(9, 9, 0x110),
@@ -456,7 +502,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x166968), struct.pack("<I", 0xB9400308), struct.pack("<I", enc_bl(hi(0x166968), cave_char_delay)),
           "MessageBox: hook per-char delay -> instant text helper")
 
-    cave_page_scroll = lo(0x0913DC)
+    cave_page_scroll = lo(0x0913D8)  # 24B @ 0x0913d8..0x0913f0
     patch(cave_page_scroll, None, pack_insns([
         enc_ldur_x(10, 29, -0x78),
         enc_ldr_w_imm(10, 10, 0x110),
@@ -468,7 +514,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x166FF8), struct.pack("<I", 0x7100053F), struct.pack("<I", enc_bl(hi(0x166FF8), cave_page_scroll)),
           "MessageBox: hook page scroll -> instant scroll helper")
 
-    cave_inline_wait = lo(0x089944)
+    cave_inline_wait = lo(0x089944)  # 24B @ 0x089944..0x08995c
     patch(cave_inline_wait, None, pack_insns([
         0x7840273A,  # ldrh w26, [x25], #2
         enc_ldur_x(9, 29, -0x78),
@@ -1093,9 +1139,9 @@ def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list
                     assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
                     lo = lambda a: a + prof["d_lo"]
                     hi = lambda a: a + prof["d_hi"]
-                    ins1 = next(md.disasm(text_u[lo(0x0913C0) : lo(0x0913C4)], lo(0x0913C0)))
-                    ins2 = next(md.disasm(text_u[hi(0x0FAB98) : hi(0x0FAB9C)], hi(0x0FAB98)))
-                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, AddGitan={ins2.mnemonic} {ins2.op_str}")
+                    ins1 = next(md.disasm(text_u[lo(0x0913BC) : lo(0x0913C0)], lo(0x0913BC)))
+                    ins2 = next(md.disasm(text_u[hi(0x15C340) : hi(0x15C344)], hi(0x15C340)))
+                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, Fiber5x={ins2.mnemonic} {ins2.op_str}")
 
 
 def main():

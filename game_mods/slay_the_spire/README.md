@@ -14,7 +14,7 @@ Version is tracked in `VERSION` (currently `1.3`).
 
 ## Installation & Usage
 1. Copy `release/desktop-1.3.jar` into your Slay the Spire folder and rename it to **`desktop-1.0.jar`** (back up your original `desktop-1.0.jar` first!), and copy `release/sts_cheat.ini` next to it.
-   *(Or run `python release/patch_sts_jar.py "C:\path\to\desktop-1.0.jar"` to patch your existing jar in-place with an automatic `.bak` backup.)*
+   *(Or run `python patch_sts_jar.py "C:\path\to\desktop-1.0.jar"` to patch your existing jar in-place with an automatic `.bak` backup.)*
 2. Edit `sts_cheat.ini` anytime before launching—no need to re-patch!
 3. Check `sts_cheat.log` in the game folder to confirm `[StS Mod v1.3]` loaded your settings.
 

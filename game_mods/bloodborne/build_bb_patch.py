@@ -203,9 +203,8 @@ def main():
         assert orig == bytes.fromhex(ORIG_HOOK_HEX), f"Hook mismatch: {orig.hex()} != {ORIG_HOOK_HEX}"
         print("Verified original bytes in bloodborne_eboot.bin!")
 
-    # Write standalone patcher script into release/
-    out_dir = "/home/chih/Workspace/git/games2/game_mods/bloodborne/release"
-    os.makedirs(out_dir, exist_ok=True)
+    # Write standalone patcher script outside release/
+    out_dir = os.path.dirname(os.path.abspath(__file__))
     patcher_path = os.path.join(out_dir, "patch_bloodborne_eboot.py")
     patcher_code = f'''#!/usr/bin/env python3
 """Patch Bloodborne (CUSA03173 v1.09) eboot.bin with Natural HP Regen (~2% MaxHP/sec @ 60fps).

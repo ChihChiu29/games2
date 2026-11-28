@@ -490,8 +490,8 @@ if __name__ == "__main__":
     main()
 '''.replace("__GOLDMOD_B64__", goldmod_b64)
 
-os.makedirs("release", exist_ok=True)
-with open("release/patch_sts_jar.py", "w", encoding="utf-8", newline="\n") as f:
+out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "patch_sts_jar.py")
+with open(out_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(PATCHER_SRC)
-os.chmod("release/patch_sts_jar.py", 0o755)
-print(f"Wrote release/patch_sts_jar.py (GoldMod.class = {len(base64.b64decode(goldmod_b64))} bytes)")
+os.chmod(out_path, 0o755)
+print(f"Wrote patch_sts_jar.py (GoldMod.class = {len(base64.b64decode(goldmod_b64))} bytes)")

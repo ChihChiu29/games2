@@ -267,6 +267,7 @@ def main():
             "--v1-signing-enabled", "true",
             "--v2-signing-enabled", "true",
             "--v3-signing-enabled", "true",
+            "--v4-signing-enabled", "false",
             "--out", signed_apk,
             aligned_apk,
         ],

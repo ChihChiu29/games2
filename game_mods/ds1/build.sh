@@ -10,5 +10,6 @@ python3 -m ziglang cc \
     -o release/dinput8.dll \
     -lkernel32 -luser32
 
+rm -f release/*.lib release/*.pdb
 ls -lh release/dinput8.dll
 file release/dinput8.dll

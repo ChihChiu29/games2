@@ -14,7 +14,7 @@ python3 make_patcher.py
 if [ -f desktop-1.0.jar ]; then
     OUT_JAR="release/desktop-${VERSION}.jar"
     cp desktop-1.0.jar "$OUT_JAR"
-    python3 release/patch_sts_jar.py "$OUT_JAR"
+    python3 patch_sts_jar.py "$OUT_JAR"
     rm -f "${OUT_JAR}.bak"
 fi
 

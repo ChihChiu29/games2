@@ -12,7 +12,7 @@ Universal conventions for all projects and game mods in this repository. Project
   - `VERSION` — plain-text current version number (e.g., `1.3`).
   - `build.sh` — builds the next version and packages reproducible outputs into `release/`.
   - `src/` — project source code.
-  - `release/` — built artifacts (e.g., `desktop-<VERSION>.jar`, `*_mod<VERSION>.apk`, `dinput8.dll`, DOSBox-Pure `.zip` packs), standalone patchers, and user-facing `.ini` config files.
+  - `release/` — **only** final built/patched artifacts (e.g., `desktop-<VERSION>.jar`, `*_mod<VERSION>.apk`, `dinput8.dll`, `version.dll`, `eboot.bin`, DOSBox-Pure `.zip` packs) and user-facing `.ini` config files. Keep build and patcher scripts outside `release/`.
   - `README.md` — per-project usage, changelog, offsets/hooks, and build notes.
   - Additional project-specific directories as needed (e.g., `original_paks/`, `maps/`, `tools/`).
 - Keep `game_mods/<game>/` projects self-contained with the same `VERSION`, `build.sh` (and/or patcher script), `release/`, and `README.md` conventions.

@@ -126,8 +126,7 @@ def main():
         assert orig == orig_hook, f"Hook mismatch: {orig.hex()} != {orig_hook.hex()}"
         print("Verified original bytes in demon_eboot.bin!")
 
-    out_dir = "/home/chih/Workspace/git/games2/game_mods/demon_souls/release"
-    os.makedirs(out_dir, exist_ok=True)
+    out_dir = os.path.dirname(os.path.abspath(__file__))
     patcher_path = os.path.join(out_dir, "patch_demonsouls_eboot.py")
     patcher_code = f'''#!/usr/bin/env python3
 """Patch Demon's Souls (PS5 Remake / KytyPS5) eboot.bin with Natural HP Regen (~2% MaxHP/sec @ 60fps).

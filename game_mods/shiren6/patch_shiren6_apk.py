@@ -11,7 +11,17 @@ Patches lib/arm64-v8a/libil2cpp.so (Unity IL2CPP v31, ARM64) with:
      - ItemBag::uoe Deserialize (0x033D1514): jumps to 28-byte helper at 0x031F0588
        that calls ItemContainer::Deserialize (0x0346B8C4) and upgrades [this+0x18]
        and [this+0x1C] to 72 so existing saves automatically expand.
-  3. Repacks 4KB-aligned APK and signs with APK Signature Scheme v2.
+     - ccz::tny (0x032AA1C8): forces w1 = 72 before ItemContainer::SetCount so
+       dungeons with a bag-size limit rule never shrink the expanded backpack.
+  3. Dialog Fast-Forward on X (buttonNorth) + Instant A Advance:
+     - Rebinds MessageBoxSysText.TextSkip (0x8b) from buttonSouth to buttonNorth (Button_X)
+       across all 5 gamepad input tables (0x02EB6390, 0x02F52330, 0x02FD9C74,
+       0x03061598, 0x031705B0).
+     - Patches MessageBoxSysText.TextSkip callback (0x038BCEF0 -> b #0x038BCF54) to
+       remove the unseen/tutorial dialog skip lock so holding X fast-forwards all dialog.
+     - Patches MessageBoxSysText.Enter callback (0x038BCEC8 -> b #0x038BCF54) so A
+       also skips typing animation instead of ignoring presses while text is printing.
+  4. Repacks 4KB-aligned APK and signs with APK Signature Scheme v2.
 """
 
 import argparse
@@ -122,6 +132,41 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
             struct.pack("<I", mov_w1),  # mov w1, #bag_size
             f"Patch ItemBag..ctor capacity -> {bag_size}",
         )
+        # ccz::tny (0x032AA1C8): prevent dungeon bag-size limit rule from shrinking ItemBag
+        patch_va(
+            so,
+            0x032AA1C8,
+            bytes.fromhex("e103142a"),  # mov w1, w20
+            struct.pack("<I", mov_w1),  # mov w1, #bag_size
+            f"Patch ccz::tny dungeon bag-size rule -> {bag_size}",
+        )
+
+    # [3] Dialog Fast-Forward on X (buttonNorth) + Instant A Advance
+    # Rebind MessageBoxSysText.TextSkip (0x8b) from buttonSouth (0x03A6B144) -> buttonNorth (0x03A6B1EC)
+    for idx, site in enumerate((0x02EB6390, 0x02F52330, 0x02FD9C74, 0x03061598, 0x031705B0), 1):
+        patch_va(
+            so,
+            site,
+            struct.pack("<I", enc_b(site, 0x03A6B144, link=True)),
+            struct.pack("<I", enc_b(site, 0x03A6B1EC, link=True)),
+            f"Rebind MessageBoxSysText.TextSkip table #{idx} -> buttonNorth (X)",
+        )
+    # Remove unseen-dialog skip lock in MessageBoxSysText.TextSkip callback (0x038BCEF0 -> 0x038BCF54)
+    patch_va(
+        so,
+        0x038BCEF0,
+        bytes.fromhex("fe4fbfa9"),  # stp x30, x19, [sp, #-0x10]!
+        struct.pack("<I", enc_b(0x038BCEF0, 0x038BCF54)),
+        "Unlock MessageBoxSysText.TextSkip in all dialogs (0x038BCEF0 -> 0x038BCF54)",
+    )
+    # Allow Enter (A) to also skip text-typing animation (0x038BCEC8 -> 0x038BCF54)
+    patch_va(
+        so,
+        0x038BCEC8,
+        bytes.fromhex("080c40f9"),  # ldr x8, [x0, #0x18]
+        struct.pack("<I", enc_b(0x038BCEC8, 0x038BCF54)),
+        "Allow MessageBoxSysText.Enter (A) to skip typing (0x038BCEC8 -> 0x038BCF54)",
+    )
 
     return bytes(so)
 

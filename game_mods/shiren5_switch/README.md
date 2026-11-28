@@ -1,6 +1,6 @@
 # Shiren the Wanderer 5 Plus (Nintendo Switch) — QoL Mod
 
-ExeFS IPS32 patch for *Shiren the Wanderer: The Tower of Fortune and the Dice of Fate* (Nintendo Switch, Title ID `01001960101C6000`, JP v1.0.0, `main` NSO Build ID `49376F1A3073E2CB971E83F0C9DCC1898314F873`).
+Standalone patched `.nsp` builder for *Shiren the Wanderer: The Tower of Fortune and the Dice of Fate* (Nintendo Switch, Title ID `01001960101C6000`, JP v1.0.0, `main` NSO Build ID `49376F1A3073E2CB971E83F0C9DCC1898314F873`).
 
 Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), plus **forcing Always Day even in night-only / story night dungeons**.
 
@@ -21,33 +21,21 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
    - Auto-upgrades existing 24-slot saves on load (`0x16D92C` → `0x0914B4`), bounds-checks equipped bracelet indices against `item_count` (`0x16DA00`, `0x16DA3C` → `0x0898C4`), and uses `0xFF` as the "no bracelet" serialize sentinel (`0x16DBC4`, `0x16DC00`).
 
 4. **Instant Conversation, Cutscene & Opening Movie Skip**
-   - **Opening Movie (`0x0785C0`, `0x078600`):** Removes the 500ms lock and 2-stage skip requirement so pressing any button immediately skips the opening movie.
+   - **Opening Movie (`0x0785C0`, `0x078600`):** Removes the 500 ms lock and 2-stage skip requirement so pressing any button immediately skips the opening movie.
    - **Conversation Fast-Forward (`0x089840` `IsMessageAdvance`):** Always enables hold-to-advance (`0x089898`, `0x08990C`) and expands the held-button mask (`0x089970` → `0x09143C`) to **L / R / X / B** (`0x0702`), rapidly skipping through any conversation while stopping cleanly at Yes/No choices.
    - **Cutscene / Opening Waits (`0x086890` `WaitFrames`):** Hooks `0x08689C` → `0x09146C` so holding **L**, **R**, or **X** (`0x0700`) outside dungeons (`scene_id != 1`) collapses scripted animation/opening waits to **1 frame** without interfering with dungeon L/R controls.
 
-## Installation
-
-### Eden / Yuzu / Sudachi / Ryujinx
-1. Right-click *Shiren the Wanderer 5* in your emulator → **Open Mod Data Location** (typically `load/01001960101C6000/`).
-2. Copy the `release/shiren5_qol_v<VERSION>/` folder into that directory so the path is:
-   ```text
-   load/01001960101C6000/shiren5_qol_v1.0/exefs/49376F1A3073E2CB971E83F0C9DCC1898314F873.ips
-   ```
-3. Enable `shiren5_qol_v1.0` in the game's Properties → Add-Ons / Mods list.
-
-### Nintendo Switch (Atmosphère CFW)
-Copy `release/atmosphere/` to the root of your SD card so the path is:
-```text
-sdmc:/atmosphere/exefs_patches/shiren5_qol/49376F1A3073E2CB971E83F0C9DCC1898314F873.ips
-```
-
 ## Building
+
+Place `Shiren5Plus_Switch.xci` in `game_mods/shiren5_switch/`, then run:
 
 ```bash
 cd game_mods/shiren5_switch
-./build.sh /path/to/main_uncompressed.bin
+./build.sh
 ```
+
+Output is written directly to `release/shiren5_switch_mod<VERSION>.nsp` (standalone `.nsp`, ready to run in Eden / Yuzu / Ryujinx or install on Switch CFW with no separate mod folders needed).
 
 ## Changelog
 
-- **1.0** — Initial Switch ExeFS IPS32 release: No Night Mode (all dungeons including night-only), 3x Gold earn, 72-slot Backpack (auto-upgrading saves), and L/R/X/B conversation + cutscene + immediate opening skip.
+- **1.0** — Initial standalone `.nsp` release: No Night Mode (all dungeons including night-only), 3x Gold earn, 72-slot Backpack (auto-upgrading saves), and L/R/X/B conversation + cutscene + immediate opening skip.

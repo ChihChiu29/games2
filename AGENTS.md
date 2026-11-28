@@ -12,7 +12,8 @@ Universal conventions for all projects and game mods in this repository. Project
   - `VERSION` — plain-text current version number (e.g., `1.3`).
   - `build.sh` — builds the next version and packages reproducible outputs into `release/`.
   - `src/` — project source code.
-  - `release/` — **only** final built/patched artifacts (e.g., `desktop-<VERSION>.jar`, `*_mod<VERSION>.apk`, `dinput8.dll`, `version.dll`, `eboot.bin`, DOSBox-Pure `.zip` packs) and user-facing `.ini` config files. Keep build and patcher scripts outside `release/`.
+  - `release/` — **only** final built/patched artifacts (e.g., `desktop-<VERSION>.jar`, `*_mod<VERSION>.apk`, `*_mod<VERSION>.nsp` / `*.xci`, `dinput8.dll`, `version.dll`, `eboot.bin`, DOSBox-Pure `.zip` packs) and user-facing `.ini` config files. Keep build and patcher scripts outside `release/`.
+  - **Nintendo Switch mods:** `release/` must contain **only** standalone `.nsp` or `.xci` files—never loose `exefs_patches/` / `atmosphere/` / `.ips` folder trees.
   - `README.md` — per-project usage, changelog, offsets/hooks, and build notes.
   - Additional project-specific directories as needed (e.g., `original_paks/`, `maps/`, `tools/`).
 - Keep `game_mods/<game>/` projects self-contained with the same `VERSION`, `build.sh` (and/or patcher script), `release/`, and `README.md` conventions.
@@ -26,6 +27,7 @@ Universal conventions for all projects and game mods in this repository. Project
 Never report a build as "done" without verifying the actual generated artifact:
 - **Java / `.jar` mods:** Confirm `META-INF/MANIFEST.MF`, target Java bytecode version (e.g., Java 8 / major 52 for StS), run `java -Xverify:all`, disassemble patched call sites with `javap` to verify exact method signatures, and execute helper methods in a JVM test.
 - **Android `.apk` mods:** Run `zipalign -c 4`, run official `apksigner verify --verbose` (v1/v2/v3), read back the patched bytes/instructions from inside the final `.apk`, and check `AndroidManifest.xml`/DEX for anti-tamper wrappers (e.g., ApkVision `Dex2C`/`libAPKVISION.so`).
+- **Nintendo Switch `.nsp` / `.xci` mods:** Read back the final `.nsp`/`.xci`, verify `.cnmt.nca` and all content NCA SHA-256 hashes & sizes, verify ExeFS `section_hashes[0]` / `MasterHash` / block hashes, verify NSO0 section SHA-256 hashes, and disassemble patched ARM64 sites from the extracted `main` NSO.
 - **Windows `.dll` / Console `eboot.bin` mods:** Verify exported symbols / ELF headers / patched machine code in the final output.
 
 ## 5. Source Game Files Server
@@ -33,5 +35,5 @@ Never report a build as "done" without verifying the actual generated artifact:
 - Download needed files directly into their corresponding project subdirectory.
 
 ## 6. Git Hygiene
-- **Never commit `.jar`, `.apk`, `.APK`, `.idsig`, `.exe`, `.EXE`, `.nds`, or `eboot*.bin` files.** Always keep large game binaries and built archives untracked via `.gitignore`.
+- **Never commit `.jar`, `.apk`, `.APK`, `.idsig`, `.exe`, `.EXE`, `.nds`, `.xci`, `.nsp`, `.nca`, or `eboot*.bin` files.** Always keep large game binaries and built archives untracked via `.gitignore`.
 - Clean up temporary test files/logs (e.g., `info.displayconfig`, `sts_cheat.log`) before committing.

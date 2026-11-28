@@ -17,6 +17,10 @@ Patches lib/arm64-v8a/libil2cpp.so (Unity IL2CPP v31, ARM64) with:
      - Rebinds MessageBoxSysText.TextSkip (0x8b) from buttonSouth to buttonNorth (Button_X)
        across all 5 gamepad input tables (0x02EB6390, 0x02F52330, 0x02FD9C74,
        0x03061598, 0x031705B0).
+     - Rebinds Event.Event_Message_Next (0x94) hold-slot from buttonSouth to buttonNorth
+       (Button_X) across all 5 gamepad input tables (0x02EB7B18, 0x02F53AB8, 0x02FDB400,
+       0x03062D1C, 0x03171D38) so holding X fast-forwards ALL NPC/story/event dialogs too
+       while A (buttonEast) still advances normally.
      - Patches MessageBoxSysText.TextSkip callback (0x038BCEF0 -> b #0x038BCF54) to
        remove the unseen/tutorial dialog skip lock so holding X fast-forwards all dialog.
      - Patches MessageBoxSysText.Enter callback (0x038BCEC8 -> b #0x038BCF54) so A
@@ -150,6 +154,16 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
             struct.pack("<I", enc_b(site, 0x03A6B144, link=True)),
             struct.pack("<I", enc_b(site, 0x03A6B1EC, link=True)),
             f"Rebind MessageBoxSysText.TextSkip table #{idx} -> buttonNorth (X)",
+        )
+    # Rebind Event.Event_Message_Next (0x94) hold-slot (mode=3) from buttonSouth -> buttonNorth (X)
+    # (Covers all NPC, town, and story/event dialogues while keeping A / buttonEast working too)
+    for idx, site in enumerate((0x02EB7B18, 0x02F53AB8, 0x02FDB400, 0x03062D1C, 0x03171D38), 1):
+        patch_va(
+            so,
+            site,
+            struct.pack("<I", enc_b(site, 0x03A6B144, link=True)),
+            struct.pack("<I", enc_b(site, 0x03A6B1EC, link=True)),
+            f"Rebind Event.Event_Message_Next hold-slot table #{idx} -> buttonNorth (X)",
         )
     # Remove unseen-dialog skip lock in MessageBoxSysText.TextSkip callback (0x038BCEF0 -> 0x038BCF54)
     patch_va(

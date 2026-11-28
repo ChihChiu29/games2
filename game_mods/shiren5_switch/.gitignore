@@ -1,0 +1,8 @@
+*.xci
+*.nsp
+*.nca
+*.nsz
+*.xcz
+main
+main_uncompressed.bin
+*.zip

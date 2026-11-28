@@ -199,7 +199,8 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
             struct.pack("<I", enc_b(bl_va, 0x03A6B1EC, link=True)),
             f"Rebind Event.Event_Message_Next Slot 2 table #{idx} -> buttonNorth (X)",
         )
-    # Remove unseen-dialog skip lock in MessageBoxSysText.TextSkip callback (0x038BCEF0 -> 0x038BCF54)
+    # Unlock MessageBoxSysText.TextSkip in all dialogs (0x038BCEF0 -> 0x038BCF54)
+    # Frees 0x038BCEF4..0x038BCF4F (92 bytes) for the ActScriptSystem 5x deltaTime helper below.
     patch_va(
         so,
         0x038BCEF0,
@@ -215,6 +216,62 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
         struct.pack("<I", enc_b(0x038BCEC8, 0x038BCF54)),
         "Allow MessageBoxSysText.Enter (A) to skip typing (0x038BCEC8 -> 0x038BCF54)",
     )
+
+    # [4] 5x Cutscene / Event Animation Fast-Forward while holding X (ActScriptSystem only)
+    # Uses freed cave at 0x038BCEF4..0x038BCF3B (72 bytes) after 0x038BCEF0 -> b #0x038BCF54.
+    # Calls UnityEngine.Time::get_deltaTime(), checks Event.Event_Message_Next (X held),
+    # and multiplies deltaTime by 5.0f while X is held. Normal dungeon gameplay is untouched.
+    cave_va = 0x038BCEF4
+    orig_cave = bytes.fromhex(
+        "f30300aa000c40f9a00200b497fbff97680e40f9c0000036280200b409554039"
+        "89000035e0031f2a0b000014880100b4094140b9200080523f090071a0000054"
+        "3f0d007181000054"
+    )
+    act_helper = struct.pack(
+        "<18I",
+        0xA9BE7BFD,                          # 038bcef4: stp  x29, x30, [sp, #-0x20]!
+        0xFD000BE8,                          # 038bcef8: str  d8, [sp, #0x10]
+        enc_b(0x038BCEFC, 0x067F5C3C, True), # 038bcefc: bl   #0x067f5c3c (Time::get_deltaTime)
+        0x1E204008,                          # 038bcf00: fmov s8, s0
+        0xAA1F03E0,                          # 038bcf04: mov  x0, xzr
+        enc_b(0x038BCF08, 0x03A328A0, True), # 038bcf08: bl   #0x03a328a0 (InputManager.Instance)
+        0xB4000120,                          # 038bcf0c: cbz  x0, #0x038bcf30
+        0x52801081,                          # 038bcf10: mov  w1, #0x84 (Event)
+        0x52801282,                          # 038bcf14: mov  w2, #0x94 (Event_Message_Next)
+        0xAA1F03E3,                          # 038bcf18: mov  x3, xzr
+        enc_b(0x038BCF1C, 0x031AA4EC, True), # 038bcf1c: bl   #0x031aa4ec (bng::oeb)
+        0x34000080,                          # 038bcf20: cbz  w0, #0x038bcf30
+        0x1E229001,                          # 038bcf24: fmov s1, #5.0
+        0x1E210908,                          # 038bcf28: fmul s8, s8, s1
+        0xD503201F,                          # 038bcf2c: nop
+        0x1E204100,                          # 038bcf30: fmov s0, s8
+        0xFD400BE8,                          # 038bcf34: ldr  d8, [sp, #0x10]
+        0xA8C27BFD,                          # 038bcf38: ldp  x29, x30, [sp], #0x20
+    )
+    # Plus ret at 0x038bcf3c (replacing strb wzr, [x8, #0x13] = 1f4d0039)
+    patch_va(
+        so,
+        cave_va,
+        orig_cave + bytes.fromhex("1f4d0039"),
+        act_helper + struct.pack("<I", 0xD65F03C0),
+        "Install 5x ActScriptSystem deltaTime helper (while X held) at 0x038BCEF4",
+    )
+
+    act_dt_sites = (
+        0x035DA95C, 0x035F4970, 0x035FAB10, 0x035FAC3C, 0x035FAD68,
+        0x035FBC44, 0x035FC7D0, 0x035FF094, 0x0360CA70, 0x0360CCAC,
+        0x0360ECC0, 0x0360EE9C, 0x0360F850, 0x03621E94, 0x0362231C,
+        0x036223A8, 0x03624C10, 0x03625D40, 0x03626F0C, 0x0362DDF4,
+        0x03632804, 0x036329E4, 0x03632B98,
+    )
+    for site in act_dt_sites:
+        patch_va(
+            so,
+            site,
+            struct.pack("<I", enc_b(site, 0x067F5C3C, link=True)),
+            struct.pack("<I", enc_b(site, cave_va, link=True)),
+            f"Hook ActScriptSystem Time.get_deltaTime -> 5x helper",
+        )
 
     return bytes(so)
 

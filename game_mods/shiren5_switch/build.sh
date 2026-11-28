@@ -7,23 +7,21 @@ PYTHON="${PYTHON:-/home/chih/Workspace/venv/bin/python3}"
 BASE_XCI="${1:-${SCRIPT_DIR}/Shiren5Plus_Switch.xci}"
 UPD_NSP="${2:-${SCRIPT_DIR}/Shiren5Plus_Update_1.0.4.nsp}"
 KEYS="${3:-/home/chih/.local/share/eden/keys/prod.keys}"
+OUT_XCI="${SCRIPT_DIR}/release/shiren5_switch_v1.0.4_mod${VERSION}.xci"
+
+if [[ ! -f "${BASE_XCI}" ]] || [[ ! -f "${UPD_NSP}" ]]; then
+    echo "ERROR: Missing source files (${BASE_XCI} or ${UPD_NSP})" >&2
+    exit 1
+fi
 
 rm -rf "${SCRIPT_DIR}/release"
 mkdir -p "${SCRIPT_DIR}/release"
 
-if [[ -f "${BASE_XCI}" ]]; then
-    "${PYTHON}" "${SCRIPT_DIR}/patch_shiren5_switch.py" \
-        "${BASE_XCI}" \
-        "${SCRIPT_DIR}/release/shiren5_switch_base_mod${VERSION}.nsp" \
-        --keys "${KEYS}"
-fi
-
-if [[ -f "${UPD_NSP}" ]]; then
-    "${PYTHON}" "${SCRIPT_DIR}/patch_shiren5_switch.py" \
-        "${UPD_NSP}" \
-        "${SCRIPT_DIR}/release/shiren5_switch_update1.0.4_mod${VERSION}.nsp" \
-        --keys "${KEYS}"
-fi
+"${PYTHON}" "${SCRIPT_DIR}/patch_shiren5_switch.py" \
+    "${BASE_XCI}" \
+    "${OUT_XCI}" \
+    --update-nsp "${UPD_NSP}" \
+    --keys "${KEYS}"
 
 echo ""
 echo "Build complete (v${VERSION}):"

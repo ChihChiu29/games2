@@ -201,6 +201,10 @@ def aes_ecb_dec(data: bytes, key: bytes) -> bytes:
     return Cipher(algorithms.AES(key), modes.ECB()).decryptor().update(data)
 
 
+def aes_ecb_enc(data: bytes, key: bytes) -> bytes:
+    return Cipher(algorithms.AES(key), modes.ECB()).encryptor().update(data)
+
+
 def aes_ctr_crypt(data: bytes, key: bytes, ctr_upper: int, file_off: int) -> bytes:
     ctr = ctr_upper.to_bytes(8, "big") + (file_off >> 4).to_bytes(8, "big")
     return Cipher(algorithms.AES(key), modes.CTR(ctr)).decryptor().update(data)
@@ -531,6 +535,8 @@ def patch_program_nca_bytes(
     keys: dict[str, bytes],
     titlekeys: dict[bytes, bytes],
     bag_size: int,
+    target_dist: int = 0,
+    strip_rights_id: bool = False,
 ) -> tuple[bytes, bytes, dict]:
     hdr = bytearray(nca_xts_crypt(bytes(nca_bytes[:0xC00]), keys["header_key"], encrypt=False))
     assert hdr[0x200:0x204] == b"NCA3"
@@ -572,7 +578,13 @@ def patch_program_nca_bytes(
     struct.pack_into("<Q", fsh, 0x48, len(new_pfs0))
     hdr[0x400:0x600] = fsh
     hdr[0x280:0x2A0] = hashlib.sha256(bytes(fsh)).digest()
-    hdr[0x204] = 0  # distribution_type = Download (NSP)
+    hdr[0x204] = target_dist
+    if strip_rights_id and any(hdr[0x230:0x240]):
+        kgen = max(hdr[0x206], hdr[0x220])
+        kek_idx = 0 if kgen == 0 else kgen - 1
+        kek = keys[f"key_area_key_application_{kek_idx:02x}"]
+        hdr[0x230:0x240] = b"\x00" * 16
+        hdr[0x320:0x330] = aes_ecb_enc(dec_key, kek)
 
     nca_bytes[:0xC00] = nca_xts_crypt(bytes(hdr), keys["header_key"], encrypt=True)
     nca_bytes[s_off : s_off + s_sz] = aes_ctr_crypt(bytes(new_sec0_plain), dec_key, ctr_upper, s_off)
@@ -581,10 +593,27 @@ def patch_program_nca_bytes(
     return sha, sha[:16], prof
 
 
-def ensure_nca_dist_zero(nca_bytes: bytearray, keys: dict[str, bytes]) -> tuple[bytes, bytes]:
+def convert_nca_header(
+    nca_bytes: bytearray,
+    keys: dict[str, bytes],
+    titlekeys: dict[bytes, bytes],
+    target_dist: int = 0,
+    strip_rights_id: bool = False,
+) -> tuple[bytes, bytes]:
     hdr = bytearray(nca_xts_crypt(bytes(nca_bytes[:0xC00]), keys["header_key"], encrypt=False))
-    if hdr[0x204] != 0:
-        hdr[0x204] = 0
+    changed = False
+    if hdr[0x204] != target_dist:
+        hdr[0x204] = target_dist
+        changed = True
+    if strip_rights_id and any(hdr[0x230:0x240]):
+        dec_key = get_nca_section0_key(bytes(hdr), keys, titlekeys)
+        kgen = max(hdr[0x206], hdr[0x220])
+        kek_idx = 0 if kgen == 0 else kgen - 1
+        kek = keys[f"key_area_key_application_{kek_idx:02x}"]
+        hdr[0x230:0x240] = b"\x00" * 16
+        hdr[0x320:0x330] = aes_ecb_enc(dec_key, kek)
+        changed = True
+    if changed:
         nca_bytes[:0xC00] = nca_xts_crypt(bytes(hdr), keys["header_key"], encrypt=True)
     sha = hashlib.sha256(nca_bytes).digest()
     return sha, sha[:16]
@@ -595,6 +624,7 @@ def rebuild_cnmt_nca(
     keys: dict[str, bytes],
     titlekeys: dict[bytes, bytes],
     old_to_new: dict[bytes, tuple[bytes, bytes, int]],
+    target_dist: int = 0,
 ) -> tuple[bytes, bytes, bytes]:
     meta = bytearray(orig_meta)
     hdr = bytearray(nca_xts_crypt(bytes(meta[:0xC00]), keys["header_key"], encrypt=False))
@@ -639,7 +669,7 @@ def rebuild_cnmt_nca(
     struct.pack_into("<Q", fsh, 0x48, len(new_pfs0))
     hdr[0x400:0x600] = fsh
     hdr[0x280:0x2A0] = hashlib.sha256(bytes(fsh)).digest()
-    hdr[0x204] = 0
+    hdr[0x204] = target_dist
 
     meta[:0xC00] = nca_xts_crypt(bytes(hdr), keys["header_key"], encrypt=True)
     meta[s_off : s_off + s_sz] = aes_ctr_crypt(bytes(new_sec0_plain), dec_key, ctr_upper, s_off)
@@ -797,24 +827,42 @@ def verify_nsp(nsp_path: str, keys: dict[str, bytes], prof: dict) -> None:
             print(f"  [OK] {label} @ {s:#x}: {insns}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Build standalone patched Shiren 5 Plus (Switch) .nsp (Base or Update)")
-    parser.add_argument("input_file", help="Path to source .xci (Base) or .nsp (Base / Update 1.0.4)")
-    parser.add_argument("output_nsp", help="Path to output patched .nsp")
-    parser.add_argument("--keys", default="/home/chih/.local/share/eden/keys/prod.keys", help="Path to prod.keys")
-    parser.add_argument("--bag-size", type=int, default=72, help="Backpack slots (default: 72)")
-    args = parser.parse_args()
+def build_hfs0_header(items: list[tuple[str, int, int, bytes]], align: int = 0x200) -> bytes:
+    """Build an HFS0 header from [(name, size, hashed_size, sha256_of_hashed_prefix), ...]."""
+    str_table = bytearray()
+    str_offs = []
+    for name, _, _, _ in items:
+        str_offs.append(len(str_table))
+        str_table += name.encode("utf-8") + b"\x00"
+    hdr_raw = 16 + len(items) * 0x40 + len(str_table)
+    pad = (align - (hdr_raw % align)) % align
+    str_table += b"\x00" * pad
 
-    keys = load_prod_keys(args.keys)
-    kind, entries = read_container_entries(args.input_file)
-    print(f"Source {kind.upper()}: {args.input_file} ({len(entries)} entries)")
+    entries = bytearray()
+    cur_off = 0
+    for (_, sz, hsz, sha), s_off in zip(items, str_offs):
+        entries += struct.pack("<QQII8s32s", cur_off, sz, s_off, hsz, b"\x00" * 8, sha)
+        cur_off += sz
+    return struct.pack("<4sIII", b"HFS0", len(items), len(str_table), 0) + bytes(entries) + bytes(str_table)
+
+
+def process_package_ncas(
+    input_file: str,
+    keys: dict[str, bytes],
+    bag_size: int,
+    target_dist: int,
+    strip_rights_id: bool,
+) -> tuple[list[tuple[str, bytes | bytearray]], list[tuple[str, bytes]], dict]:
+    """Extract, patch Program NCA, convert headers, and rebuild Meta CNMT NCA."""
+    kind, entries = read_container_entries(input_file)
+    print(f"Source {kind.upper()}: {input_file} ({len(entries)} entries)")
 
     titlekeys: dict[bytes, bytes] = {}
     passthrough: list[tuple[str, bytes]] = []
     orig_meta_bytes = None
     nca_entries: list[tuple[str, int, int]] = []
 
-    with open(args.input_file, "rb") as f:
+    with open(input_file, "rb") as f:
         for name, off, sz in entries:
             if name.endswith(".tik"):
                 f.seek(off)
@@ -832,7 +880,7 @@ def main():
                 passthrough.append((name, f.read(sz)))
 
         old_to_new: dict[bytes, tuple[bytes, bytes, int]] = {}
-        out_items: list[tuple[str, bytes | bytearray]] = []
+        out_ncas: list[tuple[str, bytes | bytearray]] = []
         prof = None
 
         for name, off, sz in nca_entries:
@@ -841,22 +889,244 @@ def main():
             old_id = bytes.fromhex(name.split(".")[0])
             hdr_peek = nca_xts_crypt(bytes(raw[:0xC00]), keys["header_key"], False)
             ctype = hdr_peek[0x205]
-            if ctype == 0:  # Program NCA
+            if ctype == 0:
                 print(f"\nPatching Program NCA ({name}, {sz / 1048576:.2f} MiB)...")
-                new_sha, new_id, prof = patch_program_nca_bytes(raw, keys, titlekeys, bag_size=args.bag_size)
+                new_sha, new_id, prof = patch_program_nca_bytes(
+                    raw, keys, titlekeys, bag_size=bag_size,
+                    target_dist=target_dist, strip_rights_id=strip_rights_id,
+                )
             else:
-                new_sha, new_id = ensure_nca_dist_zero(raw, keys)
+                new_sha, new_id = convert_nca_header(
+                    raw, keys, titlekeys, target_dist=target_dist, strip_rights_id=strip_rights_id,
+                )
             old_to_new[old_id] = (new_sha, new_id, len(raw))
-            out_items.append((f"{new_id.hex()}.nca", raw))
+            out_ncas.append((f"{new_id.hex()}.nca", raw))
 
     assert orig_meta_bytes is not None and prof is not None
-    meta_bytes, _, meta_id = rebuild_cnmt_nca(orig_meta_bytes, keys, titlekeys, old_to_new)
-    out_items.append((f"{meta_id.hex()}.cnmt.nca", meta_bytes))
-    out_items.extend(passthrough)
+    meta_bytes, _, meta_id = rebuild_cnmt_nca(
+        orig_meta_bytes, keys, titlekeys, old_to_new, target_dist=target_dist,
+    )
+    out_ncas.append((f"{meta_id.hex()}.cnmt.nca", meta_bytes))
+    return out_ncas, passthrough, prof
 
-    print(f"\nWriting standalone NSP: {args.output_nsp}...")
-    write_nsp(args.output_nsp, out_items)
-    verify_nsp(args.output_nsp, keys, prof)
+
+def write_super_xci(
+    out_xci: str,
+    orig_xci: str,
+    secure_ncas: list[tuple[str, bytes | bytearray]],
+) -> None:
+    """Build a trimmed SuperXCI (Base + Update NCAs in secure HFS0, empty update partition)."""
+    with open(orig_xci, "rb") as f:
+        xci_hdr = bytearray(f.read(0x200))
+        xci_pre = f.read(0xF000 - 0x200)  # gamecard cert & padding up to 0xF000
+        # Read original logo & normal partitions verbatim
+        f.seek(0x130)
+        hfs_off, _ = struct.unpack("<QQ", f.read(16))
+        f.seek(hfs_off)
+        _, nf, ss, _ = struct.unpack("<4sIII", f.read(16))
+        ent = [struct.unpack("<QQII8s32s", f.read(0x40)) for _ in range(nf)]
+        strs = f.read(ss)
+        db = hfs_off + 16 + nf * 0x40 + ss
+        parts = {}
+        for o, sz, so, hs, _, _ in ent:
+            n = strs[so:].split(b"\x00", 1)[0].decode()
+            if n in ("logo", "normal"):
+                f.seek(db + o)
+                parts[n] = (f.read(sz), hs)
+
+    # Empty update HFS0 (0x200 bytes)
+    upd_hfs0 = struct.pack("<4sIII", b"HFS0", 0, 0x1F0, 0) + b"\x00" * 0x1F0
+    logo_data, logo_hsz = parts["logo"]
+    norm_data, norm_hsz = parts["normal"]
+
+    # Build secure HFS0 header
+    sec_meta = []
+    for name, data in secure_ncas:
+        hsz = min(0x200, len(data))
+        sec_meta.append((name, len(data), hsz, hashlib.sha256(bytes(data[:hsz])).digest()))
+    sec_hdr = build_hfs0_header(sec_meta, align=0x200)
+    sec_total_sz = len(sec_hdr) + sum(len(d) for _, d in secure_ncas)
+
+    # Build root HFS0 header (4 partitions: update, logo, normal, secure)
+    root_items = [
+        ("update", len(upd_hfs0), len(upd_hfs0), hashlib.sha256(upd_hfs0).digest()),
+        ("logo", len(logo_data), logo_hsz, hashlib.sha256(logo_data[:logo_hsz]).digest()),
+        ("normal", len(norm_data), norm_hsz, hashlib.sha256(norm_data[:norm_hsz]).digest()),
+        ("secure", sec_total_sz, len(sec_hdr), hashlib.sha256(sec_hdr).digest()),
+    ]
+    root_hdr = build_hfs0_header(root_items, align=0x200)
+    assert len(root_hdr) == 0x200
+
+    sec_file_off = 0xF000 + len(root_hdr) + len(upd_hfs0) + len(logo_data) + len(norm_data)
+    total_sz = sec_file_off + sec_total_sz
+    assert (sec_file_off & 0x1FF) == 0 and (total_sz & 0x1FF) == 0
+
+    # Update XCI header
+    struct.pack_into("<I", xci_hdr, 0x104, sec_file_off // 0x200)
+    xci_hdr[0x10D] = 0xFA if total_sz <= (1 << 30) else 0xF8
+    struct.pack_into("<I", xci_hdr, 0x118, (total_sz // 0x200) - 1)
+    struct.pack_into("<QQ", xci_hdr, 0x130, 0xF000, len(root_hdr))
+    xci_hdr[0x140:0x160] = hashlib.sha256(root_hdr).digest()
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_xci)), exist_ok=True)
+    with open(out_xci, "wb") as out:
+        out.write(xci_hdr)
+        out.write(xci_pre)
+        out.write(root_hdr)
+        out.write(upd_hfs0)
+        out.write(logo_data)
+        out.write(norm_data)
+        out.write(sec_hdr)
+        for _, data in secure_ncas:
+            out.write(data)
+    assert os.path.getsize(out_xci) == total_sz
+
+
+def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list[dict]) -> None:
+    print(f"\n[VERIFY] Reading back SuperXCI {xci_path} ({os.path.getsize(xci_path)} bytes)...")
+    with open(xci_path, "rb") as f:
+        hdr = f.read(0x200)
+        assert hdr[0x100:0x104] == b"HEAD"
+        sec_start = struct.unpack_from("<I", hdr, 0x104)[0] * 0x200
+        valid_end = (struct.unpack_from("<I", hdr, 0x118)[0] + 1) * 0x200
+        assert valid_end == os.path.getsize(xci_path), "XCI valid_end mismatch"
+        hfs_off, hfs_sz = struct.unpack_from("<QQ", hdr, 0x130)
+        f.seek(hfs_off)
+        rh = f.read(hfs_sz)
+        assert hashlib.sha256(rh).digest() == hdr[0x140:0x160], "Root HFS0 hash mismatch"
+
+        _, nf, ss, _ = struct.unpack_from("<4sIII", rh, 0)
+        db = hfs_off + 16 + nf * 0x40 + ss
+        sec_off = None
+        for i in range(nf):
+            o, sz, so, hs, _, sha = struct.unpack_from("<QQII8s32s", rh, 16 + i * 0x40)
+            n = rh[16 + nf * 0x40 + so :].split(b"\x00", 1)[0].decode()
+            f.seek(db + o)
+            assert hashlib.sha256(f.read(hs)).digest() == sha, f"Root HFS0 hash mismatch for {n}"
+            if n == "secure":
+                sec_off = db + o
+                assert sec_off == sec_start, "secure_area_start mismatch"
+
+        assert sec_off is not None
+        f.seek(sec_off)
+        m2, nf2, ss2, _ = struct.unpack("<4sIII", f.read(16))
+        assert m2 == b"HFS0"
+        e2 = [struct.unpack("<QQII8s32s", f.read(0x40)) for _ in range(nf2)]
+        s2 = f.read(ss2)
+        db2 = sec_off + 16 + nf2 * 0x40 + ss2
+        file_map = {}
+        for o2, sz2, so2, hs2, _, sha2 in e2:
+            n2 = s2[so2:].split(b"\x00", 1)[0].decode()
+            f.seek(db2 + o2)
+            assert hashlib.sha256(f.read(hs2)).digest() == sha2, f"Secure HFS0 prefix hash mismatch for {n2}"
+            file_map[n2] = (db2 + o2, sz2)
+        print(f"  [OK] XCI Header + Root HFS0 + Secure HFS0 ({nf2} NCAs) hashes verified!")
+
+        meta_names = sorted(n for n in file_map if n.endswith(".cnmt.nca"))
+        assert len(meta_names) == len(expected_profs), f"Expected {len(expected_profs)} CNMTs, got {meta_names}"
+
+        from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+        md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+
+        for meta_name in meta_names:
+            moff, msz = file_map[meta_name]
+            f.seek(moff)
+            meta_raw = f.read(msz)
+            assert meta_name == f"{hashlib.sha256(meta_raw).digest()[:16].hex()}.cnmt.nca"
+            mhdr = nca_xts_crypt(meta_raw[:0xC00], keys["header_key"], False)
+            assert mhdr[0x204] == 1 and not any(mhdr[0x230:0x240])
+            assert hashlib.sha256(mhdr[0x400:0x600]).digest() == mhdr[0x280:0x2A0]
+            mkey = get_nca_section0_key(mhdr, keys, {})
+            ms_start, ms_end = struct.unpack_from("<II", mhdr, 0x240)
+            ms_off, ms_sz = ms_start * 0x200, (ms_end - ms_start) * 0x200
+            mfsh = mhdr[0x400:0x600]
+            m_ctr = struct.unpack_from("<Q", mfsh, 0x140)[0]
+            _, _, m_hoff, m_hsz, m_poff, m_psz = struct.unpack_from("<IIQQQQ", mfsh, 0x28)
+            mdec = aes_ctr_crypt(meta_raw[ms_off : ms_off + ms_sz], mkey, m_ctr, ms_off)
+            assert hashlib.sha256(mdec[m_hoff : m_hoff + m_hsz]).digest() == mfsh[0x08:0x28]
+            cnmt_name, cnmt = next((n, c) for n, c in parse_pfs0(mdec[m_poff : m_poff + m_psz]) if n.endswith(".cnmt"))
+            print(f"  [OK] Verified Meta {meta_name} ({cnmt_name})")
+
+            ext_sz = struct.unpack_from("<H", cnmt, 0x0E)[0]
+            cnt = struct.unpack_from("<H", cnmt, 0x10)[0]
+            pos = 0x20 + ext_sz
+            for _ in range(cnt):
+                exp_sha = cnmt[pos : pos + 32]
+                exp_id = cnmt[pos + 32 : pos + 48]
+                exp_sz = int.from_bytes(cnmt[pos + 48 : pos + 54], "little")
+                ctype = cnmt[pos + 54]
+                pos += 56
+                if ctype == 6:
+                    continue
+                fname = f"{exp_id.hex()}.nca"
+                off, sz = file_map[fname]
+                assert sz == exp_sz
+                f.seek(off)
+                h = hashlib.sha256()
+                rem = sz
+                while rem > 0:
+                    h.update(f.read(min(rem, 4 * 1024 * 1024)))
+                    rem -= min(rem, 4 * 1024 * 1024)
+                assert h.digest() == exp_sha, f"SHA256 mismatch for {fname}"
+                f.seek(off)
+                phdr = nca_xts_crypt(f.read(0xC00), keys["header_key"], False)
+                assert phdr[0x204] == 1 and not any(phdr[0x230:0x240]), f"{fname} not standard Gamecard crypto"
+                if ctype == 1:
+                    assert hashlib.sha256(phdr[0x400:0x600]).digest() == phdr[0x280:0x2A0]
+                    pkey = get_nca_section0_key(phdr, keys, {})
+                    ps_start, ps_end = struct.unpack_from("<II", phdr, 0x240)
+                    ps_off, ps_sz = ps_start * 0x200, (ps_end - ps_start) * 0x200
+                    pfsh = phdr[0x400:0x600]
+                    p_ctr = struct.unpack_from("<Q", pfsh, 0x140)[0]
+                    p_blk, _, p_hoff, p_hsz, p_poff, p_psz = struct.unpack_from("<IIQQQQ", pfsh, 0x28)
+                    f.seek(off + ps_off)
+                    pdec = aes_ctr_crypt(f.read(ps_sz), pkey, p_ctr, ps_off)
+                    assert hashlib.sha256(pdec[p_hoff : p_hoff + p_hsz]).digest() == pfsh[0x08:0x28]
+                    pfs_bytes = pdec[p_poff : p_poff + p_psz]
+                    assert build_pfs0_hash_table(pfs_bytes, p_blk) == pdec[p_hoff : p_hoff + p_hsz]
+                    main_nso = dict(parse_pfs0(pfs_bytes))["main"]
+                    bid = main_nso[0x40:0x54].hex().upper()
+                    prof = PROFILES[bid]
+                    t_off, _, t_sz = struct.unpack_from("<III", main_nso, 0x10)
+                    t_csz = struct.unpack_from("<I", main_nso, 0x60)[0]
+                    text_u = lz4.block.decompress(main_nso[t_off : t_off + t_csz], uncompressed_size=t_sz)
+                    assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
+                    lo = lambda a: a + prof["d_lo"]
+                    hi = lambda a: a + prof["d_hi"]
+                    ins1 = next(md.disasm(text_u[lo(0x0913C0) : lo(0x0913C4)], lo(0x0913C0)))
+                    ins2 = next(md.disasm(text_u[hi(0x0FAB98) : hi(0x0FAB9C)], hi(0x0FAB98)))
+                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, AddGitan={ins2.mnemonic} {ins2.op_str}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build patched Shiren 5 Plus (Switch) .nsp or merged SuperXCI .xci")
+    parser.add_argument("input_file", help="Path to source Base .xci (or single .nsp)")
+    parser.add_argument("output_file", help="Path to output patched .nsp or .xci")
+    parser.add_argument("--update-nsp", help="Optional Update .nsp (e.g. v1.0.4) to merge into a single SuperXCI (.xci)")
+    parser.add_argument("--keys", default="/home/chih/.local/share/eden/keys/prod.keys", help="Path to prod.keys")
+    parser.add_argument("--bag-size", type=int, default=72, help="Backpack slots (default: 72)")
+    args = parser.parse_args()
+
+    keys = load_prod_keys(args.keys)
+
+    if args.update_nsp or args.output_file.lower().endswith(".xci"):
+        assert args.update_nsp, "--update-nsp is required when building a merged SuperXCI"
+        base_ncas, _, base_prof = process_package_ncas(
+            args.input_file, keys, bag_size=args.bag_size, target_dist=1, strip_rights_id=True,
+        )
+        upd_ncas, _, upd_prof = process_package_ncas(
+            args.update_nsp, keys, bag_size=args.bag_size, target_dist=1, strip_rights_id=True,
+        )
+        print(f"\nWriting merged SuperXCI (Base + Update v1.0.4): {args.output_file}...")
+        write_super_xci(args.output_file, args.input_file, base_ncas + upd_ncas)
+        verify_super_xci(args.output_file, keys, [base_prof, upd_prof])
+    else:
+        ncas, passthrough, prof = process_package_ncas(
+            args.input_file, keys, bag_size=args.bag_size, target_dist=0, strip_rights_id=False,
+        )
+        print(f"\nWriting standalone NSP: {args.output_file}...")
+        write_nsp(args.output_file, ncas + passthrough)
+        verify_nsp(args.output_file, keys, prof)
 
 
 if __name__ == "__main__":

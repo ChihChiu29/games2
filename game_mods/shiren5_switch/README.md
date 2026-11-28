@@ -34,12 +34,12 @@ cd game_mods/shiren5_switch
 ./build.sh
 ```
 
-Outputs are written directly to `release/`:
-- `release/shiren5_switch_base_mod<VERSION>.nsp` — Patched Base Game (v1.0.0)
-- `release/shiren5_switch_update1.0.4_mod<VERSION>.nsp` — Patched Update (v1.0.4; install to NAND on top of the base game in Eden / Yuzu / Ryujinx / Switch CFW to run at v1.0.4 with all QoL mods active)
+Output is written directly to a **single all-in-one SuperXCI** in `release/`:
+- `release/shiren5_switch_v1.0.4_mod<VERSION>.xci` (~548 MB) — Base Game + Patched v1.0.4 Update merged into one standalone `.xci` (standard Gamecard crypto, trimmed of the unused 386 MB Switch OS firmware partition). Just open/load this single file in Eden / Yuzu / Ryujinx / Switch CFW—no separate update install needed!
 
 ## Changelog
 
+- **1.4** — Merged Base Game + Patched v1.0.4 Update into a **single standalone SuperXCI** (`release/shiren5_switch_v1.0.4_mod1.4.xci`, ~548 MB, standard Gamecard crypto with ticket stripped into `key_area[2]`, empty OS update partition).
 - **1.3** — Added full **v1.0.4 Update** support (`Build ID FB19CF5B87C694185F8305793DA00C6C94122F3D`), outputting both `shiren5_switch_base_mod1.3.nsp` and `shiren5_switch_update1.0.4_mod1.3.nsp` (preserving ticket/cert encryption & Patch `.cnmt` hashes).
 - **1.2** — Restricted all dialogue & cutscene skip hooks to **`X` key only** (`0x0400`), and gated `WaitFrames` / `WaitFramesSkippable` on `g_SceneManager->scene_id` (`[0x7ED630] + 0x8C`, skipping dungeon scenes `2` & `3`) so normal dungeon move/attack animations are 100% untouched.
 - **1.1** — Truly instant dialogue while holding **X / L / R** (0 frames/char text print, 0-frame page scroll, 0-frame inline `[WAIT]`) + fixed `WaitFrames` / `WaitFramesSkippable` event animation skip (split-pad safe, no false scene_id filter).

@@ -26,6 +26,7 @@ Uninstall the existing Shiren 6 app first (back up your save if needed), then in
 
 ## Changelog
 
+- **1.3** — Switched `MessageBoxSysText.TextSkip` (`0x8b`) and `Event.Event_Message_Next` (`0x94` Slot 2) trigger mode from `#1` (On-Press) to `#3` (Hold) across all 5 gamepad tables so holding X down continuously fast-forwards through entire conversations without repeated presses.
 - **1.2** — Rebound `Event.Event_Message_Next` (`0x94` hold-slot) to `buttonNorth` (X) across all 5 gamepad tables so holding on-screen/gamepad X fast-forwards all NPC, town, and story/event dialogs (not just system popups).
 - **1.1** — Added dialog fast-forward on X (`buttonNorth`, unlocked for all dialogs) + instant A text-typing skip; fixed `ccz::tny` (`0x032AA1C8`) so dungeon bag-size rules never shrink the 72-slot backpack.
 - **1.0** — Initial release: 3x Gold (Gitan) earn + 3x Backpack size (72 slots, auto-upgrading saves).

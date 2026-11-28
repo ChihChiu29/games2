@@ -145,25 +145,59 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
             f"Patch ccz::tny dungeon bag-size rule -> {bag_size}",
         )
 
-    # [3] Dialog Fast-Forward on X (buttonNorth) + Instant A Advance
+    # [3] Dialog Fast-Forward on X (buttonNorth, Hold mode) + Instant A Advance
     # Rebind MessageBoxSysText.TextSkip (0x8b) from buttonSouth (0x03A6B144) -> buttonNorth (0x03A6B1EC)
-    for idx, site in enumerate((0x02EB6390, 0x02F52330, 0x02FD9C74, 0x03061598, 0x031705B0), 1):
+    # and switch its trigger mode from #1 (On-Press) -> #3 (Hold) so holding X continuously fast-forwards.
+    for idx, (mode_va, bl_va) in enumerate(
+        (
+            (0x02EB6304, 0x02EB6390),
+            (0x02F522A0, 0x02F52330),
+            (0x02FD9BE4, 0x02FD9C74),
+            (0x03061508, 0x03061598),
+            (0x03170520, 0x031705B0),
+        ),
+        1,
+    ):
         patch_va(
             so,
-            site,
-            struct.pack("<I", enc_b(site, 0x03A6B144, link=True)),
-            struct.pack("<I", enc_b(site, 0x03A6B1EC, link=True)),
+            mode_va,
+            bytes.fromhex("21008052"),  # mov w1, #1 (On-Press)
+            bytes.fromhex("61008052"),  # mov w1, #3 (Hold)
+            f"Set MessageBoxSysText.TextSkip table #{idx} trigger mode -> Hold (#3)",
+        )
+        patch_va(
+            so,
+            bl_va,
+            struct.pack("<I", enc_b(bl_va, 0x03A6B144, link=True)),
+            struct.pack("<I", enc_b(bl_va, 0x03A6B1EC, link=True)),
             f"Rebind MessageBoxSysText.TextSkip table #{idx} -> buttonNorth (X)",
         )
-    # Rebind Event.Event_Message_Next (0x94) hold-slot (mode=3) from buttonSouth -> buttonNorth (X)
-    # (Covers all NPC, town, and story/event dialogues while keeping A / buttonEast working too)
-    for idx, site in enumerate((0x02EB7B18, 0x02F53AB8, 0x02FDB400, 0x03062D1C, 0x03171D38), 1):
+    # Rebind Event.Event_Message_Next (0x94) Slot 2 from buttonSouth -> buttonNorth (X)
+    # and switch its trigger mode from #1 (On-Press) -> #3 (Hold) so holding X continuously
+    # fast-forwards all NPC, town, and story/event dialogs (while Slot 1 A stays single-press).
+    for idx, (mode_va, bl_va) in enumerate(
+        (
+            (0x02EB7A8C, 0x02EB7B18),
+            (0x02F53A28, 0x02F53AB8),
+            (0x02FDB370, 0x02FDB400),
+            (0x03062C8C, 0x03062D1C),
+            (0x03171CA8, 0x03171D38),
+        ),
+        1,
+    ):
         patch_va(
             so,
-            site,
-            struct.pack("<I", enc_b(site, 0x03A6B144, link=True)),
-            struct.pack("<I", enc_b(site, 0x03A6B1EC, link=True)),
-            f"Rebind Event.Event_Message_Next hold-slot table #{idx} -> buttonNorth (X)",
+            mode_va,
+            bytes.fromhex("21008052"),  # mov w1, #1 (On-Press)
+            bytes.fromhex("61008052"),  # mov w1, #3 (Hold)
+            f"Set Event.Event_Message_Next Slot 2 table #{idx} trigger mode -> Hold (#3)",
+        )
+        patch_va(
+            so,
+            bl_va,
+            struct.pack("<I", enc_b(bl_va, 0x03A6B144, link=True)),
+            struct.pack("<I", enc_b(bl_va, 0x03A6B1EC, link=True)),
+            f"Rebind Event.Event_Message_Next Slot 2 table #{idx} -> buttonNorth (X)",
         )
     # Remove unseen-dialog skip lock in MessageBoxSysText.TextSkip callback (0x038BCEF0 -> 0x038BCF54)
     patch_va(

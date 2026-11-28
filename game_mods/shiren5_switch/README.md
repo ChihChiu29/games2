@@ -23,7 +23,7 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
 4. **Instant Conversation, Cutscene & Opening Movie Skip (`X` Key Only)**
    - **Opening Movie (`0x0785C0`, `0x078600`):** Removes the 500 ms lock and 2-stage skip requirement so pressing any button immediately skips the opening movie.
    - **Instant Conversations (`0x089840` `IsMessageAdvance`, `0x166968`, `0x166BA0`, `0x166FF8`):** Holding **`X`** (`0x0400`) prints entire text boxes in **0 frames** (instant, no character-by-character delay), skips inline `[WAIT]` pauses and pixel-by-pixel page scrolling in **0 frames**, and auto-advances every box while stopping cleanly at Yes/No choices.
-   - **Cutscene / Event Waits (`0x086890` `WaitFrames` & `0x086930` `WaitFramesSkippable`):** Holding **`X`** (`0x0400`) outside dungeons (`g_SceneManager` at `[0x7ED630]`, `scene_id` at `+0x8C` not in `{2, 3}`) collapses scripted cutscene/event/opening waits to **1 frame**. Normal dungeon gameplay animations (moving, attacking, spells, enemy turns) are **100% untouched**.
+   - **Dialog / Event / Cutscene Animations (`0x086890` `WaitFrames`, `0x086930` `WaitFramesSkippable`, `0x15C340` `Fiber::Yield` 5x):** Holding **`X`** (`0x0400`) collapses scripted waits to **1 frame** and runs NPC/event fiber animations at **5x speed** whenever an **event script (`g_EventManager` `[0x7ED920] != NULL`)**, a **modal dialog window (`g_TalkManager` `[0x7ED7C8]->[+8] != NULL`)**, or a **non-gameplay cutscene (`g_DungeonManagerHolder` inactive)** is active—working identically in **both Towns AND Dungeons**! Normal gameplay animations (moving, attacking, spells, traps, enemy turns) remain **100% untouched at 1x speed**.
 
 ## Building
 
@@ -39,6 +39,7 @@ Output is written directly to a **single all-in-one SuperXCI** in `release/`:
 
 ## Changelog
 
+- **1.6** — Replaced the Town-vs-Dungeon check with a true **active Dialog / Event / Cutscene gate** (`g_EventManager [0x7ED920] != NULL` OR `g_TalkManager [0x7ED7C8]->[+8] != NULL` OR `g_DungeonManagerHolder` inactive). Holding **`X`** now speeds up NPC/event animations (5x fiber ticks + 1-frame `WaitFrames`) during dialogs and events in **both Towns AND Dungeons** (e.g. dungeon NPC encounters & boss cutscenes), while preserving normal gameplay (moving, attacking, spells, enemy turns) at 100% vanilla 1x speed everywhere.
 - **1.5** — Fixed Town vs Dungeon detection (`[DungeonManager+0x100]->[+0xA0] == 2` for Dungeon, `1` for Town) so `WaitFrames` works in Towns/Villages, and added **5x NPC / Cutscene Fiber animation speedup** (`0x15C340` / `0x15C7A0`) while holding **`X`** outside Dungeons (NPC walking, turning, jumping, emoting, and fades during chat run 5x faster; Dungeon animations stay 100% normal 1x speed).
 - **1.4** — Merged Base Game + Patched v1.0.4 Update into a **single standalone SuperXCI** (`release/shiren5_switch_v1.0.4_mod1.4.xci`, ~548 MB, standard Gamecard crypto with ticket stripped into `key_area[2]`, empty OS update partition).
 - **1.3** — Added full **v1.0.4 Update** support (`Build ID FB19CF5B87C694185F8305793DA00C6C94122F3D`), outputting both `shiren5_switch_base_mod1.3.nsp` and `shiren5_switch_update1.0.4_mod1.3.nsp` (preserving ticket/cert encryption & Patch `.cnmt` hashes).

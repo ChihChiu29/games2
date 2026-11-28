@@ -31,6 +31,8 @@ PROFILES = {
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
+        "got_event_mgr": 0x920,
+        "got_talk_mgr": 0x7C8,
     },
     "FB19CF5B87C694185F8305793DA00C6C94122F3D": {
         "label": "JP v1.0.4 (Update)",
@@ -40,6 +42,8 @@ PROFILES = {
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
+        "got_event_mgr": 0x920,
+        "got_talk_mgr": 0x7C8,
     },
 }
 
@@ -77,6 +81,19 @@ def enc_cbz(src: int, dst: int, rt: int, is64: bool = True) -> int:
     assert (rel & 3) == 0 and -(1 << 20) <= rel < (1 << 20)
     base = 0xB4000000 if is64 else 0x34000000
     return base | (((rel >> 2) & 0x7FFFF) << 5) | (rt & 31)
+
+
+def enc_cbnz(src: int, dst: int, rt: int, is64: bool = True) -> int:
+    rel = dst - src
+    assert (rel & 3) == 0 and -(1 << 20) <= rel < (1 << 20)
+    base = 0xB5000000 if is64 else 0x35000000
+    return base | (((rel >> 2) & 0x7FFFF) << 5) | (rt & 31)
+
+
+def enc_tbz(src: int, dst: int, rt: int, bit: int) -> int:
+    rel = dst - src
+    assert (rel & 3) == 0 and -(1 << 15) <= rel < (1 << 15) and 0 <= bit < 64
+    return 0x36000000 | ((bit >> 5) << 31) | ((bit & 0x1F) << 19) | (((rel >> 2) & 0x3FFF) << 5) | (rt & 31)
 
 
 def enc_adrp(pc: int, target_page: int, rd: int) -> int:
@@ -394,7 +411,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x16DC00), struct.pack("<I", 0x321D07F5), struct.pack("<I", enc_movz_w(21, 0xFF)),
           "ItemBag::Serialize: bracelet 2 sentinel 0x18 -> 0xFF")
 
-    print("\n[4] Instant Conversation, 5x Town/Cutscene NPC Animations & Opening Skip (X Key Only)...")
+    print("\n[4] Instant Conversation, 5x Dialog/Event NPC Animations & Opening Skip (X Key Only)...")
     patch(lo(0x0785C0), struct.pack("<I", 0x54FFFC8B), struct.pack("<I", NOP),
           "Opening Movie: remove 500ms skip lock")
     # Jump straight from 0x0785f0 -> 0x078614 (frees 0x0785f4..0x078614 = 32B!)
@@ -405,39 +422,43 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(lo(0x08990C), struct.pack("<I", 0x34FFFC8B), struct.pack("<I", NOP),
           "IsMessageAdvance: always enable hold-to-fast-forward (path 2)")
 
-    # Shared helper: is_cutscene_x_held() -> w8 = 1 iff (X key held AND NOT in Dungeon mode == 2)
-    # Checks g_DungeonManagerHolder ([0x7ed6d0]) -> active ([+0x70]) -> dm ([+0x78]) -> info ([+0x100]) -> mode ([+0xa0]):
-    #   mode == 1 is Town/Village (allow skip!), mode == 2 is Dungeon (DO NOT skip!).
-    cave_is_x = lo(0x091420)  # 108B inside 0x091420..0x0914d8
+    # Shared helper: is_dialog_event_x_held() -> w8 = 1 iff X key (0x0400) is held AND:
+    #   1. g_DungeonManagerHolder ([0x7ed6d0]) is NULL or inactive ([+0x70] == 0) (Opening/Logos/Endings), OR
+    #   2. g_EventManager ([0x7ed920]) != NULL (any Story/NPC/Boss Event Script in Town OR Dungeon!), OR
+    #   3. g_TalkManager ([0x7ed7c8]) != NULL && active_window ([+0x08]) != NULL (any Dialog Window in Town OR Dungeon!).
+    # Returns 0 during all normal gameplay (walking, attacking, spells, traps, enemy turns) in both Town & Dungeon!
+    cave_is_x = lo(0x091420)  # 116B @ 0x091420..0x091494
     patch(cave_is_x, None, pack_insns([
-        enc_adrp(cave_is_x + 0x00, prof["got_page"], 8),      # +00: adrp x8, #0x7ed000
-        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),           # +04: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
-        enc_ldr_x_imm(9, 9, 0),                               # +08: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x0C, cave_is_x + 0x34, 9),       # +0c: cbz x9, check_pad
-        enc_ldrb_w_imm(10, 9, 0x70),                          # +10: ldrb w10, [x9, #0x70] (is_active?)
-        enc_cbz(cave_is_x + 0x14, cave_is_x + 0x34, 10, is64=False),  # +14: cbz w10, check_pad
-        enc_ldr_x_imm(9, 9, 0x78),                            # +18: ldr x9, [x9, #0x78] (DungeonManager*)
-        enc_cbz(cave_is_x + 0x1C, cave_is_x + 0x34, 9),       # +1c: cbz x9, check_pad
-        enc_ldr_x_imm(9, 9, 0x100),                           # +20: ldr x9, [x9, #0x100] (mode_info*)
-        enc_cbz(cave_is_x + 0x24, cave_is_x + 0x34, 9),       # +24: cbz x9, check_pad
-        enc_ldr_w_imm(9, 9, 0xA0),                            # +28: ldr w9, [x9, #0xa0] (1=Town, 2=Dungeon)
-        enc_cmp_w_imm(9, 2),                                  # +2c: cmp w9, #2 (in Dungeon?)
-        enc_bcond(cave_is_x + 0x30, cave_is_x + 0x64, COND_EQ),  # +30: b.eq ret_zero
-        enc_ldr_x_imm(8, 8, prof["got_pad_mgr"]),             # +34: check_pad: ldr x8, [x8, #0x5b0]
-        enc_ldr_x_imm(8, 8, 0),                               # +38: ldr x8, [x8]
-        enc_cbz(cave_is_x + 0x3C, cave_is_x + 0x64, 8),       # +3c: cbz x8, ret_zero
-        enc_ldrb_w_imm(9, 8, 0x1A4),                          # +40: ldrb w9, [x8, #0x1a4] (is_split?)
-        enc_cbz(cave_is_x + 0x44, cave_is_x + 0x50, 9, is64=False),  # +44: cbz w9, unsplit
-        enc_ldr_x_imm(8, 8, 0x188),                           # +48: ldr x8, [x8, #0x188] (split Pad*)
-        enc_b(cave_is_x + 0x4C, cave_is_x + 0x54),            # +4c: b read_pad
-        enc_add_x_imm(8, 8, 8),                               # +50: unsplit: add x8, x8, #8
-        enc_cbz(cave_is_x + 0x54, cave_is_x + 0x64, 8),       # +54: read_pad: cbz x8, ret_zero
-        enc_ldr_w_imm(8, 8, 0x110),                           # +58: ldr w8, [x8, #0x110] (Pad->held)
-        0x530A2908,                                           # +5c: ubfx w8, w8, #10, #1 (X key = 0x400)
-        RET,                                                  # +60: ret
-        enc_mov_w_wzr(8),                                     # +64: ret_zero: mov w8, wzr
-        RET,                                                  # +68: ret
-    ]), "Cave: shared is_cutscene_x_held() helper (Town/Cutscene + X-only, excludes Dungeon)")
+        enc_adrp(cave_is_x + 0x00, prof["got_page"], 8),              # +00: adrp x8, #0x7ed000
+        enc_ldr_x_imm(9, 8, prof["got_pad_mgr"]),                     # +04: ldr x9, [x8, #0x5b0] (&g_PadManager)
+        enc_ldr_x_imm(9, 9, 0),                                       # +08: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x0C, cave_is_x + 0x64, 9),               # +0c: cbz x9, ret_zero
+        enc_ldrb_w_imm(10, 9, 0x1A4),                                 # +10: ldrb w10, [x9, #0x1a4] (is_split?)
+        enc_cbz(cave_is_x + 0x14, cave_is_x + 0x20, 10, is64=False),  # +14: cbz w10, unsplit
+        enc_ldr_x_imm(9, 9, 0x188),                                   # +18: ldr x9, [x9, #0x188] (split Pad*)
+        enc_b(cave_is_x + 0x1C, cave_is_x + 0x24),                    # +1c: b read_pad
+        enc_add_x_imm(9, 9, 8),                                       # +20: unsplit: add x9, x9, #8
+        enc_cbz(cave_is_x + 0x24, cave_is_x + 0x64, 9),               # +24: read_pad: cbz x9, ret_zero
+        enc_ldr_w_imm(9, 9, 0x110),                                   # +28: ldr w9, [x9, #0x110] (Pad->held)
+        enc_tbz(cave_is_x + 0x2C, cave_is_x + 0x64, 9, 10),           # +2c: tbz w9, #10, ret_zero (X = 0x400)
+        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),                   # +30: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
+        enc_ldr_x_imm(9, 9, 0),                                       # +34: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x38, cave_is_x + 0x6C, 9),               # +38: cbz x9, ret_one (outside dungeon/town)
+        enc_ldrb_w_imm(10, 9, 0x70),                                  # +3c: ldrb w10, [x9, #0x70] (is_active?)
+        enc_cbz(cave_is_x + 0x40, cave_is_x + 0x6C, 10, is64=False),  # +40: cbz w10, ret_one
+        enc_ldr_x_imm(9, 8, prof["got_event_mgr"]),                   # +44: ldr x9, [x8, #0x920] (&g_EventManager)
+        enc_ldr_x_imm(9, 9, 0),                                       # +48: ldr x9, [x9]
+        enc_cbnz(cave_is_x + 0x4C, cave_is_x + 0x6C, 9),              # +4c: cbnz x9, ret_one (Event active!)
+        enc_ldr_x_imm(9, 8, prof["got_talk_mgr"]),                    # +50: ldr x9, [x8, #0x7c8] (&g_TalkManager)
+        enc_ldr_x_imm(9, 9, 0),                                       # +54: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x58, cave_is_x + 0x64, 9),               # +58: cbz x9, ret_zero
+        enc_ldr_x_imm(9, 9, 8),                                       # +5c: ldr x9, [x9, #8] (active_window*)
+        enc_cbnz(cave_is_x + 0x60, cave_is_x + 0x6C, 9),              # +60: cbnz x9, ret_one (Dialog open!)
+        enc_mov_w_wzr(8),                                             # +64: ret_zero: mov w8, wzr
+        RET,                                                          # +68: ret
+        enc_movz_w(8, 1),                                             # +6c: ret_one: mov w8, #1
+        RET,                                                          # +70: ret
+    ]), "Cave: shared is_dialog_event_x_held() helper (Event/Dialog/Cutscene + X-only, Town & Dungeon)")
 
     # WaitFrames / WaitFramesSkippable helper (32B @ 0x0785f4..0x078614)
     cave_wf = lo(0x0785F4)
@@ -445,26 +466,26 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         0xAA1E03EB,                                           # +00: mov x11, x30
         enc_cmp_w_imm(0, 1),                                  # +04: cmp w0, #1
         enc_bcond(cave_wf + 0x08, cave_wf + 0x18, COND_LE),   # +08: b.le done
-        enc_bl(cave_wf + 0x0C, cave_is_x),                    # +0c: bl is_cutscene_x_held
+        enc_bl(cave_wf + 0x0C, cave_is_x),                    # +0c: bl is_dialog_event_x_held
         enc_cbz(cave_wf + 0x10, cave_wf + 0x18, 8, is64=False),  # +10: cbz w8, done
         enc_movz_w(0, 1),                                     # +14: mov w0, #1
         enc_cmp_w_imm(0, 1),                                  # +18: done: cmp w0, #1
         0xD65F0160,                                           # +1c: ret x11
-    ]), "Cave: WaitFrames / WaitFramesSkippable X-only Town/Cutscene skip helper")
+    ]), "Cave: WaitFrames / WaitFramesSkippable X-only Dialog/Event skip helper")
     patch(lo(0x08689C), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x08689C), cave_wf)),
-          "WaitFrames: hook cmp w0, #1 -> X-only Town/Cutscene skip helper")
+          "WaitFrames: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
     patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
-          "WaitFramesSkippable: hook cmp w0, #1 -> X-only Town/Cutscene skip helper")
+          "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
 
-    # 5x NPC / Cutscene Fiber Animation Speedup (52B @ 0x09148C..0x0914C0)
-    # Hooked at main loop Fiber::Yield(0) (0x15c340): ticks all NPC/event fibers 5x per VSync when holding X outside Dungeons!
-    cave_fiber5x = lo(0x09148C)
+    # 5x NPC / Cutscene Fiber Animation Speedup (52B @ 0x091494..0x0914c8)
+    # Hooked at main loop Fiber::Yield(0) (0x15c340): ticks all NPC/event fibers 5x per VSync when holding X during any dialog/event/cutscene!
+    cave_fiber5x = lo(0x091494)
     fiber_yield = lo(0x0865D0)
     patch(cave_fiber5x, None, pack_insns([
         0xA9BE7BFD,                                           # +00: stp x29, x30, [sp, #-0x20]!
         0xF9000BF3,                                           # +04: str x19, [sp, #0x10]
         enc_bl(cave_fiber5x + 0x08, fiber_yield),             # +08: bl Fiber::Yield (tick #1)
-        enc_bl(cave_fiber5x + 0x0C, cave_is_x),               # +0c: bl is_cutscene_x_held
+        enc_bl(cave_fiber5x + 0x0C, cave_is_x),               # +0c: bl is_dialog_event_x_held
         enc_cbz(cave_fiber5x + 0x10, cave_fiber5x + 0x28, 8, is64=False),  # +10: cbz w8, done
         enc_movz_w(19, 4),                                    # +14: mov w19, #4 (4 extra ticks = 5x speed!)
         0xAA1F03E0,                                           # +18: loop: mov x0, xzr
@@ -474,12 +495,12 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         0xF9400BF3,                                           # +28: done: ldr x19, [sp, #0x10]
         0xA8C27BFD,                                           # +2c: ldp x29, x30, [sp], #0x20
         RET,                                                  # +30: ret
-    ]), "Cave: 5x NPC/Cutscene Fiber animation speedup helper (Town/Cutscene + X-only)")
+    ]), "Cave: 5x Dialog/Event/Cutscene Fiber animation speedup helper (Town & Dungeon + X-only)")
     patch(hi(0x15C340), struct.pack("<I", enc_bl(hi(0x15C340), fiber_yield)),
           struct.pack("<I", enc_bl(hi(0x15C340), cave_fiber5x)),
-          "MainLoop Fiber::Yield: hook -> 5x Town/Cutscene NPC animation speedup")
+          "MainLoop Fiber::Yield: hook -> 5x Dialog/Event NPC animation speedup")
 
-    cave_msg_skip = lo(0x0914C0)  # 16B @ 0x0914c0..0x0914d0
+    cave_msg_skip = lo(0x0914C8)  # 16B @ 0x0914c8..0x0914d8
     patch(cave_msg_skip, None, pack_insns([
         enc_ldr_w_imm(8, 8, 0x110),
         0x7216011F,  # tst w8, #0x400 (X key ONLY)

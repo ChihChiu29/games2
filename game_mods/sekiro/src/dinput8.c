@@ -25,11 +25,22 @@
 #include <string.h>
 #include <math.h>
 
+#ifndef MOD_VERSION
+#define MOD_VERSION "1.1"
+#endif
+
 // ---- Verified Sekiro 1.06 RVAs & Offsets ----
 #define RVA_WORLD_CHR_MAN     0x3D7A140ULL
 #define RVA_GAME_DATA_MAN     0x3D5AA20ULL
+#define RVA_SOLO_PARAM_REPO   0x3D97810ULL  // SoloParamRepositoryImp*
 #define RVA_SIG_WCM           0x0A66D99ULL
 #define RVA_SIG_GDM           0x07B1EBBULL
+
+// SoloParamRepositoryImp -> SpEffectParam (table index 0x0F, entry stride 0x48)
+#define OFF_REPO_SPEFFECT_CNT 0x04A8ULL     // 0x70 + 0x0F * 0x48
+#define OFF_REPO_SPEFFECT_CAP 0x04B0ULL     // 0x78 + 0x0F * 0x48
+#define OFF_SPEFFECT_DURATION 0x0008ULL     // float effectEndurance (seconds)
+#define OFF_SPEFFECT_JG_BYTE  0x014DULL     // uint8_t JustGuard level byte (0xC04859)
 
 #define OFF_WCM_PLAYER_INS    0x0088ULL
 #define OFF_PI_MODULE_BAG     0x1FF8ULL
@@ -70,8 +81,12 @@ static double g_hp_regen_pct_per_sec = 2.0;
 static int    g_levelup_roll_enabled = 1;
 static int    g_attack_roll_chance = 50;   // 0..100
 static double g_hp_bonus_pct_per_roll = 5.0;
+static double g_parry_window_mult = 1.50;
 static int    g_sound_enabled = 1;
 static char   g_chain_dll[MAX_PATH] = {0};
+
+// ---- Runtime SpEffectParam tracking ----
+static uintptr_t g_patched_speffect_param = 0;
 
 // ---- Persistent state ----
 static int g_last_skill_level = -1;
@@ -164,6 +179,42 @@ static int write_i32(uintptr_t addr, int32_t val) {
     return 1;
 }
 
+static int read_u8(uintptr_t addr, uint8_t *out) {
+    if (!is_readable(addr, 1)) return 0;
+    *out = *(volatile uint8_t *)addr;
+    return 1;
+}
+
+static int read_u16(uintptr_t addr, uint16_t *out) {
+    if (!is_readable(addr, 2)) return 0;
+    *out = *(volatile uint16_t *)addr;
+    return 1;
+}
+
+static int read_u32(uintptr_t addr, uint32_t *out) {
+    if (!is_readable(addr, 4)) return 0;
+    *out = *(volatile uint32_t *)addr;
+    return 1;
+}
+
+static int read_u64(uintptr_t addr, uint64_t *out) {
+    if (!is_readable(addr, 8)) return 0;
+    *out = *(volatile uint64_t *)addr;
+    return 1;
+}
+
+static int read_f32(uintptr_t addr, float *out) {
+    if (!is_readable(addr, 4)) return 0;
+    *out = *(volatile float *)addr;
+    return 1;
+}
+
+static int write_f32(uintptr_t addr, float val) {
+    if (!is_writable(addr, 4)) return 0;
+    *(volatile float *)addr = val;
+    return 1;
+}
+
 // ---- Config & State I/O ----
 static void init_paths(HMODULE hMod) {
     char path[MAX_PATH] = {0};
@@ -194,6 +245,11 @@ static void load_config(void) {
     g_hp_bonus_pct_per_roll = atof(buf);
     if (g_hp_bonus_pct_per_roll < 0.0) g_hp_bonus_pct_per_roll = 0.0;
     if (g_hp_bonus_pct_per_roll > 100.0) g_hp_bonus_pct_per_roll = 100.0;
+
+    GetPrivateProfileStringA("Parry", "parry_window_multiplier", "1.50", buf, sizeof(buf), g_ini_path);
+    g_parry_window_mult = atof(buf);
+    if (g_parry_window_mult < 0.5) g_parry_window_mult = 0.5;
+    if (g_parry_window_mult > 5.0) g_parry_window_mult = 5.0;
 
     g_sound_enabled = GetPrivateProfileIntA("General", "sound_enabled", 1, g_ini_path);
     GetPrivateProfileStringA("General", "chain_dinput8_dll", "", g_chain_dll, sizeof(g_chain_dll), g_ini_path);
@@ -406,8 +462,70 @@ static DWORD WINAPI worker_main(LPVOID param) {
 
         if (!g_logged_ingame) {
             g_logged_ingame = 1;
-            log_msg("In-game detected: HP=%d/%d (base=%d), Vitality=%d, AttackPower=%d, SkillLevel=%d",
-                    hp, max_hp, base_max_hp, base_vit + 9, base_atk, skill_level);
+            log_msg("[Sekiro Mod v%s] In-game detected: HP=%d/%d (base=%d), Vitality=%d, AttackPower=%d, SkillLevel=%d, ParryMult=%.2fx",
+                    MOD_VERSION, hp, max_hp, base_max_hp, base_vit + 9, base_atk, skill_level, g_parry_window_mult);
+        }
+
+        // 0. Extend JustGuard (deflect) SpEffectParam durations once per loaded SpEffectParam table
+        if (fabs(g_parry_window_mult - 1.0) > 0.001) {
+            uintptr_t repo = 0, res_cap = 0, holder = 0, param_data = 0;
+            uint32_t cnt = 0;
+            if (read_ptr(base + RVA_SOLO_PARAM_REPO, &repo) && repo &&
+                read_u32(repo + OFF_REPO_SPEFFECT_CNT, &cnt) && cnt > 0 &&
+                read_ptr(repo + OFF_REPO_SPEFFECT_CAP, &res_cap) && res_cap &&
+                read_ptr(res_cap + 0x70, &holder) && holder &&
+                read_ptr(holder + 0x70, &param_data) && param_data &&
+                param_data != g_patched_speffect_param) {
+
+                uint16_t num_rows = 0;
+                uint8_t fmt = 0, flag2 = 0;
+                if (read_u16(param_data + 0x0A, &num_rows) && num_rows > 0 && num_rows < 30000 &&
+                    read_u8(param_data + 0x2D, &fmt) && read_u8(param_data + 0x2E, &flag2)) {
+
+                    int is_64 = ((fmt & 0x80) != 0) && ((flag2 & 0x02) != 0);
+                    uintptr_t tbl_start = param_data + (is_64 ? 0x40ULL : 0x30ULL);
+                    uintptr_t stride = is_64 ? 0x18ULL : 0x0CULL;
+                    int patched = 0;
+
+                    for (uint16_t i = 0; i < num_rows; i++) {
+                        uintptr_t desc = tbl_start + (uintptr_t)i * stride;
+                        int64_t row_id = -1;
+                        uint64_t row_off = 0;
+                        if (is_64) {
+                            uint64_t id_u = 0;
+                            if (!read_u64(desc, &id_u) || !read_u64(desc + 8, &row_off)) continue;
+                            row_id = (int64_t)id_u;
+                        } else {
+                            int32_t id_s = -1;
+                            uint32_t off_u = 0;
+                            if (!read_i32(desc, &id_s) || !read_u32(desc + 4, &off_u)) continue;
+                            row_id = (int64_t)id_s;
+                            row_off = (uint64_t)off_u;
+                        }
+                        if (row_off == 0 || row_off > 0x04000000ULL) continue;
+
+                        uintptr_t row = param_data + (uintptr_t)row_off;
+                        uint8_t jg_byte = 0;
+                        float dur = 0.0f;
+                        if (!read_u8(row + OFF_SPEFFECT_JG_BYTE, &jg_byte)) continue;
+                        if (!read_f32(row + OFF_SPEFFECT_DURATION, &dur)) continue;
+
+                        int is_jg_id = (row_id >= 105000 && row_id <= 105099);
+                        if ((is_jg_id || jg_byte > 0) && isfinite(dur) && dur >= 0.02f && dur <= 0.55f) {
+                            float new_dur = dur * (float)g_parry_window_mult;
+                            if (write_f32(row + OFF_SPEFFECT_DURATION, new_dur)) {
+                                patched++;
+                                log_msg("  [Parry] SpEffect %lld: duration %.4fs -> %.4fs (jgByte=%u)",
+                                        (long long)row_id, dur, new_dur, (unsigned)jg_byte);
+                            }
+                        }
+                    }
+
+                    g_patched_speffect_param = param_data;
+                    log_msg("[Parry] Extended %d JustGuard SpEffect row(s) by %.2fx (paramData=0x%llX, rows=%u, 64bit=%d)",
+                            patched, g_parry_window_mult, (unsigned long long)param_data, (unsigned)num_rows, is_64);
+                }
+            }
         }
 
         // 1. Keep accumulated MaxHP bonus applied across loads/respawns/Prayer Necklaces

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Build Demon's Souls (PS5 Remake / KytyPS5) Natural HP Regen patch.
+"""Build Demon's Souls (PS5 Remake / KytyPS5) Natural HP & MP Regen patch (v1.4).
 
 Verified against demon_eboot.bin (unencrypted PS5 SELF, SEG[1] off=0xFE50, VA=0x0):
-  - Hook VA        = 0x34DA9E (call 0x34D4D0 = DemonsSoul::ChrInsMan::_UpdateChr_ByListsPre)
-  - Code Cave VA   = 0x216300 (224B dead debug console command, 0 direct callers)
-  - WorldChrMan VA = 0x27CF378 -> +0x258 = PlayerIns*
-  - PlayerIns      = +0x710 (HP), +0x718 (MaxHP)
+  - Hook VA        = 0x374EE6 (inside PlayerIns::Update -> call 0x325FF0 ChrIns::UpdateStamina)
+  - Code Cave VA   = 0x11A010 (429B dead function: 0 calls, 0 jmps, 0 LEAs, 0 ptr64 refs in entire binary)
+  - WorldChrMan VA = 0x27CF378 -> +0x258 = local PlayerIns*
+  - PlayerIns      = +0x710 (HP), +0x718 (MaxHP), +0x71C (MP), +0x720 (MaxMP)
   - ChrIns::SetHp  = 0x325890 (rdi=PlayerIns*, esi=newHp)
-  - BSS counter VA = 0x33717A0 (4-byte frame counter at end of PH[7] .bss)
+  - ChrIns::SetMp  = 0x3259E0 (rdi=PlayerIns*, esi=newMp)
+  - BSS counter VA = 0x278B650 (4-byte counter in PH[7] RW .data->.bss alignment gap 0x278B648..0x278B687)
 
-Regen rate: every 20 frames (~3x/sec @ 60fps, ~1.5x/sec @ 30fps), heals max(1, maxHp / 150) (~2%/sec @ 60fps).
+Regen rate: every 20 frames (~3x/sec @ 60fps, ~1.5x/sec @ 30fps):
+  - HP: heals max(1, maxHp / 150) (~2% MaxHP/sec @ 60fps) while hp > 0 && hp < maxHp
+  - MP: heals max(1, maxMp / 150) (~2% MaxMP/sec @ 60fps) while hp > 0 && mp < maxMp
 """
 import os
 import struct
@@ -17,13 +20,14 @@ import capstone
 import keystone
 
 EBOOT_SEG1_OFF = 0xFE50
-HOOK_VA        = 0x34DA9E
-ORIG_TARGET    = 0x34D4D0
-CAVE_VA        = 0x216300
-CAVE_MAX       = 0xE0                # 224 bytes (0x216300..0x2163E0)
+HOOK_VA        = 0x374EE6
+ORIG_TARGET    = 0x325FF0
+CAVE_VA        = 0x11A010
+CAVE_MAX       = 0x1A0               # 416 bytes (0x11A010..0x11A1B0, total dead fn = 429B)
 WCM_VA         = 0x27CF378
 SETHP_VA       = 0x325890
-BSS_CNT_VA     = 0x33717A0
+SETMP_VA       = 0x3259E0
+BSS_CNT_VA     = 0x278B650
 
 
 def encode_call_rel32(src_va, dst_va):
@@ -37,36 +41,36 @@ def main():
 
     def build_asm(wcm_disp, bss_disp):
         return f"""
-            // 1. Call original _UpdateChr_ByListsPre with incoming args intact (stack aligned via push rbx)
+            // 1. Call original ChrIns::UpdateStamina(rdi=PlayerIns*, xmm0=dt)
+            //    Stack is 16B-aligned after push rbx. rbx holds PlayerIns* in caller.
             push rbx
             call {ORIG_TARGET}
 
-            // 2. Resolve WorldChrMan -> PlayerIns
+            // 2. Only run on the local player (WorldChrMan->PlayerIns == rbx)
             mov rax, qword ptr [rip + {wcm_disp}]
             test rax, rax
             jz done
-            mov rbx, qword ptr [rax + 0x258]
-            test rbx, rbx
-            jz done
+            cmp rbx, qword ptr [rax + 0x258]
+            jne done
 
-            // 3. Only regenerate while alive and below MaxHP (hp > 0 && hp < maxHp)
+            // 3. Only regenerate while alive (hp > 0)
             mov eax, dword ptr [rbx + 0x710]
             test eax, eax
             jle done
-            mov edx, dword ptr [rbx + 0x718]
-            cmp eax, edx
-            jge done
 
-            // 4. Increment frame counter in .bss; heal every 20 frames (~3x/sec @ 60fps)
+            // 4. Increment frame counter in .bss; tick every 20 frames (~3x/sec @ 60fps)
             lea r8, [rip + {bss_disp}]
             mov r9d, dword ptr [r8]
             inc r9d
             cmp r9d, 20
-            jl store_cnt
+            jb store_cnt
             xor r9d, r9d
             mov dword ptr [r8], r9d
 
-            // 5. heal = max(1, maxHp / 150) (~2% MaxHP/sec @ 60fps)
+            // 5. HP Regen: if (hp < maxHp) SetHp(rbx, min(maxHp, hp + max(1, maxHp / 150)))
+            mov edx, dword ptr [rbx + 0x718]
+            cmp eax, edx
+            jge check_mp
             mov r10d, eax
             mov r11d, edx
             mov eax, edx
@@ -74,17 +78,40 @@ def main():
             mov ecx, 150
             idiv ecx
             test eax, eax
-            jg has_heal
+            jg hp_has_heal
             mov eax, 1
-        has_heal:
+        hp_has_heal:
             add eax, r10d
             cmp eax, r11d
             cmovg eax, r11d
-
-            // 6. Call ChrIns::SetHp(PlayerIns* rdi, int32_t esi)
             mov rdi, rbx
             mov esi, eax
             call {SETHP_VA}
+
+        check_mp:
+            // 6. MP Regen: if (maxMp > 0 && mp < maxMp) SetMp(rbx, min(maxMp, mp + max(1, maxMp / 150)))
+            mov eax, dword ptr [rbx + 0x71c]
+            mov edx, dword ptr [rbx + 0x720]
+            test edx, edx
+            jle done
+            cmp eax, edx
+            jge done
+            mov r10d, eax
+            mov r11d, edx
+            mov eax, edx
+            cdq
+            mov ecx, 150
+            idiv ecx
+            test eax, eax
+            jg mp_has_heal
+            mov eax, 1
+        mp_has_heal:
+            add eax, r10d
+            cmp eax, r11d
+            cmovg eax, r11d
+            mov rdi, rbx
+            mov esi, eax
+            call {SETMP_VA}
             jmp done
 
         store_cnt:
@@ -118,7 +145,7 @@ def main():
         print(f"  {ins.address:#x}: {ins.mnemonic:8s} {ins.op_str}")
     print(f"Hook @ {HOOK_VA:#x}: {orig_hook.hex()} -> {new_hook.hex()}")
 
-    eboot_path = "/home/chih/Workspace/git/games2/game_mods/demon_souls/demon_eboot.bin"
+    eboot_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demon_eboot.bin")
     if os.path.exists(eboot_path):
         with open(eboot_path, "rb") as f:
             f.seek(EBOOT_SEG1_OFF + HOOK_VA)
@@ -129,7 +156,7 @@ def main():
     out_dir = os.path.dirname(os.path.abspath(__file__))
     patcher_path = os.path.join(out_dir, "patch_demonsouls_eboot.py")
     patcher_code = f'''#!/usr/bin/env python3
-"""Patch Demon's Souls (PS5 Remake / KytyPS5) eboot.bin with Natural HP Regen (~2% MaxHP/sec @ 60fps).
+"""Patch Demon's Souls (PS5 Remake / KytyPS5) eboot.bin with Natural HP & MP Regen (~2%/sec @ 60fps).
 
 Usage:
     python patch_demonsouls_eboot.py /path/to/eboot.bin
@@ -187,7 +214,7 @@ def main():
         f.seek(SEG1_OFF + HOOK_VA)
         f.write(NEW_HOOK)
 
-    print(f"Successfully patched {{path}} with Natural HP Regen!")
+    print(f"Successfully patched {{path}} with Natural HP & MP Regen!")
 
 
 if __name__ == "__main__":

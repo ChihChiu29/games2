@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch Demon's Souls (PS5 Remake / KytyPS5) eboot.bin with Natural HP Regen (~2% MaxHP/sec @ 60fps).
+"""Patch Demon's Souls (PS5 Remake / KytyPS5) eboot.bin with Natural HP & MP Regen (~2%/sec @ 60fps).
 
 Usage:
     python patch_demonsouls_eboot.py /path/to/eboot.bin
@@ -10,11 +10,11 @@ import shutil
 import sys
 
 SEG1_OFF  = 0xfe50
-HOOK_VA   = 0x34da9e
-ORIG_HOOK = bytes.fromhex("e82dfaffff")
-NEW_HOOK  = bytes.fromhex("e85d88ecff")
-CAVE_VA   = 0x216300
-CAVE_DATA = bytes.fromhex("53e8ca711300488b056b905b024885c0746b488b98580200004885db745f8b831007000085c07e558b931807000039d07d4b4c8d0567b41503458b0841ffc14183f9147c354531c94589084189c24189d389d099b996000000f7f985c07f05b8010000004401d04439d8410f4fc34889df89c6e818f51000eb034589085bc3")
+HOOK_VA   = 0x374ee6
+ORIG_HOOK = bytes.fromhex("e80511fbff")
+NEW_HOOK  = bytes.fromhex("e82551daff")
+CAVE_VA   = 0x11a010
+CAVE_DATA = bytes.fromhex("53e8dabf2000488b055b536b024885c00f84b5000000483b98580200000f85a80000008b831007000085c00f8e9a0000004c8d0508166702458b0841ffc14183f9140f82800000004531c94589088b931807000039d07d2d4189c24189d389d099b996000000f7f985c07f05b8010000004401d04439d8410f4fc34889df89c6e8fbb720008b831c0700008b932007000085d27e3639d07d324189c24189d389d099b996000000f7f985c07f05b8010000004401d04439d8410f4fc34889df89c6e80ab92000eb034589085bc3")
 
 
 def main():
@@ -57,7 +57,7 @@ def main():
         f.seek(SEG1_OFF + HOOK_VA)
         f.write(NEW_HOOK)
 
-    print(f"Successfully patched {path} with Natural HP Regen!")
+    print(f"Successfully patched {path} with Natural HP & MP Regen!")
 
 
 if __name__ == "__main__":

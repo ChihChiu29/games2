@@ -42,6 +42,7 @@ SRC_APK = os.path.join(DIR, "com.spikechunsoft.shirenthewanderer6plus.ww.apk")
 OUT_DIR = os.path.join(DIR, "release")
 KEY_DIR = "/home/chih/Workspace/git/games2/game_mods/common"
 IL2CPP_ENTRY = "lib/arm64-v8a/libil2cpp.so"
+STUB_ENTRY = "lib/arm64-v8a/libstub.so"
 VA_DELTA = 0x4000  # PT_LOAD[1]: va = file_off + 0x4000
 
 
@@ -276,8 +277,33 @@ def patch_libil2cpp(so_bytes: bytes, gold_mult: int, bag_size: int) -> bytes:
     return bytes(so)
 
 
+def patch_libstub(stub_bytes: bytes) -> bytes:
+    """Disable ApkVision title/banner overlay and update-check dialog in libstub.so."""
+    buf = bytearray(stub_bytes)
+    ret_insn = bytes.fromhex("c0035fd6")  # ARM64: ret
+    targets = (
+        (0x5DFD4, "ff0305d1", "Disable ApkVision services::b()V"),
+        (0x5F378, "ffc301d1", "Disable ApkVision services::run()V #1"),
+        (0x5F8F8, "ffc301d1", "Disable ApkVision services::run()V #2"),
+        (0x5FACC, "ffc301d1", "Disable ApkVision services::run()V #3"),
+        (0x5FCA0, "ffc301d1", "Disable ApkVision services::run()V #4"),
+        (0x67004, "fd7bbaa9", "Disable ApkVision services::o(Context, JSONObject)V (update dialog)"),
+        (0x6A9DC, "ffc303d1", "Disable ApkVision services::p(Context, Throwable)V (error dialog)"),
+        (0x75670, "ff4302d1", "Disable apkvision/sVMbOPAtE.krjUyALI(Activity)V (title/banner)"),
+        (0x76844, "ff8303d1", "Disable apkvision/YnLbgyrEk.vPoUAvVoP(Context)V (promo/update)"),
+    )
+    for off, exp_hex, desc in targets:
+        exp = bytes.fromhex(exp_hex)
+        actual = bytes(buf[off : off + 4])
+        if actual != exp:
+            raise RuntimeError(f"{desc} @ libstub+0x{off:x}: expected {exp_hex}, got {actual.hex()}")
+        buf[off : off + 4] = ret_insn
+        print(f"  [OK] {desc} @ libstub+0x{off:x}")
+    return bytes(buf)
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Patch Shiren 6 Plus Android APK (3x Gold + 3x Backpack)")
+    ap = argparse.ArgumentParser(description="Patch Shiren 6 Plus Android APK (3x Gold + 3x Backpack + X Fast-Forward + No ApkVision)")
     ap.add_argument("--gold-mult", type=int, default=3, help="Gold (Gitan) earn multiplier (1, 2, or 3; default: 3)")
     ap.add_argument("--bag-size", type=int, default=72, help="Backpack slots (default: 72 = 3x; 24 = vanilla)")
     args = ap.parse_args()
@@ -287,17 +313,21 @@ def main():
         version = f.read().strip()
 
     os.makedirs(OUT_DIR, exist_ok=True)
-    print(f"Reading {IL2CPP_ENTRY} from {SRC_APK}...")
+    print(f"Reading {IL2CPP_ENTRY} and {STUB_ENTRY} from {SRC_APK}...")
     with zipfile.ZipFile(SRC_APK, "r") as zin:
         so_bytes = zin.read(IL2CPP_ENTRY)
+        stub_bytes = zin.read(STUB_ENTRY)
 
     patched_so = patch_libil2cpp(so_bytes, args.gold_mult, args.bag_size)
+    patched_stub = patch_libstub(stub_bytes)
 
     unsigned_apk = os.path.join(OUT_DIR, f".tmp_shiren6_mod{version}.apk")
     signed_apk = os.path.join(OUT_DIR, f"Shiren6Plus_mod{version}.apk")
 
     print("Repacking 4KB-aligned Shiren 6 APK (1.4 GB — takes ~15-25s)...")
-    apk_v2_sign.repack_apk_aligned(SRC_APK, unsigned_apk, {IL2CPP_ENTRY: patched_so})
+    apk_v2_sign.repack_apk_aligned(
+        SRC_APK, unsigned_apk, {IL2CPP_ENTRY: patched_so, STUB_ENTRY: patched_stub}
+    )
     print("Signing with APK Signature Scheme v2...")
     apk_v2_sign.sign_apk_v2(unsigned_apk, signed_apk, KEY_DIR)
     os.remove(unsigned_apk)

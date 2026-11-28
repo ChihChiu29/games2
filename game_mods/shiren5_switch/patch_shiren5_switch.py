@@ -95,6 +95,20 @@ def enc_ldr_w_imm(rt: int, rn: int, off: int) -> int:
     return 0xB9400000 | ((off >> 2) << 10) | ((rn & 31) << 5) | (rt & 31)
 
 
+def enc_ldrb_w_imm(rt: int, rn: int, off: int) -> int:
+    assert 0 <= off <= 0xFFF
+    return 0x39400000 | (off << 10) | ((rn & 31) << 5) | (rt & 31)
+
+
+def enc_ldur_x(rt: int, rn: int, simm9: int) -> int:
+    assert -256 <= simm9 <= 255
+    return 0xF8400000 | ((simm9 & 0x1FF) << 12) | ((rn & 31) << 5) | (rt & 31)
+
+
+def enc_csel_w(rd: int, rn: int, rm: int, cond: int) -> int:
+    return 0x1A800000 | ((rm & 31) << 16) | ((cond & 0xF) << 12) | ((rn & 31) << 5) | (rd & 31)
+
+
 def enc_str_w_imm(rt: int, rn: int, off: int) -> int:
     assert (off & 3) == 0 and 0 <= (off >> 2) <= 0xFFF
     return 0xB9000000 | ((off >> 2) << 10) | ((rn & 31) << 5) | (rt & 31)
@@ -265,14 +279,12 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
         print(f"  [OK] {desc} @ {va:#x} ({len(replacement)}B)")
 
     print("\n[1] No Night Mode (ALL dungeons forced Always Day)...")
-    patch(0x0913C0, struct.pack("<I", 0x370003E0), struct.pack("<I", NOP),
-          "InitFloorDayNight: disable story/event night branch")
-    patch(0x0913E0, struct.pack("<I", 0x54000460), struct.pack("<I", NOP),
-          "InitFloorDayNight: disable night-only dungeon branch")
-    patch(0x0913E4, struct.pack("<I", 0x394B5268), struct.pack("<I", enc_b(0x0913E4, 0x091408)),
+    # Jump straight from 0x0913c0 -> 0x091408 (Case 0: Always Day), bypassing story-night,
+    # night-only dungeon, and day_night_mode switch; frees 0x0913c4..0x091408 (68B) as dead cave.
+    patch(0x0913C0, struct.pack("<I", 0x370003E0), struct.pack("<I", enc_b(0x0913C0, 0x091408)),
           "InitFloorDayNight: force Case 0 (Always Day, is_night=0, hide Sun/Moon HUD)")
-    patch(0x091438, struct.pack("<I", 0x3607FC60), struct.pack("<I", enc_b(0x091438, 0x0913C4)),
-          "InitFloorDayNight: disable suspended-save night-demo branch")
+    patch(0x091438, struct.pack("<I", 0x3607FC60), struct.pack("<I", enc_b(0x091438, 0x091408)),
+          "InitFloorDayNight: suspended-save night-demo -> Case 0 (Always Day)")
     patch(0x09A440, struct.pack("<I", 0x394B500D), struct.pack("<I", enc_mov_w_wzr(13)),
           "UpdateDayNight: force floor mode 0 (Always Day)")
 
@@ -363,27 +375,67 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
 
     cave_wf = 0x09146C
     patch(cave_wf, None, pack_insns([
-        enc_cmp_w_imm(0, 1),
-        enc_bcond(cave_wf + 0x04, cave_wf + 0x44, COND_LE),
-        enc_adrp(cave_wf + 0x08, 0x7ED000, 8),
-        enc_ldr_x_imm(9, 8, 0x6C0),
-        enc_ldr_x_imm(9, 9, 0),
-        enc_cbz(cave_wf + 0x14, cave_wf + 0x24, 9),
-        enc_ldr_w_imm(9, 9, 0x7C),
-        enc_cmp_w_imm(9, 1),
-        enc_bcond(cave_wf + 0x20, cave_wf + 0x40, COND_EQ),
-        enc_ldr_x_imm(9, 8, 0x5B0),
-        enc_ldr_x_imm(9, 9, 0),
-        enc_cbz(cave_wf + 0x2C, cave_wf + 0x40, 9),
-        enc_ldr_w_imm(9, 9, 0x118),
-        0x7218093F,
-        enc_bcond(cave_wf + 0x38, cave_wf + 0x40, COND_EQ),
-        enc_movz_w(0, 1),
-        enc_cmp_w_imm(0, 1),
-        RET,
-    ]), "Cave: WaitFrames L/R/X non-dungeon skip helper")
+        enc_cmp_w_imm(0, 1),                        # +00: cmp w0, #1
+        enc_bcond(cave_wf + 0x04, cave_wf + 0x44, COND_LE),   # +04: b.le ret
+        enc_adrp(cave_wf + 0x08, 0x7ED000, 8),      # +08: adrp x8, #0x7ed000 (GOT)
+        enc_ldr_x_imm(8, 8, 0x5B0),                 # +0c: ldr x8, [x8, #0x5b0] (&g_PadManager)
+        enc_ldr_x_imm(8, 8, 0),                     # +10: ldr x8, [x8] (g_PadManager)
+        enc_cbz(cave_wf + 0x14, cave_wf + 0x40, 8), # +14: cbz x8, restore_cmp
+        enc_ldrb_w_imm(9, 8, 0x1A4),                # +18: ldrb w9, [x8, #0x1a4] (is_split?)
+        enc_cbz(cave_wf + 0x1C, cave_wf + 0x28, 9, is64=False),  # +1c: cbz w9, unsplit
+        enc_ldr_x_imm(8, 8, 0x188),                 # +20: ldr x8, [x8, #0x188] (split Pad*)
+        enc_b(cave_wf + 0x24, cave_wf + 0x2C),      # +24: b check_pad
+        enc_add_x_imm(8, 8, 8),                     # +28: unsplit: add x8, x8, #8
+        enc_cbz(cave_wf + 0x2C, cave_wf + 0x40, 8), # +2c: check_pad: cbz x8, restore_cmp
+        enc_ldr_w_imm(8, 8, 0x110),                 # +30: ldr w8, [x8, #0x110] (Pad->held)
+        0x7218091F,                                 # +34: tst w8, #0x700 (X | L | R)
+        enc_bcond(cave_wf + 0x38, cave_wf + 0x40, COND_EQ),   # +38: b.eq restore_cmp
+        enc_movz_w(0, 1),                           # +3c: mov w0, #1
+        enc_cmp_w_imm(0, 1),                        # +40: restore_cmp: cmp w0, #1
+        RET,                                        # +44: ret
+    ]), "Cave: WaitFrames / WaitFramesSkippable L/R/X skip helper (split-pad safe)")
     patch(0x08689C, struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(0x08689C, cave_wf)),
-          "WaitFrames: hook cmp w0, #1 -> L/R/X cutscene skip helper")
+          "WaitFrames (0x086890): hook cmp w0, #1 -> L/R/X cutscene/event skip helper")
+    patch(0x086940, struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(0x086940, cave_wf)),
+          "WaitFramesSkippable (0x086930): hook cmp w0, #1 -> L/R/X cutscene/event skip helper")
+
+    # 4d. Instant Dialogue Text Print (0 frames/char), Page Scroll (0 frames), and Inline [WAIT] (0 frames)
+    #     when holding X / L / R (0x0700). Inside MessageBox, [x29, #-0x78] is already the active Pad*.
+    cave_char_delay = 0x0913C4  # 24B inside freed InitFloorDayNight (0x0913c4..0x091408)
+    patch(cave_char_delay, None, pack_insns([
+        enc_ldur_x(9, 29, -0x78),                   # ldur x9, [x29, #-0x78] (Pad*)
+        enc_ldr_w_imm(9, 9, 0x110),                 # ldr w9, [x9, #0x110] (Pad->held)
+        enc_ldr_w_imm(8, 24, 0),                    # ldr w8, [x24] (normal frames_per_char)
+        0x7218093F,                                 # tst w9, #0x700 (X | L | R)
+        enc_csel_w(8, 31, 8, COND_NE),              # csel w8, wzr, w8, ne (0 frames/char if held!)
+        RET,
+    ]), "Cave: MessageBox instant text print (0 frames/char when holding X/L/R)")
+    patch(0x166968, struct.pack("<I", 0xB9400308), struct.pack("<I", enc_bl(0x166968, cave_char_delay)),
+          "MessageBox: hook per-char delay -> instant text helper")
+
+    cave_page_scroll = 0x0913DC  # 24B inside freed InitFloorDayNight (0x0913c4..0x091408)
+    patch(cave_page_scroll, None, pack_insns([
+        enc_ldur_x(10, 29, -0x78),                  # ldur x10, [x29, #-0x78] (Pad*)
+        enc_ldr_w_imm(10, 10, 0x110),               # ldr w10, [x10, #0x110] (Pad->held)
+        0x7218095F,                                 # tst w10, #0x700 (X | L | R)
+        enc_csel_w(9, 31, 9, COND_NE),              # csel w9, wzr, w9, ne (0-frame scroll if held!)
+        enc_cmp_w_imm(9, 1),                        # cmp w9, #1 (original insn)
+        RET,
+    ]), "Cave: MessageBox instant page scroll (0 frames when holding X/L/R)")
+    patch(0x166FF8, struct.pack("<I", 0x7100053F), struct.pack("<I", enc_bl(0x166FF8, cave_page_scroll)),
+          "MessageBox: hook page scroll -> instant scroll helper")
+
+    cave_inline_wait = 0x089944  # 24B inside dead IsMessageAdvance branch (0x089944..0x08995c)
+    patch(cave_inline_wait, None, pack_insns([
+        0x7840273A,                                 # ldrh w26, [x25], #2 (original insn)
+        enc_ldur_x(9, 29, -0x78),                   # ldur x9, [x29, #-0x78] (Pad*)
+        enc_ldr_w_imm(9, 9, 0x110),                 # ldr w9, [x9, #0x110] (Pad->held)
+        0x7218093F,                                 # tst w9, #0x700 (X | L | R)
+        enc_csel_w(26, 31, 26, COND_NE),            # csel w26, wzr, w26, ne (0-frame wait if held!)
+        RET,
+    ]), "Cave: MessageBox instant inline [WAIT] (0 frames when holding X/L/R)")
+    patch(0x166BA0, struct.pack("<I", 0x7840273A), struct.pack("<I", enc_bl(0x166BA0, cave_inline_wait)),
+          "MessageBox: hook inline [WAIT] -> instant wait helper")
 
 
 def patch_main_nso(orig_nso: bytes, bag_size: int = 72) -> bytes:
@@ -679,7 +731,15 @@ def verify_nsp(nsp_path: str, keys: dict[str, bytes]) -> None:
             ("SaveDataAddGitan", 0x148C68, 0x148C6C),
             ("ItemBag::ItemBag", 0x16A67C, 0x16A684),
             ("WaitFrames hook", 0x08689C, 0x0868A4),
+            ("WaitFramesSkippable", 0x086940, 0x086948),
             ("IsMessageAdvance", 0x089970, 0x089978),
+            ("MsgBox char delay", 0x166968, 0x166970),
+            ("MsgBox inline wait", 0x166BA0, 0x166BA8),
+            ("MsgBox page scroll", 0x166FF8, 0x167000),
+            ("Cave char_delay", 0x0913C4, 0x0913DC),
+            ("Cave page_scroll", 0x0913DC, 0x0913F4),
+            ("Cave inline_wait", 0x089944, 0x08995C),
+            ("Cave waitframes", 0x09146C, 0x0914B4),
         ]
         for label, s, e in checks:
             insns = "; ".join(f"{i.mnemonic} {i.op_str}" for i in md.disasm(text_u[s:e], s))

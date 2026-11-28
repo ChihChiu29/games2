@@ -22,8 +22,8 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
 
 4. **Instant Conversation, Cutscene & Opening Movie Skip**
    - **Opening Movie (`0x0785C0`, `0x078600`):** Removes the 500 ms lock and 2-stage skip requirement so pressing any button immediately skips the opening movie.
-   - **Conversation Fast-Forward (`0x089840` `IsMessageAdvance`):** Always enables hold-to-advance (`0x089898`, `0x08990C`) and expands the held-button mask (`0x089970` → `0x09143C`) to **L / R / X / B** (`0x0702`), rapidly skipping through any conversation while stopping cleanly at Yes/No choices.
-   - **Cutscene / Opening Waits (`0x086890` `WaitFrames`):** Hooks `0x08689C` → `0x09146C` so holding **L**, **R**, or **X** (`0x0700`) outside dungeons (`scene_id != 1`) collapses scripted animation/opening waits to **1 frame** without interfering with dungeon L/R controls.
+   - **Instant Conversations (`0x089840` `IsMessageAdvance`, `0x166968`, `0x166BA0`, `0x166FF8`):** Holding **X**, **L**, or **R** (`0x0700`) prints entire text boxes in **0 frames** (instant, no character-by-character delay), skips inline `[WAIT]` pauses and pixel-by-pixel page scrolling in **0 frames**, and auto-advances every box while stopping cleanly at Yes/No choices.
+   - **Event / Cutscene Waits (`0x086890` `WaitFrames` & `0x086930` `WaitFramesSkippable`):** Holding **X**, **L**, or **R** (`0x0700`) collapses scripted event/cutscene/opening waits to **1 frame** (split-pad safe).
 
 ## Building
 
@@ -38,4 +38,5 @@ Output is written directly to `release/shiren5_switch_mod<VERSION>.nsp` (standal
 
 ## Changelog
 
+- **1.1** — Truly instant dialogue while holding **X / L / R** (0 frames/char text print, 0-frame page scroll, 0-frame inline `[WAIT]`) + fixed `WaitFrames` / `WaitFramesSkippable` event animation skip (split-pad safe, no false scene_id filter).
 - **1.0** — Initial standalone `.nsp` release: No Night Mode (all dungeons including night-only), 3x Gold earn, 72-slot Backpack (auto-upgrading saves), and L/R/X/B conversation + cutscene + immediate opening skip.

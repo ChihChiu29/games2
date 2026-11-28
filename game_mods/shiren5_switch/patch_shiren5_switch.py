@@ -321,7 +321,7 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
     patch(0x16A680, struct.pack("<I", 0x321D07E2), struct.pack("<I", enc_movz_w(2, bag_size)),
           f"ItemBag::ItemBag: capacity 24 -> {bag_size}")
 
-    cave_bag_deser = 0x0914B4
+    cave_bag_deser = 0x09143C  # 24B inside dead night-demo branch (0x09143c..0x09145c)
     patch(cave_bag_deser, None, pack_insns([
         0xA9BF7BFD,
         enc_bl(cave_bag_deser + 4, 0x187F70),
@@ -361,55 +361,63 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
     patch(0x08990C, struct.pack("<I", 0x34FFFC8B), struct.pack("<I", NOP),
           "IsMessageAdvance: always enable hold-to-fast-forward (path 2)")
 
-    cave_msg_skip = 0x09143C
+    cave_msg_skip = 0x078604  # 16B dead after Opening Movie `0x078600: b #0x78614`
     patch(cave_msg_skip, None, pack_insns([
-        enc_ldr_w_imm(8, 8, 0x110),
-        enc_movz_w(9, 0x0702),
-        enc_tst_w_reg(8, 9),
-        enc_cset_w(20, COND_NE),
+        enc_ldr_w_imm(8, 8, 0x110),                 # ldr w8, [x8, #0x110] (Pad->held)
+        0x7216011F,                                 # tst w8, #0x400 (X key ONLY)
+        enc_cset_w(20, COND_NE),                    # cset w20, ne
         RET,
-    ]), "Cave: IsMessageAdvance L/R/X/B hold helper")
+    ]), "Cave: IsMessageAdvance X-only hold helper")
     patch(0x089970, struct.pack("<II", 0x39444108, 0x53010514),
           pack_insns([enc_bl(0x089970, cave_msg_skip), NOP]),
-          "IsMessageAdvance: hook held-button check -> L/R/X/B fast-forward")
+          "IsMessageAdvance: hook held-button check -> X-only fast-forward")
 
-    cave_wf = 0x09146C
+    # WaitFrames / WaitFramesSkippable: X key ONLY (0x400), and ONLY outside dungeons
+    # (g_SceneManager at [0x7ed630], scene_id at +0x8c: dungeon scenes are 2 and 3, i.e. (id & ~1) == 2).
+    cave_wf = 0x09146C  # 100B inside dead InitFloorDayNight cases (0x09146c..0x0914d8)
     patch(cave_wf, None, pack_insns([
         enc_cmp_w_imm(0, 1),                        # +00: cmp w0, #1
-        enc_bcond(cave_wf + 0x04, cave_wf + 0x44, COND_LE),   # +04: b.le ret
+        enc_bcond(cave_wf + 0x04, cave_wf + 0x60, COND_LE),   # +04: b.le ret
         enc_adrp(cave_wf + 0x08, 0x7ED000, 8),      # +08: adrp x8, #0x7ed000 (GOT)
-        enc_ldr_x_imm(8, 8, 0x5B0),                 # +0c: ldr x8, [x8, #0x5b0] (&g_PadManager)
-        enc_ldr_x_imm(8, 8, 0),                     # +10: ldr x8, [x8] (g_PadManager)
-        enc_cbz(cave_wf + 0x14, cave_wf + 0x40, 8), # +14: cbz x8, restore_cmp
-        enc_ldrb_w_imm(9, 8, 0x1A4),                # +18: ldrb w9, [x8, #0x1a4] (is_split?)
-        enc_cbz(cave_wf + 0x1C, cave_wf + 0x28, 9, is64=False),  # +1c: cbz w9, unsplit
-        enc_ldr_x_imm(8, 8, 0x188),                 # +20: ldr x8, [x8, #0x188] (split Pad*)
-        enc_b(cave_wf + 0x24, cave_wf + 0x2C),      # +24: b check_pad
-        enc_add_x_imm(8, 8, 8),                     # +28: unsplit: add x8, x8, #8
-        enc_cbz(cave_wf + 0x2C, cave_wf + 0x40, 8), # +2c: check_pad: cbz x8, restore_cmp
-        enc_ldr_w_imm(8, 8, 0x110),                 # +30: ldr w8, [x8, #0x110] (Pad->held)
-        0x7218091F,                                 # +34: tst w8, #0x700 (X | L | R)
-        enc_bcond(cave_wf + 0x38, cave_wf + 0x40, COND_EQ),   # +38: b.eq restore_cmp
-        enc_movz_w(0, 1),                           # +3c: mov w0, #1
-        enc_cmp_w_imm(0, 1),                        # +40: restore_cmp: cmp w0, #1
-        RET,                                        # +44: ret
-    ]), "Cave: WaitFrames / WaitFramesSkippable L/R/X skip helper (split-pad safe)")
+        enc_ldr_x_imm(9, 8, 0x630),                 # +0c: ldr x9, [x8, #0x630] (&g_SceneManager)
+        enc_ldr_x_imm(9, 9, 0),                     # +10: ldr x9, [x9] (g_SceneManager)
+        enc_cbz(cave_wf + 0x14, cave_wf + 0x28, 9), # +14: cbz x9, check_pad (NULL = boot/logo)
+        enc_ldr_w_imm(9, 9, 0x8C),                  # +18: ldr w9, [x9, #0x8c] (scene_id)
+        0x121F7929,                                 # +1c: and w9, w9, #0xfffffffe
+        enc_cmp_w_imm(9, 2),                        # +20: cmp w9, #2 (dungeon scene 2 or 3?)
+        enc_bcond(cave_wf + 0x24, cave_wf + 0x5C, COND_EQ),   # +24: b.eq restore_cmp (keep normal dungeon speed!)
+        enc_ldr_x_imm(8, 8, 0x5B0),                 # +28: check_pad: ldr x8, [x8, #0x5b0] (&g_PadManager)
+        enc_ldr_x_imm(8, 8, 0),                     # +2c: ldr x8, [x8] (g_PadManager)
+        enc_cbz(cave_wf + 0x30, cave_wf + 0x5C, 8), # +30: cbz x8, restore_cmp
+        enc_ldrb_w_imm(9, 8, 0x1A4),                # +34: ldrb w9, [x8, #0x1a4] (is_split?)
+        enc_cbz(cave_wf + 0x38, cave_wf + 0x44, 9, is64=False),  # +38: cbz w9, unsplit
+        enc_ldr_x_imm(8, 8, 0x188),                 # +3c: ldr x8, [x8, #0x188] (split Pad*)
+        enc_b(cave_wf + 0x40, cave_wf + 0x48),      # +40: b read_pad
+        enc_add_x_imm(8, 8, 8),                     # +44: unsplit: add x8, x8, #8
+        enc_cbz(cave_wf + 0x48, cave_wf + 0x5C, 8), # +48: read_pad: cbz x8, restore_cmp
+        enc_ldr_w_imm(8, 8, 0x110),                 # +4c: ldr w8, [x8, #0x110] (Pad->held)
+        0x7216011F,                                 # +50: tst w8, #0x400 (X key ONLY)
+        enc_bcond(cave_wf + 0x54, cave_wf + 0x5C, COND_EQ),   # +54: b.eq restore_cmp
+        enc_movz_w(0, 1),                           # +58: mov w0, #1
+        enc_cmp_w_imm(0, 1),                        # +5c: restore_cmp: cmp w0, #1
+        RET,                                        # +60: ret
+    ]), "Cave: WaitFrames / WaitFramesSkippable X-only non-dungeon skip helper")
     patch(0x08689C, struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(0x08689C, cave_wf)),
-          "WaitFrames (0x086890): hook cmp w0, #1 -> L/R/X cutscene/event skip helper")
+          "WaitFrames (0x086890): hook cmp w0, #1 -> X-only cutscene/event skip helper")
     patch(0x086940, struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(0x086940, cave_wf)),
-          "WaitFramesSkippable (0x086930): hook cmp w0, #1 -> L/R/X cutscene/event skip helper")
+          "WaitFramesSkippable (0x086930): hook cmp w0, #1 -> X-only cutscene/event skip helper")
 
     # 4d. Instant Dialogue Text Print (0 frames/char), Page Scroll (0 frames), and Inline [WAIT] (0 frames)
-    #     when holding X / L / R (0x0700). Inside MessageBox, [x29, #-0x78] is already the active Pad*.
+    #     when holding X ONLY (0x0400). Inside MessageBox, [x29, #-0x78] is already the active Pad*.
     cave_char_delay = 0x0913C4  # 24B inside freed InitFloorDayNight (0x0913c4..0x091408)
     patch(cave_char_delay, None, pack_insns([
         enc_ldur_x(9, 29, -0x78),                   # ldur x9, [x29, #-0x78] (Pad*)
         enc_ldr_w_imm(9, 9, 0x110),                 # ldr w9, [x9, #0x110] (Pad->held)
         enc_ldr_w_imm(8, 24, 0),                    # ldr w8, [x24] (normal frames_per_char)
-        0x7218093F,                                 # tst w9, #0x700 (X | L | R)
+        0x7216013F,                                 # tst w9, #0x400 (X key ONLY)
         enc_csel_w(8, 31, 8, COND_NE),              # csel w8, wzr, w8, ne (0 frames/char if held!)
         RET,
-    ]), "Cave: MessageBox instant text print (0 frames/char when holding X/L/R)")
+    ]), "Cave: MessageBox instant text print (0 frames/char when holding X)")
     patch(0x166968, struct.pack("<I", 0xB9400308), struct.pack("<I", enc_bl(0x166968, cave_char_delay)),
           "MessageBox: hook per-char delay -> instant text helper")
 
@@ -417,11 +425,11 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
     patch(cave_page_scroll, None, pack_insns([
         enc_ldur_x(10, 29, -0x78),                  # ldur x10, [x29, #-0x78] (Pad*)
         enc_ldr_w_imm(10, 10, 0x110),               # ldr w10, [x10, #0x110] (Pad->held)
-        0x7218095F,                                 # tst w10, #0x700 (X | L | R)
+        0x7216015F,                                 # tst w10, #0x400 (X key ONLY)
         enc_csel_w(9, 31, 9, COND_NE),              # csel w9, wzr, w9, ne (0-frame scroll if held!)
         enc_cmp_w_imm(9, 1),                        # cmp w9, #1 (original insn)
         RET,
-    ]), "Cave: MessageBox instant page scroll (0 frames when holding X/L/R)")
+    ]), "Cave: MessageBox instant page scroll (0 frames when holding X)")
     patch(0x166FF8, struct.pack("<I", 0x7100053F), struct.pack("<I", enc_bl(0x166FF8, cave_page_scroll)),
           "MessageBox: hook page scroll -> instant scroll helper")
 
@@ -430,10 +438,10 @@ def apply_arm64_patches(text_buf: bytearray, bag_size: int = 72) -> None:
         0x7840273A,                                 # ldrh w26, [x25], #2 (original insn)
         enc_ldur_x(9, 29, -0x78),                   # ldur x9, [x29, #-0x78] (Pad*)
         enc_ldr_w_imm(9, 9, 0x110),                 # ldr w9, [x9, #0x110] (Pad->held)
-        0x7218093F,                                 # tst w9, #0x700 (X | L | R)
+        0x7216013F,                                 # tst w9, #0x400 (X key ONLY)
         enc_csel_w(26, 31, 26, COND_NE),            # csel w26, wzr, w26, ne (0-frame wait if held!)
         RET,
-    ]), "Cave: MessageBox instant inline [WAIT] (0 frames when holding X/L/R)")
+    ]), "Cave: MessageBox instant inline [WAIT] (0 frames when holding X)")
     patch(0x166BA0, struct.pack("<I", 0x7840273A), struct.pack("<I", enc_bl(0x166BA0, cave_inline_wait)),
           "MessageBox: hook inline [WAIT] -> instant wait helper")
 
@@ -739,7 +747,8 @@ def verify_nsp(nsp_path: str, keys: dict[str, bytes]) -> None:
             ("Cave char_delay", 0x0913C4, 0x0913DC),
             ("Cave page_scroll", 0x0913DC, 0x0913F4),
             ("Cave inline_wait", 0x089944, 0x08995C),
-            ("Cave waitframes", 0x09146C, 0x0914B4),
+            ("Cave msg_skip", 0x078604, 0x078614),
+            ("Cave waitframes", 0x09146C, 0x0914D0),
         ]
         for label, s, e in checks:
             insns = "; ".join(f"{i.mnemonic} {i.op_str}" for i in md.disasm(text_u[s:e], s))

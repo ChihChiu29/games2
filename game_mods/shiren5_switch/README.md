@@ -20,10 +20,10 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
    - Updates `ItemBag::ItemBag` (`0x16A67C` / `0x16A680`) to point `ptr_array` to `this + 0xE8` with capacity `72`, keeping `this + 0xE0` intact.
    - Auto-upgrades existing 24-slot saves on load (`0x16D92C` → `0x0914B4`), bounds-checks equipped bracelet indices against `item_count` (`0x16DA00`, `0x16DA3C` → `0x0898C4`), and uses `0xFF` as the "no bracelet" serialize sentinel (`0x16DBC4`, `0x16DC00`).
 
-4. **Instant Conversation, Cutscene & Opening Movie Skip**
+4. **Instant Conversation, Cutscene & Opening Movie Skip (`X` Key Only)**
    - **Opening Movie (`0x0785C0`, `0x078600`):** Removes the 500 ms lock and 2-stage skip requirement so pressing any button immediately skips the opening movie.
-   - **Instant Conversations (`0x089840` `IsMessageAdvance`, `0x166968`, `0x166BA0`, `0x166FF8`):** Holding **X**, **L**, or **R** (`0x0700`) prints entire text boxes in **0 frames** (instant, no character-by-character delay), skips inline `[WAIT]` pauses and pixel-by-pixel page scrolling in **0 frames**, and auto-advances every box while stopping cleanly at Yes/No choices.
-   - **Event / Cutscene Waits (`0x086890` `WaitFrames` & `0x086930` `WaitFramesSkippable`):** Holding **X**, **L**, or **R** (`0x0700`) collapses scripted event/cutscene/opening waits to **1 frame** (split-pad safe).
+   - **Instant Conversations (`0x089840` `IsMessageAdvance`, `0x166968`, `0x166BA0`, `0x166FF8`):** Holding **`X`** (`0x0400`) prints entire text boxes in **0 frames** (instant, no character-by-character delay), skips inline `[WAIT]` pauses and pixel-by-pixel page scrolling in **0 frames**, and auto-advances every box while stopping cleanly at Yes/No choices.
+   - **Cutscene / Event Waits (`0x086890` `WaitFrames` & `0x086930` `WaitFramesSkippable`):** Holding **`X`** (`0x0400`) outside dungeons (`g_SceneManager` at `[0x7ED630]`, `scene_id` at `+0x8C` not in `{2, 3}`) collapses scripted cutscene/event/opening waits to **1 frame**. Normal dungeon gameplay animations (moving, attacking, spells, enemy turns) are **100% untouched**.
 
 ## Building
 
@@ -38,5 +38,6 @@ Output is written directly to `release/shiren5_switch_mod<VERSION>.nsp` (standal
 
 ## Changelog
 
+- **1.2** — Restricted all dialogue & cutscene skip hooks to **`X` key only** (`0x0400`), and gated `WaitFrames` / `WaitFramesSkippable` on `g_SceneManager->scene_id` (`[0x7ED630] + 0x8C`, skipping dungeon scenes `2` & `3`) so normal dungeon move/attack animations are 100% untouched.
 - **1.1** — Truly instant dialogue while holding **X / L / R** (0 frames/char text print, 0-frame page scroll, 0-frame inline `[WAIT]`) + fixed `WaitFrames` / `WaitFramesSkippable` event animation skip (split-pad safe, no false scene_id filter).
 - **1.0** — Initial standalone `.nsp` release: No Night Mode (all dungeons including night-only), 3x Gold earn, 72-slot Backpack (auto-upgrading saves), and L/R/X/B conversation + cutscene + immediate opening skip.

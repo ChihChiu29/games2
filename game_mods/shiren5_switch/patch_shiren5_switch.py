@@ -29,21 +29,14 @@ PROFILES = {
         "d_lo": 0x0,
         "d_hi": 0x0,
         "get_active_pad": 0x388FB0,
-        "frameskip_hook": 0x37C870,
-        "frameskip_cont": 0x37C88C,
-        "fn_render_present": 0x3E2A50,
-        "fn_reset_2d": 0x3D7150,
-        "fn_update_time": 0x3E8420,
-        "fn_update_sys": 0x3E20A0,
+        "fn_task_update": 0x38EAB0,
         "got_page": 0x7ED000,
-        "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
-        "got_event_mgr": 0x920,
+        "got_talk_ref": 0x7C0,
         "got_talk_mgr": 0x7C8,
-        "got_frame_page": 0x7F1000,
-        "got_frame_cnt": 0x78,
-        "bss_fskip_page": 0x4E324000,
-        "bss_fskip_off": 0xFF0,
+        "got_task_mgr": 0x990,
+        "got_ev_page": 0x7EE000,
+        "got_ev_engine_ref": 0xA08,
     },
     "FB19CF5B87C694185F8305793DA00C6C94122F3D": {
         "label": "JP v1.0.4 (Update)",
@@ -51,21 +44,14 @@ PROFILES = {
         "d_lo": 0x40,
         "d_hi": 0x460,
         "get_active_pad": 0x389560,
-        "frameskip_hook": 0x37CE20,
-        "frameskip_cont": 0x37CE3C,
-        "fn_render_present": 0x3E3000,
-        "fn_reset_2d": 0x3D7700,
-        "fn_update_time": 0x3E89E0,
-        "fn_update_sys": 0x3E2650,
+        "fn_task_update": 0x38F060,
         "got_page": 0x7ED000,
-        "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
-        "got_event_mgr": 0x920,
+        "got_talk_ref": 0x7C0,
         "got_talk_mgr": 0x7C8,
-        "got_frame_page": 0x7F1000,
-        "got_frame_cnt": 0x78,
-        "bss_fskip_page": 0x4E87C000,
-        "bss_fskip_off": 0xFF0,
+        "got_task_mgr": 0x990,
+        "got_ev_page": 0x7EE000,
+        "got_ev_engine_ref": 0xA08,
     },
 }
 
@@ -364,9 +350,13 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         print(f"  [OK] {desc} @ {va:#x} ({len(replacement)}B)")
 
     print(f"\n[1] No Night Mode ({prof['label']}, ALL dungeons forced Always Day)...")
-    # 0x091398: tbz w20, #0, #0x91420 -> b #0x91408 (frees 0x09139c..0x091408 = 108B and 0x091420..0x0914dc = 188B!)
+    # 0x091398: tbz w20, #0, #0x91420 -> tbz w20, #0, #0x91408 (preserves 0x09139c..0x0913b8 [x19+0x78]/[x19+0x7c] init!)
+    # 0x0913bc: bl #0x158970          -> b   #0x91408          (frees 0x0913c0..0x091408 = 72B and 0x091420..0x0914dc = 188B!)
     patch(lo(0x091398), struct.pack("<I", 0x36000454),
-          struct.pack("<I", enc_b(lo(0x091398), lo(0x091408))),
+          struct.pack("<I", enc_tbz(lo(0x091398), lo(0x091408), 20, 0)),
+          "InitFloorDayNight: redirect w20==0 branch to Case 0 (0x091408)")
+    patch(lo(0x0913BC), struct.pack("<I", enc_bl(lo(0x0913BC), hi(0x158970))),
+          struct.pack("<I", enc_b(lo(0x0913BC), lo(0x091408))),
           "InitFloorDayNight: force Case 0 (Always Day, is_night=0, hide Sun/Moon HUD)")
     patch(lo(0x09A440), struct.pack("<I", 0x394B500D), struct.pack("<I", enc_mov_w_wzr(13)),
           "UpdateDayNight: force floor mode 0 (Always Day)")
@@ -433,7 +423,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x16DC00), struct.pack("<I", 0x321D07F5), struct.pack("<I", enc_movz_w(21, 0xFF)),
           "ItemBag::Serialize: bracelet 2 sentinel 0x18 -> 0xFF")
 
-    print("\n[4] Instant Conversation, 8x Dialog/Event Engine Speedup (VSync Frame-Skip) & Opening Skip (X Key Only)...")
+    print("\n[4] Instant Conversation, 6x Dialog & Dialog-Animation Speedup & Opening Skip (X Key Only)...")
     patch(lo(0x0785C0), struct.pack("<I", 0x54FFFC8B), struct.pack("<I", NOP),
           "Opening Movie: remove 500ms skip lock")
     # Jump straight from 0x0785f0 -> 0x078614 (frees 0x0785f4..0x078614 = 32B!)
@@ -443,13 +433,17 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
           "IsMessageAdvance: always enable hold-to-fast-forward (path 1)")
     patch(lo(0x08990C), struct.pack("<I", 0x34FFFC8B), struct.pack("<I", NOP),
           "IsMessageAdvance: always enable hold-to-fast-forward (path 2)")
+    # Always zero g_TalkManager->active_window ([+0x08]) in TalkManager::CloseWindow (0x166348) even if bit 4 is set
+    patch(hi(0x166348), struct.pack("<I", 0x372003A8), struct.pack("<I", NOP),
+          "TalkManager::CloseWindow: always clear active_window (+0x08)")
 
-    # Shared helper: is_dialog_event_x_held() -> w8 = 1 iff X key (0x0400) is held AND ANY of:
-    #   1. g_DungeonManagerHolder ([0x7ed6d0]) is NULL or inactive ([+0x70] == 0) (Opening/Logos/Endings), OR
-    #   2. g_EventManager ([0x7ed920]) != NULL (any Story/NPC/Boss Event Script in Town OR Dungeon!), OR
-    #   3. g_TalkManager ([0x7ed7c8]) != NULL && active_window ([+0x08]) != NULL (any Dialog Window in Town OR Dungeon!).
-    # Note: Does NOT trigger on hide_hud_count so Dungeon Command Menu / Item Bag / Status menus stay 100% 1x!
-    # Uses the game's own GetActivePad (0x388FB0 / v1.0.4 0x389560) so split/multi-pad slots always match!
+    # Shared helper: is_dialog_x_held() -> w8 = 1 iff X key (0x0400) is held AND ANY of:
+    #   1. g_TalkManager ([0x7ed7c8]) != NULL && active_window ([+0x08]) != NULL (any active dialog window), OR
+    #   2. g_TalkManager_refcount (*[0x7ed7c0]) >= 2 (any active multi-step NPC/Facility/Shop/Event talk scope,
+    #      including animations & WaitFrames between dialog boxes while the scene holds ref 1 and the talk holds ref 2+), OR
+    #   3. g_EventScriptEngine_refcount (*[0x7eea08]) != 0 (any active story/NPC/boss cutscene script & its animations).
+    # NEVER triggers during normal gameplay, menus, title screen, or floor transitions!
+    # Uses the game's own GetActivePad (0x388FB0 / v1.0.4 0x389560) so split/multi-pad slots always match.
     # Preserves x0 (for WaitFrames), x11, and x19..x29; uses x12/x13 as leaf scratch.
     cave_is_x = lo(0x091420)  # 116B @ 0x091420..0x091494
     patch(cave_is_x, None, pack_insns([
@@ -464,25 +458,25 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         enc_ldr_w_imm(9, 0, 0x110),                                   # +20: ldr w9, [x0, #0x110] (Pad->held)
         enc_tbz(cave_is_x + 0x24, cave_is_x + 0x60, 9, 10),           # +24: tbz w9, #10, ret_zero (X = 0x400)
         enc_adrp(cave_is_x + 0x28, prof["got_page"], 8),              # +28: adrp x8, #0x7ed000
-        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),                   # +2c: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
+        enc_ldr_x_imm(9, 8, prof["got_talk_mgr"]),                    # +2c: ldr x9, [x8, #0x7c8] (&g_TalkManager)
         enc_ldr_x_imm(9, 9, 0),                                       # +30: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x34, cave_is_x + 0x68, 9),               # +34: cbz x9, ret_one
-        enc_ldrb_w_imm(10, 9, 0x70),                                  # +38: ldrb w10, [x9, #0x70] (is_active?)
-        enc_cbz(cave_is_x + 0x3C, cave_is_x + 0x68, 10, is64=False),  # +3c: cbz w10, ret_one
-        enc_ldr_x_imm(9, 8, prof["got_event_mgr"]),                   # +40: ldr x9, [x8, #0x920] (&g_EventManager)
-        enc_ldr_x_imm(9, 9, 0),                                       # +44: ldr x9, [x9]
-        enc_cbnz(cave_is_x + 0x48, cave_is_x + 0x68, 9),              # +48: cbnz x9, ret_one (Event active!)
-        enc_ldr_x_imm(9, 8, prof["got_talk_mgr"]),                    # +4c: ldr x9, [x8, #0x7c8] (&g_TalkManager)
-        enc_ldr_x_imm(9, 9, 0),                                       # +50: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x54, cave_is_x + 0x60, 9),               # +54: cbz x9, ret_zero
-        enc_ldr_x_imm(9, 9, 8),                                       # +58: ldr x9, [x9, #8] (active_window*)
-        enc_cbnz(cave_is_x + 0x5C, cave_is_x + 0x68, 9),              # +5c: cbnz x9, ret_one (Dialog open!)
+        enc_cbz(cave_is_x + 0x34, cave_is_x + 0x40, 9),               # +34: cbz x9, check_talk_ref
+        enc_ldr_x_imm(9, 9, 8),                                       # +38: ldr x9, [x9, #8] (active_window*)
+        enc_cbnz(cave_is_x + 0x3C, cave_is_x + 0x68, 9),              # +3c: cbnz x9, ret_one (Dialog window open!)
+        enc_ldr_x_imm(9, 8, prof["got_talk_ref"]),                    # +40: check_talk_ref: ldr x9, [x8, #0x7c0]
+        enc_ldr_w_imm(9, 9, 0),                                       # +44: ldr w9, [x9] (g_TalkManager refcount)
+        enc_cmp_w_imm(9, 2),                                          # +48: cmp w9, #2 (active talk scope >= 2?)
+        enc_bcond(cave_is_x + 0x4C, cave_is_x + 0x68, COND_HS),       # +4c: b.hs ret_one
+        enc_adrp(cave_is_x + 0x50, prof["got_ev_page"], 8),           # +50: adrp x8, #0x7ee000
+        enc_ldr_x_imm(9, 8, prof["got_ev_engine_ref"]),               # +54: ldr x9, [x8, #0xa08] (&g_EventScriptEngine_ref)
+        enc_ldr_w_imm(9, 9, 0),                                       # +58: ldr w9, [x9]
+        enc_cbnz(cave_is_x + 0x5C, cave_is_x + 0x68, 9, is64=False),  # +5c: cbnz w9, ret_one (Cutscene script active!)
         enc_mov_w_wzr(8),                                             # +60: ret_zero: mov w8, wzr
         enc_b(cave_is_x + 0x64, cave_is_x + 0x6C),                    # +64: b done
         enc_movz_w(8, 1),                                             # +68: ret_one: mov w8, #1
         0xAA0C03E0,                                                   # +6c: done: mov x0, x12 (restore x0)
         0xD65F01A0,                                                   # +70: ret x13
-    ]), "Cave: shared is_dialog_event_x_held() helper (GetActivePad + Event/Dialog/Cutscene)")
+    ]), "Cave: shared is_dialog_x_held() helper (GetActivePad + Strict Dialog/Animation Gate)")
 
     # WaitFrames / WaitFramesSkippable helper (32B @ 0x0785f4..0x078614)
     cave_wf = lo(0x0785F4)
@@ -490,63 +484,49 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         0xAA1E03EB,                                           # +00: mov x11, x30
         enc_cmp_w_imm(0, 1),                                  # +04: cmp w0, #1
         enc_bcond(cave_wf + 0x08, cave_wf + 0x18, COND_LE),   # +08: b.le done
-        enc_bl(cave_wf + 0x0C, cave_is_x),                    # +0c: bl is_dialog_event_x_held
+        enc_bl(cave_wf + 0x0C, cave_is_x),                    # +0c: bl is_dialog_x_held
         enc_cbz(cave_wf + 0x10, cave_wf + 0x18, 8, is64=False),  # +10: cbz w8, done
         enc_movz_w(0, 1),                                     # +14: mov w0, #1
         enc_cmp_w_imm(0, 1),                                  # +18: done: cmp w0, #1
         0xD65F0160,                                           # +1c: ret x11
-    ]), "Cave: WaitFrames / WaitFramesSkippable X-only Dialog/Event skip helper")
+    ]), "Cave: WaitFrames / WaitFramesSkippable X-only Dialog skip helper")
     patch(lo(0x08689C), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x08689C), cave_wf)),
-          "WaitFrames: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
+          "WaitFrames: hook cmp w0, #1 -> X-only Dialog skip helper")
     patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
-          "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
+          "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog skip helper")
 
-    # 7x Parity-Locked Zero-GPU Dialog/Event/Cutscene Frame-Skip (108B @ 0x09139c..0x091408)
-    # Hooked at 0x37C870 (v1.0.0) / 0x37CE20 (v1.0.4) replacing `bl #0x3e2a50` (RenderAndPresent).
-    # Uses verified-unreferenced tail .bss word (v1.0.0: 0x4E324FF0, v1.0.4: 0x4E87CFF0) as skip_count S (0..6):
-    #   - ALWAYS skips in EVEN pairs (S & 1 != 0 forces 1 parity-healing skip even if X was just released!),
-    #     so BeginRender (0x3DEBAC) + Reset2DDrawList (0x3D7204/0x3D7218/0x3E0704) double-buffer toggles
-    #     ALWAYS stay 100% in phase (mod 2 == 0) with 0x3E2A50's double-buffers (0x3DE39C/0x3DD99C/0x3E8010)!
-    #   - On skipped frames, also resets [batch+0x20]=0 (vert_cnt) and [batch+0x28]=0 (quad_cnt) for the 3
-    #     2D text/sprite batches at [0x7F10B0] ("dbf"), [0x7F10B8] ("dbf_l"), [0x7F10C0] ("small") so quads
-    #     never stack 7x across skipped frames!
-    #   - Skips 6 frames (3 even pairs) + renders 1 full frame = 7x speed while holding X during dialogs/events.
-    cave_fskip = lo(0x09139C)
-    fskip_hook = prof["frameskip_hook"]
-    bss_pg = prof["bss_fskip_page"]
-    bss_off = prof["bss_fskip_off"]
-    patch(cave_fskip, None, pack_insns([
-        enc_adrp(cave_fskip + 0x00, bss_pg, 9),                       # +00: adrp x9, bss_fskip_page
-        enc_ldr_w_imm(8, 9, bss_off),                                 # +04: ldr  w8, [x9, #bss_fskip_off] (S)
-        enc_tbnz(cave_fskip + 0x08, cave_fskip + 0x24, 8, 0),         # +08: tbnz w8, #0, do_skip (heal odd parity!)
-        enc_cmp_w_imm(8, 6),                                          # +0c: cmp  w8, #6 (3 even pairs done?)
-        enc_bcond(cave_fskip + 0x10, cave_fskip + 0x60, COND_HS),     # +10: b.hs reset_and_render (x9 = bss_pg)
-        enc_bl(cave_fskip + 0x14, cave_is_x),                         # +14: bl   is_dialog_event_x_held
-        enc_adrp(cave_fskip + 0x18, bss_pg, 9),                       # +18: adrp x9, bss_fskip_page
-        enc_cbz(cave_fskip + 0x1C, cave_fskip + 0x60, 8, is64=False), # +1c: cbz  w8, reset_and_render (x9 = bss_pg)
-        enc_ldr_w_imm(8, 9, bss_off),                                 # +20: ldr  w8, [x9, #bss_fskip_off]
-        0x11000508,                                                   # +24: do_skip: add w8, w8, #1 (S++)
-        enc_str_w_imm(8, 9, bss_off),                                 # +28: str  w8, [x9, #bss_fskip_off]
-        enc_adrp(cave_fskip + 0x2C, prof["got_frame_page"], 9),       # +2c: adrp x9, #0x7f1000
-        enc_add_x_imm(9, 9, 0xB0),                                    # +30: add  x9, x9, #0xb0 (&batch[0])
-        enc_add_x_imm(10, 9, 0x18),                                   # +34: add  x10, x9, #0x18 (&batch[3])
-        0xF8408528,                                                   # +38: loop: ldr x8, [x9], #8
-        enc_cbz(cave_fskip + 0x3C, cave_fskip + 0x48, 8),             # +3c: cbz  x8, next
-        enc_str_w_imm(31, 8, 0x20),                                   # +40: str  wzr, [x8, #0x20] (vert_cnt = 0)
-        enc_str_w_imm(31, 8, 0x28),                                   # +44: str  wzr, [x8, #0x28] (quad_cnt = 0)
-        0xEB0A013F,                                                   # +48: next: cmp x9, x10
-        enc_bcond(cave_fskip + 0x4C, cave_fskip + 0x38, COND_NE),     # +4c: b.ne loop
-        enc_bl(cave_fskip + 0x50, prof["fn_reset_2d"]),               # +50: bl   Reset2DDrawList (0x3d7150)
-        enc_bl(cave_fskip + 0x54, prof["fn_update_time"]),            # +54: bl   UpdateDeltaTime (0x3e8420)
-        enc_bl(cave_fskip + 0x58, prof["fn_update_sys"]),             # +58: bl   UpdateAudioSys  (0x3e20a0)
-        enc_b(cave_fskip + 0x5C, prof["frameskip_cont"]),             # +5c: b    0x37c88c
-        enc_str_w_imm(31, 9, bss_off),                                # +60: reset_and_render: str wzr, [x9, #bss_off]
-        enc_bl(cave_fskip + 0x64, prof["fn_render_present"]),         # +64: bl   RenderAndPresent (0x3e2a50)
-        enc_b(cave_fskip + 0x68, prof["frameskip_cont"]),             # +68: b    0x37c88c
-    ]), "Cave: 7x Parity-Locked Zero-GPU Dialog/Event/Cutscene frame-skip trampoline")
-    patch(fskip_hook, struct.pack("<I", enc_bl(fskip_hook, prof["fn_render_present"])),
-          struct.pack("<I", enc_b(fskip_hook, cave_fskip)),
-          "RenderAndPresent: hook bl 0x3e2a50 -> 7x Parity-Locked Zero-GPU frame-skip")
+    # 6x Zero-Flicker Dialog & Dialog-Animation Speedup (72B @ 0x0913c0..0x091408)
+    # Hooked at MainLoop's `bl SwitchToFiber(0)` (0x15C340 in v1.0.0, 0x15C7A0 in v1.0.4).
+    # Never skips RenderAndPresent / BeginRender / Reset2DDrawList (0% chance of 30Hz tilemap double-buffer flicker!).
+    # When is_dialog_x_held() is true, runs 5 extra logic/animation ticks per rendered frame (6x total speed):
+    #   1. Re-checks is_dialog_x_held() each iteration so releasing X or ending dialog stops immediately.
+    #   2. Calls g_TaskManager->Update() (0x38EAB0 / v1.0.4 0x38F060) to advance all character/NPC/sprite/effect/event
+    #      animations (CharacterAnimTask, ActorSpriteManager, EffectManager, EventManager, EventActorManager, EventFade).
+    #   3. Calls SwitchToFiber(0) (0x0865D0 / v1.0.4 0x086610) to advance the game logic fiber.
+    cave_fiber = lo(0x0913C0)
+    patch(cave_fiber, None, pack_insns([
+        0xA9BE7BFD,                                                   # +00: stp x29, x30, [sp, #-0x20]!
+        0xF9000BF4,                                                   # +04: str x20, [sp, #0x10]
+        enc_movz_w(20, 6),                                            # +08: mov w20, #6 (1 normal + 5 extra = 6x speed)
+        enc_mov_w_wzr(0),                                             # +0c: loop_fiber: mov w0, wzr (x0 = 0)
+        enc_bl(cave_fiber + 0x10, lo(0x0865D0)),                      # +10: bl SwitchToFiber(0)
+        0x71000694,                                                   # +14: subs w20, w20, #1
+        enc_bcond(cave_fiber + 0x18, cave_fiber + 0x3C, COND_EQ),     # +18: b.eq done
+        enc_bl(cave_fiber + 0x1C, cave_is_x),                         # +1c: bl is_dialog_x_held
+        enc_cbz(cave_fiber + 0x20, cave_fiber + 0x3C, 8, is64=False), # +20: cbz w8, done
+        enc_adrp(cave_fiber + 0x24, prof["got_page"], 8),             # +24: adrp x8, #0x7ed000
+        enc_ldr_x_imm(0, 8, prof["got_task_mgr"]),                    # +28: ldr x0, [x8, #0x990] (&g_TaskManager)
+        enc_ldr_x_imm(0, 0, 0),                                       # +2c: ldr x0, [x0]
+        enc_cbz(cave_fiber + 0x30, cave_fiber + 0x0C, 0),             # +30: cbz x0, loop_fiber (NULL-safe!)
+        enc_bl(cave_fiber + 0x34, prof["fn_task_update"]),            # +34: bl TaskManager::Update
+        enc_b(cave_fiber + 0x38, cave_fiber + 0x0C),                  # +38: b loop_fiber
+        0xF9400BF4,                                                   # +3c: done: ldr x20, [sp, #0x10]
+        0xA8C27BFD,                                                   # +40: ldp x29, x30, [sp], #0x20
+        RET,                                                          # +44: ret (72B total @ 0x0913c0..0x091408!)
+    ]), "Cave: 6x zero-flicker Dialog & Dialog-Animation speedup (TaskManager::Update + SwitchToFiber)")
+    patch(hi(0x15C340), struct.pack("<I", enc_bl(hi(0x15C340), lo(0x0865D0))),
+          struct.pack("<I", enc_bl(hi(0x15C340), cave_fiber)),
+          "MainLoop: hook bl SwitchToFiber(0) -> 6x zero-flicker Dialog & Dialog-Animation speedup")
 
     # In-place X-only hold check in IsMessageAdvance (0x089970): byte [x8+0x111] bit 2 == 0x0400 (X key)
     patch(lo(0x089970), struct.pack("<II", 0x39444108, 0x53010514),
@@ -922,14 +902,17 @@ def verify_nsp(nsp_path: str, keys: dict[str, bytes], prof: dict) -> None:
         from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
         md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
         checks = [
-            ("InitFloorDayNight", lo(0x0913C0), lo(0x0913C4)),
+            ("InitFloorDayNight", lo(0x091398), lo(0x09139C)),
+            ("InitFloorDayNight2", lo(0x0913BC), lo(0x0913C0)),
             ("UpdateDayNight", lo(0x09A440), lo(0x09A448)),
             ("DungeonAddGitan", hi(0x0FAB98), hi(0x0FAB9C)),
             ("SaveDataAddGitan", hi(0x148C68), hi(0x148C6C)),
             ("ItemBag::ItemBag", hi(0x16A67C), hi(0x16A684)),
             ("WaitFrames hook", lo(0x08689C), lo(0x0868A4)),
             ("WaitFramesSkippable", lo(0x086940), lo(0x086948)),
+            ("MainLoop FiberLoop", hi(0x15C340), hi(0x15C344)),
             ("IsMessageAdvance", lo(0x089970), lo(0x089978)),
+            ("TalkMgr CloseWindow", hi(0x166348), hi(0x16634C)),
             ("MsgBox char delay", hi(0x166968), hi(0x166970)),
             ("MsgBox inline wait", hi(0x166BA0), hi(0x166BA8)),
             ("MsgBox page scroll", hi(0x166FF8), hi(0x167000)),
@@ -1204,10 +1187,11 @@ def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list
                     text_u = lz4.block.decompress(main_nso[t_off : t_off + t_csz], uncompressed_size=t_sz)
                     assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
                     lo = lambda a: a + prof["d_lo"]
-                    fh = prof["frameskip_hook"]
-                    ins1 = next(md.disasm(text_u[lo(0x091398) : lo(0x09139C)], lo(0x091398)))
+                    hi = lambda a: a + prof["d_hi"]
+                    fh = hi(0x15C340)
+                    ins1 = next(md.disasm(text_u[lo(0x0913BC) : lo(0x0913C0)], lo(0x0913BC)))
                     ins2 = next(md.disasm(text_u[fh : fh + 4], fh))
-                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, FrameSkip={ins2.mnemonic} {ins2.op_str}")
+                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, FiberHook={ins2.mnemonic} {ins2.op_str}")
 
 
 def main():

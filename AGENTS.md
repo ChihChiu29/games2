@@ -30,6 +30,13 @@ Never report a build as "done" without verifying the actual generated artifact:
 - **Nintendo Switch `.nsp` / `.xci` mods:** Read back the final `.nsp`/`.xci`, verify `.cnmt.nca` and all content NCA SHA-256 hashes & sizes, verify ExeFS `section_hashes[0]` / `MasterHash` / block hashes, verify NSO0 section SHA-256 hashes, and disassemble patched ARM64 sites from the extracted `main` NSO.
 - **Windows `.dll` / Console `eboot.bin` mods:** Verify exported symbols / ELF headers / patched machine code in the final output.
 
+### Binary-Patching Rigor (No Guessing)
+- **Resolve every unknown symbol/callee first:** Never guess what a PLT import or internal function does from context—resolve PLT imports from `.dynamic`/`.dynsym`/`.rela.plt` and disassemble internal callees to `ret` before branching around or into them.
+- **Audit stateful side effects when skipping/redirecting engine code:** Before skipping or short-circuiting any engine function, audit every state mutation it performs (draw-queue counters, double-buffer `EOR #1` toggles, refcounts, locks, pointers) and verify whether callers/siblings outside the skipped block depend on them.
+- **Prefer calling the game's own helpers:** Call the binary's existing accessors (e.g. `GetActivePad`) rather than reimplementing struct-field lookups by hand.
+- **Run an adversarial static pass *before* handing over the first build:** Diff every modified byte against the original binary, scan the entire `.text` for branches into code caves, check register liveness/null-pointer paths, and symbolically/concretely execute patched ARM64/Thumb helpers extracted from the final output across edge cases.
+- **Be explicit about static vs. runtime verification:** When no emulator/hardware is available locally to run the binary, clearly state what was verified statically and what still requires a runtime test—never present static checks as proof of in-game behavior.
+
 ## 5. Source Game Files Server
 - User-provided source binaries, JARs, and APKs are hosted locally at `http://192.168.1.245:3000/`.
 - Download needed files directly into their corresponding project subdirectory.

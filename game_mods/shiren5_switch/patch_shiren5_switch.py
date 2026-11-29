@@ -505,42 +505,47 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
           "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
 
-    # 8x Full-Engine Dialog/Event/Cutscene Speedup via Zero-GPU Frame-Skip (60B @ 0x09139c..0x0913d8)
-    # Hooked at 0x37C870 (v1.0.0) / 0x37CE20 (v1.0.4) replacing `bl #0x3e2a50` (RenderAndPresent):
-    # On 7 of every 8 frames (g_FrameCount & 7 != 0) while X is held during a dialog/event/cutscene:
-    #   - Skips 0x3E2A50 completely (ZERO GPU draw commands pushed to gfx_ctx->sub, ZERO NVN Present/VSync!)
-    #   - Calls 0x3D7150 (resets CPU 2D draw list cleanly — zero leak/accumulation!)
-    #   - Calls 0x3E8420 + 0x3E20A0 (normal timer & audio/system tick)
-    # On every 8th frame (and 100% of frames during normal gameplay), runs normal 0x3E2A50 RenderAndPresent!
+    # 7x Parity-Locked Zero-GPU Dialog/Event/Cutscene Frame-Skip (76B @ 0x09139c..0x0913e8)
+    # Hooked at 0x37C870 (v1.0.0) / 0x37CE20 (v1.0.4) replacing `bl #0x3e2a50` (RenderAndPresent).
+    # Uses unused .bss word 0x4E0234F4 as skip_count S (0..6):
+    #   - ALWAYS skips in EVEN pairs (S & 1 != 0 forces 1 parity-healing skip even if X was just released!),
+    #     so BeginRender (0x3DEBAC) + Reset2DDrawList (0x3D7204/0x3D7218/0x3E0704) double-buffer toggles
+    #     ALWAYS stay 100% in phase (mod 2 == 0) with 0x3E2A50's double-buffers (0x3DE39C/0x3DD99C/0x3E8010)!
+    #   - Eliminates 30Hz post-skip screen flicker during normal gameplay completely!
+    #   - Skips 6 frames (3 even pairs) + renders 1 full frame = 7x speed while holding X during dialogs/events.
     cave_fskip = lo(0x09139C)
     fskip_hook = prof["frameskip_hook"]
     patch(cave_fskip, None, pack_insns([
-        enc_bl(cave_fskip + 0x00, cave_is_x),                         # +00: bl is_dialog_event_x_held
-        enc_cbz(cave_fskip + 0x04, cave_fskip + 0x34, 8, is64=False), # +04: cbz w8, do_render
-        enc_adrp(cave_fskip + 0x08, prof["got_frame_page"], 9),       # +08: adrp x9, #0x7f1000
-        enc_ldr_x_imm(9, 9, prof["got_frame_cnt"]),                   # +0c: ldr x9, [x9, #0x78] (&g_FrameCount)
-        enc_ldr_w_imm(8, 9, 0),                                       # +10: ldr w8, [x9]
-        0x11000508,                                                   # +14: add w8, w8, #1
-        enc_str_w_imm(8, 9, 0),                                       # +18: str w8, [x9]
-        0x12000908,                                                   # +1c: and w8, w8, #7 (render 1/8 frames)
-        enc_cbz(cave_fskip + 0x20, cave_fskip + 0x34, 8, is64=False), # +20: cbz w8, do_render
-        enc_bl(cave_fskip + 0x24, prof["fn_reset_2d"]),               # +24: bl Reset2DDrawList (0x3d7150)
-        enc_bl(cave_fskip + 0x28, prof["fn_update_time"]),            # +28: bl UpdateDeltaTime (0x3e8420)
-        enc_bl(cave_fskip + 0x2C, prof["fn_update_sys"]),             # +2c: bl UpdateAudioSys  (0x3e20a0)
-        enc_b(cave_fskip + 0x30, prof["frameskip_cont"]),             # +30: b  0x37c88c
-        enc_bl(cave_fskip + 0x34, prof["fn_render_present"]),         # +34: do_render: bl RenderAndPresent (0x3e2a50)
-        enc_b(cave_fskip + 0x38, prof["frameskip_cont"]),             # +38: b  0x37c88c
-    ]), "Cave: 8x Zero-GPU Dialog/Event/Cutscene frame-skip trampoline")
+        enc_adrp(cave_fskip + 0x00, 0x4E023000, 9),                   # +00: adrp x9, #0x4e023000
+        enc_ldr_w_imm(8, 9, 0x4F4),                                   # +04: ldr  w8, [x9, #0x4f4] (S)
+        enc_tbnz(cave_fskip + 0x08, cave_fskip + 0x24, 8, 0),         # +08: tbnz w8, #0, do_skip (heal odd parity!)
+        enc_cmp_w_imm(8, 6),                                          # +0c: cmp  w8, #6 (3 even pairs done?)
+        enc_bcond(cave_fskip + 0x10, cave_fskip + 0x3C, COND_HS),     # +10: b.hs reset_and_render
+        enc_bl(cave_fskip + 0x14, cave_is_x),                         # +14: bl   is_dialog_event_x_held
+        enc_cbz(cave_fskip + 0x18, cave_fskip + 0x3C, 8, is64=False), # +18: cbz  w8, reset_and_render
+        enc_adrp(cave_fskip + 0x1C, 0x4E023000, 9),                   # +1c: adrp x9, #0x4e023000
+        enc_ldr_w_imm(8, 9, 0x4F4),                                   # +20: ldr  w8, [x9, #0x4f4]
+        0x11000508,                                                   # +24: do_skip: add w8, w8, #1 (S++)
+        enc_str_w_imm(8, 9, 0x4F4),                                   # +28: str  w8, [x9, #0x4f4]
+        enc_bl(cave_fskip + 0x2C, prof["fn_reset_2d"]),               # +2c: bl   Reset2DDrawList (0x3d7150)
+        enc_bl(cave_fskip + 0x30, prof["fn_update_time"]),            # +30: bl   UpdateDeltaTime (0x3e8420)
+        enc_bl(cave_fskip + 0x34, prof["fn_update_sys"]),             # +34: bl   UpdateAudioSys  (0x3e20a0)
+        enc_b(cave_fskip + 0x38, prof["frameskip_cont"]),             # +38: b    0x37c88c
+        enc_adrp(cave_fskip + 0x3C, 0x4E023000, 9),                   # +3c: reset_and_render: adrp x9, #0x4e023000
+        enc_str_w_imm(31, 9, 0x4F4),                                  # +40: str  wzr, [x9, #0x4f4] (S = 0)
+        enc_bl(cave_fskip + 0x44, prof["fn_render_present"]),         # +44: bl   RenderAndPresent (0x3e2a50)
+        enc_b(cave_fskip + 0x48, prof["frameskip_cont"]),             # +48: b    0x37c88c
+    ]), "Cave: 7x Parity-Locked Zero-GPU Dialog/Event/Cutscene frame-skip trampoline")
     patch(fskip_hook, struct.pack("<I", enc_bl(fskip_hook, prof["fn_render_present"])),
           struct.pack("<I", enc_b(fskip_hook, cave_fskip)),
-          "RenderAndPresent: hook bl 0x3e2a50 -> 8x Zero-GPU Dialog/Event frame-skip")
+          "RenderAndPresent: hook bl 0x3e2a50 -> 7x Parity-Locked Zero-GPU frame-skip")
 
     # In-place X-only hold check in IsMessageAdvance (0x089970): byte [x8+0x111] bit 2 == 0x0400 (X key)
     patch(lo(0x089970), struct.pack("<II", 0x39444108, 0x53010514),
           pack_insns([enc_ldrb_w_imm(8, 8, 0x111), 0x53020914]),
           "IsMessageAdvance: in-place X-only (0x400) hold check")
 
-    cave_char_delay = lo(0x0913D8)  # 24B @ 0x0913d8..0x0913f0
+    cave_char_delay = lo(0x0913E8)  # 24B @ 0x0913e8..0x091400
     patch(cave_char_delay, None, pack_insns([
         enc_ldur_x(9, 29, -0x78),
         enc_ldr_w_imm(9, 9, 0x110),
@@ -552,7 +557,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x166968), struct.pack("<I", 0xB9400308), struct.pack("<I", enc_bl(hi(0x166968), cave_char_delay)),
           "MessageBox: hook per-char delay -> instant text helper")
 
-    cave_page_scroll = lo(0x0913F0)  # 24B @ 0x0913f0..0x091408
+    cave_page_scroll = lo(0x0914C4)  # 24B @ 0x0914c4..0x0914dc
     patch(cave_page_scroll, None, pack_insns([
         enc_ldur_x(10, 29, -0x78),
         enc_ldr_w_imm(10, 10, 0x110),

@@ -29,6 +29,7 @@ PROFILES = {
         "d_present": 0x0,
         "d_lo": 0x0,
         "d_hi": 0x0,
+        "get_active_pad": 0x388FB0,
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
@@ -43,6 +44,7 @@ PROFILES = {
         "d_present": 0x10,
         "d_lo": 0x40,
         "d_hi": 0x460,
+        "get_active_pad": 0x389560,
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
@@ -100,6 +102,12 @@ def enc_tbz(src: int, dst: int, rt: int, bit: int) -> int:
     rel = dst - src
     assert (rel & 3) == 0 and -(1 << 15) <= rel < (1 << 15) and 0 <= bit < 64
     return 0x36000000 | ((bit >> 5) << 31) | ((bit & 0x1F) << 19) | (((rel >> 2) & 0x3FFF) << 5) | (rt & 31)
+
+
+def enc_tbnz(src: int, dst: int, rt: int, bit: int) -> int:
+    rel = dst - src
+    assert (rel & 3) == 0 and -(1 << 15) <= rel < (1 << 15) and 0 <= bit < 64
+    return 0x37000000 | ((bit >> 5) << 31) | ((bit & 0x1F) << 19) | (((rel >> 2) & 0x3FFF) << 5) | (rt & 31)
 
 
 def enc_adrp(pc: int, target_page: int, rd: int) -> int:
@@ -433,45 +441,46 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     #   2. DungeonManager->hud ([+0x168]) -> hide_hud_count ([+0x3c]) != 0 (Town & Dungeon NPC chats, portrait/event anims!), OR
     #   3. g_EventManager ([0x7ed920]) != NULL (any Story/NPC/Boss Event Script in Town OR Dungeon!), OR
     #   4. g_TalkManager ([0x7ed7c8]) != NULL && active_window ([+0x08]) != NULL (any Dialog Window in Town OR Dungeon!).
-    # Returns 0 during all normal gameplay (walking, attacking, spells, traps, enemy turns) in both Town & Dungeon!
+    # Uses the game's own GetActivePad (0x388FB0 / v1.0.4 0x389560) so split/multi-pad slots always match!
+    # Preserves x0 (for WaitFrames), x11, and x19..x29; uses x12/x13 as leaf scratch.
     cave_is_x = lo(0x091420)  # 140B @ 0x091420..0x0914ac
     patch(cave_is_x, None, pack_insns([
-        enc_adrp(cave_is_x + 0x00, prof["got_page"], 8),              # +00: adrp x8, #0x7ed000
-        enc_ldr_x_imm(9, 8, prof["got_pad_mgr"]),                     # +04: ldr x9, [x8, #0x5b0] (&g_PadManager)
-        enc_ldr_x_imm(9, 9, 0),                                       # +08: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x0C, cave_is_x + 0x7C, 9),               # +0c: cbz x9, ret_zero
-        enc_ldrb_w_imm(10, 9, 0x1A4),                                 # +10: ldrb w10, [x9, #0x1a4] (is_split?)
-        enc_cbz(cave_is_x + 0x14, cave_is_x + 0x20, 10, is64=False),  # +14: cbz w10, unsplit
-        enc_ldr_x_imm(9, 9, 0x188),                                   # +18: ldr x9, [x9, #0x188] (split Pad*)
-        enc_b(cave_is_x + 0x1C, cave_is_x + 0x24),                    # +1c: b read_pad
-        enc_add_x_imm(9, 9, 8),                                       # +20: unsplit: add x9, x9, #8
-        enc_cbz(cave_is_x + 0x24, cave_is_x + 0x7C, 9),               # +24: read_pad: cbz x9, ret_zero
-        enc_ldr_w_imm(9, 9, 0x110),                                   # +28: ldr w9, [x9, #0x110] (Pad->held)
-        enc_tbz(cave_is_x + 0x2C, cave_is_x + 0x7C, 9, 10),           # +2c: tbz w9, #10, ret_zero (X = 0x400)
-        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),                   # +30: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
-        enc_ldr_x_imm(9, 9, 0),                                       # +34: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x38, cave_is_x + 0x84, 9),               # +38: cbz x9, ret_one (outside dungeon/town)
-        enc_ldrb_w_imm(10, 9, 0x70),                                  # +3c: ldrb w10, [x9, #0x70] (is_active?)
-        enc_cbz(cave_is_x + 0x40, cave_is_x + 0x84, 10, is64=False),  # +40: cbz w10, ret_one
-        enc_ldr_x_imm(9, 9, 0x78),                                    # +44: ldr x9, [x9, #0x78] (DungeonManager*)
-        enc_cbz(cave_is_x + 0x48, cave_is_x + 0x5C, 9),               # +48: cbz x9, check_ev
-        enc_ldr_x_imm(9, 9, 0x168),                                   # +4c: ldr x9, [x9, #0x168] (HudManager*)
-        enc_cbz(cave_is_x + 0x50, cave_is_x + 0x5C, 9),               # +50: cbz x9, check_ev
-        enc_ldr_w_imm(10, 9, 0x3C),                                   # +54: ldr w10, [x9, #0x3c] (hide_hud_count)
-        enc_cbnz(cave_is_x + 0x58, cave_is_x + 0x84, 10, is64=False), # +58: cbnz w10, ret_one (NPC chat/event!)
-        enc_ldr_x_imm(9, 8, prof["got_event_mgr"]),                   # +5c: check_ev: ldr x9, [x8, #0x920] (&g_EventManager)
-        enc_ldr_x_imm(9, 9, 0),                                       # +60: ldr x9, [x9]
-        enc_cbnz(cave_is_x + 0x64, cave_is_x + 0x84, 9),              # +64: cbnz x9, ret_one (Event active!)
-        enc_ldr_x_imm(9, 8, prof["got_talk_mgr"]),                    # +68: ldr x9, [x8, #0x7c8] (&g_TalkManager)
-        enc_ldr_x_imm(9, 9, 0),                                       # +6c: ldr x9, [x9]
-        enc_cbz(cave_is_x + 0x70, cave_is_x + 0x7C, 9),               # +70: cbz x9, ret_zero
-        enc_ldr_x_imm(9, 9, 8),                                       # +74: ldr x9, [x9, #8] (active_window*)
-        enc_cbnz(cave_is_x + 0x78, cave_is_x + 0x84, 9),              # +78: cbnz x9, ret_one (Dialog open!)
-        enc_mov_w_wzr(8),                                             # +7c: ret_zero: mov w8, wzr
-        RET,                                                          # +80: ret
-        enc_movz_w(8, 1),                                             # +84: ret_one: mov w8, #1
-        RET,                                                          # +88: ret
-    ]), "Cave: shared is_dialog_event_x_held() helper (HUD-hidden/Event/Dialog/Cutscene + X-only)")
+        0xAA1E03ED,                                                   # +00: mov x13, x30 (save LR)
+        0xAA0003EC,                                                   # +04: mov x12, x0  (save x0)
+        enc_adrp(cave_is_x + 0x08, prof["got_page"], 8),              # +08: adrp x8, #0x7ed000
+        enc_ldr_x_imm(0, 8, prof["got_pad_mgr"]),                     # +0c: ldr x0, [x8, #0x5b0] (&g_PadManager)
+        enc_ldr_x_imm(0, 0, 0),                                       # +10: ldr x0, [x0]
+        enc_cbz(cave_is_x + 0x14, cave_is_x + 0x78, 0),               # +14: cbz x0, ret_zero
+        enc_bl(cave_is_x + 0x18, prof["get_active_pad"]),             # +18: bl GetActivePad (clobbers only x0,x8,x9)
+        enc_cbz(cave_is_x + 0x1C, cave_is_x + 0x78, 0),               # +1c: cbz x0, ret_zero
+        enc_ldr_w_imm(9, 0, 0x110),                                   # +20: ldr w9, [x0, #0x110] (Pad->held)
+        enc_tbz(cave_is_x + 0x24, cave_is_x + 0x78, 9, 10),           # +24: tbz w9, #10, ret_zero (X = 0x400)
+        enc_adrp(cave_is_x + 0x28, prof["got_page"], 8),              # +28: adrp x8, #0x7ed000
+        enc_ldr_x_imm(9, 8, prof["got_dm_holder"]),                   # +2c: ldr x9, [x8, #0x6d0] (&g_DungeonManagerHolder)
+        enc_ldr_x_imm(9, 9, 0),                                       # +30: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x34, cave_is_x + 0x80, 9),               # +34: cbz x9, ret_one
+        enc_ldrb_w_imm(10, 9, 0x70),                                  # +38: ldrb w10, [x9, #0x70] (is_active?)
+        enc_cbz(cave_is_x + 0x3C, cave_is_x + 0x80, 10, is64=False),  # +3c: cbz w10, ret_one
+        enc_ldr_x_imm(9, 9, 0x78),                                    # +40: ldr x9, [x9, #0x78] (DungeonManager*)
+        enc_cbz(cave_is_x + 0x44, cave_is_x + 0x58, 9),               # +44: cbz x9, check_ev
+        enc_ldr_x_imm(9, 9, 0x168),                                   # +48: ldr x9, [x9, #0x168] (HudManager*)
+        enc_cbz(cave_is_x + 0x4C, cave_is_x + 0x58, 9),               # +4c: cbz x9, check_ev
+        enc_ldr_w_imm(10, 9, 0x3C),                                   # +50: ldr w10, [x9, #0x3c] (hide_hud_count)
+        enc_cbnz(cave_is_x + 0x54, cave_is_x + 0x80, 10, is64=False), # +54: cbnz w10, ret_one (NPC chat/event!)
+        enc_ldr_x_imm(9, 8, prof["got_event_mgr"]),                   # +58: check_ev: ldr x9, [x8, #0x920] (&g_EventManager)
+        enc_ldr_x_imm(9, 9, 0),                                       # +5c: ldr x9, [x9]
+        enc_cbnz(cave_is_x + 0x60, cave_is_x + 0x80, 9),              # +60: cbnz x9, ret_one (Event active!)
+        enc_ldr_x_imm(9, 8, prof["got_talk_mgr"]),                    # +64: ldr x9, [x8, #0x7c8] (&g_TalkManager)
+        enc_ldr_x_imm(9, 9, 0),                                       # +68: ldr x9, [x9]
+        enc_cbz(cave_is_x + 0x6C, cave_is_x + 0x78, 9),               # +6c: cbz x9, ret_zero
+        enc_ldr_x_imm(9, 9, 8),                                       # +70: ldr x9, [x9, #8] (active_window*)
+        enc_cbnz(cave_is_x + 0x74, cave_is_x + 0x80, 9),              # +74: cbnz x9, ret_one (Dialog open!)
+        enc_mov_w_wzr(8),                                             # +78: ret_zero: mov w8, wzr
+        enc_b(cave_is_x + 0x7C, cave_is_x + 0x84),                    # +7c: b done
+        enc_movz_w(8, 1),                                             # +80: ret_one: mov w8, #1
+        0xAA0C03E0,                                                   # +84: done: mov x0, x12 (restore x0)
+        0xD65F01A0,                                                   # +88: ret x13
+    ]), "Cave: shared is_dialog_event_x_held() helper (GetActivePad + HUD-hidden/Event/Dialog/Cutscene)")
 
     # WaitFrames / WaitFramesSkippable helper (32B @ 0x0785f4..0x078614)
     cave_wf = lo(0x0785F4)
@@ -490,27 +499,32 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
           "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
 
-    # 8x Full-Engine Dialog/Event/Cutscene Speedup via NVN Present/VSync Frame-Skip (40B @ 0x0914ac..0x0914d4)
-    # Hooked at 0x00A914 (v1.0.0) / 0x00A924 (v1.0.4) replacing `ldrb w8, [x19]`:
-    # Uses the engine's own built-in skip-Present path (`0x00A91C -> SleepThread(0) -> 0x00A964`) on 7 of every 8
-    # frames (`g_FrameCount & 7 != 0`), so ALL sprite/NPC/portrait/fade/camera/fiber updates run at 8x speed
-    # (480 logic Hz / 60 render Hz) even under an emulator's 60fps limiter!
+    # 8x Full-Engine Dialog/Event/Cutscene Speedup via NVN Present/VSync Frame-Skip (44B @ 0x0914ac..0x0914d8)
+    # Hooked at 0x00A928 (v1.0.0) / 0x00A938 (v1.0.4) replacing `tbz w20, #0, #0xa944` (AFTER the exit-game
+    # SwitchToFiber(NULL) check at 0x00A914..0x00A924!):
+    # On 7 of every 8 frames (g_FrameCount & 7 != 0), jumps straight to 0x00A960 (0x00A970 in v1.0.4),
+    # cleanly skipping BOTH 0x0095C0 (nvnQueuePresentTexture) AND 0x428750 (WaitSystemEvent(VsyncEvent))
+    # so ALL sprite/NPC/portrait/fade/camera/fiber updates run at 8x speed (480 logic Hz / 60 render Hz)!
     cave_vsync = lo(0x0914AC)
-    present_hook = 0x00A914 + prof["d_present"]
+    present_hook = 0x00A928 + prof["d_present"]
+    present_cont = 0x00A92C + prof["d_present"]
+    wait_vsync_dst = 0x00A944 + prof["d_present"]
+    skip_present_dst = 0x00A960 + prof["d_present"]
     patch(cave_vsync, None, pack_insns([
-        0xAA1E03EB,                                           # +00: mov x11, x30
-        enc_ldrb_w_imm(8, 19, 0),                             # +04: ldrb w8, [x19] (original skip flag)
-        enc_cbnz(cave_vsync + 0x08, cave_vsync + 0x24, 8, is64=False),  # +08: cbnz w8, done
-        enc_bl(cave_vsync + 0x0C, cave_is_x),                 # +0c: bl is_dialog_event_x_held
-        enc_cbz(cave_vsync + 0x10, cave_vsync + 0x24, 8, is64=False),   # +10: cbz w8, done
-        enc_adrp(cave_vsync + 0x14, prof["got_frame_page"], 9),         # +14: adrp x9, #0x7f1000
-        enc_ldr_x_imm(9, 9, prof["got_frame_cnt"]),           # +18: ldr x9, [x9, #0x78] (&g_FrameCount)
-        enc_ldr_w_imm(9, 9, 0),                               # +1c: ldr w9, [x9]
-        0x12000928,                                           # +20: and w8, w9, #7 (skip 7/8 presents = 8x!)
-        0xD65F0160,                                           # +24: done: ret x11
-    ]), "Cave: 8x Dialog/Event/Cutscene NVN Present/VSync frame-skip helper")
-    patch(present_hook, struct.pack("<I", 0x39400268), struct.pack("<I", enc_bl(present_hook, cave_vsync)),
-          "Present/VSync: hook ldrb w8, [x19] -> 8x Dialog/Event/Cutscene frame-skip")
+        enc_bl(cave_vsync + 0x00, cave_is_x),                         # +00: bl is_dialog_event_x_held
+        enc_cbz(cave_vsync + 0x04, cave_vsync + 0x20, 8, is64=False), # +04: cbz w8, normal_path
+        enc_adrp(cave_vsync + 0x08, prof["got_frame_page"], 9),       # +08: adrp x9, #0x7f1000
+        enc_ldr_x_imm(9, 9, prof["got_frame_cnt"]),                   # +0c: ldr x9, [x9, #0x78] (&g_FrameCount)
+        enc_ldr_w_imm(9, 9, 0),                                       # +10: ldr w9, [x9]
+        0x12000928,                                                   # +14: and w8, w9, #7 (present 1/8 frames)
+        enc_cbz(cave_vsync + 0x18, cave_vsync + 0x20, 8, is64=False), # +18: cbz w8, normal_path
+        enc_b(cave_vsync + 0x1C, skip_present_dst),                   # +1c: b #0x00A960 (skip Present & VSync!)
+        enc_tbnz(cave_vsync + 0x20, cave_vsync + 0x28, 20, 0),        # +20: normal_path: tbnz w20, #0, do_present
+        enc_b(cave_vsync + 0x24, wait_vsync_dst),                     # +24: b #0x00A944 (WaitSystemEvent)
+        enc_b(cave_vsync + 0x28, present_cont),                       # +28: do_present: b #0x00A92C (nvnQueuePresent)
+    ]), "Cave: 8x Dialog/Event/Cutscene NVN Present/VSync frame-skip trampoline")
+    patch(present_hook, struct.pack("<I", 0x360000F4), struct.pack("<I", enc_b(present_hook, cave_vsync)),
+          "Present/VSync: hook tbz w20, #0 -> 8x Dialog/Event/Cutscene frame-skip")
 
     # In-place X-only hold check in IsMessageAdvance (0x089970): byte [x8+0x111] bit 2 == 0x0400 (X key)
     patch(lo(0x089970), struct.pack("<II", 0x39444108, 0x53010514),
@@ -1165,7 +1179,7 @@ def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list
                     text_u = lz4.block.decompress(main_nso[t_off : t_off + t_csz], uncompressed_size=t_sz)
                     assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
                     lo = lambda a: a + prof["d_lo"]
-                    ph = 0x00A914 + prof["d_present"]
+                    ph = 0x00A928 + prof["d_present"]
                     ins1 = next(md.disasm(text_u[lo(0x0913BC) : lo(0x0913C0)], lo(0x0913BC)))
                     ins2 = next(md.disasm(text_u[ph : ph + 4], ph))
                     print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, VSyncSkip={ins2.mnemonic} {ins2.op_str}")

@@ -26,10 +26,15 @@ PROFILES = {
     "49376F1A3073E2CB971E83F0C9DCC1898314F873": {
         "label": "JP v1.0.0 (Base)",
         "text_size": 0x429420,
-        "d_present": 0x0,
         "d_lo": 0x0,
         "d_hi": 0x0,
         "get_active_pad": 0x388FB0,
+        "frameskip_hook": 0x37C870,
+        "frameskip_cont": 0x37C88C,
+        "fn_render_present": 0x3E2A50,
+        "fn_reset_2d": 0x3D7150,
+        "fn_update_time": 0x3E8420,
+        "fn_update_sys": 0x3E20A0,
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
@@ -41,10 +46,15 @@ PROFILES = {
     "FB19CF5B87C694185F8305793DA00C6C94122F3D": {
         "label": "JP v1.0.4 (Update)",
         "text_size": 0x429A00,
-        "d_present": 0x10,
         "d_lo": 0x40,
         "d_hi": 0x460,
         "get_active_pad": 0x389560,
+        "frameskip_hook": 0x37CE20,
+        "frameskip_cont": 0x37CE3C,
+        "fn_render_present": 0x3E3000,
+        "fn_reset_2d": 0x3D7700,
+        "fn_update_time": 0x3E89E0,
+        "fn_update_sys": 0x3E2650,
         "got_page": 0x7ED000,
         "got_dm_holder": 0x6D0,
         "got_pad_mgr": 0x5B0,
@@ -350,13 +360,9 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
         print(f"  [OK] {desc} @ {va:#x} ({len(replacement)}B)")
 
     print(f"\n[1] No Night Mode ({prof['label']}, ALL dungeons forced Always Day)...")
-    # 0x091398: tbz w20, #0, #0x91420 -> tbz w20, #0, #0x91408 (frees 0x091420..0x0914d8 = 184B!)
-    # 0x0913bc: bl #0x158970          -> b #0x91408            (frees 0x0913c0..0x091408 = 72B!)
+    # 0x091398: tbz w20, #0, #0x91420 -> b #0x91408 (frees 0x09139c..0x091408 = 108B and 0x091420..0x0914dc = 188B!)
     patch(lo(0x091398), struct.pack("<I", 0x36000454),
-          struct.pack("<I", 0x36000000 | ((((lo(0x091408) - lo(0x091398)) >> 2) & 0x3FFF) << 5) | 20),
-          "InitFloorDayNight: suspended-save path -> Case 0 (Always Day)")
-    patch(lo(0x0913BC), struct.pack("<I", enc_bl(lo(0x0913BC), hi(0x158970))),
-          struct.pack("<I", enc_b(lo(0x0913BC), lo(0x091408))),
+          struct.pack("<I", enc_b(lo(0x091398), lo(0x091408))),
           "InitFloorDayNight: force Case 0 (Always Day, is_night=0, hide Sun/Moon HUD)")
     patch(lo(0x09A440), struct.pack("<I", 0x394B500D), struct.pack("<I", enc_mov_w_wzr(13)),
           "UpdateDayNight: force floor mode 0 (Always Day)")
@@ -395,7 +401,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x16A680), struct.pack("<I", 0x321D07E2), struct.pack("<I", enc_movz_w(2, bag_size)),
           f"ItemBag::ItemBag: capacity 24 -> {bag_size}")
 
-    cave_bag_deser = lo(0x0913F0)  # 24B inside freed 0x0913c0..0x091408
+    cave_bag_deser = lo(0x0914AC)  # 24B inside freed 0x091420..0x0914dc (after 140B is_dialog_event_x_held)
     patch(cave_bag_deser, None, pack_insns([
         0xA9BF7BFD,
         enc_bl(cave_bag_deser + 4, hi(0x187F70)),
@@ -499,39 +505,42 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(lo(0x086940), struct.pack("<I", 0x7100041F), struct.pack("<I", enc_bl(lo(0x086940), cave_wf)),
           "WaitFramesSkippable: hook cmp w0, #1 -> X-only Dialog/Event skip helper")
 
-    # 8x Full-Engine Dialog/Event/Cutscene Speedup via NVN Present/VSync Frame-Skip (44B @ 0x0914ac..0x0914d8)
-    # Hooked at 0x00A928 (v1.0.0) / 0x00A938 (v1.0.4) replacing `tbz w20, #0, #0xa944` (AFTER the exit-game
-    # SwitchToFiber(NULL) check at 0x00A914..0x00A924!):
-    # On 7 of every 8 frames (g_FrameCount & 7 != 0), jumps straight to 0x00A960 (0x00A970 in v1.0.4),
-    # cleanly skipping BOTH 0x0095C0 (nvnQueuePresentTexture) AND 0x428750 (WaitSystemEvent(VsyncEvent))
-    # so ALL sprite/NPC/portrait/fade/camera/fiber updates run at 8x speed (480 logic Hz / 60 render Hz)!
-    cave_vsync = lo(0x0914AC)
-    present_hook = 0x00A928 + prof["d_present"]
-    present_cont = 0x00A92C + prof["d_present"]
-    wait_vsync_dst = 0x00A944 + prof["d_present"]
-    skip_present_dst = 0x00A960 + prof["d_present"]
-    patch(cave_vsync, None, pack_insns([
-        enc_bl(cave_vsync + 0x00, cave_is_x),                         # +00: bl is_dialog_event_x_held
-        enc_cbz(cave_vsync + 0x04, cave_vsync + 0x20, 8, is64=False), # +04: cbz w8, normal_path
-        enc_adrp(cave_vsync + 0x08, prof["got_frame_page"], 9),       # +08: adrp x9, #0x7f1000
+    # 8x Full-Engine Dialog/Event/Cutscene Speedup via Zero-GPU Frame-Skip (60B @ 0x09139c..0x0913d8)
+    # Hooked at 0x37C870 (v1.0.0) / 0x37CE20 (v1.0.4) replacing `bl #0x3e2a50` (RenderAndPresent):
+    # On 7 of every 8 frames (g_FrameCount & 7 != 0) while X is held during a dialog/event/cutscene:
+    #   - Skips 0x3E2A50 completely (ZERO GPU draw commands pushed to gfx_ctx->sub, ZERO NVN Present/VSync!)
+    #   - Calls 0x3D7150 (resets CPU 2D draw list cleanly — zero leak/accumulation!)
+    #   - Calls 0x3E8420 + 0x3E20A0 (normal timer & audio/system tick)
+    # On every 8th frame (and 100% of frames during normal gameplay), runs normal 0x3E2A50 RenderAndPresent!
+    cave_fskip = lo(0x09139C)
+    fskip_hook = prof["frameskip_hook"]
+    patch(cave_fskip, None, pack_insns([
+        enc_bl(cave_fskip + 0x00, cave_is_x),                         # +00: bl is_dialog_event_x_held
+        enc_cbz(cave_fskip + 0x04, cave_fskip + 0x34, 8, is64=False), # +04: cbz w8, do_render
+        enc_adrp(cave_fskip + 0x08, prof["got_frame_page"], 9),       # +08: adrp x9, #0x7f1000
         enc_ldr_x_imm(9, 9, prof["got_frame_cnt"]),                   # +0c: ldr x9, [x9, #0x78] (&g_FrameCount)
-        enc_ldr_w_imm(9, 9, 0),                                       # +10: ldr w9, [x9]
-        0x12000928,                                                   # +14: and w8, w9, #7 (present 1/8 frames)
-        enc_cbz(cave_vsync + 0x18, cave_vsync + 0x20, 8, is64=False), # +18: cbz w8, normal_path
-        enc_b(cave_vsync + 0x1C, skip_present_dst),                   # +1c: b #0x00A960 (skip Present & VSync!)
-        enc_tbnz(cave_vsync + 0x20, cave_vsync + 0x28, 20, 0),        # +20: normal_path: tbnz w20, #0, do_present
-        enc_b(cave_vsync + 0x24, wait_vsync_dst),                     # +24: b #0x00A944 (WaitSystemEvent)
-        enc_b(cave_vsync + 0x28, present_cont),                       # +28: do_present: b #0x00A92C (nvnQueuePresent)
-    ]), "Cave: 8x Dialog/Event/Cutscene NVN Present/VSync frame-skip trampoline")
-    patch(present_hook, struct.pack("<I", 0x360000F4), struct.pack("<I", enc_b(present_hook, cave_vsync)),
-          "Present/VSync: hook tbz w20, #0 -> 8x Dialog/Event/Cutscene frame-skip")
+        enc_ldr_w_imm(8, 9, 0),                                       # +10: ldr w8, [x9]
+        0x11000508,                                                   # +14: add w8, w8, #1
+        enc_str_w_imm(8, 9, 0),                                       # +18: str w8, [x9]
+        0x12000908,                                                   # +1c: and w8, w8, #7 (render 1/8 frames)
+        enc_cbz(cave_fskip + 0x20, cave_fskip + 0x34, 8, is64=False), # +20: cbz w8, do_render
+        enc_bl(cave_fskip + 0x24, prof["fn_reset_2d"]),               # +24: bl Reset2DDrawList (0x3d7150)
+        enc_bl(cave_fskip + 0x28, prof["fn_update_time"]),            # +28: bl UpdateDeltaTime (0x3e8420)
+        enc_bl(cave_fskip + 0x2C, prof["fn_update_sys"]),             # +2c: bl UpdateAudioSys  (0x3e20a0)
+        enc_b(cave_fskip + 0x30, prof["frameskip_cont"]),             # +30: b  0x37c88c
+        enc_bl(cave_fskip + 0x34, prof["fn_render_present"]),         # +34: do_render: bl RenderAndPresent (0x3e2a50)
+        enc_b(cave_fskip + 0x38, prof["frameskip_cont"]),             # +38: b  0x37c88c
+    ]), "Cave: 8x Zero-GPU Dialog/Event/Cutscene frame-skip trampoline")
+    patch(fskip_hook, struct.pack("<I", enc_bl(fskip_hook, prof["fn_render_present"])),
+          struct.pack("<I", enc_b(fskip_hook, cave_fskip)),
+          "RenderAndPresent: hook bl 0x3e2a50 -> 8x Zero-GPU Dialog/Event frame-skip")
 
     # In-place X-only hold check in IsMessageAdvance (0x089970): byte [x8+0x111] bit 2 == 0x0400 (X key)
     patch(lo(0x089970), struct.pack("<II", 0x39444108, 0x53010514),
           pack_insns([enc_ldrb_w_imm(8, 8, 0x111), 0x53020914]),
           "IsMessageAdvance: in-place X-only (0x400) hold check")
 
-    cave_char_delay = lo(0x0913C0)  # 24B @ 0x0913c0..0x0913d8
+    cave_char_delay = lo(0x0913D8)  # 24B @ 0x0913d8..0x0913f0
     patch(cave_char_delay, None, pack_insns([
         enc_ldur_x(9, 29, -0x78),
         enc_ldr_w_imm(9, 9, 0x110),
@@ -543,7 +552,7 @@ def apply_arm64_patches(text_buf: bytearray, prof: dict, bag_size: int = 72) -> 
     patch(hi(0x166968), struct.pack("<I", 0xB9400308), struct.pack("<I", enc_bl(hi(0x166968), cave_char_delay)),
           "MessageBox: hook per-char delay -> instant text helper")
 
-    cave_page_scroll = lo(0x0913D8)  # 24B @ 0x0913d8..0x0913f0
+    cave_page_scroll = lo(0x0913F0)  # 24B @ 0x0913f0..0x091408
     patch(cave_page_scroll, None, pack_insns([
         enc_ldur_x(10, 29, -0x78),
         enc_ldr_w_imm(10, 10, 0x110),
@@ -1179,10 +1188,10 @@ def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list
                     text_u = lz4.block.decompress(main_nso[t_off : t_off + t_csz], uncompressed_size=t_sz)
                     assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
                     lo = lambda a: a + prof["d_lo"]
-                    ph = 0x00A928 + prof["d_present"]
-                    ins1 = next(md.disasm(text_u[lo(0x0913BC) : lo(0x0913C0)], lo(0x0913BC)))
-                    ins2 = next(md.disasm(text_u[ph : ph + 4], ph))
-                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, VSyncSkip={ins2.mnemonic} {ins2.op_str}")
+                    fh = prof["frameskip_hook"]
+                    ins1 = next(md.disasm(text_u[lo(0x091398) : lo(0x09139C)], lo(0x091398)))
+                    ins2 = next(md.disasm(text_u[fh : fh + 4], fh))
+                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, FrameSkip={ins2.mnemonic} {ins2.op_str}")
 
 
 def main():

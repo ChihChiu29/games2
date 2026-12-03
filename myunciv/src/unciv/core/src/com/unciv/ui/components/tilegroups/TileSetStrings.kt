@@ -205,6 +205,14 @@ class TileSetStrings(
         if (replaces != null)
             imageAttempter = imageAttempter.tryImage { getString(unitsLocation, replaces) }
 
+        val heroFallback = com.unciv.logic.map.mapunit.HistoricalHeroSystem.slotForUnitName(unit.name)?.fallbackIconUnit()
+        if (heroFallback != null) {
+            val heroFallbackLocation = getString(unitsLocation, heroFallback)
+            imageAttempter = imageAttempter
+                .tryEraImage(civView, heroFallbackLocation, null, this)
+                .tryImage { heroFallbackLocation }
+        }
+
         return imageAttempter.getPathOrNull()
     }
 

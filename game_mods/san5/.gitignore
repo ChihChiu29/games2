@@ -1,0 +1,10 @@
+original/
+release/*.zip
+*.EXE
+*.exe
+*.COM
+*.com
+*.S5
+*.16P
+*.ORI
+__pycache__/

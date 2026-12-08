@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Build Demon's Souls (PS5 Remake / KytyPS5) Natural HP & MP Regen + 2x Soul Drops + +100 Item Discovery patch (v1.7).
+"""Build Demon's Souls (PS5 Remake / KytyPS5) Natural HP & MP Regen + 2x Soul Drops + +100 Item Discovery patch (v1.8).
 
 Verified against demon_eboot.bin (unencrypted PS5 SELF, SEG[1] off=0xFE50, VA=0x0):
   - Hook 1 VA      = 0x374EE6 (inside PlayerIns::Update -> call 0x325FF0 ChrIns::UpdateStamina)
-  - Cave 1 VA      = 0x11A010 (205B HP+MP regen cave inside 429B zero-ref dead fn 0x11A010..0x11A1BD)
+  - Cave 1 VA      = 0x0DC2C0 (205B HP+MP regen cave inside 560B truly zero-ref dead fn 0x0DC2C0..0x0DC4F0)
   - Hook 2 VA      = 0x37A8CB (inside PlayerIns::AddSoul -> call 0x3DDA40 GetSoulRate, enemy/boss drops only)
-  - Cave 2 VA      = 0x11A0E0 (18B soul-rate x2 cave right after Cave 1: vaddss xmm0, xmm0, xmm0)
-  - Hook 3 VA      = 0x301926 (epilogue of CalcItemDiscoveryRate 0x3018A0 -> jmp 0x11A100)
-  - Cave 3 VA      = 0x11A100 (15B +100 Item Discovery cave: vaddss xmm0, xmm0, [1.0f @ 0x237E124]; epilogue)
+  - Cave 2 VA      = 0x0DC390 (18B soul-rate x2 cave right after Cave 1: vaddss xmm0, xmm0, xmm0)
+  - Hook 3 VA      = 0x301926 (epilogue of CalcItemDiscoveryRate 0x3018A0 -> jmp 0x0DC3B0)
+  - Cave 3 VA      = 0x0DC3B0 (15B +100 Item Discovery cave: vaddss xmm0, xmm0, [1.0f @ 0x237E124]; epilogue)
   - WorldChrMan VA = 0x27CF378 -> +0x258 = local PlayerIns*
   - PlayerIns      = +0x710 (HP), +0x718 (MaxHP), +0x71C (MP), +0x720 (MaxMP)
   - ChrIns::SetHp  = 0x325890 (rdi=PlayerIns*, esi=newHp)
@@ -32,18 +32,18 @@ import keystone
 EBOOT_SEG1_OFF = 0xFE50
 HOOK_VA        = 0x374EE6
 ORIG_TARGET    = 0x325FF0
-CAVE_VA        = 0x11A010
-CAVE_MAX       = 0xD0                # 208 bytes for Cave 1 (0x11A010..0x11A0DF)
+CAVE_VA        = 0x0DC2C0
+CAVE_MAX       = 0xD0                # 208 bytes for Cave 1 (0x0DC2C0..0x0DC38F)
 
 SOUL_HOOK_VA   = 0x37A8CB
 SOUL_ORIG_TGT  = 0x3DDA40
-SOUL_CAVE_VA   = 0x11A0E0
-SOUL_CAVE_MAX  = 0x20                # 32 bytes for Cave 2 (0x11A0E0..0x11A0FF)
+SOUL_CAVE_VA   = 0x0DC390
+SOUL_CAVE_MAX  = 0x20                # 32 bytes for Cave 2 (0x0DC390..0x0DC3AF)
 
 DROP_HOOK_VA   = 0x301926
 DROP_ORIG_HEX  = "4883c4085b5dc3"    # add rsp, 8; pop rbx; pop rbp; ret (7B)
-DROP_CAVE_VA   = 0x11A100
-DROP_CAVE_MAX  = 0x40                # 64 bytes for Cave 3 (0x11A100..0x11A13F, well inside 0x11A1BD)
+DROP_CAVE_VA   = 0x0DC3B0
+DROP_CAVE_MAX  = 0x40                # 64 bytes for Cave 3 (0x0DC3B0..0x0DC3EF, well inside 0x0DC4F0)
 RODATA_ONE_VA  = 0x237E124           # immutable 1.0f constant in .rodata (used by 0x30191e)
 DROP_BONUS     = 100                 # +1.0f rate = +100 Item Discovery (~2x drop rate)
 
@@ -295,7 +295,22 @@ def main():
         cur3 = f.read(len(DROP_ORIG_HOOK))
 
         if cur1 == NEW_HOOK and cur2 == SOUL_NEW_HOOK and cur3 == DROP_NEW_HOOK:
-            print("Already patched!")
+            f.seek(SEG1_OFF + CAVE_VA)
+            c1 = f.read(len(CAVE_DATA))
+            f.seek(SEG1_OFF + SOUL_CAVE_VA)
+            c2 = f.read(len(SOUL_CAVE_DATA))
+            f.seek(SEG1_OFF + DROP_CAVE_VA)
+            c3 = f.read(len(DROP_CAVE_DATA))
+            if c1 == CAVE_DATA and c2 == SOUL_CAVE_DATA and c3 == DROP_CAVE_DATA:
+                print("Already patched!")
+                return
+            f.seek(SEG1_OFF + CAVE_VA)
+            f.write(CAVE_DATA)
+            f.seek(SEG1_OFF + SOUL_CAVE_VA)
+            f.write(SOUL_CAVE_DATA)
+            f.seek(SEG1_OFF + DROP_CAVE_VA)
+            f.write(DROP_CAVE_DATA)
+            print("Updated cave instructions in already-hooked eboot.bin!")
             return
         if cur1 != ORIG_HOOK:
             print(f"ERROR: Unexpected bytes at hook 1 {{HOOK_VA:#x}}: {{cur1.hex()}} (expected {{ORIG_HOOK.hex()}})")

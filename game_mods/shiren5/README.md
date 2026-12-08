@@ -46,6 +46,7 @@ python3 patch_shiren5.py shiren5.nds release/shiren5_custom.nds --bag-size 48 --
 
 ## Changelog
 
+- **1.6** — Fixed Town-to-Dungeon carry-in item limit stripping extra items above 24: updated `max_carry_items` (`+0x28`) in the `dungeon_info` table (`0x0C225C`, 57 entries × `0x38` bytes) from `24` $\to$ `72` for all 14 carry-in dungeons (while leaving no-carry dungeons at `0`).
 - **1.5** — Pressing **Start**, **X**, **A**, or tapping the screen during the opening anime now immediately jumps to the "Press Start" screen (`OV9[12]` `0x0214F2FE` / `0x0214F316`).
 - **1.4** — Hooked `WaitFrames` so holding **L** or **R** outside dungeons also skips opening/cutscene animation pauses.
 - **1.3** — Reduced L/R/X dialogue skip delay between text boxes from 30 frames (0.5 s) to 1 frame.

@@ -466,6 +466,19 @@ def main():
             "ItemBag::Deserialize: bounds-checked bracelet index (old & new saves)",
         )
 
+        # Raise dungeon_info max_carry_items (+0x28) from 24 -> bag_size for all 14 carry-in dungeons
+        # (table at ROM 0x0C225C, 57 entries x 0x38B; leaves no-carry dungeons at 0)
+        dinfo_base = 0x0C225C
+        dinfo_stride = 0x38
+        patched_dungeons = []
+        for idx in range(57):
+            off = dinfo_base + idx * dinfo_stride + 0x28
+            if rom[off] == 24:
+                rom[off] = args.bag_size
+                patched_dungeons.append(idx)
+        assert len(patched_dungeons) == 14, f"Expected 14 carry-in dungeons, found {len(patched_dungeons)}"
+        print(f"  [OK] dungeon_info max_carry_items (+0x28) 24 -> {args.bag_size} for {len(patched_dungeons)} carry-in dungeons: {patched_dungeons}")
+
         # Patch ItemBag::Serialize "no bracelet" sentinel (0x18 -> 0xFF)
         patch_bytes(
             rom,

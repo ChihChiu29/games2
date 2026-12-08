@@ -582,9 +582,9 @@ def patch_main_nso(orig_nso: bytes, bag_size: int = 72) -> tuple[bytes, dict]:
 
     flags = struct.unpack_from("<I", orig_nso, 0x0C)[0]
     t_off, _, t_sz = struct.unpack_from("<III", orig_nso, 0x10)
-    r_off, _, _ = struct.unpack_from("<III", orig_nso, 0x20)
+    r_off, _, r_sz = struct.unpack_from("<III", orig_nso, 0x20)
     d_off, _, _ = struct.unpack_from("<III", orig_nso, 0x30)
-    t_csz, _, _ = struct.unpack_from("<III", orig_nso, 0x60)
+    t_csz, r_csz, _ = struct.unpack_from("<III", orig_nso, 0x60)
     assert t_sz == prof["text_size"], f"Unexpected .text size {t_sz:#x}"
 
     raw_text = orig_nso[t_off : t_off + t_csz]
@@ -592,21 +592,54 @@ def patch_main_nso(orig_nso: bytes, bag_size: int = 72) -> tuple[bytes, dict]:
     if flags & 8:
         assert hashlib.sha256(text_uncomp).digest() == orig_nso[0xA0:0xC0], "Original .text SHA256 mismatch"
 
+    raw_ro = orig_nso[r_off : r_off + r_csz]
+    ro_uncomp = bytearray(lz4.block.decompress(raw_ro, uncompressed_size=r_sz) if (flags & 2) else raw_ro)
+    if flags & 0x10:
+        assert hashlib.sha256(ro_uncomp).digest() == orig_nso[0xC0:0xE0], "Original .rodata SHA256 mismatch"
+
     apply_arm64_patches(text_uncomp, prof, bag_size=bag_size)
+
+    # Update dungeon_info table in .rodata (0x1D3A64, VA 0x5FDA64, 77 entries x 0x58B, +0x47 = max_carry_items):
+    # Raise max_carry_items from 24 -> bag_size (72) for all 17 carry-in dungeons while leaving no-carry (0) untouched.
+    dinfo_base = 0x1D3A64
+    dinfo_stride = 0x58
+    dinfo_count = 77
+    patched_dungeons = []
+    for idx in range(dinfo_count):
+        off = dinfo_base + idx * dinfo_stride + 0x47
+        if ro_uncomp[off] == 24:
+            ro_uncomp[off] = bag_size
+            patched_dungeons.append(idx)
+    assert len(patched_dungeons) == 17, f"Expected 17 carry-in dungeons, found {len(patched_dungeons)}: {patched_dungeons}"
+    print(f"  [OK] dungeon_info max_carry_items (+0x47) 24 -> {bag_size} for {len(patched_dungeons)} carry-in dungeons: {patched_dungeons}")
 
     new_text_hash = hashlib.sha256(text_uncomp).digest()
     new_text_comp = lz4.block.compress(bytes(text_uncomp), store_size=False) if (flags & 1) else bytes(text_uncomp)
-    delta = len(new_text_comp) - t_csz
-    print(f"\n[NSO] Recompressed .text ({prof['label']}): {t_csz:#x} -> {len(new_text_comp):#x} (delta={delta:+d} bytes)")
+    delta_t = len(new_text_comp) - t_csz
+
+    new_ro_hash = hashlib.sha256(ro_uncomp).digest()
+    new_ro_comp = lz4.block.compress(bytes(ro_uncomp), store_size=False) if (flags & 2) else bytes(ro_uncomp)
+    delta_r = len(new_ro_comp) - r_csz
+    print(f"\n[NSO] Recompressed .text ({prof['label']}): {t_csz:#x} -> {len(new_text_comp):#x} (delta={delta_t:+d}B), .rodata: {r_csz:#x} -> {len(new_ro_comp):#x} (delta={delta_r:+d}B)")
 
     hdr = bytearray(orig_nso[:0x100])
-    struct.pack_into("<I", hdr, 0x20, r_off + delta)
-    struct.pack_into("<I", hdr, 0x30, d_off + delta)
+    struct.pack_into("<I", hdr, 0x20, r_off + delta_t)
+    struct.pack_into("<I", hdr, 0x30, d_off + delta_t + delta_r)
     struct.pack_into("<I", hdr, 0x60, len(new_text_comp))
+    struct.pack_into("<I", hdr, 0x64, len(new_ro_comp))
     if flags & 8:
         hdr[0xA0:0xC0] = new_text_hash
+    if flags & 0x10:
+        hdr[0xC0:0xE0] = new_ro_hash
 
-    return bytes(hdr) + orig_nso[0x100:t_off] + new_text_comp + orig_nso[r_off:], prof
+    return (
+        bytes(hdr)
+        + orig_nso[0x100:t_off]
+        + new_text_comp
+        + orig_nso[t_off + t_csz : r_off]
+        + new_ro_comp
+        + orig_nso[r_off + r_csz :]
+    ), prof
 
 
 # ---- NCA & NSP Repacking ----
@@ -1183,15 +1216,23 @@ def verify_super_xci(xci_path: str, keys: dict[str, bytes], expected_profs: list
                     bid = main_nso[0x40:0x54].hex().upper()
                     prof = PROFILES[bid]
                     t_off, _, t_sz = struct.unpack_from("<III", main_nso, 0x10)
-                    t_csz = struct.unpack_from("<I", main_nso, 0x60)[0]
+                    r_off, _, r_sz = struct.unpack_from("<III", main_nso, 0x20)
+                    d_off, _, d_sz = struct.unpack_from("<III", main_nso, 0x30)
+                    t_csz, r_csz, d_csz = struct.unpack_from("<III", main_nso, 0x60)
                     text_u = lz4.block.decompress(main_nso[t_off : t_off + t_csz], uncompressed_size=t_sz)
+                    ro_u = lz4.block.decompress(main_nso[r_off : r_off + r_csz], uncompressed_size=r_sz)
+                    da_u = lz4.block.decompress(main_nso[d_off : d_off + d_csz], uncompressed_size=d_sz)
                     assert hashlib.sha256(text_u).digest() == main_nso[0xA0:0xC0]
+                    assert hashlib.sha256(ro_u).digest() == main_nso[0xC0:0xE0]
+                    assert hashlib.sha256(da_u).digest() == main_nso[0xE0:0x100]
+                    carry72 = sum(1 for i in range(77) if ro_u[0x1D3A64 + i * 0x58 + 0x47] == 72)
+                    assert carry72 == 17, f"Expected 17 carry-in dungeons with limit 72, got {carry72}"
                     lo = lambda a: a + prof["d_lo"]
                     hi = lambda a: a + prof["d_hi"]
                     fh = hi(0x15C340)
                     ins1 = next(md.disasm(text_u[lo(0x0913BC) : lo(0x0913C0)], lo(0x0913BC)))
                     ins2 = next(md.disasm(text_u[fh : fh + 4], fh))
-                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 verified, InitNight={ins1.mnemonic} {ins1.op_str}, FiberHook={ins2.mnemonic} {ins2.op_str}")
+                    print(f"    [OK] Program {fname} ({prof['label']}): ExeFS/NSO0 (.text/.rodata/.data) verified, Carry72={carry72}, InitNight={ins1.mnemonic} {ins1.op_str}, FiberHook={ins2.mnemonic} {ins2.op_str}")
 
 
 def main():

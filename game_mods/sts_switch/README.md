@@ -1,0 +1,34 @@
+# Slay the Spire (Nintendo Switch) Mod & SuperXCI Builder
+
+Version is tracked in `VERSION` (currently `1.6`).
+
+Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288) into a single standalone trimmed **SuperXCI**.
+
+## Changelog
+- **1.0:** Initial Switch SuperXCI release with **3x Gold**, **5 starting potion slots**, and **6 cards drawn per turn** patched into Update `main` NSO (`BuildID C7FF904FC4340565D3DCEA804576F5148282C3DC`), merged with Base v0 into a single `.xci`.
+- **1.1:** Added **Disable Tutorial by default** by changing all 11 FTUE tutorial default flags in `TipTracker::refresh()` from `false` to `true` (`NEOW_SKIP` and `NEOW_INTRO` left untouched; re-enableable via Settings → Reset Tutorials).
+- **1.2:** Upgraded to **5x Gold**, added **Unlimited Flat-Price Card Removal at Shop**, **3x Rest/Smith per Rest Site**, and upgraded all 11 `TipTracker::refresh()` FTUE patches to `and w2, w0, #1` → `mov w2, #1` so tutorials stay disabled on existing saves too.
+- **1.3:** Fixed handheld touchscreen **ConfirmButton / ProceedButton overlap** at rest sites.
+- **1.4:** Deep audit & edge-case hardening:
+  - Fixed a potential run-ending rest-site softlock with **Coffee Dripper + ≤2 upgradable cards** and stale `SmithOption` highlight after upgrading the last upgradable card (`helper_campfire_complete` dynamically queries `masterDeck.getUpgradableCards()`, calls `SmithOption::updateUsability(false)` when empty, and only reopens `CampfireUI` if at least one campfire option remains usable).
+  - Restored **early Proceed exit** after Use #1/#2 on all input modes while preventing `ProceedButton` overlap with handheld touchscreen `ConfirmButton` or black fade screens via `CampfireUI::update` epilogue hook (`0x00AF13DC` → `0x02C98390`).
+  - Shop Card Removal now enforces a flat **75g** base cost (`mov w8, #75` at `0x00C29DBC`, resetting pre-mod saves too) and automatically flips to `SOLD OUT` once 0 non-bottled purgeable cards remain (`0x00C2A350` → `0x02C98420`).
+  - Placed the campfire state (`0x0559EE00`) inside existing mapped `.bss` slack (`0x0559EC18..0x0559F000`) so NSO0 `bss_sz` stays untouched, and updated `EdenStS1.4.zip` (`qt-config.ini` recent-file path updated to `mod1.4.xci`).
+- **1.5:** Second independent audit fixes:
+  - **Fixed Smith cancel `< 0.49s` race & premature fire audio cutoff:** Marked upgraded `CampfireSmithEffect` instances (`openedScreen = 2` at `0x00C9EC34`) so cancelled `CampfireSmithEffect` instances can never deduct a campfire use or reopen `CampfireUI` mid-action (`0x00C9E944`), and `RestRoom::cutFireSound()` only runs when all campfire uses are spent.
+  - **Pre-mod save `purgeCost` reset & initial 0-card `SOLD OUT` on Shop entry:** Hooked `ShopScreen::init` (`0x00C27DA4` & `0x00C27F58`) so pre-mod mid-run saves clamp `purgeCost <= 75` before their first shop removal (and before discount relics), and entering a shop with 0 removable cards immediately displays `SOLD OUT`.
+  - **NSO0 `module_name` header cleanup:** Zeroed `module_name_offset` when placing `.text` at `0x100`.
+- **1.6:** Third independent audit fixes:
+  - **`Dream Catcher` deferred campfire reopen & bidirectional `SmithOption` refresh:** Defers `CampfireUI::reopen()` while `Dream Catcher`'s `CardRewardScreen` is open (`AbstractDungeon::isScreenUp` GOT `0x04BC4800`, preventing `PeekButton` / controller focus overlap) and re-evaluates `SmithOption` bidirectionally (`false <-> true`, checking `ModHelper::isModEnabled("Midas")` and `AbstractRelic::canUseCampfireOption` for `Fusion Hammer`, plus `O(1)` `masterDeck._size` tracking for `FastCardObtainEffect`) so drafting an upgradable card when entering a campfire with 0 upgradable cards immediately enables `SmithOption` on Uses #2/#3.
+  - **Preserved campfire crackling audio on Rest #1/#2:** Hooked `CampfireSleepEffect::$Ctor` (`0x00C9C58C` → `helper_sleep_cut_fire`) so `RestRoom::cutFireSound()` only runs on the final campfire use (`uses_left <= 1`), matching Smith #1/#2.
+  - **Tutorial suppression persists across `Settings -> Reset Tutorials`:** Hooked `TipTracker::reset()` epilogue (`0x0098B0E4`) to tail-call `TipTracker::refresh()` (`0x00989A20`).
+  - **NSO0 `module_name_size` (`+0x2C`) zeroed:** Zeroed both `module_name_offset` (`+0x1C`) and `module_name_size` (`+0x2C`) in the rebuilt Update `main` NSO0 header.
+
+## Output
+- `release/SlayTheSpire_Switch_v524288_mod1.6.xci`
+- Portable Eden pack: `EdenStS1.6.zip` (`EdenStS/game/SlayTheSpire_Switch_v524288_mod1.6.xci`)
+
+## Rebuild with Custom Values
+```bash
+./build.sh --mult 5 --potions 5 --draw 6 --campfire-uses 3
+```

@@ -1,0 +1,4 @@
+*.nsp
+*.xci
+*.nca
+__pycache__/

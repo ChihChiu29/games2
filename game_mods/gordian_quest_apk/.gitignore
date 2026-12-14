@@ -1,0 +1,4 @@
+*.apk
+*.APK
+*.idsig
+release/*.apk

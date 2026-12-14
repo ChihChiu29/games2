@@ -1,0 +1,11 @@
+# Ignore source ROMs, extracted binaries, and built Switch archives
+original/
+release/*.nsp
+release/*.xci
+release/*.nca
+*.nsp
+*.xci
+*.nca
+*.bin
+__pycache__/
+*.pyc

@@ -61,17 +61,20 @@ OVL_PARA_TBL_DS = 0x6910
 
 
 def assemble_16(asm_src: str, base_addr: int) -> bytes:
-    """Assemble pure 16-bit x86 using GNU `as --32` (.code16 + .intel_syntax noprefix).
-    Returns raw binary bytes; asserts zero stray 0x66 (32-bit) prefixes."""
+    """Assemble pure 16-bit x86 using GNU `as --32` + `ld -Ttext base_addr --oformat binary`.
+    Returns raw binary bytes with exact PC-relative targets; asserts zero stray 0x66 prefixes."""
     cleaned = "\n".join(line.split(";")[0].rstrip() for line in asm_src.splitlines())
-    full_src = ".code16\n.intel_syntax noprefix\n" + cleaned + "\n"
+    full_src = ".code16\n.intel_syntax noprefix\n.globl _start\n_start:\n" + cleaned + "\n"
     with tempfile.TemporaryDirectory() as td:
         s_path = Path(td) / "cave.s"
         o_path = Path(td) / "cave.o"
         b_path = Path(td) / "cave.bin"
         s_path.write_text(full_src, encoding="utf-8")
         subprocess.run(["as", "--32", str(s_path), "-o", str(o_path)], check=True)
-        subprocess.run(["objcopy", "-O", "binary", "-j", ".text", str(o_path), str(b_path)], check=True)
+        subprocess.run(
+            ["ld", "-m", "elf_i386", "-Ttext", hex(base_addr), "--oformat", "binary", str(o_path), "-o", str(b_path)],
+            check=True,
+        )
         code = b_path.read_bytes()
     # Adversarial guard: verify Capstone sees zero 0x66 operand-size prefixes anywhere in cave
     md = Cs(CS_ARCH_X86, CS_MODE_16)
@@ -463,8 +466,23 @@ def build_ovl5_random_map_asm(cave_addr: int) -> str:
        Displays all 12 scenarios (1..11 original + 12 RANDOM MAP).
     3. load_scenario_hook (called from 0x6aaa5, ovl off 0x04a5):
        Calls 1501:5646(scenario_num); if scenario_num == 12, executes full
-       in-game randomizer (14 rulers -> 14 random cities, 8 random officers each
-       with balanced duties, 174 scattered free officers, randomized city/ruler stats).
+       21-ruler in-game randomizer:
+         * Sets DS:0x004a (num_rulers) = 21 so ALL 21 ruler buttons are real,
+           non-empty historical rulers (zero empty slots!).
+         * Shuffles all 300 officers and picks 21 random historical leaders,
+           assigning them to 21 distinct random capital cities (out of 47).
+         * Deals 6 random officers to each ruler (7 total per ruler = 147 active:
+           2 Domestic, 1 Personnel, 1 Diplomacy, 2 Military + Ruler).
+         * Scatters the remaining 153 officers as Free (在野) across all 47 cities.
+    4. skip_nbdata_hook (hooked from 0x6ab38, ovl off 0x0538):
+       Skips loading NBDATA.S5 over officer slots 293..400 when scenario_num == 12
+       so historical officers 293..300 are NEVER wiped to empty!
+    5. clamp_ruler_buttons_hook (hooked from 0x6b5d4, ovl off 0x0fd4):
+       Computes total_buttons = min(num_rulers + 3, 21) and initializes labels 1..total,
+       keeping 1..11 identical while preventing 21+3=24 overflow on Scenario 12.
+    6. skip_newruler_deselect_hook (hooked from 0x6bd2e, ovl off 0x172e):
+       On Scenario 12, prevents deselecting a ruler with oid >= 293 from wiping them
+       as a custom New Ruler.
     """
     return f"""
 ; ==================================================================
@@ -549,6 +567,62 @@ ssm_exit:
     retf
 
 ; ==================================================================
+; 4. skip_nbdata_hook (hooked at ovl5:0x0538 / file 0x6ab38)
+;    Prevents NBDATA.S5 from wiping Scen 12's historical officers 293..300!
+; ==================================================================
+skip_nbdata_hook:
+    cmp byte ptr [0x01e7], 12
+    jne snb_orig
+    retf
+snb_orig:
+    enter 6, 0
+    push si
+    jmp 0x053d
+
+; ==================================================================
+; 5. clamp_ruler_buttons_hook (hooked at ovl5:0x0fd4 / file 0x6b5d4)
+;    Computes [si+0x12b] = min([si+0x12c] + 3, 21) and fills labels 1..total.
+; ==================================================================
+clamp_ruler_buttons_hook:
+    mov ax, word ptr [si + 0x12c]
+    add ax, 3
+    cmp ax, 21
+    jbe crb_ok
+    mov ax, 21
+crb_ok:
+    mov byte ptr [si + 0x12b], al
+    mov word ptr [bp - 10], 1
+    cmp ax, 1
+    jb crb_done
+crb_loop:
+    push word ptr [bp - 10]
+    push si
+    push cs
+    call 0x086e                     ; 0x6ae6e (fill ruler button label)
+    mov ax, word ptr [bp - 10]
+    mov word ptr [bp - 2], ax
+    inc word ptr [bp - 10]
+    mov al, byte ptr [si + 0x12b]
+    xor ah, ah
+    cmp word ptr [bp - 10], ax
+    jbe crb_loop
+crb_done:
+    jmp 0x100d                      ; 0x6b60d
+
+; ==================================================================
+; 6. skip_newruler_deselect_hook (hooked at ovl5:0x172e / file 0x6bd2e)
+;    On Scenario 12, never treat officers >= 293 as custom New Rulers.
+; ==================================================================
+skip_newruler_deselect_hook:
+    cmp byte ptr [0x01e7], 12
+    je snrd_normal
+    cmp word ptr [bp - 8], 0x125
+    jb snrd_normal
+    jmp 0x1737                      ; 0x6bd37 (original New Ruler deselect)
+snrd_normal:
+    jmp 0x17d2                      ; 0x6bdd2 (normal historical ruler deselect)
+
+; ==================================================================
 ; 3. load_scenario_hook (AX = scenario_num, retf)
 ;    Called at 0x6aaa5 in place of lcall 1501:5646
 ; ==================================================================
@@ -562,17 +636,16 @@ load_scenario_hook:
     retf
 
 rnd_start:
-    ; Stack frame layout (all locals in SS, ~720 bytes out of 8KB stack):
+    ; Stack frame layout (~700 bytes out of 8KB stack):
     ;   [bp-2]           : uint16 prng_state
-    ;   [bp-4]           : uint16 num_officers
-    ;   [bp-6]           : uint16 pool_count
-    ;   [bp-8]           : uint16 tmp_city / loop var
+    ;   [bp-4]           : uint16 num_officers (300)
+    ;   [bp-6]           : uint16 tmp_slot
+    ;   [bp-8]           : uint16 tmp_city
     ;   [bp-10]          : uint16 tmp_ruler
     ;   [bp-12]          : uint16 tmp_oid
-    ;   [bp-0x3c..-0x0e] : uint8  city_perm[47]   (47 bytes @ bp-0x3c)
-    ;   [bp-0x58..-0x3d] : uint16 leader_oids[14] (28 bytes @ bp-0x58)
-    ;   [bp-0x2b8..-0x59]: uint16 officer_pool[304] (608 bytes @ bp-0x2b8)
-    enter 0x2c0, 0
+    ;   [bp-0x3c..-0x0e] : uint8  city_perm[47]    (47 bytes @ bp-0x3c)
+    ;   [bp-0x29c..-0x45]: uint16 officer_pool[300] (600 bytes @ bp-0x29c)
+    enter 0x2a4, 0
     push di
     push si
 
@@ -593,7 +666,10 @@ rnd_start:
 rnd_noff_ok:
     mov word ptr [bp - 4], ax
 
-    ; --- Step A: Initialize city_perm[0..46] = 1..47 ---
+    ; Activate ALL 21 ruler slots so zero ruler buttons are ever empty!
+    mov byte ptr [0x004a], 21
+
+    ; --- Step A: Initialize & Fisher-Yates shuffle city_perm[0..46] = 1..47 ---
     lea bx, [bp - 0x3c]
     mov cx, 47
     mov al, 1
@@ -603,16 +679,15 @@ rnd_init_cperm:
     inc al
     loop rnd_init_cperm
 
-    ; Fisher-Yates shuffle city_perm[0..46]
     mov si, 46
 rnd_shuf_city:
     mov cx, si
     inc cx
-    call rnd_mod                    ; AX = rand % (si + 1)
+    call rnd_mod
     lea bx, [bp - 0x3c]
     mov di, bx
-    add di, ax                      ; &city_perm[j]
-    add bx, si                      ; &city_perm[si]
+    add di, ax
+    add bx, si
     mov al, byte ptr ss:[bx]
     mov dl, byte ptr ss:[di]
     mov byte ptr ss:[bx], dl
@@ -636,7 +711,6 @@ rnd_reset_cities:
     mov byte ptr es:[bx + 0x17], 0xff
     mov byte ptr es:[bx + 0x18], 0xff
 
-    ; Random Gold (800..2599), Defense (150..399), Flood (45..89), Order (65..89)
     mov cx, 1800
     call rnd_mod
     add ax, 800
@@ -660,11 +734,11 @@ rnd_reset_cities:
     ; Commerce: 25%..75% of max_commerce (1501:90a4)
     push si
     .byte 0x9a
-    .word 0x90a4, 0x1501            ; AX = max_commerce
+    .word 0x90a4, 0x1501
     mov dx, ax
-    shr dx, 2                       ; 25%
+    shr dx, 2
     mov cx, ax
-    shr cx, 1                       ; 50% span
+    shr cx, 1
     or cx, cx
     jnz rnd_com_ok
     mov cx, 1
@@ -685,7 +759,7 @@ rnd_com_ok:
     ; Farming: 25%..75% of max_farming (1501:90bc)
     push si
     .byte 0x9a
-    .word 0x90bc, 0x1501            ; AX = max_farming
+    .word 0x90bc, 0x1501
     mov dx, ax
     shr dx, 2
     mov cx, ax
@@ -711,8 +785,37 @@ rnd_frm_ok:
     cmp si, 47
     jbe rnd_reset_cities
 
-    ; --- Step C: Assign 14 active rulers to city_perm[0..13] & place leaders ---
-    mov si, 1                       ; r = 1..14
+    ; --- Step C: Build & Fisher-Yates shuffle ALL officers [1..num_officers] ---
+    mov cx, word ptr [bp - 4]
+    lea bx, [bp - 0x29c]
+    mov ax, 1
+rnd_init_opool:
+    mov word ptr ss:[bx], ax
+    add bx, 2
+    inc ax
+    loop rnd_init_opool
+
+    mov si, word ptr [bp - 4]
+    dec si
+rnd_shuf_pool:
+    mov cx, si
+    inc cx
+    call rnd_mod
+    shl ax, 1
+    mov di, si
+    shl di, 1
+    lea bx, [bp - 0x29c]
+    add di, bx
+    add bx, ax
+    mov ax, word ptr ss:[bx]
+    mov dx, word ptr ss:[di]
+    mov word ptr ss:[bx], dx
+    mov word ptr ss:[di], ax
+    dec si
+    jnz rnd_shuf_pool
+
+    ; --- Step D: Assign ALL 21 rulers (pool[0..20]) to 21 random capitals (city_perm[0..20]) ---
+    mov si, 1                       ; r = 1..21
 rnd_assign_rulers:
     ; cap = city_perm[r - 1]
     lea bx, [bp - 0x3c]
@@ -722,41 +825,69 @@ rnd_assign_rulers:
     xor ah, ah
     mov word ptr [bp - 8], ax       ; tmp_city = cap
 
-    ; Get ruler_struct(r)
+    ; leader_oid = officer_pool[r - 1]
+    mov di, si
+    dec di
+    shl di, 1
+    lea bx, [bp - 0x29c]
+    add bx, di
+    mov ax, word ptr ss:[bx]
+    mov word ptr [bp - 12], ax      ; tmp_oid = leader_oid
+
+    ; Initialize ruler_struct(r)
     push si
     .byte 0x9a
     .word 0x945a, 0x1501            ; DX:AX = ruler_ptr
     mov es, dx
     mov bx, ax
 
-    ; Save leader_oid into leader_oids[r - 1]
-    mov ax, word ptr es:[bx]
-    mov word ptr [bp - 12], ax      ; tmp_oid = leader_oid
-    mov di, si
-    dec di
-    shl di, 1
-    push bx
-    lea bx, [bp - 0x58]
-    add bx, di
-    mov word ptr ss:[bx], ax
-    pop bx
+    mov ax, word ptr [bp - 12]
+    mov word ptr es:[bx + 0], ax    ; leader_oid
+    mov word ptr es:[bx + 2], 0
+    mov word ptr es:[bx + 4], 0
+    mov word ptr es:[bx + 6], 0
+    mov word ptr es:[bx + 8], 0
 
-    ; Update ruler's city head, clear stale advisor, randomize Gold & Food
-    mov al, byte ptr [bp - 8]
-    mov byte ptr es:[bx + 0x16], al
+    ; Reputation/Fame (300..599)
+    mov cx, 300
+    call rnd_mod
+    add ax, 300
+    mov word ptr es:[bx + 0x0a], ax
+
+    ; Clear advisor, randomize Gold (6000..10999) & Food (12000..21999)
     mov word ptr es:[bx + 0x0c], 0xffff
-
     mov cx, 5000
     call rnd_mod
     add ax, 6000
     mov word ptr es:[bx + 0x0e], ax
     mov word ptr es:[bx + 0x10], 0
-
     mov cx, 10000
     call rnd_mod
     add ax, 12000
     mov word ptr es:[bx + 0x12], ax
     mov word ptr es:[bx + 0x14], 0
+
+    ; Capital city head & sentinel
+    mov al, byte ptr [bp - 8]
+    mov byte ptr es:[bx + 0x16], al
+    mov byte ptr es:[bx + 0x17], 0xff
+
+    ; Initialize hostility table (+0x19..+0x2d): 20 toward other rulers, 0 toward self
+    push bx
+    add bx, 0x19
+    mov cx, 21
+    mov dx, 1
+rnd_init_host:
+    mov al, 20
+    cmp dx, si
+    jne rnd_host_set
+    xor al, al
+rnd_host_set:
+    mov byte ptr es:[bx], al
+    inc bx
+    inc dx
+    loop rnd_init_host
+    pop bx
 
     ; Update cap city ownership (prev=0, next=0xff, ruler=r)
     mov ax, word ptr [bp - 8]
@@ -769,112 +900,74 @@ rnd_assign_rulers:
     mov ax, si
     mov byte ptr es:[bx + 0x18], al
 
-    ; Move leader officer to cap city and link into active list (+0x04)
+    ; Initialize leader officer & link into cap city active list (+0x04)
     push word ptr [bp - 12]
     .byte 0x9a
     .word 0x599a, 0x1501
     mov es, dx
     mov bx, ax
     mov al, byte ptr [bp - 8]
-    mov byte ptr es:[bx + 0x14], al ; city = cap
+    mov byte ptr es:[bx + 0x14], al
     mov ax, si
-    mov byte ptr es:[bx + 0x15], al ; ruler = r
-    mov byte ptr es:[bx + 0x13], 100 ; loyalty = 100
-    cmp word ptr es:[bx + 6], 12000
+    mov byte ptr es:[bx + 0x15], al
+    mov byte ptr es:[bx + 0x13], 100
+    mov byte ptr es:[bx + 0x12], 0xff
+    cmp word ptr es:[bx + 4], 2000
+    jae rnd_ldr_mrt_ok
+    mov word ptr es:[bx + 4], 2000
+rnd_ldr_mrt_ok:
+    cmp word ptr es:[bx + 6], 15000
     jae rnd_ldr_max_ok
-    mov word ptr es:[bx + 6], 12000
+    mov word ptr es:[bx + 6], 15000
 rnd_ldr_max_ok:
     cmp word ptr es:[bx + 8], 10000
     jae rnd_ldr_trp_ok
     mov word ptr es:[bx + 8], 10000
 rnd_ldr_trp_ok:
-    mov byte ptr es:[bx + 0x10], 65 ; training
-    mov byte ptr es:[bx + 0x11], 65 ; morale
+    mov byte ptr es:[bx + 0x10], 65
+    mov byte ptr es:[bx + 0x11], 65
+    ; Exact ruler duty mask (preserve upper bits, set 0x3b)
+    mov al, byte ptr es:[bx + 0x16]
+    and al, 0xc0
+    or al, 0x3b
+    mov byte ptr es:[bx + 0x16], al
 
-    mov ax, word ptr [bp - 8]       ; city
-    mov dx, word ptr [bp - 12]      ; oid
-    mov cx, 4                       ; +0x04 active list
+    mov ax, word ptr [bp - 8]
+    mov dx, word ptr [bp - 12]
+    mov cx, 4
     call link_officer_to_city
 
     inc si
-    cmp si, 14
+    cmp si, 21
     jbe rnd_assign_rulers
 
-    ; --- Step D: Build pool of all non-leader officers (1..num_officers) ---
-    mov word ptr [bp - 6], 0        ; pool_count = 0
-    mov si, 1
-rnd_build_pool:
-    ; Check if SI is in leader_oids[0..13]
-    mov cx, 14
-    lea bx, [bp - 0x58]
-rnd_chk_ldr:
-    cmp si, word ptr ss:[bx]
-    je rnd_skip_ldr
-    add bx, 2
-    loop rnd_chk_ldr
-
-    ; Append SI to officer_pool[pool_count++]
-    mov di, word ptr [bp - 6]
-    shl di, 1
-    lea bx, [bp - 0x2b8]
-    add bx, di
-    mov word ptr ss:[bx], si
-    inc word ptr [bp - 6]
-
-rnd_skip_ldr:
-    inc si
-    cmp si, word ptr [bp - 4]
-    jbe rnd_build_pool
-
-    ; --- Step E: Fisher-Yates shuffle officer_pool[0..pool_count-1] ---
-    mov si, word ptr [bp - 6]
-    cmp si, 2
-    jb rnd_deal_start
-    dec si
-rnd_shuf_pool:
-    mov cx, si
-    inc cx
-    call rnd_mod                    ; AX = j
-    shl ax, 1
-    mov di, si
-    shl di, 1
-    lea bx, [bp - 0x2b8]
-    add di, bx                      ; &pool[si]
-    add bx, ax                      ; &pool[j]
-    mov ax, word ptr ss:[bx]
-    mov dx, word ptr ss:[di]
-    mov word ptr ss:[bx], dx
-    mov word ptr ss:[di], ax
-    dec si
-    jnz rnd_shuf_pool
-
-    ; --- Step F: Deal first 112 officers (8 per ruler) + scatter rest as Free ---
-rnd_deal_start:
-    xor si, si                      ; idx = 0..pool_count-1
+    ; --- Step E: Deal pool[21..146] (21 x 6 = 126 subordinates) + scatter pool[147..] as Free ---
+    mov si, 21                      ; idx = 21 .. num_officers-1
 rnd_deal_loop:
-    cmp si, word ptr [bp - 6]
+    cmp si, word ptr [bp - 4]
     jb rnd_deal_body
     jmp rnd_done
 
 rnd_deal_body:
     mov di, si
     shl di, 1
-    lea bx, [bp - 0x2b8]
+    lea bx, [bp - 0x29c]
     add bx, di
     mov ax, word ptr ss:[bx]
     mov word ptr [bp - 12], ax      ; tmp_oid = pool[idx]
 
-    cmp si, 112
+    cmp si, 147                     ; 21 + 21*6 = 147
     jae rnd_make_free
 
-    ; Active subordinate: r = (idx % 14) + 1, slot = idx / 14 (0..7)
+    ; Active subordinate: rel = idx - 21 (0..125), r = (rel % 21) + 1, slot = rel / 21 (0..5)
     mov ax, si
+    sub ax, 21
     xor dx, dx
-    mov cx, 14
-    div cx                          ; AX = slot (0..7), DX = r-1 (0..13)
-    mov word ptr [bp - 10], dx      ; save r-1
-    inc word ptr [bp - 10]          ; tmp_ruler = r (1..14)
-    push ax                         ; save slot on stack
+    mov cx, 21
+    div cx                          ; AX = slot (0..5), DX = r-1 (0..20)
+    mov word ptr [bp - 6], ax       ; tmp_slot
+    mov word ptr [bp - 10], dx
+    inc word ptr [bp - 10]          ; tmp_ruler = r (1..21)
 
     lea bx, [bp - 0x3c]
     add bx, dx
@@ -884,22 +977,20 @@ rnd_deal_body:
 
     push word ptr [bp - 12]
     .byte 0x9a
-    .word 0x599a, 0x1501            ; DX:AX = officer_dyn
+    .word 0x599a, 0x1501
     mov es, dx
     mov bx, ax
 
     mov al, byte ptr [bp - 8]
-    mov byte ptr es:[bx + 0x14], al ; city = cap
+    mov byte ptr es:[bx + 0x14], al
     mov al, byte ptr [bp - 10]
-    mov byte ptr es:[bx + 0x15], al ; ruler = r
+    mov byte ptr es:[bx + 0x15], al
 
-    ; Loyalty 90..99
     mov cx, 10
     call rnd_mod
     add al, 90
     mov byte ptr es:[bx + 0x13], al
 
-    ; Ensure active officer has usable merit, troops, training, morale, rank=0xff
     cmp word ptr es:[bx + 4], 1000
     jae rnd_sub_mrt_ok
     mov word ptr es:[bx + 4], 1000
@@ -916,10 +1007,8 @@ rnd_sub_trp_ok:
     mov byte ptr es:[bx + 0x11], 60
     mov byte ptr es:[bx + 0x12], 0xff
 
-    ; Assign balanced duty bit by slot:
-    ;   slot 0,1 -> 0x04 (Domestic), slot 2 -> 0x02 (Personnel),
-    ;   slot 3 -> 0x08 (Diplomacy), slot 4..7 -> 0x01 (Military)
-    pop ax                          ; slot
+    ; Balanced duties: slot 0,1 -> 0x04 (Domestic), 2 -> 0x02 (Personnel), 3 -> 0x08 (Diplomacy), 4,5 -> 0x01 (Military)
+    mov ax, word ptr [bp - 6]
     mov dl, 0x04
     cmp ax, 2
     jb rnd_set_duty
@@ -931,22 +1020,21 @@ rnd_sub_trp_ok:
     mov dl, 0x01
 rnd_set_duty:
     mov al, byte ptr es:[bx + 0x16]
-    and al, 0xc0                    ; preserve upper personality bits
+    and al, 0xc0
     or al, dl
     mov byte ptr es:[bx + 0x16], al
 
-    mov ax, word ptr [bp - 8]       ; city
-    mov dx, word ptr [bp - 12]      ; oid
-    mov cx, 4                       ; +0x04 active list
+    mov ax, word ptr [bp - 8]
+    mov dx, word ptr [bp - 12]
+    mov cx, 4
     call link_officer_to_city
     jmp rnd_deal_next
 
 rnd_make_free:
-    ; Free officer scattered to random city 1..47
     mov cx, 47
     call rnd_mod
     inc ax
-    mov word ptr [bp - 8], ax       ; tmp_city = 1..47
+    mov word ptr [bp - 8], ax
 
     push word ptr [bp - 12]
     .byte 0x9a
@@ -955,21 +1043,21 @@ rnd_make_free:
     mov bx, ax
 
     mov al, byte ptr [bp - 8]
-    mov byte ptr es:[bx + 0x14], al ; city
-    mov byte ptr es:[bx + 0x15], 0xff ; ruler = free
-    mov byte ptr es:[bx + 0x13], 1  ; loyalty = 1
-    mov word ptr es:[bx + 8], 0     ; troops = 0
+    mov byte ptr es:[bx + 0x14], al
+    mov byte ptr es:[bx + 0x15], 0xff
+    mov byte ptr es:[bx + 0x13], 1
+    mov word ptr es:[bx + 8], 0
     mov byte ptr es:[bx + 0x10], 0
     mov byte ptr es:[bx + 0x11], 0
     mov byte ptr es:[bx + 0x12], 0xff
     mov al, byte ptr es:[bx + 0x16]
     and al, 0xc0
-    or al, 0x20                     ; Free officer flag
+    or al, 0x20
     mov byte ptr es:[bx + 0x16], al
 
-    mov ax, word ptr [bp - 8]       ; city
-    mov dx, word ptr [bp - 12]      ; oid
-    mov cx, 6                       ; +0x06 free list
+    mov ax, word ptr [bp - 8]
+    mov dx, word ptr [bp - 12]
+    mov cx, 6
     call link_officer_to_city
 
 rnd_deal_next:
@@ -1015,19 +1103,17 @@ rnd_nz:
 link_officer_to_city:
     push si
     push di
-    mov si, dx                      ; si = oid
-    mov di, cx                      ; di = list_off (4 or 6)
+    mov si, dx
+    mov di, cx
 
-    ; city_dyn = 1501:848c(city_id)
     .byte 0x9a
     .word 0x848c, 0x1501
     mov es, dx
     mov bx, ax
-    add bx, di                      ; es:bx = &city_dyn[list_off]
-    mov cx, word ptr es:[bx]        ; cx = old_head
-    mov word ptr es:[bx], si        ; city_dyn[list_off] = oid
+    add bx, di
+    mov cx, word ptr es:[bx]
+    mov word ptr es:[bx], si
 
-    ; officer[oid].prev = 0, officer[oid].next = old_head
     push cx
     push si
     .byte 0x9a
@@ -1038,7 +1124,6 @@ link_officer_to_city:
     mov word ptr es:[bx + 0], 0x0000
     mov word ptr es:[bx + 2], cx
 
-    ; if old_head != 0xffff && old_head != 0: officer[old_head].prev = oid
     cmp cx, 0xffff
     je link_done
     or cx, cx
@@ -1107,30 +1192,24 @@ def patch_main_exe(orig_path: Path, out_path: Path):
     ovl5_cave = len(ovl5_img)
 
     ovl5_asm = build_ovl5_random_map_asm(ovl5_cave)
-    ovl5_code = assemble_16(ovl5_asm, ovl5_cave)
-    ovl5_new_relocs = collect_far_call_relocs(ovl5_code, ovl5_cave)
-
-    # Find exact offsets of the 3 entry points inside ovl5_code by assembling symbol markers or disassembling
-    # Use Keystone label-offset helper: assemble small stub? Simpler: compute exact offsets from individual blocks?
-    # Wait: assemble full block and resolve label addresses using a tiny jump table at the start of ovl5_cave!
-    # Even cleaner: put a 3-entry near-jump dispatch table right at ovl5_cave!
     ovl5_asm_wrapped = """
     jmp get_scenario_title_ext
     jmp scenario_select_menu_12
     jmp load_scenario_hook
+    jmp skip_nbdata_hook
+    jmp clamp_ruler_buttons_hook
+    jmp skip_newruler_deselect_hook
 """ + ovl5_asm
     ovl5_code = assemble_16(ovl5_asm_wrapped, ovl5_cave)
     ovl5_new_relocs = collect_far_call_relocs(ovl5_code, ovl5_cave)
 
-    # Disassemble first 3 instructions to get exact offsets of the 3 jumps (each is 3 bytes: e9 xx xx)
+    # Disassemble first 6 jump stubs to get exact entry addresses
     md = Cs(CS_ARCH_X86, CS_MODE_16)
-    first3 = list(md.disasm(ovl5_code[:12], ovl5_cave))[:3]
-    assert all(i.mnemonic == "jmp" for i in first3), f"Expected 3 jmp stubs, got {[i.mnemonic for i in first3]}"
-    addr_gst = first3[0].address
-    addr_ssm = first3[1].address
-    addr_lsh = first3[2].address
+    first6 = list(md.disasm(ovl5_code[:24], ovl5_cave))[:6]
+    assert all(i.mnemonic == "jmp" for i in first6), f"Expected 6 jmp stubs, got {[i.mnemonic for i in first6]}"
+    addr_gst, addr_ssm, addr_lsh, addr_snb, addr_crb, addr_snrd = [i.address for i in first6]
     print(f"[3/3] Assembled ovl 5 random-map cave: {len(ovl5_code)} bytes @ ovl5:{ovl5_cave:#x}, {len(ovl5_new_relocs)} relocs")
-    print(f"      Entry stubs: gst={addr_gst:#x}, ssm={addr_ssm:#x}, lsh={addr_lsh:#x}")
+    print(f"      Entry stubs: gst={addr_gst:#x}, ssm={addr_ssm:#x}, lsh={addr_lsh:#x}, snb={addr_snb:#x}, crb={addr_crb:#x}, snrd={addr_snrd:#x}")
 
     ovl5_img.extend(ovl5_code)
     for r in ovl5_new_relocs:
@@ -1151,6 +1230,21 @@ def patch_main_exe(orig_path: Path, out_path: Path):
     assert ovl5_img[off_lsh : off_lsh + 5] == bytes([0x9A, 0x46, 0x56, 0x01, 0x15]), "Unexpected bytes at ovl5:04a5"
     call_rel = (addr_lsh - (off_lsh + 4)) & 0xFFFF
     ovl5_img[off_lsh : off_lsh + 5] = bytes([0x0E, 0xE8]) + struct.pack("<H", call_rel) + bytes([0x90])
+
+    # Hook 3D: 0x6ab38 (ovl5 off 0x0538 = load_new_officers) -> jmp near addr_snb; nop; nop
+    off_snb = 0x0538
+    assert ovl5_img[off_snb : off_snb + 5] == bytes([0xC8, 0x06, 0x00, 0x00, 0x56]), "Unexpected bytes at ovl5:0538"
+    ovl5_img[off_snb : off_snb + 5] = bytes([0xE9]) + struct.pack("<H", (addr_snb - (off_snb + 3)) & 0xFFFF) + bytes([0x90, 0x90])
+
+    # Hook 3E: 0x6b5d4 (ovl5 off 0x0fd4 = ruler buttons init) -> jmp near addr_crb; nop
+    off_crb = 0x0FD4
+    assert ovl5_img[off_crb : off_crb + 4] == bytes([0x8A, 0x84, 0x2C, 0x01]), "Unexpected bytes at ovl5:0fd4"
+    ovl5_img[off_crb : off_crb + 4] = bytes([0xE9]) + struct.pack("<H", (addr_crb - (off_crb + 3)) & 0xFFFF) + bytes([0x90])
+
+    # Hook 3F: 0x6bd2e (ovl5 off 0x172e = deselect ruler >= 293 check) -> jmp near addr_snrd; nop; nop
+    off_snrd = 0x172E
+    assert ovl5_img[off_snrd : off_snrd + 5] == bytes([0x81, 0x7E, 0xF8, 0x25, 0x01]), "Unexpected bytes at ovl5:172e"
+    ovl5_img[off_snrd : off_snrd + 5] = bytes([0xE9]) + struct.pack("<H", (addr_snrd - (off_snrd + 3)) & 0xFFFF) + bytes([0x90, 0x90])
 
     # CRITICAL: remove old relocation entry at ovl5:04a8 (segment word of replaced lcall 1501:5646)!
     before_cnt = len(ovl5_relocs)

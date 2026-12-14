@@ -1,0 +1,5 @@
+*.apk
+*.APK
+*.idsig
+*.so
+__pycache__/

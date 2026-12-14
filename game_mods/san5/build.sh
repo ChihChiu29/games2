@@ -17,10 +17,13 @@ echo "=== [1/3] Patching MAIN.EXE (San5 Mod v${VERSION}) ==="
 cp -a "$ORIG_DIR/." "$STAGE_DIR/"
 python3 "$ROOT/src/patch_san5.py" "$STAGE_DIR/MAIN.EXE"
 
+# Keep original PLAY.BAT + CDX.EXE intact, and wire DOSBOX.BAT to auto-run PLAY.BAT in DOSBox-Pure
+printf '@ECHO OFF\r\nCALL PLAY.BAT\r\n' > "$STAGE_DIR/DOSBOX.BAT"
+
 echo "=== [2/3] Packaging DOSBox-Pure ZIP: $OUT_ZIP ==="
 mkdir -p "$ROOT/release"
 rm -f "$OUT_ZIP"
-(cd "$STAGE_DIR" && zip -q -r "$OUT_ZIP" .)
+(cd "$STAGE_DIR" && zip -1 -q -r "$OUT_ZIP" .)
 ls -lh "$OUT_ZIP"
 
 echo "=== [3/3] Verifying final DOSBox-Pure ZIP (static + concrete x86-16 exec) ==="

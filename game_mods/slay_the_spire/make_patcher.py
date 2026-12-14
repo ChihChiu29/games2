@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Generate self-contained release/patch_sts_jar.py with embedded sts/GoldMod.class.
+"""Generate self-contained patch_sts_jar.py with embedded sts/GoldMod.class.
 
 Patches:
-  1. AbstractPlayer.gainGold(I)V       -> configurable gold multiplier (sts_cheat.ini)
-  2. AbstractPlayer.initializeClass()  -> configurable starting_potion_slots & cards_per_turn (sts_cheat.ini)
+  1. AbstractPlayer.gainGold(I)V       -> configurable gold multiplier + overflow clamp (sts_cheat.ini)
+  2. AbstractPlayer.initializeClass()  -> configurable starting_potion_slots (respecting A11 -1) & cards_per_turn
   3. DesktopLauncher.main(String[])V   -> config.resizable = true
   4. CardCrawlGame.resize(II)V         -> aspect-ratio FitViewport.update + Settings.M_W/M_H
   5. InputHelper.updateFirst()V        -> unproject mouse coordinates through FitViewport
+  6. All Gdx.input.setCursorPosition   -> inverse-project controller/UI virtual cursor coords to physical window pixels
+  7. ShopScreen.{init,purgeCard,updatePurge} -> unlimited flat-cost shop card removal + SOLD OUT sync
+  8. CampfireUI / CampfireSleepEffect / CampfireSmithEffect -> 3x Rest/Smith + Dream Catcher + audio/race guards
+  9. TipTracker.{refresh,reset}        -> suppress all 11 FTUE tutorial popups (including after Reset Tutorials)
 """
 import base64
 import os
@@ -16,8 +20,8 @@ with open("build/sts/GoldMod.class", "rb") as f:
 
 PATCHER_SRC = '''#!/usr/bin/env python3
 """Patch Slay the Spire (desktop-1.0.jar) with:
-  - Configurable gold multiplier, starting potion slots, and cards drawn per turn (sts_cheat.ini)
-  - Resizable windowed mode (preserving aspect ratio via FitViewport + accurate mouse mapping)
+  - Configurable gold multiplier, starting potion slots (A11-aware), cards/turn, 3x campfire, unlimited flat shop purge, FTUE off
+  - Resizable windowed mode (FitViewport + accurate mouse unprojection & controller cursor projection)
 
 Usage:
     python patch_sts_jar.py /path/to/desktop-1.0.jar
@@ -34,8 +38,54 @@ PLAYER_CLASS = "com/megacrit/cardcrawl/characters/AbstractPlayer.class"
 LAUNCHER_CLASS = "com/megacrit/cardcrawl/desktop/DesktopLauncher.class"
 GAME_CLASS = "com/megacrit/cardcrawl/core/CardCrawlGame.class"
 INPUT_CLASS = "com/megacrit/cardcrawl/helpers/input/InputHelper.class"
+SHOP_CLASS = "com/megacrit/cardcrawl/shop/ShopScreen.class"
+CAMPFIRE_UI_CLASS = "com/megacrit/cardcrawl/rooms/CampfireUI.class"
+CAMPFIRE_SLEEP_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSleepEffect.class"
+CAMPFIRE_SMITH_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSmithEffect.class"
+TIP_TRACKER_CLASS = "com/megacrit/cardcrawl/helpers/TipTracker.class"
 HELPER_CLASS = "sts/GoldMod.class"
 HELPER_BYTES = base64.b64decode("__GOLDMOD_B64__")
+
+
+# Exact JVM instruction byte lengths for fixed-length opcodes (0x00..0xC9, excluding AA/AB/C4)
+_JVM_INSN_LEN = {
+    **{op: 1 for op in (
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+        0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29,
+        0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x3B, 0x3C, 0x3D, 0x3E,
+        0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E,
+        0x4F, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E,
+        0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E,
+        0x6F, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E,
+        0x7F, 0x80, 0x81, 0x82, 0x83, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F,
+        0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0xAC, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xBE,
+        0xBF, 0xC2, 0xC3,
+    )},
+    **{op: 2 for op in (0x10, 0x12, 0x15, 0x16, 0x17, 0x18, 0x19, 0x36, 0x37, 0x38, 0x39, 0x3A, 0xA9, 0xBC)},
+    **{op: 3 for op in (
+        0x11, 0x13, 0x14, 0x84, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4,
+        0xA5, 0xA6, 0xA7, 0xA8, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xBB, 0xBD, 0xC0, 0xC1, 0xC6, 0xC7,
+    )},
+    0xC5: 4,
+    **{op: 5 for op in (0xB9, 0xBA, 0xC8, 0xC9)},
+}
+
+
+def _jvm_insn_size(code: bytes, pc: int) -> int:
+    op = code[pc]
+    if op in _JVM_INSN_LEN:
+        return _JVM_INSN_LEN[op]
+    if op == 0xAA:  # tableswitch
+        aligned = (pc + 4) & ~3
+        low, high = struct.unpack_from(">ii", code, aligned + 4)
+        return (aligned - pc) + 12 + (high - low + 1) * 4
+    if op == 0xAB:  # lookupswitch
+        aligned = (pc + 4) & ~3
+        npairs = struct.unpack_from(">i", code, aligned + 4)[0]
+        return (aligned - pc) + 8 + npairs * 8
+    if op == 0xC4:  # wide
+        return 6 if code[pc + 1] == 0x84 else 4
+    raise ValueError(f"Unknown JVM opcode {op:#x} at pc={pc}")
 
 
 def parse_cp(data, off, cp_count):
@@ -128,17 +178,58 @@ def _skip_header_and_fields(cls_bytes, off):
     return cls_bytes[head_start:off], off
 
 
+def _append_before_final_return(adata: bytes, cp: list, suffix: bytes, min_stack: int = 0) -> bytes:
+    max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
+    orig_code = adata[8:8 + code_len]
+    assert orig_code[-1] == 0xB1, "Expected method to end with return (0xB1)"
+    new_code = orig_code[:-1] + suffix
+    delta = len(suffix) - 1
+    if max_stack < min_stack:
+        max_stack = min_stack
+
+    pos = 8 + code_len
+    ex_len = struct.unpack_from(">H", adata, pos)[0]
+    ex_bytes = adata[pos + 2:pos + 2 + ex_len * 8]
+    pos += 2 + ex_len * 8
+    sub_count = struct.unpack_from(">H", adata, pos)[0]
+    pos += 2
+    new_subs = bytearray()
+    for _ in range(sub_count):
+        sname_idx, slen = struct.unpack_from(">HI", adata, pos)
+        sname = cp[sname_idx][2]
+        sdata = bytearray(adata[pos + 6:pos + 6 + slen])
+        pos += 6 + slen
+        if sname == "LocalVariableTable":
+            cnt = struct.unpack_from(">H", sdata, 0)[0]
+            for k in range(cnt):
+                sp, ln = struct.unpack_from(">HH", sdata, 2 + k * 10)
+                if sp + ln >= code_len:
+                    struct.pack_into(">HH", sdata, 2 + k * 10, sp, ln + delta)
+        new_subs.extend(struct.pack(">HI", sname_idx, len(sdata)) + sdata)
+
+    return (
+        struct.pack(">HHI", max_stack, max_locals, len(new_code))
+        + new_code
+        + struct.pack(">H", ex_len)
+        + ex_bytes
+        + struct.pack(">H", sub_count)
+        + new_subs
+    )
+
+
 def patch_abstract_player_class(cls_bytes):
     magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
     assert magic == 0xCAFEBABE, "Not a valid Java class file"
     cp, off = parse_cp(cls_bytes, 10, cp_count)
 
     for e in cp:
-        if e and e[0] == 1 and e[2] == "sts/GoldMod":
+        if e and e[0] == 1 and e[2] == "scaleForPlayer":
             return None  # Already patched
 
     new_cp_bytes = bytearray(cls_bytes[10:off])
-    mref_scale, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "scale", "(I)I")
+    mref_scale, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "scaleForPlayer", "(Lcom/megacrit/cardcrawl/characters/AbstractPlayer;I)I"
+    )
     mref_init, next_idx = _append_methodref(
         new_cp_bytes, next_idx, "sts/GoldMod", "onInitPlayer", "(Lcom/megacrit/cardcrawl/characters/AbstractPlayer;)V"
     )
@@ -172,8 +263,8 @@ def patch_abstract_player_class(cls_bytes):
             if is_gold and aname == "Code":
                 max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
                 orig_code = adata[8:8 + code_len]
-                prefix = struct.pack(">BBHB", 0x1B, 0xB8, mref_scale, 0x3C)
-                delta = len(prefix)  # 5
+                prefix = struct.pack(">BBBHB", 0x2A, 0x1B, 0xB8, mref_scale, 0x3C)  # aload_0; iload_1; invokestatic; istore_1
+                delta = len(prefix)  # 6
                 new_code = prefix + orig_code
                 if max_stack < 2:
                     max_stack = 2
@@ -242,43 +333,8 @@ def patch_abstract_player_class(cls_bytes):
                 body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
                 patched_gold = True
             elif is_init and aname == "Code":
-                max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
-                orig_code = adata[8:8 + code_len]
-                assert orig_code[-1] == 0xB1, "Expected initializeClass to end with return (0xB1)"
                 suffix = struct.pack(">BBHB", 0x2A, 0xB8, mref_init, 0xB1)
-                new_code = orig_code[:-1] + suffix
-                delta = len(suffix) - 1  # 4
-                if max_stack < 1:
-                    max_stack = 1
-
-                pos = 8 + code_len
-                ex_len = struct.unpack_from(">H", adata, pos)[0]
-                ex_bytes = adata[pos + 2:pos + 2 + ex_len * 8]
-                pos += 2 + ex_len * 8
-                sub_count = struct.unpack_from(">H", adata, pos)[0]
-                pos += 2
-                new_subs = bytearray()
-                for _ in range(sub_count):
-                    sname_idx, slen = struct.unpack_from(">HI", adata, pos)
-                    sname = cp[sname_idx][2]
-                    sdata = bytearray(adata[pos + 6:pos + 6 + slen])
-                    pos += 6 + slen
-                    if sname == "LocalVariableTable":
-                        cnt = struct.unpack_from(">H", sdata, 0)[0]
-                        for k in range(cnt):
-                            sp, ln = struct.unpack_from(">HH", sdata, 2 + k * 10)
-                            if sp + ln >= code_len:
-                                struct.pack_into(">HH", sdata, 2 + k * 10, sp, ln + delta)
-                    new_subs.extend(struct.pack(">HI", sname_idx, len(sdata)) + sdata)
-
-                new_code_attr = (
-                    struct.pack(">HHI", max_stack, max_locals, len(new_code))
-                    + new_code
-                    + struct.pack(">H", ex_len)
-                    + ex_bytes
-                    + struct.pack(">H", sub_count)
-                    + new_subs
-                )
+                new_code_attr = _append_before_final_return(adata, cp, suffix, min_stack=1)
                 body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
                 patched_init = True
             else:
@@ -328,8 +384,9 @@ def patch_card_crawl_game_class(cls_bytes):
     cp, off = parse_cp(cls_bytes, 10, cp_count)
 
     for e in cp:
-        if e and e[0] == 1 and e[2] == "sts/GoldMod":
-            return None
+        if e and e[0] == 1 and e[2] == "onResize":
+            if any(x and x[0] == 1 and x[2] == "sts/GoldMod" for x in cp):
+                return None
 
     new_cp_bytes = bytearray(cls_bytes[10:off])
     mref_idx, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onResize", "(II)V")
@@ -383,7 +440,7 @@ def patch_input_helper_class(cls_bytes):
     cp, off = parse_cp(cls_bytes, 10, cp_count)
 
     for e in cp:
-        if e and e[0] == 1 and e[2] == "sts/GoldMod":
+        if e and e[0] == 1 and e[2] == "fixMouse":
             return None
 
     new_cp_bytes = bytearray(cls_bytes[10:off])
@@ -414,18 +471,388 @@ def patch_input_helper_class(cls_bytes):
             off += 6 + alen
 
             if is_target and aname == "Code":
-                max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
-                orig_code = adata[8:8 + code_len]
-                assert orig_code[-1] == 0xB1, "Expected updateFirst() to end with return (0xB1)"
-                new_code = orig_code[:-1] + struct.pack(">BHB", 0xB8, mref_idx, 0xB1)
-                tail = adata[8 + code_len:]
-                new_code_attr = struct.pack(">HHI", max_stack, max_locals, len(new_code)) + new_code + tail
+                suffix = struct.pack(">BHB", 0xB8, mref_idx, 0xB1)
+                new_code_attr = _append_before_final_return(adata, cp, suffix)
                 body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
                 patched = True
             else:
                 body.extend(struct.pack(">HI", aname_idx, alen) + adata)
 
     assert patched, "Could not find InputHelper.updateFirst()V"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def _find_cp_ref(cp, tag, cls_name, mem_name, mem_desc):
+    for idx in range(1, len(cp)):
+        e = cp[idx]
+        if e and e[0] == tag:
+            c_idx, nat_idx = struct.unpack_from(">HH", e[1], 1)
+            cname = cp[struct.unpack_from(">H", cp[c_idx][1], 1)[0]][2]
+            n_idx, d_idx = struct.unpack_from(">HH", cp[nat_idx][1], 1)
+            if cname == cls_name and cp[n_idx][2] == mem_name and cp[d_idx][2] == mem_desc:
+                return idx
+    return None
+
+
+def patch_cursor_position_calls(cls_bytes):
+    """Replace 5-byte `invokeinterface Input.setCursorPosition:(II)V` with 5-byte `invokestatic GoldMod.setCursorPosition:(LInput;II)V; nop; nop`."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    if magic != 0xCAFEBABE:
+        return None
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    imref = _find_cp_ref(cp, 11, "com/badlogic/gdx/Input", "setCursorPosition", "(II)V")
+    if imref is None:
+        return None
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_set, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "setCursorPosition", "(Lcom/badlogic/gdx/Input;II)V"
+    )
+    repl = struct.pack(">BHBB", 0xB8, m_set, 0x00, 0x00)
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    replaced_sites = 0
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = bytes(adata[8:8 + code_len])
+                pc = 0
+                while pc < code_len:
+                    ilen = _jvm_insn_size(code, pc)
+                    if code[pc] == 0xB9 and struct.unpack_from(">HBB", code, pc + 1) == (imref, 3, 0):
+                        adata[8 + pc:8 + pc + 5] = repl
+                        replaced_sites += 1
+                    pc += ilen
+                assert pc == code_len, "JVM instruction boundary mismatch"
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    if replaced_sites == 0:
+        return None
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_shop_screen_class(cls_bytes):
+    """Hook ShopScreen.init() (pre-mod cost clamp + 0-card check), purgeCard() (flat price), and updatePurge() (unlimited removal)."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onShopInit":
+            return None
+
+    f_shop = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/dungeons/AbstractDungeon", "shopScreen", "Lcom/megacrit/cardcrawl/shop/ShopScreen;")
+    f_avail = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/shop/ShopScreen", "purgeAvailable", "Z")
+    assert f_shop is not None and f_avail is not None
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_init, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onShopInit", "(Lcom/megacrit/cardcrawl/shop/ShopScreen;)V")
+    m_cost, next_idx = _append_methodref(new_cp_bytes, next_idx, "sts/GoldMod", "onPurgeCost", "(I)I")
+    m_done, next_idx = _append_methodref(new_cp_bytes, next_idx, "sts/GoldMod", "onPurgeDone", "()V")
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    p_init = p_cost = p_done = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == "init" and m_desc.startswith("(Ljava/util/ArrayList;"):
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = adata[8:8 + code_len]
+                pat = struct.pack(">BBBH", 0x2A, 0x04, 0xB5, f_avail)  # aload_0; iconst_1; putfield purgeAvailable (5 bytes)
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `this.purgeAvailable = true` in ShopScreen.init"
+                adata[8 + idx:8 + idx + 5] = struct.pack(">BBHB", 0x2A, 0xB8, m_init, 0x00)
+                p_init = True
+            elif aname == "Code" and m_name == "purgeCard" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = adata[8:8 + code_len]
+                pat = bytes([0x10, 25, 0x60])  # bipush 25; iadd (3 bytes)
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `bipush 25; iadd` in ShopScreen.purgeCard"
+                adata[8 + idx:8 + idx + 3] = struct.pack(">BH", 0xB8, m_cost)
+                p_cost = True
+            elif aname == "Code" and m_name == "updatePurge" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = adata[8:8 + code_len]
+                pat = struct.pack(">BHBBH", 0xB2, f_shop, 0x03, 0xB5, f_avail)  # 7 bytes
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `shopScreen.purgeAvailable = false` in ShopScreen.updatePurge"
+                adata[8 + idx:8 + idx + 7] = struct.pack(">BHBBBB", 0xB8, m_done, 0, 0, 0, 0)
+                p_done = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert p_init and p_cost and p_done, "Failed to patch ShopScreen"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_campfire_ui_class(cls_bytes):
+    """Hook CampfireUI.<init>() (`onCampfireInit`) and CampfireUI.update() (`onCampfireUpdate`)."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onCampfireInit":
+            return None
+
+    f_hidden = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/rooms/CampfireUI", "hidden", "Z")
+    assert f_hidden is not None
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_init, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onCampfireInit", "()V")
+    m_upd, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onCampfireUpdate", "(Lcom/megacrit/cardcrawl/rooms/CampfireUI;)V"
+    )
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    p_init = p_upd = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == "<init>" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = adata[8:8 + code_len]
+                pat = struct.pack(">BBH", 0x03, 0xB3, f_hidden)  # iconst_0; putstatic hidden (4 bytes)
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `hidden = false` in CampfireUI.<init>"
+                adata[8 + idx:8 + idx + 4] = struct.pack(">BHB", 0xB8, m_init, 0x00)
+                p_init = True
+                body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+            elif aname == "Code" and m_name == "update" and m_desc == "()V":
+                suffix = struct.pack(">BBHB", 0x2A, 0xB8, m_upd, 0xB1)
+                new_code_attr = _append_before_final_return(bytes(adata), cp, suffix, min_stack=1)
+                body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
+                p_upd = True
+            else:
+                body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert p_init and p_upd, "Failed to patch CampfireUI"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_campfire_effect_class(cls_bytes):
+    """Hook CampfireSleepEffect.<init>() (`onCampfireSleepStart`) and update() (`onCampfireComplete`)."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onCampfireSleepStart":
+            return None
+
+    m_room = _find_cp_ref(cp, 10, "com/megacrit/cardcrawl/dungeons/AbstractDungeon", "getCurrRoom", "()Lcom/megacrit/cardcrawl/rooms/AbstractRoom;")
+    f_comp = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase", "COMPLETE", "Lcom/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase;")
+    f_phase = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/rooms/AbstractRoom", "phase", "Lcom/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase;")
+    m_cut = _find_cp_ref(cp, 10, "com/megacrit/cardcrawl/rooms/RestRoom", "cutFireSound", "()V")
+    c_rest = None
+    for idx in range(1, len(cp)):
+        e = cp[idx]
+        if e and e[0] == 7 and cp[struct.unpack_from(">H", e[1], 1)[0]][2] == "com/megacrit/cardcrawl/rooms/RestRoom":
+            c_rest = idx
+            break
+    assert all(x is not None for x in (m_room, f_comp, f_phase, m_cut, c_rest))
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_start_sfx, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onCampfireSleepStart", "()V")
+    m_done, next_idx = _append_methodref(new_cp_bytes, next_idx, "sts/GoldMod", "onCampfireComplete", "()V")
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    p_ctor = p_upd = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == "<init>" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = bytes(adata[8:8 + code_len])
+                pat_cut = struct.pack(">BHBHBH", 0xB8, m_room, 0xC0, c_rest, 0xB6, m_cut)  # 9 bytes
+                idx_cut = code.find(pat_cut)
+                assert idx_cut != -1, "Could not find cutFireSound in CampfireSleepEffect.<init>"
+                adata[8 + idx_cut:8 + idx_cut + 9] = struct.pack(">BH", 0xB8, m_start_sfx) + bytes(6)
+                p_ctor = True
+            elif aname == "Code" and m_name == "update" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = adata[8:8 + code_len]
+                pat = struct.pack(">BHBHBH", 0xB8, m_room, 0xB2, f_comp, 0xB5, f_phase)  # 9 bytes
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `getCurrRoom().phase = COMPLETE` in CampfireSleepEffect.update"
+                adata[8 + idx:8 + idx + 9] = struct.pack(">BHBBBBBB", 0xB8, m_done, 0, 0, 0, 0, 0, 0)
+                p_upd = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert p_ctor and p_upd, "Failed to patch CampfireSleepEffect"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_campfire_smith_effect_class(cls_bytes):
+    """Hook CampfireSmithEffect.update() per-instance upgrade & completion (prevents cancel-then-quick-click race & early cutFireSound)."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onCampfireSmithComplete":
+            return None
+
+    m_room = _find_cp_ref(cp, 10, "com/megacrit/cardcrawl/dungeons/AbstractDungeon", "getCurrRoom", "()Lcom/megacrit/cardcrawl/rooms/AbstractRoom;")
+    f_comp = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase", "COMPLETE", "Lcom/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase;")
+    f_phase = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/rooms/AbstractRoom", "phase", "Lcom/megacrit/cardcrawl/rooms/AbstractRoom$RoomPhase;")
+    m_fade = _find_cp_ref(cp, 10, "com/megacrit/cardcrawl/rooms/RestRoom", "fadeIn", "()V")
+    m_cut = _find_cp_ref(cp, 10, "com/megacrit/cardcrawl/rooms/RestRoom", "cutFireSound", "()V")
+    c_rest = None
+    for idx in range(1, len(cp)):
+        e = cp[idx]
+        if e and e[0] == 7 and cp[struct.unpack_from(">H", e[1], 1)[0]][2] == "com/megacrit/cardcrawl/rooms/RestRoom":
+            c_rest = idx
+            break
+    assert all(x is not None for x in (m_room, f_comp, f_phase, m_fade, m_cut, c_rest))
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_upg, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "onCampfireSmithUpgraded", "(Lcom/megacrit/cardcrawl/vfx/campfire/CampfireSmithEffect;)V"
+    )
+    m_done, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onCampfireSmithComplete", "(Lcom/megacrit/cardcrawl/vfx/campfire/CampfireSmithEffect;)V"
+    )
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == "update" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = bytes(adata[8:8 + code_len])
+                pat_fade = struct.pack(">BHBHBH", 0xB8, m_room, 0xC0, c_rest, 0xB6, m_fade)  # 9 bytes
+                pat_done = struct.pack(">BHBHBHBHBHBH", 0xB8, m_room, 0xB2, f_comp, 0xB5, f_phase, 0xB8, m_room, 0xC0, c_rest, 0xB6, m_cut)  # 18 bytes
+                idx_fade = code.find(pat_fade)
+                idx_done = code.find(pat_done)
+                assert idx_fade != -1 and idx_done != -1, "Could not find fadeIn/complete blocks in CampfireSmithEffect.update"
+                adata[8 + idx_fade:8 + idx_fade + 9] = struct.pack(">BBH", 0x2A, 0xB8, m_upg) + bytes(5)
+                adata[8 + idx_done:8 + idx_done + 18] = struct.pack(">BBH", 0x2A, 0xB8, m_done) + bytes(14)
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, "Failed to patch CampfireSmithEffect.update"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_tip_tracker_class(cls_bytes):
+    """Append `GoldMod.onTipTrackerRefresh()` right before the final `return` of TipTracker.refresh()V and reset()V."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onTipTrackerRefresh":
+            return None
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_ref, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onTipTrackerRefresh", "()V")
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    p_ref = p_rst = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = cls_bytes[off + 6:off + 6 + alen]
+            off += 6 + alen
+            if aname == "Code" and m_name in ("refresh", "reset") and m_desc == "()V":
+                suffix = struct.pack(">BHB", 0xB8, m_ref, 0xB1)
+                new_code_attr = _append_before_final_return(adata, cp, suffix)
+                body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
+                if m_name == "refresh":
+                    p_ref = True
+                else:
+                    p_rst = True
+            else:
+                body.extend(struct.pack(">HI", aname_idx, alen) + adata)
+
+    assert p_ref and p_rst, "Failed to patch TipTracker.refresh/reset"
     body.extend(cls_bytes[off:])
     return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
 
@@ -451,17 +878,30 @@ def main():
         print(f"Restored {jar_path} from {bak_path}")
         return
 
-    with zipfile.ZipFile(jar_path, "r") as zin:
-        p_cls = patch_abstract_player_class(zin.read(PLAYER_CLASS))
-        l_cls = patch_desktop_launcher_class(zin.read(LAUNCHER_CLASS))
-        g_cls = patch_card_crawl_game_class(zin.read(GAME_CLASS))
-        i_cls = patch_input_helper_class(zin.read(INPUT_CLASS))
-
     overrides = {}
-    if p_cls is not None: overrides[PLAYER_CLASS] = p_cls
-    if l_cls is not None: overrides[LAUNCHER_CLASS] = l_cls
-    if g_cls is not None: overrides[GAME_CLASS] = g_cls
-    if i_cls is not None: overrides[INPUT_CLASS] = i_cls
+    with zipfile.ZipFile(jar_path, "r") as zin:
+        specific = [
+            (PLAYER_CLASS, patch_abstract_player_class),
+            (LAUNCHER_CLASS, patch_desktop_launcher_class),
+            (GAME_CLASS, patch_card_crawl_game_class),
+            (INPUT_CLASS, patch_input_helper_class),
+            (SHOP_CLASS, patch_shop_screen_class),
+            (CAMPFIRE_UI_CLASS, patch_campfire_ui_class),
+            (CAMPFIRE_SLEEP_CLASS, patch_campfire_effect_class),
+            (CAMPFIRE_SMITH_CLASS, patch_campfire_smith_effect_class),
+            (TIP_TRACKER_CLASS, patch_tip_tracker_class),
+        ]
+        for cname, fn in specific:
+            res = fn(zin.read(cname))
+            if res is not None:
+                overrides[cname] = res
+
+        for name in zin.namelist():
+            if name.startswith("com/megacrit/cardcrawl/") and name.endswith(".class"):
+                base_bytes = overrides[name] if name in overrides else zin.read(name)
+                cur_patched = patch_cursor_position_calls(base_bytes)
+                if cur_patched is not None:
+                    overrides[name] = cur_patched
 
     if not overrides:
         print("All patches already applied! Updating sts/GoldMod.class only.")

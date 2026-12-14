@@ -428,8 +428,12 @@ def verify_all(zip_path: Path, orig_dir: Path):
     assert zip_path.exists(), f"Missing {zip_path}"
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = set(zf.namelist())
-        for req in ("MAIN.EXE", "PLAY.BAT", "SAN5.COM", "CDX.EXE", "SNDATA.S5", "TAIKI.S5"):
+        for req in ("MAIN.EXE", "DOSBOX.BAT", "PLAY.BAT", "CDX.EXE", "SAN5.COM", "SNDATA.S5", "TAIKI.S5"):
             assert req in names, f"Missing {req} in zip"
+        dosbox_bat = zf.read("DOSBOX.BAT")
+        play_bat = zf.read("PLAY.BAT")
+        assert b"\r\n" in dosbox_bat and b"PLAY.BAT" in dosbox_bat
+        assert b"cdx" in play_bat.lower() and b"san5" in play_bat.lower()
         patched_exe = zf.read("MAIN.EXE")
 
     orig_exe = (orig_dir / "MAIN.EXE").read_bytes()
@@ -466,7 +470,11 @@ def verify_all(zip_path: Path, orig_dir: Path):
                 lcall_cnt += 1
         print(f"[PASS] {label} static audit: paras={len(img):#x}B, {lcall_cnt} relocated lcalls, 0 stray 0x66 prefixes")
 
-    # 3. Concrete execution of ovl 5 Randomizer (Scenario 12 + Scenario 1 pass-through)
+    # 3. Concrete execution of ovl 5 Randomizer (Scenario 12 + Scenario 1 pass-through + skip_nbdata)
+    # Locate the 6 jump stubs at ovl5:0x2a70
+    ovl5_stubs = list(md.disasm(ovl5_img[0x2A70:0x2A90], 0x2A70))[:6]
+    addr_gst, addr_ssm, addr_lsh, addr_snb, addr_crb, addr_snrd = [i.address for i in ovl5_stubs]
+
     # Test Scenario 1 pass-through
     segs1, _ = load_scenario_into_segs(sn_path, 1)
     snap1 = bytes(segs1[0x3EA7])
@@ -474,13 +482,14 @@ def verify_all(zip_path: Path, orig_dir: Path):
     vm1.regs["ax"] = 1
     vm1.regs["si"] = 0x1234
     vm1.regs["di"] = 0x5678
-    vm1.run_far_call(0x2A74)  # load_scenario_hook stub
+    vm1.run_far_call(addr_lsh)
     assert bytes(segs1[0x3EA7]) == snap1, "Scenario 1 must not be modified!"
     assert vm1.regs["sp"] == 0x1E00 and vm1.regs["si"] == 0x1234 and vm1.regs["di"] == 0x5678
     print("[PASS] Scenario 1 pass-through verified (untouched, SP/SI/DI preserved)")
 
     # Test Scenario 12 Randomizer across 2 different BIOS tick seeds
     cap_sets = []
+    ldr_sets = []
     for tick in (0x1234, 0x9ABC):
         segs12, n_off = load_scenario_into_segs(sn_path, 12)
         struct.pack_into("<H", segs12[0x0040], 0x006C, tick)
@@ -488,22 +497,38 @@ def verify_all(zip_path: Path, orig_dir: Path):
         vm12.regs["ax"] = 12
         vm12.regs["si"] = 0xAAAA
         vm12.regs["di"] = 0xBBBB
-        steps = vm12.run_far_call(0x2A74)
+        steps = vm12.run_far_call(addr_lsh)
         assert vm12.regs["sp"] == 0x1E00, f"SP leaked: {vm12.regs['sp']:#x}"
         assert vm12.regs["si"] == 0xAAAA and vm12.regs["di"] == 0xBBBB, "Callee-saved SI/DI clobbered!"
         assert segs12[0x51CB][0x01E7] == 12
+        assert segs12[0x51CB][0x004A] == 21, f"Expected num_rulers=21, got {segs12[0x51CB][0x004A]}"
 
-        # Verify all 14 rulers have 14 distinct capitals, 9 active officers each, balanced duties
+        # Verify skip_nbdata_hook returns cleanly immediately on Scenario 12 (does NOT wipe officers 293..300)
+        snb_steps = vm12.run_far_call(0x0538)
+        assert snb_steps <= 10 and vm12.regs["sp"] == 0x1E00, "skip_nbdata_hook did not fast-return on Scen 12!"
+
+        # Verify ALL 21 rulers have 21 distinct capitals, 21 distinct non-empty real leaders, 7 active officers each
         caps = []
+        ldrs = []
         seen_active = set()
         seen_free = set()
-        for r in range(1, 15):
+        for r in range(1, 22):
             rb = segs12[0x3F00][(r - 1) * 0x4D : r * 0x4D]
             lid = struct.unpack_from("<H", rb, 0)[0]
             cap = rb[0x16]
             adv = struct.unpack_from("<H", rb, 0x0C)[0]
-            assert 1 <= cap <= 47 and adv == 0xFFFF
+            rep = struct.unpack_from("<H", rb, 0x0A)[0]
+            assert 1 <= lid <= n_off, f"Ruler {r} has invalid/empty leader_oid {lid:#x}!"
+            # Verify leader's static name is non-empty!
+            lname = segs12[0x3F66][(lid - 1) * 0x26 : (lid - 1) * 0x26 + 4]
+            assert any(b != 0 for b in lname), f"Ruler {r} (oid={lid}) has empty name!"
+            assert 1 <= cap <= 47 and adv == 0xFFFF and 300 <= rep < 600
+            # Verify hostility table (+0x19..+0x2d)
+            for other in range(1, 22):
+                h = rb[0x19 + other - 1]
+                assert h == (0 if other == r else 20), f"Ruler {r} hostility vs {other} = {h}"
             caps.append(cap)
+            ldrs.append(lid)
             cd = segs12[0x3EA7][(cap - 1) * 0x1E : cap * 0x1E]
             assert cd[0x18] == r and cd[0x16] == 0 and cd[0x17] == 0xFF
             # Walk active doubly-linked list
@@ -522,15 +547,17 @@ def verify_all(zip_path: Path, orig_dir: Path):
                     duties[od[0x16] & 0x3F] += 1
                     assert 90 <= od[0x13] <= 99
                 else:
-                    assert od[0x13] == 100
+                    assert od[0x13] == 100 and (od[0x16] & 0x3F) == 0x3B
                 r_offs.append(cur)
                 prev = cur
                 cur = n_ptr
-            assert len(r_offs) == 9 and lid in r_offs, f"Ruler {r} got {len(r_offs)} officers"
-            assert duties[0x04] == 2 and duties[0x02] == 1 and duties[0x08] == 1 and duties[0x01] == 4, f"Bad duties: {duties}"
+            assert len(r_offs) == 7 and lid in r_offs, f"Ruler {r} got {len(r_offs)} officers"
+            assert duties[0x04] == 2 and duties[0x02] == 1 and duties[0x08] == 1 and duties[0x01] == 2, f"Bad duties: {duties}"
 
-        assert len(set(caps)) == 14, "Duplicate ruler capitals!"
+        assert len(set(caps)) == 21, "Duplicate ruler capitals!"
+        assert len(set(ldrs)) == 21, "Duplicate ruler leaders!"
         cap_sets.append(tuple(caps))
+        ldr_sets.append(tuple(ldrs))
 
         # Verify free officer doubly-linked lists across all 47 cities
         for c in range(1, 48):
@@ -554,12 +581,12 @@ def verify_all(zip_path: Path, orig_dir: Path):
             com, frm = struct.unpack_from("<HH", cd, 0x12)
             assert com <= max_c and frm <= max_f, f"City {c} exceeds max!"
 
-        assert len(seen_active) == 14 * 9 == 126
-        assert len(seen_free) == n_off - 126 == 174
-        print(f"[PASS] Concrete x86-16 exec of Scen 12 Randomizer (tick={tick:#06x}, {steps} insns): 14 unique capitals, 126 active + 174 free = 300 officers, all DLLs intact")
+        assert len(seen_active) == 21 * 7 == 147
+        assert len(seen_free) == n_off - 147 == 153
+        print(f"[PASS] Concrete x86-16 exec of Scen 12 Randomizer (tick={tick:#06x}, {steps} insns): 21 unique non-empty rulers & capitals, 147 active + 153 free = 300 officers, all DLLs intact")
 
-    assert cap_sets[0] != cap_sets[1], "Different BIOS ticks produced identical capital layout!"
-    print(f"[PASS] Confirmed distinct random layouts across seeds: {cap_sets[0][:5]} vs {cap_sets[1][:5]}")
+    assert cap_sets[0] != cap_sets[1] and ldr_sets[0] != ldr_sets[1], "Different BIOS ticks produced identical layout!"
+    print(f"[PASS] Confirmed distinct random rulers & capitals across seeds: leaders {ldr_sets[0][:5]} vs {ldr_sets[1][:5]}")
 
     # 4. Concrete execution of ovl 11 Monthly Auto-Domestic over 24 simulated months
     stat_log = []

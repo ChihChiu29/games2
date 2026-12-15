@@ -38,6 +38,8 @@ BUILD_TOOLS = "/home/chih/Android/Sdk/build-tools/36.1.0"
 JAVA_HOME = "/home/chih/Tools/android-studio/jbr"
 
 LIB_IL2CPP = "lib/arm64-v8a/libil2cpp.so"
+LIB_PDALIFE = "lib/arm64-v8a/libPDALIFE.so"
+STRIP_ASSETS = {"assets/PDALIFE.conf", "assets/PDALIFE.bin"}
 BUF_SIZE = 4 * 1024 * 1024
 
 # ARM64 constants
@@ -296,6 +298,28 @@ def patch_libil2cpp(src_path: str, dst_path: str, args) -> dict:
     }
 
 
+def patch_libpdalife(src_path: str, dst_path: str) -> dict:
+    """Disable PDALIFE's startup logo/redirect (`https://msu2.me/78c4790c`) & integrity-check loader
+    (init_913dc -> thr_8e940 and its 10s waiter init_82a1c -> thr_828ec) while preserving
+    init_8287c (PDALIFE's 4 runtime unlock patches)."""
+    with open(src_path, "rb") as f:
+        buf = bytearray(f.read())
+    segs = parse_elf64_segs(buf)
+    patches = [
+        (0x000913DC, 0xD100C3FF, INSN_RET, "init_913dc (PDALIFE.conf DexClassLoader / logo / redirect)"),
+        (0x00082A1C, 0xD100C3FF, INSN_RET, "init_82a1c (10s waiter thread for thr_8e940)"),
+    ]
+    for va, expected, repl, desc in patches:
+        off = va_to_off(segs, va)
+        actual = struct.unpack_from("<I", buf, off)[0]
+        assert actual == expected, f"libPDALIFE mismatch at {va:#x}: got {actual:#010x}, expected {expected:#010x}"
+        struct.pack_into("<I", buf, off, repl)
+        print(f"  [PDALIFE] {va:#010x} -> ret ({desc})")
+    with open(dst_path, "wb") as f:
+        f.write(buf)
+    return {"sha256": hashlib.sha256(buf).hexdigest(), "size": len(buf)}
+
+
 def is_sig_file(name: str) -> bool:
     if not name.startswith("META-INF/"):
         return False
@@ -305,11 +329,12 @@ def is_sig_file(name: str) -> bool:
     return base == "MANIFEST.MF" or base.endswith((".SF", ".RSA", ".DSA", ".EC"))
 
 
-def repack_apk_streaming(src_apk: str, out_apk: str, override_paths: dict):
+def repack_apk_streaming(src_apk: str, out_apk: str, override_paths: dict, strip_names: set = None):
     """Stream-repack APK in 4 MB chunks without loading large resources into RAM."""
+    strip_names = strip_names or set()
     with zipfile.ZipFile(src_apk, "r") as zin, zipfile.ZipFile(out_apk, "w") as zout:
         for item in zin.infolist():
-            if is_sig_file(item.filename):
+            if is_sig_file(item.filename) or item.filename in strip_names:
                 continue
             zi = zipfile.ZipInfo(item.filename, date_time=item.date_time)
             zi.compress_type = item.compress_type
@@ -323,18 +348,30 @@ def repack_apk_streaming(src_apk: str, out_apk: str, override_paths: dict):
                     shutil.copyfileobj(src_f, dst_f, BUF_SIZE)
 
 
-def verify_readback_disasm(signed_apk: str, info: dict):
+def verify_readback_disasm(signed_apk: str, info: dict, pda_info: dict):
     from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
 
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
-    h = hashlib.sha256()
     with zipfile.ZipFile(signed_apk, "r") as z:
+        names = set(z.namelist())
+        for stripped in STRIP_ASSETS:
+            assert stripped not in names, f"Expected {stripped} to be stripped!"
         with z.open(LIB_IL2CPP, "r") as f:
             data = bytearray(f.read())
-    h.update(data)
-    rb_sha = h.hexdigest()
+        with z.open(LIB_PDALIFE, "r") as f:
+            pda_data = bytearray(f.read())
+    rb_sha = hashlib.sha256(data).hexdigest()
     assert rb_sha == info["sha256"], f"Read-back SHA-256 mismatch: {rb_sha} != {info['sha256']}"
     print(f"Verified read-back {LIB_IL2CPP} SHA-256: {rb_sha} ({len(data):,} bytes)")
+
+    pda_sha = hashlib.sha256(pda_data).hexdigest()
+    assert pda_sha == pda_info["sha256"], f"Read-back libPDALIFE SHA-256 mismatch: {pda_sha} != {pda_info['sha256']}"
+    pda_segs = parse_elf64_segs(pda_data)
+    for va in (0x000913DC, 0x00082A1C):
+        ins = next(md.disasm(bytes(pda_data[va_to_off(pda_segs, va):va_to_off(pda_segs, va) + 4]), va))
+        assert ins.mnemonic == "ret", f"Expected ret at libPDALIFE {va:#x}, got {ins.mnemonic}"
+        print(f"Verified read-back {LIB_PDALIFE} @ {va:#010x}: {ins.mnemonic} {ins.op_str}")
+    print(f"Verified stripped PDALIFE ad/redirect assets: {sorted(STRIP_ASSETS)}")
 
     segs = parse_elf64_segs(data)
     print("Disassembling code cave from final APK:")
@@ -370,22 +407,36 @@ def main():
     with tempfile.TemporaryDirectory(prefix="gq_build_") as tmp_dir:
         orig_so = os.path.join(tmp_dir, "libil2cpp_orig.so")
         patched_so = os.path.join(tmp_dir, "libil2cpp_patched.so")
+        orig_pda = os.path.join(tmp_dir, "libPDALIFE_orig.so")
+        patched_pda = os.path.join(tmp_dir, "libPDALIFE_patched.so")
 
-        print(f"Extracting {LIB_IL2CPP} from source APK...")
+        print(f"Extracting {LIB_IL2CPP} and {LIB_PDALIFE} from source APK...")
         with zipfile.ZipFile(SRC_APK, "r") as zin:
             with zin.open(LIB_IL2CPP, "r") as src_f, open(orig_so, "wb") as dst_f:
+                shutil.copyfileobj(src_f, dst_f, BUF_SIZE)
+            with zin.open(LIB_PDALIFE, "r") as src_f, open(orig_pda, "wb") as dst_f:
                 shutil.copyfileobj(src_f, dst_f, BUF_SIZE)
 
         print("Patching libil2cpp.so...")
         info = patch_libil2cpp(orig_so, patched_so, args)
         os.remove(orig_so)
 
+        print("Patching libPDALIFE.so (removing PDALIFE startup logo/redirect & integrity-check thread)...")
+        pda_info = patch_libpdalife(orig_pda, patched_pda)
+        os.remove(orig_pda)
+
         raw_apk = os.path.join(tmp_dir, "raw.apk")
         aligned_apk = os.path.join(tmp_dir, "aligned.apk")
 
         print("Streaming raw APK repack...")
-        repack_apk_streaming(SRC_APK, raw_apk, {LIB_IL2CPP: patched_so})
+        repack_apk_streaming(
+            SRC_APK,
+            raw_apk,
+            {LIB_IL2CPP: patched_so, LIB_PDALIFE: patched_pda},
+            strip_names=STRIP_ASSETS,
+        )
         os.remove(patched_so)
+        os.remove(patched_pda)
 
         print("Running official zipalign -p -f 4...")
         subprocess.run(
@@ -427,7 +478,7 @@ def main():
             env=_java_env(),
         )
 
-        verify_readback_disasm(signed_apk, info)
+        verify_readback_disasm(signed_apk, info, pda_info)
         print(f"Done! Wrote: {signed_apk} ({os.path.getsize(signed_apk):,} bytes)")
 
 

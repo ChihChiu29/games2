@@ -1,0 +1,19 @@
+# DoomType — Iteration Changelog
+
+Tracks every version bump and independent subagent browser-playtesting iteration (up to 20 rounds, stopping only when an independent subagent reports nothing left to fix or improve).
+
+## v0.1.0 (Initial Build)
+- Built HTML5 Canvas + JS pixel-art DOOM/Quake center-defense typing survivor.
+- Generated 10 transparent pixel-art PNG sprites via ComfyUI (`slayer`, `imp`, `pinky`, `shield_trooper`, `cacodemon`, `revenant`, `mancubus`, `shambler`, `cyberdemon`, `medkit`).
+- Implemented heated non-stop word-stream typing engine (`typing.js`), 13 DOOM/Quake weapons (`weapons.js`), escalating enemy waves + recharging shield + medkits + manual `[TAB]` Level-Up (`game.js`), 1280×720 pixel-art renderer (`render.js`), and 3 DOOM MP3 tracks (`audio.js`).
+
+## v0.1.1 (Independent QA Round 1 Fixes + Authentic DOOM II SFX)
+- Extracted 11 authentic DOOM II WAV SFX from `UZDoomPB4/UZDoom64/DOOM2.WAD` (`pistol`, `shotgun`, `ssg`, `plasma`, `rocket`, `boom`, `bfg`, `flame`, `rail`, `medkit`, `hurt`).
+- Fixed all 11 defects reported by Round 1 Independent QA (`7ee510f7`): 3 distinct stat cards at 12-gun cap, `dirty` flag for kept partials, clipped + auto-scrolling typing chips, modal click-zone isolation, persistent Level-Up draft preventing `Esc`+`Tab` reroll, Thunderbolt beams + chain-lightning arcs, GREEN highlight for completed multi-word phrases, clean `TypingStream.clear()`, full-HP medkit shield overflow, safe `audio.js` fallback, and `rollUniquePhrase` fallback collision guard.
+
+## v0.1.2 (Browser Playtest Iteration 1 — Major Visual, Juice & Bug Polish)
+- **Sprites:** Regenerated & cleaned `slayer.png` (removed grey halo & blue shadow) and hand-crafted an authentic retro pixel-art `cacodemon.png`.
+- **Visuals & Juice:** Cached crisp white-silhouette offscreen hit-flash per sprite (zero ugly white boxes!), pre-rendered hellstone tiled floor with cracks + glowing crimson center rune pad + vignette, elliptical ground shadows, persistent blood splatters & blast scorch decals, enemy walk/hover bob + horizontal facing flip + soft separation, Slayer facing flip + recoil kick + jagged muzzle flash cone, distinct glowing projectile streaks/halos, pulsing target-lock reticle, outlined damage numbers on ALL hits, red hurt / cyan shield edge-vignette flashes, typing WPM & Streak HUD + volley green border flash, and polished Title screen.
+- **Bugs Fixed:** `completedDirty` flag preventing 60Hz pause-starvation on 4+ kept partial words, duplicate unneeded partial words colored RED in `classifyTokens()`, `Tight Choke` preserving 0-spread on Railgun/BFG, `Enter` setting `dirty=true`, persistent BGM controls (never covered by blinking Level-Up), early WAV `ArrayBuffer` prefetch on load, `case "rocket":` synth fallback, updated typing bar legend, and cache-busted fresh Chromium profile in `tools/browser_test.mjs`.
+
+*(Next: Browser Playtester Iter 2 visual & gameplay verification!)*

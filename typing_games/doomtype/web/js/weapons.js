@@ -162,7 +162,7 @@ export const WEAPON_DEFS = [
   },
   {
     id: "grenade",
-    name: "Grenade Launch",
+    name: "Grenade Launcher",
     tier: 2,
     tag: "EXPL",
     color: "#a3e635",

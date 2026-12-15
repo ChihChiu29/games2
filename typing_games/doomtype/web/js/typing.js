@@ -182,10 +182,13 @@ export class TypingStream {
 
   backspace() {
     if (this.text.length > 0) {
+      const removed = this.text[this.text.length - 1];
       this.text = this.text.slice(0, -1);
       this.idleMs = 0;
       this.dirty = true;
-      this.completedDirty = true;
+      if (removed === " " || this.text.endsWith(" ")) {
+        this.completedDirty = true;
+      }
     }
   }
 

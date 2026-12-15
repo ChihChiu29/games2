@@ -166,13 +166,15 @@ export class DoomRenderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(56, 44, CANVAS_W - 112, CANVAS_H - 88);
 
-    // Showcase sprites flanking the title
+    // Showcase sprites flanking the title (symmetrical 4 corners!)
     const slayerImg = this.sprites.get("slayer");
     const cyberImg = this.sprites.get("cyberdemon");
     const cacoImg = this.sprites.get("cacodemon");
+    const trooperImg = this.sprites.get("shield_trooper");
     if (slayerImg) ctx.drawImage(slayerImg, 118, 118, 144, 144);
     if (cyberImg) ctx.drawImage(cyberImg, CANVAS_W - 280, 108, 168, 168);
     if (cacoImg) ctx.drawImage(cacoImg, 138, 430 + Math.sin(nowMs / 320) * 8, 96, 96);
+    if (trooperImg) ctx.drawImage(trooperImg, CANVAS_W - 242, 424, 104, 104);
 
     // Hellfire glow on DOOMTYPE logo
     ctx.save();
@@ -488,6 +490,28 @@ export class DoomRenderer {
         ctx.stroke();
         ctx.fillStyle = "#fde047";
         ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * 0.75, 0, Math.PI * 2); ctx.fill();
+      } else if (p.style === "flame") {
+        // Flickering orange/yellow fire jet puff
+        const flick = 0.85 + Math.sin(nowMs / 40 + p.x) * 0.25;
+        ctx.shadowColor = "#f97316";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * 1.35 * flick, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * 0.65 * flick, 0, Math.PI * 2); ctx.fill();
+      } else if (p.style === "rail") {
+        // Hyper-velocity violet/white railgun lance
+        ctx.shadowColor = "#a78bfa";
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = "#a78bfa";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(p.x - Math.cos(ang) * 34, p.y - Math.sin(ang) * 34);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
       } else if (p.style === "bfg") {
         ctx.shadowColor = "#4ade80";
         ctx.shadowBlur = 20;
@@ -589,11 +613,13 @@ export class DoomRenderer {
     this.drawBar(ctx, sx, 88, sw, 13, game.player.xp / game.player.xpNext, "#16a34a", "#112418",
       `LV ${game.player.level}  XP ${game.player.xp}/${game.player.xpNext}`);
 
-    // Stats + WPM / Streak strip
+    // Stats + rolling WPM / Streak strip
+    const wpmVal = game.currentWpm();
+    const wpmStr = wpmVal === null ? "--" : String(wpmVal);
     ctx.font = "12px monospace";
     ctx.fillStyle = "#cbd5e1";
     ctx.fillText(
-      `DMG:${Math.round(game.player.dmgMult * 100)}% CRIT:${Math.round(game.player.critChance * 100)}% +${game.player.bonusPellets} | ${game.currentWpm()} WPM x${game.streak}`,
+      `DMG:${Math.round(game.player.dmgMult * 100)}% CRIT:${Math.round(game.player.critChance * 100)}% +${game.player.bonusPellets} | ${wpmStr} WPM x${game.streak}`,
       sx, 117
     );
 
@@ -856,7 +882,7 @@ export class DoomRenderer {
     ctx.fillText(`Demons Slain  : ${game.kills}`, mx + mw / 2, my + 157);
     ctx.fillText(`Level Reached : ${game.player.level}  (Guns: ${game.weapons.length})`, mx + mw / 2, my + 189);
     ctx.fillText(`Volleys Fired : ${game.shotsFired}  (Best Streak: x${game.bestStreak})`, mx + mw / 2, my + 221);
-    ctx.fillText(`Typing Speed  : ${game.currentWpm()} WPM`, mx + mw / 2, my + 253);
+    ctx.fillText(`Typing Speed  : ${game.averageWpm()} WPM`, mx + mw / 2, my + 253);
 
     ctx.font = "bold 22px monospace";
     ctx.fillStyle = "#fde047";

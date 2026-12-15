@@ -4,6 +4,17 @@ import { createStarterWeapons, buildLevelUpChoices, MAX_OWNED_WEAPONS } from "./
 export const ARENA_W = 860;
 export const ARENA_H = 580;
 
+function distPointToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 <= 1e-6) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
 export const ENEMY_TYPES = {
   imp: {
     id: "imp", name: "Imp", sprite: "imp", size: 36,
@@ -55,6 +66,7 @@ export class DoomTypeGame {
     this.shotsFired = 0;
     this.wordsMatched = 0;
     this.charsTyped = 0;
+    this.keystrokeTimes = [];
     this.streak = 0;
     this.bestStreak = 0;
     this.shake = 0;
@@ -193,6 +205,7 @@ export class DoomTypeGame {
     if (key === " ") {
       this.typing.appendChar(" ");
       this.charsTyped++;
+      this.keystrokeTimes.push(this.elapsed);
       if (this.audio) this.audio.playSfx("key");
       return;
     }
@@ -201,6 +214,7 @@ export class DoomTypeGame {
       if (low >= "a" && low <= "z") {
         this.typing.appendChar(low);
         this.charsTyped++;
+        this.keystrokeTimes.push(this.elapsed);
         if (this.audio) this.audio.playSfx("key");
       }
     }
@@ -351,6 +365,8 @@ export class DoomTypeGame {
         bfgZapTimer: 0.12,
         life: 1.8,
         hitIds: new Set(),
+        splashHitIds: new Set(),
+        boomPlayed: false,
       });
     }
   }
@@ -377,7 +393,8 @@ export class DoomTypeGame {
     }
 
     // Armor mitigation (unless armorPierce like Railgun/Thunderbolt/BFG)
-    if (dmg > 0 && e.def.armor > 0 && !opts.armorPierce) {
+    const armorReduced = dmg > 0 && e.def.armor > 0 && !opts.armorPierce;
+    if (armorReduced) {
       dmg *= 1 - e.def.armor;
     }
 
@@ -387,8 +404,12 @@ export class DoomTypeGame {
       const jx = (Math.random() - 0.5) * 18;
       if (opts.isCrit) {
         this.spawnFloat(e.x + jx, e.y - 16, `${Math.round(dmg)}!`, "#fde047", true);
+      } else if (armorReduced) {
+        this.spawnFloat(e.x + jx, e.y - 12, `${Math.round(dmg)}`, "#94a3b8", false);
+      } else if (opts.armorPierce && e.def.armor > 0) {
+        this.spawnFloat(e.x + jx, e.y - 14, `${Math.round(dmg)}`, "#c4b5fd", false);
       } else {
-        this.spawnFloat(e.x + jx, e.y - 12, `${Math.round(dmg)}`, dmg >= 30 ? "#ffffff" : "#cbd5e1", false);
+        this.spawnFloat(e.x + jx, e.y - 12, `${Math.round(dmg)}`, dmg >= 30 ? "#ffffff" : "#e2e8f0", false);
       }
     }
 
@@ -463,7 +484,18 @@ export class DoomTypeGame {
   }
 
   currentWpm() {
-    if (this.elapsed < 2) return 0;
+    const windowSec = 15;
+    const cutoff = this.elapsed - windowSec;
+    while (this.keystrokeTimes.length > 0 && this.keystrokeTimes[0] < cutoff) {
+      this.keystrokeTimes.shift();
+    }
+    if (this.elapsed < 1.0 || this.keystrokeTimes.length < 3) return null;
+    const span = Math.max(1.5, Math.min(windowSec, this.elapsed));
+    return Math.round((this.keystrokeTimes.length / 5) / (span / 60));
+  }
+
+  averageWpm() {
+    if (this.elapsed < 1.0) return 0;
     return Math.round((this.charsTyped / 5) / (this.elapsed / 60));
   }
 
@@ -566,7 +598,7 @@ export class DoomTypeGame {
       for (const e of this.enemies) {
         if (e.hp <= 0 || p.hitIds.has(e.id)) continue;
         const hitDist = e.def.size * 0.48 + p.radius;
-        if (Math.hypot(e.x - p.x, e.y - p.y) <= hitDist) {
+        if (distPointToSegment(e.x, e.y, p.prevX, p.prevY, p.x, p.y) <= hitDist) {
           p.hitIds.add(e.id);
           if (p.isChain) {
             // Thunderbolt chain-lightning arcs to up to 3 nearby enemies!
@@ -582,13 +614,17 @@ export class DoomTypeGame {
           }
 
           if (p.splash > 0) {
-            if (this.audio) this.audio.playSfx("boom");
-            this.addDecal(p.x, p.y, "scorch", Math.min(34, p.splash * 0.32));
-            this.rings.push({ x: p.x, y: p.y, r: 10, maxR: p.splash, color: p.color, life: 0.28, maxLife: 0.28 });
-            this.spawnBurst(p.x, p.y, p.color, 14);
+            if (!p.boomPlayed) {
+              p.boomPlayed = true;
+              if (this.audio) this.audio.playSfx("boom");
+              this.addDecal(p.x, p.y, "scorch", Math.min(34, p.splash * 0.32));
+              this.rings.push({ x: p.x, y: p.y, r: 10, maxR: p.splash, color: p.color, life: 0.28, maxLife: 0.28 });
+              this.spawnBurst(p.x, p.y, p.color, 14);
+            }
             for (const other of this.enemies) {
-              if (other.hp <= 0) continue;
+              if (other.hp <= 0 || p.splashHitIds.has(other.id)) continue;
               if (Math.hypot(other.x - p.x, other.y - p.y) <= p.splash) {
+                p.splashHitIds.add(other.id);
                 this.damageEnemy(other, p.dmg, p);
               }
             }

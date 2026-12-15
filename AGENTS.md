@@ -5,6 +5,7 @@ Universal conventions for all projects and game mods in this repository. Project
 ## 1. Always Read Before Editing
 - Before modifying or overwriting any file, **read the current file on disk** and check `git status` / `git log -n 5`.
 - Never overwrite files from memory—changes may have been made and committed in another session.
+- **Android APK security pre-check first:** Whenever modding an Android app (`.apk`), **start by checking the source APK for anything malicious or unwanted** (e.g., suspicious permissions, hidden services/receivers, injected loaders/droppers, adware/spyware SDKs, unexpected native `.so` libraries, or anti-tamper/repacker wrappers in `AndroidManifest.xml`, DEX, and assets) and report findings before patching.
 
 ## 2. Standard Project Structure
 - **Game mods (`game_mods/<game>/`):** Place new binary/patch game mods under `game_mods/<game>/` by default.
@@ -12,8 +13,9 @@ Universal conventions for all projects and game mods in this repository. Project
   - `VERSION` — plain-text current version number (e.g., `1.3`).
   - `build.sh` — builds the next version and packages reproducible outputs into `release/`.
   - `src/` — project source code.
-  - `release/` — **only** final built/patched artifacts (e.g., `desktop-<VERSION>.jar`, `*_mod<VERSION>.apk`, `*_mod<VERSION>.nsp` / `*.xci`, `dinput8.dll`, `version.dll`, `eboot.bin`, DOSBox-Pure `.zip` packs) and user-facing `.ini` config files. Keep build and patcher scripts outside `release/`.
-  - **Nintendo Switch mods:** `release/` must contain **only** standalone `.nsp` or `.xci` files—never loose `exefs_patches/` / `atmosphere/` / `.ips` folder trees.
+  - `release/` — **only** final built/patched artifacts (e.g., portable `.zip` packs with JRE/emulator when available, `*_mod<VERSION>.apk`, `*_mod<VERSION>.nsp` / `*.xci`, `dinput8.dll`, `version.dll`, `eboot.bin`, DOSBox-Pure `.zip` packs) and user-facing `.ini` config files. Keep build and patcher scripts outside `release/`.
+  - **Portable / emulator `.zip` bundles:** Whenever we have enough info/template to release a ready-to-run `.zip` bundle with its runtime/emulator (e.g., PC StS portable `.zip` with JRE, Switch Eden `.zip` bundle), that `.zip` bundle is preferred and `release/` must contain **`.zip` ONLY**—omit loose `.jar`, `.xci`/`.nsp`, and `.ini` files from `release/` (keep template `.ini` configs outside `release/` for `build.sh` to pack into the `.zip`).
+  - **Nintendo Switch mods:** `release/` must contain **only** the portable emulator `.zip` bundle (e.g., `EdenStS<VERSION>.zip`) when a template is available, or otherwise standalone `.nsp`/`.xci` files—never loose `exefs_patches/` / `atmosphere/` / `.ips` folder trees.
   - `README.md` — per-project usage, changelog, offsets/hooks, and build notes.
   - Additional project-specific directories as needed (e.g., `original_paks/`, `maps/`, `tools/`).
 - Keep `game_mods/<game>/` projects self-contained with the same `VERSION`, `build.sh` (and/or patcher script), `release/`, and `README.md` conventions.

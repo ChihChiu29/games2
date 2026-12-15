@@ -11,16 +11,21 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.Settings;
+import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.potions.PotionSlot;
+import com.megacrit.cardcrawl.ui.panels.TopPanel;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.PrintWriter;
+import java.lang.reflect.Field;
 
 public final class GoldMod {
-    public static final String MOD_VERSION = "1.7";
+    public static final String MOD_VERSION = "1.8";
+    private static Field topPanelFloorXField;
+    private static Field topPanelDailyModXField;
     private static volatile double multiplier = 3.0;
     private static volatile int startingPotionSlots = 5;
     private static volatile int cardsPerTurn = 6;
@@ -133,6 +138,37 @@ public final class GoldMod {
                 p.potions.add(new PotionSlot(i));
             }
             p.adjustPotionPositions();
+        }
+    }
+
+    public static void onTopPanelSetPlayerName(TopPanel panel) {
+        if (!initialized) init();
+        if (panel == null) return;
+        int extraSlots = Math.max(0, startingPotionSlots - 3);
+        if (extraSlots <= 0) return;
+        float delta = Math.min(200.0f, extraSlots * 68.0f) * Settings.scale;
+        try {
+            if (topPanelFloorXField == null) {
+                Field f = TopPanel.class.getDeclaredField("floorX");
+                f.setAccessible(true);
+                topPanelFloorXField = f;
+            }
+            if (topPanelDailyModXField == null) {
+                Field f = TopPanel.class.getDeclaredField("dailyModX");
+                f.setAccessible(true);
+                topPanelDailyModXField = f;
+            }
+            topPanelFloorXField.setFloat(null, topPanelFloorXField.getFloat(null) + delta);
+            topPanelDailyModXField.setFloat(null, topPanelDailyModXField.getFloat(null) + delta);
+            panel.setupAscensionMode();
+            if (panel.modHbs != null) {
+                for (Hitbox hb : panel.modHbs) {
+                    if (hb != null) {
+                        hb.move(hb.cX + delta, hb.cY);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 

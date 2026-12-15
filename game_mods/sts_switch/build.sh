@@ -7,20 +7,22 @@ python3 patch_sts_switch.py "$@"
 
 XCI_FILE="release/SlayTheSpire_Switch_v524288_mod${VERSION}.xci"
 
-# Pack portable Eden zip outside release/ (per AGENTS.md, Switch release/ holds only .xci/.nsp)
+# Pack portable Eden bundle into release/ (preferred emulator zip output per AGENTS.md)
 REF_EDEN=""
 for cand in \
   "/home/chih/.gemini/antigravity-cli/brain/74dbc784-c681-4742-9a59-9fe4ede221d5/scratch/sts_packs/EdenStS1.1.zip" \
+  release/EdenStS*.zip \
   EdenStS*.zip; do
-  if [[ -f "$cand" && "$cand" != "EdenStS${VERSION}.zip" ]]; then
+  if [[ -f "$cand" && "$cand" != "release/EdenStS${VERSION}.zip" ]]; then
     REF_EDEN="$cand"
     break
   fi
 done
 
 if [[ -n "$REF_EDEN" && -f "$XCI_FILE" ]]; then
-  echo "Packing portable Eden bundle EdenStS${VERSION}.zip from template $REF_EDEN..."
-  python3 - "$REF_EDEN" "$XCI_FILE" "EdenStS${VERSION}.zip" "$VERSION" <<'PY'
+  OUT_ZIP="release/EdenStS${VERSION}.zip"
+  echo "Packing portable Eden bundle ${OUT_ZIP} from template $REF_EDEN..."
+  python3 - "$REF_EDEN" "$XCI_FILE" "$OUT_ZIP" "$VERSION" <<'PY'
 import re, sys, zipfile
 
 ref_zip, xci_file, out_zip, ver = sys.argv[1:5]
@@ -61,5 +63,6 @@ with zipfile.ZipFile(ref_zip, "r") as zin, zipfile.ZipFile(out_zip, "w") as zout
         zi = clone_info(item, fn)
         zout.writestr(zi, data, compress_type=zi.compress_type)
 PY
-  unzip -tq "EdenStS${VERSION}.zip"
+  unzip -tq "${OUT_ZIP}"
+  rm -f "$XCI_FILE"
 fi

@@ -12,20 +12,18 @@ sed -i -E "s/(public static final String MOD_VERSION = \")[^\"]+(\";)/\1${VERSIO
 python3 make_patcher.py
 
 if [ -f desktop-1.0.jar ]; then
-    OUT_JAR="release/desktop-${VERSION}.jar"
-    cp desktop-1.0.jar "$OUT_JAR"
-    python3 patch_sts_jar.py "$OUT_JAR"
-    rm -f "${OUT_JAR}.bak"
+    TMP_JAR="build/desktop-${VERSION}.jar"
+    cp desktop-1.0.jar "$TMP_JAR"
+    python3 patch_sts_jar.py "$TMP_JAR"
+    rm -f "${TMP_JAR}.bak"
 
-    # If reference portable template zip is available, repack release/StSv234p<VERSION>.zip
+    # Repack release/StSv234p<VERSION>.zip (PC release keeps only the portable zip, no loose .jar)
     REF_ZIP=""
     for cand in \
         "/home/chih/.gemini/antigravity-cli/brain/74dbc784-c681-4742-9a59-9fe4ede221d5/scratch/StSv234p1.3.zip" \
         "/home/chih/.gemini/antigravity-cli/brain/74dbc784-c681-4742-9a59-9fe4ede221d5/scratch/sts_packs/StSv234p1.3.zip" \
-        "release/StSv234p1.7.zip" \
-        "release/StSv234p1.5.zip" \
-        "release/StSv234p1.3.zip"; do
-        if [ -f "$cand" ]; then
+        release/StSv234p*.zip; do
+        if [[ -f "$cand" && "$cand" != "release/StSv234p${VERSION}.zip" && "$cand" != *_MTS.zip ]]; then
             REF_ZIP="$cand"
             break
         fi
@@ -33,7 +31,7 @@ if [ -f desktop-1.0.jar ]; then
 
     if [ -n "$REF_ZIP" ]; then
         OUT_ZIP="release/StSv234p${VERSION}.zip"
-        python3 - "$REF_ZIP" "$OUT_JAR" "release/sts_cheat.ini" "$OUT_ZIP" "$VERSION" <<'PY'
+        python3 - "$REF_ZIP" "$TMP_JAR" "sts_cheat.ini" "$OUT_ZIP" "$VERSION" <<'PY'
 import json, os, sys, zipfile
 
 ref_zip, out_jar, ini_path, out_zip, ver = sys.argv[1:6]
@@ -74,6 +72,7 @@ os.replace(tmp_zip, out_zip)
 print(f"Packed portable Windows zip: {out_zip} ({os.path.getsize(out_zip):,} bytes)")
 PY
     fi
+    rm -f "$TMP_JAR"
 fi
 
 ls -lh release/

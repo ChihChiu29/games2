@@ -11,6 +11,7 @@ Patches:
   7. ShopScreen.{init,purgeCard,updatePurge} -> unlimited flat-cost shop card removal + SOLD OUT sync
   8. CampfireUI / CampfireSleepEffect / CampfireSmithEffect -> 3x Rest/Smith + Dream Catcher + audio/race guards
   9. TipTracker.{refresh,reset}        -> suppress all 11 FTUE tutorial popups (including after Reset Tutorials)
+ 10. TopPanel.setPlayerName()V         -> shift floorX right when starting_potion_slots > 3 so 7+ potions never overlap
 """
 import base64
 import os
@@ -43,6 +44,7 @@ CAMPFIRE_UI_CLASS = "com/megacrit/cardcrawl/rooms/CampfireUI.class"
 CAMPFIRE_SLEEP_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSleepEffect.class"
 CAMPFIRE_SMITH_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSmithEffect.class"
 TIP_TRACKER_CLASS = "com/megacrit/cardcrawl/helpers/TipTracker.class"
+TOP_PANEL_CLASS = "com/megacrit/cardcrawl/ui/panels/TopPanel.class"
 HELPER_CLASS = "sts/GoldMod.class"
 HELPER_BYTES = base64.b64decode("__GOLDMOD_B64__")
 
@@ -857,6 +859,71 @@ def patch_tip_tracker_class(cls_bytes):
     return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
 
 
+def patch_top_panel_class(cls_bytes):
+    """Patch TopPanel.setPlayerName()V so floorX shifts right when starting_potion_slots > 3."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "computeFloorX":
+            return None
+
+    f_potion = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/ui/panels/TopPanel", "potionX", "F")
+    f_floor = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/ui/panels/TopPanel", "floorX", "F")
+    f_scale = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/core/Settings", "scale", "F")
+    c_310 = None
+    f310_bytes = struct.pack(">f", 310.0)
+    for idx in range(1, len(cp)):
+        e = cp[idx]
+        if e and e[0] == 4 and e[1][1:5] == f310_bytes:
+            c_310 = idx
+            break
+    assert all(x is not None for x in (f_potion, f_floor, f_scale, c_310)), "Missing TopPanel floorX CP entries"
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_floor, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "computeFloorX", "(F)F")
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == "setPlayerName" and m_desc == "()V":
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = bytes(adata[8:8 + code_len])
+                if c_310 <= 255:
+                    pat = struct.pack(">BHBBBHBBBH", 0xB2, f_potion, 0x12, c_310, 0xB2, f_scale, 0x6A, 0x62, 0xB3, f_floor)
+                    repl_mid = struct.pack(">BHBBBB", 0xB8, m_floor, 0, 0, 0, 0)
+                    mid_len = 7
+                else:
+                    pat = struct.pack(">BHBHBHBBBH", 0xB2, f_potion, 0x13, c_310, 0xB2, f_scale, 0x6A, 0x62, 0xB3, f_floor)
+                    repl_mid = struct.pack(">BHBBBBB", 0xB8, m_floor, 0, 0, 0, 0, 0)
+                    mid_len = 8
+                idx = code.find(pat)
+                assert idx != -1, "Could not find `floorX = potionX + 310.0F * Settings.scale` in TopPanel.setPlayerName"
+                adata[8 + idx + 3:8 + idx + 3 + mid_len] = repl_mid
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, "Failed to patch TopPanel.setPlayerName()V"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
 def main():
     args = sys.argv[1:]
     restore = False
@@ -890,6 +957,7 @@ def main():
             (CAMPFIRE_SLEEP_CLASS, patch_campfire_effect_class),
             (CAMPFIRE_SMITH_CLASS, patch_campfire_smith_effect_class),
             (TIP_TRACKER_CLASS, patch_tip_tracker_class),
+            (TOP_PANEL_CLASS, patch_top_panel_class),
         ]
         for cname, fn in specific:
             res = fn(zin.read(cname))

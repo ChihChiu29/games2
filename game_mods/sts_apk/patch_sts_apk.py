@@ -54,6 +54,10 @@ MULT_INSNS = {
 POTION_OFF = 0x271F230
 POTION_ORIG = bytes.fromhex("77008052")  # mov w23, #3
 
+# TopPanel::setPlayerName() floorX offset from potionX (310.0f -> 446.0f for 5+2=7 potions with Potion Belt)
+TOP_PANEL_FLOOR_X_VA = 0x02BA5068
+TOP_PANEL_FLOOR_X_ORIG = bytes.fromhex("6873a852")  # mov w8, #0x439b0000 (310.0f)
+
 DRAW_OFF = 0x2720088
 DRAW_ORIG = bytes.fromhex("883a40b9")  # ldr w8, [x20, #0x38]
 
@@ -891,9 +895,16 @@ def main():
     assert bytes(so[GOLD_OFF : GOLD_OFF + 4]) == GOLD_ORIG
     so[GOLD_OFF : GOLD_OFF + 4] = MULT_INSNS[args.mult]
 
-    # 2. Starting potion slots
+    # 2. Starting potion slots + TopPanel.floorX shift so 7 potions (5 + Potion Belt) don't overlap stair/floor UI
     assert bytes(so[POTION_OFF : POTION_OFF + 4]) == POTION_ORIG
     so[POTION_OFF : POTION_OFF + 4] = encode_movz_w(23, args.potions)
+    if args.potions > 3:
+        floor_off = float(min(510, 310 + (args.potions - 3) * 68))
+        fbits = struct.unpack("<I", struct.pack("<f", floor_off))[0]
+        assert (fbits & 0xFFFF) == 0, f"floor_off {floor_off} ({fbits:#x}) needs lower 16 bits == 0"
+        fo_fx = TOP_PANEL_FLOOR_X_VA + VA_TO_FOFF
+        assert bytes(so[fo_fx : fo_fx + 4]) == TOP_PANEL_FLOOR_X_ORIG
+        so[fo_fx : fo_fx + 4] = struct.pack("<I", 0x52A00000 | ((fbits >> 16) << 5) | 8)
 
     # 3. Cards drawn per turn
     assert bytes(so[DRAW_OFF : DRAW_OFF + 4]) == DRAW_ORIG
@@ -1035,6 +1046,7 @@ def main():
     checks = [
         ("AbstractPlayer::gainGold",        GOLD_OFF - VA_TO_FOFF,   4),
         ("AbstractPlayer::<init> potions",  POTION_OFF - VA_TO_FOFF, 4),
+        ("TopPanel::setPlayerName floorX",  TOP_PANEL_FLOOR_X_VA,    4),
         ("AbstractPlayer::initClass draw",  DRAW_OFF - VA_TO_FOFF,   4),
         ("ShopScreen::init potions/clamp",  SHOP_INIT_POT_VA,        4),
         ("ShopScreen::init SOLD OUT tail",  SHOP_INIT_TAIL_VA,       4),

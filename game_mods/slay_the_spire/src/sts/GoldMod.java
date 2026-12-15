@@ -34,7 +34,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class GoldMod {
-    public static final String MOD_VERSION = "1.8";
+    public static final String MOD_VERSION = "1.9";
     private static volatile double multiplier = 5.0;
     private static volatile int startingPotionSlots = 5;
     private static volatile int cardsPerTurn = 6;
@@ -217,6 +217,13 @@ public final class GoldMod {
             }
             p.adjustPotionPositions();
         }
+    }
+
+    public static float computeFloorX(float potionX) {
+        if (!initialized) init();
+        int extra = Math.max(0, startingPotionSlots - 3);
+        float off = Math.min(510.0f, 310.0f + extra * 68.0f);
+        return potionX + off * Settings.scale;
     }
 
     private static boolean hasRemovablePurgeableCards() {

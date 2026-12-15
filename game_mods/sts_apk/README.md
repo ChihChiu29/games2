@@ -1,6 +1,6 @@
 # Slay the Spire (Android APK v2.6.1) Mod
 
-Version is tracked in `VERSION` (currently `1.9`).
+Version is tracked in `VERSION` (currently `1.10`).
 
 ## Changelog
 - **1.1:** 3x Gold (`AbstractPlayer::gainGold` @ `0x27248D0`).
@@ -23,9 +23,10 @@ Version is tracked in `VERSION` (currently `1.9`).
   - **`Dream Catcher` deferred campfire reopen & bidirectional `SmithOption` refresh:** Defers `CampfireUI::reopen()` while `Dream Catcher`'s `CardRewardScreen` is open (`AbstractDungeon::isScreenUp` @ `0x03E891C8`) and re-evaluates `SmithOption` bidirectionally (`false <-> true`, checking `ModHelper::isModEnabled("Midas")` and `AbstractRelic::canUseCampfireOption` for `Fusion Hammer`, plus `O(1)` `masterDeck._size` tracking for `FastCardObtainEffect`) so drafting an upgradable card when entering a campfire with 0 upgradable cards immediately enables `SmithOption` on Uses #2/#3.
   - **Preserved campfire crackling audio on Rest #1/#2:** Hooked `CampfireSleepEffect::$Ctor` (`0x02BCCEDC` → `helper_sleep_cut_fire`) so `RestRoom::cutFireSound()` only runs on the final campfire use (`uses_left <= 1`), matching Smith #1/#2.
   - **Tutorial suppression persists across `Settings -> Reset Tutorials`:** Hooked `TipTracker::reset()` epilogue (`0x02894364`) to tail-call `TipTracker::refresh()` (`0x02892950`).
+- **1.10:** Shifted `TopPanel.floorX` offset (`0x02BA5068`: `310.0f` → `446.0f`, `+136px`) so 7 potion slots (5 starting + 2 from Potion Belt) no longer overlap the floor/stair icon, ascension indicator, or daily mods.
 
 ## Built APK
-- `release/SlayTheSpire_v2.6.1_mod1.9.apk` (5x Gold, 5 starting potion slots, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled; 4KB/16KB-aligned & APK v1/v2/v3 signed)
+- `release/SlayTheSpire_v2.6.1_mod1.10.apk` (5x Gold, 5 starting potion slots with shifted `floorX` for 7-potion Potion Belt layout, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled; 4KB/16KB-aligned & APK v1/v2/v3 signed)
 
 ## Rebuild with Custom Values
 ```bash
@@ -33,4 +34,4 @@ Version is tracked in `VERSION` (currently `1.9`).
 ```
 
 ## Installing on Android
-Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.9.apk`.
+Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.10.apk`.

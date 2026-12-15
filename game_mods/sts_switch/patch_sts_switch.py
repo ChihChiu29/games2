@@ -46,6 +46,9 @@ MULT_INSNS = {
 POTION_OFF = 0x00822DA0
 POTION_ORIG = bytes.fromhex("77008052")  # mov w23, #3
 
+TOP_PANEL_FLOOR_X_OFF = 0x00C74CC4
+TOP_PANEL_FLOOR_X_ORIG = bytes.fromhex("6873a852")  # mov w8, #0x439b0000 (310.0f)
+
 DRAW_OFF = 0x00824DA8
 DRAW_ORIG = bytes.fromhex("883a40b9")  # ldr w8, [x20, #0x38]
 
@@ -806,8 +809,13 @@ def patch_main_nso(
     # 1. Gold multiplier
     hook_insn(GOLD_OFF, GOLD_ORIG, MULT_INSNS[mult])
 
-    # 2. Starting potion slots
+    # 2. Starting potion slots + TopPanel floorX shift so 7 potion slots (+Potion Belt) never overlap the floor/stair icon
     hook_insn(POTION_OFF, POTION_ORIG, encode_movz_w(23, potions))
+    if potions > 3:
+        floor_off = float(min(510, 310 + (potions - 3) * 68))
+        fbits = struct.unpack("<I", struct.pack("<f", floor_off))[0]
+        assert (fbits & 0xFFFF) == 0, f"Floor offset {floor_off} does not fit in single MOVZ LSL #16"
+        hook_insn(TOP_PANEL_FLOOR_X_OFF, TOP_PANEL_FLOOR_X_ORIG, struct.pack("<I", 0x52A00000 | ((fbits >> 16) << 5) | 8))
 
     # 3. Cards drawn per turn
     hook_insn(DRAW_OFF, DRAW_ORIG, encode_movz_w(8, draw))
@@ -1251,6 +1259,11 @@ def verify_super_xci(
                         ("AbstractPlayer::<init> potions", POTION_OFF),
                         ("AbstractPlayer::initializeClass draw", DRAW_OFF),
                     ]
+                    if potions > 3:
+                        floor_off = float(min(510, 310 + (potions - 3) * 68))
+                        fbits = struct.unpack("<I", struct.pack("<f", floor_off))[0]
+                        assert text_u[TOP_PANEL_FLOOR_X_OFF : TOP_PANEL_FLOOR_X_OFF + 4] == struct.pack("<I", 0x52A00000 | ((fbits >> 16) << 5) | 8)
+                        hook_checks.append(("TopPanel::setPlayerName floorX", TOP_PANEL_FLOOR_X_OFF))
                     if unlimited_flat_purge:
                         hook_checks += [
                             ("ShopScreen::init potions/clamp", SHOP_INIT_POT_OFF),

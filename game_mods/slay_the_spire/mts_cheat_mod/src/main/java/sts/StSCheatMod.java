@@ -13,6 +13,7 @@ import com.evacipated.cardcrawl.modthespire.lib.SpireReturn;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
+import com.megacrit.cardcrawl.ui.panels.TopPanel;
 
 @SpireInitializer
 public class StSCheatMod {
@@ -33,6 +34,14 @@ public class StSCheatMod {
         @SpirePostfixPatch
         public static void Postfix(AbstractPlayer __instance) {
             GoldMod.onInitPlayer(__instance);
+        }
+    }
+
+    @SpirePatch(clz = TopPanel.class, method = "setPlayerName")
+    public static class TopPanelFloorXPatch {
+        @SpirePostfixPatch
+        public static void Postfix(TopPanel __instance) {
+            GoldMod.onTopPanelSetPlayerName(__instance);
         }
     }
 

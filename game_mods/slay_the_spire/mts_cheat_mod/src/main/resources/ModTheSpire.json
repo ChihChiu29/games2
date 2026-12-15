@@ -3,7 +3,7 @@
   "name": "StS Cheat Mod",
   "author_list": ["games2"],
   "description": "Configurable gold multiplier, starting potion slots, and cards drawn per turn (via sts_cheat.ini), plus resizable window support.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "sts_version": "12-18-2022",
   "mts_version": "3.30.0",
   "dependencies": ["basemod"]

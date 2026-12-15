@@ -1,8 +1,8 @@
 # Slay the Spire (PC / `desktop-1.0.jar`) Configurable Mod
 
 Two separate version sequences:
-- **Standalone JAR (`VERSION`, currently `1.8`):** direct patch of `desktop-1.0.jar` (`release/desktop-1.8.jar`, `release/StSv234p1.8.zip`).
-- **ModTheSpire Mod (`mts_cheat_mod/VERSION`, currently `1.7`):** `@SpirePatch` mod JAR + MTS packs (`release/StSCheatMod-1.7.jar`, `release/StSv234p1.7_MTS.zip`, `release/StS_MTS_mods_only_v1.7.zip`, `release/StS_Android_Amethyst_v1.7.zip`).
+- **Standalone Portable Zip (`VERSION`, currently `1.9`):** direct patch of `desktop-1.0.jar` packed into `release/StSv234p1.9.zip` (no loose `.jar` in `release/`).
+- **ModTheSpire Mod (`mts_cheat_mod/VERSION`, currently `1.8`):** `@SpirePatch` mod packed into MTS zips (`release/StSv234p1.8_MTS.zip`, `release/StS_MTS_mods_only_v1.8.zip`, `release/StS_Android_Amethyst_v1.8.zip`).
 
 ## Standalone JAR Changelog (`VERSION`)
 - **1.1:** Configurable `gold_multiplier` (`AbstractPlayer.gainGold`) + resizable window (`CardCrawlGame`, `DesktopLauncher`, `InputHelper`).
@@ -25,11 +25,14 @@ Two separate version sequences:
   - **`Dream Catcher` deferred campfire reopen & bidirectional `SmithOption` refresh:** Defers `CampfireUI.reopen()` while `Dream Catcher`'s `CardRewardScreen` is open (preventing `PeekButton` overlap) and re-evaluates `SmithOption` bidirectionally (`false <-> true`, respecting `Fusion Hammer` / `Midas`) once the reward card is picked.
   - **Campfire Rest #1/#2 fire audio, `Reset Tutorials`, INI parser & overflow hardening, and `StSv234p1.8.zip` polish:** Kept campfire crackling audio alive across Rest #1/#2 (`CampfireSleepEffect.<init>`), hooked `TipTracker.reset()` so `Reset Tutorials` keeps FTUE popups suppressed, added per-line `try/catch` + inline `#`/`;` comment stripping in `GoldMod.init()`, clamped cumulative `player.gold` / `CardCrawlGame.goldGained` against `Integer.MAX_VALUE`, and updated `start.bat` (`cd /d "%~dp0"`, `-Xmx1G -Dsun.java2d.dpiaware=true`) and `config.json` in `StSv234p1.8.zip`.
 
+- **1.9:** Fixed top-bar UI overlap when holding **7 potion slots** (5 starting + 2 from Potion Belt): patched `TopPanel.setPlayerName()` (`GoldMod.computeFloorX`) to shift `TopPanel.floorX` right dynamically based on `starting_potion_slots` (`310.0f` → `446.0f` at 5 slots, capped at `510.0f`), moving the stair/floor icon, floor counter, ascension indicator, and daily mods cleanly right of all potion slots.
+
 ## ModTheSpire Mod Changelog (`mts_cheat_mod/VERSION`)
 - **1.4:** Added standalone ModTheSpire cheat mod (`mts_cheat_mod/` → `StSCheatMod.jar`) implementing all `sts_cheat.ini` + resizable window features via `@SpirePatch` so they work cleanly alongside character/expansion mods on clean `desktop-1.0.jar`.
 - **1.5:** Made `StSCheatMod.jar` Android-safe (guarded `onResize`/`fixMouse` to Desktop-only and made `LwjglApplicationConfiguration` patch `optional = true` via reflection so it runs cleanly on **Slay the Amethyst** for Android). Packaged Android, full Windows, and mods-only zips.
 - **1.6:** Fixed desktop free window resizing in `StSCheatMod.jar` by patching `DesktopLauncher.loadSettings` (`@SpirePostfixPatch`, `optional = true`) instead of `LwjglApplicationConfiguration.<init>`, which `DesktopLauncher.main` was overwriting with `config.resizable = false`.
 - **1.7:** Fixed invisible loot items on resized desktop windows by patching `ScissorStack.calculateScissors` to project against `CardCrawlGame.viewport`'s fitted screen bounds (`screenX, screenY, screenWidth, screenHeight`) instead of full window dimensions. Repackaged `release/StSCheatMod-1.7.jar`, `release/StSv234p1.7_MTS.zip`, `release/StS_MTS_mods_only_v1.7.zip`, and `release/StS_Android_Amethyst_v1.7.zip`.
+- **1.8:** Fixed top-bar UI overlap when holding **7 potion slots** (`TopPanel.setPlayerName` `@SpirePostfixPatch` → `GoldMod.onTopPanelSetPlayerName`), shifting `floorX`, `dailyModX`, `ascensionHb`, and `modHbs` right dynamically based on `starting_potion_slots`. Repackaged `release/StSCheatMod-1.8.jar`, `release/StSv234p1.8_MTS.zip`, `release/StS_MTS_mods_only_v1.8.zip`, and `release/StS_Android_Amethyst_v1.8.zip`.
 
 ## Settings (`sts_cheat.ini`)
 - **`gold_multiplier = 5.0`** — multiplies all positive gold gains (Ectoplasm & negative amounts still behave normally).
@@ -40,10 +43,10 @@ Two separate version sequences:
 - **`disable_tutorial = true`** — disables all 11 FTUE tutorial popups (vanilla = false).
 
 ## Installation & Usage
-1. Extract `release/StSv234p1.8.zip` and run `start.bat` (or copy `release/desktop-1.8.jar` into your Slay the Spire folder, rename it to **`desktop-1.0.jar`**, and copy `release/sts_cheat.ini` next to it).
+1. Extract `release/StSv234p1.9.zip` and run `start.bat`.
    *(Or run `python patch_sts_jar.py "C:\path\to\desktop-1.0.jar"` to patch your existing jar in-place with an automatic `.bak` backup.)*
 2. Edit `sts_cheat.ini` anytime before launching—no need to re-patch!
-3. Check `sts_cheat.log` in the game folder to confirm `[StS Mod v1.8]` loaded your settings.
+3. Check `sts_cheat.log` in the game folder to confirm `[StS Mod v1.9]` loaded your settings.
 
 ## Building
 Update `VERSION` and run:

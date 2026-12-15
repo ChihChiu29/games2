@@ -1,6 +1,6 @@
 # Slay the Spire (Nintendo Switch) Mod & SuperXCI Builder
 
-Version is tracked in `VERSION` (currently `1.6`).
+Version is tracked in `VERSION` (currently `1.7`).
 
 Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288) into a single standalone trimmed **SuperXCI**.
 
@@ -24,9 +24,10 @@ Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288
   - **Tutorial suppression persists across `Settings -> Reset Tutorials`:** Hooked `TipTracker::reset()` epilogue (`0x0098B0E4`) to tail-call `TipTracker::refresh()` (`0x00989A20`).
   - **NSO0 `module_name_size` (`+0x2C`) zeroed:** Zeroed both `module_name_offset` (`+0x1C`) and `module_name_size` (`+0x2C`) in the rebuilt Update `main` NSO0 header.
 
+- **1.7:** Fixed top-bar UI overlap when holding **7 potion slots** (5 starting + 2 from Potion Belt): shifted `TopPanel.floorX` offset in `TopPanel::setPlayerName` (`0x00C74CC4`) from `310.0f` to `446.0f` (`mov w8, #0x43df0000`, dynamically scaled for custom `--potions > 3`), moving the stair/floor icon, floor counter, ascension indicator, and daily mods cleanly to the right of all 7 potion slots.
+
 ## Output
-- `release/SlayTheSpire_Switch_v524288_mod1.6.xci`
-- Portable Eden pack: `EdenStS1.6.zip` (`EdenStS/game/SlayTheSpire_Switch_v524288_mod1.6.xci`)
+- `release/EdenStS1.7.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.7.xci`)
 
 ## Rebuild with Custom Values
 ```bash

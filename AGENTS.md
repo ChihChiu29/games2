@@ -32,6 +32,11 @@ Never report a build as "done" without verifying the actual generated artifact:
 - **Nintendo Switch `.nsp` / `.xci` mods:** Read back the final `.nsp`/`.xci`, verify `.cnmt.nca` and all content NCA SHA-256 hashes & sizes, verify ExeFS `section_hashes[0]` / `MasterHash` / block hashes, verify NSO0 section SHA-256 hashes, and disassemble patched ARM64 sites from the extracted `main` NSO.
 - **Windows `.dll` / Console `eboot.bin` mods:** Verify exported symbols / ELF headers / patched machine code in the final output.
 
+### Self Testing (Independent Subagent Loop)
+- **Author self-checks do not count:** Testing performed by the agent that wrote the code does not satisfy self testing.
+- **Always use an independent subagent:** Launch an independent subagent (fresh conversation context) to playtest/verify the actual built artifact (including running it in the real emulator such as `/home/chih/Games/DOSBoxPure` under `xvfb-run` when applicable, inspecting screenshots, exercising controls/edge cases, and auditing for bugs).
+- **Fix-and-retest loop:** For every issue the independent subagent finds, fix it, bump `VERSION`, rebuild, and invoke an independent subagent again—repeating in a loop until an independent subagent completes a full pass with **no issues found**.
+
 ### Binary-Patching Rigor (No Guessing)
 - **Resolve every unknown symbol/callee first:** Never guess what a PLT import or internal function does from context—resolve PLT imports from `.dynamic`/`.dynsym`/`.rela.plt` and disassemble internal callees to `ret` before branching around or into them.
 - **Audit stateful side effects when skipping/redirecting engine code:** Before skipping or short-circuiting any engine function, audit every state mutation it performs (draw-queue counters, double-buffer `EOR #1` toggles, refcounts, locks, pointers) and verify whether callers/siblings outside the skipped block depend on them.

@@ -125,6 +125,7 @@ static void grant_xp(Game *g, int amount)
         g->level++;
         g->xp_next = 18 + g->level * 15;
         jutsu_build_draft(g);
+        g->levelup_lock_t = 0.25f;
         g->state = STATE_LEVELUP;
     }
 }
@@ -367,11 +368,17 @@ static void activate_jutsu(Game *g, OwnedJutsu *j)
         if (j->stacks < j->max_stacks) j->stacks++;
         int s = j->stacks;
         if (j->kind == JUTSU_RASENGAN) {
+            /* Aim first orb at nearest enemy, distribute additional orbs evenly around 360 deg */
+            float base_ang = 0.0f;
+            int nt = find_nearest_enemy(g, g->px, g->py, 40.0f);
+            if (nt >= 0) {
+                base_ang = atan2f(g->enemies[nt].y - g->py, g->enemies[nt].x - g->px);
+            }
             int k;
             for (k = 0; k < s; k++) {
-                float ang = (6.283185f * (float)k) / (float)s;
+                float ang = base_ang + (6.283185f * (float)k) / (float)s;
                 spawn_proj(g, g->px, g->py, cosf(ang) * 14.0f, sinf(ang) * 11.0f,
-                           j->damage * (1.0f + 0.25f * (float)s), 1.2f, 4,
+                           j->damage * (1.0f + 0.25f * (float)s), 1.4f, 4,
                            ELEM_WIND, 'o', COL_LIGHT_CYAN);
             }
             spawn_float(g, g->px, g->py - 1.5f, "RASENGAN!", COL_LIGHT_CYAN);
@@ -451,7 +458,20 @@ static void activate_jutsu(Game *g, OwnedJutsu *j)
         g->screen_flash_t = 0.18f;
         g->screen_flash_col = COL_LIGHT_BLUE;
         spawn_burst(g, g->px, g->py, 14.0f, '~', COL_LIGHT_BLUE, 28);
-        aoe_damage(g, g->px, g->py, j->range, j->damage, ELEM_WATER, true, -1);
+        int i;
+        for (i = 0; i < MAX_ENEMIES; i++) {
+            if (!g->enemies[i].active) continue;
+            float dx = g->enemies[i].x - g->px;
+            float dy = g->enemies[i].y - g->py;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < j->range) {
+                if (d < 0.1f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+                g->enemies[i].x += (dx / d) * 6.0f;
+                g->enemies[i].y += (dy / d) * 5.0f;
+                clamp_to_arena(&g->enemies[i].x, &g->enemies[i].y);
+                damage_enemy(g, i, j->damage, ELEM_WATER, true);
+            }
+        }
         spawn_float(g, g->px, g->py - 2.0f, "GREAT VORTEX!", COL_LIGHT_BLUE);
     } else if (j->kind == JUTSU_TSUKUYOMI) {
         g->screen_flash_t = 0.25f;
@@ -459,10 +479,37 @@ static void activate_jutsu(Game *g, OwnedJutsu *j)
         int i;
         for (i = 0; i < MAX_ENEMIES; i++) {
             if (!g->enemies[i].active) continue;
-            g->enemies[i].ice_t = 4.5f;
+            g->enemies[i].ice_t = 5.0f;
             damage_enemy(g, i, j->damage, ELEM_ICE, false);
         }
         spawn_float(g, g->px, g->py - 2.0f, "TSUKUYOMI!!", COL_LIGHT_RED);
+    } else if (j->kind == JUTSU_SUSANOO) {
+        g->screen_flash_t = 0.30f;
+        g->screen_flash_col = COL_LIGHT_RED;
+        int i;
+        for (i = 0; i < MAX_ENEMIES; i++) {
+            if (!g->enemies[i].active) continue;
+            float dx = g->enemies[i].x - g->px;
+            float dy = g->enemies[i].y - g->py;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.1f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+            g->enemies[i].x += (dx / d) * 14.0f;
+            g->enemies[i].y += (dy / d) * 12.0f;
+            clamp_to_arena(&g->enemies[i].x, &g->enemies[i].y);
+            damage_enemy(g, i, j->damage, ELEM_FIRE, true);
+        }
+        /* Grant +2 Crow Shield charges as Yata Mirror protection */
+        for (i = 0; i < g->owned_count; i++) {
+            if (g->owned[i].kind == JUTSU_ITACHI_CROW) {
+                g->owned[i].charges += 2;
+                if (g->owned[i].charges > g->owned[i].max_charges) {
+                    g->owned[i].charges = g->owned[i].max_charges;
+                }
+                break;
+            }
+        }
+        spawn_burst(g, g->px, g->py, 15.0f, '#', COL_LIGHT_RED, 34);
+        spawn_float(g, g->px, g->py - 2.0f, "SUSANOO PURGE!!", COL_LIGHT_RED);
     }
 }
 
@@ -499,34 +546,52 @@ static void update_owned_jutsus(Game *g, float dt)
                 j->charges--;
                 j->fire_timer = 0.50f;
             } else if (j->kind == JUTSU_SHADOW_CLONE) {
-                spawn_ally(g, g->px + (game_randf(g) - 0.5f) * 4.0f,
-                           g->py + (game_randf(g) - 0.5f) * 4.0f, false, 10.0f + (float)j->level * 2.0f);
+                /* Spawn clone on a defensive perimeter ring around center */
+                float ang = game_randf(g) * 6.283185f;
+                spawn_ally(g, g->px + cosf(ang) * 7.5f,
+                           g->py + sinf(ang) * 6.0f, false, 11.0f + (float)j->level * 2.0f);
                 j->charges--;
-                j->fire_timer = 1.2f;
+                j->fire_timer = 1.1f;
             } else if (j->kind == JUTSU_FLYING_RAIJIN) {
-                int t = find_nearest_enemy(g, g->px, g->py, 28.0f);
+                /* Flash-slash a remote enemy cluster without leaving center */
+                int t = find_nearest_enemy(g, g->px, g->py, 36.0f);
                 if (t >= 0) {
                     float tx = g->enemies[t].x, ty = g->enemies[t].y;
-                    spawn_fx(g, g->px, g->py, '+', COL_YELLOW, 0.4f);
-                    g->px = tx;
-                    g->py = ty;
-                    clamp_to_arena(&g->px, &g->py);
-                    g->invuln_t = 0.65f;
-                    spawn_burst(g, tx, ty, 4.0f, 'z', COL_YELLOW, 12);
-                    aoe_damage(g, tx, ty, 5.0f, j->damage, ELEM_LIGHTNING, true, -1);
+                    spawn_fx(g, tx, ty, '+', COL_YELLOW, 0.5f);
+                    spawn_burst(g, tx, ty, 4.5f, 'z', COL_YELLOW, 12);
+                    aoe_damage(g, tx, ty, 6.0f, j->damage, ELEM_LIGHTNING, true, -1);
                     j->charges--;
-                    j->fire_timer = 0.9f;
+                    j->fire_timer = 0.75f;
                 }
             } else if (j->kind == JUTSU_EXPLOSIVE_TAG) {
+                /* Hurl explosive paper bomb outward toward incoming enemies */
+                int t = find_nearest_enemy(g, g->px, g->py, 36.0f);
+                float bx, by;
+                if (t >= 0) {
+                    float dx = g->enemies[t].x - g->px;
+                    float dy = g->enemies[t].y - g->py;
+                    float d = sqrtf(dx * dx + dy * dy);
+                    float place = d * 0.65f;
+                    if (place < 4.5f) place = 4.5f;
+                    if (place > 14.0f) place = 14.0f;
+                    if (d < 0.1f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+                    bx = g->px + (dx / d) * place;
+                    by = g->py + (dy / d) * place;
+                } else {
+                    float ang = game_randf(g) * 6.283185f;
+                    bx = g->px + cosf(ang) * 8.0f;
+                    by = g->py + sinf(ang) * 6.5f;
+                }
+                clamp_to_arena(&bx, &by);
                 int p;
                 for (p = 0; p < MAX_PROJECTILES; p++) {
                     if (!g->projs[p].active) {
                         memset(&g->projs[p], 0, sizeof(g->projs[p]));
                         g->projs[p].active = true;
-                        g->projs[p].x = g->px;
-                        g->projs[p].y = g->py;
+                        g->projs[p].x = bx;
+                        g->projs[p].y = by;
                         g->projs[p].dmg = j->damage;
-                        g->projs[p].life = 12.0f;
+                        g->projs[p].life = 14.0f;
                         g->projs[p].elem = ELEM_FIRE;
                         g->projs[p].glyph = 'x';
                         g->projs[p].color = COL_LIGHT_RED;
@@ -535,27 +600,40 @@ static void update_owned_jutsus(Game *g, float dt)
                     }
                 }
                 j->charges--;
-                j->fire_timer = 0.85f;
+                j->fire_timer = 0.75f;
             }
         }
 
         /* Active Overdrive subweapons */
         if (j->arch == ARCH_OVERDRIVE && j->buff_timer > 0.0f && j->fire_timer <= 0.0f) {
             if (j->kind == JUTSU_CHIDORI_STREAM) {
-                spawn_burst(g, g->px, g->py, j->range * 0.65f, 'z', COL_YELLOW, 8);
+                spawn_burst(g, g->px, g->py, j->range * 0.7f, 'z', COL_YELLOW, 10);
                 aoe_damage(g, g->px, g->py, j->range, j->damage, ELEM_LIGHTNING, true, -1);
-                j->fire_timer = 0.55f;
+                j->fire_timer = 0.50f;
             } else if (j->kind == JUTSU_PHOENIX_FLOWER) {
                 float ang = game_randf(g) * 6.283185f;
                 spawn_proj(g, g->px, g->py, cosf(ang) * 20.0f, sinf(ang) * 16.0f,
-                           j->damage, 0.95f, 1, ELEM_FIRE, '*', COL_LIGHT_RED);
-                j->fire_timer = 0.16f;
+                           j->damage, 1.1f, 1, ELEM_FIRE, '*', COL_LIGHT_RED);
+                j->fire_timer = 0.14f;
             } else if (j->kind == JUTSU_CHAKRA_PULSE) {
-                g->hp += 1.5f;
+                g->hp += 2.0f;
                 if (g->hp > g->max_hp) g->hp = g->max_hp;
-                spawn_burst(g, g->px, g->py, 4.0f, '+', COL_LIGHT_GREEN, 6);
-                aoe_damage(g, g->px, g->py, 6.0f, j->damage, ELEM_PHYSICAL, true, -1);
-                j->fire_timer = 0.9f;
+                spawn_burst(g, g->px, g->py, 6.0f, '+', COL_LIGHT_GREEN, 8);
+                int k;
+                for (k = 0; k < MAX_ENEMIES; k++) {
+                    if (!g->enemies[k].active) continue;
+                    float dx = g->enemies[k].x - g->px;
+                    float dy = g->enemies[k].y - g->py;
+                    float d = sqrtf(dx * dx + dy * dy);
+                    if (d < j->range) {
+                        if (d < 0.1f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+                        g->enemies[k].x += (dx / d) * 5.0f;
+                        g->enemies[k].y += (dy / d) * 4.0f;
+                        clamp_to_arena(&g->enemies[k].x, &g->enemies[k].y);
+                        damage_enemy(g, k, j->damage, ELEM_PHYSICAL, true);
+                    }
+                }
+                j->fire_timer = 0.85f;
             }
         }
     }
@@ -629,7 +707,7 @@ static void spawn_enemy(Game *g)
                 e->glyph = 'J';
                 e->color = COL_LIGHT_MAGENTA;
                 e->max_hp = 65.0f * scale;
-                e->speed = 3.3f * spd_scale;
+                e->speed = 2.6f * spd_scale;
                 e->contact_dmg = 14.0f;
                 e->xp_value = 18;
                 e->is_boss = true;
@@ -638,7 +716,7 @@ static void spawn_enemy(Game *g)
                 e->glyph = 's';
                 e->color = COL_YELLOW;
                 e->max_hp = 18.0f * scale;
-                e->speed = 4.0f * spd_scale;
+                e->speed = 3.2f * spd_scale;
                 e->contact_dmg = 7.0f;
                 e->xp_value = 6;
             } else if (roll < 60) {
@@ -646,7 +724,7 @@ static void spawn_enemy(Game *g)
                 e->glyph = 'p';
                 e->color = COL_BROWN;
                 e->max_hp = 38.0f * scale;
-                e->speed = 2.3f * spd_scale;
+                e->speed = 1.9f * spd_scale;
                 e->contact_dmg = 11.0f;
                 e->xp_value = 9;
             } else {
@@ -654,7 +732,7 @@ static void spawn_enemy(Game *g)
                 e->glyph = 'g';
                 e->color = COL_LIGHT_GRAY;
                 e->max_hp = 22.0f * scale;
-                e->speed = 2.9f * spd_scale;
+                e->speed = 2.4f * spd_scale;
                 e->contact_dmg = 8.0f;
                 e->xp_value = 5;
             }
@@ -762,6 +840,12 @@ void game_update(Game *g, float dt)
     }
 
     if (g->state == STATE_LEVELUP) {
+        if (g->levelup_lock_t > 0.0f) {
+            g->levelup_lock_t -= dt;
+            /* Drain accidental buffered keys during brief grace period */
+            while (platform_pop_key() != KEY_NONE) {}
+            return;
+        }
         while ((k = platform_pop_key()) != KEY_NONE) {
             if (k >= '1' && k <= '3') {
                 int idx = k - '1';
@@ -804,6 +888,11 @@ void game_update(Game *g, float dt)
             }
         } else if (k == KEY_ENTER) {
             submit_active_buffer(g);
+            if (g->state != STATE_PLAYING) return;
+        } else if (k == KEY_UP) {
+            if (g->sidebar_scroll > 0) g->sidebar_scroll--;
+        } else if (k == KEY_DOWN) {
+            if (g->sidebar_scroll + 1 < g->owned_count) g->sidebar_scroll++;
         } else if (k == KEY_BACKSPACE) {
             int len = g->buffer_len[g->active_buffer];
             if (len > 0) {
@@ -818,7 +907,7 @@ void game_update(Game *g, float dt)
             if (k == ' ' && (len == 0 || g->buffers[g->active_buffer][len - 1] == ' ')) {
                 continue;
             }
-            if (len < MAX_BUFFER_LEN - 1) {
+            if (len < MAX_BUFFER_LEN - 4) {
                 g->buffers[g->active_buffer][len] = (char)k;
                 g->buffers[g->active_buffer][len + 1] = '\0';
                 g->buffer_len[g->active_buffer] = len + 1;
@@ -826,68 +915,31 @@ void game_update(Game *g, float dt)
         }
     }
 
-    /* 2. Mouse click-to-move / hold-to-steer (or click buffer tabs on row 47) */
-    if (m.left_clicked || m.left_down) {
-        if (m.x >= ARENA_X && m.x < ARENA_X + ARENA_W &&
-            m.y >= ARENA_Y && m.y < ARENA_Y + ARENA_H) {
-            g->has_move_target = true;
-            g->target_x = (float)(m.x - ARENA_X);
-            g->target_y = (float)(m.y - ARENA_Y);
-        } else if (m.left_clicked && m.y == TYPING_Y + 1 && m.x >= 10 && m.x < 60) {
-            int slot = (m.x - 10) / 5;
-            if (slot >= 0 && slot < g->unlocked_buffers) {
-                g->active_buffer = slot;
-            }
+    /* 2. Optional mouse click on buffer tabs (row 47) */
+    if (m.left_clicked && m.y == TYPING_Y + 1 && m.x >= 10 && m.x < 60) {
+        int slot = (m.x - 10) / 5;
+        if (slot >= 0 && slot < g->unlocked_buffers) {
+            g->active_buffer = slot;
         }
     }
 
-    /* 3. Movement: Arrow keys override click-to-move */
-    float mx = 0.0f, my = 0.0f;
-    if (platform_arrow_up())    my -= 1.0f;
-    if (platform_arrow_down())  my += 1.0f;
-    if (platform_arrow_left())  mx -= 1.0f;
-    if (platform_arrow_right()) mx += 1.0f;
-
-    float spd = g->move_speed * (has_eight_gates(g) ? 1.55f : 1.0f);
-
-    if (mx != 0.0f || my != 0.0f) {
-        g->has_move_target = false;
-        float len = sqrtf(mx * mx + my * my);
-        mx /= len; my /= len;
-        g->px += mx * spd * dt;
-        g->py += my * spd * 0.85f * dt;
-        g->face_x = mx;
-        g->face_y = my;
-    } else if (g->has_move_target) {
-        float dx = g->target_x - g->px;
-        float dy = g->target_y - g->py;
-        float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.6f) {
-            g->has_move_target = false;
-        } else {
-            dx /= d; dy /= d;
-            g->px += dx * spd * dt;
-            g->py += dy * spd * 0.85f * dt;
-            g->face_x = dx;
-            g->face_y = dy;
-        }
-    }
-
-    if (g->px < 1.0f) g->px = 1.0f;
-    if (g->px > (float)(ARENA_W - 2)) g->px = (float)(ARENA_W - 2);
-    if (g->py < 1.0f) g->py = 1.0f;
-    if (g->py > (float)(ARENA_H - 2)) g->py = (float)(ARENA_H - 2);
+    /* 3. Player (@) stays anchored at the center of the arena */
+    g->px = (float)ARENA_W * 0.5f;
+    g->py = (float)ARENA_H * 0.5f;
+    g->has_move_target = false;
 
     /* 4. Auto-attacking Main Weapon: Itachi's Shuriken Mastery */
-    g->shuriken_timer -= dt * (has_eight_gates(g) ? 2.0f : 1.0f);
+    bool gates = has_eight_gates(g);
+    g->shuriken_timer -= dt * (gates ? 3.0f : 1.0f);
     if (g->shuriken_timer <= 0.0f) {
         int s;
+        float sdmg = g->shuriken_dmg * (gates ? 1.5f : 1.0f);
         for (s = 0; s < g->shuriken_count; s++) {
             float spread = ((float)s - 0.5f * (float)(g->shuriken_count - 1)) * 0.18f;
-            fire_directed_proj(g, g->px, g->py, 26.0f, g->shuriken_dmg, 1.1f, 1,
+            fire_directed_proj(g, g->px, g->py, 26.0f, sdmg, 1.3f, 1,
                                ELEM_PHYSICAL, '*', COL_WHITE, spread);
         }
-        g->shuriken_timer = 0.68f;
+        g->shuriken_timer = 0.62f;
     }
 
     /* 5. Update owned subweapons/skills */
@@ -917,19 +969,18 @@ void game_update(Game *g, float dt)
             continue;
         }
         if (!a->is_decoy) {
-            /* Shadow clone loosely follows player and throws kunai */
-            float dx = g->px - a->x;
-            float dy = g->py - a->y;
-            float d = sqrtf(dx * dx + dy * dy);
-            if (d > 5.0f) {
-                a->x += (dx / d) * 8.0f * dt;
-                a->y += (dy / d) * 7.0f * dt;
-            }
+            /* Shadow clone orbits defensive perimeter ring around center and throws kunai */
+            float dx = a->x - g->px;
+            float dy = a->y - g->py;
+            float ang = atan2f(dy, dx) + 0.85f * dt;
+            a->x = g->px + cosf(ang) * 7.5f;
+            a->y = g->py + sinf(ang) * 6.0f;
+            clamp_to_arena(&a->x, &a->y);
             a->fire_timer -= dt;
             if (a->fire_timer <= 0.0f) {
-                fire_directed_proj(g, a->x, a->y, 24.0f, 10.0f, 0.9f, 1,
+                fire_directed_proj(g, a->x, a->y, 24.0f, 12.0f, 1.0f, 1,
                                    ELEM_PHYSICAL, '-', COL_LIGHT_CYAN, 0.0f);
-                a->fire_timer = 0.9f;
+                a->fire_timer = 0.85f;
             }
         }
     }
@@ -960,10 +1011,33 @@ void game_update(Game *g, float dt)
                     spawn_burst(g, p->x, p->y, 4.5f, '*', COL_LIGHT_RED, 14);
                     aoe_damage(g, p->x, p->y, 4.8f, p->dmg, ELEM_FIRE, true, -1);
                     p->active = false;
+                    if (g->state != STATE_PLAYING) return;
                     break;
                 } else {
+                    /* Prevent piercing projectiles from multi-hitting the same enemy */
+                    bool already_hit = false;
+                    int h;
+                    for (h = 0; h < p->hit_count; h++) {
+                        if (p->hit_ids[h] == j) { already_hit = true; break; }
+                    }
+                    if (already_hit) continue;
+                    if (p->hit_count < 8) p->hit_ids[p->hit_count++] = j;
+
+                    /* Slight knockback away from center on projectile impact */
+                    {
+                        float kdx = e->x - g->px;
+                        float kdy = e->y - g->py;
+                        float kd = sqrtf(kdx * kdx + kdy * kdy);
+                        if (kd > 0.1f) {
+                            float push = (p->elem == ELEM_WATER || p->elem == ELEM_WIND) ? 2.4f : 1.0f;
+                            e->x += (kdx / kd) * push;
+                            e->y += (kdy / kd) * push * 0.85f;
+                            clamp_to_arena(&e->x, &e->y);
+                        }
+                    }
                     damage_enemy(g, j, p->dmg, p->elem, true);
                     p->pierce--;
+                    if (g->state != STATE_PLAYING) return;
                     if (p->pierce <= 0) {
                         p->active = false;
                         break;
@@ -1053,36 +1127,34 @@ void game_update(Game *g, float dt)
             }
             if (crow) {
                 crow->charges--;
-                spawn_ally(g, g->px, g->py, true, 4.0f);
-                spawn_burst(g, g->px, g->py, 3.5f, 'v', COL_LIGHT_MAGENTA, 12);
-                aoe_damage(g, g->px, g->py, 5.5f, crow->damage, ELEM_PHYSICAL, true, -1);
+                /* Spawn Crow Decoy outward to lure enemies away from center */
+                float ldx = e->x - g->px;
+                float ldy = e->y - g->py;
+                float ld = sqrtf(ldx * ldx + ldy * ldy);
+                if (ld < 0.1f) { ldx = 1.0f; ldy = 0.0f; ld = 1.0f; }
+                spawn_ally(g, g->px + (ldx / ld) * 8.0f, g->py + (ldy / ld) * 6.5f, true, 4.5f);
 
-                /* Pick safest open tile away from enemies */
-                float nx = g->px, ny = g->py;
-                float best_score = -1.0f;
-                int tries;
-                for (tries = 0; tries < 14; tries++) {
-                    float cx = 3.0f + game_randf(g) * (float)(ARENA_W - 6);
-                    float cy = 3.0f + game_randf(g) * (float)(ARENA_H - 6);
-                    int ne = find_nearest_enemy(g, cx, cy, 60.0f);
-                    float score = 60.0f;
-                    if (ne >= 0) {
-                        float edx = g->enemies[ne].x - cx;
-                        float edy = g->enemies[ne].y - cy;
-                        score = sqrtf(edx * edx + edy * edy);
+                /* Crow Flock Repel Shockwave: blast all nearby foes radially outward! */
+                int k;
+                for (k = 0; k < MAX_ENEMIES; k++) {
+                    if (!g->enemies[k].active) continue;
+                    float kx = g->enemies[k].x - g->px;
+                    float ky = g->enemies[k].y - g->py;
+                    float kd = sqrtf(kx * kx + ky * ky);
+                    if (kd < 14.0f) {
+                        if (kd < 0.1f) { kx = 1.0f; ky = 0.0f; kd = 1.0f; }
+                        g->enemies[k].x += (kx / kd) * 10.0f;
+                        g->enemies[k].y += (ky / kd) * 8.5f;
+                        clamp_to_arena(&g->enemies[k].x, &g->enemies[k].y);
+                        damage_enemy(g, k, crow->damage, ELEM_PHYSICAL, true);
                     }
-                    if (score > best_score) { best_score = score; nx = cx; ny = cy; }
                 }
-                g->px = nx;
-                g->py = ny;
-                clamp_to_arena(&g->px, &g->py);
                 g->invuln_t = 0.85f;
-                g->has_move_target = false;
-                g->screen_flash_t = 0.14f;
+                g->screen_flash_t = 0.16f;
                 g->screen_flash_col = COL_LIGHT_MAGENTA;
-                spawn_burst(g, g->px, g->py, 2.5f, 'v', COL_LIGHT_MAGENTA, 8);
-                spawn_float(g, g->px, g->py - 1.5f, "CROW SUB!", COL_LIGHT_MAGENTA);
-                set_feedback(g, "Crow Substitution saved you!", COL_LIGHT_MAGENTA);
+                spawn_burst(g, g->px, g->py, 5.5f, 'v', COL_LIGHT_MAGENTA, 16);
+                spawn_float(g, g->px, g->py - 1.5f, "CROW REPEL!", COL_LIGHT_MAGENTA);
+                set_feedback(g, "Crow Shield repelled the swarm!", COL_LIGHT_MAGENTA);
                 if (g->state != STATE_PLAYING) return;
                 continue;
             }

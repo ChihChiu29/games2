@@ -18,7 +18,7 @@
 #define TYPING_Y     46
 
 #define MAX_BUFFERS       10
-#define MAX_BUFFER_LEN    48
+#define MAX_BUFFER_LEN    56
 #define MAX_OWNED_JUTSU   20
 #define MAX_ENEMIES       120
 #define MAX_PROJECTILES   160
@@ -74,6 +74,7 @@ typedef enum {
     JUTSU_SHINRA_TENSEI,
     JUTSU_GREAT_VORTEX,
     JUTSU_TSUKUYOMI,
+    JUTSU_SUSANOO,
     JUTSU_KIND_COUNT
 } JutsuKind;
 
@@ -156,6 +157,8 @@ typedef struct {
     bool is_amaterasu;
     bool is_tag;          /* Stationary explosive tag */
     bool is_raijin;       /* Flying Raijin kunai marker */
+    int hit_ids[8];       /* Enemies already pierced by this projectile */
+    int hit_count;
 } Projectile;
 
 typedef struct {
@@ -234,6 +237,7 @@ typedef struct {
     /* Level-up draft */
     DraftChoice draft[MAX_DRAFT_CHOICES];
     int draft_count;
+    float levelup_lock_t;
 
     /* World entities */
     float spawn_timer;

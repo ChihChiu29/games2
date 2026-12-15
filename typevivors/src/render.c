@@ -40,17 +40,17 @@ static void render_title(void)
     platform_puts(6, 11, "  |_|    |_|  |_|   |_____|   \\_/   |___|   \\_/   \\___/|_| \\_\\____/ ", COL_WHITE, COL_BLACK);
     platform_puts(23, 13, "=== TYPEVIVORS: SHINOBI EDITION ===", COL_LIGHT_CYAN, COL_BLACK);
 
-    platform_puts(12, 17, "STARTER SHINOBI: ITACHI UCHIHA", COL_LIGHT_RED, COL_BLACK);
+    platform_puts(12, 17, "STARTER SHINOBI: ITACHI UCHIHA (CENTER DEFENSE)", COL_LIGHT_RED, COL_BLACK);
     platform_puts(14, 19, "Main (Auto): Shuriken Mastery (*)", COL_WHITE, COL_BLACK);
-    platform_puts(14, 20, "Skill 1:     Crow Substitution  (\"crow\")", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(14, 20, "Skill 1:     Crow Shield        (\"crow\" - stacks!)", COL_LIGHT_CYAN, COL_BLACK);
     platform_puts(14, 21, "Skill 2:     Fireball Jutsu     (\"fireball\")", COL_LIGHT_RED, COL_BLACK);
     platform_puts(14, 22, "Skill 3:     Amaterasu          (\"amaterasu\")", COL_LIGHT_MAGENTA, COL_BLACK);
 
-    platform_puts(12, 25, "CONTROLS:", COL_YELLOW, COL_BLACK);
-    platform_puts(14, 27, "Arrow Keys / Mouse Click : Move (@) in real time", COL_LIGHT_GRAY, COL_BLACK);
-    platform_puts(14, 28, "Type Letters + Enter     : Weave & Cast any owned Jutsu", COL_LIGHT_GRAY, COL_BLACK);
-    platform_puts(14, 29, "Keys 1 - 0               : Swap Typing Buffers (pre-weave!)", COL_LIGHT_GRAY, COL_BLACK);
-    platform_puts(14, 30, "Backspace / Esc          : Edit / Clear current buffer", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(12, 25, "CONTROLS (100% KEYBOARD TYPING):", COL_YELLOW, COL_BLACK);
+    platform_puts(14, 27, "Type Letters + Enter     : Cast Jutsu (Enter always clears!)", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(14, 28, "Keys 1 - 0               : Swap Typing Buffers (pre-weave!)", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(14, 29, "Backspace / Esc          : Edit / Clear current buffer", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(14, 30, "Stronger Jutsus          : Longer phrases & epic sentences!", COL_LIGHT_CYAN, COL_BLACK);
 
     platform_puts(12, 33, "NATURE TRANSFORMATION REACTIONS:", COL_LIGHT_CYAN, COL_BLACK);
     platform_puts(14, 35, "Fire + Wind  -> FIRESTORM   |  Water + Volt  -> CONDUCT", COL_LIGHT_GREEN, COL_BLACK);
@@ -76,22 +76,7 @@ static void render_arena(const Game *g)
         }
     }
 
-    /* Click-to-move destination marker */
-    if (g->has_move_target) {
-        int tx = ARENA_X + (int)(g->target_x + 0.5f);
-        int ty = ARENA_Y + (int)(g->target_y + 0.5f);
-        platform_put(tx, ty, '+', COL_LIGHT_CYAN, COL_BLACK);
-    }
-
-    /* XP Gems */
     int i;
-    for (i = 0; i < MAX_GEMS; i++) {
-        if (!g->gems[i].active) continue;
-        int gx = ARENA_X + (int)(g->gems[i].x + 0.5f);
-        int gy = ARENA_Y + (int)(g->gems[i].y + 0.5f);
-        char ch = (g->gems[i].value >= 12) ? '+' : 'o';
-        platform_put(gx, gy, ch, (g->gems[i].value >= 12) ? COL_YELLOW : COL_LIGHT_GREEN, COL_BLACK);
-    }
 
     /* Allies (Shadow Clones & Crow Decoys) */
     for (i = 0; i < MAX_CLONES; i++) {
@@ -134,6 +119,7 @@ static void render_arena(const Game *g)
         if (!g->projs[i].active) continue;
         int px = ARENA_X + (int)(g->projs[i].x + 0.5f);
         int py = ARENA_Y + (int)(g->projs[i].y + 0.5f);
+        if (px < ARENA_X || px >= ARENA_X + ARENA_W || py < ARENA_Y || py >= ARENA_Y + ARENA_H) continue;
         platform_put(px, py, g->projs[i].glyph, g->projs[i].color, COL_BLACK);
     }
 
@@ -181,15 +167,6 @@ static void render_arena(const Game *g)
                 fx = ARENA_X + ARENA_W - (int)strlen(g->floats[i].text);
             }
             platform_puts(fx, fy, g->floats[i].text, g->floats[i].color, COL_BLACK);
-        }
-    }
-
-    /* Subtle mouse hover highlight (keeps underlying entity visible!) */
-    {
-        MouseState m = platform_mouse();
-        if (m.present && m.moved && m.x >= ARENA_X && m.x < ARENA_X + ARENA_W &&
-            m.y >= ARENA_Y && m.y < ARENA_Y + ARENA_H) {
-            platform_highlight_bg(m.x, m.y, COL_CYAN);
         }
     }
 }
@@ -245,11 +222,24 @@ static void render_sidebar(const Game *g)
         for (i = 0; i < g->owned_count; i++) order[ocount++] = i;
     }
 
+    int start_idx = (active_len > 0) ? 0 : g->sidebar_scroll;
+    if (start_idx < 0) start_idx = 0;
+    if (start_idx >= ocount) start_idx = 0;
+
     int row = 7;
     int oi;
-    for (oi = 0; oi < ocount && row <= 44; oi++) {
+    int shown = 0;
+    for (oi = start_idx; oi < ocount; oi++) {
         const OwnedJutsu *j = &g->owned[order[oi]];
         uint8_t ecol = elem_color(j->element);
+        int tlen = (int)strlen(j->trigger);
+        int max_line = SIDEBAR_W - 3; /* 25 chars per line */
+        int needed_rows = (tlen > max_line) ? 3 : 2;
+        bool has_more_after = (oi + 1 < ocount);
+        int max_row = has_more_after ? 44 : 45; /* Reserve row 45 for '+N more' if clipped */
+        if (row + needed_rows - 1 > max_row) {
+            break;
+        }
 
         /* Status string */
         char st[12];
@@ -276,17 +266,13 @@ static void render_sidebar(const Game *g)
         platform_puts(sx + 1, row, line, name_col, COL_BLACK);
         row++;
 
-        if (row > 45) break;
-
-        /* Line 2: Trigger word/sentence with live prefix highlight */
+        /* Line 2 (and Line 3 if long sentence!): Trigger with live prefix highlight */
         bool prefix_match = (active_len > 0 && strncmp(j->trigger, active_txt, (size_t)active_len) == 0);
         bool exact_match  = (active_len > 0 && strcmp(j->trigger, active_txt) == 0);
 
-        int tlen = (int)strlen(j->trigger);
-        int max_show = SIDEBAR_W - 3;
         int c;
         platform_put(sx + 1, row, '>', exact_match ? COL_LIGHT_GREEN : (prefix_match ? COL_YELLOW : COL_DARK_GRAY), COL_BLACK);
-        for (c = 0; c < tlen && c < max_show; c++) {
+        for (c = 0; c < tlen && c < max_line; c++) {
             uint8_t cfg = COL_LIGHT_GRAY;
             uint8_t cbg = COL_BLACK;
             if (exact_match) {
@@ -298,6 +284,26 @@ static void render_sidebar(const Game *g)
             platform_put(sx + 3 + c, row, j->trigger[c], cfg, cbg);
         }
         row++;
+        if (tlen > max_line) {
+            for (c = max_line; c < tlen && (c - max_line) < max_line; c++) {
+                uint8_t cfg = COL_LIGHT_GRAY;
+                uint8_t cbg = COL_BLACK;
+                if (exact_match) {
+                    cfg = COL_BLACK;
+                    cbg = COL_LIGHT_GREEN;
+                } else if (prefix_match && c < active_len) {
+                    cfg = COL_YELLOW;
+                }
+                platform_put(sx + 3 + (c - max_line), row, j->trigger[c], cfg, cbg);
+            }
+            row++;
+        }
+        shown++;
+    }
+    if (start_idx + shown < ocount) {
+        int hidden = ocount - (start_idx + shown);
+        snprintf(line, sizeof(line), "+%d more (Up/Dn or type)", hidden);
+        platform_puts(sx + 1, 45, line, COL_DARK_GRAY, COL_BLACK);
     }
 }
 
@@ -334,9 +340,9 @@ static void render_typing_bar(const Game *g)
         }
         bx += 5;
     }
-    platform_puts(61, TYPING_Y + 1, "Arrows/Click:Move", COL_DARK_GRAY, COL_BLACK);
+    platform_puts(61, TYPING_Y + 1, "Center Defense!", COL_DARK_GRAY, COL_BLACK);
 
-    /* Row 48: Active typing input */
+    /* Row 48: Active typing input (wide enough for 45+ char epic sentences) */
     char prompt_hdr[16];
     char akey = (g->active_buffer == 9) ? '0' : (char)('1' + g->active_buffer);
     snprintf(prompt_hdr, sizeof(prompt_hdr), " SEAL[%c] > ", akey);
@@ -346,13 +352,13 @@ static void render_typing_bar(const Game *g)
     const char *txt = g->buffers[g->active_buffer];
     platform_puts(13, TYPING_Y + 2, txt, COL_WHITE, COL_BLUE);
     int cx = 13 + g->buffer_len[g->active_buffer];
-    if (cx < 62) {
+    if (cx < 66) {
         platform_put(cx, TYPING_Y + 2, '_', COL_YELLOW, COL_BLUE);
-        for (x = cx + 1; x < 62; x++) {
+        for (x = cx + 1; x < 66; x++) {
             platform_put(x, TYPING_Y + 2, ' ', COL_WHITE, COL_BLUE);
         }
     }
-    platform_puts(63, TYPING_Y + 2, "Ent:Cast Esc:Clr", COL_LIGHT_GRAY, COL_BLACK);
+    platform_puts(67, TYPING_Y + 2, "Ent:Go/Clr", COL_LIGHT_GRAY, COL_BLACK);
 
     /* Row 49: Quick Elemental Reaction cheat-sheet */
     platform_puts(1, TYPING_Y + 3,
@@ -372,19 +378,28 @@ static void render_levelup(const Game *g)
         const DraftChoice *c = &g->draft[i];
         draw_box(11, cy, 58, 6, COL_WHITE, COL_BLACK);
 
-        char hdr[64];
-        snprintf(hdr, sizeof(hdr), "[%d] %s", i + 1, c->title);
+        char hdr[56];
+        snprintf(hdr, sizeof(hdr), "[%d] %.49s", i + 1, c->title);
         uint8_t tcol = (c->type == DRAFT_NEW_JUTSU) ? elem_color(c->jutsu.element) : COL_LIGHT_GREEN;
         platform_puts(13, cy + 1, hdr, tcol, COL_BLACK);
 
-        platform_puts(15, cy + 2, c->desc, COL_YELLOW, COL_BLACK);
+        char dline[54];
+        snprintf(dline, sizeof(dline), "%.52s", c->desc);
+        platform_puts(15, cy + 2, dline, COL_YELLOW, COL_BLACK);
 
         if (c->type == DRAFT_NEW_JUTSU) {
-            platform_puts(15, cy + 3, c->jutsu.effect, COL_LIGHT_CYAN, COL_BLACK);
-            char stats[56];
+            char eline[54];
+            snprintf(eline, sizeof(eline), "%.52s", c->jutsu.effect);
+            platform_puts(15, cy + 3, eline, COL_LIGHT_CYAN, COL_BLACK);
+            char stats[54];
             snprintf(stats, sizeof(stats), "DMG: %.0f  RNG: %.0f  Type: %s",
                      c->jutsu.damage, c->jutsu.range, arch_short(c->jutsu.arch));
             platform_puts(15, cy + 4, stats, COL_LIGHT_GRAY, COL_BLACK);
+        } else if (c->type == DRAFT_UPGRADE_JUTSU &&
+                   c->owned_index >= 0 && c->owned_index < g->owned_count) {
+            char tline[54];
+            snprintf(tline, sizeof(tline), "Trigger: \"%.41s\"", g->owned[c->owned_index].trigger);
+            platform_puts(15, cy + 3, tline, COL_LIGHT_CYAN, COL_BLACK);
         }
     }
 }

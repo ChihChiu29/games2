@@ -18,28 +18,29 @@ typedef struct {
 } JutsuDef;
 
 static const JutsuDef JUTSU_DEFS[JUTSU_KIND_COUNT] = {
-    /* Itachi's 3 fixed character skills */
-    { JUTSU_ITACHI_CROW,     "Crow Sub",      "Shield: auto-blink + decoy on hit (stacks!)",  ELEM_PHYSICAL,  ARCH_CHARGE,    0,  16.0f,  8.0f, 10, 0.0f, 0, 0.0f },
-    { JUTSU_ITACHI_FIREBALL, "Fireball",      "Piercing fireball + burning embers",           ELEM_FIRE,      ARCH_UTILITY,   1,  26.0f, 18.0f, 0, 0.0f, 0, 2.2f },
-    { JUTSU_ITACHI_AMATERASU,"Amaterasu",     "Spreading Black Flames that jump on contact",  ELEM_FIRE,      ARCH_UTILITY,   1,  18.0f, 16.0f, 0, 0.0f, 0, 5.5f },
+    /* Itachi's 3 fixed character skills (word length scales with power) */
+    { JUTSU_ITACHI_CROW,     "Crow Shield",   "Shield: auto-repel + decoy on hit (stacks!)",  ELEM_PHYSICAL,  ARCH_CHARGE,    0,  22.0f,  9.0f, 10, 0.0f, 0, 0.0f },
+    { JUTSU_ITACHI_FIREBALL, "Fireball",      "Piercing fireball + embers + knockback",       ELEM_FIRE,      ARCH_UTILITY,   1,  28.0f, 20.0f, 0, 0.0f, 0, 2.0f },
+    { JUTSU_ITACHI_AMATERASU,"Amaterasu",     "Spreading Black Flames that jump on contact",  ELEM_FIRE,      ARCH_UTILITY,   1,  20.0f, 26.0f, 0, 0.0f, 0, 5.0f },
 
-    /* Discoverable subweapons */
-    { JUTSU_GALE_PALM,       "Gale Palm",     "Charge: piercing wind blades (Fire+Wind!)",    ELEM_WIND,      ARCH_CHARGE,    0,  16.0f, 16.0f, 5, 0.0f, 0, 0.0f },
-    { JUTSU_WATER_DRAGON,    "Water Dragon",  "Charge: wide soaking wave (sets Conduct/Ice)", ELEM_WATER,     ARCH_CHARGE,    1,  22.0f, 18.0f, 4, 0.0f, 0, 0.0f },
-    { JUTSU_CHIDORI_STREAM,  "Chidori Arc",   "Buff: rapid lightning aura around @",          ELEM_LIGHTNING, ARCH_OVERDRIVE, 1,  18.0f,  9.0f, 0, 6.0f, 0, 0.0f },
-    { JUTSU_EIGHT_GATES,     "Eight Gates",   "Buff: +55% move speed & 2x Shuriken rate",     ELEM_PHYSICAL,  ARCH_OVERDRIVE, 1,   0.0f,  0.0f, 0, 7.0f, 0, 0.0f },
-    { JUTSU_RASENGAN,        "Rasengan",      "Stack: fires spiraling wind orbs (scales!)",   ELEM_WIND,      ARCH_STACKING,  1,  24.0f,  7.0f, 0, 0.0f, 6, 0.0f },
-    { JUTSU_EARTH_SPIKE,     "Earth Spike",   "Stack: erupts stone pillars (triggers Shatter)",ELEM_EARTH,    ARCH_STACKING,  0,  22.0f, 12.0f, 0, 0.0f, 6, 0.0f },
-    { JUTSU_ICE_MIRRORS,     "Ice Mirrors",   "Charge: twin crystal needles that FREEZE",     ELEM_ICE,       ARCH_CHARGE,    1,  15.0f, 17.0f, 6, 0.0f, 0, 0.0f },
-    { JUTSU_PHOENIX_FLOWER,  "Phoenix Fire",  "Buff: rapid 360-degree mini fireball spray",   ELEM_FIRE,      ARCH_OVERDRIVE, 1,  14.0f, 14.0f, 0, 5.5f, 0, 0.0f },
-    { JUTSU_SHADOW_CLONE,    "Shadow Clone",  "Charge: summons @ clones that throw kunai",    ELEM_PHYSICAL,  ARCH_CHARGE,    1,  12.0f, 12.0f, 2, 0.0f, 0, 0.0f },
-    { JUTSU_FLYING_RAIJIN,   "Flying Raijin", "Charge: blink-slash straight onto enemies",    ELEM_LIGHTNING, ARCH_CHARGE,    1,  30.0f, 10.0f, 3, 0.0f, 0, 0.0f },
-    { JUTSU_EXPLOSIVE_TAG,   "Paper Bomb",    "Charge: drops proximity fire-trap mines",      ELEM_FIRE,      ARCH_CHARGE,    0,  34.0f,  5.0f, 4, 0.0f, 0, 0.0f },
-    { JUTSU_CHAKRA_PULSE,    "Chakra Pulse",  "Buff: heals HP, +25% XP & radial shockwaves",  ELEM_PHYSICAL,  ARCH_OVERDRIVE, 0,  10.0f, 10.0f, 0, 6.0f, 0, 0.0f },
-    { JUTSU_KIRIN,           "Kirin Storm",   "NUKE: strikes EVERY enemy with lightning!",    ELEM_LIGHTNING, ARCH_NUKE,      3,  90.0f, 26.0f, 0, 0.0f, 0, 0.0f },
-    { JUTSU_SHINRA_TENSEI,   "Almighty Push", "NUKE: colossal knockback wave (Shatters!)",    ELEM_PHYSICAL,  ARCH_NUKE,      3,  75.0f, 24.0f, 0, 0.0f, 0, 0.0f },
-    { JUTSU_GREAT_VORTEX,    "Great Vortex",  "NUKE: floods & soaks a huge tidal radius",     ELEM_WATER,     ARCH_NUKE,      2,  48.0f, 22.0f, 0, 0.0f, 0, 0.0f },
-    { JUTSU_TSUKUYOMI,       "Tsukuyomi",     "NUKE: freezes ALL enemies in crimson illusion",ELEM_ICE,       ARCH_NUKE,      3,  65.0f, 30.0f, 0, 0.0f, 0, 0.0f }
+    /* Discoverable subweapons (power strictly scales with word/sentence tier 0..4) */
+    { JUTSU_GALE_PALM,       "Gale Palm",     "Charge: piercing wind blades + knockback",     ELEM_WIND,      ARCH_CHARGE,    0,  16.0f, 22.0f, 5, 0.0f, 0, 0.0f },
+    { JUTSU_WATER_DRAGON,    "Water Dragon",  "Charge: wide soaking wave + pushback",         ELEM_WATER,     ARCH_CHARGE,    1,  24.0f, 22.0f, 4, 0.0f, 0, 0.0f },
+    { JUTSU_CHIDORI_STREAM,  "Chidori Arc",   "Buff: wide lightning aura around center",      ELEM_LIGHTNING, ARCH_OVERDRIVE, 1,  20.0f, 14.0f, 0, 6.5f, 0, 0.0f },
+    { JUTSU_EIGHT_GATES,     "Eight Gates",   "Buff: 3x Shuriken rate + +50% dmg & push",     ELEM_PHYSICAL,  ARCH_OVERDRIVE, 2,   0.0f,  0.0f, 0, 7.0f, 0, 0.0f },
+    { JUTSU_RASENGAN,        "Rasengan",      "Stack: radial spiraling wind orbs + push",     ELEM_WIND,      ARCH_STACKING,  1,  26.0f, 16.0f, 0, 0.0f, 6, 0.0f },
+    { JUTSU_EARTH_SPIKE,     "Earth Spike",   "Stack: erupts stone pillars (triggers Shatter)",ELEM_EARTH,    ARCH_STACKING,  0,  24.0f, 20.0f, 0, 0.0f, 6, 0.0f },
+    { JUTSU_ICE_MIRRORS,     "Ice Mirrors",   "Charge: twin crystal needles that FREEZE",     ELEM_ICE,       ARCH_CHARGE,    1,  16.0f, 22.0f, 6, 0.0f, 0, 0.0f },
+    { JUTSU_PHOENIX_FLOWER,  "Phoenix Fire",  "Buff: rapid 360-degree mini fireball spray",   ELEM_FIRE,      ARCH_OVERDRIVE, 1,  15.0f, 20.0f, 0, 6.0f, 0, 0.0f },
+    { JUTSU_SHADOW_CLONE,    "Shadow Clone",  "Charge: perimeter @ clones lure & fire kunai", ELEM_PHYSICAL,  ARCH_CHARGE,    1,  14.0f, 16.0f, 3, 0.0f, 0, 0.0f },
+    { JUTSU_FLYING_RAIJIN,   "Flying Raijin", "Charge: flash-slash remote enemy clusters",    ELEM_LIGHTNING, ARCH_CHARGE,    2,  36.0f, 26.0f, 3, 0.0f, 0, 0.0f },
+    { JUTSU_EXPLOSIVE_TAG,   "Paper Bomb",    "Charge: hurls fire-trap mines into swarms",    ELEM_FIRE,      ARCH_CHARGE,    0,  36.0f, 14.0f, 4, 0.0f, 0, 0.0f },
+    { JUTSU_CHAKRA_PULSE,    "Chakra Pulse",  "Buff: heals HP, +25% XP & radial knockback",   ELEM_PHYSICAL,  ARCH_OVERDRIVE, 0,  14.0f, 12.0f, 0, 6.0f, 0, 0.0f },
+    { JUTSU_GREAT_VORTEX,    "Great Vortex",  "NUKE: tidal flood soaking & pushing arena",    ELEM_WATER,     ARCH_NUKE,      2,  52.0f, 28.0f, 0, 0.0f, 0, 0.0f },
+    { JUTSU_KIRIN,           "Kirin Storm",   "NUKE: heaven lightning hits EVERY enemy!",     ELEM_LIGHTNING, ARCH_NUKE,      3,  95.0f, 36.0f, 0, 0.0f, 0, 0.0f },
+    { JUTSU_SHINRA_TENSEI,   "Almighty Push", "NUKE: blasts ALL foes to walls (Shatters!)",   ELEM_PHYSICAL,  ARCH_NUKE,      3,  80.0f, 36.0f, 0, 0.0f, 0, 0.0f },
+    { JUTSU_TSUKUYOMI,       "Tsukuyomi",     "NUKE: freezes ALL foes in crimson illusion",   ELEM_ICE,       ARCH_NUKE,      3,  70.0f, 36.0f, 0, 0.0f, 0, 0.0f },
+    { JUTSU_SUSANOO,         "Susanoo Purge", "FORBIDDEN: 140 DMG all + push +2 Crow Shd!",   ELEM_FIRE,      ARCH_NUKE,      4, 140.0f, 40.0f, 0, 0.0f, 0, 0.0f }
 };
 
 /* Strictly lowercase letters + spaces (no digits 0-9, since 1-0 switch buffers) */
@@ -82,6 +83,16 @@ static const char *WORDS_NUKE[] = {
 };
 #define WORDS_NUKE_N (int)(sizeof(WORDS_NUKE) / sizeof(WORDS_NUKE[0]))
 
+static const char *WORDS_EPIC[] = {
+    "awaken the crimson blade of susanoo",
+    "pierce the heavens with eternal flame",
+    "call down the wrath of the Uchiha clan",
+    "break the sky and consume all shadows",
+    "seal the world inside the crimson moon",
+    "unleash the forbidden storm of lightning"
+};
+#define WORDS_EPIC_N (int)(sizeof(WORDS_EPIC) / sizeof(WORDS_EPIC[0]))
+
 typedef struct {
     const char *name;
     float dmg_mult;
@@ -122,12 +133,13 @@ static void pick_unique_trigger(Game *g, int tier, char *out, size_t out_sz)
     int tries;
 
     if (tier < 0) tier = 0;
-    if (tier > 3) tier = 3;
+    if (tier > 4) tier = 4;
 
     if (tier == 0)      { pool = WORDS_SHORT;  count = WORDS_SHORT_N; }
     else if (tier == 1) { pool = WORDS_MEDIUM; count = WORDS_MEDIUM_N; }
     else if (tier == 2) { pool = WORDS_PHRASE; count = WORDS_PHRASE_N; }
-    else                { pool = WORDS_NUKE;   count = WORDS_NUKE_N; }
+    else if (tier == 3) { pool = WORDS_NUKE;   count = WORDS_NUKE_N; }
+    else                { pool = WORDS_EPIC;   count = WORDS_EPIC_N; }
 
     for (tries = 0; tries < 40; tries++) {
         const char *cand = pool[game_rand(g) % (uint32_t)count];
@@ -146,10 +158,19 @@ static void pick_unique_trigger(Game *g, int tier, char *out, size_t out_sz)
         }
     }
 
-    /* Fallback: combine two short words */
-    const char *w1 = WORDS_SHORT[game_rand(g) % (uint32_t)WORDS_SHORT_N];
-    const char *w2 = WORDS_SHORT[game_rand(g) % (uint32_t)WORDS_SHORT_N];
-    snprintf(out, out_sz, "%s %s", w1, w2);
+    /* Deterministic fallback: combine two short words, guaranteed unique */
+    int a, b;
+    for (a = 0; a < WORDS_SHORT_N; a++) {
+        for (b = 0; b < WORDS_SHORT_N; b++) {
+            char tmp[MAX_BUFFER_LEN];
+            snprintf(tmp, sizeof(tmp), "%s %s", WORDS_SHORT[a], WORDS_SHORT[b]);
+            if (!trigger_in_use(g, tmp)) {
+                snprintf(out, out_sz, "%s", tmp);
+                return;
+            }
+        }
+    }
+    snprintf(out, out_sz, "jutsu %s", WORDS_SHORT[0]);
 }
 
 static void init_from_def(OwnedJutsu *j, const JutsuDef *d, bool is_char)
@@ -302,8 +323,7 @@ void jutsu_build_draft(Game *g)
         c->owned_index = idx;
         snprintf(c->title, sizeof(c->title), "LVL UP: %s (Lv.%d -> %d)",
                  snap.name, snap.level, snap.level + 1);
-        snprintf(c->desc, sizeof(c->desc), "+25%% power & scaling (\"%s\")",
-                 snap.trigger);
+        snprintf(c->desc, sizeof(c->desc), "+25%% power, range & scaling");
     } else {
         DraftChoice *c = &g->draft[g->draft_count++];
         memset(c, 0, sizeof(*c));

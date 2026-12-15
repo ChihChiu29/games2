@@ -495,7 +495,16 @@ export class DoomTypeGame {
 
   spawnFloat(x, y, text, color, big = false) {
     if (this.floats.length > 44) this.floats.shift();
-    this.floats.push({ x, y, text, color, big, life: 0.72 });
+    // Universal de-overlap: nudge upward if another active float is nearby
+    let fy = y;
+    for (let tries = 0; tries < 6; tries++) {
+      const collides = this.floats.some(
+        (f) => Math.abs(f.x - x) < 75 && Math.abs(f.y - fy) < 17
+      );
+      if (!collides) break;
+      fy -= 17;
+    }
+    this.floats.push({ x, y: fy, text, color, big, life: 0.72 });
   }
 
   currentWpm() {

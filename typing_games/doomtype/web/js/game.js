@@ -207,10 +207,6 @@ export class DoomTypeGame {
       return;
     }
     if (key === " ") {
-      this.typing.appendChar(" ");
-      this.charsTyped++;
-      this.keystrokeTimes.push(this.elapsed);
-      if (this.audio) this.audio.playSfx("key");
       return;
     }
     if (key.length === 1) {
@@ -293,14 +289,20 @@ export class DoomTypeGame {
     return best;
   }
 
-  reloadWeapon(gun) {
+  reloadWeapon(gun, stackIdx = 0) {
     this.reloadsCompleted++;
     gun.ammo = gun.maxAmmo;
     gun.fireTimer = Math.min(gun.fireTimer, 0.08);
     gun.reloadFlash = 0.45;
     this.volleyFlash = 0.28;
-    if (this.audio) this.audio.playSfx("reload");
-    this.spawnFloat(this.player.x, this.player.y - 30, `RELOAD ${gun.name.split(" ")[0].toUpperCase()}!`, "#38bdf8", false);
+    if (this.audio && stackIdx === 0) this.audio.playSfx("reload");
+    this.spawnFloat(
+      this.player.x,
+      this.player.y - 30 - stackIdx * 18,
+      `RELOAD ${gun.name.split(" ")[0].toUpperCase()}!`,
+      "#38bdf8",
+      false
+    );
   }
 
   fireWeapon(gun) {
@@ -563,9 +565,9 @@ export class DoomTypeGame {
         this.wordsMatched += evalRes.triggered.length;
         this.streak += evalRes.triggered.length;
         if (this.streak > this.bestStreak) this.bestStreak = this.streak;
-        for (const hit of evalRes.triggered) {
-          this.reloadWeapon(hit.gun);
-        }
+        evalRes.triggered.forEach((hit, idx) => {
+          this.reloadWeapon(hit.gun, idx);
+        });
       }
     }
 

@@ -20,6 +20,9 @@ Tracks every version bump and independent subagent browser-playtesting iteration
 - **Collision & Balance Fixes:** Upgraded projectile collision to exact segment-to-circle (`distPointToSegment`) so Railgun/Thunderbolt never tunnel past Imps at low FPS; tracked `splashHitIds` + `boomPlayed` so piercing+splash weapons never multi-detonate on the same enemy or stack boom SFX; fixed `TypingStream.backspace()` so editing an in-progress word doesn't set `completedDirty`.
 - **Polish Improvements:** Added bespoke flickering fire-jet visuals for `flame` and hyper-velocity violet lance streaks for `rail`, switched HUD WPM to a responsive rolling 15-second window (`-- WPM` before 1s, `averageWpm()` on Game Over), added steel-grey vs. violet armor-pierce damage number color coding, renamed `"Grenade Launch"` → `"Grenade Launcher"`, and added `shield_trooper` to the Title screen bottom-right for 4-corner symmetry.
 
+## v0.1.5 (LAN Server Launcher Script)
+- Added `scripts/serve.sh` to start the DoomType web server bound to `0.0.0.0` (LAN-accessible, default port `8080`, overrideable via `./scripts/serve.sh <port>`) and print both local and LAN URLs.
+
 ## v0.1.4 (Browser Playtest Iteration 3 — Splash Origin, Game Over Lockout & Card Stats)
 - **Splash Hit Fix:** Anchored splash blast FX & radius check at the hit enemy `(e.x, e.y)` and guaranteed the directly hit enemy always receives splash damage (fixes fast Thunderbolt/Volatile Railgun overshoot).
 - **Game Over Lockout:** Added a `0.75s` retry lockout (`gameOverLock`) on entering `GAMEOVER` so typing `Space`/`r` mid-death never accidentally dismisses the run summary.

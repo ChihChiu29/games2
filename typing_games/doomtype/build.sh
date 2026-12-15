@@ -22,4 +22,4 @@ rm -f "${OUT_ZIP}"
 (cd "${SCRIPT_DIR}/web" && zip -rq "${OUT_ZIP}" .)
 
 echo "=== Successfully built ${OUT_ZIP} ($(du -h "${OUT_ZIP}" | cut -f1)) ==="
-echo "Play locally: cd ${SCRIPT_DIR}/web && python3 -m http.server 8080"
+echo "Play on LAN: ${SCRIPT_DIR}/scripts/serve.sh [port]"

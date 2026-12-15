@@ -64,13 +64,23 @@ typing_games/
     ├── README.md
     ├── .gitignore
     ├── build.sh           # Packages portable web .zip into release/
-    ├── web/               # index.html, js/, assets/sprites/, assets/music/
+    ├── scripts/serve.sh   # Starts LAN-accessible HTTP server (0.0.0.0:8080)
+    ├── web/               # index.html, js/, assets/sprites/, assets/music/, assets/sfx/
     └── release/           # Final portable .zip bundles
+```
+
+## Quick Start (LAN Server)
+
+```bash
+./scripts/serve.sh        # listens on 0.0.0.0:8080 (prints local + LAN URLs)
+./scripts/serve.sh 9000   # optional custom port
 ```
 
 ---
 
 ## Changelog
+
+- **0.1.5** — Added `scripts/serve.sh` LAN-accessible launcher (`0.0.0.0:8080`).
 
 - **0.1.1** — Added 11 authentic DOOM II WAV gun/game SFX extracted from `UZDoomPB4/UZDoom64/DOOM2.WAD` (`pistol`, `shotgun`, `ssg`, `plasma`, `rocket`, `boom`, `bfg`, `flame`, `rail`, `medkit`, `hurt`), and fixed all 11 defects from Round 1 independent QA (3 distinct stat cards when full at 12 guns, `dirty` flag preventing 60Hz re-evaluation on kept partials, clipped + auto-scrolling typing bar chips, modal click-zone isolation, persistent Level-Up draft preventing `Esc`+`Tab` reroll exploit, Thunderbolt beam + chain-lightning arcs, completed multi-word GREEN chip highlight, clean `TypingStream.clear()`, full-HP medkit shield overflow/label, safe `audio.js` fallback, and `rollUniquePhrase` fallback collision guard).
 - **0.1.0** — Initial HTML5 Canvas + JS DOOM/Quake pixel-art build with 10 ComfyUI-generated sprites, 13 DOOM/Quake weapons, heated non-stop word-stream typing engine, manual blinking `[TAB]` Level-Up, recharging shield, medkit drops, and 3 DOOM MP3 music tracks.

@@ -80,6 +80,7 @@ typing_games/
 
 ## Changelog
 
+- **0.2.0** — Switched to **spaceless continuous typing** (no spaces needed!), replaced hardcoded word list with **9,275 real English words** from Hunspell `en_US.dic` (`web/assets/dictionary.txt`), and randomized **all** gun words (including starters) on every new run.
 - **0.1.5** — Added `scripts/serve.sh` LAN-accessible launcher (`0.0.0.0:8080`).
 
 - **0.1.1** — Added 11 authentic DOOM II WAV gun/game SFX extracted from `UZDoomPB4/UZDoom64/DOOM2.WAD` (`pistol`, `shotgun`, `ssg`, `plasma`, `rocket`, `boom`, `bfg`, `flame`, `rail`, `medkit`, `hurt`), and fixed all 11 defects from Round 1 independent QA (3 distinct stat cards when full at 12 guns, `dirty` flag preventing 60Hz re-evaluation on kept partials, clipped + auto-scrolling typing bar chips, modal click-zone isolation, persistent Level-Up draft preventing `Esc`+`Tab` reroll exploit, Thunderbolt beam + chain-lightning arcs, completed multi-word GREEN chip highlight, clean `TypingStream.clear()`, full-HP medkit shield overflow/label, safe `audio.js` fallback, and `rollUniquePhrase` fallback collision guard).

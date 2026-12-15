@@ -290,15 +290,56 @@ export const WEAPON_DEFS = [
   },
 ];
 
-// Punchy DOOM/Quake vocabulary for generating unique 1-3 word phrases
-const WORD_POOL = [
-  "rip", "tear", "doom", "hell", "gore", "slug", "buck", "volt", "burn", "ash",
-  "iron", "fury", "rage", "bone", "fire", "bolt", "nuke", "frag", "quad", "rail",
-  "lava", "fang", "claw", "grim", "vile", "void", "hex", "slag", "fuse", "bomb",
-  "core", "beam", "arc", "zap", "shred", "blast", "crush", "purge", "smite", "scorch",
-  "storm", "spark", "flare", "shell", "spike", "lance", "steel", "blood", "skull", "demon",
-  "cyber", "titan", "chaos", "wrath", "inferno", "plasma", "rocket", "shatter", "thunder", "crimson",
+// Runtime dictionary loaded from assets/dictionary.txt (9,275 Hunspell en_US words)
+const FALLBACK_WORDS = [
+  "acid", "apex", "arch", "ash", "axe", "bane", "bark", "bash", "beam", "bite",
+  "bolt", "bomb", "bone", "boom", "burn", "claw", "coal", "coil", "core", "crow",
+  "dark", "dart", "dash", "dawn", "doom", "dusk", "dust", "edge", "fang", "fear",
+  "fire", "flux", "fury", "gale", "gore", "grim", "grit", "hail", "haze", "heat",
+  "hell", "helm", "iron", "jade", "jolt", "keen", "kick", "lava", "lurk", "lynx",
+  "mace", "maul", "melt", "mist", "myth", "nova", "oath", "onyx", "ooze", "pike",
+  "pyre", "rage", "raid", "rail", "rend", "rift", "roar", "ruin", "rune", "rust",
+  "scar", "sear", "slag", "snap", "soot", "spark", "spin", "stab", "star", "stun",
+  "void", "volt", "wasp", "wave", "whip", "wolf", "zeal", "zest", "zinc", "zone",
 ];
+
+let activeDictionary = FALLBACK_WORDS;
+let dictionaryLoaded = false;
+
+export function setDictionaryWords(words) {
+  if (Array.isArray(words) && words.length >= 60) {
+    activeDictionary = words;
+    dictionaryLoaded = true;
+  }
+}
+
+export function isDictionaryLoaded() {
+  return dictionaryLoaded;
+}
+
+export function getDictionarySize() {
+  return activeDictionary.length;
+}
+
+export async function loadDictionary(url = "assets/dictionary.txt") {
+  if (typeof fetch !== "function") return activeDictionary.length;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return activeDictionary.length;
+    const text = await res.text();
+    const list = text
+      .split(/\r?\n/)
+      .map((w) => w.trim().toLowerCase())
+      .filter((w) => /^[a-z]{3,6}$/.test(w));
+    if (list.length >= 100) {
+      activeDictionary = list;
+      dictionaryLoaded = true;
+    }
+  } catch {
+    // Keep fallback words if fetch fails
+  }
+  return activeDictionary.length;
+}
 
 const MODIFIERS = [
   { name: "Overcharged", apply: (w) => { w.damage = Math.round(w.damage * 1.28); } },
@@ -364,59 +405,64 @@ function randInt(n) {
 }
 
 /**
- * Roll a unique 1-3 word phrase whose words don't collide identically with any owned/drafted gun.
- * Also avoids reusing a 1-word gun's exact word inside a multi-word gun so single-word guns
- * never accidentally steal words from multi-word guns!
+ * Roll a unique 1-3 word spaceless phrase from the loaded English dictionary.
+ * Guarantees NO rolled word is a substring of (or contains) any word already used
+ * in any owned/drafted gun so spaceless stream parsing is 100% unambiguous!
  */
 export function rollUniquePhrase(wordCount, existingGuns) {
-  const singleWords = new Set();
-  const usedSignatures = new Set();
+  const existingWords = [];
   for (const g of existingGuns) {
-    if (g.words.length === 1) singleWords.add(g.words[0]);
-    usedSignatures.add([...g.words].sort().join(" "));
+    for (const w of g.words) existingWords.push(w);
   }
 
-  for (let tries = 0; tries < 120; tries++) {
-    const picked = [];
-    while (picked.length < wordCount) {
-      const w = WORD_POOL[randInt(WORD_POOL.length)];
-      if (picked.includes(w)) continue;
-      if (wordCount > 1 && singleWords.has(w)) continue;
-      if (wordCount === 1 && singleWords.has(w)) continue;
-      // Avoid 1-word gun taking a word already used in an existing multi-word gun
-      if (wordCount === 1) {
-        let inMulti = false;
-        for (const g of existingGuns) {
-          if (g.words.length > 1 && g.words.includes(w)) { inMulti = true; break; }
-        }
-        if (inMulti) continue;
-      }
-      picked.push(w);
+  const conflicts = (cand, picked) => {
+    for (const w of existingWords) {
+      if (cand === w || cand.includes(w) || w.includes(cand)) return true;
     }
-    const sig = [...picked].sort().join(" ");
-    if (!usedSignatures.has(sig)) return picked;
+    for (const w of picked) {
+      if (cand === w || cand.includes(w) || w.includes(cand)) return true;
+    }
+    return false;
+  };
+
+  const dict = activeDictionary;
+  for (let tries = 0; tries < 250; tries++) {
+    const picked = [];
+    for (let k = 0; k < wordCount; k++) {
+      let found = null;
+      for (let sub = 0; sub < 40; sub++) {
+        const w = dict[randInt(dict.length)];
+        if (!conflicts(w, picked)) {
+          found = w;
+          break;
+        }
+      }
+      if (!found) break;
+      picked.push(found);
+    }
+    if (picked.length === wordCount) return picked;
   }
 
-  // Deterministic fallback (also avoids 1-word colliding with multi-word phrases)
-  const multiWords = new Set();
-  for (const g of existingGuns) {
-    if (g.words.length > 1) for (const gw of g.words) multiWords.add(gw);
-  }
+  // Deterministic scan fallback
   const fallback = [];
-  for (const w of WORD_POOL) {
-    if (singleWords.has(w) || fallback.includes(w)) continue;
-    if (wordCount === 1 && multiWords.has(w)) continue;
-    fallback.push(w);
-    if (fallback.length === wordCount) break;
+  for (const w of dict) {
+    if (!conflicts(w, fallback)) {
+      fallback.push(w);
+      if (fallback.length === wordCount) break;
+    }
   }
   return fallback;
 }
 
 export function createStarterWeapons() {
-  const pistol = { ...WEAPON_DEFS[0], words: ["shot"], modName: "" };
-  const shotgun = { ...WEAPON_DEFS[1], words: ["buck"], modName: "" };
-  const plasma = { ...WEAPON_DEFS[5], words: ["plasma", "bolt"], modName: "" };
-  return [pistol, shotgun, plasma];
+  const guns = [];
+  for (const idx of [0, 1, 5]) {
+    const base = WEAPON_DEFS[idx];
+    const gun = { ...base, modName: "" };
+    gun.words = rollUniquePhrase(gun.tier, guns);
+    guns.push(gun);
+  }
+  return guns;
 }
 
 export function rollRandomGun(existingGuns, wave) {

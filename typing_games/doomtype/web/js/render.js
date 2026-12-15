@@ -207,11 +207,11 @@ export class DoomRenderer {
     ctx.fillText("HEATED NON-STOP STREAM TYPING", px + 24, py + 34);
 
     const rules = [
-      ["NON-STOP", "#fde047", "Type space-separated words continuously — no Enter required!"],
-      ["AUTO-FIRE", "#4ade80", "Brief 0.5s pause or 4 words auto-fires every matched gun."],
+      ["NO SPACES", "#fde047", "Type continuous letters NON-STOP — no spaces or Enter needed!"],
+      ["AUTO-FIRE", "#4ade80", "Brief 0.5s pause or 24 chars auto-fires every matched gun."],
       ["ANY ORDER", "#fb923c", "2-3 word guns trigger in ANY order; partial matches stay kept."],
-      ["SELF-HEAL", "#f87171", "Typos & junk words auto-purge without breaking your flow."],
-      ["[TAB] UP",  "#38bdf8", "Manual blinking Level-Up: draft mutated guns or global stats."],
+      ["RANDOMIZE", "#38bdf8", "Every new run rolls fresh words from a 9,200+ English dictionary!"],
+      ["[TAB] UP",  "#f87171", "Manual blinking Level-Up: draft mutated guns or global stats."],
       ["COUNTERS",  "#c4b5fd", "Plasma melts Blue Shields (2.6x); Railgun pierces Armor!"],
     ];
     rules.forEach(([badge, col, desc], i) => {
@@ -662,9 +662,9 @@ export class DoomRenderer {
     // Arsenal Header
     ctx.font = "bold 13px monospace";
     ctx.fillStyle = "#f97316";
-    ctx.fillText(`ARSENAL (${game.weapons.length}/12) — TYPE ANY ORDER`, sx, listStartY - 6);
+    ctx.fillText(`ARSENAL (${game.weapons.length}/12) — NO SPACES, ANY ORDER`, sx, listStartY - 6);
 
-    const activeWords = new Set(game.typing.text.trim().split(/\s+/).filter(Boolean));
+    const activeWords = game.typing.activeMatchedWords(game.weapons);
     let y = listStartY;
     const cardH = 40;
     for (const gun of game.weapons) {
@@ -685,16 +685,18 @@ export class DoomRenderer {
       ctx.fillText(`[${gun.tag}]`, sx + sw - 8, y + 15);
       ctx.textAlign = "left";
 
+      // Spaceless contiguous component word pills (alternating subtle shades, bright green when matched!)
       let wx = sx + 8;
       ctx.font = "bold 13px monospace";
-      for (const w of gun.words) {
+      for (let wi = 0; wi < gun.words.length; wi++) {
+        const w = gun.words[wi];
         const isHit = activeWords.has(w);
-        const tw = ctx.measureText(w).width + 10;
-        ctx.fillStyle = isHit ? "#166534" : "#272030";
+        const tw = ctx.measureText(w).width + 6;
+        ctx.fillStyle = isHit ? "#166534" : (wi % 2 === 0 ? "#272030" : "#32283d");
         ctx.fillRect(wx, y + 20, tw, 15);
         ctx.fillStyle = isHit ? "#86efac" : "#e2e8f0";
-        ctx.fillText(w, wx + 5, y + 32);
-        wx += tw + 6;
+        ctx.fillText(w, wx + 3, y + 32);
+        wx += tw;
       }
 
       y += cardH;
@@ -722,7 +724,7 @@ export class DoomRenderer {
 
     ctx.font = "bold 13px monospace";
     ctx.fillStyle = "#94a3b8";
-    ctx.fillText("NON-STOP TYPING STREAM (pause or fill 4 words to fire):", 18, TYPING_Y + 34);
+    ctx.fillText("NON-STOP SPACELESS STREAM (just type letters — pause or 24 chars fires):", 18, TYPING_Y + 34);
 
     if (game.typing.discardFlash > 0 && game.typing.lastDiscarded.length > 0) {
       ctx.textAlign = "right";
@@ -752,8 +754,8 @@ export class DoomRenderer {
 
     let totalW = 16;
     const widths = tokens.map((tk) => {
-      const tw = ctx.measureText(tk.word).width + 14;
-      totalW += tw + 8;
+      const tw = ctx.measureText(tk.word).width + 6;
+      totalW += tw + 2;
       return tw;
     });
     const scrollX = Math.max(0, totalW - (boxW - 24));
@@ -774,10 +776,10 @@ export class DoomRenderer {
       else { bg = "#450a0a"; fg = "#fca5a5"; }
 
       ctx.fillStyle = bg;
-      ctx.fillRect(cx - 4, TYPING_Y + 54, tw, 36);
+      ctx.fillRect(cx - 2, TYPING_Y + 54, tw, 36);
       ctx.fillStyle = fg;
-      ctx.fillText(tk.word, cx + 3, cy);
-      cx += tw + 8;
+      ctx.fillText(tk.word, cx + 1, cy);
+      cx += tw + 2;
     }
 
     if (Math.floor(nowMs / 350) % 2 === 0) {
@@ -832,7 +834,7 @@ export class DoomRenderer {
 
         ctx.font = "bold 18px monospace";
         ctx.fillStyle = "#fde047";
-        ctx.fillText(`Phrase (${g.words.length}w): "${g.words.join(" ")}"`, cx + 22, cy + 62);
+        ctx.fillText(`Trigger (${g.words.length}w, no space): "${g.words.join("")}"`, cx + 22, cy + 62);
 
         ctx.font = "14px monospace";
         ctx.fillStyle = "#e2e8f0";

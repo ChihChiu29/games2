@@ -20,6 +20,11 @@ Tracks every version bump and independent subagent browser-playtesting iteration
 - **Collision & Balance Fixes:** Upgraded projectile collision to exact segment-to-circle (`distPointToSegment`) so Railgun/Thunderbolt never tunnel past Imps at low FPS; tracked `splashHitIds` + `boomPlayed` so piercing+splash weapons never multi-detonate on the same enemy or stack boom SFX; fixed `TypingStream.backspace()` so editing an in-progress word doesn't set `completedDirty`.
 - **Polish Improvements:** Added bespoke flickering fire-jet visuals for `flame` and hyper-velocity violet lance streaks for `rail`, switched HUD WPM to a responsive rolling 15-second window (`-- WPM` before 1s, `averageWpm()` on Game Over), added steel-grey vs. violet armor-pierce damage number color coding, renamed `"Grenade Launch"` → `"Grenade Launcher"`, and added `shield_trooper` to the Title screen bottom-right for 4-corner symmetry.
 
+## v0.2.0 (Spaceless Stream Typing + 9,275-Word Hunspell Dictionary + Randomized Starters)
+- **Spaceless Typing Engine (`typing.js`):** Removed spaces from all gun triggers and switched to a greedy longest-word spaceless stream scanner (`segmentSpaceless`)—just type continuous letters (`a-z`) non-stop! Order-independent multi-word matching, auto junk purging, and partial-match preservation all work seamlessly without spaces (pressing Space is harmlessly ignored).
+- **Real English Dictionary (`web/assets/dictionary.txt`):** Replaced the hardcoded word list with **9,275 real 3–6 letter English words** extracted from Hunspell `en_US.dic` (the same dictionary engine Chrome uses) intersected with `/usr/share/dict/american-english`, loaded dynamically via `fetch("assets/dictionary.txt")`.
+- **Per-Run Randomized Starters (`weapons.js`):** Every new game now rolls brand-new random dictionary words for ALL guns—including all 3 starter guns (Pistol, Combat Shotgun, Plasma Rifle)—with strict substring-free collision checks so spaceless segmentation is always unambiguous.
+
 ## v0.1.5 (LAN Server Launcher Script)
 - Added `scripts/serve.sh` to start the DoomType web server bound to `0.0.0.0` (LAN-accessible, default port `8080`, overrideable via `./scripts/serve.sh <port>`) and print both local and LAN URLs.
 

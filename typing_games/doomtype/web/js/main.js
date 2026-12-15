@@ -1,6 +1,7 @@
 import { DoomTypeGame } from "./game.js";
 import { DoomRenderer, SpriteBank, CANVAS_W, CANVAS_H } from "./render.js";
 import { DoomAudio } from "./audio.js";
+import { loadDictionary } from "./weapons.js";
 
 const canvas = document.getElementById("game");
 canvas.width = CANVAS_W;
@@ -10,6 +11,13 @@ const audio = new DoomAudio();
 const sprites = new SpriteBank();
 const game = new DoomTypeGame(audio);
 const renderer = new DoomRenderer(canvas, sprites, audio);
+
+// Load full 9,275-word Hunspell English dictionary and re-roll starter words if still on Title
+loadDictionary().then(() => {
+  if (game.state === "TITLE") {
+    game.resetRun(true);
+  }
+});
 
 // Expose for debugging/testing
 window.__DOOMTYPE__ = { game, audio, renderer };

@@ -130,19 +130,26 @@ async function main() {
   await sleep(500);
   await shot("02_start");
 
-  // 3. Type non-stop: 'plasma shot bolt buck' -> fires Plasma + Pistol + Shotgun!
-  await typeStr("plasma shot bolt buck ");
-  await sleep(180);
+  // Read dynamically rolled starter gun phrases from the 9,275-word dictionary!
+  const startersRes = await send("Runtime.evaluate", {
+    expression: `window.__DOOMTYPE__.game.weapons.map(w => w.words)`,
+    returnByValue: true,
+  });
+  const [w0, w1, w2] = startersRes.result.value;
+
+  // 3. Type SPACELESS non-stop: w2[0] + w0[0] + w2[1] + w1[0] -> fires Plasma + Pistol + Shotgun!
+  await typeStr(`${w2[0]}${w0[0]}${w2[1]}${w1[0]}`);
+  await sleep(600);
   await shot("03_combat_firing");
 
-  // 4. Test partial multi-word match + junk typing (before pause triggers)
-  await typeStr("plasma badtypo");
+  // 4. Test spaceless partial multi-word match + junk typing (before pause triggers)
+  await typeStr(`${w2[0]}qqq`);
   await sleep(120);
   await shot("04_typing_chips");
 
-  // Wait for pause auto-check to purge 'badtypo' and keep 'plasma '
+  // Wait for pause auto-check to purge 'qqq' and keep w2[0]
   await sleep(650);
-  await typeStr("bolt shot buck ");
+  await typeStr(`${w2[1]}${w0[0]}`);
   await sleep(250);
 
   // 5. Fight enough to trigger pending Level-Up, then press Tab!

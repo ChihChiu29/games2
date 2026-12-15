@@ -207,10 +207,10 @@ export class DoomRenderer {
     ctx.fillText("HEATED NON-STOP STREAM TYPING", px + 24, py + 34);
 
     const rules = [
-      ["NO SPACES", "#fde047", "Type continuous letters NON-STOP — no spaces or Enter needed!"],
-      ["AUTO-FIRE", "#4ade80", "Brief 0.5s pause or 24 chars auto-fires every matched gun."],
-      ["ANY ORDER", "#fb923c", "2-3 word guns trigger in ANY order; partial matches stay kept."],
-      ["RANDOMIZE", "#38bdf8", "Every new run rolls fresh words from a 9,200+ English dictionary!"],
+      ["AUTO-FIRE", "#4ade80", "All loaded guns auto-fire at demons like a survivor game!"],
+      ["TYPE LOAD", "#fde047", "Type continuous letters (NO spaces!) to RELOAD empty mags."],
+      ["ANY ORDER", "#fb923c", "2-3 word guns reload in ANY order; partials stay kept."],
+      ["RANDOMIZE", "#38bdf8", "Every new run rolls fresh words from 9,275 English words!"],
       ["[TAB] UP",  "#f87171", "Manual blinking Level-Up: draft mutated guns or global stats."],
       ["COUNTERS",  "#c4b5fd", "Plasma melts Blue Shields (2.6x); Railgun pierces Armor!"],
     ];
@@ -662,42 +662,64 @@ export class DoomRenderer {
     // Arsenal Header
     ctx.font = "bold 13px monospace";
     ctx.fillStyle = "#f97316";
-    ctx.fillText(`ARSENAL (${game.weapons.length}/12) — NO SPACES, ANY ORDER`, sx, listStartY - 6);
+    ctx.fillText(`ARSENAL (${game.weapons.length}/12) — TYPE TO RELOAD`, sx, listStartY - 6);
 
     const activeWords = game.typing.activeMatchedWords(game.weapons);
     let y = listStartY;
     const cardH = 40;
     for (const gun of game.weapons) {
       if (y + cardH > CANVAS_H - 6) break;
-      ctx.fillStyle = gun.fireFlash > 0 ? "#3b1d1d" : "#1c1520";
+      const isEmpty = gun.ammo <= 0;
+      const emptyBlink = isEmpty && Math.floor(nowMs / 300) % 2 === 0;
+
+      ctx.fillStyle =
+        gun.reloadFlash > 0 ? "#123042" :
+        gun.fireFlash > 0 ? "#3b1d1d" :
+        isEmpty ? "#241116" : "#1c1520";
       ctx.fillRect(sx, y, sw, cardH - 3);
-      ctx.strokeStyle = gun.fireFlash > 0 ? "#fde047" : "#322436";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle =
+        gun.reloadFlash > 0 ? "#38bdf8" :
+        emptyBlink ? "#ef4444" :
+        gun.fireFlash > 0 ? "#fde047" : "#322436";
+      ctx.lineWidth = (gun.reloadFlash > 0 || emptyBlink) ? 2 : 1;
       ctx.strokeRect(sx, y, sw, cardH - 3);
 
-      ctx.font = "bold 13px monospace";
-      ctx.fillStyle = gun.color;
-      ctx.fillText(gun.displayName || gun.name, sx + 8, y + 15);
+      // Line 1: Gun Name + Live Ammo Counter + Tag
+      ctx.font = "bold 12px monospace";
+      ctx.fillStyle = isEmpty ? "#94a3b8" : gun.color;
+      ctx.fillText(gun.displayName || gun.name, sx + 8, y + 14);
 
       ctx.textAlign = "right";
       ctx.font = "bold 11px monospace";
-      ctx.fillStyle = gun.tag === "SHIELD" ? "#38bdf8" : gun.tag === "EXPL" ? "#fb7185" : gun.tag === "BFG" ? "#4ade80" : "#fbbf24";
-      ctx.fillText(`[${gun.tag}]`, sx + sw - 8, y + 15);
+      if (isEmpty) {
+        ctx.fillStyle = emptyBlink ? "#fca5a5" : "#ef4444";
+        ctx.fillText(`EMPTY! [${gun.tag}]`, sx + sw - 8, y + 14);
+      } else {
+        ctx.fillStyle = gun.reloadFlash > 0 ? "#7dd3fc" : "#fde047";
+        ctx.fillText(`${gun.ammo}/${gun.maxAmmo} [${gun.tag}]`, sx + sw - 8, y + 14);
+      }
       ctx.textAlign = "left";
 
-      // Spaceless contiguous component word pills (alternating subtle shades, bright green when matched!)
+      // Spaceless contiguous component word pills
       let wx = sx + 8;
-      ctx.font = "bold 13px monospace";
+      ctx.font = "bold 12px monospace";
       for (let wi = 0; wi < gun.words.length; wi++) {
         const w = gun.words[wi];
         const isHit = activeWords.has(w);
         const tw = ctx.measureText(w).width + 6;
         ctx.fillStyle = isHit ? "#166534" : (wi % 2 === 0 ? "#272030" : "#32283d");
-        ctx.fillRect(wx, y + 20, tw, 15);
-        ctx.fillStyle = isHit ? "#86efac" : "#e2e8f0";
-        ctx.fillText(w, wx + 3, y + 32);
+        ctx.fillRect(wx, y + 18, tw, 14);
+        ctx.fillStyle = isHit ? "#86efac" : (isEmpty ? "#fde047" : "#e2e8f0");
+        ctx.fillText(w, wx + 3, y + 29);
         wx += tw;
       }
+
+      // Slim live Ammo Gauge bar along bottom edge of card
+      const ammoFrac = Math.max(0, Math.min(1, gun.ammo / Math.max(1, gun.maxAmmo)));
+      ctx.fillStyle = "#0f0b12";
+      ctx.fillRect(sx + 1, y + cardH - 6, sw - 2, 3);
+      ctx.fillStyle = gun.reloadFlash > 0 ? "#38bdf8" : (ammoFrac > 0.35 ? "#22c55e" : "#f97316");
+      ctx.fillRect(sx + 1, y + cardH - 6, Math.round((sw - 2) * ammoFrac), 3);
 
       y += cardH;
     }
@@ -724,7 +746,7 @@ export class DoomRenderer {
 
     ctx.font = "bold 13px monospace";
     ctx.fillStyle = "#94a3b8";
-    ctx.fillText("NON-STOP SPACELESS STREAM (just type letters — pause or 24 chars fires):", 18, TYPING_Y + 34);
+    ctx.fillText("SPACELESS RELOAD STREAM (type gun words to reload — pause or 24 chars):", 18, TYPING_Y + 34);
 
     if (game.typing.discardFlash > 0 && game.typing.lastDiscarded.length > 0) {
       ctx.textAlign = "right";
@@ -733,8 +755,8 @@ export class DoomRenderer {
       ctx.textAlign = "left";
     } else if (game.volleyFlash > 0) {
       ctx.textAlign = "right";
-      ctx.fillStyle = "#4ade80";
-      ctx.fillText(`VOLLEY FIRED! (Streak x${game.streak})`, ARENA_W - 18, TYPING_Y + 34);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText(`RELOADED! (Streak x${game.streak})`, ARENA_W - 18, TYPING_Y + 34);
       ctx.textAlign = "left";
     }
 
@@ -790,7 +812,7 @@ export class DoomRenderer {
 
     ctx.font = "12px monospace";
     ctx.fillStyle = "#64748b";
-    ctx.fillText("GREEN=Ready to fire  |  AMBER=Multi-word partial (kept)  |  RED=Junk (auto-purged)  |  TAB=Level Up", 18, TYPING_Y + 124);
+    ctx.fillText("GREEN=Reload ready  |  AMBER=Multi-word partial (kept)  |  RED=Junk (auto-purged)  |  TAB=Level Up", 18, TYPING_Y + 124);
   }
 
   renderLevelUpModal(ctx, game) {
@@ -846,9 +868,9 @@ export class DoomRenderer {
         if (g.splash > 0) extras.push(`Spl:${g.splash}`);
         if (g.burn > 0) extras.push(`Burn:${g.burn.toFixed(1)}s`);
         if (g.armorPierce) extras.push("AP");
-        const extraStr = extras.length ? `  ${extras.join(" ")}` : "";
+        const extraStr = extras.length ? ` ${extras.join(" ")}` : "";
         ctx.fillText(
-          `DMG:${g.damage}  Shots:${g.pellets}  Ang:${g.spreadDeg}d  Spd:${g.speed}  Shd:${g.shieldMult}x${extraStr}`,
+          `DMG:${g.damage} Mag:${g.maxAmmo} ${(1 / g.fireInterval).toFixed(1)}/s Shots:${g.pellets} Shd:${g.shieldMult}x${extraStr}`,
           cx + 22, cy + 106
         );
       } else {
@@ -889,7 +911,7 @@ export class DoomRenderer {
     ctx.fillText(`Time Survived : ${mins}:${secs}  (Wave ${game.wave})`, mx + mw / 2, my + 125);
     ctx.fillText(`Demons Slain  : ${game.kills}`, mx + mw / 2, my + 157);
     ctx.fillText(`Level Reached : ${game.player.level}  (Guns: ${game.weapons.length})`, mx + mw / 2, my + 189);
-    ctx.fillText(`Volleys Fired : ${game.shotsFired}  (Best Streak: x${game.bestStreak})`, mx + mw / 2, my + 221);
+    ctx.fillText(`Volleys Fired : ${game.shotsFired}  (Reloads: ${game.reloadsCompleted}, Best: x${game.bestStreak})`, mx + mw / 2, my + 221);
     ctx.fillText(`Typing Speed  : ${game.averageWpm()} WPM`, mx + mw / 2, my + 253);
 
     ctx.font = "bold 22px monospace";

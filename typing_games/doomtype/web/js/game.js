@@ -64,6 +64,7 @@ export class DoomTypeGame {
     this.wave = 1;
     this.kills = 0;
     this.shotsFired = 0;
+    this.reloadsCompleted = 0;
     this.wordsMatched = 0;
     this.charsTyped = 0;
     this.keystrokeTimes = [];
@@ -90,6 +91,7 @@ export class DoomTypeGame {
       xpNext: 32,
       pendingLevelUps: 0,
       dmgMult: 1.0,
+      fireRateMult: 1.0,
       critChance: 0.10,
       bonusPellets: 0,
       muzzleFlash: 0,
@@ -145,7 +147,7 @@ export class DoomTypeGame {
         this.weapons.push(ch.gun);
       }
     } else if (ch.type === "stat") {
-      ch.upgrade.apply(this.player);
+      ch.upgrade.apply(this.player, this.weapons);
     }
     this.player.pendingLevelUps = Math.max(0, this.player.pendingLevelUps - 1);
     if (this.player.pendingLevelUps > 0) {
@@ -291,6 +293,16 @@ export class DoomTypeGame {
     return best;
   }
 
+  reloadWeapon(gun) {
+    this.reloadsCompleted++;
+    gun.ammo = gun.maxAmmo;
+    gun.fireTimer = Math.min(gun.fireTimer, 0.08);
+    gun.reloadFlash = 0.45;
+    this.volleyFlash = 0.28;
+    if (this.audio) this.audio.playSfx("reload");
+    this.spawnFloat(this.player.x, this.player.y - 30, `RELOAD ${gun.name.split(" ")[0].toUpperCase()}!`, "#38bdf8", false);
+  }
+
   fireWeapon(gun) {
     this.shotsFired++;
     const target = this.findBestTarget(gun);
@@ -301,7 +313,6 @@ export class DoomTypeGame {
     }
     this.player.muzzleFlash = 0.14;
     this.player.recoil = gun.tier === 3 ? 6 : gun.tier === 2 ? 4 : 2.5;
-    this.volleyFlash = 0.25;
     this.shake = Math.min(10, this.shake + (gun.tier === 3 ? 6.5 : gun.tier === 2 ? 3.0 : 1.2));
 
     if (this.audio) this.audio.playSfx(gun.sfx || "pistol");
@@ -524,6 +535,7 @@ export class DoomTypeGame {
 
     for (const w of this.weapons) {
       if (w.fireFlash > 0) w.fireFlash = Math.max(0, w.fireFlash - dt);
+      if (w.reloadFlash > 0) w.reloadFlash = Math.max(0, w.reloadFlash - dt);
     }
 
     // Wave progression (escalating enemy QUALITY, steady pace!)
@@ -541,7 +553,7 @@ export class DoomTypeGame {
       }
     }
 
-    // 1. Evaluate heated non-stop typing stream
+    // 1. Evaluate heated non-stop spaceless typing stream -> RELOAD matched guns!
     const evalRes = this.typing.update(dtMs, this.weapons);
     if (evalRes.evaluated) {
       if (evalRes.discarded.length > 0 && evalRes.triggered.length === 0) {
@@ -552,8 +564,19 @@ export class DoomTypeGame {
         this.streak += evalRes.triggered.length;
         if (this.streak > this.bestStreak) this.bestStreak = this.streak;
         for (const hit of evalRes.triggered) {
-          this.fireWeapon(hit.gun);
+          this.reloadWeapon(hit.gun);
         }
+      }
+    }
+
+    // 1b. Survivor-style Auto-Fire for all loaded guns!
+    for (const gun of this.weapons) {
+      if (gun.ammo <= 0) continue;
+      gun.fireTimer -= dt * this.player.fireRateMult;
+      if (gun.fireTimer <= 0 && this.enemies.length > 0) {
+        gun.ammo--;
+        gun.fireTimer = gun.fireInterval;
+        this.fireWeapon(gun);
       }
     }
 

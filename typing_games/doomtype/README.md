@@ -80,6 +80,7 @@ typing_games/
 
 ## Changelog
 
+- **0.3.0** — **Auto-Fire + Typing Reload:** Loaded guns now auto-fire survivor-style on their own cadences while spaceless typing reloads empty/low magazines (with live `ammo/max` gauges, blinking `EMPTY!` alerts, `DSSGCOCK` reload SFX, `Extended Mag` / `Rapid Cycle` modifiers, and `Auto-Loader` upgrade).
 - **0.2.0** — Switched to **spaceless continuous typing** (no spaces needed!), replaced hardcoded word list with **9,275 real English words** from Hunspell `en_US.dic` (`web/assets/dictionary.txt`), and randomized **all** gun words (including starters) on every new run.
 - **0.1.5** — Added `scripts/serve.sh` LAN-accessible launcher (`0.0.0.0:8080`).
 

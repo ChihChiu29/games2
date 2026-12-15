@@ -20,6 +20,7 @@ const SFX_FILES = {
   bfg: "assets/sfx/bfg.wav",
   flame: "assets/sfx/flame.wav",
   rail: "assets/sfx/rail.wav",
+  reload: "assets/sfx/rail.wav",
   medkit: "assets/sfx/medkit.wav",
   hurt: "assets/sfx/hurt.wav",
 };
@@ -188,6 +189,7 @@ export class DoomAudio {
         osc.stop(now + 0.14);
         break;
       case "rail":
+      case "reload":
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(1200, now);
         osc.frequency.exponentialRampToValueAtTime(120, now + 0.22);

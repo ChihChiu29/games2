@@ -22,6 +22,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 6,
     speed: 620,
     damage: 16,
+    maxAmmo: 8,
+    fireInterval: 0.65,
     pierce: 1,
     splash: 0,
     burn: 0,
@@ -43,6 +45,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 24,
     speed: 520,
     damage: 11,
+    maxAmmo: 5,
+    fireInterval: 1.05,
     pierce: 1,
     splash: 0,
     burn: 0,
@@ -64,6 +68,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 14,
     speed: 680,
     damage: 9,
+    maxAmmo: 10,
+    fireInterval: 0.48,
     pierce: 2,
     splash: 0,
     burn: 0,
@@ -85,6 +91,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 10,
     speed: 700,
     damage: 10,
+    maxAmmo: 9,
+    fireInterval: 0.55,
     pierce: 1,
     splash: 0,
     burn: 0,
@@ -108,6 +116,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 38,
     speed: 500,
     damage: 14,
+    maxAmmo: 4,
+    fireInterval: 1.35,
     pierce: 1,
     splash: 0,
     burn: 0,
@@ -129,6 +139,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 14,
     speed: 640,
     damage: 14,
+    maxAmmo: 7,
+    fireInterval: 0.65,
     pierce: 2,
     splash: 0,
     burn: 0,
@@ -150,6 +162,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 18,
     speed: 720,
     damage: 10,
+    maxAmmo: 8,
+    fireInterval: 0.50,
     pierce: 1,
     splash: 0,
     burn: 0,
@@ -171,6 +185,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 18,
     speed: 370,
     damage: 42,
+    maxAmmo: 4,
+    fireInterval: 1.45,
     pierce: 1,
     splash: 78,
     burn: 0,
@@ -192,6 +208,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 34,
     speed: 390,
     damage: 12,
+    maxAmmo: 6,
+    fireInterval: 0.90,
     pierce: 3,
     splash: 0,
     burn: 4.5,
@@ -213,6 +231,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 0,
     speed: 1250,
     damage: 88,
+    maxAmmo: 3,
+    fireInterval: 1.60,
     pierce: 9,
     splash: 0,
     burn: 0,
@@ -236,6 +256,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 12,
     speed: 440,
     damage: 92,
+    maxAmmo: 3,
+    fireInterval: 1.55,
     pierce: 1,
     splash: 120,
     burn: 2.0,
@@ -257,6 +279,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 28,
     speed: 980,
     damage: 58,
+    maxAmmo: 4,
+    fireInterval: 1.15,
     pierce: 5,
     splash: 55,
     burn: 0,
@@ -278,6 +302,8 @@ export const WEAPON_DEFS = [
     spreadDeg: 0,
     speed: 280,
     damage: 165,
+    maxAmmo: 2,
+    fireInterval: 2.20,
     pierce: 6,
     splash: 165,
     burn: 3.0,
@@ -358,6 +384,8 @@ const MODIFIERS = [
   { name: "Volatile", apply: (w) => { w.splash = Math.max(55, Math.round(w.splash * 1.35)); } },
   { name: "Incendiary", apply: (w) => { w.burn = Math.max(3.5, w.burn + 2.5); } },
   { name: "Shield-Breaker", apply: (w) => { w.shieldMult = Number((w.shieldMult + 1.0).toFixed(1)); } },
+  { name: "Extended Mag", apply: (w) => { w.maxAmmo = Math.max(w.maxAmmo + 2, Math.round(w.maxAmmo * 1.45)); } },
+  { name: "Rapid Cycle", apply: (w) => { w.fireInterval = Number(Math.max(0.25, w.fireInterval * 0.78).toFixed(2)); } },
 ];
 
 export const PLAYER_UPGRADES = [
@@ -387,6 +415,20 @@ export const PLAYER_UPGRADES = [
       player.maxShield += 25;
       player.shield = player.maxShield;
       player.shieldRegen += 3.5;
+    },
+  },
+  {
+    id: "rate_up",
+    title: "Auto-Loader (+20% Fire Rate & +25% Mag Size)",
+    desc: "All guns auto-fire faster and hold larger magazines!",
+    apply: (player, weapons) => {
+      player.fireRateMult += 0.20;
+      if (weapons) {
+        for (const w of weapons) {
+          w.maxAmmo = Math.max(w.maxAmmo + 1, Math.round(w.maxAmmo * 1.25));
+          w.ammo = w.maxAmmo;
+        }
+      }
     },
   },
   {
@@ -456,32 +498,31 @@ export function rollUniquePhrase(wordCount, existingGuns) {
 
 export function createStarterWeapons() {
   const guns = [];
-  for (const idx of [0, 1, 5]) {
+  const delays = [0.25, 0.55, 0.85];
+  [0, 1, 5].forEach((idx, i) => {
     const base = WEAPON_DEFS[idx];
-    const gun = { ...base, modName: "" };
+    const gun = { ...base, modName: "", ammo: base.maxAmmo, fireTimer: delays[i], reloadFlash: 0, fireFlash: 0 };
     gun.words = rollUniquePhrase(gun.tier, guns);
     guns.push(gun);
-  }
+  });
   return guns;
 }
 
 export function rollRandomGun(existingGuns, wave) {
-  // Weight higher-tier guns slightly more as waves progress
   const candidates = WEAPON_DEFS.filter((d) => {
     if (wave <= 1 && d.tier === 3) return Math.random() < 0.35;
     return true;
   });
 
-  // Prefer unowned gun types 75% of the time
   const ownedIds = new Set(existingGuns.map((g) => g.id));
   const unowned = candidates.filter((c) => !ownedIds.has(c.id));
   const pool = unowned.length > 0 && Math.random() < 0.78 ? unowned : candidates;
   const base = pool[randInt(pool.length)];
 
-  const gun = { ...base, modName: "" };
-  // Apply 1 random modifier (and a 2nd on wave >= 3 occasionally)
+  const gun = { ...base, modName: "", fireTimer: 0.2, reloadFlash: 0, fireFlash: 0 };
   const mod = MODIFIERS[randInt(MODIFIERS.length)];
   mod.apply(gun);
+  gun.ammo = gun.maxAmmo;
   gun.modName = mod.name;
   gun.displayName = `${mod.name} ${gun.name}`;
   gun.words = rollUniquePhrase(gun.tier, existingGuns);

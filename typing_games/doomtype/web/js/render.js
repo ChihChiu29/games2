@@ -839,8 +839,14 @@ export class DoomRenderer {
         ctx.fillText(g.desc, cx + 22, cy + 86);
 
         ctx.fillStyle = "#94a3b8";
+        const extras = [];
+        if (g.pierce > 1) extras.push(`Prc:${g.pierce}`);
+        if (g.splash > 0) extras.push(`Spl:${g.splash}`);
+        if (g.burn > 0) extras.push(`Burn:${g.burn.toFixed(1)}s`);
+        if (g.armorPierce) extras.push("AP");
+        const extraStr = extras.length ? `  ${extras.join(" ")}` : "";
         ctx.fillText(
-          `DMG:${g.damage}  Pellets:${g.pellets}  Spread:${g.spreadDeg}deg  Spd:${g.speed}  Shield:${g.shieldMult}x`,
+          `DMG:${g.damage}  Shots:${g.pellets}  Ang:${g.spreadDeg}d  Spd:${g.speed}  Shd:${g.shieldMult}x${extraStr}`,
           cx + 22, cy + 106
         );
       } else {

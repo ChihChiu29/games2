@@ -29,7 +29,8 @@ canvas.addEventListener("click", (e) => {
 
   for (const z of renderer.clickZones) {
     if (sx >= z.x && sx <= z.x + z.w && sy >= z.y && sy <= z.y + z.h) {
-      if (z.action === "start" || z.action === "retry") game.startRun();
+      if (z.action === "start") game.startRun();
+      else if (z.action === "retry") { if (game.gameOverLock <= 0) game.startRun(); }
       else if (z.action === "levelup") game.openLevelUp();
       else if (z.action === "next_track") audio.nextTrack();
       else if (z.action === "toggle_mute") audio.toggleMute();

@@ -30,7 +30,7 @@ export const WEAPON_DEFS = [
     knockback: 18,
     radius: 4,
     sfx: "pistol",
-    desc: "Crisp twin high-velocity sidearm rounds",
+    desc: "Crisp high-velocity sidearm volley",
   },
   {
     id: "shotgun",
@@ -51,7 +51,7 @@ export const WEAPON_DEFS = [
     knockback: 28,
     radius: 4,
     sfx: "shotgun",
-    desc: "5 buckshot pellets in a 24-deg cone with pushback",
+    desc: "Spread buckshot blast with reliable pushback",
   },
   {
     id: "nailgun",
@@ -72,7 +72,7 @@ export const WEAPON_DEFS = [
     knockback: 12,
     radius: 3,
     sfx: "nail",
-    desc: "6 rapid piercing steel nails from Quake",
+    desc: "Rapid piercing steel nails from Quake",
   },
   {
     id: "machinegun",
@@ -93,7 +93,7 @@ export const WEAPON_DEFS = [
     knockback: 14,
     radius: 3,
     sfx: "pistol",
-    desc: "Tight 5-round high-speed rifle volley",
+    desc: "Tight high-speed rifle burst",
   },
 
   // === 2-WORD HEAVY / TACTICAL GUNS ===
@@ -116,7 +116,7 @@ export const WEAPON_DEFS = [
     knockback: 52,
     radius: 4,
     sfx: "ssg",
-    desc: "10-pellet double-barrel blast with massive knockback",
+    desc: "Double-barrel blast with massive knockback",
   },
   {
     id: "plasma",
@@ -137,7 +137,7 @@ export const WEAPON_DEFS = [
     knockback: 14,
     radius: 5,
     sfx: "plasma",
-    desc: "7 plasma bolts: 2.6x bonus damage vs Energy Shields!",
+    desc: "Piercing plasma bolts that shred Energy Shields!",
   },
   {
     id: "chaingun",
@@ -158,7 +158,7 @@ export const WEAPON_DEFS = [
     knockback: 16,
     radius: 3,
     sfx: "nail",
-    desc: "12-bullet rotary shredder volley",
+    desc: "High-volume rotary shredder volley",
   },
   {
     id: "grenade",
@@ -179,7 +179,7 @@ export const WEAPON_DEFS = [
     knockback: 55,
     radius: 7,
     sfx: "boom",
-    desc: "Twin explosive pineapples with 78px blast splash",
+    desc: "Explosive pineapples with wide blast splash",
   },
   {
     id: "flamer",
@@ -200,7 +200,7 @@ export const WEAPON_DEFS = [
     knockback: 10,
     radius: 6,
     sfx: "flame",
-    desc: "8 piercing fire jets that ignite demons for 4.5s DoT",
+    desc: "Piercing fire jets that ignite demons with burning DoT",
   },
   {
     id: "railgun",
@@ -244,7 +244,7 @@ export const WEAPON_DEFS = [
     knockback: 90,
     radius: 8,
     sfx: "rocket",
-    desc: "Twin heavy rockets: colossal 120px blast + burn + push",
+    desc: "Heavy rockets: colossal blast splash + burn + push",
   },
   {
     id: "thunderbolt",
@@ -265,7 +265,7 @@ export const WEAPON_DEFS = [
     knockback: 26,
     radius: 5,
     sfx: "plasma",
-    desc: "Quake lightning storm: 3.2x vs Shields + chain arcs!",
+    desc: "Quake lightning storm: melts Shields + chain arcs!",
   },
   {
     id: "bfg9000",

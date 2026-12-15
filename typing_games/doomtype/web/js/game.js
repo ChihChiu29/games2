@@ -115,6 +115,7 @@ export class DoomTypeGame {
     this.bannerText = "";
     this.bannerTimer = 0;
     this.bossSpawnedWave = 0;
+    this.gameOverLock = 0;
 
     // Seed 2 early Imps on the perimeter so action begins right away
     this.spawnEnemy("imp");
@@ -165,6 +166,7 @@ export class DoomTypeGame {
     }
 
     if (this.state === "GAMEOVER") {
+      if (this.gameOverLock > 0) return;
       if (key === "Enter" || key === " " || key === "r" || key === "R") {
         this.startRun();
       }
@@ -500,6 +502,10 @@ export class DoomTypeGame {
   }
 
   update(dt) {
+    if (this.state === "GAMEOVER") {
+      if (this.gameOverLock > 0) this.gameOverLock = Math.max(0, this.gameOverLock - dt);
+      return;
+    }
     if (this.state !== "PLAYING") return;
 
     const dtMs = dt * 1000;
@@ -617,13 +623,13 @@ export class DoomTypeGame {
             if (!p.boomPlayed) {
               p.boomPlayed = true;
               if (this.audio) this.audio.playSfx("boom");
-              this.addDecal(p.x, p.y, "scorch", Math.min(34, p.splash * 0.32));
-              this.rings.push({ x: p.x, y: p.y, r: 10, maxR: p.splash, color: p.color, life: 0.28, maxLife: 0.28 });
-              this.spawnBurst(p.x, p.y, p.color, 14);
+              this.addDecal(e.x, e.y, "scorch", Math.min(34, p.splash * 0.32));
+              this.rings.push({ x: e.x, y: e.y, r: 10, maxR: p.splash, color: p.color, life: 0.28, maxLife: 0.28 });
+              this.spawnBurst(e.x, e.y, p.color, 14);
             }
             for (const other of this.enemies) {
               if (other.hp <= 0 || p.splashHitIds.has(other.id)) continue;
-              if (Math.hypot(other.x - p.x, other.y - p.y) <= p.splash) {
+              if (other.id === e.id || Math.hypot(other.x - e.x, other.y - e.y) <= p.splash) {
                 p.splashHitIds.add(other.id);
                 this.damageEnemy(other, p.dmg, p);
               }
@@ -785,6 +791,7 @@ export class DoomTypeGame {
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;
+      this.gameOverLock = 0.75;
       this.state = "GAMEOVER";
     }
   }

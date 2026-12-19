@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.19.apk
+   # Output: stepparty/release/stepparty_v3.20.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.20:** Switched active `2026-12` banner to **🍡 Cozy Corner Pals** (12 Sumikko-style right-running pastel critters, 24 new frames = 72 total bundled frames) with `stepsPerDraw = 5,000`, structured all banners into `stepparty/banners/` (archiving `2026-12-santa-fluffy` for 1-command restoration), added per-user `stepsPerDrawOverride` promo support (`tools/set_user_promo.py`), and enabled rarity glow (`光暈`) on remote-URL banners too.
 - **v3.19:** Polished the Party tab: sorted players by rank (`#1` first with alphabetical tie-breaker), added ~20% headroom to the right of the #1 player's running track (`leader * 1.25`), and redesigned the top Room Header card with a warm sunrise gradient, runner badge, circular icon controls, and clean info pills.
 - **v3.18:** Restored 4-tier Gacha rarity (`Common`, `★ Rare`, `★★ Epic`, `★★★ Legend`) across `2026-12` with persistent stars in unlocked skin names, distinct pastel gradient card backgrounds, colored text & borders, and luminous radial halos (`光暈`) behind Rare/Epic/Legend characters on both the Gacha grid and the live Party race track.
 - **v3.17:** Equalized all 16 Gacha skins in `2026-12` to uniform drop probability (`weight = 10`, removed uneven rarity tiers/badges from Gacha Reveal), and flipped the 4 left-facing critters (`Mochi Puff`, `Sky-Ear Kitty`, `Butter Bunny`, `Fluffy Glider`) horizontally so all 24 animated characters consistently run to the right.

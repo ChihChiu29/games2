@@ -515,6 +515,7 @@ class FirebaseRepository(private val context: Context) {
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
+        val stepsPerDrawOverride = gachaSnap?.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
 
         val metaMap = mutableMapOf<String, GachaSkin>()
         val rawMeta = gachaSnap?.get("unlockedSkinsMeta") as? Map<*, *>
@@ -543,6 +544,7 @@ class FirebaseRepository(private val context: Context) {
             unlockedSkinIds = unlockedIds,
             unlockedSkinsMeta = metaMap,
             claimedWinWeeks = claimedWinWeeks,
+            stepsPerDrawOverride = stepsPerDrawOverride,
         )
     }
 

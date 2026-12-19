@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "3.19"
+        versionCode = 29
+        versionName = "3.20"
     }
 
     buildTypes {

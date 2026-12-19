@@ -1,0 +1,30 @@
+# StepParty Gacha Banner Archive
+
+Every monthly/themed Gacha banner is archived in its own self-contained folder so you can switch or restore **any** banner live in Firestore with **zero APK rebuild**:
+
+```
+stepparty/banners/
+  <banner-id>/
+    season.json   # Complete Firestore manifest (with raw.githubusercontent.com sprite URLs)
+    raw/          # Original sprite sheets
+    sprites/      # Sliced 256x256 transparent right-facing PNG frames (*_1.png, *_2.png)
+```
+
+## Available Banners
+| Banner Folder | Theme | Skins | Status |
+|---|---|---|---|
+| `2026-12-santa-fluffy/` | 🎅 Santa & Fluffy Party (8 Santa + 8 Chiikawa-style critters) | 16 | Archived (ready to restore anytime) |
+| `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | Active (`2026-12`, `stepsPerDraw: 5000`) |
+
+## Switch or Restore a Banner Live (No APK Update Needed!)
+```bash
+# Switch active 2026-12 banner to Corner Pals:
+python3 stepparty/tools/publish_gacha_season.py stepparty/banners/2026-12-corner-pals/season.json
+
+# Restore Santa & Fluffy Party anytime:
+python3 stepparty/tools/publish_gacha_season.py stepparty/banners/2026-12-santa-fluffy/season.json
+```
+
+## Promotional Ticket Cost Overrides
+- **Global (all users):** edit `stepsPerDraw` in `season.json` and run `publish_gacha_season.py`.
+- **Per-user promo:** run `python3 stepparty/tools/set_user_promo.py --name <displayName> --steps-per-draw 5000` (or `--clear` to revert to the global season cost).

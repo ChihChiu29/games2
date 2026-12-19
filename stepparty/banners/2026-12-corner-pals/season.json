@@ -1,0 +1,130 @@
+{
+  "seasonId": "2026-12",
+  "themeIcon": "🍡",
+  "titleEn": "Cozy Corner Pals",
+  "titleZh": "角落小夥伴派對",
+  "stepsPerDraw": 5000,
+  "pityThreshold": 3,
+  "skins": [
+    {
+      "id": "corner_bear",
+      "nameEn": "Shy Polar Bear",
+      "nameZh": "怕冷小白熊",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "corner_bear",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png"
+    },
+    {
+      "id": "corner_penguin",
+      "nameEn": "Cucumber Penguin",
+      "nameZh": "小黃瓜企鵝",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "corner_penguin",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png"
+    },
+    {
+      "id": "corner_cutlet",
+      "nameEn": "Crispy Cutlet",
+      "nameZh": "炸豬排君",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "corner_cutlet",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png"
+    },
+    {
+      "id": "corner_cat",
+      "nameEn": "Shy Calico",
+      "nameZh": "害羞小貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "corner_cat",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png"
+    },
+    {
+      "id": "corner_dino",
+      "nameEn": "Water Dino",
+      "nameZh": "小水龍",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "corner_dino",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png"
+    },
+    {
+      "id": "corner_shrimp",
+      "nameEn": "Crispy Shrimp",
+      "nameZh": "炸蝦尾",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "corner_shrimp",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png"
+    },
+    {
+      "id": "corner_boba",
+      "nameEn": "Pastel Tapioca",
+      "nameZh": "粉彩珍珠",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "corner_boba",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png"
+    },
+    {
+      "id": "corner_snail",
+      "nameEn": "Fake Snail",
+      "nameZh": "假蝸牛",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "corner_snail",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png"
+    },
+    {
+      "id": "corner_ghost",
+      "nameEn": "Tidy Ghost",
+      "nameZh": "愛乾淨小幽靈",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "corner_ghost",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png"
+    },
+    {
+      "id": "corner_sparrow",
+      "nameEn": "Plump Sparrow",
+      "nameZh": "圓滾滾麻雀",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "corner_sparrow",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png"
+    },
+    {
+      "id": "corner_weed",
+      "nameEn": "Lucky Sprout",
+      "nameZh": "幸運小雜草",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "corner_weed",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png"
+    },
+    {
+      "id": "corner_owl",
+      "nameEn": "Starry Owl",
+      "nameZh": "星空貓頭鷹",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "corner_owl",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png"
+    }
+  ]
+}

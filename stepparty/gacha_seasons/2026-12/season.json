@@ -1,138 +1,130 @@
 {
   "seasonId": "2026-12",
-  "themeIcon": "🎅",
-  "titleEn": "Santa & Fluffy Party",
-  "titleZh": "聖誕×軟萌派對",
-  "stepsPerDraw": 20000,
+  "themeIcon": "🍡",
+  "titleEn": "Cozy Corner Pals",
+  "titleZh": "角落小夥伴派對",
+  "stepsPerDraw": 5000,
   "pityThreshold": 3,
   "skins": [
     {
-      "id": "santa_shiba",
-      "nameEn": "Santa Shiba",
-      "nameZh": "聖誕柴犬",
+      "id": "corner_bear",
+      "nameEn": "Shy Polar Bear",
+      "nameZh": "怕冷小白熊",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "santa_shiba"
+      "bundledDrawableKey": "corner_bear",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png"
     },
     {
-      "id": "santa_bunny",
-      "nameEn": "Reindeer Bunny",
-      "nameZh": "馴鹿兔兔",
+      "id": "corner_penguin",
+      "nameEn": "Cucumber Penguin",
+      "nameZh": "小黃瓜企鵝",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "santa_bunny"
+      "bundledDrawableKey": "corner_penguin",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png"
     },
     {
-      "id": "santa_cat",
-      "nameEn": "Elf Calico",
-      "nameZh": "精靈三花貓",
+      "id": "corner_cutlet",
+      "nameEn": "Crispy Cutlet",
+      "nameZh": "炸豬排君",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "santa_cat"
+      "bundledDrawableKey": "corner_cutlet",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png"
     },
     {
-      "id": "santa_panda",
-      "nameEn": "Snow Panda",
-      "nameZh": "雪人熊貓",
+      "id": "corner_cat",
+      "nameEn": "Shy Calico",
+      "nameZh": "害羞小貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "corner_cat",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png"
+    },
+    {
+      "id": "corner_dino",
+      "nameEn": "Water Dino",
+      "nameZh": "小水龍",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "santa_panda"
+      "bundledDrawableKey": "corner_dino",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png"
     },
     {
-      "id": "santa_duck",
-      "nameEn": "Gift Duckling",
-      "nameZh": "禮物小鴨",
+      "id": "corner_shrimp",
+      "nameEn": "Crispy Shrimp",
+      "nameZh": "炸蝦尾",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "santa_duck"
+      "bundledDrawableKey": "corner_shrimp",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png"
     },
     {
-      "id": "santa_frog",
-      "nameEn": "Xmas Tree Frog",
-      "nameZh": "聖誕樹青蛙",
+      "id": "corner_boba",
+      "nameEn": "Pastel Tapioca",
+      "nameZh": "粉彩珍珠",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "santa_frog"
+      "bundledDrawableKey": "corner_boba",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png"
     },
     {
-      "id": "santa_bear",
-      "nameEn": "Candy Cane Bear",
-      "nameZh": "枴杖糖熊熊",
+      "id": "corner_snail",
+      "nameEn": "Fake Snail",
+      "nameZh": "假蝸牛",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "corner_snail",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png"
+    },
+    {
+      "id": "corner_ghost",
+      "nameEn": "Tidy Ghost",
+      "nameZh": "愛乾淨小幽靈",
       "rarity": "epic",
       "weight": 5,
-      "bundledDrawableKey": "santa_bear"
+      "bundledDrawableKey": "corner_ghost",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png"
     },
     {
-      "id": "santa_penguin",
-      "nameEn": "Santa Penguin",
-      "nameZh": "聖誕老人企鵝",
-      "rarity": "legend",
-      "weight": 3,
-      "bundledDrawableKey": "santa_penguin"
-    },
-    {
-      "id": "chii_mochi",
-      "nameEn": "Mochi Puff",
-      "nameZh": "麻糬小可愛",
-      "rarity": "common",
-      "weight": 12,
-      "bundledDrawableKey": "chii_mochi"
-    },
-    {
-      "id": "chii_bluecat",
-      "nameEn": "Sky-Ear Kitty",
-      "nameZh": "藍耳小貓",
-      "rarity": "common",
-      "weight": 12,
-      "bundledDrawableKey": "chii_bluecat"
-    },
-    {
-      "id": "chii_usagi",
-      "nameEn": "Butter Bunny",
-      "nameZh": "奶油活力兔",
-      "rarity": "common",
-      "weight": 12,
-      "bundledDrawableKey": "chii_usagi"
-    },
-    {
-      "id": "chii_momonga",
-      "nameEn": "Fluffy Glider",
-      "nameZh": "蓬鬆小飛鼠",
-      "rarity": "rare",
-      "weight": 8,
-      "bundledDrawableKey": "chii_momonga"
-    },
-    {
-      "id": "chii_otter",
-      "nameEn": "Cape Otter",
-      "nameZh": "披風小海獺",
-      "rarity": "rare",
-      "weight": 8,
-      "bundledDrawableKey": "chii_otter"
-    },
-    {
-      "id": "chii_chestnut",
-      "nameEn": "Chestnut Bun",
-      "nameZh": "栗子饅頭",
-      "rarity": "rare",
-      "weight": 8,
-      "bundledDrawableKey": "chii_chestnut"
-    },
-    {
-      "id": "chii_shisa",
-      "nameEn": "Fluffy Lion",
-      "nameZh": "小獅薩",
+      "id": "corner_sparrow",
+      "nameEn": "Plump Sparrow",
+      "nameZh": "圓滾滾麻雀",
       "rarity": "epic",
       "weight": 5,
-      "bundledDrawableKey": "chii_shisa"
+      "bundledDrawableKey": "corner_sparrow",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png"
     },
     {
-      "id": "chii_pajama",
-      "nameEn": "Mint Pajama",
-      "nameZh": "薄荷睡衣寶",
+      "id": "corner_weed",
+      "nameEn": "Lucky Sprout",
+      "nameZh": "幸運小雜草",
       "rarity": "legend",
       "weight": 3,
-      "bundledDrawableKey": "chii_pajama"
+      "bundledDrawableKey": "corner_weed",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png"
+    },
+    {
+      "id": "corner_owl",
+      "nameEn": "Starry Owl",
+      "nameZh": "星空貓頭鷹",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "corner_owl",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png"
     }
   ]
 }

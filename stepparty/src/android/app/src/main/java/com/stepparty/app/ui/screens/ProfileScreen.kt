@@ -445,9 +445,10 @@ private fun IconsAndGachaTab(
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
     var lockedHint by remember { mutableStateOf<String?>(null) }
 
+    val effectiveStepsPerDraw = gachaState.effectiveStepsPerDraw(gachaSeason.stepsPerDraw)
     val tickets = gachaState.availableTickets(gachaSeason.stepsPerDraw)
     val stepsIntoNext = gachaState.stepsIntoCurrentTicket(gachaSeason.stepsPerDraw)
-    val progress = (stepsIntoNext.toFloat() / gachaSeason.stepsPerDraw.toFloat()).coerceIn(0f, 1f)
+    val progress = (stepsIntoNext.toFloat() / effectiveStepsPerDraw.toFloat()).coerceIn(0f, 1f)
     val seasonUnlockedCount = gachaSeason.skins.count { it.id in gachaState.unlockedSkinIds }
 
     val allUnlockedSkins = remember(gachaSeason, gachaState) {
@@ -505,7 +506,7 @@ private fun IconsAndGachaTab(
                             color = EspressoText,
                         )
                         Text(
-                            text = s.gachaBannerSubtitle(gachaSeason.stepsPerDraw),
+                            text = s.gachaBannerSubtitle(effectiveStepsPerDraw),
                             fontSize = 12.sp,
                             color = MutedBrown,
                         )
@@ -539,7 +540,7 @@ private fun IconsAndGachaTab(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = s.gachaStepProgress(numFmt.format(stepsIntoNext), numFmt.format(gachaSeason.stepsPerDraw)),
+                    text = s.gachaStepProgress(numFmt.format(stepsIntoNext), numFmt.format(effectiveStepsPerDraw)),
                     fontSize = 11.sp,
                     color = MutedBrown,
                 )
@@ -578,7 +579,7 @@ private fun IconsAndGachaTab(
                         Icon(Icons.Default.CardGiftcard, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (tickets > 0) s.gachaDrawBtn else s.gachaNoTicketsBtn(gachaSeason.stepsPerDraw),
+                            text = if (tickets > 0) s.gachaDrawBtn else s.gachaNoTicketsBtn(effectiveStepsPerDraw),
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -667,6 +668,7 @@ private fun IconsAndGachaTab(
                                     size = 48.dp,
                                     animate = equipped,
                                     silhouette = !unlocked,
+                                    rarity = skin.rarity,
                                 )
                                 if (!unlocked) {
                                     Box(
@@ -895,6 +897,7 @@ private fun UnlockedSkinsCard(
                                     avatarFrame2Url = skin.frame2Url,
                                     size = 48.dp,
                                     animate = equipped,
+                                    rarity = skin.rarity,
                                 )
                                 Text(
                                     text = skin.displayNameWithRarity(s.language),
@@ -965,6 +968,7 @@ private fun GachaRevealDialog(
                     avatarFrame2Url = roll.skin.frame2Url,
                     size = 110.dp,
                     animate = true,
+                    rarity = roll.skin.rarity,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(

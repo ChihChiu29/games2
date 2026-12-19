@@ -62,6 +62,7 @@ fun RunningSticker(
     size: Dp = 60.dp,
     animate: Boolean = true,
     silhouette: Boolean = false,
+    rarity: SkinRarity? = null,
     phaseOffsetMs: Int = 0,
     modifier: Modifier = Modifier,
 ) {
@@ -101,9 +102,10 @@ fun RunningSticker(
         modifier = modifier.size(width = size + 12.dp, height = size + 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Soft rarity aura (光暈) behind Rare / Epic / Legend skins (hidden on locked silhouettes)
-        val rarityGlowColor = if (!silhouette && avatarType == "preset") {
-            when (BundledSkins.byId(avatarId)?.rarity) {
+        // Soft rarity aura (光暈) behind Rare / Epic / Legend skins (works for both bundled & remote banners!)
+        val resolvedRarity = rarity ?: if (avatarType == "preset") BundledSkins.byId(avatarId)?.rarity else null
+        val rarityGlowColor = if (!silhouette) {
+            when (resolvedRarity) {
                 SkinRarity.RARE -> Color(0xFF4FA3F7)
                 SkinRarity.EPIC -> Color(0xFFA855F7)
                 SkinRarity.LEGEND -> Color(0xFFF59E0B)

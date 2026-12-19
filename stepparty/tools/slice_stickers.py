@@ -50,6 +50,21 @@ SRC_SHEETS = [
         RAW_DIR / "chiikawa_set2.jpg",
         ["chii_otter", "chii_chestnut", "chii_shisa", "chii_pajama"],
     ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/corner_set1_1797715273722.jpg"),
+        ROOT / "banners" / "2026-12-corner-pals" / "raw" / "corner_set1.jpg",
+        ["corner_bear", "corner_penguin", "corner_cutlet", "corner_cat"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/corner_set2_1797715275048.jpg"),
+        ROOT / "banners" / "2026-12-corner-pals" / "raw" / "corner_set2.jpg",
+        ["corner_dino", "corner_shrimp", "corner_boba", "corner_snail"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/corner_set3_1797715276674.jpg"),
+        ROOT / "banners" / "2026-12-corner-pals" / "raw" / "corner_set3.jpg",
+        ["corner_ghost", "corner_sparrow", "corner_weed", "corner_owl"],
+    ),
 ]
 
 
@@ -170,6 +185,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     for src, raw_dst, names in SRC_SHEETS:
+        raw_dst.parent.mkdir(parents=True, exist_ok=True)
         if src.exists() and not raw_dst.exists():
             shutil.copy2(src, raw_dst)
         sheet = Image.open(raw_dst).convert("RGB")

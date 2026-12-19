@@ -129,6 +129,13 @@ class TwTimeAndRankingTest {
         assertEquals(0, roll.newState.starDust)
         assertEquals(2, roll.newState.spentTickets)
         assertEquals(setOf("s1", "s2"), roll.newState.unlockedSkinIds)
+
+        // Per-user promotional stepsPerDrawOverride takes precedence over season stepsPerDraw
+        val promoUser = GachaUserState(lifetimeSteps = 22_000, spentTickets = 1, stepsPerDrawOverride = 5_000)
+        assertEquals(5_000, promoUser.effectiveStepsPerDraw(20_000))
+        assertEquals(4, promoUser.earnedTickets(20_000))
+        assertEquals(3, promoUser.availableTickets(20_000))
+        assertEquals(2_000, promoUser.stepsIntoCurrentTicket(20_000))
     }
 
     @Test

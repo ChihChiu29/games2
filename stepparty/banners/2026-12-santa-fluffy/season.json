@@ -1,0 +1,170 @@
+{
+  "seasonId": "2026-12",
+  "themeIcon": "🎅",
+  "titleEn": "Santa & Fluffy Party",
+  "titleZh": "聖誕×軟萌派對",
+  "stepsPerDraw": 20000,
+  "pityThreshold": 3,
+  "skins": [
+    {
+      "id": "santa_shiba",
+      "nameEn": "Santa Shiba",
+      "nameZh": "聖誕柴犬",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "santa_shiba",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_shiba_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_shiba_2.png"
+    },
+    {
+      "id": "santa_bunny",
+      "nameEn": "Reindeer Bunny",
+      "nameZh": "馴鹿兔兔",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "santa_bunny",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bunny_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bunny_2.png"
+    },
+    {
+      "id": "santa_cat",
+      "nameEn": "Elf Calico",
+      "nameZh": "精靈三花貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "santa_cat",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_cat_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_cat_2.png"
+    },
+    {
+      "id": "santa_panda",
+      "nameEn": "Snow Panda",
+      "nameZh": "雪人熊貓",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "santa_panda",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_panda_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_panda_2.png"
+    },
+    {
+      "id": "santa_duck",
+      "nameEn": "Gift Duckling",
+      "nameZh": "禮物小鴨",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "santa_duck",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_duck_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_duck_2.png"
+    },
+    {
+      "id": "santa_frog",
+      "nameEn": "Xmas Tree Frog",
+      "nameZh": "聖誕樹青蛙",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "santa_frog",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_frog_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_frog_2.png"
+    },
+    {
+      "id": "santa_bear",
+      "nameEn": "Candy Cane Bear",
+      "nameZh": "枴杖糖熊熊",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "santa_bear",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bear_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bear_2.png"
+    },
+    {
+      "id": "santa_penguin",
+      "nameEn": "Santa Penguin",
+      "nameZh": "聖誕老人企鵝",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "santa_penguin",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_2.png"
+    },
+    {
+      "id": "chii_mochi",
+      "nameEn": "Mochi Puff",
+      "nameZh": "麻糬小可愛",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "chii_mochi",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_mochi_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_mochi_2.png"
+    },
+    {
+      "id": "chii_bluecat",
+      "nameEn": "Sky-Ear Kitty",
+      "nameZh": "藍耳小貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "chii_bluecat",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_bluecat_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_bluecat_2.png"
+    },
+    {
+      "id": "chii_usagi",
+      "nameEn": "Butter Bunny",
+      "nameZh": "奶油活力兔",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "chii_usagi",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_usagi_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_usagi_2.png"
+    },
+    {
+      "id": "chii_momonga",
+      "nameEn": "Fluffy Glider",
+      "nameZh": "蓬鬆小飛鼠",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "chii_momonga",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_2.png"
+    },
+    {
+      "id": "chii_otter",
+      "nameEn": "Cape Otter",
+      "nameZh": "披風小海獺",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "chii_otter",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_otter_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_otter_2.png"
+    },
+    {
+      "id": "chii_chestnut",
+      "nameEn": "Chestnut Bun",
+      "nameZh": "栗子饅頭",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "chii_chestnut",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_chestnut_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_chestnut_2.png"
+    },
+    {
+      "id": "chii_shisa",
+      "nameEn": "Fluffy Lion",
+      "nameZh": "小獅薩",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "chii_shisa",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_shisa_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_shisa_2.png"
+    },
+    {
+      "id": "chii_pajama",
+      "nameEn": "Mint Pajama",
+      "nameZh": "薄荷睡衣寶",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "chii_pajama",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_pajama_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_pajama_2.png"
+    }
+  ]
+}

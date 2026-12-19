@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -61,6 +62,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Publish StepParty APK to GitHub Releases")
     parser.add_argument("--version", type=str, default=None, help="Version (default: read from stepparty/VERSION)")
     parser.add_argument("--notes", type=str, default=None, help="Release notes body")
+    parser.add_argument("--keep", type=int, default=3, help="Keep only the newest N stepparty-v* releases (default: 3; 0 = keep all)")
     args = parser.parse_args()
 
     version = (args.version or (ROOT / "VERSION").read_text(encoding="utf-8").strip()).lstrip("v")
@@ -137,7 +139,42 @@ def main() -> int:
     print(f"Uploaded {apk_name} ({len(apk_bytes)} bytes)!")
     print(f"Release page: {rel.get('html_url')}")
     print(f"APK URL:      {uploaded.get('browser_download_url')}")
+
+    # 4. Prune old stepparty-v* releases & tags, keeping only the newest args.keep
+    if args.keep > 0:
+        _prune_old_releases(token, keep=args.keep)
     return 0
+
+
+def _ver_tuple(tag_name: str) -> tuple[int, ...]:
+    m = re.search(r"(\d+(?:\.\d+)*)", tag_name)
+    if not m:
+        return (0,)
+    return tuple(int(p) for p in m.group(1).split("."))
+
+
+def _prune_old_releases(token: str, keep: int = 3) -> None:
+    st, releases = _gh_json("GET", f"https://api.github.com/repos/{REPO}/releases?per_page=100", token)
+    if st != 200 or not isinstance(releases, list):
+        print(f"Warning: could not list releases for pruning (HTTP {st})", file=sys.stderr)
+        return
+    sp_releases = [r for r in releases if str(r.get("tag_name", "")).startswith("stepparty-v")]
+    sp_releases.sort(key=lambda r: _ver_tuple(str(r.get("tag_name", ""))), reverse=True)
+    to_delete = sp_releases[keep:]
+    if not to_delete:
+        return
+    kept_tags = [r.get("tag_name") for r in sp_releases[:keep]]
+    print(f"Pruning {len(to_delete)} old release(s); keeping latest {keep}: {kept_tags}")
+    for old in to_delete:
+        old_id = old["id"]
+        old_tag = old["tag_name"]
+        del_rel_st, _ = _gh_json("DELETE", f"https://api.github.com/repos/{REPO}/releases/{old_id}", token)
+        del_tag_st, _ = _gh_json(
+            "DELETE",
+            f"https://api.github.com/repos/{REPO}/git/refs/tags/{urllib.parse.quote(old_tag)}",
+            token,
+        )
+        print(f"  Removed {old_tag} (release HTTP {del_rel_st}, tag HTTP {del_tag_st})")
 
 
 if __name__ == "__main__":

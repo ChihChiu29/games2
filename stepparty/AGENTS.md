@@ -16,4 +16,4 @@ Project-specific rules for **StepParty** (`com.stepparty.app`), supplementing th
 
 ## 3. Builds, QA & Releases
 - **Low-memory Gradle builds:** Always build via `stepparty/build.sh` (uses `--no-daemon --max-workers=2` and low-heap `gradle.properties` to prevent OOM kills on 8 GB hosts).
-- **GitHub Releases:** After an independent QA subagent passes with `NO ISSUES FOUND`, push source changes to `origin/main` and publish the built APK to GitHub Releases via `tools/publish_github_release.py`. Never commit `.apk`, `google-services.json`, `service-account.json`, or `github_token.txt`.
+- **GitHub Releases:** After an independent QA subagent passes with `NO ISSUES FOUND`, push source changes to `origin/main` and publish the built APK to GitHub Releases via `tools/publish_github_release.py` (which automatically prunes old `stepparty-v*` releases/tags so only the latest 3 are kept). Never commit `.apk`, `google-services.json`, `service-account.json`, or `github_token.txt`.

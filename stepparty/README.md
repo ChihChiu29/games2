@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.22.apk
+   # Output: stepparty/release/stepparty_v3.23.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.23:** Fixed locked Gacha silhouette (`輪廓`) regression in `RunningSticker`: prioritized local bundled drawables before remote `AsyncImage` URLs (instant offline rendering) and switched silhouette tinting from `BlendMode.SrcIn` to an alpha-preserving `ColorFilter.colorMatrix` so locked silhouettes render crisply on both bundled and remote-URL banners across all Android GPUs.
 - **v3.22:** Made `claimWeeklyWinnerRewards` Firestore transaction legacy-migration-aware (`spentSteps` check) so un-migrated pre-v3.21 docs can never resurrect already-spent legacy `bonusTickets` when claiming a weekly win.
 - **v3.21:** Refactored Gacha currency to **`spentSteps` / `remainingSteps`** ("steps is the only currency") so promotional `stepsPerDraw` changes only apply to unspent remaining steps and never retroactively multiply past spent steps; switched active `2026-12` banner to **🐱 Chubby Tabby Party** (12 Pusheen-style right-running cats, archived in `stepparty/banners/2026-12-pusheen-cats/`, 96 total bundled frames).
 - **v3.20:** Switched active `2026-12` banner to **🍡 Cozy Corner Pals** (12 Sumikko-style right-running pastel critters, 24 new frames = 72 total bundled frames) with `stepsPerDraw = 5,000`, structured all banners into `stepparty/banners/` (archiving `2026-12-santa-fluffy` for 1-command restoration), added per-user `stepsPerDrawOverride` promo support (`tools/set_user_promo.py`), and enabled rarity glow (`光暈`) on remote-URL banners too.

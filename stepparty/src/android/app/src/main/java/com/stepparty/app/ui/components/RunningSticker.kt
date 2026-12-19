@@ -26,10 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,7 +96,23 @@ fun RunningSticker(
     val tiltDeg = if (shouldAnimate) sin(phase) * 4.5f else 0f
     val dustAlpha = if (shouldAnimate) (1f - ((cycle + 0.3f) % 1f)) * 0.65f else 0f
     val dustShift = if (shouldAnimate) ((cycle + 0.3f) % 1f) * 14f else 0f
-    val tintFilter = if (silhouette) ColorFilter.tint(Color(0xFFC2B5AA), BlendMode.SrcIn) else null
+    // Alpha-preserving ColorMatrix silhouette (#B8A99D) works reliably on both Image and Coil AsyncImage across all GPUs
+    val tintFilter = remember(silhouette) {
+        if (silhouette) {
+            ColorFilter.colorMatrix(
+                ColorMatrix(
+                    floatArrayOf(
+                        0f, 0f, 0f, 0f, 184f,
+                        0f, 0f, 0f, 0f, 169f,
+                        0f, 0f, 0f, 0f, 157f,
+                        0f, 0f, 0f, 1f, 0f,
+                    ),
+                ),
+            )
+        } else {
+            null
+        }
+    }
 
     Box(
         modifier = modifier.size(width = size + 12.dp, height = size + 8.dp),
@@ -208,40 +224,52 @@ fun RunningSticker(
                         .border(1.dp, EspressoText.copy(alpha = 0.25f), CircleShape),
                 )
             }
-        } else if (!avatarFrame1Url.isNullOrBlank() && !avatarFrame2Url.isNullOrBlank()) {
-            val url = if (frame == 0) avatarFrame1Url else avatarFrame2Url
-            AsyncImage(
-                model = url,
-                contentDescription = avatarId,
-                contentScale = ContentScale.Fit,
-                colorFilter = tintFilter,
-                modifier = Modifier
-                    .size(size)
-                    .graphicsLayer {
-                        translationY = bouncePx
-                        rotationZ = tiltDeg * 0.7f
-                    },
-            )
         } else {
             val bundledSeasonal = BundledSkins.bundledFramesFor(avatarId)
-            val drawableRes = if (bundledSeasonal != null) {
-                if (frame == 0) bundledSeasonal.first else bundledSeasonal.second
+            if (bundledSeasonal != null) {
+                val drawableRes = if (frame == 0) bundledSeasonal.first else bundledSeasonal.second
+                Image(
+                    painter = painterResource(id = drawableRes),
+                    contentDescription = avatarId,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = tintFilter,
+                    modifier = Modifier
+                        .size(size)
+                        .graphicsLayer {
+                            translationY = bouncePx
+                            rotationZ = tiltDeg * 0.7f
+                        },
+                )
+            } else if (!avatarFrame1Url.isNullOrBlank() && !avatarFrame2Url.isNullOrBlank()) {
+                val url = if (frame == 0) avatarFrame1Url else avatarFrame2Url
+                AsyncImage(
+                    model = url,
+                    contentDescription = avatarId,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = tintFilter,
+                    modifier = Modifier
+                        .size(size)
+                        .graphicsLayer {
+                            translationY = bouncePx
+                            rotationZ = tiltDeg * 0.7f
+                        },
+                )
             } else {
                 val preset = PresetAvatars.byId(avatarId)
-                if (frame == 0) preset.frame1 else preset.frame2
+                val drawableRes = if (frame == 0) preset.frame1 else preset.frame2
+                Image(
+                    painter = painterResource(id = drawableRes),
+                    contentDescription = avatarId,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = tintFilter,
+                    modifier = Modifier
+                        .size(size)
+                        .graphicsLayer {
+                            translationY = bouncePx
+                            rotationZ = tiltDeg * 0.7f
+                        },
+                )
             }
-            Image(
-                painter = painterResource(id = drawableRes),
-                contentDescription = avatarId,
-                contentScale = ContentScale.Fit,
-                colorFilter = tintFilter,
-                modifier = Modifier
-                    .size(size)
-                    .graphicsLayer {
-                        translationY = bouncePx
-                        rotationZ = tiltDeg * 0.7f
-                    },
-            )
         }
     }
 }

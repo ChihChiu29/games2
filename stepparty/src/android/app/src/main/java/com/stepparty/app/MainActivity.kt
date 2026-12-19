@@ -18,8 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stepparty.app.steps.StepManager
+import com.stepparty.app.ui.screens.GachaAndIconsScreen
 import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
 import com.stepparty.app.ui.screens.ProfileScreen
@@ -132,6 +136,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
             return@CompositionLocalProvider
         }
 
+        val availableTickets = state.gachaState.availableTickets(state.gachaSeason.stepsPerDraw)
         Scaffold(
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
@@ -150,14 +155,34 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         onClick = {
                             currentTab = 1
                             vm.clearMessages()
+                            vm.loadGachaData()
                         },
-                        icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
-                        label = { Text(strings.navHistory) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (availableTickets > 0) {
+                                        Badge { Text(availableTickets.toString()) }
+                                    }
+                                },
+                            ) {
+                                Icon(Icons.Default.CardGiftcard, contentDescription = strings.navGacha)
+                            }
+                        },
+                        label = { Text(strings.navGacha) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 2,
                         onClick = {
                             currentTab = 2
+                            vm.clearMessages()
+                        },
+                        icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
+                        label = { Text(strings.navHistory) },
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == 3,
+                        onClick = {
+                            currentTab = 3
                             vm.clearMessages()
                         },
                         icon = { Icon(Icons.Default.Person, contentDescription = strings.navSettings) },
@@ -181,7 +206,22 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         onToggleLanguage = { vm.toggleLanguage() },
                     )
 
-                    1 -> HistoryScreen(
+                    1 -> GachaAndIconsScreen(
+                        profile = state.profile,
+                        gachaSeason = state.gachaSeason,
+                        gachaState = state.gachaState,
+                        lastGachaRoll = state.lastGachaRoll,
+                        isDrawingGacha = state.isDrawingGacha,
+                        infoMessage = state.infoMessage,
+                        errorMessage = state.errorMessage,
+                        onDrawGacha = { vm.drawGacha() },
+                        onDismissGachaRoll = { vm.dismissGachaResult() },
+                        onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
+                            vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
+                        },
+                    )
+
+                    2 -> HistoryScreen(
                         profile = state.profile,
                         roomHistory = state.roomHistory,
                         dailyHistory = state.dailyHistory,
@@ -192,25 +232,20 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         onSelectChartDays = { days -> vm.loadDailyHistory(days) },
                     )
 
-                    2 -> ProfileScreen(
+                    3 -> ProfileScreen(
                         profile = state.profile,
                         stepSourceStatus = state.stepSourceStatus,
-                        gachaSeason = state.gachaSeason,
-                        gachaState = state.gachaState,
-                        lastGachaRoll = state.lastGachaRoll,
-                        isDrawingGacha = state.isDrawingGacha,
                         isCheckingUpdate = state.isCheckingUpdate,
                         isLoading = state.isLoading,
                         infoMessage = state.infoMessage,
                         errorMessage = state.errorMessage,
                         onToggleLanguage = { vm.toggleLanguage() },
-                        onLoadGacha = { vm.loadGachaData() },
-                        onDrawGacha = { vm.drawGacha() },
-                        onDismissGachaRoll = { vm.dismissGachaResult() },
-                        onCheckUpdates = { vm.checkForUpdates(userInitiated = true) },
-                        onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
-                            vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
+                        onOpenGachaTab = {
+                            currentTab = 1
+                            vm.clearMessages()
+                            vm.loadGachaData()
                         },
+                        onCheckUpdates = { vm.checkForUpdates(userInitiated = true) },
                         onSave = { dn, aType, aId, avatarB64, f1, f2, msgs, rId ->
                             vm.updateProfile(dn, aType, aId, avatarB64, f1, f2, msgs, rId)
                         },

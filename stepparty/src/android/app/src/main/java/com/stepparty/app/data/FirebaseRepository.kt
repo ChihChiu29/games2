@@ -502,6 +502,8 @@ class FirebaseRepository(private val context: Context) {
                 .get().await()
         }.getOrNull()
 
+        val peakStored = (gachaSnap?.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
+        val effectiveLifetime = maxOf(lifetimeSteps, peakStored)
         val spentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
         val starDust = (gachaSnap?.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
         val unlockedIds = (gachaSnap?.get("unlockedSkinIds") as? List<*>)
@@ -529,7 +531,7 @@ class FirebaseRepository(private val context: Context) {
             )
         }
         return GachaUserState(
-            lifetimeSteps = lifetimeSteps,
+            lifetimeSteps = effectiveLifetime,
             spentTickets = spentTickets,
             starDust = starDust,
             unlockedSkinIds = unlockedIds,
@@ -553,6 +555,7 @@ class FirebaseRepository(private val context: Context) {
             )
         }
         val doc = mapOf(
+            "peakLifetimeSteps" to state.lifetimeSteps,
             "spentTickets" to state.spentTickets,
             "starDust" to state.starDust,
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
@@ -594,7 +597,7 @@ class FirebaseRepository(private val context: Context) {
             themeIcon = doc.getString("themeIcon") ?: "🎁",
             titleEn = doc.getString("titleEn") ?: seasonId,
             titleZh = doc.getString("titleZh") ?: seasonId,
-            stepsPerDraw = (doc.getLong("stepsPerDraw") ?: 10_000L).toInt().coerceAtLeast(1),
+            stepsPerDraw = (doc.getLong("stepsPerDraw") ?: 20_000L).toInt().coerceAtLeast(1),
             pityThreshold = (doc.getLong("pityThreshold") ?: 3L).toInt().coerceAtLeast(1),
             skins = parsed,
         )

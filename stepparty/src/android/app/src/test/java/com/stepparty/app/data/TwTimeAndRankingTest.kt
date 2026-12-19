@@ -108,17 +108,17 @@ class TwTimeAndRankingTest {
             themeIcon = "🎅",
             titleEn = "Santa Party",
             titleZh = "聖誕老人派對",
-            stepsPerDraw = 10_000,
+            stepsPerDraw = 20_000,
             pityThreshold = 3,
             skins = listOf(
                 GachaSkin("s1", "S1", "S1", SkinRarity.COMMON, 100),
                 GachaSkin("s2", "S2", "S2", SkinRarity.LEGEND, 1),
             ),
         )
-        val initial = GachaUserState(lifetimeSteps = 35_400, spentTickets = 1, starDust = 2, unlockedSkinIds = setOf("s1"))
-        assertEquals(3, initial.earnedTickets(10_000))
-        assertEquals(2, initial.availableTickets(10_000))
-        assertEquals(5_400, initial.stepsIntoCurrentTicket(10_000))
+        val initial = GachaUserState(lifetimeSteps = 65_400, spentTickets = 1, starDust = 2, unlockedSkinIds = setOf("s1"))
+        assertEquals(3, initial.earnedTickets(20_000))
+        assertEquals(2, initial.availableTickets(20_000))
+        assertEquals(5_400, initial.stepsIntoCurrentTicket(20_000))
 
         // At starDust = 3 (pityThreshold), next roll MUST guarantee unowned "s2" and reset dust to 0
         val pityState = initial.copy(starDust = 3)

@@ -22,11 +22,14 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.6.apk
+   # Output: stepparty/release/stepparty_v3.9.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.9:** Fixed point-line chart tap coordinate mapping (`padX` + `roundToInt()`) so tapping any point including today (rightmost point) selects the exact nearest day.
+- **v3.8:** Split **Gacha & Icons** into its own dedicated 4th bottom navigation tab (with live ticket badge: `Party` · `Gacha` · `History` · `Settings`) and replaced the bar chart with a unified point-line time-series plot across all ranges (`1W` – `2Y`).
+- **v3.7:** Tuned Gacha to **20,000 lifetime steps per ticket** (with `peakLifetimeSteps` safeguard so tickets never decrease after 2-year daily pruning) and added scrollable category filter chips (`Current Season`, `⭐ Unlocked`, `🐾 Starter`, plus past seasons) on the **Icons & Gacha** tab.
 - **v3.6:** Sped up character speech-bubble rotation to 2.8 seconds (down from 4.2s) with a snappier 0.5–1.85s initial stagger.
 - **v3.5:** Fixed null `"body"` JSON handling (`contentOrNull`) and removed redundant second GitHub Releases API request in `checkForUpdates`.
 - **v3.4:** Auto-updater now checks **GitHub Releases directly** (`ChihChiu29/games2` `stepparty-v*` releases) on launch and in Settings—no manual Firestore script needed when publishing new APKs (keeps Firestore `appConfig/android` as optional override).

@@ -66,6 +66,7 @@ import com.stepparty.app.ui.theme.SoftPeachSurface
 import com.stepparty.app.ui.theme.SunnyGold
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun HistoryScreen(
@@ -402,15 +403,20 @@ private fun DailyStepsCanvasChart(
 ) {
     if (entries.isEmpty()) return
     val maxVal = maxOf(1000, entries.maxOf { it.steps }).toFloat()
-    val useBarMode = entries.size <= 35
+    val showDots = entries.size <= 35
 
     Canvas(
         modifier = modifier.pointerInput(entries) {
             detectTapGestures { pos ->
                 if (entries.isNotEmpty() && size.width > 0) {
-                    val idx = ((pos.x / size.width) * entries.size)
-                        .toInt()
-                        .coerceIn(0, entries.lastIndex)
+                    val idx = if (entries.size == 1) {
+                        0
+                    } else {
+                        val padX = 10f
+                        val chartW = (size.width - padX * 2f).coerceAtLeast(1f)
+                        val frac = ((pos.x - padX) / chartW).coerceIn(0f, 1f)
+                        (frac * (entries.size - 1)).roundToInt().coerceIn(0, entries.lastIndex)
+                    }
                     onSelectEntry(entries[idx])
                 }
             }
@@ -418,78 +424,83 @@ private fun DailyStepsCanvasChart(
     ) {
         val w = size.width
         val h = size.height
-        val topPad = 12f
-        val bottomPad = 12f
-        val chartH = h - topPad - bottomPad
+        val padX = 10f
+        val topPad = 14f
+        val bottomPad = 14f
+        val chartW = (w - padX * 2f).coerceAtLeast(1f)
+        val chartH = (h - topPad - bottomPad).coerceAtLeast(1f)
 
         // Subtle horizontal guide lines
         for (i in 0..3) {
             val y = topPad + chartH * (i / 3f)
             drawLine(
                 color = Color(0xFFF0E6DD),
-                start = Offset(0f, y),
-                end = Offset(w, y),
+                start = Offset(padX, y),
+                end = Offset(padX + chartW, y),
                 strokeWidth = 1.5f,
             )
         }
 
-        if (useBarMode) {
-            val slotW = w / entries.size.toFloat()
-            val barW = (slotW * 0.65f).coerceAtLeast(3f)
-            entries.forEachIndexed { idx, entry ->
-                val ratio = (entry.steps / maxVal).coerceIn(0f, 1f)
-                val barH = (chartH * ratio).coerceAtLeast(if (entry.steps > 0) 4f else 1.5f)
-                val left = idx * slotW + (slotW - barW) / 2f
-                val top = topPad + chartH - barH
-                val isSelected = selectedEntry?.date == entry.date
-                drawRoundRect(
-                    color = if (isSelected) CoralPrimary else MintSecondary,
-                    topLeft = Offset(left, top),
-                    size = Size(barW, barH),
-                    cornerRadius = CornerRadius(6f, 6f),
-                )
-            }
-        } else {
-            // Smooth time-series line + filled area for 90..730 days
-            val stepX = if (entries.size > 1) w / (entries.size - 1).toFloat() else w
-            val linePath = Path()
-            val fillPath = Path()
-            entries.forEachIndexed { idx, entry ->
-                val x = idx * stepX
-                val y = topPad + chartH * (1f - (entry.steps / maxVal).coerceIn(0f, 1f))
-                if (idx == 0) {
-                    linePath.moveTo(x, y)
-                    fillPath.moveTo(x, topPad + chartH)
-                    fillPath.lineTo(x, y)
-                } else {
-                    linePath.lineTo(x, y)
-                    fillPath.lineTo(x, y)
-                }
-            }
-            fillPath.lineTo(w, topPad + chartH)
-            fillPath.close()
+        // Plain point-line time-series plot for all ranges (1W .. 2Y)
+        val stepX = if (entries.size > 1) chartW / (entries.size - 1).toFloat() else 0f
+        val linePath = Path()
+        val fillPath = Path()
+        val points = ArrayList<Offset>(entries.size)
 
-            drawPath(path = fillPath, color = MintSecondary.copy(alpha = 0.22f))
+        entries.forEachIndexed { idx, entry ->
+            val x = if (entries.size == 1) padX + chartW / 2f else padX + idx * stepX
+            val y = topPad + chartH * (1f - (entry.steps / maxVal).coerceIn(0f, 1f))
+            points.add(Offset(x, y))
+            if (idx == 0) {
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, topPad + chartH)
+                fillPath.lineTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+        }
+        if (entries.size > 1) {
+            fillPath.lineTo(points.last().x, topPad + chartH)
+            fillPath.close()
+            drawPath(path = fillPath, color = MintSecondary.copy(alpha = 0.16f))
             drawPath(
                 path = linePath,
                 color = MintSecondary,
                 style = Stroke(width = 3.5f, cap = StrokeCap.Round),
             )
+        }
 
-            // Highlight selected day
-            if (selectedEntry != null) {
-                val idx = entries.indexOfFirst { it.date == selectedEntry.date }
-                if (idx >= 0) {
-                    val x = idx * stepX
-                    val y = topPad + chartH * (1f - (selectedEntry.steps / maxVal).coerceIn(0f, 1f))
-                    drawLine(
-                        color = CoralPrimary.copy(alpha = 0.45f),
-                        start = Offset(x, topPad),
-                        end = Offset(x, topPad + chartH),
-                        strokeWidth = 2.5f,
-                    )
-                    drawCircle(color = CoralPrimary, radius = 7f, center = Offset(x, y))
-                }
+        if (showDots) {
+            val dotRadius = if (entries.size <= 10) 6.5f else 4.5f
+            points.forEachIndexed { idx, pt ->
+                val isSelected = selectedEntry?.date == entries[idx].date
+                drawCircle(
+                    color = Color.White,
+                    radius = if (isSelected) dotRadius + 3f else dotRadius + 1.5f,
+                    center = pt,
+                )
+                drawCircle(
+                    color = if (isSelected) CoralPrimary else MintSecondary,
+                    radius = if (isSelected) dotRadius + 1f else dotRadius,
+                    center = pt,
+                )
+            }
+        }
+
+        // Highlight selected day crosshair & dot
+        if (selectedEntry != null) {
+            val idx = entries.indexOfFirst { it.date == selectedEntry.date }
+            if (idx >= 0) {
+                val pt = points[idx]
+                drawLine(
+                    color = CoralPrimary.copy(alpha = 0.45f),
+                    start = Offset(pt.x, topPad),
+                    end = Offset(pt.x, topPad + chartH),
+                    strokeWidth = 2.5f,
+                )
+                drawCircle(color = Color.White, radius = 9f, center = pt)
+                drawCircle(color = CoralPrimary, radius = 6.5f, center = pt)
             }
         }
     }

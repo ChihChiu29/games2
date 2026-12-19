@@ -3,7 +3,7 @@
   "themeIcon": "🎅",
   "titleEn": "Santa Party",
   "titleZh": "聖誕老人派對",
-  "stepsPerDraw": 10000,
+  "stepsPerDraw": 20000,
   "pityThreshold": 3,
   "skins": [
     {

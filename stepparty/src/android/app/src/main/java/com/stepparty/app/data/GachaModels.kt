@@ -38,7 +38,7 @@ data class GachaSeason(
     val themeIcon: String,
     val titleEn: String,
     val titleZh: String,
-    val stepsPerDraw: Int = 10_000,
+    val stepsPerDraw: Int = 20_000,
     val pityThreshold: Int = 3,
     val skins: List<GachaSkin>,
 ) {
@@ -53,13 +53,13 @@ data class GachaUserState(
     val unlockedSkinIds: Set<String> = emptySet(),
     val unlockedSkinsMeta: Map<String, GachaSkin> = emptyMap(),
 ) {
-    fun earnedTickets(stepsPerDraw: Int = 10_000): Int =
+    fun earnedTickets(stepsPerDraw: Int = 20_000): Int =
         (lifetimeSteps.coerceAtLeast(0)) / stepsPerDraw.coerceAtLeast(1)
 
-    fun availableTickets(stepsPerDraw: Int = 10_000): Int =
+    fun availableTickets(stepsPerDraw: Int = 20_000): Int =
         (earnedTickets(stepsPerDraw) - spentTickets).coerceAtLeast(0)
 
-    fun stepsIntoCurrentTicket(stepsPerDraw: Int = 10_000): Int =
+    fun stepsIntoCurrentTicket(stepsPerDraw: Int = 20_000): Int =
         (lifetimeSteps.coerceAtLeast(0)) % stepsPerDraw.coerceAtLeast(1)
 }
 
@@ -93,7 +93,7 @@ object BundledSkins {
         themeIcon = "🎅",
         titleEn = "Santa Party",
         titleZh = "聖誕老人派對",
-        stepsPerDraw = 10_000,
+        stepsPerDraw = 20_000,
         pityThreshold = 3,
         skins = listOf(
             GachaSkin("santa_shiba", "Santa Shiba", "聖誕柴犬", SkinRarity.COMMON, 22, R.drawable.ic_char_santa_shiba_1, R.drawable.ic_char_santa_shiba_2),

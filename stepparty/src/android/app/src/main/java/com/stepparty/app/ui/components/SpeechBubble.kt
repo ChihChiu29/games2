@@ -77,9 +77,9 @@ fun CyclingSpeechBubble(
 
     LaunchedEffect(pool, staggerKey) {
         if (pool.size <= 1) return@LaunchedEffect
-        delay(staggerKey.mod(4) * 900L + 1200L)
+        delay(staggerKey.mod(4) * 450L + 500L)
         while (true) {
-            delay(4200L)
+            delay(2800L)
             idx = (idx + 1) % pool.size
         }
     }

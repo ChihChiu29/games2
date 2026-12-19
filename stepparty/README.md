@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.5.apk
+   # Output: stepparty/release/stepparty_v3.6.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.6:** Sped up character speech-bubble rotation to 2.8 seconds (down from 4.2s) with a snappier 0.5–1.85s initial stagger.
 - **v3.5:** Fixed null `"body"` JSON handling (`contentOrNull`) and removed redundant second GitHub Releases API request in `checkForUpdates`.
 - **v3.4:** Auto-updater now checks **GitHub Releases directly** (`ChihChiu29/games2` `stepparty-v*` releases) on launch and in Settings—no manual Firestore script needed when publishing new APKs (keeps Firestore `appConfig/android` as optional override).
 - **v3.3:** Hardened `AppUpdater` redirect handling (`instanceFollowRedirects = false`, relative HTTPS redirect resolution, leak-safe disconnect) and surfaced real network/Firestore errors on manual "Check for Updates".

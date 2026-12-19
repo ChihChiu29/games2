@@ -13,6 +13,8 @@ import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.steps.StepSyncWorker
+import com.stepparty.app.ui.theme.AppLanguage
+import com.stepparty.app.ui.theme.stringsFor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 data class StepPartyUiState(
     val initialized: Boolean = false,
     val firebaseConfigured: Boolean = true,
+    val language: AppLanguage = AppLanguage.fromDeviceLocale(),
     val profile: LocalProfile = LocalProfile(
         userId = "",
         displayName = "",
@@ -62,7 +65,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             prefs.profileFlow.collect { profile ->
                 val wasInit = _uiState.value.initialized
-                _uiState.update { it.copy(initialized = true, profile = profile) }
+                val resolvedLang = AppLanguage.resolve(profile.languageCode)
+                _uiState.update { it.copy(initialized = true, profile = profile, language = resolvedLang) }
                 if (profile.setupComplete && profile.roomId.isNotBlank()) {
                     if (observedRoomId != profile.roomId) {
                         startObservingRoom(profile.roomId)
@@ -80,6 +84,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun toggleLanguage() {
+        val next = _uiState.value.language.toggled()
+        _uiState.update { it.copy(language = next) }
+        viewModelScope.launch {
+            prefs.saveLanguageCode(next.code)
+        }
+    }
+
+    private fun currentStrings() = stringsFor(_uiState.value.language)
+
     private fun startObservingRoom(roomId: String) {
         roomObserveJob?.cancel()
         observedRoomId = roomId
@@ -89,14 +103,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 .onSuccess {
                     repo.observeRoomCurrent(roomId)
                         .catch { err ->
-                            _uiState.update { it.copy(errorMessage = "即時連線失敗：${err.message}") }
+                            _uiState.update { it.copy(errorMessage = "${currentStrings().liveConnFailedPrefix}${err.message}") }
                         }
                         .collect { room ->
                             _uiState.update { it.copy(roomCurrent = room) }
                         }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = "連線失敗：${err.message}") }
+                    _uiState.update { it.copy(errorMessage = "${currentStrings().connFailedPrefix}${err.message}") }
                 }
         }
     }
@@ -185,7 +199,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         profile = savedProfile,
                         roomCurrent = null,
                         roomHistory = null,
-                        infoMessage = "歡迎加入 StepParty！",
+                        infoMessage = currentStrings().welcomeInfo,
                     )
                 }
                 if (observedRoomId != savedProfile.roomId) {
@@ -194,7 +208,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "加入失敗：${err.message}")
+                    it.copy(isLoading = false, errorMessage = "${currentStrings().joinFailedPrefix}${err.message}")
                 }
             }
         }
@@ -216,7 +230,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(isSyncing = false, errorMessage = "同步失敗：${err.message}")
+                    it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
                 }
             }
         }
@@ -232,7 +246,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }.onSuccess { hist ->
                 _uiState.update { it.copy(isLoading = false, roomHistory = hist) }
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "讀取紀錄失敗：${err.message}") }
+                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().loadHistoryFailedPrefix}${err.message}") }
             }
         }
     }
@@ -247,7 +261,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }.onSuccess { daily ->
                 _uiState.update { it.copy(isLoading = false, dailyHistory = daily) }
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "讀取步數圖表失敗：${err.message}") }
+                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().loadChartFailedPrefix}${err.message}") }
             }
         }
     }
@@ -309,7 +323,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         profile = savedProfile,
                         roomCurrent = if (roomChanged) null else it.roomCurrent,
                         roomHistory = if (roomChanged) null else it.roomHistory,
-                        infoMessage = "設定已儲存！",
+                        infoMessage = currentStrings().settingsSavedInfo,
                     )
                 }
                 if (roomChanged) {
@@ -317,7 +331,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "儲存失敗：${err.message}") }
+                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
             }
         }
     }

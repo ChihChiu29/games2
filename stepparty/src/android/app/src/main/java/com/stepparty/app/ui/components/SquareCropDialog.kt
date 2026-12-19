@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.stepparty.app.ui.theme.LocalStrings
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.min
@@ -67,6 +68,7 @@ fun SquareCropDialog(
     onCropped: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val s = LocalStrings.current
     val bitmap = remember(imageUri) { loadScaledBitmap(context, imageUri, maxDim = 1024) }
 
     var scale by remember { mutableFloatStateOf(1f) }
@@ -83,19 +85,19 @@ fun SquareCropDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "裁切頭像 (1:1)",
+                    text = s.cropTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "雙指縮放、拖曳調整位置",
+                    text = s.cropSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
 
                 if (bitmap == null) {
-                    Text("無法讀取圖片")
+                    Text(s.cropLoadError)
                 } else {
                     Box(
                         modifier = Modifier
@@ -158,7 +160,7 @@ fun SquareCropDialog(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("取消")
+                        Text(s.cancelBtn)
                     }
                     Button(
                         enabled = bitmap != null,
@@ -170,7 +172,7 @@ fun SquareCropDialog(
                         },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("使用頭像")
+                        Text(s.useAvatarBtn)
                     }
                 }
             }

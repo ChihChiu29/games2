@@ -55,6 +55,8 @@ import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
 import com.stepparty.app.ui.theme.EspressoText
+import com.stepparty.app.ui.theme.LanguageToggleChip
+import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.MintSecondary
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SoftPeachSurface
@@ -73,7 +75,9 @@ fun PlayScreen(
     errorMessage: String?,
     onSync: () -> Unit,
     onRequestHealthConnect: () -> Unit,
+    onToggleLanguage: () -> Unit,
 ) {
+    val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
 
     // Live countdown ticker to Sunday 00:00 TW reset
@@ -85,13 +89,13 @@ fun PlayScreen(
         }
     }
 
-    val resetCountdown = remember(roomCurrent?.nextResetEpochMs, nowMs) {
+    val resetCountdown = remember(roomCurrent?.nextResetEpochMs, nowMs, s.language) {
         val target = roomCurrent?.nextResetEpochMs ?: return@remember ""
         val diffSec = ((target - nowMs) / 1000L).coerceAtLeast(0L)
         val days = diffSec / 86400
         val hours = (diffSec % 86400) / 3600
         val mins = (diffSec % 3600) / 60
-        if (days > 0) "${days}天 ${hours}小時後歸零" else "${hours}小時 ${mins}分後歸零"
+        if (days > 0) s.resetCountdownDays(days, hours) else s.resetCountdownHours(hours, mins)
     }
 
     val players = roomCurrent?.players.orEmpty()
@@ -123,13 +127,16 @@ fun PlayScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "房間 ${profile.roomId}",
+                                text = s.roomTitle(profile.roomId),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = EspressoText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.width(8.dp))
                             Box(
@@ -139,22 +146,24 @@ fun PlayScreen(
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    text = "${players.size} 人",
+                                    text = s.memberCount(players.size),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = CoralPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
                         if (roomCurrent != null) {
                             Text(
-                                text = "本週 ${roomCurrent.weekStart} ~ ${roomCurrent.weekEnd} (台灣時間)",
+                                text = s.thisWeekRange(roomCurrent.weekStart, roomCurrent.weekEnd),
                                 fontSize = 12.sp,
                                 color = MutedBrown,
                             )
                             if (resetCountdown.isNotEmpty()) {
                                 Text(
-                                    text = "⏰ 週日 00:00 重置 · $resetCountdown",
+                                    text = s.resetPrefix(resetCountdown),
                                     fontSize = 11.sp,
                                     color = CoralPrimary,
                                     fontWeight = FontWeight.Medium,
@@ -163,15 +172,19 @@ fun PlayScreen(
                         }
                     }
 
-                    IconButton(onClick = onSync, enabled = !isSyncing) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                        } else {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "同步步數",
-                                tint = CoralPrimary,
-                            )
+                    Spacer(Modifier.width(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LanguageToggleChip(onToggle = onToggleLanguage)
+                        IconButton(onClick = onSync, enabled = !isSyncing) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            } else {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = s.syncContentDesc,
+                                    tint = CoralPrimary,
+                                )
+                            }
                         }
                     }
                 }
@@ -183,14 +196,14 @@ fun PlayScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("授權 Health Connect 讀取每日步數", fontWeight = FontWeight.Bold)
+                        Text(s.authorizeHealthConnectBtn, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Spacer(Modifier.height(6.dp))
                     val sourceLabel = when (stepSourceStatus) {
-                        StepSourceStatus.HEALTH_CONNECT_READY -> "Health Connect 已連線"
-                        StepSourceStatus.HARDWARE_SENSOR_FALLBACK -> "使用手機計步感測器"
-                        else -> "未偵測到計步來源"
+                        StepSourceStatus.HEALTH_CONNECT_READY -> s.sourceHealthConnectReady
+                        StepSourceStatus.HARDWARE_SENSOR_FALLBACK -> s.sourceHardwareSensor
+                        else -> s.sourceUnavailable
                     }
                     AssistChip(
                         onClick = onSync,
@@ -217,7 +230,7 @@ fun PlayScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (isSyncing) "正在讀取房間資料..." else "目前房間還沒有資料，點右上角重新整理",
+                    text = if (isSyncing) s.loadingRoomData else s.emptyRoomData,
                     color = MutedBrown,
                 )
             }
@@ -251,6 +264,7 @@ private fun PlayerRaceLaneCard(
     staggerIndex: Int,
     numFmt: NumberFormat,
 ) {
+    val s = LocalStrings.current
     val progress = (player.weeklySteps.toFloat() / maxSteps.toFloat()).coerceIn(0f, 1f)
 
     val rankBg = when (player.rank) {
@@ -300,7 +314,7 @@ private fun PlayerRaceLaneCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (isSelf) "${player.displayName} (你)" else player.displayName,
+                    text = if (isSelf) s.youSuffix(player.displayName) else player.displayName,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = EspressoText,
@@ -310,7 +324,7 @@ private fun PlayerRaceLaneCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "${numFmt.format(player.weeklySteps)} 步",
+                    text = s.stepsCount(numFmt.format(player.weeklySteps)),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp,
                     color = if (player.rank == 1) CoralPrimary else EspressoText,

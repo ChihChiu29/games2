@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -49,9 +50,13 @@ import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.components.SquareCropDialog
+import com.stepparty.app.ui.theme.ChineseStrings
 import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
+import com.stepparty.app.ui.theme.EnglishStrings
 import com.stepparty.app.ui.theme.EspressoText
+import com.stepparty.app.ui.theme.LanguageToggleChip
+import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.SoftPeachSurface
 import kotlin.random.Random
 
@@ -61,6 +66,7 @@ fun SetupScreen(
     firebaseConfigured: Boolean,
     isLoading: Boolean,
     errorMessage: String?,
+    onToggleLanguage: () -> Unit,
     onComplete: (
         displayName: String,
         avatarType: String,
@@ -70,6 +76,7 @@ fun SetupScreen(
         roomId: String,
     ) -> Unit,
 ) {
+    val s = LocalStrings.current
     var step by remember { mutableIntStateOf(1) }
     var displayName by remember { mutableStateOf(initialProfile.displayName) }
     var selectedAvatarType by remember { mutableStateOf(initialProfile.avatarType.ifBlank { "preset" }) }
@@ -78,12 +85,20 @@ fun SetupScreen(
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     val customMessages = remember {
         mutableStateListOf(
-            "今天也要元氣滿滿！",
-            "散步順便喝杯奶茶🧋",
+            s.defaultMsg1,
+            s.defaultMsg2,
             "",
             "",
             "",
         )
+    }
+    LaunchedEffect(s.language) {
+        if (customMessages[0] == EnglishStrings.defaultMsg1 || customMessages[0] == ChineseStrings.defaultMsg1) {
+            customMessages[0] = s.defaultMsg1
+        }
+        if (customMessages[1] == EnglishStrings.defaultMsg2 || customMessages[1] == ChineseStrings.defaultMsg2) {
+            customMessages[1] = s.defaultMsg2
+        }
     }
     var roomId by remember { mutableStateOf(initialProfile.roomId) }
 
@@ -113,17 +128,26 @@ fun SetupScreen(
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = s.appTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = EspressoText,
+            )
+            LanguageToggleChip(onToggle = onToggleLanguage)
+        }
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "StepParty 走路派對",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = EspressoText,
-        )
-        Text(
-            text = if (step == 1) "步驟 1/2：建立你的可愛角色（免登入）" else "步驟 2/2：輸入房間代碼加入大家",
+            text = if (step == 1) s.setupStep1Subtitle else s.setupStep2Subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(18.dp))
 
@@ -152,8 +176,8 @@ fun SetupScreen(
                             OutlinedTextField(
                                 value = displayName,
                                 onValueChange = { if (it.length <= 32) displayName = it },
-                                label = { Text("暱稱") },
-                                placeholder = { Text("例如：小明") },
+                                label = { Text(s.nicknameLabel) },
+                                placeholder = { Text(s.nicknamePlaceholder) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -162,7 +186,7 @@ fun SetupScreen(
 
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "選擇可愛動態貼圖角色",
+                        text = s.chooseStickerTitle,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = EspressoText,
@@ -202,7 +226,7 @@ fun SetupScreen(
                                         animate = selected,
                                     )
                                     Text(
-                                        text = preset.label,
+                                        text = s.presetLabels[preset.id] ?: preset.label,
                                         fontSize = 11.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                         color = EspressoText,
@@ -225,12 +249,12 @@ fun SetupScreen(
                     ) {
                         Icon(Icons.Default.PhotoLibrary, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (avatarBase64 != null && selectedAvatarType == "custom") "重新選擇相簿圖片 (1:1 裁切)" else "或從手機選擇圖片 (1:1 裁切)")
+                        Text(if (avatarBase64 != null && selectedAvatarType == "custom") s.repickPhotoBtn else s.pickPhotoBtn)
                     }
 
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "自訂 5 句跑步對話（選填，之後可改）",
+                        text = s.customMsgsSetupTitle,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = EspressoText,
@@ -240,7 +264,7 @@ fun SetupScreen(
                         OutlinedTextField(
                             value = customMessages[i],
                             onValueChange = { if (it.length <= 60) customMessages[i] = it },
-                            label = { Text("對話 ${i + 1}") },
+                            label = { Text(s.msgSlotLabel(i + 1)) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -257,7 +281,7 @@ fun SetupScreen(
                             .height(50.dp),
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text("下一步：輸入房間代碼", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(s.nextToRoomBtn, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -270,13 +294,13 @@ fun SetupScreen(
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        text = "加入或建立房間",
+                        text = s.joinOrCreateRoomTitle,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = EspressoText,
                     )
                     Text(
-                        text = "同一個房間代碼的朋友會互相看到每週走路進度（每週日 00:00 台灣時間歸零）。",
+                        text = s.joinOrCreateRoomDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -285,8 +309,8 @@ fun SetupScreen(
                     OutlinedTextField(
                         value = roomId,
                         onValueChange = { if (it.length <= 32) roomId = it.uppercase() },
-                        label = { Text("房間代碼 Room ID") },
-                        placeholder = { Text("例如：FAMILY2026") },
+                        label = { Text(s.roomIdLabel) },
+                        placeholder = { Text(s.roomIdPlaceholder) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -298,13 +322,13 @@ fun SetupScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("隨機產生新房間代碼")
+                        Text(s.randomRoomBtn)
                     }
 
                     if (!firebaseConfigured) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "⚠️ 此 APK 尚未綁定 Firebase（請將 google-services.json 放入 app/ 後重新編譯）。",
+                            text = s.firebaseNotConfiguredWarn,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -329,7 +353,7 @@ fun SetupScreen(
                             onClick = { step = 1 },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("上一步")
+                            Text(s.backBtn)
                         }
                         Button(
                             enabled = !isLoading && roomId.trim().isNotEmpty(),
@@ -352,7 +376,7 @@ fun SetupScreen(
                                     strokeWidth = 2.dp,
                                 )
                             } else {
-                                Text("開始走路派對！", fontWeight = FontWeight.Bold)
+                                Text(s.startPartyBtn, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

@@ -26,6 +26,7 @@ data class LocalProfile(
     val customMessages: List<String>,
     val roomId: String,
     val setupComplete: Boolean,
+    val languageCode: String = "",
 )
 
 class UserPreferences(private val context: Context) {
@@ -39,6 +40,7 @@ class UserPreferences(private val context: Context) {
         private val KEY_CUSTOM_MESSAGES = stringPreferencesKey("custom_messages")
         private val KEY_ROOM_ID = stringPreferencesKey("room_id")
         private val KEY_SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
+        private val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
 
         // Fallback hardware step sensor state (keyed by Asia/Taipei date)
         private val KEY_SENSOR_LAST_TOTAL = floatPreferencesKey("sensor_last_total")
@@ -65,7 +67,14 @@ class UserPreferences(private val context: Context) {
             customMessages = paddedMsgs,
             roomId = prefs[KEY_ROOM_ID] ?: "",
             setupComplete = prefs[KEY_SETUP_COMPLETE] ?: false,
+            languageCode = prefs[KEY_LANGUAGE_CODE] ?: "",
         )
+    }
+
+    suspend fun saveLanguageCode(code: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LANGUAGE_CODE] = code
+        }
     }
 
     suspend fun saveProfile(

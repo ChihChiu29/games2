@@ -59,6 +59,7 @@ import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
 import com.stepparty.app.ui.theme.EspressoText
+import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.MintSecondary
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SoftPeachSurface
@@ -77,6 +78,7 @@ fun HistoryScreen(
     onLoadRoomHistory: () -> Unit,
     onSelectChartDays: (Int) -> Unit,
 ) {
+    val s = LocalStrings.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
 
@@ -101,12 +103,12 @@ fun HistoryScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("房間每週排行", fontWeight = FontWeight.Bold) },
+                text = { Text(s.tabRoomHistory, fontWeight = FontWeight.Bold) },
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("我的每日步數", fontWeight = FontWeight.Bold) },
+                text = { Text(s.tabMyDailySteps, fontWeight = FontWeight.Bold) },
             )
         }
 
@@ -149,9 +151,10 @@ private fun RoomWeeklyHistoryTab(
     selfUserId: String,
     numFmt: NumberFormat,
 ) {
+    val s = LocalStrings.current
     if (weeks.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("尚無過去幾週的房間紀錄", color = MutedBrown)
+            Text(s.emptyRoomHistory, color = MutedBrown)
         }
         return
     }
@@ -217,13 +220,13 @@ private fun RoomWeeklyHistoryTab(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (entry.userId == selfUserId) "${entry.displayName} (你)" else entry.displayName,
+                                text = if (entry.userId == selfUserId) s.youSuffix(entry.displayName) else entry.displayName,
                                 fontWeight = if (entry.userId == selfUserId) FontWeight.Bold else FontWeight.Medium,
                                 color = EspressoText,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "${numFmt.format(entry.weeklySteps)} 步",
+                                text = s.stepsCount(numFmt.format(entry.weeklySteps)),
                                 fontWeight = FontWeight.Bold,
                                 color = if (entry.rank == 1) CoralPrimary else EspressoText,
                             )
@@ -243,14 +246,8 @@ private fun PersonalDailyChartTab(
     numFmt: NumberFormat,
     onSelectDays: (Int) -> Unit,
 ) {
-    val ranges = listOf(
-        7 to "1週",
-        30 to "1月",
-        90 to "3月",
-        180 to "6月",
-        365 to "1年",
-        730 to "2年",
-    )
+    val s = LocalStrings.current
+    val ranges = s.rangeLabels
 
     var tappedEntry by remember(dailyHistory) { mutableStateOf<DailyStepEntry?>(null) }
 
@@ -261,7 +258,7 @@ private fun PersonalDailyChartTab(
             .padding(14.dp),
     ) {
         Text(
-            text = "個人每日步數趨勢（僅限本人檢視）",
+            text = s.personalDailySubtitle,
             fontSize = 13.sp,
             color = MutedBrown,
         )
@@ -285,7 +282,7 @@ private fun PersonalDailyChartTab(
         Spacer(Modifier.height(10.dp))
 
         if (dailyHistory == null) {
-            Text("尚無步數資料", color = MutedBrown)
+            Text(s.noStepData, color = MutedBrown)
             return
         }
 
@@ -295,17 +292,17 @@ private fun PersonalDailyChartTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StatCard(
-                title = "期間總步數",
+                title = s.statTotalSteps,
                 value = numFmt.format(dailyHistory.totalSteps),
                 modifier = Modifier.weight(1f),
             )
             StatCard(
-                title = "日均步數",
+                title = s.statDailyAvg,
                 value = numFmt.format(dailyHistory.avgSteps),
                 modifier = Modifier.weight(1f),
             )
             StatCard(
-                title = "單日最高",
+                title = s.statBestDay,
                 value = numFmt.format(dailyHistory.maxSteps),
                 modifier = Modifier.weight(1f),
             )
@@ -339,7 +336,7 @@ private fun PersonalDailyChartTab(
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                             Text(
-                                text = "${tappedEntry!!.date}: ${numFmt.format(tappedEntry!!.steps)} 步",
+                                text = "${tappedEntry!!.date}: ${s.stepsCount(numFmt.format(tappedEntry!!.steps))}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = CoralPrimary,
@@ -361,7 +358,7 @@ private fun PersonalDailyChartTab(
 
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "點擊圖表可查看單日精確步數",
+                    text = s.tapChartHint,
                     fontSize = 11.sp,
                     color = MutedBrown,
                 )

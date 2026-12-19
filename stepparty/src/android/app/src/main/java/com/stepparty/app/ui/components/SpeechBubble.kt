@@ -23,27 +23,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stepparty.app.ui.theme.AppStrings
 import com.stepparty.app.ui.theme.EspressoText
+import com.stepparty.app.ui.theme.LocalStrings
 import kotlinx.coroutines.delay
 
 object RankMessages {
-    fun forRank(rank: Int, totalPlayers: Int, isLastPlace: Boolean = false): List<String> {
-        if (totalPlayers <= 1) {
-            return listOf("一起來走路吧🐾", "今天也要加油！", "散步好開心✨")
-        }
+    fun forRank(rank: Int, totalPlayers: Int, strings: AppStrings, isLastPlace: Boolean = false): List<String> {
+        if (totalPlayers <= 1) return strings.rankSolo
         return when {
-            rank == 1 -> listOf("我真厲害！✨", "第一名就是我🏆", "追得到我嗎～")
-            isLastPlace || rank == totalPlayers -> listOf("等等我 >_<", "別跑太快嘛💦", "我還在熱身啦～")
-            rank == 2 -> listOf("快追上第一名了！", "衝啊衝啊💪", "就差一點點～")
-            rank == 3 -> listOf("穩坐前三名✨", "繼續加油走起來！", "腳步輕快🐾")
-            else -> listOf("穩步前進中～", "散步好開心🐾", "今天也要多走幾步！")
+            rank == 1 -> strings.rankFirst
+            isLastPlace || rank == totalPlayers -> strings.rankLast
+            rank == 2 -> strings.rankSecond
+            rank == 3 -> strings.rankThird
+            else -> strings.rankMiddle
         }
     }
 }
 
 /**
  * Cycles smoothly between:
- * (a) rank-based messages (e.g., "我真厲害！", "等等我 >_<")
+ * (a) rank-based messages (e.g., "I'm awesome! ✨" / "我真厲害！✨")
  * (b) the player's up to 5 custom messages.
  */
 @Composable
@@ -55,8 +55,9 @@ fun CyclingSpeechBubble(
     modifier: Modifier = Modifier,
     isLastPlace: Boolean = false,
 ) {
-    val pool = remember(rank, totalPlayers, isLastPlace, customMessages) {
-        val rankPool = RankMessages.forRank(rank, totalPlayers, isLastPlace)
+    val strings = LocalStrings.current
+    val pool = remember(rank, totalPlayers, isLastPlace, customMessages, strings.language) {
+        val rankPool = RankMessages.forRank(rank, totalPlayers, strings, isLastPlace)
         val userPool = customMessages.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
         if (userPool.isEmpty()) {
             rankPool

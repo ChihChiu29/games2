@@ -32,21 +32,21 @@ class FirebaseRepository(private val context: Context) {
 
     private fun requireAuth(): FirebaseAuth {
         if (!isConfigured()) {
-            error("尚未設定 Firebase (請將 google-services.json 放入 app/ 後重新編譯)")
+            error("Firebase not configured (place google-services.json in app/ and rebuild)")
         }
         return FirebaseAuth.getInstance()
     }
 
     private fun requireDb(): FirebaseFirestore {
         if (!isConfigured()) {
-            error("尚未設定 Firebase (請將 google-services.json 放入 app/ 後重新編譯)")
+            error("Firebase not configured (place google-services.json in app/ and rebuild)")
         }
         return FirebaseFirestore.getInstance()
     }
 
     fun normalizeRoomId(raw: String): String {
         val cleaned = raw.trim().uppercase().replace("/", "").replace("\\", "").take(32)
-        require(cleaned.isNotEmpty()) { "房間代碼不可為空" }
+        require(cleaned.isNotEmpty()) { "Room ID cannot be empty" }
         return cleaned
     }
 
@@ -55,7 +55,7 @@ class FirebaseRepository(private val context: Context) {
         val auth = requireAuth()
         auth.currentUser?.uid?.let { return it }
         val result = auth.signInAnonymously().await()
-        return result.user?.uid ?: error("Firebase 匿名登入失敗")
+        return result.user?.uid ?: error("Firebase anonymous sign-in failed")
     }
 
     /**
@@ -73,7 +73,7 @@ class FirebaseRepository(private val context: Context) {
         val uid = ensureSignedIn()
         val db = requireDb()
         val cleanName = displayName.trim().take(32)
-        require(cleanName.isNotEmpty()) { "暱稱不可為空" }
+        require(cleanName.isNotEmpty()) { "Display name cannot be empty" }
         val cleanRoom = normalizeRoomId(newRoomId)
         val cleanMsgs = customMessages.take(5).map { it.trim().take(60) }
         val nonBlankMsgs = cleanMsgs.filter { it.isNotEmpty() }

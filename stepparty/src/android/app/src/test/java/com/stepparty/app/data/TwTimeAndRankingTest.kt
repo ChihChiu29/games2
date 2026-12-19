@@ -1,10 +1,12 @@
 package com.stepparty.app.data
 
+import com.stepparty.app.ui.theme.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.util.Locale
 
 class TwTimeAndRankingTest {
 
@@ -82,5 +84,20 @@ class TwTimeAndRankingTest {
         assertEquals(listOf(12000, 0, 12000), res.players.map { it.weeklySteps })
         assertEquals(listOf(1, 3, 1), res.players.map { it.rank })
         assertEquals(listOf("Go!", "Yay"), res.players[2].customMessages)
+    }
+
+    @Test
+    fun languageDefaultsToEnglishAndAutoSelectsChineseOnZhDevice() {
+        assertEquals(AppLanguage.EN, AppLanguage.fromDeviceLocale(Locale.US))
+        assertEquals(AppLanguage.EN, AppLanguage.fromDeviceLocale(Locale.JAPAN))
+        assertEquals(AppLanguage.ZH, AppLanguage.fromDeviceLocale(Locale.TRADITIONAL_CHINESE))
+        assertEquals(AppLanguage.ZH, AppLanguage.fromDeviceLocale(Locale.SIMPLIFIED_CHINESE))
+
+        // Manual override always wins
+        assertEquals(AppLanguage.ZH, AppLanguage.resolve("zh", Locale.US))
+        assertEquals(AppLanguage.EN, AppLanguage.resolve("en", Locale.TRADITIONAL_CHINESE))
+        // Empty saved code falls back to device locale
+        assertEquals(AppLanguage.EN, AppLanguage.resolve("", Locale.US))
+        assertEquals(AppLanguage.ZH, AppLanguage.resolve("", Locale.TRADITIONAL_CHINESE))
     }
 }

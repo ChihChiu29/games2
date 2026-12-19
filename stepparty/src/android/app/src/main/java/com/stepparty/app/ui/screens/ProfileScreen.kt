@@ -52,6 +52,8 @@ import com.stepparty.app.ui.components.SquareCropDialog
 import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
 import com.stepparty.app.ui.theme.EspressoText
+import com.stepparty.app.ui.theme.LanguageToggleChip
+import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SoftPeachSurface
 
@@ -62,6 +64,7 @@ fun ProfileScreen(
     isLoading: Boolean,
     infoMessage: String?,
     errorMessage: String?,
+    onToggleLanguage: () -> Unit,
     onSave: (
         displayName: String,
         avatarType: String,
@@ -72,6 +75,7 @@ fun ProfileScreen(
     ) -> Unit,
     onRequestHealthConnect: () -> Unit,
 ) {
+    val s = LocalStrings.current
     var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var avatarType by remember(profile.avatarType) { mutableStateOf(profile.avatarType) }
     var avatarId by remember(profile.avatarId) { mutableStateOf(profile.avatarId.ifBlank { "shiba" }) }
@@ -118,7 +122,14 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("角色與暱稱", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(s.profileSectionTitle, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
+                    LanguageToggleChip(onToggle = onToggleLanguage)
+                }
                 Spacer(Modifier.height(10.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,7 +144,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { if (it.length <= 32) displayName = it },
-                        label = { Text("暱稱") },
+                        label = { Text(s.nicknameLabel) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -171,7 +182,7 @@ fun ProfileScreen(
                                     size = 44.dp,
                                     animate = selected,
                                 )
-                                Text(preset.label, fontSize = 11.sp, color = EspressoText)
+                                Text(s.presetLabels[preset.id] ?: preset.label, fontSize = 11.sp, color = EspressoText)
                             }
                         }
                     }
@@ -189,7 +200,7 @@ fun ProfileScreen(
                 ) {
                     Icon(Icons.Default.PhotoLibrary, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("從相簿選擇自訂圖片 (1:1 裁切)")
+                    Text(s.profilePickPhotoBtn)
                 }
             }
         }
@@ -202,9 +213,9 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("我的 5 句跑步對話", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
+                Text(s.profileMsgsTitle, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
                 Text(
-                    text = "會與名次專屬台詞輪流顯示在角色泡泡中",
+                    text = s.profileMsgsSubtitle,
                     fontSize = 12.sp,
                     color = MutedBrown,
                 )
@@ -213,7 +224,7 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = customMessages[i],
                         onValueChange = { if (it.length <= 60) customMessages[i] = it },
-                        label = { Text("對話 ${i + 1}") },
+                        label = { Text(s.msgSlotLabel(i + 1)) },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -231,12 +242,12 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("房間與計步設定", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
+                Text(s.roomAndStepsTitle, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = EspressoText)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = roomId,
                     onValueChange = { if (it.length <= 32) roomId = it.uppercase() },
-                    label = { Text("房間代碼 Room ID") },
+                    label = { Text(s.roomIdLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -247,7 +258,7 @@ fun ProfileScreen(
                         onClick = onRequestHealthConnect,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("授權 Health Connect 讀取步數")
+                        Text(s.authorizeHealthConnectShort)
                     }
                 }
 
@@ -285,7 +296,7 @@ fun ProfileScreen(
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("儲存所有設定", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(s.saveAllSettingsBtn, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
             }
@@ -293,7 +304,7 @@ fun ProfileScreen(
 
         if (profile.userId.isNotBlank()) {
             Text(
-                text = "雲端同步：Firebase Firestore (免登入裝置 ID: ${profile.userId.take(10)}…)",
+                text = s.cloudSyncFooter(profile.userId.take(10)),
                 fontSize = 11.sp,
                 color = MutedBrown,
                 modifier = Modifier.padding(horizontal = 4.dp),

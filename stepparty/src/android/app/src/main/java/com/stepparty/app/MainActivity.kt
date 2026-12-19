@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,7 +39,9 @@ import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
 import com.stepparty.app.ui.screens.ProfileScreen
 import com.stepparty.app.ui.screens.SetupScreen
+import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.StepPartyTheme
+import com.stepparty.app.ui.theme.stringsFor
 import com.stepparty.app.viewmodel.StepPartyViewModel
 
 class MainActivity : ComponentActivity() {
@@ -92,98 +95,104 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
         return
     }
 
-    if (!state.profile.setupComplete) {
-        SetupScreen(
-            initialProfile = state.profile,
-            firebaseConfigured = state.firebaseConfigured,
-            isLoading = state.isLoading,
-            errorMessage = state.errorMessage,
-            onComplete = { displayName, avatarType, avatarId, avatarB64, customMsgs, roomId ->
-                vm.completeOnboarding(
-                    displayName = displayName,
-                    avatarType = avatarType,
-                    avatarId = avatarId,
-                    avatarBase64 = avatarB64,
-                    customMessages = customMsgs,
-                    roomId = roomId,
-                )
+    val strings = stringsFor(state.language)
+    CompositionLocalProvider(LocalStrings provides strings) {
+        if (!state.profile.setupComplete) {
+            SetupScreen(
+                initialProfile = state.profile,
+                firebaseConfigured = state.firebaseConfigured,
+                isLoading = state.isLoading,
+                errorMessage = state.errorMessage,
+                onToggleLanguage = { vm.toggleLanguage() },
+                onComplete = { displayName, avatarType, avatarId, avatarB64, customMsgs, roomId ->
+                    vm.completeOnboarding(
+                        displayName = displayName,
+                        avatarType = avatarType,
+                        avatarId = avatarId,
+                        avatarBase64 = avatarB64,
+                        customMessages = customMsgs,
+                        roomId = roomId,
+                    )
+                },
+            )
+            return@CompositionLocalProvider
+        }
+
+        Scaffold(
+            bottomBar = {
+                NavigationBar(containerColor = Color.White) {
+                    NavigationBarItem(
+                        selected = currentTab == 0,
+                        onClick = {
+                            currentTab = 0
+                            vm.clearMessages()
+                            vm.syncStepsAndRefreshRoom()
+                        },
+                        icon = { Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = strings.navParty) },
+                        label = { Text(strings.navParty) },
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == 1,
+                        onClick = {
+                            currentTab = 1
+                            vm.clearMessages()
+                        },
+                        icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
+                        label = { Text(strings.navHistory) },
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == 2,
+                        onClick = {
+                            currentTab = 2
+                            vm.clearMessages()
+                        },
+                        icon = { Icon(Icons.Default.Person, contentDescription = strings.navSettings) },
+                        label = { Text(strings.navSettings) },
+                    )
+                }
             },
-        )
-        return
-    }
+        ) { innerPadding ->
+            Box(modifier = Modifier.padding(innerPadding)) {
+                when (currentTab) {
+                    0 -> PlayScreen(
+                        profile = state.profile,
+                        roomCurrent = state.roomCurrent,
+                        stepSourceStatus = state.stepSourceStatus,
+                        isSyncing = state.isSyncing,
+                        errorMessage = state.errorMessage,
+                        onSync = { vm.syncStepsAndRefreshRoom() },
+                        onRequestHealthConnect = {
+                            healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
+                        },
+                        onToggleLanguage = { vm.toggleLanguage() },
+                    )
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                NavigationBarItem(
-                    selected = currentTab == 0,
-                    onClick = {
-                        currentTab = 0
-                        vm.clearMessages()
-                        vm.syncStepsAndRefreshRoom()
-                    },
-                    icon = { Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = "派對") },
-                    label = { Text("派對") },
-                )
-                NavigationBarItem(
-                    selected = currentTab == 1,
-                    onClick = {
-                        currentTab = 1
-                        vm.clearMessages()
-                    },
-                    icon = { Icon(Icons.Default.BarChart, contentDescription = "紀錄") },
-                    label = { Text("紀錄") },
-                )
-                NavigationBarItem(
-                    selected = currentTab == 2,
-                    onClick = {
-                        currentTab = 2
-                        vm.clearMessages()
-                    },
-                    icon = { Icon(Icons.Default.Person, contentDescription = "設定") },
-                    label = { Text("設定") },
-                )
-            }
-        },
-    ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
-            when (currentTab) {
-                0 -> PlayScreen(
-                    profile = state.profile,
-                    roomCurrent = state.roomCurrent,
-                    stepSourceStatus = state.stepSourceStatus,
-                    isSyncing = state.isSyncing,
-                    errorMessage = state.errorMessage,
-                    onSync = { vm.syncStepsAndRefreshRoom() },
-                    onRequestHealthConnect = {
-                        healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
-                    },
-                )
+                    1 -> HistoryScreen(
+                        profile = state.profile,
+                        roomHistory = state.roomHistory,
+                        dailyHistory = state.dailyHistory,
+                        selectedDays = state.selectedChartDays,
+                        isLoading = state.isLoading,
+                        errorMessage = state.errorMessage,
+                        onLoadRoomHistory = { vm.loadRoomHistory() },
+                        onSelectChartDays = { days -> vm.loadDailyHistory(days) },
+                    )
 
-                1 -> HistoryScreen(
-                    profile = state.profile,
-                    roomHistory = state.roomHistory,
-                    dailyHistory = state.dailyHistory,
-                    selectedDays = state.selectedChartDays,
-                    isLoading = state.isLoading,
-                    errorMessage = state.errorMessage,
-                    onLoadRoomHistory = { vm.loadRoomHistory() },
-                    onSelectChartDays = { days -> vm.loadDailyHistory(days) },
-                )
-
-                2 -> ProfileScreen(
-                    profile = state.profile,
-                    stepSourceStatus = state.stepSourceStatus,
-                    isLoading = state.isLoading,
-                    infoMessage = state.infoMessage,
-                    errorMessage = state.errorMessage,
-                    onSave = { dn, aType, aId, avatarB64, msgs, rId ->
-                        vm.updateProfile(dn, aType, aId, avatarB64, msgs, rId)
-                    },
-                    onRequestHealthConnect = {
-                        healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
-                    },
-                )
+                    2 -> ProfileScreen(
+                        profile = state.profile,
+                        stepSourceStatus = state.stepSourceStatus,
+                        isLoading = state.isLoading,
+                        infoMessage = state.infoMessage,
+                        errorMessage = state.errorMessage,
+                        onToggleLanguage = { vm.toggleLanguage() },
+                        onSave = { dn, aType, aId, avatarB64, msgs, rId ->
+                            vm.updateProfile(dn, aType, aId, avatarB64, msgs, rId)
+                        },
+                        onRequestHealthConnect = {
+                            healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
+                        },
+                    )
+                }
             }
         }
     }

@@ -169,6 +169,7 @@ data class AppStrings(
     // ViewModel messages
     val welcomeInfo: String,
     val settingsSavedInfo: String,
+    val weeklyWinnerRewardInfo: (Int) -> String,
     val joinFailedPrefix: String,
     val syncFailedPrefix: String,
     val liveConnFailedPrefix: String,
@@ -309,6 +310,7 @@ val EnglishStrings = AppStrings(
     ),
     welcomeInfo = "Welcome to StepParty!",
     settingsSavedInfo = "Settings saved!",
+    weeklyWinnerRewardInfo = { count -> "🏆 Weekly #1 Winner! +$count Gacha Pull${if (count > 1) "s" else ""}!" },
     joinFailedPrefix = "Join failed: ",
     syncFailedPrefix = "Sync failed: ",
     liveConnFailedPrefix = "Live sync error: ",
@@ -449,6 +451,7 @@ val ChineseStrings = AppStrings(
     ),
     welcomeInfo = "歡迎加入 StepParty！",
     settingsSavedInfo = "設定已儲存！",
+    weeklyWinnerRewardInfo = { count -> "🏆 週冠軍獎勵！獲得 +$count 次扭蛋抽獎！" },
     joinFailedPrefix = "加入失敗：",
     syncFailedPrefix = "同步失敗：",
     liveConnFailedPrefix = "即時連線失敗：",

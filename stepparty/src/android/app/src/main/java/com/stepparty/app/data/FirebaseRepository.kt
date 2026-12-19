@@ -511,6 +511,10 @@ class FirebaseRepository(private val context: Context) {
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
+        val claimedWinWeeks = (gachaSnap?.get("claimedWinWeeks") as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.toSet()
+            .orEmpty()
 
         val metaMap = mutableMapOf<String, GachaSkin>()
         val rawMeta = gachaSnap?.get("unlockedSkinsMeta") as? Map<*, *>
@@ -538,6 +542,7 @@ class FirebaseRepository(private val context: Context) {
             starDust = starDust,
             unlockedSkinIds = unlockedIds,
             unlockedSkinsMeta = metaMap,
+            claimedWinWeeks = claimedWinWeeks,
         )
     }
 
@@ -563,12 +568,74 @@ class FirebaseRepository(private val context: Context) {
             "starDust" to state.starDust,
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
             "unlockedSkinsMeta" to metaSerialized,
+            "claimedWinWeeks" to state.claimedWinWeeks.toList(),
             "updatedAt" to System.currentTimeMillis(),
         )
         db.collection("users").document(uid)
             .collection("gacha").document("state")
             .set(doc, SetOptions.merge())
             .await()
+    }
+
+    /**
+     * Checks recent completed weeks in [roomId] and atomically awards +1 bonusTicket per
+     * unclaimed #1 finish (requires >= 2 active walkers in the room that week) via a
+     * Firestore transaction that only touches `bonusTickets`, `claimedWinWeeks`, and `updatedAt`.
+     */
+    suspend fun claimWeeklyWinnerRewards(
+        roomId: String,
+        currentState: GachaUserState,
+    ): Pair<GachaUserState, List<String>> {
+        if (roomId.isBlank()) return currentState to emptyList()
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val history = getRoomHistory(roomId)
+        val candidateWins = GachaEngine.findNewlyWonWeeks(
+            userId = uid,
+            completedWeeks = history.weeks,
+            alreadyClaimed = currentState.claimedWinWeeks,
+        )
+        if (candidateWins.isEmpty()) return currentState to emptyList()
+
+        val stateRef = db.collection("users").document(uid)
+            .collection("gacha").document("state")
+
+        val txResult = db.runTransaction { tx ->
+            val snap = tx.get(stateRef)
+            val latestBonus = (snap.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val latestClaimed = (snap.get("claimedWinWeeks") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val newlyWon = GachaEngine.findNewlyWonWeeks(
+                userId = uid,
+                completedWeeks = history.weeks,
+                alreadyClaimed = latestClaimed,
+            )
+            if (newlyWon.isEmpty()) {
+                Triple(latestBonus, latestClaimed, emptyList<String>())
+            } else {
+                val updatedBonus = latestBonus + newlyWon.size
+                val updatedClaimed = latestClaimed + newlyWon
+                tx.set(
+                    stateRef,
+                    mapOf(
+                        "bonusTickets" to updatedBonus,
+                        "claimedWinWeeks" to updatedClaimed.toList(),
+                        "updatedAt" to System.currentTimeMillis(),
+                    ),
+                    SetOptions.merge(),
+                )
+                Triple(updatedBonus, updatedClaimed, newlyWon)
+            }
+        }.await()
+
+        val (finalBonus, finalClaimed, newlyWon) = txResult
+        val mergedState = currentState.copy(
+            bonusTickets = finalBonus,
+            claimedWinWeeks = finalClaimed,
+        )
+        return mergedState to newlyWon
     }
 
     private fun parseGachaSeason(doc: DocumentSnapshot): GachaSeason? {

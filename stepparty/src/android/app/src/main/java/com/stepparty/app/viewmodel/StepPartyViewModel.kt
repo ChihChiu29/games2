@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class StepPartyUiState(
     val initialized: Boolean = false,
@@ -84,6 +86,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var roomObserveJob: Job? = null
     private var observedRoomId: String? = null
+    private val gachaMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -321,40 +324,62 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     fun loadGachaData() {
         viewModelScope.launch {
             if (!repo.isConfigured()) return@launch
-            runCatching {
-                val season = repo.getCurrentGachaSeason()
-                val gState = repo.getGachaUserState()
-                season to gState
-            }.onSuccess { (season, gState) ->
-                _uiState.update { it.copy(gachaSeason = season, gachaState = gState) }
+            gachaMutex.withLock {
+                val roomId = _uiState.value.profile.roomId
+                runCatching {
+                    val season = repo.getCurrentGachaSeason()
+                    val rawState = repo.getGachaUserState()
+                    val (finalState, wonWeeks) = if (roomId.isNotBlank()) {
+                        runCatching { repo.claimWeeklyWinnerRewards(roomId, rawState) }
+                            .getOrDefault(rawState to emptyList())
+                    } else {
+                        rawState to emptyList()
+                    }
+                    Triple(season, finalState, wonWeeks)
+                }.onSuccess { (season, gState, wonWeeks) ->
+                    _uiState.update {
+                        it.copy(
+                            gachaSeason = season,
+                            gachaState = gState,
+                            infoMessage = if (wonWeeks.isNotEmpty()) {
+                                currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
+                            } else {
+                                it.infoMessage
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 
     fun drawGacha() {
-        val current = _uiState.value
-        if (current.isDrawingGacha) return
-        val season = current.gachaSeason
-        val gState = current.gachaState
-        if (gState.availableTickets(season.stepsPerDraw) <= 0) return
-
+        if (_uiState.value.isDrawingGacha) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isDrawingGacha = true, errorMessage = null) }
-            runCatching {
-                val roll = GachaEngine.roll(season, gState)
-                repo.saveGachaUserState(roll.newState)
-                roll
-            }.onSuccess { roll ->
-                _uiState.update {
-                    it.copy(
-                        isDrawingGacha = false,
-                        gachaState = roll.newState,
-                        lastGachaRoll = roll,
-                    )
-                }
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(isDrawingGacha = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
+            gachaMutex.withLock {
+                val current = _uiState.value
+                if (current.isDrawingGacha) return@withLock
+                val season = current.gachaSeason
+                val gState = current.gachaState
+                if (gState.availableTickets(season.stepsPerDraw) <= 0) return@withLock
+
+                _uiState.update { it.copy(isDrawingGacha = true, errorMessage = null) }
+                runCatching {
+                    val roll = GachaEngine.roll(season, gState)
+                    repo.saveGachaUserState(roll.newState)
+                    roll
+                }.onSuccess { roll ->
+                    _uiState.update {
+                        it.copy(
+                            isDrawingGacha = false,
+                            gachaState = roll.newState,
+                            lastGachaRoll = roll,
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(isDrawingGacha = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
+                    }
                 }
             }
         }

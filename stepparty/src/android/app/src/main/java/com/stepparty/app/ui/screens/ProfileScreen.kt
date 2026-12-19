@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
@@ -32,7 +33,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -467,9 +467,6 @@ private fun IconsAndGachaTab(
             .groupBy { it.seasonId }
             .toSortedMap(compareByDescending { it })
     }
-    // Group keys: "season:<id>", "unlocked", "starter"
-    val defaultGroupKey = "season:${gachaSeason.seasonId}"
-    var selectedGroup by remember(defaultGroupKey) { mutableStateOf(defaultGroupKey) }
 
     Column(
         modifier = Modifier
@@ -599,280 +596,229 @@ private fun IconsAndGachaTab(
             Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
 
-        // Category Filter Chips (scales cleanly as monthly themes grow!)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // 1. Current Season Gacha Collection (vertical collapsible group, expanded by default)
+        CollapsibleIconGroupCard(
+            title = s.seasonIconsTitle(
+                "${gachaSeason.themeIcon} ${gachaSeason.seasonId} ${gachaSeason.localizedTitle(s.language)}",
+                seasonUnlockedCount,
+                gachaSeason.skins.size,
+            ),
+            initiallyExpanded = true,
         ) {
-            FilterChip(
-                selected = selectedGroup == defaultGroupKey,
-                onClick = {
-                    selectedGroup = defaultGroupKey
-                    lockedHint = null
-                },
-                label = {
-                    Text(
-                        text = "${gachaSeason.themeIcon} ${gachaSeason.seasonId}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-            )
-            FilterChip(
-                selected = selectedGroup == "unlocked",
-                onClick = {
-                    selectedGroup = "unlocked"
-                    lockedHint = null
-                },
-                label = {
-                    Text(
-                        text = s.iconGroupUnlocked(allUnlockedSkins.size),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-            )
-            FilterChip(
-                selected = selectedGroup == "starter",
-                onClick = {
-                    selectedGroup = "starter"
-                    lockedHint = null
-                },
-                label = {
-                    Text(
-                        text = s.iconGroupStarter,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-            )
-            pastSeasons.keys.forEach { pastId ->
-                val key = "season:$pastId"
-                FilterChip(
-                    selected = selectedGroup == key,
-                    onClick = {
-                        selectedGroup = key
-                        lockedHint = null
-                    },
-                    label = { Text("🎁 $pastId", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                )
+            gachaSeason.skins.chunked(4).forEach { rowSkins ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowSkins.forEach { skin ->
+                        val unlocked = skin.id in gachaState.unlockedSkinIds
+                        val equipped = profile.avatarType == "preset" && profile.avatarId == skin.id
+                        val rarityColor = rarityColorFor(skin.rarity)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    when {
+                                        equipped -> SoftPeachSurface
+                                        unlocked -> Color(0xFFFAF6F2)
+                                        else -> Color(0xFFF3EFEA)
+                                    },
+                                )
+                                .border(
+                                    width = if (equipped) 2.dp else 1.dp,
+                                    color = when {
+                                        equipped -> CoralPrimary
+                                        unlocked -> rarityColor.copy(alpha = 0.65f)
+                                        else -> Color(0xFFE3DAD2)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable {
+                                    if (unlocked) {
+                                        lockedHint = null
+                                        onEquipAvatar(
+                                            "preset",
+                                            skin.id,
+                                            null,
+                                            skin.frame1Url,
+                                            skin.frame2Url,
+                                            skin.localizedName(s.language),
+                                        )
+                                    } else {
+                                        lockedHint = s.lockedSkinHint
+                                    }
+                                }
+                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                RunningSticker(
+                                    avatarType = "preset",
+                                    avatarId = skin.id,
+                                    avatarBase64 = null,
+                                    avatarFrame1Url = skin.frame1Url,
+                                    avatarFrame2Url = skin.frame2Url,
+                                    size = 48.dp,
+                                    animate = equipped,
+                                    silhouette = !unlocked,
+                                )
+                                if (!unlocked) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF8C7D72)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = if (unlocked) skin.localizedName(s.language) else s.lockedLabel,
+                                fontSize = 10.sp,
+                                fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
+                                color = if (unlocked) EspressoText else MutedBrown,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
 
-        // Selected Group Content Card
-        when {
-            selectedGroup == defaultGroupKey -> {
-                // Current Season Gacha Collection (Unlocked = full color; Locked = crisp silhouette 輪廓!)
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        // 2. Unlocked Gacha Skins (vertical collapsible group)
+        UnlockedSkinsCard(
+            title = s.iconGroupUnlocked(allUnlockedSkins.size),
+            skins = allUnlockedSkins,
+            emptyText = s.noUnlockedSkinsYet,
+            profile = profile,
+            initiallyExpanded = true,
+            onEquipAvatar = onEquipAvatar,
+        )
+
+        // 3. Starter / Basic Icons (Always Unlocked) + Custom Photo
+        CollapsibleIconGroupCard(
+            title = s.starterIconsTitle,
+            initiallyExpanded = true,
+        ) {
+            PresetAvatars.all.chunked(4).forEach { rowItems ->
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = s.seasonIconsTitle(
-                                "${gachaSeason.themeIcon} ${gachaSeason.localizedTitle(s.language)}",
-                                seasonUnlockedCount,
-                                gachaSeason.skins.size,
-                            ),
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = EspressoText,
-                        )
-                        Spacer(Modifier.height(10.dp))
-
-                        gachaSeason.skins.chunked(4).forEach { rowSkins ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowSkins.forEach { skin ->
-                                    val unlocked = skin.id in gachaState.unlockedSkinIds
-                                    val equipped = profile.avatarType == "preset" && profile.avatarId == skin.id
-                                    val rarityColor = rarityColorFor(skin.rarity)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                when {
-                                                    equipped -> SoftPeachSurface
-                                                    unlocked -> Color(0xFFFAF6F2)
-                                                    else -> Color(0xFFF3EFEA)
-                                                },
-                                            )
-                                            .border(
-                                                width = if (equipped) 2.dp else 1.dp,
-                                                color = when {
-                                                    equipped -> CoralPrimary
-                                                    unlocked -> rarityColor.copy(alpha = 0.65f)
-                                                    else -> Color(0xFFE3DAD2)
-                                                },
-                                                shape = RoundedCornerShape(14.dp),
-                                            )
-                                            .clickable {
-                                                if (unlocked) {
-                                                    lockedHint = null
-                                                    onEquipAvatar(
-                                                        "preset",
-                                                        skin.id,
-                                                        null,
-                                                        skin.frame1Url,
-                                                        skin.frame2Url,
-                                                        skin.localizedName(s.language),
-                                                    )
-                                                } else {
-                                                    lockedHint = s.lockedSkinHint
-                                                }
-                                            }
-                                            .padding(vertical = 6.dp, horizontal = 2.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            RunningSticker(
-                                                avatarType = "preset",
-                                                avatarId = skin.id,
-                                                avatarBase64 = null,
-                                                avatarFrame1Url = skin.frame1Url,
-                                                avatarFrame2Url = skin.frame2Url,
-                                                size = 48.dp,
-                                                animate = equipped,
-                                                silhouette = !unlocked,
-                                            )
-                                            if (!unlocked) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomEnd)
-                                                        .size(18.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color(0xFF8C7D72)),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Lock,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(11.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = if (unlocked) skin.localizedName(s.language) else s.lockedLabel,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (unlocked) EspressoText else MutedBrown,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
+                    rowItems.forEach { preset ->
+                        val selected = profile.avatarType == "preset" && profile.avatarId == preset.id
+                        val label = s.presetLabels[preset.id] ?: preset.label
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) SoftPeachSurface else Color(0xFFFAF6F2))
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) CoralPrimary else Color(0xFFEBE2D9),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable {
+                                    lockedHint = null
+                                    onEquipAvatar("preset", preset.id, null, null, null, label)
                                 }
-                                repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                }
-            }
-
-            selectedGroup == "unlocked" -> {
-                UnlockedSkinsCard(
-                    title = s.iconGroupUnlocked(allUnlockedSkins.size),
-                    skins = allUnlockedSkins,
-                    emptyText = s.noUnlockedSkinsYet,
-                    profile = profile,
-                    onEquipAvatar = onEquipAvatar,
-                )
-            }
-
-            selectedGroup == "starter" -> {
-                // Starter Icons (Always Unlocked) + Custom Photo
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = s.starterIconsTitle,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = EspressoText,
-                        )
-                        Spacer(Modifier.height(10.dp))
-
-                        PresetAvatars.all.chunked(4).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowItems.forEach { preset ->
-                                    val selected = profile.avatarType == "preset" && profile.avatarId == preset.id
-                                    val label = s.presetLabels[preset.id] ?: preset.label
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (selected) SoftPeachSurface else Color(0xFFFAF6F2))
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) CoralPrimary else Color(0xFFEBE2D9),
-                                                shape = RoundedCornerShape(14.dp),
-                                            )
-                                            .clickable {
-                                                lockedHint = null
-                                                onEquipAvatar("preset", preset.id, null, null, null, label)
-                                            }
-                                            .padding(vertical = 6.dp),
-                                    ) {
-                                        RunningSticker(
-                                            avatarType = "preset",
-                                            avatarId = preset.id,
-                                            avatarBase64 = null,
-                                            size = 44.dp,
-                                            animate = selected,
-                                        )
-                                        Text(label, fontSize = 11.sp, color = EspressoText)
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedButton(
-                            onClick = onPickCustomPhoto,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                                .padding(vertical = 6.dp),
                         ) {
-                            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(s.profilePickPhotoBtn)
+                            RunningSticker(
+                                avatarType = "preset",
+                                avatarId = preset.id,
+                                avatarBase64 = null,
+                                size = 44.dp,
+                                animate = selected,
+                            )
+                            Text(label, fontSize = 11.sp, color = EspressoText)
                         }
                     }
                 }
+                Spacer(Modifier.height(6.dp))
             }
 
-            selectedGroup.startsWith("season:") -> {
-                val pastId = selectedGroup.removePrefix("season:")
-                val skins = pastSeasons[pastId].orEmpty()
-                UnlockedSkinsCard(
-                    title = "🎁 $pastId (${skins.size})",
-                    skins = skins,
-                    emptyText = s.noUnlockedSkinsYet,
-                    profile = profile,
-                    onEquipAvatar = onEquipAvatar,
-                )
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onPickCustomPhoto,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(s.profilePickPhotoBtn)
             }
+        }
+
+        // 4. Past Seasons (each in its own collapsible card, collapsed by default)
+        pastSeasons.forEach { (pastId, skins) ->
+            UnlockedSkinsCard(
+                title = "🎁 $pastId (${skins.size})",
+                skins = skins,
+                emptyText = s.noUnlockedSkinsYet,
+                profile = profile,
+                initiallyExpanded = false,
+                onEquipAvatar = onEquipAvatar,
+            )
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun CollapsibleIconGroupCard(
+    title: String,
+    initiallyExpanded: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = EspressoText,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MutedBrown,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(10.dp))
+                content()
+            }
+        }
     }
 }
 
@@ -882,6 +828,7 @@ private fun UnlockedSkinsCard(
     skins: List<GachaSkin>,
     emptyText: String,
     profile: LocalProfile,
+    initiallyExpanded: Boolean = true,
     onEquipAvatar: (
         avatarType: String,
         avatarId: String,
@@ -892,20 +839,10 @@ private fun UnlockedSkinsCard(
     ) -> Unit,
 ) {
     val s = LocalStrings.current
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth(),
+    CollapsibleIconGroupCard(
+        title = title,
+        initiallyExpanded = initiallyExpanded,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
-                color = EspressoText,
-            )
-            Spacer(Modifier.height(10.dp))
             if (skins.isEmpty()) {
                 Text(emptyText, fontSize = 13.sp, color = MutedBrown)
             } else {
@@ -965,7 +902,6 @@ private fun UnlockedSkinsCard(
             }
         }
     }
-}
 
 @Composable
 private fun GachaRevealDialog(

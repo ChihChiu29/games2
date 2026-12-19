@@ -53,6 +53,7 @@ data class GachaUserState(
     val starDust: Int = 0,
     val unlockedSkinIds: Set<String> = emptySet(),
     val unlockedSkinsMeta: Map<String, GachaSkin> = emptyMap(),
+    val claimedWinWeeks: Set<String> = emptySet(),
 ) {
     fun earnedTickets(stepsPerDraw: Int = 20_000): Int =
         (lifetimeSteps.coerceAtLeast(0)) / stepsPerDraw.coerceAtLeast(1)
@@ -181,5 +182,25 @@ object GachaEngine {
             guaranteedByPity = guaranteedByPity,
             newState = nextState,
         )
+    }
+
+    /**
+     * Returns completed weekStart IDs where [userId] finished #1 (ties count)
+     * in a room with at least 2 active walkers (>0 steps) and hasn't claimed yet.
+     * Each newly won week awards +1 bonus Gacha pull.
+     */
+    fun findNewlyWonWeeks(
+        userId: String,
+        completedWeeks: List<HistoryWeek>,
+        alreadyClaimed: Set<String>,
+    ): List<String> {
+        if (userId.isBlank()) return emptyList()
+        return completedWeeks.mapNotNull { week ->
+            if (week.weekStart in alreadyClaimed) return@mapNotNull null
+            val activeWalkers = week.rankings.count { it.weeklySteps > 0 }
+            if (activeWalkers < 2) return@mapNotNull null
+            val me = week.rankings.firstOrNull { it.userId == userId } ?: return@mapNotNull null
+            if (me.rank == 1 && me.weeklySteps > 0) week.weekStart else null
+        }
     }
 }

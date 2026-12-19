@@ -132,6 +132,63 @@ class TwTimeAndRankingTest {
     }
 
     @Test
+    fun weeklyWinnerAwardsOnePullPerUnclaimedMultiplayerWeek() {
+        val weeks = listOf(
+            // Won & unclaimed (2 active walkers) -> SHOULD award
+            HistoryWeek(
+                weekStart = "2026-12-06",
+                weekEnd = "2026-12-12",
+                rankings = listOf(
+                    HistoryRankingEntry("u1", "Cato", "preset", "shiba", weeklySteps = 50000, rank = 1),
+                    HistoryRankingEntry("u2", "Kappa", "preset", "cat", weeklySteps = 40000, rank = 2),
+                ),
+            ),
+            // Won but already claimed -> SKIP
+            HistoryWeek(
+                weekStart = "2026-11-29",
+                weekEnd = "2026-12-05",
+                rankings = listOf(
+                    HistoryRankingEntry("u1", "Cato", "preset", "shiba", weeklySteps = 30000, rank = 1),
+                    HistoryRankingEntry("u2", "Kappa", "preset", "cat", weeklySteps = 20000, rank = 2),
+                ),
+            ),
+            // Solo active walker (only 1 person > 0 steps) -> SKIP
+            HistoryWeek(
+                weekStart = "2026-11-22",
+                weekEnd = "2026-11-28",
+                rankings = listOf(
+                    HistoryRankingEntry("u1", "Cato", "preset", "shiba", weeklySteps = 25000, rank = 1),
+                    HistoryRankingEntry("u2", "Kappa", "preset", "cat", weeklySteps = 0, rank = 2),
+                ),
+            ),
+            // Finished #2 -> SKIP
+            HistoryWeek(
+                weekStart = "2026-11-15",
+                weekEnd = "2026-11-21",
+                rankings = listOf(
+                    HistoryRankingEntry("u2", "Kappa", "preset", "cat", weeklySteps = 60000, rank = 1),
+                    HistoryRankingEntry("u1", "Cato", "preset", "shiba", weeklySteps = 45000, rank = 2),
+                ),
+            ),
+            // Tied for #1 with 2 active walkers -> SHOULD award
+            HistoryWeek(
+                weekStart = "2026-11-08",
+                weekEnd = "2026-11-14",
+                rankings = listOf(
+                    HistoryRankingEntry("u1", "Cato", "preset", "shiba", weeklySteps = 35000, rank = 1),
+                    HistoryRankingEntry("u2", "Kappa", "preset", "cat", weeklySteps = 35000, rank = 1),
+                ),
+            ),
+        )
+        val newlyWon = GachaEngine.findNewlyWonWeeks(
+            userId = "u1",
+            completedWeeks = weeks,
+            alreadyClaimed = setOf("2026-11-29"),
+        )
+        assertEquals(listOf("2026-12-06", "2026-11-08"), newlyWon)
+    }
+
+    @Test
     fun appUpdateRequiresHigherVersionCodeAndHttpsUrl() {
         val valid = AppUpdateInfo(
             versionCode = 12,

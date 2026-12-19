@@ -58,12 +58,59 @@ object AppUpdater {
     fun shouldAutoCheck(lastCheckMs: Long, nowMs: Long): Boolean =
         lastCheckMs <= 0L || (nowMs - lastCheckMs) >= AUTO_CHECK_INTERVAL_MS
 
-    /** Deletes any previously downloaded APK files in cacheDir/updates/. */
-    fun cleanupCachedUpdates(context: Context) {
+    /** Returns the versioned cache file path for [versionName], e.g. cacheDir/updates/stepparty_v3.11.apk. */
+    fun cachedApkFile(context: Context, versionName: String): File {
+        val safeVer = versionName.replace(Regex("""[^A-Za-z0-9._-]"""), "_")
+        val updatesDir = File(context.cacheDir, "updates")
+        return File(updatesDir, "stepparty_v$safeVer.apk")
+    }
+
+    /**
+     * Checks if a valid downloaded APK for [update] already exists in cacheDir/updates/.
+     * Prevents re-downloading 25 MB after granting "Allow from this source" or retrying install.
+     */
+    suspend fun findCachedApkForUpdate(context: Context, update: AppUpdateInfo): File? =
+        withContext(Dispatchers.IO) {
+            val file = cachedApkFile(context, update.versionName)
+            if (!file.isFile || file.length() < 100_000L) return@withContext null
+            runCatching {
+                @Suppress("DEPRECATION")
+                val pkgInfo = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                    ?: return@withContext null
+                if (pkgInfo.packageName != context.packageName) return@withContext null
+                val apkVerName = pkgInfo.versionName.orEmpty()
+                if (parseVersionParts(apkVerName).isEmpty() ||
+                    parseVersionParts(update.versionName).isEmpty()
+                ) {
+                    return@withContext null
+                }
+                if (compareVersionNames(apkVerName, update.versionName) == 0) file else null
+            }.getOrNull()
+        }
+
+    /**
+     * Deletes stale cached APKs in cacheDir/updates/ whose version is <= [currentVersionName]
+     * (or all files when [keepVersionName] is null and no newer update is pending).
+     */
+    suspend fun cleanupCachedUpdates(
+        context: Context,
+        currentVersionName: String? = null,
+        keepVersionName: String? = null,
+    ) = withContext(Dispatchers.IO) {
         runCatching {
             val updatesDir = File(context.cacheDir, "updates")
-            if (updatesDir.isDirectory) {
-                updatesDir.listFiles()?.forEach { it.delete() }
+            if (!updatesDir.isDirectory) return@withContext
+            val keepFileName = keepVersionName?.let { cachedApkFile(context, it).name }
+            updatesDir.listFiles()?.forEach { f ->
+                if (keepFileName != null && f.name == keepFileName) return@forEach
+                val fileVer = extractVersionName(f.name)
+                val shouldDelete = when {
+                    f.name.endsWith(".tmp") -> true
+                    currentVersionName == null -> true
+                    fileVer == null -> true
+                    else -> compareVersionNames(fileVer, currentVersionName) <= 0
+                }
+                if (shouldDelete) f.delete()
             }
         }
     }
@@ -152,16 +199,17 @@ object AppUpdater {
 
     suspend fun downloadApk(
         context: Context,
-        downloadUrl: String,
+        update: AppUpdateInfo,
         onProgress: (Float) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        val downloadUrl = update.downloadUrl
         require(downloadUrl.startsWith("https://")) { "Update URL must use HTTPS" }
 
         // Remove any previously downloaded APKs right before fetching the new one
         cleanupCachedUpdates(context)
-        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val outFile = File(updatesDir, "stepparty_update.apk")
-        val tmpFile = File(updatesDir, "stepparty_update.apk.tmp")
+        val outFile = cachedApkFile(context, update.versionName)
+        outFile.parentFile?.mkdirs()
+        val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
 
         var currentUrl = downloadUrl
         var conn: HttpURLConnection? = null

@@ -102,9 +102,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         viewModelScope.launch {
-            AppUpdater.cleanupCachedUpdates(getApplication())
             refreshStepStatus()
             restoreCachedUpdateReminder()
+            // Clean up any already-installed or older cached APKs, while preserving a pending newer APK
+            // (Android often restarts the app process when toggling "Allow from this source").
+            AppUpdater.cleanupCachedUpdates(
+                context = getApplication(),
+                currentVersionName = BuildConfig.VERSION_NAME,
+                keepVersionName = _uiState.value.bannerUpdate?.versionName,
+            )
         }
     }
 
@@ -456,13 +462,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             runCatching {
-                val apkFile = AppUpdater.downloadApk(
-                    context = getApplication(),
-                    downloadUrl = update.downloadUrl,
-                    onProgress = { p ->
-                        _uiState.update { it.copy(updateDownloadProgress = p) }
-                    },
-                )
+                // Reuse already-downloaded APK for this version if present (e.g. after granting install permission)
+                val cachedApk = AppUpdater.findCachedApkForUpdate(getApplication(), update)
+                val apkFile = if (cachedApk != null) {
+                    _uiState.update { it.copy(updateDownloadProgress = 1f) }
+                    cachedApk
+                } else {
+                    AppUpdater.downloadApk(
+                        context = getApplication(),
+                        update = update,
+                        onProgress = { p ->
+                            _uiState.update { it.copy(updateDownloadProgress = p) }
+                        },
+                    )
+                }
                 AppUpdater.launchInstall(getApplication(), apkFile)
             }.onSuccess { result ->
                 if (result == InstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION) {

@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.10.apk
+   # Output: stepparty/release/stepparty_v3.12.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.12:** Moved cached APK verification (`findCachedApkForUpdate`) and cache cleanup (`cleanupCachedUpdates`) off the main thread onto `Dispatchers.IO`, and hardened cached APK version validation against blank/unparseable `versionName`.
+- **v3.11:** Reuses an already-downloaded versioned APK (`cacheDir/updates/stepparty_vX.Y.apk`, verified via `PackageManager.getPackageArchiveInfo`) instead of re-downloading from GitHub when retrying install after granting "Allow from this source" (and preserves it across the permission-toggle process restart, cleaning up once upgraded).
 - **v3.10:** Added once-per-day `ON_RESUME` update check with persisted local update reminder state, a slim top update banner across all 4 tabs (auto-clears after upgrading), and automatic cleanup of previous cached APKs both on startup and right before downloading a new update.
 - **v3.9:** Fixed point-line chart tap coordinate mapping (`padX` + `roundToInt()`) so tapping any point including today (rightmost point) selects the exact nearest day.
 - **v3.8:** Split **Gacha & Icons** into its own dedicated 4th bottom navigation tab (with live ticket badge: `Party` · `Gacha` · `History` · `Settings`) and replaced the bar chart with a unified point-line time-series plot across all ranges (`1W` – `2Y`).

@@ -504,8 +504,19 @@ class FirebaseRepository(private val context: Context) {
 
         val peakStored = (gachaSnap?.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
         val effectiveLifetime = maxOf(lifetimeSteps, peakStored)
-        val spentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
-        val bonusTickets = (gachaSnap?.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+        val rawBonus = (gachaSnap?.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+        val spentSteps: Int
+        val bonusTickets: Int
+        if (gachaSnap?.contains("spentSteps") == true) {
+            spentSteps = (gachaSnap.getLong("spentSteps") ?: 0L).toInt().coerceAtLeast(0)
+            bonusTickets = rawBonus
+        } else {
+            // One-time migration from legacy spentTickets counter to remaining-steps currency
+            val legacySpentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val legacyStepPulls = (legacySpentTickets - rawBonus).coerceAtLeast(0)
+            spentSteps = (legacyStepPulls * 20_000).coerceAtMost(effectiveLifetime)
+            bonusTickets = (rawBonus - legacySpentTickets).coerceAtLeast(0)
+        }
         val starDust = (gachaSnap?.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
         val unlockedIds = (gachaSnap?.get("unlockedSkinIds") as? List<*>)
             ?.mapNotNull { it as? String }
@@ -538,7 +549,7 @@ class FirebaseRepository(private val context: Context) {
         }
         return GachaUserState(
             lifetimeSteps = effectiveLifetime,
-            spentTickets = spentTickets,
+            spentSteps = spentSteps,
             bonusTickets = bonusTickets,
             starDust = starDust,
             unlockedSkinIds = unlockedIds,
@@ -565,7 +576,7 @@ class FirebaseRepository(private val context: Context) {
         }
         val doc = mapOf(
             "peakLifetimeSteps" to state.lifetimeSteps,
-            "spentTickets" to state.spentTickets,
+            "spentSteps" to state.spentSteps,
             "bonusTickets" to state.bonusTickets,
             "starDust" to state.starDust,
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
@@ -602,9 +613,30 @@ class FirebaseRepository(private val context: Context) {
         val stateRef = db.collection("users").document(uid)
             .collection("gacha").document("state")
 
+        data class ClaimTxResult(
+            val spentSteps: Int,
+            val bonusTickets: Int,
+            val claimedWinWeeks: Set<String>,
+            val newlyWon: List<String>,
+        )
+
         val txResult = db.runTransaction { tx ->
             val snap = tx.get(stateRef)
-            val latestBonus = (snap.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val rawBonus = (snap.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val alreadyMigrated = snap.contains("spentSteps")
+            val peakStored = (snap.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
+            val effectiveLifetime = maxOf(currentState.lifetimeSteps, peakStored)
+            val baseSpentSteps: Int
+            val baseBonus: Int
+            if (alreadyMigrated) {
+                baseSpentSteps = (snap.getLong("spentSteps") ?: 0L).toInt().coerceAtLeast(0)
+                baseBonus = rawBonus
+            } else {
+                val legacySpentTickets = (snap.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+                val legacyStepPulls = (legacySpentTickets - rawBonus).coerceAtLeast(0)
+                baseSpentSteps = (legacyStepPulls * 20_000).coerceAtMost(effectiveLifetime)
+                baseBonus = (rawBonus - legacySpentTickets).coerceAtLeast(0)
+            }
             val latestClaimed = (snap.get("claimedWinWeeks") as? List<*>)
                 ?.mapNotNull { it as? String }
                 ?.toSet()
@@ -615,29 +647,30 @@ class FirebaseRepository(private val context: Context) {
                 alreadyClaimed = latestClaimed,
             )
             if (newlyWon.isEmpty()) {
-                Triple(latestBonus, latestClaimed, emptyList<String>())
+                ClaimTxResult(baseSpentSteps, baseBonus, latestClaimed, emptyList())
             } else {
-                val updatedBonus = latestBonus + newlyWon.size
+                val updatedBonus = baseBonus + newlyWon.size
                 val updatedClaimed = latestClaimed + newlyWon
-                tx.set(
-                    stateRef,
-                    mapOf(
-                        "bonusTickets" to updatedBonus,
-                        "claimedWinWeeks" to updatedClaimed.toList(),
-                        "updatedAt" to System.currentTimeMillis(),
-                    ),
-                    SetOptions.merge(),
+                val updates = mutableMapOf<String, Any>(
+                    "bonusTickets" to updatedBonus,
+                    "claimedWinWeeks" to updatedClaimed.toList(),
+                    "updatedAt" to System.currentTimeMillis(),
                 )
-                Triple(updatedBonus, updatedClaimed, newlyWon)
+                if (!alreadyMigrated) {
+                    updates["spentSteps"] = baseSpentSteps
+                    updates["peakLifetimeSteps"] = effectiveLifetime
+                }
+                tx.set(stateRef, updates, SetOptions.merge())
+                ClaimTxResult(baseSpentSteps, updatedBonus, updatedClaimed, newlyWon)
             }
         }.await()
 
-        val (finalBonus, finalClaimed, newlyWon) = txResult
         val mergedState = currentState.copy(
-            bonusTickets = finalBonus,
-            claimedWinWeeks = finalClaimed,
+            spentSteps = txResult.spentSteps,
+            bonusTickets = txResult.bonusTickets,
+            claimedWinWeeks = txResult.claimedWinWeeks,
         )
-        return mergedState to newlyWon
+        return mergedState to txResult.newlyWon
     }
 
     private fun parseGachaSeason(doc: DocumentSnapshot): GachaSeason? {

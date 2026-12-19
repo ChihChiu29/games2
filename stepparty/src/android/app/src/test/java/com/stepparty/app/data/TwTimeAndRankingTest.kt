@@ -115,27 +115,31 @@ class TwTimeAndRankingTest {
                 GachaSkin("s2", "S2", "S2", SkinRarity.LEGEND, 1),
             ),
         )
-        val initial = GachaUserState(lifetimeSteps = 65_400, spentTickets = 1, starDust = 2, unlockedSkinIds = setOf("s1"))
-        assertEquals(3, initial.earnedTickets(20_000))
+        val initial = GachaUserState(lifetimeSteps = 65_400, spentSteps = 20_000, starDust = 2, unlockedSkinIds = setOf("s1"))
+        assertEquals(45_400, initial.remainingSteps)
         assertEquals(2, initial.availableTickets(20_000))
         assertEquals(5_400, initial.stepsIntoCurrentTicket(20_000))
 
-        // At starDust = 3 (pityThreshold), next roll MUST guarantee unowned "s2" and reset dust to 0
+        // At starDust = 3 (pityThreshold), next roll MUST guarantee unowned "s2", reset dust to 0, and spend 20k steps
         val pityState = initial.copy(starDust = 3)
         val roll = GachaEngine.roll(season, pityState, kotlin.random.Random(42))
         assertEquals("s2", roll.skin.id)
         assertEquals(true, roll.isNew)
         assertEquals(true, roll.guaranteedByPity)
         assertEquals(0, roll.newState.starDust)
-        assertEquals(2, roll.newState.spentTickets)
+        assertEquals(40_000, roll.newState.spentSteps)
+        assertEquals(25_400, roll.newState.remainingSteps)
         assertEquals(setOf("s1", "s2"), roll.newState.unlockedSkinIds)
 
-        // Per-user promotional stepsPerDrawOverride takes precedence over season stepsPerDraw
-        val promoUser = GachaUserState(lifetimeSteps = 22_000, spentTickets = 1, stepsPerDrawOverride = 5_000)
+        // Per-user promotional stepsPerDrawOverride uses ONLY remainingSteps (never retroactively re-divides spentSteps!)
+        val promoUser = GachaUserState(lifetimeSteps = 52_000, spentSteps = 40_000, stepsPerDrawOverride = 5_000)
+        assertEquals(12_000, promoUser.remainingSteps)
         assertEquals(5_000, promoUser.effectiveStepsPerDraw(20_000))
-        assertEquals(4, promoUser.earnedTickets(20_000))
-        assertEquals(3, promoUser.availableTickets(20_000))
+        assertEquals(2, promoUser.availableTickets(20_000))
         assertEquals(2_000, promoUser.stepsIntoCurrentTicket(20_000))
+        val promoRoll = GachaEngine.roll(season, promoUser, kotlin.random.Random(7))
+        assertEquals(45_000, promoRoll.newState.spentSteps)
+        assertEquals(7_000, promoRoll.newState.remainingSteps)
     }
 
     @Test

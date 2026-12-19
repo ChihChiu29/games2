@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.20.apk
+   # Output: stepparty/release/stepparty_v3.22.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.22:** Made `claimWeeklyWinnerRewards` Firestore transaction legacy-migration-aware (`spentSteps` check) so un-migrated pre-v3.21 docs can never resurrect already-spent legacy `bonusTickets` when claiming a weekly win.
+- **v3.21:** Refactored Gacha currency to **`spentSteps` / `remainingSteps`** ("steps is the only currency") so promotional `stepsPerDraw` changes only apply to unspent remaining steps and never retroactively multiply past spent steps; switched active `2026-12` banner to **🐱 Chubby Tabby Party** (12 Pusheen-style right-running cats, archived in `stepparty/banners/2026-12-pusheen-cats/`, 96 total bundled frames).
 - **v3.20:** Switched active `2026-12` banner to **🍡 Cozy Corner Pals** (12 Sumikko-style right-running pastel critters, 24 new frames = 72 total bundled frames) with `stepsPerDraw = 5,000`, structured all banners into `stepparty/banners/` (archiving `2026-12-santa-fluffy` for 1-command restoration), added per-user `stepsPerDrawOverride` promo support (`tools/set_user_promo.py`), and enabled rarity glow (`光暈`) on remote-URL banners too.
 - **v3.19:** Polished the Party tab: sorted players by rank (`#1` first with alphabetical tie-breaker), added ~20% headroom to the right of the #1 player's running track (`leader * 1.25`), and redesigned the top Room Header card with a warm sunrise gradient, runner badge, circular icon controls, and clean info pills.
 - **v3.18:** Restored 4-tier Gacha rarity (`Common`, `★ Rare`, `★★ Epic`, `★★★ Legend`) across `2026-12` with persistent stars in unlocked skin names, distinct pastel gradient card backgrounds, colored text & borders, and luminous radial halos (`光暈`) behind Rare/Epic/Legend characters on both the Gacha grid and the live Party race track.

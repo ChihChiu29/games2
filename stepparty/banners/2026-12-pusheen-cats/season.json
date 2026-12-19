@@ -1,0 +1,130 @@
+{
+  "seasonId": "2026-12",
+  "themeIcon": "🐱",
+  "titleEn": "Chubby Tabby Party",
+  "titleZh": "胖胖虎斑貓派對",
+  "stepsPerDraw": 20000,
+  "pityThreshold": 3,
+  "skins": [
+    {
+      "id": "push_classic",
+      "nameEn": "Chubby Tabby",
+      "nameZh": "胖胖虎斑貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "push_classic",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_2.png"
+    },
+    {
+      "id": "push_donut",
+      "nameEn": "Donut Cat",
+      "nameZh": "甜甜圈貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "push_donut",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_2.png"
+    },
+    {
+      "id": "push_pizza",
+      "nameEn": "Pizza Cat",
+      "nameZh": "披薩貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "push_pizza",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_2.png"
+    },
+    {
+      "id": "push_boba",
+      "nameEn": "Milk Tea Cat",
+      "nameZh": "珍奶貓",
+      "rarity": "common",
+      "weight": 12,
+      "bundledDrawableKey": "push_boba",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_2.png"
+    },
+    {
+      "id": "push_ramen",
+      "nameEn": "Ramen Cat",
+      "nameZh": "拉麵貓",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "push_ramen",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_2.png"
+    },
+    {
+      "id": "push_gamer",
+      "nameEn": "Gamer Cat",
+      "nameZh": "電玩貓",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "push_gamer",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_2.png"
+    },
+    {
+      "id": "push_chef",
+      "nameEn": "Baker Cat",
+      "nameZh": "烘焙師貓",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "push_chef",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_2.png"
+    },
+    {
+      "id": "push_strawberry",
+      "nameEn": "Berry Cat",
+      "nameZh": "草莓貓",
+      "rarity": "rare",
+      "weight": 8,
+      "bundledDrawableKey": "push_strawberry",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_2.png"
+    },
+    {
+      "id": "push_mermaid",
+      "nameEn": "Purrmaid Cat",
+      "nameZh": "人魚貓",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "push_mermaid",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_2.png"
+    },
+    {
+      "id": "push_dino",
+      "nameEn": "Cat-o-saur",
+      "nameZh": "恐龍貓",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "push_dino",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_2.png"
+    },
+    {
+      "id": "push_unicorn",
+      "nameEn": "Unicorn Cat",
+      "nameZh": "獨角獸貓",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "push_unicorn",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_2.png"
+    },
+    {
+      "id": "push_dragon",
+      "nameEn": "Sky Dragon Cat",
+      "nameZh": "飛龍貓",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "push_dragon",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_2.png"
+    }
+  ]
+}

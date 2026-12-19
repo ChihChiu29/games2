@@ -14,7 +14,8 @@ stepparty/banners/
 | Banner Folder | Theme | Skins | Status |
 |---|---|---|---|
 | `2026-12-santa-fluffy/` | 🎅 Santa & Fluffy Party (8 Santa + 8 Chiikawa-style critters) | 16 | Archived (ready to restore anytime) |
-| `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | Active (`2026-12`, `stepsPerDraw: 5000`) |
+| `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | Archived (ready to restore anytime) |
+| `2026-12-pusheen-cats/` | 🐱 Chubby Tabby Party (12 Pusheen-style chubby cats) | 12 | Active (`2026-12`) |
 
 ## Switch or Restore a Banner Live (No APK Update Needed!)
 ```bash

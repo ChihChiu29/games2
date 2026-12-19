@@ -65,6 +65,21 @@ SRC_SHEETS = [
         ROOT / "banners" / "2026-12-corner-pals" / "raw" / "corner_set3.jpg",
         ["corner_ghost", "corner_sparrow", "corner_weed", "corner_owl"],
     ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/pusheen_set1_1797716096914.jpg"),
+        ROOT / "banners" / "2026-12-pusheen-cats" / "raw" / "pusheen_set1.jpg",
+        ["push_classic", "push_donut", "push_pizza", "push_boba"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/pusheen_set2_1797716144574.jpg"),
+        ROOT / "banners" / "2026-12-pusheen-cats" / "raw" / "pusheen_set2.jpg",
+        ["push_ramen", "push_gamer", "push_chef", "push_strawberry"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/pusheen_set3_1797716076237.jpg"),
+        ROOT / "banners" / "2026-12-pusheen-cats" / "raw" / "pusheen_set3.jpg",
+        ["push_mermaid", "push_dino", "push_unicorn", "push_dragon"],
+    ),
 ]
 
 

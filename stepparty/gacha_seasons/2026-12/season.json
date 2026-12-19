@@ -1,130 +1,130 @@
 {
   "seasonId": "2026-12",
-  "themeIcon": "🍡",
-  "titleEn": "Cozy Corner Pals",
-  "titleZh": "角落小夥伴派對",
-  "stepsPerDraw": 5000,
+  "themeIcon": "🐱",
+  "titleEn": "Chubby Tabby Party",
+  "titleZh": "胖胖虎斑貓派對",
+  "stepsPerDraw": 20000,
   "pityThreshold": 3,
   "skins": [
     {
-      "id": "corner_bear",
-      "nameEn": "Shy Polar Bear",
-      "nameZh": "怕冷小白熊",
+      "id": "push_classic",
+      "nameEn": "Chubby Tabby",
+      "nameZh": "胖胖虎斑貓",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "corner_bear",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png"
+      "bundledDrawableKey": "push_classic",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_2.png"
     },
     {
-      "id": "corner_penguin",
-      "nameEn": "Cucumber Penguin",
-      "nameZh": "小黃瓜企鵝",
+      "id": "push_donut",
+      "nameEn": "Donut Cat",
+      "nameZh": "甜甜圈貓",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "corner_penguin",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png"
+      "bundledDrawableKey": "push_donut",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_2.png"
     },
     {
-      "id": "corner_cutlet",
-      "nameEn": "Crispy Cutlet",
-      "nameZh": "炸豬排君",
+      "id": "push_pizza",
+      "nameEn": "Pizza Cat",
+      "nameZh": "披薩貓",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "corner_cutlet",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png"
+      "bundledDrawableKey": "push_pizza",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_2.png"
     },
     {
-      "id": "corner_cat",
-      "nameEn": "Shy Calico",
-      "nameZh": "害羞小貓",
+      "id": "push_boba",
+      "nameEn": "Milk Tea Cat",
+      "nameZh": "珍奶貓",
       "rarity": "common",
       "weight": 12,
-      "bundledDrawableKey": "corner_cat",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png"
+      "bundledDrawableKey": "push_boba",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_2.png"
     },
     {
-      "id": "corner_dino",
-      "nameEn": "Water Dino",
-      "nameZh": "小水龍",
+      "id": "push_ramen",
+      "nameEn": "Ramen Cat",
+      "nameZh": "拉麵貓",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "corner_dino",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png"
+      "bundledDrawableKey": "push_ramen",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_2.png"
     },
     {
-      "id": "corner_shrimp",
-      "nameEn": "Crispy Shrimp",
-      "nameZh": "炸蝦尾",
+      "id": "push_gamer",
+      "nameEn": "Gamer Cat",
+      "nameZh": "電玩貓",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "corner_shrimp",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png"
+      "bundledDrawableKey": "push_gamer",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_2.png"
     },
     {
-      "id": "corner_boba",
-      "nameEn": "Pastel Tapioca",
-      "nameZh": "粉彩珍珠",
+      "id": "push_chef",
+      "nameEn": "Baker Cat",
+      "nameZh": "烘焙師貓",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "corner_boba",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png"
+      "bundledDrawableKey": "push_chef",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_2.png"
     },
     {
-      "id": "corner_snail",
-      "nameEn": "Fake Snail",
-      "nameZh": "假蝸牛",
+      "id": "push_strawberry",
+      "nameEn": "Berry Cat",
+      "nameZh": "草莓貓",
       "rarity": "rare",
       "weight": 8,
-      "bundledDrawableKey": "corner_snail",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png"
+      "bundledDrawableKey": "push_strawberry",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_2.png"
     },
     {
-      "id": "corner_ghost",
-      "nameEn": "Tidy Ghost",
-      "nameZh": "愛乾淨小幽靈",
+      "id": "push_mermaid",
+      "nameEn": "Purrmaid Cat",
+      "nameZh": "人魚貓",
       "rarity": "epic",
       "weight": 5,
-      "bundledDrawableKey": "corner_ghost",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png"
+      "bundledDrawableKey": "push_mermaid",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_2.png"
     },
     {
-      "id": "corner_sparrow",
-      "nameEn": "Plump Sparrow",
-      "nameZh": "圓滾滾麻雀",
+      "id": "push_dino",
+      "nameEn": "Cat-o-saur",
+      "nameZh": "恐龍貓",
       "rarity": "epic",
       "weight": 5,
-      "bundledDrawableKey": "corner_sparrow",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png"
+      "bundledDrawableKey": "push_dino",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_2.png"
     },
     {
-      "id": "corner_weed",
-      "nameEn": "Lucky Sprout",
-      "nameZh": "幸運小雜草",
+      "id": "push_unicorn",
+      "nameEn": "Unicorn Cat",
+      "nameZh": "獨角獸貓",
       "rarity": "legend",
       "weight": 3,
-      "bundledDrawableKey": "corner_weed",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png"
+      "bundledDrawableKey": "push_unicorn",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_2.png"
     },
     {
-      "id": "corner_owl",
-      "nameEn": "Starry Owl",
-      "nameZh": "星空貓頭鷹",
+      "id": "push_dragon",
+      "nameEn": "Sky Dragon Cat",
+      "nameZh": "飛龍貓",
       "rarity": "legend",
       "weight": 3,
-      "bundledDrawableKey": "corner_owl",
-      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png"
+      "bundledDrawableKey": "push_dragon",
+      "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_1.png",
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_2.png"
     }
   ]
 }

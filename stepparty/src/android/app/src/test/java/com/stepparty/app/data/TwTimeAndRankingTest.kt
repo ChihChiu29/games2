@@ -78,12 +78,12 @@ class TwTimeAndRankingTest {
         val res = RoomRankingUtils.buildRoomCurrent("FAMILY2026", raw, now)
         assertEquals("2026-12-13", res.weekStart)
         assertEquals("2026-12-19", res.weekEnd)
-        // Alphabetical order (case-insensitive): alice, Bob, Zoe
-        assertEquals(listOf("alice", "Bob", "Zoe"), res.players.map { it.displayName })
+        // Rank order (alphabetical tie-breaker): alice (#1), Zoe (#1), Bob (#3)
+        assertEquals(listOf("alice", "Zoe", "Bob"), res.players.map { it.displayName })
         // Stale Bob auto-reset to 0; alice & Zoe tied at rank 1, Bob rank 3
-        assertEquals(listOf(12000, 0, 12000), res.players.map { it.weeklySteps })
-        assertEquals(listOf(1, 3, 1), res.players.map { it.rank })
-        assertEquals(listOf("Go!", "Yay"), res.players[2].customMessages)
+        assertEquals(listOf(12000, 12000, 0), res.players.map { it.weeklySteps })
+        assertEquals(listOf(1, 1, 3), res.players.map { it.rank })
+        assertEquals(listOf("Go!", "Yay"), res.players[1].customMessages)
     }
 
     @Test

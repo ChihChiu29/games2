@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.data.SkinRarity
 import com.stepparty.app.ui.theme.EspressoText
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -99,6 +101,32 @@ fun RunningSticker(
         modifier = modifier.size(width = size + 12.dp, height = size + 8.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // Soft rarity aura (光暈) behind Rare / Epic / Legend skins (hidden on locked silhouettes)
+        val rarityGlowColor = if (!silhouette && avatarType == "preset") {
+            when (BundledSkins.byId(avatarId)?.rarity) {
+                SkinRarity.RARE -> Color(0xFF4FA3F7)
+                SkinRarity.EPIC -> Color(0xFFA855F7)
+                SkinRarity.LEGEND -> Color(0xFFF59E0B)
+                else -> null
+            }
+        } else {
+            null
+        }
+        if (rarityGlowColor != null) {
+            val glowAlpha = if (shouldAnimate) 0.34f + 0.14f * abs(sin(phase)) else 0.34f
+            Canvas(modifier = Modifier.size(size + 8.dp)) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            rarityGlowColor.copy(alpha = glowAlpha),
+                            rarityGlowColor.copy(alpha = glowAlpha * 0.35f),
+                            Color.Transparent,
+                        ),
+                    ),
+                )
+            }
+        }
+
         // Cute little dust puffs behind feet while running
         if (shouldAnimate) {
             Canvas(

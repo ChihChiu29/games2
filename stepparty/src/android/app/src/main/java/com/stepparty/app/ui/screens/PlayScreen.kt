@@ -104,7 +104,9 @@ fun PlayScreen(
 
     val players = roomCurrent?.players.orEmpty()
     val maxSteps = remember(players) {
-        maxOf(10_000, players.maxOfOrNull { it.weeklySteps } ?: 10_000)
+        val leader = players.maxOfOrNull { it.weeklySteps } ?: 0
+        // Leave ~20% headroom on the right so the #1 runner's bar doesn't slam into the edge
+        maxOf(10_000, (leader * 1.25f).toInt())
     }
     val maxRank = remember(players) {
         players.maxOfOrNull { it.rank } ?: 1
@@ -118,98 +120,152 @@ fun PlayScreen(
     ) {
         Spacer(Modifier.height(10.dp))
 
-        // Header card
+        // Header card (warm sunrise gradient + soft border + pill info chips)
         Card(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Color(0xFFFFDEC9), RoundedCornerShape(24.dp)),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                // Top row: Room title + member badge on left; language pill + refresh on right
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFFFFEFE5),
+                                Color(0xFFFFF8F2),
+                                Color(0xFFF2FBF7),
+                            ),
+                        ),
+                    )
+                    .padding(horizontal = 15.dp, vertical = 13.dp),
+            ) {
+                // Top row: Cute badge + Room title on left; music, language & refresh controls on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(listOf(CoralPrimary, SunnyGold)),
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = s.roomTitle(profile.roomId),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = EspressoText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(SoftPeachSurface)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = s.memberCount(players.size),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CoralPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                        Text(text = "🏃", fontSize = 16.sp)
                     }
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        text = s.roomTitle(profile.roomId),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = EspressoText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
 
                     Spacer(Modifier.width(6.dp))
                     IconButton(
                         onClick = onToggleBgm,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f)),
                     ) {
                         Icon(
                             imageVector = if (bgmEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
                             contentDescription = if (bgmEnabled) "Mute Music" else "Play Music",
                             tint = if (bgmEnabled) CoralPrimary else MutedBrown,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(4.dp))
                     LanguageToggleChip(onToggle = onToggleLanguage)
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(4.dp))
                     IconButton(
                         onClick = onSync,
                         enabled = !isSyncing,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f)),
                     ) {
                         if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(
                                 Icons.Default.Refresh,
                                 contentDescription = s.syncContentDesc,
                                 tint = CoralPrimary,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 }
 
-                // Full-width week range & Sunday 00:00 TW countdown (no narrow-column wrapping)
-                if (roomCurrent != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = s.thisWeekRange(roomCurrent.weekStart, roomCurrent.weekEnd),
-                        fontSize = 12.sp,
-                        color = MutedBrown,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (resetCountdown.isNotEmpty()) {
+                // Clean pill chips row: member count + week date range
+                Spacer(Modifier.height(9.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFFFFD8C2), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
                         Text(
-                            text = s.resetPrefix(resetCountdown),
+                            text = "👥 ${s.memberCount(players.size)}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CoralPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    if (roomCurrent != null) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.9f))
+                                .border(1.dp, Color(0xFFEAE0D6), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "📅 ${s.thisWeekRange(roomCurrent.weekStart, roomCurrent.weekEnd)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MutedBrown,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                if (roomCurrent != null && resetCountdown.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFFE7D9).copy(alpha = 0.75f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "⏳ ${s.resetPrefix(resetCountdown)}",
                             fontSize = 11.sp,
                             color = CoralPrimary,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

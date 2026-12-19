@@ -5,11 +5,11 @@ import com.stepparty.app.R
 import com.stepparty.app.ui.theme.AppLanguage
 import kotlin.random.Random
 
-enum class SkinRarity(val key: String) {
-    COMMON("common"),
-    RARE("rare"),
-    EPIC("epic"),
-    LEGEND("legend");
+enum class SkinRarity(val key: String, val stars: String) {
+    COMMON("common", ""),
+    RARE("rare", "★"),
+    EPIC("epic", "★★"),
+    LEGEND("legend", "★★★");
 
     companion object {
         fun fromKey(raw: String?): SkinRarity =
@@ -31,6 +31,11 @@ data class GachaSkin(
 ) {
     fun localizedName(language: AppLanguage): String =
         if (language == AppLanguage.ZH) nameZh else nameEn
+
+    fun displayNameWithRarity(language: AppLanguage): String {
+        val base = localizedName(language)
+        return if (rarity.stars.isEmpty()) base else "${rarity.stars} $base"
+    }
 }
 
 data class GachaSeason(
@@ -106,22 +111,22 @@ object BundledSkins {
         stepsPerDraw = 20_000,
         pityThreshold = 3,
         skins = listOf(
-            GachaSkin("santa_shiba", "Santa Shiba", "聖誕柴犬", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_shiba_1, R.drawable.ic_char_santa_shiba_2),
-            GachaSkin("santa_bunny", "Reindeer Bunny", "馴鹿兔兔", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_bunny_1, R.drawable.ic_char_santa_bunny_2),
-            GachaSkin("santa_cat", "Elf Calico", "精靈三花貓", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_cat_1, R.drawable.ic_char_santa_cat_2),
-            GachaSkin("santa_panda", "Snow Panda", "雪人熊貓", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_panda_1, R.drawable.ic_char_santa_panda_2),
-            GachaSkin("santa_duck", "Gift Duckling", "禮物小鴨", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_duck_1, R.drawable.ic_char_santa_duck_2),
-            GachaSkin("santa_frog", "Xmas Tree Frog", "聖誕樹青蛙", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_frog_1, R.drawable.ic_char_santa_frog_2),
-            GachaSkin("santa_bear", "Candy Cane Bear", "枴杖糖熊熊", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_bear_1, R.drawable.ic_char_santa_bear_2),
-            GachaSkin("santa_penguin", "Santa Penguin", "聖誕老人企鵝", SkinRarity.COMMON, 10, R.drawable.ic_char_santa_penguin_1, R.drawable.ic_char_santa_penguin_2),
-            GachaSkin("chii_mochi", "Mochi Puff", "麻糬小可愛", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_mochi_1, R.drawable.ic_char_chii_mochi_2),
-            GachaSkin("chii_bluecat", "Sky-Ear Kitty", "藍耳小貓", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_bluecat_1, R.drawable.ic_char_chii_bluecat_2),
-            GachaSkin("chii_usagi", "Butter Bunny", "奶油活力兔", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_usagi_1, R.drawable.ic_char_chii_usagi_2),
-            GachaSkin("chii_momonga", "Fluffy Glider", "蓬鬆小飛鼠", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_momonga_1, R.drawable.ic_char_chii_momonga_2),
-            GachaSkin("chii_otter", "Cape Otter", "披風小海獺", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_otter_1, R.drawable.ic_char_chii_otter_2),
-            GachaSkin("chii_chestnut", "Chestnut Bun", "栗子饅頭", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_chestnut_1, R.drawable.ic_char_chii_chestnut_2),
-            GachaSkin("chii_shisa", "Fluffy Lion", "小獅薩", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_shisa_1, R.drawable.ic_char_chii_shisa_2),
-            GachaSkin("chii_pajama", "Mint Pajama", "薄荷睡衣寶", SkinRarity.COMMON, 10, R.drawable.ic_char_chii_pajama_1, R.drawable.ic_char_chii_pajama_2),
+            GachaSkin("santa_shiba", "Santa Shiba", "聖誕柴犬", SkinRarity.COMMON, 12, R.drawable.ic_char_santa_shiba_1, R.drawable.ic_char_santa_shiba_2),
+            GachaSkin("santa_bunny", "Reindeer Bunny", "馴鹿兔兔", SkinRarity.COMMON, 12, R.drawable.ic_char_santa_bunny_1, R.drawable.ic_char_santa_bunny_2),
+            GachaSkin("santa_cat", "Elf Calico", "精靈三花貓", SkinRarity.COMMON, 12, R.drawable.ic_char_santa_cat_1, R.drawable.ic_char_santa_cat_2),
+            GachaSkin("santa_panda", "Snow Panda", "雪人熊貓", SkinRarity.RARE, 8, R.drawable.ic_char_santa_panda_1, R.drawable.ic_char_santa_panda_2),
+            GachaSkin("santa_duck", "Gift Duckling", "禮物小鴨", SkinRarity.RARE, 8, R.drawable.ic_char_santa_duck_1, R.drawable.ic_char_santa_duck_2),
+            GachaSkin("santa_frog", "Xmas Tree Frog", "聖誕樹青蛙", SkinRarity.RARE, 8, R.drawable.ic_char_santa_frog_1, R.drawable.ic_char_santa_frog_2),
+            GachaSkin("santa_bear", "Candy Cane Bear", "枴杖糖熊熊", SkinRarity.EPIC, 5, R.drawable.ic_char_santa_bear_1, R.drawable.ic_char_santa_bear_2),
+            GachaSkin("santa_penguin", "Santa Penguin", "聖誕老人企鵝", SkinRarity.LEGEND, 3, R.drawable.ic_char_santa_penguin_1, R.drawable.ic_char_santa_penguin_2),
+            GachaSkin("chii_mochi", "Mochi Puff", "麻糬小可愛", SkinRarity.COMMON, 12, R.drawable.ic_char_chii_mochi_1, R.drawable.ic_char_chii_mochi_2),
+            GachaSkin("chii_bluecat", "Sky-Ear Kitty", "藍耳小貓", SkinRarity.COMMON, 12, R.drawable.ic_char_chii_bluecat_1, R.drawable.ic_char_chii_bluecat_2),
+            GachaSkin("chii_usagi", "Butter Bunny", "奶油活力兔", SkinRarity.COMMON, 12, R.drawable.ic_char_chii_usagi_1, R.drawable.ic_char_chii_usagi_2),
+            GachaSkin("chii_momonga", "Fluffy Glider", "蓬鬆小飛鼠", SkinRarity.RARE, 8, R.drawable.ic_char_chii_momonga_1, R.drawable.ic_char_chii_momonga_2),
+            GachaSkin("chii_otter", "Cape Otter", "披風小海獺", SkinRarity.RARE, 8, R.drawable.ic_char_chii_otter_1, R.drawable.ic_char_chii_otter_2),
+            GachaSkin("chii_chestnut", "Chestnut Bun", "栗子饅頭", SkinRarity.RARE, 8, R.drawable.ic_char_chii_chestnut_1, R.drawable.ic_char_chii_chestnut_2),
+            GachaSkin("chii_shisa", "Fluffy Lion", "小獅薩", SkinRarity.EPIC, 5, R.drawable.ic_char_chii_shisa_1, R.drawable.ic_char_chii_shisa_2),
+            GachaSkin("chii_pajama", "Mint Pajama", "薄荷睡衣寶", SkinRarity.LEGEND, 3, R.drawable.ic_char_chii_pajama_1, R.drawable.ic_char_chii_pajama_2),
         ),
     )
 

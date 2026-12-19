@@ -77,7 +77,7 @@ object RoomRankingUtils {
      * Builds the Play Mode response for [roomId]:
      * - Automatically resets stale members from previous weeks to 0 steps at Sunday 00:00 TW.
      * - Computes competition ranks by weeklySteps descending.
-     * - Sorts players alphabetically by displayName (case-insensitive).
+     * - Sorts players by competition rank ascending (alphabetical tie-breaker).
      */
     fun buildRoomCurrent(
         roomId: String,
@@ -114,7 +114,11 @@ object RoomRankingUtils {
                 rank = ranks[m.userId] ?: total.coerceAtLeast(1),
                 totalPlayers = total,
             )
-        }.sortedWith(compareBy<RoomPlayer> { it.displayName.lowercase() }.thenBy { it.userId })
+        }.sortedWith(
+            compareBy<RoomPlayer> { it.rank }
+                .thenBy { it.displayName.lowercase() }
+                .thenBy { it.userId },
+        )
 
         return RoomCurrentResponse(
             roomId = roomId,

@@ -181,7 +181,7 @@ fun GachaAndIconsScreen(
                     null,
                     skin.frame1Url,
                     skin.frame2Url,
-                    skin.localizedName(s.language),
+                    skin.displayNameWithRarity(s.language),
                 )
             },
         )
@@ -620,17 +620,22 @@ private fun IconsAndGachaTab(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
-                                    when {
-                                        equipped -> SoftPeachSurface
-                                        unlocked -> Color(0xFFFAF6F2)
-                                        else -> Color(0xFFF3EFEA)
+                                    brush = when {
+                                        equipped -> Brush.verticalGradient(listOf(SoftPeachSurface, Color(0xFFFFEFE6)))
+                                        unlocked -> rarityCardBgBrush(skin.rarity)
+                                        else -> Brush.verticalGradient(listOf(Color(0xFFF3EFEA), Color(0xFFF3EFEA)))
                                     },
                                 )
                                 .border(
-                                    width = if (equipped) 2.dp else 1.dp,
+                                    width = when {
+                                        equipped -> 2.dp
+                                        unlocked && skin.rarity == SkinRarity.LEGEND -> 2.dp
+                                        unlocked && skin.rarity == SkinRarity.EPIC -> 1.5.dp
+                                        else -> 1.dp
+                                    },
                                     color = when {
                                         equipped -> CoralPrimary
-                                        unlocked -> rarityColor.copy(alpha = 0.65f)
+                                        unlocked -> rarityColor.copy(alpha = 0.85f)
                                         else -> Color(0xFFE3DAD2)
                                     },
                                     shape = RoundedCornerShape(14.dp),
@@ -644,7 +649,7 @@ private fun IconsAndGachaTab(
                                             null,
                                             skin.frame1Url,
                                             skin.frame2Url,
-                                            skin.localizedName(s.language),
+                                            skin.displayNameWithRarity(s.language),
                                         )
                                     } else {
                                         lockedHint = s.lockedSkinHint
@@ -682,10 +687,10 @@ private fun IconsAndGachaTab(
                                 }
                             }
                             Text(
-                                text = if (unlocked) skin.localizedName(s.language) else s.lockedLabel,
+                                text = if (unlocked) skin.displayNameWithRarity(s.language) else s.lockedLabel,
                                 fontSize = 10.sp,
-                                fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
-                                color = if (unlocked) EspressoText else MutedBrown,
+                                fontWeight = if (equipped || (unlocked && skin.rarity != SkinRarity.COMMON)) FontWeight.Bold else FontWeight.Medium,
+                                color = if (unlocked) rarityTextColorFor(skin.rarity) else MutedBrown,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
@@ -858,9 +863,15 @@ private fun UnlockedSkinsCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (equipped) SoftPeachSurface else Color(0xFFFAF6F2))
+                                    .background(
+                                        brush = if (equipped) {
+                                            Brush.verticalGradient(listOf(SoftPeachSurface, Color(0xFFFFEFE6)))
+                                        } else {
+                                            rarityCardBgBrush(skin.rarity)
+                                        },
+                                    )
                                     .border(
-                                        width = if (equipped) 2.dp else 1.dp,
+                                        width = if (equipped || skin.rarity == SkinRarity.LEGEND) 2.dp else 1.5.dp,
                                         color = if (equipped) CoralPrimary else rarityColorFor(skin.rarity),
                                         shape = RoundedCornerShape(14.dp),
                                     )
@@ -871,7 +882,7 @@ private fun UnlockedSkinsCard(
                                             null,
                                             skin.frame1Url,
                                             skin.frame2Url,
-                                            skin.localizedName(s.language),
+                                            skin.displayNameWithRarity(s.language),
                                         )
                                     }
                                     .padding(vertical = 6.dp, horizontal = 2.dp),
@@ -886,9 +897,10 @@ private fun UnlockedSkinsCard(
                                     animate = equipped,
                                 )
                                 Text(
-                                    text = skin.localizedName(s.language),
+                                    text = skin.displayNameWithRarity(s.language),
                                     fontSize = 10.sp,
-                                    color = EspressoText,
+                                    fontWeight = if (equipped || skin.rarity != SkinRarity.COMMON) FontWeight.Bold else FontWeight.Medium,
+                                    color = rarityTextColorFor(skin.rarity),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
@@ -910,6 +922,14 @@ private fun GachaRevealDialog(
     onEquip: (GachaSkin) -> Unit,
 ) {
     val s = LocalStrings.current
+    val rarityColor = rarityColorFor(roll.skin.rarity)
+    val rarityTextColor = rarityTextColorFor(roll.skin.rarity)
+    val rarityLabel = when (roll.skin.rarity) {
+        SkinRarity.COMMON -> s.rarityCommon
+        SkinRarity.RARE -> "★ ${s.rarityRare} ★"
+        SkinRarity.EPIC -> "★★ ${s.rarityEpic} ★★"
+        SkinRarity.LEGEND -> "★★★ ${s.rarityLegend} ★★★"
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -917,9 +937,26 @@ private fun GachaRevealDialog(
             color = Color.White,
         ) {
             Column(
-                modifier = Modifier.padding(22.dp),
+                modifier = Modifier
+                    .background(rarityCardBgBrush(roll.skin.rarity))
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(rarityColor.copy(alpha = 0.22f))
+                        .border(1.dp, rarityColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = rarityLabel,
+                        color = rarityTextColor,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 RunningSticker(
                     avatarType = "preset",
                     avatarId = roll.skin.id,
@@ -931,10 +968,10 @@ private fun GachaRevealDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = roll.skin.localizedName(s.language),
+                    text = roll.skin.displayNameWithRarity(s.language),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = EspressoText,
+                    color = rarityTextColor,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -967,8 +1004,22 @@ private fun GachaRevealDialog(
 }
 
 private fun rarityColorFor(rarity: SkinRarity): Color = when (rarity) {
-    SkinRarity.COMMON -> MintSecondary
+    SkinRarity.COMMON -> Color(0xFFD8CCC2)
     SkinRarity.RARE -> Color(0xFF4FA3F7)
-    SkinRarity.EPIC -> LavenderAccent
-    SkinRarity.LEGEND -> SunnyGold
+    SkinRarity.EPIC -> Color(0xFFA855F7)
+    SkinRarity.LEGEND -> Color(0xFFF59E0B)
+}
+
+private fun rarityTextColorFor(rarity: SkinRarity): Color = when (rarity) {
+    SkinRarity.COMMON -> EspressoText
+    SkinRarity.RARE -> Color(0xFF1D5FA7)
+    SkinRarity.EPIC -> Color(0xFF7B2CBF)
+    SkinRarity.LEGEND -> Color(0xFFB45309)
+}
+
+private fun rarityCardBgBrush(rarity: SkinRarity): Brush = when (rarity) {
+    SkinRarity.COMMON -> Brush.verticalGradient(listOf(Color(0xFFFAF6F2), Color(0xFFFAF6F2)))
+    SkinRarity.RARE -> Brush.verticalGradient(listOf(Color(0xFFE6F3FF), Color(0xFFF6FBFF)))
+    SkinRarity.EPIC -> Brush.verticalGradient(listOf(Color(0xFFF3E8FF), Color(0xFFFCF7FF)))
+    SkinRarity.LEGEND -> Brush.verticalGradient(listOf(Color(0xFFFFF0B8), Color(0xFFFFFDF0)))
 }

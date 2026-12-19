@@ -416,6 +416,8 @@ private fun PlayerRaceLaneCard(
                     avatarType = player.avatarType,
                     avatarId = player.avatarId,
                     avatarBase64 = player.avatarBase64,
+                    avatarFrame1Url = player.avatarFrame1Url,
+                    avatarFrame2Url = player.avatarFrame2Url,
                     size = spriteSize,
                     animate = true,
                     phaseOffsetMs = staggerIndex * 110,

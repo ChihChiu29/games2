@@ -50,8 +50,8 @@ cp -f "${BUILT_APK}" "${OUT_APK}"
 echo "=== [3/3] Checking bundled sticker drawables inside APK ==="
 STICKER_COUNT=$(unzip -l "${OUT_APK}" | grep -c "ic_char_.*\.png" || true)
 echo "Bundled animated sticker frames: ${STICKER_COUNT}"
-if [ "${STICKER_COUNT}" -lt 16 ]; then
-    echo "Error: Expected 16 sticker frames inside APK, found ${STICKER_COUNT}" >&2
+if [ "${STICKER_COUNT}" -lt 32 ]; then
+    echo "Error: Expected 32 sticker frames (16 starter + 16 Santa) inside APK, found ${STICKER_COUNT}" >&2
     exit 1
 fi
 

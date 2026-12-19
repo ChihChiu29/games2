@@ -22,11 +22,17 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v2.5.apk
+   # Output: stepparty/release/stepparty_v3.1.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.1:** Fixed locale-safe ASCII formatting (`Locale.US`) for Firestore `gachaSeasons/{yyyy-MM}` document lookups.
+- **v3.0:** Added **Monthly Server-Driven Gacha + Dedicated Icon Picker Tab**:
+  - **10,000 lifetime steps = 1 Gacha Ticket** with Star Dust pity (3 duplicates = guaranteed NEW unowned skin!).
+  - **December 2026 Theme — Santa Party (`2026-12`):** 8 brand-new cute 2-frame animated Santa running skins (`Santa Shiba`, `Reindeer Bunny`, `Elf Calico`, `Snow Panda`, `Gift Duckling`, `Xmas Tree Frog`, `Candy Cane Bear`, `Santa Penguin`).
+  - **Settings → Icons & Gacha tab:** Shows full-color animated icons for unlocked skins and crisp alpha-preserving **silhouettes (`輪廓`)** with a lock badge for unowned skins, plus a Gacha Reveal dialog and 1-tap Equip.
+  - **Server-driven monthly seasons:** Reads `gachaSeasons/{yyyy-MM}` from Cloud Firestore (supports remote PNG frame URLs via Coil with zero APK updates needed); includes `tools/publish_gacha_season.py` and `gacha_seasons/2026-12/season.json` for monthly cron publishing, plus updated `firebase/firestore.rules`.
 - **v2.5:** Fixed `PlayScreen` header layout so the week date & reset countdown span full card width underneath the title/language/refresh row (eliminating empty vertical gaps and narrow wrapping), switched `LocalStrings` to `compositionLocalOf` for smooth in-place language switching, and added singular `"1 player"` grammar.
 - **v2.4:** Fixed `PlayScreen` header layout so `roomTitle` ellipsizes cleanly without squeezing the player-count badge next to the language toggle, updated `SetupScreen` default sample messages on live language switch, and normalized `FirebaseRepository` error messages to English.
 - **v2.3:** Added full English & Chinese localization — defaults to English, auto-selects Chinese on Chinese-locale devices (`zh`), and adds a persistent globe language-toggle button (`EN` / `中文`) in Setup, Party, and Settings (including localized rank speech bubbles, animal labels, charts, and prompts).

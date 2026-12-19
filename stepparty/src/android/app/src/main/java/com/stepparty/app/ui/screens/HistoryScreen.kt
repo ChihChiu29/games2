@@ -215,6 +215,8 @@ private fun RoomWeeklyHistoryTab(
                                 avatarType = entry.avatarType,
                                 avatarId = entry.avatarId,
                                 avatarBase64 = entry.avatarBase64,
+                                avatarFrame1Url = entry.avatarFrame1Url,
+                                avatarFrame2Url = entry.avatarFrame2Url,
                                 size = 34.dp,
                                 animate = false,
                             )

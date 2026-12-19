@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * Cloud Firestore + Firebase Anonymous Auth repository (Spark Free Tier).
@@ -66,6 +67,8 @@ class FirebaseRepository(private val context: Context) {
         avatarType: String,
         avatarId: String,
         avatarBase64: String?,
+        avatarFrame1Url: String? = null,
+        avatarFrame2Url: String? = null,
         customMessages: List<String>,
         newRoomId: String,
         oldRoomId: String? = null,
@@ -89,6 +92,8 @@ class FirebaseRepository(private val context: Context) {
             "avatarType" to avatarType,
             "avatarId" to avatarId,
             "avatarBase64" to (if (avatarType == "custom") avatarBase64 else null),
+            "avatarFrame1Url" to (if (avatarType == "preset") avatarFrame1Url else null),
+            "avatarFrame2Url" to (if (avatarType == "preset") avatarFrame2Url else null),
             "customMessages" to cleanMsgs,
             "roomId" to cleanRoom,
             "updatedAt" to nowMs,
@@ -120,6 +125,8 @@ class FirebaseRepository(private val context: Context) {
             "avatarType" to avatarType,
             "avatarId" to avatarId,
             "avatarBase64" to (if (avatarType == "custom") avatarBase64 else null),
+            "avatarFrame1Url" to (if (avatarType == "preset") avatarFrame1Url else null),
+            "avatarFrame2Url" to (if (avatarType == "preset") avatarFrame2Url else null),
             "customMessages" to nonBlankMsgs,
             "weekStart" to wsStr,
             "weeklySteps" to existingWeekly,
@@ -228,6 +235,8 @@ class FirebaseRepository(private val context: Context) {
         val todaySteps = allDays[today] ?: 0
         val nonBlankMsgs = profile.customMessages.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
         val avatarB64 = if (profile.avatarType == "custom") profile.avatarBase64 else null
+        val frame1Url = if (profile.avatarType == "preset") profile.avatarFrame1Url else null
+        val frame2Url = if (profile.avatarType == "preset") profile.avatarFrame2Url else null
 
         // Update live room member doc
         val memberDoc = mapOf(
@@ -236,6 +245,8 @@ class FirebaseRepository(private val context: Context) {
             "avatarType" to profile.avatarType,
             "avatarId" to profile.avatarId,
             "avatarBase64" to avatarB64,
+            "avatarFrame1Url" to frame1Url,
+            "avatarFrame2Url" to frame2Url,
             "customMessages" to nonBlankMsgs,
             "weekStart" to currentWs.toString(),
             "weeklySteps" to currentWeeklySteps,
@@ -263,6 +274,8 @@ class FirebaseRepository(private val context: Context) {
                     "avatarType" to profile.avatarType,
                     "avatarId" to profile.avatarId,
                     "avatarBase64" to avatarB64,
+                    "avatarFrame1Url" to frame1Url,
+                    "avatarFrame2Url" to frame2Url,
                     "weeklySteps" to wTotal,
                     "updatedAt" to nowMs,
                 )
@@ -324,6 +337,8 @@ class FirebaseRepository(private val context: Context) {
             val avatarType: String,
             val avatarId: String,
             val avatarBase64: String?,
+            val avatarFrame1Url: String?,
+            val avatarFrame2Url: String?,
             val weeklySteps: Int,
         )
 
@@ -342,6 +357,8 @@ class FirebaseRepository(private val context: Context) {
                 avatarType = doc.getString("avatarType") ?: "preset",
                 avatarId = doc.getString("avatarId") ?: "shiba",
                 avatarBase64 = doc.getString("avatarBase64"),
+                avatarFrame1Url = doc.getString("avatarFrame1Url"),
+                avatarFrame2Url = doc.getString("avatarFrame2Url"),
                 weeklySteps = (doc.getLong("weeklySteps") ?: 0L).toInt().coerceAtLeast(0),
             )
             byWeek.getOrPut(ws) { mutableListOf() }.add(entry)
@@ -357,6 +374,8 @@ class FirebaseRepository(private val context: Context) {
                     avatarType = e.avatarType,
                     avatarId = e.avatarId,
                     avatarBase64 = e.avatarBase64,
+                    avatarFrame1Url = e.avatarFrame1Url,
+                    avatarFrame2Url = e.avatarFrame2Url,
                     weeklySteps = e.weeklySteps,
                     rank = ranks[e.userId] ?: 1,
                 )
@@ -421,6 +440,147 @@ class FirebaseRepository(private val context: Context) {
         )
     }
 
+    /**
+     * Loads the current Taiwan-month gacha season from Firestore (gachaSeasons/{yyyy-MM}).
+     * Falls back to the bundled December 2026 Santa season if not yet published to Firestore.
+     */
+    suspend fun getCurrentGachaSeason(): GachaSeason {
+        val today = TwTimeUtils.todayTw()
+        val seasonId = String.format(Locale.US, "%04d-%02d", today.year, today.monthValue)
+        if (!isConfigured()) return BundledSkins.santaSeason202612
+        return runCatching {
+            ensureSignedIn()
+            val db = requireDb()
+            val snap = db.collection("gachaSeasons").document(seasonId).get().await()
+            if (!snap.exists()) return BundledSkins.santaSeason202612
+            parseGachaSeason(snap) ?: BundledSkins.santaSeason202612
+        }.getOrDefault(BundledSkins.santaSeason202612)
+    }
+
+    /** Loads the user's lifetime steps (for 10k-step tickets) and gacha unlock state. */
+    suspend fun getGachaUserState(): GachaUserState {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val today = TwTimeUtils.todayTw()
+
+        // Sum all stored daily steps across retained years for lifetime gacha tickets
+        var lifetimeSteps = 0
+        for (yr in (today.year - 2)..today.year) {
+            val snap = runCatching {
+                db.collection("users").document(uid)
+                    .collection("stepYears").document(yr.toString())
+                    .get().await()
+            }.getOrNull() ?: continue
+            val rawDays = snap.get("days") as? Map<*, *> ?: continue
+            rawDays.values.forEach { v ->
+                lifetimeSteps += ((v as? Number)?.toInt() ?: 0).coerceAtLeast(0)
+            }
+        }
+
+        val gachaSnap = runCatching {
+            db.collection("users").document(uid)
+                .collection("gacha").document("state")
+                .get().await()
+        }.getOrNull()
+
+        val spentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+        val starDust = (gachaSnap?.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
+        val unlockedIds = (gachaSnap?.get("unlockedSkinIds") as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.toSet()
+            .orEmpty()
+
+        val metaMap = mutableMapOf<String, GachaSkin>()
+        val rawMeta = gachaSnap?.get("unlockedSkinsMeta") as? Map<*, *>
+        rawMeta?.forEach { (k, v) ->
+            val id = k as? String ?: return@forEach
+            val m = v as? Map<*, *> ?: return@forEach
+            val bundled = BundledSkins.bundledFramesFor(m["bundledDrawableKey"] as? String ?: id)
+            metaMap[id] = GachaSkin(
+                id = id,
+                nameEn = (m["nameEn"] as? String) ?: id,
+                nameZh = (m["nameZh"] as? String) ?: id,
+                rarity = SkinRarity.fromKey(m["rarity"] as? String),
+                weight = ((m["weight"] as? Number)?.toInt() ?: 10).coerceAtLeast(1),
+                frame1Res = bundled?.first,
+                frame2Res = bundled?.second,
+                frame1Url = m["frame1Url"] as? String,
+                frame2Url = m["frame2Url"] as? String,
+                seasonId = (m["seasonId"] as? String) ?: "2026-12",
+            )
+        }
+        return GachaUserState(
+            lifetimeSteps = lifetimeSteps,
+            spentTickets = spentTickets,
+            starDust = starDust,
+            unlockedSkinIds = unlockedIds,
+            unlockedSkinsMeta = metaMap,
+        )
+    }
+
+    suspend fun saveGachaUserState(state: GachaUserState) {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val metaSerialized = state.unlockedSkinsMeta.mapValues { (_, sk) ->
+            mapOf(
+                "nameEn" to sk.nameEn,
+                "nameZh" to sk.nameZh,
+                "rarity" to sk.rarity.key,
+                "weight" to sk.weight,
+                "bundledDrawableKey" to (if (sk.frame1Res != null) sk.id else null),
+                "frame1Url" to sk.frame1Url,
+                "frame2Url" to sk.frame2Url,
+                "seasonId" to sk.seasonId,
+            )
+        }
+        val doc = mapOf(
+            "spentTickets" to state.spentTickets,
+            "starDust" to state.starDust,
+            "unlockedSkinIds" to state.unlockedSkinIds.toList(),
+            "unlockedSkinsMeta" to metaSerialized,
+            "updatedAt" to System.currentTimeMillis(),
+        )
+        db.collection("users").document(uid)
+            .collection("gacha").document("state")
+            .set(doc, SetOptions.merge())
+            .await()
+    }
+
+    private fun parseGachaSeason(doc: DocumentSnapshot): GachaSeason? {
+        val seasonId = doc.getString("seasonId") ?: doc.id
+        val rawSkins = doc.get("skins") as? List<*> ?: return null
+        val parsed = rawSkins.mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val id = m["id"] as? String ?: return@mapNotNull null
+            val bundled = BundledSkins.bundledFramesFor(m["bundledDrawableKey"] as? String ?: id)
+            val f1Url = m["frame1Url"] as? String
+            val f2Url = m["frame2Url"] as? String
+            if (bundled == null && (f1Url.isNullOrBlank() || f2Url.isNullOrBlank())) return@mapNotNull null
+            GachaSkin(
+                id = id,
+                nameEn = (m["nameEn"] as? String) ?: id,
+                nameZh = (m["nameZh"] as? String) ?: id,
+                rarity = SkinRarity.fromKey(m["rarity"] as? String),
+                weight = ((m["weight"] as? Number)?.toInt() ?: 10).coerceAtLeast(1),
+                frame1Res = bundled?.first,
+                frame2Res = bundled?.second,
+                frame1Url = f1Url,
+                frame2Url = f2Url,
+                seasonId = seasonId,
+            )
+        }
+        if (parsed.isEmpty()) return null
+        return GachaSeason(
+            seasonId = seasonId,
+            themeIcon = doc.getString("themeIcon") ?: "🎁",
+            titleEn = doc.getString("titleEn") ?: seasonId,
+            titleZh = doc.getString("titleZh") ?: seasonId,
+            stepsPerDraw = (doc.getLong("stepsPerDraw") ?: 10_000L).toInt().coerceAtLeast(1),
+            pityThreshold = (doc.getLong("pityThreshold") ?: 3L).toInt().coerceAtLeast(1),
+            skins = parsed,
+        )
+    }
+
     private fun parseMember(doc: DocumentSnapshot): RoomRankingUtils.RawRoomMember? {
         val uid = doc.id
         val name = doc.getString("displayName") ?: return null
@@ -431,6 +591,8 @@ class FirebaseRepository(private val context: Context) {
             avatarType = doc.getString("avatarType") ?: "preset",
             avatarId = doc.getString("avatarId") ?: "shiba",
             avatarBase64 = doc.getString("avatarBase64"),
+            avatarFrame1Url = doc.getString("avatarFrame1Url"),
+            avatarFrame2Url = doc.getString("avatarFrame2Url"),
             customMessages = msgs,
             weekStart = doc.getString("weekStart") ?: "",
             weeklySteps = (doc.getLong("weeklySteps") ?: 0L).toInt(),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,21 +19,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,12 +51,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.stepparty.app.data.GachaRollResult
+import com.stepparty.app.data.GachaSeason
+import com.stepparty.app.data.GachaSkin
+import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.data.SkinRarity
 import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.components.SquareCropDialog
@@ -53,40 +73,53 @@ import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
 import com.stepparty.app.ui.theme.EspressoText
 import com.stepparty.app.ui.theme.LanguageToggleChip
+import com.stepparty.app.ui.theme.LavenderAccent
 import com.stepparty.app.ui.theme.LocalStrings
+import com.stepparty.app.ui.theme.MintSecondary
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SoftPeachSurface
+import com.stepparty.app.ui.theme.SunnyGold
+import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
     profile: LocalProfile,
     stepSourceStatus: StepSourceStatus,
+    gachaSeason: GachaSeason,
+    gachaState: GachaUserState,
+    lastGachaRoll: GachaRollResult?,
+    isDrawingGacha: Boolean,
     isLoading: Boolean,
     infoMessage: String?,
     errorMessage: String?,
     onToggleLanguage: () -> Unit,
+    onLoadGacha: () -> Unit,
+    onDrawGacha: () -> Unit,
+    onDismissGachaRoll: () -> Unit,
+    onEquipAvatar: (
+        avatarType: String,
+        avatarId: String,
+        avatarBase64: String?,
+        avatarFrame1Url: String?,
+        avatarFrame2Url: String?,
+        displayLabel: String,
+    ) -> Unit,
     onSave: (
         displayName: String,
         avatarType: String,
         avatarId: String,
         avatarBase64: String?,
+        avatarFrame1Url: String?,
+        avatarFrame2Url: String?,
         customMessages: List<String>,
         roomId: String,
     ) -> Unit,
     onRequestHealthConnect: () -> Unit,
 ) {
     val s = LocalStrings.current
-    var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
-    var avatarType by remember(profile.avatarType) { mutableStateOf(profile.avatarType) }
-    var avatarId by remember(profile.avatarId) { mutableStateOf(profile.avatarId.ifBlank { "shiba" }) }
-    var avatarBase64 by remember(profile.avatarBase64) { mutableStateOf(profile.avatarBase64) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
-    val customMessages = remember(profile.customMessages) {
-        mutableStateListOf<String>().apply {
-            for (i in 0 until 5) add(profile.customMessages.getOrElse(i) { "" })
-        }
-    }
-    var roomId by remember(profile.roomId) { mutableStateOf(profile.roomId) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -99,22 +132,132 @@ fun ProfileScreen(
             imageUri = pendingCropUri!!,
             onDismiss = { pendingCropUri = null },
             onCropped = { b64 ->
-                avatarBase64 = b64
-                avatarType = "custom"
                 pendingCropUri = null
+                onEquipAvatar("custom", "custom", b64, null, null, s.profilePickPhotoBtn)
             },
         )
+    }
+
+    if (lastGachaRoll != null) {
+        GachaRevealDialog(
+            roll = lastGachaRoll,
+            onDismiss = onDismissGachaRoll,
+            onEquip = { skin ->
+                onDismissGachaRoll()
+                onEquipAvatar(
+                    "preset",
+                    skin.id,
+                    null,
+                    skin.frame1Url,
+                    skin.frame2Url,
+                    skin.localizedName(s.language),
+                )
+            },
+        )
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) {
+            onLoadGacha()
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CreamBackground)
+            .background(CreamBackground),
+    ) {
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = Color.White,
+            contentColor = CoralPrimary,
+        ) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text(s.tabSettingsProfile, fontWeight = FontWeight.Bold) },
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = {
+                    val tickets = gachaState.availableTickets(gachaSeason.stepsPerDraw)
+                    val label = if (tickets > 0) "${s.tabSettingsIcons} ($tickets)" else s.tabSettingsIcons
+                    Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+            )
+        }
+
+        if (selectedTab == 0) {
+            ProfileBasicsTab(
+                profile = profile,
+                stepSourceStatus = stepSourceStatus,
+                isLoading = isLoading,
+                infoMessage = infoMessage,
+                errorMessage = errorMessage,
+                onToggleLanguage = onToggleLanguage,
+                onOpenIconsTab = { selectedTab = 1 },
+                onSave = onSave,
+                onRequestHealthConnect = onRequestHealthConnect,
+            )
+        } else {
+            IconsAndGachaTab(
+                profile = profile,
+                gachaSeason = gachaSeason,
+                gachaState = gachaState,
+                isDrawingGacha = isDrawingGacha,
+                infoMessage = infoMessage,
+                errorMessage = errorMessage,
+                onDrawGacha = onDrawGacha,
+                onPickCustomPhoto = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onEquipAvatar = onEquipAvatar,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileBasicsTab(
+    profile: LocalProfile,
+    stepSourceStatus: StepSourceStatus,
+    isLoading: Boolean,
+    infoMessage: String?,
+    errorMessage: String?,
+    onToggleLanguage: () -> Unit,
+    onOpenIconsTab: () -> Unit,
+    onSave: (
+        displayName: String,
+        avatarType: String,
+        avatarId: String,
+        avatarBase64: String?,
+        avatarFrame1Url: String?,
+        avatarFrame2Url: String?,
+        customMessages: List<String>,
+        roomId: String,
+    ) -> Unit,
+    onRequestHealthConnect: () -> Unit,
+) {
+    val s = LocalStrings.current
+    var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+    val customMessages = remember(profile.customMessages) {
+        mutableStateListOf<String>().apply {
+            for (i in 0 until 5) add(profile.customMessages.getOrElse(i) { "" })
+        }
+    }
+    var roomId by remember(profile.roomId) { mutableStateOf(profile.roomId) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Profile & Avatar Card
+        // Profile & Nickname Card
         Card(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -133,13 +276,23 @@ fun ProfileScreen(
                 Spacer(Modifier.height(10.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RunningSticker(
-                        avatarType = avatarType,
-                        avatarId = avatarId,
-                        avatarBase64 = avatarBase64,
-                        size = 64.dp,
-                        animate = true,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SoftPeachSurface)
+                            .clickable(onClick = onOpenIconsTab)
+                            .padding(4.dp),
+                    ) {
+                        RunningSticker(
+                            avatarType = profile.avatarType,
+                            avatarId = profile.avatarId,
+                            avatarBase64 = profile.avatarBase64,
+                            avatarFrame1Url = profile.avatarFrame1Url,
+                            avatarFrame2Url = profile.avatarFrame2Url,
+                            size = 64.dp,
+                            animate = true,
+                        )
+                    }
                     Spacer(Modifier.width(12.dp))
                     OutlinedTextField(
                         value = displayName,
@@ -148,59 +301,6 @@ fun ProfileScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                PresetAvatars.all.chunked(4).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        rowItems.forEach { preset ->
-                            val selected = avatarType == "preset" && avatarId == preset.id
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) SoftPeachSurface else Color(0xFFFAF6F2))
-                                    .border(
-                                        width = if (selected) 2.dp else 1.dp,
-                                        color = if (selected) CoralPrimary else Color(0xFFEBE2D9),
-                                        shape = RoundedCornerShape(14.dp),
-                                    )
-                                    .clickable {
-                                        avatarType = "preset"
-                                        avatarId = preset.id
-                                    }
-                                    .padding(vertical = 6.dp),
-                            ) {
-                                RunningSticker(
-                                    avatarType = "preset",
-                                    avatarId = preset.id,
-                                    avatarBase64 = null,
-                                    size = 44.dp,
-                                    animate = selected,
-                                )
-                                Text(s.presetLabels[preset.id] ?: preset.label, fontSize = 11.sp, color = EspressoText)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        photoPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(s.profilePickPhotoBtn)
                 }
             }
         }
@@ -277,9 +377,11 @@ fun ProfileScreen(
                     onClick = {
                         onSave(
                             displayName,
-                            avatarType,
-                            avatarId,
-                            if (avatarType == "custom") avatarBase64 else null,
+                            profile.avatarType,
+                            profile.avatarId,
+                            profile.avatarBase64,
+                            profile.avatarFrame1Url,
+                            profile.avatarFrame2Url,
                             customMessages.toList(),
                             roomId,
                         )
@@ -313,4 +415,514 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun IconsAndGachaTab(
+    profile: LocalProfile,
+    gachaSeason: GachaSeason,
+    gachaState: GachaUserState,
+    isDrawingGacha: Boolean,
+    infoMessage: String?,
+    errorMessage: String?,
+    onDrawGacha: () -> Unit,
+    onPickCustomPhoto: () -> Unit,
+    onEquipAvatar: (
+        avatarType: String,
+        avatarId: String,
+        avatarBase64: String?,
+        avatarFrame1Url: String?,
+        avatarFrame2Url: String?,
+        displayLabel: String,
+    ) -> Unit,
+) {
+    val s = LocalStrings.current
+    val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
+    var lockedHint by remember { mutableStateOf<String?>(null) }
+
+    val tickets = gachaState.availableTickets(gachaSeason.stepsPerDraw)
+    val stepsIntoNext = gachaState.stepsIntoCurrentTicket(gachaSeason.stepsPerDraw)
+    val progress = (stepsIntoNext.toFloat() / gachaSeason.stepsPerDraw.toFloat()).coerceIn(0f, 1f)
+    val seasonUnlockedCount = gachaSeason.skins.count { it.id in gachaState.unlockedSkinIds }
+    val currentSeasonIds = remember(gachaSeason) { gachaSeason.skins.map { it.id }.toSet() }
+    val pastUnlockedSkins = remember(gachaState, currentSeasonIds) {
+        gachaState.unlockedSkinsMeta.values.filter { it.id !in currentSeasonIds }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Monthly Gacha Banner Card
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFFFFF3EC), Color.White),
+                        ),
+                    )
+                    .padding(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${gachaSeason.themeIcon} ${gachaSeason.seasonId} ${gachaSeason.localizedTitle(s.language)}",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 17.sp,
+                            color = EspressoText,
+                        )
+                        Text(
+                            text = s.gachaBannerSubtitle(gachaSeason.stepsPerDraw),
+                            fontSize = 12.sp,
+                            color = MutedBrown,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (tickets > 0) SunnyGold else Color(0xFFEAE0D6))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = s.gachaTicketsLeft(tickets),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EspressoText,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                    color = MintSecondary,
+                    trackColor = Color(0xFFF0E6DD),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = s.gachaStepProgress(numFmt.format(stepsIntoNext), numFmt.format(gachaSeason.stepsPerDraw)),
+                    fontSize = 11.sp,
+                    color = MutedBrown,
+                )
+
+                Spacer(Modifier.height(6.dp))
+                val pityReady = gachaState.starDust >= gachaSeason.pityThreshold &&
+                    seasonUnlockedCount < gachaSeason.skins.size
+                Text(
+                    text = if (pityReady) {
+                        s.gachaPityReady
+                    } else {
+                        s.gachaPityLabel(gachaState.starDust, gachaSeason.pityThreshold)
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = if (pityReady) FontWeight.Bold else FontWeight.Medium,
+                    color = if (pityReady) CoralPrimary else LavenderAccent,
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    enabled = tickets > 0 && !isDrawingGacha,
+                    onClick = onDrawGacha,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                ) {
+                    if (isDrawingGacha) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(Icons.Default.CardGiftcard, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (tickets > 0) s.gachaDrawBtn else s.gachaNoTicketsBtn,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!infoMessage.isNullOrBlank()) {
+            Text(infoMessage, color = Color(0xFF1F8A68), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        if (!lockedHint.isNullOrBlank()) {
+            Text(lockedHint!!, color = CoralPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        if (!errorMessage.isNullOrBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
+
+        // Current Season Gacha Collection (Unlocked = full color; Locked = crisp silhouette 輪廓!)
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = s.seasonIconsTitle(
+                        "${gachaSeason.themeIcon} ${gachaSeason.localizedTitle(s.language)}",
+                        seasonUnlockedCount,
+                        gachaSeason.skins.size,
+                    ),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = EspressoText,
+                )
+                Spacer(Modifier.height(10.dp))
+
+                gachaSeason.skins.chunked(4).forEach { rowSkins ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowSkins.forEach { skin ->
+                            val unlocked = skin.id in gachaState.unlockedSkinIds
+                            val equipped = profile.avatarType == "preset" && profile.avatarId == skin.id
+                            val rarityColor = rarityColorFor(skin.rarity)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            equipped -> SoftPeachSurface
+                                            unlocked -> Color(0xFFFAF6F2)
+                                            else -> Color(0xFFF3EFEA)
+                                        },
+                                    )
+                                    .border(
+                                        width = if (equipped) 2.dp else 1.dp,
+                                        color = when {
+                                            equipped -> CoralPrimary
+                                            unlocked -> rarityColor.copy(alpha = 0.65f)
+                                            else -> Color(0xFFE3DAD2)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable {
+                                        if (unlocked) {
+                                            lockedHint = null
+                                            onEquipAvatar(
+                                                "preset",
+                                                skin.id,
+                                                null,
+                                                skin.frame1Url,
+                                                skin.frame2Url,
+                                                skin.localizedName(s.language),
+                                            )
+                                        } else {
+                                            lockedHint = s.lockedSkinHint
+                                        }
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    RunningSticker(
+                                        avatarType = "preset",
+                                        avatarId = skin.id,
+                                        avatarBase64 = null,
+                                        avatarFrame1Url = skin.frame1Url,
+                                        avatarFrame2Url = skin.frame2Url,
+                                        size = 48.dp,
+                                        animate = equipped,
+                                        silhouette = !unlocked,
+                                    )
+                                    if (!unlocked) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF8C7D72)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Lock,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = if (unlocked) skin.localizedName(s.language) else s.lockedLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (unlocked) EspressoText else MutedBrown,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
+        // Past Season Unlocks (if any from previous months)
+        if (pastUnlockedSkins.isNotEmpty()) {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = s.pastUnlockedTitle,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = EspressoText,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    pastUnlockedSkins.chunked(4).forEach { rowSkins ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowSkins.forEach { skin ->
+                                val equipped = profile.avatarType == "preset" && profile.avatarId == skin.id
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (equipped) SoftPeachSurface else Color(0xFFFAF6F2))
+                                        .border(
+                                            width = if (equipped) 2.dp else 1.dp,
+                                            color = if (equipped) CoralPrimary else rarityColorFor(skin.rarity),
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
+                                        .clickable {
+                                            lockedHint = null
+                                            onEquipAvatar(
+                                                "preset",
+                                                skin.id,
+                                                null,
+                                                skin.frame1Url,
+                                                skin.frame2Url,
+                                                skin.localizedName(s.language),
+                                            )
+                                        }
+                                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                                ) {
+                                    RunningSticker(
+                                        avatarType = "preset",
+                                        avatarId = skin.id,
+                                        avatarBase64 = null,
+                                        avatarFrame1Url = skin.frame1Url,
+                                        avatarFrame2Url = skin.frame2Url,
+                                        size = 48.dp,
+                                        animate = equipped,
+                                    )
+                                    Text(
+                                        text = skin.localizedName(s.language),
+                                        fontSize = 10.sp,
+                                        color = EspressoText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+        }
+
+        // Starter Icons (Always Unlocked) + Custom Photo
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = s.starterIconsTitle,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = EspressoText,
+                )
+                Spacer(Modifier.height(10.dp))
+
+                PresetAvatars.all.chunked(4).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowItems.forEach { preset ->
+                            val selected = profile.avatarType == "preset" && profile.avatarId == preset.id
+                            val label = s.presetLabels[preset.id] ?: preset.label
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) SoftPeachSurface else Color(0xFFFAF6F2))
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) CoralPrimary else Color(0xFFEBE2D9),
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable {
+                                        lockedHint = null
+                                        onEquipAvatar("preset", preset.id, null, null, null, label)
+                                    }
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                RunningSticker(
+                                    avatarType = "preset",
+                                    avatarId = preset.id,
+                                    avatarBase64 = null,
+                                    size = 44.dp,
+                                    animate = selected,
+                                )
+                                Text(label, fontSize = 11.sp, color = EspressoText)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onPickCustomPhoto,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(s.profilePickPhotoBtn)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun GachaRevealDialog(
+    roll: GachaRollResult,
+    onDismiss: () -> Unit,
+    onEquip: (GachaSkin) -> Unit,
+) {
+    val s = LocalStrings.current
+    val rarityColor = rarityColorFor(roll.skin.rarity)
+    val rarityLabel = when (roll.skin.rarity) {
+        SkinRarity.COMMON -> s.rarityCommon
+        SkinRarity.RARE -> s.rarityRare
+        SkinRarity.EPIC -> s.rarityEpic
+        SkinRarity.LEGEND -> s.rarityLegend
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White,
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(rarityColor.copy(alpha = 0.22f))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "★ $rarityLabel ★",
+                        color = EspressoText,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                RunningSticker(
+                    avatarType = "preset",
+                    avatarId = roll.skin.id,
+                    avatarBase64 = null,
+                    avatarFrame1Url = roll.skin.frame1Url,
+                    avatarFrame2Url = roll.skin.frame2Url,
+                    size = 110.dp,
+                    animate = true,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = roll.skin.localizedName(s.language),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EspressoText,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (roll.isNew) s.gachaNewBadge else s.gachaDupDustBadge,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (roll.isNew) CoralPrimary else LavenderAccent,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(s.gachaCloseBtn)
+                    }
+                    Button(
+                        onClick = { onEquip(roll.skin) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(s.gachaEquipNowBtn, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun rarityColorFor(rarity: SkinRarity): Color = when (rarity) {
+    SkinRarity.COMMON -> MintSecondary
+    SkinRarity.RARE -> Color(0xFF4FA3F7)
+    SkinRarity.EPIC -> LavenderAccent
+    SkinRarity.LEGEND -> SunnyGold
 }

@@ -1,0 +1,74 @@
+{
+  "seasonId": "2026-12",
+  "themeIcon": "🎅",
+  "titleEn": "Santa Party",
+  "titleZh": "聖誕老人派對",
+  "stepsPerDraw": 10000,
+  "pityThreshold": 3,
+  "skins": [
+    {
+      "id": "santa_shiba",
+      "nameEn": "Santa Shiba",
+      "nameZh": "聖誕柴犬",
+      "rarity": "common",
+      "weight": 22,
+      "bundledDrawableKey": "santa_shiba"
+    },
+    {
+      "id": "santa_bunny",
+      "nameEn": "Reindeer Bunny",
+      "nameZh": "馴鹿兔兔",
+      "rarity": "common",
+      "weight": 22,
+      "bundledDrawableKey": "santa_bunny"
+    },
+    {
+      "id": "santa_cat",
+      "nameEn": "Elf Calico",
+      "nameZh": "精靈三花貓",
+      "rarity": "common",
+      "weight": 20,
+      "bundledDrawableKey": "santa_cat"
+    },
+    {
+      "id": "santa_panda",
+      "nameEn": "Snow Panda",
+      "nameZh": "雪人熊貓",
+      "rarity": "rare",
+      "weight": 12,
+      "bundledDrawableKey": "santa_panda"
+    },
+    {
+      "id": "santa_duck",
+      "nameEn": "Gift Duckling",
+      "nameZh": "禮物小鴨",
+      "rarity": "rare",
+      "weight": 10,
+      "bundledDrawableKey": "santa_duck"
+    },
+    {
+      "id": "santa_frog",
+      "nameEn": "Xmas Tree Frog",
+      "nameZh": "聖誕樹青蛙",
+      "rarity": "rare",
+      "weight": 7,
+      "bundledDrawableKey": "santa_frog"
+    },
+    {
+      "id": "santa_bear",
+      "nameEn": "Candy Cane Bear",
+      "nameZh": "枴杖糖熊熊",
+      "rarity": "epic",
+      "weight": 5,
+      "bundledDrawableKey": "santa_bear"
+    },
+    {
+      "id": "santa_penguin",
+      "nameEn": "Santa Penguin",
+      "nameZh": "聖誕老人企鵝",
+      "rarity": "legend",
+      "weight": 2,
+      "bundledDrawableKey": "santa_penguin"
+    }
+  ]
+}

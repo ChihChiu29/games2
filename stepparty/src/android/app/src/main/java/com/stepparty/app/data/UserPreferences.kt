@@ -23,6 +23,8 @@ data class LocalProfile(
     val avatarType: String,
     val avatarId: String,
     val avatarBase64: String?,
+    val avatarFrame1Url: String? = null,
+    val avatarFrame2Url: String? = null,
     val customMessages: List<String>,
     val roomId: String,
     val setupComplete: Boolean,
@@ -37,6 +39,8 @@ class UserPreferences(private val context: Context) {
         private val KEY_AVATAR_TYPE = stringPreferencesKey("avatar_type")
         private val KEY_AVATAR_ID = stringPreferencesKey("avatar_id")
         private val KEY_AVATAR_BASE64 = stringPreferencesKey("avatar_base64")
+        private val KEY_AVATAR_FRAME1_URL = stringPreferencesKey("avatar_frame1_url")
+        private val KEY_AVATAR_FRAME2_URL = stringPreferencesKey("avatar_frame2_url")
         private val KEY_CUSTOM_MESSAGES = stringPreferencesKey("custom_messages")
         private val KEY_ROOM_ID = stringPreferencesKey("room_id")
         private val KEY_SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
@@ -64,6 +68,8 @@ class UserPreferences(private val context: Context) {
             avatarType = prefs[KEY_AVATAR_TYPE] ?: "preset",
             avatarId = prefs[KEY_AVATAR_ID] ?: "shiba",
             avatarBase64 = prefs[KEY_AVATAR_BASE64],
+            avatarFrame1Url = prefs[KEY_AVATAR_FRAME1_URL],
+            avatarFrame2Url = prefs[KEY_AVATAR_FRAME2_URL],
             customMessages = paddedMsgs,
             roomId = prefs[KEY_ROOM_ID] ?: "",
             setupComplete = prefs[KEY_SETUP_COMPLETE] ?: false,
@@ -83,6 +89,8 @@ class UserPreferences(private val context: Context) {
         avatarType: String,
         avatarId: String,
         avatarBase64: String?,
+        avatarFrame1Url: String? = null,
+        avatarFrame2Url: String? = null,
         customMessages: List<String>,
         roomId: String,
         setupComplete: Boolean,
@@ -97,6 +105,13 @@ class UserPreferences(private val context: Context) {
                 prefs[KEY_AVATAR_BASE64] = avatarBase64
             } else {
                 prefs.remove(KEY_AVATAR_BASE64)
+            }
+            if (!avatarFrame1Url.isNullOrBlank() && !avatarFrame2Url.isNullOrBlank()) {
+                prefs[KEY_AVATAR_FRAME1_URL] = avatarFrame1Url
+                prefs[KEY_AVATAR_FRAME2_URL] = avatarFrame2Url
+            } else {
+                prefs.remove(KEY_AVATAR_FRAME1_URL)
+                prefs.remove(KEY_AVATAR_FRAME2_URL)
             }
             prefs[KEY_CUSTOM_MESSAGES] = json.encodeToString(normalizedMsgs)
             prefs[KEY_ROOM_ID] = roomId

@@ -3,9 +3,15 @@ package com.stepparty.app.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.DailyHistoryResponse
 import com.stepparty.app.data.DailyStepEntry
 import com.stepparty.app.data.FirebaseRepository
+import com.stepparty.app.data.GachaEngine
+import com.stepparty.app.data.GachaRollResult
+import com.stepparty.app.data.GachaSeason
+import com.stepparty.app.data.GachaSkin
+import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
@@ -42,6 +48,10 @@ data class StepPartyUiState(
     val roomHistory: RoomHistoryResponse? = null,
     val dailyHistory: DailyHistoryResponse? = null,
     val selectedChartDays: Int = 30,
+    val gachaSeason: GachaSeason = BundledSkins.santaSeason202612,
+    val gachaState: GachaUserState = GachaUserState(),
+    val lastGachaRoll: GachaRollResult? = null,
+    val isDrawingGacha: Boolean = false,
     val isLoading: Boolean = false,
     val isSyncing: Boolean = false,
     val errorMessage: String? = null,
@@ -75,6 +85,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         StepSyncWorker.schedule(getApplication())
                         refreshStepStatus()
                         syncStepsAndRefreshRoom()
+                        loadGachaData()
                     }
                 }
             }
@@ -178,6 +189,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     customMessages = List(5) { idx -> customMessages.getOrElse(idx) { "" }.trim() },
                     roomId = cleanRoom,
                     setupComplete = true,
+                    languageCode = _uiState.value.profile.languageCode,
                 )
 
                 prefs.saveProfile(
@@ -228,6 +240,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 repo.getRoomCurrent(profile.roomId)
             }.onSuccess { room ->
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
+                loadGachaData()
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
@@ -266,11 +279,124 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun loadGachaData() {
+        viewModelScope.launch {
+            if (!repo.isConfigured()) return@launch
+            runCatching {
+                val season = repo.getCurrentGachaSeason()
+                val gState = repo.getGachaUserState()
+                season to gState
+            }.onSuccess { (season, gState) ->
+                _uiState.update { it.copy(gachaSeason = season, gachaState = gState) }
+            }
+        }
+    }
+
+    fun drawGacha() {
+        val current = _uiState.value
+        if (current.isDrawingGacha) return
+        val season = current.gachaSeason
+        val gState = current.gachaState
+        if (gState.availableTickets(season.stepsPerDraw) <= 0) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDrawingGacha = true, errorMessage = null) }
+            runCatching {
+                val roll = GachaEngine.roll(season, gState)
+                repo.saveGachaUserState(roll.newState)
+                roll
+            }.onSuccess { roll ->
+                _uiState.update {
+                    it.copy(
+                        isDrawingGacha = false,
+                        gachaState = roll.newState,
+                        lastGachaRoll = roll,
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isDrawingGacha = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
+                }
+            }
+        }
+    }
+
+    fun dismissGachaResult() {
+        _uiState.update { it.copy(lastGachaRoll = null) }
+    }
+
+    fun equipAvatarImmediate(
+        avatarType: String,
+        avatarId: String,
+        avatarBase64: String? = null,
+        avatarFrame1Url: String? = null,
+        avatarFrame2Url: String? = null,
+        displayLabel: String = avatarId,
+    ) {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                val finalType = if (avatarType == "custom" && !avatarBase64.isNullOrBlank()) "custom" else "preset"
+                val finalId = if (finalType == "custom") "custom" else avatarId
+                val finalB64 = if (finalType == "custom") avatarBase64 else null
+                val f1 = if (finalType == "preset") avatarFrame1Url else null
+                val f2 = if (finalType == "preset") avatarFrame2Url else null
+
+                val uid = repo.saveProfileAndJoinRoom(
+                    displayName = profile.displayName,
+                    avatarType = finalType,
+                    avatarId = finalId,
+                    avatarBase64 = finalB64,
+                    avatarFrame1Url = f1,
+                    avatarFrame2Url = f2,
+                    customMessages = profile.customMessages,
+                    newRoomId = profile.roomId,
+                    oldRoomId = profile.roomId,
+                )
+                val saved = profile.copy(
+                    userId = uid,
+                    avatarType = finalType,
+                    avatarId = finalId,
+                    avatarBase64 = finalB64,
+                    avatarFrame1Url = f1,
+                    avatarFrame2Url = f2,
+                )
+                prefs.saveProfile(
+                    userId = saved.userId,
+                    displayName = saved.displayName,
+                    avatarType = saved.avatarType,
+                    avatarId = saved.avatarId,
+                    avatarBase64 = saved.avatarBase64,
+                    avatarFrame1Url = saved.avatarFrame1Url,
+                    avatarFrame2Url = saved.avatarFrame2Url,
+                    customMessages = saved.customMessages,
+                    roomId = saved.roomId,
+                    setupComplete = true,
+                )
+                saved
+            }.onSuccess { saved ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        profile = saved,
+                        infoMessage = currentStrings().skinEquippedInfo(displayLabel),
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+            }
+        }
+    }
+
     fun updateProfile(
         displayName: String,
         avatarType: String,
         avatarId: String,
         avatarBase64: String?,
+        avatarFrame1Url: String?,
+        avatarFrame2Url: String?,
         customMessages: List<String>,
         roomId: String,
     ) {
@@ -282,12 +408,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val finalType = if (avatarType == "custom" && !avatarBase64.isNullOrBlank()) "custom" else "preset"
                 val finalId = if (finalType == "custom") "custom" else avatarId
                 val finalB64 = if (finalType == "custom") avatarBase64 else null
+                val f1 = if (finalType == "preset") avatarFrame1Url else null
+                val f2 = if (finalType == "preset") avatarFrame2Url else null
 
                 val uid = repo.saveProfileAndJoinRoom(
                     displayName = displayName,
                     avatarType = finalType,
                     avatarId = finalId,
                     avatarBase64 = finalB64,
+                    avatarFrame1Url = f1,
+                    avatarFrame2Url = f2,
                     customMessages = customMessages,
                     newRoomId = targetRoom,
                     oldRoomId = profile.roomId,
@@ -299,9 +429,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     avatarType = finalType,
                     avatarId = finalId,
                     avatarBase64 = finalB64,
+                    avatarFrame1Url = f1,
+                    avatarFrame2Url = f2,
                     customMessages = List(5) { idx -> customMessages.getOrElse(idx) { "" }.trim() },
                     roomId = targetRoom,
                     setupComplete = true,
+                    languageCode = profile.languageCode,
                 )
 
                 prefs.saveProfile(
@@ -310,6 +443,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     avatarType = savedProfile.avatarType,
                     avatarId = savedProfile.avatarId,
                     avatarBase64 = savedProfile.avatarBase64,
+                    avatarFrame1Url = savedProfile.avatarFrame1Url,
+                    avatarFrame2Url = savedProfile.avatarFrame2Url,
                     customMessages = savedProfile.customMessages,
                     roomId = savedProfile.roomId,
                     setupComplete = true,

@@ -3,13 +3,23 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // User profile & 2-year daily step history: STRICTLY SELF-ONLY
+    // User profile, 2-year daily step history, and gacha inventory: STRICTLY SELF-ONLY
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
 
       match /stepYears/{year} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      match /gacha/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Monthly server-driven gacha seasons (readable by any signed-in user; published by admin/cron)
+    match /gachaSeasons/{seasonId} {
+      allow read: if request.auth != null;
+      allow write: if false;
     }
 
     // Room members (live Play Mode): anyone signed in (anonymously) can read a room's members;

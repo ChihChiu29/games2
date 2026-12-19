@@ -36,6 +36,8 @@ data class RoomPlayer(
     val avatarType: String,
     val avatarId: String,
     val avatarBase64: String? = null,
+    val avatarFrame1Url: String? = null,
+    val avatarFrame2Url: String? = null,
     val customMessages: List<String> = emptyList(),
     val weeklySteps: Int,
     val todaySteps: Int,
@@ -57,6 +59,8 @@ data class HistoryRankingEntry(
     val avatarType: String,
     val avatarId: String,
     val avatarBase64: String? = null,
+    val avatarFrame1Url: String? = null,
+    val avatarFrame2Url: String? = null,
     val weeklySteps: Int,
     val rank: Int,
 )

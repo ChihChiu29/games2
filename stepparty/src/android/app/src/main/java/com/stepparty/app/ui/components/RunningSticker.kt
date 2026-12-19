@@ -26,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,6 +36,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.ui.theme.EspressoText
 import kotlinx.coroutines.delay
@@ -51,14 +55,18 @@ fun RunningSticker(
     avatarType: String,
     avatarId: String,
     avatarBase64: String?,
+    avatarFrame1Url: String? = null,
+    avatarFrame2Url: String? = null,
     size: Dp = 60.dp,
     animate: Boolean = true,
+    silhouette: Boolean = false,
     phaseOffsetMs: Int = 0,
     modifier: Modifier = Modifier,
 ) {
+    val shouldAnimate = animate && !silhouette
     var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(animate, phaseOffsetMs) {
-        if (!animate) {
+    LaunchedEffect(shouldAnimate, phaseOffsetMs) {
+        if (!shouldAnimate) {
             frame = 0
             return@LaunchedEffect
         }
@@ -81,17 +89,18 @@ fun RunningSticker(
     )
 
     val phase = ((cycle + (phaseOffsetMs % 520) / 520f) % 1f) * 2f * PI.toFloat()
-    val bouncePx = if (animate) -abs(sin(phase)) * 6f else 0f
-    val tiltDeg = if (animate) sin(phase) * 4.5f else 0f
-    val dustAlpha = if (animate) (1f - ((cycle + 0.3f) % 1f)) * 0.65f else 0f
-    val dustShift = if (animate) ((cycle + 0.3f) % 1f) * 14f else 0f
+    val bouncePx = if (shouldAnimate) -abs(sin(phase)) * 6f else 0f
+    val tiltDeg = if (shouldAnimate) sin(phase) * 4.5f else 0f
+    val dustAlpha = if (shouldAnimate) (1f - ((cycle + 0.3f) % 1f)) * 0.65f else 0f
+    val dustShift = if (shouldAnimate) ((cycle + 0.3f) % 1f) * 14f else 0f
+    val tintFilter = if (silhouette) ColorFilter.tint(Color(0xFFC2B5AA), BlendMode.SrcIn) else null
 
     Box(
         modifier = modifier.size(width = size + 12.dp, height = size + 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Cute little dust puffs behind feet while running
-        if (animate) {
+        if (shouldAnimate) {
             Canvas(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -169,13 +178,33 @@ fun RunningSticker(
                         .border(1.dp, EspressoText.copy(alpha = 0.25f), CircleShape),
                 )
             }
+        } else if (!avatarFrame1Url.isNullOrBlank() && !avatarFrame2Url.isNullOrBlank()) {
+            val url = if (frame == 0) avatarFrame1Url else avatarFrame2Url
+            AsyncImage(
+                model = url,
+                contentDescription = avatarId,
+                contentScale = ContentScale.Fit,
+                colorFilter = tintFilter,
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        translationY = bouncePx
+                        rotationZ = tiltDeg * 0.7f
+                    },
+            )
         } else {
-            val preset = PresetAvatars.byId(avatarId)
-            val drawableRes = if (frame == 0) preset.frame1 else preset.frame2
+            val bundledSeasonal = BundledSkins.bundledFramesFor(avatarId)
+            val drawableRes = if (bundledSeasonal != null) {
+                if (frame == 0) bundledSeasonal.first else bundledSeasonal.second
+            } else {
+                val preset = PresetAvatars.byId(avatarId)
+                if (frame == 0) preset.frame1 else preset.frame2
+            }
             Image(
                 painter = painterResource(id = drawableRes),
-                contentDescription = preset.label,
+                contentDescription = avatarId,
                 contentScale = ContentScale.Fit,
+                colorFilter = tintFilter,
                 modifier = Modifier
                     .size(size)
                     .graphicsLayer {

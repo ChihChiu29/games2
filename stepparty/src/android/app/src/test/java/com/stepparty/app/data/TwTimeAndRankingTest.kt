@@ -100,4 +100,34 @@ class TwTimeAndRankingTest {
         assertEquals(AppLanguage.EN, AppLanguage.resolve("", Locale.US))
         assertEquals(AppLanguage.ZH, AppLanguage.resolve("", Locale.TRADITIONAL_CHINESE))
     }
+
+    @Test
+    fun gachaTicketsAndPityGuaranteeNewSkin() {
+        val season = GachaSeason(
+            seasonId = "2026-12",
+            themeIcon = "🎅",
+            titleEn = "Santa Party",
+            titleZh = "聖誕老人派對",
+            stepsPerDraw = 10_000,
+            pityThreshold = 3,
+            skins = listOf(
+                GachaSkin("s1", "S1", "S1", SkinRarity.COMMON, 100),
+                GachaSkin("s2", "S2", "S2", SkinRarity.LEGEND, 1),
+            ),
+        )
+        val initial = GachaUserState(lifetimeSteps = 35_400, spentTickets = 1, starDust = 2, unlockedSkinIds = setOf("s1"))
+        assertEquals(3, initial.earnedTickets(10_000))
+        assertEquals(2, initial.availableTickets(10_000))
+        assertEquals(5_400, initial.stepsIntoCurrentTicket(10_000))
+
+        // At starDust = 3 (pityThreshold), next roll MUST guarantee unowned "s2" and reset dust to 0
+        val pityState = initial.copy(starDust = 3)
+        val roll = GachaEngine.roll(season, pityState, kotlin.random.Random(42))
+        assertEquals("s2", roll.skin.id)
+        assertEquals(true, roll.isNew)
+        assertEquals(true, roll.guaranteedByPity)
+        assertEquals(0, roll.newState.starDust)
+        assertEquals(2, roll.newState.spentTickets)
+        assertEquals(setOf("s1", "s2"), roll.newState.unlockedSkinIds)
+    }
 }

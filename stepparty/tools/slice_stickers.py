@@ -27,6 +27,16 @@ SRC_SHEETS = [
         RAW_DIR / "stickers_set2.jpg",
         ["duck", "frog", "bear", "penguin"],
     ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/santa_set1_1797662910830.jpg"),
+        RAW_DIR / "santa_set1.jpg",
+        ["santa_shiba", "santa_bunny", "santa_cat", "santa_panda"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/santa_set2_v3_1797663079671.jpg"),
+        RAW_DIR / "santa_set2.jpg",
+        ["santa_duck", "santa_frog", "santa_bear", "santa_penguin"],
+    ),
 ]
 
 

@@ -181,12 +181,22 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                     2 -> ProfileScreen(
                         profile = state.profile,
                         stepSourceStatus = state.stepSourceStatus,
+                        gachaSeason = state.gachaSeason,
+                        gachaState = state.gachaState,
+                        lastGachaRoll = state.lastGachaRoll,
+                        isDrawingGacha = state.isDrawingGacha,
                         isLoading = state.isLoading,
                         infoMessage = state.infoMessage,
                         errorMessage = state.errorMessage,
                         onToggleLanguage = { vm.toggleLanguage() },
-                        onSave = { dn, aType, aId, avatarB64, msgs, rId ->
-                            vm.updateProfile(dn, aType, aId, avatarB64, msgs, rId)
+                        onLoadGacha = { vm.loadGachaData() },
+                        onDrawGacha = { vm.drawGacha() },
+                        onDismissGachaRoll = { vm.dismissGachaResult() },
+                        onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
+                            vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
+                        },
+                        onSave = { dn, aType, aId, avatarB64, f1, f2, msgs, rId ->
+                            vm.updateProfile(dn, aType, aId, avatarB64, f1, f2, msgs, rId)
                         },
                         onRequestHealthConnect = {
                             healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)

@@ -10,4 +10,6 @@ src/android/build/
 src/android/app/build/
 src/android/local.properties
 src/android/app/google-services.json
+firebase/service-account.json
+*firebase-adminsdk*.json
 release/*.apk

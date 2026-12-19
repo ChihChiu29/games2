@@ -52,11 +52,17 @@ def main() -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
 
+    import os
     import firebase_admin
-    from firebase_admin import firestore
+    from firebase_admin import credentials, firestore
 
+    default_key = Path(__file__).resolve().parent.parent / "firebase" / "service-account.json"
+    key_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") or (str(default_key) if default_key.is_file() else None)
     if not firebase_admin._apps:
-        firebase_admin.initialize_app()
+        if key_path:
+            firebase_admin.initialize_app(credentials.Certificate(key_path))
+        else:
+            firebase_admin.initialize_app()
     db = firestore.client()
     db.collection("gachaSeasons").document(season_id).set(payload, merge=True)
     print(f"Published gachaSeasons/{season_id} ({len(skins)} skins) to Firestore!")

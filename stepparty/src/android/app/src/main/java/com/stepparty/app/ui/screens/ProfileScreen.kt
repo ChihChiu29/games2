@@ -910,13 +910,6 @@ private fun GachaRevealDialog(
     onEquip: (GachaSkin) -> Unit,
 ) {
     val s = LocalStrings.current
-    val rarityColor = rarityColorFor(roll.skin.rarity)
-    val rarityLabel = when (roll.skin.rarity) {
-        SkinRarity.COMMON -> s.rarityCommon
-        SkinRarity.RARE -> s.rarityRare
-        SkinRarity.EPIC -> s.rarityEpic
-        SkinRarity.LEGEND -> s.rarityLegend
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -927,20 +920,6 @@ private fun GachaRevealDialog(
                 modifier = Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(rarityColor.copy(alpha = 0.22f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "★ $rarityLabel ★",
-                        color = EspressoText,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
                 RunningSticker(
                     avatarType = "preset",
                     avatarId = roll.skin.id,

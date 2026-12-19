@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.16.apk
+   # Output: stepparty/release/stepparty_v3.17.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.17:** Equalized all 16 Gacha skins in `2026-12` to uniform drop probability (`weight = 10`, removed uneven rarity tiers/badges from Gacha Reveal), and flipped the 4 left-facing critters (`Mochi Puff`, `Sky-Ear Kitty`, `Butter Bunny`, `Fluffy Glider`) horizontally so all 24 animated characters consistently run to the right.
 - **v3.16:** Hardened weekly winner reward claiming with an atomic Firestore `runTransaction` (only mutates `bonusTickets`/`claimedWinWeeks`/`updatedAt`) and serialized `loadGachaData()` / `drawGacha()` via a `Mutex` to eliminate any concurrent claim/draw race condition.
 - **v3.15:** Replaced the Gacha horizontal filter chips with vertically stacked, collapsible group cards (`2026-12` → `Unlocked` → `Starter & Custom Photo` → `Past Seasons`) so every group is immediately visible while scrolling, and added automatic **+1 Gacha pull** reward for each `#1` weekly room winner (requires >= 2 active walkers, ties both win, auto-claimed once per week via `claimedWinWeeks`).
 - **v3.14:** Fixed cold-launch BGM race condition in `BgmPlayer` (waits for persisted `bgmEnabled` preference before starting playback so muted users never hear an audio blip) and hardened `AssetFileDescriptor` cleanup with `.use`.

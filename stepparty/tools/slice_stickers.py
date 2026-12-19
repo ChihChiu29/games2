@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "assets_raw"
 OUT_DIR = ROOT / "src" / "android" / "app" / "src" / "main" / "res" / "drawable-nodpi"
 
+# Characters whose source sprite sheet faces left -> flip horizontally so ALL 24 runners face right
+FLIP_HORIZONTAL_NAMES = {"chii_mochi", "chii_bluecat", "chii_usagi", "chii_momonga"}
+
 SRC_SHEETS = [
     (
         Path("/home/chih/.gemini/antigravity-cli/brain/d6d2ad82-6ec0-4dd1-baa6-9a50e983fefe/stickers_set1_v2_1797655041166.jpg"),
@@ -178,6 +181,8 @@ def main() -> None:
                     x0, x1 = col_cuts[col_idx], col_cuts[col_idx + 1]
                     y0, y1 = row_cuts[row_idx], row_cuts[row_idx + 1]
                     cell = sheet.crop((x0, y0, x1, y1))
+                    if name in FLIP_HORIZONTAL_NAMES:
+                        cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                     trans = remove_white_bg_floodfill(cell)
                     out_img = trim_and_center(trans, target_size=256, pad=14)
                     out_path = OUT_DIR / f"ic_char_{name}_{row_idx + 1}.png"
@@ -191,6 +196,8 @@ def main() -> None:
                     x0, x1 = col_cuts[col_idx], col_cuts[col_idx + 1]
                     y0, y1 = row_cuts[row_idx], row_cuts[row_idx + 1]
                     cell = sheet.crop((x0, y0, x1, y1))
+                    if name in FLIP_HORIZONTAL_NAMES:
+                        cell = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                     trans = remove_white_bg_floodfill(cell)
                     out_img = trim_and_center(trans, target_size=256, pad=14)
                     out_path = OUT_DIR / f"ic_char_{name}_{col_idx + 1}.png"

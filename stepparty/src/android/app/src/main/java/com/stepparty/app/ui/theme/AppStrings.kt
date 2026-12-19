@@ -13,7 +13,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,7 +167,7 @@ val EnglishStrings = AppStrings(
     backBtn = "Back",
     startPartyBtn = "Start StepParty!",
     roomTitle = { id -> "Room $id" },
-    memberCount = { n -> "$n players" },
+    memberCount = { n -> if (n == 1) "1 player" else "$n players" },
     thisWeekRange = { s, e -> "Week $s ~ $e (TW time)" },
     resetCountdownDays = { d, h -> "${d}d ${h}h left" },
     resetCountdownHours = { h, m -> "${h}h ${m}m left" },
@@ -345,7 +345,7 @@ fun stringsFor(language: AppLanguage): AppStrings =
         AppLanguage.ZH -> ChineseStrings
     }
 
-val LocalStrings = staticCompositionLocalOf { EnglishStrings }
+val LocalStrings = compositionLocalOf { EnglishStrings }
 
 /** Compact globe icon pill to toggle English <-> Chinese anywhere in the app. */
 @Composable
@@ -374,6 +374,8 @@ fun LanguageToggleChip(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = CoralPrimary,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

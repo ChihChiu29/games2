@@ -122,70 +122,81 @@ fun PlayScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
+                // Top row: Room title + member badge on left; language pill + refresh on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = s.roomTitle(profile.roomId),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EspressoText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(SoftPeachSurface)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
                             Text(
-                                text = s.roomTitle(profile.roomId),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = EspressoText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(SoftPeachSurface)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = s.memberCount(players.size),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CoralPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                        if (roomCurrent != null) {
-                            Text(
-                                text = s.thisWeekRange(roomCurrent.weekStart, roomCurrent.weekEnd),
+                                text = s.memberCount(players.size),
                                 fontSize = 12.sp,
-                                color = MutedBrown,
+                                fontWeight = FontWeight.Bold,
+                                color = CoralPrimary,
+                                maxLines = 1,
+                                softWrap = false,
                             )
-                            if (resetCountdown.isNotEmpty()) {
-                                Text(
-                                    text = s.resetPrefix(resetCountdown),
-                                    fontSize = 11.sp,
-                                    color = CoralPrimary,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
                         }
                     }
 
                     Spacer(Modifier.width(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LanguageToggleChip(onToggle = onToggleLanguage)
-                        IconButton(onClick = onSync, enabled = !isSyncing) {
-                            if (isSyncing) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                            } else {
-                                Icon(
-                                    Icons.Default.Refresh,
-                                    contentDescription = s.syncContentDesc,
-                                    tint = CoralPrimary,
-                                )
-                            }
+                    LanguageToggleChip(onToggle = onToggleLanguage)
+                    Spacer(Modifier.width(2.dp))
+                    IconButton(
+                        onClick = onSync,
+                        enabled = !isSyncing,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        if (isSyncing) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                        } else {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = s.syncContentDesc,
+                                tint = CoralPrimary,
+                            )
                         }
+                    }
+                }
+
+                // Full-width week range & Sunday 00:00 TW countdown (no narrow-column wrapping)
+                if (roomCurrent != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = s.thisWeekRange(roomCurrent.weekStart, roomCurrent.weekEnd),
+                        fontSize = 12.sp,
+                        color = MutedBrown,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (resetCountdown.isNotEmpty()) {
+                        Text(
+                            text = s.resetPrefix(resetCountdown),
+                            fontSize = 11.sp,
+                            color = CoralPrimary,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 

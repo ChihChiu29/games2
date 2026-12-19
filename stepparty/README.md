@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v2.4.apk
+   # Output: stepparty/release/stepparty_v2.5.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v2.5:** Fixed `PlayScreen` header layout so the week date & reset countdown span full card width underneath the title/language/refresh row (eliminating empty vertical gaps and narrow wrapping), switched `LocalStrings` to `compositionLocalOf` for smooth in-place language switching, and added singular `"1 player"` grammar.
 - **v2.4:** Fixed `PlayScreen` header layout so `roomTitle` ellipsizes cleanly without squeezing the player-count badge next to the language toggle, updated `SetupScreen` default sample messages on live language switch, and normalized `FirebaseRepository` error messages to English.
 - **v2.3:** Added full English & Chinese localization — defaults to English, auto-selects Chinese on Chinese-locale devices (`zh`), and adds a persistent globe language-toggle button (`EN` / `中文`) in Setup, Party, and Settings (including localized rank speech bubbles, animal labels, charts, and prompts).
 - **v2.2:** Bundled live Firebase configuration (`stepparty-30207` via `google-services.json`, gitignored) into the release APK.

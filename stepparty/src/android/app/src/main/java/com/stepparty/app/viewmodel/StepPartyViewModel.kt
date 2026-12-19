@@ -56,7 +56,9 @@ data class StepPartyUiState(
     val gachaState: GachaUserState = GachaUserState(),
     val lastGachaRoll: GachaRollResult? = null,
     val isDrawingGacha: Boolean = false,
-    val availableUpdate: AppUpdateInfo? = null,
+    val bannerUpdate: AppUpdateInfo? = null,
+    val bannerDismissed: Boolean = false,
+    val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
     val isDownloadingUpdate: Boolean = false,
     val updateDownloadProgress: Float = 0f,
@@ -100,8 +102,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         viewModelScope.launch {
+            AppUpdater.cleanupCachedUpdates(getApplication())
             refreshStepStatus()
-            checkForUpdates(userInitiated = false)
+            restoreCachedUpdateReminder()
         }
     }
 
@@ -335,6 +338,40 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(lastGachaRoll = null) }
     }
 
+    private suspend fun restoreCachedUpdateReminder() {
+        val cached = prefs.getPendingUpdate()
+        if (cached != null) {
+            if (cached.isNewerThan(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
+                _uiState.update { it.copy(bannerUpdate = cached) }
+            } else {
+                // User already upgraded! Clear the old persisted reminder.
+                prefs.clearPendingUpdate()
+                _uiState.update { it.copy(bannerUpdate = null, showUpdateDialog = false) }
+            }
+        }
+    }
+
+    /** Called on Activity ON_RESUME: runs at most once every 24 hours. */
+    fun onAppResumed() {
+        viewModelScope.launch {
+            restoreCachedUpdateReminder()
+            val lastCheck = prefs.getLastUpdateCheckMs()
+            if (AppUpdater.shouldAutoCheck(lastCheck, System.currentTimeMillis())) {
+                checkForUpdates(userInitiated = false)
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        if (_uiState.value.bannerUpdate != null) {
+            _uiState.update { it.copy(showUpdateDialog = true, updateStatusMessage = null) }
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _uiState.update { it.copy(bannerDismissed = true) }
+    }
+
     fun checkForUpdates(userInitiated: Boolean) {
         if (_uiState.value.isCheckingUpdate) return
         viewModelScope.launch {
@@ -363,17 +400,24 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
             }.onSuccess { remote ->
+                prefs.saveLastUpdateCheckMs(System.currentTimeMillis())
                 if (remote != null && remote.isNewerThan(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
+                    prefs.savePendingUpdate(remote)
                     _uiState.update {
                         it.copy(
                             isCheckingUpdate = false,
-                            availableUpdate = remote,
+                            bannerUpdate = remote,
+                            bannerDismissed = false,
+                            showUpdateDialog = userInitiated,
                         )
                     }
                 } else {
+                    prefs.clearPendingUpdate()
                     _uiState.update {
                         it.copy(
                             isCheckingUpdate = false,
+                            bannerUpdate = null,
+                            showUpdateDialog = false,
                             infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
                         )
                     }
@@ -393,7 +437,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         if (_uiState.value.isDownloadingUpdate) return
         _uiState.update {
             it.copy(
-                availableUpdate = null,
+                showUpdateDialog = false,
                 updateDownloadProgress = 0f,
                 updateStatusMessage = null,
             )
@@ -401,7 +445,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun downloadAndInstallUpdate() {
-        val update = _uiState.value.availableUpdate ?: return
+        val update = _uiState.value.bannerUpdate ?: return
         if (_uiState.value.isDownloadingUpdate) return
         viewModelScope.launch {
             _uiState.update {
@@ -432,7 +476,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     _uiState.update {
                         it.copy(
                             isDownloadingUpdate = false,
-                            availableUpdate = null,
+                            showUpdateDialog = false,
                             updateDownloadProgress = 0f,
                         )
                     }

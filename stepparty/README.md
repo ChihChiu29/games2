@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.9.apk
+   # Output: stepparty/release/stepparty_v3.10.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.10:** Added once-per-day `ON_RESUME` update check with persisted local update reminder state, a slim top update banner across all 4 tabs (auto-clears after upgrading), and automatic cleanup of previous cached APKs both on startup and right before downloading a new update.
 - **v3.9:** Fixed point-line chart tap coordinate mapping (`padX` + `roundToInt()`) so tapping any point including today (rightmost point) selects the exact nearest day.
 - **v3.8:** Split **Gacha & Icons** into its own dedicated 4th bottom navigation tab (with live ticket badge: `Party` · `Gacha` · `History` · `Settings`) and replaced the bar chart with a unified point-line time-series plot across all ranges (`1W` – `2Y`).
 - **v3.7:** Tuned Gacha to **20,000 lifetime steps per ticket** (with `peakLifetimeSteps` safeguard so tickets never decrease after 2-year daily pruning) and added scrollable category filter chips (`Current Season`, `⭐ Unlocked`, `🐾 Starter`, plus past seasons) on the **Icons & Gacha** tab.

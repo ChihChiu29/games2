@@ -50,6 +50,14 @@ class UserPreferences(private val context: Context) {
         private val KEY_SENSOR_LAST_TOTAL = floatPreferencesKey("sensor_last_total")
         private val KEY_SENSOR_DATE_TW = stringPreferencesKey("sensor_date_tw")
         private val KEY_SENSOR_TODAY_STEPS = intPreferencesKey("sensor_today_steps")
+
+        // Once-per-day update check & persisted update reminder state
+        private val KEY_LAST_UPDATE_CHECK_MS = androidx.datastore.preferences.core.longPreferencesKey("last_update_check_ms")
+        private val KEY_PENDING_UPDATE_CODE = intPreferencesKey("pending_update_code")
+        private val KEY_PENDING_UPDATE_NAME = stringPreferencesKey("pending_update_name")
+        private val KEY_PENDING_UPDATE_URL = stringPreferencesKey("pending_update_url")
+        private val KEY_PENDING_UPDATE_LOG_EN = stringPreferencesKey("pending_update_log_en")
+        private val KEY_PENDING_UPDATE_LOG_ZH = stringPreferencesKey("pending_update_log_zh")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -146,6 +154,48 @@ class UserPreferences(private val context: Context) {
             prefs[KEY_SENSOR_TODAY_STEPS]
         } else {
             null
+        }
+    }
+
+    suspend fun getLastUpdateCheckMs(): Long {
+        return context.dataStore.data.first()[KEY_LAST_UPDATE_CHECK_MS] ?: 0L
+    }
+
+    suspend fun saveLastUpdateCheckMs(tsMs: Long) {
+        context.dataStore.edit { it[KEY_LAST_UPDATE_CHECK_MS] = tsMs }
+    }
+
+    suspend fun getPendingUpdate(): AppUpdateInfo? {
+        val p = context.dataStore.data.first()
+        val name = p[KEY_PENDING_UPDATE_NAME] ?: return null
+        val url = p[KEY_PENDING_UPDATE_URL] ?: return null
+        if (name.isBlank() || url.isBlank()) return null
+        return AppUpdateInfo(
+            versionCode = p[KEY_PENDING_UPDATE_CODE] ?: 0,
+            versionName = name,
+            downloadUrl = url,
+            changelogEn = p[KEY_PENDING_UPDATE_LOG_EN] ?: "",
+            changelogZh = p[KEY_PENDING_UPDATE_LOG_ZH] ?: "",
+        )
+    }
+
+    suspend fun savePendingUpdate(info: AppUpdateInfo) {
+        context.dataStore.edit { p ->
+            p[KEY_PENDING_UPDATE_CODE] = info.versionCode
+            p[KEY_PENDING_UPDATE_NAME] = info.versionName
+            p[KEY_PENDING_UPDATE_URL] = info.downloadUrl
+            p[KEY_PENDING_UPDATE_LOG_EN] = info.changelogEn
+            p[KEY_PENDING_UPDATE_LOG_ZH] = info.changelogZh
+        }
+    }
+
+    suspend fun clearPendingUpdate() {
+        context.dataStore.edit { p ->
+            p.remove(KEY_PENDING_UPDATE_CODE)
+            p.remove(KEY_PENDING_UPDATE_NAME)
+            p.remove(KEY_PENDING_UPDATE_URL)
+            p.remove(KEY_PENDING_UPDATE_LOG_EN)
+            p.remove(KEY_PENDING_UPDATE_LOG_ZH)
         }
     }
 }

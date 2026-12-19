@@ -192,5 +192,11 @@ class TwTimeAndRankingTest {
         """.trimIndent()
         val parsedNullBody = AppUpdater.parseLatestGithubReleaseJson(nullBodyJson)!!
         assertEquals("", parsedNullBody.changelogEn)
+
+        // Once-per-day auto-check throttle
+        val dayMs = AppUpdater.AUTO_CHECK_INTERVAL_MS
+        assertEquals(true, AppUpdater.shouldAutoCheck(0L, 1_000L))
+        assertEquals(false, AppUpdater.shouldAutoCheck(10_000L, 10_000L + dayMs - 1L))
+        assertEquals(true, AppUpdater.shouldAutoCheck(10_000L, 10_000L + dayMs))
     }
 }

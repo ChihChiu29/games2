@@ -52,7 +52,21 @@ enum class InstallLaunchResult {
 object AppUpdater {
 
     const val GITHUB_RELEASES_API = "https://api.github.com/repos/ChihChiu29/games2/releases?per_page=15"
+    const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L // once per day
     private val json = Json { ignoreUnknownKeys = true }
+
+    fun shouldAutoCheck(lastCheckMs: Long, nowMs: Long): Boolean =
+        lastCheckMs <= 0L || (nowMs - lastCheckMs) >= AUTO_CHECK_INTERVAL_MS
+
+    /** Deletes any previously downloaded APK files in cacheDir/updates/. */
+    fun cleanupCachedUpdates(context: Context) {
+        runCatching {
+            val updatesDir = File(context.cacheDir, "updates")
+            if (updatesDir.isDirectory) {
+                updatesDir.listFiles()?.forEach { it.delete() }
+            }
+        }
+    }
 
     /** Compares dot-separated numeric versions (e.g. "3.10" > "3.9", "v3.5" > "3.4"). */
     fun compareVersionNames(a: String, b: String): Int {
@@ -143,6 +157,8 @@ object AppUpdater {
     ): File = withContext(Dispatchers.IO) {
         require(downloadUrl.startsWith("https://")) { "Update URL must use HTTPS" }
 
+        // Remove any previously downloaded APKs right before fetching the new one
+        cleanupCachedUpdates(context)
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         val outFile = File(updatesDir, "stepparty_update.apk")
         val tmpFile = File(updatesDir, "stepparty_update.apk.tmp")

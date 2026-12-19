@@ -7,25 +7,34 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -47,9 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.ui.screens.GachaAndIconsScreen
@@ -57,6 +70,7 @@ import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
 import com.stepparty.app.ui.screens.ProfileScreen
 import com.stepparty.app.ui.screens.SetupScreen
+import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.StepPartyTheme
 import com.stepparty.app.ui.theme.stringsFor
@@ -103,6 +117,19 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
         }
         onDispose {
             vm.stopSensor()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -191,74 +218,140 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                 }
             },
         ) { innerPadding ->
-            Box(modifier = Modifier.padding(innerPadding)) {
-                when (currentTab) {
-                    0 -> PlayScreen(
-                        profile = state.profile,
-                        roomCurrent = state.roomCurrent,
-                        stepSourceStatus = state.stepSourceStatus,
-                        isSyncing = state.isSyncing,
-                        errorMessage = state.errorMessage,
-                        onSync = { vm.syncStepsAndRefreshRoom() },
-                        onRequestHealthConnect = {
-                            healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
-                        },
-                        onToggleLanguage = { vm.toggleLanguage() },
-                    )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                val banner = state.bannerUpdate
+                if (banner != null && !state.bannerDismissed) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(CoralPrimary)
+                            .clickable { vm.openUpdateDialog() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = strings.updateBannerText(banner.versionName),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = strings.updateBannerBtn,
+                                color = CoralPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        IconButton(
+                            onClick = { vm.dismissUpdateBanner() },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = strings.cancelBtn,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
 
-                    1 -> GachaAndIconsScreen(
-                        profile = state.profile,
-                        gachaSeason = state.gachaSeason,
-                        gachaState = state.gachaState,
-                        lastGachaRoll = state.lastGachaRoll,
-                        isDrawingGacha = state.isDrawingGacha,
-                        infoMessage = state.infoMessage,
-                        errorMessage = state.errorMessage,
-                        onDrawGacha = { vm.drawGacha() },
-                        onDismissGachaRoll = { vm.dismissGachaResult() },
-                        onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
-                            vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
-                        },
-                    )
+                Box(modifier = Modifier.weight(1f)) {
+                    when (currentTab) {
+                        0 -> PlayScreen(
+                            profile = state.profile,
+                            roomCurrent = state.roomCurrent,
+                            stepSourceStatus = state.stepSourceStatus,
+                            isSyncing = state.isSyncing,
+                            errorMessage = state.errorMessage,
+                            onSync = { vm.syncStepsAndRefreshRoom() },
+                            onRequestHealthConnect = {
+                                healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
+                            },
+                            onToggleLanguage = { vm.toggleLanguage() },
+                        )
 
-                    2 -> HistoryScreen(
-                        profile = state.profile,
-                        roomHistory = state.roomHistory,
-                        dailyHistory = state.dailyHistory,
-                        selectedDays = state.selectedChartDays,
-                        isLoading = state.isLoading,
-                        errorMessage = state.errorMessage,
-                        onLoadRoomHistory = { vm.loadRoomHistory() },
-                        onSelectChartDays = { days -> vm.loadDailyHistory(days) },
-                    )
+                        1 -> GachaAndIconsScreen(
+                            profile = state.profile,
+                            gachaSeason = state.gachaSeason,
+                            gachaState = state.gachaState,
+                            lastGachaRoll = state.lastGachaRoll,
+                            isDrawingGacha = state.isDrawingGacha,
+                            infoMessage = state.infoMessage,
+                            errorMessage = state.errorMessage,
+                            onDrawGacha = { vm.drawGacha() },
+                            onDismissGachaRoll = { vm.dismissGachaResult() },
+                            onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
+                                vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
+                            },
+                        )
 
-                    3 -> ProfileScreen(
-                        profile = state.profile,
-                        stepSourceStatus = state.stepSourceStatus,
-                        isCheckingUpdate = state.isCheckingUpdate,
-                        isLoading = state.isLoading,
-                        infoMessage = state.infoMessage,
-                        errorMessage = state.errorMessage,
-                        onToggleLanguage = { vm.toggleLanguage() },
-                        onOpenGachaTab = {
-                            currentTab = 1
-                            vm.clearMessages()
-                            vm.loadGachaData()
-                        },
-                        onCheckUpdates = { vm.checkForUpdates(userInitiated = true) },
-                        onSave = { dn, aType, aId, avatarB64, f1, f2, msgs, rId ->
-                            vm.updateProfile(dn, aType, aId, avatarB64, f1, f2, msgs, rId)
-                        },
-                        onRequestHealthConnect = {
-                            healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
-                        },
-                    )
+                        2 -> HistoryScreen(
+                            profile = state.profile,
+                            roomHistory = state.roomHistory,
+                            dailyHistory = state.dailyHistory,
+                            selectedDays = state.selectedChartDays,
+                            isLoading = state.isLoading,
+                            errorMessage = state.errorMessage,
+                            onLoadRoomHistory = { vm.loadRoomHistory() },
+                            onSelectChartDays = { days -> vm.loadDailyHistory(days) },
+                        )
+
+                        3 -> ProfileScreen(
+                            profile = state.profile,
+                            stepSourceStatus = state.stepSourceStatus,
+                            isCheckingUpdate = state.isCheckingUpdate,
+                            isLoading = state.isLoading,
+                            infoMessage = state.infoMessage,
+                            errorMessage = state.errorMessage,
+                            onToggleLanguage = { vm.toggleLanguage() },
+                            onOpenGachaTab = {
+                                currentTab = 1
+                                vm.clearMessages()
+                                vm.loadGachaData()
+                            },
+                            onCheckUpdates = { vm.checkForUpdates(userInitiated = true) },
+                            onSave = { dn, aType, aId, avatarB64, f1, f2, msgs, rId ->
+                                vm.updateProfile(dn, aType, aId, avatarB64, f1, f2, msgs, rId)
+                            },
+                            onRequestHealthConnect = {
+                                healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
+                            },
+                        )
+                    }
                 }
             }
         }
 
-        val pendingUpdate = state.availableUpdate
-        if (pendingUpdate != null) {
+        val pendingUpdate = state.bannerUpdate
+        if (pendingUpdate != null && state.showUpdateDialog) {
             AlertDialog(
                 onDismissRequest = { vm.dismissUpdateDialog() },
                 title = {

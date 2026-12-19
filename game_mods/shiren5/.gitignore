@@ -1,5 +1,6 @@
 *.nds
 *.sav
 *.dsv
+*.zip
 .bin/
 release/*.nds

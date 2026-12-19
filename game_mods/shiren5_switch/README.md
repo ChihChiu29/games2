@@ -27,15 +27,15 @@ Matches the QoL improvements from the [NDS Shiren 5 mod](../shiren5/README.md), 
 
 ## Building
 
-Place `Shiren5Plus_Switch.xci` (Base v1.0.0) and `Shiren5Plus_Update_1.0.4.nsp` (Update v1.0.4) in `game_mods/shiren5_switch/`, then run:
+Place `Shiren5Plus_Switch.xci` (Base v1.0.0), `Shiren5Plus_Update_1.0.4.nsp` (Update v1.0.4), and optionally the portable Eden template `Shiren5E*.zip` in `game_mods/shiren5_switch/`, then run:
 
 ```bash
 cd game_mods/shiren5_switch
 ./build.sh
 ```
 
-Output is written directly to a **single all-in-one SuperXCI** in `release/`:
-- `release/shiren5_switch_v1.0.4_mod<VERSION>.xci` (~548 MB) — Base Game + Patched v1.0.4 Update merged into one standalone `.xci` (standard Gamecard crypto, trimmed of the unused 386 MB Switch OS firmware partition). Just open/load this single file in Eden / Yuzu / Ryujinx / Switch CFW—no separate update install needed!
+Output is written to `release/`:
+- `release/Shiren5E<VERSION>.zip` (~933 MB) — portable Windows Eden bundle (`Shiren5E<VERSION>/eden/` + `Shiren5E<VERSION>/game/shiren5_switch_v1.0.4_mod<VERSION>.xci`, Base Game + Patched v1.0.4 Update merged into one standalone SuperXCI with standard Gamecard crypto, trimmed of the unused 386 MB Switch OS firmware partition). When no `Shiren5E*.zip` template is present, outputs the standalone `release/shiren5_switch_v1.0.4_mod<VERSION>.xci` (~548 MB).
 
 ## Changelog
 

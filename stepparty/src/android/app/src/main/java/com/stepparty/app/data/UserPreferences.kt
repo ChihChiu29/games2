@@ -1,0 +1,127 @@
+package com.stepparty.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "stepparty_prefs")
+
+data class LocalProfile(
+    val userId: String,
+    val displayName: String,
+    val avatarType: String,
+    val avatarId: String,
+    val avatarBase64: String?,
+    val customMessages: List<String>,
+    val roomId: String,
+    val setupComplete: Boolean,
+)
+
+class UserPreferences(private val context: Context) {
+
+    companion object {
+        private val KEY_USER_ID = stringPreferencesKey("user_id")
+        private val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
+        private val KEY_AVATAR_TYPE = stringPreferencesKey("avatar_type")
+        private val KEY_AVATAR_ID = stringPreferencesKey("avatar_id")
+        private val KEY_AVATAR_BASE64 = stringPreferencesKey("avatar_base64")
+        private val KEY_CUSTOM_MESSAGES = stringPreferencesKey("custom_messages")
+        private val KEY_ROOM_ID = stringPreferencesKey("room_id")
+        private val KEY_SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
+
+        // Fallback hardware step sensor state (keyed by Asia/Taipei date)
+        private val KEY_SENSOR_LAST_TOTAL = floatPreferencesKey("sensor_last_total")
+        private val KEY_SENSOR_DATE_TW = stringPreferencesKey("sensor_date_tw")
+        private val KEY_SENSOR_TODAY_STEPS = intPreferencesKey("sensor_today_steps")
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    val profileFlow: Flow<LocalProfile> = context.dataStore.data.map { prefs ->
+        val rawMsgs = prefs[KEY_CUSTOM_MESSAGES]
+        val msgs = if (!rawMsgs.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<String>>(rawMsgs) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val paddedMsgs = List(5) { idx -> msgs.getOrElse(idx) { "" } }
+        LocalProfile(
+            userId = prefs[KEY_USER_ID] ?: "",
+            displayName = prefs[KEY_DISPLAY_NAME] ?: "",
+            avatarType = prefs[KEY_AVATAR_TYPE] ?: "preset",
+            avatarId = prefs[KEY_AVATAR_ID] ?: "shiba",
+            avatarBase64 = prefs[KEY_AVATAR_BASE64],
+            customMessages = paddedMsgs,
+            roomId = prefs[KEY_ROOM_ID] ?: "",
+            setupComplete = prefs[KEY_SETUP_COMPLETE] ?: false,
+        )
+    }
+
+    suspend fun saveProfile(
+        userId: String,
+        displayName: String,
+        avatarType: String,
+        avatarId: String,
+        avatarBase64: String?,
+        customMessages: List<String>,
+        roomId: String,
+        setupComplete: Boolean,
+    ) {
+        val normalizedMsgs = List(5) { idx -> customMessages.getOrElse(idx) { "" }.trim() }
+        context.dataStore.edit { prefs ->
+            prefs[KEY_USER_ID] = userId
+            prefs[KEY_DISPLAY_NAME] = displayName
+            prefs[KEY_AVATAR_TYPE] = avatarType
+            prefs[KEY_AVATAR_ID] = avatarId
+            if (!avatarBase64.isNullOrBlank()) {
+                prefs[KEY_AVATAR_BASE64] = avatarBase64
+            } else {
+                prefs.remove(KEY_AVATAR_BASE64)
+            }
+            prefs[KEY_CUSTOM_MESSAGES] = json.encodeToString(normalizedMsgs)
+            prefs[KEY_ROOM_ID] = roomId
+            prefs[KEY_SETUP_COMPLETE] = setupComplete
+        }
+    }
+
+    suspend fun recordHardwareSensorReading(totalSinceBoot: Float, todayTw: String): Int {
+        var result = 0
+        context.dataStore.edit { prefs ->
+            val prevDate = prefs[KEY_SENSOR_DATE_TW]
+            val prevTotal = prefs[KEY_SENSOR_LAST_TOTAL]
+            var todaySteps = if (prevDate == todayTw) prefs[KEY_SENSOR_TODAY_STEPS] ?: 0 else 0
+
+            if (prevTotal != null && totalSinceBoot >= prevTotal) {
+                val delta = (totalSinceBoot - prevTotal).toInt()
+                if (delta in 0..100_000) {
+                    todaySteps += delta
+                }
+            }
+            prefs[KEY_SENSOR_LAST_TOTAL] = totalSinceBoot
+            prefs[KEY_SENSOR_DATE_TW] = todayTw
+            prefs[KEY_SENSOR_TODAY_STEPS] = todaySteps
+            result = todaySteps
+        }
+        return result
+    }
+
+    suspend fun getHardwareSensorTodayOrNull(todayTw: String): Int? {
+        val prefs = context.dataStore.data.first()
+        return if (prefs[KEY_SENSOR_DATE_TW] == todayTw) {
+            prefs[KEY_SENSOR_TODAY_STEPS]
+        } else {
+            null
+        }
+    }
+}

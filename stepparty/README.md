@@ -1,0 +1,38 @@
+# StepParty
+
+Weekly group walking progress tracker for Android powered by **Firebase (Spark Free Tier: Cloud Firestore + Anonymous Auth)** — zero server to host, works anywhere over the internet, with cute LINE/WeChat/Messenger sticker-style animated runners, cycling rank & custom speech bubbles, Sunday 00:00 Taiwan time (`Asia/Taipei`, UTC+8) weekly reset, and 2-year daily step history.
+
+## Features
+- **Free Cloud Sync (Firebase Spark Tier):** Uses **Firebase Anonymous Auth** (no login screen!) + **Cloud Firestore** (real-time room updates, zero cold starts, no credit card needed).
+- **Cute animated sticker icons + 1:1 custom photo cropper:** 8 bundled 2-frame kawaii animal runners (`shiba`, `cat`, `bunny`, `panda`, `duck`, `frog`, `bear`, `penguin`) plus in-app 1:1 square cropper (with EXIF orientation support) stored as a compact `160×160` WebP Base64 sticker with animated running legs.
+- **Room Play Mode (Real-Time):** Displays all room members sorted alphabetically, with competition rank badges (`#1`, `#2`, ...), proportional race tracks, running animations, and cycling speech bubbles (rank-based lines + up to 5 custom messages per player).
+- **Sunday 00:00 TW Reset:** Buckets daily step records by `Asia/Taipei` (`Sunday 00:00` – `Saturday 23:59:59`). Stale members from previous weeks automatically display `0` steps at Sunday 00:00 TW.
+- **Step Sources:** Android Health Connect primary, with `Sensor.TYPE_STEP_COUNTER` hardware fallback and hourly `WorkManager` background sync.
+- **Histories:** Past weeks' room rankings & weekly totals, plus a **self-only** interactive daily step chart covering up to 2 years (730 days), enforced by Firestore Security Rules.
+
+## One-Time Firebase Setup (Free Spark Plan, ~2 Minutes)
+1. Go to [Firebase Console](https://console.firebase.google.com/) and create a new project (Spark free tier — no credit card required).
+2. Enable **Authentication → Sign-in method → Anonymous**.
+3. Enable **Firestore Database → Create database** (Production mode), then paste the contents of `firebase/firestore.rules` into **Firestore → Rules** and click **Publish**.
+4. In **Project Settings → Your apps → Add Android app**, register package name **`com.stepparty.app`**, download **`google-services.json`**, and place it at:
+   ```
+   stepparty/src/android/app/google-services.json
+   ```
+5. Build the APK:
+   ```bash
+   cd stepparty
+   ./build.sh
+   # Output: stepparty/release/stepparty_v2.2.apk
+   ```
+*(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
+
+## Changelog
+- **v2.2:** Bundled live Firebase configuration (`stepparty-30207` via `google-services.json`, gitignored) into the release APK.
+- **v2.1:** Fixed DataStore/ViewModel race condition on onboarding and room switching, ordered Firestore `weekEntries` query descending with retention bounds so newest weeks are never truncated, enforced `userId == request.auth.uid` on room member writes (and always use `doc.id` in `parseMember`), and disabled cleartext HTTP traffic.
+- **v2.0:** Migrated from local FastAPI server to **Firebase (Cloud Firestore + Anonymous Auth)** on the free Spark tier:
+  - Real-time Play Mode room sync via Firestore snapshot listeners.
+  - Self-only 2-year (730-day) daily step history stored in per-year Firestore docs (`users/{uid}/stepYears/{year}`, max 3 reads for 2 years) with monotonic `MAX` merging.
+  - Compact `160×160` WebP Base64 custom 1:1 avatars (no Firebase Storage / Blaze plan required).
+  - Removed Server URL UI; added `firebase/firestore.rules` and JVM unit tests (`TwTimeAndRankingTest`).
+- **v1.1:** Low-memory OOM-safe Gradle settings, monotonic step sync, white-gap sticker re-slicing, EXIF cropper rotation, URL encoding, and UI polish.
+- **v1.0:** Initial release with local FastAPI + SQLite server and Jetpack Compose Android app.

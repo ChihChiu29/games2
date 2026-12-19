@@ -1,0 +1,188 @@
+package com.stepparty.app.ui.components
+
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.ui.theme.EspressoText
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Renders a cute animated running character:
+ * - For bundled LINE-sticker presets: alternates between 2 running frames with bounce & dust puffs.
+ * - For custom 1:1 user photos: circular sticker badge with animated running legs, bounce, tilt & dust puffs.
+ */
+@Composable
+fun RunningSticker(
+    avatarType: String,
+    avatarId: String,
+    avatarBase64: String?,
+    size: Dp = 60.dp,
+    animate: Boolean = true,
+    phaseOffsetMs: Int = 0,
+    modifier: Modifier = Modifier,
+) {
+    var frame by remember { mutableIntStateOf(0) }
+    LaunchedEffect(animate, phaseOffsetMs) {
+        if (!animate) {
+            frame = 0
+            return@LaunchedEffect
+        }
+        if (phaseOffsetMs > 0) delay((phaseOffsetMs % 280).toLong())
+        while (true) {
+            delay(260L)
+            frame = 1 - frame
+        }
+    }
+
+    val transition = rememberInfiniteTransition(label = "run_cycle")
+    val cycle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "cycle",
+    )
+
+    val phase = ((cycle + (phaseOffsetMs % 520) / 520f) % 1f) * 2f * PI.toFloat()
+    val bouncePx = if (animate) -abs(sin(phase)) * 6f else 0f
+    val tiltDeg = if (animate) sin(phase) * 4.5f else 0f
+    val dustAlpha = if (animate) (1f - ((cycle + 0.3f) % 1f)) * 0.65f else 0f
+    val dustShift = if (animate) ((cycle + 0.3f) % 1f) * 14f else 0f
+
+    Box(
+        modifier = modifier.size(width = size + 12.dp, height = size + 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Cute little dust puffs behind feet while running
+        if (animate) {
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .size(20.dp)
+                    .offset(x = (-2).dp, y = (-2).dp)
+            ) {
+                drawCircle(
+                    color = Color(0xFFD8C7B8).copy(alpha = dustAlpha),
+                    radius = 4.5f,
+                    center = Offset(this.size.width - dustShift, this.size.height * 0.72f),
+                )
+                drawCircle(
+                    color = Color(0xFFE6D8CB).copy(alpha = dustAlpha * 0.75f),
+                    radius = 3.2f,
+                    center = Offset(this.size.width - dustShift * 1.4f - 5f, this.size.height * 0.55f),
+                )
+            }
+        }
+
+        val customBitmap = remember(avatarType, avatarBase64) {
+            if (avatarType == "custom" && !avatarBase64.isNullOrBlank()) {
+                runCatching {
+                    val bytes = Base64.decode(avatarBase64, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }.getOrNull()
+            } else {
+                null
+            }
+        }
+
+        if (customBitmap != null) {
+            // Custom 1:1 cropped photo with bouncy sticker frame & cute animated running legs
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        translationY = bouncePx
+                        rotationZ = tiltDeg
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                if (animate) {
+                    val legSwing = sin(phase) * 9f
+                    Canvas(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .size(width = size * 0.6f, height = 14.dp)
+                    ) {
+                        val cx = this.size.width / 2f
+                        drawLine(
+                            color = EspressoText,
+                            start = Offset(cx - 6f, 0f),
+                            end = Offset(cx - 6f + legSwing, this.size.height - 2f),
+                            strokeWidth = 5f,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = EspressoText,
+                            start = Offset(cx + 6f, 0f),
+                            end = Offset(cx + 6f - legSwing, this.size.height - 2f),
+                            strokeWidth = 5f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+                Image(
+                    bitmap = customBitmap,
+                    contentDescription = "Custom Avatar",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(size - 8.dp)
+                        .shadow(3.dp, CircleShape)
+                        .clip(CircleShape)
+                        .border(2.5.dp, Color.White, CircleShape)
+                        .border(1.dp, EspressoText.copy(alpha = 0.25f), CircleShape),
+                )
+            }
+        } else {
+            val preset = PresetAvatars.byId(avatarId)
+            val drawableRes = if (frame == 0) preset.frame1 else preset.frame2
+            Image(
+                painter = painterResource(id = drawableRes),
+                contentDescription = preset.label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        translationY = bouncePx
+                        rotationZ = tiltDeg * 0.7f
+                    },
+            )
+        }
+    }
+}

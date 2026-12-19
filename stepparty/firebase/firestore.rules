@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // User profile & 2-year daily step history: STRICTLY SELF-ONLY
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /stepYears/{year} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Room members (live Play Mode): anyone signed in (anonymously) can read a room's members;
+    // each user can only create/update/delete their own member document.
+    match /rooms/{roomId}/members/{userId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Past & current weekly room totals for Room Weekly History:
+    // Document ID format: "{weekStart}_{userId}" (e.g. "2026-12-13_abc123")
+    match /rooms/{roomId}/weekEntries/{entryId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && entryId == (request.resource.data.weekStart + '_' + request.auth.uid);
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+  }
+}

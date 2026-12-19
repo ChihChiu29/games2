@@ -30,14 +30,14 @@ Patches for the Chinese fan-translated Nintendo DS ROM of *Shiren the Wanderer 5
 
 ## Building
 
-Place the source fan-translated ROM at `game_mods/shiren5/shiren5.nds`, then run:
+Place the source fan-translated ROM at `game_mods/shiren5/shiren5.nds` (and optionally the portable melonDS template `Shiren5p*.zip`), then run:
 
 ```bash
 cd game_mods/shiren5
 ./build.sh
 ```
 
-Output is written to `release/shiren5_mod<VERSION>.nds`. Custom options are also supported:
+Output is written to `release/Shiren5p<VERSION>.zip` (portable Windows melonDS bundle containing `Shiren5p<VERSION>/emu/melonDS.exe` and `Shiren5p<VERSION>/roms/shiren5_mod<VERSION>.nds`), or `release/shiren5_mod<VERSION>.nds` if no template zip is present. Custom options are also supported:
 
 ```bash
 # Example: 2x backpack (48 slots), 3x gold, keep night mode

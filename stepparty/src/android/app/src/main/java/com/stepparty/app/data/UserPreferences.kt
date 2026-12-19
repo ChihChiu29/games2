@@ -29,6 +29,7 @@ data class LocalProfile(
     val roomId: String,
     val setupComplete: Boolean,
     val languageCode: String = "",
+    val bgmEnabled: Boolean = true,
 )
 
 class UserPreferences(private val context: Context) {
@@ -45,6 +46,7 @@ class UserPreferences(private val context: Context) {
         private val KEY_ROOM_ID = stringPreferencesKey("room_id")
         private val KEY_SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
         private val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
+        private val KEY_BGM_ENABLED = booleanPreferencesKey("bgm_enabled")
 
         // Fallback hardware step sensor state (keyed by Asia/Taipei date)
         private val KEY_SENSOR_LAST_TOTAL = floatPreferencesKey("sensor_last_total")
@@ -82,12 +84,19 @@ class UserPreferences(private val context: Context) {
             roomId = prefs[KEY_ROOM_ID] ?: "",
             setupComplete = prefs[KEY_SETUP_COMPLETE] ?: false,
             languageCode = prefs[KEY_LANGUAGE_CODE] ?: "",
+            bgmEnabled = prefs[KEY_BGM_ENABLED] ?: true,
         )
     }
 
     suspend fun saveLanguageCode(code: String) {
         context.dataStore.edit { prefs ->
             prefs[KEY_LANGUAGE_CODE] = code
+        }
+    }
+
+    suspend fun saveBgmEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_BGM_ENABLED] = enabled
         }
     }
 

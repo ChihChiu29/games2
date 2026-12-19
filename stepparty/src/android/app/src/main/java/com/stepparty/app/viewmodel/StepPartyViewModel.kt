@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.stepparty.app.BuildConfig
+import com.stepparty.app.audio.BgmPlayer
 import com.stepparty.app.data.AppUpdateInfo
 import com.stepparty.app.data.AppUpdater
 import com.stepparty.app.data.BundledSkins
@@ -37,6 +38,7 @@ data class StepPartyUiState(
     val initialized: Boolean = false,
     val firebaseConfigured: Boolean = true,
     val language: AppLanguage = AppLanguage.fromDeviceLocale(),
+    val bgmEnabled: Boolean = true,
     val profile: LocalProfile = LocalProfile(
         userId = "",
         displayName = "",
@@ -72,6 +74,7 @@ data class StepPartyUiState(
 class StepPartyViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = UserPreferences(application)
     private val repo = FirebaseRepository(application)
+    private val bgmPlayer = BgmPlayer(application)
     val stepManager = StepManager(application, prefs)
 
     private val _uiState = MutableStateFlow(
@@ -87,7 +90,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             prefs.profileFlow.collect { profile ->
                 val wasInit = _uiState.value.initialized
                 val resolvedLang = AppLanguage.resolve(profile.languageCode)
-                _uiState.update { it.copy(initialized = true, profile = profile, language = resolvedLang) }
+                bgmPlayer.setEnabled(profile.bgmEnabled)
+                _uiState.update {
+                    it.copy(
+                        initialized = true,
+                        profile = profile,
+                        language = resolvedLang,
+                        bgmEnabled = profile.bgmEnabled,
+                    )
+                }
                 if (profile.setupComplete && profile.roomId.isNotBlank()) {
                     if (observedRoomId != profile.roomId) {
                         startObservingRoom(profile.roomId)
@@ -119,6 +130,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(language = next) }
         viewModelScope.launch {
             prefs.saveLanguageCode(next.code)
+        }
+    }
+
+    fun toggleBgm() {
+        val next = !_uiState.value.bgmEnabled
+        _uiState.update { it.copy(bgmEnabled = next) }
+        bgmPlayer.setEnabled(next)
+        viewModelScope.launch {
+            prefs.saveBgmEnabled(next)
         }
     }
 
@@ -357,8 +377,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** Called on Activity ON_RESUME: runs at most once every 24 hours. */
+    /** Called on Activity ON_RESUME: resumes BGM and runs at most one update check every 24 hours. */
     fun onAppResumed() {
+        bgmPlayer.onForeground()
         viewModelScope.launch {
             restoreCachedUpdateReminder()
             val lastCheck = prefs.getLastUpdateCheckMs()
@@ -366,6 +387,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 checkForUpdates(userInitiated = false)
             }
         }
+    }
+
+    fun onAppPaused() {
+        bgmPlayer.onBackground()
     }
 
     fun openUpdateDialog() {
@@ -654,6 +679,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     override fun onCleared() {
         roomObserveJob?.cancel()
         stopSensor()
+        bgmPlayer.release()
         super.onCleared()
     }
 }

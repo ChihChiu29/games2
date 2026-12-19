@@ -37,6 +37,16 @@ SRC_SHEETS = [
         RAW_DIR / "santa_set2.jpg",
         ["santa_duck", "santa_frog", "santa_bear", "santa_penguin"],
     ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/chiikawa_set1_1797670153869.jpg"),
+        RAW_DIR / "chiikawa_set1.jpg",
+        ["chii_mochi", "chii_bluecat", "chii_usagi", "chii_momonga"],
+    ),
+    (
+        Path("/home/chih/.gemini/antigravity-cli/brain/27410fb3-9d19-4a5e-88fd-1bc4bf18da62/chiikawa_set2_1797670254271.jpg"),
+        RAW_DIR / "chiikawa_set2.jpg",
+        ["chii_otter", "chii_chestnut", "chii_shisa", "chii_pajama"],
+    ),
 ]
 
 
@@ -160,19 +170,32 @@ def main() -> None:
         if src.exists() and not raw_dst.exists():
             shutil.copy2(src, raw_dst)
         sheet = Image.open(raw_dst).convert("RGB")
-        row_cuts, col_cuts = find_splits(sheet, n_rows=4, n_cols=2)
-        print(f"{raw_dst.name}: row_cuts={row_cuts}, col_cuts={col_cuts}")
-
-        for row_idx, name in enumerate(names):
-            for col_idx in range(2):
-                x0, x1 = col_cuts[col_idx], col_cuts[col_idx + 1]
-                y0, y1 = row_cuts[row_idx], row_cuts[row_idx + 1]
-                cell = sheet.crop((x0, y0, x1, y1))
-                trans = remove_white_bg_floodfill(cell)
-                out_img = trim_and_center(trans, target_size=256, pad=14)
-                out_path = OUT_DIR / f"ic_char_{name}_{col_idx + 1}.png"
-                out_img.save(out_path, format="PNG", optimize=True)
-                print(f"Saved {out_path.name} ({out_img.size})")
+        if sheet.width > sheet.height:
+            row_cuts, col_cuts = find_splits(sheet, n_rows=2, n_cols=4)
+            print(f"{raw_dst.name} (2x4 landscape): row_cuts={row_cuts}, col_cuts={col_cuts}")
+            for col_idx, name in enumerate(names):
+                for row_idx in range(2):
+                    x0, x1 = col_cuts[col_idx], col_cuts[col_idx + 1]
+                    y0, y1 = row_cuts[row_idx], row_cuts[row_idx + 1]
+                    cell = sheet.crop((x0, y0, x1, y1))
+                    trans = remove_white_bg_floodfill(cell)
+                    out_img = trim_and_center(trans, target_size=256, pad=14)
+                    out_path = OUT_DIR / f"ic_char_{name}_{row_idx + 1}.png"
+                    out_img.save(out_path, format="PNG", optimize=True)
+                    print(f"Saved {out_path.name} ({out_img.size})")
+        else:
+            row_cuts, col_cuts = find_splits(sheet, n_rows=4, n_cols=2)
+            print(f"{raw_dst.name} (4x2 portrait): row_cuts={row_cuts}, col_cuts={col_cuts}")
+            for row_idx, name in enumerate(names):
+                for col_idx in range(2):
+                    x0, x1 = col_cuts[col_idx], col_cuts[col_idx + 1]
+                    y0, y1 = row_cuts[row_idx], row_cuts[row_idx + 1]
+                    cell = sheet.crop((x0, y0, x1, y1))
+                    trans = remove_white_bg_floodfill(cell)
+                    out_img = trim_and_center(trans, target_size=256, pad=14)
+                    out_path = OUT_DIR / f"ic_char_{name}_{col_idx + 1}.png"
+                    out_img.save(out_path, format="PNG", optimize=True)
+                    print(f"Saved {out_path.name} ({out_img.size})")
 
 
 if __name__ == "__main__":

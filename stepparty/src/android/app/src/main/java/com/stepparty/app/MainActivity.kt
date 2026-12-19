@@ -123,8 +123,10 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                vm.onAppResumed()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> vm.onAppResumed()
+                Lifecycle.Event.ON_PAUSE -> vm.onAppPaused()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -296,6 +298,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                                 healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS)
                             },
                             onToggleLanguage = { vm.toggleLanguage() },
+                            bgmEnabled = state.bgmEnabled,
+                            onToggleBgm = { vm.toggleBgm() },
                         )
 
                         1 -> GachaAndIconsScreen(

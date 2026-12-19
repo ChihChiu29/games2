@@ -505,6 +505,7 @@ class FirebaseRepository(private val context: Context) {
         val peakStored = (gachaSnap?.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
         val effectiveLifetime = maxOf(lifetimeSteps, peakStored)
         val spentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+        val bonusTickets = (gachaSnap?.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
         val starDust = (gachaSnap?.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
         val unlockedIds = (gachaSnap?.get("unlockedSkinIds") as? List<*>)
             ?.mapNotNull { it as? String }
@@ -533,6 +534,7 @@ class FirebaseRepository(private val context: Context) {
         return GachaUserState(
             lifetimeSteps = effectiveLifetime,
             spentTickets = spentTickets,
+            bonusTickets = bonusTickets,
             starDust = starDust,
             unlockedSkinIds = unlockedIds,
             unlockedSkinsMeta = metaMap,
@@ -557,6 +559,7 @@ class FirebaseRepository(private val context: Context) {
         val doc = mapOf(
             "peakLifetimeSteps" to state.lifetimeSteps,
             "spentTickets" to state.spentTickets,
+            "bonusTickets" to state.bonusTickets,
             "starDust" to state.starDust,
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
             "unlockedSkinsMeta" to metaSerialized,

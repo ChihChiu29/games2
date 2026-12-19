@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -76,6 +78,8 @@ fun PlayScreen(
     onSync: () -> Unit,
     onRequestHealthConnect: () -> Unit,
     onToggleLanguage: () -> Unit,
+    bgmEnabled: Boolean = true,
+    onToggleBgm: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
@@ -159,6 +163,18 @@ fun PlayScreen(
                     }
 
                     Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = onToggleBgm,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (bgmEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = if (bgmEnabled) "Mute Music" else "Play Music",
+                            tint = if (bgmEnabled) CoralPrimary else MutedBrown,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
                     LanguageToggleChip(onToggle = onToggleLanguage)
                     Spacer(Modifier.width(2.dp))
                     IconButton(

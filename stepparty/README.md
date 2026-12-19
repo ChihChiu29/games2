@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.12.apk
+   # Output: stepparty/release/stepparty_v3.14.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.14:** Fixed cold-launch BGM race condition in `BgmPlayer` (waits for persisted `bgmEnabled` preference before starting playback so muted users never hear an audio blip) and hardened `AssetFileDescriptor` cleanup with `.use`.
+- **v3.13:** Added 8 new Chiikawa-style squishy pastel animated critters (`Mochi Puff`, `Sky-Ear Kitty`, `Butter Bunny`, `Fluffy Glider`, `Cape Otter`, `Chestnut Bun`, `Fluffy Lion`, `Mint Pajama`) to the `2026-12` season (16 total skins with balanced drop weights), added `bonusTickets` support for gift pulls, and added cozy looping MIDI walking background music (`res/raw/bgm_walk.mid`) with a persistent 1-tap mute/unmute toggle on the Party header.
 - **v3.12:** Moved cached APK verification (`findCachedApkForUpdate`) and cache cleanup (`cleanupCachedUpdates`) off the main thread onto `Dispatchers.IO`, and hardened cached APK version validation against blank/unparseable `versionName`.
 - **v3.11:** Reuses an already-downloaded versioned APK (`cacheDir/updates/stepparty_vX.Y.apk`, verified via `PackageManager.getPackageArchiveInfo`) instead of re-downloading from GitHub when retrying install after granting "Allow from this source" (and preserves it across the permission-toggle process restart, cleaning up once upgraded).
 - **v3.10:** Added once-per-day `ON_RESUME` update check with persisted local update reminder state, a slim top update banner across all 4 tabs (auto-clears after upgrading), and automatic cleanup of previous cached APKs both on startup and right before downloading a new update.

@@ -1,8 +1,8 @@
 {
   "seasonId": "2026-12",
   "themeIcon": "🎅",
-  "titleEn": "Santa Party",
-  "titleZh": "聖誕老人派對",
+  "titleEn": "Santa & Fluffy Party",
+  "titleZh": "聖誕×軟萌派對",
   "stepsPerDraw": 20000,
   "pityThreshold": 3,
   "skins": [
@@ -11,7 +11,7 @@
       "nameEn": "Santa Shiba",
       "nameZh": "聖誕柴犬",
       "rarity": "common",
-      "weight": 22,
+      "weight": 8,
       "bundledDrawableKey": "santa_shiba"
     },
     {
@@ -19,7 +19,7 @@
       "nameEn": "Reindeer Bunny",
       "nameZh": "馴鹿兔兔",
       "rarity": "common",
-      "weight": 22,
+      "weight": 8,
       "bundledDrawableKey": "santa_bunny"
     },
     {
@@ -27,7 +27,7 @@
       "nameEn": "Elf Calico",
       "nameZh": "精靈三花貓",
       "rarity": "common",
-      "weight": 20,
+      "weight": 8,
       "bundledDrawableKey": "santa_cat"
     },
     {
@@ -35,7 +35,7 @@
       "nameEn": "Snow Panda",
       "nameZh": "雪人熊貓",
       "rarity": "rare",
-      "weight": 12,
+      "weight": 6,
       "bundledDrawableKey": "santa_panda"
     },
     {
@@ -43,7 +43,7 @@
       "nameEn": "Gift Duckling",
       "nameZh": "禮物小鴨",
       "rarity": "rare",
-      "weight": 10,
+      "weight": 6,
       "bundledDrawableKey": "santa_duck"
     },
     {
@@ -51,7 +51,7 @@
       "nameEn": "Xmas Tree Frog",
       "nameZh": "聖誕樹青蛙",
       "rarity": "rare",
-      "weight": 7,
+      "weight": 6,
       "bundledDrawableKey": "santa_frog"
     },
     {
@@ -59,7 +59,7 @@
       "nameEn": "Candy Cane Bear",
       "nameZh": "枴杖糖熊熊",
       "rarity": "epic",
-      "weight": 5,
+      "weight": 4,
       "bundledDrawableKey": "santa_bear"
     },
     {
@@ -67,8 +67,72 @@
       "nameEn": "Santa Penguin",
       "nameZh": "聖誕老人企鵝",
       "rarity": "legend",
-      "weight": 2,
+      "weight": 3,
       "bundledDrawableKey": "santa_penguin"
+    },
+    {
+      "id": "chii_mochi",
+      "nameEn": "Mochi Puff",
+      "nameZh": "麻糬小可愛",
+      "rarity": "common",
+      "weight": 8,
+      "bundledDrawableKey": "chii_mochi"
+    },
+    {
+      "id": "chii_bluecat",
+      "nameEn": "Sky-Ear Kitty",
+      "nameZh": "藍耳小貓",
+      "rarity": "common",
+      "weight": 8,
+      "bundledDrawableKey": "chii_bluecat"
+    },
+    {
+      "id": "chii_usagi",
+      "nameEn": "Butter Bunny",
+      "nameZh": "奶油活力兔",
+      "rarity": "common",
+      "weight": 8,
+      "bundledDrawableKey": "chii_usagi"
+    },
+    {
+      "id": "chii_momonga",
+      "nameEn": "Fluffy Glider",
+      "nameZh": "蓬鬆小飛鼠",
+      "rarity": "rare",
+      "weight": 6,
+      "bundledDrawableKey": "chii_momonga"
+    },
+    {
+      "id": "chii_otter",
+      "nameEn": "Cape Otter",
+      "nameZh": "披風小海獺",
+      "rarity": "rare",
+      "weight": 6,
+      "bundledDrawableKey": "chii_otter"
+    },
+    {
+      "id": "chii_chestnut",
+      "nameEn": "Chestnut Bun",
+      "nameZh": "栗子饅頭",
+      "rarity": "rare",
+      "weight": 6,
+      "bundledDrawableKey": "chii_chestnut"
+    },
+    {
+      "id": "chii_shisa",
+      "nameEn": "Fluffy Lion",
+      "nameZh": "小獅薩",
+      "rarity": "epic",
+      "weight": 4,
+      "bundledDrawableKey": "chii_shisa"
+    },
+    {
+      "id": "chii_pajama",
+      "nameEn": "Mint Pajama",
+      "nameZh": "薄荷睡衣寶",
+      "rarity": "legend",
+      "weight": 3,
+      "bundledDrawableKey": "chii_pajama"
     }
   ]
 }

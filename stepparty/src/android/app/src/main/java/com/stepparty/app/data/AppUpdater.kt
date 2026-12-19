@@ -9,20 +9,32 @@ import androidx.core.content.FileProvider
 import com.stepparty.app.ui.theme.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 data class AppUpdateInfo(
-    val versionCode: Int,
+    val versionCode: Int = 0,
     val versionName: String,
     val downloadUrl: String,
     val changelogEn: String = "",
     val changelogZh: String = "",
 ) {
-    fun isNewerThan(currentVersionCode: Int): Boolean =
-        versionCode > currentVersionCode && downloadUrl.startsWith("https://")
+    fun isNewerThan(currentVersionCode: Int, currentVersionName: String = ""): Boolean {
+        if (!downloadUrl.startsWith("https://")) return false
+        if (versionCode > 0 && currentVersionCode > 0) {
+            return versionCode > currentVersionCode
+        }
+        return AppUpdater.compareVersionNames(versionName, currentVersionName) > 0
+    }
 
     fun localizedChangelog(language: AppLanguage): String =
         if (language == AppLanguage.ZH) {
@@ -38,6 +50,91 @@ enum class InstallLaunchResult {
 }
 
 object AppUpdater {
+
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/ChihChiu29/games2/releases?per_page=15"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Compares dot-separated numeric versions (e.g. "3.10" > "3.9", "v3.5" > "3.4"). */
+    fun compareVersionNames(a: String, b: String): Int {
+        val pa = parseVersionParts(a)
+        val pb = parseVersionParts(b)
+        if (pa.isEmpty() || pb.isEmpty()) return 0
+        val len = maxOf(pa.size, pb.size)
+        for (i in 0 until len) {
+            val va = pa.getOrElse(i) { 0 }
+            val vb = pb.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
+    }
+
+    private fun parseVersionParts(raw: String): List<Int> {
+        val match = Regex("""(\d+(?:\.\d+)*)""").find(raw) ?: return emptyList()
+        return match.groupValues[1].split(".").mapNotNull { it.toIntOrNull() }
+    }
+
+    /** Parses GitHub Releases JSON and returns the newest non-draft StepParty APK release. */
+    fun parseLatestGithubReleaseJson(jsonBody: String): AppUpdateInfo? {
+        val arr = json.parseToJsonElement(jsonBody).jsonArray
+        var best: AppUpdateInfo? = null
+        for (elem in arr) {
+            val obj = elem.jsonObject
+            if (obj["draft"]?.jsonPrimitive?.booleanOrNull == true) continue
+            if (obj["prerelease"]?.jsonPrimitive?.booleanOrNull == true) continue
+
+            val tag = obj["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val body = obj["body"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+            val assets = obj["assets"] as? JsonArray ?: continue
+
+            val apkAsset = assets.firstOrNull { a ->
+                val name = a.jsonObject["name"]?.jsonPrimitive?.contentOrNull.orEmpty().lowercase()
+                name.endsWith(".apk") && (name.contains("stepparty") || tag.lowercase().startsWith("stepparty"))
+            }?.jsonObject ?: continue
+
+            val url = apkAsset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (!url.startsWith("https://")) continue
+
+            val assetName = apkAsset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val versionName = extractVersionName(tag) ?: extractVersionName(assetName) ?: continue
+            val candidate = AppUpdateInfo(
+                versionCode = 0,
+                versionName = versionName,
+                downloadUrl = url,
+                changelogEn = body,
+                changelogZh = body,
+            )
+            if (best == null || compareVersionNames(candidate.versionName, best.versionName) > 0) {
+                best = candidate
+            }
+        }
+        return best
+    }
+
+    private fun extractVersionName(text: String): String? {
+        val m = Regex("""v?(\d+(?:\.\d+)+)""", RegexOption.IGNORE_CASE).find(text)
+        return m?.groupValues?.get(1)
+    }
+
+    /** Fetches the latest StepParty APK release directly from GitHub Releases API. */
+    suspend fun fetchLatestGithubRelease(): AppUpdateInfo? = withContext(Dispatchers.IO) {
+        val conn = (URL(GITHUB_RELEASES_API).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "StepParty-Android")
+        }
+        try {
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                error("GitHub API HTTP $code")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            parseLatestGithubReleaseJson(body)
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     suspend fun downloadApk(
         context: Context,

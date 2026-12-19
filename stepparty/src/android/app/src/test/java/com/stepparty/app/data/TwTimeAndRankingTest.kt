@@ -145,4 +145,52 @@ class TwTimeAndRankingTest {
         val insecure = valid.copy(downloadUrl = "http://example.com/app.apk")
         assertEquals(false, insecure.isNewerThan(1))
     }
+
+    @Test
+    fun githubReleasesParsingAndSemverComparison() {
+        assertEquals(true, AppUpdater.compareVersionNames("3.10", "3.9") > 0)
+        assertEquals(true, AppUpdater.compareVersionNames("4.0", "3.99") > 0)
+        assertEquals(0, AppUpdater.compareVersionNames("v3.4", "3.4"))
+
+        val sampleJson = """
+            [
+              {
+                "tag_name": "stepparty-v3.6",
+                "draft": true,
+                "prerelease": false,
+                "body": "Draft release",
+                "assets": [{"name": "stepparty_v3.6.apk", "browser_download_url": "https://github.com/x/stepparty_v3.6.apk"}]
+              },
+              {
+                "tag_name": "other-mod-v9.9",
+                "draft": false,
+                "prerelease": false,
+                "body": "Not stepparty",
+                "assets": [{"name": "other.apk", "browser_download_url": "https://github.com/x/other.apk"}]
+              },
+              {
+                "tag_name": "stepparty-v3.5",
+                "draft": false,
+                "prerelease": false,
+                "body": "New lunar skin!",
+                "assets": [{"name": "stepparty_v3.5.apk", "browser_download_url": "https://github.com/ChihChiu29/games2/releases/download/stepparty-v3.5/stepparty_v3.5.apk"}]
+              }
+            ]
+        """.trimIndent()
+
+        val parsed = AppUpdater.parseLatestGithubReleaseJson(sampleJson)!!
+        assertEquals("3.5", parsed.versionName)
+        assertEquals("New lunar skin!", parsed.changelogEn)
+        assertEquals(true, parsed.isNewerThan(13, "3.4"))
+        assertEquals(false, parsed.isNewerThan(14, "3.5"))
+
+        // Empty array and null body should be handled cleanly without literal "null"
+        assertEquals(null, AppUpdater.parseLatestGithubReleaseJson("[]"))
+        val nullBodyJson = """
+            [{"tag_name":"stepparty-v3.6","draft":false,"prerelease":false,"body":null,
+              "assets":[{"name":"stepparty_v3.6.apk","browser_download_url":"https://github.com/x/stepparty_v3.6.apk"}]}]
+        """.trimIndent()
+        val parsedNullBody = AppUpdater.parseLatestGithubReleaseJson(nullBodyJson)!!
+        assertEquals("", parsedNullBody.changelogEn)
+    }
 }

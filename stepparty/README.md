@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.3.apk
+   # Output: stepparty/release/stepparty_v3.5.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.5:** Fixed null `"body"` JSON handling (`contentOrNull`) and removed redundant second GitHub Releases API request in `checkForUpdates`.
+- **v3.4:** Auto-updater now checks **GitHub Releases directly** (`ChihChiu29/games2` `stepparty-v*` releases) on launch and in Settings—no manual Firestore script needed when publishing new APKs (keeps Firestore `appConfig/android` as optional override).
 - **v3.3:** Hardened `AppUpdater` redirect handling (`instanceFollowRedirects = false`, relative HTTPS redirect resolution, leak-safe disconnect) and surfaced real network/Firestore errors on manual "Check for Updates".
 - **v3.2:** Added **In-App Auto-Updater** (`AppUpdater.kt` + `FileProvider` + Firestore `appConfig/android`): automatically checks for newer versions on launch (and via Settings → Check for Updates), shows localized changelog, downloads the GitHub Release APK over HTTPS with a live progress bar, and launches Android's in-place installer. Added `tools/publish_app_update.py`.
 - **v3.1:** Fixed locale-safe ASCII formatting (`Locale.US`) for Firestore `gachaSeasons/{yyyy-MM}` document lookups.

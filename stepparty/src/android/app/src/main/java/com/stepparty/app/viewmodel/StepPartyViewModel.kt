@@ -336,7 +336,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun checkForUpdates(userInitiated: Boolean) {
-        if (_uiState.value.isCheckingUpdate || !repo.isConfigured()) return
+        if (_uiState.value.isCheckingUpdate) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -345,32 +345,47 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     errorMessage = if (userInitiated) null else it.errorMessage,
                 )
             }
-            runCatching { repo.getLatestAppUpdate() }
-                .onSuccess { remote ->
-                    if (remote != null && remote.isNewerThan(BuildConfig.VERSION_CODE)) {
-                        _uiState.update {
-                            it.copy(
-                                isCheckingUpdate = false,
-                                availableUpdate = remote,
-                            )
-                        }
+            runCatching {
+                // Primary: check GitHub Releases directly (zero manual script needed!)
+                val ghResult = runCatching { AppUpdater.fetchLatestGithubRelease() }
+                val gh = ghResult.getOrNull()
+                if (gh != null && gh.isNewerThan(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
+                    gh
+                } else {
+                    // Fallback: Firestore appConfig/android override if present
+                    val fs = if (repo.isConfigured()) runCatching { repo.getLatestAppUpdate() }.getOrNull() else null
+                    if (fs != null && fs.isNewerThan(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
+                        fs
+                    } else if (ghResult.isFailure && fs == null) {
+                        throw ghResult.exceptionOrNull()!!
                     } else {
-                        _uiState.update {
-                            it.copy(
-                                isCheckingUpdate = false,
-                                infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
-                            )
-                        }
+                        null
                     }
                 }
-                .onFailure { err ->
+            }.onSuccess { remote ->
+                if (remote != null && remote.isNewerThan(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)) {
                     _uiState.update {
                         it.copy(
                             isCheckingUpdate = false,
-                            errorMessage = if (userInitiated) "${currentStrings().updateFailedPrefix}${err.message}" else it.errorMessage,
+                            availableUpdate = remote,
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
                         )
                     }
                 }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isCheckingUpdate = false,
+                        errorMessage = if (userInitiated) "${currentStrings().updateFailedPrefix}${err.message}" else it.errorMessage,
+                    )
+                }
+            }
         }
     }
 

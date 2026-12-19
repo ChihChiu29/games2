@@ -22,6 +22,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // App update metadata (latest versionCode, downloadUrl, changelog; published by admin)
+    match /appConfig/{docId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // Room members (live Play Mode): anyone signed in (anonymously) can read a room's members;
     // each user can only create/update/delete their own member document.
     match /rooms/{roomId}/members/{userId} {

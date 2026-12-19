@@ -440,6 +440,25 @@ class FirebaseRepository(private val context: Context) {
         )
     }
 
+    /** Fetches latest Android APK release metadata from Firestore (appConfig/android). */
+    suspend fun getLatestAppUpdate(): AppUpdateInfo? {
+        if (!isConfigured()) return null
+        ensureSignedIn()
+        val db = requireDb()
+        val snap = db.collection("appConfig").document("android").get().await()
+        if (!snap.exists()) return null
+        val code = (snap.getLong("versionCode") ?: 0L).toInt()
+        val name = snap.getString("versionName") ?: return null
+        val url = snap.getString("downloadUrl") ?: return null
+        return AppUpdateInfo(
+            versionCode = code,
+            versionName = name,
+            downloadUrl = url,
+            changelogEn = snap.getString("changelogEn") ?: "",
+            changelogZh = snap.getString("changelogZh") ?: "",
+        )
+    }
+
     /**
      * Loads the current Taiwan-month gacha season from Firestore (gachaSeasons/{yyyy-MM}).
      * Falls back to the bundled December 2026 Santa season if not yet published to Firestore.

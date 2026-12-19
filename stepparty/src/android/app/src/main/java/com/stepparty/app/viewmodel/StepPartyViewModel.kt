@@ -3,6 +3,9 @@ package com.stepparty.app.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.stepparty.app.BuildConfig
+import com.stepparty.app.data.AppUpdateInfo
+import com.stepparty.app.data.AppUpdater
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.DailyHistoryResponse
 import com.stepparty.app.data.DailyStepEntry
@@ -12,6 +15,7 @@ import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
+import com.stepparty.app.data.InstallLaunchResult
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
@@ -52,6 +56,11 @@ data class StepPartyUiState(
     val gachaState: GachaUserState = GachaUserState(),
     val lastGachaRoll: GachaRollResult? = null,
     val isDrawingGacha: Boolean = false,
+    val availableUpdate: AppUpdateInfo? = null,
+    val isCheckingUpdate: Boolean = false,
+    val isDownloadingUpdate: Boolean = false,
+    val updateDownloadProgress: Float = 0f,
+    val updateStatusMessage: String? = null,
     val isLoading: Boolean = false,
     val isSyncing: Boolean = false,
     val errorMessage: String? = null,
@@ -92,6 +101,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
         viewModelScope.launch {
             refreshStepStatus()
+            checkForUpdates(userInitiated = false)
         }
     }
 
@@ -323,6 +333,104 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissGachaResult() {
         _uiState.update { it.copy(lastGachaRoll = null) }
+    }
+
+    fun checkForUpdates(userInitiated: Boolean) {
+        if (_uiState.value.isCheckingUpdate || !repo.isConfigured()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdate = true,
+                    updateStatusMessage = null,
+                    errorMessage = if (userInitiated) null else it.errorMessage,
+                )
+            }
+            runCatching { repo.getLatestAppUpdate() }
+                .onSuccess { remote ->
+                    if (remote != null && remote.isNewerThan(BuildConfig.VERSION_CODE)) {
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdate = false,
+                                availableUpdate = remote,
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdate = false,
+                                infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
+                            )
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            errorMessage = if (userInitiated) "${currentStrings().updateFailedPrefix}${err.message}" else it.errorMessage,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (_uiState.value.isDownloadingUpdate) return
+        _uiState.update {
+            it.copy(
+                availableUpdate = null,
+                updateDownloadProgress = 0f,
+                updateStatusMessage = null,
+            )
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val update = _uiState.value.availableUpdate ?: return
+        if (_uiState.value.isDownloadingUpdate) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingUpdate = true,
+                    updateDownloadProgress = 0f,
+                    updateStatusMessage = null,
+                )
+            }
+            runCatching {
+                val apkFile = AppUpdater.downloadApk(
+                    context = getApplication(),
+                    downloadUrl = update.downloadUrl,
+                    onProgress = { p ->
+                        _uiState.update { it.copy(updateDownloadProgress = p) }
+                    },
+                )
+                AppUpdater.launchInstall(getApplication(), apkFile)
+            }.onSuccess { result ->
+                if (result == InstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION) {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingUpdate = false,
+                            updateStatusMessage = currentStrings().updateAllowUnknownSourcesHint,
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingUpdate = false,
+                            availableUpdate = null,
+                            updateDownloadProgress = 0f,
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isDownloadingUpdate = false,
+                        updateStatusMessage = "${currentStrings().updateFailedPrefix}${err.message}",
+                    )
+                }
+            }
+        }
     }
 
     fun equipAvatarImmediate(

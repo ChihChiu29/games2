@@ -8,18 +8,28 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -31,7 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.stepparty.app.steps.StepManager
@@ -185,6 +199,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         gachaState = state.gachaState,
                         lastGachaRoll = state.lastGachaRoll,
                         isDrawingGacha = state.isDrawingGacha,
+                        isCheckingUpdate = state.isCheckingUpdate,
                         isLoading = state.isLoading,
                         infoMessage = state.infoMessage,
                         errorMessage = state.errorMessage,
@@ -192,6 +207,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         onLoadGacha = { vm.loadGachaData() },
                         onDrawGacha = { vm.drawGacha() },
                         onDismissGachaRoll = { vm.dismissGachaResult() },
+                        onCheckUpdates = { vm.checkForUpdates(userInitiated = true) },
                         onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
                             vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
                         },
@@ -204,6 +220,72 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                     )
                 }
             }
+        }
+
+        val pendingUpdate = state.availableUpdate
+        if (pendingUpdate != null) {
+            AlertDialog(
+                onDismissRequest = { vm.dismissUpdateDialog() },
+                title = {
+                    Text(
+                        text = strings.updateDialogTitle(pendingUpdate.versionName),
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                },
+                text = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        val notes = pendingUpdate.localizedChangelog(strings.language)
+                        if (notes.isNotBlank()) {
+                            Text(text = notes, fontSize = 14.sp)
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        if (state.isDownloadingUpdate) {
+                            if (state.updateDownloadProgress >= 0f) {
+                                LinearProgressIndicator(
+                                    progress = { state.updateDownloadProgress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = strings.updateDownloading((state.updateDownloadProgress * 100).toInt()),
+                                    fontSize = 12.sp,
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(6.dp))
+                                Text(text = strings.updateDownloadingIndeterminate, fontSize = 12.sp)
+                            }
+                        }
+                        if (!state.updateStatusMessage.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = state.updateStatusMessage!!,
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !state.isDownloadingUpdate,
+                        onClick = { vm.downloadAndInstallUpdate() },
+                    ) {
+                        Text(strings.updateNowBtn, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !state.isDownloadingUpdate,
+                        onClick = { vm.dismissUpdateDialog() },
+                    ) {
+                        Text(strings.updateLaterBtn)
+                    }
+                },
+            )
         }
     }
 }

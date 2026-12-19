@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
@@ -90,6 +91,7 @@ fun ProfileScreen(
     gachaState: GachaUserState,
     lastGachaRoll: GachaRollResult?,
     isDrawingGacha: Boolean,
+    isCheckingUpdate: Boolean,
     isLoading: Boolean,
     infoMessage: String?,
     errorMessage: String?,
@@ -97,6 +99,7 @@ fun ProfileScreen(
     onLoadGacha: () -> Unit,
     onDrawGacha: () -> Unit,
     onDismissGachaRoll: () -> Unit,
+    onCheckUpdates: () -> Unit,
     onEquipAvatar: (
         avatarType: String,
         avatarId: String,
@@ -192,11 +195,13 @@ fun ProfileScreen(
             ProfileBasicsTab(
                 profile = profile,
                 stepSourceStatus = stepSourceStatus,
+                isCheckingUpdate = isCheckingUpdate,
                 isLoading = isLoading,
                 infoMessage = infoMessage,
                 errorMessage = errorMessage,
                 onToggleLanguage = onToggleLanguage,
                 onOpenIconsTab = { selectedTab = 1 },
+                onCheckUpdates = onCheckUpdates,
                 onSave = onSave,
                 onRequestHealthConnect = onRequestHealthConnect,
             )
@@ -224,11 +229,13 @@ fun ProfileScreen(
 private fun ProfileBasicsTab(
     profile: LocalProfile,
     stepSourceStatus: StepSourceStatus,
+    isCheckingUpdate: Boolean,
     isLoading: Boolean,
     infoMessage: String?,
     errorMessage: String?,
     onToggleLanguage: () -> Unit,
     onOpenIconsTab: () -> Unit,
+    onCheckUpdates: () -> Unit,
     onSave: (
         displayName: String,
         avatarType: String,
@@ -400,6 +407,19 @@ private fun ProfileBasicsTab(
                     } else {
                         Text(s.saveAllSettingsBtn, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    enabled = !isCheckingUpdate,
+                    onClick = onCheckUpdates,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text = if (isCheckingUpdate) s.checkingUpdatesBtn else s.checkUpdatesBtn(BuildConfig.VERSION_NAME),
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
         }

@@ -130,4 +130,19 @@ class TwTimeAndRankingTest {
         assertEquals(2, roll.newState.spentTickets)
         assertEquals(setOf("s1", "s2"), roll.newState.unlockedSkinIds)
     }
+
+    @Test
+    fun appUpdateRequiresHigherVersionCodeAndHttpsUrl() {
+        val valid = AppUpdateInfo(
+            versionCode = 12,
+            versionName = "3.3",
+            downloadUrl = "https://github.com/ChihChiu29/games2/releases/download/stepparty-v3.3/stepparty_v3.3.apk",
+        )
+        assertEquals(true, valid.isNewerThan(11))
+        assertEquals(false, valid.isNewerThan(12))
+        assertEquals(false, valid.isNewerThan(13))
+
+        val insecure = valid.copy(downloadUrl = "http://example.com/app.apk")
+        assertEquals(false, insecure.isNewerThan(1))
+    }
 }

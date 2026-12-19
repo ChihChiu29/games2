@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.1.apk
+   # Output: stepparty/release/stepparty_v3.3.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.3:** Hardened `AppUpdater` redirect handling (`instanceFollowRedirects = false`, relative HTTPS redirect resolution, leak-safe disconnect) and surfaced real network/Firestore errors on manual "Check for Updates".
+- **v3.2:** Added **In-App Auto-Updater** (`AppUpdater.kt` + `FileProvider` + Firestore `appConfig/android`): automatically checks for newer versions on launch (and via Settings → Check for Updates), shows localized changelog, downloads the GitHub Release APK over HTTPS with a live progress bar, and launches Android's in-place installer. Added `tools/publish_app_update.py`.
 - **v3.1:** Fixed locale-safe ASCII formatting (`Locale.US`) for Firestore `gachaSeasons/{yyyy-MM}` document lookups.
 - **v3.0:** Added **Monthly Server-Driven Gacha + Dedicated Icon Picker Tab**:
   - **10,000 lifetime steps = 1 Gacha Ticket** with Star Dust pity (3 duplicates = guaranteed NEW unowned skin!).

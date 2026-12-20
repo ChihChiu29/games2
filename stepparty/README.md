@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.35.apk
+   # Output: stepparty/release/stepparty_v3.37.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.37:** Added `Modifier.weight(1f, fill = false)` on the PawParty Brand Header title so the version pill always stays visible even on narrow screens or large system font scales.
+- **v3.36:** Rebranded app display name to **PawParty / 爪步派對** (keeping package `com.stepparty.app` unchanged for seamless upgrades) and added a warm top Brand Header Bar on the Party tab showing the `🐾` badge, **PawParty** title, pastel **`v3.36`** version pill, and Music/Language/Sync controls, freeing full width for the Room Card below.
 - **v3.35:** Fixed `PostcardCropDialog` so picked album photos open fully visible (`ContentScale.Fit`, zero initial cropping) with `1x–6x` pinch-to-zoom and drag-to-pan, then export the exact WYSIWYG 3:2 frame on confirm; moved the collapsible Settings guide to the top of the Settings tab and condensed it into concise 1-line feature bullets.
 - **v3.34:** Added native Firestore TTL `expireAt` timestamps across the database: **14-day TTL** on in-transit room postcards & rejection notices (`rooms/{roomId}/postcards`), and **180-day (~6-month) sliding TTL** on all player data (`users/{uid}`, `users/{uid}/gacha`, `users/{uid}/postcards` 5♥ souvenirs, `users/{uid}/stepYears`, `rooms/{roomId}/members`, `rooms/{roomId}/weekEntries`), refreshed automatically at most once per week while active so active players never lose data and abandoned accounts auto-purge.
 - **v3.33:** Hardened `PostcardCropDialog` bitmap lifecycle and pan/zoom math (prevented recycling `src` when `Bitmap.createBitmap` returns an identical immutable reference on 3:2 photos, removed `DisposableEffect` main-thread recycle race with `Dispatchers.IO` export, and matched narrow viewport widths exactly).

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.RoomCurrentResponse
@@ -135,6 +136,99 @@ fun PlayScreen(
     ) {
         Spacer(Modifier.height(10.dp))
 
+        // Top App Brand Bar: PawParty + version pill on left; music, language & sync controls on right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(listOf(CoralPrimary, SunnyGold)),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "🐾", fontSize = 17.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = s.appTitle,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EspressoText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(SoftPeachSurface)
+                        .border(1.dp, Color(0xFFFFD4BC), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CoralPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            IconButton(
+                onClick = onToggleBgm,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFFFE0CE), CircleShape),
+            ) {
+                Icon(
+                    imageVector = if (bgmEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                    contentDescription = if (bgmEnabled) "Mute Music" else "Play Music",
+                    tint = if (bgmEnabled) CoralPrimary else MutedBrown,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            LanguageToggleChip(onToggle = onToggleLanguage)
+            Spacer(Modifier.width(4.dp))
+            IconButton(
+                onClick = onSync,
+                enabled = !isSyncing,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFFFE0CE), CircleShape),
+            ) {
+                if (isSyncing) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = s.syncContentDesc,
+                        tint = CoralPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
         // Header card (warm sunrise gradient + soft border + pill info chips)
         Card(
             shape = RoundedCornerShape(24.dp),
@@ -158,23 +252,13 @@ fun PlayScreen(
                     )
                     .padding(horizontal = 15.dp, vertical = 13.dp),
             ) {
-                // Top row: Cute badge + Room title on left; music, language & refresh controls on right
+                // Room title row (full width now that controls sit in the top brand bar)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(listOf(CoralPrimary, SunnyGold)),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(text = "🏃", fontSize = 16.sp)
-                    }
-                    Spacer(Modifier.width(9.dp))
+                    Text(text = "🏃", fontSize = 18.sp)
+                    Spacer(Modifier.width(7.dp))
                     Text(
                         text = s.roomTitle(profile.roomId),
                         style = MaterialTheme.typography.titleLarge,
@@ -184,44 +268,6 @@ fun PlayScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-
-                    Spacer(Modifier.width(6.dp))
-                    IconButton(
-                        onClick = onToggleBgm,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.85f)),
-                    ) {
-                        Icon(
-                            imageVector = if (bgmEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
-                            contentDescription = if (bgmEnabled) "Mute Music" else "Play Music",
-                            tint = if (bgmEnabled) CoralPrimary else MutedBrown,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    LanguageToggleChip(onToggle = onToggleLanguage)
-                    Spacer(Modifier.width(4.dp))
-                    IconButton(
-                        onClick = onSync,
-                        enabled = !isSyncing,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.85f)),
-                    ) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = s.syncContentDesc,
-                                tint = CoralPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
                 }
 
                 // Clean pill chips row: member count + week date range

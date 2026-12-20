@@ -3,7 +3,9 @@ package com.stepparty.app.ui.components
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
@@ -62,7 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
-import kotlin.math.roundToInt
+import kotlin.math.min
 
 /**
  * Interactive 3:2 postcard photo cropper with pinch-to-zoom and drag-to-pan.
@@ -142,12 +144,12 @@ fun PostcardCropDialog(
                                 .onSizeChanged { boxSize = it }
                                 .pointerInput(bmp) {
                                     detectTransformGestures { _, pan, zoom, _ ->
-                                        val newScale = (scale * zoom).coerceIn(1f, 5f)
+                                        val newScale = (scale * zoom).coerceIn(1f, 6f)
                                         val bw = bmp.width.toFloat()
                                         val bh = bmp.height.toFloat()
                                         val viewW = boxSize.width.toFloat().coerceAtLeast(1f)
                                         val viewH = boxSize.height.toFloat().coerceAtLeast(1f)
-                                        val baseScale = max(viewW / bw, viewH / bh)
+                                        val baseScale = min(viewW / bw, viewH / bh)
                                         val renderedW = bw * baseScale * newScale
                                         val renderedH = bh * baseScale * newScale
                                         val maxOffsetX = ((renderedW - viewW) / 2f).coerceAtLeast(0f)
@@ -164,7 +166,7 @@ fun PostcardCropDialog(
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = "Postcard crop preview",
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
@@ -300,28 +302,22 @@ private fun cropToPostcardBase64(
     val viewW = if (boxSize.width > 0) boxSize.width.toFloat() else targetW.toFloat()
     val viewH = if (boxSize.height > 0) boxSize.height.toFloat() else targetH.toFloat()
 
-    // ContentScale.Crop fills the 3:2 viewport completely
-    val baseScale = max(viewW / bw, viewH / bh)
-    val totalScale = baseScale * scale
+    // Exact WYSIWYG render matching ContentScale.Fit + graphicsLayer(scale, offset)
+    val baseScale = min(viewW / bw, viewH / bh)
+    val rx = targetW.toFloat() / viewW
+    val ry = targetH.toFloat() / viewH
+    val outRatio = min(rx, ry)
 
-    val centerX = bw / 2f - offset.x / totalScale
-    val centerY = bh / 2f - offset.y / totalScale
-    val cropW = (viewW / totalScale).coerceAtMost(bw)
-    val cropH = (viewH / totalScale).coerceAtMost(bh)
-
-    val left = (centerX - cropW / 2f).coerceIn(0f, max(0f, bw - cropW)).roundToInt()
-    val top = (centerY - cropH / 2f).coerceIn(0f, max(0f, bh - cropH)).roundToInt()
-    val widthInt = cropW.roundToInt().coerceIn(1, src.width - left)
-    val heightInt = cropH.roundToInt().coerceIn(1, src.height - top)
-
-    val cropped = Bitmap.createBitmap(src, left, top, widthInt, heightInt)
-    val finalBmp = if (cropped.width != targetW || cropped.height != targetH) {
-        Bitmap.createScaledBitmap(cropped, targetW, targetH, true).also {
-            if (it !== cropped && cropped !== src) cropped.recycle()
-        }
-    } else {
-        cropped
+    val finalBmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(finalBmp)
+    val drawMatrix = Matrix().apply {
+        postTranslate(-bw / 2f, -bh / 2f)
+        postScale(baseScale * scale * outRatio, baseScale * scale * outRatio)
+        postTranslate(targetW / 2f + offset.x * rx, targetH / 2f + offset.y * ry)
     }
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    canvas.drawBitmap(src, drawMatrix, paint)
+
     val out = ByteArrayOutputStream()
     val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Bitmap.CompressFormat.WEBP_LOSSY
@@ -330,6 +326,6 @@ private fun cropToPostcardBase64(
         Bitmap.CompressFormat.WEBP
     }
     finalBmp.compress(fmt, 78, out)
-    if (finalBmp !== src) finalBmp.recycle()
+    finalBmp.recycle()
     return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }

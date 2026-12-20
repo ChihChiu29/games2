@@ -281,6 +281,19 @@ private fun ProfileBasicsTab(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Collapsible How StepParty Works / About Guide Card (at top of Settings)
+        CollapsibleIconGroupCard(
+            title = s.aboutGuideTitle,
+            initiallyExpanded = false,
+        ) {
+            Text(
+                text = s.aboutGuideBody,
+                fontSize = 12.sp,
+                color = EspressoText,
+                lineHeight = 18.sp,
+            )
+        }
+
         // Profile & Nickname Card
         Card(
             shape = RoundedCornerShape(22.dp),
@@ -439,19 +452,6 @@ private fun ProfileBasicsTab(
                     )
                 }
             }
-        }
-
-        // Collapsible How StepParty Works / About Guide Card
-        CollapsibleIconGroupCard(
-            title = s.aboutGuideTitle,
-            initiallyExpanded = false,
-        ) {
-            Text(
-                text = s.aboutGuideBody,
-                fontSize = 12.sp,
-                color = EspressoText,
-                lineHeight = 18.sp,
-            )
         }
 
         if (profile.userId.isNotBlank()) {

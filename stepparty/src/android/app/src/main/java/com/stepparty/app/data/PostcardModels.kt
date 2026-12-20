@@ -15,6 +15,7 @@ data class Postcard(
     val premadeSceneId: String? = null,
     val souvenirImageUrl: String? = null,
     val photoBase64: String? = null,
+    val localPhotoPath: String? = null,
     val message: String = "",
     val isSouvenir: Boolean = false,
     val read: Boolean = false,
@@ -37,6 +38,7 @@ data class PremadeScene(
 
 object PostcardCatalog {
     const val MAX_SHOWOFF_POSTCARDS = 3
+    const val MAX_ACCEPTED_POSTCARDS = 1_000
     private const val BANNERS_RAW_BASE =
         "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners"
 

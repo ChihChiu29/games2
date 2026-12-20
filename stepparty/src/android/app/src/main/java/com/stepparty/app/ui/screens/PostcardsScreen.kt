@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -89,6 +91,8 @@ fun PostcardsScreen(
         message: String,
     ) -> Unit,
     onToggleShowoff: (Postcard) -> Unit,
+    onDeletePostcard: (Postcard) -> Unit = {},
+    onSavePostcard: (Postcard) -> Unit = {},
 ) {
     val s = LocalStrings.current
     var showComposer by remember { mutableStateOf(false) }
@@ -97,11 +101,15 @@ fun PostcardsScreen(
     if (viewingPostcard != null) {
         val pc = viewingPostcard!!
         val canPin = pc.toUserId == profile.userId || pc.isSouvenir
+        val canDelete = !pc.isSouvenir && pc.toUserId == profile.userId && pc.read
         PostcardViewerDialog(
             postcard = pc,
             canToggleShowoff = canPin,
             isPinnedShowoff = pc.id in gachaState.showoffPostcardIds,
             onToggleShowoff = { onToggleShowoff(pc) },
+            canDelete = canDelete,
+            onDelete = { onDeletePostcard(pc) },
+            onSaveToGallery = { onSavePostcard(pc) },
             onDismiss = { viewingPostcard = null },
         )
     }
@@ -121,163 +129,132 @@ fun PostcardsScreen(
         )
     }
 
-    Column(
+    // Unified chronological feed: received, 5♥ souvenirs, AND in-transit sent sorted newest-first!
+    val sentIds = remember(sentPostcards) { sentPostcards.map { it.id }.toSet() }
+    val unifiedFeed = remember(receivedPostcards, sentPostcards) {
+        val byId = linkedMapOf<String, Postcard>()
+        receivedPostcards.forEach { byId[it.id] = it }
+        sentPostcards.forEach { byId.putIfAbsent(it.id, it) }
+        byId.values.sortedByDescending { it.createdAtMs }
+    }
+
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(CreamBackground)
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Header + Send button
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFFF3EC), Color.White)))
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = s.postcardsTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = EspressoText,
-                )
-                Button(
-                    onClick = { showComposer = true },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
-                ) {
-                    Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(s.sendPostcardBtn, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
-        }
-
-        if (!infoMessage.isNullOrBlank()) {
-            Text(infoMessage, color = Color(0xFF1F8A68), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        if (!errorMessage.isNullOrBlank()) {
-            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-        }
-
-        // Received & 5-Heart Souvenirs
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = s.postcardInboxTitle(receivedPostcards.size),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = EspressoText,
-                )
-                Spacer(Modifier.height(10.dp))
-                if (receivedPostcards.isEmpty()) {
-                    Text(s.postcardEmptyInbox, fontSize = 13.sp, color = MutedBrown)
-                } else {
-                    receivedPostcards.forEach { pc ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp)
-                                .clickable { viewingPostcard = pc },
-                        ) {
-                            PostcardCanvasView(
-                                postcard = pc,
-                                modifier = Modifier.fillMaxWidth(),
-                                animatePet = false,
-                            )
-                            if (pc.id in gachaState.showoffPostcardIds) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopStart)
-                                        .padding(14.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CoralPrimary)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                ) {
-                                    Text("📌", fontSize = 11.sp, color = Color.White)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Sent Postcards
-        if (sentPostcards.isNotEmpty()) {
+        item(key = "header") {
+            Spacer(Modifier.height(14.dp))
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFFF3EC), Color.White)))
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = s.postcardSentTitle(sentPostcards.size),
+                        text = s.postcardsTitle,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
                         color = EspressoText,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    sentPostcards.forEach { pc ->
-                        Row(
+                    Button(
+                        onClick = { showComposer = true },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    ) {
+                        Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.sendPostcardBtn, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        if (!infoMessage.isNullOrBlank()) {
+            item(key = "info") {
+                Text(infoMessage, color = Color(0xFF1F8A68), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (!errorMessage.isNullOrBlank()) {
+            item(key = "error") {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            }
+        }
+
+        if (unifiedFeed.isEmpty()) {
+            item(key = "empty") {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = s.postcardEmptyInbox,
+                        fontSize = 13.sp,
+                        color = MutedBrown,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
+            }
+        } else {
+            items(unifiedFeed, key = { it.id }) { pc ->
+                val isPendingSent = pc.id in sentIds && pc.toUserId != profile.userId
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewingPostcard = pc },
+                ) {
+                    PostcardCanvasView(
+                        postcard = pc,
+                        modifier = Modifier.fillMaxWidth(),
+                        animatePet = false,
+                    )
+                    if (isPendingSent) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFFAF6F2))
-                                .clickable { viewingPostcard = pc }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .align(Alignment.TopStart)
+                                .padding(14.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(EspressoText.copy(alpha = 0.85f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
-                            RunningSticker(
-                                avatarType = "preset",
-                                avatarId = pc.messengerSkinId,
-                                avatarBase64 = null,
-                                avatarFrame1Url = pc.messengerFrame1Url,
-                                avatarFrame2Url = pc.messengerFrame2Url,
-                                size = 34.dp,
-                                animate = false,
+                            Text(
+                                text = s.postcardInTransitBadge(pc.toDisplayName),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "→ ${pc.toDisplayName}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = EspressoText,
-                                )
-                                if (pc.message.isNotBlank()) {
-                                    Text(
-                                        text = pc.message,
-                                        fontSize = 11.sp,
-                                        color = MutedBrown,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+                        }
+                    } else if (pc.id in gachaState.showoffPostcardIds) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(14.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(CoralPrimary)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text("📌", fontSize = 11.sp, color = Color.White)
                         }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        item(key = "bottom_spacer") {
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 

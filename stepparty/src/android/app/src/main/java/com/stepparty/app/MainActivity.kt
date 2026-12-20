@@ -370,6 +370,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                                 vm.sendPostcard(toUid, toName, messengerId, photoB64, msg)
                             },
                             onToggleShowoff = { pc -> vm.toggleShowoffPostcard(pc) },
+                            onDeletePostcard = { pc -> vm.deletePostcard(pc) },
+                            onSavePostcard = { pc -> vm.savePostcardToGallery(pc) },
                         )
 
                         3 -> HistoryScreen(

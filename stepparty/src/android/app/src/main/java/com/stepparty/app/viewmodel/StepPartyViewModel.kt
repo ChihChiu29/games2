@@ -24,6 +24,7 @@ import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.PostcardCatalog
+import com.stepparty.app.data.PostcardExporter
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
@@ -682,7 +683,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun loadPostcards(syncShowoffsToRoom: Boolean = false) {
         viewModelScope.launch {
-            val (localRec, _) = localPostcards.loadAll()
+            val localRec = localPostcards.loadReceived()
             if (!repo.isConfigured()) {
                 _uiState.update { it.copy(receivedPostcards = localRec, sentPostcards = emptyList()) }
                 return@launch
@@ -734,7 +735,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     val showoffIds = _uiState.value.gachaState.showoffPostcardIds
                     if (showoffIds.isNotEmpty()) {
                         val allById = mergedReceived.associateBy { it.id }
-                        val pinned = showoffIds.mapNotNull { allById[it] }
+                        val pinned = showoffIds.mapNotNull { allById[it] }.map { localPostcards.ensurePhotoBase64(it) }
                         runCatching { repo.updateMemberShowoffPostcards(roomId, pinned) }
                     }
                 }
@@ -808,25 +809,74 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     fun acceptDeliveringPostcard() {
         val current = _uiState.value.deliveringPostcard ?: return
         val roomId = _uiState.value.profile.roomId
-        val accepted = current.copy(read = true)
-        _uiState.update { ui ->
-            val updatedReceived = ui.receivedPostcards.map { if (it.id == current.id) accepted else it }
-            val nextUnread = updatedReceived.firstOrNull { !it.read && it.id != current.id }
-            ui.copy(
-                receivedPostcards = updatedReceived,
-                sentPostcards = ui.sentPostcards.filterNot { it.id == current.id },
-                deliveringPostcard = nextUnread,
-            )
-        }
         viewModelScope.launch {
-            if (current.isSouvenir) {
+            if (!current.isSouvenir) {
+                val count = localPostcards.countAccepted()
+                if (count >= PostcardCatalog.MAX_ACCEPTED_POSTCARDS) {
+                    _uiState.update { ui ->
+                        val nextUnread = ui.receivedPostcards.firstOrNull { !it.read && it.id != current.id }
+                        ui.copy(
+                            deliveringPostcard = nextUnread,
+                            errorMessage = currentStrings().postcardBoxFullError(PostcardCatalog.MAX_ACCEPTED_POSTCARDS),
+                        )
+                    }
+                    return@launch
+                }
+                val stored = localPostcards.addReceived(current.copy(read = true))
+                _uiState.update { ui ->
+                    val updatedReceived = ui.receivedPostcards.map { if (it.id == current.id) stored else it }
+                    val nextUnread = updatedReceived.firstOrNull { !it.read && it.id != current.id }
+                    ui.copy(
+                        receivedPostcards = updatedReceived,
+                        sentPostcards = ui.sentPostcards.filterNot { it.id == current.id },
+                        deliveringPostcard = nextUnread,
+                    )
+                }
+                if (repo.isConfigured()) {
+                    runCatching { repo.deleteRoomPostcard(roomId, current.id) }
+                }
+            } else {
+                val accepted = current.copy(read = true)
+                _uiState.update { ui ->
+                    val updatedReceived = ui.receivedPostcards.map { if (it.id == current.id) accepted else it }
+                    val nextUnread = updatedReceived.firstOrNull { !it.read && it.id != current.id }
+                    ui.copy(
+                        receivedPostcards = updatedReceived,
+                        deliveringPostcard = nextUnread,
+                    )
+                }
                 if (repo.isConfigured()) {
                     runCatching { repo.markPostcardRead(roomId, current) }
                 }
-            } else {
-                localPostcards.addReceived(accepted)
-                if (repo.isConfigured()) {
-                    runCatching { repo.deleteRoomPostcard(roomId, current.id) }
+            }
+        }
+    }
+
+    fun deletePostcard(postcard: Postcard) {
+        if (postcard.isSouvenir) return
+        viewModelScope.launch {
+            localPostcards.deleteReceived(postcard.id)
+            val wasPinned = postcard.id in _uiState.value.gachaState.showoffPostcardIds
+            _uiState.update { ui ->
+                ui.copy(
+                    receivedPostcards = ui.receivedPostcards.filterNot { it.id == postcard.id },
+                    infoMessage = currentStrings().postcardDeletedInfo,
+                )
+            }
+            if (wasPinned) {
+                toggleShowoffPostcard(postcard)
+            }
+        }
+    }
+
+    fun savePostcardToGallery(postcard: Postcard) {
+        viewModelScope.launch {
+            val ok = PostcardExporter.saveToGallery(getApplication(), postcard)
+            _uiState.update {
+                if (ok) {
+                    it.copy(infoMessage = currentStrings().postcardSavedInfo, errorMessage = null)
+                } else {
+                    it.copy(errorMessage = currentStrings().postcardSaveFailedInfo)
                 }
             }
         }
@@ -869,7 +919,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val roomId = _uiState.value.profile.roomId
                 if (!postcardsLoaded && repo.isConfigured()) {
-                    val (localRec, _) = localPostcards.loadAll()
+                    val localRec = localPostcards.loadReceived()
                     runCatching { repo.getMyPostcards(roomId) }.onSuccess { snap ->
                         postcardsLoaded = true
                         val recMap = linkedMapOf<String, Postcard>()
@@ -899,7 +949,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 if (repo.isConfigured()) {
                     runCatching { repo.saveGachaUserState(nextState) }
                     val allById = (ui.receivedPostcards + ui.sentPostcards + postcard).associateBy { it.id }
-                    val pinned = currentIds.mapNotNull { allById[it] }
+                    val pinned = currentIds.mapNotNull { allById[it] }.map { localPostcards.ensurePhotoBase64(it) }
                     runCatching { repo.updateMemberShowoffPostcards(ui.profile.roomId, pinned) }
                 }
             }

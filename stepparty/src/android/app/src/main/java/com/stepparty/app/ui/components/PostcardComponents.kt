@@ -55,6 +55,7 @@ import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.MintSecondary
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SunnyGold
+import java.io.File
 
 private fun frameBorderColor(themeId: String): Color = when (themeId) {
     "pusheen" -> Color(0xFFD6B4FC)
@@ -123,7 +124,17 @@ fun PostcardCanvasView(
                 .background(frameBg)
                 .border(1.dp, borderCol.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
         ) {
-            if (photoBitmap != null) {
+            val localPhotoFile = remember(postcard.localPhotoPath) {
+                postcard.localPhotoPath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isFile }
+            }
+            if (localPhotoFile != null) {
+                AsyncImage(
+                    model = localPhotoFile,
+                    contentDescription = "Postcard Photo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (photoBitmap != null) {
                 Image(
                     bitmap = photoBitmap,
                     contentDescription = "Postcard Photo",
@@ -279,7 +290,17 @@ fun PostcardMiniThumbnail(
                 .clip(RoundedCornerShape(6.dp))
                 .background(frameBgColor(postcard.frameThemeId)),
         ) {
-            if (photoBitmap != null) {
+            val localPhotoFile = remember(postcard.localPhotoPath) {
+                postcard.localPhotoPath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isFile }
+            }
+            if (localPhotoFile != null) {
+                AsyncImage(
+                    model = localPhotoFile,
+                    contentDescription = "Showoff Postcard",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (photoBitmap != null) {
                 Image(
                     bitmap = photoBitmap,
                     contentDescription = "Showoff Postcard",
@@ -452,6 +473,9 @@ fun PostcardViewerDialog(
     canToggleShowoff: Boolean,
     isPinnedShowoff: Boolean,
     onToggleShowoff: () -> Unit,
+    canDelete: Boolean = false,
+    onDelete: () -> Unit = {},
+    onSaveToGallery: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val s = LocalStrings.current
@@ -481,6 +505,43 @@ fun PostcardViewerDialog(
                             fontWeight = FontWeight.Bold,
                             color = if (isPinnedShowoff) Color(0xFF157A5C) else CoralPrimary,
                         )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (onSaveToGallery != null || canDelete) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (onSaveToGallery != null) {
+                            OutlinedButton(
+                                onClick = onSaveToGallery,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text(
+                                    text = s.postcardSaveBtn,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EspressoText,
+                                )
+                            }
+                        }
+                        if (canDelete) {
+                            OutlinedButton(
+                                onClick = {
+                                    onDelete()
+                                    onDismiss()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text(
+                                    text = s.postcardDeleteBtn,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                 }

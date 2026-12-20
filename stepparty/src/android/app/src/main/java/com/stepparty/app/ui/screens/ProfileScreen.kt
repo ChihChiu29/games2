@@ -685,7 +685,7 @@ private fun IconsAndGachaTab(
                                         onInspectPet(
                                             PetInspectTarget(
                                                 skinId = skin.id,
-                                                displayName = skin.displayNameWithRarity(s.language),
+                                                displayName = skin.localizedName(s.language),
                                                 rarity = skin.rarity,
                                                 frame1Url = skin.frame1Url,
                                                 frame2Url = skin.frame2Url,
@@ -728,22 +728,40 @@ private fun IconsAndGachaTab(
                                 }
                             }
                             Text(
-                                text = if (unlocked) skin.displayNameWithRarity(s.language) else s.lockedLabel,
+                                text = if (unlocked) skin.localizedName(s.language) else s.lockedLabel,
                                 fontSize = 10.sp,
+                                lineHeight = 12.sp,
                                 fontWeight = if (equipped || (unlocked && skin.rarity != SkinRarity.COMMON)) FontWeight.Bold else FontWeight.Medium,
                                 color = if (unlocked) rarityTextColorFor(skin.rarity) else MutedBrown,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                             )
                             if (unlocked) {
                                 val h = PetCareEngine.stateFor(skin.id, gachaState.petHearts).effectiveHearts()
-                                Text(
-                                    text = "♥${String.format(Locale.US, "%.1f", h)}",
-                                    fontSize = 9.sp,
-                                    color = CoralPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (skin.rarity.stars.isNotEmpty()) {
+                                        Text(
+                                            text = skin.rarity.stars,
+                                            fontSize = 9.sp,
+                                            color = rarityTextColorFor(skin.rarity),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    Text(
+                                        text = "♥${String.format(Locale.US, "%.1f", h)}",
+                                        fontSize = 9.sp,
+                                        color = CoralPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
                     }
@@ -800,10 +818,12 @@ private fun IconsAndGachaTab(
                                 Text(
                                     text = food.localizedName(s.language),
                                     fontSize = 10.sp,
+                                    lineHeight = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = rarityTextColorFor(food.rarity),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
                                 )
                                 Text(
                                     text = "×$cnt · +${String.format(Locale.US, "%.1f", food.heartGain)}♥",
@@ -865,7 +885,15 @@ private fun IconsAndGachaTab(
                                 size = 44.dp,
                                 animate = selected,
                             )
-                            Text(label, fontSize = 11.sp, color = EspressoText)
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                color = EspressoText,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
                             val h = PetCareEngine.stateFor(preset.id, gachaState.petHearts).effectiveHearts()
                             Text(
                                 text = "♥${String.format(Locale.US, "%.1f", h)}",
@@ -996,7 +1024,7 @@ private fun UnlockedSkinsCard(
                                         onInspectPet(
                                             PetInspectTarget(
                                                 skinId = skin.id,
-                                                displayName = skin.displayNameWithRarity(s.language),
+                                                displayName = skin.localizedName(s.language),
                                                 rarity = skin.rarity,
                                                 frame1Url = skin.frame1Url,
                                                 frame2Url = skin.frame2Url,
@@ -1016,21 +1044,39 @@ private fun UnlockedSkinsCard(
                                     rarity = skin.rarity,
                                 )
                                 Text(
-                                    text = skin.displayNameWithRarity(s.language),
+                                    text = skin.localizedName(s.language),
                                     fontSize = 10.sp,
+                                    lineHeight = 12.sp,
                                     fontWeight = if (equipped || skin.rarity != SkinRarity.COMMON) FontWeight.Bold else FontWeight.Medium,
                                     color = rarityTextColorFor(skin.rarity),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
                                 )
                                 val h = PetCareEngine.stateFor(skin.id, gachaState.petHearts).effectiveHearts()
-                                Text(
-                                    text = "♥${String.format(Locale.US, "%.1f", h)}",
-                                    fontSize = 9.sp,
-                                    color = CoralPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (skin.rarity.stars.isNotEmpty()) {
+                                        Text(
+                                            text = skin.rarity.stars,
+                                            fontSize = 9.sp,
+                                            color = rarityTextColorFor(skin.rarity),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    Text(
+                                        text = "♥${String.format(Locale.US, "%.1f", h)}",
+                                        fontSize = 9.sp,
+                                        color = CoralPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
                         repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
@@ -1068,6 +1114,25 @@ private fun GachaRevealDialog(
                     .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                RunningSticker(
+                    avatarType = "preset",
+                    avatarId = roll.skin.id,
+                    avatarBase64 = null,
+                    avatarFrame1Url = roll.skin.frame1Url,
+                    avatarFrame2Url = roll.skin.frame2Url,
+                    size = 110.dp,
+                    animate = true,
+                    rarity = roll.skin.rarity,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = roll.skin.localizedName(s.language),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = rarityTextColor,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -1082,24 +1147,6 @@ private fun GachaRevealDialog(
                         fontSize = 12.sp,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                RunningSticker(
-                    avatarType = "preset",
-                    avatarId = roll.skin.id,
-                    avatarBase64 = null,
-                    avatarFrame1Url = roll.skin.frame1Url,
-                    avatarFrame2Url = roll.skin.frame2Url,
-                    size = 110.dp,
-                    animate = true,
-                    rarity = roll.skin.rarity,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = roll.skin.displayNameWithRarity(s.language),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = rarityTextColor,
-                )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (roll.isNew) s.gachaNewBadge else s.gachaDupDustBadge,

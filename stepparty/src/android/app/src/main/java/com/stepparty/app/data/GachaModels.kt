@@ -34,7 +34,7 @@ data class GachaSkin(
 
     fun displayNameWithRarity(language: AppLanguage): String {
         val base = localizedName(language)
-        return if (rarity.stars.isEmpty()) base else "${rarity.stars} $base"
+        return if (rarity.stars.isEmpty()) base else "$base ${rarity.stars}"
     }
 }
 

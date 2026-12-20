@@ -155,6 +155,27 @@ fun PetCareDialog(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(4.dp))
+                val rarityLabel = when (target.rarity) {
+                    SkinRarity.COMMON -> s.rarityCommon
+                    SkinRarity.RARE -> "${s.rarityRare} ★"
+                    SkinRarity.EPIC -> "${s.rarityEpic} ★★"
+                    SkinRarity.LEGEND -> "${s.rarityLegend} ★★★"
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.14f))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = rarityLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = s.petPokeHint,
                     fontSize = 12.sp,

@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.47.apk
+   # Output: stepparty/release/stepparty_v3.49.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.49:** Hardened Home Screen Widget fallback logic: cleared stale rank/weekly score when switching rooms before the new room loads, and matched today's exact Taiwan date (`TwTimeUtils.todayTw()`) in `StepSyncWorker` so yesterday's steps are never shown as today's.
+- **v3.48:** Added **Android Home Screen Widget (`PawPartyWidgetProvider`)** — a lightweight resizable `4×1` widget displaying your equipped pet sprite, room rank badge (`👑 #1 · ROOM`), today's steps, and weekly Party score; tapping opens PawParty directly and refreshes automatically on sync, pet equip, and hourly `StepSyncWorker`.
 - **v3.47:** Polished Weekly Room Co-op Goal badge states (only shows `✅ Claimed!` once actually claimed, uses distinct `🎉 Goal Reached!` while claiming, and shortened badge text so the header fits cleanly on narrow screens).
 - **v3.46:** Added **Shared Weekly Room Co-op Goal** (`🏔️ Weekly Room Goal` progress bar on the Party tab, targeting `max(100k, players × 50k)` combined raw weekly steps); once reached, every room member atomically claims **`+1` bonus Gacha pull & 2 random Rare/Epic pet snacks** once per week via Firestore transaction.
 - **v3.45:** Hardened Daily Friend Cheer & Snack Gifting: prevented rapid double-tap race in `cheerFriend()` by applying the optimistic guard synchronously before coroutine launch, and wired `checkIncomingSocialEvents()` + `refreshCheeredToday()` into manual Party refresh (`syncStepsAndRefreshRoom`).

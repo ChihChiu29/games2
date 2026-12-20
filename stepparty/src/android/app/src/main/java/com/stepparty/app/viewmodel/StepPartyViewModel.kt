@@ -38,6 +38,9 @@ import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.steps.StepSyncWorker
 import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.ui.theme.stringsFor
+import com.stepparty.app.widget.PawPartyWidgetProvider
+import com.stepparty.app.widget.PawPartyWidgetSnapshot
+import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,6 +167,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             prefs.saveLanguageCode(next.code)
         }
+        refreshHomeWidget()
     }
 
     fun toggleBgm() {
@@ -190,6 +194,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                         .collect { room ->
                             _uiState.update { it.copy(roomCurrent = room) }
+                            refreshHomeWidget()
                             checkAndClaimRoomCoopGoal(room)
                         }
                 }
@@ -362,6 +367,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 repo.getRoomCurrent(profile.roomId)
             }.onSuccess { room ->
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
+                refreshHomeWidget()
                 loadGachaData()
                 refreshCheeredToday()
                 checkIncomingSocialEvents()
@@ -1495,6 +1501,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         infoMessage = currentStrings().skinEquippedInfo(displayLabel),
                     )
                 }
+                refreshHomeWidget()
                 syncStepsAndRefreshRoom(profileOverride = saved)
             }.onFailure { err ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
@@ -1582,11 +1589,35 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     loadPostcards(syncShowoffsToRoom = true)
                     checkIncomingSocialEvents()
                 }
+                refreshHomeWidget()
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
             }
         }
+    }
+
+    private fun refreshHomeWidget() {
+        val state = _uiState.value
+        val profile = state.profile
+        if (!profile.setupComplete) return
+        val selfPlayer = state.roomCurrent?.players?.firstOrNull { it.userId == profile.userId }
+        val prev = PawPartyWidgetStore.load(getApplication())
+        val sameRoom = prev.roomId == profile.roomId
+        val snapshot = PawPartyWidgetSnapshot(
+            displayName = profile.displayName,
+            roomId = profile.roomId,
+            todaySteps = selfPlayer?.todaySteps ?: prev.todaySteps,
+            weeklySteps = selfPlayer?.weeklySteps ?: if (sameRoom) prev.weeklySteps else 0,
+            rank = selfPlayer?.rank ?: if (sameRoom) prev.rank else 0,
+            totalPlayers = selfPlayer?.totalPlayers ?: if (sameRoom) prev.totalPlayers else 0,
+            avatarType = profile.avatarType,
+            avatarId = profile.avatarId,
+            avatarBase64 = profile.avatarBase64,
+            languageCode = state.language.code,
+        )
+        PawPartyWidgetStore.save(getApplication(), snapshot)
+        PawPartyWidgetProvider.requestUpdate(getApplication())
     }
 
     override fun onCleared() {

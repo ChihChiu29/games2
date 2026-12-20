@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">PawParty</string>
+    <string name="widget_description">Shows your PawParty pet, room rank, today\'s steps, and weekly Party score.</string>
 </resources>

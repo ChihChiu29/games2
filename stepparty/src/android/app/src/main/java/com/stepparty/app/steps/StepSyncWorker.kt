@@ -13,8 +13,12 @@ import com.stepparty.app.data.FirebaseRepository
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.PostcardCatalog
 import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.ui.theme.AppLanguage
+import com.stepparty.app.widget.PawPartyWidgetProvider
+import com.stepparty.app.widget.PawPartyWidgetSnapshot
+import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -96,6 +100,29 @@ class StepSyncWorker(
                 val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, gState)
                 PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity)
             }
+            // Refresh the Home Screen Widget with latest steps & rank
+            val room = runCatching { repo.getRoomCurrent(profile.roomId) }.getOrNull()
+            val selfPlayer = room?.players?.firstOrNull { it.userId == profile.userId }
+            val prevSnap = PawPartyWidgetStore.load(applicationContext)
+            val sameRoom = prevSnap.roomId == profile.roomId
+            val todayDate = TwTimeUtils.todayTw().toString()
+            val todayEntrySteps = entries.firstOrNull { it.date == todayDate }?.steps ?: 0
+            PawPartyWidgetStore.save(
+                applicationContext,
+                PawPartyWidgetSnapshot(
+                    displayName = profile.displayName,
+                    roomId = profile.roomId,
+                    todaySteps = selfPlayer?.todaySteps ?: todayEntrySteps,
+                    weeklySteps = selfPlayer?.weeklySteps ?: if (sameRoom) prevSnap.weeklySteps else 0,
+                    rank = selfPlayer?.rank ?: if (sameRoom) prevSnap.rank else 0,
+                    totalPlayers = selfPlayer?.totalPlayers ?: if (sameRoom) prevSnap.totalPlayers else 0,
+                    avatarType = profile.avatarType,
+                    avatarId = profile.avatarId,
+                    avatarBase64 = profile.avatarBase64,
+                    languageCode = profile.languageCode,
+                ),
+            )
+            PawPartyWidgetProvider.requestUpdate(applicationContext)
             Result.success()
         }.getOrElse {
             Result.retry()

@@ -5,17 +5,21 @@ Every monthly/themed Gacha banner is archived in its own self-contained folder s
 ```
 stepparty/banners/
   <banner-id>/
-    season.json   # Complete Firestore manifest (with raw.githubusercontent.com sprite URLs)
+    season.json   # Complete Firestore manifest (with raw.githubusercontent.com sprite + souvenirPostcardUrl URLs)
     raw/          # Original sprite sheets
     sprites/      # Sliced 256x256 transparent right-facing PNG frames (*_1.png, *_2.png)
+    postcards/    # 720x480 illustrated 3:2 per-pet 5♥ souvenir postcards (pc_<skin_id>.webp)
+  starters/
+    postcards/    # 720x480 illustrated 3:2 souvenir postcards for the 8 starter pets
 ```
 
 ## Available Banners
-| Banner Folder | Theme | Skins | Status |
-|---|---|---|---|
-| `2026-12-santa-fluffy/` | 🎅 Santa & Fluffy Party (8 Santa + 8 Chiikawa-style critters) | 16 | Archived (ready to restore anytime) |
-| `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | Archived (ready to restore anytime) |
-| `2026-12-pusheen-cats/` | 🐱 Chubby Tabby Party (12 Pusheen-style chubby cats) | 12 | Active (`2026-12`) |
+| Banner Folder | Theme | Skins | Souvenir Postcards | Status |
+|---|---|---|---|---|
+| `2026-12-santa-fluffy/` | 🎅 Santa & Fluffy Party (8 Santa + 8 Chiikawa-style critters) | 16 | 16 | Archived (ready to restore anytime) |
+| `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | 12 | Archived (ready to restore anytime) |
+| `2026-12-pusheen-cats/` | 🐱 Chubby Tabby Party (12 Pusheen-style chubby cats) | 12 | 12 | Active (`2026-12`) |
+| `starters/` | 🐾 Starter Pets (8 always-unlocked starters) | 8 | 8 | Always active |
 
 ## Switch or Restore a Banner Live (No APK Update Needed!)
 ```bash

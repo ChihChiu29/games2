@@ -14,7 +14,8 @@
       "weight": 12,
       "bundledDrawableKey": "corner_bear",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_bear.webp"
     },
     {
       "id": "corner_penguin",
@@ -24,7 +25,8 @@
       "weight": 12,
       "bundledDrawableKey": "corner_penguin",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_penguin.webp"
     },
     {
       "id": "corner_cutlet",
@@ -34,7 +36,8 @@
       "weight": 12,
       "bundledDrawableKey": "corner_cutlet",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cutlet.webp"
     },
     {
       "id": "corner_cat",
@@ -44,7 +47,8 @@
       "weight": 12,
       "bundledDrawableKey": "corner_cat",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cat.webp"
     },
     {
       "id": "corner_dino",
@@ -54,7 +58,8 @@
       "weight": 8,
       "bundledDrawableKey": "corner_dino",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_dino.webp"
     },
     {
       "id": "corner_shrimp",
@@ -64,7 +69,8 @@
       "weight": 8,
       "bundledDrawableKey": "corner_shrimp",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_shrimp.webp"
     },
     {
       "id": "corner_boba",
@@ -74,7 +80,8 @@
       "weight": 8,
       "bundledDrawableKey": "corner_boba",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_boba.webp"
     },
     {
       "id": "corner_snail",
@@ -84,7 +91,8 @@
       "weight": 8,
       "bundledDrawableKey": "corner_snail",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_snail.webp"
     },
     {
       "id": "corner_ghost",
@@ -94,7 +102,8 @@
       "weight": 5,
       "bundledDrawableKey": "corner_ghost",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_ghost.webp"
     },
     {
       "id": "corner_sparrow",
@@ -104,7 +113,8 @@
       "weight": 5,
       "bundledDrawableKey": "corner_sparrow",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_sparrow.webp"
     },
     {
       "id": "corner_weed",
@@ -114,7 +124,8 @@
       "weight": 3,
       "bundledDrawableKey": "corner_weed",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_weed.webp"
     },
     {
       "id": "corner_owl",
@@ -124,7 +135,8 @@
       "weight": 3,
       "bundledDrawableKey": "corner_owl",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_1.png",
-      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png"
+      "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png",
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_owl.webp"
     }
   ]
 }

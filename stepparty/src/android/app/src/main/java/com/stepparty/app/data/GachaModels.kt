@@ -27,6 +27,7 @@ data class GachaSkin(
     @DrawableRes val frame2Res: Int? = null,
     val frame1Url: String? = null,
     val frame2Url: String? = null,
+    val souvenirPostcardUrl: String? = null,
     val seasonId: String = "2026-12",
 ) {
     fun localizedName(language: AppLanguage): String =

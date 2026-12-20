@@ -36,6 +36,8 @@ def main() -> int:
             f"Skin {sk['id']} must provide bundledDrawableKey or frame1Url+frame2Url"
         )
 
+    souvenir_count = sum(1 for sk in skins if sk.get("souvenirPostcardUrl"))
+
     payload = {
         "seasonId": season_id,
         "themeIcon": data.get("themeIcon", "🎁"),
@@ -48,7 +50,7 @@ def main() -> int:
     }
 
     if args.dry_run:
-        print(f"[DRY RUN] Validated gachaSeasons/{season_id} ({len(skins)} skins)")
+        print(f"[DRY RUN] Validated gachaSeasons/{season_id} ({len(skins)} skins, {souvenir_count} souvenir postcards)")
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
 

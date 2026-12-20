@@ -366,8 +366,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             isSending = state.isSendingPostcard,
                             infoMessage = state.infoMessage,
                             errorMessage = state.errorMessage,
-                            onSendPostcard = { toUid, toName, messengerId, sceneId, photoB64, msg ->
-                                vm.sendPostcard(toUid, toName, messengerId, sceneId, photoB64, msg)
+                            onSendPostcard = { toUid, toName, messengerId, photoB64, msg ->
+                                vm.sendPostcard(toUid, toName, messengerId, photoB64, msg)
                             },
                             onToggleShowoff = { pc -> vm.toggleShowoffPostcard(pc) },
                         )
@@ -415,7 +415,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                 postcard = delivering,
                 isPinnedShowoff = delivering.id in state.gachaState.showoffPostcardIds,
                 onToggleShowoff = { vm.toggleShowoffPostcard(delivering) },
-                onDismiss = { vm.dismissDeliveringPostcard() },
+                onAccept = { vm.acceptDeliveringPostcard() },
+                onDecline = { vm.declineDeliveringPostcard() },
             )
         }
 

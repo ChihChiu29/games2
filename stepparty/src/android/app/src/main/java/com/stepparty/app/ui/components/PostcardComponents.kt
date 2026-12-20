@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.PostcardCatalog
 import com.stepparty.app.ui.theme.CoralPrimary
@@ -130,7 +131,8 @@ fun PostcardCanvasView(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                val isDark = scene.id == "starry_hill"
+                val souvenirUrl = postcard.souvenirImageUrl
+                    ?: PostcardCatalog.souvenirImageUrlFor(postcard.messengerSkinId)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -138,21 +140,34 @@ fun PostcardCanvasView(
                             Brush.verticalGradient(
                                 colors = listOf(Color(scene.topColorHex), Color(scene.bottomColorHex)),
                             ),
-                        )
-                        .padding(12.dp),
+                        ),
                 ) {
-                    Text(
-                        text = scene.decorEmojis,
-                        fontSize = 24.sp,
-                        modifier = Modifier.align(Alignment.TopStart),
-                    )
-                    Text(
-                        text = scene.localizedTitle(s.language),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isDark) Color(0xFFFFF4C2) else EspressoText.copy(alpha = 0.78f),
-                        modifier = Modifier.align(Alignment.BottomStart),
-                    )
+                    if (!souvenirUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = souvenirUrl,
+                            contentDescription = "Souvenir Postcard Art",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        val isDark = scene.id == "starry_hill"
+                        Text(
+                            text = scene.decorEmojis,
+                            fontSize = 24.sp,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(12.dp),
+                        )
+                        Text(
+                            text = scene.localizedTitle(s.language),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isDark) Color(0xFFFFF4C2) else EspressoText.copy(alpha = 0.78f),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp),
+                        )
+                    }
                 }
             }
 
@@ -272,6 +287,8 @@ fun PostcardMiniThumbnail(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
+                val souvenirUrl = postcard.souvenirImageUrl
+                    ?: PostcardCatalog.souvenirImageUrlFor(postcard.messengerSkinId)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -280,7 +297,16 @@ fun PostcardMiniThumbnail(
                                 colors = listOf(Color(scene.topColorHex), Color(scene.bottomColorHex)),
                             ),
                         ),
-                )
+                ) {
+                    if (!souvenirUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = souvenirUrl,
+                            contentDescription = "Showoff Souvenir",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
             }
             Box(modifier = Modifier.align(Alignment.BottomEnd)) {
                 RunningSticker(
@@ -306,7 +332,8 @@ fun PostcardDeliveryDialog(
     postcard: Postcard,
     isPinnedShowoff: Boolean,
     onToggleShowoff: () -> Unit,
-    onDismiss: () -> Unit,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit = {},
 ) {
     val s = LocalStrings.current
     val runProgress = remember(postcard.id) { Animatable(0f) }
@@ -315,7 +342,7 @@ fun PostcardDeliveryDialog(
         runProgress.animateTo(1f, tween(durationMillis = 1500, easing = LinearEasing))
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (postcard.isSouvenir) onAccept() }) {
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = Color.White,
@@ -366,25 +393,52 @@ fun PostcardDeliveryDialog(
                 )
 
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onToggleShowoff,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(
-                        text = if (isPinnedShowoff) s.postcardUnpinShowoffBtn else s.postcardPinShowoffBtn,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isPinnedShowoff) MintSecondary else CoralPrimary,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
-                ) {
-                    Text(s.forageCollectBtn, fontWeight = FontWeight.Bold)
+                if (postcard.isSouvenir) {
+                    OutlinedButton(
+                        onClick = onToggleShowoff,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            text = if (isPinnedShowoff) s.postcardUnpinShowoffBtn else s.postcardPinShowoffBtn,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isPinnedShowoff) MintSecondary else CoralPrimary,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onAccept,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    ) {
+                        Text(s.forageCollectBtn, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onDecline,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(
+                                text = s.postcardDeclineBtn,
+                                fontWeight = FontWeight.Bold,
+                                color = MutedBrown,
+                            )
+                        }
+                        Button(
+                            onClick = onAccept,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                        ) {
+                            Text(s.postcardAcceptBtn, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }

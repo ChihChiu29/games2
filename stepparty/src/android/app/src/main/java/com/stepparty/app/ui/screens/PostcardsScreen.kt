@@ -1,13 +1,6 @@
 package com.stepparty.app.ui.screens
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
-import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,14 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +60,7 @@ import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.PostcardCatalog
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.ui.components.PostcardCanvasView
+import com.stepparty.app.ui.components.PostcardCropDialog
 import com.stepparty.app.ui.components.PostcardViewerDialog
 import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.theme.CoralPrimary
@@ -77,10 +69,6 @@ import com.stepparty.app.ui.theme.EspressoText
 import com.stepparty.app.ui.theme.LocalStrings
 import com.stepparty.app.ui.theme.MutedBrown
 import com.stepparty.app.ui.theme.SoftPeachSurface
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 @Composable
 fun PostcardsScreen(
@@ -97,8 +85,7 @@ fun PostcardsScreen(
         toUserId: String,
         toDisplayName: String,
         messengerSkinId: String,
-        premadeSceneId: String?,
-        photoBase64: String?,
+        photoBase64: String,
         message: String,
     ) -> Unit,
     onToggleShowoff: (Postcard) -> Unit,
@@ -126,8 +113,8 @@ fun PostcardsScreen(
             gachaSeason = gachaSeason,
             gachaState = gachaState,
             isSending = isSending,
-            onSend = { toUid, toName, messengerId, sceneId, photoB64, msg ->
-                onSendPostcard(toUid, toName, messengerId, sceneId, photoB64, msg)
+            onSend = { toUid, toName, messengerId, photoB64, msg ->
+                onSendPostcard(toUid, toName, messengerId, photoB64, msg)
                 showComposer = false
             },
             onDismiss = { showComposer = false },
@@ -305,15 +292,12 @@ private fun SendPostcardDialog(
         toUserId: String,
         toDisplayName: String,
         messengerSkinId: String,
-        premadeSceneId: String?,
-        photoBase64: String?,
+        photoBase64: String,
         message: String,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val s = LocalStrings.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val recipients = remember(roomCurrent, profile.userId) {
         val all = roomCurrent?.players.orEmpty()
@@ -326,7 +310,7 @@ private fun SendPostcardDialog(
         PostcardCatalog.unusedMessengerSkinIds(profile, gachaState)
     }
     var selectedMessenger by remember(unusedMessengers) { mutableStateOf(unusedMessengers.firstOrNull()) }
-    var selectedSceneId by remember { mutableStateOf(PostcardCatalog.premadeScenes.first().id) }
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     var photoBase64 by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
 
@@ -334,10 +318,19 @@ private fun SendPostcardDialog(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                photoBase64 = compressPostcardPhoto(context, uri)
-            }
+            pendingCropUri = uri
         }
+    }
+
+    if (pendingCropUri != null) {
+        PostcardCropDialog(
+            imageUri = pendingCropUri!!,
+            onDismiss = { pendingCropUri = null },
+            onCropped = { b64 ->
+                pendingCropUri = null
+                photoBase64 = b64
+            },
+        )
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -376,34 +369,24 @@ private fun SendPostcardDialog(
                     }
                 }
 
-                // 2. Scene or Album Photo
+                // 2. Album Photo Picker (with interactive 3:2 Pan & Zoom cropper; wrapped in banner frame)
                 Text(s.postcardChooseSceneOrPhoto, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MutedBrown)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    FilterChip(
-                        selected = photoBase64 != null,
-                        onClick = {
-                            photoPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text(s.postcardPickPhotoBtn, fontSize = 12.sp) },
-                    )
-                    PostcardCatalog.premadeScenes.forEach { sc ->
-                        FilterChip(
-                            selected = photoBase64 == null && selectedSceneId == sc.id,
-                            onClick = {
-                                photoBase64 = null
-                                selectedSceneId = sc.id
-                            },
-                            label = { Text("${sc.emoji} ${sc.localizedTitle(s.language)}", fontSize = 12.sp) },
+                OutlinedButton(
+                    onClick = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (photoBase64 == null) s.postcardPickPhotoBtn else s.postcardRepickPhotoBtn,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                    )
                 }
 
                 // 3. Unused Pet Messenger picker
@@ -457,8 +440,8 @@ private fun SendPostcardDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Live Preview
-                if (selectedMessenger != null) {
+                // Live Preview once photo & messenger are chosen
+                if (photoBase64 != null && selectedMessenger != null) {
                     val mId = selectedMessenger!!
                     val meta = gachaSeason.skins.firstOrNull { it.id == mId }
                         ?: gachaState.unlockedSkinsMeta[mId]
@@ -474,7 +457,8 @@ private fun SendPostcardDialog(
                             messengerFrame1Url = meta?.frame1Url,
                             messengerFrame2Url = meta?.frame2Url,
                             frameThemeId = PostcardCatalog.frameThemeForSeason(gachaSeason),
-                            premadeSceneId = if (photoBase64 == null) selectedSceneId else null,
+                            premadeSceneId = null,
+                            souvenirImageUrl = null,
                             photoBase64 = photoBase64,
                             message = message,
                         ),
@@ -495,11 +479,12 @@ private fun SendPostcardDialog(
                         Text(s.cancelBtn)
                     }
                     Button(
-                        enabled = !isSending && selectedRecipient != null && selectedMessenger != null,
+                        enabled = !isSending && selectedRecipient != null && selectedMessenger != null && photoBase64 != null,
                         onClick = {
                             val r = selectedRecipient ?: return@Button
                             val m = selectedMessenger ?: return@Button
-                            onSend(r.userId, r.displayName, m, selectedSceneId, photoBase64, message)
+                            val p = photoBase64 ?: return@Button
+                            onSend(r.userId, r.displayName, m, p, message)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
@@ -515,61 +500,4 @@ private fun SendPostcardDialog(
             }
         }
     }
-}
-
-/**
- * Downsamples (via inSampleSize) & compresses a picked album photo to a compact 480x320 WebP Base64
- * (~25-40 KB) with EXIF rotation, recycling intermediate bitmaps to prevent OOM on 12-50MP photos.
- */
-private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
-    runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 480) {
-            sample *= 2
-        }
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-        val raw = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
-            ?: return@withContext null
-
-        val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
-            ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        } ?: ExifInterface.ORIENTATION_NORMAL
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-        }
-        val rotated = if (!matrix.isIdentity) {
-            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
-                if (it !== raw) raw.recycle()
-            }
-        } else {
-            raw
-        }
-        val scale = minOf(480f / maxOf(rotated.width, rotated.height), 1f)
-        val tw = (rotated.width * scale).toInt().coerceAtLeast(1)
-        val th = (rotated.height * scale).toInt().coerceAtLeast(1)
-        val resized = if (tw != rotated.width || th != rotated.height) {
-            Bitmap.createScaledBitmap(rotated, tw, th, true).also {
-                if (it !== rotated) rotated.recycle()
-            }
-        } else {
-            rotated
-        }
-        val baos = ByteArrayOutputStream()
-        val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Bitmap.CompressFormat.WEBP_LOSSY
-        } else {
-            @Suppress("DEPRECATION")
-            Bitmap.CompressFormat.WEBP
-        }
-        resized.compress(fmt, 76, baos)
-        resized.recycle()
-        Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-    }.getOrNull()
 }

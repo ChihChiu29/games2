@@ -759,6 +759,7 @@ class FirebaseRepository(private val context: Context) {
                 frame2Res = bundled?.second,
                 frame1Url = f1Url,
                 frame2Url = f2Url,
+                souvenirPostcardUrl = m["souvenirPostcardUrl"] as? String,
                 seasonId = seasonId,
             )
         }
@@ -795,21 +796,30 @@ class FirebaseRepository(private val context: Context) {
             .await()
     }
 
-    suspend fun getMyPostcards(roomId: String): Pair<List<Postcard>, List<Postcard>> {
+    data class RemotePostcardsSnapshot(
+        val souvenirs: List<Postcard>,
+        val incomingTransit: List<Postcard>,
+        val sentTransit: List<Postcard>,
+        val rejectionNotices: List<Postcard>,
+    )
+
+    suspend fun getMyPostcards(roomId: String): RemotePostcardsSnapshot {
         val uid = ensureSignedIn()
         val db = requireDb()
-        val received = mutableListOf<Postcard>()
-        val sent = mutableListOf<Postcard>()
+        val souvenirs = mutableListOf<Postcard>()
+        val incomingTransit = mutableListOf<Postcard>()
+        val sentTransit = mutableListOf<Postcard>()
+        val rejectionNotices = mutableListOf<Postcard>()
 
-        // 1. Self-owned 5-heart souvenir postcards (persist across rooms!)
+        // 1. Self-owned 5-heart souvenir postcards (persist across rooms; tiny URL-only docs)
         runCatching {
             val souvSnap = db.collection("users").document(uid)
                 .collection("postcards")
                 .get().await()
-            souvSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { received.add(it) }
+            souvSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { souvenirs.add(it) }
         }
 
-        // 2. Room postcards addressed to or sent by current user (newest 100)
+        // 2. Room transit postcards (only undelivered mail + pending rejection notices)
         if (roomId.isNotBlank()) {
             val cleanRoom = normalizeRoomId(roomId)
             runCatching {
@@ -819,12 +829,55 @@ class FirebaseRepository(private val context: Context) {
                     .limit(100)
                     .get().await()
                 roomSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { pc ->
-                    if (pc.toUserId == uid) received.add(pc)
-                    if (pc.fromUserId == uid && !pc.isSouvenir) sent.add(pc)
+                    if (pc.rejected) {
+                        if (pc.fromUserId == uid) rejectionNotices.add(pc)
+                    } else {
+                        if (pc.toUserId == uid) incomingTransit.add(pc)
+                        if (pc.fromUserId == uid && !pc.isSouvenir) sentTransit.add(pc)
+                    }
                 }
             }
         }
-        return received.sortedByDescending { it.createdAtMs } to sent.sortedByDescending { it.createdAtMs }
+        return RemotePostcardsSnapshot(
+            souvenirs = souvenirs.sortedByDescending { it.createdAtMs },
+            incomingTransit = incomingTransit.sortedByDescending { it.createdAtMs },
+            sentTransit = sentTransit.sortedByDescending { it.createdAtMs },
+            rejectionNotices = rejectionNotices.sortedByDescending { it.createdAtMs },
+        )
+    }
+
+    suspend fun deleteRoomPostcard(roomId: String, postcardId: String) {
+        if (roomId.isBlank() || postcardId.isBlank()) return
+        ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        db.collection("rooms").document(cleanRoom)
+            .collection("postcards").document(postcardId)
+            .delete()
+            .await()
+    }
+
+    /**
+     * Immediately purges the photo payload from Firebase and leaves a tiny (~250 B) rejection notice
+     * so the original sender sees who declined, after which the sender's client deletes the notice.
+     */
+    suspend fun rejectRoomPostcard(roomId: String, postcard: Postcard) {
+        if (roomId.isBlank()) return
+        ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val notice = postcard.copy(
+            photoBase64 = null,
+            souvenirImageUrl = null,
+            message = "",
+            rejected = true,
+            read = false,
+            createdAtMs = System.currentTimeMillis(),
+        )
+        db.collection("rooms").document(cleanRoom)
+            .collection("postcards").document(postcard.id)
+            .set(serializePostcard(notice))
+            .await()
     }
 
     suspend fun markPostcardRead(roomId: String, postcard: Postcard) {
@@ -867,10 +920,12 @@ class FirebaseRepository(private val context: Context) {
         "messengerFrame2Url" to p.messengerFrame2Url,
         "frameThemeId" to p.frameThemeId,
         "premadeSceneId" to p.premadeSceneId,
+        "souvenirImageUrl" to p.souvenirImageUrl,
         "photoBase64" to p.photoBase64,
         "message" to p.message.take(120),
         "isSouvenir" to p.isSouvenir,
         "read" to p.read,
+        "rejected" to p.rejected,
         "createdAtMs" to p.createdAtMs,
     )
 
@@ -889,10 +944,12 @@ class FirebaseRepository(private val context: Context) {
             messengerFrame2Url = data["messengerFrame2Url"] as? String,
             frameThemeId = (data["frameThemeId"] as? String) ?: "pusheen",
             premadeSceneId = data["premadeSceneId"] as? String,
+            souvenirImageUrl = data["souvenirImageUrl"] as? String,
             photoBase64 = data["photoBase64"] as? String,
             message = (data["message"] as? String) ?: "",
             isSouvenir = (data["isSouvenir"] as? Boolean) ?: false,
             read = (data["read"] as? Boolean) ?: false,
+            rejected = (data["rejected"] as? Boolean) ?: false,
             createdAtMs = (data["createdAtMs"] as? Number)?.toLong() ?: 0L,
         )
     }

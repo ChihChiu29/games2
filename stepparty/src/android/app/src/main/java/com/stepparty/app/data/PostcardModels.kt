@@ -12,11 +12,13 @@ data class Postcard(
     val messengerFrame1Url: String? = null,
     val messengerFrame2Url: String? = null,
     val frameThemeId: String = "pusheen",
-    val premadeSceneId: String? = "cozy_cafe",
+    val premadeSceneId: String? = null,
+    val souvenirImageUrl: String? = null,
     val photoBase64: String? = null,
     val message: String = "",
     val isSouvenir: Boolean = false,
     val read: Boolean = false,
+    val rejected: Boolean = false,
     val createdAtMs: Long = System.currentTimeMillis(),
 )
 
@@ -35,6 +37,23 @@ data class PremadeScene(
 
 object PostcardCatalog {
     const val MAX_SHOWOFF_POSTCARDS = 3
+    private const val BANNERS_RAW_BASE =
+        "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners"
+
+    private val starterSkinIds = setOf("shiba", "cat", "bunny", "panda", "duck", "frog", "bear", "penguin")
+
+    /** Resolves the permanent GitHub raw URL for a pet's unique 5-heart souvenir postcard artwork. */
+    fun souvenirImageUrlFor(skinId: String, explicitUrl: String? = null): String? {
+        if (!explicitUrl.isNullOrBlank()) return explicitUrl
+        val folder = when {
+            skinId.startsWith("push_") -> "2026-12-pusheen-cats"
+            skinId.startsWith("corner_") -> "2026-12-corner-pals"
+            skinId.startsWith("santa_") || skinId.startsWith("chii_") -> "2026-12-santa-fluffy"
+            skinId in starterSkinIds -> "starters"
+            else -> return null
+        }
+        return "$BANNERS_RAW_BASE/$folder/postcards/pc_$skinId.webp"
+    }
 
     val premadeScenes: List<PremadeScene> = listOf(
         PremadeScene("cozy_cafe", "☕", "Cozy Bakery", "溫馨烘焙屋", 0xFFFFE4D6, 0xFFFFF6EA, "🥐 ☕ 🍩"),
@@ -77,6 +96,7 @@ object PostcardCatalog {
         displayName: String,
         language: AppLanguage,
         nowMs: Long = System.currentTimeMillis(),
+        souvenirImageUrl: String? = null,
     ): Postcard {
         val scene = when {
             skinId.startsWith("santa_") -> sceneFor("snowy_village")
@@ -92,9 +112,9 @@ object PostcardCatalog {
             else -> "starry"
         }
         val msg = if (language == AppLanguage.ZH) {
-            "$petName 達到 5♥ 滿心！特地從${scene.titleZh}寄回專屬紀念明信片給你 💖"
+            "$petName 達到 5♥ 滿心！特地帶回專屬風景紀念明信片給你 💖"
         } else {
-            "$petName reached 5♥! Brought you a special souvenir from ${scene.titleEn} 💖"
+            "$petName reached 5♥! Brought you a unique souvenir postcard 💖"
         }
         return Postcard(
             id = "souvenir_${skinId}",
@@ -107,6 +127,7 @@ object PostcardCatalog {
             messengerFrame2Url = frame2Url,
             frameThemeId = frame,
             premadeSceneId = scene.id,
+            souvenirImageUrl = souvenirImageUrlFor(skinId, souvenirImageUrl),
             photoBase64 = null,
             message = msg,
             isSouvenir = true,

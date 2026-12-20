@@ -689,7 +689,10 @@ class FirebaseRepository(private val context: Context) {
         if (!state.loadedFromServer) return
         val uid = ensureSignedIn()
         val db = requireDb()
-        val metaSerialized = state.unlockedSkinsMeta.mapValues { (_, sk) ->
+        val stateRef = db.collection("users").document(uid)
+            .collection("gacha").document("state")
+
+        val localMetaSerialized = state.unlockedSkinsMeta.mapValues { (_, sk) ->
             mapOf(
                 "nameEn" to sk.nameEn,
                 "nameZh" to sk.nameZh,
@@ -710,28 +713,57 @@ class FirebaseRepository(private val context: Context) {
                 "pokedTodayGain" to ph.pokedTodayGain,
             )
         }
-        val doc = mapOf(
-            "peakLifetimeSteps" to state.lifetimeSteps,
-            "spentSteps" to state.spentSteps,
-            "bonusTickets" to state.bonusTickets,
-            "starDust" to state.starDust,
-            "unlockedSkinIds" to state.unlockedSkinIds.toList(),
-            "unlockedSkinsMeta" to metaSerialized,
-            "claimedWinWeeks" to state.claimedWinWeeks.toList(),
-            "claimedCoopWeeks" to state.claimedCoopWeeks.toList(),
-            "petHearts" to heartsSerialized,
-            "lastWalkHeartSteps" to state.lastWalkHeartSteps,
-            "foodInventory" to state.foodInventory,
-            "lastForageCheckMs" to state.lastForageCheckMs,
-            "souvenirClaimedSkinIds" to state.souvenirClaimedSkinIds.toList(),
-            "showoffPostcardIds" to state.showoffPostcardIds.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS),
-            "updatedAt" to System.currentTimeMillis(),
-            "expireAt" to playerExpireAt(),
-        )
-        db.collection("users").document(uid)
-            .collection("gacha").document("state")
-            .set(doc, SetOptions.mergeFields(doc.keys.toList()))
-            .await()
+
+        // Atomic monotonic merge: never let a stale in-memory client overwrite server-granted
+        // unlocked pets, metadata, claimed weeks, souvenirs, or peakLifetimeSteps.
+        db.runTransaction { tx ->
+            val snap = tx.get(stateRef)
+            val serverPeak = (snap.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
+            val serverUnlocked = (snap.get("unlockedSkinIds") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val serverClaimedWin = (snap.get("claimedWinWeeks") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val serverClaimedCoop = (snap.get("claimedCoopWeeks") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val serverSouvenirs = (snap.get("souvenirClaimedSkinIds") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val mergedMeta = mutableMapOf<String, Any>()
+            (snap.get("unlockedSkinsMeta") as? Map<*, *>)?.forEach { (k, v) ->
+                val id = k as? String ?: return@forEach
+                if (v is Map<*, *>) mergedMeta[id] = v
+            }
+            localMetaSerialized.forEach { (k, v) ->
+                mergedMeta[k] = v
+            }
+
+            val doc = mapOf(
+                "peakLifetimeSteps" to maxOf(serverPeak, state.lifetimeSteps),
+                "spentSteps" to state.spentSteps,
+                "bonusTickets" to state.bonusTickets,
+                "starDust" to state.starDust,
+                "unlockedSkinIds" to (serverUnlocked + state.unlockedSkinIds).toList(),
+                "unlockedSkinsMeta" to mergedMeta,
+                "claimedWinWeeks" to (serverClaimedWin + state.claimedWinWeeks).toList(),
+                "claimedCoopWeeks" to (serverClaimedCoop + state.claimedCoopWeeks).toList(),
+                "petHearts" to heartsSerialized,
+                "lastWalkHeartSteps" to state.lastWalkHeartSteps,
+                "foodInventory" to state.foodInventory,
+                "lastForageCheckMs" to state.lastForageCheckMs,
+                "souvenirClaimedSkinIds" to (serverSouvenirs + state.souvenirClaimedSkinIds).toList(),
+                "showoffPostcardIds" to state.showoffPostcardIds.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS),
+                "updatedAt" to System.currentTimeMillis(),
+                "expireAt" to playerExpireAt(),
+            )
+            tx.set(stateRef, doc, SetOptions.mergeFields(doc.keys.toList()))
+        }.await()
     }
 
     /**

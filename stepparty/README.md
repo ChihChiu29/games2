@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.52.apk
+   # Output: stepparty/release/stepparty_v3.53.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.53:** Converted `FirebaseRepository.saveGachaUserState()` into an **atomic monotonic Firestore transaction** that unions `unlockedSkinIds`, `unlockedSkinsMeta`, `claimedWinWeeks`, `claimedCoopWeeks`, `souvenirClaimedSkinIds`, and `max(peakLifetimeSteps)` with the server snapshot — making it impossible for a stale in-memory client to ever overwrite server-granted pets or past unlocks.
 - **v3.52:** Deep-audit hardening: cached remote-URL pet sprites (`filesDir/widget_pet_cache.png`) so the Home Screen Widget renders exclusive & future remote-only pets cleanly instead of falling back to Shiba; persisted 5♥ souvenir postcards *before* marking `souvenirClaimedSkinIds` so a transient failure can never permanently lose a one-time souvenir; localized starter pet names in `StepSyncWorker` 5♥ souvenirs; preserved selected friend in `GiftSnackDialog` during live room updates; and localized the `"✨ Exclusive / 限定專屬"` section header on the Pets tab.
 - **v3.51:** Preserved `souvenirPostcardUrl` inside `unlockedSkinsMeta` in `FirebaseRepository` (`getGachaUserState` & `saveGachaUserState`) so exclusive non-banner Legendary pets retain their custom 5-Heart Souvenir Postcard URLs across saves.
 - **v3.50:** Critical data-safety fix preventing unlocked pets from ever being overwritten on transient Firestore read failures: removed `runCatching.getOrNull()` around `gacha/state` read in `FirebaseRepository.getGachaUserState()`, added `GachaUserState.loadedFromServer` hard guard in `saveGachaUserState()`, and guarded `StepPartyViewModel.syncStepsAndRefreshRoom()` so uninitialized state can never be persisted to Firestore.

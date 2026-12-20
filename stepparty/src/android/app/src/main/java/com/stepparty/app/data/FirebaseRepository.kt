@@ -1053,6 +1053,7 @@ class FirebaseRepository(private val context: Context) {
             customMessages = msgs,
             weekStart = doc.getString("weekStart") ?: "",
             weeklySteps = (doc.getLong("weeklySteps") ?: 0L).toInt(),
+            rawWeeklySteps = (doc.getLong("rawWeeklySteps") ?: doc.getLong("weeklySteps") ?: 0L).toInt(),
             todayDate = doc.getString("todayDate") ?: "",
             todaySteps = (doc.getLong("todaySteps") ?: 0L).toInt(),
             petBoostPercent = (doc.getLong("petBoostPercent") ?: 0L).toInt(),

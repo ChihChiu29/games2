@@ -470,34 +470,46 @@ private fun PlayerRaceLaneCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = numFmt.format(player.weeklySteps),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = if (player.rank == 1) CoralPrimary else EspressoText,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        if (player.petBoostPercent != 0) {
+                            val isPos = player.petBoostPercent > 0
+                            val sign = if (isPos) "+" else ""
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isPos) MintSecondary.copy(alpha = 0.22f) else CoralPrimary.copy(alpha = 0.16f))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = "$sign${player.petBoostPercent}%",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isPos) Color(0xFF157A5C) else Color(0xFFC0452C),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
                     Text(
-                        text = s.stepsCount(numFmt.format(player.weeklySteps)),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = if (player.rank == 1) CoralPrimary else EspressoText,
+                        text = "👣 ${s.stepsCount(numFmt.format(player.rawWeeklySteps))}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MutedBrown,
                         maxLines = 1,
                         softWrap = false,
                     )
-                    if (player.petBoostPercent != 0) {
-                        val isPos = player.petBoostPercent > 0
-                        val sign = if (isPos) "+" else ""
-                        Spacer(Modifier.height(2.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isPos) MintSecondary.copy(alpha = 0.22f) else CoralPrimary.copy(alpha = 0.16f))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                        ) {
-                            Text(
-                                text = "$sign${player.petBoostPercent}%",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isPos) Color(0xFF157A5C) else Color(0xFFC0452C),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
                 }
             }
 

@@ -40,6 +40,7 @@ data class RoomPlayer(
     val avatarFrame2Url: String? = null,
     val customMessages: List<String> = emptyList(),
     val weeklySteps: Int,
+    val rawWeeklySteps: Int = weeklySteps,
     val todaySteps: Int,
     val rank: Int,
     val totalPlayers: Int,

@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.42.apk
+   # Output: stepparty/release/stepparty_v3.43.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.43:** Party race cards now display both the **adjusted Party score + pet boost pill (`[+/-X%]`)** on top and the player's **actual raw walking steps (`👣 13,135 steps`)** underneath, wired directly from `rawWeeklySteps` in Firestore.
 - **v3.42:** Hardened `PostcardExporter` (`finally` cleanup of failed `IS_PENDING` MediaStore rows, `HttpURLConnection.disconnect()` + HTTP 2xx check, API 26–28 external-pictures fallback, and sanitized export filenames).
 - **v3.41:** Upgraded local postcard storage to **individual binary `.webp` files (`filesDir/postcards/`) + lightweight metadata index** supporting up to **1,000 accepted postcards** smoothly with `LazyColumn` + Coil lazy decoding (auto-migrates legacy `accepted_postcards.json`); merged received, 5♥ souvenirs, and in-transit sent cards into a **single chronological feed** sorted newest-first by action time; added **💾 Save to Gallery (`Pictures/PawParty/`)** via `PostcardExporter` and **🗑️ Delete** (auto-unpinning Showoff cards) inside `PostcardViewerDialog`.
 - **v3.40:** Fixed sender's **📤 Sent** postcard list so it only shows **in-transit** postcards still waiting in Firebase (`snap.sentTransit`) instead of keeping a permanent local copy — once the recipient accepts (or declines) a postcard, it disappears from the sender's side automatically too.

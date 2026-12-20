@@ -53,6 +53,7 @@ object RoomRankingUtils {
         val customMessages: List<String>,
         val weekStart: String,
         val weeklySteps: Int,
+        val rawWeeklySteps: Int = weeklySteps,
         val todayDate: String,
         val todaySteps: Int,
         val petBoostPercent: Int = 0,
@@ -101,6 +102,7 @@ object RoomRankingUtils {
 
         val players = members.map { m ->
             val wSteps = effectiveWeekly[m.userId] ?: 0
+            val rSteps = if (m.weekStart == wsStr) m.rawWeeklySteps.coerceAtLeast(0) else 0
             val tSteps = if (m.todayDate == todayStr) m.todaySteps.coerceAtLeast(0) else 0
             RoomPlayer(
                 userId = m.userId,
@@ -112,6 +114,7 @@ object RoomRankingUtils {
                 avatarFrame2Url = m.avatarFrame2Url,
                 customMessages = m.customMessages.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
                 weeklySteps = wSteps,
+                rawWeeklySteps = rSteps,
                 todaySteps = tSteps,
                 rank = ranks[m.userId] ?: total.coerceAtLeast(1),
                 totalPlayers = total,

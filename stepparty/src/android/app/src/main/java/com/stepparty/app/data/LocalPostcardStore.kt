@@ -26,11 +26,11 @@ class LocalPostcardStore(private val context: Context) {
 
     suspend fun addReceived(postcard: Postcard) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val (rec, sent) = readUnsafe()
+            val (rec, _) = readUnsafe()
             val updated = (listOf(postcard.copy(read = true)) + rec.filterNot { it.id == postcard.id })
                 .sortedByDescending { it.createdAtMs }
                 .take(MAX_STORED)
-            writeUnsafe(updated, sent)
+            writeUnsafe(updated, emptyList())
         }
     }
 

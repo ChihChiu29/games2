@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.39.apk
+   # Output: stepparty/release/stepparty_v3.40.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.40:** Fixed sender's **📤 Sent** postcard list so it only shows **in-transit** postcards still waiting in Firebase (`snap.sentTransit`) instead of keeping a permanent local copy — once the recipient accepts (or declines) a postcard, it disappears from the sender's side automatically too.
 - **v3.39:** Hardened incremental step-delta sync: reset `rawWeeklySteps = 0` on Sunday week rollover in `saveProfileAndJoinRoom()`, and updated background `StepSyncWorker` to claim 5♥ souvenirs immediately upon reaching `5.0♥` and avoid `lastWalkHeartSteps < 0` overshoot.
 - **v3.38:** Fixed pet multiplier bug so switching pets NEVER alters previously earned weekly steps: on each step sync, `FirebaseRepository.syncDailySteps()` tracks `rawWeeklySteps`, computes `rawDelta = new - prevRaw`, **first** updates the currently equipped pet's hearts from `rawDelta`, **then** applies that pet's updated multiplier **only** to `rawDelta` (`baseBoosted + boostedDelta`). Restored all existing players' current week in Firestore back to exact `1.0x` raw steps (with client-side legacy fallback too) so multipliers apply strictly to future step updates.
 - **v3.37:** Added `Modifier.weight(1f, fill = false)` on the PawParty Brand Header title so the version pill always stays visible even on narrow screens or large system font scales.

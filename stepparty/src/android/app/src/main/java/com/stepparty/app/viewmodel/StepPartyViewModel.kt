@@ -682,9 +682,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun loadPostcards(syncShowoffsToRoom: Boolean = false) {
         viewModelScope.launch {
-            val (localRec, localSent) = localPostcards.loadAll()
+            val (localRec, _) = localPostcards.loadAll()
             if (!repo.isConfigured()) {
-                _uiState.update { it.copy(receivedPostcards = localRec, sentPostcards = localSent) }
+                _uiState.update { it.copy(receivedPostcards = localRec, sentPostcards = emptyList()) }
                 return@launch
             }
             val roomId = _uiState.value.profile.roomId
@@ -717,16 +717,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val mergedReceived = receivedById.values.sortedByDescending { it.createdAtMs }
 
-                val sentById = linkedMapOf<String, Postcard>()
-                localSent.forEach { sentById[it.id] = it }
-                snap.sentTransit.forEach { if (it.id !in sentById) sentById[it.id] = it }
-                val mergedSent = sentById.values.sortedByDescending { it.createdAtMs }
+                // Sent list shows ONLY in-transit postcards still awaiting recipient acceptance;
+                // once accepted (or declined), it disappears from the sender's side automatically.
+                val inTransitSent = snap.sentTransit.sortedByDescending { it.createdAtMs }
 
                 val firstUnread = mergedReceived.firstOrNull { !it.read }
                 _uiState.update {
                     it.copy(
                         receivedPostcards = mergedReceived,
-                        sentPostcards = mergedSent,
+                        sentPostcards = inTransitSent,
                         deliveringPostcard = it.deliveringPostcard ?: firstUnread,
                         infoMessage = rejectionBanner ?: it.infoMessage,
                     )
@@ -734,7 +733,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 if (syncShowoffsToRoom && roomId.isNotBlank()) {
                     val showoffIds = _uiState.value.gachaState.showoffPostcardIds
                     if (showoffIds.isNotEmpty()) {
-                        val allById = (mergedReceived + mergedSent).associateBy { it.id }
+                        val allById = mergedReceived.associateBy { it.id }
                         val pinned = showoffIds.mapNotNull { allById[it] }
                         runCatching { repo.updateMemberShowoffPostcards(roomId, pinned) }
                     }
@@ -779,7 +778,6 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     createdAtMs = System.currentTimeMillis(),
                 )
                 repo.sendRoomPostcard(profile.roomId, postcard)
-                localPostcards.addSent(postcard)
                 postcard
             }.onSuccess { sent ->
                 _uiState.update {
@@ -816,6 +814,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             val nextUnread = updatedReceived.firstOrNull { !it.read && it.id != current.id }
             ui.copy(
                 receivedPostcards = updatedReceived,
+                sentPostcards = ui.sentPostcards.filterNot { it.id == current.id },
                 deliveringPostcard = nextUnread,
             )
         }
@@ -850,6 +849,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             val nextUnread = updatedReceived.firstOrNull { !it.read }
             ui.copy(
                 receivedPostcards = updatedReceived,
+                sentPostcards = ui.sentPostcards.filterNot { it.id == current.id },
                 deliveringPostcard = nextUnread,
             )
         }
@@ -869,7 +869,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val roomId = _uiState.value.profile.roomId
                 if (!postcardsLoaded && repo.isConfigured()) {
-                    val (localRec, localSent) = localPostcards.loadAll()
+                    val (localRec, _) = localPostcards.loadAll()
                     runCatching { repo.getMyPostcards(roomId) }.onSuccess { snap ->
                         postcardsLoaded = true
                         val recMap = linkedMapOf<String, Postcard>()
@@ -879,7 +879,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         _uiState.update {
                             it.copy(
                                 receivedPostcards = recMap.values.sortedByDescending { p -> p.createdAtMs },
-                                sentPostcards = (localSent + snap.sentTransit).distinctBy { p -> p.id },
+                                sentPostcards = snap.sentTransit.sortedByDescending { p -> p.createdAtMs },
                             )
                         }
                     }

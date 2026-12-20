@@ -11,6 +11,7 @@ Whenever the user asks to **"change banner"** or add a new monthly banner, **BOT
   - `sprites/` — sliced 256×256 transparent right-facing PNGs (`ic_char_<id>_1.png`, `ic_char_<id>_2.png`)
   - `postcards/` — 720×480 illustrated 3:2 per-pet souvenir postcard WebPs (`pc_<skin_id>.webp`)
   - `season.json` — Firestore manifest with permanent `https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/<banner-id>/sprites/...` (`frame1Url`/`frame2Url`) AND `.../postcards/pc_<skin_id>.webp` (`souvenirPostcardUrl`) on every skin so any banner's pets + souvenir postcards can be switched or restored live via `tools/publish_gacha_season.py` with **zero APK rebuild**.
+- **Monthly Firestore Cleanup (Run on Every Banner Change):** Run `python3 stepparty/tools/cleanup_expired_firestore.py` (supports `--dry-run`) alongside `publish_gacha_season.py` to purge expired unaccepted transit postcards (>14 days) and inactive player data (>6 months) on the Spark Free Tier.
 - Update `stepparty/banners/README.md` whenever a new banner is added or switched.
 
 ## 2. Server-Driven Ticket Cost & Promotions

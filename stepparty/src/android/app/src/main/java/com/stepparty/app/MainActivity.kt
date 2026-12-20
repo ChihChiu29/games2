@@ -71,6 +71,7 @@ import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.ui.components.ForageResultDialog
 import com.stepparty.app.ui.components.PostcardDeliveryDialog
+import com.stepparty.app.ui.components.SocialInboxDialog
 import com.stepparty.app.ui.screens.GachaAndIconsScreen
 import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
@@ -329,6 +330,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             roomCurrent = state.roomCurrent,
                             stepSourceStatus = state.stepSourceStatus,
                             isSyncing = state.isSyncing,
+                            infoMessage = state.infoMessage,
                             errorMessage = state.errorMessage,
                             onSync = { vm.syncStepsAndRefreshRoom() },
                             onRequestHealthConnect = {
@@ -337,6 +339,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             onToggleLanguage = { vm.toggleLanguage() },
                             bgmEnabled = state.bgmEnabled,
                             onToggleBgm = { vm.toggleBgm() },
+                            cheeredTodayIds = state.cheeredTodayIds,
+                            onCheerFriend = { uid, name -> vm.cheerFriend(uid, name) },
                         )
 
                         1 -> GachaAndIconsScreen(
@@ -347,10 +351,12 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             isDrawingGacha = state.isDrawingGacha,
                             infoMessage = state.infoMessage,
                             errorMessage = state.errorMessage,
+                            roomFriends = state.roomCurrent?.players.orEmpty().filter { it.userId != state.profile.userId },
                             onDrawGacha = { vm.drawGacha() },
                             onDismissGachaRoll = { vm.dismissGachaResult() },
                             onPokePet = { skinId -> vm.pokePet(skinId) },
                             onFeedPet = { skinId, foodId -> vm.feedPetWithFood(skinId, foodId) },
+                            onGiftSnack = { foodId, toUid, toName -> vm.giftSnackToFriend(foodId, toUid, toName) },
                             onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
                                 vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
                             },
@@ -419,6 +425,13 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                 onToggleShowoff = { vm.toggleShowoffPostcard(delivering) },
                 onAccept = { vm.acceptDeliveringPostcard() },
                 onDecline = { vm.declineDeliveringPostcard() },
+            )
+        }
+
+        if (state.incomingSocialEvents.isNotEmpty()) {
+            SocialInboxDialog(
+                events = state.incomingSocialEvents,
+                onDismiss = { vm.dismissSocialInbox() },
             )
         }
 

@@ -989,6 +989,67 @@ class FirebaseRepository(private val context: Context) {
             .await()
     }
 
+    /** Sends a transient daily cheer (+0.1♥) or snack gift to a friend in [roomId] (14-day TTL safety net). */
+    suspend fun sendSocialEvent(roomId: String, event: SocialEvent) {
+        if (roomId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val payload = mapOf(
+            "id" to event.id,
+            "type" to event.type,
+            "fromUserId" to uid,
+            "fromDisplayName" to event.fromDisplayName.trim().take(32),
+            "toUserId" to event.toUserId,
+            "heartBonus" to event.heartBonus,
+            "foodId" to event.foodId,
+            "createdAtMs" to event.createdAtMs,
+            "expireAt" to transitExpireAt(),
+        )
+        db.collection("rooms").document(cleanRoom)
+            .collection("socialEvents").document(event.id)
+            .set(payload)
+            .await()
+    }
+
+    /** Fetches all pending social events (cheers & snack gifts) addressed to the current user in [roomId]. */
+    suspend fun getIncomingSocialEvents(roomId: String): List<SocialEvent> {
+        if (roomId.isBlank()) return emptyList()
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val snap = db.collection("rooms").document(cleanRoom)
+            .collection("socialEvents")
+            .whereEqualTo("toUserId", uid)
+            .limit(50)
+            .get().await()
+        return snap.documents.mapNotNull { doc ->
+            val type = doc.getString("type") ?: return@mapNotNull null
+            SocialEvent(
+                id = doc.id,
+                type = type,
+                fromUserId = doc.getString("fromUserId") ?: "",
+                fromDisplayName = doc.getString("fromDisplayName") ?: "Friend",
+                toUserId = doc.getString("toUserId") ?: uid,
+                heartBonus = doc.getDouble("heartBonus") ?: SocialEvent.CHEER_HEART_BONUS,
+                foodId = doc.getString("foodId"),
+                createdAtMs = doc.getLong("createdAtMs") ?: 0L,
+            )
+        }.sortedBy { it.createdAtMs }
+    }
+
+    /** Deletes a consumed social event from Firebase immediately after applying it. */
+    suspend fun deleteSocialEvent(roomId: String, eventId: String) {
+        if (roomId.isBlank() || eventId.isBlank()) return
+        ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        db.collection("rooms").document(cleanRoom)
+            .collection("socialEvents").document(eventId)
+            .delete()
+            .await()
+    }
+
     private fun serializePostcard(p: Postcard): Map<String, Any?> = mapOf(
         "id" to p.id,
         "fromUserId" to p.fromUserId,

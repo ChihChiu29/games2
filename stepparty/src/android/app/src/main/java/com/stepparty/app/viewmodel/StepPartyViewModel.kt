@@ -11,6 +11,7 @@ import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.DailyHistoryResponse
 import com.stepparty.app.data.DailyStepEntry
 import com.stepparty.app.data.FirebaseRepository
+import com.stepparty.app.data.FoodCatalog
 import com.stepparty.app.data.FoodForageEngine
 import com.stepparty.app.data.ForagedFoodDrop
 import com.stepparty.app.data.GachaEngine
@@ -28,6 +29,7 @@ import com.stepparty.app.data.PostcardExporter
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
+import com.stepparty.app.data.SocialEvent
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.steps.StepManager
@@ -70,6 +72,8 @@ data class StepPartyUiState(
     val gachaState: GachaUserState = GachaUserState(),
     val lastGachaRoll: GachaRollResult? = null,
     val recentForageDrops: List<ForagedFoodDrop> = emptyList(),
+    val cheeredTodayIds: Set<String> = emptySet(),
+    val incomingSocialEvents: List<SocialEvent> = emptyList(),
     val receivedPostcards: List<Postcard> = emptyList(),
     val sentPostcards: List<Postcard> = emptyList(),
     val deliveringPostcard: Postcard? = null,
@@ -134,6 +138,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         syncStepsAndRefreshRoom()
                         loadGachaData()
                         loadPostcards()
+                        refreshCheeredToday()
+                        checkIncomingSocialEvents()
                     }
                 }
             }
@@ -355,6 +361,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }.onSuccess { room ->
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
                 loadGachaData()
+                refreshCheeredToday()
+                checkIncomingSocialEvents()
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
@@ -992,6 +1000,219 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(lastGachaRoll = null) }
     }
 
+    private fun refreshCheeredToday() {
+        viewModelScope.launch {
+            val todayTw = TwTimeUtils.todayTw().toString()
+            val ids = prefs.getCheeredUserIdsToday(todayTw)
+            _uiState.update { it.copy(cheeredTodayIds = ids) }
+        }
+    }
+
+    fun dismissSocialInbox() {
+        _uiState.update { it.copy(incomingSocialEvents = emptyList()) }
+    }
+
+    /**
+     * Checks Firestore for transient incoming social events (daily friend cheers +0.1♥ and gifted snacks).
+     * Persists updated pet hearts / food inventory first, then immediately deletes each consumed event
+     * from Firestore so the Spark free tier stays lean.
+     */
+    fun checkIncomingSocialEvents() {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        viewModelScope.launch {
+            var shouldResyncRoom = false
+            gachaMutex.withLock {
+                if (!gachaLoaded) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val ui = _uiState.value
+                val roomId = ui.profile.roomId
+                if (roomId.isBlank()) return@withLock
+                val alreadyShownIds = ui.incomingSocialEvents.map { it.id }.toSet()
+                val fetched = runCatching { repo.getIncomingSocialEvents(roomId) }
+                    .getOrNull()
+                    .orEmpty()
+                    .filter { it.id !in alreadyShownIds }
+                if (fetched.isEmpty()) return@withLock
+
+                val nowMs = System.currentTimeMillis()
+                var gState = ui.gachaState
+                val oldBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, gState)
+                val equippedPetId = if (ui.profile.avatarType == "preset" && ui.profile.avatarId.isNotBlank()) {
+                    ui.profile.avatarId
+                } else {
+                    "shiba"
+                }
+
+                val petHearts = gState.petHearts.toMutableMap()
+                val foodInv = gState.foodInventory.toMutableMap()
+                val validEvents = mutableListOf<SocialEvent>()
+
+                for (ev in fetched) {
+                    if (ev.isCheer) {
+                        val curPet = PetCareEngine.stateFor(equippedPetId, petHearts, nowMs)
+                        val bonus = ev.heartBonus.coerceIn(0.0, 1.0)
+                        val nextHearts = (curPet.effectiveHearts(nowMs) + bonus).coerceAtMost(PetCareEngine.MAX_HEARTS)
+                        petHearts[equippedPetId] = curPet.copy(hearts = nextHearts, lastUpdatedMs = nowMs)
+                        validEvents.add(ev)
+                    } else if (ev.isSnackGift) {
+                        val fid = ev.foodId
+                        if (!fid.isNullOrBlank() && FoodCatalog.byId(fid) != null) {
+                            foodInv[fid] = (foodInv[fid] ?: 0) + 1
+                            validEvents.add(ev)
+                        }
+                    }
+                }
+
+                if (validEvents.isEmpty()) {
+                    // Clean up any malformed/unknown events so they don't pile up
+                    fetched.forEach { ev -> runCatching { repo.deleteSocialEvent(roomId, ev.id) } }
+                    return@withLock
+                }
+
+                val updatedGState = gState.copy(petHearts = petHearts, foodInventory = foodInv)
+                val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(
+                    ui.profile,
+                    ui.gachaSeason,
+                    updatedGState,
+                    nowMs,
+                )
+                val savedOk = runCatching {
+                    pokeSaveJob?.cancel()
+                    hasPendingPokeSave = false
+                    repo.saveGachaUserState(nextState)
+                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
+                }.isSuccess
+
+                if (savedOk) {
+                    fetched.forEach { ev -> runCatching { repo.deleteSocialEvent(roomId, ev.id) } }
+                    val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
+                    shouldResyncRoom = oldBoost != newBoost
+                    _uiState.update { cur ->
+                        val existingPcIds = cur.receivedPostcards.map { p -> p.id }.toSet()
+                        val addedSouv = newSouvenirs.filter { s -> s.id !in existingPcIds }
+                        cur.copy(
+                            gachaState = nextState,
+                            receivedPostcards = if (addedSouv.isNotEmpty()) addedSouv + cur.receivedPostcards else cur.receivedPostcards,
+                            deliveringPostcard = cur.deliveringPostcard ?: addedSouv.firstOrNull(),
+                            incomingSocialEvents = (cur.incomingSocialEvents + validEvents).distinctBy { it.id },
+                        )
+                    }
+                }
+            }
+            if (shouldResyncRoom) {
+                syncStepsAndRefreshRoom()
+            }
+        }
+    }
+
+    /** Sends a once-per-day Cheer (+0.1♥) to a room friend. */
+    fun cheerFriend(targetUserId: String, targetDisplayName: String) {
+        val ui = _uiState.value
+        val profile = ui.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        if (targetUserId == profile.userId || targetUserId in ui.cheeredTodayIds) return
+        // Optimistic guard synchronously before launching coroutine to prevent rapid double-tap races
+        _uiState.update { it.copy(cheeredTodayIds = it.cheeredTodayIds + targetUserId, errorMessage = null) }
+        viewModelScope.launch {
+            val todayTw = TwTimeUtils.todayTw().toString()
+            val persisted = prefs.getCheeredUserIdsToday(todayTw)
+            if (targetUserId in persisted) {
+                _uiState.update { it.copy(cheeredTodayIds = it.cheeredTodayIds + persisted) }
+                return@launch
+            }
+            val ev = SocialEvent(
+                id = "cheer_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                type = SocialEvent.TYPE_CHEER,
+                fromUserId = profile.userId,
+                fromDisplayName = profile.displayName.ifBlank { "Friend" },
+                toUserId = targetUserId,
+                heartBonus = SocialEvent.CHEER_HEART_BONUS,
+                createdAtMs = System.currentTimeMillis(),
+            )
+            runCatching {
+                repo.sendSocialEvent(profile.roomId, ev)
+                prefs.markCheeredUserToday(todayTw, targetUserId)
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        cheeredTodayIds = it.cheeredTodayIds + targetUserId,
+                        infoMessage = currentStrings().cheerSentInfo(targetDisplayName),
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        cheeredTodayIds = it.cheeredTodayIds - targetUserId,
+                        errorMessage = "${currentStrings().saveFailedPrefix}${err.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Gifts 1 owned snack from the player's Snacks Bag to a friend in the same room. */
+    fun giftSnackToFriend(foodId: String, toUserId: String, toDisplayName: String) {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        if (toUserId == profile.userId) return
+        val food = FoodCatalog.byId(foodId) ?: return
+        viewModelScope.launch {
+            gachaMutex.withLock {
+                if (!gachaLoaded) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val ui = _uiState.value
+                val curState = ui.gachaState
+                val owned = curState.foodInventory[foodId] ?: 0
+                if (owned <= 0) return@withLock
+
+                val nextInv = curState.foodInventory.toMutableMap()
+                if (owned > 1) nextInv[foodId] = owned - 1 else nextInv.remove(foodId)
+                val nextState = curState.copy(foodInventory = nextInv)
+
+                val ev = SocialEvent(
+                    id = "snack_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                    type = SocialEvent.TYPE_SNACK,
+                    fromUserId = ui.profile.userId,
+                    fromDisplayName = ui.profile.displayName.ifBlank { "Friend" },
+                    toUserId = toUserId,
+                    foodId = foodId,
+                    createdAtMs = System.currentTimeMillis(),
+                )
+                runCatching {
+                    pokeSaveJob?.cancel()
+                    hasPendingPokeSave = false
+                    repo.saveGachaUserState(nextState)
+                    try {
+                        repo.sendSocialEvent(ui.profile.roomId, ev)
+                    } catch (sendErr: Throwable) {
+                        // Roll back snack deduction if transit write failed
+                        runCatching { repo.saveGachaUserState(curState) }
+                        throw sendErr
+                    }
+                }.onSuccess {
+                    val s = currentStrings()
+                    val snackLabel = "${food.emoji} ${food.localizedName(s.language)}"
+                    _uiState.update {
+                        it.copy(
+                            gachaState = nextState,
+                            infoMessage = s.giftSnackSentInfo(snackLabel, toDisplayName),
+                            errorMessage = null,
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun restoreCachedUpdateReminder() {
         val cached = prefs.getPendingUpdate()
         if (cached != null) {
@@ -1005,12 +1226,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging & postcards, and runs at most one update check per 24h. */
+    /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, postcards, social events, and runs at most one update check per 24h. */
     fun onAppResumed() {
         bgmPlayer.onForeground()
         if (_uiState.value.profile.setupComplete) {
             checkForaging()
             loadPostcards()
+            refreshCheeredToday()
+            checkIncomingSocialEvents()
         }
         viewModelScope.launch {
             restoreCachedUpdateReminder()
@@ -1317,6 +1540,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     postcardsLoaded = false
                     startObservingRoom(savedProfile.roomId)
                     loadPostcards(syncShowoffsToRoom = true)
+                    checkIncomingSocialEvents()
                 }
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->

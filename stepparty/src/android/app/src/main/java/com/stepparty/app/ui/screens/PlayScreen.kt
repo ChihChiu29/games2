@@ -2,6 +2,7 @@ package com.stepparty.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -79,12 +80,15 @@ fun PlayScreen(
     roomCurrent: RoomCurrentResponse?,
     stepSourceStatus: StepSourceStatus,
     isSyncing: Boolean,
+    infoMessage: String? = null,
     errorMessage: String?,
     onSync: () -> Unit,
     onRequestHealthConnect: () -> Unit,
     onToggleLanguage: () -> Unit,
     bgmEnabled: Boolean = true,
     onToggleBgm: () -> Unit = {},
+    cheeredTodayIds: Set<String> = emptySet(),
+    onCheerFriend: (userId: String, displayName: String) -> Unit = { _, _ -> },
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
@@ -355,6 +359,16 @@ fun PlayScreen(
                     )
                 }
 
+                if (!infoMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = infoMessage,
+                        color = Color(0xFF1F8A68),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
                 if (!errorMessage.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -391,6 +405,8 @@ fun PlayScreen(
                         maxSteps = maxSteps,
                         staggerIndex = index,
                         numFmt = numFmt,
+                        cheeredToday = player.userId in cheeredTodayIds,
+                        onCheer = { onCheerFriend(player.userId, player.displayName) },
                         onInspectShowoff = { viewingShowoff = it },
                     )
                 }
@@ -408,6 +424,8 @@ private fun PlayerRaceLaneCard(
     maxSteps: Int,
     staggerIndex: Int,
     numFmt: NumberFormat,
+    cheeredToday: Boolean = false,
+    onCheer: () -> Unit = {},
     onInspectShowoff: (Postcard) -> Unit = {},
 ) {
     val s = LocalStrings.current
@@ -515,14 +533,45 @@ private fun PlayerRaceLaneCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // Speech bubble row
-            CyclingSpeechBubble(
-                rank = player.rank,
-                totalPlayers = player.totalPlayers,
-                customMessages = player.customMessages,
-                staggerKey = staggerIndex + player.userId.hashCode(),
-                isLastPlace = isLastPlace,
-            )
+            // Speech bubble row + once-per-day Cheer button for friends
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    CyclingSpeechBubble(
+                        rank = player.rank,
+                        totalPlayers = player.totalPlayers,
+                        customMessages = player.customMessages,
+                        staggerKey = staggerIndex + player.userId.hashCode(),
+                        isLastPlace = isLastPlace,
+                    )
+                }
+                if (!isSelf) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (cheeredToday) Color(0xFFEDF6F1) else SoftPeachSurface)
+                            .border(
+                                1.dp,
+                                if (cheeredToday) MintSecondary else CoralPrimary.copy(alpha = 0.65f),
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable(enabled = !cheeredToday, onClick = onCheer)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = if (cheeredToday) s.cheeredBadge else s.cheerBtn,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (cheeredToday) Color(0xFF157A5C) else CoralPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(8.dp))
 

@@ -60,6 +60,10 @@ class UserPreferences(private val context: Context) {
         private val KEY_PENDING_UPDATE_URL = stringPreferencesKey("pending_update_url")
         private val KEY_PENDING_UPDATE_LOG_EN = stringPreferencesKey("pending_update_log_en")
         private val KEY_PENDING_UPDATE_LOG_ZH = stringPreferencesKey("pending_update_log_zh")
+
+        // Daily cheer tracking (keyed by Asia/Taipei date)
+        private val KEY_CHEER_DATE_TW = stringPreferencesKey("cheer_date_tw")
+        private val KEY_CHEERED_USER_IDS = stringPreferencesKey("cheered_user_ids")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -206,5 +210,28 @@ class UserPreferences(private val context: Context) {
             p.remove(KEY_PENDING_UPDATE_LOG_EN)
             p.remove(KEY_PENDING_UPDATE_LOG_ZH)
         }
+    }
+
+    suspend fun getCheeredUserIdsToday(todayTw: String): Set<String> {
+        val p = context.dataStore.data.first()
+        if (p[KEY_CHEER_DATE_TW] != todayTw) return emptySet()
+        val raw = p[KEY_CHEERED_USER_IDS] ?: return emptySet()
+        return raw.split(",").filter { it.isNotBlank() }.toSet()
+    }
+
+    suspend fun markCheeredUserToday(todayTw: String, targetUserId: String): Set<String> {
+        var result = emptySet<String>()
+        context.dataStore.edit { p ->
+            val current = if (p[KEY_CHEER_DATE_TW] == todayTw) {
+                (p[KEY_CHEERED_USER_IDS] ?: "").split(",").filter { it.isNotBlank() }.toMutableSet()
+            } else {
+                mutableSetOf()
+            }
+            current.add(targetUserId)
+            p[KEY_CHEER_DATE_TW] = todayTw
+            p[KEY_CHEERED_USER_IDS] = current.joinToString(",")
+            result = current.toSet()
+        }
+        return result
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.FoodCatalog
+import com.stepparty.app.data.FoodItem
 import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
@@ -70,8 +71,10 @@ import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.data.RoomPlayer
 import com.stepparty.app.data.SkinRarity
 import com.stepparty.app.steps.StepSourceStatus
+import com.stepparty.app.ui.components.GiftSnackDialog
 import com.stepparty.app.ui.components.PetCareDialog
 import com.stepparty.app.ui.components.PetInspectTarget
 import com.stepparty.app.ui.components.RunningSticker
@@ -142,10 +145,12 @@ fun GachaAndIconsScreen(
     isDrawingGacha: Boolean,
     infoMessage: String?,
     errorMessage: String?,
+    roomFriends: List<RoomPlayer> = emptyList(),
     onDrawGacha: () -> Unit,
     onDismissGachaRoll: () -> Unit,
     onPokePet: (String) -> Unit = {},
     onFeedPet: (String, String) -> Unit = { _, _ -> },
+    onGiftSnack: (foodId: String, toUserId: String, toDisplayName: String) -> Unit = { _, _, _ -> },
     onEquipAvatar: (
         avatarType: String,
         avatarId: String,
@@ -158,6 +163,7 @@ fun GachaAndIconsScreen(
     val s = LocalStrings.current
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     var inspectTarget by remember { mutableStateOf<PetInspectTarget?>(null) }
+    var giftingFood by remember { mutableStateOf<FoodItem?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -201,6 +207,18 @@ fun GachaAndIconsScreen(
         )
     }
 
+    if (giftingFood != null) {
+        val food = giftingFood!!
+        val owned = gachaState.foodInventory[food.id] ?: 0
+        GiftSnackDialog(
+            food = food,
+            ownedCount = owned,
+            friends = roomFriends,
+            onSendGift = { toUid, toName -> onGiftSnack(food.id, toUid, toName) },
+            onDismiss = { giftingFood = null },
+        )
+    }
+
     if (lastGachaRoll != null) {
         GachaRevealDialog(
             roll = lastGachaRoll,
@@ -238,6 +256,7 @@ fun GachaAndIconsScreen(
                 )
             },
             onInspectPet = { inspectTarget = it },
+            onGiftSnackClick = { giftingFood = it },
         )
     }
 }
@@ -478,6 +497,7 @@ private fun IconsAndGachaTab(
     onDrawGacha: () -> Unit,
     onPickCustomPhoto: () -> Unit,
     onInspectPet: (PetInspectTarget) -> Unit,
+    onGiftSnackClick: (FoodItem) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
@@ -799,6 +819,12 @@ private fun IconsAndGachaTab(
                     color = MutedBrown,
                 )
             } else {
+                Text(
+                    text = s.foodBagTapToGiftHint,
+                    fontSize = 11.sp,
+                    color = MutedBrown,
+                )
+                Spacer(Modifier.height(6.dp))
                 ownedFoods.chunked(4).forEach { rowFoods ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -812,6 +838,7 @@ private fun IconsAndGachaTab(
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(rarityCardBgBrush(food.rarity))
                                     .border(1.dp, rarityColorFor(food.rarity), RoundedCornerShape(14.dp))
+                                    .clickable { onGiftSnackClick(food) }
                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                             ) {
                                 Text(text = food.emoji, fontSize = 22.sp)

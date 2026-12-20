@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.43.apk
+   # Output: stepparty/release/stepparty_v3.45.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.45:** Hardened Daily Friend Cheer & Snack Gifting: prevented rapid double-tap race in `cheerFriend()` by applying the optimistic guard synchronously before coroutine launch, and wired `checkIncomingSocialEvents()` + `refreshCheeredToday()` into manual Party refresh (`syncStepsAndRefreshRoom`).
+- **v3.44:** Added **Daily Friend Cheer (`+0.1♥` + Notification)** on Party race cards (tap `👏 Cheer` once per friend per day; recipient's equipped pet gains `+0.1♥` with a cute popup notification and automatic transient Firebase cleanup) and **Gift Snacks to Friends** (tap any owned snack in the Snacks Bag to send 1 snack to a room friend).
 - **v3.43:** Party race cards now display both the **adjusted Party score + pet boost pill (`[+/-X%]`)** on top and the player's **actual raw walking steps (`👣 13,135 steps`)** underneath, wired directly from `rawWeeklySteps` in Firestore.
 - **v3.42:** Hardened `PostcardExporter` (`finally` cleanup of failed `IS_PENDING` MediaStore rows, `HttpURLConnection.disconnect()` + HTTP 2xx check, API 26–28 external-pictures fallback, and sanitized export filenames).
 - **v3.41:** Upgraded local postcard storage to **individual binary `.webp` files (`filesDir/postcards/`) + lightweight metadata index** supporting up to **1,000 accepted postcards** smoothly with `LazyColumn` + Coil lazy decoding (auto-migrates legacy `accepted_postcards.json`); merged received, 5♥ souvenirs, and in-transit sent cards into a **single chronological feed** sorted newest-first by action time; added **💾 Save to Gallery (`Pictures/PawParty/`)** via `PostcardExporter` and **🗑️ Delete** (auto-unpinning Showoff cards) inside `PostcardViewerDialog`.

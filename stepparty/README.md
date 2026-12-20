@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.25.apk
+   # Output: stepparty/release/stepparty_v3.27.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.27:** Fixed Firestore deep-merge bug in `saveGachaUserState()` by using `SetOptions.mergeFields(doc.keys.toList())` so consuming the last snack of any food type cleanly removes it from `foodInventory` (while still preserving server-only fields like `stepsPerDrawOverride`).
+- **v3.26:** Milestone 2 (Snacks & Hourly Foraging): added 16 themed foods across 4 rarities (`+0.1♥` to `+0.8♥`), passive hourly foraging for all `>= 3.0♥` pets (runs on app open, `ON_RESUME`, and a 1-hour foreground ticker; ~1 food/week for Common and higher for Rare/Epic/Legend), "Pets Found Snacks!" popup dialog, collapsible **🎒 Snacks Bag** inside the Gacha/Pets tab, and 1-tap snack feeding inside `PetCareDialog`.
 - **v3.25:** Hardened Milestone 1 Pet Care: ensured `gachaState`/`petHearts` loads from Firestore before computing Party step boost on cold launch, guarded & debounced `pokePet()` Firestore saves (600ms debounce, zero writes at daily cap), re-synced Party boost immediately on `equipAvatarImmediate()`, and capped active floating heart particles at 16.
 - **v3.24:** Milestone 1 of Pet Care & Guide: added tap-to-inspect **PetCareDialog** with cute squishy bounce + rising heart/sparkle particles + speech reactions on poke (`+0.02♥`, max `+0.25♥/day`), 0–5 heart affection meter (starter pets start at `3.0♥`, new Gacha pets start at `0.0♥`, `+1♥` per `10,000` walked steps, `-0.1♥/day` decay above `3.0♥`), Party Race step boost/penalty (`-20%` to `+20%` with live badge on Party tab while keeping personal History raw steps untouched), and a localized collapsible **"📖 How StepParty Works"** guide in Settings.
 - **v3.23:** Fixed locked Gacha silhouette (`輪廓`) regression in `RunningSticker`: prioritized local bundled drawables before remote `AsyncImage` URLs (instant offline rendering) and switched silhouette tinting from `BlendMode.SrcIn` to an alpha-preserving `ColorFilter.colorMatrix` so locked silhouettes render crisply on both bundled and remote-URL banners across all Android GPUs.

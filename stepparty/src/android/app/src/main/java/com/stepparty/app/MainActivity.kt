@@ -64,7 +64,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.stepparty.app.data.BundledSkins
+import com.stepparty.app.data.FoodForageEngine
+import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.steps.StepManager
+import com.stepparty.app.ui.components.ForageResultDialog
 import com.stepparty.app.ui.screens.GachaAndIconsScreen
 import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
@@ -108,6 +112,15 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
     LaunchedEffect(state.profile.setupComplete) {
         if (state.profile.setupComplete && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
+
+    // Hourly foreground foraging ticker (also runs on app open and ON_RESUME)
+    LaunchedEffect(state.profile.setupComplete) {
+        if (!state.profile.setupComplete) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(FoodForageEngine.MS_PER_HOUR)
+            vm.checkForaging()
         }
     }
 
@@ -313,6 +326,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             onDrawGacha = { vm.drawGacha() },
                             onDismissGachaRoll = { vm.dismissGachaResult() },
                             onPokePet = { skinId -> vm.pokePet(skinId) },
+                            onFeedPet = { skinId, foodId -> vm.feedPetWithFood(skinId, foodId) },
                             onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
                                 vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
                             },
@@ -353,6 +367,21 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                     }
                 }
             }
+        }
+
+        if (state.recentForageDrops.isNotEmpty()) {
+            ForageResultDialog(
+                drops = state.recentForageDrops,
+                petNameResolver = { petId ->
+                    state.gachaSeason.skins.firstOrNull { it.id == petId }?.localizedName(strings.language)
+                        ?: state.gachaState.unlockedSkinsMeta[petId]?.localizedName(strings.language)
+                        ?: BundledSkins.byId(petId)?.localizedName(strings.language)
+                        ?: strings.presetLabels[petId]
+                        ?: PresetAvatars.all.firstOrNull { it.id == petId }?.label
+                        ?: petId
+                },
+                onDismiss = { vm.dismissForageDrops() },
+            )
         }
 
         val pendingUpdate = state.bannerUpdate

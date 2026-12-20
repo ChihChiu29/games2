@@ -7,7 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.stepparty.app.data.FoodCatalog
+import com.stepparty.app.data.FoodItem
+import com.stepparty.app.data.ForagedFoodDrop
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.PetHeartState
 import com.stepparty.app.data.SkinRarity
@@ -82,8 +87,10 @@ private data class FloatingHeartParticle(
 fun PetCareDialog(
     target: PetInspectTarget,
     heartState: PetHeartState,
+    foodInventory: Map<String, Int>,
     isEquipped: Boolean,
     onPoke: () -> Unit,
+    onFeedFood: (String) -> Unit,
     onEquip: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -338,6 +345,81 @@ fun PetCareDialog(
                     )
                 }
 
+                Spacer(Modifier.height(10.dp))
+
+                // Feed a Snack row
+                val ownedFoods = remember(foodInventory) {
+                    FoodCatalog.all.mapNotNull { item ->
+                        val cnt = foodInventory[item.id] ?: 0
+                        if (cnt > 0) item to cnt else null
+                    }
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = s.feedSnackHeader,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EspressoText,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (ownedFoods.isEmpty()) {
+                        Text(
+                            text = s.noSnacksToFeedHint,
+                            fontSize = 11.sp,
+                            color = MutedBrown,
+                        )
+                    } else {
+                        val canFeed = currentHearts < PetCareEngine.MAX_HEARTS - 1e-6
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ownedFoods.forEach { (food, cnt) ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.White)
+                                        .border(1.dp, Color(0xFFE6DACF), RoundedCornerShape(12.dp))
+                                        .clickable(enabled = canFeed) {
+                                            onFeedFood(food.id)
+                                            reactionTick++
+                                            reactionText = s.fedReaction(food.emoji)
+                                            repeat(2) {
+                                                while (particles.size >= 16) particles.removeAt(0)
+                                                val pid = ++particleCounter
+                                                particles.add(
+                                                    FloatingHeartParticle(
+                                                        id = pid,
+                                                        emoji = listOf(food.emoji, "💖", "✨").random(),
+                                                        startX = Random.nextFloat() * 110f - 55f,
+                                                    ),
+                                                )
+                                            }
+                                            scope.launch {
+                                                scaleX.snapTo(1.20f)
+                                                scaleY.snapTo(0.84f)
+                                                launch { scaleX.animateTo(1f, spring(dampingRatio = 0.4f)) }
+                                                launch { scaleY.animateTo(1f, spring(dampingRatio = 0.4f)) }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Text(text = "${food.emoji} ×$cnt", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "+${String.format(Locale.US, "%.1f", food.heartGain)}♥",
+                                        fontSize = 10.sp,
+                                        color = CoralPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -365,6 +447,85 @@ fun PetCareDialog(
                             fontWeight = FontWeight.Bold,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ForageResultDialog(
+    drops: List<ForagedFoodDrop>,
+    petNameResolver: (String) -> String,
+    onDismiss: () -> Unit,
+) {
+    val s = LocalStrings.current
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White,
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFF5EB), Color.White)))
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = s.foragePopupTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EspressoText,
+                )
+                Spacer(Modifier.height(12.dp))
+                drops.take(6).forEach { drop ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
+                            .border(1.dp, Color(0xFFEBE2D9), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RunningSticker(
+                            avatarType = "preset",
+                            avatarId = drop.petId,
+                            avatarBase64 = null,
+                            size = 36.dp,
+                            animate = true,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = s.forageFoundLine(
+                                petNameResolver(drop.petId),
+                                "${drop.food.emoji} ${drop.food.localizedName(s.language)}",
+                            ),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EspressoText,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (drops.size > 6) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "+${drops.size - 6} more!",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CoralPrimary,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                ) {
+                    Text(s.forageCollectBtn, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -532,6 +532,14 @@ class FirebaseRepository(private val context: Context) {
             .orEmpty()
         val stepsPerDrawOverride = gachaSnap?.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
         val lastWalkHeartSteps = gachaSnap?.getLong("lastWalkHeartSteps")?.toInt() ?: -1
+        val lastForageCheckMs = (gachaSnap?.getLong("lastForageCheckMs") ?: 0L).coerceAtLeast(0L)
+        val foodInventory = mutableMapOf<String, Int>()
+        val rawFood = gachaSnap?.get("foodInventory") as? Map<*, *>
+        rawFood?.forEach { (k, v) ->
+            val id = k as? String ?: return@forEach
+            val cnt = ((v as? Number)?.toInt() ?: 0).coerceAtLeast(0)
+            if (cnt > 0) foodInventory[id] = cnt
+        }
 
         val petHeartsMap = mutableMapOf<String, PetHeartState>()
         val rawHearts = gachaSnap?.get("petHearts") as? Map<*, *>
@@ -580,6 +588,8 @@ class FirebaseRepository(private val context: Context) {
             stepsPerDrawOverride = stepsPerDrawOverride,
             petHearts = petHeartsMap,
             lastWalkHeartSteps = lastWalkHeartSteps,
+            foodInventory = foodInventory,
+            lastForageCheckMs = lastForageCheckMs,
         )
     }
 
@@ -616,11 +626,13 @@ class FirebaseRepository(private val context: Context) {
             "claimedWinWeeks" to state.claimedWinWeeks.toList(),
             "petHearts" to heartsSerialized,
             "lastWalkHeartSteps" to state.lastWalkHeartSteps,
+            "foodInventory" to state.foodInventory,
+            "lastForageCheckMs" to state.lastForageCheckMs,
             "updatedAt" to System.currentTimeMillis(),
         )
         db.collection("users").document(uid)
             .collection("gacha").document("state")
-            .set(doc, SetOptions.merge())
+            .set(doc, SetOptions.mergeFields(doc.keys.toList()))
             .await()
     }
 

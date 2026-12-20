@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.stepparty.app.BuildConfig
+import com.stepparty.app.data.FoodCatalog
 import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
@@ -144,6 +145,7 @@ fun GachaAndIconsScreen(
     onDrawGacha: () -> Unit,
     onDismissGachaRoll: () -> Unit,
     onPokePet: (String) -> Unit = {},
+    onFeedPet: (String, String) -> Unit = { _, _ -> },
     onEquipAvatar: (
         avatarType: String,
         avatarId: String,
@@ -181,8 +183,10 @@ fun GachaAndIconsScreen(
         PetCareDialog(
             target = target,
             heartState = heartState,
+            foodInventory = gachaState.foodInventory,
             isEquipped = isEquipped,
             onPoke = { onPokePet(target.skinId) },
+            onFeedFood = { foodId -> onFeedPet(target.skinId, foodId) },
             onEquip = {
                 onEquipAvatar(
                     "preset",
@@ -760,7 +764,63 @@ private fun IconsAndGachaTab(
             onInspectPet = onInspectPet,
         )
 
-        // 3. Starter / Basic Icons (Always Unlocked) + Custom Photo
+        // 3. Snacks Bag (collapsible card right next to pets!)
+        val totalSnacks = gachaState.foodInventory.values.sum()
+        CollapsibleIconGroupCard(
+            title = s.foodBagTitle(totalSnacks),
+            initiallyExpanded = totalSnacks > 0,
+        ) {
+            val ownedFoods = FoodCatalog.all.mapNotNull { item ->
+                val cnt = gachaState.foodInventory[item.id] ?: 0
+                if (cnt > 0) item to cnt else null
+            }
+            if (ownedFoods.isEmpty()) {
+                Text(
+                    text = s.foodBagEmptyHint,
+                    fontSize = 12.sp,
+                    color = MutedBrown,
+                )
+            } else {
+                ownedFoods.chunked(4).forEach { rowFoods ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowFoods.forEach { (food, cnt) ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(rarityCardBgBrush(food.rarity))
+                                    .border(1.dp, rarityColorFor(food.rarity), RoundedCornerShape(14.dp))
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                            ) {
+                                Text(text = food.emoji, fontSize = 22.sp)
+                                Text(
+                                    text = food.localizedName(s.language),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = rarityTextColorFor(food.rarity),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "×$cnt · +${String.format(Locale.US, "%.1f", food.heartGain)}♥",
+                                    fontSize = 9.sp,
+                                    color = CoralPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        repeat(4 - rowFoods.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
+        // 4. Starter / Basic Icons (Always Unlocked) + Custom Photo
         CollapsibleIconGroupCard(
             title = s.starterIconsTitle,
             initiallyExpanded = true,

@@ -11,6 +11,8 @@ import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.DailyHistoryResponse
 import com.stepparty.app.data.DailyStepEntry
 import com.stepparty.app.data.FirebaseRepository
+import com.stepparty.app.data.FoodForageEngine
+import com.stepparty.app.data.ForagedFoodDrop
 import com.stepparty.app.data.GachaEngine
 import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
@@ -62,6 +64,7 @@ data class StepPartyUiState(
     val gachaSeason: GachaSeason = BundledSkins.santaSeason202612,
     val gachaState: GachaUserState = GachaUserState(),
     val lastGachaRoll: GachaRollResult? = null,
+    val recentForageDrops: List<ForagedFoodDrop> = emptyList(),
     val isDrawingGacha: Boolean = false,
     val bannerUpdate: AppUpdateInfo? = null,
     val bannerDismissed: Boolean = false,
@@ -356,19 +359,26 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 rawState to emptyList()
             }
-            // Award walking hearts (+1.0 per 10k new steps) to currently equipped preset pet
+            // Award walking hearts (+1.0 per 10k new steps) and roll hourly foraging
             val nowMs = System.currentTimeMillis()
-            val finalState = applyWalkingHeartProgress(profile, claimedState, nowMs)
-            if (finalState !== claimedState) {
-                runCatching { repo.saveGachaUserState(finalState) }
+            val walkedState = applyWalkingHeartProgress(profile, claimedState, nowMs)
+            val (foragedState, forageDrops) = FoodForageEngine.rollForaging(season, walkedState, nowMs)
+            if (foragedState !== claimedState) {
+                runCatching { repo.saveGachaUserState(foragedState) }
             }
-            Triple(season, finalState, wonWeeks)
-        }.onSuccess { (season, gState, wonWeeks) ->
+            Triple(season, foragedState, Pair(wonWeeks, forageDrops))
+        }.onSuccess { (season, gState, extras) ->
+            val (wonWeeks, forageDrops) = extras
             gachaLoaded = true
             _uiState.update {
                 it.copy(
                     gachaSeason = season,
                     gachaState = gState,
+                    recentForageDrops = if (forageDrops.isNotEmpty()) {
+                        it.recentForageDrops + forageDrops
+                    } else {
+                        it.recentForageDrops
+                    },
                     infoMessage = if (wonWeeks.isNotEmpty()) {
                         currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
                     } else {
@@ -410,6 +420,66 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             petHearts = state.petHearts + (profile.avatarId to updatedPet),
             lastWalkHeartSteps = state.lifetimeSteps,
         )
+    }
+
+    fun checkForaging() {
+        viewModelScope.launch {
+            if (!repo.isConfigured()) return@launch
+            gachaMutex.withLock {
+                if (!gachaLoaded) {
+                    loadGachaDataLocked()
+                    return@withLock
+                }
+                val ui = _uiState.value
+                val nowMs = System.currentTimeMillis()
+                val (nextState, drops) = FoodForageEngine.rollForaging(ui.gachaSeason, ui.gachaState, nowMs)
+                if (nextState !== ui.gachaState) {
+                    _uiState.update {
+                        it.copy(
+                            gachaState = nextState,
+                            recentForageDrops = if (drops.isNotEmpty()) {
+                                it.recentForageDrops + drops
+                            } else {
+                                it.recentForageDrops
+                            },
+                        )
+                    }
+                    runCatching { repo.saveGachaUserState(nextState) }
+                }
+            }
+        }
+    }
+
+    fun dismissForageDrops() {
+        _uiState.update { it.copy(recentForageDrops = emptyList()) }
+    }
+
+    fun feedPetWithFood(skinId: String, foodId: String) {
+        viewModelScope.launch {
+            var shouldResyncRoom = false
+            gachaMutex.withLock {
+                if (!gachaLoaded && repo.isConfigured()) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val ui = _uiState.value
+                val nowMs = System.currentTimeMillis()
+                val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs) ?: return@withLock
+                val (nextState, _) = fed
+                val oldBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, ui.gachaState)
+                val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
+                _uiState.update { it.copy(gachaState = nextState) }
+                if (repo.isConfigured()) {
+                    runCatching { repo.saveGachaUserState(nextState) }
+                }
+                shouldResyncRoom = ui.profile.avatarType == "preset" &&
+                    ui.profile.avatarId == skinId &&
+                    oldBoost != newBoost
+            }
+            if (shouldResyncRoom) {
+                syncStepsAndRefreshRoom()
+            }
+        }
     }
 
     fun pokePet(skinId: String) {
@@ -510,9 +580,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** Called on Activity ON_RESUME: resumes BGM and runs at most one update check every 24 hours. */
+    /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, and runs at most one update check per 24h. */
     fun onAppResumed() {
         bgmPlayer.onForeground()
+        if (_uiState.value.profile.setupComplete) {
+            checkForaging()
+        }
         viewModelScope.launch {
             restoreCachedUpdateReminder()
             val lastCheck = prefs.getLastUpdateCheckMs()

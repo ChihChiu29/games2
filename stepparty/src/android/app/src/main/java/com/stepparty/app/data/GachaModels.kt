@@ -62,6 +62,8 @@ data class GachaUserState(
     val stepsPerDrawOverride: Int? = null,
     val petHearts: Map<String, PetHeartState> = emptyMap(),
     val lastWalkHeartSteps: Int = -1,
+    val foodInventory: Map<String, Int> = emptyMap(),
+    val lastForageCheckMs: Long = 0L,
 ) {
     /** Steps remaining to spend on Gacha pulls (steps is the only currency). */
     val remainingSteps: Int

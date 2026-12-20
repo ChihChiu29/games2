@@ -240,6 +240,36 @@ class TwTimeAndRankingTest {
     }
 
     @Test
+    fun foodForagingAndFeedingWorkCorrectly() {
+        val t0 = 1_700_000_000_000L
+        val season = BundledSkins.santaSeason202612
+        // First run initializes lastForageCheckMs without drops
+        val fresh = GachaUserState(lastForageCheckMs = 0L)
+        val (inited, initDrops) = FoodForageEngine.rollForaging(season, fresh, t0, kotlin.random.Random(1))
+        assertEquals(t0, inited.lastForageCheckMs)
+        assertEquals(0, initDrops.size)
+
+        // Over 72h with 8 starter 3.0-heart pets, foraging advances clock and finds snacks
+        val (after72h, drops) = FoodForageEngine.rollForaging(
+            season = season,
+            state = inited,
+            nowMs = t0 + 72L * FoodForageEngine.MS_PER_HOUR,
+            random = kotlin.random.Random(42),
+        )
+        assertEquals(t0 + 72L * FoodForageEngine.MS_PER_HOUR, after72h.lastForageCheckMs)
+        assertEquals(drops.size, after72h.foodInventory.values.sum())
+
+        // Feeding a pet adds exact heartGain and decrements inventory
+        val withFood = GachaUserState(
+            foodInventory = mapOf("boba" to 2),
+            petHearts = mapOf("push_unicorn" to PetHeartState(hearts = 1.0, lastUpdatedMs = t0)),
+        )
+        val fed = FoodForageEngine.feedPet("push_unicorn", "boba", withFood, t0)!!
+        assertEquals(1.20, fed.first.petHearts["push_unicorn"]!!.hearts, 1e-6)
+        assertEquals(1, fed.first.foodInventory["boba"])
+    }
+
+    @Test
     fun appUpdateRequiresHigherVersionCodeAndHttpsUrl() {
         val valid = AppUpdateInfo(
             versionCode = 12,

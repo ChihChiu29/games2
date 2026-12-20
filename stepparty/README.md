@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.33.apk
+   # Output: stepparty/release/stepparty_v3.34.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.34:** Added native Firestore TTL `expireAt` timestamps across the database: **14-day TTL** on in-transit room postcards & rejection notices (`rooms/{roomId}/postcards`), and **180-day (~6-month) sliding TTL** on all player data (`users/{uid}`, `users/{uid}/gacha`, `users/{uid}/postcards` 5♥ souvenirs, `users/{uid}/stepYears`, `rooms/{roomId}/members`, `rooms/{roomId}/weekEntries`), refreshed automatically at most once per week while active so active players never lose data and abandoned accounts auto-purge.
 - **v3.33:** Hardened `PostcardCropDialog` bitmap lifecycle and pan/zoom math (prevented recycling `src` when `Bitmap.createBitmap` returns an identical immutable reference on 3:2 photos, removed `DisposableEffect` main-thread recycle race with `Dispatchers.IO` export, and matched narrow viewport widths exactly).
 - **v3.32:** Major Postcard upgrade: backfilled **48 unique illustrated 3:2 5-Heart Souvenir Postcards** (1 per pet across all 3 banners + 8 starters, archived in `banners/<banner-id>/postcards/` and loaded on demand with zero APK bloat); switched friend-to-friend postcards to **Album Photo + Interactive 3:2 Pan & Zoom Cropper (`PostcardCropDialog`) + Current Banner Frame**; added **Accept / Decline** delivery actions with local on-device storage (`LocalPostcardStore`) so transit photos are **immediately deleted from Firebase** on both Accept and Decline (with a tiny auto-deleting rejection notice back to the sender on Decline); updated `stepparty/AGENTS.md` so future banner changes always include per-pet souvenir postcards.
 - **v3.31:** Switched postcard photo rendering (`PostcardCanvasView` and `PostcardMiniThumbnail`) from `ContentScale.Crop` to `ContentScale.Fit` on a matching pastel matted backdrop, and updated `compressPostcardPhoto()` to scale by longest edge (`480px`) so portrait, square, and landscape photos fit cleanly inside postcards with zero cropping.

@@ -2,6 +2,7 @@ package com.stepparty.app.data
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -24,6 +26,26 @@ import java.util.Locale
  * - rooms/{roomId}/weekEntries/{weekStart}_{uid}(past & current weekly totals for Room History)
  */
 class FirebaseRepository(private val context: Context) {
+
+    companion object {
+        /** 14-day TTL for in-transit player-to-player postcards & rejection notices. */
+        private const val TRANSIT_TTL_MS = 14L * 86_400_000L
+        /** 180-day (~6-month) TTL for all player data (refreshed while player stays active). */
+        private const val PLAYER_TTL_MS = 180L * 86_400_000L
+        /** Refresh an existing player doc's TTL only if >7 days have elapsed (keeps Spark writes minimal). */
+        private const val TTL_REFRESH_THRESHOLD_MS = 173L * 86_400_000L
+    }
+
+    private fun transitExpireAt(nowMs: Long = System.currentTimeMillis()): Timestamp =
+        Timestamp(Date(nowMs + TRANSIT_TTL_MS))
+
+    private fun playerExpireAt(nowMs: Long = System.currentTimeMillis()): Timestamp =
+        Timestamp(Date(nowMs + PLAYER_TTL_MS))
+
+    private fun needsPlayerTtlRefresh(doc: DocumentSnapshot, nowMs: Long): Boolean {
+        val ts = doc.getTimestamp("expireAt") ?: return true
+        return ts.toDate().time < nowMs + TTL_REFRESH_THRESHOLD_MS
+    }
 
     fun isConfigured(): Boolean {
         return runCatching {
@@ -97,6 +119,7 @@ class FirebaseRepository(private val context: Context) {
             "customMessages" to cleanMsgs,
             "roomId" to cleanRoom,
             "updatedAt" to nowMs,
+            "expireAt" to playerExpireAt(nowMs),
         )
         db.collection("users").document(uid).set(userDoc, SetOptions.merge()).await()
 
@@ -133,6 +156,7 @@ class FirebaseRepository(private val context: Context) {
             "todayDate" to todayStr,
             "todaySteps" to existingToday,
             "updatedAt" to nowMs,
+            "expireAt" to playerExpireAt(nowMs),
         )
         memberRef.set(memberDoc, SetOptions.merge()).await()
         return uid
@@ -171,6 +195,7 @@ class FirebaseRepository(private val context: Context) {
         val yearMaps = mutableMapOf<Int, MutableMap<String, Int>>()
         val dirtyYears = mutableSetOf<Int>()
 
+        val nowMs = System.currentTimeMillis()
         for (yr in yearsToLoad) {
             val snap = db.collection("users").document(uid)
                 .collection("stepYears").document(yr.toString())
@@ -189,7 +214,9 @@ class FirebaseRepository(private val context: Context) {
                 }
             }
             yearMaps[yr] = parsed
-            if (prunedAny) dirtyYears.add(yr)
+            if (prunedAny || (snap.exists() && needsPlayerTtlRefresh(snap, nowMs))) {
+                dirtyYears.add(yr)
+            }
         }
 
         // Merge incoming entries with monotonic MAX
@@ -206,13 +233,13 @@ class FirebaseRepository(private val context: Context) {
             touchedWeeks.add(TwTimeUtils.weekStartSunday(d))
         }
 
-        // Persist modified year docs
-        val nowMs = System.currentTimeMillis()
+        // Persist modified year docs (with 6-month sliding TTL)
+        val playerExp = playerExpireAt(nowMs)
         for (yr in dirtyYears) {
             val ym = yearMaps[yr] ?: continue
             db.collection("users").document(uid)
                 .collection("stepYears").document(yr.toString())
-                .set(mapOf("days" to ym, "updatedAt" to nowMs))
+                .set(mapOf("days" to ym, "updatedAt" to nowMs, "expireAt" to playerExp))
                 .await()
         }
 
@@ -256,11 +283,21 @@ class FirebaseRepository(private val context: Context) {
             "todaySteps" to todaySteps,
             "petBoostPercent" to petBoostPercent,
             "updatedAt" to nowMs,
+            "expireAt" to playerExp,
         )
         db.collection("rooms").document(cleanRoom)
             .collection("members").document(uid)
             .set(memberDoc, SetOptions.merge())
             .await()
+
+        // Periodically refresh root users/{uid} TTL (at most once per week while active)
+        runCatching {
+            val userRef = db.collection("users").document(uid)
+            val userSnap = userRef.get().await()
+            if (userSnap.exists() && needsPlayerTtlRefresh(userSnap, nowMs)) {
+                userRef.set(mapOf("expireAt" to playerExp), SetOptions.merge()).await()
+            }
+        }
 
         // Update room weekly history entries for every touched week
         val weekEntriesCol = db.collection("rooms").document(cleanRoom).collection("weekEntries")
@@ -290,6 +327,7 @@ class FirebaseRepository(private val context: Context) {
                     "avatarFrame2Url" to frame2Url,
                     "weeklySteps" to wTotal,
                     "updatedAt" to nowMs,
+                    "expireAt" to playerExp,
                 )
                 weekEntriesCol.document(entryId).set(entryDoc, SetOptions.merge()).await()
             }
@@ -649,6 +687,7 @@ class FirebaseRepository(private val context: Context) {
             "souvenirClaimedSkinIds" to state.souvenirClaimedSkinIds.toList(),
             "showoffPostcardIds" to state.showoffPostcardIds.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS),
             "updatedAt" to System.currentTimeMillis(),
+            "expireAt" to playerExpireAt(),
         )
         db.collection("users").document(uid)
             .collection("gacha").document("state")
@@ -721,6 +760,7 @@ class FirebaseRepository(private val context: Context) {
                     "bonusTickets" to updatedBonus,
                     "claimedWinWeeks" to updatedClaimed.toList(),
                     "updatedAt" to System.currentTimeMillis(),
+                    "expireAt" to playerExpireAt(),
                 )
                 if (!alreadyMigrated) {
                     updates["spentSteps"] = baseSpentSteps
@@ -779,7 +819,7 @@ class FirebaseRepository(private val context: Context) {
         val uid = ensureSignedIn()
         val db = requireDb()
         val cleanRoom = normalizeRoomId(roomId)
-        val payload = serializePostcard(postcard.copy(fromUserId = uid))
+        val payload = serializePostcard(postcard.copy(fromUserId = uid)) + ("expireAt" to transitExpireAt())
         db.collection("rooms").document(cleanRoom)
             .collection("postcards").document(postcard.id)
             .set(payload)
@@ -789,7 +829,8 @@ class FirebaseRepository(private val context: Context) {
     suspend fun saveSouvenirPostcard(postcard: Postcard) {
         val uid = ensureSignedIn()
         val db = requireDb()
-        val payload = serializePostcard(postcard.copy(fromUserId = uid, toUserId = uid, isSouvenir = true))
+        val payload = serializePostcard(postcard.copy(fromUserId = uid, toUserId = uid, isSouvenir = true)) +
+            ("expireAt" to playerExpireAt())
         db.collection("users").document(uid)
             .collection("postcards").document(postcard.id)
             .set(payload, SetOptions.merge())
@@ -811,12 +852,20 @@ class FirebaseRepository(private val context: Context) {
         val sentTransit = mutableListOf<Postcard>()
         val rejectionNotices = mutableListOf<Postcard>()
 
-        // 1. Self-owned 5-heart souvenir postcards (persist across rooms; tiny URL-only docs)
+        // 1. Self-owned 5-heart souvenir postcards (persist across rooms; 6-month sliding TTL refreshed while active)
+        val nowMs = System.currentTimeMillis()
         runCatching {
-            val souvSnap = db.collection("users").document(uid)
-                .collection("postcards")
-                .get().await()
-            souvSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { souvenirs.add(it) }
+            val souvCol = db.collection("users").document(uid).collection("postcards")
+            val souvSnap = souvCol.get().await()
+            val refreshedExp = playerExpireAt(nowMs)
+            souvSnap.documents.forEach { doc ->
+                parsePostcardMap(doc.id, doc.data)?.let { souvenirs.add(it) }
+                if (needsPlayerTtlRefresh(doc, nowMs)) {
+                    runCatching {
+                        souvCol.document(doc.id).set(mapOf("expireAt" to refreshedExp), SetOptions.merge()).await()
+                    }
+                }
+            }
         }
 
         // 2. Room transit postcards (only undelivered mail + pending rejection notices)
@@ -876,7 +925,7 @@ class FirebaseRepository(private val context: Context) {
         )
         db.collection("rooms").document(cleanRoom)
             .collection("postcards").document(postcard.id)
-            .set(serializePostcard(notice))
+            .set(serializePostcard(notice) + ("expireAt" to transitExpireAt()))
             .await()
     }
 
@@ -886,7 +935,7 @@ class FirebaseRepository(private val context: Context) {
         if (postcard.isSouvenir) {
             db.collection("users").document(uid)
                 .collection("postcards").document(postcard.id)
-                .set(mapOf("read" to true), SetOptions.merge())
+                .set(mapOf("read" to true, "expireAt" to playerExpireAt()), SetOptions.merge())
                 .await()
         } else if (roomId.isNotBlank()) {
             val cleanRoom = normalizeRoomId(roomId)
@@ -905,7 +954,10 @@ class FirebaseRepository(private val context: Context) {
         val serialized = postcards.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS).map { serializePostcard(it) }
         db.collection("rooms").document(cleanRoom)
             .collection("members").document(uid)
-            .set(mapOf("userId" to uid, "showoffPostcards" to serialized), SetOptions.mergeFields("userId", "showoffPostcards"))
+            .set(
+                mapOf("userId" to uid, "showoffPostcards" to serialized, "expireAt" to playerExpireAt()),
+                SetOptions.mergeFields("userId", "showoffPostcards", "expireAt"),
+            )
             .await()
     }
 

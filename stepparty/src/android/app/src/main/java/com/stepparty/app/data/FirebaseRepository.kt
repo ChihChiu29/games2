@@ -574,61 +574,61 @@ class FirebaseRepository(private val context: Context) {
             }
         }
 
-        val gachaSnap = runCatching {
-            db.collection("users").document(uid)
-                .collection("gacha").document("state")
-                .get().await()
-        }.getOrNull()
+        // NEVER swallow network errors when reading gacha/state — returning an empty state on
+        // transient failure would cause subsequent saves to overwrite the player's unlocked pets!
+        val gachaSnap = db.collection("users").document(uid)
+            .collection("gacha").document("state")
+            .get().await()
 
-        val peakStored = (gachaSnap?.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
+        val peakStored = (gachaSnap.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
         val effectiveLifetime = maxOf(lifetimeSteps, peakStored)
-        val rawBonus = (gachaSnap?.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+        val rawBonus = (gachaSnap.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
         val spentSteps: Int
         val bonusTickets: Int
-        if (gachaSnap?.contains("spentSteps") == true) {
+        if (gachaSnap.contains("spentSteps")) {
             spentSteps = (gachaSnap.getLong("spentSteps") ?: 0L).toInt().coerceAtLeast(0)
             bonusTickets = rawBonus
         } else {
             // One-time migration from legacy spentTickets counter to remaining-steps currency
-            val legacySpentTickets = (gachaSnap?.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val legacySpentTickets = (gachaSnap.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
             val legacyStepPulls = (legacySpentTickets - rawBonus).coerceAtLeast(0)
             spentSteps = (legacyStepPulls * 20_000).coerceAtMost(effectiveLifetime)
             bonusTickets = (rawBonus - legacySpentTickets).coerceAtLeast(0)
         }
-        val starDust = (gachaSnap?.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
-        val unlockedIds = (gachaSnap?.get("unlockedSkinIds") as? List<*>)
+        val starDust = (gachaSnap.getLong("starDust") ?: 0L).toInt().coerceAtLeast(0)
+        val unlockedIds = (gachaSnap.get("unlockedSkinIds") as? List<*>)
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
-        val claimedWinWeeks = (gachaSnap?.get("claimedWinWeeks") as? List<*>)
+        val claimedWinWeeks = (gachaSnap.get("claimedWinWeeks") as? List<*>)
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
-        val claimedCoopWeeks = (gachaSnap?.get("claimedCoopWeeks") as? List<*>)
+        val claimedCoopWeeks = (gachaSnap.get("claimedCoopWeeks") as? List<*>)
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
-        val stepsPerDrawOverride = gachaSnap?.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
-        val lastWalkHeartSteps = gachaSnap?.getLong("lastWalkHeartSteps")?.toInt() ?: -1
-        val lastForageCheckMs = (gachaSnap?.getLong("lastForageCheckMs") ?: 0L).coerceAtLeast(0L)
+        val stepsPerDrawOverride = gachaSnap.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
+        val lastWalkHeartSteps = gachaSnap.getLong("lastWalkHeartSteps")?.toInt() ?: -1
+        val lastForageCheckMs = (gachaSnap.getLong("lastForageCheckMs") ?: 0L).coerceAtLeast(0L)
         val foodInventory = mutableMapOf<String, Int>()
-        val rawFood = gachaSnap?.get("foodInventory") as? Map<*, *>
+        val rawFood = gachaSnap.get("foodInventory") as? Map<*, *>
         rawFood?.forEach { (k, v) ->
             val id = k as? String ?: return@forEach
             val cnt = ((v as? Number)?.toInt() ?: 0).coerceAtLeast(0)
             if (cnt > 0) foodInventory[id] = cnt
         }
-        val souvenirClaimedSkinIds = (gachaSnap?.get("souvenirClaimedSkinIds") as? List<*>)
+        val souvenirClaimedSkinIds = (gachaSnap.get("souvenirClaimedSkinIds") as? List<*>)
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
-        val showoffPostcardIds = (gachaSnap?.get("showoffPostcardIds") as? List<*>)
+        val showoffPostcardIds = (gachaSnap.get("showoffPostcardIds") as? List<*>)
             ?.mapNotNull { it as? String }
             ?.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS)
             .orEmpty()
 
         val petHeartsMap = mutableMapOf<String, PetHeartState>()
-        val rawHearts = gachaSnap?.get("petHearts") as? Map<*, *>
+        val rawHearts = gachaSnap.get("petHearts") as? Map<*, *>
         rawHearts?.forEach { (k, v) ->
             val id = k as? String ?: return@forEach
             val m = v as? Map<*, *> ?: return@forEach
@@ -645,7 +645,7 @@ class FirebaseRepository(private val context: Context) {
         }
 
         val metaMap = mutableMapOf<String, GachaSkin>()
-        val rawMeta = gachaSnap?.get("unlockedSkinsMeta") as? Map<*, *>
+        val rawMeta = gachaSnap.get("unlockedSkinsMeta") as? Map<*, *>
         rawMeta?.forEach { (k, v) ->
             val id = k as? String ?: return@forEach
             val m = v as? Map<*, *> ?: return@forEach
@@ -679,10 +679,13 @@ class FirebaseRepository(private val context: Context) {
             lastForageCheckMs = lastForageCheckMs,
             souvenirClaimedSkinIds = souvenirClaimedSkinIds,
             showoffPostcardIds = showoffPostcardIds,
+            loadedFromServer = true,
         )
     }
 
     suspend fun saveGachaUserState(state: GachaUserState) {
+        // Hard safety guard: never write an uninitialized/default GachaUserState to Firestore
+        if (!state.loadedFromServer) return
         val uid = ensureSignedIn()
         val db = requireDb()
         val metaSerialized = state.unlockedSkinsMeta.mapValues { (_, sk) ->

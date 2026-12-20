@@ -68,6 +68,7 @@ data class GachaUserState(
     val lastForageCheckMs: Long = 0L,
     val souvenirClaimedSkinIds: Set<String> = emptySet(),
     val showoffPostcardIds: List<String> = emptyList(),
+    val loadedFromServer: Boolean = false,
 ) {
     /** Steps remaining to spend on Gacha pulls (steps is the only currency). */
     val remainingSteps: Int

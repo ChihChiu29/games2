@@ -325,6 +325,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             val uiNow = _uiState.value
                             val nowMs = System.currentTimeMillis()
                             var gState = uiNow.gachaState
+                            // Never mutate or save gachaState if server state has not been loaded yet!
+                            if (!gachaLoaded || !gState.loadedFromServer) {
+                                return@withLock 0
+                            }
                             if (newRawDelta > 0 && profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
                                 val curPet = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs)
                                 val updatedPet = PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)

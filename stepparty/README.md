@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.49.apk
+   # Output: stepparty/release/stepparty_v3.50.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.50:** Critical data-safety fix preventing unlocked pets from ever being overwritten on transient Firestore read failures: removed `runCatching.getOrNull()` around `gacha/state` read in `FirebaseRepository.getGachaUserState()`, added `GachaUserState.loadedFromServer` hard guard in `saveGachaUserState()`, and guarded `StepPartyViewModel.syncStepsAndRefreshRoom()` so uninitialized state can never be persisted to Firestore.
 - **v3.49:** Hardened Home Screen Widget fallback logic: cleared stale rank/weekly score when switching rooms before the new room loads, and matched today's exact Taiwan date (`TwTimeUtils.todayTw()`) in `StepSyncWorker` so yesterday's steps are never shown as today's.
 - **v3.48:** Added **Android Home Screen Widget (`PawPartyWidgetProvider`)** — a lightweight resizable `4×1` widget displaying your equipped pet sprite, room rank badge (`👑 #1 · ROOM`), today's steps, and weekly Party score; tapping opens PawParty directly and refreshes automatically on sync, pet equip, and hourly `StepSyncWorker`.
 - **v3.47:** Polished Weekly Room Co-op Goal badge states (only shows `✅ Claimed!` once actually claimed, uses distinct `🎉 Goal Reached!` while claiming, and shortened badge text so the header fits cleanly on narrow screens).

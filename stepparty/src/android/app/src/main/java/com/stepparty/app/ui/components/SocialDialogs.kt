@@ -122,7 +122,8 @@ fun GiftSnackDialog(
     onDismiss: () -> Unit,
 ) {
     val s = LocalStrings.current
-    var selectedFriend by remember(friends) { mutableStateOf(friends.firstOrNull()) }
+    var selectedFriendId by remember { mutableStateOf(friends.firstOrNull()?.userId) }
+    val selectedFriend = friends.firstOrNull { it.userId == selectedFriendId } ?: friends.firstOrNull()
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -173,7 +174,7 @@ fun GiftSnackDialog(
                         friends.forEach { friend ->
                             FilterChip(
                                 selected = selectedFriend?.userId == friend.userId,
-                                onClick = { selectedFriend = friend },
+                                onClick = { selectedFriendId = friend.userId },
                                 label = { Text(friend.displayName, fontSize = 12.sp) },
                             )
                         }

@@ -16,6 +16,7 @@ import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.ui.theme.AppLanguage
+import com.stepparty.app.ui.theme.stringsFor
 import com.stepparty.app.widget.PawPartyWidgetProvider
 import com.stepparty.app.widget.PawPartyWidgetSnapshot
 import com.stepparty.app.widget.PawPartyWidgetStore
@@ -64,23 +65,14 @@ class StepSyncWorker(
                     val updatedHearts = updatedPet.effectiveHearts(nowMs)
                     val shouldClaimSouvenir = updatedHearts >= PetCareEngine.MAX_HEARTS - 1e-6 &&
                         profile.avatarId !in gState.souvenirClaimedSkinIds
-                    val nextState = gState.copy(
-                        lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
-                        petHearts = gState.petHearts + (profile.avatarId to updatedPet),
-                        lastWalkHeartSteps = nextWalkSteps,
-                        souvenirClaimedSkinIds = if (shouldClaimSouvenir) {
-                            gState.souvenirClaimedSkinIds + profile.avatarId
-                        } else {
-                            gState.souvenirClaimedSkinIds
-                        },
-                    )
-                    runCatching { repo.saveGachaUserState(nextState) }
+                    var souvenirSaved = false
                     if (shouldClaimSouvenir) {
                         val lang = AppLanguage.resolve(profile.languageCode)
                         val skinMeta = season.skins.firstOrNull { it.id == profile.avatarId }
                             ?: gState.unlockedSkinsMeta[profile.avatarId]
                             ?: BundledSkins.byId(profile.avatarId)
                         val petName = skinMeta?.localizedName(lang)
+                            ?: stringsFor(lang).presetLabels[profile.avatarId]
                             ?: PresetAvatars.all.firstOrNull { it.id == profile.avatarId }?.label
                             ?: profile.avatarId
                         val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
@@ -94,8 +86,19 @@ class StepSyncWorker(
                             nowMs = nowMs,
                             souvenirImageUrl = skinMeta?.souvenirPostcardUrl,
                         )
-                        runCatching { repo.saveSouvenirPostcard(souvenir) }
+                        souvenirSaved = runCatching { repo.saveSouvenirPostcard(souvenir) }.isSuccess
                     }
+                    val nextState = gState.copy(
+                        lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
+                        petHearts = gState.petHearts + (profile.avatarId to updatedPet),
+                        lastWalkHeartSteps = nextWalkSteps,
+                        souvenirClaimedSkinIds = if (souvenirSaved) {
+                            gState.souvenirClaimedSkinIds + profile.avatarId
+                        } else {
+                            gState.souvenirClaimedSkinIds
+                        },
+                    )
+                    runCatching { repo.saveGachaUserState(nextState) }
                 }
                 val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, gState)
                 PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity)
@@ -119,9 +122,13 @@ class StepSyncWorker(
                     avatarType = profile.avatarType,
                     avatarId = profile.avatarId,
                     avatarBase64 = profile.avatarBase64,
+                    avatarFrame1Url = profile.avatarFrame1Url,
                     languageCode = profile.languageCode,
                 ),
             )
+            if (profile.avatarType == "preset" && !profile.avatarFrame1Url.isNullOrBlank()) {
+                PawPartyWidgetStore.cacheRemotePetSpriteIfNeeded(applicationContext, profile.avatarFrame1Url)
+            }
             PawPartyWidgetProvider.requestUpdate(applicationContext)
             Result.success()
         }.getOrElse {

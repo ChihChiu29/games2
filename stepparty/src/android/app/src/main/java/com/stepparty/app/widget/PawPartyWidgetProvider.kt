@@ -89,10 +89,18 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             if (customBmp != null) {
                 views.setImageViewBitmap(R.id.widget_pet_icon, customBmp)
             } else {
-                val resId = BundledSkins.bundledFramesFor(snap.avatarId)?.first
+                val bundledResId = BundledSkins.bundledFramesFor(snap.avatarId)?.first
                     ?: PresetAvatars.all.firstOrNull { it.id == snap.avatarId }?.frame1
-                    ?: R.drawable.ic_char_shiba_1
-                views.setImageViewResource(R.id.widget_pet_icon, resId)
+                if (bundledResId != null) {
+                    views.setImageViewResource(R.id.widget_pet_icon, bundledResId)
+                } else {
+                    val remoteBmp = PawPartyWidgetStore.loadCachedRemoteBitmap(context, snap.avatarFrame1Url)
+                    if (remoteBmp != null) {
+                        views.setImageViewBitmap(R.id.widget_pet_icon, remoteBmp)
+                    } else {
+                        views.setImageViewResource(R.id.widget_pet_icon, R.drawable.ic_char_shiba_1)
+                    }
+                }
             }
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {

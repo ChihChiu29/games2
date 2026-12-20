@@ -946,15 +946,22 @@ private fun IconsAndGachaTab(
             }
         }
 
-        // 4. Past Seasons (each in its own collapsible card, collapsed by default)
+        // 4. Past Seasons & Exclusive Pets (each in its own collapsible card)
         pastSeasons.forEach { (pastId, skins) ->
+            val isExclusive = pastId.equals("exclusive", ignoreCase = true)
+            val groupTitle = if (isExclusive) {
+                val label = if (s.language == com.stepparty.app.ui.theme.AppLanguage.ZH) "限定專屬" else "Exclusive"
+                "✨ $label (${skins.size})"
+            } else {
+                "🎁 $pastId (${skins.size})"
+            }
             UnlockedSkinsCard(
-                title = "🎁 $pastId (${skins.size})",
+                title = groupTitle,
                 skins = skins,
                 emptyText = s.noUnlockedSkinsYet,
                 profile = profile,
                 gachaState = gachaState,
-                initiallyExpanded = false,
+                initiallyExpanded = isExclusive,
                 onInspectPet = onInspectPet,
             )
         }

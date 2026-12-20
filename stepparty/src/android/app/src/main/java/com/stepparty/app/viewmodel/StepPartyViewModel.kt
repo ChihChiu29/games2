@@ -349,19 +349,22 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                     walkedState,
                                     nowMs,
                                 )
-                                gState = souvenirState
+                                val (persistedState, savedSouvenirs) = if (repo.isConfigured()) {
+                                    saveSouvenirsFirst(walkedState, souvenirState, newSouvenirs).also { (st, _) ->
+                                        runCatching { repo.saveGachaUserState(st) }
+                                    }
+                                } else {
+                                    souvenirState to newSouvenirs
+                                }
+                                gState = persistedState
                                 _uiState.update {
                                     val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
-                                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
+                                    val added = savedSouvenirs.filter { s -> s.id !in existingIds }
                                     it.copy(
                                         gachaState = gState,
                                         receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
                                         deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
                                     )
-                                }
-                                if (repo.isConfigured()) {
-                                    runCatching { repo.saveGachaUserState(gState) }
-                                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
                                 }
                             }
                             currentPetBoostPercent(profile, uiNow.gachaSeason, gState)
@@ -447,13 +450,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             val walkedState = applyWalkingHeartProgress(profile, claimedState, nowMs)
             val (foragedState, forageDrops) = FoodForageEngine.rollForaging(season, walkedState, nowMs)
             val (souvenirState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(profile, season, foragedState, nowMs)
-            if (souvenirState !== claimedState) {
-                runCatching { repo.saveGachaUserState(souvenirState) }
+            val (finalState, savedSouvenirs) = saveSouvenirsFirst(foragedState, souvenirState, newSouvenirs)
+            if (finalState !== claimedState) {
+                runCatching { repo.saveGachaUserState(finalState) }
             }
-            newSouvenirs.forEach { souv ->
-                runCatching { repo.saveSouvenirPostcard(souv) }
-            }
-            Triple(season, souvenirState, Triple(wonWeeks, forageDrops, newSouvenirs))
+            Triple(season, finalState, Triple(wonWeeks, forageDrops, savedSouvenirs))
         }.onSuccess { (season, gState, extras) ->
             val (wonWeeks, forageDrops, newSouvenirs) = extras
             gachaLoaded = true
@@ -563,24 +564,25 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs) ?: return@withLock
                 val (fedState, _) = fed
                 val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(ui.profile, ui.gachaSeason, fedState, nowMs)
+                val (finalState, savedSouvenirs) = if (repo.isConfigured()) {
+                    pokeSaveJob?.cancel()
+                    hasPendingPokeSave = false
+                    saveSouvenirsFirst(fedState, nextState, newSouvenirs).also { (st, _) ->
+                        runCatching { repo.saveGachaUserState(st) }
+                    }
+                } else {
+                    nextState to newSouvenirs
+                }
                 val oldBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, ui.gachaState)
-                val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
+                val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, finalState)
                 _uiState.update {
                     val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
-                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
+                    val added = savedSouvenirs.filter { s -> s.id !in existingIds }
                     it.copy(
-                        gachaState = nextState,
+                        gachaState = finalState,
                         receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
                         deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
                     )
-                }
-                if (repo.isConfigured()) {
-                    pokeSaveJob?.cancel()
-                    hasPendingPokeSave = false
-                    runCatching { repo.saveGachaUserState(nextState) }
-                    newSouvenirs.forEach { souv ->
-                        runCatching { repo.saveSouvenirPostcard(souv) }
-                    }
                 }
                 shouldResyncRoom = ui.profile.avatarType == "preset" &&
                     ui.profile.avatarId == skinId &&
@@ -618,24 +620,33 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val boostChanged = currentUi.profile.avatarType == "preset" &&
                     currentUi.profile.avatarId == skinId &&
                     oldBoost != newBoost
-                _uiState.update {
-                    val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
-                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
-                    it.copy(
-                        gachaState = nextState,
-                        receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
-                        deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
-                    )
-                }
                 if (newSouvenirs.isNotEmpty() && repo.isConfigured()) {
-                    // Flush immediately when a 5♥ souvenir unlocks so state and souvenir doc stay atomic
+                    // Save souvenir doc BEFORE marking souvenirClaimedSkinIds in gacha/state
                     pokeSaveJob?.cancel()
                     hasPendingPokeSave = false
-                    runCatching { repo.saveGachaUserState(nextState) }
-                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
+                    val (finalState, savedSouvenirs) = saveSouvenirsFirst(pokedState, nextState, newSouvenirs)
+                    runCatching { repo.saveGachaUserState(finalState) }
+                    _uiState.update {
+                        val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                        val added = savedSouvenirs.filter { s -> s.id !in existingIds }
+                        it.copy(
+                            gachaState = finalState,
+                            receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
+                            deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
+                        )
+                    }
                     doImmediateResync = boostChanged || pendingPokeResync
                     pendingPokeResync = false
                 } else {
+                    _uiState.update {
+                        val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                        val added = newSouvenirs.filter { s -> s.id !in existingIds }
+                        it.copy(
+                            gachaState = nextState,
+                            receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
+                            deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
+                        )
+                    }
                     hasPendingPokeSave = true
                     shouldDebounceSave = true
                     if (boostChanged) pendingPokeResync = true
@@ -701,6 +712,31 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
         if (souvenirs.isEmpty()) return state to emptyList()
         return state.copy(souvenirClaimedSkinIds = claimed) to souvenirs
+    }
+
+    /**
+     * Persists each newly unlocked 5♥ souvenir postcard FIRST (idempotent via deterministic doc ID),
+     * and only marks those that succeeded in [GachaUserState.souvenirClaimedSkinIds].
+     * Prevents permanent souvenir loss if a transient network error fails `saveSouvenirPostcard`.
+     */
+    private suspend fun saveSouvenirsFirst(
+        baseState: GachaUserState,
+        candidateState: GachaUserState,
+        newSouvenirs: List<Postcard>,
+    ): Pair<GachaUserState, List<Postcard>> {
+        if (newSouvenirs.isEmpty()) return candidateState to emptyList()
+        val succeeded = mutableListOf<Postcard>()
+        val succeededSkinIds = mutableSetOf<String>()
+        for (souv in newSouvenirs) {
+            if (runCatching { repo.saveSouvenirPostcard(souv) }.isSuccess) {
+                succeeded.add(souv)
+                succeededSkinIds.add(souv.messengerSkinId)
+            }
+        }
+        val safeState = candidateState.copy(
+            souvenirClaimedSkinIds = baseState.souvenirClaimedSkinIds + succeededSkinIds,
+        )
+        return safeState to succeeded
     }
 
     fun loadPostcards(syncShowoffsToRoom: Boolean = false) {
@@ -1129,22 +1165,22 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     updatedGState,
                     nowMs,
                 )
+                val (finalState, savedSouvenirs) = saveSouvenirsFirst(updatedGState, nextState, newSouvenirs)
                 val savedOk = runCatching {
                     pokeSaveJob?.cancel()
                     hasPendingPokeSave = false
-                    repo.saveGachaUserState(nextState)
-                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
+                    repo.saveGachaUserState(finalState)
                 }.isSuccess
 
                 if (savedOk) {
                     fetched.forEach { ev -> runCatching { repo.deleteSocialEvent(roomId, ev.id) } }
-                    val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
+                    val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, finalState)
                     shouldResyncRoom = oldBoost != newBoost
                     _uiState.update { cur ->
                         val existingPcIds = cur.receivedPostcards.map { p -> p.id }.toSet()
-                        val addedSouv = newSouvenirs.filter { s -> s.id !in existingPcIds }
+                        val addedSouv = savedSouvenirs.filter { s -> s.id !in existingPcIds }
                         cur.copy(
-                            gachaState = nextState,
+                            gachaState = finalState,
                             receivedPostcards = if (addedSouv.isNotEmpty()) addedSouv + cur.receivedPostcards else cur.receivedPostcards,
                             deliveringPostcard = cur.deliveringPostcard ?: addedSouv.firstOrNull(),
                             incomingSocialEvents = (cur.incomingSocialEvents + validEvents).distinctBy { it.id },
@@ -1618,10 +1654,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             avatarType = profile.avatarType,
             avatarId = profile.avatarId,
             avatarBase64 = profile.avatarBase64,
+            avatarFrame1Url = profile.avatarFrame1Url,
             languageCode = state.language.code,
         )
         PawPartyWidgetStore.save(getApplication(), snapshot)
         PawPartyWidgetProvider.requestUpdate(getApplication())
+        val remoteUrl = if (profile.avatarType == "preset") profile.avatarFrame1Url else null
+        if (!remoteUrl.isNullOrBlank()) {
+            viewModelScope.launch {
+                val downloaded = PawPartyWidgetStore.cacheRemotePetSpriteIfNeeded(getApplication(), remoteUrl)
+                if (downloaded) {
+                    PawPartyWidgetProvider.requestUpdate(getApplication())
+                }
+            }
+        }
     }
 
     override fun onCleared() {

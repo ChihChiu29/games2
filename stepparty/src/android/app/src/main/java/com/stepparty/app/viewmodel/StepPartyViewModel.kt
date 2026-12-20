@@ -101,7 +101,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var observedRoomId: String? = null
     private val gachaMutex = Mutex()
     private var gachaLoaded = false
+    private var postcardsLoaded = false
     private var pokeSaveJob: Job? = null
+    private var hasPendingPokeSave = false
     private var pendingPokeResync = false
 
     init {
@@ -356,6 +358,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun loadGachaDataLocked() {
         if (!repo.isConfigured()) return
+        // Flush any unsaved debounced poke before reading Firestore so we never overwrite recent pokes
+        if (hasPendingPokeSave && gachaLoaded) {
+            pokeSaveJob?.cancel()
+            hasPendingPokeSave = false
+            runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+        }
         val profile = _uiState.value.profile
         val roomId = profile.roomId
         runCatching {
@@ -367,22 +375,24 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 rawState to emptyList()
             }
-            // Award walking hearts (+1.0 per 10k new steps), roll hourly foraging, and check 5-heart souvenir
+            // Award walking hearts (+1.0 per 10k new steps), roll hourly foraging, and check all 5-heart souvenirs
             val nowMs = System.currentTimeMillis()
             val walkedState = applyWalkingHeartProgress(profile, claimedState, nowMs)
             val (foragedState, forageDrops) = FoodForageEngine.rollForaging(season, walkedState, nowMs)
-            val (souvenirState, newSouvenir) = checkAndClaimFiveHeartSouvenir(profile, season, foragedState, nowMs)
+            val (souvenirState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(profile, season, foragedState, nowMs)
             if (souvenirState !== claimedState) {
                 runCatching { repo.saveGachaUserState(souvenirState) }
             }
-            if (newSouvenir != null) {
-                runCatching { repo.saveSouvenirPostcard(newSouvenir) }
+            newSouvenirs.forEach { souv ->
+                runCatching { repo.saveSouvenirPostcard(souv) }
             }
-            Triple(season, souvenirState, Triple(wonWeeks, forageDrops, newSouvenir))
+            Triple(season, souvenirState, Triple(wonWeeks, forageDrops, newSouvenirs))
         }.onSuccess { (season, gState, extras) ->
-            val (wonWeeks, forageDrops, newSouvenir) = extras
+            val (wonWeeks, forageDrops, newSouvenirs) = extras
             gachaLoaded = true
             _uiState.update {
+                val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                val addedSouvenirs = newSouvenirs.filter { s -> s.id !in existingIds }
                 it.copy(
                     gachaSeason = season,
                     gachaState = gState,
@@ -391,12 +401,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         it.recentForageDrops
                     },
-                    receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
-                        listOf(newSouvenir) + it.receivedPostcards
+                    receivedPostcards = if (addedSouvenirs.isNotEmpty()) {
+                        addedSouvenirs + it.receivedPostcards
                     } else {
                         it.receivedPostcards
                     },
-                    deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
+                    deliveringPostcard = it.deliveringPostcard ?: addedSouvenirs.firstOrNull(),
                     infoMessage = if (wonWeeks.isNotEmpty()) {
                         currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
                     } else {
@@ -484,24 +494,24 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val nowMs = System.currentTimeMillis()
                 val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs) ?: return@withLock
                 val (fedState, _) = fed
-                val (nextState, newSouvenir) = checkAndClaimFiveHeartSouvenir(ui.profile, ui.gachaSeason, fedState, nowMs)
+                val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(ui.profile, ui.gachaSeason, fedState, nowMs)
                 val oldBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, ui.gachaState)
                 val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
                 _uiState.update {
+                    val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
                     it.copy(
                         gachaState = nextState,
-                        receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
-                            listOf(newSouvenir) + it.receivedPostcards
-                        } else {
-                            it.receivedPostcards
-                        },
-                        deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
+                        receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
+                        deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
                     )
                 }
                 if (repo.isConfigured()) {
+                    pokeSaveJob?.cancel()
+                    hasPendingPokeSave = false
                     runCatching { repo.saveGachaUserState(nextState) }
-                    if (newSouvenir != null) {
-                        runCatching { repo.saveSouvenirPostcard(newSouvenir) }
+                    newSouvenirs.forEach { souv ->
+                        runCatching { repo.saveSouvenirPostcard(souv) }
                     }
                 }
                 shouldResyncRoom = ui.profile.avatarType == "preset" &&
@@ -516,8 +526,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun pokePet(skinId: String) {
         viewModelScope.launch {
-            var shouldResyncRoom = false
-            var shouldSave = false
+            var shouldDebounceSave = false
+            var doImmediateResync = false
             gachaMutex.withLock {
                 if (!gachaLoaded && repo.isConfigured()) {
                     loadGachaDataLocked()
@@ -534,38 +544,47 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val pokedState = gState.copy(
                     petHearts = gState.petHearts + (skinId to pokeRes.newState),
                 )
-                val (nextState, newSouvenir) = checkAndClaimFiveHeartSouvenir(currentUi.profile, currentUi.gachaSeason, pokedState, nowMs)
+                val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(currentUi.profile, currentUi.gachaSeason, pokedState, nowMs)
                 val oldBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, gState)
                 val newBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, nextState)
-                _uiState.update {
-                    it.copy(
-                        gachaState = nextState,
-                        receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
-                            listOf(newSouvenir) + it.receivedPostcards
-                        } else {
-                            it.receivedPostcards
-                        },
-                        deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
-                    )
-                }
-                if (newSouvenir != null && repo.isConfigured()) {
-                    runCatching { repo.saveSouvenirPostcard(newSouvenir) }
-                }
-                shouldSave = true
-                if (currentUi.profile.avatarType == "preset" &&
+                val boostChanged = currentUi.profile.avatarType == "preset" &&
                     currentUi.profile.avatarId == skinId &&
                     oldBoost != newBoost
-                ) {
-                    pendingPokeResync = true
+                _uiState.update {
+                    val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
+                    it.copy(
+                        gachaState = nextState,
+                        receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
+                        deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
+                    )
+                }
+                if (newSouvenirs.isNotEmpty() && repo.isConfigured()) {
+                    // Flush immediately when a 5♥ souvenir unlocks so state and souvenir doc stay atomic
+                    pokeSaveJob?.cancel()
+                    hasPendingPokeSave = false
+                    runCatching { repo.saveGachaUserState(nextState) }
+                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
+                    doImmediateResync = boostChanged || pendingPokeResync
+                    pendingPokeResync = false
+                } else {
+                    hasPendingPokeSave = true
+                    shouldDebounceSave = true
+                    if (boostChanged) pendingPokeResync = true
                 }
             }
-            if (shouldSave && repo.isConfigured()) {
+            if (doImmediateResync) {
+                syncStepsAndRefreshRoom()
+            } else if (shouldDebounceSave && repo.isConfigured()) {
                 pokeSaveJob?.cancel()
                 pokeSaveJob = viewModelScope.launch {
                     delay(600L)
                     var doResync = false
                     gachaMutex.withLock {
-                        runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+                        if (hasPendingPokeSave) {
+                            hasPendingPokeSave = false
+                            runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+                        }
                         doResync = pendingPokeResync
                         pendingPokeResync = false
                     }
@@ -577,16 +596,18 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun checkAndClaimFiveHeartSouvenir(
+    private fun checkAndClaimFiveHeartSouvenirs(
         profile: LocalProfile,
         season: GachaSeason,
         state: GachaUserState,
         nowMs: Long,
-    ): Pair<GachaUserState, Postcard?> {
+    ): Pair<GachaUserState, List<Postcard>> {
+        val claimed = state.souvenirClaimedSkinIds.toMutableSet()
+        val souvenirs = mutableListOf<Postcard>()
+        val lang = _uiState.value.language
         for ((skinId, ph) in state.petHearts) {
-            if (skinId in state.souvenirClaimedSkinIds) continue
+            if (skinId in claimed) continue
             if (ph.effectiveHearts(nowMs) >= PetCareEngine.MAX_HEARTS - 1e-6) {
-                val lang = _uiState.value.language
                 val skinMeta = season.skins.firstOrNull { it.id == skinId }
                     ?: state.unlockedSkinsMeta[skinId]
                     ?: BundledSkins.byId(skinId)
@@ -594,32 +615,33 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     ?: currentStrings().presetLabels[skinId]
                     ?: PresetAvatars.all.firstOrNull { it.id == skinId }?.label
                     ?: skinId
-                val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
-                    skinId = skinId,
-                    petName = petName,
-                    frame1Url = skinMeta?.frame1Url,
-                    frame2Url = skinMeta?.frame2Url,
-                    userId = profile.userId,
-                    displayName = profile.displayName.ifBlank { "Me" },
-                    language = lang,
-                    nowMs = nowMs,
+                souvenirs.add(
+                    PostcardCatalog.buildFiveHeartSouvenir(
+                        skinId = skinId,
+                        petName = petName,
+                        frame1Url = skinMeta?.frame1Url,
+                        frame2Url = skinMeta?.frame2Url,
+                        userId = profile.userId,
+                        displayName = profile.displayName.ifBlank { "Me" },
+                        language = lang,
+                        nowMs = nowMs,
+                    ),
                 )
-                val updated = state.copy(
-                    souvenirClaimedSkinIds = state.souvenirClaimedSkinIds + skinId,
-                )
-                return updated to souvenir
+                claimed.add(skinId)
             }
         }
-        return state to null
+        if (souvenirs.isEmpty()) return state to emptyList()
+        return state.copy(souvenirClaimedSkinIds = claimed) to souvenirs
     }
 
-    fun loadPostcards() {
+    fun loadPostcards(syncShowoffsToRoom: Boolean = false) {
         viewModelScope.launch {
             if (!repo.isConfigured()) return@launch
             val roomId = _uiState.value.profile.roomId
             runCatching {
                 repo.getMyPostcards(roomId)
             }.onSuccess { (received, sent) ->
+                postcardsLoaded = true
                 val firstUnread = received.firstOrNull { !it.read }
                 _uiState.update {
                     it.copy(
@@ -627,6 +649,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         sentPostcards = sent,
                         deliveringPostcard = it.deliveringPostcard ?: firstUnread,
                     )
+                }
+                if (syncShowoffsToRoom && roomId.isNotBlank()) {
+                    val showoffIds = _uiState.value.gachaState.showoffPostcardIds
+                    if (showoffIds.isNotEmpty()) {
+                        val allById = (received + sent).associateBy { it.id }
+                        val pinned = showoffIds.mapNotNull { allById[it] }
+                        runCatching { repo.updateMemberShowoffPostcards(roomId, pinned) }
+                    }
                 }
             }
         }
@@ -714,6 +744,13 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     loadGachaDataLocked()
                     if (!gachaLoaded) return@withLock
                 }
+                val roomId = _uiState.value.profile.roomId
+                if (!postcardsLoaded && repo.isConfigured()) {
+                    runCatching { repo.getMyPostcards(roomId) }.onSuccess { (rec, snt) ->
+                        postcardsLoaded = true
+                        _uiState.update { it.copy(receivedPostcards = rec, sentPostcards = snt) }
+                    }
+                }
                 val ui = _uiState.value
                 val currentIds = ui.gachaState.showoffPostcardIds.toMutableList()
                 if (postcard.id in currentIds) {
@@ -728,7 +765,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(gachaState = nextState) }
                 if (repo.isConfigured()) {
                     runCatching { repo.saveGachaUserState(nextState) }
-                    val allById = (ui.receivedPostcards + ui.sentPostcards).associateBy { it.id }
+                    val allById = (ui.receivedPostcards + ui.sentPostcards + postcard).associateBy { it.id }
                     val pinned = currentIds.mapNotNull { allById[it] }
                     runCatching { repo.updateMemberShowoffPostcards(ui.profile.roomId, pinned) }
                 }
@@ -785,11 +822,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, and runs at most one update check per 24h. */
+    /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging & postcards, and runs at most one update check per 24h. */
     fun onAppResumed() {
         bgmPlayer.onForeground()
         if (_uiState.value.profile.setupComplete) {
             checkForaging()
+            loadPostcards()
         }
         viewModelScope.launch {
             restoreCachedUpdateReminder()
@@ -802,6 +840,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onAppPaused() {
         bgmPlayer.onBackground()
+        if (hasPendingPokeSave && repo.isConfigured()) {
+            pokeSaveJob?.cancel()
+            viewModelScope.launch {
+                gachaMutex.withLock {
+                    if (hasPendingPokeSave) {
+                        hasPendingPokeSave = false
+                        runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+                    }
+                }
+            }
+        }
     }
 
     fun openUpdateDialog() {
@@ -1075,11 +1124,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         profile = savedProfile,
                         roomCurrent = if (roomChanged) null else it.roomCurrent,
                         roomHistory = if (roomChanged) null else it.roomHistory,
+                        receivedPostcards = if (roomChanged) emptyList() else it.receivedPostcards,
+                        sentPostcards = if (roomChanged) emptyList() else it.sentPostcards,
+                        deliveringPostcard = if (roomChanged) null else it.deliveringPostcard,
                         infoMessage = currentStrings().settingsSavedInfo,
                     )
                 }
                 if (roomChanged) {
+                    postcardsLoaded = false
                     startObservingRoom(savedProfile.roomId)
+                    loadPostcards(syncShowoffsToRoom = true)
                 }
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->

@@ -355,12 +355,27 @@ fun PetCareDialog(
                     }
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = s.feedSnackHeader,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = EspressoText,
-                    )
+                    val canFeed = currentHearts < PetCareEngine.MAX_HEARTS - 1e-6
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = s.feedSnackHeader,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EspressoText,
+                        )
+                        if (!canFeed) {
+                            Text(
+                                text = s.petMaxHeartsBadge,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CoralPrimary,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                     if (ownedFoods.isEmpty()) {
                         Text(
@@ -369,7 +384,6 @@ fun PetCareDialog(
                             color = MutedBrown,
                         )
                     } else {
-                        val canFeed = currentHearts < PetCareEngine.MAX_HEARTS - 1e-6
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -380,6 +394,7 @@ fun PetCareDialog(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
+                                        .alpha(if (canFeed) 1f else 0.45f)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(Color.White)
                                         .border(1.dp, Color(0xFFE6DACF), RoundedCornerShape(12.dp))
@@ -457,6 +472,7 @@ fun PetCareDialog(
 fun ForageResultDialog(
     drops: List<ForagedFoodDrop>,
     petNameResolver: (String) -> String,
+    petFrameResolver: (String) -> Pair<String?, String?> = { null to null },
     onDismiss: () -> Unit,
 ) {
     val s = LocalStrings.current
@@ -489,10 +505,13 @@ fun ForageResultDialog(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val (f1, f2) = petFrameResolver(drop.petId)
                         RunningSticker(
                             avatarType = "preset",
                             avatarId = drop.petId,
                             avatarBase64 = null,
+                            avatarFrame1Url = f1,
+                            avatarFrame2Url = f2,
                             size = 36.dp,
                             animate = true,
                         )
@@ -512,7 +531,7 @@ fun ForageResultDialog(
                 if (drops.size > 6) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "+${drops.size - 6} more!",
+                        text = s.forageMoreDrops(drops.size - 6),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = CoralPrimary,

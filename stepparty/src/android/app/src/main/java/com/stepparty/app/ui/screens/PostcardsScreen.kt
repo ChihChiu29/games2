@@ -517,11 +517,24 @@ private fun SendPostcardDialog(
     }
 }
 
-/** Resizes & compresses a picked album photo to a compact 480x320 WebP Base64 (~25-40 KB) with EXIF rotation. */
+/**
+ * Downsamples (via inSampleSize) & compresses a picked album photo to a compact 480x320 WebP Base64
+ * (~25-40 KB) with EXIF rotation, recycling intermediate bitmaps to prevent OOM on 12-50MP photos.
+ */
 private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
     runCatching {
-        val raw = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 480 && bounds.outHeight / (sample * 2) >= 320) {
+            sample *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val raw = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
             ?: return@withContext null
+
         val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
             ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         } ?: ExifInterface.ORIENTATION_NORMAL
@@ -532,14 +545,22 @@ private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? =
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
         }
         val rotated = if (!matrix.isIdentity) {
-            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                if (it !== raw) raw.recycle()
+            }
         } else {
             raw
         }
         val scale = minOf(480f / rotated.width, 320f / rotated.height, 1f)
         val tw = (rotated.width * scale).toInt().coerceAtLeast(1)
         val th = (rotated.height * scale).toInt().coerceAtLeast(1)
-        val resized = Bitmap.createScaledBitmap(rotated, tw, th, true)
+        val resized = if (tw != rotated.width || th != rotated.height) {
+            Bitmap.createScaledBitmap(rotated, tw, th, true).also {
+                if (it !== rotated) rotated.recycle()
+            }
+        } else {
+            rotated
+        }
         val baos = ByteArrayOutputStream()
         val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Bitmap.CompressFormat.WEBP_LOSSY
@@ -548,6 +569,7 @@ private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? =
             Bitmap.CompressFormat.WEBP
         }
         resized.compress(fmt, 76, baos)
+        resized.recycle()
         Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     }.getOrNull()
 }

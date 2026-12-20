@@ -266,10 +266,18 @@ class FirebaseRepository(private val context: Context) {
         val weekEntriesCol = db.collection("rooms").document(cleanRoom).collection("weekEntries")
         for (ws in touchedWeeks) {
             val rawTotal = sumWeek(ws)
-            val wTotal = if (ws == currentWs) currentWeeklySteps else rawTotal
+            val entryId = "${ws}_${uid}"
+            val wTotal = if (ws == currentWs) {
+                currentWeeklySteps
+            } else {
+                // Never strip prior week's Pet Boost on a late post-rollover Health Connect sync
+                val existingSteps = runCatching {
+                    weekEntriesCol.document(entryId).get().await().getLong("weeklySteps")?.toInt() ?: 0
+                }.getOrDefault(0)
+                maxOf(rawTotal, existingSteps)
+            }
             if (wTotal > 0 || ws == currentWs) {
                 val we = TwTimeUtils.weekEndSaturday(ws)
-                val entryId = "${ws}_${uid}"
                 val entryDoc = mapOf(
                     "weekStart" to ws.toString(),
                     "weekEnd" to we.toString(),
@@ -801,12 +809,13 @@ class FirebaseRepository(private val context: Context) {
             souvSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { received.add(it) }
         }
 
-        // 2. Room postcards addressed to or sent by current user
+        // 2. Room postcards addressed to or sent by current user (newest 100)
         if (roomId.isNotBlank()) {
             val cleanRoom = normalizeRoomId(roomId)
             runCatching {
                 val roomSnap = db.collection("rooms").document(cleanRoom)
                     .collection("postcards")
+                    .orderBy("createdAtMs", Query.Direction.DESCENDING)
                     .limit(100)
                     .get().await()
                 roomSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { pc ->

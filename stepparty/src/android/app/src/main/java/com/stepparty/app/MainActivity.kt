@@ -194,7 +194,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             vm.syncStepsAndRefreshRoom()
                         },
                         icon = { Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = strings.navParty) },
-                        label = { Text(strings.navParty) },
+                        label = { Text(strings.navParty, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 1,
@@ -214,7 +214,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                                 Icon(Icons.Default.CardGiftcard, contentDescription = strings.navGacha)
                             }
                         },
-                        label = { Text(strings.navGacha) },
+                        label = { Text(strings.navGacha, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 2,
@@ -234,7 +234,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                                 Icon(Icons.Default.Mail, contentDescription = strings.navPostcards)
                             }
                         },
-                        label = { Text(strings.navPostcards) },
+                        label = { Text(strings.navPostcards, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 3,
@@ -243,7 +243,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             vm.clearMessages()
                         },
                         icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
-                        label = { Text(strings.navHistory) },
+                        label = { Text(strings.navHistory, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 4,
@@ -252,7 +252,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             vm.clearMessages()
                         },
                         icon = { Icon(Icons.Default.Person, contentDescription = strings.navSettings) },
-                        label = { Text(strings.navSettings) },
+                        label = { Text(strings.navSettings, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                 }
             },
@@ -429,6 +429,12 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         ?: strings.presetLabels[petId]
                         ?: PresetAvatars.all.firstOrNull { it.id == petId }?.label
                         ?: petId
+                },
+                petFrameResolver = { petId ->
+                    val sk = state.gachaSeason.skins.firstOrNull { it.id == petId }
+                        ?: state.gachaState.unlockedSkinsMeta[petId]
+                        ?: BundledSkins.byId(petId)
+                    sk?.frame1Url to sk?.frame2Url
                 },
                 onDismiss = { vm.dismissForageDrops() },
             )

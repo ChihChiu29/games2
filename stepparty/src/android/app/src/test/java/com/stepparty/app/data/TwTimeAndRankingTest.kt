@@ -270,6 +270,40 @@ class TwTimeAndRankingTest {
     }
 
     @Test
+    fun postcardUnusedMessengersAndFiveHeartSouvenir() {
+        val profile = LocalProfile(
+            userId = "u1",
+            displayName = "Kappa",
+            avatarType = "preset",
+            avatarId = "shiba",
+            avatarBase64 = null,
+            customMessages = List(5) { "" },
+            roomId = "WALKGROUP",
+            setupComplete = true,
+        )
+        val gState = GachaUserState(unlockedSkinIds = setOf("push_unicorn", "santa_shiba"))
+        val unused = PostcardCatalog.unusedMessengerSkinIds(profile, gState)
+        assertEquals(false, "shiba" in unused)
+        assertEquals(true, "push_unicorn" in unused)
+        assertEquals(true, "cat" in unused)
+
+        val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
+            skinId = "push_unicorn",
+            petName = "Unicorn Cat",
+            frame1Url = null,
+            frame2Url = null,
+            userId = "u1",
+            displayName = "Kappa",
+            language = AppLanguage.EN,
+            nowMs = 1_700_000_000_000L,
+        )
+        assertEquals("souvenir_push_unicorn", souvenir.id)
+        assertEquals(true, souvenir.isSouvenir)
+        assertEquals("cozy_cafe", souvenir.premadeSceneId)
+        assertEquals("pusheen", souvenir.frameThemeId)
+    }
+
+    @Test
     fun appUpdateRequiresHigherVersionCodeAndHttpsUrl() {
         val valid = AppUpdateInfo(
             versionCode = 12,

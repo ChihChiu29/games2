@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -69,9 +70,11 @@ import com.stepparty.app.data.FoodForageEngine
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.ui.components.ForageResultDialog
+import com.stepparty.app.ui.components.PostcardDeliveryDialog
 import com.stepparty.app.ui.screens.GachaAndIconsScreen
 import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
+import com.stepparty.app.ui.screens.PostcardsScreen
 import com.stepparty.app.ui.screens.ProfileScreen
 import com.stepparty.app.ui.screens.SetupScreen
 import com.stepparty.app.ui.theme.CoralPrimary
@@ -179,6 +182,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
         }
 
         val availableTickets = state.gachaState.availableTickets(state.gachaSeason.stepsPerDraw)
+        val unreadPostcards = state.receivedPostcards.count { !it.read }
         Scaffold(
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
@@ -217,14 +221,34 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                         onClick = {
                             currentTab = 2
                             vm.clearMessages()
+                            vm.loadPostcards()
                         },
-                        icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
-                        label = { Text(strings.navHistory) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (unreadPostcards > 0) {
+                                        Badge { Text(unreadPostcards.toString()) }
+                                    }
+                                },
+                            ) {
+                                Icon(Icons.Default.Mail, contentDescription = strings.navPostcards)
+                            }
+                        },
+                        label = { Text(strings.navPostcards) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 3,
                         onClick = {
                             currentTab = 3
+                            vm.clearMessages()
+                        },
+                        icon = { Icon(Icons.Default.BarChart, contentDescription = strings.navHistory) },
+                        label = { Text(strings.navHistory) },
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == 4,
+                        onClick = {
+                            currentTab = 4
                             vm.clearMessages()
                         },
                         icon = { Icon(Icons.Default.Person, contentDescription = strings.navSettings) },
@@ -332,7 +356,23 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             },
                         )
 
-                        2 -> HistoryScreen(
+                        2 -> PostcardsScreen(
+                            profile = state.profile,
+                            roomCurrent = state.roomCurrent,
+                            gachaSeason = state.gachaSeason,
+                            gachaState = state.gachaState,
+                            receivedPostcards = state.receivedPostcards,
+                            sentPostcards = state.sentPostcards,
+                            isSending = state.isSendingPostcard,
+                            infoMessage = state.infoMessage,
+                            errorMessage = state.errorMessage,
+                            onSendPostcard = { toUid, toName, messengerId, sceneId, photoB64, msg ->
+                                vm.sendPostcard(toUid, toName, messengerId, sceneId, photoB64, msg)
+                            },
+                            onToggleShowoff = { pc -> vm.toggleShowoffPostcard(pc) },
+                        )
+
+                        3 -> HistoryScreen(
                             profile = state.profile,
                             roomHistory = state.roomHistory,
                             dailyHistory = state.dailyHistory,
@@ -343,7 +383,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             onSelectChartDays = { days -> vm.loadDailyHistory(days) },
                         )
 
-                        3 -> ProfileScreen(
+                        4 -> ProfileScreen(
                             profile = state.profile,
                             stepSourceStatus = state.stepSourceStatus,
                             isCheckingUpdate = state.isCheckingUpdate,
@@ -367,6 +407,16 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                     }
                 }
             }
+        }
+
+        val delivering = state.deliveringPostcard
+        if (delivering != null) {
+            PostcardDeliveryDialog(
+                postcard = delivering,
+                isPinnedShowoff = delivering.id in state.gachaState.showoffPostcardIds,
+                onToggleShowoff = { vm.toggleShowoffPostcard(delivering) },
+                onDismiss = { vm.dismissDeliveringPostcard() },
+            )
         }
 
         if (state.recentForageDrops.isNotEmpty()) {

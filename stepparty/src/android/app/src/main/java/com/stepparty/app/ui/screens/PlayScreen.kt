@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,10 +50,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stepparty.app.data.LocalProfile
+import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomPlayer
 import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.ui.components.CyclingSpeechBubble
+import com.stepparty.app.ui.components.PostcardMiniThumbnail
+import com.stepparty.app.ui.components.PostcardViewerDialog
 import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.theme.CoralPrimary
 import com.stepparty.app.ui.theme.CreamBackground
@@ -83,6 +87,17 @@ fun PlayScreen(
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
+    var viewingShowoff by remember { mutableStateOf<Postcard?>(null) }
+
+    if (viewingShowoff != null) {
+        PostcardViewerDialog(
+            postcard = viewingShowoff!!,
+            canToggleShowoff = false,
+            isPinnedShowoff = false,
+            onToggleShowoff = {},
+            onDismiss = { viewingShowoff = null },
+        )
+    }
 
     // Live countdown ticker to Sunday 00:00 TW reset
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -330,6 +345,7 @@ fun PlayScreen(
                         maxSteps = maxSteps,
                         staggerIndex = index,
                         numFmt = numFmt,
+                        onInspectShowoff = { viewingShowoff = it },
                     )
                 }
                 item { Spacer(Modifier.height(16.dp)) }
@@ -346,6 +362,7 @@ private fun PlayerRaceLaneCard(
     maxSteps: Int,
     staggerIndex: Int,
     numFmt: NumberFormat,
+    onInspectShowoff: (Postcard) -> Unit = {},
 ) {
     val s = LocalStrings.current
     val progress = (player.weeklySteps.toFloat() / maxSteps.toFloat()).coerceIn(0f, 1f)
@@ -517,6 +534,24 @@ private fun PlayerRaceLaneCard(
                         .align(Alignment.BottomStart)
                         .offset(x = runnerOffsetX, y = (-6).dp),
                 )
+            }
+
+            // Up to 3 tappable mini Showoff Postcard thumbnails under the race track
+            if (player.showoffPostcards.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = "📌", fontSize = 11.sp)
+                    player.showoffPostcards.take(3).forEach { pc ->
+                        PostcardMiniThumbnail(
+                            postcard = pc,
+                            onClick = { onInspectShowoff(pc) },
+                        )
+                    }
+                }
             }
         }
     }

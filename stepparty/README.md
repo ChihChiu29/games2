@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.27.apk
+   # Output: stepparty/release/stepparty_v3.28.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.28:** Milestone 3 (Postcards, 5♥ Souvenirs & Party Showoff): added 5th **Postcards** tab with unread badge, send album photos (`480×320` WebP) or 6 premade scenic postcards auto-framed for the current banner using any unused pet as messenger, animated messenger delivery dialog (`✉️`), automatic one-time **5-Heart Souvenir Postcards** (kept forever even if hearts decay), and up to **3 tappable Showoff Postcard thumbnails** displayed under each player's race track on the Party tab. Updated & deployed `firebase/firestore.rules`.
 - **v3.27:** Fixed Firestore deep-merge bug in `saveGachaUserState()` by using `SetOptions.mergeFields(doc.keys.toList())` so consuming the last snack of any food type cleanly removes it from `foodInventory` (while still preserving server-only fields like `stepsPerDrawOverride`).
 - **v3.26:** Milestone 2 (Snacks & Hourly Foraging): added 16 themed foods across 4 rarities (`+0.1♥` to `+0.8♥`), passive hourly foraging for all `>= 3.0♥` pets (runs on app open, `ON_RESUME`, and a 1-hour foreground ticker; ~1 food/week for Common and higher for Rare/Epic/Legend), "Pets Found Snacks!" popup dialog, collapsible **🎒 Snacks Bag** inside the Gacha/Pets tab, and 1-tap snack feeding inside `PetCareDialog`.
 - **v3.25:** Hardened Milestone 1 Pet Care: ensured `gachaState`/`petHearts` loads from Firestore before computing Party step boost on cold launch, guarded & debounced `pokePet()` Firestore saves (600ms debounce, zero writes at daily cap), re-synced Party boost immediately on `equipAvatarImmediate()`, and capped active floating heart particles at 16.

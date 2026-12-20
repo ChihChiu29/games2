@@ -56,6 +56,7 @@ object RoomRankingUtils {
         val todayDate: String,
         val todaySteps: Int,
         val petBoostPercent: Int = 0,
+        val showoffPostcards: List<Postcard> = emptyList(),
     )
 
     /** Standard competition ranking (1, 1, 3) by steps descending. */
@@ -115,6 +116,7 @@ object RoomRankingUtils {
                 rank = ranks[m.userId] ?: total.coerceAtLeast(1),
                 totalPlayers = total,
                 petBoostPercent = if (m.weekStart == wsStr) m.petBoostPercent else 0,
+                showoffPostcards = m.showoffPostcards,
             )
         }.sortedWith(
             compareBy<RoomPlayer> { it.rank }

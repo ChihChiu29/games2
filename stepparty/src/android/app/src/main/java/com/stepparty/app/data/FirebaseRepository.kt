@@ -540,6 +540,14 @@ class FirebaseRepository(private val context: Context) {
             val cnt = ((v as? Number)?.toInt() ?: 0).coerceAtLeast(0)
             if (cnt > 0) foodInventory[id] = cnt
         }
+        val souvenirClaimedSkinIds = (gachaSnap?.get("souvenirClaimedSkinIds") as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.toSet()
+            .orEmpty()
+        val showoffPostcardIds = (gachaSnap?.get("showoffPostcardIds") as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS)
+            .orEmpty()
 
         val petHeartsMap = mutableMapOf<String, PetHeartState>()
         val rawHearts = gachaSnap?.get("petHearts") as? Map<*, *>
@@ -590,6 +598,8 @@ class FirebaseRepository(private val context: Context) {
             lastWalkHeartSteps = lastWalkHeartSteps,
             foodInventory = foodInventory,
             lastForageCheckMs = lastForageCheckMs,
+            souvenirClaimedSkinIds = souvenirClaimedSkinIds,
+            showoffPostcardIds = showoffPostcardIds,
         )
     }
 
@@ -628,6 +638,8 @@ class FirebaseRepository(private val context: Context) {
             "lastWalkHeartSteps" to state.lastWalkHeartSteps,
             "foodInventory" to state.foodInventory,
             "lastForageCheckMs" to state.lastForageCheckMs,
+            "souvenirClaimedSkinIds" to state.souvenirClaimedSkinIds.toList(),
+            "showoffPostcardIds" to state.showoffPostcardIds.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS),
             "updatedAt" to System.currentTimeMillis(),
         )
         db.collection("users").document(uid)
@@ -754,10 +766,136 @@ class FirebaseRepository(private val context: Context) {
         )
     }
 
+    suspend fun sendRoomPostcard(roomId: String, postcard: Postcard) {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val payload = serializePostcard(postcard.copy(fromUserId = uid))
+        db.collection("rooms").document(cleanRoom)
+            .collection("postcards").document(postcard.id)
+            .set(payload)
+            .await()
+    }
+
+    suspend fun saveSouvenirPostcard(postcard: Postcard) {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val payload = serializePostcard(postcard.copy(fromUserId = uid, toUserId = uid, isSouvenir = true))
+        db.collection("users").document(uid)
+            .collection("postcards").document(postcard.id)
+            .set(payload, SetOptions.merge())
+            .await()
+    }
+
+    suspend fun getMyPostcards(roomId: String): Pair<List<Postcard>, List<Postcard>> {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val received = mutableListOf<Postcard>()
+        val sent = mutableListOf<Postcard>()
+
+        // 1. Self-owned 5-heart souvenir postcards (persist across rooms!)
+        runCatching {
+            val souvSnap = db.collection("users").document(uid)
+                .collection("postcards")
+                .get().await()
+            souvSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { received.add(it) }
+        }
+
+        // 2. Room postcards addressed to or sent by current user
+        if (roomId.isNotBlank()) {
+            val cleanRoom = normalizeRoomId(roomId)
+            runCatching {
+                val roomSnap = db.collection("rooms").document(cleanRoom)
+                    .collection("postcards")
+                    .limit(100)
+                    .get().await()
+                roomSnap.documents.mapNotNull { parsePostcardMap(it.id, it.data) }.forEach { pc ->
+                    if (pc.toUserId == uid) received.add(pc)
+                    if (pc.fromUserId == uid && !pc.isSouvenir) sent.add(pc)
+                }
+            }
+        }
+        return received.sortedByDescending { it.createdAtMs } to sent.sortedByDescending { it.createdAtMs }
+    }
+
+    suspend fun markPostcardRead(roomId: String, postcard: Postcard) {
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        if (postcard.isSouvenir) {
+            db.collection("users").document(uid)
+                .collection("postcards").document(postcard.id)
+                .set(mapOf("read" to true), SetOptions.merge())
+                .await()
+        } else if (roomId.isNotBlank()) {
+            val cleanRoom = normalizeRoomId(roomId)
+            db.collection("rooms").document(cleanRoom)
+                .collection("postcards").document(postcard.id)
+                .set(mapOf("read" to true), SetOptions.merge())
+                .await()
+        }
+    }
+
+    suspend fun updateMemberShowoffPostcards(roomId: String, postcards: List<Postcard>) {
+        if (roomId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val serialized = postcards.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS).map { serializePostcard(it) }
+        db.collection("rooms").document(cleanRoom)
+            .collection("members").document(uid)
+            .set(mapOf("userId" to uid, "showoffPostcards" to serialized), SetOptions.mergeFields("userId", "showoffPostcards"))
+            .await()
+    }
+
+    private fun serializePostcard(p: Postcard): Map<String, Any?> = mapOf(
+        "id" to p.id,
+        "fromUserId" to p.fromUserId,
+        "fromDisplayName" to p.fromDisplayName,
+        "toUserId" to p.toUserId,
+        "toDisplayName" to p.toDisplayName,
+        "messengerSkinId" to p.messengerSkinId,
+        "messengerFrame1Url" to p.messengerFrame1Url,
+        "messengerFrame2Url" to p.messengerFrame2Url,
+        "frameThemeId" to p.frameThemeId,
+        "premadeSceneId" to p.premadeSceneId,
+        "photoBase64" to p.photoBase64,
+        "message" to p.message.take(120),
+        "isSouvenir" to p.isSouvenir,
+        "read" to p.read,
+        "createdAtMs" to p.createdAtMs,
+    )
+
+    private fun parsePostcardMap(docId: String?, data: Map<*, *>?): Postcard? {
+        if (data == null) return null
+        val id = (data["id"] as? String)?.takeIf { it.isNotBlank() } ?: docId ?: return null
+        val messenger = (data["messengerSkinId"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+        return Postcard(
+            id = id,
+            fromUserId = (data["fromUserId"] as? String) ?: "",
+            fromDisplayName = (data["fromDisplayName"] as? String) ?: "",
+            toUserId = (data["toUserId"] as? String) ?: "",
+            toDisplayName = (data["toDisplayName"] as? String) ?: "",
+            messengerSkinId = messenger,
+            messengerFrame1Url = data["messengerFrame1Url"] as? String,
+            messengerFrame2Url = data["messengerFrame2Url"] as? String,
+            frameThemeId = (data["frameThemeId"] as? String) ?: "pusheen",
+            premadeSceneId = data["premadeSceneId"] as? String,
+            photoBase64 = data["photoBase64"] as? String,
+            message = (data["message"] as? String) ?: "",
+            isSouvenir = (data["isSouvenir"] as? Boolean) ?: false,
+            read = (data["read"] as? Boolean) ?: false,
+            createdAtMs = (data["createdAtMs"] as? Number)?.toLong() ?: 0L,
+        )
+    }
+
     private fun parseMember(doc: DocumentSnapshot): RoomRankingUtils.RawRoomMember? {
         val uid = doc.id
         val name = doc.getString("displayName") ?: return null
         val msgs = (doc.get("customMessages") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val showoffs = (doc.get("showoffPostcards") as? List<*>)
+            ?.mapNotNull { item -> parsePostcardMap(null, item as? Map<*, *>) }
+            ?.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS)
+            .orEmpty()
         return RoomRankingUtils.RawRoomMember(
             userId = uid,
             displayName = name,
@@ -772,6 +910,7 @@ class FirebaseRepository(private val context: Context) {
             todayDate = doc.getString("todayDate") ?: "",
             todaySteps = (doc.getLong("todaySteps") ?: 0L).toInt(),
             petBoostPercent = (doc.getLong("petBoostPercent") ?: 0L).toInt(),
+            showoffPostcards = showoffs,
         )
     }
 }

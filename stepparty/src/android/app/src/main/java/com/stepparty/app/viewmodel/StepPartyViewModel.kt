@@ -21,6 +21,9 @@ import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.InstallLaunchResult
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PetCareEngine
+import com.stepparty.app.data.Postcard
+import com.stepparty.app.data.PostcardCatalog
+import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
 import com.stepparty.app.data.TwTimeUtils
@@ -65,6 +68,10 @@ data class StepPartyUiState(
     val gachaState: GachaUserState = GachaUserState(),
     val lastGachaRoll: GachaRollResult? = null,
     val recentForageDrops: List<ForagedFoodDrop> = emptyList(),
+    val receivedPostcards: List<Postcard> = emptyList(),
+    val sentPostcards: List<Postcard> = emptyList(),
+    val deliveringPostcard: Postcard? = null,
+    val isSendingPostcard: Boolean = false,
     val isDrawingGacha: Boolean = false,
     val bannerUpdate: AppUpdateInfo? = null,
     val bannerDismissed: Boolean = false,
@@ -120,6 +127,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         refreshStepStatus()
                         syncStepsAndRefreshRoom()
                         loadGachaData()
+                        loadPostcards()
                     }
                 }
             }
@@ -359,16 +367,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 rawState to emptyList()
             }
-            // Award walking hearts (+1.0 per 10k new steps) and roll hourly foraging
+            // Award walking hearts (+1.0 per 10k new steps), roll hourly foraging, and check 5-heart souvenir
             val nowMs = System.currentTimeMillis()
             val walkedState = applyWalkingHeartProgress(profile, claimedState, nowMs)
             val (foragedState, forageDrops) = FoodForageEngine.rollForaging(season, walkedState, nowMs)
-            if (foragedState !== claimedState) {
-                runCatching { repo.saveGachaUserState(foragedState) }
+            val (souvenirState, newSouvenir) = checkAndClaimFiveHeartSouvenir(profile, season, foragedState, nowMs)
+            if (souvenirState !== claimedState) {
+                runCatching { repo.saveGachaUserState(souvenirState) }
             }
-            Triple(season, foragedState, Pair(wonWeeks, forageDrops))
+            if (newSouvenir != null) {
+                runCatching { repo.saveSouvenirPostcard(newSouvenir) }
+            }
+            Triple(season, souvenirState, Triple(wonWeeks, forageDrops, newSouvenir))
         }.onSuccess { (season, gState, extras) ->
-            val (wonWeeks, forageDrops) = extras
+            val (wonWeeks, forageDrops, newSouvenir) = extras
             gachaLoaded = true
             _uiState.update {
                 it.copy(
@@ -379,6 +391,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         it.recentForageDrops
                     },
+                    receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
+                        listOf(newSouvenir) + it.receivedPostcards
+                    } else {
+                        it.receivedPostcards
+                    },
+                    deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
                     infoMessage = if (wonWeeks.isNotEmpty()) {
                         currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
                     } else {
@@ -465,12 +483,26 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val ui = _uiState.value
                 val nowMs = System.currentTimeMillis()
                 val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs) ?: return@withLock
-                val (nextState, _) = fed
+                val (fedState, _) = fed
+                val (nextState, newSouvenir) = checkAndClaimFiveHeartSouvenir(ui.profile, ui.gachaSeason, fedState, nowMs)
                 val oldBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, ui.gachaState)
                 val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, nextState)
-                _uiState.update { it.copy(gachaState = nextState) }
+                _uiState.update {
+                    it.copy(
+                        gachaState = nextState,
+                        receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
+                            listOf(newSouvenir) + it.receivedPostcards
+                        } else {
+                            it.receivedPostcards
+                        },
+                        deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
+                    )
+                }
                 if (repo.isConfigured()) {
                     runCatching { repo.saveGachaUserState(nextState) }
+                    if (newSouvenir != null) {
+                        runCatching { repo.saveSouvenirPostcard(newSouvenir) }
+                    }
                 }
                 shouldResyncRoom = ui.profile.avatarType == "preset" &&
                     ui.profile.avatarId == skinId &&
@@ -499,12 +531,26 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val pokeRes = PetCareEngine.poke(curPet, nowMs, todayTw)
                 if (pokeRes.gainedHearts <= 0.0) return@withLock
 
-                val nextState = gState.copy(
+                val pokedState = gState.copy(
                     petHearts = gState.petHearts + (skinId to pokeRes.newState),
                 )
+                val (nextState, newSouvenir) = checkAndClaimFiveHeartSouvenir(currentUi.profile, currentUi.gachaSeason, pokedState, nowMs)
                 val oldBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, gState)
                 val newBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, nextState)
-                _uiState.update { it.copy(gachaState = nextState) }
+                _uiState.update {
+                    it.copy(
+                        gachaState = nextState,
+                        receivedPostcards = if (newSouvenir != null && it.receivedPostcards.none { p -> p.id == newSouvenir.id }) {
+                            listOf(newSouvenir) + it.receivedPostcards
+                        } else {
+                            it.receivedPostcards
+                        },
+                        deliveringPostcard = it.deliveringPostcard ?: newSouvenir,
+                    )
+                }
+                if (newSouvenir != null && repo.isConfigured()) {
+                    runCatching { repo.saveSouvenirPostcard(newSouvenir) }
+                }
                 shouldSave = true
                 if (currentUi.profile.avatarType == "preset" &&
                     currentUi.profile.avatarId == skinId &&
@@ -526,6 +572,165 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     if (doResync) {
                         syncStepsAndRefreshRoom()
                     }
+                }
+            }
+        }
+    }
+
+    private fun checkAndClaimFiveHeartSouvenir(
+        profile: LocalProfile,
+        season: GachaSeason,
+        state: GachaUserState,
+        nowMs: Long,
+    ): Pair<GachaUserState, Postcard?> {
+        for ((skinId, ph) in state.petHearts) {
+            if (skinId in state.souvenirClaimedSkinIds) continue
+            if (ph.effectiveHearts(nowMs) >= PetCareEngine.MAX_HEARTS - 1e-6) {
+                val lang = _uiState.value.language
+                val skinMeta = season.skins.firstOrNull { it.id == skinId }
+                    ?: state.unlockedSkinsMeta[skinId]
+                    ?: BundledSkins.byId(skinId)
+                val petName = skinMeta?.localizedName(lang)
+                    ?: currentStrings().presetLabels[skinId]
+                    ?: PresetAvatars.all.firstOrNull { it.id == skinId }?.label
+                    ?: skinId
+                val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
+                    skinId = skinId,
+                    petName = petName,
+                    frame1Url = skinMeta?.frame1Url,
+                    frame2Url = skinMeta?.frame2Url,
+                    userId = profile.userId,
+                    displayName = profile.displayName.ifBlank { "Me" },
+                    language = lang,
+                    nowMs = nowMs,
+                )
+                val updated = state.copy(
+                    souvenirClaimedSkinIds = state.souvenirClaimedSkinIds + skinId,
+                )
+                return updated to souvenir
+            }
+        }
+        return state to null
+    }
+
+    fun loadPostcards() {
+        viewModelScope.launch {
+            if (!repo.isConfigured()) return@launch
+            val roomId = _uiState.value.profile.roomId
+            runCatching {
+                repo.getMyPostcards(roomId)
+            }.onSuccess { (received, sent) ->
+                val firstUnread = received.firstOrNull { !it.read }
+                _uiState.update {
+                    it.copy(
+                        receivedPostcards = received,
+                        sentPostcards = sent,
+                        deliveringPostcard = it.deliveringPostcard ?: firstUnread,
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendPostcard(
+        toUserId: String,
+        toDisplayName: String,
+        messengerSkinId: String,
+        premadeSceneId: String?,
+        photoBase64: String?,
+        message: String,
+    ) {
+        val ui = _uiState.value
+        val profile = ui.profile
+        if (profile.roomId.isBlank() || ui.isSendingPostcard) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSendingPostcard = true, errorMessage = null) }
+            runCatching {
+                val skinMeta = ui.gachaSeason.skins.firstOrNull { it.id == messengerSkinId }
+                    ?: ui.gachaState.unlockedSkinsMeta[messengerSkinId]
+                    ?: BundledSkins.byId(messengerSkinId)
+                val postcard = Postcard(
+                    id = "pc_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                    fromUserId = profile.userId,
+                    fromDisplayName = profile.displayName.ifBlank { "Friend" },
+                    toUserId = toUserId,
+                    toDisplayName = toDisplayName,
+                    messengerSkinId = messengerSkinId,
+                    messengerFrame1Url = skinMeta?.frame1Url,
+                    messengerFrame2Url = skinMeta?.frame2Url,
+                    frameThemeId = PostcardCatalog.frameThemeForSeason(ui.gachaSeason),
+                    premadeSceneId = if (photoBase64.isNullOrBlank()) premadeSceneId ?: "cozy_cafe" else null,
+                    photoBase64 = photoBase64,
+                    message = message.trim().take(100),
+                    isSouvenir = false,
+                    read = false,
+                    createdAtMs = System.currentTimeMillis(),
+                )
+                repo.sendRoomPostcard(profile.roomId, postcard)
+                postcard
+            }.onSuccess { sent ->
+                _uiState.update {
+                    it.copy(
+                        isSendingPostcard = false,
+                        sentPostcards = listOf(sent) + it.sentPostcards,
+                        receivedPostcards = if (sent.toUserId == profile.userId) {
+                            listOf(sent) + it.receivedPostcards
+                        } else {
+                            it.receivedPostcards
+                        },
+                        infoMessage = currentStrings().postcardSentInfo(sent.toDisplayName),
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isSendingPostcard = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
+                }
+            }
+        }
+    }
+
+    fun dismissDeliveringPostcard() {
+        val current = _uiState.value.deliveringPostcard ?: return
+        val roomId = _uiState.value.profile.roomId
+        _uiState.update { ui ->
+            val updatedReceived = ui.receivedPostcards.map { if (it.id == current.id) it.copy(read = true) else it }
+            val nextUnread = updatedReceived.firstOrNull { !it.read && it.id != current.id }
+            ui.copy(
+                receivedPostcards = updatedReceived,
+                deliveringPostcard = nextUnread,
+            )
+        }
+        viewModelScope.launch {
+            if (repo.isConfigured()) {
+                runCatching { repo.markPostcardRead(roomId, current) }
+            }
+        }
+    }
+
+    fun toggleShowoffPostcard(postcard: Postcard) {
+        viewModelScope.launch {
+            gachaMutex.withLock {
+                if (!gachaLoaded && repo.isConfigured()) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val ui = _uiState.value
+                val currentIds = ui.gachaState.showoffPostcardIds.toMutableList()
+                if (postcard.id in currentIds) {
+                    currentIds.remove(postcard.id)
+                } else {
+                    if (currentIds.size >= PostcardCatalog.MAX_SHOWOFF_POSTCARDS) {
+                        currentIds.removeAt(0)
+                    }
+                    currentIds.add(postcard.id)
+                }
+                val nextState = ui.gachaState.copy(showoffPostcardIds = currentIds)
+                _uiState.update { it.copy(gachaState = nextState) }
+                if (repo.isConfigured()) {
+                    runCatching { repo.saveGachaUserState(nextState) }
+                    val allById = (ui.receivedPostcards + ui.sentPostcards).associateBy { it.id }
+                    val pinned = currentIds.mapNotNull { allById[it] }
+                    runCatching { repo.updateMemberShowoffPostcards(ui.profile.roomId, pinned) }
                 }
             }
         }

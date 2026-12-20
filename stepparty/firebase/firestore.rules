@@ -14,6 +14,10 @@ service cloud.firestore {
       match /gacha/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      match /postcards/{postcardId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     // Monthly server-driven gacha seasons (readable by any signed-in user; published by admin/cron)
@@ -46,6 +50,15 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && entryId == (request.resource.data.weekStart + '_' + request.auth.uid);
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    // Room postcards sent between players via unused pet messengers:
+    match /rooms/{roomId}/postcards/{postcardId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.fromUserId == request.auth.uid;
+      allow update, delete: if request.auth != null
+        && (resource.data.toUserId == request.auth.uid || resource.data.fromUserId == request.auth.uid);
     }
   }
 }

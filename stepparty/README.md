@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.23.apk
+   # Output: stepparty/release/stepparty_v3.25.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.25:** Hardened Milestone 1 Pet Care: ensured `gachaState`/`petHearts` loads from Firestore before computing Party step boost on cold launch, guarded & debounced `pokePet()` Firestore saves (600ms debounce, zero writes at daily cap), re-synced Party boost immediately on `equipAvatarImmediate()`, and capped active floating heart particles at 16.
+- **v3.24:** Milestone 1 of Pet Care & Guide: added tap-to-inspect **PetCareDialog** with cute squishy bounce + rising heart/sparkle particles + speech reactions on poke (`+0.02♥`, max `+0.25♥/day`), 0–5 heart affection meter (starter pets start at `3.0♥`, new Gacha pets start at `0.0♥`, `+1♥` per `10,000` walked steps, `-0.1♥/day` decay above `3.0♥`), Party Race step boost/penalty (`-20%` to `+20%` with live badge on Party tab while keeping personal History raw steps untouched), and a localized collapsible **"📖 How StepParty Works"** guide in Settings.
 - **v3.23:** Fixed locked Gacha silhouette (`輪廓`) regression in `RunningSticker`: prioritized local bundled drawables before remote `AsyncImage` URLs (instant offline rendering) and switched silhouette tinting from `BlendMode.SrcIn` to an alpha-preserving `ColorFilter.colorMatrix` so locked silhouettes render crisply on both bundled and remote-URL banners across all Android GPUs.
 - **v3.22:** Made `claimWeeklyWinnerRewards` Firestore transaction legacy-migration-aware (`spentSteps` check) so un-migrated pre-v3.21 docs can never resurrect already-spent legacy `bonusTickets` when claiming a weekly win.
 - **v3.21:** Refactored Gacha currency to **`spentSteps` / `remainingSteps`** ("steps is the only currency") so promotional `stepsPerDraw` changes only apply to unspent remaining steps and never retroactively multiply past spent steps; switched active `2026-12` banner to **🐱 Chubby Tabby Party** (12 Pusheen-style right-running cats, archived in `stepparty/banners/2026-12-pusheen-cats/`, 96 total bundled frames).

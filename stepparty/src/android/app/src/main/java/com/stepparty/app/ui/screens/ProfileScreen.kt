@@ -67,9 +67,12 @@ import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.LocalProfile
+import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.SkinRarity
 import com.stepparty.app.steps.StepSourceStatus
+import com.stepparty.app.ui.components.PetCareDialog
+import com.stepparty.app.ui.components.PetInspectTarget
 import com.stepparty.app.ui.components.RunningSticker
 import com.stepparty.app.ui.components.SquareCropDialog
 import com.stepparty.app.ui.theme.CoralPrimary
@@ -140,6 +143,7 @@ fun GachaAndIconsScreen(
     errorMessage: String?,
     onDrawGacha: () -> Unit,
     onDismissGachaRoll: () -> Unit,
+    onPokePet: (String) -> Unit = {},
     onEquipAvatar: (
         avatarType: String,
         avatarId: String,
@@ -151,6 +155,7 @@ fun GachaAndIconsScreen(
 ) {
     val s = LocalStrings.current
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    var inspectTarget by remember { mutableStateOf<PetInspectTarget?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -166,6 +171,29 @@ fun GachaAndIconsScreen(
                 pendingCropUri = null
                 onEquipAvatar("custom", "custom", b64, null, null, s.profilePickPhotoBtn)
             },
+        )
+    }
+
+    if (inspectTarget != null) {
+        val target = inspectTarget!!
+        val heartState = PetCareEngine.stateFor(target.skinId, gachaState.petHearts)
+        val isEquipped = profile.avatarType == "preset" && profile.avatarId == target.skinId
+        PetCareDialog(
+            target = target,
+            heartState = heartState,
+            isEquipped = isEquipped,
+            onPoke = { onPokePet(target.skinId) },
+            onEquip = {
+                onEquipAvatar(
+                    "preset",
+                    target.skinId,
+                    null,
+                    target.frame1Url,
+                    target.frame2Url,
+                    target.displayName,
+                )
+            },
+            onDismiss = { inspectTarget = null },
         )
     }
 
@@ -205,7 +233,7 @@ fun GachaAndIconsScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             },
-            onEquipAvatar = onEquipAvatar,
+            onInspectPet = { inspectTarget = it },
         )
     }
 }
@@ -409,6 +437,19 @@ private fun ProfileBasicsTab(
             }
         }
 
+        // Collapsible How StepParty Works / About Guide Card
+        CollapsibleIconGroupCard(
+            title = s.aboutGuideTitle,
+            initiallyExpanded = false,
+        ) {
+            Text(
+                text = s.aboutGuideBody,
+                fontSize = 12.sp,
+                color = EspressoText,
+                lineHeight = 18.sp,
+            )
+        }
+
         if (profile.userId.isNotBlank()) {
             Text(
                 text = s.cloudSyncFooter(profile.userId.take(10)),
@@ -432,14 +473,7 @@ private fun IconsAndGachaTab(
     errorMessage: String?,
     onDrawGacha: () -> Unit,
     onPickCustomPhoto: () -> Unit,
-    onEquipAvatar: (
-        avatarType: String,
-        avatarId: String,
-        avatarBase64: String?,
-        avatarFrame1Url: String?,
-        avatarFrame2Url: String?,
-        displayLabel: String,
-    ) -> Unit,
+    onInspectPet: (PetInspectTarget) -> Unit,
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
@@ -644,13 +678,14 @@ private fun IconsAndGachaTab(
                                 .clickable {
                                     if (unlocked) {
                                         lockedHint = null
-                                        onEquipAvatar(
-                                            "preset",
-                                            skin.id,
-                                            null,
-                                            skin.frame1Url,
-                                            skin.frame2Url,
-                                            skin.displayNameWithRarity(s.language),
+                                        onInspectPet(
+                                            PetInspectTarget(
+                                                skinId = skin.id,
+                                                displayName = skin.displayNameWithRarity(s.language),
+                                                rarity = skin.rarity,
+                                                frame1Url = skin.frame1Url,
+                                                frame2Url = skin.frame2Url,
+                                            ),
                                         )
                                     } else {
                                         lockedHint = s.lockedSkinHint
@@ -697,6 +732,15 @@ private fun IconsAndGachaTab(
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                             )
+                            if (unlocked) {
+                                val h = PetCareEngine.stateFor(skin.id, gachaState.petHearts).effectiveHearts()
+                                Text(
+                                    text = "♥${String.format(Locale.US, "%.1f", h)}",
+                                    fontSize = 9.sp,
+                                    color = CoralPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                     repeat(4 - rowSkins.size) { Spacer(Modifier.weight(1f)) }
@@ -711,8 +755,9 @@ private fun IconsAndGachaTab(
             skins = allUnlockedSkins,
             emptyText = s.noUnlockedSkinsYet,
             profile = profile,
+            gachaState = gachaState,
             initiallyExpanded = true,
-            onEquipAvatar = onEquipAvatar,
+            onInspectPet = onInspectPet,
         )
 
         // 3. Starter / Basic Icons (Always Unlocked) + Custom Photo
@@ -741,7 +786,15 @@ private fun IconsAndGachaTab(
                                 )
                                 .clickable {
                                     lockedHint = null
-                                    onEquipAvatar("preset", preset.id, null, null, null, label)
+                                    onInspectPet(
+                                        PetInspectTarget(
+                                            skinId = preset.id,
+                                            displayName = label,
+                                            rarity = SkinRarity.COMMON,
+                                            frame1Url = null,
+                                            frame2Url = null,
+                                        ),
+                                    )
                                 }
                                 .padding(vertical = 6.dp),
                         ) {
@@ -753,6 +806,13 @@ private fun IconsAndGachaTab(
                                 animate = selected,
                             )
                             Text(label, fontSize = 11.sp, color = EspressoText)
+                            val h = PetCareEngine.stateFor(preset.id, gachaState.petHearts).effectiveHearts()
+                            Text(
+                                text = "♥${String.format(Locale.US, "%.1f", h)}",
+                                fontSize = 9.sp,
+                                color = CoralPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
@@ -778,8 +838,9 @@ private fun IconsAndGachaTab(
                 skins = skins,
                 emptyText = s.noUnlockedSkinsYet,
                 profile = profile,
+                gachaState = gachaState,
                 initiallyExpanded = false,
-                onEquipAvatar = onEquipAvatar,
+                onInspectPet = onInspectPet,
             )
         }
 
@@ -835,15 +896,9 @@ private fun UnlockedSkinsCard(
     skins: List<GachaSkin>,
     emptyText: String,
     profile: LocalProfile,
+    gachaState: GachaUserState,
     initiallyExpanded: Boolean = true,
-    onEquipAvatar: (
-        avatarType: String,
-        avatarId: String,
-        avatarBase64: String?,
-        avatarFrame1Url: String?,
-        avatarFrame2Url: String?,
-        displayLabel: String,
-    ) -> Unit,
+    onInspectPet: (PetInspectTarget) -> Unit,
 ) {
     val s = LocalStrings.current
     CollapsibleIconGroupCard(
@@ -878,13 +933,14 @@ private fun UnlockedSkinsCard(
                                         shape = RoundedCornerShape(14.dp),
                                     )
                                     .clickable {
-                                        onEquipAvatar(
-                                            "preset",
-                                            skin.id,
-                                            null,
-                                            skin.frame1Url,
-                                            skin.frame2Url,
-                                            skin.displayNameWithRarity(s.language),
+                                        onInspectPet(
+                                            PetInspectTarget(
+                                                skinId = skin.id,
+                                                displayName = skin.displayNameWithRarity(s.language),
+                                                rarity = skin.rarity,
+                                                frame1Url = skin.frame1Url,
+                                                frame2Url = skin.frame2Url,
+                                            ),
                                         )
                                     }
                                     .padding(vertical = 6.dp, horizontal = 2.dp),
@@ -907,6 +963,13 @@ private fun UnlockedSkinsCard(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
+                                )
+                                val h = PetCareEngine.stateFor(skin.id, gachaState.petHearts).effectiveHearts()
+                                Text(
+                                    text = "♥${String.format(Locale.US, "%.1f", h)}",
+                                    fontSize = 9.sp,
+                                    color = CoralPrimary,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }

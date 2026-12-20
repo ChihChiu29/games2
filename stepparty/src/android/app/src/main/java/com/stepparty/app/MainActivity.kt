@@ -312,6 +312,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             errorMessage = state.errorMessage,
                             onDrawGacha = { vm.drawGacha() },
                             onDismissGachaRoll = { vm.dismissGachaResult() },
+                            onPokePet = { skinId -> vm.pokePet(skinId) },
                             onEquipAvatar = { aType, aId, aB64, f1, f2, label ->
                                 vm.equipAvatarImmediate(aType, aId, aB64, f1, f2, label)
                             },

@@ -43,6 +43,7 @@ data class RoomPlayer(
     val todaySteps: Int,
     val rank: Int,
     val totalPlayers: Int,
+    val petBoostPercent: Int = 0,
 )
 
 data class RoomCurrentResponse(

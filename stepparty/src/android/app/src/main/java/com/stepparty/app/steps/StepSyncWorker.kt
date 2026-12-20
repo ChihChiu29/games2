@@ -8,7 +8,9 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.FirebaseRepository
+import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.UserPreferences
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
@@ -33,7 +35,20 @@ class StepSyncWorker(
         if (entries.isEmpty()) return Result.success()
 
         return runCatching {
-            repo.syncDailySteps(profile = profile, entries = entries)
+            val boostPct = if (profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
+                val gState = runCatching { repo.getGachaUserState() }.getOrNull()
+                if (gState != null) {
+                    val nowMs = System.currentTimeMillis()
+                    val hearts = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs).effectiveHearts(nowMs)
+                    val rarity = PetCareEngine.rarityForSkin(profile.avatarId, BundledSkins.santaSeason202612, gState)
+                    PetCareEngine.stepBoostPercent(hearts, rarity)
+                } else {
+                    0
+                }
+            } else {
+                0
+            }
+            repo.syncDailySteps(profile = profile, entries = entries, petBoostPercent = boostPct)
             Result.success()
         }.getOrElse {
             Result.retry()

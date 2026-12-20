@@ -146,6 +146,7 @@ class FirebaseRepository(private val context: Context) {
     suspend fun syncDailySteps(
         profile: LocalProfile,
         entries: List<DailyStepEntry>,
+        petBoostPercent: Int = 0,
     ) {
         if (profile.roomId.isBlank()) return
         val uid = ensureSignedIn()
@@ -231,7 +232,8 @@ class FirebaseRepository(private val context: Context) {
             return total
         }
 
-        val currentWeeklySteps = sumWeek(currentWs)
+        val rawCurrentWeeklySteps = sumWeek(currentWs)
+        val currentWeeklySteps = PetCareEngine.applyBoostToSteps(rawCurrentWeeklySteps, petBoostPercent)
         val todaySteps = allDays[today] ?: 0
         val nonBlankMsgs = profile.customMessages.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
         val avatarB64 = if (profile.avatarType == "custom") profile.avatarBase64 else null
@@ -252,6 +254,7 @@ class FirebaseRepository(private val context: Context) {
             "weeklySteps" to currentWeeklySteps,
             "todayDate" to today.toString(),
             "todaySteps" to todaySteps,
+            "petBoostPercent" to petBoostPercent,
             "updatedAt" to nowMs,
         )
         db.collection("rooms").document(cleanRoom)
@@ -262,7 +265,8 @@ class FirebaseRepository(private val context: Context) {
         // Update room weekly history entries for every touched week
         val weekEntriesCol = db.collection("rooms").document(cleanRoom).collection("weekEntries")
         for (ws in touchedWeeks) {
-            val wTotal = sumWeek(ws)
+            val rawTotal = sumWeek(ws)
+            val wTotal = if (ws == currentWs) currentWeeklySteps else rawTotal
             if (wTotal > 0 || ws == currentWs) {
                 val we = TwTimeUtils.weekEndSaturday(ws)
                 val entryId = "${ws}_${uid}"
@@ -527,6 +531,24 @@ class FirebaseRepository(private val context: Context) {
             ?.toSet()
             .orEmpty()
         val stepsPerDrawOverride = gachaSnap?.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
+        val lastWalkHeartSteps = gachaSnap?.getLong("lastWalkHeartSteps")?.toInt() ?: -1
+
+        val petHeartsMap = mutableMapOf<String, PetHeartState>()
+        val rawHearts = gachaSnap?.get("petHearts") as? Map<*, *>
+        rawHearts?.forEach { (k, v) ->
+            val id = k as? String ?: return@forEach
+            val m = v as? Map<*, *> ?: return@forEach
+            val h = (m["hearts"] as? Number)?.toDouble() ?: PetCareEngine.defaultHeartsFor(id)
+            val ts = (m["lastUpdatedMs"] as? Number)?.toLong() ?: 0L
+            val pd = (m["pokedTodayDate"] as? String) ?: ""
+            val pg = (m["pokedTodayGain"] as? Number)?.toDouble() ?: 0.0
+            petHeartsMap[id] = PetHeartState(
+                hearts = h.coerceIn(0.0, PetCareEngine.MAX_HEARTS),
+                lastUpdatedMs = ts,
+                pokedTodayDate = pd,
+                pokedTodayGain = pg.coerceAtLeast(0.0),
+            )
+        }
 
         val metaMap = mutableMapOf<String, GachaSkin>()
         val rawMeta = gachaSnap?.get("unlockedSkinsMeta") as? Map<*, *>
@@ -556,6 +578,8 @@ class FirebaseRepository(private val context: Context) {
             unlockedSkinsMeta = metaMap,
             claimedWinWeeks = claimedWinWeeks,
             stepsPerDrawOverride = stepsPerDrawOverride,
+            petHearts = petHeartsMap,
+            lastWalkHeartSteps = lastWalkHeartSteps,
         )
     }
 
@@ -574,6 +598,14 @@ class FirebaseRepository(private val context: Context) {
                 "seasonId" to sk.seasonId,
             )
         }
+        val heartsSerialized = state.petHearts.mapValues { (_, ph) ->
+            mapOf(
+                "hearts" to ph.hearts,
+                "lastUpdatedMs" to ph.lastUpdatedMs,
+                "pokedTodayDate" to ph.pokedTodayDate,
+                "pokedTodayGain" to ph.pokedTodayGain,
+            )
+        }
         val doc = mapOf(
             "peakLifetimeSteps" to state.lifetimeSteps,
             "spentSteps" to state.spentSteps,
@@ -582,6 +614,8 @@ class FirebaseRepository(private val context: Context) {
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
             "unlockedSkinsMeta" to metaSerialized,
             "claimedWinWeeks" to state.claimedWinWeeks.toList(),
+            "petHearts" to heartsSerialized,
+            "lastWalkHeartSteps" to state.lastWalkHeartSteps,
             "updatedAt" to System.currentTimeMillis(),
         )
         db.collection("users").document(uid)
@@ -725,6 +759,7 @@ class FirebaseRepository(private val context: Context) {
             weeklySteps = (doc.getLong("weeklySteps") ?: 0L).toInt(),
             todayDate = doc.getString("todayDate") ?: "",
             todaySteps = (doc.getLong("todaySteps") ?: 0L).toInt(),
+            petBoostPercent = (doc.getLong("petBoostPercent") ?: 0L).toInt(),
         )
     }
 }

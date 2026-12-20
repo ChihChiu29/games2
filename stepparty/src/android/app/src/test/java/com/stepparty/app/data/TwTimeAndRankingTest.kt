@@ -200,6 +200,46 @@ class TwTimeAndRankingTest {
     }
 
     @Test
+    fun petHeartsDecayPokeWalkAndBoostMath() {
+        // Starter pets default to 3.0 hearts; Gacha skins default to 0.0
+        assertEquals(3.0, PetCareEngine.defaultHeartsFor("shiba"), 1e-6)
+        assertEquals(0.0, PetCareEngine.defaultHeartsFor("push_unicorn"), 1e-6)
+
+        // Decay above 3.0: 0.10 heart/day, floored at 3.0
+        val t0 = 1_700_000_000_000L
+        val fiveHeart = PetHeartState(hearts = 5.0, lastUpdatedMs = t0)
+        assertEquals(4.5, fiveHeart.effectiveHearts(t0 + 5L * PetCareEngine.MS_PER_DAY), 1e-6)
+        assertEquals(3.0, fiveHeart.effectiveHearts(t0 + 30L * PetCareEngine.MS_PER_DAY), 1e-6)
+
+        // Stable at <= 3.0 (never decays below 3.0)
+        val twoHeart = PetHeartState(hearts = 2.0, lastUpdatedMs = t0)
+        assertEquals(2.0, twoHeart.effectiveHearts(t0 + 10L * PetCareEngine.MS_PER_DAY), 1e-6)
+
+        // Poke adds +0.02 up to daily cap of +0.25
+        var s = PetHeartState(hearts = 0.0, lastUpdatedMs = t0)
+        repeat(20) {
+            s = PetCareEngine.poke(s, t0, "2026-12-19").newState
+        }
+        assertEquals(0.25, s.hearts, 1e-3)
+
+        // Walking adds +1.0 heart per 10,000 steps
+        val afterWalk = PetCareEngine.applyWalkSteps(s, 15_000, t0)
+        assertEquals(1.75, afterWalk.hearts, 1e-3)
+
+        // Boost/penalty curve
+        assertEquals(20, PetCareEngine.stepBoostPercent(5.0, SkinRarity.LEGEND))
+        assertEquals(15, PetCareEngine.stepBoostPercent(5.0, SkinRarity.EPIC))
+        assertEquals(10, PetCareEngine.stepBoostPercent(5.0, SkinRarity.RARE))
+        assertEquals(6, PetCareEngine.stepBoostPercent(5.0, SkinRarity.COMMON))
+        assertEquals(0, PetCareEngine.stepBoostPercent(3.0, SkinRarity.LEGEND))
+        assertEquals(0, PetCareEngine.stepBoostPercent(3.0, SkinRarity.COMMON))
+        assertEquals(-20, PetCareEngine.stepBoostPercent(0.0, SkinRarity.COMMON))
+        assertEquals(-5, PetCareEngine.stepBoostPercent(0.0, SkinRarity.LEGEND))
+        assertEquals(12_000, PetCareEngine.applyBoostToSteps(10_000, 20))
+        assertEquals(8_000, PetCareEngine.applyBoostToSteps(10_000, -20))
+    }
+
+    @Test
     fun appUpdateRequiresHigherVersionCodeAndHttpsUrl() {
         val valid = AppUpdateInfo(
             versionCode = 12,

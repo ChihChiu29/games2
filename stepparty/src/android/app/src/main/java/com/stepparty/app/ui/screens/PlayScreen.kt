@@ -406,6 +406,26 @@ private fun PlayerRaceLaneCard(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(6.dp))
+                if (player.petBoostPercent != 0) {
+                    val isPos = player.petBoostPercent > 0
+                    val sign = if (isPos) "+" else ""
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isPos) MintSecondary.copy(alpha = 0.22f) else CoralPrimary.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "$sign${player.petBoostPercent}%",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isPos) Color(0xFF157A5C) else Color(0xFFC0452C),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Spacer(Modifier.width(5.dp))
+                }
                 Text(
                     text = s.stepsCount(numFmt.format(player.weeklySteps)),
                     fontWeight = FontWeight.ExtraBold,

@@ -60,6 +60,8 @@ data class GachaUserState(
     val unlockedSkinsMeta: Map<String, GachaSkin> = emptyMap(),
     val claimedWinWeeks: Set<String> = emptySet(),
     val stepsPerDrawOverride: Int? = null,
+    val petHearts: Map<String, PetHeartState> = emptyMap(),
+    val lastWalkHeartSteps: Int = -1,
 ) {
     /** Steps remaining to spend on Gacha pulls (steps is the only currency). */
     val remainingSteps: Int

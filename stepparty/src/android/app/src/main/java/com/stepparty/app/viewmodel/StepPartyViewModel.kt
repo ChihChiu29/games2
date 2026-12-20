@@ -18,8 +18,10 @@ import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.InstallLaunchResult
 import com.stepparty.app.data.LocalProfile
+import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
+import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSourceStatus
@@ -27,6 +29,7 @@ import com.stepparty.app.steps.StepSyncWorker
 import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.ui.theme.stringsFor
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,6 +90,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var roomObserveJob: Job? = null
     private var observedRoomId: String? = null
     private val gachaMutex = Mutex()
+    private var gachaLoaded = false
+    private var pokeSaveJob: Job? = null
+    private var pendingPokeResync = false
 
     init {
         viewModelScope.launch {
@@ -278,7 +284,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(stepSourceStatus = status) }
 
                 val entries: List<DailyStepEntry> = stepManager.readRecentDailySteps(daysBack = 14)
-                repo.syncDailySteps(profile = profile, entries = entries)
+                if (!gachaLoaded && repo.isConfigured()) {
+                    gachaMutex.withLock {
+                        if (!gachaLoaded) loadGachaDataLocked()
+                    }
+                }
+                val uiNow = _uiState.value
+                val boostPct = currentPetBoostPercent(profile, uiNow.gachaSeason, uiNow.gachaState)
+                repo.syncDailySteps(profile = profile, entries = entries, petBoostPercent = boostPct)
                 repo.getRoomCurrent(profile.roomId)
             }.onSuccess { room ->
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
@@ -325,28 +338,123 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             if (!repo.isConfigured()) return@launch
             gachaMutex.withLock {
-                val roomId = _uiState.value.profile.roomId
-                runCatching {
-                    val season = repo.getCurrentGachaSeason()
-                    val rawState = repo.getGachaUserState()
-                    val (finalState, wonWeeks) = if (roomId.isNotBlank()) {
-                        runCatching { repo.claimWeeklyWinnerRewards(roomId, rawState) }
-                            .getOrDefault(rawState to emptyList())
+                loadGachaDataLocked()
+            }
+        }
+    }
+
+    private suspend fun loadGachaDataLocked() {
+        if (!repo.isConfigured()) return
+        val profile = _uiState.value.profile
+        val roomId = profile.roomId
+        runCatching {
+            val season = repo.getCurrentGachaSeason()
+            val rawState = repo.getGachaUserState()
+            val (claimedState, wonWeeks) = if (roomId.isNotBlank()) {
+                runCatching { repo.claimWeeklyWinnerRewards(roomId, rawState) }
+                    .getOrDefault(rawState to emptyList())
+            } else {
+                rawState to emptyList()
+            }
+            // Award walking hearts (+1.0 per 10k new steps) to currently equipped preset pet
+            val nowMs = System.currentTimeMillis()
+            val finalState = applyWalkingHeartProgress(profile, claimedState, nowMs)
+            if (finalState !== claimedState) {
+                runCatching { repo.saveGachaUserState(finalState) }
+            }
+            Triple(season, finalState, wonWeeks)
+        }.onSuccess { (season, gState, wonWeeks) ->
+            gachaLoaded = true
+            _uiState.update {
+                it.copy(
+                    gachaSeason = season,
+                    gachaState = gState,
+                    infoMessage = if (wonWeeks.isNotEmpty()) {
+                        currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
                     } else {
-                        rawState to emptyList()
+                        it.infoMessage
+                    },
+                )
+            }
+        }
+    }
+
+    private fun currentPetBoostPercent(
+        profile: LocalProfile,
+        season: GachaSeason,
+        state: GachaUserState,
+    ): Int {
+        if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return 0
+        val nowMs = System.currentTimeMillis()
+        val hearts = PetCareEngine.stateFor(profile.avatarId, state.petHearts, nowMs).effectiveHearts(nowMs)
+        val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, state)
+        return PetCareEngine.stepBoostPercent(hearts, rarity)
+    }
+
+    private fun applyWalkingHeartProgress(
+        profile: LocalProfile,
+        state: GachaUserState,
+        nowMs: Long,
+    ): GachaUserState {
+        if (state.lastWalkHeartSteps < 0) {
+            return state.copy(lastWalkHeartSteps = state.lifetimeSteps)
+        }
+        val delta = state.lifetimeSteps - state.lastWalkHeartSteps
+        if (delta <= 0) return state
+        if (profile.avatarType != "preset" || profile.avatarId.isBlank()) {
+            return state.copy(lastWalkHeartSteps = state.lifetimeSteps)
+        }
+        val cur = PetCareEngine.stateFor(profile.avatarId, state.petHearts, nowMs)
+        val updatedPet = PetCareEngine.applyWalkSteps(cur, delta, nowMs)
+        return state.copy(
+            petHearts = state.petHearts + (profile.avatarId to updatedPet),
+            lastWalkHeartSteps = state.lifetimeSteps,
+        )
+    }
+
+    fun pokePet(skinId: String) {
+        viewModelScope.launch {
+            var shouldResyncRoom = false
+            var shouldSave = false
+            gachaMutex.withLock {
+                if (!gachaLoaded && repo.isConfigured()) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val nowMs = System.currentTimeMillis()
+                val todayTw = TwTimeUtils.todayTw().toString()
+                val currentUi = _uiState.value
+                val gState = currentUi.gachaState
+                val curPet = PetCareEngine.stateFor(skinId, gState.petHearts, nowMs)
+                val pokeRes = PetCareEngine.poke(curPet, nowMs, todayTw)
+                if (pokeRes.gainedHearts <= 0.0) return@withLock
+
+                val nextState = gState.copy(
+                    petHearts = gState.petHearts + (skinId to pokeRes.newState),
+                )
+                val oldBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, gState)
+                val newBoost = currentPetBoostPercent(currentUi.profile, currentUi.gachaSeason, nextState)
+                _uiState.update { it.copy(gachaState = nextState) }
+                shouldSave = true
+                if (currentUi.profile.avatarType == "preset" &&
+                    currentUi.profile.avatarId == skinId &&
+                    oldBoost != newBoost
+                ) {
+                    pendingPokeResync = true
+                }
+            }
+            if (shouldSave && repo.isConfigured()) {
+                pokeSaveJob?.cancel()
+                pokeSaveJob = viewModelScope.launch {
+                    delay(600L)
+                    var doResync = false
+                    gachaMutex.withLock {
+                        runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+                        doResync = pendingPokeResync
+                        pendingPokeResync = false
                     }
-                    Triple(season, finalState, wonWeeks)
-                }.onSuccess { (season, gState, wonWeeks) ->
-                    _uiState.update {
-                        it.copy(
-                            gachaSeason = season,
-                            gachaState = gState,
-                            infoMessage = if (wonWeeks.isNotEmpty()) {
-                                currentStrings().weeklyWinnerRewardInfo(wonWeeks.size)
-                            } else {
-                                it.infoMessage
-                            },
-                        )
+                    if (doResync) {
+                        syncStepsAndRefreshRoom()
                     }
                 }
             }
@@ -614,6 +722,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         infoMessage = currentStrings().skinEquippedInfo(displayLabel),
                     )
                 }
+                syncStepsAndRefreshRoom(profileOverride = saved)
             }.onFailure { err ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
             }

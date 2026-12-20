@@ -660,6 +660,7 @@ class FirebaseRepository(private val context: Context) {
                 frame2Res = bundled?.second,
                 frame1Url = m["frame1Url"] as? String,
                 frame2Url = m["frame2Url"] as? String,
+                souvenirPostcardUrl = m["souvenirPostcardUrl"] as? String,
                 seasonId = (m["seasonId"] as? String) ?: "2026-12",
             )
         }
@@ -697,6 +698,7 @@ class FirebaseRepository(private val context: Context) {
                 "bundledDrawableKey" to (if (sk.frame1Res != null) sk.id else null),
                 "frame1Url" to sk.frame1Url,
                 "frame2Url" to sk.frame2Url,
+                "souvenirPostcardUrl" to sk.souvenirPostcardUrl,
                 "seasonId" to sk.seasonId,
             )
         }

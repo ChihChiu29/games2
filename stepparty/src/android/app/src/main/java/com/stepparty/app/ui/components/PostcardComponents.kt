@@ -119,13 +119,14 @@ fun PostcardCanvasView(
                 .fillMaxWidth()
                 .aspectRatio(1.5f)
                 .clip(RoundedCornerShape(12.dp))
+                .background(frameBg)
                 .border(1.dp, borderCol.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
         ) {
             if (photoBitmap != null) {
                 Image(
                     bitmap = photoBitmap,
                     contentDescription = "Postcard Photo",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -260,13 +261,14 @@ fun PostcardMiniThumbnail(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(6.dp)),
+                .clip(RoundedCornerShape(6.dp))
+                .background(frameBgColor(postcard.frameThemeId)),
         ) {
             if (photoBitmap != null) {
                 Image(
                     bitmap = photoBitmap,
                     contentDescription = "Showoff Postcard",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

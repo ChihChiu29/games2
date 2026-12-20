@@ -528,7 +528,7 @@ private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? =
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 480 && bounds.outHeight / (sample * 2) >= 320) {
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 480) {
             sample *= 2
         }
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -551,7 +551,7 @@ private suspend fun compressPostcardPhoto(context: Context, uri: Uri): String? =
         } else {
             raw
         }
-        val scale = minOf(480f / rotated.width, 320f / rotated.height, 1f)
+        val scale = minOf(480f / maxOf(rotated.width, rotated.height), 1f)
         val tw = (rotated.width * scale).toInt().coerceAtLeast(1)
         val th = (rotated.height * scale).toInt().coerceAtLeast(1)
         val resized = if (tw != rotated.width || th != rotated.height) {

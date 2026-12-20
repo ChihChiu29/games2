@@ -22,11 +22,12 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.30.apk
+   # Output: stepparty/release/stepparty_v3.31.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.31:** Switched postcard photo rendering (`PostcardCanvasView` and `PostcardMiniThumbnail`) from `ContentScale.Crop` to `ContentScale.Fit` on a matching pastel matted backdrop, and updated `compressPostcardPhoto()` to scale by longest edge (`480px`) so portrait, square, and landscape photos fit cleanly inside postcards with zero cropping.
 - **v3.30:** Fixed English name truncation across the app so names always display first and rarity/boost badges appear after or on a new line: updated `GachaSkin.displayNameWithRarity()` to `"$base ${rarity.stars}"`, gave pet/snack/starter 4-column grid cards 2-line centered names with rarity stars + hearts on the line below, put Pet Name first with a dedicated rarity badge underneath in `PetCareDialog` and `GachaRevealDialog`, and stacked the Party tab's pet boost badge under the step count to give English player names ~50dp more width.
 - **v3.29:** Deep adversarial hardening across Milestones 1–3 (11 fixes): ordered room postcard queries descending (`createdAtMs DESC`) so >100-postcard rooms never drop new mail; flushed debounced pokes before Firestore reads, on `ON_PAUSE`, and immediately on 5♥ souvenir unlock; claimed all 5♥ pets in a single pass; refreshed postcards on `ON_RESUME` and re-synced Showoff cards on room switch / pre-load toggle; added `inSampleSize` downsampling + bitmap recycling to postcard photo compression; preserved prior week's Pet Boost on late post-rollover Health Connect syncs; fixed 5-tab `NavigationBar` single-line ellipsis, `MAX 5♥` disabled snack styling, remote pet frames & localized "+N more" in `ForageResultDialog`.
 - **v3.28:** Milestone 3 (Postcards, 5♥ Souvenirs & Party Showoff): added 5th **Postcards** tab with unread badge, send album photos (`480×320` WebP) or 6 premade scenic postcards auto-framed for the current banner using any unused pet as messenger, animated messenger delivery dialog (`✉️`), automatic one-time **5-Heart Souvenir Postcards** (kept forever even if hearts decay), and up to **3 tappable Showoff Postcard thumbnails** displayed under each player's race track on the Party tab. Updated & deployed `firebase/firestore.rules`.

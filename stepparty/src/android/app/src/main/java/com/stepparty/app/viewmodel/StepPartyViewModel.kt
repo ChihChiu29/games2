@@ -8,6 +8,7 @@ import com.stepparty.app.audio.BgmPlayer
 import com.stepparty.app.data.AppUpdateInfo
 import com.stepparty.app.data.AppUpdater
 import com.stepparty.app.data.BundledSkins
+import com.stepparty.app.data.CoopGoalEngine
 import com.stepparty.app.data.DailyHistoryResponse
 import com.stepparty.app.data.DailyStepEntry
 import com.stepparty.app.data.FirebaseRepository
@@ -189,6 +190,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                         .collect { room ->
                             _uiState.update { it.copy(roomCurrent = room) }
+                            checkAndClaimRoomCoopGoal(room)
                         }
                 }
                 .onFailure { err ->
@@ -363,6 +365,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 loadGachaData()
                 refreshCheeredToday()
                 checkIncomingSocialEvents()
+                checkAndClaimRoomCoopGoal(room)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
@@ -468,6 +471,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     },
                 )
             }
+            _uiState.value.roomCurrent?.let { checkAndClaimRoomCoopGoal(it) }
         }
     }
 
@@ -1010,6 +1014,42 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissSocialInbox() {
         _uiState.update { it.copy(incomingSocialEvents = emptyList()) }
+    }
+
+    /**
+     * Checks if the room's collective weekly raw steps have reached the Co-op Goal for
+     * [room.weekStart], and atomically claims +1 bonus pull & 2 Rare/Epic snacks once per week.
+     */
+    private fun checkAndClaimRoomCoopGoal(room: RoomCurrentResponse?) {
+        if (room == null || !repo.isConfigured()) return
+        if (room.weekStart.isBlank() || !CoopGoalEngine.isGoalReached(room.players)) return
+        if (room.weekStart in _uiState.value.gachaState.claimedCoopWeeks) return
+        viewModelScope.launch {
+            gachaMutex.withLock {
+                if (!gachaLoaded) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val curState = _uiState.value.gachaState
+                if (room.weekStart in curState.claimedCoopWeeks) return@withLock
+                runCatching {
+                    repo.claimRoomCoopReward(room.weekStart, curState)
+                }.onSuccess { (mergedState, awardedSnacks) ->
+                    _uiState.update { ui ->
+                        val s = currentStrings()
+                        val snackText = awardedSnacks.joinToString(" & ") { "${it.emoji} ${it.localizedName(s.language)}" }
+                        ui.copy(
+                            gachaState = mergedState,
+                            infoMessage = if (awardedSnacks.isNotEmpty()) {
+                                s.coopGoalClaimedInfo(snackText)
+                            } else {
+                                ui.infoMessage
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**

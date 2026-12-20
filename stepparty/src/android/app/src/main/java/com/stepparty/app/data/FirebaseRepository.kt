@@ -604,6 +604,10 @@ class FirebaseRepository(private val context: Context) {
             ?.mapNotNull { it as? String }
             ?.toSet()
             .orEmpty()
+        val claimedCoopWeeks = (gachaSnap?.get("claimedCoopWeeks") as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.toSet()
+            .orEmpty()
         val stepsPerDrawOverride = gachaSnap?.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
         val lastWalkHeartSteps = gachaSnap?.getLong("lastWalkHeartSteps")?.toInt() ?: -1
         val lastForageCheckMs = (gachaSnap?.getLong("lastForageCheckMs") ?: 0L).coerceAtLeast(0L)
@@ -667,6 +671,7 @@ class FirebaseRepository(private val context: Context) {
             unlockedSkinIds = unlockedIds,
             unlockedSkinsMeta = metaMap,
             claimedWinWeeks = claimedWinWeeks,
+            claimedCoopWeeks = claimedCoopWeeks,
             stepsPerDrawOverride = stepsPerDrawOverride,
             petHearts = petHeartsMap,
             lastWalkHeartSteps = lastWalkHeartSteps,
@@ -708,6 +713,7 @@ class FirebaseRepository(private val context: Context) {
             "unlockedSkinIds" to state.unlockedSkinIds.toList(),
             "unlockedSkinsMeta" to metaSerialized,
             "claimedWinWeeks" to state.claimedWinWeeks.toList(),
+            "claimedCoopWeeks" to state.claimedCoopWeeks.toList(),
             "petHearts" to heartsSerialized,
             "lastWalkHeartSteps" to state.lastWalkHeartSteps,
             "foodInventory" to state.foodInventory,
@@ -805,6 +811,92 @@ class FirebaseRepository(private val context: Context) {
             claimedWinWeeks = txResult.claimedWinWeeks,
         )
         return mergedState to txResult.newlyWon
+    }
+
+    /**
+     * Atomically claims the Shared Weekly Room Co-op Goal reward (+1 bonus Gacha pull &
+     * 2 random Rare/Epic snacks) once per [weekStart] via a Firestore transaction.
+     */
+    suspend fun claimRoomCoopReward(
+        weekStart: String,
+        currentState: GachaUserState,
+    ): Pair<GachaUserState, List<FoodItem>> {
+        if (weekStart.isBlank() || weekStart in currentState.claimedCoopWeeks) {
+            return currentState to emptyList()
+        }
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val stateRef = db.collection("users").document(uid)
+            .collection("gacha").document("state")
+
+        val pickedSnacks = CoopGoalEngine.pickBonusSnacks()
+
+        data class CoopTxResult(
+            val spentSteps: Int,
+            val bonusTickets: Int,
+            val foodInventory: Map<String, Int>,
+            val claimedCoopWeeks: Set<String>,
+            val awarded: List<FoodItem>,
+        )
+
+        val txResult = db.runTransaction { tx ->
+            val snap = tx.get(stateRef)
+            val rawBonus = (snap.getLong("bonusTickets") ?: 0L).toInt().coerceAtLeast(0)
+            val alreadyMigrated = snap.contains("spentSteps")
+            val peakStored = (snap.getLong("peakLifetimeSteps") ?: 0L).toInt().coerceAtLeast(0)
+            val effectiveLifetime = maxOf(currentState.lifetimeSteps, peakStored)
+            val baseSpentSteps: Int
+            val baseBonus: Int
+            if (alreadyMigrated) {
+                baseSpentSteps = (snap.getLong("spentSteps") ?: 0L).toInt().coerceAtLeast(0)
+                baseBonus = rawBonus
+            } else {
+                val legacySpentTickets = (snap.getLong("spentTickets") ?: 0L).toInt().coerceAtLeast(0)
+                val legacyStepPulls = (legacySpentTickets - rawBonus).coerceAtLeast(0)
+                baseSpentSteps = (legacyStepPulls * 20_000).coerceAtMost(effectiveLifetime)
+                baseBonus = (rawBonus - legacySpentTickets).coerceAtLeast(0)
+            }
+            val latestClaimed = (snap.get("claimedCoopWeeks") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+            val latestFood = mutableMapOf<String, Int>()
+            (snap.get("foodInventory") as? Map<*, *>)?.forEach { (k, v) ->
+                val id = k as? String ?: return@forEach
+                val cnt = ((v as? Number)?.toInt() ?: 0).coerceAtLeast(0)
+                if (cnt > 0) latestFood[id] = cnt
+            }
+            if (weekStart in latestClaimed) {
+                CoopTxResult(baseSpentSteps, baseBonus, latestFood, latestClaimed, emptyList())
+            } else {
+                val updatedBonus = baseBonus + CoopGoalEngine.COOP_BONUS_TICKETS
+                val updatedClaimed = latestClaimed + weekStart
+                for (snack in pickedSnacks) {
+                    latestFood[snack.id] = (latestFood[snack.id] ?: 0) + 1
+                }
+                val updates = mutableMapOf<String, Any>(
+                    "bonusTickets" to updatedBonus,
+                    "foodInventory" to latestFood,
+                    "claimedCoopWeeks" to updatedClaimed.toList(),
+                    "updatedAt" to System.currentTimeMillis(),
+                    "expireAt" to playerExpireAt(),
+                )
+                if (!alreadyMigrated) {
+                    updates["spentSteps"] = baseSpentSteps
+                    updates["peakLifetimeSteps"] = effectiveLifetime
+                }
+                tx.set(stateRef, updates, SetOptions.merge())
+                CoopTxResult(baseSpentSteps, updatedBonus, latestFood, updatedClaimed, pickedSnacks)
+            }
+        }.await()
+
+        val mergedState = currentState.copy(
+            spentSteps = txResult.spentSteps,
+            bonusTickets = txResult.bonusTickets,
+            foodInventory = txResult.foodInventory,
+            claimedCoopWeeks = txResult.claimedCoopWeeks,
+        )
+        return mergedState to txResult.awarded
     }
 
     private fun parseGachaSeason(doc: DocumentSnapshot): GachaSeason? {

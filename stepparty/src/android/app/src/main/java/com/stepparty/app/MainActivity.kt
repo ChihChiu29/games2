@@ -341,6 +341,7 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             onToggleBgm = { vm.toggleBgm() },
                             cheeredTodayIds = state.cheeredTodayIds,
                             onCheerFriend = { uid, name -> vm.cheerFriend(uid, name) },
+                            coopClaimedThisWeek = state.roomCurrent?.weekStart?.let { it in state.gachaState.claimedCoopWeeks } == true,
                         )
 
                         1 -> GachaAndIconsScreen(

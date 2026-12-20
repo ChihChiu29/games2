@@ -60,6 +60,7 @@ data class GachaUserState(
     val unlockedSkinIds: Set<String> = emptySet(),
     val unlockedSkinsMeta: Map<String, GachaSkin> = emptyMap(),
     val claimedWinWeeks: Set<String> = emptySet(),
+    val claimedCoopWeeks: Set<String> = emptySet(),
     val stepsPerDrawOverride: Int? = null,
     val petHearts: Map<String, PetHeartState> = emptyMap(),
     val lastWalkHeartSteps: Int = -1,

@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.45.apk
+   # Output: stepparty/release/stepparty_v3.47.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.47:** Polished Weekly Room Co-op Goal badge states (only shows `✅ Claimed!` once actually claimed, uses distinct `🎉 Goal Reached!` while claiming, and shortened badge text so the header fits cleanly on narrow screens).
+- **v3.46:** Added **Shared Weekly Room Co-op Goal** (`🏔️ Weekly Room Goal` progress bar on the Party tab, targeting `max(100k, players × 50k)` combined raw weekly steps); once reached, every room member atomically claims **`+1` bonus Gacha pull & 2 random Rare/Epic pet snacks** once per week via Firestore transaction.
 - **v3.45:** Hardened Daily Friend Cheer & Snack Gifting: prevented rapid double-tap race in `cheerFriend()` by applying the optimistic guard synchronously before coroutine launch, and wired `checkIncomingSocialEvents()` + `refreshCheeredToday()` into manual Party refresh (`syncStepsAndRefreshRoom`).
 - **v3.44:** Added **Daily Friend Cheer (`+0.1♥` + Notification)** on Party race cards (tap `👏 Cheer` once per friend per day; recipient's equipped pet gains `+0.1♥` with a cute popup notification and automatic transient Firebase cleanup) and **Gift Snacks to Friends** (tap any owned snack in the Snacks Bag to send 1 snack to a room friend).
 - **v3.43:** Party race cards now display both the **adjusted Party score + pet boost pill (`[+/-X%]`)** on top and the player's **actual raw walking steps (`👣 13,135 steps`)** underneath, wired directly from `rawWeeklySteps` in Firestore.

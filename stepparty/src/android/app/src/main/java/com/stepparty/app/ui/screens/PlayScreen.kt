@@ -32,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stepparty.app.BuildConfig
+import com.stepparty.app.data.CoopGoalEngine
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.RoomCurrentResponse
@@ -89,6 +91,7 @@ fun PlayScreen(
     onToggleBgm: () -> Unit = {},
     cheeredTodayIds: Set<String> = emptySet(),
     onCheerFriend: (userId: String, displayName: String) -> Unit = { _, _ -> },
+    coopClaimedThisWeek: Boolean = false,
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
@@ -381,6 +384,100 @@ fun PlayScreen(
         }
 
         Spacer(Modifier.height(10.dp))
+
+        // Shared Weekly Room Co-op Goal Card
+        if (roomCurrent != null && players.isNotEmpty()) {
+            val coopTotal = remember(players) { CoopGoalEngine.totalRawSteps(players) }
+            val coopTarget = remember(players.size) { CoopGoalEngine.targetStepsForRoom(players.size) }
+            val coopProgress = remember(players) { CoopGoalEngine.progressFraction(players) }
+            val coopReached = coopTotal >= coopTarget
+            val coopPct = (coopProgress * 100f).toInt().coerceIn(0, 100)
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        if (coopReached || coopClaimedThisWeek) MintSecondary else Color(0xFFFFE0CE),
+                        RoundedCornerShape(18.dp),
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                if (coopReached || coopClaimedThisWeek) {
+                                    listOf(Color(0xFFEDF9F4), Color(0xFFFFFDF8))
+                                } else {
+                                    listOf(Color(0xFFFFF8F2), Color(0xFFFFFBF7))
+                                },
+                            ),
+                        )
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = s.coopGoalTitle,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EspressoText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(
+                                    if (coopClaimedThisWeek || coopReached) MintSecondary.copy(alpha = 0.22f)
+                                    else SoftPeachSurface,
+                                )
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = when {
+                                    coopClaimedThisWeek -> s.coopGoalClaimedChip
+                                    coopReached -> s.coopGoalReachedChip
+                                    else -> s.coopGoalRewardChip
+                                },
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (coopClaimedThisWeek || coopReached) Color(0xFF157A5C) else CoralPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { coopProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(5.dp)),
+                        color = if (coopReached || coopClaimedThisWeek) MintSecondary else SunnyGold,
+                        trackColor = Color(0xFFF0E6DD),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = s.coopGoalProgressText(numFmt.format(coopTotal), numFmt.format(coopTarget), coopPct),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MutedBrown,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
 
         if (players.isEmpty()) {
             Box(

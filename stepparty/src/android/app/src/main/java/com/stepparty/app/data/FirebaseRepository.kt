@@ -142,7 +142,7 @@ class FirebaseRepository(private val context: Context) {
         val existingTodayDate = existing?.getString("todayDate")
         val existingToday = if (existingTodayDate == todayStr) (existing.getLong("todaySteps") ?: 0L) else 0L
 
-        val memberDoc = mapOf(
+        val memberDoc = mutableMapOf<String, Any?>(
             "userId" to uid,
             "displayName" to cleanName,
             "avatarType" to avatarType,
@@ -158,6 +158,10 @@ class FirebaseRepository(private val context: Context) {
             "updatedAt" to nowMs,
             "expireAt" to playerExpireAt(nowMs),
         )
+        // On Sunday week rollover, reset rawWeeklySteps to 0 so last week's raw total never blocks new-week deltas
+        if (existing != null && existing.exists() && existingWs != wsStr) {
+            memberDoc["rawWeeklySteps"] = 0L
+        }
         memberRef.set(memberDoc, SetOptions.merge()).await()
         return uid
     }
@@ -170,7 +174,7 @@ class FirebaseRepository(private val context: Context) {
     suspend fun syncDailySteps(
         profile: LocalProfile,
         entries: List<DailyStepEntry>,
-        petBoostPercent: Int = 0,
+        resolveBoostForNewSteps: suspend (newRawStepDelta: Int) -> Int = { 0 },
     ) {
         if (profile.roomId.isBlank()) return
         val uid = ensureSignedIn()
@@ -260,7 +264,33 @@ class FirebaseRepository(private val context: Context) {
         }
 
         val rawCurrentWeeklySteps = sumWeek(currentWs)
-        val currentWeeklySteps = PetCareEngine.applyBoostToSteps(rawCurrentWeeklySteps, petBoostPercent)
+        val memberRef = db.collection("rooms").document(cleanRoom)
+            .collection("members").document(uid)
+        val existingMemberSnap = runCatching { memberRef.get().await() }.getOrNull()
+        val existingWs = existingMemberSnap?.getString("weekStart")
+        val existingWeekly = (existingMemberSnap?.getLong("weeklySteps") ?: 0L).toInt().coerceAtLeast(0)
+        val existingRawWeekly = if (existingMemberSnap?.contains("rawWeeklySteps") == true) {
+            (existingMemberSnap.getLong("rawWeeklySteps") ?: 0L).toInt().coerceAtLeast(0)
+        } else {
+            null
+        }
+
+        val (baseBoostedWeekly, rawDelta) = PetCareEngine.computeWeeklyRawBaseline(
+            existingWeekStart = existingWs,
+            currentWeekStart = currentWs.toString(),
+            existingWeeklySteps = existingWeekly,
+            existingRawWeeklySteps = existingRawWeekly,
+            rawCurrentWeeklySteps = rawCurrentWeeklySteps,
+        )
+        // First update equipped pet hearts using rawDelta, then get the updated pet's boost multiplier
+        val petBoostPercent = resolveBoostForNewSteps(rawDelta)
+        val boostedDelta = if (rawDelta > 0) PetCareEngine.applyBoostToSteps(rawDelta, petBoostPercent) else 0
+        val currentWeeklySteps = baseBoostedWeekly + boostedDelta
+        val nextRawWeeklySteps = if (existingWs == currentWs.toString() && existingRawWeekly != null) {
+            maxOf(existingRawWeekly, rawCurrentWeeklySteps)
+        } else {
+            rawCurrentWeeklySteps
+        }
         val todaySteps = allDays[today] ?: 0
         val nonBlankMsgs = profile.customMessages.map { it.trim() }.filter { it.isNotEmpty() }.take(5)
         val avatarB64 = if (profile.avatarType == "custom") profile.avatarBase64 else null
@@ -279,16 +309,14 @@ class FirebaseRepository(private val context: Context) {
             "customMessages" to nonBlankMsgs,
             "weekStart" to currentWs.toString(),
             "weeklySteps" to currentWeeklySteps,
+            "rawWeeklySteps" to nextRawWeeklySteps,
             "todayDate" to today.toString(),
             "todaySteps" to todaySteps,
             "petBoostPercent" to petBoostPercent,
             "updatedAt" to nowMs,
             "expireAt" to playerExp,
         )
-        db.collection("rooms").document(cleanRoom)
-            .collection("members").document(uid)
-            .set(memberDoc, SetOptions.merge())
-            .await()
+        memberRef.set(memberDoc, SetOptions.merge()).await()
 
         // Periodically refresh root users/{uid} TTL (at most once per week while active)
         runCatching {

@@ -71,25 +71,25 @@ def main() -> int:
                     if isinstance(exp, datetime.datetime) and exp < now:
                         expired_refs.append(doc.reference)
             elif cg in ("gacha", "stepYears"):
-                for udoc in db.collection("users").stream():
-                    for doc in udoc.reference.collection(cg).stream():
+                for uref in db.collection("users").list_documents():
+                    for doc in uref.collection(cg).stream():
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)
             elif cg in ("members", "weekEntries"):
-                for rdoc in db.collection("rooms").stream():
-                    for doc in rdoc.reference.collection(cg).stream():
+                for rref in db.collection("rooms").list_documents():
+                    for doc in rref.collection(cg).stream():
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)
             elif cg == "postcards":
-                for rdoc in db.collection("rooms").stream():
-                    for doc in rdoc.reference.collection("postcards").stream():
+                for rref in db.collection("rooms").list_documents():
+                    for doc in rref.collection("postcards").stream():
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)
-                for udoc in db.collection("users").stream():
-                    for doc in udoc.reference.collection("postcards").stream():
+                for uref in db.collection("users").list_documents():
+                    for doc in uref.collection("postcards").stream():
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)

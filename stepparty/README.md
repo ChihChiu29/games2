@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.37.apk
+   # Output: stepparty/release/stepparty_v3.39.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.39:** Hardened incremental step-delta sync: reset `rawWeeklySteps = 0` on Sunday week rollover in `saveProfileAndJoinRoom()`, and updated background `StepSyncWorker` to claim 5♥ souvenirs immediately upon reaching `5.0♥` and avoid `lastWalkHeartSteps < 0` overshoot.
+- **v3.38:** Fixed pet multiplier bug so switching pets NEVER alters previously earned weekly steps: on each step sync, `FirebaseRepository.syncDailySteps()` tracks `rawWeeklySteps`, computes `rawDelta = new - prevRaw`, **first** updates the currently equipped pet's hearts from `rawDelta`, **then** applies that pet's updated multiplier **only** to `rawDelta` (`baseBoosted + boostedDelta`). Restored all existing players' current week in Firestore back to exact `1.0x` raw steps (with client-side legacy fallback too) so multipliers apply strictly to future step updates.
 - **v3.37:** Added `Modifier.weight(1f, fill = false)` on the PawParty Brand Header title so the version pill always stays visible even on narrow screens or large system font scales.
 - **v3.36:** Rebranded app display name to **PawParty / 爪步派對** (keeping package `com.stepparty.app` unchanged for seamless upgrades) and added a warm top Brand Header Bar on the Party tab showing the `🐾` badge, **PawParty** title, pastel **`v3.36`** version pill, and Music/Language/Sync controls, freeing full width for the Room Card below.
 - **v3.35:** Fixed `PostcardCropDialog` so picked album photos open fully visible (`ContentScale.Fit`, zero initial cropping) with `1x–6x` pinch-to-zoom and drag-to-pan, then export the exact WYSIWYG 3:2 frame on confirm; moved the collapsible Settings guide to the top of the Settings tab and condensed it into concise 1-line feature bullets.

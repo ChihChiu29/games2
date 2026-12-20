@@ -371,4 +371,55 @@ class TwTimeAndRankingTest {
         assertEquals(false, AppUpdater.shouldAutoCheck(10_000L, 10_000L + dayMs - 1L))
         assertEquals(true, AppUpdater.shouldAutoCheck(10_000L, 10_000L + dayMs))
     }
+
+    @Test
+    fun incrementalWeeklyStepDeltaPreservesPastStepsOnPetSwitch() {
+        val ws = "2026-12-20"
+
+        // 1. Legacy player mid-week without rawWeeklySteps -> all existing steps treated as 1.0x, 0 delta
+        val (legacyBase, legacyDelta) = PetCareEngine.computeWeeklyRawBaseline(
+            existingWeekStart = ws,
+            currentWeekStart = ws,
+            existingWeeklySteps = 42_000,
+            existingRawWeeklySteps = null,
+            rawCurrentWeeklySteps = 50_000,
+        )
+        assertEquals(50_000, legacyBase)
+        assertEquals(0, legacyDelta)
+
+        // 2. Switching to a 0-heart (-20%) pet with 0 new steps NEVER changes existing weeklySteps
+        val (switchBase, switchDelta) = PetCareEngine.computeWeeklyRawBaseline(
+            existingWeekStart = ws,
+            currentWeekStart = ws,
+            existingWeeklySteps = 50_000,
+            existingRawWeeklySteps = 50_000,
+            rawCurrentWeeklySteps = 50_000,
+        )
+        assertEquals(50_000, switchBase)
+        assertEquals(0, switchDelta)
+        assertEquals(50_000, switchBase + PetCareEngine.applyBoostToSteps(switchDelta, -20))
+
+        // 3. Walking +5,000 new steps with a +20% Legend multiplies ONLY the +5,000 delta -> 56,000
+        val (walkBase, walkDelta) = PetCareEngine.computeWeeklyRawBaseline(
+            existingWeekStart = ws,
+            currentWeekStart = ws,
+            existingWeeklySteps = 50_000,
+            existingRawWeeklySteps = 50_000,
+            rawCurrentWeeklySteps = 55_000,
+        )
+        assertEquals(50_000, walkBase)
+        assertEquals(5_000, walkDelta)
+        assertEquals(56_000, walkBase + PetCareEngine.applyBoostToSteps(walkDelta, +20))
+
+        // 4. Fresh Sunday rollover starts from 0 and boosts the new week's raw steps
+        val (newWeekBase, newWeekDelta) = PetCareEngine.computeWeeklyRawBaseline(
+            existingWeekStart = "2026-12-13",
+            currentWeekStart = ws,
+            existingWeeklySteps = 56_000,
+            existingRawWeeklySteps = 55_000,
+            rawCurrentWeeklySteps = 1_000,
+        )
+        assertEquals(0, newWeekBase)
+        assertEquals(1_000, newWeekDelta)
+    }
 }

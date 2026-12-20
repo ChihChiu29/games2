@@ -102,6 +102,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var roomObserveJob: Job? = null
     private var observedRoomId: String? = null
     private val gachaMutex = Mutex()
+    private val stepSyncMutex = Mutex()
     private var gachaLoaded = false
     private var postcardsLoaded = false
     private var pokeSaveJob: Job? = null
@@ -304,9 +305,51 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         if (!gachaLoaded) loadGachaDataLocked()
                     }
                 }
-                val uiNow = _uiState.value
-                val boostPct = currentPetBoostPercent(profile, uiNow.gachaSeason, uiNow.gachaState)
-                repo.syncDailySteps(profile = profile, entries = entries, petBoostPercent = boostPct)
+                stepSyncMutex.withLock {
+                    repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
+                        gachaMutex.withLock {
+                            val uiNow = _uiState.value
+                            val nowMs = System.currentTimeMillis()
+                            var gState = uiNow.gachaState
+                            if (newRawDelta > 0 && profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
+                                val curPet = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs)
+                                val updatedPet = PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
+                                val baseWalkSteps = if (gState.lastWalkHeartSteps < 0) {
+                                    gState.lifetimeSteps
+                                } else {
+                                    gState.lastWalkHeartSteps
+                                }
+                                val nextWalkSteps = maxOf(baseWalkSteps + newRawDelta, gState.lifetimeSteps)
+                                val walkedState = gState.copy(
+                                    lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
+                                    petHearts = gState.petHearts + (profile.avatarId to updatedPet),
+                                    lastWalkHeartSteps = nextWalkSteps,
+                                )
+                                val (souvenirState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(
+                                    profile,
+                                    uiNow.gachaSeason,
+                                    walkedState,
+                                    nowMs,
+                                )
+                                gState = souvenirState
+                                _uiState.update {
+                                    val existingIds = it.receivedPostcards.map { p -> p.id }.toSet()
+                                    val added = newSouvenirs.filter { s -> s.id !in existingIds }
+                                    it.copy(
+                                        gachaState = gState,
+                                        receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
+                                        deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
+                                    )
+                                }
+                                if (repo.isConfigured()) {
+                                    runCatching { repo.saveGachaUserState(gState) }
+                                    newSouvenirs.forEach { souv -> runCatching { repo.saveSouvenirPostcard(souv) } }
+                                }
+                            }
+                            currentPetBoostPercent(profile, uiNow.gachaSeason, gState)
+                        }
+                    }
+                }
                 repo.getRoomCurrent(profile.roomId)
             }.onSuccess { room ->
                 _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }

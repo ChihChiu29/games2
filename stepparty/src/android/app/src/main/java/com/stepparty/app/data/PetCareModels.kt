@@ -139,6 +139,34 @@ object PetCareEngine {
         return (rawSteps * (1.0 + boostPercent / 100.0)).roundToInt().coerceAtLeast(0)
     }
 
+    /**
+     * Computes the `(baseBoostedWeeklySteps, rawDelta)` pair for incremental weekly step updates
+     * so switching pets NEVER alters previously earned steps:
+     * - New week (`existingWeekStart != currentWeekStart`): starts fresh from `(0, rawCurrent)`.
+     * - Same week WITHOUT `existingRawWeeklySteps` (legacy pre-v3.38 player): treats all existing
+     *   steps as 1.0x baseline `(rawCurrent, 0)` so multipliers only apply to future step updates.
+     * - Same week WITH `existingRawWeeklySteps`: keeps `existingWeeklySteps` untouched and only
+     *   multiplies the new positive delta `(rawCurrent - existingRawWeeklySteps).coerceAtLeast(0)`.
+     */
+    fun computeWeeklyRawBaseline(
+        existingWeekStart: String?,
+        currentWeekStart: String,
+        existingWeeklySteps: Int,
+        existingRawWeeklySteps: Int?,
+        rawCurrentWeeklySteps: Int,
+    ): Pair<Int, Int> {
+        val safeRaw = rawCurrentWeeklySteps.coerceAtLeast(0)
+        if (existingWeekStart != currentWeekStart) {
+            return 0 to safeRaw
+        }
+        if (existingRawWeeklySteps == null) {
+            return safeRaw to 0
+        }
+        val safePrevRaw = existingRawWeeklySteps.coerceAtLeast(0)
+        val delta = (safeRaw - safePrevRaw).coerceAtLeast(0)
+        return existingWeeklySteps.coerceAtLeast(0) to delta
+    }
+
     fun rarityForSkin(skinId: String, season: GachaSeason, state: GachaUserState): SkinRarity {
         season.skins.firstOrNull { it.id == skinId }?.let { return it.rarity }
         state.unlockedSkinsMeta[skinId]?.let { return it.rarity }

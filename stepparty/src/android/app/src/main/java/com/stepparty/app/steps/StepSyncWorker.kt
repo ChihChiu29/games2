@@ -11,7 +11,10 @@ import androidx.work.WorkerParameters
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.FirebaseRepository
 import com.stepparty.app.data.PetCareEngine
+import com.stepparty.app.data.PostcardCatalog
+import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.UserPreferences
+import com.stepparty.app.ui.theme.AppLanguage
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -35,20 +38,64 @@ class StepSyncWorker(
         if (entries.isEmpty()) return Result.success()
 
         return runCatching {
-            val boostPct = if (profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
-                val gState = runCatching { repo.getGachaUserState() }.getOrNull()
-                if (gState != null) {
-                    val nowMs = System.currentTimeMillis()
-                    val hearts = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs).effectiveHearts(nowMs)
-                    val rarity = PetCareEngine.rarityForSkin(profile.avatarId, BundledSkins.santaSeason202612, gState)
-                    PetCareEngine.stepBoostPercent(hearts, rarity)
+            repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
+                if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return@syncDailySteps 0
+                val season = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
+                val gState = runCatching { repo.getGachaUserState() }.getOrNull() ?: return@syncDailySteps 0
+                val nowMs = System.currentTimeMillis()
+                val curPet = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs)
+                val updatedPet = if (newRawDelta > 0) {
+                    PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
                 } else {
-                    0
+                    curPet
                 }
-            } else {
-                0
+                if (newRawDelta > 0) {
+                    // syncDailySteps already updated stepYears before this callback, so gState.lifetimeSteps
+                    // already includes newRawDelta when lastWalkHeartSteps was uninitialized (< 0).
+                    val nextWalkSteps = if (gState.lastWalkHeartSteps < 0) {
+                        gState.lifetimeSteps
+                    } else {
+                        maxOf(gState.lastWalkHeartSteps + newRawDelta, gState.lifetimeSteps)
+                    }
+                    val updatedHearts = updatedPet.effectiveHearts(nowMs)
+                    val shouldClaimSouvenir = updatedHearts >= PetCareEngine.MAX_HEARTS - 1e-6 &&
+                        profile.avatarId !in gState.souvenirClaimedSkinIds
+                    val nextState = gState.copy(
+                        lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
+                        petHearts = gState.petHearts + (profile.avatarId to updatedPet),
+                        lastWalkHeartSteps = nextWalkSteps,
+                        souvenirClaimedSkinIds = if (shouldClaimSouvenir) {
+                            gState.souvenirClaimedSkinIds + profile.avatarId
+                        } else {
+                            gState.souvenirClaimedSkinIds
+                        },
+                    )
+                    runCatching { repo.saveGachaUserState(nextState) }
+                    if (shouldClaimSouvenir) {
+                        val lang = AppLanguage.resolve(profile.languageCode)
+                        val skinMeta = season.skins.firstOrNull { it.id == profile.avatarId }
+                            ?: gState.unlockedSkinsMeta[profile.avatarId]
+                            ?: BundledSkins.byId(profile.avatarId)
+                        val petName = skinMeta?.localizedName(lang)
+                            ?: PresetAvatars.all.firstOrNull { it.id == profile.avatarId }?.label
+                            ?: profile.avatarId
+                        val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
+                            skinId = profile.avatarId,
+                            petName = petName,
+                            frame1Url = skinMeta?.frame1Url,
+                            frame2Url = skinMeta?.frame2Url,
+                            userId = profile.userId,
+                            displayName = profile.displayName.ifBlank { "Me" },
+                            language = lang,
+                            nowMs = nowMs,
+                            souvenirImageUrl = skinMeta?.souvenirPostcardUrl,
+                        )
+                        runCatching { repo.saveSouvenirPostcard(souvenir) }
+                    }
+                }
+                val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, gState)
+                PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity)
             }
-            repo.syncDailySteps(profile = profile, entries = entries, petBoostPercent = boostPct)
             Result.success()
         }.getOrElse {
             Result.retry()

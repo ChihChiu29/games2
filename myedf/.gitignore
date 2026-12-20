@@ -1,6 +1,0 @@
-*.xci
-*.nsp
-*.nca
-work/
-release/
-__pycache__/

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.12",
+  "bundleVersion": "1.13",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "d3c8f41ea437f66271f9aff3cc99c7806b23205a7b227a2a58c56d5bbee3b045",
-  "changelogEn": "Hardened shell & UI: Forage snack popups, dismissible update banners, EXIF photo rotation & smoother downloads!",
-  "changelogZh": "強化主體與介面：寵物尋寶點心彈窗、可關閉更新橫幅、直式照片自動轉正與流暢下載！"
+  "sha256": "40a1714305ca75545a02d86bf4e186a7ddd71ebd0ee25cd14347afbdde51916d",
+  "changelogEn": "Major UX overhaul: interactive Daily Steps chart, cycling speech bubbles, rarity halos & cards, animated Pet Care, unified Sent/Received Postcards, and fixed Android insets & modals!",
+  "changelogZh": "大改版體驗升級：互動式每日步數圖表、輪播跑步對話、稀有度光暈與卡面、寵物互動動畫、完整收寄明信片與全面修復 Android 彈窗與系統列！"
 }

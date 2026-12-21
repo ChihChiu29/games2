@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -10,10 +10,17 @@ interface PetSpriteProps {
   size?: number;
   animate?: boolean;
   silhouette?: boolean;
+  rarity?: 'common' | 'rare' | 'epic' | 'legend';
 }
 
-// Single shared fixed-pace clock (400ms per frame) so every pet on the Party page runs at the exact same steady pace
-const TICK_MS = 400;
+const RARITY_HALO: Record<string, string> = {
+  legend: 'rgba(255, 209, 102, 0.45)',
+  epic: 'rgba(180, 130, 255, 0.35)',
+  rare: 'rgba(100, 181, 246, 0.30)',
+};
+
+// Single shared fixed-pace clock (380ms per frame) so every animated pet on the Party page runs at the exact same steady pace
+const TICK_MS = 380;
 let sharedFrame: 1 | 2 = 1;
 let sharedTimer: ReturnType<typeof setInterval> | null = null;
 const frameListeners = new Set<(f: 1 | 2) => void>();
@@ -37,8 +44,8 @@ function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
 }
 
 /**
- * Native 2-frame animated running sticker using Android res/drawable (`ic_char_<id>_1/2`)
- * or remote HTTPS URLs (for exclusive & future monthly banner pets), or custom Base64 photos.
+ * Native 2-frame animated running sticker using Android res/drawable (`ic_char_<id>_1/2`),
+ * remote HTTPS URLs (for exclusive & monthly banner pets), or custom Base64 photos.
  */
 export const PetSprite: React.FC<PetSpriteProps> = ({
   avatarType,
@@ -49,43 +56,58 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   size = 52,
   animate = true,
   silhouette = false,
+  rarity,
 }) => {
+  const isCustom = avatarType === 'custom' && !!avatarBase64;
+  const isSingleRemote = !isCustom && !!frame1Url && !frame2Url;
+  const canAnimate = animate && !isCustom && !isSingleRemote;
   const [frame, setFrame] = useState<1 | 2>(1);
 
   useEffect(() => {
-    if (!animate) {
+    if (!canAnimate) {
       setFrame(1);
       return;
     }
     return subscribeSharedFrame(setFrame);
-  }, [animate]);
+  }, [canAnimate]);
+
+  const haloColor = !silhouette && rarity ? RARITY_HALO[rarity] : undefined;
+  const bounceY = canAnimate && frame === 2 ? -2 : 0;
 
   const imgStyle = [
     { width: size, height: size },
-    avatarType === 'custom' && { borderRadius: size / 2 },
+    isCustom && { borderRadius: size / 2, borderWidth: 2, borderColor: '#FFFFFF' },
     silhouette && { tintColor: '#9E938B', opacity: 0.55 },
   ];
 
-  // For remote 2-frame pets, keep both frames mounted and toggle opacity so they never flicker or lag behind bundled pets
-  if (avatarType !== 'custom' && frame1Url && frame2Url) {
+  // For remote 2-frame pets, keep both frames mounted and toggle opacity with fadeDuration=0 so they never flicker
+  if (!isCustom && frame1Url && frame2Url) {
     return (
-      <View style={[styles.wrap, { width: size, height: size }]}>
+      <View style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}>
+        {haloColor && (
+          <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
+        )}
         <Image
           source={{ uri: frame1Url }}
+          fadeDuration={0}
           resizeMode="contain"
           style={[imgStyle, styles.stacked, { opacity: frame === 1 ? (silhouette ? 0.55 : 1) : 0 }]}
         />
         <Image
           source={{ uri: frame2Url }}
+          fadeDuration={0}
           resizeMode="contain"
           style={[imgStyle, styles.stacked, { opacity: frame === 2 ? (silhouette ? 0.55 : 1) : 0 }]}
         />
+        {silhouette && (
+          <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
+        )}
       </View>
     );
   }
 
   let uri: string;
-  if (avatarType === 'custom' && avatarBase64) {
+  if (isCustom && avatarBase64) {
     uri = `data:image/webp;base64,${avatarBase64}`;
   } else if (frame1Url) {
     uri = frame1Url;
@@ -96,8 +118,14 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   }
 
   return (
-    <View style={[styles.wrap, { width: size, height: size }]}>
-      <Image source={{ uri }} resizeMode="contain" style={imgStyle} />
+    <View style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}>
+      {haloColor && (
+        <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
+      )}
+      <Image source={{ uri }} fadeDuration={0} resizeMode="contain" style={imgStyle} />
+      {silhouette && (
+        <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
+      )}
     </View>
   );
 };
@@ -107,9 +135,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  halo: {
+    position: 'absolute',
+  },
   stacked: {
     position: 'absolute',
     top: 0,
     left: 0,
+  },
+  lockBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderRadius: 8,
+    paddingHorizontal: 2,
+  },
+  lockText: {
+    fontSize: 9,
   },
 });

@@ -124,6 +124,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var kickNoticeObserveJob: Job? = null
     private var otaSignalObserveJob: Job? = null
     private var lastSignaledNativeCode: Int = 0
+    private val pendingUpdateCallbacks = mutableListOf<(AppUpdateInfo?, String?) -> Unit>()
     private var observedRoomId: String? = null
     private val likingPostIds = mutableSetOf<String>()
     private val kickVotingTargetIds = mutableSetOf<String>()
@@ -1483,9 +1484,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         userInitiated: Boolean,
         onComplete: ((AppUpdateInfo?, String?) -> Unit)? = null,
     ) {
+        if (onComplete != null) {
+            synchronized(pendingUpdateCallbacks) { pendingUpdateCallbacks.add(onComplete) }
+        }
         if (_uiState.value.isCheckingUpdate) {
-            onComplete?.invoke(_uiState.value.bannerUpdate, null)
+            // Wait for the in-flight check to finish and invoke all queued callbacks with the real result
             return
+        }
+        fun flushUpdateCallbacks(remote: AppUpdateInfo?, err: String?) {
+            val cbs = synchronized(pendingUpdateCallbacks) {
+                val copy = pendingUpdateCallbacks.toList()
+                pendingUpdateCallbacks.clear()
+                copy
+            }
+            cbs.forEach { it(remote, err) }
         }
         viewModelScope.launch {
             _uiState.update {
@@ -1524,7 +1536,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             showUpdateDialog = userInitiated,
                         )
                     }
-                    onComplete?.invoke(remote, null)
+                    flushUpdateCallbacks(remote, null)
                 } else {
                     prefs.clearPendingUpdate()
                     _uiState.update {
@@ -1535,7 +1547,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
                         )
                     }
-                    onComplete?.invoke(null, null)
+                    flushUpdateCallbacks(null, null)
                 }
             }.onFailure { err ->
                 val msg = "${currentStrings().updateFailedPrefix}${err.message}"
@@ -1545,7 +1557,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         errorMessage = if (userInitiated) msg else it.errorMessage,
                     )
                 }
-                onComplete?.invoke(null, msg)
+                flushUpdateCallbacks(null, msg)
             }
         }
     }

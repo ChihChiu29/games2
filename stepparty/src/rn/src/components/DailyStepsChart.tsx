@@ -1,0 +1,260 @@
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+interface DayPoint {
+  date: string;
+  steps: number;
+}
+
+interface Props {
+  days: DayPoint[];
+  selectedRange: number;
+  onSelectRange: (days: number) => void;
+  isZh: boolean;
+}
+
+const RANGES = [
+  { days: 7, en: '7D', zh: '7天' },
+  { days: 30, en: '30D', zh: '30天' },
+  { days: 90, en: '90D', zh: '90天' },
+  { days: 365, en: '1Y', zh: '1年' },
+  { days: 730, en: '2Y', zh: '2年' },
+];
+
+const fmtNum = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
+
+export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelectRange, isZh }) => {
+  const sliced = useMemo(() => days.slice(-selectedRange), [days, selectedRange]);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  const stats = useMemo(() => {
+    if (sliced.length === 0) return { total: 0, avg: 0, best: 0, bestDate: '' };
+    let total = 0;
+    let best = 0;
+    let bestDate = '';
+    for (const d of sliced) {
+      total += d.steps;
+      if (d.steps >= best) {
+        best = d.steps;
+        bestDate = d.date;
+      }
+    }
+    return { total, avg: Math.round(total / sliced.length), best, bestDate };
+  }, [sliced]);
+
+  // Bucket into at most 28 bars so 90D/1Y/2Y stays crisp and tappable on phone screens
+  const bars = useMemo(() => {
+    if (sliced.length <= 28) {
+      return sliced.map(d => ({ label: d.date, steps: d.steps }));
+    }
+    const bucketSize = Math.ceil(sliced.length / 28);
+    const out: { label: string; steps: number }[] = [];
+    for (let i = 0; i < sliced.length; i += bucketSize) {
+      const chunk = sliced.slice(i, i + bucketSize);
+      const avgSteps = Math.round(chunk.reduce((s, x) => s + x.steps, 0) / chunk.length);
+      const label =
+        chunk.length === 1
+          ? chunk[0].date
+          : `${chunk[0].date.slice(5)} ~ ${chunk[chunk.length - 1].date.slice(5)}`;
+      out.push({ label, steps: avgSteps });
+    }
+    return out;
+  }, [sliced]);
+
+  const maxBar = Math.max(1000, ...bars.map(b => b.steps));
+  const activeBar = selectedIdx != null && selectedIdx < bars.length ? bars[selectedIdx] : bars[bars.length - 1];
+
+  return (
+    <View style={styles.card}>
+      {/* Range Chips */}
+      <View style={styles.rangeRow}>
+        {RANGES.map(r => {
+          const active = selectedRange === r.days;
+          return (
+            <TouchableOpacity
+              key={r.days}
+              style={[styles.rangeChip, active && styles.rangeChipActive]}
+              onPress={() => {
+                setSelectedIdx(null);
+                onSelectRange(r.days);
+              }}
+            >
+              <Text style={[styles.rangeText, active && styles.rangeTextActive]}>
+                {isZh ? r.zh : r.en}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* 3 Summary Stat Cards */}
+      <View style={styles.statRow}>
+        <View style={styles.statBox}>
+          <Text style={styles.statLabel}>{isZh ? '總步數' : 'Total'}</Text>
+          <Text style={styles.statVal}>{fmtNum(stats.total)}</Text>
+        </View>
+        <View style={styles.statBox}>
+          <Text style={styles.statLabel}>{isZh ? '日均' : 'Daily Avg'}</Text>
+          <Text style={styles.statVal}>{fmtNum(stats.avg)}</Text>
+        </View>
+        <View style={styles.statBox}>
+          <Text style={styles.statLabel}>{isZh ? '最高單日' : 'Best Day'}</Text>
+          <Text style={[styles.statVal, { color: '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
+        </View>
+      </View>
+
+      {/* Interactive Bar Chart */}
+      {bars.length === 0 ? (
+        <Text style={styles.emptyText}>
+          {isZh ? '目前還沒有每日步數紀錄，先去散步同步看看吧！' : 'No daily step records yet — sync your steps after a walk!'}
+        </Text>
+      ) : (
+        <>
+          {activeBar && (
+            <View style={styles.inspectPill}>
+              <Text style={styles.inspectText}>
+                📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)} {isZh ? '步' : 'steps'}
+              </Text>
+            </View>
+          )}
+          <View style={styles.chartArea}>
+            {bars.map((b, i) => {
+              const hPct = Math.max(6, Math.round((b.steps / maxBar) * 100));
+              const isSelected = (selectedIdx ?? bars.length - 1) === i;
+              return (
+                <TouchableOpacity
+                  key={`${b.label}_${i}`}
+                  style={styles.barCol}
+                  activeOpacity={0.7}
+                  onPress={() => setSelectedIdx(i)}
+                >
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        height: `${hPct}%`,
+                        backgroundColor: isSelected ? '#F06A4B' : b.steps >= 10_000 ? '#38B88C' : '#FFD166',
+                      },
+                    ]}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <View style={styles.axisRow}>
+            <Text style={styles.axisText}>{bars[0]?.label}</Text>
+            <Text style={styles.axisText}>{bars[bars.length - 1]?.label}</Text>
+          </View>
+        </>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#F3DFD2',
+    marginBottom: 10,
+  },
+  rangeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  rangeChip: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#FAF4EE',
+    alignItems: 'center',
+  },
+  rangeChipActive: {
+    backgroundColor: '#F06A4B',
+  },
+  rangeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#7B675C',
+  },
+  rangeTextActive: {
+    color: '#FFFFFF',
+  },
+  statRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 10,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: '#FFF9F4',
+    borderRadius: 12,
+    padding: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#F3DFD2',
+  },
+  statLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#7B675C',
+  },
+  statVal: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#3B2820',
+    marginTop: 2,
+  },
+  inspectPill: {
+    alignSelf: 'center',
+    backgroundColor: '#FFEBE0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 10,
+  },
+  inspectText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#3B2820',
+  },
+  chartArea: {
+    height: 110,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 3,
+    marginTop: 10,
+    paddingTop: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0E6DD',
+  },
+  barCol: {
+    flex: 1,
+    height: '100%',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  barFill: {
+    width: '85%',
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  axisRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  axisText: {
+    fontSize: 10,
+    color: '#7B675C',
+  },
+  emptyText: {
+    fontSize: 12,
+    color: '#7B675C',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+});

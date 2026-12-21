@@ -12,12 +12,11 @@ import android.os.Bundle
 import android.util.Base64
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -55,6 +54,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private var pendingMaxDim: Int = 960
     private var pendingQuality: Int = 85
     private var pendingCropSquare: Boolean = false
+    private lateinit var rnBackCallback: OnBackPressedCallback
 
     private val pickPhotoLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent(),
@@ -107,6 +107,8 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         }
         val restartCb: () -> Unit = {
             runOnUiThread {
+                // Pause BGM before spawning the new Activity so two BGM players never overlap
+                vm.onAppPaused()
                 // Cleanly unmount ReactRootView before clearing ReactInstanceManager so old & new instances don't race
                 runCatching { reactRootView?.unmountReactApplication() }
                 reactRootView = null
@@ -148,8 +150,8 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         reactRootView = rootView
         rootView.startReactApplication(manager, "PawParty", null)
 
-        // Never draw behind status bar, display cutout, or system navigation bar;
-        // let Android keep the phone's original system bar colors & icons.
+        // Let Android handle status bar, navigation bar, and adjustResize natively (with values-v35 opt-out)
+        // so there is zero double-padding and the phone keeps its original system bar colors.
         WindowCompat.setDecorFitsSystemWindows(window, true)
         val safeContainer = FrameLayout(this).apply {
             addView(
@@ -160,16 +162,22 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 ),
             )
         }
-        ViewCompat.setOnApplyWindowInsetsListener(safeContainer) { view, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-            )
-            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
-            WindowInsetsCompat.CONSUMED
-        }
         setContentView(safeContainer)
-        ViewCompat.requestApplyInsets(safeContainer)
+
+        // Forward hardware Back button presses to React Native BackHandler / Modals
+        rnBackCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val mgr = reactInstanceManager
+                if (mgr != null) {
+                    mgr.onBackPressed()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, rnBackCallback)
 
         // Stream ViewModel state to React Native JS on a background thread (StateFlow is inherently conflated)
         lifecycleScope.launch {
@@ -238,7 +246,13 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     }
 
     override fun invokeDefaultOnBackPressed() {
-        onBackPressedDispatcher.onBackPressed()
+        if (::rnBackCallback.isInitialized) {
+            rnBackCallback.isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            rnBackCallback.isEnabled = true
+        } else {
+            onBackPressedDispatcher.onBackPressed()
+        }
     }
 
     private fun decodeAndShrinkToWebpBase64(

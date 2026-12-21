@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.15",
+  "bundleVersion": "1.16",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "78064284a2ac2fd93fbcfdc4d9f1822b6f928e852bc805031ad06e25a08409fa",
-  "changelogEn": "Polished Send Postcard modal, remote pet sprites in Forage modal, stable cycling speech bubbles & Daily Steps chart labels!",
-  "changelogZh": "修復寄送明信片彈窗狀態、尋寶彈窗限定寵物圖示、穩定輪播對話與每日步數圖表標示！"
+  "sha256": "d22c6f8de24c56d92c97083d5b0b40ada9ce7a76d9de1a03be6d03bcad99f9d9",
+  "changelogEn": "Kicked players now have a 7-day rejoin cooldown before they can re-enter the same room!",
+  "changelogZh": "被移出房間的玩家需等待 7 天冷卻時間才能重新加入同一房間！"
 }

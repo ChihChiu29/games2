@@ -2165,8 +2165,8 @@ export default function App() {
             <Text style={styles.sectionTitle}>{isZh ? '已被移出房間' : 'Removed from Room'}</Text>
             <Text style={[styles.postBody, { marginTop: 8 }]}>
               {isZh
-                ? `你已被移出房間 ${state.kickedFromRoomId}。你可以隨時在設定頁面加入其他房間。`
-                : `You have been removed from Room ${state.kickedFromRoomId}. You can join another room anytime in Settings.`}
+                ? `你已被移出房間 ${state.kickedFromRoomId}，需等待 7 天後才能重新加入。你也可以隨時在設定頁面加入其他房間。`
+                : `You have been removed from Room ${state.kickedFromRoomId} and can rejoin after 7 days. You can join another room anytime in Settings.`}
             </Text>
             <TouchableOpacity style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]} onPress={() => PawPartyBridge.dismissKickedNotice()}>
               <Text style={styles.primaryBtnText}>{isZh ? '知道了' : 'OK'}</Text>

@@ -104,6 +104,20 @@ class FirebaseRepository(private val context: Context) {
         val cleanMsgs = customMessages.take(5).map { it.trim().take(60) }
         val nonBlankMsgs = cleanMsgs.filter { it.isNotEmpty() }
         val nowMs = System.currentTimeMillis()
+
+        // Enforce 7-day rejoin cooldown if the user was kicked from [cleanRoom]
+        val remainingBan = getKickBanRemainingMs(cleanRoom, nowMs)
+        if (remainingBan > 0L) {
+            throw KickCooldownException(cleanRoom, remainingBan)
+        }
+        // Clean up expired kick doc if present so the room rejoins cleanly
+        runCatching {
+            val kickRef = db.collection("rooms").document(cleanRoom).collection("kicks").document(uid)
+            val kickSnap = kickRef.get().await()
+            if (kickSnap.exists()) {
+                kickRef.delete().await()
+            }
+        }
         val today = TwTimeUtils.todayTw()
         val wsStr = TwTimeUtils.weekStartSunday(today).toString()
         val todayStr = today.toString()
@@ -1333,7 +1347,17 @@ class FirebaseRepository(private val context: Context) {
                     return@addSnapshotListener
                 }
                 if (snap != null && snap.exists()) {
-                    trySend((snap.getLong("kickedAtMs") ?: System.currentTimeMillis()).coerceAtLeast(1L))
+                    val nowMs = System.currentTimeMillis()
+                    val kickedAtMs = (snap.getLong("kickedAtMs") ?: nowMs).coerceAtLeast(1L)
+                    val bannedUntilMs = snap.getLong("bannedUntilMs")
+                        ?: snap.getTimestamp("bannedUntil")?.toDate()?.time
+                        ?: (kickedAtMs + KickVoteEngine.KICK_BAN_DURATION_MS)
+                    val isActiveBan = KickVoteEngine.remainingBanMs(bannedUntilMs, nowMs) > 0L
+                    if (isActiveBan) {
+                        trySend(kickedAtMs)
+                    } else {
+                        trySend(null)
+                    }
                 } else {
                     trySend(null)
                 }
@@ -1341,9 +1365,9 @@ class FirebaseRepository(private val context: Context) {
         awaitClose { reg.remove() }
     }
 
-    /** Returns true if an unconsumed anonymous kick notice exists for the current user in [roomId]. */
-    suspend fun hasPendingKickNotice(roomId: String): Boolean {
-        if (roomId.isBlank()) return false
+    /** Returns remaining kick ban duration in ms for [roomId] (`0L` if not banned or cooldown expired). */
+    suspend fun getKickBanRemainingMs(roomId: String, nowMs: Long = System.currentTimeMillis()): Long {
+        if (roomId.isBlank()) return 0L
         val uid = ensureSignedIn()
         val db = requireDb()
         val cleanRoom = normalizeRoomId(roomId)
@@ -1351,18 +1375,27 @@ class FirebaseRepository(private val context: Context) {
             .collection("kicks").document(uid)
             .get()
             .await()
-        return snap.exists()
+        if (!snap.exists()) return 0L
+        val kickedAtMs = snap.getLong("kickedAtMs") ?: 0L
+        val bannedUntilMs = snap.getLong("bannedUntilMs")
+            ?: snap.getTimestamp("bannedUntil")?.toDate()?.time
+            ?: (if (kickedAtMs > 0L) kickedAtMs + KickVoteEngine.KICK_BAN_DURATION_MS else 0L)
+        return KickVoteEngine.remainingBanMs(bannedUntilMs, nowMs)
     }
 
-    /** Deletes the consumed anonymous kick notice for the current user in [roomId]. */
-    suspend fun clearMyKickNotice(roomId: String) {
+    /** Returns true if an active 7-day kick ban exists for the current user in [roomId]. */
+    suspend fun hasPendingKickNotice(roomId: String): Boolean =
+        getKickBanRemainingMs(roomId) > 0L
+
+    /** Marks the kick notice as acknowledged without deleting the 7-day rejoin cooldown doc. */
+    suspend fun acknowledgeMyKickNotice(roomId: String) {
         if (roomId.isBlank()) return
         val uid = ensureSignedIn()
         val db = requireDb()
         val cleanRoom = normalizeRoomId(roomId)
         db.collection("rooms").document(cleanRoom)
             .collection("kicks").document(uid)
-            .delete()
+            .update("noticed", true)
             .await()
     }
 
@@ -1421,12 +1454,17 @@ class FirebaseRepository(private val context: Context) {
                 .collection("kicks").document(targetUserId)
             val memberRef = db.collection("rooms").document(cleanRoom)
                 .collection("members").document(targetUserId)
-            // Notice contains ZERO voter UIDs or names
+            // Notice contains ZERO voter UIDs or names, and enforces a 7-day rejoin cooldown
+            val kickNowMs = System.currentTimeMillis()
+            val bannedUntilMs = kickNowMs + KickVoteEngine.KICK_BAN_DURATION_MS
             kickNoticeRef.set(
                 mapOf(
                     "roomId" to cleanRoom,
-                    "kickedAtMs" to System.currentTimeMillis(),
-                    "expireAt" to transitExpireAt(),
+                    "kickedAtMs" to kickNowMs,
+                    "bannedUntilMs" to bannedUntilMs,
+                    "bannedUntil" to Timestamp(Date(bannedUntilMs)),
+                    "noticed" to false,
+                    "expireAt" to transitExpireAt(kickNowMs),
                 ),
             ).await()
             runCatching { memberRef.delete().await() }

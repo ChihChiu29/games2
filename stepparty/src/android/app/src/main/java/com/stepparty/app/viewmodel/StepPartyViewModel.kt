@@ -22,6 +22,7 @@ import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.InstallLaunchResult
+import com.stepparty.app.data.KickCooldownException
 import com.stepparty.app.data.KickVoteEngine
 import com.stepparty.app.data.KickVoteSummary
 import com.stepparty.app.data.LocalPostcardStore
@@ -391,8 +392,13 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->
+                val msg = if (err is KickCooldownException) {
+                    KickVoteEngine.formatCooldownMessage(err.roomId, err.remainingMs, _uiState.value.language)
+                } else {
+                    "${currentStrings().joinFailedPrefix}${err.message}"
+                }
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "${currentStrings().joinFailedPrefix}${err.message}")
+                    it.copy(isLoading = false, errorMessage = msg)
                 }
             }
         }
@@ -1690,7 +1696,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 refreshHomeWidget()
                 syncStepsAndRefreshRoom(profileOverride = saved)
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+                val msg = if (err is KickCooldownException) {
+                    KickVoteEngine.formatCooldownMessage(err.roomId, err.remainingMs, _uiState.value.language)
+                } else {
+                    "${currentStrings().saveFailedPrefix}${err.message}"
+                }
+                _uiState.update { it.copy(isLoading = false, errorMessage = msg) }
             }
         }
     }
@@ -1780,7 +1791,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 refreshHomeWidget()
                 syncStepsAndRefreshRoom(profileOverride = savedProfile)
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+                val msg = if (err is KickCooldownException) {
+                    KickVoteEngine.formatCooldownMessage(err.roomId, err.remainingMs, _uiState.value.language)
+                } else {
+                    "${currentStrings().saveFailedPrefix}${err.message}"
+                }
+                _uiState.update { it.copy(isLoading = false, errorMessage = msg) }
             }
         }
     }
@@ -1984,7 +2000,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         viewModelScope.launch {
-            runCatching { repo.clearMyKickNotice(roomId) }
+            runCatching { repo.acknowledgeMyKickNotice(roomId) }
             runCatching {
                 prefs.saveProfile(
                     userId = clearedProfile.userId,

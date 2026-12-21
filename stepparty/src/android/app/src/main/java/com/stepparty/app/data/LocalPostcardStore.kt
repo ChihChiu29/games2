@@ -141,6 +141,7 @@ class LocalPostcardStore(private val context: Context) {
                             localPhotoPath = localPath,
                             message = o.optString("message"),
                             isSouvenir = o.optBoolean("isSouvenir", false),
+                            isBaked = o.optBoolean("isBaked", false),
                             read = true,
                             rejected = false,
                             createdAtMs = o.optLong("createdAtMs", 0L),
@@ -185,6 +186,7 @@ class LocalPostcardStore(private val context: Context) {
                         localPhotoPath = o.optStringOrNull("localPhotoPath"),
                         message = o.optString("message"),
                         isSouvenir = o.optBoolean("isSouvenir", false),
+                        isBaked = o.optBoolean("isBaked", false),
                         read = o.optBoolean("read", true),
                         rejected = false,
                         createdAtMs = o.optLong("createdAtMs", 0L),
@@ -215,6 +217,7 @@ class LocalPostcardStore(private val context: Context) {
                         put("localPhotoPath", p.localPhotoPath ?: JSONObject.NULL)
                         put("message", p.message)
                         put("isSouvenir", p.isSouvenir)
+                        put("isBaked", p.isBaked)
                         put("read", p.read)
                         put("createdAtMs", p.createdAtMs)
                     },

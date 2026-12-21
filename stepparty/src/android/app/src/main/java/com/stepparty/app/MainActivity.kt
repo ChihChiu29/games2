@@ -2,8 +2,12 @@ package com.stepparty.app
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -19,8 +23,11 @@ import com.stepparty.app.data.FoodForageEngine
 import com.stepparty.app.rn.PawPartyBridgeHolder
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.viewmodel.StepPartyViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * PawParty v4 Native Shell Activity:
@@ -36,6 +43,29 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private var activityPermRequested = false
     private var myHealthConnectCallback: (() -> Unit)? = null
     private var myRestartCallback: (() -> Unit)? = null
+    private var myPickPhotoCallback: (((String?) -> Unit) -> Unit)? = null
+    private var pendingPhotoCallback: ((String?) -> Unit)? = null
+
+    private val pickPhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri: Uri? ->
+        val cb = pendingPhotoCallback
+        pendingPhotoCallback = null
+        if (uri == null || cb == null) {
+            cb?.invoke(null)
+            return@registerForActivityResult
+        }
+        lifecycleScope.launch {
+            var delivered = false
+            try {
+                val b64 = withContext(Dispatchers.IO) { decodeAndShrinkToWebpBase64(uri) }
+                delivered = true
+                cb(b64)
+            } finally {
+                if (!delivered) cb(null)
+            }
+        }
+    }
 
     private val healthPermLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
@@ -72,10 +102,22 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 finish()
             }
         }
+        val pickPhotoCb: ((String?) -> Unit) -> Unit = { cb ->
+            runOnUiThread {
+                pendingPhotoCallback?.invoke(null)
+                pendingPhotoCallback = cb
+                runCatching { pickPhotoLauncher.launch("image/*") }.onFailure {
+                    pendingPhotoCallback = null
+                    cb(null)
+                }
+            }
+        }
         myHealthConnectCallback = hcCb
         myRestartCallback = restartCb
+        myPickPhotoCallback = pickPhotoCb
         PawPartyBridgeHolder.onRequestHealthConnect = hcCb
         PawPartyBridgeHolder.onRestartActivity = restartCb
+        PawPartyBridgeHolder.onPickPostcardPhoto = pickPhotoCb
 
         val reactApp = application as ReactApplication
         val manager = reactApp.reactNativeHost.reactInstanceManager
@@ -134,6 +176,11 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         if (PawPartyBridgeHolder.onRestartActivity === myRestartCallback) {
             PawPartyBridgeHolder.onRestartActivity = null
         }
+        if (PawPartyBridgeHolder.onPickPostcardPhoto === myPickPhotoCallback) {
+            PawPartyBridgeHolder.onPickPostcardPhoto = null
+        }
+        pendingPhotoCallback?.invoke(null)
+        pendingPhotoCallback = null
         reactInstanceManager?.onHostDestroy(this)
         reactRootView?.unmountReactApplication()
         super.onDestroy()
@@ -142,4 +189,41 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     override fun invokeDefaultOnBackPressed() {
         onBackPressedDispatcher.onBackPressed()
     }
+
+    private fun decodeAndShrinkToWebpBase64(uri: Uri): String? = runCatching {
+        val maxDim = 960
+        // Pass 1: read dimensions only to avoid OOM on 12-50MP camera photos
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+        val origW = boundsOpts.outWidth
+        val origH = boundsOpts.outHeight
+        if (origW <= 0 || origH <= 0) return@runCatching null
+
+        var sampleSize = 1
+        while ((origW / (sampleSize * 2)) >= maxDim || (origH / (sampleSize * 2)) >= maxDim) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+            ?: return@runCatching null
+        var bmp: Bitmap? = null
+        try {
+            val scale = minOf(1f, maxDim.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1))
+            val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
+            val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
+            bmp = if (scale < 1f) Bitmap.createScaledBitmap(raw, targetW, targetH, true) else raw
+            val out = ByteArrayOutputStream()
+            val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
+            bmp.compress(fmt, 85, out)
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        } finally {
+            if (bmp != null && bmp !== raw && !bmp.isRecycled) bmp.recycle()
+            if (!raw.isRecycled) raw.recycle()
+        }
+    }.getOrNull()
 }

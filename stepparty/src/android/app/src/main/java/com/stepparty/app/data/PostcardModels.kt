@@ -18,6 +18,7 @@ data class Postcard(
     val localPhotoPath: String? = null,
     val message: String = "",
     val isSouvenir: Boolean = false,
+    val isBaked: Boolean = false,
     val read: Boolean = false,
     val rejected: Boolean = false,
     val createdAtMs: Long = System.currentTimeMillis(),

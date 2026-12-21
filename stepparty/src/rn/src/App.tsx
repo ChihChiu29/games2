@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { PetSprite } from './components/PetSprite';
+import { PostcardView } from './components/PostcardView';
 import { PawPartyBridge } from './nativeBridge';
 import type { GachaSkin, OtaCheckResult, PawPartyState, PostcardData } from './types';
 
@@ -49,6 +50,11 @@ export default function App() {
   const [postAttachCardId, setPostAttachCardId] = useState<string | null>(null);
   const [viewingCard, setViewingCard] = useState<PostcardData | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [showSendPostcard, setShowSendPostcard] = useState(false);
+  const [pcTargetUid, setPcTargetUid] = useState<string>('');
+  const [pcMessengerId, setPcMessengerId] = useState<string>('');
+  const [pcPhotoBase64, setPcPhotoBase64] = useState<string | null>(null);
+  const [pcMessage, setPcMessage] = useState('');
 
   // Profile / Setup local form state
   const [editName, setEditName] = useState('');
@@ -125,13 +131,6 @@ export default function App() {
     return isZh ? `${days} 天前` : `${days}d ago`;
   };
 
-  const postcardImageUri = (pc: PostcardData): string | null => {
-    if (pc.souvenirImageUrl) return pc.souvenirImageUrl;
-    if (pc.localPhotoPath) return `file://${pc.localPhotoPath}`;
-    if (pc.photoBase64) return `data:image/webp;base64,${pc.photoBase64}`;
-    return null;
-  };
-
   const handleManualOtaCheck = async () => {
     if (checkingOta) return;
     setCheckingOta(true);
@@ -140,9 +139,9 @@ export default function App() {
       if (res.updated) {
         setOtaBanner(res);
         Alert.alert(
-          isZh ? `🎉 已下載即時更新 v${res.version}` : `🎉 Instant Update Ready (v${res.version})`,
+          isZh ? `✨ 遊戲內容更新 v${res.version} 已就緒` : `✨ Content Patch v${res.version} Ready`,
           (isZh ? res.changelogZh : res.changelogEn) ||
-            (isZh ? '無需重新安裝 APK，點擊立即套用！' : 'No APK reinstall needed — tap Restart to apply!'),
+            (isZh ? '無需重新安裝主體程式，點擊立即套用！' : 'No app reinstall needed — tap Apply Now!'),
           [
             { text: isZh ? '稍後' : 'Later', style: 'cancel' },
             { text: isZh ? '立即套用' : 'Apply Now', onPress: () => PawPartyBridge.reloadApp() },
@@ -150,8 +149,8 @@ export default function App() {
         );
       } else {
         Alert.alert(
-          isZh ? '即時更新檢查' : 'Instant OTA Check',
-          isZh ? `目前已是最新版本 (v${res.version})` : res.message,
+          isZh ? '遊戲內容版本檢查' : 'Content Patch Check',
+          isZh ? `遊戲內容已是最新版本 (v${res.version})` : `Content Patch is up to date (v${res.version})`,
         );
       }
     } catch (e: any) {
@@ -240,11 +239,11 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
 
-      {/* Instant OTA Update Banner */}
+      {/* Content Patch Ready Banner */}
       {otaBanner?.updated && (
         <TouchableOpacity style={styles.otaBanner} onPress={() => PawPartyBridge.reloadApp()}>
           <Text style={styles.otaBannerText}>
-            ⚡ {isZh ? `即時更新 v${otaBanner.version} 已就緒 — 點擊套用！` : `Instant update v${otaBanner.version} ready — tap to apply!`}
+            ✨ {isZh ? `遊戲內容 v${otaBanner.version} 已就緒 — 點擊立即套用！` : `Content Patch v${otaBanner.version} ready — tap to apply!`}
           </Text>
         </TouchableOpacity>
       )}
@@ -429,18 +428,11 @@ export default function App() {
                   {pl.showoffPostcards && pl.showoffPostcards.length > 0 && (
                     <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
                       <Text style={{ fontSize: 12 }}>📌</Text>
-                      {pl.showoffPostcards.slice(0, 3).map(pc => {
-                        const uri = postcardImageUri(pc);
-                        return (
-                          <TouchableOpacity key={pc.id} onPress={() => setViewingCard(pc)}>
-                            {uri ? (
-                              <Image source={{ uri }} style={styles.miniShowoff} resizeMode="cover" />
-                            ) : (
-                              <View style={styles.miniShowoff}><Text style={{ fontSize: 10 }}>✉️</Text></View>
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })}
+                      {pl.showoffPostcards.slice(0, 3).map(pc => (
+                        <TouchableOpacity key={pc.id} onPress={() => setViewingCard(pc)}>
+                          <PostcardView postcard={pc} mode="mini" isZh={isZh} />
+                        </TouchableOpacity>
+                      ))}
                     </View>
                   )}
                 </View>
@@ -684,19 +676,7 @@ export default function App() {
                       {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
                       {post.attachedPostcard && (
                         <TouchableOpacity onPress={() => setViewingCard(post.attachedPostcard)}>
-                          {postcardImageUri(post.attachedPostcard) ? (
-                            <Image
-                              source={{ uri: postcardImageUri(post.attachedPostcard)! }}
-                              style={styles.postcardImage}
-                              resizeMode="cover"
-                            />
-                          ) : (
-                            <View style={styles.cardThumb}>
-                              <Text style={styles.mutedText}>
-                                🖼️ {post.attachedPostcard.message || (isZh ? '點擊查看明信片' : 'Tap to view postcard')}
-                              </Text>
-                            </View>
-                          )}
+                          <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity
@@ -713,34 +693,48 @@ export default function App() {
               </ScrollView>
             ) : (
               <ScrollView contentContainerStyle={styles.pad}>
+                <View style={[styles.card, styles.rowBetween, { marginBottom: 10 }]}>
+                  <Text style={styles.sectionTitle}>✉️ {isZh ? '我的明信片' : 'My Postcards'}</Text>
+                  <TouchableOpacity
+                    style={styles.smallPrimaryBtn}
+                    onPress={() => {
+                      const defaultTarget = roomFriends[0]?.userId ?? state.profile.userId;
+                      const unusedMessenger =
+                        allUnlockedSkins.find(s => s.id !== state.profile.avatarId)?.id ??
+                        state.starterPresets.find(s => s.id !== state.profile.avatarId)?.id ??
+                        'shiba';
+                      setPcTargetUid(defaultTarget);
+                      setPcMessengerId(unusedMessenger);
+                      setPcPhotoBase64(null);
+                      setPcMessage('');
+                      setShowSendPostcard(true);
+                    }}
+                  >
+                    <Text style={styles.primaryBtnText}>✉️ {isZh ? '寄明信片' : 'Send'}</Text>
+                  </TouchableOpacity>
+                </View>
                 {state.receivedPostcards.length === 0 ? (
                   <View style={styles.card}>
                     <Text style={styles.mutedText}>
-                      {isZh ? '還沒有明信片！把寵物養到 5♥ 領取專屬紀念明信片吧。' : 'No postcards yet! Raise a pet to 5♥ for a souvenir postcard.'}
+                      {isZh ? '還沒有明信片！把寵物養到 5♥ 或和朋友互寄明信片吧。' : 'No postcards yet! Raise a pet to 5♥ or send one to a friend.'}
                     </Text>
                   </View>
                 ) : (
-                  state.receivedPostcards.map(pc => (
-                    <TouchableOpacity key={pc.id} style={[styles.card, { marginBottom: 10 }]} onPress={() => setViewingCard(pc)}>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.playerName}>{pc.isSouvenir ? '⭐ 5♥ Souvenir' : `✉️ ${pc.fromDisplayName}`}</Text>
-                        <Text style={styles.mutedText}>{pc.message}</Text>
-                      </View>
-                      {(pc.souvenirImageUrl || pc.photoBase64 || pc.localPhotoPath) && (
-                        <Image
-                          source={{
-                            uri: pc.souvenirImageUrl
-                              ? pc.souvenirImageUrl
-                              : pc.localPhotoPath
-                                ? `file://${pc.localPhotoPath}`
-                                : `data:image/webp;base64,${pc.photoBase64}`,
-                          }}
-                          style={styles.postcardImage}
-                          resizeMode="cover"
-                        />
-                      )}
-                    </TouchableOpacity>
-                  ))
+                  state.receivedPostcards.map(pc => {
+                    const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
+                    return (
+                      <TouchableOpacity key={pc.id} style={[styles.card, { marginBottom: 10 }]} onPress={() => setViewingCard(pc)}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.playerName}>
+                            {pc.isSouvenir ? '⭐ 5♥ Souvenir' : `✉️ ${pc.fromDisplayName}`}
+                            {isPinned ? ' 📌' : ''}
+                          </Text>
+                          <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs)}</Text>
+                        </View>
+                        <PostcardView postcard={pc} mode="card" isZh={isZh} />
+                      </TouchableOpacity>
+                    );
+                  })
                 )}
               </ScrollView>
             )}
@@ -809,23 +803,97 @@ export default function App() {
               )}
             </TouchableOpacity>
 
-            {/* Instant OTA Update Card */}
+            {/* Unified Versions & Updates Card (Content Patch + App Shell) */}
             <View style={[styles.card, { marginBottom: 10 }]}>
-              <Text style={styles.sectionTitle}>⚡ {isZh ? '即時更新（免重新安裝 APK）' : 'Instant OTA Updates (No APK Reinstall)'}</Text>
-              <Text style={styles.mutedText}>
-                JS v{state.activeJsVersion} · Native Shell v{state.nativeVersionName} (code {state.nativeVersionCode})
-              </Text>
-              <TouchableOpacity
-                style={[styles.primaryBtn, { marginTop: 10 }]}
-                disabled={checkingOta}
-                onPress={handleManualOtaCheck}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {checkingOta
-                    ? (isZh ? '檢查中...' : 'Checking...')
-                    : (isZh ? '⚡ 檢查即時更新' : '⚡ Check Instant Update')}
+              <Text style={styles.sectionTitle}>🔄 {isZh ? '版本與更新' : 'Versions & Updates'}</Text>
+
+              {/* Row 1: Content Patch (fast, no reinstall) */}
+              <View style={styles.versionRow}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.versionLabel}>✨ {isZh ? '遊戲內容 (Content)' : 'Content Patch'}</Text>
+                  <View style={styles.versionPill}>
+                    <Text style={styles.versionPillText}>
+                      v{state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.mutedText}>
+                  {isZh ? '介面、活動與修復 — 免重新安裝，點擊即可秒更新。' : 'UI, events & fixes — updates in seconds without reinstalling.'}
                 </Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { marginTop: 8 }]}
+                  disabled={checkingOta}
+                  onPress={handleManualOtaCheck}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    {checkingOta
+                      ? (isZh ? '檢查遊戲內容中...' : 'Checking Content...')
+                      : (isZh ? '✨ 檢查遊戲內容更新' : '✨ Check Content Update')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Row 2: App Shell (native Android package) */}
+              <View style={[styles.versionRow, { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border }]}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.versionLabel}>📦 {isZh ? '應用程式主體 (App Shell)' : 'App Shell'}</Text>
+                  <View style={[styles.versionPill, { backgroundColor: '#F3EEEA' }]}>
+                    <Text style={[styles.versionPillText, { color: COLORS.espresso }]}>
+                      v{state.nativeVersionName} (#{state.nativeVersionCode})
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.mutedText}>
+                  {isZh ? '底層計步、小工具與系統功能 — 僅偶爾需要更新。' : 'Core Android engine, widgets & sensors — rarely needs updating.'}
+                </Text>
+
+                {state.nativeUpdate ? (
+                  <View style={styles.shellUpdateBox}>
+                    <Text style={styles.playerName}>
+                      🎉 {isZh ? `有新版主體 v${state.nativeUpdate.versionName}` : `New App Shell v${state.nativeUpdate.versionName}`}
+                    </Text>
+                    {!!state.nativeUpdate.releaseNotes && (
+                      <Text style={styles.mutedText}>{state.nativeUpdate.releaseNotes}</Text>
+                    )}
+                    {state.isDownloadingNativeUpdate && (
+                      <View style={styles.progressTrack}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            { width: `${Math.round((state.nativeUpdateProgress ?? 0) * 100)}%`, backgroundColor: COLORS.coral },
+                          ]}
+                        />
+                      </View>
+                    )}
+                    {!!state.nativeUpdateStatus && <Text style={styles.infoText}>{state.nativeUpdateStatus}</Text>}
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { marginTop: 8 }]}
+                      disabled={state.isDownloadingNativeUpdate}
+                      onPress={() => PawPartyBridge.installNativeApkUpdate()}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {state.isDownloadingNativeUpdate
+                          ? `${isZh ? '下載中' : 'Downloading'} ${Math.round((state.nativeUpdateProgress ?? 0) * 100)}%`
+                          : (isZh ? `⬇️ 下載並安裝主體 v${state.nativeUpdate.versionName}` : `⬇️ Install App Shell v${state.nativeUpdate.versionName}`)}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.outlineBtn, { marginTop: 8 }]}
+                    disabled={state.isCheckingNativeUpdate}
+                    onPress={() => PawPartyBridge.checkNativeApkUpdate()}
+                  >
+                    <Text style={styles.outlineBtnText}>
+                      {state.isCheckingNativeUpdate
+                        ? (isZh ? '檢查主體版本中...' : 'Checking App Shell...')
+                        : (isZh ? '📦 檢查主體版本更新' : '📦 Check App Shell Update')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {!!state.infoMessage && <Text style={styles.infoText}>{state.infoMessage}</Text>}
+                {!!state.errorMessage && <Text style={styles.errorText}>{state.errorMessage}</Text>}
+              </View>
             </View>
 
             {/* Profile & Room */}
@@ -864,14 +932,6 @@ export default function App() {
                 }
               >
                 <Text style={styles.primaryBtnText}>{isZh ? '儲存設定' : 'Save Settings'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.outlineBtn, { marginTop: 8 }]}
-                onPress={() => PawPartyBridge.checkNativeApkUpdate()}
-              >
-                <Text style={styles.outlineBtnText}>
-                  {isZh ? `檢查底層 APK 更新 (v${state.nativeVersionName})` : `Check Native APK Update (v${state.nativeVersionName})`}
-                </Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -1076,34 +1136,184 @@ export default function App() {
       <Modal visible={!!viewingCard} transparent animationType="fade" onRequestClose={() => setViewingCard(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            {viewingCard && (
+            {viewingCard && (() => {
+              const isPinned = state.gachaState.showoffPostcardIds.includes(viewingCard.id);
+              const isOwned = state.receivedPostcards.some(p => p.id === viewingCard.id);
+              return (
+                <>
+                  <Text style={styles.sectionTitle}>
+                    {viewingCard.isSouvenir ? '⭐ 5♥ Souvenir' : `✉️ ${viewingCard.fromDisplayName}`}
+                  </Text>
+                  <PostcardView postcard={viewingCard} mode="modal" isZh={isZh} />
+                  <View style={[styles.rowBetween, { width: '100%', marginTop: 10, gap: 8 }]}>
+                    {isOwned && (
+                      <TouchableOpacity
+                        style={[styles.outlineBtn, { flex: 1 }]}
+                        onPress={() => PawPartyBridge.toggleShowoffPostcard(viewingCard.id)}
+                      >
+                        <Text style={styles.outlineBtnText}>
+                          {isPinned ? (isZh ? '📌 取消展示' : '📌 Unpin') : (isZh ? '📌 設為展示' : '📌 Showoff')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { flex: 1 }]}
+                      onPress={() => PawPartyBridge.savePostcardToGallery(viewingCard.id)}
+                    >
+                      <Text style={styles.primaryBtnText}>💾 {isZh ? '存到相簿' : 'Save'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {isOwned && !viewingCard.isSouvenir && (
+                    <TouchableOpacity
+                      style={[styles.outlineBtn, { width: '100%', marginTop: 8, borderColor: '#F3C5C5' }]}
+                      onPress={() => {
+                        PawPartyBridge.deletePostcard(viewingCard.id);
+                        setViewingCard(null);
+                      }}
+                    >
+                      <Text style={[styles.outlineBtnText, { color: '#C0392B' }]}>
+                        🗑️ {isZh ? '刪除明信片' : 'Delete Postcard'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setViewingCard(null)}>
+                    <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
+                  </TouchableOpacity>
+                </>
+              );
+            })()}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Send Photo Postcard Modal (bakes standalone framed image on send) */}
+      <Modal visible={showSendPostcard} transparent animationType="fade" onRequestClose={() => setShowSendPostcard(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>✉️ {isZh ? '製作並寄送明信片' : 'Create & Send Postcard'}</Text>
+            <Text style={styles.mutedText}>
+              {isZh ? '照片會與當期邊框、郵戳和信差寵物合成為一張完整明信片圖片！' : 'Photo is baked with the banner frame, stamp & messenger pet into one standalone picture!'}
+            </Text>
+
+            <Text style={[styles.fieldLabel, { alignSelf: 'flex-start' }]}>{isZh ? '收件人' : 'Recipient'}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', maxHeight: 38 }}>
+              {(roomFriends.length > 0 ? roomFriends : players).map(pl => (
+                <TouchableOpacity
+                  key={pl.userId}
+                  style={[styles.actionPill, { marginRight: 6 }, pcTargetUid === pl.userId && styles.actionPillDone]}
+                  onPress={() => setPcTargetUid(pl.userId)}
+                >
+                  <Text style={styles.actionPillText}>{pl.displayName}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={[styles.fieldLabel, { alignSelf: 'flex-start' }]}>{isZh ? '選擇信差寵物' : 'Messenger Pet'}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', maxHeight: 42 }}>
+              {[
+                ...allUnlockedSkins.filter(s => s.id !== state.profile.avatarId).map(s => ({ id: s.id, label: isZh ? s.nameZh : s.nameEn })),
+                ...state.starterPresets.filter(s => s.id !== state.profile.avatarId),
+              ].slice(0, 12).map(m => (
+                <TouchableOpacity
+                  key={m.id}
+                  style={[styles.actionPill, { marginRight: 6 }, pcMessengerId === m.id && styles.actionPillDone]}
+                  onPress={() => setPcMessengerId(m.id)}
+                >
+                  <Text style={styles.actionPillText}>{m.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.outlineBtn, { width: '100%', marginTop: 10 }]}
+              onPress={async () => {
+                if (state.nativeVersionCode < 70) {
+                  Alert.alert(
+                    isZh ? '需要更新應用程式主體' : 'App Shell Update Required',
+                    isZh
+                      ? '相簿選圖合成明信片需要新版應用程式主體 (v4.4+)。請至「設定 → 檢查主體版本更新」安裝！'
+                      : 'Photo postcard baking requires App Shell v4.4+. Please go to Settings → Check App Shell Update.',
+                  );
+                  return;
+                }
+                const b64 = await PawPartyBridge.pickPostcardPhoto();
+                if (b64) setPcPhotoBase64(b64);
+              }}
+            >
+              <Text style={styles.outlineBtnText}>
+                {pcPhotoBase64 ? (isZh ? '🖼️ 已選照片（點擊更換）' : '🖼️ Photo Selected (Tap to Change)') : (isZh ? '📷 從相簿選擇照片' : '📷 Pick Photo from Album')}
+              </Text>
+            </TouchableOpacity>
+
+            {pcPhotoBase64 && (
+              <Image
+                source={{ uri: `data:image/webp;base64,${pcPhotoBase64}` }}
+                style={{ width: '100%', height: 110, borderRadius: 12, marginTop: 8 }}
+                resizeMode="contain"
+              />
+            )}
+
+            <TextInput
+              style={[styles.input, { width: '100%', marginTop: 8 }]}
+              value={pcMessage}
+              onChangeText={setPcMessage}
+              placeholder={isZh ? '寫一句悄悄話（選填）...' : 'Write a short note (optional)...'}
+              maxLength={100}
+            />
+
+            <TouchableOpacity
+              disabled={!pcPhotoBase64 || !pcTargetUid || state.isSendingPostcard}
+              style={[styles.primaryBtn, { width: '100%', marginTop: 10 }, (!pcPhotoBase64 || !pcTargetUid) && styles.disabledBtn]}
+              onPress={() => {
+                const target = players.find(p => p.userId === pcTargetUid);
+                if (!pcPhotoBase64 || !target) return;
+                PawPartyBridge.sendPostcard({
+                  toUserId: target.userId,
+                  toDisplayName: target.displayName,
+                  messengerSkinId: pcMessengerId || 'shiba',
+                  photoBase64: pcPhotoBase64,
+                  message: pcMessage,
+                });
+                setShowSendPostcard(false);
+              }}
+            >
+              <Text style={styles.primaryBtnText}>
+                {state.isSendingPostcard ? '...' : (isZh ? '✉️ 合成並寄出' : '✉️ Bake & Send')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setShowSendPostcard(false)}>
+              <Text style={styles.outlineBtnText}>{isZh ? '取消' : 'Cancel'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Incoming Postcard Delivery Modal */}
+      <Modal visible={!!state.deliveringPostcard} transparent animationType="fade" onRequestClose={() => {}}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {state.deliveringPostcard && (
               <>
                 <Text style={styles.sectionTitle}>
-                  {viewingCard.isSouvenir ? '⭐ 5♥ Souvenir' : `✉️ ${viewingCard.fromDisplayName}`}
+                  📬 {state.deliveringPostcard.isSouvenir
+                    ? (isZh ? '5♥ 專屬紀念明信片送達！' : '5♥ Souvenir Postcard Arrived!')
+                    : (isZh ? `收到來自 ${state.deliveringPostcard.fromDisplayName} 的明信片！` : `Postcard from ${state.deliveringPostcard.fromDisplayName}!`)}
                 </Text>
-                {(viewingCard.souvenirImageUrl || viewingCard.photoBase64 || viewingCard.localPhotoPath) && (
-                  <Image
-                    source={{
-                      uri: viewingCard.souvenirImageUrl
-                        ? viewingCard.souvenirImageUrl
-                        : viewingCard.localPhotoPath
-                          ? `file://${viewingCard.localPhotoPath}`
-                          : `data:image/webp;base64,${viewingCard.photoBase64}`,
-                    }}
-                    style={[styles.postcardImage, { width: '100%', height: 180 }]}
-                    resizeMode="cover"
-                  />
-                )}
-                {!!viewingCard.message && <Text style={[styles.postBody, { marginTop: 8 }]}>{viewingCard.message}</Text>}
+                <PostcardView postcard={state.deliveringPostcard} mode="modal" isZh={isZh} />
                 <TouchableOpacity
-                  style={[styles.primaryBtn, { width: '100%', marginTop: 10 }]}
-                  onPress={() => PawPartyBridge.savePostcardToGallery(viewingCard.id)}
+                  style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]}
+                  onPress={() => PawPartyBridge.acceptDeliveringPostcard()}
                 >
-                  <Text style={styles.primaryBtnText}>💾 {isZh ? '儲存到相簿' : 'Save to Gallery'}</Text>
+                  <Text style={styles.primaryBtnText}>💖 {isZh ? '收下明信片' : 'Accept Postcard'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setViewingCard(null)}>
-                  <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
-                </TouchableOpacity>
+                {!state.deliveringPostcard.isSouvenir && (
+                  <TouchableOpacity
+                    style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]}
+                    onPress={() => PawPartyBridge.declineDeliveringPostcard()}
+                  >
+                    <Text style={styles.outlineBtnText}>{isZh ? '婉拒退回' : 'Decline'}</Text>
+                  </TouchableOpacity>
+                )}
               </>
             )}
           </View>
@@ -1224,6 +1434,9 @@ const styles = StyleSheet.create({
   petTile: { width: '23.3%', backgroundColor: '#FAF6F2', borderRadius: 14, padding: 6, alignItems: 'center', borderWidth: 1, borderColor: '#EBE2D9' },
   miniShowoff: { width: 48, height: 32, borderRadius: 6, backgroundColor: '#FAF4EE', alignItems: 'center', justifyContent: 'center' },
   fieldLabel: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 10, marginBottom: 4 },
+  versionRow: { marginTop: 10 },
+  versionLabel: { fontSize: 13, fontWeight: '800', color: COLORS.espresso },
+  shellUpdateBox: { marginTop: 8, backgroundColor: '#FFF7F2', borderRadius: 14, padding: 10, borderWidth: 1, borderColor: COLORS.coral },
   petTileActive: { borderColor: COLORS.coral, borderWidth: 2, backgroundColor: COLORS.peach },
   tileLabel: { fontSize: 10, fontWeight: '700', color: COLORS.espresso, textAlign: 'center', marginTop: 2 },
   heartText: { fontSize: 10, fontWeight: '700', color: COLORS.coral, marginTop: 2 },

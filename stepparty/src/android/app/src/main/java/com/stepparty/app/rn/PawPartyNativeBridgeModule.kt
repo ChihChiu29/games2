@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * React Native NativeModule ("PawPartyNative") bridging JS UI <-> native Kotlin
@@ -235,7 +236,9 @@ class PawPartyNativeBridgeModule(
             val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
             val allCards = vm.uiState.value.receivedPostcards +
                 vm.uiState.value.sentPostcards +
-                vm.uiState.value.bulletinPosts.mapNotNull { it.attachedPostcard }
+                vm.uiState.value.bulletinPosts.mapNotNull { it.attachedPostcard } +
+                vm.uiState.value.roomCurrent?.players?.flatMap { it.showoffPostcards }.orEmpty() +
+                listOfNotNull(vm.uiState.value.deliveringPostcard)
             val pc = allCards.firstOrNull { it.id == postcardId } ?: return@launch
             vm.savePostcardToGallery(pc)
         }
@@ -336,5 +339,42 @@ class PawPartyNativeBridgeModule(
     @ReactMethod
     fun checkNativeApkUpdate() {
         scope.launch { PawPartyBridgeHolder.getViewModel()?.checkForUpdates(userInitiated = true) }
+    }
+
+    @ReactMethod
+    fun installNativeApkUpdate() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.downloadAndInstallUpdate() }
+    }
+
+    @ReactMethod
+    fun pickPostcardPhoto(promise: Promise) {
+        scope.launch {
+            val settled = AtomicBoolean(false)
+            val resolveOnce: (String?) -> Unit = { value ->
+                if (settled.compareAndSet(false, true)) {
+                    promise.resolve(value)
+                }
+            }
+            val picker = PawPartyBridgeHolder.onPickPostcardPhoto
+            if (picker == null) {
+                resolveOnce(null)
+                return@launch
+            }
+            picker(resolveOnce)
+        }
+    }
+
+    @ReactMethod
+    fun sendPostcard(payloadJson: String) {
+        scope.launch {
+            val obj = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return@launch
+            PawPartyBridgeHolder.getViewModel()?.sendPostcard(
+                toUserId = obj.optString("toUserId", ""),
+                toDisplayName = obj.optString("toDisplayName", ""),
+                messengerSkinId = obj.optString("messengerSkinId", "shiba"),
+                photoBase64 = obj.optString("photoBase64", ""),
+                message = obj.optString("message", ""),
+            )
+        }
     }
 }

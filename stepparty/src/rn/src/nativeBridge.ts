@@ -78,4 +78,16 @@ export const PawPartyBridge = {
     roomId: string;
   }) => Native?.updateProfile(JSON.stringify(payload)),
   checkNativeApkUpdate: () => Native?.checkNativeApkUpdate(),
+  installNativeApkUpdate: () => Native?.installNativeApkUpdate(),
+  pickPostcardPhoto: async (): Promise<string | null> => {
+    if (!Native?.pickPostcardPhoto) return null;
+    return Native.pickPostcardPhoto();
+  },
+  sendPostcard: (payload: {
+    toUserId: string;
+    toDisplayName: string;
+    messengerSkinId: string;
+    photoBase64: string;
+    message: string;
+  }) => Native?.sendPostcard(JSON.stringify(payload)),
 };

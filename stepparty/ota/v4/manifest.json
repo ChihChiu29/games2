@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.2",
+  "bundleVersion": "4.4",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "8c49fdac131faa1ad319efa1a557651c2dfe5086dcc6a1669eca1f7521200b67",
-  "changelogEn": "Moments postcard previews, Pet Care snack feeding, Starter Pets & Settings guide!",
-  "changelogZh": "朋友圈明信片預覽、寵物餵食點心、基本角色與玩法說明！"
+  "sha256": "580277e73fa23551b125dbc9752ec0e3cc311aabd8fc8e1f73a5ec62db502e3e",
+  "changelogEn": "Clear Content vs App Shell updates, standalone baked photo postcards, and framed Party Showoff cards!",
+  "changelogZh": "區分遊戲內容與應用程式主體更新、照片明信片合成為獨立完整圖片、派對展示明信片邊框修復！"
 }

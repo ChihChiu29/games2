@@ -33,6 +33,9 @@ object PawPartyBridgeHolder {
     var onRestartActivity: (() -> Unit)? = null
 
     @Volatile
+    var onPickPostcardPhoto: (((String?) -> Unit) -> Unit)? = null
+
+    @Volatile
     var onStateChangedListener: ((String) -> Unit)? = null
 
     fun attachViewModel(vm: StepPartyViewModel) {
@@ -67,6 +70,20 @@ object PawPartyBridgeHolder {
         root.put("nativeVersionCode", BuildConfig.VERSION_CODE)
         root.put("activeJsVersion", OtaBundleManager.getActiveBundleVersion(context))
         root.put("isUsingOta", OtaBundleManager.isUsingOtaBundle(context))
+        root.put("isCheckingNativeUpdate", state.isCheckingUpdate)
+        root.put("isDownloadingNativeUpdate", state.isDownloadingUpdate)
+        root.put("nativeUpdateProgress", state.updateDownloadProgress.toDouble())
+        root.put("nativeUpdateStatus", state.updateStatusMessage ?: JSONObject.NULL)
+        val bu = state.bannerUpdate
+        if (bu != null) {
+            root.put("nativeUpdate", JSONObject().apply {
+                put("versionName", bu.versionName)
+                put("versionCode", bu.versionCode)
+                put("releaseNotes", bu.localizedChangelog(state.language))
+            })
+        } else {
+            root.put("nativeUpdate", JSONObject.NULL)
+        }
 
         // Profile
         val p = state.profile
@@ -327,6 +344,7 @@ object PawPartyBridgeHolder {
         put("localPhotoPath", pc.localPhotoPath ?: JSONObject.NULL)
         put("message", pc.message)
         put("isSouvenir", pc.isSouvenir)
+        put("isBaked", pc.isBaked)
         put("read", pc.read)
         put("createdAtMs", pc.createdAtMs)
     }

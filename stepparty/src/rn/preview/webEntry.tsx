@@ -29,7 +29,7 @@ const emit = () => {
   removeListeners: () => {},
   markBootHealthy: () => {},
   getStateJson: async () => JSON.stringify(mockState),
-  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '4.1', changelogEn: '', changelogZh: '', message: 'Up to date (v4.1)' }),
+  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '4.4', changelogEn: '', changelogZh: '', message: 'Up to date (v4.4)' }),
   reloadApp: () => {},
   toggleLanguage: () => {
     mockState = { ...mockState, language: mockState.language === 'zh' ? 'en' : 'zh' };
@@ -81,6 +81,9 @@ const emit = () => {
   completeOnboarding: () => {},
   updateProfile: () => {},
   checkNativeApkUpdate: () => {},
+  installNativeApkUpdate: () => {},
+  pickPostcardPhoto: async () => null,
+  sendPostcard: () => {},
 };
 
 // Patch NativeEventEmitter to hook into our mock emitter (react-native-web exports a minimal stub)

@@ -19,6 +19,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,7 +33,11 @@ object PostcardExporter {
 
     suspend fun saveToGallery(context: Context, postcard: Postcard): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            val bmp = renderPostcardBitmap(context, postcard)
+            val bmp = if (postcard.isBaked) {
+                loadBackgroundBitmap(postcard) ?: renderPostcardBitmap(context, postcard)
+            } else {
+                renderPostcardBitmap(context, postcard)
+            }
             val safeId = postcard.id.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(40)
             try {
                 writePngToMediaStore(context, bmp, "pawparty_${safeId}.png")
@@ -40,6 +45,34 @@ object PostcardExporter {
                 if (!bmp.isRecycled) bmp.recycle()
             }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Bakes a user-created photo postcard (banner frame + rounded border + 3:2 photo +
+     * postage stamp + messenger pet sprite + sender/message footer) into a single
+     * standalone WebP image (Base64 NO_WRAP) so the sent postcard is a self-contained picture.
+     */
+    suspend fun bakeStandalonePostcardWebp(context: Context, postcard: Postcard): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val fullBmp = renderPostcardBitmap(context, postcard)
+            val targetW = 720
+            val targetH = 555
+            val scaled = Bitmap.createScaledBitmap(fullBmp, targetW, targetH, true)
+            if (scaled !== fullBmp && !fullBmp.isRecycled) fullBmp.recycle()
+            try {
+                val out = ByteArrayOutputStream()
+                val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
+                scaled.compress(fmt, 82, out)
+                Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            } finally {
+                if (!scaled.isRecycled) scaled.recycle()
+            }
+        }.getOrNull()
     }
 
     private fun renderPostcardBitmap(context: Context, postcard: Postcard): Bitmap {

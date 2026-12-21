@@ -26,6 +26,7 @@ export interface PostcardData {
   localPhotoPath: string | null;
   message: string;
   isSouvenir: boolean;
+  isBaked?: boolean;
   read: boolean;
   createdAtMs: number;
 }
@@ -161,6 +162,15 @@ export interface PawPartyState {
   nativeVersionCode: number;
   activeJsVersion: string;
   isUsingOta: boolean;
+  isCheckingNativeUpdate?: boolean;
+  isDownloadingNativeUpdate?: boolean;
+  nativeUpdateProgress?: number;
+  nativeUpdateStatus?: string | null;
+  nativeUpdate?: {
+    versionName: string;
+    versionCode: number;
+    releaseNotes: string;
+  } | null;
   profile: LocalProfile;
   roomCurrent: RoomCurrent | null;
   gachaSeason: GachaSeason;

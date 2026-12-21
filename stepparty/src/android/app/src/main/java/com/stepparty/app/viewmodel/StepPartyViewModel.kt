@@ -874,7 +874,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 val skinMeta = ui.gachaSeason.skins.firstOrNull { it.id == messengerSkinId }
                     ?: ui.gachaState.unlockedSkinsMeta[messengerSkinId]
                     ?: BundledSkins.byId(messengerSkinId)
-                val postcard = Postcard(
+                val rawPostcard = Postcard(
                     id = "pc_${System.currentTimeMillis()}_${(1000..9999).random()}",
                     fromUserId = profile.userId,
                     fromDisplayName = profile.displayName.ifBlank { "Friend" },
@@ -889,10 +889,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     photoBase64 = photoBase64,
                     message = message.trim().take(100),
                     isSouvenir = false,
+                    isBaked = false,
                     read = false,
                     rejected = false,
                     createdAtMs = System.currentTimeMillis(),
                 )
+                val bakedWebp = PostcardExporter.bakeStandalonePostcardWebp(getApplication(), rawPostcard)
+                val postcard = if (!bakedWebp.isNullOrBlank()) {
+                    rawPostcard.copy(photoBase64 = bakedWebp, isBaked = true)
+                } else {
+                    rawPostcard
+                }
                 repo.sendRoomPostcard(profile.roomId, postcard)
                 postcard
             }.onSuccess { sent ->

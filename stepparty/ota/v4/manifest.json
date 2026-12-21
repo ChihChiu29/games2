@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.11",
-  "minNativeVersionCode": 68,
+  "bundleVersion": "1.11",
+  "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "3c88f4562641c78992897c2fe7048dda26c12cfc5de1b2a360250125b6c623a6",
-  "changelogEn": "Fixed Check App Shell Update on APK v4.1 so it directly finds & downloads APK v4.9!",
-  "changelogZh": "修復 APK v4.1 上檢查主體更新誤報已最新的問題，可直接下載新版 APK v4.9！"
+  "sha256": "3b50a69cf9298521f9fd32cc80cb38144589056e6cbcec4e6645751cc8a62217",
+  "changelogEn": "Separate Content Patch (v1.11) vs App Shell (v4.10) versioning!",
+  "changelogZh": "區分遊戲內容版本 (v1.11) 與應用程式主體版本 (v4.10)！"
 }

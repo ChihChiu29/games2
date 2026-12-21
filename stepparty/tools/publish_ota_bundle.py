@@ -63,9 +63,11 @@ def push_firestore_ota_signal(
 
 
 def main() -> int:
+    content_ver_file = ROOT / "CONTENT_VERSION"
+    default_ver = (content_ver_file.read_text().strip() if content_ver_file.is_file() else (ROOT / "VERSION").read_text().strip())
     parser = argparse.ArgumentParser(description="Build & publish PawParty v4 OTA JS bundle")
-    parser.add_argument("--version", default=(ROOT / "VERSION").read_text().strip(), help="JS bundle version (e.g. 4.1)")
-    parser.add_argument("--min-native-code", type=int, default=68, help="Minimum Android versionCode required")
+    parser.add_argument("--version", default=default_ver, help="Content Patch OTA version (e.g. 1.11)")
+    parser.add_argument("--min-native-code", type=int, default=74, help="Minimum Android App Shell versionCode required")
     parser.add_argument("--latest-native-code", type=int, default=0, help="Optional latest App Shell versionCode to signal")
     parser.add_argument("--latest-native-name", default="", help="Optional latest App Shell versionName to signal")
     parser.add_argument("--en", default="", help="English changelog")

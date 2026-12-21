@@ -96,9 +96,9 @@ object OtaBundleManager {
             !savedPath.isNullOrBlank() &&
             File(savedPath).exists()
         ) {
-            prefs.getString(KEY_ACTIVE_VERSION, BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME
+            prefs.getString(KEY_ACTIVE_VERSION, BuildConfig.CONTENT_VERSION) ?: BuildConfig.CONTENT_VERSION
         } else {
-            BuildConfig.VERSION_NAME
+            BuildConfig.CONTENT_VERSION
         }
     }
 

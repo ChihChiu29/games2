@@ -442,7 +442,7 @@ export default function App() {
                 <Text style={styles.brandTitle}>{isZh ? '爪步派對' : 'PawParty'}</Text>
                 <View style={styles.versionPill}>
                   <Text style={styles.versionPillText}>
-                    v{state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
+                    v{state.nativeVersionName} · {state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
                   </Text>
                 </View>
               </View>

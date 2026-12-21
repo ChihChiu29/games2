@@ -40,6 +40,12 @@ export default function App() {
   const [historySub, setHistorySub] = useState<number>(0); // 0=Weekly Ranks, 1=My Daily Steps
   const [otaBanner, setOtaBanner] = useState<OtaCheckResult | null>(null);
   const [checkingOta, setCheckingOta] = useState(false);
+  const [checkingShell, setCheckingShell] = useState(false);
+  const checkingShellRef = React.useRef(false);
+  const shellCheckSawBusy = React.useRef(false);
+  const shellCheckTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestStateRef = React.useRef<PawPartyState | null>(null);
+  latestStateRef.current = state;
 
   // Modals
   const [inspectPet, setInspectPet] = useState<GachaSkin | null>(null);
@@ -119,6 +125,86 @@ export default function App() {
   }, [tab]);
 
   const isZh = state?.language === 'zh';
+
+  // Cleanup pending App Shell check timer on unmount
+  useEffect(() => {
+    return () => {
+      if (shellCheckTimer.current) {
+        clearTimeout(shellCheckTimer.current);
+        shellCheckTimer.current = null;
+      }
+    };
+  }, []);
+
+  // Show a clear popup Alert when manual App Shell update check finishes
+  useEffect(() => {
+    if (!checkingShell || !state) return;
+    if (state.isCheckingNativeUpdate) {
+      shellCheckSawBusy.current = true;
+      return;
+    }
+    if (shellCheckSawBusy.current) {
+      shellCheckSawBusy.current = false;
+      checkingShellRef.current = false;
+      setCheckingShell(false);
+      if (shellCheckTimer.current) {
+        clearTimeout(shellCheckTimer.current);
+        shellCheckTimer.current = null;
+      }
+      if (state.nativeUpdate) {
+        Alert.alert(
+          isZh ? `📦 有新版主體 v${state.nativeUpdate.versionName}` : `📦 New App Shell v${state.nativeUpdate.versionName}`,
+          state.nativeUpdate.releaseNotes ||
+            (isZh ? '可直接在下方點擊「下載並安裝主體」進行更新。' : 'Tap "Install App Shell" below to download and install.'),
+        );
+      } else if (state.errorMessage) {
+        Alert.alert(isZh ? '檢查主體版本失敗' : 'App Shell Check Failed', state.errorMessage);
+      } else {
+        Alert.alert(
+          isZh ? '應用程式主體檢查' : 'App Shell Check',
+          isZh
+            ? `應用程式主體已是最新版本 (v${state.nativeVersionName})！`
+            : `App Shell is already up to date (v${state.nativeVersionName})!`,
+        );
+      }
+    }
+  }, [checkingShell, state?.isCheckingNativeUpdate, state?.nativeUpdate, state?.infoMessage, state?.errorMessage, state?.nativeVersionName, isZh]);
+
+  const handleManualShellCheck = () => {
+    if (checkingShellRef.current || state?.isCheckingNativeUpdate) return;
+    checkingShellRef.current = true;
+    setCheckingShell(true);
+    shellCheckSawBusy.current = false;
+    PawPartyBridge.clearMessages();
+    PawPartyBridge.checkNativeApkUpdate();
+    if (shellCheckTimer.current) clearTimeout(shellCheckTimer.current);
+    // Fallback timeout for older v4.1 shells that don't emit isCheckingNativeUpdate
+    shellCheckTimer.current = setTimeout(() => {
+      shellCheckTimer.current = null;
+      if (!checkingShellRef.current) return;
+      checkingShellRef.current = false;
+      shellCheckSawBusy.current = false;
+      setCheckingShell(false);
+      const cur = latestStateRef.current;
+      const curZh = cur?.language === 'zh';
+      if (cur?.nativeUpdate) {
+        Alert.alert(
+          curZh ? `📦 有新版主體 v${cur.nativeUpdate.versionName}` : `📦 New App Shell v${cur.nativeUpdate.versionName}`,
+          cur.nativeUpdate.releaseNotes ||
+            (curZh ? '可直接在下方點擊「下載並安裝主體」進行更新。' : 'Tap "Install App Shell" below to download and install.'),
+        );
+      } else if (cur?.errorMessage) {
+        Alert.alert(curZh ? '檢查主體版本失敗' : 'App Shell Check Failed', cur.errorMessage);
+      } else {
+        Alert.alert(
+          curZh ? '應用程式主體檢查' : 'App Shell Check',
+          curZh
+            ? `應用程式主體已是最新版本 (v${cur?.nativeVersionName ?? ''})！`
+            : `App Shell is already up to date (v${cur?.nativeVersionName ?? ''})!`,
+        );
+      }
+    }, 5000);
+  };
 
   const formatRelativeTime = (createdAtMs: number) => {
     const diffMs = Math.max(0, Date.now() - createdAtMs);
@@ -767,20 +853,63 @@ export default function App() {
                 ? (state.roomHistory?.weeks ?? []).map(w => (
                     <View key={w.weekStart} style={[styles.card, { marginBottom: 10 }]}>
                       <Text style={styles.sectionTitle}>📅 {w.weekStart} ~ {w.weekEnd}</Text>
-                      {w.rankings.map(r => (
-                        <View key={r.userId} style={[styles.rowBetween, { marginTop: 6 }]}>
-                          <Text style={styles.playerName}>#{r.rank} {r.displayName}</Text>
-                          <Text style={styles.scoreText}>{fmtNum(r.weeklySteps)}</Text>
-                        </View>
-                      ))}
+                      {(w.rankings ?? []).map(r => {
+                        const live = players.find(p => p.userId === r.userId);
+                        const medal = r.rank === 1 ? '👑' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `#${r.rank}`;
+                        return (
+                          <View key={r.userId} style={[styles.rowBetween, { marginTop: 8 }]}>
+                            <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                              <View style={[styles.rankBadge, { minWidth: 34, alignItems: 'center' }]}>
+                                <Text style={styles.rankText}>{medal}</Text>
+                              </View>
+                              <PetSprite
+                                avatarType={live ? live.avatarType : (r.avatarType || 'preset')}
+                                avatarId={live ? live.avatarId : (r.avatarId || 'shiba')}
+                                avatarBase64={live ? live.avatarBase64 : null}
+                                frame1Url={live ? live.avatarFrame1Url : r.avatarFrame1Url}
+                                frame2Url={live ? live.avatarFrame2Url : null}
+                                size={32}
+                                animate={false}
+                              />
+                              <Text style={[styles.playerName, { marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
+                                {r.displayName}
+                              </Text>
+                            </View>
+                            <Text style={styles.scoreText}>👣 {fmtNum(r.weeklySteps)}</Text>
+                          </View>
+                        );
+                      })}
                     </View>
                   ))
-                : (state.dailyHistory?.days ?? []).slice(-30).reverse().map(d => (
-                    <View key={d.date} style={[styles.card, styles.rowBetween, { marginBottom: 6, paddingVertical: 10 }]}>
-                      <Text style={styles.playerName}>{d.date}</Text>
-                      <Text style={styles.scoreText}>👣 {fmtNum(d.steps)}</Text>
-                    </View>
-                  ))}
+                : (
+                    <>
+                      <View style={[styles.card, styles.rowBetween, { marginBottom: 10 }]}>
+                        <View style={[styles.rowCenter, { flex: 1 }]}>
+                          <PetSprite
+                            avatarType={state.profile.avatarType}
+                            avatarId={state.profile.avatarId}
+                            avatarBase64={state.profile.avatarBase64}
+                            frame1Url={state.profile.avatarFrame1Url}
+                            frame2Url={state.profile.avatarFrame2Url}
+                            size={38}
+                            animate
+                          />
+                          <View style={{ marginLeft: 10, flex: 1 }}>
+                            <Text style={styles.sectionTitle} numberOfLines={1}>{state.profile.displayName}</Text>
+                            <Text style={styles.rawStepsText}>
+                              {isZh ? '最近 30 天每日步數紀錄' : 'Last 30 days daily steps'}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      {(state.dailyHistory?.days ?? []).slice(-30).reverse().map(d => (
+                        <View key={d.date} style={[styles.card, styles.rowBetween, { marginBottom: 6, paddingVertical: 10 }]}>
+                          <Text style={styles.playerName}>{d.steps >= 10_000 ? '🔥' : '🐾'} {d.date}</Text>
+                          <Text style={styles.scoreText}>👣 {fmtNum(d.steps)}</Text>
+                        </View>
+                      ))}
+                    </>
+                  )}
             </ScrollView>
           </View>
         )}
@@ -881,11 +1010,11 @@ export default function App() {
                 ) : (
                   <TouchableOpacity
                     style={[styles.outlineBtn, { marginTop: 8 }]}
-                    disabled={state.isCheckingNativeUpdate}
-                    onPress={() => PawPartyBridge.checkNativeApkUpdate()}
+                    disabled={checkingShell || state.isCheckingNativeUpdate}
+                    onPress={handleManualShellCheck}
                   >
                     <Text style={styles.outlineBtnText}>
-                      {state.isCheckingNativeUpdate
+                      {checkingShell || state.isCheckingNativeUpdate
                         ? (isZh ? '檢查主體版本中...' : 'Checking App Shell...')
                         : (isZh ? '📦 檢查主體版本更新' : '📦 Check App Shell Update')}
                     </Text>

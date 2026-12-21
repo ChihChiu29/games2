@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Image,
   Modal,
   SafeAreaView,
@@ -101,14 +102,28 @@ export default function App() {
       setState(next);
     });
 
-    // Silent background OTA check on launch!
-    PawPartyBridge.checkOtaUpdate()
-      .then(res => {
-        if (res.updated) setOtaBanner(res);
-      })
-      .catch(() => {});
+    // Silent background OTA check on launch & on foreground resume (throttled to every 15 min)
+    let lastOtaCheckMs = Date.now();
+    const runSilentOtaCheck = () => {
+      PawPartyBridge.checkOtaUpdate()
+        .then(res => {
+          if (res.updated) setOtaBanner(res);
+        })
+        .catch(() => {});
+    };
+    runSilentOtaCheck();
 
-    return unsub;
+    const appStateSub = AppState?.addEventListener?.('change', nextState => {
+      if (nextState === 'active' && Date.now() - lastOtaCheckMs >= 15 * 60_000) {
+        lastOtaCheckMs = Date.now();
+        runSilentOtaCheck();
+      }
+    });
+
+    return () => {
+      unsub();
+      appStateSub?.remove?.();
+    };
   }, []);
 
   // Sync profile form when switching to Settings tab

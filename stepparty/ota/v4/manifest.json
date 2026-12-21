@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.6",
+  "bundleVersion": "4.7",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "e2d16e8db8cbae0767ec818027520ec1203ddcf571adc8ac5a08f34dfd038bf1",
-  "changelogEn": "Added popup feedback for App Shell update checks & pet icons in Record/History tab!",
-  "changelogZh": "主體更新檢查新增彈窗回饋、紀錄頁新增角色頭像與獎牌！"
+  "sha256": "e0b493e41d66b77372f7f0bb483c5bdfd47eb98a528841df96b5c622f97a33e7",
+  "changelogEn": "Fixed Android 15 status bar & navigation bar overlap + automatic 15-min foreground Content Patch checks!",
+  "changelogZh": "修復 Android 狀態列與導覽列重疊問題，並支援切回前景自動檢查遊戲內容更新！"
 }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 70
-        versionName = "4.4"
+        versionCode = 71
+        versionName = "4.7"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

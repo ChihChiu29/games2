@@ -42,11 +42,13 @@ export default function App() {
 
   // Modals
   const [inspectPet, setInspectPet] = useState<GachaSkin | null>(null);
+  const [pokeToast, setPokeToast] = useState<string | null>(null);
   const [giftFoodId, setGiftFoodId] = useState<string | null>(null);
   const [showPostComposer, setShowPostComposer] = useState(false);
   const [postText, setPostText] = useState('');
   const [postAttachCardId, setPostAttachCardId] = useState<string | null>(null);
   const [viewingCard, setViewingCard] = useState<PostcardData | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
 
   // Profile / Setup local form state
   const [editName, setEditName] = useState('');
@@ -111,6 +113,24 @@ export default function App() {
   }, [tab]);
 
   const isZh = state?.language === 'zh';
+
+  const formatRelativeTime = (createdAtMs: number) => {
+    const diffMs = Math.max(0, Date.now() - createdAtMs);
+    const mins = Math.floor(diffMs / 60_000);
+    const hours = Math.floor(diffMs / 3_600_000);
+    const days = Math.floor(diffMs / 86_400_000);
+    if (mins < 1) return isZh ? '剛剛' : 'Just now';
+    if (mins < 60) return isZh ? `${mins} 分鐘前` : `${mins}m ago`;
+    if (hours < 24) return isZh ? `${hours} 小時前` : `${hours}h ago`;
+    return isZh ? `${days} 天前` : `${days}d ago`;
+  };
+
+  const postcardImageUri = (pc: PostcardData): string | null => {
+    if (pc.souvenirImageUrl) return pc.souvenirImageUrl;
+    if (pc.localPhotoPath) return `file://${pc.localPhotoPath}`;
+    if (pc.photoBase64) return `data:image/webp;base64,${pc.photoBase64}`;
+    return null;
+  };
 
   const handleManualOtaCheck = async () => {
     if (checkingOta) return;
@@ -404,6 +424,25 @@ export default function App() {
                       <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: pl.rank === 1 ? COLORS.coral : COLORS.mint }]} />
                     </View>
                   </View>
+
+                  {/* Showoff Postcard Mini Thumbnails */}
+                  {pl.showoffPostcards && pl.showoffPostcards.length > 0 && (
+                    <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
+                      <Text style={{ fontSize: 12 }}>📌</Text>
+                      {pl.showoffPostcards.slice(0, 3).map(pc => {
+                        const uri = postcardImageUri(pc);
+                        return (
+                          <TouchableOpacity key={pc.id} onPress={() => setViewingCard(pc)}>
+                            {uri ? (
+                              <Image source={{ uri }} style={styles.miniShowoff} resizeMode="cover" />
+                            ) : (
+                              <View style={styles.miniShowoff}><Text style={{ fontSize: 10 }}>✉️</Text></View>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -530,6 +569,9 @@ export default function App() {
               <Text style={styles.sectionTitle}>
                 🎒 {isZh ? '點心袋' : 'Snacks Bag'} ({Object.values(state.gachaState.foodInventory).reduce((a, b) => a + b, 0)})
               </Text>
+              <Text style={styles.mutedText}>
+                {isZh ? '點擊點心可送給好友，或點擊寵物餵食！' : 'Tap a snack to gift a friend, or tap any pet to feed!'}
+              </Text>
               <View style={styles.grid4}>
                 {state.foodCatalog
                   .filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0)
@@ -540,6 +582,41 @@ export default function App() {
                       <Text style={styles.heartText}>×{state.gachaState.foodInventory[f.id]}</Text>
                     </TouchableOpacity>
                   ))}
+              </View>
+            </View>
+
+            {/* Starter / Basic Pets (Always Unlocked) */}
+            <View style={[styles.card, { marginTop: 10 }]}>
+              <Text style={styles.sectionTitle}>🐾 {isZh ? '基本角色（永久解鎖）' : 'Starter Pets (Always Unlocked)'}</Text>
+              <View style={styles.grid4}>
+                {state.starterPresets.map(pr => {
+                  const equipped = state.profile.avatarType === 'preset' && state.profile.avatarId === pr.id;
+                  const h = state.gachaState.petHearts[pr.id]?.hearts ?? 3.0;
+                  return (
+                    <TouchableOpacity
+                      key={pr.id}
+                      style={[styles.petTile, equipped && styles.petTileActive]}
+                      onPress={() =>
+                        setInspectPet({
+                          id: pr.id,
+                          nameEn: pr.label,
+                          nameZh: pr.label,
+                          rarity: 'common',
+                          stars: '',
+                          frame1Url: null,
+                          frame2Url: null,
+                          souvenirPostcardUrl: null,
+                          seasonId: 'starter',
+                          hasBundledDrawable: true,
+                        })
+                      }
+                    >
+                      <PetSprite avatarType="preset" avatarId={pr.id} size={44} animate={equipped} />
+                      <Text style={styles.tileLabel} numberOfLines={1}>{pr.label}</Text>
+                      <Text style={styles.heartText}>♥{h.toFixed(1)}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           </ScrollView>
@@ -593,7 +670,10 @@ export default function App() {
                             size={34}
                             animate={false}
                           />
-                          <Text style={[styles.playerName, { marginLeft: 8 }]}>{post.authorDisplayName}</Text>
+                          <View style={{ marginLeft: 8 }}>
+                            <Text style={styles.playerName}>{post.authorDisplayName}</Text>
+                            <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs)}</Text>
+                          </View>
                         </View>
                         {isSelf && (
                           <TouchableOpacity onPress={() => PawPartyBridge.deleteBulletinPost(post.id)}>
@@ -603,13 +683,20 @@ export default function App() {
                       </View>
                       {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
                       {post.attachedPostcard && (
-                        <TouchableOpacity
-                          style={styles.cardThumb}
-                          onPress={() => setViewingCard(post.attachedPostcard)}
-                        >
-                          <Text style={styles.mutedText}>
-                            🖼️ {post.attachedPostcard.message || (isZh ? '點擊查看明信片' : 'Tap to view postcard')}
-                          </Text>
+                        <TouchableOpacity onPress={() => setViewingCard(post.attachedPostcard)}>
+                          {postcardImageUri(post.attachedPostcard) ? (
+                            <Image
+                              source={{ uri: postcardImageUri(post.attachedPostcard)! }}
+                              style={styles.postcardImage}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <View style={styles.cardThumb}>
+                              <Text style={styles.mutedText}>
+                                🖼️ {post.attachedPostcard.message || (isZh ? '點擊查看明信片' : 'Tap to view postcard')}
+                              </Text>
+                            </View>
+                          )}
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity
@@ -707,6 +794,21 @@ export default function App() {
         {/* TAB 4: SETTINGS */}
         {tab === 4 && (
           <ScrollView contentContainerStyle={styles.pad}>
+            {/* Collapsible About Guide */}
+            <TouchableOpacity style={[styles.card, { marginBottom: 10 }]} onPress={() => setShowGuide(v => !v)}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.sectionTitle}>📖 {isZh ? '玩法說明與關於' : 'How PawParty Works'}</Text>
+                <Text style={styles.mutedText}>{showGuide ? '▲' : '▼'}</Text>
+              </View>
+              {showGuide && (
+                <Text style={styles.postBody}>
+                  {isZh
+                    ? '• 每週競賽：每週日 00:00 台灣時間結算，第一名（2 人以上）獲得 +1 抽。\n• 房間共同目標：全房累積達標，每人獲得 +1 抽與 2 份稀有/史詩點心。\n• 寵物愛心 (0–5♥)：戳一戳、餵點心或一起走路增加愛心，最高 +20% 步數加成。\n• 朋友圈與明信片：分享動態與明信片，養到 5♥ 可獲得專屬風景紀念明信片。'
+                    : '• Weekly Race: Resets Sun 00:00 TW; #1 (2+ walkers) earns +1 Gacha pull.\n• Weekly Co-op Goal: Hit the room target together for +1 pull & 2 Rare/Epic snacks.\n• Pet Hearts (0–5♥): Poke, feed snacks, or walk together for up to +20% Party boost.\n• Moments & Postcards: Post updates/cards, and raise any pet to 5♥ for its souvenir card.'}
+                </Text>
+              )}
+            </TouchableOpacity>
+
             {/* Instant OTA Update Card */}
             <View style={[styles.card, { marginBottom: 10 }]}>
               <Text style={styles.sectionTitle}>⚡ {isZh ? '即時更新（免重新安裝 APK）' : 'Instant OTA Updates (No APK Reinstall)'}</Text>
@@ -729,14 +831,17 @@ export default function App() {
             {/* Profile & Room */}
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>{isZh ? '基本設定與房間' : 'Profile & Room'}</Text>
-              <TextInput style={[styles.input, { marginTop: 8 }]} value={editName} onChangeText={setEditName} placeholder="Display Name" />
+              <Text style={styles.fieldLabel}>{isZh ? '暱稱' : 'Display Name'}</Text>
+              <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Display Name" />
+              <Text style={styles.fieldLabel}>{isZh ? '房間代碼' : 'Room ID'}</Text>
               <TextInput
-                style={[styles.input, { marginTop: 8 }]}
+                style={styles.input}
                 value={editRoom}
                 onChangeText={t => setEditRoom(t.toUpperCase())}
                 placeholder="Room ID"
                 autoCapitalize="characters"
               />
+              <Text style={styles.fieldLabel}>{isZh ? '我的 5 句跑步對話' : 'My 5 Running Messages'}</Text>
               {editMsgs.map((m, idx) => (
                 <TextInput
                   key={idx}
@@ -746,6 +851,8 @@ export default function App() {
                   placeholder={`${isZh ? '跑步對話' : 'Message'} ${idx + 1}`}
                 />
               ))}
+              {!!state.infoMessage && <Text style={styles.infoText}>{state.infoMessage}</Text>}
+              {!!state.errorMessage && <Text style={styles.errorText}>{state.errorMessage}</Text>}
               <TouchableOpacity
                 style={[styles.primaryBtn, { marginTop: 12 }]}
                 onPress={() =>
@@ -802,49 +909,92 @@ export default function App() {
         })}
       </View>
 
-      {/* Pet Care Modal (Poke / Feed / Equip) */}
+      {/* Pet Care Modal (Poke / Feed Snacks / Equip) */}
       <Modal visible={!!inspectPet} transparent animationType="fade" onRequestClose={() => setInspectPet(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            {inspectPet && (
-              <>
-                <Text style={styles.roomTitle}>
-                  {isZh ? inspectPet.nameZh : inspectPet.nameEn} {inspectPet.stars}
-                </Text>
-                <TouchableOpacity style={{ marginVertical: 12 }} onPress={() => PawPartyBridge.pokePet(inspectPet.id)}>
-                  <PetSprite
-                    avatarType="preset"
-                    avatarId={inspectPet.id}
-                    frame1Url={inspectPet.frame1Url}
-                    frame2Url={inspectPet.frame2Url}
-                    size={110}
-                    animate
-                  />
-                </TouchableOpacity>
-                <Text style={styles.heartText}>
-                  ♥ {(state.gachaState.petHearts[inspectPet.id]?.hearts ?? 0).toFixed(2)} / 5.00 ·{' '}
-                  {isZh ? '點擊寵物戳戳互動！' : 'Tap pet to poke!'}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]}
-                  onPress={() => {
-                    PawPartyBridge.equipAvatar({
-                      avatarType: 'preset',
-                      avatarId: inspectPet.id,
-                      avatarFrame1Url: inspectPet.frame1Url,
-                      avatarFrame2Url: inspectPet.frame2Url,
-                      displayLabel: isZh ? inspectPet.nameZh : inspectPet.nameEn,
-                    });
-                    setInspectPet(null);
-                  }}
-                >
-                  <Text style={styles.primaryBtnText}>{isZh ? '換上這隻寵物' : 'Equip Pet'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setInspectPet(null)}>
-                  <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
-                </TouchableOpacity>
-              </>
-            )}
+            {inspectPet && (() => {
+              const ph = state.gachaState.petHearts[inspectPet.id];
+              const hearts = ph?.hearts ?? 0;
+              const boost = ph?.boostPercent ?? 0;
+              const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
+              return (
+                <>
+                  <Text style={styles.roomTitle}>
+                    {isZh ? inspectPet.nameZh : inspectPet.nameEn} {inspectPet.stars}
+                  </Text>
+                  <Text style={styles.mutedText}>
+                    {isZh ? '派對加成' : 'Party Boost'}: {boost > 0 ? `+${boost}%` : `${boost}%`}
+                  </Text>
+                  <TouchableOpacity
+                    style={{ marginVertical: 10, alignItems: 'center' }}
+                    onPress={() => {
+                      PawPartyBridge.pokePet(inspectPet.id);
+                      setPokeToast(isZh ? '💖 貼貼！好開心～' : '💖 Yay! So happy~');
+                      setTimeout(() => setPokeToast(null), 900);
+                    }}
+                  >
+                    <PetSprite
+                      avatarType="preset"
+                      avatarId={inspectPet.id}
+                      frame1Url={inspectPet.frame1Url}
+                      frame2Url={inspectPet.frame2Url}
+                      size={104}
+                      animate
+                    />
+                    {!!pokeToast && <Text style={styles.infoText}>{pokeToast}</Text>}
+                  </TouchableOpacity>
+                  <Text style={styles.heartText}>
+                    ♥ {hearts.toFixed(2)} / 5.00 · {isZh ? '點擊寵物戳戳互動！' : 'Tap pet to poke!'}
+                  </Text>
+
+                  {/* Feed Snacks Row */}
+                  {ownedSnacks.length > 0 && hearts < 5.0 && (
+                    <View style={{ width: '100%', marginTop: 10 }}>
+                      <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
+                        🍓 {isZh ? '餵食點心' : 'Feed Snacks'}
+                      </Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
+                        {ownedSnacks.map(f => (
+                          <TouchableOpacity
+                            key={f.id}
+                            style={[styles.actionPill, { marginRight: 6 }]}
+                            onPress={() => {
+                              PawPartyBridge.feedPet(inspectPet.id, f.id);
+                              setPokeToast(`${f.emoji} +${f.heartGain}♥ 💖`);
+                              setTimeout(() => setPokeToast(null), 900);
+                            }}
+                          >
+                            <Text style={styles.actionPillText}>
+                              {f.emoji} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]}
+                    onPress={() => {
+                      PawPartyBridge.equipAvatar({
+                        avatarType: 'preset',
+                        avatarId: inspectPet.id,
+                        avatarFrame1Url: inspectPet.frame1Url,
+                        avatarFrame2Url: inspectPet.frame2Url,
+                        displayLabel: isZh ? inspectPet.nameZh : inspectPet.nameEn,
+                      });
+                      setInspectPet(null);
+                    }}
+                  >
+                    <Text style={styles.primaryBtnText}>{isZh ? '換上這隻寵物' : 'Equip Pet'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setInspectPet(null)}>
+                    <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
+                  </TouchableOpacity>
+                </>
+              );
+            })()}
           </View>
         </View>
       </Modal>
@@ -1071,7 +1221,9 @@ const styles = StyleSheet.create({
   kickPillText: { fontSize: 11, fontWeight: '700', color: COLORS.muted },
   trackArea: { marginTop: 8 },
   grid4: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 6 },
-  petTile: { width: '23%', backgroundColor: '#FAF6F2', borderRadius: 14, padding: 6, alignItems: 'center', borderWidth: 1, borderColor: '#EBE2D9' },
+  petTile: { width: '23.3%', backgroundColor: '#FAF6F2', borderRadius: 14, padding: 6, alignItems: 'center', borderWidth: 1, borderColor: '#EBE2D9' },
+  miniShowoff: { width: 48, height: 32, borderRadius: 6, backgroundColor: '#FAF4EE', alignItems: 'center', justifyContent: 'center' },
+  fieldLabel: { fontSize: 11, fontWeight: '700', color: COLORS.muted, marginTop: 10, marginBottom: 4 },
   petTileActive: { borderColor: COLORS.coral, borderWidth: 2, backgroundColor: COLORS.peach },
   tileLabel: { fontSize: 10, fontWeight: '700', color: COLORS.espresso, textAlign: 'center', marginTop: 2 },
   heartText: { fontSize: 10, fontWeight: '700', color: COLORS.coral, marginTop: 2 },

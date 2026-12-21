@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.1",
+  "bundleVersion": "4.2",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "083b289cb5aa63130f1bfe4b75d0e4b44a6d4a173b09032d0af71d0e3d5d6c60",
-  "changelogEn": "PawParty v4.1 React Native + Instant OTA Shell!",
-  "changelogZh": "PawParty v4.1 全新即時更新架構上線！"
+  "sha256": "8c49fdac131faa1ad319efa1a557651c2dfe5086dcc6a1669eca1f7521200b67",
+  "changelogEn": "Moments postcard previews, Pet Care snack feeding, Starter Pets & Settings guide!",
+  "changelogZh": "朋友圈明信片預覽、寵物餵食點心、基本角色與玩法說明！"
 }

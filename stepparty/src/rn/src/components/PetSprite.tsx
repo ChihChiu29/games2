@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -48,7 +48,8 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
     uri = frame1Url;
   } else {
     const safeId = (avatarId || 'shiba').replace(/[^a-zA-Z0-9_]/g, '');
-    uri = `ic_char_${safeId}_${frame}`;
+    const resName = `ic_char_${safeId}_${frame}`;
+    uri = Platform.OS === 'web' ? `/drawables/${resName}.png` : resName;
   }
 
   return (

@@ -6,6 +6,8 @@ const emitter = Native ? new NativeEventEmitter(Native) : null;
 
 const OTA_MANIFEST_URL =
   'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/manifest.json';
+const GITHUB_RELEASES_API =
+  'https://api.github.com/repos/ChihChiu29/games2/releases?per_page=10';
 
 function isNewerSemver(remote: string, current: string): boolean {
   const r = remote.trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
@@ -17,6 +19,53 @@ function isNewerSemver(remote: string, current: string): boolean {
     if (rv !== cv) return rv > cv;
   }
   return false;
+}
+
+export interface FallbackApkRelease {
+  versionName: string;
+  downloadUrl: string;
+  releaseNotes: string;
+}
+
+export async function fetchLatestGithubApkRelease(
+  currentVersionName: string,
+): Promise<{ hasUpdate: boolean; latest: FallbackApkRelease | null; error?: string }> {
+  try {
+    const resp = await fetch(GITHUB_RELEASES_API, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!resp.ok) return { hasUpdate: false, latest: null, error: `GitHub HTTP ${resp.status}` };
+    const arr = await resp.json();
+    if (!Array.isArray(arr)) return { hasUpdate: false, latest: null };
+    let best: FallbackApkRelease | null = null;
+    for (const rel of arr) {
+      if (rel?.draft || rel?.prerelease) continue;
+      const tag = String(rel?.tag_name || '');
+      const assets = Array.isArray(rel?.assets) ? rel.assets : [];
+      const apk = assets.find((a: any) => {
+        const n = String(a?.name || '').toLowerCase();
+        return n.endsWith('.apk') && (n.includes('stepparty') || tag.toLowerCase().startsWith('stepparty'));
+      });
+      if (!apk?.browser_download_url) continue;
+      const m = (tag + ' ' + String(apk.name || '')).match(/v?(\d+(?:\.\d+)+)/i);
+      if (!m) continue;
+      const ver = m[1];
+      const cand: FallbackApkRelease = {
+        versionName: ver,
+        downloadUrl: String(apk.browser_download_url),
+        releaseNotes: String(rel?.body || '').trim(),
+      };
+      if (!best || isNewerSemver(cand.versionName, best.versionName)) {
+        best = cand;
+      }
+    }
+    if (best && isNewerSemver(best.versionName, currentVersionName)) {
+      return { hasUpdate: true, latest: best };
+    }
+    return { hasUpdate: false, latest: best };
+  } catch (e: any) {
+    return { hasUpdate: false, latest: null, error: String(e?.message || e) };
+  }
 }
 
 export const PawPartyBridge = {

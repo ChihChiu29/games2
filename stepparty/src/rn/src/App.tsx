@@ -4,6 +4,7 @@ import {
   Alert,
   AppState,
   Image,
+  Linking,
   Modal,
   SafeAreaView,
   ScrollView,
@@ -15,7 +16,7 @@ import {
 } from 'react-native';
 import { PetSprite } from './components/PetSprite';
 import { PostcardView } from './components/PostcardView';
-import { PawPartyBridge } from './nativeBridge';
+import { fetchLatestGithubApkRelease, PawPartyBridge, type FallbackApkRelease } from './nativeBridge';
 import type { GachaSkin, OtaCheckResult, PawPartyState, PostcardData } from './types';
 
 const COLORS = {
@@ -39,6 +40,7 @@ export default function App() {
   const [socialSub, setSocialSub] = useState<number>(0); // 0=Moments, 1=Postcards
   const [historySub, setHistorySub] = useState<number>(0); // 0=Weekly Ranks, 1=My Daily Steps
   const [otaBanner, setOtaBanner] = useState<OtaCheckResult | null>(null);
+  const [fallbackApkUpdate, setFallbackApkUpdate] = useState<FallbackApkRelease | null>(null);
   const [checkingOta, setCheckingOta] = useState(false);
   const [applyingOta, setApplyingOta] = useState(false);
   const [checkingShell, setCheckingShell] = useState(false);
@@ -191,15 +193,51 @@ export default function App() {
     }
   }, [checkingShell, state?.isCheckingNativeUpdate, state?.nativeUpdate, state?.infoMessage, state?.errorMessage, state?.nativeVersionName, isZh]);
 
-  const handleManualShellCheck = () => {
+  const handleManualShellCheck = async () => {
     if (checkingShellRef.current || state?.isCheckingNativeUpdate) return;
+    // Older App Shells (< #70, e.g. v4.1) did not expose nativeUpdate/installNativeApkUpdate over the RN bridge,
+    // so check GitHub Releases directly in JS and let the user download the new APK in one tap!
+    if (state && state.nativeVersionCode < 70) {
+      checkingShellRef.current = true;
+      setCheckingShell(true);
+      try {
+        const res = await fetchLatestGithubApkRelease(state.nativeVersionName);
+        if (res.error) {
+          Alert.alert(isZh ? '檢查主體版本失敗' : 'App Shell Check Failed', res.error);
+        } else if (res.hasUpdate && res.latest) {
+          setFallbackApkUpdate(res.latest);
+          const url = res.latest.downloadUrl;
+          Alert.alert(
+            isZh ? `📦 有新版主體 v${res.latest.versionName}` : `📦 New App Shell v${res.latest.versionName}`,
+            res.latest.releaseNotes ||
+              (isZh ? '點擊「下載 APK」透過瀏覽器下載並安裝新版主體！' : 'Tap "Download APK" to download and install the new App Shell!'),
+            [
+              { text: isZh ? '稍後' : 'Later', style: 'cancel' },
+              { text: isZh ? '下載 APK' : 'Download APK', onPress: () => Linking.openURL(url) },
+            ],
+          );
+        } else {
+          setFallbackApkUpdate(null);
+          Alert.alert(
+            isZh ? '應用程式主體檢查' : 'App Shell Check',
+            isZh
+              ? `應用程式主體已是最新版本 (v${state.nativeVersionName})！`
+              : `App Shell is already up to date (v${state.nativeVersionName})!`,
+          );
+        }
+      } finally {
+        checkingShellRef.current = false;
+        setCheckingShell(false);
+      }
+      return;
+    }
+
     checkingShellRef.current = true;
     setCheckingShell(true);
     shellCheckSawBusy.current = false;
     PawPartyBridge.clearMessages();
     PawPartyBridge.checkNativeApkUpdate();
     if (shellCheckTimer.current) clearTimeout(shellCheckTimer.current);
-    // Fallback timeout for older v4.1 shells that don't emit isCheckingNativeUpdate
     shellCheckTimer.current = setTimeout(() => {
       shellCheckTimer.current = null;
       if (!checkingShellRef.current) return;
@@ -224,7 +262,7 @@ export default function App() {
             : `App Shell is already up to date (v${cur?.nativeVersionName ?? ''})!`,
         );
       }
-    }, 5000);
+    }, 8000);
   };
 
   const formatRelativeTime = (createdAtMs: number) => {
@@ -1062,6 +1100,23 @@ export default function App() {
                         {state.isDownloadingNativeUpdate
                           ? `${isZh ? '下載中' : 'Downloading'} ${Math.round((state.nativeUpdateProgress ?? 0) * 100)}%`
                           : (isZh ? `⬇️ 下載並安裝主體 v${state.nativeUpdate.versionName}` : `⬇️ Install App Shell v${state.nativeUpdate.versionName}`)}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : fallbackApkUpdate ? (
+                  <View style={styles.shellUpdateBox}>
+                    <Text style={styles.playerName}>
+                      🎉 {isZh ? `有新版主體 v${fallbackApkUpdate.versionName}` : `New App Shell v${fallbackApkUpdate.versionName}`}
+                    </Text>
+                    {!!fallbackApkUpdate.releaseNotes && (
+                      <Text style={styles.mutedText}>{fallbackApkUpdate.releaseNotes}</Text>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { marginTop: 8 }]}
+                      onPress={() => Linking.openURL(fallbackApkUpdate.downloadUrl)}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {isZh ? `⬇️ 下載主體 APK v${fallbackApkUpdate.versionName}` : `⬇️ Download APK v${fallbackApkUpdate.versionName}`}
                       </Text>
                     </TouchableOpacity>
                   </View>

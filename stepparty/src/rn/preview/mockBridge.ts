@@ -18,7 +18,7 @@ export function createMockState(): PawPartyState {
     kickedFromRoomId: null,
     nativeVersionName: '4.9',
     nativeVersionCode: 73,
-    activeJsVersion: '4.10',
+    activeJsVersion: '4.11',
     isUsingOta: true,
     availableOtaUpdate: null,
     isCheckingNativeUpdate: false,

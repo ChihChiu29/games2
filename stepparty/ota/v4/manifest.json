@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.10",
+  "bundleVersion": "4.11",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "c7b55879fd86df860a27fa6fdf593bbfbc2b2d5b621910efd2af19c3d381d910",
-  "changelogEn": "Fixed pet running speed to a steady synchronized pace + reliable update banner on all shells!",
-  "changelogZh": "所有寵物統一固定跑步節奏，並修復所有主體版本的更新通知橫幅！"
+  "sha256": "3c88f4562641c78992897c2fe7048dda26c12cfc5de1b2a360250125b6c623a6",
+  "changelogEn": "Fixed Check App Shell Update on APK v4.1 so it directly finds & downloads APK v4.9!",
+  "changelogZh": "修復 APK v4.1 上檢查主體更新誤報已最新的問題，可直接下載新版 APK v4.9！"
 }

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.7",
+  "bundleVersion": "4.8",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "e0b493e41d66b77372f7f0bb483c5bdfd47eb98a528841df96b5c622f97a33e7",
-  "changelogEn": "Fixed Android 15 status bar & navigation bar overlap + automatic 15-min foreground Content Patch checks!",
-  "changelogZh": "修復 Android 狀態列與導覽列重疊問題，並支援切回前景自動檢查遊戲內容更新！"
+  "sha256": "ce651afaa28ae074163c0510eb531775958c7cfbed967dfa19c0d27efa4041e9",
+  "changelogEn": "Real-time Firebase update banner (click-to-update only — never auto-updates)!",
+  "changelogZh": "即時 Firebase 更新通知橫幅（點擊才更新，絕不自動更新）！"
 }

@@ -42,6 +42,8 @@ import com.stepparty.app.steps.StepSyncWorker
 import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.ui.theme.stringsFor
 import com.stepparty.app.widget.PawPartyWidgetProvider
+import com.stepparty.app.ota.OtaBundleManager
+import com.stepparty.app.ota.OtaCheckResult
 import com.stepparty.app.widget.PawPartyWidgetSnapshot
 import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.Job
@@ -91,6 +93,7 @@ data class StepPartyUiState(
     val kickedFromRoomId: String? = null,
     val isDrawingGacha: Boolean = false,
     val bannerUpdate: AppUpdateInfo? = null,
+    val availableOtaUpdate: OtaCheckResult? = null,
     val bannerDismissed: Boolean = false,
     val showUpdateDialog: Boolean = false,
     val isCheckingUpdate: Boolean = false,
@@ -119,6 +122,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var bulletinObserveJob: Job? = null
     private var kickVotesObserveJob: Job? = null
     private var kickNoticeObserveJob: Job? = null
+    private var otaSignalObserveJob: Job? = null
     private var observedRoomId: String? = null
     private val likingPostIds = mutableSetOf<String>()
     private val kickVotingTargetIds = mutableSetOf<String>()
@@ -131,6 +135,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var pendingPokeResync = false
 
     init {
+        startObservingOtaSignal()
         viewModelScope.launch {
             prefs.profileFlow.collect { profile ->
                 val wasInit = _uiState.value.initialized
@@ -192,6 +197,45 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun currentStrings() = stringsFor(_uiState.value.language)
+
+    private fun startObservingOtaSignal() {
+        if (!repo.isConfigured() || otaSignalObserveJob != null) return
+        otaSignalObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeOtaSignal()
+                        .catch { /* keep existing state on transient listener error */ }
+                        .collect { sig ->
+                            if (sig == null) {
+                                _uiState.update { it.copy(availableOtaUpdate = null) }
+                                return@collect
+                            }
+                            val activeVer = OtaBundleManager.getActiveBundleVersion(getApplication())
+                            val hasNewerOta = BuildConfig.VERSION_CODE >= sig.minNativeVersionCode &&
+                                OtaBundleManager.isNewerVersion(sig.bundleVersion, activeVer)
+                            val otaBanner = if (hasNewerOta) {
+                                OtaCheckResult(
+                                    updated = true,
+                                    version = sig.bundleVersion,
+                                    changelogEn = sig.changelogEn,
+                                    changelogZh = sig.changelogZh,
+                                    message = "Content Patch v${sig.bundleVersion} available",
+                                )
+                            } else {
+                                null
+                            }
+                            _uiState.update { it.copy(availableOtaUpdate = otaBanner) }
+
+                            // Also notify if a newer App Shell APK is pushed (still never auto-downloads!)
+                            if (sig.latestNativeVersionCode > BuildConfig.VERSION_CODE &&
+                                _uiState.value.bannerUpdate?.versionCode != sig.latestNativeVersionCode
+                            ) {
+                                checkForUpdates(userInitiated = false)
+                            }
+                        }
+                }
+        }
+    }
 
     private fun startObservingRoom(roomId: String) {
         roomObserveJob?.cancel()

@@ -75,6 +75,26 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun checkOtaAvailable(promise: Promise) {
+        scope.launch {
+            runCatching {
+                OtaBundleManager.checkAvailableUpdate(reactCtx)
+            }.onSuccess { res ->
+                val obj = JSONObject().apply {
+                    put("updated", res.updated)
+                    put("version", res.version)
+                    put("changelogEn", res.changelogEn)
+                    put("changelogZh", res.changelogZh)
+                    put("message", res.message)
+                }
+                promise.resolve(obj.toString())
+            }.onFailure { err ->
+                promise.reject("OTA_ERROR", err.message, err)
+            }
+        }
+    }
+
+    @ReactMethod
     fun checkOtaUpdate(promise: Promise) {
         scope.launch {
             runCatching {

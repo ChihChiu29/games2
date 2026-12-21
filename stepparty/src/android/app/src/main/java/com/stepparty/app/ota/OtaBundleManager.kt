@@ -122,6 +122,53 @@ object OtaBundleManager {
             .apply()
     }
 
+    /**
+     * Checks `manifest.json` ONLY — never downloads or stages the JS bundle.
+     * Used to show a "new update available" banner without auto-updating.
+     */
+    suspend fun checkAvailableUpdate(
+        context: Context,
+        manifestUrl: String = DEFAULT_MANIFEST_URL,
+    ): OtaCheckResult = withContext(Dispatchers.IO) {
+        val currentVersion = getActiveBundleVersion(context)
+        val manifestText = httpGetText(manifestUrl)
+            ?: return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Could not fetch OTA manifest",
+            )
+        val manifest = parseManifestJson(manifestText)
+            ?: return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Invalid OTA manifest",
+            )
+
+        if (BuildConfig.VERSION_CODE < manifest.minNativeVersionCode) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Newer App Shell required (minVersionCode=${manifest.minNativeVersionCode})",
+            )
+        }
+
+        if (!isNewerVersion(manifest.bundleVersion, currentVersion)) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Up to date (v$currentVersion)",
+            )
+        }
+
+        OtaCheckResult(
+            updated = true,
+            version = manifest.bundleVersion,
+            changelogEn = manifest.changelogEn,
+            changelogZh = manifest.changelogZh,
+            message = "Content Patch v${manifest.bundleVersion} available",
+        )
+    }
+
     suspend fun checkAndDownloadUpdate(
         context: Context,
         manifestUrl: String = DEFAULT_MANIFEST_URL,

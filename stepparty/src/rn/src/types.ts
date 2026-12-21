@@ -171,6 +171,7 @@ export interface PawPartyState {
     versionCode: number;
     releaseNotes: string;
   } | null;
+  availableOtaUpdate?: OtaCheckResult | null;
   profile: LocalProfile;
   roomCurrent: RoomCurrent | null;
   gachaSeason: GachaSeason;

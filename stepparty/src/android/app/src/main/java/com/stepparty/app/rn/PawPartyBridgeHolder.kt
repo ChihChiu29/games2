@@ -84,6 +84,18 @@ object PawPartyBridgeHolder {
         } else {
             root.put("nativeUpdate", JSONObject.NULL)
         }
+        val ota = state.availableOtaUpdate
+        if (ota != null && ota.updated) {
+            root.put("availableOtaUpdate", JSONObject().apply {
+                put("updated", true)
+                put("version", ota.version)
+                put("changelogEn", ota.changelogEn)
+                put("changelogZh", ota.changelogZh)
+                put("message", ota.message)
+            })
+        } else {
+            root.put("availableOtaUpdate", JSONObject.NULL)
+        }
 
         // Profile
         val p = state.profile

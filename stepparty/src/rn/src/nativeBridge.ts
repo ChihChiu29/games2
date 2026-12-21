@@ -23,6 +23,11 @@ export const PawPartyBridge = {
     });
     return () => sub.remove();
   },
+  checkOtaAvailable: async (): Promise<OtaCheckResult | null> => {
+    if (!Native?.checkOtaAvailable) return null;
+    const raw: string = await Native.checkOtaAvailable();
+    return JSON.parse(raw) as OtaCheckResult;
+  },
   checkOtaUpdate: async (): Promise<OtaCheckResult> => {
     const raw: string = await Native.checkOtaUpdate();
     return JSON.parse(raw) as OtaCheckResult;

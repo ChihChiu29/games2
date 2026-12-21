@@ -41,6 +41,7 @@ export default function App() {
   const [historySub, setHistorySub] = useState<number>(0); // 0=Weekly Ranks, 1=My Daily Steps
   const [otaBanner, setOtaBanner] = useState<OtaCheckResult | null>(null);
   const [checkingOta, setCheckingOta] = useState(false);
+  const [applyingOta, setApplyingOta] = useState(false);
   const [checkingShell, setCheckingShell] = useState(false);
   const checkingShellRef = React.useRef(false);
   const shellCheckSawBusy = React.useRef(false);
@@ -102,12 +103,12 @@ export default function App() {
       setState(next);
     });
 
-    // Silent background OTA check on launch & on foreground resume (throttled to every 15 min)
+    // Check-only OTA availability on launch & on foreground resume (NEVER auto-downloads or auto-updates!)
     let lastOtaCheckMs = Date.now();
     const runSilentOtaCheck = () => {
-      PawPartyBridge.checkOtaUpdate()
+      PawPartyBridge.checkOtaAvailable()
         .then(res => {
-          if (res.updated) setOtaBanner(res);
+          if (res?.updated) setOtaBanner(res);
         })
         .catch(() => {});
     };
@@ -232,23 +233,46 @@ export default function App() {
     return isZh ? `${days} 天前` : `${days}d ago`;
   };
 
-  const handleManualOtaCheck = async () => {
-    if (checkingOta) return;
-    setCheckingOta(true);
+  const handleApplyOtaNow = async () => {
+    if (applyingOta) return;
+    setApplyingOta(true);
     try {
       const res = await PawPartyBridge.checkOtaUpdate();
       if (res.updated) {
+        PawPartyBridge.reloadApp();
+      } else {
+        setOtaBanner(null);
+        Alert.alert(
+          isZh ? '遊戲內容更新' : 'Content Patch',
+          res.message || (isZh ? `目前已是最新版本 (v${res.version})` : `Up to date (v${res.version})`),
+        );
+      }
+    } catch (e: any) {
+      Alert.alert(isZh ? '更新失敗' : 'Update Failed', String(e?.message || e));
+    } finally {
+      setApplyingOta(false);
+    }
+  };
+
+  const handleManualOtaCheck = async () => {
+    if (checkingOta || applyingOta) return;
+    setCheckingOta(true);
+    try {
+      // Check-only first (never auto-downloads without user confirmation)
+      const res = (await PawPartyBridge.checkOtaAvailable()) ?? (await PawPartyBridge.checkOtaUpdate());
+      if (res.updated) {
         setOtaBanner(res);
         Alert.alert(
-          isZh ? `✨ 遊戲內容更新 v${res.version} 已就緒` : `✨ Content Patch v${res.version} Ready`,
+          isZh ? `✨ 發現遊戲內容更新 v${res.version}` : `✨ Content Patch v${res.version} Available`,
           (isZh ? res.changelogZh : res.changelogEn) ||
-            (isZh ? '無需重新安裝主體程式，點擊立即套用！' : 'No app reinstall needed — tap Apply Now!'),
+            (isZh ? '無需重新安裝主體程式，是否立即下載並套用？' : 'No app reinstall needed — download and apply now?'),
           [
             { text: isZh ? '稍後' : 'Later', style: 'cancel' },
-            { text: isZh ? '立即套用' : 'Apply Now', onPress: () => PawPartyBridge.reloadApp() },
+            { text: isZh ? '立即更新' : 'Update Now', onPress: () => handleApplyOtaNow() },
           ],
         );
       } else {
+        setOtaBanner(null);
         Alert.alert(
           isZh ? '遊戲內容版本檢查' : 'Content Patch Check',
           isZh ? `遊戲內容已是最新版本 (v${res.version})` : `Content Patch is up to date (v${res.version})`,
@@ -336,15 +360,30 @@ export default function App() {
 
   const exclusiveSkins = allUnlockedSkins.filter(s => s.seasonId.toLowerCase() === 'exclusive');
 
+  const activeOtaBanner = state.availableOtaUpdate?.updated
+    ? state.availableOtaUpdate
+    : otaBanner?.updated
+      ? otaBanner
+      : null;
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
 
-      {/* Content Patch Ready Banner */}
-      {otaBanner?.updated && (
-        <TouchableOpacity style={styles.otaBanner} onPress={() => PawPartyBridge.reloadApp()}>
+      {/* Real-time Click-to-Update Content Patch Banner (never auto-updates!) */}
+      {activeOtaBanner && (
+        <TouchableOpacity style={styles.otaBanner} disabled={applyingOta} onPress={handleApplyOtaNow}>
           <Text style={styles.otaBannerText}>
-            ✨ {isZh ? `遊戲內容 v${otaBanner.version} 已就緒 — 點擊立即套用！` : `Content Patch v${otaBanner.version} ready — tap to apply!`}
+            {applyingOta
+              ? (isZh ? `⏳ 正在下載並套用遊戲內容 v${activeOtaBanner.version}...` : `⏳ Downloading Content Patch v${activeOtaBanner.version}...`)
+              : (isZh ? `✨ 有新版遊戲內容 v${activeOtaBanner.version} — 點擊立即更新！` : `✨ Content Patch v${activeOtaBanner.version} available — tap to update!`)}
+          </Text>
+        </TouchableOpacity>
+      )}
+      {!activeOtaBanner && state.nativeUpdate && tab !== 4 && (
+        <TouchableOpacity style={[styles.otaBanner, { backgroundColor: COLORS.espresso }]} onPress={() => setTab(4)}>
+          <Text style={styles.otaBannerText}>
+            📦 {isZh ? `有新版應用程式主體 v${state.nativeUpdate.versionName} — 點擊前往設定更新` : `App Shell v${state.nativeUpdate.versionName} available — tap to update in Settings`}
           </Text>
         </TouchableOpacity>
       )}

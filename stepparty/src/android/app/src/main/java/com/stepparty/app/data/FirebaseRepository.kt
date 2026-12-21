@@ -1504,6 +1504,52 @@ class FirebaseRepository(private val context: Context) {
         )
     }
 
+    data class OtaSignal(
+        val bundleVersion: String,
+        val minNativeVersionCode: Int = 1,
+        val changelogEn: String = "",
+        val changelogZh: String = "",
+        val latestNativeVersionCode: Int = 0,
+        val latestNativeVersionName: String = "",
+    )
+
+    /** Real-time Firestore listener on `appConfig/ota` to notify open apps within ~1-2s of a new release. */
+    fun observeOtaSignal(): Flow<OtaSignal?> = callbackFlow {
+        val db = runCatching { requireDb() }.getOrNull() ?: run {
+            trySend(null)
+            close()
+            return@callbackFlow
+        }
+        val reg = db.collection("appConfig")
+            .document("ota")
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    // Transient network/rules error: keep stream alive without crashing
+                    return@addSnapshotListener
+                }
+                if (snap == null || !snap.exists()) {
+                    trySend(null)
+                    return@addSnapshotListener
+                }
+                val ver = snap.getString("bundleVersion")?.trim().orEmpty()
+                if (ver.isBlank()) {
+                    trySend(null)
+                    return@addSnapshotListener
+                }
+                trySend(
+                    OtaSignal(
+                        bundleVersion = ver,
+                        minNativeVersionCode = (snap.getLong("minNativeVersionCode") ?: 1L).toInt(),
+                        changelogEn = snap.getString("changelogEn").orEmpty(),
+                        changelogZh = snap.getString("changelogZh").orEmpty(),
+                        latestNativeVersionCode = (snap.getLong("latestNativeVersionCode") ?: 0L).toInt(),
+                        latestNativeVersionName = snap.getString("latestNativeVersionName").orEmpty(),
+                    ),
+                )
+            }
+        awaitClose { reg.remove() }
+    }
+
     private fun parseMember(doc: DocumentSnapshot): RoomRankingUtils.RawRoomMember? {
         val uid = doc.id
         val name = doc.getString("displayName") ?: return null

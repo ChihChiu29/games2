@@ -22,6 +22,8 @@ import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
 import com.stepparty.app.data.InstallLaunchResult
+import com.stepparty.app.data.KickVoteEngine
+import com.stepparty.app.data.KickVoteSummary
 import com.stepparty.app.data.LocalPostcardStore
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.PetCareEngine
@@ -85,6 +87,8 @@ data class StepPartyUiState(
     val isSendingPostcard: Boolean = false,
     val bulletinPosts: List<BulletinPost> = emptyList(),
     val isPostingBulletin: Boolean = false,
+    val kickVotesByTarget: Map<String, KickVoteSummary> = emptyMap(),
+    val kickedFromRoomId: String? = null,
     val isDrawingGacha: Boolean = false,
     val bannerUpdate: AppUpdateInfo? = null,
     val bannerDismissed: Boolean = false,
@@ -113,8 +117,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var roomObserveJob: Job? = null
     private var bulletinObserveJob: Job? = null
+    private var kickVotesObserveJob: Job? = null
+    private var kickNoticeObserveJob: Job? = null
     private var observedRoomId: String? = null
     private val likingPostIds = mutableSetOf<String>()
+    private val kickVotingTargetIds = mutableSetOf<String>()
     private val gachaMutex = Mutex()
     private val stepSyncMutex = Mutex()
     private var gachaLoaded = false
@@ -189,6 +196,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private fun startObservingRoom(roomId: String) {
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
+        kickVotesObserveJob?.cancel()
+        kickNoticeObserveJob?.cancel()
         observedRoomId = roomId
         if (!repo.isConfigured()) return
         roomObserveJob = viewModelScope.launch {
@@ -215,6 +224,28 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         .catch { /* keep existing feed on transient listener error */ }
                         .collect { posts ->
                             _uiState.update { it.copy(bulletinPosts = posts) }
+                        }
+                }
+        }
+        kickVotesObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeKickVotes(roomId)
+                        .catch { /* keep existing votes on transient listener error */ }
+                        .collect { votes ->
+                            _uiState.update { it.copy(kickVotesByTarget = votes) }
+                        }
+                }
+        }
+        kickNoticeObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeMyKickNotice(roomId)
+                        .catch { /* ignore transient listener error */ }
+                        .collect { kickedAtMs ->
+                            if (kickedAtMs != null && _uiState.value.profile.roomId.equals(roomId, ignoreCase = true)) {
+                                handleKickedFromRoom(roomId)
+                            }
                         }
                 }
         }
@@ -326,6 +357,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             if (!profile.setupComplete || profile.roomId.isBlank()) return@launch
             _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
             runCatching {
+                if (repo.isConfigured() && repo.hasPendingKickNotice(profile.roomId)) {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    handleKickedFromRoom(profile.roomId)
+                    return@launch
+                }
                 val status = stepManager.getStatus()
                 _uiState.update { it.copy(stepSourceStatus = status) }
 
@@ -336,6 +372,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
                 stepSyncMutex.withLock {
+                    // Re-check room membership in case observeMyKickNotice removed us concurrently
+                    if (!_uiState.value.profile.roomId.equals(profile.roomId, ignoreCase = true)) {
+                        _uiState.update { it.copy(isSyncing = false) }
+                        return@launch
+                    }
                     repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
                         gachaMutex.withLock {
                             val uiNow = _uiState.value
@@ -1637,6 +1678,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         sentPostcards = if (roomChanged) emptyList() else it.sentPostcards,
                         deliveringPostcard = if (roomChanged) null else it.deliveringPostcard,
                         bulletinPosts = if (roomChanged) emptyList() else it.bulletinPosts,
+                        kickVotesByTarget = if (roomChanged) emptyMap() else it.kickVotesByTarget,
                         infoMessage = currentStrings().settingsSavedInfo,
                     )
                 }
@@ -1797,9 +1839,78 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun voteToKickPlayer(targetUserId: String, targetDisplayName: String) {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        if (targetUserId == profile.userId || !kickVotingTargetIds.add(targetUserId)) return
+        viewModelScope.launch {
+            try {
+                runCatching {
+                    repo.toggleKickVote(profile.roomId, targetUserId)
+                }.onSuccess { (newCount, votedByMe, wasKicked) ->
+                    val s = currentStrings()
+                    val msg = when {
+                        wasKicked -> s.kickExecutedInfo(targetDisplayName)
+                        votedByMe -> s.kickVoteRecordedInfo(targetDisplayName, newCount, KickVoteEngine.KICK_VOTE_THRESHOLD)
+                        else -> s.kickVoteWithdrawnInfo(targetDisplayName)
+                    }
+                    _uiState.update { it.copy(infoMessage = msg, errorMessage = null) }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+                }
+            } finally {
+                kickVotingTargetIds.remove(targetUserId)
+            }
+        }
+    }
+
+    private fun handleKickedFromRoom(roomId: String) {
+        roomObserveJob?.cancel()
+        bulletinObserveJob?.cancel()
+        kickVotesObserveJob?.cancel()
+        kickNoticeObserveJob?.cancel()
+        observedRoomId = null
+        val curProfile = _uiState.value.profile
+        val clearedProfile = curProfile.copy(roomId = "")
+        _uiState.update {
+            it.copy(
+                profile = clearedProfile,
+                roomCurrent = null,
+                roomHistory = null,
+                bulletinPosts = emptyList(),
+                kickVotesByTarget = emptyMap(),
+                kickedFromRoomId = roomId,
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repo.clearMyKickNotice(roomId) }
+            runCatching {
+                prefs.saveProfile(
+                    userId = clearedProfile.userId,
+                    displayName = clearedProfile.displayName,
+                    avatarType = clearedProfile.avatarType,
+                    avatarId = clearedProfile.avatarId,
+                    avatarBase64 = clearedProfile.avatarBase64,
+                    avatarFrame1Url = clearedProfile.avatarFrame1Url,
+                    avatarFrame2Url = clearedProfile.avatarFrame2Url,
+                    customMessages = clearedProfile.customMessages,
+                    roomId = "",
+                    setupComplete = true,
+                )
+            }
+            refreshHomeWidget()
+        }
+    }
+
+    fun dismissKickedNotice() {
+        _uiState.update { it.copy(kickedFromRoomId = null) }
+    }
+
     override fun onCleared() {
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
+        kickVotesObserveJob?.cancel()
+        kickNoticeObserveJob?.cancel()
         stopSensor()
         bgmPlayer.release()
         super.onCleared()

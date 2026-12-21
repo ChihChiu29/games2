@@ -43,6 +43,11 @@ class StepSyncWorker(
         if (entries.isEmpty()) return Result.success()
 
         return runCatching {
+            // Do not re-add the player to the room if they were kicked while offline
+            // (let network errors propagate to Result.retry() instead of falling through)
+            if (repo.hasPendingKickNotice(profile.roomId)) {
+                return Result.success()
+            }
             repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
                 if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return@syncDailySteps 0
                 val season = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)

@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.55.apk
+   # Output: stepparty/release/stepparty_v3.57.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.57:** Hardened Anonymous Vote-to-Kick from QA audit: split `kickVotes` Firestore rule into `allow get` + `allow list` so the 1st vote succeeds on non-existent docs while preserving DB-level privacy; eliminated offline-kick resurrection race in `StepPartyViewModel` & `StepSyncWorker`; and compacted the kick pill (`🚪` / `🚪 1/3` / `✓ 2/3`) so speech bubbles stay readable on narrow screens.
+- **v3.56:** Added **Anonymous Vote-to-Kick (`>= 3` votes)** on the Party tab: any player can vote (or withdraw their vote) to remove another room member; all other room members see live vote counts (`1/3`, `2/3`), while the targeted player can NEVER see the vote count or who voted (enforced at the Firestore Security Rules level); at 3 votes the member is removed and receives an anonymous removal notice with zero voter identities.
 - **v3.55:** Polished Room Bulletin / Moments (`朋友圈`) from QA audit: added per-post in-flight guard on ❤️ Like to prevent rapid double-tap races; kept composer open with progress spinner until upload succeeds (preserving draft on error) with synchronous `isPostingBulletin` guard; added live 30s relative-time ticker; removed duplicate pencil icon on Post button; and tightened button/switcher padding for narrow screens.
 - **v3.54:** Added **Room Bulletin / 朋友圈 (`Moments`)** merged into the **Social / 動態** tab alongside **Postcards / 明信片** (2-segment switcher `📢 Moments | ✉️ Postcards`): live newest-first room feed capped at the 50 most recent posts (auto-pruned), optional postcard attachment (pick an existing received/souvenir postcard OR create a new 3:2 framed photo postcard right in the composer), atomic ❤️ Like toggle, author 🗑️ Delete, and full-screen postcard viewer with Save to Gallery.
 - **v3.53:** Converted `FirebaseRepository.saveGachaUserState()` into an **atomic monotonic Firestore transaction** that unions `unlockedSkinIds`, `unlockedSkinsMeta`, `claimedWinWeeks`, `claimedCoopWeeks`, `souvenirClaimedSkinIds`, and `max(peakLifetimeSteps)` with the server snapshot — making it impossible for a stale in-memory client to ever overwrite server-granted pets or past unlocks.

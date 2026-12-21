@@ -1270,6 +1270,172 @@ class FirebaseRepository(private val context: Context) {
             .await()
     }
 
+    /**
+     * Real-time listener for anonymous kick votes in [roomId], excluding any votes targeting the
+     * current user (also enforced at the Firestore security-rule level so the target can never see them).
+     */
+    fun observeKickVotes(roomId: String): Flow<Map<String, KickVoteSummary>> = callbackFlow {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            trySend(emptyMap())
+            close()
+            return@callbackFlow
+        }
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val reg = db.collection("rooms").document(cleanRoom)
+            .collection("kickVotes")
+            .whereNotEqualTo("targetUserId", uid)
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    close(err)
+                    return@addSnapshotListener
+                }
+                val map = mutableMapOf<String, KickVoteSummary>()
+                snap?.documents?.forEach { doc ->
+                    val targetId = doc.getString("targetUserId") ?: doc.id
+                    if (targetId == uid) return@forEach
+                    val voters = (doc.get("voters") as? List<*>)
+                        ?.mapNotNull { it as? String }
+                        ?.distinct()
+                        .orEmpty()
+                    if (voters.isNotEmpty()) {
+                        map[targetId] = KickVoteSummary(
+                            targetUserId = targetId,
+                            voteCount = voters.size,
+                            votedByMe = uid in voters,
+                        )
+                    }
+                }
+                trySend(map)
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /**
+     * Real-time listener for an anonymous kick notice targeting the current user in [roomId].
+     * Emits the kicked timestamp (> 0) if the current user has been removed from the room.
+     */
+    fun observeMyKickNotice(roomId: String): Flow<Long?> = callbackFlow {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            trySend(null)
+            close()
+            return@callbackFlow
+        }
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val reg = db.collection("rooms").document(cleanRoom)
+            .collection("kicks").document(uid)
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    close(err)
+                    return@addSnapshotListener
+                }
+                if (snap != null && snap.exists()) {
+                    trySend((snap.getLong("kickedAtMs") ?: System.currentTimeMillis()).coerceAtLeast(1L))
+                } else {
+                    trySend(null)
+                }
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /** Returns true if an unconsumed anonymous kick notice exists for the current user in [roomId]. */
+    suspend fun hasPendingKickNotice(roomId: String): Boolean {
+        if (roomId.isBlank()) return false
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val snap = db.collection("rooms").document(cleanRoom)
+            .collection("kicks").document(uid)
+            .get()
+            .await()
+        return snap.exists()
+    }
+
+    /** Deletes the consumed anonymous kick notice for the current user in [roomId]. */
+    suspend fun clearMyKickNotice(roomId: String) {
+        if (roomId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        db.collection("rooms").document(cleanRoom)
+            .collection("kicks").document(uid)
+            .delete()
+            .await()
+    }
+
+    /**
+     * Atomically toggles the current user's anonymous vote to kick [targetUserId] in [roomId].
+     * Returns `(newVoteCount, votedByMe, wasKicked)`.
+     * When `newVoteCount >= 3`, writes an anonymous kick notice (zero voter IDs), removes
+     * [targetUserId] from `rooms/{roomId}/members`, and cleans up `kickVotes/{targetUserId}`.
+     */
+    suspend fun toggleKickVote(
+        roomId: String,
+        targetUserId: String,
+    ): Triple<Int, Boolean, Boolean> {
+        if (roomId.isBlank() || targetUserId.isBlank()) return Triple(0, false, false)
+        val uid = ensureSignedIn()
+        if (uid == targetUserId) return Triple(0, false, false)
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val voteRef = db.collection("rooms").document(cleanRoom)
+            .collection("kickVotes").document(targetUserId)
+
+        val (newCount, nowVoted) = db.runTransaction { tx ->
+            val snap = tx.get(voteRef)
+            val existing = (snap.get("voters") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.distinct()
+                ?.toMutableList()
+                ?: mutableListOf()
+            val voted: Boolean
+            if (uid in existing) {
+                existing.removeAll { it == uid }
+                voted = false
+            } else {
+                existing.add(uid)
+                voted = true
+            }
+            if (existing.isEmpty()) {
+                if (snap.exists()) tx.delete(voteRef)
+            } else {
+                tx.set(
+                    voteRef,
+                    mapOf(
+                        "targetUserId" to targetUserId,
+                        "voters" to existing,
+                        "updatedAt" to System.currentTimeMillis(),
+                        "expireAt" to transitExpireAt(),
+                    ),
+                )
+            }
+            existing.size to voted
+        }.await()
+
+        if (KickVoteEngine.shouldKick(newCount)) {
+            // 3+ distinct votes committed on server — now execute anonymous kick & clean up vote doc
+            val kickNoticeRef = db.collection("rooms").document(cleanRoom)
+                .collection("kicks").document(targetUserId)
+            val memberRef = db.collection("rooms").document(cleanRoom)
+                .collection("members").document(targetUserId)
+            // Notice contains ZERO voter UIDs or names
+            kickNoticeRef.set(
+                mapOf(
+                    "roomId" to cleanRoom,
+                    "kickedAtMs" to System.currentTimeMillis(),
+                    "expireAt" to transitExpireAt(),
+                ),
+            ).await()
+            runCatching { memberRef.delete().await() }
+            runCatching { voteRef.delete().await() }
+            return Triple(newCount, nowVoted, true)
+        }
+        return Triple(newCount, nowVoted, false)
+    }
+
     private fun parseBulletinPost(doc: DocumentSnapshot): BulletinPost? {
         val authorId = doc.getString("authorUserId") ?: return null
         val authorName = doc.getString("authorDisplayName") ?: "Friend"

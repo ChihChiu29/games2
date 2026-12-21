@@ -348,6 +348,8 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             cheeredTodayIds = state.cheeredTodayIds,
                             onCheerFriend = { uid, name -> vm.cheerFriend(uid, name) },
                             coopClaimedThisWeek = state.roomCurrent?.weekStart?.let { it in state.gachaState.claimedCoopWeeks } == true,
+                            kickVotesByTarget = state.kickVotesByTarget,
+                            onVoteKick = { uid, name -> vm.voteToKickPlayer(uid, name) },
                         )
 
                         1 -> GachaAndIconsScreen(
@@ -503,6 +505,30 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
             SocialInboxDialog(
                 events = state.incomingSocialEvents,
                 onDismiss = { vm.dismissSocialInbox() },
+            )
+        }
+
+        val kickedRoom = state.kickedFromRoomId
+        if (!kickedRoom.isNullOrBlank()) {
+            AlertDialog(
+                onDismissRequest = { vm.dismissKickedNotice() },
+                title = {
+                    Text(
+                        text = strings.kickedNoticeTitle,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                },
+                text = {
+                    Text(
+                        text = strings.kickedNoticeBody(kickedRoom),
+                        fontSize = 14.sp,
+                    )
+                },
+                confirmButton = {
+                    Button(onClick = { vm.dismissKickedNotice() }) {
+                        Text(strings.kickedNoticeOkBtn, fontWeight = FontWeight.Bold)
+                    }
+                },
             )
         }
 

@@ -25,8 +25,10 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.CoopGoalEngine
+import com.stepparty.app.data.KickVoteEngine
+import com.stepparty.app.data.KickVoteSummary
 import com.stepparty.app.data.LocalProfile
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.RoomCurrentResponse
@@ -92,10 +97,60 @@ fun PlayScreen(
     cheeredTodayIds: Set<String> = emptySet(),
     onCheerFriend: (userId: String, displayName: String) -> Unit = { _, _ -> },
     coopClaimedThisWeek: Boolean = false,
+    kickVotesByTarget: Map<String, KickVoteSummary> = emptyMap(),
+    onVoteKick: (userId: String, displayName: String) -> Unit = { _, _ -> },
 ) {
     val s = LocalStrings.current
     val numFmt = remember { NumberFormat.getNumberInstance(Locale.US) }
     var viewingShowoff by remember { mutableStateOf<Postcard?>(null) }
+    var confirmKickTarget by remember { mutableStateOf<RoomPlayer?>(null) }
+
+    if (confirmKickTarget != null) {
+        val target = confirmKickTarget!!
+        val summary = kickVotesByTarget[target.userId]
+        val curCount = summary?.voteCount ?: 0
+        val alreadyVoted = summary?.votedByMe == true
+        AlertDialog(
+            onDismissRequest = { confirmKickTarget = null },
+            title = {
+                Text(
+                    text = if (alreadyVoted) s.kickWithdrawTitle(target.displayName) else s.kickConfirmTitle(target.displayName),
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            },
+            text = {
+                Text(
+                    text = if (alreadyVoted) {
+                        s.kickWithdrawBody(target.displayName, curCount, KickVoteEngine.KICK_VOTE_THRESHOLD)
+                    } else {
+                        s.kickConfirmBody(target.displayName, curCount, KickVoteEngine.KICK_VOTE_THRESHOLD)
+                    },
+                    fontSize = 14.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmKickTarget = null
+                        onVoteKick(target.userId, target.displayName)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (alreadyVoted) MutedBrown else MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(
+                        text = if (alreadyVoted) s.kickWithdrawBtn else s.kickConfirmBtn,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmKickTarget = null }) {
+                    Text(s.cancelBtn)
+                }
+            },
+        )
+    }
 
     if (viewingShowoff != null) {
         PostcardViewerDialog(
@@ -504,6 +559,8 @@ fun PlayScreen(
                         numFmt = numFmt,
                         cheeredToday = player.userId in cheeredTodayIds,
                         onCheer = { onCheerFriend(player.userId, player.displayName) },
+                        kickVoteSummary = if (player.userId == profile.userId) null else kickVotesByTarget[player.userId],
+                        onVoteKickClick = { confirmKickTarget = player },
                         onInspectShowoff = { viewingShowoff = it },
                     )
                 }
@@ -523,6 +580,8 @@ private fun PlayerRaceLaneCard(
     numFmt: NumberFormat,
     cheeredToday: Boolean = false,
     onCheer: () -> Unit = {},
+    kickVoteSummary: KickVoteSummary? = null,
+    onVoteKickClick: () -> Unit = {},
     onInspectShowoff: (Postcard) -> Unit = {},
 ) {
     val s = LocalStrings.current
@@ -646,26 +705,73 @@ private fun PlayerRaceLaneCard(
                     )
                 }
                 if (!isSelf) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (cheeredToday) Color(0xFFEDF6F1) else SoftPeachSurface)
-                            .border(
-                                1.dp,
-                                if (cheeredToday) MintSecondary else CoralPrimary.copy(alpha = 0.65f),
-                                RoundedCornerShape(12.dp),
-                            )
-                            .clickable(enabled = !cheeredToday, onClick = onCheer)
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = if (cheeredToday) s.cheeredBadge else s.cheerBtn,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (cheeredToday) Color(0xFF157A5C) else CoralPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (cheeredToday) Color(0xFFEDF6F1) else SoftPeachSurface)
+                                .border(
+                                    1.dp,
+                                    if (cheeredToday) MintSecondary else CoralPrimary.copy(alpha = 0.65f),
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable(enabled = !cheeredToday, onClick = onCheer)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (cheeredToday) s.cheeredBadge else s.cheerBtn,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (cheeredToday) Color(0xFF157A5C) else CoralPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        val voteCount = kickVoteSummary?.voteCount ?: 0
+                        val votedByMe = kickVoteSummary?.votedByMe == true
+                        val kickLabel = when {
+                            votedByMe -> s.kickVotedCountBtn(voteCount, KickVoteEngine.KICK_VOTE_THRESHOLD)
+                            voteCount > 0 -> s.kickVoteCountBtn(voteCount, KickVoteEngine.KICK_VOTE_THRESHOLD)
+                            else -> s.kickVoteBtn
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    when {
+                                        votedByMe -> Color(0xFFFDECEC)
+                                        voteCount > 0 -> Color(0xFFFFF3E6)
+                                        else -> Color(0xFFF5F1ED)
+                                    },
+                                )
+                                .border(
+                                    1.dp,
+                                    when {
+                                        votedByMe -> Color(0xFFD9534F)
+                                        voteCount > 0 -> Color(0xFFE69A5C)
+                                        else -> Color(0xFFE0D6CD)
+                                    },
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable(onClick = onVoteKickClick)
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = kickLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    votedByMe -> Color(0xFFC0392B)
+                                    voteCount > 0 -> Color(0xFFB55D1C)
+                                    else -> MutedBrown
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }

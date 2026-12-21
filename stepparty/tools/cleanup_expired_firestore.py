@@ -32,6 +32,8 @@ COLLECTION_GROUPS = [
     "postcards",
     "socialEvents",
     "bulletin",
+    "kickVotes",
+    "kicks",
     "members",
     "weekEntries",
     "gacha",
@@ -78,7 +80,7 @@ def main() -> int:
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)
-            elif cg in ("members", "weekEntries", "socialEvents", "bulletin"):
+            elif cg in ("members", "weekEntries", "socialEvents", "bulletin", "kickVotes", "kicks"):
                 for rref in db.collection("rooms").list_documents():
                     for doc in rref.collection(cg).stream():
                         exp = doc.to_dict().get("expireAt")

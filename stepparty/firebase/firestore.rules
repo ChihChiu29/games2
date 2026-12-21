@@ -39,7 +39,11 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.userId == request.auth.uid;
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && (
+        request.auth.uid == userId ||
+        (exists(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(userId)) &&
+         get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(userId)).data.voters.size() >= 3)
+      );
     }
 
     // Past & current weekly room totals for Room Weekly History:
@@ -78,6 +82,27 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
       allow delete: if request.auth != null;
+    }
+
+    // Anonymous vote-to-kick (DB-level privacy: targeted player can NEVER read their own votes):
+    match /rooms/{roomId}/kickVotes/{targetUserId} {
+      allow get: if request.auth != null && request.auth.uid != targetUserId;
+      allow list: if request.auth != null
+        && resource.data.targetUserId != request.auth.uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid != targetUserId
+        && request.resource.data.targetUserId == targetUserId;
+      allow delete: if request.auth != null
+        && request.auth.uid != targetUserId;
+    }
+
+    // Anonymous kick notice (zero voter IDs stored; readable/deletable only by kicked player):
+    match /rooms/{roomId}/kicks/{targetUserId} {
+      allow read, delete: if request.auth != null && request.auth.uid == targetUserId;
+      allow create, update: if request.auth != null
+        && request.auth.uid != targetUserId
+        && exists(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId))
+        && get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)).data.voters.size() >= 3;
     }
   }
 }

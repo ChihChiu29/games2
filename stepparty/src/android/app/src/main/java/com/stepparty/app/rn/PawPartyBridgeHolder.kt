@@ -33,7 +33,7 @@ object PawPartyBridgeHolder {
     var onRestartActivity: (() -> Unit)? = null
 
     @Volatile
-    var onPickPostcardPhoto: (((String?) -> Unit) -> Unit)? = null
+    var onPickPostcardPhoto: ((Int, Int, Boolean, (String?) -> Unit) -> Unit)? = null
 
     @Volatile
     var onStateChangedListener: ((String) -> Unit)? = null
@@ -74,6 +74,7 @@ object PawPartyBridgeHolder {
         root.put("isDownloadingNativeUpdate", state.isDownloadingUpdate)
         root.put("nativeUpdateProgress", state.updateDownloadProgress.toDouble())
         root.put("nativeUpdateStatus", state.updateStatusMessage ?: JSONObject.NULL)
+        root.put("bannerDismissed", state.bannerDismissed)
         val bu = state.bannerUpdate
         if (bu != null) {
             root.put("nativeUpdate", JSONObject().apply {
@@ -247,6 +248,26 @@ object PawPartyBridgeHolder {
                     put("fromDisplayName", ev.fromDisplayName)
                     put("heartBonus", ev.heartBonus)
                     put("foodId", ev.foodId ?: JSONObject.NULL)
+                })
+            }
+        })
+
+        // Recent Foraged Snack Drops (for popup modal)
+        root.put("recentForageDrops", JSONArray().apply {
+            state.recentForageDrops.forEach { drop ->
+                val skin = state.gachaSeason.skins.firstOrNull { it.id == drop.petId }
+                    ?: state.gachaState.unlockedSkinsMeta[drop.petId]
+                    ?: BundledSkins.byId(drop.petId)
+                val petLabel = skin?.localizedName(state.language)
+                    ?: PresetAvatars.all.firstOrNull { it.id == drop.petId }?.label
+                    ?: drop.petId
+                put(JSONObject().apply {
+                    put("skinId", drop.petId)
+                    put("petName", petLabel)
+                    put("foodId", drop.food.id)
+                    put("emoji", drop.food.emoji)
+                    put("nameEn", drop.food.nameEn)
+                    put("nameZh", drop.food.nameZh)
                 })
             }
         })

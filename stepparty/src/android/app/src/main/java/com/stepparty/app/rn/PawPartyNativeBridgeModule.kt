@@ -273,7 +273,8 @@ class PawPartyNativeBridgeModule(
                 return@launch
             }
             val card = if (!existingPostcardId.isNullOrBlank()) {
-                vm.uiState.value.receivedPostcards.firstOrNull { it.id == existingPostcardId }
+                (vm.uiState.value.receivedPostcards + vm.uiState.value.sentPostcards)
+                    .firstOrNull { it.id == existingPostcardId }
             } else {
                 null
             }
@@ -345,11 +346,11 @@ class PawPartyNativeBridgeModule(
             val msgs = List(5) { idx -> msgsArr.optString(idx, "") }
             vm.updateProfile(
                 displayName = obj.optString("displayName", cur.displayName),
-                avatarType = cur.avatarType,
-                avatarId = cur.avatarId,
-                avatarBase64 = cur.avatarBase64,
-                avatarFrame1Url = cur.avatarFrame1Url,
-                avatarFrame2Url = cur.avatarFrame2Url,
+                avatarType = obj.optString("avatarType", "").ifBlank { cur.avatarType },
+                avatarId = obj.optString("avatarId", "").ifBlank { cur.avatarId },
+                avatarBase64 = if (obj.has("avatarBase64")) obj.optString("avatarBase64", "").ifBlank { null } else cur.avatarBase64,
+                avatarFrame1Url = if (obj.has("avatarFrame1Url")) obj.optString("avatarFrame1Url", "").ifBlank { null } else cur.avatarFrame1Url,
+                avatarFrame2Url = if (obj.has("avatarFrame2Url")) obj.optString("avatarFrame2Url", "").ifBlank { null } else cur.avatarFrame2Url,
                 customMessages = msgs,
                 roomId = obj.optString("roomId", cur.roomId),
             )
@@ -357,8 +358,45 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
-    fun checkNativeApkUpdate() {
-        scope.launch { PawPartyBridgeHolder.getViewModel()?.checkForUpdates(userInitiated = true) }
+    fun checkNativeApkUpdate(promise: Promise) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel()
+            if (vm == null) {
+                promise.resolve(JSONObject().apply { put("hasUpdate", false) }.toString())
+                return@launch
+            }
+            val settled = AtomicBoolean(false)
+            vm.checkForUpdates(userInitiated = true) { remote, err ->
+                if (settled.compareAndSet(false, true)) {
+                    val res = JSONObject().apply {
+                        put("hasUpdate", remote != null)
+                        put("versionName", remote?.versionName ?: "")
+                        put("versionCode", remote?.versionCode ?: 0)
+                        put("releaseNotes", remote?.localizedChangelog(vm.uiState.value.language) ?: "")
+                        put("error", err ?: JSONObject.NULL)
+                    }
+                    promise.resolve(res.toString())
+                }
+            }
+        }
+    }
+
+    @ReactMethod
+    fun dismissUpdateBanner() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissUpdateBanner() }
+    }
+
+    @ReactMethod
+    fun dismissOtaBanner() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissOtaBanner() }
+    }
+
+    @ReactMethod
+    fun clearOtaAndReload() {
+        scope.launch {
+            OtaBundleManager.clearActiveOta(reactCtx)
+            PawPartyBridgeHolder.onRestartActivity?.invoke()
+        }
     }
 
     @ReactMethod
@@ -367,7 +405,7 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
-    fun pickPostcardPhoto(promise: Promise) {
+    fun pickImage(optionsJson: String?, promise: Promise) {
         scope.launch {
             val settled = AtomicBoolean(false)
             val resolveOnce: (String?) -> Unit = { value ->
@@ -380,8 +418,17 @@ class PawPartyNativeBridgeModule(
                 resolveOnce(null)
                 return@launch
             }
-            picker(resolveOnce)
+            val obj = optionsJson?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val maxDim = obj?.optInt("maxDim", 960) ?: 960
+            val quality = obj?.optInt("quality", 85) ?: 85
+            val cropSquare = obj?.optBoolean("cropSquare", false) ?: false
+            picker(maxDim, quality, cropSquare, resolveOnce)
         }
+    }
+
+    @ReactMethod
+    fun pickPostcardPhoto(promise: Promise) {
+        pickImage(null, promise)
     }
 
     @ReactMethod
@@ -394,6 +441,9 @@ class PawPartyNativeBridgeModule(
                 messengerSkinId = obj.optString("messengerSkinId", "shiba"),
                 photoBase64 = obj.optString("photoBase64", ""),
                 message = obj.optString("message", ""),
+                frameBorderHex = obj.optString("frameBorderHex", "").ifBlank { null },
+                frameBgHex = obj.optString("frameBgHex", "").ifBlank { null },
+                stampText = obj.optString("stampText", "").ifBlank { null },
             )
         }
     }

@@ -144,6 +144,15 @@ export interface SocialEvent {
   foodId: string | null;
 }
 
+export interface ForagedDrop {
+  skinId: string;
+  petName: string;
+  foodId: string;
+  emoji: string;
+  nameEn: string;
+  nameZh: string;
+}
+
 export interface PawPartyState {
   initialized: boolean;
   firebaseConfigured: boolean;
@@ -166,6 +175,7 @@ export interface PawPartyState {
   isDownloadingNativeUpdate?: boolean;
   nativeUpdateProgress?: number;
   nativeUpdateStatus?: string | null;
+  bannerDismissed?: boolean;
   nativeUpdate?: {
     versionName: string;
     versionCode: number;
@@ -181,6 +191,7 @@ export interface PawPartyState {
   lastGachaRoll: { skin: GachaSkin; isNew: boolean; guaranteedByPity: boolean } | null;
   cheeredTodayIds: string[];
   incomingSocialEvents: SocialEvent[];
+  recentForageDrops?: ForagedDrop[];
   kickVotesByTarget: Record<string, KickVoteSummary>;
   bulletinPosts: BulletinPost[];
   receivedPostcards: PostcardData[];

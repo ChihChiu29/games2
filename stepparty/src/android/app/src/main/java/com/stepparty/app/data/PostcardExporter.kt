@@ -52,9 +52,15 @@ object PostcardExporter {
      * postage stamp + messenger pet sprite + sender/message footer) into a single
      * standalone WebP image (Base64 NO_WRAP) so the sent postcard is a self-contained picture.
      */
-    suspend fun bakeStandalonePostcardWebp(context: Context, postcard: Postcard): String? = withContext(Dispatchers.IO) {
+    suspend fun bakeStandalonePostcardWebp(
+        context: Context,
+        postcard: Postcard,
+        frameBorderHex: String? = null,
+        frameBgHex: String? = null,
+        stampTextOverride: String? = null,
+    ): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val fullBmp = renderPostcardBitmap(context, postcard)
+            val fullBmp = renderPostcardBitmap(context, postcard, frameBorderHex, frameBgHex, stampTextOverride)
             val targetW = 720
             val targetH = 555
             val scaled = Bitmap.createScaledBitmap(fullBmp, targetW, targetH, true)
@@ -75,20 +81,29 @@ object PostcardExporter {
         }.getOrNull()
     }
 
-    private fun renderPostcardBitmap(context: Context, postcard: Postcard): Bitmap {
+    private fun parseHexColorOrNull(hex: String?): Int? =
+        hex?.trim()?.takeIf { it.isNotBlank() }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+
+    private fun renderPostcardBitmap(
+        context: Context,
+        postcard: Postcard,
+        frameBorderHex: String? = null,
+        frameBgHex: String? = null,
+        stampTextOverride: String? = null,
+    ): Bitmap {
         val outW = 960
         val outH = 740
         val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
 
-        val borderColor = when (postcard.frameThemeId) {
+        val borderColor = parseHexColorOrNull(frameBorderHex) ?: when (postcard.frameThemeId) {
             "pusheen" -> 0xFFD6B4FC.toInt()
             "corner" -> 0xFF9BE0C4.toInt()
             "santa" -> 0xFFE56B6F.toInt()
             "starry" -> 0xFFF5C156.toInt()
             else -> 0xFFFFB997.toInt()
         }
-        val bgColor = when (postcard.frameThemeId) {
+        val bgColor = parseHexColorOrNull(frameBgHex) ?: when (postcard.frameThemeId) {
             "pusheen" -> 0xFFFAF5FF.toInt()
             "corner" -> 0xFFF3FBF7.toInt()
             "santa" -> 0xFFFFF3F3.toInt()
@@ -148,7 +163,8 @@ object PostcardExporter {
         }
 
         // Postage stamp badge in top-right
-        val stampText = if (postcard.isSouvenir) "★ 5♥ SOUVENIR" else "AIR MAIL"
+        val stampText = stampTextOverride?.takeIf { it.isNotBlank() }
+            ?: if (postcard.isSouvenir) "★ 5♥ SOUVENIR" else "AIR MAIL"
         val stampTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF3D2C24.toInt()
             textSize = 22f

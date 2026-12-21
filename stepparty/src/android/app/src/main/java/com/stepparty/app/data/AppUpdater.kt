@@ -51,7 +51,7 @@ enum class InstallLaunchResult {
 
 object AppUpdater {
 
-    const val GITHUB_RELEASES_API = "https://api.github.com/repos/ChihChiu29/games2/releases?per_page=15"
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/ChihChiu29/games2/releases?per_page=100"
     const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L // once per day
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -205,8 +205,6 @@ object AppUpdater {
         val downloadUrl = update.downloadUrl
         require(downloadUrl.startsWith("https://")) { "Update URL must use HTTPS" }
 
-        // Remove any previously downloaded APKs right before fetching the new one
-        cleanupCachedUpdates(context)
         val outFile = cachedApkFile(context, update.versionName)
         outFile.parentFile?.mkdirs()
         val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
@@ -244,6 +242,8 @@ object AppUpdater {
             val active = conn ?: error("Too many redirects")
             val totalBytes = active.contentLengthLong
             var downloaded = 0L
+            var lastProgressMs = 0L
+            var lastPct = -1
             active.inputStream.use { input ->
                 FileOutputStream(tmpFile).use { output ->
                     val buf = ByteArray(16 * 1024)
@@ -252,10 +252,18 @@ object AppUpdater {
                         if (read <= 0) break
                         output.write(buf, 0, read)
                         downloaded += read
+                        val now = System.currentTimeMillis()
                         if (totalBytes > 0) {
-                            onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
-                        } else {
-                            onProgress(-1f)
+                            val frac = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                            val pct = (frac * 100f).toInt()
+                            if (pct != lastPct && (now - lastProgressMs >= 150L || pct == 100)) {
+                                lastPct = pct
+                                lastProgressMs = now
+                                onProgress(frac)
+                            }
+                        } else if (now - lastProgressMs >= 250L) {
+                            lastProgressMs = now
+                            onProgress(0f)
                         }
                     }
                     output.flush()
@@ -266,6 +274,8 @@ object AppUpdater {
                 tmpFile.copyTo(outFile, overwrite = true)
                 tmpFile.delete()
             }
+            // Only remove older cached APKs AFTER the new download succeeds
+            cleanupCachedUpdates(context, keepVersionName = update.versionName)
             onProgress(1f)
             outFile
         } finally {

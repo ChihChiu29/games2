@@ -43,7 +43,8 @@ object OtaBundleManager {
     private const val KEY_ACTIVE_VERSION = "active_bundle_version"
     private const val KEY_ACTIVE_NATIVE_CODE = "active_native_version_code"
     private const val KEY_BOOT_FAILURES = "pending_boot_failures"
-    private const val MAX_CRASH_ATTEMPTS = 2
+    private const val MAX_CRASH_ATTEMPTS = 3
+    private const val MAX_BUNDLE_BYTES = 15 * 1024 * 1024 // 15 MB safety cap
     private const val OTA_SUBDIR = "ota/v4"
 
     /**
@@ -92,7 +93,9 @@ object OtaBundleManager {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedNativeCode = prefs.getInt(KEY_ACTIVE_NATIVE_CODE, -1)
         val savedPath = prefs.getString(KEY_ACTIVE_PATH, null)
+        val failures = prefs.getInt(KEY_BOOT_FAILURES, 0)
         return if (savedNativeCode == BuildConfig.VERSION_CODE &&
+            failures < MAX_CRASH_ATTEMPTS &&
             !savedPath.isNullOrBlank() &&
             File(savedPath).exists()
         ) {
@@ -106,7 +109,9 @@ object OtaBundleManager {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedNativeCode = prefs.getInt(KEY_ACTIVE_NATIVE_CODE, -1)
         val savedPath = prefs.getString(KEY_ACTIVE_PATH, null)
+        val failures = prefs.getInt(KEY_BOOT_FAILURES, 0)
         return savedNativeCode == BuildConfig.VERSION_CODE &&
+            failures < MAX_CRASH_ATTEMPTS &&
             !savedPath.isNullOrBlank() &&
             File(savedPath).exists()
     }
@@ -119,7 +124,7 @@ object OtaBundleManager {
             .remove(KEY_ACTIVE_VERSION)
             .remove(KEY_ACTIVE_NATIVE_CODE)
             .putInt(KEY_BOOT_FAILURES, 0)
-            .apply()
+            .commit()
     }
 
     /**
@@ -256,7 +261,7 @@ object OtaBundleManager {
             .putString(KEY_ACTIVE_VERSION, manifest.bundleVersion)
             .putInt(KEY_ACTIVE_NATIVE_CODE, BuildConfig.VERSION_CODE)
             .putInt(KEY_BOOT_FAILURES, 0)
-            .apply()
+            .commit()
 
         OtaCheckResult(
             updated = true,
@@ -283,8 +288,8 @@ object OtaBundleManager {
     }.getOrNull()
 
     internal fun isNewerVersion(remote: String, current: String): Boolean {
-        val rParts = remote.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
-        val cParts = current.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val rParts = extractVersionParts(remote)
+        val cParts = extractVersionParts(current)
         val maxLen = maxOf(rParts.size, cParts.size)
         for (i in 0 until maxLen) {
             val r = rParts.getOrElse(i) { 0 }
@@ -294,27 +299,61 @@ object OtaBundleManager {
         return false
     }
 
+    private fun extractVersionParts(version: String): List<Int> =
+        Regex("""\d+""").findAll(version.trim()).map { it.value.toIntOrNull() ?: 0 }.toList()
+
     internal fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return digest.joinToString("") { "%02x".format(it) }
     }
 
+    private fun cacheBust(urlStr: String): String {
+        val sep = if (urlStr.contains("?")) "&" else "?"
+        return "${urlStr}${sep}t=${System.currentTimeMillis()}"
+    }
+
     private fun httpGetText(urlStr: String): String? =
-        httpGetBytes(urlStr)?.toString(Charsets.UTF_8)
+        httpGetBytes(cacheBust(urlStr))?.toString(Charsets.UTF_8)
 
     private fun httpGetBytes(urlStr: String): ByteArray? = runCatching {
-        if (!urlStr.startsWith("https://", ignoreCase = true)) return@runCatching null
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 20_000
-            instanceFollowRedirects = true
-            setRequestProperty("Cache-Control", "no-cache")
+        var currentUrl = urlStr
+        var redirects = 0
+        while (redirects < 6) {
+            if (!currentUrl.startsWith("https://", ignoreCase = true)) return@runCatching null
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                instanceFollowRedirects = false
+                setRequestProperty("Cache-Control", "no-cache")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: return@runCatching null
+                    val nextUrl = URL(URL(currentUrl), loc).toString()
+                    if (!nextUrl.startsWith("https://", ignoreCase = true)) return@runCatching null
+                    currentUrl = nextUrl
+                    redirects++
+                    continue
+                }
+                if (code !in 200..299) return@runCatching null
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                conn.inputStream.use { input ->
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_BUNDLE_BYTES) return@runCatching null
+                        out.write(buf, 0, n)
+                    }
+                }
+                return@runCatching out.toByteArray()
+            } finally {
+                conn.disconnect()
+            }
         }
-        try {
-            if (conn.responseCode !in 200..299) return@runCatching null
-            conn.inputStream.use { it.readBytes() }
-        } finally {
-            conn.disconnect()
-        }
+        null
     }.getOrNull()
 }

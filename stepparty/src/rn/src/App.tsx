@@ -45,9 +45,8 @@ export default function App() {
   const [applyingOta, setApplyingOta] = useState(false);
   const [checkingShell, setCheckingShell] = useState(false);
   const checkingShellRef = React.useRef(false);
-  const shellCheckSawBusy = React.useRef(false);
-  const shellCheckTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestStateRef = React.useRef<PawPartyState | null>(null);
+  const pokeToastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   latestStateRef.current = state;
 
   // Modals
@@ -71,12 +70,16 @@ export default function App() {
   const [editMsgs, setEditMsgs] = useState<string[]>(['', '', '', '', '']);
   const [setupAvatarId, setSetupAvatarId] = useState('shiba');
 
-    // Confirm OTA bundle booted cleanly only after state is initialized & main UI can render
+    // Confirm OTA bundle booted cleanly immediately on JS mount (prevents false rollback if user closes app before Firestore loads)
     useEffect(() => {
-      if (state?.initialized) {
-        PawPartyBridge.markBootHealthy();
-      }
-    }, [state?.initialized]);
+      PawPartyBridge.markBootHealthy();
+      return () => {
+        if (pokeToastTimer.current) {
+          clearTimeout(pokeToastTimer.current);
+          pokeToastTimer.current = null;
+        }
+      };
+    }, []);
 
     const allUnlockedSkins: GachaSkin[] = useMemo(() => {
       if (!state) return [];
@@ -91,48 +94,43 @@ export default function App() {
     }, [state?.gachaSeason, state?.gachaState]);
 
     useEffect(() => {
+      let lastOtaCheckMs = Date.now();
+      const runSilentOtaCheck = (ver?: string, code?: number) => {
+        PawPartyBridge.checkOtaAvailable(ver ?? latestStateRef.current?.activeJsVersion, code ?? latestStateRef.current?.nativeVersionCode)
+          .then(res => {
+            if (res?.updated) setOtaBanner(res);
+          })
+          .catch(() => {});
+      };
+
       PawPartyBridge.getState().then(initial => {
-      if (initial) {
-        setState(initial);
-        setEditName(initial.profile.displayName);
-        setEditRoom(initial.profile.roomId);
-        setEditMsgs([0, 1, 2, 3, 4].map(i => initial.profile.customMessages[i] ?? ''));
-      }
-    });
+        if (initial) {
+          setState(initial);
+          setEditName(initial.profile.displayName);
+          setEditRoom(initial.profile.roomId);
+          setEditMsgs([0, 1, 2, 3, 4].map(i => initial.profile.customMessages[i] ?? ''));
+          runSilentOtaCheck(initial.activeJsVersion, initial.nativeVersionCode);
+        } else {
+          runSilentOtaCheck();
+        }
+      });
 
-    const unsub = PawPartyBridge.subscribeState(next => {
-      setState(next);
-    });
+      const unsub = PawPartyBridge.subscribeState(next => {
+        setState(next);
+      });
 
-    // Check-only OTA availability on launch & on foreground resume (NEVER auto-downloads or auto-updates!)
-    let lastOtaCheckMs = Date.now();
-    const runSilentOtaCheck = (ver?: string, code?: number) => {
-      PawPartyBridge.checkOtaAvailable(ver ?? latestStateRef.current?.activeJsVersion, code ?? latestStateRef.current?.nativeVersionCode)
-        .then(res => {
-          if (res?.updated) setOtaBanner(res);
-        })
-        .catch(() => {});
-    };
-    PawPartyBridge.getState().then(initial => {
-      if (initial) {
-        runSilentOtaCheck(initial.activeJsVersion, initial.nativeVersionCode);
-      } else {
-        runSilentOtaCheck();
-      }
-    });
+      const appStateSub = AppState?.addEventListener?.('change', nextState => {
+        if (nextState === 'active' && Date.now() - lastOtaCheckMs >= 15 * 60_000) {
+          lastOtaCheckMs = Date.now();
+          runSilentOtaCheck();
+        }
+      });
 
-    const appStateSub = AppState?.addEventListener?.('change', nextState => {
-      if (nextState === 'active' && Date.now() - lastOtaCheckMs >= 15 * 60_000) {
-        lastOtaCheckMs = Date.now();
-        runSilentOtaCheck();
-      }
-    });
-
-    return () => {
-      unsub();
-      appStateSub?.remove?.();
-    };
-  }, []);
+      return () => {
+        unsub();
+        appStateSub?.remove?.();
+      };
+    }, []);
 
   // Sync profile form when switching to Settings tab
   useEffect(() => {
@@ -149,58 +147,45 @@ export default function App() {
 
   const isZh = state?.language === 'zh';
 
-  // Cleanup pending App Shell check timer on unmount
-  useEffect(() => {
-    return () => {
-      if (shellCheckTimer.current) {
-        clearTimeout(shellCheckTimer.current);
-        shellCheckTimer.current = null;
-      }
-    };
-  }, []);
-
-  // Show a clear popup Alert when manual App Shell update check finishes
-  useEffect(() => {
-    if (!checkingShell || !state) return;
-    if (state.isCheckingNativeUpdate) {
-      shellCheckSawBusy.current = true;
-      return;
-    }
-    if (shellCheckSawBusy.current) {
-      shellCheckSawBusy.current = false;
-      checkingShellRef.current = false;
-      setCheckingShell(false);
-      if (shellCheckTimer.current) {
-        clearTimeout(shellCheckTimer.current);
-        shellCheckTimer.current = null;
-      }
-      if (state.nativeUpdate) {
-        Alert.alert(
-          isZh ? `📦 有新版主體 v${state.nativeUpdate.versionName}` : `📦 New App Shell v${state.nativeUpdate.versionName}`,
-          state.nativeUpdate.releaseNotes ||
-            (isZh ? '可直接在下方點擊「下載並安裝主體」進行更新。' : 'Tap "Install App Shell" below to download and install.'),
-        );
-      } else if (state.errorMessage) {
-        Alert.alert(isZh ? '檢查主體版本失敗' : 'App Shell Check Failed', state.errorMessage);
-      } else {
-        Alert.alert(
-          isZh ? '應用程式主體檢查' : 'App Shell Check',
-          isZh
-            ? `應用程式主體已是最新版本 (v${state.nativeVersionName})！`
-            : `App Shell is already up to date (v${state.nativeVersionName})!`,
-        );
-      }
-    }
-  }, [checkingShell, state?.isCheckingNativeUpdate, state?.nativeUpdate, state?.infoMessage, state?.errorMessage, state?.nativeVersionName, isZh]);
+  const showTimedPokeToast = (msg: string) => {
+    if (pokeToastTimer.current) clearTimeout(pokeToastTimer.current);
+    setPokeToast(msg);
+    pokeToastTimer.current = setTimeout(() => {
+      pokeToastTimer.current = null;
+      setPokeToast(null);
+    }, 900);
+  };
 
   const handleManualShellCheck = async () => {
     if (checkingShellRef.current || state?.isCheckingNativeUpdate) return;
-    // Older App Shells (< #70, e.g. v4.1) did not expose nativeUpdate/installNativeApkUpdate over the RN bridge,
-    // so check GitHub Releases directly in JS and let the user download the new APK in one tap!
-    if (state && state.nativeVersionCode < 70) {
-      checkingShellRef.current = true;
-      setCheckingShell(true);
-      try {
+    checkingShellRef.current = true;
+    setCheckingShell(true);
+    try {
+      // App Shell v4.11+ (#75) returns a clean Promise directly from native checkNativeApkUpdate()
+      if (state && state.nativeVersionCode >= 75) {
+        PawPartyBridge.clearMessages();
+        const res = await PawPartyBridge.checkNativeApkUpdate();
+        if (res?.error) {
+          Alert.alert(isZh ? '檢查主體版本失敗' : 'App Shell Check Failed', res.error);
+        } else if (res?.hasUpdate) {
+          Alert.alert(
+            isZh ? `📦 有新版主體 v${res.versionName}` : `📦 New App Shell v${res.versionName}`,
+            res.releaseNotes ||
+              (isZh ? '可直接在下方點擊「下載並安裝主體」進行更新。' : 'Tap "Install App Shell" below to download and install.'),
+          );
+        } else {
+          Alert.alert(
+            isZh ? '應用程式主體檢查' : 'App Shell Check',
+            isZh
+              ? `應用程式主體已是最新版本 (v${state.nativeVersionName})！`
+              : `App Shell is already up to date (v${state.nativeVersionName})!`,
+          );
+        }
+        return;
+      }
+
+      // Older App Shells (< #75): check GitHub Releases directly in JS and offer one-tap APK download
+      if (state) {
         const res = await fetchLatestGithubApkRelease(state.nativeVersionName);
         if (res.error) {
           Alert.alert(isZh ? '檢查主體版本失敗' : 'App Shell Check Failed', res.error);
@@ -225,44 +210,11 @@ export default function App() {
               : `App Shell is already up to date (v${state.nativeVersionName})!`,
           );
         }
-      } finally {
-        checkingShellRef.current = false;
-        setCheckingShell(false);
       }
-      return;
-    }
-
-    checkingShellRef.current = true;
-    setCheckingShell(true);
-    shellCheckSawBusy.current = false;
-    PawPartyBridge.clearMessages();
-    PawPartyBridge.checkNativeApkUpdate();
-    if (shellCheckTimer.current) clearTimeout(shellCheckTimer.current);
-    shellCheckTimer.current = setTimeout(() => {
-      shellCheckTimer.current = null;
-      if (!checkingShellRef.current) return;
+    } finally {
       checkingShellRef.current = false;
-      shellCheckSawBusy.current = false;
       setCheckingShell(false);
-      const cur = latestStateRef.current;
-      const curZh = cur?.language === 'zh';
-      if (cur?.nativeUpdate) {
-        Alert.alert(
-          curZh ? `📦 有新版主體 v${cur.nativeUpdate.versionName}` : `📦 New App Shell v${cur.nativeUpdate.versionName}`,
-          cur.nativeUpdate.releaseNotes ||
-            (curZh ? '可直接在下方點擊「下載並安裝主體」進行更新。' : 'Tap "Install App Shell" below to download and install.'),
-        );
-      } else if (cur?.errorMessage) {
-        Alert.alert(curZh ? '檢查主體版本失敗' : 'App Shell Check Failed', cur.errorMessage);
-      } else {
-        Alert.alert(
-          curZh ? '應用程式主體檢查' : 'App Shell Check',
-          curZh
-            ? `應用程式主體已是最新版本 (v${cur?.nativeVersionName ?? ''})！`
-            : `App Shell is already up to date (v${cur?.nativeVersionName ?? ''})!`,
-        );
-      }
-    }, 8000);
+    }
   };
 
   const formatRelativeTime = (createdAtMs: number) => {
@@ -318,9 +270,12 @@ export default function App() {
         );
       } else {
         setOtaBanner(null);
+        const isUpToDate = !res.message || res.message.toLowerCase().startsWith('up to date');
         Alert.alert(
           isZh ? '遊戲內容版本檢查' : 'Content Patch Check',
-          isZh ? `遊戲內容已是最新版本 (v${res.version})` : `Content Patch is up to date (v${res.version})`,
+          isUpToDate
+            ? (isZh ? `遊戲內容已是最新版本 (v${res.version})` : `Content Patch is up to date (v${res.version})`)
+            : res.message,
         );
       }
     } catch (e: any) {
@@ -414,20 +369,38 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       {/* Real-time Click-to-Update Content Patch Banner (never auto-updates!) */}
       {activeOtaBanner && (
-        <TouchableOpacity style={styles.otaBanner} disabled={applyingOta} onPress={handleApplyOtaNow}>
-          <Text style={styles.otaBannerText}>
-            {applyingOta
-              ? (isZh ? `⏳ 正在下載並套用遊戲內容 v${activeOtaBanner.version}...` : `⏳ Downloading Content Patch v${activeOtaBanner.version}...`)
-              : (isZh ? `✨ 有新版遊戲內容 v${activeOtaBanner.version} — 點擊立即更新！` : `✨ Content Patch v${activeOtaBanner.version} available — tap to update!`)}
-          </Text>
-        </TouchableOpacity>
+        <View style={[styles.otaBanner, styles.rowBetween]}>
+          <TouchableOpacity style={{ flex: 1 }} disabled={applyingOta} onPress={handleApplyOtaNow}>
+            <Text style={styles.otaBannerText}>
+              {applyingOta
+                ? (isZh ? `⏳ 正在下載並套用遊戲內容 v${activeOtaBanner.version}...` : `⏳ Downloading Content Patch v${activeOtaBanner.version}...`)
+                : (isZh ? `✨ 有新版遊戲內容 v${activeOtaBanner.version} — 點擊立即更新！` : `✨ Content Patch v${activeOtaBanner.version} available — tap to update!`)}
+            </Text>
+          </TouchableOpacity>
+          {!applyingOta && (
+            <TouchableOpacity
+              style={{ paddingLeft: 10 }}
+              onPress={() => {
+                setOtaBanner(null);
+                PawPartyBridge.dismissOtaBanner();
+              }}
+            >
+              <Text style={styles.otaBannerText}>✕</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
-      {state.nativeUpdate && tab !== 4 && (
-        <TouchableOpacity style={[styles.otaBanner, { backgroundColor: COLORS.espresso }]} onPress={() => setTab(4)}>
-          <Text style={styles.otaBannerText}>
-            📦 {isZh ? `有新版應用程式主體 v${state.nativeUpdate.versionName} — 點擊前往設定更新` : `App Shell v${state.nativeUpdate.versionName} available — tap to update in Settings`}
-          </Text>
-        </TouchableOpacity>
+      {state.nativeUpdate && !state.bannerDismissed && tab !== 4 && (
+        <View style={[styles.otaBanner, styles.rowBetween, { backgroundColor: COLORS.espresso }]}>
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => setTab(4)}>
+            <Text style={styles.otaBannerText}>
+              📦 {isZh ? `有新版應用程式主體 v${state.nativeUpdate.versionName} — 點擊前往設定更新` : `App Shell v${state.nativeUpdate.versionName} available — tap to update in Settings`}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={{ paddingLeft: 10 }} onPress={() => PawPartyBridge.dismissUpdateBanner()}>
+            <Text style={styles.otaBannerText}>✕</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Main Tab Body */}
@@ -1085,7 +1058,7 @@ export default function App() {
                         <View
                           style={[
                             styles.progressFill,
-                            { width: `${Math.round((state.nativeUpdateProgress ?? 0) * 100)}%`, backgroundColor: COLORS.coral },
+                            { width: `${Math.round(Math.max(0, Math.min(1, state.nativeUpdateProgress ?? 0)) * 100)}%`, backgroundColor: COLORS.coral },
                           ]}
                         />
                       </View>
@@ -1098,7 +1071,7 @@ export default function App() {
                     >
                       <Text style={styles.primaryBtnText}>
                         {state.isDownloadingNativeUpdate
-                          ? `${isZh ? '下載中' : 'Downloading'} ${Math.round((state.nativeUpdateProgress ?? 0) * 100)}%`
+                          ? `${isZh ? '下載中' : 'Downloading'} ${Math.round(Math.max(0, Math.min(1, state.nativeUpdateProgress ?? 0)) * 100)}%`
                           : (isZh ? `⬇️ 下載並安裝主體 v${state.nativeUpdate.versionName}` : `⬇️ Install App Shell v${state.nativeUpdate.versionName}`)}
                       </Text>
                     </TouchableOpacity>
@@ -1133,8 +1106,6 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                 )}
-                {!!state.infoMessage && <Text style={styles.infoText}>{state.infoMessage}</Text>}
-                {!!state.errorMessage && <Text style={styles.errorText}>{state.errorMessage}</Text>}
               </View>
             </View>
 
@@ -1232,8 +1203,7 @@ export default function App() {
                     style={{ marginVertical: 10, alignItems: 'center' }}
                     onPress={() => {
                       PawPartyBridge.pokePet(inspectPet.id);
-                      setPokeToast(isZh ? '💖 貼貼！好開心～' : '💖 Yay! So happy~');
-                      setTimeout(() => setPokeToast(null), 900);
+                      showTimedPokeToast(isZh ? '💖 貼貼！好開心～' : '💖 Yay! So happy~');
                     }}
                   >
                     <PetSprite
@@ -1263,8 +1233,7 @@ export default function App() {
                             style={[styles.actionPill, { marginRight: 6 }]}
                             onPress={() => {
                               PawPartyBridge.feedPet(inspectPet.id, f.id);
-                              setPokeToast(`${f.emoji} +${f.heartGain}♥ 💖`);
-                              setTimeout(() => setPokeToast(null), 900);
+                              showTimedPokeToast(`${f.emoji} +${f.heartGain}♥ 💖`);
                             }}
                           >
                             <Text style={styles.actionPillText}>
@@ -1455,7 +1424,7 @@ export default function App() {
               {[
                 ...allUnlockedSkins.filter(s => s.id !== state.profile.avatarId).map(s => ({ id: s.id, label: isZh ? s.nameZh : s.nameEn })),
                 ...state.starterPresets.filter(s => s.id !== state.profile.avatarId),
-              ].slice(0, 12).map(m => (
+              ].map(m => (
                 <TouchableOpacity
                   key={m.id}
                   style={[styles.actionPill, { marginRight: 6 }, pcMessengerId === m.id && styles.actionPillDone]}
@@ -1587,6 +1556,28 @@ export default function App() {
                 </TouchableOpacity>
               </>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Foraged Snacks Discovery Modal */}
+      <Modal
+        visible={(state.recentForageDrops?.length ?? 0) > 0}
+        transparent
+        animationType="fade"
+        onRequestClose={() => PawPartyBridge.dismissForageDrops()}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>🍓 {isZh ? '寵物尋寶找到點心！' : 'Your Pets Found Snacks!'}</Text>
+            {(state.recentForageDrops ?? []).map((d, idx) => (
+              <Text key={`${d.skinId}_${d.foodId}_${idx}`} style={[styles.postBody, { marginTop: 6 }]}>
+                {d.emoji} {isZh ? `${d.petName} 撿到了 ${d.nameZh}！` : `${d.petName} found ${d.nameEn}!`}
+              </Text>
+            ))}
+            <TouchableOpacity style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]} onPress={() => PawPartyBridge.dismissForageDrops()}>
+              <Text style={styles.primaryBtnText}>{isZh ? '收進點心袋 🎒' : 'Put in Bag 🎒'}</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

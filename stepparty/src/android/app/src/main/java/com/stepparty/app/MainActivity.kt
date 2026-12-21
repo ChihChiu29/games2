@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,13 +50,19 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private var activityPermRequested = false
     private var myHealthConnectCallback: (() -> Unit)? = null
     private var myRestartCallback: (() -> Unit)? = null
-    private var myPickPhotoCallback: (((String?) -> Unit) -> Unit)? = null
+    private var myPickPhotoCallback: ((Int, Int, Boolean, (String?) -> Unit) -> Unit)? = null
     private var pendingPhotoCallback: ((String?) -> Unit)? = null
+    private var pendingMaxDim: Int = 960
+    private var pendingQuality: Int = 85
+    private var pendingCropSquare: Boolean = false
 
     private val pickPhotoLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         val cb = pendingPhotoCallback
+        val maxDim = pendingMaxDim
+        val quality = pendingQuality
+        val cropSquare = pendingCropSquare
         pendingPhotoCallback = null
         if (uri == null || cb == null) {
             cb?.invoke(null)
@@ -63,7 +71,9 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         lifecycleScope.launch {
             var delivered = false
             try {
-                val b64 = withContext(Dispatchers.IO) { decodeAndShrinkToWebpBase64(uri) }
+                val b64 = withContext(Dispatchers.IO) {
+                    decodeAndShrinkToWebpBase64(uri, maxDim = maxDim, quality = quality, cropSquare = cropSquare)
+                }
                 delivered = true
                 cb(b64)
             } finally {
@@ -87,6 +97,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        activityPermRequested = savedInstanceState?.getBoolean("activity_perm_requested", false) ?: false
 
         PawPartyBridgeHolder.attachViewModel(vm)
         val hcCb: () -> Unit = {
@@ -96,10 +107,13 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         }
         val restartCb: () -> Unit = {
             runOnUiThread {
-                // Rebuild ReactInstanceManager so a newly downloaded OTA bundle takes effect immediately
+                // Cleanly unmount ReactRootView before clearing ReactInstanceManager so old & new instances don't race
+                runCatching { reactRootView?.unmountReactApplication() }
+                reactRootView = null
                 runCatching {
                     (application as? ReactApplication)?.reactNativeHost?.clear()
                 }
+                reactInstanceManager = null
                 val restart = Intent(this, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 }
@@ -107,10 +121,13 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 finish()
             }
         }
-        val pickPhotoCb: ((String?) -> Unit) -> Unit = { cb ->
+        val pickPhotoCb: (Int, Int, Boolean, (String?) -> Unit) -> Unit = { maxDim, quality, cropSquare, cb ->
             runOnUiThread {
                 pendingPhotoCallback?.invoke(null)
                 pendingPhotoCallback = cb
+                pendingMaxDim = maxDim.coerceIn(64, 1440)
+                pendingQuality = quality.coerceIn(50, 95)
+                pendingCropSquare = cropSquare
                 runCatching { pickPhotoLauncher.launch("image/*") }.onFailure {
                     pendingPhotoCallback = null
                     cb(null)
@@ -154,17 +171,19 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         setContentView(safeContainer)
         ViewCompat.requestApplyInsets(safeContainer)
 
-        // Stream ViewModel state to React Native JS and manage permissions/sensor
+        // Stream ViewModel state to React Native JS on a background thread (StateFlow is inherently conflated)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 vm.uiState.collect { state ->
-                    PawPartyBridgeHolder.notifyStateChanged(applicationContext, state)
                     if (state.profile.setupComplete) {
                         if (!activityPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             activityPermRequested = true
                             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         }
                         vm.startSensorIfNeeded()
+                    }
+                    withContext(Dispatchers.Default) {
+                        PawPartyBridgeHolder.notifyStateChanged(applicationContext, state)
                     }
                 }
             }
@@ -213,12 +232,33 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         super.onDestroy()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("activity_perm_requested", activityPermRequested)
+    }
+
     override fun invokeDefaultOnBackPressed() {
         onBackPressedDispatcher.onBackPressed()
     }
 
-    private fun decodeAndShrinkToWebpBase64(uri: Uri): String? = runCatching {
-        val maxDim = 960
+    private fun decodeAndShrinkToWebpBase64(
+        uri: Uri,
+        maxDim: Int = 960,
+        quality: Int = 85,
+        cropSquare: Boolean = false,
+    ): String? = runCatching {
+        // Read EXIF orientation so portrait camera photos are upright
+        val rotationDegrees = contentResolver.openInputStream(uri)?.use { stream ->
+            runCatching {
+                when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            }.getOrDefault(0f)
+        } ?: 0f
+
         // Pass 1: read dimensions only to avoid OOM on 12-50MP camera photos
         val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
@@ -233,12 +273,26 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val raw = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
             ?: return@runCatching null
+        var rotated: Bitmap = raw
+        var cropped: Bitmap? = null
         var bmp: Bitmap? = null
         try {
-            val scale = minOf(1f, maxDim.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1))
-            val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
-            val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
-            bmp = if (scale < 1f) Bitmap.createScaledBitmap(raw, targetW, targetH, true) else raw
+            if (rotationDegrees != 0f) {
+                val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            }
+            val src = if (cropSquare && rotated.width != rotated.height) {
+                val side = minOf(rotated.width, rotated.height)
+                val x = (rotated.width - side) / 2
+                val y = (rotated.height - side) / 2
+                Bitmap.createBitmap(rotated, x, y, side, side).also { cropped = it }
+            } else {
+                rotated
+            }
+            val scale = minOf(1f, maxDim.toFloat() / maxOf(src.width, src.height).coerceAtLeast(1))
+            val targetW = (src.width * scale).toInt().coerceAtLeast(1)
+            val targetH = (src.height * scale).toInt().coerceAtLeast(1)
+            bmp = if (scale < 1f) Bitmap.createScaledBitmap(src, targetW, targetH, true) else src
             val out = ByteArrayOutputStream()
             val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Bitmap.CompressFormat.WEBP_LOSSY
@@ -246,10 +300,12 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 @Suppress("DEPRECATION")
                 Bitmap.CompressFormat.WEBP
             }
-            bmp.compress(fmt, 85, out)
+            bmp.compress(fmt, quality, out)
             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         } finally {
-            if (bmp != null && bmp !== raw && !bmp.isRecycled) bmp.recycle()
+            if (bmp != null && bmp !== cropped && bmp !== rotated && bmp !== raw && !bmp.isRecycled) bmp.recycle()
+            if (cropped != null && cropped !== rotated && cropped !== raw && !cropped!!.isRecycled) cropped!!.recycle()
+            if (rotated !== raw && !rotated.isRecycled) rotated.recycle()
             if (!raw.isRecycled) raw.recycle()
         }
     }.getOrNull()

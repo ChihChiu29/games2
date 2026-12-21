@@ -7,7 +7,7 @@ const emitter = Native ? new NativeEventEmitter(Native) : null;
 const OTA_MANIFEST_URL =
   'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/manifest.json';
 const GITHUB_RELEASES_API =
-  'https://api.github.com/repos/ChihChiu29/games2/releases?per_page=10';
+  'https://api.github.com/repos/ChihChiu29/games2/releases?per_page=100';
 
 function isNewerSemver(remote: string, current: string): boolean {
   const r = remote.trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
@@ -170,10 +170,41 @@ export const PawPartyBridge = {
     displayName: string;
     customMessages: string[];
     roomId: string;
+    avatarType?: string;
+    avatarId?: string;
+    avatarBase64?: string | null;
+    avatarFrame1Url?: string | null;
+    avatarFrame2Url?: string | null;
   }) => Native?.updateProfile(JSON.stringify(payload)),
-  checkNativeApkUpdate: () => Native?.checkNativeApkUpdate(),
+  checkNativeApkUpdate: async (): Promise<{
+    hasUpdate: boolean;
+    versionName: string;
+    versionCode: number;
+    releaseNotes: string;
+    error: string | null;
+  } | null> => {
+    if (!Native?.checkNativeApkUpdate) return null;
+    const raw = await Native.checkNativeApkUpdate();
+    if (typeof raw === 'string' && raw.startsWith('{')) {
+      return JSON.parse(raw);
+    }
+    return null;
+  },
+  dismissUpdateBanner: () => Native?.dismissUpdateBanner?.(),
+  dismissOtaBanner: () => Native?.dismissOtaBanner?.(),
+  clearOtaAndReload: () => Native?.clearOtaAndReload?.(),
   installNativeApkUpdate: () => Native?.installNativeApkUpdate(),
+  pickImage: async (options?: { maxDim?: number; quality?: number; cropSquare?: boolean }): Promise<string | null> => {
+    if (Native?.pickImage) {
+      return Native.pickImage(options ? JSON.stringify(options) : null);
+    }
+    if (Native?.pickPostcardPhoto) {
+      return Native.pickPostcardPhoto();
+    }
+    return null;
+  },
   pickPostcardPhoto: async (): Promise<string | null> => {
+    if (Native?.pickImage) return Native.pickImage(null);
     if (!Native?.pickPostcardPhoto) return null;
     return Native.pickPostcardPhoto();
   },
@@ -183,5 +214,8 @@ export const PawPartyBridge = {
     messengerSkinId: string;
     photoBase64: string;
     message: string;
+    frameBorderHex?: string | null;
+    frameBgHex?: string | null;
+    stampText?: string | null;
   }) => Native?.sendPostcard(JSON.stringify(payload)),
 };

@@ -123,6 +123,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var kickVotesObserveJob: Job? = null
     private var kickNoticeObserveJob: Job? = null
     private var otaSignalObserveJob: Job? = null
+    private var lastSignaledNativeCode: Int = 0
     private var observedRoomId: String? = null
     private val likingPostIds = mutableSetOf<String>()
     private val kickVotingTargetIds = mutableSetOf<String>()
@@ -226,10 +227,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             }
                             _uiState.update { it.copy(availableOtaUpdate = otaBanner) }
 
-                            // Also notify if a newer App Shell APK is pushed (still never auto-downloads!)
+                            // Also notify if a newer App Shell APK is pushed (at most once per signaled versionCode; never auto-downloads!)
                             if (sig.latestNativeVersionCode > BuildConfig.VERSION_CODE &&
-                                _uiState.value.bannerUpdate?.versionCode != sig.latestNativeVersionCode
+                                sig.latestNativeVersionCode > lastSignaledNativeCode
                             ) {
+                                lastSignaledNativeCode = sig.latestNativeVersionCode
                                 checkForUpdates(userInitiated = false)
                             }
                         }
@@ -908,6 +910,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         messengerSkinId: String,
         photoBase64: String,
         message: String,
+        frameBorderHex: String? = null,
+        frameBgHex: String? = null,
+        stampText: String? = null,
     ) {
         val ui = _uiState.value
         val profile = ui.profile
@@ -938,7 +943,13 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     rejected = false,
                     createdAtMs = System.currentTimeMillis(),
                 )
-                val bakedWebp = PostcardExporter.bakeStandalonePostcardWebp(getApplication(), rawPostcard)
+                val bakedWebp = PostcardExporter.bakeStandalonePostcardWebp(
+                    context = getApplication(),
+                    postcard = rawPostcard,
+                    frameBorderHex = frameBorderHex,
+                    frameBgHex = frameBgHex,
+                    stampTextOverride = stampText,
+                )
                 val postcard = if (!bakedWebp.isNullOrBlank()) {
                     rawPostcard.copy(photoBase64 = bakedWebp, isBaked = true)
                 } else {
@@ -1464,8 +1475,18 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(bannerDismissed = true) }
     }
 
-    fun checkForUpdates(userInitiated: Boolean) {
-        if (_uiState.value.isCheckingUpdate) return
+    fun dismissOtaBanner() {
+        _uiState.update { it.copy(availableOtaUpdate = null) }
+    }
+
+    fun checkForUpdates(
+        userInitiated: Boolean,
+        onComplete: ((AppUpdateInfo?, String?) -> Unit)? = null,
+    ) {
+        if (_uiState.value.isCheckingUpdate) {
+            onComplete?.invoke(_uiState.value.bannerUpdate, null)
+            return
+        }
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -1503,6 +1524,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             showUpdateDialog = userInitiated,
                         )
                     }
+                    onComplete?.invoke(remote, null)
                 } else {
                     prefs.clearPendingUpdate()
                     _uiState.update {
@@ -1513,14 +1535,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             infoMessage = if (userInitiated) currentStrings().upToDateInfo(BuildConfig.VERSION_NAME) else it.infoMessage,
                         )
                     }
+                    onComplete?.invoke(null, null)
                 }
             }.onFailure { err ->
+                val msg = "${currentStrings().updateFailedPrefix}${err.message}"
                 _uiState.update {
                     it.copy(
                         isCheckingUpdate = false,
-                        errorMessage = if (userInitiated) "${currentStrings().updateFailedPrefix}${err.message}" else it.errorMessage,
+                        errorMessage = if (userInitiated) msg else it.errorMessage,
                     )
                 }
+                onComplete?.invoke(null, msg)
             }
         }
     }
@@ -1971,6 +1996,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     override fun onCleared() {
+        otaSignalObserveJob?.cancel()
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
         kickVotesObserveJob?.cancel()

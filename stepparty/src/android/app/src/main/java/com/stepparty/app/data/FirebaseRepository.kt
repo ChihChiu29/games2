@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
@@ -1177,6 +1178,117 @@ class FirebaseRepository(private val context: Context) {
             .collection("socialEvents").document(eventId)
             .delete()
             .await()
+    }
+
+    /** Real-time listener for the room's Bulletin / Moments feed (newest 50 posts). */
+    fun observeRoomBulletin(roomId: String): Flow<List<BulletinPost>> = callbackFlow {
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val reg = db.collection("rooms").document(cleanRoom)
+            .collection("bulletin")
+            .orderBy("createdAtMs", Query.Direction.DESCENDING)
+            .limit(BulletinPost.MAX_POSTS_PER_ROOM.toLong())
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    close(err)
+                    return@addSnapshotListener
+                }
+                val posts = snap?.documents?.mapNotNull { doc -> parseBulletinPost(doc) }.orEmpty()
+                trySend(posts)
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /**
+     * Publishes a new Bulletin / Moments post (with optional attached postcard) and
+     * prunes any overflow posts beyond the latest [BulletinPost.MAX_POSTS_PER_ROOM] (50).
+     */
+    suspend fun createBulletinPost(roomId: String, post: BulletinPost) {
+        if (roomId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val col = db.collection("rooms").document(cleanRoom).collection("bulletin")
+
+        val doc = mutableMapOf<String, Any?>(
+            "id" to post.id,
+            "authorUserId" to uid,
+            "authorDisplayName" to post.authorDisplayName.take(32),
+            "authorAvatarType" to post.authorAvatarType,
+            "authorAvatarId" to post.authorAvatarId,
+            "authorAvatarBase64" to post.authorAvatarBase64,
+            "authorFrame1Url" to post.authorFrame1Url,
+            "authorFrame2Url" to post.authorFrame2Url,
+            "text" to post.text.take(BulletinPost.MAX_TEXT_LENGTH),
+            "likedBy" to emptyList<String>(),
+            "createdAtMs" to post.createdAtMs,
+            "expireAt" to playerExpireAt(),
+        )
+        if (post.attachedPostcard != null) {
+            doc["attachedPostcard"] = serializePostcard(post.attachedPostcard)
+        }
+        col.document(post.id).set(doc).await()
+
+        // Prune overflow posts beyond the 50 most recent (best-effort so post creation never fails)
+        runCatching {
+            val snap = col
+                .orderBy("createdAtMs", Query.Direction.DESCENDING)
+                .limit((BulletinPost.MAX_POSTS_PER_ROOM + 20).toLong())
+                .get()
+                .await()
+            val overflow = snap.documents.drop(BulletinPost.MAX_POSTS_PER_ROOM)
+            if (overflow.isNotEmpty()) {
+                val batch = db.batch()
+                overflow.forEach { batch.delete(it.reference) }
+                batch.commit().await()
+            }
+        }
+    }
+
+    /** Atomically toggles the current user's like on a Bulletin post. */
+    suspend fun toggleBulletinLike(roomId: String, postId: String, currentlyLiked: Boolean) {
+        if (roomId.isBlank() || postId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val op = if (currentlyLiked) FieldValue.arrayRemove(uid) else FieldValue.arrayUnion(uid)
+        db.collection("rooms").document(cleanRoom)
+            .collection("bulletin").document(postId)
+            .update("likedBy", op)
+            .await()
+    }
+
+    /** Deletes a Bulletin post from the room feed. */
+    suspend fun deleteBulletinPost(roomId: String, postId: String) {
+        if (roomId.isBlank() || postId.isBlank()) return
+        ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        db.collection("rooms").document(cleanRoom)
+            .collection("bulletin").document(postId)
+            .delete()
+            .await()
+    }
+
+    private fun parseBulletinPost(doc: DocumentSnapshot): BulletinPost? {
+        val authorId = doc.getString("authorUserId") ?: return null
+        val authorName = doc.getString("authorDisplayName") ?: "Friend"
+        val likedBy = (doc.get("likedBy") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val attached = parsePostcardMap(null, doc.get("attachedPostcard") as? Map<*, *>)
+        return BulletinPost(
+            id = doc.getString("id")?.takeIf { it.isNotBlank() } ?: doc.id,
+            authorUserId = authorId,
+            authorDisplayName = authorName,
+            authorAvatarType = doc.getString("authorAvatarType") ?: "preset",
+            authorAvatarId = doc.getString("authorAvatarId") ?: "shiba",
+            authorAvatarBase64 = doc.getString("authorAvatarBase64"),
+            authorFrame1Url = doc.getString("authorFrame1Url"),
+            authorFrame2Url = doc.getString("authorFrame2Url"),
+            text = doc.getString("text") ?: "",
+            attachedPostcard = attached,
+            likedBy = likedBy,
+            createdAtMs = (doc.getLong("createdAtMs") ?: 0L).coerceAtLeast(0L),
+        )
     }
 
     private fun serializePostcard(p: Postcard): Map<String, Any?> = mapOf(

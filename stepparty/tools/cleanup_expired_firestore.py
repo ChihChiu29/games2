@@ -31,6 +31,7 @@ from google.cloud.firestore_v1 import FieldFilter
 COLLECTION_GROUPS = [
     "postcards",
     "socialEvents",
+    "bulletin",
     "members",
     "weekEntries",
     "gacha",
@@ -77,7 +78,7 @@ def main() -> int:
                         exp = doc.to_dict().get("expireAt")
                         if isinstance(exp, datetime.datetime) and exp < now:
                             expired_refs.append(doc.reference)
-            elif cg in ("members", "weekEntries", "socialEvents"):
+            elif cg in ("members", "weekEntries", "socialEvents", "bulletin"):
                 for rref in db.collection("rooms").list_documents():
                     for doc in rref.collection(cg).stream():
                         exp = doc.to_dict().get("expireAt")

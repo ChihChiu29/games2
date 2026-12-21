@@ -72,6 +72,7 @@ import com.stepparty.app.steps.StepManager
 import com.stepparty.app.ui.components.ForageResultDialog
 import com.stepparty.app.ui.components.PostcardDeliveryDialog
 import com.stepparty.app.ui.components.SocialInboxDialog
+import com.stepparty.app.ui.screens.BulletinScreen
 import com.stepparty.app.ui.screens.GachaAndIconsScreen
 import com.stepparty.app.ui.screens.HistoryScreen
 import com.stepparty.app.ui.screens.PlayScreen
@@ -79,7 +80,11 @@ import com.stepparty.app.ui.screens.PostcardsScreen
 import com.stepparty.app.ui.screens.ProfileScreen
 import com.stepparty.app.ui.screens.SetupScreen
 import com.stepparty.app.ui.theme.CoralPrimary
+import com.stepparty.app.ui.theme.CreamBackground
+import com.stepparty.app.ui.theme.EspressoText
 import com.stepparty.app.ui.theme.LocalStrings
+import com.stepparty.app.ui.theme.MutedBrown
+import com.stepparty.app.ui.theme.SoftPeachSurface
 import com.stepparty.app.ui.theme.StepPartyTheme
 import com.stepparty.app.ui.theme.stringsFor
 import com.stepparty.app.viewmodel.StepPartyViewModel
@@ -99,6 +104,7 @@ class MainActivity : ComponentActivity() {
 private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
     val state by vm.uiState.collectAsState()
     var currentTab by remember { mutableIntStateOf(0) }
+    var socialSubTab by remember { mutableIntStateOf(0) } // 0 = Moments (朋友圈), 1 = Postcards (明信片)
 
     val healthPermLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract(),
@@ -232,10 +238,10 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                                     }
                                 },
                             ) {
-                                Icon(Icons.Default.Mail, contentDescription = strings.navPostcards)
+                                Icon(Icons.Default.Mail, contentDescription = strings.navSocial)
                             }
                         },
-                        label = { Text(strings.navPostcards, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
+                        label = { Text(strings.navSocial, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     )
                     NavigationBarItem(
                         selected = currentTab == 3,
@@ -363,23 +369,87 @@ private fun StepPartyApp(vm: StepPartyViewModel = viewModel()) {
                             },
                         )
 
-                        2 -> PostcardsScreen(
-                            profile = state.profile,
-                            roomCurrent = state.roomCurrent,
-                            gachaSeason = state.gachaSeason,
-                            gachaState = state.gachaState,
-                            receivedPostcards = state.receivedPostcards,
-                            sentPostcards = state.sentPostcards,
-                            isSending = state.isSendingPostcard,
-                            infoMessage = state.infoMessage,
-                            errorMessage = state.errorMessage,
-                            onSendPostcard = { toUid, toName, messengerId, photoB64, msg ->
-                                vm.sendPostcard(toUid, toName, messengerId, photoB64, msg)
-                            },
-                            onToggleShowoff = { pc -> vm.toggleShowoffPostcard(pc) },
-                            onDeletePostcard = { pc -> vm.deletePostcard(pc) },
-                            onSavePostcard = { pc -> vm.savePostcardToGallery(pc) },
-                        )
+                        2 -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(CreamBackground),
+                        ) {
+                            // 2-segment Social switcher: 📢 Moments (朋友圈) | ✉️ Postcards (明信片)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                listOf(
+                                    0 to strings.socialTabMoments,
+                                    1 to if (unreadPostcards > 0) "${strings.socialTabPostcards} ($unreadPostcards)" else strings.socialTabPostcards,
+                                ).forEach { (idx, label) ->
+                                    val selected = socialSubTab == idx
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) CoralPrimary else Color.Transparent)
+                                            .clickable {
+                                                socialSubTab = idx
+                                                vm.clearMessages()
+                                                if (idx == 1) vm.loadPostcards()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (selected) Color.White else MutedBrown,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (socialSubTab == 0) {
+                                    BulletinScreen(
+                                        profile = state.profile,
+                                        gachaSeason = state.gachaSeason,
+                                        gachaState = state.gachaState,
+                                        posts = state.bulletinPosts,
+                                        existingPostcards = state.receivedPostcards,
+                                        isPosting = state.isPostingBulletin,
+                                        infoMessage = state.infoMessage,
+                                        errorMessage = state.errorMessage,
+                                        onCreatePost = { text, card, onDone -> vm.postBulletin(text, card, onDone) },
+                                        onToggleLike = { post -> vm.toggleBulletinLike(post) },
+                                        onDeletePost = { post -> vm.deleteBulletinPost(post) },
+                                        onSavePostcard = { pc -> vm.savePostcardToGallery(pc) },
+                                    )
+                                } else {
+                                    PostcardsScreen(
+                                        profile = state.profile,
+                                        roomCurrent = state.roomCurrent,
+                                        gachaSeason = state.gachaSeason,
+                                        gachaState = state.gachaState,
+                                        receivedPostcards = state.receivedPostcards,
+                                        sentPostcards = state.sentPostcards,
+                                        isSending = state.isSendingPostcard,
+                                        infoMessage = state.infoMessage,
+                                        errorMessage = state.errorMessage,
+                                        onSendPostcard = { toUid, toName, messengerId, photoB64, msg ->
+                                            vm.sendPostcard(toUid, toName, messengerId, photoB64, msg)
+                                        },
+                                        onToggleShowoff = { pc -> vm.toggleShowoffPostcard(pc) },
+                                        onDeletePostcard = { pc -> vm.deletePostcard(pc) },
+                                        onSavePostcard = { pc -> vm.savePostcardToGallery(pc) },
+                                    )
+                                }
+                            }
+                        }
 
                         3 -> HistoryScreen(
                             profile = state.profile,

@@ -22,11 +22,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
    ```bash
    cd stepparty
    ./build.sh
-   # Output: stepparty/release/stepparty_v3.53.apk
+   # Output: stepparty/release/stepparty_v3.55.apk
    ```
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v3.55:** Polished Room Bulletin / Moments (`朋友圈`) from QA audit: added per-post in-flight guard on ❤️ Like to prevent rapid double-tap races; kept composer open with progress spinner until upload succeeds (preserving draft on error) with synchronous `isPostingBulletin` guard; added live 30s relative-time ticker; removed duplicate pencil icon on Post button; and tightened button/switcher padding for narrow screens.
+- **v3.54:** Added **Room Bulletin / 朋友圈 (`Moments`)** merged into the **Social / 動態** tab alongside **Postcards / 明信片** (2-segment switcher `📢 Moments | ✉️ Postcards`): live newest-first room feed capped at the 50 most recent posts (auto-pruned), optional postcard attachment (pick an existing received/souvenir postcard OR create a new 3:2 framed photo postcard right in the composer), atomic ❤️ Like toggle, author 🗑️ Delete, and full-screen postcard viewer with Save to Gallery.
 - **v3.53:** Converted `FirebaseRepository.saveGachaUserState()` into an **atomic monotonic Firestore transaction** that unions `unlockedSkinIds`, `unlockedSkinsMeta`, `claimedWinWeeks`, `claimedCoopWeeks`, `souvenirClaimedSkinIds`, and `max(peakLifetimeSteps)` with the server snapshot — making it impossible for a stale in-memory client to ever overwrite server-granted pets or past unlocks.
 - **v3.52:** Deep-audit hardening: cached remote-URL pet sprites (`filesDir/widget_pet_cache.png`) so the Home Screen Widget renders exclusive & future remote-only pets cleanly instead of falling back to Shiba; persisted 5♥ souvenir postcards *before* marking `souvenirClaimedSkinIds` so a transient failure can never permanently lose a one-time souvenir; localized starter pet names in `StepSyncWorker` 5♥ souvenirs; preserved selected friend in `GiftSnackDialog` during live room updates; and localized the `"✨ Exclusive / 限定專屬"` section header on the Pets tab.
 - **v3.51:** Preserved `souvenirPostcardUrl` inside `unlockedSkinsMeta` in `FirebaseRepository` (`getGachaUserState` & `saveGachaUserState`) so exclusive non-banner Legendary pets retain their custom 5-Heart Souvenir Postcard URLs across saves.

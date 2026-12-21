@@ -7,6 +7,7 @@ import com.stepparty.app.BuildConfig
 import com.stepparty.app.audio.BgmPlayer
 import com.stepparty.app.data.AppUpdateInfo
 import com.stepparty.app.data.AppUpdater
+import com.stepparty.app.data.BulletinPost
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.CoopGoalEngine
 import com.stepparty.app.data.DailyHistoryResponse
@@ -82,6 +83,8 @@ data class StepPartyUiState(
     val sentPostcards: List<Postcard> = emptyList(),
     val deliveringPostcard: Postcard? = null,
     val isSendingPostcard: Boolean = false,
+    val bulletinPosts: List<BulletinPost> = emptyList(),
+    val isPostingBulletin: Boolean = false,
     val isDrawingGacha: Boolean = false,
     val bannerUpdate: AppUpdateInfo? = null,
     val bannerDismissed: Boolean = false,
@@ -109,7 +112,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<StepPartyUiState> = _uiState.asStateFlow()
 
     private var roomObserveJob: Job? = null
+    private var bulletinObserveJob: Job? = null
     private var observedRoomId: String? = null
+    private val likingPostIds = mutableSetOf<String>()
     private val gachaMutex = Mutex()
     private val stepSyncMutex = Mutex()
     private var gachaLoaded = false
@@ -183,6 +188,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun startObservingRoom(roomId: String) {
         roomObserveJob?.cancel()
+        bulletinObserveJob?.cancel()
         observedRoomId = roomId
         if (!repo.isConfigured()) return
         roomObserveJob = viewModelScope.launch {
@@ -200,6 +206,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(errorMessage = "${currentStrings().connFailedPrefix}${err.message}") }
+                }
+        }
+        bulletinObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeRoomBulletin(roomId)
+                        .catch { /* keep existing feed on transient listener error */ }
+                        .collect { posts ->
+                            _uiState.update { it.copy(bulletinPosts = posts) }
+                        }
                 }
         }
     }
@@ -1620,6 +1636,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         receivedPostcards = if (roomChanged) emptyList() else it.receivedPostcards,
                         sentPostcards = if (roomChanged) emptyList() else it.sentPostcards,
                         deliveringPostcard = if (roomChanged) null else it.deliveringPostcard,
+                        bulletinPosts = if (roomChanged) emptyList() else it.bulletinPosts,
                         infoMessage = currentStrings().settingsSavedInfo,
                     )
                 }
@@ -1670,8 +1687,119 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun postBulletin(text: String, attachedPostcard: Postcard?, onSuccess: () -> Unit = {}) {
+        val ui = _uiState.value
+        val profile = ui.profile
+        val trimmed = text.trim().take(BulletinPost.MAX_TEXT_LENGTH)
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        if (ui.isPostingBulletin || (trimmed.isEmpty() && attachedPostcard == null)) return
+        // Set synchronously before launch to prevent double-submit races
+        _uiState.update { it.copy(isPostingBulletin = true, errorMessage = null) }
+        viewModelScope.launch {
+            runCatching {
+                val hydratedCard = attachedPostcard?.let { localPostcards.ensurePhotoBase64(it) }
+                val post = BulletinPost(
+                    id = "post_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                    authorUserId = profile.userId,
+                    authorDisplayName = profile.displayName.ifBlank { "Friend" },
+                    authorAvatarType = profile.avatarType,
+                    authorAvatarId = profile.avatarId,
+                    authorAvatarBase64 = profile.avatarBase64,
+                    authorFrame1Url = profile.avatarFrame1Url,
+                    authorFrame2Url = profile.avatarFrame2Url,
+                    text = trimmed,
+                    attachedPostcard = hydratedCard,
+                    likedBy = emptyList(),
+                    createdAtMs = System.currentTimeMillis(),
+                )
+                repo.createBulletinPost(profile.roomId, post)
+                post
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isPostingBulletin = false,
+                        infoMessage = currentStrings().bulletinPostedInfo,
+                    )
+                }
+                onSuccess()
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isPostingBulletin = false,
+                        errorMessage = "${currentStrings().saveFailedPrefix}${err.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleBulletinLike(post: BulletinPost) {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        val uid = profile.userId
+        if (uid.isBlank() || !likingPostIds.add(post.id)) return
+        val currentlyLiked = uid in post.likedBy
+        // Optimistic toggle for crisp UI feedback
+        _uiState.update { ui ->
+            ui.copy(
+                bulletinPosts = ui.bulletinPosts.map { p ->
+                    if (p.id == post.id) {
+                        val nextLikes = if (currentlyLiked) p.likedBy - uid else (p.likedBy + uid).distinct()
+                        p.copy(likedBy = nextLikes)
+                    } else {
+                        p
+                    }
+                },
+            )
+        }
+        viewModelScope.launch {
+            try {
+                runCatching {
+                    repo.toggleBulletinLike(profile.roomId, post.id, currentlyLiked)
+                }.onFailure {
+                    // Revert optimistic toggle on network error
+                    _uiState.update { ui ->
+                        ui.copy(
+                            bulletinPosts = ui.bulletinPosts.map { p ->
+                                if (p.id == post.id) {
+                                    val reverted = if (currentlyLiked) (p.likedBy + uid).distinct() else p.likedBy - uid
+                                    p.copy(likedBy = reverted)
+                                } else {
+                                    p
+                                }
+                            },
+                        )
+                    }
+                }
+            } finally {
+                likingPostIds.remove(post.id)
+            }
+        }
+    }
+
+    fun deleteBulletinPost(post: BulletinPost) {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        if (post.authorUserId != profile.userId) return
+        viewModelScope.launch {
+            runCatching {
+                repo.deleteBulletinPost(profile.roomId, post.id)
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        bulletinPosts = it.bulletinPosts.filterNot { p -> p.id == post.id },
+                        infoMessage = currentStrings().bulletinDeletedInfo,
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+            }
+        }
+    }
+
     override fun onCleared() {
         roomObserveJob?.cancel()
+        bulletinObserveJob?.cancel()
         stopSensor()
         bgmPlayer.release()
         super.onCleared()

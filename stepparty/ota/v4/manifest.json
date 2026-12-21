@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.8",
+  "bundleVersion": "4.9",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "ce651afaa28ae074163c0510eb531775958c7cfbed967dfa19c0d27efa4041e9",
-  "changelogEn": "Real-time Firebase update banner (click-to-update only — never auto-updates)!",
-  "changelogZh": "即時 Firebase 更新通知橫幅（點擊才更新，絕不自動更新）！"
+  "sha256": "da8be8bd015e8b60a11374484b5be25830ab3d5fac23c1ea44139bde54ae4a45",
+  "changelogEn": "Keep phone's original status bar & navigation bar colors and never draw over them!",
+  "changelogZh": "保留手機原本的狀態列與導覽列背景色，絕不覆蓋系統列！"
 }

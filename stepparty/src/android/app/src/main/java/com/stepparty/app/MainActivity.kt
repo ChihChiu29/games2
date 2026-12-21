@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -133,14 +131,10 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         reactRootView = rootView
         rootView.startReactApplication(manager, "PawParty", null)
 
-        // Never draw behind status bar, display cutout, or system navigation bar (including Android 15 edge-to-edge)
+        // Never draw behind status bar, display cutout, or system navigation bar;
+        // let Android keep the phone's original system bar colors & icons.
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
         val safeContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#FFF9F4"))
             addView(
                 rootView,
                 FrameLayout.LayoutParams(

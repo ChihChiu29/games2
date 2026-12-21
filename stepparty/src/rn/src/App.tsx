@@ -7,7 +7,6 @@ import {
   Modal,
   SafeAreaView,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -298,7 +297,6 @@ export default function App() {
   if (!state.profile.setupComplete) {
     return (
       <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
         <ScrollView contentContainerStyle={styles.pad}>
           <Text style={styles.brandTitle}>🐾 {isZh ? '爪步派對' : 'PawParty'} v{state.activeJsVersion}</Text>
           <Text style={styles.mutedText}>
@@ -368,8 +366,6 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
-
       {/* Real-time Click-to-Update Content Patch Banner (never auto-updates!) */}
       {activeOtaBanner && (
         <TouchableOpacity style={styles.otaBanner} disabled={applyingOta} onPress={handleApplyOtaNow}>

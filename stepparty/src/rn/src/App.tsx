@@ -104,14 +104,20 @@ export default function App() {
 
     // Check-only OTA availability on launch & on foreground resume (NEVER auto-downloads or auto-updates!)
     let lastOtaCheckMs = Date.now();
-    const runSilentOtaCheck = () => {
-      PawPartyBridge.checkOtaAvailable()
+    const runSilentOtaCheck = (ver?: string, code?: number) => {
+      PawPartyBridge.checkOtaAvailable(ver ?? latestStateRef.current?.activeJsVersion, code ?? latestStateRef.current?.nativeVersionCode)
         .then(res => {
           if (res?.updated) setOtaBanner(res);
         })
         .catch(() => {});
     };
-    runSilentOtaCheck();
+    PawPartyBridge.getState().then(initial => {
+      if (initial) {
+        runSilentOtaCheck(initial.activeJsVersion, initial.nativeVersionCode);
+      } else {
+        runSilentOtaCheck();
+      }
+    });
 
     const appStateSub = AppState?.addEventListener?.('change', nextState => {
       if (nextState === 'active' && Date.now() - lastOtaCheckMs >= 15 * 60_000) {
@@ -258,7 +264,9 @@ export default function App() {
     setCheckingOta(true);
     try {
       // Check-only first (never auto-downloads without user confirmation)
-      const res = (await PawPartyBridge.checkOtaAvailable()) ?? (await PawPartyBridge.checkOtaUpdate());
+      const res =
+        (await PawPartyBridge.checkOtaAvailable(state?.activeJsVersion, state?.nativeVersionCode)) ??
+        (await PawPartyBridge.checkOtaUpdate());
       if (res.updated) {
         setOtaBanner(res);
         Alert.alert(
@@ -376,7 +384,7 @@ export default function App() {
           </Text>
         </TouchableOpacity>
       )}
-      {!activeOtaBanner && state.nativeUpdate && tab !== 4 && (
+      {state.nativeUpdate && tab !== 4 && (
         <TouchableOpacity style={[styles.otaBanner, { backgroundColor: COLORS.espresso }]} onPress={() => setTab(4)}>
           <Text style={styles.otaBannerText}>
             📦 {isZh ? `有新版應用程式主體 v${state.nativeUpdate.versionName} — 點擊前往設定更新` : `App Shell v${state.nativeUpdate.versionName} available — tap to update in Settings`}

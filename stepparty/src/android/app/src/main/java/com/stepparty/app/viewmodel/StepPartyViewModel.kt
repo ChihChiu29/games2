@@ -199,7 +199,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private fun currentStrings() = stringsFor(_uiState.value.language)
 
     private fun startObservingOtaSignal() {
-        if (!repo.isConfigured() || otaSignalObserveJob != null) return
+        if (!repo.isConfigured() || otaSignalObserveJob?.isActive == true) return
         otaSignalObserveJob = viewModelScope.launch {
             runCatching { repo.ensureSignedIn() }
                 .onSuccess {
@@ -1423,6 +1423,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, postcards, social events, and runs at most one update check per 24h. */
     fun onAppResumed() {
         bgmPlayer.onForeground()
+        startObservingOtaSignal()
         if (_uiState.value.profile.setupComplete) {
             checkForaging()
             loadPostcards()

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "4.9",
+  "bundleVersion": "4.10",
   "minNativeVersionCode": 68,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "da8be8bd015e8b60a11374484b5be25830ab3d5fac23c1ea44139bde54ae4a45",
-  "changelogEn": "Keep phone's original status bar & navigation bar colors and never draw over them!",
-  "changelogZh": "保留手機原本的狀態列與導覽列背景色，絕不覆蓋系統列！"
+  "sha256": "c7b55879fd86df860a27fa6fdf593bbfbc2b2d5b621910efd2af19c3d381d910",
+  "changelogEn": "Fixed pet running speed to a steady synchronized pace + reliable update banner on all shells!",
+  "changelogZh": "所有寵物統一固定跑步節奏，並修復所有主體版本的更新通知橫幅！"
 }

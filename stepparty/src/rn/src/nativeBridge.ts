@@ -4,6 +4,21 @@ import type { OtaCheckResult, PawPartyState } from './types';
 const Native = NativeModules.PawPartyNative;
 const emitter = Native ? new NativeEventEmitter(Native) : null;
 
+const OTA_MANIFEST_URL =
+  'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/manifest.json';
+
+function isNewerSemver(remote: string, current: string): boolean {
+  const r = remote.trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const c = current.trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const len = Math.max(r.length, c.length);
+  for (let i = 0; i < len; i++) {
+    const rv = r[i] ?? 0;
+    const cv = c[i] ?? 0;
+    if (rv !== cv) return rv > cv;
+  }
+  return false;
+}
+
 export const PawPartyBridge = {
   markBootHealthy: () => Native?.markBootHealthy(),
   getState: async (): Promise<PawPartyState | null> => {
@@ -23,10 +38,35 @@ export const PawPartyBridge = {
     });
     return () => sub.remove();
   },
-  checkOtaAvailable: async (): Promise<OtaCheckResult | null> => {
-    if (!Native?.checkOtaAvailable) return null;
-    const raw: string = await Native.checkOtaAvailable();
-    return JSON.parse(raw) as OtaCheckResult;
+  checkOtaAvailable: async (currentVersion?: string, nativeVersionCode?: number): Promise<OtaCheckResult | null> => {
+    if (Native?.checkOtaAvailable) {
+      const raw: string = await Native.checkOtaAvailable();
+      return JSON.parse(raw) as OtaCheckResult;
+    }
+    // JS-level check-only fallback for pre-v4.8 native shells (never auto-downloads!)
+    if (!currentVersion) return null;
+    try {
+      const resp = await fetch(`${OTA_MANIFEST_URL}?t=${Date.now()}`);
+      if (!resp.ok) return null;
+      const m = await resp.json();
+      const remoteVer = String(m.bundleVersion || '').trim();
+      const minCode = Number(m.minNativeVersionCode || 1);
+      if (nativeVersionCode && nativeVersionCode < minCode) {
+        return { updated: false, version: currentVersion, changelogEn: '', changelogZh: '', message: `Newer App Shell required (#${minCode})` };
+      }
+      if (remoteVer && isNewerSemver(remoteVer, currentVersion)) {
+        return {
+          updated: true,
+          version: remoteVer,
+          changelogEn: String(m.changelogEn || ''),
+          changelogZh: String(m.changelogZh || ''),
+          message: `Content Patch v${remoteVer} available`,
+        };
+      }
+      return { updated: false, version: currentVersion, changelogEn: '', changelogZh: '', message: `Up to date (v${currentVersion})` };
+    } catch {
+      return null;
+    }
   },
   checkOtaUpdate: async (): Promise<OtaCheckResult> => {
     const raw: string = await Native.checkOtaUpdate();

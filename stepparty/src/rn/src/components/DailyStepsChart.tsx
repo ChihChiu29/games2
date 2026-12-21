@@ -43,11 +43,14 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
   }, [sliced]);
 
   // Bucket into at most 28 bars so 90D/1Y/2Y stays crisp and tappable on phone screens
+  const isBucketed = sliced.length > 28;
   const bars = useMemo(() => {
     if (sliced.length <= 28) {
       return sliced.map(d => ({ label: d.date, steps: d.steps }));
     }
     const bucketSize = Math.ceil(sliced.length / 28);
+    const showYear = selectedRange >= 365;
+    const fmtDate = (d: string) => (showYear ? d : d.slice(5));
     const out: { label: string; steps: number }[] = [];
     for (let i = 0; i < sliced.length; i += bucketSize) {
       const chunk = sliced.slice(i, i + bucketSize);
@@ -55,11 +58,11 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
       const label =
         chunk.length === 1
           ? chunk[0].date
-          : `${chunk[0].date.slice(5)} ~ ${chunk[chunk.length - 1].date.slice(5)}`;
+          : `${fmtDate(chunk[0].date)} ~ ${fmtDate(chunk[chunk.length - 1].date)}`;
       out.push({ label, steps: avgSteps });
     }
     return out;
-  }, [sliced]);
+  }, [sliced, selectedRange]);
 
   const maxBar = Math.max(1000, ...bars.map(b => b.steps));
   const activeBar = selectedIdx != null && selectedIdx < bars.length ? bars[selectedIdx] : bars[bars.length - 1];
@@ -113,7 +116,8 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
           {activeBar && (
             <View style={styles.inspectPill}>
               <Text style={styles.inspectText}>
-                📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)} {isZh ? '步' : 'steps'}
+                📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)}{' '}
+                {isBucketed ? (isZh ? '步/日均' : 'avg/day') : (isZh ? '步' : 'steps')}
               </Text>
             </View>
           )}
@@ -142,8 +146,8 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
             })}
           </View>
           <View style={styles.axisRow}>
-            <Text style={styles.axisText}>{bars[0]?.label}</Text>
-            <Text style={styles.axisText}>{bars[bars.length - 1]?.label}</Text>
+            <Text style={styles.axisText}>{sliced[0]?.date}</Text>
+            {sliced.length > 1 && <Text style={styles.axisText}>{sliced[sliced.length - 1]?.date}</Text>}
           </View>
         </>
       )}

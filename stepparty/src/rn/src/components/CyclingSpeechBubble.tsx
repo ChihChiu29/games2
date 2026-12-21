@@ -35,8 +35,12 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
   isZh,
   staggerIndex,
 }) => {
+  const msgKey = (customMessages ?? []).join('\u0001');
   const lines = useMemo(() => {
-    const custom = (customMessages ?? []).map(m => m.trim()).filter(m => m.length > 0);
+    const custom = msgKey
+      .split('\u0001')
+      .map(m => m.trim())
+      .filter(m => m.length > 0);
     const banter = defaultRankLines(rank, totalPlayers, isZh);
     if (custom.length === 0) return banter;
     // Interleave all 5 custom messages with rank banter so every custom line gets shown
@@ -47,7 +51,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       if (i < banter.length) merged.push(banter[i]);
     }
     return merged;
-  }, [rank, totalPlayers, customMessages, isZh]);
+  }, [rank, totalPlayers, msgKey, isZh]);
 
   const [idx, setIdx] = useState(0);
 

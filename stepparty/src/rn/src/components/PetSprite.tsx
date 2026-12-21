@@ -112,7 +112,8 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   } else if (frame1Url) {
     uri = frame1Url;
   } else {
-    const safeId = (avatarId || 'shiba').replace(/[^a-zA-Z0-9_]/g, '');
+    const cleaned = (avatarId || '').replace(/[^a-zA-Z0-9_]/g, '');
+    const safeId = avatarType === 'custom' || !cleaned || cleaned === 'custom' ? 'shiba' : cleaned;
     const resName = `ic_char_${safeId}_${frame}`;
     uri = Platform.OS === 'web' ? `/drawables/${resName}.png` : resName;
   }

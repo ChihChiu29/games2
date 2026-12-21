@@ -80,7 +80,7 @@ export default function App() {
   const [pcMessengerId, setPcMessengerId] = useState<string>('');
   const [pcPhotoBase64, setPcPhotoBase64] = useState<string | null>(null);
   const [pcMessage, setPcMessage] = useState('');
-  const [waitingSendDone, setWaitingSendDone] = useState(false);
+  const [waitingSendPhase, setWaitingSendPhase] = useState<'idle' | 'pending' | 'sending'>('idle');
 
   // Profile / Setup local form state
   const [editName, setEditName] = useState('');
@@ -184,17 +184,35 @@ export default function App() {
     }
   }, [tab, state?.profile.roomId, state?.profile.displayName]);
 
-  // Close Send Postcard modal only after sending finishes without error
+  // 2-phase close for Send Postcard modal: wait until native actually enters isSendingPostcard=true, then close on finish
   useEffect(() => {
-    if (waitingSendDone && state && !state.isSendingPostcard) {
-      setWaitingSendDone(false);
+    if (waitingSendPhase === 'idle' || !state) return;
+    if (waitingSendPhase === 'pending') {
+      if (state.isSendingPostcard) {
+        setWaitingSendPhase('sending');
+      } else if (state.errorMessage) {
+        setWaitingSendPhase('idle');
+      }
+      return;
+    }
+    if (waitingSendPhase === 'sending' && !state.isSendingPostcard) {
+      setWaitingSendPhase('idle');
       if (!state.errorMessage) {
         setShowSendPostcard(false);
         setPcPhotoBase64(null);
         setPcMessage('');
       }
     }
-  }, [waitingSendDone, state?.isSendingPostcard, state?.errorMessage]);
+  }, [waitingSendPhase, state?.isSendingPostcard, state?.errorMessage]);
+
+  // Clear stale poke/feed toast whenever Pet Care modal opens/closes/switches pets
+  useEffect(() => {
+    if (pokeToastTimer.current) {
+      clearTimeout(pokeToastTimer.current);
+      pokeToastTimer.current = null;
+    }
+    setPokeToast(null);
+  }, [inspectPet?.id]);
 
   const isZh = state?.language === 'zh';
 
@@ -1939,16 +1957,17 @@ export default function App() {
               {!!state.errorMessage && <Text style={styles.errorText}>⚠️ {state.errorMessage}</Text>}
 
               <TouchableOpacity
-                disabled={!pcPhotoBase64 || !selectedPostcardTarget || state.isSendingPostcard}
+                disabled={!pcPhotoBase64 || !selectedPostcardTarget || state.isSendingPostcard || waitingSendPhase !== 'idle'}
                 style={[
                   styles.primaryBtn,
                   { width: '100%', marginTop: 10 },
-                  (!pcPhotoBase64 || !selectedPostcardTarget || state.isSendingPostcard) && styles.disabledBtn,
+                  (!pcPhotoBase64 || !selectedPostcardTarget || state.isSendingPostcard || waitingSendPhase !== 'idle') && styles.disabledBtn,
                 ]}
                 onPress={() => {
                   if (!pcPhotoBase64 || !selectedPostcardTarget) return;
                   PawPartyBridge.clearMessages();
-                  setWaitingSendDone(true);
+                  setState(prev => (prev ? { ...prev, errorMessage: null } : prev));
+                  setWaitingSendPhase('pending');
                   PawPartyBridge.sendPostcard({
                     toUserId: selectedPostcardTarget.userId,
                     toDisplayName: selectedPostcardTarget.displayName,
@@ -1959,7 +1978,9 @@ export default function App() {
                 }}
               >
                 <Text style={styles.primaryBtnText}>
-                  {state.isSendingPostcard ? (isZh ? '合成寄出中...' : 'Baking & Sending...') : (isZh ? '✉️ 合成並寄出' : '✉️ Bake & Send')}
+                  {state.isSendingPostcard || waitingSendPhase !== 'idle'
+                    ? (isZh ? '合成寄出中...' : 'Baking & Sending...')
+                    : (isZh ? '✉️ 合成並寄出' : '✉️ Bake & Send')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 8 }]} onPress={() => setShowSendPostcard(false)}>
@@ -2084,14 +2105,25 @@ export default function App() {
           <View style={styles.modalCard}>
             <ScrollView style={{ width: '100%' }} contentContainerStyle={{ alignItems: 'center' }}>
               <Text style={styles.sectionTitle}>🍓 {isZh ? '寵物尋寶找到點心！' : 'Your Pets Found Snacks!'}</Text>
-              {(state.recentForageDrops ?? []).map((d, idx) => (
-                <View key={`${d.skinId}_${d.foodId}_${idx}`} style={[styles.rowCenter, styles.eventRow]}>
-                  <PetSprite avatarType="preset" avatarId={d.skinId} size={34} animate />
-                  <Text style={[styles.postBody, { marginTop: 0, marginLeft: 8, flex: 1 }]}>
-                    {d.emoji} {isZh ? `${d.petName} 撿到了 ${d.nameZh}！` : `${d.petName} found ${d.nameEn}!`}
-                  </Text>
-                </View>
-              ))}
+              {(state.recentForageDrops ?? []).map((d, idx) => {
+                const sk = allUnlockedSkins.find(s => s.id === d.skinId);
+                return (
+                  <View key={`${d.skinId}_${d.foodId}_${idx}`} style={[styles.rowCenter, styles.eventRow]}>
+                    <PetSprite
+                      avatarType="preset"
+                      avatarId={d.skinId}
+                      frame1Url={sk?.frame1Url ?? null}
+                      frame2Url={sk?.frame2Url ?? null}
+                      rarity={sk?.rarity}
+                      size={34}
+                      animate
+                    />
+                    <Text style={[styles.postBody, { marginTop: 0, marginLeft: 8, flex: 1 }]}>
+                      {d.emoji} {isZh ? `${d.petName} 撿到了 ${d.nameZh}！` : `${d.petName} found ${d.nameEn}!`}
+                    </Text>
+                  </View>
+                );
+              })}
               <TouchableOpacity style={[styles.primaryBtn, { width: '100%', marginTop: 12 }]} onPress={() => PawPartyBridge.dismissForageDrops()}>
                 <Text style={styles.primaryBtnText}>{isZh ? '收進點心袋 🎒' : 'Put in Bag 🎒'}</Text>
               </TouchableOpacity>

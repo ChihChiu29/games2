@@ -1729,12 +1729,23 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun postBulletin(text: String, attachedPostcard: Postcard?, onSuccess: () -> Unit = {}) {
+    fun postBulletin(
+        text: String,
+        attachedPostcard: Postcard?,
+        onSuccess: () -> Unit = {},
+        onFailure: () -> Unit = {},
+    ) {
         val ui = _uiState.value
         val profile = ui.profile
         val trimmed = text.trim().take(BulletinPost.MAX_TEXT_LENGTH)
-        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
-        if (ui.isPostingBulletin || (trimmed.isEmpty() && attachedPostcard == null)) return
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) {
+            onFailure()
+            return
+        }
+        if (ui.isPostingBulletin || (trimmed.isEmpty() && attachedPostcard == null)) {
+            onFailure()
+            return
+        }
         // Set synchronously before launch to prevent double-submit races
         _uiState.update { it.copy(isPostingBulletin = true, errorMessage = null) }
         viewModelScope.launch {
@@ -1771,6 +1782,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         errorMessage = "${currentStrings().saveFailedPrefix}${err.message}",
                     )
                 }
+                onFailure()
             }
         }
     }

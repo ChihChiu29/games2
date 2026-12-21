@@ -1,0 +1,8 @@
+{
+  "bundleVersion": "4.1",
+  "minNativeVersionCode": 68,
+  "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
+  "sha256": "083b289cb5aa63130f1bfe4b75d0e4b44a6d4a173b09032d0af71d0e3d5d6c60",
+  "changelogEn": "PawParty v4.1 React Native + Instant OTA Shell!",
+  "changelogZh": "PawParty v4.1 全新即時更新架構上線！"
+}

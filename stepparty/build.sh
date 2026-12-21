@@ -27,6 +27,10 @@ else
     echo "=== NOTE: app/google-services.json not found yet (APK will build, drop google-services.json & rebuild to connect to your Firebase project) ==="
 fi
 
+echo "=== [0/3] Typechecking & bundling React Native JS (v${VERSION}) ==="
+mkdir -p "${ANDROID_DIR}/app/src/main/assets"
+(cd "${SCRIPT_DIR}/src/rn" && npm run typecheck && npm run bundle:android)
+
 echo "=== [1/3] Running Android unit tests & building APK (v${VERSION}) ==="
 cat > "${ANDROID_DIR}/local.properties" <<EOF
 sdk.dir=${ANDROID_SDK}
@@ -47,13 +51,23 @@ cp -f "${BUILT_APK}" "${OUT_APK}"
 "${BUILD_TOOLS}/zipalign" -c 4 "${OUT_APK}"
 "${BUILD_TOOLS}/apksigner" verify --verbose "${OUT_APK}"
 
-echo "=== [3/3] Checking bundled sticker drawables inside APK ==="
+echo "=== [3/3] Checking bundled sticker drawables & RN Hermes bundle inside APK ==="
 STICKER_COUNT=$(unzip -l "${OUT_APK}" | grep -c "ic_char_.*\.png" || true)
 echo "Bundled animated sticker frames: ${STICKER_COUNT}"
 if [ "${STICKER_COUNT}" -lt 32 ]; then
     echo "Error: Expected 32 sticker frames (16 starter + 16 Santa) inside APK, found ${STICKER_COUNT}" >&2
     exit 1
 fi
+APK_LIST=$(unzip -Z1 "${OUT_APK}")
+if ! grep -qx "assets/index.android.bundle" <<< "${APK_LIST}"; then
+    echo "Error: Missing assets/index.android.bundle inside APK!" >&2
+    exit 1
+fi
+if ! grep -q "libhermes.so" <<< "${APK_LIST}"; then
+    echo "Error: Missing libhermes.so inside APK!" >&2
+    exit 1
+fi
+echo "Verified assets/index.android.bundle and libhermes.so inside APK!"
 
 echo "==> Build complete!"
 echo "    APK: ${OUT_APK} ($(du -h "${OUT_APK}" | cut -f1))"

@@ -1,0 +1,202 @@
+export interface LocalProfile {
+  userId: string;
+  displayName: string;
+  avatarType: string;
+  avatarId: string;
+  avatarBase64: string | null;
+  avatarFrame1Url: string | null;
+  avatarFrame2Url: string | null;
+  customMessages: string[];
+  roomId: string;
+  setupComplete: boolean;
+}
+
+export interface PostcardData {
+  id: string;
+  fromUserId: string;
+  fromDisplayName: string;
+  toUserId: string;
+  toDisplayName: string;
+  messengerSkinId: string;
+  messengerFrame1Url: string | null;
+  messengerFrame2Url: string | null;
+  frameThemeId: string;
+  souvenirImageUrl: string | null;
+  photoBase64: string | null;
+  localPhotoPath: string | null;
+  message: string;
+  isSouvenir: boolean;
+  read: boolean;
+  createdAtMs: number;
+}
+
+export interface RoomPlayer {
+  userId: string;
+  displayName: string;
+  avatarType: string;
+  avatarId: string;
+  avatarBase64: string | null;
+  avatarFrame1Url: string | null;
+  avatarFrame2Url: string | null;
+  customMessages: string[];
+  weeklySteps: number;
+  rawWeeklySteps: number;
+  todaySteps: number;
+  petBoostPercent: number;
+  rank: number;
+  totalPlayers: number;
+  showoffPostcards: PostcardData[];
+}
+
+export interface RoomCurrent {
+  roomId: string;
+  weekStart: string;
+  weekEnd: string;
+  nextResetEpochMs: number;
+  players: RoomPlayer[];
+  coopTotalRawSteps: number;
+  coopTargetSteps: number;
+  coopProgress: number;
+  coopClaimedThisWeek: boolean;
+}
+
+export interface GachaSkin {
+  id: string;
+  nameEn: string;
+  nameZh: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legend';
+  stars: string;
+  frame1Url: string | null;
+  frame2Url: string | null;
+  souvenirPostcardUrl: string | null;
+  seasonId: string;
+  hasBundledDrawable: boolean;
+}
+
+export interface GachaSeason {
+  seasonId: string;
+  themeIcon: string;
+  titleEn: string;
+  titleZh: string;
+  stepsPerDraw: number;
+  pityThreshold: number;
+  skins: GachaSkin[];
+}
+
+export interface PetHeartInfo {
+  hearts: number;
+  boostPercent: number;
+  rarity: string;
+}
+
+export interface GachaState {
+  lifetimeSteps: number;
+  spentSteps: number;
+  remainingSteps: number;
+  bonusTickets: number;
+  starDust: number;
+  effectiveStepsPerDraw: number;
+  availableTickets: number;
+  stepsIntoCurrentTicket: number;
+  unlockedSkinIds: string[];
+  showoffPostcardIds: string[];
+  unlockedSkinsMeta: Record<string, GachaSkin>;
+  petHearts: Record<string, PetHeartInfo>;
+  foodInventory: Record<string, number>;
+}
+
+export interface FoodItem {
+  id: string;
+  emoji: string;
+  nameEn: string;
+  nameZh: string;
+  rarity: string;
+  heartGain: number;
+}
+
+export interface KickVoteSummary {
+  targetUserId: string;
+  voteCount: number;
+  votedByMe: boolean;
+}
+
+export interface BulletinPost {
+  id: string;
+  authorUserId: string;
+  authorDisplayName: string;
+  authorAvatarType: string;
+  authorAvatarId: string;
+  authorAvatarBase64: string | null;
+  authorFrame1Url: string | null;
+  authorFrame2Url: string | null;
+  text: string;
+  attachedPostcard: PostcardData | null;
+  likedBy: string[];
+  createdAtMs: number;
+}
+
+export interface SocialEvent {
+  id: string;
+  type: string;
+  fromDisplayName: string;
+  heartBonus: number;
+  foodId: string | null;
+}
+
+export interface PawPartyState {
+  initialized: boolean;
+  firebaseConfigured: boolean;
+  language: 'en' | 'zh';
+  bgmEnabled: boolean;
+  stepSourceStatus: string;
+  isLoading: boolean;
+  isSyncing: boolean;
+  isDrawingGacha: boolean;
+  isSendingPostcard: boolean;
+  isPostingBulletin: boolean;
+  errorMessage: string | null;
+  infoMessage: string | null;
+  kickedFromRoomId: string | null;
+  nativeVersionName: string;
+  nativeVersionCode: number;
+  activeJsVersion: string;
+  isUsingOta: boolean;
+  profile: LocalProfile;
+  roomCurrent: RoomCurrent | null;
+  gachaSeason: GachaSeason;
+  gachaState: GachaState;
+  foodCatalog: FoodItem[];
+  starterPresets: { id: string; label: string }[];
+  lastGachaRoll: { skin: GachaSkin; isNew: boolean; guaranteedByPity: boolean } | null;
+  cheeredTodayIds: string[];
+  incomingSocialEvents: SocialEvent[];
+  kickVotesByTarget: Record<string, KickVoteSummary>;
+  bulletinPosts: BulletinPost[];
+  receivedPostcards: PostcardData[];
+  sentPostcards: PostcardData[];
+  deliveringPostcard: PostcardData | null;
+  roomHistory: {
+    weeks: {
+      weekStart: string;
+      weekEnd: string;
+      rankings: {
+        userId: string;
+        displayName: string;
+        avatarType: string;
+        avatarId: string;
+        avatarFrame1Url: string | null;
+        weeklySteps: number;
+        rank: number;
+      }[];
+    }[];
+  } | null;
+  dailyHistory: { days: { date: string; steps: number }[] } | null;
+}
+
+export interface OtaCheckResult {
+  updated: boolean;
+  version: string;
+  changelogEn: string;
+  changelogZh: string;
+  message: string;
+}

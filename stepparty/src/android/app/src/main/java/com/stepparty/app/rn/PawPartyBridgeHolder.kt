@@ -1,0 +1,348 @@
+package com.stepparty.app.rn
+
+import android.content.Context
+import com.stepparty.app.BuildConfig
+import com.stepparty.app.data.BulletinPost
+import com.stepparty.app.data.BundledSkins
+import com.stepparty.app.data.CoopGoalEngine
+import com.stepparty.app.data.FoodCatalog
+import com.stepparty.app.data.GachaSkin
+import com.stepparty.app.data.PetCareEngine
+import com.stepparty.app.data.Postcard
+import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.ota.OtaBundleManager
+import com.stepparty.app.viewmodel.StepPartyUiState
+import com.stepparty.app.viewmodel.StepPartyViewModel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.lang.ref.WeakReference
+
+/**
+ * Shared singleton bridge connecting the active [MainActivity] / [StepPartyViewModel]
+ * to [PawPartyNativeBridgeModule] so React Native JS drives the exact same battle-tested
+ * Kotlin ViewModel, Firebase Auth UID, Health Connect, StepSyncWorker, and Widget stack.
+ */
+object PawPartyBridgeHolder {
+    @Volatile
+    private var vmRef: WeakReference<StepPartyViewModel>? = null
+
+    @Volatile
+    var onRequestHealthConnect: (() -> Unit)? = null
+
+    @Volatile
+    var onRestartActivity: (() -> Unit)? = null
+
+    @Volatile
+    var onStateChangedListener: ((String) -> Unit)? = null
+
+    fun attachViewModel(vm: StepPartyViewModel) {
+        vmRef = WeakReference(vm)
+    }
+
+    fun getViewModel(): StepPartyViewModel? = vmRef?.get()
+
+    fun notifyStateChanged(context: Context, state: StepPartyUiState) {
+        val listener = onStateChangedListener ?: return
+        val json = serializeState(context, state)
+        listener(json)
+    }
+
+    fun serializeState(context: Context, state: StepPartyUiState): String {
+        val nowMs = System.currentTimeMillis()
+        val root = JSONObject()
+        root.put("initialized", state.initialized)
+        root.put("firebaseConfigured", state.firebaseConfigured)
+        root.put("language", state.language.code)
+        root.put("bgmEnabled", state.bgmEnabled)
+        root.put("stepSourceStatus", state.stepSourceStatus.name)
+        root.put("isLoading", state.isLoading)
+        root.put("isSyncing", state.isSyncing)
+        root.put("isDrawingGacha", state.isDrawingGacha)
+        root.put("isSendingPostcard", state.isSendingPostcard)
+        root.put("isPostingBulletin", state.isPostingBulletin)
+        root.put("errorMessage", state.errorMessage ?: JSONObject.NULL)
+        root.put("infoMessage", state.infoMessage ?: JSONObject.NULL)
+        root.put("kickedFromRoomId", state.kickedFromRoomId ?: JSONObject.NULL)
+        root.put("nativeVersionName", BuildConfig.VERSION_NAME)
+        root.put("nativeVersionCode", BuildConfig.VERSION_CODE)
+        root.put("activeJsVersion", OtaBundleManager.getActiveBundleVersion(context))
+        root.put("isUsingOta", OtaBundleManager.isUsingOtaBundle(context))
+
+        // Profile
+        val p = state.profile
+        root.put("profile", JSONObject().apply {
+            put("userId", p.userId)
+            put("displayName", p.displayName)
+            put("avatarType", p.avatarType)
+            put("avatarId", p.avatarId)
+            put("avatarBase64", p.avatarBase64 ?: JSONObject.NULL)
+            put("avatarFrame1Url", p.avatarFrame1Url ?: JSONObject.NULL)
+            put("avatarFrame2Url", p.avatarFrame2Url ?: JSONObject.NULL)
+            put("customMessages", JSONArray(p.customMessages))
+            put("roomId", p.roomId)
+            put("setupComplete", p.setupComplete)
+        })
+
+        // Room Current
+        val room = state.roomCurrent
+        if (room != null) {
+            val playersArr = JSONArray()
+            room.players.forEach { pl ->
+                playersArr.put(JSONObject().apply {
+                    put("userId", pl.userId)
+                    put("displayName", pl.displayName)
+                    put("avatarType", pl.avatarType)
+                    put("avatarId", pl.avatarId)
+                    put("avatarBase64", pl.avatarBase64 ?: JSONObject.NULL)
+                    put("avatarFrame1Url", pl.avatarFrame1Url ?: JSONObject.NULL)
+                    put("avatarFrame2Url", pl.avatarFrame2Url ?: JSONObject.NULL)
+                    put("customMessages", JSONArray(pl.customMessages))
+                    put("weeklySteps", pl.weeklySteps)
+                    put("rawWeeklySteps", pl.rawWeeklySteps)
+                    put("todaySteps", pl.todaySteps)
+                    put("petBoostPercent", pl.petBoostPercent)
+                    put("rank", pl.rank)
+                    put("totalPlayers", pl.totalPlayers)
+                    put("showoffPostcards", JSONArray().apply {
+                        pl.showoffPostcards.forEach { put(serializePostcardJson(it)) }
+                    })
+                })
+            }
+            root.put("roomCurrent", JSONObject().apply {
+                put("roomId", room.roomId)
+                put("weekStart", room.weekStart)
+                put("weekEnd", room.weekEnd)
+                put("nextResetEpochMs", room.nextResetEpochMs)
+                put("players", playersArr)
+                put("coopTotalRawSteps", CoopGoalEngine.totalRawSteps(room.players))
+                put("coopTargetSteps", CoopGoalEngine.targetStepsForRoom(room.players.size))
+                put("coopProgress", CoopGoalEngine.progressFraction(room.players).toDouble())
+                put("coopClaimedThisWeek", room.weekStart in state.gachaState.claimedCoopWeeks)
+            })
+        } else {
+            root.put("roomCurrent", JSONObject.NULL)
+        }
+
+        // Gacha Season
+        val season = state.gachaSeason
+        root.put("gachaSeason", JSONObject().apply {
+            put("seasonId", season.seasonId)
+            put("themeIcon", season.themeIcon)
+            put("titleEn", season.titleEn)
+            put("titleZh", season.titleZh)
+            put("stepsPerDraw", season.stepsPerDraw)
+            put("pityThreshold", season.pityThreshold)
+            put("skins", JSONArray().apply {
+                season.skins.forEach { put(serializeSkinJson(it)) }
+            })
+        })
+
+        // Gacha User State
+        val gs = state.gachaState
+        val effectiveStepsPerDraw = gs.effectiveStepsPerDraw(season.stepsPerDraw)
+        root.put("gachaState", JSONObject().apply {
+            put("lifetimeSteps", gs.lifetimeSteps)
+            put("spentSteps", gs.spentSteps)
+            put("remainingSteps", gs.remainingSteps)
+            put("bonusTickets", gs.bonusTickets)
+            put("starDust", gs.starDust)
+            put("effectiveStepsPerDraw", effectiveStepsPerDraw)
+            put("availableTickets", gs.availableTickets(season.stepsPerDraw))
+            put("stepsIntoCurrentTicket", gs.stepsIntoCurrentTicket(season.stepsPerDraw))
+            put("unlockedSkinIds", JSONArray(gs.unlockedSkinIds.toList()))
+            put("showoffPostcardIds", JSONArray(gs.showoffPostcardIds))
+            put("unlockedSkinsMeta", JSONObject().apply {
+                gs.unlockedSkinsMeta.forEach { (id, sk) -> put(id, serializeSkinJson(sk)) }
+            })
+            put("petHearts", JSONObject().apply {
+                val allKnownIds = (PresetAvatars.all.map { it.id } + gs.unlockedSkinIds + gs.petHearts.keys).distinct()
+                allKnownIds.forEach { id ->
+                    val ph = PetCareEngine.stateFor(id, gs.petHearts, nowMs)
+                    val eff = ph.effectiveHearts(nowMs)
+                    val rarity = PetCareEngine.rarityForSkin(id, season, gs)
+                    put(id, JSONObject().apply {
+                        put("hearts", eff)
+                        put("boostPercent", PetCareEngine.stepBoostPercent(eff, rarity))
+                        put("rarity", rarity.key)
+                    })
+                }
+            })
+            put("foodInventory", JSONObject().apply {
+                gs.foodInventory.forEach { (id, cnt) -> if (cnt > 0) put(id, cnt) }
+            })
+        })
+
+        // Food Catalog (for Snacks Bag & Feeding)
+        root.put("foodCatalog", JSONArray().apply {
+            FoodCatalog.all.forEach { f ->
+                put(JSONObject().apply {
+                    put("id", f.id)
+                    put("emoji", f.emoji)
+                    put("nameEn", f.nameEn)
+                    put("nameZh", f.nameZh)
+                    put("rarity", f.rarity.key)
+                    put("heartGain", f.heartGain)
+                })
+            }
+        })
+
+        // Starter Presets
+        root.put("starterPresets", JSONArray().apply {
+            PresetAvatars.all.forEach { pr ->
+                put(JSONObject().apply {
+                    put("id", pr.id)
+                    put("label", pr.label)
+                })
+            }
+        })
+
+        // Last Gacha Roll
+        val roll = state.lastGachaRoll
+        if (roll != null) {
+            root.put("lastGachaRoll", JSONObject().apply {
+                put("skin", serializeSkinJson(roll.skin))
+                put("isNew", roll.isNew)
+                put("guaranteedByPity", roll.guaranteedByPity)
+            })
+        } else {
+            root.put("lastGachaRoll", JSONObject.NULL)
+        }
+
+        // Social: Cheered Today, Incoming Social Events, Kick Votes
+        root.put("cheeredTodayIds", JSONArray(state.cheeredTodayIds.toList()))
+        root.put("incomingSocialEvents", JSONArray().apply {
+            state.incomingSocialEvents.forEach { ev ->
+                put(JSONObject().apply {
+                    put("id", ev.id)
+                    put("type", ev.type)
+                    put("fromDisplayName", ev.fromDisplayName)
+                    put("heartBonus", ev.heartBonus)
+                    put("foodId", ev.foodId ?: JSONObject.NULL)
+                })
+            }
+        })
+        root.put("kickVotesByTarget", JSONObject().apply {
+            state.kickVotesByTarget.forEach { (tid, sum) ->
+                put(tid, JSONObject().apply {
+                    put("targetUserId", sum.targetUserId)
+                    put("voteCount", sum.voteCount)
+                    put("votedByMe", sum.votedByMe)
+                })
+            }
+        })
+
+        // Bulletin Posts
+        root.put("bulletinPosts", JSONArray().apply {
+            state.bulletinPosts.forEach { post ->
+                put(serializeBulletinJson(post))
+            }
+        })
+
+        // Postcards (received + sent + delivering)
+        root.put("receivedPostcards", JSONArray().apply {
+            state.receivedPostcards.forEach { put(serializePostcardJson(it)) }
+        })
+        root.put("sentPostcards", JSONArray().apply {
+            state.sentPostcards.forEach { put(serializePostcardJson(it)) }
+        })
+        root.put(
+            "deliveringPostcard",
+            state.deliveringPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL,
+        )
+
+        // Room History & Daily History
+        val rh = state.roomHistory
+        if (rh != null) {
+            root.put("roomHistory", JSONObject().apply {
+                put("weeks", JSONArray().apply {
+                    rh.weeks.forEach { w ->
+                        put(JSONObject().apply {
+                            put("weekStart", w.weekStart)
+                            put("weekEnd", w.weekEnd)
+                            put("rankings", JSONArray().apply {
+                                w.rankings.forEach { r ->
+                                    put(JSONObject().apply {
+                                        put("userId", r.userId)
+                                        put("displayName", r.displayName)
+                                        put("avatarType", r.avatarType)
+                                        put("avatarId", r.avatarId)
+                                        put("avatarFrame1Url", r.avatarFrame1Url ?: JSONObject.NULL)
+                                        put("weeklySteps", r.weeklySteps)
+                                        put("rank", r.rank)
+                                    })
+                                }
+                            })
+                        })
+                    }
+                })
+            })
+        } else {
+            root.put("roomHistory", JSONObject.NULL)
+        }
+
+        val dh = state.dailyHistory
+        if (dh != null) {
+            root.put("dailyHistory", JSONObject().apply {
+                put("days", JSONArray().apply {
+                    dh.entries.forEach { d ->
+                        put(JSONObject().apply {
+                            put("date", d.date)
+                            put("steps", d.steps)
+                        })
+                    }
+                })
+            })
+        } else {
+            root.put("dailyHistory", JSONObject.NULL)
+        }
+
+        return root.toString()
+    }
+
+    private fun serializeSkinJson(sk: GachaSkin): JSONObject = JSONObject().apply {
+        put("id", sk.id)
+        put("nameEn", sk.nameEn)
+        put("nameZh", sk.nameZh)
+        put("rarity", sk.rarity.key)
+        put("stars", sk.rarity.stars)
+        put("frame1Url", sk.frame1Url ?: JSONObject.NULL)
+        put("frame2Url", sk.frame2Url ?: JSONObject.NULL)
+        put("souvenirPostcardUrl", sk.souvenirPostcardUrl ?: JSONObject.NULL)
+        put("seasonId", sk.seasonId)
+        put("hasBundledDrawable", BundledSkins.bundledFramesFor(sk.id) != null)
+    }
+
+    private fun serializePostcardJson(pc: Postcard): JSONObject = JSONObject().apply {
+        put("id", pc.id)
+        put("fromUserId", pc.fromUserId)
+        put("fromDisplayName", pc.fromDisplayName)
+        put("toUserId", pc.toUserId)
+        put("toDisplayName", pc.toDisplayName)
+        put("messengerSkinId", pc.messengerSkinId)
+        put("messengerFrame1Url", pc.messengerFrame1Url ?: JSONObject.NULL)
+        put("messengerFrame2Url", pc.messengerFrame2Url ?: JSONObject.NULL)
+        put("frameThemeId", pc.frameThemeId)
+        put("souvenirImageUrl", pc.souvenirImageUrl ?: JSONObject.NULL)
+        put("photoBase64", pc.photoBase64 ?: JSONObject.NULL)
+        put("localPhotoPath", pc.localPhotoPath ?: JSONObject.NULL)
+        put("message", pc.message)
+        put("isSouvenir", pc.isSouvenir)
+        put("read", pc.read)
+        put("createdAtMs", pc.createdAtMs)
+    }
+
+    private fun serializeBulletinJson(post: BulletinPost): JSONObject = JSONObject().apply {
+        put("id", post.id)
+        put("authorUserId", post.authorUserId)
+        put("authorDisplayName", post.authorDisplayName)
+        put("authorAvatarType", post.authorAvatarType)
+        put("authorAvatarId", post.authorAvatarId)
+        put("authorAvatarBase64", post.authorAvatarBase64 ?: JSONObject.NULL)
+        put("authorFrame1Url", post.authorFrame1Url ?: JSONObject.NULL)
+        put("authorFrame2Url", post.authorFrame2Url ?: JSONObject.NULL)
+        put("text", post.text)
+        put("attachedPostcard", post.attachedPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL)
+        put("likedBy", JSONArray(post.likedBy))
+        put("createdAtMs", post.createdAtMs)
+    }
+}

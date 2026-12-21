@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.StepParty" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.StepParty" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:statusBarColor">#FFF8F2</item>
         <item name="android:navigationBarColor">#FFF8F2</item>
     </style>

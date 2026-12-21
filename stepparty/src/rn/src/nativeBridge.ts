@@ -1,0 +1,81 @@
+import { NativeEventEmitter, NativeModules } from 'react-native';
+import type { OtaCheckResult, PawPartyState } from './types';
+
+const Native = NativeModules.PawPartyNative;
+const emitter = Native ? new NativeEventEmitter(Native) : null;
+
+export const PawPartyBridge = {
+  markBootHealthy: () => Native?.markBootHealthy(),
+  getState: async (): Promise<PawPartyState | null> => {
+    if (!Native) return null;
+    const raw: string = await Native.getStateJson();
+    if (!raw || raw === '{}') return null;
+    return JSON.parse(raw) as PawPartyState;
+  },
+  subscribeState: (cb: (state: PawPartyState) => void) => {
+    if (!emitter) return () => {};
+    const sub = emitter.addListener('PawPartyStateChanged', (raw: string) => {
+      try {
+        cb(JSON.parse(raw) as PawPartyState);
+      } catch {
+        // ignore malformed JSON
+      }
+    });
+    return () => sub.remove();
+  },
+  checkOtaUpdate: async (): Promise<OtaCheckResult> => {
+    const raw: string = await Native.checkOtaUpdate();
+    return JSON.parse(raw) as OtaCheckResult;
+  },
+  reloadApp: () => Native?.reloadApp(),
+  toggleLanguage: () => Native?.toggleLanguage(),
+  toggleBgm: () => Native?.toggleBgm(),
+  clearMessages: () => Native?.clearMessages(),
+  syncSteps: () => Native?.syncSteps(),
+  requestHealthConnect: () => Native?.requestHealthConnect(),
+  loadGachaData: () => Native?.loadGachaData(),
+  drawGacha: () => Native?.drawGacha(),
+  dismissGachaResult: () => Native?.dismissGachaResult(),
+  pokePet: (skinId: string) => Native?.pokePet(skinId),
+  feedPet: (skinId: string, foodId: string) => Native?.feedPet(skinId, foodId),
+  giftSnack: (foodId: string, toUserId: string, toDisplayName: string) =>
+    Native?.giftSnack(foodId, toUserId, toDisplayName),
+  equipAvatar: (payload: {
+    avatarType: string;
+    avatarId: string;
+    avatarBase64?: string | null;
+    avatarFrame1Url?: string | null;
+    avatarFrame2Url?: string | null;
+    displayLabel: string;
+  }) => Native?.equipAvatar(JSON.stringify(payload)),
+  cheerFriend: (uid: string, name: string) => Native?.cheerFriend(uid, name),
+  dismissSocialInbox: () => Native?.dismissSocialInbox(),
+  dismissForageDrops: () => Native?.dismissForageDrops(),
+  voteToKick: (uid: string, name: string) => Native?.voteToKick(uid, name),
+  dismissKickedNotice: () => Native?.dismissKickedNotice(),
+  loadPostcards: () => Native?.loadPostcards(),
+  acceptDeliveringPostcard: () => Native?.acceptDeliveringPostcard(),
+  declineDeliveringPostcard: () => Native?.declineDeliveringPostcard(),
+  toggleShowoffPostcard: (id: string) => Native?.toggleShowoffPostcard(id),
+  deletePostcard: (id: string) => Native?.deletePostcard(id),
+  savePostcardToGallery: (id: string) => Native?.savePostcardToGallery(id),
+  postBulletin: async (text: string, existingPostcardId: string | null): Promise<boolean> =>
+    Native?.postBulletin(text, existingPostcardId),
+  toggleBulletinLike: (postId: string) => Native?.toggleBulletinLike(postId),
+  deleteBulletinPost: (postId: string) => Native?.deleteBulletinPost(postId),
+  loadRoomHistory: () => Native?.loadRoomHistory(),
+  loadDailyHistory: (days: number) => Native?.loadDailyHistory(days),
+  completeOnboarding: (payload: {
+    displayName: string;
+    avatarType: string;
+    avatarId: string;
+    customMessages: string[];
+    roomId: string;
+  }) => Native?.completeOnboarding(JSON.stringify(payload)),
+  updateProfile: (payload: {
+    displayName: string;
+    customMessages: string[];
+    roomId: string;
+  }) => Native?.updateProfile(JSON.stringify(payload)),
+  checkNativeApkUpdate: () => Native?.checkNativeApkUpdate(),
+};

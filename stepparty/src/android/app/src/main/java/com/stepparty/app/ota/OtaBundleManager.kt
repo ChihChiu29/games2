@@ -1,0 +1,273 @@
+package com.stepparty.app.ota
+
+import android.content.Context
+import com.stepparty.app.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+data class OtaManifest(
+    val bundleVersion: String,
+    val minNativeVersionCode: Int,
+    val bundleUrl: String,
+    val sha256: String,
+    val changelogEn: String = "",
+    val changelogZh: String = "",
+)
+
+data class OtaCheckResult(
+    val updated: Boolean,
+    val version: String,
+    val changelogEn: String = "",
+    val changelogZh: String = "",
+    val message: String = "",
+)
+
+/**
+ * GitHub-hosted OTA React Native JS bundle manager with SHA-256 verification and
+ * automatic crash-loop rollback to the APK's built-in `assets://index.android.bundle`.
+ */
+object OtaBundleManager {
+    const val DEFAULT_MANIFEST_URL =
+        "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/manifest.json"
+    private const val PREFS_NAME = "pawparty_ota_prefs"
+    private const val KEY_ACTIVE_PATH = "active_bundle_path"
+    private const val KEY_ACTIVE_VERSION = "active_bundle_version"
+    private const val KEY_ACTIVE_NATIVE_CODE = "active_native_version_code"
+    private const val KEY_BOOT_FAILURES = "pending_boot_failures"
+    private const val MAX_CRASH_ATTEMPTS = 2
+    private const val OTA_SUBDIR = "ota/v4"
+
+    /**
+     * Called by [com.stepparty.app.PawPartyApplication] during ReactNativeHost startup.
+     * Returns the absolute file path to a verified OTA bundle, or `null` to use the
+     * APK's built-in `assets://index.android.bundle`.
+     */
+    fun resolveJsBundleFilePath(context: Context): String? {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedPath = prefs.getString(KEY_ACTIVE_PATH, null) ?: return null
+        val savedNativeCode = prefs.getInt(KEY_ACTIVE_NATIVE_CODE, -1)
+
+        // If user upgraded the native APK, clear older OTA bundles so the fresh APK bundle runs
+        if (savedNativeCode != BuildConfig.VERSION_CODE) {
+            clearActiveOta(appCtx)
+            return null
+        }
+
+        val file = File(savedPath)
+        if (!file.exists() || file.length() <= 0L) {
+            clearActiveOta(appCtx)
+            return null
+        }
+
+        // Crash-loop protection: if JS failed to mark boot healthy twice in a row, roll back
+        val failures = prefs.getInt(KEY_BOOT_FAILURES, 0)
+        if (failures >= MAX_CRASH_ATTEMPTS) {
+            runCatching { file.delete() }
+            clearActiveOta(appCtx)
+            return null
+        }
+
+        // Commit synchronously so the failure count persists even if Hermes crashes immediately on boot
+        prefs.edit().putInt(KEY_BOOT_FAILURES, failures + 1).commit()
+        return file.absolutePath
+    }
+
+    /** Called by React Native JS right after mounting App.tsx to confirm the OTA bundle booted cleanly. */
+    fun markBootHealthy(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_BOOT_FAILURES, 0).apply()
+    }
+
+    fun getActiveBundleVersion(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedNativeCode = prefs.getInt(KEY_ACTIVE_NATIVE_CODE, -1)
+        val savedPath = prefs.getString(KEY_ACTIVE_PATH, null)
+        return if (savedNativeCode == BuildConfig.VERSION_CODE &&
+            !savedPath.isNullOrBlank() &&
+            File(savedPath).exists()
+        ) {
+            prefs.getString(KEY_ACTIVE_VERSION, BuildConfig.VERSION_NAME) ?: BuildConfig.VERSION_NAME
+        } else {
+            BuildConfig.VERSION_NAME
+        }
+    }
+
+    fun isUsingOtaBundle(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedNativeCode = prefs.getInt(KEY_ACTIVE_NATIVE_CODE, -1)
+        val savedPath = prefs.getString(KEY_ACTIVE_PATH, null)
+        return savedNativeCode == BuildConfig.VERSION_CODE &&
+            !savedPath.isNullOrBlank() &&
+            File(savedPath).exists()
+    }
+
+    fun clearActiveOta(context: Context) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .remove(KEY_ACTIVE_PATH)
+            .remove(KEY_ACTIVE_VERSION)
+            .remove(KEY_ACTIVE_NATIVE_CODE)
+            .putInt(KEY_BOOT_FAILURES, 0)
+            .apply()
+    }
+
+    suspend fun checkAndDownloadUpdate(
+        context: Context,
+        manifestUrl: String = DEFAULT_MANIFEST_URL,
+    ): OtaCheckResult = withContext(Dispatchers.IO) {
+        val currentVersion = getActiveBundleVersion(context)
+        val manifestText = httpGetText(manifestUrl)
+            ?: return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Could not fetch OTA manifest",
+            )
+        val manifest = parseManifestJson(manifestText)
+            ?: return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Invalid OTA manifest",
+            )
+
+        if (BuildConfig.VERSION_CODE < manifest.minNativeVersionCode) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Newer APK shell required (minVersionCode=${manifest.minNativeVersionCode})",
+            )
+        }
+
+        if (!isNewerVersion(manifest.bundleVersion, currentVersion)) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Up to date (v$currentVersion)",
+            )
+        }
+
+        if (!manifest.bundleUrl.startsWith("https://", ignoreCase = true)) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Rejected non-HTTPS OTA bundle URL",
+            )
+        }
+
+        val bundleBytes = httpGetBytes(manifest.bundleUrl)
+            ?: return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Failed to download OTA bundle",
+            )
+
+        if (manifest.sha256.isBlank()) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "Rejected OTA manifest without SHA-256",
+            )
+        }
+        val actualSha = sha256Hex(bundleBytes)
+        if (!actualSha.equals(manifest.sha256, ignoreCase = true)) {
+            return@withContext OtaCheckResult(
+                updated = false,
+                version = currentVersion,
+                message = "SHA-256 mismatch for OTA bundle",
+            )
+        }
+
+        val appCtx = context.applicationContext
+        val dir = File(appCtx.filesDir, OTA_SUBDIR).apply { mkdirs() }
+        val safeVer = manifest.bundleVersion.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val targetFile = File(dir, "bundle_$safeVer.js")
+        val tmpFile = File(dir, "bundle_$safeVer.js.tmp")
+        FileOutputStream(tmpFile).use { it.write(bundleBytes) }
+        if (!tmpFile.renameTo(targetFile)) {
+            tmpFile.copyTo(targetFile, overwrite = true)
+            tmpFile.delete()
+        }
+
+        // Prune older OTA bundles
+        dir.listFiles()?.forEach { f ->
+            if (f.name != targetFile.name) runCatching { f.delete() }
+        }
+
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ACTIVE_PATH, targetFile.absolutePath)
+            .putString(KEY_ACTIVE_VERSION, manifest.bundleVersion)
+            .putInt(KEY_ACTIVE_NATIVE_CODE, BuildConfig.VERSION_CODE)
+            .putInt(KEY_BOOT_FAILURES, 0)
+            .apply()
+
+        OtaCheckResult(
+            updated = true,
+            version = manifest.bundleVersion,
+            changelogEn = manifest.changelogEn,
+            changelogZh = manifest.changelogZh,
+            message = "Downloaded v${manifest.bundleVersion}",
+        )
+    }
+
+    internal fun parseManifestJson(raw: String): OtaManifest? = runCatching {
+        val obj = Json.parseToJsonElement(raw).jsonObject
+        val version = obj["bundleVersion"]?.jsonPrimitive?.content?.trim().orEmpty()
+        val url = obj["bundleUrl"]?.jsonPrimitive?.content?.trim().orEmpty()
+        if (version.isBlank() || url.isBlank()) return@runCatching null
+        OtaManifest(
+            bundleVersion = version,
+            minNativeVersionCode = obj["minNativeVersionCode"]?.jsonPrimitive?.intOrNull ?: 1,
+            bundleUrl = url,
+            sha256 = obj["sha256"]?.jsonPrimitive?.content?.trim().orEmpty(),
+            changelogEn = obj["changelogEn"]?.jsonPrimitive?.content.orEmpty(),
+            changelogZh = obj["changelogZh"]?.jsonPrimitive?.content.orEmpty(),
+        )
+    }.getOrNull()
+
+    internal fun isNewerVersion(remote: String, current: String): Boolean {
+        val rParts = remote.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val cParts = current.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(rParts.size, cParts.size)
+        for (i in 0 until maxLen) {
+            val r = rParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (r != c) return r > c
+        }
+        return false
+    }
+
+    internal fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun httpGetText(urlStr: String): String? =
+        httpGetBytes(urlStr)?.toString(Charsets.UTF_8)
+
+    private fun httpGetBytes(urlStr: String): ByteArray? = runCatching {
+        if (!urlStr.startsWith("https://", ignoreCase = true)) return@runCatching null
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            instanceFollowRedirects = true
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            if (conn.responseCode !in 200..299) return@runCatching null
+            conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+}

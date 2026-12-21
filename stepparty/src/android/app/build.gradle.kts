@@ -18,8 +18,11 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "3.57"
+        versionCode = 68
+        versionName = "4.1"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -49,6 +52,9 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            pickFirsts += listOf("**/libc++_shared.so", "**/libfbjni.so")
         }
     }
 }
@@ -89,6 +95,10 @@ dependencies {
 
     // Remote monthly gacha skin image loading & disk caching
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // React Native 0.78.2 + Hermes prebuilt AARs (native UI + OTA JS bundle shell)
+    implementation("com.facebook.react:react-android:0.78.2")
+    implementation("com.facebook.react:hermes-android:0.78.2")
 
     testImplementation("junit:junit:4.13.2")
 }

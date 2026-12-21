@@ -12,6 +12,7 @@
     </queries>
 
     <application
+        android:name=".PawPartyApplication"
         android:allowBackup="true"
         android:icon="@drawable/ic_char_shiba_1"
         android:roundIcon="@drawable/ic_char_shiba_1"

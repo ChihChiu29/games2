@@ -1,0 +1,340 @@
+package com.stepparty.app.rn
+
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.stepparty.app.ota.OtaBundleManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * React Native NativeModule ("PawPartyNative") bridging JS UI <-> native Kotlin
+ * StepPartyViewModel, Health Connect, Firebase Auth/Firestore, Widget, and OTA Bundle Manager.
+ */
+class PawPartyNativeBridgeModule(
+    private val reactCtx: ReactApplicationContext,
+) : ReactContextBaseJavaModule(reactCtx) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var myStateListener: ((String) -> Unit)? = null
+
+    override fun getName(): String = "PawPartyNative"
+
+    override fun initialize() {
+        super.initialize()
+        val listener: (String) -> Unit = { stateJson ->
+            if (reactCtx.hasActiveReactInstance()) {
+                reactCtx
+                    .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                    .emit("PawPartyStateChanged", stateJson)
+            }
+        }
+        myStateListener = listener
+        PawPartyBridgeHolder.onStateChangedListener = listener
+    }
+
+    override fun invalidate() {
+        if (PawPartyBridgeHolder.onStateChangedListener === myStateListener) {
+            PawPartyBridgeHolder.onStateChangedListener = null
+        }
+        scope.cancel()
+        super.invalidate()
+    }
+
+    @ReactMethod
+    fun addListener(eventName: String) {
+        // Required for RN NativeEventEmitter
+    }
+
+    @ReactMethod
+    fun removeListeners(count: Int) {
+        // Required for RN NativeEventEmitter
+    }
+
+    @ReactMethod
+    fun markBootHealthy() {
+        OtaBundleManager.markBootHealthy(reactCtx)
+    }
+
+    @ReactMethod
+    fun getStateJson(promise: Promise) {
+        val vm = PawPartyBridgeHolder.getViewModel()
+        if (vm == null) {
+            promise.resolve("{}")
+            return
+        }
+        promise.resolve(PawPartyBridgeHolder.serializeState(reactCtx, vm.uiState.value))
+    }
+
+    @ReactMethod
+    fun checkOtaUpdate(promise: Promise) {
+        scope.launch {
+            runCatching {
+                OtaBundleManager.checkAndDownloadUpdate(reactCtx)
+            }.onSuccess { res ->
+                val obj = JSONObject().apply {
+                    put("updated", res.updated)
+                    put("version", res.version)
+                    put("changelogEn", res.changelogEn)
+                    put("changelogZh", res.changelogZh)
+                    put("message", res.message)
+                }
+                promise.resolve(obj.toString())
+            }.onFailure { err ->
+                promise.reject("OTA_ERROR", err.message, err)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun reloadApp() {
+        scope.launch {
+            PawPartyBridgeHolder.onRestartActivity?.invoke()
+        }
+    }
+
+    @ReactMethod
+    fun toggleLanguage() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.toggleLanguage() }
+    }
+
+    @ReactMethod
+    fun toggleBgm() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.toggleBgm() }
+    }
+
+    @ReactMethod
+    fun clearMessages() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.clearMessages() }
+    }
+
+    @ReactMethod
+    fun syncSteps() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.syncStepsAndRefreshRoom() }
+    }
+
+    @ReactMethod
+    fun requestHealthConnect() {
+        scope.launch { PawPartyBridgeHolder.onRequestHealthConnect?.invoke() }
+    }
+
+    @ReactMethod
+    fun loadGachaData() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.loadGachaData() }
+    }
+
+    @ReactMethod
+    fun drawGacha() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.drawGacha() }
+    }
+
+    @ReactMethod
+    fun dismissGachaResult() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissGachaResult() }
+    }
+
+    @ReactMethod
+    fun pokePet(skinId: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.pokePet(skinId) }
+    }
+
+    @ReactMethod
+    fun feedPet(skinId: String, foodId: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.feedPetWithFood(skinId, foodId) }
+    }
+
+    @ReactMethod
+    fun giftSnack(foodId: String, toUserId: String, toDisplayName: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.giftSnackToFriend(foodId, toUserId, toDisplayName) }
+    }
+
+    @ReactMethod
+    fun equipAvatar(payloadJson: String) {
+        scope.launch {
+            val obj = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return@launch
+            PawPartyBridgeHolder.getViewModel()?.equipAvatarImmediate(
+                avatarType = obj.optString("avatarType", "preset"),
+                avatarId = obj.optString("avatarId", "shiba"),
+                avatarBase64 = obj.optString("avatarBase64", "").ifBlank { null },
+                avatarFrame1Url = obj.optString("avatarFrame1Url", "").ifBlank { null },
+                avatarFrame2Url = obj.optString("avatarFrame2Url", "").ifBlank { null },
+                displayLabel = obj.optString("displayLabel", ""),
+            )
+        }
+    }
+
+    @ReactMethod
+    fun cheerFriend(targetUserId: String, targetDisplayName: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.cheerFriend(targetUserId, targetDisplayName) }
+    }
+
+    @ReactMethod
+    fun dismissSocialInbox() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissSocialInbox() }
+    }
+
+    @ReactMethod
+    fun dismissForageDrops() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissForageDrops() }
+    }
+
+    @ReactMethod
+    fun voteToKick(targetUserId: String, targetDisplayName: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.voteToKickPlayer(targetUserId, targetDisplayName) }
+    }
+
+    @ReactMethod
+    fun dismissKickedNotice() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissKickedNotice() }
+    }
+
+    @ReactMethod
+    fun loadPostcards() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.loadPostcards() }
+    }
+
+    @ReactMethod
+    fun acceptDeliveringPostcard() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.acceptDeliveringPostcard() }
+    }
+
+    @ReactMethod
+    fun declineDeliveringPostcard() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.declineDeliveringPostcard() }
+    }
+
+    @ReactMethod
+    fun toggleShowoffPostcard(postcardId: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val pc = (vm.uiState.value.receivedPostcards + vm.uiState.value.sentPostcards)
+                .firstOrNull { it.id == postcardId } ?: return@launch
+            vm.toggleShowoffPostcard(pc)
+        }
+    }
+
+    @ReactMethod
+    fun deletePostcard(postcardId: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val pc = vm.uiState.value.receivedPostcards.firstOrNull { it.id == postcardId } ?: return@launch
+            vm.deletePostcard(pc)
+        }
+    }
+
+    @ReactMethod
+    fun savePostcardToGallery(postcardId: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val allCards = vm.uiState.value.receivedPostcards +
+                vm.uiState.value.sentPostcards +
+                vm.uiState.value.bulletinPosts.mapNotNull { it.attachedPostcard }
+            val pc = allCards.firstOrNull { it.id == postcardId } ?: return@launch
+            vm.savePostcardToGallery(pc)
+        }
+    }
+
+    @ReactMethod
+    fun postBulletin(text: String, existingPostcardId: String?, promise: Promise) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel()
+            if (vm == null) {
+                promise.resolve(false)
+                return@launch
+            }
+            val card = if (!existingPostcardId.isNullOrBlank()) {
+                vm.uiState.value.receivedPostcards.firstOrNull { it.id == existingPostcardId }
+            } else {
+                null
+            }
+            if (text.trim().isEmpty() && card == null) {
+                promise.resolve(false)
+                return@launch
+            }
+            vm.postBulletin(
+                text = text,
+                attachedPostcard = card,
+                onSuccess = { promise.resolve(true) },
+                onFailure = { promise.resolve(false) },
+            )
+        }
+    }
+
+    @ReactMethod
+    fun toggleBulletinLike(postId: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val post = vm.uiState.value.bulletinPosts.firstOrNull { it.id == postId } ?: return@launch
+            vm.toggleBulletinLike(post)
+        }
+    }
+
+    @ReactMethod
+    fun deleteBulletinPost(postId: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val post = vm.uiState.value.bulletinPosts.firstOrNull { it.id == postId } ?: return@launch
+            vm.deleteBulletinPost(post)
+        }
+    }
+
+    @ReactMethod
+    fun loadRoomHistory() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.loadRoomHistory() }
+    }
+
+    @ReactMethod
+    fun loadDailyHistory(days: Int) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.loadDailyHistory(days) }
+    }
+
+    @ReactMethod
+    fun completeOnboarding(payloadJson: String) {
+        scope.launch {
+            val obj = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return@launch
+            val msgsArr = obj.optJSONArray("customMessages") ?: JSONArray()
+            val msgs = List(5) { idx -> msgsArr.optString(idx, "") }
+            PawPartyBridgeHolder.getViewModel()?.completeOnboarding(
+                displayName = obj.optString("displayName", ""),
+                avatarType = obj.optString("avatarType", "preset"),
+                avatarId = obj.optString("avatarId", "shiba"),
+                avatarBase64 = obj.optString("avatarBase64", "").ifBlank { null },
+                customMessages = msgs,
+                roomId = obj.optString("roomId", ""),
+            )
+        }
+    }
+
+    @ReactMethod
+    fun updateProfile(payloadJson: String) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch
+            val cur = vm.uiState.value.profile
+            val obj = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return@launch
+            val msgsArr = obj.optJSONArray("customMessages") ?: JSONArray()
+            val msgs = List(5) { idx -> msgsArr.optString(idx, "") }
+            vm.updateProfile(
+                displayName = obj.optString("displayName", cur.displayName),
+                avatarType = cur.avatarType,
+                avatarId = cur.avatarId,
+                avatarBase64 = cur.avatarBase64,
+                avatarFrame1Url = cur.avatarFrame1Url,
+                avatarFrame2Url = cur.avatarFrame2Url,
+                customMessages = msgs,
+                roomId = obj.optString("roomId", cur.roomId),
+            )
+        }
+    }
+
+    @ReactMethod
+    fun checkNativeApkUpdate() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.checkForUpdates(userInitiated = true) }
+    }
+}

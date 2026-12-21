@@ -15,3 +15,5 @@ firebase/github_token.txt
 *firebase-adminsdk*.json
 games2-release.txt
 release/*.apk
+src/rn/node_modules/
+src/android/app/src/main/assets/index.android.bundle

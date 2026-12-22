@@ -73,10 +73,16 @@ class StepManager(
                 .getOrDefault(emptySet())
             if (granted.containsAll(HEALTH_PERMISSIONS)) {
                 val results = mutableListOf<DailyStepEntry>()
+                val nowInstant = java.time.Instant.now()
                 for (offset in (daysBack - 1) downTo 0) {
                     val d = today.minusDays(offset.toLong())
                     val startInstant = d.atStartOfDay(TW_ZONE).toInstant()
-                    val endInstant = d.plusDays(1).atStartOfDay(TW_ZONE).toInstant()
+                    val dayEnd = d.plusDays(1).atStartOfDay(TW_ZONE).toInstant()
+                    val endInstant = if (dayEnd.isAfter(nowInstant)) {
+                        if (nowInstant.isAfter(startInstant)) nowInstant else startInstant.plusMillis(1)
+                    } else {
+                        dayEnd
+                    }
                     val total: Int? = runCatching {
                         val agg = client.aggregate(
                             AggregateRequest(

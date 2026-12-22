@@ -184,7 +184,10 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 vm.uiState.collect { state ->
                     if (state.profile.setupComplete) {
-                        if (!activityPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        if (!activityPermRequested &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            !vm.stepManager.isHealthConnectAvailable()
+                        ) {
                             activityPermRequested = true
                             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         }

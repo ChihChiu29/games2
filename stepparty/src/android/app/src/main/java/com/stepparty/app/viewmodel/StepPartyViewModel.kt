@@ -35,9 +35,12 @@ import com.stepparty.app.data.PostcardExporter
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.RoomCurrentResponse
 import com.stepparty.app.data.RoomHistoryResponse
+import com.stepparty.app.data.RoomPlayer
+import com.stepparty.app.data.RoomRankingUtils
 import com.stepparty.app.data.SocialEvent
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
+import com.stepparty.app.data.WalkStreakEngine
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.steps.StepSyncWorker
@@ -259,9 +262,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             _uiState.update { it.copy(errorMessage = "${currentStrings().liveConnFailedPrefix}${err.message}") }
                         }
                         .collect { room ->
-                            _uiState.update { it.copy(roomCurrent = room) }
+                            _uiState.update { ui ->
+                                val merged = mergeLocalStepsIntoRoom(room, ui.profile, ui) ?: room
+                                ui.copy(roomCurrent = merged)
+                            }
                             refreshHomeWidget()
-                            checkAndClaimRoomCoopGoal(room)
+                            checkAndClaimRoomCoopGoal(_uiState.value.roomCurrent ?: room)
                         }
                 }
                 .onFailure { err ->
@@ -407,21 +413,160 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    @Volatile
+    private var latestLocalStepsByDate: Map<String, Int> = emptyMap()
+
+    /**
+     * Merges the latest local Health Connect / sensor step readings into a [RoomCurrentResponse]
+     * so stale Firestore offline cache snapshots can never overwrite fresh on-device steps.
+     */
+    private fun mergeLocalStepsIntoRoom(
+        existingRoom: RoomCurrentResponse?,
+        profile: LocalProfile,
+        ui: StepPartyUiState,
+    ): RoomCurrentResponse? {
+        val localByDate = latestLocalStepsByDate
+        if (localByDate.isEmpty() || !profile.setupComplete || profile.roomId.isBlank()) return existingRoom
+        val today = TwTimeUtils.todayTw()
+        val ws = TwTimeUtils.weekStartSunday(today)
+        val we = TwTimeUtils.weekEndSaturday(ws)
+        val todayStr = today.toString()
+        val wsStr = ws.toString()
+        val weStr = we.toString()
+
+        val localTodaySteps = localByDate[todayStr] ?: 0
+        var localRawWeeklySteps = 0
+        for (i in 0..6) {
+            localRawWeeklySteps += localByDate[ws.plusDays(i.toLong()).toString()] ?: 0
+        }
+        val localStreak = WalkStreakEngine.computeCurrentStreak(localByDate, today)
+        val boostPct = currentPetBoostPercent(profile, ui.gachaSeason, ui.gachaState)
+
+        fun buildSelfPlayer(totalPlayers: Int): RoomPlayer = RoomPlayer(
+            userId = profile.userId,
+            displayName = profile.displayName.ifBlank { "Player" },
+            avatarType = profile.avatarType,
+            avatarId = profile.avatarId,
+            avatarBase64 = profile.avatarBase64,
+            avatarFrame1Url = profile.avatarFrame1Url,
+            avatarFrame2Url = profile.avatarFrame2Url,
+            customMessages = profile.customMessages.filter { it.isNotBlank() },
+            weeklySteps = localRawWeeklySteps,
+            rawWeeklySteps = localRawWeeklySteps,
+            todaySteps = localTodaySteps,
+            rank = 1,
+            totalPlayers = totalPlayers,
+            petBoostPercent = boostPct,
+            walkStreak = localStreak,
+        )
+
+        return if (existingRoom != null &&
+            existingRoom.roomId.equals(profile.roomId, ignoreCase = true) &&
+            existingRoom.weekStart == wsStr
+        ) {
+            var foundSelf = false
+            val mappedPlayers = existingRoom.players.map { p ->
+                if (p.userId == profile.userId) {
+                    foundSelf = true
+                    val mergedRawWeekly = maxOf(p.rawWeeklySteps, localRawWeeklySteps)
+                    val rawDelta = (mergedRawWeekly - p.rawWeeklySteps).coerceAtLeast(0)
+                    val mergedWeekly = if (rawDelta > 0) {
+                        p.weeklySteps + PetCareEngine.applyBoostToSteps(rawDelta, boostPct)
+                    } else {
+                        p.weeklySteps
+                    }
+                    p.copy(
+                        weeklySteps = mergedWeekly,
+                        rawWeeklySteps = mergedRawWeekly,
+                        todaySteps = maxOf(p.todaySteps, localTodaySteps),
+                        petBoostPercent = boostPct,
+                        walkStreak = maxOf(p.walkStreak, localStreak),
+                    )
+                } else {
+                    p
+                }
+            }
+            val updatedPlayers = if (foundSelf) {
+                mappedPlayers
+            } else {
+                mappedPlayers + buildSelfPlayer(mappedPlayers.size + 1)
+            }
+            val ranks = RoomRankingUtils.computeCompetitionRanks(
+                updatedPlayers.associate { it.userId to it.weeklySteps }
+            )
+            val ranked = updatedPlayers
+                .map { it.copy(rank = ranks[it.userId] ?: it.rank, totalPlayers = updatedPlayers.size) }
+                .sortedWith(compareBy<RoomPlayer> { it.rank }.thenBy { it.displayName.lowercase() }.thenBy { it.userId })
+            existingRoom.copy(players = ranked)
+        } else {
+            RoomCurrentResponse(
+                roomId = profile.roomId,
+                weekStart = wsStr,
+                weekEnd = weStr,
+                nextResetEpochMs = TwTimeUtils.nextResetEpochMs(),
+                players = listOf(buildSelfPlayer(1)),
+            )
+        }
+    }
+
+    /**
+     * Client-local step authority: immediately reflects fresh Health Connect / sensor
+     * readings in the Party screen, Daily Chart, and Home Widget without waiting for Firebase.
+     */
+    private fun applyLocalStepsToUi(profile: LocalProfile, entries: List<DailyStepEntry>) {
+        if (entries.isEmpty()) return
+        val localByDate = latestLocalStepsByDate.toMutableMap()
+        for (e in entries) {
+            val prev = localByDate[e.date] ?: 0
+            localByDate[e.date] = maxOf(prev, e.steps.coerceAtLeast(0))
+        }
+        latestLocalStepsByDate = localByDate
+
+        _uiState.update { ui ->
+            val updatedRoom = mergeLocalStepsIntoRoom(ui.roomCurrent, profile, ui)
+            val updatedDaily = ui.dailyHistory?.let { dh ->
+                val mergedEntries = dh.entries.map { e ->
+                    val localVal = localByDate[e.date]
+                    if (localVal != null && localVal > e.steps) e.copy(steps = localVal) else e
+                }
+                val total = mergedEntries.sumOf { it.steps }
+                val avg = if (mergedEntries.isNotEmpty()) total / mergedEntries.size else 0
+                val maxEntry = mergedEntries.maxByOrNull { it.steps }
+                dh.copy(
+                    totalSteps = total,
+                    avgSteps = avg,
+                    maxSteps = maxEntry?.steps ?: 0,
+                    maxDate = if ((maxEntry?.steps ?: 0) > 0) maxEntry?.date else null,
+                    entries = mergedEntries,
+                )
+            }
+            ui.copy(roomCurrent = updatedRoom, dailyHistory = updatedDaily)
+        }
+        refreshHomeWidget()
+    }
+
     fun syncStepsAndRefreshRoom(profileOverride: LocalProfile? = null) {
         viewModelScope.launch {
             val profile = profileOverride ?: _uiState.value.profile
             if (!profile.setupComplete || profile.roomId.isBlank()) return@launch
             _uiState.update { it.copy(isSyncing = true, errorMessage = null) }
+
+            // Channel A (Client-Local First): always read Health Connect / sensor locally &
+            // update UI immediately — works 100% offline with zero Firebase dependency.
+            val status = runCatching { stepManager.getStatus() }.getOrDefault(StepSourceStatus.UNAVAILABLE)
+            _uiState.update { it.copy(stepSourceStatus = status) }
+            val entries: List<DailyStepEntry> = runCatching {
+                stepManager.readRecentDailySteps(daysBack = 14)
+            }.getOrDefault(emptyList())
+            applyLocalStepsToUi(profile, entries)
+
+            // Best-effort Firebase push (Client -> Firebase) + room refresh (Firebase -> Client)
             runCatching {
                 if (repo.isConfigured() && repo.hasPendingKickNotice(profile.roomId)) {
                     _uiState.update { it.copy(isSyncing = false) }
                     handleKickedFromRoom(profile.roomId)
                     return@launch
                 }
-                val status = stepManager.getStatus()
-                _uiState.update { it.copy(stepSourceStatus = status) }
-
-                val entries: List<DailyStepEntry> = stepManager.readRecentDailySteps(daysBack = 14)
                 if (!gachaLoaded && repo.isConfigured()) {
                     gachaMutex.withLock {
                         if (!gachaLoaded) loadGachaDataLocked()
@@ -486,13 +631,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 repo.getRoomCurrent(profile.roomId)
             }.onSuccess { room ->
-                _uiState.update { it.copy(isSyncing = false, roomCurrent = room) }
+                _uiState.update { ui ->
+                    val merged = mergeLocalStepsIntoRoom(room, profile, ui) ?: room
+                    ui.copy(isSyncing = false, roomCurrent = merged)
+                }
                 refreshHomeWidget()
                 loadGachaData()
                 refreshCheeredToday()
                 checkIncomingSocialEvents()
-                checkAndClaimRoomCoopGoal(room)
+                checkAndClaimRoomCoopGoal(_uiState.value.roomCurrent ?: room)
             }.onFailure { err ->
+                refreshHomeWidget()
                 _uiState.update {
                     it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
                 }
@@ -532,12 +681,54 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             val profile = _uiState.value.profile
             if (!profile.setupComplete) return@launch
             _uiState.update { it.copy(isLoading = true, selectedChartDays = days, errorMessage = null) }
+            val localEntries = runCatching {
+                stepManager.readRecentDailySteps(daysBack = days.coerceAtMost(30))
+            }.getOrDefault(emptyList())
+            val localByDate = localEntries.associate { it.date to it.steps }
             runCatching {
                 repo.getDailyHistory(days)
             }.onSuccess { daily ->
-                _uiState.update { it.copy(isLoading = false, dailyHistory = daily) }
+                val mergedEntries = daily.entries.map { e ->
+                    val localVal = localByDate[e.date]
+                    if (localVal != null && localVal > e.steps) e.copy(steps = localVal) else e
+                }
+                val total = mergedEntries.sumOf { it.steps }
+                val avg = if (mergedEntries.isNotEmpty()) total / mergedEntries.size else 0
+                val maxEntry = mergedEntries.maxByOrNull { it.steps }
+                val mergedDaily = daily.copy(
+                    totalSteps = total,
+                    avgSteps = avg,
+                    maxSteps = maxEntry?.steps ?: 0,
+                    maxDate = if ((maxEntry?.steps ?: 0) > 0) maxEntry?.date else null,
+                    entries = mergedEntries,
+                )
+                _uiState.update { it.copy(isLoading = false, dailyHistory = mergedDaily) }
             }.onFailure { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().loadChartFailedPrefix}${err.message}") }
+                if (localEntries.isNotEmpty()) {
+                    val today = TwTimeUtils.todayTw()
+                    val clampedDays = days.coerceAtMost(30)
+                    val built = (clampedDays - 1 downTo 0).map { offset ->
+                        val ds = today.minusDays(offset.toLong()).toString()
+                        DailyStepEntry(date = ds, steps = localByDate[ds] ?: 0)
+                    }
+                    val total = built.sumOf { it.steps }
+                    val avg = if (built.isNotEmpty()) total / built.size else 0
+                    val maxEntry = built.maxByOrNull { it.steps }
+                    val fallbackDaily = DailyHistoryResponse(
+                        userId = profile.userId,
+                        startDate = built.first().date,
+                        endDate = built.last().date,
+                        days = built.size,
+                        totalSteps = total,
+                        avgSteps = avg,
+                        maxSteps = maxEntry?.steps ?: 0,
+                        maxDate = if ((maxEntry?.steps ?: 0) > 0) maxEntry?.date else null,
+                        entries = built,
+                    )
+                    _uiState.update { it.copy(isLoading = false, dailyHistory = fallbackDaily) }
+                } else {
+                    _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().loadChartFailedPrefix}${err.message}") }
+                }
             }
         }
     }

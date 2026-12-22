@@ -1,0 +1,12 @@
+{
+  "id": "AscensionClimbQoL",
+  "pck_name": "AscensionClimbQoL",
+  "name": "Ascension Climb & QoL",
+  "author": "GameMods",
+  "description": "Ascension Climb (A0 -> A10 nonstop, Diverse & Colorless), all 5 characters & modes unlocked, 5x gold, 5 potion slots, 6 cards/turn, unlimited flat-price shop removal, 3x campfire Rest/Smith.",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": true
+}

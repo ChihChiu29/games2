@@ -1,0 +1,10 @@
+*.apk
+*.APK
+*.jar
+*.idsig
+*.zip
+*.dll
+build/
+release/
+src/mod/bin/
+src/mod/obj/

@@ -47,7 +47,7 @@ import java.util.Set;
  */
 @SpireInitializer
 public final class AscensionClimbQoL {
-    public static final String MOD_VERSION = "1.1.0";
+    public static final String MOD_VERSION = "1.2.0";
     public static final String CLIMB_MOD_ID = "AscensionClimb";
     public static final String CLIMB_TITLE = "Ascension Climb";
     public static final String CLIMB_DESC = "Ascension 0 to 20, nonstop.";
@@ -488,16 +488,15 @@ public final class AscensionClimbQoL {
 
     private static void ensureClimbHitboxes() {
         float s = Settings.scale;
-        float w = 340.0f * s;
-        float h = 48.0f * s;
-        float cx = Settings.WIDTH / 2.0f;
-        float cy = 70.0f * s;
+        float w = 420.0f * s;
+        float h = 72.0f * s;
+        float cx = Settings.WIDTH - 320.0f * s;
         if (diverseHb == null) diverseHb = new Hitbox(w, h);
         else diverseHb.resize(w, h);
         if (colorlessHb == null) colorlessHb = new Hitbox(w, h);
         else colorlessHb.resize(w, h);
-        diverseHb.move(cx - 200.0f * s, cy);
-        colorlessHb.move(cx + 200.0f * s, cy);
+        diverseHb.move(cx, 610.0f * s);
+        colorlessHb.move(cx, 520.0f * s);
     }
 
     public static void updateClimbOptions(CharacterSelectScreen screen) {
@@ -536,28 +535,29 @@ public final class AscensionClimbQoL {
 
     private static void renderClimbCheckbox(SpriteBatch sb, Hitbox hb, String label, boolean checked) {
         float s = Settings.scale;
-        float boxX = hb.x + 24.0f * s;
+        float boxScale = 1.25f * s;
+        float boxX = hb.x + 36.0f * s;
         float boxY = hb.cY;
         sb.setColor(Color.WHITE);
-        sb.draw(ImageMaster.OPTION_TOGGLE, boxX - 16.0f, boxY - 16.0f, 16.0f, 16.0f, 32.0f, 32.0f, s, s, 0.0f, 0, 0, 32, 32, false, false);
+        sb.draw(ImageMaster.OPTION_TOGGLE, boxX - 32.0f, boxY - 32.0f, 32.0f, 32.0f, 64.0f, 64.0f, boxScale, boxScale, 0.0f, 0, 0, 64, 64, false, false);
         if (checked) {
-            sb.draw(ImageMaster.OPTION_TOGGLE_ON, boxX - 16.0f, boxY - 16.0f, 16.0f, 16.0f, 32.0f, 32.0f, s, s, 0.0f, 0, 0, 32, 32, false, false);
+            sb.draw(ImageMaster.OPTION_TOGGLE_ON, boxX - 32.0f, boxY - 32.0f, 32.0f, 32.0f, 64.0f, 64.0f, boxScale, boxScale, 0.0f, 0, 0, 64, 64, false, false);
         }
         Color textCol = hb.hovered ? Settings.GOLD_COLOR : Settings.CREAM_COLOR;
-        FontHelper.renderFontLeft(sb, FontHelper.cardTitleFont, label, boxX + 24.0f * s, boxY, textCol);
+        FontHelper.renderFontLeft(sb, FontHelper.cardTitleFont, label, boxX + 44.0f * s, boxY, textCol);
         hb.render(sb);
     }
 
     public static void onCharSelectRender(CharacterSelectScreen screen, SpriteBatch sb) {
         if (!inAscensionClimbSelect || screen == null || sb == null) return;
         float s = Settings.scale;
-        float cx = Settings.WIDTH / 2.0f;
         if (!isAnyCharSelected(screen)) {
-            FontHelper.renderFontCentered(sb, FontHelper.cardTitleFont, "Ascension Climb (A0 -> A20)", cx, Settings.HEIGHT - 70.0f * s, Settings.GOLD_COLOR);
+            FontHelper.renderFontCentered(sb, FontHelper.cardTitleFont, "Ascension Climb (A0 -> A20)", Settings.WIDTH / 2.0f, Settings.HEIGHT - 70.0f * s, Settings.GOLD_COLOR, 1.125f);
             return;
         }
         ensureClimbHitboxes();
-        FontHelper.renderFontCentered(sb, FontHelper.cardTitleFont, "Ascension Climb (A0 -> A20)", cx, 118.0f * s, Settings.GOLD_COLOR);
+        float cx = Settings.WIDTH - 320.0f * s;
+        FontHelper.renderFontCentered(sb, FontHelper.cardTitleFont, "Ascension Climb (A0 -> A20)", cx, 700.0f * s, Settings.GOLD_COLOR, 1.125f);
         renderClimbCheckbox(sb, diverseHb, "Diverse (All Cards)", climbDiverse);
         renderClimbCheckbox(sb, colorlessHb, "Colorless Cards", climbColorless);
     }

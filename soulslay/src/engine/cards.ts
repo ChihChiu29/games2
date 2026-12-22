@@ -1,0 +1,112 @@
+import type { CardDef, CardInstance, EffectStep } from './types';
+
+export interface ResolvedCard {
+  uid: string;
+  defId: string;
+  name: string;
+  upgrades: number;
+  maxUpgrades: number;
+  type: CardDef['type'];
+  rarity: CardDef['rarity'];
+  archetype: CardDef['archetype'];
+  cost: number;
+  target: CardDef['target'];
+  description: string;
+  effects: EffectStep[];
+  exhaust: boolean;
+  ethereal: boolean;
+  innate: boolean;
+  retain: boolean;
+  unplayable: boolean;
+  artGlyph: string;
+}
+
+export function canUpgradeCard(card: CardInstance, def: CardDef): boolean {
+  if (def.type === 'curse' || def.type === 'status') return false;
+  const maxUpg = def.maxUpgrades ?? 1;
+  return card.upgrades < maxUpg;
+}
+
+export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
+  const maxUpgrades = def.maxUpgrades ?? 1;
+  const upg = card.upgrades;
+
+  let cost = def.cost;
+  let description = def.description;
+  let effects: EffectStep[] = def.effects.map((e) => ({ ...e }));
+  let exhaust = Boolean(def.exhaust);
+  let retain = Boolean(def.retain);
+  let innate = Boolean(def.innate);
+
+  if (upg > 0 && def.upgraded) {
+    if (def.upgraded.cost !== undefined) cost = def.upgraded.cost;
+    if (def.upgraded.description !== undefined) description = def.upgraded.description;
+    if (def.upgraded.effects !== undefined) {
+      effects = def.upgraded.effects.map((e) => ({ ...e }));
+    }
+    if (def.upgraded.exhaust !== undefined) exhaust = def.upgraded.exhaust;
+    if (def.upgraded.retain !== undefined) retain = def.upgraded.retain;
+    if (def.upgraded.innate !== undefined) innate = def.upgraded.innate;
+  }
+
+  // Multi-upgrade scaling (e.g. Searing Greatsword +1, +2, +3...)
+  if (upg > 0 && (def.perUpgradeDamage || def.perUpgradeBlock)) {
+    const extraDmg = (def.perUpgradeDamage ?? 0) * upg;
+    const extraBlk = (def.perUpgradeBlock ?? 0) * upg;
+    effects = effects.map((step) => {
+      if (step.kind === 'damage' && extraDmg > 0) {
+        return { ...step, amount: step.amount + extraDmg };
+      }
+      if (step.kind === 'block' && extraBlk > 0) {
+        return { ...step, amount: step.amount + extraBlk };
+      }
+      return step;
+    });
+
+    if (extraDmg > 0) {
+      const dmgStep = effects.find((e) => e.kind === 'damage');
+      if (dmgStep && dmgStep.kind === 'damage') {
+        description = description.replace(/\{dmg\}/g, String(dmgStep.amount));
+      }
+    }
+    if (extraBlk > 0) {
+      const blkStep = effects.find((e) => e.kind === 'block');
+      if (blkStep && blkStep.kind === 'block') {
+        description = description.replace(/\{blk\}/g, String(blkStep.amount));
+      }
+    }
+  } else {
+    // Replace {dmg} / {blk} placeholders for level 0 too
+    const dmgStep = effects.find((e) => e.kind === 'damage');
+    if (dmgStep && dmgStep.kind === 'damage') {
+      description = description.replace(/\{dmg\}/g, String(dmgStep.amount));
+    }
+    const blkStep = effects.find((e) => e.kind === 'block');
+    if (blkStep && blkStep.kind === 'block') {
+      description = description.replace(/\{blk\}/g, String(blkStep.amount));
+    }
+  }
+
+  const suffix = upg === 0 ? '' : upg === 1 ? '+' : `+${upg}`;
+
+  return {
+    uid: card.uid,
+    defId: card.defId,
+    name: `${def.name}${suffix}`,
+    upgrades: upg,
+    maxUpgrades,
+    type: def.type,
+    rarity: def.rarity,
+    archetype: def.archetype,
+    cost,
+    target: def.target,
+    description,
+    effects,
+    exhaust,
+    ethereal: Boolean(def.ethereal),
+    innate,
+    retain,
+    unplayable: Boolean(def.unplayable),
+    artGlyph: def.artGlyph ?? '⚔',
+  };
+}

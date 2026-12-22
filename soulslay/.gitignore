@@ -1,0 +1,10 @@
+src/node_modules/
+src/dist/
+src/android/app/build/
+src/android/.gradle/
+src/android/local.properties
+src/android/capacitor-cordova-android-plugins/
+src/.vitest/
+*.apk
+*.idsig
+*.keystore

@@ -1,0 +1,404 @@
+export const SAVE_VERSION = 1;
+
+export type AttributeKey =
+  | 'vitality'
+  | 'endurance'
+  | 'might'
+  | 'arcana'
+  | 'insight'
+  | 'focus'
+  | 'ward'
+  | 'luck';
+
+export type Attributes = Record<AttributeKey, number>;
+
+export type StatusId =
+  | 'strength'
+  | 'dexterity'
+  | 'poison'
+  | 'bleed'
+  | 'doom'
+  | 'weak'
+  | 'vulnerable'
+  | 'frail'
+  | 'thorns'
+  | 'ritual'
+  | 'metallicize'
+  | 'regen';
+
+export type StatusMap = Partial<Record<StatusId, number>>;
+
+export type StanceId = 'none' | 'wrath' | 'calm' | 'penance';
+
+export type CardType = 'attack' | 'skill' | 'power' | 'curse' | 'status';
+
+export type Rarity = 'starter' | 'common' | 'uncommon' | 'rare' | 'boss' | 'special';
+
+export type TargetType = 'single_enemy' | 'all_enemies' | 'self' | 'none';
+
+export type Archetype =
+  | 'vanguard'
+  | 'shadow'
+  | 'arcane'
+  | 'oath'
+  | 'blight'
+  | 'colorless'
+  | 'curse';
+
+export type EffectStep =
+  | {
+      kind: 'damage';
+      amount: number;
+      times?: number;
+      scaleArcana?: boolean;
+      ignoreBlock?: boolean;
+      lifesteal?: boolean;
+    }
+  | { kind: 'block'; amount: number }
+  | {
+      kind: 'apply_status';
+      status: StatusId;
+      amount: number;
+      target: 'self' | 'target' | 'all_enemies';
+      scaleArcana?: boolean;
+    }
+  | { kind: 'draw'; amount: number }
+  | { kind: 'gain_energy'; amount: number }
+  | { kind: 'gain_souls'; amount: number }
+  | { kind: 'heal'; amount: number }
+  | { kind: 'lose_hp'; amount: number }
+  | { kind: 'set_stance'; stance: StanceId }
+  | { kind: 'add_card_to_hand'; cardId: string; upgraded?: number; count?: number }
+  | { kind: 'add_card_to_discard'; cardId: string; count?: number }
+  | { kind: 'exhaust_random'; count: number }
+  | { kind: 'double_status'; status: StatusId; target: 'target' | 'all_enemies' }
+  | { kind: 'damage_per_status'; status: StatusId; multiplier: number }
+  | { kind: 'damage_per_exhaust'; multiplier: number };
+
+export interface CardUpgradeDelta {
+  cost?: number;
+  description?: string;
+  effects?: EffectStep[];
+  exhaust?: boolean;
+  retain?: boolean;
+  innate?: boolean;
+}
+
+export interface CardDef {
+  id: string;
+  name: string;
+  type: CardType;
+  rarity: Rarity;
+  archetype: Archetype;
+  cost: number;
+  target: TargetType;
+  description: string;
+  effects: EffectStep[];
+  /** Default 1; set >1 (e.g. 5 or 99) for multi-upgrade cards. */
+  maxUpgrades?: number;
+  /** Optional per-upgrade bonus for multi-upgrade cards (adds to first damage/block step). */
+  perUpgradeDamage?: number;
+  perUpgradeBlock?: number;
+  upgraded?: CardUpgradeDelta;
+  exhaust?: boolean;
+  ethereal?: boolean;
+  innate?: boolean;
+  retain?: boolean;
+  unplayable?: boolean;
+  artGlyph?: string;
+}
+
+export interface CardInstance {
+  uid: string;
+  defId: string;
+  upgrades: number;
+}
+
+export type RelicHook =
+  | 'onBattleStart'
+  | 'onTurnStart'
+  | 'onCardPlayed'
+  | 'onAttackPlayed'
+  | 'onSkillPlayed'
+  | 'onEnemyKilled'
+  | 'onBattleEnd'
+  | 'onTakeDamage';
+
+export interface RelicDef {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  icon: string;
+  /** Flavor + dynamic summary template using {val}. */
+  descriptionTemplate: string;
+  /** Values indexed by level (1..5). */
+  valuesByLevel: [number, number, number, number, number];
+  hook: RelicHook;
+  /** Structured effect executed when hook fires. */
+  effectKind:
+    | 'start_energy'
+    | 'start_block'
+    | 'start_strength'
+    | 'battle_end_heal'
+    | 'kill_souls_bonus'
+    | 'turn1_draw'
+    | 'every_3_attacks_damage_all'
+    | 'skill_gain_block'
+    | 'take_damage_thorns'
+    | 'start_poison_all';
+}
+
+export interface RelicInstance {
+  defId: string;
+  copies: number;
+  equipped: boolean;
+}
+
+export interface ClassDef {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  baseHp: number;
+  startingSouls: number;
+  startingAttributes: Attributes;
+  startingDeck: string[];
+  startingRelicId: string;
+  accentColor: string;
+  emblem: string;
+}
+
+export type EnemyIntentType =
+  | 'attack'
+  | 'defend'
+  | 'buff'
+  | 'debuff'
+  | 'attack_debuff'
+  | 'attack_defend';
+
+export interface EnemyIntent {
+  type: EnemyIntentType;
+  damage?: number;
+  hits?: number;
+  block?: number;
+  status?: StatusId;
+  statusAmount?: number;
+  selfStatus?: StatusId;
+  selfStatusAmount?: number;
+  label: string;
+}
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  tier: 'minion' | 'elite' | 'boss';
+  biomeId: string;
+  maxHp: number;
+  soulsReward: number;
+  glyph: string;
+  pattern: EnemyIntent[];
+}
+
+export interface EnemyInstance {
+  uid: string;
+  defId: string;
+  name: string;
+  tier: 'minion' | 'elite' | 'boss';
+  hp: number;
+  maxHp: number;
+  block: number;
+  statuses: StatusMap;
+  intentIndex: number;
+  currentIntent: EnemyIntent;
+  soulsReward: number;
+  glyph: string;
+}
+
+export type MapNodeType =
+  | 'bonfire'
+  | 'minion'
+  | 'elite'
+  | 'boss'
+  | 'shop'
+  | 'event'
+  | 'treasure';
+
+export interface MapNode {
+  id: string;
+  biomeId: string;
+  name: string;
+  type: MapNodeType;
+  x: number;
+  y: number;
+  connections: string[];
+  /** One-way shortcut revealed/opened when this node is cleared. */
+  unlocksShortcut?: { fromNodeId: string; toNodeId: string; label: string };
+  /** Locked until a specific boss node is cleared. */
+  lockedByBossId?: string;
+  cleared: boolean;
+  /** Minion nodes reactivate on bonfire rest/death; one-time nodes do not. */
+  active: boolean;
+  visited: boolean;
+  lit?: boolean;
+  enemyIds?: string[];
+  eventId?: string;
+}
+
+export interface BiomeDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  themeColor: string;
+  bgGradient: string;
+}
+
+export interface WorldMap {
+  biomes: BiomeDef[];
+  nodes: Record<string, MapNode>;
+  startNodeId: string;
+}
+
+export interface Bloodstain {
+  nodeId: string;
+  souls: number;
+}
+
+export interface VfxEvent {
+  id: number;
+  kind: 'slash' | 'block' | 'poison' | 'doom' | 'heal' | 'hit_player' | 'soul_burst' | 'level_up';
+  targetId?: string;
+  value?: number;
+}
+
+export interface CombatState {
+  nodeId: string;
+  isElite: boolean;
+  isBoss: boolean;
+  turn: number;
+  energy: number;
+  maxEnergy: number;
+  block: number;
+  stance: StanceId;
+  playerStatuses: StatusMap;
+  drawPile: CardInstance[];
+  hand: CardInstance[];
+  discardPile: CardInstance[];
+  exhaustPile: CardInstance[];
+  enemies: EnemyInstance[];
+  attacksPlayedThisTurn: number;
+  cardsPlayedThisTurn: number;
+  extraDrawTriggered: boolean;
+  log: string[];
+  vfxQueue: VfxEvent[];
+  result: 'ongoing' | 'victory' | 'defeat';
+}
+
+export interface RewardState {
+  sourceNodeId: string;
+  soulsGained: number;
+  recoveredBloodstainSouls: number;
+  cardChoices: string[];
+  cardClaimed: boolean;
+  relicDropId: string | null;
+  relicClaimed: boolean;
+  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number };
+  relicPouchGained: boolean;
+  shortcutUnlockedLabel?: string;
+  isBoss: boolean;
+}
+
+export interface ShopItem {
+  id: string;
+  kind: 'card' | 'relic';
+  defId: string;
+  price: number;
+  sold: boolean;
+}
+
+export interface ShopState {
+  nodeId: string;
+  items: ShopItem[];
+  purifyCost: number;
+  purifyUsed: boolean;
+}
+
+export interface EventOptionDef {
+  id: string;
+  label: string;
+  description: string;
+  effectKind:
+    | 'gain_souls_lose_hp'
+    | 'upgrade_random_card'
+    | 'gain_attribute_point'
+    | 'gain_relic_curse'
+    | 'heal_full'
+    | 'leave';
+  value?: number;
+  attribute?: AttributeKey;
+}
+
+export interface EventDef {
+  id: string;
+  title: string;
+  description: string;
+  glyph: string;
+  options: EventOptionDef[];
+}
+
+export interface EventState {
+  nodeId: string;
+  eventId: string;
+  resolved: boolean;
+  outcomeText: string;
+}
+
+export type GameScreen =
+  | 'title'
+  | 'class_select'
+  | 'map'
+  | 'combat'
+  | 'bonfire'
+  | 'reward'
+  | 'shop'
+  | 'event'
+  | 'death'
+  | 'victory';
+
+export interface RunStats {
+  battlesWon: number;
+  deaths: number;
+  bossesSlain: number;
+  soulsEarned: number;
+  cardsPlayed: number;
+}
+
+export interface GameState {
+  saveVersion: number;
+  seed: number;
+  rngState: number;
+  uidCounter: number;
+  vfxCounter: number;
+  screen: GameScreen;
+  ngPlus: number;
+  classId: string;
+  level: number;
+  souls: number;
+  hp: number;
+  maxHp: number;
+  attributes: Attributes;
+  deck: CardInstance[];
+  relics: RelicInstance[];
+  maxRelicStockpile: number;
+  maxRelicEquip: number;
+  map: WorldMap;
+  currentNodeId: string;
+  lastBonfireNodeId: string;
+  bloodstain: Bloodstain | null;
+  purifiesUsed: number;
+  stats: RunStats;
+  combat: CombatState | null;
+  reward: RewardState | null;
+  shop: ShopState | null;
+  event: EventState | null;
+  toast: string | null;
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Soulslay</string>
+    <string name="title_activity_main">Soulslay</string>
+    <string name="package_name">com.soulslay.game</string>
+    <string name="custom_url_scheme">com.soulslay.game</string>
+</resources>

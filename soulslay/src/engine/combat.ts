@@ -1,0 +1,946 @@
+import {
+  computeArcanaBonus,
+  computeBaseEnergy,
+  computeCardBlockBonus,
+  computeExtraDrawChance,
+  computeInnateStrength,
+  computeMinionCardDropChance,
+  computeMinionRelicDropChance,
+  computeSoulsMultiplier,
+  computeStartingBlock,
+  computeStatusDamageReduction,
+} from './attributes';
+import { resolveCard } from './cards';
+import { getEquippedRelics, getRelicValue } from './relics';
+import type { ContentRegistry } from './registry';
+import { SeededRng } from './rng';
+import type {
+  CardInstance,
+  CombatState,
+  EffectStep,
+  EnemyInstance,
+  GameState,
+  MapNode,
+  RelicHook,
+  RewardState,
+  StatusId,
+  StatusMap,
+  VfxEvent,
+} from './types';
+
+function nextUid(state: GameState, prefix: string): string {
+  state.uidCounter += 1;
+  return `${prefix}_${state.uidCounter}`;
+}
+
+function pushVfx(state: GameState, combat: CombatState, ev: Omit<VfxEvent, 'id'>): void {
+  state.vfxCounter += 1;
+  combat.vfxQueue.push({ id: state.vfxCounter, ...ev });
+  if (combat.vfxQueue.length > 24) {
+    combat.vfxQueue.shift();
+  }
+}
+
+function addStatus(map: StatusMap, status: StatusId, amount: number): void {
+  if (amount === 0) return;
+  const next = (map[status] ?? 0) + amount;
+  if (next <= 0 && status !== 'strength' && status !== 'dexterity') {
+    delete map[status];
+  } else {
+    map[status] = next;
+  }
+}
+
+export function previewCardDamage(
+  state: GameState,
+  combat: CombatState,
+  baseDamage: number,
+  target: EnemyInstance | null,
+  scaleArcana?: boolean,
+): number {
+  let dmg = baseDamage;
+  dmg += combat.playerStatuses.strength ?? 0;
+  if (scaleArcana) {
+    dmg += computeArcanaBonus(state.attributes);
+  }
+  if (combat.stance === 'wrath') {
+    dmg = Math.floor(dmg * 2);
+  }
+  if ((combat.playerStatuses.weak ?? 0) > 0) {
+    dmg = Math.floor(dmg * 0.75);
+  }
+  if (target && (target.statuses.vulnerable ?? 0) > 0) {
+    dmg = Math.floor(dmg * 1.5);
+  }
+  return Math.max(0, dmg);
+}
+
+export function previewCardBlock(state: GameState, combat: CombatState, baseBlock: number): number {
+  let blk = baseBlock + computeCardBlockBonus(state.attributes) + (combat.playerStatuses.dexterity ?? 0);
+  if ((combat.playerStatuses.frail ?? 0) > 0) {
+    blk = Math.floor(blk * 0.75);
+  }
+  return Math.max(0, blk);
+}
+
+/**
+ * Canonical enemy incoming attack damage calculation (single source of truth
+ * for both UI intent previews and actual Enemy Turn attack execution).
+ * See docs/gen_effect_order.md Section 3.
+ */
+export function previewEnemyIntentDamage(
+  combat: CombatState,
+  enemy: EnemyInstance,
+): { base: number; effective: number; hits: number } | null {
+  const intent = enemy.currentIntent;
+  if (!intent.damage) return null;
+  const base = intent.damage;
+  const hits = intent.hits ?? 1;
+  let dmg = Math.max(0, base + (enemy.statuses.strength ?? 0));
+  if ((enemy.statuses.weak ?? 0) > 0) {
+    dmg = Math.floor(dmg * 0.75);
+  }
+  if (combat.stance === 'wrath') {
+    dmg = Math.floor(dmg * 2);
+  }
+  if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
+    dmg = Math.floor(dmg * 1.5);
+  }
+  return { base, effective: Math.max(0, dmg), hits };
+}
+
+/**
+ * Formats a card's description with live effective damage/block numbers in combat.
+ */
+export function formatLiveCardDescription(
+  state: GameState,
+  combat: CombatState,
+  card: CardInstance,
+  def: import('./types').CardDef,
+  target: EnemyInstance | null,
+): string {
+  const r = resolveCard(card, def);
+  let desc = r.description;
+  const dmgStep = r.effects.find((e) => e.kind === 'damage');
+  if (dmgStep && dmgStep.kind === 'damage') {
+    const liveDmg = previewCardDamage(state, combat, dmgStep.amount, target, dmgStep.scaleArcana);
+    if (liveDmg !== dmgStep.amount) {
+      desc = desc.replace(
+        new RegExp(`\\b${dmgStep.amount}\\b(?=\\s+(?:arcane\\s+)?damage)`),
+        `${liveDmg}`,
+      );
+    }
+  }
+  const blkStep = r.effects.find((e) => e.kind === 'block');
+  if (blkStep && blkStep.kind === 'block') {
+    const liveBlk = previewCardBlock(state, combat, blkStep.amount);
+    if (liveBlk !== blkStep.amount) {
+      desc = desc.replace(new RegExp(`\\b${blkStep.amount}\\b(?=\\s+Block)`), `${liveBlk}`);
+    }
+  }
+  return desc;
+}
+
+function drawCards(combat: CombatState, rng: SeededRng, count: number): void {
+  const MAX_HAND = 10;
+  for (let i = 0; i < count; i++) {
+    if (combat.hand.length >= MAX_HAND) break;
+    if (combat.drawPile.length === 0) {
+      if (combat.discardPile.length === 0) break;
+      combat.drawPile = rng.shuffle(combat.discardPile);
+      combat.discardPile = [];
+    }
+    const card = combat.drawPile.pop();
+    if (card) combat.hand.push(card);
+  }
+}
+
+function triggerRelics(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+  hook: RelicHook,
+  context?: { attackerEnemy?: EnemyInstance },
+): void {
+  const equipped = getEquippedRelics(state);
+  for (const inst of equipped) {
+    const def = registry.relics[inst.defId];
+    if (!def || def.hook !== hook) continue;
+    const val = getRelicValue(def, inst.copies);
+
+    switch (def.effectKind) {
+      case 'start_energy':
+        combat.energy += val;
+        combat.log.push(`${def.name}: +${val} Energy.`);
+        break;
+      case 'start_block':
+        combat.block += val;
+        pushVfx(state, combat, { kind: 'block', value: val });
+        combat.log.push(`${def.name}: +${val} Block.`);
+        break;
+      case 'start_strength':
+        addStatus(combat.playerStatuses, 'strength', val);
+        combat.log.push(`${def.name}: +${val} Strength.`);
+        break;
+      case 'battle_end_heal': {
+        const healed = Math.min(state.maxHp - state.hp, val);
+        if (healed > 0) {
+          state.hp += healed;
+          pushVfx(state, combat, { kind: 'heal', value: healed });
+          combat.log.push(`${def.name}: Healed ${healed} HP.`);
+        }
+        break;
+      }
+      case 'kill_souls_bonus':
+        state.souls += val;
+        state.stats.soulsEarned += val;
+        pushVfx(state, combat, { kind: 'soul_burst', value: val });
+        combat.log.push(`${def.name}: +${val} bonus Souls.`);
+        break;
+      case 'turn1_draw':
+        if (combat.turn === 1) {
+          drawCards(combat, rng, val);
+          combat.log.push(`${def.name}: Drew ${val} extra card(s).`);
+        }
+        break;
+      case 'every_3_attacks_damage_all':
+        if (combat.attacksPlayedThisTurn > 0 && combat.attacksPlayedThisTurn % 3 === 0) {
+          for (const enemy of combat.enemies) {
+            if (enemy.hp > 0) {
+              applyDamageToEnemy(state, combat, enemy, val, false, registry, rng);
+            }
+          }
+          combat.log.push(`${def.name}: Dealt ${val} damage to all enemies.`);
+        }
+        break;
+      case 'skill_gain_block':
+        combat.block += val;
+        pushVfx(state, combat, { kind: 'block', value: val });
+        break;
+      case 'take_damage_thorns':
+        if (context?.attackerEnemy && context.attackerEnemy.hp > 0) {
+          applyDamageToEnemy(state, combat, context.attackerEnemy, val, false, registry, rng);
+          combat.log.push(`${def.name}: Retaliated for ${val} damage.`);
+        }
+        break;
+      case 'start_poison_all':
+        for (const enemy of combat.enemies) {
+          if (enemy.hp > 0) {
+            addStatus(enemy.statuses, 'poison', val);
+            pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: val });
+          }
+        }
+        combat.log.push(`${def.name}: Applied ${val} Poison to all enemies.`);
+        break;
+    }
+  }
+}
+
+function applyDamageToEnemy(
+  state: GameState,
+  combat: CombatState,
+  enemy: EnemyInstance,
+  rawDamage: number,
+  ignoreBlock: boolean,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): number {
+  if (enemy.hp <= 0) return 0;
+  let remaining = Math.max(0, rawDamage);
+  if (!ignoreBlock && enemy.block > 0) {
+    const blocked = Math.min(enemy.block, remaining);
+    enemy.block -= blocked;
+    remaining -= blocked;
+  }
+  const actualHpLoss = Math.min(enemy.hp, remaining);
+  enemy.hp -= actualHpLoss;
+  pushVfx(state, combat, { kind: 'slash', targetId: enemy.uid, value: rawDamage });
+
+  // Doom check: if enemy Doom >= remaining HP, Doom executes them!
+  const doom = enemy.statuses.doom ?? 0;
+  if (enemy.hp > 0 && doom > 0 && doom >= enemy.hp) {
+    enemy.hp = 0;
+    pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: doom });
+    combat.log.push(`${enemy.name} succumbed to Doom!`);
+  }
+
+  if (enemy.hp <= 0) {
+    combat.log.push(`${enemy.name} was slain!`);
+    triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+  }
+  return actualHpLoss;
+}
+
+function applyDamageToPlayer(
+  state: GameState,
+  combat: CombatState,
+  rawDamage: number,
+  opts: { isStatusDamage?: boolean; attackerEnemy?: EnemyInstance },
+  registry: ContentRegistry,
+  rng: SeededRng,
+): number {
+  let dmg = Math.max(0, rawDamage);
+  if (opts.isStatusDamage) {
+    const wardRed = computeStatusDamageReduction(state.attributes);
+    dmg = Math.max(0, Math.floor(dmg * (1 - wardRed)));
+  } else {
+    if (combat.stance === 'wrath') {
+      dmg = Math.floor(dmg * 2);
+    }
+    if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
+      dmg = Math.floor(dmg * 1.5);
+    }
+    if (combat.block > 0) {
+      const blocked = Math.min(combat.block, dmg);
+      combat.block -= blocked;
+      dmg -= blocked;
+    }
+  }
+
+  if (dmg > 0) {
+    state.hp = Math.max(0, state.hp - dmg);
+    pushVfx(state, combat, { kind: 'hit_player', value: dmg });
+    if (opts.attackerEnemy) {
+      triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
+        attackerEnemy: opts.attackerEnemy,
+      });
+      const thorns = combat.playerStatuses.thorns ?? 0;
+      if (thorns > 0 && opts.attackerEnemy.hp > 0) {
+        applyDamageToEnemy(state, combat, opts.attackerEnemy, thorns, false, registry, rng);
+      }
+    }
+  }
+  return dmg;
+}
+
+function checkCombatEnd(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  if (combat.result !== 'ongoing') return;
+
+  if (state.hp <= 0) {
+    combat.result = 'defeat';
+    state.stats.deaths += 1;
+    // Classic Dark Souls Bloodstain: drop all unspent souls at death node (replaces previous bloodstain)
+    if (state.souls > 0) {
+      state.bloodstain = {
+        nodeId: combat.nodeId,
+        souls: state.souls,
+      };
+      state.souls = 0;
+    } else {
+      state.bloodstain = null;
+    }
+    state.screen = 'death';
+    return;
+  }
+
+  const allDead = combat.enemies.every((e) => e.hp <= 0);
+  if (allDead) {
+    combat.result = 'victory';
+    state.stats.battlesWon += 1;
+    triggerRelics(state, combat, registry, rng, 'onBattleEnd');
+
+    const node = state.map.nodes[combat.nodeId];
+    const ngMult = 1 + state.ngPlus * 0.4;
+    const luckMult = computeSoulsMultiplier(state.attributes);
+    const baseSouls = combat.enemies.reduce((acc, e) => acc + e.soulsReward, 0);
+    const soulsGained = Math.round(baseSouls * ngMult * luckMult);
+    state.souls += soulsGained;
+    state.stats.soulsEarned += soulsGained;
+
+    // Recover bloodstain if this was the death node!
+    let recoveredBloodstainSouls = 0;
+    if (state.bloodstain && state.bloodstain.nodeId === combat.nodeId) {
+      recoveredBloodstainSouls = state.bloodstain.souls;
+      state.souls += recoveredBloodstainSouls;
+      state.bloodstain = null;
+    }
+
+    // Mark node cleared & inactive
+    if (node) {
+      node.cleared = true;
+      node.active = false;
+    }
+
+    // Unlock shortcut if this node opens one
+    let shortcutUnlockedLabel: string | undefined;
+    if (node?.unlocksShortcut) {
+      const fromNode = state.map.nodes[node.unlocksShortcut.fromNodeId];
+      const toNode = state.map.nodes[node.unlocksShortcut.toNodeId];
+      if (fromNode && toNode) {
+        if (!fromNode.connections.includes(toNode.id)) fromNode.connections.push(toNode.id);
+        if (!toNode.connections.includes(fromNode.id)) toNode.connections.push(fromNode.id);
+        shortcutUnlockedLabel = node.unlocksShortcut.label;
+      }
+    }
+
+    // Generate card reward choices
+    const allObtainableCards = Object.values(registry.cards).filter(
+      (c) =>
+        c.rarity !== 'starter' &&
+        c.rarity !== 'special' &&
+        c.type !== 'curse' &&
+        c.type !== 'status',
+    );
+    const cardChance =
+      combat.isBoss || combat.isElite ? 1.0 : computeMinionCardDropChance(state.attributes);
+    const cardChoices: string[] = [];
+    if (rng.chance(cardChance) && allObtainableCards.length > 0) {
+      const pool =
+        combat.isBoss || combat.isElite
+          ? allObtainableCards.filter((c) => c.rarity === 'uncommon' || c.rarity === 'rare')
+          : allObtainableCards;
+      const shuffled = rng.shuffle(pool.length >= 3 ? pool : allObtainableCards);
+      for (let i = 0; i < Math.min(3, shuffled.length); i++) {
+        cardChoices.push(shuffled[i].id);
+      }
+    }
+
+    // Relic drop check (duplicates allowed — they upgrade owned relics!)
+    const relicPool = Object.values(registry.relics).filter(
+      (r) => r.rarity !== 'starter' && (combat.isBoss || r.rarity !== 'boss'),
+    );
+    const relicChance =
+      combat.isBoss || combat.isElite ? 1.0 : computeMinionRelicDropChance(state.attributes);
+    let relicDropId: string | null = null;
+    if (rng.chance(relicChance) && relicPool.length > 0) {
+      const filtered = combat.isBoss
+        ? relicPool.filter((r) => r.rarity === 'boss' || r.rarity === 'rare')
+        : relicPool;
+      relicDropId = rng.pick(filtered.length > 0 ? filtered : relicPool).id;
+    }
+
+    // Boss grants +1 Relic Equip slot!
+    let relicPouchGained = false;
+    if (combat.isBoss) {
+      state.stats.bossesSlain += 1;
+      if (state.maxRelicEquip < 8) {
+        state.maxRelicEquip += 1;
+        relicPouchGained = true;
+      }
+    }
+
+    const reward: RewardState = {
+      sourceNodeId: combat.nodeId,
+      soulsGained,
+      recoveredBloodstainSouls,
+      cardChoices,
+      cardClaimed: cardChoices.length === 0,
+      relicDropId,
+      relicClaimed: relicDropId === null,
+      relicPouchGained,
+      shortcutUnlockedLabel,
+      isBoss: combat.isBoss,
+    };
+
+    state.reward = reward;
+    state.screen = 'reward';
+  }
+}
+
+export function startCombat(
+  state: GameState,
+  node: MapNode,
+  registry: ContentRegistry,
+): GameState {
+  const rng = new SeededRng(state.rngState);
+  const ngScale = 1 + state.ngPlus * 0.35;
+
+  const enemyIds = node.enemyIds && node.enemyIds.length > 0 ? node.enemyIds : ['hollow_soldier'];
+  const enemies: EnemyInstance[] = enemyIds.map((eid) => {
+    const def = registry.enemies[eid] ?? Object.values(registry.enemies)[0];
+    const scaledHp = Math.round(def.maxHp * ngScale);
+    return {
+      uid: nextUid(state, 'enemy'),
+      defId: def.id,
+      name: def.name,
+      tier: def.tier,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      block: 0,
+      statuses: {},
+      intentIndex: 0,
+      currentIntent: { ...def.pattern[0] },
+      soulsReward: def.soulsReward,
+      glyph: def.glyph,
+    };
+  });
+
+  // Clone deck into draw pile, innate cards on top (end of array since pop draws from end)
+  const deckCopy: CardInstance[] = state.deck.map((c) => ({ ...c }));
+  const innateCards = deckCopy.filter((c) => registry.cards[c.defId]?.innate);
+  const normalCards = deckCopy.filter((c) => !registry.cards[c.defId]?.innate);
+  const drawPile = [...rng.shuffle(normalCards), ...rng.shuffle(innateCards)];
+
+  const maxEnergy = computeBaseEnergy(state.attributes);
+  const combat: CombatState = {
+    nodeId: node.id,
+    isElite: node.type === 'elite',
+    isBoss: node.type === 'boss',
+    turn: 0,
+    energy: maxEnergy,
+    maxEnergy,
+    block: computeStartingBlock(state.attributes),
+    stance: 'none',
+    playerStatuses: {},
+    drawPile,
+    hand: [],
+    discardPile: [],
+    exhaustPile: [],
+    enemies,
+    attacksPlayedThisTurn: 0,
+    cardsPlayedThisTurn: 0,
+    extraDrawTriggered: false,
+    log: [`Entered combat at ${node.name}.`],
+    vfxQueue: [],
+    result: 'ongoing',
+  };
+
+  const innateStr = computeInnateStrength(state.attributes);
+  if (innateStr > 0) {
+    addStatus(combat.playerStatuses, 'strength', innateStr);
+  }
+
+  state.combat = combat;
+  state.screen = 'combat';
+
+  triggerRelics(state, combat, registry, rng, 'onBattleStart');
+  beginPlayerTurn(state, combat, registry, rng);
+
+  state.rngState = rng.getState();
+  return state;
+}
+
+function beginPlayerTurn(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  combat.turn += 1;
+  // Preserve Turn 1 onBattleStart Energy (e.g. Ember Prism) and starting Block (Endurance / Iron Bulwark)
+  if (combat.turn > 1) {
+    combat.energy = combat.maxEnergy;
+    combat.block = 0;
+  }
+  combat.attacksPlayedThisTurn = 0;
+  combat.cardsPlayedThisTurn = 0;
+  combat.extraDrawTriggered = false;
+
+  // Player turn-start statuses
+  const ritual = combat.playerStatuses.ritual ?? 0;
+  if (ritual > 0 && combat.turn > 1) {
+    addStatus(combat.playerStatuses, 'strength', ritual);
+  }
+  const regen = combat.playerStatuses.regen ?? 0;
+  if (regen > 0) {
+    state.hp = Math.min(state.maxHp, state.hp + regen);
+    addStatus(combat.playerStatuses, 'regen', -1);
+  }
+
+  // Player Poison/Bleed tick (mitigated by Ward!)
+  const pPoison = combat.playerStatuses.poison ?? 0;
+  if (pPoison > 0) {
+    const taken = applyDamageToPlayer(state, combat, pPoison, { isStatusDamage: true }, registry, rng);
+    addStatus(combat.playerStatuses, 'poison', -1);
+    combat.log.push(`Poison dealt ${taken} damage (mitigated by Ward).`);
+  }
+  const pBleed = combat.playerStatuses.bleed ?? 0;
+  if (pBleed > 0) {
+    const taken = applyDamageToPlayer(state, combat, pBleed, { isStatusDamage: true }, registry, rng);
+    addStatus(combat.playerStatuses, 'bleed', -Math.ceil(pBleed / 2));
+    combat.log.push(`Bleed dealt ${taken} damage.`);
+  }
+
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') return;
+
+  // Draw 5 + Insight extra draw chance
+  let drawCount = 5;
+  if (rng.chance(computeExtraDrawChance(state.attributes))) {
+    drawCount += 1;
+    combat.extraDrawTriggered = true;
+    combat.log.push('Insight triggered: +1 extra card drawn!');
+  }
+  drawCards(combat, rng, drawCount);
+  triggerRelics(state, combat, registry, rng, 'onTurnStart');
+}
+
+export function playCardInCombat(
+  state: GameState,
+  cardUid: string,
+  targetEnemyUid: string | undefined,
+  registry: ContentRegistry,
+): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing') return state;
+
+  const handIdx = combat.hand.findIndex((c) => c.uid === cardUid);
+  if (handIdx === -1) return state;
+
+  const cardInst = combat.hand[handIdx];
+  const def = registry.cards[cardInst.defId];
+  if (!def) return state;
+  const resolved = resolveCard(cardInst, def);
+
+  if (resolved.unplayable || resolved.cost > combat.energy) {
+    return state;
+  }
+
+  let targetEnemy: EnemyInstance | null = null;
+  if (resolved.target === 'single_enemy') {
+    targetEnemy =
+      combat.enemies.find((e) => e.uid === targetEnemyUid && e.hp > 0) ??
+      combat.enemies.find((e) => e.hp > 0) ??
+      null;
+    if (!targetEnemy) return state;
+  }
+
+  const rng = new SeededRng(state.rngState);
+
+  // Spend energy and remove from hand
+  combat.energy -= resolved.cost;
+  combat.hand.splice(handIdx, 1);
+  combat.cardsPlayedThisTurn += 1;
+  state.stats.cardsPlayed += 1;
+  if (resolved.type === 'attack') {
+    combat.attacksPlayedThisTurn += 1;
+  }
+
+  // Penance stance: +2 Block whenever you play a card
+  if (combat.stance === 'penance') {
+    combat.block += 2;
+  }
+
+  // Resolve effects
+  for (const step of resolved.effects) {
+    executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng);
+    if (combat.result !== 'ongoing') break;
+  }
+
+  // Move card to exhaust or discard (Powers are removed from deck for remainder of combat)
+  if (resolved.type === 'power' || resolved.exhaust) {
+    combat.exhaustPile.push(cardInst);
+  } else {
+    combat.discardPile.push(cardInst);
+  }
+
+  // Trigger card-play relics
+  if (combat.result === 'ongoing') {
+    triggerRelics(state, combat, registry, rng, 'onCardPlayed');
+    if (resolved.type === 'attack') {
+      triggerRelics(state, combat, registry, rng, 'onAttackPlayed');
+    } else if (resolved.type === 'skill') {
+      triggerRelics(state, combat, registry, rng, 'onSkillPlayed');
+    }
+    checkCombatEnd(state, combat, registry, rng);
+  }
+
+  state.rngState = rng.getState();
+  return state;
+}
+
+function executeEffectStep(
+  state: GameState,
+  combat: CombatState,
+  step: EffectStep,
+  cardTarget: 'single_enemy' | 'all_enemies' | 'self' | 'none',
+  targetEnemy: EnemyInstance | null,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
+  const targets =
+    cardTarget === 'all_enemies'
+      ? livingEnemies
+      : targetEnemy && targetEnemy.hp > 0
+        ? [targetEnemy]
+        : [];
+
+  switch (step.kind) {
+    case 'damage': {
+      const times = step.times ?? 1;
+      for (let t = 0; t < times; t++) {
+        for (const enemy of targets) {
+          if (enemy.hp <= 0) continue;
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana);
+          const dealt = applyDamageToEnemy(
+            state,
+            combat,
+            enemy,
+            dmg,
+            Boolean(step.ignoreBlock),
+            registry,
+            rng,
+          );
+          if (step.lifesteal && dealt > 0) {
+            state.hp = Math.min(state.maxHp, state.hp + dealt);
+            pushVfx(state, combat, { kind: 'heal', value: dealt });
+          }
+        }
+      }
+      break;
+    }
+    case 'block': {
+      const blk = previewCardBlock(state, combat, step.amount);
+      combat.block += blk;
+      pushVfx(state, combat, { kind: 'block', value: blk });
+      break;
+    }
+    case 'apply_status': {
+      const arcanaBonus = step.scaleArcana ? computeArcanaBonus(state.attributes) : 0;
+      const amt = step.amount + arcanaBonus;
+      if (step.target === 'self') {
+        addStatus(combat.playerStatuses, step.status, amt);
+      } else if (step.target === 'all_enemies') {
+        for (const enemy of livingEnemies) {
+          addStatus(enemy.statuses, step.status, amt);
+          if (step.status === 'poison') {
+            pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: amt });
+          } else if (step.status === 'doom') {
+            pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: amt });
+            if ((enemy.statuses.doom ?? 0) >= enemy.hp) {
+              enemy.hp = 0;
+              combat.log.push(`${enemy.name} succumbed to Doom!`);
+              triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+            }
+          }
+        }
+      } else if (targetEnemy && targetEnemy.hp > 0) {
+        addStatus(targetEnemy.statuses, step.status, amt);
+        if (step.status === 'poison') {
+          pushVfx(state, combat, { kind: 'poison', targetId: targetEnemy.uid, value: amt });
+        } else if (step.status === 'doom') {
+          pushVfx(state, combat, { kind: 'doom', targetId: targetEnemy.uid, value: amt });
+          if ((targetEnemy.statuses.doom ?? 0) >= targetEnemy.hp) {
+            targetEnemy.hp = 0;
+            combat.log.push(`${targetEnemy.name} succumbed to Doom!`);
+            triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+          }
+        }
+      }
+      break;
+    }
+    case 'draw':
+      drawCards(combat, rng, step.amount);
+      break;
+    case 'gain_energy':
+      combat.energy += step.amount;
+      break;
+    case 'gain_souls':
+      state.souls += step.amount;
+      state.stats.soulsEarned += step.amount;
+      pushVfx(state, combat, { kind: 'soul_burst', value: step.amount });
+      break;
+    case 'heal': {
+      const healed = Math.min(state.maxHp - state.hp, step.amount);
+      if (healed > 0) {
+        state.hp += healed;
+        pushVfx(state, combat, { kind: 'heal', value: healed });
+      }
+      break;
+    }
+    case 'lose_hp':
+      state.hp = Math.max(0, state.hp - step.amount);
+      pushVfx(state, combat, { kind: 'hit_player', value: step.amount });
+      checkCombatEnd(state, combat, registry, rng);
+      break;
+    case 'set_stance':
+      if (combat.stance === 'calm' && step.stance !== 'calm') {
+        combat.energy += 2;
+        combat.log.push('Left Calm stance: +2 Energy!');
+      }
+      combat.stance = step.stance;
+      combat.log.push(`Entered ${step.stance.toUpperCase()} stance.`);
+      break;
+    case 'add_card_to_hand': {
+      const count = step.count ?? 1;
+      for (let i = 0; i < count; i++) {
+        if (combat.hand.length >= 10) break;
+        combat.hand.push({
+          uid: nextUid(state, 'tmpcard'),
+          defId: step.cardId,
+          upgrades: step.upgraded ?? 0,
+        });
+      }
+      break;
+    }
+    case 'add_card_to_discard': {
+      const count = step.count ?? 1;
+      for (let i = 0; i < count; i++) {
+        combat.discardPile.push({
+          uid: nextUid(state, 'tmpcard'),
+          defId: step.cardId,
+          upgrades: 0,
+        });
+      }
+      break;
+    }
+    case 'exhaust_random': {
+      for (let i = 0; i < step.count; i++) {
+        if (combat.hand.length === 0) break;
+        const idx = rng.int(0, combat.hand.length - 1);
+        const [removed] = combat.hand.splice(idx, 1);
+        combat.exhaustPile.push(removed);
+      }
+      break;
+    }
+    case 'double_status': {
+      const list = step.target === 'all_enemies' ? livingEnemies : targets;
+      for (const enemy of list) {
+        const cur = enemy.statuses[step.status] ?? 0;
+        if (cur > 0) {
+          addStatus(enemy.statuses, step.status, cur);
+          if (step.status === 'doom' && (enemy.statuses.doom ?? 0) >= enemy.hp) {
+            enemy.hp = 0;
+            combat.log.push(`${enemy.name} succumbed to Doom!`);
+            triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+          }
+        }
+      }
+      break;
+    }
+    case 'damage_per_status': {
+      for (const enemy of targets) {
+        const stacks = enemy.statuses[step.status] ?? 0;
+        if (stacks > 0) {
+          const dmg = previewCardDamage(state, combat, stacks * step.multiplier, enemy, true);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng);
+        }
+      }
+      break;
+    }
+    case 'damage_per_exhaust': {
+      const count = combat.exhaustPile.length;
+      if (count > 0) {
+        for (const enemy of targets) {
+          const dmg = previewCardDamage(state, combat, count * step.multiplier, enemy, false);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng);
+        }
+      }
+      break;
+    }
+  }
+}
+
+export function endPlayerTurn(state: GameState, registry: ContentRegistry): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing') return state;
+
+  const rng = new SeededRng(state.rngState);
+
+  // End-of-turn player statuses
+  const metallicize = combat.playerStatuses.metallicize ?? 0;
+  if (metallicize > 0) {
+    combat.block += metallicize;
+  }
+
+  // Handle hand: Retain stays, Ethereal exhausts, rest discarded
+  const remainingHand: CardInstance[] = [];
+  for (const card of combat.hand) {
+    const def = registry.cards[card.defId];
+    const resolved = def ? resolveCard(card, def) : null;
+    if (resolved?.retain) {
+      remainingHand.push(card);
+    } else if (resolved?.ethereal) {
+      combat.exhaustPile.push(card);
+    } else {
+      combat.discardPile.push(card);
+    }
+  }
+  combat.hand = remainingHand;
+
+  // Phase D: Decrement player-turn temporary debuffs (Weak & Frail affect player's turn;
+  // Vulnerable affects incoming enemy attacks and decrements in Phase F after enemies act).
+  for (const s of ['weak', 'frail'] as const) {
+    if ((combat.playerStatuses[s] ?? 0) > 0) {
+      addStatus(combat.playerStatuses, s, -1);
+    }
+  }
+
+  let playerVulnerableJustApplied = false;
+
+  // Phase E: Enemy turns
+  for (const enemy of combat.enemies) {
+    if (enemy.hp <= 0) continue;
+    enemy.block = 0;
+
+    // Enemy Poison / Bleed tick
+    const poison = enemy.statuses.poison ?? 0;
+    if (poison > 0) {
+      applyDamageToEnemy(state, combat, enemy, poison, true, registry, rng);
+      addStatus(enemy.statuses, 'poison', -1);
+      if (enemy.hp <= 0) continue;
+    }
+    const bleed = enemy.statuses.bleed ?? 0;
+    if (bleed > 0) {
+      applyDamageToEnemy(state, combat, enemy, bleed, true, registry, rng);
+      addStatus(enemy.statuses, 'bleed', -Math.ceil(bleed / 2));
+      if (enemy.hp <= 0) continue;
+    }
+
+    // Execute intent (using canonical enemy damage calculation)
+    const intent = enemy.currentIntent;
+    if (intent.block) {
+      enemy.block += intent.block;
+    }
+    if (intent.damage) {
+      const hits = intent.hits ?? 1;
+      const str = enemy.statuses.strength ?? 0;
+      let perHit = Math.max(0, intent.damage + str);
+      if ((enemy.statuses.weak ?? 0) > 0) {
+        perHit = Math.floor(perHit * 0.75);
+      }
+      // Note: Wrath & player Vulnerable are applied inside applyDamageToPlayer
+      for (let h = 0; h < hits; h++) {
+        applyDamageToPlayer(state, combat, perHit, { attackerEnemy: enemy }, registry, rng);
+        if (state.hp <= 0) break;
+      }
+    }
+    if (intent.status && intent.statusAmount) {
+      if (intent.status === 'vulnerable' && (combat.playerStatuses.vulnerable ?? 0) === 0) {
+        playerVulnerableJustApplied = true;
+      }
+      addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
+    }
+    if (intent.selfStatus && intent.selfStatusAmount) {
+      addStatus(enemy.statuses, intent.selfStatus, intent.selfStatusAmount);
+    }
+
+    // Decrement enemy temporary debuffs
+    for (const s of ['weak', 'vulnerable', 'frail'] as const) {
+      if ((enemy.statuses[s] ?? 0) > 0) {
+        addStatus(enemy.statuses, s, -1);
+      }
+    }
+
+    // Advance enemy intent pattern
+    const def = registry.enemies[enemy.defId];
+    if (def && def.pattern.length > 0) {
+      enemy.intentIndex = (enemy.intentIndex + 1) % def.pattern.length;
+      enemy.currentIntent = { ...def.pattern[enemy.intentIndex] };
+    }
+
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') break;
+  }
+
+  // Phase F: End of round — decrement player Vulnerable unless just applied this Enemy Turn
+  if (!playerVulnerableJustApplied && (combat.playerStatuses.vulnerable ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'vulnerable', -1);
+  }
+
+  checkCombatEnd(state, combat, registry, rng);
+
+  if (combat.result === 'ongoing') {
+    beginPlayerTurn(state, combat, registry, rng);
+  }
+
+  state.rngState = rng.getState();
+  return state;
+}

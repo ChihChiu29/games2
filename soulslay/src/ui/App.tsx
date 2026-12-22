@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { CONTENT_REGISTRY } from '../data/registry';
 import {
+  beginEnemyTurnAction,
   buyShopItem,
   chooseEventOption,
   claimCardReward,
@@ -8,13 +10,14 @@ import {
   createNewRun,
   deserializeSave,
   dismantleRelicAction,
-  endTurnAction,
   fastTravelToBonfire,
+  finishEnemyTurnAction,
   finishReward,
   levelUpAttribute,
   moveToNode,
   playCardAction,
   purifyCardAtBonfire,
+  resolveEnemyStepAction,
   respawnAtBonfire,
   restAtBonfire,
   serializeSave,
@@ -22,10 +25,11 @@ import {
   toggleEquipRelicAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
-import type { GameState } from '../engine/types';
+import type { CardInstance, GameState } from '../engine/types';
 import { isMuted, playSfx, setMuted } from './audio';
 import { TopHud } from './components/TopHud';
 import { EmberCanvas } from './EmberCanvas';
+import type { GlossaryEntry } from './glossary';
 import { BonfireScreen } from './screens/BonfireScreen';
 import { ClassSelectScreen } from './screens/ClassSelectScreen';
 import { CombatScreen } from './screens/CombatScreen';
@@ -33,6 +37,8 @@ import {
   DeathScreen,
   DeckModal,
   EventScreen,
+  InspectPopover,
+  PileModal,
   RewardScreen,
   ShopScreen,
   VictoryScreen,
@@ -41,7 +47,15 @@ import { TitleScreen } from './screens/TitleScreen';
 import { WorldMapScreen } from './screens/WorldMapScreen';
 
 const SAVE_KEY = 'soulslay_autosave_v1';
-const APP_VERSION = '0.2.3';
+const CONTENT_VERSION = typeof __CONTENT_VERSION__ !== 'undefined' ? __CONTENT_VERSION__ : '0.4.0';
+const SHELL_VERSION = typeof __SHELL_VERSION__ !== 'undefined' ? __SHELL_VERSION__ : '1.1';
+
+interface SoulslayOtaPluginInterface {
+  applyUpdate(): Promise<void>;
+}
+const SoulslayOta = registerPlugin<SoulslayOtaPluginInterface>('SoulslayOta');
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function loadSavedRun(): GameState | null {
   try {
@@ -57,7 +71,45 @@ export function App() {
   const [screenMode, setScreenMode] = useState<'title' | 'class_select' | 'playing'>('title');
   const [hasSave, setHasSave] = useState<boolean>(() => loadSavedRun() !== null);
   const [showDeck, setShowDeck] = useState(false);
+  const [pileView, setPileView] = useState<{ title: string; cards: CardInstance[] } | null>(null);
+  const [inspectEntry, setInspectEntry] = useState<GlossaryEntry | null>(null);
+  const [procRelicId, setProcRelicId] = useState<string | null>(null);
   const [muted, setMutedState] = useState(() => isMuted());
+  const [fastMode, setFastMode] = useState(false);
+  const [otaReadyVersion, setOtaReadyVersion] = useState<string | null>(null);
+  const [enemyTurnBusy, setEnemyTurnBusy] = useState(false);
+  const [actingEnemyUid, setActingEnemyUid] = useState<string | null>(null);
+  const [telegraphEnemyUid, setTelegraphEnemyUid] = useState<string | null>(null);
+  const enemyTurnTokenRef = useRef(0);
+
+  const handleRelicProc = useCallback((relicId: string) => {
+    setProcRelicId(relicId);
+    setTimeout(() => {
+      setProcRelicId((cur) => (cur === relicId ? null : cur));
+    }, 520);
+  }, []);
+
+  const handleApplyOta = useCallback(async () => {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await SoulslayOta.applyUpdate();
+        return;
+      }
+    } catch {
+      // fallback to reload
+    }
+    window.location.reload();
+  }, []);
+
+  // Listen for background GitHub OTA updates from Android Shell
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const ver = (e as CustomEvent<{ version?: string }>).detail?.version;
+      if (ver) setOtaReadyVersion(ver);
+    };
+    window.addEventListener('soulslay-ota-ready', handler);
+    return () => window.removeEventListener('soulslay-ota-ready', handler);
+  }, []);
 
   // Autosave whenever active run updates
   useEffect(() => {
@@ -123,9 +175,21 @@ export function App() {
           state={gameState}
           registry={CONTENT_REGISTRY}
           muted={muted}
+          fastMode={fastMode}
+          otaReadyVersion={otaReadyVersion}
+          procRelicId={procRelicId}
+          onApplyOta={handleApplyOta}
+          onToggleFastMode={() => setFastMode((f) => !f)}
           onToggleMute={toggleMute}
           onOpenDeck={() => setShowDeck(true)}
-          onGoTitle={() => setScreenMode('title')}
+          onInspect={setInspectEntry}
+          onGoTitle={() => {
+            enemyTurnTokenRef.current += 1;
+            setEnemyTurnBusy(false);
+            setActingEnemyUid(null);
+            setTelegraphEnemyUid(null);
+            setScreenMode('title');
+          }}
         />
       )}
 
@@ -139,7 +203,10 @@ export function App() {
         {screenMode === 'title' && (
           <TitleScreen
             hasSave={hasSave}
-            version={APP_VERSION}
+            contentVersion={CONTENT_VERSION}
+            shellVersion={SHELL_VERSION}
+            otaReadyVersion={otaReadyVersion}
+            onApplyOta={handleApplyOta}
             onContinue={handleContinue}
             onNewJourney={() => {
               playSfx('click');
@@ -172,27 +239,89 @@ export function App() {
               <CombatScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
+                enemyTurnBusy={enemyTurnBusy}
+                actingEnemyUid={actingEnemyUid}
+                telegraphEnemyUid={telegraphEnemyUid}
+                onRelicProc={handleRelicProc}
+                onInspect={setInspectEntry}
+                onOpenPile={(title, cards) => setPileView({ title, cards })}
                 onPlayCard={(uid, targetId) => {
+                  if (enemyTurnBusy) return;
                   const card = gameState.combat?.hand.find((c) => c.uid === uid);
                   const def = card ? CONTENT_REGISTRY.cards[card.defId] : undefined;
                   playSfx(def?.type === 'attack' ? 'slash' : def?.type === 'skill' ? 'block' : 'card');
-                  setGameState((prev) => {
-                    if (!prev) return prev;
-                    const next = playCardAction(prev, uid, targetId, CONTENT_REGISTRY);
-                    if (next.screen === 'reward') playSfx('victory');
-                    if (next.screen === 'death') playSfx('death');
-                    return next;
-                  });
+                  const next = playCardAction(gameState, uid, targetId, CONTENT_REGISTRY);
+                  // Dramatic 400ms pause on lethal player hit / victory / death so final slash & numbers land!
+                  if (next.screen === 'reward' || next.screen === 'death') {
+                    const finalScreen = next.screen;
+                    const token = ++enemyTurnTokenRef.current;
+                    setEnemyTurnBusy(true);
+                    setGameState({ ...next, screen: 'combat' });
+                    playSfx(finalScreen === 'reward' ? 'victory' : 'death');
+                    setTimeout(() => {
+                      if (enemyTurnTokenRef.current !== token) return;
+                      setGameState(next);
+                      setEnemyTurnBusy(false);
+                    }, Math.round(400 * (fastMode ? 0.5 : 1)));
+                  } else {
+                    setGameState(next);
+                  }
                 }}
-                onEndTurn={() => {
+                onEndTurn={async () => {
+                  if (enemyTurnBusy || !gameState || !gameState.combat) return;
+                  const token = ++enemyTurnTokenRef.current;
+                  const pace = fastMode ? 0.5 : 1.0;
+                  setEnemyTurnBusy(true);
                   playSfx('click');
-                  setGameState((prev) => {
-                    if (!prev) return prev;
-                    const next = endTurnAction(prev, CONTENT_REGISTRY);
-                    if (next.screen === 'reward') playSfx('victory');
-                    if (next.screen === 'death') playSfx('death');
-                    return next;
-                  });
+
+                  // Phase D: End player turn (discard hand, Metallicize)
+                  let cur = beginEnemyTurnAction(gameState, CONTENT_REGISTRY);
+                  setGameState(cur);
+                  await delay(Math.round(240 * pace));
+                  if (enemyTurnTokenRef.current !== token) return;
+
+                  // Phase E: Chained sequential enemy presentation (Telegraph -> Action -> Settle)
+                  const livingIds =
+                    cur.combat?.enemies.filter((e) => e.hp > 0).map((e) => e.uid) ?? [];
+                  for (const eid of livingIds) {
+                    if (enemyTurnTokenRef.current !== token) return;
+                    if (cur.screen !== 'combat' || cur.combat?.result !== 'ongoing') break;
+
+                    // Beat 1: Telegraph spotlight (player sees WHO is about to act)
+                    setActingEnemyUid(eid);
+                    setTelegraphEnemyUid(eid);
+                    await delay(Math.round(180 * pace));
+                    if (enemyTurnTokenRef.current !== token) return;
+
+                    // Beat 2: Resolve enemy DoTs + intent (lunge, shield dome / hit crumple)
+                    setTelegraphEnemyUid(null);
+                    cur = resolveEnemyStepAction(cur, eid, CONTENT_REGISTRY);
+                    setGameState(cur);
+
+                    if (cur.screen === 'reward') {
+                      playSfx('victory');
+                      await delay(Math.round(400 * pace));
+                      break;
+                    }
+                    if (cur.screen === 'death') {
+                      playSfx('death');
+                      await delay(Math.round(400 * pace));
+                      break;
+                    }
+                    // Beat 3: Readable settle beat before next enemy acts
+                    await delay(Math.round(460 * pace));
+                  }
+
+                  if (enemyTurnTokenRef.current !== token) return;
+                  setActingEnemyUid(null);
+                  setTelegraphEnemyUid(null);
+
+                  // Phase F: End of round & start next player turn
+                  if (cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
+                    cur = finishEnemyTurnAction(cur, CONTENT_REGISTRY);
+                    setGameState(cur);
+                  }
+                  setEnemyTurnBusy(false);
                 }}
               />
             )}
@@ -319,6 +448,17 @@ export function App() {
 
       {showDeck && gameState && (
         <DeckModal state={gameState} registry={CONTENT_REGISTRY} onClose={() => setShowDeck(false)} />
+      )}
+      {pileView && (
+        <PileModal
+          title={pileView.title}
+          cards={pileView.cards}
+          registry={CONTENT_REGISTRY}
+          onClose={() => setPileView(null)}
+        />
+      )}
+      {inspectEntry && (
+        <InspectPopover entry={inspectEntry} onClose={() => setInspectEntry(null)} />
       )}
     </div>
   );

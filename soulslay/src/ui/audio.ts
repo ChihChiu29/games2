@@ -3,7 +3,10 @@ export type SfxKind =
   | 'card'
   | 'slash'
   | 'block'
+  | 'block_break'
+  | 'hit'
   | 'poison'
+  | 'relic'
   | 'bonfire'
   | 'levelup'
   | 'victory'
@@ -75,6 +78,18 @@ export function playSfx(kind: SfxKind): void {
     case 'block':
       tone(ctx, 180, 240, 0.14, 'square', 0.08);
       tone(ctx, 360, 310, 0.12, 'triangle', 0.07, 0.03);
+      break;
+    case 'block_break':
+      tone(ctx, 320, 110, 0.18, 'sawtooth', 0.12);
+      tone(ctx, 210, 85, 0.22, 'square', 0.1, 0.04);
+      break;
+    case 'hit':
+      tone(ctx, 150, 58, 0.18, 'sawtooth', 0.14);
+      tone(ctx, 95, 45, 0.2, 'triangle', 0.12, 0.03);
+      break;
+    case 'relic':
+      tone(ctx, 520, 780, 0.16, 'sine', 0.09);
+      tone(ctx, 780, 1040, 0.2, 'triangle', 0.07, 0.05);
       break;
     case 'poison':
       tone(ctx, 240, 190, 0.18, 'sine', 0.1);

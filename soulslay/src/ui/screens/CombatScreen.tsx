@@ -3,23 +3,39 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { resolveCard } from '../../engine/cards';
 import { formatLiveCardDescription, previewEnemyIntentDamage } from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
-import type { GameState, TargetType } from '../../engine/types';
+import type { CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
+import {
+  describeEnemyIntent,
+  STANCE_GLOSSARY,
+  STATUS_GLOSSARY,
+  type GlossaryEntry,
+} from '../glossary';
 
 interface CombatScreenProps {
   state: GameState;
   registry: ContentRegistry;
+  enemyTurnBusy?: boolean;
+  actingEnemyUid?: string | null;
+  telegraphEnemyUid?: string | null;
   onPlayCard: (cardUid: string, targetEnemyUid?: string) => void;
   onEndTurn: () => void;
+  onRelicProc: (relicId: string) => void;
+  onInspect: (entry: GlossaryEntry) => void;
+  onOpenPile: (title: string, cards: CardInstance[]) => void;
 }
 
 interface DragState {
   cardUid: string;
   targetType: TargetType;
-  startX: number;
-  startY: number;
+  /** Exact pointer down coordinates for accurate 12px drag threshold (fixes tap-on-center bug!). */
+  pointerStartX: number;
+  pointerStartY: number;
+  /** Card anchor for curved targeting arrow origin. */
+  arrowOriginX: number;
+  arrowOriginY: number;
   curX: number;
   curY: number;
   moved: boolean;
@@ -34,7 +50,18 @@ interface FloatingVfx {
   color: string;
 }
 
-export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatScreenProps) {
+export function CombatScreen({
+  state,
+  registry,
+  enemyTurnBusy = false,
+  actingEnemyUid = null,
+  telegraphEnemyUid = null,
+  onPlayCard,
+  onEndTurn,
+  onRelicProc,
+  onInspect,
+  onOpenPile,
+}: CombatScreenProps) {
   const combat = state.combat;
   const [selectedCardUid, setSelectedCardUid] = useState<string | null>(null);
   const [selectedEnemyUid, setSelectedEnemyUid] = useState<string | null>(null);
@@ -42,11 +69,26 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
   const [floatingVfx, setFloatingVfx] = useState<FloatingVfx[]>([]);
   const [hitTargets, setHitTargets] = useState<Record<string, boolean>>({});
   const [lungeTargets, setLungeTargets] = useState<Record<string, 'right' | 'left'>>({});
-  const [shieldTargets, setShieldTargets] = useState<Record<string, boolean>>({});
+  const [shieldTargets, setShieldTargets] = useState<Record<string, 'gain' | 'break'>>({});
   const [slashTargets, setSlashTargets] = useState<Record<string, number>>({});
+  const [statusFlash, setStatusFlash] = useState<Record<string, string>>({});
+  const [turnBanner, setTurnBanner] = useState<number | null>(null);
   const lastProcessedVfxId = useRef<number>(0);
+  const lastTurnRef = useRef<number>(0);
   const enemyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressNextClickRef = useRef<boolean>(false);
+
+  // Turn start banner + card rustle cue
+  useEffect(() => {
+    if (!combat) return;
+    if (combat.turn > 0 && combat.turn !== lastTurnRef.current) {
+      lastTurnRef.current = combat.turn;
+      setTurnBanner(combat.turn);
+      playSfx('card');
+      const t = setTimeout(() => setTurnBanner(null), 950);
+      return () => clearTimeout(t);
+    }
+  }, [combat?.turn]);
 
   // Keep a valid living enemy targeted
   useEffect(() => {
@@ -60,7 +102,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     }
   }, [combat, selectedEnemyUid]);
 
-  // Process newly emitted engine VFX events into floating numbers & hit-shakes
+  // Process newly emitted engine VFX events into animations, audio & floating callouts
   useEffect(() => {
     if (!combat || combat.vfxQueue.length === 0) return;
     const fresh = combat.vfxQueue.filter((v) => v.id > lastProcessedVfxId.current);
@@ -70,11 +112,15 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     const created: FloatingVfx[] = [];
     const shaken: string[] = [];
     const lunges: Array<{ id: string; dir: 'right' | 'left' }> = [];
-    const shields: string[] = [];
+    const shields: Array<{ id: string; kind: 'gain' | 'break' }> = [];
     const slashes: Array<{ id: string; key: number }> = [];
+    const flashes: Array<{ id: string; cls: string }> = [];
 
     for (const ev of fresh) {
-      if (ev.kind === 'slash') {
+      if (ev.kind === 'relic_proc' && ev.relicId) {
+        onRelicProc(ev.relicId);
+        playSfx('relic');
+      } else if (ev.kind === 'slash') {
         created.push({
           id: ev.id,
           kind: 'slash',
@@ -88,6 +134,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           slashes.push({ id: ev.targetId, key: ev.id });
         }
       } else if (ev.kind === 'poison') {
+        playSfx('poison');
         created.push({
           id: ev.id,
           kind: 'poison',
@@ -95,7 +142,9 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           text: `☠ +${ev.value ?? 0}`,
           color: '#7ef08a',
         });
+        if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
       } else if (ev.kind === 'doom') {
+        playSfx('poison');
         created.push({
           id: ev.id,
           kind: 'doom',
@@ -103,7 +152,21 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           text: `DOOM ${ev.value ?? ''}`,
           color: '#c9a6ff',
         });
-        if (ev.targetId) shaken.push(ev.targetId);
+        if (ev.targetId) {
+          shaken.push(ev.targetId);
+          flashes.push({ id: ev.targetId, cls: 'status-flash-doom' });
+        }
+      } else if (ev.kind === 'status_applied' && ev.status) {
+        const sTitle = STATUS_GLOSSARY[ev.status]?.title ?? ev.status;
+        const sColor = STATUS_GLOSSARY[ev.status]?.accent ?? '#d8ccb8';
+        created.push({
+          id: ev.id,
+          kind: 'status_applied',
+          targetId: ev.targetId,
+          text: `+${ev.value ?? 0} ${sTitle}`,
+          color: sColor,
+        });
+        if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-weak' });
       } else if (ev.kind === 'block') {
         created.push({
           id: ev.id,
@@ -112,7 +175,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           text: `+${ev.value ?? 0} 🛡`,
           color: '#8cc9ff',
         });
-        shields.push('player');
+        shields.push({ id: 'player', kind: 'gain' });
       } else if (ev.kind === 'blocked_hit') {
         playSfx('block');
         created.push({
@@ -122,8 +185,18 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           text: `🛡 Blocked ${ev.blocked ?? 0}!`,
           color: '#7cd4ff',
         });
-        shields.push('player');
+        shields.push({ id: 'player', kind: 'gain' });
         if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
+      } else if (ev.kind === 'block_break') {
+        playSfx('block_break');
+        created.push({
+          id: ev.id,
+          kind: 'block_break',
+          targetId: 'player',
+          text: `🛡 -${ev.blocked ?? 0}`,
+          color: '#7cd4ff',
+        });
+        shields.push({ id: 'player', kind: 'break' });
       } else if (ev.kind === 'enemy_block') {
         created.push({
           id: ev.id,
@@ -132,7 +205,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           text: `+${ev.value ?? 0} 🛡`,
           color: '#8cc9ff',
         });
-        if (ev.targetId) shields.push(ev.targetId);
+        if (ev.targetId) shields.push({ id: ev.targetId, kind: 'gain' });
       } else if (ev.kind === 'heal') {
         created.push({
           id: ev.id,
@@ -142,16 +215,15 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           color: '#7ef0b8',
         });
       } else if (ev.kind === 'hit_player') {
-        const blk = ev.blocked ?? 0;
+        playSfx('hit');
         created.push({
           id: ev.id,
           kind: 'hit_player',
           targetId: 'player',
-          text: blk > 0 ? `🛡 ${blk} · -${ev.value ?? 0} HP` : `-${ev.value ?? 0} HP`,
+          text: `-${ev.value ?? 0} HP`,
           color: '#ff5c5c',
         });
         shaken.push('player');
-        if (blk > 0) shields.push('player');
         if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
       } else if (ev.kind === 'soul_burst') {
         created.push({
@@ -169,7 +241,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
       const ids = new Set(created.map((c) => c.id));
       setTimeout(() => {
         setFloatingVfx((prev) => prev.filter((item) => !ids.has(item.id)));
-      }, 1150);
+      }, 1100);
     }
 
     if (shaken.length > 0) {
@@ -205,13 +277,13 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     if (shields.length > 0) {
       setShieldTargets((prev) => {
         const next = { ...prev };
-        for (const id of shields) next[id] = true;
+        for (const s of shields) next[s.id] = s.kind;
         return next;
       });
       setTimeout(() => {
         setShieldTargets((prev) => {
           const next = { ...prev };
-          for (const id of shields) delete next[id];
+          for (const s of shields) delete next[s.id];
           return next;
         });
       }, 520);
@@ -233,9 +305,24 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
         });
       }, 360);
     }
-  }, [combat?.vfxQueue]);
 
-  // Global pointer move/up listeners while dragging a card (StS drag-to-play & targeting arrow)
+    if (flashes.length > 0) {
+      setStatusFlash((prev) => {
+        const next = { ...prev };
+        for (const f of flashes) next[f.id] = f.cls;
+        return next;
+      });
+      setTimeout(() => {
+        setStatusFlash((prev) => {
+          const next = { ...prev };
+          for (const f of flashes) delete next[f.id];
+          return next;
+        });
+      }, 420);
+    }
+  }, [combat?.vfxQueue, onRelicProc]);
+
+  // Global pointer move/up listeners while dragging a card
   useEffect(() => {
     if (!drag || !combat) return;
 
@@ -253,8 +340,8 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     };
 
     const handleMove = (e: PointerEvent) => {
-      const dx = e.clientX - drag.startX;
-      const dy = e.clientY - drag.startY;
+      const dx = e.clientX - drag.pointerStartX;
+      const dy = e.clientY - drag.pointerStartY;
       const moved = drag.moved || Math.hypot(dx, dy) > 12;
       const hoveredEnemyUid =
         drag.targetType === 'single_enemy' ? hitTestEnemy(e.clientX, e.clientY) : null;
@@ -272,8 +359,8 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     };
 
     const handleUp = (e: PointerEvent) => {
-      const dx = e.clientX - drag.startX;
-      const dy = e.clientY - drag.startY;
+      const dx = e.clientX - drag.pointerStartX;
+      const dy = e.clientY - drag.pointerStartY;
       const moved = drag.moved || Math.hypot(dx, dy) > 12;
 
       if (moved) {
@@ -289,7 +376,6 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
             setSelectedCardUid(null);
           }
         } else {
-          // Self / AoE card: releasing above the hand area plays it!
           const playThresholdY = window.innerHeight * 0.72;
           if (e.clientY < playThresholdY) {
             onPlayCard(drag.cardUid, undefined);
@@ -328,13 +414,15 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     targetType: TargetType,
     playable: boolean,
   ) => {
-    if (!playable || e.button > 0) return;
+    if (enemyTurnBusy || !playable || e.button > 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setDrag({
       cardUid,
       targetType,
-      startX: rect.left + rect.width / 2,
-      startY: rect.top + rect.height * 0.35,
+      pointerStartX: e.clientX,
+      pointerStartY: e.clientY,
+      arrowOriginX: rect.left + rect.width / 2,
+      arrowOriginY: rect.top + rect.height * 0.35,
       curX: e.clientX,
       curY: e.clientY,
       moved: false,
@@ -343,7 +431,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
   };
 
   const handleCardClick = (cardUid: string) => {
-    if (suppressNextClickRef.current) return;
+    if (enemyTurnBusy || suppressNextClickRef.current) return;
     const inst = combat.hand.find((c) => c.uid === cardUid);
     if (!inst) return;
     const def = registry.cards[inst.defId];
@@ -367,7 +455,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
 
   const handleEnemyClick = (enemyUid: string) => {
     setSelectedEnemyUid(enemyUid);
-    if (selectedCardUid) {
+    if (selectedCardUid && !enemyTurnBusy) {
       onPlayCard(selectedCardUid, enemyUid);
       setSelectedCardUid(null);
     }
@@ -381,12 +469,11 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     : null;
   const draggedCardDef = draggedCardInst ? registry.cards[draggedCardInst.defId] : null;
 
-  // Compute StS curved Bezier targeting arrow path
   let arrowPath: string | null = null;
   let arrowAngle = 0;
   if (drag?.moved && drag.targetType === 'single_enemy') {
-    const sx = drag.startX;
-    const sy = drag.startY;
+    const sx = drag.arrowOriginX;
+    const sy = drag.arrowOriginY;
     const ex = drag.curX;
     const ey = drag.curY;
     const cx = (sx + ex) / 2;
@@ -395,11 +482,13 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
     arrowAngle = (Math.atan2(ey - cy, ex - cx) * 180) / Math.PI;
   }
 
+  const playerHpPct = Math.max(0, (state.hp / state.maxHp) * 100);
+
   return (
     <div
       className={`combat-layout art-backdrop ${isSelfDragReady ? 'arena-drop-ready' : ''}`}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10,8,12,0.5) 0%, rgba(10,8,12,0.28) 45%, rgba(10,8,12,0.86) 100%), url(${arenaBg})`,
+        backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.48) 0%, rgba(12,10,12,0.22) 45%, rgba(12,10,12,0.88) 100%), url(${arenaBg})`,
       }}
     >
       {/* Top combat ticker */}
@@ -410,8 +499,15 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
             <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ Insight +1 Draw!</span>
           )}
         </span>
-        <span style={{ color: '#e8d7b7', textShadow: '0 1px 4px #000' }}>{recentLogs}</span>
+        <span style={{ color: '#ebe0cc', textShadow: '0 1px 4px #000' }}>{recentLogs}</span>
       </div>
+
+      {/* Turn Start Banner */}
+      {turnBanner !== null && (
+        <div className="turn-banner" aria-hidden="true">
+          TURN {turnBanner}
+        </div>
+      )}
 
       {/* Main Battle Stage */}
       <div className="combat-arena">
@@ -419,7 +515,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
         <div
           className={`hero-stage ${hitTargets.player ? 'hit-shake' : ''} ${
             lungeTargets.player === 'right' ? 'lunge-right' : ''
-          }`}
+          } ${statusFlash.player ?? ''}`}
           data-testid="player-combat-box"
         >
           <div className="vfx-anchor">
@@ -433,7 +529,8 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           </div>
 
           <div className="sprite-stage-wrap">
-            {shieldTargets.player && <div className="shield-aura-fx" aria-hidden="true" />}
+            {shieldTargets.player === 'gain' && <div className="shield-aura-fx" aria-hidden="true" />}
+            {shieldTargets.player === 'break' && <div className="shield-break-fx" aria-hidden="true" />}
             <div className="ground-shadow" />
             <img
               src={getHeroArt(state.classId)}
@@ -455,25 +552,43 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
               )}
             </div>
             <div className="hp-bar-track">
-              <div
-                className="hp-bar-fill"
-                style={{ width: `${Math.max(0, (state.hp / state.maxHp) * 100)}%` }}
-              />
+              <div className="hp-bar-trail" style={{ width: `${playerHpPct}%` }} />
+              <div className="hp-bar-fill" style={{ width: `${playerHpPct}%` }} />
               <span className="hp-bar-text">
                 {state.hp} / {state.maxHp}
               </span>
             </div>
             <div className="status-row">
               {combat.stance !== 'none' && (
-                <span className="status-tag" style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}>
+                <button
+                  type="button"
+                  className="status-tag status-btn"
+                  style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}
+                  onClick={() => onInspect(STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>])}
+                >
                   {combat.stance.toUpperCase()}
-                </span>
+                </button>
               )}
-              {Object.entries(combat.playerStatuses).map(([k, v]) => (
-                <span key={k} className="status-tag">
-                  {k} {v}
-                </span>
-              ))}
+              {Object.entries(combat.playerStatuses).map(([k, v]) => {
+                const sid = k as StatusId;
+                const info = STATUS_GLOSSARY[sid];
+                return (
+                  <button
+                    type="button"
+                    key={k}
+                    className="status-tag status-btn"
+                    onClick={() =>
+                      onInspect(
+                        info
+                          ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
+                          : { title: `${k} (${v})`, body: 'Active combat status.' },
+                      )
+                    }
+                  >
+                    {k} {v}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -489,6 +604,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
             const dmgReduced = dmgPreview ? dmgPreview.effective < dmgPreview.base : false;
             const dmgBoosted = dmgPreview ? dmgPreview.effective > dmgPreview.base : false;
             const isBig = enemy.tier === 'boss' || enemy.tier === 'elite';
+            const enemyHpPct = Math.max(0, (enemy.hp / enemy.maxHp) * 100);
 
             return (
               <div
@@ -498,9 +614,11 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
                 }}
                 className={`enemy-stage ${isTargeted ? 'targeted' : ''} ${
                   isDragHovered ? 'drag-hovered' : ''
+                } ${actingEnemyUid === enemy.uid ? 'acting-enemy' : ''} ${
+                  telegraphEnemyUid === enemy.uid ? 'telegraphing-enemy' : ''
                 } ${enemy.hp <= 0 ? 'dead' : ''} ${hitTargets[enemy.uid] ? 'hit-shake' : ''} ${
                   lungeTargets[enemy.uid] === 'left' ? 'lunge-left' : ''
-                }`}
+                } ${statusFlash[enemy.uid] ?? ''}`}
                 onClick={() => enemy.hp > 0 && handleEnemyClick(enemy.uid)}
                 data-testid={`enemy-${enemy.defId}`}
               >
@@ -514,10 +632,15 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
                     ))}
                 </div>
 
-                {/* Enemy Intent Badge floating above sprite */}
-                <div
+                {/* Clickable Enemy Intent Badge (shows exact incoming attack/status on tap!) */}
+                <button
+                  type="button"
                   className={`intent-badge ${isDef ? 'defend' : ''} ${dmgReduced ? 'weakened' : ''}`}
                   data-testid={`intent-${enemy.defId}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onInspect(describeEnemyIntent(enemy.name, intent, dmgPreview));
+                  }}
                 >
                   {dmgPreview ? (
                     <span>
@@ -549,11 +672,13 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
                     <span>✨</span>
                   )}
                   <span>{intent.label}</span>
-                </div>
+                </button>
 
-                {/* Enemy Painted Sprite */}
+                {/* Enemy Paper Standee */}
                 <div className="sprite-stage-wrap">
-                  {shieldTargets[enemy.uid] && <div className="shield-aura-fx" aria-hidden="true" />}
+                  {shieldTargets[enemy.uid] === 'gain' && (
+                    <div className="shield-aura-fx" aria-hidden="true" />
+                  )}
                   {slashTargets[enemy.uid] && (
                     <svg
                       key={slashTargets[enemy.uid]}
@@ -586,36 +711,47 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
                   />
                 </div>
 
-                {/* Compact Unit Plate */}
+                {/* Compact Unit Plate with Trailing HP Bar */}
                 <div className="unit-plate">
                   <strong style={{ fontSize: 12, textAlign: 'center' }}>{enemy.name}</strong>
                   <div className="hp-bar-track">
-                    <div
-                      className="hp-bar-fill"
-                      style={{ width: `${Math.max(0, (enemy.hp / enemy.maxHp) * 100)}%` }}
-                    />
+                    <div className="hp-bar-trail" style={{ width: `${enemyHpPct}%` }} />
+                    <div className="hp-bar-fill" style={{ width: `${enemyHpPct}%` }} />
                     <span className="hp-bar-text">
                       {enemy.hp}/{enemy.maxHp} {enemy.block > 0 ? `(🛡${enemy.block})` : ''}
                     </span>
                   </div>
                   <div className="status-row">
-                    {Object.entries(enemy.statuses).map(([k, v]) => (
-                      <span
-                        key={k}
-                        className="status-tag"
-                        style={
-                          k === 'poison'
-                            ? { borderColor: 'var(--poison)', color: '#9cf296' }
-                            : k === 'doom'
-                              ? { borderColor: 'var(--arcane)', color: '#c8b3ff' }
-                              : k === 'weak'
-                                ? { borderColor: '#4ecdc4', color: '#8ef5ec' }
-                                : undefined
-                        }
-                      >
-                        {k} {v}
-                      </span>
-                    ))}
+                    {Object.entries(enemy.statuses).map(([k, v]) => {
+                      const sid = k as StatusId;
+                      const info = STATUS_GLOSSARY[sid];
+                      return (
+                        <button
+                          type="button"
+                          key={k}
+                          className="status-tag status-btn"
+                          style={
+                            k === 'poison'
+                              ? { borderColor: 'var(--poison)', color: '#9cf296' }
+                              : k === 'doom'
+                                ? { borderColor: 'var(--arcane)', color: '#c8b3ff' }
+                                : k === 'weak'
+                                  ? { borderColor: '#4ecdc4', color: '#8ef5ec' }
+                                  : undefined
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onInspect(
+                              info
+                                ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
+                                : { title: `${k} (${v})`, body: 'Active combat status.' },
+                            );
+                          }}
+                        >
+                          {k} {v}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -624,15 +760,22 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
         </div>
       </div>
 
-      {/* BOTTOM HAND & CONTROLS */}
+      {/* BOTTOM HAND & CONTROLS (Fixed min-height so arena NEVER jumps on End Turn!) */}
       <div className="combat-bottom">
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
           <div className="energy-orb" data-testid="combat-energy">
             <span>
               {combat.energy}/{combat.maxEnergy}
             </span>
           </div>
-          <span className="pile-pill">Draw {combat.drawPile.length}</span>
+          <button
+            type="button"
+            className="pile-pill pile-btn"
+            onClick={() => onOpenPile('Draw Pile', combat.drawPile)}
+            data-testid="btn-draw-pile"
+          >
+            Draw {combat.drawPile.length}
+          </button>
         </div>
 
         <div
@@ -648,11 +791,10 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
               combat.enemies.find((e) => e.uid === activeTargetId && e.hp > 0) ?? null;
             const liveDesc = formatLiveCardDescription(state, combat, card, def, targetEnemy);
 
-            // Subtle StS fan angle & arch
             const mid = (combat.hand.length - 1) / 2;
             const offset = idx - mid;
-            const rot = offset * (combat.hand.length >= 6 ? 1.8 : 2.6);
-            const archY = Math.abs(offset) * Math.abs(offset) * 1.4;
+            const rot = offset * (combat.hand.length >= 6 ? 1.5 : 2.2);
+            const archY = Math.min(8, Math.abs(offset) * Math.abs(offset) * 1.1);
             const isDraggingThis = drag?.cardUid === card.uid && drag.moved;
             const isFloatingGhost = isDraggingThis && isSelfDragActive;
             const fanStyle = {
@@ -669,6 +811,7 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
                 playable={playable}
                 selected={selectedCardUid === card.uid}
                 dragging={isDraggingThis}
+                drawIndex={idx}
                 style={fanStyle}
                 descriptionOverride={liveDesc}
                 onPointerDown={(e) => handleCardPointerDown(e, card.uid, r.target, playable)}
@@ -678,24 +821,40 @@ export function CombatScreen({ state, registry, onPlayCard, onEndTurn }: CombatS
           })}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
           <button
             className="btn btn-primary end-turn-btn"
+            disabled={enemyTurnBusy}
             onClick={() => {
               setSelectedCardUid(null);
               onEndTurn();
             }}
             data-testid="btn-end-turn"
           >
-            End Turn
+            {enemyTurnBusy ? 'Enemy Turn...' : 'End Turn'}
           </button>
-          <span className="pile-pill">
-            Disc {combat.discardPile.length} · Exh {combat.exhaustPile.length}
-          </span>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              type="button"
+              className="pile-pill pile-btn"
+              onClick={() => onOpenPile('Discard Pile', combat.discardPile)}
+              data-testid="btn-discard-pile"
+            >
+              Disc {combat.discardPile.length}
+            </button>
+            <button
+              type="button"
+              className="pile-pill pile-btn"
+              onClick={() => onOpenPile('Exhaust Pile', combat.exhaustPile)}
+              data-testid="btn-exhaust-pile"
+            >
+              Exh {combat.exhaustPile.length}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Floating Dragged Card for Self / AoE cards (follows pointer!) */}
+      {/* Floating Dragged Card for Self / AoE cards */}
       {isSelfDragActive && drag && draggedCardInst && draggedCardDef && (
         <div
           className={`floating-drag-card ${isSelfDragReady ? 'ready' : ''}`}

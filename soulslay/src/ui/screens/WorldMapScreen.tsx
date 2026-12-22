@@ -41,40 +41,51 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
   return (
     <div className="map-layout">
       <div className="map-svg-wrap">
-        <svg viewBox="0 0 1060 470" className="map-svg" preserveAspectRatio="xMidYMid meet">
-          {/* Biome zones */}
+        <svg viewBox="0 0 1060 475" className="map-svg" preserveAspectRatio="xMidYMid meet">
+          {/* Aged parchment cardboard map sheet */}
           <rect
-            x="25"
-            y="25"
-            width="555"
-            height="420"
-            rx="16"
-            fill="rgba(217,119,54,0.06)"
-            stroke="rgba(217,119,54,0.22)"
-            strokeDasharray="6 6"
+            x="12"
+            y="12"
+            width="1036"
+            height="451"
+            rx="10"
+            fill="#1e1916"
+            stroke="#594a3d"
+            strokeWidth="3"
           />
-          <text x="45" y="52" fill="#d97736" fontSize="14" fontFamily="Georgia, serif" opacity="0.85">
-            ASHEN OUTSKIRTS
+          <rect
+            x="22"
+            y="22"
+            width="558"
+            height="431"
+            rx="8"
+            fill="rgba(217,119,54,0.08)"
+            stroke="rgba(217,119,54,0.3)"
+            strokeWidth="2"
+            strokeDasharray="8 6"
+          />
+          <text x="40" y="48" fill="#e59b5c" fontSize="14" fontFamily="Georgia, serif" fontWeight="700">
+            I. ASHEN OUTSKIRTS
           </text>
 
           <rect
-            x="595"
-            y="25"
-            width="440"
-            height="420"
-            rx="16"
-            fill="rgba(78,205,196,0.06)"
-            stroke="rgba(78,205,196,0.22)"
-            strokeDasharray="6 6"
+            x="594"
+            y="22"
+            width="444"
+            height="431"
+            rx="8"
+            fill="rgba(78,205,196,0.08)"
+            stroke="rgba(78,205,196,0.3)"
+            strokeWidth="2"
+            strokeDasharray="8 6"
           />
-          <text x="615" y="52" fill="#4ecdc4" fontSize="14" fontFamily="Georgia, serif" opacity="0.85">
-            SUNKEN CRYPT
+          <text x="612" y="48" fill="#6adbd3" fontSize="14" fontFamily="Georgia, serif" fontWeight="700">
+            II. SUNKEN CRYPT
           </text>
 
           {/* Connections */}
           {edges.map(({ a, b, key }) => {
-            const isCurrentEdge =
-              a.id === state.currentNodeId || b.id === state.currentNodeId;
+            const isCurrentEdge = a.id === state.currentNodeId || b.id === state.currentNodeId;
             return (
               <line
                 key={key}
@@ -82,10 +93,10 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke={isCurrentEdge ? '#e8872c' : '#4a4054'}
-                strokeWidth={isCurrentEdge ? 3 : 2}
-                strokeDasharray={isCurrentEdge ? undefined : '5 5'}
-                opacity={isCurrentEdge ? 0.9 : 0.6}
+                stroke={isCurrentEdge ? '#e8872c' : '#6a5a4d'}
+                strokeWidth={isCurrentEdge ? 3.5 : 2.2}
+                strokeDasharray={isCurrentEdge ? undefined : '6 6'}
+                opacity={isCurrentEdge ? 0.95 : 0.65}
               />
             );
           })}
@@ -96,19 +107,19 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
             const isSelected = node.id === selected.id;
             const isReachable = canTravelToNode(state, node.id);
             const hasBloodstain = state.bloodstain?.nodeId === node.id;
-            const radius = node.type === 'boss' ? 28 : node.type === 'bonfire' ? 24 : 21;
+            const radius = node.type === 'boss' ? 27 : node.type === 'bonfire' ? 23 : 20;
 
-            let fill = '#201a26';
-            let stroke = '#5a4e66';
+            let fill = '#2b231e';
+            let stroke = '#7c6b5c';
             if (node.type === 'bonfire') {
-              fill = node.lit ? '#4c2610' : '#2a1d19';
-              stroke = node.lit ? '#f2a649' : '#85583a';
+              fill = node.lit ? '#5c2c12' : '#30221a';
+              stroke = node.lit ? '#f2c14e' : '#9c6c46';
             } else if (node.type === 'boss') {
-              fill = node.active ? '#4a141c' : '#1b1620';
-              stroke = node.active ? '#e04848' : '#554b60';
+              fill = node.active ? '#54181e' : '#241e1c';
+              stroke = node.active ? '#e55353' : '#6a5d54';
             } else if (!node.active && node.cleared) {
-              fill = '#17141c';
-              stroke = '#3c3545';
+              fill = '#1b1715';
+              stroke = '#473d36';
             } else if (isReachable) {
               stroke = '#e8872c';
             }
@@ -121,42 +132,45 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
                 onClick={() => setSelectedId(node.id)}
                 data-testid={`map-node-${node.id}`}
               >
+                {/* Paper cutout drop shadow */}
+                <circle cx="2" cy="4" r={radius} fill="rgba(0,0,0,0.55)" />
                 {isCurrent && (
                   <circle
-                    r={radius + 7}
+                    r={radius + 6}
                     fill="none"
                     stroke="#f2c14e"
                     strokeWidth="2.5"
-                    strokeDasharray="4 3"
+                    strokeDasharray="5 3"
                   />
                 )}
                 {isSelected && !isCurrent && (
-                  <circle r={radius + 5} fill="none" stroke="#e8872c" strokeWidth="2" />
+                  <circle r={radius + 5} fill="none" stroke="#e8872c" strokeWidth="2.5" />
                 )}
                 <circle r={radius} fill={fill} stroke={stroke} strokeWidth="2.5" />
                 <text
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill="#f0e6d2"
-                  fontSize={node.type === 'boss' ? 20 : 16}
+                  fill="#f2e6d0"
+                  fontSize={node.type === 'boss' ? 19 : 15}
                   opacity={!node.active && node.type !== 'bonfire' && node.type !== 'shop' ? 0.45 : 1}
                 >
                   {NODE_ICONS[node.type]}
                 </text>
                 {hasBloodstain && (
                   <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
-                    <circle r="10" fill="#9b1c1c" stroke="#ffb3b3" strokeWidth="1.5" />
+                    <circle r="10" fill="#9b1c1c" stroke="#f2d6c8" strokeWidth="1.5" />
                     <text textAnchor="middle" dominantBaseline="central" fontSize="11">
                       🩸
                     </text>
                   </g>
                 )}
+                {/* Label shifted safely below outer current-node ring */}
                 <text
-                  y={radius + 14}
+                  y={radius + 20}
                   textAnchor="middle"
-                  fill={isCurrent ? '#f2c14e' : '#d2c7d8'}
+                  fill={isCurrent ? '#f2c14e' : '#e0d3be'}
                   fontSize="11"
-                  fontWeight={isCurrent ? 700 : 500}
+                  fontWeight={isCurrent ? 700 : 600}
                 >
                   {node.name}
                 </text>
@@ -167,13 +181,13 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
       </div>
 
       <aside className="map-sidebar">
-        <div style={{ fontSize: 11, textTransform: 'uppercase', color: 'var(--ember)' }}>
+        <div style={{ fontSize: 11, textTransform: 'uppercase', color: 'var(--ember)', fontWeight: 700 }}>
           {selected.type.toUpperCase()}
         </div>
-        <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 18 }}>
+        <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 17 }}>
           {NODE_ICONS[selected.type]} {selected.name}
         </h3>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
           {selected.type === 'bonfire' &&
             'Rest to restore HP (respawns minions), Level Up attributes, manage Relics, forge cards, or Fast Travel.'}
           {selected.type === 'minion' &&
@@ -199,9 +213,9 @@ export function WorldMapScreen({ state, onTravel }: WorldMapScreenProps) {
           <div
             style={{
               padding: '6px 8px',
-              borderRadius: 6,
+              borderRadius: 4,
               background: 'rgba(155, 28, 28, 0.35)',
-              border: '1px solid #d64545',
+              border: '2px solid #d64545',
               fontSize: 12,
             }}
           >

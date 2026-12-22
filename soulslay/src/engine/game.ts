@@ -1,6 +1,13 @@
 import { computeMaxHp, getAttributeLevelUpCost } from './attributes';
 import { canUpgradeCard } from './cards';
-import { endPlayerTurn, playCardInCombat, startCombat } from './combat';
+import {
+  beginEnemyTurnPhase,
+  endPlayerTurn,
+  finishEnemyTurnPhase,
+  playCardInCombat,
+  resolveSingleEnemyTurn,
+  startCombat,
+} from './combat';
 import { generateWorldMap, respawnMinionNodes } from './mapGen';
 import { addRelicToState, dismantleRelic, toggleEquipRelic } from './relics';
 import type { ContentRegistry } from './registry';
@@ -300,6 +307,25 @@ export function playCardAction(
 export function endTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
   const state = cloneState(prevState);
   return endPlayerTurn(state, registry);
+}
+
+export function beginEnemyTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
+  const state = cloneState(prevState);
+  return beginEnemyTurnPhase(state, registry);
+}
+
+export function resolveEnemyStepAction(
+  prevState: GameState,
+  enemyUid: string,
+  registry: ContentRegistry,
+): GameState {
+  const state = cloneState(prevState);
+  return resolveSingleEnemyTurn(state, enemyUid, registry);
+}
+
+export function finishEnemyTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
+  const state = cloneState(prevState);
+  return finishEnemyTurnPhase(state, registry);
 }
 
 export function claimCardReward(prevState: GameState, cardDefId: string | null): GameState {

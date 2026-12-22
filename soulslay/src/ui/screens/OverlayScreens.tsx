@@ -1,7 +1,8 @@
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
-import type { GameState } from '../../engine/types';
+import type { CardInstance, GameState } from '../../engine/types';
 import { CardView } from '../components/CardView';
+import type { GlossaryEntry } from '../glossary';
 
 export function RewardScreen({
   state,
@@ -308,25 +309,72 @@ export function DeckModal({
   onClose: () => void;
 }) {
   return (
+    <PileModal title={`Active Deck (${state.deck.length} Cards)`} cards={state.deck} registry={registry} onClose={onClose} />
+  );
+}
+
+export function PileModal({
+  title,
+  cards,
+  registry,
+  onClose,
+}: {
+  title: string;
+  cards: CardInstance[];
+  registry: ContentRegistry;
+  onClose: () => void;
+}) {
+  return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()} data-testid="pile-modal">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>
-            Active Deck ({state.deck.length} Cards)
-          </h3>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{title}</h3>
           <button className="btn btn-sm" onClick={onClose}>
             Close
           </button>
         </div>
         <div className="panel-scroll">
-          <div className="cards-grid">
-            {state.deck.map((c) => {
-              const def = registry.cards[c.defId];
-              if (!def) return null;
-              return <CardView key={c.uid} card={c} def={def} />;
-            })}
-          </div>
+          {cards.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No cards in this pile.</div>
+          ) : (
+            <div className="cards-grid">
+              {cards.map((c) => {
+                const def = registry.cards[c.defId];
+                if (!def) return null;
+                return <CardView key={c.uid} card={c} def={def} />;
+              })}
+            </div>
+          )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function InspectPopover({
+  entry,
+  onClose,
+}: {
+  entry: GlossaryEntry;
+  onClose: () => void;
+}) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="inspect-card"
+        style={{ borderColor: entry.accent ?? 'var(--border-gold)' }}
+        onClick={(e) => e.stopPropagation()}
+        data-testid="inspect-popover"
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <strong style={{ fontFamily: 'var(--font-display)', color: entry.accent ?? '#f2e4cc', fontSize: 15 }}>
+            {entry.title}
+          </strong>
+          <button type="button" className="btn btn-sm" onClick={onClose}>
+            OK
+          </button>
+        </div>
+        <p style={{ margin: 0, fontSize: 13, color: '#e5dac7', lineHeight: 1.45 }}>{entry.body}</p>
       </div>
     </div>
   );

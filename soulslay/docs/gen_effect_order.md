@@ -64,7 +64,9 @@ This document is the **single source of truth** for the exact execution order of
    - `Frail` (affects player's block cards) → `-1`.
    - *(Note: `Vulnerable` on the player does **NOT** decrement here — it affects incoming enemy attacks and decrements in Phase F!)*
 
-### Phase E: Enemy Turn (Left-to-Right per Living Enemy)
+### Phase E: Enemy Turn (Left-to-Right, Sequentially Paced per Living Enemy)
+> **Pacing Rule:** The goal is for the player to clearly understand what happened — enemies resolve **one-by-one** in the UI with a readable beat (~560 ms) between each enemy's action (see [gen_ui.md](gen_ui.md#4-action-pacing--deliberate-delays)), while the underlying engine step functions remain pure and synchronous for deterministic testing.
+
 For each living enemy in order:
 1. Clear enemy's `block` from the previous round.
 2. Process enemy start-of-turn DoTs (ignore Block):

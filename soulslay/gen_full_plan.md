@@ -46,6 +46,7 @@ As we scale beyond the prototype, the 5 specification documents from `idea.md` i
 1. **[`gen_game_mechnism.md`](docs/gen_game_mechnism.md) — Core Game Mechanics**
    - Turn structure, energy, draw/discard/exhaust piles, hand limit, reshuffle rules.
    - Canonical effect/action ordering & single-source-of-truth preview rules are detailed in **[`gen_effect_order.md`](docs/gen_effect_order.md)**.
+   - UI architecture, strict z-index layering (cards always on top of enemies), and action pacing/delays are detailed in **[`gen_ui.md`](docs/gen_ui.md)**.
    - Deterministic Action Queue & Damage Pipeline (base damage → Strength/Might → Weak → Vulnerable → Block → Attribute Resistances → Thorns/Retaliation).
    - Full Status Effect & Debuff catalog (Poison, Bleed, Doom, Burn, Frost/Barrier, Weak, Vulnerable, Frail, Stances, Orbs/Sigils, Curses).
    - Bonfire loop (Rest, Level Up, Fast Travel, Equip/Merge Relics, Upgrade/Purify Cards, Kindling/Flasks).

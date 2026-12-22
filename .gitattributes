@@ -1,5 +1,6 @@
 *.nds filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
+soulslay/ota/**/*.zip -filter -diff -merge binary
 *.vpxz filter=lfs diff=lfs merge=lfs -text
 *.nsp filter=lfs diff=lfs merge=lfs -text
 *.vpx filter=lfs diff=lfs merge=lfs -text

@@ -269,15 +269,20 @@ export interface VfxEvent {
     | 'slash'
     | 'block'
     | 'blocked_hit'
+    | 'block_break'
     | 'enemy_block'
     | 'poison'
     | 'doom'
+    | 'status_applied'
+    | 'relic_proc'
     | 'heal'
     | 'hit_player'
     | 'soul_burst'
     | 'level_up';
   sourceId?: string;
   targetId?: string;
+  relicId?: string;
+  status?: StatusId;
   value?: number;
   blocked?: number;
 }
@@ -300,6 +305,7 @@ export interface CombatState {
   attacksPlayedThisTurn: number;
   cardsPlayedThisTurn: number;
   extraDrawTriggered: boolean;
+  playerVulnerableJustApplied?: boolean;
   log: string[];
   vfxQueue: VfxEvent[];
   result: 'ongoing' | 'victory' | 'defeat';

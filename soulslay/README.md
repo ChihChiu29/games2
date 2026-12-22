@@ -12,22 +12,44 @@ npm run dev
 
 Open the local URL shown by Vite in your browser (16:9 landscape).
 
-## Build & Verify (Tests + Offline Android APK)
+## Build & Verify (Shell APK + GitHub OTA Content)
+
+Soulslay uses **separate Shell APK (`VERSION`) and OTA Content (`CONTENT_VERSION`) versioning** (like `stepparty`):
+- **Shell APK (`VERSION`, e.g. `1.0`):** Stable Android wrapper containing `OtaUpdater.java` + offline fallback copy of the game. Rarely needs reinstalling.
+- **OTA Content (`CONTENT_VERSION`, e.g. `0.3.0`):** Game engine, cards, relics, UI, and art packaged into `ota/v1/soulslay_ota.zip` + `ota/v1/manifest.json` (SHA-256 verified) and auto-updated from GitHub when online (100% offline-playable at all times!).
 
 ```bash
 cd soulslay
-./build.sh            # Runs Vitest, builds web bundle, syncs Capacitor, builds & verifies release/soulslay_<VERSION>.apk
-./build.sh --web-only # Runs Vitest + Vite web build only
+./build.sh --ota      # Fast content-only build: Vitest + Vite + ota/v1/ (no APK rebuild needed)
+./build.sh            # Full build: Vitest + Vite + ota/v1/ + signed release/soulslay_shell_v<VERSION>.apk
+./build.sh --web-only # Vitest + Vite web bundle only
 ```
 
 ## Architecture
 
 - `src/engine/` — Pure TypeScript headless game engine (zero DOM/React dependencies): seeded PRNG, combat resolver, all 8 attributes, relic equip/merge system, hybrid world map generator, bonfire/corpse-run state machine, and versioned save serialization.
-- `src/data/` — Declarative content registries (`classes.ts`, `cards.ts`, `relics.ts`, `enemies.ts`, `events.ts`, `registry.ts`) built to scale from the v0.1.0 vertical slice to 500+ cards without engine rewrites.
-- `src/ui/` — Landscape 16:9 React + SVG + HTML5 Canvas UI with procedural Web Audio SFX.
-- `src/tests/` — Vitest unit & integration test suite.
+- `src/data/` — Declarative content registries (`classes.ts`, `cards.ts`, `relics.ts`, `enemies.ts`, `events.ts`, `registry.ts`) built to scale from the vertical slice to 500+ cards without engine rewrites.
+- `src/ui/` — Landscape 16:9 Dark Paper Cardboard ("Dark Paper Mario") React + SVG + HTML5 Canvas UI with procedural Web Audio SFX.
+- `src/android/.../OtaUpdater.java` — Offline-first GitHub OTA updater with SHA-256 verification and Zip-Slip protection.
+- `docs/` — Design specs: [gen_effect_order.md](docs/gen_effect_order.md) and [gen_ui.md](docs/gen_ui.md).
 
 ## Changelog
+
+### Shell v1.1 / Content v0.4.0 (Critic Audit Overhaul: OTA, Touch UX, Paper Chrome & Animations)
+- **GitHub OTA & Shell Hardening (`v1.1`, `versionCode 11`):** Exempted `soulslay/ota/**/*.zip` from Git LFS so `raw.githubusercontent.com` serves real zip bytes; moved OTA `ServerPath` setup into `MainActivity.load()` before `super.load()` (zero double-load); added `SoulslayOtaPlugin.applyUpdate()` so background OTAs never force-reload mid-combat; enforced `android:allowBackup="false"`, 20s read timeout, and stale cache cleanup.
+- **Card Controls & Layout Fixes:** Fixed tap-on-center/bottom of cards being swallowed as a drag; locked `.hand-row` `min-height` so the combat arena never jumps on End Turn; eliminated cost-orb clipping on hover; fixed `ATTACKUNCOMMON` footer collision at `854×480`.
+- **Touch-Friendly Inspection & Piles:** Tapping any Top HUD Relic, Bloodstain, Status tag, Stance, or Enemy Intent now opens a crisp parchment Inspect Popover; `Draw`, `Disc`, and `Exh` pills open Pile Viewer modals.
+- **Full `gen_ui.md` Presentation Parity & Dark Paper Cardboard Chrome:** Added delayed HP trailing damage bars, `400 ms` lethal-hit pause on player turn, staggered card draw pop-in, `"TURN X"` banner, Relic proc flash + chime, status tint flashes + `poison`/`hit`/`block_break` SFX, block-break shatter ring, gold-foil shimmer on `+` cards, matte cardstock/parchment UI chrome, custom SVG Title crest, and shifted World Map labels cleanly below the current-node ring.
+
+### Shell v1.0 / Content v0.3.0 (Dark Paper Cardboard Art, Presentation Choreography & GitHub OTA)
+- **Split Shell APK + GitHub OTA:** Separated `VERSION` (`1.0`, Shell APK `release/soulslay_shell_v1.0.apk`) and `CONTENT_VERSION` (`0.3.0`, OTA bundle `ota/v1/soulslay_ota.zip` + SHA-256 `manifest.json`). Added `OtaUpdater.java` + `MainActivity.java` offline-first auto-updater.
+- **Dark Paper Cardboard Art Style:** Replaced all 21 game artworks (3 diorama backgrounds, 2 heroes, 8 monsters/bosses, 8 card vignettes) with a unified **"Dark Paper Mario"** simplified cardstock/cardboard cutout style with crisp parchment rim edges and 2.5D paper-crumple/tilt animations.
+- **Presentation & Animation Choreography:** Expanded [docs/gen_ui.md](docs/gen_ui.md) with full animation chaining & intuitive UI design; added two-stage Enemy Turn telegraph spotlight + sequential resolution and a `1× / 2×` animation speed toggle in the Top HUD.
+
+### v0.2.4 (UI Layering Spec & Sequential Paced Enemy Turns)
+- Added [docs/gen_ui.md](docs/gen_ui.md) documenting the canonical z-index layering stack (cards strictly on top of enemies/arena) and action-pacing delay rules.
+- Split Enemy Turn execution into pure step functions (`beginEnemyTurnPhase`, `resolveSingleEnemyTurn`, `finishEnemyTurnPhase`) so enemies now attack **one-by-one** with a readable `560 ms` beat, acting-enemy highlight, and input lock during Enemy Turn.
+- Enforced strict z-index layering in `styles.css` so lifted hand cards always draw on top of enemies.
 
 ### v0.2.3 (Drag Pill & Floating VFX Positioning)
 - Fixed CSS cascade specificity on `.floating-drag-card .game-card` so `"Release to Play"` sits cleanly above the dragged card and cost orb.

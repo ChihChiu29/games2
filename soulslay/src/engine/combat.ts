@@ -168,6 +168,7 @@ function triggerRelics(
     const def = registry.relics[inst.defId];
     if (!def || def.hook !== hook) continue;
     const val = getRelicValue(def, inst.copies);
+    let fired = true;
 
     switch (def.effectKind) {
       case 'start_energy':
@@ -189,6 +190,8 @@ function triggerRelics(
           state.hp += healed;
           pushVfx(state, combat, { kind: 'heal', value: healed });
           combat.log.push(`${def.name}: Healed ${healed} HP.`);
+        } else {
+          fired = false;
         }
         break;
       }
@@ -202,6 +205,8 @@ function triggerRelics(
         if (combat.turn === 1) {
           drawCards(combat, rng, val);
           combat.log.push(`${def.name}: Drew ${val} extra card(s).`);
+        } else {
+          fired = false;
         }
         break;
       case 'every_3_attacks_damage_all':
@@ -212,6 +217,8 @@ function triggerRelics(
             }
           }
           combat.log.push(`${def.name}: Dealt ${val} damage to all enemies.`);
+        } else {
+          fired = false;
         }
         break;
       case 'skill_gain_block':
@@ -222,6 +229,8 @@ function triggerRelics(
         if (context?.attackerEnemy && context.attackerEnemy.hp > 0) {
           applyDamageToEnemy(state, combat, context.attackerEnemy, val, false, registry, rng);
           combat.log.push(`${def.name}: Retaliated for ${val} damage.`);
+        } else {
+          fired = false;
         }
         break;
       case 'start_poison_all':
@@ -233,6 +242,9 @@ function triggerRelics(
         }
         combat.log.push(`${def.name}: Applied ${val} Poison to all enemies.`);
         break;
+    }
+    if (fired) {
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: def.id });
     }
   }
 }
@@ -316,6 +328,14 @@ function applyDamageToPlayer(
     combat.log.push(`🛡 Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
   } else if (dmg > 0) {
     state.hp = Math.max(0, state.hp - dmg);
+    if (blocked > 0) {
+      pushVfx(state, combat, {
+        kind: 'block_break',
+        sourceId: opts.attackerEnemy?.uid,
+        targetId: 'player',
+        blocked,
+      });
+    }
     pushVfx(state, combat, {
       kind: 'hit_player',
       sourceId: opts.attackerEnemy?.uid,
@@ -726,6 +746,12 @@ function executeEffectStep(
       const amt = step.amount + arcanaBonus;
       if (step.target === 'self') {
         addStatus(combat.playerStatuses, step.status, amt);
+        pushVfx(state, combat, {
+          kind: 'status_applied',
+          targetId: 'player',
+          status: step.status,
+          value: amt,
+        });
       } else if (step.target === 'all_enemies') {
         for (const enemy of livingEnemies) {
           addStatus(enemy.statuses, step.status, amt);
@@ -738,6 +764,13 @@ function executeEffectStep(
               combat.log.push(`${enemy.name} succumbed to Doom!`);
               triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
             }
+          } else {
+            pushVfx(state, combat, {
+              kind: 'status_applied',
+              targetId: enemy.uid,
+              status: step.status,
+              value: amt,
+            });
           }
         }
       } else if (targetEnemy && targetEnemy.hp > 0) {
@@ -751,6 +784,13 @@ function executeEffectStep(
             combat.log.push(`${targetEnemy.name} succumbed to Doom!`);
             triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
           }
+        } else {
+          pushVfx(state, combat, {
+            kind: 'status_applied',
+            targetId: targetEnemy.uid,
+            status: step.status,
+            value: amt,
+          });
         }
       }
       break;
@@ -857,16 +897,19 @@ function executeEffectStep(
   }
 }
 
-export function endPlayerTurn(state: GameState, registry: ContentRegistry): GameState {
+/**
+ * Phase D: End player's turn (Metallicize, Retain/Ethereal/Discard, decrement Weak/Frail).
+ * Pure & synchronous — UI calls this, waits a short beat, then calls resolveSingleEnemyTurn per enemy.
+ */
+export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
   if (!combat || combat.result !== 'ongoing') return state;
-
-  const rng = new SeededRng(state.rngState);
 
   // End-of-turn player statuses
   const metallicize = combat.playerStatuses.metallicize ?? 0;
   if (metallicize > 0) {
     combat.block += metallicize;
+    pushVfx(state, combat, { kind: 'block', targetId: 'player', value: metallicize });
   }
 
   // Handle hand: Retain stays, Ethereal exhausts, rest discarded
@@ -892,90 +935,140 @@ export function endPlayerTurn(state: GameState, registry: ContentRegistry): Game
     }
   }
 
-  let playerVulnerableJustApplied = false;
+  combat.playerVulnerableJustApplied = false;
+  return state;
+}
 
-  // Phase E: Enemy turns
-  for (const enemy of combat.enemies) {
-    if (enemy.hp <= 0) continue;
-    enemy.block = 0;
+/**
+ * Phase E (Single Enemy): Resolve one living enemy's DoTs, intent, debuff decrement, and intent advance.
+ */
+export function resolveSingleEnemyTurn(
+  state: GameState,
+  enemyUid: string,
+  registry: ContentRegistry,
+): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing') return state;
 
-    // Enemy Poison / Bleed tick
-    const poison = enemy.statuses.poison ?? 0;
-    if (poison > 0) {
-      applyDamageToEnemy(state, combat, enemy, poison, true, registry, rng);
-      addStatus(enemy.statuses, 'poison', -1);
-      if (enemy.hp <= 0) continue;
-    }
-    const bleed = enemy.statuses.bleed ?? 0;
-    if (bleed > 0) {
-      applyDamageToEnemy(state, combat, enemy, bleed, true, registry, rng);
-      addStatus(enemy.statuses, 'bleed', -Math.ceil(bleed / 2));
-      if (enemy.hp <= 0) continue;
-    }
+  const enemy = combat.enemies.find((e) => e.uid === enemyUid);
+  if (!enemy || enemy.hp <= 0) return state;
 
-    // Execute intent (using canonical enemy damage calculation)
-    const intent = enemy.currentIntent;
-    if (intent.block) {
-      enemy.block += intent.block;
-      pushVfx(state, combat, {
-        kind: 'enemy_block',
-        targetId: enemy.uid,
-        value: intent.block,
-      });
-      combat.log.push(`${enemy.name} gained ${intent.block} Block.`);
-    }
-    if (intent.damage) {
-      const hits = intent.hits ?? 1;
-      const str = enemy.statuses.strength ?? 0;
-      let perHit = Math.max(0, intent.damage + str);
-      if ((enemy.statuses.weak ?? 0) > 0) {
-        perHit = Math.floor(perHit * 0.75);
-      }
-      // Note: Wrath & player Vulnerable are applied inside applyDamageToPlayer
-      for (let h = 0; h < hits; h++) {
-        applyDamageToPlayer(state, combat, perHit, { attackerEnemy: enemy }, registry, rng);
-        if (state.hp <= 0) break;
-      }
-    }
-    if (intent.status && intent.statusAmount) {
-      if (intent.status === 'vulnerable' && (combat.playerStatuses.vulnerable ?? 0) === 0) {
-        playerVulnerableJustApplied = true;
-      }
-      addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
-    }
-    if (intent.selfStatus && intent.selfStatusAmount) {
-      addStatus(enemy.statuses, intent.selfStatus, intent.selfStatusAmount);
-    }
+  const rng = new SeededRng(state.rngState);
+  enemy.block = 0;
 
-    // Decrement enemy temporary debuffs
-    for (const s of ['weak', 'vulnerable', 'frail'] as const) {
-      if ((enemy.statuses[s] ?? 0) > 0) {
-        addStatus(enemy.statuses, s, -1);
-      }
-    }
-
-    // Advance enemy intent pattern
-    const def = registry.enemies[enemy.defId];
-    if (def && def.pattern.length > 0) {
-      enemy.intentIndex = (enemy.intentIndex + 1) % def.pattern.length;
-      enemy.currentIntent = { ...def.pattern[enemy.intentIndex] };
-    }
-
+  // Enemy Poison / Bleed tick
+  const poison = enemy.statuses.poison ?? 0;
+  if (poison > 0) {
+    applyDamageToEnemy(state, combat, enemy, poison, true, registry, rng);
+    addStatus(enemy.statuses, 'poison', -1);
     checkCombatEnd(state, combat, registry, rng);
-    if (combat.result !== 'ongoing') break;
+    if (enemy.hp <= 0 || combat.result !== 'ongoing') {
+      state.rngState = rng.getState();
+      return state;
+    }
+  }
+  const bleed = enemy.statuses.bleed ?? 0;
+  if (bleed > 0) {
+    applyDamageToEnemy(state, combat, enemy, bleed, true, registry, rng);
+    addStatus(enemy.statuses, 'bleed', -Math.ceil(bleed / 2));
+    checkCombatEnd(state, combat, registry, rng);
+    if (enemy.hp <= 0 || combat.result !== 'ongoing') {
+      state.rngState = rng.getState();
+      return state;
+    }
   }
 
-  // Phase F: End of round — decrement player Vulnerable unless just applied this Enemy Turn
-  if (!playerVulnerableJustApplied && (combat.playerStatuses.vulnerable ?? 0) > 0) {
-    addStatus(combat.playerStatuses, 'vulnerable', -1);
+  // Execute intent (using canonical enemy damage calculation)
+  const intent = enemy.currentIntent;
+  if (intent.block) {
+    enemy.block += intent.block;
+    pushVfx(state, combat, {
+      kind: 'enemy_block',
+      targetId: enemy.uid,
+      value: intent.block,
+    });
+    combat.log.push(`${enemy.name} gained ${intent.block} Block.`);
+  }
+  if (intent.damage) {
+    const hits = intent.hits ?? 1;
+    const str = enemy.statuses.strength ?? 0;
+    let perHit = Math.max(0, intent.damage + str);
+    if ((enemy.statuses.weak ?? 0) > 0) {
+      perHit = Math.floor(perHit * 0.75);
+    }
+    // Note: Wrath & player Vulnerable are applied inside applyDamageToPlayer
+    for (let h = 0; h < hits; h++) {
+      applyDamageToPlayer(state, combat, perHit, { attackerEnemy: enemy }, registry, rng);
+      if (state.hp <= 0) break;
+    }
+  }
+  if (intent.status && intent.statusAmount) {
+    if (intent.status === 'vulnerable' && (combat.playerStatuses.vulnerable ?? 0) === 0) {
+      combat.playerVulnerableJustApplied = true;
+    }
+    addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
+  }
+  if (intent.selfStatus && intent.selfStatusAmount) {
+    addStatus(enemy.statuses, intent.selfStatus, intent.selfStatusAmount);
+  }
+
+  // Decrement enemy temporary debuffs
+  for (const s of ['weak', 'vulnerable', 'frail'] as const) {
+    if ((enemy.statuses[s] ?? 0) > 0) {
+      addStatus(enemy.statuses, s, -1);
+    }
+  }
+
+  // Advance enemy intent pattern
+  const def = registry.enemies[enemy.defId];
+  if (def && def.pattern.length > 0) {
+    enemy.intentIndex = (enemy.intentIndex + 1) % def.pattern.length;
+    enemy.currentIntent = { ...def.pattern[enemy.intentIndex] };
   }
 
   checkCombatEnd(state, combat, registry, rng);
+  state.rngState = rng.getState();
+  return state;
+}
 
+/**
+ * Phase F: End of round — decrement player Vulnerable (unless just applied), then begin next Player Turn.
+ */
+export function finishEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing') return state;
+
+  const rng = new SeededRng(state.rngState);
+
+  if (!combat.playerVulnerableJustApplied && (combat.playerStatuses.vulnerable ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'vulnerable', -1);
+  }
+  combat.playerVulnerableJustApplied = false;
+
+  checkCombatEnd(state, combat, registry, rng);
   if (combat.result === 'ongoing') {
     beginPlayerTurn(state, combat, registry, rng);
   }
 
   state.rngState = rng.getState();
+  return state;
+}
+
+/**
+ * Synchronous full Enemy Turn (Phases D -> E -> F) used by headless tests & simulations.
+ */
+export function endPlayerTurn(state: GameState, registry: ContentRegistry): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing') return state;
+
+  beginEnemyTurnPhase(state, registry);
+  const livingIds = combat.enemies.filter((e) => e.hp > 0).map((e) => e.uid);
+  for (const eid of livingIds) {
+    if (state.combat?.result !== 'ongoing') break;
+    resolveSingleEnemyTurn(state, eid, registry);
+  }
+  if (state.combat?.result === 'ongoing') {
+    finishEnemyTurnPhase(state, registry);
+  }
   return state;
 }

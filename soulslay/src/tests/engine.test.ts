@@ -8,17 +8,20 @@ import {
 import { canUpgradeCard, resolveCard } from '../engine/cards';
 import { formatLiveCardDescription, previewEnemyIntentDamage } from '../engine/combat';
 import {
+  beginEnemyTurnAction,
   claimCardReward,
   claimRelicReward,
   createNewRun,
   deserializeSave,
   dismantleRelicAction,
   endTurnAction,
+  finishEnemyTurnAction,
   finishReward,
   levelUpAttribute,
   moveToNode,
   playCardAction,
   purifyCardAtBonfire,
+  resolveEnemyStepAction,
   respawnAtBonfire,
   restAtBonfire,
   serializeSave,
@@ -296,5 +299,26 @@ describe('Soulslay Engine Core', () => {
       prismRun.combat!.enemies[0],
     );
     expect(desc).toContain('9'); // 6 base + 3 strength
+  });
+
+  it('step-by-step enemy turn matches synchronous endTurnAction identically', () => {
+    const base = moveToNode(
+      createNewRun('ashen_knight', 707, CONTENT_REGISTRY),
+      'outskirts_gate',
+      CONTENT_REGISTRY,
+    );
+    const syncEnd = endTurnAction(base, CONTENT_REGISTRY);
+
+    let stepRun = beginEnemyTurnAction(base, CONTENT_REGISTRY);
+    const living = stepRun.combat!.enemies.filter((e) => e.hp > 0).map((e) => e.uid);
+    expect(living.length).toBeGreaterThanOrEqual(2);
+    for (const eid of living) {
+      stepRun = resolveEnemyStepAction(stepRun, eid, CONTENT_REGISTRY);
+    }
+    stepRun = finishEnemyTurnAction(stepRun, CONTENT_REGISTRY);
+
+    expect(stepRun.hp).toBe(syncEnd.hp);
+    expect(stepRun.combat!.turn).toBe(syncEnd.combat!.turn);
+    expect(stepRun.combat!.hand.length).toBe(syncEnd.combat!.hand.length);
   });
 });

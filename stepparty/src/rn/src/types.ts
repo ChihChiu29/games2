@@ -44,6 +44,7 @@ export interface RoomPlayer {
   rawWeeklySteps: number;
   todaySteps: number;
   petBoostPercent: number;
+  walkStreak?: number;
   rank: number;
   totalPlayers: number;
   showoffPostcards: PostcardData[];
@@ -87,6 +88,7 @@ export interface GachaSeason {
 export interface PetHeartInfo {
   hearts: number;
   boostPercent: number;
+  inCurrentBanner?: boolean;
   rarity: string;
 }
 
@@ -121,6 +123,14 @@ export interface KickVoteSummary {
   votedByMe: boolean;
 }
 
+export interface BulletinComment {
+  id: string;
+  authorUserId: string;
+  authorDisplayName: string;
+  text: string;
+  createdAtMs: number;
+}
+
 export interface BulletinPost {
   id: string;
   authorUserId: string;
@@ -133,6 +143,8 @@ export interface BulletinPost {
   text: string;
   attachedPostcard: PostcardData | null;
   likedBy: string[];
+  reactions?: Record<string, string[]>;
+  comments?: BulletinComment[];
   createdAtMs: number;
 }
 
@@ -197,6 +209,19 @@ export interface PawPartyState {
   receivedPostcards: PostcardData[];
   sentPostcards: PostcardData[];
   deliveringPostcard: PostcardData | null;
+  weeklyRecap?: {
+    weekStart: string;
+    weekEnd: string;
+    rankings: {
+      userId: string;
+      displayName: string;
+      avatarType: string;
+      avatarId: string;
+      avatarFrame1Url: string | null;
+      weeklySteps: number;
+      rank: number;
+    }[];
+  } | null;
   roomHistory: {
     weeks: {
       weekStart: string;

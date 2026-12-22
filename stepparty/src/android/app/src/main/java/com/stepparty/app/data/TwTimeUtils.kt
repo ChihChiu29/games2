@@ -57,6 +57,7 @@ object RoomRankingUtils {
         val todayDate: String,
         val todaySteps: Int,
         val petBoostPercent: Int = 0,
+        val walkStreak: Int = 0,
         val showoffPostcards: List<Postcard> = emptyList(),
     )
 
@@ -119,6 +120,7 @@ object RoomRankingUtils {
                 rank = ranks[m.userId] ?: total.coerceAtLeast(1),
                 totalPlayers = total,
                 petBoostPercent = if (m.weekStart == wsStr) m.petBoostPercent else 0,
+                walkStreak = m.walkStreak.coerceAtLeast(0),
                 showoffPostcards = m.showoffPostcards,
             )
         }.sortedWith(

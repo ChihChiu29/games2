@@ -156,6 +156,11 @@ export const PawPartyBridge = {
   postBulletin: async (text: string, existingPostcardId: string | null): Promise<boolean> =>
     Native?.postBulletin(text, existingPostcardId),
   toggleBulletinLike: (postId: string) => Native?.toggleBulletinLike(postId),
+  toggleBulletinReaction: (postId: string, emoji: string) =>
+    Native?.toggleBulletinReaction ? Native.toggleBulletinReaction(postId, emoji) : emoji === '❤️' ? Native?.toggleBulletinLike(postId) : undefined,
+  addBulletinComment: (postId: string, text: string) => Native?.addBulletinComment?.(postId, text),
+  deleteBulletinComment: (postId: string, commentId: string) => Native?.deleteBulletinComment?.(postId, commentId),
+  dismissWeeklyRecap: () => Native?.dismissWeeklyRecap?.(),
   deleteBulletinPost: (postId: string) => Native?.deleteBulletinPost(postId),
   loadRoomHistory: () => Native?.loadRoomHistory(),
   loadDailyHistory: (days: number) => Native?.loadDailyHistory(days),

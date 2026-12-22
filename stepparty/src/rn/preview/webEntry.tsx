@@ -29,8 +29,8 @@ const emit = () => {
   removeListeners: () => {},
   markBootHealthy: () => {},
   getStateJson: async () => JSON.stringify(mockState),
-  checkOtaAvailable: async () => JSON.stringify({ updated: false, version: '1.16', changelogEn: '', changelogZh: '', message: 'Up to date (v1.16)' }),
-  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '1.16', changelogEn: '', changelogZh: '', message: 'Up to date (v1.16)' }),
+  checkOtaAvailable: async () => JSON.stringify({ updated: false, version: '1.17', changelogEn: '', changelogZh: '', message: 'Up to date (v1.17)' }),
+  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '1.17', changelogEn: '', changelogZh: '', message: 'Up to date (v1.17)' }),
   reloadApp: () => {},
   toggleLanguage: () => {
     mockState = { ...mockState, language: mockState.language === 'zh' ? 'en' : 'zh' };
@@ -76,6 +76,10 @@ const emit = () => {
   savePostcardToGallery: () => {},
   postBulletin: async () => true,
   toggleBulletinLike: () => {},
+  toggleBulletinReaction: () => {},
+  addBulletinComment: () => {},
+  deleteBulletinComment: () => {},
+  dismissWeeklyRecap: () => {},
   deleteBulletinPost: () => {},
   loadRoomHistory: () => {},
   loadDailyHistory: () => {},

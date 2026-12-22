@@ -22,7 +22,9 @@ import { DailyStepsChart } from './components/DailyStepsChart';
 import { PetSprite } from './components/PetSprite';
 import { PostcardView } from './components/PostcardView';
 import { fetchLatestGithubApkRelease, PawPartyBridge, type FallbackApkRelease } from './nativeBridge';
-import type { GachaSkin, OtaCheckResult, PawPartyState, PostcardData } from './types';
+import type { GachaSkin, OtaCheckResult, PawPartyState, PostcardData, RoomPlayer } from './types';
+
+const REACTION_EMOJIS = ['❤️', '👏', '🔥', '😂', '🐾'];
 
 const COLORS = {
   bg: '#FFF9F4',
@@ -68,11 +70,15 @@ export default function App() {
 
   // Modals
   const [inspectPet, setInspectPet] = useState<GachaSkin | null>(null);
+  const [visitFriend, setVisitFriend] = useState<RoomPlayer | null>(null);
+  const [visitPats, setVisitPats] = useState<number>(0);
   const [pokeToast, setPokeToast] = useState<string | null>(null);
   const [giftFoodId, setGiftFoodId] = useState<string | null>(null);
   const [showPostComposer, setShowPostComposer] = useState(false);
   const [postText, setPostText] = useState('');
   const [postAttachCardId, setPostAttachCardId] = useState<string | null>(null);
+  const [commentPostId, setCommentPostId] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState('');
   const [viewingCard, setViewingCard] = useState<PostcardData | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [showSendPostcard, setShowSendPostcard] = useState(false);
@@ -205,14 +211,15 @@ export default function App() {
     }
   }, [waitingSendPhase, state?.isSendingPostcard, state?.errorMessage]);
 
-  // Clear stale poke/feed toast whenever Pet Care modal opens/closes/switches pets
+  // Clear stale poke/feed toast whenever Pet Care or Friend Visit modal opens/closes/switches
   useEffect(() => {
     if (pokeToastTimer.current) {
       clearTimeout(pokeToastTimer.current);
       pokeToastTimer.current = null;
     }
     setPokeToast(null);
-  }, [inspectPet?.id]);
+    setVisitPats(0);
+  }, [inspectPet?.id, visitFriend?.userId]);
 
   const isZh = state?.language === 'zh';
 
@@ -490,12 +497,14 @@ export default function App() {
   const showKickedModal = !!state.kickedFromRoomId;
   const showDeliveringModal = !showKickedModal && !!state.deliveringPostcard;
   const showGachaModal = !showKickedModal && !showDeliveringModal && !!state.lastGachaRoll;
+  const showWeeklyRecapModal = !showKickedModal && !showDeliveringModal && !showGachaModal && !!state.weeklyRecap;
   const showForageModal =
-    !showKickedModal && !showDeliveringModal && !showGachaModal && (state.recentForageDrops?.length ?? 0) > 0;
+    !showKickedModal && !showDeliveringModal && !showGachaModal && !showWeeklyRecapModal && (state.recentForageDrops?.length ?? 0) > 0;
   const showSocialInboxModal =
     !showKickedModal &&
     !showDeliveringModal &&
     !showGachaModal &&
+    !showWeeklyRecapModal &&
     !showForageModal &&
     state.incomingSocialEvents.length > 0;
 
@@ -730,6 +739,11 @@ export default function App() {
                       <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>
                         {isSelf ? `${pl.displayName} (${isZh ? '你' : 'You'})` : pl.displayName}
                       </Text>
+                      {(pl.walkStreak ?? 0) > 0 && (
+                        <View style={styles.streakBadge}>
+                          <Text style={styles.streakText}>🔥 {pl.walkStreak}d</Text>
+                        </View>
+                      )}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <View style={styles.rowCenter}>
@@ -750,7 +764,7 @@ export default function App() {
                     </View>
                   </View>
 
-                  {/* Cycling Speech Bubble + Cheer + Anonymous Vote-to-Kick */}
+                  {/* Cycling Speech Bubble + Anonymous Vote-to-Kick (Cheer is now interactive by tapping friend's pet!) */}
                   <View style={[styles.rowBetween, { marginTop: 6 }]}>
                     <CyclingSpeechBubble
                       rank={pl.rank}
@@ -761,15 +775,6 @@ export default function App() {
                     />
                     {!isSelf && (
                       <View style={[styles.rowCenter, { marginLeft: 6 }]}>
-                        <TouchableOpacity
-                          disabled={cheered}
-                          style={[styles.actionPill, cheered && styles.actionPillDone]}
-                          onPress={() => PawPartyBridge.cheerFriend(pl.userId, pl.displayName)}
-                        >
-                          <Text style={[styles.actionPillText, cheered && styles.actionPillTextDone]}>
-                            {cheered ? (isZh ? '✓ 已加油' : '✓ Cheered') : (isZh ? '👏 加油' : '👏 Cheer')}
-                          </Text>
-                        </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.kickPill, votedByMe && styles.kickPillVoted]}
                           onPress={() =>
@@ -799,10 +804,15 @@ export default function App() {
                     )}
                   </View>
 
-                  {/* Race track with animated running pet + Finish Flag */}
+                  {/* Race track with animated running pet (tap friend's pet to pat & cheer!) + Finish Flag */}
                   <View style={styles.trackArea}>
                     <View style={styles.rowBetween}>
-                      <View style={{ marginLeft: `${Math.min(76, pct - 4)}%` }}>
+                      <TouchableOpacity
+                        disabled={isSelf}
+                        activeOpacity={0.75}
+                        style={{ marginLeft: `${Math.min(74, pct - 4)}%`, alignItems: 'center' }}
+                        onPress={() => !isSelf && setVisitFriend(pl)}
+                      >
                         <PetSprite
                           avatarType={pl.avatarType}
                           avatarId={pl.avatarId}
@@ -812,7 +822,12 @@ export default function App() {
                           size={52}
                           animate
                         />
-                      </View>
+                        {!isSelf && (
+                          <Text style={styles.petTapHint}>
+                            {cheered ? '💖' : (isZh ? '👆 互動' : '👆 Pet')}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
                       <Text style={{ fontSize: 14, opacity: 0.75, marginRight: 2 }}>🏁</Text>
                     </View>
                     <View style={styles.progressTrack}>
@@ -924,9 +939,14 @@ export default function App() {
 
             {/* Current Banner */}
             <View style={[styles.card, { marginTop: 10 }]}>
-              <Text style={styles.sectionTitle}>
-                {state.gachaSeason.themeIcon} {isZh ? '當期扭蛋角色' : 'Current Banner'}
-              </Text>
+              <View style={styles.rowBetween}>
+                <Text style={styles.sectionTitle}>
+                  {state.gachaSeason.themeIcon} {isZh ? '當期扭蛋角色' : 'Current Banner'}
+                </Text>
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>🔥 {isZh ? '當期 +5%' : 'Featured +5%'}</Text>
+                </View>
+              </View>
               <View style={styles.grid4}>
                 {state.gachaSeason.skins.map(sk => {
                   const unlocked = state.gachaState.unlockedSkinIds.includes(sk.id);
@@ -1156,14 +1176,82 @@ export default function App() {
                             <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
                           </TouchableOpacity>
                         )}
-                        <TouchableOpacity
-                          style={[styles.actionPill, { alignSelf: 'flex-start', marginTop: 8 }]}
-                          onPress={() => PawPartyBridge.toggleBulletinLike(post.id)}
-                        >
-                          <Text style={styles.actionPillText}>
-                            {liked ? '❤️' : '🤍'} {post.likedBy.length > 0 ? post.likedBy.length : (isZh ? '讚' : 'Like')}
-                          </Text>
-                        </TouchableOpacity>
+                        {/* Quick Emoji Reactions Row + Reply Toggle */}
+                        <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
+                          <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
+                            {REACTION_EMOJIS.map(em => {
+                              const users =
+                                post.reactions?.[em] ??
+                                (em === '❤️' ? post.likedBy : []);
+                              const reacted = users.includes(state.profile.userId);
+                              return (
+                                <TouchableOpacity
+                                  key={em}
+                                  style={[styles.reactionPill, reacted && styles.reactionPillActive]}
+                                  onPress={() => PawPartyBridge.toggleBulletinReaction(post.id, em)}
+                                >
+                                  <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
+                                    {em}{users.length > 0 ? ` ${users.length}` : ''}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                          <TouchableOpacity
+                            style={styles.reactionPill}
+                            onPress={() => {
+                              setCommentPostId(commentPostId === post.id ? null : post.id);
+                              setCommentDraft('');
+                            }}
+                          >
+                            <Text style={styles.reactionText}>
+                              💬 {(post.comments?.length ?? 0) > 0 ? post.comments!.length : (isZh ? '留言' : 'Reply')}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Comments List */}
+                        {(post.comments?.length ?? 0) > 0 && (
+                          <View style={styles.commentsBox}>
+                            {post.comments!.map(c => (
+                              <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
+                                <Text style={[styles.commentLine, { flex: 1 }]}>
+                                  <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
+                                  {c.text}
+                                </Text>
+                                {c.authorUserId === state.profile.userId && (
+                                  <TouchableOpacity onPress={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}>
+                                    <Text style={{ fontSize: 11, marginLeft: 6 }}>✕</Text>
+                                  </TouchableOpacity>
+                                )}
+                              </View>
+                            ))}
+                          </View>
+                        )}
+
+                        {/* Inline 1-Line Reply Composer */}
+                        {commentPostId === post.id && (
+                          <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
+                            <TextInput
+                              style={[styles.input, { flex: 1, paddingVertical: 6, fontSize: 12 }]}
+                              value={commentDraft}
+                              onChangeText={setCommentDraft}
+                              placeholder={isZh ? '寫一句回覆...' : 'Write a short reply...'}
+                              maxLength={80}
+                            />
+                            <TouchableOpacity
+                              disabled={commentDraft.trim().length === 0}
+                              style={[styles.smallPrimaryBtn, commentDraft.trim().length === 0 && styles.disabledBtn]}
+                              onPress={() => {
+                                PawPartyBridge.addBulletinComment(post.id, commentDraft);
+                                setCommentDraft('');
+                                setCommentPostId(null);
+                              }}
+                            >
+                              <Text style={styles.primaryBtnText}>{isZh ? '送出' : 'Send'}</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
                       </View>
                     );
                   })
@@ -1607,6 +1695,7 @@ export default function App() {
                     </Text>
                     <Text style={[styles.mutedText, { color: boost > 0 ? '#157A5C' : boost < 0 ? '#C0392B' : COLORS.muted, fontWeight: '700' }]}>
                       {isZh ? '派對步數加成' : 'Party Step Boost'}: {boost > 0 ? `+${boost}%` : `${boost}%`}
+                      {ph?.inCurrentBanner ? (isZh ? ' (含當期 +5% 🔥)' : ' (incl. Featured +5% 🔥)') : ''}
                     </Text>
                     <TouchableOpacity
                       style={{ marginVertical: 10, alignItems: 'center' }}
@@ -2099,7 +2188,155 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Foraged Snacks Discovery Modal (Priority Queue #4) */}
+      {/* Friend Pet Visit Modal (Multi-Tap Pat to Cheer +0.1♥!) */}
+      <Modal visible={!!visitFriend} transparent animationType="fade" onRequestClose={() => setVisitFriend(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {visitFriend && (() => {
+              const alreadyCheered = state.cheeredTodayIds.includes(visitFriend.userId);
+              const targetPats = 3;
+              return (
+                <>
+                  <Text style={styles.roomTitle}>
+                    🐾 {isZh ? `拜訪 ${visitFriend.displayName} 的夥伴` : `Visiting ${visitFriend.displayName}'s Pet`}
+                  </Text>
+                  <Text style={styles.mutedText}>
+                    👣 {fmtNum(visitFriend.weeklySteps)} {isZh ? '本週分數' : 'weekly score'}
+                    {(visitFriend.walkStreak ?? 0) > 0 ? ` · 🔥 ${visitFriend.walkStreak}d` : ''}
+                  </Text>
+                  <TouchableOpacity
+                    style={{ marginVertical: 12, alignItems: 'center' }}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      triggerPokeBounce();
+                      const cute = isZh
+                        ? ['💖 摸摸頭！好開心～', '✨ 搖尾巴中～', '🐾 加油加油！']
+                        : ['💖 Pat pat! So happy~', '✨ Wagging happily~', '🐾 You got this!'];
+                      if (alreadyCheered) {
+                        showTimedPokeToast(cute[Math.floor(Math.random() * cute.length)]);
+                      } else {
+                        const next = visitPats + 1;
+                        setVisitPats(next);
+                        if (next >= targetPats) {
+                          PawPartyBridge.cheerFriend(visitFriend.userId, visitFriend.displayName);
+                          showTimedPokeToast(isZh ? '🎉 加油完成！送出 +0.1♥ 💖' : '🎉 Cheered! Sent +0.1♥ 💖');
+                        } else {
+                          showTimedPokeToast(`${cute[next % cute.length]} (${next}/${targetPats})`);
+                        }
+                      }
+                    }}
+                  >
+                    <Animated.View style={{ transform: [{ scale: pokeScale }] }}>
+                      <PetSprite
+                        avatarType={visitFriend.avatarType}
+                        avatarId={visitFriend.avatarId}
+                        avatarBase64={visitFriend.avatarBase64}
+                        frame1Url={visitFriend.avatarFrame1Url}
+                        frame2Url={visitFriend.avatarFrame2Url}
+                        size={112}
+                        animate
+                      />
+                    </Animated.View>
+                    {!!pokeToast && <Text style={styles.infoText}>{pokeToast}</Text>}
+                  </TouchableOpacity>
+
+                  {alreadyCheered ? (
+                    <View style={[styles.chip, styles.chipDone]}>
+                      <Text style={[styles.chipText, styles.chipTextDone]}>
+                        ✓ {isZh ? '今天已幫他加油 (+0.1♥)！還可繼續摸摸～' : 'Cheered today (+0.1♥)! Keep patting for fun~'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <>
+                      <Text style={styles.heartText}>
+                        {'💖'.repeat(Math.min(targetPats, visitPats))}{'🤍'.repeat(Math.max(0, targetPats - visitPats))}{' '}
+                        {isZh ? `連點寵物 ${targetPats} 次送出每日加油 (+0.1♥)` : `Tap pet ${targetPats} times to send daily Cheer (+0.1♥)`}
+                      </Text>
+                      <View style={[styles.progressTrack, { width: '100%' }]}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            { width: `${Math.min(100, Math.round((visitPats / targetPats) * 100))}%`, backgroundColor: COLORS.coral },
+                          ]}
+                        />
+                      </View>
+                    </>
+                  )}
+                  <TouchableOpacity style={[styles.outlineBtn, { width: '100%', marginTop: 14 }]} onPress={() => setVisitFriend(null)}>
+                    <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
+                  </TouchableOpacity>
+                </>
+              );
+            })()}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Sunday Weekly Recap Modal (Priority Queue #4) */}
+      <Modal visible={showWeeklyRecapModal} transparent animationType="fade" onRequestClose={() => PawPartyBridge.dismissWeeklyRecap()}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { borderWidth: 2, borderColor: COLORS.gold }]}>
+            <ScrollView style={{ width: '100%' }} contentContainerStyle={{ alignItems: 'center' }}>
+              {state.weeklyRecap && (() => {
+                const podium = state.weeklyRecap.rankings.slice(0, 3);
+                const myEntry = state.weeklyRecap.rankings.find(r => r.userId === state.profile.userId);
+                const wonCrown = myEntry?.rank === 1 && state.weeklyRecap.rankings.length >= 2;
+                return (
+                  <>
+                    <Text style={styles.roomTitle}>🏆 {isZh ? '上週派對結算！' : "Last Week's Recap!"}</Text>
+                    <Text style={styles.mutedText}>
+                      📅 {state.weeklyRecap.weekStart} ~ {state.weeklyRecap.weekEnd}
+                    </Text>
+                    {wonCrown && (
+                      <View style={[styles.chip, { marginTop: 8 }]}>
+                        <Text style={styles.chipText}>👑 {isZh ? '恭喜奪冠！獲得 +1 抽獎券 🎟️' : 'You won #1! Earned +1 Gacha Ticket 🎟️'}</Text>
+                      </View>
+                    )}
+                    <View style={{ width: '100%', marginTop: 10 }}>
+                      {podium.map(r => {
+                        const live = players.find(p => p.userId === r.userId);
+                        const medal = r.rank === 1 ? '👑' : r.rank === 2 ? '🥈' : '🥉';
+                        return (
+                          <View key={r.userId} style={[styles.rowBetween, styles.eventRow]}>
+                            <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                              <View style={[styles.rankBadge, { minWidth: 32, alignItems: 'center', backgroundColor: rankBadgeBg(r.rank) }]}>
+                                <Text style={styles.rankText}>{medal}</Text>
+                              </View>
+                              <PetSprite
+                                avatarType={live ? live.avatarType : (r.avatarType || 'preset')}
+                                avatarId={live ? live.avatarId : (r.avatarId || 'shiba')}
+                                avatarBase64={live ? live.avatarBase64 : null}
+                                frame1Url={live ? live.avatarFrame1Url : r.avatarFrame1Url}
+                                frame2Url={live ? live.avatarFrame2Url : null}
+                                size={34}
+                                animate
+                              />
+                              <Text style={[styles.playerName, { marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
+                                {r.displayName}
+                              </Text>
+                            </View>
+                            <Text style={[styles.scoreText, r.rank === 1 && { color: COLORS.coral }]}>
+                              👣 {fmtNum(r.weeklySteps)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { width: '100%', marginTop: 14 }]}
+                      onPress={() => PawPartyBridge.dismissWeeklyRecap()}
+                    >
+                      <Text style={styles.primaryBtnText}>{isZh ? '開始新的一週！🐾' : 'Start New Week! 🐾'}</Text>
+                    </TouchableOpacity>
+                  </>
+                );
+              })()}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Foraged Snacks Discovery Modal (Priority Queue #5) */}
       <Modal visible={showForageModal} transparent animationType="fade" onRequestClose={() => PawPartyBridge.dismissForageDrops()}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
@@ -2222,6 +2459,16 @@ const styles = StyleSheet.create({
   boostNeg: { backgroundColor: '#FDECEC' },
   boostText: { fontSize: 10, fontWeight: '800', color: '#157A5C' },
   boostTextNeg: { color: '#C0392B' },
+  streakBadge: { marginLeft: 6, backgroundColor: '#FFF0E0', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  streakText: { fontSize: 10, fontWeight: '800', color: '#D95D24' },
+  petTapHint: { fontSize: 9, fontWeight: '800', color: COLORS.coral, marginTop: -2 },
+  reactionPill: { backgroundColor: '#FAF4EE', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#EFE4DA' },
+  reactionPillActive: { backgroundColor: COLORS.peach, borderColor: COLORS.coral },
+  reactionText: { fontSize: 11, fontWeight: '700', color: COLORS.espresso },
+  reactionTextActive: { color: COLORS.coral, fontWeight: '800' },
+  commentsBox: { marginTop: 8, backgroundColor: '#FAF6F2', borderRadius: 12, padding: 8 },
+  commentLine: { fontSize: 12, color: COLORS.espresso, lineHeight: 16 },
+  commentAuthor: { fontWeight: '800', color: COLORS.espresso },
   rawStepsText: { fontSize: 10, color: COLORS.muted },
   actionPill: { backgroundColor: COLORS.peach, borderRadius: 11, paddingHorizontal: 8, paddingVertical: 4 },
   actionPillDone: { backgroundColor: '#E1F7EE' },

@@ -47,6 +47,7 @@ data class GachaSeason(
     val stepsPerDraw: Int = 20_000,
     val pityThreshold: Int = 3,
     val skins: List<GachaSkin>,
+    val foods: List<FoodItem> = FoodCatalog.all,
 ) {
     fun localizedTitle(language: AppLanguage): String =
         if (language == AppLanguage.ZH) titleZh else titleEn

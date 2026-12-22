@@ -106,7 +106,8 @@ class StepSyncWorker(
                     runCatching { repo.saveGachaUserState(nextState) }
                 }
                 val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, gState)
-                PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity)
+                val inBanner = PetCareEngine.isInCurrentBanner(profile.avatarId, season)
+                PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity, inBanner)
             }
             // Refresh the Home Screen Widget with latest steps & rank
             val room = runCatching { repo.getRoomCurrent(profile.roomId) }.getOrNull()

@@ -301,6 +301,26 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun toggleBulletinReaction(postId: String, emoji: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.toggleBulletinReaction(postId, emoji) }
+    }
+
+    @ReactMethod
+    fun addBulletinComment(postId: String, text: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.addBulletinComment(postId, text) }
+    }
+
+    @ReactMethod
+    fun deleteBulletinComment(postId: String, commentId: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.deleteBulletinComment(postId, commentId) }
+    }
+
+    @ReactMethod
+    fun dismissWeeklyRecap() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.dismissWeeklyRecap() }
+    }
+
+    @ReactMethod
     fun deleteBulletinPost(postId: String) {
         scope.launch {
             val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch

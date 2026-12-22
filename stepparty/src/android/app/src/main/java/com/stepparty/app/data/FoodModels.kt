@@ -47,16 +47,19 @@ object FoodCatalog {
 
     private val byIdMap: Map<String, FoodItem> = all.associateBy { it.id }
 
-    fun byId(id: String): FoodItem? = byIdMap[id]
+    fun byId(id: String, extraCatalog: List<FoodItem> = emptyList()): FoodItem? =
+        extraCatalog.firstOrNull { it.id == id } ?: byIdMap[id]
 
-    fun pickRandomFood(random: Random = Random.Default): FoodItem {
-        val total = all.sumOf { it.dropWeight }
+    fun pickRandomFood(random: Random = Random.Default, catalog: List<FoodItem> = all): FoodItem {
+        val list = catalog.ifEmpty { all }
+        val total = list.sumOf { it.dropWeight.coerceAtLeast(1) }
         var pick = random.nextInt(total)
-        for (item in all) {
-            if (pick < item.dropWeight) return item
-            pick -= item.dropWeight
+        for (item in list) {
+            val w = item.dropWeight.coerceAtLeast(1)
+            if (pick < w) return item
+            pick -= w
         }
-        return all.first()
+        return list.first()
     }
 }
 
@@ -106,7 +109,7 @@ object FoodForageEngine {
             val chance = hourlyChanceFor(rarity)
             repeat(elapsedHours.toInt()) {
                 if (random.nextDouble() < chance) {
-                    drops.add(ForagedFoodDrop(petId = petId, food = FoodCatalog.pickRandomFood(random)))
+                    drops.add(ForagedFoodDrop(petId = petId, food = FoodCatalog.pickRandomFood(random, season.foods)))
                 }
             }
         }
@@ -135,8 +138,9 @@ object FoodForageEngine {
         foodId: String,
         state: GachaUserState,
         nowMs: Long,
+        seasonFoods: List<FoodItem> = FoodCatalog.all,
     ): Pair<GachaUserState, FoodItem>? {
-        val food = FoodCatalog.byId(foodId) ?: return null
+        val food = FoodCatalog.byId(foodId, seasonFoods) ?: return null
         val count = state.foodInventory[foodId] ?: 0
         if (count <= 0) return null
 

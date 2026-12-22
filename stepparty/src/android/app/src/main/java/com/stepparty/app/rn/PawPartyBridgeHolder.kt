@@ -131,6 +131,7 @@ object PawPartyBridgeHolder {
                     put("rawWeeklySteps", pl.rawWeeklySteps)
                     put("todaySteps", pl.todaySteps)
                     put("petBoostPercent", pl.petBoostPercent)
+                    put("walkStreak", pl.walkStreak)
                     put("rank", pl.rank)
                     put("totalPlayers", pl.totalPlayers)
                     put("showoffPostcards", JSONArray().apply {
@@ -190,9 +191,11 @@ object PawPartyBridgeHolder {
                     val ph = PetCareEngine.stateFor(id, gs.petHearts, nowMs)
                     val eff = ph.effectiveHearts(nowMs)
                     val rarity = PetCareEngine.rarityForSkin(id, season, gs)
+                    val inBanner = PetCareEngine.isInCurrentBanner(id, season)
                     put(id, JSONObject().apply {
                         put("hearts", eff)
-                        put("boostPercent", PetCareEngine.stepBoostPercent(eff, rarity))
+                        put("boostPercent", PetCareEngine.stepBoostPercent(eff, rarity, inBanner))
+                        put("inCurrentBanner", inBanner)
                         put("rarity", rarity.key)
                     })
                 }
@@ -202,9 +205,12 @@ object PawPartyBridgeHolder {
             })
         })
 
-        // Food Catalog (for Snacks Bag & Feeding)
+        // Food Catalog (current banner foods merged with default catalog so older owned snacks always display)
+        val mergedFoods = linkedMapOf<String, com.stepparty.app.data.FoodItem>()
+        season.foods.forEach { mergedFoods[it.id] = it }
+        FoodCatalog.all.forEach { mergedFoods.putIfAbsent(it.id, it) }
         root.put("foodCatalog", JSONArray().apply {
-            FoodCatalog.all.forEach { f ->
+            mergedFoods.values.forEach { f ->
                 put(JSONObject().apply {
                     put("id", f.id)
                     put("emoji", f.emoji)
@@ -215,6 +221,30 @@ object PawPartyBridgeHolder {
                 })
             }
         })
+
+        // Weekly Recap (newly concluded past week podium)
+        val recap = state.weeklyRecap
+        if (recap != null) {
+            root.put("weeklyRecap", JSONObject().apply {
+                put("weekStart", recap.weekStart)
+                put("weekEnd", recap.weekEnd)
+                put("rankings", JSONArray().apply {
+                    recap.rankings.forEach { r ->
+                        put(JSONObject().apply {
+                            put("userId", r.userId)
+                            put("displayName", r.displayName)
+                            put("avatarType", r.avatarType)
+                            put("avatarId", r.avatarId)
+                            put("avatarFrame1Url", r.avatarFrame1Url ?: JSONObject.NULL)
+                            put("weeklySteps", r.weeklySteps)
+                            put("rank", r.rank)
+                        })
+                    }
+                })
+            })
+        } else {
+            root.put("weeklyRecap", JSONObject.NULL)
+        }
 
         // Starter Presets
         root.put("starterPresets", JSONArray().apply {
@@ -394,6 +424,20 @@ object PawPartyBridgeHolder {
         put("text", post.text)
         put("attachedPostcard", post.attachedPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL)
         put("likedBy", JSONArray(post.likedBy))
+        put("reactions", JSONObject().apply {
+            post.reactions.forEach { (emoji, uids) -> put(emoji, JSONArray(uids)) }
+        })
+        put("comments", JSONArray().apply {
+            post.comments.forEach { c ->
+                put(JSONObject().apply {
+                    put("id", c.id)
+                    put("authorUserId", c.authorUserId)
+                    put("authorDisplayName", c.authorDisplayName)
+                    put("text", c.text)
+                    put("createdAtMs", c.createdAtMs)
+                })
+            }
+        })
         put("createdAtMs", post.createdAtMs)
     }
 }

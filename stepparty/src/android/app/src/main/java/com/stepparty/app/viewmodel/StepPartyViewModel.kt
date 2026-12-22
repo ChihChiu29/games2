@@ -21,6 +21,7 @@ import com.stepparty.app.data.GachaRollResult
 import com.stepparty.app.data.GachaSeason
 import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.GachaUserState
+import com.stepparty.app.data.HistoryWeek
 import com.stepparty.app.data.InstallLaunchResult
 import com.stepparty.app.data.KickCooldownException
 import com.stepparty.app.data.KickVoteEngine
@@ -76,6 +77,7 @@ data class StepPartyUiState(
     val stepSourceStatus: StepSourceStatus = StepSourceStatus.UNAVAILABLE,
     val roomCurrent: RoomCurrentResponse? = null,
     val roomHistory: RoomHistoryResponse? = null,
+    val weeklyRecap: HistoryWeek? = null,
     val dailyHistory: DailyHistoryResponse? = null,
     val selectedChartDays: Int = 30,
     val gachaSeason: GachaSeason = BundledSkins.santaSeason202612,
@@ -162,6 +164,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         syncStepsAndRefreshRoom()
                         loadGachaData()
                         loadPostcards()
+                        loadRoomHistory()
                         refreshCheeredToday()
                         checkIncomingSocialEvents()
                     }
@@ -505,7 +508,19 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             runCatching {
                 repo.getRoomHistory(profile.roomId)
             }.onSuccess { hist ->
-                _uiState.update { it.copy(isLoading = false, roomHistory = hist) }
+                val todayWs = TwTimeUtils.weekStartSunday(TwTimeUtils.todayTw()).toString()
+                val latestPast = hist.weeks.firstOrNull { it.weekStart < todayWs && it.rankings.isNotEmpty() }
+                val recapPrefs = getApplication<Application>().getSharedPreferences("pawparty_recap_prefs", android.content.Context.MODE_PRIVATE)
+                val lastSeenKey = "last_seen_recap_${profile.roomId}"
+                val lastSeen = recapPrefs.getString(lastSeenKey, null)
+                val showRecap = if (latestPast != null && latestPast.weekStart != lastSeen) latestPast else null
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        roomHistory = hist,
+                        weeklyRecap = it.weeklyRecap ?: showRecap,
+                    )
+                }
             }.onFailure { err ->
                 _uiState.update { it.copy(isLoading = false, errorMessage = "${currentStrings().loadHistoryFailedPrefix}${err.message}") }
             }
@@ -596,6 +611,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun dismissWeeklyRecap() {
+        val recap = _uiState.value.weeklyRecap
+        val roomId = _uiState.value.profile.roomId
+        if (recap != null && roomId.isNotBlank()) {
+            val recapPrefs = getApplication<Application>().getSharedPreferences("pawparty_recap_prefs", android.content.Context.MODE_PRIVATE)
+            recapPrefs.edit().putString("last_seen_recap_$roomId", recap.weekStart).apply()
+        }
+        _uiState.update { it.copy(weeklyRecap = null) }
+    }
+
     private fun currentPetBoostPercent(
         profile: LocalProfile,
         season: GachaSeason,
@@ -605,7 +630,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         val nowMs = System.currentTimeMillis()
         val hearts = PetCareEngine.stateFor(profile.avatarId, state.petHearts, nowMs).effectiveHearts(nowMs)
         val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, state)
-        return PetCareEngine.stepBoostPercent(hearts, rarity)
+        val inBanner = PetCareEngine.isInCurrentBanner(profile.avatarId, season)
+        return PetCareEngine.stepBoostPercent(hearts, rarity, inBanner)
     }
 
     private fun applyWalkingHeartProgress(
@@ -671,7 +697,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val ui = _uiState.value
                 val nowMs = System.currentTimeMillis()
-                val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs) ?: return@withLock
+                val fed = FoodForageEngine.feedPet(skinId, foodId, ui.gachaState, nowMs, ui.gachaSeason.foods) ?: return@withLock
                 val (fedState, _) = fed
                 val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(ui.profile, ui.gachaSeason, fedState, nowMs)
                 val (finalState, savedSouvenirs) = if (repo.isConfigured()) {
@@ -2016,6 +2042,34 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             refreshHomeWidget()
+        }
+    }
+
+    fun toggleBulletinReaction(postId: String, emoji: String) {
+        val roomId = _uiState.value.profile.roomId
+        if (roomId.isBlank() || postId.isBlank() || !repo.isConfigured()) return
+        viewModelScope.launch {
+            runCatching { repo.toggleBulletinReaction(roomId, postId, emoji) }
+        }
+    }
+
+    fun addBulletinComment(postId: String, text: String) {
+        val profile = _uiState.value.profile
+        if (profile.roomId.isBlank() || postId.isBlank() || text.trim().isEmpty() || !repo.isConfigured()) return
+        viewModelScope.launch {
+            runCatching {
+                repo.addBulletinComment(profile.roomId, postId, profile.displayName, text)
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
+            }
+        }
+    }
+
+    fun deleteBulletinComment(postId: String, commentId: String) {
+        val roomId = _uiState.value.profile.roomId
+        if (roomId.isBlank() || postId.isBlank() || commentId.isBlank() || !repo.isConfigured()) return
+        viewModelScope.launch {
+            runCatching { repo.deleteBulletinComment(roomId, postId, commentId) }
         }
     }
 

@@ -86,7 +86,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.authorUserId == request.auth.uid;
       allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy', 'reactions', 'comments']);
       allow delete: if request.auth != null;
     }
 

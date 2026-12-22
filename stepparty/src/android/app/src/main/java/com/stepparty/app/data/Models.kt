@@ -45,6 +45,7 @@ data class RoomPlayer(
     val rank: Int,
     val totalPlayers: Int,
     val petBoostPercent: Int = 0,
+    val walkStreak: Int = 0,
     val showoffPostcards: List<Postcard> = emptyList(),
 )
 

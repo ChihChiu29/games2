@@ -39,6 +39,10 @@ object PetCareEngine {
     const val POKE_DAILY_CAP = 0.25
     const val STEPS_PER_HEART = 10_000.0
     const val MS_PER_DAY = 86_400_000L
+    const val CURRENT_BANNER_BONUS_PERCENT = 5
+
+    fun isInCurrentBanner(skinId: String, season: GachaSeason): Boolean =
+        season.skins.any { it.id == skinId }
 
     private val starterIds: Set<String> by lazy { PresetAvatars.all.map { it.id }.toSet() }
 
@@ -102,14 +106,15 @@ object PetCareEngine {
     }
 
     /**
-     * Party Race weekly step boost/penalty (-20% .. +20%):
+     * Party Race weekly step boost/penalty (-20% .. +25%):
      * - hearts == 3.0 -> 0% for all rarities
      * - hearts > 3.0 -> scales up to Legend +20%, Epic +15%, Rare +10%, Common +6% at 5.0 hearts
      * - hearts < 3.0 -> scales down to Common -20%, Rare -15%, Epic -10%, Legend -5% at 0.0 hearts
+     * - Current banner featured pets receive an extra +5% bonus on top!
      */
-    fun stepBoostPercent(hearts: Double, rarity: SkinRarity): Int {
+    fun stepBoostPercent(hearts: Double, rarity: SkinRarity, inCurrentBanner: Boolean = false): Int {
         val h = hearts.coerceIn(0.0, MAX_HEARTS)
-        return when {
+        val base = when {
             h > STABLE_HEARTS + 1e-6 -> {
                 val frac = (h - STABLE_HEARTS) / (MAX_HEARTS - STABLE_HEARTS)
                 val maxBoost = when (rarity) {
@@ -132,6 +137,7 @@ object PetCareEngine {
             }
             else -> 0
         }
+        return base + if (inCurrentBanner) CURRENT_BANNER_BONUS_PERCENT else 0
     }
 
     fun applyBoostToSteps(rawSteps: Int, boostPercent: Int): Int {
@@ -172,5 +178,26 @@ object PetCareEngine {
         state.unlockedSkinsMeta[skinId]?.let { return it.rarity }
         BundledSkins.byId(skinId)?.let { return it.rarity }
         return SkinRarity.COMMON
+    }
+}
+
+object WalkStreakEngine {
+    const val DAILY_STREAK_TARGET = 5_000
+
+    /**
+     * Counts consecutive days with >= [DAILY_STREAK_TARGET] raw steps ending at [today]
+     * (or yesterday if today hasn't reached the target yet, so active streaks stay alive during the day).
+     */
+    fun computeCurrentStreak(dailySteps: Map<String, Int>, today: java.time.LocalDate): Int {
+        val todaySteps = dailySteps[today.toString()] ?: 0
+        var cursor = if (todaySteps >= DAILY_STREAK_TARGET) today else today.minusDays(1)
+        var streak = 0
+        while (streak < 730) {
+            val s = dailySteps[cursor.toString()] ?: 0
+            if (s < DAILY_STREAK_TARGET) break
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+        return streak
     }
 }

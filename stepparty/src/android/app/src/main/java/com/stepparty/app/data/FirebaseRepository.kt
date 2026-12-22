@@ -313,6 +313,10 @@ class FirebaseRepository(private val context: Context) {
         val frame2Url = if (profile.avatarType == "preset") profile.avatarFrame2Url else null
 
         // Update live room member doc
+        val walkStreak = WalkStreakEngine.computeCurrentStreak(
+            allDays.mapKeys { it.key.toString() },
+            today,
+        )
         val memberDoc = mapOf(
             "userId" to uid,
             "displayName" to profile.displayName.trim().take(32),
@@ -328,6 +332,7 @@ class FirebaseRepository(private val context: Context) {
             "todayDate" to today.toString(),
             "todaySteps" to todaySteps,
             "petBoostPercent" to petBoostPercent,
+            "walkStreak" to walkStreak,
             "updatedAt" to nowMs,
             "expireAt" to playerExp,
         )
@@ -976,6 +981,20 @@ class FirebaseRepository(private val context: Context) {
             )
         }
         if (parsed.isEmpty()) return null
+        val rawFoods = doc.get("foods") as? List<*>
+        val parsedFoods = rawFoods?.mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val id = (m["id"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            FoodItem(
+                id = id,
+                emoji = (m["emoji"] as? String)?.takeIf { it.isNotBlank() } ?: "🍓",
+                nameEn = (m["nameEn"] as? String) ?: id,
+                nameZh = (m["nameZh"] as? String) ?: id,
+                rarity = SkinRarity.fromKey(m["rarity"] as? String),
+                heartGain = ((m["heartGain"] as? Number)?.toDouble() ?: 0.15).coerceIn(0.05, 1.5),
+                dropWeight = ((m["dropWeight"] as? Number)?.toInt() ?: 8).coerceAtLeast(1),
+            )
+        }.orEmpty()
         return GachaSeason(
             seasonId = seasonId,
             themeIcon = doc.getString("themeIcon") ?: "🎁",
@@ -984,6 +1003,7 @@ class FirebaseRepository(private val context: Context) {
             stepsPerDraw = (doc.getLong("stepsPerDraw") ?: 20_000L).toInt().coerceAtLeast(1),
             pityThreshold = (doc.getLong("pityThreshold") ?: 3L).toInt().coerceAtLeast(1),
             skins = parsed,
+            foods = parsedFoods.ifEmpty { FoodCatalog.all },
         )
     }
 
@@ -1272,6 +1292,87 @@ class FirebaseRepository(private val context: Context) {
             .await()
     }
 
+    /** Atomically toggles an emoji reaction on a Bulletin post. */
+    suspend fun toggleBulletinReaction(roomId: String, postId: String, emoji: String) {
+        if (roomId.isBlank() || postId.isBlank() || emoji !in BulletinPost.ALLOWED_REACTIONS) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val docRef = db.collection("rooms").document(cleanRoom).collection("bulletin").document(postId)
+        db.runTransaction { tx ->
+            val snap = tx.get(docRef)
+            if (!snap.exists()) return@runTransaction
+            val rawMap = (snap.get("reactions") as? Map<*, *>).orEmpty()
+            val reactions = mutableMapOf<String, MutableList<String>>()
+            rawMap.forEach { (k, v) ->
+                val key = k as? String ?: return@forEach
+                val list = (v as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+                if (list.isNotEmpty()) reactions[key] = list
+            }
+            // Merge legacy likedBy into ❤️ if needed
+            val likedBy = (snap.get("likedBy") as? List<*>)?.mapNotNull { it as? String }?.toMutableList() ?: mutableListOf()
+            if (emoji == "❤️") {
+                val curHeart = reactions.getOrPut("❤️") { likedBy.toMutableList() }
+                if (uid in curHeart) {
+                    curHeart.remove(uid)
+                    likedBy.remove(uid)
+                } else {
+                    curHeart.add(uid)
+                    if (uid !in likedBy) likedBy.add(uid)
+                }
+                if (curHeart.isEmpty()) reactions.remove("❤️")
+                tx.update(docRef, mapOf("reactions" to reactions, "likedBy" to likedBy))
+            } else {
+                val list = reactions.getOrPut(emoji) { mutableListOf() }
+                if (uid in list) list.remove(uid) else list.add(uid)
+                if (list.isEmpty()) reactions.remove(emoji)
+                tx.update(docRef, "reactions", reactions)
+            }
+        }.await()
+    }
+
+    /** Appends a short 1-line comment to a Bulletin post (capped at 20 comments). */
+    suspend fun addBulletinComment(roomId: String, postId: String, displayName: String, text: String) {
+        val cleanText = text.trim().take(BulletinPost.MAX_COMMENT_LENGTH)
+        if (roomId.isBlank() || postId.isBlank() || cleanText.isEmpty()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val docRef = db.collection("rooms").document(cleanRoom).collection("bulletin").document(postId)
+        val commentMap = mapOf(
+            "id" to "c_${System.currentTimeMillis()}_${(100..999).random()}",
+            "authorUserId" to uid,
+            "authorDisplayName" to displayName.trim().ifBlank { "Friend" }.take(32),
+            "text" to cleanText,
+            "createdAtMs" to System.currentTimeMillis(),
+        )
+        db.runTransaction { tx ->
+            val snap = tx.get(docRef)
+            if (!snap.exists()) return@runTransaction
+            val existing = (snap.get("comments") as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+            val updated = (existing + commentMap).takeLast(BulletinPost.MAX_COMMENTS_PER_POST)
+            tx.update(docRef, "comments", updated)
+        }.await()
+    }
+
+    /** Removes a comment authored by the current user from a Bulletin post. */
+    suspend fun deleteBulletinComment(roomId: String, postId: String, commentId: String) {
+        if (roomId.isBlank() || postId.isBlank() || commentId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val docRef = db.collection("rooms").document(cleanRoom).collection("bulletin").document(postId)
+        db.runTransaction { tx ->
+            val snap = tx.get(docRef)
+            if (!snap.exists()) return@runTransaction
+            val existing = (snap.get("comments") as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+            val updated = existing.filterNot {
+                (it["id"] as? String) == commentId && (it["authorUserId"] as? String) == uid
+            }
+            tx.update(docRef, "comments", updated)
+        }.await()
+    }
+
     /** Deletes a Bulletin post from the room feed. */
     suspend fun deleteBulletinPost(roomId: String, postId: String) {
         if (roomId.isBlank() || postId.isBlank()) return
@@ -1478,6 +1579,28 @@ class FirebaseRepository(private val context: Context) {
         val authorId = doc.getString("authorUserId") ?: return null
         val authorName = doc.getString("authorDisplayName") ?: "Friend"
         val likedBy = (doc.get("likedBy") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val rawReactions = (doc.get("reactions") as? Map<*, *>).orEmpty()
+        val reactions = linkedMapOf<String, List<String>>()
+        rawReactions.forEach { (k, v) ->
+            val key = k as? String ?: return@forEach
+            val uids = (v as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            if (uids.isNotEmpty()) reactions[key] = uids
+        }
+        if (likedBy.isNotEmpty() && "❤️" !in reactions) {
+            reactions["❤️"] = likedBy
+        }
+        val comments = (doc.get("comments") as? List<*>)?.mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val cid = (m["id"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val cText = (m["text"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            BulletinComment(
+                id = cid,
+                authorUserId = (m["authorUserId"] as? String) ?: "",
+                authorDisplayName = (m["authorDisplayName"] as? String) ?: "Friend",
+                text = cText,
+                createdAtMs = (m["createdAtMs"] as? Number)?.toLong() ?: 0L,
+            )
+        }.orEmpty()
         val attached = parsePostcardMap(null, doc.get("attachedPostcard") as? Map<*, *>)
         return BulletinPost(
             id = doc.getString("id")?.takeIf { it.isNotBlank() } ?: doc.id,
@@ -1491,6 +1614,8 @@ class FirebaseRepository(private val context: Context) {
             text = doc.getString("text") ?: "",
             attachedPostcard = attached,
             likedBy = likedBy,
+            reactions = reactions,
+            comments = comments,
             createdAtMs = (doc.getLong("createdAtMs") ?: 0L).coerceAtLeast(0L),
         )
     }
@@ -1611,6 +1736,7 @@ class FirebaseRepository(private val context: Context) {
             todayDate = doc.getString("todayDate") ?: "",
             todaySteps = (doc.getLong("todaySteps") ?: 0L).toInt(),
             petBoostPercent = (doc.getLong("petBoostPercent") ?: 0L).toInt(),
+            walkStreak = (doc.getLong("walkStreak") ?: 0L).toInt().coerceAtLeast(0),
             showoffPostcards = showoffs,
         )
     }

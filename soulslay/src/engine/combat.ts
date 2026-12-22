@@ -255,7 +255,12 @@ function applyDamageToEnemy(
   }
   const actualHpLoss = Math.min(enemy.hp, remaining);
   enemy.hp -= actualHpLoss;
-  pushVfx(state, combat, { kind: 'slash', targetId: enemy.uid, value: rawDamage });
+  pushVfx(state, combat, {
+    kind: 'slash',
+    sourceId: 'player',
+    targetId: enemy.uid,
+    value: rawDamage,
+  });
 
   // Doom check: if enemy Doom >= remaining HP, Doom executes them!
   const doom = enemy.statuses.doom ?? 0;
@@ -281,6 +286,7 @@ function applyDamageToPlayer(
   rng: SeededRng,
 ): number {
   let dmg = Math.max(0, rawDamage);
+  let blocked = 0;
   if (opts.isStatusDamage) {
     const wardRed = computeStatusDamageReduction(state.attributes);
     dmg = Math.max(0, Math.floor(dmg * (1 - wardRed)));
@@ -292,15 +298,38 @@ function applyDamageToPlayer(
       dmg = Math.floor(dmg * 1.5);
     }
     if (combat.block > 0) {
-      const blocked = Math.min(combat.block, dmg);
+      blocked = Math.min(combat.block, dmg);
       combat.block -= blocked;
       dmg -= blocked;
     }
   }
 
-  if (dmg > 0) {
+  const attackerName = opts.attackerEnemy?.name ?? 'Enemy';
+  if (blocked > 0 && dmg === 0) {
+    pushVfx(state, combat, {
+      kind: 'blocked_hit',
+      sourceId: opts.attackerEnemy?.uid,
+      targetId: 'player',
+      blocked,
+      value: 0,
+    });
+    combat.log.push(`🛡 Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
+  } else if (dmg > 0) {
     state.hp = Math.max(0, state.hp - dmg);
-    pushVfx(state, combat, { kind: 'hit_player', value: dmg });
+    pushVfx(state, combat, {
+      kind: 'hit_player',
+      sourceId: opts.attackerEnemy?.uid,
+      targetId: 'player',
+      value: dmg,
+      blocked,
+    });
+    if (!opts.isStatusDamage) {
+      combat.log.push(
+        blocked > 0
+          ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
+          : `${attackerName} dealt ${dmg} damage!`,
+      );
+    }
     if (opts.attackerEnemy) {
       triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
         attackerEnemy: opts.attackerEnemy,
@@ -888,6 +917,12 @@ export function endPlayerTurn(state: GameState, registry: ContentRegistry): Game
     const intent = enemy.currentIntent;
     if (intent.block) {
       enemy.block += intent.block;
+      pushVfx(state, combat, {
+        kind: 'enemy_block',
+        targetId: enemy.uid,
+        value: intent.block,
+      });
+      combat.log.push(`${enemy.name} gained ${intent.block} Block.`);
     }
     if (intent.damage) {
       const hits = intent.hits ?? 1;

@@ -18,6 +18,7 @@ import {
 } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttributeKey, GameState } from '../../engine/types';
+import { BONFIRE_BG } from '../artMap';
 import { CardView } from '../components/CardView';
 
 interface BonfireScreenProps {
@@ -56,7 +57,12 @@ export function BonfireScreen({
   const purifyCost = getPurifyCost(state.purifiesUsed);
 
   return (
-    <div className="bonfire-layout">
+    <div
+      className="bonfire-layout art-backdrop"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(10,8,12,0.7) 0%, rgba(10,8,12,0.88) 100%), url(${BONFIRE_BG})`,
+      }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 19 }}>
           🔥 {node?.name ?? 'Bonfire'}

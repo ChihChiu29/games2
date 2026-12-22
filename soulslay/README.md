@@ -29,6 +29,22 @@ cd soulslay
 
 ## Changelog
 
+### v0.2.3 (Drag Pill & Floating VFX Positioning)
+- Fixed CSS cascade specificity on `.floating-drag-card .game-card` so `"Release to Play"` sits cleanly above the dragged card and cost orb.
+- Positioned floating combat popups higher above unit plates so multi-hit enemy turns never overlap HP bars.
+
+### v0.2.2 (Drag Pill Polish)
+- Fixed `"Release to Play"` pill being occluded by the lifted card transform while dragging Self/AoE cards.
+
+### v0.2.1 (Attack/Defense Animations & Draggable Shield/Skill Cards)
+- Self & AoE cards (e.g. *Iron Guard*, *Shadow Step*, *Crimson Whirlwind*) now smoothly follow the cursor/finger while dragging with a `"Release to Play"` indicator above the play line.
+- Added attack & defense combat animations: hero lunge-right + diagonal SVG slash arc on enemy hits, glowing shield aura ring on Block gain and blocked enemy hits, enemy lunge-left on attacks, and clear floating feedback (`🛡 Blocked X!`, `🛡 X · -Y HP`, `-Y HP`) + 2-action combat ticker.
+
+### v0.2.0 (Painted Dark-Fantasy Art & Slay-the-Spire Controls)
+- Added a cohesive 21-piece **"Ashen Ink & Ember"** painterly WebP art pack (~1.0 MB total): Bonfire sanctuary & 2 biome battle backdrops, 2 hero sprites, 8 enemy/boss sprites with transparent alpha blending, and 8 painted card illustrations inside ornate gothic frames with rarity gems.
+- Implemented Slay-the-Spire style controls: gently fanned card hand, mouse & touch **drag-to-target with curved SVG targeting arrow** (turns crimson when locked onto an enemy), and drag-up-to-play for Self/AoE cards (with tap/click fallback preserved).
+- Added lightweight combat animations: idle breathing on sprites, floating damage/block/poison/doom/heal numbers, and hit-shake + flash on damage.
+
 ### v0.1.3 (Hand Overflow Fix)
 - Fixed combat hand left-edge clipping with 6+ cards (e.g. `Insight +1 Draw!`) on 854×480 screens using `justify-content: safe center` and compact card spacing when holding 6+ cards.
 

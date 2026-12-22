@@ -1,6 +1,7 @@
 import { ATTRIBUTE_META, ATTRIBUTE_ORDER, computeMaxHp } from '../../engine/attributes';
 import { formatRelicDescription } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
+import { BONFIRE_BG, getHeroArt } from '../artMap';
 
 interface ClassSelectScreenProps {
   registry: ContentRegistry;
@@ -12,8 +13,14 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
   const classes = Object.values(registry.classes);
 
   return (
-    <div className="center-stage">
-      <h2 style={{ fontFamily: 'var(--font-display)', margin: 0, letterSpacing: '0.1em' }}>
+    <div
+      className="center-stage art-backdrop"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(10,8,12,0.72) 0%, rgba(10,8,12,0.88) 100%), url(${BONFIRE_BG})`,
+        gap: 10,
+      }}
+    >
+      <h2 style={{ fontFamily: 'var(--font-display)', margin: 0, letterSpacing: '0.12em' }}>
         CHOOSE YOUR VESSEL
       </h2>
       <div className="class-grid">
@@ -23,27 +30,32 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
           return (
             <div key={cls.id} className="class-card" data-testid={`class-${cls.id}`}>
               <div className="class-header">
-                <div className="class-emblem" style={{ borderColor: cls.accentColor }}>
-                  {cls.emblem}
+                <div className="class-portrait-wrap" style={{ borderColor: cls.accentColor }}>
+                  <img
+                    src={getHeroArt(cls.id)}
+                    alt={cls.name}
+                    className="class-portrait-img"
+                    draggable={false}
+                  />
                 </div>
-                <div>
+                <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700 }}>
                     {cls.name}
                   </div>
                   <div style={{ fontSize: 11, color: cls.accentColor }}>{cls.title}</div>
+                  <div style={{ fontSize: 11, display: 'flex', gap: 10, marginTop: 4 }}>
+                    <span>♥ {hp}</span>
+                    <span>✦ {cls.startingSouls}</span>
+                    <span>🃏 {cls.startingDeck.length}</span>
+                  </div>
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+              <p style={{ margin: 0, fontSize: 11.5, color: 'var(--text-muted)' }}>
                 {cls.description}
               </p>
-              <div style={{ fontSize: 12, display: 'flex', gap: 12 }}>
-                <span>♥ {hp} HP</span>
-                <span>✦ {cls.startingSouls} Souls</span>
-                <span>🃏 {cls.startingDeck.length} Cards</span>
-              </div>
               {relic && (
                 <div style={{ fontSize: 11, color: '#e9d3a0' }}>
-                  Starter Relic: <strong>{relic.icon} {relic.name}</strong> —{' '}
+                  Relic: <strong>{relic.icon} {relic.name}</strong> —{' '}
                   {formatRelicDescription(relic, 1)}
                 </div>
               )}

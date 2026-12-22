@@ -265,9 +265,21 @@ export interface Bloodstain {
 
 export interface VfxEvent {
   id: number;
-  kind: 'slash' | 'block' | 'poison' | 'doom' | 'heal' | 'hit_player' | 'soul_burst' | 'level_up';
+  kind:
+    | 'slash'
+    | 'block'
+    | 'blocked_hit'
+    | 'enemy_block'
+    | 'poison'
+    | 'doom'
+    | 'heal'
+    | 'hit_player'
+    | 'soul_burst'
+    | 'level_up';
+  sourceId?: string;
   targetId?: string;
   value?: number;
+  blocked?: number;
 }
 
 export interface CombatState {

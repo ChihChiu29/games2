@@ -1,6 +1,6 @@
 # Slay the Spire (Nintendo Switch) Mod & SuperXCI Builder
 
-Version is tracked in `VERSION` (currently `1.7`).
+Version is tracked in `VERSION` (currently `1.13`).
 
 Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288) into a single standalone trimmed **SuperXCI**.
 
@@ -25,9 +25,17 @@ Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288
   - **NSO0 `module_name_size` (`+0x2C`) zeroed:** Zeroed both `module_name_offset` (`+0x1C`) and `module_name_size` (`+0x2C`) in the rebuilt Update `main` NSO0 header.
 
 - **1.7:** Fixed top-bar UI overlap when holding **7 potion slots** (5 starting + 2 from Potion Belt): shifted `TopPanel.floorX` offset in `TopPanel::setPlayerName` (`0x00C74CC4`) from `310.0f` to `446.0f` (`mov w8, #0x43df0000`, dynamically scaled for custom `--potions > 3`), moving the stair/floor icon, floor counter, ascension indicator, and daily mods cleanly to the right of all 7 potion slots.
+- **1.8:** Added **Ascension Climb** mode + **All Characters & Play Modes Unlocked**:
+  - **Ascension Climb** (`"Ascension 0 to 20, nonstop."`): 4th Play menu panel (`P_LOOP` + red panel) that always starts at **Ascension 0** with two default-ON checkboxes on Character Select (**Diverse (All Cards)** and **Colorless Cards**, toggleable via touch/mouse or Switch **L** / **R** shoulder buttons). Beating Act 3 loops back to Act 1 keeping deck & relics with **no Endless Blights** and increments **Ascension +1** (`A0 -> A20`), ending in Victory after beating A20 (with Save & Continue support).
+  - **Unlock all 4 characters & Play modes from the start** (Ironclad, Silent, Defect, Watcher + Daily Climb & Custom Mode; card/relic unlocks untouched).
+- **1.9:** Independent ARM64 audit fixes for Ascension Climb: fixed `ldr w8, [x23]` before `scvtf s8, w8` in Play Menu 4-panel positioning and fixed all 13 single-precision `fmov Sd, Sn` encodings (`0x1E204000`) in Character Select rendering.
+- **1.10:** Fixed Character Select Ascension Climb UI overlap: hid vanilla `renderAscensionMode` (`isAscensionModeUnlocked = false`) while in Ascension Climb, moved the header (`y = 118 * scale`) and two checkboxes side-by-side along the bottom (`y = 70 * scale`, `x = W/2 ± 200 * scale`, shown after picking a character) matching PC v1.17, and fixed `OPTION_TOGGLE` / `OPTION_TOGGLE_ON` texture size from 64×64 to native 32×32.
+- **1.11:** Moved the Ascension Climb header and checkboxes to the open **middle-right** of Character Select (`x = W - 280 * scale`, `y = 690 / 610 / 530 * scale` with generous 80px spacing) so they never get buried under bottom UI even with Switch **Large Text** enabled.
+- **1.12:** Fixed cropped checkbox texture (`OPTION_TOGGLE` / `OPTION_TOGGLE_ON` are full 64×64 textures, restoring `origin=32`, `size=64×64`, `src=64×64`) and enlarged both the checkbox icon (`1.25x` scale) and option labels (`1.05x` font scale) at `x = W - 320 * scale`, `y = 700 / 610 / 520 * scale`.
+- **1.13:** Fixed Diverse & Colorless Cards checkboxes being wiped out on run start: moved `AbstractPlayer::customMods` + `ModHelper::set_Mods` + `ModHelper::clearNulls` setup from `CharacterSelectScreen::updateButtons` into `CardCrawlGame::getDungeon` (`H_get_dungeon_exordium`, `floorNum <= 0`) so it executes *after* `CardCrawlGame::update()`'s `ModHelper::setModsFalse()` and `AbstractPlayer::<init>`'s `customMods = null` and right *before* `Exordium::$Ctor` builds the card pools; also grants 1 orb slot (`masterMaxOrbs = 1`) to non-Defect characters when Diverse is checked.
 
 ## Output
-- `release/EdenStS1.7.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.7.xci`)
+- `release/EdenStS1.13.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.13.xci`)
 
 ## Rebuild with Custom Values
 ```bash

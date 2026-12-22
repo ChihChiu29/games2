@@ -1,3 +1,4 @@
 release/*.zip
+cache/
 *.log
 info.displayconfig

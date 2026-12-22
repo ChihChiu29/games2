@@ -38,11 +38,14 @@ static class P
     {
         string inPath = a[0], outPath = a[1];
         int gold = int.Parse(a[2]), potions = int.Parse(a[3]), draw = int.Parse(a[4]), uses = int.Parse(a[5]);
+        string climbDllPath = a.Length >= 7 ? a[6] : null;
         if (gold < 1 || gold > 127 || potions < 1 || potions > 8 || draw < 1 || draw > 8 || uses < 1 || uses > 10)
             Fail("argument out of range");
 
         var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(inPath)));
+        if (!string.IsNullOrEmpty(climbDllPath))
+            resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(climbDllPath)));
         M = ModuleDefinition.ReadModule(inPath, new ReaderParameters { ReadingMode = ReadingMode.Immediate, AssemblyResolver = resolver });
 
         PatchGold(gold);
@@ -50,9 +53,12 @@ static class P
         PatchDraw(draw);
         PatchShop();
         PatchRestSite(uses);
+        PatchUnlocks();
+        if (!string.IsNullOrEmpty(climbDllPath))
+            PatchAscensionClimb(climbDllPath);
 
         M.Write(outPath);
-        Console.WriteLine($"[Sts2Patcher] wrote {outPath}: gold x{gold}, potions {potions}, draw {draw}, campfire uses {uses}, unlimited flat removal");
+        Console.WriteLine($"[Sts2Patcher] wrote {outPath}: gold x{gold}, potions {potions}, draw {draw}, campfire uses {uses}, unlimited flat removal, unlocks + Ascension Climb");
         return 0;
     }
 
@@ -309,5 +315,180 @@ static class P
 
         sites[0].Operand = h;
         Console.WriteLine($"  [5] RestSiteSynchronizer.ChooseOption: HEAL/SMITH reusable until {uses} rest site choices");
+    }
+
+    // ---------------------------------------------------------------- 6. unlocks (all characters + Daily/Custom modes; cards/relics untouched)
+    static void PatchUnlocks()
+    {
+        // 6a. UnlockState.get_Characters() -> return ModelDb.AllCharacters
+        var us = T("MegaCrit.Sts2.Core.Unlocks.UnlockState");
+        var getChars = us.Properties.Single(p => p.Name == "Characters").GetMethod;
+        var allChars = Meth(T("MegaCrit.Sts2.Core.Models.ModelDb"), "get_AllCharacters", 0);
+        getChars.Body.Instructions.Clear();
+        getChars.Body.Variables.Clear();
+        getChars.Body.ExceptionHandlers.Clear();
+        var il = getChars.Body.GetILProcessor();
+        il.Emit(OpCodes.Call, allChars);
+        il.Emit(OpCodes.Ret);
+        Console.WriteLine("  [6a] UnlockState.get_Characters: all characters unlocked (cards/relics/epochs untouched)");
+
+        // 6b. NSingleplayerSubmenu.RefreshButtons(): force Daily and Custom buttons enabled
+        var sp = T("MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NSingleplayerSubmenu");
+        var refresh = Meth(sp, "RefreshButtons", 0);
+        Begin(refresh);
+        var ri = refresh.Body.Instructions;
+        int patched = 0;
+        for (int idx = 0; idx < ri.Count; idx++)
+        {
+            if (ri[idx].OpCode == OpCodes.Callvirt && ri[idx].Operand is MethodReference r && r.Name == "IsEpochRevealed")
+            {
+                // Replace `call SaveManager.get_Instance(); callvirt IsEpochRevealed<...>()` with `ldc.i4.1`
+                if (idx == 0 || !(ri[idx - 1].Operand is MethodReference prev && prev.Name == "get_Instance"))
+                    Fail("NSingleplayerSubmenu.RefreshButtons: unexpected instruction before IsEpochRevealed");
+                ri[idx - 1].OpCode = OpCodes.Nop; ri[idx - 1].Operand = null;
+                ri[idx].OpCode = OpCodes.Ldc_I4_1; ri[idx].Operand = null;
+                patched++;
+            }
+        }
+        if (patched != 2) Fail($"NSingleplayerSubmenu.RefreshButtons: expected 2 IsEpochRevealed calls, patched {patched}");
+        End(refresh);
+        Console.WriteLine("  [6b] NSingleplayerSubmenu.RefreshButtons: Daily & Custom unlocked from start");
+    }
+
+    // ---------------------------------------------------------------- 7. Ascension Climb (hooks into Sts2ClimbMod.ClimbRuntime)
+    static void PatchAscensionClimb(string climbDllPath)
+    {
+        using var climbMod = ModuleDefinition.ReadModule(climbDllPath);
+        var rt = climbMod.GetType("Sts2ClimbMod.ClimbRuntime") ?? throw new Exception("Sts2ClimbMod.ClimbRuntime not found");
+
+        MethodReference Imp(string name) =>
+            M.ImportReference(rt.Methods.Single(m => m.Name == name));
+
+        void InsertThisCallBeforeAllRets(MethodDefinition m, MethodReference hook)
+        {
+            Begin(m);
+            var il = m.Body.GetILProcessor();
+            var rets = m.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList();
+            if (rets.Count == 0) Fail($"{m.FullName}: no ret found");
+            foreach (var ret in rets)
+            {
+                // Mutate `ret` in-place to `ldarg.0` so all branches, `leave`, and `Finally.HandlerEnd`
+                // pointers targeting `ret` automatically land on the start of our postfix!
+                ret.OpCode = OpCodes.Ldarg_0;
+                ret.Operand = null;
+                var callInsn = il.Create(OpCodes.Call, hook);
+                var newRet = il.Create(OpCodes.Ret);
+                il.InsertAfter(ret, callInsn);
+                il.InsertAfter(callInsn, newRet);
+            }
+            End(m);
+        }
+
+        void InsertAtEntry(MethodDefinition m, Action<ILProcessor, Instruction> emit)
+        {
+            Begin(m);
+            var il = m.Body.GetILProcessor();
+            var first = m.Body.Instructions[0];
+            emit(il, first);
+            End(m);
+        }
+
+        // 7a. NSingleplayerSubmenu hooks
+        var sp = T("MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NSingleplayerSubmenu");
+        InsertThisCallBeforeAllRets(Meth(sp, "_Ready", 0), Imp("OnSingleplayerSubmenuReady"));
+        InsertThisCallBeforeAllRets(Meth(sp, "RefreshButtons", 0), Imp("OnSingleplayerSubmenuRefresh"));
+        foreach (var mName in new[] { "OpenCharacterSelect", "OpenDailyScreen", "OpenCustomScreen" })
+        {
+            var btnM = sp.Methods.Single(m => m.Name == mName && m.Parameters.Count == 1);
+            InsertAtEntry(btnM, (il, first) => {
+                il.InsertBefore(first, il.Create(OpCodes.Call, Imp("ClearClimbSelection")));
+            });
+        }
+        Console.WriteLine("  [7a] NSingleplayerSubmenu: 4th panel (Ascension Climb) + mode isolation");
+
+        // 7b. NCharacterSelectScreen hooks
+        var cs = T("MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect.NCharacterSelectScreen");
+        InsertThisCallBeforeAllRets(Meth(cs, "OnSubmenuOpened", 0), Imp("OnCharSelectOpened"));
+        InsertThisCallBeforeAllRets(Meth(cs, "SelectCharacter", 2), Imp("OnCharSelectCharacterSelected"));
+        InsertAtEntry(Meth(cs, "StartNewSingleplayerRun", 2), (il, first) => {
+            il.InsertBefore(first, il.Create(OpCodes.Ldarg_0));
+            il.InsertBefore(first, il.Create(OpCodes.Call, Imp("OnBeforeStartSingleplayerRun")));
+        });
+        Console.WriteLine("  [7b] NCharacterSelectScreen: A0 lock + Diverse & Colorless checkboxes");
+
+        // 7c. RunManager setup & save/continue hooks
+        var rm = T("MegaCrit.Sts2.Core.Runs.RunManager");
+        InsertAtEntry(Meth(rm, "SetUpNewSingleplayer", 3), (il, first) => {
+            il.InsertBefore(first, il.Create(OpCodes.Ldarg_1));
+            il.InsertBefore(first, il.Create(OpCodes.Call, Imp("OnSetUpNewSingleplayer")));
+        });
+        InsertAtEntry(Meth(rm, "SetUpSavedSingleplayer", 2), (il, first) => {
+            il.InsertBefore(first, il.Create(OpCodes.Ldarg_1));
+            il.InsertBefore(first, il.Create(OpCodes.Call, Imp("OnSetUpSavedSingleplayer")));
+        });
+        Console.WriteLine("  [7c] RunManager: Save & Continue persistence hooks");
+
+        // 7d. Hook.ModifyCardRewardCreationOptions & Hook.ModifyMerchantCardPool
+        var hookT = T("MegaCrit.Sts2.Core.Hooks.Hook");
+        {
+            var m = Meth(hookT, "ModifyCardRewardCreationOptions", 3);
+            Begin(m);
+            var ins = m.Body.Instructions;
+            if (ins[^1].OpCode != OpCodes.Ret || ins[^2].OpCode != OpCodes.Ldarg || ((ParameterDefinition)ins[^2].Operand).Index != 2)
+                Fail("Hook.ModifyCardRewardCreationOptions: unexpected tail");
+            var il = m.Body.GetILProcessor();
+            var ret = ins[^1];
+            // Replace trailing `ldarg.2; ret` with `ldarg.0; ldarg.1; ldarg.2; call ModifyCardRewardOptions; ret`
+            // (keep ins[^2] as branch target so `leave` lands cleanly on it!)
+            ins[^2].OpCode = OpCodes.Ldarg_0; ins[^2].Operand = null;
+            il.InsertBefore(ret, il.Create(OpCodes.Ldarg_1));
+            il.InsertBefore(ret, il.Create(OpCodes.Ldarg_2));
+            il.InsertBefore(ret, il.Create(OpCodes.Call, Imp("ModifyCardRewardOptions")));
+            End(m);
+        }
+        {
+            var m = Meth(hookT, "ModifyMerchantCardPool", 3);
+            Begin(m);
+            var ins = m.Body.Instructions;
+            if (ins[^1].OpCode != OpCodes.Ret || ins[^2].OpCode != OpCodes.Ldarg || ((ParameterDefinition)ins[^2].Operand).Index != 2)
+                Fail("Hook.ModifyMerchantCardPool: unexpected tail");
+            var il = m.Body.GetILProcessor();
+            var ret = ins[^1];
+            ins[^2].OpCode = OpCodes.Ldarg_0; ins[^2].Operand = null;
+            il.InsertBefore(ret, il.Create(OpCodes.Ldarg_1));
+            il.InsertBefore(ret, il.Create(OpCodes.Ldarg_2));
+            il.InsertBefore(ret, il.Create(OpCodes.Call, Imp("ModifyMerchantCardPool")));
+            End(m);
+        }
+        Console.WriteLine("  [7d] Hook: Diverse & Colorless card pool hooks (rewards + shop)");
+
+        // 7e. RunManager.<EnterNextAct>d__206::MoveNext -> loop Act 3 -> Act 1 while AscensionLevel < 10
+        var enaSm = rm.NestedTypes.Single(t => t.Name.StartsWith("<EnterNextAct>d__"));
+        var enaMn = Meth(enaSm, "MoveNext", 0);
+        Begin(enaMn);
+        var eins = enaMn.Body.Instructions;
+        Instruction bltInsn = null;
+        for (int idx = 0; idx < eins.Count; idx++)
+        {
+            if (eins[idx].OpCode == OpCodes.Blt &&
+                idx >= 2 && eins[idx - 1].OpCode == OpCodes.Sub &&
+                eins[idx - 2].OpCode == OpCodes.Ldc_I4 && (int)eins[idx - 2].Operand == 1)
+            {
+                bltInsn = eins[idx];
+                break;
+            }
+        }
+        if (bltInsn?.Operand is not Instruction enterActTarget)
+            throw new Exception("PATCH ASSERTION FAILED: RunManager.<EnterNextAct>: could not locate `CurrentActIndex < Acts.Count - 1` blt");
+        {
+            var il = enaMn.Body.GetILProcessor();
+            // Right after `blt enterActTarget` (when CurrentActIndex >= Acts.Count - 1), try advancing Ascension Climb
+            var afterBlt = bltInsn.Next;
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Ldloc_1)); // RunManager <>4__this
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Call, Imp("TryAdvanceAscensionClimb")));
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Brtrue, enterActTarget));
+        }
+        End(enaMn);
+        Console.WriteLine("  [7e] RunManager.EnterNextAct: Act 3 -> Act 1 Ascension Climb loop (A0 -> A10)");
     }
 }

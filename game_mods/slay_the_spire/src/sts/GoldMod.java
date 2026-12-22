@@ -3,6 +3,9 @@ package sts;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.megacrit.cardcrawl.cards.CardGroup;
@@ -10,6 +13,9 @@ import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
+import com.megacrit.cardcrawl.helpers.FontHelper;
+import com.megacrit.cardcrawl.helpers.Hitbox;
+import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.ModHelper;
 import com.megacrit.cardcrawl.helpers.TipTracker;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
@@ -18,6 +24,9 @@ import com.megacrit.cardcrawl.relics.AbstractRelic;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.CampfireUI;
 import com.megacrit.cardcrawl.rooms.RestRoom;
+import com.megacrit.cardcrawl.screens.charSelect.CharacterSelectScreen;
+import com.megacrit.cardcrawl.screens.mainMenu.MainMenuPanelButton;
+import com.megacrit.cardcrawl.screens.mainMenu.MenuPanelScreen;
 import com.megacrit.cardcrawl.shop.ShopScreen;
 import com.megacrit.cardcrawl.ui.campfire.AbstractCampfireOption;
 import com.megacrit.cardcrawl.ui.campfire.SmithOption;
@@ -28,13 +37,14 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class GoldMod {
-    public static final String MOD_VERSION = "1.9";
+    public static final String MOD_VERSION = "1.17";
     private static volatile double multiplier = 5.0;
     private static volatile int startingPotionSlots = 5;
     private static volatile int cardsPerTurn = 6;
@@ -49,6 +59,22 @@ public final class GoldMod {
     private static final Vector2 TMP_MOUSE = new Vector2();
     private static final Vector2 TMP_CURSOR = new Vector2();
     private static Field campfireButtonsField;
+    public static final String CLIMB_MOD_ID = "AscensionClimb";
+    private static volatile MainMenuPanelButton climbPanelButton = null;
+    private static volatile boolean inAscensionClimbSelect = false;
+    private static volatile boolean climbDiverse = true;
+    private static volatile boolean climbColorless = true;
+    private static volatile boolean climbConfirmApplied = false;
+    private static Hitbox diverseHb = null;
+    private static Hitbox colorlessHb = null;
+    private static Field menuScreenField;
+    private static Field btnHeaderField;
+    private static Field btnDescField;
+    private static Field btnPortraitField;
+    private static Field btnPanelImgField;
+    private static Field charAnySelectedField;
+    private static Field charAscUnlockedField;
+    private static Method charUpdateAscToggleMethod;
     private static final Set<CampfireSmithEffect> UPGRADED_SMITH_EFFECTS =
         Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<CampfireSmithEffect, Boolean>()));
 
@@ -203,6 +229,10 @@ public final class GoldMod {
         if (cardsPerTurn > 0) {
             p.masterHandSize = cardsPerTurn;
             p.gameHandSize = cardsPerTurn;
+        }
+
+        if (ModHelper.isModEnabled("Diverse") && p.masterMaxOrbs == 0) {
+            p.masterMaxOrbs = 1;
         }
 
         if (p.potions != null) {
@@ -498,5 +528,302 @@ public final class GoldMod {
             }
         }
         input.setCursorPosition(px, py);
+    }
+
+    // ==================== Ascension Climb Mode (A0 -> A20, no Blights) ====================
+
+    private static void ensureClimbReflection() {
+        if (menuScreenField != null) return;
+        try {
+            menuScreenField = MenuPanelScreen.class.getDeclaredField("screen");
+            menuScreenField.setAccessible(true);
+            btnHeaderField = MainMenuPanelButton.class.getDeclaredField("header");
+            btnHeaderField.setAccessible(true);
+            btnDescField = MainMenuPanelButton.class.getDeclaredField("description");
+            btnDescField.setAccessible(true);
+            btnPortraitField = MainMenuPanelButton.class.getDeclaredField("portraitImg");
+            btnPortraitField.setAccessible(true);
+            btnPanelImgField = MainMenuPanelButton.class.getDeclaredField("panelImg");
+            btnPanelImgField.setAccessible(true);
+            charAnySelectedField = CharacterSelectScreen.class.getDeclaredField("anySelected");
+            charAnySelectedField.setAccessible(true);
+            charAscUnlockedField = CharacterSelectScreen.class.getDeclaredField("isAscensionModeUnlocked");
+            charAscUnlockedField.setAccessible(true);
+            charUpdateAscToggleMethod = CharacterSelectScreen.class.getDeclaredMethod("updateAscensionToggle");
+            charUpdateAscToggleMethod.setAccessible(true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static boolean isAscensionClimbActive() {
+        if (Settings.isDailyRun || Settings.isTrial) return false;
+        return AbstractPlayer.customMods != null && AbstractPlayer.customMods.contains(CLIMB_MOD_ID);
+    }
+
+    public static boolean isEndlessOrClimbLoop() {
+        if (Settings.isEndless) return true;
+        return isAscensionClimbActive() && AbstractDungeon.ascensionLevel < 20;
+    }
+
+    public static void onMenuPanelsInit(MenuPanelScreen screen) {
+        if (!initialized) init();
+        if (screen == null || screen.panels == null) return;
+        ensureClimbReflection();
+        try {
+            Object cur = menuScreenField != null ? menuScreenField.get(screen) : null;
+            if (cur != MenuPanelScreen.PanelScreen.PLAY) return;
+            if (screen.panels.size() != 3) return;
+
+            float cx = Settings.WIDTH / 2.0f;
+            float s = Settings.scale;
+            float panelY = screen.panels.get(0).hb.cY;
+            float[] xs = new float[] {
+                cx - 660.0f * s,
+                cx - 220.0f * s,
+                cx + 220.0f * s,
+                cx + 660.0f * s
+            };
+            for (int i = 0; i < 3; i++) {
+                screen.panels.get(i).hb.move(xs[i], panelY);
+            }
+            // Unlock Daily Climb and Custom Mode panels from the start
+            if (screen.panels.get(1).pColor == MainMenuPanelButton.PanelColor.GRAY) {
+                screen.panels.set(1, new MainMenuPanelButton(
+                    MainMenuPanelButton.PanelClickResult.PLAY_DAILY,
+                    MainMenuPanelButton.PanelColor.BEIGE,
+                    xs[1], panelY
+                ));
+            }
+            if (screen.panels.get(2).pColor == MainMenuPanelButton.PanelColor.GRAY) {
+                screen.panels.set(2, new MainMenuPanelButton(
+                    MainMenuPanelButton.PanelClickResult.PLAY_CUSTOM,
+                    MainMenuPanelButton.PanelColor.RED,
+                    xs[2], panelY
+                ));
+            }
+            MainMenuPanelButton btn = new MainMenuPanelButton(
+                MainMenuPanelButton.PanelClickResult.PLAY_NORMAL,
+                MainMenuPanelButton.PanelColor.RED,
+                xs[3],
+                panelY
+            );
+            if (btnHeaderField != null) btnHeaderField.set(btn, "Ascension Climb");
+            if (btnDescField != null) {
+                btnDescField.set(btn, "Ascension 0 to 20, nonstop.");
+            }
+            if (btnPortraitField != null && ImageMaster.P_LOOP != null) {
+                btnPortraitField.set(btn, ImageMaster.P_LOOP);
+            }
+            if (btnPanelImgField != null && ImageMaster.MENU_PANEL_BG_RED != null) {
+                btnPanelImgField.set(btn, ImageMaster.MENU_PANEL_BG_RED);
+            }
+            climbPanelButton = btn;
+            screen.panels.add(btn);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void onMenuPanelButtonClick(MainMenuPanelButton btn) {
+        if (!initialized) init();
+        climbConfirmApplied = false;
+        if (btn != null && btn == climbPanelButton) {
+            inAscensionClimbSelect = true;
+            climbDiverse = true;
+            climbColorless = true;
+        } else {
+            inAscensionClimbSelect = false;
+            if (AbstractPlayer.customMods != null) {
+                AbstractPlayer.customMods.remove(CLIMB_MOD_ID);
+            }
+        }
+    }
+
+    private static void ensureClimbHitboxes() {
+        float s = Settings.scale;
+        float w = 340.0f * s;
+        float h = 48.0f * s;
+        float cx = Settings.WIDTH / 2.0f;
+        float cy = 70.0f * s;
+        if (diverseHb == null) {
+            diverseHb = new Hitbox(w, h);
+        } else {
+            diverseHb.resize(w, h);
+        }
+        if (colorlessHb == null) {
+            colorlessHb = new Hitbox(w, h);
+        } else {
+            colorlessHb.resize(w, h);
+        }
+        diverseHb.move(cx - 200.0f * s, cy);
+        colorlessHb.move(cx + 200.0f * s, cy);
+    }
+
+    private static boolean isAnyCharSelected(CharacterSelectScreen screen) {
+        ensureClimbReflection();
+        try {
+            return charAnySelectedField != null && charAnySelectedField.getBoolean(screen);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static void updateAscensionOrClimb(CharacterSelectScreen screen) {
+        if (screen == null) return;
+        ensureClimbReflection();
+        if (!inAscensionClimbSelect) {
+            try {
+                if (charUpdateAscToggleMethod != null) {
+                    charUpdateAscToggleMethod.invoke(screen);
+                }
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        try {
+            if (charAscUnlockedField != null) {
+                charAscUnlockedField.setBoolean(screen, false);
+            }
+        } catch (Throwable ignored) {
+        }
+        screen.isAscensionMode = false;
+        screen.ascensionLevel = 0;
+
+        if (!isAnyCharSelected(screen)) return;
+        ensureClimbHitboxes();
+
+        diverseHb.update();
+        if (diverseHb.hovered && InputHelper.justClickedLeft) {
+            CardCrawlGame.sound.play("UI_CLICK_1");
+            diverseHb.clickStarted = true;
+        }
+        if (diverseHb.clicked) {
+            diverseHb.clicked = false;
+            climbDiverse = !climbDiverse;
+        }
+
+        colorlessHb.update();
+        if (colorlessHb.hovered && InputHelper.justClickedLeft) {
+            CardCrawlGame.sound.play("UI_CLICK_1");
+            colorlessHb.clickStarted = true;
+        }
+        if (colorlessHb.clicked) {
+            colorlessHb.clicked = false;
+            climbColorless = !climbColorless;
+        }
+    }
+
+    private static void renderClimbCheckbox(SpriteBatch sb, Hitbox hb, String label, boolean checked) {
+        float s = Settings.scale;
+        float boxX = hb.x + 24.0f * s;
+        float boxY = hb.cY;
+        sb.setColor(Color.WHITE);
+        sb.draw(
+            ImageMaster.OPTION_TOGGLE,
+            boxX - 16.0f, boxY - 16.0f,
+            16.0f, 16.0f, 32.0f, 32.0f,
+            s, s, 0.0f, 0, 0, 32, 32, false, false
+        );
+        if (checked) {
+            sb.draw(
+                ImageMaster.OPTION_TOGGLE_ON,
+                boxX - 16.0f, boxY - 16.0f,
+                16.0f, 16.0f, 32.0f, 32.0f,
+                s, s, 0.0f, 0, 0, 32, 32, false, false
+            );
+        }
+        Color textCol = hb.hovered ? Settings.GOLD_COLOR : Settings.CREAM_COLOR;
+        FontHelper.renderFontLeft(sb, FontHelper.cardTitleFont, label, boxX + 24.0f * s, boxY, textCol);
+        hb.render(sb);
+    }
+
+    public static void onCharSelectRender(CharacterSelectScreen screen, SpriteBatch sb) {
+        if (!inAscensionClimbSelect || screen == null || sb == null) return;
+        float s = Settings.scale;
+        float cx = Settings.WIDTH / 2.0f;
+        if (!isAnyCharSelected(screen)) {
+            FontHelper.renderFontCentered(
+                sb, FontHelper.cardTitleFont,
+                "Ascension Climb (A0 -> A20)",
+                cx, Settings.HEIGHT - 70.0f * s, Settings.GOLD_COLOR
+            );
+            return;
+        }
+        ensureClimbHitboxes();
+        FontHelper.renderFontCentered(
+            sb, FontHelper.cardTitleFont,
+            "Ascension Climb (A0 -> A20)",
+            cx, 118.0f * s, Settings.GOLD_COLOR
+        );
+        renderClimbCheckbox(sb, diverseHb, "Diverse (All Cards)", climbDiverse);
+        renderClimbCheckbox(sb, colorlessHb, "Colorless Cards", climbColorless);
+    }
+
+    public static void onCharSelectAfterUpdateButtons(CharacterSelectScreen screen) {
+        if (CardCrawlGame.mainMenuScreen == null || !CardCrawlGame.mainMenuScreen.isFadingOut) {
+            climbConfirmApplied = false;
+            return;
+        }
+        if (climbConfirmApplied) return;
+        climbConfirmApplied = true;
+
+        if (inAscensionClimbSelect) {
+            AbstractDungeon.isAscensionMode = false;
+            AbstractDungeon.ascensionLevel = 0;
+            Settings.isEndless = false;
+
+            ArrayList<String> custom = new ArrayList<String>();
+            ArrayList<String> mods = new ArrayList<String>();
+            custom.add(CLIMB_MOD_ID);
+            if (climbDiverse) {
+                custom.add("Diverse");
+                mods.add("Diverse");
+            }
+            if (climbColorless) {
+                custom.add("Colorless Cards");
+                mods.add("Colorless Cards");
+            }
+            AbstractPlayer.customMods = custom;
+            ModHelper.setMods(mods);
+            ModHelper.clearNulls();
+            logLine("[StS Mod v" + MOD_VERSION + "] Started Ascension Climb (A0 -> A20, diverse=" + climbDiverse + ", colorless=" + climbColorless + ")");
+        } else if (AbstractPlayer.customMods != null) {
+            AbstractPlayer.customMods.remove(CLIMB_MOD_ID);
+        }
+    }
+
+    public static void onGetDungeon(String key, AbstractPlayer p) {
+        if (!"Exordium".equals(key)) return;
+        if (!isAscensionClimbActive()) return;
+        if (AbstractDungeon.floorNum > 0 && AbstractDungeon.ascensionLevel < 20) {
+            AbstractDungeon.ascensionLevel += 1;
+            AbstractDungeon.isAscensionMode = true;
+            if (AbstractDungeon.topPanel != null) {
+                AbstractDungeon.topPanel.setupAscensionMode();
+            }
+            logLine("[StS Mod v" + MOD_VERSION + "] Ascension Climb: advancing to Ascension " + AbstractDungeon.ascensionLevel);
+        }
+    }
+
+    public static void onLoadPlayerSave() {
+        if (!isAscensionClimbActive()) return;
+        ArrayList<String> mods = new ArrayList<String>();
+        if (AbstractPlayer.customMods.contains("Diverse")) {
+            mods.add("Diverse");
+        }
+        if (AbstractPlayer.customMods.contains("Colorless Cards")) {
+            mods.add("Colorless Cards");
+        }
+        if (!mods.isEmpty()) {
+            ModHelper.setMods(mods);
+            ModHelper.clearNulls();
+        }
+        logLine("[StS Mod v" + MOD_VERSION + "] Resumed Ascension Climb at Ascension " + AbstractDungeon.ascensionLevel + " (mods=" + mods + ")");
+    }
+
+    private static void logLine(String msg) {
+        try (PrintWriter pw = new PrintWriter(new FileWriter("sts_cheat.log", true))) {
+            pw.println(msg);
+        } catch (Throwable ignored) {
+        }
     }
 }

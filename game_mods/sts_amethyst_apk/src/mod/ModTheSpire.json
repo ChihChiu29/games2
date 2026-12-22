@@ -1,0 +1,10 @@
+{
+  "modid": "ascensionclimbqol",
+  "name": "Ascension Climb & QoL",
+  "author_list": ["games2"],
+  "description": "Ascension Climb (A0 to A20, nonstop) with Diverse & Colorless toggles, all 4 characters & Play modes unlocked, 5x Gold, 5 starting potion slots, 6 cards/turn, unlimited flat 75g shop removal, 3x Rest/Smith per campfire, and FTUE tutorials disabled.",
+  "version": "1.0.0",
+  "sts_version": "12-18-2022",
+  "mts_version": "3.6.0",
+  "dependencies": []
+}

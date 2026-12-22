@@ -1,0 +1,7 @@
+*.apk
+*.APK
+*.jar
+*.idsig
+*.zip
+build/
+release/

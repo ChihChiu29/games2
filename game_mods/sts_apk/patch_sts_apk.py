@@ -107,9 +107,92 @@ CAVE_SHOP_INIT_POT_VA = 0x03AE4630
 CAVE_SHOP_INIT_TAIL_VA = 0x03AE4670
 CAVE_SLEEP_CUT_VA = 0x03AE46A0
 
-# 16-byte .bss state inside LOAD 04 RW segment (formally covered by +0xA0 p_memsz/.bss extension):
+# 16-byte .bss state inside LOAD 04 RW segment (formally covered by +0x100 p_memsz/.bss extension):
 # [+0]=uses_left, [+4]=uses_done, [+8]=pending_reopen, [+12]=last_deck_size
 CAMPFIRE_STATE_VA = 0x03F5F400
+
+# Ascension Climb mode cave inside 100% unreferenced `stb_vorbis_decode_frame_pushdata`
+# (VA 0x03AD0F20..0x03AD17EC, 2,252 bytes: verified 0 branch xrefs, 0 relocs, 0 live pointers!)
+CLIMB_CAVE_BASE_VA = 0x03AD0F20
+CLIMB_CAVE_END_VA = 0x03AD17EC
+CLIMB_CAVE_ORIG = bytes.fromhex("ff4301d1fe0b00f9")  # sub sp, sp, #0x50; str x30, [sp, #0x10]
+CLIMB_STATE_VA = 0x03F5F420  # +0:inSelect, +4:diverse, +8:colorless, +12:divHov, +16:colHov, +24..+56: 5 cached String*
+
+# Ascension Climb & Unlock hooks (Android libSpire_ANDROID.so)
+UNLOCK_CHAR_HOOK_VA = 0x02BBA990         # UnlockTracker::isCharacterLocked (post-$Cctor)
+UNLOCK_CHAR_ORIG = bytes.fromhex("130400b4")  # cbz x19, #0x2bbaa10
+MENU_DAILY_UNLOCK_VA = 0x02AA0F5C        # MenuPanelScreen::initializePanels Daily lock check
+MENU_DAILY_UNLOCK_ORIG = bytes.fromhex("e0090036")  # tbz w0, #0, #0x2aa1098
+MENU_CUSTOM_UNLOCK_VA = 0x02AA110C       # MenuPanelScreen::initializePanels Custom lock check
+MENU_CUSTOM_UNLOCK_ORIG = bytes.fromhex("8b090054")  # b.lt #0x2aa123c
+MENU_PLAY_FINISH_VA = 0x02AA113C         # MenuPanelScreen::initializePanels PLAY branch (exclusively PLAY)
+MENU_PLAY_FINISH_ORIG = bytes.fromhex("a10240bd")  # ldr s1, [x21]
+PANEL_BTN_CLICK_VA = 0x02A93AD4          # MainMenuPanelButton::buttonEffect (post-$Cctor)
+PANEL_BTN_CLICK_ORIG = bytes.fromhex("681a40b9")  # ldr w8, [x19, #0x18]
+CHAR_UPD_ASC1_VA = 0x02A3BADC            # CharacterSelectScreen::update call #1 to updateAscensionToggle@plt
+CHAR_UPD_ASC1_ORIG = bytes.fromhex("3d884894")  # bl #0x3c5dbd0
+CHAR_UPD_ASC2_VA = 0x02A3BB5C            # CharacterSelectScreen::update call #2 to updateAscensionToggle@plt
+CHAR_UPD_ASC2_ORIG = bytes.fromhex("1d884894")  # bl #0x3c5dbd0
+CHAR_RENDER_TAIL_VA = 0x02A3D628         # CharacterSelectScreen::render epilogue (x20=screen, x19=sb)
+CHAR_RENDER_TAIL_ORIG = bytes.fromhex("f44f45a9")  # ldp x20, x19, [sp, #0x50]
+CHAR_CONFIRM_VA = 0x02A3CC8C             # CharacterSelectScreen::updateButtons confirm merge
+CHAR_CONFIRM_ORIG = bytes.fromhex("680e40f9")  # ldr x8, [x19, #0x18]
+PROCEED_ENDLESS_VA = 0x02B790A8          # ProceedButton::update Settings::isEndless load
+PROCEED_ENDLESS_ORIG = bytes.fromhex("08014039")  # ldrb w8, [x8]
+TREASURE_ENDLESS_VA = 0x02A134D0         # TreasureRoomBoss::getNextDungeonName Settings::isEndless load
+TREASURE_ENDLESS_ORIG = bytes.fromhex("08014039")  # ldrb w8, [x8]
+GET_DUNGEON_EXORDIUM_VA = 0x0276552C     # CardCrawlGame::getDungeon Exordium tail-call
+GET_DUNGEON_EXORDIUM_ORIG = bytes.fromhex("31c25314")  # b #0x3c55df0 (Exordium::$Ctor@plt)
+LOAD_SAVE_TAIL_VA = 0x027621D4           # CardCrawlGame::loadPlayerSave epilogue
+LOAD_SAVE_TAIL_ORIG = bytes.fromhex("fa6748a9")  # ldp x26, x25, [sp, #0x80]
+
+# Resolved Android direct VAs for Ascension Climb
+AND_ALLOC_CONST_STR = 0x0227A594         # BRUTE_AllocConstString(const char16_t*, int)
+AND_PANEL_BTN_CTOR = 0x02A92318          # MainMenuPanelButton::$Ctor
+AND_LIST_BTN_ADD = 0x02AA1618            # List<MainMenuPanelButton>::Add
+AND_LIST_BTN_GET = 0x0333501C            # List<MainMenuPanelButton>::get_Item
+AND_HITBOX_MOVE = 0x02855298             # Hitbox::move(Hitbox*, float, float)
+AND_LIST_STR_CTOR = 0x02270B90           # List<String>::$Ctor
+AND_LIST_STR_ADD = 0x02270F68            # List<String>::Add
+AND_LIST_STR_CONTAINS = 0x03280728       # List<String>::Contains
+AND_LIST_STR_REMOVE = 0x03280780         # List<String>::Remove
+AND_MOD_SET_MODS = 0x02870060            # ModHelper::set_Mods
+AND_MOD_CLEAR_NULLS = 0x02871B34         # ModHelper::clearNulls
+AND_CHAR_UPD_ASC_TOGGLE = 0x02A3C1DC     # CharacterSelectScreen::updateAscensionToggle
+AND_SOUND_PLAY = 0x026774C4              # SoundMaster::play(SoundMaster*, String*)
+AND_SB_SET_COLOR = 0x0257DF20            # SpriteBatch::setColor(sb, r, g, b, a)
+AND_SB_DRAW_4F = 0x0257F03C              # SpriteBatch::draw(sb, tex, x, y, w, h)
+AND_FONT_CENTERED = 0x0284AE60           # FontHelper::renderFontCentered(..., Color*)
+AND_FONT_LEFT = 0x0284B0F0               # FontHelper::renderFontLeft(..., Color*)
+AND_TOP_PANEL_SETUP_ASC = 0x02BA5848     # TopPanel::setupAscensionMode
+AND_EXORDIUM_CTOR_PLT = 0x03C55DF0       # Exordium::$Ctor@plt
+
+# Resolved Android static .bss VAs
+AND_CUSTOM_MODS_VA = 0x03E87C70          # AbstractPlayer::customMods
+AND_FLOOR_NUM_VA = 0x03E88F28            # AbstractDungeon::floorNum
+AND_TOP_PANEL_VA = 0x03E89128            # AbstractDungeon::topPanel
+AND_IS_ASC_MODE_VA = 0x03E89234          # AbstractDungeon::isAscensionMode
+AND_ASC_LEVEL_VA = 0x03E89238            # AbstractDungeon::ascensionLevel
+AND_IS_DAILY_VA = 0x03E88390             # Settings::isDailyRun
+AND_IS_ENDLESS_VA = 0x03E883AC           # Settings::isEndless
+AND_IS_TRIAL_VA = 0x03E883AD             # Settings::isTrial
+AND_WIDTH_VA = 0x03E883E0                # Settings::WIDTH (int)
+AND_HEIGHT_VA = 0x03E883E4               # Settings::HEIGHT (int)
+AND_SCALE_VA = 0x03E88404                # Settings::scale (float)
+AND_GOLD_COLOR_VA = 0x03E88530           # Settings::GOLD_COLOR (Color*)
+AND_CREAM_COLOR_VA = 0x03E88508          # Settings::CREAM_COLOR (Color*)
+AND_SOUND_VA = 0x03E88038                # CardCrawlGame::sound (SoundMaster*)
+AND_P_LOOP_VA = 0x03E8BF20               # ImageMaster::P_LOOP (Texture*)
+AND_PANEL_BG_RED_VA = 0x03E8BF80         # ImageMaster::MENU_PANEL_BG_RED (Texture*)
+AND_OPT_TOGGLE_VA = 0x03E8C0C0           # ImageMaster::OPTION_TOGGLE (Texture*)
+AND_OPT_TOGGLE_ON_VA = 0x03E8C0C8        # ImageMaster::OPTION_TOGGLE_ON (Texture*)
+AND_FONT_TITLE_VA = 0x03E8B188           # FontHelper::cardTitleFont (BitmapFont*)
+AND_INPUT_MX_VA = 0x03E8CBC0             # InputHelper::mX (int)
+AND_INPUT_MY_VA = 0x03E8CBC4             # InputHelper::mY (int)
+AND_INPUT_CLICK_VA = 0x03E8CBCC          # InputHelper::justClickedLeft (bool)
+AND_STR_DIVERSE_VA = 0x03E77C40          # __String_EF6368F3_Diverse
+AND_STR_COLORLESS_VA = 0x03E76BA0        # __String_22C41372_Colorless_Cards
+AND_STR_UI_CLICK_VA = 0x03E817B0         # __String_3ABA7F10_UI_CLICK_1
 
 # Resolved direct VAs, PLTs & GOTs in libSpire_ANDROID.so
 PLAYER_STATIC_VA = 0x03E88F30               # AbstractDungeon::player
@@ -280,6 +363,664 @@ def encode_b_cond(pc_va: int, target_va: int, cond: int) -> bytes:
     diff = (target_va - pc_va) >> 2
     assert ((target_va - pc_va) & 3) == 0 and -(1 << 18) <= diff < (1 << 18)
     return struct.pack("<I", 0x54000000 | ((diff & 0x7FFFF) << 5) | cond)
+
+
+def encode_add_x_imm(rd: int, rn: int, imm12: int) -> bytes:
+    assert 0 <= imm12 <= 0xFFF
+    return struct.pack("<I", 0x91000000 | (imm12 << 10) | (rn << 5) | rd)
+
+
+def encode_str_x_uoff(rt: int, rn: int, uoff: int) -> bytes:
+    assert (uoff & 7) == 0 and 0 <= uoff <= 0x7FF8
+    return struct.pack("<I", 0xF9000000 | ((uoff >> 3) << 10) | (rn << 5) | rt)
+
+
+def encode_ldr_s_uoff(rt: int, rn: int, uoff: int) -> bytes:
+    assert (uoff & 3) == 0 and 0 <= uoff <= 0x3FFC
+    return struct.pack("<I", 0xBD400000 | ((uoff >> 2) << 10) | (rn << 5) | rt)
+
+
+def encode_fmov_s_hi16(sd: int, wtmp: int, val: float) -> list:
+    fbits = struct.unpack("<I", struct.pack("<f", val))[0]
+    assert (fbits & 0xFFFF) == 0, f"float {val} ({fbits:#x}) has non-zero low 16 bits"
+    return [
+        struct.pack("<I", 0x52A00000 | ((fbits >> 16) << 5) | wtmp),  # movz wtmp, #hi16, lsl #16
+        struct.pack("<I", 0x1E270000 | (wtmp << 5) | sd),             # fmov sd, wtmp
+    ]
+
+
+def encode_scvtf_s_w(sd: int, wn: int) -> bytes:
+    return struct.pack("<I", 0x1E220000 | (wn << 5) | sd)
+
+
+def encode_fmul_s(sd: int, sn: int, sm: int) -> bytes:
+    return struct.pack("<I", 0x1E200800 | (sm << 16) | (sn << 5) | sd)
+
+
+def encode_fadd_s(sd: int, sn: int, sm: int) -> bytes:
+    return struct.pack("<I", 0x1E202800 | (sm << 16) | (sn << 5) | sd)
+
+
+def encode_fsub_s(sd: int, sn: int, sm: int) -> bytes:
+    return struct.pack("<I", 0x1E203800 | (sm << 16) | (sn << 5) | sd)
+
+
+def encode_fcmp_s(sn: int, sm: int) -> bytes:
+    return struct.pack("<I", 0x1E202000 | (sm << 16) | (sn << 5))
+
+
+def encode_fmov_s_s(sd: int, sn: int) -> bytes:
+    return struct.pack("<I", 0x1E204000 | (sn << 5) | sd)
+
+
+def encode_eor_w_imm1(rd: int, rn: int) -> bytes:
+    return struct.pack("<I", 0x52000000 | (rn << 5) | rd)  # eor wd, wn, #1
+
+
+def load_static_addr(reg: int, target_va: int) -> list:
+    return [
+        lambda pc, _, r=reg, t=target_va: encode_adrp(pc, t, r),
+        encode_add_x_imm(reg, reg, target_va & 0xFFF),
+    ]
+
+
+def load_static_x(reg: int, target_va: int) -> list:
+    return [
+        lambda pc, _, r=reg, t=target_va: encode_adrp(pc, t, r),
+        encode_ldr_x_uoff(reg, reg, target_va & 0xFFF),
+    ]
+
+
+def load_static_w(reg: int, target_va: int) -> list:
+    return [
+        lambda pc, _, r=reg, t=target_va: encode_adrp(pc, t, r),
+        encode_ldr_w_uoff(reg, reg, target_va & 0xFFF),
+    ]
+
+
+def load_static_b(reg: int, target_va: int) -> list:
+    return [
+        lambda pc, _, r=reg, t=target_va: encode_adrp(pc, t, r),
+        encode_ldrb_uoff(reg, reg, target_va & 0xFFF),
+    ]
+
+
+def load_static_s(sreg: int, xtmp: int, target_va: int) -> list:
+    return [
+        lambda pc, _, r=xtmp, t=target_va: encode_adrp(pc, t, r),
+        encode_ldr_s_uoff(sreg, xtmp, target_va & 0xFFF),
+    ]
+
+
+def build_climb_cave() -> tuple[dict[str, int], bytes, int, bytes]:
+    """Assemble all Ascension Climb helpers into CLIMB_CAVE_BASE_VA..CLIMB_CAVE_END_VA,
+    and UTF-16LE string literals into jsmn_parse trailing free space (0x03AE4700..0x03AE47FC)."""
+    strs = [
+        ("id", "AscensionClimb"),
+        ("hdr", "Ascension Climb"),
+        ("desc", "Ascension 0 to 20, nonstop."),
+        ("banner", "Ascension Climb (A0 -> A20)"),
+        ("div", "Diverse (All Cards)"),
+    ]
+    # Pack UTF-16LE literals in jsmn_parse tail (0x03AE4700..0x03AE47FC, 252 bytes free after CAVE_SLEEP_CUT_VA)
+    str_blob = bytearray()
+    str_vas: dict[str, tuple[int, int]] = {}
+    str_base_va = 0x03AE4700
+    for key, text in strs:
+        va = str_base_va + len(str_blob)
+        enc = (text + "\x00").encode("utf-16le")
+        str_blob += enc
+        while len(str_blob) & 3:
+            str_blob += b"\x00"
+        str_vas[key] = (va, len(text))
+    assert str_base_va + len(str_blob) <= CAVE_BASE_VA + CAVE_TOTAL_MAX, f"String blob overflow: {str_base_va + len(str_blob):#x}"
+
+    cs = CLIMB_STATE_VA
+    st_sel = cs + 0x00
+    st_div = cs + 0x04
+    st_col = cs + 0x08
+    st_dhv = cs + 0x0C
+    st_chv = cs + 0x10
+    st_s_id = cs + 0x18
+    st_s_hdr = cs + 0x20
+    st_s_desc = cs + 0x28
+    st_s_ban = cs + 0x30
+    st_s_div = cs + 0x38
+
+    def alloc_str_to_bss(key: str, bss_va: int) -> list:
+        va, ln = str_vas[key]
+        return [
+            *load_static_addr(0, va),
+            encode_movz_w(1, ln),
+            lambda pc, _: encode_b(pc, AND_ALLOC_CONST_STR, link=True),
+            lambda pc, _, b=bss_va: encode_adrp(pc, b, 9),
+            encode_str_x_uoff(0, 9, bss_va & 0xFFF),
+        ]
+
+    # Build all helpers sequentially in one assembly unit so internal BL/B labels resolve automatically!
+    items: list = []
+
+    # 1) helper_ensure_climb_strings: lazily creates 5 immortal BRUTE const strings
+    items += [
+        "H_ensure_strings:",
+        *load_static_x(8, st_s_id),
+        lambda pc, L: encode_cbz(pc, L["L_es_done"], 8, True, True),
+        "fd7bbfa9",  # stp x29, x30, [sp, #-0x10]!
+        *alloc_str_to_bss("id", st_s_id),
+        *alloc_str_to_bss("hdr", st_s_hdr),
+        *alloc_str_to_bss("desc", st_s_desc),
+        *alloc_str_to_bss("banner", st_s_ban),
+        *alloc_str_to_bss("div", st_s_div),
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "L_es_done:",
+        "c0035fd6",  # ret
+    ]
+
+    # 2) helper_is_climb_active -> w0 = 1 if !isDailyRun && !isTrial && customMods.Contains("AscensionClimb")
+    items += [
+        "H_is_climb_active:",
+        "fd7bbfa9",  # stp x29, x30, [sp, #-0x10]!
+        *load_static_b(8, AND_IS_DAILY_VA),
+        lambda pc, L: encode_cbz(pc, L["L_ica_0"], 8, False, True),
+        *load_static_b(8, AND_IS_TRIAL_VA),
+        lambda pc, L: encode_cbz(pc, L["L_ica_0"], 8, False, True),
+        *load_static_x(0, AND_CUSTOM_MODS_VA),
+        lambda pc, L: encode_cbz(pc, L["L_ica_0"], 0, True, False),
+        *load_static_x(1, st_s_id),
+        lambda pc, L: encode_cbz(pc, L["L_ica_0"], 1, True, False),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_CONTAINS, link=True),
+        "00000012",  # and w0, w0, #1
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "c0035fd6",  # ret
+        "L_ica_0:",
+        "e0031f2a",  # mov w0, wzr
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "c0035fd6",  # ret
+    ]
+
+    # 3) helper_is_endless_or_climb_w8: replaces `ldrb w8, [x8]` (Settings::isEndless) -> returns w8 (0/1), preserves x0..x7, x9..x15!
+    items += [
+        "H_endless_or_climb_w8:",
+        "08014039",  # ldrb w8, [x8]
+        lambda pc, L: encode_cbz(pc, L["L_eoc_ret"], 8, False, True),
+        "fd7bbca9",  # stp x29, x30, [sp, #-0x40]!
+        "e00701a9",  # stp x0, x1, [sp, #0x10]
+        "e20f02a9",  # stp x2, x3, [sp, #0x20]
+        "e92b03a9",  # stp x9, x10, [sp, #0x30]
+        lambda pc, L: encode_b(pc, L["H_is_climb_active"], link=True),
+        "e803002a",  # mov w8, w0
+        lambda pc, L: encode_cbz(pc, L["L_eoc_pop"], 8, False, False),
+        *load_static_w(9, AND_ASC_LEVEL_VA),
+        encode_cmp_w_imm(9, 20),
+        "e8a79f1a",  # cset w8, lt  (1 if asc < 20 else 0)
+        "L_eoc_pop:",
+        "e92b43a9",  # ldp x9, x10, [sp, #0x30]
+        "e20f42a9",  # ldp x2, x3, [sp, #0x20]
+        "e00741a9",  # ldp x0, x1, [sp, #0x10]
+        "fd7bc4a8",  # ldp x29, x30, [sp], #0x40
+        "L_eoc_ret:",
+        "c0035fd6",  # ret
+    ]
+
+    # 4) helper_play_panels_finish: hooked at 0x02AA113C (exclusively in PLAY branch; x19=panels, x21=&PANEL_Y, x22=&scale, x23=&WIDTH)
+    # Note: s8 is saved in initializePanels prologue; we also save d9..d11 on stack if needed.
+    items += [
+        "H_play_panels_finish:",
+        "ea27be6d",  # stp d10, d9, [sp, #-0x20]!
+        "eb0b00fd",  # str d11, [sp, #0x10]
+        # d9 = W * 0.5f, d10 = scale, d11 = PANEL_Y
+        "e80240b9",  # ldr w8, [x23]
+        encode_scvtf_s_w(9, 8),
+        *encode_fmov_s_hi16(0, 8, 0.5),
+        encode_fmul_s(9, 9, 0),
+        "ca0240bd",  # ldr s10, [x22]
+        "ab0240bd",  # ldr s11, [x21]
+        # Create Panel 2 (Custom: result=2, pColor=0/RED) at cx + 220*s
+        *encode_fmov_s_hi16(0, 8, 220.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fadd_s(0, 9, 0),
+        encode_fmov_s_s(1, 11),
+        "e0031faa",  # mov x0, xzr
+        encode_movz_w(1, 2),
+        "e2031f2a",  # mov w2, wzr
+        lambda pc, _: encode_b(pc, AND_PANEL_BTN_CTOR, link=True),
+        "e10300aa",  # mov x1, x0
+        "e00313aa",  # mov x0, x19
+        lambda pc, _: encode_b(pc, AND_LIST_BTN_ADD, link=True),
+        # Move Panel 0 -> cx - 660*s
+        "e00313aa",  # mov x0, x19
+        "e1031f2a",  # mov w1, wzr
+        lambda pc, _: encode_b(pc, AND_LIST_BTN_GET, link=True),
+        encode_ldr_x_uoff(0, 0, 0x10),  # btn0->hb
+        *encode_fmov_s_hi16(1, 8, 660.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fsub_s(0, 9, 1),
+        encode_fmov_s_s(1, 11),
+        lambda pc, _: encode_b(pc, AND_HITBOX_MOVE, link=True),
+        # Move Panel 1 -> cx - 220*s
+        "e00313aa",  # mov x0, x19
+        encode_movz_w(1, 1),
+        lambda pc, _: encode_b(pc, AND_LIST_BTN_GET, link=True),
+        encode_ldr_x_uoff(0, 0, 0x10),  # btn1->hb
+        *encode_fmov_s_hi16(1, 8, 220.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fsub_s(0, 9, 1),
+        encode_fmov_s_s(1, 11),
+        lambda pc, _: encode_b(pc, AND_HITBOX_MOVE, link=True),
+        # Ensure strings & create Panel 3 (Ascension Climb: result=0/PLAY_NORMAL, pColor=0/RED) at cx + 660*s
+        lambda pc, L: encode_b(pc, L["H_ensure_strings"], link=True),
+        *encode_fmov_s_hi16(0, 8, 660.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fadd_s(0, 9, 0),
+        encode_fmov_s_s(1, 11),
+        "e0031faa",  # mov x0, xzr
+        "e1031f2a",  # mov w1, wzr (PLAY_NORMAL)
+        "e2031f2a",  # mov w2, wzr (RED)
+        lambda pc, _: encode_b(pc, AND_PANEL_BTN_CTOR, link=True),
+        "f40300aa",  # mov x20, x0 (save panel3)
+        *load_static_x(8, st_s_hdr),
+        encode_str_x_uoff(8, 20, 0x50),  # header = "Ascension Climb"
+        *load_static_x(8, st_s_desc),
+        encode_str_x_uoff(8, 20, 0x58),  # description = "Ascension 0 to 20, nonstop."
+        *load_static_x(8, AND_P_LOOP_VA),
+        encode_str_x_uoff(8, 20, 0x40),  # portraitImg = P_LOOP
+        *load_static_x(8, AND_PANEL_BG_RED_VA),
+        encode_str_x_uoff(8, 20, 0x48),  # panelImg = MENU_PANEL_BG_RED
+        "e00313aa",  # mov x0, x19
+        "e10314aa",  # mov x1, x20
+        lambda pc, _: encode_b(pc, AND_LIST_BTN_ADD, link=True),
+        # Pop our d9..d11 + execute initializePanels epilogue
+        "eb0b40fd",  # ldr d11, [sp, #0x10]
+        "ea27c26c",  # ldp d10, d9, [sp], #0x20
+        "f44f43a9",  # ldp x20, x19, [sp, #0x30]
+        "f65742a9",  # ldp x22, x21, [sp, #0x20]
+        "fe5f41a9",  # ldp x30, x23, [sp, #0x10]
+        "e80744fc",  # ldr d8, [sp], #0x40
+        "c0035fd6",  # ret
+    ]
+
+    # 5) helper_panel_btn_click: hooked at 0x02A93AD4 (x19 = MainMenuPanelButton* this)
+    items += [
+        "H_panel_btn_click:",
+        "fd7bbfa9",  # stp x29, x30, [sp, #-0x10]!
+        lambda pc, L: encode_b(pc, L["H_ensure_strings"], link=True),
+        encode_ldr_x_uoff(8, 19, 0x50),  # btn->header
+        *load_static_x(9, st_s_hdr),
+        "1f0109eb",  # cmp x8, x9
+        lambda pc, L: encode_b_cond(pc, L["L_pbc_other"], 0x1),  # b.ne
+        # Clicked Ascension Climb panel
+        lambda pc, _: encode_adrp(pc, st_sel, 9),
+        encode_movz_w(10, 1),
+        encode_str_w_uoff(10, 9, st_sel & 0xFFF),
+        encode_str_w_uoff(10, 9, st_div & 0xFFF),
+        encode_str_w_uoff(10, 9, st_col & 0xFFF),
+        lambda pc, L: encode_b(pc, L["L_pbc_done"], link=False),
+        "L_pbc_other:",
+        lambda pc, _: encode_adrp(pc, st_sel, 9),
+        encode_str_w_uoff(31, 9, st_sel & 0xFFF),
+        *load_static_x(0, AND_CUSTOM_MODS_VA),
+        lambda pc, L: encode_cbz(pc, L["L_pbc_done"], 0, True, False),
+        *load_static_x(1, st_s_id),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_REMOVE, link=True),
+        "L_pbc_done:",
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "681a40b9",  # ldr w8, [x19, #0x18] (displaced insn)
+        "c0035fd6",  # ret
+    ]
+
+    # 6) helper_update_asc_or_climb: replaces bl updateAscensionToggle@plt (x0 = CharacterSelectScreen*)
+    items += [
+        "H_update_asc_or_climb:",
+        *load_static_w(8, st_sel),
+        lambda pc, L: encode_cbz(pc, L["L_uac_climb"], 8, False, True),
+        lambda pc, _: encode_b(pc, AND_CHAR_UPD_ASC_TOGGLE, link=False),
+        "L_uac_climb:",
+        encode_strb_uoff(31, 0, 0x4D),   # isAscensionModeUnlocked = false
+        encode_strb_uoff(31, 0, 0x4C),   # isAscensionMode = false
+        encode_str_w_uoff(31, 0, 0x70),  # ascensionLevel = 0
+        encode_ldrb_uoff(8, 0, 0x30),    # anySelected
+        lambda pc, L: encode_cbz(pc, L["L_uac_ret0"], 8, False, False),
+        "fd7bbfa9",  # stp x29, x30, [sp, #-0x10]!
+        # s0 = cx = W*0.5, s1 = scale, s2 = (float)mX, s3 = (float)mY
+        *load_static_w(8, AND_WIDTH_VA),
+        encode_scvtf_s_w(0, 8),
+        *encode_fmov_s_hi16(4, 8, 0.5),
+        encode_fmul_s(0, 0, 4),
+        *load_static_s(1, 8, AND_SCALE_VA),
+        *load_static_w(8, AND_INPUT_MX_VA),
+        encode_scvtf_s_w(2, 8),
+        *load_static_w(8, AND_INPUT_MY_VA),
+        encode_scvtf_s_w(3, 8),
+        # Check Y in [46*s, 94*s]
+        *encode_fmov_s_hi16(4, 8, 46.0),
+        encode_fmul_s(4, 4, 1),
+        *encode_fmov_s_hi16(5, 8, 94.0),
+        encode_fmul_s(5, 5, 1),
+        encode_fcmp_s(3, 4),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_nohov"], 0xB),  # b.lt
+        encode_fcmp_s(3, 5),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_nohov"], 0xC),  # b.gt
+        # Diverse X in [cx - 350*s, cx - 30*s] -> w10
+        *encode_fmov_s_hi16(4, 8, 350.0),
+        encode_fmul_s(4, 4, 1),
+        encode_fsub_s(4, 0, 4),
+        *encode_fmov_s_hi16(5, 8, 30.0),
+        encode_fmul_s(5, 5, 1),
+        encode_fsub_s(5, 0, 5),
+        "ea031f2a",  # mov w10, wzr
+        encode_fcmp_s(2, 4),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_chk_col"], 0xB),
+        encode_fcmp_s(2, 5),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_chk_col"], 0xC),
+        encode_movz_w(10, 1),
+        "L_uac_chk_col:",
+        # Colorless X in [cx + 50*s, cx + 370*s] -> w11
+        *encode_fmov_s_hi16(4, 8, 50.0),
+        encode_fmul_s(4, 4, 1),
+        encode_fadd_s(4, 0, 4),
+        *encode_fmov_s_hi16(5, 8, 370.0),
+        encode_fmul_s(5, 5, 1),
+        encode_fadd_s(5, 0, 5),
+        "eb031f2a",  # mov w11, wzr
+        encode_fcmp_s(2, 4),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_store_hov"], 0xB),
+        encode_fcmp_s(2, 5),
+        lambda pc, L: encode_b_cond(pc, L["L_uac_store_hov"], 0xC),
+        encode_movz_w(11, 1),
+        lambda pc, L: encode_b(pc, L["L_uac_store_hov"], link=False),
+        "L_uac_nohov:",
+        "ea031f2a",  # mov w10, wzr
+        "eb031f2a",  # mov w11, wzr
+        "L_uac_store_hov:",
+        lambda pc, _: encode_adrp(pc, st_dhv, 9),
+        encode_str_w_uoff(10, 9, st_dhv & 0xFFF),
+        encode_str_w_uoff(11, 9, st_chv & 0xFFF),
+        # Check InputHelper::justClickedLeft
+        *load_static_b(8, AND_INPUT_CLICK_VA),
+        lambda pc, L: encode_cbz(pc, L["L_uac_pop"], 8, False, False),
+        lambda pc, L: encode_cbz(pc, L["L_uac_click_col"], 10, False, False),
+        encode_ldr_w_uoff(12, 9, st_div & 0xFFF),
+        encode_eor_w_imm1(12, 12),
+        encode_str_w_uoff(12, 9, st_div & 0xFFF),
+        lambda pc, L: encode_b(pc, L["L_uac_play_sfx"], link=False),
+        "L_uac_click_col:",
+        lambda pc, L: encode_cbz(pc, L["L_uac_pop"], 11, False, False),
+        encode_ldr_w_uoff(12, 9, st_col & 0xFFF),
+        encode_eor_w_imm1(12, 12),
+        encode_str_w_uoff(12, 9, st_col & 0xFFF),
+        "L_uac_play_sfx:",
+        *load_static_x(0, AND_SOUND_VA),
+        lambda pc, L: encode_cbz(pc, L["L_uac_pop"], 0, True, False),
+        *load_static_x(1, AND_STR_UI_CLICK_VA),
+        lambda pc, _: encode_b(pc, AND_SOUND_PLAY, link=True),
+        "L_uac_pop:",
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "L_uac_ret0:",
+        "c0035fd6",  # ret
+    ]
+
+    # 7) helper_char_select_render_tail: hooked at 0x02A3D628 (x20 = screen, x19 = SpriteBatch* sb)
+    items += [
+        "H_char_render_tail:",
+        *load_static_w(8, st_sel),
+        lambda pc, L: encode_cbz(pc, L["L_crt_epi"], 8, False, False),
+        "ea27be6d",  # stp d10, d9, [sp, #-0x20]!
+        "ec2f016d",  # stp d12, d11, [sp, #0x10]
+        lambda pc, L: encode_b(pc, L["H_ensure_strings"], link=True),
+        # d9 = cx = W*0.5, d10 = scale, d11 = H
+        *load_static_w(8, AND_WIDTH_VA),
+        encode_scvtf_s_w(9, 8),
+        *encode_fmov_s_hi16(0, 8, 0.5),
+        encode_fmul_s(9, 9, 0),
+        *load_static_s(10, 8, AND_SCALE_VA),
+        *load_static_w(8, AND_HEIGHT_VA),
+        encode_scvtf_s_w(11, 8),
+        encode_ldrb_uoff(8, 20, 0x30),  # anySelected
+        lambda pc, L: encode_cbz(pc, L["L_crt_sel"], 8, False, True),
+        # Not selected: draw banner at (cx, H - 70*s)
+        "e00313aa",  # mov x0, x19 (sb)
+        *load_static_x(1, AND_FONT_TITLE_VA),
+        *load_static_x(2, st_s_ban),
+        encode_fmov_s_s(0, 9),
+        *encode_fmov_s_hi16(1, 8, 70.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fsub_s(1, 11, 1),
+        *load_static_x(3, AND_GOLD_COLOR_VA),
+        lambda pc, _: encode_b(pc, AND_FONT_CENTERED, link=True),
+        lambda pc, L: encode_b(pc, L["L_crt_pop"], link=False),
+        "L_crt_sel:",
+        # Selected: draw banner at (cx, 118*s)
+        "e00313aa",  # mov x0, x19 (sb)
+        *load_static_x(1, AND_FONT_TITLE_VA),
+        *load_static_x(2, st_s_ban),
+        encode_fmov_s_s(0, 9),
+        *encode_fmov_s_hi16(1, 8, 118.0),
+        encode_fmul_s(1, 1, 10),
+        *load_static_x(3, AND_GOLD_COLOR_VA),
+        lambda pc, _: encode_b(pc, AND_FONT_CENTERED, link=True),
+        # sb.setColor(1,1,1,1)
+        "e00313aa",
+        *encode_fmov_s_hi16(0, 8, 1.0),
+        encode_fmov_s_s(1, 0),
+        encode_fmov_s_s(2, 0),
+        encode_fmov_s_s(3, 0),
+        lambda pc, _: encode_b(pc, AND_SB_SET_COLOR, link=True),
+        # Diverse box: x = cx - 350*s, y = 54*s, w = 32*s, h = 32*s (d12 = 32*s)
+        *encode_fmov_s_hi16(12, 8, 32.0),
+        encode_fmul_s(12, 12, 10),
+        "e00313aa",
+        *load_static_x(1, AND_OPT_TOGGLE_VA),
+        *encode_fmov_s_hi16(0, 8, 350.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fsub_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 54.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fmov_s_s(2, 12),
+        encode_fmov_s_s(3, 12),
+        lambda pc, _: encode_b(pc, AND_SB_DRAW_4F, link=True),
+        *load_static_w(8, st_div),
+        lambda pc, L: encode_cbz(pc, L["L_crt_div_lbl"], 8, False, False),
+        "e00313aa",
+        *load_static_x(1, AND_OPT_TOGGLE_ON_VA),
+        *encode_fmov_s_hi16(0, 8, 350.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fsub_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 54.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fmov_s_s(2, 12),
+        encode_fmov_s_s(3, 12),
+        lambda pc, _: encode_b(pc, AND_SB_DRAW_4F, link=True),
+        "L_crt_div_lbl:",
+        "e00313aa",
+        *load_static_x(1, AND_FONT_TITLE_VA),
+        *load_static_x(2, st_s_div),
+        *encode_fmov_s_hi16(0, 8, 310.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fsub_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 70.0),
+        encode_fmul_s(1, 1, 10),
+        *load_static_x(3, AND_CREAM_COLOR_VA),
+        *load_static_w(8, st_dhv),
+        lambda pc, L: encode_cbz(pc, L["L_crt_div_draw"], 8, False, False),
+        *load_static_x(3, AND_GOLD_COLOR_VA),
+        "L_crt_div_draw:",
+        lambda pc, _: encode_b(pc, AND_FONT_LEFT, link=True),
+        # Colorless box: x = cx + 50*s, y = 54*s, w = 32*s, h = 32*s
+        "e00313aa",
+        *encode_fmov_s_hi16(0, 8, 1.0),
+        encode_fmov_s_s(1, 0),
+        encode_fmov_s_s(2, 0),
+        encode_fmov_s_s(3, 0),
+        lambda pc, _: encode_b(pc, AND_SB_SET_COLOR, link=True),
+        "e00313aa",
+        *load_static_x(1, AND_OPT_TOGGLE_VA),
+        *encode_fmov_s_hi16(0, 8, 50.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fadd_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 54.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fmov_s_s(2, 12),
+        encode_fmov_s_s(3, 12),
+        lambda pc, _: encode_b(pc, AND_SB_DRAW_4F, link=True),
+        *load_static_w(8, st_col),
+        lambda pc, L: encode_cbz(pc, L["L_crt_col_lbl"], 8, False, False),
+        "e00313aa",
+        *load_static_x(1, AND_OPT_TOGGLE_ON_VA),
+        *encode_fmov_s_hi16(0, 8, 50.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fadd_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 54.0),
+        encode_fmul_s(1, 1, 10),
+        encode_fmov_s_s(2, 12),
+        encode_fmov_s_s(3, 12),
+        lambda pc, _: encode_b(pc, AND_SB_DRAW_4F, link=True),
+        "L_crt_col_lbl:",
+        "e00313aa",
+        *load_static_x(1, AND_FONT_TITLE_VA),
+        *load_static_x(2, AND_STR_COLORLESS_VA),
+        *encode_fmov_s_hi16(0, 8, 90.0),
+        encode_fmul_s(0, 0, 10),
+        encode_fadd_s(0, 9, 0),
+        *encode_fmov_s_hi16(1, 8, 70.0),
+        encode_fmul_s(1, 1, 10),
+        *load_static_x(3, AND_CREAM_COLOR_VA),
+        *load_static_w(8, st_chv),
+        lambda pc, L: encode_cbz(pc, L["L_crt_col_draw"], 8, False, False),
+        *load_static_x(3, AND_GOLD_COLOR_VA),
+        "L_crt_col_draw:",
+        lambda pc, _: encode_b(pc, AND_FONT_LEFT, link=True),
+        "L_crt_pop:",
+        "ec2f416d",  # ldp d12, d11, [sp, #0x10]
+        "ea27c26c",  # ldp d10, d9, [sp], #0x20
+        "L_crt_epi:",
+        "f44f45a9",  # ldp x20, x19, [sp, #0x50]
+        "e81340fd",  # ldr d8, [sp, #0x20]
+        "f65744a9",  # ldp x22, x21, [sp, #0x40]
+        "fe5f43a9",  # ldp x30, x23, [sp, #0x30]
+        "ff830191",  # add sp, sp, #0x60
+        "c0035fd6",  # ret
+    ]
+
+    # 8) helper_char_select_confirm: hooked at 0x02A3CC8C (x19 = CharacterSelectScreen*)
+    items += [
+        "H_char_confirm:",
+        "fd7bbea9",  # stp x29, x30, [sp, #-0x20]!
+        "f44f01a9",  # stp x20, x19, [sp, #0x10]
+        lambda pc, L: encode_b(pc, L["H_ensure_strings"], link=True),
+        *load_static_w(8, st_sel),
+        lambda pc, L: encode_cbz(pc, L["L_cc_normal"], 8, False, False),
+        # Ascension Climb confirm: force A0, isEndless=0, build customMods + ModHelper
+        lambda pc, _: encode_adrp(pc, AND_IS_ASC_MODE_VA, 8),
+        encode_strb_uoff(31, 8, AND_IS_ASC_MODE_VA & 0xFFF),
+        lambda pc, _: encode_adrp(pc, AND_ASC_LEVEL_VA, 8),
+        encode_str_w_uoff(31, 8, AND_ASC_LEVEL_VA & 0xFFF),
+        lambda pc, _: encode_adrp(pc, AND_IS_ENDLESS_VA, 8),
+        encode_strb_uoff(31, 8, AND_IS_ENDLESS_VA & 0xFFF),
+        "e0031faa",  # mov x0, xzr
+        lambda pc, _: encode_b(pc, AND_LIST_STR_CTOR, link=True),
+        "f40300aa",  # mov x20, x0 (custom List<String>*)
+        *load_static_x(1, st_s_id),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_ADD, link=True),
+        *load_static_w(8, st_div),
+        lambda pc, L: encode_cbz(pc, L["L_cc_chk_col"], 8, False, False),
+        "e00314aa",  # mov x0, x20
+        *load_static_x(1, AND_STR_DIVERSE_VA),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_ADD, link=True),
+        "L_cc_chk_col:",
+        *load_static_w(8, st_col),
+        lambda pc, L: encode_cbz(pc, L["L_cc_apply"], 8, False, False),
+        "e00314aa",  # mov x0, x20
+        *load_static_x(1, AND_STR_COLORLESS_VA),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_ADD, link=True),
+        "L_cc_apply:",
+        lambda pc, _: encode_adrp(pc, AND_CUSTOM_MODS_VA, 8),
+        encode_str_x_uoff(20, 8, AND_CUSTOM_MODS_VA & 0xFFF),
+        "e00314aa",  # mov x0, x20
+        lambda pc, _: encode_b(pc, AND_MOD_SET_MODS, link=True),
+        lambda pc, _: encode_b(pc, AND_MOD_CLEAR_NULLS, link=True),
+        lambda pc, L: encode_b(pc, L["L_cc_done"], link=False),
+        "L_cc_normal:",
+        *load_static_x(0, AND_CUSTOM_MODS_VA),
+        lambda pc, L: encode_cbz(pc, L["L_cc_done"], 0, True, False),
+        *load_static_x(1, st_s_id),
+        lambda pc, _: encode_b(pc, AND_LIST_STR_REMOVE, link=True),
+        "L_cc_done:",
+        "f44f41a9",  # ldp x20, x19, [sp, #0x10]
+        "fd7bc2a8",  # ldp x29, x30, [sp], #0x20
+        "680e40f9",  # ldr x8, [x19, #0x18] (displaced insn)
+        "c0035fd6",  # ret
+    ]
+
+    # 9) helper_get_dungeon_exordium: hooked at 0x0276552C (tail-call to Exordium::$Ctor@plt; x0=0, x1=player, x2=emptyList)
+    items += [
+        "H_get_dungeon_exordium:",
+        "fd7bbda9",  # stp x29, x30, [sp, #-0x30]!
+        "e00701a9",  # stp x0, x1, [sp, #0x10]
+        encode_str_x_uoff(2, 31, 0x20),  # str x2, [sp, #0x20]
+        lambda pc, L: encode_b(pc, L["H_is_climb_active"], link=True),
+        lambda pc, L: encode_cbz(pc, L["L_gde_go"], 0, False, False),
+        *load_static_w(8, AND_FLOOR_NUM_VA),
+        encode_cmp_w_imm(8, 1),
+        lambda pc, L: encode_b_cond(pc, L["L_gde_newrun"], 0xB),  # b.lt (floorNum < 1 -> initial A0 start)
+        lambda pc, _: encode_adrp(pc, AND_ASC_LEVEL_VA, 9),
+        encode_ldr_w_uoff(8, 9, AND_ASC_LEVEL_VA & 0xFFF),
+        encode_cmp_w_imm(8, 20),
+        lambda pc, L: encode_b_cond(pc, L["L_gde_go"], 0xA),  # b.ge (>= 20)
+        encode_add_w_imm(8, 8, 1),
+        encode_str_w_uoff(8, 9, AND_ASC_LEVEL_VA & 0xFFF),
+        lambda pc, _: encode_adrp(pc, AND_IS_ASC_MODE_VA, 9),
+        encode_movz_w(10, 1),
+        encode_strb_uoff(10, 9, AND_IS_ASC_MODE_VA & 0xFFF),
+        *load_static_x(0, AND_TOP_PANEL_VA),
+        lambda pc, L: encode_cbz(pc, L["L_gde_go"], 0, True, False),
+        lambda pc, _: encode_b(pc, AND_TOP_PANEL_SETUP_ASC, link=True),
+        lambda pc, L: encode_b(pc, L["L_gde_go"], link=False),
+        "L_gde_newrun:",
+        # Initial A0 start: if Diverse is enabled and player->masterMaxOrbs == 0, grant 1 orb slot
+        *load_static_w(8, st_div),
+        lambda pc, L: encode_cbz(pc, L["L_gde_go"], 8, False, False),
+        encode_ldr_x_uoff(9, 31, 0x18),  # x9 = saved x1 (AbstractPlayer* player)
+        lambda pc, L: encode_cbz(pc, L["L_gde_go"], 9, True, False),
+        encode_ldr_w_uoff(8, 9, 0x208),  # player->masterMaxOrbs
+        lambda pc, L: encode_cbz(pc, L["L_gde_go"], 8, False, True),
+        encode_movz_w(8, 1),
+        encode_str_w_uoff(8, 9, 0x208),
+        "L_gde_go:",
+        encode_ldr_x_uoff(2, 31, 0x20),  # ldr x2, [sp, #0x20]
+        "e00741a9",  # ldp x0, x1, [sp, #0x10]
+        "fd7bc3a8",  # ldp x29, x30, [sp], #0x30
+        lambda pc, _: encode_b(pc, AND_EXORDIUM_CTOR_PLT, link=False),
+    ]
+
+    # 10) helper_load_player_save_tail: hooked at 0x027621D4 (CardCrawlGame::loadPlayerSave epilogue)
+    items += [
+        "H_load_save_tail:",
+        lambda pc, L: encode_b(pc, L["H_ensure_strings"], link=True),
+        lambda pc, L: encode_b(pc, L["H_is_climb_active"], link=True),
+        lambda pc, L: encode_cbz(pc, L["L_lst_epi"], 0, False, False),
+        *load_static_x(0, AND_CUSTOM_MODS_VA),
+        lambda pc, L: encode_cbz(pc, L["L_lst_epi"], 0, True, False),
+        lambda pc, _: encode_b(pc, AND_MOD_SET_MODS, link=True),
+        lambda pc, _: encode_b(pc, AND_MOD_CLEAR_NULLS, link=True),
+        "L_lst_epi:",
+        "fa6748a9",  # ldp x26, x25, [sp, #0x80]
+        "fc6f47a9",  # ldp x28, x27, [sp, #0x70]
+        "fd7b46a9",  # ldp x29, x30, [sp, #0x60]
+        "ff030391",  # add sp, sp, #0xc0
+        "c0035fd6",  # ret
+    ]
+
+    # Resolve labels and assemble
+    labels: dict[str, int] = {}
+    pc = CLIMB_CAVE_BASE_VA
+    for it in items:
+        if isinstance(it, str) and it.endswith(":"):
+            labels[it[:-1]] = pc
+        else:
+            pc += 4
+    assert pc <= CLIMB_CAVE_END_VA, f"Ascension Climb cave code overflow: {pc:#x} > {CLIMB_CAVE_END_VA:#x}"
+    code = assemble_arm64(CLIMB_CAVE_BASE_VA, items)
+    return labels, code, str_base_va, bytes(str_blob)
 
 
 def assemble_arm64(base_va: int, items: list) -> bytes:
@@ -914,9 +1655,8 @@ def main():
     fo_cave_init = CAVE_INIT_VA + VA_TO_FOFF
     assert bytes(so[fo_cave_init : fo_cave_init + 8]) == CAVE_INIT_ORIG
 
-    # Extend ELF PT_LOAD[4].p_memsz and .bss sh_size to formally include CAMPFIRE_STATE_VA (0x03F5F400..0x03F5F40F)
-    if args.campfire_uses > 1:
-        extend_elf_bss_bounds(so, 0x03F5F420)
+    # Extend ELF PT_LOAD[4].p_memsz and .bss sh_size to formally include CAMPFIRE_STATE_VA + CLIMB_STATE_VA (0x03F5F400..0x03F5F47F)
+    extend_elf_bss_bounds(so, 0x03F5F480)
 
     def write_cave(va: int):
         _, code = cave_map[va]
@@ -961,6 +1701,34 @@ def main():
         for va in FTUE_TIP_VAS:
             hook_insn(va, FTUE_ORIG, FTUE_TRUE)
         hook_insn(TIP_RESET_RET_VA, TIP_RESET_RET_ORIG, encode_b(TIP_RESET_RET_VA, TIP_REFRESH_VA, link=False))
+
+    # 7. Unlock all 4 characters (leaves card/relic unlocks untouched), unlock all Play modes, and add Ascension Climb mode
+    fo_cc = CLIMB_CAVE_BASE_VA + VA_TO_FOFF
+    assert bytes(so[fo_cc : fo_cc + 8]) == CLIMB_CAVE_ORIG, f"Climb cave orig mismatch @ {CLIMB_CAVE_BASE_VA:#x}"
+    climb_labels, climb_code, str_base_va, str_blob = build_climb_cave()
+    so[fo_cc : fo_cc + len(climb_code)] = climb_code
+    fo_str = str_base_va + VA_TO_FOFF
+    so[fo_str : fo_str + len(str_blob)] = str_blob
+
+    # UnlockTracker::isCharacterLocked (post-$Cctor): mov w0, #0; ldp x20, x19, [sp, #0x10]; ldr x30, [sp], #0x20; ret
+    fo_uc = UNLOCK_CHAR_HOOK_VA + VA_TO_FOFF
+    assert bytes(so[fo_uc : fo_uc + 4]) == UNLOCK_CHAR_ORIG
+    so[fo_uc : fo_uc + 16] = bytes.fromhex("00008052f44f41a9fe0742f8c0035fd6")
+
+    # Unlock Daily Climb & Custom Mode panels on Play menu
+    NOP = bytes.fromhex("1f2003d5")
+    hook_insn(MENU_DAILY_UNLOCK_VA, MENU_DAILY_UNLOCK_ORIG, NOP)
+    hook_insn(MENU_CUSTOM_UNLOCK_VA, MENU_CUSTOM_UNLOCK_ORIG, NOP)
+    hook_insn(MENU_PLAY_FINISH_VA, MENU_PLAY_FINISH_ORIG, encode_b(MENU_PLAY_FINISH_VA, climb_labels["H_play_panels_finish"], link=False))
+    hook_insn(PANEL_BTN_CLICK_VA, PANEL_BTN_CLICK_ORIG, encode_b(PANEL_BTN_CLICK_VA, climb_labels["H_panel_btn_click"], link=True))
+    hook_insn(CHAR_UPD_ASC1_VA, CHAR_UPD_ASC1_ORIG, encode_b(CHAR_UPD_ASC1_VA, climb_labels["H_update_asc_or_climb"], link=True))
+    hook_insn(CHAR_UPD_ASC2_VA, CHAR_UPD_ASC2_ORIG, encode_b(CHAR_UPD_ASC2_VA, climb_labels["H_update_asc_or_climb"], link=True))
+    hook_insn(CHAR_RENDER_TAIL_VA, CHAR_RENDER_TAIL_ORIG, encode_b(CHAR_RENDER_TAIL_VA, climb_labels["H_char_render_tail"], link=False))
+    hook_insn(CHAR_CONFIRM_VA, CHAR_CONFIRM_ORIG, encode_b(CHAR_CONFIRM_VA, climb_labels["H_char_confirm"], link=True))
+    hook_insn(PROCEED_ENDLESS_VA, PROCEED_ENDLESS_ORIG, encode_b(PROCEED_ENDLESS_VA, climb_labels["H_endless_or_climb_w8"], link=True))
+    hook_insn(TREASURE_ENDLESS_VA, TREASURE_ENDLESS_ORIG, encode_b(TREASURE_ENDLESS_VA, climb_labels["H_endless_or_climb_w8"], link=True))
+    hook_insn(GET_DUNGEON_EXORDIUM_VA, GET_DUNGEON_EXORDIUM_ORIG, encode_b(GET_DUNGEON_EXORDIUM_VA, climb_labels["H_get_dungeon_exordium"], link=False))
+    hook_insn(LOAD_SAVE_TAIL_VA, LOAD_SAVE_TAIL_ORIG, encode_b(LOAD_SAVE_TAIL_VA, climb_labels["H_load_save_tail"], link=False))
 
     print(
         f"Patched {SO_NAME} (v{version}): {args.mult}x gold, {args.potions} potion slots, "

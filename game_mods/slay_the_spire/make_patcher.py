@@ -45,6 +45,12 @@ CAMPFIRE_SLEEP_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSleepEffect.
 CAMPFIRE_SMITH_CLASS = "com/megacrit/cardcrawl/vfx/campfire/CampfireSmithEffect.class"
 TIP_TRACKER_CLASS = "com/megacrit/cardcrawl/helpers/TipTracker.class"
 TOP_PANEL_CLASS = "com/megacrit/cardcrawl/ui/panels/TopPanel.class"
+MENU_PANEL_CLASS = "com/megacrit/cardcrawl/screens/mainMenu/MenuPanelScreen.class"
+MENU_PANEL_BTN_CLASS = "com/megacrit/cardcrawl/screens/mainMenu/MainMenuPanelButton.class"
+CHAR_SELECT_CLASS = "com/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen.class"
+PROCEED_BTN_CLASS = "com/megacrit/cardcrawl/ui/buttons/ProceedButton.class"
+TREASURE_BOSS_CLASS = "com/megacrit/cardcrawl/rooms/TreasureRoomBoss.class"
+UNLOCK_TRACKER_CLASS = "com/megacrit/cardcrawl/unlock/UnlockTracker.class"
 HELPER_CLASS = "sts/GoldMod.class"
 HELPER_BYTES = base64.b64decode("__GOLDMOD_B64__")
 
@@ -180,6 +186,77 @@ def _skip_header_and_fields(cls_bytes, off):
     return cls_bytes[head_start:off], off
 
 
+def _prepend_code(adata: bytes, cp: list, prefix: bytes, min_stack: int = 0) -> bytes:
+    """Prepend branch-free bytecode `prefix` to a Code attribute, updating exception/line/local/stackmap tables.
+    NOTE: When prepending to methods containing tableswitch/lookupswitch, `len(prefix)` MUST be a multiple of 4."""
+    max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
+    orig_code = adata[8:8 + code_len]
+    delta = len(prefix)
+    new_code = prefix + orig_code
+    if max_stack < min_stack:
+        max_stack = min_stack
+
+    pos = 8 + code_len
+    ex_len = struct.unpack_from(">H", adata, pos)[0]
+    pos += 2
+    new_ex = bytearray()
+    for _ in range(ex_len):
+        sp, ep, hp, ct = struct.unpack_from(">HHHH", adata, pos)
+        pos += 8
+        new_ex.extend(struct.pack(">HHHH", sp + delta, ep + delta, hp + delta, ct))
+
+    sub_count = struct.unpack_from(">H", adata, pos)[0]
+    pos += 2
+    new_subs = bytearray()
+    for _ in range(sub_count):
+        sname_idx, slen = struct.unpack_from(">HI", adata, pos)
+        sname = cp[sname_idx][2]
+        sdata = bytearray(adata[pos + 6:pos + 6 + slen])
+        pos += 6 + slen
+        if sname == "LineNumberTable":
+            cnt = struct.unpack_from(">H", sdata, 0)[0]
+            for k in range(cnt):
+                pc, ln = struct.unpack_from(">HH", sdata, 2 + k * 4)
+                struct.pack_into(">HH", sdata, 2 + k * 4, pc + delta if pc > 0 else 0, ln)
+        elif sname in ("LocalVariableTable", "LocalVariableTypeTable"):
+            cnt = struct.unpack_from(">H", sdata, 0)[0]
+            for k in range(cnt):
+                sp, ln = struct.unpack_from(">HH", sdata, 2 + k * 10)
+                if sp == 0:
+                    struct.pack_into(">HH", sdata, 2 + k * 10, 0, ln + delta)
+                else:
+                    struct.pack_into(">HH", sdata, 2 + k * 10, sp + delta, ln)
+        elif sname == "StackMapTable":
+            cnt = struct.unpack_from(">H", sdata, 0)[0]
+            if cnt > 0:
+                ft = sdata[2]
+                if ft < 64:
+                    new_ft = ft + delta
+                    if new_ft < 64:
+                        sdata[2] = new_ft
+                    else:
+                        sdata[2:3] = struct.pack(">BH", 251, new_ft)
+                elif 64 <= ft < 128:
+                    new_off = (ft - 64) + delta
+                    if new_off < 64:
+                        sdata[2] = 64 + new_off
+                    else:
+                        sdata[2:3] = struct.pack(">BH", 247, new_off)
+                elif ft in (247, 248, 249, 250, 251, 252, 253, 254, 255):
+                    cur_off = struct.unpack_from(">H", sdata, 3)[0]
+                    struct.pack_into(">H", sdata, 3, cur_off + delta)
+        new_subs.extend(struct.pack(">HI", sname_idx, len(sdata)) + sdata)
+
+    return (
+        struct.pack(">HHI", max_stack, max_locals, len(new_code))
+        + new_code
+        + struct.pack(">H", ex_len)
+        + new_ex
+        + struct.pack(">H", sub_count)
+        + new_subs
+    )
+
+
 def _append_before_final_return(adata: bytes, cp: list, suffix: bytes, min_stack: int = 0) -> bytes:
     max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
     orig_code = adata[8:8 + code_len]
@@ -201,7 +278,7 @@ def _append_before_final_return(adata: bytes, cp: list, suffix: bytes, min_stack
         sname = cp[sname_idx][2]
         sdata = bytearray(adata[pos + 6:pos + 6 + slen])
         pos += 6 + slen
-        if sname == "LocalVariableTable":
+        if sname in ("LocalVariableTable", "LocalVariableTypeTable"):
             cnt = struct.unpack_from(">H", sdata, 0)[0]
             for k in range(cnt):
                 sp, ln = struct.unpack_from(">HH", sdata, 2 + k * 10)
@@ -392,6 +469,13 @@ def patch_card_crawl_game_class(cls_bytes):
 
     new_cp_bytes = bytearray(cls_bytes[10:off])
     mref_idx, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "onResize", "(II)V")
+    mref_get_dungeon, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onGetDungeon",
+        "(Ljava/lang/String;Lcom/megacrit/cardcrawl/characters/AbstractPlayer;)V"
+    )
+    mref_load_save, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onLoadPlayerSave", "()V"
+    )
 
     body = bytearray()
     hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
@@ -400,7 +484,9 @@ def patch_card_crawl_game_class(cls_bytes):
     methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
     body.extend(cls_bytes[off:off + 2])
     off += 2
-    patched = False
+    patched_resize = False
+    patched_dungeon = False
+    patched_load = False
 
     for _ in range(methods_count):
         m_start = off
@@ -408,7 +494,9 @@ def patch_card_crawl_game_class(cls_bytes):
         m_name = cp[name_idx][2]
         m_desc = cp[desc_idx][2]
         off += 8
-        is_target = (m_name == "resize" and m_desc == "(II)V")
+        is_resize = (m_name == "resize" and m_desc == "(II)V")
+        is_get_dungeon = (m_name == "getDungeon" and m_desc == "(Ljava/lang/String;Lcom/megacrit/cardcrawl/characters/AbstractPlayer;)Lcom/megacrit/cardcrawl/dungeons/AbstractDungeon;")
+        is_load_save = (m_name == "loadPlayerSave" and m_desc == "(Lcom/megacrit/cardcrawl/characters/AbstractPlayer;)V")
         body.extend(cls_bytes[m_start:off])
 
         for _ in range(attr_count):
@@ -417,7 +505,7 @@ def patch_card_crawl_game_class(cls_bytes):
             adata = cls_bytes[off + 6:off + 6 + alen]
             off += 6 + alen
 
-            if is_target and aname == "Code":
+            if is_resize and aname == "Code":
                 max_stack, max_locals, code_len = struct.unpack_from(">HHI", adata, 0)
                 new_code = struct.pack(">BBBHB", 0x1B, 0x1C, 0xB8, mref_idx, 0xB1)
                 new_code_attr = (
@@ -426,11 +514,22 @@ def patch_card_crawl_game_class(cls_bytes):
                     + struct.pack(">HH", 0, 0)
                 )
                 body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
-                patched = True
+                patched_resize = True
+            elif is_get_dungeon and aname == "Code":
+                # 8-byte prefix (multiple of 4) preserves lookupswitch 4-byte alignment
+                prefix = struct.pack(">BBBHBBB", 0x2B, 0x2C, 0xB8, mref_get_dungeon, 0x00, 0x00, 0x00)
+                new_code_attr = _prepend_code(adata, cp, prefix, min_stack=2)
+                body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
+                patched_dungeon = True
+            elif is_load_save and aname == "Code":
+                suffix = struct.pack(">BHB", 0xB8, mref_load_save, 0xB1)
+                new_code_attr = _append_before_final_return(adata, cp, suffix)
+                body.extend(struct.pack(">HI", aname_idx, len(new_code_attr)) + new_code_attr)
+                patched_load = True
             else:
                 body.extend(struct.pack(">HI", aname_idx, alen) + adata)
 
-    assert patched, "Could not find CardCrawlGame.resize(II)V"
+    assert patched_resize and patched_dungeon and patched_load, f"CardCrawlGame patch incomplete: resize={patched_resize} dungeon={patched_dungeon} load={patched_load}"
     body.extend(cls_bytes[off:])
     return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
 
@@ -924,6 +1023,273 @@ def patch_top_panel_class(cls_bytes):
     return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
 
 
+def patch_menu_panel_screen_class(cls_bytes):
+    """Append GoldMod.onMenuPanelsInit(this) at the end of MenuPanelScreen.initializePanels()V."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onMenuPanelsInit":
+            return None
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    mref_init, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "onMenuPanelsInit",
+        "(Lcom/megacrit/cardcrawl/screens/mainMenu/MenuPanelScreen;)V"
+    )
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = cls_bytes[off + 6:off + 6 + alen]
+            off += 6 + alen
+            if aname == "Code" and m_name == "initializePanels" and m_desc == "()V":
+                suffix = struct.pack(">BBHB", 0x2A, 0xB8, mref_init, 0xB1)
+                adata = _append_before_final_return(adata, cp, suffix, min_stack=1)
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, "Could not find MenuPanelScreen.initializePanels()V"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_menu_panel_button_class(cls_bytes):
+    """Prepend 4-byte GoldMod.onMenuPanelButtonClick(this) to MainMenuPanelButton.buttonEffect()V."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "onMenuPanelButtonClick":
+            return None
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    mref_click, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "onMenuPanelButtonClick",
+        "(Lcom/megacrit/cardcrawl/screens/mainMenu/MainMenuPanelButton;)V"
+    )
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = cls_bytes[off + 6:off + 6 + alen]
+            off += 6 + alen
+            if aname == "Code" and m_name == "buttonEffect" and m_desc == "()V":
+                # 4-byte prefix preserves tableswitch 4-byte alignment
+                prefix = struct.pack(">BBH", 0x2A, 0xB8, mref_click)
+                adata = _prepend_code(adata, cp, prefix, min_stack=1)
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, "Could not find MainMenuPanelButton.buttonEffect()V"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_char_select_screen_class(cls_bytes):
+    """Hook CharacterSelectScreen.update (replace updateAscensionToggle call), render, and updateButtons."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "updateAscensionOrClimb":
+            return None
+
+    m_orig_toggle = _find_cp_ref(
+        cp, 10, "com/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen",
+        "updateAscensionToggle", "()V"
+    )
+    assert m_orig_toggle is not None, "Could not find CharacterSelectScreen.updateAscensionToggle()V Methodref"
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_upd, next_idx = _append_methodref(
+        new_cp_bytes, cp_count, "sts/GoldMod", "updateAscensionOrClimb",
+        "(Lcom/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen;)V"
+    )
+    m_ren, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onCharSelectRender",
+        "(Lcom/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen;Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V"
+    )
+    m_btn, next_idx = _append_methodref(
+        new_cp_bytes, next_idx, "sts/GoldMod", "onCharSelectAfterUpdateButtons",
+        "(Lcom/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen;)V"
+    )
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    p_upd = p_ren = p_btn = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = cls_bytes[off + 6:off + 6 + alen]
+            off += 6 + alen
+            if aname == "Code":
+                if m_name == "update" and m_desc == "()V":
+                    adata_mut = bytearray(adata)
+                    code_len = struct.unpack_from(">I", adata_mut, 4)[0]
+                    code = bytes(adata_mut[8:8 + code_len])
+                    pc = 0
+                    hits = 0
+                    while pc < code_len:
+                        sz = _jvm_insn_size(code, pc)
+                        if code[pc] == 0xB7 and struct.unpack_from(">H", code, pc + 1)[0] == m_orig_toggle:
+                            adata_mut[8 + pc:8 + pc + 3] = struct.pack(">BH", 0xB8, m_upd)
+                            hits += 1
+                        pc += sz
+                    assert hits == 1, f"Expected 1 invokespecial updateAscensionToggle in update(), found {hits}"
+                    adata = bytes(adata_mut)
+                    p_upd = True
+                elif m_name == "render" and m_desc == "(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V":
+                    suffix = struct.pack(">BBBHB", 0x2A, 0x2B, 0xB8, m_ren, 0xB1)
+                    adata = _append_before_final_return(adata, cp, suffix, min_stack=2)
+                    p_ren = True
+                elif m_name == "updateButtons" and m_desc == "()V":
+                    suffix = struct.pack(">BBHB", 0x2A, 0xB8, m_btn, 0xB1)
+                    adata = _append_before_final_return(adata, cp, suffix, min_stack=1)
+                    p_btn = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert p_upd and p_ren and p_btn, f"CharacterSelectScreen patch incomplete: upd={p_upd} ren={p_ren} btn={p_btn}"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def _patch_endless_check_in_method(cls_bytes, target_method, target_desc):
+    """Replace 3-byte `getstatic Settings.isEndless` with 3-byte `invokestatic GoldMod.isEndlessOrClimbLoop()Z`."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    for e in cp:
+        if e and e[0] == 1 and e[2] == "isEndlessOrClimbLoop":
+            return None
+
+    f_endless = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/core/Settings", "isEndless", "Z")
+    assert f_endless is not None, f"Could not find Settings.isEndless Fieldref for {target_method}"
+
+    new_cp_bytes = bytearray(cls_bytes[10:off])
+    m_loop, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "isEndlessOrClimbLoop", "()Z")
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = bytearray(cls_bytes[off + 6:off + 6 + alen])
+            off += 6 + alen
+            if aname == "Code" and m_name == target_method and m_desc == target_desc:
+                code_len = struct.unpack_from(">I", adata, 4)[0]
+                code = bytes(adata[8:8 + code_len])
+                pc = 0
+                hits = 0
+                while pc < code_len:
+                    sz = _jvm_insn_size(code, pc)
+                    if code[pc] == 0xB2 and struct.unpack_from(">H", code, pc + 1)[0] == f_endless:
+                        adata[8 + pc:8 + pc + 3] = struct.pack(">BH", 0xB8, m_loop)
+                        hits += 1
+                    pc += sz
+                assert hits > 0, f"No getstatic Settings.isEndless found in {target_method}{target_desc}"
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, f"Could not find {target_method}{target_desc}"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
+
+
+def patch_proceed_button_class(cls_bytes):
+    return _patch_endless_check_in_method(cls_bytes, "update", "()V")
+
+
+def patch_treasure_room_boss_class(cls_bytes):
+    return _patch_endless_check_in_method(cls_bytes, "getNextDungeonName", "()Ljava/lang/String;")
+
+
+def patch_unlock_tracker_class(cls_bytes):
+    """Make UnlockTracker.isCharacterLocked(String)Z always return false (unlocks all characters, keeps card/relic unlocks intact)."""
+    magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
+    assert magic == 0xCAFEBABE
+    cp, off = parse_cp(cls_bytes, 10, cp_count)
+    cp_end = off
+
+    body = bytearray()
+    hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
+    body.extend(hdr_fields)
+    methods_count = struct.unpack_from(">H", cls_bytes, off)[0]
+    body.extend(cls_bytes[off:off + 2])
+    off += 2
+    patched = False
+
+    for _ in range(methods_count):
+        m_start = off
+        acc, name_idx, desc_idx, attr_count = struct.unpack_from(">HHHH", cls_bytes, off)
+        m_name, m_desc = cp[name_idx][2], cp[desc_idx][2]
+        off += 8
+        body.extend(cls_bytes[m_start:off])
+        for _ in range(attr_count):
+            aname_idx, alen = struct.unpack_from(">HI", cls_bytes, off)
+            aname = cp[aname_idx][2]
+            adata = cls_bytes[off + 6:off + 6 + alen]
+            off += 6 + alen
+            if aname == "Code" and m_name == "isCharacterLocked" and m_desc == "(Ljava/lang/String;)Z":
+                new_code = struct.pack(">BB", 0x03, 0xAC)  # iconst_0; ireturn
+                adata = struct.pack(">HHI", 1, 1, len(new_code)) + new_code + struct.pack(">HH", 0, 0)
+                patched = True
+            body.extend(struct.pack(">HI", aname_idx, len(adata)) + adata)
+
+    assert patched, "Could not find UnlockTracker.isCharacterLocked(Ljava/lang/String;)Z"
+    body.extend(cls_bytes[off:])
+    return struct.pack(">IHHH", magic, minor, major, cp_count) + cls_bytes[10:cp_end] + bytes(body)
+
+
 def main():
     args = sys.argv[1:]
     restore = False
@@ -958,6 +1324,12 @@ def main():
             (CAMPFIRE_SMITH_CLASS, patch_campfire_smith_effect_class),
             (TIP_TRACKER_CLASS, patch_tip_tracker_class),
             (TOP_PANEL_CLASS, patch_top_panel_class),
+            (MENU_PANEL_CLASS, patch_menu_panel_screen_class),
+            (MENU_PANEL_BTN_CLASS, patch_menu_panel_button_class),
+            (CHAR_SELECT_CLASS, patch_char_select_screen_class),
+            (PROCEED_BTN_CLASS, patch_proceed_button_class),
+            (TREASURE_BOSS_CLASS, patch_treasure_room_boss_class),
+            (UNLOCK_TRACKER_CLASS, patch_unlock_tracker_class),
         ]
         for cname, fn in specific:
             res = fn(zin.read(cname))

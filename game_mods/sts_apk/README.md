@@ -1,6 +1,6 @@
 # Slay the Spire (Android APK v2.6.1) Mod
 
-Version is tracked in `VERSION` (currently `1.10`).
+Version is tracked in `VERSION` (currently `1.13`).
 
 ## Changelog
 - **1.1:** 3x Gold (`AbstractPlayer::gainGold` @ `0x27248D0`).
@@ -24,9 +24,15 @@ Version is tracked in `VERSION` (currently `1.10`).
   - **Preserved campfire crackling audio on Rest #1/#2:** Hooked `CampfireSleepEffect::$Ctor` (`0x02BCCEDC` → `helper_sleep_cut_fire`) so `RestRoom::cutFireSound()` only runs on the final campfire use (`uses_left <= 1`), matching Smith #1/#2.
   - **Tutorial suppression persists across `Settings -> Reset Tutorials`:** Hooked `TipTracker::reset()` epilogue (`0x02894364`) to tail-call `TipTracker::refresh()` (`0x02892950`).
 - **1.10:** Shifted `TopPanel.floorX` offset (`0x02BA5068`: `310.0f` → `446.0f`, `+136px`) so 7 potion slots (5 starting + 2 from Potion Belt) no longer overlap the floor/stair icon, ascension indicator, or daily mods.
+- **1.11:** Added **Ascension Climb** mode (`"Ascension 0 to 20, nonstop."`) + unlocked all 4 characters (`UnlockTracker::isCharacterLocked` → `false`, card/relic unlocks intact) and all Play modes (Daily Climb & Custom Mode) via dead-function cave `stb_vorbis_decode_frame_pushdata` (`0x03AD0F20..0x03AD17EC`) + `.bss` `0x03F5F420..0x03F5F47F`:
+  - Adds **Ascension Climb** as a 4th Play menu panel (`P_LOOP` + red background).
+  - Always starts at **Ascension 0** with two toggleable checkboxes **ON by default** on Character Select (**Diverse (All Cards)** and **Colorless Cards**).
+  - Beating Act 3 loops to Act 1 keeping deck & relics with **no Endless Blights** and increments **Ascension +1** (`A0 → A20`), ending in Victory at A20 (with full Save & Continue support).
+- **1.12:** Independent ARM64 audit fixes in Ascension Climb cave: fixed `stp/ldp x9, x10` (`H_endless_or_climb_w8`), `str/ldr d11, [sp, #0x10]` & `ldr w8, [x23]; scvtf s9, w8` (`H_play_panels_finish`), and `str/ldr x2, [sp, #0x20]` (`H_get_dungeon_exordium`).
+- **1.13:** Added Diverse orb slot grant (`player->masterMaxOrbs = 1` when Diverse is checked and `masterMaxOrbs == 0`) in `H_get_dungeon_exordium` so non-Defect characters can channel Defect orbs during Ascension Climb, matching PC v1.17 and Switch v1.13.
 
 ## Built APK
-- `release/SlayTheSpire_v2.6.1_mod1.10.apk` (5x Gold, 5 starting potion slots with shifted `floorX` for 7-potion Potion Belt layout, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled; 4KB/16KB-aligned & APK v1/v2/v3 signed)
+- `release/SlayTheSpire_v2.6.1_mod1.13.apk` (5x Gold, 5 starting potion slots with shifted `floorX` for 7-potion Potion Belt layout, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled, all 4 characters & Play modes unlocked, and Ascension Climb A0→A20 mode; 4KB/16KB-aligned & APK v1/v2/v3 signed)
 
 ## Rebuild with Custom Values
 ```bash
@@ -34,4 +40,4 @@ Version is tracked in `VERSION` (currently `1.10`).
 ```
 
 ## Installing on Android
-Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.10.apk`.
+Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.12.apk`.

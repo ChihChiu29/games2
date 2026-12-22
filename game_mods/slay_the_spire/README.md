@@ -1,7 +1,9 @@
 # Slay the Spire (PC / `desktop-1.0.jar`) Configurable Mod
 
 Two separate version sequences:
-- **Standalone Portable Zip (`VERSION`, currently `1.9`):** direct patch of `desktop-1.0.jar` packed into `release/StSv234p1.9.zip` (no loose `.jar` in `release/`).
+- **Standalone Portable Zips (`VERSION`, currently `1.17`):** direct patch of `desktop-1.0.jar` packed into two series (no loose `.jar` in `release/`):
+  - **`release/StSv234p1.17.zip`** — Windows/Linux x86_64 only (`jre/` + `start.bat`).
+  - **`release/StSv234D1.17.zip`** — **Dual Windows + Native Apple Silicon ARM64 macOS** (ZERO Rosetta 2: single `desktop-1.17.jar` for both OSes, Windows `jre/` + `start.bat`, and macOS `jre-mac/` Azul Zulu 8 `aarch64` + double-clickable `start.command` + `start.sh`).
 - **ModTheSpire Mod (`mts_cheat_mod/VERSION`, currently `1.8`):** `@SpirePatch` mod packed into MTS zips (`release/StSv234p1.8_MTS.zip`, `release/StS_MTS_mods_only_v1.8.zip`, `release/StS_Android_Amethyst_v1.8.zip`).
 
 ## Standalone JAR Changelog (`VERSION`)
@@ -26,6 +28,19 @@ Two separate version sequences:
   - **Campfire Rest #1/#2 fire audio, `Reset Tutorials`, INI parser & overflow hardening, and `StSv234p1.8.zip` polish:** Kept campfire crackling audio alive across Rest #1/#2 (`CampfireSleepEffect.<init>`), hooked `TipTracker.reset()` so `Reset Tutorials` keeps FTUE popups suppressed, added per-line `try/catch` + inline `#`/`;` comment stripping in `GoldMod.init()`, clamped cumulative `player.gold` / `CardCrawlGame.goldGained` against `Integer.MAX_VALUE`, and updated `start.bat` (`cd /d "%~dp0"`, `-Xmx1G -Dsun.java2d.dpiaware=true`) and `config.json` in `StSv234p1.8.zip`.
 
 - **1.9:** Fixed top-bar UI overlap when holding **7 potion slots** (5 starting + 2 from Potion Belt): patched `TopPanel.setPlayerName()` (`GoldMod.computeFloorX`) to shift `TopPanel.floorX` right dynamically based on `starting_potion_slots` (`310.0f` → `446.0f` at 5 slots, capped at `510.0f`), moving the stair/floor icon, floor counter, ascension indicator, and daily mods cleanly right of all potion slots.
+- **1.10:** Added macOS support to the portable zip (`release/StSv234p1.10.zip`): bundled Adoptium Temurin 8 macOS x64 JRE under `jre-mac/` (preserving macOS bundle code signature & Unix executable permissions) and `start.sh` mirroring `start.bat` (auto-clears Gatekeeper quarantine, checks Rosetta 2 on Apple Silicon including M-series and MacBook Neo ARM64, and runs x86_64 Java 8 to match Slay the Spire's x86_64 `.dylib` native libraries).
+- **1.11:** Fixed Unix permissions (`0755` for directories, `0644` for regular files) on entries repacked from the Windows reference zip and `start.bat` so `unzip` on macOS/Linux extracts readable, writable directories and files cleanly.
+- **1.12:** Split into two portable series:
+  - **`StSv234p1.12.zip` (`p` series):** restored to clean Windows/Linux x86_64 only (`jre/` + `start.bat`).
+  - **`StSv234D1.12.zip` (`D` series):** **100% native Apple Silicon ARM64 macOS (no Rosetta 2)** — bundles Azul Zulu 8 `aarch64` JRE (`jre-mac/`) + `start.sh` and patches `desktop-1.12.jar` with native `arm64` macOS libraries (`libgdx`, `libgdx-freetype`, `liblwjgl`, `openal`, `libjinput-osx`, `libjnidispatch`), pure-Java `Matrix4.class` (from libGDX 1.12.1), and clean offline Steam fallback (removed x86_64-only `libsteamworks4j.dylib`).
+- **1.13:** Added double-clickable `start.command` (`0755`) alongside `start.sh` in `StSv234D1.13.zip` so macOS users can launch directly from Finder without opening Terminal first.
+- **1.14:** Made `StSv234D1.14.zip` truly **Dual-platform** (Windows + native Apple Silicon ARM64 macOS) by keeping Windows `jre/`, `_Redist/`, and `start.bat` alongside macOS `jre-mac/`, `start.command`, and `start.sh`, all sharing one cross-platform `desktop-1.14.jar`.
+- **1.15:** Added new **"Ascension Climb"** game mode on the Play mode select screen (4th panel alongside Standard / Daily Climb / Custom):
+  - Always starts at **Ascension 0** (Ascension selector locked off).
+  - Adds two character-select checkboxes, **both ON by default** (deselectable): **Diverse (All Cards)** (also grants 1 Orb slot on non-Defect characters) and **Colorless Cards**.
+  - Beating Act 3 loops back to Act 1 keeping your deck & relics with **no Endless Blights** and increments **Ascension +1** (`A0 → A1 → … → A20`), winning after beating **Ascension 20** (including the A20 double boss). Full Save & Continue support via `AbstractPlayer.customMods`.
+- **1.16:** Audit fixes for Ascension Climb: updated `LocalVariableTypeTable` alongside `LocalVariableTable` in `_prepend_code`/`_append_before_final_return` (fixing `ClassFormatError` on `CardCrawlGame.getDungeon`), prevented `AscensionClimb` state leakage into Daily/Custom runs, and replaced `CharacterSelectScreen.updateAscensionToggle()` call cleanly so vanilla Ascension hitboxes never overlap the `Diverse`/`Colorless Cards` checkboxes.
+- **1.17:** Shortened Ascension Climb panel description to `"Ascension 0 to 20, nonstop."` and unlocked all 4 characters (`UnlockTracker.isCharacterLocked` → `false`, leaving card/relic unlocks intact) and all Play modes (Daily Climb & Custom Mode unlocked on the Play menu from the start).
 
 ## ModTheSpire Mod Changelog (`mts_cheat_mod/VERSION`)
 - **1.4:** Added standalone ModTheSpire cheat mod (`mts_cheat_mod/` → `StSCheatMod.jar`) implementing all `sts_cheat.ini` + resizable window features via `@SpirePatch` so they work cleanly alongside character/expansion mods on clean `desktop-1.0.jar`.
@@ -43,10 +58,14 @@ Two separate version sequences:
 - **`disable_tutorial = true`** — disables all 11 FTUE tutorial popups (vanilla = false).
 
 ## Installation & Usage
-1. Extract `release/StSv234p1.9.zip` and run `start.bat`.
+1. Extract the zip for your platform:
+   - **Windows / Linux x86 only (`StSv234p1.17.zip`):** extract and run `start.bat`.
+   - **Dual Windows + macOS Apple Silicon / MacBook Neo (`StSv234D1.17.zip` — native ARM64, no Rosetta 2):**
+     - On **Windows:** run `start.bat`.
+     - On **macOS (Apple Silicon):** double-click `start.command` in Finder (Right-click → Open on first run if prompted by Gatekeeper), or run `./start.sh` in Terminal.
    *(Or run `python patch_sts_jar.py "C:\path\to\desktop-1.0.jar"` to patch your existing jar in-place with an automatic `.bak` backup.)*
 2. Edit `sts_cheat.ini` anytime before launching—no need to re-patch!
-3. Check `sts_cheat.log` in the game folder to confirm `[StS Mod v1.9]` loaded your settings.
+3. Check `sts_cheat.log` in the game folder to confirm `[StS Mod v1.17]` loaded your settings.
 
 ## Building
 Update `VERSION` and run:

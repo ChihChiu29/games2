@@ -3,8 +3,12 @@
 Project-specific rules for **StepParty / PawParty** (`com.stepparty.app`), supplementing the repo-level `AGENTS.md`.
 
 ## 0. Mandatory Architecture & Design Docs (Read Before Changing Code or Design)
-- **[`design_principle.md`](./design_principle.md)** — Timeless architectural principles (strict data channel isolation, zero UI/logic duplication, standalone context-free dialogs with a real dialog stack, unified notification bus, offline-first UX). **Read this before editing `design.md` or implementing any change.**
-- **[`design.md`](./design.md)** — Living system & feature design doc (data channeling map, persistent shared chrome, tab layout, standalone dialog catalog, unified in-app & Android OS notification architecture, and modular RN layout). **Update `design.md` whenever adding new features or subsystems.**
+- **[`design_principle.md`](./design_principle.md)** — Timeless architectural principles (strict data channel isolation, zero UI/logic duplication, standalone context-free dialogs with a real dialog stack, unified notification bus, offline-first UX).
+  - **Every future feature, bug fix, or refactor MUST strictly follow `design_principle.md`.**
+  - **Do NOT modify `design_principle.md`** unless the user explicitly asks to change a principle.
+- **[`design.md`](./design.md)** — Living system & feature design doc (data channeling map, persistent shared chrome, tab layout, standalone dialog catalog, unified in-app & Android OS notification architecture, and modular RN layout).
+  - **Update `design.md` whenever adding new features or changing architecture.**
+  - **Mandatory Cross-Check:** Whenever proposing or making any change to `design.md` (or implementing a change), explicitly cross-check the proposal against every section of `design_principle.md` to ensure zero conflicts, zero duplicated controls/components, and clean data-channel boundaries.
 
 ## 1. Monthly / New Gacha Banner Switch Runbook (Mandatory — Follow in Exact Order)
 Whenever the user asks to **"change banner"** or add a new monthly banner, follow every step below in order (do not skip any):

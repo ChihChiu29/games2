@@ -109,6 +109,7 @@ data class StepPartyUiState(
     val updateStatusMessage: String? = null,
     val isLoading: Boolean = false,
     val isSyncing: Boolean = false,
+    val isOffline: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
 )
@@ -697,7 +698,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             }.onSuccess { room ->
                 _uiState.update { ui ->
                     val merged = mergeLocalStepsIntoRoom(room, profile, ui) ?: room
-                    ui.copy(isSyncing = false, roomCurrent = merged)
+                    ui.copy(isSyncing = false, isOffline = false, roomCurrent = merged)
                 }
                 refreshHomeWidget()
                 loadGachaData()
@@ -706,11 +707,29 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 checkAndClaimRoomCoopGoal(_uiState.value.roomCurrent ?: room)
             }.onFailure { err ->
                 refreshHomeWidget()
+                val offline = isNetworkFailure(err)
                 _uiState.update {
-                    it.copy(isSyncing = false, errorMessage = "${currentStrings().syncFailedPrefix}${err.message}")
+                    it.copy(
+                        isSyncing = false,
+                        isOffline = offline,
+                        errorMessage = if (offline) null else "${currentStrings().syncFailedPrefix}${err.message}",
+                    )
                 }
             }
         }
+    }
+
+    private fun isNetworkFailure(err: Throwable): Boolean {
+        var cur: Throwable? = err
+        while (cur != null) {
+            if (cur is java.io.IOException) return true
+            if (cur is com.google.firebase.FirebaseNetworkException) return true
+            if (cur is com.google.firebase.firestore.FirebaseFirestoreException &&
+                cur.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE
+            ) return true
+            cur = cur.cause
+        }
+        return false
     }
 
     fun loadRoomHistory() {

@@ -222,27 +222,36 @@ function PawPartyShell({
     }
   }, [state?.nativeUpdate?.versionName, isZh]);
 
+  // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
+  useEffect(() => {
+    if (state?.isOffline) {
+      notify.setBanner({
+        id: 'offline_mode',
+        tone: 'warning',
+        priority: 85,
+        message: isZh
+          ? '📡 離線模式 — 顯示本機 Health Connect 步數'
+          : '📡 Offline — showing local Health Connect steps',
+        dismissible: false,
+      });
+    } else {
+      notify.dismissBanner('offline_mode');
+    }
+  }, [state?.isOffline, isZh]);
+
   useEffect(() => {
     if (state?.errorMessage) {
-      const lower = state.errorMessage.toLowerCase();
-      const isOffline =
-        lower.includes('offline') ||
-        lower.includes('unable to resolve host') ||
-        lower.includes('unavailable') ||
-        lower.includes('network');
       notify.setBanner({
         id: 'native_error',
-        tone: isOffline ? 'warning' : 'error',
+        tone: 'error',
         priority: 80,
-        message: isOffline
-          ? (isZh ? '📡 離線模式 — 顯示本機 Health Connect 步數' : '📡 Offline — showing local Health Connect steps')
-          : `⚠️ ${state.errorMessage}`,
+        message: `⚠️ ${state.errorMessage}`,
         onDismiss: () => PawPartyBridge.clearMessages(),
       });
     } else {
       notify.dismissBanner('native_error');
     }
-  }, [state?.errorMessage, isZh]);
+  }, [state?.errorMessage]);
 
   useEffect(() => {
     if (state?.infoMessage) {

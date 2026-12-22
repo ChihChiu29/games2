@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { PetSprite } from '../components/PetSprite';
+import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
 import { GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -16,7 +16,7 @@ interface PetsTabProps {
 }
 
 /**
- * Pets Tab — 3 focused subtabs per design.md §2.2:
+ * Pets Tab — 3 focused subtabs per design.md §2.2 using shared <PetTile>:
  *   0 = Collection (Exclusive + Unlocked + Starters + Custom Photo — zero duplication!)
  *   1 = Gacha (Current Banner draw + featured +5% showcase)
  *   2 = Snacks (Inventory bag — tap to gift a friend)
@@ -38,23 +38,6 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       render: (close, live) => <PetCareDialog pet={sk} state={live ?? state} onClose={close} />,
     });
   };
-
-  const renderEquippedDot = (equipped: boolean) =>
-    equipped ? (
-      <View
-        style={{
-          position: 'absolute',
-          top: 4,
-          right: 4,
-          backgroundColor: COLORS.coral,
-          borderRadius: 8,
-          paddingHorizontal: 4,
-          paddingVertical: 1,
-        }}
-      >
-        <Text style={{ color: '#FFF', fontSize: 8, fontWeight: '800' }}>✓</Text>
-      </View>
-    ) : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -92,27 +75,20 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             <View style={[styles.card, { marginBottom: 10 }]}>
               <Text style={styles.sectionTitle}>✨ {isZh ? '限定專屬' : 'Exclusive'} ({exclusiveSkins.length})</Text>
               <View style={styles.grid4}>
-                {exclusiveSkins.map(sk => {
-                  const equipped = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
-                  const h = state.gachaState.petHearts[sk.id]?.hearts ?? 0;
-                  const rt = RARITY_THEME[sk.rarity] ?? RARITY_THEME.legend;
-                  return (
-                    <TouchableOpacity
-                      key={sk.id}
-                      style={[
-                        styles.petTile,
-                        { backgroundColor: rt.bg, borderColor: rt.border, borderWidth: 1.5 },
-                        equipped && styles.petTileActive,
-                      ]}
-                      onPress={() => openPetCare(sk)}
-                    >
-                      {renderEquippedDot(equipped)}
-                      <PetSprite avatarType="preset" avatarId={sk.id} frame1Url={sk.frame1Url} frame2Url={sk.frame2Url} size={44} animate={equipped} rarity={sk.rarity} />
-                      <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{isZh ? sk.nameZh : sk.nameEn}</Text>
-                      <Text style={styles.heartText}>{sk.stars} ♥{h.toFixed(1)}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
+                {exclusiveSkins.map(sk => (
+                  <PetTile
+                    key={sk.id}
+                    id={sk.id}
+                    label={isZh ? sk.nameZh : sk.nameEn}
+                    rarity={sk.rarity}
+                    stars={sk.stars}
+                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    frame1Url={sk.frame1Url}
+                    frame2Url={sk.frame2Url}
+                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
+                    onPress={() => openPetCare(sk)}
+                  />
+                ))}
               </View>
             </View>
           )}
@@ -126,27 +102,20 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               </Text>
             ) : (
               <View style={styles.grid4}>
-                {regularUnlocked.map(sk => {
-                  const equipped = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
-                  const h = state.gachaState.petHearts[sk.id]?.hearts ?? 0;
-                  const rt = RARITY_THEME[sk.rarity] ?? RARITY_THEME.common;
-                  return (
-                    <TouchableOpacity
-                      key={sk.id}
-                      style={[
-                        styles.petTile,
-                        { backgroundColor: rt.bg, borderColor: rt.border, borderWidth: sk.rarity === 'legend' ? 2 : 1.3 },
-                        equipped && styles.petTileActive,
-                      ]}
-                      onPress={() => openPetCare(sk)}
-                    >
-                      {renderEquippedDot(equipped)}
-                      <PetSprite avatarType="preset" avatarId={sk.id} frame1Url={sk.frame1Url} frame2Url={sk.frame2Url} size={44} animate={equipped} rarity={sk.rarity} />
-                      <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{isZh ? sk.nameZh : sk.nameEn}</Text>
-                      <Text style={styles.heartText}>{sk.stars} ♥{h.toFixed(1)}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
+                {regularUnlocked.map(sk => (
+                  <PetTile
+                    key={sk.id}
+                    id={sk.id}
+                    label={isZh ? sk.nameZh : sk.nameEn}
+                    rarity={sk.rarity}
+                    stars={sk.stars}
+                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    frame1Url={sk.frame1Url}
+                    frame2Url={sk.frame2Url}
+                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
+                    onPress={() => openPetCare(sk)}
+                  />
+                ))}
               </View>
             )}
           </View>
@@ -160,35 +129,29 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               </TouchableOpacity>
             </View>
             <View style={styles.grid4}>
-              {state.starterPresets.map(pr => {
-                const equipped = state.profile.avatarType === 'preset' && state.profile.avatarId === pr.id;
-                const h = state.gachaState.petHearts[pr.id]?.hearts ?? 3.0;
-                return (
-                  <TouchableOpacity
-                    key={pr.id}
-                    style={[styles.petTile, equipped && styles.petTileActive]}
-                    onPress={() =>
-                      openPetCare({
-                        id: pr.id,
-                        nameEn: pr.label,
-                        nameZh: pr.label,
-                        rarity: 'common',
-                        stars: '',
-                        frame1Url: null,
-                        frame2Url: null,
-                        souvenirPostcardUrl: null,
-                        seasonId: 'starter',
-                        hasBundledDrawable: true,
-                      })
-                    }
-                  >
-                    {renderEquippedDot(equipped)}
-                    <PetSprite avatarType="preset" avatarId={pr.id} size={44} animate={equipped} />
-                    <Text style={styles.tileLabel} numberOfLines={1}>{pr.label}</Text>
-                    <Text style={styles.heartText}>♥{h.toFixed(1)}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {state.starterPresets.map(pr => (
+                <PetTile
+                  key={pr.id}
+                  id={pr.id}
+                  label={pr.label}
+                  hearts={state.gachaState.petHearts[pr.id]?.hearts ?? 3.0}
+                  equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === pr.id}
+                  onPress={() =>
+                    openPetCare({
+                      id: pr.id,
+                      nameEn: pr.label,
+                      nameZh: pr.label,
+                      rarity: 'common',
+                      stars: '',
+                      frame1Url: null,
+                      frame2Url: null,
+                      souvenirPostcardUrl: null,
+                      seasonId: 'starter',
+                      hasBundledDrawable: true,
+                    })
+                  }
+                />
+              ))}
             </View>
           </View>
         </ScrollView>
@@ -266,17 +229,18 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             <View style={styles.grid4}>
               {state.gachaSeason.skins.map(sk => {
                 const unlocked = state.gachaState.unlockedSkinIds.includes(sk.id);
-                const equipped = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
-                const h = state.gachaState.petHearts[sk.id]?.hearts ?? 0;
-                const rt = RARITY_THEME[sk.rarity] ?? RARITY_THEME.common;
                 return (
-                  <TouchableOpacity
+                  <PetTile
                     key={sk.id}
-                    style={[
-                      styles.petTile,
-                      unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth: sk.rarity === 'legend' ? 2 : 1.3 },
-                      equipped && styles.petTileActive,
-                    ]}
+                    id={sk.id}
+                    label={isZh ? sk.nameZh : sk.nameEn}
+                    rarity={sk.rarity}
+                    stars={sk.stars}
+                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    frame1Url={sk.frame1Url}
+                    frame2Url={sk.frame2Url}
+                    unlocked={unlocked}
+                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
                     onPress={() => {
                       if (unlocked) {
                         openPetCare(sk);
@@ -287,23 +251,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                         );
                       }
                     }}
-                  >
-                    {renderEquippedDot(equipped)}
-                    <PetSprite
-                      avatarType="preset"
-                      avatarId={sk.id}
-                      frame1Url={sk.frame1Url}
-                      frame2Url={sk.frame2Url}
-                      size={44}
-                      animate={equipped}
-                      silhouette={!unlocked}
-                      rarity={unlocked ? sk.rarity : undefined}
-                    />
-                    <Text style={[styles.tileLabel, unlocked && { color: rt.text }]} numberOfLines={2}>
-                      {unlocked ? (isZh ? sk.nameZh : sk.nameEn) : '???'}
-                    </Text>
-                    {unlocked && <Text style={styles.heartText}>{sk.stars} ♥{h.toFixed(1)}</Text>}
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </View>

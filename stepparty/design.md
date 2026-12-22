@@ -49,32 +49,32 @@ Eliminates duplicated language buttons, sync buttons, and inconsistent headers a
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.17 · 1.18]  [#ROOM]    [中/EN] [🔊] [↻] │
+│ 🐾 PawParty  [v4.20 · 1.22]             [中/EN] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
-│ [Global Notification Banner Slot — OTA / Offline / Info] │
+│ [Global Notification Banner Slot — OTA/Shell/Offline]    │
 ├──────────────────────────────────────────────────────────┤
 │                                                          │
 │                  Active Tab Screen Content               │
 │                                                          │
 ├──────────────────────────────────────────────────────────┤
-│   🏃 Party   |   🐾 Pets   |   💌 Social  | 📊  |  ⚙️    │
+│   🏃 Party   |   🐾 Pets   |   📢 Social  | 📊  |  ⚙️    │
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`), compact version pill (`v4.17 · 1.18`), active room pill (`#ROOM`).
-- **Right (Persistent across all 5 tabs):**
+- **Left:** App brand (`🐾 PawParty`) and compact version pill (`v4.20 · 1.22`). *(Room ID is shown prominently on the Party room card and editable/shareable in Settings.)*
+- **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`中/EN`)** — single implementation; removed from Party & Settings tabs.
-  - **BGM Toggle (`🔊/🔇`)** — single implementation.
-  - **Sync Button (`↻`)** — triggers offline-first local Health Connect read + Firebase sync, shows subtle spinner while syncing.
+  - **BGM Toggle (`🎵/🔇`)** — single implementation.
+  - **Sync Button (`↻`)** — triggers offline-first local Health Connect read + Firebase sync, shows `⏳` while syncing.
 
 ### 2.2 Clean Tab Responsibilities (5 Tabs)
 Each tab lives in its own file under `src/rn/src/tabs/` and owns **only** its screen content:
 
-1. **`PartyTab.tsx` (`🏃 Party`)** — Weekly race track, competition medals (`👑🥈🥉`), reset countdown, step source status chip, co-op goal card, daily walk streak badges (`🔥 Xd`), showoff postcards, tapping own pet → `PetCareDialog`, tapping friend's pet → `FriendVisitDialog`.
-2. **`PetsTab.tsx` (`🐾 Pets`)** — Subtabs: **Collection** (unlocked/locked pets, `🔥 +5%` featured badge, tap → `PetCareDialog`), **Gacha** (monthly banner showcase, pity counter, pull button → `GachaResultDialog`), **Snacks** (seasonal & base snack inventory, tap to feed or gift).
-3. **`SocialTab.tsx` (`💌 Social`)** — Subtabs: **Moments (`朋友圈`)** (last 50 posts, emoji reactions, 1-line replies, compose button → `PostcardComposerDialog` / post composer) & **Postcards** (unified timeline of sent/received/5♥ souvenirs, compose button → `PostcardComposerDialog`, tap card → `PostcardViewerDialog`).
-4. **`HistoryTab.tsx` (`📊 History`)** — Interactive `DailyStepsChart` (7D / 30D / 90D / 1Y / 2Y, works offline for recent days) + Past Weeks Room Leaderboard with pet icons & medals.
-5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Concise Quick Guide at top, Profile & Room editor (nickname, custom photo avatar, 5 speech bubbles, room switch, Showoff Postcard picker), Health Connect status/permissions, Versions & Updates card (Content Patch vs App Shell). *(No duplicate Language or BGM toggles.)*
+1. **`PartyTab.tsx` (`🏃 Party`)** — Room card + countdown + Health Connect chip, weekly co-op goal, race track with medals (`👑🥈🥉`), walk streaks (`🔥 Xd`), showoff postcards, tapping own pet (`👆 照顧`) → `PetCareDialog`, tapping friend's pet (`👆 互動`) → `FriendVisitDialog` (which houses 3-tap Cheer + anonymous vote-to-kick).
+2. **`PetsTab.tsx` (`🐾 Pets`)** — 3 subtabs using shared `<PetTile>` (zero duplication): **Pets (`🐾 圖鑑`)** (Exclusive, Unlocked, Starters + Custom Photo), **Gacha (`🎁 扭蛋`)** (monthly banner + `🔥 +5%` featured roster), **Snacks (`🍓 點心`)** (bag — tap to gift).
+3. **`SocialTab.tsx` (`📢 Social`)** — Subtabs: **Moments (`朋友圈`)** (last 50 posts, emoji reactions, 1-line replies, `ConfirmDialog`-guarded deletes, slim inline compose bar) & **Postcards (`明信片`)** (unified timeline, send composer, `PostcardViewerDialog`).
+4. **`HistoryTab.tsx` (`📊 History`)** — Defaults to **My Daily Steps (`📊 我的每日步數`)** (`DailyStepsChart`, works offline for recent days) + **Weekly Ranks (`🏆 每週排名`)** with pet icons & medals.
+5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Avatar & Health Connect → **Profile & Room** (with one-tap `📤 分享` Room ID) → **Versions & Updates** (outline manual check buttons; coral CTA only when update is available). *(No duplicate Language or BGM toggles.)*
 
 ---
 
@@ -120,8 +120,8 @@ Single API used everywhere in RN JS (`notify.toast(...)`, `notify.banner(...)`, 
 
 | Tier | Component | Auto-Dismiss | Max Visible | Examples |
 |---|---|---|---|---|
-| **Tier 1: Toast** | Floating pill at bottom-above-tabbar | Yes (`2.5s`) | 1 (latest replaces) | `❤️ +0.01♥`, `Saved to Gallery!`, `Already on latest version`, `Copied room code`. |
-| **Tier 2: Global Banner** | Compact bar below Global Top Bar | No (dismissible `✕` or resolved) | 1 highest-priority + expandable count | Content Patch OTA available (tap to update), App Shell APK update available, Offline mode ("Showing local Health Connect steps"), Sync error. |
+- **Tier 1: Toast (`ToastOverlay`)** — Mounted outside `<Modal>` when `stack.length === 0` and inside `DialogHost`'s `<Modal>` when `stack.length > 0`, so toasts are always visible above dialogs on Android.
+- **Tier 2: Global Banner (`GlobalBannerSlot`)** — Priority-ordered bar below `GlobalHeader`: OTA update (`100`) > App Shell update (`90`) > Explicit native `isOffline` amber banner (`85`, zero string-sniffing) > Native error (`80`).
 | **Tier 3: Immediate Dialog** | Pushed to top of `DialogHost` stack | User action | Stacked | Incoming Postcard delivery (foreground, **any tab**), 5♥ Souvenir, Weekly Recap, Gacha Reveal, Kicked Notice. |
 
 ### 4.2 Android OS Notifications ($0 Spark Tier — Hybrid Push + Periodic Check)
@@ -152,8 +152,8 @@ stepparty/src/rn/src/
 ├── nativeBridge.ts               # Native bridge wrapper + GitHub fallback
 ├── components/                   # Reusable UI primitives
 │   ├── AppDialog.tsx             # Unified dialog shell template
-│   ├── GlobalHeader.tsx          # Persistent top bar (brand, version, room, 中/EN, BGM, Sync)
-│   ├── BottomTabBar.tsx          # 5-tab bar with unread badges
+│   ├── GlobalHeader.tsx          # Persistent top bar (brand, version, 中/EN, 🎵/🔇, ↻)
+│   ├── PetTile.tsx               # Shared pet tile (Exclusive, Unlocked, Banner, Starters)
 │   ├── PetSprite.tsx
 │   ├── PostcardView.tsx
 │   ├── DailyStepsChart.tsx
@@ -187,12 +187,5 @@ stepparty/src/rn/src/
 Each phase is independently testable via visual preview + independent QA and shippable on its own:
 
 - **Phase 1 (Done — `v4.17` `#81`):** Offline-first local Health Connect steps (Client → Firebase decoupling) & skip redundant `ACTIVITY_RECOGNITION` prompt when Health Connect is available.
-- **Phase 2 (OTA-only JS Refactor — Core Infrastructure):**
-  - Extract `theme.ts`, `components/GlobalHeader.tsx`, `components/AppDialog.tsx`, `dialogs/DialogHost.tsx` (real stack), and `notifications/NotificationCenter.tsx` (Toast + Global Banner).
-  - Remove duplicated Language/BGM/Sync controls from individual tabs; route all `Alert.alert`, `pokeToast`, `otaBanner`, and `errorMessage` through `NotificationCenter` / `ConfirmDialog`.
-  - Make incoming postcard delivery pop up immediately on **any tab** via `DialogHost`.
-- **Phase 3 (OTA-only JS Refactor — Standalone Dialogs & Modular Tabs):**
-  - Extract all standalone dialogs into `src/rn/src/dialogs/` and all 5 tabs into `src/rn/src/tabs/` so `App.tsx` shrinks from 133 KB to a ~150-line shell.
-- **Phase 4 (Native App Shell — Android OS Social Notifications):**
-  - Add `PawPartyNotificationHelper.kt` (`POST_NOTIFICATIONS` on Android 13+, 3 notification channels, local `notifiedIds` dedup, deep-link tap handling).
-  - Wire hybrid Layer A (real-time background Firestore listener) + Layer B (15-min `StepSyncWorker` check) for incoming postcards, cheers, and snack gifts.
+- **Phase 2 & 3 (Done — `v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Extracted `theme.ts`, `GlobalHeader`, `AppDialog`, `PetTile`, real `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, standalone dialogs (`ConfirmDialog`, `PetCareDialog`, `FriendVisitDialog`, `PostcardDialogs`, `EventDialogs`), 5 modular tabs, and explicit native `isOffline` channel state.
+- **Phase 4 (Done — `v4.18`–`v4.19`):** Added `PawPartyNotificationHelper.kt` (`POST_NOTIFICATIONS` on Android 13+, 3 notification channels registered on startup, local `notifiedIds` dedup, `open_target` deep-links in `MainActivity.onCreate`/`onNewIntent`) + hybrid Layer A (real-time background Firestore listeners) & Layer B (15-min `StepSyncWorker` fallback).

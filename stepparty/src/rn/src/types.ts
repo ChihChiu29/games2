@@ -173,6 +173,7 @@ export interface PawPartyState {
   stepSourceStatus: string;
   isLoading: boolean;
   isSyncing: boolean;
+  isOffline?: boolean;
   isDrawingGacha: boolean;
   isSendingPostcard: boolean;
   isPostingBulletin: boolean;

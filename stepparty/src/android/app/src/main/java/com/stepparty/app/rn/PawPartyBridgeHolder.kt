@@ -60,6 +60,7 @@ object PawPartyBridgeHolder {
         root.put("stepSourceStatus", state.stepSourceStatus.name)
         root.put("isLoading", state.isLoading)
         root.put("isSyncing", state.isSyncing)
+        root.put("isOffline", state.isOffline)
         root.put("isDrawingGacha", state.isDrawingGacha)
         root.put("isSendingPostcard", state.isSendingPostcard)
         root.put("isPostingBulletin", state.isPostingBulletin)

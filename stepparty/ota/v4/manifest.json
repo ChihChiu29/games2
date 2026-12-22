@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.21",
+  "bundleVersion": "1.22",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "ba40156eabde7d625013303f6faef3b8864c6df7998c9186e76ed6053b1ed166",
-  "changelogEn": "UI & reliability polish: visible toasts over dialogs, Pets subtabs (Pets/Gacha/Snacks), cleaner Party & Settings layout, confirmation dialogs for deletes, offline & shell update banners, and notification deep-links!",
-  "changelogZh": "體驗與介面全面打磨：彈窗內即時顯示戳戳提示、寵物頁改為三子分頁（圖鑑/扭蛋/點心）、更俐落的派對與設定排版、刪除確認彈窗、離線與更新提示條，以及系統通知點擊直達！"
+  "sha256": "56971d8879348830ebcdd0509c67c49b540f788d643d30494d2d6afb308f7aed",
+  "changelogEn": "Clean explicit offline indicator and shared PetTile UI across all pet grids.",
+  "changelogZh": "更精準的離線模式偵測與統一的寵物卡片元件。"
 }

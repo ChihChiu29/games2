@@ -18,7 +18,7 @@ BUILD_TMP="${SCRIPT_DIR}/build_tmp"
 STAGE_DIR="${BUILD_TMP}/pkg"
 OUT_ZIP="${REL_DIR}/quake2dospure_${VERSION}.zip"
 
-DJGPP_DIR="/home/chih/Workspace/git/games2/NH5/NetHack/lib/djgpp"
+DJGPP_DIR="/home/chih/Workspace/git/games2/old_mods/NH5/NetHack/lib/djgpp"
 CWSDPMI_EXE="${DJGPP_DIR}/cwsdpmi/bin/CWSDPMI.EXE"
 
 if [ ! -f "${PAKS_DIR}/pak0.pak" ] || [ ! -f "${PAKS_DIR}/pak1.pak" ]; then

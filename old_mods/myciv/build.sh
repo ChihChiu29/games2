@@ -17,7 +17,7 @@ BUILD_TMP="${SCRIPT_DIR}/build_tmp"
 STAGE_DIR="${BUILD_TMP}/pkg"
 OUT_ZIP="${REL_DIR}/civ_${VERSION}_dospure.zip"
 
-DJGPP_DIR="/home/chih/Workspace/git/games2/NH5/NetHack/lib/djgpp"
+DJGPP_DIR="/home/chih/Workspace/git/games2/old_mods/NH5/NetHack/lib/djgpp"
 CWSDSTUB_EXE="${DJGPP_DIR}/cwsdpmi/bin/CWSDSTUB.EXE"
 CWSDPMI_EXE="${DJGPP_DIR}/cwsdpmi/bin/CWSDPMI.EXE"
 

@@ -10,6 +10,18 @@ Project-specific rules for **StepParty / PawParty** (`com.stepparty.app`), suppl
   - **Update `design.md` whenever adding new features or changing architecture.**
   - **Mandatory Cross-Check:** Whenever proposing or making any change to `design.md` (or implementing a change), explicitly cross-check the proposal against every section of `design_principle.md` to ensure zero conflicts, zero duplicated controls/components, and clean data-channel boundaries.
 
+### Mandatory Change Workflow (Follow in Exact Order on Every Request)
+Whenever the user makes a feature, bug-fix, or refactor request (skip only for pure Q&A):
+1. **Write `stepparty/todo.md`** with a concrete, ordered plan of how to achieve what the user asked (every requested item explicitly listed so nothing gets dropped).
+2. **Check `todo.md` against `design.md` and `design_principle.md`** — modify the plan if there are any conflicts, duplicated controls/components, data-channel leaks, or unnecessary APK changes (prefer server-driven → OTA → APK last).
+3. **Implement the change** (updating `todo.md` progress as you go).
+4. **Run an independent subagent** (fresh conversation context) to audit/verify the built output & code for issues, and fix every issue found.
+5. **If any issue was found in step #4, repeat step #4** (rebuild + re-verify with a fresh independent subagent) until an independent subagent returns `VERDICT: NO ISSUES FOUND`.
+6. **Evaluate `design.md`:** Check if the change is significant enough that `design.md` should be updated to stay accurate.
+7. **If `design.md` is updated**, double-check that the updated `design.md` satisfies every rule in `design_principle.md`.
+8. **If the answer to #7 is NO**, go back to **step #2** and revise the plan/implementation.
+9. **If the answer to #7 is YES** (or `design.md` needed no update), we are done — commit, push, and publish.
+
 ## 1. Monthly / New Gacha Banner Switch Runbook (Mandatory — Follow in Exact Order)
 Whenever the user asks to **"change banner"** or add a new monthly banner, follow every step below in order (do not skip any):
 

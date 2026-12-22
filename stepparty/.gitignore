@@ -18,3 +18,4 @@ release/*.apk
 src/rn/node_modules/
 src/rn/preview/screenshots/
 src/android/app/src/main/assets/index.android.bundle
+todo.md

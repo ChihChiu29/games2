@@ -1,6 +1,10 @@
 # StepParty Project Instructions (`stepparty/AGENTS.md`)
 
-Project-specific rules for **StepParty** (`com.stepparty.app`), supplementing the repo-level `AGENTS.md`.
+Project-specific rules for **StepParty / PawParty** (`com.stepparty.app`), supplementing the repo-level `AGENTS.md`.
+
+## 0. Mandatory Architecture & Design Docs (Read Before Changing Code or Design)
+- **[`design_principle.md`](./design_principle.md)** — Timeless architectural principles (strict data channel isolation, zero UI/logic duplication, standalone context-free dialogs with a real dialog stack, unified notification bus, offline-first UX). **Read this before editing `design.md` or implementing any change.**
+- **[`design.md`](./design.md)** — Living system & feature design doc (data channeling map, persistent shared chrome, tab layout, standalone dialog catalog, unified in-app & Android OS notification architecture, and modular RN layout). **Update `design.md` whenever adding new features or subsystems.**
 
 ## 1. Monthly / New Gacha Banner Switch Runbook (Mandatory — Follow in Exact Order)
 Whenever the user asks to **"change banner"** or add a new monthly banner, follow every step below in order (do not skip any):

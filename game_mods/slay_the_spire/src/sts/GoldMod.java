@@ -44,7 +44,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class GoldMod {
-    public static final String MOD_VERSION = "1.17";
+    public static final String MOD_VERSION = "1.21";
     private static volatile double multiplier = 5.0;
     private static volatile int startingPotionSlots = 5;
     private static volatile int cardsPerTurn = 6;
@@ -476,14 +476,16 @@ public final class GoldMod {
         if (vp != null) {
             float ww = (float) Settings.WIDTH;
             float wh = (float) Settings.HEIGHT;
-            if (ww > 0f && wh > 0f && (vp.getWorldWidth() != ww || vp.getWorldHeight() != wh)) {
-                vp.setWorldSize(ww, wh);
+            if (ww > 0f && wh > 0f) {
+                if (vp.getWorldWidth() != ww || vp.getWorldHeight() != wh) {
+                    vp.setWorldSize(ww, wh);
+                }
                 Camera cam = vp.getCamera();
                 if (cam != null) {
                     cam.position.set(ww / 2.0f, wh / 2.0f, 0.0f);
                 }
             }
-            vp.update(width, height, false);
+            vp.update(width, height, true);
         }
     }
 
@@ -640,10 +642,9 @@ public final class GoldMod {
 
     private static void ensureClimbHitboxes() {
         float s = Settings.scale;
-        float w = 340.0f * s;
-        float h = 48.0f * s;
-        float cx = Settings.WIDTH / 2.0f;
-        float cy = 70.0f * s;
+        float w = 420.0f * s;
+        float h = 72.0f * s;
+        float cx = Settings.WIDTH - 320.0f * s;
         if (diverseHb == null) {
             diverseHb = new Hitbox(w, h);
         } else {
@@ -654,8 +655,8 @@ public final class GoldMod {
         } else {
             colorlessHb.resize(w, h);
         }
-        diverseHb.move(cx - 200.0f * s, cy);
-        colorlessHb.move(cx + 200.0f * s, cy);
+        diverseHb.move(cx, 610.0f * s);
+        colorlessHb.move(cx, 520.0f * s);
     }
 
     private static boolean isAnyCharSelected(CharacterSelectScreen screen) {
@@ -714,45 +715,46 @@ public final class GoldMod {
 
     private static void renderClimbCheckbox(SpriteBatch sb, Hitbox hb, String label, boolean checked) {
         float s = Settings.scale;
-        float boxX = hb.x + 24.0f * s;
+        float boxScale = 1.25f * s;
+        float boxX = hb.x + 36.0f * s;
         float boxY = hb.cY;
         sb.setColor(Color.WHITE);
         sb.draw(
             ImageMaster.OPTION_TOGGLE,
-            boxX - 16.0f, boxY - 16.0f,
-            16.0f, 16.0f, 32.0f, 32.0f,
-            s, s, 0.0f, 0, 0, 32, 32, false, false
+            boxX - 32.0f, boxY - 32.0f,
+            32.0f, 32.0f, 64.0f, 64.0f,
+            boxScale, boxScale, 0.0f, 0, 0, 64, 64, false, false
         );
         if (checked) {
             sb.draw(
                 ImageMaster.OPTION_TOGGLE_ON,
-                boxX - 16.0f, boxY - 16.0f,
-                16.0f, 16.0f, 32.0f, 32.0f,
-                s, s, 0.0f, 0, 0, 32, 32, false, false
+                boxX - 32.0f, boxY - 32.0f,
+                32.0f, 32.0f, 64.0f, 64.0f,
+                boxScale, boxScale, 0.0f, 0, 0, 64, 64, false, false
             );
         }
         Color textCol = hb.hovered ? Settings.GOLD_COLOR : Settings.CREAM_COLOR;
-        FontHelper.renderFontLeft(sb, FontHelper.cardTitleFont, label, boxX + 24.0f * s, boxY, textCol);
+        FontHelper.renderFontLeft(sb, FontHelper.cardTitleFont, label, boxX + 44.0f * s, boxY, textCol);
         hb.render(sb);
     }
 
     public static void onCharSelectRender(CharacterSelectScreen screen, SpriteBatch sb) {
         if (!inAscensionClimbSelect || screen == null || sb == null) return;
         float s = Settings.scale;
-        float cx = Settings.WIDTH / 2.0f;
         if (!isAnyCharSelected(screen)) {
             FontHelper.renderFontCentered(
                 sb, FontHelper.cardTitleFont,
                 "Ascension Climb (A0 -> A20)",
-                cx, Settings.HEIGHT - 70.0f * s, Settings.GOLD_COLOR
+                Settings.WIDTH / 2.0f, Settings.HEIGHT - 70.0f * s, Settings.GOLD_COLOR, 1.125f
             );
             return;
         }
         ensureClimbHitboxes();
+        float cx = Settings.WIDTH - 320.0f * s;
         FontHelper.renderFontCentered(
             sb, FontHelper.cardTitleFont,
             "Ascension Climb (A0 -> A20)",
-            cx, 118.0f * s, Settings.GOLD_COLOR
+            cx, 700.0f * s, Settings.GOLD_COLOR, 1.125f
         );
         renderClimbCheckbox(sb, diverseHb, "Diverse (All Cards)", climbDiverse);
         renderClimbCheckbox(sb, colorlessHb, "Colorless Cards", climbColorless);

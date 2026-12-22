@@ -1,6 +1,6 @@
 # Slay the Spire (Nintendo Switch) Mod & SuperXCI Builder
 
-Version is tracked in `VERSION` (currently `1.13`).
+Version is tracked in `VERSION` (currently `1.15`).
 
 Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288) into a single standalone trimmed **SuperXCI**.
 
@@ -33,9 +33,11 @@ Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288
 - **1.11:** Moved the Ascension Climb header and checkboxes to the open **middle-right** of Character Select (`x = W - 280 * scale`, `y = 690 / 610 / 530 * scale` with generous 80px spacing) so they never get buried under bottom UI even with Switch **Large Text** enabled.
 - **1.12:** Fixed cropped checkbox texture (`OPTION_TOGGLE` / `OPTION_TOGGLE_ON` are full 64×64 textures, restoring `origin=32`, `size=64×64`, `src=64×64`) and enlarged both the checkbox icon (`1.25x` scale) and option labels (`1.05x` font scale) at `x = W - 320 * scale`, `y = 700 / 610 / 520 * scale`.
 - **1.13:** Fixed Diverse & Colorless Cards checkboxes being wiped out on run start: moved `AbstractPlayer::customMods` + `ModHelper::set_Mods` + `ModHelper::clearNulls` setup from `CharacterSelectScreen::updateButtons` into `CardCrawlGame::getDungeon` (`H_get_dungeon_exordium`, `floorNum <= 0`) so it executes *after* `CardCrawlGame::update()`'s `ModHelper::setModsFalse()` and `AbstractPlayer::<init>`'s `customMods = null` and right *before* `Exordium::$Ctor` builds the card pools; also grants 1 orb slot (`masterMaxOrbs = 1`) to non-Defect characters when Diverse is checked.
+- **1.14:** Golden Master audit fix: registered all 5 cached `java.lang.String` `.bss` slots (`0x0559EE30..0x0559EE50`) with BDWGC via `GC_add_roots` (`0x02B5C690`) inside `H_alloc_str` so garbage collection can never reclaim cached UI/mod-ID strings mid-session.
+- **1.15:** Second independent red-team audit fix: added `ModHelper::clearNulls()` (`0x00968BE0`) in `H_load_save_tail` when continuing an Ascension Climb save so the `null` entry appended by `ModHelper::setMods` for `"AscensionClimb"` is stripped cleanly (preventing TopPanel daily-mod icon/hitbox offset and potential `NullPointerException`).
 
 ## Output
-- `release/EdenStS1.13.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.13.xci`)
+- `release/EdenStS1.15.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.15.xci`)
 
 ## Rebuild with Custom Values
 ```bash

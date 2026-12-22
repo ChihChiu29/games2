@@ -9,6 +9,10 @@ mkdir -p build release cache/arm64_natives
 sed -i -E "s/(public static final String MOD_VERSION = \")[^\"]+(\";)/\1${VERSION}\2/" src/sts/GoldMod.java
 
 "$JDK/javac" --release 8 -cp desktop-1.0.jar -d build src/sts/GoldMod.java
+mkdir -p build/mac_compat
+"$JDK/javac" --release 8 -cp desktop-1.0.jar -d build/mac_compat \
+    src/mac_compat/com/badlogic/gdx/graphics/g2d/Gdx2DPixmap.java \
+    src/mac_compat/com/codedisaster/steamworks/SteamUtils.java
 python3 make_patcher.py
 
 if [ -f desktop-1.0.jar ]; then
@@ -113,9 +117,17 @@ def read_jar_entry(jar_path, entry_name):
     with zipfile.ZipFile(jar_path, "r") as z:
         return z.read(entry_name)
 
-# Prepare native macOS ARM64 replacements for desktop-<ver>.jar
+# Prepare native libGDX 1.12.1 (all desktop OSes: Windows, Linux x64, macOS ARM64) + ARM64 LWJGL/JInput/JNA replacements
+gdx_win32 = read_jar_entry(os.path.join(natives_dir, "gdx-natives.jar"), "gdx.dll")
+gdx_win64 = read_jar_entry(os.path.join(natives_dir, "gdx-natives.jar"), "gdx64.dll")
+gdx_lin64 = read_jar_entry(os.path.join(natives_dir, "gdx-natives.jar"), "libgdx64.so")
 gdx_arm64 = read_jar_entry(os.path.join(natives_dir, "gdx-natives.jar"), "libgdxarm64.dylib")
 gdx_matrix4 = read_jar_entry(os.path.join(natives_dir, "gdx-1.12.1.jar"), "com/badlogic/gdx/math/Matrix4.class")
+gdx_2dpixmap = open("build/mac_compat/com/badlogic/gdx/graphics/g2d/Gdx2DPixmap.class", "rb").read()
+steam_utils = open("build/mac_compat/com/codedisaster/steamworks/SteamUtils.class", "rb").read()
+ft_win32 = read_jar_entry(os.path.join(natives_dir, "gdx-freetype-natives.jar"), "gdx-freetype.dll")
+ft_win64 = read_jar_entry(os.path.join(natives_dir, "gdx-freetype-natives.jar"), "gdx-freetype64.dll")
+ft_lin64 = read_jar_entry(os.path.join(natives_dir, "gdx-freetype-natives.jar"), "libgdx-freetype64.so")
 freetype_arm64 = read_jar_entry(os.path.join(natives_dir, "gdx-freetype-natives.jar"), "libgdx-freetypearm64.dylib")
 lwjgl_arm64 = read_jar_entry(os.path.join(natives_dir, "lwjgl-natives-osx.jar"), "liblwjgl.dylib")
 openal_arm64 = read_jar_entry(os.path.join(natives_dir, "lwjgl-natives-osx.jar"), "openal.dylib")
@@ -124,10 +136,19 @@ jna_arm64 = read_jar_entry(os.path.join(natives_dir, "jna.jar"), "com/sun/jna/da
 
 # Note: libGDX 1.9.5 SharedLibraryLoader sets is64Bit=false on os.arch=aarch64,
 # so it loads libgdx.dylib & libgdx-freetype.dylib (not *64.dylib). Populate both names.
+# Also update Windows/Linux gdx & gdx-freetype natives to 1.12.1 so all platforms match Gdx2DPixmap's 1.12.1 JNI ABI.
 replacements = {
+    "gdx.dll": gdx_win32,
+    "gdx64.dll": gdx_win64,
+    "libgdx64.so": gdx_lin64,
     "libgdx.dylib": gdx_arm64,
     "libgdx64.dylib": gdx_arm64,
     "com/badlogic/gdx/math/Matrix4.class": gdx_matrix4,
+    "com/badlogic/gdx/graphics/g2d/Gdx2DPixmap.class": gdx_2dpixmap,
+    "com/codedisaster/steamworks/SteamUtils.class": steam_utils,
+    "gdx-freetype.dll": ft_win32,
+    "gdx-freetype64.dll": ft_win64,
+    "libgdx-freetype64.so": ft_lin64,
     "libgdx-freetype.dylib": freetype_arm64,
     "libgdx-freetype64.dylib": freetype_arm64,
     "liblwjgl.dylib": lwjgl_arm64,

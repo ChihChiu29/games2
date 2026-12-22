@@ -1,9 +1,9 @@
 # Slay the Spire (PC / `desktop-1.0.jar`) Configurable Mod
 
 Two separate version sequences:
-- **Standalone Portable Zips (`VERSION`, currently `1.17`):** direct patch of `desktop-1.0.jar` packed into two series (no loose `.jar` in `release/`):
-  - **`release/StSv234p1.17.zip`** — Windows/Linux x86_64 only (`jre/` + `start.bat`).
-  - **`release/StSv234D1.17.zip`** — **Dual Windows + Native Apple Silicon ARM64 macOS** (ZERO Rosetta 2: single `desktop-1.17.jar` for both OSes, Windows `jre/` + `start.bat`, and macOS `jre-mac/` Azul Zulu 8 `aarch64` + double-clickable `start.command` + `start.sh`).
+- **Standalone Portable Zips (`VERSION`, currently `1.21`):** direct patch of `desktop-1.0.jar` packed into two series (no loose `.jar` in `release/`):
+  - **`release/StSv234p1.21.zip`** — Windows/Linux x86_64 only (`jre/` + `start.bat`).
+  - **`release/StSv234D1.21.zip`** — **Dual Windows + Native Apple Silicon ARM64 macOS** (ZERO Rosetta 2: single `desktop-1.21.jar` for both OSes, Windows `jre/` + `start.bat`, and macOS `jre-mac/` Azul Zulu 8 `aarch64` + double-clickable `start.command` + `start.sh`).
 - **ModTheSpire Mod (`mts_cheat_mod/VERSION`, currently `1.8`):** `@SpirePatch` mod packed into MTS zips (`release/StSv234p1.8_MTS.zip`, `release/StS_MTS_mods_only_v1.8.zip`, `release/StS_Android_Amethyst_v1.8.zip`).
 
 ## Standalone JAR Changelog (`VERSION`)
@@ -41,6 +41,10 @@ Two separate version sequences:
   - Beating Act 3 loops back to Act 1 keeping your deck & relics with **no Endless Blights** and increments **Ascension +1** (`A0 → A1 → … → A20`), winning after beating **Ascension 20** (including the A20 double boss). Full Save & Continue support via `AbstractPlayer.customMods`.
 - **1.16:** Audit fixes for Ascension Climb: updated `LocalVariableTypeTable` alongside `LocalVariableTable` in `_prepend_code`/`_append_before_final_return` (fixing `ClassFormatError` on `CardCrawlGame.getDungeon`), prevented `AscensionClimb` state leakage into Daily/Custom runs, and replaced `CharacterSelectScreen.updateAscensionToggle()` call cleanly so vanilla Ascension hitboxes never overlap the `Diverse`/`Colorless Cards` checkboxes.
 - **1.17:** Shortened Ascension Climb panel description to `"Ascension 0 to 20, nonstop."` and unlocked all 4 characters (`UnlockTracker.isCharacterLocked` → `false`, leaving card/relic unlocks intact) and all Play modes (Daily Climb & Custom Mode unlocked on the Play menu from the start).
+- **1.18:** Fixed macOS ARM64 `SIGSEGV` crash at `libgdx.dylib` `gdx2d_set_blend+0x0` in `StSv234D`: libGDX 1.12.1 changed `Gdx2DPixmap.setBlend`/`setScale` JNI signatures from `(I)V` to per-pixmap `(JI)V`. Added a 1.9.5-API-compatible `Gdx2DPixmap` bridge (`src/mac_compat/.../Gdx2DPixmap.java`) calling 1.12.1's `(JI)V` natives and updated Windows/Linux `gdx`/`gdx-freetype` natives in `StSv234D1.18.zip` to 1.12.1 as well so both Windows and macOS ARM64 share the exact same JNI ABI.
+- **1.19:** Fixed macOS ARM64 `UnsatisfiedLinkError: SteamUtilsNative.createCallback` at `CardCrawlGame.create()` line 290 in `StSv234D`: added an offline-safe `SteamUtils` wrapper (`src/mac_compat/com/codedisaster/steamworks/SteamUtils.java`) that guards all `SteamUtilsNative` calls (constructor, `dispose`, `isSteamRunningOnSteamDeck`, `showFloatingGamepadTextInput`, etc.) behind `SteamAPI.isSteamRunning()`, leaving Windows Steam behavior untouched while allowing macOS ARM64 to reach the main menu cleanly without `libsteamworks4j.dylib`.
+- **1.20:** Fixed macOS Retina (2x HiDPI) camera offset on startup (`GoldMod.onResize`): vanilla `CardCrawlGame.create()` initializes `camera.position` to `(Gdx.graphics.getWidth()/2, Gdx.graphics.getHeight()/2)` (`2x` on Retina) instead of `(Settings.WIDTH/2, Settings.HEIGHT/2)`. `GoldMod.onResize` now always centers `camera.position` at `(Settings.WIDTH/2, Settings.HEIGHT/2)` and calls `vp.update(width, height, true)`.
+- **1.21:** Moved Ascension Climb header and Diverse / Colorless Cards checkboxes on Character Select to the open **middle-right** (`x = W - 320 * scale`, `y = 700 / 610 / 520 * scale`, matching Switch v1.15) and fixed the checkbox texture to full `64x64` (`1.25x` scale) so labels never overlap bottom UI or get cropped.
 
 ## ModTheSpire Mod Changelog (`mts_cheat_mod/VERSION`)
 - **1.4:** Added standalone ModTheSpire cheat mod (`mts_cheat_mod/` → `StSCheatMod.jar`) implementing all `sts_cheat.ini` + resizable window features via `@SpirePatch` so they work cleanly alongside character/expansion mods on clean `desktop-1.0.jar`.

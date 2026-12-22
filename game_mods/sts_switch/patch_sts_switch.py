@@ -180,6 +180,7 @@ SW_LOAD_SAVE_EPI_ORIG = bytes.fromhex("fa6748a9")        # ldp x26, x25, [sp, #0
 # Resolved Switch Ascension Climb callees & GOT slots
 SW_BRUTE_ALLOC_CONST_STR = 0x000137A0
 SW_GC_WRITE_BARRIER = 0x00001080
+SW_GC_ADD_ROOTS = 0x02B5C690
 SW_ARRAY_INDEXOF = 0x000AE400
 SW_LIST_STR_CTOR = 0x00009850
 SW_LIST_STR_ADD = 0x00009AE0
@@ -860,6 +861,11 @@ def build_switch_climb_cave() -> tuple[bytes, dict[str, int]]:
         "e103022a",                                             # mov w1, w2 (char_len)
         lambda pc, _: encode_b(pc, SW_BRUTE_ALLOC_CONST_STR, link=True),
         "600200f9",                                             # str x0, [x19]
+        "f40300aa",                                             # mov x20, x0 (preserve String*)
+        "e00313aa",                                             # mov x0, x19 (slot start)
+        "61220091",                                             # add x1, x19, #8 (slot end)
+        lambda pc, _: encode_b(pc, SW_GC_ADD_ROOTS, link=True), # GC_add_roots(x19, x19+8)
+        "e00314aa",                                             # mov x0, x20 (restore String*)
         "L_as_ret:",
         "f35341a9",                                             # ldp x19, x20, [sp, #0x10]
         "fd7bc2a8",                                             # ldp x29, x30, [sp], #0x20
@@ -1446,6 +1452,7 @@ def build_switch_climb_cave() -> tuple[bytes, dict[str, int]]:
         lambda pc, L: encode_b_cond(pc, L["L_lst_epi"], 0x0),   # b.eq L_lst_epi (not found)
         encode_movz_w(8, 1),
         encode_str_w_uoff(8, 26, 4),                            # active = 1
+        lambda pc, _: encode_b(pc, SW_MOD_CLEAR_NULLS, link=True),  # strip null entry added for "AscensionClimb"
         "L_lst_epi:",
         "fa6748a9",                                             # ldp x26, x25, [sp, #0x80]
         "fc6f47a9",                                             # ldp x28, x27, [sp, #0x70]

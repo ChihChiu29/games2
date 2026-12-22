@@ -222,5 +222,8 @@ export const PawPartyBridge = {
     frameBorderHex?: string | null;
     frameBgHex?: string | null;
     stampText?: string | null;
+    cropScale?: number;
+    cropPanX?: number;
+    cropPanY?: number;
   }) => Native?.sendPostcard(JSON.stringify(payload)),
 };

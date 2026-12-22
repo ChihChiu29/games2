@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.22",
+  "bundleVersion": "1.24",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "56971d8879348830ebcdd0509c67c49b540f788d643d30494d2d6afb308f7aed",
-  "changelogEn": "Clean explicit offline indicator and shared PetTile UI across all pet grids.",
-  "changelogZh": "更精準的離線模式偵測與統一的寵物卡片元件。"
+  "sha256": "2e90f45949e09a55aae0546ba1164c2a6633964a8738c95329a0c6748d6c2944",
+  "changelogEn": "Interactive Pan & Zoom photo cropping in Postcard Composer — drag, pinch, or tap +/- to frame your photo before baking!",
+  "changelogZh": "明信片編輯器新增拖曳移動與雙指縮放裁切功能！自由調整照片構圖再合成寄出！"
 }

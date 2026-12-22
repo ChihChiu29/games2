@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
+import { PostcardPhotoCropper } from '../components/PostcardPhotoCropper';
 import { PostcardView } from '../components/PostcardView';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
@@ -190,6 +191,8 @@ export function PostcardComposerDialog({
   const [targetUid, setTargetUid] = useState(candidates[0]?.userId ?? '');
   const [messengerId, setMessengerId] = useState(messengerCandidates[0]?.id ?? 'shiba');
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [cropTransform, setCropTransform] = useState({ zoom: 1, panX: 0, panY: 0 });
+  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [message, setMessage] = useState('');
   const [waitingPhase, setWaitingPhase] = useState<'idle' | 'pending' | 'sending'>('idle');
 
@@ -216,31 +219,11 @@ export function PostcardComposerDialog({
     }
   }, [waitingPhase, state.isSendingPostcard, state.errorMessage]);
 
-  const previewPostcard: PostcardData | null = photoBase64
-    ? {
-        id: 'preview',
-        fromUserId: state.profile.userId,
-        fromDisplayName: state.profile.displayName || 'Me',
-        toUserId: targetUid,
-        toDisplayName: selectedTarget?.displayName ?? '',
-        messengerSkinId: selectedMessenger?.id ?? 'shiba',
-        messengerFrame1Url: selectedMessenger?.frame1Url ?? null,
-        messengerFrame2Url: selectedMessenger?.frame2Url ?? null,
-        frameThemeId: state.gachaSeason.titleEn.toLowerCase().includes('corner')
-          ? 'corner'
-          : state.gachaSeason.titleEn.toLowerCase().includes('santa')
-            ? 'santa'
-            : 'pusheen',
-        souvenirImageUrl: null,
-        photoBase64,
-        localPhotoPath: null,
-        message,
-        isSouvenir: false,
-        isBaked: false,
-        read: true,
-        createdAtMs: Date.now(),
-      }
-    : null;
+  const frameThemeId = state.gachaSeason.titleEn.toLowerCase().includes('corner')
+    ? 'corner'
+    : state.gachaSeason.titleEn.toLowerCase().includes('santa')
+      ? 'santa'
+      : 'pusheen';
 
   const canSend = !!photoBase64 && !!selectedTarget && !state.isSendingPostcard && waitingPhase === 'idle';
 
@@ -248,7 +231,8 @@ export function PostcardComposerDialog({
     <AppDialog
       icon="✉️"
       title={isZh ? '製作並寄送明信片' : 'Create & Send Postcard'}
-      subtitle={isZh ? '合成當期邊框、郵戳和信差寵物為一張完整圖片' : 'Baked with banner frame, stamp & messenger pet'}
+      subtitle={isZh ? '自由縮放移動照片，合成當期邊框與信差寵物' : 'Pan & zoom photo, baked with banner frame & messenger pet'}
+      scrollEnabled={!isDraggingCrop}
       onClose={onClose}
       footer={
         <TouchableOpacity
@@ -264,6 +248,9 @@ export function PostcardComposerDialog({
               messengerSkinId: selectedMessenger?.id ?? 'shiba',
               photoBase64,
               message,
+              cropScale: cropTransform.zoom,
+              cropPanX: cropTransform.panX,
+              cropPanY: cropTransform.panY,
             });
           }}
         >
@@ -319,7 +306,10 @@ export function PostcardComposerDialog({
             return;
           }
           const b64 = await PawPartyBridge.pickPostcardPhoto();
-          if (b64) setPhotoBase64(b64);
+          if (b64) {
+            setPhotoBase64(b64);
+            setCropTransform({ zoom: 1, panX: 0, panY: 0 });
+          }
         }}
       >
         <Text style={styles.outlineBtnText}>
@@ -327,7 +317,23 @@ export function PostcardComposerDialog({
         </Text>
       </TouchableOpacity>
 
-      {previewPostcard && <PostcardView postcard={previewPostcard} mode="card" isZh={isZh} />}
+      {photoBase64 && (
+        <PostcardPhotoCropper
+          photoBase64={photoBase64}
+          frameThemeId={frameThemeId}
+          messengerSkinId={selectedMessenger?.id ?? 'shiba'}
+          messengerFrame1Url={selectedMessenger?.frame1Url ?? null}
+          messengerFrame2Url={selectedMessenger?.frame2Url ?? null}
+          senderName={state.profile.displayName || 'Me'}
+          message={message}
+          zoom={cropTransform.zoom}
+          panX={cropTransform.panX}
+          panY={cropTransform.panY}
+          isZh={isZh}
+          onChangeTransform={setCropTransform}
+          onGestureActiveChange={setIsDraggingCrop}
+        />
+      )}
 
       <TextInput
         style={[styles.input, { width: '100%', marginTop: 8 }]}

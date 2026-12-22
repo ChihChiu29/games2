@@ -1220,6 +1220,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         frameBorderHex: String? = null,
         frameBgHex: String? = null,
         stampText: String? = null,
+        cropScale: Float = 1f,
+        cropPanX: Float = 0f,
+        cropPanY: Float = 0f,
     ) {
         val ui = _uiState.value
         val profile = ui.profile
@@ -1256,6 +1259,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     frameBorderHex = frameBorderHex,
                     frameBgHex = frameBgHex,
                     stampTextOverride = stampText,
+                    cropScale = cropScale,
+                    cropPanX = cropPanX,
+                    cropPanY = cropPanY,
                 )
                 val postcard = if (!bakedWebp.isNullOrBlank()) {
                     rawPostcard.copy(photoBase64 = bakedWebp, isBaked = true)

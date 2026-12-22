@@ -19,6 +19,7 @@ export interface AppDialogProps {
   footer?: React.ReactNode;
   children: React.ReactNode;
   centerBody?: boolean;
+  scrollEnabled?: boolean;
 }
 
 /**
@@ -35,6 +36,7 @@ export function AppDialog({
   footer,
   children,
   centerBody = false,
+  scrollEnabled = true,
 }: AppDialogProps) {
   return (
     <KeyboardAvoidingView
@@ -73,6 +75,7 @@ export function AppDialog({
 
         <ScrollView
           style={dialogStyles.scroll}
+          scrollEnabled={scrollEnabled}
           contentContainerStyle={[
             dialogStyles.body,
             centerBody && { alignItems: 'center' },

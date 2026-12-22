@@ -464,6 +464,9 @@ class PawPartyNativeBridgeModule(
                 frameBorderHex = obj.optString("frameBorderHex", "").ifBlank { null },
                 frameBgHex = obj.optString("frameBgHex", "").ifBlank { null },
                 stampText = obj.optString("stampText", "").ifBlank { null },
+                cropScale = obj.optDouble("cropScale", 1.0).toFloat(),
+                cropPanX = obj.optDouble("cropPanX", 0.0).toFloat(),
+                cropPanY = obj.optDouble("cropPanY", 0.0).toFloat(),
             )
         }
     }

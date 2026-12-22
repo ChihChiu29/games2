@@ -58,9 +58,21 @@ object PostcardExporter {
         frameBorderHex: String? = null,
         frameBgHex: String? = null,
         stampTextOverride: String? = null,
+        cropScale: Float = 1f,
+        cropPanX: Float = 0f,
+        cropPanY: Float = 0f,
     ): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val fullBmp = renderPostcardBitmap(context, postcard, frameBorderHex, frameBgHex, stampTextOverride)
+            val fullBmp = renderPostcardBitmap(
+                context,
+                postcard,
+                frameBorderHex,
+                frameBgHex,
+                stampTextOverride,
+                cropScale,
+                cropPanX,
+                cropPanY,
+            )
             val targetW = 720
             val targetH = 555
             val scaled = Bitmap.createScaledBitmap(fullBmp, targetW, targetH, true)
@@ -90,6 +102,9 @@ object PostcardExporter {
         frameBorderHex: String? = null,
         frameBgHex: String? = null,
         stampTextOverride: String? = null,
+        cropScale: Float = 1f,
+        cropPanX: Float = 0f,
+        cropPanY: Float = 0f,
     ): Bitmap {
         val outW = 960
         val outH = 740
@@ -133,12 +148,14 @@ object PostcardExporter {
             val isPhoto = !postcard.localPhotoPath.isNullOrBlank() || !postcard.photoBase64.isNullOrBlank()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             if (isPhoto) {
-                // Fit inside 3:2 frame without cropping
-                val scale = minOf(imgRect.width() / bgBitmap.width, imgRect.height() / bgBitmap.height)
+                // Fit inside 3:2 frame at zoom=1.0, then apply user's interactive zoom & normalized pan
+                val baseScale = minOf(imgRect.width() / bgBitmap.width, imgRect.height() / bgBitmap.height)
+                val safeZoom = cropScale.coerceIn(1f, 4f)
+                val scale = baseScale * safeZoom
                 val dw = bgBitmap.width * scale
                 val dh = bgBitmap.height * scale
-                val left = imgRect.left + (imgRect.width() - dw) / 2f
-                val top = imgRect.top + (imgRect.height() - dh) / 2f
+                val left = imgRect.left + (imgRect.width() - dw) / 2f + cropPanX.coerceIn(-2f, 2f) * imgRect.width()
+                val top = imgRect.top + (imgRect.height() - dh) / 2f + cropPanY.coerceIn(-2f, 2f) * imgRect.height()
                 canvas.drawBitmap(bgBitmap, null, RectF(left, top, left + dw, top + dh), paint)
             } else {
                 // Center-crop souvenir illustration to fill 3:2

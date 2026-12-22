@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
@@ -19,8 +19,8 @@ interface SettingsTabProps {
 }
 
 /**
- * Settings Tab — Language & BGM controls now live ONLY in GlobalHeader
- * (zero duplication per design_principle.md §2).
+ * Settings Tab — Language & BGM live ONLY in GlobalHeader (design_principle.md §2).
+ * Visual priority: Quick Guide -> Avatar & Health Connect -> Profile & Room -> Versions & Updates.
  */
 export function SettingsTab({
   state,
@@ -38,13 +38,28 @@ export function SettingsTab({
   const [showGuide, setShowGuide] = useState(false);
   const [editName, setEditName] = useState(state.profile.displayName);
   const [editRoom, setEditRoom] = useState(state.profile.roomId);
+  const msgsKey = state.profile.customMessages.join('\u0000');
   const [editMsgs, setEditMsgs] = useState<string[]>([0, 1, 2, 3, 4].map(i => state.profile.customMessages[i] ?? ''));
 
   useEffect(() => {
     setEditName(state.profile.displayName);
     setEditRoom(state.profile.roomId);
     setEditMsgs([0, 1, 2, 3, 4].map(i => state.profile.customMessages[i] ?? ''));
-  }, [state.profile.displayName, state.profile.roomId]);
+  }, [state.profile.displayName, state.profile.roomId, msgsKey]);
+
+  const handleShareRoomCode = async () => {
+    const code = (editRoom || state.profile.roomId).trim();
+    if (!code) return;
+    try {
+      await Share.share({
+        message: isZh
+          ? `快來加入我的爪步派對房間！房間代碼：${code} 🐾`
+          : `Join my PawParty room! Room ID: ${code} 🐾`,
+      });
+    } catch {
+      notify.toast(isZh ? `房間代碼：${code}` : `Room ID: ${code}`, 'info');
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -63,7 +78,7 @@ export function SettingsTab({
         )}
       </TouchableOpacity>
 
-      {/* Avatar & Health Connect Card (Language/BGM live in GlobalHeader!) */}
+      {/* Avatar & Health Connect Card */}
       <View style={[styles.card, { marginBottom: 10 }]}>
         <View style={styles.rowBetween}>
           <View style={[styles.rowCenter, { flex: 1 }]}>
@@ -92,8 +107,56 @@ export function SettingsTab({
         )}
       </View>
 
-      {/* Unified Versions & Updates Card */}
+      {/* Profile & Room (Primary Settings Card — above Updates!) */}
       <View style={[styles.card, { marginBottom: 10 }]}>
+        <Text style={styles.sectionTitle}>👤 {isZh ? '基本設定與房間' : 'Profile & Room'}</Text>
+        <Text style={styles.fieldLabel}>{isZh ? '暱稱' : 'Display Name'}</Text>
+        <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Display Name" maxLength={24} />
+        <Text style={styles.fieldLabel}>{isZh ? '房間代碼' : 'Room ID'}</Text>
+        <View style={[styles.rowCenter, { gap: 8 }]}>
+          <TextInput
+            style={[styles.input, { flex: 1 }]}
+            value={editRoom}
+            onChangeText={t => setEditRoom(t.toUpperCase())}
+            placeholder="Room ID"
+            autoCapitalize="characters"
+            maxLength={20}
+          />
+          <TouchableOpacity style={styles.actionPill} onPress={handleShareRoomCode}>
+            <Text style={styles.actionPillText}>📤 {isZh ? '分享' : 'Share'}</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.fieldLabel}>{isZh ? '我的 5 句跑步對話' : 'My 5 Running Messages'}</Text>
+        {editMsgs.map((m, idx) => (
+          <TextInput
+            key={idx}
+            style={[styles.input, { marginTop: 6 }]}
+            value={m}
+            onChangeText={val => setEditMsgs(prev => prev.map((x, i) => (i === idx ? val : x)))}
+            placeholder={`${isZh ? '跑步對話' : 'Message'} ${idx + 1}`}
+            maxLength={40}
+          />
+        ))}
+        <TouchableOpacity
+          disabled={state.isLoading || editName.trim().length === 0}
+          style={[styles.primaryBtn, { marginTop: 12 }, (state.isLoading || editName.trim().length === 0) && styles.disabledBtn]}
+          onPress={() =>
+            PawPartyBridge.updateProfile({
+              displayName: editName.trim(),
+              customMessages: editMsgs,
+              roomId: editRoom.trim(),
+            })
+          }
+        >
+          <Text style={styles.primaryBtnText}>{state.isLoading ? '...' : (isZh ? '儲存設定' : 'Save Settings')}</Text>
+        </TouchableOpacity>
+        <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 10 }]}>
+          ID: {state.profile.userId.slice(0, 12)}
+        </Text>
+      </View>
+
+      {/* Unified Versions & Updates Card (Secondary maintenance controls) */}
+      <View style={styles.card}>
         <Text style={styles.sectionTitle}>🔄 {isZh ? '版本與更新' : 'Versions & Updates'}</Text>
 
         {/* Row 1: Content Patch */}
@@ -110,11 +173,11 @@ export function SettingsTab({
             {isZh ? '介面、活動與修復 — 免重新安裝，點擊即可秒更新。' : 'UI, events & fixes — updates in seconds without reinstalling.'}
           </Text>
           <TouchableOpacity
-            style={[styles.primaryBtn, { marginTop: 8 }]}
+            style={[styles.outlineBtn, { marginTop: 8 }]}
             disabled={checkingOta || applyingOta}
             onPress={onManualOtaCheck}
           >
-            <Text style={styles.primaryBtnText}>
+            <Text style={styles.outlineBtnText}>
               {checkingOta
                 ? (isZh ? '檢查遊戲內容中...' : 'Checking Content...')
                 : (isZh ? '✨ 檢查遊戲內容更新' : '✨ Check Content Update')}
@@ -198,50 +261,6 @@ export function SettingsTab({
             </TouchableOpacity>
           )}
         </View>
-      </View>
-
-      {/* Profile & Room */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>{isZh ? '基本設定與房間' : 'Profile & Room'}</Text>
-        <Text style={styles.fieldLabel}>{isZh ? '暱稱' : 'Display Name'}</Text>
-        <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Display Name" maxLength={24} />
-        <Text style={styles.fieldLabel}>{isZh ? '房間代碼' : 'Room ID'}</Text>
-        <TextInput
-          style={styles.input}
-          value={editRoom}
-          onChangeText={t => setEditRoom(t.toUpperCase())}
-          placeholder="Room ID"
-          autoCapitalize="characters"
-          maxLength={20}
-        />
-        <Text style={styles.fieldLabel}>{isZh ? '我的 5 句跑步對話' : 'My 5 Running Messages'}</Text>
-        {editMsgs.map((m, idx) => (
-          <TextInput
-            key={idx}
-            style={[styles.input, { marginTop: 6 }]}
-            value={m}
-            onChangeText={val => setEditMsgs(prev => prev.map((x, i) => (i === idx ? val : x)))}
-            placeholder={`${isZh ? '跑步對話' : 'Message'} ${idx + 1}`}
-            maxLength={40}
-          />
-        ))}
-        <TouchableOpacity
-          disabled={state.isLoading || editName.trim().length === 0}
-          style={[styles.primaryBtn, { marginTop: 12 }, (state.isLoading || editName.trim().length === 0) && styles.disabledBtn]}
-          onPress={() => {
-            PawPartyBridge.updateProfile({
-              displayName: editName.trim(),
-              customMessages: editMsgs,
-              roomId: editRoom.trim(),
-            });
-            notify.toast(isZh ? '✅ 設定已儲存！' : '✅ Settings saved!');
-          }}
-        >
-          <Text style={styles.primaryBtnText}>{state.isLoading ? '...' : (isZh ? '儲存設定' : 'Save Settings')}</Text>
-        </TouchableOpacity>
-        <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 10 }]}>
-          ID: {state.profile.userId.slice(0, 12)}
-        </Text>
       </View>
     </ScrollView>
   );

@@ -2,6 +2,7 @@ package com.stepparty.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -16,6 +17,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
@@ -26,6 +28,7 @@ import com.facebook.react.ReactInstanceManager
 import com.facebook.react.ReactRootView
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.stepparty.app.data.FoodForageEngine
+import com.stepparty.app.notifications.PawPartyNotificationHelper
 import com.stepparty.app.rn.PawPartyBridgeHolder
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.viewmodel.StepPartyViewModel
@@ -104,6 +107,9 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activityPermRequested = savedInstanceState?.getBoolean("activity_perm_requested", false) ?: false
+        notifPermRequested = savedInstanceState?.getBoolean("notif_perm_requested", false) ?: false
+        PawPartyNotificationHelper.ensureChannels(this)
+        handleNotificationIntent(intent)
 
         PawPartyBridgeHolder.attachViewModel(vm)
         val hcCb: () -> Unit = {
@@ -196,9 +202,16 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                         ) {
                             activityPermRequested = true
                             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                        } else if (!notifPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        }
+                        if (!notifPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val alreadyGranted = ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
                             notifPermRequested = true
-                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (!alreadyGranted) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
                         }
                         vm.startSensorIfNeeded()
                     }
@@ -219,6 +232,21 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val target = intent?.getStringExtra("open_target") ?: return
+        intent.removeExtra("open_target")
+        when (target) {
+            "postcard" -> vm.loadPostcards()
+            "social" -> vm.checkIncomingSocialEvents()
         }
     }
 
@@ -255,6 +283,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("activity_perm_requested", activityPermRequested)
+        outState.putBoolean("notif_perm_requested", notifPermRequested)
     }
 
     override fun invokeDefaultOnBackPressed() {

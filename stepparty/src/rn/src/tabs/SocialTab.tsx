@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
+import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { useDialog } from '../dialogs/DialogHost';
 import {
   MomentComposerDialog,
@@ -57,8 +58,10 @@ export function SocialTab({
 
       {socialSub === 0 ? (
         <ScrollView contentContainerStyle={styles.pad}>
-          <View style={[styles.card, styles.rowBetween]}>
-            <Text style={styles.sectionTitle}>📢 {isZh ? '朋友圈' : 'Moments'}</Text>
+          <View style={[styles.rowBetween, { marginBottom: 8 }]}>
+            <Text style={styles.mutedText}>
+              {isZh ? '最新 50 則房間動態' : 'Latest 50 room moments'}
+            </Text>
             <TouchableOpacity
               style={styles.smallPrimaryBtn}
               onPress={() =>
@@ -74,7 +77,7 @@ export function SocialTab({
                 })
               }
             >
-              <Text style={styles.primaryBtnText}>✏️ {isZh ? '發佈' : 'Post'}</Text>
+              <Text style={styles.primaryBtnText}>✏️ {isZh ? '發佈動態' : 'New Moment'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -108,7 +111,26 @@ export function SocialTab({
                       </View>
                     </View>
                     {isSelf && (
-                      <TouchableOpacity onPress={() => PawPartyBridge.deleteBulletinPost(post.id)}>
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() =>
+                          dialog.openDialog({
+                            id: `delete_post_${post.id}`,
+                            render: close => (
+                              <ConfirmDialog
+                                icon="🗑️"
+                                title={isZh ? '刪除這則動態？' : 'Delete this moment?'}
+                                message={isZh ? '刪除後將無法復原喔！' : 'This action cannot be undone.'}
+                                cancelLabel={isZh ? '取消' : 'Cancel'}
+                                confirmLabel={isZh ? '確認刪除' : 'Delete'}
+                                destructive
+                                onConfirm={() => PawPartyBridge.deleteBulletinPost(post.id)}
+                                onClose={close}
+                              />
+                            ),
+                          })
+                        }
+                      >
                         <Text style={{ fontSize: 16 }}>🗑️</Text>
                       </TouchableOpacity>
                     )}
@@ -172,8 +194,28 @@ export function SocialTab({
                             {c.text}
                           </Text>
                           {c.authorUserId === state.profile.userId && (
-                            <TouchableOpacity onPress={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}>
-                              <Text style={{ fontSize: 11, marginLeft: 6 }}>✕</Text>
+                            <TouchableOpacity
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              onPress={() =>
+                                dialog.openDialog({
+                                  id: `delete_comment_${c.id}`,
+                                  render: close => (
+                                    <ConfirmDialog
+                                      icon="🗑️"
+                                      title={isZh ? '刪除這則留言？' : 'Delete this reply?'}
+                                      message={c.text}
+                                      cancelLabel={isZh ? '取消' : 'Cancel'}
+                                      confirmLabel={isZh ? '確認刪除' : 'Delete'}
+                                      destructive
+                                      onConfirm={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}
+                                      onClose={close}
+                                    />
+                                  ),
+                                })
+                              }
+                            >
+                              <Text style={{ fontSize: 12 }}>✕</Text>
                             </TouchableOpacity>
                           )}
                         </View>
@@ -211,8 +253,10 @@ export function SocialTab({
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.pad}>
-          <View style={[styles.card, styles.rowBetween, { marginBottom: 10 }]}>
-            <Text style={styles.sectionTitle}>✉️ {isZh ? '我的明信片' : 'My Postcards'}</Text>
+          <View style={[styles.rowBetween, { marginBottom: 8 }]}>
+            <Text style={styles.mutedText}>
+              {isZh ? `共 ${combinedPostcards.length} 張明信片` : `${combinedPostcards.length} postcards`}
+            </Text>
             <TouchableOpacity
               style={styles.smallPrimaryBtn}
               onPress={() =>
@@ -228,7 +272,7 @@ export function SocialTab({
                 })
               }
             >
-              <Text style={styles.primaryBtnText}>✉️ {isZh ? '寄明信片' : 'Send'}</Text>
+              <Text style={styles.primaryBtnText}>✉️ {isZh ? '寄明信片' : 'Send Postcard'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -258,7 +302,7 @@ export function SocialTab({
                       {inTransit
                         ? (isZh ? `✈️ 寄送中給 ${pc.toDisplayName}` : `✈️ In transit to ${pc.toDisplayName}`)
                         : pc.isSouvenir
-                          ? '⭐ 5♥ Souvenir'
+                          ? (isZh ? '⭐ 5♥ 專屬紀念' : '⭐ 5♥ Souvenir')
                           : `✉️ ${pc.fromDisplayName}`}
                       {isPinned ? ' 📌' : ''}
                     </Text>

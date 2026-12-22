@@ -202,19 +202,47 @@ function PawPartyShell({
     }
   }, [activeOtaBanner?.version, applyingOta, isZh]);
 
+  // App Shell (APK) update banner (priority 90, below OTA priority 100)
+  useEffect(() => {
+    if (state?.nativeUpdate) {
+      const ver = state.nativeUpdate.versionName;
+      notify.setBanner({
+        id: 'shell_update',
+        tone: 'update',
+        priority: 90,
+        message: isZh
+          ? `📦 有新版應用程式主體 v${ver}！前往設定下載安裝`
+          : `📦 New App Shell v${ver} available — tap to update`,
+        actionLabel: isZh ? '前往' : 'View',
+        onAction: () => setTab(4),
+        onDismiss: () => PawPartyBridge.dismissUpdateBanner(),
+      });
+    } else {
+      notify.dismissBanner('shell_update');
+    }
+  }, [state?.nativeUpdate?.versionName, isZh]);
+
   useEffect(() => {
     if (state?.errorMessage) {
+      const lower = state.errorMessage.toLowerCase();
+      const isOffline =
+        lower.includes('offline') ||
+        lower.includes('unable to resolve host') ||
+        lower.includes('unavailable') ||
+        lower.includes('network');
       notify.setBanner({
         id: 'native_error',
-        tone: 'error',
+        tone: isOffline ? 'warning' : 'error',
         priority: 80,
-        message: `⚠️ ${state.errorMessage}`,
+        message: isOffline
+          ? (isZh ? '📡 離線模式 — 顯示本機 Health Connect 步數' : '📡 Offline — showing local Health Connect steps')
+          : `⚠️ ${state.errorMessage}`,
         onDismiss: () => PawPartyBridge.clearMessages(),
       });
     } else {
       notify.dismissBanner('native_error');
     }
-  }, [state?.errorMessage]);
+  }, [state?.errorMessage, isZh]);
 
   useEffect(() => {
     if (state?.infoMessage) {

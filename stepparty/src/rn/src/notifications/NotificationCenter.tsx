@@ -23,6 +23,7 @@ interface ToastItem {
 
 interface NotificationContextValue {
   banners: BannerItem[];
+  currentToast: ToastItem | null;
   toast: (message: string, tone?: NotifyTone, durationMs?: number) => void;
   setBanner: (banner: BannerItem) => void;
   dismissBanner: (id: string) => void;
@@ -71,35 +72,45 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const value = useMemo(
-    () => ({ banners, toast, setBanner, dismissBanner }),
-    [banners, toast, setBanner, dismissBanner],
+    () => ({ banners, currentToast, toast, setBanner, dismissBanner }),
+    [banners, currentToast, toast, setBanner, dismissBanner],
   );
 
   return (
     <NotificationContext.Provider value={value}>
       {children}
-      {currentToast && (
-        <View pointerEvents="none" style={notifyStyles.toastWrap}>
-          <View
-            style={[
-              notifyStyles.toastPill,
-              currentToast.tone === 'error' && notifyStyles.toastError,
-              currentToast.tone === 'warning' && notifyStyles.toastWarn,
-            ]}
-          >
-            <Text
-              style={[
-                notifyStyles.toastText,
-                currentToast.tone === 'error' && { color: '#FFF' },
-                currentToast.tone === 'warning' && { color: COLORS.espresso },
-              ]}
-            >
-              {currentToast.message}
-            </Text>
-          </View>
-        </View>
-      )}
     </NotificationContext.Provider>
+  );
+}
+
+/**
+ * Single reusable Toast renderer — mounted in the main screen when no dialog is open,
+ * and inside DialogHost's <Modal> when a dialog IS open (so toasts are never hidden
+ * behind Android's Modal window).
+ */
+export function ToastOverlay({ inModal = false }: { inModal?: boolean }) {
+  const { currentToast } = useNotify();
+  if (!currentToast) return null;
+  return (
+    <View pointerEvents="none" style={[notifyStyles.toastWrap, inModal && { bottom: 28 }]}>
+      <View
+        style={[
+          notifyStyles.toastPill,
+          currentToast.tone === 'error' && notifyStyles.toastError,
+          currentToast.tone === 'warning' && notifyStyles.toastWarn,
+        ]}
+      >
+        <Text
+          style={[
+            notifyStyles.toastText,
+            currentToast.tone === 'error' && { color: '#FFF' },
+            currentToast.tone === 'warning' && { color: COLORS.espresso },
+          ]}
+        >
+          {currentToast.message}
+        </Text>
+      </View>
+    </View>
   );
 }
 

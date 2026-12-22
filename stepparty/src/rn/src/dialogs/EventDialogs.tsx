@@ -74,10 +74,7 @@ export function GachaResultDialog({
       icon="✨"
       title={roll.isNew ? (isZh ? '獲得新角色！' : 'NEW PET!') : (isZh ? '獲得星星碎片 +1' : '+1 Star Dust')}
       subtitle={roll.guaranteedByPity ? (isZh ? '🌟 保底必中未擁有角色！' : '🌟 Pity Guaranteed New Pet!') : undefined}
-      onClose={() => {
-        PawPartyBridge.dismissGachaResult();
-        onClose();
-      }}
+      onClose={onClose}
       centerBody
       footer={
         <View style={{ gap: 8 }}>
@@ -91,7 +88,6 @@ export function GachaResultDialog({
                 avatarFrame2Url: sk.frame2Url,
                 displayLabel: isZh ? sk.nameZh : sk.nameEn,
               });
-              PawPartyBridge.dismissGachaResult();
               notify.toast(isZh ? `🐾 已裝備 ${sk.nameZh}！` : `🐾 Equipped ${sk.nameEn}!`);
               onClose();
             }}
@@ -100,10 +96,7 @@ export function GachaResultDialog({
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.outlineBtn}
-            onPress={() => {
-              PawPartyBridge.dismissGachaResult();
-              onClose();
-            }}
+            onPress={onClose}
           >
             <Text style={styles.outlineBtnText}>{isZh ? '太棒了！' : 'Awesome!'}</Text>
           </TouchableOpacity>
@@ -149,18 +142,12 @@ export function WeeklyRecapDialog({
       icon="🏆"
       title={isZh ? '上週派對結算！' : "Last Week's Recap!"}
       subtitle={`📅 ${recap.weekStart} ~ ${recap.weekEnd}`}
-      onClose={() => {
-        PawPartyBridge.dismissWeeklyRecap();
-        onClose();
-      }}
+      onClose={onClose}
       centerBody
       footer={
         <TouchableOpacity
           style={styles.primaryBtn}
-          onPress={() => {
-            PawPartyBridge.dismissWeeklyRecap();
-            onClose();
-          }}
+          onPress={onClose}
         >
           <Text style={styles.primaryBtnText}>{isZh ? '開始新的一週！🐾' : 'Start New Week! 🐾'}</Text>
         </TouchableOpacity>
@@ -222,17 +209,11 @@ export function ForageDropsDialog({
     <AppDialog
       icon="🍓"
       title={isZh ? '寵物尋寶找到點心！' : 'Your Pets Found Snacks!'}
-      onClose={() => {
-        PawPartyBridge.dismissForageDrops();
-        onClose();
-      }}
+      onClose={onClose}
       footer={
         <TouchableOpacity
           style={styles.primaryBtn}
-          onPress={() => {
-            PawPartyBridge.dismissForageDrops();
-            onClose();
-          }}
+          onPress={onClose}
         >
           <Text style={styles.primaryBtnText}>{isZh ? '收進點心袋 🎒' : 'Put in Bag 🎒'}</Text>
         </TouchableOpacity>
@@ -274,17 +255,11 @@ export function SocialInboxDialog({
     <AppDialog
       icon="🎉"
       title={isZh ? '收到加油與禮物！' : 'Cheers & Gifts!'}
-      onClose={() => {
-        PawPartyBridge.dismissSocialInbox();
-        onClose();
-      }}
+      onClose={onClose}
       footer={
         <TouchableOpacity
           style={styles.primaryBtn}
-          onPress={() => {
-            PawPartyBridge.dismissSocialInbox();
-            onClose();
-          }}
+          onPress={onClose}
         >
           <Text style={styles.primaryBtnText}>{isZh ? '太棒了！' : 'Awesome!'}</Text>
         </TouchableOpacity>

@@ -7,6 +7,8 @@ import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
+import { useDialog } from './DialogHost';
 
 /* ── 1. Standalone Postcard Viewer Dialog ────────────────────────────────── */
 export function PostcardViewerDialog({
@@ -20,13 +22,14 @@ export function PostcardViewerDialog({
 }) {
   const isZh = state.language === 'zh';
   const notify = useNotify();
+  const dialog = useDialog();
   const isPinned = state.gachaState.showoffPostcardIds.includes(card.id);
   const isOwned = state.receivedPostcards.some(p => p.id === card.id);
 
   return (
     <AppDialog
       icon={card.isSouvenir ? '⭐' : '✉️'}
-      title={card.isSouvenir ? '5♥ Souvenir' : card.fromDisplayName}
+      title={card.isSouvenir ? (isZh ? '5♥ 專屬紀念明信片' : '5♥ Souvenir') : card.fromDisplayName}
       onClose={onClose}
       centerBody
       footer={
@@ -51,10 +54,7 @@ export function PostcardViewerDialog({
             )}
             <TouchableOpacity
               style={[styles.primaryBtn, { flex: 1 }]}
-              onPress={() => {
-                PawPartyBridge.savePostcardToGallery(card.id);
-                notify.toast(isZh ? '💾 已儲存到手機相簿！' : '💾 Saved to Phone Gallery!');
-              }}
+              onPress={() => PawPartyBridge.savePostcardToGallery(card.id)}
             >
               <Text style={styles.primaryBtnText}>💾 {isZh ? '存到相簿' : 'Save'}</Text>
             </TouchableOpacity>
@@ -62,11 +62,26 @@ export function PostcardViewerDialog({
           {isOwned && !card.isSouvenir && (
             <TouchableOpacity
               style={[styles.outlineBtn, { borderColor: '#F3C5C5' }]}
-              onPress={() => {
-                PawPartyBridge.deletePostcard(card.id);
-                notify.toast(isZh ? '🗑️ 已刪除明信片' : '🗑️ Postcard deleted', 'info');
-                onClose();
-              }}
+              onPress={() =>
+                dialog.openDialog({
+                  id: `delete_postcard_${card.id}`,
+                  render: closeConfirm => (
+                    <ConfirmDialog
+                      icon="🗑️"
+                      title={isZh ? '刪除這張明信片？' : 'Delete this postcard?'}
+                      message={isZh ? '刪除後將無法復原喔！' : 'This action cannot be undone.'}
+                      cancelLabel={isZh ? '取消' : 'Cancel'}
+                      confirmLabel={isZh ? '確認刪除' : 'Delete'}
+                      destructive
+                      onConfirm={() => {
+                        PawPartyBridge.deletePostcard(card.id);
+                        onClose();
+                      }}
+                      onClose={closeConfirm}
+                    />
+                  ),
+                })
+              }
             >
               <Text style={[styles.outlineBtnText, { color: '#C0392B' }]}>
                 🗑️ {isZh ? '刪除明信片' : 'Delete Postcard'}

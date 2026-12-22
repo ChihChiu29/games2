@@ -97,7 +97,9 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
         {/* Postage stamp badge */}
         <View style={[styles.stampBadge, { borderColor: palette.border }]}>
           <Text style={styles.stampText}>
-            {postcard.isSouvenir ? '⭐ 5♥ SOUVENIR' : `${palette.emoji} AIR MAIL`}
+            {postcard.isSouvenir
+              ? (isZh ? '⭐ 5♥ 專屬紀念' : '⭐ 5♥ SOUVENIR')
+              : `${palette.emoji} ${isZh ? '航空郵件' : 'AIR MAIL'}`}
           </Text>
         </View>
 

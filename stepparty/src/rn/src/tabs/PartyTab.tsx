@@ -3,7 +3,6 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { useDialog } from '../dialogs/DialogHost';
 import { FriendVisitDialog } from '../dialogs/FriendVisitDialog';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -143,9 +142,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         const isSelf = pl.userId === state.profile.userId;
         const pct = Math.min(100, Math.max(4, Math.round((pl.weeklySteps / maxSteps) * 100)));
         const cheered = state.cheeredTodayIds.includes(pl.userId);
-        const kickInfo = !isSelf ? state.kickVotesByTarget[pl.userId] : undefined;
-        const voteCount = kickInfo?.voteCount ?? 0;
-        const votedByMe = kickInfo?.votedByMe ?? false;
         const rankText = pl.rank === 1 ? '👑 #1' : pl.rank === 2 ? '🥈 #2' : pl.rank === 3 ? '🥉 #3' : `#${pl.rank}`;
 
         return (
@@ -177,13 +173,15 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     </View>
                   )}
                 </View>
-                <Text style={styles.rawStepsText}>
-                  👣 {fmtNum(pl.rawWeeklySteps)} {isZh ? '步' : 'steps'}
-                </Text>
+                {pl.petBoostPercent !== 0 && (
+                  <Text style={styles.rawStepsText}>
+                    👣 {fmtNum(pl.rawWeeklySteps)} {isZh ? '步' : 'steps'}
+                  </Text>
+                )}
               </View>
             </View>
 
-            {/* Cycling Speech Bubble + Anonymous Vote-to-Kick */}
+            {/* Cycling Speech Bubble (Kick vote moved cleanly into FriendVisitDialog) */}
             <View style={[styles.rowBetween, { marginTop: 6 }]}>
               <CyclingSpeechBubble
                 rank={pl.rank}
@@ -192,42 +190,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 isZh={isZh}
                 staggerIndex={idx}
               />
-              {!isSelf && (
-                <View style={[styles.rowCenter, { marginLeft: 6 }]}>
-                  <TouchableOpacity
-                    style={[styles.kickPill, votedByMe && styles.kickPillVoted]}
-                    onPress={() =>
-                      dialog.openDialog({
-                        id: `kick_confirm_${pl.userId}`,
-                        render: close => (
-                          <ConfirmDialog
-                            icon="🚪"
-                            title={
-                              votedByMe
-                                ? (isZh ? `收回對 ${pl.displayName} 的投票？` : `Withdraw kick vote for ${pl.displayName}?`)
-                                : (isZh ? `投票移出 ${pl.displayName}？` : `Vote to kick ${pl.displayName}?`)
-                            }
-                            message={
-                              isZh
-                                ? `滿 3 票將移出房間（目前 ${voteCount}/3 票），投票完全匿名。`
-                                : `Removed at 3 votes (currently ${voteCount}/3). Completely anonymous.`
-                            }
-                            cancelLabel={isZh ? '取消' : 'Cancel'}
-                            confirmLabel={votedByMe ? (isZh ? '收回' : 'Withdraw') : (isZh ? '確認投票' : 'Vote Kick')}
-                            destructive={!votedByMe}
-                            onConfirm={() => PawPartyBridge.voteToKick(pl.userId, pl.displayName)}
-                            onClose={close}
-                          />
-                        ),
-                      })
-                    }
-                  >
-                    <Text style={styles.kickPillText}>
-                      {votedByMe ? `✓ ${voteCount}/3` : voteCount > 0 ? `🚪 ${voteCount}/3` : '🚪'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
             </View>
 
             {/* Race track with animated running pet (tap own pet -> PetCareDialog, friend's pet -> FriendVisitDialog) */}
@@ -256,11 +218,13 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     size={52}
                     animate
                   />
-                  {!isSelf && (
-                    <Text style={styles.petTapHint}>
-                      {cheered ? '💖' : (isZh ? '👆 互動' : '👆 Pet')}
-                    </Text>
-                  )}
+                  <Text style={styles.petTapHint}>
+                    {isSelf
+                      ? (isZh ? '👆 照顧' : '👆 Care')
+                      : cheered
+                        ? '💖'
+                        : (isZh ? '👆 互動' : '👆 Pet')}
+                  </Text>
                 </TouchableOpacity>
                 <Text style={{ fontSize: 14, opacity: 0.75, marginRight: 2 }}>🏁</Text>
               </View>

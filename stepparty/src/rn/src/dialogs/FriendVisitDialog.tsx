@@ -6,6 +6,8 @@ import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, fmtNum, styles } from '../theme';
 import type { PawPartyState, RoomPlayer } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
+import { useDialog } from './DialogHost';
 
 interface FriendVisitDialogProps {
   friend: RoomPlayer;
@@ -17,10 +19,14 @@ interface FriendVisitDialogProps {
 export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogProps) {
   const isZh = state.language === 'zh';
   const notify = useNotify();
+  const dialog = useDialog();
   const [pats, setPats] = useState(0);
   const pokeScale = useRef(new Animated.Value(1)).current;
 
   const alreadyCheered = state.cheeredTodayIds.includes(friend.userId);
+  const kickInfo = state.kickVotesByTarget[friend.userId];
+  const voteCount = kickInfo?.voteCount ?? 0;
+  const votedByMe = kickInfo?.votedByMe ?? false;
   const targetPats = 3;
 
   const triggerBounce = () => {
@@ -41,9 +47,44 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
       onClose={onClose}
       centerBody
       footer={
-        <TouchableOpacity style={styles.outlineBtn} onPress={onClose}>
-          <Text style={styles.outlineBtnText}>{isZh ? '關閉' : 'Close'}</Text>
-        </TouchableOpacity>
+        <View style={{ gap: 8 }}>
+          <TouchableOpacity
+            style={[styles.outlineBtn, votedByMe && { borderColor: '#F3C5C5' }]}
+            onPress={() =>
+              dialog.openDialog({
+                id: `kick_confirm_${friend.userId}`,
+                render: closeConfirm => (
+                  <ConfirmDialog
+                    icon="🚪"
+                    title={
+                      votedByMe
+                        ? (isZh ? `收回對 ${friend.displayName} 的投票？` : `Withdraw kick vote for ${friend.displayName}?`)
+                        : (isZh ? `匿名投票移出 ${friend.displayName}？` : `Vote to kick ${friend.displayName}?`)
+                    }
+                    message={
+                      isZh
+                        ? `滿 3 票將移出房間（目前 ${voteCount}/3 票），7 天後才可重新加入，投票完全匿名。`
+                        : `Removed at 3 votes (currently ${voteCount}/3) with a 7-day cooldown. Completely anonymous.`
+                    }
+                    cancelLabel={isZh ? '取消' : 'Cancel'}
+                    confirmLabel={votedByMe ? (isZh ? '收回' : 'Withdraw') : (isZh ? '確認投票' : 'Vote Kick')}
+                    destructive={!votedByMe}
+                    onConfirm={() => PawPartyBridge.voteToKick(friend.userId, friend.displayName)}
+                    onClose={closeConfirm}
+                  />
+                ),
+              })
+            }
+          >
+            <Text style={[styles.outlineBtnText, { color: COLORS.muted, fontSize: 12 }]}>
+              {votedByMe
+                ? (isZh ? `🚪 已投票移出 (${voteCount}/3) · 點擊收回` : `🚪 Voted to Kick (${voteCount}/3) · Withdraw`)
+                : voteCount > 0
+                  ? (isZh ? `🚪 匿名投票移出 (${voteCount}/3)` : `🚪 Vote to Kick (${voteCount}/3)`)
+                  : (isZh ? '🚪 匿名投票移出房間' : '🚪 Vote to Kick from Room')}
+            </Text>
+          </TouchableOpacity>
+        </View>
       }
     >
       <TouchableOpacity

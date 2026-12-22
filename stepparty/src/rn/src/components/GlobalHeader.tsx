@@ -38,21 +38,24 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
       <View style={shared.rowCenter}>
         <TouchableOpacity
           accessibilityLabel={isZh ? '切換語言' : 'Toggle Language'}
-          style={shared.iconPill}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          style={headerStyles.pill}
           onPress={() => PawPartyBridge.toggleLanguage()}
         >
           <Text style={shared.iconPillText}>{isZh ? 'EN' : '中文'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityLabel={isZh ? '切換音樂' : 'Toggle Music'}
-          style={shared.iconPill}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          style={headerStyles.pill}
           onPress={() => PawPartyBridge.toggleBgm()}
         >
-          <Text style={shared.iconPillText}>{state.bgmEnabled ? '🔊' : '🔇'}</Text>
+          <Text style={shared.iconPillText}>{state.bgmEnabled ? '🎵' : '🔇'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityLabel={isZh ? '同步步數' : 'Sync Steps'}
-          style={shared.iconPill}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          style={headerStyles.pill}
           onPress={() => PawPartyBridge.syncSteps()}
         >
           <Text style={shared.iconPillText}>{state.isSyncing ? '⏳' : '↻'}</Text>
@@ -68,9 +71,21 @@ const headerStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 8,
     backgroundColor: '#FFFDF9',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+  },
+  pill: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    minHeight: 34,
+    minWidth: 34,
+    paddingHorizontal: 9,
+    marginLeft: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

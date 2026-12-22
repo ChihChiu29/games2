@@ -14,7 +14,7 @@ interface HistoryTabProps {
 
 export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTabProps) {
   const isZh = state.language === 'zh';
-  const [historySub, setHistorySub] = useState<number>(0); // 0=Weekly Ranks, 1=My Daily Steps
+  const [historySub, setHistorySub] = useState<number>(1); // 1=My Daily Steps (default), 0=Weekly Ranks
   const players = state.roomCurrent?.players ?? [];
 
   return (

@@ -40,6 +40,7 @@ object PetCareEngine {
     const val STEPS_PER_HEART = 10_000.0
     const val MS_PER_DAY = 86_400_000L
     const val CURRENT_BANNER_BONUS_PERCENT = 5
+    const val MAX_WALK_SQUAD_SIZE = 3
 
     fun isInCurrentBanner(skinId: String, season: GachaSeason): Boolean =
         season.skins.any { it.id == skinId }
@@ -106,11 +107,11 @@ object PetCareEngine {
     }
 
     /**
-     * Party Race weekly step boost/penalty (-20% .. +25%):
+     * Per-pet Party Race weekly step boost/penalty (rebalanced for up to 3 walking pets, max +45%):
      * - hearts == 3.0 -> 0% for all rarities
-     * - hearts > 3.0 -> scales up to Legend +20%, Epic +15%, Rare +10%, Common +6% at 5.0 hearts
-     * - hearts < 3.0 -> scales down to Common -20%, Rare -15%, Epic -10%, Legend -5% at 0.0 hearts
-     * - Current banner featured pets receive an extra +5% bonus on top!
+     * - hearts > 3.0 -> scales up to Legend +10%, Epic +7%, Rare +5%, Common +3% at 5.0 hearts
+     * - hearts < 3.0 -> scales down to Common -10%, Rare -7%, Epic -5%, Legend -3% at 0.0 hearts
+     * - Current banner featured pets receive an extra +5% bonus on top (5♥ Featured Legend = +15%, 3x = +45% max!)
      */
     fun stepBoostPercent(hearts: Double, rarity: SkinRarity, inCurrentBanner: Boolean = false): Int {
         val h = hearts.coerceIn(0.0, MAX_HEARTS)
@@ -118,20 +119,20 @@ object PetCareEngine {
             h > STABLE_HEARTS + 1e-6 -> {
                 val frac = (h - STABLE_HEARTS) / (MAX_HEARTS - STABLE_HEARTS)
                 val maxBoost = when (rarity) {
-                    SkinRarity.LEGEND -> 20.0
-                    SkinRarity.EPIC -> 15.0
-                    SkinRarity.RARE -> 10.0
-                    SkinRarity.COMMON -> 6.0
+                    SkinRarity.LEGEND -> 10.0
+                    SkinRarity.EPIC -> 7.0
+                    SkinRarity.RARE -> 5.0
+                    SkinRarity.COMMON -> 3.0
                 }
                 (frac * maxBoost).roundToInt()
             }
             h < STABLE_HEARTS - 1e-6 -> {
                 val frac = (STABLE_HEARTS - h) / STABLE_HEARTS
                 val maxPenalty = when (rarity) {
-                    SkinRarity.COMMON -> 20.0
-                    SkinRarity.RARE -> 15.0
-                    SkinRarity.EPIC -> 10.0
-                    SkinRarity.LEGEND -> 5.0
+                    SkinRarity.COMMON -> 10.0
+                    SkinRarity.RARE -> 7.0
+                    SkinRarity.EPIC -> 5.0
+                    SkinRarity.LEGEND -> 3.0
                 }
                 -(frac * maxPenalty).roundToInt()
             }

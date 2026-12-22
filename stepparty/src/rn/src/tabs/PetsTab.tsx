@@ -4,6 +4,7 @@ import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
 import { GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
+import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
@@ -15,17 +16,18 @@ interface PetsTabProps {
   onPickCustomAvatar: () => void;
 }
 
-/**
- * Pets Tab — 3 focused subtabs per design.md §2.2 using shared <PetTile>:
- *   0 = Collection (Exclusive + Unlocked + Starters + Custom Photo — zero duplication!)
- *   1 = Gacha (Current Banner draw + featured +5% showcase)
- *   2 = Snacks (Inventory bag — tap to gift a friend)
- */
 export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTabProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const dialog = useDialog();
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Collection, 1=Gacha, 2=Snacks
+
+  const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const slotOf = (id: string): number | undefined => {
+    const idx = squad.indexOf(id);
+    return idx >= 0 ? idx + 1 : undefined;
+  };
 
   const exclusiveSkins = allUnlockedSkins.filter(s => s.seasonId.toLowerCase() === 'exclusive');
   const regularUnlocked = allUnlockedSkins.filter(s => s.seasonId.toLowerCase() !== 'exclusive');
@@ -47,7 +49,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(0)}
         >
           <Text style={[styles.subTabText, sub === 0 && styles.subTabTextActive]}>
-            🐾 {isZh ? '圖鑑' : 'Pets'}
+            🐾 {t3(lang, 'Pets', '圖鑑', '펫')} ({squad.length}/3)
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -55,7 +57,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(1)}
         >
           <Text style={[styles.subTabText, sub === 1 && styles.subTabTextActive]}>
-            🎁 {isZh ? '扭蛋' : 'Gacha'}{state.gachaState.availableTickets > 0 ? ` (${state.gachaState.availableTickets})` : ''}
+            🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{state.gachaState.availableTickets > 0 ? ` (${state.gachaState.availableTickets})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -63,7 +65,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(2)}
         >
           <Text style={[styles.subTabText, sub === 2 && styles.subTabTextActive]}>
-            🍓 {isZh ? '點心' : 'Snacks'}{totalSnacks > 0 ? ` (${totalSnacks})` : ''}
+            🍓 {t3(lang, 'Snacks', '點心', '간식')}{totalSnacks > 0 ? ` (${totalSnacks})` : ''}
           </Text>
         </TouchableOpacity>
       </View>
@@ -73,7 +75,9 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           {/* Exclusive Pets */}
           {exclusiveSkins.length > 0 && (
             <View style={[styles.card, { marginBottom: 10 }]}>
-              <Text style={styles.sectionTitle}>✨ {isZh ? '限定專屬' : 'Exclusive'} ({exclusiveSkins.length})</Text>
+              <Text style={styles.sectionTitle}>
+                ✨ {t3(lang, 'Exclusive', '限定專屬', '한정 펫')} ({exclusiveSkins.length})
+              </Text>
               <View style={styles.grid4}>
                 {exclusiveSkins.map(sk => (
                   <PetTile
@@ -85,7 +89,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
-                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
+                    squadSlot={slotOf(sk.id)}
                     onPress={() => openPetCare(sk)}
                   />
                 ))}
@@ -95,10 +99,12 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
 
           {/* Unlocked Gacha Pets */}
           <View style={[styles.card, { marginBottom: 10 }]}>
-            <Text style={styles.sectionTitle}>⭐ {isZh ? '已解鎖寵物' : 'Unlocked Pets'} ({regularUnlocked.length})</Text>
+            <Text style={styles.sectionTitle}>
+              ⭐ {t3(lang, 'Unlocked Pets', '已解鎖寵物', '보유한 펫')} ({regularUnlocked.length})
+            </Text>
             {regularUnlocked.length === 0 ? (
               <Text style={styles.mutedText}>
-                {isZh ? '尚未抽到扭蛋寵物，去「扭蛋」分頁試試手氣吧！' : 'No gacha pets yet — check the Gacha tab!'}
+                {t3(lang, 'No gacha pets yet — check the Gacha tab!', '尚未抽到扭蛋寵物，去「扭蛋」分頁試試手氣吧！', '아직 뽑은 펫이 없어요 — 뽑기 탭에서 도전해 보세요!')}
               </Text>
             ) : (
               <View style={styles.grid4}>
@@ -112,7 +118,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
-                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
+                    squadSlot={slotOf(sk.id)}
                     onPress={() => openPetCare(sk)}
                   />
                 ))}
@@ -123,9 +129,9 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           {/* Starter Pets + Custom Photo Avatar */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>🐾 {isZh ? '基本角色' : 'Starter Pets'}</Text>
+              <Text style={styles.sectionTitle}>🐾 {t3(lang, 'Starter Pets', '基本角色', '기본 펫')}</Text>
               <TouchableOpacity style={styles.actionPill} onPress={onPickCustomAvatar}>
-                <Text style={styles.actionPillText}>📷 {isZh ? '自訂頭像' : 'Custom Photo'}</Text>
+                <Text style={styles.actionPillText}>📷 {t3(lang, 'Custom Photo', '自訂頭像', '사진 아바타')}</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.grid4}>
@@ -135,7 +141,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   id={pr.id}
                   label={pr.label}
                   hearts={state.gachaState.petHearts[pr.id]?.hearts ?? 3.0}
-                  equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === pr.id}
+                  squadSlot={slotOf(pr.id)}
                   onPress={() =>
                     openPetCare({
                       id: pr.id,
@@ -159,7 +165,6 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
 
       {sub === 1 && (
         <ScrollView contentContainerStyle={styles.pad}>
-          {/* Gacha Draw Card */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
@@ -173,7 +178,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             <View style={[styles.rowBetween, { marginTop: 6 }]}>
               <Text style={styles.mutedText}>
                 {fmtNum(state.gachaState.stepsIntoCurrentTicket)} / {fmtNum(state.gachaState.effectiveStepsPerDraw)}{' '}
-                {isZh ? '步' : 'steps'}
+                {t3(lang, 'steps', '步', '걸음')}
               </Text>
               <Text
                 style={[
@@ -186,7 +191,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               >
                 ✨ {state.gachaState.starDust}/{state.gachaSeason.pityThreshold}
                 {state.gachaState.starDust >= state.gachaSeason.pityThreshold
-                  ? (isZh ? ' (保底就緒!)' : ' (Pity Ready!)')
+                  ? t3(lang, ' (Pity Ready!)', ' (保底就緒!)', ' (확정 준비!)')
                   : ''}
               </Text>
             </View>
@@ -210,20 +215,19 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 {state.isDrawingGacha
                   ? '...'
                   : state.gachaState.availableTickets > 0
-                    ? (isZh ? '🎁 抽一次扭蛋 (1 張券)' : '🎁 Draw Gacha (1 Ticket)')
-                    : (isZh ? '繼續走路收集抽獎券！' : 'Walk more to earn tickets!')}
+                    ? t3(lang, '🎁 Draw Gacha (1 Ticket)', '🎁 抽一次扭蛋 (1 張券)', '🎁 뽑기 1회 (티켓 1장)')
+                    : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Current Banner Roster */}
           <View style={[styles.card, { marginTop: 10 }]}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
-                {state.gachaSeason.themeIcon} {isZh ? '當期扭蛋角色' : 'Current Banner'}
+                {state.gachaSeason.themeIcon} {t3(lang, 'Current Banner', '當期扭蛋角色', '이번 배너 펫')}
               </Text>
               <View style={styles.chip}>
-                <Text style={styles.chipText}>🔥 {isZh ? '當期 +5%' : 'Featured +5%'}</Text>
+                <Text style={styles.chipText}>🔥 {t3(lang, 'Featured +5%', '當期 +5%', '배너 +5%')}</Text>
               </View>
             </View>
             <View style={styles.grid4}>
@@ -240,13 +244,13 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     unlocked={unlocked}
-                    equipped={state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id}
+                    squadSlot={slotOf(sk.id)}
                     onPress={() => {
                       if (unlocked) {
                         openPetCare(sk);
                       } else {
                         notify.toast(
-                          isZh ? '🔒 走路收集抽獎券來抽扭蛋解鎖喔！' : '🔒 Walk to earn tickets and draw Gacha to unlock!',
+                          t3(lang, '🔒 Walk to earn tickets and draw Gacha to unlock!', '🔒 走路收集抽獎券來抽扭蛋解鎖喔！', '🔒 걸어서 티켓을 모아 뽑기로 해금하세요!'),
                           'info',
                         );
                       }
@@ -263,14 +267,24 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
-              🎒 {isZh ? '點心袋' : 'Snacks Bag'} ({totalSnacks})
+              🎒 {t3(lang, 'Snacks Bag', '點心袋', '간식 가방')} ({totalSnacks})
             </Text>
             <Text style={styles.mutedText}>
-              {isZh ? '點擊點心可送給好友，或在「圖鑑」點寵物餵食！' : 'Tap a snack to gift a friend, or tap any pet in Pets to feed!'}
+              {t3(
+                lang,
+                'Tap a snack to gift a friend, or tap any pet to feed! Walking speeds up foraging (+1h per 2,000 steps) 🚶',
+                '點擊點心可送給好友，或在「圖鑑」點寵物餵食！走路可加速尋寶（每 2,000 步額外 +1 小時尋寶）🚶',
+                '간식을 탭해 친구에게 선물하거나 펫에게 먹여보세요! 걸을수록 탐색 속도가 빨라져요 (2,000걸음당 +1시간) 🚶',
+              )}
             </Text>
             {ownedSnacks.length === 0 ? (
               <Text style={[styles.mutedText, { marginTop: 10 }]}>
-                {isZh ? '點心袋空空的～把寵物養到 3♥ 以上每小時有機會幫忙尋寶喔！' : 'Bag is empty — pets above 3♥ forage snacks every hour!'}
+                {t3(
+                  lang,
+                  'Bag is empty — pets above 3♥ forage snacks every hour & faster as you walk!',
+                  '點心袋空空的～把寵物養到 3♥ 以上每小時有機會幫忙尋寶，走路更快喔！',
+                  '가방이 비었어요 — 3♥ 이상 펫이 매시간 간식을 찾아오며, 걸을수록 더 빨라져요!',
+                )}
               </Text>
             ) : (
               <View style={styles.grid4}>

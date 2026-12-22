@@ -38,7 +38,7 @@ data class PremadeScene(
 }
 
 object PostcardCatalog {
-    const val MAX_SHOWOFF_POSTCARDS = 3
+    const val MAX_SHOWOFF_POSTCARDS = 5
     const val MAX_ACCEPTED_POSTCARDS = 1_000
     private const val BANNERS_RAW_BASE =
         "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners"
@@ -78,15 +78,13 @@ object PostcardCatalog {
         else -> "sunny"
     }
 
-    /** Returns all unlocked preset skin IDs (starter + Gacha) EXCEPT the currently equipped skin. */
+    /** Returns all unlocked preset skin IDs (starter + Gacha) EXCEPT the currently walking pets. */
     fun unusedMessengerSkinIds(profile: LocalProfile, gachaState: GachaUserState): List<String> {
         val allOwned = linkedSetOf<String>()
         allOwned.addAll(gachaState.unlockedSkinIds)
         PresetAvatars.all.forEach { allOwned.add(it.id) }
-        if (profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
-            allOwned.remove(profile.avatarId)
-        }
-        return allOwned.toList()
+        profile.effectiveWalkingPetIds().forEach { allOwned.remove(it) }
+        return allOwned.toList().ifEmpty { listOf("shiba") }
     }
 
     /** Builds a deterministic, unique one-time 5-heart souvenir postcard for [skinId]. */

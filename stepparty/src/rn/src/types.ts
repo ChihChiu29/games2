@@ -9,6 +9,13 @@ export interface LocalProfile {
   customMessages: string[];
   roomId: string;
   setupComplete: boolean;
+  equippedPetIds?: string[];
+}
+
+export interface WalkingCompanion {
+  id: string;
+  frame1Url?: string | null;
+  frame2Url?: string | null;
 }
 
 export interface PostcardData {
@@ -48,6 +55,7 @@ export interface RoomPlayer {
   rank: number;
   totalPlayers: number;
   showoffPostcards: PostcardData[];
+  companionPets?: WalkingCompanion[];
 }
 
 export interface RoomCurrent {
@@ -168,7 +176,7 @@ export interface ForagedDrop {
 export interface PawPartyState {
   initialized: boolean;
   firebaseConfigured: boolean;
-  language: 'en' | 'zh';
+  language: 'en' | 'zh' | 'ko';
   bgmEnabled: boolean;
   stepSourceStatus: string;
   isLoading: boolean;

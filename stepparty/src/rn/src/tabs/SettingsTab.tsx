@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
+import { t3 } from '../i18n';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, styles } from '../theme';
@@ -33,7 +34,8 @@ export function SettingsTab({
   onManualOtaCheck,
   onManualShellCheck,
 }: SettingsTabProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const notify = useNotify();
   const [showGuide, setShowGuide] = useState(false);
   const [editName, setEditName] = useState(state.profile.displayName);
@@ -66,14 +68,17 @@ export function SettingsTab({
       {/* Collapsible About Guide */}
       <TouchableOpacity style={[styles.card, { marginBottom: 10 }]} onPress={() => setShowGuide(v => !v)}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionTitle}>📖 {isZh ? '玩法說明與關於' : 'How PawParty Works'}</Text>
+          <Text style={styles.sectionTitle}>📖 {t3(lang, 'How PawParty Works', '玩法說明與關於', '포파티 이용 안내')}</Text>
           <Text style={styles.mutedText}>{showGuide ? '▲' : '▼'}</Text>
         </View>
         {showGuide && (
           <Text style={styles.postBody}>
-            {isZh
-              ? '• 每週競賽：每週日 00:00 台灣時間結算，第一名（2 人以上）獲得 +1 抽。\n• 房間共同目標：全房累積達標，每人獲得 +1 抽與 2 份稀有/史詩點心。\n• 寵物愛心 (0–5♥)：戳一戳、餵點心或一起走路增加愛心，最高 +20% 步數加成（當期角色再 +5%）。\n• 朋友圈與明信片：分享動態與明信片，養到 5♥ 可獲得專屬風景紀念明信片。'
-              : '• Weekly Race: Resets Sun 00:00 TW; #1 (2+ walkers) earns +1 Gacha pull.\n• Weekly Co-op Goal: Hit the room target together for +1 pull & 2 Rare/Epic snacks.\n• Pet Hearts (0–5♥): Poke, feed snacks, or walk together for up to +20% Party boost (+5% featured).\n• Moments & Postcards: Post updates/cards, and raise any pet to 5♥ for its souvenir card.'}
+            {t3(
+              lang,
+              '• Weekly Race: Resets Sun 00:00 TW; #1 (2+ walkers) earns +1 Gacha pull.\n• Walk Squad (up to 3 Pets): Boosts stack up to +45% (5♥ Legend +10%, +5% if Featured) and walking speeds up snack foraging (+1h/2,000 steps).\n• Moments & Postcards: Create/send pan & zoom postcards to multiple friends, pin up to 5 on Party, and raise pets to 5♥ for souvenir cards.',
+              '• 每週競賽：每週日 00:00 台灣時間結算，第一名（2 人以上）獲得 +1 抽。\n• 散步小隊（最多 3 隻寵物）：加成疊加最高 +45%（5♥ 傳說 +10%，當期 +5%），走路還能加速尋寶（每 2,000 步 +1 小時）。\n• 朋友圈與明信片：支援同時寄給多位好友、發動態現做明信片、派對最多展示 5 張！',
+              '• 주간 레이스: 매주 일요일 00:00(대만시간) 정산, 1위(2명 이상) 뽑기 +1.\n• 산책 팀(최대 3마리): 부스트 합산 최대 +45% (5♥ 전설 +10%, 배너 +5%), 걸을수록 간식 탐색 가속 (2,000걸음당 +1시간).\n• 모먼트 & 엽서: 여러 친구에게 동시 전송, 모먼트 작성 중 엽서 제작, 파티에 최대 5장 전시!',
+            )}
           </Text>
         )}
       </TouchableOpacity>

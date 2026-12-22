@@ -22,6 +22,7 @@ import {
   WeeklyRecapDialog,
 } from './dialogs/EventDialogs';
 import { PostcardDeliveryDialog } from './dialogs/PostcardDialogs';
+import { t3 } from './i18n';
 import { fetchLatestGithubApkRelease, PawPartyBridge, type FallbackApkRelease } from './nativeBridge';
 import {
   GlobalBannerSlot,
@@ -72,7 +73,8 @@ function PawPartyShell({
 
   const dialog = useDialog();
   const notify = useNotify();
-  const isZh = state?.language === 'zh';
+  const lang = state?.language ?? 'en';
+  const isZh = lang === 'zh';
 
   // Confirm OTA bundle booted cleanly immediately on JS mount
   useEffect(() => {
@@ -619,11 +621,11 @@ function PawPartyShell({
       {/* Bottom 5-Tab Navigation Bar */}
       <View style={styles.bottomBar}>
         {[
-          { idx: 0, icon: '🏃', label: isZh ? '派對' : 'Party' },
-          { idx: 1, icon: '🐾', label: isZh ? '寵物' : 'Pets', badge: state.gachaState.availableTickets },
-          { idx: 2, icon: '📢', label: isZh ? '動態' : 'Social', badge: unreadPostcards },
-          { idx: 3, icon: '📊', label: isZh ? '紀錄' : 'History' },
-          { idx: 4, icon: '⚙️', label: isZh ? '設定' : 'Settings' },
+          { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
+          { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: state.gachaState.availableTickets },
+          { idx: 2, icon: '📢', label: t3(lang, 'Social', '動態', '소셜'), badge: unreadPostcards },
+          { idx: 3, icon: '📊', label: t3(lang, 'History', '紀錄', '기록') },
+          { idx: 4, icon: '⚙️', label: t3(lang, 'Settings', '設定', '설정') },
         ].map(item => {
           const active = tab === item.idx;
           return (

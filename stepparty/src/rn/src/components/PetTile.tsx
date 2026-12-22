@@ -13,6 +13,7 @@ export interface PetTileProps {
   frame2Url?: string | null;
   unlocked?: boolean;
   equipped?: boolean;
+  squadSlot?: number; // 1, 2, or 3 when part of the walking squad
   onPress: () => void;
 }
 
@@ -30,21 +31,23 @@ export function PetTile({
   frame2Url = null,
   unlocked = true,
   equipped = false,
+  squadSlot,
   onPress,
 }: PetTileProps) {
   const rt = RARITY_THEME[rarity] ?? RARITY_THEME.common;
   const borderWidth = rarity === 'legend' ? 2 : rarity === 'common' ? 1 : 1.4;
+  const inSquad = equipped || (squadSlot !== undefined && squadSlot > 0);
 
   return (
     <TouchableOpacity
       style={[
         styles.petTile,
         unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth },
-        equipped && styles.petTileActive,
+        inSquad && styles.petTileActive,
       ]}
       onPress={onPress}
     >
-      {equipped && (
+      {inSquad && (
         <View
           style={{
             position: 'absolute',
@@ -56,7 +59,9 @@ export function PetTile({
             paddingVertical: 1,
           }}
         >
-          <Text style={{ color: '#FFF', fontSize: 8, fontWeight: '800' }}>✓</Text>
+          <Text style={{ color: '#FFF', fontSize: 8, fontWeight: '800' }}>
+            {squadSlot ? `✓${squadSlot}` : '✓'}
+          </Text>
         </View>
       )}
       <PetSprite
@@ -65,7 +70,7 @@ export function PetTile({
         frame1Url={frame1Url}
         frame2Url={frame2Url}
         size={44}
-        animate={equipped}
+        animate={inSquad}
         silhouette={!unlocked}
         rarity={unlocked && rarity !== 'common' ? rarity : undefined}
       />

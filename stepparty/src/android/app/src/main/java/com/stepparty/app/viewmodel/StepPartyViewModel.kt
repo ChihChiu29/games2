@@ -41,6 +41,7 @@ import com.stepparty.app.data.SocialEvent
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.data.WalkStreakEngine
+import com.stepparty.app.data.WalkingCompanion
 import com.stepparty.app.notifications.PawPartyNotificationHelper
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSourceStatus
@@ -323,10 +324,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         .catch { /* ignore transient listener error */ }
                         .collect { incoming ->
                             if (incoming.isEmpty()) return@collect
-                            val isZh = _uiState.value.language == AppLanguage.ZH
+                            val lang = _uiState.value.language
                             if (!isAppInForeground) {
                                 incoming.forEach { pc ->
-                                    PawPartyNotificationHelper.notifyPostcard(getApplication(), pc, isZh)
+                                    PawPartyNotificationHelper.notifyPostcard(getApplication(), pc, lang)
                                 }
                             } else {
                                 incoming.forEach { pc ->
@@ -361,11 +362,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                 checkIncomingSocialEvents()
                             } else {
                                 val ui = _uiState.value
-                                val isZh = ui.language == AppLanguage.ZH
+                                val lang = ui.language
                                 events.forEach { ev ->
                                     val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, ui.gachaSeason.foods) }
-                                    val foodLabel = food?.let { "${it.emoji} ${if (isZh) it.nameZh else it.nameEn}" }
-                                    PawPartyNotificationHelper.notifySocialEvent(getApplication(), ev, foodLabel, isZh)
+                                    val foodLabel = food?.let { "${it.emoji} ${if (lang == AppLanguage.ZH) it.nameZh else it.nameEn}" }
+                                    PawPartyNotificationHelper.notifySocialEvent(getApplication(), ev, foodLabel, lang)
                                 }
                             }
                         }
@@ -652,19 +653,30 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             if (!gachaLoaded || !gState.loadedFromServer) {
                                 return@withLock 0
                             }
-                            if (newRawDelta > 0 && profile.avatarType == "preset" && profile.avatarId.isNotBlank()) {
-                                val curPet = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs)
-                                val updatedPet = PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
+                            if (newRawDelta > 0) {
+                                val walkingIds = profile.effectiveWalkingPetIds()
+                                val updatedHeartsMap = gState.petHearts.toMutableMap()
+                                for (pid in walkingIds) {
+                                    val curPet = PetCareEngine.stateFor(pid, updatedHeartsMap, nowMs)
+                                    updatedHeartsMap[pid] = PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
+                                }
                                 val baseWalkSteps = if (gState.lastWalkHeartSteps < 0) {
                                     gState.lifetimeSteps
                                 } else {
                                     gState.lastWalkHeartSteps
                                 }
                                 val nextWalkSteps = maxOf(baseWalkSteps + newRawDelta, gState.lifetimeSteps)
-                                val walkedState = gState.copy(
+                                val walkedBase = gState.copy(
                                     lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
-                                    petHearts = gState.petHearts + (profile.avatarId to updatedPet),
+                                    petHearts = updatedHeartsMap,
                                     lastWalkHeartSteps = nextWalkSteps,
+                                )
+                                // Walking accelerates foraging: +1 bonus hour per 2,000 raw steps
+                                val (walkedState, stepForageDrops) = FoodForageEngine.rollStepBonusForaging(
+                                    rawStepsDelta = newRawDelta,
+                                    season = uiNow.gachaSeason,
+                                    state = walkedBase,
+                                    nowMs = nowMs,
                                 )
                                 val (souvenirState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(
                                     profile,
@@ -687,6 +699,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                         gachaState = gState,
                                         receivedPostcards = if (added.isNotEmpty()) added + it.receivedPostcards else it.receivedPostcards,
                                         deliveringPostcard = it.deliveringPostcard ?: added.firstOrNull(),
+                                        recentForageDrops = if (stepForageDrops.isNotEmpty()) it.recentForageDrops + stepForageDrops else it.recentForageDrops,
                                     )
                                 }
                             }
@@ -895,17 +908,35 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(weeklyRecap = null) }
     }
 
+    private fun resolveWalkingCompanions(
+        profile: LocalProfile,
+        season: GachaSeason,
+        state: GachaUserState,
+    ): List<WalkingCompanion> = profile.effectiveWalkingPetIds().map { pid ->
+        val meta = season.skins.firstOrNull { it.id == pid }
+            ?: state.unlockedSkinsMeta[pid]
+            ?: BundledSkins.byId(pid)
+        WalkingCompanion(
+            id = pid,
+            frame1Url = meta?.frame1Url,
+            frame2Url = meta?.frame2Url,
+        )
+    }
+
     private fun currentPetBoostPercent(
         profile: LocalProfile,
         season: GachaSeason,
         state: GachaUserState,
     ): Int {
-        if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return 0
+        val walkingIds = profile.effectiveWalkingPetIds()
+        if (walkingIds.isEmpty()) return 0
         val nowMs = System.currentTimeMillis()
-        val hearts = PetCareEngine.stateFor(profile.avatarId, state.petHearts, nowMs).effectiveHearts(nowMs)
-        val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, state)
-        val inBanner = PetCareEngine.isInCurrentBanner(profile.avatarId, season)
-        return PetCareEngine.stepBoostPercent(hearts, rarity, inBanner)
+        return walkingIds.sumOf { pid ->
+            val hearts = PetCareEngine.stateFor(pid, state.petHearts, nowMs).effectiveHearts(nowMs)
+            val rarity = PetCareEngine.rarityForSkin(pid, season, state)
+            val inBanner = PetCareEngine.isInCurrentBanner(pid, season)
+            PetCareEngine.stepBoostPercent(hearts, rarity, inBanner)
+        }
     }
 
     private fun applyWalkingHeartProgress(
@@ -918,13 +949,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
         val delta = state.lifetimeSteps - state.lastWalkHeartSteps
         if (delta <= 0) return state
-        if (profile.avatarType != "preset" || profile.avatarId.isBlank()) {
+        val walkingIds = profile.effectiveWalkingPetIds()
+        if (walkingIds.isEmpty()) {
             return state.copy(lastWalkHeartSteps = state.lifetimeSteps)
         }
-        val cur = PetCareEngine.stateFor(profile.avatarId, state.petHearts, nowMs)
-        val updatedPet = PetCareEngine.applyWalkSteps(cur, delta, nowMs)
+        val nextHearts = state.petHearts.toMutableMap()
+        for (pid in walkingIds) {
+            val cur = PetCareEngine.stateFor(pid, nextHearts, nowMs)
+            nextHearts[pid] = PetCareEngine.applyWalkSteps(cur, delta, nowMs)
+        }
         return state.copy(
-            petHearts = state.petHearts + (profile.avatarId to updatedPet),
+            petHearts = nextHearts,
             lastWalkHeartSteps = state.lifetimeSteps,
         )
     }
@@ -1223,39 +1258,56 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         cropScale: Float = 1f,
         cropPanX: Float = 0f,
         cropPanY: Float = 0f,
+        toUserIds: List<String> = emptyList(),
+        toDisplayNames: List<String> = emptyList(),
     ) {
         val ui = _uiState.value
         val profile = ui.profile
         if (profile.roomId.isBlank() || ui.isSendingPostcard || photoBase64.isBlank()) return
+        val recipients: List<Pair<String, String>> = if (toUserIds.isNotEmpty()) {
+            toUserIds.mapIndexed { idx, uid ->
+                uid to (toDisplayNames.getOrNull(idx)?.takeIf { it.isNotBlank() } ?: uid)
+            }.distinctBy { it.first }
+        } else if (toUserId.isNotBlank()) {
+            listOf(toUserId to toDisplayName.ifBlank { toUserId })
+        } else {
+            emptyList()
+        }
+        if (recipients.isEmpty()) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSendingPostcard = true, errorMessage = null) }
             runCatching {
                 val skinMeta = ui.gachaSeason.skins.firstOrNull { it.id == messengerSkinId }
                     ?: ui.gachaState.unlockedSkinsMeta[messengerSkinId]
                     ?: BundledSkins.byId(messengerSkinId)
-                val rawPostcard = Postcard(
-                    id = "pc_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                val nowMs = System.currentTimeMillis()
+                val frameTheme = PostcardCatalog.frameThemeForSeason(ui.gachaSeason)
+                val cleanMsg = message.trim().take(100)
+                val templateCard = Postcard(
+                    id = "pc_${nowMs}_${(1000..9999).random()}",
                     fromUserId = profile.userId,
                     fromDisplayName = profile.displayName.ifBlank { "Friend" },
-                    toUserId = toUserId,
-                    toDisplayName = toDisplayName,
+                    toUserId = recipients.first().first,
+                    toDisplayName = recipients.first().second,
                     messengerSkinId = messengerSkinId,
                     messengerFrame1Url = skinMeta?.frame1Url,
                     messengerFrame2Url = skinMeta?.frame2Url,
-                    frameThemeId = PostcardCatalog.frameThemeForSeason(ui.gachaSeason),
+                    frameThemeId = frameTheme,
                     premadeSceneId = null,
                     souvenirImageUrl = null,
                     photoBase64 = photoBase64,
-                    message = message.trim().take(100),
+                    message = cleanMsg,
                     isSouvenir = false,
                     isBaked = false,
                     read = false,
                     rejected = false,
-                    createdAtMs = System.currentTimeMillis(),
+                    createdAtMs = nowMs,
                 )
+                // Bake the standalone WebP ONCE and reuse across all recipients!
                 val bakedWebp = PostcardExporter.bakeStandalonePostcardWebp(
                     context = getApplication(),
-                    postcard = rawPostcard,
+                    postcard = templateCard,
                     frameBorderHex = frameBorderHex,
                     frameBgHex = frameBgHex,
                     stampTextOverride = stampText,
@@ -1263,23 +1315,37 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     cropPanX = cropPanX,
                     cropPanY = cropPanY,
                 )
-                val postcard = if (!bakedWebp.isNullOrBlank()) {
-                    rawPostcard.copy(photoBase64 = bakedWebp, isBaked = true)
-                } else {
-                    rawPostcard
+                val basePhoto = if (!bakedWebp.isNullOrBlank()) bakedWebp else photoBase64
+                val isBaked = !bakedWebp.isNullOrBlank()
+                val sentList = mutableListOf<Postcard>()
+                recipients.forEachIndexed { idx, (rcptUid, rcptName) ->
+                    val pc = templateCard.copy(
+                        id = "pc_${nowMs + idx}_${(1000..9999).random()}",
+                        toUserId = rcptUid,
+                        toDisplayName = rcptName,
+                        photoBase64 = basePhoto,
+                        isBaked = isBaked,
+                        createdAtMs = nowMs + idx,
+                    )
+                    repo.sendRoomPostcard(profile.roomId, pc)
+                    sentList.add(pc)
                 }
-                repo.sendRoomPostcard(profile.roomId, postcard)
-                postcard
-            }.onSuccess { sent ->
+                sentList
+            }.onSuccess { sentList ->
+                val sentIds = sentList.map { it.id }.toSet()
+                val label = if (sentList.size == 1) {
+                    sentList.first().toDisplayName
+                } else {
+                    "${sentList.size} ${if (_uiState.value.language == AppLanguage.ZH) "位好友" else if (_uiState.value.language == AppLanguage.KO) "명" else "friends"}"
+                }
                 _uiState.update {
                     it.copy(
                         isSendingPostcard = false,
-                        sentPostcards = listOf(sent) + it.sentPostcards.filterNot { p -> p.id == sent.id },
-                        infoMessage = currentStrings().postcardSentInfo(sent.toDisplayName),
+                        sentPostcards = sentList + it.sentPostcards.filterNot { p -> p.id in sentIds },
+                        infoMessage = currentStrings().postcardSentInfo(label),
                     )
                 }
-                // If testing solo (sent to self), immediately show the delivery animation
-                if (sent.toUserId == profile.userId) {
+                if (sentList.any { it.toUserId == profile.userId }) {
                     loadPostcards()
                 }
             }.onFailure { err ->
@@ -1288,6 +1354,74 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    /**
+     * Bakes a standalone photo postcard locally WITHOUT sending it to anyone — used when
+     * creating a postcard on-the-fly inside the Moments composer!
+     */
+    suspend fun createMomentPostcard(
+        messengerSkinId: String,
+        photoBase64: String,
+        message: String,
+        frameBorderHex: String? = null,
+        frameBgHex: String? = null,
+        stampText: String? = null,
+        cropScale: Float = 1f,
+        cropPanX: Float = 0f,
+        cropPanY: Float = 0f,
+    ): String? {
+        val ui = _uiState.value
+        val profile = ui.profile
+        if (photoBase64.isBlank()) return null
+        return runCatching {
+            val skinMeta = ui.gachaSeason.skins.firstOrNull { it.id == messengerSkinId }
+                ?: ui.gachaState.unlockedSkinsMeta[messengerSkinId]
+                ?: BundledSkins.byId(messengerSkinId)
+            val nowMs = System.currentTimeMillis()
+            val raw = Postcard(
+                id = "pc_local_${nowMs}_${(1000..9999).random()}",
+                fromUserId = profile.userId,
+                fromDisplayName = profile.displayName.ifBlank { "Me" },
+                toUserId = profile.userId,
+                toDisplayName = profile.displayName.ifBlank { "Me" },
+                messengerSkinId = messengerSkinId,
+                messengerFrame1Url = skinMeta?.frame1Url,
+                messengerFrame2Url = skinMeta?.frame2Url,
+                frameThemeId = PostcardCatalog.frameThemeForSeason(ui.gachaSeason),
+                premadeSceneId = null,
+                souvenirImageUrl = null,
+                photoBase64 = photoBase64,
+                message = message.trim().take(100),
+                isSouvenir = false,
+                isBaked = false,
+                read = true,
+                rejected = false,
+                createdAtMs = nowMs,
+            )
+            val bakedWebp = PostcardExporter.bakeStandalonePostcardWebp(
+                context = getApplication(),
+                postcard = raw,
+                frameBorderHex = frameBorderHex,
+                frameBgHex = frameBgHex,
+                stampTextOverride = stampText,
+                cropScale = cropScale,
+                cropPanX = cropPanX,
+                cropPanY = cropPanY,
+            )
+            val finalCard = if (!bakedWebp.isNullOrBlank()) {
+                raw.copy(photoBase64 = bakedWebp, isBaked = true)
+            } else {
+                raw
+            }
+            val stored = localPostcards.addReceived(finalCard)
+            _uiState.update { cur ->
+                cur.copy(
+                    receivedPostcards = listOf(stored) + cur.receivedPostcards.filterNot { it.id == stored.id },
+                )
+            }
+            stored.id
+        }.getOrNull()
     }
 
     /**
@@ -1942,6 +2076,45 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /**
+     * Toggles a pet in/out of the player's 1..3 walking squad.
+     * - If already in squad (and squad size > 1): removes it and promotes the next pet to Lead if needed.
+     * - If not in squad and squad size < 3: adds it (syncing companionPets to Firestore).
+     */
+    fun toggleWalkSquadPet(skinId: String) {
+        val ui = _uiState.value
+        val profile = ui.profile
+        if (!profile.setupComplete || skinId.isBlank()) return
+        val current = profile.effectiveWalkingPetIds().toMutableList()
+        val next = if (skinId in current) {
+            if (current.size <= 1) return
+            current.filterNot { it == skinId }
+        } else {
+            if (current.size >= PetCareEngine.MAX_WALK_SQUAD_SIZE) return
+            current + skinId
+        }
+        viewModelScope.launch {
+            prefs.saveEquippedPetIds(next)
+            val newLead = next.first()
+            val updatedProfile = profile.copy(equippedPetIds = next)
+            val companions = resolveWalkingCompanions(updatedProfile, ui.gachaSeason, ui.gachaState)
+            if (profile.avatarType == "preset" && newLead != profile.avatarId) {
+                val leadMeta = companions.firstOrNull()
+                equipAvatarImmediate(
+                    avatarType = "preset",
+                    avatarId = newLead,
+                    avatarFrame1Url = leadMeta?.frame1Url,
+                    avatarFrame2Url = leadMeta?.frame2Url,
+                    displayLabel = newLead,
+                )
+            }
+            if (repo.isConfigured() && profile.roomId.isNotBlank()) {
+                runCatching { repo.updateMemberCompanionPets(profile.roomId, companions) }
+            }
+            syncStepsAndRefreshRoom(updatedProfile)
+        }
+    }
+
     fun equipAvatarImmediate(
         avatarType: String,
         avatarId: String,
@@ -1972,6 +2145,12 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     newRoomId = profile.roomId,
                     oldRoomId = profile.roomId,
                 )
+                val nextSquad = if (finalType == "preset") {
+                    (listOf(finalId) + profile.effectiveWalkingPetIds().filterNot { it == finalId })
+                        .take(PetCareEngine.MAX_WALK_SQUAD_SIZE)
+                } else {
+                    profile.effectiveWalkingPetIds()
+                }
                 val saved = profile.copy(
                     userId = uid,
                     avatarType = finalType,
@@ -1979,6 +2158,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     avatarBase64 = finalB64,
                     avatarFrame1Url = f1,
                     avatarFrame2Url = f2,
+                    equippedPetIds = nextSquad,
                 )
                 prefs.saveProfile(
                     userId = saved.userId,
@@ -1992,6 +2172,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     roomId = saved.roomId,
                     setupComplete = true,
                 )
+                prefs.saveEquippedPetIds(nextSquad)
+                val uiNow = _uiState.value
+                val companions = resolveWalkingCompanions(saved, uiNow.gachaSeason, uiNow.gachaState)
+                runCatching { repo.updateMemberCompanionPets(saved.roomId, companions) }
                 saved
             }.onSuccess { saved ->
                 _uiState.update {

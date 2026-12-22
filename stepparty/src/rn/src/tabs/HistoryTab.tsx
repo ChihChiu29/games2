@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { DailyStepsChart } from '../components/DailyStepsChart';
 import { PetSprite } from '../components/PetSprite';
+import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { COLORS, fmtNum, rankBadgeBg, styles } from '../theme';
 import type { PawPartyState } from '../types';
@@ -13,9 +14,11 @@ interface HistoryTabProps {
 }
 
 export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTabProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const [historySub, setHistorySub] = useState<number>(1); // 1=My Daily Steps (default), 0=Weekly Ranks
   const players = state.roomCurrent?.players ?? [];
+  const selfPlayer = players.find(p => p.userId === state.profile.userId);
 
   return (
     <View style={{ flex: 1 }}>
@@ -25,7 +28,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
           onPress={() => setHistorySub(0)}
         >
           <Text style={[styles.subTabText, historySub === 0 && styles.subTabTextActive]}>
-            🏆 {isZh ? '每週排名' : 'Weekly Ranks'}
+            🏆 {t3(lang, 'Weekly Ranks', '每週排名', '주간 순위')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -36,7 +39,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
           }}
         >
           <Text style={[styles.subTabText, historySub === 1 && styles.subTabTextActive]}>
-            📊 {isZh ? '我的每日步數' : 'My Daily Steps'}
+            📊 {t3(lang, 'My Daily Steps', '我的每日步數', '일일 걸음 수')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -102,9 +105,14 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                 <View style={{ marginLeft: 10, flex: 1 }}>
                   <Text style={styles.sectionTitle} numberOfLines={1}>{state.profile.displayName}</Text>
                   <Text style={styles.rawStepsText}>
-                    {isZh ? '每日步數趨勢與統計' : 'Daily step trend & summary'}
+                    {t3(lang, 'Daily step trend & summary', '每日步數趨勢與統計', '일일 걸음 추이 및 요약')}
                   </Text>
                 </View>
+                {selfPlayer && (
+                  <View style={styles.chip}>
+                    <Text style={styles.chipText}>☀️ {fmtNum(selfPlayer.todaySteps)}</Text>
+                  </View>
+                )}
               </View>
             </View>
 

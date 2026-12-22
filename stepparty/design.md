@@ -63,16 +63,16 @@ Eliminates duplicated language buttons, sync buttons, and inconsistent headers a
 
 - **Left:** App brand (`🐾 PawParty`) and compact version pill (`v4.20 · 1.22`). *(Room ID is shown prominently on the Party room card and editable/shareable in Settings.)*
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
-  - **Language Toggle (`中/EN`)** — single implementation; removed from Party & Settings tabs.
-  - **BGM Toggle (`🎵/🔇`)** — single implementation.
+  - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by centralized `src/rn/src/i18n.ts`; single implementation in `GlobalHeader`.
+  - **BGM Toggle (`🎵/🔇`)** — single implementation backed by thread-safe stop/release `BgmPlayer`.
   - **Sync Button (`↻`)** — triggers offline-first local Health Connect read + Firebase sync, shows `⏳` while syncing.
 
 ### 2.2 Clean Tab Responsibilities (5 Tabs)
 Each tab lives in its own file under `src/rn/src/tabs/` and owns **only** its screen content:
 
-1. **`PartyTab.tsx` (`🏃 Party`)** — Room card + countdown + Health Connect chip, weekly co-op goal, race track with medals (`👑🥈🥉`), walk streaks (`🔥 Xd`), showoff postcards, tapping own pet (`👆 照顧`) → `PetCareDialog`, tapping friend's pet (`👆 互動`) → `FriendVisitDialog` (which houses 3-tap Cheer + anonymous vote-to-kick).
-2. **`PetsTab.tsx` (`🐾 Pets`)** — 3 subtabs using shared `<PetTile>` (zero duplication): **Pets (`🐾 圖鑑`)** (Exclusive, Unlocked, Starters + Custom Photo), **Gacha (`🎁 扭蛋`)** (monthly banner + `🔥 +5%` featured roster), **Snacks (`🍓 點心`)** (bag — tap to gift).
-3. **`SocialTab.tsx` (`📢 Social`)** — Subtabs: **Moments (`朋友圈`)** (last 50 posts, emoji reactions, 1-line replies, `ConfirmDialog`-guarded deletes, slim inline compose bar) & **Postcards (`明信片`)** (unified timeline, send composer, `PostcardViewerDialog`).
+1. **`PartyTab.tsx` (`🏃 Party`)** — Room card + countdown + Today's Steps (`☀️`) + Health Connect chip, weekly co-op goal, race track with 1–3 walking pets parade (`companionPets`, stacked boost up to `+45%`), medals (`👑🥈🥉`), walk streaks (`🔥 Xd`), today's steps on every player card, up to 5 pinned showoff postcards in a horizontal strip, tapping own pet (`👆 照顧`) → `PetCareDialog`, tapping friend's pet (`👆 互動`) → `FriendVisitDialog` (3-tap Cheer + anonymous vote-to-kick).
+2. **`PetsTab.tsx` (`🐾 Pets`)** — 3 subtabs using shared `<PetTile>` (zero duplication, `✓1`/`✓2`/`✓3` squad slot badges): **Pets (`🐾 圖鑑`)** (Exclusive, Unlocked, Starters + Custom Photo), **Gacha (`🎁 扭蛋`)** (monthly banner + `🔥 +5%` featured roster), **Snacks (`🍓 點心`)** (bag + walking speed-up foraging `+1h / 2,000 raw steps`).
+3. **`SocialTab.tsx` (`📢 Social`)** — Subtabs: **Moments (`朋友圈`)** (last 50 posts, emoji reactions, 1-line replies, `ConfirmDialog`-guarded deletes, on-the-fly postcard creation reusing `PostcardComposerDialog` in `mode="moment"`) & **Postcards (`明信片`)** (unified timeline, multi-recipient pan & zoom composer, `PostcardViewerDialog`).
 4. **`HistoryTab.tsx` (`📊 History`)** — Defaults to **My Daily Steps (`📊 我的每日步數`)** (`DailyStepsChart`, works offline for recent days) + **Weekly Ranks (`🏆 每週排名`)** with pet icons & medals.
 5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Avatar & Health Connect → **Profile & Room** (with one-tap `📤 分享` Room ID) → **Versions & Updates** (outline manual check buttons; coral CTA only when update is available). *(No duplicate Language or BGM toggles.)*
 

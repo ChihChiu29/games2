@@ -227,14 +227,15 @@ class TwTimeAndRankingTest {
         assertEquals(1.75, afterWalk.hearts, 1e-3)
 
         // Boost/penalty curve
-        assertEquals(20, PetCareEngine.stepBoostPercent(5.0, SkinRarity.LEGEND))
-        assertEquals(15, PetCareEngine.stepBoostPercent(5.0, SkinRarity.EPIC))
-        assertEquals(10, PetCareEngine.stepBoostPercent(5.0, SkinRarity.RARE))
-        assertEquals(6, PetCareEngine.stepBoostPercent(5.0, SkinRarity.COMMON))
+        assertEquals(10, PetCareEngine.stepBoostPercent(5.0, SkinRarity.LEGEND))
+        assertEquals(15, PetCareEngine.stepBoostPercent(5.0, SkinRarity.LEGEND, inCurrentBanner = true))
+        assertEquals(7, PetCareEngine.stepBoostPercent(5.0, SkinRarity.EPIC))
+        assertEquals(5, PetCareEngine.stepBoostPercent(5.0, SkinRarity.RARE))
+        assertEquals(3, PetCareEngine.stepBoostPercent(5.0, SkinRarity.COMMON))
         assertEquals(0, PetCareEngine.stepBoostPercent(3.0, SkinRarity.LEGEND))
         assertEquals(0, PetCareEngine.stepBoostPercent(3.0, SkinRarity.COMMON))
-        assertEquals(-20, PetCareEngine.stepBoostPercent(0.0, SkinRarity.COMMON))
-        assertEquals(-5, PetCareEngine.stepBoostPercent(0.0, SkinRarity.LEGEND))
+        assertEquals(-10, PetCareEngine.stepBoostPercent(0.0, SkinRarity.COMMON))
+        assertEquals(-3, PetCareEngine.stepBoostPercent(0.0, SkinRarity.LEGEND))
         assertEquals(12_000, PetCareEngine.applyBoostToSteps(10_000, 20))
         assertEquals(8_000, PetCareEngine.applyBoostToSteps(10_000, -20))
     }

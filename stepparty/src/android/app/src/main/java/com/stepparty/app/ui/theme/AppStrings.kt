@@ -24,19 +24,28 @@ import java.util.Locale
 
 enum class AppLanguage(val code: String) {
     EN("en"),
-    ZH("zh");
+    ZH("zh"),
+    KO("ko");
 
-    fun toggled(): AppLanguage = if (this == EN) ZH else EN
+    fun toggled(): AppLanguage = when (this) {
+        EN -> ZH
+        ZH -> KO
+        KO -> EN
+    }
 
     companion object {
-        /** Defaults to English; chooses Chinese if the device locale language is Chinese (zh). */
-        fun fromDeviceLocale(locale: Locale = Locale.getDefault()): AppLanguage =
-            if (locale.language.equals("zh", ignoreCase = true)) ZH else EN
+        /** Detects EN / ZH / KO from device locale, defaulting to English. */
+        fun fromDeviceLocale(locale: Locale = Locale.getDefault()): AppLanguage = when {
+            locale.language.equals("zh", ignoreCase = true) -> ZH
+            locale.language.equals("ko", ignoreCase = true) -> KO
+            else -> EN
+        }
 
         fun resolve(savedCode: String?, locale: Locale = Locale.getDefault()): AppLanguage =
             when (savedCode?.lowercase()) {
                 "en" -> EN
                 "zh" -> ZH
+                "ko" -> KO
                 else -> fromDeviceLocale(locale)
             }
     }
@@ -771,10 +780,27 @@ val ChineseStrings = AppStrings(
     saveFailedPrefix = "儲存失敗：",
 )
 
+private val KoreanStrings = EnglishStrings.copy(
+    language = AppLanguage.KO,
+    switchLangShort = "EN",
+    switchLangDesc = "언어 전환",
+    languageSettingLabel = "언어",
+    appTitle = "포파티",
+    postcardSentInfo = { to -> "${to}님에게 엽서를 보냈어요!" },
+    joinFailedPrefix = "참여 실패: ",
+    syncFailedPrefix = "동기화 실패: ",
+    liveConnFailedPrefix = "실시간 연결 실패: ",
+    connFailedPrefix = "연결 실패: ",
+    loadHistoryFailedPrefix = "기록 불러오기 실패: ",
+    loadChartFailedPrefix = "걸음 차트 불러오기 실패: ",
+    saveFailedPrefix = "저장 실패: ",
+)
+
 fun stringsFor(language: AppLanguage): AppStrings =
     when (language) {
         AppLanguage.EN -> EnglishStrings
         AppLanguage.ZH -> ChineseStrings
+        AppLanguage.KO -> KoreanStrings
     }
 
 val LocalStrings = compositionLocalOf { EnglishStrings }

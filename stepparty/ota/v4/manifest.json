@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.24",
+  "bundleVersion": "1.25",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "2e90f45949e09a55aae0546ba1164c2a6633964a8738c95329a0c6748d6c2944",
-  "changelogEn": "Interactive Pan & Zoom photo cropping in Postcard Composer — drag, pinch, or tap +/- to frame your photo before baking!",
-  "changelogZh": "明信片編輯器新增拖曳移動與雙指縮放裁切功能！自由調整照片構圖再合成寄出！"
+  "sha256": "4b7c4d94fbe48a27acb68c359537f57dda506e42b14913385cfcf58429c24942",
+  "changelogEn": "Walk with up to 3 pets (+45% max boost!), multi-recipient postcards, create postcards on-the-fly in Moments, Today's Steps on Party, Korean language, 5 pinned postcards, fixed music toggle & step-accelerated foraging!",
+  "changelogZh": "最多帶 3 隻寵物一起散步（最高 +45% 加成！）、明信片同時寄給多位好友、發動態現做明信片、派對顯示今日步數、新增韓文切換、最多展示 5 張明信片、修復音樂開關，以及走路加速尋寶！"
 }

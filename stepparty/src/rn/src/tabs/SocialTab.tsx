@@ -9,6 +9,7 @@ import {
   PostcardComposerDialog,
   PostcardViewerDialog,
 } from '../dialogs/PostcardDialogs';
+import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { formatRelativeTime, REACTION_EMOJIS, styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
@@ -26,7 +27,8 @@ export function SocialTab({
   combinedPostcards,
   unreadPostcards,
 }: SocialTabProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const dialog = useDialog();
   const [socialSub, setSocialSub] = useState<number>(0); // 0=Moments, 1=Postcards
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function SocialTab({
           onPress={() => setSocialSub(0)}
         >
           <Text style={[styles.subTabText, socialSub === 0 && styles.subTabTextActive]}>
-            📢 {isZh ? '朋友圈' : 'Moments'}
+            📢 {t3(lang, 'Moments', '朋友圈', '모먼트')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -51,7 +53,7 @@ export function SocialTab({
           }}
         >
           <Text style={[styles.subTabText, socialSub === 1 && styles.subTabTextActive]}>
-            ✉️ {isZh ? '明信片' : 'Postcards'}{unreadPostcards > 0 ? ` (${unreadPostcards})` : ''}
+            ✉️ {t3(lang, 'Postcards', '明信片', '엽서')}{unreadPostcards > 0 ? ` (${unreadPostcards})` : ''}
           </Text>
         </TouchableOpacity>
       </View>
@@ -60,7 +62,7 @@ export function SocialTab({
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={[styles.rowBetween, { marginBottom: 8 }]}>
             <Text style={styles.mutedText}>
-              {isZh ? '最新 50 則房間動態' : 'Latest 50 room moments'}
+              {t3(lang, 'Latest 50 room moments', '最新 50 則房間動態', '최근 방 모먼트 50개')}
             </Text>
             <TouchableOpacity
               style={styles.smallPrimaryBtn}
@@ -70,6 +72,7 @@ export function SocialTab({
                   render: (close, live) => (
                     <MomentComposerDialog
                       state={live ?? state}
+                      allUnlockedSkins={allUnlockedSkins}
                       combinedPostcards={combinedPostcards}
                       onClose={close}
                     />
@@ -77,7 +80,7 @@ export function SocialTab({
                 })
               }
             >
-              <Text style={styles.primaryBtnText}>✏️ {isZh ? '發佈動態' : 'New Moment'}</Text>
+              <Text style={styles.primaryBtnText}>✏️ {t3(lang, 'New Moment', '發佈動態', '글쓰기')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -107,7 +110,7 @@ export function SocialTab({
                         <Text style={styles.playerName} numberOfLines={1}>
                           {isSelf ? `${post.authorDisplayName} (${isZh ? '你' : 'You'})` : post.authorDisplayName}
                         </Text>
-                        <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, isZh)}</Text>
+                        <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
                       </View>
                     </View>
                     {isSelf && (
@@ -306,7 +309,7 @@ export function SocialTab({
                           : `✉️ ${pc.fromDisplayName}`}
                       {isPinned ? ' 📌' : ''}
                     </Text>
-                    <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, isZh)}</Text>
+                    <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, lang)}</Text>
                   </View>
                   <PostcardView postcard={pc} mode="card" isZh={isZh} />
                 </TouchableOpacity>

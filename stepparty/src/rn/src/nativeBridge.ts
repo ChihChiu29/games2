@@ -213,9 +213,26 @@ export const PawPartyBridge = {
     if (!Native?.pickPostcardPhoto) return null;
     return Native.pickPostcardPhoto();
   },
+  toggleWalkSquadPet: (skinId: string) => Native?.toggleWalkSquadPet?.(skinId),
+  createMomentPostcard: async (payload: {
+    messengerSkinId: string;
+    photoBase64: string;
+    message: string;
+    frameBorderHex?: string | null;
+    frameBgHex?: string | null;
+    stampText?: string | null;
+    cropScale?: number;
+    cropPanX?: number;
+    cropPanY?: number;
+  }): Promise<string | null> => {
+    if (!Native?.createMomentPostcard) return null;
+    return Native.createMomentPostcard(JSON.stringify(payload));
+  },
   sendPostcard: (payload: {
-    toUserId: string;
-    toDisplayName: string;
+    toUserId?: string;
+    toDisplayName?: string;
+    toUserIds?: string[];
+    toDisplayNames?: string[];
     messengerSkinId: string;
     photoBase64: string;
     message: string;

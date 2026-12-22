@@ -28,23 +28,31 @@ export const rankBadgeBg = (rank: number) =>
 
 export const fmtNum = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
-export const formatRelativeTime = (createdAtMs: number, isZh: boolean) => {
+export const formatRelativeTime = (createdAtMs: number, lang: string | boolean) => {
   const diffMs = Math.max(0, Date.now() - createdAtMs);
   const mins = Math.floor(diffMs / 60_000);
   const hours = Math.floor(diffMs / 3_600_000);
   const days = Math.floor(diffMs / 86_400_000);
-  if (mins < 1) return isZh ? '剛剛' : 'Just now';
-  if (mins < 60) return isZh ? `${mins} 分鐘前` : `${mins}m ago`;
-  if (hours < 24) return isZh ? `${hours} 小時前` : `${hours}h ago`;
-  return isZh ? `${days} 天前` : `${days}d ago`;
+  const isZh = lang === true || lang === 'zh';
+  const isKo = lang === 'ko';
+  if (mins < 1) return isZh ? '剛剛' : isKo ? '방금 전' : 'Just now';
+  if (mins < 60) return isZh ? `${mins} 分鐘前` : isKo ? `${mins}분 전` : `${mins}m ago`;
+  if (hours < 24) return isZh ? `${hours} 小時前` : isKo ? `${hours}시간 전` : `${hours}h ago`;
+  return isZh ? `${days} 天前` : isKo ? `${days}일 전` : `${days}d ago`;
 };
 
-export const formatResetCountdown = (nextResetEpochMs: number, isZh: boolean) => {
+export const formatResetCountdown = (nextResetEpochMs: number, lang: string | boolean) => {
   const remMs = Math.max(0, nextResetEpochMs - Date.now());
   const totalHours = Math.floor(remMs / 3_600_000);
   const d = Math.floor(totalHours / 24);
   const h = totalHours % 24;
-  return isZh ? `⏳ 距離結算 ${d}天 ${h}小時` : `⏳ Resets in ${d}d ${h}h`;
+  const isZh = lang === true || lang === 'zh';
+  const isKo = lang === 'ko';
+  return isZh
+    ? `⏳ 距離結算 ${d}天 ${h}小時`
+    : isKo
+      ? `⏳ 정산까지 ${d}일 ${h}시간`
+      : `⏳ Resets in ${d}d ${h}h`;
 };
 
 export const styles = StyleSheet.create({

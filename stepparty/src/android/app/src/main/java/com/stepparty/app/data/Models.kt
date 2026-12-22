@@ -30,6 +30,12 @@ data class DailyStepEntry(
     val steps: Int,
 )
 
+data class WalkingCompanion(
+    val id: String,
+    val frame1Url: String? = null,
+    val frame2Url: String? = null,
+)
+
 data class RoomPlayer(
     val userId: String,
     val displayName: String,
@@ -47,6 +53,7 @@ data class RoomPlayer(
     val petBoostPercent: Int = 0,
     val walkStreak: Int = 0,
     val showoffPostcards: List<Postcard> = emptyList(),
+    val companionPets: List<WalkingCompanion> = emptyList(),
 )
 
 data class RoomCurrentResponse(

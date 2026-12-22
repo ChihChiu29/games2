@@ -631,6 +631,7 @@ class FirebaseRepository(private val context: Context) {
         val stepsPerDrawOverride = gachaSnap.getLong("stepsPerDrawOverride")?.toInt()?.takeIf { it > 0 }
         val lastWalkHeartSteps = gachaSnap.getLong("lastWalkHeartSteps")?.toInt() ?: -1
         val lastForageCheckMs = (gachaSnap.getLong("lastForageCheckMs") ?: 0L).coerceAtLeast(0L)
+        val forageStepRemainder = (gachaSnap.getLong("forageStepRemainder") ?: 0L).toInt().coerceAtLeast(0)
         val foodInventory = mutableMapOf<String, Int>()
         val rawFood = gachaSnap.get("foodInventory") as? Map<*, *>
         rawFood?.forEach { (k, v) ->
@@ -698,6 +699,7 @@ class FirebaseRepository(private val context: Context) {
             lastWalkHeartSteps = lastWalkHeartSteps,
             foodInventory = foodInventory,
             lastForageCheckMs = lastForageCheckMs,
+            forageStepRemainder = forageStepRemainder,
             souvenirClaimedSkinIds = souvenirClaimedSkinIds,
             showoffPostcardIds = showoffPostcardIds,
             loadedFromServer = true,
@@ -777,6 +779,7 @@ class FirebaseRepository(private val context: Context) {
                 "lastWalkHeartSteps" to state.lastWalkHeartSteps,
                 "foodInventory" to state.foodInventory,
                 "lastForageCheckMs" to state.lastForageCheckMs,
+                "forageStepRemainder" to state.forageStepRemainder.coerceAtLeast(0),
                 "souvenirClaimedSkinIds" to (serverSouvenirs + state.souvenirClaimedSkinIds).toList(),
                 "showoffPostcardIds" to state.showoffPostcardIds.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS),
                 "updatedAt" to System.currentTimeMillis(),
@@ -1136,6 +1139,27 @@ class FirebaseRepository(private val context: Context) {
                 .set(mapOf("read" to true), SetOptions.merge())
                 .await()
         }
+    }
+
+    suspend fun updateMemberCompanionPets(roomId: String, companions: List<WalkingCompanion>) {
+        if (roomId.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val serialized = companions.take(PetCareEngine.MAX_WALK_SQUAD_SIZE).map { c ->
+            mapOf(
+                "id" to c.id,
+                "frame1Url" to c.frame1Url,
+                "frame2Url" to c.frame2Url,
+            )
+        }
+        db.collection("rooms").document(cleanRoom)
+            .collection("members").document(uid)
+            .set(
+                mapOf("userId" to uid, "companionPets" to serialized, "expireAt" to playerExpireAt()),
+                SetOptions.mergeFields("userId", "companionPets", "expireAt"),
+            )
+            .await()
     }
 
     suspend fun updateMemberShowoffPostcards(roomId: String, postcards: List<Postcard>) {
@@ -1779,6 +1803,18 @@ class FirebaseRepository(private val context: Context) {
             ?.mapNotNull { item -> parsePostcardMap(null, item as? Map<*, *>) }
             ?.take(PostcardCatalog.MAX_SHOWOFF_POSTCARDS)
             .orEmpty()
+        val companions = (doc.get("companionPets") as? List<*>)
+            ?.mapNotNull { item ->
+                val m = item as? Map<*, *> ?: return@mapNotNull null
+                val cid = (m["id"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                WalkingCompanion(
+                    id = cid,
+                    frame1Url = m["frame1Url"] as? String,
+                    frame2Url = m["frame2Url"] as? String,
+                )
+            }
+            ?.take(PetCareEngine.MAX_WALK_SQUAD_SIZE)
+            .orEmpty()
         return RoomRankingUtils.RawRoomMember(
             userId = uid,
             displayName = name,
@@ -1796,6 +1832,7 @@ class FirebaseRepository(private val context: Context) {
             petBoostPercent = (doc.getLong("petBoostPercent") ?: 0L).toInt(),
             walkStreak = (doc.getLong("walkStreak") ?: 0L).toInt().coerceAtLeast(0),
             showoffPostcards = showoffs,
+            companionPets = companions,
         )
     }
 }

@@ -66,6 +66,9 @@ object FoodCatalog {
 object FoodForageEngine {
     const val MS_PER_HOUR = 3_600_000L
     const val MAX_CATCHUP_HOURS = 72L
+    /** Every 2,000 raw steps walked grants +1 bonus foraging hour across eligible (>=3♥) pets. */
+    const val STEPS_PER_BONUS_FORAGE_HOUR = 2_000
+    const val MAX_STEP_BONUS_HOURS_PER_SYNC = 24
 
     /**
      * Per-hour probability that an eligible (>= 3.0 heart) pet finds a snack:
@@ -130,6 +133,52 @@ object FoodForageEngine {
             lastForageCheckMs = advancedMs,
         )
         return updatedState to drops
+    }
+
+    /**
+     * Walking accelerates foraging: every [STEPS_PER_BONUS_FORAGE_HOUR] (2,000) raw steps
+     * grants +1 bonus foraging hour of rolls across all eligible (>= 3.0♥) pets.
+     */
+    fun rollStepBonusForaging(
+        rawStepsDelta: Int,
+        season: GachaSeason,
+        state: GachaUserState,
+        nowMs: Long,
+        random: Random = Random.Default,
+    ): Pair<GachaUserState, List<ForagedFoodDrop>> {
+        if (rawStepsDelta <= 0) return state to emptyList()
+        val total = state.forageStepRemainder.coerceAtLeast(0) + rawStepsDelta
+        val bonusHours = (total / STEPS_PER_BONUS_FORAGE_HOUR).coerceAtMost(MAX_STEP_BONUS_HOURS_PER_SYNC)
+        val remainder = total % STEPS_PER_BONUS_FORAGE_HOUR
+        if (bonusHours <= 0) {
+            return state.copy(forageStepRemainder = remainder) to emptyList()
+        }
+
+        val ownedPetIds = linkedSetOf<String>()
+        PresetAvatars.all.forEach { ownedPetIds.add(it.id) }
+        ownedPetIds.addAll(state.unlockedSkinIds)
+
+        val drops = mutableListOf<ForagedFoodDrop>()
+        for (petId in ownedPetIds) {
+            val h = PetCareEngine.stateFor(petId, state.petHearts, nowMs).effectiveHearts(nowMs)
+            if (h < PetCareEngine.STABLE_HEARTS - 1e-6) continue
+            val rarity = PetCareEngine.rarityForSkin(petId, season, state)
+            val chance = hourlyChanceFor(rarity)
+            repeat(bonusHours) {
+                if (random.nextDouble() < chance) {
+                    drops.add(ForagedFoodDrop(petId = petId, food = FoodCatalog.pickRandomFood(random, season.foods)))
+                }
+            }
+        }
+
+        val updatedInv = state.foodInventory.toMutableMap()
+        drops.forEach { d ->
+            updatedInv[d.food.id] = (updatedInv[d.food.id] ?: 0) + 1
+        }
+        return state.copy(
+            foodInventory = updatedInv,
+            forageStepRemainder = remainder,
+        ) to drops
     }
 
     /** Consumes 1 [foodId] from inventory and adds its heartGain to [skinId]. */

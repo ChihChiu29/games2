@@ -452,9 +452,51 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun toggleWalkSquadPet(skinId: String) {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.toggleWalkSquadPet(skinId) }
+    }
+
+    @ReactMethod
+    fun createMomentPostcard(payloadJson: String, promise: Promise) {
+        scope.launch {
+            val obj = runCatching { JSONObject(payloadJson) }.getOrNull()
+            val vm = PawPartyBridgeHolder.getViewModel()
+            if (obj == null || vm == null) {
+                promise.resolve(null)
+                return@launch
+            }
+            val id = vm.createMomentPostcard(
+                messengerSkinId = obj.optString("messengerSkinId", "shiba"),
+                photoBase64 = obj.optString("photoBase64", ""),
+                message = obj.optString("message", ""),
+                frameBorderHex = obj.optString("frameBorderHex", "").ifBlank { null },
+                frameBgHex = obj.optString("frameBgHex", "").ifBlank { null },
+                stampText = obj.optString("stampText", "").ifBlank { null },
+                cropScale = obj.optDouble("cropScale", 1.0).toFloat(),
+                cropPanX = obj.optDouble("cropPanX", 0.0).toFloat(),
+                cropPanY = obj.optDouble("cropPanY", 0.0).toFloat(),
+            )
+            promise.resolve(id)
+        }
+    }
+
+    @ReactMethod
     fun sendPostcard(payloadJson: String) {
         scope.launch {
             val obj = runCatching { JSONObject(payloadJson) }.getOrNull() ?: return@launch
+            val toIdsArr = obj.optJSONArray("toUserIds")
+            val toNamesArr = obj.optJSONArray("toDisplayNames")
+            val toIds = mutableListOf<String>()
+            val toNames = mutableListOf<String>()
+            if (toIdsArr != null) {
+                for (i in 0 until toIdsArr.length()) {
+                    val uid = toIdsArr.optString(i, "").trim()
+                    if (uid.isNotBlank()) {
+                        toIds.add(uid)
+                        toNames.add(toNamesArr?.optString(i, uid)?.ifBlank { uid } ?: uid)
+                    }
+                }
+            }
             PawPartyBridgeHolder.getViewModel()?.sendPostcard(
                 toUserId = obj.optString("toUserId", ""),
                 toDisplayName = obj.optString("toDisplayName", ""),
@@ -467,6 +509,8 @@ class PawPartyNativeBridgeModule(
                 cropScale = obj.optDouble("cropScale", 1.0).toFloat(),
                 cropPanX = obj.optDouble("cropPanX", 0.0).toFloat(),
                 cropPanY = obj.optDouble("cropPanY", 0.0).toFloat(),
+                toUserIds = toIds,
+                toDisplayNames = toNames,
             )
         }
     }

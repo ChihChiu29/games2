@@ -52,84 +52,93 @@ class StepSyncWorker(
 
             // Layer B ($0 Spark-tier periodic fallback): check unread postcards & social events
             // even when Android killed the app process, with strict local deduplication.
-            val isZh = AppLanguage.resolve(profile.languageCode) == AppLanguage.ZH
+            val lang = AppLanguage.resolve(profile.languageCode)
             val seasonForNotif = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
             runCatching {
                 val snap = repo.getMyPostcards(profile.roomId)
                 snap.incomingTransit.filter { !it.read && !it.rejected }.forEach { pc ->
-                    PawPartyNotificationHelper.notifyPostcard(applicationContext, pc, isZh)
+                    PawPartyNotificationHelper.notifyPostcard(applicationContext, pc, lang)
                 }
             }
             runCatching {
                 val socialEvents = repo.getIncomingSocialEvents(profile.roomId)
                 socialEvents.forEach { ev ->
                     val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, seasonForNotif.foods) }
-                    val foodLabel = food?.let { "${it.emoji} ${if (isZh) it.nameZh else it.nameEn}" }
-                    PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, isZh)
+                    val foodLabel = food?.let { "${it.emoji} ${if (lang == AppLanguage.ZH) it.nameZh else it.nameEn}" }
+                    PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, lang)
                 }
             }
 
             if (entries.isEmpty()) return Result.success()
             repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
-                if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return@syncDailySteps 0
+                val walkingIds = profile.effectiveWalkingPetIds()
+                if (walkingIds.isEmpty()) return@syncDailySteps 0
                 val season = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
                 val gState = runCatching { repo.getGachaUserState() }.getOrNull() ?: return@syncDailySteps 0
                 val nowMs = System.currentTimeMillis()
-                val curPet = PetCareEngine.stateFor(profile.avatarId, gState.petHearts, nowMs)
-                val updatedPet = if (newRawDelta > 0) {
-                    PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
-                } else {
-                    curPet
+                val updatedHeartsMap = gState.petHearts.toMutableMap()
+                for (pid in walkingIds) {
+                    val curPet = PetCareEngine.stateFor(pid, updatedHeartsMap, nowMs)
+                    updatedHeartsMap[pid] = if (newRawDelta > 0) {
+                        PetCareEngine.applyWalkSteps(curPet, newRawDelta, nowMs)
+                    } else {
+                        curPet
+                    }
                 }
                 if (newRawDelta > 0) {
-                    // syncDailySteps already updated stepYears before this callback, so gState.lifetimeSteps
-                    // already includes newRawDelta when lastWalkHeartSteps was uninitialized (< 0).
                     val nextWalkSteps = if (gState.lastWalkHeartSteps < 0) {
                         gState.lifetimeSteps
                     } else {
                         maxOf(gState.lastWalkHeartSteps + newRawDelta, gState.lifetimeSteps)
                     }
-                    val updatedHearts = updatedPet.effectiveHearts(nowMs)
-                    val shouldClaimSouvenir = updatedHearts >= PetCareEngine.MAX_HEARTS - 1e-6 &&
-                        profile.avatarId !in gState.souvenirClaimedSkinIds
-                    var souvenirSaved = false
-                    if (shouldClaimSouvenir) {
-                        val lang = AppLanguage.resolve(profile.languageCode)
-                        val skinMeta = season.skins.firstOrNull { it.id == profile.avatarId }
-                            ?: gState.unlockedSkinsMeta[profile.avatarId]
-                            ?: BundledSkins.byId(profile.avatarId)
-                        val petName = skinMeta?.localizedName(lang)
-                            ?: stringsFor(lang).presetLabels[profile.avatarId]
-                            ?: PresetAvatars.all.firstOrNull { it.id == profile.avatarId }?.label
-                            ?: profile.avatarId
-                        val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
-                            skinId = profile.avatarId,
-                            petName = petName,
-                            frame1Url = skinMeta?.frame1Url,
-                            frame2Url = skinMeta?.frame2Url,
-                            userId = profile.userId,
-                            displayName = profile.displayName.ifBlank { "Me" },
-                            language = lang,
-                            nowMs = nowMs,
-                            souvenirImageUrl = skinMeta?.souvenirPostcardUrl,
-                        )
-                        souvenirSaved = runCatching { repo.saveSouvenirPostcard(souvenir) }.isSuccess
+                    val lang = AppLanguage.resolve(profile.languageCode)
+                    val claimedSouvenirs = gState.souvenirClaimedSkinIds.toMutableSet()
+                    for (pid in walkingIds) {
+                        val updatedHearts = updatedHeartsMap[pid]?.effectiveHearts(nowMs) ?: 0.0
+                        if (updatedHearts >= PetCareEngine.MAX_HEARTS - 1e-6 && pid !in claimedSouvenirs) {
+                            val skinMeta = season.skins.firstOrNull { it.id == pid }
+                                ?: gState.unlockedSkinsMeta[pid]
+                                ?: BundledSkins.byId(pid)
+                            val petName = skinMeta?.localizedName(lang)
+                                ?: stringsFor(lang).presetLabels[pid]
+                                ?: PresetAvatars.all.firstOrNull { it.id == pid }?.label
+                                ?: pid
+                            val souvenir = PostcardCatalog.buildFiveHeartSouvenir(
+                                skinId = pid,
+                                petName = petName,
+                                frame1Url = skinMeta?.frame1Url,
+                                frame2Url = skinMeta?.frame2Url,
+                                userId = profile.userId,
+                                displayName = profile.displayName.ifBlank { "Me" },
+                                language = lang,
+                                nowMs = nowMs,
+                                souvenirImageUrl = skinMeta?.souvenirPostcardUrl,
+                            )
+                            if (runCatching { repo.saveSouvenirPostcard(souvenir) }.isSuccess) {
+                                claimedSouvenirs.add(pid)
+                            }
+                        }
                     }
-                    val nextState = gState.copy(
+                    val walkedBase = gState.copy(
                         lifetimeSteps = maxOf(gState.lifetimeSteps, nextWalkSteps),
-                        petHearts = gState.petHearts + (profile.avatarId to updatedPet),
+                        petHearts = updatedHeartsMap,
                         lastWalkHeartSteps = nextWalkSteps,
-                        souvenirClaimedSkinIds = if (souvenirSaved) {
-                            gState.souvenirClaimedSkinIds + profile.avatarId
-                        } else {
-                            gState.souvenirClaimedSkinIds
-                        },
+                        souvenirClaimedSkinIds = claimedSouvenirs,
                     )
-                    runCatching { repo.saveGachaUserState(nextState) }
+                    val (foragedState, _) = com.stepparty.app.data.FoodForageEngine.rollStepBonusForaging(
+                        rawStepsDelta = newRawDelta,
+                        season = season,
+                        state = walkedBase,
+                        nowMs = nowMs,
+                    )
+                    runCatching { repo.saveGachaUserState(foragedState) }
                 }
-                val rarity = PetCareEngine.rarityForSkin(profile.avatarId, season, gState)
-                val inBanner = PetCareEngine.isInCurrentBanner(profile.avatarId, season)
-                PetCareEngine.stepBoostPercent(updatedPet.effectiveHearts(nowMs), rarity, inBanner)
+                walkingIds.sumOf { pid ->
+                    val rarity = PetCareEngine.rarityForSkin(pid, season, gState)
+                    val inBanner = PetCareEngine.isInCurrentBanner(pid, season)
+                    val h = updatedHeartsMap[pid]?.effectiveHearts(nowMs) ?: PetCareEngine.defaultHeartsFor(pid)
+                    PetCareEngine.stepBoostPercent(h, rarity, inBanner)
+                }
             }
             // Refresh the Home Screen Widget with latest steps & rank
             val room = runCatching { repo.getRoomCurrent(profile.roomId) }.getOrNull()

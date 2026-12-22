@@ -59,6 +59,7 @@ object RoomRankingUtils {
         val petBoostPercent: Int = 0,
         val walkStreak: Int = 0,
         val showoffPostcards: List<Postcard> = emptyList(),
+        val companionPets: List<WalkingCompanion> = emptyList(),
     )
 
     /** Standard competition ranking (1, 1, 3) by steps descending. */
@@ -122,6 +123,7 @@ object RoomRankingUtils {
                 petBoostPercent = if (m.weekStart == wsStr) m.petBoostPercent else 0,
                 walkStreak = m.walkStreak.coerceAtLeast(0),
                 showoffPostcards = m.showoffPostcards,
+                companionPets = m.companionPets,
             )
         }.sortedWith(
             compareBy<RoomPlayer> { it.rank }

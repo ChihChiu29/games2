@@ -30,7 +30,15 @@ data class LocalProfile(
     val setupComplete: Boolean,
     val languageCode: String = "",
     val bgmEnabled: Boolean = true,
-)
+    val equippedPetIds: List<String> = emptyList(),
+) {
+    /** Returns 1..3 distinct walking pet skin IDs (auto-migrating from lead [avatarId] if unset). */
+    fun effectiveWalkingPetIds(): List<String> {
+        val cleaned = equippedPetIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleaned.isNotEmpty()) return cleaned.take(PetCareEngine.MAX_WALK_SQUAD_SIZE)
+        return if (avatarType == "preset" && avatarId.isNotBlank()) listOf(avatarId) else emptyList()
+    }
+}
 
 class UserPreferences(private val context: Context) {
 
@@ -47,6 +55,7 @@ class UserPreferences(private val context: Context) {
         private val KEY_SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
         private val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
         private val KEY_BGM_ENABLED = booleanPreferencesKey("bgm_enabled")
+        private val KEY_EQUIPPED_PET_IDS = stringPreferencesKey("equipped_pet_ids")
 
         // Fallback hardware step sensor state (keyed by Asia/Taipei date)
         private val KEY_SENSOR_LAST_TOTAL = floatPreferencesKey("sensor_last_total")
@@ -76,6 +85,12 @@ class UserPreferences(private val context: Context) {
             emptyList()
         }
         val paddedMsgs = List(5) { idx -> msgs.getOrElse(idx) { "" } }
+        val rawEquipped = prefs[KEY_EQUIPPED_PET_IDS]
+        val equippedIds = if (!rawEquipped.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<String>>(rawEquipped) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
         LocalProfile(
             userId = prefs[KEY_USER_ID] ?: "",
             displayName = prefs[KEY_DISPLAY_NAME] ?: "",
@@ -89,6 +104,7 @@ class UserPreferences(private val context: Context) {
             setupComplete = prefs[KEY_SETUP_COMPLETE] ?: false,
             languageCode = prefs[KEY_LANGUAGE_CODE] ?: "",
             bgmEnabled = prefs[KEY_BGM_ENABLED] ?: true,
+            equippedPetIds = equippedIds,
         )
     }
 
@@ -101,6 +117,13 @@ class UserPreferences(private val context: Context) {
     suspend fun saveBgmEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_BGM_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveEquippedPetIds(petIds: List<String>) {
+        val normalized = petIds.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(PetCareEngine.MAX_WALK_SQUAD_SIZE)
+        context.dataStore.edit { prefs ->
+            prefs[KEY_EQUIPPED_PET_IDS] = json.encodeToString(normalized)
         }
     }
 

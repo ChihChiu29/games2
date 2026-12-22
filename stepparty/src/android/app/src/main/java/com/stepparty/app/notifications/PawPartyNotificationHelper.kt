@@ -15,6 +15,7 @@ import com.stepparty.app.MainActivity
 import com.stepparty.app.R
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.SocialEvent
+import com.stepparty.app.ui.theme.AppLanguage
 
 /**
  * Unified Android OS Notification helper ($0 Spark Tier — Hybrid Push + 15-min WorkManager).
@@ -86,17 +87,21 @@ object PawPartyNotificationHelper {
         markIfNew(context, dedupKey)
     }
 
-    fun notifyPostcard(context: Context, postcard: Postcard, isZh: Boolean) {
+    fun notifyPostcard(context: Context, postcard: Postcard, language: AppLanguage) {
         val dedupKey = "postcard:${postcard.id}"
         if (!canPost(context) || !markIfNew(context, dedupKey)) return
         ensureChannels(context)
-        val title = if (isZh) {
-            "✉️ 收到來自 ${postcard.fromDisplayName} 的明信片！"
-        } else {
-            "✉️ Postcard from ${postcard.fromDisplayName}!"
+        val title = when (language) {
+            AppLanguage.ZH -> "✉️ 收到來自 ${postcard.fromDisplayName} 的明信片！"
+            AppLanguage.KO -> "✉️ ${postcard.fromDisplayName}님의 엽서가 도착했어요!"
+            AppLanguage.EN -> "✉️ Postcard from ${postcard.fromDisplayName}!"
         }
         val body = postcard.message.ifBlank {
-            if (isZh) "點擊打開爪步派對拆開明信片吧 🐾" else "Tap to open PawParty and view your postcard 🐾"
+            when (language) {
+                AppLanguage.ZH -> "點擊打開爪步派對拆開明信片吧 🐾"
+                AppLanguage.KO -> "포파티를 열어 엽서를 확인해 보세요 🐾"
+                AppLanguage.EN -> "Tap to open PawParty and view your postcard 🐾"
+            }
         }
         showNotification(context, CHANNEL_SOCIAL, dedupKey.hashCode(), title, body, "postcard")
     }
@@ -105,21 +110,35 @@ object PawPartyNotificationHelper {
         context: Context,
         event: SocialEvent,
         foodLabel: String?,
-        isZh: Boolean,
+        language: AppLanguage,
     ) {
         val dedupKey = "social:${event.id}"
         if (!canPost(context) || !markIfNew(context, dedupKey)) return
         ensureChannels(context)
         val (title, body) = if (event.type == SocialEvent.TYPE_CHEER) {
-            val t = if (isZh) "👏 ${event.fromDisplayName} 幫你加油了！" else "👏 ${event.fromDisplayName} cheered for you!"
-            val b = if (isZh) "你的寵物獲得 +0.1♥ 愛心 💖" else "Your pet gained +0.1♥ hearts 💖"
-            t to b
+            when (language) {
+                AppLanguage.ZH -> "👏 ${event.fromDisplayName} 幫你加油了！" to "你的寵物獲得 +0.1♥ 愛心 💖"
+                AppLanguage.KO -> "👏 ${event.fromDisplayName}님이 응원했어요!" to "펫의 하트가 +0.1♥ 올랐어요 💖"
+                AppLanguage.EN -> "👏 ${event.fromDisplayName} cheered for you!" to "Your pet gained +0.1♥ hearts 💖"
+            }
         } else {
-            val t = if (isZh) "🎁 ${event.fromDisplayName} 送了你一份點心！" else "🎁 ${event.fromDisplayName} gifted you a snack!"
+            val t = when (language) {
+                AppLanguage.ZH -> "🎁 ${event.fromDisplayName} 送了你一份點心！"
+                AppLanguage.KO -> "🎁 ${event.fromDisplayName}님이 간식을 보냈어요!"
+                AppLanguage.EN -> "🎁 ${event.fromDisplayName} gifted you a snack!"
+            }
             val b = if (!foodLabel.isNullOrBlank()) {
-                if (isZh) "收到 $foodLabel，快打開看看吧！" else "Received $foodLabel — tap to collect!"
+                when (language) {
+                    AppLanguage.ZH -> "收到 $foodLabel，快打開看看吧！"
+                    AppLanguage.KO -> "$foodLabel 선물이 도착했어요! 탭해서 확인하세요"
+                    AppLanguage.EN -> "Received $foodLabel — tap to collect!"
+                }
             } else {
-                if (isZh) "快打開爪步派對收進點心袋！" else "Open PawParty to collect your gift!"
+                when (language) {
+                    AppLanguage.ZH -> "快打開爪步派對收進點心袋！"
+                    AppLanguage.KO -> "포파티를 열어 간식을 받아 보세요!"
+                    AppLanguage.EN -> "Open PawParty to collect your gift!"
+                }
             }
             t to b
         }

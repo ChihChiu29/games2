@@ -112,6 +112,7 @@ object PawPartyBridgeHolder {
             put("customMessages", JSONArray(p.customMessages))
             put("roomId", p.roomId)
             put("setupComplete", p.setupComplete)
+            put("equippedPetIds", JSONArray(p.effectiveWalkingPetIds()))
         })
 
         // Room Current
@@ -137,6 +138,15 @@ object PawPartyBridgeHolder {
                     put("totalPlayers", pl.totalPlayers)
                     put("showoffPostcards", JSONArray().apply {
                         pl.showoffPostcards.forEach { put(serializePostcardJson(it)) }
+                    })
+                    put("companionPets", JSONArray().apply {
+                        pl.companionPets.forEach { c ->
+                            put(JSONObject().apply {
+                                put("id", c.id)
+                                put("frame1Url", c.frame1Url ?: JSONObject.NULL)
+                                put("frame2Url", c.frame2Url ?: JSONObject.NULL)
+                            })
+                        }
                     })
                 })
             }

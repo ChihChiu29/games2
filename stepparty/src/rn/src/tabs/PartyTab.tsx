@@ -7,9 +7,10 @@ import { useDialog } from '../dialogs/DialogHost';
 import { FriendVisitDialog } from '../dialogs/FriendVisitDialog';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { PostcardViewerDialog } from '../dialogs/PostcardDialogs';
+import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
-import type { GachaSkin, PawPartyState } from '../types';
+import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
 
 interface PartyTabProps {
   state: PawPartyState;
@@ -18,18 +19,19 @@ interface PartyTabProps {
 }
 
 export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const dialog = useDialog();
   const players = state.roomCurrent?.players ?? [];
   const maxSteps = Math.max(10_000, Math.round((players[0]?.weeklySteps ?? 0) * 1.25));
+  const selfPlayer = players.find(p => p.userId === state.profile.userId);
 
-  const openOwnPetCare = () => {
-    if (state.profile.avatarType !== 'preset') return;
+  const openPetCareById = (petId: string) => {
     const found =
-      allUnlockedSkins.find(s => s.id === state.profile.avatarId) ??
-      state.gachaSeason.skins.find(s => s.id === state.profile.avatarId) ??
+      allUnlockedSkins.find(s => s.id === petId) ??
+      state.gachaSeason.skins.find(s => s.id === petId) ??
       (() => {
-        const pr = state.starterPresets.find(p => p.id === state.profile.avatarId);
+        const pr = state.starterPresets.find(p => p.id === petId);
         if (!pr) return null;
         return {
           id: pr.id,
@@ -51,13 +53,21 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
     });
   };
 
+  const resolveSelfSquad = (): WalkingCompanion[] => {
+    const ids = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+    return ids.slice(0, 3).map(pid => {
+      const sk = allUnlockedSkins.find(s => s.id === pid) ?? state.gachaSeason.skins.find(s => s.id === pid);
+      return { id: pid, frame1Url: sk?.frame1Url ?? null, frame2Url: sk?.frame2Url ?? null };
+    });
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      {/* Room Card with Countdown & Step Source Pill */}
+      {/* Room Card with Countdown, Today's Steps & Step Source Pill */}
       <View style={[styles.card, styles.roomCardHighlight]}>
         <View style={styles.rowBetween}>
           <Text style={styles.roomTitle}>
-            🏃 {isZh ? `房間 ${state.profile.roomId || '—'}` : `Room ${state.profile.roomId || '—'}`}
+            🏃 {t3(lang, `Room ${state.profile.roomId || '—'}`, `房間 ${state.profile.roomId || '—'}`, `방 ${state.profile.roomId || '—'}`)}
           </Text>
           <TouchableOpacity
             style={styles.statusChip}
@@ -75,18 +85,30 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         {state.roomCurrent && (
           <View style={[styles.rowBetween, { marginTop: 6, flexWrap: 'wrap', gap: 4 }]}>
             <Text style={styles.mutedText}>
-              👥 {players.length} {isZh ? '位成員' : 'players'} · 📅 {state.roomCurrent.weekStart} ~ {state.roomCurrent.weekEnd}
+              👥 {players.length} {t3(lang, 'players', '位成員', '명')} · 📅 {state.roomCurrent.weekStart} ~ {state.roomCurrent.weekEnd}
             </Text>
             {state.roomCurrent.nextResetEpochMs > 0 && (
               <Text style={styles.countdownText}>
-                {formatResetCountdown(state.roomCurrent.nextResetEpochMs, isZh)}
+                {formatResetCountdown(state.roomCurrent.nextResetEpochMs, lang)}
               </Text>
             )}
           </View>
         )}
+        {selfPlayer && (
+          <View style={[styles.rowBetween, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F6E5D8' }]}>
+            <Text style={[styles.playerName, { fontSize: 13 }]}>
+              ☀️ {t3(lang, "Today's Steps", '今日步數', '오늘 걸음 수')}
+            </Text>
+            <Text style={[styles.scoreText, { color: COLORS.coral }]}>
+              👣 {fmtNum(selfPlayer.todaySteps)}
+            </Text>
+          </View>
+        )}
         {state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION' && (
           <TouchableOpacity style={[styles.primaryBtn, { marginTop: 8 }]} onPress={() => PawPartyBridge.requestHealthConnect()}>
-            <Text style={styles.primaryBtnText}>{isZh ? '授權 Health Connect 讀取步數' : 'Allow Health Connect'}</Text>
+            <Text style={styles.primaryBtnText}>
+              {t3(lang, 'Allow Health Connect', '授權 Health Connect 讀取步數', 'Health Connect 권한 허용')}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -95,12 +117,14 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
       {state.roomCurrent && players.length > 0 && (
         <View style={[styles.card, { marginTop: 10 }]}>
           <View style={styles.rowBetween}>
-            <Text style={styles.sectionTitle}>🏔️ {isZh ? '房間每週共同目標' : 'Weekly Room Goal'}</Text>
+            <Text style={styles.sectionTitle}>
+              🏔️ {t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}
+            </Text>
             <View style={[styles.chip, state.roomCurrent.coopClaimedThisWeek && styles.chipDone]}>
               <Text style={[styles.chipText, state.roomCurrent.coopClaimedThisWeek && styles.chipTextDone]}>
                 {state.roomCurrent.coopClaimedThisWeek
-                  ? (isZh ? '✅ 已領取！' : '✅ Claimed!')
-                  : (isZh ? '🎁 +1 抽 · 2 點心' : '🎁 +1 Pull · 2 Snacks')}
+                  ? t3(lang, '✅ Claimed!', '✅ 已領取！', '✅ 수령 완료!')
+                  : t3(lang, '🎁 +1 Pull · 2 Snacks', '🎁 +1 抽 · 2 點心', '🎁 뽑기 +1 · 간식 2')}
               </Text>
             </View>
           </View>
@@ -120,7 +144,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
           </View>
           <Text style={styles.mutedText}>
             {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(state.roomCurrent.coopTargetSteps)}{' '}
-            {isZh ? '原始步' : 'raw steps'} ({Math.round(state.roomCurrent.coopProgress * 100)}%)
+            {t3(lang, 'raw steps', '原始步', '실제 걸음')} ({Math.round(state.roomCurrent.coopProgress * 100)}%)
           </Text>
         </View>
       )}
@@ -131,8 +155,8 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
           <Text style={{ fontSize: 28 }}>🐾</Text>
           <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
             {state.profile.roomId
-              ? (isZh ? '正在載入房間成員或尚無步數紀錄，點右上角 ↻ 同步看看！' : 'Waiting for room players — tap ↻ to sync!')
-              : (isZh ? '目前尚未加入房間，請到「設定」輸入房間代碼。' : 'Not in a room yet — enter a Room ID in Settings.')}
+              ? t3(lang, 'Waiting for room players — tap ↻ to sync!', '正在載入房間成員或尚無步數紀錄，點右上角 ↻ 同步看看！', '방 멤버를 불러오는 중 — ↻를 눌러 동기화하세요!')
+              : t3(lang, 'Not in a room yet — enter a Room ID in Settings.', '目前尚未加入房間，請到「設定」輸入房間代碼。', '아직 방에 참여하지 않았어요 — 설정에서 방 코드를 입력하세요.')}
           </Text>
         </View>
       )}
@@ -144,6 +168,14 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         const cheered = state.cheeredTodayIds.includes(pl.userId);
         const rankText = pl.rank === 1 ? '👑 #1' : pl.rank === 2 ? '🥈 #2' : pl.rank === 3 ? '🥉 #3' : `#${pl.rank}`;
 
+        const companions =
+          pl.companionPets && pl.companionPets.length > 0
+            ? pl.companionPets.slice(0, 3)
+            : isSelf
+              ? resolveSelfSquad()
+              : [];
+        const extraCompanions = companions.filter(c => c.id !== pl.avatarId).slice(0, 2);
+
         return (
           <View key={pl.userId} style={[styles.card, { marginTop: 10 }, isSelf && styles.selfCard]}>
             <View style={styles.rowBetween}>
@@ -152,7 +184,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                   <Text style={styles.rankText}>{rankText}</Text>
                 </View>
                 <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>
-                  {isSelf ? `${pl.displayName} (${isZh ? '你' : 'You'})` : pl.displayName}
+                  {isSelf ? `${pl.displayName} (${t3(lang, 'You', '你', '나')})` : pl.displayName}
                 </Text>
                 {(pl.walkStreak ?? 0) > 0 && (
                   <View style={styles.streakBadge}>
@@ -173,15 +205,14 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     </View>
                   )}
                 </View>
-                {pl.petBoostPercent !== 0 && (
-                  <Text style={styles.rawStepsText}>
-                    👣 {fmtNum(pl.rawWeeklySteps)} {isZh ? '步' : 'steps'}
-                  </Text>
-                )}
+                <Text style={styles.rawStepsText}>
+                  ☀️ {t3(lang, 'Today', '今日', '오늘')} {fmtNum(pl.todaySteps)}
+                  {pl.petBoostPercent !== 0 ? ` · 👣 ${fmtNum(pl.rawWeeklySteps)}` : ''}
+                </Text>
               </View>
             </View>
 
-            {/* Cycling Speech Bubble (Kick vote moved cleanly into FriendVisitDialog) */}
+            {/* Cycling Speech Bubble */}
             <View style={[styles.rowBetween, { marginTop: 6 }]}>
               <CyclingSpeechBubble
                 rank={pl.rank}
@@ -192,15 +223,18 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               />
             </View>
 
-            {/* Race track with animated running pet (tap own pet -> PetCareDialog, friend's pet -> FriendVisitDialog) */}
+            {/* Race track with 1..3 animated running pets parade! */}
             <View style={styles.trackArea}>
               <View style={styles.rowBetween}>
                 <TouchableOpacity
                   activeOpacity={0.75}
-                  style={{ marginLeft: `${Math.min(74, pct - 4)}%`, alignItems: 'center' }}
+                  style={{
+                    marginLeft: `${Math.min(extraCompanions.length > 0 ? 52 : 72, Math.max(0, pct - 4))}%`,
+                    alignItems: 'center',
+                  }}
                   onPress={() => {
                     if (isSelf) {
-                      openOwnPetCare();
+                      if (state.profile.avatarType === 'preset') openPetCareById(state.profile.avatarId);
                     } else {
                       dialog.openDialog({
                         id: `friend_visit_${pl.userId}`,
@@ -209,21 +243,35 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     }
                   }}
                 >
-                  <PetSprite
-                    avatarType={pl.avatarType}
-                    avatarId={pl.avatarId}
-                    avatarBase64={pl.avatarBase64}
-                    frame1Url={pl.avatarFrame1Url}
-                    frame2Url={pl.avatarFrame2Url}
-                    size={52}
-                    animate
-                  />
+                  <View style={[styles.rowCenter, { alignItems: 'flex-end' }]}>
+                    {extraCompanions.map(c => (
+                      <View key={c.id} style={{ marginRight: -6 }}>
+                        <PetSprite
+                          avatarType="preset"
+                          avatarId={c.id}
+                          frame1Url={c.frame1Url}
+                          frame2Url={c.frame2Url}
+                          size={36}
+                          animate
+                        />
+                      </View>
+                    ))}
+                    <PetSprite
+                      avatarType={pl.avatarType}
+                      avatarId={pl.avatarId}
+                      avatarBase64={pl.avatarBase64}
+                      frame1Url={pl.avatarFrame1Url}
+                      frame2Url={pl.avatarFrame2Url}
+                      size={50}
+                      animate
+                    />
+                  </View>
                   <Text style={styles.petTapHint}>
                     {isSelf
-                      ? (isZh ? '👆 照顧' : '👆 Care')
+                      ? t3(lang, '👆 Care', '👆 照顧', '👆 돌보기')
                       : cheered
                         ? '💖'
-                        : (isZh ? '👆 互動' : '👆 Pet')}
+                        : t3(lang, '👆 Pet', '👆 互動', '👆 쓰담')}
                   </Text>
                 </TouchableOpacity>
                 <Text style={{ fontSize: 14, opacity: 0.75, marginRight: 2 }}>🏁</Text>
@@ -238,11 +286,16 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               </View>
             </View>
 
-            {/* Showoff Postcard Mini Thumbnails */}
+            {/* Up to 5 Pinned Showoff Postcards (horizontal strip so 5 cards never clip!) */}
             {pl.showoffPostcards && pl.showoffPostcards.length > 0 && (
-              <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginTop: 8 }}
+                contentContainerStyle={[styles.rowCenter, { gap: 6 }]}
+              >
                 <Text style={{ fontSize: 12 }}>📌</Text>
-                {pl.showoffPostcards.slice(0, 3).map(pc => (
+                {pl.showoffPostcards.slice(0, 5).map(pc => (
                   <TouchableOpacity
                     key={pc.id}
                     onPress={() =>
@@ -255,7 +308,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     <PostcardView postcard={pc} mode="mini" isZh={isZh} />
                   </TouchableOpacity>
                 ))}
-              </View>
+              </ScrollView>
             )}
           </View>
         );

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { langButtonLabel, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { COLORS, styles as shared } from '../theme';
 import type { PawPartyState } from '../types';
@@ -13,7 +14,7 @@ interface GlobalHeaderProps {
  * brand/version/room + Language, BGM, and Sync controls — zero duplication).
  */
 export function GlobalHeader({ state }: GlobalHeaderProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
 
   return (
     <View style={headerStyles.bar}>
@@ -24,7 +25,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <View style={{ flexShrink: 1 }}>
           <View style={shared.rowCenter}>
             <Text style={shared.brandTitle} numberOfLines={1}>
-              {isZh ? '爪步派對' : 'PawParty'}
+              {t3(lang, 'PawParty', '爪步派對', '포파티')}
             </Text>
             <View style={shared.versionPill}>
               <Text style={shared.versionPillText}>
@@ -37,15 +38,15 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
 
       <View style={shared.rowCenter}>
         <TouchableOpacity
-          accessibilityLabel={isZh ? '切換語言' : 'Toggle Language'}
+          accessibilityLabel={t3(lang, 'Toggle Language', '切換語言', '언어 전환')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           style={headerStyles.pill}
           onPress={() => PawPartyBridge.toggleLanguage()}
         >
-          <Text style={shared.iconPillText}>{isZh ? 'EN' : '中文'}</Text>
+          <Text style={shared.iconPillText}>{langButtonLabel(lang)}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          accessibilityLabel={isZh ? '切換音樂' : 'Toggle Music'}
+          accessibilityLabel={t3(lang, 'Toggle Music', '切換音樂', '음악 켜기/끄기')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           style={headerStyles.pill}
           onPress={() => PawPartyBridge.toggleBgm()}
@@ -53,7 +54,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           <Text style={shared.iconPillText}>{state.bgmEnabled ? '🎵' : '🔇'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          accessibilityLabel={isZh ? '同步步數' : 'Sync Steps'}
+          accessibilityLabel={t3(lang, 'Sync Steps', '同步步數', '걸음 동기화')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
           style={headerStyles.pill}
           onPress={() => PawPartyBridge.syncSteps()}

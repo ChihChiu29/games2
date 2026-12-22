@@ -41,6 +41,7 @@ import com.stepparty.app.data.SocialEvent
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.data.WalkStreakEngine
+import com.stepparty.app.notifications.PawPartyNotificationHelper
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSourceStatus
 import com.stepparty.app.steps.StepSyncWorker
@@ -128,7 +129,11 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     private var bulletinObserveJob: Job? = null
     private var kickVotesObserveJob: Job? = null
     private var kickNoticeObserveJob: Job? = null
+    private var incomingPostcardsObserveJob: Job? = null
+    private var incomingSocialObserveJob: Job? = null
     private var otaSignalObserveJob: Job? = null
+    @Volatile
+    private var isAppInForeground: Boolean = true
     private var lastSignaledNativeCode: Int = 0
     private val pendingUpdateCallbacks = mutableListOf<(AppUpdateInfo?, String?) -> Unit>()
     private var observedRoomId: String? = null
@@ -252,6 +257,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         bulletinObserveJob?.cancel()
         kickVotesObserveJob?.cancel()
         kickNoticeObserveJob?.cancel()
+        incomingPostcardsObserveJob?.cancel()
+        incomingSocialObserveJob?.cancel()
         observedRoomId = roomId
         if (!repo.isConfigured()) return
         roomObserveJob = viewModelScope.launch {
@@ -302,6 +309,63 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         .collect { kickedAtMs ->
                             if (kickedAtMs != null && _uiState.value.profile.roomId.equals(roomId, ignoreCase = true)) {
                                 handleKickedFromRoom(roomId)
+                            }
+                        }
+                }
+        }
+        // Layer A real-time push: incoming postcards pop immediately in foreground on ANY tab,
+        // and fire an Android OS notification immediately when backgrounded!
+        incomingPostcardsObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeIncomingPostcards(roomId)
+                        .catch { /* ignore transient listener error */ }
+                        .collect { incoming ->
+                            if (incoming.isEmpty()) return@collect
+                            val isZh = _uiState.value.language == AppLanguage.ZH
+                            if (!isAppInForeground) {
+                                incoming.forEach { pc ->
+                                    PawPartyNotificationHelper.notifyPostcard(getApplication(), pc, isZh)
+                                }
+                            } else {
+                                incoming.forEach { pc ->
+                                    PawPartyNotificationHelper.markAlreadySeen(getApplication(), "postcard:${pc.id}")
+                                }
+                            }
+                            _uiState.update { cur ->
+                                val existingIds = cur.receivedPostcards.map { it.id }.toSet()
+                                val newlyAdded = incoming.filter { it.id !in existingIds }
+                                val mergedReceived = (newlyAdded + cur.receivedPostcards)
+                                    .sortedByDescending { it.createdAtMs }
+                                cur.copy(
+                                    receivedPostcards = mergedReceived,
+                                    deliveringPostcard = cur.deliveringPostcard ?: incoming.firstOrNull(),
+                                )
+                            }
+                        }
+                }
+        }
+        // Layer A real-time push: incoming cheers & snack gifts
+        incomingSocialObserveJob = viewModelScope.launch {
+            runCatching { repo.ensureSignedIn() }
+                .onSuccess {
+                    repo.observeIncomingSocialEvents(roomId)
+                        .catch { /* ignore transient listener error */ }
+                        .collect { events ->
+                            if (events.isEmpty()) return@collect
+                            if (isAppInForeground) {
+                                events.forEach { ev ->
+                                    PawPartyNotificationHelper.markAlreadySeen(getApplication(), "social:${ev.id}")
+                                }
+                                checkIncomingSocialEvents()
+                            } else {
+                                val ui = _uiState.value
+                                val isZh = ui.language == AppLanguage.ZH
+                                events.forEach { ev ->
+                                    val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, ui.gachaSeason.foods) }
+                                    val foodLabel = food?.let { "${it.emoji} ${if (isZh) it.nameZh else it.nameEn}" }
+                                    PawPartyNotificationHelper.notifySocialEvent(getApplication(), ev, foodLabel, isZh)
+                                }
                             }
                         }
                 }
@@ -1657,6 +1721,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, postcards, social events, and runs at most one update check per 24h. */
     fun onAppResumed() {
+        isAppInForeground = true
         bgmPlayer.onForeground()
         startObservingOtaSignal()
         if (_uiState.value.profile.setupComplete) {
@@ -1675,6 +1740,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun onAppPaused() {
+        isAppInForeground = false
         bgmPlayer.onBackground()
         if (hasPendingPokeSave && repo.isConfigured()) {
             pokeSaveJob?.cancel()

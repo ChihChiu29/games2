@@ -10,11 +10,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.FirebaseRepository
+import com.stepparty.app.data.FoodCatalog
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.PostcardCatalog
 import com.stepparty.app.data.PresetAvatars
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
+import com.stepparty.app.notifications.PawPartyNotificationHelper
 import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.ui.theme.stringsFor
 import com.stepparty.app.widget.PawPartyWidgetProvider
@@ -40,7 +42,6 @@ class StepSyncWorker(
         }
         val stepManager = StepManager(applicationContext, prefs)
         val entries = stepManager.readRecentDailySteps(daysBack = 7)
-        if (entries.isEmpty()) return Result.success()
 
         return runCatching {
             // Do not re-add the player to the room if they were kicked while offline
@@ -48,6 +49,27 @@ class StepSyncWorker(
             if (repo.hasPendingKickNotice(profile.roomId)) {
                 return Result.success()
             }
+
+            // Layer B ($0 Spark-tier periodic fallback): check unread postcards & social events
+            // even when Android killed the app process, with strict local deduplication.
+            val isZh = AppLanguage.resolve(profile.languageCode) == AppLanguage.ZH
+            val seasonForNotif = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
+            runCatching {
+                val snap = repo.getMyPostcards(profile.roomId)
+                snap.incomingTransit.filter { !it.read && !it.rejected }.forEach { pc ->
+                    PawPartyNotificationHelper.notifyPostcard(applicationContext, pc, isZh)
+                }
+            }
+            runCatching {
+                val socialEvents = repo.getIncomingSocialEvents(profile.roomId)
+                socialEvents.forEach { ev ->
+                    val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, seasonForNotif.foods) }
+                    val foodLabel = food?.let { "${it.emoji} ${if (isZh) it.nameZh else it.nameEn}" }
+                    PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, isZh)
+                }
+            }
+
+            if (entries.isEmpty()) return Result.success()
             repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
                 if (profile.avatarType != "preset" || profile.avatarId.isBlank()) return@syncDailySteps 0
                 val season = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
@@ -149,12 +171,12 @@ class StepSyncWorker(
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-            val req = PeriodicWorkRequestBuilder<StepSyncWorker>(1, TimeUnit.HOURS)
+            val req = PeriodicWorkRequestBuilder<StepSyncWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 req,
             )
         }

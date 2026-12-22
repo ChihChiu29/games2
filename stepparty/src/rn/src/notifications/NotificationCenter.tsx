@@ -1,0 +1,258 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { COLORS } from '../theme';
+
+export type NotifyTone = 'info' | 'success' | 'warning' | 'error' | 'update';
+
+export interface BannerItem {
+  id: string;
+  tone: NotifyTone;
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  dismissible?: boolean;
+  onDismiss?: () => void;
+  priority?: number; // higher shows first
+}
+
+interface ToastItem {
+  id: number;
+  tone: NotifyTone;
+  message: string;
+}
+
+interface NotificationContextValue {
+  banners: BannerItem[];
+  toast: (message: string, tone?: NotifyTone, durationMs?: number) => void;
+  setBanner: (banner: BannerItem) => void;
+  dismissBanner: (id: string) => void;
+}
+
+const NotificationContext = createContext<NotificationContextValue | null>(null);
+
+/**
+ * Unified In-App Notification Library (design_principle.md §4):
+ * - Tier 1: Toast (`notify.toast`) — ephemeral pill above bottom tab bar
+ * - Tier 2: Global Top Banner (`notify.setBanner`) — actionable bar visible on ANY tab
+ */
+export function NotificationProvider({ children }: { children: React.ReactNode }) {
+  const [banners, setBanners] = useState<BannerItem[]>([]);
+  const [currentToast, setCurrentToast] = useState<ToastItem | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastSeq = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const toast = useCallback((message: string, tone: NotifyTone = 'success', durationMs = 2400) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    const id = ++toastSeq.current;
+    setCurrentToast({ id, tone, message });
+    toastTimer.current = setTimeout(() => {
+      toastTimer.current = null;
+      setCurrentToast(prev => (prev?.id === id ? null : prev));
+    }, durationMs);
+  }, []);
+
+  const setBanner = useCallback((banner: BannerItem) => {
+    setBanners(prev => {
+      const next = prev.filter(b => b.id !== banner.id);
+      next.push(banner);
+      next.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+      return next;
+    });
+  }, []);
+
+  const dismissBanner = useCallback((id: string) => {
+    setBanners(prev => prev.filter(b => b.id !== id));
+  }, []);
+
+  const value = useMemo(
+    () => ({ banners, toast, setBanner, dismissBanner }),
+    [banners, toast, setBanner, dismissBanner],
+  );
+
+  return (
+    <NotificationContext.Provider value={value}>
+      {children}
+      {currentToast && (
+        <View pointerEvents="none" style={notifyStyles.toastWrap}>
+          <View
+            style={[
+              notifyStyles.toastPill,
+              currentToast.tone === 'error' && notifyStyles.toastError,
+              currentToast.tone === 'warning' && notifyStyles.toastWarn,
+            ]}
+          >
+            <Text
+              style={[
+                notifyStyles.toastText,
+                currentToast.tone === 'error' && { color: '#FFF' },
+                currentToast.tone === 'warning' && { color: COLORS.espresso },
+              ]}
+            >
+              {currentToast.message}
+            </Text>
+          </View>
+        </View>
+      )}
+    </NotificationContext.Provider>
+  );
+}
+
+export function useNotify(): NotificationContextValue {
+  const ctx = useContext(NotificationContext);
+  if (!ctx) throw new Error('useNotify must be used inside NotificationProvider');
+  return ctx;
+}
+
+/** Renders the highest-priority global banner directly beneath GlobalHeader. */
+export function GlobalBannerSlot() {
+  const { banners, dismissBanner } = useNotify();
+  if (banners.length === 0) return null;
+  const top = banners[0];
+  const isUpdate = top.tone === 'update';
+  const isError = top.tone === 'error';
+  const isWarn = top.tone === 'warning';
+
+  return (
+    <View
+      style={[
+        notifyStyles.banner,
+        isUpdate && notifyStyles.bannerUpdate,
+        isError && notifyStyles.bannerError,
+        isWarn && notifyStyles.bannerWarn,
+      ]}
+    >
+      <TouchableOpacity
+        disabled={!top.onAction}
+        style={{ flex: 1 }}
+        onPress={top.onAction}
+      >
+        <Text
+          style={[
+            notifyStyles.bannerText,
+            isUpdate && { color: '#FFF' },
+            isError && { color: '#B02A1E' },
+            isWarn && { color: '#8A5300' },
+          ]}
+          numberOfLines={2}
+        >
+          {top.message}
+        </Text>
+      </TouchableOpacity>
+      {!!top.actionLabel && !!top.onAction && (
+        <TouchableOpacity
+          onPress={top.onAction}
+          style={[
+            notifyStyles.bannerAction,
+            isUpdate && { backgroundColor: 'rgba(255,255,255,0.22)' },
+          ]}
+        >
+          <Text style={[notifyStyles.bannerActionText, isUpdate && { color: '#FFF' }]}>
+            {top.actionLabel}
+          </Text>
+        </TouchableOpacity>
+      )}
+      {top.dismissible !== false && (
+        <TouchableOpacity
+          onPress={() => {
+            top.onDismiss?.();
+            dismissBanner(top.id);
+          }}
+          style={{ paddingLeft: 10, paddingVertical: 2 }}
+        >
+          <Text
+            style={[
+              notifyStyles.bannerDismiss,
+              isUpdate && { color: '#FFF' },
+              isError && { color: '#B02A1E' },
+            ]}
+          >
+            ✕
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+const notifyStyles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E1F7EE',
+    borderBottomWidth: 1,
+    borderBottomColor: '#C5EBDC',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  bannerUpdate: {
+    backgroundColor: COLORS.coral,
+    borderBottomColor: '#D95638',
+  },
+  bannerError: {
+    backgroundColor: '#FDECEC',
+    borderBottomColor: '#F5C6C6',
+  },
+  bannerWarn: {
+    backgroundColor: '#FFF4DC',
+    borderBottomColor: '#F3D699',
+  },
+  bannerText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#157A5C',
+  },
+  bannerAction: {
+    marginLeft: 8,
+    backgroundColor: 'rgba(21, 122, 92, 0.14)',
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  bannerActionText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#157A5C',
+  },
+  bannerDismiss: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#157A5C',
+  },
+  toastWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 72,
+    alignItems: 'center',
+    zIndex: 999,
+  },
+  toastPill: {
+    backgroundColor: '#3B2820',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  toastError: {
+    backgroundColor: '#C0392B',
+  },
+  toastWarn: {
+    backgroundColor: COLORS.gold,
+  },
+  toastText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+});

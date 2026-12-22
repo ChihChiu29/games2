@@ -123,7 +123,7 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT_DIR, '02b_pet_care_modal.png') });
   console.log('Captured 02b_pet_care_modal.png');
-  await page.getByText('關閉').click();
+  await page.getByText('✕').last().click();
   await page.waitForTimeout(200);
 
   // Tab 2: Social (Moments + Postcards)

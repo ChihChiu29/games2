@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.18",
+  "bundleVersion": "1.20",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "076be658ae24a0a9b0ffb02bfebced85bbd64f5d34711d9539d0eb8bd090b198",
-  "changelogEn": "Featured +5% banner pet bonus, seasonal banner foods, Daily Walk Streaks, Sunday Weekly Recap, interactive 3-tap Friend Pet Visit, and Moments emoji reactions & replies!",
-  "changelogZh": "當期角色 +5% 步數加成、當期限定點心、每日連走天數、每週結算彈窗、點擊好友寵物互動加油、朋友圈表情回應與留言！"
+  "sha256": "0274ace29120cb3a5a0f5554ecc822a7ef88ec7607d1be0d5513d708e25313b7",
+  "changelogEn": "Major UX architecture upgrade: persistent top bar across all tabs, unified dialogs with real stacking (postcards pop up immediately on any tab!), unified notifications, and Android OS social notifications!",
+  "changelogZh": "全新介面架構升級：全分頁統一頂部列、統一風格彈窗與即時堆疊（明信片在任何頁面都會即時跳出！）、統一通知系統，以及 Android 系統好友明信片與加油通知！"
 }

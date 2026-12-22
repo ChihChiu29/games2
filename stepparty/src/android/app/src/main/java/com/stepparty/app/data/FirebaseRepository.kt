@@ -1177,6 +1177,64 @@ class FirebaseRepository(private val context: Context) {
     }
 
     /** Fetches all pending social events (cheers & snack gifts) addressed to the current user in [roomId]. */
+    /** Real-time push listener for undelivered incoming postcards addressed to this user. */
+    fun observeIncomingPostcards(roomId: String): Flow<List<Postcard>> = callbackFlow {
+        val cleanRoom = normalizeRoomId(roomId)
+        val uid = runCatching { requireAuth().currentUser?.uid }.getOrNull()
+        val db = runCatching { requireDb() }.getOrNull()
+        if (cleanRoom.isBlank() || uid.isNullOrBlank() || db == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val reg = db.collection("rooms").document(cleanRoom)
+            .collection("postcards")
+            .whereEqualTo("toUserId", uid)
+            .addSnapshotListener { snap, err ->
+                if (err != null) return@addSnapshotListener
+                val incoming = snap?.documents
+                    ?.mapNotNull { parsePostcardMap(it.id, it.data) }
+                    ?.filter { !it.rejected && !it.read }
+                    ?.sortedByDescending { it.createdAtMs }
+                    .orEmpty()
+                trySend(incoming)
+            }
+        awaitClose { reg.remove() }
+    }
+
+    /** Real-time push listener for incoming cheers & snack gifts addressed to this user. */
+    fun observeIncomingSocialEvents(roomId: String): Flow<List<SocialEvent>> = callbackFlow {
+        val cleanRoom = normalizeRoomId(roomId)
+        val uid = runCatching { requireAuth().currentUser?.uid }.getOrNull()
+        val db = runCatching { requireDb() }.getOrNull()
+        if (cleanRoom.isBlank() || uid.isNullOrBlank() || db == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+        val reg = db.collection("rooms").document(cleanRoom)
+            .collection("socialEvents")
+            .whereEqualTo("toUserId", uid)
+            .addSnapshotListener { snap, err ->
+                if (err != null) return@addSnapshotListener
+                val events = snap?.documents?.mapNotNull { doc ->
+                    val type = doc.getString("type") ?: return@mapNotNull null
+                    SocialEvent(
+                        id = doc.id,
+                        type = type,
+                        fromUserId = doc.getString("fromUserId") ?: "",
+                        fromDisplayName = doc.getString("fromDisplayName") ?: "Friend",
+                        toUserId = doc.getString("toUserId") ?: uid,
+                        heartBonus = doc.getDouble("heartBonus") ?: SocialEvent.CHEER_HEART_BONUS,
+                        foodId = doc.getString("foodId"),
+                        createdAtMs = doc.getLong("createdAtMs") ?: 0L,
+                    )
+                }?.sortedBy { it.createdAtMs }.orEmpty()
+                trySend(events)
+            }
+        awaitClose { reg.remove() }
+    }
+
     suspend fun getIncomingSocialEvents(roomId: String): List<SocialEvent> {
         if (roomId.isBlank()) return emptyList()
         val uid = ensureSignedIn()

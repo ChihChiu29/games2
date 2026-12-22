@@ -95,6 +95,12 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         vm.startSensorIfNeeded()
     }
 
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ -> }
+
+    private var notifPermRequested = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activityPermRequested = savedInstanceState?.getBoolean("activity_perm_requested", false) ?: false
@@ -190,6 +196,9 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                         ) {
                             activityPermRequested = true
                             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                        } else if (!notifPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notifPermRequested = true
+                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         vm.startSensorIfNeeded()
                     }

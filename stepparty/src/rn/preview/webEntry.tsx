@@ -29,8 +29,8 @@ const emit = () => {
   removeListeners: () => {},
   markBootHealthy: () => {},
   getStateJson: async () => JSON.stringify(mockState),
-  checkOtaAvailable: async () => JSON.stringify({ updated: false, version: '1.17', changelogEn: '', changelogZh: '', message: 'Up to date (v1.17)' }),
-  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '1.17', changelogEn: '', changelogZh: '', message: 'Up to date (v1.17)' }),
+  checkOtaAvailable: async () => JSON.stringify({ updated: false, version: '1.18', changelogEn: '', changelogZh: '', message: 'Up to date (v1.18)' }),
+  checkOtaUpdate: async () => JSON.stringify({ updated: false, version: '1.18', changelogEn: '', changelogZh: '', message: 'Up to date (v1.18)' }),
   reloadApp: () => {},
   toggleLanguage: () => {
     mockState = { ...mockState, language: mockState.language === 'zh' ? 'en' : 'zh' };

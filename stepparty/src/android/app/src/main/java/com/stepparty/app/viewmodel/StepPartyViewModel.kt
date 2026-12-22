@@ -1297,7 +1297,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         validEvents.add(ev)
                     } else if (ev.isSnackGift) {
                         val fid = ev.foodId
-                        if (!fid.isNullOrBlank() && FoodCatalog.byId(fid) != null) {
+                        if (!fid.isNullOrBlank() && FoodCatalog.byId(fid, ui.gachaSeason.foods) != null) {
                             foodInv[fid] = (foodInv[fid] ?: 0) + 1
                             validEvents.add(ev)
                         }
@@ -1396,7 +1396,6 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         val profile = _uiState.value.profile
         if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
         if (toUserId == profile.userId) return
-        val food = FoodCatalog.byId(foodId) ?: return
         viewModelScope.launch {
             gachaMutex.withLock {
                 if (!gachaLoaded) {
@@ -1404,6 +1403,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     if (!gachaLoaded) return@withLock
                 }
                 val ui = _uiState.value
+                val food = FoodCatalog.byId(foodId, ui.gachaSeason.foods) ?: return@withLock
                 val curState = ui.gachaState
                 val owned = curState.foodInventory[foodId] ?: 0
                 if (owned <= 0) return@withLock

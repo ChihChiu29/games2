@@ -51,4 +51,12 @@ All user feedback and event alerts MUST go through a **single notification libra
 ## 5. Graceful Offline & Low-Resource Engineering
 - **Offline-first UX:** Core personal features (viewing today's steps, daily chart, owned pets, local postcard album) must remain usable without internet.
 - **No auto-updates:** Both App Shell (APK) and Content Patch (OTA) updates are **click-to-update only** (banner notification → user taps to download/apply).
-- **Keep native shell thin & safe:** Heavy UI/UX iteration belongs in the React Native OTA bundle (`CONTENT_VERSION`); native shell (`VERSION`) changes only when touching Android APIs, permissions, sensors, widgets, or native bridges.
+
+---
+
+## 6. Minimize the APK — Strict Delivery Priority
+Keep the native Android APK (`VERSION`) as **thin, minimal, and rarely updated** as possible. Always deliver features, content, and fixes in this strict order of preference:
+
+1. **Server-Driven First (Firestore / GitHub Raw Assets — zero app update):** Banners, pet catalogs, sprites, souvenir postcards, seasonal foods, frame themes, ticket costs, promos, and tuning constants MUST be server-driven so they update live with zero client release.
+2. **Content Patch OTA Second (`CONTENT_VERSION` — instant JS bundle, zero APK reinstall):** All UI screens, tabs, dialogs, animations, copy, client-side game/UX logic, and bug fixes belong in the React Native OTA bundle.
+3. **Native App Shell APK Last Resort (`VERSION` — full APK install):** Only touch the native Android APK when strictly required by OS-level capabilities (Android permissions, Health Connect / sensors, Home Screen widgets, OS notifications, native photo encoding, or new native bridge methods). Never bundle new art assets or UI-only changes into an APK release when (1) or (2) can deliver them.

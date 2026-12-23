@@ -84,6 +84,8 @@ export interface CardUpgradeDelta {
   innate?: boolean;
 }
 
+export type AttackVfxStyle = 'slash' | 'cleave' | 'pierce' | 'fire' | 'venom' | 'doom' | 'oath';
+
 export interface CardDef {
   id: string;
   name: string;
@@ -94,6 +96,8 @@ export interface CardDef {
   target: TargetType;
   description: string;
   effects: EffectStep[];
+  /** Signature animation style when this card is played. */
+  vfxStyle?: AttackVfxStyle;
   /** Default 1; set >1 (e.g. 5 or 99) for multi-upgrade cards. */
   maxUpgrades?: number;
   /** Optional per-upgrade bonus for multi-upgrade cards (adds to first damage/block step). */
@@ -196,6 +200,8 @@ export interface EnemyDef {
   maxHp: number;
   soulsReward: number;
   glyph: string;
+  /** Fixed thematic card pool this enemy can drop when defeated. */
+  dropCardIds: string[];
   pattern: EnemyIntent[];
 }
 
@@ -211,6 +217,7 @@ export interface EnemyInstance {
   intentIndex: number;
   currentIntent: EnemyIntent;
   soulsReward: number;
+  dropCardIds: string[];
   glyph: string;
 }
 
@@ -283,6 +290,7 @@ export interface VfxEvent {
   targetId?: string;
   relicId?: string;
   status?: StatusId;
+  vfxStyle?: AttackVfxStyle;
   value?: number;
   blocked?: number;
 }

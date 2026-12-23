@@ -26,41 +26,42 @@ export function getEnemyArt(enemyDefId: string): string {
   return known[enemyDefId] ?? './art/enemy_hollow_soldier.webp';
 }
 
-const CARD_ART_OVERRIDES: Record<string, string> = {
+/** Every card in the registry maps to its own unique Dark Paper Cardboard WebP artwork. */
+export const CARD_ART_MAP: Record<string, string> = {
   ashen_strike: './art/card_strike.webp',
-  heavy_cleave: './art/card_strike.webp',
-  searing_greatsword: './art/card_pyre.webp',
-  crimson_whirlwind: './art/card_strike.webp',
-  reaper_slam: './art/card_doom.webp',
   iron_guard: './art/card_guard.webp',
-  iron_fortress: './art/card_guard.webp',
-  undying_vigor: './art/card_oath.webp',
-  blood_oath: './art/card_pyre.webp',
-  venom_shiv: './art/card_venom.webp',
+  heavy_cleave: './art/card_heavy_cleave.webp',
+  venom_shiv: './art/card_venom_shiv.webp',
+  shadow_step: './art/card_shadow_step.webp',
+  searing_greatsword: './art/card_pyre.webp',
+  crimson_whirlwind: './art/card_crimson_whirlwind.webp',
+  iron_fortress: './art/card_iron_fortress.webp',
+  blood_oath: './art/card_blood_oath.webp',
+  undying_vigor: './art/card_undying_vigor.webp',
+  reaper_slam: './art/card_reaper_slam.webp',
   blight_flask: './art/card_venom.webp',
-  serpent_fangs: './art/card_venom.webp',
-  plague_burst: './art/card_venom.webp',
-  toxic_harvest: './art/card_venom.webp',
-  dagger_flurry: './art/card_strike.webp',
-  thrown_dagger: './art/card_strike.webp',
-  shadow_step: './art/card_guard.webp',
-  night_veil: './art/card_curse.webp',
+  dagger_flurry: './art/card_dagger_flurry.webp',
+  serpent_fangs: './art/card_serpent_fangs.webp',
+  plague_burst: './art/card_plague_burst.webp',
+  toxic_harvest: './art/card_toxic_harvest.webp',
+  night_veil: './art/card_night_veil.webp',
   death_knell: './art/card_doom.webp',
-  soul_rend: './art/card_doom.webp',
-  ash_pyre: './art/card_pyre.webp',
-  grave_echo: './art/card_doom.webp',
-  wither_hex: './art/card_curse.webp',
+  soul_rend: './art/card_soul_rend.webp',
+  ash_pyre: './art/card_ash_pyre.webp',
+  grave_echo: './art/card_grave_echo.webp',
+  wither_hex: './art/card_wither_hex.webp',
   wrath_vow: './art/card_oath.webp',
-  tranquil_prayer: './art/card_oath.webp',
-  penance_rite: './art/card_oath.webp',
-  kindled_spark: './art/card_pyre.webp',
-  estus_sip: './art/card_soul.webp',
+  tranquil_prayer: './art/card_tranquil_prayer.webp',
+  penance_rite: './art/card_penance_rite.webp',
+  kindled_spark: './art/card_kindled_spark.webp',
+  estus_sip: './art/card_estus_sip.webp',
   soul_tithe: './art/card_soul.webp',
+  thrown_dagger: './art/card_thrown_dagger.webp',
   hollowing_curse: './art/card_curse.webp',
 };
 
 export function getCardArt(defId: string, archetype: Archetype, type: CardType): string {
-  if (CARD_ART_OVERRIDES[defId]) return CARD_ART_OVERRIDES[defId];
+  if (CARD_ART_MAP[defId]) return CARD_ART_MAP[defId];
   if (type === 'curse' || type === 'status') return './art/card_curse.webp';
   if (archetype === 'shadow') return './art/card_venom.webp';
   if (archetype === 'blight') return './art/card_doom.webp';

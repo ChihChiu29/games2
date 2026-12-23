@@ -12,6 +12,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'single_enemy',
     description: 'Deal 6 damage.',
     effects: [{ kind: 'damage', amount: 6 }],
+    vfxStyle: 'slash',
     upgraded: {
       description: 'Deal 9 damage.',
       effects: [{ kind: 'damage', amount: 9 }],
@@ -47,6 +48,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'damage', amount: 10 },
       { kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'target' },
     ],
+    vfxStyle: 'cleave',
     upgraded: {
       description: 'Deal 13 damage. Apply 3 Vulnerable.',
       effects: [
@@ -69,6 +71,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'damage', amount: 4 },
       { kind: 'apply_status', status: 'poison', amount: 3, target: 'target', scaleArcana: true },
     ],
+    vfxStyle: 'pierce',
     upgraded: {
       description: 'Deal 6 damage. Apply 5 Poison.',
       effects: [
@@ -112,6 +115,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'single_enemy',
     description: 'Deal {dmg} damage. Can be reinforced up to +5 times at Bonfires.',
     effects: [{ kind: 'damage', amount: 12 }],
+    vfxStyle: 'fire',
     maxUpgrades: 5,
     perUpgradeDamage: 4,
     artGlyph: '🔥',
@@ -126,6 +130,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'all_enemies',
     description: 'Deal 8 damage to ALL enemies.',
     effects: [{ kind: 'damage', amount: 8 }],
+    vfxStyle: 'cleave',
     upgraded: {
       description: 'Deal 12 damage to ALL enemies.',
       effects: [{ kind: 'damage', amount: 12 }],
@@ -210,6 +215,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'all_enemies',
     description: 'Deal 6 damage to ALL enemies. Heal HP equal to unblocked damage dealt. Exhaust.',
     effects: [{ kind: 'damage', amount: 6, lifesteal: true }],
+    vfxStyle: 'cleave',
     exhaust: true,
     upgraded: {
       description: 'Deal 9 damage to ALL enemies. Heal HP equal to unblocked damage dealt. Exhaust.',
@@ -270,6 +276,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'damage', amount: 4, times: 2 },
       { kind: 'apply_status', status: 'bleed', amount: 2, target: 'target', scaleArcana: true },
     ],
+    vfxStyle: 'pierce',
     upgraded: {
       description: 'Deal 5 damage twice. Apply 4 Bleed.',
       effects: [
@@ -307,6 +314,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'single_enemy',
     description: 'Deal 2 damage for each stack of Poison on the target.',
     effects: [{ kind: 'damage_per_status', status: 'poison', multiplier: 2 }],
+    vfxStyle: 'venom',
     upgraded: {
       description: 'Deal 3 damage for each stack of Poison on the target.',
       effects: [{ kind: 'damage_per_status', status: 'poison', multiplier: 3 }],
@@ -369,6 +377,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'apply_status', status: 'doom', amount: 10, target: 'target', scaleArcana: true },
       { kind: 'gain_souls', amount: 12 },
     ],
+    vfxStyle: 'doom',
     upgraded: {
       description: 'Deal 14 arcane damage. Apply 14 Doom. Gain 18 Souls.',
       effects: [
@@ -392,6 +401,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'exhaust_random', count: 1 },
       { kind: 'damage', amount: 14, scaleArcana: true },
     ],
+    vfxStyle: 'fire',
     upgraded: {
       description: 'Exhaust 1 random card in hand. Deal 19 arcane damage to ALL enemies.',
       effects: [
@@ -414,6 +424,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'damage', amount: 5 },
       { kind: 'damage_per_exhaust', multiplier: 4 },
     ],
+    vfxStyle: 'doom',
     upgraded: {
       description: 'Deal 7 damage + 6 damage per Exhausted card this combat.',
       effects: [
@@ -461,6 +472,7 @@ export const CARDS: Record<string, CardDef> = {
       { kind: 'damage', amount: 7 },
       { kind: 'set_stance', stance: 'wrath' },
     ],
+    vfxStyle: 'oath',
     upgraded: {
       description: 'Deal 11 damage. Enter WRATH (deal & take 2× attack damage).',
       effects: [
@@ -591,6 +603,7 @@ export const CARDS: Record<string, CardDef> = {
     target: 'single_enemy',
     description: 'Deal 4 damage. Exhaust.',
     effects: [{ kind: 'damage', amount: 4 }],
+    vfxStyle: 'pierce',
     exhaust: true,
     upgraded: {
       description: 'Deal 6 damage. Exhaust.',

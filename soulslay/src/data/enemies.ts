@@ -27,6 +27,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 28,
     soulsReward: 24,
     glyph: '⚔',
+    dropCardIds: ['crimson_whirlwind', 'iron_fortress', 'searing_greatsword'],
     pattern: [
       { type: 'attack', damage: 7, label: 'Rusted Slash' },
       { type: 'attack_defend', damage: 5, block: 5, label: 'Shield Bash' },
@@ -41,6 +42,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 22,
     soulsReward: 22,
     glyph: '🐺',
+    dropCardIds: ['serpent_fangs', 'blood_oath', 'dagger_flurry'],
     pattern: [
       { type: 'attack', damage: 4, hits: 2, label: 'Frenzied Bite' },
       { type: 'attack_debuff', damage: 5, status: 'bleed', statusAmount: 2, label: 'Rend' },
@@ -54,6 +56,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 24,
     soulsReward: 26,
     glyph: '🏹',
+    dropCardIds: ['dagger_flurry', 'shadow_step', 'wither_hex'],
     pattern: [
       { type: 'attack', damage: 8, label: 'Cinder Arrow' },
       { type: 'debuff', status: 'vulnerable', statusAmount: 2, label: 'Mark Prey' },
@@ -68,6 +71,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 78,
     soulsReward: 110,
     glyph: '🛡',
+    dropCardIds: ['iron_fortress', 'undying_vigor', 'penance_rite', 'reaper_slam'],
     pattern: [
       { type: 'defend', block: 12, selfStatus: 'strength', selfStatusAmount: 2, label: 'Iron Stance' },
       { type: 'attack', damage: 14, label: 'Halberd Cleave' },
@@ -84,6 +88,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 38,
     soulsReward: 38,
     glyph: '💀',
+    dropCardIds: ['grave_echo', 'death_knell', 'ash_pyre'],
     pattern: [
       { type: 'attack', damage: 10, label: 'Bone Scythe' },
       { type: 'attack_defend', damage: 7, block: 8, label: 'Ossuary Guard' },
@@ -97,6 +102,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 34,
     soulsReward: 42,
     glyph: '🧪',
+    dropCardIds: ['blight_flask', 'toxic_harvest', 'plague_burst', 'night_veil'],
     pattern: [
       { type: 'attack_debuff', damage: 6, status: 'poison', statusAmount: 4, label: 'Blight Bolt' },
       { type: 'debuff', status: 'weak', statusAmount: 2, block: 6, label: 'Miasma Shroud' },
@@ -110,6 +116,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 56,
     soulsReward: 55,
     glyph: '🦴',
+    dropCardIds: ['reaper_slam', 'wrath_vow', 'tranquil_prayer', 'soul_rend'],
     pattern: [
       { type: 'attack', damage: 13, label: 'Grave Smash' },
       { type: 'buff', block: 10, selfStatus: 'strength', selfStatusAmount: 2, label: 'Dark Chime' },
@@ -123,6 +130,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 145,
     soulsReward: 260,
     glyph: '👑',
+    dropCardIds: ['soul_rend', 'reaper_slam', 'estus_sip', 'penance_rite', 'kindled_spark'],
     pattern: [
       { type: 'attack_debuff', damage: 12, status: 'weak', statusAmount: 1, label: 'Cinder Judgment' },
       { type: 'defend', block: 16, selfStatus: 'strength', selfStatusAmount: 2, label: 'Kindle Armor' },

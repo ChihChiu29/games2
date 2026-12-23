@@ -15,6 +15,7 @@ import { getEquippedRelics, getRelicValue } from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type {
+  AttackVfxStyle,
   CardInstance,
   CombatState,
   EffectStep,
@@ -257,6 +258,7 @@ function applyDamageToEnemy(
   ignoreBlock: boolean,
   registry: ContentRegistry,
   rng: SeededRng,
+  vfxStyle: AttackVfxStyle = 'slash',
 ): number {
   if (enemy.hp <= 0) return 0;
   let remaining = Math.max(0, rawDamage);
@@ -271,6 +273,7 @@ function applyDamageToEnemy(
     kind: 'slash',
     sourceId: 'player',
     targetId: enemy.uid,
+    vfxStyle,
     value: rawDamage,
   });
 
@@ -428,25 +431,21 @@ function checkCombatEnd(
       }
     }
 
-    // Generate card reward choices
-    const allObtainableCards = Object.values(registry.cards).filter(
-      (c) =>
-        c.rarity !== 'starter' &&
-        c.rarity !== 'special' &&
-        c.type !== 'curse' &&
-        c.type !== 'status',
-    );
+    // Generate card reward choices strictly from defeated enemies' fixed drop tables!
+    const enemyDropSet = new Set<string>();
+    for (const enemy of combat.enemies) {
+      for (const cid of enemy.dropCardIds ?? []) {
+        if (registry.cards[cid]) enemyDropSet.add(cid);
+      }
+    }
+    const fixedDropPool = Array.from(enemyDropSet);
     const cardChance =
       combat.isBoss || combat.isElite ? 1.0 : computeMinionCardDropChance(state.attributes);
     const cardChoices: string[] = [];
-    if (rng.chance(cardChance) && allObtainableCards.length > 0) {
-      const pool =
-        combat.isBoss || combat.isElite
-          ? allObtainableCards.filter((c) => c.rarity === 'uncommon' || c.rarity === 'rare')
-          : allObtainableCards;
-      const shuffled = rng.shuffle(pool.length >= 3 ? pool : allObtainableCards);
+    if (rng.chance(cardChance) && fixedDropPool.length > 0) {
+      const shuffled = rng.shuffle(fixedDropPool);
       for (let i = 0; i < Math.min(3, shuffled.length); i++) {
-        cardChoices.push(shuffled[i].id);
+        cardChoices.push(shuffled[i]);
       }
     }
 
@@ -516,6 +515,7 @@ export function startCombat(
       intentIndex: 0,
       currentIntent: { ...def.pattern[0] },
       soulsReward: def.soulsReward,
+      dropCardIds: [...(def.dropCardIds ?? [])],
       glyph: def.glyph,
     };
   });
@@ -667,8 +667,9 @@ export function playCardInCombat(
   }
 
   // Resolve effects
+  const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
   for (const step of resolved.effects) {
-    executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng);
+    executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng, cardVfxStyle);
     if (combat.result !== 'ongoing') break;
   }
 
@@ -702,6 +703,7 @@ function executeEffectStep(
   targetEnemy: EnemyInstance | null,
   registry: ContentRegistry,
   rng: SeededRng,
+  vfxStyle: AttackVfxStyle = 'slash',
 ): void {
   const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
   const targets =
@@ -726,6 +728,7 @@ function executeEffectStep(
             Boolean(step.ignoreBlock),
             registry,
             rng,
+            vfxStyle,
           );
           if (step.lifesteal && dealt > 0) {
             state.hp = Math.min(state.maxHp, state.hp + dealt);

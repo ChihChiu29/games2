@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.5.0 (Unique Paper Art for All 30 Cards, Per-Enemy Drop Tables & Rich Attack/Shield VFX — OTA Only)
+- **30/30 Unique Dark Paper Cardboard Card Illustrations:** Generated 22 brand-new paper-cutout card artworks so every single card in the game has its own unique art (enforced by unit test).
+- **Fixed Per-Enemy Card Drop Tables:** Every enemy now has a fixed thematic `dropCardIds` table (e.g., *Hollow Soldier* drops Vanguard weapons/shields, *Plague Acolyte* drops Venom/Poison cards, *Crypt Skeleton* drops Doom/Exhaust cards), visible when inspecting enemies in combat so players can farm specific enemies at Bonfires.
+- **Rich Per-Action Combat Animations:** Added 7 distinct card VFX overlays (`slash`, `cleave`, `pierce`, `fire`, `venom`, `doom` bell, `oath` beam), an unmistakable hand-inked **Shield Emblem SVG** (`ShieldEmblemSvg`) on Block gain/blocks, a **cracked splitting Shield SVG** on block break, and an incoming crimson slash on enemy hits.
+- Delivered as a fast **OTA-only content update** (`./build.sh --ota`) — compatible with Shell APK `v1.1` with zero APK reinstall required!
+
 ### Shell v1.1 / Content v0.4.0 (Critic Audit Overhaul: OTA, Touch UX, Paper Chrome & Animations)
 - **GitHub OTA & Shell Hardening (`v1.1`, `versionCode 11`):** Exempted `soulslay/ota/**/*.zip` from Git LFS so `raw.githubusercontent.com` serves real zip bytes; moved OTA `ServerPath` setup into `MainActivity.load()` before `super.load()` (zero double-load); added `SoulslayOtaPlugin.applyUpdate()` so background OTAs never force-reload mid-combat; enforced `android:allowBackup="false"`, 20s read timeout, and stale cache cleanup.
 - **Card Controls & Layout Fixes:** Fixed tap-on-center/bottom of cards being swallowed as a drag; locked `.hand-row` `min-height` so the combat arena never jumps on End Turn; eliminated cost-orb clipping on hover; fixed `ATTACKUNCOMMON` footer collision at `854×480`.

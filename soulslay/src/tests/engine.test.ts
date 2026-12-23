@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
+import { CARD_ART_MAP } from '../ui/artMap';
 import {
   computeBaseEnergy,
   computeMaxHp,
@@ -320,5 +321,50 @@ describe('Soulslay Engine Core', () => {
     expect(stepRun.hp).toBe(syncEnd.hp);
     expect(stepRun.combat!.turn).toBe(syncEnd.combat!.turn);
     expect(stepRun.combat!.hand.length).toBe(syncEnd.combat!.hand.length);
+  });
+
+  it('guarantees every card has unique artwork and every enemy drops strictly from its fixed card table', () => {
+    // 1. Every card has a unique art path (zero reuse!)
+    const allCardIds = Object.keys(CONTENT_REGISTRY.cards);
+    const seenArt = new Set<string>();
+    for (const cid of allCardIds) {
+      const art = CARD_ART_MAP[cid];
+      expect(art, `Missing CARD_ART_MAP entry for ${cid}`).toBeTruthy();
+      expect(seenArt.has(art), `Duplicate card art "${art}" reused by ${cid}`).toBe(false);
+      seenArt.add(art);
+    }
+
+    // 2. Every enemy has fixed dropCardIds pointing to valid cards
+    for (const enemy of Object.values(CONTENT_REGISTRY.enemies)) {
+      expect(enemy.dropCardIds.length).toBeGreaterThanOrEqual(2);
+      for (const cid of enemy.dropCardIds) {
+        expect(CONTENT_REGISTRY.cards[cid], `Invalid drop ${cid} on ${enemy.id}`).toBeTruthy();
+      }
+    }
+
+    // 3. Defeating enemies only ever offers cards from those enemies' fixed drop tables
+    let run = createNewRun('hollow_thief', 808, CONTENT_REGISTRY);
+    run.attributes.luck = 30; // guarantee card drop roll
+    run = moveToNode(run, 'outskirts_gate', CONTENT_REGISTRY);
+    const allowedDrops = new Set<string>();
+    for (const e of run.combat!.enemies) {
+      for (const cid of e.dropCardIds) allowedDrops.add(cid);
+    }
+    run.combat!.playerStatuses.strength = 80;
+    let guard = 0;
+    while (run.screen === 'combat' && guard < 10) {
+      guard += 1;
+      for (const c of run.combat!.hand.slice()) {
+        if (run.screen !== 'combat') break;
+        const t = run.combat!.enemies.find((e) => e.hp > 0)?.uid;
+        run = playCardAction(run, c.uid, t, CONTENT_REGISTRY);
+      }
+      if (run.screen === 'combat') run = endTurnAction(run, CONTENT_REGISTRY);
+    }
+    expect(run.screen).toBe('reward');
+    expect(run.reward!.cardChoices.length).toBeGreaterThan(0);
+    for (const offered of run.reward!.cardChoices) {
+      expect(allowedDrops.has(offered)).toBe(true);
+    }
   });
 });

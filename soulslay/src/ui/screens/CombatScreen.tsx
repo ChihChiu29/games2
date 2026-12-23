@@ -3,10 +3,11 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { resolveCard } from '../../engine/cards';
 import { formatLiveCardDescription, previewEnemyIntentDamage } from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
-import type { CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
+import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
+import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
   STANCE_GLOSSARY,
@@ -69,8 +70,9 @@ export function CombatScreen({
   const [floatingVfx, setFloatingVfx] = useState<FloatingVfx[]>([]);
   const [hitTargets, setHitTargets] = useState<Record<string, boolean>>({});
   const [lungeTargets, setLungeTargets] = useState<Record<string, 'right' | 'left'>>({});
-  const [shieldTargets, setShieldTargets] = useState<Record<string, 'gain' | 'break'>>({});
-  const [slashTargets, setSlashTargets] = useState<Record<string, number>>({});
+  const [shieldTargets, setShieldTargets] = useState<Record<string, { mode: 'gain' | 'break'; key: number }>>({});
+  const [slashTargets, setSlashTargets] = useState<Record<string, { style: AttackVfxStyle; key: number }>>({});
+  const [heroHitKey, setHeroHitKey] = useState<number | null>(null);
   const [statusFlash, setStatusFlash] = useState<Record<string, string>>({});
   const [turnBanner, setTurnBanner] = useState<number | null>(null);
   const lastProcessedVfxId = useRef<number>(0);
@@ -112,9 +114,10 @@ export function CombatScreen({
     const created: FloatingVfx[] = [];
     const shaken: string[] = [];
     const lunges: Array<{ id: string; dir: 'right' | 'left' }> = [];
-    const shields: Array<{ id: string; kind: 'gain' | 'break' }> = [];
-    const slashes: Array<{ id: string; key: number }> = [];
+    const shields: Array<{ id: string; mode: 'gain' | 'break'; key: number }> = [];
+    const slashes: Array<{ id: string; style: AttackVfxStyle; key: number }> = [];
     const flashes: Array<{ id: string; cls: string }> = [];
+    let latestHeroHit: number | null = null;
 
     for (const ev of fresh) {
       if (ev.kind === 'relic_proc' && ev.relicId) {
@@ -131,7 +134,7 @@ export function CombatScreen({
         if (ev.sourceId === 'player') lunges.push({ id: 'player', dir: 'right' });
         if (ev.targetId) {
           shaken.push(ev.targetId);
-          slashes.push({ id: ev.targetId, key: ev.id });
+          slashes.push({ id: ev.targetId, style: ev.vfxStyle ?? 'slash', key: ev.id });
         }
       } else if (ev.kind === 'poison') {
         playSfx('poison');
@@ -142,7 +145,10 @@ export function CombatScreen({
           text: `☠ +${ev.value ?? 0}`,
           color: '#7ef08a',
         });
-        if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
+        if (ev.targetId) {
+          flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
+          slashes.push({ id: ev.targetId, style: 'venom', key: ev.id });
+        }
       } else if (ev.kind === 'doom') {
         playSfx('poison');
         created.push({
@@ -155,6 +161,7 @@ export function CombatScreen({
         if (ev.targetId) {
           shaken.push(ev.targetId);
           flashes.push({ id: ev.targetId, cls: 'status-flash-doom' });
+          slashes.push({ id: ev.targetId, style: 'doom', key: ev.id });
         }
       } else if (ev.kind === 'status_applied' && ev.status) {
         const sTitle = STATUS_GLOSSARY[ev.status]?.title ?? ev.status;
@@ -175,7 +182,7 @@ export function CombatScreen({
           text: `+${ev.value ?? 0} 🛡`,
           color: '#8cc9ff',
         });
-        shields.push({ id: 'player', kind: 'gain' });
+        shields.push({ id: 'player', mode: 'gain', key: ev.id });
       } else if (ev.kind === 'blocked_hit') {
         playSfx('block');
         created.push({
@@ -185,7 +192,7 @@ export function CombatScreen({
           text: `🛡 Blocked ${ev.blocked ?? 0}!`,
           color: '#7cd4ff',
         });
-        shields.push({ id: 'player', kind: 'gain' });
+        shields.push({ id: 'player', mode: 'gain', key: ev.id });
         if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
       } else if (ev.kind === 'block_break') {
         playSfx('block_break');
@@ -196,7 +203,7 @@ export function CombatScreen({
           text: `🛡 -${ev.blocked ?? 0}`,
           color: '#7cd4ff',
         });
-        shields.push({ id: 'player', kind: 'break' });
+        shields.push({ id: 'player', mode: 'break', key: ev.id });
       } else if (ev.kind === 'enemy_block') {
         created.push({
           id: ev.id,
@@ -205,7 +212,7 @@ export function CombatScreen({
           text: `+${ev.value ?? 0} 🛡`,
           color: '#8cc9ff',
         });
-        if (ev.targetId) shields.push({ id: ev.targetId, kind: 'gain' });
+        if (ev.targetId) shields.push({ id: ev.targetId, mode: 'gain', key: ev.id });
       } else if (ev.kind === 'heal') {
         created.push({
           id: ev.id,
@@ -224,6 +231,7 @@ export function CombatScreen({
           color: '#ff5c5c',
         });
         shaken.push('player');
+        latestHeroHit = ev.id;
         if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
       } else if (ev.kind === 'soul_burst') {
         created.push({
@@ -234,6 +242,14 @@ export function CombatScreen({
           color: '#4ecdc4',
         });
       }
+    }
+
+    if (latestHeroHit !== null) {
+      const hitId = latestHeroHit;
+      setHeroHitKey(hitId);
+      setTimeout(() => {
+        setHeroHitKey((cur) => (cur === hitId ? null : cur));
+      }, 360);
     }
 
     if (created.length > 0) {
@@ -277,33 +293,35 @@ export function CombatScreen({
     if (shields.length > 0) {
       setShieldTargets((prev) => {
         const next = { ...prev };
-        for (const s of shields) next[s.id] = s.kind;
+        for (const s of shields) next[s.id] = { mode: s.mode, key: s.key };
         return next;
       });
       setTimeout(() => {
         setShieldTargets((prev) => {
           const next = { ...prev };
-          for (const s of shields) delete next[s.id];
+          for (const s of shields) {
+            if (next[s.id]?.key === s.key) delete next[s.id];
+          }
           return next;
         });
-      }, 520);
+      }, 540);
     }
 
     if (slashes.length > 0) {
       setSlashTargets((prev) => {
         const next = { ...prev };
-        for (const s of slashes) next[s.id] = s.key;
+        for (const s of slashes) next[s.id] = { style: s.style, key: s.key };
         return next;
       });
       setTimeout(() => {
         setSlashTargets((prev) => {
           const next = { ...prev };
           for (const s of slashes) {
-            if (next[s.id] === s.key) delete next[s.id];
+            if (next[s.id]?.key === s.key) delete next[s.id];
           }
           return next;
         });
-      }, 360);
+      }, 420);
     }
 
     if (flashes.length > 0) {
@@ -529,8 +547,10 @@ export function CombatScreen({
           </div>
 
           <div className="sprite-stage-wrap">
-            {shieldTargets.player === 'gain' && <div className="shield-aura-fx" aria-hidden="true" />}
-            {shieldTargets.player === 'break' && <div className="shield-break-fx" aria-hidden="true" />}
+            {shieldTargets.player && (
+              <ShieldEmblemSvg key={shieldTargets.player.key} mode={shieldTargets.player.mode} />
+            )}
+            {heroHitKey !== null && <EnemyHitSlashSvg key={heroHitKey} />}
             <div className="ground-shadow" />
             <img
               src={getHeroArt(state.classId)}
@@ -639,7 +659,14 @@ export function CombatScreen({
                   data-testid={`intent-${enemy.defId}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onInspect(describeEnemyIntent(enemy.name, intent, dmgPreview));
+                    const dropNames = (enemy.dropCardIds ?? [])
+                      .map((cid) => registry.cards[cid]?.name ?? cid)
+                      .join(', ');
+                    const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
+                    onInspect({
+                      ...entry,
+                      body: dropNames ? `${entry.body}  |  Drops: ${dropNames}.` : entry.body,
+                    });
                   }}
                 >
                   {dmgPreview ? (
@@ -676,31 +703,17 @@ export function CombatScreen({
 
                 {/* Enemy Paper Standee */}
                 <div className="sprite-stage-wrap">
-                  {shieldTargets[enemy.uid] === 'gain' && (
-                    <div className="shield-aura-fx" aria-hidden="true" />
+                  {shieldTargets[enemy.uid] && (
+                    <ShieldEmblemSvg
+                      key={shieldTargets[enemy.uid].key}
+                      mode={shieldTargets[enemy.uid].mode}
+                    />
                   )}
                   {slashTargets[enemy.uid] && (
-                    <svg
-                      key={slashTargets[enemy.uid]}
-                      className="slash-fx-svg"
-                      viewBox="0 0 120 120"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M 18 98 Q 58 46 104 16"
-                        fill="none"
-                        stroke="#ffd38c"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M 22 96 Q 60 50 100 20"
-                        fill="none"
-                        stroke="#ffffff"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                    <AttackVfxSvg
+                      key={slashTargets[enemy.uid].key}
+                      style={slashTargets[enemy.uid].style}
+                    />
                   )}
                   <div className="ground-shadow" />
                   <img

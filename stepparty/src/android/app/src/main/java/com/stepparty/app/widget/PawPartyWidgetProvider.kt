@@ -71,11 +71,11 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        internal fun formatUnreadLine(unreadCount: Int, isZh: Boolean, isKo: Boolean = false): String {
+        internal fun formatUnreadBadge(unreadCount: Int, isZh: Boolean, isKo: Boolean = false): String {
             return when {
-                isZh -> "💬 有 $unreadCount 則未讀訊息"
-                isKo -> "💬 읽지 않은 메시지 ${unreadCount}개"
-                else -> if (unreadCount == 1) "💬 1 unread message" else "💬 $unreadCount unread messages"
+                isZh -> "💬 $unreadCount 未讀"
+                isKo -> "💬 $unreadCount"
+                else -> "💬 $unreadCount"
             }
         }
 
@@ -99,10 +99,10 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_rank_badge, formatRankBadge(snap.rank, snap.roomId, isZh, isKo))
             views.setTextViewText(R.id.widget_steps_line, formatStepsLine(snap.todaySteps, snap.weeklySteps, isZh, isKo))
             if (snap.unreadChatCount > 0) {
-                views.setTextViewText(R.id.widget_unread_line, formatUnreadLine(snap.unreadChatCount, isZh, isKo))
-                views.setViewVisibility(R.id.widget_unread_line, View.VISIBLE)
+                views.setTextViewText(R.id.widget_unread_badge, formatUnreadBadge(snap.unreadChatCount, isZh, isKo))
+                views.setViewVisibility(R.id.widget_unread_badge, View.VISIBLE)
             } else {
-                views.setViewVisibility(R.id.widget_unread_line, View.GONE)
+                views.setViewVisibility(R.id.widget_unread_badge, View.GONE)
             }
 
             val customBmp = if (snap.avatarType == "custom" && !snap.avatarBase64.isNullOrBlank()) {

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.35",
+  "bundleVersion": "1.36",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
   "sha256": "1899c0db519bd577bbe1180e922efc3aa5d9d35a8b2000bb29c25d15bf611f18",
-  "changelogEn": "v1.35: Top banner is now strictly 1-line height with smooth left-right scrolling text (keeping Next & Dismiss buttons)!",
-  "changelogZh": "v1.35：頂部橫幅改為固定單行高度並支援左右平滑捲動顯示完整文字（保留「下一則」與關閉按鈕）！"
+  "changelogEn": "v1.36: Bundled with App Shell v4.26 (ultra-compact 4x1 animated Home Screen Widget with inline unread pill)!",
+  "changelogZh": "v1.36：搭配主程式 v4.26（精巧單列 4×1 動畫桌面小工具與行內未讀徽章）！"
 }

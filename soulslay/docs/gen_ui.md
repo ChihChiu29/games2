@@ -1,26 +1,13 @@
 # Soulslay — UI & UX Design Bible (`gen_ui.md`)
 
-> **Core Philosophy:** Every screen, card, hit, number, and transition exists to make the game **effortlessly readable, tactile, and alive**. The player should never have to do mental math, guess what a keyword does, or wonder what just happened after clicking a button.
+## Design Principles
 
----
-
-## 0. Non-Negotiable UX Tenets
-
-1. **Zero Silent State Changes:** Every player decision (Event choice, Shop purchase, Bonfire reinforcement, Relic merge, Reward claim) MUST show an unmistakable visual outcome (actual card/relic preview, stat delta, or confirmation stamp) — never silently mutate state or bounce straight back to the map.
-2. **No Mental Math in Combat:** Always compute and display final effective values live:
-   - Enemy intents show effective incoming damage (including Enemy Strength, Weak, Player Wrath, Player Vulnerable).
-   - Hand cards color-code modified numbers (**green** = boosted by Strength/Vulnerable/Dexterity/Wrath, **red** = weakened by Weak/Frail).
-   - Display **Total Incoming Damage vs. Current Block** (e.g. `Incoming: 13 (3 unblocked)`) and a **`☠ LETHAL`** badge when a targeted card will kill an enemy.
-3. **Preview Before Spend:** Never make the player spend Souls blindly.
-   - **Card Forge:** Selecting a card shows a **Side-by-Side Before → After `<CardView>`** preview (`Ashen Strike [6]` → `Ashen Strike+ [9]`) with a confirm button before deducting Souls.
-   - **Level Up:** Show exact **Before → After derived stats** (`Max HP 86 → 92`, `Extra Draw 12% → 18%`, `Focus 2/10 → +1 Energy`).
-   - **Relic Satchel:** Show a visual **merge progress bar** (`2/4 copies → Lv.3`) and preview the **next level's value** (`+5 HP → +8 HP`).
-4. **Touch-First & Forgiving Input:**
-   - Never rely on desktop-only `title="..."` tooltips — every Relic, Status, Stance, Intent, and Card Keyword must be inspectable via touch.
-   - Guard confirmation/exit buttons (`320 ms` double-tap guard on Event outcomes; warn if leaving unclaimed Relic/Card rewards).
-   - Smart `End Turn` button glow: bright ember gold when **no playable cards remain**, calm muted frame when playable cards are still in hand.
-   - Insufficient-energy tap shakes & flashes the Energy Orb instead of silently ignoring the tap.
-5. **Single-Glance Spatial Hierarchy:** Keep combat, map, and bonfire uncluttered so the Dark Paper Cardboard diorama art breathes.
+1. **Icons First, Details on Examination:** Communicate state with crisp icons + numbers (`⚔ 8`, `🛡 10`, `☠ 5`); show full text, math, and drop tables in touch-friendly Inspect Popovers.
+2. **Instant Silhouette Recognition:** Distinct card frames per type (Attack / Skill / Power / Curse), distinct map node shapes, and color-coded live numbers (green = boosted, red = weakened).
+3. **Zero Mental Math:** Always compute and display live effective damage, total incoming damage vs. Block, `☠ LETHAL` indicators, and Before → After stat/upgrade previews.
+4. **Confirm Meaningful Choices, Never Mutate Silently:** Preview before spending Souls (Card Forge, Level Up), confirm before skipping unclaimed loot, and always showcase Event/Reward outcomes visually.
+5. **Readable Pacing:** Non-blocking snappy player combos; sequential spotlighted Enemy Turns (`1×` / `2×` speed) so every action tells a clear *Telegraph → Action → Impact* story.
+6. **Strict Layering & Touch-First Ergonomics:** Cards always draw on top of enemies, hand height stays locked across turns, and every control works identically via drag or tap on Android touchscreens.
 
 ---
 

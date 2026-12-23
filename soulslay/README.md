@@ -35,6 +35,18 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.6.2 (Target-Specific Card Damage Preview Fix — OTA Only)
+- Fixed hand card attack previews so cards use **only player info** (`Strength`, `Weak`, `Wrath`, `Arcana`) by default and dynamically apply enemy-specific modifiers (like `Vulnerable` ×1.5 and `☠ LETHAL`) **only** when that card is actively pointed at that specific enemy (dragging arrow onto the enemy or hovering the enemy with the card selected).
+
+### Content v0.6.1 (Keyword Callout Positioning Fix — OTA Only)
+- Positioned combat keyword callouts cleanly in the upper-left arena sky (`top: 36px; left: 14px`) so they never overlap the Hero's HP bar or status badges.
+
+### Content v0.6.0 (StS Card Frames, Icon-First Combat UX, StS Parchment Map & Confirmations — OTA Only)
+- **Concise Design Principles:** Added a crisp 6-point Design Principles section at the top of [docs/gen_ui.md](docs/gen_ui.md).
+- **StS-Style Distinct Card Frames:** Added distinct art-window silhouettes per card type (angular beveled `Attack`, arched `Skill`, circular gold medallion `Power`, jagged `Curse`), centered metallic type plaques, and **color-coded live numbers** (green = boosted, red = weakened).
+- **Icon-First Combat Clarity:** Replaced verbose text on Enemy Intents & Status badges with crisp icon + number badges (full details + fixed `Drops:` on tap); added Total Incoming Damage pill, `☠ LETHAL` enemy badge, dynamic Keyword Callout stack on card focus, smart `End Turn` glow, and unaffordable-card Energy Orb shake.
+- **StS Parchment Map & Bonfire Confirmations:** Aged parchment scroll backdrop, curved inked trails, pulsing reachable nodes, double-tap-to-travel, locked `🔒` shortcut preview, node enemy/drop preview, Card Forge side-by-side **Before → After** confirmation modal, Level-Up Before → After stat previews, Relic merge progress bars, and Reward unclaimed-loot confirmation.
+
 ### Content v0.5.2 (Event Showcase Hover Fix — OTA Only)
 - Scoped card hover lift to `.game-card.playable:not(:disabled):hover` and added top clearance in `EventScreen` so display-only showcased cards never lift over the outcome text.
 

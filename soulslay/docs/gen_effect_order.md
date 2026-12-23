@@ -11,7 +11,9 @@ This document is the **single source of truth** for the exact execution order of
   - Visual cues:
     - Effective < Base (e.g. enemy is `Weak`): show reduced number in **teal/green** alongside struck-through base damage.
     - Effective > Base (e.g. `Strength`, `Vulnerable`, `Wrath`): show boosted number in **bright crimson**.
-- **Player Hand Card Numbers:** Displayed damage and block values on cards in hand MUST be computed by `previewCardDamage(...)` and `previewCardBlock(...)` against the currently targeted enemy (including `Strength`, `Arcana`, `Wrath`, `Weak`, target `Vulnerable`, `Endurance`, `Dexterity`, `Frail`).
+- **Player Hand Card Numbers:** Displayed damage and block values on cards in hand MUST be computed by `previewCardDamage(...)` and `previewCardBlock(...)`:
+  - **Default (not pointed at any enemy):** Uses **ONLY player info** (`Strength`, `Arcana`, `Wrath`, `Weak`, `Endurance`, `Dexterity`, `Frail`) with `target = null`.
+  - **Actively pointed at a specific enemy** (dragging targeting arrow over an enemy, or card selected + hovering an enemy): Dynamically includes that specific enemy's modifiers (e.g., `Vulnerable` ×1.5) and `☠ LETHAL` check.
 
 ---
 

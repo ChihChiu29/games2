@@ -110,6 +110,70 @@ export function previewEnemyIntentDamage(
   return { base, effective: Math.max(0, dmg), hits };
 }
 
+export interface LiveCardMetrics {
+  description: string;
+  baseDamage?: number;
+  liveDamage?: number;
+  baseBlock?: number;
+  liveBlock?: number;
+  isLethal?: boolean;
+}
+
+/**
+ * Computes live effective damage/block numbers AND whether this card will slay `target`.
+ */
+export function computeLiveCardMetrics(
+  state: GameState,
+  combat: CombatState,
+  card: CardInstance,
+  def: import('./types').CardDef,
+  target: EnemyInstance | null,
+): LiveCardMetrics {
+  const r = resolveCard(card, def);
+  let desc = r.description;
+  let baseDamage: number | undefined;
+  let liveDamage: number | undefined;
+  let baseBlock: number | undefined;
+  let liveBlock: number | undefined;
+  let totalProjectedDmg = 0;
+
+  for (const step of r.effects) {
+    if (step.kind === 'damage') {
+      const live = previewCardDamage(state, combat, step.amount, target, step.scaleArcana);
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = live;
+        if (live !== step.amount) {
+          desc = desc.replace(
+            new RegExp(`\\b${step.amount}\\b(?=\\s+(?:arcane\\s+)?damage)`),
+            `${live}`,
+          );
+        }
+      }
+      totalProjectedDmg += live * (step.times ?? 1);
+    } else if (step.kind === 'block') {
+      const live = previewCardBlock(state, combat, step.amount);
+      if (baseBlock === undefined) {
+        baseBlock = step.amount;
+        liveBlock = live;
+        if (live !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
+        }
+      }
+    }
+  }
+
+  let isLethal = false;
+  if (target && target.hp > 0 && totalProjectedDmg > 0) {
+    const unblocked = Math.max(0, totalProjectedDmg - target.block);
+    const remainingHp = target.hp - unblocked;
+    const doom = target.statuses.doom ?? 0;
+    isLethal = remainingHp <= 0 || (doom > 0 && doom >= remainingHp);
+  }
+
+  return { description: desc, baseDamage, liveDamage, baseBlock, liveBlock, isLethal };
+}
+
 /**
  * Formats a card's description with live effective damage/block numbers in combat.
  */
@@ -120,26 +184,7 @@ export function formatLiveCardDescription(
   def: import('./types').CardDef,
   target: EnemyInstance | null,
 ): string {
-  const r = resolveCard(card, def);
-  let desc = r.description;
-  const dmgStep = r.effects.find((e) => e.kind === 'damage');
-  if (dmgStep && dmgStep.kind === 'damage') {
-    const liveDmg = previewCardDamage(state, combat, dmgStep.amount, target, dmgStep.scaleArcana);
-    if (liveDmg !== dmgStep.amount) {
-      desc = desc.replace(
-        new RegExp(`\\b${dmgStep.amount}\\b(?=\\s+(?:arcane\\s+)?damage)`),
-        `${liveDmg}`,
-      );
-    }
-  }
-  const blkStep = r.effects.find((e) => e.kind === 'block');
-  if (blkStep && blkStep.kind === 'block') {
-    const liveBlk = previewCardBlock(state, combat, blkStep.amount);
-    if (liveBlk !== blkStep.amount) {
-      desc = desc.replace(new RegExp(`\\b${blkStep.amount}\\b(?=\\s+Block)`), `${liveBlk}`);
-    }
-  }
-  return desc;
+  return computeLiveCardMetrics(state, combat, card, def, target).description;
 }
 
 function drawCards(combat: CombatState, rng: SeededRng, count: number): void {

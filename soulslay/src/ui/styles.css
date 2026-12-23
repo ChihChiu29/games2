@@ -957,12 +957,17 @@ body,
   z-index: 2;
 }
 
+.card-banner {
+  padding-left: 14px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(232, 220, 196, 0.16);
+}
+
 .card-title {
   font-family: var(--font-display);
   font-size: 10.5px;
   font-weight: 700;
-  padding-left: 14px;
-  line-height: 1.15;
+  line-height: 1.12;
   color: var(--text-bone);
   text-shadow: 0 1px 2px #000;
 }
@@ -971,15 +976,40 @@ body,
   color: var(--gold);
 }
 
+/* Distinct StS-Inspired Card Art Window Frames by Type */
 .card-art-frame {
   position: relative;
   width: 100%;
-  height: 62px;
-  border-radius: 4px;
+  height: 60px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(232, 220, 196, 0.3);
   background: #0d0a10;
   flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.card-art-frame.frame-attack {
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+  border-color: #d66052;
+}
+
+.card-art-frame.frame-skill {
+  border-radius: 12px 12px 5px 5px;
+  border-color: #6ab0e0;
+}
+
+.card-art-frame.frame-power {
+  width: 74px;
+  height: 60px;
+  margin: 2px auto 0;
+  border-radius: 50%;
+  border: 2px solid #f2c14e;
+  box-shadow: 0 0 10px rgba(242, 193, 78, 0.35);
+}
+
+.card-art-frame.frame-curse {
+  clip-path: polygon(0 6%, 16% 0, 84% 0, 100% 6%, 96% 94%, 80% 100%, 20% 100%, 4% 94%);
+  border-color: #9b59b6;
 }
 
 .card-art-img {
@@ -987,6 +1017,153 @@ body,
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* StS Centered Metallic Type Plaque overlapping bottom of art frame */
+.card-type-plaque {
+  position: relative;
+  z-index: 2;
+  margin: -8px auto 1px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #2f2722;
+  border: 1px solid var(--border-parchment);
+  color: #efe4cf;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+.card-type-plaque.plaque-attack {
+  background: #5c1f1c;
+  border-color: #d66052;
+}
+.card-type-plaque.plaque-skill {
+  background: #1b3d54;
+  border-color: #6ab0e0;
+}
+.card-type-plaque.plaque-power {
+  background: #594418;
+  border-color: #f2c14e;
+  color: #fff2c2;
+}
+.card-type-plaque.plaque-curse {
+  background: #3b1d45;
+  border-color: #a66bbe;
+}
+
+.num-boost {
+  color: #7ef0b8;
+  font-weight: 800;
+}
+
+.num-nerf {
+  color: #ff7b7b;
+  font-weight: 800;
+}
+
+.incoming-pill {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #471a1a;
+  border: 1.5px solid #d65454;
+  color: #ffd4d0;
+}
+
+.incoming-pill.blocked-all {
+  background: #183446;
+  border-color: #6ab8e8;
+  color: #cdeeff;
+}
+
+.lethal-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #8f1d1d;
+  border: 1.5px solid #ff9c9c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  animation: pulse-soft 1.1s infinite;
+}
+
+.keyword-callout-stack {
+  position: absolute;
+  top: 36px;
+  left: 14px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 225px;
+  pointer-events: none;
+}
+
+.keyword-callout-chip {
+  background: rgba(28, 22, 19, 0.95);
+  border: 1.5px solid var(--border-parchment);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #e6dac6;
+  box-shadow: 0 3px 0 #090708;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.end-turn-ready {
+  box-shadow: 0 3px 0 #0a0809, 0 0 18px rgba(242, 193, 78, 0.75);
+  border-color: #ffe199;
+}
+
+.energy-shake {
+  animation: hit-shake 0.34s ease-in-out;
+  box-shadow: 0 0 20px rgba(255, 77, 77, 0.95);
+  border-color: #ff7b7b;
+}
+
+.map-node-reachable-ring {
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+
+.map-loot-preview {
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(38, 30, 24, 0.9);
+  border: 1.5px solid var(--border-ash);
+}
+
+.relic-merge-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.relic-merge-bar-track {
+  height: 6px;
+  background: #171210;
+  border: 1px solid #4d3f36;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.relic-merge-bar-fill {
+  height: 100%;
+  background: #d4a145;
+}
+
+.bonfire-rest-flash {
+  box-shadow: inset 0 0 64px rgba(242, 193, 78, 0.55);
 }
 
 .rarity-gem {
@@ -1315,7 +1492,15 @@ body,
     padding: 4px 5px;
   }
   .card-art-frame {
-    height: 46px;
+    height: 44px;
+  }
+  .card-art-frame.frame-power {
+    width: 56px;
+    height: 44px;
+  }
+  .keyword-callout-stack {
+    top: 32px;
+    max-width: 200px;
   }
   .card-desc {
     font-size: 8.8px;

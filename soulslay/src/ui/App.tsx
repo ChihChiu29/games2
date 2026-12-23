@@ -228,6 +228,7 @@ export function App() {
             {gameState.screen === 'map' && (
               <WorldMapScreen
                 state={gameState}
+                registry={CONTENT_REGISTRY}
                 onTravel={(nodeId) => {
                   playSfx('click');
                   setGameState((prev) => (prev ? moveToNode(prev, nodeId, CONTENT_REGISTRY) : prev));

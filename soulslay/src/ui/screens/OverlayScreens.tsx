@@ -20,8 +20,10 @@ export function RewardScreen({
 }) {
   const r = state.reward;
   const [pickedCardName, setPickedCardName] = useState<string | null>(null);
+  const [confirmSkip, setConfirmSkip] = useState(false);
   if (!r) return null;
   const relicDef = r.relicDropId ? registry.relics[r.relicDropId] : null;
+  const hasUnclaimed = (!r.relicClaimed && Boolean(relicDef)) || (!r.cardClaimed && r.cardChoices.length > 0);
 
   return (
     <div className="center-stage" style={{ gap: 10 }}>
@@ -120,9 +122,42 @@ export function RewardScreen({
         </div>
       )}
 
-      <button className="btn btn-primary" onClick={onFinish} data-testid="btn-finish-reward">
-        Continue
-      </button>
+      {!confirmSkip ? (
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            if (hasUnclaimed) {
+              setConfirmSkip(true);
+            } else {
+              onFinish();
+            }
+          }}
+          data-testid="btn-finish-reward"
+        >
+          Continue
+        </button>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '6px 12px',
+            borderRadius: 5,
+            background: '#2c1e1a',
+            border: '2px solid var(--ember)',
+          }}
+          data-testid="reward-skip-confirm"
+        >
+          <span style={{ fontSize: 12, color: '#ffe0b5' }}>Leave unclaimed rewards behind?</span>
+          <button className="btn btn-sm" onClick={() => setConfirmSkip(false)}>
+            Stay
+          </button>
+          <button className="btn btn-sm btn-crimson" onClick={onFinish} data-testid="btn-confirm-leave-reward">
+            Leave
+          </button>
+        </div>
+      )}
     </div>
   );
 }

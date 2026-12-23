@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { resolveCard } from '../../engine/cards';
-import { formatLiveCardDescription, previewEnemyIntentDamage } from '../../engine/combat';
+import {
+  computeLiveCardMetrics,
+  formatLiveCardDescription,
+  previewEnemyIntentDamage,
+} from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
@@ -10,6 +14,7 @@ import { CardView } from '../components/CardView';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
+  getCardKeywords,
   STANCE_GLOSSARY,
   STATUS_GLOSSARY,
   type GlossaryEntry,
@@ -65,7 +70,10 @@ export function CombatScreen({
 }: CombatScreenProps) {
   const combat = state.combat;
   const [selectedCardUid, setSelectedCardUid] = useState<string | null>(null);
+  const [hoveredCardUid, setHoveredCardUid] = useState<string | null>(null);
+  const [hoveredEnemyUid, setHoveredEnemyUid] = useState<string | null>(null);
   const [selectedEnemyUid, setSelectedEnemyUid] = useState<string | null>(null);
+  const [energyShake, setEnergyShake] = useState(false);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [floatingVfx, setFloatingVfx] = useState<FloatingVfx[]>([]);
   const [hitTargets, setHitTargets] = useState<Record<string, boolean>>({});
@@ -426,13 +434,23 @@ export function CombatScreen({
       ? selectedEnemyUid
       : combat.enemies.find((e) => e.hp > 0)?.uid);
 
+  const triggerEnergyShake = () => {
+    setEnergyShake(true);
+    playSfx('click');
+    setTimeout(() => setEnergyShake(false), 380);
+  };
+
   const handleCardPointerDown = (
     e: ReactPointerEvent<HTMLButtonElement>,
     cardUid: string,
     targetType: TargetType,
     playable: boolean,
   ) => {
-    if (enemyTurnBusy || !playable || e.button > 0) return;
+    if (enemyTurnBusy || e.button > 0) return;
+    if (!playable) {
+      triggerEnergyShake();
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     setDrag({
       cardUid,
@@ -487,6 +505,31 @@ export function CombatScreen({
     : null;
   const draggedCardDef = draggedCardInst ? registry.cards[draggedCardInst.defId] : null;
 
+  // Total incoming damage vs current Block (Zero Mental Math!)
+  let totalIncoming = 0;
+  for (const enemy of combat.enemies) {
+    if (enemy.hp <= 0) continue;
+    const p = previewEnemyIntentDamage(combat, enemy);
+    if (p) totalIncoming += p.effective * p.hits;
+  }
+  const unblockedIncoming = Math.max(0, totalIncoming - combat.block);
+
+  // Smart End Turn highlight when 0 playable cards remain
+  const hasPlayableCard = combat.hand.some((c) => {
+    const d = registry.cards[c.defId];
+    if (!d) return false;
+    const r = resolveCard(c, d);
+    return !r.unplayable && r.cost <= combat.energy;
+  });
+
+  // Focused card for keyword callouts & lethal indicator
+  const focusedCardUid = drag?.cardUid ?? selectedCardUid ?? hoveredCardUid;
+  const focusedCardInst = focusedCardUid
+    ? combat.hand.find((c) => c.uid === focusedCardUid) ?? null
+    : null;
+  const focusedCardDef = focusedCardInst ? registry.cards[focusedCardInst.defId] : null;
+  const focusedKeywords = focusedCardDef ? getCardKeywords(focusedCardDef) : [];
+
   let arrowPath: string | null = null;
   let arrowAngle = 0;
   if (drag?.moved && drag.targetType === 'single_enemy') {
@@ -509,14 +552,26 @@ export function CombatScreen({
         backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.48) 0%, rgba(12,10,12,0.22) 45%, rgba(12,10,12,0.88) 100%), url(${arenaBg})`,
       }}
     >
-      {/* Top combat ticker */}
+      {/* Top combat ticker + Total Incoming Damage Pill */}
       <div className="combat-topbar">
-        <span>
-          Turn <strong>{combat.turn}</strong>
-          {combat.extraDrawTriggered && (
-            <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ Insight +1 Draw!</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span>
+            Turn <strong>{combat.turn}</strong>
+            {combat.extraDrawTriggered && (
+              <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ +1 Draw</span>
+            )}
+          </span>
+          {totalIncoming > 0 && (
+            <span
+              className={`incoming-pill ${unblockedIncoming === 0 ? 'blocked-all' : ''}`}
+              data-testid="incoming-damage-pill"
+            >
+              {unblockedIncoming === 0
+                ? `🛡 ${totalIncoming} Blocked`
+                : `⚔ ${totalIncoming} → -${unblockedIncoming} HP`}
+            </span>
           )}
-        </span>
+        </div>
         <span style={{ color: '#ebe0cc', textShadow: '0 1px 4px #000' }}>{recentLogs}</span>
       </div>
 
@@ -584,8 +639,11 @@ export function CombatScreen({
                   type="button"
                   className="status-tag status-btn"
                   style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}
-                  onClick={() => onInspect(STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>])}
+                  onClick={() =>
+                    onInspect(STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>])
+                  }
                 >
+                  {STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>]?.icon}{' '}
                   {combat.stance.toUpperCase()}
                 </button>
               )}
@@ -597,15 +655,16 @@ export function CombatScreen({
                     type="button"
                     key={k}
                     className="status-tag status-btn"
+                    style={info?.accent ? { borderColor: info.accent, color: info.accent } : undefined}
                     onClick={() =>
                       onInspect(
                         info
-                          ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
+                          ? { title: `${info.icon ?? ''} ${info.title} (${v})`, body: info.body, accent: info.accent }
                           : { title: `${k} (${v})`, body: 'Active combat status.' },
                       )
                     }
                   >
-                    {k} {v}
+                    {info?.icon ?? k} {v}
                   </button>
                 );
               })}
@@ -625,6 +684,17 @@ export function CombatScreen({
             const dmgBoosted = dmgPreview ? dmgPreview.effective > dmgPreview.base : false;
             const isBig = enemy.tier === 'boss' || enemy.tier === 'elite';
             const enemyHpPct = Math.max(0, (enemy.hp / enemy.maxHp) * 100);
+            const isActivelyPointedAt =
+              enemy.hp > 0 &&
+              (drag?.hoveredEnemyUid === enemy.uid ||
+                (Boolean(selectedCardUid) && hoveredEnemyUid === enemy.uid));
+            const showLethal =
+              enemy.hp > 0 &&
+              focusedCardInst &&
+              focusedCardDef &&
+              (focusedCardDef.target === 'all_enemies' || isActivelyPointedAt) &&
+              computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
+            const intentStatusIcon = intent.status ? STATUS_GLOSSARY[intent.status]?.icon ?? '✨' : '';
 
             return (
               <div
@@ -639,6 +709,8 @@ export function CombatScreen({
                 } ${enemy.hp <= 0 ? 'dead' : ''} ${hitTargets[enemy.uid] ? 'hit-shake' : ''} ${
                   lungeTargets[enemy.uid] === 'left' ? 'lunge-left' : ''
                 } ${statusFlash[enemy.uid] ?? ''}`}
+                onMouseEnter={() => enemy.hp > 0 && setHoveredEnemyUid(enemy.uid)}
+                onMouseLeave={() => setHoveredEnemyUid((cur) => (cur === enemy.uid ? null : cur))}
                 onClick={() => enemy.hp > 0 && handleEnemyClick(enemy.uid)}
                 data-testid={`enemy-${enemy.defId}`}
               >
@@ -652,54 +724,59 @@ export function CombatScreen({
                     ))}
                 </div>
 
-                {/* Clickable Enemy Intent Badge (shows exact incoming attack/status on tap!) */}
-                <button
-                  type="button"
-                  className={`intent-badge ${isDef ? 'defend' : ''} ${dmgReduced ? 'weakened' : ''}`}
-                  data-testid={`intent-${enemy.defId}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const dropNames = (enemy.dropCardIds ?? [])
-                      .map((cid) => registry.cards[cid]?.name ?? cid)
-                      .join(', ');
-                    const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
-                    onInspect({
-                      ...entry,
-                      body: dropNames ? `${entry.body}  |  Drops: ${dropNames}.` : entry.body,
-                    });
-                  }}
-                >
-                  {dmgPreview ? (
-                    <span>
-                      ⚔{' '}
-                      <strong
-                        style={{
-                          color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
-                        }}
-                      >
-                        {dmgPreview.effective}
-                        {dmgPreview.hits > 1 ? `×${dmgPreview.hits}` : ''}
-                      </strong>
-                      {dmgPreview.effective !== dmgPreview.base && (
-                        <span
+                {/* Icon-First Enemy Intent Badge (tap to inspect full details & fixed drops!) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <button
+                    type="button"
+                    className={`intent-badge ${isDef ? 'defend' : ''} ${dmgReduced ? 'weakened' : ''}`}
+                    data-testid={`intent-${enemy.defId}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const dropNames = (enemy.dropCardIds ?? [])
+                        .map((cid) => registry.cards[cid]?.name ?? cid)
+                        .join(', ');
+                      const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
+                      onInspect({
+                        ...entry,
+                        body: dropNames ? `${entry.body}  |  Drops: ${dropNames}.` : entry.body,
+                      });
+                    }}
+                  >
+                    {dmgPreview ? (
+                      <span>
+                        ⚔{' '}
+                        <strong
                           style={{
-                            textDecoration: 'line-through',
-                            opacity: 0.65,
-                            marginLeft: 4,
-                            fontSize: 10,
+                            color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
                           }}
                         >
-                          {dmgPreview.base}
-                        </span>
-                      )}
+                          {dmgPreview.effective}
+                          {dmgPreview.hits > 1 ? `×${dmgPreview.hits}` : ''}
+                        </strong>
+                        {dmgPreview.effective !== dmgPreview.base && (
+                          <span
+                            style={{
+                              textDecoration: 'line-through',
+                              opacity: 0.65,
+                              marginLeft: 4,
+                              fontSize: 10,
+                            }}
+                          >
+                            {dmgPreview.base}
+                          </span>
+                        )}
+                      </span>
+                    ) : null}
+                    {intent.block ? <span>🛡 {intent.block}</span> : null}
+                    {intentStatusIcon ? <span>{intentStatusIcon}</span> : null}
+                    {!dmgPreview && !intent.block && !intentStatusIcon ? <span>✨</span> : null}
+                  </button>
+                  {showLethal && (
+                    <span className="lethal-badge" data-testid={`lethal-${enemy.defId}`}>
+                      ☠ LETHAL
                     </span>
-                  ) : intent.block ? (
-                    <span>🛡 {intent.block}</span>
-                  ) : (
-                    <span>✨</span>
                   )}
-                  <span>{intent.label}</span>
-                </button>
+                </div>
 
                 {/* Enemy Paper Standee */}
                 <div className="sprite-stage-wrap">
@@ -744,24 +821,18 @@ export function CombatScreen({
                           key={k}
                           className="status-tag status-btn"
                           style={
-                            k === 'poison'
-                              ? { borderColor: 'var(--poison)', color: '#9cf296' }
-                              : k === 'doom'
-                                ? { borderColor: 'var(--arcane)', color: '#c8b3ff' }
-                                : k === 'weak'
-                                  ? { borderColor: '#4ecdc4', color: '#8ef5ec' }
-                                  : undefined
+                            info?.accent ? { borderColor: info.accent, color: info.accent } : undefined
                           }
                           onClick={(e) => {
                             e.stopPropagation();
                             onInspect(
                               info
-                                ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
+                                ? { title: `${info.icon ?? ''} ${info.title} (${v})`, body: info.body, accent: info.accent }
                                 : { title: `${k} (${v})`, body: 'Active combat status.' },
                             );
                           }}
                         >
-                          {k} {v}
+                          {info?.icon ?? k} {v}
                         </button>
                       );
                     })}
@@ -773,10 +844,27 @@ export function CombatScreen({
         </div>
       </div>
 
+      {/* Dynamic Keyword Callout Stack for focused card */}
+      {focusedKeywords.length > 0 && !enemyTurnBusy && (
+        <div className="keyword-callout-stack" data-testid="keyword-callouts">
+          {focusedKeywords.map((kw) => (
+            <div key={kw.title} className="keyword-callout-chip" style={{ borderColor: kw.accent }}>
+              <strong style={{ color: kw.accent }}>
+                {kw.icon} {kw.title}
+              </strong>
+              <span>{kw.body}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* BOTTOM HAND & CONTROLS (Fixed min-height so arena NEVER jumps on End Turn!) */}
       <div className="combat-bottom">
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-          <div className="energy-orb" data-testid="combat-energy">
+          <div
+            className={`energy-orb ${energyShake ? 'energy-shake' : ''}`}
+            data-testid="combat-energy"
+          >
             <span>
               {combat.energy}/{combat.maxEnergy}
             </span>
@@ -800,9 +888,19 @@ export function CombatScreen({
             if (!def) return null;
             const r = resolveCard(card, def);
             const playable = !r.unplayable && r.cost <= combat.energy;
-            const targetEnemy =
-              combat.enemies.find((e) => e.uid === activeTargetId && e.hp > 0) ?? null;
-            const liveDesc = formatLiveCardDescription(state, combat, card, def, targetEnemy);
+            // Only apply target-specific modifiers (e.g. enemy Vulnerable) when THIS card is
+            // actively pointed at an enemy (dragging onto an enemy, or selected + hovering an enemy).
+            // Otherwise compute damage using ONLY player info (target = null).
+            const pointedEnemyId =
+              drag?.cardUid === card.uid
+                ? drag.hoveredEnemyUid
+                : selectedCardUid === card.uid
+                  ? hoveredEnemyUid
+                  : null;
+            const targetEnemy = pointedEnemyId
+              ? combat.enemies.find((e) => e.uid === pointedEnemyId && e.hp > 0) ?? null
+              : null;
+            const liveMetrics = computeLiveCardMetrics(state, combat, card, def, targetEnemy);
 
             const mid = (combat.hand.length - 1) / 2;
             const offset = idx - mid;
@@ -826,9 +924,17 @@ export function CombatScreen({
                 dragging={isDraggingThis}
                 drawIndex={idx}
                 style={fanStyle}
-                descriptionOverride={liveDesc}
+                liveMetrics={liveMetrics}
+                onMouseEnter={() => setHoveredCardUid(card.uid)}
+                onMouseLeave={() => setHoveredCardUid((cur) => (cur === card.uid ? null : cur))}
                 onPointerDown={(e) => handleCardPointerDown(e, card.uid, r.target, playable)}
-                onClick={() => handleCardClick(card.uid)}
+                onClick={() => {
+                  if (!playable) {
+                    triggerEnergyShake();
+                    return;
+                  }
+                  handleCardClick(card.uid);
+                }}
               />
             );
           })}
@@ -836,7 +942,7 @@ export function CombatScreen({
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
           <button
-            className="btn btn-primary end-turn-btn"
+            className={`btn end-turn-btn ${!hasPlayableCard && !enemyTurnBusy ? 'btn-primary end-turn-ready' : ''}`}
             disabled={enemyTurnBusy}
             onClick={() => {
               setSelectedCardUid(null);

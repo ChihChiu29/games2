@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.28",
+  "bundleVersion": "1.29",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "1da8fd433f26cd80f3e82b873f2a785807654dbb043d55a9ae8a6b4650ddc480",
-  "changelogEn": "v1.28: Group Chat auto-scrolls reliably to the newest message at the bottom, and fixed the 5-leg sprite bug on 6 tabby cats!",
-  "changelogZh": "v1.28：群聊自動捲動至最新訊息底部，並修復 6 隻胖虎斑貓多出一隻腳的圖片錯誤！"
+  "sha256": "3a68033f60228586d0a38f0adae0d9f59e0ee3d1385b0e6fba467bd229a21552",
+  "changelogEn": "v1.29: Replaced misleading 3-heart cheer tap counter with clear paw-pat indicators (🐾🐾○) + (+0.1♥ total)!",
+  "changelogZh": "v1.29：將易誤解的 3 顆愛心加油進度改為明確的拍拍爪印 (🐾🐾○) 與「共 +0.1♥」提示！"
 }

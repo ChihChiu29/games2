@@ -131,15 +131,25 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
       {alreadyCheered ? (
         <View style={[styles.chip, styles.chipDone]}>
           <Text style={[styles.chipText, styles.chipTextDone]}>
-            ✓ {isZh ? '今天已幫他加油 (+0.1♥)！還可繼續摸摸～' : 'Cheered today (+0.1♥)! Keep patting for fun~'}
+            ✓ {t3(
+              lang,
+              'Cheered today (+0.1♥)! Keep patting for fun~',
+              '今天已幫他加油 (+0.1♥)！還可繼續摸摸～',
+              '오늘 응원 완료 (+0.1♥)! 계속 쓰다듬어 보세요~',
+            )}
           </Text>
         </View>
       ) : (
         <>
           <Text style={[styles.heartText, { textAlign: 'center' }]}>
-            {'💖'.repeat(Math.min(targetPats, pats))}
-            {'🤍'.repeat(Math.max(0, targetPats - pats))}{' '}
-            {isZh ? `連點寵物 ${targetPats} 次送出每日加油 (+0.1♥)` : `Tap pet ${targetPats} times to send daily Cheer (+0.1♥)`}
+            {'🐾'.repeat(Math.min(targetPats, pats))}
+            {'○'.repeat(Math.max(0, targetPats - pats))} ({pats}/{targetPats}){' '}
+            {t3(
+              lang,
+              `Tap ${targetPats}× to cheer (+0.1♥ total)`,
+              `連點 ${targetPats} 下送出加油（共 +0.1♥）`,
+              `${targetPats}번 탭해 응원 보내기 (총 +0.1♥)`,
+            )}
           </Text>
           <View style={[styles.progressTrack, { width: '100%' }]}>
             <View

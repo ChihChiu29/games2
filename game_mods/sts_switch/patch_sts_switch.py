@@ -170,6 +170,13 @@ SW_CHAR_CONFIRM_OFF = 0x00B22954
 SW_CHAR_CONFIRM_ORIG = bytes.fromhex("680e40f9")         # ldr x8, [x19, #0x18]
 SW_PROCEED_ENDLESS_OFF = 0x00C4AE18
 SW_PROCEED_ENDLESS_ORIG = bytes.fromhex("08014039")      # ldrb w8, [x8]
+SW_PROCEED_BEYOND_BR_OFF = 0x00C4AE1C
+SW_PROCEED_BEYOND_BR_ORIG = bytes.fromhex("68000035")    # cbnz w8, #0xc4ae28
+SW_PROCEED_GO_TREASURE_OFF = 0x00C4AF64                  # mov x0, x19; bl #0xc4c000 (goToTreasureRoom); b #0xc4a988
+SW_ROOM_ENDLESS_SFX_OFF = 0x00AEA9E4
+SW_ROOM_ENDLESS_REWARD_OFF = 0x00AEAEDC
+SW_ROOM_ENDLESS_ORIG = bytes.fromhex("48034039")         # ldrb w8, [x26]
+SW_IS_THE_BEYOND = 0x00AEB8B4                            # As<TheBeyond>(dungeon)
 SW_BOSS_ENDLESS_OFF = 0x00AF8788
 SW_BOSS_ENDLESS_ORIG = bytes.fromhex("08014039")         # ldrb w8, [x8]
 SW_GET_DUNGEON_EXO_OFF = 0x0086527C
@@ -1342,6 +1349,42 @@ def build_switch_climb_cave() -> tuple[bytes, dict[str, int]]:
         "c0035fd6",                                             # ret
     ]
 
+    # --- H_room_endless_x26 (called via bl from 0x00AEA9E4 & 0x00AEAEDC in AbstractRoom::update) ---
+    # Spoofs Settings::isEndless=1 for TheBeyond (NOT TheEnding) when Ascension Climb is active & asc < 20.
+    items += [
+        "H_room_endless_x26:",
+        "48034039",                                             # ldrb w8, [x26]
+        lambda pc, L: encode_cbz(pc, L["L_re_ret"], 8, False, True),
+        "fd7bbfa9",                                             # stp x29, x30, [sp, #-0x10]!
+        "600340f9",                                             # ldr x0, [x27] (CardCrawlGame::dungeon)
+        lambda pc, _: encode_b(pc, SW_IS_THE_BEYOND, link=True),
+        lambda pc, L: encode_cbz(pc, L["L_re_zero"], 0, True, False),
+        "e8031aaa",                                             # mov x8, x26
+        lambda pc, L: encode_b(pc, L["H_is_endless_or_climb"], link=True),
+        lambda pc, L: encode_b(pc, L["L_re_pop"], link=False),
+        "L_re_zero:",
+        "e8031f2a",                                             # mov w8, wzr
+        "L_re_pop:",
+        "fd7bc1a8",                                             # ldp x29, x30, [sp], #0x10
+        "L_re_ret:",
+        "c0035fd6",                                             # ret
+    ]
+
+    # --- H_proceed_beyond_branch (jumped to from 0x00C4AE1C in ProceedButton::update) ---
+    # Routes directly to goToTreasureRoom (0x00C4AF64) if w8 != 0 and screen != COMBAT_REWARD (unsticks post-Boss-3 saves).
+    items += [
+        "H_proceed_beyond_branch:",
+        lambda pc, L: encode_cbz(pc, L["L_pbb_vic"], 8, False, False),
+        "a90240b9",                                             # ldr w9, [x21] (AbstractDungeon::screen)
+        encode_cmp_w_imm(9, 10),                                # CurrentScreen.COMBAT_REWARD == 10
+        lambda pc, L: encode_b_cond(pc, L["L_pbb_norm"], 0x0),  # b.eq -> 0x00C4AE28
+        lambda pc, _: encode_b(pc, SW_PROCEED_GO_TREASURE_OFF, link=False),
+        "L_pbb_norm:",
+        lambda pc, _: encode_b(pc, SW_PROCEED_BEYOND_BR_OFF + 12, link=False),  # 0x00C4AE28
+        "L_pbb_vic:",
+        lambda pc, _: encode_b(pc, SW_PROCEED_BEYOND_BR_OFF + 4, link=False),   # 0x00C4AE20
+    ]
+
     # --- H_get_dungeon_exordium (jumped to from 0x0086527C, entry: x0=0, x1=player, x2=emptyList) ---
     items += [
         "H_get_dungeon_exordium:",
@@ -1734,6 +1777,9 @@ def patch_main_nso(
     hook_insn(SW_CHAR_RENDER_EPI_OFF, SW_CHAR_RENDER_EPI_ORIG, encode_b(SW_CHAR_RENDER_EPI_OFF, climb_labels["H_char_render_tail"], link=False))
     hook_insn(SW_CHAR_CONFIRM_OFF, SW_CHAR_CONFIRM_ORIG, encode_b(SW_CHAR_CONFIRM_OFF, climb_labels["H_char_confirm"], link=True))
     hook_insn(SW_PROCEED_ENDLESS_OFF, SW_PROCEED_ENDLESS_ORIG, encode_b(SW_PROCEED_ENDLESS_OFF, climb_labels["H_is_endless_or_climb"], link=True))
+    hook_insn(SW_PROCEED_BEYOND_BR_OFF, SW_PROCEED_BEYOND_BR_ORIG, encode_b(SW_PROCEED_BEYOND_BR_OFF, climb_labels["H_proceed_beyond_branch"], link=False))
+    hook_insn(SW_ROOM_ENDLESS_SFX_OFF, SW_ROOM_ENDLESS_ORIG, encode_b(SW_ROOM_ENDLESS_SFX_OFF, climb_labels["H_room_endless_x26"], link=True))
+    hook_insn(SW_ROOM_ENDLESS_REWARD_OFF, SW_ROOM_ENDLESS_ORIG, encode_b(SW_ROOM_ENDLESS_REWARD_OFF, climb_labels["H_room_endless_x26"], link=True))
     hook_insn(SW_BOSS_ENDLESS_OFF, SW_BOSS_ENDLESS_ORIG, encode_b(SW_BOSS_ENDLESS_OFF, climb_labels["H_is_endless_or_climb"], link=True))
     hook_insn(SW_GET_DUNGEON_EXO_OFF, SW_GET_DUNGEON_EXO_ORIG, encode_b(SW_GET_DUNGEON_EXO_OFF, climb_labels["H_get_dungeon_exordium"], link=False))
     hook_insn(SW_LOAD_SAVE_EPI_OFF, SW_LOAD_SAVE_EPI_ORIG, encode_b(SW_LOAD_SAVE_EPI_OFF, climb_labels["H_load_save_tail"], link=False))

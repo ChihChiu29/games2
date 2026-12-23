@@ -1,6 +1,6 @@
 # Slay the Spire (Nintendo Switch) Mod & SuperXCI Builder
 
-Version is tracked in `VERSION` (currently `1.15`).
+Version is tracked in `VERSION` (currently `1.16`).
 
 Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288) into a single standalone trimmed **SuperXCI**.
 
@@ -35,9 +35,10 @@ Merges Base (`010026300BA4A000` v0) + Patched Update (`010026300BA4A800` v524288
 - **1.13:** Fixed Diverse & Colorless Cards checkboxes being wiped out on run start: moved `AbstractPlayer::customMods` + `ModHelper::set_Mods` + `ModHelper::clearNulls` setup from `CharacterSelectScreen::updateButtons` into `CardCrawlGame::getDungeon` (`H_get_dungeon_exordium`, `floorNum <= 0`) so it executes *after* `CardCrawlGame::update()`'s `ModHelper::setModsFalse()` and `AbstractPlayer::<init>`'s `customMods = null` and right *before* `Exordium::$Ctor` builds the card pools; also grants 1 orb slot (`masterMaxOrbs = 1`) to non-Defect characters when Diverse is checked.
 - **1.14:** Golden Master audit fix: registered all 5 cached `java.lang.String` `.bss` slots (`0x0559EE30..0x0559EE50`) with BDWGC via `GC_add_roots` (`0x02B5C690`) inside `H_alloc_str` so garbage collection can never reclaim cached UI/mod-ID strings mid-session.
 - **1.15:** Second independent red-team audit fix: added `ModHelper::clearNulls()` (`0x00968BE0`) in `H_load_save_tail` when continuing an Ascension Climb save so the `null` entry appended by `ModHelper::setMods` for `"AscensionClimb"` is stripped cleanly (preventing TopPanel daily-mod icon/hitbox offset and potential `NullPointerException`).
+- **1.16:** Fixed Act 3 Boss Continue/Proceed button doing nothing during Ascension Climb (A0–A19): hooked `AbstractRoom::update` (`0x00AEA9E4` & `0x00AEAEDC` → `H_room_endless_x26`, scoped strictly to `TheBeyond`) so beating Act 3 Boss drops boss rewards and opens `COMBAT_REWARD`, and hooked `ProceedButton::update` (`0x00C4AE1C` → `H_proceed_beyond_branch`) to route directly to `goToTreasureRoom()` (`0x00C4AF64`) even when `screen != COMBAT_REWARD` (unsticking existing post-Boss-3 saves too).
 
 ## Output
-- `release/EdenStS1.15.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.15.xci`)
+- `release/EdenStS1.16.zip` (portable Eden bundle containing `EdenStS/game/SlayTheSpire_Switch_v524288_mod1.16.xci`)
 
 ## Rebuild with Custom Values
 ```bash

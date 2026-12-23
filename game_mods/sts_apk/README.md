@@ -1,6 +1,6 @@
 # Slay the Spire (Android APK v2.6.1) Mod
 
-Version is tracked in `VERSION` (currently `1.13`).
+Version is tracked in `VERSION` (currently `1.14`).
 
 ## Changelog
 - **1.1:** 3x Gold (`AbstractPlayer::gainGold` @ `0x27248D0`).
@@ -30,9 +30,10 @@ Version is tracked in `VERSION` (currently `1.13`).
   - Beating Act 3 loops to Act 1 keeping deck & relics with **no Endless Blights** and increments **Ascension +1** (`A0 → A20`), ending in Victory at A20 (with full Save & Continue support).
 - **1.12:** Independent ARM64 audit fixes in Ascension Climb cave: fixed `stp/ldp x9, x10` (`H_endless_or_climb_w8`), `str/ldr d11, [sp, #0x10]` & `ldr w8, [x23]; scvtf s9, w8` (`H_play_panels_finish`), and `str/ldr x2, [sp, #0x20]` (`H_get_dungeon_exordium`).
 - **1.13:** Added Diverse orb slot grant (`player->masterMaxOrbs = 1` when Diverse is checked and `masterMaxOrbs == 0`) in `H_get_dungeon_exordium` so non-Defect characters can channel Defect orbs during Ascension Climb, matching PC v1.17 and Switch v1.13.
+- **1.14:** Fixed Act 3 Boss Continue/Proceed button doing nothing during Ascension Climb (A0–A19): hooked `AbstractRoom::update` (`0x02A0499C` & `0x02A04E38` → `H_room_endless_x26`, scoped strictly to `TheBeyond`) so beating Act 3 Boss drops boss rewards and opens `COMBAT_REWARD`, and hooked `ProceedButton::update` (`0x02B790AC` → `H_proceed_beyond_branch`) to route directly to `goToTreasureRoom()` (`0x02B791E4`) even when `screen != COMBAT_REWARD` (unsticking existing post-Boss-3 saves too!).
 
 ## Built APK
-- `release/SlayTheSpire_v2.6.1_mod1.13.apk` (5x Gold, 5 starting potion slots with shifted `floorX` for 7-potion Potion Belt layout, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled, all 4 characters & Play modes unlocked, and Ascension Climb A0→A20 mode; 4KB/16KB-aligned & APK v1/v2/v3 signed)
+- `release/SlayTheSpire_v2.6.1_mod1.14.apk` (5x Gold, 5 starting potion slots with shifted `floorX` for 7-potion Potion Belt layout, 6 cards/turn, unlimited flat-price shop card removal, 3x Rest/Smith at campfires with early Proceed & softlock protection, all FTUE tutorials disabled, all 4 characters & Play modes unlocked, and Ascension Climb A0→A20 mode; 4KB/16KB-aligned & APK v1/v2/v3 signed)
 
 ## Rebuild with Custom Values
 ```bash
@@ -40,4 +41,4 @@ Version is tracked in `VERSION` (currently `1.13`).
 ```
 
 ## Installing on Android
-Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.12.apk`.
+Uninstall any existing StS app signed with a different key first (back up your save if needed), then install `release/SlayTheSpire_v2.6.1_mod1.14.apk`.

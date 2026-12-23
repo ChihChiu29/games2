@@ -50,6 +50,7 @@ MENU_PANEL_BTN_CLASS = "com/megacrit/cardcrawl/screens/mainMenu/MainMenuPanelBut
 CHAR_SELECT_CLASS = "com/megacrit/cardcrawl/screens/charSelect/CharacterSelectScreen.class"
 PROCEED_BTN_CLASS = "com/megacrit/cardcrawl/ui/buttons/ProceedButton.class"
 TREASURE_BOSS_CLASS = "com/megacrit/cardcrawl/rooms/TreasureRoomBoss.class"
+ABSTRACT_ROOM_CLASS = "com/megacrit/cardcrawl/rooms/AbstractRoom.class"
 UNLOCK_TRACKER_CLASS = "com/megacrit/cardcrawl/unlock/UnlockTracker.class"
 HELPER_CLASS = "sts/GoldMod.class"
 HELPER_BYTES = base64.b64decode("__GOLDMOD_B64__")
@@ -1191,20 +1192,20 @@ def patch_char_select_screen_class(cls_bytes):
     return struct.pack(">IHHH", magic, minor, major, next_idx) + bytes(new_cp_bytes) + bytes(body)
 
 
-def _patch_endless_check_in_method(cls_bytes, target_method, target_desc):
-    """Replace 3-byte `getstatic Settings.isEndless` with 3-byte `invokestatic GoldMod.isEndlessOrClimbLoop()Z`."""
+def _patch_endless_check_in_method(cls_bytes, target_method, target_desc, helper_name="isEndlessOrClimbLoop"):
+    """Replace 3-byte `getstatic Settings.isEndless` with 3-byte `invokestatic GoldMod.<helper_name>()Z`."""
     magic, minor, major, cp_count = struct.unpack_from(">IHHH", cls_bytes, 0)
     assert magic == 0xCAFEBABE
     cp, off = parse_cp(cls_bytes, 10, cp_count)
     for e in cp:
-        if e and e[0] == 1 and e[2] == "isEndlessOrClimbLoop":
+        if e and e[0] == 1 and e[2] == helper_name:
             return None
 
     f_endless = _find_cp_ref(cp, 9, "com/megacrit/cardcrawl/core/Settings", "isEndless", "Z")
     assert f_endless is not None, f"Could not find Settings.isEndless Fieldref for {target_method}"
 
     new_cp_bytes = bytearray(cls_bytes[10:off])
-    m_loop, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", "isEndlessOrClimbLoop", "()Z")
+    m_loop, next_idx = _append_methodref(new_cp_bytes, cp_count, "sts/GoldMod", helper_name, "()Z")
 
     body = bytearray()
     hdr_fields, off = _skip_header_and_fields(cls_bytes, off)
@@ -1251,6 +1252,10 @@ def patch_proceed_button_class(cls_bytes):
 
 def patch_treasure_room_boss_class(cls_bytes):
     return _patch_endless_check_in_method(cls_bytes, "getNextDungeonName", "()Ljava/lang/String;")
+
+
+def patch_abstract_room_class(cls_bytes):
+    return _patch_endless_check_in_method(cls_bytes, "update", "()V", "isEndlessOrClimbBeyond")
 
 
 def patch_unlock_tracker_class(cls_bytes):
@@ -1329,6 +1334,7 @@ def main():
             (CHAR_SELECT_CLASS, patch_char_select_screen_class),
             (PROCEED_BTN_CLASS, patch_proceed_button_class),
             (TREASURE_BOSS_CLASS, patch_treasure_room_boss_class),
+            (ABSTRACT_ROOM_CLASS, patch_abstract_room_class),
             (UNLOCK_TRACKER_CLASS, patch_unlock_tracker_class),
         ]
         for cname, fn in specific:

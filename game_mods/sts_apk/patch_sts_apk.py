@@ -139,6 +139,13 @@ CHAR_CONFIRM_VA = 0x02A3CC8C             # CharacterSelectScreen::updateButtons 
 CHAR_CONFIRM_ORIG = bytes.fromhex("680e40f9")  # ldr x8, [x19, #0x18]
 PROCEED_ENDLESS_VA = 0x02B790A8          # ProceedButton::update Settings::isEndless load
 PROCEED_ENDLESS_ORIG = bytes.fromhex("08014039")  # ldrb w8, [x8]
+PROCEED_BEYOND_BR_VA = 0x02B790AC        # ProceedButton::update cbnz w8, #0x2b790b8
+PROCEED_BEYOND_BR_ORIG = bytes.fromhex("68000035")  # cbnz w8, #0x2b790b8
+PROCEED_GO_TREASURE_VA = 0x02B791E4      # ProceedButton::update mov x0, x19; bl goToTreasureRoom; b end
+ROOM_ENDLESS_SFX_VA = 0x02A0499C         # AbstractRoom::update VICTORY sfx Settings::isEndless load
+ROOM_ENDLESS_REWARD_VA = 0x02A04E38      # AbstractRoom::update Act 3 boss COMBAT_REWARD Settings::isEndless load
+ROOM_ENDLESS_ORIG = bytes.fromhex("48034039")  # ldrb w8, [x26]
+AND_IS_THE_BEYOND_PLT = 0x03C5CF20       # instanceof TheBeyond@plt
 TREASURE_ENDLESS_VA = 0x02A134D0         # TreasureRoomBoss::getNextDungeonName Settings::isEndless load
 TREASURE_ENDLESS_ORIG = bytes.fromhex("08014039")  # ldrb w8, [x8]
 GET_DUNGEON_EXORDIUM_VA = 0x0276552C     # CardCrawlGame::getDungeon Exordium tail-call
@@ -560,6 +567,44 @@ def build_climb_cave() -> tuple[dict[str, int], bytes, int, bytes]:
         "fd7bc4a8",  # ldp x29, x30, [sp], #0x40
         "L_eoc_ret:",
         "c0035fd6",  # ret
+    ]
+
+    # 3b) helper_room_endless_x26: replaces `ldrb w8, [x26]` in AbstractRoom::update (0x02A0499C & 0x02A04E38)
+    # Spoofs Settings::isEndless=1 for TheBeyond (NOT TheEnding) when Ascension Climb is active & asc < 20,
+    # so Act 3 boss drops rewards & opens COMBAT_REWARD just like Act 1/2 bosses.
+    items += [
+        "H_room_endless_x26:",
+        "48034039",  # ldrb w8, [x26]
+        lambda pc, L: encode_cbz(pc, L["L_re_ret"], 8, False, True),
+        "fd7bbfa9",  # stp x29, x30, [sp, #-0x10]!
+        "600340f9",  # ldr x0, [x27] (CardCrawlGame::dungeon)
+        lambda pc, _: encode_b(pc, AND_IS_THE_BEYOND_PLT, link=True),
+        lambda pc, L: encode_cbz(pc, L["L_re_zero"], 0, True, False),
+        "e8031aaa",  # mov x8, x26
+        lambda pc, L: encode_b(pc, L["H_endless_or_climb_w8"], link=True),
+        lambda pc, L: encode_b(pc, L["L_re_pop"], link=False),
+        "L_re_zero:",
+        "e8031f2a",  # mov w8, wzr
+        "L_re_pop:",
+        "fd7bc1a8",  # ldp x29, x30, [sp], #0x10
+        "L_re_ret:",
+        "c0035fd6",  # ret
+    ]
+
+    # 3c) helper_proceed_beyond_branch: replaces `cbnz w8, #0x2b790b8` at 0x02B790AC in ProceedButton::update
+    # When endless/climb loop is active (w8 != 0) and screen != COMBAT_REWARD (e.g. existing post-Boss-3 save),
+    # jump directly to goToTreasureRoom() (0x02B791E4) so tapping Continue always enters the Boss Relic chest.
+    items += [
+        "H_proceed_beyond_branch:",
+        lambda pc, L: encode_cbz(pc, L["L_pbb_vic"], 8, False, False),
+        "a90240b9",  # ldr w9, [x21] (AbstractDungeon::screen)
+        encode_cmp_w_imm(9, 10),  # CurrentScreen.COMBAT_REWARD == 10
+        lambda pc, L: encode_b_cond(pc, L["L_pbb_norm"], 0x0),  # b.eq -> 0x02B790B8
+        lambda pc, _: encode_b(pc, PROCEED_GO_TREASURE_VA, link=False),
+        "L_pbb_norm:",
+        lambda pc, _: encode_b(pc, PROCEED_BEYOND_BR_VA + 12, link=False),  # 0x02B790B8
+        "L_pbb_vic:",
+        lambda pc, _: encode_b(pc, PROCEED_BEYOND_BR_VA + 4, link=False),   # 0x02B790B0
     ]
 
     # 4) helper_play_panels_finish: hooked at 0x02AA113C (exclusively in PLAY branch; x19=panels, x21=&PANEL_Y, x22=&scale, x23=&WIDTH)
@@ -1726,6 +1771,9 @@ def main():
     hook_insn(CHAR_RENDER_TAIL_VA, CHAR_RENDER_TAIL_ORIG, encode_b(CHAR_RENDER_TAIL_VA, climb_labels["H_char_render_tail"], link=False))
     hook_insn(CHAR_CONFIRM_VA, CHAR_CONFIRM_ORIG, encode_b(CHAR_CONFIRM_VA, climb_labels["H_char_confirm"], link=True))
     hook_insn(PROCEED_ENDLESS_VA, PROCEED_ENDLESS_ORIG, encode_b(PROCEED_ENDLESS_VA, climb_labels["H_endless_or_climb_w8"], link=True))
+    hook_insn(PROCEED_BEYOND_BR_VA, PROCEED_BEYOND_BR_ORIG, encode_b(PROCEED_BEYOND_BR_VA, climb_labels["H_proceed_beyond_branch"], link=False))
+    hook_insn(ROOM_ENDLESS_SFX_VA, ROOM_ENDLESS_ORIG, encode_b(ROOM_ENDLESS_SFX_VA, climb_labels["H_room_endless_x26"], link=True))
+    hook_insn(ROOM_ENDLESS_REWARD_VA, ROOM_ENDLESS_ORIG, encode_b(ROOM_ENDLESS_REWARD_VA, climb_labels["H_room_endless_x26"], link=True))
     hook_insn(TREASURE_ENDLESS_VA, TREASURE_ENDLESS_ORIG, encode_b(TREASURE_ENDLESS_VA, climb_labels["H_endless_or_climb_w8"], link=True))
     hook_insn(GET_DUNGEON_EXORDIUM_VA, GET_DUNGEON_EXORDIUM_ORIG, encode_b(GET_DUNGEON_EXORDIUM_VA, climb_labels["H_get_dungeon_exordium"], link=False))
     hook_insn(LOAD_SAVE_TAIL_VA, LOAD_SAVE_TAIL_ORIG, encode_b(LOAD_SAVE_TAIL_VA, climb_labels["H_load_save_tail"], link=False))

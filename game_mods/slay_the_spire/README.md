@@ -1,9 +1,9 @@
 # Slay the Spire (PC / `desktop-1.0.jar`) Configurable Mod
 
 Two separate version sequences:
-- **Standalone Portable Zips (`VERSION`, currently `1.21`):** direct patch of `desktop-1.0.jar` packed into two series (no loose `.jar` in `release/`):
-  - **`release/StSv234p1.21.zip`** — Windows/Linux x86_64 only (`jre/` + `start.bat`).
-  - **`release/StSv234D1.21.zip`** — **Dual Windows + Native Apple Silicon ARM64 macOS** (ZERO Rosetta 2: single `desktop-1.21.jar` for both OSes, Windows `jre/` + `start.bat`, and macOS `jre-mac/` Azul Zulu 8 `aarch64` + double-clickable `start.command` + `start.sh`).
+- **Standalone Portable Zips (`VERSION`, currently `1.22`):** direct patch of `desktop-1.0.jar` packed into two series (no loose `.jar` in `release/`):
+  - **`release/StSv234p1.22.zip`** — Windows/Linux x86_64 only (`jre/` + `start.bat`).
+  - **`release/StSv234D1.22.zip`** — **Dual Windows + Native Apple Silicon ARM64 macOS** (ZERO Rosetta 2: single `desktop-1.22.jar` for both OSes, Windows `jre/` + `start.bat`, and macOS `jre-mac/` Azul Zulu 8 `aarch64` + double-clickable `start.command` + `start.sh`).
 - **ModTheSpire Mod (`mts_cheat_mod/VERSION`, currently `1.8`):** `@SpirePatch` mod packed into MTS zips (`release/StSv234p1.8_MTS.zip`, `release/StS_MTS_mods_only_v1.8.zip`, `release/StS_Android_Amethyst_v1.8.zip`).
 
 ## Standalone JAR Changelog (`VERSION`)
@@ -45,6 +45,7 @@ Two separate version sequences:
 - **1.19:** Fixed macOS ARM64 `UnsatisfiedLinkError: SteamUtilsNative.createCallback` at `CardCrawlGame.create()` line 290 in `StSv234D`: added an offline-safe `SteamUtils` wrapper (`src/mac_compat/com/codedisaster/steamworks/SteamUtils.java`) that guards all `SteamUtilsNative` calls (constructor, `dispose`, `isSteamRunningOnSteamDeck`, `showFloatingGamepadTextInput`, etc.) behind `SteamAPI.isSteamRunning()`, leaving Windows Steam behavior untouched while allowing macOS ARM64 to reach the main menu cleanly without `libsteamworks4j.dylib`.
 - **1.20:** Fixed macOS Retina (2x HiDPI) camera offset on startup (`GoldMod.onResize`): vanilla `CardCrawlGame.create()` initializes `camera.position` to `(Gdx.graphics.getWidth()/2, Gdx.graphics.getHeight()/2)` (`2x` on Retina) instead of `(Settings.WIDTH/2, Settings.HEIGHT/2)`. `GoldMod.onResize` now always centers `camera.position` at `(Settings.WIDTH/2, Settings.HEIGHT/2)` and calls `vp.update(width, height, true)`.
 - **1.21:** Moved Ascension Climb header and Diverse / Colorless Cards checkboxes on Character Select to the open **middle-right** (`x = W - 320 * scale`, `y = 700 / 610 / 520 * scale`, matching Switch v1.15) and fixed the checkbox texture to full `64x64` (`1.25x` scale) so labels never overlap bottom UI or get cropped.
+- **1.22:** Fixed Act 3 Boss Continue/Proceed button doing nothing during Ascension Climb (A0–A19): patched `AbstractRoom.update()` (`GoldMod.isEndlessOrClimbBeyond()`, scoped strictly to `TheBeyond`) so beating Act 3 Boss drops boss rewards and opens `COMBAT_REWARD`, allowing Proceed to enter the Boss Relic Chest and loop to Act 1 at `A+1`.
 
 ## ModTheSpire Mod Changelog (`mts_cheat_mod/VERSION`)
 - **1.4:** Added standalone ModTheSpire cheat mod (`mts_cheat_mod/` → `StSCheatMod.jar`) implementing all `sts_cheat.ini` + resizable window features via `@SpirePatch` so they work cleanly alongside character/expansion mods on clean `desktop-1.0.jar`.

@@ -213,6 +213,29 @@ public final class Patches {
         }
     }
 
+    @SpirePatch(clz = com.megacrit.cardcrawl.rooms.AbstractRoom.class, method = "update")
+    public static class AbstractRoomEndlessPatch {
+        private static boolean pushedEndless = false;
+
+        @SpirePrefixPatch
+        public static void prefix(com.megacrit.cardcrawl.rooms.AbstractRoom __instance) {
+            pushedEndless = false;
+            if (AscensionClimbQoL.shouldLoopClimb()
+                    && (CardCrawlGame.dungeon instanceof com.megacrit.cardcrawl.dungeons.TheBeyond)) {
+                Settings.isEndless = true;
+                pushedEndless = true;
+            }
+        }
+
+        @SpirePostfixPatch
+        public static void postfix(com.megacrit.cardcrawl.rooms.AbstractRoom __instance) {
+            if (pushedEndless) {
+                Settings.isEndless = false;
+                pushedEndless = false;
+            }
+        }
+    }
+
     @SpirePatch(clz = ProceedButton.class, method = "update")
     public static class ProceedEndlessPatch {
         private static boolean pushedEndless = false;

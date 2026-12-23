@@ -44,7 +44,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class GoldMod {
-    public static final String MOD_VERSION = "1.21";
+    public static final String MOD_VERSION = "1.22";
     private static volatile double multiplier = 5.0;
     private static volatile int startingPotionSlots = 5;
     private static volatile int cardsPerTurn = 6;
@@ -565,6 +565,13 @@ public final class GoldMod {
     public static boolean isEndlessOrClimbLoop() {
         if (Settings.isEndless) return true;
         return isAscensionClimbActive() && AbstractDungeon.ascensionLevel < 20;
+    }
+
+    public static boolean isEndlessOrClimbBeyond() {
+        if (Settings.isEndless) return true;
+        return isAscensionClimbActive()
+            && AbstractDungeon.ascensionLevel < 20
+            && (CardCrawlGame.dungeon instanceof com.megacrit.cardcrawl.dungeons.TheBeyond);
     }
 
     public static void onMenuPanelsInit(MenuPanelScreen screen) {

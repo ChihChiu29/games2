@@ -47,7 +47,7 @@ import java.util.Set;
  */
 @SpireInitializer
 public final class AscensionClimbQoL {
-    public static final String MOD_VERSION = "1.2.0";
+    public static final String MOD_VERSION = "1.3.0";
     public static final String CLIMB_MOD_ID = "AscensionClimb";
     public static final String CLIMB_TITLE = "Ascension Climb";
     public static final String CLIMB_DESC = "Ascension 0 to 20, nonstop.";

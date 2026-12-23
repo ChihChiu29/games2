@@ -11,6 +11,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
+import { ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -497,7 +498,6 @@ export function CombatScreen({
     }
   };
 
-  const recentLogs = combat.log.slice(-2).join('  ·  ');
   const isSelfDragActive = Boolean(drag?.moved && drag.targetType !== 'single_enemy');
   const isSelfDragReady = isSelfDragActive && (drag?.curY ?? 9999) < window.innerHeight * 0.72;
   const draggedCardInst = isSelfDragActive
@@ -544,35 +544,17 @@ export function CombatScreen({
   }
 
   const playerHpPct = Math.max(0, (state.hp / state.maxHp) * 100);
+  const incomingDangerHp = Math.min(state.hp, unblockedIncoming);
+  const safeHpPct = Math.max(0, ((state.hp - incomingDangerHp) / state.maxHp) * 100);
+  const dangerSlicePct = Math.max(0, (incomingDangerHp / state.maxHp) * 100);
 
   return (
     <div
       className={`combat-layout art-backdrop ${isSelfDragReady ? 'arena-drop-ready' : ''}`}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.48) 0%, rgba(12,10,12,0.22) 45%, rgba(12,10,12,0.88) 100%), url(${arenaBg})`,
+        backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.44) 0%, rgba(12,10,12,0.18) 45%, rgba(12,10,12,0.86) 100%), url(${arenaBg})`,
       }}
     >
-      {/* Subtle floating combat status strip (NO boxy bar!) */}
-      <div className="combat-float-header">
-        <span className="turn-whisper">
-          Turn <strong>{combat.turn}</strong>
-          {combat.extraDrawTriggered && (
-            <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ +1 Draw</span>
-          )}
-        </span>
-        {totalIncoming > 0 && (
-          <span
-            className={`incoming-whisper ${unblockedIncoming === 0 ? 'blocked-all' : ''}`}
-            data-testid="incoming-damage-pill"
-          >
-            {unblockedIncoming === 0
-              ? `🛡 ${totalIncoming} Blocked`
-              : `⚔ ${totalIncoming} → -${unblockedIncoming} HP`}
-          </span>
-        )}
-        <span className="combat-log-whisper">{recentLogs}</span>
-      </div>
-
       {/* Turn Start Banner */}
       {turnBanner !== null && (
         <div className="turn-banner" aria-hidden="true">
@@ -613,20 +595,37 @@ export function CombatScreen({
             />
           </div>
 
-          {/* Sleek Borderless StS Floor Bar (no rectangular card box!) */}
+          {/* StS Graphical Floor HP Bar (Stamped Shield + Pulsing Incoming-Damage Danger Slice!) */}
           <div className="unit-plate">
             <div className="unit-name-row">
               <strong className="unit-name">{cls?.name}</strong>
-              {combat.block > 0 && (
-                <span className="block-badge">🛡 {combat.block}</span>
+              {unblockedIncoming >= state.hp && totalIncoming > 0 && (
+                <span className="lethal-badge" data-testid="hero-lethal-warn">
+                  ☠ -{unblockedIncoming}
+                </span>
               )}
             </div>
-            <div className="hp-bar-track">
-              <div className="hp-bar-trail" style={{ width: `${playerHpPct}%` }} />
-              <div className="hp-bar-fill" style={{ width: `${playerHpPct}%` }} />
-              <span className="hp-bar-text">
-                {state.hp} / {state.maxHp}
-              </span>
+            <div className={`hp-bar-wrap ${combat.block > 0 ? 'armored' : ''}`}>
+              {combat.block > 0 && (
+                <span className="hp-shield-stamp" data-testid="hero-block-stamp">
+                  <ShieldIcon size={22} style={{ color: '#6ec4ff' }} />
+                  <span className="hp-shield-num">{combat.block}</span>
+                </span>
+              )}
+              <div className={`hp-bar-track ${combat.block > 0 ? 'hp-bar-armored' : ''}`}>
+                <div className="hp-bar-trail" style={{ width: `${playerHpPct}%` }} />
+                <div className="hp-bar-fill" style={{ width: `${playerHpPct}%` }} />
+                {dangerSlicePct > 0 && (
+                  <div
+                    className="hp-bar-danger-slice"
+                    style={{ left: `${safeHpPct}%`, width: `${dangerSlicePct}%` }}
+                    data-testid="hp-danger-slice"
+                  />
+                )}
+                <span className="hp-bar-text">
+                  {state.hp} / {state.maxHp}
+                </span>
+              </div>
             </div>
             <div className="status-row">
               {combat.stance !== 'none' && (
@@ -738,8 +737,8 @@ export function CombatScreen({
                     }}
                   >
                     {dmgPreview ? (
-                      <span>
-                        ⚔{' '}
+                      <span className="intent-pair">
+                        <SwordIcon size={18} style={{ color: dmgReduced ? '#7ef0b8' : '#ff7b72' }} />
                         <strong
                           style={{
                             color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
@@ -753,8 +752,8 @@ export function CombatScreen({
                             style={{
                               textDecoration: 'line-through',
                               opacity: 0.65,
-                              marginLeft: 4,
-                              fontSize: 10,
+                              marginLeft: 2,
+                              fontSize: 11,
                             }}
                           >
                             {dmgPreview.base}
@@ -762,9 +761,16 @@ export function CombatScreen({
                         )}
                       </span>
                     ) : null}
-                    {intent.block ? <span>🛡 {intent.block}</span> : null}
+                    {intent.block ? (
+                      <span className="intent-pair">
+                        <ShieldIcon size={17} style={{ color: '#7cc8ff' }} />
+                        <strong>{intent.block}</strong>
+                      </span>
+                    ) : null}
                     {intentStatusIcon ? <span>{intentStatusIcon}</span> : null}
-                    {!dmgPreview && !intent.block && !intentStatusIcon ? <span>✨</span> : null}
+                    {!dmgPreview && !intent.block && !intentStatusIcon ? (
+                      <SparkIcon size={17} style={{ color: '#f2c14e' }} />
+                    ) : null}
                   </button>
                   {showLethal && (
                     <span className="lethal-badge" data-testid={`lethal-${enemy.defId}`}>
@@ -796,15 +802,23 @@ export function CombatScreen({
                   />
                 </div>
 
-                {/* Sleek Borderless StS Enemy HP Bar (no rectangular box!) */}
+                {/* StS Graphical Enemy Floor HP Bar */}
                 <div className="unit-plate">
                   <strong className="unit-name">{enemy.name}</strong>
-                  <div className="hp-bar-track">
-                    <div className="hp-bar-trail" style={{ width: `${enemyHpPct}%` }} />
-                    <div className="hp-bar-fill" style={{ width: `${enemyHpPct}%` }} />
-                    <span className="hp-bar-text">
-                      {enemy.hp}/{enemy.maxHp} {enemy.block > 0 ? `(🛡${enemy.block})` : ''}
-                    </span>
+                  <div className={`hp-bar-wrap ${enemy.block > 0 ? 'armored' : ''}`}>
+                    {enemy.block > 0 && (
+                      <span className="hp-shield-stamp">
+                        <ShieldIcon size={20} style={{ color: '#6ec4ff' }} />
+                        <span className="hp-shield-num">{enemy.block}</span>
+                      </span>
+                    )}
+                    <div className={`hp-bar-track ${enemy.block > 0 ? 'hp-bar-armored' : ''}`}>
+                      <div className="hp-bar-trail" style={{ width: `${enemyHpPct}%` }} />
+                      <div className="hp-bar-fill" style={{ width: `${enemyHpPct}%` }} />
+                      <span className="hp-bar-text">
+                        {enemy.hp}/{enemy.maxHp}
+                      </span>
+                    </div>
                   </div>
                   <div className="status-row">
                     {Object.entries(enemy.statuses).map(([k, v]) => {

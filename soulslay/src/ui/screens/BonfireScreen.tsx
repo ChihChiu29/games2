@@ -26,6 +26,7 @@ import type { ContentRegistry } from '../../engine/registry';
 import type { AttributeKey, CardInstance, GameState } from '../../engine/types';
 import { BONFIRE_BG } from '../artMap';
 import { CardView } from '../components/CardView';
+import { AnvilIcon, CompassIcon, FlameIcon, RingIcon, SparkIcon } from '../components/GameIcons';
 
 interface BonfireScreenProps {
   state: GameState;
@@ -40,7 +41,7 @@ interface BonfireScreenProps {
   onLeave: () => void;
 }
 
-type BonfireTab = 'rest' | 'level' | 'relics' | 'forge';
+type BonfireMode = 'hub' | 'level' | 'relics' | 'forge' | 'warp';
 
 function getAttrDeltaPreview(
   state: GameState,
@@ -52,23 +53,23 @@ function getAttrDeltaPreview(
   const baseHp = registry.classes[state.classId]?.baseHp ?? 60;
   switch (key) {
     case 'vitality':
-      return `Max HP: ${computeMaxHp(baseHp, cur)} → ${computeMaxHp(baseHp, next)}`;
+      return `HP ${computeMaxHp(baseHp, cur)} → ${computeMaxHp(baseHp, next)}`;
     case 'endurance':
-      return `Start 🛡: ${computeStartingBlock(cur)} → ${computeStartingBlock(next)} · Card 🛡: +${computeCardBlockBonus(cur)} → +${computeCardBlockBonus(next)}`;
+      return `Start 🛡 ${computeStartingBlock(cur)} → ${computeStartingBlock(next)} · Card +${computeCardBlockBonus(cur)} → +${computeCardBlockBonus(next)}`;
     case 'might':
-      return `Innate Str: +${computeInnateStrength(cur)} → +${computeInnateStrength(next)}`;
+      return `Innate Str +${computeInnateStrength(cur)} → +${computeInnateStrength(next)}`;
     case 'arcana':
-      return `Arcana Bonus: +${computeArcanaBonus(cur)} → +${computeArcanaBonus(next)}`;
+      return `Arcana +${computeArcanaBonus(cur)} → +${computeArcanaBonus(next)}`;
     case 'insight':
-      return `Extra Draw: ${Math.round(computeExtraDrawChance(cur) * 100)}% → ${Math.round(computeExtraDrawChance(next) * 100)}%`;
+      return `Extra Draw ${Math.round(computeExtraDrawChance(cur) * 100)}% → ${Math.round(computeExtraDrawChance(next) * 100)}%`;
     case 'focus': {
       const nextMilestone = cur.focus < 10 ? 10 : cur.focus < 22 ? 22 : null;
-      return `Energy: ${computeBaseEnergy(cur)} → ${computeBaseEnergy(next)}${nextMilestone ? ` (+1 at ${nextMilestone})` : ''}`;
+      return `Energy ${computeBaseEnergy(cur)} → ${computeBaseEnergy(next)}${nextMilestone ? ` (+1 @${nextMilestone})` : ''}`;
     }
     case 'ward':
-      return `Status Ward: -${Math.round(computeStatusDamageReduction(cur) * 100)}% → -${Math.round(computeStatusDamageReduction(next) * 100)}%`;
+      return `Ward -${Math.round(computeStatusDamageReduction(cur) * 100)}% → -${Math.round(computeStatusDamageReduction(next) * 100)}%`;
     case 'luck':
-      return `Card Drop: ${Math.round(computeMinionCardDropChance(cur) * 100)}% → ${Math.round(computeMinionCardDropChance(next) * 100)}%`;
+      return `Drops ${Math.round(computeMinionCardDropChance(cur) * 100)}% → ${Math.round(computeMinionCardDropChance(next) * 100)}%`;
   }
 }
 
@@ -84,7 +85,7 @@ export function BonfireScreen({
   onFastTravel,
   onLeave,
 }: BonfireScreenProps) {
-  const [tab, setTab] = useState<BonfireTab>('rest');
+  const [mode, setMode] = useState<BonfireMode>('hub');
   const [forgeMode, setForgeMode] = useState<'upgrade' | 'purify'>('upgrade');
   const [forgeConfirm, setForgeConfirm] = useState<{
     mode: 'upgrade' | 'purify';
@@ -93,7 +94,9 @@ export function BonfireScreen({
   const [restFlash, setRestFlash] = useState(false);
 
   const node = state.map.nodes[state.currentNodeId];
-  const litBonfires = Object.values(state.map.nodes).filter((n) => n.type === 'bonfire' && n.lit);
+  const otherLitBonfires = Object.values(state.map.nodes).filter(
+    (n) => n.type === 'bonfire' && n.lit && n.id !== state.currentNodeId,
+  );
   const equippedCount = getEquippedRelics(state).length;
   const purifyCost = getPurifyCost(state.purifiesUsed);
 
@@ -108,89 +111,138 @@ export function BonfireScreen({
       className={`bonfire-layout art-backdrop ${restFlash ? 'bonfire-rest-flash' : ''}`}
       style={{
         backgroundImage:
-          tab === 'rest'
-            ? `linear-gradient(180deg, rgba(12,9,10,0.52) 0%, rgba(12,9,10,0.18) 46%, rgba(12,9,10,0.82) 100%), url(${BONFIRE_BG})`
-            : `linear-gradient(180deg, rgba(12,9,10,0.68) 0%, rgba(12,9,10,0.84) 100%), url(${BONFIRE_BG})`,
+          mode === 'hub'
+            ? `linear-gradient(180deg, rgba(12,9,10,0.42) 0%, rgba(12,9,10,0.12) 45%, rgba(12,9,10,0.78) 100%), url(${BONFIRE_BG})`
+            : `linear-gradient(180deg, rgba(12,9,10,0.72) 0%, rgba(12,9,10,0.88) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Floating Borderless Bonfire Header & Medallion Tabs */}
+      {/* Minimal Floating Header — NO web-app tab bar! */}
       <div className="bonfire-header">
-        <h2 className="bonfire-title">🔥 {node?.name ?? 'Bonfire'}</h2>
-        <div className="tab-bar">
-          <button
-            className={`tab-btn ${tab === 'rest' ? 'active' : ''}`}
-            onClick={() => setTab('rest')}
-            data-testid="tab-rest"
-          >
-            🔥 Rest & Warp
-          </button>
-          <button
-            className={`tab-btn ${tab === 'level' ? 'active' : ''}`}
-            onClick={() => setTab('level')}
-            data-testid="tab-level"
-          >
-            ✦ Level Up
-          </button>
-          <button
-            className={`tab-btn ${tab === 'relics' ? 'active' : ''}`}
-            onClick={() => setTab('relics')}
-            data-testid="tab-relics"
-          >
-            💍 Relics ({equippedCount}/{state.maxRelicEquip})
-          </button>
-          <button
-            className={`tab-btn ${tab === 'forge' ? 'active' : ''}`}
-            onClick={() => setTab('forge')}
-            data-testid="tab-forge"
-          >
-            ⚒ Forge
-          </button>
-          <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-bonfire">
-            🗺 Map
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {mode !== 'hub' && (
+            <button type="button" className="hud-icon-btn" onClick={() => setMode('hub')}>
+              ← Bonfire
+            </button>
+          )}
+          <h2 className="bonfire-title">
+            <FlameIcon size={20} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 6 }} />
+            {node?.name ?? 'Bonfire'}
+          </h2>
         </div>
+
+        <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-bonfire">
+          ← Map
+        </button>
       </div>
 
-      {/* REST TAB: Open diorama stage — let the Bonfire fire breathe! */}
-      {tab === 'rest' ? (
-        <div className="bonfire-rest-stage">
-          <div className="bonfire-rest-actions">
+      {/* HUB VIEW: StS-Style Rest Site Medallions floating cleanly over the Bonfire diorama */}
+      {mode === 'hub' ? (
+        <div className="bonfire-hub-stage">
+          <div className="bonfire-medallion-row">
             <button
-              className="btn btn-primary bonfire-rest-cta"
+              type="button"
+              className="bonfire-medallion medallion-ember"
               onClick={handleRestClick}
               data-testid="btn-rest"
             >
-              🔥 Rest at Bonfire ({state.hp}/{state.maxHp} → {state.maxHp})
+              <span className="bonfire-medallion-orb">
+                <FlameIcon size={28} style={{ color: '#ff9d3b' }} />
+              </span>
+              <strong className="bonfire-medallion-label">Rest</strong>
+              <span className="bonfire-medallion-sub">
+                ♥ {state.hp} → {state.maxHp}
+              </span>
             </button>
-            <div className="bonfire-rest-whisper">
-              Refills HP to full and respawns Minion sites for farming Souls, Cards & Relics.
-            </div>
-            {litBonfires.length > 0 && (
-              <div className="bonfire-warp-row">
-                <span className="bonfire-warp-label">Warp:</span>
-                {litBonfires.map((bf) => (
-                  <button
-                    key={bf.id}
-                    className="btn btn-sm"
-                    disabled={bf.id === state.currentNodeId}
-                    onClick={() => onFastTravel(bf.id)}
-                  >
-                    🔥 {bf.name} {bf.id === state.currentNodeId ? '(Here)' : ''}
-                  </button>
-                ))}
-              </div>
+
+            <button
+              type="button"
+              className="bonfire-medallion"
+              onClick={() => setMode('level')}
+              data-testid="tab-level"
+            >
+              <span className="bonfire-medallion-orb">
+                <SparkIcon size={26} style={{ color: '#4ecdc4' }} />
+              </span>
+              <strong className="bonfire-medallion-label">Level Up</strong>
+              <span className="bonfire-medallion-sub">✦ {state.souls}</span>
+            </button>
+
+            <button
+              type="button"
+              className="bonfire-medallion"
+              onClick={() => setMode('relics')}
+              data-testid="tab-relics"
+            >
+              <span className="bonfire-medallion-orb">
+                <RingIcon size={26} style={{ color: '#f2c14e' }} />
+              </span>
+              <strong className="bonfire-medallion-label">Relics</strong>
+              <span className="bonfire-medallion-sub">
+                {equippedCount}/{state.maxRelicEquip}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="bonfire-medallion"
+              onClick={() => setMode('forge')}
+              data-testid="tab-forge"
+            >
+              <span className="bonfire-medallion-orb">
+                <AnvilIcon size={26} style={{ color: '#e6c896' }} />
+              </span>
+              <strong className="bonfire-medallion-label">Forge</strong>
+              <span className="bonfire-medallion-sub">Reinforce · Purify</span>
+            </button>
+
+            {otherLitBonfires.length > 0 && (
+              <button
+                type="button"
+                className="bonfire-medallion"
+                onClick={() => setMode('warp')}
+                data-testid="tab-warp"
+              >
+                <span className="bonfire-medallion-orb">
+                  <CompassIcon size={26} style={{ color: '#e8a45c' }} />
+                </span>
+                <strong className="bonfire-medallion-label">Warp</strong>
+                <span className="bonfire-medallion-sub">{otherLitBonfires.length} Lit</span>
+              </button>
             )}
           </div>
         </div>
       ) : (
         <div className="bonfire-drawer">
-          {tab === 'level' && (
+          {mode === 'warp' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--gold)' }}>
+                Warp to Lit Bonfire
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {otherLitBonfires.map((bf) => (
+                  <button
+                    key={bf.id}
+                    className="btn btn-primary"
+                    onClick={() => {
+                      onFastTravel(bf.id);
+                      setMode('hub');
+                    }}
+                  >
+                    <FlameIcon size={14} style={{ color: '#ffe28a', verticalAlign: '-2px', marginRight: 5 }} />
+                    {bf.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {mode === 'level' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 12, color: '#d8cbb8', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                <span>⚡ Energy: <strong>{computeBaseEnergy(state.attributes)}</strong></span>
-                <span>⚔ Innate Str: <strong>+{computeInnateStrength(state.attributes)}</strong></span>
-                <span>🃏 Extra Draw: <strong>{Math.round(computeExtraDrawChance(state.attributes) * 100)}%</strong></span>
-                <span>🛡 Status Ward: <strong>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}%</strong></span>
+                <span>⚡ {computeBaseEnergy(state.attributes)}</span>
+                <span>⚔ +{computeInnateStrength(state.attributes)} Str</span>
+                <span>🃏 +{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
+                <span>🛡 -{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
               </div>
               <div className="attr-grid">
                 {ATTRIBUTE_ORDER.map((key) => {
@@ -222,12 +274,11 @@ export function BonfireScreen({
             </div>
           )}
 
-          {tab === 'relics' && (
+          {mode === 'relics' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 12, color: '#d8cbb8' }}>
-                Equipped: <strong>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel:{' '}
-                <strong>{state.relics.length}/{state.maxRelicStockpile}</strong> · Duplicate drops
-                auto-merge to raise Relic Level (Lv.1 → Lv.5).
+                Equipped <strong>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel{' '}
+                <strong>{state.relics.length}/{state.maxRelicStockpile}</strong>
               </div>
               <div className="relic-grid">
                 {state.relics.map((inst) => {
@@ -291,20 +342,20 @@ export function BonfireScreen({
             </div>
           )}
 
-          {tab === 'forge' && (
+          {mode === 'forge' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <button
                   className={`tab-btn ${forgeMode === 'upgrade' ? 'active' : ''}`}
                   onClick={() => setForgeMode('upgrade')}
                 >
-                  Reinforce Card (Preview Before Spend)
+                  Reinforce Card
                 </button>
                 <button
                   className={`tab-btn ${forgeMode === 'purify' ? 'active' : ''}`}
                   onClick={() => setForgeMode('purify')}
                 >
-                  Purify Card (Remove · ✦{purifyCost})
+                  Purify Card (✦{purifyCost})
                 </button>
               </div>
               <div className="cards-grid">
@@ -367,7 +418,7 @@ export function BonfireScreen({
               data-testid="forge-confirm-modal"
             >
               <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--gold)' }}>
-                {isUpg ? '🔥 Reinforce Card?' : '💨 Purify Card from Deck?'}
+                {isUpg ? 'Reinforce Card?' : 'Purify Card from Deck?'}
               </h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '8px 0' }}>
                 <CardView card={forgeConfirm.card} def={def} />
@@ -394,7 +445,7 @@ export function BonfireScreen({
                     setForgeConfirm(null);
                   }}
                 >
-                  {isUpg ? `Confirm Reinforce (✦${cost})` : `Confirm Purify (✦${cost})`}
+                  {isUpg ? `Reinforce (✦${cost})` : `Purify (✦${cost})`}
                 </button>
               </div>
             </div>

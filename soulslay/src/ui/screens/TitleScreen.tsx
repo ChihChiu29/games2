@@ -21,13 +21,13 @@ export function TitleScreen({
 }: TitleScreenProps) {
   return (
     <div
-      className="center-stage art-backdrop"
+      className="center-stage title-stage art-backdrop"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.46) 0%, rgba(12,10,12,0.7) 65%, rgba(10,8,11,0.92) 100%), url(${BONFIRE_BG})`,
+        backgroundImage: `linear-gradient(180deg, rgba(12,9,10,0.34) 0%, rgba(12,9,10,0.52) 58%, rgba(10,8,9,0.88) 100%), url(${BONFIRE_BG})`,
       }}
     >
       {/* Hand-inked paper-cutout coiled-sword ember crest */}
-      <svg className="title-crest-svg" viewBox="0 0 80 80" width="64" height="64" aria-hidden="true">
+      <svg className="title-crest-svg" viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">
         <path
           d="M40 8 C52 24 62 34 62 50 A22 22 0 0 1 18 50 C18 34 28 24 40 8 Z"
           fill="#d97736"
@@ -47,39 +47,31 @@ export function TitleScreen({
       </svg>
 
       <h1 className="title-logo">SOULSLAY</h1>
-      <p className="title-sub">
-        Dark Souls × Slay the Spire — Content v{contentVersion} · Shell v{shellVersion}
-      </p>
-      {otaReadyVersion && (
-        <button className="btn btn-sm btn-primary" onClick={onApplyOta}>
-          ✦ Update v{otaReadyVersion} Ready — Tap to Reload
-        </button>
-      )}
-      <p
-        style={{
-          maxWidth: 520,
-          fontSize: 13,
-          color: '#e2d6c2',
-          margin: '2px 0 10px',
-          textShadow: '0 2px 8px rgba(0,0,0,0.95)',
-        }}
-      >
-        Gather Souls, level your attributes at Bonfires, merge duplicate Relics, brave the Corpse-Run,
-        and forge a deck strong enough to fell the Ashen Warden.
-      </p>
-      <div style={{ display: 'flex', gap: 12 }}>
+
+      <div className="title-actions">
         {hasSave && (
-          <button className="btn btn-primary" onClick={onContinue} data-testid="btn-continue">
+          <button className="btn btn-primary title-cta" onClick={onContinue} data-testid="btn-continue">
             Continue Journey
           </button>
         )}
         <button
-          className={`btn ${hasSave ? '' : 'btn-primary'}`}
+          className={`btn title-cta ${hasSave ? '' : 'btn-primary'}`}
           onClick={onNewJourney}
           data-testid="btn-new-journey"
         >
           New Journey
         </button>
+      </div>
+
+      {otaReadyVersion && (
+        <button className="btn btn-sm btn-primary" onClick={onApplyOta}>
+          ✦ Update v{otaReadyVersion} Ready — Tap to Reload
+        </button>
+      )}
+
+      {/* Unobtrusive version whisper tucked in corner */}
+      <div className="title-version-corner">
+        v{contentVersion} · Shell {shellVersion}
       </div>
     </div>
   );

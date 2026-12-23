@@ -3,6 +3,15 @@ import { canTravelToNode } from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
 import { getHeroArt } from '../artMap';
+import {
+  ChestIcon,
+  CoinBagIcon,
+  CrossedSwordsIcon,
+  CrownIcon,
+  FlameIcon,
+  ShrineIcon,
+  SkullIcon,
+} from '../components/GameIcons';
 
 interface WorldMapScreenProps {
   state: GameState;
@@ -10,14 +19,34 @@ interface WorldMapScreenProps {
   onTravel: (nodeId: string) => void;
 }
 
-const NODE_ICONS: Record<MapNode['type'], string> = {
-  bonfire: '🔥',
-  minion: '⚔',
-  elite: '☠',
-  boss: '👑',
-  shop: '🪙',
-  event: '❓',
-  treasure: '🎁',
+function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: number; color: string }) {
+  const style = { color };
+  switch (type) {
+    case 'bonfire':
+      return <FlameIcon size={size} style={style} />;
+    case 'minion':
+      return <CrossedSwordsIcon size={size} style={style} />;
+    case 'elite':
+      return <SkullIcon size={size} style={style} />;
+    case 'boss':
+      return <CrownIcon size={size} style={style} />;
+    case 'shop':
+      return <CoinBagIcon size={size} style={style} />;
+    case 'event':
+      return <ShrineIcon size={size} style={style} />;
+    case 'treasure':
+      return <ChestIcon size={size} style={style} />;
+  }
+}
+
+const NODE_INK_COLORS: Record<MapNode['type'], string> = {
+  bonfire: '#d45a16',
+  minion: '#3a2416',
+  elite: '#6e1d1b',
+  boss: '#991b1b',
+  shop: '#9a6816',
+  event: '#4b3666',
+  treasure: '#9e6a14',
 };
 
 function curvedEdgePath(a: MapNode, b: MapNode): string {
@@ -33,10 +62,10 @@ function curvedEdgePath(a: MapNode, b: MapNode): string {
 }
 
 export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProps) {
-  const [selectedId, setSelectedId] = useState<string>(state.currentNodeId);
+  // Start with NO floating panel cluttering the parchment map!
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const nodes = Object.values(state.map.nodes);
-  const selected = state.map.nodes[selectedId] ?? state.map.nodes[state.currentNodeId];
-  const reachable = canTravelToNode(state, selected.id);
+  const inspected = inspectedId ? state.map.nodes[inspectedId] ?? null : null;
 
   // Deduplicate active connections
   const edges: Array<{ a: MapNode; b: MapNode; key: string }> = [];
@@ -66,138 +95,134 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
   }
 
   const handleNodeClick = (node: MapNode) => {
-    // Double-tap a reachable node directly on the parchment map to travel immediately!
-    if (selectedId === node.id && canTravelToNode(state, node.id)) {
-      if (
-        node.id !== state.currentNodeId ||
-        node.type === 'bonfire' ||
-        node.type === 'shop'
-      ) {
-        onTravel(node.id);
-        return;
-      }
+    const canEnter =
+      node.id === state.currentNodeId
+        ? node.type === 'bonfire' || node.type === 'shop'
+        : canTravelToNode(state, node.id);
+
+    // Double-tap a reachable node (or current Bonfire/Shop) to travel/enter immediately!
+    if (inspectedId === node.id && canEnter) {
+      onTravel(node.id);
+      return;
     }
-    setSelectedId(node.id);
+    setInspectedId(node.id);
   };
 
-  // Preview enemies & fixed card drops for the selected combat node
-  const selectedEnemies = (selected.enemyIds ?? [])
+  // Compute contextual anchored callout details only when a node is inspected
+  const inspectedEnemies = (inspected?.enemyIds ?? [])
     .map((id) => registry.enemies[id])
     .filter(Boolean);
-  const selectedDropNames = Array.from(
+  const inspectedDropNames = Array.from(
     new Set(
-      selectedEnemies.flatMap((e) =>
+      inspectedEnemies.flatMap((e) =>
         (e.dropCardIds ?? []).map((cid) => registry.cards[cid]?.name ?? cid),
       ),
     ),
   );
-
-  const isCurrentSelected = selected.id === state.currentNodeId;
+  const isCurrentInspected = inspected?.id === state.currentNodeId;
   const canEnterCurrent =
-    isCurrentSelected && (selected.type === 'bonfire' || selected.type === 'shop');
-  const canAct = canEnterCurrent || (!isCurrentSelected && reachable);
+    Boolean(inspected) &&
+    isCurrentInspected &&
+    (inspected!.type === 'bonfire' || inspected!.type === 'shop');
+  const canAct =
+    Boolean(inspected) &&
+    (canEnterCurrent || (!isCurrentInspected && canTravelToNode(state, inspected!.id)));
 
   const actionLabel = canEnterCurrent
-    ? selected.type === 'bonfire'
-      ? '🔥 Enter Bonfire'
-      : '🪙 Open Shop'
-    : selected.active &&
-        (selected.type === 'minion' || selected.type === 'elite' || selected.type === 'boss')
-      ? '⚔ Engage Battle'
+    ? inspected!.type === 'bonfire'
+      ? 'Enter Bonfire'
+      : 'Open Shop'
+    : inspected?.active &&
+        (inspected.type === 'minion' || inspected.type === 'elite' || inspected.type === 'boss')
+      ? 'Engage Battle'
       : 'Travel →';
 
+  // Position anchored callout smartly beside the inspected node (never off-screen!)
+  const popoverStyle = inspected
+    ? (() => {
+        const xPct = ((inspected.x + 48) / 1156) * 100;
+        const yPct = (inspected.y / 495) * 100;
+        const openLeft = xPct > 56;
+        const clampedTop = Math.max(12, Math.min(72, yPct - 8));
+        return openLeft
+          ? { right: `${Math.max(3, 100 - xPct + 4)}%`, top: `${clampedTop}%` }
+          : { left: `${Math.max(3, xPct + 4)}%`, top: `${clampedTop}%` };
+      })()
+    : undefined;
+
   return (
-    <div className="map-parchment-stage">
+    <div
+      className="map-parchment-stage"
+      onClick={() => setInspectedId(null)}
+    >
       <svg
-        viewBox="-48 0 1156 545"
+        viewBox="-48 0 1156 495"
         className="map-svg"
         preserveAspectRatio="xMidYMid meet"
         aria-label="World Map Parchment"
       >
         <defs>
-          {/* Subtle ember glow for lit bonfires */}
           <radialGradient id="bonfireInkGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(232, 118, 28, 0.48)" />
+            <stop offset="0%" stopColor="rgba(232, 118, 28, 0.52)" />
             <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
           </radialGradient>
         </defs>
 
-        {/* Subtle hand-drawn parchment topography doodles (NO boxes!) */}
+        {/* Subtle hand-drawn parchment topography doodles */}
         <g opacity="0.16" stroke="#3b2919" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          {/* Ashen Outskirts mountain ridges (upper left) */}
           <path d="M 18 92 L 48 58 L 74 86 L 96 66 L 124 94" strokeWidth="2" />
           <path d="M 48 58 L 56 84" strokeWidth="1.2" />
           <path d="M 96 66 L 102 88" strokeWidth="1.2" />
 
-          {/* Ruined watchtower sketch (bottom left) */}
-          <path d="M 52 400 L 52 362 L 70 362 L 70 400" strokeWidth="1.8" />
-          <path d="M 48 362 L 54 355 L 60 362 L 66 355 L 74 362" strokeWidth="1.6" />
-          <path d="M 40 400 L 82 400" strokeWidth="1.6" />
+          <path d="M 52 406 L 52 368 L 70 368 L 70 406" strokeWidth="1.8" />
+          <path d="M 48 368 L 54 361 L 60 368 L 66 361 L 74 368" strokeWidth="1.6" />
+          <path d="M 40 406 L 82 406" strokeWidth="1.6" />
 
-          {/* Winding river / chasm divider between Ashen Outskirts and Sunken Crypt */}
           <path
-            d="M 566 36 Q 548 125 574 215 Q 596 300 562 410"
+            d="M 566 24 Q 548 125 574 225 Q 596 320 562 440"
             strokeWidth="2.4"
             strokeDasharray="10 6"
           />
 
-          {/* Sunken Crypt archway & tombstones (upper right) */}
           <path d="M 905 92 L 905 62 A 18 18 0 0 1 941 62 L 941 92" strokeWidth="2" />
           <path d="M 894 92 L 954 92" strokeWidth="1.8" />
           <path d="M 968 90 L 968 76 L 978 76 L 978 90" strokeWidth="1.5" />
 
-          {/* Hand-inked Compass Rose (lower right) */}
-          <g transform="translate(1015, 392)">
+          <g transform="translate(1015, 412)">
             <circle r="24" strokeWidth="1.4" />
             <circle r="19" strokeWidth="0.9" strokeDasharray="3 3" />
             <path d="M 0 -28 L 5 -6 L 28 0 L 5 6 L 0 28 L -5 6 L -28 0 L -5 -6 Z" strokeWidth="1.3" />
-            <text x="0" y="-32" textAnchor="middle" fontSize="10" fill="#3b2919" stroke="none" fontFamily="Georgia, serif" fontWeight="700">
+            <text
+              x="0"
+              y="-32"
+              textAnchor="middle"
+              fontSize="10"
+              fill="#3b2919"
+              stroke="none"
+              fontFamily="Georgia, serif"
+              fontWeight="700"
+            >
               N
             </text>
           </g>
         </g>
 
-        {/* Inked Legend (top-left) & Run Stats (top-right) — clear of bottom travel strip */}
-        <text
-          x="-28"
-          y="20"
-          fill="#2d1d11"
-          fontSize="11"
-          fontWeight="700"
-          fontFamily="sans-serif"
-          opacity="0.82"
-        >
-          🔥 Bonfire · ⚔ Minion · ☠ Elite · 👑 Boss · 🪙 Shop · ❓ Event · 🎁 Cache · 🔒 Shortcut
-        </text>
-        <text
-          x="1088"
-          y="20"
-          textAnchor="end"
-          fill="#2d1d11"
-          fontSize="11"
-          fontWeight="700"
-          fontFamily="sans-serif"
-          opacity="0.82"
-        >
-          ⚔ {state.stats.battlesWon} Won · 👑 {state.stats.bossesSlain} · ☠ {state.stats.deaths}
-        </text>
-
-        {/* Hand-inked Region Titles directly on parchment (NO dashed boxes!) */}
+        {/* Hand-inked Region Titles directly on parchment */}
         <g fontFamily="Georgia, serif" fill="#3a2616">
-          <text x="275" y="50" textAnchor="middle" fontSize="16" fontWeight="700" letterSpacing="3" opacity="0.84">
+          <text x="275" y="42" textAnchor="middle" fontSize="16" fontWeight="700" letterSpacing="3" opacity="0.84">
             I. ASHEN OUTSKIRTS
           </text>
-          <path d="M 165 57 Q 275 62 385 57" stroke="#4f3620" strokeWidth="1.2" fill="none" opacity="0.45" />
+          <path d="M 165 49 Q 275 54 385 49" stroke="#4f3620" strokeWidth="1.2" fill="none" opacity="0.45" />
 
-          <text x="795" y="50" textAnchor="middle" fontSize="16" fontWeight="700" letterSpacing="3" opacity="0.84">
+          <text x="795" y="42" textAnchor="middle" fontSize="16" fontWeight="700" letterSpacing="3" opacity="0.84">
             II. SUNKEN CRYPT
           </text>
-          <path d="M 695 57 Q 795 62 895 57" stroke="#4f3620" strokeWidth="1.2" fill="none" opacity="0.45" />
+          <path d="M 695 49 Q 795 54 895 49" stroke="#4f3620" strokeWidth="1.2" fill="none" opacity="0.45" />
         </g>
 
-        {/* Locked Shortcut Preview (🔒) */}
+        {/* Locked Shortcut Preview */}
         {lockedShortcuts.map(({ from, to, key }) => (
-          <g key={key} opacity="0.58">
+          <g key={key} opacity="0.52">
             <path
               d={curvedEdgePath(from, to)}
               fill="none"
@@ -206,18 +231,14 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
               strokeDasharray="2 7"
               strokeLinecap="round"
             />
-            <text
-              x={(from.x + to.x) / 2}
-              y={(from.y + to.y) / 2 - 4}
-              textAnchor="middle"
-              fontSize="13"
-            >
-              🔒
-            </text>
+            <g transform={`translate(${(from.x + to.x) / 2 - 7}, ${(from.y + to.y) / 2 - 10})`}>
+              <rect x="2" y="6" width="10" height="8" rx="1.5" fill="#4a3523" />
+              <path d="M4.5 6V4a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="#4a3523" strokeWidth="1.6" />
+            </g>
           </g>
         ))}
 
-        {/* Inked Curved StS Dotted Trails */}
+        {/* Inked Curved StS Dotted Trails (marching-ink pulse on active outgoing trails!) */}
         {edges.map(({ a, b, key }) => {
           const isCurrentEdge = a.id === state.currentNodeId || b.id === state.currentNodeId;
           return (
@@ -229,34 +250,39 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
               strokeWidth={isCurrentEdge ? 3.2 : 2.1}
               strokeDasharray={isCurrentEdge ? '7 6' : '3 7'}
               strokeLinecap="round"
-              opacity={isCurrentEdge ? 0.92 : 0.65}
+              opacity={isCurrentEdge ? 0.94 : 0.62}
+              className={isCurrentEdge ? 'map-trail-active' : undefined}
             />
           );
         })}
 
-        {/* Hand-Inked StS Map Nodes (Directly on Parchment — NO filled dark boxes!) */}
+        {/* Hand-Inked StS Map Nodes (Custom SVG Game Icons directly on Parchment!) */}
         {nodes.map((node) => {
           const isCurrent = node.id === state.currentNodeId;
-          const isSelected = node.id === selected.id;
+          const isSelected = node.id === inspected?.id;
           const isReachable = canTravelToNode(state, node.id) && !isCurrent;
           const hasBloodstain = state.bloodstain?.nodeId === node.id;
           const isCleared = !node.active && node.cleared && node.type !== 'bonfire' && node.type !== 'shop';
           const radius = node.type === 'boss' ? 28 : node.type === 'bonfire' ? 24 : 20;
+          const iconSize = node.type === 'boss' ? 30 : node.type === 'bonfire' ? 26 : 23;
 
           return (
             <g
               key={node.id}
               transform={`translate(${node.x}, ${node.y})`}
               style={{ cursor: 'pointer' }}
-              onClick={() => handleNodeClick(node)}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleNodeClick(node);
+              }}
               data-testid={`map-node-${node.id}`}
             >
-              {/* Invisible generous touch hit area */}
-              <circle r={radius + 10} fill="transparent" />
+              {/* Generous touch target */}
+              <circle r={radius + 11} fill="transparent" />
 
-              {/* Warm ember halo for lit Bonfires */}
+              {/* Flickering ember halo for lit Bonfires */}
               {node.type === 'bonfire' && node.lit && (
-                <circle r={radius + 14} fill="url(#bonfireInkGlow)" />
+                <circle r={radius + 16} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
               )}
 
               {/* Pulsing ember ink ring on reachable nodes */}
@@ -290,17 +316,17 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
                 </>
               )}
 
-              {/* Selected node crisp ink ring */}
+              {/* Inspected node crisp ink ring */}
               {isSelected && !isCurrent && (
                 <circle
                   r={radius + 4}
-                  fill="rgba(58, 38, 22, 0.12)"
+                  fill="rgba(58, 38, 22, 0.14)"
                   stroke="#2b1a0e"
                   strokeWidth="2.4"
                 />
               )}
 
-              {/* Subtle boss wax seal backdrop so Boss stands out unmistakably */}
+              {/* Boss wax seal ring */}
               {node.type === 'boss' && (
                 <circle
                   r={radius}
@@ -311,36 +337,32 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
                 />
               )}
 
-              {/* Node Icon directly on parchment */}
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={node.type === 'boss' ? 28 : node.type === 'bonfire' ? 23 : 20}
-                opacity={isCleared ? 0.36 : 1}
+              {/* Custom Hand-Inked SVG Game Icon directly on parchment */}
+              <g
+                transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
+                opacity={isCleared ? 0.34 : 1}
                 style={{
                   filter: isCleared
                     ? 'grayscale(0.9)'
-                    : 'drop-shadow(0 1px 1px rgba(42, 26, 14, 0.55))',
+                    : 'drop-shadow(0 1px 1px rgba(42, 26, 14, 0.5))',
                 }}
               >
-                {NODE_ICONS[node.type]}
-              </text>
+                <MapNodeGlyph type={node.type} size={iconSize} color={NODE_INK_COLORS[node.type]} />
+              </g>
 
               {/* Hand-inked X across cleared combat/event sites */}
               {isCleared && (
-                <g stroke="#4a3321" strokeWidth="2.2" opacity="0.65" strokeLinecap="round">
-                  <line x1="-10" y1="-10" x2="10" y2="10" />
-                  <line x1="10" y1="-10" x2="-10" y2="10" />
+                <g stroke="#4a3321" strokeWidth="2.4" opacity="0.65" strokeLinecap="round">
+                  <line x1="-11" y1="-11" x2="11" y2="11" />
+                  <line x1="11" y1="-11" x2="-11" y2="11" />
                 </g>
               )}
 
-              {/* Crimson Bloodstain badge */}
+              {/* Crimson Bloodstain wax drop */}
               {hasBloodstain && (
                 <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
                   <circle r="10" fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
-                  <text textAnchor="middle" dominantBaseline="central" fontSize="11">
-                    🩸
-                  </text>
+                  <path d="M0 -5 C3 -1 4 1.5 4 3 A4 4 0 0 1 -4 3 C-4 1.5 -3 -1 0 -5 Z" fill="#ffb8b8" />
                 </g>
               )}
 
@@ -379,60 +401,60 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
             </g>
           );
         })}
-
-        {/* Node & trail rendering ends cleanly above the bottom floating travel strip */}
       </svg>
 
-      {/* Compact Floating Bottom-Center Travel Ribbon (NO permanent sidebar!) */}
-      <div className="map-travel-strip">
-        <div className="map-travel-info">
+      {/* Anchored Contextual Node Popover — ONLY visible when a node is tapped! */}
+      {inspected && popoverStyle && (
+        <div
+          className="map-node-popover"
+          style={popoverStyle}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="map-node-popover"
+        >
           <div className="map-travel-title-row">
-            <span className="map-travel-icon">{NODE_ICONS[selected.type]}</span>
-            <strong className="map-travel-name">{selected.name}</strong>
-            <span className="map-travel-type">{selected.type}</span>
-            {state.bloodstain?.nodeId === selected.id && (
-              <span className="map-bloodstain-tag">🩸 {state.bloodstain.souls} Souls</span>
-            )}
+            <MapNodeGlyph type={inspected.type} size={18} color="#f2c14e" />
+            <strong className="map-travel-name">{inspected.name}</strong>
           </div>
-          {selectedEnemies.length > 0 && selected.active ? (
-            <div className="map-travel-sub" data-testid="map-loot-preview">
-              <span style={{ color: '#f2c14e', fontWeight: 700 }}>
-                ⚔ {selectedEnemies.map((e) => e.name).join(' + ')}
-              </span>
-              {selectedDropNames.length > 0 && (
-                <span style={{ color: '#d8cbb8' }}>
-                  {' '}· 🃏 Drops: {selectedDropNames.join(', ')}
-                </span>
+
+          {state.bloodstain?.nodeId === inspected.id && (
+            <div className="map-bloodstain-tag">🩸 {state.bloodstain.souls} Bloodstain Souls</div>
+          )}
+
+          {inspectedEnemies.length > 0 && inspected.active ? (
+            <div className="map-popover-details" data-testid="map-loot-preview">
+              <div style={{ color: '#f2c14e', fontWeight: 700 }}>
+                {inspectedEnemies.map((e) => e.name).join(' + ')}
+              </div>
+              {inspectedDropNames.length > 0 && (
+                <div style={{ color: '#d8cbb8', marginTop: 2 }}>
+                  Drops: {inspectedDropNames.join(', ')}
+                </div>
               )}
             </div>
           ) : (
-            <div className="map-travel-sub">
-              {selected.type === 'bonfire' && 'Rest, Level Up, Relics, Card Forge, or Warp.'}
-              {selected.type === 'shop' && 'Spend Souls on Cards and Relics.'}
-              {selected.type === 'event' && (selected.active ? 'Mysterious shrine awaits.' : 'Already visited.')}
-              {selected.type === 'treasure' && (selected.active ? 'Unopened cache of Souls, Cards & Relic.' : 'Already looted.')}
-              {(selected.type === 'minion' || selected.type === 'elite' || selected.type === 'boss') &&
-                !selected.active &&
-                'Cleared. Safe to pass.'}
+            <div className="map-popover-details">
+              {inspected.type === 'bonfire' && 'Rest, Level Up, Relics & Forge'}
+              {inspected.type === 'shop' && 'Hollow Peddler — Cards & Relics'}
+              {inspected.type === 'event' && (inspected.active ? 'Mysterious Shrine' : 'Visited')}
+              {inspected.type === 'treasure' && (inspected.active ? 'Unopened Cache' : 'Looted')}
+              {(inspected.type === 'minion' || inspected.type === 'elite' || inspected.type === 'boss') &&
+                !inspected.active &&
+                'Cleared'}
             </div>
           )}
-        </div>
 
-        {canAct ? (
-          <button
-            type="button"
-            className="btn btn-primary map-travel-btn"
-            onClick={() => onTravel(selected.id)}
-            data-testid="btn-travel"
-          >
-            {actionLabel}
-          </button>
-        ) : (
-          <span className="map-travel-hint">
-            {isCurrentSelected ? '✦ Camped here' : '🧭 Follow inked trails'}
-          </span>
-        )}
-      </div>
+          {canAct && (
+            <button
+              type="button"
+              className="btn btn-primary map-travel-btn"
+              onClick={() => onTravel(inspected.id)}
+              data-testid="btn-travel"
+            >
+              {actionLabel}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

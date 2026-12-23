@@ -35,6 +35,17 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.8.1 (HP Bar Flex Width & Toast Polish — OTA Only)
+- Fixed `.hp-bar-track` flex width (`flex: 1; width: 100%`) inside `.hp-bar-wrap` so Hero/Enemy HP bars, `HP/MaxHP` labels, steel-blue `.hp-bar-armored` rims, and pulsing `.hp-bar-danger-slice` previews render at full width across all viewports.
+- Anchored `.toast-banner` cleanly at bottom-center (`bottom: 10px`) so it never overlaps Bonfire sub-view headers at `854×480`.
+
+### Content v0.8.0 (Principle-Driven Full-Game Visual Overhaul — OTA Only)
+- **Codified Core UI Design Principles in [docs/gen_ui.md](docs/gen_ui.md):** (1) *This is a GAME, not a presentation* — prefer vivid, lively, graphical ways to show info; (2) *Do not add a UI component unless it's for a good reason*.
+- **Custom Hand-Inked SVG Game Icons (`GameIcons.tsx`):** Replaced generic OS emojis across World Map nodes, Enemy Intents, HP/Block shields, and Bonfire medallions with unified Dark Paper Cardboard SVG silhouettes.
+- **Uncluttered Living Parchment World Map:** Removed the permanent bottom travel strip and top text legend; lit Bonfires flicker warmly, reachable inked trails animate with marching pulses, and tapping a node opens a smartly anchored contextual callout right beside it.
+- **Zero-Bar Combat & StS Graphical HP/Block Bar:** Removed the top combat text log strip; stamped a graphical Shield emblem directly onto armored HP bars and rendered unblocked incoming damage as a pulsing hazard slice inside the Hero's HP bar.
+- **StS Rest Site Bonfire, Signature-Card Class Select & In-World Overlays:** Replaced Bonfire's web tab bar with circular StS Rest Site medallions over the glowing fire; replaced Class Select's 8-stat spreadsheet with 3 fanned signature starter cards; stripped marketing copy from Title Screen; staged Shop (Merchant's Rug + `SOLD` wax stamps), Reward (dimmed battlefield Spoils), Event (Shrine Folio), Death (`YOU DIED` crimson mist band), Victory (`LORD OF ASH SLAIN` gold mist band), and unified warm cardstock modals.
+
 ### Content v0.7.2 (Diegetic Map Hero Pawn & Actionable-Only Travel Strip — OTA Only)
 - Replaced dead disabled `"You Are Here"` / `"Adjacent Only"` buttons on the World Map with a diegetic **miniature Hero paper standee pawn** standing directly on the player's current node, and hid the travel button whenever no action is available.
 - Strengthened Design Principle #1 in [docs/gen_ui.md](docs/gen_ui.md) to explicitly forbid office-presentation / web-form placeholder controls.

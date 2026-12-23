@@ -2,8 +2,14 @@ import { useEffect, useState } from 'react';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, GameState } from '../../engine/types';
+import { BONFIRE_BG, getBiomeBg } from '../artMap';
 import { CardView } from '../components/CardView';
+import { CoinBagIcon, CrownIcon, ShrineIcon } from '../components/GameIcons';
 import type { GlossaryEntry } from '../glossary';
+
+function getBiomeBackdrop(state: GameState): string {
+  return getBiomeBg(state.map.nodes[state.currentNodeId]?.biomeId);
+}
 
 export function RewardScreen({
   state,
@@ -24,64 +30,71 @@ export function RewardScreen({
   if (!r) return null;
   const relicDef = r.relicDropId ? registry.relics[r.relicDropId] : null;
   const hasUnclaimed = (!r.relicClaimed && Boolean(relicDef)) || (!r.cardClaimed && r.cardChoices.length > 0);
+  const bg = getBiomeBackdrop(state);
 
   return (
-    <div className="center-stage" style={{ gap: 10 }}>
-      <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--gold)' }}>
-        {r.isBoss ? '👑 HEIR OF ASH FELLED' : '⚔ VICTORY'}
+    <div
+      className="center-stage art-backdrop"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.72) 0%, rgba(10,8,9,0.88) 100%), url(${bg})`,
+        gap: 10,
+      }}
+    >
+      <h2 className="spoils-heading">
+        {r.isBoss ? 'HEIR OF ASH FELLED' : 'SPOILS OF BATTLE'}
       </h2>
-      <div style={{ display: 'flex', gap: 14, fontSize: 14 }}>
-        <span style={{ color: 'var(--soul)' }}>+✦ {r.soulsGained} Souls</span>
+
+      {/* Floating Graphical Spoils Strip */}
+      <div className="spoils-loot-row">
+        <span className="spoils-token" style={{ color: 'var(--soul)' }}>
+          +✦ {r.soulsGained}
+        </span>
         {r.recoveredBloodstainSouls > 0 && (
-          <span style={{ color: '#ff9c9c' }}>
-            🩸 Recovered +{r.recoveredBloodstainSouls} Bloodstain Souls!
+          <span className="spoils-token" style={{ color: '#ff9c9c' }}>
+            🩸 +{r.recoveredBloodstainSouls} Reclaimed
           </span>
         )}
         {r.relicPouchGained && (
-          <span style={{ color: 'var(--gold)' }}>🎒 Relic Pouch: +1 Max Equipped Relic!</span>
+          <span className="spoils-token" style={{ color: 'var(--gold)' }}>
+            +1 Relic Slot
+          </span>
+        )}
+        {r.shortcutUnlockedLabel && (
+          <span className="spoils-token" style={{ color: '#f2c14e' }}>
+            🔓 {r.shortcutUnlockedLabel}
+          </span>
         )}
       </div>
-      {r.shortcutUnlockedLabel && (
-        <div style={{ fontSize: 12, color: '#f2c14e' }}>
-          🔓 Shortcut Unlocked: {r.shortcutUnlockedLabel}
-        </div>
-      )}
 
+      {/* Clickable Relic Medallion directly on stage */}
       {relicDef && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '8px 14px',
-            borderRadius: 8,
-            background: 'rgba(201,151,63,0.14)',
-            border: '1px solid var(--border-gold)',
-          }}
+        <button
+          type="button"
+          className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : ''}`}
+          disabled={r.relicClaimed}
+          onClick={onClaimRelic}
+          data-testid="btn-claim-relic"
         >
-          <span style={{ fontSize: 22 }}>{relicDef.icon}</span>
-          <div style={{ textAlign: 'left', fontSize: 12 }}>
-            <strong>{relicDef.name}</strong>
-            <div style={{ color: 'var(--text-muted)' }}>{formatRelicDescription(relicDef, 1)}</div>
+          <span className="spoils-relic-orb">{relicDef.icon}</span>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ fontWeight: 700, color: 'var(--gold)', fontSize: 13 }}>
+              {relicDef.name} {r.relicClaimed ? '✓' : ''}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#dfd2be' }}>
+              {formatRelicDescription(relicDef, 1)}
+            </div>
             {r.relicMergeInfo?.merged && (
-              <div style={{ color: 'var(--gold)' }}>
-                Duplicate Merged! Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+              <div style={{ color: 'var(--soul)', fontSize: 11, fontWeight: 700 }}>
+                Merged Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
               </div>
             )}
           </div>
-          {!r.relicClaimed ? (
-            <button className="btn btn-primary btn-sm" onClick={onClaimRelic} data-testid="btn-claim-relic">
-              Claim Relic
-            </button>
-          ) : (
-            <span style={{ color: 'var(--gold)', fontSize: 12 }}>Claimed ✓</span>
-          )}
-        </div>
+        </button>
       )}
 
+      {/* 3 Fanned Cards directly on the dimmed battlefield */}
       {!r.cardClaimed && r.cardChoices.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Choose 1 Card to add to your deck:</div>
           <div className="cards-grid" style={{ justifyContent: 'center' }}>
             {r.cardChoices.map((cid) => {
               const def = registry.cards[cid];
@@ -99,65 +112,48 @@ export function RewardScreen({
               );
             })}
           </div>
-          <button className="btn btn-sm" onClick={() => onClaimCard(null)}>
-            Skip Card
-          </button>
         </div>
       )}
 
       {r.cardClaimed && pickedCardName && (
-        <div
-          style={{
-            padding: '5px 12px',
-            borderRadius: 4,
-            background: 'rgba(78,205,196,0.14)',
-            border: '1.5px solid var(--soul)',
-            color: '#bff5f0',
-            fontSize: 12.5,
-            fontWeight: 700,
-          }}
-          data-testid="reward-card-claimed"
-        >
-          ✓ Added {pickedCardName} to your deck!
+        <div className="outcome-stat-tag tag-soul" data-testid="reward-card-claimed">
+          ✓ Added {pickedCardName} to deck
         </div>
       )}
 
-      {!confirmSkip ? (
-        <button
-          className="btn btn-primary"
-          onClick={() => {
-            if (hasUnclaimed) {
-              setConfirmSkip(true);
-            } else {
-              onFinish();
-            }
-          }}
-          data-testid="btn-finish-reward"
-        >
-          Continue
-        </button>
-      ) : (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '6px 12px',
-            borderRadius: 5,
-            background: '#2c1e1a',
-            border: '2px solid var(--ember)',
-          }}
-          data-testid="reward-skip-confirm"
-        >
-          <span style={{ fontSize: 12, color: '#ffe0b5' }}>Leave unclaimed rewards behind?</span>
-          <button className="btn btn-sm" onClick={() => setConfirmSkip(false)}>
-            Stay
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {!r.cardClaimed && r.cardChoices.length > 0 && !confirmSkip && (
+          <button className="btn btn-sm" onClick={() => onClaimCard(null)}>
+            Skip Card
           </button>
-          <button className="btn btn-sm btn-crimson" onClick={onFinish} data-testid="btn-confirm-leave-reward">
-            Leave
+        )}
+
+        {!confirmSkip ? (
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              if (hasUnclaimed) {
+                setConfirmSkip(true);
+              } else {
+                onFinish();
+              }
+            }}
+            data-testid="btn-finish-reward"
+          >
+            Proceed →
           </button>
-        </div>
-      )}
+        ) : (
+          <div className="spoils-skip-confirm" data-testid="reward-skip-confirm">
+            <span style={{ fontSize: 12, color: '#ffe0b5' }}>Leave unclaimed loot?</span>
+            <button className="btn btn-sm" onClick={() => setConfirmSkip(false)}>
+              Stay
+            </button>
+            <button className="btn btn-sm btn-crimson" onClick={onFinish} data-testid="btn-confirm-leave-reward">
+              Leave
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -175,62 +171,92 @@ export function ShopScreen({
 }) {
   const shop = state.shop;
   if (!shop) return null;
+  const bg = getBiomeBackdrop(state);
 
   return (
-    <div className="bonfire-layout">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>🪙 Hollow Peddler</h2>
+    <div
+      className="bonfire-layout art-backdrop"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(12,9,10,0.68) 0%, rgba(12,9,10,0.88) 100%), url(${bg})`,
+      }}
+    >
+      <div className="bonfire-header">
+        <h2 className="bonfire-title">
+          <CoinBagIcon size={20} style={{ color: '#f2c14e', verticalAlign: '-3px', marginRight: 6 }} />
+          Hollow Peddler
+        </h2>
         <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-shop">
-          Return to Map
+          ← Map
         </button>
       </div>
-      <div className="panel-scroll" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="cards-grid">
+
+      {/* Merchant's Woven Rug (NO boxy .panel-scroll, NO disabled "SOLD" buttons!) */}
+      <div className="shop-rug">
+        <div className="shop-cards-shelf">
           {shop.items
             .filter((i) => i.kind === 'card')
             .map((item) => {
               const def = registry.cards[item.defId];
               if (!def) return null;
+              const affordable = !item.sold && state.souls >= item.price;
               return (
-                <CardView
-                  key={item.id}
-                  card={{ uid: item.id, defId: item.defId, upgrades: 0 }}
-                  def={def}
-                  playable={!item.sold && state.souls >= item.price}
-                  footerOverride={item.sold ? 'SOLD' : `✦${item.price}`}
-                  onClick={() => !item.sold && state.souls >= item.price && onBuy(item.id)}
-                />
+                <div key={item.id} className={`shop-item-slot ${item.sold ? 'is-sold' : ''}`}>
+                  <CardView
+                    card={{ uid: item.id, defId: item.defId, upgrades: 0 }}
+                    def={def}
+                    playable={affordable}
+                    onClick={() => affordable && onBuy(item.id)}
+                  />
+                  {item.sold ? (
+                    <span className="sold-wax-stamp">SOLD</span>
+                  ) : (
+                    <span className={`shop-price-tag ${affordable ? '' : 'too-costly'}`}>
+                      ✦ {item.price}
+                    </span>
+                  )}
+                </div>
               );
             })}
         </div>
-        <div className="relic-grid">
+
+        <div className="shop-relics-shelf">
           {shop.items
             .filter((i) => i.kind === 'relic')
             .map((item) => {
               const def = registry.relics[item.defId];
               if (!def) return null;
               const owned = state.relics.find((r) => r.defId === item.defId);
+              const affordable = !item.sold && state.souls >= item.price;
               return (
-                <div key={item.id} className="relic-card">
-                  <strong>
-                    {def.icon} {def.name}{' '}
-                    {owned && (
-                      <span style={{ color: 'var(--gold)', fontSize: 11 }}>
-                        (Owned Lv.{getRelicLevel(owned.copies)} — Merges!)
-                      </span>
-                    )}
-                  </strong>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {formatRelicDescription(def, 1)}
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`shop-relic-item ${item.sold ? 'is-sold' : ''} ${affordable ? 'can-buy' : ''}`}
+                  disabled={!affordable}
+                  onClick={() => affordable && onBuy(item.id)}
+                >
+                  <span className="spoils-relic-orb">{def.icon}</span>
+                  <div style={{ textAlign: 'left', flex: 1 }}>
+                    <div style={{ fontWeight: 700, color: '#f4e6ce', fontSize: 12.5 }}>
+                      {def.name}{' '}
+                      {owned && (
+                        <span style={{ color: 'var(--gold)', fontSize: 10.5 }}>
+                          (Lv.{getRelicLevel(owned.copies)} → Merge)
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#cfc2b0' }}>
+                      {formatRelicDescription(def, 1)}
+                    </div>
                   </div>
-                  <button
-                    className="btn btn-sm btn-primary"
-                    disabled={item.sold || state.souls < item.price}
-                    onClick={() => onBuy(item.id)}
-                  >
-                    {item.sold ? 'SOLD' : `Buy (✦${item.price})`}
-                  </button>
-                </div>
+                  {item.sold ? (
+                    <span className="sold-wax-stamp-inline">SOLD</span>
+                  ) : (
+                    <span className={`shop-price-tag ${affordable ? '' : 'too-costly'}`}>
+                      ✦ {item.price}
+                    </span>
+                  )}
+                </button>
               );
             })}
         </div>
@@ -280,149 +306,146 @@ export function EventScreen({
     ? state.deck.find((c) => c.uid === details.upgradedCardUid)
     : null;
   const upgradedCardDef = upgradedCardInst ? registry.cards[upgradedCardInst.defId] : null;
+  const bg = getBiomeBackdrop(state);
 
   return (
-    <div className="center-stage" style={{ gap: 10 }}>
-      <div style={{ fontSize: 34 }}>{def.glyph}</div>
-      <h2 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{def.title}</h2>
-      {!evState.resolved ? (
-        <>
-          <p style={{ maxWidth: 560, fontSize: 13, color: 'var(--text-muted)', margin: '0 0 4px' }}>
-            {def.description}
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 480 }}>
-            {def.options.map((opt) => (
-              <button
-                key={opt.id}
-                className="btn"
-                style={{ textAlign: 'left', padding: '9px 14px' }}
-                onClick={() => onChoose(opt.id)}
-                data-testid={`event-opt-${opt.id}`}
-              >
-                <div>{opt.label}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>
-                  {opt.description}
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div
-          className="event-outcome-box"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 10,
-            padding: '12px 18px',
-            background: '#231d19',
-            border: '2px solid var(--border-gold)',
-            borderRadius: 6,
-            boxShadow: '0 5px 0 #090708',
-            maxWidth: 600,
-            width: '100%',
-          }}
-          data-testid="event-outcome-box"
-        >
-          <div style={{ color: 'var(--gold)', fontSize: 14, fontWeight: 700 }}>
-            {evState.outcomeText}
-          </div>
-
-          {/* Stat change badges */}
-          {(details?.soulsDelta || details?.hpDelta || details?.attributeGained) && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              {details.soulsDelta && details.soulsDelta !== 0 && (
-                <span className="hud-pill hud-souls">
-                  {details.soulsDelta > 0 ? `+✦ ${details.soulsDelta}` : `✦ ${details.soulsDelta}`} Souls
-                </span>
-              )}
-              {details.hpDelta && details.hpDelta !== 0 && (
-                <span className="hud-pill hud-hp">
-                  {details.hpDelta > 0 ? `+${details.hpDelta}` : details.hpDelta} HP
-                </span>
-              )}
-              {details.attributeGained && (
-                <span className="hud-pill" style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}>
-                  +1 {details.attributeGained.attr.toUpperCase()} (Now {details.attributeGained.newValue})
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Visual Showcase of Gained Relic & Gained/Upgraded Cards */}
-          {(gainedRelicDef || (gainedCardInst && gainedCardDef) || (upgradedCardInst && upgradedCardDef)) && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 16,
-                flexWrap: 'wrap',
-                paddingTop: 8,
-              }}
-            >
-              {gainedRelicDef && (
-                <div
-                  className="relic-card equipped"
-                  style={{ maxWidth: 260, textAlign: 'left' }}
-                  data-testid="event-gained-relic"
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>
-                      {gainedRelicDef.icon} {gainedRelicDef.name}
-                    </strong>
-                    <span style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
-                      Lv.{getRelicLevel(gainedRelicInst?.copies ?? 1)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#e5dac7' }}>
-                    {formatRelicDescription(gainedRelicDef, gainedRelicInst?.copies ?? 1)}
-                  </div>
-                  {details?.relicMergeInfo && (
-                    <div style={{ fontSize: 11, color: 'var(--soul)', fontWeight: 600 }}>
-                      {details.relicMergeInfo.merged
-                        ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
-                        : details.relicMergeInfo.autoEquipped
-                          ? 'Auto-Equipped!'
-                          : 'Stored in Satchel (Equip at Bonfire)'}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {upgradedCardInst && upgradedCardDef && (
-                <div data-testid="event-upgraded-card">
-                  <CardView
-                    card={upgradedCardInst}
-                    def={upgradedCardDef}
-                    footerOverride="Upgraded!"
-                  />
-                </div>
-              )}
-
-              {gainedCardInst && gainedCardDef && (
-                <div data-testid="event-gained-card">
-                  <CardView
-                    card={gainedCardInst}
-                    def={gainedCardDef}
-                    footerOverride="Added to Deck"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          <button
-            className="btn btn-primary"
-            disabled={!canDismiss}
-            onClick={onLeave}
-            data-testid="btn-leave-event"
-          >
-            Return to Map
-          </button>
+    <div
+      className="center-stage art-backdrop"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(12,9,10,0.68) 0%, rgba(12,9,10,0.88) 100%), url(${bg})`,
+        gap: 10,
+      }}
+    >
+      <div className="event-folio" data-testid={evState.resolved ? 'event-outcome-box' : undefined}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+          <ShrineIcon size={26} style={{ color: '#e8a45c' }} />
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', color: '#f6ebd4' }}>
+            {def.title}
+          </h2>
         </div>
-      )}
+
+        {!evState.resolved ? (
+          <>
+            <p style={{ maxWidth: 540, fontSize: 13, color: '#d8cbb8', margin: '2px 0 6px', lineHeight: 1.45 }}>
+              {def.description}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 480 }}>
+              {def.options.map((opt) => (
+                <button
+                  key={opt.id}
+                  className="btn event-choice-ribbon"
+                  onClick={() => onChoose(opt.id)}
+                  data-testid={`event-opt-${opt.id}`}
+                >
+                  <div>{opt.label}</div>
+                  <div style={{ fontSize: 11, color: '#cfc2b0', fontWeight: 400 }}>
+                    {opt.description}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ color: 'var(--gold)', fontSize: 14, fontWeight: 700 }}>
+              {evState.outcomeText}
+            </div>
+
+            {/* Stat change tags */}
+            {(details?.soulsDelta || details?.hpDelta || details?.attributeGained) && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {details.soulsDelta && details.soulsDelta !== 0 && (
+                  <span className="outcome-stat-tag tag-soul">
+                    {details.soulsDelta > 0 ? `+✦ ${details.soulsDelta}` : `✦ ${details.soulsDelta}`} Souls
+                  </span>
+                )}
+                {details.hpDelta && details.hpDelta !== 0 && (
+                  <span className="outcome-stat-tag tag-hp">
+                    {details.hpDelta > 0 ? `+${details.hpDelta}` : details.hpDelta} HP
+                  </span>
+                )}
+                {details.attributeGained && (
+                  <span className="outcome-stat-tag tag-gold">
+                    +1 {details.attributeGained.attr.toUpperCase()} ({details.attributeGained.newValue})
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Visual Showcase of Gained Relic & Gained/Upgraded Cards */}
+            {(gainedRelicDef || (gainedCardInst && gainedCardDef) || (upgradedCardInst && upgradedCardDef)) && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 16,
+                  flexWrap: 'wrap',
+                  paddingTop: 6,
+                }}
+              >
+                {gainedRelicDef && (
+                  <div
+                    className="relic-card equipped"
+                    style={{ maxWidth: 260, textAlign: 'left' }}
+                    data-testid="event-gained-relic"
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <strong>
+                        {gainedRelicDef.icon} {gainedRelicDef.name}
+                      </strong>
+                      <span style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
+                        Lv.{getRelicLevel(gainedRelicInst?.copies ?? 1)}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#e5dac7' }}>
+                      {formatRelicDescription(gainedRelicDef, gainedRelicInst?.copies ?? 1)}
+                    </div>
+                    {details?.relicMergeInfo && (
+                      <div style={{ fontSize: 11, color: 'var(--soul)', fontWeight: 600 }}>
+                        {details.relicMergeInfo.merged
+                          ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
+                          : details.relicMergeInfo.autoEquipped
+                            ? 'Auto-Equipped!'
+                            : 'Stored in Satchel'}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {upgradedCardInst && upgradedCardDef && (
+                  <div data-testid="event-upgraded-card">
+                    <CardView
+                      card={upgradedCardInst}
+                      def={upgradedCardDef}
+                      footerOverride="Upgraded!"
+                    />
+                  </div>
+                )}
+
+                {gainedCardInst && gainedCardDef && (
+                  <div data-testid="event-gained-card">
+                    <CardView
+                      card={gainedCardInst}
+                      def={gainedCardDef}
+                      footerOverride="Added to Deck"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              className="btn btn-primary"
+              disabled={!canDismiss}
+              onClick={onLeave}
+              data-testid="btn-leave-event"
+            >
+              Continue →
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -434,29 +457,26 @@ export function DeathScreen({
   state: GameState;
   onRespawn: () => void;
 }) {
+  const bg = getBiomeBackdrop(state);
   return (
-    <div className="center-stage">
-      <h1
-        style={{
-          fontFamily: 'var(--font-display)',
-          fontSize: 52,
-          color: '#c92a2a',
-          letterSpacing: '0.22em',
-          margin: 0,
-          textShadow: '0 0 28px rgba(185,35,35,0.6)',
-        }}
-      >
-        YOU DIED
-      </h1>
-      <p style={{ maxWidth: 460, fontSize: 13, color: 'var(--text-muted)' }}>
+    <div
+      className="center-stage art-backdrop"
+      style={{
+        backgroundImage: `radial-gradient(circle at 50% 45%, rgba(65,12,12,0.42) 0%, rgba(8,5,6,0.92) 78%), url(${bg})`,
+      }}
+    >
+      <div className="souls-banner-band band-crimson">
+        <h1 className="souls-banner-title title-crimson">YOU DIED</h1>
+      </div>
+      <p style={{ maxWidth: 460, fontSize: 13, color: '#d8c5be', textShadow: '0 2px 6px #000' }}>
         {state.bloodstain
-          ? `Your ${state.bloodstain.souls} unspent Souls remain as a Bloodstain at ${
+          ? `🩸 ${state.bloodstain.souls} Souls remain as a Bloodstain at ${
               state.map.nodes[state.bloodstain.nodeId]?.name
-            }. Reclaim them before falling again.`
-          : 'You had no unspent Souls to lose. Minions have risen once more.'}
+            }.`
+          : 'Minions have risen once more.'}
       </p>
       <button className="btn btn-crimson" onClick={onRespawn} data-testid="btn-respawn">
-        Awaken at Last Bonfire
+        Awaken at Bonfire
       </button>
     </div>
   );
@@ -472,22 +492,25 @@ export function VictoryScreen({
   onStartNgPlus: () => void;
 }) {
   return (
-    <div className="center-stage">
-      <div style={{ fontSize: 44 }}>👑</div>
-      <h1 className="title-logo" style={{ fontSize: 40 }}>
-        LORD OF ASH SLAIN
-      </h1>
-      <p style={{ maxWidth: 500, fontSize: 13, color: 'var(--text-muted)' }}>
-        You conquered the Sunken Crypt at Level {state.level} ({state.stats.battlesWon} battles won,{' '}
-        {state.stats.soulsEarned} Souls harvested). Keep your level, deck, and upgraded Relics into
-        New Game +{state.ngPlus + 1}!
+    <div
+      className="center-stage art-backdrop"
+      style={{
+        backgroundImage: `radial-gradient(circle at 50% 45%, rgba(120,76,18,0.34) 0%, rgba(10,8,9,0.9) 80%), url(${BONFIRE_BG})`,
+      }}
+    >
+      <CrownIcon size={46} style={{ color: '#f2c14e', filter: 'drop-shadow(0 4px 12px rgba(242,193,78,0.5))' }} />
+      <div className="souls-banner-band band-gold">
+        <h1 className="souls-banner-title title-gold">LORD OF ASH SLAIN</h1>
+      </div>
+      <p style={{ maxWidth: 480, fontSize: 13, color: '#e2d6c2', textShadow: '0 2px 6px #000' }}>
+        Lv.{state.level} · {state.stats.battlesWon} Battles Won · ✦ {state.stats.soulsEarned} Souls Harvested
       </p>
       <div style={{ display: 'flex', gap: 12 }}>
         <button className="btn btn-primary" onClick={onStartNgPlus} data-testid="btn-ng-plus">
-          Enter New Game +{state.ngPlus + 1}
+          New Game +{state.ngPlus + 1}
         </button>
         <button className="btn" onClick={onContinueMap}>
-          Keep Exploring World
+          Explore World
         </button>
       </div>
     </div>
@@ -504,7 +527,7 @@ export function DeckModal({
   onClose: () => void;
 }) {
   return (
-    <PileModal title={`Active Deck (${state.deck.length} Cards)`} cards={state.deck} registry={registry} onClose={onClose} />
+    <PileModal title={`Active Deck (${state.deck.length})`} cards={state.deck} registry={registry} onClose={onClose} />
   );
 }
 
@@ -523,9 +546,9 @@ export function PileModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()} data-testid="pile-modal">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{title}</h3>
+          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', color: '#f4e6ce' }}>{title}</h3>
           <button className="btn btn-sm" onClick={onClose}>
-            Close
+            ✕
           </button>
         </div>
         <div className="panel-scroll">
@@ -566,7 +589,7 @@ export function InspectPopover({
             {entry.title}
           </strong>
           <button type="button" className="btn btn-sm" onClick={onClose}>
-            OK
+            ✕
           </button>
         </div>
         <p style={{ margin: 0, fontSize: 13, color: '#e5dac7', lineHeight: 1.45 }}>{entry.body}</p>

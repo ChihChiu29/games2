@@ -270,10 +270,10 @@ body,
   box-shadow: 0 2px 0 #0a0809;
 }
 
-/* === TOAST (Layer 9: z-index 80, Top-Center below HUD so it never blocks bottom travel strip or hand) === */
+/* === TOAST (Layer 9: z-index 80) === */
 .toast-banner {
   position: fixed;
-  top: 44px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 80;
@@ -1127,7 +1127,9 @@ body,
 
 .hp-bar-track {
   position: relative;
-  height: 14px;
+  flex: 1;
+  width: 100%;
+  height: 15px;
   background: rgba(18, 13, 12, 0.88);
   border-radius: 999px;
   overflow: hidden;
@@ -1701,11 +1703,492 @@ body,
   flex-wrap: wrap;
 }
 
+.title-stage {
+  position: relative;
+  gap: 16px;
+}
+
+.title-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.title-cta {
+  padding: 10px 24px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.title-version-corner {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  font-size: 11px;
+  color: rgba(214, 198, 174, 0.55);
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+/* Fanned miniature starter cards on Class Select */
+.class-signature-fan {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.class-fan-slot {
+  transform-origin: bottom center;
+  transition: transform 0.14s ease;
+}
+
+.class-fan-slot .game-card {
+  width: 104px;
+  min-width: 96px;
+  height: 138px;
+  padding: 4px 5px;
+  cursor: default;
+}
+
+.class-fan-slot .card-art-frame {
+  height: 44px;
+}
+
+.class-fan-slot .card-art-frame.frame-power {
+  width: 54px;
+  height: 44px;
+}
+
+.class-fan-slot .card-desc {
+  font-size: 8.6px;
+}
+
+/* Anchored Contextual Map Node Popover (NO permanent bottom bar!) */
+.map-node-popover {
+  position: absolute;
+  z-index: 20;
+  width: 245px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: rgba(26, 20, 16, 0.94);
+  border: 1.5px solid rgba(212, 161, 69, 0.72);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: popover-in 0.14s ease-out;
+}
+
+.map-popover-details {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #cfc2b0;
+}
+
+.map-bonfire-flicker {
+  animation: bonfire-flicker 2.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.map-trail-active {
+  animation: trail-march 1.6s linear infinite;
+}
+
+/* StS Graphical HP Bar with Stamped Shield & Pulsing Danger Slice */
+.hp-bar-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.hp-shield-stamp {
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+
+.hp-shield-num {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 900;
+  color: #0b1622;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.65);
+}
+
+.hp-bar-track.hp-bar-armored {
+  border-color: #6ec4ff;
+  box-shadow: 0 0 10px rgba(110, 196, 255, 0.55), 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+.hp-bar-danger-slice {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 210, 120, 0.85) 0px,
+    rgba(255, 210, 120, 0.85) 4px,
+    rgba(195, 28, 28, 0.92) 4px,
+    rgba(195, 28, 28, 0.92) 8px
+  );
+  animation: danger-pulse 1.05s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.intent-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* StS Rest Site Medallions (Bonfire Hub) */
+.bonfire-hub-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 18px;
+}
+
+.bonfire-medallion-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.bonfire-medallion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: #f4e6ce;
+  cursor: pointer;
+  padding: 4px 6px;
+  transition: transform 0.14s ease;
+}
+
+.bonfire-medallion:hover {
+  transform: translateY(-5px) scale(1.06);
+}
+
+.bonfire-medallion-orb {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a2d24 0%, #1a1310 85%);
+  border: 2px solid rgba(212, 161, 69, 0.65);
+  box-shadow: 0 5px 0 #090708, 0 8px 20px rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.bonfire-medallion:hover .bonfire-medallion-orb {
+  border-color: #ffe199;
+  box-shadow: 0 6px 0 #090708, 0 0 22px rgba(242, 193, 78, 0.55);
+}
+
+.bonfire-medallion.medallion-ember .bonfire-medallion-orb {
+  border-color: #e8872c;
+  box-shadow: 0 5px 0 #090708, 0 0 18px rgba(232, 135, 44, 0.48);
+}
+
+.bonfire-medallion-label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 5px #000;
+}
+
+.bonfire-medallion-sub {
+  font-size: 11px;
+  color: #d8cbb8;
+  text-shadow: 0 1px 4px #000;
+}
+
+/* Spoils / Reward Stage */
+.spoils-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
+}
+
+.spoils-loot-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  text-shadow: 0 2px 6px #000;
+}
+
+.spoils-token {
+  white-space: nowrap;
+}
+
+.spoils-relic-medallion {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 999px;
+  background: rgba(34, 25, 18, 0.88);
+  border: 1.5px solid var(--border-gold);
+  color: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.spoils-relic-medallion:hover:not(:disabled) {
+  transform: scale(1.03);
+  box-shadow: 0 0 18px rgba(242, 193, 78, 0.45);
+}
+
+.spoils-relic-medallion.claimed {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.spoils-relic-orb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #4d3b27, #1c1510);
+  border: 1.5px solid var(--border-gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.spoils-skip-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(38, 24, 19, 0.94);
+  border: 1.5px solid var(--ember);
+}
+
+/* Merchant's Rug (Shop Screen) */
+.shop-rug {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(102, 34, 28, 0.42) 0%, rgba(36, 18, 16, 0.82) 100%);
+  border: 2px dashed rgba(212, 161, 69, 0.45);
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.65);
+}
+
+.shop-cards-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.shop-item-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-item-slot.is-sold .game-card {
+  opacity: 0.32;
+  filter: grayscale(0.85);
+}
+
+.shop-price-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--soul);
+  text-shadow: 0 1px 4px #000;
+}
+
+.shop-price-tag.too-costly {
+  color: #ff7b7b;
+  opacity: 0.85;
+}
+
+.sold-wax-stamp {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  padding: 3px 12px;
+  border: 2px solid #ff9c9c;
+  border-radius: 4px;
+  background: rgba(135, 22, 22, 0.92);
+  color: #ffe8e8;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+}
+
+.sold-wax-stamp-inline {
+  padding: 2px 8px;
+  border: 1.5px solid #ff9c9c;
+  border-radius: 4px;
+  background: rgba(135, 22, 22, 0.88);
+  color: #ffe8e8;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.shop-relics-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.shop-relic-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(24, 18, 15, 0.76);
+  border: 1.5px solid rgba(183, 163, 135, 0.35);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.shop-relic-item.can-buy:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.shop-relic-item.is-sold {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Event Shrine Folio */
+.event-folio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 22px;
+  max-width: 600px;
+  width: 100%;
+  border-radius: 8px;
+  background: rgba(28, 22, 18, 0.9);
+  border: 1.5px solid rgba(212, 161, 69, 0.65);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+}
+
+.event-choice-ribbon {
+  text-align: left;
+  padding: 9px 14px;
+  background: rgba(42, 33, 27, 0.9);
+}
+
+.outcome-stat-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid var(--border-parchment);
+  background: rgba(24, 18, 15, 0.85);
+}
+
+.outcome-stat-tag.tag-soul {
+  border-color: var(--soul);
+  color: #bff5f0;
+}
+
+.outcome-stat-tag.tag-hp {
+  border-color: #d65454;
+  color: #ffb8b0;
+}
+
+.outcome-stat-tag.tag-gold {
+  border-color: var(--gold);
+  color: #ffe6a3;
+}
+
+/* Dark Souls Mist Band (Death / Victory) */
+.souls-banner-band {
+  width: 100%;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.souls-banner-band.band-crimson {
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 4, 4, 0.85) 28%, rgba(12, 4, 4, 0.85) 72%, transparent 100%);
+  border-top: 1px solid rgba(185, 35, 35, 0.4);
+  border-bottom: 1px solid rgba(185, 35, 35, 0.4);
+}
+
+.souls-banner-band.band-gold {
+  background: linear-gradient(90deg, transparent 0%, rgba(20, 14, 6, 0.85) 28%, rgba(20, 14, 6, 0.85) 72%, transparent 100%);
+  border-top: 1px solid rgba(242, 193, 78, 0.45);
+  border-bottom: 1px solid rgba(242, 193, 78, 0.45);
+}
+
+.souls-banner-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 6vw, 56px);
+  letter-spacing: 0.22em;
+}
+
+.souls-banner-title.title-crimson {
+  color: #cf2e2e;
+  text-shadow: 0 0 28px rgba(195, 35, 35, 0.72);
+}
+
+.souls-banner-title.title-gold {
+  color: #f2c14e;
+  text-shadow: 0 0 28px rgba(242, 193, 78, 0.55);
+}
+
 .tab-btn {
   padding: 6px 14px;
   border-radius: 6px;
   border: 1px solid var(--border-ash);
-  background: rgba(28, 22, 34, 0.9);
+  background: #28211c;
   color: var(--text-muted);
   cursor: pointer;
   font-weight: 600;
@@ -1715,7 +2198,7 @@ body,
 .tab-btn.active {
   border-color: var(--ember);
   color: #fff;
-  background: rgba(184, 93, 29, 0.28);
+  background: rgba(184, 93, 29, 0.34);
 }
 
 .attr-grid {
@@ -1780,11 +2263,54 @@ body,
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #17131c;
-  border: 1px solid var(--border-gold);
-  border-radius: 10px;
+  background: #221b17;
+  border: 2px solid var(--border-gold);
+  border-radius: 8px;
+  box-shadow: 0 8px 0 #090708, 0 18px 36px rgba(0, 0, 0, 0.85);
   padding: 14px 16px;
   overflow: hidden;
+}
+
+@keyframes popover-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bonfire-flicker {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes trail-march {
+  0% {
+    stroke-dashoffset: 26;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes danger-pulse {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 @keyframes pulse-soft {
@@ -1943,16 +2469,23 @@ body,
     padding: 32px 10px 4px;
     margin-top: -14px;
   }
-  .bonfire-rest-stage {
-    padding-bottom: 4px;
+  .bonfire-hub-stage {
+    padding-bottom: 6px;
   }
-  .bonfire-rest-actions {
-    padding: 7px 14px;
-    gap: 4px;
+  .bonfire-medallion-orb {
+    width: 52px;
+    height: 52px;
   }
-  .bonfire-rest-cta {
-    padding: 6px 16px;
-    font-size: 13px;
+  .class-fan-slot .game-card {
+    width: 88px;
+    min-width: 82px;
+    height: 118px;
+  }
+  .class-fan-slot .card-art-frame {
+    height: 34px;
+  }
+  .class-fan-slot .card-desc {
+    display: none;
   }
   .game-card {
     width: 108px;

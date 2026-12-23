@@ -2,12 +2,11 @@
 
 ## Design Principles
 
-1. **Game Stage, Not Office Presentation (No Boxy or Form UI):** Every screen must feel like a live *Slay the Spire* game stage—never a slide deck, SaaS dashboard, or web form. No permanent sidebars, no dashed region boxes, no rectangular cards wrapping characters, no opaque boxes covering dioramas, and **no dead disabled placeholder buttons** like `"You Are Here"` or `"Adjacent Only"`. Communicate location and state diegetically (e.g., miniature Hero paper standee pawn standing on the current map node, borderless floating intents above enemy heads, sleek floating floor HP bars), and only show action buttons when a real action exists.
-2. **Icons First, Details on Examination:** Communicate state with crisp icons + numbers (`⚔ 8`, `🛡 10`, `☠ 5`); show full text, math, and drop tables in touch-friendly Inspect Popovers.
-3. **Instant Silhouette Recognition:** Distinct card frames per type (Attack / Skill / Power / Curse), distinct inked map symbols, and color-coded live numbers (green = boosted, red = weakened).
-4. **Zero Mental Math:** Always compute and display live effective damage, total incoming damage vs. Block, `☠ LETHAL` indicators, and Before → After stat/upgrade previews.
-5. **Confirm Meaningful Choices, Never Mutate Silently:** Preview before spending Souls (Card Forge, Level Up), confirm before skipping unclaimed loot, and always showcase Event/Reward outcomes visually.
-6. **Readable Pacing & Strict Layering:** Non-blocking snappy player combos; sequential spotlighted Enemy Turns (`1×` / `2×`); cards always draw on top of enemies with locked hand height.
+1. **This is a GAME, not a presentation.** Do not use typical web design; prefer vivid, lively, graphical ways to show info.
+2. **Do not add a UI component unless it's for a good reason.** Every element on screen must earn its space—if information can live directly on the world, character, card, or map, don't add another bar, box, pill, or modal.
+3. **Icons & Silhouettes First, Details on Examination:** Communicate at a glance with vivid iconography and distinct shapes; tuck math, rules, and drop tables behind touch-friendly inspection.
+4. **Zero Mental Math & Clear Feedback:** Show live effective damage, incoming damage vs. Block, lethal indicators, Before → After previews, and vivid outcome showcases—never mutate state silently.
+5. **Lively, Readable Pacing:** Snappy player combos, sequential spotlighted enemy turns (`1×`/`2×`), and strict layering where cards always sit above the battlefield.
 
 ---
 

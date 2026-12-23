@@ -96,6 +96,7 @@ data class StepPartyUiState(
     val deliveringPostcard: Postcard? = null,
     val isSendingPostcard: Boolean = false,
     val bulletinPosts: List<BulletinPost> = emptyList(),
+    val unreadChatCount: Int = 0,
     val isPostingBulletin: Boolean = false,
     val kickVotesByTarget: Map<String, KickVoteSummary> = emptyMap(),
     val kickedFromRoomId: String? = null,
@@ -289,7 +290,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     repo.observeRoomBulletin(roomId)
                         .catch { /* keep existing feed on transient listener error */ }
                         .collect { posts ->
-                            _uiState.update { it.copy(bulletinPosts = posts) }
+                            val myUid = _uiState.value.profile.userId
+                            val lastSeen = PawPartyNotificationHelper.getLastSeenChatMs(getApplication())
+                            val unread = posts.count { it.createdAtMs > lastSeen && it.authorUserId != myUid }
+                            _uiState.update { it.copy(bulletinPosts = posts, unreadChatCount = unread) }
+                            refreshHomeWidget()
+                            if (!isAppInForeground) {
+                                PawPartyNotificationHelper.notifyUnreadChatBadge(
+                                    getApplication(),
+                                    unread,
+                                    _uiState.value.language,
+                                )
+                            } else if (unread == 0) {
+                                PawPartyNotificationHelper.cancelUnreadChatBadge(getApplication())
+                            }
                         }
                 }
         }
@@ -1732,7 +1746,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             foodInv[fid] = (foodInv[fid] ?: 0) + 1
                             validEvents.add(ev)
                         }
-                    } else if (ev.isMention) {
+                    } else if (ev.isMention || ev.isChatPhoto) {
                         validEvents.add(ev)
                     }
                 }
@@ -2345,6 +2359,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             avatarFrame1Url = profile.avatarFrame1Url,
             avatarFrame2Url = profile.avatarFrame2Url,
             languageCode = state.language.code,
+            unreadChatCount = state.unreadChatCount,
         )
         PawPartyWidgetStore.save(getApplication(), snapshot)
         PawPartyWidgetProvider.requestUpdate(getApplication())
@@ -2361,6 +2376,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    /** Marks Group Chat as read: clears unread counter, silent launcher badge, and widget unread line. */
+    fun markChatRead() {
+        val latestPostMs = _uiState.value.bulletinPosts.maxOfOrNull { it.createdAtMs } ?: 0L
+        PawPartyNotificationHelper.markChatSeenNow(getApplication(), latestPostMs)
+        if (_uiState.value.unreadChatCount != 0) {
+            _uiState.update { it.copy(unreadChatCount = 0) }
+        }
+        refreshHomeWidget()
     }
 
     fun postBulletin(
@@ -2408,9 +2433,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     createdAtMs = nowMs,
                 )
                 repo.createBulletinPost(profile.roomId, post)
-                // Dispatch in-app + OS mention notifications to tagged teammates (best-effort)
+                // Dispatch in-app + OS notifications:
+                // 1) @mentioned teammates always receive TYPE_MENTION (loud OS notification)
+                // 2) If a postcard/image is attached, ALL other room members receive TYPE_CHAT_PHOTO (loud OS notification)
+                val preview = if (hydratedCard != null) {
+                    if (trimmed.isNotBlank()) "🖼️ $trimmed".take(60) else "🖼️"
+                } else {
+                    trimmed.ifBlank { "💬" }.take(60)
+                }
                 if (cleanMentions.isNotEmpty()) {
-                    val preview = trimmed.ifBlank { "📮" }.take(60)
                     for (targetUid in cleanMentions) {
                         runCatching {
                             repo.sendSocialEvent(
@@ -2423,6 +2454,31 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                     toUserId = targetUid,
                                     heartBonus = 0.0,
                                     mentionPreview = preview,
+                                    createdAtMs = nowMs,
+                                ),
+                            )
+                        }
+                    }
+                }
+                if (hydratedCard != null) {
+                    val mentionSet = cleanMentions.toSet()
+                    val otherMembers = _uiState.value.roomCurrent?.players
+                        .orEmpty()
+                        .map { it.userId }
+                        .filter { it.isNotBlank() && it != profile.userId && it !in mentionSet }
+                        .distinct()
+                    for (targetUid in otherMembers) {
+                        runCatching {
+                            repo.sendSocialEvent(
+                                roomId = profile.roomId,
+                                event = SocialEvent(
+                                    id = "photo_${nowMs}_${targetUid.take(6)}_${(100..999).random()}",
+                                    type = SocialEvent.TYPE_CHAT_PHOTO,
+                                    fromUserId = profile.userId,
+                                    fromDisplayName = profile.displayName.ifBlank { "Friend" },
+                                    toUserId = targetUid,
+                                    heartBonus = 0.0,
+                                    mentionPreview = trimmed.take(60).ifBlank { null },
                                     createdAtMs = nowMs,
                                 ),
                             )

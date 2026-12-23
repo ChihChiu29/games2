@@ -222,6 +222,7 @@ export interface PawPartyState {
   recentForageDrops?: ForagedDrop[];
   kickVotesByTarget: Record<string, KickVoteSummary>;
   bulletinPosts: BulletinPost[];
+  unreadChatCount?: number;
   receivedPostcards: PostcardData[];
   sentPostcards: PostcardData[];
   deliveringPostcard: PostcardData | null;

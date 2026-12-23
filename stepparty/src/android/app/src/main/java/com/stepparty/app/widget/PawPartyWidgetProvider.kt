@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import android.view.View
 import android.widget.RemoteViews
 import com.stepparty.app.MainActivity
 import com.stepparty.app.R
@@ -70,6 +71,14 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        internal fun formatUnreadLine(unreadCount: Int, isZh: Boolean, isKo: Boolean = false): String {
+            return when {
+                isZh -> "💬 有 $unreadCount 則未讀訊息"
+                isKo -> "💬 읽지 않은 메시지 ${unreadCount}개"
+                else -> if (unreadCount == 1) "💬 1 unread message" else "💬 $unreadCount unread messages"
+            }
+        }
+
         private fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -89,6 +98,12 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, titleText)
             views.setTextViewText(R.id.widget_rank_badge, formatRankBadge(snap.rank, snap.roomId, isZh, isKo))
             views.setTextViewText(R.id.widget_steps_line, formatStepsLine(snap.todaySteps, snap.weeklySteps, isZh, isKo))
+            if (snap.unreadChatCount > 0) {
+                views.setTextViewText(R.id.widget_unread_line, formatUnreadLine(snap.unreadChatCount, isZh, isKo))
+                views.setViewVisibility(R.id.widget_unread_line, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_unread_line, View.GONE)
+            }
 
             val customBmp = if (snap.avatarType == "custom" && !snap.avatarBase64.isNullOrBlank()) {
                 decodeSafeWidgetBitmap(snap.avatarBase64)
@@ -119,6 +134,9 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (snap.unreadChatCount > 0) {
+                    putExtra("open_target", "social")
+                }
             }
             val pendingIntent = PendingIntent.getActivity(
                 context,

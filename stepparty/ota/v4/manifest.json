@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.31",
+  "bundleVersion": "1.32",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "3c0a9053a707228cb057e899ff0d3e078d39310635a81c7340112063f09b3fbe",
-  "changelogEn": "v1.31: Fixed Group Chat @mention (1-tap with keyboard open, live @filter, CJK support, boundary-aware matching), and tapping the APK update banner now directly starts downloading & installing with live % progress!",
-  "changelogZh": "v1.31：修復群聊 @ 標記（鍵盤開啟時可一鍵點選、即時篩選、支援中韓文與精準邊界比對），點擊主程式更新橫幅直接開始下載安裝並顯示進度！"
+  "sha256": "82038dc347644dc9b5219164e1216222d41e468f6d9b8c5a4c60f20e58b4d59e",
+  "changelogEn": "v1.32: Smart Group Chat notifications (photo notifies everyone, text shows unread badge), renamed Chat tab, Home Widget unread counter, and full EN/ZH/KO coverage!",
+  "changelogZh": "v1.32：智慧群聊通知（發圖通知全房、純文字顯示未讀徽章）、分頁改名為「群聊」、桌面小工具顯示未讀訊息、完整三語支援！"
 }

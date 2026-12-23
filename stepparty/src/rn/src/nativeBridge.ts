@@ -173,6 +173,7 @@ export const PawPartyBridge = {
   addBulletinComment: (postId: string, text: string) => Native?.addBulletinComment?.(postId, text),
   deleteBulletinComment: (postId: string, commentId: string) => Native?.deleteBulletinComment?.(postId, commentId),
   dismissWeeklyRecap: () => Native?.dismissWeeklyRecap?.(),
+  markChatRead: () => Native?.markChatRead?.(),
   deleteBulletinPost: (postId: string) => Native?.deleteBulletinPost(postId),
   loadRoomHistory: () => Native?.loadRoomHistory(),
   loadDailyHistory: (days: number) => Native?.loadDailyHistory(days),

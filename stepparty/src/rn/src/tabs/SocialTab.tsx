@@ -90,13 +90,21 @@ export function SocialTab({
     [attachedPostcardId, combinedPostcards, state.receivedPostcards],
   );
 
-  // Reset initial-scroll lock whenever switching back into Group Chat subtab
+  // Reset initial-scroll lock & clear unread chat counter whenever viewing Group Chat
   useEffect(() => {
     if (socialSub === 0) {
       hasInitialScrollRef.current = false;
       isNearBottomRef.current = true;
+      PawPartyBridge.markChatRead();
     }
   }, [socialSub]);
+
+  // Keep unread counter cleared when new messages arrive while Group Chat is open
+  useEffect(() => {
+    if (socialSub === 0 && (state.unreadChatCount ?? 0) > 0) {
+      PawPartyBridge.markChatRead();
+    }
+  }, [socialSub, state.unreadChatCount, chatMessages.length]);
 
   // Auto-scroll to bottom when new chat messages arrive (or on initial open)
   useEffect(() => {

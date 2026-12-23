@@ -23,6 +23,7 @@ data class PawPartyWidgetSnapshot(
     val avatarFrame1Url: String? = null,
     val avatarFrame2Url: String? = null,
     val languageCode: String = "",
+    val unreadChatCount: Int = 0,
 )
 
 /**
@@ -46,6 +47,7 @@ object PawPartyWidgetStore {
     private const val KEY_CACHED_REMOTE_URL = "cached_remote_url"
     private const val KEY_CACHED_REMOTE_URL_2 = "cached_remote_url_2"
     private const val KEY_LANG_CODE = "lang_code"
+    private const val KEY_UNREAD_CHAT_COUNT = "unread_chat_count"
     private const val CACHE_FILE_NAME = "widget_pet_cache.png"
     private const val CACHE_FILE_NAME_2 = "widget_pet_cache_2.png"
     private const val MAX_CACHE_PX = 220
@@ -65,6 +67,7 @@ object PawPartyWidgetStore {
             .putString(KEY_AVATAR_FRAME1_URL, snapshot.avatarFrame1Url)
             .putString(KEY_AVATAR_FRAME2_URL, snapshot.avatarFrame2Url)
             .putString(KEY_LANG_CODE, snapshot.languageCode)
+            .putInt(KEY_UNREAD_CHAT_COUNT, snapshot.unreadChatCount.coerceAtLeast(0))
             .apply()
     }
 
@@ -83,6 +86,7 @@ object PawPartyWidgetStore {
             avatarFrame1Url = prefs.getString(KEY_AVATAR_FRAME1_URL, null),
             avatarFrame2Url = prefs.getString(KEY_AVATAR_FRAME2_URL, null),
             languageCode = prefs.getString(KEY_LANG_CODE, "").orEmpty(),
+            unreadChatCount = prefs.getInt(KEY_UNREAD_CHAT_COUNT, 0).coerceAtLeast(0),
         )
     }
 

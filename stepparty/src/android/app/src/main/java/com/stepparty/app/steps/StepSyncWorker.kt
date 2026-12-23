@@ -68,8 +68,21 @@ class StepSyncWorker(
                     PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, lang)
                 }
             }
+            val unreadChatCount = runCatching {
+                val recentPosts = repo.getRecentBulletinPosts(profile.roomId, limit = 30)
+                val lastSeen = PawPartyNotificationHelper.getLastSeenChatMs(applicationContext)
+                recentPosts.count { it.createdAtMs > lastSeen && it.authorUserId != profile.userId }
+            }.getOrDefault(0)
+            PawPartyNotificationHelper.notifyUnreadChatBadge(applicationContext, unreadChatCount, lang)
 
-            if (entries.isEmpty()) return Result.success()
+            if (entries.isEmpty()) {
+                val prevSnap = PawPartyWidgetStore.load(applicationContext)
+                if (prevSnap.unreadChatCount != unreadChatCount) {
+                    PawPartyWidgetStore.save(applicationContext, prevSnap.copy(unreadChatCount = unreadChatCount))
+                    PawPartyWidgetProvider.requestUpdate(applicationContext)
+                }
+                return Result.success()
+            }
             repo.syncDailySteps(profile = profile, entries = entries) { newRawDelta ->
                 val walkingIds = profile.effectiveWalkingPetIds()
                 if (walkingIds.isEmpty()) return@syncDailySteps 0
@@ -163,6 +176,7 @@ class StepSyncWorker(
                     avatarFrame1Url = profile.avatarFrame1Url,
                     avatarFrame2Url = profile.avatarFrame2Url,
                     languageCode = profile.languageCode,
+                    unreadChatCount = unreadChatCount,
                 ),
             )
             if (profile.avatarType == "preset" && !profile.avatarFrame1Url.isNullOrBlank()) {

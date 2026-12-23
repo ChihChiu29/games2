@@ -340,7 +340,8 @@ object PawPartyBridgeHolder {
             }
         })
 
-        // Bulletin Posts
+        // Bulletin / Group Chat Posts
+        root.put("unreadChatCount", state.unreadChatCount)
         root.put("bulletinPosts", JSONArray().apply {
             state.bulletinPosts.forEach { post ->
                 put(serializeBulletinJson(post))

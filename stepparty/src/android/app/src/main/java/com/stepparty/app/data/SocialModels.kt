@@ -18,11 +18,13 @@ data class SocialEvent(
     val isCheer: Boolean get() = type == TYPE_CHEER
     val isSnackGift: Boolean get() = type == TYPE_SNACK && !foodId.isNullOrBlank()
     val isMention: Boolean get() = type == TYPE_MENTION
+    val isChatPhoto: Boolean get() = type == TYPE_CHAT_PHOTO
 
     companion object {
         const val TYPE_CHEER = "cheer"
         const val TYPE_SNACK = "snack"
         const val TYPE_MENTION = "mention"
+        const val TYPE_CHAT_PHOTO = "chat_photo"
         const val CHEER_HEART_BONUS = 0.10
     }
 }

@@ -1323,6 +1323,21 @@ class FirebaseRepository(private val context: Context) {
         awaitClose { reg.remove() }
     }
 
+    /** One-shot fetch of recent Group Chat messages (used by background StepSyncWorker for unread counts). */
+    suspend fun getRecentBulletinPosts(roomId: String, limit: Int = 30): List<BulletinPost> {
+        if (roomId.isBlank()) return emptyList()
+        ensureSignedIn()
+        val db = requireDb()
+        val cleanRoom = normalizeRoomId(roomId)
+        val snap = db.collection("rooms").document(cleanRoom)
+            .collection("bulletin")
+            .orderBy("createdAtMs", Query.Direction.DESCENDING)
+            .limit(limit.coerceIn(1, 100).toLong())
+            .get()
+            .await()
+        return snap.documents.mapNotNull { doc -> parseBulletinPost(doc) }
+    }
+
     /**
      * Publishes a new Bulletin / Moments post (with optional attached postcard) and
      * prunes any overflow posts beyond the latest [BulletinPost.MAX_POSTS_PER_ROOM] (50).

@@ -44,8 +44,8 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   return (
     <AppDialog
       icon="🐾"
-      title={isZh ? `拜訪 ${friend.displayName} 的夥伴` : `Visiting ${friend.displayName}'s Pet`}
-      subtitle={`👣 ${fmtNum(friend.weeklySteps)} ${isZh ? '本週分數' : 'weekly score'}${(friend.walkStreak ?? 0) > 0 ? ` · 🔥 ${friend.walkStreak}d` : ''}`}
+      title={t3(lang, `Visiting ${friend.displayName}'s Pet`, `拜訪 ${friend.displayName} 的夥伴`, `${friend.displayName}님의 펫 방문`)}
+      subtitle={`👣 ${fmtNum(friend.weeklySteps)} ${t3(lang, 'weekly score', '本週分數', '주간 점수')}${(friend.walkStreak ?? 0) > 0 ? ` · 🔥 ${friend.walkStreak}d` : ''}`}
       onClose={onClose}
       centerBody
       footer={
@@ -60,16 +60,21 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
                     icon="🚪"
                     title={
                       votedByMe
-                        ? (isZh ? `收回對 ${friend.displayName} 的投票？` : `Withdraw kick vote for ${friend.displayName}?`)
-                        : (isZh ? `匿名投票移出 ${friend.displayName}？` : `Vote to kick ${friend.displayName}?`)
+                        ? t3(lang, `Withdraw kick vote for ${friend.displayName}?`, `收回對 ${friend.displayName} 的投票？`, `${friend.displayName}님 추방 투표를 철회할까요?`)
+                        : t3(lang, `Vote to kick ${friend.displayName}?`, `匿名投票移出 ${friend.displayName}？`, `${friend.displayName}님 추방에 투표할까요?`)
                     }
-                    message={
-                      isZh
-                        ? `滿 3 票將移出房間（目前 ${voteCount}/3 票），7 天後才可重新加入，投票完全匿名。`
-                        : `Removed at 3 votes (currently ${voteCount}/3) with a 7-day cooldown. Completely anonymous.`
+                    message={t3(
+                      lang,
+                      `Removed at 3 votes (currently ${voteCount}/3) with a 7-day cooldown. Completely anonymous.`,
+                      `滿 3 票將移出房間（目前 ${voteCount}/3 票），7 天後才可重新加入，投票完全匿名。`,
+                      `3표 달성 시 방에서 제외되며 7일간 재입장이 제한됩니다 (현재 ${voteCount}/3표, 완전 익명).`,
+                    )}
+                    cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                    confirmLabel={
+                      votedByMe
+                        ? t3(lang, 'Withdraw', '收回', '철회')
+                        : t3(lang, 'Vote Kick', '確認投票', '투표하기')
                     }
-                    cancelLabel={isZh ? '取消' : 'Cancel'}
-                    confirmLabel={votedByMe ? (isZh ? '收回' : 'Withdraw') : (isZh ? '確認投票' : 'Vote Kick')}
                     destructive={!votedByMe}
                     onConfirm={() => PawPartyBridge.voteToKick(friend.userId, friend.displayName)}
                     onClose={closeConfirm}
@@ -80,10 +85,10 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
           >
             <Text style={[styles.outlineBtnText, { color: COLORS.muted, fontSize: 12 }]}>
               {votedByMe
-                ? (isZh ? `🚪 已投票移出 (${voteCount}/3) · 點擊收回` : `🚪 Voted to Kick (${voteCount}/3) · Withdraw`)
+                ? t3(lang, `🚪 Voted to Kick (${voteCount}/3) · Withdraw`, `🚪 已投票移出 (${voteCount}/3) · 點擊收回`, `🚪 추방 투표 완료 (${voteCount}/3) · 철회`)
                 : voteCount > 0
-                  ? (isZh ? `🚪 匿名投票移出 (${voteCount}/3)` : `🚪 Vote to Kick (${voteCount}/3)`)
-                  : (isZh ? '🚪 匿名投票移出房間' : '🚪 Vote to Kick from Room')}
+                  ? t3(lang, `🚪 Vote to Kick (${voteCount}/3)`, `🚪 匿名投票移出 (${voteCount}/3)`, `🚪 익명 추방 투표 (${voteCount}/3)`)
+                  : t3(lang, '🚪 Vote to Kick from Room', '🚪 匿名投票移出房間', '🚪 방에서 익명 추방 투표')}
             </Text>
           </TouchableOpacity>
         </View>

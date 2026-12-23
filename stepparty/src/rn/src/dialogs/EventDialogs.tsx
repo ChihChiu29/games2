@@ -76,8 +76,16 @@ export function GachaResultDialog({
   return (
     <AppDialog
       icon="✨"
-      title={roll.isNew ? (isZh ? '獲得新角色！' : 'NEW PET!') : (isZh ? '獲得星星碎片 +1' : '+1 Star Dust')}
-      subtitle={roll.guaranteedByPity ? (isZh ? '🌟 保底必中未擁有角色！' : '🌟 Pity Guaranteed New Pet!') : undefined}
+      title={
+        roll.isNew
+          ? t3(lang, 'NEW PET!', '獲得新角色！', '새 펫 획득!')
+          : t3(lang, '+1 Star Dust', '獲得星星碎片 +1', '별가루 +1 획득')
+      }
+      subtitle={
+        roll.guaranteedByPity
+          ? t3(lang, '🌟 Pity Guaranteed New Pet!', '🌟 保底必中未擁有角色！', '🌟 천장 확정 새 펫!')
+          : undefined
+      }
       onClose={onClose}
       centerBody
       footer={
@@ -96,13 +104,13 @@ export function GachaResultDialog({
               onClose();
             }}
           >
-            <Text style={styles.primaryBtnText}>🐾 {isZh ? '立刻裝備！' : 'Equip Now!'}</Text>
+            <Text style={styles.primaryBtnText}>🐾 {t3(lang, 'Equip Now!', '立刻裝備！', '지금 장착!')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.outlineBtn}
             onPress={onClose}
           >
-            <Text style={styles.outlineBtnText}>{isZh ? '太棒了！' : 'Awesome!'}</Text>
+            <Text style={styles.outlineBtnText}>{t3(lang, 'Awesome!', '太棒了！', '좋아요!')}</Text>
           </TouchableOpacity>
         </View>
       }
@@ -135,7 +143,7 @@ export function WeeklyRecapDialog({
   state: PawPartyState;
   onClose: () => void;
 }) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
   const players = state.roomCurrent?.players ?? [];
   const podium = recap.rankings.slice(0, 3);
   const myEntry = recap.rankings.find(r => r.userId === state.profile.userId);
@@ -144,7 +152,7 @@ export function WeeklyRecapDialog({
   return (
     <AppDialog
       icon="🏆"
-      title={isZh ? '上週派對結算！' : "Last Week's Recap!"}
+      title={t3(lang, "Last Week's Recap!", '上週派對結算！', '지난주 파티 결산!')}
       subtitle={`📅 ${recap.weekStart} ~ ${recap.weekEnd}`}
       onClose={onClose}
       centerBody
@@ -153,14 +161,14 @@ export function WeeklyRecapDialog({
           style={styles.primaryBtn}
           onPress={onClose}
         >
-          <Text style={styles.primaryBtnText}>{isZh ? '開始新的一週！🐾' : 'Start New Week! 🐾'}</Text>
+          <Text style={styles.primaryBtnText}>{t3(lang, 'Start New Week! 🐾', '開始新的一週！🐾', '새 한 주 시작! 🐾')}</Text>
         </TouchableOpacity>
       }
     >
       {wonCrown && (
         <View style={[styles.chip, { marginBottom: 8 }]}>
           <Text style={styles.chipText}>
-            👑 {isZh ? '恭喜奪冠！獲得 +1 抽獎券 🎟️' : 'You won #1! Earned +1 Gacha Ticket 🎟️'}
+            👑 {t3(lang, 'You won #1! Earned +1 Gacha Ticket 🎟️', '恭喜奪冠！獲得 +1 抽獎券 🎟️', '1위 축하해요! 뽑기 티켓 +1 🎟️')}
           </Text>
         </View>
       )}
@@ -295,7 +303,14 @@ export function SocialInboxDialog({
                       `💬 ${ev.fromDisplayName} 在群聊標記了你：「${ev.mentionPreview ?? ''}」`,
                       `💬 ${ev.fromDisplayName}님이 멘션했어요: "${ev.mentionPreview ?? ''}"`,
                     )
-                  : food
+                  : ev.type === 'chat_photo'
+                    ? t3(
+                        lang,
+                        `🖼️ ${ev.fromDisplayName} shared a postcard in Chat${ev.mentionPreview ? `: "${ev.mentionPreview}"` : '!'}`,
+                        `🖼️ ${ev.fromDisplayName} 在群聊分享了明信片${ev.mentionPreview ? `：「${ev.mentionPreview}」` : '！'}`,
+                        `🖼️ ${ev.fromDisplayName}님이 채팅에 엽서를 공유했어요${ev.mentionPreview ? `: "${ev.mentionPreview}"` : '!'}`,
+                      )
+                    : food
                     ? t3(
                         lang,
                         `🎁 ${ev.fromDisplayName} gifted you ${food.emoji} ${foodDisplayName(lang, food)}!`,

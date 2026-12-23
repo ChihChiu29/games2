@@ -337,6 +337,11 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun markChatRead() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.markChatRead() }
+    }
+
+    @ReactMethod
     fun deleteBulletinPost(postId: String) {
         scope.launch {
             val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch

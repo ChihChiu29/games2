@@ -26,9 +26,12 @@ object PawPartyNotificationHelper {
     const val CHANNEL_SOCIAL = "pawparty_social"
     const val CHANNEL_PETS = "pawparty_pets"
     const val CHANNEL_UPDATES = "pawparty_updates"
+    const val CHANNEL_UNREAD = "pawparty_unread"
 
     private const val PREFS_NAME = "pawparty_notify_prefs"
     private const val KEY_NOTIFIED_IDS = "notified_ids_csv"
+    private const val KEY_LAST_SEEN_CHAT_MS = "last_seen_chat_ms"
+    private const val NOTIF_ID_UNREAD_BADGE = 9001
     private const val MAX_STORED_IDS = 200
 
     fun ensureChannels(context: Context) {
@@ -55,6 +58,16 @@ object PawPartyNotificationHelper {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "PawParty content & app updates"
+            },
+            NotificationChannel(
+                CHANNEL_UNREAD,
+                "Unread Chat Badge",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Silent unread chat counter for app icon badge"
+                setShowBadge(true)
+                enableVibration(false)
+                setSound(null, null)
             },
         )
         channels.forEach { nm.createNotificationChannel(it) }
@@ -85,6 +98,79 @@ object PawPartyNotificationHelper {
 
     fun markAlreadySeen(context: Context, dedupKey: String) {
         markIfNew(context, dedupKey)
+    }
+
+    /**
+     * Returns the last timestamp the user opened/read Group Chat.
+     * Initializes to `now` on first install/upgrade so existing history does not trigger stale unread badges.
+     */
+    fun getLastSeenChatMs(context: Context): Long {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existing = prefs.getLong(KEY_LAST_SEEN_CHAT_MS, 0L)
+        if (existing > 0L) return existing
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong(KEY_LAST_SEEN_CHAT_MS, now).apply()
+        return now
+    }
+
+    /** Marks all Group Chat messages up to [latestMs] as read and clears any silent unread badge. */
+    fun markChatSeenNow(context: Context, latestMs: Long = System.currentTimeMillis()) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ts = maxOf(latestMs, System.currentTimeMillis())
+        prefs.edit().putLong(KEY_LAST_SEEN_CHAT_MS, ts).apply()
+        cancelUnreadChatBadge(context)
+    }
+
+    /**
+     * Posts/updates a silent notification that drives Android's launcher icon badge counter (`setNumber`).
+     * No sound, no vibration, no heads-up popup; cleared automatically when the user opens the Chat tab.
+     */
+    fun notifyUnreadChatBadge(context: Context, unreadCount: Int, language: AppLanguage) {
+        if (unreadCount <= 0) {
+            cancelUnreadChatBadge(context)
+            return
+        }
+        if (!canPost(context)) return
+        ensureChannels(context)
+        val title = when (language) {
+            AppLanguage.ZH -> "爪步派對 群聊"
+            AppLanguage.KO -> "포파티 그룹 채팅"
+            AppLanguage.EN -> "PawParty Chat"
+        }
+        val body = when (language) {
+            AppLanguage.ZH -> "有 $unreadCount 則未讀訊息"
+            AppLanguage.KO -> "읽지 않은 메시지 ${unreadCount}개"
+            AppLanguage.EN -> if (unreadCount == 1) "1 unread message" else "$unreadCount unread messages"
+        }
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("open_target", "social")
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val pendingIntent = PendingIntent.getActivity(context, NOTIF_ID_UNREAD_BADGE, intent, piFlags)
+
+        val notif = NotificationCompat.Builder(context, CHANNEL_UNREAD)
+            .setSmallIcon(R.drawable.ic_char_shiba_1)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setNumber(unreadCount)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_UNREAD_BADGE, notif)
+        }
+    }
+
+    fun cancelUnreadChatBadge(context: Context) {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(NOTIF_ID_UNREAD_BADGE)
+        }
     }
 
     fun notifyPostcard(context: Context, postcard: Postcard, language: AppLanguage) {
@@ -131,6 +217,19 @@ object PawPartyNotificationHelper {
                     AppLanguage.ZH -> "點擊打開爪步派對查看訊息 🐾"
                     AppLanguage.KO -> "포파티를 열어 메시지를 확인하세요 🐾"
                     AppLanguage.EN -> "Tap to open PawParty and read the message 🐾"
+                }
+                t to b
+            }
+            SocialEvent.TYPE_CHAT_PHOTO -> {
+                val t = when (language) {
+                    AppLanguage.ZH -> "🖼️ ${event.fromDisplayName} 在群聊分享了明信片！"
+                    AppLanguage.KO -> "🖼️ ${event.fromDisplayName}님이 채팅에 엽서를 공유했어요!"
+                    AppLanguage.EN -> "🖼️ ${event.fromDisplayName} shared a postcard in Chat!"
+                }
+                val b = event.mentionPreview?.takeIf { it.isNotBlank() } ?: when (language) {
+                    AppLanguage.ZH -> "點擊打開群聊欣賞照片 🐾"
+                    AppLanguage.KO -> "채팅을 열어 사진을 확인하세요 🐾"
+                    AppLanguage.EN -> "Tap to open Chat and view the photo 🐾"
                 }
                 t to b
             }

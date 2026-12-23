@@ -185,14 +185,25 @@ function PawPartyShell({
   // Sync unified Global Banners (OTA update + native error/info messages)
   useEffect(() => {
     if (activeOtaBanner) {
+      const l = state?.language ?? 'en';
       notify.setBanner({
         id: 'ota_update',
         tone: 'update',
         priority: 100,
         message: applyingOta
-          ? (isZh ? `⏳ 正在下載並套用遊戲內容 v${activeOtaBanner.version}...` : `⏳ Downloading Content Patch v${activeOtaBanner.version}...`)
-          : (isZh ? `✨ 有新版遊戲內容 v${activeOtaBanner.version}！點擊立即更新` : `✨ Content Patch v${activeOtaBanner.version} available — Tap to update`),
-        actionLabel: applyingOta ? undefined : (isZh ? '更新' : 'Update'),
+          ? t3(
+              l,
+              `⏳ Downloading Content Patch v${activeOtaBanner.version}...`,
+              `⏳ 正在下載並套用遊戲內容 v${activeOtaBanner.version}...`,
+              `⏳ 콘텐츠 패치 v${activeOtaBanner.version} 다운로드 중...`,
+            )
+          : t3(
+              l,
+              `✨ Content Patch v${activeOtaBanner.version} available — Tap to update`,
+              `✨ 有新版遊戲內容 v${activeOtaBanner.version}！點擊立即更新`,
+              `✨ 콘텐츠 패치 v${activeOtaBanner.version} 출시 — 탭하여 업데이트`,
+            ),
+        actionLabel: applyingOta ? undefined : t3(l, 'Update', '更新', '업데이트'),
         onAction: applyingOta ? undefined : handleApplyOtaNow,
         onDismiss: () => {
           setOtaBanner(null);
@@ -202,7 +213,7 @@ function PawPartyShell({
     } else {
       notify.dismissBanner('ota_update');
     }
-  }, [activeOtaBanner?.version, applyingOta, isZh]);
+  }, [activeOtaBanner?.version, applyingOta, state?.language]);
 
   // App Shell (APK) update banner (priority 90, below OTA priority 100)
   useEffect(() => {
@@ -246,19 +257,23 @@ function PawPartyShell({
   // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
   useEffect(() => {
     if (state?.isOffline) {
+      const l = state.language;
       notify.setBanner({
         id: 'offline_mode',
         tone: 'warning',
         priority: 85,
-        message: isZh
-          ? '📡 離線模式 — 顯示本機 Health Connect 步數'
-          : '📡 Offline — showing local Health Connect steps',
+        message: t3(
+          l,
+          '📡 Offline — showing local Health Connect steps',
+          '📡 離線模式 — 顯示本機 Health Connect 步數',
+          '📡 오프라인 — 기기 Health Connect 걸음 수 표시 중',
+        ),
         dismissible: false,
       });
     } else {
       notify.dismissBanner('offline_mode');
     }
-  }, [state?.isOffline, isZh]);
+  }, [state?.isOffline, state?.language]);
 
   useEffect(() => {
     if (state?.errorMessage) {
@@ -642,7 +657,7 @@ function PawPartyShell({
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
           { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: state.gachaState.availableTickets },
-          { idx: 2, icon: '📢', label: t3(lang, 'Social', '動態', '소셜'), badge: unreadPostcards },
+          { idx: 2, icon: '💬', label: t3(lang, 'Chat', '群聊', '채팅'), badge: (state.unreadChatCount ?? 0) + unreadPostcards },
           { idx: 3, icon: '📊', label: t3(lang, 'History', '紀錄', '기록') },
           { idx: 4, icon: '⚙️', label: t3(lang, 'Settings', '設定', '설정') },
         ].map(item => {

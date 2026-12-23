@@ -126,8 +126,8 @@ try {
   await page.getByText('✕').last().click();
   await page.waitForTimeout(200);
 
-  // Tab 2: Social (Moments + Postcards)
-  await page.getByText(/動態/).last().click();
+  // Tab 2: Chat (Group Chat + Postcards)
+  await page.getByText(/群聊|動態/).last().click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT_DIR, '03_social_moments.png') });
   console.log('Captured 03_social_moments.png');

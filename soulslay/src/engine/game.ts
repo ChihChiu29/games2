@@ -446,6 +446,7 @@ export function chooseEventOption(
 
   const rng = new SeededRng(state.rngState);
   const node = state.map.nodes[state.event.nodeId];
+  const details: import('./types').EventOutcomeDetails = {};
 
   switch (opt.effectKind) {
     case 'gain_souls_lose_hp': {
@@ -454,6 +455,8 @@ export function chooseEventOption(
       state.hp -= loss;
       state.souls += souls;
       state.stats.soulsEarned += souls;
+      details.hpDelta = -loss;
+      details.soulsDelta = souls;
       state.event.outcomeText = `You offered ${loss} HP to the altar and claimed ${souls} Souls.`;
       break;
     }
@@ -465,10 +468,13 @@ export function chooseEventOption(
       if (upgradable.length > 0) {
         const chosen = rng.pick(upgradable);
         chosen.upgrades += 1;
+        details.upgradedCardUid = chosen.uid;
         const name = registry.cards[chosen.defId]?.name ?? chosen.defId;
         state.event.outcomeText = `A pale flame tempered your ${name} (+${chosen.upgrades})!`;
       } else {
         state.souls += 60;
+        state.stats.soulsEarned += 60;
+        details.soulsDelta = 60;
         state.event.outcomeText = 'Your deck is already forged; you claim 60 Souls instead.';
       }
       break;
@@ -480,7 +486,8 @@ export function chooseEventOption(
       const oldMax = state.maxHp;
       state.maxHp = computeMaxHp(cls?.baseHp ?? 60, state.attributes);
       if (state.maxHp > oldMax) state.hp += state.maxHp - oldMax;
-      state.event.outcomeText = `A lingering echo permanently raised your ${attr.toUpperCase()} by +1!`;
+      details.attributeGained = { attr, newValue: state.attributes[attr] };
+      state.event.outcomeText = `A lingering echo permanently raised your ${attr.toUpperCase()} to ${state.attributes[attr]}!`;
       break;
     }
     case 'gain_relic_curse': {
@@ -489,22 +496,40 @@ export function chooseEventOption(
       );
       if (pool.length > 0) {
         const rel = rng.pick(pool);
-        addRelicToState(state, rel.id);
+        const res = addRelicToState(state, rel.id);
         state.uidCounter += 1;
-        state.deck.push({ uid: `card_${state.uidCounter}`, defId: 'hollowing_curse', upgrades: 0 });
-        state.event.outcomeText = `You claimed ${rel.name}, but a Hollowing Curse clings to your deck.`;
+        const curseUid = `card_${state.uidCounter}`;
+        state.deck.push({ uid: curseUid, defId: 'hollowing_curse', upgrades: 0 });
+        details.gainedRelicId = rel.id;
+        details.relicMergeInfo = {
+          merged: res.merged,
+          oldLevel: res.oldLevel,
+          newLevel: res.newLevel,
+          autoEquipped: res.autoEquipped,
+        };
+        details.gainedCardUid = curseUid;
+        state.event.outcomeText = res.merged
+          ? `Merged duplicate ${rel.name} (Lv.${res.oldLevel} → Lv.${res.newLevel}), but a Hollowing Curse clings to your deck.`
+          : `Claimed ${rel.name}${res.autoEquipped ? ' (Equipped)' : ' (In Satchel)'}, but a Hollowing Curse clings to your deck.`;
       }
       break;
     }
-    case 'heal_full':
+    case 'heal_full': {
+      const healed = state.maxHp - state.hp;
       state.hp = state.maxHp;
-      state.event.outcomeText = 'Warm ash mends your wounds. HP fully restored.';
+      details.hpDelta = healed;
+      state.event.outcomeText =
+        healed > 0
+          ? `Warm ash mends your wounds (+${healed} HP). HP fully restored.`
+          : 'Warm ash surrounds you. Your HP is already full.';
       break;
+    }
     case 'leave':
       state.event.outcomeText = 'You step away into the mist.';
       break;
   }
 
+  state.event.outcomeDetails = details;
   state.event.resolved = true;
   if (node) {
     node.cleared = true;

@@ -910,7 +910,11 @@ body,
   box-shadow: 0 5px 0 #090708, 0 0 12px rgba(242, 193, 78, 0.35), inset 0 0 0 1px rgba(242, 193, 78, 0.45);
 }
 
-.game-card.playable:hover,
+.game-card:disabled {
+  cursor: default;
+}
+
+.game-card.playable:not(:disabled):hover,
 .game-card.selected,
 .game-card.dragging {
   transform: translateY(-16px) rotate(0deg) scale(1.06);

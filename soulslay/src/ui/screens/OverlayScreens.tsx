@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, GameState } from '../../engine/types';
@@ -18,6 +19,7 @@ export function RewardScreen({
   onFinish: () => void;
 }) {
   const r = state.reward;
+  const [pickedCardName, setPickedCardName] = useState<string | null>(null);
   if (!r) return null;
   const relicDef = r.relicDropId ? registry.relics[r.relicDropId] : null;
 
@@ -87,7 +89,10 @@ export function RewardScreen({
                   key={cid}
                   card={{ uid: `rew_${cid}`, defId: cid, upgrades: 0 }}
                   def={def}
-                  onClick={() => onClaimCard(cid)}
+                  onClick={() => {
+                    setPickedCardName(def.name);
+                    onClaimCard(cid);
+                  }}
                 />
               );
             })}
@@ -95,6 +100,23 @@ export function RewardScreen({
           <button className="btn btn-sm" onClick={() => onClaimCard(null)}>
             Skip Card
           </button>
+        </div>
+      )}
+
+      {r.cardClaimed && pickedCardName && (
+        <div
+          style={{
+            padding: '5px 12px',
+            borderRadius: 4,
+            background: 'rgba(78,205,196,0.14)',
+            border: '1.5px solid var(--soul)',
+            color: '#bff5f0',
+            fontSize: 12.5,
+            fontWeight: 700,
+          }}
+          data-testid="reward-card-claimed"
+        >
+          ✓ Added {pickedCardName} to your deck!
         </div>
       )}
 
@@ -194,39 +216,177 @@ export function EventScreen({
   onLeave: () => void;
 }) {
   const evState = state.event;
+  const [canDismiss, setCanDismiss] = useState(false);
+
+  // Brief 320ms accidental double-tap guard after an option resolves
+  useEffect(() => {
+    if (!evState?.resolved) {
+      setCanDismiss(false);
+      return;
+    }
+    const t = setTimeout(() => setCanDismiss(true), 320);
+    return () => clearTimeout(t);
+  }, [evState?.resolved]);
+
   if (!evState) return null;
   const def = registry.events[evState.eventId];
   if (!def) return null;
 
+  const details = evState.outcomeDetails;
+  const gainedRelicDef = details?.gainedRelicId ? registry.relics[details.gainedRelicId] : null;
+  const gainedRelicInst = details?.gainedRelicId
+    ? state.relics.find((r) => r.defId === details.gainedRelicId)
+    : null;
+  const gainedCardInst = details?.gainedCardUid
+    ? state.deck.find((c) => c.uid === details.gainedCardUid)
+    : null;
+  const gainedCardDef = gainedCardInst ? registry.cards[gainedCardInst.defId] : null;
+  const upgradedCardInst = details?.upgradedCardUid
+    ? state.deck.find((c) => c.uid === details.upgradedCardUid)
+    : null;
+  const upgradedCardDef = upgradedCardInst ? registry.cards[upgradedCardInst.defId] : null;
+
   return (
-    <div className="center-stage">
-      <div style={{ fontSize: 38 }}>{def.glyph}</div>
+    <div className="center-stage" style={{ gap: 10 }}>
+      <div style={{ fontSize: 34 }}>{def.glyph}</div>
       <h2 style={{ margin: 0, fontFamily: 'var(--font-display)' }}>{def.title}</h2>
-      <p style={{ maxWidth: 560, fontSize: 13, color: 'var(--text-muted)' }}>{def.description}</p>
       {!evState.resolved ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 460 }}>
-          {def.options.map((opt) => (
-            <button
-              key={opt.id}
-              className="btn"
-              style={{ textAlign: 'left', padding: '10px 14px' }}
-              onClick={() => onChoose(opt.id)}
-              data-testid={`event-opt-${opt.id}`}
-            >
-              <div>{opt.label}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>
-                {opt.description}
-              </div>
-            </button>
-          ))}
-        </div>
-      ) : (
         <>
-          <div style={{ color: 'var(--gold)', fontSize: 14 }}>{evState.outcomeText}</div>
-          <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-event">
+          <p style={{ maxWidth: 560, fontSize: 13, color: 'var(--text-muted)', margin: '0 0 4px' }}>
+            {def.description}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 480 }}>
+            {def.options.map((opt) => (
+              <button
+                key={opt.id}
+                className="btn"
+                style={{ textAlign: 'left', padding: '9px 14px' }}
+                onClick={() => onChoose(opt.id)}
+                data-testid={`event-opt-${opt.id}`}
+              >
+                <div>{opt.label}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>
+                  {opt.description}
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div
+          className="event-outcome-box"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+            padding: '12px 18px',
+            background: '#231d19',
+            border: '2px solid var(--border-gold)',
+            borderRadius: 6,
+            boxShadow: '0 5px 0 #090708',
+            maxWidth: 600,
+            width: '100%',
+          }}
+          data-testid="event-outcome-box"
+        >
+          <div style={{ color: 'var(--gold)', fontSize: 14, fontWeight: 700 }}>
+            {evState.outcomeText}
+          </div>
+
+          {/* Stat change badges */}
+          {(details?.soulsDelta || details?.hpDelta || details?.attributeGained) && (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {details.soulsDelta && details.soulsDelta !== 0 && (
+                <span className="hud-pill hud-souls">
+                  {details.soulsDelta > 0 ? `+✦ ${details.soulsDelta}` : `✦ ${details.soulsDelta}`} Souls
+                </span>
+              )}
+              {details.hpDelta && details.hpDelta !== 0 && (
+                <span className="hud-pill hud-hp">
+                  {details.hpDelta > 0 ? `+${details.hpDelta}` : details.hpDelta} HP
+                </span>
+              )}
+              {details.attributeGained && (
+                <span className="hud-pill" style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}>
+                  +1 {details.attributeGained.attr.toUpperCase()} (Now {details.attributeGained.newValue})
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Visual Showcase of Gained Relic & Gained/Upgraded Cards */}
+          {(gainedRelicDef || (gainedCardInst && gainedCardDef) || (upgradedCardInst && upgradedCardDef)) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 16,
+                flexWrap: 'wrap',
+                paddingTop: 8,
+              }}
+            >
+              {gainedRelicDef && (
+                <div
+                  className="relic-card equipped"
+                  style={{ maxWidth: 260, textAlign: 'left' }}
+                  data-testid="event-gained-relic"
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <strong>
+                      {gainedRelicDef.icon} {gainedRelicDef.name}
+                    </strong>
+                    <span style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
+                      Lv.{getRelicLevel(gainedRelicInst?.copies ?? 1)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#e5dac7' }}>
+                    {formatRelicDescription(gainedRelicDef, gainedRelicInst?.copies ?? 1)}
+                  </div>
+                  {details?.relicMergeInfo && (
+                    <div style={{ fontSize: 11, color: 'var(--soul)', fontWeight: 600 }}>
+                      {details.relicMergeInfo.merged
+                        ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
+                        : details.relicMergeInfo.autoEquipped
+                          ? 'Auto-Equipped!'
+                          : 'Stored in Satchel (Equip at Bonfire)'}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {upgradedCardInst && upgradedCardDef && (
+                <div data-testid="event-upgraded-card">
+                  <CardView
+                    card={upgradedCardInst}
+                    def={upgradedCardDef}
+                    footerOverride="Upgraded!"
+                  />
+                </div>
+              )}
+
+              {gainedCardInst && gainedCardDef && (
+                <div data-testid="event-gained-card">
+                  <CardView
+                    card={gainedCardInst}
+                    def={gainedCardDef}
+                    footerOverride="Added to Deck"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            className="btn btn-primary"
+            disabled={!canDismiss}
+            onClick={onLeave}
+            data-testid="btn-leave-event"
+          >
             Return to Map
           </button>
-        </>
+        </div>
       )}
     </div>
   );

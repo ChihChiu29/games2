@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.5.2 (Event Showcase Hover Fix — OTA Only)
+- Scoped card hover lift to `.game-card.playable:not(:disabled):hover` and added top clearance in `EventScreen` so display-only showcased cards never lift over the outcome text.
+
+### Content v0.5.1 (Event Outcome Showcase & Double-Tap Guard — OTA Only)
+- Overhauled `EventScreen` to display a full visual **Outcome Showcase** after choosing an option: renders the actual gained Relic card (icon, level, effect, auto-equipped/merged status), the actual gained or upgraded `<CardView />`, and stat-delta pills (`+Souls`, `HP`, `+Attribute`).
+- Added a `320 ms` accidental double-tap guard on `"Return to Map"` so fast taps never accidentally skip the event outcome.
+- Added `"✓ Added <Card> to your deck!"` confirmation badge on `RewardScreen`.
+
 ### Content v0.5.0 (Unique Paper Art for All 30 Cards, Per-Enemy Drop Tables & Rich Attack/Shield VFX — OTA Only)
 - **30/30 Unique Dark Paper Cardboard Card Illustrations:** Generated 22 brand-new paper-cutout card artworks so every single card in the game has its own unique art (enforced by unit test).
 - **Fixed Per-Enemy Card Drop Tables:** Every enemy now has a fixed thematic `dropCardIds` table (e.g., *Hollow Soldier* drops Vanguard weapons/shields, *Plague Acolyte* drops Venom/Poison cards, *Crypt Skeleton* drops Doom/Exhaust cards), visible when inspecting enemies in combat so players can farm specific enemies at Bonfires.

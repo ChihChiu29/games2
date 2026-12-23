@@ -371,11 +371,22 @@ export interface EventDef {
   options: EventOptionDef[];
 }
 
+export interface EventOutcomeDetails {
+  gainedRelicId?: string;
+  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; autoEquipped: boolean };
+  gainedCardUid?: string;
+  upgradedCardUid?: string;
+  soulsDelta?: number;
+  hpDelta?: number;
+  attributeGained?: { attr: AttributeKey; newValue: number };
+}
+
 export interface EventState {
   nodeId: string;
   eventId: string;
   resolved: boolean;
   outcomeText: string;
+  outcomeDetails?: EventOutcomeDetails;
 }
 
 export type GameScreen =

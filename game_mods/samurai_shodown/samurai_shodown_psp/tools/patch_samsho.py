@@ -45,9 +45,174 @@ def patch_boot_bin(boot_in, eboot_out):
     assert len(new_rom) == 8
     data[seg0_off + rom_va : seg0_off + rom_va + 8] = new_rom
 
+    # Patch Default PSP Controls (0x136418..0x136540) for SamSho II-V & V Special:
+    #   Main 4 buttons (U,I,J,K = L, Tri, Sq, X):
+    #     Square (0xf)   -> Neo A (2)  [Light Slash]
+    #     Cross  (0xe)   -> Neo B (3)  [Mid Slash]
+    #     L      (0x8)   -> Neo C (4)  [Light Kick in II / Heavy Slash in III-V]
+    #     Tri    (0xc)   -> Neo D (5)  [Mid Kick in II / Kick in III-V]
+    #   Special combo buttons (O,L = R, Circle):
+    #     SamSho II:      R (0x9) -> C+D (0x11, Heavy Kick), Circle (0xd) -> A+B (0x0c, Heavy Slash)
+    #     SamSho III-V/VS: R (0x9) -> game macro 1,           Circle (0xd) -> game macro 2
+    def patch_addiu_imm(vaddr, expected_imm, new_imm):
+        foff = seg0_off + vaddr
+        w = struct.unpack_from("<I", data, foff)[0]
+        assert (w >> 26) == 9, f"Expected addiu at {vaddr:#x}, got {w:#010x}"
+        cur_imm = w & 0xffff
+        assert cur_imm == expected_imm, f"At {vaddr:#x}: expected imm {expected_imm:#x}, got {cur_imm:#x}"
+        struct.pack_into("<I", data, foff, (w & 0xffff0000) | (new_imm & 0xffff))
+
+    # Base 4 buttons — BOTH copies of the base initializer (0x13643c/0x13644c AND 0x136690/0x1366a8!):
+    #   Triangle(0xc)->L(0x8) for Neo C, Circle(0xd)->Triangle(0xc) for Neo D
+    patch_addiu_imm(0x13643c, 0x000c, 0x0008)  # Copy 1: Neo C (4) -> PSP L (8)
+    patch_addiu_imm(0x13644c, 0x000d, 0x000c)  # Copy 1: Neo D (5) -> PSP Triangle (12)
+    patch_addiu_imm(0x136690, 0x000c, 0x0008)  # Copy 2: Neo C (4) -> PSP L (8)
+    patch_addiu_imm(0x1366a8, 0x000d, 0x000c)  # Copy 2: Neo D (5) -> PSP Triangle (12)
+
+    # SamSho II (0x1364ac): R(9) -> C+D(0x11, Heavy Kick), Circle(0xd) -> A+B(0x0c, Heavy Slash)
+    patch_addiu_imm(0x1364b8, 0x000c, 0x0011)  # R -> C+D (Heavy Kick)
+    patch_addiu_imm(0x1364c0, 0x0008, 0x000d)  # L -> Circle
+    patch_addiu_imm(0x1364c4, 0x0011, 0x000c)  # Circle -> A+B (Heavy Slash)
+
+    # SamSho III/IV/V/VS (0x1364f8): change L(8) -> Circle(0xd) for macro 2 (R stays macro 1!)
+    patch_addiu_imm(0x1364f8, 0x0008, 0x000d)
+
+    # Wire gid=11 (sho5s) in ALL switch(game_id) jump tables to match sho5 (gid=10):
+    #   - Only modify existing relocated jump table slots (NEVER write an unrelocated padding slot!)
+    for jname, joff_va, exp_old, new_tgt in (
+        ("0x135ca8_game",   0x1a02d4 + 5 * 4,  0x135dd0, 0x136004),
+        ("0x136478_ctrl",   0x1a04b4 + 5 * 4,  0x1364d0, 0x136514),
+        ("0x142390_moves",  0x1a1d1c + 5 * 4,  0x142404, 0x1423f8),
+        ("0x0e90f0_tcache", 0x19829c + 11 * 4, 0x0e9124, 0x0e9c10),
+        ("0x0e9140_tbuf",   0x198314 + 3 * 4,  0x0e9194, 0x0e9170),
+        ("0x0ea4b0_pkg",    0x198478 + 4 * 4,  0x0ea53c, 0x0ea4e0),
+        ("0x0f1a80_frame",  0x199af8 + 5 * 4,  0x0f1b74, 0x0f1ae4),
+        ("0x0fde00_rom",    0x19b7cc + 5 * 4,  0x0fde34, 0x0fde40),
+    ):
+        joff = seg0_off + joff_va
+        cur_j = struct.unpack_from("<I", data, joff)[0]
+        assert cur_j == exp_old, f"{jname}: expected {exp_old:#x}, got {cur_j:#x}"
+        struct.pack_into("<I", data, joff, new_tgt)
+
+    # Patch 0x136d34 (sho_events.cpp): beqz $a2, 0x136f88 ("No support for your game") -> beqz $a2, 0x136f80 (sho5!)
+    # PC-relative branch, so no PRX relocation needed!
+    ev_off = seg0_off + 0x136d34
+    ev_w = struct.unpack_from("<I", data, ev_off)[0]
+    exp_ev_rel = (0x136f88 - (0x136d34 + 4)) >> 2
+    new_ev_rel = (0x136f80 - (0x136d34 + 4)) >> 2
+    assert (ev_w >> 26) == 0x04 and (ev_w & 0xffff) == exp_ev_rel, f"Unexpected beqz at 0x136d34: {ev_w:#010x}"
+    struct.pack_into("<I", data, ev_off, (ev_w & 0xffff0000) | new_ev_rel)
+
+    # Update CoreMenu (0x131658) & LoadingScreen (0x132290) sprite checks: xori $r, $gid, 6 -> 11 (sho5s)
+    for va in (0x131658, 0x132290):
+        cm_off = seg0_off + va
+        cm_w = struct.unpack_from("<I", data, cm_off)[0]
+        assert (cm_w >> 26) == 0x0e and (cm_w & 0xffff) == 6, f"Unexpected instr at {va:#x}: {cm_w:#010x}"
+        struct.pack_into("<I", data, cm_off, (cm_w & 0xffff0000) | 11)
+
+    # Disable RAM-embedded copies of CoreMenu.ui, loadingui.ui, MainMenu.ui registered at 0x1424bc..0x1425b4
+    # by renaming ".ui" -> ".xx" in their registration strings so the engine loads our patched UIs from COMMON.POD!
+    for va, expected in (
+        (0x1a1d8c, b"data\\psp\\CoreMenu.ui\x00"),
+        (0x1a1dec, b"data\\psp\\loadingui.ui\x00"),
+        (0x1a1e04, b"data\\psp\\MainMenu.ui\x00"),
+    ):
+        foff = seg0_off + va
+        assert data[foff : foff + len(expected)] == expected, f"Embedded UI string mismatch at {va:#x}"
+        renamed = expected.replace(b".ui\x00", b".xx\x00")
+        data[foff : foff + len(renamed)] = renamed
+
+    # Disassemble patched MIPS control sites to verify!
+    from capstone import Cs, CS_ARCH_MIPS, CS_MODE_MIPS32, CS_MODE_LITTLE_ENDIAN
+    md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 | CS_MODE_LITTLE_ENDIAN)
+    print("\n=== [VERIFY] Patched MIPS default controls @ 0x136418..0x136524 ===")
+    for ins in md.disasm(data[seg0_off + 0x136418 : seg0_off + 0x136524], 0x136418):
+        if ins.address in (0x13641c, 0x136424, 0x13642c, 0x136434, 0x13643c, 0x136444, 0x13644c, 0x136454,
+                           0x1364b0, 0x1364b8, 0x1364c0, 0x1364c4, 0x1364e4, 0x1364e8, 0x1364f8, 0x136500, 0x136518, 0x136520):
+            print(f"  {ins.address:#08x}: {ins.mnemonic:8s} {ins.op_str}")
+
     with open(eboot_out, "wb") as f:
         f.write(data)
-    print(f"[BOOT] Enabled Samurai Shodown V Special (sho5s, gid=11) in Slot 0 -> {eboot_out}")
+    print(f"[BOOT] Enabled SSV Special (sho5s, gid=11) + custom default controls -> {eboot_out}")
+
+
+def patch_main_menu_ui(common_in, common_out, work_dir):
+    """Replace Slot 1 (Sho1) menu logo in MainMenu.ui with gold-tinted SS5_logo.tga."""
+    ui_path = os.path.join(work_dir, "MainMenu.ui")
+    ui = bytearray(extract_file(common_in, r"data\psp\MainMenu.ui", ui_path))
+
+    # Locate Sho1 block and Sho5 block
+    sho1_idx = ui.find(b"Sho1\x00")
+    sho5_idx = ui.find(b"Sho5\x00")
+    assert sho1_idx >= 0 and sho5_idx >= 0, "Could not find Sho1/Sho5 in MainMenu.ui"
+
+    # Extract Sho1's property slice from tag 0x04 through the end of SS1_SS2_logos.tga\0
+    old_tex = b"\x0d\x00\x00\x00\x12SS1_SS2_logos.tga\x00"
+    new_tex = b"\x0d\x00\x00\x00\x0dSS5_logo.tga\x00"
+    t1 = ui.find(old_tex, sho1_idx, sho1_idx + 160)
+    assert t1 >= 0, "Could not find SS1_SS2_logos.tga in Sho1 entry"
+
+    # Replace width (230->256), height (115->135), UV (0..0.5 -> 0..0.52734375), tint (white -> warm gold)
+    old_props = bytes.fromhex(
+        "0400000000006643"
+        "050000000000e642"
+        "0600000000000000000000000000803f0000003f"
+        "09000000ffffffff"
+    )
+    new_props = bytes.fromhex(
+        "0400000000008043"
+        "0500000000000743"
+        "0600000000000000000000000000803f0000073f"
+        "09000000ffd26eff"
+    )
+    p1 = ui.find(old_props, sho1_idx, t1)
+    assert p1 >= 0, "Could not find Sho1 rect/UV/tint properties"
+    ui[p1 : p1 + len(old_props)] = new_props
+    ui[t1 : t1 + len(old_tex)] = new_tex
+
+    # Also patch CoreMenu.ui: Sho1 character art -> final2\char_ss5_start.tga (same 26-byte length!)
+    cm_path = os.path.join(work_dir, "CoreMenu.ui")
+    cm = bytearray(extract_file(common_in, r"data\psp\CoreMenu.ui", cm_path))
+    old_cm = b"final2\\char_ss1_start.tga\x00"
+    new_cm = b"final2\\char_ss5_start.tga\x00"
+    cidx = cm.find(old_cm)
+    assert cidx >= 0, "Could not find char_ss1_start.tga in CoreMenu.ui"
+    cm[cidx : cidx + len(old_cm)] = new_cm
+
+    # Also patch loadingui.ui: Sho1 small logo -> gold-tinted Sho5 UV in logos_small.tga (same length!)
+    lui_path = os.path.join(work_dir, "loadingui.ui")
+    lui = bytearray(extract_file(common_in, r"data\psp\loadingui.ui", lui_path))
+    ls1 = lui.find(b"Sho1\x00")
+    assert ls1 >= 0, "Could not find Sho1 in loadingui.ui"
+    old_lprops = bytes.fromhex(
+        "0400000000000043"
+        "0500000000008042"
+        "0600000000000000000000000000003f0000803e"
+        "09000000ffffffff"
+    )
+    new_lprops = bytes.fromhex(
+        "040000000000f242"
+        "0500000000008042"
+        "06000000000000000000003f0000003f0000403f"
+        "09000000ffd26eff"
+    )
+    lp1 = lui.find(old_lprops, ls1, ls1 + 120)
+    assert lp1 >= 0, "Could not find Sho1 rect/UV/tint in loadingui.ui"
+    lui[lp1 : lp1 + len(old_lprops)] = new_lprops
+
+    repack_pod4(common_in, common_out, {
+        r"data\psp\mainmenu.ui": bytes(ui),
+        r"data\psp\coremenu.ui": bytes(cm),
+        r"data\psp\loadingui.ui": bytes(lui),
+    })
+    # Read back to verify
+    rb = extract_file(common_out, r"data\psp\MainMenu.ui", os.path.join(work_dir, "MainMenu_rb.ui"))
+    assert rb == bytes(ui), "MainMenu.ui readback mismatch!"
+    rb2 = extract_file(common_out, r"data\psp\CoreMenu.ui", os.path.join(work_dir, "CoreMenu_rb.ui"))
+    assert rb2 == bytes(cm), "CoreMenu.ui readback mismatch!"
+    rb3 = extract_file(common_out, r"data\psp\loadingui.ui", os.path.join(work_dir, "loadingui_rb.ui"))
+    assert rb3 == bytes(lui), "loadingui.ui readback mismatch!"
+    print("[UI] Updated Slot 1 (Sho1) in MainMenu.ui, CoreMenu.ui & loadingui.ui (gold SS5 logo)")
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +439,10 @@ def assemble_samsho2_random_and_survival(be):
     fy_loop_addr = 0x13f96 + len(code)
     # jsr $a84e.l                  ; 4eb9 0000 a84e
     emit(0x4eb9, 0x0000, 0xa84e)
+    # Mix live 60Hz Neo Geo VBlank frame counter ($10fd0f.l = low byte of BIOS_FRAME_COUNTER!)
+    # so booting from sho2_lvl0.ngs savestate produces truly different shuffles every run!
+    # add.b $0010fd0f.l, d0        ; d039 0010 fd0f
+    emit(0xd039, 0x0010, 0xfd0f)
     # add.b -$752e(a5), d0         ; d02d 8ad2
     emit(0xd02d, 0x8ad2)
     # addq.b #5, -$752e(a5)        ; 5a2d 8ad2
@@ -396,11 +565,11 @@ def verify_68k_code(be):
 # ---------------------------------------------------------------------------
 # 3. Repack SHOROM.POD (POD4) replacing sho2.ppr as comp=0 (uncompressed)
 # ---------------------------------------------------------------------------
-def repack_pod4(orig_pod, out_pod, replacements):
+def repack_pod4(orig_pod, out_pod, replacements, rename_strings=None):
     """
     replacements: dict of lowercase internal path -> bytes (uncompressed).
-    All untouched entries are copied verbatim (preserving original compression & offsets);
-    replaced entries are appended uncompressed (comp=0) with updated directory + string table.
+    rename_strings: optional dict of bytes -> bytes (same length!) to patch in the POD4 string table
+                    (e.g. disabling an incompatible savestate).
     """
     hdr, entries = read_pod4_index(orig_pod)
     dirofs_orig = struct.unpack_from("<I", hdr, 264)[0]
@@ -408,7 +577,15 @@ def repack_pod4(orig_pod, out_pod, replacements):
     with open(orig_pod, "rb") as f:
         orig_data_region = f.read(dirofs_orig)
         f.seek(dirofs_orig + len(entries) * 28)
-        orig_strings = f.read()
+        orig_strings = bytearray(f.read())
+
+    if rename_strings:
+        for old_s, new_s in rename_strings.items():
+            assert len(old_s) == len(new_s)
+            idx = orig_strings.find(old_s)
+            assert idx >= 0, f"String {old_s!r} not found in POD4 string table"
+            orig_strings[idx : idx + len(old_s)] = new_s
+            print(f"[POD4] Renamed string {old_s!r} -> {new_s!r}")
 
     out_buf = bytearray(orig_data_region)
     # Pad to 32-byte alignment before appending replaced entries
@@ -456,12 +633,17 @@ def repack_pod4(orig_pod, out_pod, replacements):
 def main():
     work_dir = sys.argv[1]
     shorom_in = os.path.join(work_dir, "SHOROM.POD")
+    common_in = os.path.join(work_dir, "COMMON.POD")
     boot_in = os.path.join(work_dir, "BOOT.BIN")
     shorom_out = os.path.join(work_dir, "SHOROM_mod.POD")
+    common_out = os.path.join(work_dir, "COMMON_mod.POD")
     eboot_out = os.path.join(work_dir, "EBOOT_mod.BIN")
 
-    # 1. Patch BOOT.BIN -> EBOOT_mod.BIN (enable SSV Special)
+    # 1. Patch BOOT.BIN -> EBOOT_mod.BIN (enable SSV Special + custom default controls)
     patch_boot_bin(boot_in, eboot_out)
+
+    # 1b. Patch MainMenu.ui in COMMON.POD (gold-tinted SS5_logo.tga for Slot 1 SSV Special!)
+    patch_main_menu_ui(common_in, common_out, work_dir)
 
     # 2. Extract and patch SamSho II 68000 ROM
     sho2_ppr_path = os.path.join(work_dir, "sho2.ppr")
@@ -473,6 +655,11 @@ def main():
     patch_samsho2_difficulty(be)
     patch_samsho2_specials(be)
     assemble_samsho2_random_and_survival(be)
+    # Skip Neo Geo BIOS eyecatcher animation ("MAX 330 MEGA PRO-GEAR SPEC"):
+    # Neo Geo header byte 0x114: 0x00 = BIOS animation, 0x02 = skip eyecatcher!
+    assert be[0x114] == 0x00, f"Expected sho2 eyecatcher flag 0x00, got {be[0x114]:#x}"
+    be[0x114] = 0x02
+    print("[SHO2] Disabled Neo Geo BIOS eyecatcher animation (0x114: 0x00 -> 0x02)")
     verify_68k_code(be)
 
     # Byte-swap back to 16-bit little-endian PPR format
@@ -481,7 +668,11 @@ def main():
     mod_le[1::2] = be[0::2]
 
     # 3. Repack SHOROM_mod.POD
-    repack_pod4(shorom_in, shorom_out, {r"roms\sho2\sho2.ppr": bytes(mod_le)})
+    repack_pod4(
+        shorom_in,
+        shorom_out,
+        {r"roms\sho2\sho2.ppr": bytes(mod_le)},
+    )
 
     # 4. Read back sho2.ppr from SHOROM_mod.POD to verify integrity
     rb_path = os.path.join(work_dir, "sho2_readback.ppr")

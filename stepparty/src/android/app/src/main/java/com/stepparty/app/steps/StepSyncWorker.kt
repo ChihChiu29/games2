@@ -64,7 +64,7 @@ class StepSyncWorker(
                 val socialEvents = repo.getIncomingSocialEvents(profile.roomId)
                 socialEvents.forEach { ev ->
                     val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, seasonForNotif.foods) }
-                    val foodLabel = food?.let { "${it.emoji} ${if (lang == AppLanguage.ZH) it.nameZh else it.nameEn}" }
+                    val foodLabel = food?.let { "${it.emoji} ${it.localizedName(lang)}" }
                     PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, lang)
                 }
             }
@@ -133,12 +133,13 @@ class StepSyncWorker(
                     )
                     runCatching { repo.saveGachaUserState(foragedState) }
                 }
-                walkingIds.sumOf { pid ->
+                walkingIds.mapIndexed { idx, pid ->
                     val rarity = PetCareEngine.rarityForSkin(pid, season, gState)
                     val inBanner = PetCareEngine.isInCurrentBanner(pid, season)
                     val h = updatedHeartsMap[pid]?.effectiveHearts(nowMs) ?: PetCareEngine.defaultHeartsFor(pid)
-                    PetCareEngine.stepBoostPercent(h, rarity, inBanner)
-                }
+                    val raw = PetCareEngine.stepBoostPercent(h, rarity, inBanner)
+                    if (idx == 0) PetCareEngine.applyLeadMultiplier(raw) else raw
+                }.sum()
             }
             // Refresh the Home Screen Widget with latest steps & rank
             val room = runCatching { repo.getRoomCurrent(profile.roomId) }.getOrNull()
@@ -160,11 +161,13 @@ class StepSyncWorker(
                     avatarId = profile.avatarId,
                     avatarBase64 = profile.avatarBase64,
                     avatarFrame1Url = profile.avatarFrame1Url,
+                    avatarFrame2Url = profile.avatarFrame2Url,
                     languageCode = profile.languageCode,
                 ),
             )
             if (profile.avatarType == "preset" && !profile.avatarFrame1Url.isNullOrBlank()) {
                 PawPartyWidgetStore.cacheRemotePetSpriteIfNeeded(applicationContext, profile.avatarFrame1Url)
+                PawPartyWidgetStore.cacheRemotePetSprite2IfNeeded(applicationContext, profile.avatarFrame2Url)
             }
             PawPartyWidgetProvider.requestUpdate(applicationContext)
             Result.success()

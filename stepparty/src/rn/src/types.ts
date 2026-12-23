@@ -74,6 +74,7 @@ export interface GachaSkin {
   id: string;
   nameEn: string;
   nameZh: string;
+  nameKo?: string;
   rarity: 'common' | 'rare' | 'epic' | 'legend';
   stars: string;
   frame1Url: string | null;
@@ -88,6 +89,7 @@ export interface GachaSeason {
   themeIcon: string;
   titleEn: string;
   titleZh: string;
+  titleKo?: string;
   stepsPerDraw: number;
   pityThreshold: number;
   skins: GachaSkin[];
@@ -97,6 +99,7 @@ export interface PetHeartInfo {
   hearts: number;
   boostPercent: number;
   inCurrentBanner?: boolean;
+  pokeCapReached?: boolean;
   rarity: string;
 }
 
@@ -121,6 +124,7 @@ export interface FoodItem {
   emoji: string;
   nameEn: string;
   nameZh: string;
+  nameKo?: string;
   rarity: string;
   heartGain: number;
 }
@@ -151,6 +155,7 @@ export interface BulletinPost {
   text: string;
   attachedPostcard: PostcardData | null;
   likedBy: string[];
+  mentionedUserIds?: string[];
   reactions?: Record<string, string[]>;
   comments?: BulletinComment[];
   createdAtMs: number;
@@ -162,6 +167,7 @@ export interface SocialEvent {
   fromDisplayName: string;
   heartBonus: number;
   foodId: string | null;
+  mentionPreview?: string | null;
 }
 
 export interface ForagedDrop {
@@ -171,6 +177,7 @@ export interface ForagedDrop {
   emoji: string;
   nameEn: string;
   nameZh: string;
+  nameKo?: string;
 }
 
 export interface PawPartyState {
@@ -208,7 +215,7 @@ export interface PawPartyState {
   gachaSeason: GachaSeason;
   gachaState: GachaState;
   foodCatalog: FoodItem[];
-  starterPresets: { id: string; label: string }[];
+  starterPresets: { id: string; label: string; labelEn?: string; labelKo?: string }[];
   lastGachaRoll: { skin: GachaSkin; isNew: boolean; guaranteedByPity: boolean } | null;
   cheeredTodayIds: string[];
   incomingSocialEvents: SocialEvent[];

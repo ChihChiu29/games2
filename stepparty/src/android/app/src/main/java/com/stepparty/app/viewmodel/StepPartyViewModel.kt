@@ -365,7 +365,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                 val lang = ui.language
                                 events.forEach { ev ->
                                     val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, ui.gachaSeason.foods) }
-                                    val foodLabel = food?.let { "${it.emoji} ${if (lang == AppLanguage.ZH) it.nameZh else it.nameEn}" }
+                                    val foodLabel = food?.let { "${it.emoji} ${it.localizedName(lang)}" }
                                     PawPartyNotificationHelper.notifySocialEvent(getApplication(), ev, foodLabel, lang)
                                 }
                             }
@@ -609,6 +609,22 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             ui.copy(roomCurrent = updatedRoom, dailyHistory = updatedDaily)
         }
         refreshHomeWidget()
+    }
+
+    /**
+     * Foreground local-only step refresh (zero Firebase reads/writes).
+     * Called on a lightweight 10-second ticker while the app is open so the Party
+     * page reflects new steps promptly without requiring a tab switch.
+     */
+    fun refreshLocalStepsOnly() {
+        viewModelScope.launch {
+            val profile = _uiState.value.profile
+            if (!profile.setupComplete || profile.roomId.isBlank()) return@launch
+            val entries: List<DailyStepEntry> = runCatching {
+                stepManager.readRecentDailySteps(daysBack = 7)
+            }.getOrDefault(emptyList())
+            applyLocalStepsToUi(profile, entries)
+        }
     }
 
     fun syncStepsAndRefreshRoom(profileOverride: LocalProfile? = null) {
@@ -931,12 +947,13 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         val walkingIds = profile.effectiveWalkingPetIds()
         if (walkingIds.isEmpty()) return 0
         val nowMs = System.currentTimeMillis()
-        return walkingIds.sumOf { pid ->
+        return walkingIds.mapIndexed { idx, pid ->
             val hearts = PetCareEngine.stateFor(pid, state.petHearts, nowMs).effectiveHearts(nowMs)
             val rarity = PetCareEngine.rarityForSkin(pid, season, state)
             val inBanner = PetCareEngine.isInCurrentBanner(pid, season)
-            PetCareEngine.stepBoostPercent(hearts, rarity, inBanner)
-        }
+            val base = PetCareEngine.stepBoostPercent(hearts, rarity, inBanner)
+            if (idx == 0) PetCareEngine.applyLeadMultiplier(base) else base
+        }.sum()
     }
 
     private fun applyWalkingHeartProgress(
@@ -1715,6 +1732,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             foodInv[fid] = (foodInv[fid] ?: 0) + 1
                             validEvents.add(ev)
                         }
+                    } else if (ev.isMention) {
+                        validEvents.add(ev)
                     }
                 }
 
@@ -1724,19 +1743,32 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     return@withLock
                 }
 
+                val hasGachaMutation = validEvents.any { it.isCheer || it.isSnackGift }
                 val updatedGState = gState.copy(petHearts = petHearts, foodInventory = foodInv)
-                val (nextState, newSouvenirs) = checkAndClaimFiveHeartSouvenirs(
-                    ui.profile,
-                    ui.gachaSeason,
-                    updatedGState,
-                    nowMs,
-                )
-                val (finalState, savedSouvenirs) = saveSouvenirsFirst(updatedGState, nextState, newSouvenirs)
-                val savedOk = runCatching {
-                    pokeSaveJob?.cancel()
-                    hasPendingPokeSave = false
-                    repo.saveGachaUserState(finalState)
-                }.isSuccess
+                val (nextState, newSouvenirs) = if (hasGachaMutation) {
+                    checkAndClaimFiveHeartSouvenirs(
+                        ui.profile,
+                        ui.gachaSeason,
+                        updatedGState,
+                        nowMs,
+                    )
+                } else {
+                    gState to emptyList()
+                }
+                val (finalState, savedSouvenirs) = if (hasGachaMutation) {
+                    saveSouvenirsFirst(updatedGState, nextState, newSouvenirs)
+                } else {
+                    gState to emptyList()
+                }
+                val savedOk = if (hasGachaMutation) {
+                    runCatching {
+                        pokeSaveJob?.cancel()
+                        hasPendingPokeSave = false
+                        repo.saveGachaUserState(finalState)
+                    }.isSuccess
+                } else {
+                    true
+                }
 
                 if (savedOk) {
                     fetched.forEach { ev -> runCatching { repo.deleteSocialEvent(roomId, ev.id) } }
@@ -2311,15 +2343,20 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
             avatarId = profile.avatarId,
             avatarBase64 = profile.avatarBase64,
             avatarFrame1Url = profile.avatarFrame1Url,
+            avatarFrame2Url = profile.avatarFrame2Url,
             languageCode = state.language.code,
         )
         PawPartyWidgetStore.save(getApplication(), snapshot)
         PawPartyWidgetProvider.requestUpdate(getApplication())
-        val remoteUrl = if (profile.avatarType == "preset") profile.avatarFrame1Url else null
-        if (!remoteUrl.isNullOrBlank()) {
+        val remoteUrl1 = if (profile.avatarType == "preset") profile.avatarFrame1Url else null
+        val remoteUrl2 = if (profile.avatarType == "preset") profile.avatarFrame2Url else null
+        if (!remoteUrl1.isNullOrBlank() || !remoteUrl2.isNullOrBlank()) {
             viewModelScope.launch {
-                val downloaded = PawPartyWidgetStore.cacheRemotePetSpriteIfNeeded(getApplication(), remoteUrl)
-                if (downloaded) {
+                val dl1 = !remoteUrl1.isNullOrBlank() &&
+                    PawPartyWidgetStore.cacheRemotePetSpriteIfNeeded(getApplication(), remoteUrl1)
+                val dl2 = !remoteUrl2.isNullOrBlank() &&
+                    PawPartyWidgetStore.cacheRemotePetSprite2IfNeeded(getApplication(), remoteUrl2)
+                if (dl1 || dl2) {
                     PawPartyWidgetProvider.requestUpdate(getApplication())
                 }
             }
@@ -2329,12 +2366,18 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
     fun postBulletin(
         text: String,
         attachedPostcard: Postcard?,
+        mentionedUserIds: List<String> = emptyList(),
         onSuccess: () -> Unit = {},
         onFailure: () -> Unit = {},
     ) {
         val ui = _uiState.value
         val profile = ui.profile
         val trimmed = text.trim().take(BulletinPost.MAX_TEXT_LENGTH)
+        val cleanMentions = mentionedUserIds
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it != profile.userId }
+            .distinct()
+            .take(20)
         if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) {
             onFailure()
             return
@@ -2348,8 +2391,9 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching {
                 val hydratedCard = attachedPostcard?.let { localPostcards.ensurePhotoBase64(it) }
+                val nowMs = System.currentTimeMillis()
                 val post = BulletinPost(
-                    id = "post_${System.currentTimeMillis()}_${(1000..9999).random()}",
+                    id = "post_${nowMs}_${(1000..9999).random()}",
                     authorUserId = profile.userId,
                     authorDisplayName = profile.displayName.ifBlank { "Friend" },
                     authorAvatarType = profile.avatarType,
@@ -2360,9 +2404,31 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     text = trimmed,
                     attachedPostcard = hydratedCard,
                     likedBy = emptyList(),
-                    createdAtMs = System.currentTimeMillis(),
+                    mentionedUserIds = cleanMentions,
+                    createdAtMs = nowMs,
                 )
                 repo.createBulletinPost(profile.roomId, post)
+                // Dispatch in-app + OS mention notifications to tagged teammates (best-effort)
+                if (cleanMentions.isNotEmpty()) {
+                    val preview = trimmed.ifBlank { "📮" }.take(60)
+                    for (targetUid in cleanMentions) {
+                        runCatching {
+                            repo.sendSocialEvent(
+                                roomId = profile.roomId,
+                                event = SocialEvent(
+                                    id = "mention_${nowMs}_${targetUid.take(6)}_${(100..999).random()}",
+                                    type = SocialEvent.TYPE_MENTION,
+                                    fromUserId = profile.userId,
+                                    fromDisplayName = profile.displayName.ifBlank { "Friend" },
+                                    toUserId = targetUid,
+                                    heartBonus = 0.0,
+                                    mentionPreview = preview,
+                                    createdAtMs = nowMs,
+                                ),
+                            )
+                        }
+                    }
+                }
                 post
             }.onSuccess {
                 _uiState.update {

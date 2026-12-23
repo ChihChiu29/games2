@@ -675,6 +675,7 @@ class FirebaseRepository(private val context: Context) {
                 id = id,
                 nameEn = (m["nameEn"] as? String) ?: id,
                 nameZh = (m["nameZh"] as? String) ?: id,
+                nameKo = (m["nameKo"] as? String) ?: "",
                 rarity = SkinRarity.fromKey(m["rarity"] as? String),
                 weight = ((m["weight"] as? Number)?.toInt() ?: 10).coerceAtLeast(1),
                 frame1Res = bundled?.first,
@@ -718,6 +719,7 @@ class FirebaseRepository(private val context: Context) {
             mapOf(
                 "nameEn" to sk.nameEn,
                 "nameZh" to sk.nameZh,
+                "nameKo" to sk.nameKo,
                 "rarity" to sk.rarity.key,
                 "weight" to sk.weight,
                 "bundledDrawableKey" to (if (sk.frame1Res != null) sk.id else null),
@@ -973,6 +975,7 @@ class FirebaseRepository(private val context: Context) {
                 id = id,
                 nameEn = (m["nameEn"] as? String) ?: id,
                 nameZh = (m["nameZh"] as? String) ?: id,
+                nameKo = (m["nameKo"] as? String) ?: "",
                 rarity = SkinRarity.fromKey(m["rarity"] as? String),
                 weight = ((m["weight"] as? Number)?.toInt() ?: 10).coerceAtLeast(1),
                 frame1Res = bundled?.first,
@@ -993,6 +996,7 @@ class FirebaseRepository(private val context: Context) {
                 emoji = (m["emoji"] as? String)?.takeIf { it.isNotBlank() } ?: "🍓",
                 nameEn = (m["nameEn"] as? String) ?: id,
                 nameZh = (m["nameZh"] as? String) ?: id,
+                nameKo = (m["nameKo"] as? String) ?: "",
                 rarity = SkinRarity.fromKey(m["rarity"] as? String),
                 heartGain = ((m["heartGain"] as? Number)?.toDouble() ?: 0.15).coerceIn(0.05, 1.5),
                 dropWeight = ((m["dropWeight"] as? Number)?.toInt() ?: 8).coerceAtLeast(1),
@@ -1003,6 +1007,7 @@ class FirebaseRepository(private val context: Context) {
             themeIcon = doc.getString("themeIcon") ?: "🎁",
             titleEn = doc.getString("titleEn") ?: seasonId,
             titleZh = doc.getString("titleZh") ?: seasonId,
+            titleKo = doc.getString("titleKo") ?: "",
             stepsPerDraw = (doc.getLong("stepsPerDraw") ?: 20_000L).toInt().coerceAtLeast(1),
             pityThreshold = (doc.getLong("pityThreshold") ?: 3L).toInt().coerceAtLeast(1),
             skins = parsed,
@@ -1191,6 +1196,7 @@ class FirebaseRepository(private val context: Context) {
             "toUserId" to event.toUserId,
             "heartBonus" to event.heartBonus,
             "foodId" to event.foodId,
+            "mentionPreview" to event.mentionPreview,
             "createdAtMs" to event.createdAtMs,
             "expireAt" to transitExpireAt(),
         )
@@ -1251,6 +1257,7 @@ class FirebaseRepository(private val context: Context) {
                         toUserId = doc.getString("toUserId") ?: uid,
                         heartBonus = doc.getDouble("heartBonus") ?: SocialEvent.CHEER_HEART_BONUS,
                         foodId = doc.getString("foodId"),
+                        mentionPreview = doc.getString("mentionPreview"),
                         createdAtMs = doc.getLong("createdAtMs") ?: 0L,
                     )
                 }?.sortedBy { it.createdAtMs }.orEmpty()
@@ -1279,6 +1286,7 @@ class FirebaseRepository(private val context: Context) {
                 toUserId = doc.getString("toUserId") ?: uid,
                 heartBonus = doc.getDouble("heartBonus") ?: SocialEvent.CHEER_HEART_BONUS,
                 foodId = doc.getString("foodId"),
+                mentionPreview = doc.getString("mentionPreview"),
                 createdAtMs = doc.getLong("createdAtMs") ?: 0L,
             )
         }.sortedBy { it.createdAtMs }
@@ -1337,6 +1345,7 @@ class FirebaseRepository(private val context: Context) {
             "authorFrame2Url" to post.authorFrame2Url,
             "text" to post.text.take(BulletinPost.MAX_TEXT_LENGTH),
             "likedBy" to emptyList<String>(),
+            "mentionedUserIds" to post.mentionedUserIds.distinct().take(20),
             "createdAtMs" to post.createdAtMs,
             "expireAt" to playerExpireAt(),
         )
@@ -1698,6 +1707,7 @@ class FirebaseRepository(private val context: Context) {
             likedBy = likedBy,
             reactions = reactions,
             comments = comments,
+            mentionedUserIds = (doc.get("mentionedUserIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
             createdAtMs = (doc.getLong("createdAtMs") ?: 0L).coerceAtLeast(0L),
         )
     }

@@ -29,9 +29,13 @@ data class GachaSkin(
     val frame2Url: String? = null,
     val souvenirPostcardUrl: String? = null,
     val seasonId: String = "2026-12",
+    val nameKo: String = "",
 ) {
-    fun localizedName(language: AppLanguage): String =
-        if (language == AppLanguage.ZH) nameZh else nameEn
+    fun localizedName(language: AppLanguage): String = when (language) {
+        AppLanguage.ZH -> nameZh
+        AppLanguage.KO -> nameKo.ifBlank { nameEn }
+        AppLanguage.EN -> nameEn
+    }
 
     fun displayNameWithRarity(language: AppLanguage): String {
         val base = localizedName(language)
@@ -48,9 +52,13 @@ data class GachaSeason(
     val pityThreshold: Int = 3,
     val skins: List<GachaSkin>,
     val foods: List<FoodItem> = FoodCatalog.all,
+    val titleKo: String = "",
 ) {
-    fun localizedTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ZH) titleZh else titleEn
+    fun localizedTitle(language: AppLanguage): String = when (language) {
+        AppLanguage.ZH -> titleZh
+        AppLanguage.KO -> titleKo.ifBlank { titleEn }
+        AppLanguage.EN -> titleEn
+    }
 }
 
 data class GachaUserState(

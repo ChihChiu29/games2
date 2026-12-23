@@ -36,7 +36,7 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val MAX_WIDGET_BITMAP_PX = 160
+        private const val MAX_WIDGET_BITMAP_PX = 220
 
         fun requestUpdate(context: Context) {
             val appCtx = context.applicationContext
@@ -48,22 +48,26 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        internal fun formatRankBadge(rank: Int, roomId: String, isZh: Boolean): String {
+        internal fun formatRankBadge(rank: Int, roomId: String, isZh: Boolean, isKo: Boolean = false): String {
             val rankText = when (rank) {
                 1 -> "👑 #1"
                 2 -> "🥈 #2"
                 3 -> "🥉 #3"
                 in 4..Int.MAX_VALUE -> "#$rank"
-                else -> if (isZh) "🐾 派對" else "🐾 Party"
+                else -> if (isZh) "🐾 派對" else if (isKo) "🐾 파티" else "🐾 Party"
             }
             return if (roomId.isNotBlank()) "$rankText · $roomId" else rankText
         }
 
-        internal fun formatStepsLine(todaySteps: Int, weeklySteps: Int, isZh: Boolean): String {
+        internal fun formatStepsLine(todaySteps: Int, weeklySteps: Int, isZh: Boolean, isKo: Boolean = false): String {
             val fmt = NumberFormat.getNumberInstance(Locale.US)
             val t = fmt.format(todaySteps.coerceAtLeast(0))
             val w = fmt.format(weeklySteps.coerceAtLeast(0))
-            return if (isZh) "👣 今日 $t · 本週 $w" else "👣 Today $t · Week $w"
+            return when {
+                isZh -> "👣 今日 $t · 本週 $w"
+                isKo -> "👣 오늘 $t · 주간 $w"
+                else -> "👣 Today $t · Week $w"
+            }
         }
 
         private fun updateAppWidget(
@@ -74,12 +78,17 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
             val snap = PawPartyWidgetStore.load(context)
             val lang = AppLanguage.resolve(snap.languageCode)
             val isZh = lang == AppLanguage.ZH
+            val isKo = lang == AppLanguage.KO
 
             val views = RemoteViews(context.packageName, R.layout.widget_pawparty)
-            val titleText = if (isZh) "爪步派對" else "PawParty"
+            val titleText = when (lang) {
+                AppLanguage.ZH -> "爪步派對"
+                AppLanguage.KO -> "포파티"
+                AppLanguage.EN -> "PawParty"
+            }
             views.setTextViewText(R.id.widget_title, titleText)
-            views.setTextViewText(R.id.widget_rank_badge, formatRankBadge(snap.rank, snap.roomId, isZh))
-            views.setTextViewText(R.id.widget_steps_line, formatStepsLine(snap.todaySteps, snap.weeklySteps, isZh))
+            views.setTextViewText(R.id.widget_rank_badge, formatRankBadge(snap.rank, snap.roomId, isZh, isKo))
+            views.setTextViewText(R.id.widget_steps_line, formatStepsLine(snap.todaySteps, snap.weeklySteps, isZh, isKo))
 
             val customBmp = if (snap.avatarType == "custom" && !snap.avatarBase64.isNullOrBlank()) {
                 decodeSafeWidgetBitmap(snap.avatarBase64)
@@ -87,18 +96,23 @@ class PawPartyWidgetProvider : AppWidgetProvider() {
                 null
             }
             if (customBmp != null) {
-                views.setImageViewBitmap(R.id.widget_pet_icon, customBmp)
+                views.setImageViewBitmap(R.id.widget_pet_frame1, customBmp)
+                views.setImageViewBitmap(R.id.widget_pet_frame2, customBmp)
             } else {
-                val bundledResId = BundledSkins.bundledFramesFor(snap.avatarId)?.first
-                    ?: PresetAvatars.all.firstOrNull { it.id == snap.avatarId }?.frame1
-                if (bundledResId != null) {
-                    views.setImageViewResource(R.id.widget_pet_icon, bundledResId)
+                val bundledPair = BundledSkins.bundledFramesFor(snap.avatarId)
+                    ?: PresetAvatars.all.firstOrNull { it.id == snap.avatarId }?.let { it.frame1 to it.frame2 }
+                if (bundledPair != null) {
+                    views.setImageViewResource(R.id.widget_pet_frame1, bundledPair.first)
+                    views.setImageViewResource(R.id.widget_pet_frame2, bundledPair.second)
                 } else {
-                    val remoteBmp = PawPartyWidgetStore.loadCachedRemoteBitmap(context, snap.avatarFrame1Url)
-                    if (remoteBmp != null) {
-                        views.setImageViewBitmap(R.id.widget_pet_icon, remoteBmp)
+                    val remoteBmp1 = PawPartyWidgetStore.loadCachedRemoteBitmap(context, snap.avatarFrame1Url)
+                    val remoteBmp2 = PawPartyWidgetStore.loadCachedRemoteBitmap2(context, snap.avatarFrame2Url) ?: remoteBmp1
+                    if (remoteBmp1 != null) {
+                        views.setImageViewBitmap(R.id.widget_pet_frame1, remoteBmp1)
+                        views.setImageViewBitmap(R.id.widget_pet_frame2, remoteBmp2 ?: remoteBmp1)
                     } else {
-                        views.setImageViewResource(R.id.widget_pet_icon, R.drawable.ic_char_shiba_1)
+                        views.setImageViewResource(R.id.widget_pet_frame1, R.drawable.ic_char_shiba_1)
+                        views.setImageViewResource(R.id.widget_pet_frame2, R.drawable.ic_char_shiba_2)
                     }
                 }
             }

@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
-import { t3 } from '../i18n';
+import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, RARITY_THEME, styles } from '../theme';
@@ -26,11 +26,13 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
 
   const ph = state.gachaState.petHearts[pet.id];
   const hearts = ph?.hearts ?? (pet.seasonId === 'starter' ? 3.0 : 0);
-  const boost = ph?.boostPercent ?? 0;
+  const baseBoost = ph?.boostPercent ?? 0;
   const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
   const inSquad = squad.includes(pet.id);
   const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === pet.id;
+  const effectiveBoost = isLead && baseBoost > 0 ? Math.round(baseBoost * 1.5) : baseBoost;
   const squadFull = squad.length >= 3;
+  const displayName = petDisplayName(lang, pet);
 
   const rt = RARITY_THEME[pet.rarity] ?? RARITY_THEME.common;
   const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
@@ -50,7 +52,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   return (
     <AppDialog
       icon="🐾"
-      title={isZh ? pet.nameZh : pet.nameEn}
+      title={displayName}
       subtitle={`${isZh ? rt.labelZh : rt.labelEn} ${pet.stars}`.trim()}
       onClose={onClose}
       centerBody
@@ -91,10 +93,10 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
                   avatarId: pet.id,
                   avatarFrame1Url: pet.frame1Url,
                   avatarFrame2Url: pet.frame2Url,
-                  displayLabel: isZh ? pet.nameZh : pet.nameEn,
+                  displayLabel: displayName,
                 });
                 notify.toast(
-                  t3(lang, `👑 ${pet.nameEn} is now Lead Pet!`, `👑 已設 ${pet.nameZh} 為主寵物！`, `👑 ${pet.nameEn}을(를) 대표 펫으로 설정!`),
+                  t3(lang, `👑 ${displayName} is now Lead Pet (×1.5 boost)!`, `👑 已設 ${displayName} 為主寵物（×1.5 倍加成）！`, `👑 ${displayName}을(를) 대표 펫으로 설정 (×1.5 배)!`),
                 );
                 onClose();
               }}
@@ -114,12 +116,15 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
           styles.mutedText,
           {
             marginTop: 0,
-            color: boost > 0 ? '#157A5C' : boost < 0 ? '#C0392B' : COLORS.muted,
+            color: effectiveBoost > 0 ? '#157A5C' : effectiveBoost < 0 ? '#C0392B' : COLORS.muted,
             fontWeight: '700',
           },
         ]}
       >
-        {t3(lang, 'Pet Boost', '單隻步數加成', '펫 부스트')}: {boost > 0 ? `+${boost}%` : `${boost}%`}
+        {t3(lang, 'Pet Boost', '單隻步數加成', '펫 부스트')}: {effectiveBoost > 0 ? `+${effectiveBoost}%` : `${effectiveBoost}%`}
+        {isLead && baseBoost > 0
+          ? t3(lang, ' (👑 Lead ×1.5)', ' (👑 主寵物 ×1.5)', ' (👑 대표 ×1.5)')
+          : ''}
         {ph?.inCurrentBanner
           ? t3(lang, ' (incl. Featured +5% 🔥)', ' (含當期 +5% 🔥)', ' (이번 배너 +5% 🔥)')
           : ''}
@@ -130,21 +135,15 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         activeOpacity={0.85}
         onPress={() => {
           triggerBounce();
-          if (hearts >= 5.0) {
-            notify.toast(
-              t3(lang, '💖 Already max 5.00♥!', '💖 已經滿心 5.00♥ 啦！', '💖 이미 최대 5.00♥ 달성!'),
-              'info',
-              1400,
-            );
-          } else {
-            PawPartyBridge.pokePet(pet.id);
-            const cute = isZh
-              ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
-              : lang === 'ko'
-                ? ['💖 좋아해요~ (+0.02♥)', '✨ 부비부비~ (+0.02♥)', '💕 산책 좋아요! (+0.02♥)']
-                : ['💖 Yay! So happy~ (+0.02♥)', '✨ Nuzzle~ (+0.02♥)', '💕 Loves walks! (+0.02♥)'];
-            notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
-          }
+          // Max hearts or daily poke cap reached — silent bounce only, no toast spam
+          if (hearts >= 5.0 || ph?.pokeCapReached) return;
+          PawPartyBridge.pokePet(pet.id);
+          const cute = isZh
+            ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
+            : lang === 'ko'
+              ? ['💖 좋아해요~ (+0.02♥)', '✨ 부비부비~ (+0.02♥)', '💕 산책 좋아요! (+0.02♥)']
+              : ['💖 Yay! So happy~ (+0.02♥)', '✨ Nuzzle~ (+0.02♥)', '💕 Loves walks! (+0.02♥)'];
+          notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
         }}
       >
         <Animated.View style={{ transform: [{ scale: pokeScale }] }}>
@@ -174,9 +173,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
       <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 6 }]}>
         {t3(
           lang,
-          'Up to 3 pets can walk together (boosts stack up to +45%)! Tap pet to poke; reach 5♥ for a souvenir postcard.',
-          '最多可帶 3 隻寵物一起散步（加成疊加最高 +45%）！點擊戳戳互動，達 5♥ 解鎖專屬紀念明信片。',
-          '최대 3마리까지 함께 산책할 수 있어요 (부스트 합산 최대 +45%)! 펫을 탭해 쓰다듬고 5♥ 달성 시 기념 엽서를 받으세요.',
+          'Up to 3 pets walk together! Lead Pet (👑) gets ×1.5 boost. Reach 5♥ for a souvenir postcard.',
+          '最多可帶 3 隻寵物一起散步！主寵物 (👑) 享 ×1.5 倍加成。達 5♥ 解鎖專屬紀念明信片。',
+          '최대 3마리까지 함께 산책! 대표 펫(👑)은 ×1.5 배 부스트를 받아요. 5♥ 달성 시 기념 엽서 증정.',
         )}
       </Text>
 
@@ -203,7 +202,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
                 }}
               >
                 <Text style={styles.actionPillText}>
-                  {f.emoji} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
+                  {f.emoji} {foodDisplayName(lang, f)} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
                 </Text>
               </TouchableOpacity>
             ))}

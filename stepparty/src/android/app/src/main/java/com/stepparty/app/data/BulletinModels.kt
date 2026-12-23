@@ -26,10 +26,11 @@ data class BulletinPost(
     val likedBy: List<String> = emptyList(),
     val reactions: Map<String, List<String>> = emptyMap(),
     val comments: List<BulletinComment> = emptyList(),
+    val mentionedUserIds: List<String> = emptyList(),
     val createdAtMs: Long = 0L,
 ) {
     companion object {
-        const val MAX_POSTS_PER_ROOM = 50
+        const val MAX_POSTS_PER_ROOM = 500
         const val MAX_TEXT_LENGTH = 280
         const val MAX_COMMENTS_PER_POST = 20
         const val MAX_COMMENT_LENGTH = 80

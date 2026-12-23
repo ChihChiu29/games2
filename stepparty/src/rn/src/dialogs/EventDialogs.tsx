@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
+import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, fmtNum, rankBadgeBg, RARITY_THEME, styles } from '../theme';
@@ -20,7 +21,8 @@ export function GiftSnackDialog({
   state: PawPartyState;
   onClose: () => void;
 }) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const notify = useNotify();
   const food = state.foodCatalog.find(f => f.id === foodId);
   const count = state.gachaState.foodInventory[foodId] ?? 0;
@@ -29,8 +31,8 @@ export function GiftSnackDialog({
   return (
     <AppDialog
       icon={food?.emoji ?? '🎁'}
-      title={food ? `${isZh ? food.nameZh : food.nameEn} (×${count})` : (isZh ? '贈送點心給好友' : 'Gift Snack')}
-      subtitle={isZh ? '選擇要贈送的好友' : 'Choose a friend to gift'}
+      title={food ? `${foodDisplayName(lang, food)} (×${count})` : t3(lang, 'Gift Snack', '贈送點心給好友', '간식 선물')}
+      subtitle={t3(lang, 'Choose a friend to gift', '選擇要贈送的好友', '선물할 친구를 선택하세요')}
       onClose={onClose}
     >
       {roomFriends.length === 0 ? (
@@ -64,9 +66,11 @@ export function GachaResultDialog({
   state: PawPartyState;
   onClose: () => void;
 }) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const notify = useNotify();
   const sk = roll.skin;
+  const skName = petDisplayName(lang, sk);
   const rt = RARITY_THEME[sk.rarity] ?? RARITY_THEME.common;
 
   return (
@@ -86,9 +90,9 @@ export function GachaResultDialog({
                 avatarId: sk.id,
                 avatarFrame1Url: sk.frame1Url,
                 avatarFrame2Url: sk.frame2Url,
-                displayLabel: isZh ? sk.nameZh : sk.nameEn,
+                displayLabel: skName,
               });
-              notify.toast(isZh ? `🐾 已裝備 ${sk.nameZh}！` : `🐾 Equipped ${sk.nameEn}!`);
+              notify.toast(t3(lang, `🐾 Equipped ${skName}!`, `🐾 已裝備 ${skName}！`, `🐾 ${skName} 장착!`));
               onClose();
             }}
           >
@@ -115,7 +119,7 @@ export function GachaResultDialog({
         />
       </View>
       <Text style={[styles.sectionTitle, { color: rt.text }]}>
-        {isZh ? sk.nameZh : sk.nameEn} {sk.stars}
+        {skName} {sk.stars}
       </Text>
     </AppDialog>
   );
@@ -204,23 +208,24 @@ export function ForageDropsDialog({
   allUnlockedSkins: GachaSkin[];
   onClose: () => void;
 }) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
   return (
     <AppDialog
       icon="🍓"
-      title={isZh ? '寵物尋寶找到點心！' : 'Your Pets Found Snacks!'}
+      title={t3(lang, 'Your Pets Found Snacks!', '寵物尋寶找到點心！', '펫이 간식을 찾아왔어요!')}
       onClose={onClose}
       footer={
         <TouchableOpacity
           style={styles.primaryBtn}
           onPress={onClose}
         >
-          <Text style={styles.primaryBtnText}>{isZh ? '收進點心袋 🎒' : 'Put in Bag 🎒'}</Text>
+          <Text style={styles.primaryBtnText}>{t3(lang, 'Put in Bag 🎒', '收進點心袋 🎒', '가방에 넣기 🎒')}</Text>
         </TouchableOpacity>
       }
     >
       {(state.recentForageDrops ?? []).map((d, idx) => {
         const sk = allUnlockedSkins.find(s => s.id === d.skinId);
+        const fName = foodDisplayName(lang, d);
         return (
           <View key={`${d.skinId}_${d.foodId}_${idx}`} style={[styles.rowCenter, styles.eventRow]}>
             <PetSprite
@@ -233,7 +238,13 @@ export function ForageDropsDialog({
               animate
             />
             <Text style={[styles.postBody, { marginTop: 0, marginLeft: 8, flex: 1 }]}>
-              {d.emoji} {isZh ? `${d.petName} 撿到了 ${d.nameZh}！` : `${d.petName} found ${d.nameEn}!`}
+              {d.emoji}{' '}
+              {t3(
+                lang,
+                `${d.petName} found ${fName}!`,
+                `${d.petName} 撿到了 ${fName}！`,
+                `${d.petName}이(가) ${fName}을(를) 찾았어요!`,
+              )}
             </Text>
           </View>
         );
@@ -250,18 +261,18 @@ export function SocialInboxDialog({
   state: PawPartyState;
   onClose: () => void;
 }) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
   return (
     <AppDialog
       icon="🎉"
-      title={isZh ? '收到加油與禮物！' : 'Cheers & Gifts!'}
+      title={t3(lang, 'Social Updates!', '收到互動通知！', '소셜 알림!')}
       onClose={onClose}
       footer={
         <TouchableOpacity
           style={styles.primaryBtn}
           onPress={onClose}
         >
-          <Text style={styles.primaryBtnText}>{isZh ? '太棒了！' : 'Awesome!'}</Text>
+          <Text style={styles.primaryBtnText}>{t3(lang, 'Awesome!', '太棒了！', '좋아요!')}</Text>
         </TouchableOpacity>
       }
     >
@@ -271,10 +282,32 @@ export function SocialInboxDialog({
           <View key={ev.id} style={styles.eventRow}>
             <Text style={[styles.postBody, { marginTop: 0 }]}>
               {ev.type === 'cheer'
-                ? (isZh ? `👏 ${ev.fromDisplayName} 幫你加油！寵物 +0.1♥ 💖` : `👏 ${ev.fromDisplayName} cheered for you! Pet +0.1♥ 💖`)
-                : food
-                  ? (isZh ? `🎁 ${ev.fromDisplayName} 送了你 ${food.emoji} ${food.nameZh}！` : `🎁 ${ev.fromDisplayName} gifted you ${food.emoji} ${food.nameEn}!`)
-                  : (isZh ? `🎁 ${ev.fromDisplayName} 送了你一份點心！` : `🎁 ${ev.fromDisplayName} gifted you a snack!`)}
+                ? t3(
+                    lang,
+                    `👏 ${ev.fromDisplayName} cheered for you! Pet +0.1♥ 💖`,
+                    `👏 ${ev.fromDisplayName} 幫你加油！寵物 +0.1♥ 💖`,
+                    `👏 ${ev.fromDisplayName}님이 응원했어요! 펫 +0.1♥ 💖`,
+                  )
+                : ev.type === 'mention'
+                  ? t3(
+                      lang,
+                      `💬 ${ev.fromDisplayName} mentioned you: "${ev.mentionPreview ?? ''}"`,
+                      `💬 ${ev.fromDisplayName} 在群聊標記了你：「${ev.mentionPreview ?? ''}」`,
+                      `💬 ${ev.fromDisplayName}님이 멘션했어요: "${ev.mentionPreview ?? ''}"`,
+                    )
+                  : food
+                    ? t3(
+                        lang,
+                        `🎁 ${ev.fromDisplayName} gifted you ${food.emoji} ${foodDisplayName(lang, food)}!`,
+                        `🎁 ${ev.fromDisplayName} 送了你 ${food.emoji} ${foodDisplayName(lang, food)}！`,
+                        `🎁 ${ev.fromDisplayName}님이 ${food.emoji} ${foodDisplayName(lang, food)}을(를) 선물했어요!`,
+                      )
+                    : t3(
+                        lang,
+                        `🎁 ${ev.fromDisplayName} gifted you a snack!`,
+                        `🎁 ${ev.fromDisplayName} 送了你一份點心！`,
+                        `🎁 ${ev.fromDisplayName}님이 간식을 선물했어요!`,
+                      )}
             </Text>
           </View>
         );

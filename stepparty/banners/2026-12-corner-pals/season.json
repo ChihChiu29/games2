@@ -15,7 +15,8 @@
       "bundledDrawableKey": "corner_bear",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_bear_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_bear.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_bear.webp",
+      "nameKo": "수줍은 백곰"
     },
     {
       "id": "corner_penguin",
@@ -26,7 +27,8 @@
       "bundledDrawableKey": "corner_penguin",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_penguin_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_penguin.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_penguin.webp",
+      "nameKo": "오이 펭귄"
     },
     {
       "id": "corner_cutlet",
@@ -37,7 +39,8 @@
       "bundledDrawableKey": "corner_cutlet",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cutlet_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cutlet.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cutlet.webp",
+      "nameKo": "바삭 돈가스"
     },
     {
       "id": "corner_cat",
@@ -48,7 +51,8 @@
       "bundledDrawableKey": "corner_cat",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_cat_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cat.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_cat.webp",
+      "nameKo": "부끄럼 삼색냥"
     },
     {
       "id": "corner_dino",
@@ -59,7 +63,8 @@
       "bundledDrawableKey": "corner_dino",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_dino_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_dino.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_dino.webp",
+      "nameKo": "아기 공룡"
     },
     {
       "id": "corner_shrimp",
@@ -70,7 +75,8 @@
       "bundledDrawableKey": "corner_shrimp",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_shrimp_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_shrimp.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_shrimp.webp",
+      "nameKo": "새우튀김 꼬리"
     },
     {
       "id": "corner_boba",
@@ -81,7 +87,8 @@
       "bundledDrawableKey": "corner_boba",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_boba_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_boba.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_boba.webp",
+      "nameKo": "파스텔 타피오카"
     },
     {
       "id": "corner_snail",
@@ -92,7 +99,8 @@
       "bundledDrawableKey": "corner_snail",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_snail_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_snail.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_snail.webp",
+      "nameKo": "가짜 달팽이"
     },
     {
       "id": "corner_ghost",
@@ -103,7 +111,8 @@
       "bundledDrawableKey": "corner_ghost",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_ghost_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_ghost.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_ghost.webp",
+      "nameKo": "깔끔한 꼬마유령"
     },
     {
       "id": "corner_sparrow",
@@ -114,7 +123,8 @@
       "bundledDrawableKey": "corner_sparrow",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_sparrow_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_sparrow.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_sparrow.webp",
+      "nameKo": "통통 참새"
     },
     {
       "id": "corner_weed",
@@ -125,7 +135,8 @@
       "bundledDrawableKey": "corner_weed",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_weed_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_weed.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_weed.webp",
+      "nameKo": "행운 새싹"
     },
     {
       "id": "corner_owl",
@@ -136,7 +147,9 @@
       "bundledDrawableKey": "corner_owl",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/sprites/ic_char_corner_owl_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_owl.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-corner-pals/postcards/pc_corner_owl.webp",
+      "nameKo": "별빛 부엉이"
     }
-  ]
+  ],
+  "titleKo": "코너 친구들 파티"
 }

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
+import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, fmtNum, styles } from '../theme';
@@ -17,7 +18,8 @@ interface FriendVisitDialogProps {
 
 /** Standalone Friend Pet Visit dialog — 3-tap patting sends daily +0.1♥ Cheer. */
 export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogProps) {
-  const isZh = state.language === 'zh';
+  const lang = state.language;
+  const isZh = lang === 'zh';
   const notify = useNotify();
   const dialog = useDialog();
   const [pats, setPats] = useState(0);
@@ -92,20 +94,24 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
         activeOpacity={0.85}
         onPress={() => {
           triggerBounce();
+          // Already cheered today — silent bounce only, no toast spam
+          if (alreadyCheered) return;
           const cute = isZh
             ? ['💖 摸摸頭！好開心～', '✨ 搖尾巴中～', '🐾 加油加油！']
-            : ['💖 Pat pat! So happy~', '✨ Wagging happily~', '🐾 You got this!'];
-          if (alreadyCheered) {
-            notify.toast(cute[Math.floor(Math.random() * cute.length)], 'info', 1300);
+            : lang === 'ko'
+              ? ['💖 쓰담쓰담! 신나요~', '✨ 꼬리 살랑살랑~', '🐾 화이팅!']
+              : ['💖 Pat pat! So happy~', '✨ Wagging happily~', '🐾 You got this!'];
+          const next = pats + 1;
+          setPats(next);
+          if (next >= targetPats) {
+            PawPartyBridge.cheerFriend(friend.userId, friend.displayName);
+            notify.toast(
+              t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
+              'success',
+              2000,
+            );
           } else {
-            const next = pats + 1;
-            setPats(next);
-            if (next >= targetPats) {
-              PawPartyBridge.cheerFriend(friend.userId, friend.displayName);
-              notify.toast(isZh ? '🎉 加油完成！送出 +0.1♥ 💖' : '🎉 Cheered! Sent +0.1♥ 💖', 'success', 2000);
-            } else {
-              notify.toast(`${cute[next % cute.length]} (${next}/${targetPats})`, 'info', 1200);
-            }
+            notify.toast(`${cute[next % cute.length]} (${next}/${targetPats})`, 'info', 1200);
           }
         }}
       >

@@ -233,6 +233,18 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 }
             }
         }
+
+        // Local-only 10s foreground Health Connect ticker (zero Firebase reads — design_principle.md §1)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(10_000L)
+                    if (vm.uiState.value.profile.setupComplete) {
+                        vm.refreshLocalStepsOnly()
+                    }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

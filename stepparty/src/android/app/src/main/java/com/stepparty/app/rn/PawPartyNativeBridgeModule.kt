@@ -265,7 +265,7 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
-    fun postBulletin(text: String, existingPostcardId: String?, promise: Promise) {
+    fun postBulletinWithMentions(text: String, existingPostcardId: String?, mentionedUserIdsJson: String?, promise: Promise) {
         scope.launch {
             val vm = PawPartyBridgeHolder.getViewModel()
             if (vm == null) {
@@ -282,13 +282,29 @@ class PawPartyNativeBridgeModule(
                 promise.resolve(false)
                 return@launch
             }
+            val mentionedIds = mutableListOf<String>()
+            if (!mentionedUserIdsJson.isNullOrBlank()) {
+                runCatching {
+                    val arr = org.json.JSONArray(mentionedUserIdsJson)
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i, "").trim()
+                        if (id.isNotBlank()) mentionedIds.add(id)
+                    }
+                }
+            }
             vm.postBulletin(
                 text = text,
                 attachedPostcard = card,
                 onSuccess = { promise.resolve(true) },
                 onFailure = { promise.resolve(false) },
+                mentionedUserIds = mentionedIds,
             )
         }
+    }
+
+    @ReactMethod
+    fun postBulletin(text: String, existingPostcardId: String?, promise: Promise) {
+        postBulletinWithMentions(text, existingPostcardId, null, promise)
     }
 
     @ReactMethod

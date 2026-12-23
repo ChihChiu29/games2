@@ -4,7 +4,7 @@ import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
 import { GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
-import { t3 } from '../i18n';
+import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
@@ -83,7 +83,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   <PetTile
                     key={sk.id}
                     id={sk.id}
-                    label={isZh ? sk.nameZh : sk.nameEn}
+                    label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
                     hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
@@ -112,7 +112,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   <PetTile
                     key={sk.id}
                     id={sk.id}
-                    label={isZh ? sk.nameZh : sk.nameEn}
+                    label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
                     hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
@@ -135,29 +135,37 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               </TouchableOpacity>
             </View>
             <View style={styles.grid4}>
-              {state.starterPresets.map(pr => (
-                <PetTile
-                  key={pr.id}
-                  id={pr.id}
-                  label={pr.label}
-                  hearts={state.gachaState.petHearts[pr.id]?.hearts ?? 3.0}
-                  squadSlot={slotOf(pr.id)}
-                  onPress={() =>
-                    openPetCare({
-                      id: pr.id,
-                      nameEn: pr.label,
-                      nameZh: pr.label,
-                      rarity: 'common',
-                      stars: '',
-                      frame1Url: null,
-                      frame2Url: null,
-                      souvenirPostcardUrl: null,
-                      seasonId: 'starter',
-                      hasBundledDrawable: true,
-                    })
-                  }
-                />
-              ))}
+              {state.starterPresets.map(pr => {
+                const prLabel = lang === 'ko'
+                  ? (pr.labelKo || petDisplayName('ko', { id: pr.id, nameEn: pr.labelEn || pr.label, nameZh: pr.label }))
+                  : lang === 'en'
+                    ? (pr.labelEn || pr.label)
+                    : pr.label;
+                return (
+                  <PetTile
+                    key={pr.id}
+                    id={pr.id}
+                    label={prLabel}
+                    hearts={state.gachaState.petHearts[pr.id]?.hearts ?? 3.0}
+                    squadSlot={slotOf(pr.id)}
+                    onPress={() =>
+                      openPetCare({
+                        id: pr.id,
+                        nameEn: pr.labelEn || pr.label,
+                        nameZh: pr.label,
+                        nameKo: pr.labelKo,
+                        rarity: 'common',
+                        stars: '',
+                        frame1Url: null,
+                        frame2Url: null,
+                        souvenirPostcardUrl: null,
+                        seasonId: 'starter',
+                        hasBundledDrawable: true,
+                      })
+                    }
+                  />
+                );
+              })}
             </View>
           </View>
         </ScrollView>
@@ -169,7 +177,11 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
                 {state.gachaSeason.themeIcon} {state.gachaSeason.seasonId}{' '}
-                {isZh ? state.gachaSeason.titleZh : state.gachaSeason.titleEn}
+                {lang === 'zh'
+                  ? state.gachaSeason.titleZh
+                  : lang === 'ko'
+                    ? (state.gachaSeason.titleKo || state.gachaSeason.titleEn)
+                    : state.gachaSeason.titleEn}
               </Text>
               <View style={styles.rankBadge}>
                 <Text style={styles.rankText}>🎟️ {state.gachaState.availableTickets}</Text>
@@ -237,7 +249,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   <PetTile
                     key={sk.id}
                     id={sk.id}
-                    label={isZh ? sk.nameZh : sk.nameEn}
+                    label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
                     hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
@@ -302,7 +314,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                       }
                     >
                       <Text style={{ fontSize: 22 }}>{f.emoji}</Text>
-                      <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{isZh ? f.nameZh : f.nameEn}</Text>
+                      <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{foodDisplayName(lang, f)}</Text>
                       <Text style={styles.heartText}>×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)</Text>
                     </TouchableOpacity>
                   );

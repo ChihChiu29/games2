@@ -10,7 +10,9 @@ import com.stepparty.app.data.GachaSkin
 import com.stepparty.app.data.PetCareEngine
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.PresetAvatars
+import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.ota.OtaBundleManager
+import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.viewmodel.StepPartyUiState
 import com.stepparty.app.viewmodel.StepPartyViewModel
 import org.json.JSONArray
@@ -172,6 +174,7 @@ object PawPartyBridgeHolder {
             put("themeIcon", season.themeIcon)
             put("titleEn", season.titleEn)
             put("titleZh", season.titleZh)
+            put("titleKo", season.titleKo)
             put("stepsPerDraw", season.stepsPerDraw)
             put("pityThreshold", season.pityThreshold)
             put("skins", JSONArray().apply {
@@ -197,16 +200,20 @@ object PawPartyBridgeHolder {
                 gs.unlockedSkinsMeta.forEach { (id, sk) -> put(id, serializeSkinJson(sk)) }
             })
             put("petHearts", JSONObject().apply {
+                val todayTw = TwTimeUtils.todayTw().toString()
                 val allKnownIds = (PresetAvatars.all.map { it.id } + gs.unlockedSkinIds + gs.petHearts.keys).distinct()
                 allKnownIds.forEach { id ->
                     val ph = PetCareEngine.stateFor(id, gs.petHearts, nowMs)
                     val eff = ph.effectiveHearts(nowMs)
                     val rarity = PetCareEngine.rarityForSkin(id, season, gs)
                     val inBanner = PetCareEngine.isInCurrentBanner(id, season)
+                    val pokeCapReached = ph.pokedTodayDate == todayTw &&
+                        ph.pokedTodayGain >= PetCareEngine.POKE_DAILY_CAP - 1e-6
                     put(id, JSONObject().apply {
                         put("hearts", eff)
                         put("boostPercent", PetCareEngine.stepBoostPercent(eff, rarity, inBanner))
                         put("inCurrentBanner", inBanner)
+                        put("pokeCapReached", pokeCapReached)
                         put("rarity", rarity.key)
                     })
                 }
@@ -227,6 +234,7 @@ object PawPartyBridgeHolder {
                     put("emoji", f.emoji)
                     put("nameEn", f.nameEn)
                     put("nameZh", f.nameZh)
+                    put("nameKo", f.nameKo)
                     put("rarity", f.rarity.key)
                     put("heartGain", f.heartGain)
                 })
@@ -263,6 +271,8 @@ object PawPartyBridgeHolder {
                 put(JSONObject().apply {
                     put("id", pr.id)
                     put("label", pr.label)
+                    put("labelEn", pr.labelEn)
+                    put("labelKo", pr.labelKo)
                 })
             }
         })
@@ -289,6 +299,7 @@ object PawPartyBridgeHolder {
                     put("fromDisplayName", ev.fromDisplayName)
                     put("heartBonus", ev.heartBonus)
                     put("foodId", ev.foodId ?: JSONObject.NULL)
+                    put("mentionPreview", ev.mentionPreview ?: JSONObject.NULL)
                 })
             }
         })
@@ -300,7 +311,13 @@ object PawPartyBridgeHolder {
                     ?: state.gachaState.unlockedSkinsMeta[drop.petId]
                     ?: BundledSkins.byId(drop.petId)
                 val petLabel = skin?.localizedName(state.language)
-                    ?: PresetAvatars.all.firstOrNull { it.id == drop.petId }?.label
+                    ?: PresetAvatars.all.firstOrNull { it.id == drop.petId }?.let { pr ->
+                        when (state.language) {
+                            AppLanguage.ZH -> pr.label
+                            AppLanguage.KO -> pr.labelKo
+                            AppLanguage.EN -> pr.labelEn
+                        }
+                    }
                     ?: drop.petId
                 put(JSONObject().apply {
                     put("skinId", drop.petId)
@@ -309,6 +326,7 @@ object PawPartyBridgeHolder {
                     put("emoji", drop.food.emoji)
                     put("nameEn", drop.food.nameEn)
                     put("nameZh", drop.food.nameZh)
+                    put("nameKo", drop.food.nameKo)
                 })
             }
         })
@@ -394,6 +412,7 @@ object PawPartyBridgeHolder {
         put("id", sk.id)
         put("nameEn", sk.nameEn)
         put("nameZh", sk.nameZh)
+        put("nameKo", sk.nameKo)
         put("rarity", sk.rarity.key)
         put("stars", sk.rarity.stars)
         put("frame1Url", sk.frame1Url ?: JSONObject.NULL)
@@ -435,6 +454,7 @@ object PawPartyBridgeHolder {
         put("text", post.text)
         put("attachedPostcard", post.attachedPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL)
         put("likedBy", JSONArray(post.likedBy))
+        put("mentionedUserIds", JSONArray(post.mentionedUserIds))
         put("reactions", JSONObject().apply {
             post.reactions.forEach { (emoji, uids) -> put(emoji, JSONArray(uids)) }
         })

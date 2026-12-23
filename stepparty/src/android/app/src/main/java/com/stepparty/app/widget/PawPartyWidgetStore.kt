@@ -21,6 +21,7 @@ data class PawPartyWidgetSnapshot(
     val avatarId: String = "shiba",
     val avatarBase64: String? = null,
     val avatarFrame1Url: String? = null,
+    val avatarFrame2Url: String? = null,
     val languageCode: String = "",
 )
 
@@ -41,10 +42,13 @@ object PawPartyWidgetStore {
     private const val KEY_AVATAR_ID = "avatar_id"
     private const val KEY_AVATAR_BASE64 = "avatar_base64"
     private const val KEY_AVATAR_FRAME1_URL = "avatar_frame1_url"
+    private const val KEY_AVATAR_FRAME2_URL = "avatar_frame2_url"
     private const val KEY_CACHED_REMOTE_URL = "cached_remote_url"
+    private const val KEY_CACHED_REMOTE_URL_2 = "cached_remote_url_2"
     private const val KEY_LANG_CODE = "lang_code"
     private const val CACHE_FILE_NAME = "widget_pet_cache.png"
-    private const val MAX_CACHE_PX = 160
+    private const val CACHE_FILE_NAME_2 = "widget_pet_cache_2.png"
+    private const val MAX_CACHE_PX = 220
 
     fun save(context: Context, snapshot: PawPartyWidgetSnapshot) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -59,6 +63,7 @@ object PawPartyWidgetStore {
             .putString(KEY_AVATAR_ID, snapshot.avatarId)
             .putString(KEY_AVATAR_BASE64, snapshot.avatarBase64)
             .putString(KEY_AVATAR_FRAME1_URL, snapshot.avatarFrame1Url)
+            .putString(KEY_AVATAR_FRAME2_URL, snapshot.avatarFrame2Url)
             .putString(KEY_LANG_CODE, snapshot.languageCode)
             .apply()
     }
@@ -76,31 +81,51 @@ object PawPartyWidgetStore {
             avatarId = prefs.getString(KEY_AVATAR_ID, "shiba") ?: "shiba",
             avatarBase64 = prefs.getString(KEY_AVATAR_BASE64, null),
             avatarFrame1Url = prefs.getString(KEY_AVATAR_FRAME1_URL, null),
+            avatarFrame2Url = prefs.getString(KEY_AVATAR_FRAME2_URL, null),
             languageCode = prefs.getString(KEY_LANG_CODE, "").orEmpty(),
         )
     }
 
-    /** Returns the cached remote pet bitmap if it matches [expectedUrl], else null. */
-    fun loadCachedRemoteBitmap(context: Context, expectedUrl: String?): Bitmap? {
+    /** Returns the cached remote pet frame-1 bitmap if it matches [expectedUrl], else null. */
+    fun loadCachedRemoteBitmap(context: Context, expectedUrl: String?): Bitmap? =
+        loadCachedBitmapFor(context, expectedUrl, KEY_CACHED_REMOTE_URL, CACHE_FILE_NAME)
+
+    /** Returns the cached remote pet frame-2 bitmap if it matches [expectedUrl], else null. */
+    fun loadCachedRemoteBitmap2(context: Context, expectedUrl: String?): Bitmap? =
+        loadCachedBitmapFor(context, expectedUrl, KEY_CACHED_REMOTE_URL_2, CACHE_FILE_NAME_2)
+
+    private fun loadCachedBitmapFor(
+        context: Context,
+        expectedUrl: String?,
+        urlKey: String,
+        fileName: String,
+    ): Bitmap? {
         if (expectedUrl.isNullOrBlank()) return null
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getString(KEY_CACHED_REMOTE_URL, null) != expectedUrl) return null
-        val file = File(appCtx.filesDir, CACHE_FILE_NAME)
+        if (prefs.getString(urlKey, null) != expectedUrl) return null
+        val file = File(appCtx.filesDir, fileName)
         if (!file.exists()) return null
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
-    /**
-     * Downloads and scales [url] into a local PNG cache if not already cached for [url].
-     * Returns true if a new bitmap was downloaded and cached.
-     */
-    suspend fun cacheRemotePetSpriteIfNeeded(context: Context, url: String?): Boolean {
+    suspend fun cacheRemotePetSpriteIfNeeded(context: Context, url: String?): Boolean =
+        cacheRemoteFor(context, url, KEY_CACHED_REMOTE_URL, CACHE_FILE_NAME)
+
+    suspend fun cacheRemotePetSprite2IfNeeded(context: Context, url: String?): Boolean =
+        cacheRemoteFor(context, url, KEY_CACHED_REMOTE_URL_2, CACHE_FILE_NAME_2)
+
+    private suspend fun cacheRemoteFor(
+        context: Context,
+        url: String?,
+        urlKey: String,
+        fileName: String,
+    ): Boolean {
         if (url.isNullOrBlank()) return false
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cacheFile = File(appCtx.filesDir, CACHE_FILE_NAME)
-        if (prefs.getString(KEY_CACHED_REMOTE_URL, null) == url && cacheFile.exists()) {
+        val cacheFile = File(appCtx.filesDir, fileName)
+        if (prefs.getString(urlKey, null) == url && cacheFile.exists()) {
             return false
         }
         return withContext(Dispatchers.IO) {
@@ -128,7 +153,7 @@ object PawPartyWidgetStore {
                     }
                 }
                 try {
-                    val tmp = File(appCtx.filesDir, "$CACHE_FILE_NAME.tmp")
+                    val tmp = File(appCtx.filesDir, "$fileName.tmp")
                     FileOutputStream(tmp).use { out ->
                         scaled.compress(Bitmap.CompressFormat.PNG, 95, out)
                     }
@@ -136,7 +161,7 @@ object PawPartyWidgetStore {
                         tmp.copyTo(cacheFile, overwrite = true)
                         tmp.delete()
                     }
-                    prefs.edit().putString(KEY_CACHED_REMOTE_URL, url).apply()
+                    prefs.edit().putString(urlKey, url).apply()
                     true
                 } finally {
                     scaled.recycle()

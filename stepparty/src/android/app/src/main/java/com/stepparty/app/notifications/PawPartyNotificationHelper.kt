@@ -115,32 +115,46 @@ object PawPartyNotificationHelper {
         val dedupKey = "social:${event.id}"
         if (!canPost(context) || !markIfNew(context, dedupKey)) return
         ensureChannels(context)
-        val (title, body) = if (event.type == SocialEvent.TYPE_CHEER) {
-            when (language) {
+        val (title, body) = when (event.type) {
+            SocialEvent.TYPE_CHEER -> when (language) {
                 AppLanguage.ZH -> "👏 ${event.fromDisplayName} 幫你加油了！" to "你的寵物獲得 +0.1♥ 愛心 💖"
                 AppLanguage.KO -> "👏 ${event.fromDisplayName}님이 응원했어요!" to "펫의 하트가 +0.1♥ 올랐어요 💖"
                 AppLanguage.EN -> "👏 ${event.fromDisplayName} cheered for you!" to "Your pet gained +0.1♥ hearts 💖"
             }
-        } else {
-            val t = when (language) {
-                AppLanguage.ZH -> "🎁 ${event.fromDisplayName} 送了你一份點心！"
-                AppLanguage.KO -> "🎁 ${event.fromDisplayName}님이 간식을 보냈어요!"
-                AppLanguage.EN -> "🎁 ${event.fromDisplayName} gifted you a snack!"
-            }
-            val b = if (!foodLabel.isNullOrBlank()) {
-                when (language) {
-                    AppLanguage.ZH -> "收到 $foodLabel，快打開看看吧！"
-                    AppLanguage.KO -> "$foodLabel 선물이 도착했어요! 탭해서 확인하세요"
-                    AppLanguage.EN -> "Received $foodLabel — tap to collect!"
+            SocialEvent.TYPE_MENTION -> {
+                val t = when (language) {
+                    AppLanguage.ZH -> "💬 ${event.fromDisplayName} 在群聊中標記了你！"
+                    AppLanguage.KO -> "💬 ${event.fromDisplayName}님이 채팅에서 멘션했어요!"
+                    AppLanguage.EN -> "💬 ${event.fromDisplayName} mentioned you in chat!"
                 }
-            } else {
-                when (language) {
-                    AppLanguage.ZH -> "快打開爪步派對收進點心袋！"
-                    AppLanguage.KO -> "포파티를 열어 간식을 받아 보세요!"
-                    AppLanguage.EN -> "Open PawParty to collect your gift!"
+                val b = event.mentionPreview?.takeIf { it.isNotBlank() } ?: when (language) {
+                    AppLanguage.ZH -> "點擊打開爪步派對查看訊息 🐾"
+                    AppLanguage.KO -> "포파티를 열어 메시지를 확인하세요 🐾"
+                    AppLanguage.EN -> "Tap to open PawParty and read the message 🐾"
                 }
+                t to b
             }
-            t to b
+            else -> {
+                val t = when (language) {
+                    AppLanguage.ZH -> "🎁 ${event.fromDisplayName} 送了你一份點心！"
+                    AppLanguage.KO -> "🎁 ${event.fromDisplayName}님이 간식을 보냈어요!"
+                    AppLanguage.EN -> "🎁 ${event.fromDisplayName} gifted you a snack!"
+                }
+                val b = if (!foodLabel.isNullOrBlank()) {
+                    when (language) {
+                        AppLanguage.ZH -> "收到 $foodLabel，快打開看看吧！"
+                        AppLanguage.KO -> "$foodLabel 선물이 도착했어요! 탭해서 확인하세요"
+                        AppLanguage.EN -> "Received $foodLabel — tap to collect!"
+                    }
+                } else {
+                    when (language) {
+                        AppLanguage.ZH -> "快打開爪步派對收進點心袋！"
+                        AppLanguage.KO -> "포파티를 열어 간식을 받아 보세요!"
+                        AppLanguage.EN -> "Open PawParty to collect your gift!"
+                    }
+                }
+                t to b
+            }
         }
         showNotification(context, CHANNEL_SOCIAL, dedupKey.hashCode(), title, body, "social")
     }

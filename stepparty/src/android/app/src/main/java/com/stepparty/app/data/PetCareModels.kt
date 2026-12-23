@@ -41,6 +41,11 @@ object PetCareEngine {
     const val MS_PER_DAY = 86_400_000L
     const val CURRENT_BANNER_BONUS_PERCENT = 5
     const val MAX_WALK_SQUAD_SIZE = 3
+    const val LEAD_PET_BOOST_MULTIPLIER = 1.5
+
+    /** Leading pet (slot 0) receives a 1.5x multiplier on positive boost (penalties stay 1.0x). */
+    fun applyLeadMultiplier(boostPercent: Int): Int =
+        if (boostPercent > 0) (boostPercent * LEAD_PET_BOOST_MULTIPLIER).roundToInt() else boostPercent
 
     fun isInCurrentBanner(skinId: String, season: GachaSeason): Boolean =
         season.skins.any { it.id == skinId }

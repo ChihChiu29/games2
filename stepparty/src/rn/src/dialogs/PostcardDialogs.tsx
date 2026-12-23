@@ -4,7 +4,7 @@ import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardPhotoCropper } from '../components/PostcardPhotoCropper';
 import { PostcardView } from '../components/PostcardView';
-import { t3 } from '../i18n';
+import { petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { styles } from '../theme';
@@ -193,15 +193,25 @@ export function PostcardComposerDialog({
   const rawMessengers = [
     ...allUnlockedSkins
       .filter(s => !walkingIds.includes(s.id))
-      .map(s => ({ id: s.id, label: isZh ? s.nameZh : s.nameEn, frame1Url: s.frame1Url, frame2Url: s.frame2Url })),
+      .map(s => ({ id: s.id, label: petDisplayName(lang, s), frame1Url: s.frame1Url, frame2Url: s.frame2Url })),
     ...state.starterPresets
       .filter(s => !walkingIds.includes(s.id))
-      .map(s => ({ id: s.id, label: s.label, frame1Url: null, frame2Url: null })),
+      .map(s => ({
+        id: s.id,
+        label: lang === 'ko' ? (s.labelKo || petDisplayName('ko', { id: s.id, nameEn: s.labelEn || s.label, nameZh: s.label })) : lang === 'en' ? (s.labelEn || s.label) : s.label,
+        frame1Url: null,
+        frame2Url: null,
+      })),
   ];
   const messengerCandidates =
     rawMessengers.length > 0
       ? rawMessengers
-      : state.starterPresets.map(s => ({ id: s.id, label: s.label, frame1Url: null, frame2Url: null }));
+      : state.starterPresets.map(s => ({
+          id: s.id,
+          label: lang === 'ko' ? (s.labelKo || petDisplayName('ko', { id: s.id, nameEn: s.labelEn || s.label, nameZh: s.label })) : lang === 'en' ? (s.labelEn || s.label) : s.label,
+          frame1Url: null,
+          frame2Url: null,
+        }));
 
   const [targetUids, setTargetUids] = useState<string[]>(candidates[0] ? [candidates[0].userId] : []);
   const [messengerId, setMessengerId] = useState(messengerCandidates[0]?.id ?? 'shiba');

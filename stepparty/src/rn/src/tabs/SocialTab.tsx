@@ -1,17 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { useDialog } from '../dialogs/DialogHost';
 import {
-  MomentComposerDialog,
   PostcardComposerDialog,
   PostcardViewerDialog,
 } from '../dialogs/PostcardDialogs';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
-import { formatRelativeTime, REACTION_EMOJIS, styles } from '../theme';
+import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
 
 interface SocialTabProps {
@@ -30,9 +29,91 @@ export function SocialTab({
   const lang = state.language;
   const isZh = lang === 'zh';
   const dialog = useDialog();
-  const [socialSub, setSocialSub] = useState<number>(0); // 0=Moments, 1=Postcards
+  const [socialSub, setSocialSub] = useState<number>(0); // 0=Group Chat, 1=Postcards
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
+
+  // Group Chat persistent composer state (direct 1-tap posting + @mentions + postcard attach)
+  const [chatDraft, setChatDraft] = useState('');
+  const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
+  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
+  const [showMentionBar, setShowMentionBar] = useState(false);
+  const [showAttachTray, setShowAttachTray] = useState(false);
+  const chatScrollRef = useRef<ScrollView | null>(null);
+
+  const roomMembers = useMemo(
+    () => (state.roomCurrent?.players ?? []).filter(p => p.userId !== state.profile.userId),
+    [state.roomCurrent?.players, state.profile.userId],
+  );
+
+  // Chronological order (oldest -> newest at bottom, like a real group chat)
+  const chatMessages = useMemo(
+    () => [...state.bulletinPosts].reverse(),
+    [state.bulletinPosts],
+  );
+
+  const attachedCard = useMemo(
+    () =>
+      attachedPostcardId
+        ? combinedPostcards.find(x => x.card.id === attachedPostcardId)?.card ??
+          state.receivedPostcards.find(p => p.id === attachedPostcardId) ??
+          null
+        : null,
+    [attachedPostcardId, combinedPostcards, state.receivedPostcards],
+  );
+
+  // Scroll to bottom when new chat messages arrive
+  useEffect(() => {
+    if (socialSub === 0 && chatMessages.length > 0) {
+      const t = setTimeout(() => {
+        chatScrollRef.current?.scrollToEnd({ animated: false });
+      }, 60);
+      return () => clearTimeout(t);
+    }
+  }, [socialSub, chatMessages.length]);
+
+  const handleChatTextChange = (next: string) => {
+    setChatDraft(next);
+    // Auto-open @mention bar when typing '@' at start or after whitespace
+    if (/(?:^|\s)@$/.test(next) && roomMembers.length > 0) {
+      setShowMentionBar(true);
+    }
+  };
+
+  const insertMention = (uid: string, displayName: string) => {
+    const cleanName = displayName.trim() || 'Friend';
+    setChatDraft(prev => {
+      if (/(?:^|\s)@$/.test(prev)) {
+        return `${prev}${cleanName} `;
+      }
+      const sep = prev.length === 0 || prev.endsWith(' ') ? '' : ' ';
+      return `${prev}${sep}@${cleanName} `;
+    });
+    setMentionedUserIds(prev => (prev.includes(uid) ? prev : [...prev, uid]));
+    setShowMentionBar(false);
+  };
+
+  const handleSendChat = async () => {
+    const text = chatDraft.trim();
+    if ((!text && !attachedPostcardId) || state.isPostingBulletin) return;
+    // Also detect any @Name typed manually in the message
+    const autoIds = roomMembers
+      .filter(m => m.displayName.trim().length > 0 && text.includes(`@${m.displayName.trim()}`))
+      .map(m => m.userId);
+    const finalMentions = Array.from(new Set([...mentionedUserIds, ...autoIds]));
+
+    const ok = await PawPartyBridge.postBulletin(text, attachedPostcardId, finalMentions);
+    if (ok !== false) {
+      setChatDraft('');
+      setAttachedPostcardId(null);
+      setMentionedUserIds([]);
+      setShowMentionBar(false);
+      setShowAttachTray(false);
+      setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
+    }
+  };
+
+  const canSendChat = (chatDraft.trim().length > 0 || !!attachedPostcardId) && !state.isPostingBulletin;
 
   return (
     <View style={{ flex: 1 }}>
@@ -42,7 +123,7 @@ export function SocialTab({
           onPress={() => setSocialSub(0)}
         >
           <Text style={[styles.subTabText, socialSub === 0 && styles.subTabTextActive]}>
-            📢 {t3(lang, 'Moments', '朋友圈', '모먼트')}
+            💬 {t3(lang, 'Group Chat', '房間群聊', '그룹 채팅')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -59,206 +140,378 @@ export function SocialTab({
       </View>
 
       {socialSub === 0 ? (
-        <ScrollView contentContainerStyle={styles.pad}>
-          <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-            <Text style={styles.mutedText}>
-              {t3(lang, 'Latest 50 room moments', '最新 50 則房間動態', '최근 방 모먼트 50개')}
+        <View style={{ flex: 1 }}>
+          <ScrollView
+            ref={chatScrollRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.pad, { paddingBottom: 14 }]}
+          >
+            <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 8 }]}>
+              💬 {t3(
+                lang,
+                `Room Group Chat · Keeps latest 500 messages (${chatMessages.length})`,
+                `房間群聊 · 保留最新 500 則訊息（目前 ${chatMessages.length} 則）`,
+                `방 그룹 채팅 · 최근 500개 메시지 보관 (${chatMessages.length}개)`,
+              )}
             </Text>
-            <TouchableOpacity
-              style={styles.smallPrimaryBtn}
-              onPress={() =>
-                dialog.openDialog({
-                  id: 'moment_composer',
-                  render: (close, live) => (
-                    <MomentComposerDialog
-                      state={live ?? state}
-                      allUnlockedSkins={allUnlockedSkins}
-                      combinedPostcards={combinedPostcards}
-                      onClose={close}
-                    />
-                  ),
-                })
-              }
-            >
-              <Text style={styles.primaryBtnText}>✏️ {t3(lang, 'New Moment', '發佈動態', '글쓰기')}</Text>
-            </TouchableOpacity>
-          </View>
 
-          {state.bulletinPosts.length === 0 ? (
-            <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
-              <Text style={{ fontSize: 28 }}>📢</Text>
-              <Text style={[styles.mutedText, { marginTop: 6 }]}>
-                {isZh ? '還沒有動態，發佈第一則散步日記吧！' : 'No moments yet — share your first walk update!'}
-              </Text>
-            </View>
-          ) : (
-            state.bulletinPosts.map(post => {
-              const isSelf = post.authorUserId === state.profile.userId;
-              return (
-                <View key={post.id} style={[styles.card, { marginTop: 10 }]}>
-                  <View style={styles.rowBetween}>
-                    <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-                      <PetSprite
-                        avatarType={post.authorAvatarType}
-                        avatarId={post.authorAvatarId}
-                        avatarBase64={post.authorAvatarBase64}
-                        frame1Url={post.authorFrame1Url}
-                        size={34}
-                        animate={false}
-                      />
-                      <View style={{ marginLeft: 8, flex: 1 }}>
-                        <Text style={styles.playerName} numberOfLines={1}>
-                          {isSelf ? `${post.authorDisplayName} (${isZh ? '你' : 'You'})` : post.authorDisplayName}
-                        </Text>
-                        <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
+            {chatMessages.length === 0 ? (
+              <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
+                <Text style={{ fontSize: 28 }}>💬</Text>
+                <Text style={[styles.mutedText, { marginTop: 6 }]}>
+                  {t3(
+                    lang,
+                    'No messages yet — say hi to your walking party!',
+                    '還沒有訊息，跟派對夥伴打聲招呼吧！',
+                    '아직 메시지가 없어요 — 파티 친구들에게 인사해 보세요!',
+                  )}
+                </Text>
+              </View>
+            ) : (
+              chatMessages.map(post => {
+                const isSelf = post.authorUserId === state.profile.userId;
+                const mentionsMe = (post.mentionedUserIds ?? []).includes(state.profile.userId);
+                return (
+                  <View
+                    key={post.id}
+                    style={[
+                      styles.card,
+                      {
+                        marginTop: 8,
+                        backgroundColor: isSelf
+                          ? '#FFF4ED'
+                          : mentionsMe
+                            ? '#FFF9E6'
+                            : COLORS.card,
+                        borderColor: mentionsMe ? '#F5C451' : isSelf ? '#F7D2C2' : COLORS.border,
+                        borderWidth: mentionsMe ? 1.5 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                        <PetSprite
+                          avatarType={post.authorAvatarType}
+                          avatarId={post.authorAvatarId}
+                          avatarBase64={post.authorAvatarBase64}
+                          frame1Url={post.authorFrame1Url}
+                          size={32}
+                          animate={false}
+                        />
+                        <View style={{ marginLeft: 8, flex: 1 }}>
+                          <View style={styles.rowCenter}>
+                            <Text style={styles.playerName} numberOfLines={1}>
+                              {isSelf
+                                ? `${post.authorDisplayName} (${t3(lang, 'You', '你', '나')})`
+                                : post.authorDisplayName}
+                            </Text>
+                            {mentionsMe && (
+                              <View style={[styles.chip, { marginLeft: 6, paddingVertical: 1, paddingHorizontal: 6 }]}>
+                                <Text style={[styles.chipText, { fontSize: 10 }]}>
+                                  @{t3(lang, 'You', '標記你', '나')}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
+                        </View>
                       </View>
+                      {isSelf && (
+                        <TouchableOpacity
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={() =>
+                            dialog.openDialog({
+                              id: `delete_post_${post.id}`,
+                              render: close => (
+                                <ConfirmDialog
+                                  icon="🗑️"
+                                  title={t3(lang, 'Delete this message?', '刪除這則訊息？', '이 메시지를 삭제할까요?')}
+                                  message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
+                                  cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                                  confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                                  destructive
+                                  onConfirm={() => PawPartyBridge.deleteBulletinPost(post.id)}
+                                  onClose={close}
+                                />
+                              ),
+                            })
+                          }
+                        >
+                          <Text style={{ fontSize: 15 }}>🗑️</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
-                    {isSelf && (
+
+                    {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
+                    {post.attachedPostcard && (
                       <TouchableOpacity
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={() =>
                           dialog.openDialog({
-                            id: `delete_post_${post.id}`,
-                            render: close => (
-                              <ConfirmDialog
-                                icon="🗑️"
-                                title={isZh ? '刪除這則動態？' : 'Delete this moment?'}
-                                message={isZh ? '刪除後將無法復原喔！' : 'This action cannot be undone.'}
-                                cancelLabel={isZh ? '取消' : 'Cancel'}
-                                confirmLabel={isZh ? '確認刪除' : 'Delete'}
-                                destructive
-                                onConfirm={() => PawPartyBridge.deleteBulletinPost(post.id)}
-                                onClose={close}
-                              />
+                            id: `postcard_view_${post.attachedPostcard!.id}`,
+                            render: (close, live) => (
+                              <PostcardViewerDialog card={post.attachedPostcard!} state={live ?? state} onClose={close} />
                             ),
                           })
                         }
                       >
-                        <Text style={{ fontSize: 16 }}>🗑️</Text>
+                        <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
                       </TouchableOpacity>
                     )}
-                  </View>
 
-                  {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
-                  {post.attachedPostcard && (
-                    <TouchableOpacity
-                      onPress={() =>
-                        dialog.openDialog({
-                          id: `postcard_view_${post.attachedPostcard!.id}`,
-                          render: (close, live) => (
-                            <PostcardViewerDialog card={post.attachedPostcard!} state={live ?? state} onClose={close} />
-                          ),
-                        })
-                      }
-                    >
-                      <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
-                    </TouchableOpacity>
-                  )}
-
-                  {/* Quick Emoji Reactions Row + Reply Toggle */}
-                  <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
-                    <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
-                      {REACTION_EMOJIS.map(em => {
-                        const users = post.reactions?.[em] ?? (em === '❤️' ? post.likedBy : []);
-                        const reacted = users.includes(state.profile.userId);
-                        return (
-                          <TouchableOpacity
-                            key={em}
-                            style={[styles.reactionPill, reacted && styles.reactionPillActive]}
-                            onPress={() => PawPartyBridge.toggleBulletinReaction(post.id, em)}
-                          >
-                            <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
-                              {em}{users.length > 0 ? ` ${users.length}` : ''}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                    <TouchableOpacity
-                      style={styles.reactionPill}
-                      onPress={() => {
-                        setCommentPostId(commentPostId === post.id ? null : post.id);
-                        setCommentDraft('');
-                      }}
-                    >
-                      <Text style={styles.reactionText}>
-                        💬 {(post.comments?.length ?? 0) > 0 ? post.comments!.length : (isZh ? '留言' : 'Reply')}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Comments List */}
-                  {(post.comments?.length ?? 0) > 0 && (
-                    <View style={styles.commentsBox}>
-                      {post.comments!.map(c => (
-                        <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
-                          <Text style={[styles.commentLine, { flex: 1 }]}>
-                            <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
-                            {c.text}
-                          </Text>
-                          {c.authorUserId === state.profile.userId && (
+                    {/* Quick Emoji Reactions Row + Reply Toggle */}
+                    <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
+                      <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
+                        {REACTION_EMOJIS.map(em => {
+                          const users = post.reactions?.[em] ?? (em === '❤️' ? post.likedBy : []);
+                          const reacted = users.includes(state.profile.userId);
+                          return (
                             <TouchableOpacity
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                              onPress={() =>
-                                dialog.openDialog({
-                                  id: `delete_comment_${c.id}`,
-                                  render: close => (
-                                    <ConfirmDialog
-                                      icon="🗑️"
-                                      title={isZh ? '刪除這則留言？' : 'Delete this reply?'}
-                                      message={c.text}
-                                      cancelLabel={isZh ? '取消' : 'Cancel'}
-                                      confirmLabel={isZh ? '確認刪除' : 'Delete'}
-                                      destructive
-                                      onConfirm={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}
-                                      onClose={close}
-                                    />
-                                  ),
-                                })
-                              }
+                              key={em}
+                              style={[styles.reactionPill, reacted && styles.reactionPillActive]}
+                              onPress={() => PawPartyBridge.toggleBulletinReaction(post.id, em)}
                             >
-                              <Text style={{ fontSize: 12 }}>✕</Text>
+                              <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
+                                {em}{users.length > 0 ? ` ${users.length}` : ''}
+                              </Text>
                             </TouchableOpacity>
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  )}
-
-                  {/* Inline 1-Line Reply Composer */}
-                  {commentPostId === post.id && (
-                    <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
-                      <TextInput
-                        style={[styles.input, { flex: 1, paddingVertical: 6, fontSize: 12 }]}
-                        value={commentDraft}
-                        onChangeText={setCommentDraft}
-                        placeholder={isZh ? '寫一句回覆...' : 'Write a short reply...'}
-                        maxLength={80}
-                      />
+                          );
+                        })}
+                      </View>
                       <TouchableOpacity
-                        disabled={commentDraft.trim().length === 0}
-                        style={[styles.smallPrimaryBtn, commentDraft.trim().length === 0 && styles.disabledBtn]}
+                        style={styles.reactionPill}
                         onPress={() => {
-                          PawPartyBridge.addBulletinComment(post.id, commentDraft);
+                          setCommentPostId(commentPostId === post.id ? null : post.id);
                           setCommentDraft('');
-                          setCommentPostId(null);
                         }}
                       >
-                        <Text style={styles.primaryBtnText}>{isZh ? '送出' : 'Send'}</Text>
+                        <Text style={styles.reactionText}>
+                          💬 {(post.comments?.length ?? 0) > 0 ? post.comments!.length : t3(lang, 'Reply', '回覆', '답글')}
+                        </Text>
                       </TouchableOpacity>
                     </View>
-                  )}
-                </View>
-              );
-            })
-          )}
-        </ScrollView>
+
+                    {/* Replies List */}
+                    {(post.comments?.length ?? 0) > 0 && (
+                      <View style={styles.commentsBox}>
+                        {post.comments!.map(c => (
+                          <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
+                            <Text style={[styles.commentLine, { flex: 1 }]}>
+                              <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
+                              {c.text}
+                            </Text>
+                            {c.authorUserId === state.profile.userId && (
+                              <TouchableOpacity
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                                onPress={() =>
+                                  dialog.openDialog({
+                                    id: `delete_comment_${c.id}`,
+                                    render: close => (
+                                      <ConfirmDialog
+                                        icon="🗑️"
+                                        title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
+                                        message={c.text}
+                                        cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                                        confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                                        destructive
+                                        onConfirm={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}
+                                        onClose={close}
+                                      />
+                                    ),
+                                  })
+                                }
+                              >
+                                <Text style={{ fontSize: 12 }}>✕</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {/* Inline 1-Line Reply Composer */}
+                    {commentPostId === post.id && (
+                      <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
+                        <TextInput
+                          style={[styles.input, { flex: 1, paddingVertical: 6, fontSize: 12 }]}
+                          value={commentDraft}
+                          onChangeText={setCommentDraft}
+                          placeholder={t3(lang, 'Write a reply...', '寫一句回覆...', '답글 입력...')}
+                          maxLength={80}
+                        />
+                        <TouchableOpacity
+                          disabled={commentDraft.trim().length === 0}
+                          style={[styles.smallPrimaryBtn, commentDraft.trim().length === 0 && styles.disabledBtn]}
+                          onPress={() => {
+                            PawPartyBridge.addBulletinComment(post.id, commentDraft);
+                            setCommentDraft('');
+                            setCommentPostId(null);
+                          }}
+                        >
+                          <Text style={styles.primaryBtnText}>{t3(lang, 'Send', '送出', '전송')}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+
+          {/* Persistent Bottom Group Chat Composer Bar */}
+          <View
+            style={{
+              backgroundColor: COLORS.card,
+              borderTopWidth: 1,
+              borderTopColor: COLORS.border,
+              paddingHorizontal: 10,
+              paddingVertical: 8,
+            }}
+          >
+            {/* Attached Postcard Chip */}
+            {!!attachedPostcardId && (
+              <View style={[styles.rowBetween, { marginBottom: 6, backgroundColor: '#FFF4ED', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }]}>
+                <Text style={[styles.mutedText, { marginTop: 0, color: COLORS.coral, fontWeight: '700' }]} numberOfLines={1}>
+                  🖼️ {t3(lang, 'Attached Postcard', '已附加明信片', '엽서 첨부됨')}
+                  {attachedCard?.message ? `: ${attachedCard.message.slice(0, 22)}` : ''}
+                </Text>
+                <TouchableOpacity onPress={() => setAttachedPostcardId(null)}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.muted }}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* @Mention Quick-Tag Strip */}
+            {showMentionBar && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                {roomMembers.length === 0 ? (
+                  <Text style={[styles.mutedText, { marginTop: 0 }]}>
+                    {t3(lang, 'No other members in room yet', '房間裡還沒有其他夥伴喔', '방에 다른 멤버가 아직 없어요')}
+                  </Text>
+                ) : (
+                  roomMembers.map(m => (
+                    <TouchableOpacity
+                      key={m.userId}
+                      style={[
+                        styles.actionPill,
+                        { marginRight: 6 },
+                        mentionedUserIds.includes(m.userId) && { backgroundColor: COLORS.coral },
+                      ]}
+                      onPress={() => insertMention(m.userId, m.displayName)}
+                    >
+                      <Text
+                        style={[
+                          styles.actionPillText,
+                          mentionedUserIds.includes(m.userId) && { color: '#FFFFFF' },
+                        ]}
+                      >
+                        @{m.displayName}
+                      </Text>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+            )}
+
+            {/* Compact Postcard Attachment Tray */}
+            {showAttachTray && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                <TouchableOpacity
+                  style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 6 }]}
+                  onPress={() => {
+                    setShowAttachTray(false);
+                    dialog.openDialog({
+                      id: 'chat_create_postcard',
+                      render: (close, live) => (
+                        <PostcardComposerDialog
+                          state={live ?? state}
+                          allUnlockedSkins={allUnlockedSkins}
+                          mode="moment"
+                          onMomentPostcardCreated={cardId => {
+                            setAttachedPostcardId(cardId);
+                            PawPartyBridge.loadPostcards();
+                          }}
+                          onClose={close}
+                        />
+                      ),
+                    });
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    ✨ {t3(lang, 'New Postcard', '新建明信片', '새 엽서')}
+                  </Text>
+                </TouchableOpacity>
+                {combinedPostcards.slice(0, 12).map(({ card: pc }) => {
+                  const selected = attachedPostcardId === pc.id;
+                  return (
+                    <TouchableOpacity
+                      key={pc.id}
+                      style={[
+                        styles.actionPill,
+                        { marginRight: 6 },
+                        selected && { backgroundColor: COLORS.coral },
+                      ]}
+                      onPress={() => {
+                        setAttachedPostcardId(selected ? null : pc.id);
+                        setShowAttachTray(false);
+                      }}
+                    >
+                      <Text style={[styles.actionPillText, selected && { color: '#FFFFFF' }]}>
+                        {pc.isSouvenir ? '⭐' : '✉️'} {pc.message ? pc.message.slice(0, 10) : pc.fromDisplayName.slice(0, 10)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+
+            {/* Main 1-Tap Input Row: [📷] [@] [Message...] [Send] */}
+            <View style={[styles.rowCenter, { gap: 6 }]}>
+              <TouchableOpacity
+                style={[styles.actionPill, (showAttachTray || !!attachedPostcardId) && { backgroundColor: '#FFE5D8' }]}
+                onPress={() => {
+                  setShowAttachTray(v => !v);
+                  setShowMentionBar(false);
+                  if (!showAttachTray) PawPartyBridge.loadPostcards();
+                }}
+              >
+                <Text style={styles.actionPillText}>📷</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionPill, (showMentionBar || mentionedUserIds.length > 0) && { backgroundColor: '#FFE5D8' }]}
+                onPress={() => {
+                  setShowMentionBar(v => !v);
+                  setShowAttachTray(false);
+                }}
+              >
+                <Text style={styles.actionPillText}>@</Text>
+              </TouchableOpacity>
+              <TextInput
+                style={[styles.input, { flex: 1, paddingVertical: 7, fontSize: 13 }]}
+                value={chatDraft}
+                onChangeText={handleChatTextChange}
+                placeholder={t3(lang, 'Message your party... (@ to tag)', '傳訊息給派對夥伴...（輸入 @ 標記）', '파티에 메시지 보내기... (@로 태그)')}
+                maxLength={240}
+                returnKeyType="send"
+                onSubmitEditing={handleSendChat}
+              />
+              <TouchableOpacity
+                disabled={!canSendChat}
+                style={[styles.smallPrimaryBtn, { paddingHorizontal: 14, paddingVertical: 8 }, !canSendChat && styles.disabledBtn]}
+                onPress={handleSendChat}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {state.isPostingBulletin ? '...' : t3(lang, 'Send', '發送', '전송')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={[styles.rowBetween, { marginBottom: 8 }]}>
             <Text style={styles.mutedText}>
-              {isZh ? `共 ${combinedPostcards.length} 張明信片` : `${combinedPostcards.length} postcards`}
+              {t3(lang, `${combinedPostcards.length} postcards`, `共 ${combinedPostcards.length} 張明信片`, `엽서 ${combinedPostcards.length}장`)}
             </Text>
             <TouchableOpacity
               style={styles.smallPrimaryBtn}
@@ -275,7 +528,7 @@ export function SocialTab({
                 })
               }
             >
-              <Text style={styles.primaryBtnText}>✉️ {isZh ? '寄明信片' : 'Send Postcard'}</Text>
+              <Text style={styles.primaryBtnText}>✉️ {t3(lang, 'Send Postcard', '寄明信片', '엽서 보내기')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -283,7 +536,12 @@ export function SocialTab({
             <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
               <Text style={{ fontSize: 28 }}>✉️</Text>
               <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
-                {isZh ? '還沒有明信片！把寵物養到 5♥ 或和朋友互寄明信片吧。' : 'No postcards yet! Raise a pet to 5♥ or send one to a friend.'}
+                {t3(
+                  lang,
+                  'No postcards yet! Raise a pet to 5♥ or send one to a friend.',
+                  '還沒有明信片！把寵物養到 5♥ 或和朋友互寄明信片吧。',
+                  '아직 엽서가 없어요! 펫을 5♥까지 키우거나 친구에게 엽서를 보내보세요.',
+                )}
               </Text>
             </View>
           ) : (
@@ -303,9 +561,9 @@ export function SocialTab({
                   <View style={styles.rowBetween}>
                     <Text style={styles.playerName} numberOfLines={1}>
                       {inTransit
-                        ? (isZh ? `✈️ 寄送中給 ${pc.toDisplayName}` : `✈️ In transit to ${pc.toDisplayName}`)
+                        ? t3(lang, `✈️ In transit to ${pc.toDisplayName}`, `✈️ 寄送中給 ${pc.toDisplayName}`, `✈️ ${pc.toDisplayName}님께 배송 중`)
                         : pc.isSouvenir
-                          ? (isZh ? '⭐ 5♥ 專屬紀念' : '⭐ 5♥ Souvenir')
+                          ? t3(lang, '⭐ 5♥ Souvenir', '⭐ 5♥ 專屬紀念', '⭐ 5♥ 기념 엽서')
                           : `✉️ ${pc.fromDisplayName}`}
                       {isPinned ? ' 📌' : ''}
                     </Text>

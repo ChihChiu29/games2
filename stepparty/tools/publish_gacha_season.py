@@ -43,6 +43,7 @@ def main() -> int:
         "themeIcon": data.get("themeIcon", "🎁"),
         "titleEn": data["titleEn"],
         "titleZh": data["titleZh"],
+        "titleKo": data.get("titleKo", ""),
         "stepsPerDraw": int(data.get("stepsPerDraw", 10_000)),
         "pityThreshold": int(data.get("pityThreshold", 3)),
         "skins": skins,

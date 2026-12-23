@@ -11,9 +11,13 @@ data class FoodItem(
     val rarity: SkinRarity,
     val heartGain: Double,
     val dropWeight: Int,
+    val nameKo: String = "",
 ) {
-    fun localizedName(language: AppLanguage): String =
-        if (language == AppLanguage.ZH) nameZh else nameEn
+    fun localizedName(language: AppLanguage): String = when (language) {
+        AppLanguage.ZH -> nameZh
+        AppLanguage.KO -> nameKo.ifBlank { nameEn }
+        AppLanguage.EN -> nameEn
+    }
 }
 
 data class ForagedFoodDrop(
@@ -24,25 +28,25 @@ data class ForagedFoodDrop(
 object FoodCatalog {
     val all: List<FoodItem> = listOf(
         // Common (+0.10 heart)
-        FoodItem("cookie", "🍪", "Milk Cookie", "牛奶餅乾", SkinRarity.COMMON, 0.10, 12),
-        FoodItem("berry", "🍓", "Fresh Berry", "新鮮草莓", SkinRarity.COMMON, 0.10, 12),
-        FoodItem("onigiri", "🍙", "Onigiri", "三角飯糰", SkinRarity.COMMON, 0.10, 12),
-        FoodItem("donut", "🍩", "Pink Donut", "粉紅甜甜圈", SkinRarity.COMMON, 0.10, 12),
-        FoodItem("croissant", "🥐", "Croissant", "奶油可頌", SkinRarity.COMMON, 0.10, 10),
-        FoodItem("banana", "🍌", "Sweet Banana", "香甜香蕉", SkinRarity.COMMON, 0.10, 10),
+        FoodItem("cookie", "🍪", "Milk Cookie", "牛奶餅乾", SkinRarity.COMMON, 0.10, 12, "우유 쿠키"),
+        FoodItem("berry", "🍓", "Fresh Berry", "新鮮草莓", SkinRarity.COMMON, 0.10, 12, "신선한 딸기"),
+        FoodItem("onigiri", "🍙", "Onigiri", "三角飯糰", SkinRarity.COMMON, 0.10, 12, "삼각김밥"),
+        FoodItem("donut", "🍩", "Pink Donut", "粉紅甜甜圈", SkinRarity.COMMON, 0.10, 12, "핑크 도넛"),
+        FoodItem("croissant", "🥐", "Croissant", "奶油可頌", SkinRarity.COMMON, 0.10, 10, "버터 크루아상"),
+        FoodItem("banana", "🍌", "Sweet Banana", "香甜香蕉", SkinRarity.COMMON, 0.10, 10, "달콤 바나나"),
         // Rare (+0.20 heart)
-        FoodItem("boba", "🧋", "Boba Tea", "珍珠奶茶", SkinRarity.RARE, 0.20, 7),
-        FoodItem("ramen", "🍜", "Cozy Ramen", "暖心拉麵", SkinRarity.RARE, 0.20, 7),
-        FoodItem("pizza", "🍕", "Cheesy Pizza", "起司披薩", SkinRarity.RARE, 0.20, 7),
-        FoodItem("dango", "🍡", "Sweet Dango", "三色糰子", SkinRarity.RARE, 0.20, 7),
-        FoodItem("cupcake", "🧁", "Cupcake", "杯子蛋糕", SkinRarity.RARE, 0.20, 6),
+        FoodItem("boba", "🧋", "Boba Tea", "珍珠奶茶", SkinRarity.RARE, 0.20, 7, "버블티"),
+        FoodItem("ramen", "🍜", "Cozy Ramen", "暖心拉麵", SkinRarity.RARE, 0.20, 7, "따뜻한 라멘"),
+        FoodItem("pizza", "🍕", "Cheesy Pizza", "起司披薩", SkinRarity.RARE, 0.20, 7, "치즈 피자"),
+        FoodItem("dango", "🍡", "Sweet Dango", "三色糰子", SkinRarity.RARE, 0.20, 7, "삼색 경단"),
+        FoodItem("cupcake", "🧁", "Cupcake", "杯子蛋糕", SkinRarity.RARE, 0.20, 6, "컵케이크"),
         // Epic (+0.40 heart)
-        FoodItem("cake", "🍰", "Shortcake", "草莓蛋糕", SkinRarity.EPIC, 0.40, 4),
-        FoodItem("bento", "🍱", "Bento Feast", "豪華便當", SkinRarity.EPIC, 0.40, 4),
-        FoodItem("sushi", "🍣", "Salmon Sushi", "鮭魚壽司", SkinRarity.EPIC, 0.40, 4),
+        FoodItem("cake", "🍰", "Shortcake", "草莓蛋糕", SkinRarity.EPIC, 0.40, 4, "딸기 케이크"),
+        FoodItem("bento", "🍱", "Bento Feast", "豪華便當", SkinRarity.EPIC, 0.40, 4, "특선 도시락"),
+        FoodItem("sushi", "🍣", "Salmon Sushi", "鮭魚壽司", SkinRarity.EPIC, 0.40, 4, "연어 초밥"),
         // Legend (+0.80 heart)
-        FoodItem("parfait", "🍨", "Gold Parfait", "黃金聖代", SkinRarity.LEGEND, 0.80, 2),
-        FoodItem("macaron", "🌟", "Star Macaron", "星光馬卡龍", SkinRarity.LEGEND, 0.80, 2),
+        FoodItem("parfait", "🍨", "Gold Parfait", "黃金聖代", SkinRarity.LEGEND, 0.80, 2, "골드 파르페"),
+        FoodItem("macaron", "🌟", "Star Macaron", "星光馬卡龍", SkinRarity.LEGEND, 0.80, 2, "별빛 마카롱"),
     )
 
     private val byIdMap: Map<String, FoodItem> = all.associateBy { it.id }

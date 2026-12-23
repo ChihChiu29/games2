@@ -6,20 +6,23 @@ package com.stepparty.app.data
  */
 data class SocialEvent(
     val id: String,
-    val type: String, // "cheer" or "snack"
+    val type: String, // "cheer", "snack", or "mention"
     val fromUserId: String,
     val fromDisplayName: String,
     val toUserId: String,
     val heartBonus: Double = CHEER_HEART_BONUS,
     val foodId: String? = null,
+    val mentionPreview: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
 ) {
     val isCheer: Boolean get() = type == TYPE_CHEER
     val isSnackGift: Boolean get() = type == TYPE_SNACK && !foodId.isNullOrBlank()
+    val isMention: Boolean get() = type == TYPE_MENTION
 
     companion object {
         const val TYPE_CHEER = "cheer"
         const val TYPE_SNACK = "snack"
+        const val TYPE_MENTION = "mention"
         const val CHEER_HEART_BONUS = 0.10
     }
 }

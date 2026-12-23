@@ -15,7 +15,8 @@
       "bundledDrawableKey": "push_classic",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_classic_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_classic.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_classic.webp",
+      "nameKo": "통통 줄무늬냥"
     },
     {
       "id": "push_donut",
@@ -26,7 +27,8 @@
       "bundledDrawableKey": "push_donut",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_donut_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_donut.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_donut.webp",
+      "nameKo": "도넛 고양이"
     },
     {
       "id": "push_pizza",
@@ -37,7 +39,8 @@
       "bundledDrawableKey": "push_pizza",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_pizza_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_pizza.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_pizza.webp",
+      "nameKo": "피자 고양이"
     },
     {
       "id": "push_boba",
@@ -48,7 +51,8 @@
       "bundledDrawableKey": "push_boba",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_boba_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_boba.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_boba.webp",
+      "nameKo": "버블티 고양이"
     },
     {
       "id": "push_ramen",
@@ -59,7 +63,8 @@
       "bundledDrawableKey": "push_ramen",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_ramen_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_ramen.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_ramen.webp",
+      "nameKo": "라멘 고양이"
     },
     {
       "id": "push_gamer",
@@ -70,7 +75,8 @@
       "bundledDrawableKey": "push_gamer",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_gamer_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_gamer.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_gamer.webp",
+      "nameKo": "게이머 고양이"
     },
     {
       "id": "push_chef",
@@ -81,7 +87,8 @@
       "bundledDrawableKey": "push_chef",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_chef_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_chef.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_chef.webp",
+      "nameKo": "제빵사 고양이"
     },
     {
       "id": "push_strawberry",
@@ -92,7 +99,8 @@
       "bundledDrawableKey": "push_strawberry",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_strawberry_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_strawberry.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_strawberry.webp",
+      "nameKo": "딸기 고양이"
     },
     {
       "id": "push_mermaid",
@@ -103,7 +111,8 @@
       "bundledDrawableKey": "push_mermaid",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_mermaid_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_mermaid.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_mermaid.webp",
+      "nameKo": "인어 고양이"
     },
     {
       "id": "push_dino",
@@ -114,7 +123,8 @@
       "bundledDrawableKey": "push_dino",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dino_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_dino.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_dino.webp",
+      "nameKo": "공룡 고양이"
     },
     {
       "id": "push_unicorn",
@@ -125,7 +135,8 @@
       "bundledDrawableKey": "push_unicorn",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_unicorn.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_unicorn.webp",
+      "nameKo": "유니콘 고양이"
     },
     {
       "id": "push_dragon",
@@ -136,7 +147,9 @@
       "bundledDrawableKey": "push_dragon",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites/ic_char_push_dragon_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_dragon.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/postcards/pc_push_dragon.webp",
+      "nameKo": "하늘용 고양이"
     }
-  ]
+  ],
+  "titleKo": "통통 고양이 파티"
 }

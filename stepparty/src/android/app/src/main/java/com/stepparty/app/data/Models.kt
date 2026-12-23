@@ -8,18 +8,20 @@ data class PresetAvatar(
     val label: String,
     @DrawableRes val frame1: Int,
     @DrawableRes val frame2: Int,
+    val labelEn: String = label,
+    val labelKo: String = labelEn,
 )
 
 object PresetAvatars {
     val all: List<PresetAvatar> = listOf(
-        PresetAvatar("shiba", "柴犬", R.drawable.ic_char_shiba_1, R.drawable.ic_char_shiba_2),
-        PresetAvatar("cat", "三花貓", R.drawable.ic_char_cat_1, R.drawable.ic_char_cat_2),
-        PresetAvatar("bunny", "兔兔", R.drawable.ic_char_bunny_1, R.drawable.ic_char_bunny_2),
-        PresetAvatar("panda", "熊貓", R.drawable.ic_char_panda_1, R.drawable.ic_char_panda_2),
-        PresetAvatar("duck", "小鴨", R.drawable.ic_char_duck_1, R.drawable.ic_char_duck_2),
-        PresetAvatar("frog", "青蛙", R.drawable.ic_char_frog_1, R.drawable.ic_char_frog_2),
-        PresetAvatar("bear", "熊熊", R.drawable.ic_char_bear_1, R.drawable.ic_char_bear_2),
-        PresetAvatar("penguin", "企鵝", R.drawable.ic_char_penguin_1, R.drawable.ic_char_penguin_2),
+        PresetAvatar("shiba", "柴犬", R.drawable.ic_char_shiba_1, R.drawable.ic_char_shiba_2, "Shiba", "시바견"),
+        PresetAvatar("cat", "三花貓", R.drawable.ic_char_cat_1, R.drawable.ic_char_cat_2, "Calico Cat", "삼색 고양이"),
+        PresetAvatar("bunny", "兔兔", R.drawable.ic_char_bunny_1, R.drawable.ic_char_bunny_2, "Bunny", "토끼"),
+        PresetAvatar("panda", "熊貓", R.drawable.ic_char_panda_1, R.drawable.ic_char_panda_2, "Panda", "판다"),
+        PresetAvatar("duck", "小鴨", R.drawable.ic_char_duck_1, R.drawable.ic_char_duck_2, "Duckling", "아기 오리"),
+        PresetAvatar("frog", "青蛙", R.drawable.ic_char_frog_1, R.drawable.ic_char_frog_2, "Frog", "개구리"),
+        PresetAvatar("bear", "熊熊", R.drawable.ic_char_bear_1, R.drawable.ic_char_bear_2, "Bear", "곰돌이"),
+        PresetAvatar("penguin", "企鵝", R.drawable.ic_char_penguin_1, R.drawable.ic_char_penguin_2, "Penguin", "펭귄"),
     )
 
     fun byId(id: String): PresetAvatar = all.firstOrNull { it.id == id } ?: all.first()

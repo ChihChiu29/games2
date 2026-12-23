@@ -153,8 +153,20 @@ export const PawPartyBridge = {
   toggleShowoffPostcard: (id: string) => Native?.toggleShowoffPostcard(id),
   deletePostcard: (id: string) => Native?.deletePostcard(id),
   savePostcardToGallery: (id: string) => Native?.savePostcardToGallery(id),
-  postBulletin: async (text: string, existingPostcardId: string | null): Promise<boolean> =>
-    Native?.postBulletin(text, existingPostcardId),
+  postBulletin: async (
+    text: string,
+    existingPostcardId: string | null,
+    mentionedUserIds?: string[],
+  ): Promise<boolean> => {
+    if (Native?.postBulletinWithMentions) {
+      return Native.postBulletinWithMentions(
+        text,
+        existingPostcardId,
+        JSON.stringify(mentionedUserIds ?? []),
+      );
+    }
+    return Native?.postBulletin(text, existingPostcardId);
+  },
   toggleBulletinLike: (postId: string) => Native?.toggleBulletinLike(postId),
   toggleBulletinReaction: (postId: string, emoji: string) =>
     Native?.toggleBulletinReaction ? Native.toggleBulletinReaction(postId, emoji) : emoji === '❤️' ? Native?.toggleBulletinLike(postId) : undefined,

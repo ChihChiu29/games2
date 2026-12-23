@@ -15,7 +15,8 @@
       "bundledDrawableKey": "santa_shiba",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_shiba_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_shiba_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_shiba.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_shiba.webp",
+      "nameKo": "산타 시바"
     },
     {
       "id": "santa_bunny",
@@ -26,7 +27,8 @@
       "bundledDrawableKey": "santa_bunny",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bunny_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bunny_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_bunny.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_bunny.webp",
+      "nameKo": "루돌프 토끼"
     },
     {
       "id": "santa_cat",
@@ -37,7 +39,8 @@
       "bundledDrawableKey": "santa_cat",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_cat_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_cat_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_cat.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_cat.webp",
+      "nameKo": "요정 삼색냥"
     },
     {
       "id": "santa_panda",
@@ -48,7 +51,8 @@
       "bundledDrawableKey": "santa_panda",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_panda_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_panda_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_panda.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_panda.webp",
+      "nameKo": "눈사람 판다"
     },
     {
       "id": "santa_duck",
@@ -59,7 +63,8 @@
       "bundledDrawableKey": "santa_duck",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_duck_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_duck_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_duck.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_duck.webp",
+      "nameKo": "선물 아기오리"
     },
     {
       "id": "santa_frog",
@@ -70,7 +75,8 @@
       "bundledDrawableKey": "santa_frog",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_frog_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_frog_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_frog.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_frog.webp",
+      "nameKo": "트리 개구리"
     },
     {
       "id": "santa_bear",
@@ -81,7 +87,8 @@
       "bundledDrawableKey": "santa_bear",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bear_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_bear_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_bear.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_bear.webp",
+      "nameKo": "사탕지팡이 곰"
     },
     {
       "id": "santa_penguin",
@@ -92,7 +99,8 @@
       "bundledDrawableKey": "santa_penguin",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_penguin.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_santa_penguin.webp",
+      "nameKo": "산타 펭귄"
     },
     {
       "id": "chii_mochi",
@@ -103,7 +111,8 @@
       "bundledDrawableKey": "chii_mochi",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_mochi_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_mochi_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_mochi.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_mochi.webp",
+      "nameKo": "모찌 뽀짝이"
     },
     {
       "id": "chii_bluecat",
@@ -114,7 +123,8 @@
       "bundledDrawableKey": "chii_bluecat",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_bluecat_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_bluecat_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_bluecat.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_bluecat.webp",
+      "nameKo": "파란귀 고양이"
     },
     {
       "id": "chii_usagi",
@@ -125,7 +135,8 @@
       "bundledDrawableKey": "chii_usagi",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_usagi_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_usagi_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_usagi.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_usagi.webp",
+      "nameKo": "버터 활력토끼"
     },
     {
       "id": "chii_momonga",
@@ -136,7 +147,8 @@
       "bundledDrawableKey": "chii_momonga",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_momonga.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_momonga.webp",
+      "nameKo": "폭신 날다람쥐"
     },
     {
       "id": "chii_otter",
@@ -147,7 +159,8 @@
       "bundledDrawableKey": "chii_otter",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_otter_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_otter_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_otter.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_otter.webp",
+      "nameKo": "망토 해달"
     },
     {
       "id": "chii_chestnut",
@@ -158,7 +171,8 @@
       "bundledDrawableKey": "chii_chestnut",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_chestnut_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_chestnut_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_chestnut.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_chestnut.webp",
+      "nameKo": "밤만주"
     },
     {
       "id": "chii_shisa",
@@ -169,7 +183,8 @@
       "bundledDrawableKey": "chii_shisa",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_shisa_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_shisa_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_shisa.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_shisa.webp",
+      "nameKo": "폭신 시사"
     },
     {
       "id": "chii_pajama",
@@ -180,7 +195,9 @@
       "bundledDrawableKey": "chii_pajama",
       "frame1Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_pajama_1.png",
       "frame2Url": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_pajama_2.png",
-      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_pajama.webp"
+      "souvenirPostcardUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/postcards/pc_chii_pajama.webp",
+      "nameKo": "민트 파자마"
     }
-  ]
+  ],
+  "titleKo": "산타 & 폭신 겨울 파티"
 }

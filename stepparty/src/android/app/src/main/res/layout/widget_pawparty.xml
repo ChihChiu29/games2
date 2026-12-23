@@ -6,23 +6,40 @@
     android:background="@drawable/widget_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingLeft="12dp"
-    android:paddingTop="8dp"
+    android:paddingLeft="10dp"
+    android:paddingTop="6dp"
     android:paddingRight="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="6dp">
 
-    <ImageView
-        android:id="@+id/widget_pet_icon"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        android:contentDescription="@string/app_name"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_char_shiba_1" />
+    <!-- Native 2-frame animated running pet (zero battery/worker overhead via ViewFlipper) -->
+    <ViewFlipper
+        android:id="@+id/widget_pet_flipper"
+        android:layout_width="68dp"
+        android:layout_height="68dp"
+        android:autoStart="true"
+        android:flipInterval="450">
+
+        <ImageView
+            android:id="@+id/widget_pet_frame1"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_char_shiba_1" />
+
+        <ImageView
+            android:id="@+id/widget_pet_frame2"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_char_shiba_2" />
+    </ViewFlipper>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
         android:orientation="vertical">
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, type AppStateStatus, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -19,26 +19,58 @@ const RARITY_HALO: Record<string, string> = {
   rare: 'rgba(100, 181, 246, 0.30)',
 };
 
-// Single shared fixed-pace clock (380ms per frame) so every animated pet on the Party page runs at the exact same steady pace
+// Single shared fixed-pace clock (380ms per frame) so every animated pet runs at the exact same steady pace.
+// Pauses while app is backgrounded and guards against TimingModule catch-up bursts on Android resume.
 const TICK_MS = 380;
+const MIN_TICK_GAP_MS = 300;
 let sharedFrame: 1 | 2 = 1;
 let sharedTimer: ReturnType<typeof setInterval> | null = null;
+let lastTickMs = 0;
+let appStateSub: { remove: () => void } | null = null;
 const frameListeners = new Set<(f: 1 | 2) => void>();
+
+function startSharedClock() {
+  if (sharedTimer || frameListeners.size === 0) return;
+  lastTickMs = Date.now();
+  sharedTimer = setInterval(() => {
+    const now = Date.now();
+    if (now - lastTickMs < MIN_TICK_GAP_MS) return;
+    lastTickMs = now;
+    sharedFrame = sharedFrame === 1 ? 2 : 1;
+    frameListeners.forEach(fn => fn(sharedFrame));
+  }, TICK_MS);
+}
+
+function stopSharedClock() {
+  if (sharedTimer) {
+    clearInterval(sharedTimer);
+    sharedTimer = null;
+  }
+}
+
+function handleAppStateChange(nextState: AppStateStatus) {
+  if (nextState === 'active') {
+    startSharedClock();
+  } else {
+    stopSharedClock();
+  }
+}
 
 function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
   frameListeners.add(listener);
   listener(sharedFrame);
-  if (!sharedTimer) {
-    sharedTimer = setInterval(() => {
-      sharedFrame = sharedFrame === 1 ? 2 : 1;
-      frameListeners.forEach(fn => fn(sharedFrame));
-    }, TICK_MS);
+  if (!appStateSub && Platform.OS !== 'web') {
+    appStateSub = AppState.addEventListener('change', handleAppStateChange);
+  }
+  if (Platform.OS === 'web' || AppState.currentState === 'active') {
+    startSharedClock();
   }
   return () => {
     frameListeners.delete(listener);
-    if (frameListeners.size === 0 && sharedTimer) {
-      clearInterval(sharedTimer);
-      sharedTimer = null;
+    if (frameListeners.size === 0) {
+      stopSharedClock();
+      appStateSub?.remove();
+      appStateSub = null;
     }
   };
 }

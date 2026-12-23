@@ -20,7 +20,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "g_local.h"
 #include "myq2_mod.h"
-#include "myq2_zombie.h"
 
 #define Function(f) {#f, f}
 
@@ -243,7 +242,6 @@ void InitGame (void)
 //ZOID
 
 	MYQ2_InitGame();
-	MYQ2_ZombieInit();
 }
 
 //=========================================================

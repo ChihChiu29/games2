@@ -1,5 +1,6 @@
 original_paks/*.pak
 original_paks/*.PAK
+original_paks/players/
 release/*.zip
 build_tmp/
 *.o

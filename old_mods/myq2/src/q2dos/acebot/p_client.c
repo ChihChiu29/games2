@@ -20,7 +20,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "g_local.h"
 #include "m_player.h"
 #include "myq2_mod.h"
-#include "myq2_zombie.h"
 
 void ClientUserinfoChanged (edict_t *ent, char *userinfo);
 
@@ -216,8 +215,6 @@ void ClientObituary (edict_t *self, edict_t *inflictor, edict_t *attacker)
 	char		*message;
 	char		*message2;
 	qboolean	ff;
-
-	MYQ2_ZombieOnPlayerDeath(self);
 
 	if (coop->value && attacker->client)
 		meansOfDeath |= MOD_FRIENDLY_FIRE;
@@ -1337,7 +1334,6 @@ void PutClientInServer (edict_t *ent)
 	ChangeWeapon (ent);
 
 	MYQ2_ApplySpawnLoadout (ent);
-	MYQ2_ZombieOnPlayerSpawn (ent);
 
 	// Knightmare- added Paril's fix for this getting reset after map changes
 	if (!ent->client->pers.connected)
@@ -1379,8 +1375,7 @@ void ClientBeginDeathmatch (edict_t *ent)
 
 	safe_bprintf (PRINT_HIGH, "%s entered the game\n", ent->client->pers.netname);
 
-	if (!myq2_zombie || !myq2_zombie->value)
-		MYQ2_AnnounceMatch(ent);
+	MYQ2_AnnounceMatch(ent);
 	
 	// If the map changes on us, init and reload the nodes
 	if(strcmp(level.mapname,current_map))
@@ -1388,7 +1383,7 @@ void ClientBeginDeathmatch (edict_t *ent)
 		
 		ACEND_InitNodes();
 		ACEND_LoadNodes();
-		if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+		if (!myq2_random->value)
 			ACESP_LoadBots();
 		strcpy(current_map,level.mapname);
 

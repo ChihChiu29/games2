@@ -623,13 +623,19 @@ void ACEIT_BuildItemNodeTable (qboolean rebuild)
 		}
 		else // Now if rebuilding, just relink ent structures 
 		{
-			// Find stored location
+			int best_node = INVALID;
+			float best_dist = 48.0f;
+
+			// Find stored location (exact match preferred, fallback to closest matching node within 48u)
 			for(i=0;i<numnodes;i++)
 			{
 				if(nodes[i].type == NODE_ITEM ||
 				   nodes[i].type == NODE_PLATFORM ||
 				   nodes[i].type == NODE_TELEPORTER) // valid types
 				{
+					vec3_t diff;
+					float dist;
+
 					VectorCopy(items->s.origin,v);
 					
 					// Add 16 to item type nodes
@@ -655,15 +661,28 @@ void ACEIT_BuildItemNodeTable (qboolean rebuild)
  					   v[1] == nodes[i].origin[1] &&
 					   v[2] == nodes[i].origin[2])
 					{
-						// found a match now link to facts
-						item_table[num_items].node = i;
-			
-#ifdef DEBUG
-						fprintf(pOut,"Relink item: %s node: %d pos: %f %f %f\n",items->classname,item_table[num_items].node,items->s.origin[0],items->s.origin[1],items->s.origin[2]);
-#endif							
-						num_items++;
+						best_node = i;
+						best_dist = 0.0f;
+						break;
+					}
+
+					VectorSubtract(v, nodes[i].origin, diff);
+					dist = VectorLength(diff);
+					if (dist < best_dist)
+					{
+						best_dist = dist;
+						best_node = i;
 					}
 				}
+			}
+
+			if (best_node != INVALID)
+			{
+				item_table[num_items].node = best_node;
+#ifdef DEBUG
+				fprintf(pOut,"Relink item: %s node: %d pos: %f %f %f\n",items->classname,item_table[num_items].node,items->s.origin[0],items->s.origin[1],items->s.origin[2]);
+#endif
+				num_items++;
 			}
 		}
 		

@@ -1891,6 +1891,11 @@ ClientBegin(edict_t *ent)
 		PutClientInServer(ent);
 	}
 
+	{
+		extern void MYQ2_SPOnClientBegin(edict_t *ent);
+		MYQ2_SPOnClientBegin(ent);
+	}
+
 	if (level.intermissiontime)
 	{
 		MoveClientToIntermission(ent);

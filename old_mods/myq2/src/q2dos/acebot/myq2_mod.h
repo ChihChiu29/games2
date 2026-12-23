@@ -3,7 +3,7 @@
 
 extern cvar_t *myq2_random;
 extern cvar_t *myq2_bots;
-extern cvar_t *myq2_mappool;
+extern cvar_t *myq2_botskill;
 extern cvar_t *myq2_hpregen;
 extern cvar_t *myq2_ammoregen;
 extern cvar_t *myq2_shuffle;

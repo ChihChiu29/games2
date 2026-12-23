@@ -134,6 +134,10 @@ Killed(edict_t *targ, edict_t *inflictor, edict_t *attacker,
 		if (!(targ->monsterinfo.aiflags & AI_GOOD_GUY))
 		{
 			level.killed_monsters++;
+			{
+				extern void MYQ2_SPOnMonsterKilled(edict_t *targ, edict_t *attacker);
+				MYQ2_SPOnMonsterKilled(targ, attacker);
+			}
 
 			if (coop->value && attacker->client)
 			{

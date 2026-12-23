@@ -60,8 +60,7 @@ GAME = m_tank.o \
 	acebot_movement.o \
 	acebot_nodes.o \
 	acebot_spawn.o \
-	myq2_mod.o \
-	myq2_zombie.o
+	myq2_mod.o
 
 .PHONY: all test clean
 #

@@ -58,6 +58,7 @@
 
 #include "g_local.h"
 #include "acebot.h"
+#include "myq2_mod.h"
 
 ///////////////////////////////////////////////////////////////////////
 // Checks if bot can move (really just checking the ground)
@@ -629,40 +630,91 @@ void ACEMV_Attack (edict_t *self, usercmd_t *ucmd)
 	float c;
 	vec3_t  target;
 	vec3_t  angles;
-	
+	int     skill;
+	float   spread_xy, spread_z, lead_t, fire_prob;
+	int     move_spd;
+
+	skill = (myq2_botskill) ? (int)myq2_botskill->value : 1;
+	if (skill < 0) skill = 0;
+	if (skill > 3) skill = 3;
+
+	switch (skill)
+	{
+	case 0: /* Easy */
+		spread_xy = 56.0f;
+		spread_z  = 30.0f;
+		lead_t    = 0.0f;
+		fire_prob = 0.55f;
+		move_spd  = 260;
+		self->yaw_speed = 16;
+		break;
+	case 2: /* Hard */
+		spread_xy = 10.0f;
+		spread_z  = 6.0f;
+		lead_t    = 0.12f;
+		fire_prob = 0.95f;
+		move_spd  = 400;
+		self->yaw_speed = 45;
+		break;
+	case 3: /* Nightmare */
+		spread_xy = 2.0f;
+		spread_z  = 2.0f;
+		lead_t    = 0.22f;
+		fire_prob = 1.0f;
+		move_spd  = 400;
+		self->yaw_speed = 90;
+		break;
+	default: /* Normal (1) */
+		spread_xy = 26.0f;
+		spread_z  = 14.0f;
+		lead_t    = 0.04f;
+		fire_prob = 0.82f;
+		move_spd  = 340;
+		self->yaw_speed = 28;
+		break;
+	}
+
 	// Randomly choose a movement direction
 	c = random();
-	
-	if(c < 0.2 && ACEMV_CanMove(self,MOVE_LEFT))
-		ucmd->sidemove -= 400; 
-	else if(c < 0.4 && ACEMV_CanMove(self,MOVE_RIGHT))
-		ucmd->sidemove += 400; 
-		
-	if(c < 0.6 && ACEMV_CanMove(self,MOVE_FORWARD))
-		ucmd->forwardmove += 400; 
-	else if(c < 0.8 && ACEMV_CanMove(self,MOVE_FORWARD))
-		ucmd->forwardmove -= 400;
-	
-	if(c < 0.95)
+
+	if(c < 0.25 && ACEMV_CanMove(self,MOVE_LEFT))
+		ucmd->sidemove -= move_spd;
+	else if(c < 0.50 && ACEMV_CanMove(self,MOVE_RIGHT))
+		ucmd->sidemove += move_spd;
+
+	if(c < 0.65 && ACEMV_CanMove(self,MOVE_FORWARD))
+		ucmd->forwardmove += move_spd;
+	else if(c < 0.85 && ACEMV_CanMove(self,MOVE_BACK))
+		ucmd->forwardmove -= move_spd;
+
+	if(skill >= 2 && c > 0.90)
+		ucmd->upmove += 250;
+	else if(c < 0.95)
 		ucmd->upmove -= 200;
 	else
 		ucmd->upmove += 200;
-	
-	// Set the attack 
-	ucmd->buttons = BUTTON_ATTACK;
-	
-	// Aim
-	VectorCopy(self->enemy->s.origin,target);
 
-	// modify attack angles based on accuracy (mess this up to make the bot's aim not so deadly)
-//	target[0] += (random()-0.5) * 20;
-//	target[1] += (random()-0.5) * 20;
-	
+	// Set the attack based on skill firing probability
+	if (random() <= fire_prob)
+		ucmd->buttons = BUTTON_ATTACK;
+
+	// Aim (with optional target velocity lead on Hard/Nightmare)
+	VectorMA(self->enemy->s.origin, lead_t, self->enemy->velocity, target);
+
+	// Apply skill-based aim spread
+	target[0] += (random() - 0.5f) * 2.0f * spread_xy;
+	target[1] += (random() - 0.5f) * 2.0f * spread_xy;
+	target[2] += (random() - 0.5f) * 2.0f * spread_z;
+
 	// Set direction
 	VectorSubtract (target, self->s.origin, self->move_vector);
-	vectoangles (self->move_vector, angles);
-	VectorCopy(angles,self->s.angles);
-	
-//	if(debug_mode)
-//		debug_printf("%s attacking %s\n",self->client->pers.netname,self->enemy->client->pers.netname);
+	if (skill >= 3)
+	{
+		vectoangles (self->move_vector, angles);
+		VectorCopy(angles, self->s.angles);
+	}
+	else
+	{
+		ACEMV_ChangeBotAngle(self);
+	}
 }

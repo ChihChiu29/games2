@@ -20,7 +20,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "g_local.h"
 #include "myq2_mod.h"
-#include "myq2_zombie.h"
 
 typedef struct
 {
@@ -559,7 +558,6 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 	strncpy (game.spawnpoint, spawnpoint, sizeof(game.spawnpoint)-1);
 
 	MYQ2_OnLevelSpawn();
-	MYQ2_ZombieOnLevelSpawn();
 
 	// set client fields on player ents
 	for (i=0 ; i<game.maxclients ; i++)

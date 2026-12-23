@@ -4,7 +4,7 @@
 # 1. Compiles Q2.EXE (static software renderer, SB16/GUS sound, DOS mouse) via DJGPP
 # 2. Compiles classic baseq2/gamex86.dxe (Classic SP/DM + slow HP/ammo regen)
 # 3. Compiles ace/gamex86.dxe (ACE Bot + Random DM + item shuffle + mutators + regen)
-# 4. Packs community DM maps into baseq2/pak3.pak
+# 4. Packs native BOT DM Main Menu button into baseq2/pak3.pak & ACE Bot .nod pathways into ace/nav/
 # 5. Packages release/quake2dospure_<VERSION>.zip with DOSBOX.BAT auto-launcher
 
 set -euo pipefail
@@ -23,6 +23,10 @@ CWSDPMI_EXE="${DJGPP_DIR}/cwsdpmi/bin/CWSDPMI.EXE"
 
 if [ ! -f "${PAKS_DIR}/pak0.pak" ] || [ ! -f "${PAKS_DIR}/pak1.pak" ]; then
     echo "Error: Missing pak0.pak or pak1.pak in ${PAKS_DIR}" >&2
+    exit 1
+fi
+if [ ! -f "${PAKS_DIR}/players/male/tris.md2" ] || [ ! -f "${PAKS_DIR}/players/female/tris.md2" ]; then
+    echo "Error: Missing players/ models in ${PAKS_DIR}/players/ (needed so bots & players are visible!)" >&2
     exit 1
 fi
 if [ ! -x "${DJGPP_DIR}/bin/i586-pc-msdosdjgpp-gcc" ]; then
@@ -58,7 +62,7 @@ make -C "${Q2SRC}/acebot" -j"${JOBS}" -f Makefile.dj \
 
 echo "=== [4/4] Packaging DOSBox-Pure ZIP (MyQ2 v${VERSION}) ==="
 rm -rf "${STAGE_DIR}"
-mkdir -p "${STAGE_DIR}/baseq2" "${STAGE_DIR}/ace" "${REL_DIR}"
+mkdir -p "${STAGE_DIR}/baseq2" "${STAGE_DIR}/ace/nav" "${REL_DIR}"
 
 cp -f "${Q2SRC}/q2.exe" "${STAGE_DIR}/Q2.EXE"
 if [ -f "${CWSDPMI_EXE}" ]; then
@@ -67,19 +71,19 @@ elif [ -f "${Q2SRC}/CWSDPMI.EXE" ]; then
     cp -f "${Q2SRC}/CWSDPMI.EXE" "${STAGE_DIR}/CWSDPMI.EXE"
 fi
 
-# Original retail paks
+# Original retail paks (players/ is packed in pak3.pak for full 8.3 DOS long-filename support)
 cp -f "${PAKS_DIR}/pak0.pak" "${STAGE_DIR}/baseq2/pak0.pak"
 cp -f "${PAKS_DIR}/pak1.pak" "${STAGE_DIR}/baseq2/pak1.pak"
 if [ -f "${PAKS_DIR}/pak2.pak" ]; then
     cp -f "${PAKS_DIR}/pak2.pak" "${STAGE_DIR}/baseq2/pak2.pak"
 fi
 
-# Pack native Main Menu PCX buttons into baseq2/pak3.pak
-python3 - "${PAKS_DIR}/pak0.pak" "${STAGE_DIR}/baseq2/pak3.pak" <<'PYEOF'
+# Pack native Main Menu PCX buttons + official players/ models (into pak3.pak for 100% 8.3 DOS compatibility!)
+python3 - "${PAKS_DIR}/pak0.pak" "${PAKS_DIR}/players" "${STAGE_DIR}/baseq2/pak3.pak" <<'PYEOF'
 import io, os, struct, sys
 from PIL import Image, ImageDraw, ImageFont
 
-pak0_path, out_pak = sys.argv[1], sys.argv[2]
+pak0_path, players_dir, out_pak = sys.argv[1], sys.argv[2], sys.argv[3]
 
 # Extract exact Quake II 256-color palette and m_main_options pill plaque template from pak0.pak
 with open(pak0_path, "rb") as f:
@@ -183,11 +187,19 @@ def make_q2_button_pcx(label, selected):
     return buf.getvalue()
 
 items = []
-# Add native Main Menu button PCXs
+# Add native Main Menu button PCX for BOT DM
 items.append((b"pics/m_main_botdm.pcx",      make_q2_button_pcx("BOT DM", False)))
 items.append((b"pics/m_main_botdm_sel.pcx",  make_q2_button_pcx("BOT DM", True)))
-items.append((b"pics/m_main_zombie.pcx",     make_q2_button_pcx("ZOMBIE", False)))
-items.append((b"pics/m_main_zombie_sel.pcx", make_q2_button_pcx("ZOMBIE", True)))
+
+# Add official Quake II player models, VWep weapon models, skins, and voices (supports long names in pure 8.3 DOS!)
+for root, dirs, files in os.walk(players_dir):
+    dirs.sort()
+    for fn in sorted(files):
+        full = os.path.join(root, fn)
+        rel = os.path.relpath(full, players_dir).replace(os.sep, "/")
+        pak_entry = f"players/{rel}".encode("ascii")
+        with open(full, "rb") as pf:
+            items.append((pak_entry, pf.read()))
 
 entries = []
 offset = 12
@@ -211,6 +223,15 @@ PYEOF
 # Game DXE modules
 cp -f "${Q2SRC}/game/gamex86.dxe" "${STAGE_DIR}/baseq2/gamex86.dxe"
 cp -f "${Q2SRC}/acebot/gamex86.dxe" "${STAGE_DIR}/ace/gamex86.dxe"
+
+# ACE Bot prebuilt pathway node tables (.nod) for official DM maps q2dm1-q2dm8
+for m in q2dm1 q2dm2 q2dm3 q2dm4 q2dm5 q2dm6 q2dm7 q2dm8; do
+    if [ ! -f "${SCRIPT_DIR}/nav/${m}.nod" ]; then
+        echo "Error: Missing ACE Bot nav file ${SCRIPT_DIR}/nav/${m}.nod" >&2
+        exit 1
+    fi
+    cp -f "${SCRIPT_DIR}/nav/${m}.nod" "${STAGE_DIR}/ace/nav/${m}.nod"
+done
 
 # Modern WASD + freelook + MyQ2 defaults in baseq2/autoexec.cfg
 cat > "${STAGE_DIR}/baseq2/autoexec.cfg" <<'CFGEOF'
@@ -241,19 +262,16 @@ bind MWHEELDOWN "weapprev"
 bind q "weapprev"
 bind e "weapnext"
 bind r "menu_randomdm"
-bind z "menu_zombie"
-bind F1 "zm_pick 1"
-bind F2 "zm_pick 2"
-bind F3 "zm_pick 3"
 
-// MyQ2 defaults (Slow HP & Ammo regen ON, Random Bot DM ready)
+// MyQ2 defaults (Slow HP & Ammo regen ON, Random Bot DM & SP Randomizer ready)
 set ctf "0"
 set myq2_hpregen "1"
 set myq2_ammoregen "1"
 set myq2_shuffle "1"
 set myq2_mutator "1"
 set myq2_bots "-1"
-set myq2_mappool "0"
+set myq2_botskill "1"
+set myq2_sp_random "1"
 set fraglimit "20"
 
 echo "MyQ2 loaded! Press [R] on Main Menu (or Multiplayer -> Random Bot DM) to play!"

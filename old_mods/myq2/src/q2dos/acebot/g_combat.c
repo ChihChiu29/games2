@@ -20,7 +20,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // g_combat.c
 
 #include "g_local.h"
-#include "myq2_zombie.h"
 
 /*
 ============
@@ -433,7 +432,6 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 //strength tech
 	damage = CTFApplyStrength(attacker, damage);
 //ZOID
-	damage = MYQ2_ZombieModifyDamage(targ, attacker, damage);
 	if (targ->flags & FL_NO_KNOCKBACK)
 		knockback = 0;
 
@@ -522,14 +520,11 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 
 
 		targ->health = targ->health - take;
-		MYQ2_ZombieOnDamageDealt (targ, attacker, take);
 			
 		if (targ->health <= 0)
 		{
 			if ((targ->svflags & SVF_MONSTER) || (client))
 				targ->flags |= FL_NO_KNOCKBACK;
-			if (targ->svflags & SVF_MONSTER)
-				MYQ2_ZombieOnMonsterKilled (targ, attacker);
 			Killed (targ, inflictor, attacker, take, point);
 			return;
 		}

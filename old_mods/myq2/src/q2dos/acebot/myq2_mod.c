@@ -6,13 +6,12 @@
 #include "g_local.h"
 #include "acebot.h"
 #include "myq2_mod.h"
-#include "myq2_zombie.h"
 
 extern edict_t *CreateTargetChangeLevel(char *map);
 
 cvar_t *myq2_random;
 cvar_t *myq2_bots;
-cvar_t *myq2_mappool;
+cvar_t *myq2_botskill;
 cvar_t *myq2_hpregen;
 cvar_t *myq2_ammoregen;
 cvar_t *myq2_shuffle;
@@ -55,7 +54,8 @@ static const char *bot_skins[] = {
 	"male/cipher", "male/flak", "male/grunt", "male/howitzer",
 	"male/major", "male/nightops", "male/pointman", "male/psycho",
 	"male/razor", "male/sniper", "female/athena", "female/brianna",
-	"female/cobalt", "female/ensign", "female/jezebel", "female/stiletto"
+	"female/cobalt", "female/ensign", "female/jezebel", "female/stiletto",
+	"cyborg/oni911", "cyborg/ps9000", "cyborg/tyr574"
 };
 #define NUM_BOT_SKINS (int)(sizeof(bot_skins) / sizeof(bot_skins[0]))
 
@@ -90,7 +90,7 @@ void MYQ2_InitGame(void)
 {
 	myq2_random    = gi.cvar("myq2_random", "0", CVAR_ARCHIVE);
 	myq2_bots      = gi.cvar("myq2_bots", "-1", CVAR_ARCHIVE);
-	myq2_mappool   = gi.cvar("myq2_mappool", "0", CVAR_ARCHIVE);
+	myq2_botskill  = gi.cvar("myq2_botskill", "1", CVAR_ARCHIVE);
 	myq2_hpregen   = gi.cvar("myq2_hpregen", "1", CVAR_ARCHIVE);
 	myq2_ammoregen = gi.cvar("myq2_ammoregen", "1", CVAR_ARCHIVE);
 	myq2_shuffle   = gi.cvar("myq2_shuffle", "1", CVAR_ARCHIVE);
@@ -155,7 +155,7 @@ qboolean MYQ2_ShouldThinItem(gitem_t *item)
 {
 	if (!item || !deathmatch->value || !myq2_shuffle->value)
 		return false;
-	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+	if (!myq2_random->value)
 		return false;
 
 	/* Reduce weapon clutter: keep ~45% of weapon spawns (always keeping at least 2) */
@@ -206,7 +206,7 @@ gitem_t *MYQ2_MaybeShuffleItem(gitem_t *item)
 
 	if (!item || !deathmatch->value || !myq2_shuffle->value)
 		return item;
-	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+	if (!myq2_random->value)
 		return item;
 
 	MYQ2_PrecacheShufflePool();
@@ -242,7 +242,7 @@ void MYQ2_OnItemRespawn(edict_t *ent)
 
 	if (!ent || !ent->item || !deathmatch->value || !myq2_shuffle->value)
 		return;
-	if (!myq2_random->value && (!myq2_zombie || !myq2_zombie->value))
+	if (!myq2_random->value)
 		return;
 
 	if (!(ent->item->flags & (IT_WEAPON | IT_ARMOR | IT_POWERUP)))
@@ -347,8 +347,10 @@ void MYQ2_OnFrag(edict_t *attacker)
 
 void MYQ2_AnnounceMatch(edict_t *ent)
 {
+	static const char *skill_names[] = { "EASY", "NORMAL", "HARD", "NIGHTMARE" };
 	const char *hp_str;
 	const char *ammo_str;
+	int sk;
 
 	if (!ent || ent->is_bot)
 		return;
@@ -365,16 +367,20 @@ void MYQ2_AnnounceMatch(edict_t *ent)
 
 	hp_str   = (myq2_hpregen->value >= 2) ? "MED" : (myq2_hpregen->value >= 1 ? "SLOW" : "OFF");
 	ammo_str = (myq2_ammoregen->value >= 2) ? "MED" : (myq2_ammoregen->value >= 1 ? "SLOW" : "OFF");
+	sk = myq2_botskill ? (int)myq2_botskill->value : 1;
+	if (sk < 0) sk = 0;
+	if (sk > 3) sk = 3;
 
 	safe_centerprintf(ent,
 		"\n======================================\n"
 		"MYQ2 RANDOM BOT DM\n"
-		"Map: %s\n"
+		"Map: %s  |  Skill: %s\n"
 		"Mutator: %s\n"
 		"Item Shuffle: %s\n"
 		"HP Regen: %s  |  Ammo Regen: %s\n"
 		"======================================\n",
 		level.mapname,
+		skill_names[sk],
 		MYQ2_GetMutatorName(),
 		myq2_shuffle->value ? "ON" : "OFF",
 		hp_str,
@@ -491,8 +497,8 @@ void MYQ2_RunFrame(void)
 	edict_t *ent;
 	int hp_mode, ammo_mode;
 
-	/* Auto-spawn bots shortly after level start in Random DM (not Zombie mode) */
-	if (deathmatch->value && myq2_random->value && (!myq2_zombie || !myq2_zombie->value) && !bots_spawned_this_level && level.time >= 1.2f)
+	/* Auto-spawn bots shortly after level start in Random DM */
+	if (deathmatch->value && myq2_random->value && !bots_spawned_this_level && level.time >= 1.2f)
 	{
 		bots_spawned_this_level = true;
 		MYQ2_SpawnMatchBots();

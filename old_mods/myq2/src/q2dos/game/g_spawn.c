@@ -295,10 +295,19 @@ ED_CallSpawn(edict_t *ent)
 
 		if (!strcmp(item->classname, ent->classname))
 		{
+			extern gitem_t *MYQ2_SPMaybeShuffleItem(gitem_t *item);
+			item = MYQ2_SPMaybeShuffleItem(item);
+			ent->classname = item->classname;
 			/* found it */
 			SpawnItem(ent, item);
 			return;
 		}
+	}
+
+	/* Single Player Randomizer: shuffle regular Strogg enemies within matching size/flight tier */
+	{
+		extern void MYQ2_SPMaybeShuffleMonster(edict_t *ent);
+		MYQ2_SPMaybeShuffleMonster(ent);
 	}
 
 	/* check normal spawn functions */
@@ -607,6 +616,11 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 
 	strncpy(level.mapname, mapname, sizeof(level.mapname) - 1);
 	strncpy(game.spawnpoint, spawnpoint, sizeof(game.spawnpoint) - 1);
+
+	{
+		extern void MYQ2_SPOnLevelSpawn(void);
+		MYQ2_SPOnLevelSpawn();
+	}
 
 	/* set client fields on player ents */
 	for (i = 0; i < game.maxclients; i++)

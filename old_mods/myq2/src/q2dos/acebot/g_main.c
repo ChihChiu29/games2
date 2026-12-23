@@ -20,7 +20,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "g_local.h"
 #include "myq2_mod.h"
-#include "myq2_zombie.h"
 
 game_locals_t	game;
 level_locals_t	level;
@@ -457,9 +456,8 @@ void G_RunFrame (void)
 		G_RunEntity (ent);
 	}
 
-	// MyQ2 bot auto-spawn, Zombie Survival & slow HP/ammo regen
+	// MyQ2 bot auto-spawn & slow HP/ammo regen
 	MYQ2_RunFrame ();
-	MYQ2_ZombieRunFrame ();
 
 	// see if it is time to end a deathmatch
 	CheckDMRules ();

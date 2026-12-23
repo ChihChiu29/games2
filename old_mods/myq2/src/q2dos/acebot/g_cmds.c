@@ -19,7 +19,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 #include "g_local.h"
 #include "m_player.h"
-#include "myq2_zombie.h"
 
 
 char *ClientTeam (edict_t *ent)
@@ -1064,8 +1063,6 @@ void ClientCommand (edict_t *ent)
 //ZOID
 	else if (Q_stricmp(cmd, "playerlist") == 0)
 		Cmd_PlayerList_f(ent);
-	else if (MYQ2_ZombieClientCommand(ent, cmd))
-		return;
 	else	// anything that doesn't match a command will be a chat
 		Cmd_Say_f (ent, false, true);
 }

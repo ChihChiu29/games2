@@ -1,4 +1,4 @@
-import { formatRelicDescription, getRelicLevel, getEquippedRelics } from '../../engine/relics';
+import { formatRelicDescription, getEquippedRelics, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import type { GlossaryEntry } from '../glossary';
@@ -38,22 +38,22 @@ export function TopHud({
   return (
     <header className="top-hud">
       <div className="hud-group">
-        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: '#f2e4cc' }}>
-          {cls?.name} <span style={{ color: 'var(--text-muted)' }}>Lv.{state.level}</span>
-          {state.ngPlus > 0 && (
-            <span style={{ color: 'var(--gold)', marginLeft: 5 }}>NG+{state.ngPlus}</span>
-          )}
+        <span className="hud-name">
+          {cls?.name} <span className="hud-sub">Lv.{state.level}</span>
+          {state.ngPlus > 0 && <span className="hud-ng">NG+{state.ngPlus}</span>}
         </span>
-        <span className="hud-pill hud-hp" data-testid="hud-hp">
+
+        <span className="hud-stat hud-hp-text" data-testid="hud-hp">
           ♥ {state.hp}/{state.maxHp}
         </span>
-        <span className="hud-pill hud-souls" data-testid="hud-souls">
+        <span className="hud-stat hud-souls-text" data-testid="hud-souls">
           ✦ {state.souls}
         </span>
+
         {state.bloodstain && (
           <button
             type="button"
-            className="hud-pill hud-bloodstain"
+            className="hud-icon-btn hud-bloodstain-inline"
             onClick={() =>
               onInspect({
                 title: `Bloodstain (${state.bloodstain!.souls} Souls)`,
@@ -68,6 +68,7 @@ export function TopHud({
         )}
       </div>
 
+      {/* Borderless StS-style Relic Medallions */}
       <div className="hud-relics" aria-label="Equipped Relics">
         {equipped.map((r) => {
           const def = registry.relics[r.defId];
@@ -78,7 +79,7 @@ export function TopHud({
             <button
               type="button"
               key={r.defId}
-              className={`relic-chip ${isProc ? 'relic-proc-flash' : ''}`}
+              className={`relic-medallion ${isProc ? 'relic-proc-flash' : ''}`}
               onClick={() =>
                 onInspect({
                   title: `${def.icon} ${def.name} (Lv.${lvl} · ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'})`,
@@ -88,12 +89,12 @@ export function TopHud({
               }
               data-testid={`hud-relic-${r.defId}`}
             >
-              <span>{def.icon}</span>
-              <span className="relic-lvl">L{lvl}</span>
+              <span className="relic-medallion-icon">{def.icon}</span>
+              <span className="relic-lvl">{lvl}</span>
             </button>
           );
         })}
-        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+        <span className="hud-sub">
           ({equipped.length}/{state.maxRelicEquip})
         </span>
       </div>
@@ -102,7 +103,7 @@ export function TopHud({
         {otaReadyVersion && (
           <button
             type="button"
-            className="btn btn-sm btn-primary"
+            className="hud-icon-btn hud-ota-btn"
             onClick={onApplyOta}
             data-testid="btn-apply-ota"
           >
@@ -111,21 +112,21 @@ export function TopHud({
         )}
         <button
           type="button"
-          className="btn btn-sm"
+          className="hud-icon-btn"
           onClick={onToggleFastMode}
           title="Toggle Animation Speed (1x / 2x)"
           data-testid="btn-speed"
         >
-          {fastMode ? '2×' : '1×'}
+          {fastMode ? '⏩ 2×' : '▶ 1×'}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onOpenDeck} data-testid="btn-deck">
-          Deck ({state.deck.length})
+        <button type="button" className="hud-icon-btn" onClick={onOpenDeck} data-testid="btn-deck">
+          🃏 {state.deck.length}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onToggleMute} title="Toggle Audio">
-          {muted ? 'Mute' : 'SFX'}
+        <button type="button" className="hud-icon-btn" onClick={onToggleMute} title="Toggle Audio">
+          {muted ? '🔇' : '🔊'}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onGoTitle} title="Main Menu">
-          Menu
+        <button type="button" className="hud-icon-btn" onClick={onGoTitle} title="Main Menu">
+          ☰
         </button>
       </div>
     </header>

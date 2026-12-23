@@ -107,82 +107,71 @@ export function BonfireScreen({
     <div
       className={`bonfire-layout art-backdrop ${restFlash ? 'bonfire-rest-flash' : ''}`}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(12,9,10,0.68) 0%, rgba(12,9,10,0.86) 100%), url(${BONFIRE_BG})`,
+        backgroundImage:
+          tab === 'rest'
+            ? `linear-gradient(180deg, rgba(12,9,10,0.52) 0%, rgba(12,9,10,0.18) 46%, rgba(12,9,10,0.82) 100%), url(${BONFIRE_BG})`
+            : `linear-gradient(180deg, rgba(12,9,10,0.68) 0%, rgba(12,9,10,0.84) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 18 }}>
-          🔥 {node?.name ?? 'Bonfire'}
-        </h2>
+      {/* Floating Borderless Bonfire Header & Medallion Tabs */}
+      <div className="bonfire-header">
+        <h2 className="bonfire-title">🔥 {node?.name ?? 'Bonfire'}</h2>
         <div className="tab-bar">
           <button
             className={`tab-btn ${tab === 'rest' ? 'active' : ''}`}
             onClick={() => setTab('rest')}
             data-testid="tab-rest"
           >
-            Rest & Warp
+            🔥 Rest & Warp
           </button>
           <button
             className={`tab-btn ${tab === 'level' ? 'active' : ''}`}
             onClick={() => setTab('level')}
             data-testid="tab-level"
           >
-            Level Up
+            ✦ Level Up
           </button>
           <button
             className={`tab-btn ${tab === 'relics' ? 'active' : ''}`}
             onClick={() => setTab('relics')}
             data-testid="tab-relics"
           >
-            Relics ({equippedCount}/{state.maxRelicEquip})
+            💍 Relics ({equippedCount}/{state.maxRelicEquip})
           </button>
           <button
             className={`tab-btn ${tab === 'forge' ? 'active' : ''}`}
             onClick={() => setTab('forge')}
             data-testid="tab-forge"
           >
-            Card Forge
+            ⚒ Forge
           </button>
           <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-bonfire">
-            Return to Map
+            🗺 Map
           </button>
         </div>
       </div>
 
-      <div className="panel-scroll">
-        {tab === 'rest' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: 12,
-                borderRadius: 6,
-                background: 'rgba(232,135,44,0.12)',
-                border: '2px solid rgba(232,135,44,0.5)',
-              }}
+      {/* REST TAB: Open diorama stage — let the Bonfire fire breathe! */}
+      {tab === 'rest' ? (
+        <div className="bonfire-rest-stage">
+          <div className="bonfire-rest-actions">
+            <button
+              className="btn btn-primary bonfire-rest-cta"
+              onClick={handleRestClick}
+              data-testid="btn-rest"
             >
-              <div>
-                <strong>Rest at Bonfire</strong>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Refills HP ({state.hp}/{state.maxHp} → {state.maxHp}/{state.maxHp}) and reactivates
-                  all Minion sites so you can farm Souls, Cards, and Relics.
-                </div>
-              </div>
-              <button className="btn btn-primary" onClick={handleRestClick} data-testid="btn-rest">
-                Rest
-              </button>
+              🔥 Rest at Bonfire ({state.hp}/{state.maxHp} → {state.maxHp})
+            </button>
+            <div className="bonfire-rest-whisper">
+              Refills HP to full and respawns Minion sites for farming Souls, Cards & Relics.
             </div>
-
-            <div>
-              <h4 style={{ margin: '0 0 8px' }}>Fast Travel (Lit Bonfires)</h4>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {litBonfires.length > 0 && (
+              <div className="bonfire-warp-row">
+                <span className="bonfire-warp-label">Warp:</span>
                 {litBonfires.map((bf) => (
                   <button
                     key={bf.id}
-                    className="btn"
+                    className="btn btn-sm"
                     disabled={bf.id === state.currentNodeId}
                     onClick={() => onFastTravel(bf.id)}
                   >
@@ -190,172 +179,174 @@ export function BonfireScreen({
                   </button>
                 ))}
               </div>
-            </div>
+            )}
           </div>
-        )}
-
-        {tab === 'level' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <span>⚡ Energy: <strong>{computeBaseEnergy(state.attributes)}</strong></span>
-              <span>⚔ Innate Str: <strong>+{computeInnateStrength(state.attributes)}</strong></span>
-              <span>🃏 Extra Draw: <strong>{Math.round(computeExtraDrawChance(state.attributes) * 100)}%</strong></span>
-              <span>🛡 Status Ward: <strong>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}%</strong></span>
-            </div>
-            <div className="attr-grid">
-              {ATTRIBUTE_ORDER.map((key) => {
-                const meta = ATTRIBUTE_META[key];
-                const val = state.attributes[key];
-                const cost = getAttributeLevelUpCost(state.level, key, val);
-                return (
-                  <div key={key} className="attr-row">
-                    <div>
-                      <div style={{ fontWeight: 700, color: meta.color }}>
-                        {meta.name}: <span style={{ color: '#fff' }}>{val}</span>
+        </div>
+      ) : (
+        <div className="bonfire-drawer">
+          {tab === 'level' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 12, color: '#d8cbb8', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                <span>⚡ Energy: <strong>{computeBaseEnergy(state.attributes)}</strong></span>
+                <span>⚔ Innate Str: <strong>+{computeInnateStrength(state.attributes)}</strong></span>
+                <span>🃏 Extra Draw: <strong>{Math.round(computeExtraDrawChance(state.attributes) * 100)}%</strong></span>
+                <span>🛡 Status Ward: <strong>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}%</strong></span>
+              </div>
+              <div className="attr-grid">
+                {ATTRIBUTE_ORDER.map((key) => {
+                  const meta = ATTRIBUTE_META[key];
+                  const val = state.attributes[key];
+                  const cost = getAttributeLevelUpCost(state.level, key, val);
+                  return (
+                    <div key={key} className="attr-row">
+                      <div>
+                        <div style={{ fontWeight: 700, color: meta.color }}>
+                          {meta.name}: <span style={{ color: '#fff' }}>{val}</span>
+                        </div>
+                        <div style={{ fontSize: 11, color: '#e6d8be', fontWeight: 600 }}>
+                          {getAttrDeltaPreview(state, registry, key)}
+                        </div>
                       </div>
-                      <div style={{ fontSize: 11, color: '#e6d8be', fontWeight: 600 }}>
-                        {getAttrDeltaPreview(state, registry, key)}
-                      </div>
-                    </div>
-                    <button
-                      className="btn btn-sm btn-primary"
-                      disabled={state.souls < cost}
-                      onClick={() => onLevelUp(key)}
-                      data-testid={`levelup-${key}`}
-                    >
-                      +1 (✦{cost})
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {tab === 'relics' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Equipped: <strong>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel:{' '}
-              <strong>{state.relics.length}/{state.maxRelicStockpile}</strong> · Duplicate drops
-              auto-merge to raise Relic Level (Lv.1 → Lv.5).
-            </div>
-            <div className="relic-grid">
-              {state.relics.map((inst) => {
-                const def = registry.relics[inst.defId];
-                if (!def) return null;
-                const lvl = getRelicLevel(inst.copies);
-                const nextCopies = getCopiesForNextLevel(inst.copies);
-                const curVal = getRelicValue(def, inst.copies);
-                const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
-                const progressPct = nextCopies
-                  ? Math.min(100, Math.round((inst.copies / nextCopies) * 100))
-                  : 100;
-                return (
-                  <div
-                    key={inst.defId}
-                    className={`relic-card ${inst.equipped ? 'equipped' : ''}`}
-                    data-testid={`relic-${inst.defId}`}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong>
-                        {def.icon} {def.name}
-                      </strong>
-                      <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
-                        Lv.{lvl} {nextCopies ? `(${inst.copies}/${nextCopies})` : '(MAX)'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#e2d6c2' }}>
-                      {formatRelicDescription(def, inst.copies)}
-                    </div>
-                    <div className="relic-merge-bar-wrap">
-                      <div className="relic-merge-bar-track">
-                        <div className="relic-merge-bar-fill" style={{ width: `${progressPct}%` }} />
-                      </div>
-                      {nextVal !== null && (
-                        <span style={{ fontSize: 10.5, color: 'var(--soul)' }}>
-                          Next Lv.{lvl + 1}: {curVal} → {nextVal}
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
                       <button
-                        className="btn btn-sm"
-                        onClick={() => onToggleRelic(inst.defId)}
-                        data-testid={`toggle-relic-${inst.defId}`}
+                        className="btn btn-sm btn-primary"
+                        disabled={state.souls < cost}
+                        onClick={() => onLevelUp(key)}
+                        data-testid={`levelup-${key}`}
                       >
-                        {inst.equipped ? 'Unequip' : 'Equip'}
+                        +1 (✦{cost})
                       </button>
-                      {!inst.equipped && (
-                        <button
-                          className="btn btn-sm btn-crimson"
-                          onClick={() => onDismantleRelic(inst.defId)}
-                        >
-                          Dismantle (+✦{45 * inst.copies})
-                        </button>
-                      )}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {tab === 'forge' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button
-                className={`tab-btn ${forgeMode === 'upgrade' ? 'active' : ''}`}
-                onClick={() => setForgeMode('upgrade')}
-              >
-                Reinforce Card (Preview Before Spend)
-              </button>
-              <button
-                className={`tab-btn ${forgeMode === 'purify' ? 'active' : ''}`}
-                onClick={() => setForgeMode('purify')}
-              >
-                Purify Card (Remove · ✦{purifyCost})
-              </button>
+          {tab === 'relics' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 12, color: '#d8cbb8' }}>
+                Equipped: <strong>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel:{' '}
+                <strong>{state.relics.length}/{state.maxRelicStockpile}</strong> · Duplicate drops
+                auto-merge to raise Relic Level (Lv.1 → Lv.5).
+              </div>
+              <div className="relic-grid">
+                {state.relics.map((inst) => {
+                  const def = registry.relics[inst.defId];
+                  if (!def) return null;
+                  const lvl = getRelicLevel(inst.copies);
+                  const nextCopies = getCopiesForNextLevel(inst.copies);
+                  const curVal = getRelicValue(def, inst.copies);
+                  const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
+                  const progressPct = nextCopies
+                    ? Math.min(100, Math.round((inst.copies / nextCopies) * 100))
+                    : 100;
+                  return (
+                    <div
+                      key={inst.defId}
+                      className={`relic-card ${inst.equipped ? 'equipped' : ''}`}
+                      data-testid={`relic-${inst.defId}`}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <strong>
+                          {def.icon} {def.name}
+                        </strong>
+                        <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
+                          Lv.{lvl} {nextCopies ? `(${inst.copies}/${nextCopies})` : '(MAX)'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: '#e2d6c2' }}>
+                        {formatRelicDescription(def, inst.copies)}
+                      </div>
+                      <div className="relic-merge-bar-wrap">
+                        <div className="relic-merge-bar-track">
+                          <div className="relic-merge-bar-fill" style={{ width: `${progressPct}%` }} />
+                        </div>
+                        {nextVal !== null && (
+                          <span style={{ fontSize: 10.5, color: 'var(--soul)' }}>
+                            Next Lv.{lvl + 1}: {curVal} → {nextVal}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => onToggleRelic(inst.defId)}
+                          data-testid={`toggle-relic-${inst.defId}`}
+                        >
+                          {inst.equipped ? 'Unequip' : 'Equip'}
+                        </button>
+                        {!inst.equipped && (
+                          <button
+                            className="btn btn-sm btn-crimson"
+                            onClick={() => onDismantleRelic(inst.defId)}
+                          >
+                            Dismantle (+✦{45 * inst.copies})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="cards-grid">
-              {state.deck.map((card) => {
-                const def = registry.cards[card.defId];
-                if (!def) return null;
-                if (forgeMode === 'upgrade') {
-                  const ok = canUpgradeCard(card, def);
-                  const cost = getCardUpgradeCost(card.upgrades);
+          )}
+
+          {tab === 'forge' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button
+                  className={`tab-btn ${forgeMode === 'upgrade' ? 'active' : ''}`}
+                  onClick={() => setForgeMode('upgrade')}
+                >
+                  Reinforce Card (Preview Before Spend)
+                </button>
+                <button
+                  className={`tab-btn ${forgeMode === 'purify' ? 'active' : ''}`}
+                  onClick={() => setForgeMode('purify')}
+                >
+                  Purify Card (Remove · ✦{purifyCost})
+                </button>
+              </div>
+              <div className="cards-grid">
+                {state.deck.map((card) => {
+                  const def = registry.cards[card.defId];
+                  if (!def) return null;
+                  if (forgeMode === 'upgrade') {
+                    const ok = canUpgradeCard(card, def);
+                    const cost = getCardUpgradeCost(card.upgrades);
+                    return (
+                      <CardView
+                        key={card.uid}
+                        card={card}
+                        def={def}
+                        playable={ok && state.souls >= cost}
+                        footerOverride={ok ? `✦${cost}` : 'MAX'}
+                        onClick={() =>
+                          ok && state.souls >= cost && setForgeConfirm({ mode: 'upgrade', card })
+                        }
+                      />
+                    );
+                  }
                   return (
                     <CardView
                       key={card.uid}
                       card={card}
                       def={def}
-                      playable={ok && state.souls >= cost}
-                      footerOverride={ok ? `✦${cost}` : 'MAX'}
+                      playable={state.deck.length > 5 && state.souls >= purifyCost}
+                      footerOverride={`✦${purifyCost}`}
                       onClick={() =>
-                        ok && state.souls >= cost && setForgeConfirm({ mode: 'upgrade', card })
+                        state.deck.length > 5 &&
+                        state.souls >= purifyCost &&
+                        setForgeConfirm({ mode: 'purify', card })
                       }
                     />
                   );
-                }
-                return (
-                  <CardView
-                    key={card.uid}
-                    card={card}
-                    def={def}
-                    playable={state.deck.length > 5 && state.souls >= purifyCost}
-                    footerOverride={`✦${purifyCost}`}
-                    onClick={() =>
-                      state.deck.length > 5 &&
-                      state.souls >= purifyCost &&
-                      setForgeConfirm({ mode: 'purify', card })
-                    }
-                  />
-                );
-              })}
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Side-by-Side Before -> After Card Forge Confirmation Modal */}
       {forgeConfirm && (() => {

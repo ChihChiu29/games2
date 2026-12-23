@@ -35,6 +35,20 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.7.2 (Diegetic Map Hero Pawn & Actionable-Only Travel Strip — OTA Only)
+- Replaced dead disabled `"You Are Here"` / `"Adjacent Only"` buttons on the World Map with a diegetic **miniature Hero paper standee pawn** standing directly on the player's current node, and hid the travel button whenever no action is available.
+- Strengthened Design Principle #1 in [docs/gen_ui.md](docs/gen_ui.md) to explicitly forbid office-presentation / web-form placeholder controls.
+
+### Content v0.7.1 (Parchment Map Framing, Toast Anchor & Zero-Jump Combat Lock — OTA Only)
+- Fixed World Map SVG framing (`viewBox="-48 0 1156 545"` + `preserveAspectRatio="xMidYMid meet"` over full-bleed CSS parchment) so outermost nodes, labels, and `Weeping Statue` never clip or collide with the bottom floating travel strip at `854×480` or `1280×720`.
+- Moved map legend/stats to the top parchment margin and anchored `.toast-banner` top-center below the Top HUD so toasts never obscure the travel strip's `Drops:` preview.
+- Locked `.combat-float-header` (`24px`) and `.combat-bottom` (`192px` / `164px`) to exact heights for true `0px` `.combat-arena` jump on End Turn, and tightened Bonfire Rest padding on compact landscape screens so the fire shines cleanly.
+
+### Content v0.7.0 (StS Game-Stage Overhaul: Zero Boxy UI & Full-Bleed Parchment Map — OTA Only)
+- **Full-Bleed StS Aged Parchment World Map:** Removed the permanent `250px` right sidebar box and dashed biome boxes; the entire map is now a weathered warm parchment scroll with hand-inked topography doodles, compass rose, borderless inked node icons, hand-drawn current-node ink rings, curved dotted trails, and a compact floating bottom-center travel strip.
+- **Borderless StS Combat Stage & Top HUD:** Removed rectangular `.unit-plate` boxes around Hero & Enemies (standees now stand directly on the diorama floor with sleek floating HP bars and borderless floating intents above their heads), replaced boxy pile pills with circular StS corner deck/discard/exhaust medallions, and streamlined the Top HUD into a sleek borderless ribbon with circular Relic medallions.
+- **De-Boxed Bonfire & Class Select:** Replaced SaaS cards on Class Select with a full-bleed StS-style hero standee diorama stage + bottom vessel switcher; opened up the Bonfire Rest tab so the glowing Bonfire diorama breathes cleanly above a compact floating rest/warp bar.
+
 ### Content v0.6.2 (Target-Specific Card Damage Preview Fix — OTA Only)
 - Fixed hand card attack previews so cards use **only player info** (`Strength`, `Weak`, `Wrath`, `Arcana`) by default and dynamically apply enemy-specific modifiers (like `Vulnerable` ×1.5 and `☠ LETHAL`) **only** when that card is actively pointed at that specific enemy (dragging arrow onto the enemy or hovering the enemy with the card selected).
 

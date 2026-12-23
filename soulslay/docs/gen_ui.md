@@ -2,12 +2,12 @@
 
 ## Design Principles
 
-1. **Icons First, Details on Examination:** Communicate state with crisp icons + numbers (`⚔ 8`, `🛡 10`, `☠ 5`); show full text, math, and drop tables in touch-friendly Inspect Popovers.
-2. **Instant Silhouette Recognition:** Distinct card frames per type (Attack / Skill / Power / Curse), distinct map node shapes, and color-coded live numbers (green = boosted, red = weakened).
-3. **Zero Mental Math:** Always compute and display live effective damage, total incoming damage vs. Block, `☠ LETHAL` indicators, and Before → After stat/upgrade previews.
-4. **Confirm Meaningful Choices, Never Mutate Silently:** Preview before spending Souls (Card Forge, Level Up), confirm before skipping unclaimed loot, and always showcase Event/Reward outcomes visually.
-5. **Readable Pacing:** Non-blocking snappy player combos; sequential spotlighted Enemy Turns (`1×` / `2×` speed) so every action tells a clear *Telegraph → Action → Impact* story.
-6. **Strict Layering & Touch-First Ergonomics:** Cards always draw on top of enemies, hand height stays locked across turns, and every control works identically via drag or tap on Android touchscreens.
+1. **Game Stage, Not Office Presentation (No Boxy or Form UI):** Every screen must feel like a live *Slay the Spire* game stage—never a slide deck, SaaS dashboard, or web form. No permanent sidebars, no dashed region boxes, no rectangular cards wrapping characters, no opaque boxes covering dioramas, and **no dead disabled placeholder buttons** like `"You Are Here"` or `"Adjacent Only"`. Communicate location and state diegetically (e.g., miniature Hero paper standee pawn standing on the current map node, borderless floating intents above enemy heads, sleek floating floor HP bars), and only show action buttons when a real action exists.
+2. **Icons First, Details on Examination:** Communicate state with crisp icons + numbers (`⚔ 8`, `🛡 10`, `☠ 5`); show full text, math, and drop tables in touch-friendly Inspect Popovers.
+3. **Instant Silhouette Recognition:** Distinct card frames per type (Attack / Skill / Power / Curse), distinct inked map symbols, and color-coded live numbers (green = boosted, red = weakened).
+4. **Zero Mental Math:** Always compute and display live effective damage, total incoming damage vs. Block, `☠ LETHAL` indicators, and Before → After stat/upgrade previews.
+5. **Confirm Meaningful Choices, Never Mutate Silently:** Preview before spending Souls (Card Forge, Level Up), confirm before skipping unclaimed loot, and always showcase Event/Reward outcomes visually.
+6. **Readable Pacing & Strict Layering:** Non-blocking snappy player combos; sequential spotlighted Enemy Turns (`1×` / `2×`); cards always draw on top of enemies with locked hand height.
 
 ---
 
@@ -35,13 +35,13 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 | **0. Diorama Backdrop & Embers** | `0` | `.art-backdrop`, `.ember-canvas` | Non-interactive (`pointer-events: none` on canvas). |
 | **1. Battle Stage & Standees** | `2` | `.combat-arena`, `.hero-stage`, `.enemy-stage`, `.unit-plate`, `.intent-badge` | Hero & enemy paper standees, shadows, HP bars, intents. Always **below** the hand and dragged cards. |
 | **2. Unit Impact VFX** | `4–8` | `.vfx-svg` (attack/shield/doom/venom SVGs), `.vfx-anchor` (floating combat callouts) | Renders over standees/plates within the arena, strictly below lifted hand cards. |
-| **3. Top HUD & Combat Bar** | `15` | `.top-hud`, `.combat-topbar` | Persistent stats, clickable relic chips (with proc flash), `1×/2×` speed toggle. |
+| **3. Top HUD & Combat Whisper** | `15` | `.top-hud`, `.combat-float-header` | Borderless top ribbon, circular relic medallions (with proc flash), `1×/2×` speed toggle, floating turn/incoming whisper. |
 | **4. Player Hand & Controls** | `25` | `.combat-bottom`, `.hand-row`, `.energy-orb`, `.end-turn-btn` | **Strictly ON TOP of enemies and arena.** Fixed `min-height` so arena never jumps when hand empties. |
 | **5. Focused Card & Keyword Stack** | `35–40` | `.game-card:not(:disabled):hover`, `.selected`, `.dragging`, `.keyword-callout-stack` | Lifts cleanly above neighboring cards and enemies without clipping top-left cost orb. |
 | **6. Turn Banner** | `45` | `.turn-banner` | Brief `"TURN X"` inked parchment ribbon on turn start (`pointer-events: none`). |
 | **7. Targeting Arrow** | `60` | `.targeting-svg` | StS curved Bezier targeting arrow drawn over arena and hand. |
 | **8. Floating Dragged Card** | `65–70` | `.floating-drag-card` (`65`), `.release-play-pill` (`70`) | Self/AoE card following cursor/finger; `"RELEASE TO PLAY"` pill strictly above the card and its cost orb. |
-| **9. Toast & OTA Banner** | `80` | `.toast-banner` | Bottom-center (`pointer-events: none`) so it never covers Top HUD or Bonfire tabs. |
+| **9. Toast & OTA Banner** | `80` | `.toast-banner` | Top-center below Top HUD (`pointer-events: none`) so it never covers World Map travel strip, hand cards, or Bonfire actions. |
 | **10. Modals & Inspect Popovers** | `95` | `.modal-backdrop`, `.modal-box`, `.inspect-card` | Deck/Pile Viewers, Forge Before→After confirmation, and touch Inspect Popovers. |
 
 ---
@@ -62,12 +62,12 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
   - **Insufficient-Energy Shake:** Tapping an unaffordable card shakes the Energy Orb with a brief red flash.
 
 ### B. World Map Screen
-- **Parchment Cardboard Map:** Interconnected biomes with clear node icons, glowing lit bonfires, pulsing crimson Bloodstain badge, and clear label spacing below the current-node ring.
-- **Planned Map UX Upgrades:**
-  - **Pulsing Reachable Ring:** Adjacent nodes you can travel to right now gently pulse amber so valid next moves pop immediately.
-  - **Double-Tap-to-Travel:** Tap once to inspect a node, tap again (or click the sidebar button) to travel immediately without reaching across the screen.
-  - **Node Loot & Enemy Preview:** Selecting a Minion/Elite/Boss node shows which enemies wait there **and their fixed card drops** so you can plan farming runs right from the map.
-  - **Locked Shortcut Preview:** Show locked one-way shortcuts as faint `🔒` dotted lines that burst into solid gold routes when unlocked.
+- **Full-Bleed StS Aged Parchment Scroll:** Warm weathered parchment fills the entire map viewport with hand-inked topography doodles, compass rose, borderless inked node icons, and hand-drawn ink rings—zero permanent sidebar box and zero dashed biome rectangles.
+- **Interactive Navigation:**
+  - **Pulsing Reachable Ring:** Adjacent nodes you can travel to right now gently pulse ember-ink so valid next moves pop immediately.
+  - **Double-Tap-to-Travel:** Tap once to inspect a node in the compact floating bottom-center travel strip, tap again (or click the strip button) to travel immediately.
+  - **Node Loot & Enemy Preview:** Selecting a Minion/Elite/Boss node shows which enemies wait there **and their fixed card drops** right in the floating travel strip so you can plan farming runs from the map.
+  - **Locked Shortcut Preview:** Show locked one-way shortcuts as faint `🔒` dotted ink trails that unlock into active routes when cleared.
   - **Compact Map Legend:** Subtle bottom-left key (`🔥 Bonfire · ⚔ Minion · ☠ Elite · 👑 Boss · 🪙 Shop · ❓ Event · 🎁 Cache`).
 
 ### C. Bonfire Hub Screen

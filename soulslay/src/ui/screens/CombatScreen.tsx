@@ -552,27 +552,25 @@ export function CombatScreen({
         backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.48) 0%, rgba(12,10,12,0.22) 45%, rgba(12,10,12,0.88) 100%), url(${arenaBg})`,
       }}
     >
-      {/* Top combat ticker + Total Incoming Damage Pill */}
-      <div className="combat-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span>
-            Turn <strong>{combat.turn}</strong>
-            {combat.extraDrawTriggered && (
-              <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ +1 Draw</span>
-            )}
-          </span>
-          {totalIncoming > 0 && (
-            <span
-              className={`incoming-pill ${unblockedIncoming === 0 ? 'blocked-all' : ''}`}
-              data-testid="incoming-damage-pill"
-            >
-              {unblockedIncoming === 0
-                ? `🛡 ${totalIncoming} Blocked`
-                : `⚔ ${totalIncoming} → -${unblockedIncoming} HP`}
-            </span>
+      {/* Subtle floating combat status strip (NO boxy bar!) */}
+      <div className="combat-float-header">
+        <span className="turn-whisper">
+          Turn <strong>{combat.turn}</strong>
+          {combat.extraDrawTriggered && (
+            <span style={{ color: 'var(--soul)', marginLeft: 8 }}>✦ +1 Draw</span>
           )}
-        </div>
-        <span style={{ color: '#ebe0cc', textShadow: '0 1px 4px #000' }}>{recentLogs}</span>
+        </span>
+        {totalIncoming > 0 && (
+          <span
+            className={`incoming-whisper ${unblockedIncoming === 0 ? 'blocked-all' : ''}`}
+            data-testid="incoming-damage-pill"
+          >
+            {unblockedIncoming === 0
+              ? `🛡 ${totalIncoming} Blocked`
+              : `⚔ ${totalIncoming} → -${unblockedIncoming} HP`}
+          </span>
+        )}
+        <span className="combat-log-whisper">{recentLogs}</span>
       </div>
 
       {/* Turn Start Banner */}
@@ -615,15 +613,12 @@ export function CombatScreen({
             />
           </div>
 
+          {/* Sleek Borderless StS Floor Bar (no rectangular card box!) */}
           <div className="unit-plate">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: 12 }}>
-                {cls?.name}
-              </strong>
+            <div className="unit-name-row">
+              <strong className="unit-name">{cls?.name}</strong>
               {combat.block > 0 && (
-                <span className="status-tag" style={{ borderColor: '#5fa8e8', color: '#a8d5ff' }}>
-                  🛡 {combat.block}
-                </span>
+                <span className="block-badge">🛡 {combat.block}</span>
               )}
             </div>
             <div className="hp-bar-track">
@@ -801,9 +796,9 @@ export function CombatScreen({
                   />
                 </div>
 
-                {/* Compact Unit Plate with Trailing HP Bar */}
+                {/* Sleek Borderless StS Enemy HP Bar (no rectangular box!) */}
                 <div className="unit-plate">
-                  <strong style={{ fontSize: 12, textAlign: 'center' }}>{enemy.name}</strong>
+                  <strong className="unit-name">{enemy.name}</strong>
                   <div className="hp-bar-track">
                     <div className="hp-bar-trail" style={{ width: `${enemyHpPct}%` }} />
                     <div className="hp-bar-fill" style={{ width: `${enemyHpPct}%` }} />
@@ -858,9 +853,9 @@ export function CombatScreen({
         </div>
       )}
 
-      {/* BOTTOM HAND & CONTROLS (Fixed min-height so arena NEVER jumps on End Turn!) */}
+      {/* BOTTOM HAND & CONTROLS (StS Circular Pile Medallions, no boxy pills!) */}
       <div className="combat-bottom">
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+        <div className="corner-stack">
           <div
             className={`energy-orb ${energyShake ? 'energy-shake' : ''}`}
             data-testid="combat-energy"
@@ -871,11 +866,13 @@ export function CombatScreen({
           </div>
           <button
             type="button"
-            className="pile-pill pile-btn"
+            className="pile-medallion"
+            title="Inspect Draw Pile"
             onClick={() => onOpenPile('Draw Pile', combat.drawPile)}
             data-testid="btn-draw-pile"
           >
-            Draw {combat.drawPile.length}
+            <span className="pile-medallion-icon">🂠</span>
+            <span className="pile-medallion-count">{combat.drawPile.length}</span>
           </button>
         </div>
 
@@ -940,7 +937,7 @@ export function CombatScreen({
           })}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
+        <div className="corner-stack corner-right">
           <button
             className={`btn end-turn-btn ${!hasPlayableCard && !enemyTurnBusy ? 'btn-primary end-turn-ready' : ''}`}
             disabled={enemyTurnBusy}
@@ -952,23 +949,29 @@ export function CombatScreen({
           >
             {enemyTurnBusy ? 'Enemy Turn...' : 'End Turn'}
           </button>
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', gap: 6 }}>
             <button
               type="button"
-              className="pile-pill pile-btn"
+              className="pile-medallion"
+              title="Inspect Discard Pile"
               onClick={() => onOpenPile('Discard Pile', combat.discardPile)}
               data-testid="btn-discard-pile"
             >
-              Disc {combat.discardPile.length}
+              <span className="pile-medallion-icon">↺</span>
+              <span className="pile-medallion-count">{combat.discardPile.length}</span>
             </button>
-            <button
-              type="button"
-              className="pile-pill pile-btn"
-              onClick={() => onOpenPile('Exhaust Pile', combat.exhaustPile)}
-              data-testid="btn-exhaust-pile"
-            >
-              Exh {combat.exhaustPile.length}
-            </button>
+            {combat.exhaustPile.length > 0 && (
+              <button
+                type="button"
+                className="pile-medallion pile-exhaust"
+                title="Inspect Exhaust Pile"
+                onClick={() => onOpenPile('Exhaust Pile', combat.exhaustPile)}
+                data-testid="btn-exhaust-pile"
+              >
+                <span className="pile-medallion-icon">💨</span>
+                <span className="pile-medallion-count">{combat.exhaustPile.length}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

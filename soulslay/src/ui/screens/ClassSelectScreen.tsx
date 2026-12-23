@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ATTRIBUTE_META, ATTRIBUTE_ORDER, computeMaxHp } from '../../engine/attributes';
 import { formatRelicDescription } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
@@ -11,76 +12,117 @@ interface ClassSelectScreenProps {
 
 export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSelectScreenProps) {
   const classes = Object.values(registry.classes);
+  const [activeId, setActiveId] = useState<string>(classes[0]?.id ?? 'ashen_vanguard');
+  const active = classes.find((c) => c.id === activeId) ?? classes[0];
+  if (!active) return null;
+
+  const hp = computeMaxHp(active.baseHp, active.startingAttributes);
+  const relic = registry.relics[active.startingRelicId];
 
   return (
     <div
-      className="center-stage art-backdrop"
+      className="class-select-stage art-backdrop"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10,8,12,0.72) 0%, rgba(10,8,12,0.88) 100%), url(${BONFIRE_BG})`,
-        gap: 10,
+        backgroundImage: `linear-gradient(90deg, rgba(10,8,10,0.45) 0%, rgba(10,8,10,0.72) 52%, rgba(10,8,10,0.92) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      <h2 style={{ fontFamily: 'var(--font-display)', margin: 0, letterSpacing: '0.12em' }}>
-        CHOOSE YOUR VESSEL
-      </h2>
-      <div className="class-grid">
-        {classes.map((cls) => {
-          const hp = computeMaxHp(cls.baseHp, cls.startingAttributes);
-          const relic = registry.relics[cls.startingRelicId];
-          return (
-            <div key={cls.id} className="class-card" data-testid={`class-${cls.id}`}>
-              <div className="class-header">
-                <div className="class-portrait-wrap" style={{ borderColor: cls.accentColor }}>
-                  <img
-                    src={getHeroArt(cls.id)}
-                    alt={cls.name}
-                    className="class-portrait-img"
-                    draggable={false}
-                  />
+      {/* Top Whisper Header */}
+      <div className="class-select-top">
+        <button type="button" className="hud-icon-btn" onClick={onBack}>
+          ← Back
+        </button>
+        <h2 className="class-select-heading">CHOOSE YOUR VESSEL</h2>
+        <div style={{ width: 64 }} />
+      </div>
+
+      {/* Main StS-style Diorama Showcase (NO SaaS cards!) */}
+      <div className="class-showcase-body">
+        {/* Left: Full-body Hero Standee standing directly on the diorama */}
+        <div className="class-standee-wrap">
+          <div className="class-standee-shadow" />
+          <img
+            src={getHeroArt(active.id)}
+            alt={active.name}
+            className="class-standee-img"
+            draggable={false}
+          />
+        </div>
+
+        {/* Right: Clean Floating Typography (zero box background) */}
+        <div className="class-info-column">
+          <div className="class-info-title" style={{ color: active.accentColor }}>
+            {active.title}
+          </div>
+          <h1 className="class-info-name">{active.name}</h1>
+
+          <div className="class-info-stats">
+            <span className="hud-hp-text">♥ {hp} HP</span>
+            <span className="hud-souls-text">✦ {active.startingSouls} Souls</span>
+            <span>🃏 {active.startingDeck.length} Cards</span>
+          </div>
+
+          <p className="class-info-desc">{active.description}</p>
+
+          {relic && (
+            <div className="class-info-relic">
+              <span className="class-info-relic-icon">{relic.icon}</span>
+              <div>
+                <div style={{ fontWeight: 700, color: '#f2c14e', fontSize: 13 }}>
+                  {relic.name}
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700 }}>
-                    {cls.name}
-                  </div>
-                  <div style={{ fontSize: 11, color: cls.accentColor }}>{cls.title}</div>
-                  <div style={{ fontSize: 11, display: 'flex', gap: 10, marginTop: 4 }}>
-                    <span>♥ {hp}</span>
-                    <span>✦ {cls.startingSouls}</span>
-                    <span>🃏 {cls.startingDeck.length}</span>
-                  </div>
-                </div>
-              </div>
-              <p style={{ margin: 0, fontSize: 11.5, color: 'var(--text-muted)' }}>
-                {cls.description}
-              </p>
-              {relic && (
-                <div style={{ fontSize: 11, color: '#e9d3a0' }}>
-                  Relic: <strong>{relic.icon} {relic.name}</strong> —{' '}
+                <div style={{ fontSize: 12, color: '#d8cbb8' }}>
                   {formatRelicDescription(relic, 1)}
                 </div>
-              )}
-              <div className="attr-mini-grid">
-                {ATTRIBUTE_ORDER.map((k) => (
-                  <div key={k} className="attr-mini">
-                    <span style={{ color: ATTRIBUTE_META[k].color }}>{ATTRIBUTE_META[k].short}</span>
-                    <strong>{cls.startingAttributes[k]}</strong>
-                  </div>
-                ))}
               </div>
-              <button
-                className="btn btn-primary"
-                onClick={() => onSelectClass(cls.id)}
-                data-testid={`start-${cls.id}`}
-              >
-                Begin as {cls.name}
-              </button>
             </div>
-          );
-        })}
+          )}
+
+          <div className="class-attr-strip">
+            {ATTRIBUTE_ORDER.map((k) => (
+              <span key={k} className="class-attr-item">
+                <span style={{ color: ATTRIBUTE_META[k].color }}>{ATTRIBUTE_META[k].short}</span>{' '}
+                <strong>{active.startingAttributes[k]}</strong>
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
-      <button className="btn btn-sm" onClick={onBack}>
-        Back
-      </button>
+
+      {/* Bottom Vessel Switcher & Embark CTA */}
+      <div className="class-select-footer">
+        <div className="class-switcher-row">
+          {classes.map((cls) => {
+            const isSelected = cls.id === active.id;
+            return (
+              <button
+                key={cls.id}
+                type="button"
+                className={`vessel-pick-btn ${isSelected ? 'active' : ''}`}
+                style={isSelected ? { borderColor: cls.accentColor } : undefined}
+                onClick={() => setActiveId(cls.id)}
+                data-testid={`class-${cls.id}`}
+              >
+                <img
+                  src={getHeroArt(cls.id)}
+                  alt={cls.name}
+                  className="vessel-pick-thumb"
+                  draggable={false}
+                />
+                <span>{cls.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary class-embark-btn"
+          onClick={() => onSelectClass(active.id)}
+          data-testid={`start-${active.id}`}
+        >
+          Embark as {active.name} →
+        </button>
+      </div>
     </div>
   );
 }

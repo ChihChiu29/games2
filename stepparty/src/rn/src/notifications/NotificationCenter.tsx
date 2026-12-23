@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View, type TextStyle } from 'react-native';
 import { COLORS } from '../theme';
 
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error' | 'update';
@@ -120,7 +120,79 @@ export function useNotify(): NotificationContextValue {
   return ctx;
 }
 
-/** Renders the highest-priority global banner directly beneath GlobalHeader. */
+/**
+ * Strictly 1-line horizontal marquee text: measures unconstrained single-line text width
+ * and smoothly scrolls left-to-right (ping-pong) whenever the text overflows the banner width.
+ */
+function BannerMarqueeText({ text, style }: { text: string; style: (TextStyle | false | undefined)[] }) {
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  const translateX = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    translateX.stopAnimation();
+    translateX.setValue(0);
+    const overflow = contentWidth - containerWidth;
+    if (containerWidth <= 0 || overflow <= 2) return;
+
+    const scrollLeftMs = Math.max(1800, Math.round(overflow * 24));
+    const scrollRightMs = Math.max(1200, Math.round(overflow * 16));
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1100),
+        Animated.timing(translateX, {
+          toValue: -overflow,
+          duration: scrollLeftMs,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+        Animated.delay(1000),
+        Animated.timing(translateX, {
+          toValue: 0,
+          duration: scrollRightMs,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      translateX.setValue(0);
+    };
+  }, [containerWidth, contentWidth, text, translateX]);
+
+  return (
+    <View
+      style={{ width: '100%', height: 24, overflow: 'hidden', justifyContent: 'center' }}
+      onLayout={e => {
+        const w = Math.floor(e.nativeEvent.layout.width);
+        if (w !== containerWidth) setContainerWidth(w);
+      }}
+    >
+      <ScrollView
+        horizontal
+        scrollEnabled={false}
+        pointerEvents="none"
+        showsHorizontalScrollIndicator={false}
+        style={{ height: 24 }}
+        contentContainerStyle={{ alignItems: 'center', height: 24 }}
+        onContentSizeChange={w => {
+          const rounded = Math.ceil(w);
+          if (rounded !== contentWidth) setContentWidth(rounded);
+        }}
+      >
+        <Animated.View style={{ transform: [{ translateX }] }}>
+          <Text style={style} numberOfLines={1}>
+            {text}
+          </Text>
+        </Animated.View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Renders the highest-priority global banner directly beneath GlobalHeader (strictly 1-line height). */
 export function GlobalBannerSlot() {
   const { banners, dismissBanner } = useNotify();
   if (banners.length === 0) return null;
@@ -140,20 +212,18 @@ export function GlobalBannerSlot() {
     >
       <TouchableOpacity
         disabled={!top.onAction}
-        style={{ flex: 1 }}
+        style={{ flex: 1, alignSelf: 'stretch', overflow: 'hidden', justifyContent: 'center' }}
         onPress={top.onAction}
       >
-        <Text
+        <BannerMarqueeText
+          text={top.message}
           style={[
             notifyStyles.bannerText,
             isUpdate && { color: '#FFF' },
             isError && { color: '#B02A1E' },
             isWarn && { color: '#8A5300' },
           ]}
-          numberOfLines={2}
-        >
-          {top.message}
-        </Text>
+        />
       </TouchableOpacity>
       {!!top.actionLabel && !!top.onAction && (
         <TouchableOpacity
@@ -195,10 +265,11 @@ const notifyStyles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: 36,
+    overflow: 'hidden',
     backgroundColor: '#E1F7EE',
     borderBottomWidth: 1,
     borderBottomColor: '#C5EBDC',
-    paddingVertical: 8,
     paddingHorizontal: 14,
   },
   bannerUpdate: {

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.33",
+  "bundleVersion": "1.35",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "0e231107e5ad96a627f48ee66c7f56a389f0a9d86141fd27089d6ef8c795181b",
-  "changelogEn": "v1.33: Added bite-size rotating gameplay tips in the top banner (EN/ZH/KO, auto-hides, never blocks updates)!",
-  "changelogZh": "v1.33：頂部橫幅新增簡短實用遊戲小秘訣（三語支援、自動隱藏、絕不蓋住更新通知）！"
+  "sha256": "1899c0db519bd577bbe1180e922efc3aa5d9d35a8b2000bb29c25d15bf611f18",
+  "changelogEn": "v1.35: Top banner is now strictly 1-line height with smooth left-right scrolling text (keeping Next & Dismiss buttons)!",
+  "changelogZh": "v1.35：頂部橫幅改為固定單行高度並支援左右平滑捲動顯示完整文字（保留「下一則」與關閉按鈕）！"
 }

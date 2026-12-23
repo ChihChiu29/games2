@@ -202,66 +202,96 @@ body,
   text-shadow: 0 1px 3px #000, 0 0 4px #000;
 }
 
-/* === TACTILE DARK-FANTASY BRASS / IRON PLAQUE BUTTONS === */
+/* === POINTED StS-STYLE DARK-FANTASY BANNER BUTTONS (ZERO plain HTML rectangles!) === */
 .btn {
-  background: linear-gradient(180deg, #3c3027 0%, #241c17 100%);
-  color: #f4e6ce;
-  border: 1.5px solid #8a7358;
-  border-radius: 3px;
-  padding: 6px 15px;
+  position: relative;
+  background: linear-gradient(180deg, #433429 0%, #261d17 100%);
+  color: #f6ead4;
+  border: none;
+  border-radius: 0;
+  padding: 7px 22px;
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 232, 194, 0.22),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
-    0 3px 0 #0a0809,
-    0 5px 12px rgba(0, 0, 0, 0.55);
-  transition: transform 0.1s, border-color 0.12s, filter 0.12s;
+  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 194, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.55);
+  filter: drop-shadow(0 3px 0 #0a0809) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.6));
+  transition: transform 0.1s, filter 0.12s;
 }
 
 .btn:hover:not(:disabled) {
-  border-color: #d4b27e;
-  filter: brightness(1.12);
+  filter: brightness(1.16) drop-shadow(0 4px 0 #0a0809) drop-shadow(0 0 10px rgba(242, 193, 78, 0.45));
   transform: translateY(-1px);
 }
 
 .btn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 #0a0809;
+  filter: brightness(0.95) drop-shadow(0 1px 0 #0a0809);
 }
 
 .btn:disabled {
-  opacity: 0.42;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #c4611f 0%, #8a380d 100%);
-  border-color: #f0b667;
+  background: linear-gradient(180deg, #cf6721 0%, #8c380d 100%);
   color: #fff8eb;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 1.5px 0 rgba(255, 224, 152, 0.55), inset 0 -2px 0 rgba(48, 16, 4, 0.65);
 }
 
 .btn-primary:hover:not(:disabled) {
-  border-color: #ffe2a8;
-  filter: brightness(1.12);
+  filter: brightness(1.14) drop-shadow(0 4px 0 #0a0809) drop-shadow(0 0 14px rgba(242, 193, 78, 0.7));
 }
 
 .btn-crimson {
-  background: linear-gradient(180deg, #992626 0%, #631414 100%);
-  border-color: #e07272;
+  background: linear-gradient(180deg, #a82828 0%, #661313 100%);
   color: #ffecec;
+  box-shadow: inset 0 1.5px 0 rgba(255, 168, 168, 0.42), inset 0 -2px 0 rgba(36, 4, 4, 0.65);
 }
 
 .btn-sm {
-  padding: 4px 10px;
+  padding: 4px 15px;
   font-size: 11px;
-  box-shadow: inset 0 1px 0 rgba(255, 232, 194, 0.18), 0 2px 0 #0a0809;
+  clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
+}
+
+/* Engraved borderless game navigation / secondary action link (NO rectangle!) */
+.game-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+  color: #e6d7be;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 6px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s, color 0.12s, filter 0.12s;
+}
+
+.game-link-btn:hover:not(:disabled) {
+  color: #ffe3a3;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 8px rgba(242, 193, 78, 0.6));
+}
+
+.game-link-btn.danger {
+  color: #ff9c94;
+}
+
+.game-link-btn.danger:hover:not(:disabled) {
+  color: #ffd0cc;
 }
 
 /* === TOAST (Layer 9: z-index 80) === */
@@ -451,49 +481,55 @@ body,
   padding-top: 6px;
 }
 
+/* Unwrapped Paper-Standee Vessel Switcher (NO rectangular boxes!) */
 .class-switcher-row {
   display: flex;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 20px;
 }
 
 .vessel-pick-btn {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px 5px 6px;
-  border-radius: 6px;
-  background: rgba(20, 16, 14, 0.72);
-  border: 2px solid rgba(133, 112, 90, 0.5);
-  color: #d8cbb8;
+  gap: 3px;
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #b8aa96;
   font-family: var(--font-display);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
+  text-shadow: 0 2px 6px #000;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+  opacity: 0.65;
+  transition: transform 0.14s, opacity 0.14s, color 0.14s, filter 0.14s;
 }
 
 .vessel-pick-btn:hover {
-  background: rgba(34, 26, 22, 0.88);
-  transform: translateY(-1px);
+  opacity: 0.95;
+  transform: translateY(-3px);
 }
 
 .vessel-pick-btn.active {
-  background: rgba(48, 32, 20, 0.9);
+  opacity: 1;
   color: #fff4df;
-  box-shadow: 0 0 14px rgba(232, 135, 44, 0.35);
+  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.65));
 }
 
 .vessel-pick-thumb {
-  width: 28px;
-  height: 32px;
+  width: 38px;
+  height: 44px;
   object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.85));
 }
 
 .class-embark-btn {
-  padding: 9px 22px;
+  padding: 10px 28px;
   font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: 0.06em;
+  font-size: 14.5px;
+  letter-spacing: 0.08em;
 }
 
 /* === FULL-BLEED StS PARCHMENT WORLD MAP === */
@@ -1149,19 +1185,19 @@ body,
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px;
+  gap: 7px;
   min-height: 16px;
 }
 
+/* Unwrapped StS Status Icons + Bold Shadowed Stack Numbers (NO pill boxes!) */
 .status-tag {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: rgba(16, 12, 11, 0.72);
-  border: 1px solid rgba(183, 163, 135, 0.3);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
   color: var(--text-bone);
-  text-shadow: 0 1px 3px #000;
+  text-shadow: 0 1px 4px #000, 0 0 6px #000;
 }
 
 .status-btn {
@@ -1667,11 +1703,12 @@ body,
 .inspect-card {
   width: 100%;
   max-width: 440px;
-  background: #231d19;
-  border: 2px solid var(--border-gold);
-  border-radius: 6px;
-  box-shadow: 0 6px 0 #090708, 0 14px 32px rgba(0, 0, 0, 0.8);
-  padding: 14px 16px;
+  background: linear-gradient(180deg, #2d231c 0%, #1e1713 100%);
+  border: none;
+  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.7);
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.88));
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1850,16 +1887,18 @@ body,
   font-size: 8.6px;
 }
 
-/* Weathered Parchment Map Node Popover */
+/* Hand-Cut Notched Parchment Map Node Callout (NO plain rectangle!) */
 .map-node-popover {
   position: absolute;
   z-index: 20;
-  width: 242px;
-  padding: 10px 13px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, rgba(44, 34, 24, 0.96) 0%, rgba(28, 21, 15, 0.96) 100%);
-  border: 1.5px solid #c99d56;
-  box-shadow: 0 6px 0 rgba(10, 7, 5, 0.65), 0 12px 26px rgba(0, 0, 0, 0.72);
+  width: 244px;
+  padding: 12px 15px;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(46, 35, 24, 0.96) 0%, rgba(28, 21, 15, 0.96) 100%);
+  border: none;
+  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0% calc(100% - 10px), 0% 10px);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.65);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78));
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -2020,18 +2059,19 @@ body,
   text-shadow: 0 1px 4px #000;
 }
 
-/* Naturally-Sized Floating Bonfire Sub-View (NO giant empty black rectangle!) */
+/* Naturally-Sized Floating Bonfire Sub-View (Notched Parchment/Cardstock Silhouette) */
 .bonfire-stage-panel {
   align-self: center;
   width: 100%;
   max-width: 960px;
   max-height: calc(100% - 46px);
   overflow-y: auto;
-  background: rgba(20, 15, 12, 0.82);
-  border: 1.5px solid rgba(212, 161, 69, 0.45);
-  border-radius: 6px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
-  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(28, 21, 17, 0.88) 0%, rgba(18, 13, 11, 0.88) 100%);
+  border: none;
+  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0% calc(100% - 14px), 0% 14px);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.48);
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.78));
+  padding: 16px 22px;
   margin: auto 0;
 }
 
@@ -2063,19 +2103,18 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 16px 8px 10px;
-  border-radius: 999px;
-  background: rgba(34, 25, 18, 0.88);
-  border: 1.5px solid var(--border-gold);
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
   color: inherit;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
-  transition: transform 0.12s, box-shadow 0.12s;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
+  transition: transform 0.12s, filter 0.12s;
 }
 
 .spoils-relic-medallion:hover:not(:disabled) {
-  transform: scale(1.03);
-  box-shadow: 0 0 18px rgba(242, 193, 78, 0.45);
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(242, 193, 78, 0.65));
 }
 
 .spoils-relic-medallion.claimed {
@@ -2194,18 +2233,18 @@ body,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(24, 18, 15, 0.76);
-  border: 1.5px solid rgba(183, 163, 135, 0.35);
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(212, 161, 69, 0.22);
   color: inherit;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.12s;
+  transition: transform 0.12s, filter 0.12s;
 }
 
 .shop-relic-item.can-buy:hover {
   transform: translateY(-2px);
-  border-color: var(--gold);
+  filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.55));
 }
 
 .shop-relic-item.is-sold {
@@ -2213,49 +2252,47 @@ body,
   cursor: default;
 }
 
-/* Event Shrine Folio */
+/* Event Shrine Folio (Notched Parchment Silhouette) */
 .event-folio {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 16px 22px;
+  padding: 18px 26px;
   max-width: 600px;
   width: 100%;
-  border-radius: 8px;
-  background: rgba(28, 22, 18, 0.9);
-  border: 1.5px solid rgba(212, 161, 69, 0.65);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+  background: linear-gradient(180deg, rgba(38, 29, 22, 0.94) 0%, rgba(24, 18, 14, 0.94) 100%);
+  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0% calc(100% - 14px), 0% 14px);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.6);
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.8));
 }
 
 .event-choice-ribbon {
   text-align: left;
-  padding: 9px 14px;
-  background: rgba(42, 33, 27, 0.9);
+  padding: 10px 22px;
+  background: linear-gradient(180deg, #433429 0%, #2a2019 100%);
 }
 
 .outcome-stat-tag {
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 2px 6px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 800;
-  border: 1.5px solid var(--border-parchment);
-  background: rgba(24, 18, 15, 0.85);
+  background: transparent;
+  border: none;
+  text-shadow: 0 2px 6px #000;
 }
 
 .outcome-stat-tag.tag-soul {
-  border-color: var(--soul);
-  color: #bff5f0;
+  color: #6df0e6;
 }
 
 .outcome-stat-tag.tag-hp {
-  border-color: #d65454;
-  color: #ffb8b0;
+  color: #ff9c94;
 }
 
 .outcome-stat-tag.tag-gold {
-  border-color: var(--gold);
-  color: #ffe6a3;
+  color: #ffe28a;
 }
 
 /* Dark Souls Mist Band (Death / Victory) */
@@ -2296,27 +2333,36 @@ body,
   text-shadow: 0 0 28px rgba(242, 193, 78, 0.55);
 }
 
+/* Engraved Underlined Mode Switch (NO rectangular web tabs!) */
 .tab-btn {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--border-ash);
-  background: #28211c;
-  color: var(--text-muted);
+  padding: 4px 8px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #b7a387;
   cursor: pointer;
-  font-weight: 600;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 5px #000;
+  transition: color 0.12s, border-color 0.12s;
+}
+
+.tab-btn:hover {
+  color: #f4e6ce;
 }
 
 .tab-btn.active {
-  border-color: var(--ember);
-  color: #fff;
-  background: rgba(184, 93, 29, 0.34);
+  border-bottom-color: var(--ember);
+  color: #ffe3a3;
 }
 
+/* Engraved Dark Souls Attribute Ledger (NO rectangular SaaS cards!) */
 .attr-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
+  gap: 6px 24px;
 }
 
 .attr-row {
@@ -2324,31 +2370,31 @@ body,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-ash);
+  padding: 7px 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(183, 163, 135, 0.22);
 }
 
 .relic-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px 22px;
 }
 
+/* Unwrapped Relic Row (NO rectangular box around each relic!) */
 .relic-card {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-ash);
-  background: rgba(255, 255, 255, 0.03);
+  padding: 6px 4px 10px;
+  border: none;
+  border-bottom: 1px solid rgba(183, 163, 135, 0.22);
+  background: transparent;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .relic-card.equipped {
-  border-color: var(--gold);
-  background: rgba(201, 151, 63, 0.1);
+  border-bottom-color: rgba(242, 193, 78, 0.55);
 }
 
 .cards-grid {
@@ -2375,11 +2421,12 @@ body,
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #221b17;
-  border: 2px solid var(--border-gold);
-  border-radius: 8px;
-  box-shadow: 0 8px 0 #090708, 0 18px 36px rgba(0, 0, 0, 0.85);
-  padding: 14px 16px;
+  background: linear-gradient(180deg, #2b221c 0%, #1d1612 100%);
+  border: none;
+  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0% calc(100% - 14px), 0% 14px);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.65);
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.88));
+  padding: 16px 20px;
   overflow: hidden;
 }
 

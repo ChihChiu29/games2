@@ -35,6 +35,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.9.0 (Zero Rectangular Web Buttons — Pointed StS Banners, Unwrapped Statuses & Engraved Ledgers — OTA Only)
+- **Pointed StS-Style Game Banners:** Replaced all plain HTML rectangular `.btn` buttons (`End Turn`, `Embark`, `Engage Battle`, `Proceed`, Forge actions, Event choices) with hand-cut pointed/chamfered dark-fantasy brass & iron banners (`clip-path: polygon(...)`).
+- **Borderless Engraved Navigation & Secondary Links:** Replaced rectangular `← Map`, `✕`, `Equip`/`Unequip`, and `Dismantle` buttons with clean borderless engraved `.game-link-btn` glyphs.
+- **Unwrapped Game Elements Across Every Screen:** Removed pill boxes from Combat `.status-tag` badges, removed rectangular boxes from Class Select vessel switchers, Bonfire Level-Up attributes (now an engraved ledger), Bonfire Relics, Shop Relics, and Reward Relic drops; notched all parchment popovers, Event folios, and Deck modals.
+
 ### Content v0.8.5 (Compact Title Screen Standee Framing — OTA Only)
 - Scaled and positioned Title Screen standees cleanly at compact landscape (`854×480`) so *Ashen Knight*, *Hollow Thief*, and *Ashen Warden* frame `SOULSLAY`, `Continue Journey` / `New Journey`, and the corner version whisper with zero overlap.
 

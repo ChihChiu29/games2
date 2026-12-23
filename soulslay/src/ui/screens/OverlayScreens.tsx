@@ -185,7 +185,7 @@ export function ShopScreen({
           <CoinBagIcon size={20} style={{ color: '#f2c14e', verticalAlign: '-3px', marginRight: 6 }} />
           Hollow Peddler
         </h2>
-        <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-shop">
+        <button type="button" className="game-link-btn" onClick={onLeave} data-testid="btn-leave-shop">
           ← Map
         </button>
       </div>
@@ -547,7 +547,7 @@ export function PileModal({
       <div className="modal-box" onClick={(e) => e.stopPropagation()} data-testid="pile-modal">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', color: '#f4e6ce' }}>{title}</h3>
-          <button className="btn btn-sm" onClick={onClose}>
+          <button type="button" className="game-link-btn" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -588,7 +588,7 @@ export function InspectPopover({
           <strong style={{ fontFamily: 'var(--font-display)', color: entry.accent ?? '#f2e4cc', fontSize: 15 }}>
             {entry.title}
           </strong>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
+          <button type="button" className="game-link-btn" onClick={onClose}>
             ✕
           </button>
         </div>

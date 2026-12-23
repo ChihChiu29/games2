@@ -130,7 +130,7 @@ export function BonfireScreen({
           </h2>
         </div>
 
-        <button className="btn btn-primary" onClick={onLeave} data-testid="btn-leave-bonfire">
+        <button type="button" className="game-link-btn" onClick={onLeave} data-testid="btn-leave-bonfire">
           ← Map
         </button>
       </div>
@@ -309,9 +309,11 @@ export function BonfireScreen({
                           </span>
                         )}
                       </div>
-                      <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+                      <div style={{ display: 'flex', gap: 12, marginTop: 'auto' }}>
                         <button
-                          className="btn btn-sm"
+                          type="button"
+                          className="game-link-btn"
+                          style={{ padding: '2px 0', fontSize: 12 }}
                           onClick={() => onToggleRelic(inst.defId)}
                           data-testid={`toggle-relic-${inst.defId}`}
                         >
@@ -319,7 +321,9 @@ export function BonfireScreen({
                         </button>
                         {!inst.equipped && (
                           <button
-                            className="btn btn-sm btn-crimson"
+                            type="button"
+                            className="game-link-btn danger"
+                            style={{ padding: '2px 0', fontSize: 12 }}
                             onClick={() => onDismantleRelic(inst.defId)}
                           >
                             Dismantle (+✦{45 * inst.copies})

@@ -193,12 +193,6 @@ export function App() {
         />
       )}
 
-      {screenMode === 'playing' && gameState?.toast && (
-        <div className="toast-banner" data-testid="toast-banner">
-          {gameState.toast}
-        </div>
-      )}
-
       <main className="screen-body">
         {screenMode === 'title' && (
           <TitleScreen

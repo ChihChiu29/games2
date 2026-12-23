@@ -2,6 +2,7 @@ import { formatRelicDescription, getEquippedRelics, getRelicLevel } from '../../
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import type { GlossaryEntry } from '../glossary';
+import { CardStackIcon, MenuBarsIcon, RelicArtIcon, VolumeIcon } from './GameIcons';
 
 interface TopHudProps {
   state: GameState;
@@ -53,7 +54,7 @@ export function TopHud({
         {state.bloodstain && (
           <button
             type="button"
-            className="hud-icon-btn hud-bloodstain-inline"
+            className="hud-ghost-btn hud-bloodstain-inline"
             onClick={() =>
               onInspect({
                 title: `Bloodstain (${state.bloodstain!.souls} Souls)`,
@@ -68,7 +69,7 @@ export function TopHud({
         )}
       </div>
 
-      {/* Borderless StS-style Relic Medallions */}
+      {/* Unwrapped Graphical Relic Illustrations (NO circle wrappers!) */}
       <div className="hud-relics" aria-label="Equipped Relics">
         {equipped.map((r) => {
           const def = registry.relics[r.defId];
@@ -79,31 +80,29 @@ export function TopHud({
             <button
               type="button"
               key={r.defId}
-              className={`relic-medallion ${isProc ? 'relic-proc-flash' : ''}`}
+              className={`relic-icon-btn ${isProc ? 'relic-proc-flash' : ''}`}
+              title={`${def.name} (Lv.${lvl})`}
               onClick={() =>
                 onInspect({
-                  title: `${def.icon} ${def.name} (Lv.${lvl} · ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'})`,
+                  title: `${def.name} (Lv.${lvl} · ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'})`,
                   body: formatRelicDescription(def, r.copies),
                   accent: '#f2c14e',
                 })
               }
               data-testid={`hud-relic-${r.defId}`}
             >
-              <span className="relic-medallion-icon">{def.icon}</span>
-              <span className="relic-lvl">{lvl}</span>
+              <RelicArtIcon defId={r.defId} size={26} />
+              {lvl > 1 && <span className="relic-lvl-num">{lvl}</span>}
             </button>
           );
         })}
-        <span className="hud-sub">
-          ({equipped.length}/{state.maxRelicEquip})
-        </span>
       </div>
 
       <div className="hud-group">
         {otaReadyVersion && (
           <button
             type="button"
-            className="hud-icon-btn hud-ota-btn"
+            className="hud-ghost-btn hud-ota-btn"
             onClick={onApplyOta}
             data-testid="btn-apply-ota"
           >
@@ -112,21 +111,22 @@ export function TopHud({
         )}
         <button
           type="button"
-          className="hud-icon-btn"
+          className="hud-ghost-btn"
           onClick={onToggleFastMode}
           title="Toggle Animation Speed (1x / 2x)"
           data-testid="btn-speed"
         >
-          {fastMode ? '⏩ 2×' : '▶ 1×'}
+          {fastMode ? '2×' : '1×'}
         </button>
-        <button type="button" className="hud-icon-btn" onClick={onOpenDeck} data-testid="btn-deck">
-          🃏 {state.deck.length}
+        <button type="button" className="hud-ghost-btn" onClick={onOpenDeck} data-testid="btn-deck" title="View Deck">
+          <CardStackIcon size={20} accent="#e8c88c" />
+          <span>{state.deck.length}</span>
         </button>
-        <button type="button" className="hud-icon-btn" onClick={onToggleMute} title="Toggle Audio">
-          {muted ? '🔇' : '🔊'}
+        <button type="button" className="hud-ghost-btn" onClick={onToggleMute} title="Toggle Audio">
+          <VolumeIcon size={18} muted={muted} />
         </button>
-        <button type="button" className="hud-icon-btn" onClick={onGoTitle} title="Main Menu">
-          ☰
+        <button type="button" className="hud-ghost-btn" onClick={onGoTitle} title="Main Menu">
+          <MenuBarsIcon size={18} />
         </button>
       </div>
     </header>

@@ -11,7 +11,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
-import { ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
+import { CardStackIcon, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -738,8 +738,9 @@ export function CombatScreen({
                   >
                     {dmgPreview ? (
                       <span className="intent-pair">
-                        <SwordIcon size={18} style={{ color: dmgReduced ? '#7ef0b8' : '#ff7b72' }} />
+                        <SwordIcon size={25} style={{ color: dmgReduced ? '#7ef0b8' : '#ff6b60' }} />
                         <strong
+                          className="intent-num"
                           style={{
                             color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
                           }}
@@ -753,7 +754,7 @@ export function CombatScreen({
                               textDecoration: 'line-through',
                               opacity: 0.65,
                               marginLeft: 2,
-                              fontSize: 11,
+                              fontSize: 12,
                             }}
                           >
                             {dmgPreview.base}
@@ -763,13 +764,13 @@ export function CombatScreen({
                     ) : null}
                     {intent.block ? (
                       <span className="intent-pair">
-                        <ShieldIcon size={17} style={{ color: '#7cc8ff' }} />
-                        <strong>{intent.block}</strong>
+                        <ShieldIcon size={23} style={{ color: '#7cc8ff' }} />
+                        <strong className="intent-num">{intent.block}</strong>
                       </span>
                     ) : null}
                     {intentStatusIcon ? <span>{intentStatusIcon}</span> : null}
                     {!dmgPreview && !intent.block && !intentStatusIcon ? (
-                      <SparkIcon size={17} style={{ color: '#f2c14e' }} />
+                      <SparkIcon size={23} style={{ color: '#f2c14e' }} />
                     ) : null}
                   </button>
                   {showLethal && (
@@ -867,7 +868,7 @@ export function CombatScreen({
         </div>
       )}
 
-      {/* BOTTOM HAND & CONTROLS (StS Circular Pile Medallions, no boxy pills!) */}
+      {/* BOTTOM HAND & CONTROLS (Graphical Deck Stacks — NO CSS circle wrappers!) */}
       <div className="combat-bottom">
         <div className="corner-stack">
           <div
@@ -880,13 +881,13 @@ export function CombatScreen({
           </div>
           <button
             type="button"
-            className="pile-medallion"
+            className="pile-deck-btn"
             title="Inspect Draw Pile"
             onClick={() => onOpenPile('Draw Pile', combat.drawPile)}
             data-testid="btn-draw-pile"
           >
-            <span className="pile-medallion-icon">🂠</span>
-            <span className="pile-medallion-count">{combat.drawPile.length}</span>
+            <CardStackIcon size={36} accent="#e8a45c" />
+            <span className="pile-deck-count">{combat.drawPile.length}</span>
           </button>
         </div>
 
@@ -963,27 +964,27 @@ export function CombatScreen({
           >
             {enemyTurnBusy ? 'Enemy Turn...' : 'End Turn'}
           </button>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button
               type="button"
-              className="pile-medallion"
+              className="pile-deck-btn"
               title="Inspect Discard Pile"
               onClick={() => onOpenPile('Discard Pile', combat.discardPile)}
               data-testid="btn-discard-pile"
             >
-              <span className="pile-medallion-icon">↺</span>
-              <span className="pile-medallion-count">{combat.discardPile.length}</span>
+              <CardStackIcon size={36} accent="#7cc8ff" />
+              <span className="pile-deck-count">{combat.discardPile.length}</span>
             </button>
             {combat.exhaustPile.length > 0 && (
               <button
                 type="button"
-                className="pile-medallion pile-exhaust"
+                className="pile-deck-btn"
                 title="Inspect Exhaust Pile"
                 onClick={() => onOpenPile('Exhaust Pile', combat.exhaustPile)}
                 data-testid="btn-exhaust-pile"
               >
-                <span className="pile-medallion-icon">💨</span>
-                <span className="pile-medallion-count">{combat.exhaustPile.length}</span>
+                <CardStackIcon size={30} accent="#9c8978" />
+                <span className="pile-deck-count">{combat.exhaustPile.length}</span>
               </button>
             )}
           </div>

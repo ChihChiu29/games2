@@ -4,6 +4,7 @@ import { formatRelicDescription } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import { BONFIRE_BG, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
+import { RelicArtIcon } from '../components/GameIcons';
 
 interface ClassSelectScreenProps {
   registry: ContentRegistry;
@@ -63,8 +64,8 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
             <span className="hud-hp-text">♥ {hp}</span>
             <span className="hud-souls-text">✦ {active.startingSouls}</span>
             {relic && (
-              <span style={{ color: '#f2c14e' }}>
-                {relic.icon} {relic.name}
+              <span style={{ color: '#f2c14e', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <RelicArtIcon defId={relic.id} size={22} /> {relic.name}
               </span>
             )}
           </div>

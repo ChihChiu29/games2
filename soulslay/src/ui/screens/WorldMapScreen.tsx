@@ -156,7 +156,7 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
       onClick={() => setInspectedId(null)}
     >
       <svg
-        viewBox="-48 0 1156 495"
+        viewBox="-48 -28 1156 525"
         className="map-svg"
         preserveAspectRatio="xMidYMid meet"
         aria-label="World Map Parchment"
@@ -166,7 +166,22 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
             <stop offset="0%" stopColor="rgba(232, 118, 28, 0.52)" />
             <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
           </radialGradient>
+          <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
         </defs>
+
+        {/* Subtle aged parchment fiber grain overlay */}
+        <rect
+          x="-48"
+          y="-28"
+          width="1156"
+          height="525"
+          filter="url(#paperGrain)"
+          opacity="0.09"
+          pointerEvents="none"
+        />
 
         {/* Subtle hand-drawn parchment topography doodles */}
         <g opacity="0.16" stroke="#3b2919" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -426,8 +441,15 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
                 {inspectedEnemies.map((e) => e.name).join(' + ')}
               </div>
               {inspectedDropNames.length > 0 && (
-                <div style={{ color: '#d8cbb8', marginTop: 2 }}>
-                  Drops: {inspectedDropNames.join(', ')}
+                <div className="map-drop-chips">
+                  {inspectedDropNames.slice(0, 3).map((name) => (
+                    <span key={name} className="map-drop-chip">
+                      {name}
+                    </span>
+                  ))}
+                  {inspectedDropNames.length > 3 && (
+                    <span className="map-drop-more">+{inspectedDropNames.length - 3} more</span>
+                  )}
                 </div>
               )}
             </div>

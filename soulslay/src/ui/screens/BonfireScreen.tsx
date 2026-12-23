@@ -26,7 +26,7 @@ import type { ContentRegistry } from '../../engine/registry';
 import type { AttributeKey, CardInstance, GameState } from '../../engine/types';
 import { BONFIRE_BG } from '../artMap';
 import { CardView } from '../components/CardView';
-import { AnvilIcon, CompassIcon, FlameIcon, RingIcon, SparkIcon } from '../components/GameIcons';
+import { AnvilIcon, CompassIcon, FlameIcon, RelicArtIcon, RingIcon, SparkIcon } from '../components/GameIcons';
 
 interface BonfireScreenProps {
   state: GameState;
@@ -135,84 +135,74 @@ export function BonfireScreen({
         </button>
       </div>
 
-      {/* HUB VIEW: StS-Style Rest Site Medallions floating cleanly over the Bonfire diorama */}
+      {/* HUB VIEW: Unwrapped Graphical Rest Site Emblems floating directly over the Bonfire! */}
       {mode === 'hub' ? (
         <div className="bonfire-hub-stage">
-          <div className="bonfire-medallion-row">
+          <div className="bonfire-emblem-row">
             <button
               type="button"
-              className="bonfire-medallion medallion-ember"
+              className="bonfire-emblem-btn emblem-ember"
               onClick={handleRestClick}
               data-testid="btn-rest"
             >
-              <span className="bonfire-medallion-orb">
-                <FlameIcon size={28} style={{ color: '#ff9d3b' }} />
-              </span>
-              <strong className="bonfire-medallion-label">Rest</strong>
-              <span className="bonfire-medallion-sub">
+              <FlameIcon size={44} className="bonfire-emblem-svg" style={{ color: '#ff9d3b' }} />
+              <strong className="bonfire-emblem-label">Rest</strong>
+              <span className="bonfire-emblem-sub">
                 ♥ {state.hp} → {state.maxHp}
               </span>
             </button>
 
             <button
               type="button"
-              className="bonfire-medallion"
+              className="bonfire-emblem-btn"
               onClick={() => setMode('level')}
               data-testid="tab-level"
             >
-              <span className="bonfire-medallion-orb">
-                <SparkIcon size={26} style={{ color: '#4ecdc4' }} />
-              </span>
-              <strong className="bonfire-medallion-label">Level Up</strong>
-              <span className="bonfire-medallion-sub">✦ {state.souls}</span>
+              <SparkIcon size={42} className="bonfire-emblem-svg" style={{ color: '#4ecdc4' }} />
+              <strong className="bonfire-emblem-label">Level Up</strong>
+              <span className="bonfire-emblem-sub">✦ {state.souls}</span>
             </button>
 
             <button
               type="button"
-              className="bonfire-medallion"
+              className="bonfire-emblem-btn"
               onClick={() => setMode('relics')}
               data-testid="tab-relics"
             >
-              <span className="bonfire-medallion-orb">
-                <RingIcon size={26} style={{ color: '#f2c14e' }} />
-              </span>
-              <strong className="bonfire-medallion-label">Relics</strong>
-              <span className="bonfire-medallion-sub">
+              <RingIcon size={42} className="bonfire-emblem-svg" style={{ color: '#f2c14e' }} />
+              <strong className="bonfire-emblem-label">Relics</strong>
+              <span className="bonfire-emblem-sub">
                 {equippedCount}/{state.maxRelicEquip}
               </span>
             </button>
 
             <button
               type="button"
-              className="bonfire-medallion"
+              className="bonfire-emblem-btn"
               onClick={() => setMode('forge')}
               data-testid="tab-forge"
             >
-              <span className="bonfire-medallion-orb">
-                <AnvilIcon size={26} style={{ color: '#e6c896' }} />
-              </span>
-              <strong className="bonfire-medallion-label">Forge</strong>
-              <span className="bonfire-medallion-sub">Reinforce · Purify</span>
+              <AnvilIcon size={42} className="bonfire-emblem-svg" style={{ color: '#e6c896' }} />
+              <strong className="bonfire-emblem-label">Forge</strong>
+              <span className="bonfire-emblem-sub">Reinforce · Purify</span>
             </button>
 
             {otherLitBonfires.length > 0 && (
               <button
                 type="button"
-                className="bonfire-medallion"
+                className="bonfire-emblem-btn"
                 onClick={() => setMode('warp')}
                 data-testid="tab-warp"
               >
-                <span className="bonfire-medallion-orb">
-                  <CompassIcon size={26} style={{ color: '#e8a45c' }} />
-                </span>
-                <strong className="bonfire-medallion-label">Warp</strong>
-                <span className="bonfire-medallion-sub">{otherLitBonfires.length} Lit</span>
+                <CompassIcon size={42} className="bonfire-emblem-svg" style={{ color: '#e8a45c' }} />
+                <strong className="bonfire-emblem-label">Warp</strong>
+                <span className="bonfire-emblem-sub">{otherLitBonfires.length} Lit</span>
               </button>
             )}
           </div>
         </div>
       ) : (
-        <div className="bonfire-drawer">
+        <div className="bonfire-stage-panel">
           {mode === 'warp' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--gold)' }}>
@@ -297,9 +287,10 @@ export function BonfireScreen({
                       className={`relic-card ${inst.equipped ? 'equipped' : ''}`}
                       data-testid={`relic-${inst.defId}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <strong>
-                          {def.icon} {def.name}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <RelicArtIcon defId={inst.defId} size={24} />
+                          {def.name}
                         </strong>
                         <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
                           Lv.{lvl} {nextCopies ? `(${inst.copies}/${nextCopies})` : '(MAX)'}

@@ -4,7 +4,7 @@ import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, GameState } from '../../engine/types';
 import { BONFIRE_BG, getBiomeBg } from '../artMap';
 import { CardView } from '../components/CardView';
-import { CoinBagIcon, CrownIcon, ShrineIcon } from '../components/GameIcons';
+import { CoinBagIcon, CrownIcon, RelicArtIcon, ShrineIcon } from '../components/GameIcons';
 import type { GlossaryEntry } from '../glossary';
 
 function getBiomeBackdrop(state: GameState): string {
@@ -75,7 +75,7 @@ export function RewardScreen({
           onClick={onClaimRelic}
           data-testid="btn-claim-relic"
         >
-          <span className="spoils-relic-orb">{relicDef.icon}</span>
+          <RelicArtIcon defId={relicDef.id} size={34} />
           <div style={{ textAlign: 'left' }}>
             <div style={{ fontWeight: 700, color: 'var(--gold)', fontSize: 13 }}>
               {relicDef.name} {r.relicClaimed ? '✓' : ''}
@@ -235,7 +235,7 @@ export function ShopScreen({
                   disabled={!affordable}
                   onClick={() => affordable && onBuy(item.id)}
                 >
-                  <span className="spoils-relic-orb">{def.icon}</span>
+                  <RelicArtIcon defId={def.id} size={32} />
                   <div style={{ textAlign: 'left', flex: 1 }}>
                     <div style={{ fontWeight: 700, color: '#f4e6ce', fontSize: 12.5 }}>
                       {def.name}{' '}
@@ -391,8 +391,8 @@ export function EventScreen({
                     data-testid="event-gained-relic"
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                      <strong>
-                        {gainedRelicDef.icon} {gainedRelicDef.name}
+                      <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <RelicArtIcon defId={gainedRelicDef.id} size={24} /> {gainedRelicDef.name}
                       </strong>
                       <span style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
                         Lv.{getRelicLevel(gainedRelicInst?.copies ?? 1)}

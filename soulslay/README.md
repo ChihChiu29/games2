@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.8.3 (Seamless Overlaid Top HUD & Compact Viewport Polish — OTA Only)
+- Made `.top-hud` `position: fixed` over the full-bleed stage so the World Map parchment, Bonfire cathedral, and Combat diorama extend seamlessly to `y = 0` with zero horizontal seam.
+- Tuned compact landscape (`854×480`) card height/padding so even a 6-card fanned hand stays cleanly clear of the bottom viewport edge, and restored crisp descriptions on Class Select starter preview cards.
+
+### Content v0.8.2 (Unwrapped Graphical Relics/Piles/Emblems, Zero Toasts & Brass Plaques — OTA Only)
+- **Bespoke Unwrapped Relic Illustrations (`RelicArtIcon`):** Crafted unique multi-color Dark Paper Cardboard SVG icons for all 10 Relics and removed CSS circle borders around Relics in Top HUD, Reward, Shop, Bonfire, and Class Select.
+- **Unwrapped Graphical Deck Stacks & Bonfire Emblems:** Replaced CSS-circle Draw/Discard/Exhaust buttons with layered fanned `<CardStackIcon />` graphics and replaced CSS-circle Bonfire Rest Site orbs with large (`44px`) unwrapped glowing emblems floating over the flames.
+- **Removed Remaining Web-App Chrome:** Eliminated `.toast-banner` snackbar pills, replaced the giant full-screen empty black `.bonfire-drawer` with naturally sized floating panels, faded `TopHud` seamlessly into the scene with custom SVG controls, scaled up Combat Enemy Intent icons (`25px`), added SVG paper-grain texture + drop chips to the World Map, upgraded buttons to beveled dark-fantasy brass plaques, and lifted the Combat hand cleanly off the bottom edge.
+
 ### Content v0.8.1 (HP Bar Flex Width & Toast Polish — OTA Only)
 - Fixed `.hp-bar-track` flex width (`flex: 1; width: 100%`) inside `.hp-bar-wrap` so Hero/Enemy HP bars, `HP/MaxHP` labels, steel-blue `.hp-bar-armored` rims, and pulsing `.hp-bar-danger-slice` previews render at full width across all viewports.
 - Anchored `.toast-banner` cleanly at bottom-center (`bottom: 10px`) so it never overlaps Bonfire sub-view headers at `854×480`.

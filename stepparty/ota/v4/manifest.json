@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.32",
+  "bundleVersion": "1.33",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "82038dc347644dc9b5219164e1216222d41e468f6d9b8c5a4c60f20e58b4d59e",
-  "changelogEn": "v1.32: Smart Group Chat notifications (photo notifies everyone, text shows unread badge), renamed Chat tab, Home Widget unread counter, and full EN/ZH/KO coverage!",
-  "changelogZh": "v1.32：智慧群聊通知（發圖通知全房、純文字顯示未讀徽章）、分頁改名為「群聊」、桌面小工具顯示未讀訊息、完整三語支援！"
+  "sha256": "0e231107e5ad96a627f48ee66c7f56a389f0a9d86141fd27089d6ef8c795181b",
+  "changelogEn": "v1.33: Added bite-size rotating gameplay tips in the top banner (EN/ZH/KO, auto-hides, never blocks updates)!",
+  "changelogZh": "v1.33：頂部橫幅新增簡短實用遊戲小秘訣（三語支援、自動隱藏、絕不蓋住更新通知）！"
 }

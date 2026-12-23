@@ -23,7 +23,8 @@ import com.stepparty.app.ui.theme.AppLanguage
  * Firestore listener) and Layer B (WorkManager fallback) never double-notify the user.
  */
 object PawPartyNotificationHelper {
-    const val CHANNEL_SOCIAL = "pawparty_social"
+    const val CHANNEL_SOCIAL = "pawparty_social_v2"
+    private const val LEGACY_CHANNEL_SOCIAL = "pawparty_social"
     const val CHANNEL_PETS = "pawparty_pets"
     const val CHANNEL_UPDATES = "pawparty_updates"
     const val CHANNEL_UNREAD = "pawparty_unread"
@@ -37,13 +38,16 @@ object PawPartyNotificationHelper {
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_SOCIAL) }
         val channels = listOf(
             NotificationChannel(
                 CHANNEL_SOCIAL,
-                "Social & Postcards",
-                NotificationManager.IMPORTANCE_DEFAULT,
+                "Social, Mentions & Postcards",
+                NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Incoming postcards, friend cheers, and gifted snacks"
+                description = "Incoming @mentions, postcards, friend cheers, and gifted snacks"
+                enableVibration(true)
+                setShowBadge(true)
             },
             NotificationChannel(
                 CHANNEL_PETS,
@@ -73,7 +77,7 @@ object PawPartyNotificationHelper {
         channels.forEach { nm.createNotificationChannel(it) }
     }
 
-    private fun canPost(context: Context): Boolean {
+    fun canPost(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -82,6 +86,19 @@ object PawPartyNotificationHelper {
             if (!granted) return false
         }
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    /** Sends an immediate test heads-up notification so users can verify OS notification delivery. */
+    fun sendTestNotification(context: Context, language: AppLanguage): Boolean {
+        if (!canPost(context)) return false
+        ensureChannels(context)
+        val (title, body) = when (language) {
+            AppLanguage.ZH -> "🐾 爪步派對通知正常運作中！" to "當朋友 @標記你 或寄明信片時，你就會立刻收到像這樣的提醒 💖"
+            AppLanguage.KO -> "🐾 포파티 알림이 정상 작동해요!" to "친구가 @멘션하거나 엽서를 보내면 바로 이렇게 알려드려요 💖"
+            AppLanguage.EN -> "🐾 PawParty notifications are working!" to "You'll get alerts just like this when friends @mention you or send postcards 💖"
+        }
+        showNotification(context, CHANNEL_SOCIAL, 9999, title, body, "social")
+        return true
     }
 
     @Synchronized
@@ -151,7 +168,7 @@ object PawPartyNotificationHelper {
         val pendingIntent = PendingIntent.getActivity(context, NOTIF_ID_UNREAD_BADGE, intent, piFlags)
 
         val notif = NotificationCompat.Builder(context, CHANNEL_UNREAD)
-            .setSmallIcon(R.drawable.ic_char_shiba_1)
+            .setSmallIcon(R.drawable.ic_notif_paw)
             .setContentTitle(title)
             .setContentText(body)
             .setNumber(unreadCount)
@@ -275,13 +292,14 @@ object PawPartyNotificationHelper {
         val pendingIntent = PendingIntent.getActivity(context, notificationId, intent, piFlags)
 
         val notif = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_char_shiba_1)
+            .setSmallIcon(R.drawable.ic_notif_paw)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
 
         runCatching {

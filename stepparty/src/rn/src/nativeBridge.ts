@@ -174,6 +174,11 @@ export const PawPartyBridge = {
   deleteBulletinComment: (postId: string, commentId: string) => Native?.deleteBulletinComment?.(postId, commentId),
   dismissWeeklyRecap: () => Native?.dismissWeeklyRecap?.(),
   markChatRead: () => Native?.markChatRead?.(),
+  openNotificationSettings: () => Native?.openNotificationSettings?.(),
+  sendTestNotification: async (): Promise<boolean> => {
+    if (!Native?.sendTestNotification) return false;
+    return !!(await Native.sendTestNotification());
+  },
   deleteBulletinPost: (postId: string) => Native?.deleteBulletinPost(postId),
   loadRoomHistory: () => Native?.loadRoomHistory(),
   loadDailyHistory: (days: number) => Native?.loadDailyHistory(days),

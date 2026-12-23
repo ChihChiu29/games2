@@ -185,6 +185,7 @@ export interface PawPartyState {
   firebaseConfigured: boolean;
   language: 'en' | 'zh' | 'ko';
   bgmEnabled: boolean;
+  notificationsEnabled?: boolean;
   stepSourceStatus: string;
   isLoading: boolean;
   isSyncing: boolean;

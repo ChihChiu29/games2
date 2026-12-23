@@ -342,6 +342,24 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun openNotificationSettings() {
+        PawPartyBridgeHolder.onOpenNotificationSettings?.invoke()
+    }
+
+    @ReactMethod
+    fun sendTestNotification(promise: Promise) {
+        scope.launch {
+            val vm = PawPartyBridgeHolder.getViewModel()
+            val lang = vm?.uiState?.value?.language ?: com.stepparty.app.ui.theme.AppLanguage.EN
+            val ok = com.stepparty.app.notifications.PawPartyNotificationHelper.sendTestNotification(
+                reactApplicationContext,
+                lang,
+            )
+            promise.resolve(ok)
+        }
+    }
+
+    @ReactMethod
     fun deleteBulletinPost(postId: String) {
         scope.launch {
             val vm = PawPartyBridgeHolder.getViewModel() ?: return@launch

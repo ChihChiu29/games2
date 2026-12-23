@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.36",
+  "bundleVersion": "1.38",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "1899c0db519bd577bbe1180e922efc3aa5d9d35a8b2000bb29c25d15bf611f18",
-  "changelogEn": "v1.36: Bundled with App Shell v4.26 (ultra-compact 4x1 animated Home Screen Widget with inline unread pill)!",
-  "changelogZh": "v1.36：搭配主程式 v4.26（精巧單列 4×1 動畫桌面小工具與行內未讀徽章）！"
+  "sha256": "60338e94ef7bb0b7ae00bb27a108b176c225e1c59202a7aff378798aad2b6829",
+  "changelogEn": "v1.38: Fixed Android heads-up notifications (IMPORTANCE_HIGH pawparty_social_v2 channel + symmetric vector paw icon) & added Notifications status + Test button in Settings!",
+  "changelogZh": "v1.38：修復 Android 橫幅系統通知（升級高優先度頻道與對稱向量小圖示），並在設定頁新增通知狀態與一鍵測試按鈕！"
 }

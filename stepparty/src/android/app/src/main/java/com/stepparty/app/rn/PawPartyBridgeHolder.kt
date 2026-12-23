@@ -38,6 +38,9 @@ object PawPartyBridgeHolder {
     var onPickPostcardPhoto: ((Int, Int, Boolean, (String?) -> Unit) -> Unit)? = null
 
     @Volatile
+    var onOpenNotificationSettings: (() -> Unit)? = null
+
+    @Volatile
     var onStateChangedListener: ((String) -> Unit)? = null
 
     fun attachViewModel(vm: StepPartyViewModel) {
@@ -59,6 +62,7 @@ object PawPartyBridgeHolder {
         root.put("firebaseConfigured", state.firebaseConfigured)
         root.put("language", state.language.code)
         root.put("bgmEnabled", state.bgmEnabled)
+        root.put("notificationsEnabled", com.stepparty.app.notifications.PawPartyNotificationHelper.canPost(context))
         root.put("stepSourceStatus", state.stepSourceStatus.name)
         root.put("isLoading", state.isLoading)
         root.put("isSyncing", state.isSyncing)

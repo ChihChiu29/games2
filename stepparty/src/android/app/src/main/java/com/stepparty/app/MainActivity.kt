@@ -95,14 +95,54 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private val activityPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { _ ->
+        activityPermInFlight = false
         vm.startSensorIfNeeded()
+        requestNotificationPermissionIfNeeded()
     }
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { _ -> }
+    ) { _ ->
+        // Re-emit state so SettingsTab updates notificationsEnabled immediately
+        lifecycleScope.launch(Dispatchers.Default) {
+            PawPartyBridgeHolder.notifyStateChanged(applicationContext, vm.uiState.value)
+        }
+    }
 
+    private var activityPermInFlight = false
     private var notifPermRequested = false
+    private var myOpenNotifSettingsCallback: (() -> Unit)? = null
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (notifPermRequested || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val alreadyGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        notifPermRequested = true
+        if (!alreadyGranted) {
+            runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
+
+    private fun openAppNotificationSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) && !notifPermRequested) {
+                notifPermRequested = true
+                runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                return
+            }
+        }
+        val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        runCatching { startActivity(intent) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,12 +188,17 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                 }
             }
         }
+        val openNotifCb: () -> Unit = {
+            runOnUiThread { openAppNotificationSettings() }
+        }
         myHealthConnectCallback = hcCb
         myRestartCallback = restartCb
         myPickPhotoCallback = pickPhotoCb
+        myOpenNotifSettingsCallback = openNotifCb
         PawPartyBridgeHolder.onRequestHealthConnect = hcCb
         PawPartyBridgeHolder.onRestartActivity = restartCb
         PawPartyBridgeHolder.onPickPostcardPhoto = pickPhotoCb
+        PawPartyBridgeHolder.onOpenNotificationSettings = openNotifCb
 
         val reactApp = application as ReactApplication
         val manager = reactApp.reactNativeHost.reactInstanceManager
@@ -201,17 +246,11 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                             !vm.stepManager.isHealthConnectAvailable()
                         ) {
                             activityPermRequested = true
+                            activityPermInFlight = true
                             activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         }
-                        if (!notifPermRequested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val alreadyGranted = ContextCompat.checkSelfPermission(
-                                this@MainActivity,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) == PackageManager.PERMISSION_GRANTED
-                            notifPermRequested = true
-                            if (!alreadyGranted) {
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
+                        if (!activityPermInFlight) {
+                            requestNotificationPermissionIfNeeded()
                         }
                         vm.startSensorIfNeeded()
                     }
@@ -266,6 +305,10 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         super.onResume()
         reactInstanceManager?.onHostResume(this, this)
         vm.onAppResumed()
+        // Refresh notificationsEnabled state in case user just enabled notifications in Android Settings
+        lifecycleScope.launch(Dispatchers.Default) {
+            PawPartyBridgeHolder.notifyStateChanged(applicationContext, vm.uiState.value)
+        }
     }
 
     override fun onPause() {
@@ -284,6 +327,9 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         }
         if (PawPartyBridgeHolder.onPickPostcardPhoto === myPickPhotoCallback) {
             PawPartyBridgeHolder.onPickPostcardPhoto = null
+        }
+        if (PawPartyBridgeHolder.onOpenNotificationSettings === myOpenNotifSettingsCallback) {
+            PawPartyBridgeHolder.onOpenNotificationSettings = null
         }
         pendingPhotoCallback?.invoke(null)
         pendingPhotoCallback = null

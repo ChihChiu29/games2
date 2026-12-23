@@ -160,6 +160,76 @@ export function SettingsTab({
         </Text>
       </View>
 
+      {/* Notifications Status & Quick Test */}
+      <View style={[styles.card, { marginBottom: 10 }]}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.sectionTitle}>
+            🔔 {t3(lang, 'Notifications', '系統通知', '알림 설정')}
+          </Text>
+          <View
+            style={[
+              styles.chip,
+              state.notificationsEnabled === false
+                ? { backgroundColor: '#FDECEC' }
+                : styles.chipDone,
+            ]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                state.notificationsEnabled === false
+                  ? { color: '#C0392B' }
+                  : styles.chipTextDone,
+              ]}
+            >
+              {state.notificationsEnabled === false
+                ? t3(lang, '⚠️ Disabled', '⚠️ 未開啟', '⚠️ 꺼짐')
+                : t3(lang, '✓ Enabled', '✓ 已開啟', '✓ 켜짐')}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.mutedText}>
+          {t3(
+            lang,
+            'Receive alerts when friends @mention you, share postcards, or cheer for your pet.',
+            '當朋友 @標記你、分享明信片或幫你加油時，立刻發送系統通知。',
+            '친구가 @멘션하거나 엽서를 공유하거나 응원할 때 바로 알림을 받아요.',
+          )}
+        </Text>
+        <View style={[styles.rowBetween, { marginTop: 8, gap: 8 }]}>
+          <TouchableOpacity
+            style={[styles.outlineBtn, { flex: 1 }]}
+            onPress={() => PawPartyBridge.openNotificationSettings()}
+          >
+            <Text style={styles.outlineBtnText}>
+              ⚙️ {t3(lang, 'Notification Settings', '開啟通知設定', '알림 설정 열기')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.smallPrimaryBtn, { paddingHorizontal: 14, paddingVertical: 10 }]}
+            onPress={async () => {
+              const ok = await PawPartyBridge.sendTestNotification();
+              if (ok) {
+                notify.toast(
+                  t3(lang, '🔔 Test notification sent!', '🔔 已發送測試通知！', '🔔 테스트 알림을 보냈어요!'),
+                  'success',
+                );
+              } else {
+                notify.toast(
+                  t3(lang, '⚠️ Notifications disabled — tap Settings to allow', '⚠️ 通知未開啟 — 請點擊設定允許通知', '⚠️ 알림이 꺼져 있어요 — 설정에서 허용해 주세요'),
+                  'warning',
+                );
+                PawPartyBridge.openNotificationSettings();
+              }
+            }}
+          >
+            <Text style={styles.primaryBtnText}>
+              🔔 {t3(lang, 'Test', '測試', '테스트')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Unified Versions & Updates Card (Secondary maintenance controls) */}
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>🔄 {isZh ? '版本與更新' : 'Versions & Updates'}</Text>

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.27",
+  "bundleVersion": "1.28",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "476e1efb82238e462df1a238387b7e208b516236811f8c52eaf73d7d87dac601",
-  "changelogEn": "v1.27: Group Chat (500 msgs + 1-tap send + @mention notifications), 3-lang pet/snack names, Lead Pet x1.5 boost, fixed pet animation burst, silent bounce when max hearts/poke-capped/cheered!",
-  "changelogZh": "v1.27：房間群聊（500則+一鍵發送+@標記通知）、全寵物/點心三語名稱、主寵物×1.5倍加成、修復寵物暴衝動畫、滿心/達上限/已加油改為安靜彈跳！"
+  "sha256": "1da8fd433f26cd80f3e82b873f2a785807654dbb043d55a9ae8a6b4650ddc480",
+  "changelogEn": "v1.28: Group Chat auto-scrolls reliably to the newest message at the bottom, and fixed the 5-leg sprite bug on 6 tabby cats!",
+  "changelogZh": "v1.28：群聊自動捲動至最新訊息底部，並修復 6 隻胖虎斑貓多出一隻腳的圖片錯誤！"
 }

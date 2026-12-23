@@ -40,6 +40,9 @@ export function SocialTab({
   const [showMentionBar, setShowMentionBar] = useState(false);
   const [showAttachTray, setShowAttachTray] = useState(false);
   const chatScrollRef = useRef<ScrollView | null>(null);
+  const isNearBottomRef = useRef(true);
+  const hasInitialScrollRef = useRef(false);
+  const prevMsgCountRef = useRef(0);
 
   const roomMembers = useMemo(
     () => (state.roomCurrent?.players ?? []).filter(p => p.userId !== state.profile.userId),
@@ -62,12 +65,24 @@ export function SocialTab({
     [attachedPostcardId, combinedPostcards, state.receivedPostcards],
   );
 
-  // Scroll to bottom when new chat messages arrive
+  // Reset initial-scroll lock whenever switching back into Group Chat subtab
   useEffect(() => {
-    if (socialSub === 0 && chatMessages.length > 0) {
+    if (socialSub === 0) {
+      hasInitialScrollRef.current = false;
+      isNearBottomRef.current = true;
+    }
+  }, [socialSub]);
+
+  // Auto-scroll to bottom when new chat messages arrive (or on initial open)
+  useEffect(() => {
+    if (socialSub !== 0 || chatMessages.length === 0) return;
+    const isNewMessage = chatMessages.length > prevMsgCountRef.current;
+    prevMsgCountRef.current = chatMessages.length;
+    if (!hasInitialScrollRef.current || isNewMessage || isNearBottomRef.current) {
+      const animated = hasInitialScrollRef.current && isNewMessage;
       const t = setTimeout(() => {
-        chatScrollRef.current?.scrollToEnd({ animated: false });
-      }, 60);
+        chatScrollRef.current?.scrollToEnd({ animated });
+      }, 40);
       return () => clearTimeout(t);
     }
   }, [socialSub, chatMessages.length]);
@@ -145,6 +160,26 @@ export function SocialTab({
             ref={chatScrollRef}
             style={{ flex: 1 }}
             contentContainerStyle={[styles.pad, { paddingBottom: 14 }]}
+            scrollEventThrottle={64}
+            onScroll={e => {
+              const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+              const distanceFromBottom =
+                contentSize.height - (contentOffset.y + layoutMeasurement.height);
+              isNearBottomRef.current = distanceFromBottom < 90;
+              if (distanceFromBottom >= 90) {
+                hasInitialScrollRef.current = true;
+              }
+            }}
+            onLayout={() => {
+              if (!hasInitialScrollRef.current && chatMessages.length > 0) {
+                chatScrollRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            onContentSizeChange={() => {
+              if (!hasInitialScrollRef.current || isNearBottomRef.current) {
+                chatScrollRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
           >
             <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 8 }]}>
               💬 {t3(

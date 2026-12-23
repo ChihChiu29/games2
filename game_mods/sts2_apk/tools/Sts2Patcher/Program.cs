@@ -480,13 +480,30 @@ static class P
         }
         if (bltInsn?.Operand is not Instruction enterActTarget)
             throw new Exception("PATCH ASSERTION FAILED: RunManager.<EnterNextAct>: could not locate `CurrentActIndex < Acts.Count - 1` blt");
+        Instruction callEnterAct = null;
+        for (Instruction cur = enterActTarget; cur != null; cur = cur.Next)
+        {
+            if ((cur.OpCode == OpCodes.Call || cur.OpCode == OpCodes.Callvirt) &&
+                cur.Operand is MethodReference mr && mr.Name == "EnterAct")
+            {
+                callEnterAct = cur;
+                break;
+            }
+        }
+        if (callEnterAct == null)
+            throw new Exception("PATCH ASSERTION FAILED: RunManager.<EnterNextAct>: could not locate `EnterAct` call");
         {
             var il = enaMn.Body.GetILProcessor();
-            // Right after `blt enterActTarget` (when CurrentActIndex >= Acts.Count - 1), try advancing Ascension Climb
+            // Right after `blt enterActTarget` (when CurrentActIndex >= Acts.Count - 1), try advancing Ascension Climb.
+            // Keep CurrentActIndex in-bounds (2) during FadeOut/ClearScreens/ExitCurrentRooms and call EnterAct(0, true) directly.
             var afterBlt = bltInsn.Next;
             il.InsertBefore(afterBlt, il.Create(OpCodes.Ldloc_1)); // RunManager <>4__this
             il.InsertBefore(afterBlt, il.Create(OpCodes.Call, Imp("TryAdvanceAscensionClimb")));
-            il.InsertBefore(afterBlt, il.Create(OpCodes.Brtrue, enterActTarget));
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Brfalse, afterBlt));
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Ldloc_1)); // RunManager <>4__this
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Ldc_I4_0)); // currentActIndex = 0
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Ldc_I4_1)); // doTransition = true
+            il.InsertBefore(afterBlt, il.Create(OpCodes.Br, callEnterAct));
         }
         End(enaMn);
         Console.WriteLine("  [7e] RunManager.EnterNextAct: Act 3 -> Act 1 Ascension Climb loop (A0 -> A10)");

@@ -532,7 +532,16 @@ namespace AscensionClimbQoL
                     .Select(a => a.ToMutable())
                     .ToList();
                 SetField(state, "<Acts>k__BackingField", (IReadOnlyList<ActModel>)newActs);
-                SetField(state, "_currentActIndex", -1);
+                // Clear per-ascension map point history so CurrentMapPointHistoryEntry & GetHistoryEntryFor
+                // track the new A+1 acts instead of returning the stale previous Act 3 Boss entry.
+                var mapHistory = GetField<System.Collections.IList>(state, "_mapPointHistory");
+                mapHistory?.Clear();
+                // Reset ActChangeSynchronizer._lastTransitioningActIndex so beating A+1 Act 1 Boss
+                // (actIndex == 0) is not rejected by `actIndex <= _lastTransitioningActIndex` (2).
+                if (rm.ActChangeSynchronizer != null)
+                {
+                    SetField(rm.ActChangeSynchronizer, "_lastTransitioningActIndex", -1);
+                }
                 var genRooms = rm.GetType().GetMethod("GenerateRooms", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
                 if (genRooms != null)
                 {

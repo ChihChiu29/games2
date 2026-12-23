@@ -1,6 +1,6 @@
 # Slay the Spire 2 (Android APK v0.111.0 + Shell v0.1.15) Mod
 
-Version is tracked in `VERSION` (currently `1.6`).
+Version is tracked in `VERSION` (currently `1.8`).
 
 ## Changelog
 - **1.1:** 3x Gold (`Hook.ModifyGoldGained` relocated to `0x94FAC0`).
@@ -11,6 +11,10 @@ Version is tracked in `VERSION` (currently `1.6`).
   - Repositioned all 4 `NSingleplayerSubmenu` buttons horizontally (`[-720,-390]`, `[-350,-20]`, `[+20,+350]`, `[+390,+720]`) so `AscensionClimbButton` never overlaps `CustomRunButton`.
   - Passed `DuplicateFlags` without `Signals` (`14`) when duplicating `_customButton` so tapping `AscensionClimbButton` never triggers `OpenCustomScreen`.
   - Delegated loop Act room generation to `RunManager.GenerateRooms()` so **Ascension 10 (`DoubleBoss`)** assigns the second Act 3 boss and Acts 2/3 receive `SharedAncients`.
+- **1.8:** Independent audit fix: stopped setting `RunState._currentActIndex = -1` during `TryAdvanceAscensionClimb` and patched `RunManager.<EnterNextAct>` to jump directly to `EnterAct(0, true)` instead, preventing `ArgumentOutOfRangeException` (`Acts[-1]`) if `NMapBg.OnVisibilityChanged()` or TopBar Boss Icon reads `State.Act` during `FadeOut()` / `ClearScreens()`.
+- **1.7:** Fixed two Ascension Climb Act-loop bugs found via full `sts2.dll` decompilation audit:
+  - Reset `ActChangeSynchronizer._lastTransitioningActIndex = -1` on Act 3 → Act 1 loop so beating A1+ Act 1 Boss is not rejected and softlocked by `actIndex (0) <= _lastTransitioningActIndex (2)`.
+  - Cleared `RunState._mapPointHistory` on Act 3 → Act 1 loop so `CurrentMapPointHistoryEntry` / 3x Rest Site / room history track the new A+1 acts instead of the stale previous Act 3 Boss entry.
 - **1.6:** Independent audit IL fix in `Sts2Patcher`: mutated trailing `ret` instructions in-place to `ldarg.0` + appended `call`/`ret` in `InsertBeforeAllRets` so `leave`/`Finally.HandlerEnd` targets in `NCharacterSelectScreen.OnSubmenuOpened` and `SelectCharacter` land cleanly on our postfix hooks (instead of skipping them inside a `finally` block).
 
 ## Features (v1.6)
@@ -28,7 +32,7 @@ Version is tracked in `VERSION` (currently `1.6`).
 - **3 Uses Per Rest Site (Rest / Smith Mix)** (`RestSiteSynchronizer`)
 
 ## Built APK
-- `release/SlayTheSpire2_v0.111.0_mod1.6.apk` (Shell `v0.1.15` + Compat `v0.8.1` + all v1.6 gameplay mods; `zipalign -p -f 4` & `apksigner` v1+v2+v3 signed)
+- `release/SlayTheSpire2_v0.111.0_mod1.8.apk` (Shell `v0.1.15` + Compat `v0.8.1` + all v1.8 gameplay mods; `zipalign -p -f 4` & `apksigner` v1+v2+v3 signed)
 
 ## Rebuild with Custom Values
 ```bash

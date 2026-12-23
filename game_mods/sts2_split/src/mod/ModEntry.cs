@@ -24,7 +24,7 @@ namespace AscensionClimbQoL
     [ModInitializer("Initialize")]
     public static class ModEntry
     {
-        public const string ModVersion = "1.1.0";
+        public const string ModVersion = "1.2.0";
         public const int GoldMultiplier = 5;
         public const int StartingPotionSlots = 5;
         public const int CardsPerTurn = 6;
@@ -327,14 +327,19 @@ namespace AscensionClimbQoL
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.EnterNextAct))]
     internal static class EnterNextActLoopPatch
     {
-        private static void Prefix(RunManager __instance)
+        private static bool Prefix(RunManager __instance, ref System.Threading.Tasks.Task __result)
         {
-            if (!ClimbRuntime.Active || __instance == null) return;
+            if (!ClimbRuntime.Active || __instance == null) return true;
             var state = ClimbRuntime.GetProp<RunState>(__instance, "State");
             if (state != null && state.CurrentActIndex >= state.Acts.Count - 1)
             {
-                ClimbRuntime.TryAdvanceAscensionClimb(__instance);
+                if (ClimbRuntime.TryAdvanceAscensionClimb(__instance))
+                {
+                    __result = __instance.EnterAct(0);
+                    return false;
+                }
             }
+            return true;
         }
     }
 }

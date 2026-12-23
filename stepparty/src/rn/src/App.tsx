@@ -208,21 +208,40 @@ function PawPartyShell({
   useEffect(() => {
     if (state?.nativeUpdate) {
       const ver = state.nativeUpdate.versionName;
+      const lang = state.language;
+      const downloading = !!state.isDownloadingNativeUpdate;
+      const pct = Math.max(0, Math.min(100, Math.round(state.nativeUpdateProgress ?? 0)));
       notify.setBanner({
         id: 'shell_update',
         tone: 'update',
         priority: 90,
-        message: isZh
-          ? `📦 有新版應用程式主體 v${ver}！前往設定下載安裝`
-          : `📦 New App Shell v${ver} available — tap to update`,
-        actionLabel: isZh ? '前往' : 'View',
-        onAction: () => setTab(4),
-        onDismiss: () => PawPartyBridge.dismissUpdateBanner(),
+        message: downloading
+          ? t3(
+              lang,
+              `⬇️ Downloading App Shell v${ver}... ${pct}%`,
+              `⬇️ 正在下載新版主程式 v${ver}... ${pct}%`,
+              `⬇️ 앱 셸 v${ver} 다운로드 중... ${pct}%`,
+            )
+          : t3(
+              lang,
+              `📦 New App Shell v${ver} available — tap to download & install`,
+              `📦 有新版主程式 v${ver}！點擊立即下載安裝`,
+              `📦 새 앱 셸 v${ver} 출시 — 탭하여 다운로드 및 설치`,
+            ),
+        actionLabel: downloading ? undefined : t3(lang, 'Update', '更新', '업데이트'),
+        onAction: downloading ? undefined : () => PawPartyBridge.installNativeApkUpdate(),
+        onDismiss: downloading ? undefined : () => PawPartyBridge.dismissUpdateBanner(),
+        dismissible: !downloading,
       });
     } else {
       notify.dismissBanner('shell_update');
     }
-  }, [state?.nativeUpdate?.versionName, isZh]);
+  }, [
+    state?.nativeUpdate?.versionName,
+    state?.isDownloadingNativeUpdate,
+    state?.nativeUpdateProgress,
+    state?.language,
+  ]);
 
   // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
   useEffect(() => {

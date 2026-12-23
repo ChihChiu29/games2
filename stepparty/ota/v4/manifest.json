@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.29",
+  "bundleVersion": "1.31",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "3a68033f60228586d0a38f0adae0d9f59e0ee3d1385b0e6fba467bd229a21552",
-  "changelogEn": "v1.29: Replaced misleading 3-heart cheer tap counter with clear paw-pat indicators (🐾🐾○) + (+0.1♥ total)!",
-  "changelogZh": "v1.29：將易誤解的 3 顆愛心加油進度改為明確的拍拍爪印 (🐾🐾○) 與「共 +0.1♥」提示！"
+  "sha256": "3c0a9053a707228cb057e899ff0d3e078d39310635a81c7340112063f09b3fbe",
+  "changelogEn": "v1.31: Fixed Group Chat @mention (1-tap with keyboard open, live @filter, CJK support, boundary-aware matching), and tapping the APK update banner now directly starts downloading & installing with live % progress!",
+  "changelogZh": "v1.31：修復群聊 @ 標記（鍵盤開啟時可一鍵點選、即時篩選、支援中韓文與精準邊界比對），點擊主程式更新橫幅直接開始下載安裝並顯示進度！"
 }

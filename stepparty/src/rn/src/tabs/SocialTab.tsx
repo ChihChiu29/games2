@@ -20,6 +20,13 @@ interface SocialTabProps {
   unreadPostcards: number;
 }
 
+function buildMentionRegex(displayName: string): RegExp | null {
+  const clean = displayName.trim();
+  if (!clean) return null;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-zA-Z0-9._+-])@${escaped}(?=$|[^a-zA-Z0-9_])`, 'i');
+}
+
 export function SocialTab({
   state,
   allUnlockedSkins,
@@ -36,10 +43,11 @@ export function SocialTab({
   // Group Chat persistent composer state (direct 1-tap posting + @mentions + postcard attach)
   const [chatDraft, setChatDraft] = useState('');
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
-  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [showMentionBar, setShowMentionBar] = useState(false);
   const [showAttachTray, setShowAttachTray] = useState(false);
   const chatScrollRef = useRef<ScrollView | null>(null);
+  const chatInputRef = useRef<TextInput | null>(null);
   const isNearBottomRef = useRef(true);
   const hasInitialScrollRef = useRef(false);
   const prevMsgCountRef = useRef(0);
@@ -48,6 +56,23 @@ export function SocialTab({
     () => (state.roomCurrent?.players ?? []).filter(p => p.userId !== state.profile.userId),
     [state.roomCurrent?.players, state.profile.userId],
   );
+
+  // Derive active mentioned user IDs directly from chatDraft (boundary-aware & case-insensitive)
+  // so deleting "@Name" immediately clears it, "@Cato" never matches "@Cat", and emails are ignored.
+  const activeMentionIds = useMemo(() => {
+    return roomMembers
+      .filter(m => {
+        const rx = buildMentionRegex(m.displayName);
+        return rx ? rx.test(chatDraft) : false;
+      })
+      .map(m => m.userId);
+  }, [chatDraft, roomMembers]);
+
+  const filteredMentionMembers = useMemo(() => {
+    const q = (mentionQuery ?? '').trim().toLowerCase();
+    if (!q) return roomMembers;
+    return roomMembers.filter(m => m.displayName.toLowerCase().includes(q));
+  }, [roomMembers, mentionQuery]);
 
   // Chronological order (oldest -> newest at bottom, like a real group chat)
   const chatMessages = useMemo(
@@ -89,39 +114,60 @@ export function SocialTab({
 
   const handleChatTextChange = (next: string) => {
     setChatDraft(next);
-    // Auto-open @mention bar when typing '@' at start or after whitespace
-    if (/(?:^|\s)@$/.test(next) && roomMembers.length > 0) {
+    // Detect active @query at end of input (works after space, start, or CJK/Korean chars; ignores emails like a@b)
+    const m = next.match(/(?:^|[^a-zA-Z0-9._+-])@([^\s@]{0,20})$/);
+    if (m && roomMembers.length > 0) {
+      setMentionQuery(m[1]);
       setShowMentionBar(true);
+      setShowAttachTray(false);
+    } else if (mentionQuery !== null) {
+      setMentionQuery(null);
+      setShowMentionBar(false);
     }
   };
 
   const insertMention = (uid: string, displayName: string) => {
     const cleanName = displayName.trim() || 'Friend';
+    const token = `@${cleanName}`;
+    const completingQuery = mentionQuery !== null;
     setChatDraft(prev => {
-      if (/(?:^|\s)@$/.test(prev)) {
-        return `${prev}${cleanName} `;
+      // Only replace a trailing @query when actively completing a typed "@..." query
+      if (completingQuery) {
+        const trailing = prev.match(/^(.*?(?:^|[^a-zA-Z0-9._+-]))@[^\s@]{0,20}$/s);
+        if (trailing) {
+          return `${trailing[1]}${token} `;
+        }
       }
-      const sep = prev.length === 0 || prev.endsWith(' ') ? '' : ' ';
-      return `${prev}${sep}@${cleanName} `;
+      // Otherwise (opened via @ button): toggle-remove using boundary-aware match, or append
+      const rx = buildMentionRegex(cleanName);
+      if (rx) {
+        const match = rx.exec(prev);
+        if (match) {
+          const prefixLen = match[1].length;
+          const tokenStart = match.index + prefixLen;
+          const tokenEnd = match.index + match[0].length;
+          const before = prev.slice(0, tokenStart);
+          const after = prev.slice(tokenEnd).replace(/^\s+/, '');
+          return `${before}${after}`.replace(/\s{2,}/g, ' ').trimStart();
+        }
+      }
+      const sep = prev.length === 0 || /\s$/.test(prev) ? '' : ' ';
+      return `${prev}${sep}${token} `;
     });
-    setMentionedUserIds(prev => (prev.includes(uid) ? prev : [...prev, uid]));
+    setMentionQuery(null);
     setShowMentionBar(false);
+    setTimeout(() => chatInputRef.current?.focus(), 20);
   };
 
   const handleSendChat = async () => {
     const text = chatDraft.trim();
     if ((!text && !attachedPostcardId) || state.isPostingBulletin) return;
-    // Also detect any @Name typed manually in the message
-    const autoIds = roomMembers
-      .filter(m => m.displayName.trim().length > 0 && text.includes(`@${m.displayName.trim()}`))
-      .map(m => m.userId);
-    const finalMentions = Array.from(new Set([...mentionedUserIds, ...autoIds]));
 
-    const ok = await PawPartyBridge.postBulletin(text, attachedPostcardId, finalMentions);
+    const ok = await PawPartyBridge.postBulletin(text, attachedPostcardId, activeMentionIds);
     if (ok !== false) {
       setChatDraft('');
       setAttachedPostcardId(null);
-      setMentionedUserIds([]);
+      setMentionQuery(null);
       setShowMentionBar(false);
       setShowAttachTray(false);
       setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
@@ -160,6 +206,7 @@ export function SocialTab({
             ref={chatScrollRef}
             style={{ flex: 1 }}
             contentContainerStyle={[styles.pad, { paddingBottom: 14 }]}
+            keyboardShouldPersistTaps="handled"
             scrollEventThrottle={64}
             onScroll={e => {
               const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -418,39 +465,56 @@ export function SocialTab({
 
             {/* @Mention Quick-Tag Strip */}
             {showMentionBar && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="always"
+                showsHorizontalScrollIndicator={false}
+                style={{ marginBottom: 6 }}
+              >
                 {roomMembers.length === 0 ? (
                   <Text style={[styles.mutedText, { marginTop: 0 }]}>
                     {t3(lang, 'No other members in room yet', '房間裡還沒有其他夥伴喔', '방에 다른 멤버가 아직 없어요')}
                   </Text>
+                ) : filteredMentionMembers.length === 0 ? (
+                  <Text style={[styles.mutedText, { marginTop: 0 }]}>
+                    {t3(lang, 'No matching member', '找不到符合的夥伴', '일치하는 멤버가 없어요')}
+                  </Text>
                 ) : (
-                  roomMembers.map(m => (
-                    <TouchableOpacity
-                      key={m.userId}
-                      style={[
-                        styles.actionPill,
-                        { marginRight: 6 },
-                        mentionedUserIds.includes(m.userId) && { backgroundColor: COLORS.coral },
-                      ]}
-                      onPress={() => insertMention(m.userId, m.displayName)}
-                    >
-                      <Text
+                  filteredMentionMembers.map(m => {
+                    const isTagged = activeMentionIds.includes(m.userId);
+                    return (
+                      <TouchableOpacity
+                        key={m.userId}
                         style={[
-                          styles.actionPillText,
-                          mentionedUserIds.includes(m.userId) && { color: '#FFFFFF' },
+                          styles.actionPill,
+                          { marginRight: 6 },
+                          isTagged && { backgroundColor: COLORS.coral },
                         ]}
+                        onPress={() => insertMention(m.userId, m.displayName)}
                       >
-                        @{m.displayName}
-                      </Text>
-                    </TouchableOpacity>
-                  ))
+                        <Text
+                          style={[
+                            styles.actionPillText,
+                            isTagged && { color: '#FFFFFF' },
+                          ]}
+                        >
+                          @{m.displayName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })
                 )}
               </ScrollView>
             )}
 
             {/* Compact Postcard Attachment Tray */}
             {showAttachTray && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="always"
+                showsHorizontalScrollIndicator={false}
+                style={{ marginBottom: 6 }}
+              >
                 <TouchableOpacity
                   style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 6 }]}
                   onPress={() => {
@@ -513,8 +577,9 @@ export function SocialTab({
                 <Text style={styles.actionPillText}>📷</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.actionPill, (showMentionBar || mentionedUserIds.length > 0) && { backgroundColor: '#FFE5D8' }]}
+                style={[styles.actionPill, (showMentionBar || activeMentionIds.length > 0) && { backgroundColor: '#FFE5D8' }]}
                 onPress={() => {
+                  setMentionQuery(null);
                   setShowMentionBar(v => !v);
                   setShowAttachTray(false);
                 }}
@@ -522,6 +587,7 @@ export function SocialTab({
                 <Text style={styles.actionPillText}>@</Text>
               </TouchableOpacity>
               <TextInput
+                ref={chatInputRef}
                 style={[styles.input, { flex: 1, paddingVertical: 7, fontSize: 13 }]}
                 value={chatDraft}
                 onChangeText={handleChatTextChange}

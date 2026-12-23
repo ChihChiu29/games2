@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.8.5 (Compact Title Screen Standee Framing — OTA Only)
+- Scaled and positioned Title Screen standees cleanly at compact landscape (`854×480`) so *Ashen Knight*, *Hollow Thief*, and *Ashen Warden* frame `SOULSLAY`, `Continue Journey` / `New Journey`, and the corner version whisper with zero overlap.
+
+### Content v0.8.4 (Illustrated Biome Parchment Map, Living Paper Theater Title Screen & Zero Hover Scrollbar — OTA Only)
+- **Faded Antique Biome Illustrations on World Map:** Rendered sepia-etched `bg_outskirts.webp` and `bg_crypt.webp` diorama artwork directly into each side of the winding river divider on the parchment map (`multiply` blend mode + clip paths) so each region feels richly illustrated while keeping trails and nodes razor-sharp.
+- **Game-Like Living Paper Theater Title Screen:** Framed `SOULSLAY` with the *Ashen Knight*, *Hollow Thief*, and towering *Ashen Warden* paper standees, an ornate inked sword divider rule, and a StS-style borderless vertical game menu with glowing sword pointers.
+- **Zero Hover Scrollbar:** Changed `.hud-relics` from `overflow-x: auto` to `overflow: visible` so hovering Relic icons never spawns a scrollbar in the Top HUD.
+
 ### Content v0.8.3 (Seamless Overlaid Top HUD & Compact Viewport Polish — OTA Only)
 - Made `.top-hud` `position: fixed` over the full-bleed stage so the World Map parchment, Bonfire cathedral, and Combat diorama extend seamlessly to `y = 0` with zero horizontal seam.
 - Tuned compact landscape (`854×480`) card height/padding so even a 6-card fanned hand stays cleanly clear of the bottom viewport edge, and restored crisp descriptions on Class Select starter preview cards.

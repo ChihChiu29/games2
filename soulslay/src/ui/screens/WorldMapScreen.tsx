@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { canTravelToNode } from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
-import { getHeroArt } from '../artMap';
+import { getBiomeBg, getHeroArt } from '../artMap';
 import {
   ChestIcon,
   CoinBagIcon,
@@ -170,7 +170,50 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
             <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch" />
             <feColorMatrix type="saturate" values="0" />
           </filter>
+          {/* Antique etched-sepia filter so biome dioramas blend into the aged parchment */}
+          <filter id="parchmentEtch" x="0%" y="0%" width="100%" height="100%">
+            <feColorMatrix
+              type="matrix"
+              values="0.55 0.42 0.14 0 0.08
+                      0.44 0.36 0.12 0 0.04
+                      0.28 0.22 0.08 0 0.01
+                      0    0    0    1 0"
+            />
+          </filter>
+          {/* Biome region clips split cleanly along the winding chasm divider */}
+          <clipPath id="clipOutskirts">
+            <path d="M -48 -28 L 566 -28 Q 548 125 574 225 Q 596 320 562 497 L -48 497 Z" />
+          </clipPath>
+          <clipPath id="clipCrypt">
+            <path d="M 566 -28 L 1108 -28 L 1108 497 L 562 497 Q 596 320 574 225 Q 548 125 566 -28 Z" />
+          </clipPath>
         </defs>
+
+        {/* Faded Antique Biome Illustrations etched directly into each parchment region */}
+        <g pointerEvents="none" style={{ mixBlendMode: 'multiply' }}>
+          <image
+            href={getBiomeBg('ashen_outskirts')}
+            x="-48"
+            y="-28"
+            width="660"
+            height="525"
+            preserveAspectRatio="xMidYMid slice"
+            clipPath="url(#clipOutskirts)"
+            filter="url(#parchmentEtch)"
+            opacity="0.28"
+          />
+          <image
+            href={getBiomeBg('sunken_crypt')}
+            x="530"
+            y="-28"
+            width="580"
+            height="525"
+            preserveAspectRatio="xMidYMid slice"
+            clipPath="url(#clipCrypt)"
+            filter="url(#parchmentEtch)"
+            opacity="0.28"
+          />
+        </g>
 
         {/* Subtle aged parchment fiber grain overlay */}
         <rect
@@ -183,26 +226,13 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
           pointerEvents="none"
         />
 
-        {/* Subtle hand-drawn parchment topography doodles */}
-        <g opacity="0.16" stroke="#3b2919" fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M 18 92 L 48 58 L 74 86 L 96 66 L 124 94" strokeWidth="2" />
-          <path d="M 48 58 L 56 84" strokeWidth="1.2" />
-          <path d="M 96 66 L 102 88" strokeWidth="1.2" />
-
-          <path d="M 52 406 L 52 368 L 70 368 L 70 406" strokeWidth="1.8" />
-          <path d="M 48 368 L 54 361 L 60 368 L 66 361 L 74 368" strokeWidth="1.6" />
-          <path d="M 40 406 L 82 406" strokeWidth="1.6" />
-
+        {/* Winding inked biome divider & subtle compass rose */}
+        <g opacity="0.26" stroke="#3b2919" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path
-            d="M 566 24 Q 548 125 574 225 Q 596 320 562 440"
-            strokeWidth="2.4"
+            d="M 566 -12 Q 548 125 574 225 Q 596 320 562 478"
+            strokeWidth="2.6"
             strokeDasharray="10 6"
           />
-
-          <path d="M 905 92 L 905 62 A 18 18 0 0 1 941 62 L 941 92" strokeWidth="2" />
-          <path d="M 894 92 L 954 92" strokeWidth="1.8" />
-          <path d="M 968 90 L 968 76 L 978 76 L 978 90" strokeWidth="1.5" />
-
           <g transform="translate(1015, 412)">
             <circle r="24" strokeWidth="1.4" />
             <circle r="19" strokeWidth="0.9" strokeDasharray="3 3" />

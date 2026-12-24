@@ -165,3 +165,4 @@ python3 stepparty/tools/grant_bonus_tickets.py --name <displayName> --tickets 1
 - **`v4.10`:** Split App Shell versioning (`VERSION` `4.x`) from Content Patch OTA versioning (`CONTENT_VERSION` `1.x`).
 - **`v4.18`–`v4.20`:** Full architecture alignment with `design_principle.md` & `design.md` (strict 4-channel isolation, persistent `GlobalHeader`, single-modal `DialogHost`, unified `NotificationCenter`, offline-first local steps).
 - **`v4.29` (`#93`) / Content `v1.39`:** Free-tier Cloudflare Worker FCM Push Relay + full notification/background listener pipeline hardening.
+- **`v4.31` (`#95`) / Content `v1.40`:** Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`) exposing Firestore CRUD/Query/Listen, Auth, FCM Push (custom `title`/`body`), OS Notifications, KV storage, Steps, & Widget to OTA JS; deleted ~6,100 lines of dead v3 Compose UI.

@@ -54,9 +54,9 @@ All user feedback and event alerts MUST go through a **single notification libra
 
 ---
 
-## 6. Minimize the APK — Strict Delivery Priority
-Keep the native Android APK (`VERSION`) as **thin, minimal, and rarely updated** as possible. Always deliver features, content, and fixes in this strict order of preference:
+## 6. Minimize the APK — Generic Native Shell, OTA-Owned Logic
+Keep the native Android APK (`VERSION`) as a **thin, stable, feature-agnostic platform shell** that rarely needs updating. Always deliver features, content, and fixes in this strict order of preference:
 
 1. **Server-Driven First (Firestore / GitHub Raw Assets — zero app update):** Banners, pet catalogs, sprites, souvenir postcards, seasonal foods, frame themes, ticket costs, promos, and tuning constants MUST be server-driven so they update live with zero client release.
-2. **Content Patch OTA Second (`CONTENT_VERSION` — instant JS bundle, zero APK reinstall):** All UI screens, tabs, dialogs, animations, copy, client-side game/UX logic, and bug fixes belong in the React Native OTA bundle.
-3. **Native App Shell APK Last Resort (`VERSION` — full APK install):** Only touch the native Android APK when strictly required by OS-level capabilities (Android permissions, Health Connect / sensors, Home Screen widgets, OS notifications, native photo encoding, or new native bridge methods). Never bundle new art assets or UI-only changes into an APK release when (1) or (2) can deliver them.
+2. **Content Patch OTA Second (`CONTENT_VERSION` — instant JS bundle, zero APK reinstall):** **All** UI screens, tabs, dialogs, animations, copy, notification-routing rules, social/chat mutations, Firestore schema orchestration, and gameplay/UX logic MUST live in the React Native OTA bundle, built on top of the APK's generic native platform APIs (`platformBridge.ts`).
+3. **Native App Shell APK Last Resort (`VERSION` — full APK install):** The native APK exists strictly to provide **generic, reusable OS & SDK primitives** (Firebase Auth, generic Firestore CRUD/Query/Listeners, generic FCM Push Relay + `title`/`body` passthrough, generic OS Notifications, isolated local KV storage, Health Connect / step sensors, Home Screen widget, native media/WebP baking, BGM audio, and OTA updater). **Never** add feature-specific business logic, hardcoded notification rules, or UI-only changes into the APK when (1) or (2) can deliver them.

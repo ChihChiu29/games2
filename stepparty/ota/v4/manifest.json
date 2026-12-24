@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.39",
+  "bundleVersion": "1.40",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "4f5d2e90bfb9175397fd9f5aa5f9e9497010f4963b5a9bfe16d31d911bd573d9",
-  "changelogEn": "v1.39: Tap notifications to jump straight to Chat or Postcards, full-width ＠ mention support, and full notification/background push pipeline hardening!",
-  "changelogZh": "v1.39：點擊系統通知可直接跳轉至群聊或明信片、支援全形 ＠ 標記，並全面強化即時推播與背景通知管線！"
+  "sha256": "c204601e7187d75ea0aa09efd9ee66f5137d4cc179ba795789593dc01099160f",
+  "changelogEn": "v1.40: Group Chat replies, implicit reply notifications, and reactions now run directly via OTA on the new generic platform shell!",
+  "changelogZh": "v1.40：群聊回覆、隱式標記通知與表情互動現已改由 OTA 直接驅動，未來更新免重裝 APK！"
 }

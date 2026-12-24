@@ -1,0 +1,254 @@
+import { NativeEventEmitter, NativeModules } from 'react-native';
+
+const Native = NativeModules.PawPartyNative;
+const Emitter = Native ? new NativeEventEmitter(Native) : null;
+
+function requireNativeMethod(method: string): (...args: any[]) => any {
+  const fn = Native?.[method];
+  if (typeof fn !== 'function') {
+    throw new Error(`PawPartyNative.${method} is unavailable on this APK shell`);
+  }
+  return fn.bind(Native);
+}
+
+export interface FsWhereClause {
+  field: string;
+  op: '==' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'array-contains';
+  value: unknown;
+}
+
+export interface FsOrderByClause {
+  field: string;
+  dir?: 'asc' | 'desc';
+}
+
+export interface FsQueryOptions {
+  where?: FsWhereClause[];
+  orderBy?: FsOrderByClause[];
+  limit?: number;
+}
+
+export interface FsDocResult<T = Record<string, unknown>> {
+  exists: boolean;
+  id: string;
+  data: T | null;
+}
+
+export interface FsQueryDoc<T = Record<string, unknown>> {
+  id: string;
+  data: T;
+}
+
+export type FsAtomicOp =
+  | { op: 'arrayAppendCapped'; field: string; item: unknown; max?: number }
+  | { op: 'arrayFilterOut'; field: string; match: Record<string, unknown> }
+  | {
+      op: 'mapArrayToggle';
+      field: string;
+      key: string;
+      value: string;
+      pruneEmpty?: boolean;
+      mirrorArrayField?: string;
+    }
+  | { op: 'setField'; field: string; value: unknown };
+
+export interface FsAtomicResult<T = Record<string, unknown>> {
+  applied: boolean;
+  data: T | null;
+}
+
+export interface PushTarget {
+  uid: string;
+  eventId: string;
+}
+
+export interface PushSendPayload {
+  roomId: string;
+  targets: PushTarget[];
+  type: string;
+  fromName: string;
+  preview: string;
+  openTarget?: string;
+  title?: string;
+  body?: string;
+}
+
+export interface NotifyPostOptions {
+  channel?: 'social' | 'pets' | 'updates' | 'unread';
+  id?: number;
+  dedupKey?: string;
+  title: string;
+  body: string;
+  openTarget?: string;
+}
+
+/**
+ * Typed OTA client for the stable generic native platform shell (v4.31+ / #95+).
+ * Allows OTA JS bundles to read/write/transact Firestore, subscribe to real-time queries,
+ * dispatch FCM pushes, post OS notifications, persist local KV prefs, read local
+ * steps, and refresh the Home Screen Widget with ZERO APK rebuilds.
+ */
+export const PlatformBridge = {
+  isAvailable(): boolean {
+    return (
+      typeof Native?.fsGetDoc === 'function' &&
+      typeof Native?.fsSetDoc === 'function' &&
+      typeof Native?.fsUpdateDoc === 'function' &&
+      typeof Native?.fsDeleteDoc === 'function' &&
+      typeof Native?.fsAtomicUpdate === 'function' &&
+      typeof Native?.pushSend === 'function'
+    );
+  },
+
+  auth: {
+    async getUser(): Promise<{ configured: boolean; uid: string }> {
+      const raw: string = await requireNativeMethod('authGetUser')();
+      return JSON.parse(raw);
+    },
+    async getIdToken(forceRefresh = false): Promise<string | null> {
+      return (await requireNativeMethod('authGetIdToken')(forceRefresh)) ?? null;
+    },
+  },
+
+  fs: {
+    // Firestore FieldValue / Timestamp JSON sentinels understood by GenericPlatformBridge.kt
+    serverTimestamp: () => ({ __ts: 'server' }),
+    timestampMs: (epochMs: number) => ({ __ts_ms: Math.floor(epochMs) }),
+    deleteField: () => ({ __del: true }),
+    increment: (delta: number) => ({ __inc: delta }),
+    arrayUnion: (...items: unknown[]) => ({ __union: items }),
+    arrayRemove: (...items: unknown[]) => ({ __remove: items }),
+
+    async getDoc<T = Record<string, unknown>>(path: string): Promise<FsDocResult<T>> {
+      const raw: string = await requireNativeMethod('fsGetDoc')(path);
+      return JSON.parse(raw);
+    },
+    async setDoc(path: string, data: Record<string, unknown>, merge = false): Promise<boolean> {
+      return Boolean(await requireNativeMethod('fsSetDoc')(path, JSON.stringify(data), merge));
+    },
+    async updateDoc(path: string, data: Record<string, unknown>): Promise<boolean> {
+      return Boolean(await requireNativeMethod('fsUpdateDoc')(path, JSON.stringify(data)));
+    },
+    async deleteDoc(path: string): Promise<boolean> {
+      return Boolean(await requireNativeMethod('fsDeleteDoc')(path));
+    },
+    async atomicUpdate<T = Record<string, unknown>>(
+      path: string,
+      ops: FsAtomicOp[],
+    ): Promise<FsAtomicResult<T>> {
+      const raw: string = await requireNativeMethod('fsAtomicUpdate')(path, JSON.stringify(ops));
+      return JSON.parse(raw);
+    },
+    async query<T = Record<string, unknown>>(
+      collectionPath: string,
+      options?: FsQueryOptions,
+    ): Promise<FsQueryDoc<T>[]> {
+      const raw: string = await requireNativeMethod('fsQuery')(
+        collectionPath,
+        options ? JSON.stringify(options) : null,
+      );
+      return JSON.parse(raw);
+    },
+    listen(
+      subId: string,
+      path: string,
+      isCollection: boolean,
+      onEvent: (event: Record<string, unknown>) => void,
+      options?: FsQueryOptions,
+    ): () => void {
+      if (!Emitter || typeof Native?.fsListen !== 'function') {
+        return () => {};
+      }
+      const sub = Emitter.addListener('PawPartyFsEvent', (raw: string) => {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.subId === subId) onEvent(parsed);
+        } catch {
+          // ignore malformed event
+        }
+      });
+      Native.fsListen(subId, path, isCollection, options ? JSON.stringify(options) : null).catch(
+        (err: unknown) => {
+          onEvent({ subId, ok: false, error: String((err as Error)?.message || err) });
+        },
+      );
+      return () => {
+        sub.remove();
+        Native?.fsUnlisten?.(subId);
+      };
+    },
+  },
+
+  push: {
+    async send(payload: PushSendPayload): Promise<boolean> {
+      if (!payload.roomId || payload.targets.length === 0) return false;
+      return Boolean(await requireNativeMethod('pushSend')(JSON.stringify(payload)));
+    },
+  },
+
+  notify: {
+    async post(options: NotifyPostOptions): Promise<boolean> {
+      return Boolean(await requireNativeMethod('notifyPost')(JSON.stringify(options)));
+    },
+    cancel(id: number): void {
+      Native?.notifyCancel?.(id);
+    },
+    markSeen(dedupKey: string): void {
+      Native?.notifyMarkSeen?.(dedupKey);
+    },
+    setUnreadBadge(count: number, languageCode?: string): void {
+      Native?.notifySetUnreadBadge?.(count, languageCode ?? 'auto');
+    },
+    async canPost(): Promise<boolean> {
+      if (typeof Native?.notifyCanPost !== 'function') return false;
+      return Boolean(await Native.notifyCanPost());
+    },
+  },
+
+  kv: {
+    async get(key: string): Promise<string | null> {
+      if (typeof Native?.kvGet !== 'function') return null;
+      return (await Native.kvGet(key)) ?? null;
+    },
+    async set(key: string, value: string): Promise<boolean> {
+      if (typeof Native?.kvSet !== 'function') return false;
+      return Boolean(await Native.kvSet(key, value));
+    },
+    async remove(key: string): Promise<boolean> {
+      if (typeof Native?.kvRemove !== 'function') return false;
+      return Boolean(await Native.kvRemove(key));
+    },
+    async getAll(prefix?: string): Promise<Record<string, string>> {
+      if (typeof Native?.kvGetAll !== 'function') return {};
+      const raw: string = await Native.kvGetAll(prefix ?? null);
+      return JSON.parse(raw);
+    },
+  },
+
+  steps: {
+    async readRecent(days = 7): Promise<{
+      source: string;
+      todaySteps: number;
+      dailySteps: Record<string, number>;
+    }> {
+      const raw: string = await requireNativeMethod('stepsReadRecent')(days);
+      return JSON.parse(raw);
+    },
+  },
+
+  widget: {
+    async update(payload: {
+      displayName?: string;
+      roomId?: string;
+      todaySteps?: number;
+      weeklySteps?: number;
+      weeklyScore?: number;
+      rank?: number;
+      totalPlayers?: number;
+      unreadChatCount?: number;
+    }): Promise<boolean> {
+      if (typeof Native?.widgetUpdate !== 'function') return false;
+      return Boolean(await Native.widgetUpdate(JSON.stringify(payload)));
+    },
+  },
+};

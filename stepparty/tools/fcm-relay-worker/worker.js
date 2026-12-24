@@ -232,6 +232,8 @@ export default {
       const type = String(body.type || 'mention').slice(0, 24);
       const fromName = String(body.fromName || 'Friend').slice(0, 32);
       const preview = String(body.preview || '').slice(0, 80);
+      const customTitle = typeof body.title === 'string' ? body.title.trim().slice(0, 80) : '';
+      const customBody = typeof body.body === 'string' ? body.body.trim().slice(0, 160) : '';
       const fallbackEventId = String(body.eventId || Date.now()).slice(0, 64);
       const openTarget = String(body.openTarget || (type === 'postcard' ? 'postcard' : 'social')).slice(0, 24);
 
@@ -279,13 +281,16 @@ export default {
         targets.map(async ({ uid, eventId }) => {
           const token = await getMemberFcmToken(sa.project_id, accessToken, roomId, uid);
           if (!token) return;
-          const ok = await sendFcmData(sa.project_id, accessToken, token, {
+          const fcmPayload = {
             type,
             eventId,
             fromName,
             preview,
             open_target: openTarget,
-          });
+          };
+          if (customTitle) fcmPayload.title = customTitle;
+          if (customBody) fcmPayload.body = customBody;
+          const ok = await sendFcmData(sa.project_id, accessToken, token, fcmPayload);
           if (ok) sent++;
         }),
       );

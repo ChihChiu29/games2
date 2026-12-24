@@ -135,6 +135,8 @@ class FirebaseRepository(private val context: Context) {
         fromName: String,
         preview: String,
         openTarget: String = if (type == "postcard") "postcard" else "social",
+        title: String? = null,
+        body: String? = null,
     ) {
         val cleanTargets = targetEvents
             .filter { (uid, evId) -> uid.isNotBlank() && evId.isNotBlank() }
@@ -161,6 +163,8 @@ class FirebaseRepository(private val context: Context) {
             put("fromName", fromName.take(32))
             put("preview", preview.take(80))
             put("openTarget", openTarget)
+            if (!title.isNullOrBlank()) put("title", title.take(80))
+            if (!body.isNullOrBlank()) put("body", body.take(160))
         }.toString()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {

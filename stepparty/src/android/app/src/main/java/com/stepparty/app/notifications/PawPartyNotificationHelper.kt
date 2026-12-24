@@ -103,6 +103,30 @@ object PawPartyNotificationHelper {
     private fun safeNotifId(dedupKey: String): Int =
         (dedupKey.hashCode() and 0x0FFFFFFF) + 10_000
 
+    /** Generic OS notification helper for OTA-driven notification titles, bodies, and dedup keys. */
+    fun notifyGeneric(
+        context: Context,
+        channelId: String = CHANNEL_SOCIAL,
+        title: String,
+        body: String,
+        openTarget: String = "social",
+        dedupKey: String? = null,
+        explicitId: Int? = null,
+    ): Boolean {
+        if (title.isBlank() || !canPost(context)) return false
+        if (!dedupKey.isNullOrBlank() && !markIfNew(context, dedupKey)) return false
+        ensureChannels(context)
+        val notifId = explicitId ?: safeNotifId(dedupKey ?: "$title:$body:${System.currentTimeMillis()}")
+        showNotification(context, channelId, notifId, title, body, openTarget)
+        return true
+    }
+
+    fun cancelNotification(context: Context, id: Int) {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(id)
+        }
+    }
+
     /** Handles incoming high-priority FCM push payloads with shared local deduplication. */
     fun notifyFromFcmPayload(
         context: Context,
@@ -112,12 +136,16 @@ object PawPartyNotificationHelper {
         preview: String,
         target: String,
         language: AppLanguage,
+        customTitle: String? = null,
+        customBody: String? = null,
     ) {
         val dedupPrefix = if (type == "postcard") "postcard" else "social"
         val dedupKey = "$dedupPrefix:$eventId"
         if (!canPost(context) || !markIfNew(context, dedupKey)) return
         ensureChannels(context)
-        val (title, body) = when (type) {
+        val (title, body) = if (!customTitle.isNullOrBlank()) {
+            customTitle to (customBody?.ifBlank { preview } ?: preview)
+        } else when (type) {
             "postcard" -> when (language) {
                 AppLanguage.ZH -> "✉️ 收到來自 $fromName 的明信片！" to preview.ifBlank { "點擊打開爪步派對拆開明信片吧 🐾" }
                 AppLanguage.KO -> "✉️ ${fromName}님의 엽서가 도착했어요!" to preview.ifBlank { "포파티를 열어 엽서를 확인해 보세요 🐾" }
@@ -162,11 +190,13 @@ object PawPartyNotificationHelper {
 
     @Synchronized
     private fun markIfNew(context: Context, dedupKey: String): Boolean {
+        val cleanKey = dedupKey.replace(",", "_").trim()
+        if (cleanKey.isEmpty()) return false
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_NOTIFIED_IDS, "") ?: ""
         val list = if (raw.isBlank()) mutableListOf() else raw.split(",").filter { it.isNotBlank() }.toMutableList()
-        if (dedupKey in list) return false
-        list.add(dedupKey)
+        if (cleanKey in list) return false
+        list.add(cleanKey)
         val trimmed = if (list.size > MAX_STORED_IDS) list.takeLast(MAX_STORED_IDS) else list
         prefs.edit().putString(KEY_NOTIFIED_IDS, trimmed.joinToString(",")).apply()
         return true

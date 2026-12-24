@@ -16,6 +16,7 @@ Every state domain in PawParty is strictly classified into one of the four chann
 | Language (`en` / `zh-TW`), BGM toggle | `UserPreferences` (DataStore) | Instant UI apply, persisted locally. |
 | Last-seen Weekly Recap week | `pawparty_recap_prefs` | Prevents re-showing Sunday recap. |
 | Notified OS alert IDs (`notifiedEventIds`) | `pawparty_notify_prefs` | Deduplicates Android OS notifications. |
+| OTA Key-Value Storage (`PlatformBridge.kv`) | `pawparty_ota_kv` | Isolated local prefs owned by OTA JS. |
 | Local Postcard Album (`received` / `sent` baked WebP + metadata) | `LocalPostcardStore` | Persisted on phone (up to 1,000 cards). |
 | Health Connect raw daily steps cache (`latestLocalStepsByDate`) | In-memory + `UserPreferences` | Instant offline rendering. |
 
@@ -124,20 +125,22 @@ Single API used everywhere in RN JS (`notify.toast(...)`, `notify.banner(...)`, 
 - **Tier 2: Global Banner (`GlobalBannerSlot`)** — Priority-ordered bar below `GlobalHeader`: OTA update (`100`) > App Shell update (`90`) > Explicit native `isOffline` amber banner (`85`, zero string-sniffing) > Native error (`80`).
 | **Tier 3: Immediate Dialog** | Pushed to top of `DialogHost` stack | User action | Stacked | Incoming Postcard delivery (foreground, **any tab**), 5♥ Souvenir, Weekly Recap, Gacha Reveal, Kicked Notice. |
 
-### 4.2 Android OS Notifications ($0 Spark Tier — Hybrid Push + Periodic Check)
-To deliver timely OS notifications without paying for Cloud Functions / FCM:
+### 4.2 Android OS Notifications ($0 Free Tier — 3-Layer Push + Listener + Periodic Check)
+To deliver ~1-second OS notifications at $0/month (Firebase Spark + Cloudflare Workers Free Tier):
 
 1. **Notification Channels (`PawPartyNotificationHelper.kt`):**
-   - `pawparty_social` (High/Default): New postcard received, friend cheered your pet (`+0.1♥`), friend gifted you a snack.
+   - `pawparty_social_v2` (`IMPORTANCE_HIGH`, `CATEGORY_MESSAGE`, `VISIBILITY_PUBLIC`): New postcard received, `@mentions`, implicit chat replies, shared chat photos, friend cheers (`+0.1♥`), gifted snacks, and generic OTA-driven `title`/`body` pushes.
    - `pawparty_pets` (Default): Pet found a snack while foraging.
    - `pawparty_updates` (Low): New Content Patch or App Shell available.
-2. **Two-Layer Event Trigger (Zero Paid Backend):**
-   - **Layer A — Real-Time Push (Instant while process is alive in background):** Existing Firestore `addSnapshotListener`s (`transitPostcards`, `socialEvents`) stay connected while Android keeps the app process cached. When a new doc arrives while `MainActivity` is paused/backgrounded, it writes to local state and immediately fires an Android OS notification!
-   - **Layer B — Periodic Fallback (`StepSyncWorker`, `WorkManager` every 15 min):** When Android Doze kills the app process, `StepSyncWorker` wakes up on its 15-minute schedule, queries lightweight unread `transitPostcards` + `socialEvents` (tiny read count, well inside Spark's 50k reads/day limit), and fires OS notifications for any unseen IDs.
+   - `pawparty_unread` (Low, silent): Unread Group Chat launcher icon badge counter (`setNumber()`).
+2. **Three-Layer Event Delivery ($0/month):**
+   - **Layer 1 — Instant ~1s FCM Push (`PawPartyMessagingService.kt` + Cloudflare Worker `tools/fcm-relay-worker/`):** Server-driven via `appConfig/push.relayUrl` (RS256 Firebase ID token + room-membership verified). Wakes Android 12–15 even when frozen by Cached Apps Freezer or force-closed; supports generic OTA-supplied `title`/`body` passthrough plus localized templates for legacy senders.
+   - **Layer 2 — Real-Time Firestore Listeners:** Auto-reconnecting `addSnapshotListener`s (`transitPostcards`, `socialEvents`) while the process is alive in background.
+   - **Layer 3 — Periodic Fallback (`StepSyncWorker`, `WorkManager` `KEEP` every 15 min):** Queries unseen `transitPostcards` + `socialEvents` when offline/missed.
 3. **Strict Local Deduplication:**
-   - Every notification ID (`postcard:<id>`, `social:<id>`) is recorded in `pawparty_notify_prefs` (`notifiedIds`, capped to last 200 IDs) so Layer A, Layer B, and foreground dialogs **never** double-notify the user.
+   - Every notification ID (`postcard:<id>`, `social:<id>`, or OTA `dedupKey`) is recorded in `pawparty_notify_prefs` (`notifiedIds`, capped to last 200 IDs, comma-sanitized) so all 3 layers and foreground dialogs **never** double-notify the user.
 4. **Deep-Link Tap Action:**
-   - Tapping an Android OS notification launches `MainActivity` with an intent extra (`open_target = "postcard" | "social" | "pets"`), which opens the matching dialog/tab directly.
+   - Tapping an Android OS notification launches `MainActivity` with an intent extra (`open_target = "postcard" | "social" | "pets"`), wired via `pendingOpenTarget` to navigate directly to Chat or Postcards on both cold and warm launches.
 
 ---
 
@@ -149,7 +152,10 @@ stepparty/src/rn/src/
 ├── theme.ts                      # Colors, spacing, typography, radii, shared styles
 ├── i18n.ts                       # Centralized EN / ZH-TW strings (no inline ternary sprawl)
 ├── types.ts                      # Shared TypeScript interfaces
-├── nativeBridge.ts               # Native bridge wrapper + GitHub fallback
+├── nativeBridge.ts               # Legacy native bridge wrapper + GitHub fallback
+├── platformBridge.ts             # Generic stable native platform SDK (Auth, Firestore CRUD/Atomic/Listen, Push, Notify, KV, Steps, Widget)
+├── services/
+│   └── chatService.ts            # OTA-controlled Group Chat mutations & implicit reply notifications (powered by platformBridge)
 ├── components/                   # Reusable UI primitives
 │   ├── AppDialog.tsx             # Unified dialog shell template
 │   ├── GlobalHeader.tsx          # Persistent top bar (brand, version, 中/EN, 🎵/🔇, ↻)
@@ -189,4 +195,4 @@ Each phase is independently testable via visual preview + independent QA and shi
 - **Phase 1 (Done — `v4.17` `#81`):** Offline-first local Health Connect steps (Client → Firebase decoupling) & skip redundant `ACTIVITY_RECOGNITION` prompt when Health Connect is available.
 - **Phase 2 & 3 (Done — `v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Extracted `theme.ts`, `GlobalHeader`, `AppDialog`, `PetTile`, real `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, standalone dialogs (`ConfirmDialog`, `PetCareDialog`, `FriendVisitDialog`, `PostcardDialogs`, `EventDialogs`), 5 modular tabs, and explicit native `isOffline` channel state.
 - **Phase 4 (Done — `v4.18`–`v4.19`):** Added `PawPartyNotificationHelper.kt` (`POST_NOTIFICATIONS` on Android 13+, 3 notification channels registered on startup, local `notifiedIds` dedup, `open_target` deep-links in `MainActivity.onCreate`/`onNewIntent`) + hybrid Layer A (real-time background Firestore listeners) & Layer B (15-min `StepSyncWorker` fallback).
-- **Phase 5 (Done — `v4.21`–`v4.30` / Content `v1.24`–`v1.39`):** Added interactive Pan & Zoom postcard cropper (`PostcardPhotoCropper`), multi-recipient postcards, 3-pet walking squad (`👑 Lead ×1.5` boost via `PetCareEngine.applyLeadMultiplier`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill across all pets, snacks, dialogs, banners, notifications, & widget, **Group Chat** (`💬 Chat / 群聊 / 채팅`, 500-message cap, persistent 1-tap bottom composer with reliable auto-scroll, `@`/`＠` tagging + implicit reply-thread notifications + `TYPE_CHAT_PHOTO` room-wide postcard notifications + client-local `lastSeenChatMs` unread counter), **3-Layer $0 Push Notifications** (FCM `PawPartyMessagingService` via server-driven `appConfig/push.relayUrl` + Cloudflare Worker free tier, auto-reconnecting Firestore listeners, and `KEEP`-scheduled `StepSyncWorker`, with `CATEGORY_MESSAGE`/`VISIBILITY_PUBLIC` heads-up channel `pawparty_social_v2` and real `pendingOpenTarget` deep-link navigation to Chat/Postcards), 10-second foreground **local-only** Health Connect ticker (`Channel A`) + `READ_HEALTH_DATA_IN_BACKGROUND`, `AppState`-paused `PetSprite` clock, 1-line marquee global banner with rotating bite-size tips, and an ultra-compact `4×1` (`48dp` animated `<ViewFlipper>`) Home Screen Widget with inline unread pill.
+- **Phase 5 (Done — `v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Added interactive Pan & Zoom postcard cropper (`PostcardPhotoCropper`), multi-recipient postcards, 3-pet walking squad (`👑 Lead ×1.5` boost via `PetCareEngine.applyLeadMultiplier`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill across all pets, snacks, dialogs, banners, notifications, & widget, **Group Chat** (`💬 Chat / 群聊 / 채팅`, 500-message cap, persistent 1-tap bottom composer with reliable auto-scroll, `@`/`＠` tagging + implicit reply-thread notifications + `TYPE_CHAT_PHOTO` room-wide postcard notifications + client-local `lastSeenChatMs` unread counter), **3-Layer $0 Push Notifications** (FCM `PawPartyMessagingService` via server-driven `appConfig/push.relayUrl` + Cloudflare Worker free tier, auto-reconnecting Firestore listeners, and `KEEP`-scheduled `StepSyncWorker`, with `CATEGORY_MESSAGE`/`VISIBILITY_PUBLIC` heads-up channel `pawparty_social_v2` and real `pendingOpenTarget` deep-link navigation to Chat/Postcards), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)** exposing Auth, Firestore CRUD/Query/Listen, FCM push with custom `title`/`body`, OS notifications, isolated KV storage, steps, and widget updates so future logic ships via OTA with zero APK reinstalls (and removed ~6,100 lines of dead v3 Compose UI), 10-second foreground **local-only** Health Connect ticker (`Channel A`) + `READ_HEALTH_DATA_IN_BACKGROUND`, `AppState`-paused `PetSprite` clock, 1-line marquee global banner with rotating bite-size tips, and an ultra-compact `4×1` (`48dp` animated `<ViewFlipper>`) Home Screen Widget with inline unread pill.

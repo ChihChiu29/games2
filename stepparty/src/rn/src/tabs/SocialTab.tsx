@@ -10,6 +10,8 @@ import {
 } from '../dialogs/PostcardDialogs';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
+import { useNotify } from '../notifications/NotificationCenter';
+import { ChatService } from '../services/chatService';
 import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
 
@@ -40,6 +42,7 @@ export function SocialTab({
   const lang = state.language;
   const isZh = lang === 'zh';
   const dialog = useDialog();
+  const notify = useNotify();
   const [socialSub, setSocialSub] = useState<number>(requestedSubTab ?? 0); // 0=Group Chat, 1=Postcards
 
   useEffect(() => {
@@ -331,7 +334,17 @@ export function SocialTab({
                                   cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
                                   confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                                   destructive
-                                  onConfirm={() => PawPartyBridge.deleteBulletinPost(post.id)}
+                                  onConfirm={() => {
+                                    ChatService.deletePost(state, post)
+                                      .then(ok => {
+                                        if (ok) {
+                                          notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
+                                        }
+                                      })
+                                      .catch(() => {
+                                        notify.toast(t3(lang, 'Failed to delete post', '刪除貼文失敗，請稍後再試', '게시물 삭제에 실패했습니다'), 'error');
+                                      });
+                                  }}
                                   onClose={close}
                                 />
                               ),
@@ -369,7 +382,11 @@ export function SocialTab({
                             <TouchableOpacity
                               key={em}
                               style={[styles.reactionPill, reacted && styles.reactionPillActive]}
-                              onPress={() => PawPartyBridge.toggleBulletinReaction(post.id, em)}
+                              onPress={() => {
+                                ChatService.toggleReaction(state, post.id, em).catch(() => {
+                                  notify.toast(t3(lang, 'Failed to update reaction', '更新表情失敗，請稍後再試', '반응 업데이트에 실패했습니다'), 'error');
+                                });
+                              }}
                             >
                               <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
                                 {em}{users.length > 0 ? ` ${users.length}` : ''}
@@ -415,7 +432,11 @@ export function SocialTab({
                                         cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
                                         confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                                         destructive
-                                        onConfirm={() => PawPartyBridge.deleteBulletinComment(post.id, c.id)}
+                                        onConfirm={() => {
+                                          ChatService.deleteReply(state, post.id, c.id).catch(() => {
+                                            notify.toast(t3(lang, 'Failed to delete reply', '刪除回覆失敗，請稍後再試', '답글 삭제에 실패했습니다'), 'error');
+                                          });
+                                        }}
                                         onClose={close}
                                       />
                                     ),
@@ -444,9 +465,15 @@ export function SocialTab({
                           disabled={commentDraft.trim().length === 0}
                           style={[styles.smallPrimaryBtn, commentDraft.trim().length === 0 && styles.disabledBtn]}
                           onPress={() => {
-                            PawPartyBridge.addBulletinComment(post.id, commentDraft);
-                            setCommentDraft('');
-                            setCommentPostId(null);
+                            const draft = commentDraft;
+                            ChatService.addReply(state, post, draft)
+                              .then(() => {
+                                setCommentDraft('');
+                                setCommentPostId(null);
+                              })
+                              .catch(() => {
+                                notify.toast(t3(lang, 'Failed to send reply', '回覆送出失敗，請稍後再試', '답글 전송에 실패했습니다'), 'error');
+                              });
                           }}
                         >
                           <Text style={styles.primaryBtnText}>{t3(lang, 'Send', '送出', '전송')}</Text>

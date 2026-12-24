@@ -58,6 +58,8 @@ class PawPartyMessagingService : FirebaseMessagingService() {
         val eventId = data["eventId"].orEmpty().ifBlank { message.messageId ?: System.currentTimeMillis().toString() }
         val fromName = data["fromName"].orEmpty().ifBlank { "Friend" }
         val preview = data["preview"].orEmpty()
+        val customTitle = data["title"].orEmpty().ifBlank { null }
+        val customBody = data["body"].orEmpty().ifBlank { null }
         val target = data["open_target"].orEmpty().ifBlank {
             if (type == "postcard") "postcard" else "social"
         }
@@ -81,6 +83,8 @@ class PawPartyMessagingService : FirebaseMessagingService() {
             preview = preview,
             target = target,
             language = lang,
+            customTitle = customTitle,
+            customBody = customBody,
         )
     }
 }

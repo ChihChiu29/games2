@@ -24,6 +24,7 @@ class PawPartyNativeBridgeModule(
 ) : ReactContextBaseJavaModule(reactCtx) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val platform by lazy { GenericPlatformBridge(reactCtx.applicationContext) }
     private var myStateListener: ((String) -> Unit)? = null
 
     override fun getName(): String = "PawPartyNative"
@@ -45,6 +46,7 @@ class PawPartyNativeBridgeModule(
         if (PawPartyBridgeHolder.onStateChangedListener === myStateListener) {
             PawPartyBridgeHolder.onStateChangedListener = null
         }
+        platform.fsUnlistenAll()
         scope.cancel()
         super.invalidate()
     }
@@ -557,5 +559,189 @@ class PawPartyNativeBridgeModule(
                 toDisplayNames = toNames,
             )
         }
+    }
+
+    // =========================================================================
+    // Generic Native Platform APIs (v4.31+ — Stable Shell for OTA-Driven Logic)
+    // =========================================================================
+
+    @ReactMethod
+    fun platformCapabilities(promise: Promise) {
+        promise.resolve(
+            JSONObject().apply {
+                put("version", 1)
+                put("auth", true)
+                put("firestore", true)
+                put("push", true)
+                put("notify", true)
+                put("kv", true)
+                put("steps", true)
+                put("widget", true)
+            }.toString(),
+        )
+    }
+
+    @ReactMethod
+    fun authGetUser(promise: Promise) {
+        scope.launch {
+            runCatching { platform.authGetUser() }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("AUTH_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun authGetIdToken(forceRefresh: Boolean, promise: Promise) {
+        scope.launch {
+            runCatching { platform.authGetIdToken(forceRefresh) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("AUTH_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsGetDoc(path: String, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsGetDoc(path) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsSetDoc(path: String, dataJson: String, merge: Boolean, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsSetDoc(path, dataJson, merge) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsUpdateDoc(path: String, dataJson: String, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsUpdateDoc(path, dataJson) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsDeleteDoc(path: String, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsDeleteDoc(path) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsAtomicUpdate(path: String, opsJson: String, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsAtomicUpdate(path, opsJson) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsQuery(collectionPath: String, optionsJson: String?, promise: Promise) {
+        scope.launch {
+            runCatching { platform.fsQuery(collectionPath, optionsJson) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsListen(subId: String, path: String, isCollection: Boolean, optionsJson: String?, promise: Promise) {
+        scope.launch {
+            runCatching {
+                platform.fsListen(subId, path, isCollection, optionsJson) { eventJson ->
+                    if (reactCtx.hasActiveReactInstance()) {
+                        reactCtx
+                            .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                            .emit("PawPartyFsEvent", eventJson)
+                    }
+                }
+            }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("FS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun fsUnlisten(subId: String) {
+        platform.fsUnlisten(subId)
+    }
+
+    @ReactMethod
+    fun pushSend(payloadJson: String, promise: Promise) {
+        scope.launch {
+            runCatching { platform.pushSend(payloadJson) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("PUSH_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun notifyPost(optionsJson: String, promise: Promise) {
+        runCatching { platform.notifyPost(optionsJson) }
+            .onSuccess { promise.resolve(it) }
+            .onFailure { promise.reject("NOTIFY_ERROR", it.message, it) }
+    }
+
+    @ReactMethod
+    fun notifyCancel(id: Int) {
+        platform.notifyCancel(id)
+    }
+
+    @ReactMethod
+    fun notifyMarkSeen(dedupKey: String) {
+        platform.notifyMarkSeen(dedupKey)
+    }
+
+    @ReactMethod
+    fun notifySetUnreadBadge(count: Int, languageCode: String?) {
+        platform.notifySetUnreadBadge(count, languageCode)
+    }
+
+    @ReactMethod
+    fun notifyCanPost(promise: Promise) {
+        promise.resolve(platform.notifyCanPost())
+    }
+
+    @ReactMethod
+    fun kvGet(key: String, promise: Promise) {
+        promise.resolve(platform.kvGet(key))
+    }
+
+    @ReactMethod
+    fun kvSet(key: String, value: String, promise: Promise) {
+        promise.resolve(platform.kvSet(key, value))
+    }
+
+    @ReactMethod
+    fun kvRemove(key: String, promise: Promise) {
+        promise.resolve(platform.kvRemove(key))
+    }
+
+    @ReactMethod
+    fun kvGetAll(prefix: String?, promise: Promise) {
+        promise.resolve(platform.kvGetAll(prefix))
+    }
+
+    @ReactMethod
+    fun stepsReadRecent(days: Int, promise: Promise) {
+        scope.launch {
+            runCatching { platform.stepsReadRecent(days) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("STEPS_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun widgetUpdate(payloadJson: String, promise: Promise) {
+        promise.resolve(platform.widgetUpdate(payloadJson))
     }
 }

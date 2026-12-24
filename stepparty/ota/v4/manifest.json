@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.41",
+  "bundleVersion": "1.42",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "e816c8487189f6677a2f26506a246ff4ecda065548992a2cbe8328d4b60598d5",
-  "changelogEn": "v1.41: Pure OTA upgrade — Group Chat posting, Daily Cheers, and Vote-to-Kick now run directly via OTA on the generic platform shell!",
-  "changelogZh": "v1.41：純 OTA 更新 — 群聊發送、每日加油與匿名投票移出改由 OTA 直接驅動，未來調整規則免重裝 APK！"
+  "sha256": "502200d8594dc3bff4e8f867a13195cdb9b99c068b00e2c9b90c9d144ab433ad",
+  "changelogEn": "v1.42: Fixed APK download progress %, offline write safety, reply double-tap protection, deep-link to Pets, and hardened Firestore security rules!",
+  "changelogZh": "v1.42：修復更新進度條顯示、離線寫入防卡住、回覆連點防重複、通知跳轉寵物頁，並強化 Firestore 安全規則！"
 }

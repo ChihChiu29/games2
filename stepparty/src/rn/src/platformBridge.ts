@@ -73,8 +73,17 @@ export interface PushSendPayload {
   body?: string;
 }
 
+export interface NotifyChannelOptions {
+  id: string;
+  name: string;
+  description?: string;
+  importance?: 'high' | 'default' | 'low' | 'min';
+  vibrate?: boolean;
+  showBadge?: boolean;
+}
+
 export interface NotifyPostOptions {
-  channel?: 'social' | 'pets' | 'updates' | 'unread';
+  channel?: string;
   id?: number;
   dedupKey?: string;
   title: string;
@@ -187,6 +196,10 @@ export const PlatformBridge = {
   },
 
   notify: {
+    async createChannel(options: NotifyChannelOptions): Promise<boolean> {
+      if (typeof Native?.notifyCreateChannel !== 'function') return false;
+      return Boolean(await Native.notifyCreateChannel(JSON.stringify(options)));
+    },
     async post(options: NotifyPostOptions): Promise<boolean> {
       return Boolean(await requireNativeMethod('notifyPost')(JSON.stringify(options)));
     },
@@ -196,10 +209,19 @@ export const PlatformBridge = {
     markSeen(dedupKey: string): void {
       Native?.notifyMarkSeen?.(dedupKey);
     },
-    setUnreadBadge(count: number, languageCode?: string): void {
+    setUnreadBadge(count: number, languageCode?: string, title?: string, body?: string): void {
+      if (typeof Native?.notifySetBadge === 'function') {
+        Native.notifySetBadge(
+          JSON.stringify({ count, languageCode: languageCode ?? 'auto', title, body }),
+        ).catch(() => {});
+        return;
+      }
       Native?.notifySetUnreadBadge?.(count, languageCode ?? 'auto');
     },
-    async canPost(): Promise<boolean> {
+    async canPost(channelId?: string): Promise<boolean> {
+      if (typeof Native?.notifyCanPostForChannel === 'function') {
+        return Boolean(await Native.notifyCanPostForChannel(channelId ?? null));
+      }
       if (typeof Native?.notifyCanPost !== 'function') return false;
       return Boolean(await Native.notifyCanPost());
     },

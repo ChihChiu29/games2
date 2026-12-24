@@ -56,6 +56,9 @@ export const ChatService = {
     if (!PlatformBridge.isAvailable() || needsNativeHydration) {
       return await PawPartyBridge.postBulletin(trimmed, effectiveCardId ?? null, mentionedUserIds);
     }
+    if (state.isOffline) {
+      throw new Error('Offline');
+    }
 
     const nowMs = Date.now();
     const postId = `post_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`;
@@ -122,14 +125,13 @@ export const ChatService = {
       }
     }
 
-    // Notify explicitly @mentioned users
+    // Notify explicitly @mentioned users (only push targets whose socialEvent write succeeded)
     if (cleanMentions.length > 0) {
       const preview = trimmed.slice(0, 60) || (attachedCard ? '📷 Postcard' : '');
       const mentionTargets: { uid: string; eventId: string }[] = [];
       await Promise.allSettled(
         cleanMentions.map(async targetUid => {
           const evId = `mention_${nowMs}_${targetUid.slice(0, 6)}`;
-          mentionTargets.push({ uid: targetUid, eventId: evId });
           await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
             id: evId,
             type: 'mention',
@@ -141,18 +143,21 @@ export const ChatService = {
             createdAtMs: nowMs,
             expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
           });
+          mentionTargets.push({ uid: targetUid, eventId: evId });
         }),
       );
-      PlatformBridge.push
-        .send({
-          roomId,
-          targets: mentionTargets,
-          type: 'mention',
-          fromName: senderName,
-          preview,
-          openTarget: 'social',
-        })
-        .catch(() => {});
+      if (mentionTargets.length > 0) {
+        PlatformBridge.push
+          .send({
+            roomId,
+            targets: mentionTargets,
+            type: 'mention',
+            fromName: senderName,
+            preview,
+            openTarget: 'social',
+          })
+          .catch(() => {});
+      }
     }
 
     // If a postcard/photo was attached, notify remaining room members (chat_photo)
@@ -171,7 +176,6 @@ export const ChatService = {
         await Promise.allSettled(
           otherMembers.map(async targetUid => {
             const evId = `photo_${nowMs}_${targetUid.slice(0, 6)}`;
-            photoTargets.push({ uid: targetUid, eventId: evId });
             await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
               id: evId,
               type: 'chat_photo',
@@ -183,18 +187,21 @@ export const ChatService = {
               createdAtMs: nowMs,
               expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
             });
+            photoTargets.push({ uid: targetUid, eventId: evId });
           }),
         );
-        PlatformBridge.push
-          .send({
-            roomId,
-            targets: photoTargets,
-            type: 'chat_photo',
-            fromName: senderName,
-            preview,
-            openTarget: 'social',
-          })
-          .catch(() => {});
+        if (photoTargets.length > 0) {
+          PlatformBridge.push
+            .send({
+              roomId,
+              targets: photoTargets,
+              type: 'chat_photo',
+              fromName: senderName,
+              preview,
+              openTarget: 'social',
+            })
+            .catch(() => {});
+        }
       }
     }
 
@@ -210,6 +217,9 @@ export const ChatService = {
     if (!PlatformBridge.isAvailable()) {
       PawPartyBridge.addBulletinComment(post.id, trimmed);
       return;
+    }
+    if (state.isOffline) {
+      throw new Error('Offline');
     }
 
     await enqueueForPost(post.id, async () => {
@@ -250,7 +260,6 @@ export const ChatService = {
       await Promise.allSettled(
         targetUids.map(async targetUid => {
           const evId = `reply_${nowMs}_${targetUid.slice(0, 6)}`;
-          pushTargets.push({ uid: targetUid, eventId: evId });
           await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
             id: evId,
             type: 'mention',
@@ -262,20 +271,23 @@ export const ChatService = {
             createdAtMs: nowMs,
             expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
           });
+          pushTargets.push({ uid: targetUid, eventId: evId });
         }),
       );
 
       // Best-effort non-blocking FCM push relay (~1s wakeup on Android 12-15)
-      PlatformBridge.push
-        .send({
-          roomId,
-          targets: pushTargets,
-          type: 'mention',
-          fromName: senderName,
-          preview,
-          openTarget: 'social',
-        })
-        .catch(() => {});
+      if (pushTargets.length > 0) {
+        PlatformBridge.push
+          .send({
+            roomId,
+            targets: pushTargets,
+            type: 'mention',
+            fromName: senderName,
+            preview,
+            openTarget: 'social',
+          })
+          .catch(() => {});
+      }
     });
   },
 
@@ -287,6 +299,9 @@ export const ChatService = {
     if (!PlatformBridge.isAvailable()) {
       PawPartyBridge.deleteBulletinComment(postId, commentId);
       return;
+    }
+    if (state.isOffline) {
+      throw new Error('Offline');
     }
 
     await enqueueForPost(postId, async () => {
@@ -308,6 +323,9 @@ export const ChatService = {
     if (!PlatformBridge.isAvailable()) {
       PawPartyBridge.toggleBulletinReaction(postId, emoji);
       return;
+    }
+    if (state.isOffline) {
+      throw new Error('Offline');
     }
 
     await enqueueForPost(postId, async () => {
@@ -331,7 +349,11 @@ export const ChatService = {
 
     if (!PlatformBridge.isAvailable()) {
       PawPartyBridge.deleteBulletinPost(post.id);
-      return true;
+      // Native ViewModel emits infoMessage toast; return false so UI does not double-toast
+      return false;
+    }
+    if (state.isOffline) {
+      throw new Error('Offline');
     }
 
     await enqueueForPost(post.id, async () => {

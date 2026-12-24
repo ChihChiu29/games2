@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.31` `#95` / Content `v1.41`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.32` `#96` / Content `v1.42`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -53,7 +53,7 @@ Rendered once above all 5 tabs:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.31 · 1.41]          [EN/中/한] [🎵] [↻] │
+│ 🐾 PawParty  [v4.32 · 1.42]          [EN/中/한] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
 │ [Global Banner Slot — 1-line marquee: OTA/APK/Off/Tips]  │
 ├──────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Rendered once above all 5 tabs:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.31 · 1.41`).
+- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.32 · 1.42`).
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by `src/rn/src/i18n.ts`.
   - **BGM Toggle (`🎵/🔇`)** — backed by thread-safe stop/release `BgmPlayer`.
@@ -76,7 +76,7 @@ Each tab lives under `src/rn/src/tabs/`:
 2. **`PetsTab.tsx` (`🐾 Pets`)** — 3 subtabs using shared `<PetTile>` (`✓1`/`✓2`/`✓3` squad badges): **Pets (`🐾 圖鑑`)**, **Gacha (`🎁 扭蛋`)** (monthly banner + `🔥 +5%` featured roster), **Snacks (`🍓 點心`)** (bag + walking-accelerated foraging `+1h / 2,000 raw steps`).
 3. **`SocialTab.tsx` (`💬 Chat`)** — Subtabs: **Group Chat (`💬 群聊`)** (500-message cap, persistent 1-tap bottom composer with auto-scroll, `@`/`＠` tagging, implicit reply-thread notifications, emoji reactions, `ConfirmDialog`-guarded deletes via OTA `ChatService` + `PlatformBridge`, on-the-fly postcard attach) & **Postcards (`✉️ 明信片`)** (unified timeline, multi-recipient pan & zoom composer, `PostcardViewerDialog`).
 4. **`HistoryTab.tsx` (`📊 History`)** — Defaults to **My Daily Steps (`📊 我的每日步數`)** (`DailyStepsChart`, works offline for recent days) + **Weekly Ranks (`🏆 每週排名`)** with pet icons & medals.
-5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Notifications status & Test card → Avatar & Health Connect → **Profile & Room** (with one-tap Share Room ID) → **Versions & Updates** (outline manual check buttons; coral CTA when update is available).
+5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Avatar & Health Connect → **Profile & Room** (with one-tap Share Room ID) → **Notifications** (status + Enable / Test card) → **Versions & Updates** (outline manual check buttons; coral CTA when update is available).
 
 ---
 
@@ -92,9 +92,9 @@ Renders **one** root `<Modal transparent animationType="fade">` containing all a
 | File / Dialog | Purpose | Entry Points |
 |---|---|---|
 | `PetCareDialog.tsx` | Inspect pet, animated poke (`+0.02♥`, max `+0.25♥/day`, silent bounce at cap), feed snack, equip/squad toggle, heart boost rules. | Party tab (own pet), Pets Collection, Gacha Reveal. |
-| `FriendVisitDialog.tsx` | 3-pat playful cheering (`🐾🐾○ (2/3)` → `+0.1♥` daily Cheer), gift snack, view streak, vote-to-kick. | Party tab (any friend's pet), History tab. |
-| `PostcardDialogs.tsx` (`PostcardComposerDialog`, `PostcardDeliveryDialog`, `PostcardViewerDialog`) | Pick photo → pan/zoom/crop (`PostcardPhotoCropper`) → banner frame → messenger pet → bake standalone WebP; animated delivery accept/decline; full-size viewer with Save to Gallery, Pin up to 5 Showoffs, Delete. | Social → Postcards, Social → Chat attach, Party Showoff tap, auto-pushed on any tab on delivery. |
-| `EventDialogs.tsx` (`GachaResultDialog`, `WeeklyRecapDialog`, `ForageDropsDialog`, `SocialInboxDialog`, `KickedNoticeDialog`) | Gacha reveal, Sunday weekly podium recap, foraging snack drops, received cheers/snacks/mentions inbox, anonymous room kick notice. | Pets → Gacha or auto-pushed on **any tab** via `DialogHost`. |
+| `FriendVisitDialog.tsx` | 3-pat playful cheering (`🐾🐾○ (2/3)` → `+0.1♥` daily Cheer), view streak, anonymous vote-to-kick. | Party tab (any friend's pet). |
+| `PostcardDialogs.tsx` (`PostcardComposerDialog`, `PostcardDeliveryDialog`, `PostcardViewerDialog`, `MomentComposerDialog`) | Pick photo → pan/zoom/crop (`PostcardPhotoCropper`) → banner frame → messenger pet → bake standalone WebP; animated delivery accept/decline; full-size viewer with Save to Gallery, Pin up to 5 Showoffs, Delete. | Social → Postcards, Social → Chat attach, Party Showoff tap, auto-pushed on any tab on delivery. |
+| `EventDialogs.tsx` (`GiftSnackDialog`, `GachaResultDialog`, `WeeklyRecapDialog`, `ForageDropsDialog`, `SocialInboxDialog`, `KickedDialog`) | Gift snack to a friend, Gacha reveal, Sunday weekly podium recap, foraging snack drops, received cheers/snacks/mentions inbox, anonymous room kick notice. | Pets → Snacks / Gacha or auto-pushed on **any tab** via `DialogHost`. |
 | `ConfirmDialog.tsx` | Standardized confirmation / info / error alert (replaces raw `Alert.alert`). | Update results, Delete post/reply/postcard, Kick vote confirm. |
 
 ---
@@ -125,7 +125,7 @@ To deliver ~1-second OS notifications at $0/month (Firebase Spark + Cloudflare W
 3. **Strict Local Deduplication:**
    - Every notification ID (`postcard:<id>`, `social:<id>`, or OTA `dedupKey`) is recorded in `pawparty_notify_prefs` (`notified_ids_csv`, capped to last 200 IDs, comma-sanitized) so all 3 layers and foreground dialogs **never** double-notify the user.
 4. **Deep-Link Tap Action:**
-   - Tapping an Android OS notification launches `MainActivity` with an intent extra (`open_target = "postcard" | "social" | "pets"`), wired via `pendingOpenTarget` to navigate directly to Chat or Postcards on both cold and warm launches.
+   - Tapping an Android OS notification launches `MainActivity` with an intent extra (`open_target = "postcard" | "social" | "pets"`), wired via `pendingOpenTarget` to navigate directly to Chat, Postcards, or Pets on both cold and warm launches.
 
 ---
 
@@ -192,4 +192,4 @@ stepparty/src/rn/src/
 - **Phase 2 & 3 (`v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Modular tabs, `GlobalHeader`, `AppDialog`, `PetTile`, `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, explicit native `isOffline`.
 - **Phase 4 (`v4.18`–`v4.19`):** Initial `PawPartyNotificationHelper.kt` & background notification channels.
 - **Phase 5 (`v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Interactive `PostcardPhotoCropper`, multi-recipient postcards, 3-pet squad (`👑 Lead ×1.5`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill, Group Chat (`💬 Chat`, 500-message cap, `@`/`＠` tagging, implicit reply notifications, unread badge), **3-Layer $0 Push Notifications** (Cloudflare Worker FCM relay + auto-reconnecting listeners + `KEEP` WorkManager + `pawparty_social_v2` heads-up channel + `pendingOpenTarget` deep-link), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)**, removal of ~6,100 lines of dead v3 Compose UI, 10s local-only HC ticker, 1-line marquee banner + rotating tips, and `4×1` animated Home Screen Widget.
-- **Phase 6 (Content `v1.41` — Pure OTA, Zero APK Reinstall):** Closed §1, §2, and §6 `design_principle.md` gaps entirely via OTA on the `v4.31` generic shell: added channel-isolated state hooks (`state/useChannels.ts`), decomposed `App.tsx` (798 → 360 lines) into `OnboardingScreen.tsx` + `useRotatingTips.ts` + `useUpdateOrchestrator.tsx`, split `SocialTab.tsx` (728 → 77 lines) into `GroupChatPane.tsx` + `PostcardsPane.tsx`, and migrated Group Chat posting (`ChatService.postBulletin`), Daily Cheer (`SocialService.cheerFriend` + reactive `useOtaCheeredIds` / `PlatformBridge.kv`), and Anonymous Vote-to-Kick (`SocialService.voteToKick` using atomic `arrayUnion`/`arrayRemove`) into OTA JS.
+- **Phase 6 (Content `v1.41`–`v1.42` + App Shell `v4.32` `#96`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings: added channel-isolated state hooks (`state/useChannels.ts`), decomposed `App.tsx` (798 → 365 lines) and `SocialTab.tsx` (728 → 77 lines), migrated Group Chat posting/replies/reactions/deletes (`ChatService`), Daily Cheer (`SocialService` + reactive `useOtaCheeredIds`), and Anonymous Vote-to-Kick (`arrayUnion`/`arrayRemove` + hardened `firestore.rules` preventing single-user 3-vote forgery & non-member post deletion), fixed APK banner `%` scale & `open_target="pets"`, and upgraded `GenericPlatformBridge.kt` with 12s Firestore timeouts (preventing offline UI hangs), dynamic `notifyCreateChannel`, per-channel `canPost(channelId)`, and OTA-supplied badge `title`/`body`.

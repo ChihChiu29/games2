@@ -1,5 +1,6 @@
 package com.stepparty.app.rn
 
+import android.app.NotificationManager
 import android.content.Context
 import android.util.Log
 import com.google.firebase.FirebaseApp
@@ -21,6 +22,7 @@ import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
@@ -42,6 +44,7 @@ class GenericPlatformBridge(private val appContext: Context) {
         private const val TAG = "PawPartyPlatform"
         private const val KV_PREFS_NAME = "pawparty_ota_kv"
         private const val MAX_LISTENERS = 32
+        private const val FS_OP_TIMEOUT_MS = 12_000L
     }
 
     private fun isFirebaseReady(): Boolean = runCatching {
@@ -92,17 +95,17 @@ class GenericPlatformBridge(private val appContext: Context) {
         return parts.joinToString("/")
     }
 
-    suspend fun fsGetDoc(path: String): String {
+    suspend fun fsGetDoc(path: String): String = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         val snap = requireDb().document(validateDocPath(path)).get().await()
-        return JSONObject().apply {
+        JSONObject().apply {
             put("exists", snap.exists())
             put("id", snap.id)
             put("data", if (snap.exists()) mapToJson(snap.data) else JSONObject.NULL)
         }.toString()
     }
 
-    suspend fun fsSetDoc(path: String, dataJson: String, merge: Boolean): Boolean {
+    suspend fun fsSetDoc(path: String, dataJson: String, merge: Boolean): Boolean = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         val map = jsonToMap(JSONObject(dataJson))
         val ref = requireDb().document(validateDocPath(path))
@@ -111,20 +114,20 @@ class GenericPlatformBridge(private val appContext: Context) {
         } else {
             ref.set(map).await()
         }
-        return true
+        true
     }
 
-    suspend fun fsUpdateDoc(path: String, dataJson: String): Boolean {
+    suspend fun fsUpdateDoc(path: String, dataJson: String): Boolean = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         val map = jsonToMap(JSONObject(dataJson))
         requireDb().document(validateDocPath(path)).update(map).await()
-        return true
+        true
     }
 
-    suspend fun fsDeleteDoc(path: String): Boolean {
+    suspend fun fsDeleteDoc(path: String): Boolean = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         requireDb().document(validateDocPath(path)).delete().await()
-        return true
+        true
     }
 
     /**
@@ -134,7 +137,7 @@ class GenericPlatformBridge(private val appContext: Context) {
      * - `{"op": "mapArrayToggle", "field": "reactions", "key": "❤️", "value": "<uid>", "pruneEmpty": true, "mirrorArrayField": "likedBy"}`
      * - `{"op": "setField", "field": "...", "value": ...}`
      */
-    suspend fun fsAtomicUpdate(path: String, opsJson: String): String {
+    suspend fun fsAtomicUpdate(path: String, opsJson: String): String = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         val db = requireDb()
         val docRef = db.document(validateDocPath(path))
@@ -235,13 +238,13 @@ class GenericPlatformBridge(private val appContext: Context) {
             Pair(true, currentData as Map<String, Any?>)
         }.await()
 
-        return JSONObject().apply {
+        JSONObject().apply {
             put("applied", result.first)
             put("data", if (result.second != null) mapToJson(result.second) else JSONObject.NULL)
         }.toString()
     }
 
-    suspend fun fsQuery(collectionPath: String, optionsJson: String?): String {
+    suspend fun fsQuery(collectionPath: String, optionsJson: String?): String = withTimeout(FS_OP_TIMEOUT_MS) {
         repo.ensureSignedIn()
         val query = buildQuery(requireDb(), validateCollectionPath(collectionPath), optionsJson)
         val snap = query.get().await()
@@ -254,7 +257,7 @@ class GenericPlatformBridge(private val appContext: Context) {
                 },
             )
         }
-        return arr.toString()
+        arr.toString()
     }
 
     suspend fun fsListen(
@@ -468,17 +471,48 @@ class GenericPlatformBridge(private val appContext: Context) {
     // 4. Generic Android OS Notifications
     // -------------------------------------------------------------------------
 
+    private fun resolveChannelId(raw: String?): String {
+        val clean = raw?.trim().orEmpty()
+        return when (clean.lowercase()) {
+            "", "social" -> PawPartyNotificationHelper.CHANNEL_SOCIAL
+            "pets" -> PawPartyNotificationHelper.CHANNEL_PETS
+            "updates" -> PawPartyNotificationHelper.CHANNEL_UPDATES
+            "unread" -> PawPartyNotificationHelper.CHANNEL_UNREAD
+            else -> clean
+        }
+    }
+
+    fun notifyCreateChannel(optionsJson: String): Boolean {
+        val obj = JSONObject(optionsJson)
+        val id = obj.optString("id", "").trim()
+        val name = obj.optString("name", "").trim()
+        if (id.isEmpty() || name.isEmpty()) return false
+        val desc = obj.optString("description", "")
+        val importance = when (obj.optString("importance", "default").lowercase()) {
+            "high" -> NotificationManager.IMPORTANCE_HIGH
+            "low" -> NotificationManager.IMPORTANCE_LOW
+            "min" -> NotificationManager.IMPORTANCE_MIN
+            else -> NotificationManager.IMPORTANCE_DEFAULT
+        }
+        val vibrate = obj.optBoolean("vibrate", importance >= NotificationManager.IMPORTANCE_DEFAULT)
+        val showBadge = obj.optBoolean("showBadge", true)
+        return PawPartyNotificationHelper.createChannel(
+            context = appContext,
+            id = id,
+            name = name,
+            descriptionText = desc,
+            importance = importance,
+            enableVibration = vibrate,
+            showBadge = showBadge,
+        )
+    }
+
     fun notifyPost(optionsJson: String): Boolean {
         val obj = JSONObject(optionsJson)
         val title = obj.optString("title", "").trim()
         val body = obj.optString("body", "").trim()
         if (title.isEmpty()) return false
-        val channel = when (obj.optString("channel", "social").lowercase()) {
-            "pets" -> PawPartyNotificationHelper.CHANNEL_PETS
-            "updates" -> PawPartyNotificationHelper.CHANNEL_UPDATES
-            "unread" -> PawPartyNotificationHelper.CHANNEL_UNREAD
-            else -> PawPartyNotificationHelper.CHANNEL_SOCIAL
-        }
+        val channel = resolveChannelId(obj.optString("channel", "social"))
         val dedupKey = obj.optString("dedupKey", "").ifBlank { null }
         val openTarget = obj.optString("openTarget", "social").ifBlank { "social" }
         val explicitId = if (obj.has("id") && !obj.isNull("id")) obj.optInt("id", 0) else 0
@@ -503,12 +537,30 @@ class GenericPlatformBridge(private val appContext: Context) {
         }
     }
 
-    fun notifySetUnreadBadge(count: Int, languageCode: String?) {
+    fun notifySetUnreadBadge(
+        count: Int,
+        languageCode: String?,
+        customTitle: String? = null,
+        customBody: String? = null,
+    ) {
         val lang = AppLanguage.resolve(languageCode ?: "auto")
-        PawPartyNotificationHelper.notifyUnreadChatBadge(appContext, count, lang)
+        PawPartyNotificationHelper.notifyUnreadChatBadge(appContext, count, lang, customTitle, customBody)
     }
 
-    fun notifyCanPost(): Boolean = PawPartyNotificationHelper.canPost(appContext)
+    fun notifySetBadge(optionsJson: String): Boolean {
+        val obj = JSONObject(optionsJson)
+        val count = obj.optInt("count", 0)
+        val lang = obj.optString("languageCode", "auto")
+        val title = if (obj.has("title") && !obj.isNull("title")) obj.optString("title", "").ifBlank { null } else null
+        val body = if (obj.has("body") && !obj.isNull("body")) obj.optString("body", "").ifBlank { null } else null
+        notifySetUnreadBadge(count, lang, title, body)
+        return true
+    }
+
+    fun notifyCanPost(channelId: String? = null): Boolean {
+        val resolved = if (channelId.isNullOrBlank()) null else resolveChannelId(channelId)
+        return PawPartyNotificationHelper.canPost(appContext, resolved)
+    }
 
     // -------------------------------------------------------------------------
     // 5. Generic Local KV Storage (Isolated from Native DataStore)

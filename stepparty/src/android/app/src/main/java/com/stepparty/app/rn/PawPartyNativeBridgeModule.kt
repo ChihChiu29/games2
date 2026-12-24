@@ -685,6 +685,13 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun notifyCreateChannel(optionsJson: String, promise: Promise) {
+        runCatching { platform.notifyCreateChannel(optionsJson) }
+            .onSuccess { promise.resolve(it) }
+            .onFailure { promise.reject("NOTIFY_ERROR", it.message, it) }
+    }
+
+    @ReactMethod
     fun notifyPost(optionsJson: String, promise: Promise) {
         runCatching { platform.notifyPost(optionsJson) }
             .onSuccess { promise.resolve(it) }
@@ -707,8 +714,20 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun notifySetBadge(optionsJson: String, promise: Promise) {
+        runCatching { platform.notifySetBadge(optionsJson) }
+            .onSuccess { promise.resolve(it) }
+            .onFailure { promise.reject("NOTIFY_ERROR", it.message, it) }
+    }
+
+    @ReactMethod
     fun notifyCanPost(promise: Promise) {
-        promise.resolve(platform.notifyCanPost())
+        promise.resolve(platform.notifyCanPost(null))
+    }
+
+    @ReactMethod
+    fun notifyCanPostForChannel(channelId: String?, promise: Promise) {
+        promise.resolve(platform.notifyCanPost(channelId))
     }
 
     @ReactMethod

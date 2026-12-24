@@ -37,6 +37,7 @@ export function GroupChatPane({
 
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -417,10 +418,15 @@ export function GroupChatPane({
                       maxLength={80}
                     />
                     <TouchableOpacity
-                      disabled={commentDraft.trim().length === 0}
-                      style={[styles.smallPrimaryBtn, commentDraft.trim().length === 0 && styles.disabledBtn]}
+                      disabled={commentDraft.trim().length === 0 || isSendingReply}
+                      style={[
+                        styles.smallPrimaryBtn,
+                        (commentDraft.trim().length === 0 || isSendingReply) && styles.disabledBtn,
+                      ]}
                       onPress={() => {
+                        if (isSendingReply) return;
                         const draft = commentDraft;
+                        setIsSendingReply(true);
                         ChatService.addReply(state, post, draft)
                           .then(() => {
                             setCommentDraft('');
@@ -428,10 +434,15 @@ export function GroupChatPane({
                           })
                           .catch(() => {
                             notify.toast(t3(lang, 'Failed to send reply', '回覆送出失敗，請稍後再試', '답글 전송에 실패했습니다'), 'error');
+                          })
+                          .finally(() => {
+                            setIsSendingReply(false);
                           });
                       }}
                     >
-                      <Text style={styles.primaryBtnText}>{t3(lang, 'Send', '送出', '전송')}</Text>
+                      <Text style={styles.primaryBtnText}>
+                        {isSendingReply ? '...' : t3(lang, 'Send', '送出', '전송')}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 )}

@@ -315,7 +315,9 @@ export function SettingsTab({
               )}
               <TouchableOpacity
                 style={[styles.primaryBtn, { marginTop: 8 }]}
-                onPress={() => Linking.openURL(fallbackApkUpdate.downloadUrl)}
+                onPress={() => {
+                  Linking.openURL(fallbackApkUpdate.downloadUrl).catch(() => {});
+                }}
               >
                 <Text style={styles.primaryBtnText}>
                   {isZh ? `⬇️ 下載主體 APK v${fallbackApkUpdate.versionName}` : `⬇️ Download APK v${fallbackApkUpdate.versionName}`}

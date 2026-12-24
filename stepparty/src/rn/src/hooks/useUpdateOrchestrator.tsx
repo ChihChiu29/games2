@@ -11,11 +11,23 @@ import {
 import { useNotify } from '../notifications/NotificationCenter';
 import type { OtaCheckResult, PawPartyState } from '../types';
 
+export interface UpdatesChannelSlice {
+  nativeVersionName: string;
+  nativeVersionCode: number;
+  activeJsVersion: string;
+  isUsingOta: boolean;
+  nativeUpdate: PawPartyState['nativeUpdate'];
+  availableOtaUpdate: PawPartyState['availableOtaUpdate'];
+  isCheckingNativeUpdate: boolean;
+  isDownloadingNativeUpdate: boolean;
+  nativeUpdateProgress: number;
+}
+
 /**
  * Click-to-update orchestrator for both Content Patch (OTA) and App Shell (APK) updates.
  * Drives GlobalBannerSlot priority 100 (OTA) and priority 90 (App Shell) without auto-updating.
  */
-export function useUpdateOrchestrator(state: PawPartyState | null) {
+export function useUpdateOrchestrator(state: PawPartyState | null, updates: UpdatesChannelSlice) {
   const dialog = useDialog();
   const notify = useNotify();
   const lang = state?.language ?? 'en';
@@ -59,8 +71,8 @@ export function useUpdateOrchestrator(state: PawPartyState | null) {
     };
   }, [state?.initialized]);
 
-  const activeOtaBanner = state?.availableOtaUpdate?.updated
-    ? state.availableOtaUpdate
+  const activeOtaBanner = updates.availableOtaUpdate?.updated
+    ? updates.availableOtaUpdate
     : otaBanner?.updated
       ? otaBanner
       : null;
@@ -126,10 +138,10 @@ export function useUpdateOrchestrator(state: PawPartyState | null) {
 
   // App Shell (APK) update banner (priority 90)
   useEffect(() => {
-    if (state?.nativeUpdate) {
-      const ver = state.nativeUpdate.versionName;
-      const downloading = !!state.isDownloadingNativeUpdate;
-      const pct = Math.max(0, Math.min(100, Math.round(state.nativeUpdateProgress ?? 0)));
+    if (updates.nativeUpdate) {
+      const ver = updates.nativeUpdate.versionName;
+      const downloading = !!updates.isDownloadingNativeUpdate;
+      const pct = Math.max(0, Math.min(100, Math.round((updates.nativeUpdateProgress ?? 0) * 100)));
       notify.setBanner({
         id: 'shell_update',
         tone: 'update',
@@ -156,9 +168,9 @@ export function useUpdateOrchestrator(state: PawPartyState | null) {
       notify.dismissBanner('shell_update');
     }
   }, [
-    state?.nativeUpdate?.versionName,
-    state?.isDownloadingNativeUpdate,
-    state?.nativeUpdateProgress,
+    updates.nativeUpdate?.versionName,
+    updates.isDownloadingNativeUpdate,
+    updates.nativeUpdateProgress,
     lang,
   ]);
 
@@ -224,7 +236,9 @@ export function useUpdateOrchestrator(state: PawPartyState | null) {
               }
               cancelLabel={isZh ? '稍後' : 'Later'}
               confirmLabel={isZh ? '下載 APK' : 'Download APK'}
-              onConfirm={() => Linking.openURL(url)}
+              onConfirm={() => {
+                Linking.openURL(url).catch(() => {});
+              }}
               onClose={close}
             />
           ),

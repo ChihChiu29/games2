@@ -48,7 +48,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && (
         request.auth.uid == userId ||
         (exists(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(userId)) &&
-         get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(userId)).data.voters.size() >= 3)
+         get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(userId)).data.voters.toSet().size() >= 3)
       );
     }
 
@@ -80,26 +80,42 @@ service cloud.firestore {
         && (resource.data.toUserId == request.auth.uid || resource.data.fromUserId == request.auth.uid);
     }
 
-    // Room bulletin / Moments feed (keeps latest 50 posts per room):
+    // Room bulletin / Group Chat feed (keeps latest 500 posts per room):
     match /rooms/{roomId}/bulletin/{postId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.authorUserId == request.auth.uid;
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy', 'reactions', 'comments']);
-      allow delete: if request.auth != null;
+      allow delete: if request.auth != null
+        && (resource.data.authorUserId == request.auth.uid
+            || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)));
     }
 
     // Anonymous vote-to-kick (DB-level privacy: targeted player can NEVER read their own votes):
+    // Each caller can only add or remove their own UID in `voters` (prevents single-user 3-vote forgery).
     match /rooms/{roomId}/kickVotes/{targetUserId} {
       allow get: if request.auth != null && request.auth.uid != targetUserId;
       allow list: if request.auth != null
         && resource.data.targetUserId != request.auth.uid;
-      allow create, update: if request.auth != null
+      allow create: if request.auth != null
         && request.auth.uid != targetUserId
-        && request.resource.data.targetUserId == targetUserId;
+        && request.resource.data.targetUserId == targetUserId
+        && request.resource.data.voters is list
+        && request.resource.data.voters == [request.auth.uid];
+      allow update: if request.auth != null
+        && request.auth.uid != targetUserId
+        && request.resource.data.targetUserId == targetUserId
+        && request.resource.data.voters is list
+        && resource.data.voters is list
+        && request.resource.data.voters.size() == request.resource.data.voters.toSet().size()
+        && request.resource.data.voters.toSet().difference(resource.data.voters.toSet()).hasOnly([request.auth.uid])
+        && resource.data.voters.toSet().difference(request.resource.data.voters.toSet()).hasOnly([request.auth.uid]);
       allow delete: if request.auth != null
-        && request.auth.uid != targetUserId;
+        && request.auth.uid != targetUserId
+        && (resource.data.voters.toSet().size() >= 3
+            || resource.data.voters.size() == 0
+            || resource.data.voters == [request.auth.uid]);
     }
 
     // Anonymous kick notice & 7-day rejoin cooldown (zero voter IDs stored):
@@ -110,7 +126,7 @@ service cloud.firestore {
         (request.auth.uid == targetUserId &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['noticed'])) ||
         (exists(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)) &&
-         get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)).data.voters.size() >= 3)
+         get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)).data.voters.toSet().size() >= 3)
       );
       allow delete: if request.auth != null
         && request.auth.uid == targetUserId
@@ -118,7 +134,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.auth.uid != targetUserId
         && exists(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId))
-        && get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)).data.voters.size() >= 3;
+        && get(/databases/$(database)/documents/rooms/$(roomId)/kickVotes/$(targetUserId)).data.voters.toSet().size() >= 3;
     }
   }
 }

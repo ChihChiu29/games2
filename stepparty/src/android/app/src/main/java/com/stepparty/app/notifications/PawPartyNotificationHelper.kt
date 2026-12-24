@@ -83,7 +83,29 @@ object PawPartyNotificationHelper {
         channels.forEach { nm.createNotificationChannel(it) }
     }
 
-    fun canPost(context: Context): Boolean {
+    /** Generic helper allowing OTA JS to register new Android notification channels dynamically. */
+    fun createChannel(
+        context: Context,
+        id: String,
+        name: String,
+        descriptionText: String = "",
+        importance: Int = NotificationManager.IMPORTANCE_DEFAULT,
+        enableVibration: Boolean = true,
+        showBadge: Boolean = true,
+    ): Boolean {
+        if (id.isBlank() || name.isBlank()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        val ch = NotificationChannel(id.trim(), name.trim(), importance).apply {
+            description = descriptionText
+            enableVibration(enableVibration)
+            setShowBadge(showBadge)
+        }
+        nm.createNotificationChannel(ch)
+        return true
+    }
+
+    fun canPost(context: Context, channelId: String? = CHANNEL_SOCIAL): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -92,9 +114,9 @@ object PawPartyNotificationHelper {
             if (!granted) return false
         }
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrBlank()) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            val ch = nm?.getNotificationChannel(CHANNEL_SOCIAL)
+            val ch = nm?.getNotificationChannel(channelId)
             if (ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE) return false
         }
         return true
@@ -103,7 +125,7 @@ object PawPartyNotificationHelper {
     private fun safeNotifId(dedupKey: String): Int =
         (dedupKey.hashCode() and 0x0FFFFFFF) + 10_000
 
-    /** Generic OS notification helper for OTA-driven notification titles, bodies, and dedup keys. */
+    /** Generic OS notification helper for OTA-driven notification titles, bodies, channels, and dedup keys. */
     fun notifyGeneric(
         context: Context,
         channelId: String = CHANNEL_SOCIAL,
@@ -113,7 +135,7 @@ object PawPartyNotificationHelper {
         dedupKey: String? = null,
         explicitId: Int? = null,
     ): Boolean {
-        if (title.isBlank() || !canPost(context)) return false
+        if (title.isBlank() || !canPost(context, channelId)) return false
         if (!dedupKey.isNullOrBlank() && !markIfNew(context, dedupKey)) return false
         ensureChannels(context)
         val notifId = explicitId ?: safeNotifId(dedupKey ?: "$title:$body:${System.currentTimeMillis()}")
@@ -231,19 +253,25 @@ object PawPartyNotificationHelper {
      * Posts/updates a silent notification that drives Android's launcher icon badge counter (`setNumber`).
      * No sound, no vibration, no heads-up popup; cleared automatically when the user opens the Chat tab.
      */
-    fun notifyUnreadChatBadge(context: Context, unreadCount: Int, language: AppLanguage) {
+    fun notifyUnreadChatBadge(
+        context: Context,
+        unreadCount: Int,
+        language: AppLanguage,
+        customTitle: String? = null,
+        customBody: String? = null,
+    ) {
         if (unreadCount <= 0) {
             cancelUnreadChatBadge(context)
             return
         }
-        if (!canPost(context)) return
+        if (!canPost(context, CHANNEL_UNREAD)) return
         ensureChannels(context)
-        val title = when (language) {
+        val title = customTitle?.takeIf { it.isNotBlank() } ?: when (language) {
             AppLanguage.ZH -> "爪步派對 群聊"
             AppLanguage.KO -> "포파티 그룹 채팅"
             AppLanguage.EN -> "PawParty Chat"
         }
-        val body = when (language) {
+        val body = customBody?.takeIf { it.isNotBlank() } ?: when (language) {
             AppLanguage.ZH -> "有 $unreadCount 則未讀訊息"
             AppLanguage.KO -> "읽지 않은 메시지 ${unreadCount}개"
             AppLanguage.EN -> if (unreadCount == 1) "1 unread message" else "$unreadCount unread messages"

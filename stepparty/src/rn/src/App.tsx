@@ -60,7 +60,7 @@ function PawPartyShell({
 
   const dialog = useDialog();
   const notify = useNotify();
-  const { local, gacha, postcards, room } = useChannels(state);
+  const { local, gacha, postcards, room, updates } = useChannels(state);
   const lang = local.language;
   const isZh = lang === 'zh';
 
@@ -89,7 +89,7 @@ function PawPartyShell({
     fallbackApkUpdate,
     handleManualOtaCheck,
     handleManualShellCheck,
-  } = useUpdateOrchestrator(state);
+  } = useUpdateOrchestrator(state, updates);
 
   // Rotating low-priority gameplay tips banner
   useRotatingTips(Boolean(local.initialized && local.profile?.setupComplete), lang);
@@ -106,6 +106,9 @@ function PawPartyShell({
       setTab(2);
       setRequestedSocialSub(1);
       PawPartyBridge.loadPostcards();
+    } else if (target === 'pets') {
+      setTab(1);
+      PawPartyBridge.loadGachaData();
     }
     PawPartyBridge.consumePendingOpenTarget();
   }, [local.pendingOpenTarget, local.initialized, local.profile?.setupComplete]);

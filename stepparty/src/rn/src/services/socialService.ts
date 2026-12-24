@@ -118,6 +118,9 @@ export const SocialService = {
       PawPartyBridge.cheerFriend(targetUserId, targetDisplayName);
       return true;
     }
+    if (state.isOffline) {
+      throw new Error('Offline');
+    }
 
     const today = ensureCacheDay();
     if (inFlightCheers.has(targetUserId) || cheeredCacheSet.has(targetUserId)) return false;
@@ -173,7 +176,11 @@ export const SocialService = {
 
     if (!PlatformBridge.isAvailable()) {
       PawPartyBridge.voteToKick(targetUserId, targetDisplayName);
-      return { voted: true, kicked: false, voteCount: 0 };
+      // Native ViewModel emits its own infoMessage toast; mark skipped to avoid false (0/3) or double toast
+      return { voted: false, kicked: false, voteCount: 0, skipped: true };
+    }
+    if (state.isOffline) {
+      throw new Error('Offline');
     }
 
     if (inFlightKickVotes.has(targetUserId)) {
@@ -218,15 +225,24 @@ export const SocialService = {
 
       if (finalVoters.length >= KICK_VOTE_THRESHOLD) {
         const bannedUntilMs = nowMs + KICK_COOLDOWN_MS;
-        await PlatformBridge.fs.setDoc(`rooms/${roomId}/kicks/${targetUserId}`, {
-          roomId,
-          targetUserId,
-          kickedAtMs: nowMs,
-          bannedUntil: PlatformBridge.fs.timestampMs(bannedUntilMs),
-          bannedUntilMs,
-          noticed: false,
-          expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
-        });
+        try {
+          await PlatformBridge.fs.setDoc(`rooms/${roomId}/kicks/${targetUserId}`, {
+            roomId,
+            targetUserId,
+            kickedAtMs: nowMs,
+            bannedUntil: PlatformBridge.fs.timestampMs(bannedUntilMs),
+            bannedUntilMs,
+            noticed: false,
+            expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
+          });
+        } catch (err) {
+          // If a concurrent 3rd/4th voter already finalized the kick and deleted kickVotes, treat as kicked
+          const checkSnap = await PlatformBridge.fs.getDoc(votePath).catch(() => null);
+          if (checkSnap && !checkSnap.exists) {
+            return { voted: true, kicked: true, voteCount: finalVoters.length };
+          }
+          throw err;
+        }
         await PlatformBridge.fs.deleteDoc(`rooms/${roomId}/members/${targetUserId}`).catch(() => {});
         await PlatformBridge.fs.deleteDoc(votePath).catch(() => {});
         return { voted: true, kicked: true, voteCount: finalVoters.length };

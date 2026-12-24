@@ -2740,10 +2740,55 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun addBulletinComment(postId: String, text: String) {
         val profile = _uiState.value.profile
-        if (profile.roomId.isBlank() || postId.isBlank() || text.trim().isEmpty() || !repo.isConfigured()) return
+        val trimmed = text.trim().take(BulletinPost.MAX_COMMENT_LENGTH)
+        if (profile.roomId.isBlank() || postId.isBlank() || trimmed.isEmpty() || !repo.isConfigured()) return
+        val post = _uiState.value.bulletinPosts.firstOrNull { it.id == postId }
         viewModelScope.launch {
             runCatching {
-                repo.addBulletinComment(profile.roomId, postId, profile.displayName, text)
+                repo.addBulletinComment(profile.roomId, postId, profile.displayName, trimmed)
+            }.onSuccess {
+                if (post != null) {
+                    val targets = buildList {
+                        add(post.authorUserId)
+                        addAll(post.mentionedUserIds)
+                        addAll(post.comments.map { it.authorUserId })
+                    }.filter { it.isNotBlank() && it != profile.userId }
+                        .distinct()
+                        .take(20)
+                    if (targets.isNotEmpty()) {
+                        val nowMs = System.currentTimeMillis()
+                        val preview = "↩ ${trimmed.take(58)}"
+                        val senderName = profile.displayName.ifBlank { "Friend" }
+                        val replyTargets = mutableListOf<Pair<String, String>>()
+                        for (targetUid in targets) {
+                            val evId = "reply_${nowMs}_${targetUid.take(6)}"
+                            replyTargets.add(targetUid to evId)
+                            runCatching {
+                                repo.sendSocialEvent(
+                                    roomId = profile.roomId,
+                                    event = SocialEvent(
+                                        id = evId,
+                                        type = SocialEvent.TYPE_MENTION,
+                                        fromUserId = profile.userId,
+                                        fromDisplayName = senderName,
+                                        toUserId = targetUid,
+                                        heartBonus = 0.0,
+                                        mentionPreview = preview,
+                                        createdAtMs = nowMs,
+                                    ),
+                                )
+                            }
+                        }
+                        firePushRelayAsync(
+                            roomId = profile.roomId,
+                            targetEvents = replyTargets,
+                            type = SocialEvent.TYPE_MENTION,
+                            fromName = senderName,
+                            preview = preview,
+                            openTarget = "social",
+                        )
+                    }
+                }
             }.onFailure { err ->
                 _uiState.update { it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}") }
             }

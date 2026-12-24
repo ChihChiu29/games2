@@ -3,7 +3,7 @@
   "themeIcon": "🐱",
   "titleEn": "Chubby Tabby Party",
   "titleZh": "胖胖虎斑貓派對",
-  "stepsPerDraw": 20000,
+  "stepsPerDraw": 10000,
   "pityThreshold": 3,
   "skins": [
     {

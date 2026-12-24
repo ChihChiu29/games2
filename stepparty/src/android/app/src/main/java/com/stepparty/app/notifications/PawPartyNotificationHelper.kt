@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -33,7 +34,12 @@ object PawPartyNotificationHelper {
     private const val KEY_NOTIFIED_IDS = "notified_ids_csv"
     private const val KEY_LAST_SEEN_CHAT_MS = "last_seen_chat_ms"
     private const val NOTIF_ID_UNREAD_BADGE = 9001
+    private const val NOTIF_ID_TEST = 9999
     private const val MAX_STORED_IDS = 200
+
+    /** Shared foreground flag updated by MainActivity/ViewModel so StepSyncWorker & FCM respect foreground state. */
+    @Volatile
+    var isAppInForeground: Boolean = false
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -85,7 +91,60 @@ object PawPartyNotificationHelper {
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) return false
         }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            val ch = nm?.getNotificationChannel(CHANNEL_SOCIAL)
+            if (ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+
+    private fun safeNotifId(dedupKey: String): Int =
+        (dedupKey.hashCode() and 0x0FFFFFFF) + 10_000
+
+    /** Handles incoming high-priority FCM push payloads with shared local deduplication. */
+    fun notifyFromFcmPayload(
+        context: Context,
+        type: String,
+        eventId: String,
+        fromName: String,
+        preview: String,
+        target: String,
+        language: AppLanguage,
+    ) {
+        val dedupPrefix = if (type == "postcard") "postcard" else "social"
+        val dedupKey = "$dedupPrefix:$eventId"
+        if (!canPost(context) || !markIfNew(context, dedupKey)) return
+        ensureChannels(context)
+        val (title, body) = when (type) {
+            "postcard" -> when (language) {
+                AppLanguage.ZH -> "✉️ 收到來自 $fromName 的明信片！" to preview.ifBlank { "點擊打開爪步派對拆開明信片吧 🐾" }
+                AppLanguage.KO -> "✉️ ${fromName}님의 엽서가 도착했어요!" to preview.ifBlank { "포파티를 열어 엽서를 확인해 보세요 🐾" }
+                AppLanguage.EN -> "✉️ Postcard from $fromName!" to preview.ifBlank { "Tap to open PawParty and view your postcard 🐾" }
+            }
+            SocialEvent.TYPE_MENTION -> when (language) {
+                AppLanguage.ZH -> "💬 $fromName 在群聊中標記了你！" to preview.ifBlank { "點擊打開爪步派對查看訊息 🐾" }
+                AppLanguage.KO -> "💬 ${fromName}님이 채팅에서 멘션했어요!" to preview.ifBlank { "포파티를 열어 메시지를 확인하세요 🐾" }
+                AppLanguage.EN -> "💬 $fromName mentioned you in chat!" to preview.ifBlank { "Tap to open PawParty and read the message 🐾" }
+            }
+            SocialEvent.TYPE_CHAT_PHOTO -> when (language) {
+                AppLanguage.ZH -> "🖼️ $fromName 在群聊分享了明信片！" to preview.ifBlank { "點擊打開群聊欣賞照片 🐾" }
+                AppLanguage.KO -> "🖼️ ${fromName}님이 채팅에 엽서를 공유했어요!" to preview.ifBlank { "채팅을 열어 사진을 확인하세요 🐾" }
+                AppLanguage.EN -> "🖼️ $fromName shared a postcard in Chat!" to preview.ifBlank { "Tap to open Chat and view the photo 🐾" }
+            }
+            SocialEvent.TYPE_CHEER -> when (language) {
+                AppLanguage.ZH -> "👏 $fromName 幫你加油了！" to "你的寵物獲得 +0.1♥ 愛心 💖"
+                AppLanguage.KO -> "👏 ${fromName}님이 응원했어요!" to "펫의 하트가 +0.1♥ 올랐어요 💖"
+                AppLanguage.EN -> "👏 $fromName cheered for you!" to "Your pet gained +0.1♥ hearts 💖"
+            }
+            else -> when (language) {
+                AppLanguage.ZH -> "🎁 $fromName 送了你一份點心！" to preview.ifBlank { "快打開爪步派對收進點心袋！" }
+                AppLanguage.KO -> "🎁 ${fromName}님이 간식을 보냈어요!" to preview.ifBlank { "포파티를 열어 간식을 받아 보세요!" }
+                AppLanguage.EN -> "🎁 $fromName gifted you a snack!" to preview.ifBlank { "Open PawParty to collect your gift!" }
+            }
+        }
+        showNotification(context, CHANNEL_SOCIAL, safeNotifId(dedupKey), title, body, target)
     }
 
     /** Sends an immediate test heads-up notification so users can verify OS notification delivery. */
@@ -97,7 +156,7 @@ object PawPartyNotificationHelper {
             AppLanguage.KO -> "🐾 포파티 알림이 정상 작동해요!" to "친구가 @멘션하거나 엽서를 보내면 바로 이렇게 알려드려요 💖"
             AppLanguage.EN -> "🐾 PawParty notifications are working!" to "You'll get alerts just like this when friends @mention you or send postcards 💖"
         }
-        showNotification(context, CHANNEL_SOCIAL, 9999, title, body, "social")
+        showNotification(context, CHANNEL_SOCIAL, NOTIF_ID_TEST, title, body, "social")
         return true
     }
 
@@ -206,7 +265,7 @@ object PawPartyNotificationHelper {
                 AppLanguage.EN -> "Tap to open PawParty and view your postcard 🐾"
             }
         }
-        showNotification(context, CHANNEL_SOCIAL, dedupKey.hashCode(), title, body, "postcard")
+        showNotification(context, CHANNEL_SOCIAL, safeNotifId(dedupKey), title, body, "postcard")
     }
 
     fun notifySocialEvent(
@@ -272,7 +331,7 @@ object PawPartyNotificationHelper {
                 t to b
             }
         }
-        showNotification(context, CHANNEL_SOCIAL, dedupKey.hashCode(), title, body, "social")
+        showNotification(context, CHANNEL_SOCIAL, safeNotifId(dedupKey), title, body, "social")
     }
 
     private fun showNotification(
@@ -296,6 +355,8 @@ object PawPartyNotificationHelper {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pendingIntent)
@@ -304,6 +365,8 @@ object PawPartyNotificationHelper {
 
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, notif)
+        }.onFailure { err ->
+            Log.e("PawPartyNotif", "Failed to post notification id=$notificationId: ${err.message}", err)
         }
     }
 }

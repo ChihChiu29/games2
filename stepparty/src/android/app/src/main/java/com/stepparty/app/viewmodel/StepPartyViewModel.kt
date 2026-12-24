@@ -112,6 +112,7 @@ data class StepPartyUiState(
     val isLoading: Boolean = false,
     val isSyncing: Boolean = false,
     val isOffline: Boolean = false,
+    val pendingOpenTarget: String? = null,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
 )
@@ -255,6 +256,31 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun syncFcmToken(roomId: String) {
+        if (!repo.isConfigured()) return
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    viewModelScope.launch {
+                        runCatching { repo.saveFcmToken(roomId, token) }
+                    }
+                }
+            }
+    }
+
+    private fun ensureRoomObserversAlive() {
+        val profile = _uiState.value.profile
+        if (!profile.setupComplete || profile.roomId.isBlank() || !repo.isConfigured()) return
+        val anyDead = observedRoomId != profile.roomId ||
+            roomObserveJob?.isActive != true ||
+            bulletinObserveJob?.isActive != true ||
+            incomingPostcardsObserveJob?.isActive != true ||
+            incomingSocialObserveJob?.isActive != true
+        if (anyDead) {
+            startObservingRoom(profile.roomId)
+        }
+    }
+
     private fun startObservingRoom(roomId: String) {
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
@@ -264,6 +290,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         incomingSocialObserveJob?.cancel()
         observedRoomId = roomId
         if (!repo.isConfigured()) return
+        syncFcmToken(roomId)
         roomObserveJob = viewModelScope.launch {
             runCatching { repo.ensureSignedIn() }
                 .onSuccess {
@@ -370,9 +397,6 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         .collect { events ->
                             if (events.isEmpty()) return@collect
                             if (isAppInForeground) {
-                                events.forEach { ev ->
-                                    PawPartyNotificationHelper.markAlreadySeen(getApplication(), "social:${ev.id}")
-                                }
                                 checkIncomingSocialEvents()
                             } else {
                                 val ui = _uiState.value
@@ -1379,6 +1403,17 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 if (sentList.any { it.toUserId == profile.userId }) {
                     loadPostcards()
                 }
+                val pushTargets = sentList
+                    .filter { it.toUserId != profile.userId }
+                    .map { it.toUserId to it.id }
+                firePushRelayAsync(
+                    roomId = profile.roomId,
+                    targetEvents = pushTargets,
+                    type = "postcard",
+                    fromName = profile.displayName.ifBlank { "Friend" },
+                    preview = sentList.firstOrNull()?.message.orEmpty().take(60),
+                    openTarget = "postcard",
+                )
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(isSendingPostcard = false, errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
@@ -1706,19 +1741,22 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             var shouldResyncRoom = false
             gachaMutex.withLock {
-                if (!gachaLoaded) {
-                    loadGachaDataLocked()
-                    if (!gachaLoaded) return@withLock
-                }
-                val ui = _uiState.value
-                val roomId = ui.profile.roomId
+                val uiBefore = _uiState.value
+                val roomId = uiBefore.profile.roomId
                 if (roomId.isBlank()) return@withLock
-                val alreadyShownIds = ui.incomingSocialEvents.map { it.id }.toSet()
+                val alreadyShownIds = uiBefore.incomingSocialEvents.map { it.id }.toSet()
                 val fetched = runCatching { repo.getIncomingSocialEvents(roomId) }
                     .getOrNull()
                     .orEmpty()
                     .filter { it.id !in alreadyShownIds }
                 if (fetched.isEmpty()) return@withLock
+
+                val needsGacha = fetched.any { it.isCheer || it.isSnackGift }
+                if (needsGacha && !gachaLoaded) {
+                    loadGachaDataLocked()
+                    if (!gachaLoaded) return@withLock
+                }
+                val ui = _uiState.value
 
                 val nowMs = System.currentTimeMillis()
                 var gState = ui.gachaState
@@ -1785,7 +1823,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 }
 
                 if (savedOk) {
-                    fetched.forEach { ev -> runCatching { repo.deleteSocialEvent(roomId, ev.id) } }
+                    fetched.forEach { ev ->
+                        PawPartyNotificationHelper.markAlreadySeen(getApplication(), "social:${ev.id}")
+                        runCatching { repo.deleteSocialEvent(roomId, ev.id) }
+                    }
                     val newBoost = currentPetBoostPercent(ui.profile, ui.gachaSeason, finalState)
                     shouldResyncRoom = oldBoost != newBoost
                     _uiState.update { cur ->
@@ -1840,6 +1881,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         infoMessage = currentStrings().cheerSentInfo(targetDisplayName),
                     )
                 }
+                firePushRelayAsync(
+                    roomId = profile.roomId,
+                    targetEvents = listOf(targetUserId to ev.id),
+                    type = SocialEvent.TYPE_CHEER,
+                    fromName = ev.fromDisplayName,
+                    preview = "",
+                    openTarget = "social",
+                )
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -1902,6 +1951,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             errorMessage = null,
                         )
                     }
+                    firePushRelayAsync(
+                        roomId = ui.profile.roomId,
+                        targetEvents = listOf(toUserId to ev.id),
+                        type = SocialEvent.TYPE_SNACK,
+                        fromName = ev.fromDisplayName,
+                        preview = "${food.emoji} ${food.nameEn}",
+                        openTarget = "social",
+                    )
                 }.onFailure { err ->
                     _uiState.update {
                         it.copy(errorMessage = "${currentStrings().saveFailedPrefix}${err.message}")
@@ -1924,11 +1981,24 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun requestOpenTarget(target: String) {
+        if (target.isBlank()) return
+        _uiState.update { it.copy(pendingOpenTarget = target) }
+    }
+
+    fun consumePendingOpenTarget() {
+        if (_uiState.value.pendingOpenTarget != null) {
+            _uiState.update { it.copy(pendingOpenTarget = null) }
+        }
+    }
+
     /** Called on Activity ON_RESUME: resumes BGM, checks hourly foraging, postcards, social events, and runs at most one update check per 24h. */
     fun onAppResumed() {
         isAppInForeground = true
+        PawPartyNotificationHelper.isAppInForeground = true
         bgmPlayer.onForeground()
         startObservingOtaSignal()
+        ensureRoomObserversAlive()
         if (_uiState.value.profile.setupComplete) {
             checkForaging()
             loadPostcards()
@@ -1946,6 +2016,7 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onAppPaused() {
         isAppInForeground = false
+        PawPartyNotificationHelper.isAppInForeground = false
         bgmPlayer.onBackground()
         if (hasPendingPokeSave && repo.isConfigured()) {
             pokeSaveJob?.cancel()
@@ -2442,12 +2513,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                     trimmed.ifBlank { "💬" }.take(60)
                 }
                 if (cleanMentions.isNotEmpty()) {
+                    val mentionTargets = mutableListOf<Pair<String, String>>()
                     for (targetUid in cleanMentions) {
+                        val evId = "mention_${nowMs}_${targetUid.take(6)}"
+                        mentionTargets.add(targetUid to evId)
                         runCatching {
                             repo.sendSocialEvent(
                                 roomId = profile.roomId,
                                 event = SocialEvent(
-                                    id = "mention_${nowMs}_${targetUid.take(6)}_${(100..999).random()}",
+                                    id = evId,
                                     type = SocialEvent.TYPE_MENTION,
                                     fromUserId = profile.userId,
                                     fromDisplayName = profile.displayName.ifBlank { "Friend" },
@@ -2459,6 +2533,14 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                             )
                         }
                     }
+                    firePushRelayAsync(
+                        roomId = profile.roomId,
+                        targetEvents = mentionTargets,
+                        type = SocialEvent.TYPE_MENTION,
+                        fromName = profile.displayName.ifBlank { "Friend" },
+                        preview = preview,
+                        openTarget = "social",
+                    )
                 }
                 if (hydratedCard != null) {
                     val mentionSet = cleanMentions.toSet()
@@ -2467,12 +2549,15 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                         .map { it.userId }
                         .filter { it.isNotBlank() && it != profile.userId && it !in mentionSet }
                         .distinct()
+                    val photoTargets = mutableListOf<Pair<String, String>>()
                     for (targetUid in otherMembers) {
+                        val evId = "photo_${nowMs}_${targetUid.take(6)}"
+                        photoTargets.add(targetUid to evId)
                         runCatching {
                             repo.sendSocialEvent(
                                 roomId = profile.roomId,
                                 event = SocialEvent(
-                                    id = "photo_${nowMs}_${targetUid.take(6)}_${(100..999).random()}",
+                                    id = evId,
                                     type = SocialEvent.TYPE_CHAT_PHOTO,
                                     fromUserId = profile.userId,
                                     fromDisplayName = profile.displayName.ifBlank { "Friend" },
@@ -2483,6 +2568,16 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                                 ),
                             )
                         }
+                    }
+                    if (photoTargets.isNotEmpty()) {
+                        firePushRelayAsync(
+                            roomId = profile.roomId,
+                            targetEvents = photoTargets,
+                            type = SocialEvent.TYPE_CHAT_PHOTO,
+                            fromName = profile.displayName.ifBlank { "Friend" },
+                            preview = trimmed.take(60),
+                            openTarget = "social",
+                        )
                     }
                 }
                 post
@@ -2600,6 +2695,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         bulletinObserveJob?.cancel()
         kickVotesObserveJob?.cancel()
         kickNoticeObserveJob?.cancel()
+        incomingPostcardsObserveJob?.cancel()
+        incomingSocialObserveJob?.cancel()
         observedRoomId = null
         val curProfile = _uiState.value.profile
         val clearedProfile = curProfile.copy(roomId = "")
@@ -2665,12 +2762,38 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(kickedFromRoomId = null) }
     }
 
+    /** Non-blocking best-effort FCM push relay trigger so UI actions never wait on relay latency. */
+    private fun firePushRelayAsync(
+        roomId: String,
+        targetEvents: List<Pair<String, String>>,
+        type: String,
+        fromName: String,
+        preview: String,
+        openTarget: String = if (type == "postcard") "postcard" else "social",
+    ) {
+        if (roomId.isBlank() || targetEvents.isEmpty() || !repo.isConfigured()) return
+        viewModelScope.launch {
+            runCatching {
+                repo.triggerPushRelay(
+                    roomId = roomId,
+                    targetEvents = targetEvents,
+                    type = type,
+                    fromName = fromName,
+                    preview = preview,
+                    openTarget = openTarget,
+                )
+            }
+        }
+    }
+
     override fun onCleared() {
         otaSignalObserveJob?.cancel()
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
         kickVotesObserveJob?.cancel()
         kickNoticeObserveJob?.cancel()
+        incomingPostcardsObserveJob?.cancel()
+        incomingSocialObserveJob?.cancel()
         stopSensor()
         bgmPlayer.release()
         super.onCleared()

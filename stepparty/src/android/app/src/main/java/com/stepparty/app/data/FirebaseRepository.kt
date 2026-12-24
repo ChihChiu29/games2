@@ -12,6 +12,8 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.util.Date
@@ -74,12 +76,109 @@ class FirebaseRepository(private val context: Context) {
         return cleaned
     }
 
-    /** Signs in anonymously if needed and returns the persistent device UID. */
+    private val authMutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var cachedPushRelayUrl: String? = null
+    @Volatile private var cachedPushRelayFetchedAtMs: Long = 0L
+
+    /** Signs in anonymously if needed (single-flight mutex) and returns the persistent device UID. */
     suspend fun ensureSignedIn(): String {
         val auth = requireAuth()
         auth.currentUser?.uid?.let { return it }
-        val result = auth.signInAnonymously().await()
-        return result.user?.uid ?: error("Firebase anonymous sign-in failed")
+        return authMutex.withLock {
+            auth.currentUser?.uid?.let { return@withLock it }
+            val result = auth.signInAnonymously().await()
+            result.user?.uid ?: error("Firebase anonymous sign-in failed")
+        }
+    }
+
+    /** Saves this device's FCM registration token to user doc and active room member doc for ~1s push delivery. */
+    suspend fun saveFcmToken(roomId: String, token: String) {
+        if (token.isBlank()) return
+        val uid = ensureSignedIn()
+        val db = requireDb()
+        runCatching {
+            db.collection("users").document(uid)
+                .set(mapOf("fcmToken" to token, "fcmUpdatedAtMs" to System.currentTimeMillis()), SetOptions.merge())
+                .await()
+        }
+        if (roomId.isNotBlank()) {
+            val cleanRoom = normalizeRoomId(roomId)
+            runCatching {
+                db.collection("rooms").document(cleanRoom)
+                    .collection("members").document(uid)
+                    .update("fcmToken", token)
+                    .await()
+            }
+        }
+    }
+
+    /** Reads server-driven FCM push relay URL from `appConfig/push.relayUrl` (cached 10 min; null if not configured). */
+    private suspend fun getPushRelayUrl(): String? {
+        val now = System.currentTimeMillis()
+        if (now - cachedPushRelayFetchedAtMs < 10 * 60 * 1000L) {
+            return cachedPushRelayUrl
+        }
+        return runCatching {
+            val doc = requireDb().collection("appConfig").document("push").get().await()
+            val url = doc.getString("relayUrl")?.trim()?.takeIf { it.startsWith("https://") }
+            cachedPushRelayUrl = url
+            cachedPushRelayFetchedAtMs = now
+            url
+        }.getOrNull()
+    }
+
+    /** Best-effort trigger of the $0/month Cloudflare FCM push relay (no-op if `appConfig/push.relayUrl` is unset). */
+    suspend fun triggerPushRelay(
+        roomId: String,
+        targetEvents: List<Pair<String, String>>,
+        type: String,
+        fromName: String,
+        preview: String,
+        openTarget: String = if (type == "postcard") "postcard" else "social",
+    ) {
+        val cleanTargets = targetEvents
+            .filter { (uid, evId) -> uid.isNotBlank() && evId.isNotBlank() }
+            .distinctBy { it.first }
+            .take(20)
+        if (roomId.isBlank() || cleanTargets.isEmpty()) return
+        val relayUrl = getPushRelayUrl() ?: return
+        val idToken = runCatching { requireAuth().currentUser?.getIdToken(false)?.await()?.token }.getOrNull() ?: return
+        val cleanRoom = normalizeRoomId(roomId)
+        val targetsJson = org.json.JSONArray().apply {
+            cleanTargets.forEach { (uid, evId) ->
+                put(
+                    org.json.JSONObject().apply {
+                        put("uid", uid)
+                        put("eventId", evId.take(64))
+                    },
+                )
+            }
+        }
+        val payload = org.json.JSONObject().apply {
+            put("roomId", cleanRoom)
+            put("targets", targetsJson)
+            put("type", type)
+            put("fromName", fromName.take(32))
+            put("preview", preview.take(80))
+            put("openTarget", openTarget)
+        }.toString()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val conn = java.net.URL(relayUrl).openConnection() as java.net.HttpURLConnection
+                try {
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 5000
+                    conn.readTimeout = 5000
+                    conn.doOutput = true
+                    conn.setRequestProperty("Authorization", "Bearer $idToken")
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    conn.responseCode
+                } finally {
+                    conn.disconnect()
+                }
+            }
+        }
     }
 
     /**
@@ -1221,7 +1320,10 @@ class FirebaseRepository(private val context: Context) {
             .collection("postcards")
             .whereEqualTo("toUserId", uid)
             .addSnapshotListener { snap, err ->
-                if (err != null) return@addSnapshotListener
+                if (err != null) {
+                    close(err)
+                    return@addSnapshotListener
+                }
                 val incoming = snap?.documents
                     ?.mapNotNull { parsePostcardMap(it.id, it.data) }
                     ?.filter { !it.rejected && !it.read }
@@ -1246,7 +1348,10 @@ class FirebaseRepository(private val context: Context) {
             .collection("socialEvents")
             .whereEqualTo("toUserId", uid)
             .addSnapshotListener { snap, err ->
-                if (err != null) return@addSnapshotListener
+                if (err != null) {
+                    close(err)
+                    return@addSnapshotListener
+                }
                 val events = snap?.documents?.mapNotNull { doc ->
                     val type = doc.getString("type") ?: return@mapNotNull null
                     SocialEvent(

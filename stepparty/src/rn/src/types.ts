@@ -186,6 +186,7 @@ export interface PawPartyState {
   language: 'en' | 'zh' | 'ko';
   bgmEnabled: boolean;
   notificationsEnabled?: boolean;
+  pendingOpenTarget?: string | null;
   stepSourceStatus: string;
   isLoading: boolean;
   isSyncing: boolean;

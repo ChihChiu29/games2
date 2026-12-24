@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.38",
+  "bundleVersion": "1.39",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "60338e94ef7bb0b7ae00bb27a108b176c225e1c59202a7aff378798aad2b6829",
-  "changelogEn": "v1.38: Fixed Android heads-up notifications (IMPORTANCE_HIGH pawparty_social_v2 channel + symmetric vector paw icon) & added Notifications status + Test button in Settings!",
-  "changelogZh": "v1.38：修復 Android 橫幅系統通知（升級高優先度頻道與對稱向量小圖示），並在設定頁新增通知狀態與一鍵測試按鈕！"
+  "sha256": "4f5d2e90bfb9175397fd9f5aa5f9e9497010f4963b5a9bfe16d31d911bd573d9",
+  "changelogEn": "v1.39: Tap notifications to jump straight to Chat or Postcards, full-width ＠ mention support, and full notification/background push pipeline hardening!",
+  "changelogZh": "v1.39：點擊系統通知可直接跳轉至群聊或明信片、支援全形 ＠ 標記，並全面強化即時推播與背景通知管線！"
 }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 92
-        versionName = "4.28"
+        versionCode = 93
+        versionName = "4.29"
         val contentVer = rootProject.file("../../CONTENT_VERSION").takeIf { it.isFile }?.readText()?.trim().orEmpty().ifBlank { "1.11" }
         buildConfigField("String", "CONTENT_VERSION", "\"$contentVer\"")
         ndk {
@@ -85,10 +85,11 @@ dependencies {
     // Background periodic step sync
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
-    // Firebase (Spark Free Tier: Anonymous Auth + Cloud Firestore)
+    // Firebase (Spark Free Tier: Anonymous Auth + Cloud Firestore + FCM Push)
     implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-messaging")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Serialization & Coroutines

@@ -63,6 +63,7 @@ object PawPartyBridgeHolder {
         root.put("language", state.language.code)
         root.put("bgmEnabled", state.bgmEnabled)
         root.put("notificationsEnabled", com.stepparty.app.notifications.PawPartyNotificationHelper.canPost(context))
+        root.put("pendingOpenTarget", state.pendingOpenTarget ?: JSONObject.NULL)
         root.put("stepSourceStatus", state.stepSourceStatus.name)
         root.put("isLoading", state.isLoading)
         root.put("isSyncing", state.isSyncing)

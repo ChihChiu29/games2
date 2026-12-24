@@ -342,6 +342,11 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun consumePendingOpenTarget() {
+        scope.launch { PawPartyBridgeHolder.getViewModel()?.consumePendingOpenTarget() }
+    }
+
+    @ReactMethod
     fun openNotificationSettings() {
         PawPartyBridgeHolder.onOpenNotificationSettings?.invoke()
     }

@@ -174,6 +174,7 @@ export const PawPartyBridge = {
   deleteBulletinComment: (postId: string, commentId: string) => Native?.deleteBulletinComment?.(postId, commentId),
   dismissWeeklyRecap: () => Native?.dismissWeeklyRecap?.(),
   markChatRead: () => Native?.markChatRead?.(),
+  consumePendingOpenTarget: () => Native?.consumePendingOpenTarget?.(),
   openNotificationSettings: () => Native?.openNotificationSettings?.(),
   sendTestNotification: async (): Promise<boolean> => {
     if (!Native?.sendTestNotification) return false;

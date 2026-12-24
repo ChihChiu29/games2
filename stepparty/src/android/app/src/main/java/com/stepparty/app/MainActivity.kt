@@ -295,6 +295,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private fun handleNotificationIntent(intent: Intent?) {
         val target = intent?.getStringExtra("open_target") ?: return
         intent.removeExtra("open_target")
+        vm.requestOpenTarget(target)
         when (target) {
             "postcard" -> vm.loadPostcards()
             "social" -> vm.checkIncomingSocialEvents()

@@ -98,7 +98,8 @@ function PawPartyShell({
   state: PawPartyState | null;
   setState: React.Dispatch<React.SetStateAction<PawPartyState | null>>;
 }) {
-  const [tab, setTab] = useState<number>(0); // 0=Party, 1=Pets, 2=Social, 3=History, 4=Settings
+  const [tab, setTab] = useState<number>(0); // 0=Party, 1=Pets, 2=Chat, 3=History, 4=Settings
+  const [requestedSocialSub, setRequestedSocialSub] = useState<number | null>(null);
   const [dailyRange, setDailyRange] = useState<number>(30);
   const [otaBanner, setOtaBanner] = useState<OtaCheckResult | null>(null);
   const [fallbackApkUpdate, setFallbackApkUpdate] = useState<FallbackApkRelease | null>(null);
@@ -296,6 +297,22 @@ function PawPartyShell({
     state?.nativeUpdateProgress,
     state?.language,
   ]);
+
+  // Navigate directly to Chat or Postcards when user taps an Android OS notification
+  useEffect(() => {
+    const target = state?.pendingOpenTarget;
+    if (!target || !state?.initialized || !state.profile.setupComplete) return;
+    if (target === 'social') {
+      setTab(2);
+      setRequestedSocialSub(0);
+      PawPartyBridge.markChatRead();
+    } else if (target === 'postcard') {
+      setTab(2);
+      setRequestedSocialSub(1);
+      PawPartyBridge.loadPostcards();
+    }
+    PawPartyBridge.consumePendingOpenTarget();
+  }, [state?.pendingOpenTarget, state?.initialized, state?.profile.setupComplete]);
 
   // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
   useEffect(() => {
@@ -715,6 +732,8 @@ function PawPartyShell({
             allUnlockedSkins={allUnlockedSkins}
             combinedPostcards={combinedPostcards}
             unreadPostcards={unreadPostcards}
+            requestedSubTab={requestedSocialSub}
+            onConsumedSubTab={() => setRequestedSocialSub(null)}
           />
         )}
         {tab === 3 && (

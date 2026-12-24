@@ -18,13 +18,15 @@ interface SocialTabProps {
   allUnlockedSkins: GachaSkin[];
   combinedPostcards: { card: PostcardData; inTransit: boolean }[];
   unreadPostcards: number;
+  requestedSubTab?: number | null;
+  onConsumedSubTab?: () => void;
 }
 
 function buildMentionRegex(displayName: string): RegExp | null {
   const clean = displayName.trim();
   if (!clean) return null;
   const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-zA-Z0-9._+-])@${escaped}(?=$|[^a-zA-Z0-9_])`, 'i');
+  return new RegExp(`(^|[^a-zA-Z0-9._+-])[@＠]${escaped}(?=$|[^a-zA-Z0-9_])`, 'i');
 }
 
 export function SocialTab({
@@ -32,11 +34,20 @@ export function SocialTab({
   allUnlockedSkins,
   combinedPostcards,
   unreadPostcards,
+  requestedSubTab,
+  onConsumedSubTab,
 }: SocialTabProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
   const dialog = useDialog();
-  const [socialSub, setSocialSub] = useState<number>(0); // 0=Group Chat, 1=Postcards
+  const [socialSub, setSocialSub] = useState<number>(requestedSubTab ?? 0); // 0=Group Chat, 1=Postcards
+
+  useEffect(() => {
+    if (requestedSubTab === 0 || requestedSubTab === 1) {
+      setSocialSub(requestedSubTab);
+      onConsumedSubTab?.();
+    }
+  }, [requestedSubTab, onConsumedSubTab]);
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
 
@@ -122,8 +133,8 @@ export function SocialTab({
 
   const handleChatTextChange = (next: string) => {
     setChatDraft(next);
-    // Detect active @query at end of input (works after space, start, or CJK/Korean chars; ignores emails like a@b)
-    const m = next.match(/(?:^|[^a-zA-Z0-9._+-])@([^\s@]{0,20})$/);
+    // Detect active @query (ASCII '@' or full-width '＠' from CJK/Korean IMEs); ignores emails like a@b
+    const m = next.match(/(?:^|[^a-zA-Z0-9._+-])[@＠]([^\s@＠]{0,20})$/);
     if (m && roomMembers.length > 0) {
       setMentionQuery(m[1]);
       setShowMentionBar(true);
@@ -139,9 +150,9 @@ export function SocialTab({
     const token = `@${cleanName}`;
     const completingQuery = mentionQuery !== null;
     setChatDraft(prev => {
-      // Only replace a trailing @query when actively completing a typed "@..." query
+      // Only replace a trailing @query when actively completing a typed "@..." / "＠..." query
       if (completingQuery) {
-        const trailing = prev.match(/^(.*?(?:^|[^a-zA-Z0-9._+-]))@[^\s@]{0,20}$/s);
+        const trailing = prev.match(/^(.*?(?:^|[^a-zA-Z0-9._+-]))[@＠][^\s@＠]{0,20}$/s);
         if (trailing) {
           return `${trailing[1]}${token} `;
         }

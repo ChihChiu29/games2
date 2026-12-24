@@ -52,20 +52,24 @@ class StepSyncWorker(
 
             // Layer B ($0 Spark-tier periodic fallback): check unread postcards & social events
             // even when Android killed the app process, with strict local deduplication.
+            // Skip OS notifications if the user is actively using the app in the foreground.
             val lang = AppLanguage.resolve(profile.languageCode)
+            val inForeground = PawPartyNotificationHelper.isAppInForeground
             val seasonForNotif = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
-            runCatching {
-                val snap = repo.getMyPostcards(profile.roomId)
-                snap.incomingTransit.filter { !it.read && !it.rejected }.forEach { pc ->
-                    PawPartyNotificationHelper.notifyPostcard(applicationContext, pc, lang)
+            if (!inForeground) {
+                runCatching {
+                    val snap = repo.getMyPostcards(profile.roomId)
+                    snap.incomingTransit.filter { !it.read && !it.rejected }.forEach { pc ->
+                        PawPartyNotificationHelper.notifyPostcard(applicationContext, pc, lang)
+                    }
                 }
-            }
-            runCatching {
-                val socialEvents = repo.getIncomingSocialEvents(profile.roomId)
-                socialEvents.forEach { ev ->
-                    val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, seasonForNotif.foods) }
-                    val foodLabel = food?.let { "${it.emoji} ${it.localizedName(lang)}" }
-                    PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, lang)
+                runCatching {
+                    val socialEvents = repo.getIncomingSocialEvents(profile.roomId)
+                    socialEvents.forEach { ev ->
+                        val food = ev.foodId?.let { fid -> FoodCatalog.byId(fid, seasonForNotif.foods) }
+                        val foodLabel = food?.let { "${it.emoji} ${it.localizedName(lang)}" }
+                        PawPartyNotificationHelper.notifySocialEvent(applicationContext, ev, foodLabel, lang)
+                    }
                 }
             }
             val unreadChatCount = runCatching {
@@ -73,7 +77,9 @@ class StepSyncWorker(
                 val lastSeen = PawPartyNotificationHelper.getLastSeenChatMs(applicationContext)
                 recentPosts.count { it.createdAtMs > lastSeen && it.authorUserId != profile.userId }
             }.getOrDefault(0)
-            PawPartyNotificationHelper.notifyUnreadChatBadge(applicationContext, unreadChatCount, lang)
+            if (!inForeground) {
+                PawPartyNotificationHelper.notifyUnreadChatBadge(applicationContext, unreadChatCount, lang)
+            }
 
             if (entries.isEmpty()) {
                 val prevSnap = PawPartyWidgetStore.load(applicationContext)
@@ -202,7 +208,7 @@ class StepSyncWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
+                ExistingPeriodicWorkPolicy.KEEP,
                 req,
             )
         }

@@ -1,0 +1,10 @@
+original/
+release/
+work/
+*.iso
+*.ISO
+*.cso
+*.CSO
+*.bin
+*.BIN
+*.zip

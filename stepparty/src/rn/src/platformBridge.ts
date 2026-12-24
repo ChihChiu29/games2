@@ -299,12 +299,17 @@ export const PlatformBridge = {
       notifications: boolean;
       healthConnect: boolean;
       healthBackground: boolean;
+      healthBackgroundSupported?: boolean;
       activityRecognition: boolean;
       ignoringBatteryOptimizations: boolean;
     } | null> {
       if (typeof Native?.permGetStatus !== 'function') return null;
       const raw: string = await Native.permGetStatus();
       return JSON.parse(raw);
+    },
+    async requestHealthBackground(): Promise<boolean> {
+      if (typeof Native?.permRequestHealthBackground !== 'function') return false;
+      return Boolean(await Native.permRequestHealthBackground());
     },
   },
 

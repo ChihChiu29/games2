@@ -792,6 +792,11 @@ class PawPartyNativeBridgeModule(
     }
 
     @ReactMethod
+    fun permRequestHealthBackground(promise: Promise) {
+        promise.resolve(platform.permRequestHealthBackground())
+    }
+
+    @ReactMethod
     fun systemOpenSettings(target: String, promise: Promise) {
         promise.resolve(platform.systemOpenSettings(target))
     }

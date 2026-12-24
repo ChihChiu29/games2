@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private var reactInstanceManager: ReactInstanceManager? = null
     private var activityPermRequested = false
     private var myHealthConnectCallback: (() -> Unit)? = null
+    private var myHealthBgCallback: (() -> Unit)? = null
     private var myRestartCallback: (() -> Unit)? = null
     private var myPickPhotoCallback: ((Int, Int, Boolean, (String?) -> Unit) -> Unit)? = null
     private var pendingPhotoCallback: ((String?) -> Unit)? = null
@@ -154,7 +155,22 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         PawPartyBridgeHolder.attachViewModel(vm)
         val hcCb: () -> Unit = {
             runOnUiThread {
-                runCatching { healthPermLauncher.launch(StepManager.HEALTH_PERMISSIONS) }
+                runCatching { healthPermLauncher.launch(vm.stepManager.requestableHealthPermissions()) }
+            }
+        }
+        val hcBgCb: () -> Unit = {
+            runOnUiThread {
+                if (vm.stepManager.isBackgroundReadSupported()) {
+                    runCatching {
+                        healthPermLauncher.launch(
+                            setOf(androidx.health.connect.client.permission.HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND),
+                        )
+                    }
+                } else {
+                    runCatching {
+                        startActivity(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
+                    }
+                }
             }
         }
         val restartCb: () -> Unit = {
@@ -192,10 +208,12 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
             runOnUiThread { openAppNotificationSettings() }
         }
         myHealthConnectCallback = hcCb
+        myHealthBgCallback = hcBgCb
         myRestartCallback = restartCb
         myPickPhotoCallback = pickPhotoCb
         myOpenNotifSettingsCallback = openNotifCb
         PawPartyBridgeHolder.onRequestHealthConnect = hcCb
+        PawPartyBridgeHolder.onRequestHealthBackground = hcBgCb
         PawPartyBridgeHolder.onRestartActivity = restartCb
         PawPartyBridgeHolder.onPickPostcardPhoto = pickPhotoCb
         PawPartyBridgeHolder.onOpenNotificationSettings = openNotifCb
@@ -322,6 +340,9 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
         vm.stopSensor()
         if (PawPartyBridgeHolder.onRequestHealthConnect === myHealthConnectCallback) {
             PawPartyBridgeHolder.onRequestHealthConnect = null
+        }
+        if (PawPartyBridgeHolder.onRequestHealthBackground === myHealthBgCallback) {
+            PawPartyBridgeHolder.onRequestHealthBackground = null
         }
         if (PawPartyBridgeHolder.onRestartActivity === myRestartCallback) {
             PawPartyBridgeHolder.onRestartActivity = null

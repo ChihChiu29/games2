@@ -46,6 +46,7 @@ export function SettingsTab({
   const [bgSyncEnabled, setBgSyncEnabled] = useState<boolean>(true);
   const [bgSyncInterval, setBgSyncInterval] = useState<number>(15);
   const [hcReady, setHcReady] = useState<boolean>(false);
+  const [hcBgSupported, setHcBgSupported] = useState<boolean>(false);
   const [hcBgGranted, setHcBgGranted] = useState<boolean | null>(null);
   const workSupported = PlatformBridge.work.isAvailable();
 
@@ -57,6 +58,7 @@ export function SettingsTab({
         .then(st => {
           if (active && st) {
             setHcReady(st.healthConnect);
+            setHcBgSupported(st.healthBackgroundSupported !== false);
             setHcBgGranted(st.healthBackground);
           }
         })
@@ -370,10 +372,15 @@ export function SettingsTab({
             })}
           </View>
         )}
-        {bgSyncEnabled && hcReady && hcBgGranted === false && (
+        {bgSyncEnabled && hcReady && hcBgSupported && hcBgGranted === false && (
           <TouchableOpacity
             style={[styles.outlineBtn, { marginTop: 8 }]}
-            onPress={() => PlatformBridge.system.openSettings('health_connect')}
+            onPress={async () => {
+              const launched = await PlatformBridge.perm.requestHealthBackground();
+              if (!launched) {
+                PlatformBridge.system.openSettings('health_connect');
+              }
+            }}
           >
             <Text style={styles.outlineBtnText}>
               💚 {t3(lang, 'Allow Health Connect Background Read', '開啟 Health Connect 背景讀取權限', 'Health Connect 백그라운드 읽기 허용')}

@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
@@ -708,9 +709,13 @@ class GenericPlatformBridge(private val appContext: Context) {
         }
         var healthConnect = false
         var healthBackground = false
+        var healthBackgroundSupported = false
         runCatching {
             if (HealthConnectClient.getSdkStatus(appContext) == HealthConnectClient.SDK_AVAILABLE) {
                 val client = HealthConnectClient.getOrCreate(appContext)
+                healthBackgroundSupported = client.features.getFeatureStatus(
+                    HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND,
+                ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
                 val granted = client.permissionController.getGrantedPermissions()
                 healthConnect = granted.containsAll(StepManager.HEALTH_PERMISSIONS)
                 healthBackground = granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
@@ -720,9 +725,16 @@ class GenericPlatformBridge(private val appContext: Context) {
             put("notifications", notifications)
             put("healthConnect", healthConnect)
             put("healthBackground", healthBackground)
+            put("healthBackgroundSupported", healthBackgroundSupported)
             put("activityRecognition", activityRec)
             put("ignoringBatteryOptimizations", ignoringBatteryOpt)
         }.toString()
+    }
+
+    fun permRequestHealthBackground(): Boolean {
+        val cb = PawPartyBridgeHolder.onRequestHealthBackground ?: return false
+        cb.invoke()
+        return true
     }
 
     fun systemOpenSettings(target: String): Boolean {

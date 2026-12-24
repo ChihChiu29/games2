@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.43",
+  "bundleVersion": "1.44",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "45e1b46b87c127aba911a8c27eb2a747f5ec585923f3485d635084b8bb17e4e0",
-  "changelogEn": "v1.43: Added Background Step Sync On/Off toggle & interval selector (15m/30m/1h/3h) in Settings, plus expanded generic OTA controls!",
-  "changelogZh": "v1.43：設定頁新增「背景自動同步」開關與頻率選擇（15分／30分／1小時／3小時），更省電且即時推播不受影響！"
+  "sha256": "f3afaf02b2590fa7669de73320c322ecf2d8df24814923d50e4b66d3ecd03239",
+  "changelogEn": "v1.44: Settings now launches the Health Connect Background Read permission prompt directly!",
+  "changelogZh": "v1.44：設定頁「開啟 Health Connect 背景讀取權限」現在可直接喚起系統授權視窗！"
 }

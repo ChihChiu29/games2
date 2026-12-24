@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
@@ -44,6 +45,25 @@ class StepManager(
     fun isHealthConnectAvailable(): Boolean {
         val status = HealthConnectClient.getSdkStatus(context)
         return status == HealthConnectClient.SDK_AVAILABLE
+    }
+
+    /** Returns true if this device's Health Connect SDK supports background step reads (Android 14/15+). */
+    fun isBackgroundReadSupported(): Boolean {
+        if (!isHealthConnectAvailable()) return false
+        return runCatching {
+            HealthConnectClient.getOrCreate(context).features.getFeatureStatus(
+                HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND,
+            ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        }.getOrDefault(false)
+    }
+
+    /** Permissions to request from the user: required Steps read + optional background read when supported. */
+    fun requestableHealthPermissions(): Set<String> {
+        return if (isBackgroundReadSupported()) {
+            HEALTH_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+        } else {
+            HEALTH_PERMISSIONS
+        }
     }
 
     suspend fun getStatus(): StepSourceStatus {

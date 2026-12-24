@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.33` `#97` / Content `v1.43`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.34` `#98` / Content `v1.44`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -53,7 +53,7 @@ Rendered once above all 5 tabs:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.33 · 1.43]          [EN/中/한] [🎵] [↻] │
+│ 🐾 PawParty  [v4.34 · 1.44]          [EN/中/한] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
 │ [Global Banner Slot — 1-line marquee: OTA/APK/Off/Tips]  │
 ├──────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Rendered once above all 5 tabs:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.33 · 1.43`).
+- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.34 · 1.44`).
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by `src/rn/src/i18n.ts`.
   - **BGM Toggle (`🎵/🔇`)** — backed by thread-safe stop/release `BgmPlayer`.
@@ -192,4 +192,4 @@ stepparty/src/rn/src/
 - **Phase 2 & 3 (`v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Modular tabs, `GlobalHeader`, `AppDialog`, `PetTile`, `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, explicit native `isOffline`.
 - **Phase 4 (`v4.18`–`v4.19`):** Initial `PawPartyNotificationHelper.kt` & background notification channels.
 - **Phase 5 (`v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Interactive `PostcardPhotoCropper`, multi-recipient postcards, 3-pet squad (`👑 Lead ×1.5`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill, Group Chat (`💬 Chat`, 500-message cap, `@`/`＠` tagging, implicit reply notifications, unread badge), **3-Layer $0 Push Notifications** (Cloudflare Worker FCM relay + auto-reconnecting listeners + `KEEP` WorkManager + `pawparty_social_v2` heads-up channel + `pendingOpenTarget` deep-link), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)**, removal of ~6,100 lines of dead v3 Compose UI, 10s local-only HC ticker, 1-line marquee banner + rotating tips, and `4×1` animated Home Screen Widget.
-- **Phase 6 (Content `v1.41`–`v1.43` + App Shell `v4.32`–`v4.33` `#97`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings; expanded `GenericPlatformBridge.kt` (`platformCapabilities` v2) with generic WorkManager control (`workConfigure`/`workGetConfig` + `StepSyncWorker` quiet-hours & enabled KV check), `permGetStatus`, `systemOpenSettings`, `systemShare`, `clipboardSet`, `hapticFeedback`, `deviceGetInfo`, and `audioSetVolume`; and added the OTA-driven **Background Step Sync** toggle & interval selector (`15m`/`30m`/`1h`/`3h`) in `SettingsTab.tsx`.
+- **Phase 6 (Content `v1.41`–`v1.44` + App Shell `v4.32`–`v4.34` `#98`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings; expanded `GenericPlatformBridge.kt` (`platformCapabilities` v2) with generic WorkManager control (`workConfigure`/`workGetConfig` + `StepSyncWorker` quiet-hours & enabled KV check), `permGetStatus` (`healthBackgroundSupported`) + `permRequestHealthBackground`, `systemOpenSettings`, `systemShare`, `clipboardSet`, `hapticFeedback`, `deviceGetInfo`, and `audioSetVolume`; wired `StepManager.requestableHealthPermissions()` so Health Connect prompts for optional background read when supported; and added the OTA-driven **Background Step Sync** toggle & interval selector (`15m`/`30m`/`1h`/`3h`) in `SettingsTab.tsx`.

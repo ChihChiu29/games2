@@ -32,6 +32,9 @@ object PawPartyBridgeHolder {
     var onRequestHealthConnect: (() -> Unit)? = null
 
     @Volatile
+    var onRequestHealthBackground: (() -> Unit)? = null
+
+    @Volatile
     var onRestartActivity: (() -> Unit)? = null
 
     @Volatile

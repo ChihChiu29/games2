@@ -1,10 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { t3 } from '../i18n';
-import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { SocialService, useOtaCheeredIds } from '../services/socialService';
 import { COLORS, fmtNum, styles } from '../theme';
 import type { PawPartyState, RoomPlayer } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -23,9 +23,26 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const notify = useNotify();
   const dialog = useDialog();
   const [pats, setPats] = useState(0);
+  const [cheeredLocal, setCheeredLocal] = useState(false);
+  const otaCheeredIds = useOtaCheeredIds();
   const pokeScale = useRef(new Animated.Value(1)).current;
 
-  const alreadyCheered = state.cheeredTodayIds.includes(friend.userId);
+  useEffect(() => {
+    let active = true;
+    SocialService.isCheeredToday(state, friend.userId)
+      .then(v => {
+        if (active && v) setCheeredLocal(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [friend.userId, state.cheeredTodayIds]);
+
+  const alreadyCheered =
+    cheeredLocal ||
+    otaCheeredIds.has(friend.userId) ||
+    state.cheeredTodayIds.includes(friend.userId);
   const kickInfo = state.kickVotesByTarget[friend.userId];
   const voteCount = kickInfo?.voteCount ?? 0;
   const votedByMe = kickInfo?.votedByMe ?? false;
@@ -76,7 +93,29 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
                         : t3(lang, 'Vote Kick', '確認投票', '투표하기')
                     }
                     destructive={!votedByMe}
-                    onConfirm={() => PawPartyBridge.voteToKick(friend.userId, friend.displayName)}
+                    onConfirm={() => {
+                      SocialService.voteToKick(state, friend.userId, friend.displayName)
+                        .then(res => {
+                          if (res.skipped) return;
+                          if (res.kicked) {
+                            notify.toast(t3(lang, `${friend.displayName} was removed from the room`, `${friend.displayName} 已被移出房間`, `${friend.displayName}님이 방에서 제외되었습니다`), 'info');
+                            onClose();
+                          } else if (res.voted) {
+                            notify.toast(
+                              t3(lang, `Vote recorded (${res.voteCount}/3)`, `已匿名投票 (${res.voteCount}/3)`, `익명 투표 완료 (${res.voteCount}/3)`),
+                              'info',
+                            );
+                          } else {
+                            notify.toast(
+                              t3(lang, 'Kick vote withdrawn', '已收回移出投票', '추방 투표를 철회했습니다'),
+                              'info',
+                            );
+                          }
+                        })
+                        .catch(() => {
+                          notify.toast(t3(lang, 'Failed to submit vote', '投票失敗，請稍後再試', '투표 처리에 실패했습니다'), 'error');
+                        });
+                    }}
                     onClose={closeConfirm}
                   />
                 ),
@@ -109,12 +148,22 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
           const next = pats + 1;
           setPats(next);
           if (next >= targetPats) {
-            PawPartyBridge.cheerFriend(friend.userId, friend.displayName);
-            notify.toast(
-              t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
-              'success',
-              2000,
-            );
+            setCheeredLocal(true);
+            SocialService.cheerFriend(state, friend.userId, friend.displayName)
+              .then(sent => {
+                if (sent) {
+                  notify.toast(
+                    t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
+                    'success',
+                    2000,
+                  );
+                }
+              })
+              .catch(() => {
+                setCheeredLocal(false);
+                setPats(0);
+                notify.toast(t3(lang, 'Failed to send cheer', '加油送出失敗，請稍後再試', '응원 전송에 실패했습니다'), 'error');
+              });
           } else {
             notify.toast(`${cute[next % cute.length]} (${next}/${targetPats})`, 'info', 1200);
           }

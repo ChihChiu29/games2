@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.31` `#95` / Content `v1.40`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.31` `#95` / Content `v1.41`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -26,7 +26,7 @@ Every state domain in PawParty is classified into one of the four channels defin
 |---|---|---|---|
 | **My Daily Steps** (`Health Connect` primary, `TYPE_STEP_COUNTER` fallback only if HC unavailable) | Read HC → immediately update Party card, Daily Chart, Walk Streak & Home Widget (`applyLocalStepsToUi`). | `users/{uid}/stepYears/{year}` + `rooms/{roomId}/members/{uid}` | Works 100% offline. Stale Firestore cache snapshots pass through `mergeLocalStepsIntoRoom` and **cannot** overwrite fresher local steps. |
 | **My Profile & FCM Token** (name, equipped 1–3 pets, custom bubbles, showoff postcard IDs, `fcmToken`) | Save to `UserPreferences` & UI immediately. | `users/{uid}` + `rooms/{roomId}/members/{uid}` | Async push when online; `fcmToken` uses `.update()` on member doc to avoid ghost docs. |
-| **Outgoing Social Actions** (Group Chat posts, emoji reactions, 1-line replies + implicit reply notifications, cheers, snack gifts, kick votes) | Optimistic UI / toast feedback via `NotificationCenter`. | `rooms/{roomId}/bulletin/{postId}`, `rooms/{roomId}/socialEvents/{id}`, `rooms/{roomId}/kickVotes/{targetUid}` | Atomic `db.runTransaction` writes; replies, reactions, & post deletes run via OTA `ChatService` + `PlatformBridge.fs.atomicUpdate` + non-blocking `PlatformBridge.push.send`. |
+| **Outgoing Social Actions** (Group Chat posts, emoji reactions, 1-line replies + implicit reply notifications, cheers, snack gifts, kick votes) | Optimistic UI / toast feedback via `NotificationCenter`. | `rooms/{roomId}/bulletin/{postId}`, `rooms/{roomId}/socialEvents/{id}`, `rooms/{roomId}/kickVotes/{targetUid}`, `rooms/{roomId}/kicks/{targetUid}` | Atomic `db.runTransaction` (`PlatformBridge.fs.atomicUpdate`) for chat replies/reactions & server-atomic `arrayUnion`/`arrayRemove` for kick votes; Group Chat posting/replies/reactions/deletes (`ChatService`), daily cheers & vote-to-kick (`SocialService`) run in OTA JS via `PlatformBridge` (`fs.*`, `kv.*`, `push.send`) with legacy fallback on pre-`v4.31` shells. |
 
 ### 1.3 Firebase → Client (Server-Driven, Read-Only)
 | Data | Source | Delivery | Notes |
@@ -53,7 +53,7 @@ Rendered once above all 5 tabs:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.31 · 1.40]          [EN/中/한] [🎵] [↻] │
+│ 🐾 PawParty  [v4.31 · 1.41]          [EN/中/한] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
 │ [Global Banner Slot — 1-line marquee: OTA/APK/Off/Tips]  │
 ├──────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Rendered once above all 5 tabs:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.31 · 1.40`).
+- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.31 · 1.41`).
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by `src/rn/src/i18n.ts`.
   - **BGM Toggle (`🎵/🔇`)** — backed by thread-safe stop/release `BgmPlayer`.
@@ -134,14 +134,22 @@ To deliver ~1-second OS notifications at $0/month (Firebase Spark + Cloudflare W
 ### 5.1 React Native OTA Bundle (`stepparty/src/rn/src/`)
 ```
 stepparty/src/rn/src/
-├── App.tsx                       # App shell, onboarding, banner/tips orchestration, & dialog triggers (~798 lines)
+├── App.tsx                       # Thin composition shell (~360 lines): Providers + GlobalHeader + Banner + Tabs + Dialog Triggers
 ├── theme.ts                      # Colors, spacing, typography, radii, shared styles
 ├── i18n.ts                       # Centralized EN / ZH-TW / KO helper (t3)
 ├── types.ts                      # Shared TypeScript interfaces
 ├── nativeBridge.ts               # Legacy native bridge wrapper + GitHub fallback
 ├── platformBridge.ts             # Generic stable native platform SDK (Auth, Firestore CRUD/Atomic/Listen, Push, Notify, KV, Steps, Widget)
+├── state/
+│   └── useChannels.ts            # Channel-isolated memoized state slices (§1: local, gacha, postcards, room, updates)
+├── hooks/
+│   ├── useRotatingTips.ts        # Low-priority (20) rotating gameplay tips banner
+│   └── useUpdateOrchestrator.tsx # Click-to-update OTA + App Shell banner & manual check orchestration
+├── screens/
+│   └── OnboardingScreen.tsx      # Brand-new user setup & starter pet picker
 ├── services/
-│   └── chatService.ts            # OTA-controlled Group Chat mutations & implicit reply notifications (powered by platformBridge)
+│   ├── chatService.ts            # OTA-controlled Group Chat post/reply/implicit-tag/reaction/delete (via platformBridge)
+│   └── socialService.ts          # OTA-controlled Daily Cheer (KV dedup + FCM) & Anonymous Vote-to-Kick (via platformBridge)
 ├── components/
 │   ├── AppDialog.tsx             # Unified dialog shell template
 │   ├── GlobalHeader.tsx          # Persistent top bar (brand, version, EN/中/한, 🎵/🔇, ↻)
@@ -163,7 +171,10 @@ stepparty/src/rn/src/
 └── tabs/
     ├── PartyTab.tsx
     ├── PetsTab.tsx
-    ├── SocialTab.tsx             # Group Chat + Postcards (uses ChatService)
+    ├── SocialTab.tsx             # Thin subtab switcher (~77 lines)
+    ├── social/
+    │   ├── GroupChatPane.tsx     # Group Chat feed, @mentions, replies, reactions (uses ChatService)
+    │   └── PostcardsPane.tsx     # Unified postcard timeline + composer launcher
     ├── HistoryTab.tsx
     └── SettingsTab.tsx
 ```
@@ -181,3 +192,4 @@ stepparty/src/rn/src/
 - **Phase 2 & 3 (`v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Modular tabs, `GlobalHeader`, `AppDialog`, `PetTile`, `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, explicit native `isOffline`.
 - **Phase 4 (`v4.18`–`v4.19`):** Initial `PawPartyNotificationHelper.kt` & background notification channels.
 - **Phase 5 (`v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Interactive `PostcardPhotoCropper`, multi-recipient postcards, 3-pet squad (`👑 Lead ×1.5`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill, Group Chat (`💬 Chat`, 500-message cap, `@`/`＠` tagging, implicit reply notifications, unread badge), **3-Layer $0 Push Notifications** (Cloudflare Worker FCM relay + auto-reconnecting listeners + `KEEP` WorkManager + `pawparty_social_v2` heads-up channel + `pendingOpenTarget` deep-link), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)**, removal of ~6,100 lines of dead v3 Compose UI, 10s local-only HC ticker, 1-line marquee banner + rotating tips, and `4×1` animated Home Screen Widget.
+- **Phase 6 (Content `v1.41` — Pure OTA, Zero APK Reinstall):** Closed §1, §2, and §6 `design_principle.md` gaps entirely via OTA on the `v4.31` generic shell: added channel-isolated state hooks (`state/useChannels.ts`), decomposed `App.tsx` (798 → 360 lines) into `OnboardingScreen.tsx` + `useRotatingTips.ts` + `useUpdateOrchestrator.tsx`, split `SocialTab.tsx` (728 → 77 lines) into `GroupChatPane.tsx` + `PostcardsPane.tsx`, and migrated Group Chat posting (`ChatService.postBulletin`), Daily Cheer (`SocialService.cheerFriend` + reactive `useOtaCheeredIds` / `PlatformBridge.kv`), and Anonymous Vote-to-Kick (`SocialService.voteToKick` using atomic `arrayUnion`/`arrayRemove`) into OTA JS.

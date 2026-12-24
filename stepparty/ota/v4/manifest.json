@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.40",
+  "bundleVersion": "1.41",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "c204601e7187d75ea0aa09efd9ee66f5137d4cc179ba795789593dc01099160f",
-  "changelogEn": "v1.40: Group Chat replies, implicit reply notifications, and reactions now run directly via OTA on the new generic platform shell!",
-  "changelogZh": "v1.40：群聊回覆、隱式標記通知與表情互動現已改由 OTA 直接驅動，未來更新免重裝 APK！"
+  "sha256": "e816c8487189f6677a2f26506a246ff4ecda065548992a2cbe8328d4b60598d5",
+  "changelogEn": "v1.41: Pure OTA upgrade — Group Chat posting, Daily Cheers, and Vote-to-Kick now run directly via OTA on the generic platform shell!",
+  "changelogZh": "v1.41：純 OTA 更新 — 群聊發送、每日加油與匿名投票移出改由 OTA 直接驅動，未來調整規則免重裝 APK！"
 }

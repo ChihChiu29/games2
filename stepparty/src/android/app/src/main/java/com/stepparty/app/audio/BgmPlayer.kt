@@ -22,6 +22,25 @@ class BgmPlayer(private val appContext: Context) {
     private var enabled: Boolean = false
     @Volatile
     private var inForeground: Boolean = false
+    @Volatile
+    private var volume: Float = 0.45f
+
+    fun setVolume(vol: Float) {
+        if (!vol.isFinite()) return
+        volume = vol.coerceIn(0f, 1f)
+        val apply = {
+            synchronized(this) {
+                val v = volume.coerceIn(0f, 1f)
+                runCatching { player?.setVolume(v, v) }
+            }
+            Unit
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            apply()
+        } else {
+            mainHandler.post { apply() }
+        }
+    }
 
     fun setEnabled(isEnabled: Boolean) {
         enabled = isEnabled
@@ -82,7 +101,8 @@ class BgmPlayer(private val appContext: Context) {
                     mp.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
                 }
                 mp.isLooping = true
-                mp.setVolume(0.45f, 0.45f)
+                val v = volume.coerceIn(0f, 1f)
+                mp.setVolume(v, v)
                 mp.prepare()
                 mp.start()
                 player = mp

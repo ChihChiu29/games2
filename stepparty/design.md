@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.32` `#96` / Content `v1.42`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.33` `#97` / Content `v1.43`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -53,7 +53,7 @@ Rendered once above all 5 tabs:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.32 · 1.42]          [EN/中/한] [🎵] [↻] │
+│ 🐾 PawParty  [v4.33 · 1.43]          [EN/中/한] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
 │ [Global Banner Slot — 1-line marquee: OTA/APK/Off/Tips]  │
 ├──────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Rendered once above all 5 tabs:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.32 · 1.42`).
+- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.33 · 1.43`).
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by `src/rn/src/i18n.ts`.
   - **BGM Toggle (`🎵/🔇`)** — backed by thread-safe stop/release `BgmPlayer`.
@@ -76,7 +76,7 @@ Each tab lives under `src/rn/src/tabs/`:
 2. **`PetsTab.tsx` (`🐾 Pets`)** — 3 subtabs using shared `<PetTile>` (`✓1`/`✓2`/`✓3` squad badges): **Pets (`🐾 圖鑑`)**, **Gacha (`🎁 扭蛋`)** (monthly banner + `🔥 +5%` featured roster), **Snacks (`🍓 點心`)** (bag + walking-accelerated foraging `+1h / 2,000 raw steps`).
 3. **`SocialTab.tsx` (`💬 Chat`)** — Subtabs: **Group Chat (`💬 群聊`)** (500-message cap, persistent 1-tap bottom composer with auto-scroll, `@`/`＠` tagging, implicit reply-thread notifications, emoji reactions, `ConfirmDialog`-guarded deletes via OTA `ChatService` + `PlatformBridge`, on-the-fly postcard attach) & **Postcards (`✉️ 明信片`)** (unified timeline, multi-recipient pan & zoom composer, `PostcardViewerDialog`).
 4. **`HistoryTab.tsx` (`📊 History`)** — Defaults to **My Daily Steps (`📊 我的每日步數`)** (`DailyStepsChart`, works offline for recent days) + **Weekly Ranks (`🏆 每週排名`)** with pet icons & medals.
-5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Avatar & Health Connect → **Profile & Room** (with one-tap Share Room ID) → **Notifications** (status + Enable / Test card) → **Versions & Updates** (outline manual check buttons; coral CTA when update is available).
+5. **`SettingsTab.tsx` (`⚙️ Settings`)** — Quick Guide → Avatar & Health Connect → **Profile & Room** (with one-tap Share Room ID) → **Notifications** (status + Enable / Test card) → **Background Step Sync** (On/Off toggle + `15m`/`30m`/`1h`/`3h` interval + Health Connect background access shortcut, driven via `PlatformBridge.work`/`perm`/`system`) → **Versions & Updates** (outline manual check buttons; coral CTA when update is available).
 
 ---
 
@@ -139,7 +139,7 @@ stepparty/src/rn/src/
 ├── i18n.ts                       # Centralized EN / ZH-TW / KO helper (t3)
 ├── types.ts                      # Shared TypeScript interfaces
 ├── nativeBridge.ts               # Legacy native bridge wrapper + GitHub fallback
-├── platformBridge.ts             # Generic stable native platform SDK (Auth, Firestore CRUD/Atomic/Listen, Push, Notify, KV, Steps, Widget)
+├── platformBridge.ts             # Generic stable native platform SDK (Auth, Firestore CRUD/Atomic/Listen, Push, Notify, KV, Steps, Widget, Work, Perm, System, Clipboard, Haptics, Device, Audio)
 ├── state/
 │   └── useChannels.ts            # Channel-isolated memoized state slices (§1: local, gacha, postcards, room, updates)
 ├── hooks/
@@ -180,7 +180,7 @@ stepparty/src/rn/src/
 ```
 
 ### 5.2 Native Android Shell (`stepparty/src/android/app/src/main/java/com/stepparty/app/`)
-- **Generic Platform Bridge (`rn/`):** `GenericPlatformBridge.kt` (Auth, Firestore CRUD/Query/Atomic Transactions/Listeners, FCM Push, OS Notifications, KV, Steps, Widget), `PawPartyNativeBridgeModule.kt`, `PawPartyBridgeHolder.kt`.
+- **Generic Platform Bridge (`rn/`):** `GenericPlatformBridge.kt` (Auth, Firestore CRUD/Query/Atomic Transactions/Listeners, FCM Push, OS Notifications, KV, Steps, Widget, Work, Perm, System, Clipboard, Haptics, Device, Audio), `PawPartyNativeBridgeModule.kt`, `PawPartyBridgeHolder.kt`.
 - **OS Primitives:** `StepManager.kt` (Health Connect + hardware sensor), `StepSyncWorker.kt` (15-min WorkManager), `PawPartyMessagingService.kt` (FCM), `PawPartyNotificationHelper.kt`, `PawPartyWidgetProvider.kt` + `PawPartyWidgetStore.kt`, `LocalPostcardStore.kt`, `PostcardExporter.kt`, `BgmPlayer.kt`, `OtaBundleManager.kt`, `AppUpdater.kt`.
 - **Legacy Native Domain Layer (still in APK for backward compatibility; target for progressive OTA migration):** `StepPartyViewModel.kt` (~2,846 lines), `FirebaseRepository.kt` (~1,968 lines), `PetCareModels.kt`, `GachaModels.kt`, `FoodModels.kt`, `CoopGoalEngine.kt`, `ui/theme/AppStrings.kt`. *(All ~6,100 lines of dead v3 Compose `ui/screens/` and `ui/components/` were removed in `v4.31`.)*
 
@@ -192,4 +192,4 @@ stepparty/src/rn/src/
 - **Phase 2 & 3 (`v4.18`–`v4.20` / Content `v1.20`–`v1.22`):** Modular tabs, `GlobalHeader`, `AppDialog`, `PetTile`, `<DialogHost>` stack with modal-aware `ToastOverlay`, `NotificationCenter`, explicit native `isOffline`.
 - **Phase 4 (`v4.18`–`v4.19`):** Initial `PawPartyNotificationHelper.kt` & background notification channels.
 - **Phase 5 (`v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Interactive `PostcardPhotoCropper`, multi-recipient postcards, 3-pet squad (`👑 Lead ×1.5`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill, Group Chat (`💬 Chat`, 500-message cap, `@`/`＠` tagging, implicit reply notifications, unread badge), **3-Layer $0 Push Notifications** (Cloudflare Worker FCM relay + auto-reconnecting listeners + `KEEP` WorkManager + `pawparty_social_v2` heads-up channel + `pendingOpenTarget` deep-link), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)**, removal of ~6,100 lines of dead v3 Compose UI, 10s local-only HC ticker, 1-line marquee banner + rotating tips, and `4×1` animated Home Screen Widget.
-- **Phase 6 (Content `v1.41`–`v1.42` + App Shell `v4.32` `#96`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings: added channel-isolated state hooks (`state/useChannels.ts`), decomposed `App.tsx` (798 → 365 lines) and `SocialTab.tsx` (728 → 77 lines), migrated Group Chat posting/replies/reactions/deletes (`ChatService`), Daily Cheer (`SocialService` + reactive `useOtaCheeredIds`), and Anonymous Vote-to-Kick (`arrayUnion`/`arrayRemove` + hardened `firestore.rules` preventing single-user 3-vote forgery & non-member post deletion), fixed APK banner `%` scale & `open_target="pets"`, and upgraded `GenericPlatformBridge.kt` with 12s Firestore timeouts (preventing offline UI hangs), dynamic `notifyCreateChannel`, per-channel `canPost(channelId)`, and OTA-supplied badge `title`/`body`.
+- **Phase 6 (Content `v1.41`–`v1.43` + App Shell `v4.32`–`v4.33` `#97`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings; expanded `GenericPlatformBridge.kt` (`platformCapabilities` v2) with generic WorkManager control (`workConfigure`/`workGetConfig` + `StepSyncWorker` quiet-hours & enabled KV check), `permGetStatus`, `systemOpenSettings`, `systemShare`, `clipboardSet`, `hapticFeedback`, `deviceGetInfo`, and `audioSetVolume`; and added the OTA-driven **Background Step Sync** toggle & interval selector (`15m`/`30m`/`1h`/`3h`) in `SettingsTab.tsx`.

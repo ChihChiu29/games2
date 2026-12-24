@@ -31,6 +31,10 @@ class StepSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        // Respect OTA-controlled background sync toggle (`pawparty_ota_kv`)
+        if (!isEnabled(applicationContext)) {
+            return Result.success()
+        }
         val prefs = UserPreferences(applicationContext)
         val profile = prefs.profileFlow.first()
         if (!profile.setupComplete || profile.roomId.isBlank()) {
@@ -55,8 +59,9 @@ class StepSyncWorker(
             // Skip OS notifications if the user is actively using the app in the foreground.
             val lang = AppLanguage.resolve(profile.languageCode)
             val inForeground = PawPartyNotificationHelper.isAppInForeground
+            val inQuietHours = isQuietHoursNow(applicationContext)
             val seasonForNotif = runCatching { repo.getCurrentGachaSeason() }.getOrDefault(BundledSkins.santaSeason202612)
-            if (!inForeground) {
+            if (!inForeground && !inQuietHours) {
                 runCatching {
                     val snap = repo.getMyPostcards(profile.roomId)
                     snap.incomingTransit.filter { !it.read && !it.rejected }.forEach { pc ->
@@ -198,15 +203,76 @@ class StepSyncWorker(
 
     companion object {
         private const val WORK_NAME = "stepparty_periodic_sync"
+        private const val KV_PREFS_NAME = "pawparty_ota_kv"
+        const val KEY_BG_SYNC_ENABLED = "bg_sync_enabled"
+        const val KEY_BG_SYNC_INTERVAL_MIN = "bg_sync_interval_min"
+        const val KEY_BG_QUIET_START = "bg_quiet_start_hour"
+        const val KEY_BG_QUIET_END = "bg_quiet_end_hour"
+        const val DEFAULT_INTERVAL_MIN = 15L
 
-        fun schedule(context: Context) {
+        fun isEnabled(context: Context): Boolean {
+            val kv = context.applicationContext.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            return kv.getString(KEY_BG_SYNC_ENABLED, "1") != "0"
+        }
+
+        fun getIntervalMinutes(context: Context): Long {
+            val kv = context.applicationContext.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            val raw = kv.getString(KEY_BG_SYNC_INTERVAL_MIN, null)?.toLongOrNull() ?: DEFAULT_INTERVAL_MIN
+            return raw.coerceIn(15L, 1440L)
+        }
+
+        private fun isQuietHoursNow(context: Context): Boolean {
+            val kv = context.applicationContext.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            val start = kv.getString(KEY_BG_QUIET_START, null)?.toIntOrNull() ?: return false
+            val end = kv.getString(KEY_BG_QUIET_END, null)?.toIntOrNull() ?: return false
+            if (start !in 0..23 || end !in 0..23 || start == end) return false
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            return if (start < end) hour in start until end else (hour >= start || hour < end)
+        }
+
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
+        }
+
+        fun configure(context: Context, enabled: Boolean, intervalMinutes: Long? = null) {
+            val appCtx = context.applicationContext
+            val kv = appCtx.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            val nextInterval = (intervalMinutes ?: getIntervalMinutes(appCtx)).coerceIn(15L, 1440L)
+            kv.edit()
+                .putString(KEY_BG_SYNC_ENABLED, if (enabled) "1" else "0")
+                .putString(KEY_BG_SYNC_INTERVAL_MIN, nextInterval.toString())
+                .apply()
+            if (!enabled) {
+                cancel(appCtx)
+                return
+            }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-            val req = PeriodicWorkRequestBuilder<StepSyncWorker>(15, TimeUnit.MINUTES)
+            val req = PeriodicWorkRequestBuilder<StepSyncWorker>(nextInterval, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WorkManager.getInstance(appCtx).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                req,
+            )
+        }
+
+        fun schedule(context: Context) {
+            val appCtx = context.applicationContext
+            if (!isEnabled(appCtx)) {
+                cancel(appCtx)
+                return
+            }
+            val interval = getIntervalMinutes(appCtx)
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val req = PeriodicWorkRequestBuilder<StepSyncWorker>(interval, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .build()
+            WorkManager.getInstance(appCtx).enqueueUniquePeriodicWork(
                 WORK_NAME,
                 ExistingPeriodicWorkPolicy.KEEP,
                 req,

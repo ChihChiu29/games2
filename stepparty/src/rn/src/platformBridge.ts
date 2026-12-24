@@ -273,4 +273,89 @@ export const PlatformBridge = {
       return Boolean(await Native.widgetUpdate(JSON.stringify(payload)));
     },
   },
+
+  work: {
+    isAvailable(): boolean {
+      return typeof Native?.workGetConfig === 'function' && typeof Native?.workConfigure === 'function';
+    },
+    async getConfig(): Promise<{ enabled: boolean; intervalMinutes: number }> {
+      if (typeof Native?.workGetConfig !== 'function') {
+        return { enabled: true, intervalMinutes: 15 };
+      }
+      const raw: string = await Native.workGetConfig();
+      return JSON.parse(raw);
+    },
+    async configure(options: {
+      enabled?: boolean;
+      intervalMinutes?: number;
+    }): Promise<{ enabled: boolean; intervalMinutes: number }> {
+      const raw: string = await requireNativeMethod('workConfigure')(JSON.stringify(options));
+      return JSON.parse(raw);
+    },
+  },
+
+  perm: {
+    async getStatus(): Promise<{
+      notifications: boolean;
+      healthConnect: boolean;
+      healthBackground: boolean;
+      activityRecognition: boolean;
+      ignoringBatteryOptimizations: boolean;
+    } | null> {
+      if (typeof Native?.permGetStatus !== 'function') return null;
+      const raw: string = await Native.permGetStatus();
+      return JSON.parse(raw);
+    },
+  },
+
+  system: {
+    async openSettings(
+      target: 'app' | 'notifications' | 'battery' | 'health_connect',
+    ): Promise<boolean> {
+      if (typeof Native?.systemOpenSettings !== 'function') return false;
+      return Boolean(await Native.systemOpenSettings(target));
+    },
+    async share(title: string, text: string): Promise<boolean> {
+      if (typeof Native?.systemShare !== 'function') return false;
+      return Boolean(await Native.systemShare(title, text));
+    },
+  },
+
+  clipboard: {
+    async set(text: string): Promise<boolean> {
+      if (typeof Native?.clipboardSet !== 'function') return false;
+      return Boolean(await Native.clipboardSet(text));
+    },
+  },
+
+  haptics: {
+    async trigger(style: 'light' | 'medium' | 'heavy' = 'light'): Promise<boolean> {
+      if (typeof Native?.hapticFeedback !== 'function') return false;
+      return Boolean(await Native.hapticFeedback(style));
+    },
+  },
+
+  device: {
+    async getInfo(): Promise<{
+      sdkInt: number;
+      manufacturer: string;
+      model: string;
+      appVersionName: string;
+      appVersionCode: number;
+      contentVersion: string;
+      timezone: string;
+      locale: string;
+    } | null> {
+      if (typeof Native?.deviceGetInfo !== 'function') return null;
+      const raw: string = await Native.deviceGetInfo();
+      return JSON.parse(raw);
+    },
+  },
+
+  audio: {
+    async setVolume(volume: number): Promise<boolean> {
+      if (typeof Native?.audioSetVolume !== 'function' || !Number.isFinite(volume)) return false;
+      return Boolean(await Native.audioSetVolume(Math.max(0, Math.min(1, volume))));
+    },
+  },
 };

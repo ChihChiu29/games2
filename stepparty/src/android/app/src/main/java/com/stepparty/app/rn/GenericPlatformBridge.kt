@@ -1,8 +1,23 @@
 package com.stepparty.app.rn
 
+import android.Manifest
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -11,11 +26,13 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.FirebaseRepository
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.notifications.PawPartyNotificationHelper
 import com.stepparty.app.steps.StepManager
+import com.stepparty.app.steps.StepSyncWorker
 import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.widget.PawPartyWidgetProvider
 import com.stepparty.app.widget.PawPartyWidgetStore
@@ -26,6 +43,8 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Generic, stable native platform APIs exposed to OTA React Native JS so that
@@ -638,6 +657,187 @@ class GenericPlatformBridge(private val appContext: Context) {
         }.onFailure { err ->
             Log.w(TAG, "widgetUpdate failed: ${err.message}")
         }.getOrDefault(false)
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Generic Background WorkManager Control (OTA-Configurable)
+    // -------------------------------------------------------------------------
+
+    fun workGetConfig(): String {
+        return JSONObject().apply {
+            put("enabled", StepSyncWorker.isEnabled(appContext))
+            put("intervalMinutes", StepSyncWorker.getIntervalMinutes(appContext))
+        }.toString()
+    }
+
+    fun workConfigure(optionsJson: String): String {
+        val obj = JSONObject(optionsJson)
+        val enabled = if (obj.has("enabled") && !obj.isNull("enabled")) {
+            obj.optBoolean("enabled", true)
+        } else {
+            StepSyncWorker.isEnabled(appContext)
+        }
+        val interval = if (obj.has("intervalMinutes") && !obj.isNull("intervalMinutes")) {
+            obj.optLong("intervalMinutes", StepSyncWorker.DEFAULT_INTERVAL_MIN)
+        } else {
+            null
+        }
+        StepSyncWorker.configure(appContext, enabled, interval)
+        return workGetConfig()
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. Generic Permissions, System Settings, Share, Clipboard, Haptics, Device
+    // -------------------------------------------------------------------------
+
+    suspend fun permGetStatus(): String = withContext(Dispatchers.IO) {
+        val notifications = PawPartyNotificationHelper.canPost(appContext, null)
+        val activityRec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.ACTIVITY_RECOGNITION,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoringBatteryOpt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pm?.isIgnoringBatteryOptimizations(appContext.packageName) == true
+        } else {
+            true
+        }
+        var healthConnect = false
+        var healthBackground = false
+        runCatching {
+            if (HealthConnectClient.getSdkStatus(appContext) == HealthConnectClient.SDK_AVAILABLE) {
+                val client = HealthConnectClient.getOrCreate(appContext)
+                val granted = client.permissionController.getGrantedPermissions()
+                healthConnect = granted.containsAll(StepManager.HEALTH_PERMISSIONS)
+                healthBackground = granted.contains(HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND)
+            }
+        }
+        JSONObject().apply {
+            put("notifications", notifications)
+            put("healthConnect", healthConnect)
+            put("healthBackground", healthBackground)
+            put("activityRecognition", activityRec)
+            put("ignoringBatteryOptimizations", ignoringBatteryOpt)
+        }.toString()
+    }
+
+    fun systemOpenSettings(target: String): Boolean {
+        val intent = when (target.trim().lowercase()) {
+            "notifications" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+                    }
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", appContext.packageName, null)
+                    }
+                }
+            }
+            "battery" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", appContext.packageName, null)
+                    }
+                }
+            }
+            "health_connect" -> {
+                Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+            }
+            else -> {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", appContext.packageName, null)
+                }
+            }
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching {
+            appContext.startActivity(intent)
+            true
+        }.getOrElse {
+            // Fallback to App Details if a specialized settings action is unavailable on this ROM
+            runCatching {
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", appContext.packageName, null)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                appContext.startActivity(fallback)
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    fun systemShare(title: String, text: String): Boolean {
+        if (text.isBlank()) return false
+        return runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                if (title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
+            }
+            val chooser = Intent.createChooser(send, title.ifBlank { "Share" }).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun clipboardSet(text: String): Boolean {
+        return runCatching {
+            val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
+            cm.setPrimaryClip(ClipData.newPlainText("PawParty", text))
+            true
+        }.getOrDefault(false)
+    }
+
+    @Suppress("DEPRECATION")
+    fun hapticFeedback(style: String): Boolean {
+        return runCatching {
+            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return false
+            val (ms, amp) = when (style.trim().lowercase()) {
+                "heavy" -> 35L to 220
+                "medium" -> 20L to 140
+                else -> 10L to 75
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, amp))
+            } else {
+                vibrator.vibrate(ms)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    fun deviceGetInfo(): String {
+        return JSONObject().apply {
+            put("sdkInt", Build.VERSION.SDK_INT)
+            put("manufacturer", Build.MANUFACTURER ?: "")
+            put("model", Build.MODEL ?: "")
+            put("appVersionName", BuildConfig.VERSION_NAME)
+            put("appVersionCode", BuildConfig.VERSION_CODE)
+            put("contentVersion", BuildConfig.CONTENT_VERSION)
+            put("timezone", TimeZone.getDefault().id)
+            put("locale", Locale.getDefault().toLanguageTag())
+        }.toString()
+    }
+
+    fun audioSetVolume(volume: Double): Boolean {
+        PawPartyBridgeHolder.getViewModel()?.setBgmVolume(volume.toFloat()) ?: return false
+        return true
     }
 
     // -------------------------------------------------------------------------

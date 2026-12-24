@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { t3 } from '../i18n';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { PlatformBridge } from '../platformBridge';
 import { COLORS, styles } from '../theme';
 import type { PawPartyState } from '../types';
 
@@ -42,6 +43,83 @@ export function SettingsTab({
   const [editRoom, setEditRoom] = useState(state.profile.roomId);
   const msgsKey = state.profile.customMessages.join('\u0000');
   const [editMsgs, setEditMsgs] = useState<string[]>([0, 1, 2, 3, 4].map(i => state.profile.customMessages[i] ?? ''));
+  const [bgSyncEnabled, setBgSyncEnabled] = useState<boolean>(true);
+  const [bgSyncInterval, setBgSyncInterval] = useState<number>(15);
+  const [hcReady, setHcReady] = useState<boolean>(false);
+  const [hcBgGranted, setHcBgGranted] = useState<boolean | null>(null);
+  const workSupported = PlatformBridge.work.isAvailable();
+
+  useEffect(() => {
+    let active = true;
+    const refreshPermStatus = () => {
+      PlatformBridge.perm
+        .getStatus()
+        .then(st => {
+          if (active && st) {
+            setHcReady(st.healthConnect);
+            setHcBgGranted(st.healthBackground);
+          }
+        })
+        .catch(() => {});
+    };
+    if (workSupported) {
+      PlatformBridge.work
+        .getConfig()
+        .then(cfg => {
+          if (!active) return;
+          setBgSyncEnabled(cfg.enabled);
+          setBgSyncInterval(cfg.intervalMinutes);
+        })
+        .catch(() => {});
+    }
+    refreshPermStatus();
+    const sub = AppState?.addEventListener?.('change', next => {
+      if (next === 'active') refreshPermStatus();
+    });
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, [workSupported]);
+
+  const handleConfigureBgSync = async (nextEnabled: boolean, nextInterval?: number) => {
+    if (!workSupported) {
+      notify.toast(
+        t3(lang, 'Requires App Shell v4.33+', '需要主程式 v4.33+ 才能調整背景同步', '앱 셸 v4.33+가 필요합니다'),
+        'info',
+      );
+      return;
+    }
+    try {
+      const updated = await PlatformBridge.work.configure({
+        enabled: nextEnabled,
+        intervalMinutes: nextInterval ?? bgSyncInterval,
+      });
+      setBgSyncEnabled(updated.enabled);
+      setBgSyncInterval(updated.intervalMinutes);
+      notify.toast(
+        updated.enabled
+          ? t3(
+              lang,
+              `🔄 Background sync ON (every ${updated.intervalMinutes}m)`,
+              `🔄 已開啟背景同步（每 ${updated.intervalMinutes} 分鐘）`,
+              `🔄 백그라운드 동기화 켜짐 (${updated.intervalMinutes}분마다)`,
+            )
+          : t3(
+              lang,
+              '⏸️ Background sync OFF (saves battery; syncs when app opens)',
+              '⏸️ 已關閉背景同步（更省電，打開 App 時同步）',
+              '⏸️ 백그라운드 동기화 꺼짐 (배터리 절약)',
+            ),
+        'info',
+      );
+    } catch {
+      notify.toast(
+        t3(lang, 'Failed to update background sync', '更新背景同步設定失敗', '백그라운드 동기화 설정 실패'),
+        'error',
+      );
+    }
+  };
 
   useEffect(() => {
     setEditName(state.profile.displayName);
@@ -228,6 +306,80 @@ export function SettingsTab({
             </Text>
           </TouchableOpacity>
         </View>
+      </View>
+
+      {/* Background Step Sync (OTA-Controlled via Generic PlatformBridge.work) */}
+      <View style={[styles.card, { marginBottom: 10 }]}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.sectionTitle}>
+            🔄 {t3(lang, 'Background Step Sync', '背景自動同步', '백그라운드 동기화')}
+          </Text>
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              bgSyncEnabled ? styles.chipDone : { backgroundColor: '#F2ECE7' },
+            ]}
+            onPress={() => handleConfigureBgSync(!bgSyncEnabled)}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                bgSyncEnabled ? styles.chipTextDone : { color: COLORS.muted },
+              ]}
+            >
+              {bgSyncEnabled
+                ? t3(lang, '✓ On', '✓ 開啟', '✓ 켜짐')
+                : t3(lang, 'Off', '關閉', '꺼짐')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.mutedText}>
+          {bgSyncEnabled
+            ? t3(
+                lang,
+                `Syncs steps & Home Widget every ${bgSyncInterval} min in the background. Instant @mention pushes still arrive via FCM even if turned off.`,
+                `每 ${bgSyncInterval} 分鐘在背景同步步數與桌面小工具。即使關閉，好友 @標記與明信片即時推播仍會正常送達。`,
+                `${bgSyncInterval}분마다 백그라운드에서 걸음 수와 위젯을 동기화합니다. 꺼도 @멘션 즉시 푸시는 정상 도착해요.`,
+              )
+            : t3(
+                lang,
+                'Disabled to save battery — steps sync whenever you open PawParty. Instant FCM pushes still work.',
+                '已關閉以節省電力 — 打開爪步派對時再同步步數，即時推播仍正常運作。',
+                '배터리 절약을 위해 꺼짐 — 앱을 열 때 동기화되며 즉시 푸시는 유지됩니다.',
+              )}
+        </Text>
+        {bgSyncEnabled && (
+          <View style={[styles.rowCenter, { marginTop: 8, gap: 6, flexWrap: 'wrap' }]}>
+            {[15, 30, 60, 180].map(mins => {
+              const active = bgSyncInterval === mins;
+              const label = mins >= 60 ? `${mins / 60}h` : `${mins}m`;
+              return (
+                <TouchableOpacity
+                  key={mins}
+                  style={[
+                    styles.actionPill,
+                    active && { backgroundColor: COLORS.coral },
+                  ]}
+                  onPress={() => handleConfigureBgSync(true, mins)}
+                >
+                  <Text style={[styles.actionPillText, active && { color: '#FFFFFF' }]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+        {bgSyncEnabled && hcReady && hcBgGranted === false && (
+          <TouchableOpacity
+            style={[styles.outlineBtn, { marginTop: 8 }]}
+            onPress={() => PlatformBridge.system.openSettings('health_connect')}
+          >
+            <Text style={styles.outlineBtnText}>
+              💚 {t3(lang, 'Allow Health Connect Background Read', '開啟 Health Connect 背景讀取權限', 'Health Connect 백그라운드 읽기 허용')}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Unified Versions & Updates Card (Secondary maintenance controls) */}

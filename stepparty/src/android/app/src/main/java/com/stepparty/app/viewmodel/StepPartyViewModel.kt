@@ -214,6 +214,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setBgmVolume(volume: Float) {
+        bgmPlayer.setVolume(volume)
+    }
+
     private fun currentStrings() = stringsFor(_uiState.value.language)
 
     private fun startObservingOtaSignal() {

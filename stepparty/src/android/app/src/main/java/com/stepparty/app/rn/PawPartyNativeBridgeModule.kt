@@ -569,7 +569,7 @@ class PawPartyNativeBridgeModule(
     fun platformCapabilities(promise: Promise) {
         promise.resolve(
             JSONObject().apply {
-                put("version", 1)
+                put("version", 2)
                 put("auth", true)
                 put("firestore", true)
                 put("push", true)
@@ -577,6 +577,12 @@ class PawPartyNativeBridgeModule(
                 put("kv", true)
                 put("steps", true)
                 put("widget", true)
+                put("work", true)
+                put("perm", true)
+                put("system", true)
+                put("haptics", true)
+                put("device", true)
+                put("audio", true)
             }.toString(),
         )
     }
@@ -762,5 +768,56 @@ class PawPartyNativeBridgeModule(
     @ReactMethod
     fun widgetUpdate(payloadJson: String, promise: Promise) {
         promise.resolve(platform.widgetUpdate(payloadJson))
+    }
+
+    @ReactMethod
+    fun workGetConfig(promise: Promise) {
+        promise.resolve(platform.workGetConfig())
+    }
+
+    @ReactMethod
+    fun workConfigure(optionsJson: String, promise: Promise) {
+        runCatching { platform.workConfigure(optionsJson) }
+            .onSuccess { promise.resolve(it) }
+            .onFailure { promise.reject("WORK_ERROR", it.message, it) }
+    }
+
+    @ReactMethod
+    fun permGetStatus(promise: Promise) {
+        scope.launch {
+            runCatching { platform.permGetStatus() }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("PERM_ERROR", it.message, it) }
+        }
+    }
+
+    @ReactMethod
+    fun systemOpenSettings(target: String, promise: Promise) {
+        promise.resolve(platform.systemOpenSettings(target))
+    }
+
+    @ReactMethod
+    fun systemShare(title: String, text: String, promise: Promise) {
+        promise.resolve(platform.systemShare(title, text))
+    }
+
+    @ReactMethod
+    fun clipboardSet(text: String, promise: Promise) {
+        promise.resolve(platform.clipboardSet(text))
+    }
+
+    @ReactMethod
+    fun hapticFeedback(style: String, promise: Promise) {
+        promise.resolve(platform.hapticFeedback(style))
+    }
+
+    @ReactMethod
+    fun deviceGetInfo(promise: Promise) {
+        promise.resolve(platform.deviceGetInfo())
+    }
+
+    @ReactMethod
+    fun audioSetVolume(volume: Double, promise: Promise) {
+        promise.resolve(platform.audioSetVolume(volume))
     }
 }

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.53",
+  "bundleVersion": "1.54",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "fc7d1b4a29609a3777b5dc0a31a1e5415b94c812c4c6a81b141d111c4f861564",
-  "changelogEn": "v1.53: OTA-driven Firestore network reset & cache recovery via generic platformCall RPC (pairs with v4.35 APK).",
-  "changelogZh": "v1.53：透過通用 platformCall RPC 由 OTA 驅動 Firestore 連線重置與快取修復（搭配 v4.35 APK）。"
+  "sha256": "59ecb5fe4315cb800d72cddbe4ca60c048de323d0dccf109ade7a842fd1339d4",
+  "changelogEn": "v1.54: Stop tearing down Firestore gRPC via disableNetwork + add direct Firestore HTTPS REST probe & pre-existing logcat capture.",
+  "changelogZh": "v1.54：移除破壞性的 disableNetwork 呼叫，改為擷取真實 Firestore 錯誤紀錄並直接測試 HTTPS REST 連線。"
 }

@@ -139,13 +139,36 @@ function PawPartyShell({
           if (recoveryInFlightRef.current || resettingCacheRef.current) return;
           recoveryInFlightRef.current = true;
           try {
+            // Capture real pre-existing Firestore logcat lines BEFORE touching network state
+            const preLogs = PlatformBridge.hasRpc()
+              ? await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
+                  maxLines: 8,
+                  filter: 'Firestore',
+                }).catch(() => null)
+              : null;
+
+            let token: string | null = null;
+            let restStatus = 'skip';
             if (PlatformBridge.hasRpc()) {
               try {
-                await PlatformBridge.auth.getIdToken(true);
-                await PlatformBridge.call('fs.disableNetwork');
+                token = await PlatformBridge.auth.getIdToken(true);
+                const cfg = await PlatformBridge.call<{ projectId?: string }>('auth.config');
+                if (cfg?.projectId && token) {
+                  const r = await fetch(
+                    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/appConfig/ota`,
+                    { headers: { Authorization: `Bearer ${token}` } },
+                  );
+                  restStatus = `HTTP ${r.status}`;
+                } else {
+                  restStatus = `no-token(proj=${cfg?.projectId ? 1 : 0},tok=${token ? 1 : 0})`;
+                }
+              } catch (re: any) {
+                restStatus = `ERR(${String(re?.message || re).slice(0, 60)})`;
+              }
+              try {
                 await PlatformBridge.call('fs.enableNetwork');
               } catch {
-                // continue to sync & server check below
+                // ignore
               }
             }
             PawPartyBridge.syncSteps();
@@ -167,21 +190,23 @@ function PawPartyShell({
                 transport?: string;
                 privateDnsActive?: boolean;
               }>('net.status').catch(() => null);
-              const logs = await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
-                maxLines: 60,
+              const postLogs = await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
+                maxLines: 6,
                 filter: 'Firestore',
               }).catch(() => null);
-              const lastLog = logs?.lines?.length ? logs.lines[logs.lines.length - 1].slice(-110) : '';
+              const combinedLogs = [...(preLogs?.lines ?? []), ...(postLogs?.lines ?? [])];
+              const uniqueLogs = Array.from(new Set(combinedLogs)).slice(-4);
+              const logText = uniqueLogs.map(l => l.replace(/^.*?\b(?:Firestore|Grpc|WatchStream|WriteStream)\b/, m => m).slice(-120)).join('\n');
               const netSummary = net
                 ? `${net.transport ?? '?'}(val=${net.validated ? 1 : 0},dns=${net.privateDnsActive ? 1 : 0})`
                 : '';
-              const detail = `${String(e?.message || e)}${netSummary ? `\nNet: ${netSummary}` : ''}${lastLog ? `\n${lastLog}` : ''}`;
+              const detail = `REST: ${restStatus} | Net: ${netSummary}\nSDK: ${String(e?.message || e)}${logText ? `\n${logText}` : ''}`;
               dialog.openDialog({
                 id: 'offline_reset_cache',
                 render: close => (
                   <ConfirmDialog
                     icon="📡"
-                    title={t3(lang, 'Cloud Sync Stuck?', '雲端連線卡住了？', '클라우드 연결이 멈췄나요?')}
+                    title={t3(lang, 'Cloud Sync Diagnostics', '雲端連線診斷', '클라우드 연결 진단')}
                     message={`${detail}\n\n${t3(
                       lang,
                       'Reset local Firestore cache and reload? (Your login, steps, pets, and postcards stay safe.)',
@@ -255,13 +280,13 @@ function PawPartyShell({
         const after = latestStateRef.current;
         if (!after || !after.isOffline) return;
         if (online && !after.isSyncing && !recoveryInFlightRef.current && !resettingCacheRef.current) {
-          // On v4.35+ shells, OTA orchestrates resetting stuck Firestore gRPC channel before syncing
+          // On v4.35+ shells, OTA ensures Auth token is fresh & Firestore network is enabled before syncing
+          // (avoid calling disableNetwork here so we never tear down an active gRPC handshake)
           recoveryInFlightRef.current = true;
           try {
             if (PlatformBridge.hasRpc()) {
               try {
                 await PlatformBridge.auth.getIdToken(true);
-                await PlatformBridge.call('fs.disableNetwork');
                 await PlatformBridge.call('fs.enableNetwork');
               } catch {
                 // ignore and still trigger syncSteps

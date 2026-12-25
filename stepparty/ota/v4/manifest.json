@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.49",
+  "bundleVersion": "1.50",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "8f9af775cf2f63a611ee7954e0f9fbdce720fff77d59ab924010539802d8d53d",
-  "changelogEn": "v1.49: Fixed missing 'Park' tab label on wider phones, repaired Fluffy Glider's solid white fur, and added playful pet-to-pet bumps & emotes in the Pet Park!",
-  "changelogZh": "v1.49：修正寬螢幕手機上「公園」標籤文字消失問題、修復蓬鬆小飛鼠透明身體，並在寵物公園新增寵物互相碰碰與可愛互動表情！"
+  "sha256": "61969aa9e1548e177cb776d2cf3f5eb3f96a00a84a05b6680f39c0ed56efdf40",
+  "changelogEn": "v1.50: Automatic offline recovery (probing on 10s-60s backoff & auto-syncing when internet returns) + one-tap Retry button on the offline banner!",
+  "changelogZh": "v1.50：新增離線自動恢復機制（恢復連線時自動重新同步清除離線狀態）＋離線橫幅一鍵「重試」按鈕！"
 }

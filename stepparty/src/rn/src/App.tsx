@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  Platform,
   SafeAreaView,
   Text,
   TouchableOpacity,
@@ -28,6 +29,7 @@ import {
   useNotify,
 } from './notifications/NotificationCenter';
 import { OnboardingScreen } from './screens/OnboardingScreen';
+import { isNetworkReachable } from './services/chatService';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
@@ -128,6 +130,8 @@ function PawPartyShell({
           '📡 離線模式 — 顯示本機 Health Connect 步數',
           '📡 오프라인 — 기기 Health Connect 걸음 수 표시 중',
         ),
+        actionLabel: t3(lang, 'Retry', '重試', '재시도'),
+        onAction: () => PawPartyBridge.syncSteps(),
         dismissible: false,
       });
     } else {
@@ -135,12 +139,71 @@ function PawPartyShell({
     }
   }, [local.isOffline, lang]);
 
-  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, app resume, or 15s poll while pending)
   const pendingOutbox = usePendingChatMessages(local.profile?.roomId || '');
   const hasPendingOutbox = pendingOutbox.length > 0;
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
 
+  // Automatic offline recovery with bounded exponential backoff (10s -> 20s -> 30s -> 60s),
+  // active ONLY while `local.isOffline === true` and app is in foreground (zero cost when online or backgrounded).
+  useEffect(() => {
+    if (!local.isOffline || !local.initialized || !local.profile?.setupComplete) return;
+    const BACKOFF_MS = [10_000, 20_000, 30_000, 60_000];
+    let attempt = 0;
+    let generation = 0;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let isForeground = Platform.OS === 'web' || AppState.currentState === 'active';
+
+    const clearTimer = () => {
+      generation += 1;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const scheduleNext = (delayMs?: number) => {
+      clearTimer();
+      if (cancelled || !isForeground) return;
+      const myGen = generation;
+      const wait = delayMs ?? BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
+      timer = setTimeout(async () => {
+        timer = null;
+        if (cancelled || !isForeground || myGen !== generation) return;
+        const cur = latestStateRef.current;
+        if (!cur || !cur.isOffline) return;
+        const online = await isNetworkReachable(2500);
+        if (cancelled || !isForeground || myGen !== generation) return;
+        const after = latestStateRef.current;
+        if (!after || !after.isOffline) return;
+        if (online && !after.isSyncing) {
+          PawPartyBridge.syncSteps();
+        }
+        attempt += 1;
+        scheduleNext();
+      }, wait);
+    };
+
+    scheduleNext();
+    const sub = AppState?.addEventListener?.('change', next => {
+      isForeground = next === 'active';
+      if (isForeground) {
+        attempt = 0;
+        scheduleNext(1500);
+      } else {
+        clearTimer();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimer();
+      sub?.remove?.();
+    };
+  }, [local.isOffline, local.initialized, local.profile?.setupComplete]);
+
+  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, app resume, or 15s poll while pending)
   const tryFlushOutbox = useRef<(probeWhenOffline?: boolean) => void>(() => {});
   tryFlushOutbox.current = (probeWhenOffline = false) => {
     const cur = latestStateRef.current;

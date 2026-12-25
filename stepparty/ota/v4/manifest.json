@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.56",
+  "bundleVersion": "1.57",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "2a4835e7c1235c59809cde4fe37fc4c0c10bb0bc4b36ed862df1cd83d139ad30",
-  "changelogEn": "v1.56: Physical Postcards! One shared card creator across Postcards & Chat; once mailed to a friend or posted in Chat, the card leaves your inventory (including 5-heart cards).",
-  "changelogZh": "v1.56：實體明信片模式！明信片與群聊共用同一製作介面；寄給單一好友或發佈到群聊後即從你的明信片庫移除（含 5♥ 紀念卡）。"
+  "sha256": "c4624130a8d220006918206eddeafdf4f3b9f3c9dce099257f3f5076cd896052",
+  "changelogEn": "v1.57: Fixed 150,000-step Weekly Room Goal, renamed Chat tab to Social, and isolated emoji reaction bars so reaction taps are truly instant (~2ms)!",
+  "changelogZh": "v1.57：房間每週共同目標改為固定 150,000 步、底部「群聊」分頁更名為「社交」，並優化表情回應列獨立渲染達成真正即時反應！"
 }

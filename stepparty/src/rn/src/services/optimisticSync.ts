@@ -202,23 +202,123 @@ function computeOverlay(
 }
 
 /**
+ * Lightweight boolean hook for App.tsx: ONLY re-renders when `pendingCount > 0` flips
+ * false <-> true (prevents full-App re-renders on every emoji tap!).
+ */
+export function useHasPendingOptimistic(roomId: string): boolean {
+  const cleanRoom = normalizeRoomId(roomId);
+  const [hasPending, setHasPending] = useState<boolean>(
+    () => (cleanRoom ? (actionsByRoom.get(cleanRoom)?.length ?? 0) > 0 : false),
+  );
+
+  useEffect(() => {
+    const check = () => {
+      const next = cleanRoom ? (actionsByRoom.get(cleanRoom)?.length ?? 0) > 0 : false;
+      setHasPending(prev => (prev === next ? prev : next));
+    };
+    listeners.add(check);
+    check();
+    if (cleanRoom) {
+      hydrateRoom(cleanRoom).catch(() => {});
+    }
+    return () => {
+      listeners.delete(check);
+    };
+  }, [cleanRoom]);
+
+  return hasPending;
+}
+
+/**
+ * Targeted per-post reaction override hook: ONLY re-renders the single tapped post's
+ * reaction bar (instead of re-rendering all 50-500 chat cards in the ScrollView!).
+ */
+export function usePostReactionOverrides(roomId: string, postId: string): Record<string, boolean> {
+  const cleanRoom = normalizeRoomId(roomId);
+  const computeForPost = (): Record<string, boolean> => {
+    if (!cleanRoom || !postId) return {};
+    const now = Date.now();
+    const out: Record<string, boolean> = {};
+    for (const h of settledHoldByRoom.get(cleanRoom) ?? []) {
+      if (h.expiresAtMs > now && h.action.kind === 'reaction' && h.action.postId === postId) {
+        out[h.action.emoji] = h.action.desired;
+      }
+    }
+    for (const a of actionsByRoom.get(cleanRoom) ?? []) {
+      if (a.kind === 'reaction' && a.postId === postId) {
+        out[a.emoji] = a.desired;
+      }
+    }
+    return out;
+  };
+
+  const [overrides, setOverrides] = useState<Record<string, boolean>>(computeForPost);
+
+  useEffect(() => {
+    const update = () => {
+      const next = computeForPost();
+      setOverrides(prev => {
+        const pKeys = Object.keys(prev);
+        const nKeys = Object.keys(next);
+        if (pKeys.length === nKeys.length && nKeys.every(k => prev[k] === next[k])) {
+          return prev;
+        }
+        return next;
+      });
+    };
+    listeners.add(update);
+    update();
+    return () => {
+      listeners.delete(update);
+    };
+  }, [cleanRoom, postId]);
+
+  return overrides;
+}
+
+/**
  * Reactive hook returning instant 0ms optimistic overlays for the current room
  * (reactions, replies, deleted posts/replies, daily cheers, and total pending count).
  */
-export function useOptimisticOverlay(roomId: string): OptimisticOverlay {
+export function useOptimisticOverlay(
+  roomId: string,
+  options?: { includeReactions?: boolean },
+): OptimisticOverlay {
   const cleanRoom = normalizeRoomId(roomId);
-  const [, setTick] = useState(0);
+  const includeReactions = options?.includeReactions !== false;
+
+  const computeSig = (): string => {
+    if (!cleanRoom) return '';
+    const now = Date.now();
+    const parts: string[] = [];
+    for (const h of settledHoldByRoom.get(cleanRoom) ?? []) {
+      if (h.expiresAtMs <= now) continue;
+      if (!includeReactions && h.action.kind === 'reaction') continue;
+      parts.push(`s:${h.action.id}`);
+    }
+    for (const a of actionsByRoom.get(cleanRoom) ?? []) {
+      if (!includeReactions && a.kind === 'reaction') continue;
+      parts.push(`p:${a.id}`);
+    }
+    return parts.join(',');
+  };
+
+  const [, setSig] = useState<string>(computeSig);
 
   useEffect(() => {
-    const bump = () => setTick(t => t + 1);
+    const bump = () => {
+      const next = computeSig();
+      setSig(prev => (prev === next ? prev : next));
+    };
     listeners.add(bump);
+    bump();
     if (cleanRoom) {
       hydrateRoom(cleanRoom).catch(() => {});
     }
     return () => {
       listeners.delete(bump);
     };
-  }, [cleanRoom]);
+  }, [cleanRoom, includeReactions]);
 
   const list = cleanRoom ? actionsByRoom.get(cleanRoom) ?? EMPTY_ACTIONS : EMPTY_ACTIONS;
   const settled = cleanRoom ? settledHoldByRoom.get(cleanRoom) ?? [] : [];

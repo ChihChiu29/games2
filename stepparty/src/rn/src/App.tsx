@@ -21,7 +21,7 @@ import {
 import { PostcardDeliveryDialog } from './dialogs/PostcardDialogs';
 import { useRotatingTips } from './hooks/useRotatingTips';
 import { useUpdateOrchestrator } from './hooks/useUpdateOrchestrator';
-import { t3 } from './i18n';
+import { foodDisplayName, t3 } from './i18n';
 import { PawPartyBridge } from './nativeBridge';
 import { PlatformBridge } from './platformBridge';
 import {
@@ -32,7 +32,8 @@ import {
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
 import { isNetworkReachable } from './services/chatService';
-import { OptimisticSync, useOptimisticOverlay } from './services/optimisticSync';
+import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
+import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
 import { PostcardService } from './services/postcardService';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
@@ -161,8 +162,8 @@ function PawPartyShell({
   }, [local.isOffline, lang]);
 
   const pendingOutbox = usePendingChatMessages(local.profile?.roomId || '');
-  const optimisticOverlay = useOptimisticOverlay(local.profile?.roomId || '');
-  const hasPendingSync = pendingOutbox.length > 0 || optimisticOverlay.pendingCount > 0;
+  const hasPendingOptimistic = useHasPendingOptimistic(local.profile?.roomId || '');
+  const hasPendingSync = pendingOutbox.length > 0 || hasPendingOptimistic;
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
 
@@ -292,6 +293,49 @@ function PawPartyShell({
     const timer = setInterval(() => tryFlushOutbox.current(true), 15_000);
     return () => clearInterval(timer);
   }, [hasPendingSync, local.initialized, local.profile?.setupComplete]);
+
+  // OTA-driven fixed 150,000-step Weekly Room Co-op Goal claimer (zero APK update needed)
+  const coopWeekStart = state?.roomCurrent?.weekStart || '';
+  const coopTotalRaw = state?.roomCurrent?.coopTotalRawSteps ?? 0;
+  const coopClaimedNative = !!state?.roomCurrent?.coopClaimedThisWeek;
+  useEffect(() => {
+    const cur = latestStateRef.current;
+    if (
+      !cur ||
+      !cur.initialized ||
+      !cur.profile.setupComplete ||
+      cur.isOffline ||
+      !coopWeekStart ||
+      coopClaimedNative ||
+      coopTotalRaw < FIXED_ROOM_COOP_TARGET
+    ) {
+      return;
+    }
+    CoopGoalService.checkAndClaimIfReached(cur)
+      .then(awarded => {
+        if (!awarded || awarded.length === 0) return;
+        const l = latestStateRef.current?.language ?? cur.language;
+        const snackText = awarded.map(s => `${s.emoji} ${foodDisplayName(l, s)}`).join(' & ');
+        notify.toast(
+          t3(
+            l,
+            `🏔️ Room Goal Reached! +1 Pull & ${snackText}!`,
+            `🏔️ 房間目標達成！獲得 +1 抽獎券與 ${snackText}！`,
+            `🏔️ 방 목표 달성! 뽑기 +1 & ${snackText} 획득!`,
+          ),
+          'success',
+          4000,
+        );
+      })
+      .catch(() => {});
+  }, [
+    local.initialized,
+    local.profile?.setupComplete,
+    local.isOffline,
+    coopWeekStart,
+    coopTotalRaw,
+    coopClaimedNative,
+  ]);
 
   // Bridge legacy native error/info messages into unified NotificationCenter
   useEffect(() => {
@@ -493,7 +537,7 @@ function PawPartyShell({
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
           { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: state.gachaState.availableTickets },
-          { idx: 2, icon: '💬', label: t3(lang, 'Chat', '群聊', '채팅'), badge: room.unreadChatCount + postcards.unreadPostcards },
+          { idx: 2, icon: '💬', label: t3(lang, 'Social', '社交', '소셜'), badge: room.unreadChatCount + postcards.unreadPostcards },
           { idx: 3, icon: '📊', label: t3(lang, 'History', '紀錄', '기록') },
           { idx: 4, icon: '⚙️', label: t3(lang, 'Settings', '設定', '설정') },
         ].map(item => {

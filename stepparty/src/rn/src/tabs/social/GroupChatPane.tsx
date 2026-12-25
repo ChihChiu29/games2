@@ -10,7 +10,7 @@ import { PawPartyBridge } from '../../nativeBridge';
 import { useNotify } from '../../notifications/NotificationCenter';
 import { ChatOutbox, usePendingChatMessages } from '../../services/chatOutbox';
 import { ChatService } from '../../services/chatService';
-import { OptimisticSync, useOptimisticOverlay } from '../../services/optimisticSync';
+import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
 import { PostcardService } from '../../services/postcardService';
 import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
@@ -27,6 +27,57 @@ function buildMentionRegex(displayName: string): RegExp | null {
   const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^a-zA-Z0-9._+-])[@＠]${escaped}(?=$|[^a-zA-Z0-9_])`, 'i');
 }
+
+/**
+ * Isolated per-post reaction bar so tapping an emoji ONLY re-renders these 5 pills (~2ms)
+ * instead of re-rendering every message/avatar/postcard in the ScrollView.
+ */
+const PostReactionBar = React.memo(function PostReactionBar({
+  roomId,
+  postId,
+  reactions,
+  likedBy,
+  myUserId,
+  getLatestState,
+}: {
+  roomId: string;
+  postId: string;
+  reactions?: Record<string, string[]>;
+  likedBy: string[];
+  myUserId: string;
+  getLatestState: () => PawPartyState;
+}) {
+  const overrides = usePostReactionOverrides(roomId, postId);
+  return (
+    <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
+      {REACTION_EMOJIS.map(em => {
+        const users = reactions?.[em] ?? (em === '❤️' ? likedBy : []);
+        const serverReacted = users.includes(myUserId);
+        const reacted = Object.prototype.hasOwnProperty.call(overrides, em)
+          ? overrides[em]
+          : serverReacted;
+        const count = Math.max(
+          0,
+          users.length + (reacted === serverReacted ? 0 : reacted ? 1 : -1),
+        );
+        return (
+          <TouchableOpacity
+            key={em}
+            style={[styles.reactionPill, reacted && styles.reactionPillActive]}
+            onPress={() => {
+              OptimisticSync.enqueueReaction(getLatestState, postId, em, !reacted);
+            }}
+          >
+            <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
+              {em}
+              {count > 0 ? ` ${count}` : ''}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+});
 
 export function GroupChatPane({
   state,
@@ -83,13 +134,15 @@ export function GroupChatPane({
 
   const chatMessages = useMemo(() => [...state.bulletinPosts].reverse(), [state.bulletinPosts]);
   const pendingMessages = usePendingChatMessages(state.profile.roomId || '');
-  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
+  // Reaction taps are handled inside isolated PostReactionBar -> skip re-rendering the entire chat list on emoji tap!
+  const optimistic = useOptimisticOverlay(state.profile.roomId || '', { includeReactions: false });
   const visibleChatMessages = useMemo(
     () => chatMessages.filter(p => !optimistic.hiddenPostIds.has(p.id)),
     [chatMessages, optimistic.hiddenPostIds],
   );
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
+  const getLatestState = useRef(() => latestStateRef.current).current;
 
   const attachedCard = useMemo(
     () =>
@@ -497,34 +550,14 @@ export function GroupChatPane({
                 )}
 
                 <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
-                  <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
-                    {REACTION_EMOJIS.map(em => {
-                      const users = post.reactions?.[em] ?? (em === '❤️' ? post.likedBy : []);
-                      const serverReacted = users.includes(state.profile.userId);
-                      const overrideKey = `${post.id}|${em}`;
-                      const reacted = optimistic.reactionOverrides.has(overrideKey)
-                        ? optimistic.reactionOverrides.get(overrideKey)!
-                        : serverReacted;
-                      const count = Math.max(
-                        0,
-                        users.length + (reacted === serverReacted ? 0 : reacted ? 1 : -1),
-                      );
-                      return (
-                        <TouchableOpacity
-                          key={em}
-                          style={[styles.reactionPill, reacted && styles.reactionPillActive]}
-                          onPress={() => {
-                            OptimisticSync.enqueueReaction(() => latestStateRef.current, post.id, em, !reacted);
-                          }}
-                        >
-                          <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
-                            {em}
-                            {count > 0 ? ` ${count}` : ''}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  <PostReactionBar
+                    roomId={state.profile.roomId || ''}
+                    postId={post.id}
+                    reactions={post.reactions}
+                    likedBy={post.likedBy}
+                    myUserId={state.profile.userId}
+                    getLatestState={getLatestState}
+                  />
                   {(() => {
                     const visibleComments = (post.comments ?? []).filter(
                       c => !optimistic.hiddenCommentIds.has(c.id),

@@ -9,6 +9,11 @@ import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { PostcardViewerDialog } from '../dialogs/PostcardDialogs';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
+import {
+  computeRoomCoopProgress,
+  FIXED_ROOM_COOP_TARGET,
+  useOtaCoopClaimed,
+} from '../services/coopGoalService';
 import { useOptimisticOverlay } from '../services/optimisticSync';
 import { useOtaCheeredIds } from '../services/socialService';
 import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
@@ -26,6 +31,9 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   const dialog = useDialog();
   const otaCheeredIds = useOtaCheeredIds();
   const optimistic = useOptimisticOverlay(state.profile.roomId || '');
+  const otaCoopClaimed = useOtaCoopClaimed(state.roomCurrent?.weekStart || '');
+  const coopClaimed = !!state.roomCurrent?.coopClaimedThisWeek || otaCoopClaimed;
+  const coopProgress = computeRoomCoopProgress(state.roomCurrent?.coopTotalRawSteps ?? 0);
   const players = state.roomCurrent?.players ?? [];
   const maxSteps = Math.max(10_000, Math.round((players[0]?.weeklySteps ?? 0) * 1.25));
   const selfPlayer = players.find(p => p.userId === state.profile.userId);
@@ -124,9 +132,9 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
             <Text style={styles.sectionTitle}>
               🏔️ {t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}
             </Text>
-            <View style={[styles.chip, state.roomCurrent.coopClaimedThisWeek && styles.chipDone]}>
-              <Text style={[styles.chipText, state.roomCurrent.coopClaimedThisWeek && styles.chipTextDone]}>
-                {state.roomCurrent.coopClaimedThisWeek
+            <View style={[styles.chip, coopClaimed && styles.chipDone]}>
+              <Text style={[styles.chipText, coopClaimed && styles.chipTextDone]}>
+                {coopClaimed
                   ? t3(lang, '✅ Claimed!', '✅ 已領取！', '✅ 수령 완료!')
                   : t3(lang, '🎁 +1 Pull · 2 Snacks', '🎁 +1 抽 · 2 點心', '🎁 뽑기 +1 · 간식 2')}
               </Text>
@@ -137,18 +145,15 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               style={[
                 styles.progressFill,
                 {
-                  width: `${Math.min(100, Math.round(state.roomCurrent.coopProgress * 100))}%`,
-                  backgroundColor:
-                    state.roomCurrent.coopClaimedThisWeek || state.roomCurrent.coopProgress >= 1
-                      ? COLORS.mint
-                      : COLORS.gold,
+                  width: `${Math.min(100, Math.round(coopProgress * 100))}%`,
+                  backgroundColor: coopClaimed || coopProgress >= 1 ? COLORS.mint : COLORS.gold,
                 },
               ]}
             />
           </View>
           <Text style={styles.mutedText}>
-            {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(state.roomCurrent.coopTargetSteps)}{' '}
-            {t3(lang, 'raw steps', '原始步', '실제 걸음')} ({Math.round(state.roomCurrent.coopProgress * 100)}%)
+            {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(FIXED_ROOM_COOP_TARGET)}{' '}
+            {t3(lang, 'raw steps', '原始步', '실제 걸음')} ({Math.round(coopProgress * 100)}%)
           </Text>
         </View>
       )}

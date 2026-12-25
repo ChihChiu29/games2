@@ -138,8 +138,8 @@ try {
   await page.screenshot({ path: path.join(OUT_DIR, '02c_pet_park.png') });
   console.log('Captured 02c_pet_park.png');
 
-  // Tab 2: Chat (Group Chat + Postcards)
-  await page.getByText(/群聊|動態/).last().click();
+  // Tab 2: Social (Group Chat + Postcards)
+  await page.getByText(/社交|群聊|動態/).last().click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT_DIR, '03_social_moments.png') });
   console.log('Captured 03_social_moments.png');

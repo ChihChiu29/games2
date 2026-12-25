@@ -26,9 +26,29 @@ Whenever the user makes a feature, bug-fix, or refactor request (skip only for p
 Whenever the user asks to **"change banner"** or add a new monthly banner, follow every step below in order (do not skip any):
 
 1. **Generate & Slice Pets/Skins (Right-Facing Mandatory):**
-   - Generate the new banner's 2-frame running pets (standard 12-pet rarity split: 4 Common `weight=12`, 4 Rare `weight=8`, 2 Epic `weight=5`, 2 Legend `weight=3`), with concise English (`nameEn`) + Traditional Chinese (`nameZh`) names.
+   - Generate the new banner's 2-frame running pets (standard 12-pet rarity split: 4 Common `weight=12`, 4 Rare `weight=8`, 2 Epic `weight=5`, 2 Legend `weight=3`), with concise English (`nameEn`) + Traditional Chinese (`nameZh`) + Korean (`nameKo`) names.
    - Slice into `256×256` transparent PNGs (`ic_char_<id>_1.png`, `ic_char_<id>_2.png`) in `stepparty/banners/<banner-id>/sprites/` (save raw sheets in `raw/`).
-   - **Visually inspect a contact sheet of every character.** If any character faces or runs to the left, horizontally flip both frames (`FLIP_HORIZONTAL_NAMES` in `tools/slice_stickers.py`) and re-verify visually so **100% of characters run to the right**.
+   - **Run the Pet Sprite Quality Audit (§1.1 below)** on every generated/edited pet sprite before proceeding.
+
+### 1.1 Pet Sprite & Image Quality Audit Checklist (Mandatory for Every New or Edited Pet)
+Never publish a new banner, exclusive pet, or repaired sprite until **every** check below passes:
+1. **Run the automated solidity & pairing auditor:**
+   ```bash
+   python3 stepparty/tools/audit_pet_sprites.py
+   ```
+   Confirm **0 issues** — every sprite must have:
+   - **Solid body fill ratio `>= 40%`** (catches white/light fur accidentally eaten by background-removal flood-fill through tiny outline gaps, e.g. whisker gaps).
+   - **Interior transparent holes `< 2%`** and **semi-transparent haze `< 10%`**.
+   - Both `_1.png` and `_2.png` present with identical dimensions (`256×256` RGBA PNG).
+2. **Visually inspect every sprite on a contrasting colored background (NOT white!):**
+   - Render a contact sheet over bright meadow green (`#96E18C`, matching Pet Park grass) or dark slate before shipping — white-background viewers hide transparent bodies and stray white edge halos.
+   - Verify crisp outlines, clean alpha edges (zero jagged white square artifacts or background remnants), and **100% solid interior fill**.
+3. **Anatomy, limbs & 2-frame consistency check (inspect both `_1` and `_2`):**
+   - Verify the **correct number of hands/arms, legs/feet, ears, eyes, and tails** — reject or regenerate any sprite with extra/missing limbs, fused paws, or detached floating fragments.
+   - Verify **frame-1 vs frame-2 consistency**: same body size, colors, face, and accessories (no flickering/disappearing props or sudden scale jumps between running frames).
+   - **Right-facing mandatory:** 100% of characters must face and run to the **right** (flip both frames via `FLIP_HORIZONTAL_NAMES` in `tools/slice_stickers.py` if any face left, so Party race tracks and Pet Park `scaleX: -1` flipping stay uniform).
+4. **OTA cache-busting when repairing an existing sprite:**
+   - If fixing an already-published sprite PNG under `stepparty/banners/`, add/bump a `?v=N` query param in `SPRITE_URL_OVERRIDES` ([`PetSprite.tsx`](./src/rn/src/components/PetSprite.tsx)) so Android devices immediately fetch the repaired image via Pure OTA instead of serving the cached old PNG.
 2. **Generate Per-Pet 5-Heart Souvenir Postcards:**
    - Generate **1 unique illustrated 3:2 scenic postcard per pet** matching that pet's theme & banner aesthetic (with **no text, no words, no characters/animals**, and a calm bottom-right corner for the pet sprite).
    - **Visually inspect a contact sheet of all souvenir postcards**, resize to `720×480` WebP (`quality=82`), and save to `stepparty/banners/<banner-id>/postcards/pc_<skin_id>.webp`.

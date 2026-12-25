@@ -54,6 +54,7 @@ export function SettingsTab({
   const [hcReady, setHcReady] = useState<boolean>(false);
   const [hcBgSupported, setHcBgSupported] = useState<boolean>(false);
   const [hcBgGranted, setHcBgGranted] = useState<boolean | null>(null);
+  const [batteryUnrestricted, setBatteryUnrestricted] = useState<boolean | null>(null);
   const workSupported = PlatformBridge.work.isAvailable();
 
   useEffect(() => {
@@ -66,6 +67,7 @@ export function SettingsTab({
             setHcReady(st.healthConnect);
             setHcBgSupported(st.healthBackgroundSupported !== false);
             setHcBgGranted(st.healthBackground);
+            setBatteryUnrestricted(st.ignoringBatteryOptimizations);
           }
         })
         .catch(() => {});
@@ -417,6 +419,31 @@ export function SettingsTab({
           >
             <Text style={styles.outlineBtnText}>
               💚 {t3(lang, 'Allow Health Connect Background Read', '開啟 Health Connect 背景讀取權限', 'Health Connect 백그라운드 읽기 허용')}
+            </Text>
+          </TouchableOpacity>
+        )}
+        {bgSyncEnabled && batteryUnrestricted !== null && (
+          <TouchableOpacity
+            style={[styles.outlineBtn, { marginTop: 8 }]}
+            onPress={() => {
+              PlatformBridge.system.openSettings('battery').catch(() => {});
+            }}
+          >
+            <Text style={styles.outlineBtnText}>
+              🔋{' '}
+              {batteryUnrestricted
+                ? t3(
+                    lang,
+                    'Unrestricted Battery: ✓ On (Optional)',
+                    '電池不受限制：✓ 已開啟（選用）',
+                    '배터리 최적화 제외: ✓ 켜짐 (선택)',
+                  )
+                : t3(
+                    lang,
+                    'Optional: Allow Unrestricted Battery for Background Sync',
+                    '選用：設定電池不受限制以穩定背景同步',
+                    '선택: 백그라운드 동기화용 배터리 최적화 제외',
+                  )}
             </Text>
           </TouchableOpacity>
         )}

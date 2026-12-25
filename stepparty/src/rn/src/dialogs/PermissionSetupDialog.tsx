@@ -19,7 +19,7 @@ export interface PermissionStatusSnapshot {
 }
 
 export interface PermissionCheckItem {
-  id: 'health_connect' | 'health_background' | 'notifications' | 'battery' | 'activity';
+  id: 'health_connect' | 'health_background' | 'notifications' | 'activity';
   icon: string;
   title: string;
   subtitle: string;
@@ -138,26 +138,6 @@ export function buildPermissionChecklist(
     actionLabel: t3(lang, 'Enable', '開啟通知', '켜기'),
     onFix: () => PawPartyBridge.openNotificationSettings(),
   });
-
-  // 4. Unrestricted Battery (when Background Sync is ON & native perm bridge is available)
-  if (bgSyncEnabled && permStatus != null) {
-    items.push({
-      id: 'battery',
-      icon: '🔋',
-      title: t3(lang, 'Unrestricted Battery', '電池不受限制（背景同步）', '배터리 최적화 제외'),
-      subtitle: t3(
-        lang,
-        'Prevents Android from pausing background step sync. Find PawParty → Unrestricted.',
-        '避免系統在背景暫停自動同步。在清單找到「爪步派對」→ 設為不限制。',
-        '안드로이드가 백그라운드 동기화를 중단하지 않게 PawParty를 제한 없음으로 설정하세요.',
-      ),
-      granted: permStatus.ignoringBatteryOptimizations,
-      actionLabel: t3(lang, 'Settings', '前往設定', '설정'),
-      onFix: () => {
-        PlatformBridge.system.openSettings('battery').catch(() => {});
-      },
-    });
-  }
 
   const grantedCount = items.filter(i => i.granted).length;
   return {

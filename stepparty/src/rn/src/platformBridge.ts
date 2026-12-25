@@ -363,4 +363,19 @@ export const PlatformBridge = {
       return Boolean(await Native.audioSetVolume(Math.max(0, Math.min(1, volume))));
     },
   },
+
+  /** Returns true if the native APK shell exposes the v4.35+ generic `platformCall(op, argsJson)` RPC. */
+  hasRpc(): boolean {
+    return typeof Native?.platformCall === 'function';
+  },
+
+  /** Generic RPC dispatcher to thin native SDK/OS primitives (fs.*, auth.config, net.status, diag.logTail). */
+  async call<T = Record<string, unknown>>(
+    op: string,
+    args?: Record<string, unknown>,
+  ): Promise<T> {
+    const fn = requireNativeMethod('platformCall');
+    const raw: string = await fn(op, args ? JSON.stringify(args) : null);
+    return JSON.parse(raw) as T;
+  },
 };

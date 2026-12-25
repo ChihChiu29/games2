@@ -118,6 +118,9 @@ function PawPartyShell({
     PawPartyBridge.consumePendingOpenTarget();
   }, [local.pendingOpenTarget, local.initialized, local.profile?.setupComplete]);
 
+  const recoveryInFlightRef = useRef(false);
+  const resettingCacheRef = useRef(false);
+
   // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
   useEffect(() => {
     if (local.isOffline) {
@@ -133,29 +136,77 @@ function PawPartyShell({
         ),
         actionLabel: t3(lang, 'Retry', '重試', '재시도'),
         onAction: async () => {
-          PawPartyBridge.syncSteps();
-          if (!PlatformBridge.isAvailable()) return;
-          let step = 'auth';
+          if (recoveryInFlightRef.current || resettingCacheRef.current) return;
+          recoveryInFlightRef.current = true;
           try {
-            const u = await PlatformBridge.auth.getUser();
-            const cur = latestStateRef.current;
-            const cleanRoom = (cur?.profile.roomId || '').trim().toUpperCase().replace(/[/\\]/g, '');
-            const yr = new Date().getFullYear();
-            step = 'kick';
-            const kickDoc = await PlatformBridge.fs.getDoc(`rooms/${cleanRoom}/kicks/${u.uid}`);
-            step = `y${yr - 2}`;
-            const yPrev2 = await PlatformBridge.fs.getDoc(`users/${u.uid}/stepYears/${yr - 2}`);
-            step = 'write';
-            await PlatformBridge.fs.setDoc(`users/${u.uid}`, { diagPingMs: Date.now() }, true);
-            step = 'members';
-            const mems = await PlatformBridge.fs.query(`rooms/${cleanRoom}/members`, { limit: 10 });
-            notify.toast(
-              `OK v${cur?.nativeVersionName} kick=${kickDoc.exists} y${yr - 2}=${yPrev2.exists} mems=${mems.length} sync=${cur?.isSyncing} off=${cur?.isOffline}`,
-              'info',
-              8000,
-            );
-          } catch (e: any) {
-            notify.toast(`Fail[${step}]: ${String(e?.message || e)}`, 'error', 9000);
+            if (PlatformBridge.hasRpc()) {
+              try {
+                await PlatformBridge.auth.getIdToken(true);
+                await PlatformBridge.call('fs.disableNetwork');
+                await PlatformBridge.call('fs.enableNetwork');
+              } catch {
+                // continue to sync & server check below
+              }
+            }
+            PawPartyBridge.syncSteps();
+            if (!PlatformBridge.hasRpc()) return;
+            try {
+              await PlatformBridge.call('fs.getDocWithSource', {
+                path: 'appConfig/ota',
+                source: 'server',
+              });
+              notify.toast(
+                t3(lang, '✅ Cloud reconnected — syncing...', '✅ 已重新連線至雲端，同步中...', '✅ 클라우드 재연결됨 — 동기화 중...'),
+                'success',
+                2500,
+              );
+            } catch (e: any) {
+              const net = await PlatformBridge.call<{
+                connected?: boolean;
+                validated?: boolean;
+                transport?: string;
+                privateDnsActive?: boolean;
+              }>('net.status').catch(() => null);
+              const logs = await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
+                maxLines: 60,
+                filter: 'Firestore',
+              }).catch(() => null);
+              const lastLog = logs?.lines?.length ? logs.lines[logs.lines.length - 1].slice(-110) : '';
+              const netSummary = net
+                ? `${net.transport ?? '?'}(val=${net.validated ? 1 : 0},dns=${net.privateDnsActive ? 1 : 0})`
+                : '';
+              const detail = `${String(e?.message || e)}${netSummary ? `\nNet: ${netSummary}` : ''}${lastLog ? `\n${lastLog}` : ''}`;
+              dialog.openDialog({
+                id: 'offline_reset_cache',
+                render: close => (
+                  <ConfirmDialog
+                    icon="📡"
+                    title={t3(lang, 'Cloud Sync Stuck?', '雲端連線卡住了？', '클라우드 연결이 멈췄나요?')}
+                    message={`${detail}\n\n${t3(
+                      lang,
+                      'Reset local Firestore cache and reload? (Your login, steps, pets, and postcards stay safe.)',
+                      '要清除本機 Firestore 快取並重新載入嗎？（登入帳號、步數、寵物與明信片皆會保留）',
+                      '로컬 Firestore 캐시를 초기화하고 다시 불러올까요? (계정, 걸음 수, 펫, 엽서는 안전하게 유지됩니다)',
+                    )}`}
+                    cancelLabel={t3(lang, 'Close', '關閉', '닫기')}
+                    confirmLabel={t3(lang, 'Reset Cache', '清除快取重連', '캐시 초기화')}
+                    onConfirm={async () => {
+                      if (resettingCacheRef.current) return;
+                      resettingCacheRef.current = true;
+                      try {
+                        await PlatformBridge.call('fs.clearPersistence');
+                      } catch {
+                        // ignore
+                      }
+                      PawPartyBridge.reloadApp();
+                    }}
+                    onClose={close}
+                  />
+                ),
+              });
+            }
+          } finally {
+            recoveryInFlightRef.current = false;
           }
         },
         dismissible: false,
@@ -203,8 +254,24 @@ function PawPartyShell({
         if (cancelled || !isForeground || myGen !== generation) return;
         const after = latestStateRef.current;
         if (!after || !after.isOffline) return;
-        if (online && !after.isSyncing) {
-          PawPartyBridge.syncSteps();
+        if (online && !after.isSyncing && !recoveryInFlightRef.current && !resettingCacheRef.current) {
+          // On v4.35+ shells, OTA orchestrates resetting stuck Firestore gRPC channel before syncing
+          recoveryInFlightRef.current = true;
+          try {
+            if (PlatformBridge.hasRpc()) {
+              try {
+                await PlatformBridge.auth.getIdToken(true);
+                await PlatformBridge.call('fs.disableNetwork');
+                await PlatformBridge.call('fs.enableNetwork');
+              } catch {
+                // ignore and still trigger syncSteps
+              }
+            }
+            if (cancelled || !isForeground || myGen !== generation || resettingCacheRef.current) return;
+            PawPartyBridge.syncSteps();
+          } finally {
+            recoveryInFlightRef.current = false;
+          }
         }
         attempt += 1;
         scheduleNext();

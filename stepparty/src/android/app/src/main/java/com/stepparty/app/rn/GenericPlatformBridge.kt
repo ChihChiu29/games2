@@ -7,9 +7,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -27,6 +30,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.FirebaseRepository
 import com.stepparty.app.data.TwTimeUtils
@@ -38,6 +42,8 @@ import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.widget.PawPartyWidgetProvider
 import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -46,6 +52,7 @@ import org.json.JSONObject
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 
 /**
  * Generic, stable native platform APIs exposed to OTA React Native JS so that
@@ -56,6 +63,7 @@ class GenericPlatformBridge(private val appContext: Context) {
 
     private val repo = FirebaseRepository(appContext)
     private val listenerLock = Any()
+    private val fsLifecycleMutex = Mutex()
     private val listeners = HashMap<String, ListenerRegistration>()
     private val activeTokens = HashMap<String, Long>()
     private var nextListenerToken = 0L
@@ -91,9 +99,11 @@ class GenericPlatformBridge(private val appContext: Context) {
 
     suspend fun authGetIdToken(forceRefresh: Boolean): String? {
         if (!repo.isConfigured()) return null
-        runCatching { repo.ensureSignedIn() }
         return runCatching {
-            FirebaseAuth.getInstance().currentUser?.getIdToken(forceRefresh)?.await()?.token
+            withTimeout(FS_OP_TIMEOUT_MS) {
+                repo.ensureSignedIn()
+                FirebaseAuth.getInstance().currentUser?.getIdToken(forceRefresh)?.await()?.token
+            }
         }.getOrNull()
     }
 
@@ -850,6 +860,126 @@ class GenericPlatformBridge(private val appContext: Context) {
     fun audioSetVolume(volume: Double): Boolean {
         PawPartyBridgeHolder.getViewModel()?.setBgmVolume(volume.toFloat()) ?: return false
         return true
+    }
+
+    // -------------------------------------------------------------------------
+    // Generic Extensible RPC Dispatcher (v4.35+ — Pure Native SDK/OS Bindings)
+    // Zero business logic or retry policy; OTA JS owns all orchestration.
+    // -------------------------------------------------------------------------
+
+    suspend fun platformCall(op: String, argsJson: String?): String {
+        val args = if (argsJson.isNullOrBlank()) JSONObject() else JSONObject(argsJson)
+        return when (op.trim()) {
+            "fs.enableNetwork" -> fsLifecycleMutex.withLock {
+                withTimeout(FS_OP_TIMEOUT_MS) {
+                    requireDb().enableNetwork().await()
+                    JSONObject().put("ok", true).toString()
+                }
+            }
+            "fs.disableNetwork" -> fsLifecycleMutex.withLock {
+                withTimeout(FS_OP_TIMEOUT_MS) {
+                    requireDb().disableNetwork().await()
+                    JSONObject().put("ok", true).toString()
+                }
+            }
+            "fs.waitForPendingWrites" -> fsLifecycleMutex.withLock {
+                withTimeout(FS_OP_TIMEOUT_MS) {
+                    requireDb().waitForPendingWrites().await()
+                    JSONObject().put("ok", true).toString()
+                }
+            }
+            "fs.clearPersistence" -> fsLifecycleMutex.withLock {
+                withTimeout(FS_OP_TIMEOUT_MS) {
+                    fsUnlistenAll()
+                    val db = requireDb()
+                    db.terminate().await()
+                    db.clearPersistence().await()
+                    JSONObject().put("ok", true).toString()
+                }
+            }
+            "fs.getDocWithSource" -> withTimeout(FS_OP_TIMEOUT_MS) {
+                repo.ensureSignedIn()
+                val path = validateDocPath(args.optString("path", ""))
+                val src = when (args.optString("source", "default").lowercase(Locale.US)) {
+                    "server" -> Source.SERVER
+                    "cache" -> Source.CACHE
+                    else -> Source.DEFAULT
+                }
+                val snap = requireDb().document(path).get(src).await()
+                JSONObject().apply {
+                    put("exists", snap.exists())
+                    put("id", snap.id)
+                    put("fromCache", snap.metadata.isFromCache)
+                    put("data", if (snap.exists()) mapToJson(snap.data) else JSONObject.NULL)
+                }.toString()
+            }
+            "auth.config" -> {
+                val configured = isFirebaseReady()
+                val opts = if (configured) runCatching { FirebaseApp.getInstance().options }.getOrNull() else null
+                JSONObject().apply {
+                    put("configured", configured)
+                    put("projectId", opts?.projectId ?: "")
+                    put("apiKey", opts?.apiKey ?: "")
+                    put("appId", opts?.applicationId ?: "")
+                }.toString()
+            }
+            "net.status" -> {
+                val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                val net = cm?.activeNetwork
+                val caps = if (net != null) cm.getNetworkCapabilities(net) else null
+                val transport = when {
+                    caps == null -> "none"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                    else -> "other"
+                }
+                val linkProps = if (net != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    runCatching { cm.getLinkProperties(net) }.getOrNull()
+                } else {
+                    null
+                }
+                JSONObject().apply {
+                    put("connected", caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true)
+                    put("validated", caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+                    put("metered", cm?.isActiveNetworkMetered == true)
+                    put("transport", transport)
+                    put(
+                        "privateDnsActive",
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) linkProps?.isPrivateDnsActive == true else false,
+                    )
+                }.toString()
+            }
+            "diag.logTail" -> withTimeout(4_000L) {
+                withContext(Dispatchers.IO) {
+                    val maxLines = args.optInt("maxLines", 40).coerceIn(1, 200)
+                    val filter = args.optString("filter", "").trim()
+                    val fetchLines = if (filter.isNotEmpty()) (maxLines * 8).coerceAtMost(1000) else maxLines
+                    val pid = Process.myPid().toString()
+                    val lines = runCatching {
+                        val proc = ProcessBuilder("logcat", "-d", "-t", fetchLines.toString(), "--pid=$pid")
+                            .redirectErrorStream(true)
+                            .start()
+                        try {
+                            val text = proc.inputStream.bufferedReader().use { it.readText() }
+                            proc.waitFor(2, TimeUnit.SECONDS)
+                            text.lineSequence()
+                                .filter { it.isNotBlank() && (filter.isEmpty() || it.contains(filter, ignoreCase = true)) }
+                                .toList()
+                                .takeLast(maxLines)
+                        } finally {
+                            proc.destroyForcibly()
+                        }
+                    }.getOrDefault(emptyList())
+                    JSONObject().apply {
+                        put("pid", pid)
+                        put("lines", JSONArray(lines))
+                    }.toString()
+                }
+            }
+            else -> throw IllegalArgumentException("Unknown platformCall op: $op")
+        }
     }
 
     // -------------------------------------------------------------------------

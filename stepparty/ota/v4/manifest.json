@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.52",
+  "bundleVersion": "1.53",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "b8f5507a50fef7fb74eccdf1e559cc945acae2491ddce059cb1b68d8efe0c65d",
-  "changelogEn": "v1.52: Expanded offline Retry diagnostic to test uncached Firestore reads & server write.",
-  "changelogZh": "v1.52：擴充離線「重試」診斷，逐步測試未快取的 Firestore 讀取與伺服器寫入。"
+  "sha256": "fc7d1b4a29609a3777b5dc0a31a1e5415b94c812c4c6a81b141d111c4f861564",
+  "changelogEn": "v1.53: OTA-driven Firestore network reset & cache recovery via generic platformCall RPC (pairs with v4.35 APK).",
+  "changelogZh": "v1.53：透過通用 platformCall RPC 由 OTA 驅動 Firestore 連線重置與快取修復（搭配 v4.35 APK）。"
 }

@@ -569,7 +569,8 @@ class PawPartyNativeBridgeModule(
     fun platformCapabilities(promise: Promise) {
         promise.resolve(
             JSONObject().apply {
-                put("version", 2)
+                put("version", 3)
+                put("rpc", true)
                 put("auth", true)
                 put("firestore", true)
                 put("push", true)
@@ -824,5 +825,14 @@ class PawPartyNativeBridgeModule(
     @ReactMethod
     fun audioSetVolume(volume: Double, promise: Promise) {
         promise.resolve(platform.audioSetVolume(volume))
+    }
+
+    @ReactMethod
+    fun platformCall(op: String, argsJson: String?, promise: Promise) {
+        scope.launch {
+            runCatching { platform.platformCall(op, argsJson) }
+                .onSuccess { promise.resolve(it) }
+                .onFailure { promise.reject("PLATFORM_RPC_ERROR", it.message, it) }
+        }
     }
 }

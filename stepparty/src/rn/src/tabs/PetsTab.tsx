@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
-import { GiftSnackDialog } from '../dialogs/EventDialogs';
+import { GachaResultDialog, GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { drawFromOverrideBanner, useBannerOverride } from '../services/bannerOverrideService';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
@@ -23,6 +24,55 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
   const dialog = useDialog();
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Collection, 1=Park, 2=Gacha, 3=Snacks
+  const [drawingOverride, setDrawingOverride] = useState(false);
+  const overrideSeason = useBannerOverride(state);
+  const activeSeason = overrideSeason ?? state.gachaSeason;
+  const isDrawingAny = state.isDrawingGacha || drawingOverride;
+
+  // Preserve per-user stepsPerDrawOverride if set; otherwise use activeSeason.stepsPerDraw
+  const hasUserStepOverride =
+    state.gachaState.effectiveStepsPerDraw > 0 &&
+    state.gachaState.effectiveStepsPerDraw !== state.gachaSeason.stepsPerDraw;
+  const activeStepsPerDraw = Math.max(
+    1,
+    hasUserStepOverride ? state.gachaState.effectiveStepsPerDraw : activeSeason.stepsPerDraw,
+  );
+  const remainingSteps = Math.max(
+    0,
+    state.gachaState.lifetimeSteps - state.gachaState.spentSteps,
+  );
+  const activeAvailableTickets = overrideSeason
+    ? Math.floor(remainingSteps / activeStepsPerDraw) + state.gachaState.bonusTickets
+    : state.gachaState.availableTickets;
+  const activeStepsIntoTicket = overrideSeason
+    ? remainingSteps % activeStepsPerDraw
+    : state.gachaState.stepsIntoCurrentTicket;
+
+  const handleDrawGacha = async () => {
+    if (isDrawingAny || activeAvailableTickets <= 0) return;
+    if (!overrideSeason) {
+      PawPartyBridge.drawGacha();
+      return;
+    }
+    setDrawingOverride(true);
+    try {
+      const res = await drawFromOverrideBanner(state, overrideSeason);
+      if (res.ok) {
+        dialog.openDialog({
+          id: 'ota_gacha_result',
+          render: (close, live) => (
+            <GachaResultDialog roll={res.roll} state={live ?? state} onClose={close} />
+          ),
+        });
+      } else {
+        notify.toast(`⚠️ ${res.error}`, 'error');
+      }
+    } catch (e: any) {
+      notify.toast(`⚠️ ${String(e?.message || e)}`, 'error');
+    } finally {
+      setDrawingOverride(false);
+    }
+  };
 
   const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
   const slotOf = (id: string): number | undefined => {
@@ -75,7 +125,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 2 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{state.gachaState.availableTickets > 0 ? `(${state.gachaState.availableTickets})` : ''}
+            🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{activeAvailableTickets > 0 ? `(${activeAvailableTickets})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -204,34 +254,41 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>
-                {state.gachaSeason.themeIcon} {state.gachaSeason.seasonId}{' '}
+              <Text style={[styles.sectionTitle, { flex: 1 }]}>
+                {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
                 {lang === 'zh'
-                  ? state.gachaSeason.titleZh
+                  ? activeSeason.titleZh
                   : lang === 'ko'
-                    ? (state.gachaSeason.titleKo || state.gachaSeason.titleEn)
-                    : state.gachaSeason.titleEn}
+                    ? (activeSeason.titleKo || activeSeason.titleEn)
+                    : activeSeason.titleEn}
               </Text>
               <View style={styles.rankBadge}>
-                <Text style={styles.rankText}>🎟️ {state.gachaState.availableTickets}</Text>
+                <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
               </View>
             </View>
+            {overrideSeason && (
+              <View style={[styles.chip, { alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#EFE9FF' }]}>
+                <Text style={[styles.chipText, { color: '#5B3CC4' }]}>
+                  ✨ {t3(lang, 'Early Access Banner', '搶先體驗卡池', '얼리 액세스 배너')}
+                </Text>
+              </View>
+            )}
             <View style={[styles.rowBetween, { marginTop: 6 }]}>
               <Text style={styles.mutedText}>
-                {fmtNum(state.gachaState.stepsIntoCurrentTicket)} / {fmtNum(state.gachaState.effectiveStepsPerDraw)}{' '}
+                {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}{' '}
                 {t3(lang, 'steps', '步', '걸음')}
               </Text>
               <Text
                 style={[
                   styles.mutedText,
-                  state.gachaState.starDust >= state.gachaSeason.pityThreshold && {
+                  state.gachaState.starDust >= activeSeason.pityThreshold && {
                     color: COLORS.coral,
                     fontWeight: '800',
                   },
                 ]}
               >
-                ✨ {state.gachaState.starDust}/{state.gachaSeason.pityThreshold}
-                {state.gachaState.starDust >= state.gachaSeason.pityThreshold
+                ✨ {state.gachaState.starDust}/{activeSeason.pityThreshold}
+                {state.gachaState.starDust >= activeSeason.pityThreshold
                   ? t3(lang, ' (Pity Ready!)', ' (保底就緒!)', ' (확정 준비!)')
                   : ''}
               </Text>
@@ -241,21 +298,21 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 style={[
                   styles.progressFill,
                   {
-                    width: `${Math.min(100, Math.round((state.gachaState.stepsIntoCurrentTicket / Math.max(1, state.gachaState.effectiveStepsPerDraw)) * 100))}%`,
+                    width: `${Math.min(100, Math.round((activeStepsIntoTicket / activeStepsPerDraw) * 100))}%`,
                     backgroundColor: COLORS.coral,
                   },
                 ]}
               />
             </View>
             <TouchableOpacity
-              disabled={state.gachaState.availableTickets <= 0 || state.isDrawingGacha}
-              style={[styles.primaryBtn, { marginTop: 10 }, state.gachaState.availableTickets <= 0 && styles.disabledBtn]}
-              onPress={() => PawPartyBridge.drawGacha()}
+              disabled={activeAvailableTickets <= 0 || isDrawingAny}
+              style={[styles.primaryBtn, { marginTop: 10 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
+              onPress={handleDrawGacha}
             >
               <Text style={styles.primaryBtnText}>
-                {state.isDrawingGacha
+                {isDrawingAny
                   ? '...'
-                  : state.gachaState.availableTickets > 0
+                  : activeAvailableTickets > 0
                     ? t3(lang, '🎁 Draw Gacha (1 Ticket)', '🎁 抽一次扭蛋 (1 張券)', '🎁 뽑기 1회 (티켓 1장)')
                     : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
               </Text>
@@ -265,14 +322,14 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           <View style={[styles.card, { marginTop: 10 }]}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
-                {state.gachaSeason.themeIcon} {t3(lang, 'Current Banner', '當期扭蛋角色', '이번 배너 펫')}
+                {activeSeason.themeIcon} {t3(lang, 'Current Banner', '當期扭蛋角色', '이번 배너 펫')}
               </Text>
               <View style={styles.chip}>
                 <Text style={styles.chipText}>🔥 {t3(lang, 'Featured +5%', '當期 +5%', '배너 +5%')}</Text>
               </View>
             </View>
             <View style={styles.grid4}>
-              {state.gachaSeason.skins.map(sk => {
+              {activeSeason.skins.map(sk => {
                 const unlocked = state.gachaState.unlockedSkinIds.includes(sk.id);
                 return (
                   <PetTile

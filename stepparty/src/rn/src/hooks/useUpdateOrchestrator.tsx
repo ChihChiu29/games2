@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Linking } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Text, View } from 'react-native';
+import { AppDialog } from '../components/AppDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { useDialog } from '../dialogs/DialogHost';
 import { t3 } from '../i18n';
@@ -39,34 +40,121 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
   const [applyingOta, setApplyingOta] = useState(false);
   const [checkingShell, setCheckingShell] = useState(false);
   const checkingShellRef = useRef(false);
+  const autoUpdatingRef = useRef(false);
+  const attemptedAutoVersionsRef = useRef<Set<string>>(new Set());
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
+  const dialogRef = useRef(dialog);
+  dialogRef.current = dialog;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
 
-  // Periodic silent check-only OTA poll on mount & foreground resume (every 15 min)
+  // Auto-check & auto-apply OTA Content Patch on app open (cold start) and foreground resume (background -> active).
+  // Shows a clean "New update detected — Auto-updating..." dialog, downloads & verifies SHA-256, and reloads automatically.
+  // Fails safely back to the manual banner with per-session version dedup so it never loops.
   useEffect(() => {
-    let lastOtaCheckMs = Date.now();
-    const runSilentOtaCheck = (ver?: string, code?: number) => {
-      PawPartyBridge.checkOtaAvailable(
-        ver ?? latestStateRef.current?.activeJsVersion,
-        code ?? latestStateRef.current?.nativeVersionCode,
-      )
-        .then(res => {
-          if (res?.updated) setOtaBanner(res);
-        })
-        .catch(() => {});
+    if (!state?.initialized || Platform.OS === 'web') return;
+    let cancelled = false;
+    let lastCheckMs = 0;
+    let prevAppState = AppState.currentState || 'active';
+
+    const checkAndAutoApplyOta = async () => {
+      if (cancelled || autoUpdatingRef.current) return;
+      if (AppState.currentState !== 'active') return;
+      const cur = latestStateRef.current;
+      if (!cur || !cur.initialized || cur.isOffline) return;
+
+      lastCheckMs = Date.now();
+      const res = await PawPartyBridge.checkOtaAvailable(
+        cur.activeJsVersion,
+        cur.nativeVersionCode,
+      ).catch(() => null);
+      if (cancelled || !res?.updated || !res.version) return;
+
+      setOtaBanner(res);
+      if (attemptedAutoVersionsRef.current.has(res.version)) return;
+      if (AppState.currentState !== 'active') return;
+
+      attemptedAutoVersionsRef.current.add(res.version);
+      autoUpdatingRef.current = true;
+      setApplyingOta(true);
+
+      const curLang = latestStateRef.current?.language ?? cur.language;
+      const targetVer = res.version;
+      dialogRef.current.openDialog({
+        id: 'auto_ota_updating',
+        dismissible: false,
+        render: () => (
+          <AppDialog
+            icon="✨"
+            title={t3(
+              curLang,
+              `New Update v${targetVer} Detected`,
+              `偵測到新版內容 v${targetVer}`,
+              `새 업데이트 v${targetVer} 감지됨`,
+            )}
+            subtitle={t3(
+              curLang,
+              'Auto-updating now — this takes just a second...',
+              '正在自動套用最新更新，請稍候幾秒鐘…',
+              '자동으로 업데이트하고 있어요. 잠시만 기다려 주세요...',
+            )}
+            dismissible={false}
+            onClose={() => {}}
+            centerBody
+          >
+            <View style={{ alignItems: 'center', paddingVertical: 14, gap: 10 }}>
+              <ActivityIndicator size="large" color="#E8725A" />
+              <Text style={{ fontSize: 12.5, color: '#7D6A5B', textAlign: 'center' }}>
+                {t3(
+                  curLang,
+                  'Downloading & verifying content patch…',
+                  '下載並驗證遊戲內容套件中…',
+                  '콘텐츠 패치를 다운로드 및 확인 중…',
+                )}
+              </Text>
+            </View>
+          </AppDialog>
+        ),
+      });
+
+      try {
+        const applied = await PawPartyBridge.checkOtaUpdate();
+        if (applied?.updated) {
+          PawPartyBridge.reloadApp();
+          return;
+        }
+        dialogRef.current.closeDialog('auto_ota_updating');
+        setOtaBanner(null);
+      } catch (e: any) {
+        dialogRef.current.closeDialog('auto_ota_updating');
+        notifyRef.current.toast(
+          t3(
+            curLang,
+            `Auto-update paused (${String(e?.message || 'network')}) — tap Update banner to retry`,
+            `自動更新暫時失敗，可點擊上方更新橫幅重試`,
+            `자동 업데이트가 일시 중단되었어요 — 상단 배너에서 다시 시도해 주세요`,
+          ),
+          'warning',
+          3500,
+        );
+      } finally {
+        autoUpdatingRef.current = false;
+        setApplyingOta(false);
+      }
     };
 
-    if (state?.initialized) {
-      runSilentOtaCheck(state.activeJsVersion, state.nativeVersionCode);
-    }
+    checkAndAutoApplyOta().catch(() => {});
 
     const appStateSub = AppState?.addEventListener?.('change', nextState => {
-      if (nextState === 'active' && Date.now() - lastOtaCheckMs >= 15 * 60_000) {
-        lastOtaCheckMs = Date.now();
-        runSilentOtaCheck();
+      const wasBackground = prevAppState === 'background';
+      prevAppState = nextState;
+      if (wasBackground && nextState === 'active' && Date.now() - lastCheckMs >= 60_000) {
+        checkAndAutoApplyOta().catch(() => {});
       }
     });
     return () => {
+      cancelled = true;
       appStateSub?.remove?.();
     };
   }, [state?.initialized]);

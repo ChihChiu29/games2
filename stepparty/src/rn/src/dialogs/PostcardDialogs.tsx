@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
@@ -32,40 +32,30 @@ export function PostcardViewerDialog({
   const friendCandidates = (state.roomCurrent?.players ?? []).filter(
     p => p.userId !== state.profile.userId,
   );
-  const [showForwardPicker, setShowForwardPicker] = useState(false);
-  const [selectedUids, setSelectedUids] = useState<string[]>([]);
-  const [forwardNote, setForwardNote] = useState(card.message || '');
-  const [forwarding, setForwarding] = useState(false);
+  const [showSendPicker, setShowSendPicker] = useState(false);
+  const [selectedUid, setSelectedUid] = useState<string | null>(
+    friendCandidates[0]?.userId ?? null,
+  );
+  const [sending, setSending] = useState(false);
 
-  const selectedFriends = friendCandidates.filter(c => selectedUids.includes(c.userId));
-  const allFriendsSelected =
-    friendCandidates.length > 0 && selectedFriends.length === friendCandidates.length;
-
-  const toggleFriend = (uid: string) => {
-    setSelectedUids(prev => (prev.includes(uid) ? prev.filter(x => x !== uid) : [...prev, uid]));
-  };
+  const selectedFriend = friendCandidates.find(c => c.userId === selectedUid) ?? null;
 
   const handleDirectSend = async () => {
-    if (forwarding || selectedFriends.length === 0) return;
-    setForwarding(true);
+    if (sending || !selectedFriend) return;
+    setSending(true);
     try {
-      const res = await PostcardService.forwardToFriends(
-        state,
-        card,
-        selectedFriends.map(f => ({ userId: f.userId, displayName: f.displayName })),
-        forwardNote,
-      );
-      if (res.sentCount > 0) {
-        const label =
-          res.sentCount === 1
-            ? res.sentNames[0] || selectedFriends[0]?.displayName || 'Friend'
-            : t3(lang, `${res.sentCount} friends`, `${res.sentCount} 位好友`, `${res.sentCount}명`);
+      const res = await PostcardService.sendPhysicalCard(state, card, {
+        userId: selectedFriend.userId,
+        displayName: selectedFriend.displayName,
+      });
+      if (res.ok) {
+        const label = res.recipientName || selectedFriend.displayName;
         notify.toast(
           t3(
             lang,
-            `✉️ Postcard sent to ${label}!`,
-            `✉️ 已直接寄出明信片給 ${label}！`,
-            `✉️ ${label}에게 엽서를 보냈어요!`,
+            `✉️ Postcard mailed to ${label}!`,
+            `✉️ 明信片已寄給 ${label}！`,
+            `✉️ ${label}님께 엽서를 보냈어요!`,
           ),
           'success',
         );
@@ -82,7 +72,7 @@ export function PostcardViewerDialog({
         );
       }
     } finally {
-      setForwarding(false);
+      setSending(false);
     }
   };
 
@@ -94,57 +84,62 @@ export function PostcardViewerDialog({
       centerBody
       footer={
         <View style={{ gap: 8 }}>
-          {showForwardPicker ? (
+          {showSendPicker ? (
             <View style={[styles.rowBetween, { gap: 8 }]}>
               <TouchableOpacity
-                disabled={forwarding}
+                disabled={sending}
                 style={[styles.outlineBtn, { flex: 1 }]}
-                onPress={() => setShowForwardPicker(false)}
+                onPress={() => setShowSendPicker(false)}
               >
                 <Text style={styles.outlineBtnText}>{t3(lang, 'Back', '返回', '뒤로')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                disabled={forwarding || selectedFriends.length === 0}
+                disabled={sending || !selectedFriend}
                 style={[
                   styles.primaryBtn,
                   { flex: 2 },
-                  (forwarding || selectedFriends.length === 0) && styles.disabledBtn,
+                  (sending || !selectedFriend) && styles.disabledBtn,
                 ]}
                 onPress={handleDirectSend}
               >
                 <Text style={styles.primaryBtnText}>
-                  {forwarding
+                  {sending
                     ? t3(lang, 'Sending...', '寄送中...', '전송 중...')
-                    : selectedFriends.length > 1
+                    : selectedFriend
                       ? t3(
                           lang,
-                          `✉️ Send to ${selectedFriends.length} Friends`,
-                          `✉️ 寄給 ${selectedFriends.length} 位好友`,
-                          `✉️ ${selectedFriends.length}명에게 보내기`,
+                          `✉️ Mail to ${selectedFriend.displayName}`,
+                          `✉️ 寄給 ${selectedFriend.displayName}`,
+                          `✉️ ${selectedFriend.displayName}에게 보내기`,
                         )
-                      : t3(lang, '✉️ Send Now', '✉️ 立即寄出', '✉️ 지금 보내기')}
+                      : t3(lang, '✉️ Mail Postcard', '✉️ 寄出明信片', '✉️ 엽서 보내기')}
                 </Text>
               </TouchableOpacity>
             </View>
           ) : (
             <>
-              <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={() => {
-                  if (friendCandidates.length === 0) {
-                    notify.toast(
-                      t3(lang, 'No other members in your room yet', '房間裡還沒有其他好友喔', '방에 다른 친구가 아직 없어요'),
-                      'info',
-                    );
-                    return;
-                  }
-                  setShowForwardPicker(true);
-                }}
-              >
-                <Text style={styles.primaryBtnText}>
-                  ✉️ {t3(lang, 'Send to Friend', '直接寄給好友', '친구에게 보내기')}
-                </Text>
-              </TouchableOpacity>
+              {isOwned && (
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={() => {
+                    if (friendCandidates.length === 0) {
+                      notify.toast(
+                        t3(lang, 'No other members in your room yet', '房間裡還沒有其他好友喔', '방에 다른 친구가 아직 없어요'),
+                        'info',
+                      );
+                      return;
+                    }
+                    if (!selectedUid && friendCandidates[0]) {
+                      setSelectedUid(friendCandidates[0].userId);
+                    }
+                    setShowSendPicker(true);
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    ✉️ {t3(lang, 'Send to Friend', '寄給好友', '친구에게 보내기')}
+                  </Text>
+                </TouchableOpacity>
+              )}
               <View style={[styles.rowBetween, { gap: 8 }]}>
                 {isOwned && (
                   <TouchableOpacity
@@ -172,7 +167,7 @@ export function PostcardViewerDialog({
                   <Text style={styles.outlineBtnText}>💾 {t3(lang, 'Save', '存到相簿', '저장')}</Text>
                 </TouchableOpacity>
               </View>
-              {isOwned && !card.isSouvenir && (
+              {isOwned && (
                 <TouchableOpacity
                   style={[styles.outlineBtn, { borderColor: '#F3C5C5' }]}
                   onPress={() =>
@@ -187,7 +182,7 @@ export function PostcardViewerDialog({
                           confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                           destructive
                           onConfirm={() => {
-                            PawPartyBridge.deletePostcard(card.id);
+                            PostcardService.consumeOwnedPostcard(state, card).catch(() => {});
                             onClose();
                           }}
                           onClose={closeConfirm}
@@ -207,39 +202,19 @@ export function PostcardViewerDialog({
       }
     >
       <PostcardView postcard={card} mode="modal" isZh={isZh} />
-      {showForwardPicker && (
+      {showSendPicker && (
         <View style={{ width: '100%', marginTop: 12 }}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
-              {t3(
-                lang,
-                `Select Friends (${selectedFriends.length})`,
-                `選擇收件好友（已選 ${selectedFriends.length} 人）`,
-                `친구 선택 (${selectedFriends.length}명)`,
-              )}
-            </Text>
-            {friendCandidates.length > 1 && (
-              <TouchableOpacity
-                onPress={() =>
-                  setSelectedUids(allFriendsSelected ? [] : friendCandidates.map(c => c.userId))
-                }
-              >
-                <Text style={[styles.actionPillText, { fontSize: 11 }]}>
-                  {allFriendsSelected
-                    ? t3(lang, 'Clear All', '取消全選', '전체 해제')
-                    : t3(lang, 'Select All', '全選好友', '전체 선택')}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
+            {t3(lang, 'Choose 1 Recipient', '選擇 1 位收件好友', '받는 친구 1명 선택')}
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
             {friendCandidates.map(pl => {
-              const checked = selectedUids.includes(pl.userId);
+              const checked = selectedUid === pl.userId;
               return (
                 <TouchableOpacity
                   key={pl.userId}
                   style={[styles.actionPill, { marginRight: 6 }, checked && styles.actionPillDone]}
-                  onPress={() => toggleFriend(pl.userId)}
+                  onPress={() => setSelectedUid(pl.userId)}
                 >
                   <Text style={[styles.actionPillText, checked && styles.actionPillTextDone]}>
                     {checked ? '✓ ' : ''}
@@ -249,13 +224,21 @@ export function PostcardViewerDialog({
               );
             })}
           </ScrollView>
-          <TextInput
-            style={[styles.input, { width: '100%', marginTop: 8 }]}
-            value={forwardNote}
-            onChangeText={setForwardNote}
-            placeholder={t3(lang, 'Optional note...', '附上一句小話（選填）...', '메시지 추가 (선택)...')}
-            maxLength={100}
-          />
+          <Text style={[styles.mutedText, { marginTop: 8 }]}>
+            {card.isSouvenir
+              ? t3(
+                  lang,
+                  '⭐ Physical 5♥ souvenir: once mailed, your friend owns this card and it leaves your inventory.',
+                  '⭐ 實體 5♥ 紀念卡：寄出後將轉交給好友收藏，並從你的明信片庫移除。',
+                  '⭐ 실물 5♥ 기념 엽서: 보내면 친구가 소유하게 되며 내 보관함에서 사라져요.',
+                )
+              : t3(
+                  lang,
+                  '📮 Like a physical card: once mailed, your friend owns it and it leaves your inventory.',
+                  '📮 如同實體明信片：寄出後將交給好友收藏，並從你的明信片庫移除。',
+                  '📮 실물 엽서처럼 보내면 친구에게 전달되고 내 보관함에서 사라져요.',
+                )}
+          </Text>
         </View>
       )}
     </AppDialog>
@@ -329,26 +312,23 @@ export function PostcardDeliveryDialog({
   );
 }
 
-/* ── 3. Standalone Photo Postcard Composer Dialog (Send OR Moment Mode!) ── */
+/* ── 3. Shared Physical Postcard Creator Dialog (Reused in Postcards & Chat!) */
 export function PostcardComposerDialog({
   state,
   allUnlockedSkins,
-  mode = 'send',
+  mode = 'inventory',
   onMomentPostcardCreated,
   onClose,
 }: {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
-  mode?: 'send' | 'moment';
+  mode?: 'inventory' | 'moment';
   onMomentPostcardCreated?: (postcardId: string) => void;
   onClose: () => void;
 }) {
   const lang = state.language;
   const isZh = lang === 'zh';
   const notify = useNotify();
-  const players = state.roomCurrent?.players ?? [];
-  const roomFriends = players.filter(p => p.userId !== state.profile.userId);
-  const candidates = roomFriends.length > 0 ? roomFriends : players;
 
   const walkingIds = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
   const rawMessengers = [
@@ -374,41 +354,14 @@ export function PostcardComposerDialog({
           frame2Url: null,
         }));
 
-  const [targetUids, setTargetUids] = useState<string[]>(candidates[0] ? [candidates[0].userId] : []);
   const [messengerId, setMessengerId] = useState(messengerCandidates[0]?.id ?? 'shiba');
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [cropTransform, setCropTransform] = useState({ zoom: 1, panX: 0, panY: 0 });
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [message, setMessage] = useState('');
-  const [waitingPhase, setWaitingPhase] = useState<'idle' | 'pending' | 'sending'>('idle');
-  const [creatingMomentCard, setCreatingMomentCard] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const selectedMessenger = messengerCandidates.find(m => m.id === messengerId) ?? messengerCandidates[0];
-  const selectedTargets = candidates.filter(p => targetUids.includes(p.userId));
-  const allSelected = candidates.length > 0 && selectedTargets.length === candidates.length;
-
-  const toggleRecipient = (uid: string) => {
-    setTargetUids(prev => (prev.includes(uid) ? prev.filter(x => x !== uid) : [...prev, uid]));
-  };
-
-  // 2-phase close for send mode
-  useEffect(() => {
-    if (mode !== 'send' || waitingPhase === 'idle') return;
-    if (waitingPhase === 'pending') {
-      if (state.isSendingPostcard) {
-        setWaitingPhase('sending');
-      } else if (state.errorMessage) {
-        setWaitingPhase('idle');
-      }
-      return;
-    }
-    if (waitingPhase === 'sending' && !state.isSendingPostcard) {
-      setWaitingPhase('idle');
-      if (!state.errorMessage) {
-        onClose();
-      }
-    }
-  }, [mode, waitingPhase, state.isSendingPostcard, state.errorMessage]);
 
   const frameThemeId = state.gachaSeason.titleEn.toLowerCase().includes('corner')
     ? 'corner'
@@ -416,24 +369,17 @@ export function PostcardComposerDialog({
       ? 'santa'
       : 'pusheen';
 
-  const canSubmit =
-    mode === 'moment'
-      ? !!photoBase64 && !creatingMomentCard
-      : !!photoBase64 && selectedTargets.length > 0 && !state.isSendingPostcard && waitingPhase === 'idle';
+  const canSubmit = !!photoBase64 && !creating;
 
   return (
     <AppDialog
-      icon={mode === 'moment' ? '🖼️' : '✉️'}
-      title={
-        mode === 'moment'
-          ? t3(lang, 'Create Postcard for Moment', '製作動態明信片', '모먼트용 엽서 만들기')
-          : t3(lang, 'Create & Send Postcard', '製作並寄送明信片', '엽서 만들기 및 보내기')
-      }
+      icon="🖼️"
+      title={t3(lang, 'Create Postcard', '製作明信片', '엽서 만들기')}
       subtitle={t3(
         lang,
-        'Pan & zoom photo, baked with banner frame & messenger pet',
-        '自由縮放移動照片，合成當期邊框與信差寵物',
-        '사진을 확대/이동하여 배너 프레임과 메신저 펫으로 완성하세요',
+        'Pan & zoom photo, write your message, and bake with banner frame & pet',
+        '自由縮放照片、寫上文字，合成專屬實體明信片',
+        '사진을 조절하고 메시지를 적어 나만의 엽서를 만들어 보세요',
       )}
       scrollEnabled={!isDraggingCrop}
       onClose={onClose}
@@ -442,106 +388,44 @@ export function PostcardComposerDialog({
           disabled={!canSubmit}
           style={[styles.primaryBtn, !canSubmit && styles.disabledBtn]}
           onPress={async () => {
-            if (!photoBase64) return;
-            if (mode === 'moment') {
-              setCreatingMomentCard(true);
-              try {
-                const newId = await PawPartyBridge.createMomentPostcard({
-                  messengerSkinId: selectedMessenger?.id ?? 'shiba',
-                  photoBase64,
-                  message,
-                  cropScale: cropTransform.zoom,
-                  cropPanX: cropTransform.panX,
-                  cropPanY: cropTransform.panY,
-                });
-                if (newId) {
-                  onMomentPostcardCreated?.(newId);
-                  notify.toast(t3(lang, '🖼️ Postcard attached!', '🖼️ 明信片已製作並附加！', '🖼️ 엽서가 첨부되었어요!'));
-                  onClose();
-                } else {
-                  notify.toast(t3(lang, 'Failed to create postcard', '製作明信片失敗', '엽서 생성 실패'), 'error');
-                }
-              } finally {
-                setCreatingMomentCard(false);
+            if (!photoBase64 || creating) return;
+            setCreating(true);
+            try {
+              const newId = await PawPartyBridge.createMomentPostcard({
+                messengerSkinId: selectedMessenger?.id ?? 'shiba',
+                photoBase64,
+                message,
+                cropScale: cropTransform.zoom,
+                cropPanX: cropTransform.panX,
+                cropPanY: cropTransform.panY,
+              });
+              if (newId) {
+                PawPartyBridge.loadPostcards();
+                onMomentPostcardCreated?.(newId);
+                notify.toast(
+                  mode === 'moment'
+                    ? t3(lang, '🖼️ Postcard created & attached!', '🖼️ 明信片已製作並附加！', '🖼️ 엽서가 만들어져 첨부되었어요!')
+                    : t3(lang, '🖼️ Postcard created! Tap it anytime to mail to a friend.', '🖼️ 明信片已製作完成！點擊即可寄給好友。', '🖼️ 엽서 완성! 탭해서 친구에게 보낼 수 있어요.'),
+                );
+                onClose();
+              } else {
+                notify.toast(t3(lang, 'Failed to create postcard', '製作明信片失敗', '엽서 생성 실패'), 'error');
               }
-              return;
+            } finally {
+              setCreating(false);
             }
-            if (selectedTargets.length === 0) return;
-            PawPartyBridge.clearMessages();
-            setWaitingPhase('pending');
-            PawPartyBridge.sendPostcard({
-              toUserId: selectedTargets[0].userId,
-              toDisplayName: selectedTargets[0].displayName,
-              toUserIds: selectedTargets.map(t => t.userId),
-              toDisplayNames: selectedTargets.map(t => t.displayName),
-              messengerSkinId: selectedMessenger?.id ?? 'shiba',
-              photoBase64,
-              message,
-              cropScale: cropTransform.zoom,
-              cropPanX: cropTransform.panX,
-              cropPanY: cropTransform.panY,
-            });
           }}
         >
           <Text style={styles.primaryBtnText}>
-            {mode === 'moment'
-              ? creatingMomentCard
-                ? t3(lang, 'Baking Postcard...', '合成明信片中...', '엽서 만드는 중...')
-                : t3(lang, '🖼️ Create & Attach', '🖼️ 合成並附加到動態', '🖼️ 만들고 첨부하기')
-              : state.isSendingPostcard || waitingPhase !== 'idle'
-                ? t3(lang, 'Baking & Sending...', '合成寄出中...', '전송 중...')
-                : selectedTargets.length > 1
-                  ? t3(
-                      lang,
-                      `✉️ Send to ${selectedTargets.length} Friends`,
-                      `✉️ 同時寄給 ${selectedTargets.length} 位好友`,
-                      `✉️ ${selectedTargets.length}명에게 보내기`,
-                    )
-                  : t3(lang, '✉️ Bake & Send', '✉️ 合成並寄出', '✉️ 보내기')}
+            {creating
+              ? t3(lang, 'Baking Postcard...', '合成明信片中...', '엽서 만드는 중...')
+              : mode === 'moment'
+                ? t3(lang, '🖼️ Create & Attach', '🖼️ 製作並附加', '🖼️ 만들고 첨부하기')
+                : t3(lang, '✨ Create Postcard', '✨ 製作明信片', '✨ 엽서 만들기')}
           </Text>
         </TouchableOpacity>
       }
     >
-      {mode === 'send' && (
-        <>
-          <View style={[styles.rowBetween, { width: '100%' }]}>
-            <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
-              {t3(lang, `Recipients (${selectedTargets.length})`, `收件人（已選 ${selectedTargets.length} 人）`, `받는 사람 (${selectedTargets.length}명)`)}
-            </Text>
-            {candidates.length > 1 && (
-              <TouchableOpacity
-                onPress={() => setTargetUids(allSelected ? [] : candidates.map(c => c.userId))}
-              >
-                <Text style={[styles.actionPillText, { fontSize: 11 }]}>
-                  {allSelected
-                    ? t3(lang, 'Clear All', '取消全選', '전체 해제')
-                    : t3(lang, 'Select All', '全選好友', '전체 선택')}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {candidates.length === 0 ? (
-            <Text style={styles.errorText}>{t3(lang, 'No room players available', '目前房間無可寄送成員', '방에 친구가 없어요')}</Text>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', marginTop: 4 }}>
-              {candidates.map(pl => {
-                const checked = targetUids.includes(pl.userId);
-                return (
-                  <TouchableOpacity
-                    key={pl.userId}
-                    style={[styles.actionPill, { marginRight: 6 }, checked && styles.actionPillDone]}
-                    onPress={() => toggleRecipient(pl.userId)}
-                  >
-                    <Text style={[styles.actionPillText, checked && styles.actionPillTextDone]}>
-                      {checked ? '✓ ' : ''}{pl.displayName}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-        </>
-      )}
 
       <Text style={styles.fieldLabel}>{t3(lang, 'Messenger Pet', '選擇信差寵物', '메신저 펫')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%' }}>

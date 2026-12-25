@@ -11,6 +11,7 @@ import { useNotify } from '../../notifications/NotificationCenter';
 import { ChatOutbox, usePendingChatMessages } from '../../services/chatOutbox';
 import { ChatService } from '../../services/chatService';
 import { OptimisticSync, useOptimisticOverlay } from '../../services/optimisticSync';
+import { PostcardService } from '../../services/postcardService';
 import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
 
@@ -332,6 +333,12 @@ export function GroupChatPane({
         attachedPostcardId,
       );
       if (ok) {
+        // Physical postcard model: posting a postcard to chat consumes it from your inventory
+        if (attachedCard || attachedPostcardId) {
+          PostcardService.consumeOwnedPostcard(state, attachedCard ?? attachedPostcardId!, {
+            silent: true,
+          }).catch(() => {});
+        }
         setChatDraft('');
         setAttachedPostcardId(null);
         setMentionQuery(null);
@@ -874,7 +881,14 @@ export function GroupChatPane({
             >
               <Text style={styles.primaryBtnText}>✨ {t3(lang, 'New Postcard', '新建明信片', '새 엽서')}</Text>
             </TouchableOpacity>
-            {combinedPostcards.slice(0, 12).map(({ card: pc }) => {
+            {combinedPostcards
+              .filter(
+                x =>
+                  !x.inTransit &&
+                  !pendingMessages.some(pm => pm.attachedPostcardId === x.card.id),
+              )
+              .slice(0, 12)
+              .map(({ card: pc }) => {
               const selected = attachedPostcardId === pc.id;
               return (
                 <TouchableOpacity

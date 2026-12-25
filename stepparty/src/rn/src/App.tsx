@@ -33,6 +33,7 @@ import { OnboardingScreen } from './screens/OnboardingScreen';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
 import { isNetworkReachable } from './services/chatService';
 import { OptimisticSync, useOptimisticOverlay } from './services/optimisticSync';
+import { PostcardService } from './services/postcardService';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
@@ -309,7 +310,12 @@ function PawPartyShell({
 
   useEffect(() => {
     if (state?.infoMessage) {
-      notify.toast(`✅ ${state.infoMessage}`, 'success', 2600);
+      const suppressDelete =
+        PostcardService.isSuppressingDeleteToast() &&
+        /deleted|刪除|삭제/i.test(state.infoMessage);
+      if (!suppressDelete) {
+        notify.toast(`✅ ${state.infoMessage}`, 'success', 2600);
+      }
       PawPartyBridge.clearMessages();
     }
   }, [state?.infoMessage]);

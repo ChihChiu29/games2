@@ -36,33 +36,76 @@ async function readLocalFileAsBase64(localPath: string): Promise<string | null> 
   }
 }
 
-export interface ForwardPostcardResult {
-  sentCount: number;
-  sentNames: string[];
+export interface SendPhysicalPostcardResult {
+  ok: boolean;
+  recipientName?: string;
   error?: 'offline' | 'no_bridge' | 'no_media' | 'failed';
 }
 
+// Short-lived suppression window so native `deletePostcard()`'s "Postcard deleted." infoMessage
+// doesn't overwrite our "✉️ Postcard mailed!" toast or pop up after posting a postcard to chat.
+let suppressDeleteToastUntilMs = 0;
+
 /**
- * Sends an existing postcard (5♥ souvenir, received postcard, or previously created baked card)
- * directly to one or more friends in the current room — skipping the photo-crop/creation wizard.
+ * Physical Postcard service:
+ * - Sending a postcard transfers ownership to a single friend and removes it from the sender's inventory.
+ * - Posting a postcard to Group Chat consumes it from the poster's inventory (leaving it visible in chat).
  */
 export const PostcardService = {
-  async forwardToFriends(
+  isSuppressingDeleteToast(): boolean {
+    return Date.now() < suppressDeleteToastUntilMs;
+  },
+
+  /**
+   * Permanently removes a consumed physical postcard from the player's own inventory
+   * (both local storage and, for 5♥ souvenirs, `users/{uid}/postcards/{id}` in Firestore).
+   * Accepts either a full `PostcardData` or a raw postcard `id` string (for freshly-created cards).
+   */
+  async consumeOwnedPostcard(
+    state: PawPartyState,
+    cardOrId: PostcardData | string,
+    options?: { silent?: boolean },
+  ): Promise<void> {
+    const id = typeof cardOrId === 'string' ? cardOrId : cardOrId?.id;
+    if (!id) return;
+    const isSouvenir = typeof cardOrId === 'string' ? false : !!cardOrId.isSouvenir;
+    if (options?.silent) {
+      suppressDeleteToastUntilMs = Date.now() + 3000;
+    }
+    // Unpin 5♥ souvenir first (native `deletePostcard` returns early on souvenirs without unpinning)
+    if (isSouvenir && state.gachaState.showoffPostcardIds.includes(id)) {
+      PawPartyBridge.toggleShowoffPostcard(id);
+    }
+    PawPartyBridge.deletePostcard(id);
+    if (isSouvenir && PlatformBridge.isAvailable() && state.profile.userId) {
+      try {
+        await PlatformBridge.fs.deleteDoc(`users/${state.profile.userId}/postcards/${id}`);
+      } catch {
+        // non-fatal; local copy already removed
+      }
+    }
+    PawPartyBridge.loadPostcards();
+  },
+
+  /**
+   * Mails a physical postcard to a single recipient (preserving the card's existing text verbatim)
+   * and removes it from the sender's inventory once delivered to Firestore transit.
+   */
+  async sendPhysicalCard(
     state: PawPartyState,
     card: PostcardData,
-    recipients: { userId: string; displayName: string }[],
-    customMessage?: string,
-  ): Promise<ForwardPostcardResult> {
+    recipient: { userId: string; displayName: string },
+  ): Promise<SendPhysicalPostcardResult> {
     const cleanRoom = normalizeRoomId(state.profile.roomId || '');
     const myUid = state.profile.userId;
-    if (!cleanRoom || !myUid || recipients.length === 0) {
-      return { sentCount: 0, sentNames: [], error: 'failed' };
+    if (!cleanRoom || !myUid || !recipient?.userId) {
+      return { ok: false, error: 'failed' };
     }
     if (!PlatformBridge.isAvailable()) {
-      return { sentCount: 0, sentNames: [], error: 'no_bridge' };
+      return { ok: false, error: 'no_bridge' };
     }
     if (state.isOffline || !(await isNetworkReachable(2500))) {
-      return { sentCount: 0, sentNames: [], error: 'offline' };
+      return { ok: false, error: 'offline' };
     }
 
     // Resolve payload media: remote souvenirImageUrl OR existing photoBase64 OR local baked file
@@ -72,74 +115,61 @@ export const PostcardService = {
       photoBase64 = await readLocalFileAsBase64(card.localPhotoPath);
     }
     if (!souvenirUrl && !photoBase64) {
-      return { sentCount: 0, sentNames: [], error: 'no_media' };
+      return { ok: false, error: 'no_media' };
     }
 
     const fromName = (state.profile.displayName || '').trim() || 'Friend';
-    const cleanMsg = (customMessage !== undefined ? customMessage : card.message || '').trim().slice(0, 120);
+    const rcptName = (recipient.displayName || '').trim() || recipient.userId;
+    const cardMsg = (card.message || '').trim().slice(0, 120);
     const nowMs = Date.now();
     const expireAt = PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS);
+    const pcId = `pc_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const uniqueRecipients = recipients.filter(
-      (r, i, arr) => r.userId && arr.findIndex(x => x.userId === r.userId) === i,
-    );
+    const payload: Record<string, unknown> = {
+      id: pcId,
+      fromUserId: myUid,
+      fromDisplayName: fromName,
+      toUserId: recipient.userId,
+      toDisplayName: rcptName,
+      messengerSkinId: card.messengerSkinId || state.profile.avatarId || 'shiba',
+      messengerFrame1Url: card.messengerFrame1Url ?? null,
+      messengerFrame2Url: card.messengerFrame2Url ?? null,
+      frameThemeId: card.frameThemeId || 'sunny',
+      premadeSceneId: null,
+      souvenirImageUrl: souvenirUrl,
+      photoBase64: souvenirUrl ? null : photoBase64,
+      message: cardMsg,
+      // Delivered as a gift postcard owned by the receiver (preserves souvenirImageUrl if 5♥ card)
+      isSouvenir: false,
+      isBaked: souvenirUrl ? false : !!card.isBaked,
+      read: false,
+      rejected: false,
+      createdAtMs: nowMs,
+      expireAt,
+    };
 
-    const pushTargets: { uid: string; eventId: string }[] = [];
-    const sentNames: string[] = [];
-
-    for (let idx = 0; idx < uniqueRecipients.length; idx++) {
-      const rcpt = uniqueRecipients[idx];
-      const pcId = `pc_${nowMs + idx}_${Math.floor(1000 + Math.random() * 9000)}`;
-      const rcptName = (rcpt.displayName || '').trim() || rcpt.userId;
-      const payload: Record<string, unknown> = {
-        id: pcId,
-        fromUserId: myUid,
-        fromDisplayName: fromName,
-        toUserId: rcpt.userId,
-        toDisplayName: rcptName,
-        messengerSkinId: card.messengerSkinId || state.profile.avatarId || 'shiba',
-        messengerFrame1Url: card.messengerFrame1Url ?? null,
-        messengerFrame2Url: card.messengerFrame2Url ?? null,
-        frameThemeId: card.frameThemeId || 'sunny',
-        premadeSceneId: null,
-        souvenirImageUrl: souvenirUrl,
-        photoBase64: souvenirUrl ? null : photoBase64,
-        message: cleanMsg,
-        // Mark as regular gift postcard so it delivers to recipient's inbox & shows in sentTransit
-        isSouvenir: false,
-        isBaked: souvenirUrl ? false : !!card.isBaked,
-        read: false,
-        rejected: false,
-        createdAtMs: nowMs + idx,
-        expireAt,
-      };
-      try {
-        await PlatformBridge.fs.setDoc(`rooms/${cleanRoom}/postcards/${pcId}`, payload, false);
-        sentNames.push(rcptName);
-        if (rcpt.userId !== myUid) {
-          pushTargets.push({ uid: rcpt.userId, eventId: pcId });
-        }
-      } catch {
-        // Continue trying remaining recipients if one fails
-      }
+    try {
+      await PlatformBridge.fs.setDoc(`rooms/${cleanRoom}/postcards/${pcId}`, payload, false);
+    } catch {
+      return { ok: false, error: 'failed' };
     }
 
-    if (sentNames.length > 0) {
-      PawPartyBridge.loadPostcards();
-      if (pushTargets.length > 0) {
-        PlatformBridge.push
-          .send({
-            roomId: cleanRoom,
-            targets: pushTargets,
-            type: 'postcard',
-            fromName,
-            preview: cleanMsg.slice(0, 60),
-            openTarget: 'postcard',
-          })
-          .catch(() => {});
-      }
-      return { sentCount: sentNames.length, sentNames };
+    // Physical card transfer: remove from sender's inventory once handed to Firestore transit
+    await PostcardService.consumeOwnedPostcard(state, card, { silent: true });
+
+    if (recipient.userId !== myUid) {
+      PlatformBridge.push
+        .send({
+          roomId: cleanRoom,
+          targets: [{ uid: recipient.userId, eventId: pcId }],
+          type: 'postcard',
+          fromName,
+          preview: cardMsg.slice(0, 60),
+          openTarget: 'postcard',
+        })
+        .catch(() => {});
     }
-    return { sentCount: 0, sentNames: [], error: 'failed' };
+
+    return { ok: true, recipientName: rcptName };
   },
 };

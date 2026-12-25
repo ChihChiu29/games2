@@ -21,27 +21,32 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
   const dialog = useDialog();
   const [filter, setFilter] = useState<InventoryFilter>('all');
   const myUid = state.profile.userId;
+  // Physical-card model: inventory only shows cards you currently own (sent/in-transit cards have left your hand)
+  const ownedPostcards = useMemo(
+    () => combinedPostcards.filter(x => !x.inTransit),
+    [combinedPostcards],
+  );
 
   const counts = useMemo(() => {
     let souvenir = 0;
     let created = 0;
     let friends = 0;
-    for (const { card } of combinedPostcards) {
+    for (const { card } of ownedPostcards) {
       if (card.isSouvenir) souvenir += 1;
       else if (card.fromUserId === myUid) created += 1;
       else friends += 1;
     }
-    return { all: combinedPostcards.length, souvenir, created, friends };
-  }, [combinedPostcards, myUid]);
+    return { all: ownedPostcards.length, souvenir, created, friends };
+  }, [ownedPostcards, myUid]);
 
   const visiblePostcards = useMemo(() => {
-    if (filter === 'all') return combinedPostcards;
-    return combinedPostcards.filter(({ card }) => {
+    if (filter === 'all') return ownedPostcards;
+    return ownedPostcards.filter(({ card }) => {
       if (filter === 'souvenir') return card.isSouvenir;
       if (filter === 'created') return !card.isSouvenir && card.fromUserId === myUid;
       return !card.isSouvenir && card.fromUserId !== myUid;
     });
-  }, [combinedPostcards, filter, myUid]);
+  }, [ownedPostcards, filter, myUid]);
 
   const filterChips: { id: InventoryFilter; label: string; count: number }[] = [
     { id: 'all', label: t3(lang, 'All', '全部', '전체'), count: counts.all },
@@ -56,9 +61,9 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
         <Text style={styles.mutedText}>
           {t3(
             lang,
-            `${combinedPostcards.length} postcards · Tap any to send`,
-            `共 ${combinedPostcards.length} 張明信片 · 點擊可直接寄給好友`,
-            `엽서 ${combinedPostcards.length}장 · 탭해서 친구에게 바로 보내기`,
+            `${ownedPostcards.length} remaining · Tap any to send`,
+            `剩餘 ${ownedPostcards.length} 張 · 點擊可直接寄給好友`,
+            `보유 ${ownedPostcards.length}장 · 탭해서 친구에게 보내기`,
           )}
         </Text>
         <TouchableOpacity
@@ -70,6 +75,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
                 <PostcardComposerDialog
                   state={live ?? state}
                   allUnlockedSkins={allUnlockedSkins}
+                  mode="inventory"
                   onClose={close}
                 />
               ),
@@ -77,7 +83,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
           }
         >
           <Text style={styles.primaryBtnText}>
-            ✨ {t3(lang, 'New', '製作', '만들기')}
+            ✨ {t3(lang, 'Create', '製作', '만들기')}
           </Text>
         </TouchableOpacity>
       </View>

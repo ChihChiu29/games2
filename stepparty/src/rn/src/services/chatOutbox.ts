@@ -3,6 +3,7 @@ import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
 import { ChatService, isNetworkReachable } from './chatService';
+import { PostcardService } from './postcardService';
 
 export interface PendingChatMessage {
   localId: string;
@@ -28,6 +29,7 @@ function kvKey(roomId: string): string {
 const outboxByRoom = new Map<string, PendingChatMessage[]>();
 const hydrationPromises = new Map<string, Promise<PendingChatMessage[]>>();
 const flushingRooms = new Set<string>();
+const missingCardRetriedIds = new Set<string>();
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
@@ -192,6 +194,7 @@ export const ChatOutbox = {
     flushingRooms.add(cleanRoom);
 
     let sentCount = 0;
+    const consumedCardIdsThisFlush = new Set<string>();
     try {
       const initial = await hydrateRoom(cleanRoom);
       if (initial.length === 0) return 0;
@@ -219,18 +222,39 @@ export const ChatOutbox = {
         const nextItem = curList.find(m => m.status === 'pending');
         if (!nextItem) break;
 
-        const attachedCard: PostcardData | null = nextItem.attachedPostcardId
-          ? curState.receivedPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
-            curState.sentPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
-            null
-          : null;
+        const cardAlreadyConsumed =
+          !!nextItem.attachedPostcardId && consumedCardIdsThisFlush.has(nextItem.attachedPostcardId);
+        const attachedCard: PostcardData | null =
+          nextItem.attachedPostcardId && !cardAlreadyConsumed
+            ? curState.receivedPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
+              curState.sentPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
+              null
+            : null;
 
-        // If this queued message has a postcard attachment whose metadata isn't loaded into state yet
-        // (e.g. cold launch before loadPostcards() completes), trigger loadPostcards() and wait
-        // rather than risking sending text without its attached photo.
+        // If this queued message has a postcard attachment whose metadata isn't loaded into state yet:
+        // - If already consumed during this flush, or still missing after one `loadPostcards()` retry,
+        //   drop the stale attachment (sending text-only if text exists, or removing stale card-only item)
+        //   so a deleted/mailed physical card never deadlocks the FIFO outbox.
+        let effectiveAttachedId = nextItem.attachedPostcardId;
         if (nextItem.attachedPostcardId && !attachedCard) {
-          PawPartyBridge.loadPostcards();
-          break;
+          if (!cardAlreadyConsumed && !missingCardRetriedIds.has(nextItem.localId)) {
+            missingCardRetriedIds.add(nextItem.localId);
+            PawPartyBridge.loadPostcards();
+            break;
+          }
+          missingCardRetriedIds.delete(nextItem.localId);
+          if (!nextItem.text.trim()) {
+            const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
+              m => m.localId !== nextItem.localId,
+            );
+            outboxByRoom.set(cleanRoom, pruned);
+            notifyListeners();
+            await persistRoom(cleanRoom, pruned);
+            continue;
+          }
+          effectiveAttachedId = null;
+        } else {
+          missingCardRetriedIds.delete(nextItem.localId);
         }
 
         // Mark as 'sending'
@@ -252,10 +276,17 @@ export const ChatOutbox = {
             nextItem.text,
             attachedCard,
             nextItem.mentionedUserIds,
-            nextItem.attachedPostcardId,
+            effectiveAttachedId,
           );
           if (!ok) {
             throw new Error('Send returned false');
+          }
+          // Physical postcard model: consume posted card from inventory once delivered to chat
+          if (attachedCard) {
+            consumedCardIdsThisFlush.add(attachedCard.id);
+            PostcardService.consumeOwnedPostcard(curState, attachedCard, { silent: true }).catch(
+              () => {},
+            );
           }
           const after = (outboxByRoom.get(cleanRoom) ?? []).filter(
             m => m.localId !== nextItem.localId,

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.55",
+  "bundleVersion": "1.56",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "f583be9eab9797037cb049abb5192da8eea364a3cbc1a4f23fec4d22403f0142",
-  "changelogEn": "v1.55: Instant 0ms optimistic UI + offline sync queue for emoji reactions, chat replies, deletes, and daily cheers! Also removed temporary offline debug popup.",
-  "changelogZh": "v1.55：表情回應、聊天回覆、刪除與每日加油全面升級為 0 延遲即時回饋＋離線佇列自動同步！同時移除暫時性的離線除錯彈窗。"
+  "sha256": "2a4835e7c1235c59809cde4fe37fc4c0c10bb0bc4b36ed862df1cd83d139ad30",
+  "changelogEn": "v1.56: Physical Postcards! One shared card creator across Postcards & Chat; once mailed to a friend or posted in Chat, the card leaves your inventory (including 5-heart cards).",
+  "changelogZh": "v1.56：實體明信片模式！明信片與群聊共用同一製作介面；寄給單一好友或發佈到群聊後即從你的明信片庫移除（含 5♥ 紀念卡）。"
 }

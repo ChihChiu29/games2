@@ -28,7 +28,7 @@ import {
   useNotify,
 } from './notifications/NotificationCenter';
 import { OnboardingScreen } from './screens/OnboardingScreen';
-import { ChatOutbox } from './services/chatOutbox';
+import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
@@ -135,15 +135,23 @@ function PawPartyShell({
     }
   }, [local.isOffline, lang]);
 
-  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, or app resume, on ANY tab)
+  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, app resume, or 15s poll while pending)
+  const pendingOutbox = usePendingChatMessages(local.profile?.roomId || '');
+  const hasPendingOutbox = pendingOutbox.length > 0;
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
-  useEffect(() => {
-    const tryFlush = () => {
-      const cur = latestStateRef.current;
-      if (!cur || !cur.initialized || !cur.profile.setupComplete || cur.isOffline) return;
-      ChatOutbox.flush(() => latestStateRef.current, count => {
-        const l = latestStateRef.current?.language ?? cur.language;
+
+  const tryFlushOutbox = useRef<(probeWhenOffline?: boolean) => void>(() => {});
+  tryFlushOutbox.current = (probeWhenOffline = false) => {
+    const cur = latestStateRef.current;
+    if (!cur || !cur.initialized || !cur.profile.setupComplete) return;
+    if (!probeWhenOffline && cur.isOffline) return;
+    ChatOutbox.flush(
+      () => latestStateRef.current,
+      count => {
+        const latest = latestStateRef.current;
+        if (latest?.isOffline) PawPartyBridge.syncSteps();
+        const l = latest?.language ?? cur.language;
         notify.toast(
           t3(
             l,
@@ -153,14 +161,17 @@ function PawPartyShell({
           ),
           'success',
         );
-      }).catch(() => {});
-    };
+      },
+      { ignoreIsOfflineFlag: probeWhenOffline },
+    ).catch(() => {});
+  };
 
+  useEffect(() => {
     if (local.initialized && local.profile?.setupComplete && !local.isOffline) {
-      tryFlush();
+      tryFlushOutbox.current(false);
     }
     const sub = AppState?.addEventListener?.('change', next => {
-      if (next === 'active') tryFlush();
+      if (next === 'active') tryFlushOutbox.current(true);
     });
     return () => {
       sub?.remove?.();
@@ -172,6 +183,13 @@ function PawPartyShell({
     local.isOffline,
     postcards.combinedPostcards.length,
   ]);
+
+  // Lightweight 15s auto-retry ONLY while there are pending queued messages (zero cost when empty)
+  useEffect(() => {
+    if (!hasPendingOutbox || !local.initialized || !local.profile?.setupComplete) return;
+    const timer = setInterval(() => tryFlushOutbox.current(true), 15_000);
+    return () => clearInterval(timer);
+  }, [hasPendingOutbox, local.initialized, local.profile?.setupComplete]);
 
   // Bridge legacy native error/info messages into unified NotificationCenter
   useEffect(() => {

@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.34` `#98` / Content `v1.45`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.34` `#98` / Content `v1.46`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -53,7 +53,7 @@ Rendered once above all 5 tabs:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 🐾 PawParty  [v4.34 · 1.45]          [EN/中/한] [🎵] [↻] │
+│ 🐾 PawParty  [v4.34 · 1.46]          [EN/中/한] [🎵] [↻] │
 ├──────────────────────────────────────────────────────────┤
 │ [Global Banner Slot — 1-line marquee: OTA/APK/Off/Tips]  │
 ├──────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Rendered once above all 5 tabs:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.34 · 1.45`).
+- **Left:** App brand (`🐾 PawParty`) and compact split-version pill (`v4.34 · 1.46`).
 - **Right (Persistent across all 5 tabs, min 34dp pills + hitSlop):**
   - **Language Toggle (`EN → 中文 → 한국어 → EN`)** — cyclic 3-language toggle backed by `src/rn/src/i18n.ts`.
   - **BGM Toggle (`🎵/🔇`)** — backed by thread-safe stop/release `BgmPlayer`.

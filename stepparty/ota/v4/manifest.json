@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.45",
+  "bundleVersion": "1.46",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "11b5b554b65ea652713129606c594abd4b1888227796427f9f6bc5043ef7432f",
-  "changelogEn": "v1.45: Offline Pending Chat Outbox — text & picture messages sent while offline now show as 'Pending — will send when online' and auto-send once reconnected!",
-  "changelogZh": "v1.45：離線群聊待傳佇列 — 沒網路時也能發送文字與圖片訊息，會顯示「等待連線中」並在恢復網路後自動發送！"
+  "sha256": "b701d5a8e9a9d26b79b46eef7e8e70419a109012c9b37fbffec1b5c6c73b583d",
+  "changelogEn": "v1.46: Instant offline detection (2.5s probe) for picture messages + 15s automatic retry while messages are pending!",
+  "changelogZh": "v1.46：離線圖片訊息改為 2.5 秒即時偵測不卡住，並於待傳期間每 15 秒自動重試發送！"
 }

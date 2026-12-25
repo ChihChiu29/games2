@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
-import { ChatService } from './chatService';
+import { ChatService, isNetworkReachable } from './chatService';
 
 export interface PendingChatMessage {
   localId: string;
@@ -167,14 +167,25 @@ export const ChatOutbox = {
     await persistRoom(cleanRoom, next);
   },
 
+  isFlushing(roomId: string): boolean {
+    const clean = normalizeRoomId(roomId);
+    return clean ? flushingRooms.has(clean) : false;
+  },
+
   async flush(
     stateOrGetter: PawPartyState | (() => PawPartyState | null),
     onSentCount?: (count: number) => void,
+    options?: { ignoreIsOfflineFlag?: boolean },
   ): Promise<number> {
     const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
     const initialState = readState();
     const cleanRoom = normalizeRoomId(initialState?.profile.roomId || '');
-    if (!initialState || !cleanRoom || initialState.isOffline || !initialState.profile.userId) {
+    if (
+      !initialState ||
+      !cleanRoom ||
+      (!options?.ignoreIsOfflineFlag && initialState.isOffline) ||
+      !initialState.profile.userId
+    ) {
       return 0;
     }
     if (flushingRooms.has(cleanRoom)) return 0;
@@ -185,12 +196,19 @@ export const ChatOutbox = {
       const initial = await hydrateRoom(cleanRoom);
       if (initial.length === 0) return 0;
 
+      // If caller asked to ignore stale isOffline flag (e.g. periodic retry or manual Retry tap),
+      // confirm real network reachability first so we fail fast if still offline.
+      if (options?.ignoreIsOfflineFlag) {
+        const online = await isNetworkReachable(2500);
+        if (!online) return 0;
+      }
+
       // Process FIFO one-by-one, re-reading live state before each item
       while (true) {
         const curState = readState();
         if (
           !curState ||
-          curState.isOffline ||
+          (!options?.ignoreIsOfflineFlag && curState.isOffline) ||
           !curState.profile.userId ||
           normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
         ) {
@@ -224,9 +242,13 @@ export const ChatOutbox = {
         );
         notifyListeners();
 
+        const effectiveState = options?.ignoreIsOfflineFlag
+          ? { ...curState, isOffline: false }
+          : curState;
+
         try {
           const ok = await ChatService.postBulletin(
-            curState,
+            effectiveState,
             nextItem.text,
             attachedCard,
             nextItem.mentionedUserIds,

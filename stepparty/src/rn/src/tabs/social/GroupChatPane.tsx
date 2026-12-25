@@ -74,6 +74,8 @@ export function GroupChatPane({
 
   const chatMessages = useMemo(() => [...state.bulletinPosts].reverse(), [state.bulletinPosts]);
   const pendingMessages = usePendingChatMessages(state.profile.roomId || '');
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const attachedCard = useMemo(
     () =>
@@ -536,26 +538,47 @@ export function GroupChatPane({
                 </View>
                 {pm.status !== 'sending' && (
                   <View style={[styles.rowCenter, { gap: 8 }]}>
-                    {!state.isOffline && (
-                      <TouchableOpacity
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        onPress={() => {
-                          ChatOutbox.flush(state, count => {
+                    <TouchableOpacity
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => {
+                        const roomId = latestStateRef.current.profile.roomId || '';
+                        const alreadyFlushing = ChatOutbox.isFlushing(roomId);
+                        ChatOutbox.flush(
+                          () => latestStateRef.current,
+                          count => {
+                            const latest = latestStateRef.current;
+                            if (latest.isOffline) PawPartyBridge.syncSteps();
                             notify.toast(
                               t3(
-                                lang,
+                                latest.language,
                                 `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
                                 `✅ 已發送 ${count} 則待傳訊息！`,
                                 `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
                               ),
                               'success',
                             );
-                          }).catch(() => {});
-                        }}
-                      >
-                        <Text style={{ fontSize: 15 }}>↻</Text>
-                      </TouchableOpacity>
-                    )}
+                          },
+                          { ignoreIsOfflineFlag: true },
+                        )
+                          .then(sent => {
+                            if (sent === 0 && !alreadyFlushing) {
+                              const l = latestStateRef.current.language;
+                              notify.toast(
+                                t3(
+                                  l,
+                                  '📡 Still offline — will retry automatically',
+                                  '📡 仍處於離線狀態，恢復網路後將自動重試',
+                                  '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
+                                ),
+                                'info',
+                              );
+                            }
+                          })
+                          .catch(() => {});
+                      }}
+                    >
+                      <Text style={{ fontSize: 15 }}>↻</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}

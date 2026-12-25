@@ -9,6 +9,41 @@ const MAX_COMMENTS_PER_POST = 20;
 const TRANSIT_TTL_MS = 14 * 86_400_000;
 const PLAYER_TTL_MS = 180 * 86_400_000;
 
+/**
+ * Fast 2.5s connectivity probe so sending a local-disk picture message right after losing signal
+ * (before native `state.isOffline` flips) never hangs inside native `PawPartyBridge.postBulletin`.
+ */
+export async function isNetworkReachable(timeoutMs = 2500): Promise<boolean> {
+  if (typeof fetch !== 'function') return true;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const fetchPromise = fetch('https://clients3.google.com/generate_204', {
+      method: 'HEAD',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    // Prevent unhandled promise rejection if timeoutPromise wins and aborts fetchPromise
+    fetchPromise.catch(() => {});
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        try {
+          controller?.abort();
+        } catch {
+          // ignore
+        }
+        reject(new Error('Connectivity probe timeout'));
+      }, timeoutMs);
+    });
+    const resp = await Promise.race([fetchPromise, timeoutPromise]);
+    return Boolean(resp && resp.status === 204);
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function normalizeRoomId(raw: string): string {
   return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
 }
@@ -54,6 +89,14 @@ export const ChatService = {
         (attachedCard && !attachedCard.photoBase64 && attachedCard.localPhotoPath),
     );
     if (!PlatformBridge.isAvailable() || needsNativeHydration) {
+      if (state.isOffline) {
+        throw new Error('Offline');
+      }
+      // Verify real reachability before calling native postBulletin (which has no offline timeout)
+      const online = await isNetworkReachable(2500);
+      if (!online) {
+        throw new Error('Offline');
+      }
       return await PawPartyBridge.postBulletin(trimmed, effectiveCardId ?? null, mentionedUserIds);
     }
     if (state.isOffline) {

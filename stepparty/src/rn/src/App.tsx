@@ -23,6 +23,7 @@ import { useRotatingTips } from './hooks/useRotatingTips';
 import { useUpdateOrchestrator } from './hooks/useUpdateOrchestrator';
 import { t3 } from './i18n';
 import { PawPartyBridge } from './nativeBridge';
+import { PlatformBridge } from './platformBridge';
 import {
   GlobalBannerSlot,
   NotificationProvider,
@@ -131,7 +132,26 @@ function PawPartyShell({
           '📡 오프라인 — 기기 Health Connect 걸음 수 표시 중',
         ),
         actionLabel: t3(lang, 'Retry', '重試', '재시도'),
-        onAction: () => PawPartyBridge.syncSteps(),
+        onAction: async () => {
+          PawPartyBridge.syncSteps();
+          if (!PlatformBridge.isAvailable()) return;
+          try {
+            const u = await PlatformBridge.auth.getUser();
+            const cur = latestStateRef.current;
+            const otaDoc = await PlatformBridge.fs.getDoc('appConfig/ota');
+            const yr = new Date().getFullYear();
+            const stepDoc = u.uid
+              ? await PlatformBridge.fs.getDoc(`users/${u.uid}/stepYears/${yr}`)
+              : null;
+            notify.toast(
+              `Diag: auth=${u.configured ? 'ok' : 'no'} uid=${(u.uid || '').slice(0, 6)} ota=${otaDoc.exists ? 'ok' : 'miss'} steps=${stepDoc?.exists ? 'ok' : 'miss'} room=${cur?.profile.roomId || ''}`,
+              'info',
+              6000,
+            );
+          } catch (e: any) {
+            notify.toast(`Sync diag error: ${String(e?.message || e)}`, 'error', 7000);
+          }
+        },
         dismissible: false,
       });
     } else {

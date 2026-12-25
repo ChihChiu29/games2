@@ -9,6 +9,7 @@ import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { PostcardViewerDialog } from '../dialogs/PostcardDialogs';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
+import { useOptimisticOverlay } from '../services/optimisticSync';
 import { useOtaCheeredIds } from '../services/socialService';
 import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
 import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
@@ -24,6 +25,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   const isZh = lang === 'zh';
   const dialog = useDialog();
   const otaCheeredIds = useOtaCheeredIds();
+  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
   const players = state.roomCurrent?.players ?? [];
   const maxSteps = Math.max(10_000, Math.round((players[0]?.weeklySteps ?? 0) * 1.25));
   const selfPlayer = players.find(p => p.userId === state.profile.userId);
@@ -168,7 +170,9 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         const isSelf = pl.userId === state.profile.userId;
         const pct = Math.min(100, Math.max(4, Math.round((pl.weeklySteps / maxSteps) * 100)));
         const cheered =
-          state.cheeredTodayIds.includes(pl.userId) || otaCheeredIds.has(pl.userId);
+          state.cheeredTodayIds.includes(pl.userId) ||
+          otaCheeredIds.has(pl.userId) ||
+          optimistic.optimisticCheeredIds.has(pl.userId);
         const rankText = pl.rank === 1 ? '👑 #1' : pl.rank === 2 ? '🥈 #2' : pl.rank === 3 ? '🥉 #3' : `#${pl.rank}`;
 
         const companions =

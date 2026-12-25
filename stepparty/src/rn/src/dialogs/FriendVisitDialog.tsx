@@ -4,6 +4,7 @@ import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { t3 } from '../i18n';
 import { useNotify } from '../notifications/NotificationCenter';
+import { OptimisticSync, useOptimisticOverlay } from '../services/optimisticSync';
 import { SocialService, useOtaCheeredIds } from '../services/socialService';
 import { COLORS, fmtNum, styles } from '../theme';
 import type { PawPartyState, RoomPlayer } from '../types';
@@ -25,6 +26,7 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const [pats, setPats] = useState(0);
   const [cheeredLocal, setCheeredLocal] = useState(false);
   const otaCheeredIds = useOtaCheeredIds();
+  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
   const pokeScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const alreadyCheered =
     cheeredLocal ||
     otaCheeredIds.has(friend.userId) ||
+    optimistic.optimisticCheeredIds.has(friend.userId) ||
     state.cheeredTodayIds.includes(friend.userId);
   const kickInfo = state.kickVotesByTarget[friend.userId];
   const voteCount = kickInfo?.voteCount ?? 0;
@@ -149,21 +152,14 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
           setPats(next);
           if (next >= targetPats) {
             setCheeredLocal(true);
-            SocialService.cheerFriend(state, friend.userId, friend.displayName)
-              .then(sent => {
-                if (sent) {
-                  notify.toast(
-                    t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
-                    'success',
-                    2000,
-                  );
-                }
-              })
-              .catch(() => {
-                setCheeredLocal(false);
-                setPats(0);
-                notify.toast(t3(lang, 'Failed to send cheer', '加油送出失敗，請稍後再試', '응원 전송에 실패했습니다'), 'error');
-              });
+            OptimisticSync.enqueueCheer(state, friend.userId, friend.displayName);
+            notify.toast(
+              state.isOffline
+                ? t3(lang, '🎉 Cheered! Will sync +0.1♥ when online 💖', '🎉 已加油！恢復連線後自動送出 +0.1♥ 💖', '🎉 응원 저장됨! 온라인 시 +0.1♥ 전송 💖')
+                : t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
+              'success',
+              2000,
+            );
           } else {
             notify.toast(`${cute[next % cute.length]} (${next}/${targetPats})`, 'info', 1200);
           }

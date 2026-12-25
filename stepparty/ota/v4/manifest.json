@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.54",
+  "bundleVersion": "1.55",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "59ecb5fe4315cb800d72cddbe4ca60c048de323d0dccf109ade7a842fd1339d4",
-  "changelogEn": "v1.54: Stop tearing down Firestore gRPC via disableNetwork + add direct Firestore HTTPS REST probe & pre-existing logcat capture.",
-  "changelogZh": "v1.54：移除破壞性的 disableNetwork 呼叫，改為擷取真實 Firestore 錯誤紀錄並直接測試 HTTPS REST 連線。"
+  "sha256": "f583be9eab9797037cb049abb5192da8eea364a3cbc1a4f23fec4d22403f0142",
+  "changelogEn": "v1.55: Instant 0ms optimistic UI + offline sync queue for emoji reactions, chat replies, deletes, and daily cheers! Also removed temporary offline debug popup.",
+  "changelogZh": "v1.55：表情回應、聊天回覆、刪除與每日加油全面升級為 0 延遲即時回饋＋離線佇列自動同步！同時移除暫時性的離線除錯彈窗。"
 }

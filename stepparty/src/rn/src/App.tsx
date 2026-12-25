@@ -30,8 +30,9 @@ import {
   useNotify,
 } from './notifications/NotificationCenter';
 import { OnboardingScreen } from './screens/OnboardingScreen';
-import { isNetworkReachable } from './services/chatService';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
+import { isNetworkReachable } from './services/chatService';
+import { OptimisticSync, useOptimisticOverlay } from './services/optimisticSync';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
@@ -119,7 +120,6 @@ function PawPartyShell({
   }, [local.pendingOpenTarget, local.initialized, local.profile?.setupComplete]);
 
   const recoveryInFlightRef = useRef(false);
-  const resettingCacheRef = useRef(false);
 
   // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
   useEffect(() => {
@@ -136,100 +136,18 @@ function PawPartyShell({
         ),
         actionLabel: t3(lang, 'Retry', '重試', '재시도'),
         onAction: async () => {
-          if (recoveryInFlightRef.current || resettingCacheRef.current) return;
+          if (recoveryInFlightRef.current) return;
           recoveryInFlightRef.current = true;
           try {
-            // Capture real pre-existing Firestore logcat lines BEFORE touching network state
-            const preLogs = PlatformBridge.hasRpc()
-              ? await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
-                  maxLines: 8,
-                  filter: 'Firestore',
-                }).catch(() => null)
-              : null;
-
-            let token: string | null = null;
-            let restStatus = 'skip';
             if (PlatformBridge.hasRpc()) {
               try {
-                token = await PlatformBridge.auth.getIdToken(true);
-                const cfg = await PlatformBridge.call<{ projectId?: string }>('auth.config');
-                if (cfg?.projectId && token) {
-                  const r = await fetch(
-                    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/appConfig/ota`,
-                    { headers: { Authorization: `Bearer ${token}` } },
-                  );
-                  restStatus = `HTTP ${r.status}`;
-                } else {
-                  restStatus = `no-token(proj=${cfg?.projectId ? 1 : 0},tok=${token ? 1 : 0})`;
-                }
-              } catch (re: any) {
-                restStatus = `ERR(${String(re?.message || re).slice(0, 60)})`;
-              }
-              try {
+                await PlatformBridge.auth.getIdToken(true);
                 await PlatformBridge.call('fs.enableNetwork');
               } catch {
-                // ignore
+                // ignore and still trigger syncSteps
               }
             }
             PawPartyBridge.syncSteps();
-            if (!PlatformBridge.hasRpc()) return;
-            try {
-              await PlatformBridge.call('fs.getDocWithSource', {
-                path: 'appConfig/ota',
-                source: 'server',
-              });
-              notify.toast(
-                t3(lang, '✅ Cloud reconnected — syncing...', '✅ 已重新連線至雲端，同步中...', '✅ 클라우드 재연결됨 — 동기화 중...'),
-                'success',
-                2500,
-              );
-            } catch (e: any) {
-              const net = await PlatformBridge.call<{
-                connected?: boolean;
-                validated?: boolean;
-                transport?: string;
-                privateDnsActive?: boolean;
-              }>('net.status').catch(() => null);
-              const postLogs = await PlatformBridge.call<{ lines?: string[] }>('diag.logTail', {
-                maxLines: 6,
-                filter: 'Firestore',
-              }).catch(() => null);
-              const combinedLogs = [...(preLogs?.lines ?? []), ...(postLogs?.lines ?? [])];
-              const uniqueLogs = Array.from(new Set(combinedLogs)).slice(-4);
-              const logText = uniqueLogs.map(l => l.replace(/^.*?\b(?:Firestore|Grpc|WatchStream|WriteStream)\b/, m => m).slice(-120)).join('\n');
-              const netSummary = net
-                ? `${net.transport ?? '?'}(val=${net.validated ? 1 : 0},dns=${net.privateDnsActive ? 1 : 0})`
-                : '';
-              const detail = `REST: ${restStatus} | Net: ${netSummary}\nSDK: ${String(e?.message || e)}${logText ? `\n${logText}` : ''}`;
-              dialog.openDialog({
-                id: 'offline_reset_cache',
-                render: close => (
-                  <ConfirmDialog
-                    icon="📡"
-                    title={t3(lang, 'Cloud Sync Diagnostics', '雲端連線診斷', '클라우드 연결 진단')}
-                    message={`${detail}\n\n${t3(
-                      lang,
-                      'Reset local Firestore cache and reload? (Your login, steps, pets, and postcards stay safe.)',
-                      '要清除本機 Firestore 快取並重新載入嗎？（登入帳號、步數、寵物與明信片皆會保留）',
-                      '로컬 Firestore 캐시를 초기화하고 다시 불러올까요? (계정, 걸음 수, 펫, 엽서는 안전하게 유지됩니다)',
-                    )}`}
-                    cancelLabel={t3(lang, 'Close', '關閉', '닫기')}
-                    confirmLabel={t3(lang, 'Reset Cache', '清除快取重連', '캐시 초기화')}
-                    onConfirm={async () => {
-                      if (resettingCacheRef.current) return;
-                      resettingCacheRef.current = true;
-                      try {
-                        await PlatformBridge.call('fs.clearPersistence');
-                      } catch {
-                        // ignore
-                      }
-                      PawPartyBridge.reloadApp();
-                    }}
-                    onClose={close}
-                  />
-                ),
-              });
-            }
           } finally {
             recoveryInFlightRef.current = false;
           }
@@ -242,7 +160,8 @@ function PawPartyShell({
   }, [local.isOffline, lang]);
 
   const pendingOutbox = usePendingChatMessages(local.profile?.roomId || '');
-  const hasPendingOutbox = pendingOutbox.length > 0;
+  const optimisticOverlay = useOptimisticOverlay(local.profile?.roomId || '');
+  const hasPendingSync = pendingOutbox.length > 0 || optimisticOverlay.pendingCount > 0;
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
 
@@ -279,9 +198,7 @@ function PawPartyShell({
         if (cancelled || !isForeground || myGen !== generation) return;
         const after = latestStateRef.current;
         if (!after || !after.isOffline) return;
-        if (online && !after.isSyncing && !recoveryInFlightRef.current && !resettingCacheRef.current) {
-          // On v4.35+ shells, OTA ensures Auth token is fresh & Firestore network is enabled before syncing
-          // (avoid calling disableNetwork here so we never tear down an active gRPC handshake)
+        if (online && !after.isSyncing && !recoveryInFlightRef.current) {
           recoveryInFlightRef.current = true;
           try {
             if (PlatformBridge.hasRpc()) {
@@ -292,7 +209,7 @@ function PawPartyShell({
                 // ignore and still trigger syncSteps
               }
             }
-            if (cancelled || !isForeground || myGen !== generation || resettingCacheRef.current) return;
+            if (cancelled || !isForeground || myGen !== generation) return;
             PawPartyBridge.syncSteps();
           } finally {
             recoveryInFlightRef.current = false;
@@ -321,7 +238,7 @@ function PawPartyShell({
     };
   }, [local.isOffline, local.initialized, local.profile?.setupComplete]);
 
-  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, app resume, or 15s poll while pending)
+  // Auto-flush offline queued chat messages & optimistic actions (reactions, replies, deletes, cheers)
   const tryFlushOutbox = useRef<(probeWhenOffline?: boolean) => void>(() => {});
   tryFlushOutbox.current = (probeWhenOffline = false) => {
     const cur = latestStateRef.current;
@@ -345,6 +262,9 @@ function PawPartyShell({
       },
       { ignoreIsOfflineFlag: probeWhenOffline },
     ).catch(() => {});
+    OptimisticSync.flush(() => latestStateRef.current, {
+      ignoreIsOfflineFlag: probeWhenOffline,
+    }).catch(() => {});
   };
 
   useEffect(() => {
@@ -365,12 +285,12 @@ function PawPartyShell({
     postcards.combinedPostcards.length,
   ]);
 
-  // Lightweight 15s auto-retry ONLY while there are pending queued messages (zero cost when empty)
+  // Lightweight 15s auto-retry ONLY while there are pending queued messages or optimistic actions (zero cost when empty)
   useEffect(() => {
-    if (!hasPendingOutbox || !local.initialized || !local.profile?.setupComplete) return;
+    if (!hasPendingSync || !local.initialized || !local.profile?.setupComplete) return;
     const timer = setInterval(() => tryFlushOutbox.current(true), 15_000);
     return () => clearInterval(timer);
-  }, [hasPendingOutbox, local.initialized, local.profile?.setupComplete]);
+  }, [hasPendingSync, local.initialized, local.profile?.setupComplete]);
 
   // Bridge legacy native error/info messages into unified NotificationCenter
   useEffect(() => {

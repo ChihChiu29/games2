@@ -10,6 +10,7 @@ import { PawPartyBridge } from '../../nativeBridge';
 import { useNotify } from '../../notifications/NotificationCenter';
 import { ChatOutbox, usePendingChatMessages } from '../../services/chatOutbox';
 import { ChatService } from '../../services/chatService';
+import { OptimisticSync, useOptimisticOverlay } from '../../services/optimisticSync';
 import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
 
@@ -38,7 +39,6 @@ export function GroupChatPane({
 
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
-  const [isSendingReply, setIsSendingReply] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -82,6 +82,11 @@ export function GroupChatPane({
 
   const chatMessages = useMemo(() => [...state.bulletinPosts].reverse(), [state.bulletinPosts]);
   const pendingMessages = usePendingChatMessages(state.profile.roomId || '');
+  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
+  const visibleChatMessages = useMemo(
+    () => chatMessages.filter(p => !optimistic.hiddenPostIds.has(p.id)),
+    [chatMessages, optimistic.hiddenPostIds],
+  );
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
 
@@ -382,7 +387,7 @@ export function GroupChatPane({
           )}
         </Text>
 
-        {chatMessages.length === 0 && pendingMessages.length === 0 ? (
+        {visibleChatMessages.length === 0 && pendingMessages.length === 0 ? (
           <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
             <Text style={{ fontSize: 28 }}>💬</Text>
             <Text style={[styles.mutedText, { marginTop: 6 }]}>
@@ -395,7 +400,7 @@ export function GroupChatPane({
             </Text>
           </View>
         ) : (
-          chatMessages.map(post => {
+          visibleChatMessages.map(post => {
             const isSelf = post.authorUserId === state.profile.userId;
             const mentionsMe = (post.mentionedUserIds ?? []).includes(state.profile.userId);
             return (
@@ -454,15 +459,8 @@ export function GroupChatPane({
                               confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                               destructive
                               onConfirm={() => {
-                                ChatService.deletePost(state, post)
-                                  .then(ok => {
-                                    if (ok) {
-                                      notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
-                                    }
-                                  })
-                                  .catch(() => {
-                                    notify.toast(t3(lang, 'Failed to delete post', '刪除貼文失敗，請稍後再試', '게시물 삭제에 실패했습니다'), 'error');
-                                  });
+                                OptimisticSync.enqueueDeletePost(state, post);
+                                notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
                               }}
                               onClose={close}
                             />
@@ -495,79 +493,131 @@ export function GroupChatPane({
                   <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
                     {REACTION_EMOJIS.map(em => {
                       const users = post.reactions?.[em] ?? (em === '❤️' ? post.likedBy : []);
-                      const reacted = users.includes(state.profile.userId);
+                      const serverReacted = users.includes(state.profile.userId);
+                      const overrideKey = `${post.id}|${em}`;
+                      const reacted = optimistic.reactionOverrides.has(overrideKey)
+                        ? optimistic.reactionOverrides.get(overrideKey)!
+                        : serverReacted;
+                      const count = Math.max(
+                        0,
+                        users.length + (reacted === serverReacted ? 0 : reacted ? 1 : -1),
+                      );
                       return (
                         <TouchableOpacity
                           key={em}
                           style={[styles.reactionPill, reacted && styles.reactionPillActive]}
                           onPress={() => {
-                            ChatService.toggleReaction(state, post.id, em).catch(() => {
-                              notify.toast(t3(lang, 'Failed to update reaction', '更新表情失敗，請稍後再試', '반응 업데이트에 실패했습니다'), 'error');
-                            });
+                            OptimisticSync.enqueueReaction(() => latestStateRef.current, post.id, em, !reacted);
                           }}
                         >
                           <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
                             {em}
-                            {users.length > 0 ? ` ${users.length}` : ''}
+                            {count > 0 ? ` ${count}` : ''}
                           </Text>
                         </TouchableOpacity>
                       );
                     })}
                   </View>
-                  <TouchableOpacity
-                    style={styles.reactionPill}
-                    onPress={() => {
-                      setCommentPostId(commentPostId === post.id ? null : post.id);
-                      setCommentDraft('');
-                    }}
-                  >
-                    <Text style={styles.reactionText}>
-                      💬 {(post.comments?.length ?? 0) > 0 ? post.comments!.length : t3(lang, 'Reply', '回覆', '답글')}
-                    </Text>
-                  </TouchableOpacity>
+                  {(() => {
+                    const visibleComments = (post.comments ?? []).filter(
+                      c => !optimistic.hiddenCommentIds.has(c.id),
+                    );
+                    const pendingReps = (optimistic.pendingRepliesByPost.get(post.id) ?? []).filter(
+                      rep =>
+                        !visibleComments.some(
+                          c =>
+                            c.authorUserId === rep.authorUserId &&
+                            c.text.trim() === rep.text.trim() &&
+                            Math.abs(c.createdAtMs - rep.createdAtMs) < 120_000,
+                        ),
+                    );
+                    const totalReplies = visibleComments.length + pendingReps.length;
+                    return (
+                      <TouchableOpacity
+                        style={styles.reactionPill}
+                        onPress={() => {
+                          setCommentPostId(commentPostId === post.id ? null : post.id);
+                          setCommentDraft('');
+                        }}
+                      >
+                        <Text style={styles.reactionText}>
+                          💬 {totalReplies > 0 ? totalReplies : t3(lang, 'Reply', '回覆', '답글')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })()}
                 </View>
 
-                {(post.comments?.length ?? 0) > 0 && (
-                  <View style={styles.commentsBox}>
-                    {post.comments!.map(c => (
-                      <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
-                        <Text style={[styles.commentLine, { flex: 1 }]}>
-                          <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
-                          {c.text}
-                        </Text>
-                        {c.authorUserId === state.profile.userId && (
+                {(() => {
+                  const visibleComments = (post.comments ?? []).filter(
+                    c => !optimistic.hiddenCommentIds.has(c.id),
+                  );
+                  const pendingReps = (optimistic.pendingRepliesByPost.get(post.id) ?? []).filter(
+                    rep =>
+                      !visibleComments.some(
+                        c =>
+                          c.authorUserId === rep.authorUserId &&
+                          c.text.trim() === rep.text.trim() &&
+                          Math.abs(c.createdAtMs - rep.createdAtMs) < 120_000,
+                      ),
+                  );
+                  if (visibleComments.length === 0 && pendingReps.length === 0) return null;
+                  return (
+                    <View style={styles.commentsBox}>
+                      {visibleComments.map(c => (
+                        <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
+                          <Text style={[styles.commentLine, { flex: 1 }]}>
+                            <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
+                            {c.text}
+                          </Text>
+                          {c.authorUserId === state.profile.userId && (
+                            <TouchableOpacity
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                              onPress={() =>
+                                dialog.openDialog({
+                                  id: `delete_comment_${c.id}`,
+                                  render: close => (
+                                    <ConfirmDialog
+                                      icon="🗑️"
+                                      title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
+                                      message={c.text}
+                                      cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                                      confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                                      destructive
+                                      onConfirm={() => {
+                                        OptimisticSync.enqueueDeleteReply(state, post.id, c.id);
+                                      }}
+                                      onClose={close}
+                                    />
+                                  ),
+                                })
+                              }
+                            >
+                              <Text style={{ fontSize: 12 }}>✕</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      ))}
+                      {pendingReps.map(rep => (
+                        <View key={rep.id} style={[styles.rowBetween, { marginTop: 4, opacity: 0.78 }]}>
+                          <Text style={[styles.commentLine, { flex: 1 }]}>
+                            <Text style={styles.commentAuthor}>{rep.authorDisplayName}: </Text>
+                            {rep.text}{' '}
+                            <Text style={{ fontSize: 10, color: '#C86D3B' }}>⏳</Text>
+                          </Text>
                           <TouchableOpacity
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                            onPress={() =>
-                              dialog.openDialog({
-                                id: `delete_comment_${c.id}`,
-                                render: close => (
-                                  <ConfirmDialog
-                                    icon="🗑️"
-                                    title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
-                                    message={c.text}
-                                    cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                                    confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                                    destructive
-                                    onConfirm={() => {
-                                      ChatService.deleteReply(state, post.id, c.id).catch(() => {
-                                        notify.toast(t3(lang, 'Failed to delete reply', '刪除回覆失敗，請稍後再試', '답글 삭제에 실패했습니다'), 'error');
-                                      });
-                                    }}
-                                    onClose={close}
-                                  />
-                                ),
-                              })
-                            }
+                            onPress={() => OptimisticSync.enqueueDeleteReply(state, post.id, rep.id)}
                           >
-                            <Text style={{ fontSize: 12 }}>✕</Text>
+                            <Text style={{ fontSize: 12, color: COLORS.muted }}>✕</Text>
                           </TouchableOpacity>
-                        )}
-                      </View>
-                    ))}
-                  </View>
-                )}
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })()}
 
                 {commentPostId === post.id && (
                   <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
@@ -579,30 +629,21 @@ export function GroupChatPane({
                       maxLength={80}
                     />
                     <TouchableOpacity
-                      disabled={commentDraft.trim().length === 0 || isSendingReply}
+                      disabled={commentDraft.trim().length === 0}
                       style={[
                         styles.smallPrimaryBtn,
-                        (commentDraft.trim().length === 0 || isSendingReply) && styles.disabledBtn,
+                        commentDraft.trim().length === 0 && styles.disabledBtn,
                       ]}
                       onPress={() => {
-                        if (isSendingReply) return;
-                        const draft = commentDraft;
-                        setIsSendingReply(true);
-                        ChatService.addReply(state, post, draft)
-                          .then(() => {
-                            setCommentDraft('');
-                            setCommentPostId(null);
-                          })
-                          .catch(() => {
-                            notify.toast(t3(lang, 'Failed to send reply', '回覆送出失敗，請稍後再試', '답글 전송에 실패했습니다'), 'error');
-                          })
-                          .finally(() => {
-                            setIsSendingReply(false);
-                          });
+                        const ok = OptimisticSync.enqueueReply(state, post, commentDraft);
+                        if (ok) {
+                          setCommentDraft('');
+                          setCommentPostId(null);
+                        }
                       }}
                     >
                       <Text style={styles.primaryBtnText}>
-                        {isSendingReply ? '...' : t3(lang, 'Send', '送出', '전송')}
+                        {t3(lang, 'Send', '送出', '전송')}
                       </Text>
                     </TouchableOpacity>
                   </View>

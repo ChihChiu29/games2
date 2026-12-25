@@ -218,6 +218,26 @@ def huffman_decompress_chunk(data, expected_len):
     return bytes(out)
 
 
+def rle_decompress_chunk(chunk, expected_len, elem_sz):
+    """Terminal Reality CRLEDecompress (PackBits-style RLE with element size 1, 2, or 4)."""
+    out = bytearray()
+    p = 0
+    n = len(chunk)
+    while p < n and len(out) < expected_len:
+        b = chunk[p]
+        p += 1
+        cnt = (b & 0x7f) + 1
+        if b & 0x80:
+            pat = chunk[p : p + elem_sz]
+            p += elem_sz
+            out.extend(pat * cnt)
+        else:
+            lit_len = cnt * elem_sz
+            out.extend(chunk[p : p + lit_len])
+            p += lit_len
+    return bytes(out[:expected_len])
+
+
 def decompress_pod4_dbc(raw, expected_total):
     out = bytearray()
     off = 0
@@ -232,6 +252,12 @@ def decompress_pod4_dbc(raw, expected_total):
             out.extend(lzw_decompress_chunk(chunk, usize))
         elif ctype == 4:
             out.extend(huffman_decompress_chunk(chunk, usize))
+        elif ctype == 5:
+            out.extend(rle_decompress_chunk(chunk, usize, 1))
+        elif ctype == 6:
+            out.extend(rle_decompress_chunk(chunk, usize, 2))
+        elif ctype == 7:
+            out.extend(rle_decompress_chunk(chunk, usize, 4))
         else:
             raise ValueError(f"Unsupported POD4 DBC chunk codec {ctype}")
     return bytes(out)

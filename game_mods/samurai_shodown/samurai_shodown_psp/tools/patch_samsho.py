@@ -17,6 +17,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pod4_tool import extract_file, read_pod4_index
+from patch_sho345 import patch_sho3, patch_sho4, patch_sho5, patch_sho5s
 
 
 # ---------------------------------------------------------------------------
@@ -74,8 +75,52 @@ def patch_boot_bin(boot_in, eboot_out):
     patch_addiu_imm(0x1364c0, 0x0008, 0x000d)  # L -> Circle
     patch_addiu_imm(0x1364c4, 0x0011, 0x000c)  # Circle -> A+B (Heavy Slash)
 
-    # SamSho III/IV/V/VS (0x1364f8): change L(8) -> Circle(0xd) for macro 2 (R stays macro 1!)
-    patch_addiu_imm(0x1364f8, 0x0008, 0x000d)
+    # SamSho III/IV/V/VS:
+    #   Make J/K/L (Square/Cross/Circle) = Light/Mid/Heavy Slash and U/I/O (L/Triangle/R) = Kick & Specials
+    #   across ALL of SS2, SS3, SS4, SS5, and SS5 Special!
+    #   - SS V & V Special (0x136514): Circle(0xd) -> A+B Heavy Slash (0x0c), R(9) -> A+B+C Rage (0x12)
+    #     (L=C Kick and Tri=D Special come from base initializer).
+    #   - SS III (0x1364e0) & SS IV (0x136504): branch (PC-relative `b`, zero new relocs!) to the shared
+    #     helper at 0x136524 (formerly unused gid=31) which binds L(8) -> B+C(0x0f)/B+C+D(0x15),
+    #     Circle(0xd) -> C Heavy Slash (4), and jumps via the existing relocated `j` at 0x13653c -> 0x1364ec
+    #     to also bind R(9) -> A+B+C Rage (0x12) (Tri=D Kick stays from base initializer).
+    def patch_word(vaddr, expected_w, new_w):
+        foff = seg0_off + vaddr
+        cur = struct.unpack_from("<I", data, foff)[0]
+        assert cur == expected_w, f"At {vaddr:#x}: expected {expected_w:#010x}, got {cur:#010x}"
+        struct.pack_into("<I", data, foff, new_w)
+
+    def encode_b(src_va, dst_va):
+        rel = (dst_va - (src_va + 4)) >> 2
+        return 0x10000000 | (rel & 0xffff)  # beq $zero, $zero, rel (PC-relative, no PRX reloc!)
+
+    # Shared III/IV/V/VS tail (0x1364f8): L(8) -> R(9 = O) for A+B+C (0x12)
+    patch_addiu_imm(0x1364f8, 0x0008, 0x0009)
+    # SamSho V & V Special (0x136518): R(9) -> Circle(0xd = L) for A+B Heavy Slash (0x0c)
+    patch_addiu_imm(0x136518, 0x0009, 0x000d)
+    # SamSho III (0x1364e0): b 0x136524; delay slot: addiu $a2, $zero, 0x0f (B+C)
+    patch_word(0x1364e0, 0x02002021, encode_b(0x1364e0, 0x136524))  # move $a0, $s0 -> b 0x136524
+    patch_word(0x1364e4, 0x24050009, 0x2406000f)                    # addiu $a1, $zero, 9 -> addiu $a2, $zero, 0x0f
+    # SamSho IV (0x136504): b 0x136524; delay slot: addiu $a2, $zero, 0x15 (B+C+D)
+    patch_word(0x136504, 0x02002021, encode_b(0x136504, 0x136524))  # move $a0, $s0 -> b 0x136524
+    patch_word(0x136508, 0x24050009, 0x24060015)                    # addiu $a1, $zero, 9 -> addiu $a2, $zero, 0x15
+    # Shared SS3/SS4 helper at 0x136524..0x136540 (reuses existing relocated jal@0x13652c & j@0x13653c!):
+    patch_addiu_imm(0x136524, 0x0009, 0x0008)                       # R(9) -> L(8 = U) for macro 1 (0x0f/0x15)
+    patch_word(0x136528, 0x2406000b, 0x00000000)                    # addiu $a2, $zero, 0xb -> nop (preserve $a2!)
+    patch_addiu_imm(0x136538, 0x0008, 0x000d)                       # L(8) -> Circle(0xd = L) for Heavy Slash C (4)
+    patch_word(0x13653c, 0x0804d932, 0x0804d93b)                    # j 0x1364c8 -> j 0x1364ec (relocated R_MIPS_26!)
+    patch_addiu_imm(0x136540, 0x000f, 0x0004)                       # 0x0f -> Neo C (4 = Heavy Slash)
+
+    # Fix SSV Special (gid=11) music & SFX:
+    #   CSoundEmulator's game-name table (0x1b3604, entry 11 @ 0x1b3630 -> 0x199820) is used EXCLUSIVELY
+    #   to format "%s_bgm_%2x.at3" (SHOMUSIC.POD) and "%s_sfx_%4x" (PSPSOUND.POD).
+    #   The disc has 53 sho5_bgm_*.at3 and 1,380 sho5_sfx_*.vag files (0 sho5s_* files), so changing
+    #   0x199820 "sho5s\0" -> "sho5\0\0" enables full music & SFX in SSV Special without touching ROM/save paths!
+    snd_name_off = seg0_off + 0x199820
+    assert data[snd_name_off : snd_name_off + 6] == b"sho5s\x00", (
+        f"Expected 'sho5s\\0' at 0x199820, got {data[snd_name_off:snd_name_off+6]!r}"
+    )
+    data[snd_name_off : snd_name_off + 6] = b"sho5\x00\x00"
 
     # Wire gid=11 (sho5s) in ALL switch(game_id) jump tables to match sho5 (gid=10):
     #   - Only modify existing relocated jump table slots (NEVER write an unrelocated padding slot!)
@@ -125,10 +170,11 @@ def patch_boot_bin(boot_in, eboot_out):
     # Disassemble patched MIPS control sites to verify!
     from capstone import Cs, CS_ARCH_MIPS, CS_MODE_MIPS32, CS_MODE_LITTLE_ENDIAN
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 | CS_MODE_LITTLE_ENDIAN)
-    print("\n=== [VERIFY] Patched MIPS default controls @ 0x136418..0x136524 ===")
-    for ins in md.disasm(data[seg0_off + 0x136418 : seg0_off + 0x136524], 0x136418):
+    print("\n=== [VERIFY] Patched MIPS default controls @ 0x136418..0x136544 ===")
+    for ins in md.disasm(data[seg0_off + 0x136418 : seg0_off + 0x136544], 0x136418):
         if ins.address in (0x13641c, 0x136424, 0x13642c, 0x136434, 0x13643c, 0x136444, 0x13644c, 0x136454,
-                           0x1364b0, 0x1364b8, 0x1364c0, 0x1364c4, 0x1364e4, 0x1364e8, 0x1364f8, 0x136500, 0x136518, 0x136520):
+                           0x1364b0, 0x1364b8, 0x1364c0, 0x1364c4, 0x1364e0, 0x1364e4, 0x1364f8, 0x136500,
+                           0x136504, 0x136508, 0x136518, 0x136520, 0x136524, 0x136528, 0x13652c, 0x136538, 0x13653c, 0x136540):
             print(f"  {ins.address:#08x}: {ins.mnemonic:8s} {ins.op_str}")
 
     with open(eboot_out, "wb") as f:
@@ -662,23 +708,41 @@ def main():
     print("[SHO2] Disabled Neo Geo BIOS eyecatcher animation (0x114: 0x00 -> 0x02)")
     verify_68k_code(be)
 
-    # Byte-swap back to 16-bit little-endian PPR format
+    # Byte-swap SamSho II back to 16-bit little-endian PPR format
     mod_le = bytearray(len(be))
     mod_le[0::2] = be[1::2]
     mod_le[1::2] = be[0::2]
+    replacements = {r"roms\sho2\sho2.ppr": bytes(mod_le)}
 
-    # 3. Repack SHOROM_mod.POD
-    repack_pod4(
-        shorom_in,
-        shorom_out,
-        {r"roms\sho2\sho2.ppr": bytes(mod_le)},
-    )
+    # 2b. Extract and patch SamSho III, IV, V, and V Special 68000 ROMs
+    for rom_id, patch_fn in (
+        ("sho3",  patch_sho3),
+        ("sho4",  patch_sho4),
+        ("sho5",  patch_sho5),
+        ("sho5s", patch_sho5s),
+    ):
+        key = f"roms\\{rom_id}\\{rom_id}.ppr"
+        ppr_path = os.path.join(work_dir, f"{rom_id}.ppr")
+        r_le = extract_file(shorom_in, key, ppr_path)
+        r_be = bytearray(len(r_le))
+        r_be[0::2] = r_le[1::2]
+        r_be[1::2] = r_le[0::2]
+        patch_fn(r_be)
+        m_le = bytearray(len(r_be))
+        m_le[0::2] = r_be[1::2]
+        m_le[1::2] = r_be[0::2]
+        replacements[key] = bytes(m_le)
 
-    # 4. Read back sho2.ppr from SHOROM_mod.POD to verify integrity
-    rb_path = os.path.join(work_dir, "sho2_readback.ppr")
-    rb = extract_file(shorom_out, r"roms\sho2\sho2.ppr", rb_path)
-    assert rb == bytes(mod_le), "Readback mismatch on SHOROM_mod.POD!"
-    print("[VERIFY] SHOROM_mod.POD readback matches 100% byte-for-byte!")
+    # 3. Repack SHOROM_mod.POD with all 5 patched ROMs (II, III, IV, V, V Special)
+    repack_pod4(shorom_in, shorom_out, replacements)
+
+    # 4. Read back all 5 patched ROMs from SHOROM_mod.POD to verify byte-for-byte integrity
+    for key, expected in replacements.items():
+        rom_id = key.split("\\")[1]
+        rb_path = os.path.join(work_dir, f"{rom_id}_readback.ppr")
+        rb = extract_file(shorom_out, key, rb_path)
+        assert rb == expected, f"Readback mismatch on {key} in SHOROM_mod.POD!"
+    print(f"[VERIFY] SHOROM_mod.POD readback matches 100% byte-for-byte across all {len(replacements)} ROMs!")
 
 
 if __name__ == "__main__":

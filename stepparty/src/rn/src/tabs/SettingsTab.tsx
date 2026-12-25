@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
+import { useDialog } from '../dialogs/DialogHost';
+import {
+  PERMISSION_SETUP_DIALOG_ID,
+  PermissionSetupDialog,
+} from '../dialogs/PermissionSetupDialog';
 import { t3 } from '../i18n';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
@@ -38,6 +43,7 @@ export function SettingsTab({
   const lang = state.language;
   const isZh = lang === 'zh';
   const notify = useNotify();
+  const dialog = useDialog();
   const [showGuide, setShowGuide] = useState(false);
   const [editName, setEditName] = useState(state.profile.displayName);
   const [editRoom, setEditRoom] = useState(state.profile.roomId);
@@ -190,6 +196,21 @@ export function SettingsTab({
             <Text style={styles.primaryBtnText}>{isZh ? '授權 Health Connect' : 'Allow Health Connect'}</Text>
           </TouchableOpacity>
         )}
+        <TouchableOpacity
+          style={[styles.outlineBtn, { marginTop: 8 }]}
+          onPress={() =>
+            dialog.openDialog({
+              id: PERMISSION_SETUP_DIALOG_ID,
+              render: (close, liveState) => (
+                <PermissionSetupDialog state={liveState ?? state} onClose={close} />
+              ),
+            })
+          }
+        >
+          <Text style={styles.outlineBtnText}>
+            🛡️ {t3(lang, 'Permissions & Step Setup Checklist', '權限與步數設定檢查表', '권한 및 걸음 수 설정 체크리스트')}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Profile & Room (Primary Settings Card — above Updates!) */}

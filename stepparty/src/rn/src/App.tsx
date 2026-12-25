@@ -18,6 +18,11 @@ import {
   SocialInboxDialog,
   WeeklyRecapDialog,
 } from './dialogs/EventDialogs';
+import {
+  fetchPermissionChecklist,
+  PERMISSION_SETUP_DIALOG_ID,
+  PermissionSetupDialog,
+} from './dialogs/PermissionSetupDialog';
 import { PostcardDeliveryDialog } from './dialogs/PostcardDialogs';
 import { useRotatingTips } from './hooks/useRotatingTips';
 import { useUpdateOrchestrator } from './hooks/useUpdateOrchestrator';
@@ -125,6 +130,55 @@ function PawPartyShell({
 
   // Rotating low-priority gameplay tips banner
   useRotatingTips(Boolean(local.initialized && local.profile?.setupComplete), lang);
+
+  // Auto-open Permissions Setup Dialog strictly on app open (cold start) and resume (background -> active),
+  // never while backgrounded and never re-triggered when other dialogs open/close.
+  const dialogRef = useRef(dialog);
+  dialogRef.current = dialog;
+  useEffect(() => {
+    if (!local.initialized || !local.profile?.setupComplete) return;
+    let cancelled = false;
+    let prevAppState = AppState.currentState || 'active';
+
+    const checkAndPromptPermissions = async () => {
+      if (Platform.OS !== 'web' && AppState.currentState !== 'active') return;
+      const cur = latestStateRef.current;
+      if (cancelled || !cur || !cur.initialized || !cur.profile.setupComplete) return;
+      if (dialogRef.current.hasDialog(PERMISSION_SETUP_DIALOG_ID)) return;
+      const result = await fetchPermissionChecklist(cur).catch(() => null);
+      if (cancelled || !result || result.allChecked) return;
+      if (Platform.OS !== 'web' && AppState.currentState !== 'active') return;
+      if (dialogRef.current.hasDialog(PERMISSION_SETUP_DIALOG_ID)) return;
+      dialogRef.current.openDialog({
+        id: PERMISSION_SETUP_DIALOG_ID,
+        render: (close, liveState) => (
+          <PermissionSetupDialog
+            state={liveState ?? cur}
+            initialChecklist={result}
+            onClose={close}
+          />
+        ),
+      });
+    };
+
+    const bootTimer = setTimeout(() => {
+      checkAndPromptPermissions().catch(() => {});
+    }, 600);
+
+    const sub = AppState?.addEventListener?.('change', next => {
+      const wasBackground = prevAppState === 'background';
+      prevAppState = next;
+      if (wasBackground && next === 'active') {
+        checkAndPromptPermissions().catch(() => {});
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(bootTimer);
+      sub?.remove?.();
+    };
+  }, [local.initialized, local.profile?.setupComplete]);
 
   // Navigate directly to Chat or Postcards when user taps an Android OS notification
   useEffect(() => {

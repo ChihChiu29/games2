@@ -1,0 +1,264 @@
+import { useEffect, useState } from 'react';
+import { PawPartyBridge } from '../nativeBridge';
+import { PlatformBridge } from '../platformBridge';
+import type { PawPartyState, PostcardData } from '../types';
+import { ChatService } from './chatService';
+
+export interface PendingChatMessage {
+  localId: string;
+  roomId: string;
+  text: string;
+  attachedPostcardId: string | null;
+  mentionedUserIds: string[];
+  createdAtMs: number;
+  status: 'pending' | 'sending';
+}
+
+const MAX_PENDING_PER_ROOM = 25;
+
+function normalizeRoomId(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
+}
+
+function kvKey(roomId: string): string {
+  return `chat_outbox:${normalizeRoomId(roomId)}`;
+}
+
+// Reactive per-room in-memory cache backed by PlatformBridge.kv
+const outboxByRoom = new Map<string, PendingChatMessage[]>();
+const hydrationPromises = new Map<string, Promise<PendingChatMessage[]>>();
+const flushingRooms = new Set<string>();
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  listeners.forEach(fn => fn());
+}
+
+async function persistRoom(roomId: string, items: PendingChatMessage[]): Promise<void> {
+  const cleanRoom = normalizeRoomId(roomId);
+  if (!cleanRoom) return;
+  // Always persist with status = 'pending' so a mid-send app kill cleanly retries on next launch
+  const serializable = items
+    .slice(-MAX_PENDING_PER_ROOM)
+    .map(m => ({ ...m, status: 'pending' as const }));
+  if (serializable.length === 0) {
+    await PlatformBridge.kv.remove(kvKey(cleanRoom)).catch(() => {});
+  } else {
+    await PlatformBridge.kv.set(kvKey(cleanRoom), JSON.stringify(serializable)).catch(() => {});
+  }
+}
+
+function hydrateRoom(roomId: string): Promise<PendingChatMessage[]> {
+  const cleanRoom = normalizeRoomId(roomId);
+  if (!cleanRoom) return Promise.resolve([]);
+  const existingPromise = hydrationPromises.get(cleanRoom);
+  if (existingPromise) return existingPromise;
+
+  const p = (async (): Promise<PendingChatMessage[]> => {
+    try {
+      const raw = await PlatformBridge.kv.get(kvKey(cleanRoom));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const clean: PendingChatMessage[] = parsed
+            .filter(
+              (m: any) =>
+                m &&
+                typeof m.localId === 'string' &&
+                (typeof m.text === 'string' || typeof m.attachedPostcardId === 'string'),
+            )
+            .slice(-MAX_PENDING_PER_ROOM)
+            .map((m: any) => ({
+              localId: m.localId,
+              roomId: cleanRoom,
+              text: typeof m.text === 'string' ? m.text : '',
+              attachedPostcardId:
+                typeof m.attachedPostcardId === 'string' ? m.attachedPostcardId : null,
+              mentionedUserIds: Array.isArray(m.mentionedUserIds)
+                ? m.mentionedUserIds.filter((u: any) => typeof u === 'string')
+                : [],
+              createdAtMs: typeof m.createdAtMs === 'number' ? m.createdAtMs : Date.now(),
+              status: 'pending' as const,
+            }));
+          const inMem = outboxByRoom.get(cleanRoom) ?? [];
+          const existingIds = new Set(clean.map(c => c.localId));
+          const merged = [...clean, ...inMem.filter(m => !existingIds.has(m.localId))].slice(
+            -MAX_PENDING_PER_ROOM,
+          );
+          outboxByRoom.set(cleanRoom, merged);
+          notifyListeners();
+          return merged;
+        }
+      }
+    } catch {
+      // ignore corrupted KV entry
+    }
+    return outboxByRoom.get(cleanRoom) ?? [];
+  })();
+
+  hydrationPromises.set(cleanRoom, p);
+  return p;
+}
+
+/** Reactive hook returning pending offline chat messages for `roomId`. */
+export function usePendingChatMessages(roomId: string): PendingChatMessage[] {
+  const cleanRoom = normalizeRoomId(roomId || '');
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const fn = () => setTick(t => t + 1);
+    listeners.add(fn);
+    if (cleanRoom) {
+      hydrateRoom(cleanRoom);
+    }
+    return () => {
+      listeners.delete(fn);
+    };
+  }, [cleanRoom]);
+
+  return cleanRoom ? outboxByRoom.get(cleanRoom) ?? [] : [];
+}
+
+/**
+ * Offline-first Group Chat Outbox (design_principle.md §1 & §5).
+ * Queues text & picture messages locally in `PlatformBridge.kv` while offline
+ * and automatically flushes them in FIFO order once connectivity returns.
+ */
+export const ChatOutbox = {
+  async enqueue(params: {
+    roomId: string;
+    text: string;
+    attachedPostcardId: string | null;
+    mentionedUserIds: string[];
+  }): Promise<PendingChatMessage | null> {
+    const cleanRoom = normalizeRoomId(params.roomId || '');
+    const trimmed = params.text.trim().slice(0, 280);
+    if (!cleanRoom || (!trimmed && !params.attachedPostcardId)) return null;
+
+    await hydrateRoom(cleanRoom);
+    const nowMs = Date.now();
+    const item: PendingChatMessage = {
+      localId: `pending_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`,
+      roomId: cleanRoom,
+      text: trimmed,
+      attachedPostcardId: params.attachedPostcardId,
+      mentionedUserIds: Array.from(new Set(params.mentionedUserIds.filter(Boolean))),
+      createdAtMs: nowMs,
+      status: 'pending',
+    };
+    const next = [...(outboxByRoom.get(cleanRoom) ?? []), item].slice(-MAX_PENDING_PER_ROOM);
+    outboxByRoom.set(cleanRoom, next);
+    notifyListeners();
+    await persistRoom(cleanRoom, next);
+    return item;
+  },
+
+  async remove(roomId: string, localId: string): Promise<void> {
+    const cleanRoom = normalizeRoomId(roomId || '');
+    if (!cleanRoom || !localId) return;
+    await hydrateRoom(cleanRoom);
+    const cur = outboxByRoom.get(cleanRoom) ?? [];
+    const target = cur.find(m => m.localId === localId);
+    // Never remove an item that is actively being sent to Firestore
+    if (!target || target.status === 'sending') return;
+    const next = cur.filter(m => m.localId !== localId);
+    outboxByRoom.set(cleanRoom, next);
+    notifyListeners();
+    await persistRoom(cleanRoom, next);
+  },
+
+  async flush(
+    stateOrGetter: PawPartyState | (() => PawPartyState | null),
+    onSentCount?: (count: number) => void,
+  ): Promise<number> {
+    const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
+    const initialState = readState();
+    const cleanRoom = normalizeRoomId(initialState?.profile.roomId || '');
+    if (!initialState || !cleanRoom || initialState.isOffline || !initialState.profile.userId) {
+      return 0;
+    }
+    if (flushingRooms.has(cleanRoom)) return 0;
+    flushingRooms.add(cleanRoom);
+
+    let sentCount = 0;
+    try {
+      const initial = await hydrateRoom(cleanRoom);
+      if (initial.length === 0) return 0;
+
+      // Process FIFO one-by-one, re-reading live state before each item
+      while (true) {
+        const curState = readState();
+        if (
+          !curState ||
+          curState.isOffline ||
+          !curState.profile.userId ||
+          normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
+        ) {
+          break;
+        }
+
+        const curList = outboxByRoom.get(cleanRoom) ?? [];
+        const nextItem = curList.find(m => m.status === 'pending');
+        if (!nextItem) break;
+
+        const attachedCard: PostcardData | null = nextItem.attachedPostcardId
+          ? curState.receivedPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
+            curState.sentPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
+            null
+          : null;
+
+        // If this queued message has a postcard attachment whose metadata isn't loaded into state yet
+        // (e.g. cold launch before loadPostcards() completes), trigger loadPostcards() and wait
+        // rather than risking sending text without its attached photo.
+        if (nextItem.attachedPostcardId && !attachedCard) {
+          PawPartyBridge.loadPostcards();
+          break;
+        }
+
+        // Mark as 'sending'
+        outboxByRoom.set(
+          cleanRoom,
+          curList.map(m =>
+            m.localId === nextItem.localId ? { ...m, status: 'sending' as const } : m,
+          ),
+        );
+        notifyListeners();
+
+        try {
+          const ok = await ChatService.postBulletin(
+            curState,
+            nextItem.text,
+            attachedCard,
+            nextItem.mentionedUserIds,
+            nextItem.attachedPostcardId,
+          );
+          if (!ok) {
+            throw new Error('Send returned false');
+          }
+          const after = (outboxByRoom.get(cleanRoom) ?? []).filter(
+            m => m.localId !== nextItem.localId,
+          );
+          outboxByRoom.set(cleanRoom, after);
+          notifyListeners();
+          await persistRoom(cleanRoom, after);
+          sentCount++;
+        } catch {
+          const reverted = (outboxByRoom.get(cleanRoom) ?? []).map(m =>
+            m.localId === nextItem.localId ? { ...m, status: 'pending' as const } : m,
+          );
+          outboxByRoom.set(cleanRoom, reverted);
+          notifyListeners();
+          await persistRoom(cleanRoom, reverted);
+          break;
+        }
+      }
+
+      if (sentCount > 0) {
+        onSentCount?.(sentCount);
+      }
+      return sentCount;
+    } finally {
+      flushingRooms.delete(cleanRoom);
+    }
+  },
+};

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   SafeAreaView,
   Text,
   TouchableOpacity,
@@ -27,6 +28,7 @@ import {
   useNotify,
 } from './notifications/NotificationCenter';
 import { OnboardingScreen } from './screens/OnboardingScreen';
+import { ChatOutbox } from './services/chatOutbox';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
@@ -132,6 +134,44 @@ function PawPartyShell({
       notify.dismissBanner('offline_mode');
     }
   }, [local.isOffline, lang]);
+
+  // Auto-flush offline queued chat messages whenever online (on reconnect, postcard load, or app resume, on ANY tab)
+  const latestStateRef = useRef<PawPartyState | null>(null);
+  latestStateRef.current = state;
+  useEffect(() => {
+    const tryFlush = () => {
+      const cur = latestStateRef.current;
+      if (!cur || !cur.initialized || !cur.profile.setupComplete || cur.isOffline) return;
+      ChatOutbox.flush(() => latestStateRef.current, count => {
+        const l = latestStateRef.current?.language ?? cur.language;
+        notify.toast(
+          t3(
+            l,
+            `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
+            `✅ 已自動發送 ${count} 則待傳訊息！`,
+            `✅ 대기 중이던 메시지 ${count}개를 자동 전송했어요!`,
+          ),
+          'success',
+        );
+      }).catch(() => {});
+    };
+
+    if (local.initialized && local.profile?.setupComplete && !local.isOffline) {
+      tryFlush();
+    }
+    const sub = AppState?.addEventListener?.('change', next => {
+      if (next === 'active') tryFlush();
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, [
+    local.initialized,
+    local.profile?.setupComplete,
+    local.profile?.roomId,
+    local.isOffline,
+    postcards.combinedPostcards.length,
+  ]);
 
   // Bridge legacy native error/info messages into unified NotificationCenter
   useEffect(() => {

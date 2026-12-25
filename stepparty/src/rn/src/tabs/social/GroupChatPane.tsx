@@ -8,6 +8,7 @@ import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/Post
 import { t3 } from '../../i18n';
 import { PawPartyBridge } from '../../nativeBridge';
 import { useNotify } from '../../notifications/NotificationCenter';
+import { ChatOutbox, usePendingChatMessages } from '../../services/chatOutbox';
 import { ChatService } from '../../services/chatService';
 import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
@@ -72,6 +73,7 @@ export function GroupChatPane({
   }, [roomMembers, mentionQuery]);
 
   const chatMessages = useMemo(() => [...state.bulletinPosts].reverse(), [state.bulletinPosts]);
+  const pendingMessages = usePendingChatMessages(state.profile.roomId || '');
 
   const attachedCard = useMemo(
     () =>
@@ -150,14 +152,48 @@ export function GroupChatPane({
     setTimeout(() => chatInputRef.current?.focus(), 20);
   };
 
-  const busy = isSending || state.isPostingBulletin;
+  const busy = isSending;
   const canSendChat = (chatDraft.trim().length > 0 || !!attachedPostcardId) && !busy;
+
+  const queueOfflineMessage = async (text: string) => {
+    const queued = await ChatOutbox.enqueue({
+      roomId: state.profile.roomId || '',
+      text,
+      attachedPostcardId,
+      mentionedUserIds: activeMentionIds,
+    });
+    if (queued) {
+      setChatDraft('');
+      setAttachedPostcardId(null);
+      setMentionQuery(null);
+      setShowMentionBar(false);
+      setShowAttachTray(false);
+      notify.toast(
+        t3(
+          lang,
+          '📡 Saved — will send automatically when back online',
+          '📡 已暫存，恢復連線後將自動發送',
+          '📡 임시 저장됨 — 온라인 시 자동 전송됩니다',
+        ),
+        'info',
+        2600,
+      );
+      setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
+    }
+  };
 
   const handleSendChat = async () => {
     const text = chatDraft.trim();
     if ((!text && !attachedPostcardId) || busy) return;
+
     setIsSending(true);
     try {
+      // Offline-first (§1 & §5): queue locally immediately instead of failing or locking the composer
+      if (state.isOffline) {
+        await queueOfflineMessage(text);
+        return;
+      }
+
       const ok = await ChatService.postBulletin(
         state,
         text,
@@ -172,12 +208,12 @@ export function GroupChatPane({
         setShowMentionBar(false);
         setShowAttachTray(false);
         setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
+      } else {
+        await queueOfflineMessage(text);
       }
     } catch {
-      notify.toast(
-        t3(lang, 'Failed to send message', '訊息發送失敗，請稍後再試', '메시지 전송에 실패했습니다'),
-        'error',
-      );
+      // Network drop / 12s timeout — seamlessly queue as pending so the user's message & photo are never lost
+      await queueOfflineMessage(text);
     } finally {
       setIsSending(false);
     }
@@ -221,7 +257,7 @@ export function GroupChatPane({
           )}
         </Text>
 
-        {chatMessages.length === 0 ? (
+        {chatMessages.length === 0 && pendingMessages.length === 0 ? (
           <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
             <Text style={{ fontSize: 28 }}>💬</Text>
             <Text style={[styles.mutedText, { marginTop: 6 }]}>
@@ -450,6 +486,96 @@ export function GroupChatPane({
             );
           })
         )}
+
+        {/* Offline Pending Messages (auto-sent when connectivity returns) */}
+        {pendingMessages.map(pm => {
+          const pmCard = pm.attachedPostcardId
+            ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
+              state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
+              null
+            : null;
+          return (
+            <View
+              key={pm.localId}
+              style={[
+                styles.card,
+                {
+                  marginTop: 8,
+                  backgroundColor: '#FFF8F2',
+                  borderColor: '#E8B898',
+                  borderStyle: 'dashed',
+                  opacity: pm.status === 'sending' ? 0.85 : 0.92,
+                },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                  <PetSprite
+                    avatarType={state.profile.avatarType}
+                    avatarId={state.profile.avatarId}
+                    avatarBase64={state.profile.avatarBase64}
+                    frame1Url={state.profile.avatarFrame1Url}
+                    size={32}
+                    animate={false}
+                  />
+                  <View style={{ marginLeft: 8, flex: 1 }}>
+                    <Text style={styles.playerName} numberOfLines={1}>
+                      {state.profile.displayName} ({t3(lang, 'You', '你', '나')})
+                    </Text>
+                    <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
+                      {pm.status === 'sending'
+                        ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
+                        : t3(
+                            lang,
+                            '⏳ Pending — will send when online',
+                            '⏳ 等待連線中，恢復網路後自動發送',
+                            '⏳ 전송 대기 중 — 온라인 시 자동 전송',
+                          )}
+                    </Text>
+                  </View>
+                </View>
+                {pm.status !== 'sending' && (
+                  <View style={[styles.rowCenter, { gap: 8 }]}>
+                    {!state.isOffline && (
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => {
+                          ChatOutbox.flush(state, count => {
+                            notify.toast(
+                              t3(
+                                lang,
+                                `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
+                                `✅ 已發送 ${count} 則待傳訊息！`,
+                                `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
+                              ),
+                              'success',
+                            );
+                          }).catch(() => {});
+                        }}
+                      >
+                        <Text style={{ fontSize: 15 }}>↻</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}
+                    >
+                      <Text style={{ fontSize: 14, color: COLORS.muted }}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              {!!pm.text && <Text style={styles.postBody}>{pm.text}</Text>}
+              {pmCard ? (
+                <PostcardView postcard={pmCard} mode="card" isZh={isZh} />
+              ) : pm.attachedPostcardId ? (
+                <Text style={[styles.mutedText, { marginTop: 4 }]}>
+                  🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
       </ScrollView>
 
       <View

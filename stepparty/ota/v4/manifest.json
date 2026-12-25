@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.44",
+  "bundleVersion": "1.45",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "f3afaf02b2590fa7669de73320c322ecf2d8df24814923d50e4b66d3ecd03239",
-  "changelogEn": "v1.44: Settings now launches the Health Connect Background Read permission prompt directly!",
-  "changelogZh": "v1.44：設定頁「開啟 Health Connect 背景讀取權限」現在可直接喚起系統授權視窗！"
+  "sha256": "11b5b554b65ea652713129606c594abd4b1888227796427f9f6bc5043ef7432f",
+  "changelogEn": "v1.45: Offline Pending Chat Outbox — text & picture messages sent while offline now show as 'Pending — will send when online' and auto-send once reconnected!",
+  "changelogZh": "v1.45：離線群聊待傳佇列 — 沒網路時也能發送文字與圖片訊息，會顯示「等待連線中」並在恢復網路後自動發送！"
 }

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.51",
+  "bundleVersion": "1.52",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "8f329ab5107371cc130982f46e845390cc66932fb4a0a3537caa89cfea30284c",
-  "changelogEn": "v1.51: Added live Firestore/Auth diagnostic output on the offline banner Retry button to pinpoint sync issues.",
-  "changelogZh": "v1.51：在離線橫幅的「重試」按鈕加入即時連線診斷訊息，協助精準定位同步異常。"
+  "sha256": "b8f5507a50fef7fb74eccdf1e559cc945acae2491ddce059cb1b68d8efe0c65d",
+  "changelogEn": "v1.52: Expanded offline Retry diagnostic to test uncached Firestore reads & server write.",
+  "changelogZh": "v1.52：擴充離線「重試」診斷，逐步測試未快取的 Firestore 讀取與伺服器寫入。"
 }

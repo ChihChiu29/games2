@@ -135,21 +135,27 @@ function PawPartyShell({
         onAction: async () => {
           PawPartyBridge.syncSteps();
           if (!PlatformBridge.isAvailable()) return;
+          let step = 'auth';
           try {
             const u = await PlatformBridge.auth.getUser();
             const cur = latestStateRef.current;
-            const otaDoc = await PlatformBridge.fs.getDoc('appConfig/ota');
+            const cleanRoom = (cur?.profile.roomId || '').trim().toUpperCase().replace(/[/\\]/g, '');
             const yr = new Date().getFullYear();
-            const stepDoc = u.uid
-              ? await PlatformBridge.fs.getDoc(`users/${u.uid}/stepYears/${yr}`)
-              : null;
+            step = 'kick';
+            const kickDoc = await PlatformBridge.fs.getDoc(`rooms/${cleanRoom}/kicks/${u.uid}`);
+            step = `y${yr - 2}`;
+            const yPrev2 = await PlatformBridge.fs.getDoc(`users/${u.uid}/stepYears/${yr - 2}`);
+            step = 'write';
+            await PlatformBridge.fs.setDoc(`users/${u.uid}`, { diagPingMs: Date.now() }, true);
+            step = 'members';
+            const mems = await PlatformBridge.fs.query(`rooms/${cleanRoom}/members`, { limit: 10 });
             notify.toast(
-              `Diag: auth=${u.configured ? 'ok' : 'no'} uid=${(u.uid || '').slice(0, 6)} ota=${otaDoc.exists ? 'ok' : 'miss'} steps=${stepDoc?.exists ? 'ok' : 'miss'} room=${cur?.profile.roomId || ''}`,
+              `OK v${cur?.nativeVersionName} kick=${kickDoc.exists} y${yr - 2}=${yPrev2.exists} mems=${mems.length} sync=${cur?.isSyncing} off=${cur?.isOffline}`,
               'info',
-              6000,
+              8000,
             );
           } catch (e: any) {
-            notify.toast(`Sync diag error: ${String(e?.message || e)}`, 'error', 7000);
+            notify.toast(`Fail[${step}]: ${String(e?.message || e)}`, 'error', 9000);
           }
         },
         dismissible: false,

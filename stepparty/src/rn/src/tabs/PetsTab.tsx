@@ -50,10 +50,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(0)}
         >
           <Text
-            style={[styles.subTabText, { fontSize: 11 }, sub === 0 && styles.subTabTextActive]}
+            style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 0 && styles.subTabTextActive]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
           >
             🐾 {t3(lang, 'Pets', '圖鑑', '펫')}({squad.length}/3)
           </Text>
@@ -63,10 +61,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(1)}
         >
           <Text
-            style={[styles.subTabText, { fontSize: 11 }, sub === 1 && styles.subTabTextActive]}
+            style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 1 && styles.subTabTextActive]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
           >
             🌿 {t3(lang, 'Park', '公園', '공원')}
           </Text>
@@ -76,10 +72,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(2)}
         >
           <Text
-            style={[styles.subTabText, { fontSize: 11 }, sub === 2 && styles.subTabTextActive]}
+            style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 2 && styles.subTabTextActive]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
           >
             🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{state.gachaState.availableTickets > 0 ? `(${state.gachaState.availableTickets})` : ''}
           </Text>
@@ -89,10 +83,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           onPress={() => setSub(3)}
         >
           <Text
-            style={[styles.subTabText, { fontSize: 11 }, sub === 3 && styles.subTabTextActive]}
+            style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 3 && styles.subTabTextActive]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
           >
             🍓 {t3(lang, 'Snacks', '點心', '간식')}{totalSnacks > 0 ? `(${totalSnacks})` : ''}
           </Text>

@@ -19,6 +19,14 @@ const RARITY_HALO: Record<string, string> = {
   rare: 'rgba(100, 181, 246, 0.30)',
 };
 
+// Pure-OTA sprite hotfix overrides (cache-busted URLs so repaired sprites apply immediately without an APK rebuild)
+const SPRITE_URL_OVERRIDES: Record<string, { f1: string; f2: string }> = {
+  chii_momonga: {
+    f1: 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_1.png?v=2',
+    f2: 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_2.png?v=2',
+  },
+};
+
 // Single shared fixed-pace clock (380ms per frame) so every animated pet runs at the exact same steady pace.
 // Pauses while app is backgrounded and guards against TimingModule catch-up bursts on Android resume.
 const TICK_MS = 380;
@@ -91,7 +99,10 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   rarity,
 }) => {
   const isCustom = avatarType === 'custom' && !!avatarBase64;
-  const isSingleRemote = !isCustom && !!frame1Url && !frame2Url;
+  const override = !isCustom && Platform.OS !== 'web' ? SPRITE_URL_OVERRIDES[avatarId] : undefined;
+  const resolvedFrame1 = override?.f1 ?? frame1Url;
+  const resolvedFrame2 = override?.f2 ?? frame2Url;
+  const isSingleRemote = !isCustom && !!resolvedFrame1 && !resolvedFrame2;
   const canAnimate = animate && !isCustom && !isSingleRemote;
   const [frame, setFrame] = useState<1 | 2>(1);
 
@@ -113,20 +124,20 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   ];
 
   // For remote 2-frame pets, keep both frames mounted and toggle opacity with fadeDuration=0 so they never flicker
-  if (!isCustom && frame1Url && frame2Url) {
+  if (!isCustom && resolvedFrame1 && resolvedFrame2) {
     return (
       <View style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}>
         {haloColor && (
           <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
         )}
         <Image
-          source={{ uri: frame1Url }}
+          source={{ uri: resolvedFrame1 }}
           fadeDuration={0}
           resizeMode="contain"
           style={[imgStyle, styles.stacked, { opacity: frame === 1 ? (silhouette ? 0.55 : 1) : 0 }]}
         />
         <Image
-          source={{ uri: frame2Url }}
+          source={{ uri: resolvedFrame2 }}
           fadeDuration={0}
           resizeMode="contain"
           style={[imgStyle, styles.stacked, { opacity: frame === 2 ? (silhouette ? 0.55 : 1) : 0 }]}
@@ -141,8 +152,8 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   let uri: string;
   if (isCustom && avatarBase64) {
     uri = `data:image/webp;base64,${avatarBase64}`;
-  } else if (frame1Url) {
-    uri = frame1Url;
+  } else if (resolvedFrame1) {
+    uri = resolvedFrame1;
   } else {
     const cleaned = (avatarId || '').replace(/[^a-zA-Z0-9_]/g, '');
     const safeId = avatarType === 'custom' || !cleaned || cleaned === 'custom' ? 'shiba' : cleaned;

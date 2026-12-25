@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.48",
+  "bundleVersion": "1.49",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "659661f939afc6967e3dd8c3f3ad8f4ad1f5674d9ae73f7ae16f80c00d7fdced",
-  "changelogEn": "v1.48: Fixed 5-heart display + 5-segment progress bar, Postcard Inventory filters + tap any postcard (incl. 5-heart souvenirs) to send directly to friends, and multi-select @ tagging in Group Chat!",
-  "changelogZh": "v1.48：修正 5♥ 顯示並新增 5 格心形進度條、明信片相簿分類＋點擊任意明信片（含 5♥ 紀念卡）即可直接寄給好友，以及群聊 @ 多人連續標記（停頓 1.2 秒自動帶入）！"
+  "sha256": "8f9af775cf2f63a611ee7954e0f9fbdce720fff77d59ab924010539802d8d53d",
+  "changelogEn": "v1.49: Fixed missing 'Park' tab label on wider phones, repaired Fluffy Glider's solid white fur, and added playful pet-to-pet bumps & emotes in the Pet Park!",
+  "changelogZh": "v1.49：修正寬螢幕手機上「公園」標籤文字消失問題、修復蓬鬆小飛鼠透明身體，並在寵物公園新增寵物互相碰碰與可愛互動表情！"
 }

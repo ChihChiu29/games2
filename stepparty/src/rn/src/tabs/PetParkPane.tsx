@@ -47,6 +47,17 @@ interface TreatSpot {
   emoji: string;
 }
 
+interface PetMotionTrack {
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  startMs: number;
+  durationMs: number;
+  busy: boolean;
+  onBump: (pushX: number, pushY: number, symbol: string) => void;
+}
+
 interface RoamingPetProps {
   pet: ParkPetItem;
   bounds: { w: number; h: number };
@@ -56,6 +67,7 @@ interface RoamingPetProps {
   chasingTreat: boolean;
   isActive: boolean;
   selected: boolean;
+  trackerRef: React.MutableRefObject<Map<string, PetMotionTrack>>;
   onTap: (pet: ParkPetItem) => void;
 }
 
@@ -63,6 +75,22 @@ const MAX_VISIBLE_PETS = 18;
 const PET_SIZE = 48;
 const TREAT_EMOJIS = ['🍓', '🍪', '🦴', '🐟', '🧁', '🥕'];
 const HAPPY_EMOTES = ['💕', '✨', '🎵', '🐾', '💛'];
+const BUMP_EMOTE_PAIRS: [string, string][] = [
+  ['💫', '💥'],
+  ['💕', '💕'],
+  ['💬', '🎵'],
+  ['✨', '🌟'],
+  ['🐾', '💛'],
+];
+
+function estimatePetPos(t: PetMotionTrack, now: number): { x: number; y: number } {
+  if (t.durationMs <= 0) return { x: t.targetX, y: t.targetY };
+  const p = clamp((now - t.startMs) / t.durationMs, 0, 1);
+  return {
+    x: t.startX + (t.targetX - t.startX) * p,
+    y: t.startY + (t.targetY - t.startY) * p,
+  };
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -78,7 +106,7 @@ function randomInRange(lo: number, hi: number): number {
  * Uses native-driver Animated.timing for smooth 60fps wandering on Android without JS-bridge spam.
  */
 const RoamingPet: React.FC<RoamingPetProps> = React.memo(
-  ({ pet, bounds, initialX, initialY, treat, chasingTreat, isActive, selected, onTap }) => {
+  ({ pet, bounds, initialX, initialY, treat, chasingTreat, isActive, selected, trackerRef, onTap }) => {
     const posX = useRef(new Animated.Value(initialX)).current;
     const posY = useRef(new Animated.Value(initialY)).current;
     const hopY = useRef(new Animated.Value(0)).current;
@@ -98,6 +126,24 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     boundsRef.current = bounds;
     const isActiveRef = useRef(isActive);
     isActiveRef.current = isActive;
+    const onBumpRef = useRef<(pushX: number, pushY: number, symbol: string) => void>(() => {});
+
+    const updateTrack = useCallback(
+      (startX: number, startY: number, targetX: number, targetY: number, durationMs: number, busy = false) => {
+        if (!mountedRef.current) return;
+        trackerRef.current.set(pet.key, {
+          startX,
+          startY,
+          targetX,
+          targetY,
+          startMs: Date.now(),
+          durationMs,
+          busy,
+          onBump: (px, py, sym) => onBumpRef.current(px, py, sym),
+        });
+      },
+      [pet.key, trackerRef],
+    );
 
     const clearMotion = useCallback(() => {
       if (timerRef.current) {
@@ -150,6 +196,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           if (roll < 0.18) {
             setMood('napping');
             setEmote('💤');
+            updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, true);
             timerRef.current = setTimeout(() => {
               if (!mountedRef.current) return;
               setEmote(null);
@@ -160,12 +207,13 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           // 14% chance to pause & emote happily
           if (roll < 0.32) {
             setMood('resting');
+            updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
             showBriefEmote(HAPPY_EMOTES[Math.floor(Math.random() * HAPPY_EMOTES.length)], 1600);
             scheduleNextAction(Math.round(randomInRange(1500, 2600)));
             return;
           }
 
-          // Otherwise wander to a fresh meadow coordinate
+          // Otherwise wander to a fresh meadow coordinate (22% chance to stroll over toward a fellow pet!)
           const { w: bw, h: bh } = boundsRef.current;
           const minX = 6;
           const maxX = Math.max(minX, bw - PET_SIZE - 6);
@@ -173,8 +221,22 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           const maxY = Math.max(minY, bh - PET_SIZE - 14);
 
           const cur = curPosRef.current;
-          const tx = clamp(cur.x + randomInRange(-125, 125), minX, maxX);
-          const ty = clamp(cur.y + randomInRange(-90, 90), minY, maxY);
+          let tx = clamp(cur.x + randomInRange(-125, 125), minX, maxX);
+          let ty = clamp(cur.y + randomInRange(-90, 90), minY, maxY);
+
+          if (roll >= 0.32 && roll < 0.54 && trackerRef.current.size > 1) {
+            const others: PetMotionTrack[] = [];
+            trackerRef.current.forEach((tr, k) => {
+              if (k !== pet.key && !tr.busy) others.push(tr);
+            });
+            if (others.length > 0) {
+              const buddy = others[Math.floor(Math.random() * others.length)];
+              const bPos = estimatePetPos(buddy, Date.now());
+              tx = clamp(bPos.x + randomInRange(-18, 18), minX, maxX);
+              ty = clamp(bPos.y + randomInRange(-14, 14), minY, maxY);
+            }
+          }
+
           const dx = tx - cur.x;
           const dy = ty - cur.y;
           const dist = Math.hypot(dx, dy);
@@ -190,6 +252,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
 
           const speedPxPerSec = randomInRange(34, 56);
           const duration = clamp(Math.round((dist / speedPxPerSec) * 1000), 650, 4200);
+          updateTrack(cur.x, cur.y, tx, ty, duration, false);
 
           const anim = Animated.parallel([
             Animated.timing(posX, {
@@ -207,9 +270,10 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           ]);
           animRef.current = anim;
           anim.start(({ finished }) => {
-            if (finished) {
+            if (finished && mountedRef.current) {
               curPosRef.current = { x: tx, y: ty };
-              if (mountedRef.current && isActiveRef.current) {
+              updateTrack(tx, ty, tx, ty, 0, false);
+              if (isActiveRef.current) {
                 setMood('resting');
                 scheduleNextAction();
               }
@@ -217,8 +281,60 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           });
         }, wait);
       },
-      [clearMotion, posX, posY, showBriefEmote],
+      [clearMotion, pet.key, posX, posY, showBriefEmote, trackerRef, updateTrack],
     );
+
+    // Handle playful pet-to-pet bump: recoil hop away + matching social emote
+    onBumpRef.current = (pushX: number, pushY: number, symbol: string) => {
+      if (!mountedRef.current || !isActiveRef.current) return;
+      clearMotion();
+      posX.stopAnimation(vx => {
+        curPosRef.current.x = vx;
+        posY.stopAnimation(vy => {
+          curPosRef.current.y = vy;
+          if (!mountedRef.current || !isActiveRef.current) return;
+          const { w: bw, h: bh } = boundsRef.current;
+          const minX = 6;
+          const maxX = Math.max(minX, bw - PET_SIZE - 6);
+          const minY = Math.round(bh * 0.22);
+          const maxY = Math.max(minY, bh - PET_SIZE - 14);
+          const tx = clamp(vx + pushX * 24, minX, maxX);
+          const ty = clamp(vy + pushY * 20, minY, maxY);
+
+          // Face toward the friend we just bumped into
+          setFacing(pushX < 0 ? 1 : -1);
+          setMood('excited');
+          setZRow(Math.round(ty));
+          triggerHop();
+          showBriefEmote(symbol, 1800);
+          updateTrack(vx, vy, tx, ty, 280, false);
+
+          const anim = Animated.parallel([
+            Animated.timing(posX, {
+              toValue: tx,
+              duration: 280,
+              easing: Easing.out(Easing.back(1.3)),
+              useNativeDriver: true,
+            }),
+            Animated.timing(posY, {
+              toValue: ty,
+              duration: 280,
+              easing: Easing.out(Easing.back(1.3)),
+              useNativeDriver: true,
+            }),
+          ]);
+          animRef.current = anim;
+          anim.start(({ finished }) => {
+            if (finished && mountedRef.current) {
+              curPosRef.current = { x: tx, y: ty };
+              updateTrack(tx, ty, tx, ty, 0, false);
+              setMood('resting');
+              scheduleNextAction(Math.round(randomInRange(900, 1700)));
+            }
+          });
+        });
+      });
+    };
 
     // Start / pause wandering loop based on active state & valid layout bounds
     useEffect(() => {
@@ -235,6 +351,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
         posX.setValue(cx);
         posY.setValue(cy);
         setZRow(Math.round(cy));
+        updateTrack(cx, cy, cx, cy, 0, false);
         scheduleNextAction(Math.round(randomInRange(150, 1200)));
       } else {
         clearMotion();
@@ -247,10 +364,11 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
       }
       return () => {
         mountedRef.current = false;
+        trackerRef.current.delete(pet.key);
         clearMotion();
         if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
       };
-    }, [bounds.w, bounds.h, isActive, clearMotion, posX, posY, scheduleNextAction]);
+    }, [bounds.w, bounds.h, isActive, clearMotion, pet.key, posX, posY, scheduleNextAction, trackerRef, updateTrack]);
 
     // Excitedly run toward a tossed treat if selected as one of the chasers
     useEffect(() => {
@@ -287,6 +405,8 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           setZRow(Math.round(ty));
 
           const duration = clamp(Math.round((dist / 115) * 1000), 320, 1900);
+          // Mark busy=true while chasing treat so pet-to-pet bumps don't abort the treat chase
+          updateTrack(vx, vy, tx, ty, duration, true);
           const anim = Animated.parallel([
             Animated.timing(posX, {
               toValue: tx,
@@ -305,6 +425,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           anim.start(({ finished }) => {
             if (finished && !cancelled && mountedRef.current) {
               curPosRef.current = { x: tx, y: ty };
+              updateTrack(tx, ty, tx, ty, 0, false);
               setMood('resting');
               triggerHop();
               showBriefEmote('😋', 2000);
@@ -323,12 +444,13 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           curPosRef.current.y = v;
         });
         if (mountedRef.current && isActiveRef.current) {
+          updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
           setMood('resting');
           setEmote(null);
           scheduleNextAction(400);
         }
       };
-    }, [treat?.id, chasingTreat, isActive, clearMotion, posX, posY, scheduleNextAction, showBriefEmote, triggerHop]);
+    }, [treat?.id, chasingTreat, isActive, clearMotion, posX, posY, scheduleNextAction, showBriefEmote, triggerHop, updateTrack]);
 
     const handlePress = (e: GestureResponderEvent) => {
       e.stopPropagation?.();
@@ -401,6 +523,8 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
   );
   const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treatIdRef = useRef(1);
+  const petTrackerRef = useRef<Map<string, PetMotionTrack>>(new Map());
+  const pairCooldownRef = useRef<Map<string, number>>(new Map());
 
   const clearTreat = useCallback(() => {
     if (treatTimerRef.current) {
@@ -409,6 +533,54 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
     }
     setTreat(null);
   }, []);
+
+  // Lightweight 450ms pet-to-pet bump detector (pure JS interpolation — zero per-frame RN bridge traffic)
+  useEffect(() => {
+    if (!isAppActive) return;
+    const interval = setInterval(() => {
+      const entries = Array.from(petTrackerRef.current.entries());
+      if (entries.length < 2) return;
+      const now = Date.now();
+      const positions = entries.map(([key, tr]) => ({
+        key,
+        tr,
+        pos: estimatePetPos(tr, now),
+      }));
+      const bumpedThisTick = new Set<string>();
+      for (let i = 0; i < positions.length; i++) {
+        const a = positions[i];
+        if (a.tr.busy || bumpedThisTick.has(a.key)) continue;
+        for (let j = i + 1; j < positions.length; j++) {
+          const b = positions[j];
+          if (b.tr.busy || bumpedThisTick.has(b.key)) continue;
+          const dx = b.pos.x - a.pos.x;
+          const dy = b.pos.y - a.pos.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 40) {
+            const pairId = a.key < b.key ? `${a.key}|${b.key}` : `${b.key}|${a.key}`;
+            const lastMs = pairCooldownRef.current.get(pairId) ?? 0;
+            if (now - lastMs < 5500) continue;
+            pairCooldownRef.current.set(pairId, now);
+            bumpedThisTick.add(a.key);
+            bumpedThisTick.add(b.key);
+            const ux = dist > 0.5 ? dx / dist : Math.cos(Math.random() * Math.PI * 2);
+            const uy = dist > 0.5 ? dy / dist : Math.sin(Math.random() * Math.PI * 2);
+            const [emA, emB] = BUMP_EMOTE_PAIRS[Math.floor(Math.random() * BUMP_EMOTE_PAIRS.length)];
+            a.tr.onBump(-ux, -uy, emA);
+            b.tr.onBump(ux, uy, emB);
+            break;
+          }
+        }
+      }
+      // Prune stale pair cooldowns to keep map tiny
+      if (pairCooldownRef.current.size > 60) {
+        pairCooldownRef.current.forEach((ts, k) => {
+          if (now - ts > 10_000) pairCooldownRef.current.delete(k);
+        });
+      }
+    }, 450);
+    return () => clearInterval(interval);
+  }, [isAppActive]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -747,6 +919,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
                 chasingTreat={treatChaserKeys.has(pet.key)}
                 isActive={isAppActive}
                 selected={selectedPet?.key === pet.key}
+                trackerRef={petTrackerRef}
                 onTap={handleSelectPet}
               />
             );

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { useDialog } from '../dialogs/DialogHost';
+import { HOW_TO_PLAY_DIALOG_ID, HowToPlayDialog } from '../dialogs/HowToPlayDialog';
 import {
   PERMISSION_SETUP_DIALOG_ID,
   PermissionSetupDialog,
@@ -44,7 +45,6 @@ export function SettingsTab({
   const isZh = lang === 'zh';
   const notify = useNotify();
   const dialog = useDialog();
-  const [showGuide, setShowGuide] = useState(false);
   const [editName, setEditName] = useState(state.profile.displayName);
   const [editRoom, setEditRoom] = useState(state.profile.roomId);
   const msgsKey = state.profile.customMessages.join('\u0000');
@@ -151,22 +151,34 @@ export function SettingsTab({
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      {/* Collapsible About Guide */}
-      <TouchableOpacity style={[styles.card, { marginBottom: 10 }]} onPress={() => setShowGuide(v => !v)}>
+      {/* Multi-page Illustrated Tutorial Dialog Launcher */}
+      <TouchableOpacity
+        style={[styles.card, { marginBottom: 10 }]}
+        onPress={() =>
+          dialog.openDialog({
+            id: HOW_TO_PLAY_DIALOG_ID,
+            render: (close, liveState) => (
+              <HowToPlayDialog lang={liveState?.language ?? lang} onClose={close} />
+            ),
+          })
+        }
+      >
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionTitle}>📖 {t3(lang, 'How PawParty Works', '玩法說明與關於', '포파티 이용 안내')}</Text>
-          <Text style={styles.mutedText}>{showGuide ? '▲' : '▼'}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>
+              📖 {t3(lang, 'How PawParty Works', '玩法說明與圖解教學', '포파티 이용 가이드')}
+            </Text>
+            <Text style={[styles.mutedText, { marginTop: 2 }]}>
+              {t3(
+                lang,
+                '5-page illustrated guide (race, pets, park, postcards & sync)',
+                '5 頁圖文教學（步數賽、寵物加成、公園、明信片與同步）',
+                '5페이지 일러스트 가이드 (레이스, 펫, 파크, 엽서, 동기화)',
+              )}
+            </Text>
+          </View>
+          <Text style={[styles.mutedText, { fontSize: 16, marginLeft: 8 }]}>›</Text>
         </View>
-        {showGuide && (
-          <Text style={styles.postBody}>
-            {t3(
-              lang,
-              '• Weekly Race: Resets Sun 00:00 TW; #1 (2+ walkers) earns +1 Gacha pull.\n• Walk Squad (up to 3 Pets): Boosts stack up to +45% (5♥ Legend +10%, +5% if Featured) and walking speeds up snack foraging (+1h/2,000 steps).\n• Moments & Postcards: Create/send pan & zoom postcards to multiple friends, pin up to 5 on Party, and raise pets to 5♥ for souvenir cards.',
-              '• 每週競賽：每週日 00:00 台灣時間結算，第一名（2 人以上）獲得 +1 抽。\n• 散步小隊（最多 3 隻寵物）：加成疊加最高 +45%（5♥ 傳說 +10%，當期 +5%），走路還能加速尋寶（每 2,000 步 +1 小時）。\n• 朋友圈與明信片：支援同時寄給多位好友、發動態現做明信片、派對最多展示 5 張！',
-              '• 주간 레이스: 매주 일요일 00:00(대만시간) 정산, 1위(2명 이상) 뽑기 +1.\n• 산책 팀(최대 3마리): 부스트 합산 최대 +45% (5♥ 전설 +10%, 배너 +5%), 걸을수록 간식 탐색 가속 (2,000걸음당 +1시간).\n• 모먼트 & 엽서: 여러 친구에게 동시 전송, 모먼트 작성 중 엽서 제작, 파티에 최대 5장 전시!',
-            )}
-          </Text>
-        )}
       </TouchableOpacity>
 
       {/* Avatar & Health Connect Card */}

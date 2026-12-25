@@ -30,7 +30,7 @@ const buildResult = await esbuild.build({
   format: 'iife',
   jsx: 'automatic',
   alias: { 'react-native': 'react-native-web' },
-  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"' },
+  define: { __DEV__: 'false', 'process.env.NODE_ENV': '"production"', global: 'globalThis' },
 });
 const bundleJs = buildResult.outputFiles[0].text;
 
@@ -100,9 +100,15 @@ const browser = await chromium.launch({ executablePath: execPath, headless: true
 const page = await browser.newPage({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2 });
 
 const errors = [];
-page.on('pageerror', err => errors.push(`PAGEERROR: ${err.message}`));
+page.on('pageerror', err => {
+  console.error('PAGEERROR:', err.message);
+  errors.push(`PAGEERROR: ${err.message}`);
+});
 page.on('console', msg => {
-  if (msg.type() === 'error') errors.push(`CONSOLE_ERROR: ${msg.text()}`);
+  if (msg.type() === 'error') {
+    console.error('CONSOLE_ERROR:', msg.text());
+    errors.push(`CONSOLE_ERROR: ${msg.text()}`);
+  }
 });
 
 try {
@@ -125,6 +131,12 @@ try {
   console.log('Captured 02b_pet_care_modal.png');
   await page.getByText('✕').last().click();
   await page.waitForTimeout(200);
+
+  // Switch to Pet Park sub-tab
+  await page.getByText(/公園/).first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(OUT_DIR, '02c_pet_park.png') });
+  console.log('Captured 02c_pet_park.png');
 
   // Tab 2: Chat (Group Chat + Postcards)
   await page.getByText(/群聊|動態/).last().click();
@@ -153,7 +165,7 @@ try {
     console.error('RUNTIME ERRORS DETECTED:\n' + errors.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log('ALL 7 SCREENSHOTS CAPTURED WITH 0 ERRORS!');
+    console.log('ALL 8 SCREENSHOTS CAPTURED WITH 0 ERRORS!');
   }
 } finally {
   await browser.close();

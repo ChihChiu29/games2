@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.34` `#98` / Content `v1.46`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.34` `#98` / Content `v1.47`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -172,6 +172,7 @@ stepparty/src/rn/src/
 └── tabs/
     ├── PartyTab.tsx
     ├── PetsTab.tsx
+    ├── PetParkPane.tsx           # Interactive 60fps Pet Park meadow (roaming pets, naps, emotes, treat toss)
     ├── SocialTab.tsx             # Thin subtab switcher (~77 lines)
     ├── social/
     │   ├── GroupChatPane.tsx     # Group Chat feed, @mentions, replies, reactions (uses ChatService)

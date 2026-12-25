@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.46",
+  "bundleVersion": "1.47",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "b701d5a8e9a9d26b79b46eef7e8e70419a109012c9b37fbffec1b5c6c73b583d",
-  "changelogEn": "v1.46: Instant offline detection (2.5s probe) for picture messages + 15s automatic retry while messages are pending!",
-  "changelogZh": "v1.46：離線圖片訊息改為 2.5 秒即時偵測不卡住，並於待傳期間每 15 秒自動重試發送！"
+  "sha256": "29cb07c4380f0f219fccfd0c552ddd6839ab6c43ac6fa56217e40b8bd6d4354b",
+  "changelogEn": "v1.47: New Pet Park! Watch all your pets (or your whole Party) roam, nap, and chase tossed treats in the Pets -> Park tab!",
+  "changelogZh": "v1.47：全新「寵物公園」上線！在「寵物 → 公園」看你的所有寵物（或整個派對夥伴）自由散步、打盹，點擊草地還能丟點心吸引牠們跑過來！"
 }

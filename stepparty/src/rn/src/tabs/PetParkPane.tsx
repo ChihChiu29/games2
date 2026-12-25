@@ -1,0 +1,1054 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  AppState,
+  Easing,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { PetSprite } from '../components/PetSprite';
+import { petDisplayName, t3 } from '../i18n';
+import { PlatformBridge } from '../platformBridge';
+import { COLORS } from '../theme';
+import type { GachaSkin, PawPartyState } from '../types';
+
+export interface ParkPetItem {
+  key: string;
+  id: string;
+  label: string;
+  ownerName?: string;
+  avatarType: string;
+  avatarBase64?: string | null;
+  frame1Url?: string | null;
+  frame2Url?: string | null;
+  rarity?: 'common' | 'rare' | 'epic' | 'legend';
+  hearts?: number;
+  skin?: GachaSkin;
+}
+
+interface PetParkPaneProps {
+  state: PawPartyState;
+  allUnlockedSkins: GachaSkin[];
+  onOpenPetCare: (skin: GachaSkin) => void;
+}
+
+type PetMood = 'walking' | 'resting' | 'napping' | 'excited';
+
+interface TreatSpot {
+  id: number;
+  x: number;
+  y: number;
+  emoji: string;
+}
+
+interface RoamingPetProps {
+  pet: ParkPetItem;
+  bounds: { w: number; h: number };
+  initialX: number;
+  initialY: number;
+  treat: TreatSpot | null;
+  chasingTreat: boolean;
+  isActive: boolean;
+  selected: boolean;
+  onTap: (pet: ParkPetItem) => void;
+}
+
+const MAX_VISIBLE_PETS = 18;
+const PET_SIZE = 48;
+const TREAT_EMOJIS = ['🍓', '🍪', '🦴', '🐟', '🧁', '🥕'];
+const HAPPY_EMOTES = ['💕', '✨', '🎵', '🐾', '💛'];
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function randomInRange(lo: number, hi: number): number {
+  if (hi <= lo) return lo;
+  return lo + Math.random() * (hi - lo);
+}
+
+/**
+ * Single roaming pet inside the Pet Park.
+ * Uses native-driver Animated.timing for smooth 60fps wandering on Android without JS-bridge spam.
+ */
+const RoamingPet: React.FC<RoamingPetProps> = React.memo(
+  ({ pet, bounds, initialX, initialY, treat, chasingTreat, isActive, selected, onTap }) => {
+    const posX = useRef(new Animated.Value(initialX)).current;
+    const posY = useRef(new Animated.Value(initialY)).current;
+    const hopY = useRef(new Animated.Value(0)).current;
+    const combinedY = useRef(Animated.add(posY, hopY)).current;
+    const curPosRef = useRef({ x: initialX, y: initialY });
+    const animRef = useRef<Animated.CompositeAnimation | null>(null);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const mountedRef = useRef(true);
+
+    const [facing, setFacing] = useState<1 | -1>(() => (Math.random() < 0.5 ? 1 : -1));
+    const [mood, setMood] = useState<PetMood>('walking');
+    const [emote, setEmote] = useState<string | null>(null);
+    const [zRow, setZRow] = useState<number>(Math.round(initialY));
+
+    const boundsRef = useRef(bounds);
+    boundsRef.current = bounds;
+    const isActiveRef = useRef(isActive);
+    isActiveRef.current = isActive;
+
+    const clearMotion = useCallback(() => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (animRef.current) {
+        animRef.current.stop();
+        animRef.current = null;
+      }
+    }, []);
+
+    const showBriefEmote = useCallback((symbol: string, ms = 1800) => {
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+      setEmote(symbol);
+      emoteTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setEmote(null);
+      }, ms);
+    }, []);
+
+    const triggerHop = useCallback(() => {
+      Animated.sequence([
+        Animated.timing(hopY, {
+          toValue: -14,
+          duration: 150,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(hopY, {
+          toValue: 0,
+          duration: 190,
+          easing: Easing.bounce,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [hopY]);
+
+    const scheduleNextAction = useCallback(
+      (delayMs?: number) => {
+        clearMotion();
+        if (!mountedRef.current || !isActiveRef.current) return;
+        const { w, h } = boundsRef.current;
+        if (w < PET_SIZE + 16 || h < PET_SIZE + 40) return;
+
+        const wait = delayMs ?? Math.round(randomInRange(600, 2400));
+        timerRef.current = setTimeout(() => {
+          if (!mountedRef.current || !isActiveRef.current) return;
+          const roll = Math.random();
+          // 18% chance to take a short cozy nap
+          if (roll < 0.18) {
+            setMood('napping');
+            setEmote('💤');
+            timerRef.current = setTimeout(() => {
+              if (!mountedRef.current) return;
+              setEmote(null);
+              scheduleNextAction(300);
+            }, Math.round(randomInRange(2600, 4800)));
+            return;
+          }
+          // 14% chance to pause & emote happily
+          if (roll < 0.32) {
+            setMood('resting');
+            showBriefEmote(HAPPY_EMOTES[Math.floor(Math.random() * HAPPY_EMOTES.length)], 1600);
+            scheduleNextAction(Math.round(randomInRange(1500, 2600)));
+            return;
+          }
+
+          // Otherwise wander to a fresh meadow coordinate
+          const { w: bw, h: bh } = boundsRef.current;
+          const minX = 6;
+          const maxX = Math.max(minX, bw - PET_SIZE - 6);
+          const minY = Math.round(bh * 0.22); // Keep pets on the grass below the sky
+          const maxY = Math.max(minY, bh - PET_SIZE - 14);
+
+          const cur = curPosRef.current;
+          const tx = clamp(cur.x + randomInRange(-125, 125), minX, maxX);
+          const ty = clamp(cur.y + randomInRange(-90, 90), minY, maxY);
+          const dx = tx - cur.x;
+          const dy = ty - cur.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 10) {
+            scheduleNextAction(600);
+            return;
+          }
+
+          setFacing(dx >= 0 ? 1 : -1);
+          setMood('walking');
+          setEmote(null);
+          setZRow(Math.round(ty));
+
+          const speedPxPerSec = randomInRange(34, 56);
+          const duration = clamp(Math.round((dist / speedPxPerSec) * 1000), 650, 4200);
+
+          const anim = Animated.parallel([
+            Animated.timing(posX, {
+              toValue: tx,
+              duration,
+              easing: Easing.inOut(Easing.quad),
+              useNativeDriver: true,
+            }),
+            Animated.timing(posY, {
+              toValue: ty,
+              duration,
+              easing: Easing.inOut(Easing.quad),
+              useNativeDriver: true,
+            }),
+          ]);
+          animRef.current = anim;
+          anim.start(({ finished }) => {
+            if (finished) {
+              curPosRef.current = { x: tx, y: ty };
+              if (mountedRef.current && isActiveRef.current) {
+                setMood('resting');
+                scheduleNextAction();
+              }
+            }
+          });
+        }, wait);
+      },
+      [clearMotion, posX, posY, showBriefEmote],
+    );
+
+    // Start / pause wandering loop based on active state & valid layout bounds
+    useEffect(() => {
+      mountedRef.current = true;
+      if (isActive && bounds.w > PET_SIZE + 16 && bounds.h > PET_SIZE + 40) {
+        // Clamp initial position inside actual bounds
+        const cx = clamp(curPosRef.current.x, 6, Math.max(6, bounds.w - PET_SIZE - 6));
+        const cy = clamp(
+          curPosRef.current.y,
+          Math.round(bounds.h * 0.22),
+          Math.max(Math.round(bounds.h * 0.22), bounds.h - PET_SIZE - 14),
+        );
+        curPosRef.current = { x: cx, y: cy };
+        posX.setValue(cx);
+        posY.setValue(cy);
+        setZRow(Math.round(cy));
+        scheduleNextAction(Math.round(randomInRange(150, 1200)));
+      } else {
+        clearMotion();
+        posX.stopAnimation(v => {
+          curPosRef.current.x = v;
+        });
+        posY.stopAnimation(v => {
+          curPosRef.current.y = v;
+        });
+      }
+      return () => {
+        mountedRef.current = false;
+        clearMotion();
+        if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+      };
+    }, [bounds.w, bounds.h, isActive, clearMotion, posX, posY, scheduleNextAction]);
+
+    // Excitedly run toward a tossed treat if selected as one of the chasers
+    useEffect(() => {
+      if (!treat || !chasingTreat || !isActive) return;
+      const { w, h } = boundsRef.current;
+      if (w < PET_SIZE + 16 || h < PET_SIZE + 40) return;
+
+      let cancelled = false;
+      clearMotion();
+      posX.stopAnimation(vx => {
+        curPosRef.current.x = vx;
+        posY.stopAnimation(vy => {
+          curPosRef.current.y = vy;
+          if (cancelled || !mountedRef.current || !isActiveRef.current) return;
+          const { w: bw, h: bh } = boundsRef.current;
+          const minX = 6;
+          const maxX = Math.max(minX, bw - PET_SIZE - 6);
+          const minY = Math.round(bh * 0.22);
+          const maxY = Math.max(minY, bh - PET_SIZE - 14);
+
+          // Spread pets slightly around the treat so they don't stack on one pixel
+          const angle = Math.random() * Math.PI * 2;
+          const radius = randomInRange(14, 34);
+          const tx = clamp(treat.x - PET_SIZE / 2 + Math.cos(angle) * radius, minX, maxX);
+          const ty = clamp(treat.y - PET_SIZE / 2 + Math.sin(angle) * radius, minY, maxY);
+
+          const dx = tx - vx;
+          const dy = ty - vy;
+          const dist = Math.hypot(dx, dy);
+
+          setFacing(dx >= 0 ? 1 : -1);
+          setMood('excited');
+          setEmote('❗');
+          setZRow(Math.round(ty));
+
+          const duration = clamp(Math.round((dist / 115) * 1000), 320, 1900);
+          const anim = Animated.parallel([
+            Animated.timing(posX, {
+              toValue: tx,
+              duration,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.timing(posY, {
+              toValue: ty,
+              duration,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+          ]);
+          animRef.current = anim;
+          anim.start(({ finished }) => {
+            if (finished && !cancelled && mountedRef.current) {
+              curPosRef.current = { x: tx, y: ty };
+              setMood('resting');
+              triggerHop();
+              showBriefEmote('😋', 2000);
+              scheduleNextAction(Math.round(randomInRange(1800, 3000)));
+            }
+          });
+        });
+      });
+      return () => {
+        cancelled = true;
+        clearMotion();
+        posX.stopAnimation(v => {
+          curPosRef.current.x = v;
+        });
+        posY.stopAnimation(v => {
+          curPosRef.current.y = v;
+        });
+        if (mountedRef.current && isActiveRef.current) {
+          setMood('resting');
+          setEmote(null);
+          scheduleNextAction(400);
+        }
+      };
+    }, [treat?.id, chasingTreat, isActive, clearMotion, posX, posY, scheduleNextAction, showBriefEmote, triggerHop]);
+
+    const handlePress = (e: GestureResponderEvent) => {
+      e.stopPropagation?.();
+      if (PlatformBridge.isAvailable()) {
+        PlatformBridge.haptics.trigger('light').catch(() => {});
+      }
+      triggerHop();
+      showBriefEmote('💕', 1800);
+      onTap(pet);
+    };
+
+    const isMoving = mood === 'walking' || mood === 'excited';
+
+    return (
+      <Animated.View
+        style={[
+          parkStyles.petNode,
+          {
+            zIndex: selected ? 999 : 10 + zRow,
+            transform: [{ translateX: posX }, { translateY: combinedY }],
+          },
+        ]}
+      >
+        <Pressable onPress={handlePress} hitSlop={6} style={parkStyles.petPressable}>
+          {!!emote && (
+            <View style={parkStyles.emoteBubble}>
+              <Text style={parkStyles.emoteText}>{emote}</Text>
+            </View>
+          )}
+          <View style={parkStyles.shadowOval} />
+          <View
+            style={[
+              selected && parkStyles.selectedRing,
+              { transform: [{ scaleX: facing }] },
+            ]}
+          >
+            <PetSprite
+              avatarType={pet.avatarType}
+              avatarId={pet.id}
+              avatarBase64={pet.avatarBase64}
+              frame1Url={pet.frame1Url}
+              frame2Url={pet.frame2Url}
+              size={PET_SIZE}
+              animate={isMoving}
+              rarity={pet.rarity}
+            />
+          </View>
+          {!!pet.ownerName && (
+            <View style={parkStyles.ownerPill}>
+              <Text style={parkStyles.ownerPillText} numberOfLines={1}>
+                {pet.ownerName}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      </Animated.View>
+    );
+  },
+);
+
+export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkPaneProps) {
+  const lang = state.language;
+  const [mode, setMode] = useState<'mine' | 'party'>('mine');
+  const [shuffleSeed, setShuffleSeed] = useState(0);
+  const [bounds, setBounds] = useState({ w: 0, h: 0 });
+  const [treat, setTreat] = useState<TreatSpot | null>(null);
+  const [selectedPetKey, setSelectedPetKey] = useState<string | null>(null);
+  const [isAppActive, setIsAppActive] = useState(
+    Platform.OS === 'web' || AppState.currentState === 'active',
+  );
+  const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const treatIdRef = useRef(1);
+
+  const clearTreat = useCallback(() => {
+    if (treatTimerRef.current) {
+      clearTimeout(treatTimerRef.current);
+      treatTimerRef.current = null;
+    }
+    setTreat(null);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', next => {
+      setIsAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (treatTimerRef.current) clearTimeout(treatTimerRef.current);
+    };
+  }, []);
+
+  // Build full list of player's own pets (exclusive + unlocked gacha + starters, deduped)
+  const myPets = useMemo<ParkPetItem[]>(() => {
+    const out: ParkPetItem[] = [];
+    const seen = new Set<string>();
+    for (const sk of allUnlockedSkins) {
+      if (seen.has(sk.id)) continue;
+      seen.add(sk.id);
+      out.push({
+        key: `my_${sk.id}`,
+        id: sk.id,
+        label: petDisplayName(lang, sk),
+        avatarType: 'preset',
+        frame1Url: sk.frame1Url,
+        frame2Url: sk.frame2Url,
+        rarity: sk.rarity,
+        hearts: state.gachaState.petHearts[sk.id]?.hearts ?? 0,
+        skin: sk,
+      });
+    }
+    for (const pr of state.starterPresets) {
+      if (seen.has(pr.id)) continue;
+      seen.add(pr.id);
+      const prLabel =
+        lang === 'ko'
+          ? pr.labelKo || petDisplayName('ko', { id: pr.id, nameEn: pr.labelEn || pr.label, nameZh: pr.label })
+          : lang === 'en'
+            ? pr.labelEn || pr.label
+            : pr.label;
+      const syntheticSkin: GachaSkin = {
+        id: pr.id,
+        nameEn: pr.labelEn || pr.label,
+        nameZh: pr.label,
+        nameKo: pr.labelKo,
+        rarity: 'common',
+        stars: '',
+        frame1Url: null,
+        frame2Url: null,
+        souvenirPostcardUrl: null,
+        seasonId: 'starter',
+        hasBundledDrawable: true,
+      };
+      out.push({
+        key: `my_${pr.id}`,
+        id: pr.id,
+        label: prLabel,
+        avatarType: 'preset',
+        hearts: state.gachaState.petHearts[pr.id]?.hearts ?? 3.0,
+        skin: syntheticSkin,
+      });
+    }
+    return out;
+  }, [allUnlockedSkins, state.starterPresets, state.gachaState.petHearts, lang]);
+
+  // Build list of Party room players' equipped pets
+  const partyPets = useMemo<ParkPetItem[]>(() => {
+    const players = state.roomCurrent?.players ?? [];
+    const skinById = new Map<string, GachaSkin>();
+    for (const sk of allUnlockedSkins) skinById.set(sk.id, sk);
+    for (const sk of state.gachaSeason.skins) {
+      if (!skinById.has(sk.id)) skinById.set(sk.id, sk);
+    }
+    for (const pr of state.starterPresets) {
+      if (!skinById.has(pr.id)) {
+        skinById.set(pr.id, {
+          id: pr.id,
+          nameEn: pr.labelEn || pr.label,
+          nameZh: pr.label,
+          nameKo: pr.labelKo,
+          rarity: 'common',
+          stars: '',
+          frame1Url: null,
+          frame2Url: null,
+          souvenirPostcardUrl: null,
+          seasonId: 'starter',
+          hasBundledDrawable: true,
+        });
+      }
+    }
+    const out: ParkPetItem[] = [];
+    for (const p of players) {
+      if (p.avatarType === 'custom' && p.avatarBase64) {
+        out.push({
+          key: `party_${p.userId}_custom`,
+          id: p.avatarId || 'custom',
+          label: p.displayName,
+          ownerName: p.displayName,
+          avatarType: 'custom',
+          avatarBase64: p.avatarBase64,
+        });
+        continue;
+      }
+      const leadId = p.avatarId || 'shiba';
+      const leadSkin = skinById.get(leadId);
+      const isSelf = p.userId === state.profile.userId;
+      out.push({
+        key: `party_${p.userId}_${leadId}_0`,
+        id: leadId,
+        label: leadSkin ? petDisplayName(lang, leadSkin) : leadId,
+        ownerName: p.displayName,
+        avatarType: 'preset',
+        frame1Url: p.avatarFrame1Url ?? leadSkin?.frame1Url,
+        frame2Url: p.avatarFrame2Url ?? leadSkin?.frame2Url,
+        rarity: leadSkin?.rarity,
+        hearts: isSelf
+          ? state.gachaState.petHearts[leadId]?.hearts ?? (leadSkin?.seasonId === 'starter' ? 3.0 : 0)
+          : undefined,
+        skin: isSelf ? leadSkin : undefined,
+      });
+      (p.companionPets ?? []).forEach((comp, idx) => {
+        if (!comp.id || comp.id === leadId) return;
+        const sk = skinById.get(comp.id);
+        out.push({
+          key: `party_${p.userId}_${comp.id}_${idx + 1}`,
+          id: comp.id,
+          label: sk ? petDisplayName(lang, sk) : comp.id,
+          ownerName: p.displayName,
+          avatarType: 'preset',
+          frame1Url: comp.frame1Url ?? sk?.frame1Url,
+          frame2Url: comp.frame2Url ?? sk?.frame2Url,
+          rarity: sk?.rarity,
+          hearts: isSelf
+            ? state.gachaState.petHearts[comp.id]?.hearts ?? (sk?.seasonId === 'starter' ? 3.0 : 0)
+            : undefined,
+          skin: isSelf ? sk : undefined,
+        });
+      });
+    }
+    return out;
+  }, [
+    state.roomCurrent?.players,
+    state.gachaSeason.skins,
+    state.starterPresets,
+    state.gachaState.petHearts,
+    state.profile.userId,
+    allUnlockedSkins,
+    lang,
+  ]);
+
+  const activePool = mode === 'mine' ? myPets : partyPets;
+  const selectedPet = useMemo(
+    () => (selectedPetKey ? activePool.find(p => p.key === selectedPetKey) ?? null : null),
+    [activePool, selectedPetKey],
+  );
+
+  // Deterministic/shuffled slice capped at MAX_VISIBLE_PETS for silky 60fps
+  const visiblePets = useMemo(() => {
+    if (activePool.length <= MAX_VISIBLE_PETS) return activePool;
+    const copy = [...activePool];
+    // Simple seeded Fisher-Yates using shuffleSeed
+    let s = (shuffleSeed + 1) * 2654435761;
+    for (let i = copy.length - 1; i > 0; i--) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const j = s % (i + 1);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, MAX_VISIBLE_PETS);
+  }, [activePool, shuffleSeed]);
+
+  // Pick up to 6 pets to chase any newly tossed treat
+  const treatChaserKeys = useMemo(() => {
+    if (!treat) return new Set<string>();
+    const chosen = new Set<string>();
+    const maxChasers = Math.min(6, visiblePets.length);
+    const offset = treat.id % Math.max(1, visiblePets.length);
+    for (let i = 0; i < maxChasers; i++) {
+      chosen.add(visiblePets[(offset + i * 2) % visiblePets.length].key);
+    }
+    return chosen;
+  }, [treat, visiblePets]);
+
+  // Stable initial coordinates per pet key
+  const initialCoords = useMemo(() => {
+    const map = new Map<string, { x: number; y: number }>();
+    const w = bounds.w || 320;
+    const h = bounds.h || 380;
+    const minY = Math.round(h * 0.24);
+    const maxY = Math.max(minY + 10, h - PET_SIZE - 16);
+    const maxX = Math.max(12, w - PET_SIZE - 12);
+    visiblePets.forEach((p, idx) => {
+      // Spread nicely across a loose grid + jitter so pets don't spawn clumped
+      const cols = Math.max(3, Math.ceil(Math.sqrt(visiblePets.length)));
+      const rows = Math.max(2, Math.ceil(visiblePets.length / cols));
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cellW = (maxX - 8) / cols;
+      const cellH = (maxY - minY) / rows;
+      const x = clamp(8 + col * cellW + randomInRange(0, cellW * 0.7), 6, maxX);
+      const y = clamp(minY + row * cellH + randomInRange(0, cellH * 0.7), minY, maxY);
+      map.set(p.key, { x, y });
+    });
+    return map;
+  }, [visiblePets, bounds.w > 0, bounds.h > 0]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (Math.abs(width - bounds.w) > 4 || Math.abs(height - bounds.h) > 4) {
+      setBounds({ w: width, h: height });
+    }
+  };
+
+  const handleTossTreat = (e: GestureResponderEvent) => {
+    if (bounds.w < 60 || bounds.h < 80) return;
+    const locX = e.nativeEvent.locationX;
+    const locY = e.nativeEvent.locationY;
+    if (typeof locX !== 'number' || typeof locY !== 'number') return;
+
+    const minY = Math.round(bounds.h * 0.24);
+    const x = clamp(locX, 20, bounds.w - 20);
+    const y = clamp(locY, minY, bounds.h - 24);
+    const emoji = TREAT_EMOJIS[treatIdRef.current % TREAT_EMOJIS.length];
+    treatIdRef.current += 1;
+
+    if (PlatformBridge.isAvailable()) {
+      PlatformBridge.haptics.trigger('light').catch(() => {});
+    }
+    setSelectedPetKey(null);
+    setTreat({ id: treatIdRef.current, x, y, emoji });
+    if (treatTimerRef.current) clearTimeout(treatTimerRef.current);
+    treatTimerRef.current = setTimeout(() => {
+      setTreat(null);
+    }, 4200);
+  };
+
+  const handleSelectPet = useCallback((pet: ParkPetItem) => {
+    setSelectedPetKey(pet.key);
+  }, []);
+
+  return (
+    <View style={parkStyles.container}>
+      {/* Top control bar: My Pets vs Party + Shuffle */}
+      <View style={parkStyles.topBar}>
+        <View style={parkStyles.modePills}>
+          <TouchableOpacity
+            style={[parkStyles.modePill, mode === 'mine' && parkStyles.modePillActive]}
+            onPress={() => {
+              setMode('mine');
+              setSelectedPetKey(null);
+              clearTreat();
+            }}
+          >
+            <Text style={[parkStyles.modePillText, mode === 'mine' && parkStyles.modePillTextActive]}>
+              🐾 {t3(lang, 'My Pets', '我的寵物', '내 펫')} ({myPets.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[parkStyles.modePill, mode === 'party' && parkStyles.modePillActive]}
+            onPress={() => {
+              setMode('party');
+              setSelectedPetKey(null);
+              clearTreat();
+            }}
+          >
+            <Text style={[parkStyles.modePillText, mode === 'party' && parkStyles.modePillTextActive]}>
+              🎉 {t3(lang, 'Party', '派對夥伴', '파티 펫')} ({partyPets.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {activePool.length > MAX_VISIBLE_PETS && (
+          <TouchableOpacity
+            style={parkStyles.shuffleBtn}
+            onPress={() => {
+              setShuffleSeed(s => s + 1);
+              setSelectedPetKey(null);
+              clearTreat();
+            }}
+          >
+            <Text style={parkStyles.shuffleText}>
+              🎲 {t3(lang, 'Shuffle', '換一批', '섞기')}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Interactive Meadow Playground */}
+      <Pressable style={parkStyles.meadowCard} onLayout={handleLayout} onPress={handleTossTreat}>
+        {/* Sky band with sun & clouds */}
+        <View style={parkStyles.skyBand} pointerEvents="none">
+          <Text style={parkStyles.cloudLeft}>☁️</Text>
+          <Text style={parkStyles.cloudMid}>☁️</Text>
+          <Text style={parkStyles.sunIcon}>☀️</Text>
+        </View>
+
+        {/* Rolling distant hill & fence accent */}
+        <View style={parkStyles.hillBand} pointerEvents="none" />
+
+        {/* Decorative meadow props */}
+        <View style={parkStyles.propsLayer} pointerEvents="none">
+          <Text style={[parkStyles.propEmoji, { top: '23%', left: '7%' }]}>🌷</Text>
+          <Text style={[parkStyles.propEmoji, { top: '25%', right: '9%' }]}>🌼</Text>
+          <Text style={[parkStyles.propEmoji, { top: '52%', left: '4%' }]}>🌿</Text>
+          <Text style={[parkStyles.propEmoji, { top: '64%', right: '6%' }]}>🍀</Text>
+          <Text style={[parkStyles.propEmoji, { bottom: '8%', left: '14%' }]}>🌸</Text>
+          <Text style={[parkStyles.propEmoji, { bottom: '10%', right: '16%' }]}>🌼</Text>
+        </View>
+
+        {/* Tossed treat marker */}
+        {treat && (
+          <View
+            pointerEvents="none"
+            style={[
+              parkStyles.treatMarker,
+              { left: treat.x - 16, top: treat.y - 16 },
+            ]}
+          >
+            <Text style={{ fontSize: 22 }}>{treat.emoji}</Text>
+          </View>
+        )}
+
+        {/* Roaming pets */}
+        {bounds.w > 0 &&
+          visiblePets.map(pet => {
+            const init = initialCoords.get(pet.key) ?? { x: 40, y: 120 };
+            return (
+              <RoamingPet
+                key={`${pet.key}_${shuffleSeed}`}
+                pet={pet}
+                bounds={bounds}
+                initialX={init.x}
+                initialY={init.y}
+                treat={treat}
+                chasingTreat={treatChaserKeys.has(pet.key)}
+                isActive={isAppActive}
+                selected={selectedPet?.key === pet.key}
+                onTap={handleSelectPet}
+              />
+            );
+          })}
+
+        {visiblePets.length === 0 && (
+          <View style={parkStyles.emptyWrap} pointerEvents="none">
+            <Text style={parkStyles.emptyText}>
+              {t3(
+                lang,
+                'Join a party room to see friends’ pets play here!',
+                '加入派對房間就能看到大家的寵物在這裡玩耍！',
+                '파티 방에 참여하면 친구들의 펫이 여기서 놀아요!',
+              )}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+
+      {/* Bottom info strip: selected pet card or gentle tip */}
+      {selectedPet ? (
+        <View style={parkStyles.infoStrip}>
+          <View style={{ flex: 1 }}>
+            <Text style={parkStyles.selectedName} numberOfLines={1}>
+              🐾 {selectedPet.label}
+              {selectedPet.ownerName ? ` · ${selectedPet.ownerName}` : ''}
+            </Text>
+            {typeof selectedPet.hearts === 'number' && (
+              <Text style={parkStyles.selectedMeta}>
+                ❤️ {selectedPet.hearts.toFixed(1)} {t3(lang, 'hearts', '親密度', '하트')}
+              </Text>
+            )}
+          </View>
+          {selectedPet.skin && (
+            <TouchableOpacity
+              style={parkStyles.careBtn}
+              onPress={() => onOpenPetCare(selectedPet.skin!)}
+            >
+              <Text style={parkStyles.careBtnText}>
+                {t3(lang, 'Care →', '互動 →', '돌보기 →')}
+              </Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={parkStyles.closeChip}
+            onPress={() => setSelectedPetKey(null)}
+          >
+            <Text style={parkStyles.closeChipText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={parkStyles.tipStrip}>
+          <Text style={parkStyles.tipText}>
+            ✨{' '}
+            {t3(
+              lang,
+              'Tap a pet to say hi, or tap the grass to toss a treat!',
+              '點擊寵物打招呼，或點擊草地丟出小點心吸引牠們跑過來！',
+              '펫을 탭해 인사하거나 잔디를 탭해 간식을 던져 보세요!',
+            )}
+            {activePool.length > MAX_VISIBLE_PETS
+              ? ` (${visiblePets.length}/${activePool.length})`
+              : ''}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const parkStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 12,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    gap: 8,
+  },
+  modePills: {
+    flexDirection: 'row',
+    gap: 6,
+    flex: 1,
+  },
+  modePill: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  modePillActive: {
+    backgroundColor: '#E1F7EE',
+    borderColor: '#43B581',
+  },
+  modePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+  },
+  modePillTextActive: {
+    color: '#157A5C',
+    fontWeight: '800',
+  },
+  shuffleBtn: {
+    backgroundColor: COLORS.peach,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  shuffleText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.coral,
+  },
+  meadowCard: {
+    flex: 1,
+    minHeight: 340,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#C9EFC0',
+    borderWidth: 1.5,
+    borderColor: '#A8DBA0',
+    position: 'relative',
+  },
+  skyBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '22%',
+    backgroundColor: '#DCF3FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+  },
+  cloudLeft: { fontSize: 22, opacity: 0.9, marginTop: -4 },
+  cloudMid: { fontSize: 17, opacity: 0.75, marginTop: 8 },
+  sunIcon: { fontSize: 26, marginTop: -2 },
+  hillBand: {
+    position: 'absolute',
+    top: '18%',
+    left: -30,
+    right: -30,
+    height: 36,
+    borderTopLeftRadius: 120,
+    borderTopRightRadius: 120,
+    backgroundColor: '#BBE6B0',
+  },
+  propsLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  propEmoji: {
+    position: 'absolute',
+    fontSize: 16,
+    opacity: 0.75,
+  },
+  treatMarker: {
+    position: 'absolute',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
+    borderWidth: 1,
+    borderColor: '#F6C89F',
+  },
+  petNode: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+  },
+  petPressable: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shadowOval: {
+    position: 'absolute',
+    bottom: 2,
+    width: 32,
+    height: 9,
+    borderRadius: 6,
+    backgroundColor: 'rgba(35, 85, 35, 0.16)',
+  },
+  selectedRing: {
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+    borderWidth: 2,
+    borderColor: COLORS.coral,
+  },
+  emoteBubble: {
+    position: 'absolute',
+    top: -16,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderColor: '#EFE3D8',
+    zIndex: 20,
+  },
+  emoteText: {
+    fontSize: 11,
+  },
+  ownerPill: {
+    marginTop: -2,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: 7,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    maxWidth: 64,
+  },
+  ownerPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: COLORS.espresso,
+  },
+  emptyWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  emptyText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#346944',
+    textAlign: 'center',
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  infoStrip: {
+    marginTop: 8,
+    backgroundColor: '#FFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  selectedName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.espresso,
+  },
+  selectedMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.coral,
+    marginTop: 1,
+  },
+  careBtn: {
+    backgroundColor: COLORS.coral,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  careBtnText: {
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  closeChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  closeChipText: {
+    fontSize: 13,
+    color: COLORS.muted,
+    fontWeight: '800',
+  },
+  tipStrip: {
+    marginTop: 8,
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  tipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
+});

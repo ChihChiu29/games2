@@ -67,7 +67,16 @@ export const CoopGoalService = {
   async checkAndClaimIfReached(state: PawPartyState): Promise<FoodItem[] | null> {
     const room = state.roomCurrent;
     const uid = state.profile.userId;
-    if (!room || !room.weekStart || !uid || state.isOffline || !PlatformBridge.isAvailable()) {
+    if (
+      !room ||
+      !room.weekStart ||
+      !uid ||
+      state.isOffline ||
+      state.isSyncing ||
+      !state.foodCatalog ||
+      state.foodCatalog.length === 0 ||
+      !PlatformBridge.isAvailable()
+    ) {
       return null;
     }
     const weekStart = room.weekStart;

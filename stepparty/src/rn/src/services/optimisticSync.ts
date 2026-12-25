@@ -67,10 +67,20 @@ const actionsByRoom = new Map<string, OptimisticAction[]>();
 const settledHoldByRoom = new Map<string, { action: OptimisticAction; expiresAtMs: number }[]>();
 const hydratedRooms = new Set<string>();
 const flushingRooms = new Set<string>();
+const inFlightActionIdByRoom = new Map<string, string>();
 const listeners = new Set<() => void>();
+const reactionListenersByKey = new Map<string, Set<() => void>>();
+
+function notifyReactionPost(cleanRoom: string, postId: string) {
+  const bucket = reactionListenersByKey.get(`${cleanRoom}|${postId}`);
+  if (bucket) bucket.forEach(fn => fn());
+}
+
+function notifyAllReactionPosts() {
+  reactionListenersByKey.forEach(bucket => bucket.forEach(fn => fn()));
+}
 
 function addSettledHold(cleanRoom: string, action: OptimisticAction, holdMs = 1500) {
-  if (action.kind === 'reply') return; // Replies dedup cleanly against visibleComments
   const now = Date.now();
   const prev = (settledHoldByRoom.get(cleanRoom) ?? []).filter(h => h.expiresAtMs > now);
   prev.push({ action, expiresAtMs: now + holdMs });
@@ -81,7 +91,11 @@ function addSettledHold(cleanRoom: string, action: OptimisticAction, holdMs = 15
     const pruned = cur.filter(h => h.expiresAtMs > Date.now());
     if (pruned.length === 0) settledHoldByRoom.delete(cleanRoom);
     else settledHoldByRoom.set(cleanRoom, pruned);
-    notifyListeners();
+    if (action.kind === 'reaction') {
+      notifyReactionPost(cleanRoom, action.postId);
+    } else {
+      notifyListeners();
+    }
   }, holdMs + 30);
 }
 
@@ -137,6 +151,7 @@ async function hydrateRoom(cleanRoom: string): Promise<OptimisticAction[]> {
         );
         actionsByRoom.set(cleanRoom, merged);
         notifyListeners();
+        notifyAllReactionPosts();
         return merged;
       }
     }
@@ -255,6 +270,7 @@ export function usePostReactionOverrides(roomId: string, postId: string): Record
   const [overrides, setOverrides] = useState<Record<string, boolean>>(computeForPost);
 
   useEffect(() => {
+    const key = `${cleanRoom}|${postId}`;
     const update = () => {
       const next = computeForPost();
       setOverrides(prev => {
@@ -266,10 +282,18 @@ export function usePostReactionOverrides(roomId: string, postId: string): Record
         return next;
       });
     };
-    listeners.add(update);
+    let bucket = reactionListenersByKey.get(key);
+    if (!bucket) {
+      bucket = new Set();
+      reactionListenersByKey.set(key, bucket);
+    }
+    bucket.add(update);
     update();
     return () => {
-      listeners.delete(update);
+      bucket?.delete(update);
+      if (bucket && bucket.size === 0) {
+        reactionListenersByKey.delete(key);
+      }
     };
   }, [cleanRoom, postId]);
 
@@ -360,16 +384,22 @@ export const OptimisticSync = {
       createdAtMs: Date.now(),
     };
     actionsByRoom.set(cleanRoom, [...filtered, entry].slice(-MAX_ACTIONS_PER_ROOM));
+    notifyReactionPost(cleanRoom, postId);
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
     OptimisticSync.flush(stateOrGetter).catch(() => {});
   },
 
   /** Instantly displays a 1-line reply (0ms) and queues the async Firestore sync. */
-  enqueueReply(state: PawPartyState, post: BulletinPost, rawText: string): boolean {
-    const cleanRoom = normalizeRoomId(state.profile.roomId || '');
+  enqueueReply(
+    stateOrGetter: PawPartyState | (() => PawPartyState | null),
+    post: BulletinPost,
+    rawText: string,
+  ): boolean {
+    const state = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
+    const cleanRoom = normalizeRoomId(state?.profile.roomId || '');
     const text = rawText.trim().slice(0, 80);
-    if (!cleanRoom || !post.id || !text || !state.profile.userId) return false;
+    if (!state || !cleanRoom || !post.id || !text || !state.profile.userId) return false;
     if (PlatformBridge.isAvailable()) {
       PlatformBridge.haptics.trigger('light').catch(() => {});
     }
@@ -389,22 +419,38 @@ export const OptimisticSync = {
     actionsByRoom.set(cleanRoom, [...cur, entry].slice(-MAX_ACTIONS_PER_ROOM));
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
-    OptimisticSync.flush(state).catch(() => {});
+    OptimisticSync.flush(stateOrGetter).catch(() => {});
     return true;
   },
 
-  /** Instantly hides a deleted reply (0ms) and queues the async Firestore delete. */
-  enqueueDeleteReply(state: PawPartyState, postId: string, commentId: string): void {
-    const cleanRoom = normalizeRoomId(state.profile.roomId || '');
-    if (!cleanRoom || !postId || !commentId) return;
+  /**
+   * Instantly hides a deleted reply (0ms) and queues the async Firestore delete.
+   * Returns `false` if the target is a local optimistic reply currently in-flight to Firestore
+   * (prevents a zombie reply reappearing once the in-flight write finishes).
+   */
+  enqueueDeleteReply(
+    stateOrGetter: PawPartyState | (() => PawPartyState | null),
+    postId: string,
+    commentId: string,
+  ): boolean {
+    const state = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
+    const cleanRoom = normalizeRoomId(state?.profile.roomId || '');
+    if (!state || !cleanRoom || !postId || !commentId) return false;
     const cur = actionsByRoom.get(cleanRoom) ?? [];
-    // If deleting a still-pending local optimistic reply, just remove it locally!
+    // If deleting a still-pending local optimistic reply, only drop it if not already in-flight!
     const pendingIdx = cur.findIndex(a => a.kind === 'reply' && a.id === commentId);
     if (pendingIdx >= 0) {
+      if (inFlightActionIdByRoom.get(cleanRoom) === commentId) {
+        return false;
+      }
       actionsByRoom.set(cleanRoom, cur.filter((_, i) => i !== pendingIdx));
       notifyListeners();
       persistRoom(cleanRoom).catch(() => {});
-      return;
+      return true;
+    }
+    // Never enqueue a Firestore delete_reply with a synthetic local `rep_...` ID (e.g. settled-hold window)
+    if (commentId.startsWith('rep_')) {
+      return false;
     }
     const entry: OptimisticAction = {
       id: makeId('drep'),
@@ -416,13 +462,18 @@ export const OptimisticSync = {
     actionsByRoom.set(cleanRoom, [...cur, entry].slice(-MAX_ACTIONS_PER_ROOM));
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
-    OptimisticSync.flush(state).catch(() => {});
+    OptimisticSync.flush(stateOrGetter).catch(() => {});
+    return true;
   },
 
   /** Instantly hides a deleted post (0ms) and queues the async Firestore delete. */
-  enqueueDeletePost(state: PawPartyState, post: BulletinPost): void {
-    const cleanRoom = normalizeRoomId(state.profile.roomId || '');
-    if (!cleanRoom || !post.id) return;
+  enqueueDeletePost(
+    stateOrGetter: PawPartyState | (() => PawPartyState | null),
+    post: BulletinPost,
+  ): void {
+    const state = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
+    const cleanRoom = normalizeRoomId(state?.profile.roomId || '');
+    if (!state || !cleanRoom || !post.id) return;
     const cur = actionsByRoom.get(cleanRoom) ?? [];
     // Drop any pending reactions/replies for the post being deleted
     const cleaned = cur.filter(
@@ -440,15 +491,21 @@ export const OptimisticSync = {
       createdAtMs: Date.now(),
     };
     actionsByRoom.set(cleanRoom, [...cleaned, entry].slice(-MAX_ACTIONS_PER_ROOM));
+    notifyReactionPost(cleanRoom, post.id);
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
-    OptimisticSync.flush(state).catch(() => {});
+    OptimisticSync.flush(stateOrGetter).catch(() => {});
   },
 
   /** Instantly marks a friend cheered today (0ms) and queues the async Firestore cheer + push. */
-  enqueueCheer(state: PawPartyState, targetUserId: string, targetDisplayName: string): boolean {
-    const cleanRoom = normalizeRoomId(state.profile.roomId || '');
-    if (!cleanRoom || !targetUserId || targetUserId === state.profile.userId) return false;
+  enqueueCheer(
+    stateOrGetter: PawPartyState | (() => PawPartyState | null),
+    targetUserId: string,
+    targetDisplayName: string,
+  ): boolean {
+    const state = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
+    const cleanRoom = normalizeRoomId(state?.profile.roomId || '');
+    if (!state || !cleanRoom || !targetUserId || targetUserId === state.profile.userId) return false;
     const today = todayTwKey();
     const cur = actionsByRoom.get(cleanRoom) ?? [];
     if (cur.some(a => a.kind === 'cheer' && a.targetUserId === targetUserId && a.dayKey === today)) {
@@ -468,7 +525,7 @@ export const OptimisticSync = {
     actionsByRoom.set(cleanRoom, [...cur, entry].slice(-MAX_ACTIONS_PER_ROOM));
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
-    OptimisticSync.flush(state).catch(() => {});
+    OptimisticSync.flush(stateOrGetter).catch(() => {});
     return true;
   },
 
@@ -522,6 +579,7 @@ export const OptimisticSync = {
         const effectiveState = options?.ignoreIsOfflineFlag
           ? { ...curState, isOffline: false }
           : curState;
+        inFlightActionIdByRoom.set(cleanRoom, action.id);
 
         try {
           if (action.kind === 'reaction') {
@@ -617,15 +675,21 @@ export const OptimisticSync = {
           actionsByRoom.set(cleanRoom, after);
           addSettledHold(cleanRoom, action);
           appliedCount += 1;
+          if (action.kind === 'reaction') {
+            notifyReactionPost(cleanRoom, action.postId);
+          }
           notifyListeners();
           await persistRoom(cleanRoom);
         } catch {
           // Network drop / timeout — leave queued in KV and stop draining until next retry
           break;
+        } finally {
+          inFlightActionIdByRoom.delete(cleanRoom);
         }
       }
       return appliedCount;
     } finally {
+      inFlightActionIdByRoom.delete(cleanRoom);
       flushingRooms.delete(cleanRoom);
     }
   },

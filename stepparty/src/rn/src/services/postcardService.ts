@@ -65,26 +65,32 @@ export const PostcardService = {
     state: PawPartyState,
     cardOrId: PostcardData | string,
     options?: { silent?: boolean },
-  ): Promise<void> {
+  ): Promise<boolean> {
     const id = typeof cardOrId === 'string' ? cardOrId : cardOrId?.id;
-    if (!id) return;
+    if (!id) return false;
     const isSouvenir = typeof cardOrId === 'string' ? false : !!cardOrId.isSouvenir;
-    if (options?.silent) {
-      suppressDeleteToastUntilMs = Date.now() + 3000;
-    }
-    // Unpin 5♥ souvenir first (native `deletePostcard` returns early on souvenirs without unpinning)
-    if (isSouvenir && state.gachaState.showoffPostcardIds.includes(id)) {
-      PawPartyBridge.toggleShowoffPostcard(id);
-    }
-    PawPartyBridge.deletePostcard(id);
-    if (isSouvenir && PlatformBridge.isAvailable() && state.profile.userId) {
+    if (isSouvenir) {
+      if (state.isOffline || !PlatformBridge.isAvailable() || !state.profile.userId) {
+        return false;
+      }
       try {
         await PlatformBridge.fs.deleteDoc(`users/${state.profile.userId}/postcards/${id}`);
       } catch {
-        // non-fatal; local copy already removed
+        return false;
       }
+      // Unpin 5♥ souvenir after remote delete succeeds (native `deletePostcard` returns early on souvenirs)
+      if (state.gachaState.showoffPostcardIds.includes(id)) {
+        PawPartyBridge.toggleShowoffPostcard(id);
+      }
+      PawPartyBridge.loadPostcards();
+      return true;
     }
+    if (options?.silent) {
+      suppressDeleteToastUntilMs = Date.now() + 3000;
+    }
+    PawPartyBridge.deletePostcard(id);
     PawPartyBridge.loadPostcards();
+    return true;
   },
 
   /**

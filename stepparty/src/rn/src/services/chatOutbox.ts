@@ -284,9 +284,9 @@ export const ChatOutbox = {
           // Physical postcard model: consume posted card from inventory once delivered to chat
           if (attachedCard) {
             consumedCardIdsThisFlush.add(attachedCard.id);
-            PostcardService.consumeOwnedPostcard(curState, attachedCard, { silent: true }).catch(
-              () => {},
-            );
+            PostcardService.consumeOwnedPostcard(effectiveState, attachedCard, {
+              silent: true,
+            }).catch(() => {});
           }
           const after = (outboxByRoom.get(cleanRoom) ?? []).filter(
             m => m.localId !== nextItem.localId,

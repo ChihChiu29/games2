@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.57",
+  "bundleVersion": "1.58",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "c4624130a8d220006918206eddeafdf4f3b9f3c9dce099257f3f5076cd896052",
-  "changelogEn": "v1.57: Fixed 150,000-step Weekly Room Goal, renamed Chat tab to Social, and isolated emoji reaction bars so reaction taps are truly instant (~2ms)!",
-  "changelogZh": "v1.57：房間每週共同目標改為固定 150,000 步、底部「群聊」分頁更名為「社交」，並優化表情回應列獨立渲染達成真正即時反應！"
+  "sha256": "1bd22b9a11119359207a3c9084e790056b0e79f4ffdfcdb30729fe1f923f640f",
+  "changelogEn": "",
+  "changelogZh": ""
 }

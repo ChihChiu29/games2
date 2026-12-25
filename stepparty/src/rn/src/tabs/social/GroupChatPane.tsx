@@ -519,7 +519,7 @@ export function GroupChatPane({
                               confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                               destructive
                               onConfirm={() => {
-                                OptimisticSync.enqueueDeletePost(state, post);
+                                OptimisticSync.enqueueDeletePost(getLatestState, post);
                                 notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
                               }}
                               onClose={close}
@@ -626,7 +626,7 @@ export function GroupChatPane({
                                       confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                                       destructive
                                       onConfirm={() => {
-                                        OptimisticSync.enqueueDeleteReply(state, post.id, c.id);
+                                        OptimisticSync.enqueueDeleteReply(getLatestState, post.id, c.id);
                                       }}
                                       onClose={close}
                                     />
@@ -649,7 +649,7 @@ export function GroupChatPane({
                           <TouchableOpacity
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                            onPress={() => OptimisticSync.enqueueDeleteReply(state, post.id, rep.id)}
+                            onPress={() => OptimisticSync.enqueueDeleteReply(getLatestState, post.id, rep.id)}
                           >
                             <Text style={{ fontSize: 12, color: COLORS.muted }}>✕</Text>
                           </TouchableOpacity>
@@ -675,7 +675,7 @@ export function GroupChatPane({
                         commentDraft.trim().length === 0 && styles.disabledBtn,
                       ]}
                       onPress={() => {
-                        const ok = OptimisticSync.enqueueReply(state, post, commentDraft);
+                        const ok = OptimisticSync.enqueueReply(getLatestState, post, commentDraft);
                         if (ok) {
                           setCommentDraft('');
                           setCommentPostId(null);

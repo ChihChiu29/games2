@@ -182,8 +182,23 @@ export function PostcardViewerDialog({
                           confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                           destructive
                           onConfirm={() => {
-                            PostcardService.consumeOwnedPostcard(state, card).catch(() => {});
-                            onClose();
+                            PostcardService.consumeOwnedPostcard(state, card)
+                              .then(ok => {
+                                if (ok) {
+                                  onClose();
+                                } else {
+                                  notify.toast(
+                                    t3(
+                                      lang,
+                                      '⚠️ Could not delete 5♥ postcard while offline. Try again when online.',
+                                      '⚠️ 離線時無法刪除 5♥ 紀念明信片，請連線後再試。',
+                                      '⚠️ 오프라인에서는 5♥ 기념 엽서를 삭제할 수 없어요. 온라인에서 다시 시도해 주세요.',
+                                    ),
+                                    'error',
+                                  );
+                                }
+                              })
+                              .catch(() => {});
                           }}
                           onClose={closeConfirm}
                         />

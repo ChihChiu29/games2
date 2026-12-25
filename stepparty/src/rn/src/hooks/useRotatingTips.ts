@@ -39,9 +39,9 @@ const BITE_SIZE_TIPS: { en: string; zh: string; ko: string }[] = [
     ko: '💡 팁: 마음에 드는 엽서 최대 5장을 파티 페이지에 전시할 수 있어요!',
   },
   {
-    en: '💡 Tip: Type @ in Chat to tag a friend and ping them with a notification!',
-    zh: '💡 小秘訣：在群聊輸入 @ 標記好友，就會直接發送通知提醒對方！',
-    ko: '💡 팁: 채팅에서 @를 입력해 친구를 태그하면 알림을 보낼 수 있어요!',
+    en: '💡 Tip: Type @ in Social Chat to tag a friend and ping them with a notification!',
+    zh: '💡 小秘訣：在社交群聊輸入 @ 標記好友，就會直接發送通知提醒對方！',
+    ko: '💡 팁: 소셜 채팅에서 @를 입력해 친구를 태그하면 알림을 보낼 수 있어요!',
   },
 ];
 

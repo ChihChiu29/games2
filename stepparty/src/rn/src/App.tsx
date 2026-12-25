@@ -55,6 +55,30 @@ export default function App() {
   );
 }
 
+const OutboxRetryManager = React.memo(function OutboxRetryManager({
+  roomId,
+  enabled,
+  onTick,
+}: {
+  roomId: string;
+  enabled: boolean;
+  onTick: () => void;
+}) {
+  const pendingOutbox = usePendingChatMessages(roomId);
+  const hasPendingOptimistic = useHasPendingOptimistic(roomId);
+  const hasPendingSync = pendingOutbox.length > 0 || hasPendingOptimistic;
+  const onTickRef = useRef(onTick);
+  onTickRef.current = onTick;
+
+  useEffect(() => {
+    if (!hasPendingSync || !enabled) return;
+    const timer = setInterval(() => onTickRef.current(), 15_000);
+    return () => clearInterval(timer);
+  }, [hasPendingSync, enabled]);
+
+  return null;
+});
+
 function PawPartyShell({
   state,
   setState,
@@ -161,9 +185,6 @@ function PawPartyShell({
     }
   }, [local.isOffline, lang]);
 
-  const pendingOutbox = usePendingChatMessages(local.profile?.roomId || '');
-  const hasPendingOptimistic = useHasPendingOptimistic(local.profile?.roomId || '');
-  const hasPendingSync = pendingOutbox.length > 0 || hasPendingOptimistic;
   const latestStateRef = useRef<PawPartyState | null>(null);
   latestStateRef.current = state;
 
@@ -287,17 +308,15 @@ function PawPartyShell({
     postcards.combinedPostcards.length,
   ]);
 
-  // Lightweight 15s auto-retry ONLY while there are pending queued messages or optimistic actions (zero cost when empty)
-  useEffect(() => {
-    if (!hasPendingSync || !local.initialized || !local.profile?.setupComplete) return;
-    const timer = setInterval(() => tryFlushOutbox.current(true), 15_000);
-    return () => clearInterval(timer);
-  }, [hasPendingSync, local.initialized, local.profile?.setupComplete]);
-
-  // OTA-driven fixed 150,000-step Weekly Room Co-op Goal claimer (zero APK update needed)
+  // OTA-driven fixed 150,000-step Weekly Room Co-op Goal claimer (zero APK update needed).
+  // Waits until `!isSyncing` + 1.5s settle so native `loadGachaData()` finishes before OTA writes.
   const coopWeekStart = state?.roomCurrent?.weekStart || '';
   const coopTotalRaw = state?.roomCurrent?.coopTotalRawSteps ?? 0;
   const coopClaimedNative = !!state?.roomCurrent?.coopClaimedThisWeek;
+  const isSyncingNow = !!state?.isSyncing;
+  const foodCatalogLen = state?.foodCatalog?.length ?? 0;
+  const spentStepsVal = state?.gachaState?.spentSteps;
+  const roomPlayerCount = state?.roomCurrent?.players?.length ?? 0;
   useEffect(() => {
     const cur = latestStateRef.current;
     if (
@@ -305,33 +324,49 @@ function PawPartyShell({
       !cur.initialized ||
       !cur.profile.setupComplete ||
       cur.isOffline ||
+      isSyncingNow ||
+      foodCatalogLen === 0 ||
       !coopWeekStart ||
       coopClaimedNative ||
       coopTotalRaw < FIXED_ROOM_COOP_TARGET
     ) {
       return;
     }
-    CoopGoalService.checkAndClaimIfReached(cur)
-      .then(awarded => {
-        if (!awarded || awarded.length === 0) return;
-        const l = latestStateRef.current?.language ?? cur.language;
-        const snackText = awarded.map(s => `${s.emoji} ${foodDisplayName(l, s)}`).join(' & ');
-        notify.toast(
-          t3(
-            l,
-            `🏔️ Room Goal Reached! +1 Pull & ${snackText}!`,
-            `🏔️ 房間目標達成！獲得 +1 抽獎券與 ${snackText}！`,
-            `🏔️ 방 목표 달성! 뽑기 +1 & ${snackText} 획득!`,
-          ),
-          'success',
-          4000,
-        );
-      })
-      .catch(() => {});
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      const latest = latestStateRef.current;
+      if (!latest || latest.isOffline || latest.isSyncing) return;
+      CoopGoalService.checkAndClaimIfReached(latest)
+        .then(awarded => {
+          if (cancelled || !awarded || awarded.length === 0) return;
+          const l = latestStateRef.current?.language ?? latest.language;
+          const snackText = awarded.map(s => `${s.emoji} ${foodDisplayName(l, s)}`).join(' & ');
+          notify.toast(
+            t3(
+              l,
+              `🏔️ Room Goal Reached! +1 Pull & ${snackText}!`,
+              `🏔️ 房間目標達成！獲得 +1 抽獎券與 ${snackText}！`,
+              `🏔️ 방 목표 달성! 뽑기 +1 & ${snackText} 획득!`,
+            ),
+            'success',
+            4000,
+          );
+        })
+        .catch(() => {});
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [
     local.initialized,
     local.profile?.setupComplete,
     local.isOffline,
+    isSyncingNow,
+    foodCatalogLen,
+    spentStepsVal,
+    roomPlayerCount,
     coopWeekStart,
     coopTotalRaw,
     coopClaimedNative,
@@ -533,6 +568,11 @@ function PawPartyShell({
         )}
       </View>
 
+      <OutboxRetryManager
+        roomId={local.profile?.roomId || ''}
+        enabled={!!(local.initialized && local.profile?.setupComplete)}
+        onTick={() => tryFlushOutbox.current(true)}
+      />
       <View style={styles.bottomBar}>
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },

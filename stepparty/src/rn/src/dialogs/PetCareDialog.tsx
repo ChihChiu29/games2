@@ -36,8 +36,12 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
 
   const rt = RARITY_THEME[pet.rarity] ?? RARITY_THEME.common;
   const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
-  const fullHearts = Math.floor(hearts);
+  // Guard against floating-point values like 4.996 displaying "5.00" with only 4 filled hearts
+  const displayHearts = hearts >= 4.995 ? 5.0 : hearts;
+  const fullHearts = Math.min(5, Math.floor(displayHearts + 1e-6));
+  const isMaxHearts = displayHearts >= 5.0;
   const heartIcons = '♥'.repeat(fullHearts) + '♡'.repeat(Math.max(0, 5 - fullHearts));
+  const currentHeartFrac = isMaxHearts ? 1 : Math.max(0, Math.min(1, displayHearts - fullHearts));
 
   const triggerBounce = () => {
     pokeScale.setValue(0.86);
@@ -136,7 +140,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         onPress={() => {
           triggerBounce();
           // Max hearts or daily poke cap reached — silent bounce only, no toast spam
-          if (hearts >= 5.0 || ph?.pokeCapReached) return;
+          if (isMaxHearts || ph?.pokeCapReached) return;
           PawPartyBridge.pokePet(pet.id);
           const cute = isZh
             ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
@@ -160,15 +164,39 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
       </TouchableOpacity>
 
       <Text style={[styles.heartText, { fontSize: 13 }]}>
-        {heartIcons}  {hearts.toFixed(2)} / 5.00
+        {heartIcons}  {displayHearts.toFixed(2)} / 5.00
       </Text>
-      <View style={[styles.progressTrack, { width: '100%' }]}>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${Math.min(100, Math.round((hearts / 5) * 100))}%`, backgroundColor: COLORS.coral },
-          ]}
-        />
+      {/* 5-segment per-heart progress bar so progress inside each heart (including heart 5) is clearly visible */}
+      <View style={{ flexDirection: 'row', width: '100%', gap: 4, marginTop: 8 }}>
+        {[0, 1, 2, 3, 4].map(idx => {
+          const fillPct =
+            idx < fullHearts
+              ? 100
+              : idx === fullHearts && !isMaxHearts
+                ? Math.round(currentHeartFrac * 100)
+                : 0;
+          return (
+            <View
+              key={idx}
+              style={{
+                flex: 1,
+                height: 10,
+                backgroundColor: COLORS.track,
+                borderRadius: 6,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  width: `${fillPct}%`,
+                  height: 10,
+                  backgroundColor: isMaxHearts ? '#E5534B' : COLORS.coral,
+                  borderRadius: 6,
+                }}
+              />
+            </View>
+          );
+        })}
       </View>
       <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 6 }]}>
         {t3(
@@ -179,7 +207,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         )}
       </Text>
 
-      {hearts >= 5.0 ? (
+      {isMaxHearts ? (
         <View style={[styles.chip, styles.chipDone, { marginTop: 12 }]}>
           <Text style={[styles.chipText, styles.chipTextDone]}>
             🌟 {t3(lang, 'MAX ♥ Reached!', '已滿心 MAX ♥', '최대 ♥ 달성!')}

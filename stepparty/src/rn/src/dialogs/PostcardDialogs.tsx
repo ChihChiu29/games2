@@ -7,6 +7,7 @@ import { PostcardView } from '../components/PostcardView';
 import { petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { PostcardService } from '../services/postcardService';
 import { styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -28,6 +29,62 @@ export function PostcardViewerDialog({
   const dialog = useDialog();
   const isPinned = state.gachaState.showoffPostcardIds.includes(card.id);
   const isOwned = state.receivedPostcards.some(p => p.id === card.id);
+  const friendCandidates = (state.roomCurrent?.players ?? []).filter(
+    p => p.userId !== state.profile.userId,
+  );
+  const [showForwardPicker, setShowForwardPicker] = useState(false);
+  const [selectedUids, setSelectedUids] = useState<string[]>([]);
+  const [forwardNote, setForwardNote] = useState(card.message || '');
+  const [forwarding, setForwarding] = useState(false);
+
+  const selectedFriends = friendCandidates.filter(c => selectedUids.includes(c.userId));
+  const allFriendsSelected =
+    friendCandidates.length > 0 && selectedFriends.length === friendCandidates.length;
+
+  const toggleFriend = (uid: string) => {
+    setSelectedUids(prev => (prev.includes(uid) ? prev.filter(x => x !== uid) : [...prev, uid]));
+  };
+
+  const handleDirectSend = async () => {
+    if (forwarding || selectedFriends.length === 0) return;
+    setForwarding(true);
+    try {
+      const res = await PostcardService.forwardToFriends(
+        state,
+        card,
+        selectedFriends.map(f => ({ userId: f.userId, displayName: f.displayName })),
+        forwardNote,
+      );
+      if (res.sentCount > 0) {
+        const label =
+          res.sentCount === 1
+            ? res.sentNames[0] || selectedFriends[0]?.displayName || 'Friend'
+            : t3(lang, `${res.sentCount} friends`, `${res.sentCount} 位好友`, `${res.sentCount}명`);
+        notify.toast(
+          t3(
+            lang,
+            `✉️ Postcard sent to ${label}!`,
+            `✉️ 已直接寄出明信片給 ${label}！`,
+            `✉️ ${label}에게 엽서를 보냈어요!`,
+          ),
+          'success',
+        );
+        onClose();
+      } else if (res.error === 'offline') {
+        notify.toast(
+          t3(lang, '📡 Offline — connect to send postcards', '📡 離線中，恢復連線後即可寄出', '📡 오프라인 — 온라인 시 전송할 수 있어요'),
+          'info',
+        );
+      } else {
+        notify.toast(
+          t3(lang, '⚠️ Could not send this postcard', '⚠️ 無法寄出這張明信片，請稍後再試', '⚠️ 엽서를 보낼 수 없었어요'),
+          'error',
+        );
+      }
+    } finally {
+      setForwarding(false);
+    }
+  };
 
   return (
     <AppDialog
@@ -37,66 +94,170 @@ export function PostcardViewerDialog({
       centerBody
       footer={
         <View style={{ gap: 8 }}>
-          <View style={[styles.rowBetween, { gap: 8 }]}>
-            {isOwned && (
+          {showForwardPicker ? (
+            <View style={[styles.rowBetween, { gap: 8 }]}>
               <TouchableOpacity
+                disabled={forwarding}
                 style={[styles.outlineBtn, { flex: 1 }]}
-                onPress={() => {
-                  PawPartyBridge.toggleShowoffPostcard(card.id);
-                  notify.toast(
-                    isPinned
-                      ? t3(lang, '📌 Removed from Showoff', '📌 已取消展示', '📌 전시 해제됨')
-                      : t3(lang, '📌 Pinned to Party Showoff (up to 5)!', '📌 已設為派對展示（最多 5 張）！', '📌 파티 전시에 고정 (최대 5장)!'),
-                  );
-                }}
+                onPress={() => setShowForwardPicker(false)}
               >
-                <Text style={styles.outlineBtnText}>
-                  {isPinned
-                    ? t3(lang, '📌 Unpin', '📌 取消展示', '📌 고정 해제')
-                    : t3(lang, '📌 Pin (5 max)', '📌 設為展示', '📌 전시 고정')}
+                <Text style={styles.outlineBtnText}>{t3(lang, 'Back', '返回', '뒤로')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={forwarding || selectedFriends.length === 0}
+                style={[
+                  styles.primaryBtn,
+                  { flex: 2 },
+                  (forwarding || selectedFriends.length === 0) && styles.disabledBtn,
+                ]}
+                onPress={handleDirectSend}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {forwarding
+                    ? t3(lang, 'Sending...', '寄送中...', '전송 중...')
+                    : selectedFriends.length > 1
+                      ? t3(
+                          lang,
+                          `✉️ Send to ${selectedFriends.length} Friends`,
+                          `✉️ 寄給 ${selectedFriends.length} 位好友`,
+                          `✉️ ${selectedFriends.length}명에게 보내기`,
+                        )
+                      : t3(lang, '✉️ Send Now', '✉️ 立即寄出', '✉️ 지금 보내기')}
                 </Text>
               </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={[styles.primaryBtn, { flex: 1 }]}
-              onPress={() => PawPartyBridge.savePostcardToGallery(card.id)}
-            >
-              <Text style={styles.primaryBtnText}>💾 {t3(lang, 'Save', '存到相簿', '저장')}</Text>
-            </TouchableOpacity>
-          </View>
-          {isOwned && !card.isSouvenir && (
-            <TouchableOpacity
-              style={[styles.outlineBtn, { borderColor: '#F3C5C5' }]}
-              onPress={() =>
-                dialog.openDialog({
-                  id: `delete_postcard_${card.id}`,
-                  render: closeConfirm => (
-                    <ConfirmDialog
-                      icon="🗑️"
-                      title={t3(lang, 'Delete this postcard?', '刪除這張明信片？', '이 엽서를 삭제할까요?')}
-                      message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
-                      cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                      confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                      destructive
-                      onConfirm={() => {
-                        PawPartyBridge.deletePostcard(card.id);
-                        onClose();
-                      }}
-                      onClose={closeConfirm}
-                    />
-                  ),
-                })
-              }
-            >
-              <Text style={[styles.outlineBtnText, { color: '#C0392B' }]}>
-                🗑️ {t3(lang, 'Delete Postcard', '刪除明信片', '엽서 삭제')}
-              </Text>
-            </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={() => {
+                  if (friendCandidates.length === 0) {
+                    notify.toast(
+                      t3(lang, 'No other members in your room yet', '房間裡還沒有其他好友喔', '방에 다른 친구가 아직 없어요'),
+                      'info',
+                    );
+                    return;
+                  }
+                  setShowForwardPicker(true);
+                }}
+              >
+                <Text style={styles.primaryBtnText}>
+                  ✉️ {t3(lang, 'Send to Friend', '直接寄給好友', '친구에게 보내기')}
+                </Text>
+              </TouchableOpacity>
+              <View style={[styles.rowBetween, { gap: 8 }]}>
+                {isOwned && (
+                  <TouchableOpacity
+                    style={[styles.outlineBtn, { flex: 1 }]}
+                    onPress={() => {
+                      PawPartyBridge.toggleShowoffPostcard(card.id);
+                      notify.toast(
+                        isPinned
+                          ? t3(lang, '📌 Removed from Showoff', '📌 已取消展示', '📌 전시 해제됨')
+                          : t3(lang, '📌 Pinned to Party Showoff (up to 5)!', '📌 已設為派對展示（最多 5 張）！', '📌 파티 전시에 고정 (최대 5장)!'),
+                      );
+                    }}
+                  >
+                    <Text style={styles.outlineBtnText}>
+                      {isPinned
+                        ? t3(lang, '📌 Unpin', '📌 取消展示', '📌 고정 해제')
+                        : t3(lang, '📌 Pin (5 max)', '📌 設為展示', '📌 전시 고정')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={[styles.outlineBtn, { flex: 1 }]}
+                  onPress={() => PawPartyBridge.savePostcardToGallery(card.id)}
+                >
+                  <Text style={styles.outlineBtnText}>💾 {t3(lang, 'Save', '存到相簿', '저장')}</Text>
+                </TouchableOpacity>
+              </View>
+              {isOwned && !card.isSouvenir && (
+                <TouchableOpacity
+                  style={[styles.outlineBtn, { borderColor: '#F3C5C5' }]}
+                  onPress={() =>
+                    dialog.openDialog({
+                      id: `delete_postcard_${card.id}`,
+                      render: closeConfirm => (
+                        <ConfirmDialog
+                          icon="🗑️"
+                          title={t3(lang, 'Delete this postcard?', '刪除這張明信片？', '이 엽서를 삭제할까요?')}
+                          message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
+                          cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                          confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                          destructive
+                          onConfirm={() => {
+                            PawPartyBridge.deletePostcard(card.id);
+                            onClose();
+                          }}
+                          onClose={closeConfirm}
+                        />
+                      ),
+                    })
+                  }
+                >
+                  <Text style={[styles.outlineBtnText, { color: '#C0392B' }]}>
+                    🗑️ {t3(lang, 'Delete Postcard', '刪除明信片', '엽서 삭제')}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
       }
     >
       <PostcardView postcard={card} mode="modal" isZh={isZh} />
+      {showForwardPicker && (
+        <View style={{ width: '100%', marginTop: 12 }}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
+              {t3(
+                lang,
+                `Select Friends (${selectedFriends.length})`,
+                `選擇收件好友（已選 ${selectedFriends.length} 人）`,
+                `친구 선택 (${selectedFriends.length}명)`,
+              )}
+            </Text>
+            {friendCandidates.length > 1 && (
+              <TouchableOpacity
+                onPress={() =>
+                  setSelectedUids(allFriendsSelected ? [] : friendCandidates.map(c => c.userId))
+                }
+              >
+                <Text style={[styles.actionPillText, { fontSize: 11 }]}>
+                  {allFriendsSelected
+                    ? t3(lang, 'Clear All', '取消全選', '전체 해제')
+                    : t3(lang, 'Select All', '全選好友', '전체 선택')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+            {friendCandidates.map(pl => {
+              const checked = selectedUids.includes(pl.userId);
+              return (
+                <TouchableOpacity
+                  key={pl.userId}
+                  style={[styles.actionPill, { marginRight: 6 }, checked && styles.actionPillDone]}
+                  onPress={() => toggleFriend(pl.userId)}
+                >
+                  <Text style={[styles.actionPillText, checked && styles.actionPillTextDone]}>
+                    {checked ? '✓ ' : ''}
+                    {pl.displayName}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          <TextInput
+            style={[styles.input, { width: '100%', marginTop: 8 }]}
+            value={forwardNote}
+            onChangeText={setForwardNote}
+            placeholder={t3(lang, 'Optional note...', '附上一句小話（選填）...', '메시지 추가 (선택)...')}
+            maxLength={100}
+          />
+        </View>
+      )}
     </AppDialog>
   );
 }

@@ -43,11 +43,15 @@ export function GroupChatPane({
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [showMentionBar, setShowMentionBar] = useState(false);
+  const [stagedMentionUids, setStagedMentionUids] = useState<string[]>([]);
   const [showAttachTray, setShowAttachTray] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
   const chatScrollRef = useRef<ScrollView | null>(null);
   const chatInputRef = useRef<TextInput | null>(null);
+  const mentionFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stagedMentionUidsRef = useRef<string[]>([]);
+  stagedMentionUidsRef.current = stagedMentionUids;
   const isNearBottomRef = useRef(true);
   const hasInitialScrollRef = useRef(false);
   const prevMsgCountRef = useRef(0);
@@ -56,6 +60,10 @@ export function GroupChatPane({
     () => (state.roomCurrent?.players ?? []).filter(p => p.userId !== state.profile.userId),
     [state.roomCurrent?.players, state.profile.userId],
   );
+  const roomMembersRef = useRef(roomMembers);
+  roomMembersRef.current = roomMembers;
+  const chatDraftRef = useRef(chatDraft);
+  chatDraftRef.current = chatDraft;
 
   const activeMentionIds = useMemo(() => {
     return roomMembers
@@ -112,10 +120,65 @@ export function GroupChatPane({
     }
   }, [chatMessages.length]);
 
+  const clearMentionTimer = () => {
+    if (mentionFlushTimerRef.current) {
+      clearTimeout(mentionFlushTimerRef.current);
+      mentionFlushTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearMentionTimer();
+  }, []);
+
+  const appendMentionTokens = (base: string, uids: string[]) => {
+    let next = base;
+    for (const uid of uids) {
+      const cleanName = roomMembersRef.current.find(m => m.userId === uid)?.displayName.trim();
+      if (!cleanName) continue;
+      const rx = buildMentionRegex(cleanName);
+      if (rx && rx.test(next)) continue;
+      const sep = next.length === 0 || /\s$/.test(next) ? '' : ' ';
+      next = `${next}${sep}@${cleanName} `;
+    }
+    return next;
+  };
+
+  const commitStagedMentions = (closeBar = true, focusInput = closeBar) => {
+    clearMentionTimer();
+    const uids = stagedMentionUidsRef.current;
+    stagedMentionUidsRef.current = [];
+    if (uids.length > 0) {
+      setChatDraft(prev => appendMentionTokens(prev, uids));
+      setStagedMentionUids([]);
+    }
+    if (closeBar) {
+      setMentionQuery(null);
+      setShowMentionBar(false);
+      if (focusInput) {
+        setTimeout(() => chatInputRef.current?.focus(), 20);
+      }
+    }
+  };
+
   const handleChatTextChange = (next: string) => {
-    setChatDraft(next);
-    const m = next.match(/(?:^|[^a-zA-Z0-9._+-])[@＠]([^\s@＠]{0,20})$/);
-    if (m && roomMembers.length > 0) {
+    let merged = next;
+    if (stagedMentionUidsRef.current.length > 0) {
+      clearMentionTimer();
+      const uids = stagedMentionUidsRef.current;
+      stagedMentionUidsRef.current = [];
+      setStagedMentionUids([]);
+      const prevDraft = chatDraftRef.current;
+      if (next.startsWith(prevDraft)) {
+        const typedSuffix = next.slice(prevDraft.length);
+        merged = `${appendMentionTokens(prevDraft, uids)}${typedSuffix}`;
+      } else {
+        merged = appendMentionTokens(next, uids);
+      }
+    }
+    setChatDraft(merged);
+    const m = merged.match(/(?:^|[^a-zA-Z0-9._+-])[@＠]([^\s@＠]{0,20})$/);
+    if (m && roomMembersRef.current.length > 0) {
       setMentionQuery(m[1]);
       setShowMentionBar(true);
       setShowAttachTray(false);
@@ -129,40 +192,79 @@ export function GroupChatPane({
     const cleanName = displayName.trim() || 'Friend';
     const token = `@${cleanName}`;
     const completingQuery = mentionQuery !== null;
-    setChatDraft(prev => {
-      if (completingQuery) {
+
+    // Inline @query autocomplete: immediately complete the typed query and close
+    if (completingQuery) {
+      clearMentionTimer();
+      stagedMentionUidsRef.current = [];
+      setStagedMentionUids([]);
+      setChatDraft(prev => {
         const trailing = prev.match(/^(.*?(?:^|[^a-zA-Z0-9._+-]))[@＠][^\s@＠]{0,20}$/s);
         if (trailing) return `${trailing[1]}${token} `;
-      }
-      const rx = buildMentionRegex(cleanName);
-      if (rx) {
+        const sep = prev.length === 0 || /\s$/.test(prev) ? '' : ' ';
+        return `${prev}${sep}${token} `;
+      });
+      setMentionQuery(null);
+      setShowMentionBar(false);
+      setTimeout(() => chatInputRef.current?.focus(), 20);
+      return;
+    }
+
+    // Multi-tag mode (opened via @ button):
+    // If already present in draft text, toggle off immediately; otherwise stage for batch auto-inject after 1.2s pause
+    const alreadyInDraft = activeMentionIds.includes(uid);
+    if (alreadyInDraft) {
+      setChatDraft(prev => {
+        const rx = buildMentionRegex(cleanName);
+        if (!rx) return prev;
         const match = rx.exec(prev);
-        if (match) {
-          const prefixLen = match[1].length;
-          const tokenStart = match.index + prefixLen;
-          const tokenEnd = match.index + match[0].length;
-          const before = prev.slice(0, tokenStart);
-          const after = prev.slice(tokenEnd).replace(/^\s+/, '');
-          return `${before}${after}`.replace(/\s{2,}/g, ' ').trimStart();
-        }
-      }
-      const sep = prev.length === 0 || /\s$/.test(prev) ? '' : ' ';
-      return `${prev}${sep}${token} `;
-    });
-    setMentionQuery(null);
-    setShowMentionBar(false);
-    setTimeout(() => chatInputRef.current?.focus(), 20);
+        if (!match) return prev;
+        const prefixLen = match[1].length;
+        const tokenStart = match.index + prefixLen;
+        const tokenEnd = match.index + match[0].length;
+        const before = prev.slice(0, tokenStart);
+        const after = prev.slice(tokenEnd).replace(/^\s+/, '');
+        return `${before}${after}`.replace(/\s{2,}/g, ' ').trimStart();
+      });
+      return;
+    }
+
+    const cur = stagedMentionUidsRef.current;
+    const next = cur.includes(uid) ? cur.filter(x => x !== uid) : [...cur, uid];
+    stagedMentionUidsRef.current = next;
+    setStagedMentionUids(next);
+    clearMentionTimer();
+    if (next.length > 0) {
+      mentionFlushTimerRef.current = setTimeout(() => {
+        commitStagedMentions(true, true);
+      }, 1200);
+    }
+  };
+
+  const handleTagAll = () => {
+    clearMentionTimer();
+    const unmentionedUids = roomMembers
+      .filter(m => !activeMentionIds.includes(m.userId))
+      .map(m => m.userId);
+    if (unmentionedUids.length === 0) {
+      setShowMentionBar(false);
+      return;
+    }
+    stagedMentionUidsRef.current = unmentionedUids;
+    setStagedMentionUids(unmentionedUids);
+    commitStagedMentions(true);
   };
 
   const busy = isSending;
-  const canSendChat = (chatDraft.trim().length > 0 || !!attachedPostcardId) && !busy;
+  const canSendChat =
+    (chatDraft.trim().length > 0 || stagedMentionUids.length > 0 || !!attachedPostcardId) && !busy;
 
-  const queueOfflineMessage = async (text: string) => {
+  const queueOfflineMessage = async (text: string, mentionIds: string[] = activeMentionIds) => {
     const queued = await ChatOutbox.enqueue({
       roomId: state.profile.roomId || '',
       text,
       attachedPostcardId,
-      mentionedUserIds: activeMentionIds,
+      mentionedUserIds: mentionIds,
     });
     if (queued) {
       setChatDraft('');
@@ -185,14 +287,35 @@ export function GroupChatPane({
   };
 
   const handleSendChat = async () => {
-    const text = chatDraft.trim();
+    // If user tapped Send while staged @mentions haven't auto-injected yet, fold them in cleanly
+    clearMentionTimer();
+    let effectiveDraft = chatDraft;
+    let effectiveMentionIds = [...activeMentionIds];
+    if (stagedMentionUidsRef.current.length > 0) {
+      for (const uid of stagedMentionUidsRef.current) {
+        const member = roomMembers.find(m => m.userId === uid);
+        const cleanName = member?.displayName.trim();
+        if (cleanName) {
+          const rx = buildMentionRegex(cleanName);
+          if (!rx || !rx.test(effectiveDraft)) {
+            const sep = effectiveDraft.length === 0 || /\s$/.test(effectiveDraft) ? '' : ' ';
+            effectiveDraft = `${effectiveDraft}${sep}@${cleanName} `;
+          }
+          if (!effectiveMentionIds.includes(uid)) effectiveMentionIds.push(uid);
+        }
+      }
+      setStagedMentionUids([]);
+      stagedMentionUidsRef.current = [];
+    }
+
+    const text = effectiveDraft.trim();
     if ((!text && !attachedPostcardId) || busy) return;
 
     setIsSending(true);
     try {
       // Offline-first (§1 & §5): queue locally immediately instead of failing or locking the composer
       if (state.isOffline) {
-        await queueOfflineMessage(text);
+        await queueOfflineMessage(text, effectiveMentionIds);
         return;
       }
 
@@ -200,7 +323,7 @@ export function GroupChatPane({
         state,
         text,
         attachedCard,
-        activeMentionIds,
+        effectiveMentionIds,
         attachedPostcardId,
       );
       if (ok) {
@@ -211,11 +334,11 @@ export function GroupChatPane({
         setShowAttachTray(false);
         setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
       } else {
-        await queueOfflineMessage(text);
+        await queueOfflineMessage(text, effectiveMentionIds);
       }
     } catch {
       // Network drop / 12s timeout — seamlessly queue as pending so the user's message & photo are never lost
-      await queueOfflineMessage(text);
+      await queueOfflineMessage(text, effectiveMentionIds);
     } finally {
       setIsSending(false);
     }
@@ -638,18 +761,49 @@ export function GroupChatPane({
                 {t3(lang, 'No matching member', '找不到符合的夥伴', '일치하는 멤버가 없어요')}
               </Text>
             ) : (
-              filteredMentionMembers.map(m => {
-                const isTagged = activeMentionIds.includes(m.userId);
-                return (
+              <>
+                {mentionQuery === null && stagedMentionUids.length > 0 && (
                   <TouchableOpacity
-                    key={m.userId}
-                    style={[styles.actionPill, { marginRight: 6 }, isTagged && { backgroundColor: COLORS.coral }]}
-                    onPress={() => insertMention(m.userId, m.displayName)}
+                    style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 4, paddingHorizontal: 10 }]}
+                    onPress={() => commitStagedMentions(true)}
                   >
-                    <Text style={[styles.actionPillText, isTagged && { color: '#FFFFFF' }]}>@{m.displayName}</Text>
+                    <Text style={[styles.primaryBtnText, { fontSize: 11 }]}>
+                      ✓ {t3(lang, `Done (${stagedMentionUids.length})`, `完成 (${stagedMentionUids.length})`, `완료 (${stagedMentionUids.length})`)}
+                    </Text>
                   </TouchableOpacity>
-                );
-              })
+                )}
+                {mentionQuery === null && roomMembers.length > 1 && (
+                  <TouchableOpacity
+                    style={[styles.actionPill, { marginRight: 6, backgroundColor: '#E1F7EE' }]}
+                    onPress={handleTagAll}
+                  >
+                    <Text style={[styles.actionPillText, { color: '#157A5C' }]}>
+                      👥 {t3(lang, 'All', '全部', '전체')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {filteredMentionMembers.map(m => {
+                  const isTagged = activeMentionIds.includes(m.userId);
+                  const isStaged = stagedMentionUids.includes(m.userId);
+                  const highlighted = isTagged || isStaged;
+                  return (
+                    <TouchableOpacity
+                      key={m.userId}
+                      style={[
+                        styles.actionPill,
+                        { marginRight: 6 },
+                        isTagged && { backgroundColor: COLORS.coral },
+                        isStaged && !isTagged && { backgroundColor: '#2E9E6F' },
+                      ]}
+                      onPress={() => insertMention(m.userId, m.displayName)}
+                    >
+                      <Text style={[styles.actionPillText, highlighted && { color: '#FFFFFF' }]}>
+                        {highlighted ? '✓ ' : ''}@{m.displayName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </>
             )}
           </ScrollView>
         )}
@@ -703,19 +857,26 @@ export function GroupChatPane({
           <TouchableOpacity
             style={[styles.actionPill, (showAttachTray || !!attachedPostcardId) && { backgroundColor: '#FFE5D8' }]}
             onPress={() => {
+              commitStagedMentions(true, false);
               setShowAttachTray(v => !v);
-              setShowMentionBar(false);
               if (!showAttachTray) PawPartyBridge.loadPostcards();
             }}
           >
             <Text style={styles.actionPillText}>📷</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.actionPill, (showMentionBar || activeMentionIds.length > 0) && { backgroundColor: '#FFE5D8' }]}
+            style={[
+              styles.actionPill,
+              (showMentionBar || activeMentionIds.length > 0 || stagedMentionUids.length > 0) && { backgroundColor: '#FFE5D8' },
+            ]}
             onPress={() => {
-              setMentionQuery(null);
-              setShowMentionBar(v => !v);
-              setShowAttachTray(false);
+              if (showMentionBar) {
+                commitStagedMentions(true);
+              } else {
+                setMentionQuery(null);
+                setShowMentionBar(true);
+                setShowAttachTray(false);
+              }
             }}
           >
             <Text style={styles.actionPillText}>@</Text>

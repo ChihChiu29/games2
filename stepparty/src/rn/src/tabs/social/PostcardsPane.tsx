@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PostcardView } from '../../components/PostcardView';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
 import { t3 } from '../../i18n';
-import { formatRelativeTime, styles } from '../../theme';
+import { COLORS, formatRelativeTime, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
 
 interface PostcardsPaneProps {
@@ -13,10 +13,42 @@ interface PostcardsPaneProps {
   combinedPostcards: { card: PostcardData; inTransit: boolean }[];
 }
 
+type InventoryFilter = 'all' | 'souvenir' | 'created' | 'friends';
+
 export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: PostcardsPaneProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
   const dialog = useDialog();
+  const [filter, setFilter] = useState<InventoryFilter>('all');
+  const myUid = state.profile.userId;
+
+  const counts = useMemo(() => {
+    let souvenir = 0;
+    let created = 0;
+    let friends = 0;
+    for (const { card } of combinedPostcards) {
+      if (card.isSouvenir) souvenir += 1;
+      else if (card.fromUserId === myUid) created += 1;
+      else friends += 1;
+    }
+    return { all: combinedPostcards.length, souvenir, created, friends };
+  }, [combinedPostcards, myUid]);
+
+  const visiblePostcards = useMemo(() => {
+    if (filter === 'all') return combinedPostcards;
+    return combinedPostcards.filter(({ card }) => {
+      if (filter === 'souvenir') return card.isSouvenir;
+      if (filter === 'created') return !card.isSouvenir && card.fromUserId === myUid;
+      return !card.isSouvenir && card.fromUserId !== myUid;
+    });
+  }, [combinedPostcards, filter, myUid]);
+
+  const filterChips: { id: InventoryFilter; label: string; count: number }[] = [
+    { id: 'all', label: t3(lang, 'All', '全部', '전체'), count: counts.all },
+    { id: 'souvenir', label: t3(lang, '⭐ 5♥ Pets', '⭐ 5♥ 寵物', '⭐ 5♥ 펫'), count: counts.souvenir },
+    { id: 'created', label: t3(lang, '🎨 Created', '🎨 自製', '🎨 만든 엽서'), count: counts.created },
+    { id: 'friends', label: t3(lang, '✉️ Friends', '✉️ 好友', '✉️ 친구'), count: counts.friends },
+  ];
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -24,9 +56,9 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
         <Text style={styles.mutedText}>
           {t3(
             lang,
-            `${combinedPostcards.length} postcards`,
-            `共 ${combinedPostcards.length} 張明信片`,
-            `엽서 ${combinedPostcards.length}장`,
+            `${combinedPostcards.length} postcards · Tap any to send`,
+            `共 ${combinedPostcards.length} 張明信片 · 點擊可直接寄給好友`,
+            `엽서 ${combinedPostcards.length}장 · 탭해서 친구에게 바로 보내기`,
           )}
         </Text>
         <TouchableOpacity
@@ -45,25 +77,58 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
           }
         >
           <Text style={styles.primaryBtnText}>
-            ✉️ {t3(lang, 'Send Postcard', '寄明信片', '엽서 보내기')}
+            ✨ {t3(lang, 'New', '製作', '만들기')}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {combinedPostcards.length === 0 ? (
+      {/* Postcard Inventory filter bar */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginBottom: 10 }}
+        contentContainerStyle={{ gap: 6 }}
+      >
+        {filterChips.map(ch => {
+          const active = filter === ch.id;
+          return (
+            <TouchableOpacity
+              key={ch.id}
+              style={[
+                styles.actionPill,
+                { backgroundColor: active ? COLORS.coral : '#FFF', borderWidth: 1, borderColor: active ? COLORS.coral : COLORS.border },
+              ]}
+              onPress={() => setFilter(ch.id)}
+            >
+              <Text style={[styles.actionPillText, { color: active ? '#FFF' : COLORS.muted }]}>
+                {ch.label} ({ch.count})
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {visiblePostcards.length === 0 ? (
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
           <Text style={{ fontSize: 28 }}>✉️</Text>
           <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
-            {t3(
-              lang,
-              'No postcards yet! Raise a pet to 5♥ or send one to a friend.',
-              '還沒有明信片！把寵物養到 5♥ 或和朋友互寄明信片吧。',
-              '아직 엽서가 없어요! 펫을 5♥까지 키우거나 친구에게 엽서를 보내보세요.',
-            )}
+            {filter === 'all'
+              ? t3(
+                  lang,
+                  'No postcards yet! Raise a pet to 5♥ or create one to send to a friend.',
+                  '還沒有明信片！把寵物養到 5♥ 或製作一張明信片寄給好友吧。',
+                  '아직 엽서가 없어요! 펫을 5♥까지 키우거나 친구에게 엽서를 만들어 보세요.',
+                )
+              : t3(
+                  lang,
+                  'No postcards in this category yet.',
+                  '這個分類目前還沒有明信片喔。',
+                  '이 분류에는 아직 엽서가 없어요.',
+                )}
           </Text>
         </View>
       ) : (
-        combinedPostcards.map(({ card: pc, inTransit }) => {
+        visiblePostcards.map(({ card: pc, inTransit }) => {
           const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
           return (
             <TouchableOpacity
@@ -89,7 +154,9 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
                       )
                     : pc.isSouvenir
                       ? t3(lang, '⭐ 5♥ Souvenir', '⭐ 5♥ 專屬紀念', '⭐ 5♥ 기념 엽서')
-                      : `✉️ ${pc.fromDisplayName}`}
+                      : pc.fromUserId === myUid
+                        ? t3(lang, '🎨 Created by Me', '🎨 我的創作', '🎨 내가 만든 엽서')
+                        : `✉️ ${pc.fromDisplayName}`}
                   {isPinned ? ' 📌' : ''}
                 </Text>
                 <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, lang)}</Text>

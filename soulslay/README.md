@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.5.0 (100% Bespoke Enemy Standee Art — All 48/48 Enemies Unique! — OTA Only)
+- **29 New Hand-Painted Enemy Standees (`src/public/art/enemy_*.webp`, `artMap.ts`):** Generated bespoke dark-fantasy Dark Paper Mario transparent `512×512` standee cutouts for every remaining StS 1+2 minion and elite (`Cultist`, `Jaw Worm`, `Red Louse`, `Acid Slime`, `Gremlin Nob`, `Lagavulin`, `Book of Stabbing`, `Giant Head`, `Byrd`, `Blue Slaver`, `Snecko`, `Snake Plant`, `Taskmaster`, `Nemesis`, `Orb Walker`, `Spire Shield & Spear`, `Ancient Sentry`, `Axebot`, `Spire Growth`, `Soul Nexus`, `Devoted Sculptor`, `Shrinker Beetle`, `Terror Eel`, `Living Fog`, `Phantasmal Gardener`, `Spiny Toad`, `Frog Knight`, `Skulking Colony`, `Decimillipede`).
+- **Automated Uniqueness Guard (`engine.test.ts`):** Added 20th Vitest test proving all 48+ enemies in `CONTENT_REGISTRY` map to 100% unique bespoke `.webp` standees with zero shared fallbacks.
+
 ### Content v3.4.1 (v3.4.0 UI Polish Fixes — OTA Only)
 - **Independent QA Fixes (`CombatScreen.tsx`, `styles.css`):** Removed erroneous player stance aura from enemy standees, targeted `.hand-row .game-card:not(.dragging):hover` for compact-viewport zoom, and added high-contrast `#e8fffd` text styling for `.hp-bone-stamp .hp-shield-num` over the Osty skull crest.
 

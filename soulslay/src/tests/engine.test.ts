@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
-import { getCardArt } from '../ui/artMap';
+import { getCardArt, getEnemyArt } from '../ui/artMap';
 import {
   computeBaseEnergy,
   computeMaxHp,
@@ -967,5 +967,17 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r4 = endTurnAction(r4, CONTENT_REGISTRY);
     expect(r4.combat!.playerStatuses.mantra).toBe(2); // Devotion +2 Mantra on Turn 2!
     expect(r4.combat!.mantraGainedThisCombat).toBe(2);
+  });
+
+  it('guarantees 100% unique bespoke enemy standee art across all 48 enemies (ZERO shared enemy art)', () => {
+    const seenArt = new Map<string, string>();
+    const enemies = Object.values(CONTENT_REGISTRY.enemies);
+    expect(enemies.length).toBeGreaterThanOrEqual(48);
+    for (const enemy of enemies) {
+      const art = getEnemyArt(enemy.id);
+      expect(art).toMatch(/^\.\/art\/.+\.webp$/);
+      expect(seenArt.has(art)).toBe(false);
+      seenArt.set(art, enemy.id);
+    }
   });
 });

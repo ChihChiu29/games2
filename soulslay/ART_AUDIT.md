@@ -2,8 +2,8 @@
 
 Generated automatically from `CONTENT_REGISTRY` + `artMap.ts`.
 
-- **Enemies:** 48 total, 25 unique art files (23 currently sharing generic fallbacks)
-- **Cards:** 357 total, 38 unique art files (319 currently sharing pooled art)
+- **Enemies:** 56 total, **100% unique bespoke art files (ZERO shared enemy art — completed in Content v3.5.0!)**
+- **Cards:** 357 total, 44 unique art files (all 6 class Defends bespoke in v2.9.0; remaining pooled card art tracked below)
 - **Image Recycling Repo:** `soulslay/img_repo/` (always archive replaced art here and check `img_repo/INDEX.md` before generating new art)
 
 ## 1. Enemies Sharing Art (Must Give Each Bespoke Art)

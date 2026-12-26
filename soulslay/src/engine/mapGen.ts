@@ -1,6 +1,11 @@
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type { MapNode, MapNodeType, WorldMap } from './types';
+import {
+  isPlayerFootprintWalkable,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from './worldCollisionData';
 
 interface HandcraftedNodeSpec {
   id: string;
@@ -260,9 +265,132 @@ const AREA_GATE_LOCKS: Record<string, string> = {
   gl_bonfire_landing: 'bc_time_gate',
 };
 
+const RED_FOG_BOSS_IDS = new Set([
+  'ex_guardian_gate',
+  'un_vantom_gate',
+  'sc_automaton_gate',
+  'hg_insatiable_gate',
+  'bc_time_gate',
+  'gl_doormaker_gate',
+  'gl_corrupt_heart',
+]);
+
+interface RegionBounds {
+  areaIndex: number;
+  biomeId: string;
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  extraCount: number;
+  elites: string[];
+  minionNames: string[];
+  eventNames: string[];
+  treasureNames: string[];
+}
+
+const DENSE_REGIONS: RegionBounds[] = [
+  {
+    areaIndex: 0,
+    biomeId: 'exordium_outskirts',
+    xMin: 260,
+    xMax: 1360,
+    yMin: 1320,
+    yMax: 2450,
+    extraCount: 20,
+    elites: ['gremlin_nob', 'lagavulin', 'three_sentries'],
+    minionNames: ['Ashen Patrol', 'Crumbling Watch', 'Hollow Ambush', 'Blighted Camp', 'Scorched Road', 'Weeping Steps', 'Cinder Outpost', 'Rusted Palisade'],
+    eventNames: ['Mossy Obelisk', 'Forgotten Wayside', 'Fallen Knight Altar', 'Whispering Well'],
+    treasureNames: ['Buried Strongbox', 'Sunken Reliquary', 'Knight’s Cache'],
+  },
+  {
+    areaIndex: 1,
+    biomeId: 'overgrown_undercroft',
+    xMin: 350,
+    xMax: 1920,
+    yMin: 400,
+    yMax: 1320,
+    extraCount: 24,
+    elites: ['phantasmal_gardener', 'gremlin_nob', 'lagavulin'],
+    minionNames: ['Spore Glade', 'Root-Choked Trail', 'Fungal Ambush', 'Briar Crossing', 'Mire Hollow', 'Tangled Thicket', 'Mossy Ruin', 'Overgrown Weir'],
+    eventNames: ['Hollow Oak Shrine', 'Singing Brook Altar', 'Spore-Crowned Idol', 'Druid Stone'],
+    treasureNames: ['Root-Wrapped Chest', 'Sunken Hollow Cache', 'Sylvan Strongbox'],
+  },
+  {
+    areaIndex: 2,
+    biomeId: 'sunken_city',
+    xMin: 1920,
+    xMax: 3060,
+    yMin: 320,
+    yMax: 1240,
+    extraCount: 20,
+    elites: ['book_of_stabbing', 'gremlin_leader', 'slavers_taskmaster'],
+    minionNames: ['Flooded Cloister', 'Broken Cistern', 'Sunken Arcade', 'Aqueduct Pier', 'Tidal Courtyard', 'Drowned Belfry', 'Rusted Sluice', 'Canal Watch'],
+    eventNames: ['Clockwork Fountain', 'Drowned Bell-Shrine', 'Gilded Mosaic', 'Sunken Ossuary'],
+    treasureNames: ['Submerged Vault', 'Artificer’s Coffer', 'Cistern Reliquary'],
+  },
+  {
+    areaIndex: 3,
+    biomeId: 'hive_and_gloam',
+    xMin: 3060,
+    xMax: 4120,
+    yMin: 340,
+    yMax: 1480,
+    extraCount: 22,
+    elites: ['soul_nexus', 'terror_eel', 'book_of_stabbing'],
+    minionNames: ['Chitin Ledge', 'Gloam Fissure', 'Crag Ambush', 'Resin Gallery', 'Misty Ridge', 'Abyssal Scree', 'Howling Pass', 'Hive Nest'],
+    eventNames: ['Amber Monolith', 'Chasm Echo Shrine', 'Nectar Basin', 'Obsidian Cairn'],
+    treasureNames: ['Resin-Sealed Chest', 'Cliffside Cache', 'Gloam Strongbox'],
+  },
+  {
+    areaIndex: 4,
+    biomeId: 'beyond_citadel',
+    xMin: 3040,
+    xMax: 4260,
+    yMin: 1480,
+    yMax: 2450,
+    extraCount: 20,
+    elites: ['giant_head', 'nemesis', 'reptomancer'],
+    minionNames: ['Obsidian Causeway', 'Cinder Bastion', 'Ash Rampart', 'Volcanic Rift', 'Spire Garrison', 'Shattered Keep', 'Ember Terrace', 'Void Watch'],
+    eventNames: ['Astral Sundial', 'Obsidian Font', 'Pendulum Altar', 'Shattered Mirror'],
+    treasureNames: ['Citadel Armory', 'Astral Reliquary', 'Volcanic Coffer'],
+  },
+  {
+    areaIndex: 5,
+    biomeId: 'glory_abyssal_heart',
+    xMin: 1440,
+    xMax: 2560,
+    yMin: 1480,
+    yMax: 2520,
+    extraCount: 16,
+    elites: ['spire_shield_spear', 'giant_head', 'nemesis'],
+    minionNames: ['Gilded Cloister', 'Marble Steps', 'Sovereign Guard', 'Cathedral Nave', 'Choir Gallery', 'Sunlit Terrace', 'Relic Walk'],
+    eventNames: ['Gilded Confession', 'Crown-Bearer Altar', 'Heart-Song Shrine'],
+    treasureNames: ['Sovereign Treasury', 'Gilded Strongbox', 'Cathedral Vault'],
+  },
+];
+
+/** Nudges a coordinate to the nearest walkable interior terrain cell if it sits right on a coastline. */
+function snapToWalkable(x: number, y: number): { x: number; y: number } {
+  if (isPlayerFootprintWalkable(x, y, 16)) return { x, y };
+  for (let r = 20; r <= 240; r += 20) {
+    for (let a = 0; a < 16; a++) {
+      const ang = (a / 16) * Math.PI * 2;
+      const nx = Math.round(x + Math.cos(ang) * r);
+      const ny = Math.round(y + Math.sin(ang) * r);
+      if (isPlayerFootprintWalkable(nx, ny, 16)) {
+        return { x: nx, y: ny };
+      }
+    }
+  }
+  return { x, y };
+}
+
 /**
- * Hand-crafted Landmark World Map aligned directly to `world_atlas_parchment.webp`,
- * with seeded per-run minion pack & shrine event variation.
+ * Giant Hand-Crafted + Dense Free-Roam Overworld Map aligned directly to `world_atlas_4k.webp`
+ * and its baked walkability collision mask (`worldCollisionData.ts`).
+ * Includes 81 iconic landmarks (all 19 StS 1+2 bosses, 18 bonfires, 6 secret vaults)
+ * PLUS ~120 dense seeded overworld encounters, shrines, caches, and roaming elites (~200 POIs total).
  */
 export function generateWorldMap(seed: number, registry: ContentRegistry): WorldMap {
   const rng = new SeededRng(seed ^ 0x51a7f00d);
@@ -273,19 +401,27 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
   for (const spec of HANDCRAFTED_NODES) {
     const isStart = spec.id === 'ex_bonfire_south';
     const minionPool = MINION_POOLS[spec.biomeId] ?? MINION_POOLS.exordium_outskirts;
+    const pos = snapToWalkable(spec.x, spec.y);
     nodes[spec.id] = {
       id: spec.id,
       biomeId: spec.biomeId,
       areaIndex: spec.areaIndex,
       name: spec.name,
       type: spec.type,
-      x: spec.x,
-      y: spec.y,
+      x: pos.x,
+      y: pos.y,
       connections: [],
       cleared: isStart,
       active: true,
       visited: isStart,
+      discovered: isStart,
       lit: isStart ? true : spec.type === 'bonfire' ? false : undefined,
+      fogColor:
+        spec.type === 'boss'
+          ? RED_FOG_BOSS_IDS.has(spec.id)
+            ? 'red'
+            : 'white'
+          : undefined,
       secret: spec.secret,
       lockedByBossId: spec.lockedByBossId ?? AREA_GATE_LOCKS[spec.id],
       unlocksShortcut: spec.unlocksShortcut,
@@ -301,6 +437,78 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
     if (!a || !b) continue;
     if (!a.connections.includes(bId)) a.connections.push(bId);
     if (!b.connections.includes(aId)) b.connections.push(aId);
+  }
+
+  // Populate dense free-roam overworld encounters, shrines, caches & elites strictly on walkable terrain!
+  const placedNodes = Object.values(nodes);
+  const bossNodes = placedNodes.filter((n) => n.type === 'boss');
+
+  const isTooClose = (x: number, y: number, minDist = 108): boolean => {
+    for (const bn of bossNodes) {
+      if (Math.hypot(x - bn.x, y - bn.y) < 155) return true;
+    }
+    for (const n of placedNodes) {
+      if (Math.hypot(x - n.x, y - n.y) < minDist) return true;
+    }
+    return false;
+  };
+
+  for (const reg of DENSE_REGIONS) {
+    const minionPool = MINION_POOLS[reg.biomeId] ?? MINION_POOLS.exordium_outskirts;
+    let spawned = 0;
+    let attempts = 0;
+    while (spawned < reg.extraCount && attempts < reg.extraCount * 45) {
+      attempts += 1;
+      const x = Math.round(reg.xMin + rng.next() * (reg.xMax - reg.xMin));
+      const y = Math.round(reg.yMin + rng.next() * (reg.yMax - reg.yMin));
+      if (x < 100 || x > WORLD_WIDTH - 100 || y < 100 || y > WORLD_HEIGHT - 100) continue;
+      if (!isPlayerFootprintWalkable(x, y, 22)) continue;
+      if (isTooClose(x, y, 108)) continue;
+
+      // Roll POI type: ~62% minion pack, 16% shrine event, 12% treasure cache, 10% roaming elite
+      const roll = rng.next();
+      let type: MapNodeType = 'minion';
+      let name = rng.pick(reg.minionNames);
+      let enemyIds: string[] | undefined = rng.pick(minionPool);
+      let eventId: string | undefined;
+
+      if (roll >= 0.90) {
+        type = 'elite';
+        const eid = rng.pick(reg.elites);
+        enemyIds = [eid];
+        name = registry.enemies[eid]?.name ?? 'Roaming Elite';
+      } else if (roll >= 0.78) {
+        type = 'treasure';
+        enemyIds = undefined;
+        name = rng.pick(reg.treasureNames);
+      } else if (roll >= 0.62) {
+        type = 'event';
+        enemyIds = undefined;
+        eventId = pickEvent();
+        name = rng.pick(reg.eventNames);
+      }
+
+      const id = `dense_a${reg.areaIndex}_${spawned}`;
+      const denseNode: MapNode = {
+        id,
+        biomeId: reg.biomeId,
+        areaIndex: reg.areaIndex,
+        name,
+        type,
+        x,
+        y,
+        connections: [],
+        cleared: false,
+        active: true,
+        visited: false,
+        discovered: false,
+        enemyIds,
+        eventId,
+      };
+      nodes[id] = denseNode;
+      placedNodes.push(denseNode);
+      spawned += 1;
+    }
   }
 
   return {

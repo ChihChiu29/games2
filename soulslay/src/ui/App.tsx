@@ -13,8 +13,8 @@ import {
   fastTravelToBonfire,
   finishEnemyTurnAction,
   finishReward,
+  interactWithNodeAction,
   levelUpAttribute,
-  moveToNode,
   playCardAction,
   purifyCardAtBonfire,
   resolveEnemyStepAction,
@@ -24,6 +24,7 @@ import {
   startNextNgPlus,
   toggleEquipRelicAction,
   toggleGameModeAction,
+  updatePlayerPositionAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
 import type { CardInstance, GameState } from '../engine/types';
@@ -228,9 +229,18 @@ export function App() {
               <WorldMapScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
-                onTravel={(nodeId) => {
+                onMovePosition={(x, y) => {
+                  setGameState((prev) =>
+                    prev && prev.screen === 'map'
+                      ? updatePlayerPositionAction(prev, x, y, CONTENT_REGISTRY)
+                      : prev,
+                  );
+                }}
+                onInteractNode={(nodeId) => {
                   playSfx('click');
-                  setGameState((prev) => (prev ? moveToNode(prev, nodeId, CONTENT_REGISTRY) : prev));
+                  setGameState((prev) =>
+                    prev ? interactWithNodeAction(prev, nodeId, CONTENT_REGISTRY) : prev,
+                  );
                 }}
               />
             )}

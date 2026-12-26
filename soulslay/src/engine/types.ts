@@ -324,8 +324,12 @@ export interface MapNode {
   /** Minion nodes reactivate on bonfire rest/death; one-time nodes do not. */
   active: boolean;
   visited: boolean;
+  /** True once the player has come within discovery range (shows icon on map). */
+  discovered?: boolean;
   lit?: boolean;
-  /** Secret illusory node hidden until an adjacent node is visited. */
+  /** Boss arena fog-wall warning tint ('red' for major gate/final bosses, 'white' for roaming bosses). */
+  fogColor?: 'white' | 'red';
+  /** Secret illusory node hidden until an adjacent node is visited or discovered on foot. */
   secret?: boolean;
   areaIndex?: number;
   enemyIds?: string[];
@@ -505,6 +509,12 @@ export interface RunStats {
 
 export type GameMode = 'dev' | 'normal';
 
+export interface FogCircle {
+  x: number;
+  y: number;
+  r: number;
+}
+
 export interface GameState {
   saveVersion: number;
   gameMode: GameMode;
@@ -527,6 +537,11 @@ export interface GameState {
   map: WorldMap;
   currentNodeId: string;
   lastBonfireNodeId: string;
+  /** Free-roam world coordinates (0..4600, 0..2800). */
+  playerX: number;
+  playerY: number;
+  /** Explored lantern circles for smooth Fog of War in 'normal' mode. */
+  exploredFog: FogCircle[];
   bloodstain: Bloodstain | null;
   purifiesUsed: number;
   stats: RunStats;

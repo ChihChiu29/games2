@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.0.0 (2.5D Free-Roam Tabletop Overworld, 4K Atlas, Collision Mask & Boss Fog Walls — OTA Only)
+- **4K High-Res World Atlas + Baked Walkability Collision Mask (`world_atlas_4k.webp`, `worldCollisionData.ts`):** Upgraded the illustrated parchment continent to seamless `3840×2160` 4K resolution and carved a `230×140` coastline collision mask directly from the artwork (blocking oceans/bays/straits with smooth wall-sliding movement and a hand-inked Grand Stone Sea-Bridge to Glory Island).
+- **Dense ~200-POI Free-Roam World (`mapGen.ts`):** Expanded from 81 landmarks to ~200 dense overworld encounters, roaming elites, shrines, caches, 18 Bonfires, 6 Secret Vaults, and all 19 StS 1+2 Bosses — every POI verified on walkable terrain.
+- **Free-Roam Controls (`WorldMapScreen.tsx`):** Added 60 FPS **WASD / Arrow keys** movement on desktop + antique brass **Virtual Thumbstick Controller** for mobile/touch (also toggleable on web).
+- **2.5D Tabletop Diorama & White/Red Boss Fog Walls:** Tilted 2.5D perspective plane in zoomed-in **Gaming Mode** with upright cardboard standees (`hero_*.webp`, `boss_*.webp`, enemies) & ground shadows, swirling **White & Crimson Dark Souls Boss Fog Walls** warning of boss arenas, and smooth flattening to top-down **Overview Mode**.
+- **Proximity Rules & Bonfire Teleport (`game.ts`):** Hostile battles auto-trigger on proximity (`< x` distance); Shops/Events/Bonfires/Treasures are discovered on proximity and triggered by clicking or pressing the contextual **Interact `[E]`** button; defeated respawning minions turn **grey**, while defeated Elites & Bosses are **removed**; **Bonfire Teleport** is available right from the start.
+- **Camera Modes & Smooth Lantern Fog of War:** `DEV` mode reveals the full world with free mouse-wheel zoom & pan; `NORMAL` mode shrouds unexplored land in smooth circular lantern Fog of War and locks camera to 2 clean modes: **Gaming Mode** (fully zoomed in) and **Overview Mode** (fully zoomed out, `[M]`).
+
 ### Content v1.4.0 (Hand-Crafted Landmark Map, DEV/NORMAL Fog-of-War Modes & Safe-Path Auto-Travel — OTA Only)
 - **Hand-Crafted Image-Aligned World Map (`mapGen.ts`):** Placed 81 iconic locations pixel-accurately onto the real painted landmarks of `world_atlas_parchment.webp` (towers, ruined courtyards, forest lakes, twin aqueducts, mountain peaks, obsidian citadel, gilded cathedral) connected by sparse, sensible geography-respecting trails — with all 19 StS 1+2 Bosses, 18 Bonfires, shortcuts, and hidden vaults.
 - **Two Modes (`DEV` / `NORMAL` Fog of War):** Added `gameMode: 'dev' | 'normal'` (defaulting to `'dev'` for now, toggleable in Top HUD). `DEV` reveals the entire world map; `NORMAL` hides unexplored regions under Fog of War until discovered by exploration.

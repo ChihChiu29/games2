@@ -19,6 +19,8 @@ import {
   finishEnemyTurnAction,
   finishReward,
   findSafePathToNode,
+  getNearbyInteractableNode,
+  interactWithNodeAction,
   isNodeDiscovered,
   levelUpAttribute,
   moveToNode,
@@ -31,10 +33,12 @@ import {
   startNextNgPlus,
   toggleEquipRelicAction,
   toggleGameModeAction,
+  updatePlayerPositionAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
 import { addRelicToState, getRelicLevel, getRelicValue } from '../engine/relics';
 import type { GameState } from '../engine/types';
+import { isWorldPointWalkable, resolveWorldMovement } from '../engine/worldCollisionData';
 
 function findAdjacentMinionNode(run: GameState): string {
   const start = run.map.nodes[run.currentNodeId];
@@ -64,11 +68,18 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run1.hp).toBe(computeMaxHp(68, run1.attributes));
 
     const allNodes = Object.values(run1.map.nodes);
-    expect(allNodes.length).toBe(81);
+    expect(allNodes.length).toBeGreaterThanOrEqual(180);
     expect(run1.map.biomes.length).toBe(6);
     expect(run1.map.finalBossNodeId).toBe('gl_corrupt_heart');
 
-    // Verify 100% BFS reachability from startNodeId
+    // Verify 100% of ALL POIs (landmarks + dense overworld encounters) sit on walkable terrain!
+    for (const n of allNodes) {
+      expect(isWorldPointWalkable(n.x, n.y), `POI ${n.id} (${n.x},${n.y}) in ocean!`).toBe(true);
+    }
+
+    // Verify all 81 core landmarks remain connected & reach final boss
+    const coreNodes = allNodes.filter((n) => !n.id.startsWith('dense_'));
+    expect(coreNodes.length).toBe(81);
     const visited = new Set<string>();
     const queue = [run1.map.startNodeId];
     while (queue.length > 0) {
@@ -79,21 +90,18 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
         if (!visited.has(nxt)) queue.push(nxt);
       }
     }
-    expect(visited.size).toBe(allNodes.length);
+    expect(visited.size).toBe(coreNodes.length);
     expect(visited.has(run1.map.finalBossNodeId!)).toBe(true);
 
-    // Sparse connectivity check (average degree < 3.2)
-    const avgDeg =
-      allNodes.reduce((acc, n) => acc + n.connections.length, 0) / allNodes.length;
-    expect(avgDeg).toBeGreaterThanOrEqual(1.9);
-    expect(avgDeg).toBeLessThan(3.2);
-
-    // Secrets & ALL 19 StS 1+2 Bosses represented on the map!
+    // Secrets & ALL 19 StS 1+2 Bosses represented on the map with White/Red Boss Fog!
     const secretNodes = allNodes.filter((n) => n.secret);
     expect(secretNodes.length).toBe(6);
 
     const bossNodes = allNodes.filter((n) => n.type === 'boss');
     expect(bossNodes.length).toBe(19);
+    for (const b of bossNodes) {
+      expect(b.fogColor === 'white' || b.fogColor === 'red').toBe(true);
+    }
     const bossEnemyIds = new Set(bossNodes.flatMap((n) => n.enemyIds ?? []));
     expect(bossEnemyIds.has('boss_guardian')).toBe(true);
     expect(bossEnemyIds.has('boss_hexaghost')).toBe(true);
@@ -142,8 +150,12 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
           }
         }
       }
-      expect(reached.size, `Softlock detected on seed ${s}`).toBe(Object.keys(r.map.nodes).length);
+      const coreCount = Object.values(r.map.nodes).filter((n) => !n.id.startsWith('dense_')).length;
+      expect(reached.size, `Softlock detected on seed ${s}`).toBe(coreCount);
       expect(reached.has(r.map.finalBossNodeId!), `Heart unreachable on seed ${s}`).toBe(true);
+      for (const n of Object.values(r.map.nodes)) {
+        expect(isWorldPointWalkable(n.x, n.y), `Unwalkable POI ${n.id} on seed ${s}`).toBe(true);
+      }
     }
   });
 
@@ -524,5 +536,47 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.screen).toBe('shop');
     expect(run.map.nodes.ex_south_ruins.visited).toBe(true);
     expect(run.map.nodes.ex_east_gate.visited).toBe(true);
+  });
+
+  it('supports v2.0.0 free-roam collision mask, proximity discovery, hostile auto-trigger, friendly interact & bonfire teleport', () => {
+    let run = createNewRun('ironclad', 2026, CONTENT_REGISTRY);
+    // Start bonfire is walkable; ocean (150, 150) is strictly blocked!
+    expect(isWorldPointWalkable(run.playerX, run.playerY)).toBe(true);
+    expect(isWorldPointWalkable(150, 150)).toBe(false);
+    expect(isWorldPointWalkable(2100, 1500)).toBe(false); // Central bay water blocked!
+
+    // Sliding collision moves smoothly on land and blocks walking into ocean
+    const landStep = resolveWorldMovement(run.playerX, run.playerY, 10, -10, 14);
+    expect(landStep.moved).toBe(true);
+
+    // Switch to NORMAL mode to verify proximity discovery + lantern Fog of War
+    run = toggleGameModeAction(run);
+    expect(run.gameMode).toBe('normal');
+    const shop = run.map.nodes.ex_strait_tower;
+    expect(shop.discovered).toBe(false);
+
+    // Walk within discovery/interact distance of Shop -> discovers it WITHOUT auto-opening!
+    run = updatePlayerPositionAction(run, shop.x - 45, shop.y, CONTENT_REGISTRY);
+    expect(run.screen).toBe('map');
+    expect(run.map.nodes.ex_strait_tower.discovered).toBe(true);
+    expect(getNearbyInteractableNode(run)?.id).toBe('ex_strait_tower');
+
+    // Triggering interact button / clicking discovered shop while close opens it!
+    run = interactWithNodeAction(run, 'ex_strait_tower', CONTENT_REGISTRY);
+    expect(run.screen).toBe('shop');
+    run.screen = 'map';
+
+    // Bonfire teleport works right from the beginning!
+    run = interactWithNodeAction(run, 'ex_bonfire_south', CONTENT_REGISTRY);
+    expect(run.screen).toBe('bonfire');
+    expect(run.playerX).toBe(run.map.nodes.ex_bonfire_south.x);
+    expect(run.playerY).toBe(run.map.nodes.ex_bonfire_south.y);
+    run.screen = 'map';
+
+    // Walking close to an active hostile enemy AUTO-TRIGGERS combat immediately!
+    const enemyNode = run.map.nodes.ex_south_ruins;
+    run = updatePlayerPositionAction(run, enemyNode.x - 20, enemyNode.y, CONTENT_REGISTRY);
+    expect(run.screen).toBe('combat');
+    expect(run.combat?.nodeId).toBe('ex_south_ruins');
   });
 });

@@ -20,6 +20,24 @@ import {
   type ShopItem,
 } from './types';
 
+export const POI_DISCOVER_RADIUS = 175;
+export const POI_INTERACT_RADIUS = 105;
+export const ENEMY_TRIGGER_RADIUS = 48;
+export const ELITE_TRIGGER_RADIUS = 56;
+export const BOSS_TRIGGER_RADIUS = 72;
+export const BOSS_FOG_WARNING_RADIUS = 114;
+export const FOG_LANTERN_RADIUS = 230;
+
+function addExploredFogCircle(state: GameState, x: number, y: number, r = FOG_LANTERN_RADIUS): void {
+  const trail = state.exploredFog;
+  for (let i = trail.length - 1; i >= Math.max(0, trail.length - 18); i--) {
+    if (Math.hypot(trail[i].x - x, trail[i].y - y) < 62) {
+      return;
+    }
+  }
+  trail.push({ x: Math.round(x), y: Math.round(y), r });
+}
+
 function cloneState(state: GameState): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
 }
@@ -41,6 +59,9 @@ export function createNewRun(
   });
 
   const map = generateWorldMap(seed + ngPlus * 7919, registry);
+  const startNode = map.nodes[map.startNodeId];
+  const startX = startNode?.x ?? 900;
+  const startY = startNode?.y ?? 2240;
 
   return {
     saveVersion: SAVE_VERSION,
@@ -70,6 +91,9 @@ export function createNewRun(
     map,
     currentNodeId: map.startNodeId,
     lastBonfireNodeId: map.startNodeId,
+    playerX: startX,
+    playerY: startY,
+    exploredFog: [{ x: startX, y: startY, r: FOG_LANTERN_RADIUS }],
     bloodstain: null,
     purifiesUsed: 0,
     stats: {
@@ -92,8 +116,236 @@ export function isNodeDiscovered(state: GameState, nodeId: string): boolean {
   const node = state.map.nodes[nodeId];
   if (!node) return false;
   if (state.gameMode === 'dev') return true;
-  if (node.visited || node.lit) return true;
+  if (node.discovered || node.visited || node.lit) return true;
   return node.connections.some((cid) => state.map.nodes[cid]?.visited);
+}
+
+/** Returns the closest friendly POI (bonfire, shop, event, treasure) within interaction radius. */
+export function getNearbyInteractableNode(state: GameState): import('./types').MapNode | null {
+  let best: import('./types').MapNode | null = null;
+  let bestDist = Infinity;
+  for (const node of Object.values(state.map.nodes)) {
+    if (
+      node.type !== 'bonfire' &&
+      node.type !== 'shop' &&
+      node.type !== 'event' &&
+      node.type !== 'treasure'
+    ) {
+      continue;
+    }
+    if ((node.type === 'event' || node.type === 'treasure') && !node.active) continue;
+    const d = Math.hypot(node.x - state.playerX, node.y - state.playerY);
+    if (d <= POI_INTERACT_RADIUS && d < bestDist) {
+      best = node;
+      bestDist = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Updates free-roam world position, reveals Fog of War, discovers nearby POIs,
+ * lights touched bonfires, recovers safe bloodstains, and auto-triggers hostile battles
+ * when within proximity radius.
+ */
+export function updatePlayerPositionAction(
+  prevState: GameState,
+  nextX: number,
+  nextY: number,
+  registry: ContentRegistry,
+): GameState {
+  const state = cloneState(prevState);
+  state.playerX = nextX;
+  state.playerY = nextY;
+  addExploredFogCircle(state, nextX, nextY);
+
+  let nearestNodeId = state.currentNodeId;
+  let nearestNodeDist = Infinity;
+
+  // 1. Discover nearby POIs, light bonfires on close approach, and check hostile auto-triggers
+  let hostileTrigger: import('./types').MapNode | null = null;
+  let hostileDist = Infinity;
+
+  for (const node of Object.values(state.map.nodes)) {
+    const d = Math.hypot(node.x - nextX, node.y - nextY);
+    if (d < nearestNodeDist) {
+      nearestNodeDist = d;
+      nearestNodeId = node.id;
+    }
+
+    if (d <= POI_DISCOVER_RADIUS && !node.discovered) {
+      node.discovered = true;
+    }
+
+    // Auto-kindle bonfires when you walk right beside them so they join the teleport network!
+    if (node.type === 'bonfire' && !node.lit && d <= POI_INTERACT_RADIUS) {
+      node.lit = true;
+      node.cleared = true;
+      node.discovered = true;
+      node.visited = true;
+      state.lastBonfireNodeId = node.id;
+      state.toast = `Bonfire Lit: ${node.name} (Fast Travel unlocked!)`;
+    }
+
+    // Recover safe bloodstain on contact
+    if (
+      state.bloodstain &&
+      state.bloodstain.nodeId === node.id &&
+      (node.type === 'bonfire' || !node.active) &&
+      d <= 65
+    ) {
+      state.souls += state.bloodstain.souls;
+      state.toast = `Recovered ${state.bloodstain.souls} Souls from your Bloodstain!`;
+      state.bloodstain = null;
+    }
+
+    // Hostile auto-trigger check (cannot avoid once you step into aggro range!)
+    if ((node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && node.active) {
+      const locked = Boolean(
+        node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
+      );
+      if (locked) continue;
+      const trigR =
+        node.type === 'boss'
+          ? BOSS_TRIGGER_RADIUS
+          : node.type === 'elite'
+            ? ELITE_TRIGGER_RADIUS
+            : ENEMY_TRIGGER_RADIUS;
+      if (d <= trigR && d < hostileDist) {
+        hostileTrigger = node;
+        hostileDist = d;
+      }
+    }
+  }
+
+  if (nearestNodeDist <= 140) {
+    state.currentNodeId = nearestNodeId;
+  }
+
+  if (hostileTrigger) {
+    hostileTrigger.discovered = true;
+    hostileTrigger.visited = true;
+    state.currentNodeId = hostileTrigger.id;
+    state.toast = null;
+    return startCombat(state, hostileTrigger, registry);
+  }
+
+  return state;
+}
+
+/**
+ * Triggers a friendly POI (Bonfire, Shop, Event, Treasure) when the player clicks it or presses Interact.
+ * Bonfires can be teleported to from anywhere once lit/discovered (or anytime in dev mode).
+ */
+export function interactWithNodeAction(
+  prevState: GameState,
+  nodeId: string,
+  registry: ContentRegistry,
+): GameState {
+  const rawNode = prevState.map.nodes[nodeId];
+  if (!rawNode) return prevState;
+
+  const isDev = prevState.gameMode === 'dev';
+  const dist = Math.hypot(rawNode.x - prevState.playerX, rawNode.y - prevState.playerY);
+
+  // Bonfire fast-travel right from the beginning!
+  if (rawNode.type === 'bonfire') {
+    const canTeleport = Boolean(rawNode.lit || rawNode.discovered || isDev || dist <= POI_INTERACT_RADIUS);
+    if (!canTeleport) return prevState;
+    const state = cloneState(prevState);
+    const node = state.map.nodes[nodeId];
+    node.discovered = true;
+    node.visited = true;
+    if (!node.lit) {
+      node.lit = true;
+      node.cleared = true;
+    }
+    state.playerX = node.x;
+    state.playerY = node.y;
+    addExploredFogCircle(state, node.x, node.y);
+    state.currentNodeId = node.id;
+    state.lastBonfireNodeId = node.id;
+    state.screen = 'bonfire';
+    state.toast = dist > POI_INTERACT_RADIUS ? `Warped to ${node.name}.` : null;
+    return state;
+  }
+
+  // Friendly POIs require standing within interact range (or dev mode direct click)
+  if (rawNode.type === 'shop' || rawNode.type === 'event' || rawNode.type === 'treasure') {
+    if (!isDev && dist > POI_INTERACT_RADIUS) return prevState;
+    const state = cloneState(prevState);
+    const node = state.map.nodes[nodeId];
+    node.discovered = true;
+    node.visited = true;
+    state.currentNodeId = node.id;
+    state.playerX = node.x;
+    state.playerY = node.y;
+    addExploredFogCircle(state, node.x, node.y);
+    state.toast = null;
+
+    if (node.type === 'shop') {
+      return openShop(state, node.id, registry);
+    }
+    if (node.type === 'event' && node.active) {
+      state.event = {
+        nodeId: node.id,
+        eventId: node.eventId ?? Object.keys(registry.events)[0],
+        resolved: false,
+        outcomeText: '',
+      };
+      state.screen = 'event';
+      return state;
+    }
+    if (node.type === 'treasure' && node.active) {
+      const rng = new SeededRng(state.rngState);
+      node.cleared = true;
+      node.active = false;
+      const rareRelics = Object.values(registry.relics).filter(
+        (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
+      );
+      const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
+      const rareCards = Object.values(registry.cards).filter(
+        (c) => c.rarity === 'rare' || c.rarity === 'uncommon',
+      );
+      const shuffled = rng.shuffle(rareCards);
+      state.rngState = rng.getState();
+      state.reward = {
+        sourceNodeId: node.id,
+        soulsGained: 75,
+        recoveredBloodstainSouls: 0,
+        cardChoices: shuffled.slice(0, 3).map((c) => c.id),
+        cardClaimed: false,
+        relicDropId,
+        relicClaimed: relicDropId === null,
+        relicPouchGained: false,
+        isBoss: false,
+      };
+      state.souls += 75;
+      state.stats.soulsEarned += 75;
+      state.screen = 'reward';
+      return state;
+    }
+    return state;
+  }
+
+  // Hostile node: in dev mode clicking engages directly; in normal mode walk close to auto-trigger
+  if (isDev && rawNode.active) {
+    const locked = Boolean(
+      rawNode.lockedByBossId && !prevState.map.nodes[rawNode.lockedByBossId]?.cleared,
+    );
+    if (locked) return prevState;
+    const state = cloneState(prevState);
+    const node = state.map.nodes[nodeId];
+    node.discovered = true;
+    node.visited = true;
+    state.currentNodeId = node.id;
+    state.playerX = node.x;
+    state.playerY = node.y;
+    addExploredFogCircle(state, node.x, node.y);
+    return startCombat(state, node, registry);
+  }
+
+  return prevState;
 }
 
 /**
@@ -193,7 +445,11 @@ export function moveToNode(
 
   const node = state.map.nodes[targetNodeId];
   state.currentNodeId = targetNodeId;
+  state.playerX = node.x;
+  state.playerY = node.y;
+  addExploredFogCircle(state, node.x, node.y);
   node.visited = true;
+  node.discovered = true;
   state.toast = null;
 
   // Non-combat bloodstain recovery (if somehow on a safe node)
@@ -356,10 +612,17 @@ export function purifyCardAtBonfire(prevState: GameState, cardUid: string): Game
 
 export function fastTravelToBonfire(prevState: GameState, bonfireNodeId: string): GameState {
   const target = prevState.map.nodes[bonfireNodeId];
-  if (!target || target.type !== 'bonfire' || !target.lit) return prevState;
+  if (!target || target.type !== 'bonfire' || (!target.lit && prevState.gameMode !== 'dev')) return prevState;
   const state = cloneState(prevState);
+  const node = state.map.nodes[bonfireNodeId];
+  node.lit = true;
+  node.discovered = true;
+  node.visited = true;
   state.currentNodeId = bonfireNodeId;
   state.lastBonfireNodeId = bonfireNodeId;
+  state.playerX = node.x;
+  state.playerY = node.y;
+  addExploredFogCircle(state, node.x, node.y);
   state.screen = 'bonfire';
   state.toast = `Warped to ${target.name}.`;
   return state;
@@ -658,6 +921,12 @@ export function respawnAtBonfire(prevState: GameState): GameState {
   state.combat = null;
   state.reward = null;
   state.currentNodeId = state.lastBonfireNodeId;
+  const bf = state.map.nodes[state.lastBonfireNodeId];
+  if (bf) {
+    state.playerX = bf.x;
+    state.playerY = bf.y;
+    addExploredFogCircle(state, bf.x, bf.y);
+  }
   respawnMinionNodes(state.map);
   state.screen = 'bonfire';
   state.toast = state.bloodstain
@@ -678,6 +947,10 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   state.map = generateWorldMap(state.seed + state.ngPlus * 7919, registry);
   state.currentNodeId = state.map.startNodeId;
   state.lastBonfireNodeId = state.map.startNodeId;
+  const startNode = state.map.nodes[state.map.startNodeId];
+  state.playerX = startNode?.x ?? 900;
+  state.playerY = startNode?.y ?? 2240;
+  state.exploredFog = [{ x: state.playerX, y: state.playerY, r: FOG_LANTERN_RADIUS }];
   state.screen = 'map';
   state.toast = `Entered New Game +${state.ngPlus}! Enemies grow stronger and yield more Souls.`;
   return state;
@@ -695,6 +968,14 @@ export function deserializeSave(raw: string): GameState | null {
     }
     if (!parsed.gameMode) {
       parsed.gameMode = 'dev';
+    }
+    const curNode = parsed.map.nodes[parsed.currentNodeId] ?? parsed.map.nodes[parsed.map.startNodeId];
+    if (typeof parsed.playerX !== 'number' || typeof parsed.playerY !== 'number') {
+      parsed.playerX = curNode?.x ?? 900;
+      parsed.playerY = curNode?.y ?? 2240;
+    }
+    if (!Array.isArray(parsed.exploredFog) || parsed.exploredFog.length === 0) {
+      parsed.exploredFog = [{ x: parsed.playerX, y: parsed.playerY, r: FOG_LANTERN_RADIUS }];
     }
     return parsed;
   } catch {

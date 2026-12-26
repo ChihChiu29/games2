@@ -3219,3 +3219,169 @@ body,
   color: #5c1f16;
   margin-right: 4px;
 }
+
+.atlas-mode-pill {
+  background: rgba(156, 53, 13, 0.14);
+  border: 1px solid rgba(156, 53, 13, 0.45);
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+
+/* === v2.0.0 2.5D TABLETOP DIORAMA, BOSS FOG WALLS & VIRTUAL THUMBSTICK === */
+.map-stage-25d {
+  perspective: 1180px;
+}
+
+.map-tabletop-plane {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 56%;
+  transition: transform 0.36s cubic-bezier(0.22, 0.8, 0.25, 1);
+  will-change: transform;
+}
+
+.map-tabletop-plane.tilted {
+  transform: rotateX(22deg) scale(1.16);
+}
+
+.map-tabletop-plane.flat {
+  transform: rotateX(0deg) scale(1);
+}
+
+.map-standee-25d {
+  filter: drop-shadow(0 4px 4px rgba(16, 10, 6, 0.62));
+  transform-origin: 0 0;
+}
+
+.map-hero-walking {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
+  animation: map-hero-stride 0.34s ease-in-out infinite;
+}
+
+@keyframes map-hero-stride {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.boss-fog-pulse {
+  animation: boss-fog-breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes boss-fog-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.boss-fog-ring-spin {
+  animation: boss-fog-spin 26s linear infinite;
+}
+
+@keyframes boss-fog-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Contextual Diegetic Interact Button (Bonfire / Shop / Shrine / Cache) */
+.map-interact-fab {
+  position: fixed;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(44, 29, 19, 0.96), rgba(24, 15, 10, 0.96));
+  border: 2px solid #d4a145;
+  color: #f8ebd2;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.72), 0 0 18px rgba(242, 193, 78, 0.35);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.map-interact-fab:hover {
+  transform: translateX(-50%) scale(1.04);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.8), 0 0 24px rgba(242, 193, 78, 0.55);
+}
+
+.map-interact-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(242, 193, 78, 0.2);
+  border: 1px solid rgba(242, 193, 78, 0.65);
+  color: #f2c14e;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Antique Brass Virtual Thumbstick Controller (Mobile / Touch) */
+.virtual-stick-base {
+  position: fixed;
+  left: 26px;
+  bottom: 58px;
+  z-index: 24;
+  width: 114px;
+  height: 114px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(46, 32, 22, 0.72) 0%, rgba(22, 14, 9, 0.86) 72%);
+  border: 2.5px solid rgba(212, 161, 69, 0.62);
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.75), 0 6px 20px rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.virtual-stick-base.active {
+  border-color: #f2c14e;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8), 0 0 22px rgba(242, 193, 78, 0.42);
+  cursor: grabbing;
+}
+
+.virtual-stick-crosshair {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 1px dashed rgba(212, 161, 69, 0.35);
+  pointer-events: none;
+}
+
+.virtual-stick-knob {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #f4cf7a 0%, #b87c24 58%, #593610 100%);
+  border: 2px solid #f8e3b0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  transition: transform 0.04s linear;
+}

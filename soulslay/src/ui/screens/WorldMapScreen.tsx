@@ -1,9 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
-import { canTravelToNode, findSafePathToNode, isNodeDiscovered } from '../../engine/game';
+import {
+  BOSS_FOG_WARNING_RADIUS,
+  BOSS_TRIGGER_RADIUS,
+  ELITE_TRIGGER_RADIUS,
+  ENEMY_TRIGGER_RADIUS,
+  FOG_LANTERN_RADIUS,
+  POI_DISCOVER_RADIUS,
+  POI_INTERACT_RADIUS,
+  getNearbyInteractableNode,
+  isNodeDiscovered,
+} from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
-import { getHeroArt } from '../artMap';
+import {
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  resolveWorldMovement,
+} from '../../engine/worldCollisionData';
+import { getEnemyArt, getHeroArt } from '../artMap';
 import {
   ChestIcon,
   CoinBagIcon,
@@ -17,11 +32,16 @@ import {
 interface WorldMapScreenProps {
   state: GameState;
   registry: ContentRegistry;
-  onTravel: (nodeId: string) => void;
+  onMovePosition: (x: number, y: number) => void;
+  onInteractNode: (nodeId: string) => void;
 }
 
+const GAMING_ZOOM = 2.05;
+const OVERVIEW_ZOOM = 0.255;
+const HERO_SPEED = 275; // world units per second
+
 const CONTINENT_LABELS = [
-  { idx: 0, label: 'I. Exordium', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2460 },
+  { idx: 0, label: 'I. Exordium', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2480 },
   { idx: 1, label: 'II. Undercroft', short: 'II', cx: 1000, cy: 860, lx: 1020, ly: 320 },
   { idx: 2, label: 'III. Sunken City', short: 'III', cx: 2300, cy: 740, lx: 2300, ly: 220 },
   { idx: 3, label: 'IV. Hive & Gloam', short: 'IV', cx: 3640, cy: 860, lx: 3640, ly: 290 },
@@ -50,38 +70,101 @@ function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: numb
 }
 
 const NODE_INK_COLORS: Record<MapNode['type'], string> = {
-  bonfire: '#d45a16',
+  bonfire: '#e8681c',
   minion: '#3a2416',
-  elite: '#6e1d1b',
-  boss: '#991b1b',
-  shop: '#9a6816',
-  event: '#4b3666',
-  treasure: '#9e6a14',
+  elite: '#821c1a',
+  boss: '#a81818',
+  shop: '#b87d1a',
+  event: '#5a3d7d',
+  treasure: '#c48618',
 };
 
-function curvedEdgePath(a: MapNode, b: MapNode): string {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const curve = ((a.x + b.y) % 2 === 0 ? 1 : -1) * 14;
-  const len = Math.max(1, Math.hypot(dx, dy));
-  const cx = mx - (dy / len) * curve;
-  const cy = my + (dx / len) * curve;
-  return `M ${a.x} ${a.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x} ${b.y}`;
+function interactLabelFor(node: MapNode): string {
+  switch (node.type) {
+    case 'bonfire':
+      return `Rest at ${node.name}`;
+    case 'shop':
+      return `Open ${node.name}`;
+    case 'event':
+      return `Inspect ${node.name}`;
+    case 'treasure':
+      return `Open ${node.name}`;
+    default:
+      return node.name;
+  }
 }
 
-export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProps) {
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const currentNode = state.map.nodes[state.currentNodeId];
+export function WorldMapScreen({
+  state,
+  registry,
+  onMovePosition,
+  onInteractNode,
+}: WorldMapScreenProps) {
+  const isDev = state.gameMode === 'dev';
 
-  // Camera state (world center X, Y and zoom factor) for smooth pan/zoom across the hand-crafted Continent!
-  const [cam, setCam] = useState<{ cx: number; cy: number; zoom: number }>({
-    cx: currentNode?.x ?? 900,
-    cy: currentNode?.y ?? 2020,
-    zoom: 1.0,
+  // Camera mode: 'gaming' (2.5D tilted close-up following hero) or 'overview' (flat full-continent atlas)
+  const [viewMode, setViewMode] = useState<'gaming' | 'overview'>('gaming');
+  const [devCam, setDevCam] = useState<{ cx: number; cy: number; zoom: number; freePan: boolean }>({
+    cx: state.playerX,
+    cy: state.playerY,
+    zoom: GAMING_ZOOM,
+    freePan: false,
   });
+
+  // Live 60 FPS hero position (synced cleanly to GameState)
+  const [heroPos, setHeroPos] = useState<{
+    x: number;
+    y: number;
+    facingLeft: boolean;
+    walking: boolean;
+  }>({
+    x: state.playerX,
+    y: state.playerY,
+    facingLeft: false,
+    walking: false,
+  });
+
+  const heroPosRef = useRef(heroPos);
+  heroPosRef.current = heroPos;
+  const lastCommittedRef = useRef<{ x: number; y: number }>({
+    x: state.playerX,
+    y: state.playerY,
+  });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // Sync heroPos when state teleports (bonfire warp, respawn, dev click)
+  useEffect(() => {
+    const dist = Math.hypot(state.playerX - heroPosRef.current.x, state.playerY - heroPosRef.current.y);
+    if (dist > 45) {
+      const next = { ...heroPosRef.current, x: state.playerX, y: state.playerY, walking: false };
+      heroPosRef.current = next;
+      lastCommittedRef.current = { x: state.playerX, y: state.playerY };
+      setHeroPos(next);
+      setDevCam((prev) => ({ ...prev, cx: state.playerX, cy: state.playerY, freePan: false }));
+    }
+  }, [state.playerX, state.playerY]);
+
+  // Input state: WASD / Arrow keys + Virtual Thumbstick
+  const keysRef = useRef<Set<string>>(new Set());
+  const stickVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [stickKnob, setStickKnob] = useState<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+  const stickOriginRef = useRef<{ cx: number; cy: number; pointerId: number | null }>({
+    cx: 0,
+    cy: 0,
+    pointerId: null,
+  });
+  const [showVirtualPad, setShowVirtualPad] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  });
+
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const panRef = useRef<{ active: boolean; sx: number; sy: number; scx: number; scy: number; moved: boolean }>({
     active: false,
     sx: 0,
@@ -91,114 +174,224 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
     moved: false,
   });
 
-  // Recenter smoothly whenever player moves to a new node
+  // Nearby friendly POI for contextual [E] / Interact button
+  const nearbyInteractable = useMemo(() => {
+    const virtualState: GameState = {
+      ...state,
+      playerX: heroPos.x,
+      playerY: heroPos.y,
+    };
+    return getNearbyInteractableNode(virtualState);
+  }, [state, heroPos.x, heroPos.y]);
+
+  const toggleViewMode = useCallback(() => {
+    setViewMode((cur) => {
+      const next = cur === 'gaming' ? 'overview' : 'gaming';
+      if (isDev) {
+        setDevCam(() =>
+          next === 'overview'
+            ? { cx: WORLD_WIDTH / 2, cy: WORLD_HEIGHT / 2, zoom: OVERVIEW_ZOOM, freePan: true }
+            : { cx: heroPosRef.current.x, cy: heroPosRef.current.y, zoom: GAMING_ZOOM, freePan: false },
+        );
+      }
+      return next;
+    });
+  }, [isDev]);
+
+  // Keyboard listener: WASD / Arrows, [E]/Space to interact, [M]/Tab to toggle Gaming/Overview
   useEffect(() => {
-    if (currentNode) {
-      setCam((prev) => ({ ...prev, cx: currentNode.x, cy: currentNode.y }));
-    }
-  }, [currentNode?.id]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        keysRef.current.add(k);
+        e.preventDefault();
+        // If walking in overview mode, smoothly snap back to gaming mode
+        setViewMode('gaming');
+        setDevCam((prev) => (prev.freePan ? { ...prev, freePan: false } : prev));
+      } else if (k === 'm' || k === 'tab') {
+        e.preventDefault();
+        toggleViewMode();
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
+        const near = getNearbyInteractableNode({
+          ...stateRef.current,
+          playerX: heroPosRef.current.x,
+          playerY: heroPosRef.current.y,
+        });
+        if (near) {
+          e.preventDefault();
+          onInteractNode(near.id);
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+    const onBlur = () => {
+      keysRef.current.clear();
+      stickVecRef.current = { x: 0, y: 0 };
+      setStickKnob({ x: 0, y: 0, active: false });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [onInteractNode, toggleViewMode]);
 
-  const nodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
+  // 60 FPS Free-Roam Movement & Collision Loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
 
-  // Under 'dev' mode: all nodes revealed. Under 'normal' mode: Fog of War hides undiscovered nodes!
-  const visibleNodes = useMemo(
-    () => nodes.filter((n) => isNodeDiscovered(state, n.id)),
-    [nodes, state],
-  );
-  const visibleSet = useMemo(() => new Set(visibleNodes.map((n) => n.id)), [visibleNodes]);
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
 
-  // Compute safe-path preview edge set when hovering a reachable node
-  const previewPathEdges = useMemo(() => {
-    const out = new Set<string>();
-    const targetId = hoveredId ?? inspectedId;
-    if (!targetId || targetId === state.currentNodeId) return out;
-    const path = findSafePathToNode(state, targetId);
-    if (!path || path.length < 2) return out;
-    for (let i = 0; i < path.length - 1; i++) {
-      out.add([path[i], path[i + 1]].sort().join('--'));
-    }
-    return out;
-  }, [hoveredId, inspectedId, state]);
+      let vx = stickVecRef.current.x;
+      let vy = stickVecRef.current.y;
+      const keys = keysRef.current;
+      if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) vx += 1;
+      if (keys.has('w') || keys.has('arrowup')) vy -= 1;
+      if (keys.has('s') || keys.has('arrowdown')) vy += 1;
 
-  // Deduplicate active connections between visible nodes
-  const edges = useMemo(() => {
-    const out: Array<{ a: MapNode; b: MapNode; key: string; locked: boolean }> = [];
-    const seen = new Set<string>();
-    for (const n of visibleNodes) {
-      for (const cid of n.connections) {
-        if (!visibleSet.has(cid)) continue;
-        const target = state.map.nodes[cid];
-        if (!target) continue;
-        const key = [n.id, target.id].sort().join('--');
-        if (!seen.has(key)) {
-          seen.add(key);
-          const locked = Boolean(
-            (n.lockedByBossId && !state.map.nodes[n.lockedByBossId]?.cleared) ||
-              (target.lockedByBossId && !state.map.nodes[target.lockedByBossId]?.cleared),
+      const mag = Math.hypot(vx, vy);
+      if (mag > 0.06) {
+        const nx = vx / Math.max(1, mag);
+        const ny = vy / Math.max(1, mag);
+        const cur = heroPosRef.current;
+        const step = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, ny * HERO_SPEED * dt, 14);
+        const facingLeft = nx < -0.05 ? true : nx > 0.05 ? false : cur.facingLeft;
+
+        if (step.moved || !cur.walking || facingLeft !== cur.facingLeft) {
+          const updated = { x: step.x, y: step.y, facingLeft, walking: step.moved };
+          heroPosRef.current = updated;
+          setHeroPos(updated);
+
+          // Check if we crossed a hostile trigger, undiscovered POI, or moved >= 16 world units
+          const s = stateRef.current;
+          const movedSinceCommit = Math.hypot(
+            step.x - lastCommittedRef.current.x,
+            step.y - lastCommittedRef.current.y,
           );
-          out.push({ a: n, b: target, key, locked });
+          let needsImmediateCommit = movedSinceCommit >= 18;
+          if (!needsImmediateCommit) {
+            for (const n of Object.values(s.map.nodes)) {
+              const d = Math.hypot(n.x - step.x, n.y - step.y);
+              if (!n.discovered && d <= POI_DISCOVER_RADIUS) {
+                needsImmediateCommit = true;
+                break;
+              }
+              if ((n.type === 'minion' || n.type === 'elite' || n.type === 'boss') && n.active) {
+                const tr =
+                  n.type === 'boss'
+                    ? BOSS_TRIGGER_RADIUS
+                    : n.type === 'elite'
+                      ? ELITE_TRIGGER_RADIUS
+                      : ENEMY_TRIGGER_RADIUS;
+                if (d <= tr + 2) {
+                  needsImmediateCommit = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (needsImmediateCommit) {
+            lastCommittedRef.current = { x: step.x, y: step.y };
+            onMovePosition(step.x, step.y);
+          }
+        }
+      } else if (heroPosRef.current.walking) {
+        const stopped = { ...heroPosRef.current, walking: false };
+        heroPosRef.current = stopped;
+        setHeroPos(stopped);
+        if (
+          Math.hypot(
+            stopped.x - lastCommittedRef.current.x,
+            stopped.y - lastCommittedRef.current.y,
+          ) > 2
+        ) {
+          lastCommittedRef.current = { x: stopped.x, y: stopped.y };
+          onMovePosition(stopped.x, stopped.y);
         }
       }
-    }
-    return out;
-  }, [visibleNodes, visibleSet, state.map.nodes]);
 
-  // Collect locked shortcuts for visual preview
-  const lockedShortcuts = useMemo(() => {
-    const out: Array<{ from: MapNode; to: MapNode; key: string }> = [];
-    for (const n of visibleNodes) {
-      if (n.unlocksShortcut && !n.cleared) {
-        const from = state.map.nodes[n.unlocksShortcut.fromNodeId];
-        const to = state.map.nodes[n.unlocksShortcut.toNodeId];
-        if (from && to && !from.connections.includes(to.id)) {
-          out.push({ from, to, key: `lock_${from.id}_${to.id}` });
-        }
-      }
-    }
-    return out;
-  }, [visibleNodes, state.map.nodes]);
+      rafId = requestAnimationFrame(tick);
+    };
 
-  const inspected = (inspectedId ?? hoveredId) ? state.map.nodes[(inspectedId ?? hoveredId)!] ?? null : null;
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [onMovePosition]);
 
-  // Direct Click-to-Travel & Auto-Trigger!
-  // Clicking any reachable node (adjacent OR non-adjacent with a safe path) moves immediately and auto-triggers it.
-  // Clicking a blocked/unreachable node inspects it so the player sees what blocks the road.
-  const handleNodeClick = (node: MapNode) => {
-    if (panRef.current.moved) return;
-    const canEnter =
-      node.id === state.currentNodeId
-        ? node.type === 'bonfire' || node.type === 'shop'
-        : canTravelToNode(state, node.id);
-
-    if (canEnter) {
-      setInspectedId(null);
-      onTravel(node.id);
-      return;
-    }
-    setInspectedId(node.id);
+  // Virtual Thumbstick handlers
+  const handleStickDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    stickOriginRef.current = {
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+      pointerId: e.pointerId,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setViewMode('gaming');
+    setDevCam((prev) => (prev.freePan ? { ...prev, freePan: false } : prev));
+    updateStickFromClient(e.clientX, e.clientY);
   };
 
+  const updateStickFromClient = (clientX: number, clientY: number) => {
+    const maxR = 44;
+    const dx = clientX - stickOriginRef.current.cx;
+    const dy = clientY - stickOriginRef.current.cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0 ? Math.sin(ang) * clamped : 0;
+    stickVecRef.current = { x: kx / maxR, y: ky / maxR };
+    setStickKnob({ x: kx, y: ky, active: true });
+  };
+
+  const handleStickMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (stickOriginRef.current.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    updateStickFromClient(e.clientX, e.clientY);
+  };
+
+  const handleStickUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (stickOriginRef.current.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    stickOriginRef.current.pointerId = null;
+    stickVecRef.current = { x: 0, y: 0 };
+    setStickKnob({ x: 0, y: 0, active: false });
+  };
+
+  // Pan & Zoom handlers
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDev) return; // Normal mode uses strict Gaming / Overview camera
     panRef.current = {
       active: true,
       sx: e.clientX,
       sy: e.clientY,
-      scx: cam.cx,
-      scy: cam.cy,
+      scx: devCam.freePan ? devCam.cx : heroPos.x,
+      scy: devCam.freePan ? devCam.cy : heroPos.y,
       moved: false,
     };
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!panRef.current.active) return;
+    if (!isDev || !panRef.current.active) return;
     const dx = e.clientX - panRef.current.sx;
     const dy = e.clientY - panRef.current.sy;
     if (Math.hypot(dx, dy) > 6) panRef.current.moved = true;
-    const scale = 1.25 / cam.zoom;
-    setCam((prev) => ({
+    const scale = 1.25 / devCam.zoom;
+    setDevCam((prev) => ({
       ...prev,
-      cx: Math.max(200, Math.min(4400, panRef.current.scx - dx * scale)),
-      cy: Math.max(180, Math.min(2620, panRef.current.scy - dy * scale)),
+      freePan: true,
+      cx: Math.max(200, Math.min(WORLD_WIDTH - 200, panRef.current.scx - dx * scale)),
+      cy: Math.max(180, Math.min(WORLD_HEIGHT - 180, panRef.current.scy - dy * scale)),
     }));
   };
 
@@ -210,20 +403,67 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
   };
 
   const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    const delta = e.deltaY > 0 ? -0.14 : 0.14;
-    setCam((prev) => ({
-      ...prev,
-      zoom: Math.max(0.32, Math.min(1.8, Number((prev.zoom + delta).toFixed(2)))),
-    }));
+    if (isDev) {
+      // DEV mode: free smooth mouse-wheel zoom in/out!
+      const factor = e.deltaY > 0 ? 0.86 : 1.16;
+      setDevCam((prev) => {
+        const nextZoom = Math.max(OVERVIEW_ZOOM, Math.min(2.6, Number((prev.zoom * factor).toFixed(3))));
+        return { ...prev, zoom: nextZoom };
+      });
+    } else {
+      // NORMAL mode: strictly 2 modes — Gaming Mode (zoomed in) vs Overview Mode (zoomed out)
+      if (e.deltaY > 12) setViewMode('overview');
+      else if (e.deltaY < -12) setViewMode('gaming');
+    }
   };
 
-  // Dynamic SVG viewBox centered at (cam.cx, cam.cy)
-  const vw = 1156 / cam.zoom;
-  const vh = 620 / cam.zoom;
-  const vx = cam.cx - vw / 2;
-  const vy = cam.cy - vh / 2;
+  // Compute effective camera (cx, cy, zoom) and 2.5D tabletop tilt state
+  const effectiveZoom = isDev
+    ? devCam.zoom
+    : viewMode === 'overview'
+      ? OVERVIEW_ZOOM
+      : GAMING_ZOOM;
+  const isOverview = effectiveZoom <= 0.48;
+  const is25D = effectiveZoom >= 1.15;
 
-  // Compute contextual anchored callout details only when a node is inspected
+  const camCx = isOverview
+    ? WORLD_WIDTH / 2
+    : isDev && devCam.freePan
+      ? devCam.cx
+      : heroPos.x;
+  const camCy = isOverview
+    ? WORLD_HEIGHT / 2
+    : isDev && devCam.freePan
+      ? devCam.cy
+      : heroPos.y;
+
+  const vw = 1156 / effectiveZoom;
+  const vh = 620 / effectiveZoom;
+  const vx = camCx - vw / 2;
+  const vy = camCy - vh / 2;
+
+  // Filter visible POIs:
+  // - Defeated Elites & Bosses are REMOVED from the map.
+  // - Defeated Minions remain as GREYED-OUT markers (since they respawn on bonfire rest).
+  // - In normal mode, only discovered POIs are shown.
+  const allNodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
+  const visibleNodes = useMemo(() => {
+    return allNodes
+      .filter((n) => {
+        // Remove permanently defeated Elites & Bosses
+        if ((n.type === 'elite' || n.type === 'boss') && !n.active && n.cleared) {
+          return false;
+        }
+        if (isDev) return true;
+        if (isNodeDiscovered(state, n.id)) return true;
+        return Math.hypot(n.x - heroPos.x, n.y - heroPos.y) <= POI_DISCOVER_RADIUS;
+      })
+      .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
+  }, [allNodes, isDev, state, heroPos.x, heroPos.y]);
+
+  const inspected = (inspectedId ?? hoveredId)
+    ? state.map.nodes[(inspectedId ?? hoveredId)!] ?? null
+    : null;
   const inspectedEnemies = (inspected?.enemyIds ?? [])
     .map((id) => registry.enemies[id])
     .filter(Boolean);
@@ -234,30 +474,45 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
       ),
     ),
   );
-  const isCurrentInspected = inspected?.id === state.currentNodeId;
-  const canEnterCurrent =
-    Boolean(inspected) &&
-    isCurrentInspected &&
-    (inspected!.type === 'bonfire' || inspected!.type === 'shop');
-  const canAct =
-    Boolean(inspected) &&
-    (canEnterCurrent || (!isCurrentInspected && canTravelToNode(state, inspected!.id)));
 
-  const actionLabel = canEnterCurrent
-    ? inspected!.type === 'bonfire'
-      ? 'Enter Bonfire'
-      : 'Open Shop'
-    : inspected?.active &&
-        (inspected.type === 'minion' || inspected.type === 'elite' || inspected.type === 'boss')
-      ? 'Engage Battle'
-      : 'Travel →';
+  const handleNodeClick = (node: MapNode) => {
+    if (panRef.current.moved) return;
+    const dist = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
 
-  const bossesSlainCount = nodes.filter((n) => n.type === 'boss' && n.cleared).length;
-  const totalBossesCount = nodes.filter((n) => n.type === 'boss').length;
+    // Clicking any lit/discovered bonfire teleports immediately (right from the beginning!)
+    if (node.type === 'bonfire' && (node.lit || node.discovered || isDev || dist <= POI_INTERACT_RADIUS)) {
+      setInspectedId(null);
+      onInteractNode(node.id);
+      return;
+    }
+
+    // Friendly POIs trigger when clicked while within interact range (or anytime in dev mode)
+    if (
+      (node.type === 'shop' || node.type === 'event' || node.type === 'treasure') &&
+      (isDev || dist <= POI_INTERACT_RADIUS)
+    ) {
+      setInspectedId(null);
+      onInteractNode(node.id);
+      return;
+    }
+
+    // In dev mode, clicking a hostile node can also engage directly
+    if (isDev && node.active && (node.type === 'minion' || node.type === 'elite' || node.type === 'boss')) {
+      setInspectedId(null);
+      onInteractNode(node.id);
+      return;
+    }
+
+    setInspectedId(node.id);
+  };
+
+  const bossesSlainCount = allNodes.filter((n) => n.type === 'boss' && n.cleared).length;
+  const totalBossesCount = allNodes.filter((n) => n.type === 'boss').length;
+  const litBonfiresCount = allNodes.filter((n) => n.type === 'bonfire' && n.lit).length;
 
   return (
     <div
-      className="map-parchment-stage"
+      className={`map-parchment-stage ${is25D ? 'map-stage-25d' : 'map-stage-flat'}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -265,261 +520,493 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
       onWheel={handleWheel}
       onClick={() => !panRef.current.moved && setInspectedId(null)}
     >
-      <svg
-        viewBox={`${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`}
-        className="map-svg"
-        preserveAspectRatio="xMidYMid slice"
-        aria-label="Giant World Atlas Parchment"
-      >
-        <defs>
-          <radialGradient id="bonfireInkGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(232, 118, 28, 0.62)" />
-            <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
-          </radialGradient>
-        </defs>
+      <div className={`map-tabletop-plane ${is25D ? 'tilted' : 'flat'}`}>
+        <svg
+          viewBox={`${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`}
+          className="map-svg"
+          preserveAspectRatio="xMidYMid slice"
+          aria-label="Soulslay 2.5D Free-Roam World Atlas"
+        >
+          <defs>
+            <radialGradient id="bonfireInkGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(248, 134, 34, 0.72)" />
+              <stop offset="60%" stopColor="rgba(232, 92, 20, 0.28)" />
+              <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
+            </radialGradient>
 
-        {/* Full Hand-Illustrated Antique Parchment Continent Map (ZERO tiled rectangles, ZERO grids!) */}
-        <image
-          href="./art/world_atlas_parchment.webp"
-          x="0"
-          y="0"
-          width="4600"
-          height="2800"
-          preserveAspectRatio="none"
-          pointerEvents="none"
-        />
+            {/* Dark Souls White Boss Fog Wall */}
+            <radialGradient id="bossFogWhite" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(245, 248, 255, 0.06)" />
+              <stop offset="52%" stopColor="rgba(232, 240, 255, 0.22)" />
+              <stop offset="78%" stopColor="rgba(255, 255, 255, 0.62)" />
+              <stop offset="92%" stopColor="rgba(220, 232, 248, 0.34)" />
+              <stop offset="100%" stopColor="rgba(255, 255, 255, 0)" />
+            </radialGradient>
 
-        {/* Hand-Inked Continental Region Titles */}
-        {CONTINENT_LABELS.map((area) => (
-          <g key={area.idx} pointerEvents="none">
-            <text
-              x={area.lx}
-              y={area.ly}
-              textAnchor="middle"
-              fontSize="30"
-              fontFamily="Georgia, serif"
-              fontWeight="700"
-              letterSpacing="5"
-              fill="#332011"
-              opacity="0.86"
-            >
-              {area.label.toUpperCase()}
-            </text>
-            <path
-              d={`M ${area.lx - 175} ${area.ly + 11} Q ${area.lx} ${area.ly + 18} ${area.lx + 175} ${area.ly + 11}`}
-              stroke="#47301b"
-              strokeWidth="1.8"
-              fill="none"
-              opacity="0.46"
-            />
-          </g>
-        ))}
+            {/* Dark Souls Crimson Boss Fog Wall (Major Gate / Final Bosses) */}
+            <radialGradient id="bossFogRed" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(180, 20, 20, 0.08)" />
+              <stop offset="50%" stopColor="rgba(204, 34, 28, 0.26)" />
+              <stop offset="78%" stopColor="rgba(235, 58, 42, 0.68)" />
+              <stop offset="92%" stopColor="rgba(160, 18, 18, 0.38)" />
+              <stop offset="100%" stopColor="rgba(180, 20, 20, 0)" />
+            </radialGradient>
 
-        {/* Locked Shortcuts */}
-        {lockedShortcuts.map(({ from, to, key }) => (
-          <path
-            key={key}
-            d={curvedEdgePath(from, to)}
-            fill="none"
-            stroke="#5c432c"
-            strokeWidth="2"
-            strokeDasharray="2 9"
-            opacity="0.45"
+            {/* Smooth Lantern Fog of War Mask (Normal Mode) */}
+            <radialGradient id="fogSoftCutout" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="black" stopOpacity="1" />
+              <stop offset="68%" stopColor="black" stopOpacity="0.96" />
+              <stop offset="100%" stopColor="black" stopOpacity="0" />
+            </radialGradient>
+
+            {!isDev && (
+              <mask id="worldFogMask">
+                <rect x="0" y="0" width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="white" />
+                {state.exploredFog.map((c, idx) => (
+                  <circle key={idx} cx={c.x} cy={c.y} r={c.r} fill="url(#fogSoftCutout)" />
+                ))}
+                <circle
+                  cx={heroPos.x}
+                  cy={heroPos.y}
+                  r={FOG_LANTERN_RADIUS}
+                  fill="url(#fogSoftCutout)"
+                />
+              </mask>
+            )}
+          </defs>
+
+          {/* Ultra-Crisp 4K Hand-Illustrated Antique Parchment Continent */}
+          <image
+            href="./art/world_atlas_4k.webp"
+            x="0"
+            y="0"
+            width={WORLD_WIDTH}
+            height={WORLD_HEIGHT}
+            preserveAspectRatio="none"
+            pointerEvents="none"
           />
-        ))}
 
-        {/* Inked Curved Trails (safe-path preview glows bright ember-crimson!) */}
-        {edges.map(({ a, b, key, locked }) => {
-          const isCurrentEdge = a.id === state.currentNodeId || b.id === state.currentNodeId;
-          const isPreviewPath = previewPathEdges.has(key);
-          const isExplored = a.visited || b.visited;
-          return (
-            <path
-              key={key}
-              d={curvedEdgePath(a, b)}
-              fill="none"
-              stroke={locked ? '#7a2020' : isPreviewPath ? '#c93e0e' : isCurrentEdge ? '#8c2f0c' : '#4a3523'}
-              strokeWidth={isPreviewPath ? 4.4 : isCurrentEdge ? 3.4 : isExplored ? 2.4 : 1.7}
-              strokeDasharray={locked ? '2 7' : isPreviewPath || isCurrentEdge ? '8 5' : '3 7'}
+          {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Cathedral Island */}
+          <g pointerEvents="none" opacity="0.9">
+            <line
+              x1="2420"
+              y1="2080"
+              x2="3120"
+              y2="2080"
+              stroke="#5c422a"
+              strokeWidth="36"
               strokeLinecap="round"
-              opacity={isPreviewPath ? 1 : isCurrentEdge ? 0.95 : isExplored ? 0.72 : 0.45}
-              className={isPreviewPath || isCurrentEdge ? 'map-trail-active' : undefined}
             />
-          );
-        })}
+            <line
+              x1="2420"
+              y1="2080"
+              x2="3120"
+              y2="2080"
+              stroke="#ccb289"
+              strokeWidth="26"
+              strokeDasharray="18 4"
+            />
+            <line x1="2420" y1="2064" x2="3120" y2="2064" stroke="#3d2817" strokeWidth="3.5" />
+            <line x1="2420" y1="2096" x2="3120" y2="2096" stroke="#3d2817" strokeWidth="3.5" />
+          </g>
 
-        {/* Hand-Inked Map Nodes */}
-        {visibleNodes.map((node) => {
-          const isCurrent = node.id === state.currentNodeId;
-          const isSelected = node.id === inspected?.id;
-          const isReachable = canTravelToNode(state, node.id) && !isCurrent;
-          const isLocked = Boolean(node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared);
-          const hasBloodstain = state.bloodstain?.nodeId === node.id;
-          const isCleared = !node.active && node.cleared && node.type !== 'bonfire' && node.type !== 'shop';
-          const isNearby =
-            isCurrent ||
-            node.visited ||
-            isReachable ||
-            node.connections.some((cid) => state.map.nodes[cid]?.visited);
-          const radius = node.type === 'boss' ? 26 : node.type === 'bonfire' ? 22 : 17;
-          const iconSize = node.type === 'boss' ? 28 : node.type === 'bonfire' ? 24 : 20;
-
-          return (
-            <g
-              key={node.id}
-              transform={`translate(${node.x}, ${node.y})`}
-              style={{ cursor: 'pointer' }}
-              opacity={isNearby || node.type === 'boss' || node.type === 'bonfire' ? 1 : 0.52}
-              onMouseEnter={() => setHoveredId(node.id)}
-              onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleNodeClick(node);
-              }}
-              data-testid={`map-node-${node.id}`}
-            >
-              <circle r={radius + 10} fill="transparent" />
-
-              {node.type === 'bonfire' && node.lit && (
-                <circle r={radius + 15} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
-              )}
-
-              {node.secret && (
-                <circle
-                  r={radius + 5}
-                  fill="rgba(242, 193, 78, 0.16)"
-                  stroke="#c89222"
-                  strokeWidth="2"
-                  strokeDasharray="4 4"
-                />
-              )}
-
-              {isReachable && (
-                <circle
-                  r={radius + 5}
-                  fill="rgba(184, 72, 18, 0.14)"
-                  stroke="#9c350d"
-                  strokeWidth="2.4"
-                  className="map-node-reachable-ring"
-                />
-              )}
-
-              {isCurrent && (
-                <circle
-                  r={radius + 6}
-                  fill="rgba(168, 52, 16, 0.16)"
-                  stroke="#7a1c12"
-                  strokeWidth="2.8"
-                  strokeDasharray="16 4 8 3"
-                />
-              )}
-
-              {isSelected && !isCurrent && (
-                <circle r={radius + 4} fill="rgba(58, 38, 22, 0.14)" stroke="#2b1a0e" strokeWidth="2.4" />
-              )}
-
-              {node.type === 'boss' && (
-                <circle
-                  r={radius}
-                  fill={node.active ? 'rgba(128, 24, 24, 0.24)' : 'rgba(58, 44, 32, 0.14)'}
-                  stroke={node.active ? '#7a1919' : '#5e4937'}
-                  strokeWidth="2.2"
-                  strokeDasharray="6 3"
-                />
-              )}
-
-              <g
-                transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
-                opacity={isCleared ? 0.34 : isLocked ? 0.5 : 1}
+          {/* Hand-Inked Continental Region Titles */}
+          {CONTINENT_LABELS.map((area) => (
+            <g key={area.idx} pointerEvents="none">
+              <text
+                x={area.lx}
+                y={area.ly}
+                textAnchor="middle"
+                fontSize={isOverview ? '42' : '28'}
+                fontFamily="Georgia, serif"
+                fontWeight="700"
+                letterSpacing="5"
+                fill="#332011"
+                opacity={isOverview ? 0.92 : 0.72}
               >
-                <MapNodeGlyph type={node.type} size={iconSize} color={NODE_INK_COLORS[node.type]} />
-              </g>
-
-              {isCleared && (
-                <g stroke="#4a3321" strokeWidth="2.2" opacity="0.65" strokeLinecap="round">
-                  <line x1="-10" y1="-10" x2="10" y2="10" />
-                  <line x1="10" y1="-10" x2="-10" y2="10" />
-                </g>
-              )}
-
-              {hasBloodstain && (
-                <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
-                  <circle r="9" fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
-                  <path d="M0 -4 C2.5 -1 3.5 1 3.5 2.5 A3.5 3.5 0 0 1 -3.5 2.5 C-3.5 1 -2.5 -1 0 -4 Z" fill="#ffb8b8" />
-                </g>
-              )}
-
-              {isCurrent && (
-                <g transform={`translate(${-radius - 10}, ${-radius - 18})`} pointerEvents="none" data-testid="map-hero-pawn">
-                  <g className="map-hero-pawn">
-                    <ellipse cx="18" cy="36" rx="11" ry="3.5" fill="rgba(26, 15, 8, 0.55)" />
-                    <image href={getHeroArt(state.classId)} x="0" y="0" width="36" height="38" preserveAspectRatio="xMidYMax meet" />
-                  </g>
-                </g>
-              )}
-
-              {(cam.zoom >= 0.72 || node.type === 'boss' || node.type === 'bonfire' || isCurrent || isSelected) && (
-                <text
-                  y={radius + 14}
-                  textAnchor="middle"
-                  fill={isCurrent ? '#6e160d' : '#2c1c10'}
-                  fontSize={node.type === 'boss' ? '12.5' : '10.5'}
-                  fontFamily="Georgia, serif"
-                  fontWeight={isCurrent || isSelected || node.type === 'boss' ? 800 : 700}
-                >
-                  {node.name}
-                </text>
-              )}
+                {area.label.toUpperCase()}
+              </text>
             </g>
-          );
-        })}
-      </svg>
+          ))}
 
-      {/* Minimal Diegetic Parchment Cartographer Controls (NO heavy black bottom bar!) */}
+          {/* Boss Fog Walls (Swirling White or Crimson Mist perimeters!) */}
+          {visibleNodes
+            .filter((n) => n.type === 'boss' && n.active)
+            .map((boss) => {
+              const isRed = boss.fogColor === 'red';
+              return (
+                <g key={`fog_${boss.id}`} transform={`translate(${boss.x}, ${boss.y})`} pointerEvents="none">
+                  <circle
+                    r={BOSS_FOG_WARNING_RADIUS}
+                    fill={isRed ? 'url(#bossFogRed)' : 'url(#bossFogWhite)'}
+                    className="boss-fog-pulse"
+                  />
+                  <circle
+                    r={BOSS_FOG_WARNING_RADIUS - 8}
+                    fill="none"
+                    stroke={isRed ? 'rgba(235, 58, 42, 0.72)' : 'rgba(255, 255, 255, 0.78)'}
+                    strokeWidth={isOverview ? '6' : '3'}
+                    strokeDasharray="14 9"
+                    className="boss-fog-ring-spin"
+                  />
+                  {!isOverview && (
+                    <circle
+                      r={BOSS_TRIGGER_RADIUS}
+                      fill="none"
+                      stroke={isRed ? 'rgba(255, 110, 90, 0.55)' : 'rgba(240, 246, 255, 0.55)'}
+                      strokeWidth="1.6"
+                      strokeDasharray="4 6"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+          {/* Discovered POIs & 2.5D Tabletop Standees */}
+          {visibleNodes.map((node) => {
+            const isDefeatedMinion = node.type === 'minion' && !node.active;
+            const isClearedFriendly =
+              (node.type === 'event' || node.type === 'treasure') && !node.active;
+            const isLocked = Boolean(
+              node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
+            );
+            const hasBloodstain = state.bloodstain?.nodeId === node.id;
+            const distToHero = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
+            const isNearbyFriendly =
+              nearbyInteractable?.id === node.id;
+
+            const iconScale = isOverview ? 2.15 : 1.0;
+            const radius =
+              (node.type === 'boss' ? 24 : node.type === 'bonfire' ? 20 : node.type === 'elite' ? 19 : 14) *
+              iconScale;
+            const iconSize =
+              (node.type === 'boss' ? 26 : node.type === 'bonfire' ? 22 : node.type === 'elite' ? 20 : 16) *
+              iconScale;
+
+            const leadEnemyId = node.enemyIds?.[0];
+            const showStandee =
+              !isOverview &&
+              node.active &&
+              (node.type === 'boss' || node.type === 'elite' || (node.type === 'minion' && distToHero < 520));
+
+            return (
+              <g
+                key={node.id}
+                transform={`translate(${node.x}, ${node.y})`}
+                style={{ cursor: 'pointer' }}
+                opacity={isDefeatedMinion ? 0.42 : isClearedFriendly ? 0.35 : isLocked ? 0.55 : 1}
+                filter={isDefeatedMinion ? 'grayscale(1)' : undefined}
+                onMouseEnter={() => setHoveredId(node.id)}
+                onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleNodeClick(node);
+                }}
+                data-testid={`map-node-${node.id}`}
+              >
+                <circle r={radius + 10} fill="transparent" />
+
+                {/* Bonfire Warm Ember Aura */}
+                {node.type === 'bonfire' && node.lit && (
+                  <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
+                )}
+
+                {/* Nearby Interactable Ring */}
+                {isNearbyFriendly && !isOverview && (
+                  <circle
+                    r={radius + 10}
+                    fill="rgba(242, 193, 78, 0.18)"
+                    stroke="#f2c14e"
+                    strokeWidth="2.6"
+                    className="map-node-reachable-ring"
+                  />
+                )}
+
+                {/* Secret Vault Halo */}
+                {node.secret && node.active && (
+                  <circle
+                    r={radius + 5}
+                    fill="rgba(242, 193, 78, 0.16)"
+                    stroke="#c89222"
+                    strokeWidth={isOverview ? '3.5' : '2'}
+                    strokeDasharray="4 4"
+                  />
+                )}
+
+                {/* Ground Shadow Pedestal in 2.5D Gaming Mode */}
+                {!isOverview && (
+                  <ellipse
+                    cx="0"
+                    cy="5"
+                    rx={node.type === 'boss' ? 28 : node.type === 'elite' ? 20 : 14}
+                    ry={node.type === 'boss' ? 10 : 6}
+                    fill="rgba(24, 14, 8, 0.42)"
+                  />
+                )}
+
+                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses! */}
+                {showStandee && leadEnemyId ? (
+                  <g className="map-standee-25d">
+                    <image
+                      href={getEnemyArt(leadEnemyId)}
+                      x={node.type === 'boss' ? -36 : node.type === 'elite' ? -24 : -19}
+                      y={node.type === 'boss' ? -72 : node.type === 'elite' ? -48 : -38}
+                      width={node.type === 'boss' ? 72 : node.type === 'elite' ? 48 : 38}
+                      height={node.type === 'boss' ? 78 : node.type === 'elite' ? 54 : 42}
+                      preserveAspectRatio="xMidYMax meet"
+                    />
+                  </g>
+                ) : (
+                  /* Crisp Map Icon (Overview Mode, Friendly POIs, or Greyed-out Defeated Minions) */
+                  <g>
+                    <circle
+                      r={radius * 0.88}
+                      fill={
+                        isDefeatedMinion
+                          ? 'rgba(120, 114, 108, 0.65)'
+                          : node.type === 'bonfire'
+                            ? 'rgba(244, 214, 168, 0.92)'
+                            : node.type === 'boss'
+                              ? 'rgba(130, 22, 22, 0.34)'
+                              : 'rgba(238, 224, 198, 0.88)'
+                      }
+                      stroke={
+                        isDefeatedMinion
+                          ? '#55524e'
+                          : node.type === 'bonfire' && node.lit
+                            ? '#e06016'
+                            : NODE_INK_COLORS[node.type]
+                      }
+                      strokeWidth={isOverview ? '3.5' : '2'}
+                    />
+                    <g transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}>
+                      <MapNodeGlyph
+                        type={node.type}
+                        size={iconSize}
+                        color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
+                      />
+                    </g>
+                  </g>
+                )}
+
+                {/* Bloodstain Drop */}
+                {hasBloodstain && (
+                  <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
+                    <circle r={9 * iconScale} fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
+                    <path
+                      d="M0 -4 C2.5 -1 3.5 1 3.5 2.5 A3.5 3.5 0 0 1 -3.5 2.5 C-3.5 1 -2.5 -1 0 -4 Z"
+                      fill="#ffb8b8"
+                    />
+                  </g>
+                )}
+
+                {/* Labels: show bosses/bonfires always, and nearby/hovered POIs in Gaming Mode */}
+                {(node.type === 'boss' ||
+                  node.type === 'bonfire' ||
+                  isNearbyFriendly ||
+                  hoveredId === node.id ||
+                  (!isOverview && distToHero < 260)) && (
+                  <text
+                    y={radius + (isOverview ? 26 : 16)}
+                    textAnchor="middle"
+                    fill={isDefeatedMinion ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
+                    fontSize={
+                      isOverview
+                        ? node.type === 'boss'
+                          ? '28'
+                          : '22'
+                        : node.type === 'boss'
+                          ? '13'
+                          : '10.5'
+                    }
+                    fontFamily="Georgia, serif"
+                    fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
+                    stroke="rgba(244, 232, 208, 0.85)"
+                    strokeWidth={isOverview ? '4' : '2.2'}
+                    paintOrder="stroke"
+                  >
+                    {node.name}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* 2.5D Upright Free-Roam Hero Standee */}
+          <g
+            transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
+            pointerEvents="none"
+            data-testid="map-hero-pawn"
+          >
+            {/* Subtle lantern ring in Gaming Mode */}
+            {!isOverview && (
+              <circle
+                r="26"
+                fill="rgba(242, 193, 78, 0.14)"
+                stroke="rgba(232, 152, 56, 0.45)"
+                strokeWidth="1.6"
+              />
+            )}
+            <ellipse
+              cx="0"
+              cy="4"
+              rx={isOverview ? 36 : 16}
+              ry={isOverview ? 14 : 6}
+              fill="rgba(20, 12, 6, 0.58)"
+            />
+            <g
+              className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}
+              transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}
+            >
+              <image
+                href={getHeroArt(state.classId)}
+                x={isOverview ? -44 : -22}
+                y={isOverview ? -92 : -46}
+                width={isOverview ? 88 : 44}
+                height={isOverview ? 96 : 48}
+                preserveAspectRatio="xMidYMax meet"
+              />
+            </g>
+          </g>
+
+          {/* Smooth Lantern Fog of War Overlay (Normal Mode ONLY) */}
+          {!isDev && (
+            <rect
+              x="0"
+              y="0"
+              width={WORLD_WIDTH}
+              height={WORLD_HEIGHT}
+              fill="#19130e"
+              fillOpacity="0.93"
+              mask="url(#worldFogMask)"
+              pointerEvents="none"
+            />
+          )}
+        </svg>
+      </div>
+
+      {/* Contextual Interact Button when standing close to a Bonfire / Shop / Event / Treasure */}
+      {nearbyInteractable && (
+        <button
+          type="button"
+          className="map-interact-fab"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInteractNode(nearbyInteractable.id);
+          }}
+          data-testid="btn-map-interact"
+        >
+          <MapNodeGlyph type={nearbyInteractable.type} size={18} color="#f2c14e" />
+          <span>{interactLabelFor(nearbyInteractable)}</span>
+          <kbd className="map-interact-kbd">E</kbd>
+        </button>
+      )}
+
+      {/* Virtual Thumbstick Controller (Mobile/Touch by default, toggleable on desktop) */}
+      {showVirtualPad && (
+        <div
+          className={`virtual-stick-base ${stickKnob.active ? 'active' : ''}`}
+          onPointerDown={handleStickDown}
+          onPointerMove={handleStickMove}
+          onPointerUp={handleStickUp}
+          onPointerCancel={handleStickUp}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="virtual-joystick"
+          aria-label="Virtual Movement Controller"
+        >
+          <div className="virtual-stick-crosshair" />
+          <div
+            className="virtual-stick-knob"
+            style={{
+              transform: `translate(${stickKnob.x.toFixed(1)}px, ${stickKnob.y.toFixed(1)}px)`,
+            }}
+          />
+        </div>
+      )}
+
+      {/* Minimal Diegetic Cartographer Controls */}
       <div className="atlas-whisper-nav" onClick={(e) => e.stopPropagation()}>
         <div className="atlas-area-links">
-          {CONTINENT_LABELS.map((a) => (
-            <button
-              key={a.idx}
-              type="button"
-              className="atlas-ink-btn"
-              title={a.label}
-              onClick={() => setCam({ cx: a.cx, cy: a.cy, zoom: 0.78 })}
-            >
-              {a.short}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="atlas-ink-btn atlas-mode-pill"
+            onClick={toggleViewMode}
+            data-testid="btn-camera-mode"
+            title="Toggle Gaming Mode / Overview Mode (M)"
+          >
+            {isOverview ? '⚔ Explore [M]' : '🗺 Overview [M]'}
+          </button>
+          <button
+            type="button"
+            className="atlas-ink-btn"
+            onClick={() => setShowVirtualPad((v) => !v)}
+            title="Toggle Virtual Thumbstick"
+            data-testid="btn-toggle-stick"
+          >
+            {showVirtualPad ? '🕹 Pad: On' : '🕹 Pad'}
+          </button>
+          {isDev &&
+            CONTINENT_LABELS.map((a) => (
+              <button
+                key={a.idx}
+                type="button"
+                className="atlas-ink-btn"
+                title={a.label}
+                onClick={() => setDevCam({ cx: a.cx, cy: a.cy, zoom: 1.0, freePan: true })}
+              >
+                {a.short}
+              </button>
+            ))}
         </div>
+
         <div className="atlas-zoom-controls">
-          <span className="atlas-ink-stat">
+          <span className="atlas-ink-stat" title="Bosses Slain">
             👑 {bossesSlainCount}/{totalBossesCount}
+          </span>
+          <span className="atlas-ink-stat" title="Lit Bonfires (Click any lit Bonfire to Teleport!)">
+            🔥 {litBonfiresCount}
           </span>
           <button
             type="button"
             className="atlas-ink-btn"
             title="Center on Hero"
-            onClick={() =>
-              currentNode && setCam({ cx: currentNode.x, cy: currentNode.y, zoom: 1.0 })
-            }
+            onClick={() => {
+              setViewMode('gaming');
+              setDevCam({ cx: heroPos.x, cy: heroPos.y, zoom: GAMING_ZOOM, freePan: false });
+            }}
           >
             ◎
           </button>
-          <button
-            type="button"
-            className="atlas-ink-btn"
-            title="Zoom In"
-            onClick={() => setCam((p) => ({ ...p, zoom: Math.min(1.8, +(p.zoom + 0.2).toFixed(2)) }))}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className="atlas-ink-btn"
-            title="Zoom Out"
-            onClick={() => setCam((p) => ({ ...p, zoom: Math.max(0.32, +(p.zoom - 0.2).toFixed(2)) }))}
-          >
-            −
-          </button>
+          {isDev && (
+            <>
+              <button
+                type="button"
+                className="atlas-ink-btn"
+                title="Zoom In (DEV)"
+                onClick={() =>
+                  setDevCam((p) => ({
+                    ...p,
+                    zoom: Math.min(2.6, +(p.zoom * 1.2).toFixed(2)),
+                  }))
+                }
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="atlas-ink-btn"
+                title="Zoom Out (DEV)"
+                onClick={() =>
+                  setDevCam((p) => ({
+                    ...p,
+                    zoom: Math.max(OVERVIEW_ZOOM, +(p.zoom / 1.2).toFixed(2)),
+                  }))
+                }
+              >
+                −
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -538,6 +1025,12 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
               {inspected.name}
             </strong>
           </div>
+
+          {inspected.type === 'boss' && inspected.active && (
+            <div className="map-bloodstain-tag">
+              {inspected.fogColor === 'red' ? 'Crimson Boss Fog — Major Guardian' : 'White Boss Fog — Arena'}
+            </div>
+          )}
 
           {inspected.lockedByBossId && !state.map.nodes[inspected.lockedByBossId]?.cleared && (
             <div className="map-bloodstain-tag">
@@ -566,29 +1059,19 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
                   )}
                 </div>
               )}
+              <div style={{ fontSize: '11px', opacity: 0.78, marginTop: '4px' }}>
+                Walk close to engage (cannot avoid)
+              </div>
             </div>
           ) : (
             <div className="map-popover-details">
-              {inspected.type === 'bonfire' && 'Rest, Level Up, Relics & Forge'}
-              {inspected.type === 'shop' && 'Peddler — Cards & Relics'}
-              {inspected.type === 'event' && (inspected.active ? 'Mysterious Shrine' : 'Visited')}
+              {inspected.type === 'bonfire' && 'Click to Teleport & Rest (Bonfire Fast Travel)'}
+              {inspected.type === 'shop' && 'Walk close & click or press [E] to trade'}
+              {inspected.type === 'event' && (inspected.active ? 'Walk close & press [E] to inspect' : 'Visited')}
               {inspected.type === 'treasure' &&
-                (inspected.active ? (inspected.secret ? 'Hidden Illusory Vault!' : 'Unopened Cache') : 'Looted')}
-              {(inspected.type === 'minion' || inspected.type === 'elite' || inspected.type === 'boss') &&
-                !inspected.active &&
-                'Cleared'}
+                (inspected.active ? 'Walk close & press [E] to loot' : 'Looted')}
+              {inspected.type === 'minion' && !inspected.active && 'Defeated (respawns on Bonfire rest)'}
             </div>
-          )}
-
-          {canAct && (
-            <button
-              type="button"
-              className="btn btn-primary map-travel-btn"
-              onClick={() => onTravel(inspected.id)}
-              data-testid="btn-travel"
-            >
-              {actionLabel}
-            </button>
           )}
         </div>
       )}

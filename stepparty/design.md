@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.35` `#99` / Content `v1.62`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.35` `#99` / Content `v1.63`**) and reflects the actual implemented architecture.
 
 ---
 

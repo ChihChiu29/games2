@@ -118,11 +118,14 @@ try {
   await page.screenshot({ path: path.join(OUT_DIR, '01_party.png') });
   console.log('Captured 01_party.png');
 
-  // Tab 1: Pets
+  // Tab 1: Pets (defaults to Gacha sub-tab -> switch to Collection to open Pet Care modal)
   await page.getByText(/寵物/).last().click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT_DIR, '02_pets.png') });
   console.log('Captured 02_pets.png');
+
+  await page.getByText(/圖鑑/).first().click();
+  await page.waitForTimeout(300);
 
   // Tap exclusive pet to open Pet Care modal
   await page.getByText('雪絨帽小Cato').first().click();

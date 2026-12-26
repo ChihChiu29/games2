@@ -23,7 +23,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
   const isZh = lang === 'zh';
   const dialog = useDialog();
   const notify = useNotify();
-  const [sub, setSub] = useState<number>(0); // 0=Collection, 1=Park, 2=Gacha, 3=Snacks
+  const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
   const [drawingOverride, setDrawingOverride] = useState(false);
   const overrideSeason = useBannerOverride(state);
   const activeSeason = overrideSeason ?? state.gachaSeason;
@@ -103,7 +103,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 0 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🐾 {t3(lang, 'Pets', '圖鑑', '펫')}({squad.length}/3)
+            🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{activeAvailableTickets > 0 ? `(${activeAvailableTickets})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -114,7 +114,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 1 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🌿 {t3(lang, 'Park', '公園', '공원')}
+            🐾 {t3(lang, 'Pets', '圖鑑', '펫')}({squad.length}/3)
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -125,7 +125,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 2 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🎁 {t3(lang, 'Gacha', '扭蛋', '뽑기')}{activeAvailableTickets > 0 ? `(${activeAvailableTickets})` : ''}
+            🍓 {t3(lang, 'Snacks', '點心', '간식')}{totalSnacks > 0 ? `(${totalSnacks})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -136,12 +136,12 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 3 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🍓 {t3(lang, 'Snacks', '點心', '간식')}{totalSnacks > 0 ? `(${totalSnacks})` : ''}
+            🌿 {t3(lang, 'Park', '公園', '공원')}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {sub === 0 && (
+      {sub === 1 && (
         <ScrollView contentContainerStyle={styles.pad}>
           {/* Exclusive Pets */}
           {exclusiveSkins.length > 0 && (
@@ -242,7 +242,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         </ScrollView>
       )}
 
-      {sub === 1 && (
+      {sub === 3 && (
         <PetParkPane
           state={state}
           allUnlockedSkins={allUnlockedSkins}
@@ -250,7 +250,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         />
       )}
 
-      {sub === 2 && (
+      {sub === 0 && (
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={styles.card}>
             <View style={styles.rowBetween}>
@@ -361,7 +361,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         </ScrollView>
       )}
 
-      {sub === 3 && (
+      {sub === 2 && (
         <ScrollView contentContainerStyle={styles.pad}>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>

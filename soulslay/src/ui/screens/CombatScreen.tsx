@@ -29,6 +29,7 @@ interface CombatScreenProps {
   actingEnemyUid?: string | null;
   telegraphEnemyUid?: string | null;
   onPlayCard: (cardUid: string, targetEnemyUid?: string) => void;
+  onResolveChoice?: (selectedUids: string[]) => void;
   onEndTurn: () => void;
   onRelicProc: (relicId: string) => void;
   onInspect: (entry: GlossaryEntry) => void;
@@ -65,6 +66,7 @@ export function CombatScreen({
   actingEnemyUid = null,
   telegraphEnemyUid = null,
   onPlayCard,
+  onResolveChoice,
   onEndTurn,
   onRelicProc,
   onInspect,
@@ -85,7 +87,13 @@ export function CombatScreen({
   const [heroHitKey, setHeroHitKey] = useState<number | null>(null);
   const [statusFlash, setStatusFlash] = useState<Record<string, string>>({});
   const [turnBanner, setTurnBanner] = useState<number | null>(null);
+  const [choiceSelected, setChoiceSelected] = useState<string[]>([]);
   const lastProcessedVfxId = useRef<number>(0);
+
+  const pendingChoice = combat?.pendingChoice ?? null;
+  useEffect(() => {
+    setChoiceSelected([]);
+  }, [pendingChoice]);
   const lastTurnRef = useRef<number>(0);
   const enemyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressNextClickRef = useRef<boolean>(false);
@@ -1049,8 +1057,8 @@ export function CombatScreen({
 
         <div className="corner-stack corner-right">
           <button
-            className={`btn end-turn-btn ${!hasPlayableCard && !enemyTurnBusy ? 'btn-primary end-turn-ready' : ''}`}
-            disabled={enemyTurnBusy}
+            className={`btn end-turn-btn ${!hasPlayableCard && !enemyTurnBusy && !pendingChoice ? 'btn-primary end-turn-ready' : ''}`}
+            disabled={enemyTurnBusy || Boolean(pendingChoice)}
             onClick={() => {
               setSelectedCardUid(null);
               onEndTurn();
@@ -1137,6 +1145,72 @@ export function CombatScreen({
             />
           </g>
         </svg>
+      )}
+
+      {/* v3.1.0 Interactive Tabletop Card Choice Overlay (Discard, Exhaust, Upgrade, Scry, Fetch) */}
+      {pendingChoice && (
+        <div className="combat-choice-stage" data-testid="combat-choice-overlay">
+          <div className="combat-choice-ribbon">
+            <div className="combat-choice-title">{pendingChoice.title}</div>
+            <div className="combat-choice-subtitle">{pendingChoice.subtitle}</div>
+          </div>
+
+          <div className="combat-choice-spread">
+            {pendingChoice.candidates.map((card) => {
+              const def = registry.cards[card.defId];
+              if (!def) return null;
+              const isPicked = choiceSelected.includes(card.uid);
+              return (
+                <div
+                  key={card.uid}
+                  className={`combat-choice-card-slot ${isPicked ? 'picked' : ''}`}
+                  onClick={() => {
+                    playSfx('click');
+                    setChoiceSelected((prev) => {
+                      if (prev.includes(card.uid)) {
+                        return prev.filter((u) => u !== card.uid);
+                      }
+                      if (pendingChoice.maxSelect === 1) {
+                        return [card.uid];
+                      }
+                      if (prev.length >= pendingChoice.maxSelect) {
+                        return [...prev.slice(1), card.uid];
+                      }
+                      return [...prev, card.uid];
+                    });
+                  }}
+                >
+                  {isPicked && <div className="combat-choice-wax-mark">✓</div>}
+                  <CardView
+                    card={card}
+                    def={def}
+                    playable
+                    selected={isPicked}
+                    descriptionOverride={formatLiveCardDescription(state, combat, card, def, null)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="combat-choice-actions">
+            <button
+              type="button"
+              className="combat-choice-confirm-btn"
+              disabled={
+                choiceSelected.length < pendingChoice.minSelect ||
+                choiceSelected.length > pendingChoice.maxSelect
+              }
+              onClick={() => onResolveChoice?.(choiceSelected)}
+            >
+              {pendingChoice.allowZero && choiceSelected.length === 0
+                ? 'Keep All'
+                : pendingChoice.minSelect === pendingChoice.maxSelect
+                  ? `Confirm (${choiceSelected.length} / ${pendingChoice.maxSelect})`
+                  : `Confirm (${choiceSelected.length} selected)`}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

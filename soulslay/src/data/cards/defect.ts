@@ -48,9 +48,10 @@ export const DEFECT_CARDS: CardDef[] = [
     upgExtra: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'target' }],
     desc: 'Deal 3 damage. Apply 1 Weak.', upgDesc: 'Deal 4 damage. Apply 2 Weak.',
   }),
-  simpleBlock('df_hologram', 'Hologram', 'common', 'arcane', 1, 3, 5, {
-    extra: [{ kind: 'draw', amount: 1 }], desc: 'Gain 3 Block. Draw 1 card.', upgDesc: 'Gain 5 Block. Draw 1 card.',
-  }),
+  makeCard('df_hologram', 'Hologram', 'skill', 'common', 'arcane', 1, 'self',
+    'Gain 3 Block. Return a card from your discard pile to your hand. Exhaust.',
+    [{ kind: 'block', amount: 3 }, { kind: 'fetch_card', from: 'discard', count: 1 }],
+    { exhaust: true, upgraded: { exhaust: false, description: 'Gain 5 Block. Return a card from your discard pile to your hand.', effects: [{ kind: 'block', amount: 5 }, { kind: 'fetch_card', from: 'discard', count: 1 }] } }),
   simpleBlock('df_leap', 'Leap', 'common', 'arcane', 1, 9, 12),
   makeCard('df_recursion', 'Recursion', 'skill', 'common', 'arcane', 1, 'self',
     'Evoke your next Orb. Channel the Orb that was just Evoked.', [{ kind: 'recursion_orb' }],
@@ -136,7 +137,9 @@ export const DEFECT_CARDS: CardDef[] = [
 
   // Rares
   simpleAtk('df_all_for_one', 'All for One', 'rare', 'arcane', 2, 10, 14, {
-    extra: [{ kind: 'draw', amount: 2 }], desc: 'Deal 10 damage. Draw 2 cards.', upgDesc: 'Deal 14 damage. Draw 2 cards.',
+    extra: [{ kind: 'fetch_zero_cost_discard' }],
+    desc: 'Deal 10 damage. Put ALL 0-cost cards from your discard pile into your hand.',
+    upgDesc: 'Deal 14 damage. Put ALL 0-cost cards from your discard pile into your hand.',
   }),
   makeCard('df_biased_cognition', 'Biased Cognition', 'power', 'rare', 'arcane', 1, 'self',
     'Gain 4 Focus. At start of turn, lose 1 Focus.',
@@ -166,8 +169,9 @@ export const DEFECT_CARDS: CardDef[] = [
     [{ kind: 'channel_orb', orb: 'lightning' }, { kind: 'channel_orb', orb: 'frost' }, { kind: 'channel_orb', orb: 'dark' }],
     { exhaust: true, upgraded: { exhaust: false, description: 'Channel 1 Lightning, 1 Frost, and 1 Dark.' } }),
   makeCard('df_seek', 'Seek', 'skill', 'rare', 'arcane', 0, 'self',
-    'Draw 2 cards. Exhaust.', [{ kind: 'draw', amount: 2 }],
-    { exhaust: true, upgraded: { description: 'Draw 3 cards. Exhaust.', effects: [{ kind: 'draw', amount: 3 }] } }),
+    'Choose a card from your draw pile and place it into your hand. Exhaust.',
+    [{ kind: 'fetch_card', from: 'draw', count: 1 }],
+    { exhaust: true, upgraded: { description: 'Choose 2 cards from your draw pile and place them into your hand. Exhaust.', effects: [{ kind: 'fetch_card', from: 'draw', count: 2 }] } }),
   makeCard('df_echo_form', 'Echo Form', 'power', 'rare', 'arcane', 3, 'self',
     'Ethereal. The first card you play each turn is played twice.',
     [{ kind: 'apply_status', status: 'echo_form', amount: 1, target: 'self' }],

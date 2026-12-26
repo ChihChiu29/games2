@@ -26,7 +26,10 @@ export const WATCHER_CARDS: CardDef[] = [
     desc: 'Deal 8 damage. Apply 1 Vulnerable.', upgDesc: 'Deal 10 damage. Apply 2 Vulnerable.',
   }),
   simpleAtk('wa_cut_through_fate', 'Cut Through Fate', 'common', 'oath', 1, 7, 9, {
-    extra: [{ kind: 'draw', amount: 1 }], desc: 'Deal 7 damage. Draw 1 card.', upgDesc: 'Deal 9 damage. Draw 1 card.',
+    extra: [{ kind: 'scry', count: 2 }, { kind: 'draw', amount: 1 }],
+    upgExtra: [{ kind: 'scry', count: 3 }, { kind: 'draw', amount: 1 }],
+    desc: 'Deal 7 damage. Scry 2. Draw 1 card.',
+    upgDesc: 'Deal 9 damage. Scry 3. Draw 1 card.',
   }),
   simpleBlock('wa_empty_body', 'Empty Body', 'common', 'oath', 1, 7, 10, {
     extra: [{ kind: 'set_stance', stance: 'none' }],
@@ -46,10 +49,10 @@ export const WATCHER_CARDS: CardDef[] = [
     extra: [{ kind: 'gain_energy', amount: 1 }], desc: 'Deal 7 damage. Gain 1 Energy.', upgDesc: 'Deal 11 damage. Gain 1 Energy.',
   }),
   simpleBlock('wa_halt', 'Halt', 'common', 'oath', 0, 5, 9),
-  simpleAtk('wa_just_lucky', 'Just Lucky', 'common', 'oath', 0, 3, 4, {
-    extra: [{ kind: 'block', amount: 2 }], upgExtra: [{ kind: 'block', amount: 3 }],
-    desc: 'Gain 2 Block. Deal 3 damage.', upgDesc: 'Gain 3 Block. Deal 4 damage.',
-  }),
+  makeCard('wa_just_lucky', 'Just Lucky', 'attack', 'common', 'oath', 0, 'single_enemy',
+    'Scry 1. Gain 2 Block. Deal 3 damage.',
+    [{ kind: 'scry', count: 1 }, { kind: 'block', amount: 2 }, { kind: 'damage', amount: 3 }],
+    { vfxStyle: 'oath', upgraded: { description: 'Scry 2. Gain 3 Block. Deal 4 damage.', effects: [{ kind: 'scry', count: 2 }, { kind: 'block', amount: 3 }, { kind: 'damage', amount: 4 }] } }),
   makeCard('wa_pressure_points', 'Pressure Points', 'skill', 'common', 'oath', 1, 'single_enemy',
     'Apply 8 Mark. ALL enemies lose HP equal to their Mark.',
     [{ kind: 'apply_status', status: 'mark', amount: 8, target: 'target' }, { kind: 'damage_per_mark' }],

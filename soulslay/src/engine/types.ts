@@ -111,7 +111,7 @@ export type EffectStep =
       scaleArcana?: boolean;
     }
   | { kind: 'draw'; amount: number }
-  | { kind: 'gain_energy'; amount: number }
+  | { kind: 'gain_energy'; amount: number; ifDiscardedThisTurn?: boolean }
   | { kind: 'gain_souls'; amount: number }
   | { kind: 'heal'; amount: number }
   | { kind: 'lose_hp'; amount: number }
@@ -148,7 +148,47 @@ export type EffectStep =
   | { kind: 'end_turn' }
   | { kind: 'recursion_orb' }
   | { kind: 'summon_osty'; amount: number }
-  | { kind: 'osty_attack'; bonus?: number };
+  | { kind: 'osty_attack'; bonus?: number }
+  | { kind: 'choose_discard'; count: number }
+  | { kind: 'discard_random'; count: number }
+  | { kind: 'choose_exhaust'; count: number }
+  | { kind: 'choose_put_on_draw'; count: number; from: 'hand' | 'discard' }
+  | { kind: 'scry'; count: number }
+  | { kind: 'fetch_card'; from: 'draw' | 'discard'; count: number }
+  | { kind: 'fetch_zero_cost_discard' }
+  | { kind: 'storm_of_steel'; upgraded?: number };
+
+export type CombatChoiceKind =
+  | 'discard_from_hand'
+  | 'exhaust_from_hand'
+  | 'upgrade_in_hand'
+  | 'put_on_draw_from_hand'
+  | 'put_on_draw_from_discard'
+  | 'scry'
+  | 'fetch_from_draw'
+  | 'fetch_from_discard';
+
+export interface CombatChoice {
+  kind: CombatChoiceKind;
+  title: string;
+  subtitle: string;
+  candidates: CardInstance[];
+  minSelect: number;
+  maxSelect: number;
+  allowZero?: boolean;
+  /** Remaining effect steps to resume once player confirms choice. */
+  remainingSteps?: EffectStep[];
+  remainingTargetType?: TargetType;
+  remainingTargetUid?: string;
+  remainingVfxStyle?: AttackVfxStyle;
+  remainingXValue?: number;
+  /** Played card waiting to be moved to discard/exhaust after choice completes. */
+  pendingCardToDispose?: {
+    card: CardInstance;
+    type: CardType;
+    exhaust: boolean;
+  };
+}
 
 export interface CardUpgradeDelta {
   cost?: number;
@@ -432,8 +472,10 @@ export interface CombatState {
   enemies: EnemyInstance[];
   attacksPlayedThisTurn: number;
   cardsPlayedThisTurn: number;
+  discardedThisTurn: number;
   extraDrawTriggered: boolean;
   playerVulnerableJustApplied?: boolean;
+  pendingChoice?: CombatChoice | null;
   log: string[];
   vfxQueue: VfxEvent[];
   result: 'ongoing' | 'victory' | 'defeat';

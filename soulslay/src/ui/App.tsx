@@ -17,6 +17,7 @@ import {
   levelUpAttribute,
   playCardAction,
   purifyCardAtBonfire,
+  resolveCombatChoiceAction,
   resolveEnemyStepAction,
   respawnAtBonfire,
   restAtBonfire,
@@ -255,6 +256,25 @@ export function App() {
                 onRelicProc={handleRelicProc}
                 onInspect={setInspectEntry}
                 onOpenPile={(title, cards) => setPileView({ title, cards })}
+                onResolveChoice={(selectedUids) => {
+                  if (enemyTurnBusy) return;
+                  playSfx('card');
+                  const next = resolveCombatChoiceAction(gameState, selectedUids, CONTENT_REGISTRY);
+                  if (next.screen === 'reward' || next.screen === 'death') {
+                    const finalScreen = next.screen;
+                    const token = ++enemyTurnTokenRef.current;
+                    setEnemyTurnBusy(true);
+                    setGameState({ ...next, screen: 'combat' });
+                    playSfx(finalScreen === 'reward' ? 'victory' : 'death');
+                    setTimeout(() => {
+                      if (enemyTurnTokenRef.current !== token) return;
+                      setGameState(next);
+                      setEnemyTurnBusy(false);
+                    }, Math.round(400 * (fastMode ? 0.5 : 1)));
+                  } else {
+                    setGameState(next);
+                  }
+                }}
                 onPlayCard={(uid, targetId) => {
                   if (enemyTurnBusy) return;
                   const card = gameState.combat?.hand.find((c) => c.uid === uid);
@@ -278,7 +298,7 @@ export function App() {
                   }
                 }}
                 onEndTurn={async () => {
-                  if (enemyTurnBusy || !gameState || !gameState.combat) return;
+                  if (enemyTurnBusy || !gameState || !gameState.combat || gameState.combat.pendingChoice) return;
                   const token = ++enemyTurnTokenRef.current;
                   const pace = fastMode ? 0.5 : 1.0;
                   setEnemyTurnBusy(true);

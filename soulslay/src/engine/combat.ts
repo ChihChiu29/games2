@@ -17,6 +17,7 @@ import { SeededRng } from './rng';
 import type {
   AttackVfxStyle,
   CardInstance,
+  CardType,
   CombatState,
   EffectStep,
   EnemyInstance,
@@ -28,6 +29,7 @@ import type {
   RewardState,
   StatusId,
   StatusMap,
+  TargetType,
   VfxEvent,
 } from './types';
 
@@ -203,6 +205,7 @@ export function isCardPlayableInCombat(
   card: CardInstance,
   registry: ContentRegistry,
 ): boolean {
+  if (combat.pendingChoice) return false;
   const def = registry.cards[card.defId];
   if (!def) return false;
   const r = resolveCard(card, def);
@@ -925,7 +928,8 @@ export function startCombat(
     block: computeStartingBlock(state.attributes),
     stance: 'none',
     playerStatuses: state.classId === 'necrobinder' ? { bone_armor: 10 } : {},
-    orbSlots: state.classId === 'defect' ? 3 : 0,
+    // All characters start with 1 Orb slot so cross-class Orb cards always work; Defect starts with 3!
+    orbSlots: state.classId === 'defect' ? 3 : 1,
     orbs: [],
     stars: 0,
     ostyHp: state.classId === 'necrobinder' ? 10 : 0,
@@ -942,7 +946,9 @@ export function startCombat(
     enemies,
     attacksPlayedThisTurn: 0,
     cardsPlayedThisTurn: 0,
+    discardedThisTurn: 0,
     extraDrawTriggered: false,
+    pendingChoice: null,
     log: [`Entered combat at ${node.name}.`],
     vfxQueue: [],
     result: 'ongoing',
@@ -985,6 +991,11 @@ function beginPlayerTurn(
     }
 
     combat.energy = Math.max(0, combat.maxEnergy - (combat.playerStatuses.fasting ?? 0));
+    // Defect innate core: auto-channel 1 Lightning orb at start of Turn 2+ (Turn 1 handled by Cracked Core)
+    if (state.classId === 'defect' && combat.orbSlots > 0) {
+      channelOrb(state, combat, 'lightning', registry, rng);
+      combat.log.push('Core Surge: Auto-channeled 1 Lightning orb.');
+    }
     // Plasma orbs grant +1 Energy at start of each turn
     for (const orb of combat.orbs) {
       if (orb.type === 'plasma') combat.energy += 1;
@@ -1007,6 +1018,7 @@ function beginPlayerTurn(
   }
   combat.attacksPlayedThisTurn = 0;
   combat.cardsPlayedThisTurn = 0;
+  combat.discardedThisTurn = 0;
   combat.extraDrawTriggered = false;
   combat.echoFormUsedThisTurn = false;
   combat.heartDamageThisTurn = 0;
@@ -1066,6 +1078,74 @@ function beginPlayerTurn(
   triggerRelics(state, combat, registry, rng, 'onTurnStart');
 }
 
+function onCardDiscarded(combat: CombatState, card: CardInstance): void {
+  combat.discardedThisTurn += 1;
+  combat.discardPile.push(card);
+}
+
+function finalizePlayedCard(
+  state: GameState,
+  combat: CombatState,
+  cardInst: CardInstance,
+  cardType: CardType,
+  cardExhaust: boolean,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): GameState {
+  // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
+  if (cardType === 'power') {
+    // Removed from combat deck cleanly without inflating exhaustPile
+  } else if (cardExhaust) {
+    onCardExhausted(state, combat, cardInst, registry, rng);
+  } else {
+    combat.discardPile.push(cardInst);
+  }
+
+  // Boss Signature Reactions when player plays a card!
+  if (combat.result === 'ongoing') {
+    for (const enemy of combat.enemies) {
+      if (enemy.hp <= 0) continue;
+      // Awakened One Curiosity: playing a Power grants the boss Strength!
+      if (cardType === 'power' && (enemy.statuses.curiosity ?? 0) > 0) {
+        addStatus(enemy.statuses, 'strength', enemy.statuses.curiosity!);
+        combat.log.push(`${enemy.name}'s Curiosity triggered (+${enemy.statuses.curiosity} Str)!`);
+      }
+      // Corrupt Heart Beat of Death: playing any card deals Beat of Death damage to player!
+      if ((enemy.statuses.beat_of_death ?? 0) > 0) {
+        applyDamageToPlayer(state, combat, enemy.statuses.beat_of_death!, { attackerEnemy: enemy }, registry, rng);
+      }
+      // Time Eater 12-card Time Warp clock!
+      if (enemy.defId === 'boss_time_eater') {
+        combat.timeEaterCounter += 1;
+        if (combat.timeEaterCounter >= 12) {
+          combat.timeEaterCounter = 0;
+          addStatus(enemy.statuses, 'strength', 2);
+          combat.energy = 0;
+          combat.log.push('TIME WARP! Time Eater gained +2 Strength and drained remaining Energy!');
+        }
+      }
+    }
+  }
+
+  // Trigger card-play relics
+  if (combat.result === 'ongoing') {
+    triggerRelics(state, combat, registry, rng, 'onCardPlayed');
+    if (cardType === 'attack') {
+      triggerRelics(state, combat, registry, rng, 'onAttackPlayed');
+    } else if (cardType === 'skill') {
+      triggerRelics(state, combat, registry, rng, 'onSkillPlayed');
+    }
+    checkCombatEnd(state, combat, registry, rng);
+  }
+
+  state.rngState = rng.getState();
+  if (combat.result === 'ongoing' && combat.forceEndTurn) {
+    combat.forceEndTurn = false;
+    return endPlayerTurn(state, registry);
+  }
+  return state;
+}
+
 export function playCardInCombat(
   state: GameState,
   cardUid: string,
@@ -1073,7 +1153,7 @@ export function playCardInCombat(
   registry: ContentRegistry,
 ): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing') return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
 
   const handIdx = combat.hand.findIndex((c) => c.uid === cardUid);
   if (handIdx === -1) return state;
@@ -1153,67 +1233,201 @@ export function playCardInCombat(
     combat.log.push(`Burst duplicated ${resolved.name}!`);
   }
 
-  // Resolve effects (1 or 2 times if duplicated)
+  // Resolve effects (1 or 2 times if duplicated), pausing cleanly if an interactive choice is opened
   const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
+  const allSteps: EffectStep[] = [];
   for (let p = 0; p < playTimes; p++) {
-    for (const step of resolved.effects) {
-      executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng, cardVfxStyle, xValue);
-      if (combat.result !== 'ongoing') break;
+    allSteps.push(...resolved.effects);
+  }
+  for (let idx = 0; idx < allSteps.length; idx++) {
+    executeEffectStep(state, combat, allSteps[idx], resolved.target, targetEnemy, registry, rng, cardVfxStyle, xValue);
+    if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+      combat.pendingChoice = null;
+      checkCombatEnd(state, combat, registry, rng);
+      break;
+    }
+    const openedChoice = (combat as CombatState).pendingChoice;
+    if (openedChoice) {
+      openedChoice.remainingSteps = allSteps.slice(idx + 1);
+      openedChoice.remainingTargetType = resolved.target;
+      openedChoice.remainingTargetUid = targetEnemy?.uid;
+      openedChoice.remainingVfxStyle = cardVfxStyle;
+      openedChoice.remainingXValue = xValue;
+      openedChoice.pendingCardToDispose = {
+        card: cardInst,
+        type: resolved.type,
+        exhaust: resolved.exhaust,
+      };
+      state.rngState = rng.getState();
+      return state;
     }
     if (combat.result !== 'ongoing') break;
   }
 
-  // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
-  if (resolved.type === 'power') {
-    // Removed from combat deck cleanly without inflating exhaustPile
-  } else if (resolved.exhaust) {
-    onCardExhausted(state, combat, cardInst, registry, rng);
-  } else {
-    combat.discardPile.push(cardInst);
+  return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng);
+}
+
+/**
+ * Resolve an active interactive CombatChoice (Discard, Exhaust, Upgrade, Scry, Fetch, Put-on-Draw)
+ * and resume any remaining card effect steps & finalization.
+ */
+export function resolveCombatChoice(
+  state: GameState,
+  selectedUids: string[],
+  registry: ContentRegistry,
+): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing' || !combat.pendingChoice) return state;
+
+  const choice = combat.pendingChoice;
+  const candidateUidSet = new Set(choice.candidates.map((c) => c.uid));
+  const uniqueSelected = Array.from(new Set(selectedUids)).filter((uid) => candidateUidSet.has(uid));
+
+  if (uniqueSelected.length < choice.minSelect || uniqueSelected.length > choice.maxSelect) {
+    return state;
   }
 
-  // Boss Signature Reactions when player plays a card!
-  if (combat.result === 'ongoing') {
-    for (const enemy of combat.enemies) {
-      if (enemy.hp <= 0) continue;
-      // Awakened One Curiosity: playing a Power grants the boss Strength!
-      if (resolved.type === 'power' && (enemy.statuses.curiosity ?? 0) > 0) {
-        addStatus(enemy.statuses, 'strength', enemy.statuses.curiosity!);
-        combat.log.push(`${enemy.name}'s Curiosity triggered (+${enemy.statuses.curiosity} Str)!`);
-      }
-      // Corrupt Heart Beat of Death: playing any card deals Beat of Death damage to player!
-      if ((enemy.statuses.beat_of_death ?? 0) > 0) {
-        applyDamageToPlayer(state, combat, enemy.statuses.beat_of_death!, { attackerEnemy: enemy }, registry, rng);
-      }
-      // Time Eater 12-card Time Warp clock!
-      if (enemy.defId === 'boss_time_eater') {
-        combat.timeEaterCounter += 1;
-        if (combat.timeEaterCounter >= 12) {
-          combat.timeEaterCounter = 0;
-          addStatus(enemy.statuses, 'strength', 2);
-          combat.energy = 0;
-          combat.log.push('TIME WARP! Time Eater gained +2 Strength and drained remaining Energy!');
+  const rng = new SeededRng(state.rngState);
+  combat.pendingChoice = null;
+  const pickedSet = new Set(uniqueSelected);
+
+  switch (choice.kind) {
+    case 'discard_from_hand': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.hand.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.hand.splice(idx, 1);
+          onCardDiscarded(combat, c);
         }
       }
+      if (uniqueSelected.length > 0) {
+        combat.log.push(`Discarded ${uniqueSelected.length} card(s).`);
+      }
+      break;
+    }
+    case 'exhaust_from_hand': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.hand.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.hand.splice(idx, 1);
+          onCardExhausted(state, combat, c, registry, rng);
+        }
+      }
+      break;
+    }
+    case 'upgrade_in_hand': {
+      for (const uid of uniqueSelected) {
+        const card = combat.hand.find((c) => c.uid === uid);
+        if (card) {
+          const d = registry.cards[card.defId];
+          if (d && card.upgrades < (d.maxUpgrades ?? 1)) {
+            card.upgrades += 1;
+            combat.log.push(`Upgraded ${d.name} for this combat.`);
+          }
+        }
+      }
+      break;
+    }
+    case 'put_on_draw_from_hand': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.hand.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.hand.splice(idx, 1);
+          combat.drawPile.push(c);
+        }
+      }
+      break;
+    }
+    case 'put_on_draw_from_discard': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.discardPile.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.discardPile.splice(idx, 1);
+          combat.drawPile.push(c);
+        }
+      }
+      break;
+    }
+    case 'scry': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.drawPile.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.drawPile.splice(idx, 1);
+          onCardDiscarded(combat, c);
+        }
+      }
+      combat.log.push(`Scry discarded ${uniqueSelected.length} card(s).`);
+      break;
+    }
+    case 'fetch_from_draw': {
+      for (const uid of uniqueSelected) {
+        if (combat.hand.length >= 10) break;
+        const idx = combat.drawPile.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.drawPile.splice(idx, 1);
+          combat.hand.push(c);
+        }
+      }
+      break;
+    }
+    case 'fetch_from_discard': {
+      for (const uid of uniqueSelected) {
+        if (combat.hand.length >= 10) break;
+        const idx = combat.discardPile.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.discardPile.splice(idx, 1);
+          combat.hand.push(c);
+        }
+      }
+      break;
+    }
+  }
+  void pickedSet;
+
+  // Resume remaining effect steps from the card that opened this choice
+  const remaining = choice.remainingSteps ?? [];
+  const targetType: TargetType = choice.remainingTargetType ?? 'none';
+  const targetEnemy =
+    (choice.remainingTargetUid
+      ? combat.enemies.find((e) => e.uid === choice.remainingTargetUid && e.hp > 0)
+      : null) ?? combat.enemies.find((e) => e.hp > 0) ?? null;
+  const vfxStyle: AttackVfxStyle = choice.remainingVfxStyle ?? 'slash';
+  const xValue = choice.remainingXValue ?? 0;
+
+  for (let idx = 0; idx < remaining.length; idx++) {
+    if (combat.result !== 'ongoing') break;
+    executeEffectStep(state, combat, remaining[idx], targetType, targetEnemy, registry, rng, vfxStyle, xValue);
+    if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+      combat.pendingChoice = null;
+      checkCombatEnd(state, combat, registry, rng);
+      break;
+    }
+    const nextChoice = (combat as CombatState).pendingChoice;
+    if (nextChoice) {
+      nextChoice.remainingSteps = remaining.slice(idx + 1);
+      nextChoice.remainingTargetType = targetType;
+      nextChoice.remainingTargetUid = targetEnemy?.uid;
+      nextChoice.remainingVfxStyle = vfxStyle;
+      nextChoice.remainingXValue = xValue;
+      nextChoice.pendingCardToDispose = choice.pendingCardToDispose;
+      state.rngState = rng.getState();
+      return state;
     }
   }
 
-  // Trigger card-play relics
-  if (combat.result === 'ongoing') {
-    triggerRelics(state, combat, registry, rng, 'onCardPlayed');
-    if (resolved.type === 'attack') {
-      triggerRelics(state, combat, registry, rng, 'onAttackPlayed');
-    } else if (resolved.type === 'skill') {
-      triggerRelics(state, combat, registry, rng, 'onSkillPlayed');
-    }
-    checkCombatEnd(state, combat, registry, rng);
+  if (choice.pendingCardToDispose) {
+    return finalizePlayedCard(
+      state,
+      combat,
+      choice.pendingCardToDispose.card,
+      choice.pendingCardToDispose.type,
+      choice.pendingCardToDispose.exhaust,
+      registry,
+      rng,
+    );
   }
 
   state.rngState = rng.getState();
-  if (combat.result === 'ongoing' && combat.forceEndTurn) {
-    combat.forceEndTurn = false;
-    return endPlayerTurn(state, registry);
-  }
   return state;
 }
 
@@ -1351,7 +1565,9 @@ function executeEffectStep(
       drawCards(combat, rng, step.amount);
       break;
     case 'gain_energy':
-      combat.energy += step.amount;
+      if (!step.ifDiscardedThisTurn || combat.discardedThisTurn > 0) {
+        combat.energy += step.amount;
+      }
       break;
     case 'gain_souls':
       state.souls += step.amount;
@@ -1635,9 +1851,142 @@ function executeEffectStep(
     case 'discard_hand_draw': {
       const count = combat.hand.length;
       while (combat.hand.length > 0) {
-        combat.discardPile.push(combat.hand.pop()!);
+        onCardDiscarded(combat, combat.hand.pop()!);
       }
       drawCards(combat, rng, count);
+      break;
+    }
+    case 'choose_discard': {
+      if (combat.hand.length === 0) break;
+      const count = Math.min(step.count, combat.hand.length);
+      if (combat.hand.length <= count) {
+        while (combat.hand.length > 0) {
+          onCardDiscarded(combat, combat.hand.pop()!);
+        }
+        combat.log.push(`Discarded ${count} card(s).`);
+      } else {
+        combat.pendingChoice = {
+          kind: 'discard_from_hand',
+          title: count === 1 ? 'Discard a Card' : `Discard ${count} Cards`,
+          subtitle: `Choose ${count} card${count > 1 ? 's' : ''} from your hand to discard.`,
+          candidates: combat.hand.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'discard_random': {
+      for (let i = 0; i < step.count; i++) {
+        if (combat.hand.length === 0) break;
+        const idx = rng.int(0, combat.hand.length - 1);
+        const [removed] = combat.hand.splice(idx, 1);
+        onCardDiscarded(combat, removed);
+      }
+      break;
+    }
+    case 'choose_exhaust': {
+      if (combat.hand.length === 0) break;
+      const count = Math.min(step.count, combat.hand.length);
+      if (combat.hand.length <= count) {
+        while (combat.hand.length > 0) {
+          onCardExhausted(state, combat, combat.hand.pop()!, registry, rng);
+        }
+      } else {
+        combat.pendingChoice = {
+          kind: 'exhaust_from_hand',
+          title: count === 1 ? 'Exhaust a Card' : `Exhaust ${count} Cards`,
+          subtitle: `Choose ${count} card${count > 1 ? 's' : ''} from your hand to Exhaust.`,
+          candidates: combat.hand.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'choose_put_on_draw': {
+      const source = step.from === 'hand' ? combat.hand : combat.discardPile;
+      if (source.length === 0) break;
+      const count = Math.min(step.count, source.length);
+      if (source.length <= count) {
+        while (source.length > 0) {
+          combat.drawPile.push(source.pop()!);
+        }
+      } else {
+        combat.pendingChoice = {
+          kind: step.from === 'hand' ? 'put_on_draw_from_hand' : 'put_on_draw_from_discard',
+          title: 'Place on Top of Draw Pile',
+          subtitle: `Choose ${count} card${count > 1 ? 's' : ''} from your ${step.from === 'hand' ? 'hand' : 'discard pile'}.`,
+          candidates: source.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'scry': {
+      const n = Math.min(step.count, combat.drawPile.length);
+      if (n <= 0) break;
+      // Top of drawPile is at the end of the array (drawCards pops from end)
+      const topCards = combat.drawPile.slice(combat.drawPile.length - n).reverse();
+      combat.pendingChoice = {
+        kind: 'scry',
+        title: `Scry ${n}`,
+        subtitle: 'Select any cards to discard. Unselected cards remain on top of your Draw Pile.',
+        candidates: topCards.map((c) => ({ ...c })),
+        minSelect: 0,
+        maxSelect: n,
+        allowZero: true,
+      };
+      break;
+    }
+    case 'fetch_card': {
+      const source = step.from === 'draw' ? combat.drawPile : combat.discardPile;
+      if (source.length === 0 || combat.hand.length >= 10) break;
+      const count = Math.min(step.count, source.length, 10 - combat.hand.length);
+      if (source.length <= count) {
+        for (let i = 0; i < count; i++) {
+          combat.hand.push(source.pop()!);
+        }
+      } else {
+        combat.pendingChoice = {
+          kind: step.from === 'draw' ? 'fetch_from_draw' : 'fetch_from_discard',
+          title: step.from === 'draw' ? 'Seek from Draw Pile' : 'Fetch from Discard Pile',
+          subtitle: `Choose ${count} card${count > 1 ? 's' : ''} to put into your hand.`,
+          candidates: source.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'fetch_zero_cost_discard': {
+      for (let i = combat.discardPile.length - 1; i >= 0; i--) {
+        if (combat.hand.length >= 10) break;
+        const c = combat.discardPile[i];
+        const d = registry.cards[c.defId];
+        if (!d) continue;
+        const rc = resolveCard(c, d);
+        if (!rc.isXCost && rc.cost === 0 && !rc.unplayable) {
+          combat.discardPile.splice(i, 1);
+          combat.hand.push(c);
+        }
+      }
+      break;
+    }
+    case 'storm_of_steel': {
+      const count = combat.hand.length;
+      while (combat.hand.length > 0) {
+        onCardDiscarded(combat, combat.hand.pop()!);
+      }
+      for (let i = 0; i < count; i++) {
+        if (combat.hand.length >= 10) break;
+        combat.hand.push({
+          uid: nextUid(state, 'shiv'),
+          defId: 'shiv',
+          upgrades: step.upgraded ?? 0,
+        });
+      }
       break;
     }
     case 'random_enemy_damage': {
@@ -1657,8 +2006,17 @@ function executeEffectStep(
       });
       if (step.all) {
         for (const c of upgradable) c.upgrades += 1;
-      } else if (upgradable.length > 0) {
-        rng.pick(upgradable).upgrades += 1;
+      } else if (upgradable.length === 1) {
+        upgradable[0].upgrades += 1;
+      } else if (upgradable.length > 1) {
+        combat.pendingChoice = {
+          kind: 'upgrade_in_hand',
+          title: 'Reinforce a Card',
+          subtitle: 'Choose 1 card in your hand to Upgrade for this combat.',
+          candidates: upgradable.map((c) => ({ ...c })),
+          minSelect: 1,
+          maxSelect: 1,
+        };
       }
       break;
     }
@@ -1715,7 +2073,7 @@ function executeEffectStep(
  */
 export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing') return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
   const rng = new SeededRng(state.rngState);
 
   // End-of-turn player statuses
@@ -1835,7 +2193,7 @@ export function resolveSingleEnemyTurn(
   registry: ContentRegistry,
 ): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing') return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
 
   const enemy = combat.enemies.find((e) => e.uid === enemyUid);
   if (!enemy || enemy.hp <= 0) return state;
@@ -1944,7 +2302,7 @@ export function resolveSingleEnemyTurn(
  */
 export function finishEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing') return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
 
   const rng = new SeededRng(state.rngState);
 
@@ -1967,7 +2325,7 @@ export function finishEnemyTurnPhase(state: GameState, registry: ContentRegistry
  */
 export function endPlayerTurn(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing') return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
 
   beginEnemyTurnPhase(state, registry);
   const livingIds = combat.enemies.filter((e) => e.hp > 0).map((e) => e.uid);

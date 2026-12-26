@@ -5,7 +5,11 @@ export const SILENT_CARDS: CardDef[] = [
   // Starters
   simpleAtk('si_strike', 'Strike', 'starter', 'shadow', 1, 6, 9, { vfx: 'pierce' }),
   simpleBlock('si_defend', 'Defend', 'starter', 'shadow', 1, 5, 8),
-  simpleBlock('si_survivor', 'Survivor', 'starter', 'shadow', 1, 8, 11),
+  simpleBlock('si_survivor', 'Survivor', 'starter', 'shadow', 1, 8, 11, {
+    extra: [{ kind: 'choose_discard', count: 1 }],
+    desc: 'Gain 8 Block. Discard 1 card.',
+    upgDesc: 'Gain 11 Block. Discard 1 card.',
+  }),
   simpleAtk('si_neutralize', 'Neutralize', 'starter', 'shadow', 0, 3, 4, {
     vfx: 'pierce',
     extra: [{ kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }],
@@ -16,8 +20,8 @@ export const SILENT_CARDS: CardDef[] = [
 
   // Commons
   makeCard('si_acrobatics', 'Acrobatics', 'skill', 'common', 'shadow', 1, 'self',
-    'Draw 3 cards.', [{ kind: 'draw', amount: 3 }],
-    { upgraded: { description: 'Draw 4 cards.', effects: [{ kind: 'draw', amount: 4 }] } }),
+    'Draw 3 cards. Discard 1 card.', [{ kind: 'draw', amount: 3 }, { kind: 'choose_discard', count: 1 }],
+    { upgraded: { description: 'Draw 4 cards. Discard 1 card.', effects: [{ kind: 'draw', amount: 4 }, { kind: 'choose_discard', count: 1 }] } }),
   simpleBlock('si_backflip', 'Backflip', 'common', 'shadow', 1, 5, 8, {
     extra: [{ kind: 'draw', amount: 2 }],
     desc: 'Gain 5 Block. Draw 2 cards.', upgDesc: 'Gain 8 Block. Draw 2 cards.',
@@ -36,8 +40,8 @@ export const SILENT_CARDS: CardDef[] = [
   }),
   simpleAtk('si_dagger_spray', 'Dagger Spray', 'common', 'shadow', 1, 4, 6, { times: 2, all: true, vfx: 'pierce' }),
   simpleAtk('si_dagger_throw', 'Dagger Throw', 'common', 'shadow', 1, 9, 12, {
-    vfx: 'pierce', extra: [{ kind: 'draw', amount: 1 }],
-    desc: 'Deal 9 damage. Draw 1 card.', upgDesc: 'Deal 12 damage. Draw 1 card.',
+    vfx: 'pierce', extra: [{ kind: 'draw', amount: 1 }, { kind: 'choose_discard', count: 1 }],
+    desc: 'Deal 9 damage. Draw 1 card. Discard 1 card.', upgDesc: 'Deal 12 damage. Draw 1 card. Discard 1 card.',
   }),
   makeCard('si_deadly_poison', 'Deadly Poison', 'skill', 'common', 'shadow', 1, 'single_enemy',
     'Apply 5 Poison.', [{ kind: 'apply_status', status: 'poison', amount: 5, target: 'target', scaleArcana: true }],
@@ -65,16 +69,17 @@ export const SILENT_CARDS: CardDef[] = [
     desc: 'Deal 6 damage. Apply 3 Poison.', upgDesc: 'Deal 8 damage. Apply 4 Poison.',
   }),
   makeCard('si_prepared', 'Prepared', 'skill', 'common', 'shadow', 0, 'self',
-    'Draw 1 card.', [{ kind: 'draw', amount: 1 }],
-    { upgraded: { description: 'Draw 2 cards.', effects: [{ kind: 'draw', amount: 2 }] } }),
+    'Draw 1 card. Discard 1 card.', [{ kind: 'draw', amount: 1 }, { kind: 'choose_discard', count: 1 }],
+    { upgraded: { description: 'Draw 2 cards. Discard 2 cards.', effects: [{ kind: 'draw', amount: 2 }, { kind: 'choose_discard', count: 2 }] } }),
   simpleAtk('si_quick_slash', 'Quick Slash', 'common', 'shadow', 1, 8, 12, {
     vfx: 'pierce', extra: [{ kind: 'draw', amount: 1 }],
     desc: 'Deal 8 damage. Draw 1 card.', upgDesc: 'Deal 12 damage. Draw 1 card.',
   }),
   simpleAtk('si_slice', 'Slice', 'common', 'shadow', 0, 6, 9, { vfx: 'pierce' }),
   simpleAtk('si_sneaky_strike', 'Sneaky Strike', 'common', 'shadow', 2, 12, 16, {
-    vfx: 'pierce', extra: [{ kind: 'gain_energy', amount: 1 }],
-    desc: 'Deal 12 damage. Refund 1 Energy.', upgDesc: 'Deal 16 damage. Refund 1 Energy.',
+    vfx: 'pierce', extra: [{ kind: 'gain_energy', amount: 2, ifDiscardedThisTurn: true }],
+    desc: 'Deal 12 damage. If you discarded a card this turn, gain 2 Energy.',
+    upgDesc: 'Deal 16 damage. If you discarded a card this turn, gain 2 Energy.',
   }),
   simpleAtk('si_sucker_punch', 'Sucker Punch', 'common', 'shadow', 1, 7, 9, {
     extra: [{ kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }],
@@ -86,7 +91,11 @@ export const SILENT_CARDS: CardDef[] = [
   makeCard('si_accuracy', 'Accuracy', 'power', 'uncommon', 'shadow', 1, 'self',
     'Shivs deal 4 additional damage.', [{ kind: 'apply_status', status: 'accuracy', amount: 4, target: 'self' }],
     { upgraded: { description: 'Shivs deal 6 additional damage.', effects: [{ kind: 'apply_status', status: 'accuracy', amount: 6, target: 'self' }] } }),
-  simpleAtk('si_all_out_attack', 'All-Out Attack', 'uncommon', 'shadow', 1, 10, 14, { all: true, vfx: 'cleave' }),
+  simpleAtk('si_all_out_attack', 'All-Out Attack', 'uncommon', 'shadow', 1, 10, 14, {
+    all: true, vfx: 'cleave', extra: [{ kind: 'discard_random', count: 1 }],
+    desc: 'Deal 10 damage to ALL enemies. Discard 1 random card.',
+    upgDesc: 'Deal 14 damage to ALL enemies. Discard 1 random card.',
+  }),
   simpleAtk('si_backstab', 'Backstab', 'uncommon', 'shadow', 0, 11, 15, {
     innate: true, exhaust: true, vfx: 'pierce',
     desc: 'Innate. Deal 11 damage. Exhaust.', upgDesc: 'Innate. Deal 15 damage. Exhaust.',
@@ -179,8 +188,8 @@ export const SILENT_CARDS: CardDef[] = [
     [{ kind: 'apply_status', status: 'strength', amount: -1, xTimes: true, target: 'target' }, { kind: 'apply_status', status: 'weak', amount: 1, xTimes: true, target: 'target' }],
     { exhaust: true, isXCost: true, upgraded: { description: 'Spend all Energy. Enemy loses X+1 Strength and gains X+1 Weak. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -1, xTimes: true, target: 'target' }, { kind: 'apply_status', status: 'strength', amount: -1, target: 'target' }, { kind: 'apply_status', status: 'weak', amount: 1, xTimes: true, target: 'target' }, { kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }] } }),
   makeCard('si_storm_of_steel', 'Storm of Steel', 'skill', 'rare', 'shadow', 1, 'self',
-    'Add 4 Shivs to your hand.', [{ kind: 'add_card_to_hand', cardId: 'shiv', count: 4 }],
-    { upgraded: { description: 'Add 4 Shiv+ to your hand.', effects: [{ kind: 'add_card_to_hand', cardId: 'shiv', upgraded: 1, count: 4 }] } }),
+    'Discard your hand. Add 1 Shiv to your hand for each card discarded.', [{ kind: 'storm_of_steel', upgraded: 0 }],
+    { upgraded: { description: 'Discard your hand. Add 1 Shiv+ to your hand for each card discarded.', effects: [{ kind: 'storm_of_steel', upgraded: 1 }] } }),
   makeCard('si_wraith_form', 'Wraith Form', 'power', 'rare', 'shadow', 3, 'self',
     'Gain 2 Intangible. At start of turn, lose 1 Dexterity.',
     [{ kind: 'apply_status', status: 'intangible', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'wraith_form', amount: 1, target: 'self' }],

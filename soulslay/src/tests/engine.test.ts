@@ -26,6 +26,7 @@ import {
   moveToNode,
   playCardAction,
   purifyCardAtBonfire,
+  resolveCombatChoiceAction,
   resolveEnemyStepAction,
   respawnAtBonfire,
   restAtBonfire,
@@ -344,6 +345,11 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       const targetUid = run.combat!.enemies[0].uid;
 
       run = playCardAction(run, testCard.uid, targetUid, CONTENT_REGISTRY);
+      if (run.combat?.pendingChoice) {
+        const ch = run.combat.pendingChoice;
+        const pick = ch.candidates.slice(0, ch.minSelect).map((c) => c.uid);
+        run = resolveCombatChoiceAction(run, pick, CONTENT_REGISTRY);
+      }
       expect(Number.isNaN(run.hp)).toBe(false);
       if (run.combat) {
         expect(Number.isNaN(run.combat.block)).toBe(false);
@@ -739,5 +745,137 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r8.combat!.ostyHp).toBe(ostyStart + 6);
     r8 = playCardAction(r8, 'ul1', r8.combat!.enemies[0].uid, CONTENT_REGISTRY);
     expect(r8.combat!.enemies[0].hp).toBeLessThan(200 - ostyStart); // Osty attacked for its HP!
+  });
+
+  it('supports v3.1.0 interactive Card Selection Prompts: Discard, Exhaust, Upgrade, Put-on-Draw, Scry, Fetch & Storm of Steel', () => {
+    // 1. Silent Survivor chosen discard -> triggers Sneaky Strike +2 Energy refund!
+    let r1 = createNewRun('silent', 3101, CONTENT_REGISTRY);
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    r1.combat!.energy = 4;
+    r1.combat!.hand = [
+      { uid: 'surv1', defId: 'si_survivor', upgrades: 0 },
+      { uid: 'k1', defId: 'si_strike', upgrades: 0 },
+      { uid: 'k2', defId: 'si_defend', upgrades: 0 },
+      { uid: 'ss1', defId: 'si_sneaky_strike', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'surv1', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.pendingChoice?.kind).toBe('discard_from_hand');
+    r1 = resolveCombatChoiceAction(r1, ['k2'], CONTENT_REGISTRY);
+    expect(r1.combat!.pendingChoice).toBeNull();
+    expect(r1.combat!.discardedThisTurn).toBe(1);
+    expect(r1.combat!.discardPile.some((c) => c.uid === 'k2')).toBe(true);
+    const eBeforeSs = r1.combat!.energy;
+    r1 = playCardAction(r1, 'ss1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r1.combat!.energy).toBe(eBeforeSs); // Paid 2E, refunded 2E because we discarded this turn!
+
+    // 2. Ironclad Armaments chosen upgrade & True Grit+ chosen exhaust & Headbutt discard-to-top-of-draw
+    let r2 = createNewRun('ironclad', 3102, CONTENT_REGISTRY);
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.energy = 5;
+    r2.combat!.hand = [
+      { uid: 'arm1', defId: 'ic_armaments', upgrades: 0 },
+      { uid: 'st1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'tg1', defId: 'ic_true_grit', upgrades: 1 },
+      { uid: 'hb1', defId: 'ic_headbutt', upgrades: 0 },
+    ];
+    r2 = playCardAction(r2, 'arm1', undefined, CONTENT_REGISTRY);
+    expect(r2.combat!.pendingChoice?.kind).toBe('upgrade_in_hand');
+    r2 = resolveCombatChoiceAction(r2, ['st1'], CONTENT_REGISTRY);
+    expect(r2.combat!.hand.find((c) => c.uid === 'st1')?.upgrades).toBe(1);
+
+    r2 = playCardAction(r2, 'tg1', undefined, CONTENT_REGISTRY);
+    expect(r2.combat!.pendingChoice?.kind).toBe('exhaust_from_hand');
+    r2 = resolveCombatChoiceAction(r2, ['st1'], CONTENT_REGISTRY);
+    expect(r2.combat!.exhaustPile.some((c) => c.uid === 'st1')).toBe(true);
+
+    // Discard has arm1 and tg1 -> Headbutt puts arm1 on top of drawPile (and NOT itself!)
+    r2 = playCardAction(r2, 'hb1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.pendingChoice?.kind).toBe('put_on_draw_from_discard');
+    expect(r2.combat!.pendingChoice?.candidates.some((c) => c.uid === 'hb1')).toBe(false);
+    r2 = resolveCombatChoiceAction(r2, ['arm1'], CONTENT_REGISTRY);
+    expect(r2.combat!.drawPile[r2.combat!.drawPile.length - 1].uid).toBe('arm1');
+    expect(r2.combat!.discardPile.some((c) => c.uid === 'hb1')).toBe(true);
+
+    // 3. Defect Seek (fetch from draw) & All for One (0-cost discard fetch)
+    let r3 = createNewRun('defect', 3103, CONTENT_REGISTRY);
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    r3.combat!.energy = 5;
+    r3.combat!.drawPile = [
+      { uid: 'd_a', defId: 'df_strike', upgrades: 0 },
+      { uid: 'd_b', defId: 'df_claw', upgrades: 0 },
+    ];
+    r3.combat!.discardPile = [
+      { uid: 'z0', defId: 'df_claw', upgrades: 0 },
+      { uid: 'z1', defId: 'df_strike', upgrades: 0 },
+    ];
+    r3.combat!.hand = [
+      { uid: 'seek1', defId: 'df_seek', upgrades: 0 },
+      { uid: 'afo1', defId: 'df_all_for_one', upgrades: 0 },
+    ];
+    r3 = playCardAction(r3, 'seek1', undefined, CONTENT_REGISTRY);
+    expect(r3.combat!.pendingChoice?.kind).toBe('fetch_from_draw');
+    r3 = resolveCombatChoiceAction(r3, ['d_b'], CONTENT_REGISTRY);
+    expect(r3.combat!.hand.some((c) => c.uid === 'd_b')).toBe(true);
+    r3 = playCardAction(r3, 'afo1', r3.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r3.combat!.hand.some((c) => c.uid === 'z0')).toBe(true);
+    expect(r3.combat!.hand.some((c) => c.uid === 'z1')).toBe(false);
+
+    // 4. Watcher Cut Through Fate: Scry 2 -> discard 1, then draw the kept top card!
+    let r4 = createNewRun('watcher', 3104, CONTENT_REGISTRY);
+    r4 = moveToNode(r4, findAdjacentMinionNode(r4), CONTENT_REGISTRY);
+    r4.combat!.drawPile = [
+      { uid: 'bot', defId: 'wa_strike', upgrades: 0 },
+      { uid: 'keep_me', defId: 'wa_eruption', upgrades: 0 },
+      { uid: 'dump_me', defId: 'wa_defend', upgrades: 0 },
+    ];
+    r4.combat!.hand = [{ uid: 'ctf1', defId: 'wa_cut_through_fate', upgrades: 0 }];
+    r4 = playCardAction(r4, 'ctf1', r4.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r4.combat!.pendingChoice?.kind).toBe('scry');
+    expect(r4.combat!.pendingChoice?.candidates.map((c) => c.uid)).toEqual(['dump_me', 'keep_me']);
+    r4 = resolveCombatChoiceAction(r4, ['dump_me'], CONTENT_REGISTRY);
+    expect(r4.combat!.discardPile.some((c) => c.uid === 'dump_me')).toBe(true);
+    expect(r4.combat!.hand.some((c) => c.uid === 'keep_me')).toBe(true); // Resumed Draw 1 pulled kept card!
+
+    // 5. Lethal Cut Through Fate must NOT open a dead Scry modal after victory!
+    let r5 = createNewRun('watcher', 3105, CONTENT_REGISTRY);
+    r5 = moveToNode(r5, findAdjacentMinionNode(r5), CONTENT_REGISTRY);
+    r5.combat!.enemies = [r5.combat!.enemies[0]];
+    r5.combat!.enemies[0].hp = 5;
+    r5.combat!.hand = [{ uid: 'ctf_lethal', defId: 'wa_cut_through_fate', upgrades: 0 }];
+    r5 = playCardAction(r5, 'ctf_lethal', r5.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r5.screen).toBe('reward');
+    expect(r5.combat!.pendingChoice).toBeNull();
+
+    // 6. End Turn is blocked while pendingChoice is open
+    let r6 = createNewRun('silent', 3106, CONTENT_REGISTRY);
+    r6 = moveToNode(r6, findAdjacentMinionNode(r6), CONTENT_REGISTRY);
+    r6.combat!.hand = [
+      { uid: 'sv', defId: 'si_survivor', upgrades: 0 },
+      { uid: 'a1', defId: 'si_strike', upgrades: 0 },
+      { uid: 'a2', defId: 'si_defend', upgrades: 0 },
+    ];
+    r6 = playCardAction(r6, 'sv', undefined, CONTENT_REGISTRY);
+    expect(r6.combat!.pendingChoice).not.toBeNull();
+    const turnBefore = r6.combat!.turn;
+    r6 = endTurnAction(r6, CONTENT_REGISTRY);
+    expect(r6.combat!.turn).toBe(turnBefore);
+    expect(r6.combat!.pendingChoice).not.toBeNull();
+
+    // 7. Cross-class Orb Slots: non-Defect starts with 1 Orb slot; Defect starts with 3 & auto-channels 1 Lightning/turn!
+    let r7 = createNewRun('ironclad', 3107, CONTENT_REGISTRY);
+    r7 = moveToNode(r7, findAdjacentMinionNode(r7), CONTENT_REGISTRY);
+    expect(r7.combat!.orbSlots).toBe(1);
+    r7.combat!.hand = [{ uid: 'zap_ic', defId: 'df_zap', upgrades: 0 }];
+    r7 = playCardAction(r7, 'zap_ic', undefined, CONTENT_REGISTRY);
+    expect(r7.combat!.orbs.length).toBe(1);
+    expect(r7.combat!.orbs[0].type).toBe('lightning');
+
+    let r8 = createNewRun('defect', 3108, CONTENT_REGISTRY);
+    r8 = moveToNode(r8, findAdjacentMinionNode(r8), CONTENT_REGISTRY);
+    expect(r8.combat!.orbSlots).toBe(3);
+    expect(r8.combat!.orbs.length).toBe(1); // Turn 1 Cracked Core
+    r8.combat!.enemies[0].currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    r8 = endTurnAction(r8, CONTENT_REGISTRY);
+    expect(r8.combat!.orbs.length).toBe(2); // Turn 2 auto-channeled Lightning!
   });
 });

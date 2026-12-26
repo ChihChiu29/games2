@@ -35,6 +35,17 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.1.1 (Opaque Unplayable Cards, Universal Cross-Class Orb Setup & Choice Guards — OTA Only)
+- **Unplayable Card Layering Fix (`styles.css`):** Replaced `.game-card.unplayable` `opacity: 0.48` with opaque dimmed `filter: brightness(0.62) saturate(0.58)` and softened `.combat-tray-backdrop` seam so unplayable/out-of-energy cards never look translucent behind horizontal tray lines.
+- **Universal Cross-Class Orb Setup (`combat.ts`):** Every character now starts combat with `1` Orb slot so cross-class Defect orb cards always work; Defect starts with `3` Orb slots and auto-channels 1 Lightning orb at the start of each turn.
+- **Choice Modal Edge-Case Guards (`combat.ts`, `App.tsx`, `CombatScreen.tsx`):** Prevented dead `CombatChoice` modals from opening after a lethal blow ends combat, and blocked `endPlayerTurn`/`resolveSingleEnemyTurn`/`finishEnemyTurnPhase` and the End Turn button while a card choice is open.
+
+### Content v3.1.0 (Interactive Card Selection Prompts: Discard, Exhaust, Scry, Fetch & Upgrade — OTA Only)
+- **Headless `CombatChoice` Engine (`types.ts`, `combat.ts`, `game.ts`):** Added pause-and-resume interactive card selection prompts (`discard_from_hand`, `exhaust_from_hand`, `upgrade_in_hand`, `put_on_draw_from_hand`, `put_on_draw_from_discard`, `scry`, `fetch_from_draw`, `fetch_from_discard`) with `onCardDiscarded` tracking (`discardedThisTurn`), ensuring played cards cannot target themselves and remaining card effects resume seamlessly after confirmation.
+- **Silent Discard Archetype (`silent.ts`):** Wired authentic StS Discard mechanics on `Survivor`, `Acrobatics`, `Dagger Throw`, `Prepared`, `All-Out Attack` (random discard), `Sneaky Strike` (+2 Energy if discarded this turn), and `Storm of Steel` (discard hand → 1 Shiv/Shiv+ per card).
+- **Ironclad / Defect / Watcher Prompts (`ironclad.ts`, `defect.ts`, `watcher.ts`):** Wired `Armaments` (chosen hand upgrade), `True Grit+` & `Burning Pact` (chosen exhaust), `Headbutt` & `Warcry` (place on top of draw pile), `Hologram` (fetch from discard), `Seek` (fetch from draw), `All for One` (return all 0-cost cards from discard), and `Cut Through Fate` / `Just Lucky` (authentic Scry N).
+- **Tabletop Grimoire Choice UI (`CombatScreen.tsx`, `styles.css`):** Added a Dark Paper Mario tabletop card-spread overlay with parchment ribbon header, crimson wax selection seals, and sculpted ember Confirm clasp.
+
 ### Content v3.0.1 (Combat Fidelity Edge-Case Fixes — OTA Only)
 - **Independent QA Edge-Case Fixes (`combat.ts`, `engine.test.ts`):**
   - Applied `Doubt` Weak *after* end-of-turn Weak decrement so it persists into the player's next turn.

@@ -5,6 +5,7 @@ import {
   endPlayerTurn,
   finishEnemyTurnPhase,
   playCardInCombat,
+  resolveCombatChoice,
   resolveSingleEnemyTurn,
   startCombat,
 } from './combat';
@@ -678,6 +679,15 @@ export function resolveEnemyStepAction(
 export function finishEnemyTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
   const state = cloneState(prevState);
   return finishEnemyTurnPhase(state, registry);
+}
+
+export function resolveCombatChoiceAction(
+  prevState: GameState,
+  selectedUids: string[],
+  registry: ContentRegistry,
+): GameState {
+  const state = cloneState(prevState);
+  return resolveCombatChoice(state, selectedUids, registry);
 }
 
 export function claimCardReward(prevState: GameState, cardDefId: string | null): GameState {

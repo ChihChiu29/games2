@@ -4504,6 +4504,13 @@ body,
 }
 
 .toast-banner {
+  top: 52px;
+  bottom: auto;
+  max-width: min(560px, calc(100vw - 32px));
+  white-space: normal;
+  text-align: center;
+  pointer-events: auto;
+  cursor: pointer;
   border-radius: 3px;
   background: linear-gradient(180deg, #ead6b0 0%, #cfb484 100%);
   color: #291709;

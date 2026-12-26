@@ -490,6 +490,17 @@ export function App() {
       {inspectEntry && (
         <InspectPopover entry={inspectEntry} onClose={() => setInspectEntry(null)} />
       )}
+      {screenMode === 'playing' && gameState?.toast && (
+        <div
+          className="toast-banner"
+          role="status"
+          aria-live="polite"
+          data-testid="toast-banner"
+          onClick={() => setGameState((prev) => (prev ? { ...prev, toast: null } : prev))}
+        >
+          {gameState.toast}
+        </div>
+      )}
     </div>
   );
 }

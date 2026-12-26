@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.7.6 (Task #4 Fix: Top-Center Clickable Responsive Toast Ribbon — OTA Only)
+- **Toast Banner Polish (`styles.css`):** Moved `.toast-banner` to `top: 52px; bottom: auto;` (clearing `.top-hud`, map bottom nav, and combat hand), restored `pointer-events: auto; cursor: pointer;` for click-to-dismiss, and added `max-width: min(560px, calc(100vw - 32px)); white-space: normal; text-align: center;` for narrow viewports.
+
+### Content v3.7.5 (Task #4: Visible Parchment Toast Banner Wired in App — OTA Only)
+- **Gameplay Toast Notifications (`App.tsx`):** Rendered `gameState.toast` via `.toast-banner` (`role="status"`, click-to-dismiss) so all 25+ gameplay/error whispers (Bonfire lit, Bloodstain reclaimed, insufficient Souls, DEV/FOG mode toggle, Relic dismantled) now appear cleanly on screen.
+
 ### Content v3.7.4 (Task #3 Fix: Single-Fire Energy Shake & Enemy-Turn Guard — OTA Only)
 - **CombatScreen Fix (`CombatScreen.tsx`):** Removed duplicate `triggerEnergyShake()` from `handleCardPointerDown` (keeping `if (!playable) return;`) and added `if (enemyTurnBusy) return;` guard in `onClick` so clicking unplayable cards fires feedback once and never during enemy turns.
 

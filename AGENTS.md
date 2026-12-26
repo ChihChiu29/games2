@@ -8,6 +8,7 @@ Universal conventions for all projects and game mods in this repository. Project
 - **Android APK security pre-check first:** Whenever modding an Android app (`.apk`), **start by checking the source APK for anything malicious or unwanted** (e.g., suspicious permissions, hidden services/receivers, injected loaders/droppers, adware/spyware SDKs, unexpected native `.so` libraries, or anti-tamper/repacker wrappers in `AndroidManifest.xml`, DEX, and assets) and report findings before patching.
 
 ## 2. Standard Project Structure
+- **Shared mod/port libraries (`portlibs/`):** Place libraries (and their build scripts, headers, and cross-compiled archives) required to make mods and ports work under `portlibs/` at the repository root, so projects can share them without duplicating builds.
 - **Game mods (`game_mods/<game>/`):** Place new binary/patch game mods under `game_mods/<game>/` by default.
 - **Standalone / non-`game_mods` projects (`<short_game_name>/`):** Place standalone builds/ports/reimplementations in a short game-named directory at the repo root with this layout:
   - `VERSION` — plain-text current version number (e.g., `1.3`).

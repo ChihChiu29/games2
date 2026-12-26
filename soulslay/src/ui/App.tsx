@@ -309,6 +309,80 @@ export function App() {
     setMutedState(next);
   };
 
+  const runSequentialEnemyTurn = useCallback(
+    async (opts?: { initialDelayMs?: number; skipClickSfx?: boolean }) => {
+      const initial = latestGameStateRef.current;
+      if (!initial || !initial.combat || initial.combat.pendingChoice) return;
+      const token = ++enemyTurnTokenRef.current;
+      const pace = fastMode ? 0.5 : 1.0;
+      setEnemyTurnBusy(true);
+      if (!opts?.skipClickSfx) playSfx('click');
+
+      if (opts?.initialDelayMs && opts.initialDelayMs > 0) {
+        await waitTracked(opts.initialDelayMs);
+        if (enemyTurnTokenRef.current !== token) return;
+      }
+
+      // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs)
+      let cur = runLiveStep((live) => beginEnemyTurnAction(live, CONTENT_REGISTRY));
+      if (!cur) {
+        if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
+        return;
+      }
+      if (cur.screen === 'reward' || cur.screen === 'death') {
+        playSfx(cur.screen === 'reward' ? 'victory' : 'death');
+        await waitTracked(Math.round(400 * pace));
+        if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
+        return;
+      }
+      await waitTracked(Math.round(240 * pace));
+      if (enemyTurnTokenRef.current !== token) return;
+
+      // Phase E: Chained sequential enemy presentation (Telegraph -> Action -> Settle)
+      const livingIds =
+        cur.combat?.enemies.filter((e) => e.hp > 0).map((e) => e.uid) ?? [];
+      for (const eid of livingIds) {
+        if (enemyTurnTokenRef.current !== token) return;
+        if (cur.screen !== 'combat' || cur.combat?.result !== 'ongoing') break;
+
+        // Beat 1: Telegraph spotlight (player sees WHO is about to act)
+        setActingEnemyUid(eid);
+        setTelegraphEnemyUid(eid);
+        await waitTracked(Math.round(180 * pace));
+        if (enemyTurnTokenRef.current !== token) return;
+
+        // Beat 2: Resolve enemy DoTs + intent (lunge, shield dome / hit crumple)
+        setTelegraphEnemyUid(null);
+        cur = runLiveStep((live) => resolveEnemyStepAction(live, eid, CONTENT_REGISTRY));
+        if (!cur) break;
+
+        if (cur.screen === 'reward') {
+          playSfx('victory');
+          await waitTracked(Math.round(400 * pace));
+          break;
+        }
+        if (cur.screen === 'death') {
+          playSfx('death');
+          await waitTracked(Math.round(400 * pace));
+          break;
+        }
+        // Beat 3: Readable settle beat before next enemy acts
+        await waitTracked(Math.round(460 * pace));
+      }
+
+      if (enemyTurnTokenRef.current !== token) return;
+      setActingEnemyUid(null);
+      setTelegraphEnemyUid(null);
+
+      // Phase F: End of round & start next player turn
+      if (cur && cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
+        runLiveStep((live) => finishEnemyTurnAction(live, CONTENT_REGISTRY));
+      }
+      setEnemyTurnBusy(false);
+    },
+    [fastMode, runLiveStep, waitTracked],
+  );
+
   const currentBiomeId =
     gameState && screenMode === 'playing'
       ? gameState.map.nodes[gameState.currentNodeId]?.biomeId
@@ -420,6 +494,12 @@ export function App() {
                   } else {
                     latestGameStateRef.current = next;
                     setGameState(next);
+                    if (next.screen === 'combat' && next.combat?.result === 'ongoing' && next.combat?.forceEndTurn) {
+                      void runSequentialEnemyTurn({
+                        initialDelayMs: Math.round(280 * (fastMode ? 0.5 : 1)),
+                        skipClickSfx: true,
+                      });
+                    }
                   }
                 }}
                 onPlayCard={(uid, targetId) => {
@@ -447,72 +527,17 @@ export function App() {
                   } else {
                     latestGameStateRef.current = next;
                     setGameState(next);
+                    if (next.screen === 'combat' && next.combat?.result === 'ongoing' && next.combat?.forceEndTurn) {
+                      void runSequentialEnemyTurn({
+                        initialDelayMs: Math.round(280 * (fastMode ? 0.5 : 1)),
+                        skipClickSfx: true,
+                      });
+                    }
                   }
                 }}
                 onEndTurn={async () => {
-                  const initial = latestGameStateRef.current;
-                  if (enemyTurnBusy || !initial || !initial.combat || initial.combat.pendingChoice) return;
-                  const token = ++enemyTurnTokenRef.current;
-                  const pace = fastMode ? 0.5 : 1.0;
-                  setEnemyTurnBusy(true);
-                  playSfx('click');
-
-                  // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs)
-                  let cur = runLiveStep((live) => beginEnemyTurnAction(live, CONTENT_REGISTRY));
-                  if (!cur) {
-                    setEnemyTurnBusy(false);
-                    return;
-                  }
-                  if (cur.screen === 'reward' || cur.screen === 'death') {
-                    playSfx(cur.screen === 'reward' ? 'victory' : 'death');
-                    await waitTracked(Math.round(400 * pace));
-                    if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
-                    return;
-                  }
-                  await waitTracked(Math.round(240 * pace));
-                  if (enemyTurnTokenRef.current !== token) return;
-
-                  // Phase E: Chained sequential enemy presentation (Telegraph -> Action -> Settle)
-                  const livingIds =
-                    cur.combat?.enemies.filter((e) => e.hp > 0).map((e) => e.uid) ?? [];
-                  for (const eid of livingIds) {
-                    if (enemyTurnTokenRef.current !== token) return;
-                    if (cur.screen !== 'combat' || cur.combat?.result !== 'ongoing') break;
-
-                    // Beat 1: Telegraph spotlight (player sees WHO is about to act)
-                    setActingEnemyUid(eid);
-                    setTelegraphEnemyUid(eid);
-                    await waitTracked(Math.round(180 * pace));
-                    if (enemyTurnTokenRef.current !== token) return;
-
-                    // Beat 2: Resolve enemy DoTs + intent (lunge, shield dome / hit crumple)
-                    setTelegraphEnemyUid(null);
-                    cur = runLiveStep((live) => resolveEnemyStepAction(live, eid, CONTENT_REGISTRY));
-                    if (!cur) break;
-
-                    if (cur.screen === 'reward') {
-                      playSfx('victory');
-                      await waitTracked(Math.round(400 * pace));
-                      break;
-                    }
-                    if (cur.screen === 'death') {
-                      playSfx('death');
-                      await waitTracked(Math.round(400 * pace));
-                      break;
-                    }
-                    // Beat 3: Readable settle beat before next enemy acts
-                    await waitTracked(Math.round(460 * pace));
-                  }
-
-                  if (enemyTurnTokenRef.current !== token) return;
-                  setActingEnemyUid(null);
-                  setTelegraphEnemyUid(null);
-
-                  // Phase F: End of round & start next player turn
-                  if (cur && cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
-                    runLiveStep((live) => finishEnemyTurnAction(live, CONTENT_REGISTRY));
-                  }
-                  setEnemyTurnBusy(false);
+                  if (enemyTurnBusy) return;
+                  await runSequentialEnemyTurn();
                 }}
               />
             )}

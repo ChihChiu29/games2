@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.6 (Round 2 Task #4: Route `Conclude` Through Sequential Enemy Turn Choreography — OTA Only)
+- **Deferred `forceEndTurn` Choreography (`combat.ts`, `App.tsx`, `engine.test.ts`):** Stopped calling synchronous `endPlayerTurn` inside `finalizePlayedCard` when `Conclude` (`wa_conclude`) sets `forceEndTurn`; locked further card plays while `forceEndTurn` is pending, cleared `forceEndTurn` in `beginEnemyTurnPhase` (and on lethal victory/death), and wired `App.tsx` (`onPlayCard` & `onResolveChoice`) to trigger the full telegraphed sequential `runSequentialEnemyTurn` choreography after a 280ms slash beat; added 30th Vitest test.
+
 ### Content v4.0.5 (Round 2 Task #3: Intangible Clamp in `previewEnemyIntentDamage` — OTA Only)
 - **Accurate Intangible Intent Previews (`combat.ts`, `engine.test.ts`):** Clamped `previewEnemyIntentDamage` to `1` when `playerStatuses.intangible > 0` (after Wrath/Vulnerable, preserving `0`-damage hits and multi-hit counts) so enemy intent badges and hero lethal-danger slices match actual `applyDamageToPlayer` damage under `Wraith Form` / `Pale Decree`; added 29th Vitest test.
 

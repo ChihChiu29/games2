@@ -1601,4 +1601,51 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r = endTurnAction(r, CONTENT_REGISTRY);
     expect(r.hp).toBe(hpBefore - preview.effective);
   });
+
+  it('defers Conclude end-of-turn via forceEndTurn for sequential choreography and blocks further plays (R2 Task #4)', () => {
+    let r = createNewRun('watcher', 7704, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    r.combat!.energy = 5;
+    for (const e of r.combat!.enemies) {
+      e.hp = 100;
+      e.maxHp = 100;
+      e.currentIntent = { type: 'defend', block: 5, label: 'Guard' };
+    }
+    const turnBefore = r.combat!.turn;
+    r.combat!.hand = [
+      { uid: 'conc1', defId: 'wa_conclude', upgrades: 0 },
+      { uid: 'str1', defId: 'wa_strike', upgrades: 0 },
+    ];
+
+    // Playing Conclude deals AoE damage, sets forceEndTurn=true, and does NOT synchronously advance turn
+    r = playCardAction(r, 'conc1', undefined, CONTENT_REGISTRY);
+    expect(r.combat!.turn).toBe(turnBefore);
+    expect(r.combat!.forceEndTurn).toBe(true);
+    expect(r.combat!.enemies[0].hp).toBeLessThan(100);
+
+    // Further card plays are blocked while forceEndTurn is pending
+    const hpAfterConclude = r.combat!.enemies[0].hp;
+    r = playCardAction(r, 'str1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r.combat!.enemies[0].hp).toBe(hpAfterConclude);
+    expect(r.combat!.hand.some((c) => c.uid === 'str1')).toBe(true);
+
+    // Step-by-step enemy turn clears forceEndTurn and advances cleanly to next turn
+    r = beginEnemyTurnAction(r, CONTENT_REGISTRY);
+    expect(r.combat!.forceEndTurn).toBe(false);
+    for (const e of r.combat!.enemies.filter((en) => en.hp > 0)) {
+      r = resolveEnemyStepAction(r, e.uid, CONTENT_REGISTRY);
+    }
+    r = finishEnemyTurnAction(r, CONTENT_REGISTRY);
+    expect(r.combat!.turn).toBe(turnBefore + 1);
+
+    // Lethal Conclude clears forceEndTurn and ends combat in victory immediately
+    let r2 = createNewRun('watcher', 7705, CONTENT_REGISTRY, 0, 'dev');
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.energy = 3;
+    for (const e of r2.combat!.enemies) e.hp = 1;
+    r2.combat!.hand = [{ uid: 'conc2', defId: 'wa_conclude', upgrades: 0 }];
+    r2 = playCardAction(r2, 'conc2', undefined, CONTENT_REGISTRY);
+    expect(r2.screen).toBe('reward');
+    expect(r2.combat!.forceEndTurn ?? false).toBe(false);
+  });
 });

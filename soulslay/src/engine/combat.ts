@@ -241,7 +241,7 @@ export function isCardPlayableInCombat(
   card: CardInstance,
   registry: ContentRegistry,
 ): boolean {
-  if (combat.pendingChoice) return false;
+  if (combat.pendingChoice || combat.forceEndTurn) return false;
   const def = registry.cards[card.defId];
   if (!def) return false;
   const r = resolveCard(card, def);
@@ -1373,9 +1373,8 @@ function finalizePlayedCard(
     }
     return state;
   }
-  if (combat.result === 'ongoing' && combat.forceEndTurn) {
+  if (combat.result !== 'ongoing' && combat.forceEndTurn) {
     combat.forceEndTurn = false;
-    return endPlayerTurn(state, registry);
   }
   return state;
 }
@@ -1408,7 +1407,7 @@ export function playCardInCombat(
   registry: ContentRegistry,
 ): GameState {
   const combat = state.combat;
-  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice || combat.forceEndTurn) return state;
 
   const handIdx = combat.hand.findIndex((c) => c.uid === cardUid);
   if (handIdx === -1) return state;
@@ -2664,6 +2663,7 @@ function executeEffectStep(
 export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
   if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
+  combat.forceEndTurn = false;
   const rng = new SeededRng(state.rngState);
 
   // End-of-turn player statuses

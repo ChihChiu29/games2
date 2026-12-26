@@ -325,7 +325,7 @@ export function computeLiveCardMetrics(
         liveDamage = live;
         if (live !== step.amount) {
           desc = desc.replace(
-            new RegExp(`\\b${step.amount}\\b(?=\\s+(?:arcane\\s+)?damage)`),
+            new RegExp(`\\b${step.amount}\\b(?=\\s+(?:(?:arcane|unblockable)\\s+)?damage)`),
             `${live}`,
           );
         }

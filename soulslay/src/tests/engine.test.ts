@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
 import type { CardInstance } from '../engine/types';
 import { getCardArt, getEnemyArt } from '../ui/artMap';
+import { getCardTagHints, tokenizeCardDescription } from '../ui/components/CardView';
 import {
   computeBaseEnergy,
   computeMaxHp,
@@ -1325,5 +1326,30 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r5 = endTurnAction(r5, CONTENT_REGISTRY);
     expect(r5.screen).toBe('reward');
     expect(r5.hp).toBe(7); // 2 - 1 (Combust) + 6 (Burning Blood) — won before Burn could kill!
+  });
+
+  it('highlights both live Damage and live Block context-aware and preserves all card keyword tags (Task #8)', () => {
+    // Iron Wave-style dual number: boosted Block (green) + nerfed Damage (red) in the same string,
+    // while unrelated counts ("Draw 3 cards") are never mis-colored!
+    const segs = tokenizeCardDescription('Draw 3 cards. Gain 8 Block. Deal 3 damage.', {
+      description: 'Draw 3 cards. Gain 8 Block. Deal 3 damage.',
+      baseBlock: 5,
+      liveBlock: 8,
+      baseDamage: 5,
+      liveDamage: 3,
+    });
+    const highlighted = segs.filter((s) => s.kind);
+    expect(highlighted).toEqual([
+      { text: '8', kind: 'boost' },
+      { text: '3', kind: 'nerf' },
+    ]);
+
+    // Full tag hints without dropping keywords: Boot Sequence (INN·EXH), Crescendo (RET·EXH), Carnage (ETH)
+    const bootRes = resolveCard({ uid: 't_bs', defId: 'df_boot_sequence', upgrades: 0 }, CONTENT_REGISTRY.cards['df_boot_sequence']);
+    expect(getCardTagHints(bootRes)).toEqual(['INN', 'EXH']);
+    const crescRes = resolveCard({ uid: 't_cr', defId: 'wa_crescendo', upgrades: 0 }, CONTENT_REGISTRY.cards['wa_crescendo']);
+    expect(getCardTagHints(crescRes)).toEqual(['RET', 'EXH']);
+    const carnRes = resolveCard({ uid: 't_ca', defId: 'ic_carnage', upgrades: 0 }, CONTENT_REGISTRY.cards['ic_carnage']);
+    expect(getCardTagHints(carnRes)).toEqual(['ETH']);
   });
 });

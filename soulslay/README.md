@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.4 (Task #8 Fix: Multi-Tag Plaque Clearance, Skill/Power Tag Contrast & Unblockable Preview — OTA Only)
+- **Plaque Layout & Contrast (`CardView.tsx`, `styles.css`):** Widened `.illus-type-label` (`left/right: 18%`) and added `.has-tags` compact typography (`6.2px`, `5.4px` under `max-height: 500px`) so multi-tag cards (`ATTACK INN·EXH`, `SKILL RET·EXH`) never clip at any card width; darkened `.illus-tag-hint` to `#7a3e00` on light Skill/Power plaques for crisp readability.
+- **Unblockable Damage Live Preview (`combat.ts`):** Included `unblockable` in `computeLiveCardMetrics` damage substitution so `nb_spectral_lance` and `rg_radiant_lance` show live boosted/nerfed damage numbers.
+
+### Content v3.9.3 (Task #8: Multi-Number Context-Aware Card Highlighting & Full Keyword Tag Hints — OTA Only)
+- **Context-Aware Multi-Number Highlighting (`CardView.tsx`):** Replaced naive single-integer description highlighting with `tokenizeCardDescription`, coloring BOTH live Damage and live Block numbers independently (`num-boost`/`num-nerf`) strictly next to `damage`/`dmg` or `Block` so dual-stat cards (`Iron Wave`, `Dash`, `Wallop`, `Just Lucky`) highlight accurately without mis-coloring draw/status counts.
+- **Complete Keyword Tag Hints (`CardView.tsx`, `engine.test.ts`):** Added `getCardTagHints` rendering all active card flags (`INN`, `ETH`, `RET`, `EXH`, `+N`) joined cleanly (`INN·EXH`, `RET·EXH`) without dropping tags, plus 24th Vitest test.
+
 ### Content v3.9.2 (Task #7 Fix: Chained Duplicated Havoc + Choice Ordering & Early Defeat Return — OTA Only)
 - **Chained Havoc + Choice Ordering (`types.ts`, `combat.ts`, `engine.test.ts`):** Queued `exhaust_card_instance` directly in `remainingSteps` after each Havoc sub-card's effects and preserved `nextChoice.remainingSteps` / metadata in `resolveCombatChoice` so `Echo Form` / `Burst` + `Havoc` hitting consecutive choice cards (e.g. two `Burning Pact`s) resolves and exhausts each card in exact order; added early return if `Combust` kills the player; added Vitest regression test.
 

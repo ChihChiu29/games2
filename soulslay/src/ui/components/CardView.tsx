@@ -34,46 +34,90 @@ function getCardFrameArt(type: CardType): string {
   }
 }
 
-function renderColoredDescription(text: string, metrics?: LiveCardMetrics): ReactNode {
-  if (!metrics) return text;
-  const parts: Array<{ match: number; kind: 'boost' | 'nerf' }> = [];
-  if (
+export interface DescriptionSegment {
+  text: string;
+  kind?: 'boost' | 'nerf';
+}
+
+/**
+ * Context-aware tokenizer that highlights BOTH live Damage and live Block numbers
+ * (strictly next to "damage"/"dmg" or "Block") without mis-coloring unrelated counts.
+ */
+export function tokenizeCardDescription(
+  text: string,
+  metrics?: LiveCardMetrics,
+): DescriptionSegment[] {
+  if (!metrics) return [{ text }];
+
+  const dmgKind: 'boost' | 'nerf' | null =
     metrics.liveDamage !== undefined &&
     metrics.baseDamage !== undefined &&
     metrics.liveDamage !== metrics.baseDamage
-  ) {
-    parts.push({
-      match: metrics.liveDamage,
-      kind: metrics.liveDamage > metrics.baseDamage ? 'boost' : 'nerf',
-    });
-  }
-  if (
+      ? metrics.liveDamage > metrics.baseDamage
+        ? 'boost'
+        : 'nerf'
+      : null;
+
+  const blkKind: 'boost' | 'nerf' | null =
     metrics.liveBlock !== undefined &&
     metrics.baseBlock !== undefined &&
     metrics.liveBlock !== metrics.baseBlock
-  ) {
-    parts.push({
-      match: metrics.liveBlock,
-      kind: metrics.liveBlock > metrics.baseBlock ? 'boost' : 'nerf',
-    });
-  }
-  if (parts.length === 0) return text;
+      ? metrics.liveBlock > metrics.baseBlock
+        ? 'boost'
+        : 'nerf'
+      : null;
 
-  const first = parts[0];
-  const re = new RegExp(`(\\b${first.match}\\b)`);
-  const split = text.split(re);
-  let replaced = false;
-  return split.map((seg, i) => {
-    if (!replaced && seg === String(first.match)) {
-      replaced = true;
-      return (
-        <span key={i} className={first.kind === 'boost' ? 'num-boost' : 'num-nerf'}>
-          {seg}
-        </span>
-      );
+  if (!dmgKind && !blkKind) return [{ text }];
+
+  const patterns: string[] = [];
+  if (dmgKind && metrics.liveDamage !== undefined) {
+    patterns.push(`(?<dmg>\\b${metrics.liveDamage}\\b)(?=\\s+(?:(?:arcane|unblockable)\\s+)?(?:damage|dmg)\\b)`);
+  }
+  if (blkKind && metrics.liveBlock !== undefined) {
+    patterns.push(`(?<blk>\\b${metrics.liveBlock}\\b)(?=\\s+(?:additional\\s+)?Block\\b)`);
+  }
+  if (patterns.length === 0) return [{ text }];
+
+  const re = new RegExp(patterns.join('|'), 'g');
+  const out: DescriptionSegment[] = [];
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIdx) {
+      out.push({ text: text.slice(lastIdx, m.index) });
     }
-    return seg;
-  });
+    const kind = m.groups?.dmg !== undefined ? dmgKind! : blkKind!;
+    out.push({ text: m[0], kind });
+    lastIdx = m.index + m[0].length;
+  }
+  if (lastIdx < text.length) {
+    out.push({ text: text.slice(lastIdx) });
+  }
+  return out.length > 0 ? out : [{ text }];
+}
+
+export function getCardTagHints(r: ReturnType<typeof resolveCard>): string[] {
+  const tags: string[] = [];
+  if (r.innate) tags.push('INN');
+  if (r.ethereal) tags.push('ETH');
+  if (r.retain) tags.push('RET');
+  if (r.exhaust) tags.push('EXH');
+  if (r.maxUpgrades > 1) tags.push(`+${r.maxUpgrades}`);
+  return tags;
+}
+
+function renderColoredDescription(text: string, metrics?: LiveCardMetrics): ReactNode {
+  const segments = tokenizeCardDescription(text, metrics);
+  if (segments.length === 1 && !segments[0].kind) return text;
+  return segments.map((seg, i) =>
+    seg.kind ? (
+      <span key={i} className={seg.kind === 'boost' ? 'num-boost' : 'num-nerf'}>
+        {seg.text}
+      </span>
+    ) : (
+      seg.text
+    ),
+  );
 }
 
 export function CardView({
@@ -119,13 +163,7 @@ export function CardView({
   };
 
   const descText = liveMetrics?.description ?? descriptionOverride ?? r.description;
-  const tagHint = r.exhaust
-    ? 'EXH'
-    : r.retain
-      ? 'RET'
-      : r.maxUpgrades > 1
-        ? `+${r.maxUpgrades}`
-        : '';
+  const tagHint = getCardTagHints(r).join('·');
 
   return (
     <button
@@ -179,7 +217,7 @@ export function CardView({
       <div className={`illus-title ${r.upgrades > 0 ? 'upgraded' : ''}`}>{r.name}</div>
 
       {/* Type label nestled inside the painted metallic center plaque */}
-      <div className="illus-type-label">
+      <div className={`illus-type-label ${tagHint ? 'has-tags' : ''}`}>
         <span>{footerOverride ?? r.type}</span>
         {tagHint && <span className="illus-tag-hint">{tagHint}</span>}
       </div>

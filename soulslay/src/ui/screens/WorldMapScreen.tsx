@@ -27,11 +27,13 @@ import {
 import {
   ChestIcon,
   CoinBagIcon,
+  CompassIcon,
   CrossedSwordsIcon,
   CrownIcon,
   FlameIcon,
   ShrineIcon,
   SkullIcon,
+  SwordIcon,
 } from '../components/GameIcons';
 
 interface WorldMapScreenProps {
@@ -955,7 +957,17 @@ export function WorldMapScreen({
             data-testid="btn-camera-mode"
             title="Toggle Gaming Mode / Overview Mode (M)"
           >
-            {isOverview ? '⚔ Explore [M]' : '🗺 Overview [M]'}
+            {isOverview ? (
+              <>
+                <SwordIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                Explore [M]
+              </>
+            ) : (
+              <>
+                <CompassIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                Overview [M]
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -964,7 +976,8 @@ export function WorldMapScreen({
             title="Toggle Virtual Thumbstick"
             data-testid="btn-toggle-stick"
           >
-            {showVirtualPad ? '🕹 Pad: On' : '🕹 Pad'}
+            <CompassIcon size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
+            {showVirtualPad ? 'Pad: On' : 'Pad'}
           </button>
           {isDev &&
             CONTINENT_LABELS.map((a) => (
@@ -982,10 +995,12 @@ export function WorldMapScreen({
 
         <div className="atlas-zoom-controls">
           <span className="atlas-ink-stat" title="Bosses Slain">
-            👑 {bossesSlainCount}/{totalBossesCount}
+            <CrownIcon size={13} style={{ color: '#8f4f12', verticalAlign: '-2px', marginRight: 3 }} />
+            {bossesSlainCount}/{totalBossesCount}
           </span>
           <span className="atlas-ink-stat" title="Lit Bonfires (Click any lit Bonfire to Teleport!)">
-            🔥 {litBonfiresCount}
+            <FlameIcon size={13} style={{ color: '#c84b18', verticalAlign: '-2px', marginRight: 3 }} />
+            {litBonfiresCount}
           </span>
           <button
             type="button"
@@ -1040,7 +1055,7 @@ export function WorldMapScreen({
           data-testid="map-node-popover"
         >
           <div className="map-travel-title-row">
-            <MapNodeGlyph type={inspected.type} size={18} color="#f2c14e" />
+            <MapNodeGlyph type={inspected.type} size={18} color="#6b3b12" />
             <strong className="map-travel-name">
               {inspected.secret ? '✦ ' : ''}
               {inspected.name}
@@ -1063,7 +1078,7 @@ export function WorldMapScreen({
 
           {inspectedEnemies.length > 0 && inspected.active ? (
             <div className="map-popover-details" data-testid="map-loot-preview">
-              <div style={{ color: '#f2c14e', fontWeight: 700 }}>
+              <div style={{ color: '#6b1d12', fontWeight: 700 }}>
                 {inspectedEnemies.map((e) => e.name).join(' + ')}
               </div>
               {inspectedDropNames.length > 0 && (

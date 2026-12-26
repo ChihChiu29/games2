@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.3.1 (Vellum Contrast, Clip-Path & Wax Stamp Centering Fixes — OTA Only)
+- **Independent QA UI Polish Fixes (`WorldMapScreen.tsx`, `CombatScreen.tsx`, `styles.css`):** Merged duplicate `GameIcons` import; darkened enemy names, node glyph, bloodstain tags, and `+N more` counter on light vellum `.map-node-popover`; removed light pastel inline `kw.accent` overrides on `.keyword-callout-chip`; reset stale `clip-path: none` on vellum slips so borders/shadows render cleanly; restored `translate(-50%, -50%)` centering on `.sold-wax-stamp`.
+
+### Content v3.3.0 (Anti-Officeware UI Overhaul Part 2: Grimoire Spreads, Vellum Slips & Hand-Inked HUD — OTA Only)
+- **Top HUD (`TopHud.tsx`, `GameIcons.tsx`):** Replaced SaaS 3-line hamburger with an ornate brass Astrolabe/Gear crest; added `LanternEyeIcon` (DEV/FOG toggle) and `HourglassSpeedIcon` (1×/2× pace toggle).
+- **Tabletop Grimoire Spread (`OverlayScreens.tsx`, `styles.css`):** Replaced double-boxed `DeckModal` / `PileModal` web dialogs with an open full-stage tabletop card spread topped by a parchment title ribbon and crimson wax close seal.
+- **Cartographer Field-Journal & Vellum Slips (`WorldMapScreen.tsx`, `styles.css`):** Replaced OS emojis in the World Map bottom bar with crisp SVGs (`SwordIcon`, `CompassIcon`, `CrownIcon`, `FlameIcon`); restyled the map node popover and combat keyword callouts as aged-vellum parchment slips.
+- **Shop, Reward, Death & Victory Polish (`OverlayScreens.tsx`, `styles.css`):** Replaced boxy `SOLD` stamps with circular scalloped crimson wax seals, swapped OS emojis in Reward/Death screens for custom SVGs (`BloodDropIcon`, `SoulFlameIcon`, `CrownIcon`), upgraded Victory stats to engraved brass medallions, restyled `.toast-banner` as a tapered parchment whisper ribbon, and added cross-browser `scrollbar-color`.
+
 ### Content v3.2.1 (v3.2.0 Edge-Case Fixes — OTA Only)
 - **Independent QA Edge-Case Fixes (`combat.ts`, `glossary.ts`, `CombatScreen.tsx`):** Routed `lose_hp`, `Pain`, and `Regret` through `losePlayerHp` so `Buffer` prevents all HP-loss sources; triggered `Mental Fortress` when exiting Divinity at end of turn; added live Block preview for `Auto-Shields` (`block_if_no_block`); scaled `next_turn_block` (`Dodge and Roll`) with Dexterity/Endurance/Frail; recursed `getCardKeywords` into conditional `then`/`elseSteps`; resolved upgraded card target in lethal indicator.
 

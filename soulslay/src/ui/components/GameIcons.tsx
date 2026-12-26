@@ -249,10 +249,44 @@ export function VolumeIcon({ size = 18, muted = false, ...rest }: IconProps & { 
   );
 }
 
+/** Ornate forged-brass Astrolabe/Gear Crest (replaces SaaS 3-line hamburger!) */
 export function MenuBarsIcon({ size = 18, ...rest }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
-      <path d="M4 6.5H20M4 12H20M4 17.5H20" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.9" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" opacity="0.88" />
+      <path
+        d="M12 2V5M12 19V22M2 12H5M19 12H22M4.9 4.9L7.1 7.1M16.9 16.9L19.1 19.1M19.1 4.9L16.9 7.1M7.1 16.9L4.9 19.1"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Cartographer's Lantern vs. All-Seeing Eye toggle icon (replaces bare DEV/FOG text) */
+export function LanternEyeIcon({ size = 16, revealed = false, ...rest }: IconProps & { revealed?: boolean }) {
+  return revealed ? (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path d="M2.5 12C5 7.2 8.4 5 12 5C15.6 5 19 7.2 21.5 12C19 16.8 15.6 19 12 19C8.4 19 5 16.8 2.5 12Z" stroke="currentColor" strokeWidth="1.9" />
+      <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path d="M8.5 5H15.5L17 9.5V17.5L15 20H9L7 17.5V9.5L8.5 5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M12 10.5C13.3 12 13.8 13.2 13.8 14.3A1.8 1.8 0 0 1 10.2 14.3C10.2 13.2 10.7 12 12 10.5Z" fill="#ffb84d" />
+      <path d="M10 3.5H14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Winged Hourglass / Pace Sigil (replaces bare 1x/2x text toggle) */
+export function HourglassSpeedIcon({ size = 15, fast = false, ...rest }: IconProps & { fast?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path d="M6.5 3.5H17.5M6.5 20.5H17.5M8 4V7.5L12 12L8 16.5V20M16 4V7.5L12 12L16 16.5V20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      {fast && <path d="M18.5 9L21.5 12L18.5 15" stroke="#f2c14e" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );
 }

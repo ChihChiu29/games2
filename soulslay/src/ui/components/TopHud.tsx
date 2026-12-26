@@ -2,7 +2,7 @@ import { formatRelicDescription, getEquippedRelics, getRelicLevel } from '../../
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import type { GlossaryEntry } from '../glossary';
-import { BloodDropIcon, CardStackIcon, HeartIcon, MenuBarsIcon, RelicArtIcon, SoulFlameIcon, VolumeIcon } from './GameIcons';
+import { BloodDropIcon, CardStackIcon, HeartIcon, HourglassSpeedIcon, LanternEyeIcon, MenuBarsIcon, RelicArtIcon, SoulFlameIcon, VolumeIcon } from './GameIcons';
 
 interface TopHudProps {
   state: GameState;
@@ -123,7 +123,8 @@ export function TopHud({
           title="Toggle Map Mode: DEV (full map revealed) / NORMAL (Fog of War)"
           data-testid="btn-game-mode"
         >
-          {state.gameMode === 'dev' ? 'DEV' : 'FOG'}
+          <LanternEyeIcon size={15} revealed={state.gameMode === 'dev'} />
+          <span>{state.gameMode === 'dev' ? 'DEV' : 'FOG'}</span>
         </button>
         <button
           type="button"
@@ -132,7 +133,8 @@ export function TopHud({
           title="Toggle Animation Speed (1x / 2x)"
           data-testid="btn-speed"
         >
-          {fastMode ? '2×' : '1×'}
+          <HourglassSpeedIcon size={15} fast={fastMode} />
+          <span>{fastMode ? '2×' : '1×'}</span>
         </button>
         <button type="button" className="hud-ghost-btn" onClick={onOpenDeck} data-testid="btn-deck" title="View Deck">
           <CardStackIcon size={20} accent="#e8c88c" />

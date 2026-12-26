@@ -4334,3 +4334,177 @@ body,
   cursor: not-allowed;
   filter: grayscale(0.5);
 }
+
+/* === v3.3.0 ANTI-OFFICEWARE P0/P1 OVERHAUL === */
+/* Tabletop Grimoire Spread (replaces double-boxed Deck/Pile web dialog!) */
+.grimoire-spread-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(22, 15, 11, 0.86) 0%, rgba(7, 5, 4, 0.95) 100%);
+  backdrop-filter: blur(4px);
+  padding: 20px 28px;
+}
+
+.grimoire-spread-stage {
+  width: min(92vw, 980px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.grimoire-spread-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  position: relative;
+  width: 100%;
+}
+
+.grimoire-spread-close {
+  position: absolute;
+  right: 4px;
+}
+
+.grimoire-spread-cards {
+  width: 100%;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px 10px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 152, 78, 0.55) transparent;
+}
+
+.grimoire-empty-whisper {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #b7a283;
+  padding: 28px 0;
+}
+
+/* Aged-Vellum Cartographer's Field-Journal Slip (World Map Node Popover) */
+.map-node-popover {
+  clip-path: none;
+  background: linear-gradient(165deg, #f3e4c5 0%, #dfc697 58%, #ccb07d 100%);
+  border: 2px solid #6b4722;
+  color: #2b1a0c;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(102, 62, 22, 0.25);
+  border-radius: 4px;
+}
+
+.map-node-popover .map-travel-name {
+  color: #241306;
+}
+
+.map-node-popover .map-popover-details {
+  color: #3f2814;
+}
+
+.map-node-popover .map-bloodstain-tag {
+  color: #8c1c18;
+  font-weight: 700;
+}
+
+.map-node-popover .map-drop-chip {
+  background: rgba(122, 68, 22, 0.14);
+  border-left: 3px solid #9c3d1e;
+  color: #2b1608;
+  font-weight: 700;
+}
+
+.map-node-popover .map-drop-more {
+  color: #5c4024;
+  font-weight: 700;
+}
+
+/* Aged-Vellum Combat Keyword Glossary Slips (replaces VS Code dark toast chips!) */
+.keyword-callout-chip {
+  clip-path: none;
+  border-radius: 4px;
+  background: linear-gradient(165deg, rgba(242, 226, 194, 0.96) 0%, rgba(217, 193, 149, 0.95) 100%);
+  border: 1.5px solid #754e24;
+  border-left: 4px solid #a83c1c;
+  color: #29180a;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55);
+}
+
+.keyword-callout-chip strong {
+  color: #3a1d08;
+}
+
+/* Circular Scalloped Crimson Wax SOLD Stamp (Shop) */
+.sold-wax-stamp,
+.sold-wax-stamp-inline {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #d43d2f 0%, #871813 72%, #4a0a07 100%);
+  border: 2px dashed rgba(247, 217, 156, 0.65);
+  color: #fff2d6;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.68);
+}
+
+.sold-wax-stamp {
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+.sold-wax-stamp-inline {
+  width: 36px;
+  height: 36px;
+  font-size: 8.5px;
+  transform: rotate(-12deg);
+}
+
+/* Engraved Brass Victory Medallions */
+.victory-medallions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.victory-medallion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, rgba(58, 42, 24, 0.88) 0%, rgba(28, 19, 12, 0.94) 100%);
+  border: 1.5px solid rgba(212, 161, 69, 0.65);
+  border-radius: 4px;
+  color: #f4e6ce;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+/* Cross-browser antique scrollbars & Tapered Parchment Toast Ribbon (todo #20) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 152, 78, 0.45) transparent;
+}
+
+.toast-banner {
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ead6b0 0%, #cfb484 100%);
+  color: #291709;
+  border: 1.5px solid #6b4722;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}

@@ -959,8 +959,8 @@ export function CombatScreen({
       {focusedKeywords.length > 0 && !enemyTurnBusy && (
         <div className="keyword-callout-stack" data-testid="keyword-callouts">
           {focusedKeywords.map((kw) => (
-            <div key={kw.title} className="keyword-callout-chip" style={{ borderColor: kw.accent }}>
-              <strong style={{ color: kw.accent }}>
+            <div key={kw.title} className="keyword-callout-chip">
+              <strong>
                 {kw.icon} {kw.title}
               </strong>
               <span>{kw.body}</span>

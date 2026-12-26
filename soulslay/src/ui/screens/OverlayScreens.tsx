@@ -4,7 +4,7 @@ import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, GameState } from '../../engine/types';
 import { BONFIRE_BG, getBiomeBg } from '../artMap';
 import { CardView } from '../components/CardView';
-import { CoinBagIcon, CrownIcon, RelicArtIcon, ShrineIcon } from '../components/GameIcons';
+import { BloodDropIcon, CoinBagIcon, CrownIcon, RelicArtIcon, ShrineIcon, SoulFlameIcon, SwordIcon } from '../components/GameIcons';
 import type { GlossaryEntry } from '../glossary';
 
 function getBiomeBackdrop(state: GameState): string {
@@ -47,21 +47,25 @@ export function RewardScreen({
       {/* Floating Graphical Spoils Strip */}
       <div className="spoils-loot-row">
         <span className="spoils-token" style={{ color: 'var(--soul)' }}>
-          +✦ {r.soulsGained}
+          <SoulFlameIcon size={15} style={{ color: '#4ecdc4', verticalAlign: '-2px', marginRight: 4 }} />
+          +{r.soulsGained}
         </span>
         {r.recoveredBloodstainSouls > 0 && (
           <span className="spoils-token" style={{ color: '#ff9c9c' }}>
-            🩸 +{r.recoveredBloodstainSouls} Reclaimed
+            <BloodDropIcon size={14} style={{ color: '#ff6b6b', verticalAlign: '-2px', marginRight: 4 }} />
+            +{r.recoveredBloodstainSouls} Reclaimed
           </span>
         )}
         {r.relicPouchGained && (
           <span className="spoils-token" style={{ color: 'var(--gold)' }}>
+            <CrownIcon size={14} style={{ color: '#f2c14e', verticalAlign: '-2px', marginRight: 4 }} />
             +1 Relic Slot
           </span>
         )}
         {r.shortcutUnlockedLabel && (
           <span className="spoils-token" style={{ color: '#f2c14e' }}>
-            🔓 {r.shortcutUnlockedLabel}
+            <ShrineIcon size={14} style={{ color: '#f2c14e', verticalAlign: '-2px', marginRight: 4 }} />
+            {r.shortcutUnlockedLabel}
           </span>
         )}
       </div>
@@ -468,12 +472,18 @@ export function DeathScreen({
       <div className="souls-banner-band band-crimson">
         <h1 className="souls-banner-title title-crimson">YOU DIED</h1>
       </div>
-      <p style={{ maxWidth: 460, fontSize: 13, color: '#d8c5be', textShadow: '0 2px 6px #000' }}>
-        {state.bloodstain
-          ? `🩸 ${state.bloodstain.souls} Souls remain as a Bloodstain at ${
-              state.map.nodes[state.bloodstain.nodeId]?.name
-            }.`
-          : 'Minions have risen once more.'}
+      <p style={{ maxWidth: 460, fontSize: 13, color: '#d8c5be', textShadow: '0 2px 6px #000', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        {state.bloodstain ? (
+          <>
+            <BloodDropIcon size={15} style={{ color: '#ff5c5c' }} />
+            <span>
+              {state.bloodstain.souls} Souls remain as a Bloodstain at{' '}
+              {state.map.nodes[state.bloodstain.nodeId]?.name}.
+            </span>
+          </>
+        ) : (
+          'Minions have risen once more.'
+        )}
       </p>
       <button className="btn btn-crimson" onClick={onRespawn} data-testid="btn-respawn">
         Awaken at Bonfire
@@ -502,9 +512,17 @@ export function VictoryScreen({
       <div className="souls-banner-band band-gold">
         <h1 className="souls-banner-title title-gold">LORD OF ASH SLAIN</h1>
       </div>
-      <p style={{ maxWidth: 480, fontSize: 13, color: '#e2d6c2', textShadow: '0 2px 6px #000' }}>
-        Lv.{state.level} · {state.stats.battlesWon} Battles Won · ✦ {state.stats.soulsEarned} Souls Harvested
-      </p>
+      <div className="victory-medallions-row">
+        <span className="victory-medallion">
+          <CrownIcon size={15} style={{ color: '#f2c14e' }} /> Lv.{state.level}
+        </span>
+        <span className="victory-medallion">
+          <SwordIcon size={15} style={{ color: '#e87848' }} /> {state.stats.battlesWon} Battles Won
+        </span>
+        <span className="victory-medallion">
+          <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} /> {state.stats.soulsEarned} Souls
+        </span>
+      </div>
       <div style={{ display: 'flex', gap: 12 }}>
         <button className="btn btn-primary" onClick={onStartNgPlus} data-testid="btn-ng-plus">
           New Game +{state.ngPlus + 1}
@@ -543,19 +561,27 @@ export function PileModal({
   onClose: () => void;
 }) {
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()} data-testid="pile-modal">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', color: '#f4e6ce' }}>{title}</h3>
-          <button type="button" className="game-link-btn" onClick={onClose}>
+    <div className="grimoire-spread-backdrop" onClick={onClose}>
+      <div className="grimoire-spread-stage" onClick={(e) => e.stopPropagation()} data-testid="pile-modal">
+        <div className="grimoire-spread-header">
+          <div className="combat-choice-ribbon">
+            <div className="combat-choice-title">{title}</div>
+          </div>
+          <button
+            type="button"
+            className="lore-wax-close grimoire-spread-close"
+            onClick={onClose}
+            aria-label="Close"
+            title="Return"
+          >
             ✕
           </button>
         </div>
-        <div className="panel-scroll">
+        <div className="grimoire-spread-cards">
           {cards.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No cards in this pile.</div>
+            <div className="grimoire-empty-whisper">No cards rest in this pile.</div>
           ) : (
-            <div className="cards-grid">
+            <div className="cards-grid" style={{ justifyContent: 'center' }}>
               {cards.map((c) => {
                 const def = registry.cards[c.defId];
                 if (!def) return null;

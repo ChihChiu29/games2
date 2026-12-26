@@ -1061,4 +1061,32 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(openWalk.playerX).toBe(reg2Bonfire.x);
     expect(openWalk.playerY).toBe(reg2Bonfire.y);
   });
+
+  it('uses structural sharing on free-roam walk steps and deduplicates/caps exploredFog', () => {
+    const run = createNewRun('ironclad', 3800, CONTENT_REGISTRY);
+    const startX = run.playerX;
+    const startY = run.playerY;
+
+    // Micro-step on open terrain must NOT deep-clone deck/relics or mutate prevState
+    const stepped = updatePlayerPositionAction(run, startX + 10, startY, CONTENT_REGISTRY);
+    expect(stepped).not.toBe(run);
+    expect(stepped.deck).toBe(run.deck);
+    expect(stepped.relics).toBe(run.relics);
+    expect(run.playerX).toBe(startX);
+
+    // Backtracking over already-explored coordinates must not grow exploredFog unboundedly
+    let cur = stepped;
+    for (let i = 0; i < 60; i++) {
+      const tx = startX + (i % 4) * 80;
+      cur = updatePlayerPositionAction(cur, tx, startY, CONTENT_REGISTRY);
+    }
+    expect(cur.exploredFog.length).toBeLessThanOrEqual(8);
+
+    // interactWithNodeAction must be a no-op if the player already entered combat
+    const inCombat = moveToNode(run, findAdjacentMinionNode(run), CONTENT_REGISTRY);
+    expect(inCombat.screen).toBe('combat');
+    const afterInteract = interactWithNodeAction(inCombat, run.map.startNodeId, CONTENT_REGISTRY);
+    expect(afterInteract).toBe(inCombat);
+    expect(afterInteract.screen).toBe('combat');
+  });
 });

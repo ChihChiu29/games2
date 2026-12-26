@@ -84,6 +84,45 @@ export function App() {
   const [actingEnemyUid, setActingEnemyUid] = useState<string | null>(null);
   const [telegraphEnemyUid, setTelegraphEnemyUid] = useState<string | null>(null);
   const enemyTurnTokenRef = useRef(0);
+  const latestGameStateRef = useRef<GameState | null>(null);
+  latestGameStateRef.current = gameState;
+  const lastSavedMilestoneRef = useRef<string>('');
+  const saveTimerRef = useRef<number | null>(null);
+
+  const persistRunNow = useCallback((stateToSave: GameState | null) => {
+    if (!stateToSave) return;
+    try {
+      localStorage.setItem(SAVE_KEY, serializeSave(stateToSave));
+      setHasSave(true);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      persistRunNow(latestGameStateRef.current);
+    }
+  }, [persistRunNow]);
+
+  const handleMovePosition = useCallback((x: number, y: number) => {
+    setGameState((prev) =>
+      prev && prev.screen === 'map'
+        ? updatePlayerPositionAction(prev, x, y, CONTENT_REGISTRY)
+        : prev,
+    );
+  }, []);
+
+  const handleInteractNode = useCallback((nodeId: string) => {
+    playSfx('click');
+    setGameState((prev) =>
+      prev && prev.screen === 'map'
+        ? interactWithNodeAction(prev, nodeId, CONTENT_REGISTRY)
+        : prev,
+    );
+  }, []);
 
   const handleRelicProc = useCallback((relicId: string) => {
     setProcRelicId(relicId);
@@ -114,17 +153,58 @@ export function App() {
     return () => window.removeEventListener('soulslay-ota-ready', handler);
   }, []);
 
-  // Autosave whenever active run updates
+  // Autosave: immediate on all non-map screens and discrete map milestones; debounced (1.5s) on free-roam micro-movement
   useEffect(() => {
-    if (gameState && screenMode === 'playing') {
-      try {
-        localStorage.setItem(SAVE_KEY, serializeSave(gameState));
-        setHasSave(true);
-      } catch {
-        // Ignore storage quota errors
-      }
+    if (!gameState || screenMode !== 'playing') return;
+    const milestoneKey = [
+      gameState.screen,
+      gameState.souls,
+      gameState.hp,
+      gameState.level,
+      gameState.deck.length,
+      gameState.relics.length,
+      gameState.lastBonfireNodeId,
+      gameState.gameMode,
+      gameState.stats.battlesWon,
+      gameState.stats.bossesSlain,
+      gameState.bloodstain ? `${gameState.bloodstain.nodeId}:${gameState.bloodstain.souls}` : '',
+    ].join('|');
+
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
     }
-  }, [gameState, screenMode]);
+
+    if (gameState.screen !== 'map' || milestoneKey !== lastSavedMilestoneRef.current) {
+      lastSavedMilestoneRef.current = milestoneKey;
+      persistRunNow(gameState);
+    } else {
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        persistRunNow(latestGameStateRef.current);
+      }, 1500);
+    }
+
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [gameState, screenMode, persistRunNow]);
+
+  // Flush any pending debounced autosave on tab hide / page unload
+  useEffect(() => {
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      window.removeEventListener('beforeunload', flushPendingSave);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
+  }, [flushPendingSave]);
 
   // Auto-clear toast
   useEffect(() => {
@@ -191,6 +271,7 @@ export function App() {
           onOpenDeck={() => setShowDeck(true)}
           onInspect={setInspectEntry}
           onGoTitle={() => {
+            flushPendingSave();
             enemyTurnTokenRef.current += 1;
             setEnemyTurnBusy(false);
             setActingEnemyUid(null);
@@ -230,19 +311,8 @@ export function App() {
               <WorldMapScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
-                onMovePosition={(x, y) => {
-                  setGameState((prev) =>
-                    prev && prev.screen === 'map'
-                      ? updatePlayerPositionAction(prev, x, y, CONTENT_REGISTRY)
-                      : prev,
-                  );
-                }}
-                onInteractNode={(nodeId) => {
-                  playSfx('click');
-                  setGameState((prev) =>
-                    prev ? interactWithNodeAction(prev, nodeId, CONTENT_REGISTRY) : prev,
-                  );
-                }}
+                onMovePosition={handleMovePosition}
+                onInteractNode={handleInteractNode}
               />
             )}
 

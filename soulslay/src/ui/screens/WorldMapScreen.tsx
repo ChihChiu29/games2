@@ -144,7 +144,7 @@ export function WorldMapScreen({
   // Sync heroPos when state teleports (bonfire warp, respawn, dev click)
   useEffect(() => {
     const dist = Math.hypot(state.playerX - heroPosRef.current.x, state.playerY - heroPosRef.current.y);
-    if (dist > 45) {
+    if (dist > 120) {
       const next = { ...heroPosRef.current, x: state.playerX, y: state.playerY, walking: false };
       heroPosRef.current = next;
       lastCommittedRef.current = { x: state.playerX, y: state.playerY };
@@ -152,6 +152,19 @@ export function WorldMapScreen({
       setDevCam((prev) => ({ ...prev, cx: state.playerX, cy: state.playerY, freePan: false }));
     }
   }, [state.playerX, state.playerY]);
+
+  // Flush live heroPos to engine state before interacting so NORMAL-mode range checks never miss
+  const triggerInteract = useCallback(
+    (nodeId: string) => {
+      const cur = heroPosRef.current;
+      if (Math.hypot(cur.x - lastCommittedRef.current.x, cur.y - lastCommittedRef.current.y) > 1) {
+        lastCommittedRef.current = { x: cur.x, y: cur.y };
+        onMovePosition(cur.x, cur.y);
+      }
+      onInteractNode(nodeId);
+    },
+    [onMovePosition, onInteractNode],
+  );
 
   // Input state: WASD / Arrow keys + Virtual Thumbstick
   const keysRef = useRef<Set<string>>(new Set());
@@ -227,7 +240,7 @@ export function WorldMapScreen({
         });
         if (near) {
           e.preventDefault();
-          onInteractNode(near.id);
+          triggerInteract(near.id);
         }
       }
     };
@@ -247,7 +260,7 @@ export function WorldMapScreen({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [onInteractNode, toggleViewMode]);
+  }, [triggerInteract, toggleViewMode]);
 
   // 60 FPS Free-Roam Movement & Collision Loop
   useEffect(() => {
@@ -305,16 +318,24 @@ export function WorldMapScreen({
           heroPosRef.current = updated;
           setHeroPos(updated);
 
-          // Check if we crossed a hostile trigger, undiscovered POI, or moved >= 16 world units
+          // Check if we crossed a hostile trigger, undiscovered POI, bonfire kindle, bloodstain, or moved >= 48 world units
           const movedSinceCommit = Math.hypot(
             step.x - lastCommittedRef.current.x,
             step.y - lastCommittedRef.current.y,
           );
-          let needsImmediateCommit = movedSinceCommit >= 18;
+          let needsImmediateCommit = movedSinceCommit >= 48;
           if (!needsImmediateCommit) {
             for (const n of Object.values(s.map.nodes)) {
               const d = Math.hypot(n.x - step.x, n.y - step.y);
               if (!n.discovered && d <= POI_DISCOVER_RADIUS) {
+                needsImmediateCommit = true;
+                break;
+              }
+              if (n.type === 'bonfire' && !n.lit && d <= POI_INTERACT_RADIUS) {
+                needsImmediateCommit = true;
+                break;
+              }
+              if (s.bloodstain && s.bloodstain.nodeId === n.id && d <= 65) {
                 needsImmediateCommit = true;
                 break;
               }
@@ -480,7 +501,12 @@ export function WorldMapScreen({
   // - Defeated Minions remain as GREYED-OUT markers (since they respawn on bonfire rest).
   // - In normal mode, only discovered POIs are shown.
   const allNodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
+  const heroCellX = isDev ? 0 : Math.floor(heroPos.x / 32);
+  const heroCellY = isDev ? 0 : Math.floor(heroPos.y / 32);
   const visibleNodes = useMemo(() => {
+    const cx = heroCellX * 32 + 16;
+    const cy = heroCellY * 32 + 16;
+    const r = POI_DISCOVER_RADIUS + 24;
     return allNodes
       .filter((n) => {
         // Remove permanently defeated Elites & Bosses
@@ -489,10 +515,73 @@ export function WorldMapScreen({
         }
         if (isDev) return true;
         if (isNodeDiscovered(state, n.id)) return true;
-        return Math.hypot(n.x - heroPos.x, n.y - heroPos.y) <= POI_DISCOVER_RADIUS;
+        return Math.hypot(n.x - cx, n.y - cy) <= r;
       })
       .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
-  }, [allNodes, isDev, state, heroPos.x, heroPos.y]);
+  }, [allNodes, isDev, state.map.nodes, state.gameMode, heroCellX, heroCellY]);
+
+  const { bossesSlainCount, totalBossesCount, litBonfiresCount } = useMemo(() => {
+    let bossesSlain = 0;
+    let totalBosses = 0;
+    let litBonfires = 0;
+    for (const n of allNodes) {
+      if (n.type === 'boss') {
+        totalBosses += 1;
+        if (n.cleared) bossesSlain += 1;
+      } else if (n.type === 'bonfire' && n.lit) {
+        litBonfires += 1;
+      }
+    }
+    return { bossesSlainCount: bossesSlain, totalBossesCount: totalBosses, litBonfiresCount: litBonfires };
+  }, [allNodes]);
+
+  const staticAtlasBackdrop = useMemo(
+    () => (
+      <>
+        {/* Ultra-Crisp 5K (5120x2880) Tiled Hand-Illustrated Antique Parchment Continent (GPU-safe 4x2 tiles) */}
+        <g pointerEvents="none">
+          {[0, 1].map((row) =>
+            [0, 1, 2, 3].map((col) => (
+              <image
+                key={`atlas_tile_${row}_${col}`}
+                href={`./art/atlas_tile_${row}_${col}.webp`}
+                x={col * 1150}
+                y={row * 1400}
+                width={1152}
+                height={1402}
+                preserveAspectRatio="none"
+              />
+            )),
+          )}
+        </g>
+
+        {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Plateau Island */}
+        <g pointerEvents="none" opacity="0.9">
+          <line
+            x1="2700"
+            y1="2140"
+            x2="3060"
+            y2="2140"
+            stroke="#5c422a"
+            strokeWidth="36"
+            strokeLinecap="round"
+          />
+          <line
+            x1="2700"
+            y1="2140"
+            x2="3060"
+            y2="2140"
+            stroke="#ccb289"
+            strokeWidth="26"
+            strokeDasharray="18 4"
+          />
+          <line x1="2700" y1="2124" x2="3060" y2="2124" stroke="#3d2817" strokeWidth="3.5" />
+          <line x1="2700" y1="2156" x2="3060" y2="2156" stroke="#3d2817" strokeWidth="3.5" />
+        </g>
+      </>
+    ),
+    [],
+  );
 
   // Hover/click map info card is shown in DEV mode only (hidden in NORMAL Fog-of-War mode!)
   const inspected =
@@ -517,7 +606,7 @@ export function WorldMapScreen({
     // Clicking any lit/discovered bonfire teleports immediately (right from the beginning!)
     if (node.type === 'bonfire' && (node.lit || node.discovered || isDev || dist <= POI_INTERACT_RADIUS)) {
       setInspectedId(null);
-      onInteractNode(node.id);
+      triggerInteract(node.id);
       return;
     }
 
@@ -527,23 +616,19 @@ export function WorldMapScreen({
       (isDev || dist <= POI_INTERACT_RADIUS)
     ) {
       setInspectedId(null);
-      onInteractNode(node.id);
+      triggerInteract(node.id);
       return;
     }
 
     // In dev mode, clicking a hostile node can also engage directly
     if (isDev && node.active && (node.type === 'minion' || node.type === 'elite' || node.type === 'boss')) {
       setInspectedId(null);
-      onInteractNode(node.id);
+      triggerInteract(node.id);
       return;
     }
 
     setInspectedId(node.id);
   };
-
-  const bossesSlainCount = allNodes.filter((n) => n.type === 'boss' && n.cleared).length;
-  const totalBossesCount = allNodes.filter((n) => n.type === 'boss').length;
-  const litBonfiresCount = allNodes.filter((n) => n.type === 'bonfire' && n.lit).length;
 
   return (
     <div
@@ -592,46 +677,7 @@ export function WorldMapScreen({
             )}
           </defs>
 
-          {/* Ultra-Crisp 5K (5120x2880) Tiled Hand-Illustrated Antique Parchment Continent (GPU-safe 4x2 tiles) */}
-          <g pointerEvents="none">
-            {[0, 1].map((row) =>
-              [0, 1, 2, 3].map((col) => (
-                <image
-                  key={`atlas_tile_${row}_${col}`}
-                  href={`./art/atlas_tile_${row}_${col}.webp`}
-                  x={col * 1150}
-                  y={row * 1400}
-                  width={1152}
-                  height={1402}
-                  preserveAspectRatio="none"
-                />
-              )),
-            )}
-          </g>
-
-          {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Plateau Island */}
-          <g pointerEvents="none" opacity="0.9">
-            <line
-              x1="2700"
-              y1="2140"
-              x2="3060"
-              y2="2140"
-              stroke="#5c422a"
-              strokeWidth="36"
-              strokeLinecap="round"
-            />
-            <line
-              x1="2700"
-              y1="2140"
-              x2="3060"
-              y2="2140"
-              stroke="#ccb289"
-              strokeWidth="26"
-              strokeDasharray="18 4"
-            />
-            <line x1="2700" y1="2124" x2="3060" y2="2124" stroke="#3d2817" strokeWidth="3.5" />
-            <line x1="2700" y1="2156" x2="3060" y2="2156" stroke="#3d2817" strokeWidth="3.5" />
-          </g>
+          {staticAtlasBackdrop}
 
           {/* Hand-Inked Continental Region Titles */}
           {CONTINENT_LABELS.map((area) => (
@@ -943,7 +989,7 @@ export function WorldMapScreen({
           className="map-interact-fab"
           onClick={(e) => {
             e.stopPropagation();
-            onInteractNode(nearbyInteractable.id);
+            triggerInteract(nearbyInteractable.id);
           }}
           data-testid="btn-map-interact"
         >

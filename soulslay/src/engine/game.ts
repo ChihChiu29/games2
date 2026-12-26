@@ -28,15 +28,29 @@ export const ELITE_TRIGGER_RADIUS = 56;
 export const BOSS_TRIGGER_RADIUS = 72;
 export const BOSS_FOG_WARNING_RADIUS = 114;
 export const FOG_LANTERN_RADIUS = 230;
+export const FOG_CIRCLE_MIN_SPACING = 64;
+export const MAX_EXPLORED_FOG_CIRCLES = 1200;
 
-function addExploredFogCircle(state: GameState, x: number, y: number, r = FOG_LANTERN_RADIUS): void {
-  const trail = state.exploredFog;
-  for (let i = trail.length - 1; i >= Math.max(0, trail.length - 18); i--) {
-    if (Math.hypot(trail[i].x - x, trail[i].y - y) < 62) {
-      return;
+function shouldAddFogCircle(
+  trail: GameState['exploredFog'],
+  x: number,
+  y: number,
+): boolean {
+  if (trail.length >= MAX_EXPLORED_FOG_CIRCLES) return false;
+  const minSq = FOG_CIRCLE_MIN_SPACING * FOG_CIRCLE_MIN_SPACING;
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const dx = trail[i].x - x;
+    const dy = trail[i].y - y;
+    if (dx * dx + dy * dy < minSq) {
+      return false;
     }
   }
-  trail.push({ x: Math.round(x), y: Math.round(y), r });
+  return true;
+}
+
+function addExploredFogCircle(state: GameState, x: number, y: number, r = FOG_LANTERN_RADIUS): void {
+  if (!shouldAddFogCircle(state.exploredFog, x, y)) return;
+  state.exploredFog.push({ x: Math.round(x), y: Math.round(y), r });
 }
 
 function cloneState(state: GameState): GameState {
@@ -197,25 +211,24 @@ export function updatePlayerPositionAction(
   if (nextGate) {
     const prevGate = getBlockingRegionGate(prevState, prevState.playerX, prevState.playerY);
     if (prevGate?.id !== nextGate.id) {
-      const blocked = cloneState(prevState);
-      blocked.toast = `Sealed by Spectral Mist — slay ${nextGate.name} to enter this region!`;
-      return blocked;
+      return {
+        ...prevState,
+        toast: `Sealed by Spectral Mist — slay ${nextGate.name} to enter this region!`,
+      };
     }
   }
 
-  const state = cloneState(prevState);
-  state.playerX = nextX;
-  state.playerY = nextY;
-  addExploredFogCircle(state, nextX, nextY);
-
-  let nearestNodeId = state.currentNodeId;
+  let nearestNodeId = prevState.currentNodeId;
   let nearestNodeDist = Infinity;
 
-  // 1. Discover nearby POIs, light bonfires on close approach, and check hostile auto-triggers
+  // 1. Read-only scan to discover nearby POIs, kindle bonfires, recover bloodstains, and check hostile triggers
+  const newlyDiscoveredIds: string[] = [];
+  let kindledBonfire: import('./types').MapNode | null = null;
+  let recoveredBloodstain = false;
   let hostileTrigger: import('./types').MapNode | null = null;
   let hostileDist = Infinity;
 
-  for (const node of Object.values(state.map.nodes)) {
+  for (const node of Object.values(prevState.map.nodes)) {
     const d = Math.hypot(node.x - nextX, node.y - nextY);
     if (d < nearestNodeDist) {
       nearestNodeDist = d;
@@ -223,39 +236,34 @@ export function updatePlayerPositionAction(
     }
 
     if (d <= POI_DISCOVER_RADIUS && !node.discovered) {
-      node.discovered = true;
+      newlyDiscoveredIds.push(node.id);
     }
 
     // Auto-kindle bonfires when you walk right beside them (only if not sealed behind an undefeated gate boss!)
     if (
+      !kindledBonfire &&
       node.type === 'bonfire' &&
       !node.lit &&
       d <= POI_INTERACT_RADIUS &&
-      !getBlockingGateForNode(state, node)
+      !getBlockingGateForNode(prevState, node)
     ) {
-      node.lit = true;
-      node.cleared = true;
-      node.discovered = true;
-      node.visited = true;
-      state.lastBonfireNodeId = node.id;
-      state.toast = `Bonfire Lit: ${node.name} (Fast Travel unlocked!)`;
+      kindledBonfire = node;
     }
 
     // Recover safe bloodstain on contact
     if (
-      state.bloodstain &&
-      state.bloodstain.nodeId === node.id &&
+      !recoveredBloodstain &&
+      prevState.bloodstain &&
+      prevState.bloodstain.nodeId === node.id &&
       (node.type === 'bonfire' || !node.active) &&
       d <= 65
     ) {
-      state.souls += state.bloodstain.souls;
-      state.toast = `Recovered ${state.bloodstain.souls} Souls from your Bloodstain!`;
-      state.bloodstain = null;
+      recoveredBloodstain = true;
     }
 
     // Hostile auto-trigger check (cannot avoid once you step into aggro range!)
     if ((node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && node.active) {
-      if (getBlockingGateForNode(state, node)) continue;
+      if (getBlockingGateForNode(prevState, node)) continue;
       const trigR =
         node.type === 'boss'
           ? BOSS_TRIGGER_RADIUS
@@ -269,19 +277,85 @@ export function updatePlayerPositionAction(
     }
   }
 
-  if (nearestNodeDist <= 140) {
-    state.currentNodeId = nearestNodeId;
-  }
-
+  // Only deep-clone when transitioning into combat (rare, once per battle)
   if (hostileTrigger) {
-    hostileTrigger.discovered = true;
-    hostileTrigger.visited = true;
-    state.currentNodeId = hostileTrigger.id;
+    const state = cloneState(prevState);
+    state.playerX = nextX;
+    state.playerY = nextY;
+    addExploredFogCircle(state, nextX, nextY);
+    for (const id of newlyDiscoveredIds) {
+      if (state.map.nodes[id]) state.map.nodes[id].discovered = true;
+    }
+    if (kindledBonfire && state.map.nodes[kindledBonfire.id]) {
+      const bf = state.map.nodes[kindledBonfire.id];
+      bf.lit = true;
+      bf.cleared = true;
+      bf.discovered = true;
+      bf.visited = true;
+      state.lastBonfireNodeId = bf.id;
+    }
+    if (recoveredBloodstain && state.bloodstain) {
+      state.souls += state.bloodstain.souls;
+      state.bloodstain = null;
+    }
+    const triggerNode = state.map.nodes[hostileTrigger.id];
+    triggerNode.discovered = true;
+    triggerNode.visited = true;
+    state.currentNodeId = triggerNode.id;
     state.toast = null;
-    return startCombat(state, hostileTrigger, registry);
+    return startCombat(state, triggerNode, registry);
   }
 
-  return state;
+  // Fast path: structural sharing (zero full JSON clone during free-roam walking!)
+  let nextNodes = prevState.map.nodes;
+  if (newlyDiscoveredIds.length > 0 || kindledBonfire) {
+    nextNodes = { ...prevState.map.nodes };
+    for (const id of newlyDiscoveredIds) {
+      nextNodes[id] = { ...nextNodes[id], discovered: true };
+    }
+    if (kindledBonfire) {
+      nextNodes[kindledBonfire.id] = {
+        ...nextNodes[kindledBonfire.id],
+        lit: true,
+        cleared: true,
+        discovered: true,
+        visited: true,
+      };
+    }
+  }
+
+  const nextMap = nextNodes === prevState.map.nodes ? prevState.map : { ...prevState.map, nodes: nextNodes };
+  const nextFog = shouldAddFogCircle(prevState.exploredFog, nextX, nextY)
+    ? [...prevState.exploredFog, { x: Math.round(nextX), y: Math.round(nextY), r: FOG_LANTERN_RADIUS }]
+    : prevState.exploredFog;
+
+  let nextToast = prevState.toast;
+  let nextSouls = prevState.souls;
+  let nextBloodstain = prevState.bloodstain;
+  let nextLastBonfire = prevState.lastBonfireNodeId;
+
+  if (kindledBonfire) {
+    nextLastBonfire = kindledBonfire.id;
+    nextToast = `Bonfire Lit: ${kindledBonfire.name} (Fast Travel unlocked!)`;
+  }
+  if (recoveredBloodstain && prevState.bloodstain) {
+    nextSouls = prevState.souls + prevState.bloodstain.souls;
+    nextToast = `Recovered ${prevState.bloodstain.souls} Souls from your Bloodstain!`;
+    nextBloodstain = null;
+  }
+
+  return {
+    ...prevState,
+    playerX: nextX,
+    playerY: nextY,
+    exploredFog: nextFog,
+    map: nextMap,
+    currentNodeId: nearestNodeDist <= 140 ? nearestNodeId : prevState.currentNodeId,
+    lastBonfireNodeId: nextLastBonfire,
+    souls: nextSouls,
+    bloodstain: nextBloodstain,
+    toast: nextToast,
+  };
 }
 
 /**
@@ -293,6 +367,7 @@ export function interactWithNodeAction(
   nodeId: string,
   registry: ContentRegistry,
 ): GameState {
+  if (prevState.screen !== 'map') return prevState;
   const rawNode = prevState.map.nodes[nodeId];
   if (!rawNode) return prevState;
 

@@ -35,6 +35,18 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.8.2 (Task #6 Fix: Guard `interactWithNodeAction` Against Non-Map Screens — OTA Only)
+- **Combat-Transition Guard (`game.ts`, `App.tsx`, `engine.test.ts`):** Added `if (prevState.screen !== 'map') return prevState;` in `interactWithNodeAction` and `prev.screen === 'map'` in `handleInteractNode` so flushing `heroPosRef` before interacting can never overwrite an aggroed `'combat'` state, plus Vitest regression assertion.
+
+### Content v3.8.1 (Task #6 Fix: Flush Autosave on Title, Non-Map Immediate Save & Walk-Interact Sync — OTA Only)
+- **Autosave Integrity (`App.tsx`):** Added `flushPendingSave()` invoked on `onGoTitle`, `beforeunload`, and `visibilitychange`, and restricted 1.5s debouncing strictly to `screen === 'map'` routine walking so every non-map action (relic equip, card upgrade/purify, event choice, bonfire rest, combat turns) saves immediately.
+- **Teleport-Sync & Interact Range Sync (`WorldMapScreen.tsx`):** Raised teleport-sync threshold from `dist > 45` to `dist > 120` (clearing 48-unit walk commit spacing) and added `triggerInteract` to flush live `heroPosRef` before `onInteractNode` so NORMAL-mode `[E]`/click interactions never miss on border ranges.
+
+### Content v3.8.0 (Task #6: Eliminate Walk-Loop Clone, Autosave & Re-Render Jank — OTA Only)
+- **Smart Debounced Autosave & Stable Callbacks (`App.tsx`):** Replaced per-update synchronous `localStorage.setItem` with immediate saves on discrete milestones (screen, souls, HP, level, deck, relics, bonfire, battles/bosses, bloodstain) and 1.5s debounced saves during free-roam walking (with `beforeunload` / `visibilitychange` flush); wrapped `handleMovePosition` and `handleInteractNode` in `useCallback` so `WorldMapScreen`'s `requestAnimationFrame` loop never tears down on re-render.
+- **Zero Deep-Clone Free-Roam & Bounded Spatial `exploredFog` (`game.ts`):** Refactored `updatePlayerPositionAction` to use structural sharing on routine walk steps (deep-cloning only when entering combat) and deduplicated `exploredFog` across the entire trail (`FOG_CIRCLE_MIN_SPACING = 64`, capped at `MAX_EXPLORED_FOG_CIRCLES = 1200`).
+- **Map Render Optimizations (`WorldMapScreen.tsx`):** Memoized the 5K atlas tile backdrop, HUD node counters, and 32px-cell-quantized `visibleNodes`, and raised routine walk-commit spacing from 18 to 48 world units (still committing immediately on POI discovery, bonfire kindling, bloodstain recovery, or hostile aggro).
+
 ### Content v3.7.9 (Task #5 Fix: Cross-Border Hostile Aggro Gate Guard — OTA Only)
 - **Cross-Border Aggro Guard (`game.ts`, `engine.test.ts`):** Updated `updatePlayerPositionAction`'s hostile auto-trigger loop to use `getBlockingGateForNode(state, node)` so players standing on open terrain beside a sealed region border cannot aggro elites/bosses inside the sealed region; added regression tests for both border-adjacent bonfire auto-kindle and cross-border hostile aggro.
 

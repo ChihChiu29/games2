@@ -19,7 +19,7 @@ stepparty/banners/
 | `2026-12-santa-fluffy/` | 🎅 Santa & Fluffy Party (8 Santa + 8 Chiikawa-style critters) | 16 | 16 | Archived (ready to restore anytime) |
 | `2026-12-corner-pals/` | 🍡 Cozy Corner Pals (12 Sumikko-style pastel critters) | 12 | 12 | Archived (ready to restore anytime) |
 | `2026-12-pusheen-cats/` | 🐱 Chubby Tabby Party (12 Pusheen-style chubby cats) | 12 | 12 | Active (`2026-12`) |
-| `2027-01-deepspace-pals/` | 🌌 Deepspace Starlight Party (12 Love & Deepspace–inspired cosmic chibi pets) | 12 | 12 | Pre-generated (ready for `2027-01` — not live yet) |
+| `2027-01-deepspace-pals/` | 🌌 Love & Deepspace Chibi (12 Q-version chibi leads: Xavier, Zayne, Rafayel, Sylus, Caleb) | 12 | 12 | Early Access (`kappa2` only) |
 | `starters/` | 🐾 Starter Pets (8 always-unlocked starters) | 8 | 8 | Always active |
 
 ## Switch or Restore a Banner Live (No APK Update Needed!)

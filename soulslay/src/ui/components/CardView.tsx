@@ -1,7 +1,7 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { resolveCard } from '../../engine/cards';
 import type { LiveCardMetrics } from '../../engine/combat';
-import type { CardDef, CardInstance } from '../../engine/types';
+import type { CardDef, CardInstance, CardType } from '../../engine/types';
 import { getCardArt } from '../artMap';
 
 interface CardViewProps {
@@ -19,6 +19,19 @@ interface CardViewProps {
   footerOverride?: string;
   descriptionOverride?: string;
   liveMetrics?: LiveCardMetrics;
+}
+
+function getCardFrameArt(type: CardType): string {
+  switch (type) {
+    case 'attack':
+      return './art/card_frame_attack.webp';
+    case 'skill':
+      return './art/card_frame_skill.webp';
+    case 'power':
+      return './art/card_frame_power.webp';
+    default:
+      return './art/card_frame_curse.webp';
+  }
 }
 
 function renderColoredDescription(text: string, metrics?: LiveCardMetrics): ReactNode {
@@ -81,8 +94,11 @@ export function CardView({
 }: CardViewProps) {
   const r = resolveCard(card, def);
   const artSrc = getCardArt(r.defId, r.archetype, r.type);
+  const frameSrc = getCardFrameArt(r.type);
+
   const cls = [
     'game-card',
+    'illustrated-card',
     `type-${r.type}`,
     `arch-${r.archetype}`,
     `rarity-${r.rarity}`,
@@ -123,24 +139,39 @@ export function CardView({
       disabled={(!onClick && !onPointerDown) || (!playable && !footerOverride)}
       data-testid={`card-${r.defId}`}
     >
-      {!r.unplayable && <span className="card-cost">{r.isXCost ? 'X' : r.cost}</span>}
-      <div className="card-banner">
-        <div className={`card-title ${r.upgrades > 0 ? 'upgraded' : ''}`}>{r.name}</div>
+      {/* Layer 1: Full-bleed card artwork peeking directly through the hand-painted frame window */}
+      <div className="illus-art-well">
+        <img src={artSrc} alt={r.name} className="illus-art-img" draggable={false} />
       </div>
 
-      {/* Distinct StS-style art frame shape per card type (Attack / Skill / Power / Curse) */}
-      <div className={`card-art-frame frame-${r.type}`}>
-        <img src={artSrc} alt={r.name} className="card-art-img" draggable={false} />
-        <span className={`rarity-gem gem-${r.rarity}`} />
-      </div>
+      {/* Layer 2: Hand-painted sculpted physical game card frame (ZERO CSS boxes!) */}
+      <img src={frameSrc} alt="" className="illus-frame-img" draggable={false} aria-hidden="true" />
 
-      {/* StS-style centered metallic type plaque overlapping bottom of art frame */}
-      <div className={`card-type-plaque plaque-${r.type}`}>
+      {/* Layer 3: Sculpted hand-painted Energy Gem Medallion */}
+      {!r.unplayable && (
+        <span className="illus-cost-gem">
+          <img
+            src="./art/card_energy_orb.webp"
+            alt=""
+            className="illus-cost-orb-img"
+            draggable={false}
+            aria-hidden="true"
+          />
+          <span className="illus-cost-num">{r.isXCost ? 'X' : r.cost}</span>
+        </span>
+      )}
+
+      {/* Title nestled inside the painted curved ribbon banner */}
+      <div className={`illus-title ${r.upgrades > 0 ? 'upgraded' : ''}`}>{r.name}</div>
+
+      {/* Type label nestled inside the painted metallic center plaque */}
+      <div className="illus-type-label">
         <span>{footerOverride ?? r.type}</span>
-        {tagHint && <span className="card-tag-hint">{tagHint}</span>}
+        {tagHint && <span className="illus-tag-hint">{tagHint}</span>}
       </div>
 
-      <div className="card-desc">
+      {/* Description ink nestled cleanly inside the painted weathered parchment scroll */}
+      <div className="illus-desc">
         <span className="card-desc-text">{renderColoredDescription(descText, liveMetrics)}</span>
       </div>
     </button>

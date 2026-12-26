@@ -3584,3 +3584,275 @@ body,
     padding: 3px 4px;
   }
 }
+
+/* === v2.3.0 HAND-PAINTED ILLUSTRATED GAME CARDS (ZERO OFFICE BOXES / ZERO CSS BORDERS!) === */
+.game-card.illustrated-card {
+  position: relative;
+  width: 150px;
+  min-width: 142px;
+  height: 214px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.78));
+  overflow: visible;
+}
+
+.game-card.illustrated-card.type-attack,
+.game-card.illustrated-card.type-skill,
+.game-card.illustrated-card.type-power,
+.game-card.illustrated-card.type-curse,
+.game-card.illustrated-card.arch-vanguard,
+.game-card.illustrated-card.arch-shadow,
+.game-card.illustrated-card.arch-arcane,
+.game-card.illustrated-card.arch-oath,
+.game-card.illustrated-card.arch-blight,
+.game-card.illustrated-card.arch-sovereign,
+.floating-drag-card.ready .game-card.illustrated-card {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card {
+  width: 134px;
+  min-width: 126px;
+  height: 191px;
+}
+
+.game-card.illustrated-card.card-upgraded-sheen {
+  box-shadow: none;
+  filter: drop-shadow(0 0 8px rgba(242, 193, 78, 0.55)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.8));
+}
+
+.game-card.illustrated-card.playable:not(:disabled):hover,
+.game-card.illustrated-card.selected,
+.game-card.illustrated-card.dragging {
+  transform: translateY(-24px) rotate(0deg) scale(1.1);
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(246, 200, 76, 0.78)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.85));
+  z-index: 35;
+}
+
+/* Layer 1: Card artwork sitting behind the frame's transparent cutout window */
+.illus-art-well {
+  position: absolute;
+  top: 13%;
+  left: 11%;
+  width: 78%;
+  height: 46%;
+  overflow: hidden;
+  border-radius: 8px;
+  z-index: 1;
+  background: #120c09;
+  pointer-events: none;
+}
+
+.illus-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Layer 2: Hand-painted sculpted physical card frame */
+.illus-frame-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Layer 3: Sculpted hand-painted Energy Gem Medallion */
+.illus-cost-gem {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 34px;
+  height: 34px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.illus-cost-orb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+}
+
+.illus-cost-num {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: #fffaf0;
+  text-shadow: 0 1px 3px #000, 0 0 6px rgba(90, 24, 0, 0.95);
+  line-height: 1;
+}
+
+/* Card Title inside painted top curved scroll ribbon */
+.illus-title {
+  position: absolute;
+  top: 5.5%;
+  left: 17%;
+  right: 14%;
+  height: 9.5%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 9.8px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  color: #f8ebd2;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Light parchment top ribbons on Skill & Power use crisp dark ink */
+.illustrated-card.type-skill .illus-title,
+.illustrated-card.type-power .illus-title {
+  color: #24150a;
+  text-shadow: 0 1px 0 rgba(255, 245, 222, 0.7);
+}
+
+.illus-title.upgraded,
+.illustrated-card.type-skill .illus-title.upgraded,
+.illustrated-card.type-power .illus-title.upgraded {
+  color: #167a3e;
+  text-shadow: 0 1px 0 rgba(255, 248, 226, 0.85);
+}
+
+.illustrated-card.type-attack .illus-title.upgraded,
+.illustrated-card.type-curse .illus-title.upgraded {
+  color: #7ef09c;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* Card Type label inside painted metallic emblem plaque */
+.illus-type-label {
+  position: absolute;
+  top: 56%;
+  left: 26%;
+  right: 26%;
+  height: 6.5%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: 7.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f4e6ca;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+.illustrated-card.type-skill .illus-type-label,
+.illustrated-card.type-power .illus-type-label {
+  color: #26180d;
+  text-shadow: 0 1px 0 rgba(255, 244, 218, 0.65);
+}
+
+.illus-tag-hint {
+  color: #f2c14e;
+  font-weight: 900;
+}
+
+/* Card Description Ink inside painted weathered parchment scroll — ZERO truncation! */
+.illus-desc {
+  position: absolute;
+  top: 64.5%;
+  bottom: 9%;
+  left: 13.5%;
+  right: 13.5%;
+  z-index: 3;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  text-align: center;
+  padding: 2px 4px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #24160b;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.illus-desc::-webkit-scrollbar {
+  display: none;
+}
+
+.illus-desc .num-boost {
+  color: #0e7a40;
+  font-weight: 900;
+}
+
+.illus-desc .num-nerf {
+  color: #b51f1f;
+  font-weight: 900;
+}
+
+@media (max-height: 620px) {
+  .game-card.illustrated-card {
+    width: 132px;
+    min-width: 124px;
+    height: 188px;
+  }
+  .illus-desc {
+    font-size: 9.2px;
+    line-height: 1.16;
+  }
+}
+
+@media (max-height: 500px) {
+  .game-card.illustrated-card {
+    width: 108px;
+    min-width: 102px;
+    height: 154px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card {
+    width: 100px;
+    min-width: 94px;
+    height: 143px;
+  }
+  .illus-cost-gem {
+    width: 26px;
+    height: 26px;
+  }
+  .illus-cost-num {
+    font-size: 12px;
+  }
+  .illus-title {
+    font-size: 8.2px;
+  }
+  .illus-desc {
+    font-size: 8.4px;
+    line-height: 1.12;
+  }
+}

@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.3.1 (Illustrated Card Responsive Specificity Fix — OTA Only)
+- **Fixed Responsive Card Sizing Specificity (`styles.css`):** Separated base `width`/`height` onto `.game-card.illustrated-card` so `@media (max-height: 620px)` and `@media (max-height: 500px)` cleanly scale illustrated cards on shorter viewports and landscape phones, and ensured drag-ready illustrated cards never reintroduce a rectangular CSS `box-shadow`.
+
+### Content v2.3.0 (Hand-Painted Sculpted Game Card Frames & Energy Gem — OTA Only)
+- **Authentic Illustrated Card Frames (`card_frame_attack/skill/power/curse.webp`, `card_energy_orb.webp`, `CardView.tsx`, `styles.css`):** Completely removed CSS box borders/backgrounds on cards and replaced them with 4 bespoke hand-painted sculpted dark-fantasy card frames (forged crimson-iron Attack shield, riveted steel-blue Skill arch, ornate antique-gold Power medallion, cracked obsidian-thorn Curse octagon) with cut-out art windows, painted weathered parchment scrolls, and a sculpted hammered-brass Energy Gem medallion.
+
 ### Content v2.2.0 (Hand-Painted Paper Mario Cardboard Map Standees — OTA Only)
 - **10 Bespoke Hand-Painted Paper Cardboard Landmark Standees (`prop_*.webp`, `LandmarkStructure3D.tsx`):** Replaced all geometric SVG polygon structures with 10 hand-painted die-cut Paper Mario cardboard standees (Watchtower, Gilded Cathedral, Obsidian Citadel, Stone Aqueduct, Dark Souls Bonfire, Merchant Pavilion Tent, Runic Shrine Obelisk, Gilded Chest, Ruined Archway, and Abyssal Monolith) featuring crisp pale-parchment cutout borders and tabletop drop shadows across the 4K overworld map.
 

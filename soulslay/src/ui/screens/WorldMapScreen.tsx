@@ -539,24 +539,6 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
             </radialGradient>
 
-            {/* Dark Souls White Boss Fog Wall */}
-            <radialGradient id="bossFogWhite" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(245, 248, 255, 0.06)" />
-              <stop offset="52%" stopColor="rgba(232, 240, 255, 0.22)" />
-              <stop offset="78%" stopColor="rgba(255, 255, 255, 0.62)" />
-              <stop offset="92%" stopColor="rgba(220, 232, 248, 0.34)" />
-              <stop offset="100%" stopColor="rgba(255, 255, 255, 0)" />
-            </radialGradient>
-
-            {/* Dark Souls Crimson Boss Fog Wall (Major Gate / Final Bosses) */}
-            <radialGradient id="bossFogRed" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(180, 20, 20, 0.08)" />
-              <stop offset="50%" stopColor="rgba(204, 34, 28, 0.26)" />
-              <stop offset="78%" stopColor="rgba(235, 58, 42, 0.68)" />
-              <stop offset="92%" stopColor="rgba(160, 18, 18, 0.38)" />
-              <stop offset="100%" stopColor="rgba(180, 20, 20, 0)" />
-            </radialGradient>
-
             {/* Smooth Lantern Fog of War Mask (Normal Mode) */}
             <radialGradient id="fogSoftCutout" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="black" stopOpacity="1" />
@@ -646,35 +628,37 @@ export function WorldMapScreen({
               <ArchitecturalStructure3D key={prop.id} prop={prop} />
             ))}
 
-          {/* Boss Fog Walls (Swirling White or Crimson Mist perimeters!) */}
+          {/* Hand-Painted Billowing Dark Souls Spectral Boss Fog (Dual counter-rotating mist curtains — ZERO dashed circles!) */}
           {visibleNodes
             .filter((n) => n.type === 'boss' && n.active)
             .map((boss) => {
-              const isRed = boss.fogColor === 'red';
+              const fogSize = (isOverview ? BOSS_FOG_WARNING_RADIUS * 2.8 : BOSS_FOG_WARNING_RADIUS * 2.35);
+              const innerSize = fogSize * 0.88;
               return (
-                <g key={`fog_${boss.id}`} transform={`translate(${boss.x}, ${boss.y})`} pointerEvents="none">
-                  <circle
-                    r={BOSS_FOG_WARNING_RADIUS}
-                    fill={isRed ? 'url(#bossFogRed)' : 'url(#bossFogWhite)'}
-                    className="boss-fog-pulse"
+                <g
+                  key={`fog_${boss.id}`}
+                  transform={`translate(${boss.x}, ${boss.y})`}
+                  pointerEvents="none"
+                  className="boss-fog-vfx"
+                >
+                  <image
+                    href="./art/boss_fog_ring.webp"
+                    x={-fogSize / 2}
+                    y={-fogSize / 2}
+                    width={fogSize}
+                    height={fogSize}
+                    className="boss-fog-cw"
+                    opacity="0.92"
                   />
-                  <circle
-                    r={BOSS_FOG_WARNING_RADIUS - 8}
-                    fill="none"
-                    stroke={isRed ? 'rgba(235, 58, 42, 0.72)' : 'rgba(255, 255, 255, 0.78)'}
-                    strokeWidth={isOverview ? '6' : '3'}
-                    strokeDasharray="14 9"
-                    className="boss-fog-ring-spin"
+                  <image
+                    href="./art/boss_fog_ring.webp"
+                    x={-innerSize / 2}
+                    y={-innerSize / 2}
+                    width={innerSize}
+                    height={innerSize}
+                    className="boss-fog-ccw"
+                    opacity="0.72"
                   />
-                  {!isOverview && (
-                    <circle
-                      r={BOSS_TRIGGER_RADIUS}
-                      fill="none"
-                      stroke={isRed ? 'rgba(255, 110, 90, 0.55)' : 'rgba(240, 246, 255, 0.55)'}
-                      strokeWidth="1.6"
-                      strokeDasharray="4 6"
-                    />
-                  )}
                 </g>
               );
             })}
@@ -1040,9 +1024,7 @@ export function WorldMapScreen({
           </div>
 
           {inspected.type === 'boss' && inspected.active && (
-            <div className="map-bloodstain-tag">
-              {inspected.fogColor === 'red' ? 'Crimson Boss Fog — Major Guardian' : 'White Boss Fog — Arena'}
-            </div>
+            <div className="map-bloodstain-tag">Spectral Boss Mist — Guardian Arena</div>
           )}
 
           {inspected.lockedByBossId && !state.map.nodes[inspected.lockedByBossId]?.cleared && (

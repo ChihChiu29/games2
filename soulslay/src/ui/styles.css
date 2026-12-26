@@ -3277,30 +3277,43 @@ body,
   filter: drop-shadow(0 0 8px rgba(248, 198, 72, 0.92)) drop-shadow(0 4px 4px rgba(16, 10, 6, 0.62));
 }
 
-.boss-fog-pulse {
-  animation: boss-fog-breathe 3.4s ease-in-out infinite;
+.boss-fog-vfx {
+  filter: drop-shadow(0 0 8px rgba(24, 16, 12, 0.36));
 }
 
-@keyframes boss-fog-breathe {
-  0%,
-  100% {
-    opacity: 0.78;
+.boss-fog-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boss-fog-spin-cw 38s linear infinite;
+}
+
+.boss-fog-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boss-fog-spin-ccw 54s linear infinite;
+}
+
+@keyframes boss-fog-spin-cw {
+  from {
+    transform: rotate(0deg) scale(1);
   }
   50% {
-    opacity: 1;
-  }
-}
-
-.boss-fog-ring-spin {
-  animation: boss-fog-spin 26s linear infinite;
-}
-
-@keyframes boss-fog-spin {
-  from {
-    transform: rotate(0deg);
+    transform: rotate(180deg) scale(1.04);
   }
   to {
-    transform: rotate(360deg);
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes boss-fog-spin-ccw {
+  from {
+    transform: rotate(360deg) scale(1.03);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.97);
+  }
+  to {
+    transform: rotate(0deg) scale(1.03);
   }
 }
 

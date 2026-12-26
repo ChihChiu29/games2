@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.5.0 (Hand-Painted Billowing Spectral Boss Mist — OTA Only)
+- **Unified Hand-Painted Billowing Boss Fog (`boss_fog_ring.webp`, `WorldMapScreen.tsx`, `mapGen.ts`, `styles.css`):** Replaced the flat radial-gradient discs, dashed geometric `<circle>` rings, and split white/red colors with a single iconic Dark Souls visual language — two slow counter-rotating layers of hand-painted pale spectral billowing mist surrounding all 19 Boss arenas.
+
 ### Content v2.4.1 (DEV Mode Live Debug Telemetry HUD — OTA Only)
 - **DEV Mode Debug Overlay (`WorldMapScreen.tsx`, `styles.css`):** Added a non-blocking `DEV TELEMETRY` panel (top-left, hidden in `NORMAL` mode) showing live **Zoom factor**, **Camera mode/center**, **Hero `(x, y)` coordinates & facing**, **POI counts**, and **nearby interactable ID**.
 

@@ -265,16 +265,6 @@ const AREA_GATE_LOCKS: Record<string, string> = {
   gl_bonfire_landing: 'bc_time_gate',
 };
 
-const RED_FOG_BOSS_IDS = new Set([
-  'ex_guardian_gate',
-  'un_vantom_gate',
-  'sc_automaton_gate',
-  'hg_insatiable_gate',
-  'bc_time_gate',
-  'gl_doormaker_gate',
-  'gl_corrupt_heart',
-]);
-
 interface RegionBounds {
   areaIndex: number;
   biomeId: string;
@@ -416,12 +406,7 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
       visited: isStart,
       discovered: isStart,
       lit: isStart ? true : spec.type === 'bonfire' ? false : undefined,
-      fogColor:
-        spec.type === 'boss'
-          ? RED_FOG_BOSS_IDS.has(spec.id)
-            ? 'red'
-            : 'white'
-          : undefined,
+      fogColor: spec.type === 'boss' ? 'white' : undefined,
       secret: spec.secret,
       lockedByBossId: spec.lockedByBossId ?? AREA_GATE_LOCKS[spec.id],
       unlocksShortcut: spec.unlocksShortcut,

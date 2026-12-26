@@ -1434,5 +1434,11 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r3.combat!.playerStatuses.focus_orb).toBeGreaterThanOrEqual(1);
     expect(r3.combat!.playerStatuses.plated_armor).toBeGreaterThanOrEqual(4);
     expect(r3.combat!.enemies[0].statuses.bleed).toBeGreaterThanOrEqual(3);
+
+    // 4. Save/load defense-in-depth: a held post-combat screen recovers cleanly to 'reward' / 'death'
+    r3.combat!.result = 'victory';
+    const heldSave = serializeSave({ ...r3, screen: 'combat' });
+    const loaded = deserializeSave(heldSave);
+    expect(loaded?.screen).toBe('reward');
   });
 });

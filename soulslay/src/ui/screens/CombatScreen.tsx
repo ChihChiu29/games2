@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { resolveCard } from '../../engine/cards';
 import {
@@ -97,6 +97,25 @@ export function CombatScreen({
   const lastTurnRef = useRef<number>(0);
   const enemyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressNextClickRef = useRef<boolean>(false);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current.clear();
+    };
+  }, []);
 
   // Turn start banner + card rustle cue
   useEffect(() => {
@@ -265,7 +284,7 @@ export function CombatScreen({
     if (latestHeroHit !== null) {
       const hitId = latestHeroHit;
       setHeroHitKey(hitId);
-      setTimeout(() => {
+      scheduleTimer(() => {
         setHeroHitKey((cur) => (cur === hitId ? null : cur));
       }, 360);
     }
@@ -273,7 +292,7 @@ export function CombatScreen({
     if (created.length > 0) {
       setFloatingVfx((prev) => [...prev.slice(-10), ...created]);
       const ids = new Set(created.map((c) => c.id));
-      setTimeout(() => {
+      scheduleTimer(() => {
         setFloatingVfx((prev) => prev.filter((item) => !ids.has(item.id)));
       }, 1100);
     }
@@ -284,7 +303,7 @@ export function CombatScreen({
         for (const id of shaken) next[id] = true;
         return next;
       });
-      setTimeout(() => {
+      scheduleTimer(() => {
         setHitTargets((prev) => {
           const next = { ...prev };
           for (const id of shaken) delete next[id];
@@ -299,7 +318,7 @@ export function CombatScreen({
         for (const l of lunges) next[l.id] = l.dir;
         return next;
       });
-      setTimeout(() => {
+      scheduleTimer(() => {
         setLungeTargets((prev) => {
           const next = { ...prev };
           for (const l of lunges) delete next[l.id];
@@ -314,7 +333,7 @@ export function CombatScreen({
         for (const s of shields) next[s.id] = { mode: s.mode, key: s.key };
         return next;
       });
-      setTimeout(() => {
+      scheduleTimer(() => {
         setShieldTargets((prev) => {
           const next = { ...prev };
           for (const s of shields) {
@@ -331,7 +350,7 @@ export function CombatScreen({
         for (const s of slashes) next[s.id] = { style: s.style, key: s.key };
         return next;
       });
-      setTimeout(() => {
+      scheduleTimer(() => {
         setSlashTargets((prev) => {
           const next = { ...prev };
           for (const s of slashes) {
@@ -348,7 +367,7 @@ export function CombatScreen({
         for (const f of flashes) next[f.id] = f.cls;
         return next;
       });
-      setTimeout(() => {
+      scheduleTimer(() => {
         setStatusFlash((prev) => {
           const next = { ...prev };
           for (const f of flashes) delete next[f.id];
@@ -356,7 +375,7 @@ export function CombatScreen({
         });
       }, 420);
     }
-  }, [combat?.vfxQueue, onRelicProc]);
+  }, [combat?.vfxQueue, onRelicProc, scheduleTimer]);
 
   // Global pointer move/up listeners while dragging a card
   useEffect(() => {
@@ -401,7 +420,7 @@ export function CombatScreen({
 
       if (moved) {
         suppressNextClickRef.current = true;
-        setTimeout(() => {
+        scheduleTimer(() => {
           suppressNextClickRef.current = false;
         }, 60);
 
@@ -430,7 +449,7 @@ export function CombatScreen({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [drag, combat, onPlayCard]);
+  }, [drag, combat, onPlayCard, scheduleTimer]);
 
   if (!combat) return null;
 
@@ -447,7 +466,7 @@ export function CombatScreen({
   const triggerEnergyShake = () => {
     setEnergyShake(true);
     playSfx('click');
-    setTimeout(() => setEnergyShake(false), 380);
+    scheduleTimer(() => setEnergyShake(false), 380);
   };
 
   const handleCardPointerDown = (

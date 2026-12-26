@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.10 (Task #11 Fix: Normalize Held Lethal-Combat Saves Against Softlock — OTA Only)
+- **Lethal-Hold Save Normalization (`App.tsx`, `game.ts`, `engine.test.ts`):** Normalized any held post-combat state (`screen === 'combat'` with `combat.result !== 'ongoing'`) to `'reward'` / `'death'` in both `persistRunNow` and `deserializeSave` so exiting or reloading during the 400ms dramatic lethal-hit pause can never softlock a save file.
+
+### Content v3.9.9 (Task #11: Safe Async `onEndTurn` Live-Ref Steps & Full Timer Cleanup — OTA Only)
+- **Async Combat Turn Safety (`App.tsx`):** Replaced stale closed-over `gameState` steps in `onEndTurn`, `onPlayCard`, and `onResolveChoice` with `latestGameStateRef` + `runLiveStep` so concurrent HUD toggles (`gameMode`, toasts) are never overwritten; tracked all `setTimeout`s (`scheduleTimer` / `waitTracked`) and cleared them on unmount.
+- **VFX Timer Cleanup (`CombatScreen.tsx`):** Routed all 9 VFX, drag-click-suppress, and energy-shake `setTimeout`s through tracked `scheduleTimer` with unmount cleanup so zero timers fire after leaving combat.
+
 ### Content v3.9.8 (Task #10 Fix: Shared `openTreasureNode` for Cursed Key & Ember Prism Per-Level Block — OTA Only)
 - **Relic Fidelity Fixes (`game.ts`, `combat.ts`, `engine.test.ts`):** Extracted shared `openTreasureNode` helper so `cursed_key` triggers identically on both `interactWithNodeAction` and `moveToNode` (and never when unequipped); fixed `ember_prism` (`start_energy_and_block`) to compute `getRelicLevel(inst.copies) * 6` matching its `+6 Block per level` description across Lv.1–Lv.5.
 

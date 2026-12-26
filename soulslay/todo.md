@@ -22,13 +22,13 @@
 - [done@2026-12-26 06:21] **8. Fix Multi-Number Card Highlighting & Full Tag Hints (`CardView.tsx`)** — Color BOTH Damage and Block values accurately (context-aware around `damage`/`Block` instead of naive first-integer match), and show all active keywords (`INN`, `ETH`, `RET`, `EXH`) without dropping tags.
 - [done@2026-12-26 06:33] **9. Fix 3D Landmark / POI Overlap & Add Landmark Footprint Clearance (`LandmarkStructure3D.tsx`)** — Offset any 3D landmarks that collide with active Boss/Shop/Bonfire POIs (`s3d_ex_tower_sw`, `s3d_ex_tower_se`, `s3d_gl_cathedral`, `s3d_gl_landing`) so standees never clip inside props.
 - [done@2026-12-26 06:51] **10. Differentiate Duplicate Relics & Restore Boss Relic Drawbacks (`relics.ts`, `combat.ts`)** — Give `philosophers_stone` (+1 Enemy Strength) and `cursed_key` (Curse on Treasure chest) authentic StS drawbacks, fix `slavers_collar` to grant both Strength and Dexterity (or match description), and differentiate/dedupe overlapping relic pairs.
-- [ongoing] **11. Fix Async `onEndTurn` Stale Closure & Uncleaned `setTimeout`s (`App.tsx`, `CombatScreen.tsx`)** — Use functional state updates/refs in `onEndTurn` so concurrent state updates aren't overwritten, and track/clear all timers on unmount.
+- [done@2026-12-26 07:04] **11. Fix Async `onEndTurn` Stale Closure & Uncleaned `setTimeout`s (`App.tsx`, `CombatScreen.tsx`)** — Use functional state updates/refs in `onEndTurn` so concurrent state updates aren't overwritten, and track/clear all timers on unmount.
 
 ---
 
 ## S2 — Polish, UX, Audio & Code Hygiene
 
-- [not started] **12. Add Combat Keyboard Shortcuts & Clean Remaining Hardcoded Emojis (`CombatScreen.tsx`)** — Add `1–9` card play/select, `E`/`Space` End Turn, `Escape` cancel/close modal; replace remaining floating VFX emojis (`☠`, `🛡`, `♥`, `✨`) with crisp SVG icons.
+- [ongoing] **12. Add Combat Keyboard Shortcuts & Clean Remaining Hardcoded Emojis (`CombatScreen.tsx`)** — Add `1–9` card play/select, `E`/`Space` End Turn, `Escape` cancel/close modal; replace remaining floating VFX emojis (`☠`, `🛡`, `♥`, `✨`) with crisp SVG icons.
 - [not started] **13. Persist Mute Setting & Enrich Web Audio SFX (`audio.ts`, `App.tsx`)** — Persist `muted` in `localStorage` and add distinct SFX for Orb channel/evoke, Stance switch, Doom execution, Relic proc, and Bonfire ambience.
 - [not started] **14. Prune Dead CSS, Deduplicate `styles.css` & Sync `ART_AUDIT.md`** — Remove unused legacy CSS classes (`.bonfire-stage-panel`, `.inspect-card`, `.bonfire-drawer`), consolidate duplicate selectors, and regenerate `ART_AUDIT.md` accurately so it reflects 56/56 unique enemies and bespoke Defend art.
 - [not started] **15. Code-Split Vite Bundle (`App.tsx` / `vite.config.ts`)** — Split heavy screens/data chunks so Vite builds cleanly under the 500 KB chunk threshold.

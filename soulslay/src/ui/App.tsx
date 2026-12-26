@@ -58,8 +58,6 @@ interface SoulslayOtaPluginInterface {
 }
 const SoulslayOta = registerPlugin<SoulslayOtaPluginInterface>('SoulslayOta');
 
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 function loadSavedRun(): GameState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -88,11 +86,58 @@ export function App() {
   latestGameStateRef.current = gameState;
   const lastSavedMilestoneRef = useRef<string>('');
   const saveTimerRef = useRef<number | null>(null);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number): number => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+
+  const waitTracked = useCallback(
+    (ms: number) =>
+      new Promise<void>((resolve) => {
+        scheduleTimer(resolve, ms);
+      }),
+    [scheduleTimer],
+  );
+
+  // Clean up all pending UI/turn timers on unmount
+  useEffect(() => {
+    return () => {
+      enemyTurnTokenRef.current += 1;
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current.clear();
+    };
+  }, []);
+
+  const runLiveStep = useCallback((fn: (live: GameState) => GameState): GameState | null => {
+    const live = latestGameStateRef.current;
+    if (!live) return null;
+    const next = fn(live);
+    latestGameStateRef.current = next;
+    setGameState(next);
+    return next;
+  }, []);
 
   const persistRunNow = useCallback((stateToSave: GameState | null) => {
     if (!stateToSave) return;
     try {
-      localStorage.setItem(SAVE_KEY, serializeSave(stateToSave));
+      const normalized =
+        stateToSave.screen === 'combat' &&
+        stateToSave.combat &&
+        stateToSave.combat.result !== 'ongoing'
+          ? {
+              ...stateToSave,
+              screen: (stateToSave.combat.result === 'victory' ? 'reward' : 'death') as GameState['screen'],
+            }
+          : stateToSave;
+      localStorage.setItem(SAVE_KEY, serializeSave(normalized));
       setHasSave(true);
     } catch {
       // Ignore storage quota errors
@@ -124,12 +169,15 @@ export function App() {
     );
   }, []);
 
-  const handleRelicProc = useCallback((relicId: string) => {
-    setProcRelicId(relicId);
-    setTimeout(() => {
-      setProcRelicId((cur) => (cur === relicId ? null : cur));
-    }, 520);
-  }, []);
+  const handleRelicProc = useCallback(
+    (relicId: string) => {
+      setProcRelicId(relicId);
+      scheduleTimer(() => {
+        setProcRelicId((cur) => (cur === relicId ? null : cur));
+      }, 520);
+    },
+    [scheduleTimer],
+  );
 
   const handleApplyOta = useCallback(async () => {
     try {
@@ -328,56 +376,76 @@ export function App() {
                 onOpenPile={(title, cards) => setPileView({ title, cards })}
                 onResolveChoice={(selectedUids) => {
                   if (enemyTurnBusy) return;
+                  const live = latestGameStateRef.current;
+                  if (!live) return;
                   playSfx('card');
-                  const next = resolveCombatChoiceAction(gameState, selectedUids, CONTENT_REGISTRY);
+                  const next = resolveCombatChoiceAction(live, selectedUids, CONTENT_REGISTRY);
                   if (next.screen === 'reward' || next.screen === 'death') {
                     const finalScreen = next.screen;
                     const token = ++enemyTurnTokenRef.current;
                     setEnemyTurnBusy(true);
-                    setGameState({ ...next, screen: 'combat' });
+                    const combatHold = { ...next, screen: 'combat' as const };
+                    latestGameStateRef.current = combatHold;
+                    setGameState(combatHold);
                     playSfx(finalScreen === 'reward' ? 'victory' : 'death');
-                    setTimeout(() => {
+                    scheduleTimer(() => {
                       if (enemyTurnTokenRef.current !== token) return;
-                      setGameState(next);
+                      setGameState((prev) => (prev ? { ...next, gameMode: prev.gameMode } : next));
                       setEnemyTurnBusy(false);
                     }, Math.round(400 * (fastMode ? 0.5 : 1)));
                   } else {
+                    latestGameStateRef.current = next;
                     setGameState(next);
                   }
                 }}
                 onPlayCard={(uid, targetId) => {
                   if (enemyTurnBusy) return;
-                  const card = gameState.combat?.hand.find((c) => c.uid === uid);
+                  const live = latestGameStateRef.current;
+                  if (!live) return;
+                  const card = live.combat?.hand.find((c) => c.uid === uid);
                   const def = card ? CONTENT_REGISTRY.cards[card.defId] : undefined;
                   playSfx(def?.type === 'attack' ? 'slash' : def?.type === 'skill' ? 'block' : 'card');
-                  const next = playCardAction(gameState, uid, targetId, CONTENT_REGISTRY);
+                  const next = playCardAction(live, uid, targetId, CONTENT_REGISTRY);
                   // Dramatic 400ms pause on lethal player hit / victory / death so final slash & numbers land!
                   if (next.screen === 'reward' || next.screen === 'death') {
                     const finalScreen = next.screen;
                     const token = ++enemyTurnTokenRef.current;
                     setEnemyTurnBusy(true);
-                    setGameState({ ...next, screen: 'combat' });
+                    const combatHold = { ...next, screen: 'combat' as const };
+                    latestGameStateRef.current = combatHold;
+                    setGameState(combatHold);
                     playSfx(finalScreen === 'reward' ? 'victory' : 'death');
-                    setTimeout(() => {
+                    scheduleTimer(() => {
                       if (enemyTurnTokenRef.current !== token) return;
-                      setGameState(next);
+                      setGameState((prev) => (prev ? { ...next, gameMode: prev.gameMode } : next));
                       setEnemyTurnBusy(false);
                     }, Math.round(400 * (fastMode ? 0.5 : 1)));
                   } else {
+                    latestGameStateRef.current = next;
                     setGameState(next);
                   }
                 }}
                 onEndTurn={async () => {
-                  if (enemyTurnBusy || !gameState || !gameState.combat || gameState.combat.pendingChoice) return;
+                  const initial = latestGameStateRef.current;
+                  if (enemyTurnBusy || !initial || !initial.combat || initial.combat.pendingChoice) return;
                   const token = ++enemyTurnTokenRef.current;
                   const pace = fastMode ? 0.5 : 1.0;
                   setEnemyTurnBusy(true);
                   playSfx('click');
 
-                  // Phase D: End player turn (discard hand, Metallicize)
-                  let cur = beginEnemyTurnAction(gameState, CONTENT_REGISTRY);
-                  setGameState(cur);
-                  await delay(Math.round(240 * pace));
+                  // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs)
+                  let cur = runLiveStep((live) => beginEnemyTurnAction(live, CONTENT_REGISTRY));
+                  if (!cur) {
+                    setEnemyTurnBusy(false);
+                    return;
+                  }
+                  if (cur.screen === 'reward' || cur.screen === 'death') {
+                    playSfx(cur.screen === 'reward' ? 'victory' : 'death');
+                    await waitTracked(Math.round(400 * pace));
+                    if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
+                    return;
+                  }
+                  await waitTracked(Math.round(240 * pace));
                   if (enemyTurnTokenRef.current !== token) return;
 
                   // Phase E: Chained sequential enemy presentation (Telegraph -> Action -> Settle)
@@ -390,26 +458,26 @@ export function App() {
                     // Beat 1: Telegraph spotlight (player sees WHO is about to act)
                     setActingEnemyUid(eid);
                     setTelegraphEnemyUid(eid);
-                    await delay(Math.round(180 * pace));
+                    await waitTracked(Math.round(180 * pace));
                     if (enemyTurnTokenRef.current !== token) return;
 
                     // Beat 2: Resolve enemy DoTs + intent (lunge, shield dome / hit crumple)
                     setTelegraphEnemyUid(null);
-                    cur = resolveEnemyStepAction(cur, eid, CONTENT_REGISTRY);
-                    setGameState(cur);
+                    cur = runLiveStep((live) => resolveEnemyStepAction(live, eid, CONTENT_REGISTRY));
+                    if (!cur) break;
 
                     if (cur.screen === 'reward') {
                       playSfx('victory');
-                      await delay(Math.round(400 * pace));
+                      await waitTracked(Math.round(400 * pace));
                       break;
                     }
                     if (cur.screen === 'death') {
                       playSfx('death');
-                      await delay(Math.round(400 * pace));
+                      await waitTracked(Math.round(400 * pace));
                       break;
                     }
                     // Beat 3: Readable settle beat before next enemy acts
-                    await delay(Math.round(460 * pace));
+                    await waitTracked(Math.round(460 * pace));
                   }
 
                   if (enemyTurnTokenRef.current !== token) return;
@@ -417,9 +485,8 @@ export function App() {
                   setTelegraphEnemyUid(null);
 
                   // Phase F: End of round & start next player turn
-                  if (cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
-                    cur = finishEnemyTurnAction(cur, CONTENT_REGISTRY);
-                    setGameState(cur);
+                  if (cur && cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
+                    runLiveStep((live) => finishEnemyTurnAction(live, CONTENT_REGISTRY));
                   }
                   setEnemyTurnBusy(false);
                 }}

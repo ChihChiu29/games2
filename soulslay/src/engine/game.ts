@@ -1129,6 +1129,10 @@ export function deserializeSave(raw: string): GameState | null {
     if (!Array.isArray(parsed.exploredFog) || parsed.exploredFog.length === 0) {
       parsed.exploredFog = [{ x: parsed.playerX, y: parsed.playerY, r: FOG_LANTERN_RADIUS }];
     }
+    // Never reload into a finished combat screen (e.g., if closed during 400ms lethal-hit hold)
+    if (parsed.screen === 'combat' && parsed.combat && parsed.combat.result !== 'ongoing') {
+      parsed.screen = parsed.combat.result === 'victory' ? 'reward' : 'death';
+    }
     return parsed;
   } catch {
     return null;

@@ -35,6 +35,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.7.0 (Y-Sorted 2.5D Occlusion, 1.0× Default Zoom, Art Audit & Image Recycling Repo — OTA Only)
+- **True Y-Sorted 2.5D Depth Occlusion (`WorldMapScreen.tsx`):** Merged all cardboard architectural structures, POIs, enemies/bosses, and the Hero into a single Y-sorted depth pass so walking north/behind any structure naturally occludes the hero behind it.
+- **`1.0×` Default Gaming Zoom (`WorldMapScreen.tsx`):** Set `GAMING_ZOOM = 1.0` (with 2.5D tilt active at `>= 0.82×`) as the default camera zoom.
+- **Art Audit & Image Recycling Repo (`ART_AUDIT.md`, `img_repo/INDEX.md`):** Cataloged all 48 enemies (23 sharing fallbacks) and 357 cards (319 sharing pooled art) and established `soulslay/img_repo/` for archiving and recycling replaced artwork.
+
 ### Content v2.6.0 (Pure-Terrain 5K Base Map + Paper Cardboard Pieces & Bonfire Glow Fix — OTA Only)
 - **Pure-Terrain 5K Tiled World Map (`atlas_tile_0_0.webp`..`atlas_tile_1_3.webp`, `worldCollisionData.ts`):** Redrew the entire 6-region continent as **100% pure natural terrain** (zero baked-in buildings, towers, castles, cathedrals, ruins, or aqueducts), super-resolved across 8 seamless `1280×1440` tiles (`5120×2880` 5K UHD), and re-carved the exact pixel-accurate coastline collision mask so every architectural landmark and POI is represented solely by unified high-res Paper Mario cardboard standee pieces.
 - **Fixed Sliding Red Bonfire Glow Bug (`styles.css`):** Added `transform-box: fill-box;` to `.map-bonfire-flicker` so the ember aura pulses cleanly centered on the bonfire instead of scaling around SVG `(0, 0)`.

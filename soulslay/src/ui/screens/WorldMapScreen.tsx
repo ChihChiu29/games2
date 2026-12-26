@@ -41,7 +41,7 @@ interface WorldMapScreenProps {
   onInteractNode: (nodeId: string) => void;
 }
 
-const GAMING_ZOOM = 2.05;
+const GAMING_ZOOM = 1.0;
 const OVERVIEW_ZOOM = 0.255;
 const HERO_SPEED = 275; // world units per second
 
@@ -429,7 +429,7 @@ export function WorldMapScreen({
       ? OVERVIEW_ZOOM
       : GAMING_ZOOM;
   const isOverview = effectiveZoom <= 0.48;
-  const is25D = effectiveZoom >= 1.15;
+  const is25D = effectiveZoom >= 0.82;
 
   const camCx = isOverview
     ? WORLD_WIDTH / 2
@@ -622,12 +622,6 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Apple-Maps-Style 2.5D Isometric 3D Architectural Structures (Watchtowers, Cathedrals, Citadels, Aqueducts) */}
-          {!isOverview &&
-            CONTINENT_3D_STRUCTURES.map((prop) => (
-              <ArchitecturalStructure3D key={prop.id} prop={prop} />
-            ))}
-
           {/* Hand-Painted Billowing Dark Souls Spectral Boss Fog (Dual counter-rotating mist curtains — ZERO dashed circles!) */}
           {visibleNodes
             .filter((n) => n.type === 'boss' && n.active)
@@ -663,169 +657,199 @@ export function WorldMapScreen({
               );
             })}
 
-          {/* Discovered POIs & 2.5D Tabletop Standees */}
-          {visibleNodes.map((node) => {
-            const isDefeatedMinion = node.type === 'minion' && !node.active;
-            const isClearedFriendly =
-              (node.type === 'event' || node.type === 'treasure') && !node.active;
-            const isLocked = Boolean(
-              node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
-            );
-            const hasBloodstain = state.bloodstain?.nodeId === node.id;
-            const distToHero = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
-            const isNearbyFriendly =
-              nearbyInteractable?.id === node.id;
+          {/* Unified Y-Sorted 2.5D Depth Layer: Structures + POIs + Hero (walking behind any cardboard object naturally occludes the Hero!) */}
+          {[
+            ...(!isOverview
+              ? CONTINENT_3D_STRUCTURES.map((prop) => ({
+                  kind: 'structure' as const,
+                  y: prop.y,
+                  key: prop.id,
+                  prop,
+                }))
+              : []),
+            ...visibleNodes.map((node) => ({
+              kind: 'node' as const,
+              y: node.y,
+              key: node.id,
+              node,
+            })),
+            {
+              kind: 'hero' as const,
+              y: heroPos.y,
+              key: '__hero__',
+            },
+          ]
+            .sort((a, b) => a.y - b.y)
+            .map((item) => {
+              if (item.kind === 'structure') {
+                return <ArchitecturalStructure3D key={item.key} prop={item.prop} />;
+              }
 
-            const iconScale = isOverview ? 2.15 : 1.0;
-            const radius =
-              (node.type === 'boss' ? 24 : node.type === 'bonfire' ? 20 : node.type === 'elite' ? 19 : 14) *
-              iconScale;
-            const iconSize =
-              (node.type === 'boss' ? 26 : node.type === 'bonfire' ? 22 : node.type === 'elite' ? 20 : 16) *
-              iconScale;
-
-            const leadEnemyId = node.enemyIds?.[0];
-            const showStandee =
-              !isOverview &&
-              node.active &&
-              (node.type === 'boss' || node.type === 'elite' || (node.type === 'minion' && distToHero < 520));
-
-            return (
-              <g
-                key={node.id}
-                transform={`translate(${node.x}, ${node.y})`}
-                style={{ cursor: 'pointer' }}
-                opacity={isDefeatedMinion ? 0.42 : isClearedFriendly ? 0.35 : isLocked ? 0.55 : 1}
-                filter={isDefeatedMinion ? 'grayscale(1)' : undefined}
-                onMouseEnter={() => setHoveredId(node.id)}
-                onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleNodeClick(node);
-                }}
-                data-testid={`map-node-${node.id}`}
-              >
-                <circle r={radius + 10} fill="transparent" />
-
-                {/* Bonfire Warm Ember Aura */}
-                {node.type === 'bonfire' && node.lit && (
-                  <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
-                )}
-
-                {/* Ground Shadow Pedestal in 2.5D Gaming Mode (NO office circles!) */}
-                {!isOverview && (
-                  <ellipse
-                    cx="0"
-                    cy="5"
-                    rx={node.type === 'boss' ? 28 : node.type === 'elite' ? 20 : 14}
-                    ry={node.type === 'boss' ? 10 : 6}
-                    fill="rgba(24, 14, 8, 0.42)"
-                  />
-                )}
-
-                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
-                {showStandee && leadEnemyId ? (
-                  <g className="map-standee-25d">
-                    <image
-                      href={getEnemyArt(leadEnemyId)}
-                      x={node.type === 'boss' ? -36 : node.type === 'elite' ? -24 : -19}
-                      y={node.type === 'boss' ? -72 : node.type === 'elite' ? -48 : -38}
-                      width={node.type === 'boss' ? 72 : node.type === 'elite' ? 48 : 38}
-                      height={node.type === 'boss' ? 78 : node.type === 'elite' ? 54 : 42}
-                      preserveAspectRatio="xMidYMax meet"
-                    />
-                  </g>
-                ) : !isOverview &&
-                  (node.type === 'bonfire' ||
-                    node.type === 'shop' ||
-                    node.type === 'event' ||
-                    node.type === 'treasure') ? (
-                  <g className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}>
-                    <PoiStructure3D node={node} />
-                  </g>
-                ) : (
-                  /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode or Greyed-out Defeated Minions — NO office circles!) */
+              if (item.kind === 'hero') {
+                return (
                   <g
-                    transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
-                    style={{ filter: 'drop-shadow(0 1px 2px rgba(244, 232, 208, 0.85))' }}
+                    key="__hero__"
+                    transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
+                    pointerEvents="none"
+                    data-testid="map-hero-pawn"
                   >
-                    <MapNodeGlyph
-                      type={node.type}
-                      size={iconSize}
-                      color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
+                    <ellipse
+                      cx="0"
+                      cy="4"
+                      rx={isOverview ? 36 : 16}
+                      ry={isOverview ? 14 : 6}
+                      fill="rgba(20, 12, 6, 0.56)"
                     />
+                    <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
+                      <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
+                        <image
+                          href={getHeroArt(state.classId)}
+                          x={isOverview ? -44 : -22}
+                          y={isOverview ? -92 : -46}
+                          width={isOverview ? 88 : 44}
+                          height={isOverview ? 96 : 48}
+                          preserveAspectRatio="xMidYMax meet"
+                        />
+                      </g>
+                    </g>
                   </g>
-                )}
+                );
+              }
 
-                {/* Bloodstain Drop */}
-                {hasBloodstain && (
-                  <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
-                    <circle r={9 * iconScale} fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
-                    <path
-                      d="M0 -4 C2.5 -1 3.5 1 3.5 2.5 A3.5 3.5 0 0 1 -3.5 2.5 C-3.5 1 -2.5 -1 0 -4 Z"
-                      fill="#ffb8b8"
+              const node = item.node;
+              const isDefeatedMinion = node.type === 'minion' && !node.active;
+              const isClearedFriendly =
+                (node.type === 'event' || node.type === 'treasure') && !node.active;
+              const isLocked = Boolean(
+                node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
+              );
+              const hasBloodstain = state.bloodstain?.nodeId === node.id;
+              const distToHero = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
+              const isNearbyFriendly = nearbyInteractable?.id === node.id;
+
+              const iconScale = isOverview ? 2.15 : 1.0;
+              const radius =
+                (node.type === 'boss' ? 24 : node.type === 'bonfire' ? 20 : node.type === 'elite' ? 19 : 14) *
+                iconScale;
+              const iconSize =
+                (node.type === 'boss' ? 26 : node.type === 'bonfire' ? 22 : node.type === 'elite' ? 20 : 16) *
+                iconScale;
+
+              const leadEnemyId = node.enemyIds?.[0];
+              const showStandee =
+                !isOverview &&
+                node.active &&
+                (node.type === 'boss' || node.type === 'elite' || (node.type === 'minion' && distToHero < 520));
+
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  style={{ cursor: 'pointer' }}
+                  opacity={isDefeatedMinion ? 0.42 : isClearedFriendly ? 0.35 : isLocked ? 0.55 : 1}
+                  filter={isDefeatedMinion ? 'grayscale(1)' : undefined}
+                  onMouseEnter={() => setHoveredId(node.id)}
+                  onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleNodeClick(node);
+                  }}
+                  data-testid={`map-node-${node.id}`}
+                >
+                  <circle r={radius + 10} fill="transparent" />
+
+                  {/* Bonfire Warm Ember Aura */}
+                  {node.type === 'bonfire' && node.lit && (
+                    <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
+                  )}
+
+                  {/* Ground Shadow Pedestal in 2.5D Gaming Mode (NO office circles!) */}
+                  {!isOverview && (
+                    <ellipse
+                      cx="0"
+                      cy="5"
+                      rx={node.type === 'boss' ? 28 : node.type === 'elite' ? 20 : 14}
+                      ry={node.type === 'boss' ? 10 : 6}
+                      fill="rgba(24, 14, 8, 0.42)"
                     />
-                  </g>
-                )}
+                  )}
 
-                {/* Labels: show bosses/bonfires always, and nearby/hovered POIs in Gaming Mode */}
-                {(node.type === 'boss' ||
-                  node.type === 'bonfire' ||
-                  isNearbyFriendly ||
-                  hoveredId === node.id ||
-                  (!isOverview && distToHero < 260)) && (
-                  <text
-                    y={radius + (isOverview ? 26 : 16)}
-                    textAnchor="middle"
-                    fill={isDefeatedMinion ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
-                    fontSize={
-                      isOverview
-                        ? node.type === 'boss'
-                          ? '28'
-                          : '22'
-                        : node.type === 'boss'
-                          ? '13'
-                          : '10.5'
-                    }
-                    fontFamily="Georgia, serif"
-                    fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
-                    stroke="rgba(244, 232, 208, 0.85)"
-                    strokeWidth={isOverview ? '4' : '2.2'}
-                    paintOrder="stroke"
-                  >
-                    {node.name}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+                  {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
+                  {showStandee && leadEnemyId ? (
+                    <g className="map-standee-25d">
+                      <image
+                        href={getEnemyArt(leadEnemyId)}
+                        x={node.type === 'boss' ? -36 : node.type === 'elite' ? -24 : -19}
+                        y={node.type === 'boss' ? -72 : node.type === 'elite' ? -48 : -38}
+                        width={node.type === 'boss' ? 72 : node.type === 'elite' ? 48 : 38}
+                        height={node.type === 'boss' ? 78 : node.type === 'elite' ? 54 : 42}
+                        preserveAspectRatio="xMidYMax meet"
+                      />
+                    </g>
+                  ) : !isOverview &&
+                    (node.type === 'bonfire' ||
+                      node.type === 'shop' ||
+                      node.type === 'event' ||
+                      node.type === 'treasure') ? (
+                    <g className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}>
+                      <PoiStructure3D node={node} />
+                    </g>
+                  ) : (
+                    /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode or Greyed-out Defeated Minions — NO office circles!) */
+                    <g
+                      transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
+                      style={{ filter: 'drop-shadow(0 1px 2px rgba(244, 232, 208, 0.85))' }}
+                    >
+                      <MapNodeGlyph
+                        type={node.type}
+                        size={iconSize}
+                        color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
+                      />
+                    </g>
+                  )}
 
-          {/* 2.5D Upright Free-Roam Hero Standee (Planted on ground shadow — NO office circle!) */}
-          <g
-            transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
-            pointerEvents="none"
-            data-testid="map-hero-pawn"
-          >
-            <ellipse
-              cx="0"
-              cy="4"
-              rx={isOverview ? 36 : 16}
-              ry={isOverview ? 14 : 6}
-              fill="rgba(20, 12, 6, 0.56)"
-            />
-            <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
-              <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
-                <image
-                  href={getHeroArt(state.classId)}
-                  x={isOverview ? -44 : -22}
-                  y={isOverview ? -92 : -46}
-                  width={isOverview ? 88 : 44}
-                  height={isOverview ? 96 : 48}
-                  preserveAspectRatio="xMidYMax meet"
-                />
-              </g>
-            </g>
-          </g>
+                  {/* Bloodstain Drop */}
+                  {hasBloodstain && (
+                    <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
+                      <circle r={9 * iconScale} fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
+                      <path
+                        d="M0 -4 C2.5 -1 3.5 1 3.5 2.5 A3.5 3.5 0 0 1 -3.5 2.5 C-3.5 1 -2.5 -1 0 -4 Z"
+                        fill="#ffb8b8"
+                      />
+                    </g>
+                  )}
+
+                  {/* Labels: show bosses/bonfires always, and nearby/hovered POIs in Gaming Mode */}
+                  {(node.type === 'boss' ||
+                    node.type === 'bonfire' ||
+                    isNearbyFriendly ||
+                    hoveredId === node.id ||
+                    (!isOverview && distToHero < 260)) && (
+                    <text
+                      y={radius + (isOverview ? 26 : 16)}
+                      textAnchor="middle"
+                      fill={isDefeatedMinion ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
+                      fontSize={
+                        isOverview
+                          ? node.type === 'boss'
+                            ? '28'
+                            : '22'
+                          : node.type === 'boss'
+                            ? '13'
+                            : '10.5'
+                      }
+                      fontFamily="Georgia, serif"
+                      fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
+                      stroke="rgba(244, 232, 208, 0.85)"
+                      strokeWidth={isOverview ? '4' : '2.2'}
+                      paintOrder="stroke"
+                    >
+                      {node.name}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
           {/* Smooth Lantern Fog of War Overlay (Normal Mode ONLY) */}
           {!isDev && (

@@ -635,34 +635,12 @@ export function CombatScreen({
                     style={{ transform: `translateY(${arcLift}px)` }}
                     title={`${orb.type.toUpperCase()} Orb (${label})`}
                   >
-                    <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" className="orb-crystal-svg">
-                      {orb.type === 'lightning' && (
-                        <g>
-                          <circle cx="20" cy="20" r="15" fill="rgba(255, 206, 68, 0.25)" stroke="#f5c64e" strokeWidth="1.8" />
-                          <circle cx="20" cy="20" r="11" fill="#d98916" stroke="#fff0a6" strokeWidth="1.4" />
-                          <path d="M22 6 L14 20 L21 20 L17 34 L27 18 L20 18 Z" fill="#fff7cc" opacity="0.9" />
-                        </g>
-                      )}
-                      {orb.type === 'frost' && (
-                        <g>
-                          <polygon points="20,3 34,12 34,28 20,37 6,28 6,12" fill="rgba(116, 204, 255, 0.28)" stroke="#9be0ff" strokeWidth="1.8" />
-                          <polygon points="20,8 30,15 30,25 20,32 10,25 10,15" fill="#2c7cb8" stroke="#d8f4ff" strokeWidth="1.3" />
-                        </g>
-                      )}
-                      {orb.type === 'dark' && (
-                        <g>
-                          <circle cx="20" cy="20" r="15" fill="rgba(118, 44, 186, 0.32)" stroke="#c084fc" strokeWidth="1.8" />
-                          <circle cx="20" cy="20" r="10" fill="#1e0d2e" stroke="#a855f7" strokeWidth="1.6" />
-                          <path d="M9 17 Q20 8 31 17 Q20 26 9 17" fill="none" stroke="#e9d5ff" strokeWidth="1.3" opacity="0.8" />
-                        </g>
-                      )}
-                      {orb.type === 'plasma' && (
-                        <g>
-                          <circle cx="20" cy="20" r="15" fill="rgba(255, 138, 60, 0.3)" stroke="#ffb86c" strokeWidth="1.8" />
-                          <circle cx="20" cy="20" r="10" fill="#ea580c" stroke="#fef08a" strokeWidth="1.5" />
-                        </g>
-                      )}
-                    </svg>
+                    <img
+                      src={`./art/orb_${orb.type}.webp`}
+                      alt={`${orb.type} orb`}
+                      className="orb-sprite-img"
+                      draggable={false}
+                    />
                     <span className="orb-crystal-val">{label}</span>
                   </span>
                 );

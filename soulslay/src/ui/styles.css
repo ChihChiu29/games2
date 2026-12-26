@@ -828,7 +828,8 @@ body,
 
 .sprite-stage-wrap {
   position: relative;
-  height: 132px;
+  height: auto;
+  min-height: 132px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1130,6 +1131,9 @@ body,
 
 /* Bold Borderless Floating StS Enemy Intent */
 .intent-badge {
+  position: relative;
+  z-index: 8;
+  margin-bottom: 4px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2731,7 +2735,8 @@ body,
     grid-template-columns: 185px 1fr;
   }
   .sprite-stage-wrap {
-    height: 92px;
+    height: auto;
+    min-height: 92px;
   }
   .combat-sprite {
     max-height: 88px;
@@ -3420,7 +3425,7 @@ body,
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
-  border-bottom: 2px solid rgba(196, 162, 112, 0.34);
+  border-bottom: none;
 }
 
 .combat-arena .hero-stage {
@@ -4588,5 +4593,303 @@ body,
   .hand-row .game-card:not(.dragging):hover {
     transform: translateY(-28px) scale(1.24) !important;
     z-index: 45 !important;
+  }
+}
+
+/* Foreground-opaque disabled state for out-of-energy / unplayable illustrated cards (StS style!) */
+.game-card.illustrated-card.unplayable:not(.selected) {
+  opacity: 1;
+  filter: brightness(0.58) saturate(0.45) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.82));
+  cursor: not-allowed;
+}
+
+.game-card.illustrated-card.unplayable:not(.selected) .illus-cost-num {
+  color: #ff6b6b;
+  text-shadow: 0 1px 3px #000, 0 0 8px rgba(180, 20, 20, 0.95);
+}
+
+/* Preserve faded sold-card look in Shop above illustrated unplayable specificity */
+.shop-item-slot.is-sold .game-card.illustrated-card {
+  opacity: 0.32;
+  filter: grayscale(0.85);
+}
+
+/* v3.5.3: Ensure transparent hand-tray padding NEVER blocks clicks on Player/Enemy status bars! */
+.combat-bottom,
+.hand-row {
+  pointer-events: none;
+}
+
+.combat-bottom .corner-stack,
+.hand-row .game-card {
+  pointer-events: auto;
+}
+
+.status-row {
+  position: relative;
+  z-index: 6;
+}
+
+.status-btn {
+  padding: 2px 5px;
+  border-radius: 4px;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.status-btn:hover {
+  background: rgba(242, 193, 78, 0.24);
+  transform: translateY(-1px);
+}
+
+/* v3.6.0: Hand-painted Orb Sprites (Lightning, Frost, Dark, Plasma) */
+.orb-sprite-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+  pointer-events: none;
+}
+
+/* === v3.6.1 ALTAR OF EMBERS LEVEL UP SCREEN (ZERO OFFICEWARE TABLES!) === */
+.ember-altar-stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 6px 22px 16px;
+}
+
+.ember-altar-vessel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ember-altar-standee-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 190px;
+  height: 210px;
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.ember-altar-standee-wrap.vessel-ascend {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 24px rgba(78, 205, 196, 0.92)) drop-shadow(0 0 14px rgba(242, 193, 78, 0.85));
+}
+
+.ember-altar-rune-circle {
+  position: absolute;
+  bottom: 4px;
+  width: 164px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(78, 205, 196, 0.42) 0%, rgba(232, 135, 44, 0.22) 55%, transparent 78%);
+  border: 1.5px solid rgba(242, 193, 78, 0.45);
+  box-shadow: 0 0 22px rgba(78, 205, 196, 0.32);
+  pointer-events: none;
+}
+
+.ember-altar-standee {
+  position: relative;
+  z-index: 2;
+  max-height: 198px;
+  max-width: 176px;
+  object-fit: contain;
+  transform-origin: bottom center;
+  animation: idle-breathe 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.85));
+}
+
+.ember-altar-crest {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 16px;
+  background: linear-gradient(180deg, rgba(44, 31, 20, 0.9) 0%, rgba(22, 15, 10, 0.94) 100%);
+  border: 1.5px solid rgba(212, 161, 69, 0.68);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.ember-altar-lvl {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #f4d68c;
+}
+
+.ember-altar-souls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: #7ef0e8;
+}
+
+.ember-altar-whispers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  font-size: 11px;
+  color: #cfc0a8;
+  text-shadow: 0 1px 3px #000;
+}
+
+.rune-plaque-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-content: center;
+}
+
+.rune-plaque-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 11px 10px;
+  text-align: left;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(232, 176, 86, 0.14) 0%, transparent 65%),
+    linear-gradient(175deg, rgba(44, 33, 25, 0.94) 0%, rgba(22, 16, 13, 0.96) 100%);
+  border: 1.5px solid rgba(168, 132, 82, 0.52);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 232, 184, 0.18);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.rune-plaque-card.can-channel:hover {
+  transform: translateY(-4px);
+  border-color: #f2c14e;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.78), 0 0 16px rgba(78, 205, 196, 0.34);
+}
+
+.rune-plaque-card.locked {
+  opacity: 0.66;
+  filter: saturate(0.65);
+  cursor: not-allowed;
+}
+
+.rune-plaque-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rune-plaque-socket {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2a211b 0%, #120d0a 80%);
+  border: 1.5px solid #c99a45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rune-plaque-rank-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rune-plaque-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rune-plaque-val {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fff6e2;
+  text-shadow: 0 2px 4px #000;
+}
+
+.rune-plaque-blessing {
+  font-size: 11px;
+  line-height: 1.28;
+  color: #dfd0b8;
+  min-height: 28px;
+}
+
+.rune-plaque-cost-seal {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 12, 10, 0.85);
+  border: 1px solid rgba(154, 134, 106, 0.4);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #9e9182;
+}
+
+.rune-plaque-cost-seal.ready {
+  background: linear-gradient(180deg, rgba(28, 72, 70, 0.92) 0%, rgba(14, 38, 40, 0.96) 100%);
+  border-color: #4ecdc4;
+  color: #e6fffc;
+  box-shadow: 0 0 10px rgba(78, 205, 196, 0.35);
+}
+
+@media (max-height: 500px) {
+  .ember-altar-stage {
+    grid-template-columns: 168px 1fr;
+    gap: 12px;
+    padding: 4px 14px 10px;
+  }
+  .ember-altar-standee-wrap {
+    width: 148px;
+    height: 150px;
+  }
+  .ember-altar-standee {
+    max-height: 142px;
+  }
+  .rune-plaque-grid {
+    gap: 8px;
+  }
+  .rune-plaque-card {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .rune-plaque-socket {
+    width: 30px;
+    height: 30px;
+  }
+  .rune-plaque-name {
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+  }
+  .rune-plaque-val {
+    font-size: 16px;
+  }
+  .rune-plaque-blessing {
+    font-size: 10px;
+    min-height: 22px;
   }
 }

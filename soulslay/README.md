@@ -35,6 +35,27 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.6.2 (Boss Intent Clearance, DEV-Only Map Hover Card & Altar of Embers Polish — OTA Only)
+- **Large Boss Intent Clearance (`styles.css`):** Switched `.sprite-stage-wrap` from fixed `height: 132px` to `height: auto; min-height: 132px;` and elevated `.intent-badge` (`z-index: 8`, `margin-bottom: 4px`) so large bosses like Slime Boss never overlap their intent icon/damage.
+- **DEV-Only Map Hover Popover (`WorldMapScreen.tsx`):** Gated `.map-node-popover` on `isDev` so enemy lineups & loot previews appear on mouse hover in DEV mode and stay hidden in NORMAL mode.
+- **Altar of Embers QA Fixes (`styles.css`):** Fixed breathing keyframe (`idle-breathe`), added `.ember-altar-standee-wrap.vessel-ascend` level-up glow transition, and added `overflow-y: auto` + compact plaque typography guards for short landscape viewports.
+
+### Content v3.6.1 (Altar of Embers Level Up Overhaul — OTA Only)
+- **Carved Stone Rune Plaques (`BonfireScreen.tsx`, `styles.css`):** Replaced the boxy 2-column Level Up form table and right-aligned `.btn-sm` buttons with an open full-stage **Altar of Embers** — the Hero Vessel stands on a glowing runic Soul Circle beside a 4×2 grid of clickable Carved Stone-and-Brass Attribute Rune Plaques with large glowing sigil sockets, carved rank numerals, next-rank blessing previews, and pulsing soul-cost seals.
+
+### Content v3.6.0 (Hand-Painted Arcane Orb Sprites: Lightning, Frost, Dark & Plasma — OTA Only)
+- **Painted Orb Sprites (`src/public/art/orb_*.webp`, `CombatScreen.tsx`, `styles.css`):** Replaced inline SVG circle orbs with 4 bespoke hand-painted dark-fantasy `128×128` transparent `.webp` sprites (`orb_lightning.webp`, `orb_frost.webp`, `orb_dark.webp`, `orb_plasma.webp`).
+
+### Content v3.5.3 (Clickable Status Bars, Seam Removal & CSS Specificity Fixes — OTA Only)
+- **Clickable Player & Enemy Status Bars (`styles.css`):** Set `pointer-events: none` on `.combat-bottom` / `.hand-row` (and `pointer-events: auto` on `.corner-stack` and `.game-card`) so transparent padding above the hand never blocks clicking Player or Enemy status icons; added crisp hover highlight on `.status-btn`.
+- **Removed Remaining Arena Seam & Cascade Polish (`styles.css`):** Removed `.combat-arena` `border-bottom` seam behind the hand, scoped `.game-card.illustrated-card.unplayable:not(.selected)` so selected Curses/Statuses keep their golden glow in Choice modals, and preserved `.shop-item-slot.is-sold` sold-card fade.
+
+### Content v3.5.2 (Foreground-Opaque Unplayable Card State — OTA Only)
+- **Illustrated Card Disabled State (`styles.css`):** Added `.game-card.illustrated-card.unplayable` (higher specificity than base `.illustrated-card` `filter`) keeping unplayable/out-of-energy cards 100% opaque in the foreground (`opacity: 1`, `drop-shadow` preserved) while clearly dimming them (`brightness(0.58) saturate(0.45)`) and tinting their energy cost numeral crimson `#ff6b6b`.
+
+### Content v3.5.1 (Dark Paper Mario Die-Cut Kraft-Cardboard Standee Unification — OTA Only)
+- **Cardboard Standee Art Unification (`src/public/art/enemy_*.webp`):** Re-processed all 29 new enemy standees with global magenta removal (eliminating all interior trapped pockets) and a smooth circular-Euclidean die-cut kraft-cardboard rim (`#e0ceb0` paper margin + `#8a7254` cut edge) matching the original hero and hollow-soldier tabletop standees.
+
 ### Content v3.5.0 (100% Bespoke Enemy Standee Art — All 48/48 Enemies Unique! — OTA Only)
 - **29 New Hand-Painted Enemy Standees (`src/public/art/enemy_*.webp`, `artMap.ts`):** Generated bespoke dark-fantasy Dark Paper Mario transparent `512×512` standee cutouts for every remaining StS 1+2 minion and elite (`Cultist`, `Jaw Worm`, `Red Louse`, `Acid Slime`, `Gremlin Nob`, `Lagavulin`, `Book of Stabbing`, `Giant Head`, `Byrd`, `Blue Slaver`, `Snecko`, `Snake Plant`, `Taskmaster`, `Nemesis`, `Orb Walker`, `Spire Shield & Spear`, `Ancient Sentry`, `Axebot`, `Spire Growth`, `Soul Nexus`, `Devoted Sculptor`, `Shrinker Beetle`, `Terror Eel`, `Living Fog`, `Phantasmal Gardener`, `Spiny Toad`, `Frog Knight`, `Skulking Colony`, `Decimillipede`).
 - **Automated Uniqueness Guard (`engine.test.ts`):** Added 20th Vitest test proving all 48+ enemies in `CONTENT_REGISTRY` map to 100% unique bespoke `.webp` standees with zero shared fallbacks.

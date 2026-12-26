@@ -222,6 +222,75 @@ export function BonfireScreen({
             )}
           </div>
         </div>
+      ) : mode === 'level' ? (
+        /* v3.6.1 ALTAR OF EMBERS: Open full-stage runic shrine with 8 clickable Carved Stone Rune Plaques (ZERO form tables!) */
+        <div className="ember-altar-stage">
+          <div className="ember-altar-vessel">
+            <div className={`ember-altar-standee-wrap ${levelFlash ? 'vessel-ascend' : ''}`}>
+              <div className="ember-altar-rune-circle" aria-hidden="true" />
+              <img
+                src={getHeroArt(state.classId)}
+                alt="Hero Vessel"
+                className="ember-altar-standee"
+                draggable={false}
+              />
+            </div>
+            <div className="ember-altar-crest">
+              <span className="ember-altar-lvl">LV. {state.level}</span>
+              <span className="ember-altar-souls">
+                <SoulFlameIcon size={14} style={{ color: '#4ecdc4' }} />
+                {state.souls}
+              </span>
+            </div>
+            <div className="ember-altar-whispers">
+              <span>{computeBaseEnergy(state.attributes)} Energy</span>
+              <span>+{computeInnateStrength(state.attributes)} Str</span>
+              <span>+{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
+              <span>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
+            </div>
+          </div>
+
+          <div className="rune-plaque-grid">
+            {ATTRIBUTE_ORDER.map((key) => {
+              const meta = ATTRIBUTE_META[key];
+              const val = state.attributes[key];
+              const cost = getAttributeLevelUpCost(state.level, key, val);
+              const canAfford = state.souls >= cost;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  className={`rune-plaque-card ${canAfford ? 'can-channel' : 'locked'}`}
+                  disabled={!canAfford}
+                  onClick={() => handleLevelClick(key)}
+                  data-testid={`levelup-${key}`}
+                >
+                  <div className="rune-plaque-top">
+                    <div
+                      className="rune-plaque-socket"
+                      style={{ borderColor: meta.color, boxShadow: `0 0 12px ${meta.color}44` }}
+                    >
+                      <AttrSigilIcon attr={key} size={26} style={{ color: meta.color }} />
+                    </div>
+                    <div className="rune-plaque-rank-wrap">
+                      <span className="rune-plaque-name" style={{ color: meta.color }}>
+                        {meta.name}
+                      </span>
+                      <span className="rune-plaque-val">{val}</span>
+                    </div>
+                  </div>
+                  <div className="rune-plaque-blessing">
+                    {getAttrDeltaPreview(state, registry, key)}
+                  </div>
+                  <div className={`rune-plaque-cost-seal ${canAfford ? 'ready' : ''}`}>
+                    <SoulFlameIcon size={12} style={{ color: canAfford ? '#7ef0e8' : '#8a7e72' }} />
+                    <span>{cost}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="bonfire-stage-panel">
           {mode === 'warp' && (
@@ -243,74 +312,6 @@ export function BonfireScreen({
                     {bf.name}
                   </button>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {mode === 'level' && (
-            <div className="soul-altar-layout">
-              {/* Left: Live Hero Vessel Standee pulsing with Soul Embers */}
-              <div className="soul-altar-vessel">
-                <div className={`soul-altar-standee-wrap ${levelFlash ? 'vessel-ascend' : ''}`}>
-                  <img
-                    src={getHeroArt(state.classId)}
-                    alt="Hero Vessel"
-                    className="soul-altar-standee"
-                    draggable={false}
-                  />
-                </div>
-                <div className="soul-altar-lvl">VESSEL LV.{state.level}</div>
-                <div className="soul-altar-summary">
-                  <span>{computeBaseEnergy(state.attributes)} Energy</span>
-                  <span>+{computeInnateStrength(state.attributes)} Innate Str</span>
-                  <span>+{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
-                  <span>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
-                </div>
-              </div>
-
-              {/* Right: Engraved Attribute Runes with Segmented Brass Pips */}
-              <div className="attr-grid">
-                {ATTRIBUTE_ORDER.map((key) => {
-                  const meta = ATTRIBUTE_META[key];
-                  const val = state.attributes[key];
-                  const cost = getAttributeLevelUpCost(state.level, key, val);
-                  const canAfford = state.souls >= cost;
-                  const pipCount = Math.min(10, Math.max(1, val));
-                  return (
-                    <div key={key} className="attr-row">
-                      <div className="attr-sigil-col">
-                        <AttrSigilIcon attr={key} size={20} style={{ color: meta.color, flexShrink: 0 }} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, color: meta.color, display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ fontFamily: 'var(--font-display)', fontSize: 13 }}>{meta.name}</span>
-                            <span style={{ color: '#fff4df', fontSize: 14 }}>{val}</span>
-                            <span className="attr-pip-strip" aria-hidden="true">
-                              {Array.from({ length: 10 }, (_, idx) => (
-                                <span
-                                  key={idx}
-                                  className={`attr-pip ${idx < pipCount ? 'filled' : ''}`}
-                                  style={idx < pipCount ? { background: meta.color } : undefined}
-                                />
-                              ))}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: 11.5, color: '#dfd1b8' }}>
-                            {getAttrDeltaPreview(state, registry, key)}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        className="btn btn-sm btn-primary"
-                        disabled={!canAfford}
-                        onClick={() => handleLevelClick(key)}
-                        data-testid={`levelup-${key}`}
-                      >
-                        <SoulFlameIcon size={11} style={{ color: '#9cf5ee', verticalAlign: '-1px', marginRight: 3 }} />
-                        {cost}
-                      </button>
-                    </div>
-                  );
-                })}
               </div>
             </div>
           )}

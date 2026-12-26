@@ -468,9 +468,11 @@ export function WorldMapScreen({
       .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
   }, [allNodes, isDev, state, heroPos.x, heroPos.y]);
 
-  const inspected = (inspectedId ?? hoveredId)
-    ? state.map.nodes[(inspectedId ?? hoveredId)!] ?? null
-    : null;
+  // Hover/click map info card is shown in DEV mode only (hidden in NORMAL Fog-of-War mode!)
+  const inspected =
+    isDev && (inspectedId ?? hoveredId)
+      ? state.map.nodes[(inspectedId ?? hoveredId)!] ?? null
+      : null;
   const inspectedEnemies = (inspected?.enemyIds ?? [])
     .map((id) => registry.enemies[id])
     .filter(Boolean);

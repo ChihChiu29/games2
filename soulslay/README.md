@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.2.1 (v3.2.0 Edge-Case Fixes — OTA Only)
+- **Independent QA Edge-Case Fixes (`combat.ts`, `glossary.ts`, `CombatScreen.tsx`):** Routed `lose_hp`, `Pain`, and `Regret` through `losePlayerHp` so `Buffer` prevents all HP-loss sources; triggered `Mental Fortress` when exiting Divinity at end of turn; added live Block preview for `Auto-Shields` (`block_if_no_block`); scaled `next_turn_block` (`Dodge and Roll`) with Dexterity/Endurance/Frail; recursed `getCardKeywords` into conditional `then`/`elseSteps`; resolved upgraded card target in lethal indicator.
+
+### Content v3.2.0 (StS 1+2 Delayed Next-Turn Hooks, Conditional Triggers & Class Powers — OTA Only)
+- **Delayed Next-Turn Effects (`types.ts`, `combat.ts`, `silent.ts`, `defect.ts`):** Added `nextTurnEnergy`, `nextTurnDraw`, and `nextTurnBlock` on `CombatState`, wiring authentic StS behavior for `Flying Knee`, `Outmaneuver`, `Predator`, `Dodge and Roll`, and `Charge Battery`.
+- **Conditional Triggers (`combat.ts`, `ironclad.ts`, `defect.ts`, `watcher.ts`, `colorless.ts`):** Added `if_target_status` (`Dropkick`), `if_enemy_attacking` (`Spot Weakness`, `Go for the Eyes`, `Fear No Evil`), `if_last_card_type` (`Follow-Up`, `Crush Joints`, `Sash Whip`, `Sanctity`), `if_stance` (`Inner Peace`, `Halt`), `if_cards_played_lt` (`FTL`), `block_if_no_block` (`Auto-Shields`), and `damage_on_kill` (`Feed`, `Sunder`, `Hand of Greed`).
+- **Class Powers & Polish (`combat.ts`, `cards.ts`, `glossary.ts`):** Implemented `Mental Fortress` (Block on Stance change), `Like Water` (Calm EOT Block), `Devotion` (+Mantra/turn), `Brilliance` (+damage = Mantra gained), `Self Repair` (heal on combat victory), `Buffer` (prevent next HP loss), `Anger+` upgraded copy, and `Blind+`/`Trip+` `all_enemies` target override.
+
 ### Content v3.1.1 (Opaque Unplayable Cards, Universal Cross-Class Orb Setup & Choice Guards — OTA Only)
 - **Unplayable Card Layering Fix (`styles.css`):** Replaced `.game-card.unplayable` `opacity: 0.48` with opaque dimmed `filter: brightness(0.62) saturate(0.58)` and softened `.combat-tray-backdrop` seam so unplayable/out-of-energy cards never look translucent behind horizontal tray lines.
 - **Universal Cross-Class Orb Setup (`combat.ts`):** Every character now starts combat with `1` Orb slot so cross-class Defect orb cards always work; Defect starts with `3` Orb slots and auto-channels 1 Lightning orb at the start of each turn.

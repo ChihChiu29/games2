@@ -37,6 +37,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
 
   let cost = def.cost;
   let starCost = def.starCost ?? 0;
+  let target = def.target;
   let description = def.description;
   let effects: EffectStep[] = def.effects.map((e) => ({ ...e }));
   let exhaust = Boolean(def.exhaust);
@@ -47,6 +48,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
   if (upg > 0 && def.upgraded) {
     if (def.upgraded.cost !== undefined) cost = def.upgraded.cost;
     if (def.upgraded.starCost !== undefined) starCost = def.upgraded.starCost;
+    if (def.upgraded.target !== undefined) target = def.upgraded.target;
     if (def.upgraded.description !== undefined) description = def.upgraded.description;
     if (def.upgraded.effects !== undefined) {
       effects = def.upgraded.effects.map((e) => ({ ...e }));
@@ -108,7 +110,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     archetype: def.archetype,
     cost,
     starCost,
-    target: def.target,
+    target,
     description,
     effects,
     exhaust,

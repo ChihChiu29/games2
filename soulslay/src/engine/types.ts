@@ -60,7 +60,12 @@ export type StatusId =
   | 'fasting'
   | 'no_draw'
   | 'electro'
-  | 'retain_hand';
+  | 'retain_hand'
+  | 'mental_fortress'
+  | 'like_water'
+  | 'devotion'
+  | 'self_repair'
+  | 'buffer';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
@@ -117,7 +122,7 @@ export type EffectStep =
   | { kind: 'lose_hp'; amount: number }
   | { kind: 'set_stance'; stance: StanceId }
   | { kind: 'add_card_to_hand'; cardId: string; upgraded?: number; count?: number }
-  | { kind: 'add_card_to_discard'; cardId: string; count?: number }
+  | { kind: 'add_card_to_discard'; cardId: string; upgraded?: number; count?: number }
   | { kind: 'add_card_to_draw'; cardId: string; count?: number }
   | { kind: 'exhaust_random'; count: number }
   | { kind: 'double_status'; status: StatusId; target: 'self' | 'target' | 'all_enemies' }
@@ -156,7 +161,18 @@ export type EffectStep =
   | { kind: 'scry'; count: number }
   | { kind: 'fetch_card'; from: 'draw' | 'discard'; count: number }
   | { kind: 'fetch_zero_cost_discard' }
-  | { kind: 'storm_of_steel'; upgraded?: number };
+  | { kind: 'storm_of_steel'; upgraded?: number }
+  | { kind: 'next_turn_energy'; amount: number }
+  | { kind: 'next_turn_draw'; amount: number }
+  | { kind: 'next_turn_block'; amount: number }
+  | { kind: 'if_target_status'; status: StatusId; then: EffectStep[] }
+  | { kind: 'if_enemy_attacking'; then: EffectStep[] }
+  | { kind: 'if_last_card_type'; cardType: CardType; then: EffectStep[] }
+  | { kind: 'if_stance'; stance: StanceId; then: EffectStep[]; elseSteps?: EffectStep[] }
+  | { kind: 'if_cards_played_lt'; maxCount: number; then: EffectStep[] }
+  | { kind: 'block_if_no_block'; amount: number }
+  | { kind: 'damage_on_kill'; amount: number; onKill: EffectStep[]; scaleArcana?: boolean }
+  | { kind: 'damage_brilliance'; base: number };
 
 export type CombatChoiceKind =
   | 'discard_from_hand'
@@ -193,6 +209,7 @@ export interface CombatChoice {
 export interface CardUpgradeDelta {
   cost?: number;
   starCost?: number;
+  target?: TargetType;
   description?: string;
   effects?: EffectStep[];
   exhaust?: boolean;
@@ -473,6 +490,11 @@ export interface CombatState {
   attacksPlayedThisTurn: number;
   cardsPlayedThisTurn: number;
   discardedThisTurn: number;
+  lastCardType: CardType | null;
+  mantraGainedThisCombat: number;
+  nextTurnEnergy: number;
+  nextTurnDraw: number;
+  nextTurnBlock: number;
   extraDrawTriggered: boolean;
   playerVulnerableJustApplied?: boolean;
   pendingChoice?: CombatChoice | null;

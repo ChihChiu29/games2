@@ -878,4 +878,94 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r8 = endTurnAction(r8, CONTENT_REGISTRY);
     expect(r8.combat!.orbs.length).toBe(2); // Turn 2 auto-channeled Lightning!
   });
+
+  it('enforces v3.2.0 StS 1+2 delayed next-turn hooks, conditional triggers & class powers', () => {
+    // 1. Delayed next-turn Energy, Block & Draw (Outmaneuver, Dodge and Roll, Predator)
+    let r1 = createNewRun('silent', 3201, CONTENT_REGISTRY);
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    r1.combat!.energy = 5;
+    r1.combat!.enemies[0].hp = 200;
+    r1.combat!.enemies[0].currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    r1.combat!.hand = [
+      { uid: 'om', defId: 'si_outmaneuver', upgrades: 0 },
+      { uid: 'dr', defId: 'si_dodge_and_roll', upgrades: 0 },
+      { uid: 'pr', defId: 'si_predator', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'om', undefined, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'dr', undefined, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'pr', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    r1 = endTurnAction(r1, CONTENT_REGISTRY);
+    expect(r1.combat!.energy).toBeGreaterThanOrEqual(r1.combat!.maxEnergy + 2);
+    expect(r1.combat!.block).toBeGreaterThanOrEqual(4);
+    expect(r1.combat!.hand.length).toBeGreaterThanOrEqual(7); // 5 + 2 from Predator!
+
+    // 2. Ironclad Dropkick (if Vulnerable), Spot Weakness (if Attacking), Feed (onKill Max HP), Anger+ (upgraded copy)
+    let r2 = createNewRun('ironclad', 3202, CONTENT_REGISTRY);
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.energy = 5;
+    r2.combat!.enemies = [r2.combat!.enemies[0]];
+    r2.combat!.enemies[0].hp = 100;
+    r2.combat!.enemies[0].currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    r2.combat!.hand = [
+      { uid: 'sw1', defId: 'ic_spot_weakness', upgrades: 0 },
+      { uid: 'dk1', defId: 'ic_dropkick', upgrades: 0 },
+      { uid: 'ang1', defId: 'ic_anger', upgrades: 1 },
+    ];
+    const strBefore = r2.combat!.playerStatuses.strength ?? 0;
+    r2 = playCardAction(r2, 'sw1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.playerStatuses.strength ?? 0).toBe(strBefore); // Enemy not attacking -> no Str!
+    r2.combat!.enemies[0].statuses.vulnerable = 2;
+    const eBeforeDk = r2.combat!.energy;
+    r2 = playCardAction(r2, 'dk1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.energy).toBe(eBeforeDk); // Paid 1, refunded 1 because Vulnerable!
+    r2 = playCardAction(r2, 'ang1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.discardPile.some((c) => c.defId === 'ic_anger' && c.upgrades === 1 && c.uid !== 'ang1')).toBe(true);
+
+    // 3. Defect Buffer (prevents next HP loss), Auto-Shields (only at 0 Block), Self Repair (heals on victory)
+    let r3 = createNewRun('defect', 3203, CONTENT_REGISTRY);
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    r3.hp = 50;
+    r3.combat!.block = 0;
+    r3.combat!.energy = 5;
+    r3.combat!.enemies = [r3.combat!.enemies[0]];
+    r3.combat!.enemies[0].hp = 100;
+    r3.combat!.enemies[0].currentIntent = { type: 'attack', damage: 25, label: 'Heavy' };
+    r3.combat!.hand = [
+      { uid: 'buf1', defId: 'df_buffer', upgrades: 0 },
+      { uid: 'sr1', defId: 'df_self_repair', upgrades: 0 },
+    ];
+    r3 = playCardAction(r3, 'buf1', undefined, CONTENT_REGISTRY);
+    r3 = playCardAction(r3, 'sr1', undefined, CONTENT_REGISTRY);
+    r3 = endTurnAction(r3, CONTENT_REGISTRY);
+    expect(r3.hp).toBe(50); // Buffer prevented the 25 HP hit!
+    expect(r3.combat!.playerStatuses.buffer ?? 0).toBe(0);
+    // Kill enemy -> Self Repair heals +7 HP
+    r3.combat!.enemies[0].hp = 1;
+    r3.combat!.hand = [{ uid: 'fin_st', defId: 'df_strike', upgrades: 0 }];
+    r3 = playCardAction(r3, 'fin_st', r3.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r3.screen).toBe('reward');
+    expect(r3.hp).toBe(57);
+
+    // 4. Watcher Mental Fortress (Block on stance change), Like Water (Block in Calm EOT), Devotion (+Mantra/turn), Brilliance
+    let r4 = createNewRun('watcher', 3204, CONTENT_REGISTRY);
+    r4 = moveToNode(r4, findAdjacentMinionNode(r4), CONTENT_REGISTRY);
+    r4.combat!.block = 0;
+    r4.combat!.energy = 6;
+    r4.combat!.enemies[0].hp = 200;
+    r4.combat!.enemies[0].currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    r4.combat!.hand = [
+      { uid: 'mf1', defId: 'wa_mental_fortress', upgrades: 0 },
+      { uid: 'lw1', defId: 'wa_like_water', upgrades: 0 },
+      { uid: 'dev1', defId: 'wa_devotion', upgrades: 0 },
+      { uid: 'tr1', defId: 'wa_tranquility', upgrades: 0 },
+    ];
+    r4 = playCardAction(r4, 'mf1', undefined, CONTENT_REGISTRY);
+    r4 = playCardAction(r4, 'lw1', undefined, CONTENT_REGISTRY);
+    r4 = playCardAction(r4, 'dev1', undefined, CONTENT_REGISTRY);
+    r4 = playCardAction(r4, 'tr1', undefined, CONTENT_REGISTRY); // Enters Calm -> Mental Fortress +4 Block!
+    expect(r4.combat!.block).toBeGreaterThanOrEqual(4);
+    r4 = endTurnAction(r4, CONTENT_REGISTRY);
+    expect(r4.combat!.playerStatuses.mantra).toBe(2); // Devotion +2 Mantra on Turn 2!
+    expect(r4.combat!.mantraGainedThisCombat).toBe(2);
+  });
 });

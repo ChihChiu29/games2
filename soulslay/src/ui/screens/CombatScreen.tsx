@@ -787,7 +787,7 @@ export function CombatScreen({
               enemy.hp > 0 &&
               focusedCardInst &&
               focusedCardDef &&
-              (focusedCardDef.target === 'all_enemies' || isActivelyPointedAt) &&
+              (resolveCard(focusedCardInst, focusedCardDef).target === 'all_enemies' || isActivelyPointedAt) &&
               computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
             const intentStatusIcon = intent.status ? STATUS_GLOSSARY[intent.status]?.icon ?? '✨' : '';
 

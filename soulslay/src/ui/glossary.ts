@@ -297,6 +297,36 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'Retain your entire hand at the end of this turn.',
     accent: '#7cd4ff',
   },
+  mental_fortress: {
+    icon: '🏯',
+    title: 'Mental Fortress',
+    body: 'Whenever you change Stances, gain X Block.',
+    accent: '#d89bff',
+  },
+  like_water: {
+    icon: '🌊',
+    title: 'Like Water',
+    body: 'At the end of your turn, if you are in Calm, gain X Block.',
+    accent: '#4ecdc4',
+  },
+  devotion: {
+    icon: '🙏',
+    title: 'Devotion',
+    body: 'At the start of your turn, gain X Mantra.',
+    accent: '#f2c14e',
+  },
+  self_repair: {
+    icon: '🔧',
+    title: 'Self Repair',
+    body: 'At the end of combat, heal X HP.',
+    accent: '#7ef0b8',
+  },
+  buffer: {
+    icon: '💠',
+    title: 'Buffer',
+    body: 'Prevent the next X time(s) you would lose HP.',
+    accent: '#7cd4ff',
+  },
 };
 
 export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> = {
@@ -368,13 +398,21 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
   if (def.ethereal) add(KEYWORD_GLOSSARY.Ethereal);
   if (def.innate) add(KEYWORD_GLOSSARY.Innate);
 
-  for (const step of def.effects) {
-    if (step.kind === 'apply_status' || step.kind === 'double_status' || step.kind === 'damage_per_status') {
-      add(STATUS_GLOSSARY[step.status]);
-    } else if (step.kind === 'set_stance' && step.stance !== 'none') {
-      add(STANCE_GLOSSARY[step.stance]);
+  const scanSteps = (steps: CardDef['effects']) => {
+    for (const step of steps) {
+      if (step.kind === 'apply_status' || step.kind === 'double_status' || step.kind === 'damage_per_status') {
+        add(STATUS_GLOSSARY[step.status]);
+      } else if (step.kind === 'set_stance' && step.stance !== 'none') {
+        add(STANCE_GLOSSARY[step.stance]);
+      } else if ('then' in step && Array.isArray(step.then)) {
+        scanSteps(step.then);
+        if ('elseSteps' in step && Array.isArray(step.elseSteps)) {
+          scanSteps(step.elseSteps);
+        }
+      }
     }
-  }
+  };
+  scanSteps(def.effects);
   return found.slice(0, 3);
 }
 

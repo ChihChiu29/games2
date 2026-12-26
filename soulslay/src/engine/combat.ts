@@ -362,6 +362,25 @@ export function computeLiveCardMetrics(
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
       totalProjectedDmg += live;
       desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_brilliance') {
+      const raw = step.base + combat.mantraGainedThisCombat;
+      const live = previewCardDamage(state, combat, raw, target, false);
+      if (baseDamage === undefined) {
+        baseDamage = step.base;
+        liveDamage = live;
+      }
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_on_kill') {
+      const live = previewCardDamage(state, combat, step.amount, target, step.scaleArcana);
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = live;
+      }
+      totalProjectedDmg += live;
+      if (live !== step.amount) {
+        desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
+      }
     } else if (step.kind === 'spend_stars_damage') {
       const raw = combat.stars >= step.minStars ? combat.stars * step.damagePerStar : 0;
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
@@ -372,7 +391,7 @@ export function computeLiveCardMetrics(
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
       totalProjectedDmg += live;
       if (raw > 0) desc = `${desc} (${live} dmg)`;
-    } else if (step.kind === 'block') {
+    } else if (step.kind === 'block' || step.kind === 'block_if_no_block') {
       const live = previewCardBlock(state, combat, step.amount);
       if (baseBlock === undefined) {
         baseBlock = step.amount;
@@ -711,32 +730,46 @@ function applyDamageToPlayer(
     });
     combat.log.push(`🛡 Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
   } else if (dmg > 0) {
-    state.hp = Math.max(0, state.hp - dmg);
-    // Plated Armor loses 1 stack when taking unblocked attack HP damage!
-    if (!opts.isStatusDamage && (combat.playerStatuses.plated_armor ?? 0) > 0) {
-      addStatus(combat.playerStatuses, 'plated_armor', -1);
-    }
-    if (blocked > 0) {
+    // Defect Buffer: prevent the next time you would lose HP!
+    if ((combat.playerStatuses.buffer ?? 0) > 0) {
+      addStatus(combat.playerStatuses, 'buffer', -1);
       pushVfx(state, combat, {
-        kind: 'block_break',
+        kind: 'blocked_hit',
         sourceId: opts.attackerEnemy?.uid,
         targetId: 'player',
+        blocked: dmg,
+        value: 0,
+      });
+      combat.log.push(`Buffer prevented ${dmg} HP loss!`);
+      dmg = 0;
+    } else {
+      state.hp = Math.max(0, state.hp - dmg);
+      // Plated Armor loses 1 stack when taking unblocked attack HP damage!
+      if (!opts.isStatusDamage && (combat.playerStatuses.plated_armor ?? 0) > 0) {
+        addStatus(combat.playerStatuses, 'plated_armor', -1);
+      }
+      if (blocked > 0) {
+        pushVfx(state, combat, {
+          kind: 'block_break',
+          sourceId: opts.attackerEnemy?.uid,
+          targetId: 'player',
+          blocked,
+        });
+      }
+      pushVfx(state, combat, {
+        kind: 'hit_player',
+        sourceId: opts.attackerEnemy?.uid,
+        targetId: 'player',
+        value: dmg,
         blocked,
       });
-    }
-    pushVfx(state, combat, {
-      kind: 'hit_player',
-      sourceId: opts.attackerEnemy?.uid,
-      targetId: 'player',
-      value: dmg,
-      blocked,
-    });
-    if (!opts.isStatusDamage) {
-      combat.log.push(
-        blocked > 0
-          ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
-          : `${attackerName} dealt ${dmg} damage!`,
-      );
+      if (!opts.isStatusDamage) {
+        combat.log.push(
+          blocked > 0
+            ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
+            : `${attackerName} dealt ${dmg} damage!`,
+        );
+      }
     }
   }
 
@@ -783,6 +816,16 @@ function checkCombatEnd(
     combat.result = 'victory';
     state.stats.battlesWon += 1;
     triggerRelics(state, combat, registry, rng, 'onBattleEnd');
+    // Defect Self Repair: heal at end of combat!
+    const selfRepair = combat.playerStatuses.self_repair ?? 0;
+    if (selfRepair > 0) {
+      const healed = Math.min(state.maxHp - state.hp, selfRepair);
+      if (healed > 0) {
+        state.hp += healed;
+        pushVfx(state, combat, { kind: 'heal', value: healed });
+        combat.log.push(`Self Repair restored ${healed} HP.`);
+      }
+    }
 
     const node = state.map.nodes[combat.nodeId];
     const ngMult = 1 + state.ngPlus * 0.4;
@@ -947,6 +990,11 @@ export function startCombat(
     attacksPlayedThisTurn: 0,
     cardsPlayedThisTurn: 0,
     discardedThisTurn: 0,
+    lastCardType: null,
+    mantraGainedThisCombat: 0,
+    nextTurnEnergy: 0,
+    nextTurnDraw: 0,
+    nextTurnBlock: 0,
     extraDrawTriggered: false,
     pendingChoice: null,
     log: [`Entered combat at ${node.name}.`],
@@ -1015,13 +1063,51 @@ function beginPlayerTurn(
     if (wf > 0) {
       addStatus(combat.playerStatuses, 'dexterity', -wf);
     }
+    // Apply delayed Next-Turn Energy & Block (Flying Knee, Outmaneuver, Charge Battery, Dodge and Roll)
+    if (combat.nextTurnEnergy > 0) {
+      combat.energy += combat.nextTurnEnergy;
+      combat.log.push(`Next-turn surge: +${combat.nextTurnEnergy} Energy!`);
+      combat.nextTurnEnergy = 0;
+    }
+    if (combat.nextTurnBlock > 0) {
+      gainPlayerBlock(state, combat, combat.nextTurnBlock, registry, rng);
+      combat.nextTurnBlock = 0;
+    }
   }
   combat.attacksPlayedThisTurn = 0;
   combat.cardsPlayedThisTurn = 0;
   combat.discardedThisTurn = 0;
+  combat.lastCardType = null;
   combat.extraDrawTriggered = false;
   combat.echoFormUsedThisTurn = false;
   combat.heartDamageThisTurn = 0;
+
+  // Watcher Devotion: gain Mantra at start of turn (Turn 2+)!
+  const devotion = combat.playerStatuses.devotion ?? 0;
+  if (devotion > 0 && combat.turn > 1) {
+    addStatus(combat.playerStatuses, 'mantra', devotion);
+    combat.mantraGainedThisCombat += devotion;
+    if ((combat.playerStatuses.mantra ?? 0) >= 10) {
+      combat.playerStatuses.mantra = (combat.playerStatuses.mantra ?? 10) - 10;
+      if (combat.playerStatuses.mantra <= 0) delete combat.playerStatuses.mantra;
+      const prevStance = combat.stance;
+      if (prevStance === 'calm') combat.energy += 2;
+      combat.stance = 'divinity';
+      combat.energy += 3;
+      if (prevStance !== 'divinity') {
+        const mf = combat.playerStatuses.mental_fortress ?? 0;
+        if (mf > 0) gainPlayerBlock(state, combat, mf, registry, rng);
+        for (let i = combat.discardPile.length - 1; i >= 0; i--) {
+          if (combat.hand.length >= 10) break;
+          if (combat.discardPile[i].defId === 'wa_flurry_of_blows') {
+            const [flurry] = combat.discardPile.splice(i, 1);
+            combat.hand.push(flurry);
+          }
+        }
+      }
+      combat.log.push('Devotion Mantra reached 10: Entered DIVINITY!');
+    }
+  }
 
   // Watcher Deva Form: gain escalating Energy each turn!
   const deva = combat.playerStatuses.deva ?? 0;
@@ -1067,8 +1153,12 @@ function beginPlayerTurn(
   checkCombatEnd(state, combat, registry, rng);
   if (combat.result !== 'ongoing') return;
 
-  // Draw 5 + Insight extra draw chance
+  // Draw 5 + Insight extra draw chance + delayed Next-Turn Draw (Predator)
   let drawCount = 5;
+  if (combat.nextTurnDraw > 0) {
+    drawCount += combat.nextTurnDraw;
+    combat.nextTurnDraw = 0;
+  }
   if (rng.chance(computeExtraDrawChance(state.attributes))) {
     drawCount += 1;
     combat.extraDrawTriggered = true;
@@ -1129,6 +1219,7 @@ function finalizePlayedCard(
 
   // Trigger card-play relics
   if (combat.result === 'ongoing') {
+    combat.lastCardType = cardType;
     triggerRelics(state, combat, registry, rng, 'onCardPlayed');
     if (cardType === 'attack') {
       triggerRelics(state, combat, registry, rng, 'onAttackPlayed');
@@ -1144,6 +1235,26 @@ function finalizePlayedCard(
     return endPlayerTurn(state, registry);
   }
   return state;
+}
+
+function losePlayerHp(
+  state: GameState,
+  combat: CombatState,
+  amount: number,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): boolean {
+  if (amount <= 0) return false;
+  if ((combat.playerStatuses.buffer ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'buffer', -1);
+    pushVfx(state, combat, { kind: 'blocked_hit', targetId: 'player', blocked: amount, value: 0 });
+    combat.log.push(`Buffer prevented ${amount} HP loss!`);
+    return false;
+  }
+  state.hp = Math.max(0, state.hp - amount);
+  pushVfx(state, combat, { kind: 'hit_player', value: amount });
+  checkCombatEnd(state, combat, registry, rng);
+  return true;
 }
 
 export function playCardInCombat(
@@ -1198,13 +1309,14 @@ export function playCardInCombat(
   // StS Pain Curse: while Pain is in hand, lose 1 HP whenever another card is played!
   const painCount = combat.hand.filter((c) => c.defId === 'pain').length;
   if (painCount > 0) {
-    state.hp = Math.max(0, state.hp - painCount);
-    pushVfx(state, combat, { kind: 'hit_player', value: painCount });
-    combat.log.push(`Pain curse dealt ${painCount} HP!`);
-    checkCombatEnd(state, combat, registry, rng);
-    if (combat.result !== 'ongoing') {
-      state.rngState = rng.getState();
-      return state;
+    for (let pi = 0; pi < painCount; pi++) {
+      if (losePlayerHp(state, combat, 1, registry, rng)) {
+        combat.log.push('Pain curse dealt 1 HP!');
+      }
+      if (combat.result !== 'ongoing') {
+        state.rngState = rng.getState();
+        return state;
+      }
     }
   }
 
@@ -1509,6 +1621,10 @@ function executeEffectStep(
         if (step.status === 'bone_armor') {
           combat.ostyHp = Math.max(0, combat.playerStatuses.bone_armor ?? 0);
         }
+        // Track total Mantra gained this combat (for Brilliance)
+        if (step.status === 'mantra' && amt > 0) {
+          combat.mantraGainedThisCombat += amt;
+        }
         // Mantra >= 10 automatically enters Divinity (+3 Energy, 3x damage)!
         if (step.status === 'mantra' && (combat.playerStatuses.mantra ?? 0) >= 10) {
           combat.playerStatuses.mantra = (combat.playerStatuses.mantra ?? 10) - 10;
@@ -1518,6 +1634,8 @@ function executeEffectStep(
           combat.stance = 'divinity';
           combat.energy += 3;
           if (prevStance !== 'divinity') {
+            const mf = combat.playerStatuses.mental_fortress ?? 0;
+            if (mf > 0) gainPlayerBlock(state, combat, mf, registry, rng);
             for (let i = combat.discardPile.length - 1; i >= 0; i--) {
               if (combat.hand.length >= 10) break;
               if (combat.discardPile[i].defId === 'wa_flurry_of_blows') {
@@ -1583,9 +1701,7 @@ function executeEffectStep(
       break;
     }
     case 'lose_hp':
-      state.hp = Math.max(0, state.hp - step.amount);
-      pushVfx(state, combat, { kind: 'hit_player', value: step.amount });
-      checkCombatEnd(state, combat, registry, rng);
+      losePlayerHp(state, combat, step.amount, registry, rng);
       break;
     case 'set_stance': {
       const prevStance = combat.stance;
@@ -1598,6 +1714,11 @@ function executeEffectStep(
       }
       combat.stance = step.stance;
       if (step.stance !== prevStance) {
+        // Watcher Mental Fortress: gain Block whenever you change Stances!
+        const mf = combat.playerStatuses.mental_fortress ?? 0;
+        if (mf > 0) {
+          gainPlayerBlock(state, combat, mf, registry, rng);
+        }
         // Watcher Flurry of Blows: return from discard pile to hand whenever you change stances!
         for (let i = combat.discardPile.length - 1; i >= 0; i--) {
           if (combat.hand.length >= 10) break;
@@ -1632,7 +1753,7 @@ function executeEffectStep(
         combat.discardPile.push({
           uid: nextUid(state, 'tmpcard'),
           defId: step.cardId,
-          upgrades: 0,
+          upgrades: step.upgraded ?? 0,
         });
       }
       break;
@@ -1989,6 +2110,87 @@ function executeEffectStep(
       }
       break;
     }
+    case 'next_turn_energy':
+      combat.nextTurnEnergy += step.amount;
+      break;
+    case 'next_turn_draw':
+      combat.nextTurnDraw += step.amount;
+      break;
+    case 'next_turn_block':
+      combat.nextTurnBlock += previewCardBlock(state, combat, step.amount);
+      break;
+    case 'if_target_status': {
+      if (targetEnemy && (targetEnemy.statuses[step.status] ?? 0) > 0) {
+        for (const sub of step.then) {
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+        }
+      }
+      break;
+    }
+    case 'if_enemy_attacking': {
+      const attacking =
+        targetEnemy
+          ? Boolean(targetEnemy.currentIntent.damage && targetEnemy.currentIntent.damage > 0)
+          : livingEnemies.some((e) => Boolean(e.currentIntent.damage && e.currentIntent.damage > 0));
+      if (attacking) {
+        for (const sub of step.then) {
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+        }
+      }
+      break;
+    }
+    case 'if_last_card_type': {
+      if (combat.lastCardType === step.cardType) {
+        for (const sub of step.then) {
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+        }
+      }
+      break;
+    }
+    case 'if_stance': {
+      const branch = combat.stance === step.stance ? step.then : (step.elseSteps ?? []);
+      for (const sub of branch) {
+        executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+      }
+      break;
+    }
+    case 'if_cards_played_lt': {
+      // cardsPlayedThisTurn was just incremented for the current card; < maxCount means played BEFORE this card < maxCount
+      if (combat.cardsPlayedThisTurn <= step.maxCount) {
+        for (const sub of step.then) {
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+        }
+      }
+      break;
+    }
+    case 'block_if_no_block': {
+      if (combat.block === 0) {
+        const blk = previewCardBlock(state, combat, step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng);
+      }
+      break;
+    }
+    case 'damage_on_kill': {
+      for (const enemy of targets) {
+        if (enemy.hp <= 0) continue;
+        const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        if (enemy.hp <= 0) {
+          for (const sub of step.onKill) {
+            executeEffectStep(state, combat, sub, cardTarget, enemy, registry, rng, vfxStyle, xValue);
+          }
+        }
+      }
+      break;
+    }
+    case 'damage_brilliance': {
+      const raw = step.base + combat.mantraGainedThisCombat;
+      for (const enemy of targets) {
+        const dmg = previewCardDamage(state, combat, raw, enemy, false);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+      }
+      break;
+    }
     case 'random_enemy_damage': {
       for (let i = 0; i < step.times; i++) {
         const alive = combat.enemies.filter((e) => e.hp > 0);
@@ -2085,6 +2287,11 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   if (plated > 0) {
     gainPlayerBlock(state, combat, plated, registry, rng);
   }
+  // Watcher Like Water: if in Calm at end of turn, gain Block!
+  const likeWater = combat.playerStatuses.like_water ?? 0;
+  if (likeWater > 0 && combat.stance === 'calm') {
+    gainPlayerBlock(state, combat, likeWater, registry, rng);
+  }
 
   // Defect Orbs end-of-turn passive triggers
   const focus = combat.playerStatuses.focus_orb ?? 0;
@@ -2118,9 +2325,9 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
       applyDamageToPlayer(state, combat, burnDmg, { isStatusDamage: true }, registry, rng);
       combat.log.push(`Burn dealt ${burnDmg} damage!`);
     } else if (card.defId === 'regret') {
-      state.hp = Math.max(0, state.hp - handCountAtEnd);
-      pushVfx(state, combat, { kind: 'hit_player', value: handCountAtEnd });
-      combat.log.push(`Regret caused -${handCountAtEnd} HP loss!`);
+      if (losePlayerHp(state, combat, handCountAtEnd, registry, rng)) {
+        combat.log.push(`Regret caused -${handCountAtEnd} HP loss!`);
+      }
     } else if (card.defId === 'doubt') {
       doubtWeakToApply += 1;
     }
@@ -2131,9 +2338,11 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     return state;
   }
 
-  // Divinity exits at end of turn
+  // Divinity exits at end of turn (triggers Mental Fortress & Flurry of Blows!)
   if (combat.stance === 'divinity') {
     combat.stance = 'none';
+    const mf = combat.playerStatuses.mental_fortress ?? 0;
+    if (mf > 0) gainPlayerBlock(state, combat, mf, registry, rng);
   }
 
   // Handle hand: Retain (or Equilibrium retain_hand) stays, Ethereal exhausts, rest discarded

@@ -15,9 +15,10 @@ export const IRONCLAD_CARDS: CardDef[] = [
 
   // Commons
   simpleAtk('ic_anger', 'Anger', 'common', 'vanguard', 0, 6, 8, {
-    extra: [{ kind: 'add_card_to_discard', cardId: 'ic_anger' }],
+    extra: [{ kind: 'add_card_to_discard', cardId: 'ic_anger', upgraded: 0 }],
+    upgExtra: [{ kind: 'add_card_to_discard', cardId: 'ic_anger', upgraded: 1 }],
     desc: 'Deal 6 damage. Add a copy of Anger to discard.',
-    upgDesc: 'Deal 8 damage. Add a copy of Anger to discard.',
+    upgDesc: 'Deal 8 damage. Add a copy of Anger+ to discard.',
   }),
   simpleBlock('ic_armaments', 'Armaments', 'common', 'vanguard', 1, 5, 5, {
     extra: [{ kind: 'upgrade_hand', all: false }],
@@ -125,9 +126,9 @@ export const IRONCLAD_CARDS: CardDef[] = [
     'Enemy loses 2 Strength. Exhaust.', [{ kind: 'apply_status', status: 'strength', amount: -2, target: 'target' }],
     { exhaust: true, upgraded: { description: 'Enemy loses 3 Strength. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -3, target: 'target' }] } }),
   simpleAtk('ic_dropkick', 'Dropkick', 'uncommon', 'vanguard', 1, 5, 8, {
-    extra: [{ kind: 'gain_energy', amount: 1 }, { kind: 'draw', amount: 1 }],
-    desc: 'Deal 5 damage. Gain 1 Energy and draw 1 card.',
-    upgDesc: 'Deal 8 damage. Gain 1 Energy and draw 1 card.',
+    extra: [{ kind: 'if_target_status', status: 'vulnerable', then: [{ kind: 'gain_energy', amount: 1 }, { kind: 'draw', amount: 1 }] }],
+    desc: 'Deal 5 damage. If enemy is Vulnerable, gain 1 Energy and draw 1 card.',
+    upgDesc: 'Deal 8 damage. If enemy is Vulnerable, gain 1 Energy and draw 1 card.',
   }),
   makeCard('ic_entrench', 'Entrench', 'skill', 'uncommon', 'vanguard', 2, 'self',
     'Double your current Block.', [{ kind: 'double_block' }], { upgraded: { cost: 1 } }),
@@ -204,9 +205,10 @@ export const IRONCLAD_CARDS: CardDef[] = [
     'Apply 3 Weak and 3 Vulnerable to ALL enemies. Exhaust.',
     [{ kind: 'apply_status', status: 'weak', amount: 3, target: 'all_enemies' }, { kind: 'apply_status', status: 'vulnerable', amount: 3, target: 'all_enemies' }],
     { exhaust: true, upgraded: { description: 'Apply 5 Weak and 5 Vulnerable to ALL enemies. Exhaust.', effects: [{ kind: 'apply_status', status: 'weak', amount: 5, target: 'all_enemies' }, { kind: 'apply_status', status: 'vulnerable', amount: 5, target: 'all_enemies' }] } }),
-  makeCard('ic_spot_weakness', 'Spot Weakness', 'skill', 'uncommon', 'vanguard', 1, 'self',
-    'Gain 3 Strength.', [{ kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }],
-    { upgraded: { description: 'Gain 4 Strength.', effects: [{ kind: 'apply_status', status: 'strength', amount: 4, target: 'self' }] } }),
+  makeCard('ic_spot_weakness', 'Spot Weakness', 'skill', 'uncommon', 'vanguard', 1, 'single_enemy',
+    'If the enemy intends to attack, gain 3 Strength.',
+    [{ kind: 'if_enemy_attacking', then: [{ kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }] }],
+    { upgraded: { description: 'If the enemy intends to attack, gain 4 Strength.', effects: [{ kind: 'if_enemy_attacking', then: [{ kind: 'apply_status', status: 'strength', amount: 4, target: 'self' }] }] } }),
   simpleAtk('ic_uppercut', 'Uppercut', 'uncommon', 'vanguard', 2, 13, 13, {
     extra: [{ kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
     upgExtra: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'target' }],
@@ -234,13 +236,10 @@ export const IRONCLAD_CARDS: CardDef[] = [
   makeCard('ic_demon_form', 'Demon Form', 'power', 'rare', 'vanguard', 3, 'self',
     'At the start of each turn, gain 2 Strength.', [{ kind: 'apply_status', status: 'ritual', amount: 2, target: 'self' }],
     { upgraded: { description: 'At the start of each turn, gain 3 Strength.', effects: [{ kind: 'apply_status', status: 'ritual', amount: 3, target: 'self' }] } }),
-  simpleAtk('ic_feed', 'Feed', 'rare', 'vanguard', 1, 10, 12, {
-    exhaust: true, vfx: 'fire',
-    extra: [{ kind: 'gain_max_hp', amount: 3 }],
-    upgExtra: [{ kind: 'gain_max_hp', amount: 4 }],
-    desc: 'Deal 10 damage. Gain 3 Max HP. Exhaust.',
-    upgDesc: 'Deal 12 damage. Gain 4 Max HP. Exhaust.',
-  }),
+  makeCard('ic_feed', 'Feed', 'attack', 'rare', 'vanguard', 1, 'single_enemy',
+    'Deal 10 damage. If Fatal, raise your Max HP by 3. Exhaust.',
+    [{ kind: 'damage_on_kill', amount: 10, onKill: [{ kind: 'gain_max_hp', amount: 3 }] }],
+    { exhaust: true, vfxStyle: 'fire', upgraded: { description: 'Deal 12 damage. If Fatal, raise your Max HP by 4. Exhaust.', effects: [{ kind: 'damage_on_kill', amount: 12, onKill: [{ kind: 'gain_max_hp', amount: 4 }] }] } }),
   makeCard('ic_fiend_fire', 'Fiend Fire', 'attack', 'rare', 'vanguard', 2, 'single_enemy',
     'Exhaust your hand. Deal 7 damage for each card Exhausted. Exhaust.',
     [{ kind: 'exhaust_hand_damage', perCard: 7 }],

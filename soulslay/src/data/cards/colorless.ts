@@ -32,7 +32,7 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
     { exhaust: true, upgraded: { description: 'Heal 6 HP. Exhaust.', effects: [{ kind: 'heal', amount: 6 }] } }),
   makeCard('cl_blind', 'Blind', 'skill', 'uncommon', 'colorless', 0, 'single_enemy',
     'Apply 2 Weak.', [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'target' }],
-    { upgraded: { description: 'Apply 2 Weak to ALL enemies.', effects: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'all_enemies' }] } }),
+    { upgraded: { target: 'all_enemies', description: 'Apply 2 Weak to ALL enemies.', effects: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'all_enemies' }] } }),
   makeCard('cl_dark_shackles', 'Dark Shackles', 'skill', 'uncommon', 'colorless', 0, 'single_enemy',
     'Enemy loses 9 Strength this turn. Exhaust.',
     [{ kind: 'apply_status', status: 'strength', amount: -9, target: 'target' }, { kind: 'apply_status', status: 'gain_strength', amount: 9, target: 'target' }],
@@ -48,10 +48,10 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
     extra: [{ kind: 'draw', amount: 1 }], desc: 'Deal 3 damage. Draw 1 card.', upgDesc: 'Deal 6 damage. Draw 1 card.',
   }),
   simpleBlock('cl_good_instincts', 'Good Instincts', 'uncommon', 'colorless', 0, 6, 9),
-  simpleAtk('cl_hand_of_greed', 'Hand of Greed', 'rare', 'colorless', 2, 20, 25, {
-    vfx: 'oath', extra: [{ kind: 'gain_souls', amount: 20 }], upgExtra: [{ kind: 'gain_souls', amount: 30 }],
-    desc: 'Deal 20 damage. Gain 20 Souls.', upgDesc: 'Deal 25 damage. Gain 30 Souls.',
-  }),
+  makeCard('cl_hand_of_greed', 'Hand of Greed', 'attack', 'rare', 'colorless', 2, 'single_enemy',
+    'Deal 20 damage. If Fatal, gain 20 Souls.',
+    [{ kind: 'damage_on_kill', amount: 20, onKill: [{ kind: 'gain_souls', amount: 20 }] }],
+    { vfxStyle: 'oath', upgraded: { description: 'Deal 25 damage. If Fatal, gain 25 Souls.', effects: [{ kind: 'damage_on_kill', amount: 25, onKill: [{ kind: 'gain_souls', amount: 25 }] }] } }),
   makeCard('cl_master_of_strategy', 'Master of Strategy', 'skill', 'rare', 'colorless', 0, 'self',
     'Draw 3 cards. Exhaust.', [{ kind: 'draw', amount: 3 }],
     { exhaust: true, upgraded: { description: 'Draw 4 cards. Exhaust.', effects: [{ kind: 'draw', amount: 4 }] } }),
@@ -61,7 +61,7 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
   simpleAtk('cl_swift_strike', 'Swift Strike', 'uncommon', 'colorless', 0, 7, 10, { vfx: 'pierce' }),
   makeCard('cl_trip', 'Trip', 'skill', 'uncommon', 'colorless', 0, 'single_enemy',
     'Apply 2 Vulnerable.', [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'target' }],
-    { upgraded: { description: 'Apply 2 Vulnerable to ALL enemies.', effects: [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'all_enemies' }] } }),
+    { upgraded: { target: 'all_enemies', description: 'Apply 2 Vulnerable to ALL enemies.', effects: [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'all_enemies' }] } }),
 
   // Statuses & Curses
   makeCard('wound', 'Wound', 'status', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),

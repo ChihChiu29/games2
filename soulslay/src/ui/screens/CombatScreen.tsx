@@ -457,10 +457,7 @@ export function CombatScreen({
     playable: boolean,
   ) => {
     if (enemyTurnBusy || e.button > 0) return;
-    if (!playable) {
-      triggerEnergyShake();
-      return;
-    }
+    if (!playable) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setDrag({
       cardUid,
@@ -1019,6 +1016,7 @@ export function CombatScreen({
                 onMouseLeave={() => setHoveredCardUid((cur) => (cur === card.uid ? null : cur))}
                 onPointerDown={(e) => handleCardPointerDown(e, card.uid, r.target, playable)}
                 onClick={() => {
+                  if (enemyTurnBusy) return;
                   if (!playable) {
                     triggerEnergyShake();
                     return;

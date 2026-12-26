@@ -136,7 +136,8 @@ export function CardView({
       onPointerDown={onPointerDown}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      disabled={(!onClick && !onPointerDown) || (!playable && !footerOverride)}
+      aria-disabled={!playable || r.unplayable}
+      disabled={!onClick && !onPointerDown && !onMouseEnter}
       data-testid={`card-${r.defId}`}
     >
       {/* Layer 1: Full-bleed card artwork peeking directly through the hand-painted frame window */}

@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.7.4 (Task #3 Fix: Single-Fire Energy Shake & Enemy-Turn Guard — OTA Only)
+- **CombatScreen Fix (`CombatScreen.tsx`):** Removed duplicate `triggerEnergyShake()` from `handleCardPointerDown` (keeping `if (!playable) return;`) and added `if (enemyTurnBusy) return;` guard in `onClick` so clicking unplayable cards fires feedback once and never during enemy turns.
+
+### Content v3.7.3 (Task #3: Unplayable Card Hover, Keyword Callouts & Energy-Shake Restored — OTA Only)
+- **CardView Interactive Hover Fix (`CardView.tsx`):** Replaced HTML `disabled` on unplayable cards with `aria-disabled={!playable || r.unplayable}` so hovering `Burn`/`Void`/`Pain`/out-of-energy cards now shows keyword callouts and clicking an out-of-energy card triggers `triggerEnergyShake()` feedback.
+
 ### Content v3.7.2 (Task #2: Fixed 4 Broken Roaming Elite Enemy IDs — OTA Only)
 - **Map Elite Pool Fix (`mapGen.ts`, `engine.test.ts`):** Replaced 4 non-existent roaming elite IDs (`three_sentries`, `gremlin_leader`, `slavers_taskmaster`, `reptomancer`) that silently fell back to an Act I Cultist with valid bespoke-art elites (`sentry_construct`, `skulking_colony`, `taskmaster`, `spire_shield_spear`), and added a Vitest guard verifying 100% of all `node.enemyIds` across the generated map exist in `CONTENT_REGISTRY.enemies`.
 

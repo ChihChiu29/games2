@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.16 (Task #15: Code-Split Vite Bundle Under 500 KB Chunk Threshold — OTA Only)
+- **Vite Bundle Code-Splitting (`vite.config.ts`):** Added `rollupOptions.output.manualChunks` splitting `vendor`, `game-data`, `game-engine`, and `index` UI chunks so every JS chunk builds cleanly well under the 500 KB threshold with zero chunk-size warnings.
+
 ### Content v3.9.15 (Task #14 Fix: Unified Self-Contained `.toast-banner` & Remaining `.card-type-plaque` Removal — OTA Only)
 - **CSS Fix (`styles.css`):** Restored `position: fixed`, `left: 50%`, `transform: translateX(-50%)`, `z-index: 80`, `padding: 6px 16px`, and `font-size: 12px` directly into the single unified `.toast-banner` rule and removed the remaining dead `.card-type-plaque` rules.
 

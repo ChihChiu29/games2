@@ -291,6 +291,24 @@ export function HourglassSpeedIcon({ size = 15, fast = false, ...rest }: IconPro
   );
 }
 
+/** Bespoke Necrobinder Osty Skeletal Shield Crest (distinguishes Osty HP from normal Block!) */
+export function OstySkullShieldIcon({ size = 22, ...rest }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path
+        d="M12 2.5C7.6 2.5 4.8 5.6 4.8 9.6C4.8 12.1 6 14 7.4 15.2L8.2 20.2L12 21.8L15.8 20.2L16.6 15.2C18 14 19.2 12.1 19.2 9.6C19.2 5.6 16.4 2.5 12 2.5Z"
+        fill="#1e4444"
+        stroke="#7ef0e8"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <circle cx="9.4" cy="10" r="1.7" fill="#0c1c1c" />
+      <circle cx="14.6" cy="10" r="1.7" fill="#0c1c1c" />
+      <path d="M10 17.2V19.6M12 17.2V20.2M14 17.2V19.6" stroke="#7ef0e8" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /**
  * Unwrapped, bespoke Dark Paper Cardboard SVG illustration for every Relic (NO circle wrapper!).
  */

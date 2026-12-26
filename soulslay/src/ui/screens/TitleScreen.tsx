@@ -52,23 +52,27 @@ export function TitleScreen({
 
       {/* Center Emblem, Title & StS-style Game Menu */}
       <div className="title-center-lockup">
-        <svg className="title-crest-svg" viewBox="0 0 80 80" width="74" height="74" aria-hidden="true">
+        <svg className="title-crest-svg" viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">
+          <defs>
+            <radialGradient id="titleEmberGrad" cx="50%" cy="62%" r="55%">
+              <stop offset="0%" stopColor="#fff4c2" />
+              <stop offset="48%" stopColor="#f29b38" />
+              <stop offset="100%" stopColor="#9c2c14" />
+            </radialGradient>
+          </defs>
           <path
-            d="M40 6 C53 23 64 34 64 51 A24 24 0 0 1 16 51 C16 34 27 23 40 6 Z"
-            fill="#d97736"
-            stroke="#f0e2c6"
-            strokeWidth="3"
+            d="M40 5 C54 22 65 34 65 51 A25 25 0 0 1 15 51 C15 34 26 22 40 5 Z"
+            fill="url(#titleEmberGrad)"
+            stroke="#f0dec0"
+            strokeWidth="2.5"
           />
           <path
-            d="M40 23 C48 34 53 41 53 51 A13 13 0 0 1 27 51 C27 41 32 34 40 23 Z"
-            fill="#f7cc5c"
+            d="M40 24 C48 35 53 42 53 51 A13 13 0 0 1 27 51 C27 42 32 35 40 24 Z"
+            fill="#ffe588"
+            opacity="0.92"
           />
-          <path
-            d="M40 10 L40 68 M30 24 L50 24"
-            stroke="#1b1416"
-            strokeWidth="3.8"
-            strokeLinecap="round"
-          />
+          <path d="M40 9 L43 58 L40 70 L37 58 Z" fill="#1e1517" stroke="#e6cca0" strokeWidth="1" />
+          <path d="M27 25 Q40 20 53 25 L50 28 Q40 25 30 28 Z" fill="#2a1d19" stroke="#f2c14e" strokeWidth="1.2" />
         </svg>
 
         <h1 className="title-logo">SOULSLAY</h1>
@@ -104,13 +108,14 @@ export function TitleScreen({
             <span>New Journey</span>
           </button>
         </nav>
-
-        {otaReadyVersion && (
-          <button className="btn btn-sm btn-primary" onClick={onApplyOta}>
-            ✦ Update v{otaReadyVersion} Ready — Tap to Reload
-          </button>
-        )}
       </div>
+
+      {/* Subtle bottom-left ember-wax OTA update seal (mirrors version corner!) */}
+      {otaReadyVersion && (
+        <button type="button" className="title-ota-corner" onClick={onApplyOta}>
+          ✦ Update v{otaReadyVersion} Ready — Tap to Reload
+        </button>
+      )}
 
       {/* Unobtrusive version whisper tucked in corner */}
       <div className="title-version-corner">

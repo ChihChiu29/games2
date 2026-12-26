@@ -17,7 +17,7 @@
   - **Why it feels like officeware:** `border-radius: 999px` Bootstrap/SaaS progress pills with a flat 2-stop red gradient and CSS `repeating-linear-gradient` candy stripes for incoming unblocked damage.
   - **Game-like replacement:** Sculpted iron-and-brass recessed health troughs with tapered metal end-caps, weathered crimson vitality fill with liquid sheen, riveted frost-iron armor plating overlay when Block > 0, and a flickering ember/blood-ink pulse over the threatened HP segment instead of CSS stripes.
 
-- [ ] **3. Raw OS Emojis for Combat Statuses, Stances, Regent Stars & Necrobinder Bone Armor**
+- [x] **3. Raw OS Emojis for Combat Statuses, Stances, Regent Stars & Necrobinder Bone Armor**
   - **Where:** `src/ui/glossary.ts` (`STATUS_GLOSSARY`, `STANCE_GLOSSARY`, `KEYWORD_GLOSSARY`), `src/ui/screens/CombatScreen.tsx` (`status-row`, `stars-crest`, `hp-bone-stamp`), `src/ui/styles.css` (`.status-tag`, `.stars-crest`, `.hp-bone-stamp`)
   - **Why it feels like officeware:** All 37 statuses and 4 stances render raw system Unicode emojis (`💧`, `💔`, `🌵`, `🕯`, `⚙`, `🏰`, `🦴`, `💥`, `🕊`), clashing violently with the hand-painted art. Watcher Stance is just text in the status list; Regent Stars is plain text `★ 3`; Necrobinder Bone Armor reuses the identical `ShieldIcon` as normal Block.
   - **Game-like replacement:**
@@ -82,7 +82,7 @@
   - **Why it feels like officeware:** Fixed top-right dark chamfered inspector box (`width: 244px`) with flat translucent left-bordered `.map-drop-chip` tags — feels like a GIS/dashboard properties panel.
   - **Game-like replacement:** Style as a **pinned cartographer's field-journal parchment slip** (warm vellum paper, dark sepia ink, miniature enemy standee preview thumbnail, and wax-sealed loot tags) rather than a dark SaaS inspector card.
 
-- [ ] **12. Bonfire Sub-Views (Level Up Table, Relic List, Forge Tabs & Confirm Modal, Warp Buttons)**
+- [x] **12. Bonfire Sub-Views (Level Up Table, Relic List, Forge Tabs & Confirm Modal, Warp Buttons)**
   - **Where:** `src/ui/screens/BonfireScreen.tsx` (`bonfire-stage-panel`, `attr-grid`, `relic-grid`, `tab-btn`, `forgeConfirm`, `warp`), `src/ui/styles.css` (`.bonfire-stage-panel`, `.attr-row`, `.attr-pip`, `.relic-card`, `.soul-gem-pip`, `.tab-btn`)
   - **Why it feels like officeware:**
     - `.bonfire-stage-panel` is another dark chamfered CSS box.
@@ -96,7 +96,7 @@
     - **Forge:** Two sculpted diegetic emblems (Anvil Hammer vs. Purifying Censer) instead of web tabs, and a full-stage **Anvil Comparison Altar** (forged golden spark divider between Before/After cards, zero boxy `.inspect-card`).
     - **Warp:** Lit bonfire **miniature parchment travel seals** with flame glow and region emblems instead of a row of orange buttons.
 
-- [ ] **13. Event Screen (`EventScreen`) — Dark-Mode Quiz Card**
+- [x] **13. Event Screen (`EventScreen`) — Dark-Mode Quiz Card**
   - **Where:** `src/ui/screens/OverlayScreens.tsx` (`EventScreen`), `src/ui/styles.css` (`.event-folio`, `.event-choice-ribbon`)
   - **Why it feels like officeware:** A centered dark chamfered box with a tiny `26px` icon, paragraph text, and stacked `.btn` rectangles — reads like a dark-mode survey/form.
   - **Game-like replacement:** Two-column StS-style **Illustrated Storybook Folio**: atmospheric framed vignette / cardboard shrine standee on the left; illuminated-manuscript parchment narrative on the right with scalloped parchment-ribbon choices featuring color-coded diegetic cost/reward sigils (crimson HP cost, teal soul gain, gold relic).
@@ -115,17 +115,17 @@
 
 ## P2: Polish & Micro-Details
 
-- [ ] **16. Repetitive Global `.btn` CSS Polygon System**
+- [x] **16. Repetitive Global `.btn` CSS Polygon System**
   - **Where:** `src/ui/styles.css` (`.btn`, `.btn-primary`, `.btn-crimson`, `.btn-sm`)
   - **Why it feels like officeware:** Every button across the entire game shares the exact same 6-point CSS `clip-path` flat gradient polygon, reading like a single CSS button component kit.
   - **Game-like replacement:** Create 3 bespoke **SVG-framed / 9-slice tactile game button styles** (forged ember-brass primary, crimson blood-seal danger, and weathered parchment secondary) with corner rivets, brushed grain, and inner filigree.
 
-- [ ] **17. Class Select (`ClassSelectScreen`) — Web-Tab Underline & Spacer Div**
+- [x] **17. Class Select (`ClassSelectScreen`) — Web-Tab Underline & Spacer Div**
   - **Where:** `src/ui/screens/ClassSelectScreen.tsx` (`vessel-pick-btn`, `class-embark-btn`), `src/ui/styles.css` (`.vessel-pick-btn`, `.class-select-top`)
   - **Why it feels like officeware:** Active vessel selection uses a plain `border-bottom: 2px solid` web-tab underline; top bar uses a plain text `← Back` button and a `style={{ width: 64 }}` spacer div.
   - **Game-like replacement:** Replace the underline on `.vessel-pick-btn` with a glowing brass/ember pedestal ring beneath the selected hero standee thumbnail; add an ornate inked divider beneath `CHOOSE YOUR VESSEL`; upgrade `Embark` to a grand wax-sealed banner CTA.
 
-- [ ] **18. Title Screen (`TitleScreen`) — Out-of-Place OTA Button & Flat 3-Path Crest**
+- [x] **18. Title Screen (`TitleScreen`) — Out-of-Place OTA Button & Flat 3-Path Crest**
   - **Where:** `src/ui/screens/TitleScreen.tsx` (`title-crest-svg`, `btn-sm btn-primary` OTA button)
   - **Why it feels like officeware:** When an OTA update is ready, a generic `.btn.btn-sm.btn-primary` box appears directly below the atmospheric sword-pointer menu; the top `title-crest-svg` is a flat 3-path geometric flame.
   - **Game-like replacement:** Tuck the OTA notification into the bottom-left corner as a subtle glowing ember-wax seal ribbon (mirroring `.title-version-corner`), and replace `title-crest-svg` with a richly shaded hand-painted bonfire-sword emblem.
@@ -140,12 +140,12 @@
   - **Why it feels like officeware:** `.toast-banner` is a SaaS `border-radius: 999px` pill; Firefox/standard browsers fall back to default OS gray scrollbars (no `scrollbar-color` / `scrollbar-width`); ~350+ lines of dead boxy CSS remain in `styles.css` risking regressions.
   - **Game-like replacement:** Restyle `.toast-banner` as a tapered parchment-and-gold-diamond whisper ribbon; add standard `scrollbar-color` / `scrollbar-width: thin` alongside `-webkit-scrollbar`; prune all dead legacy officeware CSS classes.
 
-- [ ] **21. Basic Geometric Vector Primitives in Combat VFX**
+- [x] **21. Basic Geometric Vector Primitives in Combat VFX**
   - **Where:** `src/ui/components/CombatVfxOverlay.tsx` (`AttackVfxSvg`, `ShieldEmblemSvg`)
   - **Why it feels like officeware:** Several VFX use raw geometric primitives (`oath` = `<rect rx="8">` + 2 straight `<line>`s; `venom` = 5 plain `<circle>`s + dashed ring; `pierce` = 3 straight `<line>`s + triangle), looking like PowerPoint/Figma shapes.
   - **Game-like replacement:** Upgrade to tapered calligraphic brush-strokes, ragged ink splatters, layered paper-cutout impact bursts, and ember/shard particles.
 
-- [ ] **22. Compact-Hand Card Text Scrolling & Title Ellipsis (`CardView`)**
+- [x] **22. Compact-Hand Card Text Scrolling & Title Ellipsis (`CardView`)**
   - **Where:** `src/ui/components/CardView.tsx`, `src/ui/styles.css` (`.illus-title`, `.illus-desc` at `@media (max-height: 500px)`)
   - **Why it feels like officeware:** On compact/mobile landscape heights, `.illus-desc` shrinks to `8.4px` with `overflow-y: auto` (a scrollable text box inside a playing card!) and `.illus-title` truncates with `...` ellipsis like a table cell.
   - **Game-like replacement:** Add a clean hover / press-and-hold **Card Zoom Preview** so players never scroll tiny text inside a card, and auto-scale slightly longer titles instead of `...` truncation.

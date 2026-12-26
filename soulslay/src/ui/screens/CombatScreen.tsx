@@ -12,7 +12,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeStageSpec, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
-import { CardStackIcon, EnergyOrbSvg, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
+import { CardStackIcon, EnergyOrbSvg, OstySkullShieldIcon, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -670,7 +670,7 @@ export function CombatScreen({
             </div>
           )}
 
-          <div className="sprite-stage-wrap">
+          <div className={`sprite-stage-wrap ${combat.stance !== 'none' ? `stance-aura-${combat.stance}` : ''}`}>
             {shieldTargets.player && (
               <ShieldEmblemSvg key={shieldTargets.player.key} mode={shieldTargets.player.mode} />
             )}
@@ -702,8 +702,8 @@ export function CombatScreen({
                 </span>
               )}
               {boneArmor > 0 && (
-                <span className="hp-shield-stamp hp-bone-stamp" title="Osty Bone Armor" data-testid="hero-bone-stamp">
-                  <ShieldIcon size={20} style={{ color: '#4ecdc4' }} />
+                <span className="hp-shield-stamp hp-bone-stamp" title="Osty Companion HP" data-testid="hero-bone-stamp">
+                  <OstySkullShieldIcon size={22} />
                   <span className="hp-shield-num">{boneArmor}</span>
                 </span>
               )}

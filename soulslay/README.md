@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.4.1 (v3.4.0 UI Polish Fixes — OTA Only)
+- **Independent QA Fixes (`CombatScreen.tsx`, `styles.css`):** Removed erroneous player stance aura from enemy standees, targeted `.hand-row .game-card:not(.dragging):hover` for compact-viewport zoom, and added high-contrast `#e8fffd` text styling for `.hp-bone-stamp .hp-shield-num` over the Osty skull crest.
+
+### Content v3.4.0 (Final Anti-Officeware UI Polish: Stance Auras, Osty Crest, Calligraphic VFX & Compact Hover Zoom — OTA Only)
+- **Combat Diegetic Polish (`CombatScreen.tsx`, `GameIcons.tsx`, `CombatVfxOverlay.tsx`, `styles.css`):** Added full-body Watcher Stance auras (`stance-aura-wrath/calm/divinity/penance`), bespoke `OstySkullShieldIcon` for Necrobinder Osty HP, calligraphic tapered VFX paths for `pierce`/`venom`/`oath`, and compact-viewport hover zoom on hand cards.
+- **Title & Class Select Polish (`TitleScreen.tsx`, `ClassSelectScreen.tsx`, `styles.css`):** Moved OTA update banner to bottom-left glowing ember-wax seal (`title-ota-corner`), enriched `title-crest-svg` with radial ember gradient, replaced Class Select spacer div & web-tab underline with centered filigree heading and glowing brass pedestal ring.
+
 ### Content v3.3.1 (Vellum Contrast, Clip-Path & Wax Stamp Centering Fixes — OTA Only)
 - **Independent QA UI Polish Fixes (`WorldMapScreen.tsx`, `CombatScreen.tsx`, `styles.css`):** Merged duplicate `GameIcons` import; darkened enemy names, node glyph, bloodstain tags, and `+N more` counter on light vellum `.map-node-popover`; removed light pastel inline `kw.accent` overrides on `.keyword-callout-chip`; reset stale `clip-path: none` on vellum slips so borders/shadows render cleanly; restored `translate(-50%, -50%)` centering on `.sold-wax-stamp`.
 

@@ -14,10 +14,10 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
     case 'pierce':
       return (
         <svg className="vfx-svg vfx-pierce" viewBox="0 0 120 120" aria-hidden="true">
-          <line x1="12" y1="42" x2="106" y2="34" stroke="#8ef5ec" strokeWidth="4.5" strokeLinecap="round" />
-          <line x1="8" y1="62" x2="112" y2="60" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" />
-          <line x1="16" y1="84" x2="104" y2="80" stroke="#7ef08a" strokeWidth="4" strokeLinecap="round" />
-          <polygon points="112,60 94,52 98,60 94,68" fill="#ffffff" />
+          <path d="M8 62 Q58 55 114 58 Q62 66 8 62 Z" fill="#ffffff" />
+          <path d="M14 42 Q60 36 104 33 Q62 43 14 42 Z" fill="#8ef5ec" opacity="0.9" />
+          <path d="M18 82 Q62 78 102 79 Q62 85 18 82 Z" fill="#7ef08a" opacity="0.85" />
+          <path d="M92 48 L116 58 L92 68 L99 58 Z" fill="#e6fff9" />
         </svg>
       );
     case 'fire':
@@ -39,12 +39,16 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
     case 'venom':
       return (
         <svg className="vfx-svg vfx-venom" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="62" r="34" fill="rgba(94, 184, 87, 0.25)" stroke="#7ef08a" strokeWidth="3.5" strokeDasharray="7 5" />
-          <circle cx="42" cy="48" r="10" fill="#7ef08a" opacity="0.85" />
-          <circle cx="76" cy="54" r="12" fill="#5eb857" opacity="0.85" />
-          <circle cx="58" cy="76" r="14" fill="#9cf296" opacity="0.8" />
-          <circle cx="38" cy="78" r="6" fill="#d4ffd2" />
-          <circle cx="84" cy="36" r="5" fill="#d4ffd2" />
+          <path
+            d="M28 74 C18 52 38 28 62 32 C84 22 104 48 92 70 C98 92 68 102 52 90 C36 96 22 86 28 74 Z"
+            fill="rgba(78, 178, 72, 0.34)"
+            stroke="#8ef286"
+            strokeWidth="2.4"
+          />
+          <path d="M36 50 C44 38 56 42 52 56 C48 64 32 60 36 50 Z" fill="#7ef08a" opacity="0.9" />
+          <path d="M68 48 C78 40 90 54 80 66 C70 72 62 56 68 48 Z" fill="#4eb857" opacity="0.9" />
+          <path d="M52 68 C62 62 72 76 62 86 C52 90 44 76 52 68 Z" fill="#b8ffb2" opacity="0.85" />
+          <path d="M84 28 C89 24 94 31 89 36 C84 38 81 31 84 28 Z" fill="#d8ffd6" />
         </svg>
       );
     case 'doom':
@@ -63,9 +67,9 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
     case 'oath':
       return (
         <svg className="vfx-svg vfx-oath" viewBox="0 0 120 120" aria-hidden="true">
-          <rect x="44" y="6" width="32" height="108" rx="8" fill="rgba(242, 193, 78, 0.38)" />
-          <line x1="60" y1="6" x2="60" y2="114" stroke="#fff2c2" strokeWidth="6" strokeLinecap="round" />
-          <line x1="34" y1="44" x2="86" y2="44" stroke="#f2c14e" strokeWidth="5" strokeLinecap="round" />
+          <path d="M60 4 L72 48 L112 60 L72 72 L60 116 L48 72 L8 60 L48 48 Z" fill="rgba(242, 193, 78, 0.36)" />
+          <path d="M60 8 L66 52 L104 60 L66 68 L60 112 L54 68 L16 60 L54 52 Z" fill="#fff4cc" />
+          <path d="M24 26 Q60 48 96 26 Q72 60 96 94 Q60 72 24 94 Q48 60 24 26 Z" fill="none" stroke="#f2c14e" strokeWidth="2.2" opacity="0.85" />
         </svg>
       );
     case 'slash':

@@ -33,11 +33,13 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
     >
       {/* Top Whisper Header */}
       <div className="class-select-top">
-        <button type="button" className="hud-icon-btn" onClick={onBack}>
+        <button type="button" className="hud-icon-btn class-back-btn" onClick={onBack}>
           ← Back
         </button>
-        <h2 className="class-select-heading">CHOOSE YOUR VESSEL</h2>
-        <div style={{ width: 64 }} />
+        <div className="class-select-heading-wrap">
+          <h2 className="class-select-heading">CHOOSE YOUR VESSEL</h2>
+          <div className="class-heading-filigree" aria-hidden="true" />
+        </div>
       </div>
 
       {/* Main StS-style Diorama Showcase (Hero Standee + Signature Cards — NO stat spreadsheet!) */}

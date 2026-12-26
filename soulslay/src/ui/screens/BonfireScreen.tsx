@@ -24,9 +24,19 @@ import {
 } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttributeKey, CardInstance, GameState } from '../../engine/types';
-import { BONFIRE_BG } from '../artMap';
+import { BONFIRE_BG, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
-import { AnvilIcon, CompassIcon, FlameIcon, RelicArtIcon, RingIcon, SparkIcon } from '../components/GameIcons';
+import {
+  AnvilIcon,
+  AttrSigilIcon,
+  CompassIcon,
+  FlameIcon,
+  HeartIcon,
+  RelicArtIcon,
+  RingIcon,
+  SoulFlameIcon,
+  SparkIcon,
+} from '../components/GameIcons';
 
 interface BonfireScreenProps {
   state: GameState;
@@ -55,7 +65,7 @@ function getAttrDeltaPreview(
     case 'vitality':
       return `HP ${computeMaxHp(baseHp, cur)} → ${computeMaxHp(baseHp, next)}`;
     case 'endurance':
-      return `Start 🛡 ${computeStartingBlock(cur)} → ${computeStartingBlock(next)} · Card +${computeCardBlockBonus(cur)} → +${computeCardBlockBonus(next)}`;
+      return `Start Block ${computeStartingBlock(cur)} → ${computeStartingBlock(next)} · Card +${computeCardBlockBonus(cur)} → +${computeCardBlockBonus(next)}`;
     case 'might':
       return `Innate Str +${computeInnateStrength(cur)} → +${computeInnateStrength(next)}`;
     case 'arcana':
@@ -92,6 +102,7 @@ export function BonfireScreen({
     card: CardInstance;
   } | null>(null);
   const [restFlash, setRestFlash] = useState(false);
+  const [levelFlash, setLevelFlash] = useState(false);
 
   const node = state.map.nodes[state.currentNodeId];
   const otherLitBonfires = Object.values(state.map.nodes).filter(
@@ -104,6 +115,12 @@ export function BonfireScreen({
     setRestFlash(true);
     setTimeout(() => setRestFlash(false), 600);
     onRest();
+  };
+
+  const handleLevelClick = (key: AttributeKey) => {
+    setLevelFlash(true);
+    setTimeout(() => setLevelFlash(false), 450);
+    onLevelUp(key);
   };
 
   return (
@@ -148,7 +165,8 @@ export function BonfireScreen({
               <FlameIcon size={44} className="bonfire-emblem-svg" style={{ color: '#ff9d3b' }} />
               <strong className="bonfire-emblem-label">Rest</strong>
               <span className="bonfire-emblem-sub">
-                ♥ {state.hp} → {state.maxHp}
+                <HeartIcon size={12} style={{ color: '#e8534a', verticalAlign: '-1px', marginRight: 3 }} />
+                {state.hp} → {state.maxHp}
               </span>
             </button>
 
@@ -160,7 +178,10 @@ export function BonfireScreen({
             >
               <SparkIcon size={42} className="bonfire-emblem-svg" style={{ color: '#4ecdc4' }} />
               <strong className="bonfire-emblem-label">Level Up</strong>
-              <span className="bonfire-emblem-sub">✦ {state.souls}</span>
+              <span className="bonfire-emblem-sub">
+                <SoulFlameIcon size={12} style={{ color: '#4ecdc4', verticalAlign: '-1px', marginRight: 3 }} />
+                {state.souls}
+              </span>
             </button>
 
             <button
@@ -227,35 +248,65 @@ export function BonfireScreen({
           )}
 
           {mode === 'level' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 12, color: '#d8cbb8', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                <span>⚡ {computeBaseEnergy(state.attributes)}</span>
-                <span>⚔ +{computeInnateStrength(state.attributes)} Str</span>
-                <span>🃏 +{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
-                <span>🛡 -{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
+            <div className="soul-altar-layout">
+              {/* Left: Live Hero Vessel Standee pulsing with Soul Embers */}
+              <div className="soul-altar-vessel">
+                <div className={`soul-altar-standee-wrap ${levelFlash ? 'vessel-ascend' : ''}`}>
+                  <img
+                    src={getHeroArt(state.classId)}
+                    alt="Hero Vessel"
+                    className="soul-altar-standee"
+                    draggable={false}
+                  />
+                </div>
+                <div className="soul-altar-lvl">VESSEL LV.{state.level}</div>
+                <div className="soul-altar-summary">
+                  <span>{computeBaseEnergy(state.attributes)} Energy</span>
+                  <span>+{computeInnateStrength(state.attributes)} Innate Str</span>
+                  <span>+{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
+                  <span>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
+                </div>
               </div>
+
+              {/* Right: Engraved Attribute Runes with Segmented Brass Pips */}
               <div className="attr-grid">
                 {ATTRIBUTE_ORDER.map((key) => {
                   const meta = ATTRIBUTE_META[key];
                   const val = state.attributes[key];
                   const cost = getAttributeLevelUpCost(state.level, key, val);
+                  const canAfford = state.souls >= cost;
+                  const pipCount = Math.min(10, Math.max(1, val));
                   return (
                     <div key={key} className="attr-row">
-                      <div>
-                        <div style={{ fontWeight: 700, color: meta.color }}>
-                          {meta.name}: <span style={{ color: '#fff' }}>{val}</span>
-                        </div>
-                        <div style={{ fontSize: 11, color: '#e6d8be', fontWeight: 600 }}>
-                          {getAttrDeltaPreview(state, registry, key)}
+                      <div className="attr-sigil-col">
+                        <AttrSigilIcon attr={key} size={20} style={{ color: meta.color, flexShrink: 0 }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, color: meta.color, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontFamily: 'var(--font-display)', fontSize: 13 }}>{meta.name}</span>
+                            <span style={{ color: '#fff4df', fontSize: 14 }}>{val}</span>
+                            <span className="attr-pip-strip" aria-hidden="true">
+                              {Array.from({ length: 10 }, (_, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`attr-pip ${idx < pipCount ? 'filled' : ''}`}
+                                  style={idx < pipCount ? { background: meta.color } : undefined}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#dfd1b8' }}>
+                            {getAttrDeltaPreview(state, registry, key)}
+                          </div>
                         </div>
                       </div>
                       <button
                         className="btn btn-sm btn-primary"
-                        disabled={state.souls < cost}
-                        onClick={() => onLevelUp(key)}
+                        disabled={!canAfford}
+                        onClick={() => handleLevelClick(key)}
                         data-testid={`levelup-${key}`}
                       >
-                        +1 (✦{cost})
+                        <SoulFlameIcon size={11} style={{ color: '#9cf5ee', verticalAlign: '-1px', marginRight: 3 }} />
+                        {cost}
                       </button>
                     </div>
                   );
@@ -266,8 +317,8 @@ export function BonfireScreen({
 
           {mode === 'relics' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 12, color: '#d8cbb8' }}>
-                Equipped <strong>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel{' '}
+              <div style={{ fontSize: 13, color: '#d8cbb8', fontFamily: 'var(--font-display)', letterSpacing: '0.04em' }}>
+                Equipped <strong style={{ color: 'var(--gold)' }}>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel{' '}
                 <strong>{state.relics.length}/{state.maxRelicStockpile}</strong>
               </div>
               <div className="relic-grid">
@@ -278,38 +329,47 @@ export function BonfireScreen({
                   const nextCopies = getCopiesForNextLevel(inst.copies);
                   const curVal = getRelicValue(def, inst.copies);
                   const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
-                  const progressPct = nextCopies
-                    ? Math.min(100, Math.round((inst.copies / nextCopies) * 100))
-                    : 100;
+                  const totalPips = nextCopies ? Math.min(8, nextCopies) : 5;
+                  const filledPips = nextCopies
+                    ? Math.min(totalPips, Math.round((inst.copies / nextCopies) * totalPips))
+                    : totalPips;
                   return (
                     <div
                       key={inst.defId}
                       className={`relic-card ${inst.equipped ? 'equipped' : ''}`}
                       data-testid={`relic-${inst.defId}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          <RelicArtIcon defId={inst.defId} size={24} />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-display)', fontSize: 13.5 }}>
+                          <span className={`relic-art-aura ${inst.equipped ? 'active' : ''}`}>
+                            <RelicArtIcon defId={inst.defId} size={26} />
+                          </span>
                           {def.name}
                         </strong>
-                        <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
-                          Lv.{lvl} {nextCopies ? `(${inst.copies}/${nextCopies})` : '(MAX)'}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          {inst.equipped && <span className="relic-wax-seal">EQUIPPED</span>}
+                          <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
+                            Lv.{lvl}
+                          </span>
                         </span>
                       </div>
-                      <div style={{ fontSize: 12, color: '#e2d6c2' }}>
+                      <div style={{ fontSize: 12.5, color: '#e2d6c2' }}>
                         {formatRelicDescription(def, inst.copies)}
                       </div>
-                      <div className="relic-merge-bar-wrap">
-                        <div className="relic-merge-bar-track">
-                          <div className="relic-merge-bar-fill" style={{ width: `${progressPct}%` }} />
-                        </div>
-                        {nextVal !== null && (
-                          <span style={{ fontSize: 10.5, color: 'var(--soul)' }}>
-                            Next Lv.{lvl + 1}: {curVal} → {nextVal}
-                          </span>
-                        )}
+                      {/* Glowing Soul-Gem Merge Pips (NO flat HTML progress bar!) */}
+                      <div className="relic-gem-row">
+                        <span className="relic-gem-pips" aria-label={`Merge progress ${inst.copies} of ${nextCopies ?? inst.copies}`}>
+                          {Array.from({ length: totalPips }, (_, idx) => (
+                            <span key={idx} className={`soul-gem-pip ${idx < filledPips ? 'lit' : ''}`} />
+                          ))}
+                        </span>
+                        <span style={{ fontSize: 11, color: 'var(--soul)' }}>
+                          {nextVal !== null
+                            ? `${inst.copies}/${nextCopies} → Lv.${lvl + 1} (${curVal}→${nextVal})`
+                            : 'MAX LEVEL'}
+                        </span>
                       </div>
-                      <div style={{ display: 'flex', gap: 12, marginTop: 'auto' }}>
+                      <div style={{ display: 'flex', gap: 14, marginTop: 'auto' }}>
                         <button
                           type="button"
                           className="game-link-btn"
@@ -317,7 +377,7 @@ export function BonfireScreen({
                           onClick={() => onToggleRelic(inst.defId)}
                           data-testid={`toggle-relic-${inst.defId}`}
                         >
-                          {inst.equipped ? 'Unequip' : 'Equip'}
+                          {inst.equipped ? '✦ Unequip' : '✦ Equip'}
                         </button>
                         {!inst.equipped && (
                           <button
@@ -326,7 +386,7 @@ export function BonfireScreen({
                             style={{ padding: '2px 0', fontSize: 12 }}
                             onClick={() => onDismantleRelic(inst.defId)}
                           >
-                            Dismantle (+✦{45 * inst.copies})
+                            Dismantle (+{45 * inst.copies})
                           </button>
                         )}
                       </div>

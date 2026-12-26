@@ -103,9 +103,9 @@ export function CardView({
 
   const descText = liveMetrics?.description ?? descriptionOverride ?? r.description;
   const tagHint = r.exhaust
-    ? '💨'
+    ? 'EXH'
     : r.retain
-      ? '📌'
+      ? 'RET'
       : r.maxUpgrades > 1
         ? `+${r.maxUpgrades}`
         : '';

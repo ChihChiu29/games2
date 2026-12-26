@@ -345,3 +345,146 @@ export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId:
       return <RingIcon size={size} style={{ color: '#f2c14e' }} {...rest} />;
   }
 }
+
+export function HeartIcon({ size = 16, ...rest }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path
+        d="M12 20.6C12 20.6 3.5 15.2 3.5 9.1C3.5 6.1 5.8 3.8 8.6 3.8C10.3 3.8 11.4 4.7 12 5.9C12.6 4.7 13.7 3.8 15.4 3.8C18.2 3.8 20.5 6.1 20.5 9.1C20.5 15.2 12 20.6 12 20.6Z"
+        fill="currentColor"
+        stroke="#220909"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M7.4 7.5C6.5 8.2 6.2 9.4 6.5 10.4" stroke="rgba(255,230,220,0.55)" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function SoulFlameIcon({ size = 16, ...rest }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path
+        d="M12 2.2L15.4 8.6L21.8 12L15.4 15.4L12 21.8L8.6 15.4L2.2 12L8.6 8.6L12 2.2Z"
+        fill="currentColor"
+        stroke="#0c2624"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.6" fill="#e6fffd" />
+    </svg>
+  );
+}
+
+export function BloodDropIcon({ size = 16, ...rest }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+      <path
+        d="M12 3C12 3 5.5 10.6 5.5 15A6.5 6.5 0 0 0 18.5 15C18.5 10.6 12 3 12 3Z"
+        fill="currentColor"
+        stroke="#260606"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M9.2 14.5C9.2 16 10 17.2 11.2 17.8" stroke="rgba(255,210,210,0.55)" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function AttrSigilIcon({
+  attr,
+  size = 20,
+  ...rest
+}: IconProps & { attr: string }) {
+  switch (attr) {
+    case 'vitality':
+      return <HeartIcon size={size} {...rest} />;
+    case 'endurance':
+      return <ShieldIcon size={size} {...rest} />;
+    case 'might':
+      return <SwordIcon size={size} {...rest} />;
+    case 'arcana':
+      return <SparkIcon size={size} {...rest} />;
+    case 'insight':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+          <path d="M2.5 12C5 7.2 8.2 5.2 12 5.2C15.8 5.2 19 7.2 21.5 12C19 16.8 15.8 18.8 12 18.8C8.2 18.8 5 16.8 2.5 12Z" fill="currentColor" fillOpacity="0.24" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="3.4" fill="currentColor" />
+          <circle cx="12" cy="12" r="1.3" fill="#181210" />
+        </svg>
+      );
+    case 'focus':
+      return <FlameIcon size={size} {...rest} />;
+    case 'ward':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+          <path d="M12 2.8L20 12L12 21.2L4 12L12 2.8Z" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="3" fill="currentColor" />
+        </svg>
+      );
+    case 'luck':
+    default:
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...rest}>
+          <path d="M12 2.5L14.5 9.5L21.5 12L14.5 14.5L12 21.5L9.5 14.5L2.5 12L9.5 9.5L12 2.5Z" fill="currentColor" stroke="#1c140a" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
+  }
+}
+
+export function EnergyOrbSvg({
+  energy,
+  maxEnergy,
+  shake,
+}: {
+  energy: number;
+  maxEnergy: number;
+  shake: boolean;
+}) {
+  const depleted = energy <= 0;
+  return (
+    <div
+      className={`energy-medallion ${depleted ? 'depleted' : ''} ${shake ? 'energy-shake' : ''}`}
+      data-testid="combat-energy"
+    >
+      <svg className="energy-medallion-svg" viewBox="0 0 88 88" width="66" height="66" aria-hidden="true">
+        <defs>
+          <radialGradient id="emberCore" cx="42%" cy="35%" r="62%">
+            <stop offset="0%" stopColor={depleted ? '#5a4e46' : '#fff0a8'} />
+            <stop offset="45%" stopColor={depleted ? '#362d28' : '#e87820'} />
+            <stop offset="100%" stopColor={depleted ? '#1a1513' : '#6e1f08'} />
+          </radialGradient>
+        </defs>
+        {/* Outer hand-forged iron & brass ring with cardinal rivets */}
+        <circle cx="44" cy="44" r="39" fill="#181210" stroke="#c9933a" strokeWidth="2.6" />
+        <circle
+          cx="44"
+          cy="44"
+          r="34"
+          fill="url(#emberCore)"
+          stroke={depleted ? '#5c4e43' : '#ffd57a'}
+          strokeWidth="1.6"
+        />
+        {/* Rotating filigree dashed ring */}
+        <circle
+          cx="44"
+          cy="44"
+          r="36.5"
+          fill="none"
+          stroke={depleted ? 'rgba(180,160,140,0.22)' : 'rgba(255,224,148,0.65)'}
+          strokeWidth="1.6"
+          strokeDasharray="6 8"
+          className={depleted ? undefined : 'energy-filigree-spin'}
+        />
+        {/* 4 cardinal brass diamonds */}
+        <polygon points="44,1 48,6 44,11 40,6" fill="#e5b152" stroke="#1a110b" strokeWidth="1" />
+        <polygon points="44,77 48,82 44,87 40,82" fill="#e5b152" stroke="#1a110b" strokeWidth="1" />
+        <polygon points="1,44 6,40 11,44 6,48" fill="#e5b152" stroke="#1a110b" strokeWidth="1" />
+        <polygon points="77,44 82,40 87,44 82,48" fill="#e5b152" stroke="#1a110b" strokeWidth="1" />
+      </svg>
+      <span className="energy-medallion-num">
+        {energy}/{maxEnergy}
+      </span>
+    </div>
+  );
+}

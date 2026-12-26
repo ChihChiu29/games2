@@ -11,7 +11,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
-import { CardStackIcon, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
+import { CardStackIcon, EnergyOrbSvg, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -871,14 +871,11 @@ export function CombatScreen({
       {/* BOTTOM HAND & CONTROLS (Graphical Deck Stacks — NO CSS circle wrappers!) */}
       <div className="combat-bottom">
         <div className="corner-stack">
-          <div
-            className={`energy-orb ${energyShake ? 'energy-shake' : ''}`}
-            data-testid="combat-energy"
-          >
-            <span>
-              {combat.energy}/{combat.maxEnergy}
-            </span>
-          </div>
+          <EnergyOrbSvg
+            energy={combat.energy}
+            maxEnergy={combat.maxEnergy}
+            shake={energyShake}
+          />
           <button
             type="button"
             className="pile-deck-btn"

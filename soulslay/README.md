@@ -35,6 +35,17 @@ cd soulslay
 
 ## Changelog
 
+### Content v0.9.3 (Energy Medallion Shake Cascade Fix — OTA Only)
+- Fixed CSS cascade/specificity so `.energy-medallion.energy-shake` and `.energy-medallion.depleted.energy-shake` win over `.energy-medallion` / `.depleted` and display the crimson drop-shadow flash reliably.
+
+### Content v0.9.2 (Energy Medallion Shake Silhouette & Altar Polish — OTA Only)
+- Fixed `.energy-shake` on `EnergyOrbSvg` to use `filter: drop-shadow(...)` instead of square `box-shadow`, and removed remaining OS emojis from the Bonfire Soul-Vessel Altar readouts.
+
+### Content v0.9.1 (Anti-Office-UI Overhaul: SVG Energy Medallion, Soul-Vessel Altar, Soul-Gem Pips & Antique Grimoire Typography — OTA Only)
+- **Bespoke SVG Burning Ember Energy Medallion (`EnergyOrbSvg`):** Replaced the flat CSS circle Energy Orb with an iron-and-brass compass medallion with rotating filigree ring and glowing ember core.
+- **Soul-Vessel Level-Up Altar & Soul-Gem Relic Pips:** Replaced the Bonfire Level-Up table with a live pulsing Hero standee + per-attribute SVG sigils and segmented brass pips; replaced flat HTML Relic progress bars with glowing Soul-Gem diamond pips and golden `EQUIPPED` wax seals.
+- **Zero Office/Web Chrome Remaining:** Switched `--font-ui` from `Inter`/`system-ui` to antique book-serif (`Crimson Pro` / `Palatino` / `Georgia`), replaced OS emojis (`♥`, `✦`, `🩸`, `💨`, `📌`) with custom SVG game icons & tabletop runes (`EXH`/`RET`), replaced the Shop's CSS `border: 2px dashed` wireframe with a double-trimmed crimson-gold tapestry rug, chamfered keyword callouts & pointed release banners, and styled custom dark-brass scrollbars. Codified the Anti-Office-UI rules in [docs/gen_ui.md](docs/gen_ui.md).
+
 ### Content v0.9.0 (Zero Rectangular Web Buttons — Pointed StS Banners, Unwrapped Statuses & Engraved Ledgers — OTA Only)
 - **Pointed StS-Style Game Banners:** Replaced all plain HTML rectangular `.btn` buttons (`End Turn`, `Embark`, `Engage Battle`, `Proceed`, Forge actions, Event choices) with hand-cut pointed/chamfered dark-fantasy brass & iron banners (`clip-path: polygon(...)`).
 - **Borderless Engraved Navigation & Secondary Links:** Replaced rectangular `← Map`, `✕`, `Equip`/`Unequip`, and `Dismantle` buttons with clean borderless engraved `.game-link-btn` glyphs.

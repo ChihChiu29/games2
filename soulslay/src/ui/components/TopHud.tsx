@@ -2,7 +2,7 @@ import { formatRelicDescription, getEquippedRelics, getRelicLevel } from '../../
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import type { GlossaryEntry } from '../glossary';
-import { CardStackIcon, MenuBarsIcon, RelicArtIcon, VolumeIcon } from './GameIcons';
+import { BloodDropIcon, CardStackIcon, HeartIcon, MenuBarsIcon, RelicArtIcon, SoulFlameIcon, VolumeIcon } from './GameIcons';
 
 interface TopHudProps {
   state: GameState;
@@ -45,10 +45,12 @@ export function TopHud({
         </span>
 
         <span className="hud-stat hud-hp-text" data-testid="hud-hp">
-          ♥ {state.hp}/{state.maxHp}
+          <HeartIcon size={15} style={{ color: '#e8534a' }} />
+          {state.hp}/{state.maxHp}
         </span>
         <span className="hud-stat hud-souls-text" data-testid="hud-souls">
-          ✦ {state.souls}
+          <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} />
+          {state.souls}
         </span>
 
         {state.bloodstain && (
@@ -64,7 +66,8 @@ export function TopHud({
             }
             data-testid="hud-bloodstain"
           >
-            🩸 {state.bloodstain.souls}
+            <BloodDropIcon size={14} style={{ color: '#ff6b6b' }} />
+            {state.bloodstain.souls}
           </button>
         )}
       </div>

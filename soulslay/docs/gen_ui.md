@@ -2,7 +2,11 @@
 
 ## Design Principles
 
-1. **This is a GAME, not a presentation.** Do not use typical web design; prefer vivid, lively, graphical ways to show info.
+1. **This is a GAME, not a presentation or office software.** Never use typical web/SaaS/office UI patterns—prefer vivid, lively, tactile, graphical ways to show info:
+   - **Zero system sans-serif chrome:** Use antique book-serif (`Crimson Pro` / `Georgia`) & display serif (`Cinzel`)—never `Inter` or `system-ui` dashboards.
+   - **Zero plain HTML rectangles, dashed dropzones, or OS scrollbars:** Every button is a hand-cut pointed StS banner or borderless engraved link; rugs and folios use chamfered tapestry/parchment silhouettes and custom dark-brass scrollbars.
+   - **Zero HTML progress bars, Jira tag pills, or cookie-bar dialogs:** Represent relic merge progress with **glowing Soul-Gem diamond pips**, attribute growth with **sigils + segmented brass pips + a live pulsing Hero standee**, and confirmations as clean borderless whispers.
+   - **Zero OS emojis in HUD/cards:** Use custom hand-inked SVG game glyphs (`HeartIcon`, `SoulFlameIcon`, `BloodDropIcon`, `EnergyOrbSvg`, `RelicArtIcon`, `CardStackIcon`).
 2. **Do not add a UI component unless it's for a good reason.** Every element on screen must earn its space—if information can live directly on the world, character, card, or map, don't add another bar, box, pill, or modal.
 3. **Icons & Silhouettes First, Details on Examination:** Communicate at a glance with vivid iconography and distinct shapes; tuck math, rules, and drop tables behind touch-friendly inspection.
 4. **Zero Mental Math & Clear Feedback:** Show live effective damage, incoming damage vs. Block, lethal indicators, Before → After previews, and vivid outcome showcases—never mutate state silently.

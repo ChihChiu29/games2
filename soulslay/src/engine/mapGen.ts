@@ -1,3 +1,4 @@
+import { CONTINENT_3D_STRUCTURES, LANDMARK_FOOTPRINT_CLEARANCE } from './landmarks';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type { MapNode, MapNodeType, WorldMap } from './types';
@@ -446,6 +447,9 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
   const isTooClose = (x: number, y: number, minDist = 108): boolean => {
     for (const bn of bossNodes) {
       if (Math.hypot(x - bn.x, y - bn.y) < 155) return true;
+    }
+    for (const lm of CONTINENT_3D_STRUCTURES) {
+      if (Math.hypot(x - lm.x, y - lm.y) < LANDMARK_FOOTPRINT_CLEARANCE + 8) return true;
     }
     for (const n of placedNodes) {
       if (Math.hypot(x - n.x, y - n.y) < minDist) return true;

@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.6 (Task #9 Fix: Keep Cathedral & Forest Arch Landmarks on Solid Land — OTA Only)
+- **Land-Footprint Fix (`landmarks.ts`, `engine.test.ts`):** Shifted `s3d_gl_cathedral` (`2240, 1950`) onto the Golden Plateau Island and `s3d_un_arch_w` (`785, 716`) onto Overgrown Undercroft forest terrain (preserving `y < POI.y` backdrop Y-sorting and `>= 72` POI clearance), and added `isWorldPointWalkable` assertion for all 20 landmarks in Vitest.
+
+### Content v3.9.5 (Task #9: 3D Landmark Backdrop Clearance & Zero POI Overlap — OTA Only)
+- **Architectural Landmark Clearance (`landmarks.ts`, `LandmarkStructure3D.tsx`, `mapGen.ts`):** Extracted `CONTINENT_3D_STRUCTURES` into headless `engine/landmarks.ts` and offset all 20 3D cardboard landmarks `-76` world units north behind their associated Boss/Shop/Bonfire/Minion POIs so props frame standees as Paper Mario backdrops without overlapping standee bases; enforced `LANDMARK_FOOTPRINT_CLEARANCE` in dense POI generation so seeded encounters never spawn inside architectural footprints.
+- **Automated Regression Guard (`engine.test.ts`):** Added 25th Vitest test verifying every 3D landmark across multiple seeds maintains clean footprint clearance from all ~200 map POIs.
+
 ### Content v3.9.4 (Task #8 Fix: Multi-Tag Plaque Clearance, Skill/Power Tag Contrast & Unblockable Preview — OTA Only)
 - **Plaque Layout & Contrast (`CardView.tsx`, `styles.css`):** Widened `.illus-type-label` (`left/right: 18%`) and added `.has-tags` compact typography (`6.2px`, `5.4px` under `max-height: 500px`) so multi-tag cards (`ATTACK INN·EXH`, `SKILL RET·EXH`) never clip at any card width; darkened `.illus-tag-hint` to `#7a3e00` on light Skill/Power plaques for crisp readability.
 - **Unblockable Damage Live Preview (`combat.ts`):** Included `unblockable` in `computeLiveCardMetrics` damage substitution so `nb_spectral_lance` and `rg_radiant_lance` show live boosted/nerfed damage numbers.

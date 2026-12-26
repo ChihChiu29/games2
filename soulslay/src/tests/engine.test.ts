@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
+import { CONTINENT_3D_STRUCTURES, LANDMARK_FOOTPRINT_CLEARANCE } from '../engine/landmarks';
 import type { CardInstance } from '../engine/types';
 import { getCardArt, getEnemyArt } from '../ui/artMap';
 import { getCardTagHints, tokenizeCardDescription } from '../ui/components/CardView';
@@ -1351,5 +1352,23 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(getCardTagHints(crescRes)).toEqual(['RET', 'EXH']);
     const carnRes = resolveCard({ uid: 't_ca', defId: 'ic_carnage', upgrades: 0 }, CONTENT_REGISTRY.cards['ic_carnage']);
     expect(getCardTagHints(carnRes)).toEqual(['ETH']);
+  });
+
+  it('maintains collision-free footprint clearance between all 3D landmarks and all map POIs (Task #9)', () => {
+    for (const lm of CONTINENT_3D_STRUCTURES) {
+      expect(isWorldPointWalkable(lm.x, lm.y), `Landmark ${lm.id} at (${lm.x},${lm.y}) sits in water/void`).toBe(true);
+    }
+    for (const seed of [42, 1337, 3950]) {
+      const run = createNewRun('ironclad', seed, CONTENT_REGISTRY);
+      for (const lm of CONTINENT_3D_STRUCTURES) {
+        for (const node of Object.values(run.map.nodes)) {
+          const dist = Math.hypot(node.x - lm.x, node.y - lm.y);
+          expect(
+            dist,
+            `Landmark ${lm.id} overlaps POI ${node.id} (dist=${dist.toFixed(1)}) on seed ${seed}`,
+          ).toBeGreaterThanOrEqual(LANDMARK_FOOTPRINT_CLEARANCE - 6);
+        }
+      }
+    }
   });
 });

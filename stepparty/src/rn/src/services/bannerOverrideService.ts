@@ -180,17 +180,31 @@ export function useBannerOverride(state: PawPartyState): OverrideGachaSeason | n
   return overrideSeason;
 }
 
+function weightForSkin(sk: GachaSkin & { weight?: number }): number {
+  if (typeof sk.weight === 'number' && sk.weight > 0) return sk.weight;
+  switch (sk.rarity) {
+    case 'legend':
+      return 3;
+    case 'epic':
+      return 5;
+    case 'rare':
+      return 8;
+    default:
+      return 12;
+  }
+}
+
 /**
- * Performs a 100% Pure-OTA Gacha draw against an overridden `GachaSeason` via `PlatformBridge.fs`,
- * matching native `GachaEngine.roll` ticket spend, pity, and `unlockedSkinsMeta` schema verbatim.
+ * Performs a 100% Pure-OTA Gacha draw against any `GachaSeason` (global or overridden)
+ * via `PlatformBridge.fs` using pure weighted RNG (no Star Dust / no pity guarantee).
  */
-export async function drawFromOverrideBanner(
+export async function drawFromBanner(
   state: PawPartyState,
-  season: OverrideGachaSeason,
-): Promise<{ ok: true; roll: GachaRollData } | { ok: false; error: string }> {
+  season: GachaSeason | OverrideGachaSeason,
+): Promise<{ ok: true; roll: GachaRollData } | { ok: false; error: string; fallbackNative?: boolean }> {
   const uid = (state.profile.userId || '').trim();
   if (!uid || !PlatformBridge.isAvailable()) {
-    return { ok: false, error: 'Bridge unavailable' };
+    return { ok: false, error: 'Bridge unavailable', fallbackNative: true };
   }
   if (state.isOffline) {
     return { ok: false, error: 'Offline' };
@@ -203,20 +217,17 @@ export async function drawFromOverrideBanner(
   const doc = await PlatformBridge.fs.getDoc<{
     spentSteps?: unknown;
     bonusTickets?: unknown;
-    starDust?: unknown;
     unlockedSkinIds?: unknown;
     stepsPerDrawOverride?: unknown;
   }>(docPath);
 
   if (!doc.exists || !doc.data || typeof doc.data.spentSteps !== 'number') {
-    return { ok: false, error: 'Gacha state not initialized yet' };
+    return { ok: false, error: 'Gacha state not initialized yet', fallbackNative: true };
   }
 
   const serverSpentSteps = Math.max(0, Math.floor(doc.data.spentSteps));
   const serverBonusTickets =
     typeof doc.data.bonusTickets === 'number' ? Math.max(0, Math.floor(doc.data.bonusTickets)) : 0;
-  const serverStarDust =
-    typeof doc.data.starDust === 'number' ? Math.max(0, Math.floor(doc.data.starDust)) : 0;
   const serverUnlocked = new Set<string>(
     Array.isArray(doc.data.unlockedSkinIds)
       ? doc.data.unlockedSkinIds.filter((x): x is string => typeof x === 'string')
@@ -234,15 +245,13 @@ export async function drawFromOverrideBanner(
     return { ok: false, error: 'Not enough tickets' };
   }
 
-  // Exact GachaEngine.roll logic
-  const unowned = season.skins.filter(sk => !serverUnlocked.has(sk.id));
-  const guaranteedByPity = serverStarDust >= season.pityThreshold && unowned.length > 0;
-  const pool = guaranteedByPity ? unowned : season.skins;
-  const totalWeight = pool.reduce((sum, sk) => sum + Math.max(1, sk.weight || 1), 0);
+  // Pure weighted RNG across all skins in the banner (no pity / no Star Dust)
+  const pool = season.skins;
+  const totalWeight = pool.reduce((sum, sk) => sum + weightForSkin(sk), 0);
   let pick = Math.floor(Math.random() * totalWeight);
   let chosen = pool[pool.length - 1];
   for (const sk of pool) {
-    const w = Math.max(1, sk.weight || 1);
+    const w = weightForSkin(sk);
     if (pick < w) {
       chosen = sk;
       break;
@@ -251,11 +260,6 @@ export async function drawFromOverrideBanner(
   }
 
   const isNew = !serverUnlocked.has(chosen.id);
-  const nextDust = guaranteedByPity
-    ? 0
-    : isNew
-      ? serverStarDust
-      : Math.min(season.pityThreshold, serverStarDust + 1);
   const useBonus = serverBonusTickets > 0;
   const nowMs = Date.now();
 
@@ -274,7 +278,6 @@ export async function drawFromOverrideBanner(
   const updates: Record<string, unknown> = {
     unlockedSkinIds: PlatformBridge.fs.arrayUnion(chosen.id),
     [`unlockedSkinsMeta.${chosen.id}`]: skinMetaPayload,
-    starDust: nextDust,
     updatedAt: nowMs,
     expireAt: PlatformBridge.fs.timestampMs(nowMs + PLAYER_TTL_MS),
   };
@@ -291,7 +294,7 @@ export async function drawFromOverrideBanner(
     roll: {
       skin: chosen,
       isNew,
-      guaranteedByPity,
+      guaranteedByPity: false,
     },
   };
 }

@@ -79,12 +79,7 @@ export function GachaResultDialog({
       title={
         roll.isNew
           ? t3(lang, 'NEW PET!', '獲得新角色！', '새 펫 획득!')
-          : t3(lang, '+1 Star Dust', '獲得星星碎片 +1', '별가루 +1 획득')
-      }
-      subtitle={
-        roll.guaranteedByPity
-          ? t3(lang, '🌟 Pity Guaranteed New Pet!', '🌟 保底必中未擁有角色！', '🌟 천장 확정 새 펫!')
-          : undefined
+          : t3(lang, 'Already Owned!', '已經擁有囉！', '이미 보유한 펫!')
       }
       onClose={onClose}
       centerBody

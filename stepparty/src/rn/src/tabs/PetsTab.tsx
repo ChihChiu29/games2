@@ -7,7 +7,7 @@ import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
-import { drawFromOverrideBanner, useBannerOverride } from '../services/bannerOverrideService';
+import { drawFromBanner, useBannerOverride } from '../services/bannerOverrideService';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
@@ -50,13 +50,9 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
 
   const handleDrawGacha = async () => {
     if (isDrawingAny || activeAvailableTickets <= 0) return;
-    if (!overrideSeason) {
-      PawPartyBridge.drawGacha();
-      return;
-    }
     setDrawingOverride(true);
     try {
-      const res = await drawFromOverrideBanner(state, overrideSeason);
+      const res = await drawFromBanner(state, activeSeason);
       if (res.ok) {
         dialog.openDialog({
           id: 'ota_gacha_result',
@@ -64,6 +60,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             <GachaResultDialog roll={res.roll} state={live ?? state} onClose={close} />
           ),
         });
+      } else if (res.fallbackNative && !overrideSeason) {
+        PawPartyBridge.drawGacha();
       } else {
         notify.toast(`⚠️ ${res.error}`, 'error');
       }
@@ -277,20 +275,6 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               <Text style={styles.mutedText}>
                 {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}{' '}
                 {t3(lang, 'steps', '步', '걸음')}
-              </Text>
-              <Text
-                style={[
-                  styles.mutedText,
-                  state.gachaState.starDust >= activeSeason.pityThreshold && {
-                    color: COLORS.coral,
-                    fontWeight: '800',
-                  },
-                ]}
-              >
-                ✨ {state.gachaState.starDust}/{activeSeason.pityThreshold}
-                {state.gachaState.starDust >= activeSeason.pityThreshold
-                  ? t3(lang, ' (Pity Ready!)', ' (保底就緒!)', ' (확정 준비!)')
-                  : ''}
               </Text>
             </View>
             <View style={styles.progressTrack}>

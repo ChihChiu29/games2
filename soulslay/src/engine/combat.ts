@@ -289,6 +289,9 @@ export function previewEnemyIntentDamage(
   if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
     dmg = Math.floor(dmg * 1.5);
   }
+  if ((combat.playerStatuses.intangible ?? 0) > 0 && dmg > 1) {
+    dmg = 1;
+  }
   return { base, effective: Math.max(0, dmg), hits };
 }
 

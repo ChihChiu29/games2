@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.5 (Round 2 Task #3: Intangible Clamp in `previewEnemyIntentDamage` — OTA Only)
+- **Accurate Intangible Intent Previews (`combat.ts`, `engine.test.ts`):** Clamped `previewEnemyIntentDamage` to `1` when `playerStatuses.intangible > 0` (after Wrath/Vulnerable, preserving `0`-damage hits and multi-hit counts) so enemy intent badges and hero lethal-danger slices match actual `applyDamageToPlayer` damage under `Wraith Form` / `Pale Decree`; added 29th Vitest test.
+
 ### Content v4.0.4 (Round 2 Task #2 Fix: Atomic `Malaise+` `xBonus` vs Artifact — OTA Only)
 - **Atomic `Malaise+` (`types.ts`, `silent.ts`, `combat.ts`, `engine.test.ts`):** Added `xBonus` on `apply_status` so `Malaise+` applies `-(X+1)` Strength and `+(X+1)` Weak in 2 atomic debuff steps (matching StS Artifact consumption: 1 Artifact blocks all `-(X+1)` Strength, 2 Artifact blocks both); added Vitest coverage for `Malaise+` vs Artifact and non-Artifact `Dark Shackles` end-of-turn restore.
 

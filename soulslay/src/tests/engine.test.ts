@@ -1565,4 +1565,40 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r1.combat!.enemies[0].statuses.strength).toBe(0);
     expect(r1.combat!.enemies[0].statuses.gain_strength ?? 0).toBe(0);
   });
+
+  it('clamps previewEnemyIntentDamage to 1 under Intangible matching actual hit (R2 Task #3)', () => {
+    let r = createNewRun('silent', 7703, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const enemy = r.combat!.enemies[0];
+
+    // Huge single hit with Wrath + Vulnerable -> clamped to 1 under Intangible
+    enemy.currentIntent = { type: 'attack', damage: 45, label: 'Execution' };
+    r.combat!.stance = 'wrath';
+    r.combat!.playerStatuses.vulnerable = 2;
+    expect(previewEnemyIntentDamage(r.combat!, enemy)).toEqual({ base: 45, effective: 135, hits: 1 });
+
+    r.combat!.playerStatuses.intangible = 2;
+    expect(previewEnemyIntentDamage(r.combat!, enemy)).toEqual({ base: 45, effective: 1, hits: 1 });
+
+    // Multi-hit attack clamps each hit to 1 while preserving hit count
+    enemy.currentIntent = { type: 'attack', damage: 8, hits: 4, label: 'Flurry' };
+    expect(previewEnemyIntentDamage(r.combat!, enemy)).toEqual({ base: 8, effective: 1, hits: 4 });
+
+    // 0-damage attack (e.g. heavy negative Strength) stays 0 under Intangible (never raised to 1)
+    enemy.statuses.strength = -20;
+    expect(previewEnemyIntentDamage(r.combat!, enemy)).toEqual({ base: 8, effective: 0, hits: 4 });
+
+    // Actual enemy turn execution matches previewed 1-damage hit
+    enemy.statuses.strength = 0;
+    enemy.currentIntent = { type: 'attack', damage: 45, label: 'Execution' };
+    for (const extra of r.combat!.enemies.slice(1)) {
+      extra.currentIntent = { type: 'defend', block: 5, label: 'Guard' };
+    }
+    r.combat!.block = 0;
+    const hpBefore = r.hp;
+    const preview = previewEnemyIntentDamage(r.combat!, enemy)!;
+    expect(preview.effective).toBe(1);
+    r = endTurnAction(r, CONTENT_REGISTRY);
+    expect(r.hp).toBe(hpBefore - preview.effective);
+  });
 });

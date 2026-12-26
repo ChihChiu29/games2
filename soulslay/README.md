@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.8.1 (Full-Width Turn Banner Keyframe Alignment Fix — OTA Only)
+- **Fixed `.turn-banner` Keyframe Centering (`styles.css`):** Removed stale `translateX(-50%)` from `@keyframes turn-banner-pop` so the full-width Dark Souls mist-and-gold Turn Banner stays dead-center across the battlefield.
+
+### Content v2.8.0 (P0 Officeware Overhaul: Vellum Lore-Slips, Orbiting Defect Orbs & Forged Battle HUD — OTA Only)
+- **Aged Vellum Lore-Slip (`OverlayScreens.tsx`, `TopHud.tsx`, `glossary.ts`, `styles.css`):** Replaced the dark SaaS `InspectPopover` alert modal with a warm antique vellum lore-slip featuring an enlarged brass-framed Relic medallion, dark sepia ink, and crimson wax-seal close stamp.
+- **Orbiting Defect Arcane Orb Halo (`CombatScreen.tsx`, `styles.css`):** Replaced plain CSS circle orbs and dashed empty slots with a curved orbiting arc of bespoke SVG crystal orbs (Lightning, Frost, Dark, Plasma) and engraved antique-brass astrolabe sockets.
+- **Forged Iron HP Troughs, Sweeping Dark Souls Turn Banner & Rune-Chevron Targeting (`CombatScreen.tsx`, `styles.css`):** Replaced `999px` pill HP bars, boxy brown turn banners, boxed lethal alerts, and dashed PowerPoint targeting arrows with forged iron-and-brass troughs, a full-width mist-and-gold Turn Banner, borderless crimson execution skull seals, sculpted war-bell End Turn button, and an animated rune-chevron targeting chain.
+- **Parchment Scroll Map Interact Ribbon & Compass-Rose Thumbstick (`styles.css`):** Upgraded the Map Interact FAB into a pointed parchment scroll with a circular crimson wax `[E]` seal and engraved N/S/E/W brass compass ticks on the virtual thumbstick.
+
 ### Content v2.7.0 (Y-Sorted 2.5D Occlusion, 1.0× Default Zoom, Art Audit & Image Recycling Repo — OTA Only)
 - **True Y-Sorted 2.5D Depth Occlusion (`WorldMapScreen.tsx`):** Merged all cardboard architectural structures, POIs, enemies/bosses, and the Hero into a single Y-sorted depth pass so walking north/behind any structure naturally occludes the hero behind it.
 - **`1.0×` Default Gaming Zoom (`WorldMapScreen.tsx`):** Set `GAMING_ZOOM = 1.0` (with 2.5D tilt active at `>= 0.82×`) as the default camera zoom.

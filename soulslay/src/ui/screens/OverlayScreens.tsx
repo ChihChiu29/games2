@@ -577,22 +577,33 @@ export function InspectPopover({
   onClose: () => void;
 }) {
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="lore-slip-backdrop" onClick={onClose}>
       <div
-        className="inspect-card"
-        style={{ borderColor: entry.accent ?? 'var(--border-gold)' }}
+        className="lore-vellum-slip"
         onClick={(e) => e.stopPropagation()}
         data-testid="inspect-popover"
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <strong style={{ fontFamily: 'var(--font-display)', color: entry.accent ?? '#f2e4cc', fontSize: 15 }}>
-            {entry.title}
-          </strong>
-          <button type="button" className="game-link-btn" onClick={onClose}>
+        <div className="lore-vellum-header">
+          {entry.relicId && (
+            <div className="lore-relic-medallion">
+              <RelicArtIcon defId={entry.relicId} size={42} />
+            </div>
+          )}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="lore-vellum-title">{entry.title}</div>
+          </div>
+          <button
+            type="button"
+            className="lore-wax-close"
+            onClick={onClose}
+            aria-label="Close"
+            title="Dismiss"
+          >
             ✕
           </button>
         </div>
-        <p style={{ margin: 0, fontSize: 13, color: '#e5dac7', lineHeight: 1.45 }}>{entry.body}</p>
+        <div className="lore-vellum-divider" />
+        <p className="lore-vellum-body">{entry.body}</p>
       </div>
     </div>
   );

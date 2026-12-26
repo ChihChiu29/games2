@@ -2631,19 +2631,19 @@ body,
 @keyframes turn-banner-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -40%) scale(0.86);
+    transform: translateY(-40%) scale(0.92);
   }
   20% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.03);
+    transform: translateY(-50%) scale(1.02);
   }
   75% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translateY(-50%) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -58%) scale(0.96);
+    transform: translateY(-58%) scale(0.98);
   }
 }
 
@@ -3928,4 +3928,269 @@ body,
 .dev-debug-row strong {
   color: #fff3d6;
   font-weight: 700;
+}
+
+/* === v2.8.0 P0 OFFICEWARE ERADICATION (VELLUM LORE-SLIP, ORB HALO, FORGED HP TROUGHS, DARK SOULS BANNERS) === */
+
+/* 1. Artifact / Relic / Status Vellum Lore-Slip (replaces dark SaaS modal!) */
+.lore-slip-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: radial-gradient(circle at 50% 45%, rgba(16, 10, 6, 0.32), rgba(10, 6, 4, 0.68));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.lore-vellum-slip {
+  position: relative;
+  width: min(390px, 92vw);
+  padding: 16px 20px 18px;
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 248, 226, 0.52), transparent 60%),
+    linear-gradient(180deg, #f2e4c6 0%, #e1cda4 100%);
+  border: 2px solid #7d5b2f;
+  box-shadow:
+    inset 0 0 0 3px rgba(244, 232, 204, 0.72),
+    inset 0 0 0 4.5px rgba(125, 91, 47, 0.55),
+    0 14px 36px rgba(0, 0, 0, 0.78);
+  clip-path: polygon(
+    10px 0%, calc(100% - 10px) 0%, 100% 10px,
+    100% calc(100% - 10px), calc(100% - 10px) 100%,
+    10px 100%, 0% calc(100% - 10px), 0% 10px
+  );
+  color: #26180c;
+  animation: card-pop-in 0.18s ease-out;
+}
+
+.lore-vellum-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lore-relic-medallion {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #473220 0%, #23160c 100%);
+  border: 2px solid #b58638;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.8), 0 3px 8px rgba(42, 24, 10, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lore-vellum-title {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #3b1d0c;
+  line-height: 1.2;
+}
+
+.lore-wax-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid #591612;
+  background: radial-gradient(circle at 35% 30%, #c93b2e 0%, #801b16 70%, #4d0d0a 100%);
+  color: #f8e4c8;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(32, 12, 8, 0.55);
+  flex-shrink: 0;
+}
+
+.lore-wax-close:hover {
+  filter: brightness(1.15);
+  transform: scale(1.08);
+}
+
+.lore-vellum-divider {
+  height: 1.5px;
+  margin: 10px 0;
+  background: linear-gradient(90deg, transparent, rgba(112, 74, 34, 0.65), transparent);
+}
+
+.lore-vellum-body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: #2b1b0e;
+  line-height: 1.48;
+}
+
+/* 2. Defect Orbiting Arcane Halo & Brass Astrolabe Sockets */
+.hero-orbs-arc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: -4px;
+  z-index: 4;
+}
+
+.orb-astrolabe-empty,
+.orb-crystal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+}
+
+.orb-crystal-svg {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
+  animation: orb-hover-pulse 2.8s ease-in-out infinite;
+}
+
+.orb-crystal-val {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fffaf0;
+  text-shadow: 0 1px 3px #000, 0 0 5px #000;
+  pointer-events: none;
+}
+
+@keyframes orb-hover-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/* 3. Forged Iron-and-Brass Health Troughs (NO 999px SaaS pill bars or barber-pole stripes!) */
+.hp-bar-track {
+  border-radius: 2px;
+  border: 1.5px solid #8a6e44;
+  background: linear-gradient(180deg, #16100e 0%, #241916 100%);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.hp-bar-fill {
+  border-radius: 1px;
+  background: linear-gradient(180deg, #c9382e 0%, #8f1d19 60%, #5e110e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 196, 178, 0.35);
+}
+
+.hp-bar-danger-slice {
+  background: linear-gradient(180deg, #ff8f5c 0%, #d92b2b 100%);
+  animation: pulse-soft 0.9s ease-in-out infinite;
+}
+
+/* 4. Sweeping Dark Souls Mist-and-Gold Turn Banner & Borderless Crimson Lethal Seal */
+.turn-banner {
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  width: 100%;
+  padding: 14px 0;
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid rgba(212, 168, 78, 0.55);
+  border-bottom: 1px solid rgba(212, 168, 78, 0.55);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 11, 9, 0.86) 24%,
+    rgba(22, 15, 11, 0.92) 50%,
+    rgba(16, 11, 9, 0.86) 76%,
+    transparent 100%
+  );
+  box-shadow: none;
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.28em;
+  color: #f4d68c;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 18px rgba(232, 148, 44, 0.5);
+  text-align: center;
+}
+
+.lethal-badge {
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  color: #ff6259;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  text-shadow: 0 1px 4px #000, 0 0 10px rgba(255, 58, 48, 0.85);
+}
+
+/* 5. Sculpted Bronze War-Bell End Turn Button & Animated Rune-Chevron Targeting Chain */
+.end-turn-btn {
+  border-radius: 2px;
+  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
+  padding: 9px 22px;
+  background: linear-gradient(180deg, #4f3a27 0%, #2b1e14 100%);
+  border: 1.5px solid #b58b4c;
+  color: #f5e6c8;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72);
+}
+
+.end-turn-btn.end-turn-ready {
+  background: linear-gradient(180deg, #b85c1c 0%, #6e290c 100%);
+  border-color: #f6cd66;
+  color: #fff6dc;
+  box-shadow: 0 0 18px rgba(242, 168, 56, 0.65), 0 4px 10px rgba(0, 0, 0, 0.78);
+}
+
+.targeting-chain-flow {
+  animation: targeting-march 0.75s linear infinite;
+}
+
+@keyframes targeting-march {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 6. Parchment Scroll Map Interact Ribbon (Wax [E] Seal) & Compass-Rose Virtual Stick */
+.map-interact-fab {
+  border-radius: 2px;
+  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
+  padding: 9px 24px;
+  background: linear-gradient(180deg, #f0e0be 0%, #d8c092 100%);
+  border: 2px solid #6e4e24;
+  color: #2b190b;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.68);
+}
+
+.map-interact-kbd {
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  background: radial-gradient(circle at 35% 30%, #c93b2e 0%, #7d1914 75%);
+  border: 1.5px solid #4d0d0a;
+  color: #fbe6c4;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.virtual-stick-base {
+  background:
+    radial-gradient(circle, rgba(44, 30, 18, 0.62) 0%, rgba(22, 14, 9, 0.88) 72%),
+    repeating-conic-gradient(from -2deg, rgba(212, 161, 69, 0.35) 0deg 4deg, transparent 4deg 90deg);
+  border: 2.5px solid rgba(196, 152, 78, 0.72);
 }

@@ -588,13 +588,29 @@ export function CombatScreen({
               ))}
           </div>
 
-          {/* Defect Channeled Orbs floating above Hero Standee */}
+          {/* Defect Channeled Orbs: Curved Orbiting Arcane Halo & Brass Astrolabe Sockets */}
           {combat.orbSlots > 0 && (
-            <div className="hero-orbs-row" data-testid="hero-orbs">
+            <div className="hero-orbs-arc" data-testid="hero-orbs">
               {Array.from({ length: combat.orbSlots }, (_, idx) => {
                 const orb = combat.orbs[idx];
+                const mid = (combat.orbSlots - 1) / 2;
+                const rel = idx - mid;
+                const arcLift = Math.round(rel * rel * 5.5);
                 if (!orb) {
-                  return <span key={idx} className="orb-slot-empty" title="Empty Orb Slot" />;
+                  return (
+                    <span
+                      key={idx}
+                      className="orb-astrolabe-empty"
+                      style={{ transform: `translateY(${arcLift}px)` }}
+                      title="Empty Arcane Conduit"
+                    >
+                      <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                        <circle cx="18" cy="18" r="14" fill="rgba(16, 12, 10, 0.55)" stroke="#9a7c4e" strokeWidth="1.6" strokeDasharray="3 3" />
+                        <circle cx="18" cy="18" r="9" fill="none" stroke="rgba(186, 152, 98, 0.45)" strokeWidth="1" />
+                        <path d="M18 2 L18 7 M18 29 L18 34 M2 18 L7 18 M29 18 L34 18" stroke="#b8945c" strokeWidth="1.4" />
+                      </svg>
+                    </span>
+                  );
                 }
                 const label =
                   orb.type === 'lightning'
@@ -607,10 +623,39 @@ export function CombatScreen({
                 return (
                   <span
                     key={idx}
-                    className={`orb-medallion orb-${orb.type}`}
+                    className={`orb-crystal orb-${orb.type}`}
+                    style={{ transform: `translateY(${arcLift}px)` }}
                     title={`${orb.type.toUpperCase()} Orb (${label})`}
                   >
-                    {label}
+                    <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" className="orb-crystal-svg">
+                      {orb.type === 'lightning' && (
+                        <g>
+                          <circle cx="20" cy="20" r="15" fill="rgba(255, 206, 68, 0.25)" stroke="#f5c64e" strokeWidth="1.8" />
+                          <circle cx="20" cy="20" r="11" fill="#d98916" stroke="#fff0a6" strokeWidth="1.4" />
+                          <path d="M22 6 L14 20 L21 20 L17 34 L27 18 L20 18 Z" fill="#fff7cc" opacity="0.9" />
+                        </g>
+                      )}
+                      {orb.type === 'frost' && (
+                        <g>
+                          <polygon points="20,3 34,12 34,28 20,37 6,28 6,12" fill="rgba(116, 204, 255, 0.28)" stroke="#9be0ff" strokeWidth="1.8" />
+                          <polygon points="20,8 30,15 30,25 20,32 10,25 10,15" fill="#2c7cb8" stroke="#d8f4ff" strokeWidth="1.3" />
+                        </g>
+                      )}
+                      {orb.type === 'dark' && (
+                        <g>
+                          <circle cx="20" cy="20" r="15" fill="rgba(118, 44, 186, 0.32)" stroke="#c084fc" strokeWidth="1.8" />
+                          <circle cx="20" cy="20" r="10" fill="#1e0d2e" stroke="#a855f7" strokeWidth="1.6" />
+                          <path d="M9 17 Q20 8 31 17 Q20 26 9 17" fill="none" stroke="#e9d5ff" strokeWidth="1.3" opacity="0.8" />
+                        </g>
+                      )}
+                      {orb.type === 'plasma' && (
+                        <g>
+                          <circle cx="20" cy="20" r="15" fill="rgba(255, 138, 60, 0.3)" stroke="#ffb86c" strokeWidth="1.8" />
+                          <circle cx="20" cy="20" r="10" fill="#ea580c" stroke="#fef08a" strokeWidth="1.5" />
+                        </g>
+                      )}
+                    </svg>
+                    <span className="orb-crystal-val">{label}</span>
                   </span>
                 );
               })}
@@ -1064,23 +1109,31 @@ export function CombatScreen({
         </div>
       )}
 
-      {/* StS Curved SVG Targeting Arrow Overlay */}
+      {/* StS Flowing Rune-Chevron Targeting Chain Overlay (NO PowerPoint dashed lines!) */}
       {arrowPath && drag && (
         <svg className="targeting-svg" aria-hidden="true">
           <path
             d={arrowPath}
             fill="none"
-            stroke={drag.hoveredEnemyUid ? '#ff4d4d' : '#f2a649'}
-            strokeWidth="5"
-            strokeDasharray="10 8"
+            stroke={drag.hoveredEnemyUid ? 'rgba(255, 58, 58, 0.35)' : 'rgba(242, 182, 72, 0.32)'}
+            strokeWidth="12"
             strokeLinecap="round"
+          />
+          <path
+            d={arrowPath}
+            fill="none"
+            stroke={drag.hoveredEnemyUid ? '#ff5247' : '#f2c14e'}
+            strokeWidth="4.5"
+            strokeDasharray="3 13"
+            strokeLinecap="round"
+            className="targeting-chain-flow"
           />
           <g transform={`translate(${drag.curX}, ${drag.curY}) rotate(${arrowAngle})`}>
             <polygon
-              points="12,0 -8,-9 -4,0 -8,9"
-              fill={drag.hoveredEnemyUid ? '#ff4d4d' : '#f2c14e'}
-              stroke="#120d14"
-              strokeWidth="1.5"
+              points="16,0 -10,-11 -3,0 -10,11"
+              fill={drag.hoveredEnemyUid ? '#ff4d4d' : '#f4c85a'}
+              stroke="#24130a"
+              strokeWidth="2"
             />
           </g>
         </svg>

@@ -91,7 +91,8 @@ export function TopHud({
                 onInspect({
                   title: `${def.name} (Lv.${lvl} · ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'})`,
                   body: formatRelicDescription(def, r.copies),
-                  accent: '#f2c14e',
+                  accent: '#9c6b1c',
+                  relicId: def.id,
                 })
               }
               data-testid={`hud-relic-${r.defId}`}

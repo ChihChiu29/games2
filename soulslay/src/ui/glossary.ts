@@ -5,6 +5,7 @@ export interface GlossaryEntry {
   body: string;
   icon?: string;
   accent?: string;
+  relicId?: string;
 }
 
 export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {

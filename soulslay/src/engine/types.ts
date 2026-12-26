@@ -117,6 +117,7 @@ export type EffectStep =
       status: StatusId;
       amount: number;
       xTimes?: boolean;
+      xBonus?: number;
       target: 'self' | 'target' | 'all_enemies';
       scaleArcana?: boolean;
     }
@@ -186,7 +187,8 @@ export type EffectStep =
   | { kind: 'vault_extra_turn' }
   | { kind: 'wish_choice'; upgraded: boolean }
   | { kind: 'judgment_execute'; threshold: number }
-  | { kind: 'exhaust_card_instance'; card: CardInstance };
+  | { kind: 'exhaust_card_instance'; card: CardInstance }
+  | { kind: 'temp_strength_down'; amount: number; target: 'target' | 'all_enemies' };
 
 export type CombatChoiceKind =
   | 'discard_from_hand'

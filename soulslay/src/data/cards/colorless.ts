@@ -35,8 +35,8 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
     { upgraded: { target: 'all_enemies', description: 'Apply 2 Weak to ALL enemies.', effects: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'all_enemies' }] } }),
   makeCard('cl_dark_shackles', 'Dark Shackles', 'skill', 'uncommon', 'colorless', 0, 'single_enemy',
     'Enemy loses 9 Strength this turn. Exhaust.',
-    [{ kind: 'apply_status', status: 'strength', amount: -9, target: 'target' }, { kind: 'apply_status', status: 'gain_strength', amount: 9, target: 'target' }],
-    { exhaust: true, upgraded: { description: 'Enemy loses 15 Strength this turn. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -15, target: 'target' }, { kind: 'apply_status', status: 'gain_strength', amount: 15, target: 'target' }] } }),
+    [{ kind: 'temp_strength_down', amount: 9, target: 'target' }],
+    { exhaust: true, upgraded: { description: 'Enemy loses 15 Strength this turn. Exhaust.', effects: [{ kind: 'temp_strength_down', amount: 15, target: 'target' }] } }),
   simpleAtk('cl_dramatic_entrance', 'Dramatic Entrance', 'uncommon', 'colorless', 0, 8, 12, {
     innate: true, all: true, exhaust: true, vfx: 'cleave',
     desc: 'Innate. Deal 8 damage to ALL enemies. Exhaust.', upgDesc: 'Innate. Deal 12 damage to ALL enemies. Exhaust.',

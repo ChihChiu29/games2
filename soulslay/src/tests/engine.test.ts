@@ -1497,4 +1497,72 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.hp).toBe(0);
     expect(run.screen).toBe('death');
   });
+
+  it('blocks negative stat debuffs and Fasting/Choked with Artifact without granting permanent Strength (R2 Task #2)', () => {
+    // 1. Core Surge (+1 Artifact) blocks Hyperbeam (-3 Focus) cleanly!
+    let r1 = createNewRun('defect', 4030, CONTENT_REGISTRY, 0, 'dev');
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    r1.combat!.energy = 10;
+    r1.combat!.enemies[0].hp = 300;
+    r1.combat!.hand = [
+      { uid: 'cs1', defId: 'df_core_surge', upgrades: 0 },
+      { uid: 'hb1', defId: 'df_hyperbeam', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'cs1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r1.combat!.playerStatuses.artifact).toBe(1);
+    r1 = playCardAction(r1, 'hb1', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.playerStatuses.artifact ?? 0).toBe(0);
+    expect(r1.combat!.playerStatuses.focus_orb ?? 0).toBe(0); // Focus loss blocked!
+
+    // 2. Artifact blocks Fasting's energy-loss debuff
+    r1.combat!.playerStatuses.artifact = 1;
+    r1.combat!.hand = [{ uid: 'fst1', defId: 'wa_fasting', upgrades: 0 }];
+    r1 = playCardAction(r1, 'fst1', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.playerStatuses.fasting ?? 0).toBe(0);
+    expect(r1.combat!.playerStatuses.artifact ?? 0).toBe(0);
+
+    // 3. Enemy Artifact blocks Disarm, Dark Shackles (NO permanent +9 Str!), Piercing Wail, and Choke
+    r1.combat!.enemies[0].statuses.artifact = 4;
+    r1.combat!.enemies[0].statuses.strength = 0;
+    r1.combat!.hand = [
+      { uid: 'dis1', defId: 'ic_disarm', upgrades: 0 },
+      { uid: 'shk1', defId: 'cl_dark_shackles', upgrades: 0 },
+      { uid: 'pw1', defId: 'si_piercing_wail', upgrades: 0 },
+      { uid: 'chk_a', defId: 'si_choke', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'dis1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'shk1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'pw1', undefined, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'chk_a', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r1.combat!.enemies[0].statuses.artifact ?? 0).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.strength ?? 0).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.gain_strength ?? 0).toBe(0); // No permanent +Str bug!
+    expect(r1.combat!.enemies[0].statuses.choked ?? 0).toBe(0);
+
+    // 4. Malaise+ (X=2) applies -(X+1) Str and +(X+1) Weak atomically: 2 Artifact blocks BOTH completely!
+    r1.combat!.enemies[0].statuses.artifact = 2;
+    r1.combat!.enemies[0].statuses.strength = 0;
+    r1.combat!.enemies[0].statuses.weak = 0;
+    r1.combat!.energy = 2;
+    r1.combat!.hand = [{ uid: 'mal_p', defId: 'si_malaise', upgrades: 1 }];
+    r1 = playCardAction(r1, 'mal_p', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r1.combat!.enemies[0].statuses.artifact ?? 0).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.strength ?? 0).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.weak ?? 0).toBe(0);
+
+    // 5. Without Artifact, Dark Shackles reduces Strength during enemy turn and restores it at end of enemy turn
+    for (const e of r1.combat!.enemies) {
+      e.statuses.strength = 0;
+      e.statuses.artifact = 0;
+      e.currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    }
+    r1.combat!.energy = 3;
+    r1.combat!.hand = [{ uid: 'shk2', defId: 'cl_dark_shackles', upgrades: 0 }];
+    r1 = playCardAction(r1, 'shk2', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r1.combat!.enemies[0].statuses.strength).toBe(-9);
+    expect(r1.combat!.enemies[0].statuses.gain_strength).toBe(9);
+    r1 = endTurnAction(r1, CONTENT_REGISTRY);
+    expect(r1.combat!.enemies[0].statuses.strength).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.gain_strength ?? 0).toBe(0);
+  });
 });

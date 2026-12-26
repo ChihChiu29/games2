@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.4 (Round 2 Task #2 Fix: Atomic `Malaise+` `xBonus` vs Artifact — OTA Only)
+- **Atomic `Malaise+` (`types.ts`, `silent.ts`, `combat.ts`, `engine.test.ts`):** Added `xBonus` on `apply_status` so `Malaise+` applies `-(X+1)` Strength and `+(X+1)` Weak in 2 atomic debuff steps (matching StS Artifact consumption: 1 Artifact blocks all `-(X+1)` Strength, 2 Artifact blocks both); added Vitest coverage for `Malaise+` vs Artifact and non-Artifact `Dark Shackles` end-of-turn restore.
+
+### Content v4.0.3 (Round 2 Task #2: Artifact Blocks Negative Stat Debuffs & Coupled Piercing Wail/Dark Shackles — OTA Only)
+- **Authentic Artifact Debuff Blocking (`combat.ts`, `types.ts`, `silent.ts`, `colorless.ts`, `engine.test.ts`):** Updated `addStatus` so `Artifact` blocks negative `strength`/`dexterity`/`focus_orb` debuffs (`Disarm`, `Malaise`, `Hyperbeam`, `Piercing Wail`, `Dark Shackles`), added `fasting` and `choked` to `DEBUFF_STATUSES`, and introduced coupled `temp_strength_down` for `Piercing Wail` and `Dark Shackles` so Artifact blocking `-Strength` never grants permanent `+Strength`; added 28th Vitest test.
+
 ### Content v4.0.2 (Round 2 Task #1 Fix: Lethal-Thorns Multi-Hit Stop & No Lifesteal/Feed Resurrection — OTA Only)
 - **Lethal-Thorns Guards (`combat.ts`, `engine.test.ts`):** Added `state.hp <= 0` stop guards to all multi-hit and AoE attack loops (`Finisher`, `Barrage`, `Fiend Fire`, `Sword Boomerang`, `Rip and Tear`, `Thunder Strike`, `Bowling Bash`, `Blizzard`, `Brilliance`, `damage_on_kill`) and guarded `lifesteal` (`Reaper`) and `damage_on_kill` (`Feed`) with `state.hp > 0` so lethal enemy Thorns never continues hitting or resurrects a dead player; expanded Vitest coverage for non-Attack Orb damage and lethal Reaper vs Thorns.
 

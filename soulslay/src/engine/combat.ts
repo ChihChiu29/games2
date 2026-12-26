@@ -59,14 +59,26 @@ const DEBUFF_STATUSES = new Set<StatusId>([
   'bias',
   'wraith_form',
   'no_draw',
+  'fasting',
+  'choked',
 ]);
 
-function addStatus(map: StatusMap, status: StatusId, amount: number): void {
-  if (amount === 0) return;
-  if (amount > 0 && DEBUFF_STATUSES.has(status) && (map.artifact ?? 0) > 0) {
+const STAT_DEBUFFABLE = new Set<StatusId>(['strength', 'dexterity', 'focus_orb']);
+
+function addStatus(
+  map: StatusMap,
+  status: StatusId,
+  amount: number,
+  bypassArtifact = false,
+): boolean {
+  if (amount === 0) return false;
+  const isDebuff =
+    (amount > 0 && DEBUFF_STATUSES.has(status)) ||
+    (amount < 0 && STAT_DEBUFFABLE.has(status));
+  if (!bypassArtifact && isDebuff && (map.artifact ?? 0) > 0) {
     map.artifact = (map.artifact ?? 1) - 1;
     if (map.artifact <= 0) delete map.artifact;
-    return;
+    return false;
   }
   const next = (map[status] ?? 0) + amount;
   if (next <= 0 && status !== 'strength' && status !== 'dexterity' && status !== 'focus_orb') {
@@ -74,6 +86,7 @@ function addStatus(map: StatusMap, status: StatusId, amount: number): void {
   } else {
     map[status] = next;
   }
+  return true;
 }
 
 function gainPlayerBlock(
@@ -1164,11 +1177,11 @@ function beginPlayerTurn(
     // Biased Cognition: lose Focus each turn; Wraith Form: lose Dexterity each turn
     const bias = combat.playerStatuses.bias ?? 0;
     if (bias > 0) {
-      addStatus(combat.playerStatuses, 'focus_orb', -bias);
+      addStatus(combat.playerStatuses, 'focus_orb', -bias, true);
     }
     const wf = combat.playerStatuses.wraith_form ?? 0;
     if (wf > 0) {
-      addStatus(combat.playerStatuses, 'dexterity', -wf);
+      addStatus(combat.playerStatuses, 'dexterity', -wf, true);
     }
     // Apply delayed Next-Turn Energy & Block (Flying Knee, Outmaneuver, Charge Battery, Dodge and Roll)
     if (combat.nextTurnEnergy > 0) {
@@ -1809,7 +1822,7 @@ function executeEffectStep(
     }
     case 'apply_status': {
       const arcanaBonus = step.scaleArcana ? computeArcanaBonus(state.attributes) : 0;
-      const baseAmt = step.xTimes ? step.amount * xValue : step.amount;
+      const baseAmt = step.xTimes ? step.amount * (xValue + (step.xBonus ?? 0)) : step.amount;
       const amt = baseAmt === 0 ? 0 : baseAmt + (baseAmt > 0 ? arcanaBonus : 0);
       if (amt === 0) break;
       if (step.target === 'self') {
@@ -2619,6 +2632,25 @@ function executeEffectStep(
       onCardExhausted(state, combat, step.card, registry, rng);
       break;
     }
+    case 'temp_strength_down': {
+      const list = step.target === 'all_enemies' ? livingEnemies : targets;
+      for (const enemy of list) {
+        if (enemy.hp <= 0) continue;
+        const applied = addStatus(enemy.statuses, 'strength', -step.amount);
+        if (applied) {
+          addStatus(enemy.statuses, 'gain_strength', step.amount, true);
+          pushVfx(state, combat, {
+            kind: 'status_applied',
+            targetId: enemy.uid,
+            status: 'strength',
+            value: -step.amount,
+          });
+        } else {
+          combat.log.push(`${enemy.name}'s Artifact blocked Strength loss!`);
+        }
+      }
+      break;
+    }
   }
 }
 
@@ -2746,7 +2778,7 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   // Flex temporary Strength loss expires at end of turn
   const strDown = combat.playerStatuses.strength_down ?? 0;
   if (strDown > 0) {
-    addStatus(combat.playerStatuses, 'strength', -strDown);
+    addStatus(combat.playerStatuses, 'strength', -strDown, true);
     delete combat.playerStatuses.strength_down;
   }
 

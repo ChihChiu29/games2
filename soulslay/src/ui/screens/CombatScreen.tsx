@@ -12,7 +12,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeStageSpec, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
-import { CardStackIcon, EnergyOrbSvg, OstySkullShieldIcon, ShieldIcon, SparkIcon, StarMedallionSvg, StatusSigilIcon, SwordIcon } from '../components/GameIcons';
+import { CardStackIcon, EnergyOrbSvg, HeartIcon, OstySkullShieldIcon, ShieldIcon, SkullIcon, SoulFlameIcon, SparkIcon, StarMedallionSvg, StatusSigilIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -26,6 +26,7 @@ interface CombatScreenProps {
   state: GameState;
   registry: ContentRegistry;
   enemyTurnBusy?: boolean;
+  modalOpen?: boolean;
   actingEnemyUid?: string | null;
   telegraphEnemyUid?: string | null;
   onPlayCard: (cardUid: string, targetEnemyUid?: string) => void;
@@ -57,12 +58,24 @@ interface FloatingVfx {
   targetId?: string;
   text: string;
   color: string;
+  icon?: 'skull' | 'shield' | 'heart' | 'soul';
+}
+
+function FloatingVfxGlyph({ icon }: { icon?: FloatingVfx['icon'] }) {
+  if (!icon) return null;
+  const st = { verticalAlign: '-2px', marginRight: 3 } as const;
+  if (icon === 'skull') return <SkullIcon size={13} style={st} />;
+  if (icon === 'shield') return <ShieldIcon size={13} style={st} />;
+  if (icon === 'heart') return <HeartIcon size={13} style={st} />;
+  if (icon === 'soul') return <SoulFlameIcon size={13} style={st} />;
+  return null;
 }
 
 export function CombatScreen({
   state,
   registry,
   enemyTurnBusy = false,
+  modalOpen = false,
   actingEnemyUid = null,
   telegraphEnemyUid = null,
   onPlayCard,
@@ -179,8 +192,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'poison',
           targetId: ev.targetId,
-          text: `☠ +${ev.value ?? 0}`,
+          text: `+${ev.value ?? 0}`,
           color: '#7ef08a',
+          icon: 'skull',
         });
         if (ev.targetId) {
           flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
@@ -216,8 +230,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'block',
           targetId: 'player',
-          text: `+${ev.value ?? 0} 🛡`,
+          text: `+${ev.value ?? 0}`,
           color: '#8cc9ff',
+          icon: 'shield',
         });
         shields.push({ id: 'player', mode: 'gain', key: ev.id });
       } else if (ev.kind === 'blocked_hit') {
@@ -226,8 +241,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'blocked_hit',
           targetId: 'player',
-          text: `🛡 Blocked ${ev.blocked ?? 0}!`,
+          text: `Blocked ${ev.blocked ?? 0}!`,
           color: '#7cd4ff',
+          icon: 'shield',
         });
         shields.push({ id: 'player', mode: 'gain', key: ev.id });
         if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
@@ -237,8 +253,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'block_break',
           targetId: 'player',
-          text: `🛡 -${ev.blocked ?? 0}`,
+          text: `-${ev.blocked ?? 0}`,
           color: '#7cd4ff',
+          icon: 'shield',
         });
         shields.push({ id: 'player', mode: 'break', key: ev.id });
       } else if (ev.kind === 'enemy_block') {
@@ -246,8 +263,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'enemy_block',
           targetId: ev.targetId,
-          text: `+${ev.value ?? 0} 🛡`,
+          text: `+${ev.value ?? 0}`,
           color: '#8cc9ff',
+          icon: 'shield',
         });
         if (ev.targetId) shields.push({ id: ev.targetId, mode: 'gain', key: ev.id });
       } else if (ev.kind === 'heal') {
@@ -255,8 +273,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'heal',
           targetId: 'player',
-          text: `+${ev.value ?? 0} ♥`,
+          text: `+${ev.value ?? 0}`,
           color: '#7ef0b8',
+          icon: 'heart',
         });
       } else if (ev.kind === 'hit_player') {
         playSfx('hit');
@@ -275,8 +294,9 @@ export function CombatScreen({
           id: ev.id,
           kind: 'soul_burst',
           targetId: 'player',
-          text: `+✦${ev.value ?? 0}`,
+          text: `+${ev.value ?? 0}`,
           color: '#4ecdc4',
+          icon: 'soul',
         });
       }
     }
@@ -451,6 +471,88 @@ export function CombatScreen({
     };
   }, [drag, combat, onPlayCard, scheduleTimer]);
 
+  // Combat keyboard shortcuts: 1-9/0 play/select hand card, E/Space End Turn, Escape cancel/close
+  useEffect(() => {
+    if (!combat || modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Escape') {
+        if (selectedCardUid) {
+          e.preventDefault();
+          setSelectedCardUid(null);
+        } else if (pendingChoice && pendingChoice.allowZero && onResolveChoice) {
+          e.preventDefault();
+          onResolveChoice([]);
+        } else if (choiceSelected.length > 0) {
+          e.preventDefault();
+          setChoiceSelected([]);
+        }
+        return;
+      }
+
+      if (enemyTurnBusy || pendingChoice) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'e' || e.key === ' ') {
+        e.preventDefault();
+        setSelectedCardUid(null);
+        onEndTurn();
+        return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        const idx = e.key === '0' ? 9 : Number(e.key) - 1;
+        const card = combat.hand[idx];
+        if (!card) return;
+        e.preventDefault();
+        const def = registry.cards[card.defId];
+        if (!def) return;
+        const playable = isCardPlayableInCombat(combat, card, registry);
+        if (!playable) {
+          setEnergyShake(true);
+          playSfx('click');
+          scheduleTimer(() => setEnergyShake(false), 380);
+          return;
+        }
+        const r = resolveCard(card, def);
+        if (r.target === 'single_enemy') {
+          const living = combat.enemies.filter((en) => en.hp > 0);
+          const targetId =
+            (selectedEnemyUid && living.some((en) => en.uid === selectedEnemyUid)
+              ? selectedEnemyUid
+              : living[0]?.uid) ?? undefined;
+          if (selectedCardUid === card.uid || living.length <= 1) {
+            setSelectedCardUid(null);
+            onPlayCard(card.uid, targetId);
+          } else {
+            setSelectedCardUid(card.uid);
+          }
+        } else {
+          setSelectedCardUid(null);
+          onPlayCard(card.uid, undefined);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    combat,
+    modalOpen,
+    enemyTurnBusy,
+    pendingChoice,
+    selectedCardUid,
+    selectedEnemyUid,
+    choiceSelected.length,
+    registry,
+    onPlayCard,
+    onEndTurn,
+    onResolveChoice,
+    scheduleTimer,
+  ]);
+
   if (!combat) return null;
 
   const cls = registry.classes[state.classId];
@@ -607,6 +709,7 @@ export function CombatScreen({
               .filter((v) => v.targetId === 'player')
               .map((v) => (
                 <span key={v.id} className="floating-num" style={{ color: v.color }}>
+                  <FloatingVfxGlyph icon={v.icon} />
                   {v.text}
                 </span>
               ))}
@@ -684,7 +787,8 @@ export function CombatScreen({
               <strong className="unit-name">{cls?.name}</strong>
               {unblockedIncoming >= state.hp && totalIncoming > 0 && (
                 <span className="lethal-badge" data-testid="hero-lethal-warn">
-                  ☠ -{unblockedIncoming}
+                  <SkullIcon size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                  -{unblockedIncoming}
                 </span>
               )}
             </div>
@@ -782,7 +886,7 @@ export function CombatScreen({
               focusedCardDef &&
               (resolveCard(focusedCardInst, focusedCardDef).target === 'all_enemies' || isActivelyPointedAt) &&
               computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
-            const intentStatusIcon = intent.status ? STATUS_GLOSSARY[intent.status]?.icon ?? '✨' : '';
+            const intentStatusId = intent.status ?? null;
 
             return (
               <div
@@ -807,6 +911,7 @@ export function CombatScreen({
                     .filter((v) => v.targetId === enemy.uid)
                     .map((v) => (
                       <span key={v.id} className="floating-num" style={{ color: v.color }}>
+                        <FloatingVfxGlyph icon={v.icon} />
                         {v.text}
                       </span>
                     ))}
@@ -862,14 +967,19 @@ export function CombatScreen({
                         <strong className="intent-num">{intent.block}</strong>
                       </span>
                     ) : null}
-                    {intentStatusIcon ? <span>{intentStatusIcon}</span> : null}
-                    {!dmgPreview && !intent.block && !intentStatusIcon ? (
+                    {intentStatusId ? (
+                      <span className="intent-pair">
+                        <StatusSigilIcon status={intentStatusId} size={18} />
+                      </span>
+                    ) : null}
+                    {!dmgPreview && !intent.block && !intentStatusId ? (
                       <SparkIcon size={23} style={{ color: '#f2c14e' }} />
                     ) : null}
                   </button>
                   {showLethal && (
                     <span className="lethal-badge" data-testid={`lethal-${enemy.defId}`}>
-                      ☠ LETHAL
+                      <SkullIcon size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                      LETHAL
                     </span>
                   )}
                 </div>

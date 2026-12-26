@@ -28,8 +28,8 @@
 
 ## S2 — Polish, UX, Audio & Code Hygiene
 
-- [ongoing] **12. Add Combat Keyboard Shortcuts & Clean Remaining Hardcoded Emojis (`CombatScreen.tsx`)** — Add `1–9` card play/select, `E`/`Space` End Turn, `Escape` cancel/close modal; replace remaining floating VFX emojis (`☠`, `🛡`, `♥`, `✨`) with crisp SVG icons.
-- [not started] **13. Persist Mute Setting & Enrich Web Audio SFX (`audio.ts`, `App.tsx`)** — Persist `muted` in `localStorage` and add distinct SFX for Orb channel/evoke, Stance switch, Doom execution, Relic proc, and Bonfire ambience.
+- [done@2026-12-26 07:14] **12. Add Combat Keyboard Shortcuts & Clean Remaining Hardcoded Emojis (`CombatScreen.tsx`)** — Add `1–9` card play/select, `E`/`Space` End Turn, `Escape` cancel/close modal; replace remaining floating VFX emojis (`☠`, `🛡`, `♥`, `✨`) with crisp SVG icons.
+- [ongoing] **13. Persist Mute Setting & Enrich Web Audio SFX (`audio.ts`, `App.tsx`)** — Persist `muted` in `localStorage` and add distinct SFX for Orb channel/evoke, Stance switch, Doom execution, Relic proc, and Bonfire ambience.
 - [not started] **14. Prune Dead CSS, Deduplicate `styles.css` & Sync `ART_AUDIT.md`** — Remove unused legacy CSS classes (`.bonfire-stage-panel`, `.inspect-card`, `.bonfire-drawer`), consolidate duplicate selectors, and regenerate `ART_AUDIT.md` accurately so it reflects 56/56 unique enemies and bespoke Defend art.
 - [not started] **15. Code-Split Vite Bundle (`App.tsx` / `vite.config.ts`)** — Split heavy screens/data chunks so Vite builds cleanly under the 500 KB chunk threshold.
 - [not started] **16. Default Mode Check (`gameMode: 'normal'` for Release)** — Keep `dev` toggleable in HUD, confirm whether default `createNewRun` should start in `'normal'` Fog-of-War mode once testing is complete.

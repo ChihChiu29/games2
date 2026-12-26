@@ -263,6 +263,20 @@ export function App() {
     return () => clearTimeout(t);
   }, [gameState?.toast]);
 
+  // Escape closes topmost overlay modal (InspectPopover -> PileModal -> DeckModal)
+  useEffect(() => {
+    if (!inspectEntry && !pileView && !showDeck) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (inspectEntry) setInspectEntry(null);
+      else if (pileView) setPileView(null);
+      else if (showDeck) setShowDeck(false);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [inspectEntry, pileView, showDeck]);
+
   const handleContinue = () => {
     const saved = loadSavedRun();
     if (saved) {
@@ -369,6 +383,7 @@ export function App() {
                 state={gameState}
                 registry={CONTENT_REGISTRY}
                 enemyTurnBusy={enemyTurnBusy}
+                modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
                 actingEnemyUid={actingEnemyUid}
                 telegraphEnemyUid={telegraphEnemyUid}
                 onRelicProc={handleRelicProc}

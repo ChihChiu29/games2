@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.12 (Task #12 Fix: Modal-Aware Combat Hotkeys, Escape Modal Close & Key-Repeat Guard — OTA Only)
+- **Overlay Modal Hotkey Guard (`App.tsx`, `CombatScreen.tsx`):** Passed `modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}` to `CombatScreen` so `1–9`/`E`/`Space` never fire behind open modals, wired `Escape` in `App.tsx` to close the topmost modal (`InspectPopover` → `PileModal` → `DeckModal`), and ignored `e.repeat` so holding a number key never chain-plays shifting cards.
+
+### Content v3.9.11 (Task #12: Combat Keyboard Shortcuts & SVG Floating VFX Icons — OTA Only)
+- **Combat Keyboard Shortcuts (`CombatScreen.tsx`):** Added `1`–`9`/`0` hand card select/play (auto-plays self/AOE/single-target cards or selects targetable cards on first press, fires energy shake if unplayable), `E`/`Space` to End Turn, and `Escape` to cancel selection or skip optional choice modals.
+- **Zero Hardcoded Emojis in Combat (`CombatScreen.tsx`):** Replaced all remaining raw OS emojis (`☠`, `🛡`, `♥`, `✨`, `✦`) in floating VFX numbers, lethal warnings, and enemy status intents with crisp `SkullIcon`, `ShieldIcon`, `HeartIcon`, `SoulFlameIcon`, and `StatusSigilIcon` SVGs.
+
 ### Content v3.9.10 (Task #11 Fix: Normalize Held Lethal-Combat Saves Against Softlock — OTA Only)
 - **Lethal-Hold Save Normalization (`App.tsx`, `game.ts`, `engine.test.ts`):** Normalized any held post-combat state (`screen === 'combat'` with `combat.result !== 'ongoing'`) to `'reward'` / `'death'` in both `persistRunNow` and `deserializeSave` so exiting or reloading during the 400ms dramatic lethal-hit pause can never softlock a save file.
 

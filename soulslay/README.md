@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.2.0 (Hand-Painted Paper Mario Cardboard Map Standees — OTA Only)
+- **10 Bespoke Hand-Painted Paper Cardboard Landmark Standees (`prop_*.webp`, `LandmarkStructure3D.tsx`):** Replaced all geometric SVG polygon structures with 10 hand-painted die-cut Paper Mario cardboard standees (Watchtower, Gilded Cathedral, Obsidian Citadel, Stone Aqueduct, Dark Souls Bonfire, Merchant Pavilion Tent, Runic Shrine Obelisk, Gilded Chest, Ruined Archway, and Abyssal Monolith) featuring crisp pale-parchment cutout borders and tabletop drop shadows across the 4K overworld map.
+
 ### Content v2.1.1 (Card Inline Number & Landscape-Phone Media Query Fixes — OTA Only)
 - **Fixed Inline Boosted/Nerfed Card Text (`CardView.tsx`, `styles.css`):** Wrapped card description inside `<span className="card-desc-text">` with `display: grid; align-content: safe center;` so dynamically colored numbers stay inline and overflowing text scrolls cleanly from the top.
 - **Fixed Landscape-Phone Card Breakpoint (`styles.css`):** Added `@media (max-height: 500px)` after `@media (max-height: 620px)` so compact landscape phones (`148px` card height) fit cleanly inside `.combat-bottom`.

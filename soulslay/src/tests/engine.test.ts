@@ -979,5 +979,13 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       expect(seenArt.has(art)).toBe(false);
       seenArt.set(art, enemy.id);
     }
+
+    // Also verify 100% of all enemyIds spawned on EVERY map node exist in CONTENT_REGISTRY.enemies!
+    const run = createNewRun('ironclad', 3720, CONTENT_REGISTRY);
+    for (const node of Object.values(run.map.nodes)) {
+      for (const eid of node.enemyIds ?? []) {
+        expect(CONTENT_REGISTRY.enemies[eid]).toBeDefined();
+      }
+    }
   });
 });

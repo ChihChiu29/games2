@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.7.2 (Task #2: Fixed 4 Broken Roaming Elite Enemy IDs — OTA Only)
+- **Map Elite Pool Fix (`mapGen.ts`, `engine.test.ts`):** Replaced 4 non-existent roaming elite IDs (`three_sentries`, `gremlin_leader`, `slavers_taskmaster`, `reptomancer`) that silently fell back to an Act I Cultist with valid bespoke-art elites (`sentry_construct`, `skulking_colony`, `taskmaster`, `spire_shield_spear`), and added a Vitest guard verifying 100% of all `node.enemyIds` across the generated map exist in `CONTENT_REGISTRY.enemies`.
+
 ### Content v3.7.1 (Task #1: v3.7.0 Event Contrast, Medallion Alignment, Stance SVG & Choice Ribbon Fixes — OTA Only)
 - **QA Polish (`OverlayScreens.tsx`, `CombatScreen.tsx`, `GameIcons.tsx`, `styles.css`):** Fixed light-on-light contrast inside resolved `.event-folio` (`event-outcome-text`, dark badge `.outcome-stat-tag`, dark `.relic-plaque-card`, darkened `ShrineIcon`, removed `!important` hacks); fixed `.vessel-pick-btn` horizontal circular medallion alignment, active bottom border, and compact media query; routed Player Stance `.status-btn` through `StatusSigilIcon` with `inline-flex` vertical alignment; fixed `.combat-choice-confirm-btn` `clip-path` drop-shadow/border truncation.
 

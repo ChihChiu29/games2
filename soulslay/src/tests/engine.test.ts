@@ -579,4 +579,41 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.screen).toBe('combat');
     expect(run.combat?.nodeId).toBe('ex_south_ruins');
   });
+
+  it('enforces strict semantic card art matching (Defend/Block Skills never get weapon/dagger art, Attacks never get shield/defend art)', () => {
+    const WEAPON_ART_TOKENS = ['dagger', 'shiv', 'strike', 'cleave', 'whirlwind', 'claw', 'slam', 'blade'];
+    const SHIELD_ART_TOKENS = ['_defend', 'card_guard', 'iron_fortress', 'tranquil_prayer'];
+
+    // 1. All 6 starter Defends must have unique bespoke shield/ward art!
+    const starterDefends = ['ic_defend', 'si_defend', 'df_defend', 'wa_defend', 'nb_defend', 'rg_defend'];
+    const defendArts = new Set<string>();
+    for (const id of starterDefends) {
+      const def = CONTENT_REGISTRY.cards[id];
+      expect(def, `Missing starter defend ${id}`).toBeTruthy();
+      const art = getCardArt(def.id, def.archetype, def.type);
+      expect(art).toContain(`card_${id}.webp`);
+      defendArts.add(art);
+    }
+    expect(defendArts.size).toBe(6);
+
+    // 2. No Defend / pure-Block Skill card may EVER display a dagger, sword, claw, or attack weapon!
+    for (const def of Object.values(CONTENT_REGISTRY.cards)) {
+      const art = getCardArt(def.id, def.archetype, def.type).toLowerCase();
+      const hasDamage = def.effects.some((e) => e.kind.includes('damage'));
+      const hasBlock = def.effects.some((e) => e.kind === 'block');
+      const isPureDefendSkill = def.type === 'skill' && hasBlock && !hasDamage && !def.id.includes('dagger') && !def.id.includes('shiv') && !def.id.includes('blade') && !def.id.includes('forge');
+      if (isPureDefendSkill) {
+        for (const tok of WEAPON_ART_TOKENS) {
+          expect(art.includes(tok), `Pure Defend/Block Skill ${def.id} (${def.name}) got weapon art ${art}`).toBe(false);
+        }
+      }
+      // 3. No pure Attack card (without block) may display a pure Defend/Shield/Prayer art!
+      const isPureAttack = def.type === 'attack' && hasDamage && !hasBlock;
+      if (isPureAttack) {
+        for (const tok of SHIELD_ART_TOKENS) {
+          expect(art.includes(tok), `Pure Attack ${def.id} (${def.name}) got shield/prayer art ${art}`).toBe(false);
+        }
+      }
+    }
+  });
 });

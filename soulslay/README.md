@@ -35,6 +35,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.9.0 (Strict Semantic Card Art Matching & 6 Bespoke Class Defend Artworks — OTA Only)
+- **6 Bespoke Class Defend Artworks (`card_ic/si/df/wa/nb/rg_defend.webp`):** Generated unique class-themed Defend vignettes (Ironclad iron heater shield, Silent shadow-mist buckler, Defect hexagonal energy barrier, Watcher lotus ward, Necrobinder skeletal rib ward, Regent gilded kite shield).
+- **Strict Semantic Card Art Resolver (`artMap.ts`):** Eliminated blind archetype hashing that put weapon/dagger art onto Defend/Block Skills (e.g., Silent's Defend). Cards now resolve by exact mapping, semantic mechanic/element keywords, and strictly type-separated pools.
+- **Automated Semantic Mismatch Guard (`engine.test.ts`):** Added a Vitest test enforcing that no pure Defend/Block Skill ever gets weapon/dagger art, no pure Attack ever gets shield/prayer art, and all 6 starter Defends have unique bespoke art.
+
 ### Content v2.8.1 (Full-Width Turn Banner Keyframe Alignment Fix — OTA Only)
 - **Fixed `.turn-banner` Keyframe Centering (`styles.css`):** Removed stale `translateX(-50%)` from `@keyframes turn-banner-pop` so the full-width Dark Souls mist-and-gold Turn Banner stays dead-center across the battlefield.
 

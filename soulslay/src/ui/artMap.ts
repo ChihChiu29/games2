@@ -160,8 +160,34 @@ export function getEnemyArt(enemyDefId: string): string {
   return './art/enemy_hollow_soldier.webp';
 }
 
-/** Deterministic curated art pool for all prototype + StS 1 & 2 cards. */
+/** Explicit exact-match card artworks (starter cards + bespoke cards). */
 export const CARD_ART_MAP: Record<string, string> = {
+  // Starter Defends — 6 bespoke class-specific shields/wards!
+  ic_defend: './art/card_ic_defend.webp',
+  si_defend: './art/card_si_defend.webp',
+  df_defend: './art/card_df_defend.webp',
+  wa_defend: './art/card_wa_defend.webp',
+  nb_defend: './art/card_nb_defend.webp',
+  rg_defend: './art/card_rg_defend.webp',
+  // Starter Strikes & Core Signature Cards
+  ic_strike: './art/card_strike.webp',
+  ic_bash: './art/card_reaper_slam.webp',
+  si_strike: './art/card_thrown_dagger.webp',
+  si_neutralize: './art/card_venom_shiv.webp',
+  si_survivor: './art/card_night_veil.webp',
+  df_strike: './art/card_defect_claw.webp',
+  df_zap: './art/card_defect_lightning.webp',
+  df_dualcast: './art/card_kindled_spark.webp',
+  wa_strike: './art/card_oath.webp',
+  wa_eruption: './art/card_watcher_wrath.webp',
+  wa_vigilance: './art/card_tranquil_prayer.webp',
+  nb_strike: './art/card_soul_rend.webp',
+  nb_bodyguard: './art/card_necro_osty.webp',
+  nb_unleash: './art/card_doom.webp',
+  rg_strike: './art/card_regent_blade.webp',
+  rg_falling_star: './art/card_regent_stars.webp',
+  rg_venerate: './art/card_regent_stars.webp',
+  // Prototype & Direct-Mapped Cards
   ashen_strike: './art/card_strike.webp',
   iron_guard: './art/card_guard.webp',
   heavy_cleave: './art/card_heavy_cleave.webp',
@@ -194,63 +220,40 @@ export const CARD_ART_MAP: Record<string, string> = {
   hollowing_curse: './art/card_curse.webp',
 };
 
-const ARCHETYPE_ART_POOLS: Record<Archetype, string[]> = {
-  vanguard: [
-    './art/card_strike.webp',
-    './art/card_heavy_cleave.webp',
-    './art/card_crimson_whirlwind.webp',
-    './art/card_iron_fortress.webp',
-    './art/card_blood_oath.webp',
-    './art/card_reaper_slam.webp',
-    './art/card_pyre.webp',
-    './art/card_guard.webp',
-  ],
-  shadow: [
-    './art/card_venom_shiv.webp',
-    './art/card_venom.webp',
-    './art/card_dagger_flurry.webp',
-    './art/card_serpent_fangs.webp',
-    './art/card_plague_burst.webp',
-    './art/card_toxic_harvest.webp',
-    './art/card_night_veil.webp',
-    './art/card_shadow_step.webp',
-  ],
-  arcane: [
-    './art/card_defect_lightning.webp',
-    './art/card_defect_frost.webp',
-    './art/card_defect_claw.webp',
-    './art/card_kindled_spark.webp',
-    './art/card_soul.webp',
-    './art/card_iron_fortress.webp',
-  ],
-  oath: [
-    './art/card_watcher_divinity.webp',
-    './art/card_watcher_wrath.webp',
-    './art/card_oath.webp',
-    './art/card_tranquil_prayer.webp',
-    './art/card_penance_rite.webp',
-  ],
-  blight: [
-    './art/card_necro_osty.webp',
-    './art/card_doom.webp',
-    './art/card_soul_rend.webp',
-    './art/card_ash_pyre.webp',
-    './art/card_grave_echo.webp',
-    './art/card_wither_hex.webp',
-  ],
-  sovereign: [
-    './art/card_regent_blade.webp',
-    './art/card_regent_stars.webp',
-    './art/card_oath.webp',
-    './art/card_pyre.webp',
-    './art/card_kindled_spark.webp',
-  ],
-  colorless: [
-    './art/card_soul.webp',
-    './art/card_estus_sip.webp',
-    './art/card_thrown_dagger.webp',
-    './art/card_kindled_spark.webp',
-  ],
+/**
+ * Strictly type-separated pools so a Defend/Block Skill can NEVER receive a weapon/dagger image,
+ * and an Attack card can NEVER receive a shield/prayer image.
+ */
+const DEFENSE_ART_BY_ARCH: Record<Archetype, string[]> = {
+  vanguard: ['./art/card_ic_defend.webp', './art/card_guard.webp', './art/card_iron_fortress.webp', './art/card_undying_vigor.webp'],
+  shadow: ['./art/card_si_defend.webp', './art/card_night_veil.webp', './art/card_shadow_step.webp'],
+  arcane: ['./art/card_df_defend.webp', './art/card_defect_frost.webp', './art/card_iron_fortress.webp'],
+  oath: ['./art/card_wa_defend.webp', './art/card_tranquil_prayer.webp', './art/card_penance_rite.webp'],
+  blight: ['./art/card_nb_defend.webp', './art/card_necro_osty.webp', './art/card_grave_echo.webp'],
+  sovereign: ['./art/card_rg_defend.webp', './art/card_iron_fortress.webp', './art/card_regent_stars.webp'],
+  colorless: ['./art/card_guard.webp', './art/card_estus_sip.webp', './art/card_iron_fortress.webp'],
+  curse: ['./art/card_curse.webp'],
+};
+
+const ATTACK_ART_BY_ARCH: Record<Archetype, string[]> = {
+  vanguard: ['./art/card_strike.webp', './art/card_heavy_cleave.webp', './art/card_crimson_whirlwind.webp', './art/card_reaper_slam.webp', './art/card_pyre.webp'],
+  shadow: ['./art/card_thrown_dagger.webp', './art/card_venom_shiv.webp', './art/card_dagger_flurry.webp', './art/card_serpent_fangs.webp'],
+  arcane: ['./art/card_defect_claw.webp', './art/card_defect_lightning.webp', './art/card_kindled_spark.webp'],
+  oath: ['./art/card_watcher_wrath.webp', './art/card_oath.webp', './art/card_watcher_divinity.webp'],
+  blight: ['./art/card_soul_rend.webp', './art/card_doom.webp', './art/card_ash_pyre.webp', './art/card_necro_osty.webp'],
+  sovereign: ['./art/card_regent_blade.webp', './art/card_regent_stars.webp', './art/card_oath.webp'],
+  colorless: ['./art/card_thrown_dagger.webp', './art/card_strike.webp', './art/card_kindled_spark.webp'],
+  curse: ['./art/card_curse.webp'],
+};
+
+const POWER_ART_BY_ARCH: Record<Archetype, string[]> = {
+  vanguard: ['./art/card_blood_oath.webp', './art/card_iron_fortress.webp', './art/card_pyre.webp', './art/card_undying_vigor.webp'],
+  shadow: ['./art/card_plague_burst.webp', './art/card_night_veil.webp', './art/card_toxic_harvest.webp'],
+  arcane: ['./art/card_defect_lightning.webp', './art/card_defect_frost.webp', './art/card_kindled_spark.webp', './art/card_soul.webp'],
+  oath: ['./art/card_watcher_divinity.webp', './art/card_tranquil_prayer.webp', './art/card_penance_rite.webp'],
+  blight: ['./art/card_doom.webp', './art/card_wither_hex.webp', './art/card_necro_osty.webp', './art/card_ash_pyre.webp'],
+  sovereign: ['./art/card_regent_stars.webp', './art/card_regent_blade.webp', './art/card_oath.webp'],
+  colorless: ['./art/card_soul.webp', './art/card_kindled_spark.webp', './art/card_estus_sip.webp'],
   curse: ['./art/card_curse.webp'],
 };
 
@@ -263,9 +266,105 @@ function hashString(s: string): number {
   return Math.abs(h);
 }
 
+/**
+ * Semantic Card Art Resolver:
+ * 1. Exact curated mapping (`CARD_ART_MAP`)
+ * 2. Strict semantic keyword match on `defId` (defend/block/shield, poison/venom, frost, lightning, shiv/dagger, etc.)
+ * 3. Strictly type-separated archetype fallback (Skills NEVER get weapon/dagger art; Attacks NEVER get shield/prayer art).
+ */
 export function getCardArt(defId: string, archetype: Archetype, type: CardType): string {
   if (CARD_ART_MAP[defId]) return CARD_ART_MAP[defId];
   if (type === 'curse' || type === 'status') return './art/card_curse.webp';
-  const pool = ARCHETYPE_ART_POOLS[archetype] ?? ARCHETYPE_ART_POOLS.vanguard;
-  return pool[hashString(defId) % pool.length];
+
+  const id = defId.toLowerCase();
+
+  // Semantic defensive keywords (ALWAYS defensive/shield/ward art!)
+  if (
+    id.includes('defend') ||
+    id.includes('block') ||
+    id.includes('guard') ||
+    id.includes('shield') ||
+    id.includes('armor') ||
+    id.includes('barricade') ||
+    id.includes('fortress') ||
+    id.includes('shrug') ||
+    id.includes('blur') ||
+    id.includes('dodge') ||
+    id.includes('leap') ||
+    id.includes('reinforce') ||
+    id.includes('wall') ||
+    id.includes('ward') ||
+    id.includes('protect') ||
+    id.includes('sanctity') ||
+    id.includes('halt') ||
+    id.includes('parry')
+  ) {
+    const defPool = DEFENSE_ART_BY_ARCH[archetype] ?? DEFENSE_ART_BY_ARCH.vanguard;
+    return defPool[hashString(defId) % defPool.length];
+  }
+
+  // Semantic elemental & mechanic keywords
+  if (id.includes('frost') || id.includes('chill') || id.includes('glacier') || id.includes('blizzard') || id.includes('coolheaded') || id.includes('cold')) {
+    return './art/card_defect_frost.webp';
+  }
+  if (id.includes('lightning') || id.includes('zap') || id.includes('thunder') || id.includes('tempest') || id.includes('electr') || id.includes('ball_lightning') || id.includes('static')) {
+    return './art/card_defect_lightning.webp';
+  }
+  if (id.includes('claw') || id.includes('rip') || id.includes('scrape') || id.includes('ftl')) {
+    return './art/card_defect_claw.webp';
+  }
+  if (id.includes('poison') || id.includes('venom') || id.includes('fumes') || id.includes('toxin') || id.includes('noxious') || id.includes('blight') || id.includes('bane') || id.includes('corpse_explosion') || id.includes('catalyst')) {
+    return type === 'attack' ? './art/card_venom_shiv.webp' : './art/card_venom.webp';
+  }
+  if (id.includes('shiv') || id.includes('dagger') || id.includes('blade_dance') || id.includes('cloak_and_dagger') || id.includes('storm_of_steel') || id.includes('finisher') || id.includes('eviscerate') || id.includes('skewer')) {
+    return id.includes('flurry') || id.includes('dance') || id.includes('storm') ? './art/card_dagger_flurry.webp' : './art/card_thrown_dagger.webp';
+  }
+  if (id.includes('wrath') || id.includes('eruption') || id.includes('tantrum') || id.includes('indignation') || id.includes('crescendo') || id.includes('ragnarok')) {
+    return './art/card_watcher_wrath.webp';
+  }
+  if (id.includes('divinity') || id.includes('mantra') || id.includes('worship') || id.includes('prostrate') || id.includes('pray') || id.includes('devotion') || id.includes('deva') || id.includes('blasphemy')) {
+    return './art/card_watcher_divinity.webp';
+  }
+  if (id.includes('calm') || id.includes('tranquil') || id.includes('vigilance') || id.includes('meditate') || id.includes('inner_peace') || id.includes('nirvana') || id.includes('like_water')) {
+    return './art/card_tranquil_prayer.webp';
+  }
+  if (id.includes('star') || id.includes('cosmos') || id.includes('astral') || id.includes('celestial') || id.includes('meteor') || id.includes('nova') || id.includes('venerate')) {
+    return './art/card_regent_stars.webp';
+  }
+  if (id.includes('sovereign') || id.includes('forge') || id.includes('crown') || id.includes('royal') || id.includes('regal')) {
+    return './art/card_regent_blade.webp';
+  }
+  if (id.includes('osty') || id.includes('bone') || id.includes('skeleton') || id.includes('grave')) {
+    return './art/card_necro_osty.webp';
+  }
+  if (id.includes('doom') || id.includes('reap') || id.includes('wither') || id.includes('scourge') || id.includes('blight')) {
+    return './art/card_doom.webp';
+  }
+  if (type === 'attack' && (id.includes('whirlwind') || id.includes('cleave') || id.includes('sweep') || id.includes('immolate') || id.includes('reaper'))) {
+    return id.includes('whirlwind') ? './art/card_crimson_whirlwind.webp' : './art/card_heavy_cleave.webp';
+  }
+  if (id.includes('fire') || id.includes('flame') || id.includes('burn') || id.includes('searing') || id.includes('combust') || id.includes('pyre') || id.includes('infernal')) {
+    return './art/card_pyre.webp';
+  }
+  if (id.includes('blood') || id.includes('hemokinesis') || id.includes('offering') || id.includes('brutality') || id.includes('rupture')) {
+    return './art/card_blood_oath.webp';
+  }
+  if (id.includes('heal') || id.includes('bandage') || id.includes('estus') || id.includes('feed') || id.includes('vigor')) {
+    return './art/card_estus_sip.webp';
+  }
+  if (id.includes('shadow') || id.includes('cloak') || id.includes('acrobatics') || id.includes('backflip') || id.includes('escape') || id.includes('footwork') || id.includes('after_image') || id.includes('wraith')) {
+    return './art/card_night_veil.webp';
+  }
+
+  // Strictly type-separated fallback (NEVER mixes Attack weapon art onto Skill cards or Shield art onto Attack cards!)
+  if (type === 'attack') {
+    const atkPool = ATTACK_ART_BY_ARCH[archetype] ?? ATTACK_ART_BY_ARCH.vanguard;
+    return atkPool[hashString(defId) % atkPool.length];
+  }
+  if (type === 'power') {
+    const pwrPool = POWER_ART_BY_ARCH[archetype] ?? POWER_ART_BY_ARCH.vanguard;
+    return pwrPool[hashString(defId) % pwrPool.length];
+  }
+  const skillPool = DEFENSE_ART_BY_ARCH[archetype] ?? DEFENSE_ART_BY_ARCH.vanguard;
+  return skillPool[hashString(defId) % skillPool.length];
 }

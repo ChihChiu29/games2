@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.7 (Round 2 Task #5: 400ms Lethal Hit Pause During Enemy Turn Choreography — OTA Only)
+- **Enemy-Turn Lethal Hold (`App.tsx`):** Added `commitStepWithLethalHold` across Phase D (`beginEnemyTurnAction`), Phase E (`resolveEnemyStepAction`), and Phase F (`finishEnemyTurnAction`) so `screen: 'combat'` stays mounted for 400ms (200ms in Fast Mode) whenever enemy attacks, Poison, Doom, Burn/Regret, or start-of-turn effects end combat, allowing final hit VFX and crumple animations to visibly land before transitioning to Reward/Death (with `persistRunNow` normalizing any mid-hold save).
+
 ### Content v4.0.6 (Round 2 Task #4: Route `Conclude` Through Sequential Enemy Turn Choreography — OTA Only)
 - **Deferred `forceEndTurn` Choreography (`combat.ts`, `App.tsx`, `engine.test.ts`):** Stopped calling synchronous `endPlayerTurn` inside `finalizePlayedCard` when `Conclude` (`wa_conclude`) sets `forceEndTurn`; locked further card plays while `forceEndTurn` is pending, cleared `forceEndTurn` in `beginEnemyTurnPhase` (and on lethal victory/death), and wired `App.tsx` (`onPlayCard` & `onResolveChoice`) to trigger the full telegraphed sequential `runSequentialEnemyTurn` choreography after a 280ms slash beat; added 30th Vitest test.
 

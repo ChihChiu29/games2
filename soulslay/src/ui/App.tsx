@@ -116,15 +116,6 @@ export function App() {
     };
   }, []);
 
-  const runLiveStep = useCallback((fn: (live: GameState) => GameState): GameState | null => {
-    const live = latestGameStateRef.current;
-    if (!live) return null;
-    const next = fn(live);
-    latestGameStateRef.current = next;
-    setGameState(next);
-    return next;
-  }, []);
-
   const persistRunNow = useCallback((stateToSave: GameState | null) => {
     if (!stateToSave) return;
     try {
@@ -323,15 +314,42 @@ export function App() {
         if (enemyTurnTokenRef.current !== token) return;
       }
 
-      // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs)
-      let cur = runLiveStep((live) => beginEnemyTurnAction(live, CONTENT_REGISTRY));
+      const commitStepWithLethalHold = async (
+        fn: (live: GameState) => GameState,
+      ): Promise<{ state: GameState | null; ended: boolean }> => {
+        const live = latestGameStateRef.current;
+        if (!live) return { state: null, ended: false };
+        const next = fn(live);
+        if (next.screen === 'reward' || next.screen === 'death') {
+          const finalScreen = next.screen;
+          const combatHold: GameState = { ...next, screen: 'combat' };
+          latestGameStateRef.current = combatHold;
+          setGameState(combatHold);
+          playSfx(finalScreen === 'reward' ? 'victory' : 'death');
+          await waitTracked(Math.round(400 * pace));
+          if (enemyTurnTokenRef.current !== token) return { state: null, ended: true };
+          setActingEnemyUid(null);
+          setTelegraphEnemyUid(null);
+          setGameState((prev) => {
+            const committed = prev ? { ...next, gameMode: prev.gameMode } : next;
+            latestGameStateRef.current = committed;
+            return committed;
+          });
+          setEnemyTurnBusy(false);
+          return { state: next, ended: true };
+        }
+        latestGameStateRef.current = next;
+        setGameState(next);
+        return { state: next, ended: false };
+      };
+
+      // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs, Burn/Regret)
+      const phaseD = await commitStepWithLethalHold((live) =>
+        beginEnemyTurnAction(live, CONTENT_REGISTRY),
+      );
+      if (phaseD.ended) return;
+      let cur = phaseD.state;
       if (!cur) {
-        if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
-        return;
-      }
-      if (cur.screen === 'reward' || cur.screen === 'death') {
-        playSfx(cur.screen === 'reward' ? 'victory' : 'death');
-        await waitTracked(Math.round(400 * pace));
         if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
         return;
       }
@@ -353,19 +371,13 @@ export function App() {
 
         // Beat 2: Resolve enemy DoTs + intent (lunge, shield dome / hit crumple)
         setTelegraphEnemyUid(null);
-        cur = runLiveStep((live) => resolveEnemyStepAction(live, eid, CONTENT_REGISTRY));
+        const stepRes = await commitStepWithLethalHold((live) =>
+          resolveEnemyStepAction(live, eid, CONTENT_REGISTRY),
+        );
+        if (stepRes.ended) return;
+        cur = stepRes.state;
         if (!cur) break;
 
-        if (cur.screen === 'reward') {
-          playSfx('victory');
-          await waitTracked(Math.round(400 * pace));
-          break;
-        }
-        if (cur.screen === 'death') {
-          playSfx('death');
-          await waitTracked(Math.round(400 * pace));
-          break;
-        }
         // Beat 3: Readable settle beat before next enemy acts
         await waitTracked(Math.round(460 * pace));
       }
@@ -374,13 +386,16 @@ export function App() {
       setActingEnemyUid(null);
       setTelegraphEnemyUid(null);
 
-      // Phase F: End of round & start next player turn
+      // Phase F: End of round & start next player turn (e.g. Brutality/start-of-turn lethal hold too)
       if (cur && cur.screen === 'combat' && cur.combat?.result === 'ongoing') {
-        runLiveStep((live) => finishEnemyTurnAction(live, CONTENT_REGISTRY));
+        const phaseF = await commitStepWithLethalHold((live) =>
+          finishEnemyTurnAction(live, CONTENT_REGISTRY),
+        );
+        if (phaseF.ended) return;
       }
       setEnemyTurnBusy(false);
     },
-    [fastMode, runLiveStep, waitTracked],
+    [fastMode, waitTracked],
   );
 
   const currentBiomeId =
@@ -488,7 +503,11 @@ export function App() {
                     playSfx(finalScreen === 'reward' ? 'victory' : 'death');
                     scheduleTimer(() => {
                       if (enemyTurnTokenRef.current !== token) return;
-                      setGameState((prev) => (prev ? { ...next, gameMode: prev.gameMode } : next));
+                      setGameState((prev) => {
+                        const committed = prev ? { ...next, gameMode: prev.gameMode } : next;
+                        latestGameStateRef.current = committed;
+                        return committed;
+                      });
                       setEnemyTurnBusy(false);
                     }, Math.round(400 * (fastMode ? 0.5 : 1)));
                   } else {
@@ -521,7 +540,11 @@ export function App() {
                     playSfx(finalScreen === 'reward' ? 'victory' : 'death');
                     scheduleTimer(() => {
                       if (enemyTurnTokenRef.current !== token) return;
-                      setGameState((prev) => (prev ? { ...next, gameMode: prev.gameMode } : next));
+                      setGameState((prev) => {
+                        const committed = prev ? { ...next, gameMode: prev.gameMode } : next;
+                        latestGameStateRef.current = committed;
+                        return committed;
+                      });
                       setEnemyTurnBusy(false);
                     }, Math.round(400 * (fastMode ? 0.5 : 1)));
                   } else {

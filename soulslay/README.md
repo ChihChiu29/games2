@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v1.3.0 (True Non-Grid Organic Continental World Map & Hand-Illustrated Parchment Atlas — OTA Only)
+- **Zero-Grid Organic Continental Generator (`mapGen.ts`):** Completely replaced the old 10×6 rectangular grid with sweeping cubic-Bezier pilgrimage roads, looping Dark Souls side-wings, outward scenic spurs, hidden dead-end secret alcoves, and 55-pass 2D force-directed + Laplacian curve relaxation (~199 nodes across 6 spiral-ring regions, avg degree ~2.11, 0 softlocks).
+- **Hand-Illustrated Antique Fantasy Continent (`world_atlas_parchment.webp`):** Replaced tiled region boxes with a single 1920×1080 hand-inked parchment continent illustration (coastal waves, SW ruined hills, NW mossy forests, N sunken aqueduct city, NE craggy violet highlands, SE crimson volcanic citadel, and Center-South gilded cathedral island) aligned directly beneath the interactive trails.
+
 ### Content v1.2.1 (Perfected Strike, Echo/Deva Form+ Ethereal & Double Tap/Burst Expiry Fixes — OTA Only)
 - Fixed `ic_perfected_strike` to count itself during execution (matching its live preview), wired `ethereal: false` upgrade overrides so `Echo Form+` and `Deva Form+` are no longer Ethereal, expired unused `Double Tap` and `Burst` stacks at end of turn, unified `CombatScreen.handleCardClick` on `isCardPlayableInCombat`, and aligned `events.ts` HP-loss text to `-20% Max HP`.
 

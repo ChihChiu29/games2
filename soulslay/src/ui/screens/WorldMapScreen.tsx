@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { canTravelToNode } from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
-import { getBiomeBg, getHeroArt } from '../artMap';
+import { getHeroArt } from '../artMap';
 import {
   ChestIcon,
   CoinBagIcon,
@@ -20,13 +20,13 @@ interface WorldMapScreenProps {
   onTravel: (nodeId: string) => void;
 }
 
-const AREA_BOUNDS = [
-  { idx: 0, biomeId: 'exordium_outskirts', label: 'I. Exordium', short: 'I', x: 0, y: 0, w: 1560, h: 1140, tint: 'rgba(186, 118, 52, 0.12)' },
-  { idx: 1, biomeId: 'overgrown_undercroft', label: 'II. Undercroft', short: 'II', x: 1560, y: 0, w: 1560, h: 1140, tint: 'rgba(64, 138, 86, 0.12)' },
-  { idx: 2, biomeId: 'sunken_city', label: 'III. Sunken City', short: 'III', x: 3120, y: 0, w: 1560, h: 1140, tint: 'rgba(72, 114, 168, 0.12)' },
-  { idx: 3, biomeId: 'hive_and_gloam', label: 'IV. Hive & Gloam', short: 'IV', x: 3120, y: 1140, w: 1560, h: 1140, tint: 'rgba(128, 76, 166, 0.12)' },
-  { idx: 4, biomeId: 'beyond_citadel', label: 'V. Beyond', short: 'V', x: 1560, y: 1140, w: 1560, h: 1140, tint: 'rgba(166, 62, 62, 0.12)' },
-  { idx: 5, biomeId: 'glory_abyssal_heart', label: 'VI. Glory & Heart', short: 'VI', x: 0, y: 1140, w: 1560, h: 1140, tint: 'rgba(204, 152, 46, 0.13)' },
+const CONTINENT_LABELS = [
+  { idx: 0, label: 'I. Exordium', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2460 },
+  { idx: 1, label: 'II. Undercroft', short: 'II', cx: 1000, cy: 860, lx: 1020, ly: 320 },
+  { idx: 2, label: 'III. Sunken City', short: 'III', cx: 2300, cy: 740, lx: 2300, ly: 220 },
+  { idx: 3, label: 'IV. Hive & Gloam', short: 'IV', cx: 3640, cy: 860, lx: 3640, ly: 290 },
+  { idx: 4, label: 'V. Beyond Citadel', short: 'V', cx: 3740, cy: 1960, lx: 3740, ly: 2510 },
+  { idx: 5, label: 'VI. Glory & Heart', short: 'VI', cx: 2020, cy: 2060, lx: 2020, ly: 2540 },
 ];
 
 function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: number; color: string }) {
@@ -184,8 +184,8 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
     const scale = 1.25 / cam.zoom;
     setCam((prev) => ({
       ...prev,
-      cx: Math.max(-100, Math.min(4780, panRef.current.scx - dx * scale)),
-      cy: Math.max(-100, Math.min(2380, panRef.current.scy - dy * scale)),
+      cx: Math.max(200, Math.min(4400, panRef.current.scx - dx * scale)),
+      cy: Math.max(180, Math.min(2620, panRef.current.scy - dy * scale)),
     }));
   };
 
@@ -260,76 +260,47 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
       >
         <defs>
           <radialGradient id="bonfireInkGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(232, 118, 28, 0.56)" />
+            <stop offset="0%" stopColor="rgba(232, 118, 28, 0.62)" />
             <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
           </radialGradient>
-          <filter id="parchmentEtch" x="0%" y="0%" width="100%" height="100%">
-            <feColorMatrix
-              type="matrix"
-              values="0.56 0.40 0.14 0 0.08
-                      0.45 0.35 0.12 0 0.04
-                      0.28 0.22 0.08 0 0.01
-                      0    0    0    1 0"
-            />
-          </filter>
         </defs>
 
-        {/* 6 Illustrated Sepia-Etched Biome Regions directly on the Antique Parchment */}
-        <g pointerEvents="none" style={{ mixBlendMode: 'multiply' }}>
-          {AREA_BOUNDS.map((area) => (
-            <image
-              key={`art_${area.idx}`}
-              href={getBiomeBg(area.biomeId)}
-              x={area.x + 12}
-              y={area.y + 12}
-              width={area.w - 24}
-              height={area.h - 24}
-              preserveAspectRatio="xMidYMid slice"
-              filter="url(#parchmentEtch)"
-              opacity="0.24"
-            />
-          ))}
-        </g>
+        {/* Full Hand-Illustrated Antique Parchment Continent Map (ZERO tiled rectangles, ZERO grids!) */}
+        <image
+          href="./art/world_atlas_parchment.webp"
+          x="0"
+          y="0"
+          width="4600"
+          height="2800"
+          preserveAspectRatio="none"
+          pointerEvents="none"
+        />
 
-        {/* 6 Antique Continental Area Cartography Regions (Soft Watercolor Washes — ZERO dashed HTML boxes!) */}
-        {AREA_BOUNDS.map((area) => (
+        {/* Hand-Inked Continental Region Titles */}
+        {CONTINENT_LABELS.map((area) => (
           <g key={area.idx} pointerEvents="none">
-            <ellipse
-              cx={area.x + area.w / 2}
-              cy={area.y + area.h / 2}
-              rx={area.w * 0.48}
-              ry={area.h * 0.45}
-              fill={area.tint}
-            />
             <text
-              x={area.x + area.w / 2}
-              y={area.y + 58}
+              x={area.lx}
+              y={area.ly}
               textAnchor="middle"
-              fontSize="26"
+              fontSize="30"
               fontFamily="Georgia, serif"
               fontWeight="700"
-              letterSpacing="4"
-              fill="#3a2616"
-              opacity="0.78"
+              letterSpacing="5"
+              fill="#332011"
+              opacity="0.86"
             >
               {area.label.toUpperCase()}
             </text>
             <path
-              d={`M ${area.x + area.w / 2 - 170} ${area.y + 68} Q ${area.x + area.w / 2} ${area.y + 74} ${area.x + area.w / 2 + 170} ${area.y + 68}`}
-              stroke="#4f3620"
-              strokeWidth="1.6"
+              d={`M ${area.lx - 175} ${area.ly + 11} Q ${area.lx} ${area.ly + 18} ${area.lx + 175} ${area.ly + 11}`}
+              stroke="#47301b"
+              strokeWidth="1.8"
               fill="none"
-              opacity="0.42"
+              opacity="0.46"
             />
           </g>
         ))}
-
-        {/* Organic Hand-Inked Continental Chasm Dividers between the 6 Areas */}
-        <g pointerEvents="none" stroke="#47311e" strokeWidth="2.4" fill="none" opacity="0.28" strokeLinecap="round">
-          <path d="M 1560 40 Q 1532 580 1568 1140 Q 1592 1700 1554 2240" strokeDasharray="12 8" />
-          <path d="M 3120 40 Q 3148 580 3112 1140 Q 3088 1700 3126 2240" strokeDasharray="12 8" />
-          <path d="M 40 1140 Q 1180 1112 2340 1148 Q 3500 1172 4640 1136" strokeDasharray="12 8" />
-        </g>
 
         {/* Locked Shortcuts */}
         {lockedShortcuts.map(({ from, to, key }) => (
@@ -491,13 +462,13 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
       {/* Minimal Diegetic Parchment Cartographer Controls (NO heavy black bottom bar!) */}
       <div className="atlas-whisper-nav" onClick={(e) => e.stopPropagation()}>
         <div className="atlas-area-links">
-          {AREA_BOUNDS.map((a) => (
+          {CONTINENT_LABELS.map((a) => (
             <button
               key={a.idx}
               type="button"
               className="atlas-ink-btn"
               title={a.label}
-              onClick={() => setCam({ cx: a.x + a.w / 2, cy: a.y + a.h / 2, zoom: 0.78 })}
+              onClick={() => setCam({ cx: a.cx, cy: a.cy, zoom: 0.78 })}
             >
               {a.short}
             </button>

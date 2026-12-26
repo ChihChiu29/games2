@@ -61,7 +61,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run1.hp).toBe(computeMaxHp(68, run1.attributes));
 
     const allNodes = Object.values(run1.map.nodes);
-    expect(allNodes.length).toBeGreaterThanOrEqual(260);
+    expect(allNodes.length).toBeGreaterThanOrEqual(190);
     expect(run1.map.biomes.length).toBe(6);
     expect(run1.map.finalBossNodeId).toBeTruthy();
 
@@ -310,14 +310,16 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const allCardIds = Object.keys(CONTENT_REGISTRY.cards);
     expect(allCardIds.length).toBeGreaterThanOrEqual(200);
 
+    const baseRun = createNewRun('defect', 303, CONTENT_REGISTRY);
+    const targetNode = findAdjacentMinionNode(baseRun);
+    const baseCombat = moveToNode(baseRun, targetNode, CONTENT_REGISTRY);
+
     for (const defId of allCardIds) {
       const def = CONTENT_REGISTRY.cards[defId];
       expect(getCardArt(defId, def.archetype, def.type)).toBeTruthy();
       if (def.unplayable) continue;
 
-      let run = createNewRun('defect', 303, CONTENT_REGISTRY);
-      const targetNode = findAdjacentMinionNode(run);
-      run = moveToNode(run, targetNode, CONTENT_REGISTRY);
+      let run = JSON.parse(JSON.stringify(baseCombat)) as GameState;
       run.combat!.energy = 9;
       run.combat!.stars = 4;
       run.combat!.block = 10;

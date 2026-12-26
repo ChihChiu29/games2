@@ -123,7 +123,7 @@ export function CardView({
       disabled={(!onClick && !onPointerDown) || (!playable && !footerOverride)}
       data-testid={`card-${r.defId}`}
     >
-      {!r.unplayable && <span className="card-cost">{r.cost}</span>}
+      {!r.unplayable && <span className="card-cost">{r.isXCost ? 'X' : r.cost}</span>}
       <div className="card-banner">
         <div className={`card-title ${r.upgrades > 0 ? 'upgraded' : ''}`}>{r.name}</div>
       </div>

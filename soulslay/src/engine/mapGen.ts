@@ -239,7 +239,11 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
           type = shuffledSpecials.pop()!;
         }
 
-        const locWord = rng.pick(spec.locationWords);
+        const locWord = spec.locationWords[(c * 6 + r) % spec.locationWords.length];
+        const tierSuffix = ['Outer', 'Inner', 'Upper', 'Lower', 'Deep', 'Shadow', 'Old', 'Sunken', 'High', 'East', 'West', 'North'][
+          (c + r * 3) % 12
+        ];
+        const uniqueLoc = c % 2 === 0 ? `${tierSuffix} ${locWord}` : `${locWord} ${['I', 'II', 'III', 'IV', 'V', 'VI'][r % 6]}`;
         if (type === 'elite') {
           const eid = spec.elites[eliteIdx % spec.elites.length];
           eliteIdx += 1;
@@ -248,16 +252,16 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
             enemyIds: [eid],
           });
         } else if (type === 'shop') {
-          makeNode(c, r, 'shop', `${spec.namePrefix} Peddler`);
+          makeNode(c, r, 'shop', `${tierSuffix} ${spec.namePrefix} Peddler`);
         } else if (type === 'event') {
           makeNode(c, r, 'event', `${locWord} Shrine`, { eventId: pickEvent() });
         } else if (type === 'treasure') {
           const isSecret = (r === 0 || r === 5) && rng.chance(0.65);
-          makeNode(c, r, 'treasure', isSecret ? `Hidden ${locWord} Vault` : `${locWord} Cache`, {
+          makeNode(c, r, 'treasure', isSecret ? `Hidden ${locWord} Vault` : `${tierSuffix} ${locWord} Cache`, {
             secret: isSecret,
           });
         } else {
-          makeNode(c, r, 'minion', `${locWord}`, {
+          makeNode(c, r, 'minion', uniqueLoc, {
             enemyIds: rng.pick(spec.minions),
           });
         }

@@ -179,6 +179,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 210,
     soulsReward: 260,
     glyph: '🛡',
+    startStatuses: { thorns: 2 },
     dropCardIds: ['ic_barricade', 'ic_impervious', 'df_buffer', 'wa_spirit_shield', 'rg_dominion'],
     pattern: [
       { type: 'defend', block: 14, label: 'Charging Up (+14 Blk)' },
@@ -425,6 +426,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 310,
     soulsReward: 340,
     glyph: '🤖',
+    startStatuses: { artifact: 3 },
     dropCardIds: ['df_hyperbeam', 'df_tesla_coil', 'df_all_for_one', 'ic_juggernaut', 'rg_zenith'],
     pattern: [
       { type: 'attack', damage: 10, hits: 2, label: 'Flail 10×2' },
@@ -642,6 +644,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 440,
     soulsReward: 460,
     glyph: '🪶',
+    startStatuses: { curiosity: 2 },
     dropCardIds: ['ic_demon_form', 'df_electrodynamics', 'wa_devotion', 'si_after_image', 'rg_crown_of_stars'],
     pattern: [
       { type: 'attack', damage: 22, label: 'Slash 22' },
@@ -672,6 +675,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 450,
     soulsReward: 470,
     glyph: '🍩',
+    startStatuses: { artifact: 2 },
     dropCardIds: ['ic_offering', 'wa_wish', 'df_rainbow', 'rg_genesis', 'si_adrenaline'],
     pattern: [
       { type: 'buff', selfStatus: 'strength', selfStatusAmount: 3, label: 'Circle of Power (+3 Str)' },
@@ -782,6 +786,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 750,
     soulsReward: 1000,
     glyph: '❤',
+    startStatuses: { beat_of_death: 2 },
     dropCardIds: ['cl_apotheosis', 'wa_wish', 'rg_supernova', 'nb_end_of_days', 'ic_bludgeon'],
     pattern: [
       { type: 'debuff', status: 'vulnerable', statusAmount: 2, label: 'Debilitate (2 Vuln)' },

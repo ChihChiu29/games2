@@ -67,7 +67,10 @@ export const DEFECT_CARDS: CardDef[] = [
 
   // Uncommons
   simpleBlock('df_auto_shields', 'Auto-Shields', 'uncommon', 'arcane', 1, 11, 15),
-  simpleAtk('df_blizzard', 'Blizzard', 'uncommon', 'arcane', 1, 8, 12, { all: true, vfx: 'oath', scaleArcana: true }),
+  makeCard('df_blizzard', 'Blizzard', 'attack', 'uncommon', 'arcane', 1, 'all_enemies',
+    'Deal 2 damage to ALL enemies for each Frost Channeled this combat.',
+    [{ kind: 'damage_per_frost_channeled', multiplier: 2 }],
+    { vfxStyle: 'oath', upgraded: { description: 'Deal 3 damage to ALL enemies for each Frost Channeled this combat.', effects: [{ kind: 'damage_per_frost_channeled', multiplier: 3 }] } }),
   simpleBlock('df_boot_sequence', 'Boot Sequence', 'uncommon', 'arcane', 0, 10, 13, { innate: true, exhaust: true, desc: 'Innate. Gain 10 Block. Exhaust.', upgDesc: 'Innate. Gain 13 Block. Exhaust.' }),
   makeCard('df_capacitor', 'Capacitor', 'power', 'uncommon', 'arcane', 1, 'self',
     'Gain 2 Orb slots.', [{ kind: 'gain_orb_slot', amount: 2 }],
@@ -121,9 +124,14 @@ export const DEFECT_CARDS: CardDef[] = [
     vfx: 'cleave', extra: [{ kind: 'gain_energy', amount: 2 }],
     desc: 'Deal 24 damage. Refund 2 Energy.', upgDesc: 'Deal 32 damage. Refund 2 Energy.',
   }),
-  makeCard('df_tempest', 'Tempest', 'skill', 'uncommon', 'arcane', 2, 'self',
-    'Channel 3 Lightning orbs. Exhaust.', [{ kind: 'channel_orb', orb: 'lightning', count: 3 }],
-    { exhaust: true, upgraded: { description: 'Channel 4 Lightning orbs. Exhaust.', effects: [{ kind: 'channel_orb', orb: 'lightning', count: 4 }] } }),
+  makeCard('df_tempest', 'Tempest', 'skill', 'uncommon', 'arcane', 0, 'self',
+    'Spend all Energy. Channel X Lightning orbs. Exhaust.',
+    [{ kind: 'channel_orb', orb: 'lightning', xTimes: true }],
+    { exhaust: true, isXCost: true, upgraded: { description: 'Spend all Energy. Channel X+1 Lightning orbs. Exhaust.', effects: [{ kind: 'channel_orb', orb: 'lightning', xTimes: true }, { kind: 'channel_orb', orb: 'lightning', count: 1 }] } }),
+  makeCard('df_reinforced_body', 'Reinforced Body', 'skill', 'uncommon', 'arcane', 0, 'self',
+    'Spend all Energy. Gain 7 Block X times.',
+    [{ kind: 'block', amount: 7, xTimes: true }],
+    { isXCost: true, upgraded: { description: 'Spend all Energy. Gain 9 Block X times.', effects: [{ kind: 'block', amount: 9, xTimes: true }] } }),
 
   // Rares
   simpleAtk('df_all_for_one', 'All for One', 'rare', 'arcane', 2, 10, 14, {
@@ -157,9 +165,14 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_seek', 'Seek', 'skill', 'rare', 'arcane', 0, 'self',
     'Draw 2 cards. Exhaust.', [{ kind: 'draw', amount: 2 }],
     { exhaust: true, upgraded: { description: 'Draw 3 cards. Exhaust.', effects: [{ kind: 'draw', amount: 3 }] } }),
+  makeCard('df_echo_form', 'Echo Form', 'power', 'rare', 'arcane', 3, 'self',
+    'Ethereal. The first card you play each turn is played twice.',
+    [{ kind: 'apply_status', status: 'echo_form', amount: 1, target: 'self' }],
+    { ethereal: true, upgraded: { ethereal: false, description: 'The first card you play each turn is played twice.' } }),
   makeCard('df_thunder_strike', 'Thunder Strike', 'attack', 'rare', 'arcane', 3, 'all_enemies',
-    'Deal 7 damage to a random enemy 4 times.', [{ kind: 'random_enemy_damage', amount: 7, times: 4 }],
-    { vfxStyle: 'oath', upgraded: { description: 'Deal 9 damage to a random enemy 4 times.', effects: [{ kind: 'random_enemy_damage', amount: 9, times: 4 }] } }),
+    'Deal 7 damage to a random enemy for each Lightning Channeled this combat.',
+    [{ kind: 'damage_per_lightning_channeled', perHit: 7 }],
+    { vfxStyle: 'oath', upgraded: { description: 'Deal 9 damage to a random enemy for each Lightning Channeled this combat.', effects: [{ kind: 'damage_per_lightning_channeled', perHit: 9 }] } }),
 
   // StS 2 Defect Additions
   makeCard('df_tesla_coil', 'Tesla Coil', 'power', 'rare', 'arcane', 2, 'self',

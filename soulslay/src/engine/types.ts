@@ -40,7 +40,16 @@ export type StatusId =
   | 'feel_no_pain'
   | 'dark_embrace'
   | 'accuracy'
-  | 'blur';
+  | 'blur'
+  | 'corpse_explosion'
+  | 'double_tap'
+  | 'burst'
+  | 'echo_form'
+  | 'rushdown'
+  | 'talk_to_the_hand'
+  | 'curiosity'
+  | 'beat_of_death'
+  | 'deva';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
@@ -74,16 +83,19 @@ export type EffectStep =
       kind: 'damage';
       amount: number;
       times?: number;
+      xTimes?: boolean;
+      strengthMult?: number;
       scaleArcana?: boolean;
       ignoreBlock?: boolean;
       lifesteal?: boolean;
       isShiv?: boolean;
     }
-  | { kind: 'block'; amount: number }
+  | { kind: 'block'; amount: number; xTimes?: boolean }
   | {
       kind: 'apply_status';
       status: StatusId;
       amount: number;
+      xTimes?: boolean;
       target: 'self' | 'target' | 'all_enemies';
       scaleArcana?: boolean;
     }
@@ -100,7 +112,7 @@ export type EffectStep =
   | { kind: 'double_status'; status: StatusId; target: 'self' | 'target' | 'all_enemies' }
   | { kind: 'damage_per_status'; status: StatusId; multiplier: number }
   | { kind: 'damage_per_exhaust'; multiplier: number }
-  | { kind: 'channel_orb'; orb: OrbType; count?: number }
+  | { kind: 'channel_orb'; orb: OrbType; count?: number; xTimes?: boolean }
   | { kind: 'evoke_orb'; count?: number; keep?: boolean }
   | { kind: 'gain_orb_slot'; amount: number }
   | { kind: 'gain_stars'; amount: number }
@@ -116,13 +128,19 @@ export type EffectStep =
   | { kind: 'double_block' }
   | { kind: 'exhaust_hand_damage'; perCard: number }
   | { kind: 'discard_hand_draw' }
-  | { kind: 'random_enemy_damage'; amount: number; times: number };
+  | { kind: 'random_enemy_damage'; amount: number; times: number }
+  | { kind: 'upgrade_hand'; all?: boolean }
+  | { kind: 'upgrade_all_cards' }
+  | { kind: 'damage_per_strike'; base: number; perStrike: number }
+  | { kind: 'damage_per_frost_channeled'; multiplier: number }
+  | { kind: 'damage_per_lightning_channeled'; perHit: number };
 
 export interface CardUpgradeDelta {
   cost?: number;
   description?: string;
   effects?: EffectStep[];
   exhaust?: boolean;
+  ethereal?: boolean;
   retain?: boolean;
   innate?: boolean;
 }
@@ -152,6 +170,9 @@ export interface CardDef {
   innate?: boolean;
   retain?: boolean;
   unplayable?: boolean;
+  isXCost?: boolean;
+  requireAllAttacks?: boolean;
+  requireEmptyDraw?: boolean;
   artGlyph?: string;
 }
 
@@ -257,6 +278,8 @@ export interface EnemyDef {
   glyph: string;
   /** Fixed thematic card pool this enemy can drop when defeated. */
   dropCardIds: string[];
+  /** Signature passive statuses applied when combat begins (e.g., Curiosity, Beat of Death). */
+  startStatuses?: StatusMap;
   pattern: EnemyIntent[];
 }
 
@@ -371,6 +394,11 @@ export interface CombatState {
   stars: number;
   /** Defect Claw combat scaling counter. */
   clawBonus: number;
+  frostChanneledThisCombat: number;
+  lightningChanneledThisCombat: number;
+  echoFormUsedThisTurn: boolean;
+  timeEaterCounter: number;
+  heartDamageThisTurn: number;
   drawPile: CardInstance[];
   hand: CardInstance[];
   discardPile: CardInstance[];

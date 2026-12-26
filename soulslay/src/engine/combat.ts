@@ -140,6 +140,8 @@ function channelOrb(
     evokeOrb(state, combat, registry, rng, false);
   }
   combat.orbs.push({ type: orbType, value: orbType === 'dark' ? 6 : 0 });
+  if (orbType === 'frost') combat.frostChanneledThisCombat += 1;
+  if (orbType === 'lightning') combat.lightningChanneledThisCombat += 1;
 }
 
 export function previewCardDamage(
@@ -149,9 +151,10 @@ export function previewCardDamage(
   target: EnemyInstance | null,
   scaleArcana?: boolean,
   isShiv?: boolean,
+  strengthMult = 1,
 ): number {
   let dmg = baseDamage;
-  dmg += combat.playerStatuses.strength ?? 0;
+  dmg += (combat.playerStatuses.strength ?? 0) * strengthMult;
   if (isShiv) {
     dmg += combat.playerStatuses.accuracy ?? 0;
   }
@@ -170,6 +173,26 @@ export function previewCardDamage(
     dmg = Math.floor(dmg * 1.5);
   }
   return Math.max(0, dmg);
+}
+
+export function isCardPlayableInCombat(
+  combat: CombatState,
+  card: CardInstance,
+  registry: ContentRegistry,
+): boolean {
+  const def = registry.cards[card.defId];
+  if (!def) return false;
+  const r = resolveCard(card, def);
+  if (r.unplayable) return false;
+  if (!r.isXCost && r.cost > combat.energy) return false;
+  if (r.requireAllAttacks) {
+    const allAtk = combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack');
+    if (!allAtk) return false;
+  }
+  if (r.requireEmptyDraw && combat.drawPile.length > 0) {
+    return false;
+  }
+  return true;
 }
 
 export function previewCardBlock(state: GameState, combat: CombatState, baseBlock: number): number {
@@ -235,7 +258,15 @@ export function computeLiveCardMetrics(
 
   for (const step of r.effects) {
     if (step.kind === 'damage') {
-      const live = previewCardDamage(state, combat, step.amount, target, step.scaleArcana, step.isShiv);
+      const live = previewCardDamage(
+        state,
+        combat,
+        step.amount,
+        target,
+        step.scaleArcana,
+        step.isShiv,
+        step.strengthMult ?? 1,
+      );
       if (baseDamage === undefined) {
         baseDamage = step.amount;
         liveDamage = live;
@@ -246,7 +277,27 @@ export function computeLiveCardMetrics(
           );
         }
       }
-      totalProjectedDmg += live * (step.times ?? 1);
+      const mult = step.xTimes ? combat.energy : (step.times ?? 1);
+      totalProjectedDmg += live * mult;
+    } else if (step.kind === 'damage_per_strike') {
+      const allCards = [...combat.hand, ...combat.drawPile, ...combat.discardPile];
+      const strikeCount = allCards.filter((c) => c.defId.toLowerCase().includes('strike')).length;
+      const raw = step.base + strikeCount * step.perStrike;
+      const live = previewCardDamage(state, combat, raw, target, false);
+      baseDamage = step.base;
+      liveDamage = live;
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_per_frost_channeled') {
+      const raw = combat.frostChanneledThisCombat * step.multiplier;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_per_lightning_channeled') {
+      const hits = combat.lightningChanneledThisCombat;
+      const perHit = previewCardDamage(state, combat, step.perHit, target, false);
+      totalProjectedDmg += perHit * hits;
+      desc = `${desc} (${perHit}×${hits})`;
     } else if (step.kind === 'damage_equal_block') {
       const live = previewCardDamage(state, combat, combat.block, target, false);
       baseDamage = combat.block;
@@ -512,6 +563,12 @@ function applyDamageToEnemy(
     enemy.block -= blocked;
     remaining -= blocked;
   }
+  // Corrupt Heart Invincible Cap: max 200 HP damage taken per turn!
+  if (enemy.defId === 'boss_corrupt_heart' && remaining > 0) {
+    const allowed = Math.max(0, 200 - combat.heartDamageThisTurn);
+    remaining = Math.min(remaining, allowed);
+    combat.heartDamageThisTurn += remaining;
+  }
   const actualHpLoss = Math.min(enemy.hp, remaining);
   enemy.hp -= actualHpLoss;
   pushVfx(state, combat, {
@@ -521,6 +578,12 @@ function applyDamageToEnemy(
     vfxStyle,
     value: rawDamage,
   });
+
+  // Watcher Talk to the Hand: gain Block whenever this enemy takes attack damage
+  const tth = enemy.statuses.talk_to_the_hand ?? 0;
+  if (tth > 0 && rawDamage > 0) {
+    gainPlayerBlock(state, combat, tth, registry, rng);
+  }
 
   // Doom check: if enemy Doom >= remaining HP, Doom executes them!
   const doom = enemy.statuses.doom ?? 0;
@@ -533,6 +596,18 @@ function applyDamageToEnemy(
   if (enemy.hp <= 0) {
     combat.log.push(`${enemy.name} was slain!`);
     triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+    // Silent Corpse Explosion: when this enemy dies, deal its Max HP to ALL other living enemies!
+    const ce = enemy.statuses.corpse_explosion ?? 0;
+    if (ce > 0) {
+      delete enemy.statuses.corpse_explosion;
+      const blast = enemy.maxHp * ce;
+      combat.log.push(`Corpse Explosion detonated for ${blast} damage!`);
+      for (const other of combat.enemies) {
+        if (other.hp > 0 && other.uid !== enemy.uid) {
+          applyDamageToEnemy(state, combat, other, blast, false, registry, rng, 'venom');
+        }
+      }
+    }
   }
   return actualHpLoss;
 }
@@ -767,7 +842,7 @@ export function startCombat(
       hp: scaledHp,
       maxHp: scaledHp,
       block: 0,
-      statuses: {},
+      statuses: def.startStatuses ? { ...def.startStatuses } : {},
       intentIndex: 0,
       currentIntent: { ...def.pattern[0] },
       soulsReward: def.soulsReward,
@@ -797,6 +872,11 @@ export function startCombat(
     orbs: [],
     stars: 0,
     clawBonus: 0,
+    frostChanneledThisCombat: 0,
+    lightningChanneledThisCombat: 0,
+    echoFormUsedThisTurn: false,
+    timeEaterCounter: 0,
+    heartDamageThisTurn: 0,
     drawPile,
     hand: [],
     discardPile: [],
@@ -849,6 +929,15 @@ function beginPlayerTurn(
   combat.attacksPlayedThisTurn = 0;
   combat.cardsPlayedThisTurn = 0;
   combat.extraDrawTriggered = false;
+  combat.echoFormUsedThisTurn = false;
+  combat.heartDamageThisTurn = 0;
+
+  // Watcher Deva Form: gain escalating Energy each turn!
+  const deva = combat.playerStatuses.deva ?? 0;
+  if (deva > 0 && combat.turn > 1) {
+    combat.energy += deva;
+    addStatus(combat.playerStatuses, 'deva', 1);
+  }
 
   // Player turn-start statuses
   const ritual = combat.playerStatuses.ritual ?? 0;
@@ -915,7 +1004,7 @@ export function playCardInCombat(
   if (!def) return state;
   const resolved = resolveCard(cardInst, def);
 
-  if (resolved.unplayable || resolved.cost > combat.energy) {
+  if (!isCardPlayableInCombat(combat, cardInst, registry)) {
     return state;
   }
 
@@ -930,8 +1019,9 @@ export function playCardInCombat(
 
   const rng = new SeededRng(state.rngState);
 
-  // Spend energy and remove from hand
-  combat.energy -= resolved.cost;
+  // Spend energy (X-cost consumes ALL remaining energy!)
+  const xValue = resolved.isXCost ? combat.energy : 0;
+  combat.energy -= resolved.isXCost ? combat.energy : resolved.cost;
   combat.hand.splice(handIdx, 1);
   combat.cardsPlayedThisTurn += 1;
   state.stats.cardsPlayed += 1;
@@ -948,10 +1038,29 @@ export function playCardInCombat(
     gainPlayerBlock(state, combat, afterImg, registry, rng);
   }
 
-  // Resolve effects
+  // Check Double-Play effects: Echo Form (first card each turn), Double Tap (next Attack), Burst (next Skill)
+  let playTimes = 1;
+  if ((combat.playerStatuses.echo_form ?? 0) > 0 && !combat.echoFormUsedThisTurn) {
+    combat.echoFormUsedThisTurn = true;
+    playTimes = 2;
+    combat.log.push(`Echo Form duplicated ${resolved.name}!`);
+  } else if (resolved.type === 'attack' && (combat.playerStatuses.double_tap ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'double_tap', -1);
+    playTimes = 2;
+    combat.log.push(`Double Tap duplicated ${resolved.name}!`);
+  } else if (resolved.type === 'skill' && (combat.playerStatuses.burst ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'burst', -1);
+    playTimes = 2;
+    combat.log.push(`Burst duplicated ${resolved.name}!`);
+  }
+
+  // Resolve effects (1 or 2 times if duplicated)
   const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
-  for (const step of resolved.effects) {
-    executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng, cardVfxStyle);
+  for (let p = 0; p < playTimes; p++) {
+    for (const step of resolved.effects) {
+      executeEffectStep(state, combat, step, resolved.target, targetEnemy, registry, rng, cardVfxStyle, xValue);
+      if (combat.result !== 'ongoing') break;
+    }
     if (combat.result !== 'ongoing') break;
   }
 
@@ -962,6 +1071,32 @@ export function playCardInCombat(
     onCardExhausted(state, combat, cardInst, registry, rng);
   } else {
     combat.discardPile.push(cardInst);
+  }
+
+  // Boss Signature Reactions when player plays a card!
+  if (combat.result === 'ongoing') {
+    for (const enemy of combat.enemies) {
+      if (enemy.hp <= 0) continue;
+      // Awakened One Curiosity: playing a Power grants the boss Strength!
+      if (resolved.type === 'power' && (enemy.statuses.curiosity ?? 0) > 0) {
+        addStatus(enemy.statuses, 'strength', enemy.statuses.curiosity!);
+        combat.log.push(`${enemy.name}'s Curiosity triggered (+${enemy.statuses.curiosity} Str)!`);
+      }
+      // Corrupt Heart Beat of Death: playing any card deals Beat of Death damage to player!
+      if ((enemy.statuses.beat_of_death ?? 0) > 0) {
+        applyDamageToPlayer(state, combat, enemy.statuses.beat_of_death!, { attackerEnemy: enemy }, registry, rng);
+      }
+      // Time Eater 12-card Time Warp clock!
+      if (enemy.defId === 'boss_time_eater') {
+        combat.timeEaterCounter += 1;
+        if (combat.timeEaterCounter >= 12) {
+          combat.timeEaterCounter = 0;
+          addStatus(enemy.statuses, 'strength', 2);
+          combat.energy = 0;
+          combat.log.push('TIME WARP! Time Eater gained +2 Strength and drained remaining Energy!');
+        }
+      }
+    }
   }
 
   // Trigger card-play relics
@@ -988,6 +1123,7 @@ function executeEffectStep(
   registry: ContentRegistry,
   rng: SeededRng,
   vfxStyle: AttackVfxStyle = 'slash',
+  xValue = 0,
 ): void {
   const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
   const targets =
@@ -999,11 +1135,19 @@ function executeEffectStep(
 
   switch (step.kind) {
     case 'damage': {
-      const times = step.times ?? 1;
+      const times = step.xTimes ? xValue : (step.times ?? 1);
       for (let t = 0; t < times; t++) {
         for (const enemy of targets) {
           if (enemy.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana, step.isShiv);
+          const dmg = previewCardDamage(
+            state,
+            combat,
+            step.amount,
+            enemy,
+            step.scaleArcana,
+            step.isShiv,
+            step.strengthMult ?? 1,
+          );
           const dealt = applyDamageToEnemy(
             state,
             combat,
@@ -1023,13 +1167,18 @@ function executeEffectStep(
       break;
     }
     case 'block': {
-      const blk = previewCardBlock(state, combat, step.amount);
-      gainPlayerBlock(state, combat, blk, registry, rng);
+      const times = step.xTimes ? xValue : 1;
+      for (let t = 0; t < times; t++) {
+        const blk = previewCardBlock(state, combat, step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng);
+      }
       break;
     }
     case 'apply_status': {
       const arcanaBonus = step.scaleArcana ? computeArcanaBonus(state.attributes) : 0;
-      const amt = step.amount + arcanaBonus;
+      const baseAmt = step.xTimes ? step.amount * xValue : step.amount;
+      const amt = baseAmt === 0 ? 0 : baseAmt + (baseAmt > 0 ? arcanaBonus : 0);
+      if (amt === 0) break;
       if (step.target === 'self') {
         addStatus(combat.playerStatuses, step.status, amt);
         pushVfx(state, combat, {
@@ -1114,17 +1263,23 @@ function executeEffectStep(
       pushVfx(state, combat, { kind: 'hit_player', value: step.amount });
       checkCombatEnd(state, combat, registry, rng);
       break;
-    case 'set_stance':
-      if (combat.stance === 'calm' && step.stance !== 'calm') {
+    case 'set_stance': {
+      const prevStance = combat.stance;
+      if (prevStance === 'calm' && step.stance !== 'calm') {
         combat.energy += 2;
         combat.log.push('Left Calm stance: +2 Energy!');
       }
-      if (step.stance === 'divinity' && combat.stance !== 'divinity') {
+      if (step.stance === 'divinity' && prevStance !== 'divinity') {
         combat.energy += 3;
       }
       combat.stance = step.stance;
+      if (step.stance === 'wrath' && prevStance !== 'wrath') {
+        const rd = combat.playerStatuses.rushdown ?? 0;
+        if (rd > 0) drawCards(combat, rng, rd);
+      }
       combat.log.push(`Entered ${step.stance.toUpperCase()} stance.`);
       break;
+    }
     case 'add_card_to_hand': {
       const count = step.count ?? 1;
       for (let i = 0; i < count; i++) {
@@ -1210,7 +1365,7 @@ function executeEffectStep(
       break;
     }
     case 'channel_orb': {
-      const count = step.count ?? 1;
+      const count = step.xTimes ? xValue : (step.count ?? 1);
       for (let i = 0; i < count; i++) {
         channelOrb(state, combat, step.orb, registry, rng);
       }
@@ -1350,6 +1505,62 @@ function executeEffectStep(
       }
       break;
     }
+    case 'upgrade_hand': {
+      const upgradable = combat.hand.filter((c) => {
+        const d = registry.cards[c.defId];
+        return d && d.type !== 'curse' && d.type !== 'status' && c.upgrades < (d.maxUpgrades ?? 1);
+      });
+      if (step.all) {
+        for (const c of upgradable) c.upgrades += 1;
+      } else if (upgradable.length > 0) {
+        rng.pick(upgradable).upgrades += 1;
+      }
+      break;
+    }
+    case 'upgrade_all_cards': {
+      for (const pile of [combat.hand, combat.drawPile, combat.discardPile]) {
+        for (const c of pile) {
+          const d = registry.cards[c.defId];
+          if (d && d.type !== 'curse' && d.type !== 'status' && c.upgrades < (d.maxUpgrades ?? 1)) {
+            c.upgrades += 1;
+          }
+        }
+      }
+      combat.log.push('Apotheosis upgraded ALL cards for this combat!');
+      break;
+    }
+    case 'damage_per_strike': {
+      // +1 accounts for Perfected Strike itself, which was just spliced out of hand during play
+      const allCards = [...combat.hand, ...combat.drawPile, ...combat.discardPile];
+      const strikes = allCards.filter((c) => c.defId.toLowerCase().includes('strike')).length + 1;
+      const raw = step.base + strikes * step.perStrike;
+      for (const enemy of targets) {
+        const dmg = previewCardDamage(state, combat, raw, enemy, false);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+      }
+      break;
+    }
+    case 'damage_per_frost_channeled': {
+      const raw = combat.frostChanneledThisCombat * step.multiplier;
+      if (raw > 0) {
+        for (const enemy of livingEnemies) {
+          const dmg = previewCardDamage(state, combat, raw, enemy, false);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath');
+        }
+      }
+      break;
+    }
+    case 'damage_per_lightning_channeled': {
+      const hits = combat.lightningChanneledThisCombat;
+      for (let i = 0; i < hits; i++) {
+        const alive = combat.enemies.filter((e) => e.hp > 0);
+        if (alive.length === 0) break;
+        const enemy = rng.pick(alive);
+        const dmg = previewCardDamage(state, combat, step.perHit, enemy, false);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath');
+      }
+      break;
+    }
   }
 }
 
@@ -1408,6 +1619,10 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     }
   }
   combat.hand = remainingHand;
+
+  // Clear turn-only double-play buffs (Double Tap & Burst expire at end of turn)
+  delete combat.playerStatuses.double_tap;
+  delete combat.playerStatuses.burst;
 
   // Phase D: Decrement player-turn temporary debuffs (Weak & Frail affect player's turn;
   // Vulnerable affects incoming enemy attacks and decrements in Phase F after enemies act).

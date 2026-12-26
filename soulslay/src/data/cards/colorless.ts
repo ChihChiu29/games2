@@ -24,8 +24,8 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
 
   // Iconic Colorless StS 1+2 Cards
   makeCard('cl_apotheosis', 'Apotheosis', 'skill', 'rare', 'colorless', 2, 'self',
-    'Gain 2 Strength, 2 Dexterity, and 2 Focus. Exhaust.',
-    [{ kind: 'apply_status', status: 'strength', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'focus_orb', amount: 2, target: 'self' }],
+    'Upgrade ALL of your cards for the rest of combat. Exhaust.',
+    [{ kind: 'upgrade_all_cards' }],
     { exhaust: true, upgraded: { cost: 1 } }),
   makeCard('cl_bandage_up', 'Bandage Up', 'skill', 'uncommon', 'colorless', 0, 'self',
     'Heal 4 HP. Exhaust.', [{ kind: 'heal', amount: 4 }],

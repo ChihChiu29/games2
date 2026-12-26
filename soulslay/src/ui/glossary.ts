@@ -176,6 +176,60 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'Block is not removed at the start of your next turn.',
     accent: '#7cd4ff',
   },
+  corpse_explosion: {
+    icon: '💥',
+    title: 'Corpse Explosion',
+    body: 'When this enemy dies, deal damage equal to its Max HP to ALL other enemies!',
+    accent: '#5eb857',
+  },
+  double_tap: {
+    icon: '⚔',
+    title: 'Double Tap',
+    body: 'Your next X Attack(s) this turn are played twice.',
+    accent: '#d94c36',
+  },
+  burst: {
+    icon: '💨',
+    title: 'Burst',
+    body: 'Your next X Skill(s) this turn are played twice.',
+    accent: '#5eb857',
+  },
+  echo_form: {
+    icon: '⚡',
+    title: 'Echo Form',
+    body: 'The first card you play each turn is played twice.',
+    accent: '#4fa8e8',
+  },
+  rushdown: {
+    icon: '🔥',
+    title: 'Rushdown',
+    body: 'Whenever you enter Wrath stance, draw X cards.',
+    accent: '#ff7b5c',
+  },
+  talk_to_the_hand: {
+    icon: '✋',
+    title: 'Talk to the Hand',
+    body: 'Whenever you deal attack damage to this enemy, gain X Block.',
+    accent: '#a86bf5',
+  },
+  curiosity: {
+    icon: '👁',
+    title: 'Curiosity',
+    body: 'Whenever you play a Power card, this boss gains +X Strength!',
+    accent: '#ff6b6b',
+  },
+  beat_of_death: {
+    icon: '❤',
+    title: 'Beat of Death',
+    body: 'Whenever you play ANY card, take X damage (blocked by Block/Bone Armor).',
+    accent: '#ff4d4d',
+  },
+  deva: {
+    icon: '☀',
+    title: 'Deva Form',
+    body: 'At the start of each turn, gain +X Energy and increase X by 1.',
+    accent: '#ffe27a',
+  },
 };
 
 export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> = {

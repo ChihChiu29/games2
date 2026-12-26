@@ -18,6 +18,9 @@ export interface ResolvedCard {
   innate: boolean;
   retain: boolean;
   unplayable: boolean;
+  isXCost: boolean;
+  requireAllAttacks: boolean;
+  requireEmptyDraw: boolean;
   artGlyph: string;
 }
 
@@ -35,6 +38,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
   let description = def.description;
   let effects: EffectStep[] = def.effects.map((e) => ({ ...e }));
   let exhaust = Boolean(def.exhaust);
+  let ethereal = Boolean(def.ethereal);
   let retain = Boolean(def.retain);
   let innate = Boolean(def.innate);
 
@@ -45,6 +49,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
       effects = def.upgraded.effects.map((e) => ({ ...e }));
     }
     if (def.upgraded.exhaust !== undefined) exhaust = def.upgraded.exhaust;
+    if (def.upgraded.ethereal !== undefined) ethereal = def.upgraded.ethereal;
     if (def.upgraded.retain !== undefined) retain = def.upgraded.retain;
     if (def.upgraded.innate !== undefined) innate = def.upgraded.innate;
   }
@@ -103,10 +108,13 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     description,
     effects,
     exhaust,
-    ethereal: Boolean(def.ethereal),
+    ethereal,
     innate,
     retain,
     unplayable: Boolean(def.unplayable),
+    isXCost: Boolean(def.isXCost),
+    requireAllAttacks: Boolean(def.requireAllAttacks),
+    requireEmptyDraw: Boolean(def.requireEmptyDraw),
     artGlyph: def.artGlyph ?? '⚔',
   };
 }

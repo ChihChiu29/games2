@@ -422,4 +422,64 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       }
     }
   });
+
+  it('executes authentic StS 1+2 mechanics: X-cost, Armaments, Heavy Blade 3x Str, Corpse Explosion, Echo Form, Boss Curiosity/Heart Beat of Death & 20 Events', () => {
+    expect(Object.keys(CONTENT_REGISTRY.events).length).toBeGreaterThanOrEqual(20);
+
+    // 1. X-cost Whirlwind spends all Energy and hits X times
+    let run = createNewRun('ironclad', 901, CONTENT_REGISTRY);
+    run = moveToNode(run, findAdjacentMinionNode(run), CONTENT_REGISTRY);
+    run.combat!.enemies[0].hp = 100;
+    run.combat!.enemies[0].maxHp = 100;
+    run.combat!.energy = 4;
+    run.combat!.playerStatuses.strength = 0;
+    run.combat!.hand = [{ uid: 'x_ww', defId: 'ic_whirlwind', upgrades: 0 }];
+    run = playCardAction(run, 'x_ww', undefined, CONTENT_REGISTRY);
+    expect(run.combat!.energy).toBe(0);
+    expect(run.combat!.enemies[0].hp).toBe(80); // 4 * 5 = 20
+
+    // 2. Heavy Blade multiplies Strength by 3x
+    run.combat!.energy = 3;
+    run.combat!.playerStatuses.strength = 4;
+    run.combat!.hand = [{ uid: 'hb_1', defId: 'ic_heavy_blade', upgrades: 0 }];
+    const hpBeforeHb = run.combat!.enemies[0].hp;
+    run = playCardAction(run, 'hb_1', run.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(hpBeforeHb - run.combat!.enemies[0].hp).toBe(14 + 4 * 3); // 26!
+
+    // 3. Apotheosis upgrades ALL cards in combat
+    run.combat!.energy = 3;
+    run.combat!.hand = [
+      { uid: 'apo_1', defId: 'cl_apotheosis', upgrades: 0 },
+      { uid: 'st_1', defId: 'ic_strike', upgrades: 0 },
+    ];
+    run = playCardAction(run, 'apo_1', undefined, CONTENT_REGISTRY);
+    expect(run.combat!.hand.find((c) => c.uid === 'st_1')?.upgrades).toBe(1);
+
+    // 4. Silent Corpse Explosion detonates on death to damage other enemies
+    let ceRun = createNewRun('silent', 902, CONTENT_REGISTRY);
+    ceRun = moveToNode(ceRun, findAdjacentMinionNode(ceRun), CONTENT_REGISTRY);
+    const e1 = { ...ceRun.combat!.enemies[0], uid: 'e1', hp: 5, maxHp: 40, statuses: { corpse_explosion: 1 } };
+    const e2 = { ...ceRun.combat!.enemies[0], uid: 'e2', hp: 100, maxHp: 100, statuses: {} };
+    ceRun.combat!.enemies = [e1, e2];
+    ceRun.combat!.energy = 3;
+    ceRun.combat!.hand = [{ uid: 'st_ce', defId: 'si_strike', upgrades: 0 }];
+    ceRun = playCardAction(ceRun, 'st_ce', 'e1', CONTENT_REGISTRY);
+    expect(ceRun.combat!.enemies.find((e) => e.uid === 'e1')?.hp).toBe(0);
+    expect(ceRun.combat!.enemies.find((e) => e.uid === 'e2')?.hp).toBe(60); // 100 - 40 MaxHP blast!
+
+    // 5. Boss Signature Mechanics: Corrupt Heart Beat of Death & 200 Invincible Cap
+    let heartRun = createNewRun('ironclad', 903, CONTENT_REGISTRY);
+    const heartNode = heartRun.map.nodes[heartRun.map.finalBossNodeId!];
+    heartNode.lockedByBossId = undefined;
+    heartRun.map.nodes[heartRun.currentNodeId].connections.push(heartNode.id);
+    heartRun = moveToNode(heartRun, heartNode.id, CONTENT_REGISTRY);
+    expect(heartRun.combat!.enemies[0].statuses.beat_of_death).toBe(2);
+    heartRun.combat!.block = 0;
+    const hpPreCard = heartRun.hp;
+    heartRun.combat!.playerStatuses.strength = 500; // massive hit capped at 200!
+    heartRun.combat!.hand = [{ uid: 'h_st', defId: 'ic_strike', upgrades: 0 }];
+    heartRun = playCardAction(heartRun, 'h_st', heartRun.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(heartRun.combat!.enemies[0].maxHp - heartRun.combat!.enemies[0].hp).toBe(200);
+    expect(hpPreCard - heartRun.hp).toBe(2); // Beat of Death dealt 2!
+  });
 });

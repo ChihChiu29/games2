@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v1.2.1 (Perfected Strike, Echo/Deva Form+ Ethereal & Double Tap/Burst Expiry Fixes — OTA Only)
+- Fixed `ic_perfected_strike` to count itself during execution (matching its live preview), wired `ethereal: false` upgrade overrides so `Echo Form+` and `Deva Form+` are no longer Ethereal, expired unused `Double Tap` and `Burst` stacks at end of turn, unified `CombatScreen.handleCardClick` on `isCardPlayableInCombat`, and aligned `events.ts` HP-loss text to `-20% Max HP`.
+
+### Content v1.2.0 (Phases 2–4 Complete: 19 Bespoke Boss Standees, True StS 1+2 Card & Boss Mechanics, 20 Shrine Events & Class Card Vignettes — OTA Only)
+- **19/19 Bespoke StS 1+2 Boss Standees:** Generated custom Dark Paper Cardboard paper-cutout standees for every boss in the world: *The Guardian*, *Hexaghost*, *Slime Boss*, *Vantom*, *Ceremonial Beast*, *The Kin*, *Bronze Automaton*, *The Champ*, *The Collector*, *The Insatiable*, *Knowledge Demon*, *Kaiser Crab*, *Awakened One*, *Time Eater*, *Donu & Deca*, *The Queen*, *Test Subject*, *Doormaker*, and *Corrupt Heart*.
+- **True StS 1+2 Combat & Boss Mechanics:** Implemented real **X-Cost** (`Whirlwind`, `Skewer`, `Tempest`, `Malaise`, `Reinforced Body`), **Hand/Combat Upgrades** (`Armaments`, `Apotheosis`), **Strength Multipliers** (`Heavy Blade` 3×/5×), **Dynamic Counters** (`Perfected Strike`, `Blizzard`, `Thunder Strike`), **On-Death Detonation** (`Corpse Explosion`), **Double-Play & Powers** (`Double Tap`, `Burst`, `Echo Form`, `Rushdown`, `Talk to the Hand`, `Deva Form`), **Conditional Playability** (`Clash`, `Grand Finale`), and **Signature Boss Passives** (*Awakened One* Curiosity, *Time Eater* 12-card Time Warp, *Corrupt Heart* Beat of Death + 200 Invincible cap, *Guardian* Thorns, *Automaton*/*Donu & Deca* Artifact).
+- **20 Shrine Events, Unique Area Locations & Class Card Art:** Expanded `events.ts` from 3 to 20 StS 1+2 / Dark Souls events, diversified all ~300 node names across the 6 areas, and generated 8 bespoke Dark Paper Cardboard class card vignettes for Defect, Watcher, Necrobinder, and Regent.
+
 ### Content v1.1.1 (Bone Armor Stamp Position Fix — OTA Only)
 - Positioned Necrobinder's Osty `.hp-bone-stamp` on the right end of the Hero HP bar (`left: auto; right: -11px`) so it never overlaps the steel-blue Block stamp on the left.
 

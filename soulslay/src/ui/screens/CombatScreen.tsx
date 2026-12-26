@@ -4,6 +4,7 @@ import { resolveCard } from '../../engine/cards';
 import {
   computeLiveCardMetrics,
   formatLiveCardDescription,
+  isCardPlayableInCombat,
   previewEnemyIntentDamage,
 } from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
@@ -474,7 +475,7 @@ export function CombatScreen({
     const def = registry.cards[inst.defId];
     if (!def) return;
     const r = resolveCard(inst, def);
-    if (r.unplayable || r.cost > combat.energy) return;
+    if (!isCardPlayableInCombat(combat, inst, registry)) return;
 
     if (r.target === 'single_enemy') {
       const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
@@ -516,12 +517,7 @@ export function CombatScreen({
   const unblockedIncoming = Math.max(0, totalIncoming - combat.block - boneArmor);
 
   // Smart End Turn highlight when 0 playable cards remain
-  const hasPlayableCard = combat.hand.some((c) => {
-    const d = registry.cards[c.defId];
-    if (!d) return false;
-    const r = resolveCard(c, d);
-    return !r.unplayable && r.cost <= combat.energy;
-  });
+  const hasPlayableCard = combat.hand.some((c) => isCardPlayableInCombat(combat, c, registry));
 
   // Focused card for keyword callouts & lethal indicator
   const focusedCardUid = drag?.cardUid ?? selectedCardUid ?? hoveredCardUid;
@@ -946,7 +942,7 @@ export function CombatScreen({
             const def = registry.cards[card.defId];
             if (!def) return null;
             const r = resolveCard(card, def);
-            const playable = !r.unplayable && r.cost <= combat.energy;
+            const playable = isCardPlayableInCombat(combat, card, registry);
             // Only apply target-specific modifiers (e.g. enemy Vulnerable) when THIS card is
             // actively pointed at an enemy (dragging onto an enemy, or selected + hovering an enemy).
             // Otherwise compute damage using ONLY player info (target = null).

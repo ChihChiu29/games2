@@ -580,16 +580,22 @@ export function WorldMapScreen({
             )}
           </defs>
 
-          {/* Ultra-Crisp 4K Hand-Illustrated Antique Parchment Continent */}
-          <image
-            href="./art/world_atlas_4k.webp"
-            x="0"
-            y="0"
-            width={WORLD_WIDTH}
-            height={WORLD_HEIGHT}
-            preserveAspectRatio="none"
-            pointerEvents="none"
-          />
+          {/* Ultra-Crisp 5K (5120x2880) Tiled Hand-Illustrated Antique Parchment Continent (GPU-safe 4x2 tiles) */}
+          <g pointerEvents="none">
+            {[0, 1].map((row) =>
+              [0, 1, 2, 3].map((col) => (
+                <image
+                  key={`atlas_tile_${row}_${col}`}
+                  href={`./art/atlas_tile_${row}_${col}.webp`}
+                  x={col * 1150}
+                  y={row * 1400}
+                  width={1152}
+                  height={1402}
+                  preserveAspectRatio="none"
+                />
+              )),
+            )}
+          </g>
 
           {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Cathedral Island */}
           <g pointerEvents="none" opacity="0.9">
@@ -722,29 +728,7 @@ export function WorldMapScreen({
                   <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
                 )}
 
-                {/* Nearby Interactable Ring */}
-                {isNearbyFriendly && !isOverview && (
-                  <circle
-                    r={radius + 10}
-                    fill="rgba(242, 193, 78, 0.18)"
-                    stroke="#f2c14e"
-                    strokeWidth="2.6"
-                    className="map-node-reachable-ring"
-                  />
-                )}
-
-                {/* Secret Vault Halo */}
-                {node.secret && node.active && (
-                  <circle
-                    r={radius + 5}
-                    fill="rgba(242, 193, 78, 0.16)"
-                    stroke="#c89222"
-                    strokeWidth={isOverview ? '3.5' : '2'}
-                    strokeDasharray="4 4"
-                  />
-                )}
-
-                {/* Ground Shadow Pedestal in 2.5D Gaming Mode */}
+                {/* Ground Shadow Pedestal in 2.5D Gaming Mode (NO office circles!) */}
                 {!isOverview && (
                   <ellipse
                     cx="0"
@@ -755,7 +739,7 @@ export function WorldMapScreen({
                   />
                 )}
 
-                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND 3D Props for Friendly POIs! */}
+                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
                 {showStandee && leadEnemyId ? (
                   <g className="map-standee-25d">
                     <image
@@ -772,37 +756,20 @@ export function WorldMapScreen({
                     node.type === 'shop' ||
                     node.type === 'event' ||
                     node.type === 'treasure') ? (
-                  <PoiStructure3D node={node} />
+                  <g className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}>
+                    <PoiStructure3D node={node} />
+                  </g>
                 ) : (
-                  /* Crisp Map Icon (Overview Mode, Friendly POIs, or Greyed-out Defeated Minions) */
-                  <g>
-                    <circle
-                      r={radius * 0.88}
-                      fill={
-                        isDefeatedMinion
-                          ? 'rgba(120, 114, 108, 0.65)'
-                          : node.type === 'bonfire'
-                            ? 'rgba(244, 214, 168, 0.92)'
-                            : node.type === 'boss'
-                              ? 'rgba(130, 22, 22, 0.34)'
-                              : 'rgba(238, 224, 198, 0.88)'
-                      }
-                      stroke={
-                        isDefeatedMinion
-                          ? '#55524e'
-                          : node.type === 'bonfire' && node.lit
-                            ? '#e06016'
-                            : NODE_INK_COLORS[node.type]
-                      }
-                      strokeWidth={isOverview ? '3.5' : '2'}
+                  /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode or Greyed-out Defeated Minions — NO office circles!) */
+                  <g
+                    transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
+                    style={{ filter: 'drop-shadow(0 1px 2px rgba(244, 232, 208, 0.85))' }}
+                  >
+                    <MapNodeGlyph
+                      type={node.type}
+                      size={iconSize}
+                      color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
                     />
-                    <g transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}>
-                      <MapNodeGlyph
-                        type={node.type}
-                        size={iconSize}
-                        color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
-                      />
-                    </g>
                   </g>
                 )}
 
@@ -849,27 +816,18 @@ export function WorldMapScreen({
             );
           })}
 
-          {/* 2.5D Upright Free-Roam Hero Standee */}
+          {/* 2.5D Upright Free-Roam Hero Standee (Planted on ground shadow — NO office circle!) */}
           <g
             transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
             pointerEvents="none"
             data-testid="map-hero-pawn"
           >
-            {/* Subtle lantern ring in Gaming Mode */}
-            {!isOverview && (
-              <circle
-                r="26"
-                fill="rgba(242, 193, 78, 0.14)"
-                stroke="rgba(232, 152, 56, 0.45)"
-                strokeWidth="1.6"
-              />
-            )}
             <ellipse
               cx="0"
               cy="4"
               rx={isOverview ? 36 : 16}
               ry={isOverview ? 14 : 6}
-              fill="rgba(20, 12, 6, 0.58)"
+              fill="rgba(20, 12, 6, 0.56)"
             />
             <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
               <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
@@ -900,6 +858,45 @@ export function WorldMapScreen({
           )}
         </svg>
       </div>
+
+      {/* Live DEV Mode Debug Telemetry Panel (hidden in NORMAL mode) */}
+      {isDev && (
+        <div className="dev-debug-hud" data-testid="dev-debug-hud" aria-label="Developer Debug Info">
+          <div className="dev-debug-title">DEV TELEMETRY</div>
+          <div className="dev-debug-row">
+            <span>Zoom</span>
+            <strong>{effectiveZoom.toFixed(2)}×</strong>
+          </div>
+          <div className="dev-debug-row">
+            <span>View</span>
+            <strong>{isOverview ? 'Overview (Flat)' : is25D ? 'Gaming (2.5D)' : 'Mid (Flat)'}</strong>
+          </div>
+          <div className="dev-debug-row">
+            <span>Hero</span>
+            <strong>
+              {Math.round(heroPos.x)}, {Math.round(heroPos.y)} {heroPos.walking ? (heroPos.facingLeft ? '←' : '→') : '·'}
+            </strong>
+          </div>
+          <div className="dev-debug-row">
+            <span>Cam</span>
+            <strong>
+              {Math.round(camCx)}, {Math.round(camCy)} {devCam.freePan ? '(Pan)' : '(Follow)'}
+            </strong>
+          </div>
+          <div className="dev-debug-row">
+            <span>POIs</span>
+            <strong>
+              {visibleNodes.length}/{allNodes.length}
+            </strong>
+          </div>
+          {nearbyInteractable && (
+            <div className="dev-debug-row">
+              <span>Near</span>
+              <strong>{nearbyInteractable.id}</strong>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Contextual Interact Button when standing close to a Bonfire / Shop / Event / Treasure */}
       {nearbyInteractable && (

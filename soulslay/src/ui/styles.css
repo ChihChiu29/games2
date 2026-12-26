@@ -419,6 +419,7 @@ body,
   max-height: 100%;
   max-width: 240px;
   object-fit: contain;
+  transform-origin: bottom center;
   filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 12px 20px rgba(0, 0, 0, 0.85));
   animation: idle-breathe 3.2s ease-in-out infinite;
 }
@@ -645,17 +646,19 @@ body,
 }
 
 .map-hero-pawn {
+  transform-box: fill-box;
+  transform-origin: bottom center;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
-  animation: map-pawn-bob 2.2s ease-in-out infinite;
+  animation: map-pawn-breathe 2.6s ease-in-out infinite;
 }
 
-@keyframes map-pawn-bob {
+@keyframes map-pawn-breathe {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: scaleX(1) scaleY(1);
   }
   50% {
-    transform: translateY(-5px);
+    transform: scaleX(0.98) scaleY(1.04);
   }
 }
 
@@ -2509,10 +2512,10 @@ body,
 @keyframes idle-breathe {
   0%,
   100% {
-    transform: translateY(0px) rotate(0deg) scaleY(1);
+    transform: scaleX(1) scaleY(1);
   }
   50% {
-    transform: translateY(-2.5px) rotate(0.9deg) scaleY(1.018);
+    transform: scaleX(0.982) scaleY(1.036);
   }
 }
 
@@ -3254,18 +3257,24 @@ body,
 }
 
 .map-hero-walking {
+  transform-box: fill-box;
+  transform-origin: bottom center;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
-  animation: map-hero-stride 0.34s ease-in-out infinite;
+  animation: map-hero-stride 0.36s ease-in-out infinite;
 }
 
 @keyframes map-hero-stride {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: rotate(-4.5deg) scaleX(1.02) scaleY(0.97);
   }
   50% {
-    transform: translateY(-6px);
+    transform: rotate(4.5deg) scaleX(0.98) scaleY(1.03);
   }
+}
+
+.map-poi-interact-glow {
+  filter: drop-shadow(0 0 8px rgba(248, 198, 72, 0.92)) drop-shadow(0 4px 4px rgba(16, 10, 6, 0.62));
 }
 
 .boss-fog-pulse {
@@ -3704,22 +3713,22 @@ body,
   line-height: 1;
 }
 
-/* Card Title inside painted top curved scroll ribbon */
+/* Card Title strictly inside painted top curved scroll ribbon (7.5% - 14.5%) */
 .illus-title {
   position: absolute;
-  top: 5.5%;
-  left: 17%;
-  right: 14%;
-  height: 9.5%;
+  top: 7.8%;
+  left: 20%;
+  right: 19%;
+  height: 7.2%;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 9.8px;
+  font-size: 9.2px;
   font-weight: 800;
-  line-height: 1.05;
+  line-height: 1;
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -3749,25 +3758,27 @@ body,
   text-shadow: 0 1px 3px #000;
 }
 
-/* Card Type label inside painted metallic emblem plaque */
+/* Card Type label strictly inside painted metallic emblem plaque (59.5% - 66%) */
 .illus-type-label {
   position: absolute;
-  top: 56%;
-  left: 26%;
-  right: 26%;
-  height: 6.5%;
+  top: 59.8%;
+  left: 31%;
+  right: 31%;
+  height: 5.8%;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
   font-family: var(--font-display);
-  font-size: 7.5px;
+  font-size: 7.2px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #f4e6ca;
   text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -3782,25 +3793,28 @@ body,
   font-weight: 900;
 }
 
-/* Card Description Ink inside painted weathered parchment scroll — ZERO truncation! */
+/* Card Description Ink strictly inside painted weathered parchment scroll (68.5% - 89.5%) */
 .illus-desc {
   position: absolute;
-  top: 64.5%;
-  bottom: 9%;
-  left: 13.5%;
-  right: 13.5%;
+  top: 68.5%;
+  bottom: 10.5%;
+  left: 16%;
+  right: 16%;
   z-index: 3;
   display: grid;
   align-content: safe center;
   justify-items: center;
   text-align: center;
-  padding: 2px 4px;
+  box-sizing: border-box;
+  padding: 2px 3px;
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 9.4px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.18;
   color: #24160b;
   overflow-y: auto;
+  overflow-x: hidden;
+  word-break: break-word;
   scrollbar-width: none;
 }
 
@@ -3855,4 +3869,49 @@ body,
     font-size: 8.4px;
     line-height: 1.12;
   }
+}
+
+/* === v2.4.1 DEV MODE DEBUG TELEMETRY HUD === */
+.dev-debug-hud {
+  position: fixed;
+  top: 52px;
+  left: 14px;
+  z-index: 26;
+  min-width: 176px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(18, 13, 10, 0.84);
+  border: 1px solid rgba(212, 161, 69, 0.48);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.58);
+  color: #e8dcc4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.38;
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+
+.dev-debug-title {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f2c14e;
+  border-bottom: 1px solid rgba(212, 161, 69, 0.3);
+  padding-bottom: 3px;
+  margin-bottom: 4px;
+}
+
+.dev-debug-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dev-debug-row span {
+  color: #b5a389;
+}
+
+.dev-debug-row strong {
+  color: #fff3d6;
+  font-weight: 700;
 }

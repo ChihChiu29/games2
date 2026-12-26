@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.4.1 (DEV Mode Live Debug Telemetry HUD — OTA Only)
+- **DEV Mode Debug Overlay (`WorldMapScreen.tsx`, `styles.css`):** Added a non-blocking `DEV TELEMETRY` panel (top-left, hidden in `NORMAL` mode) showing live **Zoom factor**, **Camera mode/center**, **Hero `(x, y)` coordinates & facing**, **POI counts**, and **nearby interactable ID**.
+
+### Content v2.4.0 (5K Tiled World Map, Exact Card Text Bounds & Pirates Outlaws Grounded Breathing — OTA Only)
+- **5K Tiled World Atlas (`atlas_tile_0_0.webp`..`atlas_tile_1_3.webp`, `WorldMapScreen.tsx`):** Super-resolved the parchment continent into 8 seamless `1280×1440` tiles (`5120×2880` effective 5K UHD) so zoomed-in Gaming Mode stays razor-sharp on both desktop and mobile GPUs.
+- **Exact Card Text Bounds (`styles.css`):** Measured every card frame's painted ribbon (`7.8%–15%`), metal plaque (`59.8%–65.6%`), and weathered parchment scroll (`68.5%–89.5%`, `16%–84%` width) so titles, types, and descriptions never spill outside their painted frames.
+- **Grounded *Pirates Outlaws* Breathing & Zero Office Circles (`styles.css`, `WorldMapScreen.tsx`):** Replaced floating `translateY` bobs in both Battle and World Map with grounded bottom-anchored squash-and-stretch breathing (`transform-origin: bottom center`, `scaleY`/`scaleX`) and ankle-pivoted walking waddle; removed all geometric rings/circles under the hero and map locations.
+
 ### Content v2.3.1 (Illustrated Card Responsive Specificity Fix — OTA Only)
 - **Fixed Responsive Card Sizing Specificity (`styles.css`):** Separated base `width`/`height` onto `.game-card.illustrated-card` so `@media (max-height: 620px)` and `@media (max-height: 500px)` cleanly scale illustrated cards on shorter viewports and landscape phones, and ensured drag-ready illustrated cards never reintroduce a rectangular CSS `box-shadow`.
 

@@ -17,6 +17,7 @@ import {
   levelUpAttribute,
   playCardAction,
   purifyCardAtBonfire,
+  purifyCardAtShop,
   resolveCombatChoiceAction,
   resolveEnemyStepAction,
   respawnAtBonfire,
@@ -634,6 +635,10 @@ export function App() {
                 onBuy={(itemId) => {
                   playSfx('levelup');
                   setGameState((prev) => (prev ? buyShopItem(prev, itemId) : prev));
+                }}
+                onPurify={(cardUid) => {
+                  playSfx('bonfire');
+                  setGameState((prev) => (prev ? purifyCardAtShop(prev, cardUid) : prev));
                 }}
                 onLeave={() => {
                   playSfx('click');

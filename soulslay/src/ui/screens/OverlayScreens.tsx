@@ -166,16 +166,22 @@ export function ShopScreen({
   state,
   registry,
   onBuy,
+  onPurify,
   onLeave,
 }: {
   state: GameState;
   registry: ContentRegistry;
   onBuy: (itemId: string) => void;
+  onPurify: (cardUid: string) => void;
   onLeave: () => void;
 }) {
   const shop = state.shop;
+  const [purifyOpen, setPurifyOpen] = useState(false);
+  const [purifyConfirm, setPurifyConfirm] = useState<CardInstance | null>(null);
   if (!shop) return null;
   const bg = getBiomeBackdrop(state);
+  const canPurify =
+    !shop.purifyUsed && state.deck.length > 5 && state.souls >= shop.purifyCost;
 
   return (
     <div
@@ -263,8 +269,114 @@ export function ShopScreen({
                 </button>
               );
             })}
+
+          {/* Peddler's Ash-Purification Service (1 use per Shop) */}
+          <button
+            type="button"
+            className={`shop-relic-item ${shop.purifyUsed ? 'is-sold' : ''} ${canPurify ? 'can-buy' : ''}`}
+            disabled={!canPurify}
+            onClick={() => canPurify && setPurifyOpen(true)}
+            data-testid="btn-shop-purify"
+          >
+            <SoulFlameIcon size={30} style={{ color: '#ff8a4c', flexShrink: 0 }} />
+            <div style={{ textAlign: 'left', flex: 1 }}>
+              <div style={{ fontWeight: 700, color: '#f4e6ce', fontSize: 12.5 }}>
+                Purify in Ash
+              </div>
+              <div style={{ fontSize: 11, color: '#cfc2b0' }}>
+                {state.deck.length <= 5
+                  ? 'Deck cannot go below 5 cards.'
+                  : 'Permanently burn 1 card or Curse from your deck.'}
+              </div>
+            </div>
+            {shop.purifyUsed ? (
+              <span className="sold-wax-stamp-inline">USED</span>
+            ) : (
+              <span className={`shop-price-tag ${canPurify ? '' : 'too-costly'}`}>
+                ✦ {shop.purifyCost}
+              </span>
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Open-stage Deck Purify Picker */}
+      {purifyOpen && !purifyConfirm && (
+        <div className="combat-choice-stage" onClick={() => setPurifyOpen(false)}>
+          <div
+            className="forge-ritual-stage"
+            style={{ maxWidth: 880, width: '92%' }}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="shop-purify-picker"
+          >
+            <div className="combat-choice-ribbon">
+              <div className="combat-choice-title">
+                Choose a Card to Purify (✦ {shop.purifyCost})
+              </div>
+            </div>
+            <div className="cards-grid" style={{ justifyContent: 'center', maxHeight: '58vh', overflowY: 'auto' }}>
+              {state.deck.map((card) => {
+                const def = registry.cards[card.defId];
+                if (!def) return null;
+                return (
+                  <CardView
+                    key={card.uid}
+                    card={card}
+                    def={def}
+                    playable={canPurify}
+                    footerOverride={`✦${shop.purifyCost}`}
+                    onClick={() => canPurify && setPurifyConfirm(card)}
+                  />
+                );
+              })}
+            </div>
+            <div className="combat-choice-actions">
+              <button type="button" className="game-link-btn" onClick={() => setPurifyOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Purify Ritual Confirmation */}
+      {purifyConfirm && (() => {
+        const def = registry.cards[purifyConfirm.defId];
+        if (!def) return null;
+        return (
+          <div className="combat-choice-stage" onClick={() => setPurifyConfirm(null)}>
+            <div
+              className="forge-ritual-stage"
+              onClick={(e) => e.stopPropagation()}
+              data-testid="shop-purify-confirm"
+            >
+              <div className="combat-choice-ribbon">
+                <div className="combat-choice-title">Purify in Ash</div>
+              </div>
+              <div className="forge-ritual-cards">
+                <CardView card={purifyConfirm} def={def} />
+              </div>
+              <div className="combat-choice-actions">
+                <button
+                  type="button"
+                  className="btn btn-crimson"
+                  onClick={() => {
+                    onPurify(purifyConfirm.uid);
+                    setPurifyConfirm(null);
+                    setPurifyOpen(false);
+                  }}
+                  data-testid="btn-confirm-shop-purify"
+                >
+                  Burn Permanently (✦ {shop.purifyCost})
+                </button>
+                <button type="button" className="game-link-btn" onClick={() => setPurifyConfirm(null)}>
+                  Back
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -30,6 +30,7 @@ import {
   moveToNode,
   playCardAction,
   purifyCardAtBonfire,
+  purifyCardAtShop,
   resolveCombatChoiceAction,
   resolveEnemyStepAction,
   respawnAtBonfire,
@@ -1647,5 +1648,58 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r2 = playCardAction(r2, 'conc2', undefined, CONTENT_REGISTRY);
     expect(r2.screen).toBe('reward');
     expect(r2.combat!.forceEndTurn ?? false).toBe(false);
+  });
+
+  it('supports Shop Card Purification honoring purifyCost, purifyUsed, 5-card floor & Curses (R2 Task #6)', () => {
+    let r = createNewRun('ironclad', 7706, CONTENT_REGISTRY, 0, 'dev');
+    const shops = Object.values(r.map.nodes).filter((n) => n.type === 'shop');
+    expect(shops.length).toBeGreaterThanOrEqual(2);
+
+    // Add a Hollowing Curse to deck and enter first shop with insufficient Souls
+    r.deck.push({ uid: 'curse_test', defId: 'hollowing_curse', upgrades: 0 });
+    r.souls = 10;
+    r.playerX = shops[0].x;
+    r.playerY = shops[0].y;
+    r = interactWithNodeAction(r, shops[0].id, CONTENT_REGISTRY);
+    expect(r.screen).toBe('shop');
+    expect(r.shop!.purifyUsed).toBe(false);
+    const firstCost = r.shop!.purifyCost;
+    expect(firstCost).toBeGreaterThan(10);
+
+    // Insufficient Souls -> blocked
+    const deckLenBefore = r.deck.length;
+    r = purifyCardAtShop(r, 'curse_test');
+    expect(r.deck.length).toBe(deckLenBefore);
+    expect(r.shop!.purifyUsed).toBe(false);
+
+    // Give Souls and purify Hollowing Curse
+    r.souls = firstCost + 25;
+    r = purifyCardAtShop(r, 'curse_test');
+    expect(r.deck.some((c) => c.uid === 'curse_test')).toBe(false);
+    expect(r.deck.length).toBe(deckLenBefore - 1);
+    expect(r.souls).toBe(25);
+    expect(r.purifiesUsed).toBe(1);
+    expect(r.shop!.purifyUsed).toBe(true);
+
+    // Second purify at same shop -> blocked by purifyUsed
+    r.souls = 500;
+    const lenAfterFirst = r.deck.length;
+    r = purifyCardAtShop(r, r.deck[0].uid);
+    expect(r.deck.length).toBe(lenAfterFirst);
+    expect(r.purifiesUsed).toBe(1);
+
+    // Visiting a second shop offers a fresh purify at escalated cost, respecting 5-card floor
+    r.screen = 'map';
+    r.playerX = shops[1].x;
+    r.playerY = shops[1].y;
+    r = interactWithNodeAction(r, shops[1].id, CONTENT_REGISTRY);
+    expect(r.screen).toBe('shop');
+    expect(r.shop!.purifyUsed).toBe(false);
+    expect(r.shop!.purifyCost).toBeGreaterThan(firstCost);
+
+    r.deck = r.deck.slice(0, 5);
+    r = purifyCardAtShop(r, r.deck[0].uid);
+    expect(r.deck.length).toBe(5);
+    expect(r.shop!.purifyUsed).toBe(false);
   });
 });

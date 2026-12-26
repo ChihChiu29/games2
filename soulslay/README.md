@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.9 (Round 2 Task #6 Fix: Shop Purify Confirm Button Styling — OTA Only)
+- **CSS Class Fix (`OverlayScreens.tsx`):** Replaced undefined `btn-danger` class on the Shop Purify confirmation button with `btn btn-crimson` so it renders with the styled crimson ritual button from `styles.css`.
+
+### Content v4.0.8 (Round 2 Task #6: Shop Card Purification Ritual — OTA Only)
+- **Shop Card Purification (`game.ts`, `OverlayScreens.tsx`, `App.tsx`, `engine.test.ts`):** Implemented `purifyCardAtShop` (honoring `shop.purifyCost`, single-use `shop.purifyUsed`, 5-card minimum deck floor, escalating `purifiesUsed`, and `hollowing_curse` removal), refreshed `purifyCost` on shop revisit, added an Ash-Purification service & open-stage deck-burn ritual to `ShopScreen`, and added 31st Vitest test.
+
 ### Content v4.0.7 (Round 2 Task #5: 400ms Lethal Hit Pause During Enemy Turn Choreography — OTA Only)
 - **Enemy-Turn Lethal Hold (`App.tsx`):** Added `commitStepWithLethalHold` across Phase D (`beginEnemyTurnAction`), Phase E (`resolveEnemyStepAction`), and Phase F (`finishEnemyTurnAction`) so `screen: 'combat'` stays mounted for 400ms (200ms in Fast Mode) whenever enemy attacks, Poison, Doom, Burn/Regret, or start-of-turn effects end combat, allowing final hit VFX and crumple animations to visibly land before transitioning to Reward/Death (with `persistRunNow` normalizing any mid-hold save).
 

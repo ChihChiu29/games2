@@ -879,6 +879,9 @@ export function finishReward(prevState: GameState): GameState {
 
 function openShop(state: GameState, nodeId: string, registry: ContentRegistry): GameState {
   if (state.shop && state.shop.nodeId === nodeId) {
+    if (!state.shop.purifyUsed) {
+      state.shop.purifyCost = getPurifyCost(state.purifiesUsed);
+    }
     state.screen = 'shop';
     return state;
   }
@@ -959,6 +962,33 @@ export function buyShopItem(prevState: GameState, itemId: string): GameState {
       ? `Relic merged! (Lv.${res.oldLevel} → Lv.${res.newLevel})`
       : 'Relic added to satchel!';
   }
+  return state;
+}
+
+export function purifyCardAtShop(prevState: GameState, cardUid: string): GameState {
+  const state = cloneState(prevState);
+  if (!state.shop) return state;
+  if (state.shop.purifyUsed) {
+    state.toast = 'Purification already used at this peddler.';
+    return state;
+  }
+  if (state.deck.length <= 5) {
+    state.toast = 'Deck cannot go below 5 cards.';
+    return state;
+  }
+  const cost = state.shop.purifyCost;
+  if (state.souls < cost) {
+    state.toast = `Need ${cost} Souls to purify a card.`;
+    return state;
+  }
+  const idx = state.deck.findIndex((c) => c.uid === cardUid);
+  if (idx === -1) return state;
+  state.souls -= cost;
+  state.purifiesUsed += 1;
+  state.deck.splice(idx, 1);
+  state.shop.purifyUsed = true;
+  state.shop.purifyCost = getPurifyCost(state.purifiesUsed);
+  state.toast = 'Card purified from your deck.';
   return state;
 }
 

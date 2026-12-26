@@ -854,18 +854,17 @@ export function WorldMapScreen({
               ry={isOverview ? 14 : 6}
               fill="rgba(20, 12, 6, 0.58)"
             />
-            <g
-              className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}
-              transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}
-            >
-              <image
-                href={getHeroArt(state.classId)}
-                x={isOverview ? -44 : -22}
-                y={isOverview ? -92 : -46}
-                width={isOverview ? 88 : 44}
-                height={isOverview ? 96 : 48}
-                preserveAspectRatio="xMidYMax meet"
-              />
+            <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
+              <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
+                <image
+                  href={getHeroArt(state.classId)}
+                  x={isOverview ? -44 : -22}
+                  y={isOverview ? -92 : -46}
+                  width={isOverview ? 88 : 44}
+                  height={isOverview ? 96 : 48}
+                  preserveAspectRatio="xMidYMax meet"
+                />
+              </g>
             </g>
           </g>
 

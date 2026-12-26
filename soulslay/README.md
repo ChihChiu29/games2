@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.0.1 (Hero Facing Flip Fix — OTA Only)
+- **Fixed Hero Left/Right Facing on Overworld (`WorldMapScreen.tsx`):** Separated the SVG horizontal flip `transform="scale(-1, 1)"` onto an outer `<g>` so the inner CSS walking-bob `transform: translateY(...)` animation no longer overrides left-facing orientation.
+
 ### Content v2.0.0 (2.5D Free-Roam Tabletop Overworld, 4K Atlas, Collision Mask & Boss Fog Walls — OTA Only)
 - **4K High-Res World Atlas + Baked Walkability Collision Mask (`world_atlas_4k.webp`, `worldCollisionData.ts`):** Upgraded the illustrated parchment continent to seamless `3840×2160` 4K resolution and carved a `230×140` coastline collision mask directly from the artwork (blocking oceans/bays/straits with smooth wall-sliding movement and a hand-inked Grand Stone Sea-Bridge to Glory Island).
 - **Dense ~200-POI Free-Roam World (`mapGen.ts`):** Expanded from 81 landmarks to ~200 dense overworld encounters, roaming elites, shrines, caches, 18 Bonfires, 6 Secret Vaults, and all 19 StS 1+2 Bosses — every POI verified on walkable terrain.

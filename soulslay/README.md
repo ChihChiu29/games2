@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.2 (Round 2 Task #1 Fix: Lethal-Thorns Multi-Hit Stop & No Lifesteal/Feed Resurrection — OTA Only)
+- **Lethal-Thorns Guards (`combat.ts`, `engine.test.ts`):** Added `state.hp <= 0` stop guards to all multi-hit and AoE attack loops (`Finisher`, `Barrage`, `Fiend Fire`, `Sword Boomerang`, `Rip and Tear`, `Thunder Strike`, `Bowling Bash`, `Blizzard`, `Brilliance`, `damage_on_kill`) and guarded `lifesteal` (`Reaper`) and `damage_on_kill` (`Feed`) with `state.hp > 0` so lethal enemy Thorns never continues hitting or resurrects a dead player; expanded Vitest coverage for non-Attack Orb damage and lethal Reaper vs Thorns.
+
+### Content v4.0.1 (Round 2 Task #1: Enemy Thorns Retaliation — OTA Only)
+- **Enemy Thorns (`combat.ts`, `engine.test.ts`):** Implemented authentic StS enemy `thorns` retaliation in `applyDamageToEnemy` for all thorny enemies (`boss_guardian`, `phantasmal_gardener`, `spiny_toad`, `boss_doormaker`) — fires on every Attack hit, absorbed by Block/Osty/Intangible/Buffer, never amplified by Wrath/Vulnerable, never strips Plated Armor, never triggers player Thorns loops, and stops multi-hit attacks if fatal; added 27th Vitest test.
+
 ### Content v4.0.0 (Task #16: Release Default `'normal'` Fog-of-War Mode — All 16 Audit Items Complete! — OTA Only)
 - **Release Mode Default (`game.ts`, `engine.test.ts`):** Switched `createNewRun` (and legacy-save fallback in `deserializeSave`) to start in `'normal'` Fog-of-War exploration mode by default while keeping `DEV` mode 1-click toggleable via the TopHud Lantern toggle (`toggleGameModeAction`). Completes all 16 S0/S1/S2 quality & engineering tasks in `todo.md`.
 

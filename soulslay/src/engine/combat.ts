@@ -742,6 +742,19 @@ function applyDamageToEnemy(
     gainPlayerBlock(state, combat, tth, registry, rng);
   }
 
+  // Enemy Thorns: attacking a thorny enemy (e.g., Guardian, Doormaker, Spiny Toad) retaliates!
+  const enemyThorns = enemy.statuses.thorns ?? 0;
+  if (isAttack && enemyThorns > 0 && state.hp > 0) {
+    applyDamageToPlayer(
+      state,
+      combat,
+      enemyThorns,
+      { isThorns: true, attackerEnemy: enemy },
+      registry,
+      rng,
+    );
+  }
+
   if (enemy.hp <= 0) {
     handleEnemyDeath(state, combat, enemy, registry, rng);
   }
@@ -752,7 +765,7 @@ function applyDamageToPlayer(
   state: GameState,
   combat: CombatState,
   rawDamage: number,
-  opts: { isStatusDamage?: boolean; attackerEnemy?: EnemyInstance },
+  opts: { isStatusDamage?: boolean; isThorns?: boolean; attackerEnemy?: EnemyInstance },
   registry: ContentRegistry,
   rng: SeededRng,
 ): number {
@@ -762,11 +775,13 @@ function applyDamageToPlayer(
     const wardRed = computeStatusDamageReduction(state.attributes);
     dmg = Math.max(0, Math.floor(dmg * (1 - wardRed)));
   } else {
-    if (combat.stance === 'wrath') {
-      dmg = Math.floor(dmg * 2);
-    }
-    if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
-      dmg = Math.floor(dmg * 1.5);
+    if (!opts.isThorns) {
+      if (combat.stance === 'wrath') {
+        dmg = Math.floor(dmg * 2);
+      }
+      if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
+        dmg = Math.floor(dmg * 1.5);
+      }
     }
     if ((combat.playerStatuses.intangible ?? 0) > 0 && dmg > 1) {
       dmg = 1;
@@ -818,8 +833,8 @@ function applyDamageToPlayer(
     } else {
       state.hp = Math.max(0, state.hp - dmg);
       combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
-      // Plated Armor loses 1 stack when taking unblocked attack HP damage!
-      if (!opts.isStatusDamage && (combat.playerStatuses.plated_armor ?? 0) > 0) {
+      // Plated Armor loses 1 stack when taking unblocked attack HP damage (not status/thorns)!
+      if (!opts.isStatusDamage && !opts.isThorns && (combat.playerStatuses.plated_armor ?? 0) > 0) {
         addStatus(combat.playerStatuses, 'plated_armor', -1);
       }
       if (blocked > 0) {
@@ -838,17 +853,25 @@ function applyDamageToPlayer(
         blocked,
       });
       if (!opts.isStatusDamage) {
-        combat.log.push(
-          blocked > 0
-            ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
-            : `${attackerName} dealt ${dmg} damage!`,
-        );
+        if (opts.isThorns) {
+          combat.log.push(
+            blocked > 0
+              ? `${attackerName}'s Thorns dealt ${dmg} HP (blocked ${blocked}).`
+              : `${attackerName}'s Thorns dealt ${dmg} damage!`,
+          );
+        } else {
+          combat.log.push(
+            blocked > 0
+              ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
+              : `${attackerName} dealt ${dmg} damage!`,
+          );
+        }
       }
     }
   }
 
-  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (even if fully blocked!)
-  if (opts.attackerEnemy && !opts.isStatusDamage && opts.attackerEnemy.hp > 0) {
+  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (never on enemy Thorns!)
+  if (opts.attackerEnemy && !opts.isStatusDamage && !opts.isThorns && opts.attackerEnemy.hp > 0) {
     triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
       attackerEnemy: opts.attackerEnemy,
     });
@@ -1744,8 +1767,9 @@ function executeEffectStep(
           : targets;
       const baseAmt = Math.max(0, step.amount + cardDamageDelta);
       for (let t = 0; t < times; t++) {
+        if (state.hp <= 0) break;
         for (const enemy of hitTargets) {
-          if (enemy.hp <= 0) continue;
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(
             state,
             combat,
@@ -1766,7 +1790,7 @@ function executeEffectStep(
             vfxStyle,
             true,
           );
-          if (step.lifesteal && dealt > 0) {
+          if (step.lifesteal && dealt > 0 && state.hp > 0) {
             state.hp = Math.min(state.maxHp, state.hp + dealt);
             pushVfx(state, combat, { kind: 'heal', value: dealt });
           }
@@ -2086,8 +2110,9 @@ function executeEffectStep(
       // Finisher does NOT count itself (attacksPlayedThisTurn was just incremented for Finisher)
       const hits = Math.max(0, combat.attacksPlayedThisTurn - 1);
       for (let i = 0; i < hits; i++) {
+        if (state.hp <= 0) break;
         for (const enemy of targets) {
-          if (enemy.hp <= 0) continue;
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
@@ -2097,8 +2122,9 @@ function executeEffectStep(
     case 'damage_per_orb': {
       const hits = combat.orbs.length;
       for (let i = 0; i < hits; i++) {
+        if (state.hp <= 0) break;
         for (const enemy of targets) {
-          if (enemy.hp <= 0) continue;
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
@@ -2140,8 +2166,9 @@ function executeEffectStep(
         onCardExhausted(state, combat, c, registry, rng);
       }
       for (let i = 0; i < count; i++) {
+        if (state.hp <= 0) break;
         for (const enemy of targets) {
-          if (enemy.hp <= 0) continue;
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.perCard, enemy, false);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'fire', true);
         }
@@ -2351,10 +2378,10 @@ function executeEffectStep(
     }
     case 'damage_on_kill': {
       for (const enemy of targets) {
-        if (enemy.hp <= 0) continue;
+        if (enemy.hp <= 0 || state.hp <= 0) continue;
         const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana);
         applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
-        if (enemy.hp <= 0) {
+        if (enemy.hp <= 0 && state.hp > 0) {
           for (const sub of step.onKill) {
             executeEffectStep(state, combat, sub, cardTarget, enemy, registry, rng, vfxStyle, xValue);
           }
@@ -2365,6 +2392,7 @@ function executeEffectStep(
     case 'damage_brilliance': {
       const raw = step.base + combat.mantraGainedThisCombat;
       for (const enemy of targets) {
+        if (enemy.hp <= 0 || state.hp <= 0) continue;
         const dmg = previewCardDamage(state, combat, raw, enemy, false);
         applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
@@ -2372,6 +2400,7 @@ function executeEffectStep(
     }
     case 'random_enemy_damage': {
       for (let i = 0; i < step.times; i++) {
+        if (state.hp <= 0) break;
         const alive = combat.enemies.filter((e) => e.hp > 0);
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
@@ -2428,6 +2457,7 @@ function executeEffectStep(
       const raw = combat.frostChanneledThisCombat * step.multiplier;
       if (raw > 0) {
         for (const enemy of livingEnemies) {
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, raw, enemy, false);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', true);
         }
@@ -2437,6 +2467,7 @@ function executeEffectStep(
     case 'damage_per_lightning_channeled': {
       const hits = combat.lightningChanneledThisCombat;
       for (let i = 0; i < hits; i++) {
+        if (state.hp <= 0) break;
         const alive = combat.enemies.filter((e) => e.hp > 0);
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
@@ -2542,8 +2573,9 @@ function executeEffectStep(
     case 'damage_per_enemy': {
       const count = livingEnemies.length;
       for (let i = 0; i < count; i++) {
+        if (state.hp <= 0) break;
         for (const enemy of targets) {
-          if (enemy.hp <= 0) continue;
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }

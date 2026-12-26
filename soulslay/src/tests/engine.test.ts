@@ -1443,4 +1443,58 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const loaded = deserializeSave(heldSave);
     expect(loaded?.screen).toBe('reward');
   });
+
+  it('triggers Enemy Thorns on Attack hits (blocked by Block, immune to Wrath/Vuln, no loop, skipped by non-Attacks)', () => {
+    let run = createNewRun('ironclad', 4010, CONTENT_REGISTRY, 0, 'dev');
+    run = interactWithNodeAction(run, 'ex_guardian_gate', CONTENT_REGISTRY);
+    expect(run.screen).toBe('combat');
+    const guardian = run.combat!.enemies[0];
+    expect(guardian.statuses.thorns).toBe(2);
+
+    // 1. Unblocked Attack in Wrath + Vulnerable still takes flat 2 Thorns (NOT amplified!) and does not trigger player Thorns loop
+    run.combat!.block = 0;
+    run.combat!.stance = 'wrath';
+    run.combat!.playerStatuses.vulnerable = 2;
+    run.combat!.playerStatuses.thorns = 5;
+    run.combat!.playerStatuses.plated_armor = 4;
+    run.combat!.energy = 5;
+    const hpBefore = run.hp;
+    const guardHpBefore = guardian.hp;
+    run.combat!.hand = [{ uid: 'st_th', defId: 'ic_strike', upgrades: 0 }];
+    run = playCardAction(run, 'st_th', guardian.uid, CONTENT_REGISTRY);
+    expect(hpBefore - run.hp).toBe(2); // Flat 2 Thorns (not doubled by Wrath or Vuln!)
+    expect(run.combat!.playerStatuses.plated_armor).toBe(4); // Plated Armor untouched by Thorns!
+    expect(guardHpBefore - run.combat!.enemies[0].hp).toBeLessThan(20); // Player's 5 Thorns did NOT loop back!
+
+    // 2. Player Block absorbs enemy Thorns cleanly
+    run.combat!.block = 5;
+    const hpBeforeBlocked = run.hp;
+    run.combat!.hand = [{ uid: 'st_th2', defId: 'ic_strike', upgrades: 0 }];
+    run = playCardAction(run, 'st_th2', guardian.uid, CONTENT_REGISTRY);
+    expect(run.hp).toBe(hpBeforeBlocked);
+    expect(run.combat!.block).toBe(3);
+
+    // 3. Multi-hit Pummel (4 hits) triggers Thorns 4 times (4 * 2 = 8 damage)
+    run.combat!.block = 0;
+    const hpBeforePummel = run.hp;
+    run.combat!.hand = [{ uid: 'pum_th', defId: 'ic_pummel', upgrades: 0 }];
+    run = playCardAction(run, 'pum_th', guardian.uid, CONTENT_REGISTRY);
+    expect(hpBeforePummel - run.hp).toBe(8);
+
+    // 4. Non-Attack damage (Lightning Orb evoke via Dualcast) does NOT trigger enemy Thorns
+    run.combat!.orbs = [{ type: 'lightning', value: 3 }];
+    const hpBeforeOrb = run.hp;
+    run.combat!.hand = [{ uid: 'dc_th', defId: 'df_dualcast', upgrades: 0 }];
+    run = playCardAction(run, 'dc_th', undefined, CONTENT_REGISTRY);
+    expect(run.hp).toBe(hpBeforeOrb);
+
+    // 5. Lethal Thorns kills player at 1 HP and Reaper lifesteal does NOT resurrect them!
+    run.hp = 1;
+    run.combat!.block = 0;
+    run.combat!.energy = 5;
+    run.combat!.hand = [{ uid: 'reap_th', defId: 'ic_reaper', upgrades: 0 }];
+    run = playCardAction(run, 'reap_th', undefined, CONTENT_REGISTRY);
+    expect(run.hp).toBe(0);
+    expect(run.screen).toBe('death');
+  });
 });

@@ -6,14 +6,29 @@ export type SfxKind =
   | 'block_break'
   | 'hit'
   | 'poison'
+  | 'doom'
+  | 'orb_channel'
+  | 'orb_evoke'
+  | 'stance'
   | 'relic'
   | 'bonfire'
   | 'levelup'
   | 'victory'
   | 'death';
 
+const MUTE_KEY = 'soulslay_muted_v1';
+
 let audioCtx: AudioContext | null = null;
-let muted = false;
+let muted = (() => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+
+let ambienceNodes: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
 
 export function isMuted(): boolean {
   return muted;
@@ -21,6 +36,60 @@ export function isMuted(): boolean {
 
 export function setMuted(val: boolean): void {
   muted = val;
+  if (val) {
+    stopBonfireAmbience();
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MUTE_KEY, val ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+export function startBonfireAmbience(): void {
+  if (muted || ambienceNodes) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const masterGain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(72, ctx.currentTime);
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(1.8, ctx.currentTime);
+    lfoGain.gain.setValueAtTime(0.012, ctx.currentTime);
+    masterGain.gain.setValueAtTime(0.028, ctx.currentTime);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(masterGain.gain);
+    osc.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    osc.start();
+    lfo.start();
+    ambienceNodes = { osc, lfo, gain: masterGain };
+  } catch {
+    // Ignore Web Audio errors on restricted environments
+  }
+}
+
+export function stopBonfireAmbience(): void {
+  if (!ambienceNodes) return;
+  try {
+    ambienceNodes.osc.stop();
+    ambienceNodes.lfo.stop();
+    ambienceNodes.osc.disconnect();
+    ambienceNodes.lfo.disconnect();
+    ambienceNodes.gain.disconnect();
+  } catch {
+    // Already stopped
+  }
+  ambienceNodes = null;
 }
 
 function getCtx(): AudioContext | null {
@@ -94,6 +163,22 @@ export function playSfx(kind: SfxKind): void {
     case 'poison':
       tone(ctx, 240, 190, 0.18, 'sine', 0.1);
       tone(ctx, 310, 220, 0.18, 'sine', 0.07, 0.06);
+      break;
+    case 'doom':
+      tone(ctx, 146.8, 62, 0.42, 'sawtooth', 0.13, 0);
+      tone(ctx, 220, 55, 0.55, 'sine', 0.12, 0.06);
+      break;
+    case 'orb_channel':
+      tone(ctx, 440, 880, 0.16, 'sine', 0.09, 0);
+      tone(ctx, 660, 1120, 0.18, 'triangle', 0.07, 0.05);
+      break;
+    case 'orb_evoke':
+      tone(ctx, 740, 180, 0.22, 'sawtooth', 0.11, 0);
+      tone(ctx, 1040, 440, 0.18, 'triangle', 0.09, 0.04);
+      break;
+    case 'stance':
+      tone(ctx, 293.7, 440, 0.24, 'triangle', 0.09, 0);
+      tone(ctx, 587.3, 880, 0.28, 'sine', 0.08, 0.05);
       break;
     case 'bonfire':
       tone(ctx, 160, 240, 0.35, 'sine', 0.12);

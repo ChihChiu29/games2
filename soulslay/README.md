@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.13 (Task #13: Persisted Mute Setting & Enriched Web Audio SFX — OTA Only)
+- **Persisted Mute (`audio.ts`):** Persisted `muted` state in `localStorage` (`soulslay_muted_v1`) across reloads and stopped active ambience immediately upon muting.
+- **Distinct Web Audio SFX & Bonfire Ambience (`audio.ts`, `CombatScreen.tsx`, `App.tsx`):** Added distinct synthesized SFX for `orb_channel`, `orb_evoke`, `stance`, and `doom`, plus a gentle warm Bonfire hearth ambience loop (`startBonfireAmbience` / `stopBonfireAmbience`) automatically started/cleaned up on the Bonfire screen.
+
 ### Content v3.9.12 (Task #12 Fix: Modal-Aware Combat Hotkeys, Escape Modal Close & Key-Repeat Guard — OTA Only)
 - **Overlay Modal Hotkey Guard (`App.tsx`, `CombatScreen.tsx`):** Passed `modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}` to `CombatScreen` so `1–9`/`E`/`Space` never fire behind open modals, wired `Escape` in `App.tsx` to close the topmost modal (`InspectPopover` → `PileModal` → `DeckModal`), and ignored `e.repeat` so holding a number key never chain-plays shifting cards.
 

@@ -29,7 +29,7 @@ import {
   upgradeCardAtBonfire,
 } from '../engine/game';
 import type { CardInstance, GameState } from '../engine/types';
-import { isMuted, playSfx, setMuted } from './audio';
+import { isMuted, playSfx, setMuted, startBonfireAmbience, stopBonfireAmbience } from './audio';
 import { TopHud } from './components/TopHud';
 import { EmberCanvas } from './EmberCanvas';
 import type { GlossaryEntry } from './glossary';
@@ -262,6 +262,15 @@ export function App() {
     }, 3200);
     return () => clearTimeout(t);
   }, [gameState?.toast]);
+
+  // Gentle Bonfire hearth ambience while resting at a Bonfire
+  useEffect(() => {
+    if (screenMode === 'playing' && gameState?.screen === 'bonfire' && !muted) {
+      startBonfireAmbience();
+      return () => stopBonfireAmbience();
+    }
+    stopBonfireAmbience();
+  }, [screenMode, gameState?.screen, muted]);
 
   // Escape closes topmost overlay modal (InspectPopover -> PileModal -> DeckModal)
   useEffect(() => {

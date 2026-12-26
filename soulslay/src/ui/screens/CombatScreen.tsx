@@ -108,6 +108,8 @@ export function CombatScreen({
     setChoiceSelected([]);
   }, [pendingChoice]);
   const lastTurnRef = useRef<number>(0);
+  const prevStanceRef = useRef<string | null>(null);
+  const prevOrbsSigRef = useRef<string | null>(null);
   const enemyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressNextClickRef = useRef<boolean>(false);
   const timersRef = useRef<Set<number>>(new Set());
@@ -141,6 +143,25 @@ export function CombatScreen({
       return () => clearTimeout(t);
     }
   }, [combat?.turn]);
+
+  // Distinct Web Audio SFX for Stance switches and Orb channel/evoke
+  useEffect(() => {
+    if (!combat) return;
+    if (prevStanceRef.current !== null && prevStanceRef.current !== combat.stance) {
+      playSfx('stance');
+    }
+    prevStanceRef.current = combat.stance;
+  }, [combat?.stance]);
+
+  useEffect(() => {
+    if (!combat) return;
+    const sig = combat.orbs.map((o) => o.type).join(',');
+    if (prevOrbsSigRef.current !== null && prevOrbsSigRef.current !== sig) {
+      const prevLen = prevOrbsSigRef.current ? prevOrbsSigRef.current.split(',').length : 0;
+      playSfx(combat.orbs.length < prevLen ? 'orb_evoke' : 'orb_channel');
+    }
+    prevOrbsSigRef.current = sig;
+  }, [combat?.orbs]);
 
   // Keep a valid living enemy targeted
   useEffect(() => {
@@ -201,7 +222,7 @@ export function CombatScreen({
           slashes.push({ id: ev.targetId, style: 'venom', key: ev.id });
         }
       } else if (ev.kind === 'doom') {
-        playSfx('poison');
+        playSfx('doom');
         created.push({
           id: ev.id,
           kind: 'doom',

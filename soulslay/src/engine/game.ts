@@ -9,7 +9,7 @@ import {
   resolveSingleEnemyTurn,
   startCombat,
 } from './combat';
-import { generateWorldMap, respawnMinionNodes } from './mapGen';
+import { generateWorldMap, REGION_GATE_BOSS, respawnMinionNodes } from './mapGen';
 import { addRelicToState, dismantleRelic, toggleEquipRelic } from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
@@ -135,6 +135,7 @@ export function getNearbyInteractableNode(state: GameState): import('./types').M
       continue;
     }
     if ((node.type === 'event' || node.type === 'treasure') && !node.active) continue;
+    if (state.gameMode !== 'dev' && getBlockingGateForNode(state, node)) continue;
     const d = Math.hypot(node.x - state.playerX, node.y - state.playerY);
     if (d <= POI_INTERACT_RADIUS && d < bestDist) {
       best = node;
@@ -145,9 +146,46 @@ export function getNearbyInteractableNode(state: GameState): import('./types').M
 }
 
 /**
+ * Returns the undefeated gate boss sealing the region containing world coordinate `(x, y)`,
+ * or `null` if the region is open (Region I or its gate boss has been slain).
+ */
+export function getBlockingRegionGate(
+  state: GameState,
+  x: number,
+  y: number,
+): import('./types').MapNode | null {
+  let nearestArea = 0;
+  let bestDist = Infinity;
+  for (const node of Object.values(state.map.nodes)) {
+    const d = Math.hypot(node.x - x, node.y - y);
+    if (d < bestDist) {
+      bestDist = d;
+      nearestArea = node.areaIndex ?? 0;
+    }
+  }
+  const gateBossId = REGION_GATE_BOSS[nearestArea];
+  if (!gateBossId) return null;
+  const bossNode = state.map.nodes[gateBossId];
+  if (bossNode && !bossNode.cleared) {
+    return bossNode;
+  }
+  return null;
+}
+
+function getBlockingGateForNode(
+  state: GameState,
+  node: import('./types').MapNode,
+): import('./types').MapNode | null {
+  if (node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared) {
+    return state.map.nodes[node.lockedByBossId] ?? null;
+  }
+  return getBlockingRegionGate(state, node.x, node.y);
+}
+
+/**
  * Updates free-roam world position, reveals Fog of War, discovers nearby POIs,
  * lights touched bonfires, recovers safe bloodstains, and auto-triggers hostile battles
- * when within proximity radius.
+ * when within proximity radius. Enforces undefeated region gate locks.
  */
 export function updatePlayerPositionAction(
   prevState: GameState,
@@ -155,6 +193,16 @@ export function updatePlayerPositionAction(
   nextY: number,
   registry: ContentRegistry,
 ): GameState {
+  const nextGate = getBlockingRegionGate(prevState, nextX, nextY);
+  if (nextGate) {
+    const prevGate = getBlockingRegionGate(prevState, prevState.playerX, prevState.playerY);
+    if (prevGate?.id !== nextGate.id) {
+      const blocked = cloneState(prevState);
+      blocked.toast = `Sealed by Spectral Mist — slay ${nextGate.name} to enter this region!`;
+      return blocked;
+    }
+  }
+
   const state = cloneState(prevState);
   state.playerX = nextX;
   state.playerY = nextY;
@@ -178,8 +226,13 @@ export function updatePlayerPositionAction(
       node.discovered = true;
     }
 
-    // Auto-kindle bonfires when you walk right beside them so they join the teleport network!
-    if (node.type === 'bonfire' && !node.lit && d <= POI_INTERACT_RADIUS) {
+    // Auto-kindle bonfires when you walk right beside them (only if not sealed behind an undefeated gate boss!)
+    if (
+      node.type === 'bonfire' &&
+      !node.lit &&
+      d <= POI_INTERACT_RADIUS &&
+      !getBlockingGateForNode(state, node)
+    ) {
       node.lit = true;
       node.cleared = true;
       node.discovered = true;
@@ -202,10 +255,7 @@ export function updatePlayerPositionAction(
 
     // Hostile auto-trigger check (cannot avoid once you step into aggro range!)
     if ((node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && node.active) {
-      const locked = Boolean(
-        node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
-      );
-      if (locked) continue;
+      if (getBlockingGateForNode(state, node)) continue;
       const trigR =
         node.type === 'boss'
           ? BOSS_TRIGGER_RADIUS
@@ -251,6 +301,14 @@ export function interactWithNodeAction(
 
   // Bonfire fast-travel right from the beginning!
   if (rawNode.type === 'bonfire') {
+    if (!isDev) {
+      const blockingBoss = getBlockingGateForNode(prevState, rawNode);
+      if (blockingBoss) {
+        const blocked = cloneState(prevState);
+        blocked.toast = `Sealed by Spectral Mist — slay ${blockingBoss.name} first!`;
+        return blocked;
+      }
+    }
     const canTeleport = Boolean(rawNode.lit || rawNode.discovered || isDev || dist <= POI_INTERACT_RADIUS);
     if (!canTeleport) return prevState;
     const state = cloneState(prevState);
@@ -273,7 +331,15 @@ export function interactWithNodeAction(
 
   // Friendly POIs require standing within interact range (or dev mode direct click)
   if (rawNode.type === 'shop' || rawNode.type === 'event' || rawNode.type === 'treasure') {
-    if (!isDev && dist > POI_INTERACT_RADIUS) return prevState;
+    if (!isDev) {
+      const blockingBoss = getBlockingGateForNode(prevState, rawNode);
+      if (blockingBoss) {
+        const blocked = cloneState(prevState);
+        blocked.toast = `Sealed by Spectral Mist — slay ${blockingBoss.name} first!`;
+        return blocked;
+      }
+      if (dist > POI_INTERACT_RADIUS) return prevState;
+    }
     const state = cloneState(prevState);
     const node = state.map.nodes[nodeId];
     node.discovered = true;
@@ -614,6 +680,14 @@ export function purifyCardAtBonfire(prevState: GameState, cardUid: string): Game
 export function fastTravelToBonfire(prevState: GameState, bonfireNodeId: string): GameState {
   const target = prevState.map.nodes[bonfireNodeId];
   if (!target || target.type !== 'bonfire' || (!target.lit && prevState.gameMode !== 'dev')) return prevState;
+  if (prevState.gameMode !== 'dev') {
+    const blockingBoss = getBlockingGateForNode(prevState, target);
+    if (blockingBoss) {
+      const blocked = cloneState(prevState);
+      blocked.toast = `Sealed by Spectral Mist — slay ${blockingBoss.name} first!`;
+      return blocked;
+    }
+  }
   const state = cloneState(prevState);
   const node = state.map.nodes[bonfireNodeId];
   node.lit = true;

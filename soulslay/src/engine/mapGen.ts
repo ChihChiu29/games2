@@ -18,7 +18,6 @@ interface HandcraftedNodeSpec {
   enemyIds?: string[];
   secret?: boolean;
   lockedByBossId?: string;
-  unlocksShortcut?: { fromNodeId: string; toNodeId: string; label: string };
 }
 
 const MINION_POOLS: Record<string, string[][]> = {
@@ -44,7 +43,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'ex_east_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Cinder Arch', type: 'minion', x: 1220, y: 1920 },
   { id: 'ex_strait_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Strait Watchtower Peddler', type: 'shop', x: 1340, y: 1810 },
   { id: 'ex_hill_shrine', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Weeping Ridge Shrine', type: 'event', x: 440, y: 1780 },
-  { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Slime Boss', type: 'boss', x: 580, y: 1620, enemyIds: ['boss_slime_boss'], unlocksShortcut: { fromNodeId: 'ex_bonfire_south', toNodeId: 'ex_bonfire_mid', label: 'Watchtower Shortcut (Shrine of Embers ↔ Watchtower Hearth)' } },
+  { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Slime Boss', type: 'boss', x: 580, y: 1620, enemyIds: ['boss_slime_boss'] },
   { id: 'ex_ridge_pass', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ridge Pass', type: 'minion', x: 820, y: 1710 },
   { id: 'ex_bonfire_mid', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Watchtower Hearth', type: 'bonfire', x: 980, y: 1620 },
   { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Gremlin Nob', type: 'elite', x: 1090, y: 1510, enemyIds: ['gremlin_nob'] },
@@ -58,7 +57,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'un_southeast_grove', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Spore Clearing Shrine', type: 'event', x: 1220, y: 1170 },
   { id: 'un_bay_islet', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Illusory Root Islet', type: 'treasure', x: 1590, y: 1260, secret: true },
   { id: 'un_central_glade', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Root-Bound Brazier', type: 'bonfire', x: 880, y: 950 },
-  { id: 'un_kin_hollow', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Kin', type: 'boss', x: 720, y: 780, enemyIds: ['boss_the_kin'], unlocksShortcut: { fromNodeId: 'un_bonfire_south', toNodeId: 'un_central_glade', label: 'Forest Root Shortcut (Mossy Hearth ↔ Root-Bound Brazier)' } },
+  { id: 'un_kin_hollow', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Kin', type: 'boss', x: 720, y: 780, enemyIds: ['boss_the_kin'] },
   { id: 'un_north_woods', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Ancient Canopy', type: 'minion', x: 880, y: 610 },
   { id: 'un_west_shrine', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Fungal Peddler', type: 'shop', x: 1170, y: 620 },
   { id: 'un_marsh_lake', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Lily Marsh', type: 'minion', x: 1220, y: 840 },
@@ -72,7 +71,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'sc_north_ruins', areaIndex: 2, biomeId: 'sunken_city', name: 'Illusory Causeway Vault', type: 'treasure', x: 2080, y: 420, secret: true },
   { id: 'sc_upper_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Upper Aqueduct', type: 'minion', x: 2170, y: 730 },
   { id: 'sc_lower_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Lower Aqueduct', type: 'minion', x: 2170, y: 960 },
-  { id: 'sc_bay_isles', areaIndex: 2, biomeId: 'sunken_city', name: 'The Collector', type: 'boss', x: 2430, y: 1150, enemyIds: ['boss_the_collector'], unlocksShortcut: { fromNodeId: 'sc_bonfire_west', toNodeId: 'sc_bonfire_clock', label: 'Aqueduct Sluice Shortcut (Aqueduct Fire ↔ Clockwork Hearth)' } },
+  { id: 'sc_bay_isles', areaIndex: 2, biomeId: 'sunken_city', name: 'The Collector', type: 'boss', x: 2430, y: 1150, enemyIds: ['boss_the_collector'] },
   { id: 'sc_drowned_plaza', areaIndex: 2, biomeId: 'sunken_city', name: 'Drowned Plaza', type: 'minion', x: 2420, y: 840 },
   { id: 'sc_bonfire_clock', areaIndex: 2, biomeId: 'sunken_city', name: 'Clockwork Hearth', type: 'bonfire', x: 2540, y: 680 },
   { id: 'sc_north_citadel', areaIndex: 2, biomeId: 'sunken_city', name: 'Grand Cistern Peddler', type: 'shop', x: 2580, y: 520 },
@@ -86,7 +85,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   // === REGION IV: THE HIVE & GLOAM (NE Craggy Mountains & Chasm) ===
   { id: 'hg_bonfire_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Chitin Hearth', type: 'bonfire', x: 3220, y: 640 },
   { id: 'hg_north_ridge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Jagged Ridge', type: 'minion', x: 3430, y: 550 },
-  { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Knowledge Demon', type: 'boss', x: 3680, y: 460, enemyIds: ['boss_knowledge_demon'], unlocksShortcut: { fromNodeId: 'hg_bonfire_pass', toNodeId: 'hg_bonfire_gloam', label: 'Chasm Rope Shortcut (Chitin Hearth ↔ Gloam Lantern)' } },
+  { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Knowledge Demon', type: 'boss', x: 3680, y: 460, enemyIds: ['boss_knowledge_demon'] },
   { id: 'hg_west_crag', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Dusk Crag Shrine', type: 'event', x: 3180, y: 860 },
   { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Soul Nexus', type: 'elite', x: 3440, y: 800, enemyIds: ['soul_nexus'] },
   { id: 'hg_spire_nest', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Kaiser Crab', type: 'boss', x: 3660, y: 740, enemyIds: ['boss_kaiser_crab'] },
@@ -103,7 +102,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'bc_bonfire_north', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Astral Bonfire', type: 'bonfire', x: 3540, y: 1620 },
   { id: 'bc_west_crater', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Cinder Rim Shrine', type: 'event', x: 3300, y: 1690 },
   { id: 'bc_rift_bridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Rift Bridge', type: 'minion', x: 3760, y: 1650 },
-  { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Awakened One', type: 'boss', x: 3980, y: 1660, enemyIds: ['boss_awakened_one'], unlocksShortcut: { fromNodeId: 'bc_bonfire_north', toNodeId: 'bc_bonfire_mid', label: 'Citadel Lift Shortcut (Astral Bonfire ↔ Pendulum Hearth)' } },
+  { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Awakened One', type: 'boss', x: 3980, y: 1660, enemyIds: ['boss_awakened_one'] },
   { id: 'bc_citadel_vault', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Illusory Citadel Vault', type: 'treasure', x: 4140, y: 1830, secret: true },
   { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Giant Head', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'] },
   { id: 'bc_bonfire_mid', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Pendulum Hearth', type: 'bonfire', x: 3440, y: 1940 },
@@ -112,13 +111,13 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'bc_ash_basin', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Ash Basin Cache', type: 'treasure', x: 3620, y: 2170 },
   { id: 'bc_south_ridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Void Balcony Shrine', type: 'event', x: 3800, y: 2320 },
   { id: 'bc_bonfire_deep', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Sanctum Flame', type: 'bonfire', x: 3360, y: 2240 },
-  { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Time Eater', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'], unlocksShortcut: { fromNodeId: 'un_central_glade', toNodeId: 'bc_bonfire_mid', label: 'Grand Spire Elevator (Undercroft ↔ Beyond Citadel)' } },
+  { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Time Eater', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'] },
 
   // === REGION VI: GLORY & ABYSSAL HEART (Center-South Golden Plateau Island) ===
   { id: 'gl_bonfire_landing', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Threshold Bonfire', type: 'bonfire', x: 2660, y: 2180 },
   { id: 'gl_east_cliffs', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Cliffs Shrine', type: 'event', x: 2560, y: 2340 },
   { id: 'gl_south_ruins', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sovereign Ruins Peddler', type: 'shop', x: 2360, y: 2400 },
-  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 2140, y: 2320, enemyIds: ['boss_queen'], unlocksShortcut: { fromNodeId: 'gl_bonfire_landing', toNodeId: 'gl_bonfire_kiln', label: 'Cathedral Archway (Threshold Bonfire ↔ Gilded Kiln)' } },
+  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 2140, y: 2320, enemyIds: ['boss_queen'] },
   { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 2040, y: 2160, secret: true },
   { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 2160, y: 2040 },
   { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 2380, y: 2220 },
@@ -256,6 +255,23 @@ const HANDCRAFTED_EDGES: Array<[string, string]> = [
   ['gl_bonfire_summit', 'gl_doormaker_gate'],
   ['gl_doormaker_gate', 'gl_corrupt_heart'],
 ];
+
+export const REGION_GATE_BOSS: Record<number, string> = {
+  1: 'ex_guardian_gate',
+  2: 'un_vantom_gate',
+  3: 'sc_automaton_gate',
+  4: 'hg_insatiable_gate',
+  5: 'bc_time_gate',
+};
+
+export const GATE_BOSS_UNLOCK_LABELS: Record<string, string> = {
+  ex_guardian_gate: 'Region Seal Broken: II. Overgrown Undercroft',
+  un_vantom_gate: 'Region Seal Broken: III. The Sunken City',
+  sc_automaton_gate: 'Region Seal Broken: IV. The Hive & Gloam',
+  hg_insatiable_gate: 'Region Seal Broken: V. The Beyond Citadel',
+  bc_time_gate: 'Region Seal Broken: VI. Glory & Abyssal Heart',
+  gl_doormaker_gate: 'Sanctum Unsealed: Corrupt Heart',
+};
 
 const AREA_GATE_LOCKS: Record<string, string> = {
   un_bonfire_south: 'ex_guardian_gate',
@@ -409,7 +425,6 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
       fogColor: spec.type === 'boss' ? 'white' : undefined,
       secret: spec.secret,
       lockedByBossId: spec.lockedByBossId ?? AREA_GATE_LOCKS[spec.id],
-      unlocksShortcut: spec.unlocksShortcut,
       enemyIds:
         spec.enemyIds ?? (spec.type === 'minion' ? rng.pick(minionPool) : undefined),
       eventId: spec.type === 'event' ? pickEvent() : undefined,

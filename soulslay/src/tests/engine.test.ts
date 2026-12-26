@@ -19,6 +19,7 @@ import {
   finishEnemyTurnAction,
   finishReward,
   findSafePathToNode,
+  getBlockingRegionGate,
   getNearbyInteractableNode,
   interactWithNodeAction,
   isNodeDiscovered,
@@ -987,5 +988,77 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
         expect(CONTENT_REGISTRY.enemies[eid]).toBeDefined();
       }
     }
+  });
+
+  it('enforces region gate boss locks in free-roam and shows real region seal unlock banners', () => {
+    let run = createNewRun('ironclad', 3770, CONTENT_REGISTRY);
+    const startX = run.playerX;
+    const startY = run.playerY;
+    const reg2Bonfire = run.map.nodes['un_bonfire_south'];
+    expect(reg2Bonfire).toBeDefined();
+
+    // 1. Before defeating The Guardian, walking into Region II is blocked by Spectral Mist
+    expect(getBlockingRegionGate(run, reg2Bonfire.x, reg2Bonfire.y)?.id).toBe('ex_guardian_gate');
+    const blockedWalk = updatePlayerPositionAction(run, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
+    expect(blockedWalk.playerX).toBe(startX);
+    expect(blockedWalk.playerY).toBe(startY);
+    expect(blockedWalk.toast).toContain('The Guardian');
+
+    // 2. Normal-mode Bonfire fast-travel & border-adjacent POI interaction across sealed borders are blocked
+    const normalRun = { ...run, gameMode: 'normal' as const };
+    const blockedWarp = interactWithNodeAction(normalRun, 'un_bonfire_south', CONTENT_REGISTRY);
+    expect(blockedWarp.currentNodeId).toBe(run.currentNodeId);
+    expect(blockedWarp.toast).toContain('The Guardian');
+
+    const borderNormal = { ...normalRun, playerX: 1184, playerY: 1248 };
+    expect(getNearbyInteractableNode(borderNormal)?.id).not.toBe('un_southeast_grove');
+    const blockedEvent = interactWithNodeAction(borderNormal, 'un_southeast_grove', CONTENT_REGISTRY);
+    expect(blockedEvent.screen).toBe('map');
+    expect(blockedEvent.playerX).toBe(1184);
+    expect(blockedEvent.toast).toContain('The Guardian');
+
+    // Sealed bonfires across a border never auto-kindle from proximity (within POI_INTERACT_RADIUS)
+    const borderBonfireRun = createNewRun('ironclad', 3770, CONTENT_REGISTRY);
+    borderBonfireRun.map.nodes['ex_guardian_gate'].cleared = true;
+    borderBonfireRun.map.nodes['un_vantom_gate'].cleared = true;
+    borderBonfireRun.playerX = 3120;
+    borderBonfireRun.playerY = 640;
+    const nearSealedBonfire = updatePlayerPositionAction(
+      borderBonfireRun,
+      3120,
+      640,
+      CONTENT_REGISTRY,
+    );
+    expect(nearSealedBonfire.map.nodes['hg_bonfire_pass'].lit).toBe(false);
+
+    // Cross-border hostile auto-trigger against a sealed-region elite is blocked
+    const sealedEnemyRun = createNewRun('ironclad', 274, CONTENT_REGISTRY);
+    sealedEnemyRun.map.nodes['ex_guardian_gate'].cleared = true;
+    sealedEnemyRun.playerX = 1927;
+    sealedEnemyRun.playerY = 1055;
+    const noCrossBorderAggro = updatePlayerPositionAction(
+      sealedEnemyRun,
+      1927,
+      1055,
+      CONTENT_REGISTRY,
+    );
+    expect(noCrossBorderAggro.screen).toBe('map');
+
+    // 3. Defeating The Guardian grants a real regionUnlockedLabel and unseals Region II
+    run = interactWithNodeAction(run, 'ex_guardian_gate', CONTENT_REGISTRY);
+    expect(run.screen).toBe('combat');
+    run.combat!.enemies[0].hp = 1;
+    run.combat!.energy = 5;
+    run.combat!.hand = [{ uid: 'kill_guard', defId: 'ic_strike', upgrades: 0 }];
+    run = playCardAction(run, 'kill_guard', run.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(run.screen).toBe('reward');
+    expect(run.reward?.regionUnlockedLabel).toContain('Overgrown Undercroft');
+    run = finishReward(run);
+
+    // 4. Now walking into Region II succeeds!
+    expect(getBlockingRegionGate(run, reg2Bonfire.x, reg2Bonfire.y)).toBeNull();
+    const openWalk = updatePlayerPositionAction(run, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
+    expect(openWalk.playerX).toBe(reg2Bonfire.x);
+    expect(openWalk.playerY).toBe(reg2Bonfire.y);
   });
 });

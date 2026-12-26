@@ -62,10 +62,10 @@ export function RewardScreen({
             +1 Relic Slot
           </span>
         )}
-        {r.shortcutUnlockedLabel && (
+        {r.regionUnlockedLabel && (
           <span className="spoils-token" style={{ color: '#f2c14e' }}>
             <ShrineIcon size={14} style={{ color: '#f2c14e', verticalAlign: '-2px', marginRight: 4 }} />
-            {r.shortcutUnlockedLabel}
+            {r.regionUnlockedLabel}
           </span>
         )}
       </div>

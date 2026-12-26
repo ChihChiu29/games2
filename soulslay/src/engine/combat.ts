@@ -11,6 +11,7 @@ import {
   computeStatusDamageReduction,
 } from './attributes';
 import { resolveCard } from './cards';
+import { GATE_BOSS_UNLOCK_LABELS } from './mapGen';
 import { getEquippedRelics, getRelicValue } from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
@@ -849,17 +850,8 @@ function checkCombatEnd(
       node.active = false;
     }
 
-    // Unlock shortcut if this node opens one
-    let shortcutUnlockedLabel: string | undefined;
-    if (node?.unlocksShortcut) {
-      const fromNode = state.map.nodes[node.unlocksShortcut.fromNodeId];
-      const toNode = state.map.nodes[node.unlocksShortcut.toNodeId];
-      if (fromNode && toNode) {
-        if (!fromNode.connections.includes(toNode.id)) fromNode.connections.push(toNode.id);
-        if (!toNode.connections.includes(fromNode.id)) toNode.connections.push(fromNode.id);
-        shortcutUnlockedLabel = node.unlocksShortcut.label;
-      }
-    }
+    // Check if defeating this gate boss unseals the next region or final sanctum
+    const regionUnlockedLabel = GATE_BOSS_UNLOCK_LABELS[combat.nodeId];
 
     // Generate card reward choices strictly from defeated enemies' fixed drop tables!
     const enemyDropSet = new Set<string>();
@@ -912,7 +904,7 @@ function checkCombatEnd(
       relicDropId,
       relicClaimed: relicDropId === null,
       relicPouchGained,
-      shortcutUnlockedLabel,
+      regionUnlockedLabel,
       isBoss: combat.isBoss,
     };
 

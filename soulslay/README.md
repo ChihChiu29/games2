@@ -35,6 +35,18 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.7.9 (Task #5 Fix: Cross-Border Hostile Aggro Gate Guard — OTA Only)
+- **Cross-Border Aggro Guard (`game.ts`, `engine.test.ts`):** Updated `updatePlayerPositionAction`'s hostile auto-trigger loop to use `getBlockingGateForNode(state, node)` so players standing on open terrain beside a sealed region border cannot aggro elites/bosses inside the sealed region; added regression tests for both border-adjacent bonfire auto-kindle and cross-border hostile aggro.
+
+### Content v3.7.8 (Task #5 Fix: Border POI/Bonfire Gate Bypass Guards & 60 FPS Wall-Spam Fix — OTA Only)
+- **Sealed Border POI & Bonfire Enforcement (`game.ts`):** Added shared `getBlockingGateForNode` helper applied to `getNearbyInteractableNode`, `interactWithNodeAction` (`bonfire | shop | event | treasure`), `fastTravelToBonfire`, and `updatePlayerPositionAction` bonfire auto-kindling so players cannot interact, auto-kindle, or teleport across sealed region borders in `'normal'` mode.
+- **Map Walk-State Fix (`WorldMapScreen.tsx`):** Fixed `step.moved || nextWalking !== cur.walking || facingLeft !== cur.facingLeft` so holding movement against a wall or sealed border stops cleanly without 60 FPS `setHeroPos` re-render spam or stuck walk animation.
+
+### Content v3.7.7 (Task #5: Free-Roam Region Gate Enforcement & Real Region-Seal Unlock Banners — OTA Only)
+- **Free-Roam Region Gate Locks (`mapGen.ts`, `game.ts`, `WorldMapScreen.tsx`):** Added `REGION_GATE_BOSS` and `getBlockingRegionGate(state, x, y)` enforced both in `updatePlayerPositionAction` (authoritative engine check + parchment toast) and in the 60 FPS `WorldMapScreen` movement loop (smooth axis-sliding along sealed borders without snapback), plus normal-mode bonfire teleport gate checks.
+- **Removed Dead Shortcut Banners (`mapGen.ts`, `combat.ts`, `types.ts`, `OverlayScreens.tsx`):** Removed legacy v1.4 graph `unlocksShortcut` / `shortcutUnlockedLabel` metadata and replaced it with accurate `regionUnlockedLabel` spoils banners when defeating region gate bosses (`The Guardian`, `Vantom`, `Bronze Automaton`, `The Insatiable`, `Time Eater`, `Doormaker`).
+- **Automated Regression Guard (`engine.test.ts`):** Added 21st Vitest test verifying free-roam region blocking, normal-mode bonfire gate blocking, `regionUnlockedLabel` on gate boss kill, and unsealed traversal afterward.
+
 ### Content v3.7.6 (Task #4 Fix: Top-Center Clickable Responsive Toast Ribbon — OTA Only)
 - **Toast Banner Polish (`styles.css`):** Moved `.toast-banner` to `top: 52px; bottom: auto;` (clearing `.top-hud`, map bottom nav, and combat hand), restored `pointer-events: auto; cursor: pointer;` for click-to-dismiss, and added `max-width: min(560px, calc(100vw - 32px)); white-space: normal; text-align: center;` for narrow viewports.
 

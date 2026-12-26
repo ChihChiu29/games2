@@ -391,8 +391,6 @@ export interface MapNode {
   x: number;
   y: number;
   connections: string[];
-  /** One-way shortcut revealed/opened when this node is cleared. */
-  unlocksShortcut?: { fromNodeId: string; toNodeId: string; label: string };
   /** Locked until a specific boss node is cleared. */
   lockedByBossId?: string;
   cleared: boolean;
@@ -513,7 +511,7 @@ export interface RewardState {
   relicClaimed: boolean;
   relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number };
   relicPouchGained: boolean;
-  shortcutUnlockedLabel?: string;
+  regionUnlockedLabel?: string;
   isBoss: boolean;
 }
 

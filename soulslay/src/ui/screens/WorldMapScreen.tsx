@@ -8,6 +8,7 @@ import {
   FOG_LANTERN_RADIUS,
   POI_DISCOVER_RADIUS,
   POI_INTERACT_RADIUS,
+  getBlockingRegionGate,
   getNearbyInteractableNode,
   isNodeDiscovered,
 } from '../../engine/game';
@@ -252,6 +253,7 @@ export function WorldMapScreen({
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
+    let lastGateToastAt = 0;
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -270,16 +272,40 @@ export function WorldMapScreen({
         const nx = vx / Math.max(1, mag);
         const ny = vy / Math.max(1, mag);
         const cur = heroPosRef.current;
-        const step = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, ny * HERO_SPEED * dt, 14);
-        const facingLeft = nx < -0.05 ? true : nx > 0.05 ? false : cur.facingLeft;
+        const s = stateRef.current;
+        const rawStep = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, ny * HERO_SPEED * dt, 14);
+        const curGate = getBlockingRegionGate(s, cur.x, cur.y);
+        let step = rawStep;
 
-        if (step.moved || !cur.walking || facingLeft !== cur.facingLeft) {
-          const updated = { x: step.x, y: step.y, facingLeft, walking: step.moved };
+        const nextGate = getBlockingRegionGate(s, rawStep.x, rawStep.y);
+        if (nextGate && nextGate.id !== curGate?.id) {
+          // Try axis-sliding along the spectral region border before stopping
+          const slideX = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, 0, 14);
+          const slideY = resolveWorldMovement(cur.x, cur.y, 0, ny * HERO_SPEED * dt, 14);
+          const gateX = getBlockingRegionGate(s, slideX.x, slideX.y);
+          const gateY = getBlockingRegionGate(s, slideY.x, slideY.y);
+          if (slideX.moved && (!gateX || gateX.id === curGate?.id)) {
+            step = slideX;
+          } else if (slideY.moved && (!gateY || gateY.id === curGate?.id)) {
+            step = slideY;
+          } else {
+            step = { x: cur.x, y: cur.y, moved: false };
+          }
+          if (now - lastGateToastAt > 1600) {
+            lastGateToastAt = now;
+            onMovePosition(rawStep.x, rawStep.y);
+          }
+        }
+
+        const facingLeft = nx < -0.05 ? true : nx > 0.05 ? false : cur.facingLeft;
+        const nextWalking = step.moved;
+
+        if (step.moved || nextWalking !== cur.walking || facingLeft !== cur.facingLeft) {
+          const updated = { x: step.x, y: step.y, facingLeft, walking: nextWalking };
           heroPosRef.current = updated;
           setHeroPos(updated);
 
           // Check if we crossed a hostile trigger, undiscovered POI, or moved >= 16 world units
-          const s = stateRef.current;
           const movedSinceCommit = Math.hypot(
             step.x - lastCommittedRef.current.x,
             step.y - lastCommittedRef.current.y,

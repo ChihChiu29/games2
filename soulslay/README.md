@@ -35,6 +35,14 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.7.1 (Task #1: v3.7.0 Event Contrast, Medallion Alignment, Stance SVG & Choice Ribbon Fixes — OTA Only)
+- **QA Polish (`OverlayScreens.tsx`, `CombatScreen.tsx`, `GameIcons.tsx`, `styles.css`):** Fixed light-on-light contrast inside resolved `.event-folio` (`event-outcome-text`, dark badge `.outcome-stat-tag`, dark `.relic-plaque-card`, darkened `ShrineIcon`, removed `!important` hacks); fixed `.vessel-pick-btn` horizontal circular medallion alignment, active bottom border, and compact media query; routed Player Stance `.status-btn` through `StatusSigilIcon` with `inline-flex` vertical alignment; fixed `.combat-choice-confirm-btn` `clip-path` drop-shadow/border truncation.
+
+### Content v3.7.0 (Anti-Officeware Round 2 Overhaul: SVG Status Sigils, Open Bonfire Stages, Vellum Event Codex & Star Medallion — OTA Only)
+- **Unified Hand-Inked SVG Status Sigils (`GameIcons.tsx`, `CombatScreen.tsx`):** Added `StatusSigilIcon` replacing raw OS emojis across Player & Enemy combat status bars, plus a sculpted brass `StarMedallionSvg` replacing bare `★ N` text for Regent Stars.
+- **Open Bonfire Stages & Anvil Ritual (`BonfireScreen.tsx`, `styles.css`):** Eliminated the gray `.bonfire-stage-panel` box and `.inspect-card` Forge confirm dialog — Relics now use an open Reliquary Altar of carved stone plaques, Forge uses diegetic Anvil/Flame sigils + an open Anvil Forge Ritual confirmation stage with molten rune arrow, and Warp uses glowing Waystone medallions.
+- **Illuminated Vellum Event Codex & Class Medallions (`styles.css`):** Restyled `.event-folio` as an aged-vellum illuminated codex page, sculpted `.combat-choice-confirm-btn` into a pointed forged-ember ribbon banner, and upgraded Class Select vessel buttons into circular forged-brass medallion tokens.
+
 ### Content v3.6.2 (Boss Intent Clearance, DEV-Only Map Hover Card & Altar of Embers Polish — OTA Only)
 - **Large Boss Intent Clearance (`styles.css`):** Switched `.sprite-stage-wrap` from fixed `height: 132px` to `height: auto; min-height: 132px;` and elevated `.intent-badge` (`z-index: 8`, `margin-bottom: 4px`) so large bosses like Slime Boss never overlap their intent icon/damage.
 - **DEV-Only Map Hover Popover (`WorldMapScreen.tsx`):** Gated `.map-node-popover` on `isDev` so enemy lineups & loot previews appear on mouse hover in DEV mode and stay hidden in NORMAL mode.

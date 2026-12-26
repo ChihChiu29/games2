@@ -12,7 +12,7 @@ import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } fr
 import { getBiomeStageSpec, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
-import { CardStackIcon, EnergyOrbSvg, OstySkullShieldIcon, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
+import { CardStackIcon, EnergyOrbSvg, OstySkullShieldIcon, ShieldIcon, SparkIcon, StarMedallionSvg, StatusSigilIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
@@ -710,8 +710,7 @@ export function CombatScreen({
                     onInspect(STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>])
                   }
                 >
-                  {STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>]?.icon}{' '}
-                  {combat.stance.toUpperCase()}
+                  <StatusSigilIcon status={combat.stance} size={13} /> {combat.stance.toUpperCase()}
                 </button>
               )}
               {Object.entries(combat.playerStatuses).map(([k, v]) => {
@@ -726,12 +725,12 @@ export function CombatScreen({
                     onClick={() =>
                       onInspect(
                         info
-                          ? { title: `${info.icon ?? ''} ${info.title} (${v})`, body: info.body, accent: info.accent }
+                          ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
                           : { title: `${k} (${v})`, body: 'Active combat status.' },
                       )
                     }
                   >
-                    {info?.icon ?? k} {v}
+                    <StatusSigilIcon status={sid} size={13} /> {v}
                   </button>
                 );
               })}
@@ -916,12 +915,12 @@ export function CombatScreen({
                             e.stopPropagation();
                             onInspect(
                               info
-                                ? { title: `${info.icon ?? ''} ${info.title} (${v})`, body: info.body, accent: info.accent }
+                                ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
                                 : { title: `${k} (${v})`, body: 'Active combat status.' },
                             );
                           }}
                         >
-                          {info?.icon ?? k} {v}
+                          <StatusSigilIcon status={sid} size={13} /> {v}
                         </button>
                       );
                     })}
@@ -956,9 +955,7 @@ export function CombatScreen({
             shake={energyShake}
           />
           {(combat.stars > 0 || state.classId === 'regent') && (
-            <div className="stars-crest" title="Regent Cosmic Stars (persists across turns)" data-testid="combat-stars">
-              ★ {combat.stars}
-            </div>
+            <StarMedallionSvg stars={combat.stars} />
           )}
           <button
             type="button"

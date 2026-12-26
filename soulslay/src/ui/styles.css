@@ -4893,3 +4893,259 @@ body,
     min-height: 22px;
   }
 }
+
+/* === v3.7.0 ANTI-OFFICEWARE ROUND 2 OVERHAUL === */
+/* Sculpted Regent Cosmic Star Medallion */
+.star-medallion-wrap {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.8));
+}
+
+.star-medallion-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.star-medallion-num {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: #fffef5;
+  text-shadow: 0 1px 3px #000, 0 0 6px #3a1f00;
+}
+
+/* Pointed Forged-Ember Banner for Choice & Forge Confirm CTA */
+.combat-choice-confirm-btn {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  box-shadow: none;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.78));
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+  padding: 10px 34px;
+}
+
+.combat-choice-confirm-btn:hover:not(:disabled) {
+  filter: brightness(1.12) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+}
+
+/* Open Bonfire Sub-Stages (Reliquary, Blacksmith Hearth, Waystone Ring — ZERO gray SaaS panel!) */
+.bonfire-open-stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bonfire-waystone-stage,
+.reliquary-open-stage,
+.hearth-forge-stage {
+  width: min(94vw, 940px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.waystone-ring {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.waystone-medallion {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 168, 66, 0.22) 0%, rgba(28, 19, 13, 0.94) 80%);
+  border: 1.5px solid rgba(242, 193, 78, 0.65);
+  border-radius: 6px;
+  color: #fff2d6;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.waystone-medallion:hover {
+  transform: translateY(-3px);
+  border-color: #ffe28a;
+}
+
+.reliquary-header-bar {
+  display: flex;
+  gap: 18px;
+  padding: 5px 22px;
+  background: rgba(24, 17, 12, 0.82);
+  border-bottom: 1.5px solid rgba(212, 161, 69, 0.55);
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: #dfd0b8;
+}
+
+.relic-plaque-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 12px;
+}
+
+.relic-plaque-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  background: linear-gradient(175deg, rgba(44, 33, 25, 0.94) 0%, rgba(22, 16, 13, 0.96) 100%);
+  border: 1.5px solid rgba(168, 132, 82, 0.48);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.68);
+}
+
+.relic-plaque-card.equipped {
+  border-color: #f2c14e;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.74), 0 0 14px rgba(242, 193, 78, 0.24);
+}
+
+.hearth-mode-row {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+}
+
+.hearth-mode-sigil {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  background: rgba(30, 22, 16, 0.85);
+  border: 1.5px solid rgba(168, 132, 82, 0.45);
+  border-radius: 4px;
+  color: #cbbba2;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.hearth-mode-sigil.active {
+  background: radial-gradient(ellipse at 50% 0%, rgba(242, 152, 56, 0.28) 0%, rgba(36, 22, 14, 0.95) 85%);
+  border-color: #f2c14e;
+  color: #fff4d8;
+  box-shadow: 0 0 14px rgba(242, 152, 56, 0.35);
+}
+
+.forge-ritual-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.forge-ritual-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.forge-molten-arrow {
+  filter: drop-shadow(0 0 8px rgba(242, 193, 78, 0.7));
+}
+
+/* Illuminated Aged-Vellum Event Codex (replaces dark-mode Typeform box!) */
+.event-folio {
+  clip-path: none;
+  border-radius: 5px;
+  background: linear-gradient(168deg, #f1e1c0 0%, #dcc292 56%, #c8aa74 100%);
+  border: 2.5px solid #6b4722;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(102, 62, 22, 0.28);
+  color: #2b180a;
+}
+
+.event-codex-title {
+  color: #291507;
+}
+
+.event-codex-desc {
+  color: #3d2410;
+}
+
+.event-outcome-text {
+  color: #4a2508;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.event-folio .outcome-stat-tag {
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(34, 21, 12, 0.88);
+  border: 1px solid #754e24;
+}
+
+.event-choice-ribbon {
+  background: linear-gradient(180deg, rgba(64, 38, 22, 0.92) 0%, rgba(38, 22, 13, 0.96) 100%);
+  border-color: #8f6332;
+  color: #fff2d6;
+}
+
+/* Status tag SVG vertical alignment */
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Circular Forged-Brass Class Select Medallion Tokens */
+.vessel-pick-btn {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 4px 12px 4px 5px;
+  background: rgba(24, 17, 13, 0.76);
+  border: 1.5px solid rgba(168, 132, 82, 0.38);
+}
+
+.vessel-pick-btn.active {
+  border: 1.5px solid #f2c14e;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 30% 50%, rgba(242, 193, 78, 0.28) 0%, rgba(28, 19, 12, 0.92) 80%);
+  box-shadow: 0 0 14px rgba(242, 193, 78, 0.42), 0 4px 12px rgba(0, 0, 0, 0.7);
+}
+
+.vessel-pick-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(212, 161, 69, 0.55);
+  background: radial-gradient(circle, rgba(48, 34, 22, 0.9) 0%, rgba(18, 12, 9, 0.96) 100%);
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  .vessel-pick-btn {
+    padding: 3px 9px 3px 4px;
+    gap: 5px;
+  }
+  .vessel-pick-thumb {
+    width: 26px;
+    height: 26px;
+  }
+}

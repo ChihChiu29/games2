@@ -292,24 +292,26 @@ export function BonfireScreen({
           </div>
         </div>
       ) : (
-        <div className="bonfire-stage-panel">
+        /* v3.7.0 Open Bonfire Sub-Stages (Reliquary Altar, Blacksmith's Hearth, Waystone Ring — ZERO gray SaaS box!) */
+        <div className="bonfire-open-stage">
           {mode === 'warp' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--gold)' }}>
-                Warp to Lit Bonfire
+            <div className="bonfire-waystone-stage">
+              <div className="combat-choice-ribbon">
+                <div className="combat-choice-title">Waystone Fast Travel</div>
               </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <div className="waystone-ring">
                 {otherLitBonfires.map((bf) => (
                   <button
+                    type="button"
                     key={bf.id}
-                    className="btn btn-primary"
+                    className="waystone-medallion"
                     onClick={() => {
                       onFastTravel(bf.id);
                       setMode('hub');
                     }}
                   >
-                    <FlameIcon size={14} style={{ color: '#ffe28a', verticalAlign: '-2px', marginRight: 5 }} />
-                    {bf.name}
+                    <FlameIcon size={24} style={{ color: '#ffb84d' }} />
+                    <span>{bf.name}</span>
                   </button>
                 ))}
               </div>
@@ -317,12 +319,16 @@ export function BonfireScreen({
           )}
 
           {mode === 'relics' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 13, color: '#d8cbb8', fontFamily: 'var(--font-display)', letterSpacing: '0.04em' }}>
-                Equipped <strong style={{ color: 'var(--gold)' }}>{equippedCount}/{state.maxRelicEquip}</strong> · Satchel{' '}
-                <strong>{state.relics.length}/{state.maxRelicStockpile}</strong>
+            <div className="reliquary-open-stage">
+              <div className="reliquary-header-bar">
+                <span className="reliquary-tally">
+                  Equipped <strong style={{ color: 'var(--gold)' }}>{equippedCount}/{state.maxRelicEquip}</strong>
+                </span>
+                <span className="reliquary-tally">
+                  Satchel <strong>{state.relics.length}/{state.maxRelicStockpile}</strong>
+                </span>
               </div>
-              <div className="relic-grid">
+              <div className="relic-plaque-grid">
                 {state.relics.map((inst) => {
                   const def = registry.relics[inst.defId];
                   if (!def) return null;
@@ -330,18 +336,14 @@ export function BonfireScreen({
                   const nextCopies = getCopiesForNextLevel(inst.copies);
                   const curVal = getRelicValue(def, inst.copies);
                   const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
-                  const totalPips = nextCopies ? Math.min(8, nextCopies) : 5;
-                  const filledPips = nextCopies
-                    ? Math.min(totalPips, Math.round((inst.copies / nextCopies) * totalPips))
-                    : totalPips;
                   return (
                     <div
                       key={inst.defId}
-                      className={`relic-card ${inst.equipped ? 'equipped' : ''}`}
+                      className={`relic-plaque-card ${inst.equipped ? 'equipped' : ''}`}
                       data-testid={`relic-${inst.defId}`}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-display)', fontSize: 13.5 }}>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-display)', fontSize: 13 }}>
                           <span className={`relic-art-aura ${inst.equipped ? 'active' : ''}`}>
                             <RelicArtIcon defId={inst.defId} size={26} />
                           </span>
@@ -354,23 +356,15 @@ export function BonfireScreen({
                           </span>
                         </span>
                       </div>
-                      <div style={{ fontSize: 12.5, color: '#e2d6c2' }}>
+                      <div style={{ fontSize: 12, color: '#e2d6c2' }}>
                         {formatRelicDescription(def, inst.copies)}
                       </div>
-                      {/* Glowing Soul-Gem Merge Pips (NO flat HTML progress bar!) */}
-                      <div className="relic-gem-row">
-                        <span className="relic-gem-pips" aria-label={`Merge progress ${inst.copies} of ${nextCopies ?? inst.copies}`}>
-                          {Array.from({ length: totalPips }, (_, idx) => (
-                            <span key={idx} className={`soul-gem-pip ${idx < filledPips ? 'lit' : ''}`} />
-                          ))}
-                        </span>
-                        <span style={{ fontSize: 11, color: 'var(--soul)' }}>
-                          {nextVal !== null
-                            ? `${inst.copies}/${nextCopies} → Lv.${lvl + 1} (${curVal}→${nextVal})`
-                            : 'MAX LEVEL'}
-                        </span>
+                      <div style={{ fontSize: 11, color: 'var(--soul)' }}>
+                        {nextVal !== null
+                          ? `Copies: ${inst.copies}/${nextCopies} (Next Lv.${lvl + 1}: ${curVal} → ${nextVal})`
+                          : 'MAX LEVEL'}
                       </div>
-                      <div style={{ display: 'flex', gap: 14, marginTop: 'auto' }}>
+                      <div style={{ display: 'flex', gap: 14, marginTop: 'auto', paddingTop: 4 }}>
                         <button
                           type="button"
                           className="game-link-btn"
@@ -399,22 +393,26 @@ export function BonfireScreen({
           )}
 
           {mode === 'forge' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div className="hearth-forge-stage">
+              <div className="hearth-mode-row">
                 <button
-                  className={`tab-btn ${forgeMode === 'upgrade' ? 'active' : ''}`}
+                  type="button"
+                  className={`hearth-mode-sigil ${forgeMode === 'upgrade' ? 'active' : ''}`}
                   onClick={() => setForgeMode('upgrade')}
                 >
-                  Reinforce Card
+                  <AnvilIcon size={18} />
+                  <span>Reinforce Card</span>
                 </button>
                 <button
-                  className={`tab-btn ${forgeMode === 'purify' ? 'active' : ''}`}
+                  type="button"
+                  className={`hearth-mode-sigil ${forgeMode === 'purify' ? 'active' : ''}`}
                   onClick={() => setForgeMode('purify')}
                 >
-                  Purify Card (✦{purifyCost})
+                  <FlameIcon size={18} />
+                  <span>Purify Card ({purifyCost} Souls)</span>
                 </button>
               </div>
-              <div className="cards-grid">
+              <div className="cards-grid" style={{ justifyContent: 'center' }}>
                 {state.deck.map((card) => {
                   const def = registry.cards[card.defId];
                   if (!def) return null;
@@ -455,7 +453,7 @@ export function BonfireScreen({
         </div>
       )}
 
-      {/* Side-by-Side Before -> After Card Forge Confirmation Modal */}
+      {/* v3.7.0 Open Anvil Forge Ritual Confirmation Overlay (ZERO dark SaaS modal box!) */}
       {forgeConfirm && (() => {
         const def = registry.cards[forgeConfirm.card.defId];
         if (!def) return null;
@@ -466,31 +464,37 @@ export function BonfireScreen({
           upgrades: forgeConfirm.card.upgrades + 1,
         };
         return (
-          <div className="modal-backdrop" onClick={() => setForgeConfirm(null)}>
-            <div
-              className="inspect-card"
-              style={{ maxWidth: 480, alignItems: 'center' }}
-              onClick={(e) => e.stopPropagation()}
-              data-testid="forge-confirm-modal"
-            >
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--gold)' }}>
-                {isUpg ? 'Reinforce Card?' : 'Purify Card from Deck?'}
-              </h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '8px 0' }}>
+          <div className="combat-choice-stage" onClick={() => setForgeConfirm(null)}>
+            <div className="forge-ritual-stage" onClick={(e) => e.stopPropagation()} data-testid="forge-confirm-modal">
+              <div className="combat-choice-ribbon">
+                <div className="combat-choice-title">
+                  {isUpg ? 'Reinforce at the Anvil' : 'Purify in Ash'}
+                </div>
+              </div>
+              <div className="forge-ritual-cards">
                 <CardView card={forgeConfirm.card} def={def} />
                 {isUpg && (
                   <>
-                    <span style={{ fontSize: 22, color: 'var(--gold)', fontWeight: 800 }}>→</span>
+                    <svg width="44" height="28" viewBox="0 0 44 28" fill="none" aria-hidden="true" className="forge-molten-arrow">
+                      <path d="M4 14 H34 M24 5 L38 14 L24 23" stroke="#f2c14e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                     <CardView card={upgradedPreview} def={def} />
                   </>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button className="btn" onClick={() => setForgeConfirm(null)}>
-                  Cancel
+              <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="lore-wax-close"
+                  onClick={() => setForgeConfirm(null)}
+                  aria-label="Cancel"
+                  title="Cancel"
+                >
+                  ✕
                 </button>
                 <button
-                  className={`btn ${isUpg ? 'btn-primary' : 'btn-crimson'}`}
+                  type="button"
+                  className="combat-choice-confirm-btn"
                   data-testid="btn-confirm-forge"
                   onClick={() => {
                     if (isUpg) {
@@ -501,7 +505,7 @@ export function BonfireScreen({
                     setForgeConfirm(null);
                   }}
                 >
-                  {isUpg ? `Reinforce (✦${cost})` : `Purify (✦${cost})`}
+                  {isUpg ? `Reinforce (✦ ${cost})` : `Purify (✦ ${cost})`}
                 </button>
               </div>
             </div>

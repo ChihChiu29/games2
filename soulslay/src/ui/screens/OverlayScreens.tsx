@@ -322,15 +322,15 @@ export function EventScreen({
     >
       <div className="event-folio" data-testid={evState.resolved ? 'event-outcome-box' : undefined}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-          <ShrineIcon size={26} style={{ color: '#e8a45c' }} />
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', color: '#f6ebd4' }}>
+          <ShrineIcon size={26} style={{ color: '#7a4414' }} />
+          <h2 className="event-codex-title" style={{ margin: 0, fontFamily: 'var(--font-display)' }}>
             {def.title}
           </h2>
         </div>
 
         {!evState.resolved ? (
           <>
-            <p style={{ maxWidth: 540, fontSize: 13, color: '#d8cbb8', margin: '2px 0 6px', lineHeight: 1.45 }}>
+            <p className="event-codex-desc" style={{ maxWidth: 540, fontSize: 13, margin: '2px 0 6px', lineHeight: 1.45 }}>
               {def.description}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 480 }}>
@@ -351,7 +351,7 @@ export function EventScreen({
           </>
         ) : (
           <>
-            <div style={{ color: 'var(--gold)', fontSize: 14, fontWeight: 700 }}>
+            <div className="event-outcome-text">
               {evState.outcomeText}
             </div>
 
@@ -390,8 +390,8 @@ export function EventScreen({
               >
                 {gainedRelicDef && (
                   <div
-                    className="relic-card equipped"
-                    style={{ maxWidth: 260, textAlign: 'left' }}
+                    className="relic-plaque-card equipped"
+                    style={{ maxWidth: 260, textAlign: 'left', color: '#f4e6ce' }}
                     data-testid="event-gained-relic"
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

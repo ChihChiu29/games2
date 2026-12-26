@@ -309,6 +309,170 @@ export function OstySkullShieldIcon({ size = 22, ...rest }: IconProps) {
   );
 }
 
+/** Sculpted Celestial Astrolabe Medallion for Regent Cosmic Stars (replaces bare text "★ 3") */
+export function StarMedallionSvg({ stars }: { stars: number }) {
+  return (
+    <div className="star-medallion-wrap" title="Regent Cosmic Stars (persists across turns)" data-testid="combat-stars">
+      <svg width="42" height="42" viewBox="0 0 44 44" fill="none" aria-hidden="true" className="star-medallion-svg">
+        <defs>
+          <radialGradient id="starOrbGrad" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stopColor="#fff7cc" />
+            <stop offset="48%" stopColor="#d99a26" />
+            <stop offset="100%" stopColor="#4f2c06" />
+          </radialGradient>
+        </defs>
+        <circle cx="22" cy="22" r="18.5" fill="url(#starOrbGrad)" stroke="#f2d282" strokeWidth="2" />
+        <circle cx="22" cy="22" r="14.5" stroke="#361e05" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.65" />
+        <path
+          d="M22 6.5 L25.2 17 L36 18.5 L27.5 25 L30 35.5 L22 29.5 L14 35.5 L16.5 25 L8 18.5 L18.8 17 Z"
+          fill="#fff5cc"
+          opacity="0.28"
+        />
+      </svg>
+      <span className="star-medallion-num">{stars}</span>
+    </div>
+  );
+}
+
+/** Unified Hand-Inked SVG Status Sigils (replaces raw OS/Slack emojis in Combat Status Rows!) */
+export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: number }) {
+  switch (status) {
+    case 'strength':
+    case 'ritual':
+    case 'double_tap':
+    case 'gain_strength':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M15.5 3L7 11.5L5 9.5L3.5 11L6.5 14L4 16.5L5.5 18L8 15.5L11 18.5L12.5 17L10.5 15L19 6.5V3H15.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'strength_down':
+    case 'weak':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3L15.5 11.5C16.5 13.8 14.8 17 10 17C5.2 17 3.5 13.8 4.5 11.5L10 3Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <path d="M7.5 12.5L12.5 12.5" stroke="#120c08" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case 'vulnerable':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5L16.5 5.2V10.5C16.5 14.2 13.5 16.8 10 18C6.5 16.8 3.5 14.2 3.5 10.5V5.2L10 2.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <path d="M10.8 5L8.2 9.8L11.5 10.5L8.8 15.5" stroke="#120c08" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'frail':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="3.4" stroke="currentColor" strokeWidth="2" />
+          <circle cx="13" cy="13" r="3.4" stroke="currentColor" strokeWidth="2" />
+          <path d="M8.5 11.5L11.5 8.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'dexterity':
+    case 'metallicize':
+    case 'plated_armor':
+    case 'barricade':
+    case 'blur':
+    case 'buffer':
+    case 'after_image':
+    case 'feel_no_pain':
+    case 'mental_fortress':
+    case 'like_water':
+    case 'talk_to_the_hand':
+    case 'rage':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.2L16.5 5V10.4C16.5 14.3 13.6 16.8 10 18C6.4 16.8 3.5 14.3 3.5 10.4V5L10 2.2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <path d="M10 5.5V14.5" stroke="#120c08" strokeWidth="1.4" strokeLinecap="round" opacity="0.6" />
+        </svg>
+      );
+    case 'poison':
+    case 'noxious':
+    case 'corpse_explosion':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="8.5" r="5" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <circle cx="8.2" cy="8" r="1.2" fill="#120c08" />
+          <circle cx="11.8" cy="8" r="1.2" fill="#120c08" />
+          <path d="M7.5 14.5H12.5M8.5 12.5V16M11.5 12.5V16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'bleed':
+    case 'beat_of_death':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5C10 2.5 4.5 9 4.5 12.8A5.5 5.5 0 0 0 15.5 12.8C15.5 9 10 2.5 10 2.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+        </svg>
+      );
+    case 'doom':
+    case 'blasphemy':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3C6.8 3 5.2 5.6 5 9L3.5 14.5H16.5L15 9C14.8 5.6 13.2 3 10 3Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <circle cx="10" cy="16.5" r="1.8" fill="currentColor" />
+        </svg>
+      );
+    case 'thorns':
+    case 'flame_barrier':
+    case 'juggernaut':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2L12.5 7.5L18 7.5L13.5 11.5L15.5 17.5L10 14L4.5 17.5L6.5 11.5L2 7.5L7.5 7.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'focus_orb':
+    case 'electro':
+    case 'echo_form':
+    case 'bias':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M11.5 2L4.5 11H10L8.5 18L15.5 9H10L11.5 2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'bone_armor':
+      return <OstySkullShieldIcon size={size} />;
+    case 'regen':
+    case 'self_repair':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 17S3.5 12.6 3.5 7.8C3.5 5.3 5.3 3.5 7.5 3.5C8.8 3.5 9.6 4.2 10 5C10.4 4.2 11.2 3.5 12.5 3.5C14.7 3.5 16.5 5.3 16.5 7.8C16.5 12.6 10 17 10 17Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'wrath':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2C13.5 6 15.5 9 15 13A5 5 0 0 1 5 13C4.5 9 6.5 6 10 2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'calm':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3C13 6.5 13.5 10.5 10 15C6.5 10.5 7 6.5 10 3ZM3 12C6.5 11.5 9 13.5 10 16.5C6.5 16.5 4 14.8 3 12ZM17 12C13.5 11.5 11 13.5 10 16.5C13.5 16.5 16 14.8 17 12Z" fill="currentColor" stroke="#120c08" strokeWidth="1.1" />
+        </svg>
+      );
+    case 'divinity':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="4" fill="currentColor" stroke="#120c08" strokeWidth="1.1" />
+          <path d="M10 1.5V4.5M10 15.5V18.5M1.5 10H4.5M15.5 10H18.5M4 4L6.2 6.2M13.8 13.8L16 16M16 4L13.8 6.2M6.2 13.8L4 16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'penance':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3V17M4 6H16M5 6L3 12H7L5 6ZM15 6L13 12H17L15 6Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    default:
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5L12.8 7.2L17.5 10L12.8 12.8L10 17.5L7.2 12.8L2.5 10L7.2 7.2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+  }
+}
+
 /**
  * Unwrapped, bespoke Dark Paper Cardboard SVG illustration for every Relic (NO circle wrapper!).
  */

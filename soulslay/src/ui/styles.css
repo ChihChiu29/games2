@@ -1959,8 +1959,9 @@ body,
 }
 
 .map-bonfire-flicker {
-  animation: bonfire-flicker 2.4s ease-in-out infinite;
+  transform-box: fill-box;
   transform-origin: center;
+  animation: bonfire-flicker 2.4s ease-in-out infinite;
 }
 
 .map-trail-active {

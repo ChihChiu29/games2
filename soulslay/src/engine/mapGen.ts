@@ -114,19 +114,19 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'bc_bonfire_deep', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Sanctum Flame', type: 'bonfire', x: 3360, y: 2240 },
   { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Time Eater', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'], unlocksShortcut: { fromNodeId: 'un_central_glade', toNodeId: 'bc_bonfire_mid', label: 'Grand Spire Elevator (Undercroft ↔ Beyond Citadel)' } },
 
-  // === REGION VI: GLORY & ABYSSAL HEART (Center-South Gilded Cathedral Island) ===
-  { id: 'gl_bonfire_landing', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Threshold Bonfire', type: 'bonfire', x: 2420, y: 2080 },
-  { id: 'gl_east_cliffs', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Cliffs Shrine', type: 'event', x: 2330, y: 2250 },
-  { id: 'gl_south_ruins', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sovereign Ruins Peddler', type: 'shop', x: 2000, y: 2260 },
-  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 1720, y: 2330, enemyIds: ['boss_queen'], unlocksShortcut: { fromNodeId: 'gl_bonfire_landing', toNodeId: 'gl_bonfire_kiln', label: 'Cathedral Archway (Threshold Bonfire ↔ Gilded Kiln)' } },
-  { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 1580, y: 2150, secret: true },
-  { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 1730, y: 1980 },
-  { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 1980, y: 2020 },
-  { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Test Subject', type: 'boss', x: 2240, y: 1920, enemyIds: ['boss_test_subject'] },
-  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Spire Shield & Spear', type: 'elite', x: 1940, y: 1850, enemyIds: ['spire_shield_spear'] },
-  { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2120, y: 1780 },
-  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2180, y: 1660, enemyIds: ['boss_doormaker'] },
-  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2220, y: 1540, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
+  // === REGION VI: GLORY & ABYSSAL HEART (Center-South Golden Plateau Island) ===
+  { id: 'gl_bonfire_landing', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Threshold Bonfire', type: 'bonfire', x: 2660, y: 2180 },
+  { id: 'gl_east_cliffs', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Cliffs Shrine', type: 'event', x: 2560, y: 2340 },
+  { id: 'gl_south_ruins', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sovereign Ruins Peddler', type: 'shop', x: 2360, y: 2400 },
+  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 2140, y: 2320, enemyIds: ['boss_queen'], unlocksShortcut: { fromNodeId: 'gl_bonfire_landing', toNodeId: 'gl_bonfire_kiln', label: 'Cathedral Archway (Threshold Bonfire ↔ Gilded Kiln)' } },
+  { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 2040, y: 2160, secret: true },
+  { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 2160, y: 2040 },
+  { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 2380, y: 2220 },
+  { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Test Subject', type: 'boss', x: 2560, y: 2040, enemyIds: ['boss_test_subject'] },
+  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Spire Shield & Spear', type: 'elite', x: 2260, y: 2120, enemyIds: ['spire_shield_spear'] },
+  { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2390, y: 2060 },
+  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2360, y: 1990, enemyIds: ['boss_doormaker'] },
+  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2320, y: 1960, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
 ];
 
 /**
@@ -348,10 +348,10 @@ const DENSE_REGIONS: RegionBounds[] = [
   {
     areaIndex: 5,
     biomeId: 'glory_abyssal_heart',
-    xMin: 1440,
-    xMax: 2560,
-    yMin: 1480,
-    yMax: 2520,
+    xMin: 1980,
+    xMax: 2740,
+    yMin: 1920,
+    yMax: 2480,
     extraCount: 16,
     elites: ['spire_shield_spear', 'giant_head', 'nemesis'],
     minionNames: ['Gilded Cloister', 'Marble Steps', 'Sovereign Guard', 'Cathedral Nave', 'Choir Gallery', 'Sunlit Terrace', 'Relic Walk'],

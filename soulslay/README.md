@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.6.0 (Pure-Terrain 5K Base Map + Paper Cardboard Pieces & Bonfire Glow Fix — OTA Only)
+- **Pure-Terrain 5K Tiled World Map (`atlas_tile_0_0.webp`..`atlas_tile_1_3.webp`, `worldCollisionData.ts`):** Redrew the entire 6-region continent as **100% pure natural terrain** (zero baked-in buildings, towers, castles, cathedrals, ruins, or aqueducts), super-resolved across 8 seamless `1280×1440` tiles (`5120×2880` 5K UHD), and re-carved the exact pixel-accurate coastline collision mask so every architectural landmark and POI is represented solely by unified high-res Paper Mario cardboard standee pieces.
+- **Fixed Sliding Red Bonfire Glow Bug (`styles.css`):** Added `transform-box: fill-box;` to `.map-bonfire-flicker` so the ember aura pulses cleanly centered on the bonfire instead of scaling around SVG `(0, 0)`.
+
 ### Content v2.5.0 (Hand-Painted Billowing Spectral Boss Mist — OTA Only)
 - **Unified Hand-Painted Billowing Boss Fog (`boss_fog_ring.webp`, `WorldMapScreen.tsx`, `mapGen.ts`, `styles.css`):** Replaced the flat radial-gradient discs, dashed geometric `<circle>` rings, and split white/red colors with a single iconic Dark Souls visual language — two slow counter-rotating layers of hand-painted pale spectral billowing mist surrounding all 19 Boss arenas.
 

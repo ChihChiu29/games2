@@ -40,10 +40,10 @@ export const CONTINENT_3D_STRUCTURES: ArchitecturalProp3D[] = [
   { id: 's3d_bc_donu', x: 3860, y: 2080, kind: 'monolith', scale: 1.02 },
   { id: 's3d_bc_time', x: 3120, y: 2080, kind: 'watchtower', scale: 1.05 },
 
-  // Region VI: Glory & Abyssal Heart — Grand Gilded Cathedral
-  { id: 's3d_gl_cathedral', x: 2220, y: 1540, kind: 'cathedral', scale: 1.32 },
-  { id: 's3d_gl_queen', x: 1720, y: 2330, kind: 'ruin_arch', scale: 1.04 },
-  { id: 's3d_gl_landing', x: 2420, y: 2080, kind: 'watchtower', scale: 0.9 },
+  // Region VI: Glory & Abyssal Heart — Grand Gilded Cathedral on the Golden Plateau Island
+  { id: 's3d_gl_cathedral', x: 2320, y: 1960, kind: 'cathedral', scale: 1.32 },
+  { id: 's3d_gl_queen', x: 2140, y: 2320, kind: 'ruin_arch', scale: 1.04 },
+  { id: 's3d_gl_landing', x: 2660, y: 2180, kind: 'watchtower', scale: 0.9 },
 ];
 
 const ARCH_PROP_META: Record<

@@ -579,28 +579,28 @@ export function WorldMapScreen({
             )}
           </g>
 
-          {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Cathedral Island */}
+          {/* Hand-Inked Grand Stone Sea-Bridge connecting Beyond Citadel <-> Glory Plateau Island */}
           <g pointerEvents="none" opacity="0.9">
             <line
-              x1="2420"
-              y1="2080"
-              x2="3120"
-              y2="2080"
+              x1="2700"
+              y1="2140"
+              x2="3060"
+              y2="2140"
               stroke="#5c422a"
               strokeWidth="36"
               strokeLinecap="round"
             />
             <line
-              x1="2420"
-              y1="2080"
-              x2="3120"
-              y2="2080"
+              x1="2700"
+              y1="2140"
+              x2="3060"
+              y2="2140"
               stroke="#ccb289"
               strokeWidth="26"
               strokeDasharray="18 4"
             />
-            <line x1="2420" y1="2064" x2="3120" y2="2064" stroke="#3d2817" strokeWidth="3.5" />
-            <line x1="2420" y1="2096" x2="3120" y2="2096" stroke="#3d2817" strokeWidth="3.5" />
+            <line x1="2700" y1="2124" x2="3060" y2="2124" stroke="#3d2817" strokeWidth="3.5" />
+            <line x1="2700" y1="2156" x2="3060" y2="2156" stroke="#3d2817" strokeWidth="3.5" />
           </g>
 
           {/* Hand-Inked Continental Region Titles */}

@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v2.1.1 (Card Inline Number & Landscape-Phone Media Query Fixes — OTA Only)
+- **Fixed Inline Boosted/Nerfed Card Text (`CardView.tsx`, `styles.css`):** Wrapped card description inside `<span className="card-desc-text">` with `display: grid; align-content: safe center;` so dynamically colored numbers stay inline and overflowing text scrolls cleanly from the top.
+- **Fixed Landscape-Phone Card Breakpoint (`styles.css`):** Added `@media (max-height: 500px)` after `@media (max-height: 620px)` so compact landscape phones (`148px` card height) fit cleanly inside `.combat-bottom`.
+
+### Content v2.1.0 (Apple Maps 3D Landmarks, Battle Ground-Y Rule & Dark Fantasy Tarot Cards — OTA Only)
+- **Apple Maps–Style 2.5D Isometric 3D Structures (`LandmarkStructure3D.tsx`, `WorldMapScreen.tsx`):** Added 20 multi-faced 3D extruded architectural structures (watchtowers, twin aqueducts, obsidian citadel, gilded cathedral, ruin arches, monoliths) with sunlit/shaded faces & cast shadows across all 6 regions, plus 3D upright props for Bonfires, Peddler Tents, Shrines, and Treasure Chests in Gaming Mode.
+- **Explicit Per-Background Ground-Y Rule & Centered Battle Framing (`artMap.ts`, `CombatScreen.tsx`, `docs/gen_ui.md`):** Measured and codified `groundYPercent` (`81%–84%`) per battle backdrop in `BIOME_STAGE_SPECS` so Hero & Enemies always plant their feet on the exact painted stone floor regardless of screen form factor, and moved the Hero inward from the left edge (`left: 23%`) to face enemies cleanly across the arena.
+- **Game-Not-Office Dark Fantasy Tarot Cards (`styles.css`):** Upgraded cards to proud `146×206px` double-bevelled cardstock with sculpted ember-wax Energy medallions, recessed warm aged-parchment scroll description boxes (`color: #26180c` ink, emerald/crimson boosted/nerfed numbers), and **zero text truncation**.
+
 ### Content v2.0.1 (Hero Facing Flip Fix — OTA Only)
 - **Fixed Hero Left/Right Facing on Overworld (`WorldMapScreen.tsx`):** Separated the SVG horizontal flip `transform="scale(-1, 1)"` onto an outer `<g>` so the inner CSS walking-bob `transform: translateY(...)` animation no longer overrides left-facing orientation.
 

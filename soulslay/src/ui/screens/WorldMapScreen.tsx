@@ -20,6 +20,11 @@ import {
 } from '../../engine/worldCollisionData';
 import { getEnemyArt, getHeroArt } from '../artMap';
 import {
+  ArchitecturalStructure3D,
+  CONTINENT_3D_STRUCTURES,
+  PoiStructure3D,
+} from '../components/LandmarkStructure3D';
+import {
   ChestIcon,
   CoinBagIcon,
   CrossedSwordsIcon,
@@ -629,6 +634,12 @@ export function WorldMapScreen({
             </g>
           ))}
 
+          {/* Apple-Maps-Style 2.5D Isometric 3D Architectural Structures (Watchtowers, Cathedrals, Citadels, Aqueducts) */}
+          {!isOverview &&
+            CONTINENT_3D_STRUCTURES.map((prop) => (
+              <ArchitecturalStructure3D key={prop.id} prop={prop} />
+            ))}
+
           {/* Boss Fog Walls (Swirling White or Crimson Mist perimeters!) */}
           {visibleNodes
             .filter((n) => n.type === 'boss' && n.active)
@@ -744,7 +755,7 @@ export function WorldMapScreen({
                   />
                 )}
 
-                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses! */}
+                {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND 3D Props for Friendly POIs! */}
                 {showStandee && leadEnemyId ? (
                   <g className="map-standee-25d">
                     <image
@@ -756,6 +767,12 @@ export function WorldMapScreen({
                       preserveAspectRatio="xMidYMax meet"
                     />
                   </g>
+                ) : !isOverview &&
+                  (node.type === 'bonfire' ||
+                    node.type === 'shop' ||
+                    node.type === 'event' ||
+                    node.type === 'treasure') ? (
+                  <PoiStructure3D node={node} />
                 ) : (
                   /* Crisp Map Icon (Overview Mode, Friendly POIs, or Greyed-out Defeated Minions) */
                   <g>

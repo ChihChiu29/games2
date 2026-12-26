@@ -2,22 +2,75 @@ import type { Archetype, CardType } from '../engine/types';
 
 export const BONFIRE_BG = './art/bg_bonfire.webp';
 
-export function getBiomeBg(biomeId: string | undefined): string {
-  switch (biomeId) {
-    case 'overgrown_undercroft':
-      return './art/bg_undercroft.webp';
-    case 'sunken_crypt':
-    case 'sunken_city':
-      return './art/bg_crypt.webp';
-    case 'hive_and_gloam':
-      return './art/bg_hive_gloam.webp';
-    case 'beyond_citadel':
-      return './art/bg_beyond_citadel.webp';
-    case 'glory_abyssal_heart':
-      return './art/bg_glory_heart.webp';
-    default:
-      return './art/bg_outskirts.webp';
+export interface BiomeStageSpec {
+  bg: string;
+  /** Exact Y% (from top of the battle stage backdrop) where character feet stand on the painted floor. */
+  groundYPercent: number;
+  /** Hero X% from the left edge of the battle stage (inward, never glued to left wall). */
+  heroXPercent: number;
+  /** Enemy group right-edge X% from the right edge of the battle stage. */
+  enemyRightPercent: number;
+}
+
+/**
+ * Explicit Per-Background Ground-Y Rule:
+ * Every battle backdrop declares its exact measured floor Y% so Hero and Enemy standees
+ * ALWAYS plant their feet on the painted stone ground regardless of screen form factor.
+ */
+export const BIOME_STAGE_SPECS: Record<string, BiomeStageSpec> = {
+  exordium_outskirts: {
+    bg: './art/bg_outskirts.webp',
+    groundYPercent: 83,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  overgrown_undercroft: {
+    bg: './art/bg_undercroft.webp',
+    groundYPercent: 81,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  sunken_crypt: {
+    bg: './art/bg_crypt.webp',
+    groundYPercent: 82,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  sunken_city: {
+    bg: './art/bg_crypt.webp',
+    groundYPercent: 82,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  hive_and_gloam: {
+    bg: './art/bg_hive_gloam.webp',
+    groundYPercent: 81,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  beyond_citadel: {
+    bg: './art/bg_beyond_citadel.webp',
+    groundYPercent: 84,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+  glory_abyssal_heart: {
+    bg: './art/bg_glory_heart.webp',
+    groundYPercent: 83,
+    heroXPercent: 23,
+    enemyRightPercent: 14,
+  },
+};
+
+export function getBiomeStageSpec(biomeId: string | undefined): BiomeStageSpec {
+  if (biomeId && BIOME_STAGE_SPECS[biomeId]) {
+    return BIOME_STAGE_SPECS[biomeId];
   }
+  return BIOME_STAGE_SPECS.exordium_outskirts;
+}
+
+export function getBiomeBg(biomeId: string | undefined): string {
+  return getBiomeStageSpec(biomeId).bg;
 }
 
 export function getHeroArt(classId: string): string {

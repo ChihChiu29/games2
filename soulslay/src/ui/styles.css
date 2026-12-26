@@ -3385,3 +3385,202 @@ body,
   pointer-events: none;
   transition: transform 0.04s linear;
 }
+
+/* === v2.1.0 BATTLE ARENA: EXPLICIT PER-BACKGROUND GROUND-Y RULE & BALANCED FRAMING === */
+.combat-arena {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  background-size: 100% 100%;
+  background-position: center center;
+  background-repeat: no-repeat;
+  border-bottom: 2px solid rgba(196, 162, 112, 0.34);
+}
+
+.combat-arena .hero-stage {
+  position: absolute;
+  width: 176px;
+  margin-left: -88px;
+  z-index: 3;
+}
+
+.combat-arena .enemy-row {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 20px;
+  z-index: 3;
+}
+
+/* === v2.1.0 GAME-NOT-OFFICE DARK FANTASY TAROT CARDS (ZERO TRUNCATION!) === */
+.game-card {
+  width: 146px;
+  min-width: 138px;
+  height: 206px;
+  border-radius: 10px;
+  border: 2.5px solid #9e7f52;
+  padding: 6px 7px 7px;
+  gap: 3px;
+  justify-content: flex-start;
+  box-shadow:
+    0 6px 0 #0a0706,
+    0 10px 20px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1.5px rgba(242, 208, 138, 0.28),
+    inset 0 1px 0 rgba(255, 240, 200, 0.24);
+}
+
+.hand-row.compact-hand .game-card {
+  width: 130px;
+  min-width: 122px;
+  height: 192px;
+}
+
+.card-cost {
+  top: -9px;
+  left: -9px;
+  width: 28px;
+  height: 28px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  background: radial-gradient(circle at 34% 28%, #ffe19e 0%, #d46a1c 56%, #591d07 100%);
+  border: 2px solid #f7d999;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+.card-banner {
+  margin: -1px -1px 1px;
+  padding: 2px 6px 3px 18px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, rgba(240, 224, 192, 0.16) 0%, rgba(20, 13, 8, 0.35) 100%);
+  border-bottom: 1.5px solid rgba(224, 186, 118, 0.42);
+}
+
+.card-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  color: #f8ecd4;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-art-frame {
+  height: 68px;
+  border-width: 2px;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.card-art-frame.frame-power {
+  width: 78px;
+  height: 68px;
+}
+
+.card-type-plaque {
+  margin: -9px auto 2px;
+  padding: 1.5px 10px;
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 240, 200, 0.25);
+}
+
+/* Warm Aged-Parchment Recessed Text Scroll — crisp dark ink, ZERO text truncation! */
+.card-desc {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  text-align: center;
+  padding: 5px 6px;
+  border-radius: 4px 4px 6px 6px;
+  background: linear-gradient(180deg, #f2e5ca 0%, #e4d2ae 100%);
+  border: 1px solid rgba(112, 78, 38, 0.62);
+  box-shadow: inset 0 2px 5px rgba(48, 28, 12, 0.24), 0 1px 0 rgba(255, 244, 214, 0.22);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.26;
+  color: #26180c;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.card-desc-text {
+  display: inline;
+  width: 100%;
+}
+
+.card-desc::-webkit-scrollbar {
+  display: none;
+}
+
+.card-desc .num-boost {
+  color: #0e7a40;
+  font-weight: 800;
+}
+
+.card-desc .num-nerf {
+  color: #b51f1f;
+  font-weight: 800;
+}
+
+.game-card.playable:not(:disabled):hover,
+.game-card.selected,
+.game-card.dragging {
+  transform: translateY(-22px) rotate(0deg) scale(1.08);
+  border-color: #f6cd66;
+  box-shadow:
+    0 12px 0 #090605,
+    0 0 22px rgba(242, 185, 66, 0.62),
+    inset 0 0 0 1.5px rgba(255, 232, 166, 0.65);
+}
+
+@media (max-height: 620px) {
+  .game-card {
+    width: 132px;
+    min-width: 124px;
+    height: 186px;
+  }
+  .card-art-frame {
+    height: 58px;
+  }
+  .card-desc {
+    font-size: 9.8px;
+    line-height: 1.22;
+  }
+}
+
+@media (max-height: 500px) {
+  .game-card {
+    width: 118px;
+    min-width: 110px;
+    height: 148px;
+    padding: 4px 5px 5px;
+  }
+  .hand-row.compact-hand .game-card {
+    width: 108px;
+    min-width: 100px;
+    height: 142px;
+  }
+  .card-art-frame {
+    height: 44px;
+  }
+  .card-art-frame.frame-power {
+    width: 56px;
+    height: 44px;
+  }
+  .card-desc {
+    font-size: 9px;
+    line-height: 1.18;
+    padding: 3px 4px;
+  }
+}

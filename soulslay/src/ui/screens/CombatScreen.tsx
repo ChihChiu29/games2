@@ -9,7 +9,7 @@ import {
 } from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
-import { getBiomeBg, getEnemyArt, getHeroArt } from '../artMap';
+import { getBiomeStageSpec, getEnemyArt, getHeroArt } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
 import { CardStackIcon, EnergyOrbSvg, ShieldIcon, SparkIcon, SwordIcon } from '../components/GameIcons';
@@ -428,7 +428,7 @@ export function CombatScreen({
 
   const cls = registry.classes[state.classId];
   const currentBiomeId = state.map.nodes[combat.nodeId]?.biomeId;
-  const arenaBg = getBiomeBg(currentBiomeId);
+  const stageSpec = getBiomeStageSpec(currentBiomeId);
 
   const activeTargetId =
     drag?.hoveredEnemyUid ??
@@ -550,15 +550,7 @@ export function CombatScreen({
       className={`combat-layout ${isSelfDragReady ? 'arena-drop-ready' : ''}`}
       data-testid="combat-screen"
     >
-      {/* Diorama Backdrop anchored directly to the Battle Ground horizon (stone floor aligned under standee feet!) */}
-      <div
-        className="combat-stage-backdrop"
-        style={{
-          backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.28) 0%, rgba(10,8,9,0.08) 62%, rgba(12,9,10,0.42) 100%), url(${arenaBg})`,
-        }}
-        aria-hidden="true"
-      />
-      {/* Dark Tabletop Hand Tray strictly below the stone arena floor lip */}
+      {/* Dark Tabletop Hand Tray strictly below the battle arena */}
       <div className="combat-tray-backdrop" aria-hidden="true" />
 
       {/* Turn Start Banner */}
@@ -568,13 +560,22 @@ export function CombatScreen({
         </div>
       )}
 
-      {/* Main Battle Stage */}
-      <div className={`combat-arena biome-floor-${currentBiomeId ?? 'exordium_outskirts'}`}>
-        {/* HERO STAGE */}
+      {/* Main Battle Stage: Diorama background + Per-Background Ground-Y Rule (never guesses by form factor!) */}
+      <div
+        className={`combat-arena biome-floor-${currentBiomeId ?? 'exordium_outskirts'}`}
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.22) 0%, rgba(10,8,9,0.06) 62%, rgba(12,9,10,0.34) 100%), url(${stageSpec.bg})`,
+        }}
+      >
+        {/* HERO STAGE — pinned to exact per-background groundYPercent & balanced heroXPercent */}
         <div
           className={`hero-stage ${hitTargets.player ? 'hit-shake' : ''} ${
             lungeTargets.player === 'right' ? 'lunge-right' : ''
           } ${statusFlash.player ?? ''}`}
+          style={{
+            left: `${stageSpec.heroXPercent}%`,
+            bottom: `calc(${100 - stageSpec.groundYPercent}% - 46px)`,
+          }}
           data-testid="player-combat-box"
         >
           <div className="vfx-anchor">
@@ -707,8 +708,14 @@ export function CombatScreen({
           </div>
         </div>
 
-        {/* ENEMIES STAGE */}
-        <div className="enemy-row">
+        {/* ENEMIES STAGE — pinned to exact same per-background groundYPercent */}
+        <div
+          className="enemy-row"
+          style={{
+            right: `${stageSpec.enemyRightPercent}%`,
+            bottom: `calc(${100 - stageSpec.groundYPercent}% - 46px)`,
+          }}
+        >
           {combat.enemies.map((enemy) => {
             const isTargeted = enemy.uid === activeTargetId && enemy.hp > 0;
             const isDragHovered = drag?.hoveredEnemyUid === enemy.uid;

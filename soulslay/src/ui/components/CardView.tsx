@@ -140,7 +140,9 @@ export function CardView({
         {tagHint && <span className="card-tag-hint">{tagHint}</span>}
       </div>
 
-      <div className="card-desc">{renderColoredDescription(descText, liveMetrics)}</div>
+      <div className="card-desc">
+        <span className="card-desc-text">{renderColoredDescription(descText, liveMetrics)}</span>
+      </div>
     </button>
   );
 }

@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v1.1.1 (Bone Armor Stamp Position Fix — OTA Only)
+- Positioned Necrobinder's Osty `.hp-bone-stamp` on the right end of the Hero HP bar (`left: auto; right: -11px`) so it never overlaps the steel-blue Block stamp on the left.
+
+### Content v1.1.0 (Phase 1 Visual Overhaul: 6 Bespoke Hero Standees, 6 Grounded Biome Dioramas, 32 Custom Relic Icons & Illustrated Parchment Atlas — OTA Only)
+- **6/6 Bespoke Dark Paper Cardboard Hero Standees:** Generated custom paper-cutout standees for *The Defect*, *The Watcher*, *The Necrobinder* (with Osty), and *The Regent* to join *The Ironclad* and *The Silent* — zero reused hero sprites across all 6 StS 1+2 classes.
+- **6/6 Grounded Biome Battle Dioramas (Zero Floating Characters):** Generated 4 new 16:9 Dark Paper Cardboard battle arenas (*Overgrown Undercroft*, *The Hive & Gloam*, *The Beyond Citadel*, *Glory & Abyssal Heart*) specifically composed with wide perspective stone ground floors, and anchored `.combat-stage-backdrop` & standee feet directly onto the painted stone floor with crisp contact shadows.
+- **32/32 Bespoke Relic SVG Icons (`RelicArtIcon`):** Crafted unique Dark Paper Cardboard SVG icons for all 22 new StS 1+2 relics (including all 6 class starter relics) — zero fallback rings.
+- **Illustrated Antique Parchment World Atlas:** Etched all 6 biome diorama illustrations directly into the parchment Atlas (`parchmentEtch` + `multiply`) and replaced the heavy dark bottom bar with minimal diegetic ink cartographer controls.
+
 ### Content v1.0.3 (Card Highlight Cascade, Finisher Preview Accuracy & Compact Ground Breakpoint Fix — OTA Only)
 - Fixed `.game-card.selected` / `.game-card.dragging` gold border cascade over `.arch-*` class palettes, aligned `.combat-stage-backdrop` / `.combat-tray-backdrop` compact media query to `max-height: 500px` in lockstep with `.combat-bottom`, fixed *Finisher* (`damage_per_attack_played`) live hit count preview (`attacksPlayedThisTurn + 1`), and applied `.hp-bar-armored` when Osty Bone Armor is active.
 

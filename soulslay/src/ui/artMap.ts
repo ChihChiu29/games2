@@ -4,13 +4,17 @@ export const BONFIRE_BG = './art/bg_bonfire.webp';
 
 export function getBiomeBg(biomeId: string | undefined): string {
   switch (biomeId) {
+    case 'overgrown_undercroft':
+      return './art/bg_undercroft.webp';
     case 'sunken_crypt':
     case 'sunken_city':
-    case 'hive_and_gloam':
-    case 'beyond_citadel':
       return './art/bg_crypt.webp';
+    case 'hive_and_gloam':
+      return './art/bg_hive_gloam.webp';
+    case 'beyond_citadel':
+      return './art/bg_beyond_citadel.webp';
     case 'glory_abyssal_heart':
-      return './art/bg_bonfire.webp';
+      return './art/bg_glory_heart.webp';
     default:
       return './art/bg_outskirts.webp';
   }
@@ -20,9 +24,15 @@ export function getHeroArt(classId: string): string {
   switch (classId) {
     case 'hollow_thief':
     case 'silent':
-    case 'necrobinder':
-    case 'watcher':
       return './art/hero_hollow_thief.webp';
+    case 'defect':
+      return './art/hero_defect.webp';
+    case 'watcher':
+      return './art/hero_watcher.webp';
+    case 'necrobinder':
+      return './art/hero_necrobinder.webp';
+    case 'regent':
+      return './art/hero_regent.webp';
     default:
       return './art/hero_ashen_knight.webp';
   }

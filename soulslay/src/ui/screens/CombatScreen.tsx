@@ -574,12 +574,6 @@ export function CombatScreen({
 
       {/* Main Battle Stage */}
       <div className={`combat-arena biome-floor-${currentBiomeId ?? 'exordium_outskirts'}`}>
-        {/* Grounded Paper-Cardboard Stone Terrace Floor directly beneath Hero & Enemy feet */}
-        <div className="battle-ground-plane" aria-hidden="true">
-          <div className="battle-ground-stones" />
-          <div className="battle-ground-lip" />
-        </div>
-
         {/* HERO STAGE */}
         <div
           className={`hero-stage ${hitTargets.player ? 'hit-shake' : ''} ${

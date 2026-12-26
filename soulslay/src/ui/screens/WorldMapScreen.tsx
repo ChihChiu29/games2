@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { canTravelToNode } from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
-import { getHeroArt } from '../artMap';
+import { getBiomeBg, getHeroArt } from '../artMap';
 import {
   ChestIcon,
   CoinBagIcon,
@@ -21,12 +21,12 @@ interface WorldMapScreenProps {
 }
 
 const AREA_BOUNDS = [
-  { idx: 0, label: 'I. Exordium', x: 0, y: 0, w: 1560, h: 1140, tint: 'rgba(186, 118, 52, 0.14)' },
-  { idx: 1, label: 'II. Undercroft', x: 1560, y: 0, w: 1560, h: 1140, tint: 'rgba(64, 138, 86, 0.14)' },
-  { idx: 2, label: 'III. Sunken City', x: 3120, y: 0, w: 1560, h: 1140, tint: 'rgba(72, 114, 168, 0.15)' },
-  { idx: 3, label: 'IV. Hive & Gloam', x: 3120, y: 1140, w: 1560, h: 1140, tint: 'rgba(128, 76, 166, 0.15)' },
-  { idx: 4, label: 'V. Beyond', x: 1560, y: 1140, w: 1560, h: 1140, tint: 'rgba(166, 62, 62, 0.15)' },
-  { idx: 5, label: 'VI. Glory & Heart', x: 0, y: 1140, w: 1560, h: 1140, tint: 'rgba(204, 152, 46, 0.16)' },
+  { idx: 0, biomeId: 'exordium_outskirts', label: 'I. Exordium', short: 'I', x: 0, y: 0, w: 1560, h: 1140, tint: 'rgba(186, 118, 52, 0.12)' },
+  { idx: 1, biomeId: 'overgrown_undercroft', label: 'II. Undercroft', short: 'II', x: 1560, y: 0, w: 1560, h: 1140, tint: 'rgba(64, 138, 86, 0.12)' },
+  { idx: 2, biomeId: 'sunken_city', label: 'III. Sunken City', short: 'III', x: 3120, y: 0, w: 1560, h: 1140, tint: 'rgba(72, 114, 168, 0.12)' },
+  { idx: 3, biomeId: 'hive_and_gloam', label: 'IV. Hive & Gloam', short: 'IV', x: 3120, y: 1140, w: 1560, h: 1140, tint: 'rgba(128, 76, 166, 0.12)' },
+  { idx: 4, biomeId: 'beyond_citadel', label: 'V. Beyond', short: 'V', x: 1560, y: 1140, w: 1560, h: 1140, tint: 'rgba(166, 62, 62, 0.12)' },
+  { idx: 5, biomeId: 'glory_abyssal_heart', label: 'VI. Glory & Heart', short: 'VI', x: 0, y: 1140, w: 1560, h: 1140, tint: 'rgba(204, 152, 46, 0.13)' },
 ];
 
 function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: number; color: string }) {
@@ -263,7 +263,33 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
             <stop offset="0%" stopColor="rgba(232, 118, 28, 0.56)" />
             <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
           </radialGradient>
+          <filter id="parchmentEtch" x="0%" y="0%" width="100%" height="100%">
+            <feColorMatrix
+              type="matrix"
+              values="0.56 0.40 0.14 0 0.08
+                      0.45 0.35 0.12 0 0.04
+                      0.28 0.22 0.08 0 0.01
+                      0    0    0    1 0"
+            />
+          </filter>
         </defs>
+
+        {/* 6 Illustrated Sepia-Etched Biome Regions directly on the Antique Parchment */}
+        <g pointerEvents="none" style={{ mixBlendMode: 'multiply' }}>
+          {AREA_BOUNDS.map((area) => (
+            <image
+              key={`art_${area.idx}`}
+              href={getBiomeBg(area.biomeId)}
+              x={area.x + 12}
+              y={area.y + 12}
+              width={area.w - 24}
+              height={area.h - 24}
+              preserveAspectRatio="xMidYMid slice"
+              filter="url(#parchmentEtch)"
+              opacity="0.24"
+            />
+          ))}
+        </g>
 
         {/* 6 Antique Continental Area Cartography Regions (Soft Watercolor Washes — ZERO dashed HTML boxes!) */}
         {AREA_BOUNDS.map((area) => (
@@ -462,43 +488,47 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
         })}
       </svg>
 
-      {/* Engraved Atlas Area Chapter Ribbon + Zoom Controls */}
-      <div className="atlas-nav-bar" onClick={(e) => e.stopPropagation()}>
+      {/* Minimal Diegetic Parchment Cartographer Controls (NO heavy black bottom bar!) */}
+      <div className="atlas-whisper-nav" onClick={(e) => e.stopPropagation()}>
         <div className="atlas-area-links">
           {AREA_BOUNDS.map((a) => (
             <button
               key={a.idx}
               type="button"
-              className="atlas-chapter-btn"
+              className="atlas-ink-btn"
+              title={a.label}
               onClick={() => setCam({ cx: a.x + a.w / 2, cy: a.y + a.h / 2, zoom: 0.78 })}
             >
-              {a.label}
+              {a.short}
             </button>
           ))}
         </div>
         <div className="atlas-zoom-controls">
-          <span className="atlas-progress-whisper">
-            Bosses {bossesSlainCount}/{totalBossesCount}
+          <span className="atlas-ink-stat">
+            👑 {bossesSlainCount}/{totalBossesCount}
           </span>
           <button
             type="button"
-            className="atlas-chapter-btn"
+            className="atlas-ink-btn"
+            title="Center on Hero"
             onClick={() =>
               currentNode && setCam({ cx: currentNode.x, cy: currentNode.y, zoom: 1.0 })
             }
           >
-            Hero
+            ◎
           </button>
           <button
             type="button"
-            className="atlas-chapter-btn"
+            className="atlas-ink-btn"
+            title="Zoom In"
             onClick={() => setCam((p) => ({ ...p, zoom: Math.min(1.8, +(p.zoom + 0.2).toFixed(2)) }))}
           >
             +
           </button>
           <button
             type="button"
-            className="atlas-chapter-btn"
+            className="atlas-ink-btn"
+            title="Zoom Out"
             onClick={() => setCam((p) => ({ ...p, zoom: Math.max(0.32, +(p.zoom - 0.2).toFixed(2)) }))}
           >
             −

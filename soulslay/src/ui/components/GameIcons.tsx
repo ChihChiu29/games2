@@ -341,6 +341,173 @@ export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId:
           <circle cx="14" cy="14" r="2" fill="#184066" />
         </svg>
       );
+    case 'burning_blood':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 3C14 3 6.5 11.2 6.5 16.4A7.5 7.5 0 0 0 21.5 16.4C21.5 11.2 14 3 14 3Z" fill="#c92a2a" stroke="#220808" strokeWidth="1.6" />
+          <path d="M14 10C16 12.6 17.4 14.5 17.4 16.8A3.4 3.4 0 0 1 10.6 16.8C10.6 14.5 12 12.6 14 10Z" fill="#ffb84d" />
+        </svg>
+      );
+    case 'ring_of_the_snake':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="14" cy="15" r="7.5" stroke="#4eb857" strokeWidth="3.6" />
+          <circle cx="14" cy="15" r="7.5" stroke="#142616" strokeWidth="1.1" />
+          <path d="M10.5 7.2L14 4.5L17.5 7.2L14 10Z" fill="#7be882" stroke="#142616" strokeWidth="1.3" />
+          <circle cx="14" cy="7.2" r="1.2" fill="#ffe27a" />
+        </svg>
+      );
+    case 'cracked_core':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="14" cy="14" r="9.5" fill="#2f6ea8" stroke="#101c28" strokeWidth="1.8" />
+          <circle cx="14" cy="14" r="5.5" fill="#78d4ff" />
+          <path d="M11 6L14 13L11.5 16L16.5 22" stroke="#ffe77a" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'pure_water':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M11 4H17V7.5L21 15.5C21.8 18.8 19.2 23 14 23C8.8 23 6.2 18.8 7 15.5L11 7.5V4Z" fill="#a86bf5" stroke="#1e102e" strokeWidth="1.6" />
+          <path d="M9.5 16.5C11 15.5 13 17.5 15 16.5C16.5 15.8 18 16.2 19 17.2C18.5 19.8 16.5 21 14 21C11.5 21 9.8 19.5 9.5 16.5Z" fill="#7ce8ff" />
+        </svg>
+      );
+    case 'bound_phylactery':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 3.5L21 9.5V19L14 24.5L7 19V9.5L14 3.5Z" fill="#2b4242" stroke="#d4c4a1" strokeWidth="1.7" />
+          <circle cx="14" cy="14" r="4.2" fill="#4ecdc4" stroke="#0d2222" strokeWidth="1.3" />
+          <path d="M7 11.5L21 16.5M21 11.5L7 16.5" stroke="#b7a387" strokeWidth="1.2" opacity="0.7" />
+        </svg>
+      );
+    case 'divine_right':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M4 19L6.5 8L11 13L14 5L17 13L21.5 8L24 19H4Z" fill="#f2c14e" stroke="#261808" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M14 9.5L15.4 13L19 14.4L15.4 15.8L14 19.4L12.6 15.8L9 14.4L12.6 13L14 9.5Z" fill="#fff7cc" />
+        </svg>
+      );
+    case 'anchor':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="14" cy="6.5" r="2.6" stroke="#8eb4d4" strokeWidth="2" />
+          <path d="M14 9V22M9 12H19M7 17.5C7.5 21 10.5 23 14 23C17.5 23 20.5 21 21 17.5" stroke="#8eb4d4" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'vajra':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 3L17.5 8.5L14 14L10.5 8.5L14 3ZM14 25L17.5 19.5L14 14L10.5 19.5L14 25Z" fill="#f2c14e" stroke="#241508" strokeWidth="1.5" />
+          <circle cx="14" cy="14" r="2.8" fill="#e85838" stroke="#241508" strokeWidth="1.3" />
+        </svg>
+      );
+    case 'oddly_smooth_stone':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <ellipse cx="14" cy="15" rx="9.5" ry="7" fill="#7c9eb2" stroke="#182228" strokeWidth="1.7" />
+          <ellipse cx="11.5" cy="12.5" rx="3.2" ry="1.8" fill="#d4ecfa" opacity="0.6" />
+        </svg>
+      );
+    case 'bag_of_preparation':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M10 6L12 9H16L18 6H10Z" fill="#c9933a" stroke="#24160a" strokeWidth="1.4" />
+          <path d="M11 9.5C7 11.5 6 15.5 6 18.5C6 21.8 9 23.5 14 23.5C19 23.5 22 21.8 22 18.5C22 15.5 21 11.5 17 9.5H11Z" fill="#8f5c32" stroke="#24160a" strokeWidth="1.6" />
+          <path d="M10.5 15.5H17.5" stroke="#f2c14e" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'bag_of_marbles':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="10.5" cy="17.5" r="5" fill="#e85a5a" stroke="#200d0d" strokeWidth="1.5" />
+          <circle cx="18" cy="17.5" r="5" fill="#5aa8e8" stroke="#0d1b26" strokeWidth="1.5" />
+          <circle cx="14" cy="10.5" r="5" fill="#63c76b" stroke="#0f2412" strokeWidth="1.5" />
+        </svg>
+      );
+    case 'red_mask':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M6 7C6 5.5 9.5 4.5 14 4.5C18.5 4.5 22 5.5 22 7V15.5C22 20 18.5 23.5 14 24.5C9.5 23.5 6 20 6 15.5V7Z" fill="#b82c2c" stroke="#220909" strokeWidth="1.6" />
+          <path d="M9.5 12.5L12.5 13.5M18.5 12.5L15.5 13.5" stroke="#ffe4b8" strokeWidth="2" strokeLinecap="round" />
+          <path d="M10.5 18.5Q14 21 17.5 18.5" stroke="#220909" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'clockwork_souvenir':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="14" cy="14" r="7.5" fill="#c9933a" stroke="#221608" strokeWidth="1.8" />
+          <circle cx="14" cy="14" r="3.2" fill="#261b10" stroke="#ffe49e" strokeWidth="1.2" />
+          <path d="M14 3.5V6.5M14 21.5V24.5M3.5 14H6.5M21.5 14H24.5" stroke="#e5b152" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'shuriken':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 2.5L17 11L25.5 14L17 17L14 25.5L11 17L2.5 14L11 11L14 2.5Z" fill="#b8c4cf" stroke="#182026" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="14" cy="14" r="2.2" fill="#242c33" />
+        </svg>
+      );
+    case 'kunai':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M22 6L12 11L10 16L12 18L17 16L22 6Z" fill="#aebbc7" stroke="#161c22" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M10.5 17.5L7.5 20.5" stroke="#c9933a" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="5.8" cy="22.2" r="2" stroke="#c9933a" strokeWidth="1.6" />
+        </svg>
+      );
+    case 'ornamental_fan':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 22L4.5 11.5C7 7.5 10.5 6 14 6C17.5 6 21 7.5 23.5 11.5L14 22Z" fill="#d45c5c" stroke="#241010" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M14 22V6.5M14 22L9 8.2M14 22L19 8.2" stroke="#f2c14e" strokeWidth="1.3" />
+        </svg>
+      );
+    case 'bronze_scales':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M8 8L14 5L20 8L17 15H11L8 8Z" fill="#c78338" stroke="#241408" strokeWidth="1.5" />
+          <path d="M5 15L11 12L17 15L14 22H8L5 15Z" fill="#a86826" stroke="#241408" strokeWidth="1.5" />
+          <path d="M11 15L17 12L23 15L20 22H14L11 15Z" fill="#e09a48" stroke="#241408" strokeWidth="1.5" />
+        </svg>
+      );
+    case 'lantern':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M10 5H18V8H10V5ZM9 8H19L20.5 20H7.5L9 8Z" fill="#2e241d" stroke="#d4a145" strokeWidth="1.5" />
+          <ellipse cx="14" cy="14.5" rx="3.4" ry="4.5" fill="#ffcf5c" />
+          <path d="M8 21.5H20" stroke="#d4a145" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'philosophers_stone':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <polygon points="14,3 23,10 19.5,23 8.5,23 5,10" fill="#e84855" stroke="#240a0e" strokeWidth="1.7" />
+          <polygon points="14,6.5 19,11 17,19.5 11,19.5 9,11" fill="#ff9ea8" opacity="0.55" />
+        </svg>
+      );
+    case 'cursed_key':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <circle cx="9.5" cy="14" r="5" fill="#7c4eb8" stroke="#1a0e29" strokeWidth="1.7" />
+          <circle cx="9.5" cy="14" r="1.8" fill="#1a0e29" />
+          <path d="M14.5 14H24M20 14V18M23 14V17.5" stroke="#c89eff" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'slavers_collar':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <ellipse cx="14" cy="15" rx="9" ry="6.5" stroke="#7d8a96" strokeWidth="3.6" />
+          <ellipse cx="14" cy="15" rx="9" ry="6.5" stroke="#181c20" strokeWidth="1.1" />
+          <path d="M14 21.5V25M11 8.5L14 5.5L17 8.5" stroke="#c9933a" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'black_blood':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 3C14 3 6.5 11.2 6.5 16.4A7.5 7.5 0 0 0 21.5 16.4C21.5 11.2 14 3 14 3Z" fill="#2e1118" stroke="#d94646" strokeWidth="1.7" />
+          <path d="M14 10.5C15.8 13 17 14.8 17 16.8A3 3 0 0 1 11 16.8C11 14.8 12.2 13 14 10.5Z" fill="#ff5252" />
+        </svg>
+      );
     default:
       return <RingIcon size={size} style={{ color: '#f2c14e' }} {...rest} />;
   }

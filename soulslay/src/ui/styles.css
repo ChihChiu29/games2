@@ -3076,7 +3076,7 @@ body,
   top: 0;
   left: 0;
   right: 0;
-  bottom: 184px;
+  bottom: 136px;
   z-index: 0;
   background-size: cover;
   background-position: center bottom;
@@ -3089,114 +3089,55 @@ body,
   left: 0;
   right: 0;
   bottom: 0;
-  height: 190px;
+  height: 140px;
   z-index: 0;
-  background: linear-gradient(180deg, #1b1512 0%, #100c0b 35%, #090708 100%);
-  border-top: 2px solid rgba(183, 152, 108, 0.28);
-  box-shadow: inset 0 12px 26px rgba(0, 0, 0, 0.82);
+  background: linear-gradient(180deg, rgba(16, 12, 10, 0.72) 0%, #0e0b0a 38%, #080607 100%);
+  border-top: 2px solid rgba(196, 162, 112, 0.32);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.65), inset 0 12px 24px rgba(0, 0, 0, 0.85);
   pointer-events: none;
 }
 
-.battle-ground-plane {
-  position: absolute;
-  left: -24px;
-  right: -24px;
-  bottom: -4px;
-  height: 92px;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.battle-ground-stones {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(16, 12, 10, 0) 0%, rgba(44, 35, 29, 0.78) 28%, rgba(56, 45, 37, 0.94) 68%, rgba(28, 22, 18, 0.98) 100%),
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 236, 204, 0.05) 0px,
-      rgba(255, 236, 204, 0.05) 2px,
-      transparent 2px,
-      transparent 78px
-    );
-  border-top: 1.5px solid rgba(214, 186, 142, 0.24);
-  box-shadow: inset 0 10px 22px rgba(0, 0, 0, 0.55);
-}
-
-.biome-floor-overgrown_undercroft .battle-ground-stones {
-  background:
-    linear-gradient(180deg, rgba(12, 16, 12, 0) 0%, rgba(28, 42, 30, 0.8) 28%, rgba(36, 52, 38, 0.94) 68%, rgba(16, 24, 18, 0.98) 100%),
-    repeating-linear-gradient(90deg, rgba(180, 230, 185, 0.05) 0px, rgba(180, 230, 185, 0.05) 2px, transparent 2px, transparent 78px);
-}
-
-.biome-floor-sunken_city .battle-ground-stones {
-  background:
-    linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(30, 38, 52, 0.82) 28%, rgba(38, 48, 64, 0.95) 68%, rgba(16, 20, 28, 0.98) 100%),
-    repeating-linear-gradient(90deg, rgba(180, 212, 245, 0.05) 0px, rgba(180, 212, 245, 0.05) 2px, transparent 2px, transparent 78px);
-}
-
-.biome-floor-hive_and_gloam .battle-ground-stones {
-  background:
-    linear-gradient(180deg, rgba(14, 10, 18, 0) 0%, rgba(42, 28, 50, 0.82) 28%, rgba(52, 34, 62, 0.95) 68%, rgba(22, 14, 28, 0.98) 100%),
-    repeating-linear-gradient(90deg, rgba(218, 180, 245, 0.05) 0px, rgba(218, 180, 245, 0.05) 2px, transparent 2px, transparent 78px);
-}
-
-.biome-floor-beyond_citadel .battle-ground-stones {
-  background:
-    linear-gradient(180deg, rgba(18, 10, 12, 0) 0%, rgba(50, 26, 28, 0.82) 28%, rgba(62, 32, 34, 0.95) 68%, rgba(26, 14, 16, 0.98) 100%),
-    repeating-linear-gradient(90deg, rgba(245, 190, 180, 0.05) 0px, rgba(245, 190, 180, 0.05) 2px, transparent 2px, transparent 78px);
-}
-
-.biome-floor-glory_abyssal_heart .battle-ground-stones {
-  background:
-    linear-gradient(180deg, rgba(18, 14, 8, 0) 0%, rgba(56, 42, 24, 0.82) 28%, rgba(68, 52, 28, 0.95) 68%, rgba(28, 20, 12, 0.98) 100%),
-    repeating-linear-gradient(90deg, rgba(255, 224, 152, 0.06) 0px, rgba(255, 224, 152, 0.06) 2px, transparent 2px, transparent 78px);
-}
-
-/* Corrugated cardboard diorama stage front lip */
-.battle-ground-lip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 7px;
-  background: repeating-linear-gradient(
-    90deg,
-    #4c3b2c 0px,
-    #4c3b2c 5px,
-    #241a13 5px,
-    #241a13 9px
-  );
-  border-top: 1px solid rgba(232, 204, 160, 0.35);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+/* Plant Hero & Enemy feet directly onto the painted stone ground of the diorama! */
+.combat-arena {
+  padding-bottom: 0;
+  margin-bottom: -14px;
 }
 
 .hero-stage,
 .enemy-stage {
   z-index: 2;
+  gap: 0;
+}
+
+.sprite-stage-wrap {
+  margin-bottom: -4px;
 }
 
 .ground-shadow {
-  bottom: -4px;
-  width: 118px;
-  height: 20px;
-  background: radial-gradient(ellipse at center, rgba(6, 4, 4, 0.88) 0%, rgba(6, 4, 4, 0.45) 48%, rgba(6, 4, 4, 0) 78%);
+  bottom: 0px;
+  width: 124px;
+  height: 22px;
+  background: radial-gradient(ellipse at center, rgba(4, 3, 3, 0.92) 0%, rgba(4, 3, 3, 0.52) 48%, rgba(4, 3, 3, 0) 78%);
+}
+
+.unit-plate {
+  position: relative;
+  z-index: 3;
+  margin-top: 2px;
 }
 
 .hp-bone-stamp {
-  margin-left: -2px;
+  left: auto;
+  right: -11px;
+  margin-left: 0;
 }
 
 @media (max-height: 500px) {
   .combat-stage-backdrop {
-    bottom: 158px;
+    bottom: 118px;
   }
   .combat-tray-backdrop {
-    height: 164px;
-  }
-  .battle-ground-plane {
-    height: 76px;
+    height: 122px;
   }
 }
 
@@ -3228,4 +3169,53 @@ body,
 .game-card.selected,
 .game-card.dragging {
   border-color: #f2c14e;
+}
+
+/* Minimal Diegetic Ink Cartographer Controls on Parchment Atlas (zero heavy bar!) */
+.atlas-whisper-nav {
+  position: fixed;
+  bottom: 8px;
+  left: 16px;
+  right: 16px;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.atlas-whisper-nav .atlas-area-links,
+.atlas-whisper-nav .atlas-zoom-controls {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  background: rgba(235, 220, 192, 0.72);
+  border-bottom: 1.5px solid rgba(58, 38, 22, 0.45);
+}
+
+.atlas-ink-btn {
+  background: transparent;
+  border: none;
+  color: #362213;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  cursor: pointer;
+  transition: color 0.12s, transform 0.12s;
+}
+
+.atlas-ink-btn:hover {
+  color: #9c350d;
+  transform: scale(1.14);
+}
+
+.atlas-ink-stat {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5c1f16;
+  margin-right: 4px;
 }

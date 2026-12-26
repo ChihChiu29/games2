@@ -358,10 +358,13 @@ export function claimRelicReward(prevState: GameState): GameState {
 
 export function finishReward(prevState: GameState): GameState {
   const state = cloneState(prevState);
-  const wasBoss = state.reward?.isBoss ?? false;
+  const srcId = state.reward?.sourceNodeId;
+  const wasFinalBoss = state.map.finalBossNodeId
+    ? srcId === state.map.finalBossNodeId
+    : Boolean(state.reward?.isBoss);
   state.reward = null;
   state.combat = null;
-  if (wasBoss) {
+  if (wasFinalBoss) {
     state.screen = 'victory';
   } else {
     state.screen = 'map';

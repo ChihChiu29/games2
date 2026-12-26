@@ -3,13 +3,29 @@ import type { Archetype, CardType } from '../engine/types';
 export const BONFIRE_BG = './art/bg_bonfire.webp';
 
 export function getBiomeBg(biomeId: string | undefined): string {
-  if (biomeId === 'sunken_crypt') return './art/bg_crypt.webp';
-  return './art/bg_outskirts.webp';
+  switch (biomeId) {
+    case 'sunken_crypt':
+    case 'sunken_city':
+    case 'hive_and_gloam':
+    case 'beyond_citadel':
+      return './art/bg_crypt.webp';
+    case 'glory_abyssal_heart':
+      return './art/bg_bonfire.webp';
+    default:
+      return './art/bg_outskirts.webp';
+  }
 }
 
 export function getHeroArt(classId: string): string {
-  if (classId === 'hollow_thief') return './art/hero_hollow_thief.webp';
-  return './art/hero_ashen_knight.webp';
+  switch (classId) {
+    case 'hollow_thief':
+    case 'silent':
+    case 'necrobinder':
+    case 'watcher':
+      return './art/hero_hollow_thief.webp';
+    default:
+      return './art/hero_ashen_knight.webp';
+  }
 }
 
 export function getEnemyArt(enemyDefId: string): string {
@@ -23,10 +39,45 @@ export function getEnemyArt(enemyDefId: string): string {
     bone_warden: './art/enemy_bone_warden.webp',
     ashen_warden_boss: './art/enemy_ashen_warden_boss.webp',
   };
-  return known[enemyDefId] ?? './art/enemy_hollow_soldier.webp';
+  if (known[enemyDefId]) return known[enemyDefId];
+  if (enemyDefId.startsWith('boss_')) return './art/enemy_ashen_warden_boss.webp';
+  if (
+    enemyDefId.includes('nob') ||
+    enemyDefId.includes('lagavulin') ||
+    enemyDefId.includes('head') ||
+    enemyDefId.includes('shield') ||
+    enemyDefId.includes('taskmaster') ||
+    enemyDefId.includes('book')
+  ) {
+    return './art/enemy_black_iron_sentinel.webp';
+  }
+  if (
+    enemyDefId.includes('slime') ||
+    enemyDefId.includes('fog') ||
+    enemyDefId.includes('toad') ||
+    enemyDefId.includes('snecko') ||
+    enemyDefId.includes('gardener')
+  ) {
+    return './art/enemy_plague_acolyte.webp';
+  }
+  if (
+    enemyDefId.includes('nemesis') ||
+    enemyDefId.includes('nexus') ||
+    enemyDefId.includes('cultist') ||
+    enemyDefId.includes('sculptor')
+  ) {
+    return './art/enemy_bone_warden.webp';
+  }
+  if (enemyDefId.includes('worm') || enemyDefId.includes('louse') || enemyDefId.includes('beetle') || enemyDefId.includes('eel') || enemyDefId.includes('byrd')) {
+    return './art/enemy_ashen_hound.webp';
+  }
+  if (enemyDefId.includes('sentry') || enemyDefId.includes('orb') || enemyDefId.includes('axebot')) {
+    return './art/enemy_hollow_archer.webp';
+  }
+  return './art/enemy_hollow_soldier.webp';
 }
 
-/** Every card in the registry maps to its own unique Dark Paper Cardboard WebP artwork. */
+/** Deterministic curated art pool for all prototype + StS 1 & 2 cards. */
 export const CARD_ART_MAP: Record<string, string> = {
   ashen_strike: './art/card_strike.webp',
   iron_guard: './art/card_guard.webp',
@@ -60,12 +111,77 @@ export const CARD_ART_MAP: Record<string, string> = {
   hollowing_curse: './art/card_curse.webp',
 };
 
+const ARCHETYPE_ART_POOLS: Record<Archetype, string[]> = {
+  vanguard: [
+    './art/card_strike.webp',
+    './art/card_heavy_cleave.webp',
+    './art/card_crimson_whirlwind.webp',
+    './art/card_iron_fortress.webp',
+    './art/card_blood_oath.webp',
+    './art/card_reaper_slam.webp',
+    './art/card_pyre.webp',
+    './art/card_guard.webp',
+  ],
+  shadow: [
+    './art/card_venom_shiv.webp',
+    './art/card_venom.webp',
+    './art/card_dagger_flurry.webp',
+    './art/card_serpent_fangs.webp',
+    './art/card_plague_burst.webp',
+    './art/card_toxic_harvest.webp',
+    './art/card_night_veil.webp',
+    './art/card_shadow_step.webp',
+  ],
+  arcane: [
+    './art/card_kindled_spark.webp',
+    './art/card_soul.webp',
+    './art/card_soul_rend.webp',
+    './art/card_oath.webp',
+    './art/card_tranquil_prayer.webp',
+    './art/card_iron_fortress.webp',
+  ],
+  oath: [
+    './art/card_oath.webp',
+    './art/card_tranquil_prayer.webp',
+    './art/card_penance_rite.webp',
+    './art/card_undying_vigor.webp',
+    './art/card_kindled_spark.webp',
+  ],
+  blight: [
+    './art/card_doom.webp',
+    './art/card_soul_rend.webp',
+    './art/card_ash_pyre.webp',
+    './art/card_grave_echo.webp',
+    './art/card_wither_hex.webp',
+  ],
+  sovereign: [
+    './art/card_oath.webp',
+    './art/card_pyre.webp',
+    './art/card_kindled_spark.webp',
+    './art/card_soul.webp',
+    './art/card_penance_rite.webp',
+  ],
+  colorless: [
+    './art/card_soul.webp',
+    './art/card_estus_sip.webp',
+    './art/card_thrown_dagger.webp',
+    './art/card_kindled_spark.webp',
+  ],
+  curse: ['./art/card_curse.webp'],
+};
+
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
 export function getCardArt(defId: string, archetype: Archetype, type: CardType): string {
   if (CARD_ART_MAP[defId]) return CARD_ART_MAP[defId];
   if (type === 'curse' || type === 'status') return './art/card_curse.webp';
-  if (archetype === 'shadow') return './art/card_venom.webp';
-  if (archetype === 'blight') return './art/card_doom.webp';
-  if (archetype === 'oath') return './art/card_oath.webp';
-  if (archetype === 'colorless') return './art/card_soul.webp';
-  return type === 'skill' ? './art/card_guard.webp' : './art/card_strike.webp';
+  const pool = ARCHETYPE_ART_POOLS[archetype] ?? ARCHETYPE_ART_POOLS.vanguard;
+  return pool[hashString(defId) % pool.length];
 }

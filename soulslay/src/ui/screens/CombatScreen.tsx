@@ -581,6 +581,35 @@ export function CombatScreen({
               ))}
           </div>
 
+          {/* Defect Channeled Orbs floating above Hero Standee */}
+          {combat.orbSlots > 0 && (
+            <div className="hero-orbs-row" data-testid="hero-orbs">
+              {Array.from({ length: combat.orbSlots }, (_, idx) => {
+                const orb = combat.orbs[idx];
+                if (!orb) {
+                  return <span key={idx} className="orb-slot-empty" title="Empty Orb Slot" />;
+                }
+                const label =
+                  orb.type === 'lightning'
+                    ? `${Math.max(0, 3 + (combat.playerStatuses.focus_orb ?? 0))}`
+                    : orb.type === 'frost'
+                      ? `${Math.max(0, 2 + (combat.playerStatuses.focus_orb ?? 0))}`
+                      : orb.type === 'dark'
+                        ? `${orb.value}`
+                        : '+1';
+                return (
+                  <span
+                    key={idx}
+                    className={`orb-medallion orb-${orb.type}`}
+                    title={`${orb.type.toUpperCase()} Orb (${label})`}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
           <div className="sprite-stage-wrap">
             {shieldTargets.player && (
               <ShieldEmblemSvg key={shieldTargets.player.key} mode={shieldTargets.player.mode} />
@@ -876,6 +905,11 @@ export function CombatScreen({
             maxEnergy={combat.maxEnergy}
             shake={energyShake}
           />
+          {(combat.stars > 0 || state.classId === 'regent') && (
+            <div className="stars-crest" title="Regent Cosmic Stars (persists across turns)" data-testid="combat-stars">
+              ★ {combat.stars}
+            </div>
+          )}
           <button
             type="button"
             className="pile-deck-btn"

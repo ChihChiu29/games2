@@ -80,6 +80,102 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'Heals X HP at the start of turn, then decrements by 1.',
     accent: '#7ef0b8',
   },
+  focus_orb: {
+    icon: '⚡',
+    title: 'Focus',
+    body: 'Increases the passive and Evoke potency of Lightning, Frost, and Dark Orbs by +X.',
+    accent: '#4fa8e8',
+  },
+  mantra: {
+    icon: '✦',
+    title: 'Mantra',
+    body: 'At 10 Mantra, immediately enter Divinity (+3 Energy, 3× Attack damage for this turn).',
+    accent: '#d89bff',
+  },
+  mark: {
+    icon: '◎',
+    title: 'Mark',
+    body: 'Triggered by Pressure Points to deal unblockable HP loss equal to Mark.',
+    accent: '#d89bff',
+  },
+  intangible: {
+    icon: '🌫',
+    title: 'Intangible',
+    body: 'Reduces ALL incoming attack damage to 1. Decrements by 1 at turn start.',
+    accent: '#b0d8ff',
+  },
+  barricade: {
+    icon: '🏰',
+    title: 'Barricade',
+    body: 'Block is not removed at the start of your turn.',
+    accent: '#e6b85c',
+  },
+  noxious: {
+    icon: '☣',
+    title: 'Noxious Fumes',
+    body: 'At the start of your turn, apply X Poison to ALL enemies.',
+    accent: '#5eb857',
+  },
+  plated_armor: {
+    icon: '🛡',
+    title: 'Plated Armor',
+    body: 'At the end of your turn, gain X Block.',
+    accent: '#8cb8d8',
+  },
+  artifact: {
+    icon: '◈',
+    title: 'Artifact',
+    body: 'Negates the next X debuffs applied to you.',
+    accent: '#f2c14e',
+  },
+  bone_armor: {
+    icon: '🦴',
+    title: 'Osty Bone Armor',
+    body: 'Necrobinder minion shield: absorbs remaining HP damage before you take HP loss.',
+    accent: '#4ecdc4',
+  },
+  forge: {
+    icon: '⚒',
+    title: 'Sovereign Forge',
+    body: 'Adds +X bonus damage to Sovereign Blade for the rest of combat.',
+    accent: '#f2c14e',
+  },
+  after_image: {
+    icon: '✨',
+    title: 'After Image',
+    body: 'Whenever you play a card, gain X Block.',
+    accent: '#7ef0b8',
+  },
+  juggernaut: {
+    icon: '💥',
+    title: 'Juggernaut',
+    body: 'Whenever you gain Block, deal X damage to a random enemy.',
+    accent: '#e87838',
+  },
+  feel_no_pain: {
+    icon: '🛡',
+    title: 'Feel No Pain',
+    body: 'Whenever a card is Exhausted, gain X Block.',
+    accent: '#b7a387',
+  },
+  dark_embrace: {
+    icon: '🃏',
+    title: 'Dark Embrace',
+    body: 'Whenever a card is Exhausted, draw X card(s).',
+    accent: '#a86bf5',
+  },
+  accuracy: {
+    icon: '🗡',
+    title: 'Accuracy',
+    body: 'Shivs deal +X additional damage.',
+    accent: '#5eb857',
+  },
+  blur: {
+    icon: '🌀',
+    title: 'Blur',
+    body: 'Block is not removed at the start of your next turn.',
+    accent: '#7cd4ff',
+  },
 };
 
 export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> = {
@@ -100,6 +196,12 @@ export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> =
     title: 'Penance Stance',
     body: 'Gain +2 Block every time you play a card.',
     accent: '#f2c14e',
+  },
+  divinity: {
+    icon: '☀',
+    title: 'Divinity Stance',
+    body: 'Deal 3× attack damage and gained +3 Energy! Exits at end of turn.',
+    accent: '#ffe27a',
   },
 };
 

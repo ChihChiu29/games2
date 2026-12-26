@@ -1,7 +1,27 @@
 import type { CardDef } from '../engine/types';
+import { COLORLESS_AND_SPECIAL_CARDS } from './cards/colorless';
+import { DEFECT_CARDS } from './cards/defect';
+import { IRONCLAD_CARDS } from './cards/ironclad';
+import { NECROBINDER_CARDS } from './cards/necrobinder';
+import { REGENT_CARDS } from './cards/regent';
+import { SILENT_CARDS } from './cards/silent';
+import { WATCHER_CARDS } from './cards/watcher';
+
+const EXPANSION_CARDS: Record<string, CardDef> = Object.fromEntries(
+  [
+    ...IRONCLAD_CARDS,
+    ...SILENT_CARDS,
+    ...DEFECT_CARDS,
+    ...WATCHER_CARDS,
+    ...NECROBINDER_CARDS,
+    ...REGENT_CARDS,
+    ...COLORLESS_AND_SPECIAL_CARDS,
+  ].map((c) => [c.id, c]),
+);
 
 export const CARDS: Record<string, CardDef> = {
-  // === STARTERS ===
+  ...EXPANSION_CARDS,
+  // === ORIGINAL PROTOTYPE CARDS (preserved for full save & drop compatibility) ===
   ashen_strike: {
     id: 'ashen_strike',
     name: 'Ashen Strike',

@@ -35,6 +35,15 @@ cd soulslay
 
 ## Changelog
 
+### Content v1.0.1 (Map Softlock Fix, Defect Orb Cleanup, Shiv Accuracy Preview & 6-Class Compact Layout — OTA Only)
+- **Zero-Softlock Giant Map Guarantee (`mapGen.ts`):** Excluded `boss_corrupt_heart` and secret illusory alcoves from Prim's spanning tree so every Area Gate Boss and the Corrupt Heart are 100% reachable across all seeds without ever routing through a locked gate, and moved the Undercroft ↔ Beyond Citadel elevator to an unlockable Area V Boss shortcut.
+- **Combat & UI Fixes:** Removed duplicate Defect Orb row accidentally rendered over enemies in `CombatScreen.tsx`, wired `Accuracy` (`step.isShiv`) into live Shiv card damage previews, tightened the 6-class switcher for `854×480`, and aligned `Demesne` & `Catalyst+` card descriptions with their exact effects.
+
+### Content v1.0.0 (The Full Game: All 6 StS 1+2 Classes, 200+ Cards, All 19 Bosses & Giant ~300-Node Procedural World Atlas — OTA Only)
+- **Full Slay the Spire 1 + 2 Playable Roster (6 Classes):** *The Ironclad*, *The Silent*, *The Defect* (full Lightning/Frost/Dark/Plasma Orb slots + Focus), *The Watcher* (Calm/Wrath/Divinity + Mantra + Mark), *The Necrobinder* (StS 2: Osty Bone Armor + Doom + Souls), and *The Regent* (StS 2: persistent Cosmic Stars + Sovereign Blade Forge).
+- **200+ Playable StS 1+2 Cards & 32 Lv.1→Lv.5 Relics:** Full modular card sets under `src/data/cards/` (`ironclad.ts`, `silent.ts`, `defect.ts`, `watcher.ts`, `necrobinder.ts`, `regent.ts`, `colorless.ts`) backed by pure engine primitives, plus all 6 class starter relics and 26 classic StS 1+2 / Dark Souls relics.
+- **Giant Procedural 6-Area Continental World Atlas (~300 Nodes, ~26×–30× Prototype):** Seeded sparse Dark Souls graph generator across *I. Exordium Outskirts*, *II. Overgrown Undercroft*, *III. The Sunken City*, *IV. The Hive & Gloam*, *V. The Beyond Citadel*, and *VI. Glory & Abyssal Heart*, featuring 18 Bonfires, hidden Secret Illusory Vaults, unlockable one-way shortcuts, interactive pan/zoom parchment atlas + chapter ribbon, and **all 19 StS 1+2 Bosses** culminating in the **Corrupt Heart**.
+
 ### Content v0.9.3 (Energy Medallion Shake Cascade Fix — OTA Only)
 - Fixed CSS cascade/specificity so `.energy-medallion.energy-shake` and `.energy-medallion.depleted.energy-shake` win over `.energy-medallion` / `.depleted` and display the crimson drop-shadow flash reliably.
 

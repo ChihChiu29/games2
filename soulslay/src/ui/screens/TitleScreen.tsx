@@ -29,21 +29,21 @@ export function TitleScreen({
     >
       {/* Living Dark Paper Cardboard Theater Standees flanking the Title Stage */}
       <img
-        src={getHeroArt('hollow_thief')}
+        src={getHeroArt('silent')}
         alt=""
         aria-hidden="true"
         className="title-standee title-standee-left-back"
         draggable={false}
       />
       <img
-        src={getHeroArt('ashen_vanguard')}
+        src={getHeroArt('ironclad')}
         alt=""
         aria-hidden="true"
         className="title-standee title-standee-left"
         draggable={false}
       />
       <img
-        src={getEnemyArt('ashen_warden_boss')}
+        src={getEnemyArt('boss_corrupt_heart')}
         alt=""
         aria-hidden="true"
         className="title-standee title-standee-right"

@@ -24,11 +24,34 @@ export type StatusId =
   | 'thorns'
   | 'ritual'
   | 'metallicize'
-  | 'regen';
+  | 'regen'
+  | 'focus_orb'
+  | 'mantra'
+  | 'mark'
+  | 'intangible'
+  | 'barricade'
+  | 'noxious'
+  | 'plated_armor'
+  | 'artifact'
+  | 'bone_armor'
+  | 'forge'
+  | 'after_image'
+  | 'juggernaut'
+  | 'feel_no_pain'
+  | 'dark_embrace'
+  | 'accuracy'
+  | 'blur';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
-export type StanceId = 'none' | 'wrath' | 'calm' | 'penance';
+export type StanceId = 'none' | 'wrath' | 'calm' | 'penance' | 'divinity';
+
+export type OrbType = 'lightning' | 'frost' | 'dark' | 'plasma';
+
+export interface OrbInstance {
+  type: OrbType;
+  value: number;
+}
 
 export type CardType = 'attack' | 'skill' | 'power' | 'curse' | 'status';
 
@@ -42,6 +65,7 @@ export type Archetype =
   | 'arcane'
   | 'oath'
   | 'blight'
+  | 'sovereign'
   | 'colorless'
   | 'curse';
 
@@ -53,6 +77,7 @@ export type EffectStep =
       scaleArcana?: boolean;
       ignoreBlock?: boolean;
       lifesteal?: boolean;
+      isShiv?: boolean;
     }
   | { kind: 'block'; amount: number }
   | {
@@ -70,10 +95,28 @@ export type EffectStep =
   | { kind: 'set_stance'; stance: StanceId }
   | { kind: 'add_card_to_hand'; cardId: string; upgraded?: number; count?: number }
   | { kind: 'add_card_to_discard'; cardId: string; count?: number }
+  | { kind: 'add_card_to_draw'; cardId: string; count?: number }
   | { kind: 'exhaust_random'; count: number }
-  | { kind: 'double_status'; status: StatusId; target: 'target' | 'all_enemies' }
+  | { kind: 'double_status'; status: StatusId; target: 'self' | 'target' | 'all_enemies' }
   | { kind: 'damage_per_status'; status: StatusId; multiplier: number }
-  | { kind: 'damage_per_exhaust'; multiplier: number };
+  | { kind: 'damage_per_exhaust'; multiplier: number }
+  | { kind: 'channel_orb'; orb: OrbType; count?: number }
+  | { kind: 'evoke_orb'; count?: number; keep?: boolean }
+  | { kind: 'gain_orb_slot'; amount: number }
+  | { kind: 'gain_stars'; amount: number }
+  | { kind: 'spend_stars_damage'; minStars: number; damagePerStar: number; target?: 'target' | 'all_enemies' }
+  | { kind: 'forge_blade'; amount: number }
+  | { kind: 'damage_sovereign_blade'; base: number }
+  | { kind: 'damage_equal_block' }
+  | { kind: 'damage_per_attack_played'; amount: number }
+  | { kind: 'damage_per_orb'; amount: number }
+  | { kind: 'damage_claw'; base: number; scale: number }
+  | { kind: 'damage_per_mark' }
+  | { kind: 'gain_max_hp'; amount: number }
+  | { kind: 'double_block' }
+  | { kind: 'exhaust_hand_damage'; perCard: number }
+  | { kind: 'discard_hand_draw' }
+  | { kind: 'random_enemy_damage'; amount: number; times: number };
 
 export interface CardUpgradeDelta {
   cost?: number;
@@ -141,15 +184,27 @@ export interface RelicDef {
   /** Structured effect executed when hook fires. */
   effectKind:
     | 'start_energy'
+    | 'turn_start_energy'
     | 'start_block'
     | 'start_strength'
+    | 'start_dexterity'
+    | 'start_artifact'
     | 'battle_end_heal'
     | 'kill_souls_bonus'
     | 'turn1_draw'
     | 'every_3_attacks_damage_all'
+    | 'every_3_attacks_str'
+    | 'every_3_attacks_dex'
+    | 'every_3_attacks_block'
     | 'skill_gain_block'
     | 'take_damage_thorns'
-    | 'start_poison_all';
+    | 'start_poison_all'
+    | 'start_vulnerable_all'
+    | 'start_weak_all'
+    | 'channel_lightning_start'
+    | 'start_stars'
+    | 'start_bone_armor'
+    | 'add_miracle_start';
 }
 
 export interface RelicInstance {
@@ -247,6 +302,9 @@ export interface MapNode {
   active: boolean;
   visited: boolean;
   lit?: boolean;
+  /** Secret illusory node hidden until an adjacent node is visited. */
+  secret?: boolean;
+  areaIndex?: number;
   enemyIds?: string[];
   eventId?: string;
 }
@@ -263,6 +321,7 @@ export interface WorldMap {
   biomes: BiomeDef[];
   nodes: Record<string, MapNode>;
   startNodeId: string;
+  finalBossNodeId?: string;
 }
 
 export interface Bloodstain {
@@ -305,6 +364,13 @@ export interface CombatState {
   block: number;
   stance: StanceId;
   playerStatuses: StatusMap;
+  /** Defect Orb slots & active orbs. */
+  orbSlots: number;
+  orbs: OrbInstance[];
+  /** Regent persistent cosmic Star resource. */
+  stars: number;
+  /** Defect Claw combat scaling counter. */
+  clawBonus: number;
   drawPile: CardInstance[];
   hand: CardInstance[];
   discardPile: CardInstance[];

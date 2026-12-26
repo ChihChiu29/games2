@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.15 (Task #14 Fix: Unified Self-Contained `.toast-banner` & Remaining `.card-type-plaque` Removal — OTA Only)
+- **CSS Fix (`styles.css`):** Restored `position: fixed`, `left: 50%`, `transform: translateX(-50%)`, `z-index: 80`, `padding: 6px 16px`, and `font-size: 12px` directly into the single unified `.toast-banner` rule and removed the remaining dead `.card-type-plaque` rules.
+
+### Content v3.9.14 (Task #14: Dead CSS Pruning, Selector Deduplication & Live `ART_AUDIT.md` Sync — OTA Only)
+- **CSS Hygiene (`styles.css`):** Pruned unused legacy CSS rules (`.bonfire-drawer`, `.inspect-card`, `.tab-bar`, `.bonfire-stage-panel`, `.attr-row`, `.relic-grid`, dead pre-illustrated `.card-cost`/`.card-banner`/`.card-title`/`.card-art-frame`/`.card-art-img` blocks, and superseded duplicate `.toast-banner`).
+- **Art Audit Sync (`ART_AUDIT.md`):** Regenerated `ART_AUDIT.md` directly from live `CONTENT_REGISTRY` + `artMap.ts`, accurately reflecting 48/48 unique bespoke enemies (0 shared) and 360 cards across 44 art files.
+
 ### Content v3.9.13 (Task #13: Persisted Mute Setting & Enriched Web Audio SFX — OTA Only)
 - **Persisted Mute (`audio.ts`):** Persisted `muted` state in `localStorage` (`soulslay_muted_v1`) across reloads and stopped active ambience immediately upon muting.
 - **Distinct Web Audio SFX & Bonfire Ambience (`audio.ts`, `CombatScreen.tsx`, `App.tsx`):** Added distinct synthesized SFX for `orb_channel`, `orb_evoke`, `stance`, and `doom`, plus a gentle warm Bonfire hearth ambience loop (`startBonfireAmbience` / `stopBonfireAmbience`) automatically started/cleaned up on the Bonfire screen.

@@ -310,24 +310,6 @@ body,
   color: #ffd0cc;
 }
 
-/* === TOAST (Layer 9: z-index 80) === */
-.toast-banner {
-  position: fixed;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 80;
-  background: rgba(24, 18, 16, 0.94);
-  border: 1px solid var(--ember);
-  color: #ffe7cc;
-  padding: 5px 15px;
-  border-radius: 999px;
-  font-size: 12px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
 /* === TITLE & CLASS SELECT === */
 .center-stage {
   flex: 1;
@@ -1362,125 +1344,6 @@ body,
   cursor: not-allowed;
 }
 
-.card-cost {
-  position: absolute;
-  top: -7px;
-  left: -7px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffbe6b 0%, #c8641d 65%, #662409 100%);
-  border: 1.5px solid #ffd599;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 12px;
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
-  z-index: 2;
-}
-
-.card-banner {
-  padding-left: 14px;
-  padding-bottom: 2px;
-  border-bottom: 1px solid rgba(232, 220, 196, 0.16);
-}
-
-.card-title {
-  font-family: var(--font-display);
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.12;
-  color: var(--text-bone);
-  text-shadow: 0 1px 2px #000;
-}
-
-.card-title.upgraded {
-  color: var(--gold);
-}
-
-/* Distinct StS-Inspired Card Art Window Frames by Type */
-.card-art-frame {
-  position: relative;
-  width: 100%;
-  height: 60px;
-  overflow: hidden;
-  border: 1.5px solid rgba(232, 220, 196, 0.3);
-  background: #0d0a10;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.card-art-frame.frame-attack {
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
-  border-color: #d66052;
-}
-
-.card-art-frame.frame-skill {
-  border-radius: 12px 12px 5px 5px;
-  border-color: #6ab0e0;
-}
-
-.card-art-frame.frame-power {
-  width: 74px;
-  height: 60px;
-  margin: 2px auto 0;
-  border-radius: 50%;
-  border: 2px solid #f2c14e;
-  box-shadow: 0 0 10px rgba(242, 193, 78, 0.35);
-}
-
-.card-art-frame.frame-curse {
-  clip-path: polygon(0 6%, 16% 0, 84% 0, 100% 6%, 96% 94%, 80% 100%, 20% 100%, 4% 94%);
-  border-color: #9b59b6;
-}
-
-.card-art-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* StS Centered Metallic Type Plaque overlapping bottom of art frame */
-.card-type-plaque {
-  position: relative;
-  z-index: 2;
-  margin: -8px auto 1px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 8.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  background: #2f2722;
-  border: 1px solid var(--border-parchment);
-  color: #efe4cf;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
-}
-
-.card-type-plaque.plaque-attack {
-  background: #5c1f1c;
-  border-color: #d66052;
-}
-.card-type-plaque.plaque-skill {
-  background: #1b3d54;
-  border-color: #6ab0e0;
-}
-.card-type-plaque.plaque-power {
-  background: #594418;
-  border-color: #f2c14e;
-  color: #fff2c2;
-}
-.card-type-plaque.plaque-curse {
-  background: #3b1d45;
-  border-color: #a66bbe;
-}
-
 .num-boost {
   color: #7ef0b8;
   font-weight: 800;
@@ -1707,17 +1570,6 @@ body,
   letter-spacing: 0.06em;
 }
 
-.bonfire-drawer {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: rgba(20, 15, 13, 0.78);
-  border: 1px solid rgba(183, 163, 135, 0.32);
-  border-radius: 8px;
-  padding: 12px 14px;
-  backdrop-filter: blur(4px);
-}
-
 .panel-scroll {
   flex: 1;
   min-height: 0;
@@ -1726,26 +1578,6 @@ body,
   border: 1px solid rgba(183, 163, 135, 0.32);
   border-radius: 8px;
   padding: 12px 14px;
-}
-
-.inspect-card {
-  width: 100%;
-  max-width: 440px;
-  background: linear-gradient(180deg, #2d231c 0%, #1e1713 100%);
-  border: none;
-  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px);
-  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.7);
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.88));
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tab-bar {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .title-stage {
@@ -2089,22 +1921,6 @@ body,
   text-shadow: 0 1px 4px #000;
 }
 
-/* Naturally-Sized Floating Bonfire Sub-View (Notched Parchment/Cardstock Silhouette) */
-.bonfire-stage-panel {
-  align-self: center;
-  width: 100%;
-  max-width: 960px;
-  max-height: calc(100% - 46px);
-  overflow-y: auto;
-  background: linear-gradient(180deg, rgba(28, 21, 17, 0.88) 0%, rgba(18, 13, 11, 0.88) 100%);
-  border: none;
-  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0% calc(100% - 14px), 0% 14px);
-  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.48);
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.78));
-  padding: 16px 22px;
-  margin: auto 0;
-}
-
 /* Spoils / Reward Stage */
 .spoils-heading {
   margin: 0;
@@ -2396,23 +2212,6 @@ body,
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 6px 24px;
-}
-
-.attr-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 4px;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(183, 163, 135, 0.22);
-}
-
-.relic-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px 22px;
 }
 
 /* Unwrapped Relic Row (NO rectangular box around each relic!) */
@@ -3467,59 +3266,6 @@ body,
   height: 192px;
 }
 
-.card-cost {
-  top: -9px;
-  left: -9px;
-  width: 28px;
-  height: 28px;
-  font-family: var(--font-display);
-  font-size: 14px;
-  background: radial-gradient(circle at 34% 28%, #ffe19e 0%, #d46a1c 56%, #591d07 100%);
-  border: 2px solid #f7d999;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.5);
-}
-
-.card-banner {
-  margin: -1px -1px 1px;
-  padding: 2px 6px 3px 18px;
-  border-radius: 5px 5px 2px 2px;
-  background: linear-gradient(180deg, rgba(240, 224, 192, 0.16) 0%, rgba(20, 13, 8, 0.35) 100%);
-  border-bottom: 1.5px solid rgba(224, 186, 118, 0.42);
-}
-
-.card-title {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1.15;
-  color: #f8ecd4;
-  text-shadow: 0 1px 3px #000;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-art-frame {
-  height: 68px;
-  border-width: 2px;
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 2px 5px rgba(0, 0, 0, 0.55);
-}
-
-.card-art-frame.frame-power {
-  width: 78px;
-  height: 68px;
-}
-
-.card-type-plaque {
-  margin: -9px auto 2px;
-  padding: 1.5px 10px;
-  font-family: var(--font-display);
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 240, 200, 0.25);
-}
-
 /* Warm Aged-Parchment Recessed Text Scroll — crisp dark ink, ZERO text truncation! */
 .card-desc {
   flex: 1;
@@ -4524,8 +4270,14 @@ body,
 }
 
 .toast-banner {
+  position: fixed;
   top: 52px;
   bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  padding: 6px 16px;
+  font-size: 12px;
   max-width: min(560px, calc(100vw - 32px));
   white-space: normal;
   text-align: center;

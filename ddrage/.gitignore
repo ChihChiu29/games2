@@ -1,0 +1,6 @@
+release/
+build_tmp/
+*.exe
+*.EXE
+*.o
+*.zip

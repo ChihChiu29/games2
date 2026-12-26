@@ -21,12 +21,12 @@ interface WorldMapScreenProps {
 }
 
 const AREA_BOUNDS = [
-  { idx: 0, label: 'I. Exordium', x: 0, y: 0, w: 1560, h: 1140 },
-  { idx: 1, label: 'II. Undercroft', x: 1560, y: 0, w: 1560, h: 1140 },
-  { idx: 2, label: 'III. Sunken City', x: 3120, y: 0, w: 1560, h: 1140 },
-  { idx: 3, label: 'IV. Hive & Gloam', x: 3120, y: 1140, w: 1560, h: 1140 },
-  { idx: 4, label: 'V. Beyond', x: 1560, y: 1140, w: 1560, h: 1140 },
-  { idx: 5, label: 'VI. Glory & Heart', x: 0, y: 1140, w: 1560, h: 1140 },
+  { idx: 0, label: 'I. Exordium', x: 0, y: 0, w: 1560, h: 1140, tint: 'rgba(186, 118, 52, 0.14)' },
+  { idx: 1, label: 'II. Undercroft', x: 1560, y: 0, w: 1560, h: 1140, tint: 'rgba(64, 138, 86, 0.14)' },
+  { idx: 2, label: 'III. Sunken City', x: 3120, y: 0, w: 1560, h: 1140, tint: 'rgba(72, 114, 168, 0.15)' },
+  { idx: 3, label: 'IV. Hive & Gloam', x: 3120, y: 1140, w: 1560, h: 1140, tint: 'rgba(128, 76, 166, 0.15)' },
+  { idx: 4, label: 'V. Beyond', x: 1560, y: 1140, w: 1560, h: 1140, tint: 'rgba(166, 62, 62, 0.15)' },
+  { idx: 5, label: 'VI. Glory & Heart', x: 0, y: 1140, w: 1560, h: 1140, tint: 'rgba(204, 152, 46, 0.16)' },
 ];
 
 function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: number; color: string }) {
@@ -265,19 +265,15 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
           </radialGradient>
         </defs>
 
-        {/* 6 Antique Continental Area Cartography Regions */}
+        {/* 6 Antique Continental Area Cartography Regions (Soft Watercolor Washes — ZERO dashed HTML boxes!) */}
         {AREA_BOUNDS.map((area) => (
           <g key={area.idx} pointerEvents="none">
-            <rect
-              x={area.x + 14}
-              y={area.y + 14}
-              width={area.w - 28}
-              height={area.h - 28}
-              fill="rgba(74, 52, 32, 0.04)"
-              stroke="#4a3523"
-              strokeWidth="2.5"
-              strokeDasharray="14 8"
-              opacity="0.32"
+            <ellipse
+              cx={area.x + area.w / 2}
+              cy={area.y + area.h / 2}
+              rx={area.w * 0.48}
+              ry={area.h * 0.45}
+              fill={area.tint}
             />
             <text
               x={area.x + area.w / 2}
@@ -288,12 +284,26 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
               fontWeight="700"
               letterSpacing="4"
               fill="#3a2616"
-              opacity="0.72"
+              opacity="0.78"
             >
               {area.label.toUpperCase()}
             </text>
+            <path
+              d={`M ${area.x + area.w / 2 - 170} ${area.y + 68} Q ${area.x + area.w / 2} ${area.y + 74} ${area.x + area.w / 2 + 170} ${area.y + 68}`}
+              stroke="#4f3620"
+              strokeWidth="1.6"
+              fill="none"
+              opacity="0.42"
+            />
           </g>
         ))}
+
+        {/* Organic Hand-Inked Continental Chasm Dividers between the 6 Areas */}
+        <g pointerEvents="none" stroke="#47311e" strokeWidth="2.4" fill="none" opacity="0.28" strokeLinecap="round">
+          <path d="M 1560 40 Q 1532 580 1568 1140 Q 1592 1700 1554 2240" strokeDasharray="12 8" />
+          <path d="M 3120 40 Q 3148 580 3112 1140 Q 3088 1700 3126 2240" strokeDasharray="12 8" />
+          <path d="M 40 1140 Q 1180 1112 2340 1148 Q 3500 1172 4640 1136" strokeDasharray="12 8" />
+        </g>
 
         {/* Locked Shortcuts */}
         {lockedShortcuts.map(({ from, to, key }) => (

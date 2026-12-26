@@ -84,6 +84,7 @@ export function CardView({
   const cls = [
     'game-card',
     `type-${r.type}`,
+    `arch-${r.archetype}`,
     `rarity-${r.rarity}`,
     r.upgrades > 0 ? 'card-upgraded-sheen' : '',
     playable && !r.unplayable ? 'playable' : 'unplayable',

@@ -512,7 +512,8 @@ export function CombatScreen({
     const p = previewEnemyIntentDamage(combat, enemy);
     if (p) totalIncoming += p.effective * p.hits;
   }
-  const unblockedIncoming = Math.max(0, totalIncoming - combat.block);
+  const boneArmor = combat.playerStatuses.bone_armor ?? 0;
+  const unblockedIncoming = Math.max(0, totalIncoming - combat.block - boneArmor);
 
   // Smart End Turn highlight when 0 playable cards remain
   const hasPlayableCard = combat.hand.some((c) => {
@@ -550,11 +551,20 @@ export function CombatScreen({
 
   return (
     <div
-      className={`combat-layout art-backdrop ${isSelfDragReady ? 'arena-drop-ready' : ''}`}
-      style={{
-        backgroundImage: `linear-gradient(180deg, rgba(12,10,12,0.44) 0%, rgba(12,10,12,0.18) 45%, rgba(12,10,12,0.86) 100%), url(${arenaBg})`,
-      }}
+      className={`combat-layout ${isSelfDragReady ? 'arena-drop-ready' : ''}`}
+      data-testid="combat-screen"
     >
+      {/* Diorama Backdrop anchored directly to the Battle Ground horizon (stone floor aligned under standee feet!) */}
+      <div
+        className="combat-stage-backdrop"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.28) 0%, rgba(10,8,9,0.08) 62%, rgba(12,9,10,0.42) 100%), url(${arenaBg})`,
+        }}
+        aria-hidden="true"
+      />
+      {/* Dark Tabletop Hand Tray strictly below the stone arena floor lip */}
+      <div className="combat-tray-backdrop" aria-hidden="true" />
+
       {/* Turn Start Banner */}
       {turnBanner !== null && (
         <div className="turn-banner" aria-hidden="true">
@@ -563,7 +573,13 @@ export function CombatScreen({
       )}
 
       {/* Main Battle Stage */}
-      <div className="combat-arena">
+      <div className={`combat-arena biome-floor-${currentBiomeId ?? 'exordium_outskirts'}`}>
+        {/* Grounded Paper-Cardboard Stone Terrace Floor directly beneath Hero & Enemy feet */}
+        <div className="battle-ground-plane" aria-hidden="true">
+          <div className="battle-ground-stones" />
+          <div className="battle-ground-lip" />
+        </div>
+
         {/* HERO STAGE */}
         <div
           className={`hero-stage ${hitTargets.player ? 'hit-shake' : ''} ${
@@ -634,14 +650,20 @@ export function CombatScreen({
                 </span>
               )}
             </div>
-            <div className={`hp-bar-wrap ${combat.block > 0 ? 'armored' : ''}`}>
+            <div className={`hp-bar-wrap ${combat.block > 0 || boneArmor > 0 ? 'armored' : ''}`}>
               {combat.block > 0 && (
                 <span className="hp-shield-stamp" data-testid="hero-block-stamp">
                   <ShieldIcon size={22} style={{ color: '#6ec4ff' }} />
                   <span className="hp-shield-num">{combat.block}</span>
                 </span>
               )}
-              <div className={`hp-bar-track ${combat.block > 0 ? 'hp-bar-armored' : ''}`}>
+              {boneArmor > 0 && (
+                <span className="hp-shield-stamp hp-bone-stamp" title="Osty Bone Armor" data-testid="hero-bone-stamp">
+                  <ShieldIcon size={20} style={{ color: '#4ecdc4' }} />
+                  <span className="hp-shield-num">{boneArmor}</span>
+                </span>
+              )}
+              <div className={`hp-bar-track ${combat.block > 0 || boneArmor > 0 ? 'hp-bar-armored' : ''}`}>
                 <div className="hp-bar-trail" style={{ width: `${playerHpPct}%` }} />
                 <div className="hp-bar-fill" style={{ width: `${playerHpPct}%` }} />
                 {dangerSlicePct > 0 && (

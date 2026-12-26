@@ -247,6 +247,48 @@ export function computeLiveCardMetrics(
         }
       }
       totalProjectedDmg += live * (step.times ?? 1);
+    } else if (step.kind === 'damage_equal_block') {
+      const live = previewCardDamage(state, combat, combat.block, target, false);
+      baseDamage = combat.block;
+      liveDamage = live;
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_claw') {
+      const base = step.base + combat.clawBonus;
+      const live = previewCardDamage(state, combat, base, target, false);
+      baseDamage = step.base;
+      liveDamage = live;
+      totalProjectedDmg += live;
+      if (live !== step.base) {
+        desc = desc.replace(new RegExp(`\\b${step.base}\\b(?=\\s+damage)`), `${live}`);
+      }
+    } else if (step.kind === 'damage_sovereign_blade') {
+      const base = step.base + (combat.playerStatuses.forge ?? 0);
+      const live = previewCardDamage(state, combat, base, target, true);
+      baseDamage = step.base;
+      liveDamage = live;
+      totalProjectedDmg += live;
+      desc = `Retain. Deal ${live} damage.`;
+    } else if (step.kind === 'damage_per_orb') {
+      const perHit = previewCardDamage(state, combat, step.amount, target, false);
+      const total = perHit * combat.orbs.length;
+      totalProjectedDmg += total;
+      if (combat.orbs.length > 0) desc = `${desc} (${total} total)`;
+    } else if (step.kind === 'damage_per_attack_played') {
+      const hits = combat.attacksPlayedThisTurn + 1;
+      const perHit = previewCardDamage(state, combat, step.amount, target, false);
+      totalProjectedDmg += perHit * hits;
+      desc = `${desc} (${perHit}×${hits})`;
+    } else if (step.kind === 'spend_stars_damage') {
+      const raw = combat.stars >= step.minStars ? combat.stars * step.damagePerStar : 0;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_per_exhaust') {
+      const raw = combat.exhaustPile.length * step.multiplier;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
+      totalProjectedDmg += live;
+      if (raw > 0) desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'block') {
       const live = previewCardBlock(state, combat, step.amount);
       if (baseBlock === undefined) {

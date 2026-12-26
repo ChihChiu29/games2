@@ -389,8 +389,29 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     (r) => r.rarity !== 'starter' && r.rarity !== 'boss',
   );
 
+  const classArchetypeMap: Record<string, string> = {
+    ironclad: 'vanguard',
+    silent: 'shadow',
+    defect: 'arcane',
+    watcher: 'oath',
+    necrobinder: 'blight',
+    regent: 'sovereign',
+  };
+  const preferredArch = classArchetypeMap[state.classId];
+  const classCards = preferredArch
+    ? buyableCards.filter((c) => c.archetype === preferredArch)
+    : [];
+  const otherCards = buyableCards.filter((c) => c.archetype !== preferredArch);
+
   const items: ShopItem[] = [];
-  const pickedCards = rng.shuffle(buyableCards).slice(0, 4);
+  const pickedCards = [
+    ...rng.shuffle(classCards).slice(0, 2),
+    ...rng.shuffle(otherCards).slice(0, 2),
+  ];
+  while (pickedCards.length < 4 && buyableCards.length > pickedCards.length) {
+    const fallback = rng.pick(buyableCards);
+    if (!pickedCards.some((c) => c.id === fallback.id)) pickedCards.push(fallback);
+  }
   for (const c of pickedCards) {
     const price = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
     items.push({ id: `shop_c_${c.id}`, kind: 'card', defId: c.id, price, sold: false });

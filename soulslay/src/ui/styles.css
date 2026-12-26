@@ -3069,3 +3069,163 @@ body,
     font-size: 11.5px;
   }
 }
+
+/* === GROUNDED PAPER-CARDBOARD BATTLE STAGE (ZERO FLOATING CHARACTERS!) === */
+.combat-stage-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 184px;
+  z-index: 0;
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.combat-tray-backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 190px;
+  z-index: 0;
+  background: linear-gradient(180deg, #1b1512 0%, #100c0b 35%, #090708 100%);
+  border-top: 2px solid rgba(183, 152, 108, 0.28);
+  box-shadow: inset 0 12px 26px rgba(0, 0, 0, 0.82);
+  pointer-events: none;
+}
+
+.battle-ground-plane {
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  bottom: -4px;
+  height: 92px;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.battle-ground-stones {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(16, 12, 10, 0) 0%, rgba(44, 35, 29, 0.78) 28%, rgba(56, 45, 37, 0.94) 68%, rgba(28, 22, 18, 0.98) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 236, 204, 0.05) 0px,
+      rgba(255, 236, 204, 0.05) 2px,
+      transparent 2px,
+      transparent 78px
+    );
+  border-top: 1.5px solid rgba(214, 186, 142, 0.24);
+  box-shadow: inset 0 10px 22px rgba(0, 0, 0, 0.55);
+}
+
+.biome-floor-overgrown_undercroft .battle-ground-stones {
+  background:
+    linear-gradient(180deg, rgba(12, 16, 12, 0) 0%, rgba(28, 42, 30, 0.8) 28%, rgba(36, 52, 38, 0.94) 68%, rgba(16, 24, 18, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(180, 230, 185, 0.05) 0px, rgba(180, 230, 185, 0.05) 2px, transparent 2px, transparent 78px);
+}
+
+.biome-floor-sunken_city .battle-ground-stones {
+  background:
+    linear-gradient(180deg, rgba(10, 14, 20, 0) 0%, rgba(30, 38, 52, 0.82) 28%, rgba(38, 48, 64, 0.95) 68%, rgba(16, 20, 28, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(180, 212, 245, 0.05) 0px, rgba(180, 212, 245, 0.05) 2px, transparent 2px, transparent 78px);
+}
+
+.biome-floor-hive_and_gloam .battle-ground-stones {
+  background:
+    linear-gradient(180deg, rgba(14, 10, 18, 0) 0%, rgba(42, 28, 50, 0.82) 28%, rgba(52, 34, 62, 0.95) 68%, rgba(22, 14, 28, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(218, 180, 245, 0.05) 0px, rgba(218, 180, 245, 0.05) 2px, transparent 2px, transparent 78px);
+}
+
+.biome-floor-beyond_citadel .battle-ground-stones {
+  background:
+    linear-gradient(180deg, rgba(18, 10, 12, 0) 0%, rgba(50, 26, 28, 0.82) 28%, rgba(62, 32, 34, 0.95) 68%, rgba(26, 14, 16, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(245, 190, 180, 0.05) 0px, rgba(245, 190, 180, 0.05) 2px, transparent 2px, transparent 78px);
+}
+
+.biome-floor-glory_abyssal_heart .battle-ground-stones {
+  background:
+    linear-gradient(180deg, rgba(18, 14, 8, 0) 0%, rgba(56, 42, 24, 0.82) 28%, rgba(68, 52, 28, 0.95) 68%, rgba(28, 20, 12, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 224, 152, 0.06) 0px, rgba(255, 224, 152, 0.06) 2px, transparent 2px, transparent 78px);
+}
+
+/* Corrugated cardboard diorama stage front lip */
+.battle-ground-lip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background: repeating-linear-gradient(
+    90deg,
+    #4c3b2c 0px,
+    #4c3b2c 5px,
+    #241a13 5px,
+    #241a13 9px
+  );
+  border-top: 1px solid rgba(232, 204, 160, 0.35);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+}
+
+.hero-stage,
+.enemy-stage {
+  z-index: 2;
+}
+
+.ground-shadow {
+  bottom: -4px;
+  width: 118px;
+  height: 20px;
+  background: radial-gradient(ellipse at center, rgba(6, 4, 4, 0.88) 0%, rgba(6, 4, 4, 0.45) 48%, rgba(6, 4, 4, 0) 78%);
+}
+
+.hp-bone-stamp {
+  margin-left: -2px;
+}
+
+@media (max-height: 500px) {
+  .combat-stage-backdrop {
+    bottom: 158px;
+  }
+  .combat-tray-backdrop {
+    height: 164px;
+  }
+  .battle-ground-plane {
+    height: 76px;
+  }
+}
+
+/* === CLASS-SPECIFIC CARD FRAME PALETTES (StS 1 + StS 2 Identity) === */
+.game-card.arch-vanguard {
+  background: linear-gradient(180deg, #3b201c 0%, #241412 100%);
+  border-color: #a64638;
+}
+.game-card.arch-shadow {
+  background: linear-gradient(180deg, #1b3022 0%, #111f16 100%);
+  border-color: #4b9453;
+}
+.game-card.arch-arcane {
+  background: linear-gradient(180deg, #1a2a3d 0%, #101926 100%);
+  border-color: #4688c7;
+}
+.game-card.arch-oath {
+  background: linear-gradient(180deg, #301d3d 0%, #1c1126 100%);
+  border-color: #9662cc;
+}
+.game-card.arch-blight {
+  background: linear-gradient(180deg, #163030 0%, #0e1e1f 100%);
+  border-color: #3da8a1;
+}
+.game-card.arch-sovereign {
+  background: linear-gradient(180deg, #3b2f16 0%, #241b0d 100%);
+  border-color: #d4a138;
+}
+.game-card.selected,
+.game-card.dragging {
+  border-color: #f2c14e;
+}

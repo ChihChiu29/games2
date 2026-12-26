@@ -39,7 +39,9 @@ export const DEFECT_CARDS: CardDef[] = [
     desc: 'Deal 6 damage. Channel 1 Frost.', upgDesc: 'Deal 9 damage. Channel 1 Frost.',
   }),
   simpleAtk('df_compile_driver', 'Compile Driver', 'common', 'arcane', 1, 7, 10, {
-    extra: [{ kind: 'draw', amount: 2 }], desc: 'Deal 7 damage. Draw 2 cards.', upgDesc: 'Deal 10 damage. Draw 2 cards.',
+    extra: [{ kind: 'draw_per_unique_orb' }],
+    desc: 'Deal 7 damage. Draw 1 card for each unique Orb you have.',
+    upgDesc: 'Deal 10 damage. Draw 1 card for each unique Orb you have.',
   }),
   makeCard('df_coolheaded', 'Coolheaded', 'skill', 'common', 'arcane', 1, 'self',
     'Channel 1 Frost. Draw 1 card.', [{ kind: 'channel_orb', orb: 'frost' }, { kind: 'draw', amount: 1 }],
@@ -58,8 +60,15 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_recursion', 'Recursion', 'skill', 'common', 'arcane', 1, 'self',
     'Evoke your next Orb. Channel the Orb that was just Evoked.', [{ kind: 'recursion_orb' }],
     { upgraded: { cost: 0 } }),
-  simpleBlock('df_steam_barrier', 'Steam Barrier', 'common', 'arcane', 0, 6, 8),
-  simpleAtk('df_streamline', 'Streamline', 'common', 'arcane', 2, 15, 20, { vfx: 'oath' }),
+  simpleBlock('df_steam_barrier', 'Steam Barrier', 'common', 'arcane', 0, 6, 8, {
+    desc: 'Gain 6 Block. Decrease this card\'s Block by 1 this combat.',
+    upgDesc: 'Gain 8 Block. Decrease this card\'s Block by 1 this combat.',
+  }),
+  simpleAtk('df_streamline', 'Streamline', 'common', 'arcane', 2, 15, 20, {
+    vfx: 'oath',
+    desc: 'Deal 15 damage. Reduce this card\'s cost by 1 this combat.',
+    upgDesc: 'Deal 20 damage. Reduce this card\'s cost by 1 this combat.',
+  }),
   simpleAtk('df_sweeping_beam', 'Sweeping Beam', 'common', 'arcane', 1, 6, 9, {
     all: true, vfx: 'oath', extra: [{ kind: 'draw', amount: 1 }],
     desc: 'Deal 6 damage to ALL enemies. Draw 1 card.', upgDesc: 'Deal 9 damage to ALL enemies. Draw 1 card.',
@@ -81,8 +90,8 @@ export const DEFECT_CARDS: CardDef[] = [
     'Gain 2 Orb slots.', [{ kind: 'gain_orb_slot', amount: 2 }],
     { upgraded: { description: 'Gain 3 Orb slots.', effects: [{ kind: 'gain_orb_slot', amount: 3 }] } }),
   makeCard('df_chaos', 'Chaos', 'skill', 'uncommon', 'arcane', 1, 'self',
-    'Channel 1 Lightning and 1 Frost.', [{ kind: 'channel_orb', orb: 'lightning' }, { kind: 'channel_orb', orb: 'frost' }],
-    { upgraded: { description: 'Channel 1 Lightning, 1 Frost, and 1 Dark.', effects: [{ kind: 'channel_orb', orb: 'lightning' }, { kind: 'channel_orb', orb: 'frost' }, { kind: 'channel_orb', orb: 'dark' }] } }),
+    'Channel 1 random Orb.', [{ kind: 'channel_random_orb', count: 1 }],
+    { upgraded: { description: 'Channel 2 random Orbs.', effects: [{ kind: 'channel_random_orb', count: 2 }] } }),
   makeCard('df_chill', 'Chill', 'skill', 'uncommon', 'arcane', 0, 'self',
     'Channel 2 Frost. Exhaust.', [{ kind: 'channel_orb', orb: 'frost', count: 2 }],
     { exhaust: true, upgraded: { innate: true, description: 'Innate. Channel 2 Frost. Exhaust.' } }),
@@ -190,8 +199,8 @@ export const DEFECT_CARDS: CardDef[] = [
 
   // StS 2 Defect Additions
   makeCard('df_tesla_coil', 'Tesla Coil', 'power', 'rare', 'arcane', 2, 'self',
-    'Gain 1 Orb slot and Channel 2 Lightning.', [{ kind: 'gain_orb_slot', amount: 1 }, { kind: 'channel_orb', orb: 'lightning', count: 2 }],
-    { upgraded: { cost: 1 } }),
+    'At the start of your turn, Channel 1 Lightning.', [{ kind: 'apply_status', status: 'tesla_coil', amount: 1, target: 'self' }],
+    { upgraded: { description: 'At the start of your turn, Channel 2 Lightning.', effects: [{ kind: 'apply_status', status: 'tesla_coil', amount: 2, target: 'self' }] } }),
   simpleBlock('df_cryo_lock', 'Cryo Lock', 'uncommon', 'arcane', 1, 9, 13, {
     extra: [{ kind: 'channel_orb', orb: 'frost' }],
     desc: 'Gain 9 Block. Channel 1 Frost.', upgDesc: 'Gain 13 Block. Channel 1 Frost.',

@@ -111,6 +111,12 @@ function onCardExhausted(
   if (de > 0) {
     drawCards(combat, rng, de);
   }
+  // Ironclad Sentinel: if Exhausted, gain 2 (3) Energy!
+  if (card.defId === 'ic_sentinel') {
+    const gain = card.upgrades > 0 ? 3 : 2;
+    combat.energy += gain;
+    combat.log.push(`Sentinel exhausted: +${gain} Energy!`);
+  }
 }
 
 function evokeOrb(
@@ -201,6 +207,22 @@ export function previewCardDamage(
   return Math.max(0, dmg);
 }
 
+export function getEffectiveCardCost(
+  combat: CombatState,
+  card: CardInstance,
+  def: import('./types').CardDef,
+): number {
+  const r = resolveCard(card, def);
+  if (r.isXCost) return 0;
+  let cost = r.cost + (card.combatCostDelta ?? 0);
+  if (card.defId === 'ic_blood_for_blood') {
+    cost -= combat.hpLostCountThisCombat ?? 0;
+  } else if (card.defId === 'si_eviscerate') {
+    cost -= combat.discardedThisTurn ?? 0;
+  }
+  return Math.max(0, cost);
+}
+
 export function isCardPlayableInCombat(
   combat: CombatState,
   card: CardInstance,
@@ -211,7 +233,7 @@ export function isCardPlayableInCombat(
   if (!def) return false;
   const r = resolveCard(card, def);
   if (r.unplayable) return false;
-  if (!r.isXCost && r.cost > combat.energy) return false;
+  if (!r.isXCost && getEffectiveCardCost(combat, card, def) > combat.energy) return false;
   if (r.starCost > 0 && r.starCost > combat.stars) return false;
   if (r.requireAllAttacks) {
     const allAtk = combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack');
@@ -263,6 +285,7 @@ export interface LiveCardMetrics {
   liveDamage?: number;
   baseBlock?: number;
   liveBlock?: number;
+  liveCost?: number;
   isLethal?: boolean;
 }
 
@@ -282,14 +305,16 @@ export function computeLiveCardMetrics(
   let liveDamage: number | undefined;
   let baseBlock: number | undefined;
   let liveBlock: number | undefined;
+  const liveCost = r.isXCost ? undefined : getEffectiveCardCost(combat, card, def);
   let totalProjectedDmg = 0;
 
   for (const step of r.effects) {
     if (step.kind === 'damage') {
+      const scaledAmt = Math.max(0, step.amount + (card.combatDamageDelta ?? 0));
       const live = previewCardDamage(
         state,
         combat,
-        step.amount,
+        scaledAmt,
         target,
         step.scaleArcana,
         step.isShiv,
@@ -307,6 +332,18 @@ export function computeLiveCardMetrics(
       }
       const mult = step.xTimes ? combat.energy : (step.times ?? 1);
       totalProjectedDmg += live * mult;
+    } else if (step.kind === 'damage_per_enemy') {
+      const livingCount = combat.enemies.filter((e) => e.hp > 0).length;
+      const perHit = previewCardDamage(state, combat, step.amount, target, false);
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = perHit;
+        if (perHit !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${perHit}`);
+        }
+      }
+      totalProjectedDmg += perHit * livingCount;
+      if (livingCount > 0) desc = `${desc} (${perHit}×${livingCount})`;
     } else if (step.kind === 'damage_per_strike') {
       const allCards = [...combat.hand, ...combat.drawPile, ...combat.discardPile];
       const strikeCount = allCards.filter((c) => c.defId.toLowerCase().includes('strike')).length;
@@ -393,7 +430,8 @@ export function computeLiveCardMetrics(
       totalProjectedDmg += live;
       if (raw > 0) desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'block' || step.kind === 'block_if_no_block') {
-      const live = previewCardBlock(state, combat, step.amount);
+      const scaledAmt = Math.max(0, step.amount + (card.combatBlockDelta ?? 0));
+      const live = previewCardBlock(state, combat, scaledAmt);
       if (baseBlock === undefined) {
         baseBlock = step.amount;
         liveBlock = live;
@@ -412,7 +450,7 @@ export function computeLiveCardMetrics(
     isLethal = remainingHp <= 0 || (doom > 0 && doom >= remainingHp);
   }
 
-  return { description: desc, baseDamage, liveDamage, baseBlock, liveBlock, isLethal };
+  return { description: desc, baseDamage, liveDamage, baseBlock, liveBlock, liveCost, isLethal };
 }
 
 /**
@@ -745,6 +783,7 @@ function applyDamageToPlayer(
       dmg = 0;
     } else {
       state.hp = Math.max(0, state.hp - dmg);
+      combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
       // Plated Armor loses 1 stack when taking unblocked attack HP damage!
       if (!opts.isStatusDamage && (combat.playerStatuses.plated_armor ?? 0) > 0) {
         addStatus(combat.playerStatuses, 'plated_armor', -1);
@@ -988,6 +1027,7 @@ export function startCombat(
     nextTurnDraw: 0,
     nextTurnBlock: 0,
     extraDrawTriggered: false,
+    hpLostCountThisCombat: 0,
     pendingChoice: null,
     log: [`Entered combat at ${node.name}.`],
     vfxQueue: [],
@@ -1031,10 +1071,20 @@ function beginPlayerTurn(
     }
 
     combat.energy = Math.max(0, combat.maxEnergy - (combat.playerStatuses.fasting ?? 0));
+    // Ironclad Berserk: +1 Energy at start of each turn
+    const berserk = combat.playerStatuses.berserk ?? 0;
+    if (berserk > 0) {
+      combat.energy += berserk;
+    }
     // Defect innate core: auto-channel 1 Lightning orb at start of Turn 2+ (Turn 1 handled by Cracked Core)
     if (state.classId === 'defect' && combat.orbSlots > 0) {
       channelOrb(state, combat, 'lightning', registry, rng);
       combat.log.push('Core Surge: Auto-channeled 1 Lightning orb.');
+    }
+    // Defect Tesla Coil: Channel Lightning at start of each turn
+    const tesla = combat.playerStatuses.tesla_coil ?? 0;
+    for (let ti = 0; ti < tesla; ti++) {
+      channelOrb(state, combat, 'lightning', registry, rng);
     }
     // Plasma orbs grant +1 Energy at start of each turn
     for (const orb of combat.orbs) {
@@ -1165,6 +1215,18 @@ function onCardDiscarded(combat: CombatState, card: CardInstance): void {
   combat.discardPile.push(card);
 }
 
+function applyPerPlayCardScaling(cardInst: CardInstance): void {
+  if (cardInst.defId === 'ic_rampage') {
+    cardInst.combatDamageDelta = (cardInst.combatDamageDelta ?? 0) + (cardInst.upgrades > 0 ? 8 : 5);
+  } else if (cardInst.defId === 'si_glass_knife') {
+    cardInst.combatDamageDelta = (cardInst.combatDamageDelta ?? 0) - 2;
+  } else if (cardInst.defId === 'df_streamline') {
+    cardInst.combatCostDelta = (cardInst.combatCostDelta ?? 0) - 1;
+  } else if (cardInst.defId === 'df_steam_barrier') {
+    cardInst.combatBlockDelta = (cardInst.combatBlockDelta ?? 0) - 1;
+  }
+}
+
 function finalizePlayedCard(
   state: GameState,
   combat: CombatState,
@@ -1222,6 +1284,14 @@ function finalizePlayedCard(
   }
 
   state.rngState = rng.getState();
+  if (combat.result === 'ongoing' && combat.forceExtraTurn) {
+    combat.forceExtraTurn = false;
+    beginEnemyTurnPhase(state, registry);
+    if (state.combat?.result === 'ongoing') {
+      return finishEnemyTurnPhase(state, registry);
+    }
+    return state;
+  }
   if (combat.result === 'ongoing' && combat.forceEndTurn) {
     combat.forceEndTurn = false;
     return endPlayerTurn(state, registry);
@@ -1244,6 +1314,7 @@ function losePlayerHp(
     return false;
   }
   state.hp = Math.max(0, state.hp - amount);
+  combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
   pushVfx(state, combat, { kind: 'hit_player', value: amount });
   checkCombatEnd(state, combat, registry, rng);
   return true;
@@ -1283,13 +1354,32 @@ export function playCardInCombat(
 
   // Spend energy & Stars (X-cost consumes ALL remaining energy!)
   const xValue = resolved.isXCost ? combat.energy : 0;
-  combat.energy -= resolved.isXCost ? combat.energy : resolved.cost;
+  const effectiveCost = getEffectiveCardCost(combat, cardInst, def);
+  combat.energy -= resolved.isXCost ? combat.energy : effectiveCost;
   if (resolved.starCost > 0) {
     combat.stars = Math.max(0, combat.stars - resolved.starCost);
   }
   combat.hand.splice(handIdx, 1);
   combat.cardsPlayedThisTurn += 1;
   state.stats.cardsPlayed += 1;
+
+  // Silent Choke debuff: whenever a card is played this turn, choked enemies lose HP directly!
+  for (const enemy of combat.enemies) {
+    const choked = enemy.statuses.choked ?? 0;
+    if (enemy.hp > 0 && choked > 0) {
+      enemy.hp = Math.max(0, enemy.hp - choked);
+      pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: choked, vfxStyle: 'venom' });
+      combat.log.push(`Choke dealt ${choked} HP loss to ${enemy.name}!`);
+      if (enemy.hp <= 0) {
+        handleEnemyDeath(state, combat, enemy, registry, rng);
+      }
+    }
+  }
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') {
+    state.rngState = rng.getState();
+    return state;
+  }
   if (resolved.type === 'attack') {
     combat.attacksPlayedThisTurn += 1;
     const rage = combat.playerStatuses.rage ?? 0;
@@ -1339,33 +1429,54 @@ export function playCardInCombat(
 
   // Resolve effects (1 or 2 times if duplicated), pausing cleanly if an interactive choice is opened
   const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
-  const allSteps: EffectStep[] = [];
   for (let p = 0; p < playTimes; p++) {
-    allSteps.push(...resolved.effects);
-  }
-  for (let idx = 0; idx < allSteps.length; idx++) {
-    executeEffectStep(state, combat, allSteps[idx], resolved.target, targetEnemy, registry, rng, cardVfxStyle, xValue);
-    if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
-      combat.pendingChoice = null;
-      checkCombatEnd(state, combat, registry, rng);
-      break;
-    }
-    const openedChoice = (combat as CombatState).pendingChoice;
-    if (openedChoice) {
-      openedChoice.remainingSteps = allSteps.slice(idx + 1);
-      openedChoice.remainingTargetType = resolved.target;
-      openedChoice.remainingTargetUid = targetEnemy?.uid;
-      openedChoice.remainingVfxStyle = cardVfxStyle;
-      openedChoice.remainingXValue = xValue;
-      openedChoice.pendingCardToDispose = {
-        card: cardInst,
-        type: resolved.type,
-        exhaust: resolved.exhaust,
-      };
-      state.rngState = rng.getState();
-      return state;
+    const steps = resolved.effects;
+    for (let idx = 0; idx < steps.length; idx++) {
+      executeEffectStep(
+        state,
+        combat,
+        steps[idx],
+        resolved.target,
+        targetEnemy,
+        registry,
+        rng,
+        cardVfxStyle,
+        xValue,
+        cardInst.combatDamageDelta ?? 0,
+        cardInst.combatBlockDelta ?? 0,
+      );
+      if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+        combat.pendingChoice = null;
+        checkCombatEnd(state, combat, registry, rng);
+        break;
+      }
+      const openedChoice = (combat as CombatState).pendingChoice;
+      if (openedChoice) {
+        const remainingForThisAndNext: EffectStep[] = [...steps.slice(idx + 1)];
+        for (let np = p + 1; np < playTimes; np++) {
+          remainingForThisAndNext.push(...resolved.effects);
+        }
+        if (!openedChoice.remainingSteps) {
+          openedChoice.remainingSteps = remainingForThisAndNext;
+          openedChoice.remainingTargetType = resolved.target;
+          openedChoice.remainingTargetUid = targetEnemy?.uid;
+          openedChoice.remainingVfxStyle = cardVfxStyle;
+          openedChoice.remainingXValue = xValue;
+        } else if (remainingForThisAndNext.length > 0) {
+          openedChoice.remainingSteps = [...openedChoice.remainingSteps, ...remainingForThisAndNext];
+        }
+        openedChoice.pendingCardToDispose = {
+          card: cardInst,
+          type: resolved.type,
+          exhaust: resolved.exhaust,
+        };
+        state.rngState = rng.getState();
+        return state;
+      }
+      if (combat.result !== 'ongoing') break;
     }
     if (combat.result !== 'ongoing') break;
+    applyPerPlayCardScaling(cardInst);
   }
 
   return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng);
@@ -1485,6 +1596,27 @@ export function resolveCombatChoice(
       }
       break;
     }
+    case 'wish_choice': {
+      const picked = choice.candidates.find((c) => c.uid === uniqueSelected[0]);
+      if (picked) {
+        const upg = picked.upgrades > 0;
+        if (picked.defId === 'wish_plated_armor') {
+          const amt = upg ? 8 : 6;
+          addStatus(combat.playerStatuses, 'plated_armor', amt);
+          combat.log.push(`Wish: Gained ${amt} Plated Armor!`);
+        } else if (picked.defId === 'wish_strength') {
+          const amt = upg ? 4 : 3;
+          addStatus(combat.playerStatuses, 'strength', amt);
+          combat.log.push(`Wish: Gained ${amt} Strength!`);
+        } else if (picked.defId === 'wish_souls') {
+          const amt = upg ? 30 : 25;
+          state.souls += amt;
+          state.stats.soulsEarned += amt;
+          combat.log.push(`Wish: Gained ${amt} Souls!`);
+        }
+      }
+      break;
+    }
   }
   void pickedSet;
 
@@ -1508,11 +1640,16 @@ export function resolveCombatChoice(
     }
     const nextChoice = (combat as CombatState).pendingChoice;
     if (nextChoice) {
-      nextChoice.remainingSteps = remaining.slice(idx + 1);
-      nextChoice.remainingTargetType = targetType;
-      nextChoice.remainingTargetUid = targetEnemy?.uid;
-      nextChoice.remainingVfxStyle = vfxStyle;
-      nextChoice.remainingXValue = xValue;
+      const rest = remaining.slice(idx + 1);
+      if (!nextChoice.remainingSteps) {
+        nextChoice.remainingSteps = rest;
+        nextChoice.remainingTargetType = targetType;
+        nextChoice.remainingTargetUid = targetEnemy?.uid;
+        nextChoice.remainingVfxStyle = vfxStyle;
+        nextChoice.remainingXValue = xValue;
+      } else if (rest.length > 0) {
+        nextChoice.remainingSteps = [...nextChoice.remainingSteps, ...rest];
+      }
       nextChoice.pendingCardToDispose = choice.pendingCardToDispose;
       state.rngState = rng.getState();
       return state;
@@ -1545,6 +1682,8 @@ function executeEffectStep(
   rng: SeededRng,
   vfxStyle: AttackVfxStyle = 'slash',
   xValue = 0,
+  cardDamageDelta = 0,
+  cardBlockDelta = 0,
 ): void {
   const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
   const targets =
@@ -1557,13 +1696,18 @@ function executeEffectStep(
   switch (step.kind) {
     case 'damage': {
       const times = step.xTimes ? xValue : (step.times ?? 1);
+      const hitTargets =
+        step.isShiv && (combat.playerStatuses.fan_of_knives ?? 0) > 0
+          ? livingEnemies
+          : targets;
+      const baseAmt = Math.max(0, step.amount + cardDamageDelta);
       for (let t = 0; t < times; t++) {
-        for (const enemy of targets) {
+        for (const enemy of hitTargets) {
           if (enemy.hp <= 0) continue;
           const dmg = previewCardDamage(
             state,
             combat,
-            step.amount,
+            baseAmt,
             enemy,
             step.scaleArcana,
             step.isShiv,
@@ -1590,8 +1734,9 @@ function executeEffectStep(
     }
     case 'block': {
       const times = step.xTimes ? xValue : 1;
+      const baseAmt = Math.max(0, step.amount + cardBlockDelta);
       for (let t = 0; t < times; t++) {
-        const blk = previewCardBlock(state, combat, step.amount);
+        const blk = previewCardBlock(state, combat, baseAmt);
         gainPlayerBlock(state, combat, blk, registry, rng);
       }
       break;
@@ -2258,6 +2403,148 @@ function executeEffectStep(
       }
       break;
     }
+    case 'play_top_draw_and_exhaust': {
+      if (combat.drawPile.length === 0 && combat.discardPile.length > 0) {
+        combat.drawPile = rng.shuffle(combat.discardPile);
+        combat.discardPile = [];
+      }
+      const topCard = combat.drawPile.pop();
+      if (!topCard) break;
+      const topDef = registry.cards[topCard.defId];
+      if (!topDef) {
+        onCardExhausted(state, combat, topCard, registry, rng);
+        break;
+      }
+      const topResolved = resolveCard(topCard, topDef);
+      if (!topResolved.unplayable) {
+        const randTarget = livingEnemies.length > 0 ? rng.pick(livingEnemies) : null;
+        const topVfx: AttackVfxStyle = topDef.vfxStyle ?? 'slash';
+        const topX = topResolved.isXCost ? combat.energy : 0;
+        combat.log.push(`Havoc played ${topResolved.name} and Exhausted it!`);
+        for (let si = 0; si < topResolved.effects.length; si++) {
+          if (combat.result !== 'ongoing') break;
+          executeEffectStep(
+            state,
+            combat,
+            topResolved.effects[si],
+            topResolved.target,
+            randTarget,
+            registry,
+            rng,
+            topVfx,
+            topX,
+            topCard.combatDamageDelta ?? 0,
+            topCard.combatBlockDelta ?? 0,
+          );
+          if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+            combat.pendingChoice = null;
+            checkCombatEnd(state, combat, registry, rng);
+            break;
+          }
+          const openedSubChoice = (combat as CombatState).pendingChoice;
+          if (openedSubChoice) {
+            const subRemaining: EffectStep[] = [...topResolved.effects.slice(si + 1)];
+            if (topResolved.type !== 'power') {
+              subRemaining.push({ kind: 'exhaust_card_instance', card: topCard });
+            }
+            openedSubChoice.remainingSteps = subRemaining;
+            openedSubChoice.remainingTargetType = topResolved.target;
+            openedSubChoice.remainingTargetUid = randTarget?.uid;
+            openedSubChoice.remainingVfxStyle = topVfx;
+            openedSubChoice.remainingXValue = topX;
+            return;
+          }
+        }
+      }
+      if (topResolved.unplayable || topResolved.type !== 'power') {
+        onCardExhausted(state, combat, topCard, registry, rng);
+      }
+      break;
+    }
+    case 'second_wind': {
+      const toExhaust: CardInstance[] = [];
+      const kept: CardInstance[] = [];
+      for (const c of combat.hand) {
+        const d = registry.cards[c.defId];
+        if (d && d.type !== 'attack') {
+          toExhaust.push(c);
+        } else {
+          kept.push(c);
+        }
+      }
+      combat.hand = kept;
+      for (const c of toExhaust) {
+        onCardExhausted(state, combat, c, registry, rng);
+        const blk = previewCardBlock(state, combat, step.blockPerCard);
+        gainPlayerBlock(state, combat, blk, registry, rng);
+      }
+      if (toExhaust.length > 0) {
+        combat.log.push(`Second Wind exhausted ${toExhaust.length} non-Attack card(s)!`);
+      }
+      break;
+    }
+    case 'draw_per_unique_orb': {
+      const uniqueTypes = new Set(combat.orbs.map((o) => o.type)).size;
+      if (uniqueTypes > 0) {
+        drawCards(combat, rng, uniqueTypes);
+      }
+      break;
+    }
+    case 'channel_random_orb': {
+      const orbPool: OrbType[] = ['lightning', 'frost', 'dark', 'plasma'];
+      for (let i = 0; i < step.count; i++) {
+        channelOrb(state, combat, rng.pick(orbPool), registry, rng);
+      }
+      break;
+    }
+    case 'damage_per_enemy': {
+      const count = livingEnemies.length;
+      for (let i = 0; i < count; i++) {
+        for (const enemy of targets) {
+          if (enemy.hp <= 0) continue;
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        }
+      }
+      break;
+    }
+    case 'vault_extra_turn': {
+      combat.forceExtraTurn = true;
+      combat.log.push('Vault: Taking an extra turn!');
+      break;
+    }
+    case 'wish_choice': {
+      const upg = step.upgraded ? 1 : 0;
+      combat.pendingChoice = {
+        kind: 'wish_choice',
+        title: 'Make a Wish',
+        subtitle: 'Choose 1 blessing to manifest.',
+        candidates: [
+          { uid: `wish_pa_${++state.uidCounter}`, defId: 'wish_plated_armor', upgrades: upg },
+          { uid: `wish_str_${++state.uidCounter}`, defId: 'wish_strength', upgrades: upg },
+          { uid: `wish_souls_${++state.uidCounter}`, defId: 'wish_souls', upgrades: upg },
+        ],
+        minSelect: 1,
+        maxSelect: 1,
+      };
+      break;
+    }
+    case 'judgment_execute': {
+      for (const enemy of targets) {
+        if (enemy.hp > 0 && enemy.hp <= step.threshold) {
+          const prevHp = enemy.hp;
+          enemy.hp = 0;
+          pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: prevHp });
+          combat.log.push(`Judgment condemned ${enemy.name}!`);
+          handleEnemyDeath(state, combat, enemy, registry, rng);
+        }
+      }
+      break;
+    }
+    case 'exhaust_card_instance': {
+      onCardExhausted(state, combat, step.card, registry, rng);
+      break;
+    }
   }
 }
 
@@ -2284,6 +2571,26 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   if (likeWater > 0 && combat.stance === 'calm') {
     gainPlayerBlock(state, combat, likeWater, registry, rng);
   }
+  // Ironclad Combust: at end of turn, lose 1 HP and deal damage to ALL enemies!
+  const combust = combat.playerStatuses.combust ?? 0;
+  if (combust > 0) {
+    losePlayerHp(state, combat, 1, registry, rng);
+    if (combat.result !== 'ongoing') {
+      state.rngState = rng.getState();
+      return state;
+    }
+    for (const e of combat.enemies) {
+      if (e.hp > 0) {
+        applyDamageToEnemy(state, combat, e, combust, false, registry, rng, 'fire', false);
+      }
+    }
+    combat.log.push(`Combust dealt ${combust} damage to ALL enemies!`);
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') {
+      state.rngState = rng.getState();
+      return state;
+    }
+  }
 
   // Defect Orbs end-of-turn passive triggers
   const focus = combat.playerStatuses.focus_orb ?? 0;
@@ -2306,6 +2613,11 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     } else if (orb.type === 'dark') {
       orb.value += Math.max(0, 6 + focus);
     }
+  }
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') {
+    state.rngState = rng.getState();
+    return state;
   }
 
   // End-of-turn Status & Curse penalties in hand (Burn, Regret, Doubt!)
@@ -2346,6 +2658,10 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     if (resolved?.ethereal) {
       onCardExhausted(state, combat, card, registry, rng);
     } else if (resolved?.retain || retainAll) {
+      // Watcher Sands of Time: when Retained, lower its cost by 1 this combat!
+      if (card.defId === 'wa_sands_of_time') {
+        card.combatCostDelta = (card.combatCostDelta ?? 0) - 1;
+      }
       remainingHand.push(card);
     } else {
       combat.discardPile.push(card);
@@ -2360,12 +2676,15 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     delete combat.playerStatuses.strength_down;
   }
 
-  // Clear turn-only buffs (Double Tap, Burst, Rage, No Draw, Retain Hand)
+  // Clear turn-only buffs (Double Tap, Burst, Rage, No Draw, Retain Hand) and enemy Choked
   delete combat.playerStatuses.double_tap;
   delete combat.playerStatuses.burst;
   delete combat.playerStatuses.rage;
   delete combat.playerStatuses.no_draw;
   delete combat.playerStatuses.retain_hand;
+  for (const e of combat.enemies) {
+    delete e.statuses.choked;
+  }
 
   // Phase D: Decrement player-turn temporary debuffs (Weak & Frail affect player's turn;
   // Vulnerable affects incoming enemy attacks and decrements in Phase F after enemies act).

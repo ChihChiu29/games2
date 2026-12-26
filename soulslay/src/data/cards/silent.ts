@@ -119,9 +119,11 @@ export const SILENT_CARDS: CardDef[] = [
   makeCard('si_catalyst', 'Catalyst', 'skill', 'uncommon', 'shadow', 1, 'single_enemy',
     'Double an enemy\'s Poison. Exhaust.', [{ kind: 'double_status', status: 'poison', target: 'target' }],
     { exhaust: true, vfxStyle: 'venom', upgraded: { description: 'Double an enemy\'s Poison and apply +4 Poison. Exhaust.', effects: [{ kind: 'double_status', status: 'poison', target: 'target' }, { kind: 'apply_status', status: 'poison', amount: 4, target: 'target' }] } }),
-  simpleAtk('si_choke', 'Choke', 'uncommon', 'shadow', 2, 12, 16, {
-    extra: [{ kind: 'apply_status', status: 'bleed', amount: 4, target: 'target' }],
-    desc: 'Deal 12 damage. Apply 4 Bleed.', upgDesc: 'Deal 16 damage. Apply 4 Bleed.',
+  simpleAtk('si_choke', 'Choke', 'uncommon', 'shadow', 2, 12, 12, {
+    extra: [{ kind: 'apply_status', status: 'choked', amount: 3, target: 'target' }],
+    upgExtra: [{ kind: 'apply_status', status: 'choked', amount: 5, target: 'target' }],
+    desc: 'Deal 12 damage. Whenever you play a card this turn, the enemy loses 3 HP.',
+    upgDesc: 'Deal 12 damage. Whenever you play a card this turn, the enemy loses 5 HP.',
   }),
   makeCard('si_crippling_cloud', 'Crippling Cloud', 'skill', 'uncommon', 'shadow', 2, 'all_enemies',
     'Apply 4 Poison and 2 Weak to ALL enemies. Exhaust.',
@@ -138,7 +140,11 @@ export const SILENT_CARDS: CardDef[] = [
   simpleBlock('si_escape_plan', 'Escape Plan', 'uncommon', 'shadow', 0, 3, 5, {
     extra: [{ kind: 'draw', amount: 1 }], desc: 'Draw 1 card. Gain 3 Block.', upgDesc: 'Draw 1 card. Gain 5 Block.',
   }),
-  simpleAtk('si_eviscerate', 'Eviscerate', 'uncommon', 'shadow', 2, 7, 9, { times: 3, vfx: 'pierce' }),
+  simpleAtk('si_eviscerate', 'Eviscerate', 'uncommon', 'shadow', 3, 7, 9, {
+    times: 3, vfx: 'pierce',
+    desc: 'Costs 1 less Energy for each card discarded this turn. Deal 7 damage 3 times.',
+    upgDesc: 'Costs 1 less Energy for each card discarded this turn. Deal 9 damage 3 times.',
+  }),
   makeCard('si_finisher', 'Finisher', 'attack', 'uncommon', 'shadow', 1, 'single_enemy',
     'Deal 6 damage for each Attack played this turn.', [{ kind: 'damage_per_attack_played', amount: 6 }],
     { vfxStyle: 'pierce', upgraded: { description: 'Deal 8 damage for each Attack played this turn.', effects: [{ kind: 'damage_per_attack_played', amount: 8 }] } }),
@@ -183,7 +189,11 @@ export const SILENT_CARDS: CardDef[] = [
     [{ kind: 'apply_status', status: 'burst', amount: 1, target: 'self' }],
     { upgraded: { description: 'Your next 2 Skills this turn are played twice.', effects: [{ kind: 'apply_status', status: 'burst', amount: 2, target: 'self' }] } }),
   simpleAtk('si_die_die_die', 'Die Die Die', 'rare', 'shadow', 1, 13, 17, { all: true, exhaust: true, vfx: 'cleave', desc: 'Deal 13 damage to ALL enemies. Exhaust.', upgDesc: 'Deal 17 damage to ALL enemies. Exhaust.' }),
-  simpleAtk('si_glass_knife', 'Glass Knife', 'rare', 'shadow', 1, 8, 12, { times: 2, vfx: 'pierce' }),
+  simpleAtk('si_glass_knife', 'Glass Knife', 'rare', 'shadow', 1, 8, 12, {
+    times: 2, vfx: 'pierce',
+    desc: 'Deal 8 damage twice. Decrease this card\'s damage by 2 this combat.',
+    upgDesc: 'Deal 12 damage twice. Decrease this card\'s damage by 2 this combat.',
+  }),
   makeCard('si_grand_finale', 'Grand Finale', 'attack', 'rare', 'shadow', 0, 'all_enemies',
     'Can only be played if your draw pile is empty. Deal 50 damage to ALL enemies.',
     [{ kind: 'damage', amount: 50 }],
@@ -201,16 +211,15 @@ export const SILENT_CARDS: CardDef[] = [
     { upgraded: { description: 'Gain 3 Intangible. At start of turn, lose 1 Dexterity.', effects: [{ kind: 'apply_status', status: 'intangible', amount: 3, target: 'self' }, { kind: 'apply_status', status: 'wraith_form', amount: 1, target: 'self' }] } }),
 
   // StS 2 Silent Additions
-  simpleAtk('si_fan_of_knives', 'Fan of Knives', 'uncommon', 'shadow', 1, 5, 7, {
-    all: true, vfx: 'pierce', extra: [{ kind: 'add_card_to_hand', cardId: 'shiv', count: 2 }],
-    desc: 'Deal 5 damage to ALL. Add 2 Shivs to hand.', upgDesc: 'Deal 7 damage to ALL. Add 2 Shivs to hand.',
-  }),
+  makeCard('si_fan_of_knives', 'Fan of Knives', 'power', 'uncommon', 'shadow', 2, 'self',
+    'Shivs now hit ALL enemies. Add 4 Shivs to your hand.',
+    [{ kind: 'apply_status', status: 'fan_of_knives', amount: 1, target: 'self' }, { kind: 'add_card_to_hand', cardId: 'shiv', count: 4 }],
+    { upgraded: { cost: 1 } }),
   simpleAtk('si_snakebite', 'Snakebite', 'common', 'shadow', 1, 5, 8, {
     vfx: 'venom', extra: [{ kind: 'apply_status', status: 'poison', amount: 4, target: 'target', scaleArcana: true }],
     desc: 'Deal 5 damage. Apply 4 Poison.', upgDesc: 'Deal 8 damage. Apply 4 Poison.',
   }),
-  simpleBlock('si_shadowmeld', 'Shadowmeld', 'rare', 'shadow', 1, 14, 20, {
-    extra: [{ kind: 'apply_status', status: 'dexterity', amount: 1, target: 'self' }],
-    desc: 'Gain 14 Block and 1 Dexterity.', upgDesc: 'Gain 20 Block and 1 Dexterity.',
-  }),
+  makeCard('si_shadowmeld', 'Shadowmeld', 'skill', 'rare', 'shadow', 1, 'self',
+    'Double your current Block.', [{ kind: 'double_block' }],
+    { upgraded: { cost: 0 } }),
 ];

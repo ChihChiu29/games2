@@ -327,6 +327,36 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'Prevent the next X time(s) you would lose HP.',
     accent: '#7cd4ff',
   },
+  combust: {
+    icon: '🔥',
+    title: 'Combust',
+    body: 'At the end of your turn, lose 1 HP and deal X damage to ALL enemies.',
+    accent: '#ff7849',
+  },
+  berserk: {
+    icon: '⚡',
+    title: 'Berserk',
+    body: 'At the start of your turn, gain X additional Energy.',
+    accent: '#f2c14e',
+  },
+  choked: {
+    icon: '☠',
+    title: 'Choked',
+    body: 'Whenever you play a card this turn, this enemy loses X HP.',
+    accent: '#9be564',
+  },
+  fan_of_knives: {
+    icon: '🗡',
+    title: 'Fan of Knives',
+    body: 'All Shivs now strike ALL living enemies.',
+    accent: '#63d297',
+  },
+  tesla_coil: {
+    icon: '⚡',
+    title: 'Tesla Coil',
+    body: 'At the start of your turn, Channel X Lightning orb(s).',
+    accent: '#7cd4ff',
+  },
 };
 
 export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> = {

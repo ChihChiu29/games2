@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
+import type { CardInstance } from '../engine/types';
 import { getCardArt, getEnemyArt } from '../ui/artMap';
 import {
   computeBaseEnergy,
@@ -1088,5 +1089,241 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const afterInteract = interactWithNodeAction(inCombat, run.map.startNodeId, CONTENT_REGISTRY);
     expect(afterInteract).toBe(inCombat);
     expect(afterInteract.screen).toBe('combat');
+  });
+
+  it('implements all 15 authentic StS 1+2 cards and 7 per-instance dynamic scaling cards (Task #7)', () => {
+    // 1. Ironclad: Havoc, Combust, Second Wind, Sentinel, Berserk, Blood for Blood, Rampage
+    let r1 = createNewRun('ironclad', 3901, CONTENT_REGISTRY);
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    r1.combat!.energy = 10;
+    for (const e of r1.combat!.enemies) {
+      e.hp = 300;
+      e.currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    }
+
+    // Sentinel exhausted by Second Wind grants +2 Energy + Block
+    r1.combat!.block = 0;
+    r1.combat!.hand = [
+      { uid: 'sw1', defId: 'ic_second_wind', upgrades: 0 },
+      { uid: 'sent1', defId: 'ic_sentinel', upgrades: 0 },
+      { uid: 'atk1', defId: 'ic_strike', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'sw1', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.exhaustPile.some((c) => c.uid === 'sent1')).toBe(true);
+    expect(r1.combat!.hand.some((c) => c.uid === 'atk1')).toBe(true); // Attack kept!
+    expect(r1.combat!.energy).toBe(11); // 10 - 1 (Second Wind) + 2 (Sentinel exhausted)
+    expect(r1.combat!.block).toBeGreaterThanOrEqual(5);
+
+    // Havoc plays top card of draw pile and exhausts it
+    r1.combat!.drawPile = [{ uid: 'top_atk', defId: 'ic_strike', upgrades: 0 }];
+    const hpBeforeHavoc = r1.combat!.enemies[0].hp;
+    r1.combat!.hand = [{ uid: 'hav1', defId: 'ic_havoc', upgrades: 0 }];
+    r1 = playCardAction(r1, 'hav1', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.enemies[0].hp).toBeLessThan(hpBeforeHavoc);
+    expect(r1.combat!.exhaustPile.some((c) => c.uid === 'top_atk')).toBe(true);
+
+    // Combust + Berserk: EOT loses 1 HP & damages enemy, next turn gains +1 Energy, reduces Blood for Blood cost
+    const hpBeforeCombust = r1.hp;
+    const enemyHpBeforeCombust = r1.combat!.enemies[0].hp;
+    r1.combat!.hand = [
+      { uid: 'cmb1', defId: 'ic_combust', upgrades: 0 },
+      { uid: 'brk1', defId: 'ic_berserk', upgrades: 0 },
+    ];
+    r1 = playCardAction(r1, 'cmb1', undefined, CONTENT_REGISTRY);
+    r1 = playCardAction(r1, 'brk1', undefined, CONTENT_REGISTRY);
+    r1 = endTurnAction(r1, CONTENT_REGISTRY);
+    expect(r1.hp).toBe(hpBeforeCombust - 1);
+    expect(r1.combat!.enemies[0].hp).toBeLessThan(enemyHpBeforeCombust);
+    expect(r1.combat!.energy).toBe(r1.combat!.maxEnergy + 1); // Berserk +1 Energy!
+    expect(r1.combat!.hpLostCountThisCombat).toBeGreaterThanOrEqual(1);
+
+    // Rampage scales +5 damage per play on the card instance
+    const rampageCard: CardInstance = { uid: 'rmp1', defId: 'ic_rampage', upgrades: 0 };
+    r1.combat!.hand = [rampageCard];
+    const hpBeforeRmp1 = r1.combat!.enemies[0].hp;
+    r1 = playCardAction(r1, 'rmp1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    const dmg1 = hpBeforeRmp1 - r1.combat!.enemies[0].hp;
+    const discardedRmp = r1.combat!.discardPile.find((c) => c.uid === 'rmp1')!;
+    expect(discardedRmp.combatDamageDelta).toBe(5);
+    r1.combat!.hand = [discardedRmp];
+    const hpBeforeRmp2 = r1.combat!.enemies[0].hp;
+    r1 = playCardAction(r1, 'rmp1', r1.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    const dmg2 = hpBeforeRmp2 - r1.combat!.enemies[0].hp;
+    expect(dmg2).toBeGreaterThan(dmg1);
+
+    // 2. Silent: Choke, Fan of Knives, Shadowmeld, Glass Knife, Eviscerate
+    let r2 = createNewRun('silent', 3902, CONTENT_REGISTRY);
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.energy = 10;
+    r2.combat!.enemies[0].hp = 300;
+    r2.combat!.hand = [
+      { uid: 'chk1', defId: 'si_choke', upgrades: 0 },
+      { uid: 'def_c', defId: 'si_defend', upgrades: 0 },
+      { uid: 'sm1', defId: 'si_shadowmeld', upgrades: 0 },
+      { uid: 'gk1', defId: 'si_glass_knife', upgrades: 0 },
+    ];
+    r2 = playCardAction(r2, 'chk1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    const hpAfterChoke = r2.combat!.enemies[0].hp;
+    r2 = playCardAction(r2, 'def_c', undefined, CONTENT_REGISTRY); // Triggers Choke -3 HP!
+    expect(r2.combat!.enemies[0].hp).toBe(hpAfterChoke - 3);
+    const blkBeforeSm = r2.combat!.block;
+    r2 = playCardAction(r2, 'sm1', undefined, CONTENT_REGISTRY); // Shadowmeld doubles Block!
+    expect(r2.combat!.block).toBe(blkBeforeSm * 2);
+    r2 = playCardAction(r2, 'gk1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.discardPile.find((c) => c.uid === 'gk1')?.combatDamageDelta).toBe(-2);
+
+    // Eviscerate costs 1 less per card discarded this turn
+    r2.combat!.discardedThisTurn = 2;
+    r2.combat!.energy = 1;
+    r2.combat!.hand = [{ uid: 'evis1', defId: 'si_eviscerate', upgrades: 0 }];
+    r2 = playCardAction(r2, 'evis1', r2.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r2.combat!.energy).toBe(0); // Paid 3 - 2 = 1 Energy!
+
+    // 3. Defect: Compile Driver, Chaos, Tesla Coil, Streamline, Steam Barrier
+    let r3 = createNewRun('defect', 3903, CONTENT_REGISTRY);
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    r3.combat!.energy = 10;
+    r3.combat!.enemies[0].hp = 300;
+    r3.combat!.orbs = [{ type: 'lightning', value: 3 }, { type: 'frost', value: 2 }, { type: 'lightning', value: 3 }];
+    r3.combat!.drawPile = [
+      { uid: 'd1', defId: 'df_strike', upgrades: 0 },
+      { uid: 'd2', defId: 'df_strike', upgrades: 0 },
+      { uid: 'd3', defId: 'df_strike', upgrades: 0 },
+    ];
+    r3.combat!.hand = [{ uid: 'cd1', defId: 'df_compile_driver', upgrades: 0 }];
+    r3 = playCardAction(r3, 'cd1', r3.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r3.combat!.hand.length).toBe(2); // 2 unique orb types (lightning + frost)!
+
+    r3.combat!.hand = [
+      { uid: 'sl1', defId: 'df_streamline', upgrades: 0 },
+      { uid: 'sb1', defId: 'df_steam_barrier', upgrades: 0 },
+      { uid: 'ch1', defId: 'df_chaos', upgrades: 1 },
+    ];
+    r3 = playCardAction(r3, 'sl1', r3.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r3.combat!.discardPile.find((c) => c.uid === 'sl1')?.combatCostDelta).toBe(-1);
+    r3 = playCardAction(r3, 'sb1', undefined, CONTENT_REGISTRY);
+    expect(r3.combat!.discardPile.find((c) => c.uid === 'sb1')?.combatBlockDelta).toBe(-1);
+    r3 = playCardAction(r3, 'ch1', undefined, CONTENT_REGISTRY);
+    expect(r3.combat!.orbs.length).toBeGreaterThanOrEqual(2);
+
+    // 4. Watcher: Bowling Bash, Vault (extra turn without enemy attack), Wish (choice modal), Judgment, Sands of Time
+    let r4 = createNewRun('watcher', 3904, CONTENT_REGISTRY);
+    r4 = moveToNode(r4, findAdjacentMinionNode(r4), CONTENT_REGISTRY);
+    r4.combat!.energy = 10;
+    for (const e of r4.combat!.enemies) {
+      e.hp = 300;
+      e.currentIntent = { type: 'attack', damage: 50, hits: 1, label: 'Heavy Smash' };
+    }
+
+    // Sands of Time lowers cost by 1 when Retained via Vault extra turn (and enemy does NOT attack!)
+    const hpBeforeVault = r4.hp;
+    const turnBeforeVault = r4.combat!.turn;
+    r4.combat!.hand = [
+      { uid: 'sot1', defId: 'wa_sands_of_time', upgrades: 0 },
+      { uid: 'vlt1', defId: 'wa_vault', upgrades: 0 },
+    ];
+    r4 = playCardAction(r4, 'vlt1', undefined, CONTENT_REGISTRY);
+    expect(r4.combat!.turn).toBe(turnBeforeVault + 1);
+    expect(r4.hp).toBe(hpBeforeVault); // Enemy skipped!
+    expect(r4.combat!.hand.find((c) => c.uid === 'sot1')?.combatCostDelta).toBe(-1);
+
+    // Wish opens 3-option CombatChoice modal and grants selected blessing
+    r4.combat!.energy = 10;
+    r4.combat!.hand = [{ uid: 'wsh1', defId: 'wa_wish', upgrades: 0 }];
+    r4 = playCardAction(r4, 'wsh1', undefined, CONTENT_REGISTRY);
+    expect(r4.combat!.pendingChoice?.kind).toBe('wish_choice');
+    expect(r4.combat!.pendingChoice?.candidates.length).toBe(3);
+    const strOpt = r4.combat!.pendingChoice!.candidates.find((c) => c.defId === 'wish_strength')!;
+    r4 = resolveCombatChoiceAction(r4, [strOpt.uid], CONTENT_REGISTRY);
+    expect(r4.combat!.playerStatuses.strength).toBeGreaterThanOrEqual(3);
+
+    // Judgment executes enemy at <= 30 HP (and does nothing above 30 HP)
+    r4.combat!.enemies[0].hp = 45;
+    r4.combat!.hand = [{ uid: 'jdg1', defId: 'wa_judgment', upgrades: 0 }];
+    r4 = playCardAction(r4, 'jdg1', r4.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r4.combat!.enemies[0].hp).toBe(45);
+    r4.combat!.enemies[0].hp = 30;
+    r4.combat!.hand = [{ uid: 'jdg2', defId: 'wa_judgment', upgrades: 0 }];
+    r4 = playCardAction(r4, 'jdg2', r4.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r4.screen).toBe('reward'); // Executed!
+
+    // 5. Edge-case guards: Double-Tap Rampage scales per play; Havoc + Power does NOT enter exhaustPile;
+    //    Havoc + Burning Pact pauses before draw; lethal Combust wins before Burn hurts player!
+    let r5 = createNewRun('ironclad', 3905, CONTENT_REGISTRY);
+    r5 = moveToNode(r5, findAdjacentMinionNode(r5), CONTENT_REGISTRY);
+    r5.combat!.energy = 10;
+    for (const e of r5.combat!.enemies) {
+      e.hp = 300;
+      e.currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    }
+    r5.combat!.hand = [
+      { uid: 'dt1', defId: 'ic_double_tap', upgrades: 0 },
+      { uid: 'rmp_dt', defId: 'ic_rampage', upgrades: 0 },
+    ];
+    r5 = playCardAction(r5, 'dt1', undefined, CONTENT_REGISTRY);
+    const hpBeforeDtRmp = r5.combat!.enemies[0].hp;
+    r5 = playCardAction(r5, 'rmp_dt', r5.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r5.combat!.discardPile.find((c) => c.uid === 'rmp_dt')?.combatDamageDelta).toBe(10);
+    expect(hpBeforeDtRmp - r5.combat!.enemies[0].hp).toBeGreaterThanOrEqual(21); // 8 + 13 (+ Str)
+
+    // Havoc + Power leaves play cleanly without entering exhaustPile
+    const exhBeforePow = r5.combat!.exhaustPile.length;
+    r5.combat!.drawPile = [{ uid: 'pow_top', defId: 'ic_inflame', upgrades: 0 }];
+    r5.combat!.hand = [{ uid: 'hav_pow', defId: 'ic_havoc', upgrades: 0 }];
+    r5 = playCardAction(r5, 'hav_pow', undefined, CONTENT_REGISTRY);
+    expect(r5.combat!.exhaustPile.length).toBe(exhBeforePow);
+
+    // Havoc + Burning Pact pauses for choice BEFORE drawing 2 cards
+    r5.combat!.drawPile = [
+      { uid: 'draw_a', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'draw_b', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'bp_top', defId: 'ic_burning_pact', upgrades: 0 },
+    ];
+    r5.combat!.hand = [
+      { uid: 'hav_bp', defId: 'ic_havoc', upgrades: 0 },
+      { uid: 'sac_1', defId: 'ic_defend', upgrades: 0 },
+      { uid: 'sac_2', defId: 'ic_defend', upgrades: 0 },
+    ];
+    r5 = playCardAction(r5, 'hav_bp', undefined, CONTENT_REGISTRY);
+    expect(r5.combat!.pendingChoice?.kind).toBe('exhaust_from_hand');
+    expect(r5.combat!.hand.length).toBe(2); // Did NOT draw 2 cards prematurely!
+    r5 = resolveCombatChoiceAction(r5, ['sac_1'], CONTENT_REGISTRY);
+    expect(r5.combat!.hand.length).toBe(3); // 1 left + 2 drawn after choice!
+    expect(r5.combat!.exhaustPile.some((c) => c.uid === 'bp_top')).toBe(true);
+
+    // Echo Form + Havoc hitting TWO consecutive Burning Pact cards exhausts both in order & draws for both!
+    r5.combat!.playerStatuses.echo_form = 1;
+    r5.combat!.echoFormUsedThisTurn = false;
+    r5.combat!.drawPile = [
+      { uid: 'ec_d1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'ec_d2', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'ec_bp2', defId: 'ic_burning_pact', upgrades: 0 },
+      { uid: 'ec_d3', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'ec_d4', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'ec_bp1', defId: 'ic_burning_pact', upgrades: 0 },
+    ];
+    r5.combat!.hand = [
+      { uid: 'hav_ec', defId: 'ic_havoc', upgrades: 0 },
+      { uid: 'ec_sac1', defId: 'ic_defend', upgrades: 0 },
+      { uid: 'ec_sac2', defId: 'ic_defend', upgrades: 0 },
+    ];
+    r5 = playCardAction(r5, 'hav_ec', undefined, CONTENT_REGISTRY);
+    expect(r5.combat!.pendingChoice?.kind).toBe('exhaust_from_hand');
+    r5 = resolveCombatChoiceAction(r5, ['ec_sac1'], CONTENT_REGISTRY);
+    // 1st Burning Pact exhausted AND 2nd Havoc opened choice for 2nd Burning Pact!
+    expect(r5.combat!.exhaustPile.some((c) => c.uid === 'ec_bp1')).toBe(true);
+    expect(r5.combat!.pendingChoice?.kind).toBe('exhaust_from_hand');
+    r5 = resolveCombatChoiceAction(r5, ['ec_sac2'], CONTENT_REGISTRY);
+    expect(r5.combat!.exhaustPile.some((c) => c.uid === 'ec_bp2')).toBe(true);
+    expect(r5.combat!.hand.length).toBe(4); // 2 drawn from bp1 + 2 drawn from bp2!
+
+    // Lethal Combust ends combat before Burn in hand can kill player at 2 HP!
+    r5.hp = 2;
+    r5.combat!.playerStatuses.combust = 5;
+    for (const e of r5.combat!.enemies) e.hp = 3;
+    r5.combat!.hand = [{ uid: 'burn_lethal', defId: 'burn', upgrades: 0 }];
+    r5 = endTurnAction(r5, CONTENT_REGISTRY);
+    expect(r5.screen).toBe('reward');
+    expect(r5.hp).toBe(7); // 2 - 1 (Combust) + 6 (Burning Blood) — won before Burn could kill!
   });
 });

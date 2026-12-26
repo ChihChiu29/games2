@@ -65,7 +65,12 @@ export type StatusId =
   | 'like_water'
   | 'devotion'
   | 'self_repair'
-  | 'buffer';
+  | 'buffer'
+  | 'combust'
+  | 'berserk'
+  | 'choked'
+  | 'fan_of_knives'
+  | 'tesla_coil';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
@@ -172,7 +177,16 @@ export type EffectStep =
   | { kind: 'if_cards_played_lt'; maxCount: number; then: EffectStep[] }
   | { kind: 'block_if_no_block'; amount: number }
   | { kind: 'damage_on_kill'; amount: number; onKill: EffectStep[]; scaleArcana?: boolean }
-  | { kind: 'damage_brilliance'; base: number };
+  | { kind: 'damage_brilliance'; base: number }
+  | { kind: 'play_top_draw_and_exhaust' }
+  | { kind: 'second_wind'; blockPerCard: number }
+  | { kind: 'draw_per_unique_orb' }
+  | { kind: 'channel_random_orb'; count: number }
+  | { kind: 'damage_per_enemy'; amount: number }
+  | { kind: 'vault_extra_turn' }
+  | { kind: 'wish_choice'; upgraded: boolean }
+  | { kind: 'judgment_execute'; threshold: number }
+  | { kind: 'exhaust_card_instance'; card: CardInstance };
 
 export type CombatChoiceKind =
   | 'discard_from_hand'
@@ -182,7 +196,8 @@ export type CombatChoiceKind =
   | 'put_on_draw_from_discard'
   | 'scry'
   | 'fetch_from_draw'
-  | 'fetch_from_discard';
+  | 'fetch_from_discard'
+  | 'wish_choice';
 
 export interface CombatChoice {
   kind: CombatChoiceKind;
@@ -255,6 +270,12 @@ export interface CardInstance {
   uid: string;
   defId: string;
   upgrades: number;
+  /** Combat-only dynamic cost modifier (Streamline, Sands of Time). */
+  combatCostDelta?: number;
+  /** Combat-only dynamic damage modifier (Rampage, Glass Knife). */
+  combatDamageDelta?: number;
+  /** Combat-only dynamic block modifier (Steam Barrier). */
+  combatBlockDelta?: number;
 }
 
 export type RelicHook =
@@ -473,6 +494,10 @@ export interface CombatState {
   ostyHp: number;
   /** True when a card like Conclude forces the player's turn to end immediately. */
   forceEndTurn?: boolean;
+  /** True when Vault skips the enemy turn and starts an immediate extra player turn. */
+  forceExtraTurn?: boolean;
+  /** Number of times the player lost HP this combat (reduces Blood for Blood cost). */
+  hpLostCountThisCombat: number;
   /** Defect Claw combat scaling counter. */
   clawBonus: number;
   frostChanneledThisCombat: number;

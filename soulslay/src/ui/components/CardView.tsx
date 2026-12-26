@@ -158,7 +158,15 @@ export function CardView({
             draggable={false}
             aria-hidden="true"
           />
-          <span className="illus-cost-num">{r.isXCost ? 'X' : r.cost}</span>
+          <span
+            className={`illus-cost-num ${
+              !r.isXCost && liveMetrics?.liveCost !== undefined && liveMetrics.liveCost < r.cost
+                ? 'num-boost'
+                : ''
+            }`}
+          >
+            {r.isXCost ? 'X' : (liveMetrics?.liveCost ?? r.cost)}
+          </span>
         </span>
       )}
       {!r.unplayable && r.starCost > 0 && (

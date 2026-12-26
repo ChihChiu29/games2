@@ -35,6 +35,17 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.2 (Task #7 Fix: Chained Duplicated Havoc + Choice Ordering & Early Defeat Return — OTA Only)
+- **Chained Havoc + Choice Ordering (`types.ts`, `combat.ts`, `engine.test.ts`):** Queued `exhaust_card_instance` directly in `remainingSteps` after each Havoc sub-card's effects and preserved `nextChoice.remainingSteps` / metadata in `resolveCombatChoice` so `Echo Form` / `Burst` + `Havoc` hitting consecutive choice cards (e.g. two `Burning Pact`s) resolves and exhausts each card in exact order; added early return if `Combust` kills the player; added Vitest regression test.
+
+### Content v3.9.1 (Task #7 Fix: Havoc Multi-Step/Power, Lethal Combust & Double-Play Scaling — OTA Only)
+- **Combat Fidelity Fixes (`types.ts`, `combat.ts`, `engine.test.ts`):** Fixed `ic_havoc` pausing cleanly on multi-step `CombatChoice` cards (e.g. `Burning Pact`) and removing played `Power` cards from play without exhausting them; added `checkCombatEnd` right after `Combust` and Orb passives in `beginEnemyTurnPhase` so lethal `Combust` wins before `Burn`/`Regret` triggers; applied per-play dynamic scaling (`Rampage`, `Glass Knife`, `Streamline`, `Steam Barrier`) per play iteration so `Echo Form` / `Double Tap` / `Burst` scale twice.
+
+### Content v3.9.0 (Task #7: 15 Authentic StS 1+2 Cards & 7 Per-Instance Dynamic Scaling Cards — OTA Only)
+- **Per-Instance Combat Scaling (`types.ts`, `combat.ts`, `CardView.tsx`):** Added `getEffectiveCardCost` and per-instance combat deltas (`combatCostDelta`, `combatDamageDelta`, `combatBlockDelta`, `hpLostCountThisCombat`) so `Blood for Blood`, `Eviscerate`, `Streamline`, `Sands of Time`, `Rampage`, `Glass Knife`, and `Steam Barrier` dynamically scale in combat and display live discounted energy costs on the Energy Gem Medallion.
+- **15 Authentic StS 1+2 Card Mechanics (`combat.ts`, `ironclad.ts`, `silent.ts`, `defect.ts`, `watcher.ts`, `glossary.ts`):** Implemented real mechanics for `Havoc` (play top of draw & exhaust), `Combust` (EOT -1 HP + AOE damage), `Second Wind` (exhaust all non-Attacks for Block), `Sentinel` (+2/+3 Energy when exhausted), `Berserk` (+1 Energy/turn), `Choke` (enemy loses 3/5 HP per card played this turn), `Fan of Knives` (Shivs hit ALL enemies), `Shadowmeld` (double Block), `Compile Driver` (draw per unique Orb), `Chaos` (channel random Orb), `Tesla Coil` (channel Lightning/turn), `Bowling Bash` (hit once per enemy), `Vault` (skip enemy turn for an extra player turn), `Wish` (interactive 3-way `CombatChoice`), and `Judgment` (execute enemy at <=30/40 HP).
+- **Automated Verification (`engine.test.ts`):** Added 23rd Vitest test exercising all 15 cards and per-instance dynamic scaling mechanics.
+
 ### Content v3.8.2 (Task #6 Fix: Guard `interactWithNodeAction` Against Non-Map Screens — OTA Only)
 - **Combat-Transition Guard (`game.ts`, `App.tsx`, `engine.test.ts`):** Added `if (prevState.screen !== 'map') return prevState;` in `interactWithNodeAction` and `prev.screen === 'map'` in `handleInteractNode` so flushing `heroPosRef` before interacting can never overwrite an aggroed `'combat'` state, plus Vitest regression assertion.
 

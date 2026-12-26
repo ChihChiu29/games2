@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.0 (Task #16: Release Default `'normal'` Fog-of-War Mode — All 16 Audit Items Complete! — OTA Only)
+- **Release Mode Default (`game.ts`, `engine.test.ts`):** Switched `createNewRun` (and legacy-save fallback in `deserializeSave`) to start in `'normal'` Fog-of-War exploration mode by default while keeping `DEV` mode 1-click toggleable via the TopHud Lantern toggle (`toggleGameModeAction`). Completes all 16 S0/S1/S2 quality & engineering tasks in `todo.md`.
+
 ### Content v3.9.16 (Task #15: Code-Split Vite Bundle Under 500 KB Chunk Threshold — OTA Only)
 - **Vite Bundle Code-Splitting (`vite.config.ts`):** Added `rollupOptions.output.manualChunks` splitting `vendor`, `game-data`, `game-engine`, and `index` UI chunks so every JS chunk builds cleanly well under the 500 KB threshold with zero chunk-size warnings.
 

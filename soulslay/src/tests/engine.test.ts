@@ -496,7 +496,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(ceRun.combat!.enemies.find((e) => e.uid === 'e2')?.hp).toBe(60); // 100 - 40 MaxHP blast!
 
     // 5. Boss Signature Mechanics: Corrupt Heart Beat of Death & 200 Invincible Cap
-    let heartRun = createNewRun('ironclad', 903, CONTENT_REGISTRY);
+    let heartRun = createNewRun('ironclad', 903, CONTENT_REGISTRY, 0, 'dev');
     const heartNode = heartRun.map.nodes[heartRun.map.finalBossNodeId!];
     heartNode.lockedByBossId = undefined;
     heartRun.map.nodes[heartRun.currentNodeId].connections.push(heartNode.id);
@@ -513,19 +513,21 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
   it('supports DEV vs NORMAL Fog-of-War modes and safe-path multi-hop auto-travel', () => {
     let run = createNewRun('ironclad', 4242, CONTENT_REGISTRY);
-    // Default is DEV mode: all 81 nodes discovered
-    expect(run.gameMode).toBe('dev');
-    expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(true);
-
-    // Toggle to NORMAL mode: Fog of War hides far nodes, reveals only start + adjacent frontier
-    run = toggleGameModeAction(run);
+    // Default is NORMAL Fog-of-War mode: far nodes hidden, only start + adjacent frontier revealed
     expect(run.gameMode).toBe('normal');
     expect(isNodeDiscovered(run, 'ex_bonfire_south')).toBe(true);
     expect(isNodeDiscovered(run, 'ex_courtyard')).toBe(true);
     expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(false);
     expect(isNodeDiscovered(run, 'ex_strait_tower')).toBe(false);
 
-    // Switch back to DEV mode
+    // Toggle to DEV mode: all 81 core nodes revealed
+    run = toggleGameModeAction(run);
+    expect(run.gameMode).toBe('dev');
+    expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(true);
+
+    // Switch back to NORMAL, then DEV for safe-path test
+    run = toggleGameModeAction(run);
+    expect(run.gameMode).toBe('normal');
     run = toggleGameModeAction(run);
     expect(run.gameMode).toBe('dev');
 
@@ -560,8 +562,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const landStep = resolveWorldMovement(run.playerX, run.playerY, 10, -10, 14);
     expect(landStep.moved).toBe(true);
 
-    // Switch to NORMAL mode to verify proximity discovery + lantern Fog of War
-    run = toggleGameModeAction(run);
+    // Already starts in NORMAL mode: verify proximity discovery + lantern Fog of War
     expect(run.gameMode).toBe('normal');
     const shop = run.map.nodes.ex_strait_tower;
     expect(shop.discovered).toBe(false);
@@ -1048,6 +1049,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(noCrossBorderAggro.screen).toBe('map');
 
     // 3. Defeating The Guardian grants a real regionUnlockedLabel and unseals Region II
+    run = toggleGameModeAction(run); // Use DEV click to jump straight to The Guardian
     run = interactWithNodeAction(run, 'ex_guardian_gate', CONTENT_REGISTRY);
     expect(run.screen).toBe('combat');
     run.combat!.enemies[0].hp = 1;
@@ -1387,7 +1389,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r1.combat!.playerStatuses.dexterity).toBeGreaterThanOrEqual(2);
 
     // 2. Cursed Key adds a Curse to deck when opening a Treasure chest (both interact & moveToNode, only when equipped)
-    let r2 = createNewRun('ironclad', 3971, CONTENT_REGISTRY);
+    let r2 = createNewRun('ironclad', 3971, CONTENT_REGISTRY, 0, 'dev');
     addRelicToState(r2, 'cursed_key');
     const treasureNode = Object.values(r2.map.nodes).find((n) => n.type === 'treasure' && n.active)!;
     const deckBefore = r2.deck.length;
@@ -1397,7 +1399,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r2.toast).toContain('Cursed Key');
 
     // Also via moveToNode when equipped, and NOT when unequipped
-    let r2b = createNewRun('ironclad', 3973, CONTENT_REGISTRY);
+    let r2b = createNewRun('ironclad', 3973, CONTENT_REGISTRY, 0, 'dev');
     addRelicToState(r2b, 'cursed_key');
     const t2 = r2b.map.nodes['ex_secret_crypt'];
     r2b.map.nodes['ex_bonfire_south'].connections.push(t2.id);
@@ -1405,7 +1407,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r2b = moveToNode(r2b, t2.id, CONTENT_REGISTRY);
     expect(r2b.deck.length).toBe(deckBefore2 + 1);
 
-    let r2c = createNewRun('ironclad', 3974, CONTENT_REGISTRY);
+    let r2c = createNewRun('ironclad', 3974, CONTENT_REGISTRY, 0, 'dev');
     addRelicToState(r2c, 'cursed_key');
     r2c = toggleEquipRelicAction(r2c, 'cursed_key');
     const deckBefore3 = r2c.deck.length;

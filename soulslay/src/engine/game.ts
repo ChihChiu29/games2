@@ -62,6 +62,7 @@ export function createNewRun(
   seed: number,
   registry: ContentRegistry,
   ngPlus = 0,
+  initialMode: 'dev' | 'normal' = 'normal',
 ): GameState {
   const cls = registry.classes[classId] ?? Object.values(registry.classes)[0];
   const attrs = { ...cls.startingAttributes };
@@ -80,7 +81,7 @@ export function createNewRun(
 
   return {
     saveVersion: SAVE_VERSION,
-    gameMode: 'dev',
+    gameMode: initialMode,
     seed,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     uidCounter,
@@ -1119,7 +1120,7 @@ export function deserializeSave(raw: string): GameState | null {
       return null;
     }
     if (!parsed.gameMode) {
-      parsed.gameMode = 'dev';
+      parsed.gameMode = 'normal';
     }
     const curNode = parsed.map.nodes[parsed.currentNodeId] ?? parsed.map.nodes[parsed.map.startNodeId];
     if (typeof parsed.playerX !== 'number' || typeof parsed.playerY !== 'number') {

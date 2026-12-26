@@ -358,6 +358,51 @@ export function updatePlayerPositionAction(
   };
 }
 
+function openTreasureNode(
+  state: GameState,
+  node: import('./types').MapNode,
+  registry: ContentRegistry,
+): GameState {
+  const rng = new SeededRng(state.rngState);
+  node.cleared = true;
+  node.active = false;
+  const rareRelics = Object.values(registry.relics).filter(
+    (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
+  );
+  const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
+  const rareCards = Object.values(registry.cards).filter(
+    (c) => c.rarity === 'rare' || c.rarity === 'uncommon',
+  );
+  const shuffled = rng.shuffle(rareCards);
+  // Cursed Key authentic StS Boss Relic drawback: opening a Treasure chest adds a Curse to your deck!
+  const hasCursedKey = state.relics.some((r) => r.equipped && r.defId === 'cursed_key');
+  if (hasCursedKey) {
+    const curseDefs = Object.values(registry.cards).filter((c) => c.type === 'curse');
+    if (curseDefs.length > 0) {
+      const curseDef = rng.pick(curseDefs);
+      state.uidCounter += 1;
+      state.deck.push({ uid: `card_${state.uidCounter}`, defId: curseDef.id, upgrades: 0 });
+      state.toast = `Cursed Key: ${curseDef.name} latched onto your deck!`;
+    }
+  }
+  state.rngState = rng.getState();
+  state.reward = {
+    sourceNodeId: node.id,
+    soulsGained: 75,
+    recoveredBloodstainSouls: 0,
+    cardChoices: shuffled.slice(0, 3).map((c) => c.id),
+    cardClaimed: false,
+    relicDropId,
+    relicClaimed: relicDropId === null,
+    relicPouchGained: false,
+    isBoss: false,
+  };
+  state.souls += 75;
+  state.stats.soulsEarned += 75;
+  state.screen = 'reward';
+  return state;
+}
+
 /**
  * Triggers a friendly POI (Bonfire, Shop, Event, Treasure) when the player clicks it or presses Interact.
  * Bonfires can be teleported to from anywhere once lit/discovered (or anytime in dev mode).
@@ -439,33 +484,7 @@ export function interactWithNodeAction(
       return state;
     }
     if (node.type === 'treasure' && node.active) {
-      const rng = new SeededRng(state.rngState);
-      node.cleared = true;
-      node.active = false;
-      const rareRelics = Object.values(registry.relics).filter(
-        (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
-      );
-      const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
-      const rareCards = Object.values(registry.cards).filter(
-        (c) => c.rarity === 'rare' || c.rarity === 'uncommon',
-      );
-      const shuffled = rng.shuffle(rareCards);
-      state.rngState = rng.getState();
-      state.reward = {
-        sourceNodeId: node.id,
-        soulsGained: 75,
-        recoveredBloodstainSouls: 0,
-        cardChoices: shuffled.slice(0, 3).map((c) => c.id),
-        cardClaimed: false,
-        relicDropId,
-        relicClaimed: relicDropId === null,
-        relicPouchGained: false,
-        isBoss: false,
-      };
-      state.souls += 75;
-      state.stats.soulsEarned += 75;
-      state.screen = 'reward';
-      return state;
+      return openTreasureNode(state, node, registry);
     }
     return state;
   }
@@ -636,33 +655,7 @@ export function moveToNode(
   }
 
   if (node.type === 'treasure' && node.active) {
-    const rng = new SeededRng(state.rngState);
-    node.cleared = true;
-    node.active = false;
-    const rareRelics = Object.values(registry.relics).filter(
-      (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
-    );
-    const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
-    const rareCards = Object.values(registry.cards).filter(
-      (c) => c.rarity === 'rare' || c.rarity === 'uncommon',
-    );
-    const shuffled = rng.shuffle(rareCards);
-    state.rngState = rng.getState();
-    state.reward = {
-      sourceNodeId: node.id,
-      soulsGained: 75,
-      recoveredBloodstainSouls: 0,
-      cardChoices: shuffled.slice(0, 3).map((c) => c.id),
-      cardClaimed: false,
-      relicDropId,
-      relicClaimed: relicDropId === null,
-      relicPouchGained: false,
-      isBoss: false,
-    };
-    state.souls += 75;
-    state.stats.soulsEarned += 75;
-    state.screen = 'reward';
-    return state;
+    return openTreasureNode(state, node, registry);
   }
 
   state.screen = 'map';

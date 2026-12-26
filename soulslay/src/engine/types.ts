@@ -321,7 +321,14 @@ export interface RelicDef {
     | 'channel_lightning_start'
     | 'start_stars'
     | 'start_bone_armor'
-    | 'add_miracle_start';
+    | 'add_miracle_start'
+    | 'start_energy_and_block'
+    | 'start_strength_and_dexterity'
+    | 'start_regen'
+    | 'start_metallicize'
+    | 'start_bleed_all'
+    | 'start_focus_orb'
+    | 'start_plated_armor';
 }
 
 export interface RelicInstance {

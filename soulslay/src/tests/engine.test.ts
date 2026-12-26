@@ -1371,4 +1371,68 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       }
     }
   });
+
+  it('enforces Boss Relic drawbacks (Philosopher Stone, Cursed Key), Slaver Collar dual stats & unique relic effects (Task #10)', () => {
+    // 1. Philosopher's Stone grants +1 Energy/turn AND gives all enemies +1 Strength
+    let r1 = createNewRun('ironclad', 3970, CONTENT_REGISTRY);
+    addRelicToState(r1, 'philosophers_stone');
+    addRelicToState(r1, 'slavers_collar');
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    expect(r1.combat!.energy).toBeGreaterThanOrEqual(r1.combat!.maxEnergy + 1);
+    for (const e of r1.combat!.enemies) {
+      expect(e.statuses.strength).toBeGreaterThanOrEqual(1);
+    }
+    // Slaver's Collar grants BOTH Strength and Dexterity
+    expect(r1.combat!.playerStatuses.strength).toBeGreaterThanOrEqual(2);
+    expect(r1.combat!.playerStatuses.dexterity).toBeGreaterThanOrEqual(2);
+
+    // 2. Cursed Key adds a Curse to deck when opening a Treasure chest (both interact & moveToNode, only when equipped)
+    let r2 = createNewRun('ironclad', 3971, CONTENT_REGISTRY);
+    addRelicToState(r2, 'cursed_key');
+    const treasureNode = Object.values(r2.map.nodes).find((n) => n.type === 'treasure' && n.active)!;
+    const deckBefore = r2.deck.length;
+    r2 = interactWithNodeAction(r2, treasureNode.id, CONTENT_REGISTRY);
+    expect(r2.deck.length).toBe(deckBefore + 1);
+    expect(CONTENT_REGISTRY.cards[r2.deck[r2.deck.length - 1].defId].type).toBe('curse');
+    expect(r2.toast).toContain('Cursed Key');
+
+    // Also via moveToNode when equipped, and NOT when unequipped
+    let r2b = createNewRun('ironclad', 3973, CONTENT_REGISTRY);
+    addRelicToState(r2b, 'cursed_key');
+    const t2 = r2b.map.nodes['ex_secret_crypt'];
+    r2b.map.nodes['ex_bonfire_south'].connections.push(t2.id);
+    const deckBefore2 = r2b.deck.length;
+    r2b = moveToNode(r2b, t2.id, CONTENT_REGISTRY);
+    expect(r2b.deck.length).toBe(deckBefore2 + 1);
+
+    let r2c = createNewRun('ironclad', 3974, CONTENT_REGISTRY);
+    addRelicToState(r2c, 'cursed_key');
+    r2c = toggleEquipRelicAction(r2c, 'cursed_key');
+    const deckBefore3 = r2c.deck.length;
+    r2c = interactWithNodeAction(r2c, Object.values(r2c.map.nodes).find((n) => n.type === 'treasure' && n.active)!.id, CONTENT_REGISTRY);
+    expect(r2c.deck.length).toBe(deckBefore3);
+
+    // 2b. Ember Prism Lv.2 grants +1 Energy and +12 Block (+6 per level)
+    let rPrism = createNewRun('ironclad', 3975, CONTENT_REGISTRY);
+    addRelicToState(rPrism, 'ember_prism');
+    addRelicToState(rPrism, 'ember_prism'); // 2 copies => Lv.2!
+    rPrism.attributes.endurance = 0; // Isolate relic Block
+    rPrism = moveToNode(rPrism, findAdjacentMinionNode(rPrism), CONTENT_REGISTRY);
+    expect(rPrism.combat!.block).toBe(12);
+
+    // 3. Differentiated prototype relics: Ashen Ring (Regen), Iron Bulwark (Metallicize), Cinder Blade (Bleed), Scholar's Lens (Focus), Thorn Crown (Plated Armor)
+    let r3 = createNewRun('ironclad', 3972, CONTENT_REGISTRY);
+    r3.hp = 50;
+    r3.maxRelicEquip = 6;
+    for (const rid of ['ashen_ring', 'iron_bulwark', 'cinder_blade', 'scholars_lens', 'thorn_crown']) {
+      addRelicToState(r3, rid);
+    }
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    expect(r3.hp).toBe(52); // Ashen Ring Regen 2 healed +2 HP on Turn 1!
+    expect(r3.combat!.playerStatuses.regen).toBe(1);
+    expect(r3.combat!.playerStatuses.metallicize).toBeGreaterThanOrEqual(3);
+    expect(r3.combat!.playerStatuses.focus_orb).toBeGreaterThanOrEqual(1);
+    expect(r3.combat!.playerStatuses.plated_armor).toBeGreaterThanOrEqual(4);
+    expect(r3.combat!.enemies[0].statuses.bleed).toBeGreaterThanOrEqual(3);
+  });
 });

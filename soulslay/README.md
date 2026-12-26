@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.9.8 (Task #10 Fix: Shared `openTreasureNode` for Cursed Key & Ember Prism Per-Level Block — OTA Only)
+- **Relic Fidelity Fixes (`game.ts`, `combat.ts`, `engine.test.ts`):** Extracted shared `openTreasureNode` helper so `cursed_key` triggers identically on both `interactWithNodeAction` and `moveToNode` (and never when unequipped); fixed `ember_prism` (`start_energy_and_block`) to compute `getRelicLevel(inst.copies) * 6` matching its `+6 Block per level` description across Lv.1–Lv.5.
+
+### Content v3.9.7 (Task #10: Authentic Boss Relic Drawbacks, Slaver's Collar Dual Stats & Unique Relic Effects — OTA Only)
+- **Boss Relic Drawbacks (`relics.ts`, `combat.ts`, `game.ts`):** Restored authentic StS drawbacks for `philosophers_stone` (all enemies start combat with +1 Strength) and `cursed_key` (opening a Treasure chest adds a Curse to the deck with a toast warning); fixed `slavers_collar` to grant BOTH `+val` Strength and `+val` Dexterity (`start_strength_and_dexterity`).
+- **Differentiated Overlapping Relics (`relics.ts`, `combat.ts`, `engine.test.ts`):** Gave distinct mechanics to `ashen_ring` (Regen), `iron_bulwark` (Metallicize), `cinder_blade` (AOE Bleed), `scholars_lens` (Orb Focus), `thorn_crown` (Plated Armor), and `ember_prism` (+Energy & +Block), plus 26th Vitest regression test.
+
 ### Content v3.9.6 (Task #9 Fix: Keep Cathedral & Forest Arch Landmarks on Solid Land — OTA Only)
 - **Land-Footprint Fix (`landmarks.ts`, `engine.test.ts`):** Shifted `s3d_gl_cathedral` (`2240, 1950`) onto the Golden Plateau Island and `s3d_un_arch_w` (`785, 716`) onto Overgrown Undercroft forest terrain (preserving `y < POI.y` backdrop Y-sorting and `>= 72` POI clearance), and added `isWorldPointWalkable` assertion for all 20 landmarks in Vitest.
 

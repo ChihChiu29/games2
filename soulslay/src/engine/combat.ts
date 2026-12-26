@@ -12,7 +12,7 @@ import {
 } from './attributes';
 import { resolveCard } from './cards';
 import { GATE_BOSS_UNLOCK_LABELS } from './mapGen';
-import { getEquippedRelics, getRelicValue } from './relics';
+import { getEquippedRelics, getRelicLevel, getRelicValue } from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type {
@@ -508,6 +508,13 @@ function triggerRelics(
         combat.energy += val;
         combat.log.push(`${def.name}: +${val} Energy.`);
         break;
+      case 'start_energy_and_block': {
+        combat.energy += val;
+        const blk = getRelicLevel(inst.copies) * 6;
+        gainPlayerBlock(state, combat, blk, registry, rng);
+        combat.log.push(`${def.name}: +${val} Energy, +${blk} Block.`);
+        break;
+      }
       case 'turn_start_energy':
         combat.energy += val;
         break;
@@ -522,6 +529,33 @@ function triggerRelics(
       case 'start_dexterity':
         addStatus(combat.playerStatuses, 'dexterity', val);
         combat.log.push(`${def.name}: +${val} Dexterity.`);
+        break;
+      case 'start_strength_and_dexterity':
+        addStatus(combat.playerStatuses, 'strength', val);
+        addStatus(combat.playerStatuses, 'dexterity', val);
+        combat.log.push(`${def.name}: +${val} Strength & +${val} Dexterity.`);
+        break;
+      case 'start_regen':
+        addStatus(combat.playerStatuses, 'regen', val);
+        combat.log.push(`${def.name}: +${val} Regen.`);
+        break;
+      case 'start_metallicize':
+        addStatus(combat.playerStatuses, 'metallicize', val);
+        combat.log.push(`${def.name}: +${val} Metallicize.`);
+        break;
+      case 'start_bleed_all':
+        for (const enemy of combat.enemies) {
+          if (enemy.hp > 0) addStatus(enemy.statuses, 'bleed', val);
+        }
+        combat.log.push(`${def.name}: Applied ${val} Bleed to ALL enemies.`);
+        break;
+      case 'start_focus_orb':
+        addStatus(combat.playerStatuses, 'focus_orb', val);
+        combat.log.push(`${def.name}: +${val} Focus.`);
+        break;
+      case 'start_plated_armor':
+        addStatus(combat.playerStatuses, 'plated_armor', val);
+        combat.log.push(`${def.name}: +${val} Plated Armor.`);
         break;
       case 'start_artifact':
         addStatus(combat.playerStatuses, 'artifact', val);
@@ -1041,6 +1075,14 @@ export function startCombat(
 
   state.combat = combat;
   state.screen = 'combat';
+
+  // Philosopher's Stone authentic StS Boss Relic drawback: ALL enemies start combat with +1 Strength!
+  if (getEquippedRelics(state).some((r) => r.defId === 'philosophers_stone')) {
+    for (const enemy of combat.enemies) {
+      addStatus(enemy.statuses, 'strength', 1);
+    }
+    combat.log.push("Philosopher's Stone: All enemies gained +1 Strength!");
+  }
 
   triggerRelics(state, combat, registry, rng, 'onBattleStart');
   beginPlayerTurn(state, combat, registry, rng);

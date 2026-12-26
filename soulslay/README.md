@@ -35,6 +35,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v1.4.0 (Hand-Crafted Landmark Map, DEV/NORMAL Fog-of-War Modes & Safe-Path Auto-Travel — OTA Only)
+- **Hand-Crafted Image-Aligned World Map (`mapGen.ts`):** Placed 81 iconic locations pixel-accurately onto the real painted landmarks of `world_atlas_parchment.webp` (towers, ruined courtyards, forest lakes, twin aqueducts, mountain peaks, obsidian citadel, gilded cathedral) connected by sparse, sensible geography-respecting trails — with all 19 StS 1+2 Bosses, 18 Bonfires, shortcuts, and hidden vaults.
+- **Two Modes (`DEV` / `NORMAL` Fog of War):** Added `gameMode: 'dev' | 'normal'` (defaulting to `'dev'` for now, toggleable in Top HUD). `DEV` reveals the entire world map; `NORMAL` hides unexplored regions under Fog of War until discovered by exploration.
+- **Direct Single-Click Auto-Trigger & Safe-Path Multi-Hop Travel:** Clicking any adjacent node moves there and immediately auto-triggers Battle, Shop, Event, Bonfire, or Treasure. Clicking any non-adjacent node automatically walks along the shortest safe cleared path (`findSafePathToNode`) and auto-triggers the destination — refusing to bypass active undefeated enemies.
+
 ### Content v1.3.0 (True Non-Grid Organic Continental World Map & Hand-Illustrated Parchment Atlas — OTA Only)
 - **Zero-Grid Organic Continental Generator (`mapGen.ts`):** Completely replaced the old 10×6 rectangular grid with sweeping cubic-Bezier pilgrimage roads, looping Dark Souls side-wings, outward scenic spurs, hidden dead-end secret alcoves, and 55-pass 2D force-directed + Laplacian curve relaxation (~199 nodes across 6 spiral-ring regions, avg degree ~2.11, 0 softlocks).
 - **Hand-Illustrated Antique Fantasy Continent (`world_atlas_parchment.webp`):** Replaced tiled region boxes with a single 1920×1080 hand-inked parchment continent illustration (coastal waves, SW ruined hills, NW mossy forests, N sunken aqueduct city, NE craggy violet highlands, SE crimson volcanic citadel, and Center-South gilded cathedral island) aligned directly beneath the interactive trails.

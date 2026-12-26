@@ -44,6 +44,7 @@ export function createNewRun(
 
   return {
     saveVersion: SAVE_VERSION,
+    gameMode: 'dev',
     seed,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     uidCounter,
@@ -86,13 +87,83 @@ export function createNewRun(
   };
 }
 
-export function canTravelToNode(state: GameState, targetNodeId: string): boolean {
-  const current = state.map.nodes[state.currentNodeId];
+/** Under 'dev' mode, all nodes are revealed. Under 'normal' mode, Fog of War hides unexplored nodes. */
+export function isNodeDiscovered(state: GameState, nodeId: string): boolean {
+  const node = state.map.nodes[nodeId];
+  if (!node) return false;
+  if (state.gameMode === 'dev') return true;
+  if (node.visited || node.lit) return true;
+  return node.connections.some((cid) => state.map.nodes[cid]?.visited);
+}
+
+/**
+ * Finds the shortest SAFE path from currentNodeId to targetNodeId.
+ * - Intermediate nodes must be unlocked, discovered, and NOT an active undefeated combat node.
+ * - The target node itself may be an active combat node (auto-triggered on arrival!).
+ */
+export function findSafePathToNode(state: GameState, targetNodeId: string): string[] | null {
+  const startId = state.currentNodeId;
   const target = state.map.nodes[targetNodeId];
-  if (!current || !target) return false;
-  if (targetNodeId === state.currentNodeId) return true;
-  if (target.lockedByBossId && !state.map.nodes[target.lockedByBossId]?.cleared) return false;
-  return current.connections.includes(targetNodeId);
+  if (!state.map.nodes[startId] || !target) return null;
+  if (targetNodeId === startId) return [startId];
+  if (target.lockedByBossId && !state.map.nodes[target.lockedByBossId]?.cleared) return null;
+  if (!isNodeDiscovered(state, targetNodeId)) return null;
+
+  const isCombatBlocking = (nid: string): boolean => {
+    const n = state.map.nodes[nid];
+    if (!n) return true;
+    return (n.type === 'minion' || n.type === 'elite' || n.type === 'boss') && n.active;
+  };
+
+  const visited = new Set<string>([startId]);
+  const parent: Record<string, string> = {};
+  const queue: string[] = [startId];
+
+  while (queue.length > 0) {
+    const curId = queue.shift()!;
+    const curNode = state.map.nodes[curId];
+    if (!curNode) continue;
+
+    for (const nxtId of curNode.connections) {
+      if (visited.has(nxtId)) continue;
+      const nxt = state.map.nodes[nxtId];
+      if (!nxt) continue;
+      if (nxt.lockedByBossId && !state.map.nodes[nxt.lockedByBossId]?.cleared) continue;
+      if (!isNodeDiscovered(state, nxtId)) continue;
+
+      if (nxtId === targetNodeId) {
+        const path: string[] = [targetNodeId];
+        let step = curId;
+        while (step !== startId) {
+          path.push(step);
+          step = parent[step];
+        }
+        path.push(startId);
+        return path.reverse();
+      }
+
+      // Intermediate nodes MUST be safe (cannot walk past active enemies!)
+      if (isCombatBlocking(nxtId)) continue;
+      visited.add(nxtId);
+      parent[nxtId] = curId;
+      queue.push(nxtId);
+    }
+  }
+  return null;
+}
+
+export function canTravelToNode(state: GameState, targetNodeId: string): boolean {
+  return findSafePathToNode(state, targetNodeId) !== null;
+}
+
+export function toggleGameModeAction(prevState: GameState): GameState {
+  const state = cloneState(prevState);
+  state.gameMode = state.gameMode === 'dev' ? 'normal' : 'dev';
+  state.toast =
+    state.gameMode === 'dev'
+      ? 'DEV Mode: Full World Map revealed.'
+      : 'NORMAL Mode: Fog of War enabled — explore to uncover the map.';
+  return state;
 }
 
 export function moveToNode(
@@ -100,8 +171,26 @@ export function moveToNode(
   targetNodeId: string,
   registry: ContentRegistry,
 ): GameState {
-  if (!canTravelToNode(prevState, targetNodeId)) return prevState;
+  const path = findSafePathToNode(prevState, targetNodeId);
+  if (!path) return prevState;
   const state = cloneState(prevState);
+
+  // Walk along every intermediate safe node, marking visited & recovering any safe bloodstain along the way
+  for (let i = 1; i < path.length - 1; i++) {
+    const mid = state.map.nodes[path[i]];
+    if (mid) {
+      mid.visited = true;
+      if (mid.type === 'bonfire' && !mid.lit) {
+        mid.lit = true;
+        mid.cleared = true;
+      }
+      if (state.bloodstain && state.bloodstain.nodeId === mid.id && !mid.active) {
+        state.souls += state.bloodstain.souls;
+        state.bloodstain = null;
+      }
+    }
+  }
+
   const node = state.map.nodes[targetNodeId];
   state.currentNodeId = targetNodeId;
   node.visited = true;
@@ -603,6 +692,9 @@ export function deserializeSave(raw: string): GameState | null {
     const parsed = JSON.parse(raw) as GameState;
     if (!parsed || parsed.saveVersion !== SAVE_VERSION || !parsed.map || !parsed.deck) {
       return null;
+    }
+    if (!parsed.gameMode) {
+      parsed.gameMode = 'dev';
     }
     return parsed;
   } catch {

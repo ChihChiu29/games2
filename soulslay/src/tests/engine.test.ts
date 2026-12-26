@@ -18,6 +18,8 @@ import {
   endTurnAction,
   finishEnemyTurnAction,
   finishReward,
+  findSafePathToNode,
+  isNodeDiscovered,
   levelUpAttribute,
   moveToNode,
   playCardAction,
@@ -28,6 +30,7 @@ import {
   serializeSave,
   startNextNgPlus,
   toggleEquipRelicAction,
+  toggleGameModeAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
 import { addRelicToState, getRelicLevel, getRelicValue } from '../engine/relics';
@@ -61,9 +64,9 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run1.hp).toBe(computeMaxHp(68, run1.attributes));
 
     const allNodes = Object.values(run1.map.nodes);
-    expect(allNodes.length).toBeGreaterThanOrEqual(190);
+    expect(allNodes.length).toBe(81);
     expect(run1.map.biomes.length).toBe(6);
-    expect(run1.map.finalBossNodeId).toBeTruthy();
+    expect(run1.map.finalBossNodeId).toBe('gl_corrupt_heart');
 
     // Verify 100% BFS reachability from startNodeId
     const visited = new Set<string>();
@@ -87,7 +90,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
     // Secrets & ALL 19 StS 1+2 Bosses represented on the map!
     const secretNodes = allNodes.filter((n) => n.secret);
-    expect(secretNodes.length).toBeGreaterThanOrEqual(12);
+    expect(secretNodes.length).toBe(6);
 
     const bossNodes = allNodes.filter((n) => n.type === 'boss');
     expect(bossNodes.length).toBe(19);
@@ -483,5 +486,43 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     heartRun = playCardAction(heartRun, 'h_st', heartRun.combat!.enemies[0].uid, CONTENT_REGISTRY);
     expect(heartRun.combat!.enemies[0].maxHp - heartRun.combat!.enemies[0].hp).toBe(200);
     expect(hpPreCard - heartRun.hp).toBe(2); // Beat of Death dealt 2!
+  });
+
+  it('supports DEV vs NORMAL Fog-of-War modes and safe-path multi-hop auto-travel', () => {
+    let run = createNewRun('ironclad', 4242, CONTENT_REGISTRY);
+    // Default is DEV mode: all 81 nodes discovered
+    expect(run.gameMode).toBe('dev');
+    expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(true);
+
+    // Toggle to NORMAL mode: Fog of War hides far nodes, reveals only start + adjacent frontier
+    run = toggleGameModeAction(run);
+    expect(run.gameMode).toBe('normal');
+    expect(isNodeDiscovered(run, 'ex_bonfire_south')).toBe(true);
+    expect(isNodeDiscovered(run, 'ex_courtyard')).toBe(true);
+    expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(false);
+    expect(isNodeDiscovered(run, 'ex_strait_tower')).toBe(false);
+
+    // Switch back to DEV mode
+    run = toggleGameModeAction(run);
+    expect(run.gameMode).toBe('dev');
+
+    // Non-adjacent target blocked by active enemies -> NO safe path!
+    expect(findSafePathToNode(run, 'ex_strait_tower')).toBeNull();
+
+    // Clear intermediate nodes -> safe path opens automatically!
+    run.map.nodes.ex_south_ruins.active = false;
+    run.map.nodes.ex_south_ruins.cleared = true;
+    run.map.nodes.ex_east_gate.active = false;
+    run.map.nodes.ex_east_gate.cleared = true;
+
+    const safePath = findSafePathToNode(run, 'ex_strait_tower');
+    expect(safePath).toEqual(['ex_bonfire_south', 'ex_south_ruins', 'ex_east_gate', 'ex_strait_tower']);
+
+    // Clicking non-adjacent Shop auto-walks along safe path and auto-triggers Shop!
+    run = moveToNode(run, 'ex_strait_tower', CONTENT_REGISTRY);
+    expect(run.currentNodeId).toBe('ex_strait_tower');
+    expect(run.screen).toBe('shop');
+    expect(run.map.nodes.ex_south_ruins.visited).toBe(true);
+    expect(run.map.nodes.ex_east_gate.visited).toBe(true);
   });
 });

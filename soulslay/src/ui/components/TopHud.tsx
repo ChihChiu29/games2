@@ -12,6 +12,7 @@ interface TopHudProps {
   otaReadyVersion: string | null;
   procRelicId: string | null;
   onApplyOta: () => void;
+  onToggleGameMode: () => void;
   onToggleFastMode: () => void;
   onToggleMute: () => void;
   onOpenDeck: () => void;
@@ -27,6 +28,7 @@ export function TopHud({
   otaReadyVersion,
   procRelicId,
   onApplyOta,
+  onToggleGameMode,
   onToggleFastMode,
   onToggleMute,
   onOpenDeck,
@@ -112,6 +114,16 @@ export function TopHud({
             ↻ v{otaReadyVersion}
           </button>
         )}
+        <button
+          type="button"
+          className="hud-ghost-btn"
+          style={{ color: state.gameMode === 'dev' ? '#f2c14e' : '#9ed4cf' }}
+          onClick={onToggleGameMode}
+          title="Toggle Map Mode: DEV (full map revealed) / NORMAL (Fog of War)"
+          data-testid="btn-game-mode"
+        >
+          {state.gameMode === 'dev' ? 'DEV' : 'FOG'}
+        </button>
         <button
           type="button"
           className="hud-ghost-btn"

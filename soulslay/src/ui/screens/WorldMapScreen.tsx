@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
-import { canTravelToNode } from '../../engine/game';
+import { canTravelToNode, findSafePathToNode, isNodeDiscovered } from '../../engine/game';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
 import { getHeroArt } from '../artMap';
@@ -73,12 +73,13 @@ function curvedEdgePath(a: MapNode, b: MapNode): string {
 
 export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProps) {
   const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const currentNode = state.map.nodes[state.currentNodeId];
 
-  // Camera state (world center X, Y and zoom factor) for smooth pan/zoom across the giant 6-Area Atlas!
+  // Camera state (world center X, Y and zoom factor) for smooth pan/zoom across the hand-crafted Continent!
   const [cam, setCam] = useState<{ cx: number; cy: number; zoom: number }>({
-    cx: currentNode?.x ?? 380,
-    cy: currentNode?.y ?? 420,
+    cx: currentNode?.x ?? 900,
+    cy: currentNode?.y ?? 2020,
     zoom: 1.0,
   });
   const panRef = useRef<{ active: boolean; sx: number; sy: number; scx: number; scy: number; moved: boolean }>({
@@ -99,17 +100,25 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
 
   const nodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
 
-  // Secret nodes remain hidden until any adjacent node has been visited!
-  const isNodeRevealed = (node: MapNode): boolean => {
-    if (!node.secret || node.visited) return true;
-    return node.connections.some((cid) => state.map.nodes[cid]?.visited);
-  };
-
+  // Under 'dev' mode: all nodes revealed. Under 'normal' mode: Fog of War hides undiscovered nodes!
   const visibleNodes = useMemo(
-    () => nodes.filter((n) => isNodeRevealed(n)),
-    [nodes, state.map.nodes],
+    () => nodes.filter((n) => isNodeDiscovered(state, n.id)),
+    [nodes, state],
   );
   const visibleSet = useMemo(() => new Set(visibleNodes.map((n) => n.id)), [visibleNodes]);
+
+  // Compute safe-path preview edge set when hovering a reachable node
+  const previewPathEdges = useMemo(() => {
+    const out = new Set<string>();
+    const targetId = hoveredId ?? inspectedId;
+    if (!targetId || targetId === state.currentNodeId) return out;
+    const path = findSafePathToNode(state, targetId);
+    if (!path || path.length < 2) return out;
+    for (let i = 0; i < path.length - 1; i++) {
+      out.add([path[i], path[i + 1]].sort().join('--'));
+    }
+    return out;
+  }, [hoveredId, inspectedId, state]);
 
   // Deduplicate active connections between visible nodes
   const edges = useMemo(() => {
@@ -149,8 +158,11 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
     return out;
   }, [visibleNodes, state.map.nodes]);
 
-  const inspected = inspectedId ? state.map.nodes[inspectedId] ?? null : null;
+  const inspected = (inspectedId ?? hoveredId) ? state.map.nodes[(inspectedId ?? hoveredId)!] ?? null : null;
 
+  // Direct Click-to-Travel & Auto-Trigger!
+  // Clicking any reachable node (adjacent OR non-adjacent with a safe path) moves immediately and auto-triggers it.
+  // Clicking a blocked/unreachable node inspects it so the player sees what blocks the road.
   const handleNodeClick = (node: MapNode) => {
     if (panRef.current.moved) return;
     const canEnter =
@@ -158,7 +170,8 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
         ? node.type === 'bonfire' || node.type === 'shop'
         : canTravelToNode(state, node.id);
 
-    if (inspectedId === node.id && canEnter) {
+    if (canEnter) {
+      setInspectedId(null);
       onTravel(node.id);
       return;
     }
@@ -315,21 +328,22 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
           />
         ))}
 
-        {/* Inked Curved Trails */}
+        {/* Inked Curved Trails (safe-path preview glows bright ember-crimson!) */}
         {edges.map(({ a, b, key, locked }) => {
           const isCurrentEdge = a.id === state.currentNodeId || b.id === state.currentNodeId;
+          const isPreviewPath = previewPathEdges.has(key);
           const isExplored = a.visited || b.visited;
           return (
             <path
               key={key}
               d={curvedEdgePath(a, b)}
               fill="none"
-              stroke={locked ? '#7a2020' : isCurrentEdge ? '#8c2f0c' : '#4a3523'}
-              strokeWidth={isCurrentEdge ? 3.4 : isExplored ? 2.2 : 1.5}
-              strokeDasharray={locked ? '2 7' : isCurrentEdge ? '7 6' : '3 7'}
+              stroke={locked ? '#7a2020' : isPreviewPath ? '#c93e0e' : isCurrentEdge ? '#8c2f0c' : '#4a3523'}
+              strokeWidth={isPreviewPath ? 4.4 : isCurrentEdge ? 3.4 : isExplored ? 2.4 : 1.7}
+              strokeDasharray={locked ? '2 7' : isPreviewPath || isCurrentEdge ? '8 5' : '3 7'}
               strokeLinecap="round"
-              opacity={isCurrentEdge ? 0.95 : isExplored ? 0.68 : 0.34}
-              className={isCurrentEdge ? 'map-trail-active' : undefined}
+              opacity={isPreviewPath ? 1 : isCurrentEdge ? 0.95 : isExplored ? 0.72 : 0.45}
+              className={isPreviewPath || isCurrentEdge ? 'map-trail-active' : undefined}
             />
           );
         })}
@@ -356,6 +370,8 @@ export function WorldMapScreen({ state, registry, onTravel }: WorldMapScreenProp
               transform={`translate(${node.x}, ${node.y})`}
               style={{ cursor: 'pointer' }}
               opacity={isNearby || node.type === 'boss' || node.type === 'bonfire' ? 1 : 0.52}
+              onMouseEnter={() => setHoveredId(node.id)}
+              onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
               onClick={(e) => {
                 e.stopPropagation();
                 handleNodeClick(node);

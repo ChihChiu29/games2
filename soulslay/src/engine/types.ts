@@ -503,8 +503,11 @@ export interface RunStats {
   cardsPlayed: number;
 }
 
+export type GameMode = 'dev' | 'normal';
+
 export interface GameState {
   saveVersion: number;
+  gameMode: GameMode;
   seed: number;
   rngState: number;
   uidCounter: number;

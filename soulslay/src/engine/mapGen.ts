@@ -2,525 +2,312 @@ import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type { MapNode, MapNodeType, WorldMap } from './types';
 
-interface Vec2 {
+interface HandcraftedNodeSpec {
+  id: string;
+  areaIndex: number;
+  biomeId: string;
+  name: string;
+  type: MapNodeType;
   x: number;
   y: number;
+  enemyIds?: string[];
+  secret?: boolean;
+  lockedByBossId?: string;
+  unlocksShortcut?: { fromNodeId: string; toNodeId: string; label: string };
 }
 
-interface RegionSpec {
-  id: string;
-  namePrefix: string;
-  center: Vec2;
-  radiusX: number;
-  radiusY: number;
-  entry: Vec2;
-  exit: Vec2;
-  /** Outward normal hints for the 2 looping Dark Souls wings */
-  wingADir: Vec2;
-  wingBDir: Vec2;
-  bonfireNames: [string, string, string];
-  minions: string[][];
-  elites: string[];
-  bosses: [string, string, string];
-  finalBoss?: string;
-  locationWords: string[];
-}
+const MINION_POOLS: Record<string, string[][]> = {
+  exordium_outskirts: [['cultist'], ['jaw_worm'], ['red_louse', 'red_louse'], ['acid_slime'], ['blue_slaver'], ['cultist', 'red_louse']],
+  overgrown_undercroft: [['shrinker_beetle'], ['frog_knight'], ['living_fog'], ['shrinker_beetle', 'living_fog'], ['frog_knight', 'shrinker_beetle']],
+  sunken_city: [['byrd', 'byrd'], ['snake_plant'], ['snecko'], ['byrd', 'snake_plant']],
+  hive_and_gloam: [['spiny_toad'], ['decimillipede'], ['spiny_toad', 'decimillipede'], ['living_fog', 'spiny_toad']],
+  beyond_citadel: [['orb_walker'], ['spire_growth'], ['orb_walker', 'spire_growth']],
+  glory_abyssal_heart: [['devoted_sculptor'], ['axebot'], ['devoted_sculptor', 'axebot']],
+};
 
 /**
- * 6 Organic Continental Regions arranged in a grand Dark Souls Spiral-Ring Continent (4600 x 2800):
- *   SW (I. Exordium) -> NW (II. Undercroft) -> N (III. Sunken City)
- *   -> NE (IV. Hive & Gloam) -> SE (V. Beyond Citadel) -> Center-South (VI. Glory & Abyssal Heart)
+ * Hand-crafted Landmark Locations aligned pixel-accurately to `world_atlas_parchment.webp` (4600 x 2800).
+ * Every node sits directly on a painted tower, ruin, aqueduct, forest clearing, peak, citadel, or cathedral.
  */
-export const CONTINENT_REGIONS: RegionSpec[] = [
-  {
-    id: 'exordium_outskirts',
-    namePrefix: 'Exordium',
-    center: { x: 920, y: 1980 },
-    radiusX: 520,
-    radiusY: 410,
-    entry: { x: 640, y: 2180 },
-    exit: { x: 860, y: 1520 },
-    wingADir: { x: -0.7, y: -0.5 },
-    wingBDir: { x: 0.9, y: 0.3 },
-    bonfireNames: ['Shrine of Embers', 'Watchtower Hearth', 'Shattered Gate Fire'],
-    minions: [['cultist'], ['jaw_worm'], ['red_louse', 'red_louse'], ['acid_slime'], ['blue_slaver'], ['cultist', 'red_louse']],
-    elites: ['gremlin_nob', 'lagavulin', 'sentry_construct'],
-    bosses: ['boss_slime_boss', 'boss_hexaghost', 'boss_guardian'],
-    locationWords: ['Watchgate', 'Ash Road', 'Kennels', 'Ruined Wall', 'Slime Pit', 'Cinder Bridge', 'Louse Warren', 'Broken Arch', 'Crypt Steps', 'Outer Bastion', 'Weeping Ridge', 'Ashen Ford'],
-  },
-  {
-    id: 'overgrown_undercroft',
-    namePrefix: 'Undercroft',
-    center: { x: 960, y: 840 },
-    radiusX: 620,
-    radiusY: 480,
-    entry: { x: 760, y: 1260 },
-    exit: { x: 1520, y: 740 },
-    wingADir: { x: -0.9, y: -0.5 },
-    wingBDir: { x: 0.4, y: 0.9 },
-    bonfireNames: ['Mossy Hearth', 'Root-Bound Brazier', 'Canopy Pyre'],
-    minions: [['shrinker_beetle'], ['frog_knight'], ['living_fog'], ['shrinker_beetle', 'living_fog'], ['frog_knight', 'shrinker_beetle']],
-    elites: ['phantasmal_gardener', 'skulking_colony'],
-    bosses: ['boss_the_kin', 'boss_ceremonial_beast', 'boss_vantom'],
-    locationWords: ['Bramble Path', 'Spore Hollow', 'Lily Marsh', 'Sunken Root', 'Mist Gorge', 'Fungal Nave', 'Thorn Walk', 'Dew Cavern', 'Moss Crossing', 'Canopy Ruin', 'Briar Descent', 'Fern Arch'],
-  },
-  {
-    id: 'sunken_city',
-    namePrefix: 'Sunken City',
-    center: { x: 2300, y: 720 },
-    radiusX: 640,
-    radiusY: 460,
-    entry: { x: 1740, y: 740 },
-    exit: { x: 2880, y: 760 },
-    wingADir: { x: 0, y: -1 },
-    wingBDir: { x: 0, y: 1 },
-    bonfireNames: ['Aqueduct Fire', 'Clockwork Hearth', 'Colosseum Brazier'],
-    minions: [['byrd', 'byrd'], ['snake_plant'], ['snecko'], ['byrd', 'snake_plant']],
-    elites: ['book_of_stabbing', 'taskmaster'],
-    bosses: ['boss_the_collector', 'boss_the_champ', 'boss_bronze_automaton'],
-    locationWords: ['Drowned Plaza', 'Iron Causeway', 'Bell Tower', 'Scribe Hall', 'Arena Steps', 'Sunken Market', 'Gilded Sewer', 'Viaduct Span', 'Foundry Lane', 'Lower Spire', 'Cistern Walk', 'Flooded Gate'],
-  },
-  {
-    id: 'hive_and_gloam',
-    namePrefix: 'Hive & Gloam',
-    center: { x: 3640, y: 860 },
-    radiusX: 620,
-    radiusY: 480,
-    entry: { x: 3100, y: 780 },
-    exit: { x: 3760, y: 1320 },
-    wingADir: { x: 0.7, y: -0.8 },
-    wingBDir: { x: -0.7, y: 0.6 },
-    bonfireNames: ['Chitin Hearth', 'Gloam Lantern', 'Abyssal Nectar Fire'],
-    minions: [['spiny_toad'], ['decimillipede'], ['spiny_toad', 'decimillipede'], ['living_fog', 'spiny_toad']],
-    elites: ['soul_nexus', 'terror_eel'],
-    bosses: ['boss_kaiser_crab', 'boss_knowledge_demon', 'boss_insatiable'],
-    locationWords: ['Comb Gallery', 'Dusk Tunnel', 'Tidal Chasm', 'Whispering Hive', 'Larva Vault', 'Ink Trench', 'Spore Spire', 'Shell Causeway', 'Gloam Bridge', 'Maw Antechamber', 'Resin Hollow', 'Abyssal Ledge'],
-  },
-  {
-    id: 'beyond_citadel',
-    namePrefix: 'Beyond Citadel',
-    center: { x: 3740, y: 1960 },
-    radiusX: 500,
-    radiusY: 420,
-    entry: { x: 3760, y: 1520 },
-    exit: { x: 3260, y: 2040 },
-    wingADir: { x: 0.85, y: 0.25 },
-    wingBDir: { x: -0.1, y: 0.95 },
-    bonfireNames: ['Astral Bonfire', 'Pendulum Hearth', 'Sanctum Flame'],
-    minions: [['orb_walker'], ['spire_growth'], ['orb_walker', 'spire_growth']],
-    elites: ['giant_head', 'nemesis'],
-    bosses: ['boss_donu_and_deca', 'boss_time_eater', 'boss_awakened_one'],
-    locationWords: ['Starlit Nave', 'Hourglass Hall', 'Monolith Court', 'Void Balcony', 'Obsidian Stair', 'Echo Cloister', 'Celestial Span', 'Cursed Reliquary', 'Shattered Spire', 'High Choir', 'Astrolabe Walk', 'Rift Terrace'],
-  },
-  {
-    id: 'glory_abyssal_heart',
-    namePrefix: 'Glory',
-    center: { x: 2020, y: 2060 },
-    radiusX: 460,
-    radiusY: 360,
-    entry: { x: 2420, y: 2040 },
-    exit: { x: 1840, y: 2040 },
-    wingADir: { x: 0.1, y: -0.95 },
-    wingBDir: { x: -0.1, y: 0.95 },
-    bonfireNames: ['Threshold Bonfire', 'Gilded Kiln', 'Kiln of the Heart'],
-    minions: [['devoted_sculptor'], ['axebot'], ['devoted_sculptor', 'axebot']],
-    elites: ['spire_shield_spear'],
-    bosses: ['boss_queen', 'boss_test_subject', 'boss_doormaker'],
-    finalBoss: 'boss_corrupt_heart',
-    locationWords: ['Marble Promenade', 'Clockwork Nave', 'Sovereign Steps', 'Gilded Gallery', 'Mirror Corridor', 'Threshold Hall', 'Radiant Bridge', 'Crowned Vault', 'Vessel Chamber', 'Heart Approach', 'Chalice Walk', 'Throne Nave'],
-  },
+const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
+  // === REGION I: EXORDIUM OUTSKIRTS (SW Coastal Hills) ===
+  { id: 'ex_bonfire_south', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Shrine of Embers', type: 'bonfire', x: 900, y: 2240 },
+  { id: 'ex_south_ruins', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Shattered Wall', type: 'minion', x: 1180, y: 2180 },
+  { id: 'ex_secret_crypt', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Illusory Coastal Vault', type: 'treasure', x: 1280, y: 2320, secret: true },
+  { id: 'ex_west_bluff', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ashen Bluff', type: 'minion', x: 640, y: 2020 },
+  { id: 'ex_courtyard', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ruined Courtyard', type: 'minion', x: 920, y: 1900 },
+  { id: 'ex_east_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Cinder Arch', type: 'minion', x: 1220, y: 1920 },
+  { id: 'ex_strait_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Strait Watchtower Peddler', type: 'shop', x: 1340, y: 1810 },
+  { id: 'ex_hill_shrine', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Weeping Ridge Shrine', type: 'event', x: 440, y: 1780 },
+  { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Slime Boss', type: 'boss', x: 580, y: 1620, enemyIds: ['boss_slime_boss'], unlocksShortcut: { fromNodeId: 'ex_bonfire_south', toNodeId: 'ex_bonfire_mid', label: 'Watchtower Shortcut (Shrine of Embers ↔ Watchtower Hearth)' } },
+  { id: 'ex_ridge_pass', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ridge Pass', type: 'minion', x: 820, y: 1710 },
+  { id: 'ex_bonfire_mid', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Watchtower Hearth', type: 'bonfire', x: 980, y: 1620 },
+  { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Gremlin Nob', type: 'elite', x: 1090, y: 1510, enemyIds: ['gremlin_nob'] },
+  { id: 'ex_hex_altar', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Hexaghost', type: 'boss', x: 680, y: 1430, enemyIds: ['boss_hexaghost'] },
+  { id: 'ex_guardian_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'The Guardian', type: 'boss', x: 960, y: 1350, enemyIds: ['boss_guardian'] },
+
+  // === REGION II: OVERGROWN UNDERCROFT (NW Forest & River Valley) ===
+  { id: 'un_bonfire_south', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Mossy Hearth', type: 'bonfire', x: 750, y: 1220 },
+  { id: 'un_west_woods', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Bramble Thicket', type: 'minion', x: 580, y: 1120 },
+  { id: 'un_river_fork', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Briar River Fork', type: 'minion', x: 960, y: 1120 },
+  { id: 'un_southeast_grove', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Spore Clearing Shrine', type: 'event', x: 1220, y: 1170 },
+  { id: 'un_bay_islet', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Illusory Root Islet', type: 'treasure', x: 1590, y: 1260, secret: true },
+  { id: 'un_central_glade', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Root-Bound Brazier', type: 'bonfire', x: 880, y: 950 },
+  { id: 'un_kin_hollow', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Kin', type: 'boss', x: 720, y: 780, enemyIds: ['boss_the_kin'], unlocksShortcut: { fromNodeId: 'un_bonfire_south', toNodeId: 'un_central_glade', label: 'Forest Root Shortcut (Mossy Hearth ↔ Root-Bound Brazier)' } },
+  { id: 'un_north_woods', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Ancient Canopy', type: 'minion', x: 880, y: 610 },
+  { id: 'un_west_shrine', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Fungal Peddler', type: 'shop', x: 1170, y: 620 },
+  { id: 'un_marsh_lake', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Lily Marsh', type: 'minion', x: 1220, y: 840 },
+  { id: 'un_beast_lair', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Ceremonial Beast', type: 'boss', x: 1500, y: 780, enemyIds: ['boss_ceremonial_beast'] },
+  { id: 'un_canopy_bonfire', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Canopy Pyre', type: 'bonfire', x: 1470, y: 1020 },
+  { id: 'un_east_crossing', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Phantasmal Gardener', type: 'elite', x: 1760, y: 950, enemyIds: ['phantasmal_gardener'] },
+  { id: 'un_vantom_gate', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Vantom', type: 'boss', x: 1860, y: 740, enemyIds: ['boss_vantom'] },
+
+  // === REGION III: THE SUNKEN CITY (North Coast & Aqueducts) ===
+  { id: 'sc_bonfire_west', areaIndex: 2, biomeId: 'sunken_city', name: 'Aqueduct Fire', type: 'bonfire', x: 2040, y: 610 },
+  { id: 'sc_north_ruins', areaIndex: 2, biomeId: 'sunken_city', name: 'Illusory Causeway Vault', type: 'treasure', x: 2080, y: 420, secret: true },
+  { id: 'sc_upper_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Upper Aqueduct', type: 'minion', x: 2170, y: 730 },
+  { id: 'sc_lower_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Lower Aqueduct', type: 'minion', x: 2170, y: 960 },
+  { id: 'sc_bay_isles', areaIndex: 2, biomeId: 'sunken_city', name: 'The Collector', type: 'boss', x: 2430, y: 1150, enemyIds: ['boss_the_collector'], unlocksShortcut: { fromNodeId: 'sc_bonfire_west', toNodeId: 'sc_bonfire_clock', label: 'Aqueduct Sluice Shortcut (Aqueduct Fire ↔ Clockwork Hearth)' } },
+  { id: 'sc_drowned_plaza', areaIndex: 2, biomeId: 'sunken_city', name: 'Drowned Plaza', type: 'minion', x: 2420, y: 840 },
+  { id: 'sc_bonfire_clock', areaIndex: 2, biomeId: 'sunken_city', name: 'Clockwork Hearth', type: 'bonfire', x: 2540, y: 680 },
+  { id: 'sc_north_citadel', areaIndex: 2, biomeId: 'sunken_city', name: 'Grand Cistern Peddler', type: 'shop', x: 2580, y: 520 },
+  { id: 'sc_high_spires', areaIndex: 2, biomeId: 'sunken_city', name: 'Book of Stabbing', type: 'elite', x: 2700, y: 680, enemyIds: ['book_of_stabbing'] },
+  { id: 'sc_south_canal', areaIndex: 2, biomeId: 'sunken_city', name: 'Gilded Sewer Shrine', type: 'event', x: 2660, y: 980 },
+  { id: 'sc_champ_arena', areaIndex: 2, biomeId: 'sunken_city', name: 'The Champ', type: 'boss', x: 2840, y: 440, enemyIds: ['boss_the_champ'] },
+  { id: 'sc_bonfire_east', areaIndex: 2, biomeId: 'sunken_city', name: 'Colosseum Brazier', type: 'bonfire', x: 2850, y: 780 },
+  { id: 'sc_foundry_span', areaIndex: 2, biomeId: 'sunken_city', name: 'Foundry Cache', type: 'treasure', x: 2980, y: 920 },
+  { id: 'sc_automaton_gate', areaIndex: 2, biomeId: 'sunken_city', name: 'Bronze Automaton', type: 'boss', x: 3030, y: 680, enemyIds: ['boss_bronze_automaton'] },
+
+  // === REGION IV: THE HIVE & GLOAM (NE Craggy Mountains & Chasm) ===
+  { id: 'hg_bonfire_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Chitin Hearth', type: 'bonfire', x: 3220, y: 640 },
+  { id: 'hg_north_ridge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Jagged Ridge', type: 'minion', x: 3430, y: 550 },
+  { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Knowledge Demon', type: 'boss', x: 3680, y: 460, enemyIds: ['boss_knowledge_demon'], unlocksShortcut: { fromNodeId: 'hg_bonfire_pass', toNodeId: 'hg_bonfire_gloam', label: 'Chasm Rope Shortcut (Chitin Hearth ↔ Gloam Lantern)' } },
+  { id: 'hg_west_crag', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Dusk Crag Shrine', type: 'event', x: 3180, y: 860 },
+  { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Soul Nexus', type: 'elite', x: 3440, y: 800, enemyIds: ['soul_nexus'] },
+  { id: 'hg_spire_nest', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Kaiser Crab', type: 'boss', x: 3660, y: 740, enemyIds: ['boss_kaiser_crab'] },
+  { id: 'hg_bonfire_gloam', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Gloam Lantern', type: 'bonfire', x: 3540, y: 970 },
+  { id: 'hg_east_ledge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Illusory Resin Vault', type: 'treasure', x: 3910, y: 860, secret: true },
+  { id: 'hg_south_chasm', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Gorge Peddler', type: 'shop', x: 3320, y: 1080 },
+  { id: 'hg_west_shelf', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Tidal Chasm Cache', type: 'treasure', x: 3140, y: 1260 },
+  { id: 'hg_bonfire_deep', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Nectar Fire', type: 'bonfire', x: 3580, y: 1180 },
+  { id: 'hg_east_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Spore Pass Shrine', type: 'event', x: 3840, y: 1160 },
+  { id: 'hg_maw_steps', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Terror Eel', type: 'elite', x: 3660, y: 1340, enemyIds: ['terror_eel'] },
+  { id: 'hg_insatiable_gate', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'The Insatiable', type: 'boss', x: 3480, y: 1430, enemyIds: ['boss_insatiable'] },
+
+  // === REGION V: THE BEYOND CITADEL (SE Volcanic Plateau & Obsidian Fortress) ===
+  { id: 'bc_bonfire_north', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Astral Bonfire', type: 'bonfire', x: 3540, y: 1620 },
+  { id: 'bc_west_crater', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Cinder Rim Shrine', type: 'event', x: 3300, y: 1690 },
+  { id: 'bc_rift_bridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Rift Bridge', type: 'minion', x: 3760, y: 1650 },
+  { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Awakened One', type: 'boss', x: 3980, y: 1660, enemyIds: ['boss_awakened_one'], unlocksShortcut: { fromNodeId: 'bc_bonfire_north', toNodeId: 'bc_bonfire_mid', label: 'Citadel Lift Shortcut (Astral Bonfire ↔ Pendulum Hearth)' } },
+  { id: 'bc_citadel_vault', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Illusory Citadel Vault', type: 'treasure', x: 4140, y: 1830, secret: true },
+  { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Giant Head', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'] },
+  { id: 'bc_bonfire_mid', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Pendulum Hearth', type: 'bonfire', x: 3440, y: 1940 },
+  { id: 'bc_west_pillar', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Obsidian Peddler', type: 'shop', x: 3250, y: 2050 },
+  { id: 'bc_east_crag', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Donu & Deca', type: 'boss', x: 3860, y: 2080, enemyIds: ['boss_donu_and_deca'] },
+  { id: 'bc_ash_basin', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Ash Basin Cache', type: 'treasure', x: 3620, y: 2170 },
+  { id: 'bc_south_ridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Void Balcony Shrine', type: 'event', x: 3800, y: 2320 },
+  { id: 'bc_bonfire_deep', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Sanctum Flame', type: 'bonfire', x: 3360, y: 2240 },
+  { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Time Eater', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'], unlocksShortcut: { fromNodeId: 'un_central_glade', toNodeId: 'bc_bonfire_mid', label: 'Grand Spire Elevator (Undercroft ↔ Beyond Citadel)' } },
+
+  // === REGION VI: GLORY & ABYSSAL HEART (Center-South Gilded Cathedral Island) ===
+  { id: 'gl_bonfire_landing', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Threshold Bonfire', type: 'bonfire', x: 2420, y: 2080 },
+  { id: 'gl_east_cliffs', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Cliffs Shrine', type: 'event', x: 2330, y: 2250 },
+  { id: 'gl_south_ruins', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sovereign Ruins Peddler', type: 'shop', x: 2000, y: 2260 },
+  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 1720, y: 2330, enemyIds: ['boss_queen'], unlocksShortcut: { fromNodeId: 'gl_bonfire_landing', toNodeId: 'gl_bonfire_kiln', label: 'Cathedral Archway (Threshold Bonfire ↔ Gilded Kiln)' } },
+  { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 1580, y: 2150, secret: true },
+  { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 1730, y: 1980 },
+  { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 1980, y: 2020 },
+  { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Test Subject', type: 'boss', x: 2240, y: 1920, enemyIds: ['boss_test_subject'] },
+  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Spire Shield & Spear', type: 'elite', x: 1940, y: 1850, enemyIds: ['spire_shield_spear'] },
+  { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2120, y: 1780 },
+  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2180, y: 1660, enemyIds: ['boss_doormaker'] },
+  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2220, y: 1540, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
 ];
 
-function connect(nodes: Record<string, MapNode>, aId: string, bId: string): void {
-  const a = nodes[aId];
-  const b = nodes[bId];
-  if (!a || !b || aId === bId) return;
-  if (!a.connections.includes(bId)) a.connections.push(bId);
-  if (!b.connections.includes(aId)) b.connections.push(aId);
-}
+/**
+ * Sensible, sparse geography-respecting trails following actual roads, bridges, passes, and ruins on the atlas.
+ */
+const HANDCRAFTED_EDGES: Array<[string, string]> = [
+  // Region I: Exordium Outskirts
+  ['ex_bonfire_south', 'ex_south_ruins'],
+  ['ex_bonfire_south', 'ex_west_bluff'],
+  ['ex_bonfire_south', 'ex_courtyard'],
+  ['ex_south_ruins', 'ex_secret_crypt'],
+  ['ex_south_ruins', 'ex_east_gate'],
+  ['ex_courtyard', 'ex_east_gate'],
+  ['ex_east_gate', 'ex_strait_tower'],
+  ['ex_west_bluff', 'ex_hill_shrine'],
+  ['ex_west_bluff', 'ex_courtyard'],
+  ['ex_hill_shrine', 'ex_west_tower'],
+  ['ex_courtyard', 'ex_ridge_pass'],
+  ['ex_ridge_pass', 'ex_west_tower'],
+  ['ex_ridge_pass', 'ex_bonfire_mid'],
+  ['ex_bonfire_mid', 'ex_hollow_spire'],
+  ['ex_bonfire_mid', 'ex_guardian_gate'],
+  ['ex_west_tower', 'ex_hex_altar'],
+  ['ex_hex_altar', 'ex_guardian_gate'],
+  ['ex_hollow_spire', 'ex_guardian_gate'],
 
-function cubicBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
-  const u = 1 - t;
-  const tt = t * t;
-  const uu = u * u;
-  const uuu = uu * u;
-  const ttt = tt * t;
-  return {
-    x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
-    y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y,
-  };
-}
+  // Region I -> II Pass
+  ['ex_guardian_gate', 'un_bonfire_south'],
+
+  // Region II: Overgrown Undercroft
+  ['un_bonfire_south', 'un_west_woods'],
+  ['un_bonfire_south', 'un_river_fork'],
+  ['un_west_woods', 'un_central_glade'],
+  ['un_river_fork', 'un_central_glade'],
+  ['un_river_fork', 'un_southeast_grove'],
+  ['un_southeast_grove', 'un_bay_islet'],
+  ['un_southeast_grove', 'un_canopy_bonfire'],
+  ['un_central_glade', 'un_kin_hollow'],
+  ['un_central_glade', 'un_marsh_lake'],
+  ['un_kin_hollow', 'un_north_woods'],
+  ['un_north_woods', 'un_west_shrine'],
+  ['un_west_shrine', 'un_marsh_lake'],
+  ['un_marsh_lake', 'un_beast_lair'],
+  ['un_marsh_lake', 'un_canopy_bonfire'],
+  ['un_canopy_bonfire', 'un_east_crossing'],
+  ['un_beast_lair', 'un_vantom_gate'],
+  ['un_east_crossing', 'un_vantom_gate'],
+
+  // Region II -> III Pass
+  ['un_vantom_gate', 'sc_bonfire_west'],
+
+  // Region III: The Sunken City
+  ['sc_bonfire_west', 'sc_north_ruins'],
+  ['sc_bonfire_west', 'sc_upper_aqueduct'],
+  ['sc_upper_aqueduct', 'sc_lower_aqueduct'],
+  ['sc_upper_aqueduct', 'sc_drowned_plaza'],
+  ['sc_lower_aqueduct', 'sc_bay_isles'],
+  ['sc_drowned_plaza', 'sc_bonfire_clock'],
+  ['sc_drowned_plaza', 'sc_south_canal'],
+  ['sc_bonfire_clock', 'sc_north_citadel'],
+  ['sc_bonfire_clock', 'sc_high_spires'],
+  ['sc_north_citadel', 'sc_champ_arena'],
+  ['sc_high_spires', 'sc_bonfire_east'],
+  ['sc_south_canal', 'sc_bonfire_east'],
+  ['sc_bonfire_east', 'sc_foundry_span'],
+  ['sc_bonfire_east', 'sc_automaton_gate'],
+  ['sc_champ_arena', 'sc_automaton_gate'],
+
+  // Region III -> IV Mountain Pass
+  ['sc_automaton_gate', 'hg_bonfire_pass'],
+
+  // Region IV: The Hive & Gloam
+  ['hg_bonfire_pass', 'hg_north_ridge'],
+  ['hg_bonfire_pass', 'hg_west_crag'],
+  ['hg_north_ridge', 'hg_high_peak'],
+  ['hg_north_ridge', 'hg_chasm_rim'],
+  ['hg_high_peak', 'hg_spire_nest'],
+  ['hg_west_crag', 'hg_chasm_rim'],
+  ['hg_west_crag', 'hg_south_chasm'],
+  ['hg_chasm_rim', 'hg_bonfire_gloam'],
+  ['hg_spire_nest', 'hg_bonfire_gloam'],
+  ['hg_spire_nest', 'hg_east_ledge'],
+  ['hg_south_chasm', 'hg_west_shelf'],
+  ['hg_south_chasm', 'hg_bonfire_gloam'],
+  ['hg_bonfire_gloam', 'hg_bonfire_deep'],
+  ['hg_bonfire_deep', 'hg_east_pass'],
+  ['hg_bonfire_deep', 'hg_maw_steps'],
+  ['hg_maw_steps', 'hg_insatiable_gate'],
+  ['hg_bonfire_deep', 'hg_insatiable_gate'],
+
+  // Region IV -> V Canyon Pass
+  ['hg_insatiable_gate', 'bc_bonfire_north'],
+
+  // Region V: The Beyond Citadel
+  ['bc_bonfire_north', 'bc_west_crater'],
+  ['bc_bonfire_north', 'bc_rift_bridge'],
+  ['bc_bonfire_north', 'bc_south_fissure'],
+  ['bc_rift_bridge', 'bc_obsidian_spire'],
+  ['bc_obsidian_spire', 'bc_citadel_vault'],
+  ['bc_west_crater', 'bc_bonfire_mid'],
+  ['bc_south_fissure', 'bc_bonfire_mid'],
+  ['bc_south_fissure', 'bc_east_crag'],
+  ['bc_bonfire_mid', 'bc_west_pillar'],
+  ['bc_bonfire_mid', 'bc_bonfire_deep'],
+  ['bc_east_crag', 'bc_ash_basin'],
+  ['bc_ash_basin', 'bc_south_ridge'],
+  ['bc_ash_basin', 'bc_bonfire_deep'],
+  ['bc_west_pillar', 'bc_time_gate'],
+  ['bc_bonfire_deep', 'bc_time_gate'],
+
+  // Region V -> VI Sea Bridge to Glory Island
+  ['bc_time_gate', 'gl_bonfire_landing'],
+
+  // Region VI: Glory & Abyssal Heart
+  ['gl_bonfire_landing', 'gl_east_cliffs'],
+  ['gl_bonfire_landing', 'gl_test_lab'],
+  ['gl_bonfire_landing', 'gl_bonfire_kiln'],
+  ['gl_east_cliffs', 'gl_south_ruins'],
+  ['gl_south_ruins', 'gl_sw_watch'],
+  ['gl_south_ruins', 'gl_bonfire_kiln'],
+  ['gl_sw_watch', 'gl_west_bluff'],
+  ['gl_sw_watch', 'gl_west_steps'],
+  ['gl_west_steps', 'gl_bonfire_kiln'],
+  ['gl_bonfire_kiln', 'gl_shield_spear'],
+  ['gl_test_lab', 'gl_bonfire_summit'],
+  ['gl_shield_spear', 'gl_bonfire_summit'],
+  ['gl_bonfire_summit', 'gl_doormaker_gate'],
+  ['gl_doormaker_gate', 'gl_corrupt_heart'],
+];
+
+const AREA_GATE_LOCKS: Record<string, string> = {
+  un_bonfire_south: 'ex_guardian_gate',
+  sc_bonfire_west: 'un_vantom_gate',
+  hg_bonfire_pass: 'sc_automaton_gate',
+  bc_bonfire_north: 'hg_insatiable_gate',
+  gl_bonfire_landing: 'bc_time_gate',
+};
 
 /**
- * Organic Non-Grid Continental World Generator:
- * - Zero rectangular grids! Places nodes along sweeping Bezier pilgrimage roads,
- *   looping Dark Souls side-wings, scenic spurs, and hidden dead-end secret alcoves,
- *   then runs 2D force-directed relaxation for natural, readable spacing.
- * - ~42 nodes per region => ~252+ nodes across 6 regions (~21x prototype)
- * - 100% guaranteed reachable, 0 softlocks, all 19 StS 1+2 bosses included!
+ * Hand-crafted Landmark World Map aligned directly to `world_atlas_parchment.webp`,
+ * with seeded per-run minion pack & shrine event variation.
  */
 export function generateWorldMap(seed: number, registry: ContentRegistry): WorldMap {
   const rng = new SeededRng(seed ^ 0x51a7f00d);
-  const nodes: Record<string, MapNode> = {};
   const eventIds = Object.keys(registry.events);
   const pickEvent = () => (eventIds.length > 0 ? rng.pick(eventIds) : 'ashen_shrine');
 
-  const areaEntranceIds: string[] = [];
-  const areaExitBossIds: string[] = [];
-  const areaMidBonfireIds: string[] = [];
-  let finalBossNodeId = '';
-
-  const tierPrefixes = ['Outer', 'High', 'Sunken', 'Old', 'Upper', 'Lower', 'Deep', 'Ashen', 'North', 'West', 'East', 'Shadow'];
-
-  for (let areaIdx = 0; areaIdx < CONTINENT_REGIONS.length; areaIdx++) {
-    const spec = CONTINENT_REGIONS[areaIdx];
-    let localCounter = 0;
-    const regionNodeIds: string[] = [];
-    const fixedAnchorIds = new Set<string>();
-
-    const nextLocName = () => {
-      const w = spec.locationWords[localCounter % spec.locationWords.length];
-      const p = tierPrefixes[(localCounter + areaIdx * 3) % tierPrefixes.length];
-      return localCounter < spec.locationWords.length ? w : `${p} ${w}`;
+  const nodes: Record<string, MapNode> = {};
+  for (const spec of HANDCRAFTED_NODES) {
+    const isStart = spec.id === 'ex_bonfire_south';
+    const minionPool = MINION_POOLS[spec.biomeId] ?? MINION_POOLS.exordium_outskirts;
+    nodes[spec.id] = {
+      id: spec.id,
+      biomeId: spec.biomeId,
+      areaIndex: spec.areaIndex,
+      name: spec.name,
+      type: spec.type,
+      x: spec.x,
+      y: spec.y,
+      connections: [],
+      cleared: isStart,
+      active: true,
+      visited: isStart,
+      lit: isStart ? true : spec.type === 'bonfire' ? false : undefined,
+      secret: spec.secret,
+      lockedByBossId: spec.lockedByBossId ?? AREA_GATE_LOCKS[spec.id],
+      unlocksShortcut: spec.unlocksShortcut,
+      enemyIds:
+        spec.enemyIds ?? (spec.type === 'minion' ? rng.pick(minionPool) : undefined),
+      eventId: spec.type === 'event' ? pickEvent() : undefined,
     };
-
-    const makeNode = (
-      x: number,
-      y: number,
-      type: MapNodeType,
-      name: string,
-      extra?: Partial<MapNode>,
-    ): string => {
-      localCounter += 1;
-      const id = `a${areaIdx}_n${localCounter}`;
-      nodes[id] = {
-        id,
-        biomeId: spec.id,
-        areaIndex: areaIdx,
-        name,
-        type,
-        x: Math.round(x),
-        y: Math.round(y),
-        connections: [],
-        cleared: false,
-        active: true,
-        visited: false,
-        ...extra,
-      };
-      regionNodeIds.push(id);
-      return id;
-    };
-
-    // 1. Graceful S-Curve Main Pilgrimage Road (11 nodes from entry -> exit, zero zig-zag!)
-    const dx = spec.exit.x - spec.entry.x;
-    const dy = spec.exit.y - spec.entry.y;
-    const len = Math.max(1, Math.hypot(dx, dy));
-    const nx = -dy / len;
-    const ny = dx / len;
-    const bendSign = areaIdx % 2 === 0 ? 1 : -1;
-    const bendMag = rng.int(110, 165);
-
-    const cp1 = {
-      x: spec.entry.x + dx * 0.35 + nx * bendMag * bendSign,
-      y: spec.entry.y + dy * 0.35 + ny * bendMag * bendSign,
-    };
-    const cp2 = {
-      x: spec.entry.x + dx * 0.68 - nx * bendMag * 0.65 * bendSign,
-      y: spec.entry.y + dy * 0.68 - ny * bendMag * 0.65 * bendSign,
-    };
-
-    const mainRoad: string[] = [];
-    const MAIN_STEPS = 11;
-    for (let i = 0; i < MAIN_STEPS; i++) {
-      const t = i / (MAIN_STEPS - 1);
-      const pt = cubicBezier(spec.entry, cp1, cp2, spec.exit, t);
-      const sway = i === 0 || i === MAIN_STEPS - 1 ? 0 : rng.int(-14, 14);
-      const px = pt.x + nx * sway;
-      const py = pt.y + ny * sway;
-
-      let id: string;
-      if (i === 0) {
-        id = makeNode(px, py, 'bonfire', spec.bonfireNames[0], {
-          lit: areaIdx === 0,
-          cleared: areaIdx === 0,
-          visited: areaIdx === 0,
-        });
-        fixedAnchorIds.add(id);
-      } else if (i === 5) {
-        id = makeNode(px, py, 'bonfire', spec.bonfireNames[1], { lit: false });
-      } else if (i === 8) {
-        id = makeNode(px, py, 'bonfire', spec.bonfireNames[2], { lit: false });
-      } else if (i === MAIN_STEPS - 1) {
-        const bDef = registry.enemies[spec.bosses[2]];
-        id = makeNode(px, py, 'boss', bDef?.name ?? 'Gate Boss', {
-          enemyIds: [spec.bosses[2]],
-        });
-        fixedAnchorIds.add(id);
-      } else if (i === 2) {
-        id = makeNode(px, py, 'shop', `${spec.namePrefix} Peddler`);
-      } else if (i === 6) {
-        const eId = spec.elites[0];
-        id = makeNode(px, py, 'elite', registry.enemies[eId]?.name ?? 'Area Elite', {
-          enemyIds: [eId],
-        });
-      } else if (i === 4 || i === 9) {
-        id = makeNode(px, py, 'event', `${nextLocName()} Shrine`, { eventId: pickEvent() });
-      } else {
-        id = makeNode(px, py, 'minion', nextLocName(), { enemyIds: rng.pick(spec.minions) });
-      }
-      mainRoad.push(id);
-      if (i > 0) connect(nodes, mainRoad[i - 1], id);
-    }
-
-    const startBf = mainRoad[0];
-    const midBf = mainRoad[5];
-    const deepBf = mainRoad[8];
-    const gateBoss = mainRoad[MAIN_STEPS - 1];
-    areaEntranceIds.push(startBf);
-    areaMidBonfireIds.push(midBf);
-    areaExitBossIds.push(gateBoss);
-
-    // 2. Looping Dark Souls Side-Wing A (peels off mainRoad[2], arcs outward -> Branch Boss #1 -> rejoins mainRoad[6])
-    const buildWingLoop = (
-      startId: string,
-      endId: string,
-      dir: Vec2,
-      bossEnemyId: string,
-      shortcutTargetId: string,
-      shortcutFromId: string,
-      shortcutLabel: string,
-      eliteIdx: number,
-      steps: number,
-    ): string[] => {
-      const a = nodes[startId];
-      const b = nodes[endId];
-      const dLen = Math.max(1, Math.hypot(dir.x, dir.y));
-      const ux = dir.x / dLen;
-      const uy = dir.y / dLen;
-      const arcDist = rng.int(270, 350);
-      const wcp1 = { x: a.x + ux * arcDist + rng.int(-40, 40), y: a.y + uy * arcDist + rng.int(-40, 40) };
-      const wcp2 = { x: b.x + ux * arcDist + rng.int(-40, 40), y: b.y + uy * arcDist + rng.int(-40, 40) };
-
-      const wingIds: string[] = [];
-      for (let i = 1; i <= steps; i++) {
-        const t = i / (steps + 1);
-        const pt = cubicBezier(a, wcp1, wcp2, b, t);
-        let id: string;
-        const bossStep = Math.ceil(steps / 2);
-        if (i === bossStep) {
-          const bDef = registry.enemies[bossEnemyId];
-          id = makeNode(pt.x, pt.y, 'boss', bDef?.name ?? 'Wing Boss', {
-            enemyIds: [bossEnemyId],
-            unlocksShortcut: {
-              fromNodeId: shortcutFromId,
-              toNodeId: shortcutTargetId,
-              label: shortcutLabel,
-            },
-          });
-        } else if (i === bossStep - 1) {
-          const eid = spec.elites[eliteIdx % spec.elites.length];
-          id = makeNode(pt.x, pt.y, 'elite', registry.enemies[eid]?.name ?? 'Wing Elite', {
-            enemyIds: [eid],
-          });
-        } else if (i === bossStep + 1) {
-          id = makeNode(pt.x, pt.y, 'treasure', `${nextLocName()} Cache`);
-        } else if (i === 1) {
-          id = makeNode(pt.x, pt.y, 'event', `${nextLocName()} Shrine`, { eventId: pickEvent() });
-        } else {
-          id = makeNode(pt.x, pt.y, 'minion', nextLocName(), { enemyIds: rng.pick(spec.minions) });
-        }
-        wingIds.push(id);
-      }
-      if (wingIds.length > 0) {
-        connect(nodes, startId, wingIds[0]);
-        for (let i = 1; i < wingIds.length; i++) connect(nodes, wingIds[i - 1], wingIds[i]);
-        connect(nodes, wingIds[wingIds.length - 1], endId);
-      }
-      return wingIds;
-    };
-
-    const wingA = buildWingLoop(
-      mainRoad[2],
-      midBf,
-      spec.wingADir,
-      spec.bosses[0],
-      midBf,
-      startBf,
-      `${spec.namePrefix} Shortcut (${spec.bonfireNames[0]} ↔ ${spec.bonfireNames[1]})`,
-      1,
-      6,
-    );
-
-    const wingB = buildWingLoop(
-      mainRoad[4],
-      deepBf,
-      spec.wingBDir,
-      spec.bosses[1],
-      deepBf,
-      midBf,
-      `${spec.namePrefix} Deep Shortcut (${spec.bonfireNames[1]} ↔ ${spec.bonfireNames[2]})`,
-      2,
-      6,
-    );
-
-    // 3. Clean Outward Scenic Spurs (branching strictly outward from outer wing/road vertices -> zero crossings!)
-    const spurHosts = [
-      { host: wingA[1], len: 2, endType: 'treasure' as MapNodeType },
-      { host: wingA[4], len: 2, endType: 'shop' as MapNodeType },
-      { host: wingB[1], len: 2, endType: 'event' as MapNodeType },
-      { host: wingB[4], len: 2, endType: 'treasure' as MapNodeType },
-    ];
-
-    const secretHostCandidates: string[] = [];
-    for (const spur of spurHosts) {
-      let prevId = spur.host;
-      const base = nodes[prevId];
-      let curAngle = Math.atan2(base.y - spec.center.y, base.x - spec.center.x) + (rng.next() - 0.5) * 0.3;
-      for (let s = 0; s < spur.len; s++) {
-        const prev = nodes[prevId];
-        const dist = rng.int(125, 150);
-        const sx = prev.x + Math.cos(curAngle) * dist;
-        const sy = prev.y + Math.sin(curAngle) * dist;
-        const isLast = s === spur.len - 1;
-        let id: string;
-        if (isLast && spur.endType === 'shop') {
-          id = makeNode(sx, sy, 'shop', `Hidden ${spec.namePrefix} Peddler`);
-        } else if (isLast && spur.endType === 'event') {
-          id = makeNode(sx, sy, 'event', `${nextLocName()} Shrine`, { eventId: pickEvent() });
-        } else if (isLast && spur.endType === 'treasure') {
-          id = makeNode(sx, sy, 'treasure', `${nextLocName()} Reliquary`);
-        } else {
-          id = makeNode(sx, sy, 'minion', nextLocName(), { enemyIds: rng.pick(spec.minions) });
-        }
-        connect(nodes, prevId, id);
-        prevId = id;
-        curAngle += (rng.next() - 0.5) * 0.35;
-      }
-      secretHostCandidates.push(prevId);
-    }
-
-    // 4. Attach 2 Hidden Secret Illusory Vaults strictly as outward single-edge leaves!
-    for (let s = 0; s < 2 && s < secretHostCandidates.length; s++) {
-      const hostId = secretHostCandidates[s];
-      const host = nodes[hostId];
-      const outAng = Math.atan2(host.y - spec.center.y, host.x - spec.center.x) + (rng.next() - 0.5) * 0.3;
-      const secId = makeNode(
-        host.x + Math.cos(outAng) * 135,
-        host.y + Math.sin(outAng) * 135,
-        'treasure',
-        `Illusory ${nextLocName()} Vault`,
-        { secret: true },
-      );
-      connect(nodes, hostId, secId);
-    }
-
-    // 5. Area VI Final Boss: Corrupt Heart strictly as a leaf off Gate Boss!
-    if (spec.finalBoss) {
-      const heartDef = registry.enemies[spec.finalBoss];
-      const gb = nodes[gateBoss];
-      const heartId = makeNode(gb.x - 190, gb.y, 'boss', heartDef?.name ?? 'Corrupt Heart', {
-        enemyIds: [spec.finalBoss],
-        lockedByBossId: gateBoss,
-      });
-      fixedAnchorIds.add(heartId);
-      connect(nodes, gateBoss, heartId);
-      finalBossNodeId = heartId;
-    }
-
-    // 6. Smooth 2D Force-Directed + Laplacian Trail Relaxation (zero zig-zags, zero overlaps!)
-    const MIN_DIST = 112;
-    const IDEAL_EDGE = 148;
-    for (let iter = 0; iter < 55; iter++) {
-      const disp: Record<string, Vec2> = {};
-      for (const id of regionNodeIds) disp[id] = { x: 0, y: 0 };
-
-      // Repel any pair of nodes in this region that are too close
-      for (let i = 0; i < regionNodeIds.length; i++) {
-        const a = nodes[regionNodeIds[i]];
-        for (let j = i + 1; j < regionNodeIds.length; j++) {
-          const b = nodes[regionNodeIds[j]];
-          const ddx = b.x - a.x;
-          const ddy = b.y - a.y;
-          const dist = Math.max(1, Math.hypot(ddx, ddy));
-          if (dist < MIN_DIST) {
-            const push = (MIN_DIST - dist) * 0.45;
-            const fx = (ddx / dist) * push;
-            const fy = (ddy / dist) * push;
-            disp[a.id].x -= fx;
-            disp[a.id].y -= fy;
-            disp[b.id].x += fx;
-            disp[b.id].y += fy;
-          }
-        }
-      }
-
-      // Spring-smooth connected edges + gentle Laplacian smoothing on degree-2 road nodes (kills zig-zags!)
-      for (const id of regionNodeIds) {
-        const a = nodes[id];
-        const localNeighbors = a.connections.map((c) => nodes[c]).filter((b) => b && b.areaIndex === areaIdx);
-        if (localNeighbors.length === 2) {
-          const mx = (localNeighbors[0].x + localNeighbors[1].x) / 2;
-          const my = (localNeighbors[0].y + localNeighbors[1].y) / 2;
-          disp[id].x += (mx - a.x) * 0.22;
-          disp[id].y += (my - a.y) * 0.22;
-        }
-        for (const b of localNeighbors) {
-          if (b.id < id) continue;
-          const ddx = b.x - a.x;
-          const ddy = b.y - a.y;
-          const dist = Math.max(1, Math.hypot(ddx, ddy));
-          const delta = dist - IDEAL_EDGE;
-          const pull = delta * 0.1;
-          const fx = (ddx / dist) * pull;
-          const fy = (ddy / dist) * pull;
-          disp[a.id].x += fx;
-          disp[a.id].y += fy;
-          disp[b.id].x -= fx;
-          disp[b.id].y -= fy;
-        }
-      }
-
-      // Apply displacement & softly contain within organic elliptical landmass
-      for (const id of regionNodeIds) {
-        if (fixedAnchorIds.has(id)) continue;
-        const n = nodes[id];
-        n.x += Math.max(-18, Math.min(18, disp[id].x));
-        n.y += Math.max(-18, Math.min(18, disp[id].y));
-        const rx = (n.x - spec.center.x) / spec.radiusX;
-        const ry = (n.y - spec.center.y) / spec.radiusY;
-        const rMag = Math.hypot(rx, ry);
-        if (rMag > 0.98) {
-          n.x = spec.center.x + (rx / rMag) * spec.radiusX * 0.98;
-          n.y = spec.center.y + (ry / rMag) * spec.radiusY * 0.98;
-        }
-        n.x = Math.round(n.x);
-        n.y = Math.round(n.y);
-      }
-    }
   }
 
-  // Interconnect the 6 Regions along the grand continental spiral!
-  for (let i = 0; i < CONTINENT_REGIONS.length - 1; i++) {
-    const exitBoss = areaExitBossIds[i];
-    const nextEntrance = areaEntranceIds[i + 1];
-    connect(nodes, exitBoss, nextEntrance);
-    nodes[nextEntrance].lockedByBossId = exitBoss;
-  }
-
-  // Unlockable cross-continent Dark Souls shortcut: defeating Area V's Gate Boss opens a direct bridge to Area II!
-  if (areaExitBossIds[4] && areaMidBonfireIds[1] && areaMidBonfireIds[4]) {
-    nodes[areaExitBossIds[4]].unlocksShortcut = {
-      fromNodeId: areaMidBonfireIds[1],
-      toNodeId: areaMidBonfireIds[4],
-      label: 'Grand Spire Elevator (Undercroft ↔ Beyond Citadel)',
-    };
+  for (const [aId, bId] of HANDCRAFTED_EDGES) {
+    const a = nodes[aId];
+    const b = nodes[bId];
+    if (!a || !b) continue;
+    if (!a.connections.includes(bId)) a.connections.push(bId);
+    if (!b.connections.includes(aId)) b.connections.push(aId);
   }
 
   return {
     biomes: registry.biomes,
     nodes,
-    startNodeId: areaEntranceIds[0],
-    finalBossNodeId,
+    startNodeId: 'ex_bonfire_south',
+    finalBossNodeId: 'gl_corrupt_heart',
   };
 }
 

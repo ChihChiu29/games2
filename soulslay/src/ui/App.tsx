@@ -23,6 +23,7 @@ import {
   serializeSave,
   startNextNgPlus,
   toggleEquipRelicAction,
+  toggleGameModeAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
 import type { CardInstance, GameState } from '../engine/types';
@@ -179,6 +180,10 @@ export function App() {
           otaReadyVersion={otaReadyVersion}
           procRelicId={procRelicId}
           onApplyOta={handleApplyOta}
+          onToggleGameMode={() => {
+            playSfx('click');
+            setGameState((prev) => (prev ? toggleGameModeAction(prev) : prev));
+          }}
           onToggleFastMode={() => setFastMode((f) => !f)}
           onToggleMute={toggleMute}
           onOpenDeck={() => setShowDeck(true)}

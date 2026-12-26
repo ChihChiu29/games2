@@ -44,7 +44,19 @@ function pushVfx(state: GameState, combat: CombatState, ev: Omit<VfxEvent, 'id'>
   }
 }
 
-const DEBUFF_STATUSES = new Set<StatusId>(['weak', 'vulnerable', 'frail', 'poison', 'bleed', 'doom', 'mark']);
+const DEBUFF_STATUSES = new Set<StatusId>([
+  'weak',
+  'vulnerable',
+  'frail',
+  'poison',
+  'bleed',
+  'doom',
+  'mark',
+  'strength_down',
+  'bias',
+  'wraith_form',
+  'no_draw',
+]);
 
 function addStatus(map: StatusMap, status: StatusId, amount: number): void {
   if (amount === 0) return;
@@ -104,15 +116,21 @@ function evokeOrb(
   registry: ContentRegistry,
   rng: SeededRng,
   keep = false,
-): void {
-  if (combat.orbs.length === 0) return;
+): OrbInstance | null {
+  if (combat.orbs.length === 0) return null;
   const orb: OrbInstance = keep ? combat.orbs[0] : combat.orbs.shift()!;
   const focus = combat.playerStatuses.focus_orb ?? 0;
   const living = combat.enemies.filter((e) => e.hp > 0);
   if (orb.type === 'lightning') {
     const dmg = Math.max(0, 8 + focus);
     if (living.length > 0 && dmg > 0) {
-      applyDamageToEnemy(state, combat, rng.pick(living), dmg, false, registry, rng, 'oath');
+      if ((combat.playerStatuses.electro ?? 0) > 0) {
+        for (const e of living) {
+          applyDamageToEnemy(state, combat, e, dmg, false, registry, rng, 'oath');
+        }
+      } else {
+        applyDamageToEnemy(state, combat, rng.pick(living), dmg, false, registry, rng, 'oath');
+      }
     }
   } else if (orb.type === 'frost') {
     gainPlayerBlock(state, combat, Math.max(0, 5 + focus), registry, rng);
@@ -124,6 +142,7 @@ function evokeOrb(
   } else if (orb.type === 'plasma') {
     combat.energy += 2;
   }
+  return orb;
 }
 
 function channelOrb(
@@ -132,14 +151,18 @@ function channelOrb(
   orbType: OrbType,
   registry: ContentRegistry,
   rng: SeededRng,
+  overrideValue?: number,
 ): void {
   if (combat.orbSlots <= 0) {
-    combat.orbSlots = 3;
+    return;
   }
   if (combat.orbs.length >= combat.orbSlots) {
     evokeOrb(state, combat, registry, rng, false);
   }
-  combat.orbs.push({ type: orbType, value: orbType === 'dark' ? 6 : 0 });
+  combat.orbs.push({
+    type: orbType,
+    value: overrideValue !== undefined ? overrideValue : orbType === 'dark' ? 6 : 0,
+  });
   if (orbType === 'frost') combat.frostChanneledThisCombat += 1;
   if (orbType === 'lightning') combat.lightningChanneledThisCombat += 1;
 }
@@ -185,6 +208,7 @@ export function isCardPlayableInCombat(
   const r = resolveCard(card, def);
   if (r.unplayable) return false;
   if (!r.isXCost && r.cost > combat.energy) return false;
+  if (r.starCost > 0 && r.starCost > combat.stars) return false;
   if (r.requireAllAttacks) {
     const allAtk = combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack');
     if (!allAtk) return false;
@@ -326,10 +350,15 @@ export function computeLiveCardMetrics(
       totalProjectedDmg += total;
       if (combat.orbs.length > 0) desc = `${desc} (${total} total)`;
     } else if (step.kind === 'damage_per_attack_played') {
-      const hits = combat.attacksPlayedThisTurn + 1;
+      const hits = combat.attacksPlayedThisTurn;
       const perHit = previewCardDamage(state, combat, step.amount, target, false);
       totalProjectedDmg += perHit * hits;
       desc = `${desc} (${perHit}×${hits})`;
+    } else if (step.kind === 'osty_attack') {
+      const raw = combat.ostyHp + (step.bonus ?? 0);
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
+      totalProjectedDmg += live;
+      desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'spend_stars_damage') {
       const raw = combat.stars >= step.minStars ? combat.stars * step.damagePerStar : 0;
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
@@ -377,6 +406,7 @@ export function formatLiveCardDescription(
 }
 
 function drawCards(combat: CombatState, rng: SeededRng, count: number): void {
+  if ((combat.playerStatuses.no_draw ?? 0) > 0) return;
   const MAX_HAND = 10;
   for (let i = 0; i < count; i++) {
     if (combat.hand.length >= MAX_HAND) break;
@@ -386,7 +416,14 @@ function drawCards(combat: CombatState, rng: SeededRng, count: number): void {
       combat.discardPile = [];
     }
     const card = combat.drawPile.pop();
-    if (card) combat.hand.push(card);
+    if (card) {
+      combat.hand.push(card);
+      // StS Void Status: lose 1 Energy when drawn!
+      if (card.defId === 'void_status' || card.defId === 'void') {
+        combat.energy = Math.max(0, combat.energy - 1);
+        combat.log.push('Void drawn: -1 Energy!');
+      }
+    }
   }
 }
 
@@ -440,8 +477,9 @@ function triggerRelics(
         combat.log.push(`${def.name}: +${val} Stars.`);
         break;
       case 'start_bone_armor':
+        combat.ostyHp += val;
         addStatus(combat.playerStatuses, 'bone_armor', val);
-        combat.log.push(`${def.name}: Summoned ${val} Bone Armor.`);
+        combat.log.push(`${def.name}: Summoned Osty (+${val} HP).`);
         break;
       case 'add_miracle_start':
         for (let i = 0; i < val; i++) {
@@ -546,6 +584,29 @@ function triggerRelics(
   }
 }
 
+function handleEnemyDeath(
+  state: GameState,
+  combat: CombatState,
+  enemy: EnemyInstance,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  combat.log.push(`${enemy.name} was slain!`);
+  triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
+  // Silent Corpse Explosion: when this enemy dies (including via Doom/Poison!), deal its Max HP to ALL other living enemies!
+  const ce = enemy.statuses.corpse_explosion ?? 0;
+  if (ce > 0) {
+    delete enemy.statuses.corpse_explosion;
+    const blast = enemy.maxHp * ce;
+    combat.log.push(`Corpse Explosion detonated for ${blast} damage!`);
+    for (const other of combat.enemies) {
+      if (other.hp > 0 && other.uid !== enemy.uid) {
+        applyDamageToEnemy(state, combat, other, blast, false, registry, rng, 'venom', false);
+      }
+    }
+  }
+}
+
 function applyDamageToEnemy(
   state: GameState,
   combat: CombatState,
@@ -555,6 +616,7 @@ function applyDamageToEnemy(
   registry: ContentRegistry,
   rng: SeededRng,
   vfxStyle: AttackVfxStyle = 'slash',
+  isAttack = false,
 ): number {
   if (enemy.hp <= 0) return 0;
   let remaining = Math.max(0, rawDamage);
@@ -579,35 +641,14 @@ function applyDamageToEnemy(
     value: rawDamage,
   });
 
-  // Watcher Talk to the Hand: gain Block whenever this enemy takes attack damage
+  // Watcher Talk to the Hand: gain Block ONLY on unblocked Attack damage!
   const tth = enemy.statuses.talk_to_the_hand ?? 0;
-  if (tth > 0 && rawDamage > 0) {
+  if (tth > 0 && isAttack && actualHpLoss > 0) {
     gainPlayerBlock(state, combat, tth, registry, rng);
   }
 
-  // Doom check: if enemy Doom >= remaining HP, Doom executes them!
-  const doom = enemy.statuses.doom ?? 0;
-  if (enemy.hp > 0 && doom > 0 && doom >= enemy.hp) {
-    enemy.hp = 0;
-    pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: doom });
-    combat.log.push(`${enemy.name} succumbed to Doom!`);
-  }
-
   if (enemy.hp <= 0) {
-    combat.log.push(`${enemy.name} was slain!`);
-    triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
-    // Silent Corpse Explosion: when this enemy dies, deal its Max HP to ALL other living enemies!
-    const ce = enemy.statuses.corpse_explosion ?? 0;
-    if (ce > 0) {
-      delete enemy.statuses.corpse_explosion;
-      const blast = enemy.maxHp * ce;
-      combat.log.push(`Corpse Explosion detonated for ${blast} damage!`);
-      for (const other of combat.enemies) {
-        if (other.hp > 0 && other.uid !== enemy.uid) {
-          applyDamageToEnemy(state, combat, other, blast, false, registry, rng, 'venom');
-        }
-      }
-    }
+    handleEnemyDeath(state, combat, enemy, registry, rng);
   }
   return actualHpLoss;
 }
@@ -640,13 +681,19 @@ function applyDamageToPlayer(
       combat.block -= blocked;
       dmg -= blocked;
     }
-    // Necrobinder Osty / Bone Armor absorbs remaining hit damage before HP!
-    const boneArmor = combat.playerStatuses.bone_armor ?? 0;
-    if (dmg > 0 && boneArmor > 0) {
-      const absorbed = Math.min(boneArmor, dmg);
-      addStatus(combat.playerStatuses, 'bone_armor', -absorbed);
+    // Necrobinder Osty Companion (synced with bone_armor) intercepts remaining enemy attack damage before HP!
+    const ostyPool = Math.max(combat.ostyHp, combat.playerStatuses.bone_armor ?? 0);
+    if (dmg > 0 && ostyPool > 0) {
+      const absorbed = Math.min(ostyPool, dmg);
+      combat.ostyHp = Math.max(0, ostyPool - absorbed);
+      if (combat.ostyHp > 0) {
+        combat.playerStatuses.bone_armor = combat.ostyHp;
+      } else {
+        delete combat.playerStatuses.bone_armor;
+      }
       blocked += absorbed;
       dmg -= absorbed;
+      combat.log.push(`Osty intercepted ${absorbed} damage (${combat.ostyHp} Osty HP left).`);
     }
   }
 
@@ -662,6 +709,10 @@ function applyDamageToPlayer(
     combat.log.push(`🛡 Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
   } else if (dmg > 0) {
     state.hp = Math.max(0, state.hp - dmg);
+    // Plated Armor loses 1 stack when taking unblocked attack HP damage!
+    if (!opts.isStatusDamage && (combat.playerStatuses.plated_armor ?? 0) > 0) {
+      addStatus(combat.playerStatuses, 'plated_armor', -1);
+    }
     if (blocked > 0) {
       pushVfx(state, combat, {
         kind: 'block_break',
@@ -684,14 +735,16 @@ function applyDamageToPlayer(
           : `${attackerName} dealt ${dmg} damage!`,
       );
     }
-    if (opts.attackerEnemy) {
-      triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
-        attackerEnemy: opts.attackerEnemy,
-      });
-      const thorns = combat.playerStatuses.thorns ?? 0;
-      if (thorns > 0 && opts.attackerEnemy.hp > 0) {
-        applyDamageToEnemy(state, combat, opts.attackerEnemy, thorns, false, registry, rng);
-      }
+  }
+
+  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (even if fully blocked!)
+  if (opts.attackerEnemy && !opts.isStatusDamage && opts.attackerEnemy.hp > 0) {
+    triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
+      attackerEnemy: opts.attackerEnemy,
+    });
+    const thorns = (combat.playerStatuses.thorns ?? 0) + (combat.playerStatuses.flame_barrier ?? 0);
+    if (thorns > 0 && opts.attackerEnemy.hp > 0) {
+      applyDamageToEnemy(state, combat, opts.attackerEnemy, thorns, false, registry, rng, 'fire', false);
     }
   }
   return dmg;
@@ -851,10 +904,14 @@ export function startCombat(
     };
   });
 
-  // Clone deck into draw pile, innate cards on top (end of array since pop draws from end)
+  // Clone deck into draw pile, checking RESOLVED innate (fixes upgraded After Image+ and Chill+!)
   const deckCopy: CardInstance[] = state.deck.map((c) => ({ ...c }));
-  const innateCards = deckCopy.filter((c) => registry.cards[c.defId]?.innate);
-  const normalCards = deckCopy.filter((c) => !registry.cards[c.defId]?.innate);
+  const isCardInnate = (c: CardInstance) => {
+    const d = registry.cards[c.defId];
+    return d ? resolveCard(c, d).innate : false;
+  };
+  const innateCards = deckCopy.filter(isCardInnate);
+  const normalCards = deckCopy.filter((c) => !isCardInnate(c));
   const drawPile = [...rng.shuffle(normalCards), ...rng.shuffle(innateCards)];
 
   const maxEnergy = computeBaseEnergy(state.attributes);
@@ -867,10 +924,11 @@ export function startCombat(
     maxEnergy,
     block: computeStartingBlock(state.attributes),
     stance: 'none',
-    playerStatuses: {},
+    playerStatuses: state.classId === 'necrobinder' ? { bone_armor: 10 } : {},
     orbSlots: state.classId === 'defect' ? 3 : 0,
     orbs: [],
     stars: 0,
+    ostyHp: state.classId === 'necrobinder' ? 10 : 0,
     clawBonus: 0,
     frostChanneledThisCombat: 0,
     lightningChanneledThisCombat: 0,
@@ -914,7 +972,19 @@ function beginPlayerTurn(
   combat.turn += 1;
   // Preserve Turn 1 onBattleStart Energy (e.g. Ember Prism) and starting Block (Endurance / Iron Bulwark)
   if (combat.turn > 1) {
-    combat.energy = combat.maxEnergy;
+    // Flame Barrier expires at start of next player turn
+    delete combat.playerStatuses.flame_barrier;
+
+    // Blasphemy: die at start of next turn!
+    if ((combat.playerStatuses.blasphemy ?? 0) > 0) {
+      delete combat.playerStatuses.blasphemy;
+      state.hp = 0;
+      combat.log.push('Blasphemy claimed your life!');
+      checkCombatEnd(state, combat, registry, rng);
+      return;
+    }
+
+    combat.energy = Math.max(0, combat.maxEnergy - (combat.playerStatuses.fasting ?? 0));
     // Plasma orbs grant +1 Energy at start of each turn
     for (const orb of combat.orbs) {
       if (orb.type === 'plasma') combat.energy += 1;
@@ -924,6 +994,15 @@ function beginPlayerTurn(
     }
     if ((combat.playerStatuses.blur ?? 0) > 0) {
       addStatus(combat.playerStatuses, 'blur', -1);
+    }
+    // Biased Cognition: lose Focus each turn; Wraith Form: lose Dexterity each turn
+    const bias = combat.playerStatuses.bias ?? 0;
+    if (bias > 0) {
+      addStatus(combat.playerStatuses, 'focus_orb', -bias);
+    }
+    const wf = combat.playerStatuses.wraith_form ?? 0;
+    if (wf > 0) {
+      addStatus(combat.playerStatuses, 'dexterity', -wf);
     }
   }
   combat.attacksPlayedThisTurn = 0;
@@ -1019,14 +1098,34 @@ export function playCardInCombat(
 
   const rng = new SeededRng(state.rngState);
 
-  // Spend energy (X-cost consumes ALL remaining energy!)
+  // Spend energy & Stars (X-cost consumes ALL remaining energy!)
   const xValue = resolved.isXCost ? combat.energy : 0;
   combat.energy -= resolved.isXCost ? combat.energy : resolved.cost;
+  if (resolved.starCost > 0) {
+    combat.stars = Math.max(0, combat.stars - resolved.starCost);
+  }
   combat.hand.splice(handIdx, 1);
   combat.cardsPlayedThisTurn += 1;
   state.stats.cardsPlayed += 1;
   if (resolved.type === 'attack') {
     combat.attacksPlayedThisTurn += 1;
+    const rage = combat.playerStatuses.rage ?? 0;
+    if (rage > 0) {
+      gainPlayerBlock(state, combat, rage, registry, rng);
+    }
+  }
+
+  // StS Pain Curse: while Pain is in hand, lose 1 HP whenever another card is played!
+  const painCount = combat.hand.filter((c) => c.defId === 'pain').length;
+  if (painCount > 0) {
+    state.hp = Math.max(0, state.hp - painCount);
+    pushVfx(state, combat, { kind: 'hit_player', value: painCount });
+    combat.log.push(`Pain curse dealt ${painCount} HP!`);
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') {
+      state.rngState = rng.getState();
+      return state;
+    }
   }
 
   // Penance stance: +2 Block whenever you play a card; After Image: +Block per card played
@@ -1064,9 +1163,9 @@ export function playCardInCombat(
     if (combat.result !== 'ongoing') break;
   }
 
-  // Move card to exhaust or discard (Powers are removed from deck for remainder of combat)
+  // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
   if (resolved.type === 'power') {
-    combat.exhaustPile.push(cardInst);
+    // Removed from combat deck cleanly without inflating exhaustPile
   } else if (resolved.exhaust) {
     onCardExhausted(state, combat, cardInst, registry, rng);
   } else {
@@ -1111,6 +1210,10 @@ export function playCardInCombat(
   }
 
   state.rngState = rng.getState();
+  if (combat.result === 'ongoing' && combat.forceEndTurn) {
+    combat.forceEndTurn = false;
+    return endPlayerTurn(state, registry);
+  }
   return state;
 }
 
@@ -1157,6 +1260,7 @@ function executeEffectStep(
             registry,
             rng,
             vfxStyle,
+            true,
           );
           if (step.lifesteal && dealt > 0) {
             state.hp = Math.min(state.maxHp, state.hp + dealt);
@@ -1187,13 +1291,27 @@ function executeEffectStep(
           status: step.status,
           value: amt,
         });
+        // Keep Necrobinder Osty HP synced whenever bone_armor is modified directly
+        if (step.status === 'bone_armor') {
+          combat.ostyHp = Math.max(0, combat.playerStatuses.bone_armor ?? 0);
+        }
         // Mantra >= 10 automatically enters Divinity (+3 Energy, 3x damage)!
         if (step.status === 'mantra' && (combat.playerStatuses.mantra ?? 0) >= 10) {
           combat.playerStatuses.mantra = (combat.playerStatuses.mantra ?? 10) - 10;
           if (combat.playerStatuses.mantra <= 0) delete combat.playerStatuses.mantra;
-          if (combat.stance === 'calm') combat.energy += 2;
+          const prevStance = combat.stance;
+          if (prevStance === 'calm') combat.energy += 2;
           combat.stance = 'divinity';
           combat.energy += 3;
+          if (prevStance !== 'divinity') {
+            for (let i = combat.discardPile.length - 1; i >= 0; i--) {
+              if (combat.hand.length >= 10) break;
+              if (combat.discardPile[i].defId === 'wa_flurry_of_blows') {
+                const [flurry] = combat.discardPile.splice(i, 1);
+                combat.hand.push(flurry);
+              }
+            }
+          }
           combat.log.push('Mantra reached 10: Entered DIVINITY (+3 Energy, 3× Damage)!');
         }
       } else if (step.target === 'all_enemies') {
@@ -1203,11 +1321,6 @@ function executeEffectStep(
             pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: amt });
           } else if (step.status === 'doom') {
             pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: amt });
-            if ((enemy.statuses.doom ?? 0) >= enemy.hp) {
-              enemy.hp = 0;
-              combat.log.push(`${enemy.name} succumbed to Doom!`);
-              triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
-            }
           } else {
             pushVfx(state, combat, {
               kind: 'status_applied',
@@ -1223,11 +1336,6 @@ function executeEffectStep(
           pushVfx(state, combat, { kind: 'poison', targetId: targetEnemy.uid, value: amt });
         } else if (step.status === 'doom') {
           pushVfx(state, combat, { kind: 'doom', targetId: targetEnemy.uid, value: amt });
-          if ((targetEnemy.statuses.doom ?? 0) >= targetEnemy.hp) {
-            targetEnemy.hp = 0;
-            combat.log.push(`${targetEnemy.name} succumbed to Doom!`);
-            triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
-          }
         } else {
           pushVfx(state, combat, {
             kind: 'status_applied',
@@ -1273,6 +1381,16 @@ function executeEffectStep(
         combat.energy += 3;
       }
       combat.stance = step.stance;
+      if (step.stance !== prevStance) {
+        // Watcher Flurry of Blows: return from discard pile to hand whenever you change stances!
+        for (let i = combat.discardPile.length - 1; i >= 0; i--) {
+          if (combat.hand.length >= 10) break;
+          if (combat.discardPile[i].defId === 'wa_flurry_of_blows') {
+            const [flurry] = combat.discardPile.splice(i, 1);
+            combat.hand.push(flurry);
+          }
+        }
+      }
       if (step.stance === 'wrath' && prevStance !== 'wrath') {
         const rd = combat.playerStatuses.rushdown ?? 0;
         if (rd > 0) drawCards(combat, rng, rd);
@@ -1334,11 +1452,6 @@ function executeEffectStep(
           const cur = enemy.statuses[step.status] ?? 0;
           if (cur > 0) {
             addStatus(enemy.statuses, step.status, cur);
-            if (step.status === 'doom' && (enemy.statuses.doom ?? 0) >= enemy.hp) {
-              enemy.hp = 0;
-              combat.log.push(`${enemy.name} succumbed to Doom!`);
-              triggerRelics(state, combat, registry, rng, 'onEnemyKilled');
-            }
           }
         }
       }
@@ -1349,7 +1462,7 @@ function executeEffectStep(
         const stacks = enemy.statuses[step.status] ?? 0;
         if (stacks > 0) {
           const dmg = previewCardDamage(state, combat, stacks * step.multiplier, enemy, true);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
       }
       break;
@@ -1359,7 +1472,7 @@ function executeEffectStep(
       if (count > 0) {
         for (const enemy of targets) {
           const dmg = previewCardDamage(state, combat, count * step.multiplier, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
       }
       break;
@@ -1378,9 +1491,40 @@ function executeEffectStep(
       }
       break;
     }
-    case 'gain_orb_slot':
-      combat.orbSlots = Math.min(10, Math.max(combat.orbSlots, 0) + step.amount);
+    case 'gain_orb_slot': {
+      combat.orbSlots = Math.max(0, Math.min(10, combat.orbSlots + step.amount));
+      while (combat.orbs.length > combat.orbSlots) {
+        evokeOrb(state, combat, registry, rng, false);
+      }
       break;
+    }
+    case 'recursion_orb': {
+      const evoked = evokeOrb(state, combat, registry, rng, false);
+      if (evoked) {
+        channelOrb(state, combat, evoked.type, registry, rng, evoked.value);
+      }
+      break;
+    }
+    case 'summon_osty': {
+      combat.ostyHp = Math.max(combat.ostyHp, combat.playerStatuses.bone_armor ?? 0) + step.amount;
+      combat.playerStatuses.bone_armor = combat.ostyHp;
+      combat.log.push(`Osty grew stronger (+${step.amount} HP → ${combat.ostyHp}).`);
+      break;
+    }
+    case 'osty_attack': {
+      const base = combat.ostyHp + (step.bonus ?? 0);
+      if (base > 0) {
+        for (const enemy of targets) {
+          const dmg = previewCardDamage(state, combat, base, enemy, false);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'doom', true);
+        }
+      }
+      break;
+    }
+    case 'end_turn': {
+      combat.forceEndTurn = true;
+      break;
+    }
     case 'gain_stars':
       combat.stars += step.amount;
       break;
@@ -1391,7 +1535,7 @@ function executeEffectStep(
         const list = step.target === 'all_enemies' ? livingEnemies : targets;
         for (const enemy of list) {
           const dmg = previewCardDamage(state, combat, spent * step.damagePerStar, enemy, true);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
       }
       break;
@@ -1411,24 +1555,25 @@ function executeEffectStep(
       const base = step.base + (combat.playerStatuses.forge ?? 0);
       for (const enemy of targets) {
         const dmg = previewCardDamage(state, combat, base, enemy, true);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
       break;
     }
     case 'damage_equal_block': {
       for (const enemy of targets) {
         const dmg = previewCardDamage(state, combat, combat.block, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
       break;
     }
     case 'damage_per_attack_played': {
-      const hits = Math.max(1, combat.attacksPlayedThisTurn);
+      // Finisher does NOT count itself (attacksPlayedThisTurn was just incremented for Finisher)
+      const hits = Math.max(0, combat.attacksPlayedThisTurn - 1);
       for (let i = 0; i < hits; i++) {
         for (const enemy of targets) {
           if (enemy.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
       }
       break;
@@ -1439,7 +1584,7 @@ function executeEffectStep(
         for (const enemy of targets) {
           if (enemy.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
       }
       break;
@@ -1448,7 +1593,7 @@ function executeEffectStep(
       const base = step.base + combat.clawBonus;
       for (const enemy of targets) {
         const dmg = previewCardDamage(state, combat, base, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
       combat.clawBonus += step.scale;
       break;
@@ -1482,7 +1627,7 @@ function executeEffectStep(
         for (const enemy of targets) {
           if (enemy.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, step.perCard, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'fire');
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'fire', true);
         }
       }
       break;
@@ -1501,7 +1646,7 @@ function executeEffectStep(
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
         const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
       break;
     }
@@ -1536,7 +1681,7 @@ function executeEffectStep(
       const raw = step.base + strikes * step.perStrike;
       for (const enemy of targets) {
         const dmg = previewCardDamage(state, combat, raw, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
       }
       break;
     }
@@ -1545,7 +1690,7 @@ function executeEffectStep(
       if (raw > 0) {
         for (const enemy of livingEnemies) {
           const dmg = previewCardDamage(state, combat, raw, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath');
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', true);
         }
       }
       break;
@@ -1557,7 +1702,7 @@ function executeEffectStep(
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
         const dmg = previewCardDamage(state, combat, step.perHit, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath');
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', true);
       }
       break;
     }
@@ -1590,7 +1735,13 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
       const alive = combat.enemies.filter((e) => e.hp > 0);
       const dmg = Math.max(0, 3 + focus);
       if (alive.length > 0 && dmg > 0) {
-        applyDamageToEnemy(state, combat, rng.pick(alive), dmg, false, registry, rng, 'oath');
+        if ((combat.playerStatuses.electro ?? 0) > 0) {
+          for (const e of alive) {
+            applyDamageToEnemy(state, combat, e, dmg, false, registry, rng, 'oath');
+          }
+        } else {
+          applyDamageToEnemy(state, combat, rng.pick(alive), dmg, false, registry, rng, 'oath');
+        }
       }
     } else if (orb.type === 'frost') {
       const blk = Math.max(0, 2 + focus);
@@ -1600,29 +1751,62 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     }
   }
 
+  // End-of-turn Status & Curse penalties in hand (Burn, Regret, Doubt!)
+  const handCountAtEnd = combat.hand.length;
+  let doubtWeakToApply = 0;
+  for (const card of combat.hand) {
+    if (card.defId === 'burn') {
+      const burnDmg = card.upgrades > 0 ? 4 : 2;
+      applyDamageToPlayer(state, combat, burnDmg, { isStatusDamage: true }, registry, rng);
+      combat.log.push(`Burn dealt ${burnDmg} damage!`);
+    } else if (card.defId === 'regret') {
+      state.hp = Math.max(0, state.hp - handCountAtEnd);
+      pushVfx(state, combat, { kind: 'hit_player', value: handCountAtEnd });
+      combat.log.push(`Regret caused -${handCountAtEnd} HP loss!`);
+    } else if (card.defId === 'doubt') {
+      doubtWeakToApply += 1;
+    }
+  }
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') {
+    state.rngState = rng.getState();
+    return state;
+  }
+
   // Divinity exits at end of turn
   if (combat.stance === 'divinity') {
     combat.stance = 'none';
   }
 
-  // Handle hand: Retain stays, Ethereal exhausts, rest discarded
+  // Handle hand: Retain (or Equilibrium retain_hand) stays, Ethereal exhausts, rest discarded
+  const retainAll = (combat.playerStatuses.retain_hand ?? 0) > 0;
   const remainingHand: CardInstance[] = [];
   for (const card of combat.hand) {
     const def = registry.cards[card.defId];
     const resolved = def ? resolveCard(card, def) : null;
-    if (resolved?.retain) {
-      remainingHand.push(card);
-    } else if (resolved?.ethereal) {
+    if (resolved?.ethereal) {
       onCardExhausted(state, combat, card, registry, rng);
+    } else if (resolved?.retain || retainAll) {
+      remainingHand.push(card);
     } else {
       combat.discardPile.push(card);
     }
   }
   combat.hand = remainingHand;
 
-  // Clear turn-only double-play buffs (Double Tap & Burst expire at end of turn)
+  // Flex temporary Strength loss expires at end of turn
+  const strDown = combat.playerStatuses.strength_down ?? 0;
+  if (strDown > 0) {
+    addStatus(combat.playerStatuses, 'strength', -strDown);
+    delete combat.playerStatuses.strength_down;
+  }
+
+  // Clear turn-only buffs (Double Tap, Burst, Rage, No Draw, Retain Hand)
   delete combat.playerStatuses.double_tap;
   delete combat.playerStatuses.burst;
+  delete combat.playerStatuses.rage;
+  delete combat.playerStatuses.no_draw;
+  delete combat.playerStatuses.retain_hand;
 
   // Phase D: Decrement player-turn temporary debuffs (Weak & Frail affect player's turn;
   // Vulnerable affects incoming enemy attacks and decrements in Phase F after enemies act).
@@ -1630,6 +1814,11 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     if ((combat.playerStatuses[s] ?? 0) > 0) {
       addStatus(combat.playerStatuses, s, -1);
     }
+  }
+  // Apply Doubt Weak AFTER end-of-turn Weak decrement so it persists into the player's next turn!
+  if (doubtWeakToApply > 0) {
+    addStatus(combat.playerStatuses, 'weak', doubtWeakToApply);
+    combat.log.push(`Doubt applied ${doubtWeakToApply} Weak!`);
   }
 
   combat.playerVulnerableJustApplied = false;
@@ -1697,7 +1886,12 @@ export function resolveSingleEnemyTurn(
     // Note: Wrath & player Vulnerable are applied inside applyDamageToPlayer
     for (let h = 0; h < hits; h++) {
       applyDamageToPlayer(state, combat, perHit, { attackerEnemy: enemy }, registry, rng);
-      if (state.hp <= 0) break;
+      if (state.hp <= 0 || enemy.hp <= 0) break;
+    }
+    if (enemy.hp <= 0 || state.hp <= 0) {
+      checkCombatEnd(state, combat, registry, rng);
+      state.rngState = rng.getState();
+      return state;
     }
   }
   if (intent.status && intent.statusAmount) {
@@ -1715,6 +1909,22 @@ export function resolveSingleEnemyTurn(
     if ((enemy.statuses[s] ?? 0) > 0) {
       addStatus(enemy.statuses, s, -1);
     }
+  }
+
+  // Restore temporary Strength loss (Piercing Wail / Dark Shackles) at end of enemy turn
+  const gainStr = enemy.statuses.gain_strength ?? 0;
+  if (gainStr > 0) {
+    addStatus(enemy.statuses, 'strength', gainStr);
+    delete enemy.statuses.gain_strength;
+  }
+
+  // StS 2 Necrobinder Doom: executes at end of enemy turn when Doom >= remaining HP!
+  const doom = enemy.statuses.doom ?? 0;
+  if (enemy.hp > 0 && doom > 0 && doom >= enemy.hp) {
+    enemy.hp = 0;
+    pushVfx(state, combat, { kind: 'doom', targetId: enemy.uid, value: doom });
+    combat.log.push(`${enemy.name} succumbed to Doom!`);
+    handleEnemyDeath(state, combat, enemy, registry, rng);
   }
 
   // Advance enemy intent pattern

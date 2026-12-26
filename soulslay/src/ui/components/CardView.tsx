@@ -147,7 +147,7 @@ export function CardView({
       {/* Layer 2: Hand-painted sculpted physical game card frame (ZERO CSS boxes!) */}
       <img src={frameSrc} alt="" className="illus-frame-img" draggable={false} aria-hidden="true" />
 
-      {/* Layer 3: Sculpted hand-painted Energy Gem Medallion */}
+      {/* Layer 3: Sculpted hand-painted Energy Gem Medallion (+ Star Cost Crest for Regent Star cards!) */}
       {!r.unplayable && (
         <span className="illus-cost-gem">
           <img
@@ -158,6 +158,11 @@ export function CardView({
             aria-hidden="true"
           />
           <span className="illus-cost-num">{r.isXCost ? 'X' : r.cost}</span>
+        </span>
+      )}
+      {!r.unplayable && r.starCost > 0 && (
+        <span className="illus-star-cost" title={`Costs ${r.starCost} Stars`}>
+          ★{r.starCost}
         </span>
       )}
 

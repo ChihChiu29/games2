@@ -6,13 +6,12 @@ export const NECROBINDER_CARDS: CardDef[] = [
   simpleAtk('nb_strike', 'Strike', 'starter', 'blight', 1, 6, 9, { vfx: 'doom' }),
   simpleBlock('nb_defend', 'Defend', 'starter', 'blight', 1, 5, 8),
   makeCard('nb_bodyguard', 'Bodyguard', 'skill', 'starter', 'blight', 1, 'self',
-    'Summon Osty: Gain 6 Bone Armor (absorbs HP damage).', [{ kind: 'apply_status', status: 'bone_armor', amount: 6, target: 'self' }],
-    { upgraded: { description: 'Summon Osty: Gain 9 Bone Armor.', effects: [{ kind: 'apply_status', status: 'bone_armor', amount: 9, target: 'self' }] } }),
-  simpleAtk('nb_unleash', 'Unleash', 'starter', 'blight', 1, 6, 9, {
-    vfx: 'doom', extra: [{ kind: 'apply_status', status: 'doom', amount: 5, target: 'target', scaleArcana: true }],
-    upgExtra: [{ kind: 'apply_status', status: 'doom', amount: 8, target: 'target', scaleArcana: true }],
-    desc: 'Deal 6 damage. Apply 5 Doom.', upgDesc: 'Deal 9 damage. Apply 8 Doom.',
-  }),
+    'Summon Osty +6 HP (intercepts enemy attacks).', [{ kind: 'summon_osty', amount: 6 }],
+    { upgraded: { description: 'Summon Osty +9 HP (intercepts enemy attacks).', effects: [{ kind: 'summon_osty', amount: 9 }] } }),
+  makeCard('nb_unleash', 'Unleash', 'attack', 'starter', 'blight', 1, 'single_enemy',
+    'Osty attacks for its HP (+3). Apply 5 Doom.',
+    [{ kind: 'osty_attack', bonus: 3 }, { kind: 'apply_status', status: 'doom', amount: 5, target: 'target', scaleArcana: true }],
+    { vfxStyle: 'doom', upgraded: { description: 'Osty attacks for its HP (+6). Apply 8 Doom.', effects: [{ kind: 'osty_attack', bonus: 6 }, { kind: 'apply_status', status: 'doom', amount: 8, target: 'target', scaleArcana: true }] } }),
 
   // Commons
   simpleAtk('nb_blight_strike', 'Blight Strike', 'common', 'blight', 1, 7, 10, {

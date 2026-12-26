@@ -34,8 +34,9 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
     'Apply 2 Weak.', [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'target' }],
     { upgraded: { description: 'Apply 2 Weak to ALL enemies.', effects: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'all_enemies' }] } }),
   makeCard('cl_dark_shackles', 'Dark Shackles', 'skill', 'uncommon', 'colorless', 0, 'single_enemy',
-    'Enemy loses 4 Strength. Exhaust.', [{ kind: 'apply_status', status: 'strength', amount: -4, target: 'target' }],
-    { exhaust: true, upgraded: { description: 'Enemy loses 6 Strength. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -6, target: 'target' }] } }),
+    'Enemy loses 9 Strength this turn. Exhaust.',
+    [{ kind: 'apply_status', status: 'strength', amount: -9, target: 'target' }, { kind: 'apply_status', status: 'gain_strength', amount: 9, target: 'target' }],
+    { exhaust: true, upgraded: { description: 'Enemy loses 15 Strength this turn. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -15, target: 'target' }, { kind: 'apply_status', status: 'gain_strength', amount: 15, target: 'target' }] } }),
   simpleAtk('cl_dramatic_entrance', 'Dramatic Entrance', 'uncommon', 'colorless', 0, 8, 12, {
     innate: true, all: true, exhaust: true, vfx: 'cleave',
     desc: 'Innate. Deal 8 damage to ALL enemies. Exhaust.', upgDesc: 'Innate. Deal 12 damage to ALL enemies. Exhaust.',
@@ -65,11 +66,11 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
   // Statuses & Curses
   makeCard('wound', 'Wound', 'status', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),
   makeCard('dazed', 'Dazed', 'status', 'special', 'curse', 0, 'none', 'Unplayable. Ethereal.', [], { unplayable: true, ethereal: true }),
-  makeCard('burn', 'Burn', 'status', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),
-  makeCard('void_status', 'Void', 'status', 'special', 'curse', 0, 'none', 'Unplayable. Ethereal.', [], { unplayable: true, ethereal: true }),
+  makeCard('burn', 'Burn', 'status', 'special', 'curse', 0, 'none', 'Unplayable. At end of turn, take 2 damage.', [], { unplayable: true }),
+  makeCard('void_status', 'Void', 'status', 'special', 'curse', 0, 'none', 'Unplayable. Ethereal. When drawn, lose 1 Energy.', [], { unplayable: true, ethereal: true }),
   makeCard('slimed', 'Slimed', 'status', 'special', 'curse', 1, 'self', 'Exhaust.', [], { exhaust: true }),
   makeCard('ascenders_bane', "Ascender's Bane", 'curse', 'special', 'curse', 0, 'none', 'Unplayable. Ethereal.', [], { unplayable: true, ethereal: true }),
-  makeCard('regret', 'Regret', 'curse', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),
-  makeCard('doubt', 'Doubt', 'curse', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),
-  makeCard('pain', 'Pain', 'curse', 'special', 'curse', 0, 'none', 'Unplayable.', [], { unplayable: true }),
+  makeCard('regret', 'Regret', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. At end of turn, lose HP equal to cards in hand.', [], { unplayable: true }),
+  makeCard('doubt', 'Doubt', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. At end of turn, gain 1 Weak.', [], { unplayable: true }),
+  makeCard('pain', 'Pain', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. While in hand, lose 1 HP whenever you play another card.', [], { unplayable: true }),
 ];

@@ -54,13 +54,13 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
   doom: {
     icon: '🔔',
     title: 'Doom',
-    body: 'Never decays. If an enemy’s Doom ≥ its remaining HP, it is instantly executed!',
+    body: 'Never decays. At the end of the enemy turn, if Doom ≥ its remaining HP, it is instantly executed!',
     accent: '#9b72ff',
   },
   thorns: {
     icon: '🌵',
     title: 'Thorns',
-    body: 'Deals X damage back whenever hit by an unblocked enemy attack.',
+    body: 'Deals X damage back whenever attacked by an enemy.',
     accent: '#e8a848',
   },
   ritual: {
@@ -120,7 +120,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
   plated_armor: {
     icon: '🛡',
     title: 'Plated Armor',
-    body: 'At the end of your turn, gain X Block.',
+    body: 'At the end of your turn, gain X Block. Decreases by 1 whenever you take unblocked HP damage.',
     accent: '#8cb8d8',
   },
   artifact: {
@@ -131,8 +131,8 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
   },
   bone_armor: {
     icon: '🦴',
-    title: 'Osty Bone Armor',
-    body: 'Necrobinder minion shield: absorbs remaining HP damage before you take HP loss.',
+    title: 'Osty Companion HP',
+    body: 'Necrobinder’s skeletal companion Osty: intercepts enemy attacks after Block and scales Osty attacks like Unleash.',
     accent: '#4ecdc4',
   },
   forge: {
@@ -230,6 +230,72 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     title: 'Deva Form',
     body: 'At the start of each turn, gain +X Energy and increase X by 1.',
     accent: '#ffe27a',
+  },
+  strength_down: {
+    icon: '🔻',
+    title: 'Strength Down',
+    body: 'At the end of your turn, lose X Strength.',
+    accent: '#d97736',
+  },
+  gain_strength: {
+    icon: '🔺',
+    title: 'Shackled',
+    body: 'At the end of its turn, this enemy regains X Strength.',
+    accent: '#4ecdc4',
+  },
+  flame_barrier: {
+    icon: '🔥',
+    title: 'Flame Barrier',
+    body: 'Until your next turn, whenever attacked by an enemy, deal X damage back.',
+    accent: '#ff6b3d',
+  },
+  rage: {
+    icon: '💢',
+    title: 'Rage',
+    body: 'Whenever you play an Attack this turn, gain X Block.',
+    accent: '#e85d38',
+  },
+  bias: {
+    icon: '⚠',
+    title: 'Biased Cognition',
+    body: 'At the start of each turn, lose X Focus.',
+    accent: '#4fa8e8',
+  },
+  wraith_form: {
+    icon: '👻',
+    title: 'Wraith Form',
+    body: 'At the start of each turn, lose X Dexterity.',
+    accent: '#7ef0b8',
+  },
+  blasphemy: {
+    icon: '💀',
+    title: 'Blasphemy',
+    body: 'At the start of your next turn, you DIE.',
+    accent: '#ff3b3b',
+  },
+  fasting: {
+    icon: '⏳',
+    title: 'Fasting',
+    body: 'Gain X less Energy at the start of each turn.',
+    accent: '#c084fc',
+  },
+  no_draw: {
+    icon: '🚫',
+    title: 'No Draw',
+    body: 'You cannot draw any additional cards for the rest of this turn.',
+    accent: '#b7a387',
+  },
+  electro: {
+    icon: '⚡',
+    title: 'Electrodynamics',
+    body: 'Your Lightning Orbs now strike ALL enemies.',
+    accent: '#4fa8e8',
+  },
+  retain_hand: {
+    icon: '📌',
+    title: 'Equilibrium',
+    body: 'Retain your entire hand at the end of this turn.',
+    accent: '#7cd4ff',
   },
 };
 

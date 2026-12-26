@@ -10,6 +10,7 @@ export interface ResolvedCard {
   rarity: CardDef['rarity'];
   archetype: CardDef['archetype'];
   cost: number;
+  starCost: number;
   target: CardDef['target'];
   description: string;
   effects: EffectStep[];
@@ -35,6 +36,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
   const upg = card.upgrades;
 
   let cost = def.cost;
+  let starCost = def.starCost ?? 0;
   let description = def.description;
   let effects: EffectStep[] = def.effects.map((e) => ({ ...e }));
   let exhaust = Boolean(def.exhaust);
@@ -44,6 +46,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
 
   if (upg > 0 && def.upgraded) {
     if (def.upgraded.cost !== undefined) cost = def.upgraded.cost;
+    if (def.upgraded.starCost !== undefined) starCost = def.upgraded.starCost;
     if (def.upgraded.description !== undefined) description = def.upgraded.description;
     if (def.upgraded.effects !== undefined) {
       effects = def.upgraded.effects.map((e) => ({ ...e }));
@@ -104,6 +107,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     rarity: def.rarity,
     archetype: def.archetype,
     cost,
+    starCost,
     target: def.target,
     description,
     effects,

@@ -55,8 +55,9 @@ export const SILENT_CARDS: CardDef[] = [
     'Gain 2 Energy.', [{ kind: 'gain_energy', amount: 2 }],
     { upgraded: { description: 'Gain 3 Energy.', effects: [{ kind: 'gain_energy', amount: 3 }] } }),
   makeCard('si_piercing_wail', 'Piercing Wail', 'skill', 'common', 'shadow', 1, 'all_enemies',
-    'ALL enemies lose 3 Strength. Exhaust.', [{ kind: 'apply_status', status: 'strength', amount: -3, target: 'all_enemies' }],
-    { exhaust: true, upgraded: { description: 'ALL enemies lose 4 Strength. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -4, target: 'all_enemies' }] } }),
+    'ALL enemies lose 6 Strength this turn. Exhaust.',
+    [{ kind: 'apply_status', status: 'strength', amount: -6, target: 'all_enemies' }, { kind: 'apply_status', status: 'gain_strength', amount: 6, target: 'all_enemies' }],
+    { exhaust: true, upgraded: { description: 'ALL enemies lose 8 Strength this turn. Exhaust.', effects: [{ kind: 'apply_status', status: 'strength', amount: -8, target: 'all_enemies' }, { kind: 'apply_status', status: 'gain_strength', amount: 8, target: 'all_enemies' }] } }),
   simpleAtk('si_poisoned_stab', 'Poisoned Stab', 'common', 'shadow', 1, 6, 8, {
     vfx: 'venom',
     extra: [{ kind: 'apply_status', status: 'poison', amount: 3, target: 'target', scaleArcana: true }],
@@ -181,8 +182,9 @@ export const SILENT_CARDS: CardDef[] = [
     'Add 4 Shivs to your hand.', [{ kind: 'add_card_to_hand', cardId: 'shiv', count: 4 }],
     { upgraded: { description: 'Add 4 Shiv+ to your hand.', effects: [{ kind: 'add_card_to_hand', cardId: 'shiv', upgraded: 1, count: 4 }] } }),
   makeCard('si_wraith_form', 'Wraith Form', 'power', 'rare', 'shadow', 3, 'self',
-    'Gain 2 Intangible (all damage reduced to 1).', [{ kind: 'apply_status', status: 'intangible', amount: 2, target: 'self' }],
-    { upgraded: { description: 'Gain 3 Intangible (all damage reduced to 1).', effects: [{ kind: 'apply_status', status: 'intangible', amount: 3, target: 'self' }] } }),
+    'Gain 2 Intangible. At start of turn, lose 1 Dexterity.',
+    [{ kind: 'apply_status', status: 'intangible', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'wraith_form', amount: 1, target: 'self' }],
+    { upgraded: { description: 'Gain 3 Intangible. At start of turn, lose 1 Dexterity.', effects: [{ kind: 'apply_status', status: 'intangible', amount: 3, target: 'self' }, { kind: 'apply_status', status: 'wraith_form', amount: 1, target: 'self' }] } }),
 
   // StS 2 Silent Additions
   simpleAtk('si_fan_of_knives', 'Fan of Knives', 'uncommon', 'shadow', 1, 5, 7, {

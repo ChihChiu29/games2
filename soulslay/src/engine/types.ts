@@ -49,7 +49,18 @@ export type StatusId =
   | 'talk_to_the_hand'
   | 'curiosity'
   | 'beat_of_death'
-  | 'deva';
+  | 'deva'
+  | 'strength_down'
+  | 'gain_strength'
+  | 'flame_barrier'
+  | 'rage'
+  | 'bias'
+  | 'wraith_form'
+  | 'blasphemy'
+  | 'fasting'
+  | 'no_draw'
+  | 'electro'
+  | 'retain_hand';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
@@ -133,10 +144,15 @@ export type EffectStep =
   | { kind: 'upgrade_all_cards' }
   | { kind: 'damage_per_strike'; base: number; perStrike: number }
   | { kind: 'damage_per_frost_channeled'; multiplier: number }
-  | { kind: 'damage_per_lightning_channeled'; perHit: number };
+  | { kind: 'damage_per_lightning_channeled'; perHit: number }
+  | { kind: 'end_turn' }
+  | { kind: 'recursion_orb' }
+  | { kind: 'summon_osty'; amount: number }
+  | { kind: 'osty_attack'; bonus?: number };
 
 export interface CardUpgradeDelta {
   cost?: number;
+  starCost?: number;
   description?: string;
   effects?: EffectStep[];
   exhaust?: boolean;
@@ -154,6 +170,8 @@ export interface CardDef {
   rarity: Rarity;
   archetype: Archetype;
   cost: number;
+  /** Optional Regent Star cost (deducted from combat.stars in addition to Energy cost). */
+  starCost?: number;
   target: TargetType;
   description: string;
   effects: EffectStep[];
@@ -396,6 +414,10 @@ export interface CombatState {
   orbs: OrbInstance[];
   /** Regent persistent cosmic Star resource. */
   stars: number;
+  /** Necrobinder Osty companion HP (intercepts enemy attacks & scales Unleash). */
+  ostyHp: number;
+  /** True when a card like Conclude forces the player's turn to end immediately. */
+  forceEndTurn?: boolean;
   /** Defect Claw combat scaling counter. */
   clawBonus: number;
   frostChanneledThisCombat: number;

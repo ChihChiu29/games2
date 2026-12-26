@@ -5,10 +5,17 @@ export const REGENT_CARDS: CardDef[] = [
   // Starters (StS 2 Regent: Stars + Forge Sovereign Blade + Cosmic Authority)
   simpleAtk('rg_strike', 'Strike', 'starter', 'sovereign', 1, 6, 9, { vfx: 'oath' }),
   simpleBlock('rg_defend', 'Defend', 'starter', 'sovereign', 1, 5, 8),
-  simpleAtk('rg_falling_star', 'Falling Star', 'starter', 'sovereign', 1, 7, 10, {
-    vfx: 'oath', extra: [{ kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
-    desc: 'Deal 7 damage. Apply 1 Weak and 1 Vulnerable.', upgDesc: 'Deal 10 damage. Apply 1 Weak and 1 Vulnerable.',
-  }),
+  makeCard('rg_falling_star', 'Falling Star', 'attack', 'starter', 'sovereign', 0, 'single_enemy',
+    'Costs 2 Stars. Deal 7 damage. Apply 1 Weak and 1 Vulnerable.',
+    [{ kind: 'damage', amount: 7 }, { kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
+    {
+      starCost: 2,
+      vfxStyle: 'oath',
+      upgraded: {
+        description: 'Costs 2 Stars. Deal 11 damage. Apply 1 Weak and 1 Vulnerable.',
+        effects: [{ kind: 'damage', amount: 11 }, { kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
+      },
+    }),
   makeCard('rg_venerate', 'Venerate', 'skill', 'starter', 'sovereign', 1, 'self',
     'Gain 2 Stars (persistent cosmic energy).', [{ kind: 'gain_stars', amount: 2 }],
     { upgraded: { description: 'Gain 3 Stars.', effects: [{ kind: 'gain_stars', amount: 3 }] } }),

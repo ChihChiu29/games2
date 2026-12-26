@@ -181,11 +181,12 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(regRun.combat!.playerStatuses.forge).toBe(6);
     expect(regRun.combat!.hand.some((c) => c.defId === 'sovereign_blade')).toBe(true);
 
-    // Necrobinder: Bound Phylactery grants Osty Bone Armor at combat start
+    // Necrobinder: Osty starts with 10 base HP + Bound Phylactery (+6) = 16 HP
     let necRun = createNewRun('necrobinder', 303, CONTENT_REGISTRY);
     const necMinion = findAdjacentMinionNode(necRun);
     necRun = moveToNode(necRun, necMinion, CONTENT_REGISTRY);
-    expect(necRun.combat!.playerStatuses.bone_armor).toBe(6);
+    expect(necRun.combat!.ostyHp).toBe(16);
+    expect(necRun.combat!.playerStatuses.bone_armor).toBe(16);
 
     // Watcher: Pure Water adds Miracle + Mantra 10 triggers Divinity (+3 Energy, 3x damage)
     let watRun = createNewRun('watcher', 304, CONTENT_REGISTRY);
@@ -615,5 +616,128 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
         }
       }
     }
+  });
+
+  it('enforces v3.0.0 StS 1+2 combat fidelity: Osty companion, Regent starCost, temporary drawbacks, active Curses/Statuses & P1 engine fixes', () => {
+    // 1. Upgraded Innate (After Image+) starts in Turn 1 hand & Played Powers do NOT enter exhaustPile
+    let r1 = createNewRun('silent', 3001, CONTENT_REGISTRY);
+    r1.deck.push({ uid: 'ai_plus', defId: 'si_after_image', upgrades: 1 });
+    r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
+    expect(r1.combat!.hand.some((c) => c.uid === 'ai_plus')).toBe(true);
+    const exhBefore = r1.combat!.exhaustPile.length;
+    r1 = playCardAction(r1, 'ai_plus', undefined, CONTENT_REGISTRY);
+    expect(r1.combat!.exhaustPile.length).toBe(exhBefore);
+
+    // 2. Flex temporary Strength expires at end of turn; Battle Trance blocks further draw this turn
+    let r2 = createNewRun('ironclad', 3002, CONTENT_REGISTRY);
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.playerStatuses.strength = 0;
+    r2.combat!.hand = [
+      { uid: 'f1', defId: 'ic_flex', upgrades: 0 },
+      { uid: 'bt1', defId: 'ic_battle_trance', upgrades: 0 },
+      { uid: 'sh1', defId: 'ic_shrug_it_off', upgrades: 0 },
+    ];
+    r2 = playCardAction(r2, 'f1', undefined, CONTENT_REGISTRY);
+    expect(r2.combat!.playerStatuses.strength).toBe(2);
+    r2 = playCardAction(r2, 'bt1', undefined, CONTENT_REGISTRY);
+    const handAfterBt = r2.combat!.hand.length;
+    r2 = playCardAction(r2, 'sh1', undefined, CONTENT_REGISTRY);
+    expect(r2.combat!.hand.length).toBe(handAfterBt - 1); // Shrug did NOT draw due to no_draw!
+    r2 = endTurnAction(r2, CONTENT_REGISTRY);
+    expect(r2.combat!.playerStatuses.strength ?? 0).toBe(0); // Flex expired!
+
+    // 3. Flame Barrier retaliates even when fully blocked & expires next turn; Plated Armor loses 1 on HP hit
+    let r3 = createNewRun('ironclad', 3003, CONTENT_REGISTRY);
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    r3.combat!.enemies[0].hp = 50;
+    r3.combat!.enemies[0].maxHp = 50;
+    r3.combat!.enemies[0].currentIntent = { type: 'attack', damage: 6, label: 'Hit 6' };
+    r3.combat!.hand = [{ uid: 'fb1', defId: 'ic_flame_barrier', upgrades: 0 }];
+    r3 = playCardAction(r3, 'fb1', undefined, CONTENT_REGISTRY);
+    r3 = endTurnAction(r3, CONTENT_REGISTRY);
+    expect(r3.combat!.enemies[0].hp).toBe(46); // Flame Barrier dealt 4 back even though 12 Block absorbed 6!
+    expect(r3.combat!.playerStatuses.flame_barrier).toBeUndefined();
+
+    // 4. Defect Recursion preserves Dark charge & Electrodynamics hits ALL enemies & Consume loses 1 Orb slot
+    let r4 = createNewRun('defect', 3004, CONTENT_REGISTRY);
+    r4 = moveToNode(r4, findAdjacentMinionNode(r4), CONTENT_REGISTRY);
+    r4.combat!.orbs = [{ type: 'dark', value: 18 }];
+    r4.combat!.enemies[0].hp = 100;
+    r4.combat!.enemies[0].maxHp = 100;
+    r4.combat!.hand = [
+      { uid: 'rec1', defId: 'df_recursion', upgrades: 0 },
+      { uid: 'con1', defId: 'df_consume', upgrades: 0 },
+    ];
+    r4.combat!.energy = 5;
+    r4 = playCardAction(r4, 'rec1', undefined, CONTENT_REGISTRY);
+    expect(r4.combat!.enemies[0].hp).toBe(82); // Dark evoked for 18!
+    expect(r4.combat!.orbs[0]).toEqual({ type: 'dark', value: 18 }); // Re-channeled Dark with 18!
+    const slotsBefore = r4.combat!.orbSlots;
+    r4 = playCardAction(r4, 'con1', undefined, CONTENT_REGISTRY);
+    expect(r4.combat!.orbSlots).toBe(slotsBefore - 1);
+    // Reducing orbSlots to 0 must NOT silently reset back to 3 on channelOrb!
+    r4.combat!.orbSlots = 0;
+    r4.combat!.orbs = [];
+    r4.combat!.hand = [{ uid: 'zap1', defId: 'df_zap', upgrades: 0 }];
+    r4 = playCardAction(r4, 'zap1', undefined, CONTENT_REGISTRY);
+    expect(r4.combat!.orbSlots).toBe(0);
+    expect(r4.combat!.orbs.length).toBe(0);
+
+    // 5. Watcher Flurry of Blows returns on stance switch (including Mantra -> Divinity) & Blasphemy kills next turn
+    let r5 = createNewRun('watcher', 3005, CONTENT_REGISTRY);
+    r5 = moveToNode(r5, findAdjacentMinionNode(r5), CONTENT_REGISTRY);
+    r5.combat!.discardPile.push({ uid: 'fob1', defId: 'wa_flurry_of_blows', upgrades: 0 });
+    r5.combat!.hand = [{ uid: 'bl1', defId: 'wa_blasphemy', upgrades: 0 }];
+    r5 = playCardAction(r5, 'bl1', undefined, CONTENT_REGISTRY);
+    expect(r5.combat!.hand.some((c) => c.uid === 'fob1')).toBe(true);
+    r5 = endTurnAction(r5, CONTENT_REGISTRY);
+    expect(r5.hp).toBe(0);
+    expect(r5.screen).toBe('death');
+
+    // 6. Active Curses/Statuses: Pain (-1 HP on play), Burn (-2 HP end of turn), Doubt (+1 Weak persists next turn!)
+    let r6 = createNewRun('ironclad', 3006, CONTENT_REGISTRY);
+    r6 = moveToNode(r6, findAdjacentMinionNode(r6), CONTENT_REGISTRY);
+    r6.combat!.enemies[0].currentIntent = { type: 'defend', block: 5, label: 'Defend' };
+    r6.combat!.hand = [
+      { uid: 'p1', defId: 'pain', upgrades: 0 },
+      { uid: 'b1', defId: 'burn', upgrades: 0 },
+      { uid: 'd1', defId: 'doubt', upgrades: 0 },
+      { uid: 's1', defId: 'ic_defend', upgrades: 0 },
+    ];
+    const hpStart = r6.hp;
+    r6 = playCardAction(r6, 's1', undefined, CONTENT_REGISTRY);
+    expect(r6.hp).toBe(hpStart - 1); // Pain dealt 1 HP!
+    r6 = endTurnAction(r6, CONTENT_REGISTRY);
+    expect(r6.hp).toBeLessThan(hpStart - 1); // Burn dealt damage at end of turn!
+    expect(r6.combat!.playerStatuses.weak).toBe(1); // Doubt Weak persists into next player turn!
+
+    // 7. Regent starCost: Falling Star requires & spends 2 Stars (0 Energy)
+    let r7 = createNewRun('regent', 3007, CONTENT_REGISTRY);
+    r7 = moveToNode(r7, findAdjacentMinionNode(r7), CONTENT_REGISTRY);
+    r7.combat!.stars = 1;
+    r7.combat!.hand = [{ uid: 'fs1', defId: 'rg_falling_star', upgrades: 0 }];
+    const eHpBeforeFs = r7.combat!.enemies[0].hp;
+    r7 = playCardAction(r7, 'fs1', r7.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r7.combat!.enemies[0].hp).toBe(eHpBeforeFs); // Unplayable with 1 Star!
+    r7.combat!.stars = 2;
+    r7 = playCardAction(r7, 'fs1', r7.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r7.combat!.stars).toBe(0);
+    expect(r7.combat!.enemies[0].hp).toBeLessThan(eHpBeforeFs);
+
+    // 8. Necrobinder Osty Companion HP + Unleash + End-of-Enemy-Turn Doom execution
+    let r8 = createNewRun('necrobinder', 3008, CONTENT_REGISTRY);
+    r8 = moveToNode(r8, findAdjacentMinionNode(r8), CONTENT_REGISTRY);
+    expect(r8.combat!.ostyHp).toBeGreaterThanOrEqual(10);
+    const ostyStart = r8.combat!.ostyHp;
+    r8.combat!.hand = [
+      { uid: 'bg1', defId: 'nb_bodyguard', upgrades: 0 },
+      { uid: 'ul1', defId: 'nb_unleash', upgrades: 0 },
+    ];
+    r8.combat!.enemies[0].hp = 200;
+    r8.combat!.enemies[0].maxHp = 200;
+    r8 = playCardAction(r8, 'bg1', undefined, CONTENT_REGISTRY);
+    expect(r8.combat!.ostyHp).toBe(ostyStart + 6);
+    r8 = playCardAction(r8, 'ul1', r8.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r8.combat!.enemies[0].hp).toBeLessThan(200 - ostyStart); // Osty attacked for its HP!
   });
 });

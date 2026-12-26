@@ -74,7 +74,13 @@ export const WATCHER_CARDS: CardDef[] = [
     vfx: 'oath', extra: [{ kind: 'add_card_to_hand', cardId: 'smite_card' }],
     desc: 'Deal 6 damage. Add a Smite to hand.', upgDesc: 'Deal 10 damage. Add a Smite to hand.',
   }),
-  simpleAtk('wa_conclude', 'Conclude', 'uncommon', 'oath', 1, 12, 16, { all: true, vfx: 'oath' }),
+  simpleAtk('wa_conclude', 'Conclude', 'uncommon', 'oath', 1, 12, 16, {
+    all: true,
+    vfx: 'oath',
+    extra: [{ kind: 'end_turn' }],
+    desc: 'Deal 12 damage to ALL enemies. End your turn.',
+    upgDesc: 'Deal 16 damage to ALL enemies. End your turn.',
+  }),
   simpleBlock('wa_deceive_reality', 'Deceive Reality', 'uncommon', 'oath', 1, 4, 7, {
     extra: [{ kind: 'add_card_to_hand', cardId: 'safety_card' }],
     desc: 'Gain 4 Block. Add a Safety to hand.', upgDesc: 'Gain 7 Block. Add a Safety to hand.',
@@ -83,9 +89,9 @@ export const WATCHER_CARDS: CardDef[] = [
     'Exit your Stance. Draw 2 cards.', [{ kind: 'set_stance', stance: 'none' }, { kind: 'draw', amount: 2 }],
     { upgraded: { description: 'Exit your Stance. Draw 3 cards.', effects: [{ kind: 'set_stance', stance: 'none' }, { kind: 'draw', amount: 3 }] } }),
   makeCard('wa_fasting', 'Fasting', 'power', 'uncommon', 'oath', 2, 'self',
-    'Gain 3 Strength and 3 Dexterity.',
-    [{ kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 3, target: 'self' }],
-    { upgraded: { description: 'Gain 4 Strength and 4 Dexterity.', effects: [{ kind: 'apply_status', status: 'strength', amount: 4, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 4, target: 'self' }] } }),
+    'Gain 3 Strength and 3 Dexterity. Gain 1 less Energy each turn.',
+    [{ kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 3, target: 'self' }, { kind: 'apply_status', status: 'fasting', amount: 1, target: 'self' }],
+    { upgraded: { description: 'Gain 4 Strength and 4 Dexterity. Gain 1 less Energy each turn.', effects: [{ kind: 'apply_status', status: 'strength', amount: 4, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 4, target: 'self' }, { kind: 'apply_status', status: 'fasting', amount: 1, target: 'self' }] } }),
   simpleAtk('wa_fear_no_evil', 'Fear No Evil', 'uncommon', 'oath', 1, 8, 11, {
     vfx: 'oath', extra: [{ kind: 'set_stance', stance: 'calm' }],
     desc: 'Deal 8 damage. Enter Calm.', upgDesc: 'Deal 11 damage. Enter Calm.',
@@ -126,8 +132,9 @@ export const WATCHER_CARDS: CardDef[] = [
 
   // Rares
   makeCard('wa_blasphemy', 'Blasphemy', 'skill', 'rare', 'oath', 1, 'self',
-    'Enter Divinity (3× damage, +3 Energy). Exhaust.', [{ kind: 'set_stance', stance: 'divinity' }],
-    { exhaust: true, upgraded: { retain: true, description: 'Retain. Enter Divinity (3× damage, +3 Energy). Exhaust.' } }),
+    'Enter Divinity. Die next turn. Exhaust.',
+    [{ kind: 'set_stance', stance: 'divinity' }, { kind: 'apply_status', status: 'blasphemy', amount: 1, target: 'self' }],
+    { exhaust: true, upgraded: { retain: true, description: 'Retain. Enter Divinity. Die next turn. Exhaust.' } }),
   simpleAtk('wa_brilliance', 'Brilliance', 'rare', 'oath', 1, 14, 18, { vfx: 'oath', scaleArcana: true }),
   makeCard('wa_devotion', 'Devotion', 'power', 'rare', 'oath', 1, 'self',
     'Gain 4 Mantra and 2 Strength.', [{ kind: 'apply_status', status: 'mantra', amount: 4, target: 'self' }, { kind: 'apply_status', status: 'strength', amount: 2, target: 'self' }],

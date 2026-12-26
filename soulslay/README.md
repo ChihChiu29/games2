@@ -35,6 +35,22 @@ cd soulslay
 
 ## Changelog
 
+### Content v3.0.1 (Combat Fidelity Edge-Case Fixes — OTA Only)
+- **Independent QA Edge-Case Fixes (`combat.ts`, `engine.test.ts`):**
+  - Applied `Doubt` Weak *after* end-of-turn Weak decrement so it persists into the player's next turn.
+  - Prevented `channelOrb` from resetting `orbSlots` back to 3 after `Consume` reduces slots to 0.
+  - Kept `combat.ostyHp` and `combat.playerStatuses.bone_armor` strictly synced across all Necrobinder cards.
+  - Passed `isAttack = true` on all 12 specialized Attack `EffectStep`s so `Talk to the Hand` procs consistently.
+  - Returned `Flurry of Blows` from discard when entering Divinity via Mantra ≥ 10.
+  - Stopped dead enemies mid-multi-hit when slain by Thorns/Flame Barrier/Bronze Scales, and returned early if `Pain` kills the player.
+
+### Content v3.0.0 (StS 1+2 Combat Mechanics Fidelity Overhaul — OTA Only)
+- **Necrobinder Osty Companion & End-of-Enemy-Turn Doom (`combat.ts`, `necrobinder.ts`):** Added true `combat.ostyHp` companion pool (starts at 10 HP, grows via `Bodyguard`, intercepts enemy attacks after Block, and scales `Unleash` attack damage); moved Doom execution to end-of-enemy-turn with full `Corpse Explosion` chaining.
+- **Regent `starCost` Mechanic (`types.ts`, `cards.ts`, `combat.ts`, `regent.ts`, `CardView.tsx`):** Added `starCost` support with golden `★` cost crest on cards (`Falling Star` now costs 2 Stars & 0 Energy).
+- **Temporary Buffs & Drawbacks (`combat.ts`, `ironclad.ts`, `silent.ts`, `defect.ts`, `watcher.ts`, `colorless.ts`):** Implemented authentic StS expiration & drawbacks for `Flex` (`strength_down`), `Piercing Wail`/`Dark Shackles` (`gain_strength`), `Flame Barrier` (temporary thorns), `Rage` (Block on Attacks this turn), `Battle Trance` (`no_draw`), `Biased Cognition` (-1 Focus/turn), `Wraith Form` (-1 Dex/turn), `Blasphemy` (die next turn), `Fasting` (-1 Energy/turn), `Consume` (-1 Orb slot), `Conclude` (ends turn), `Equilibrium` (`retain_hand`), `Recursion` (preserves evoked orb type & Dark charge), `Electrodynamics` (Lightning AoE), and `Flurry of Blows` (returns on stance change).
+- **Active Status & Curse Penalties (`combat.ts`, `colorless.ts`):** Implemented `Burn` (-2/4 HP end of turn), `Void` (-1 Energy on draw), `Regret` (-hand size HP end of turn), `Doubt` (+1 Weak end of turn), and `Pain` (-1 HP when playing another card).
+- **P1 Engine Bug Fixes (`combat.ts`):** Fixed upgraded `innate` check (`After Image+`, `Chill+`), prevented played Powers from inflating `exhaustPile`, made `Thorns`/`Flame Barrier`/`Bronze Scales` proc on all enemy attacks, decremented `Plated Armor` on HP loss, restricted `Talk to the Hand` to unblocked Attack damage, and fixed `Finisher` self-counting.
+
 ### Content v2.9.0 (Strict Semantic Card Art Matching & 6 Bespoke Class Defend Artworks — OTA Only)
 - **6 Bespoke Class Defend Artworks (`card_ic/si/df/wa/nb/rg_defend.webp`):** Generated unique class-themed Defend vignettes (Ironclad iron heater shield, Silent shadow-mist buckler, Defect hexagonal energy barrier, Watcher lotus ward, Necrobinder skeletal rib ward, Regent gilded kite shield).
 - **Strict Semantic Card Art Resolver (`artMap.ts`):** Eliminated blind archetype hashing that put weapon/dagger art onto Defend/Block Skills (e.g., Silent's Defend). Cards now resolve by exact mapping, semantic mechanic/element keywords, and strictly type-separated pools.

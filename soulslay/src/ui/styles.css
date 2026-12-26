@@ -4194,3 +4194,22 @@ body,
     repeating-conic-gradient(from -2deg, rgba(212, 161, 69, 0.35) 0deg 4deg, transparent 4deg 90deg);
   border: 2.5px solid rgba(196, 152, 78, 0.72);
 }
+
+/* === v3.0.0 REGENT STAR COST CREST & NECROBINDER OSTY COMPANION BADGE === */
+.illus-star-cost {
+  position: absolute;
+  top: 26px;
+  left: -6px;
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #ffe694 0%, #c98618 70%, #5e3807 100%);
+  border: 1.5px solid #fff0b8;
+  color: #fffef5;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+}

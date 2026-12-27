@@ -9,10 +9,39 @@ public class SDLAudioManager
 
     protected static AudioTrack mAudioTrack;
     protected static AudioRecord mAudioRecord;
+    private static volatile boolean mAudioPaused = false;
 
     public static void initialize() {
         mAudioTrack = null;
         mAudioRecord = null;
+        mAudioPaused = false;
+    }
+
+    public static void audioPause() {
+        mAudioPaused = true;
+        AudioTrack track = mAudioTrack;
+        if (track != null) {
+            try {
+                if (track.getState() == AudioTrack.STATE_INITIALIZED &&
+                    track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.pause();
+                    track.flush();
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    public static void audioResume() {
+        mAudioPaused = false;
+        AudioTrack track = mAudioTrack;
+        if (track != null) {
+            try {
+                if (track.getState() == AudioTrack.STATE_INITIALIZED &&
+                    track.getPlayState() == AudioTrack.PLAYSTATE_PAUSED) {
+                    track.play();
+                }
+            } catch (Throwable ignored) {}
+        }
     }
 
     // Audio
@@ -58,8 +87,7 @@ public class SDLAudioManager
      * This method is called by SDL using JNI.
      */
     public static void audioWriteShortBuffer(short[] buffer) {
-        if (mAudioTrack == null) {
-            Log.e(TAG, "Attempted to make audio call with uninitialized audio!");
+        if (mAudioTrack == null || mAudioPaused) {
             return;
         }
 

@@ -55,6 +55,13 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.34:**
+  - **Android (Independent QA Audit Fixes):** Fixed 3 high-severity background-pause issues caught by independent QA audit:
+    - Added `SDLAudioManager.audioPause()` (`AudioTrack.pause()` + `flush()`) and `audioResume()` (`AudioTrack.play()`), wired into `ToME4Activity.onPause()` and `onWindowFocusChanged()`, so Android releases `AudioFlinger` and the kernel `AudioMix` wakelock immediately in the background (allowing deep sleep/Doze).
+    - Synchronized `android_enter_background()` / `android_enter_foreground()` under `renderingLock` and `realtimeLock` and reset `redraw_pending = 0` / `realtime_pending = 0` so resuming can never permanently freeze rendering or ticks.
+    - Guarded `SDL_WINDOWEVENT_RESIZED` with `if (!isActive) break;` on Android and skipped `handleIdleTransition(1)` while backgrounded so `s_saved_display_fps` is preserved.
+- **v0.33:**
+  - **Android & Linux:** Increased first-run auto-detected UI zoom by ~10% across all resolution tiers (`720p` → `110%`, `1080p` → `135%`, `1440p` → `165%`, `1600p+` → `190%`, `4K` → `220%`).
 - **v0.32:**
   - **Android:** Eliminated background battery drain by also removing both SDL timers (`display_timer_id` at 30 Hz and `realtime_timer_id`) when entering the background (`android_enter_background()`), and restoring them cleanly on return to foreground (`android_enter_foreground()`), so the app triggers zero render/timer/audio CPU wakeups while backgrounded.
 - **v0.31:**

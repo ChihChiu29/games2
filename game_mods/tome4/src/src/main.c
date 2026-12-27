@@ -310,22 +310,34 @@ typedef struct {
 } MainStateData;
 
 #ifdef __ANDROID__
-static int s_android_bg = 0;
+static volatile int s_android_bg = 0;
 static float s_saved_realtime_freq = 0.0f;
 static int s_saved_display_fps = 0;
+extern Uint32 redraw_timer(Uint32 interval, void *param);
+extern Uint32 realtime_timer(Uint32 interval, void *param);
 static void android_enter_background(void)
 {
 	if (s_android_bg) return;
 	s_android_bg = 1;
 	isActive = FALSE;
 	alcompat_set_paused(1);
-	if (display_timer_id) {
-		SDL_RemoveTimer(display_timer_id);
-		display_timer_id = 0;
+	if (renderingLock) {
+		SDL_mutexP(renderingLock);
+		if (display_timer_id) {
+			SDL_RemoveTimer(display_timer_id);
+			display_timer_id = 0;
+		}
+		redraw_pending = 0;
+		SDL_mutexV(renderingLock);
 	}
-	if (realtime_timer_id) {
-		SDL_RemoveTimer(realtime_timer_id);
-		realtime_timer_id = 0;
+	if (realtimeLock) {
+		SDL_mutexP(realtimeLock);
+		if (realtime_timer_id) {
+			SDL_RemoveTimer(realtime_timer_id);
+			realtime_timer_id = 0;
+		}
+		realtime_pending = 0;
+		SDL_mutexV(realtimeLock);
 	}
 }
 static void android_enter_foreground(void)
@@ -334,11 +346,23 @@ static void android_enter_foreground(void)
 	s_android_bg = 0;
 	isActive = TRUE;
 	alcompat_set_paused(0);
-	if (!display_timer_id && s_saved_display_fps > 0) {
-		setupDisplayTimer(s_saved_display_fps);
+	if (renderingLock) {
+		SDL_mutexP(renderingLock);
+		redraw_pending = 0;
+		if (!display_timer_id && s_saved_display_fps > 0) {
+			requested_fps = s_saved_display_fps;
+			display_timer_id = SDL_AddTimer(1000 / s_saved_display_fps, redraw_timer, NULL);
+		}
+		SDL_mutexV(renderingLock);
 	}
-	if (!realtime_timer_id && s_saved_realtime_freq > 0.0f) {
-		setupRealtime(s_saved_realtime_freq);
+	if (realtimeLock) {
+		SDL_mutexP(realtimeLock);
+		realtime_pending = 0;
+		if (!realtime_timer_id && s_saved_realtime_freq > 0.0f) {
+			float interval = 1000.0f / s_saved_realtime_freq;
+			realtime_timer_id = SDL_AddTimer((int)interval, realtime_timer, NULL);
+		}
+		SDL_mutexV(realtimeLock);
 	}
 }
 #endif
@@ -1887,11 +1911,11 @@ int main(int argc, char *argv[])
 #else
 					int eff_h = dm.h;
 #endif
-					float auto_zoom = 1.0f;
-					if (eff_h >= 2000)      auto_zoom = 2.0f;
-					else if (eff_h >= 1600) auto_zoom = 1.75f;
-					else if (eff_h >= 1350) auto_zoom = 1.5f;
-					else if (eff_h >= 1000) auto_zoom = 1.25f;
+					float auto_zoom = 1.10f;
+					if (eff_h >= 2000)      auto_zoom = 2.20f;
+					else if (eff_h >= 1600) auto_zoom = 1.90f;
+					else if (eff_h >= 1350) auto_zoom = 1.65f;
+					else if (eff_h >= 1000) auto_zoom = 1.35f;
 					if (auto_zoom > 1.0f) {
 						char dirbuf[1024];
 						snprintf(dirbuf, sizeof(dirbuf), "%s/.t-engine", home); mkdir(dirbuf, 0777);
@@ -2023,6 +2047,9 @@ int main(int argc, char *argv[])
 				{
 				case SDL_WINDOWEVENT_RESIZED:
 					/* Note: SDL can't resize a fullscreen window, so don't bother! */
+#ifdef __ANDROID__
+					if (!isActive) break;
+#endif
 					if (!is_fullscreen) {
 						printf("SDL_WINDOWEVENT_RESIZED: %d x %d\n", event.window.data1, event.window.data2);
 						do_resize(event.window.data1, event.window.data2, is_fullscreen, is_borderless, screen_zoom);
@@ -2086,9 +2113,10 @@ int main(int argc, char *argv[])
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
 					android_enter_background();
-#endif
+#else
 					//printf("[EVENT HANDLER]: Got a HIDDEN/FOCUS_LOST event, going idle.\n");
 					handleIdleTransition(1);
+#endif
 					break;
 				default:
 					break;

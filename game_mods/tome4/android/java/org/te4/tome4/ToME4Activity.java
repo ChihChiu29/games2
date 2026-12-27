@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLAudioManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -58,6 +59,12 @@ public class ToME4Activity extends SDLActivity {
     }
 
     @Override
+    protected void onPause() {
+        SDLAudioManager.audioPause();
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         enableImmersiveMode();
@@ -66,7 +73,12 @@ public class ToME4Activity extends SDLActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) enableImmersiveMode();
+        if (hasFocus) {
+            enableImmersiveMode();
+            SDLAudioManager.audioResume();
+        } else {
+            SDLAudioManager.audioPause();
+        }
     }
 
     private void enableImmersiveMode() {

@@ -74,6 +74,16 @@ void fb_rect(int x, int y, int w, int h, uint8_t col) {
 }
 
 void fb_rect_outline(int x, int y, int w, int h, uint8_t fill, uint8_t border) {
+    if (w <= 0 || h <= 0) return;
+    if (fill == SH_TRANSP) {
+        fb_rect(x, y, w, 1, border);
+        if (h > 1) fb_rect(x, y + h - 1, w, 1, border);
+        if (h > 2) {
+            fb_rect(x, y + 1, 1, h - 2, border);
+            if (w > 1) fb_rect(x + w - 1, y + 1, 1, h - 2, border);
+        }
+        return;
+    }
     fb_rect(x, y, w, h, border);
     if (w > 2 && h > 2) fb_rect(x + 1, y + 1, w - 2, h - 2, fill);
 }

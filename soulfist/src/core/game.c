@@ -145,9 +145,11 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
     memset(g->ftexts, 0, sizeof(g->ftexts));
 
     tilemap_generate_area(g, area_idx);
-    g->shrine_found[area_idx][shrine_idx] = 1;
-    g->last_shrine_area = area_idx;
-    g->last_shrine_idx = shrine_idx;
+    if (!start_boss_rematch) {
+        g->shrine_found[area_idx][shrine_idx] = 1;
+        g->last_shrine_area = area_idx;
+        g->last_shrine_idx = shrine_idx;
+    }
 
     Fighter *p = &g->player;
     p->x = start_boss_rematch ? 1310.0f : (g->shrine_x[shrine_idx] + 34.0f);
@@ -173,10 +175,10 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
         return;
     }
 
-    /* Deterministic pre-generated enemy placements per area (so farming routes are consistent!) */
+    /* Deterministic pre-generated enemy placements well outside Shrine 0 (88) & Shrine 1 (1160) safe zones! */
     uint32_t s = g->world_seed ^ ((uint32_t)(area_idx + 1) * 0x517CC1B7u);
     int base_def = area_idx * 6;
-    static const float ZONE_XS[9] = { 260, 340, 480, 560, 720, 820, 960, 1040, 1100 };
+    static const float ZONE_XS[9] = { 280, 355, 470, 545, 680, 760, 860, 940, 1005 };
     for (int k = 0; k < 9; k++) {
         int d = base_def + (int)(hash_u32(s + (uint32_t)k * 31u) % 6);
         int elite = (k == 4 || k == 8) ? 1 : 0; /* Guaranteed farmable Elites! */
@@ -326,7 +328,8 @@ static void kill_enemy(Game *g, int idx, int dir) {
     }
 
     if (e->burn_timer > 0) {
-        /* MOD_BLAZING KO Burst: scorches nearby enemies on death! */
+        /* MOD_BLAZING KO Burst: clear timer first to prevent recursion, then route kills via kill_enemy()! */
+        e->burn_timer = 0;
         spawn_burst(g, e->x, e->y, 14, SH_PALE, 14);
         spawn_ftext(g, e->x - 16, e->y - 48, "INFERNO!", SH_PALE);
         for (int o = 0; o < MAX_ENEMIES; o++) {
@@ -338,8 +341,7 @@ static void kill_enemy(Game *g, int idx, int dir) {
                 oe->hp -= 14;
                 oe->poise -= 12;
                 if (oe->hp <= 0) {
-                    oe->hp = 0; oe->state = ST_DEAD; oe->state_timer = 40;
-                    oe->vx = (ox >= 0 ? 1 : -1) * 2.4f; oe->vz = 2.4f;
+                    kill_enemy(g, o, (ox >= 0 ? 1 : -1));
                 }
             }
         }
@@ -351,12 +353,12 @@ static void kill_enemy(Game *g, int idx, int dir) {
         g->lock_x = -1;
         g->lcd_invert = 4;
         g->has_save = game_save(g);
-        if (g->area == NUM_AREAS - 1 && !g->boss_rematch) {
+        if (g->boss_rematch) {
+            show_banner(g, "REMATCH WON! LOOT DROPPED!");
+        } else if (g->area == NUM_AREAS - 1) {
             show_banner(g, "FINAL BOSS FALLS! WALK RIGHT ->");
-        } else if (g->area + 1 < NUM_AREAS && !g->boss_rematch) {
-            show_banner(g, "BOSS VANQUISHED! EXIT RIGHT ->");
         } else {
-            show_banner(g, "BOSS VANQUISHED! SHRINE REMATCH UNLOCKED");
+            show_banner(g, "BOSS VANQUISHED! EXIT RIGHT ->");
         }
         sound_play(SFX_LEVELUP);
     }
@@ -1231,9 +1233,29 @@ static void update_enemies(Game *g) {
             continue;
         }
 
-        /* Only wake up enemies within 260px of player */
+        /* Only wake up enemies within 260px of player; respect Soul Shrine safe zones! */
         float dx = p->x - e->x, dy = p->y - e->y;
         float adx = fabsf(dx), ady = fabsf(dy);
+        if (!e->is_boss && !g->in_boss_fight) {
+            int in_sanctuary = 0;
+            for (int s = 0; s < SHRIN_PER_AREA; s++) {
+                if (fabsf(p->x - g->shrine_x[s]) < 80.0f) { in_sanctuary = 1; break; }
+            }
+            if (in_sanctuary) {
+                /* Keep enemies cleanly away from Soul Bonfires! */
+                for (int s = 0; s < SHRIN_PER_AREA; s++) {
+                    float sdx = e->x - g->shrine_x[s];
+                    if (fabsf(sdx) < 115.0f) {
+                        e->x += (sdx >= 0.0f ? 1.0f : -1.0f) * def->speed;
+                        e->facing = (sdx >= 0.0f) ? 1 : -1;
+                        e->state = ST_WALK; e->anim_timer++;
+                    } else {
+                        e->state = ST_IDLE;
+                    }
+                }
+                continue;
+            }
+        }
         if (adx > 260.0f && !e->is_boss) continue;
         e->facing = (dx >= 0) ? 1 : -1;
 
@@ -1557,6 +1579,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if (target > AREA_LEN - SCREEN_W) target = AREA_LEN - SCREEN_W;
         g->cam_x += (target - g->cam_x) * 0.25f;
         if (!g->boss_defeated[g->area] && !g->in_boss_fight && g->player.x >= 1310.0f) {
+            /* Clear any stray normal enemies so Boss Arena is a pure 1v1 duel! */
+            memset(g->enemies, 0, sizeof(g->enemies));
             g->in_boss_fight = 1;
             g->lock_x = 1280;
             g->cam_x = 1280.0f;
@@ -1565,8 +1589,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             show_banner(g, b);
             sound_play(SFX_BOSS);
         }
-        /* Area Exit Gate after Boss Defeat: advance to next area or trigger Victory/NG+! */
-        if (g->boss_defeated[g->area] && !g->in_boss_fight && g->player.x >= AREA_LEN - 26.0f && g->fade_dir == 0) {
+        /* Area Exit Gate after Boss Defeat (never during a Shrine Boss Rematch!) */
+        if (g->boss_defeated[g->area] && !g->in_boss_fight && !g->boss_rematch && g->player.x >= AREA_LEN - 26.0f && g->fade_dir == 0) {
             if (g->area + 1 < NUM_AREAS) {
                 g->pending_area = g->area + 1;
                 g->pending_shrine = 0;
@@ -1659,8 +1683,8 @@ void game_render(const Game *g) {
     for (int s = 0; s < SHRIN_PER_AREA; s++) {
         draw_shrine(g, g->shrine_x[s], g->shrine_found[g->area][s]);
     }
-    /* Glowing Area Exit Gate indicator after Boss Defeat */
-    if (g->boss_defeated[g->area] && !g->in_boss_fight) {
+    /* Glowing Area Exit Gate indicator after Boss Defeat (hidden on Rematch) */
+    if (g->boss_defeated[g->area] && !g->in_boss_fight && !g->boss_rematch) {
         int gx = (int)((AREA_LEN - 36) - g->cam_x);
         if (gx > -48 && gx < SCREEN_W + 48 && ((g->frame / 12) & 1) == 0) {
             const char *lbl = (g->area + 1 < NUM_AREAS) ? "NEXT AREA >" : "VICTORY >";

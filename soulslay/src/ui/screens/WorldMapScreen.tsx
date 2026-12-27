@@ -540,14 +540,9 @@ export function WorldMapScreen({
   // Filter visible POIs:
   // - Defeated Elites & Bosses are REMOVED from the map.
   // - Defeated Minions remain as GREYED-OUT markers (since they respawn on bonfire rest).
-  // - In normal mode, only discovered POIs are shown.
+  // - In normal mode, strictly show ONLY discovered POIs (zero preview icons before discovery!).
   const allNodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
-  const heroCellX = isDev ? 0 : Math.floor(heroPos.x / 32);
-  const heroCellY = isDev ? 0 : Math.floor(heroPos.y / 32);
   const visibleNodes = useMemo(() => {
-    const cx = heroCellX * 32 + 16;
-    const cy = heroCellY * 32 + 16;
-    const r = POI_DISCOVER_RADIUS + 24;
     return allNodes
       .filter((n) => {
         // Remove permanently defeated Elites & Bosses
@@ -555,11 +550,10 @@ export function WorldMapScreen({
           return false;
         }
         if (isDev) return true;
-        if (isNodeDiscovered(state, n.id)) return true;
-        return Math.hypot(n.x - cx, n.y - cy) <= r;
+        return isNodeDiscovered(state, n.id);
       })
       .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
-  }, [allNodes, isDev, state.map.nodes, state.gameMode, heroCellX, heroCellY]);
+  }, [allNodes, isDev, state]);
 
   const { bossesSlainCount, totalBossesCount, litBonfiresCount } = useMemo(() => {
     let bossesSlain = 0;
@@ -775,12 +769,48 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
             </radialGradient>
 
-            {/* Smooth Lantern Fog of War Mask (Normal Mode) */}
+            {/* Soft Feathered Lantern Fog of War Cutout (Normal Mode) */}
             <radialGradient id="fogSoftCutout" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="black" stopOpacity="1" />
-              <stop offset="68%" stopColor="black" stopOpacity="0.96" />
+              <stop offset="48%" stopColor="black" stopOpacity="0.96" />
+              <stop offset="72%" stopColor="black" stopOpacity="0.62" />
+              <stop offset="88%" stopColor="black" stopOpacity="0.22" />
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
+
+            {/* Billowing Mist Cloud Gradients & Tiled Fog Banks (Feels like real rolling fog, NOT a flat box!) */}
+            <radialGradient id="fogPuffLight" cx="46%" cy="44%" r="54%">
+              <stop offset="0%" stopColor="#cfc7bc" stopOpacity="0.44" />
+              <stop offset="48%" stopColor="#9d958c" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#463f3b" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="fogPuffDeep" cx="52%" cy="50%" r="52%">
+              <stop offset="0%" stopColor="#262220" stopOpacity="0.72" />
+              <stop offset="55%" stopColor="#3c3734" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#1b1816" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="fogPuffSilver" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#e8e2d8" stopOpacity="0.34" />
+              <stop offset="52%" stopColor="#a79f96" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#6a625a" stopOpacity="0" />
+            </radialGradient>
+
+            <pattern id="worldFogBanks" width="640" height="640" patternUnits="userSpaceOnUse">
+              <rect width="640" height="640" fill="#2d2926" fillOpacity="0.88" />
+              <ellipse cx="120" cy="140" rx="220" ry="135" fill="url(#fogPuffLight)" />
+              <ellipse cx="460" cy="110" rx="240" ry="145" fill="url(#fogPuffDeep)" />
+              <ellipse cx="320" cy="310" rx="260" ry="155" fill="url(#fogPuffLight)" />
+              <ellipse cx="90" cy="480" rx="230" ry="140" fill="url(#fogPuffDeep)" />
+              <ellipse cx="520" cy="490" rx="245" ry="150" fill="url(#fogPuffLight)" />
+              <ellipse cx="260" cy="590" rx="210" ry="120" fill="url(#fogPuffSilver)" />
+              <ellipse cx="590" cy="270" rx="190" ry="130" fill="url(#fogPuffSilver)" />
+            </pattern>
+
+            <pattern id="worldFogWisps" width="480" height="480" patternUnits="userSpaceOnUse">
+              <ellipse cx="140" cy="130" rx="185" ry="95" fill="url(#fogPuffSilver)" />
+              <ellipse cx="360" cy="260" rx="195" ry="110" fill="url(#fogPuffLight)" />
+              <ellipse cx="180" cy="390" rx="200" ry="105" fill="url(#fogPuffSilver)" />
+            </pattern>
 
             {!isDev && (
               <mask id="worldFogMask">
@@ -1093,18 +1123,27 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Smooth Lantern Fog of War Overlay (Normal Mode ONLY) */}
+          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY) */}
           {!isDev && (
-            <rect
-              x="0"
-              y="0"
-              width={WORLD_WIDTH}
-              height={WORLD_HEIGHT}
-              fill="#19130e"
-              fillOpacity="0.93"
-              mask="url(#worldFogMask)"
-              pointerEvents="none"
-            />
+            <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
+              <rect
+                x="-640"
+                y="-640"
+                width={WORLD_WIDTH + 1280}
+                height={WORLD_HEIGHT + 1280}
+                fill="url(#worldFogBanks)"
+                className="world-fog-drift-slow"
+              />
+              <rect
+                x="-480"
+                y="-480"
+                width={WORLD_WIDTH + 960}
+                height={WORLD_HEIGHT + 960}
+                fill="url(#worldFogWisps)"
+                opacity="0.78"
+                className="world-fog-drift-fast"
+              />
+            </g>
           )}
         </svg>
       </div>

@@ -127,13 +127,12 @@ export function createNewRun(
   };
 }
 
-/** Under 'dev' mode, all nodes are revealed. Under 'normal' mode, Fog of War hides unexplored nodes. */
+/** Under 'dev' mode, all nodes are revealed. Under 'normal' mode, Fog of War strictly hides unexplored nodes until discovered. */
 export function isNodeDiscovered(state: GameState, nodeId: string): boolean {
   const node = state.map.nodes[nodeId];
   if (!node) return false;
   if (state.gameMode === 'dev') return true;
-  if (node.discovered || node.visited || node.lit) return true;
-  return node.connections.some((cid) => state.map.nodes[cid]?.visited);
+  return Boolean(node.discovered || node.visited || node.lit);
 }
 
 /** Returns the closest friendly POI (bonfire, shop, event, treasure) within interaction radius. */
@@ -523,8 +522,14 @@ export function findSafePathToNode(state: GameState, targetNodeId: string): stri
   const target = state.map.nodes[targetNodeId];
   if (!state.map.nodes[startId] || !target) return null;
   if (targetNodeId === startId) return [startId];
+  const isReachableNode = (nid: string): boolean => {
+    if (isNodeDiscovered(state, nid)) return true;
+    const n = state.map.nodes[nid];
+    return Boolean(n && n.connections.some((cid) => state.map.nodes[cid]?.visited));
+  };
+
   if (target.lockedByBossId && !state.map.nodes[target.lockedByBossId]?.cleared) return null;
-  if (!isNodeDiscovered(state, targetNodeId)) return null;
+  if (!isReachableNode(targetNodeId)) return null;
 
   const isCombatBlocking = (nid: string): boolean => {
     const n = state.map.nodes[nid];
@@ -546,7 +551,7 @@ export function findSafePathToNode(state: GameState, targetNodeId: string): stri
       const nxt = state.map.nodes[nxtId];
       if (!nxt) continue;
       if (nxt.lockedByBossId && !state.map.nodes[nxt.lockedByBossId]?.cleared) continue;
-      if (!isNodeDiscovered(state, nxtId)) continue;
+      if (!isReachableNode(nxtId)) continue;
 
       if (nxtId === targetNodeId) {
         const path: string[] = [targetNodeId];

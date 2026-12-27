@@ -517,12 +517,17 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
   it('supports DEV vs NORMAL Fog-of-War modes and safe-path multi-hop auto-travel', () => {
     let run = createNewRun('ironclad', 4242, CONTENT_REGISTRY);
-    // Default is NORMAL Fog-of-War mode: far nodes hidden, only start + adjacent frontier revealed
+    // Default is NORMAL Fog-of-War mode: ONLY actually discovered/visited/lit nodes are revealed (zero preview of neighbors!)
     expect(run.gameMode).toBe('normal');
     expect(isNodeDiscovered(run, 'ex_bonfire_south')).toBe(true);
-    expect(isNodeDiscovered(run, 'ex_courtyard')).toBe(true);
+    expect(isNodeDiscovered(run, 'ex_courtyard')).toBe(false);
     expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(false);
     expect(isNodeDiscovered(run, 'ex_strait_tower')).toBe(false);
+
+    // Walking near ex_courtyard discovers it
+    const courtyard = run.map.nodes['ex_courtyard'];
+    const walked = updatePlayerPositionAction(run, courtyard.x + 80, courtyard.y, CONTENT_REGISTRY);
+    expect(isNodeDiscovered(walked, 'ex_courtyard')).toBe(true);
 
     // Toggle to DEV mode: all 81 core nodes revealed
     run = toggleGameModeAction(run);

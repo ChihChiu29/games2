@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.2 (User Playtest #2: Billowing Fog-of-War & Strict Zero-Preview POI Discovery — OTA Only)
+- **Atmospheric Fog-of-War (`WorldMapScreen.tsx`, `styles.css`):** Replaced the flat `#19130e` fog rectangle with two layered, gently drifting billowing mist cloud patterns (`worldFogBanks` + `worldFogWisps`) and a multi-stop feathered lantern cutout (`fogSoftCutout`).
+- **Strict Zero-Preview Discovery (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`):** Removed the legacy adjacent-connection discovery leak in `isNodeDiscovered` and the proximity preview fallback in `WorldMapScreen.visibleNodes` so undiscovered enemies, chests, events, shops, and boss fog curtains never show preview icons until the player actually discovers them.
+
 ### Content v4.2.1 (User Playtest #1: Fix Orb Rectangular Background — OTA Only)
 - **Transparent Floating Orbs (`styles.css`):** Removed legacy rectangular `.orb-lightning`/`.orb-frost`/`.orb-dark`/`.orb-plasma` background fills (and dead `.orb-slot-empty`/`.orb-medallion` rules) that were painting square gradient boxes behind the transparent hand-painted orb sprites; replaced with matching elemental `drop-shadow` auras on `.orb-sprite-img` and `background: transparent` on `.orb-crystal`.
 

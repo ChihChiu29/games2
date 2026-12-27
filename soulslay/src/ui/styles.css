@@ -2191,6 +2191,26 @@ a:focus-visible,
   animation: boss-fog-spin-ccw 54s linear infinite;
 }
 
+@keyframes world-fog-drift-a {
+  0% { transform: translate(0px, 0px); }
+  50% { transform: translate(110px, -42px); }
+  100% { transform: translate(0px, 0px); }
+}
+
+@keyframes world-fog-drift-b {
+  0% { transform: translate(0px, 0px); }
+  50% { transform: translate(-95px, 36px); }
+  100% { transform: translate(0px, 0px); }
+}
+
+.world-fog-drift-slow {
+  animation: world-fog-drift-a 38s ease-in-out infinite;
+}
+
+.world-fog-drift-fast {
+  animation: world-fog-drift-b 26s ease-in-out infinite;
+}
+
 @keyframes boss-fog-spin-cw {
   from {
     transform: rotate(0deg) scale(1);

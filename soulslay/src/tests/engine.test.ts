@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
 import { CONTINENT_3D_STRUCTURES, LANDMARK_FOOTPRINT_CLEARANCE } from '../engine/landmarks';
 import type { CardInstance } from '../engine/types';
-import { getCardArt, getEnemyArt } from '../ui/artMap';
+import { BIOME_STAGE_VARIANTS, getBiomeStageSpec, getCardArt, getEnemyArt } from '../ui/artMap';
 import { getCardTagHints, tokenizeCardDescription } from '../ui/components/CardView';
 import {
   computeBaseEnergy,
@@ -2441,6 +2441,29 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
         const def = CONTENT_REGISTRY.cards[cardId];
         expect([expectedArch, 'colorless']).toContain(def.archetype);
       }
+    }
+  });
+
+  it('provides multiple deterministic location-assigned battle backgrounds per biome with explicit groundYPercent (Playtest #5)', () => {
+    const run = createNewRun('ironclad', 9200, CONTENT_REGISTRY, 0, 'dev');
+    for (const [biomeId, variants] of Object.entries(BIOME_STAGE_VARIANTS)) {
+      expect(variants.length).toBeGreaterThanOrEqual(2);
+      const uniqueBgs = new Set(variants.map((v) => v.bg));
+      expect(uniqueBgs.size).toBe(variants.length);
+      for (const v of variants) {
+        expect(v.groundYPercent).toBeGreaterThanOrEqual(75);
+        expect(v.groundYPercent).toBeLessThanOrEqual(90);
+      }
+      // Locations in this biome deterministically map to >1 distinct arena backdrop
+      const biomeNodes = Object.values(run.map.nodes).filter((n) => n.biomeId === biomeId);
+      const seenBgs = new Set<string>();
+      for (const n of biomeNodes) {
+        const spec1 = getBiomeStageSpec(biomeId, n.id);
+        const spec2 = getBiomeStageSpec(biomeId, n.id);
+        expect(spec1.bg).toBe(spec2.bg);
+        seenBgs.add(spec1.bg);
+      }
+      expect(seenBgs.size).toBeGreaterThanOrEqual(2);
     }
   });
 });

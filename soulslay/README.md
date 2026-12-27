@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.6 (User Playtest #5: Multi-Location Battle Backgrounds per Area — OTA Only)
+- **12 Bespoke Battle Arenas (`artMap.ts`, `CombatScreen.tsx`, `public/art/bg_*.webp`, `engine.test.ts`):** Generated 6 additional hand-painted Dark Paper Cardboard battle arena backdrops (`bg_outskirts_bridge`, `bg_undercroft_cavern`, `bg_sunken_cloister`, `bg_hive_ossuary`, `bg_beyond_observatory`, `bg_glory_kiln`) — giving every biome 2 distinct arenas (12 total), each with its exact measured `groundYPercent` (`81–87%`), deterministically assigned per map location (`nodeId`); added 46th Vitest test.
+
 ### Content v4.2.5 (User Playtest #4: Raise Card Title, Type Plaque & Description Ink Alignment — OTA Only)
 - **Card Text Centering (`styles.css`):** Raised `.illus-title` (`top: 5.4%`, `height: 6.8%`), `.illus-type-label` (`top: 57.8%`, `height: 5.6%`), and `.illus-desc` (`top: 65.5%`, `bottom: 13.0%`) so card titles, type labels, and description ink sit squarely centered inside the painted top ribbons, metallic plaques, and parchment scrolls across all 4 card frames.
 

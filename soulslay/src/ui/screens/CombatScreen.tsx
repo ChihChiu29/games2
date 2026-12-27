@@ -578,7 +578,7 @@ export function CombatScreen({
 
   const cls = registry.classes[state.classId];
   const currentBiomeId = state.map.nodes[combat.nodeId]?.biomeId;
-  const stageSpec = getBiomeStageSpec(currentBiomeId);
+  const stageSpec = getBiomeStageSpec(currentBiomeId, combat.nodeId);
 
   const activeTargetId =
     drag?.hoveredEnemyUid ??

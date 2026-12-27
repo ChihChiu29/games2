@@ -14,57 +14,122 @@ export interface BiomeStageSpec {
 
 /**
  * Explicit Per-Background Ground-Y Rule:
- * Every battle backdrop declares its exact measured floor Y% so Hero and Enemy standees
+ * Every battle backdrop declares its exact measured floor Y% so Hero, Osty, and Enemy standees
  * ALWAYS plant their feet on the painted stone ground regardless of screen form factor.
+ * Each of the 6 world regions provides multiple distinct battle arena variants assigned
+ * deterministically per map location (`nodeId`).
  */
-export const BIOME_STAGE_SPECS: Record<string, BiomeStageSpec> = {
-  exordium_outskirts: {
-    bg: './art/bg_outskirts.webp',
-    groundYPercent: 83,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
-  overgrown_undercroft: {
-    bg: './art/bg_undercroft.webp',
-    groundYPercent: 81,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
-  sunken_city: {
-    bg: './art/bg_crypt.webp',
-    groundYPercent: 82,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
-  hive_and_gloam: {
-    bg: './art/bg_hive_gloam.webp',
-    groundYPercent: 81,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
-  beyond_citadel: {
-    bg: './art/bg_beyond_citadel.webp',
-    groundYPercent: 84,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
-  glory_abyssal_heart: {
-    bg: './art/bg_glory_heart.webp',
-    groundYPercent: 83,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
+export const BIOME_STAGE_VARIANTS: Record<string, BiomeStageSpec[]> = {
+  exordium_outskirts: [
+    {
+      bg: './art/bg_outskirts.webp',
+      groundYPercent: 83,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_outskirts_bridge.webp',
+      groundYPercent: 86,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
+  overgrown_undercroft: [
+    {
+      bg: './art/bg_undercroft.webp',
+      groundYPercent: 81,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_undercroft_cavern.webp',
+      groundYPercent: 86,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
+  sunken_city: [
+    {
+      bg: './art/bg_crypt.webp',
+      groundYPercent: 82,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_sunken_cloister.webp',
+      groundYPercent: 87,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
+  hive_and_gloam: [
+    {
+      bg: './art/bg_hive_gloam.webp',
+      groundYPercent: 81,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_hive_ossuary.webp',
+      groundYPercent: 86,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
+  beyond_citadel: [
+    {
+      bg: './art/bg_beyond_citadel.webp',
+      groundYPercent: 84,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_beyond_observatory.webp',
+      groundYPercent: 87,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
+  glory_abyssal_heart: [
+    {
+      bg: './art/bg_glory_heart.webp',
+      groundYPercent: 83,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+    {
+      bg: './art/bg_glory_kiln.webp',
+      groundYPercent: 87,
+      heroXPercent: 23,
+      enemyRightPercent: 14,
+    },
+  ],
 };
 
-export function getBiomeStageSpec(biomeId: string | undefined): BiomeStageSpec {
-  if (biomeId && BIOME_STAGE_SPECS[biomeId]) {
-    return BIOME_STAGE_SPECS[biomeId];
+export const BIOME_STAGE_SPECS: Record<string, BiomeStageSpec> = Object.fromEntries(
+  Object.entries(BIOME_STAGE_VARIANTS).map(([k, list]) => [k, list[0]]),
+);
+
+function hashLocationId(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-  return BIOME_STAGE_SPECS.exordium_outskirts;
+  return h >>> 0;
 }
 
-export function getBiomeBg(biomeId: string | undefined): string {
-  return getBiomeStageSpec(biomeId).bg;
+export function getBiomeStageSpec(biomeId: string | undefined, locationId?: string): BiomeStageSpec {
+  const variants =
+    (biomeId && BIOME_STAGE_VARIANTS[biomeId]) || BIOME_STAGE_VARIANTS.exordium_outskirts;
+  if (!locationId || variants.length <= 1) {
+    return variants[0];
+  }
+  return variants[hashLocationId(locationId) % variants.length];
+}
+
+export function getBiomeBg(biomeId: string | undefined, locationId?: string): string {
+  return getBiomeStageSpec(biomeId, locationId).bg;
 }
 
 export function getHeroArt(classId: string): string {

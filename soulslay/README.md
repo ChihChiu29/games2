@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.9 (Round 3 Task #6: Add Missing `Flurry of Blows` Stance-Return Description — OTA Only)
+- **Card Text Fidelity (`watcher.ts`, `engine.test.ts`):** Added explicit base (`Deal 4 damage...`) and upgraded (`Deal 6 damage...`) descriptions to `wa_flurry_of_blows` explaining that changing Stances returns it from the discard pile to hand; added 40th Vitest test.
+
 ### Content v4.1.8 (Round 3 Task #5: Enforce "No Rectangular Menus" Across All Remaining UI Components — OTA Only)
 - **Hand-Cut / Deckled / Notched UI Overhaul (`styles.css`):** Converted all 13 remaining rectangular/pill UI components (`.relic-plaque-card`, `.waystone-medallion`, `.hearth-mode-sigil`, `.ember-altar-crest`, `.reliquary-header-bar`, `.victory-medallion`, `.toast-banner`, `.title-ota-corner`, `.atlas-mode-pill`, `.dev-debug-hud`, `.vessel-pick-btn`, `.lethal-badge`, `.status-btn`) to organic hand-cut `clip-path` silhouettes with `filter: drop-shadow(...)` and zero rectangular `border-radius` boxes.
 

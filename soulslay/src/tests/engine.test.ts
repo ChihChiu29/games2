@@ -2166,4 +2166,14 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.screen).toBe('death');
     expect(r.combat!.log.some((l) => l.includes('succumbed to Doom'))).toBe(true);
   });
+
+  it('describes Flurry of Blows Stance-return mechanic on both base and upgraded cards (R3 Task #6)', () => {
+    const def = CONTENT_REGISTRY.cards.wa_flurry_of_blows;
+    const base = resolveCard({ uid: 'f0', defId: 'wa_flurry_of_blows', upgrades: 0 }, def);
+    const upg = resolveCard({ uid: 'f1', defId: 'wa_flurry_of_blows', upgrades: 1 }, def);
+    expect(base.description).toContain('Deal 4 damage');
+    expect(base.description).toMatch(/change Stances.*discard pile.*hand/i);
+    expect(upg.description).toContain('Deal 6 damage');
+    expect(upg.description).toMatch(/change Stances.*discard pile.*hand/i);
+  });
 });

@@ -46,7 +46,11 @@ export const WATCHER_CARDS: CardDef[] = [
     extra: [{ kind: 'add_card_to_draw', cardId: 'insight_card' }],
     desc: 'Gain 6 Block. Shuffle an Insight into draw pile.', upgDesc: 'Gain 10 Block. Shuffle an Insight into draw pile.',
   }),
-  simpleAtk('wa_flurry_of_blows', 'Flurry of Blows', 'common', 'oath', 0, 4, 6, { vfx: 'oath' }),
+  simpleAtk('wa_flurry_of_blows', 'Flurry of Blows', 'common', 'oath', 0, 4, 6, {
+    vfx: 'oath',
+    desc: 'Deal 4 damage. Whenever you change Stances, return this from the discard pile to your hand.',
+    upgDesc: 'Deal 6 damage. Whenever you change Stances, return this from the discard pile to your hand.',
+  }),
   simpleAtk('wa_flying_sleeves', 'Flying Sleeves', 'common', 'oath', 1, 4, 6, { times: 2, retain: true, vfx: 'oath', desc: 'Retain. Deal 4 damage twice.', upgDesc: 'Retain. Deal 6 damage twice.' }),
   simpleAtk('wa_follow_up', 'Follow-Up', 'common', 'oath', 1, 7, 11, {
     extra: [{ kind: 'if_last_card_type', cardType: 'attack', then: [{ kind: 'gain_energy', amount: 1 }] }],

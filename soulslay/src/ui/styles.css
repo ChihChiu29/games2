@@ -1923,45 +1923,21 @@ a:focus-visible,
   flex-wrap: wrap;
 }
 
-.orb-slot-empty {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(183, 163, 135, 0.45);
-  background: rgba(16, 12, 18, 0.45);
+/* Hand-painted Orb sprites float cleanly with transparent backgrounds (zero rectangular boxes!) */
+.orb-lightning .orb-sprite-img {
+  filter: drop-shadow(0 0 8px rgba(255, 224, 102, 0.72)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.78));
 }
 
-.orb-medallion {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 900;
-  color: #fff;
-  text-shadow: 0 1px 3px #000;
-  box-shadow: 0 0 10px currentColor, inset 0 1px 2px rgba(255, 255, 255, 0.55);
+.orb-frost .orb-sprite-img {
+  filter: drop-shadow(0 0 8px rgba(124, 212, 255, 0.72)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.78));
 }
 
-.orb-lightning {
-  background: radial-gradient(circle at 35% 30%, #fff7ad, #d48e15);
-  color: #1f1404;
-  text-shadow: none;
+.orb-dark .orb-sprite-img {
+  filter: drop-shadow(0 0 8px rgba(179, 123, 255, 0.75)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.78));
 }
 
-.orb-frost {
-  background: radial-gradient(circle at 35% 30%, #d9f6ff, #2f7ec4);
-}
-
-.orb-dark {
-  background: radial-gradient(circle at 35% 30%, #b37bff, #2d124d);
-}
-
-.orb-plasma {
-  background: radial-gradient(circle at 35% 30%, #ffd599, #d44d15);
+.orb-plasma .orb-sprite-img {
+  filter: drop-shadow(0 0 8px rgba(255, 148, 72, 0.78)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.78));
 }
 
 /* Compact 6-Class Vessel Switcher fit on 854x480 landscape */
@@ -2877,8 +2853,10 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: none;
 }
 
 .orb-crystal-svg {

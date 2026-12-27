@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.1 (User Playtest #1: Fix Orb Rectangular Background — OTA Only)
+- **Transparent Floating Orbs (`styles.css`):** Removed legacy rectangular `.orb-lightning`/`.orb-frost`/`.orb-dark`/`.orb-plasma` background fills (and dead `.orb-slot-empty`/`.orb-medallion` rules) that were painting square gradient boxes behind the transparent hand-painted orb sprites; replaced with matching elemental `drop-shadow` auras on `.orb-sprite-img` and `background: transparent` on `.orb-crystal`.
+
 ### Content v4.2.0 (Round 3 Task #17: Sync Design Docs & `ART_AUDIT.md` — All 17 Round 3 Audit Items Complete! — OTA Only)
 - **Design Docs & Art Audit Sync (`docs/gen_effect_order.md`, `docs/gen_ui.md`, `ART_AUDIT.md`):** Fixed Doom execution timing (end of owner's turn: Phase D for Player, Phase E for Enemy), fixed `onTakeDamage`/`Thorns`/`Flame Barrier` trigger rule (all enemy attacks, even blocked; Plated Armor strip on unblocked attack HP loss), synced all Round 3 mechanics (`Burn`, `Talk to the Hand`, `Artifact`, `Echo Form`/`Double Tap`/`Burst`/`Havoc`, `Time Warp`), removed obsolete CSS pill/emoji/"Planned" refs in `gen_ui.md`, and regenerated `ART_AUDIT.md` from live `CONTENT_REGISTRY` (`360` cards / `44` unique card art files, `48/48` unique enemy standees). Completes all 17/17 Round 3 Hostile Game Director items.
 

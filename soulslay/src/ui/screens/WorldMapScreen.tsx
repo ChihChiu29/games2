@@ -576,6 +576,35 @@ export function WorldMapScreen({
     return { bossesSlainCount: bossesSlain, totalBossesCount: totalBosses, litBonfiresCount: litBonfires };
   }, [allNodes]);
 
+  // Memoize active bosses for fog curtain layer and pre-sort static 2.5D structures + POIs
+  // (ArchitecturalStructure3D elements are pre-instantiated so 60 FPS hero frames skip diffing them!)
+  const activeBossNodes = useMemo(
+    () => visibleNodes.filter((n) => n.type === 'boss' && n.active),
+    [visibleNodes],
+  );
+
+  const sortedStaticDepthItems = useMemo(() => {
+    const items: Array<
+      | { kind: 'structure'; y: number; key: string; el: React.ReactElement }
+      | { kind: 'node'; y: number; key: string; node: MapNode }
+    > = [];
+    if (!isOverview) {
+      for (const prop of CONTINENT_3D_STRUCTURES) {
+        items.push({
+          kind: 'structure',
+          y: prop.y,
+          key: prop.id,
+          el: <ArchitecturalStructure3D key={prop.id} prop={prop} />,
+        });
+      }
+    }
+    for (const node of visibleNodes) {
+      items.push({ kind: 'node', y: node.y, key: node.id, node });
+    }
+    items.sort((a, b) => a.y - b.y);
+    return items;
+  }, [isOverview, visibleNodes]);
+
   // Memoize static explored Fog-of-War cutout circles so 60 FPS hero movement only updates the 1 live lantern circle
   const staticExploredFogCircles = useMemo(
     () =>
@@ -789,9 +818,7 @@ export function WorldMapScreen({
           ))}
 
           {/* Hand-Painted Billowing Dark Souls Spectral Boss Fog (Dual counter-rotating mist curtains — ZERO dashed circles!) */}
-          {visibleNodes
-            .filter((n) => n.type === 'boss' && n.active)
-            .map((boss) => {
+          {activeBossNodes.map((boss) => {
               const fogSize = (isOverview ? BOSS_FOG_WARNING_RADIUS * 2.8 : BOSS_FOG_WARNING_RADIUS * 2.35);
               const innerSize = fogSize * 0.88;
               return (
@@ -823,63 +850,55 @@ export function WorldMapScreen({
               );
             })}
 
-          {/* Unified Y-Sorted 2.5D Depth Layer: Structures + POIs + Hero (walking behind any cardboard object naturally occludes the Hero!) */}
-          {[
-            ...(!isOverview
-              ? CONTINENT_3D_STRUCTURES.map((prop) => ({
-                  kind: 'structure' as const,
-                  y: prop.y,
-                  key: prop.id,
-                  prop,
-                }))
-              : []),
-            ...visibleNodes.map((node) => ({
-              kind: 'node' as const,
-              y: node.y,
-              key: node.id,
-              node,
-            })),
-            {
-              kind: 'hero' as const,
-              y: heroPos.y,
-              key: '__hero__',
-            },
-          ]
-            .sort((a, b) => a.y - b.y)
-            .map((item) => {
-              if (item.kind === 'structure') {
-                return <ArchitecturalStructure3D key={item.key} prop={item.prop} />;
-              }
-
-              if (item.kind === 'hero') {
-                return (
-                  <g
-                    key="__hero__"
-                    transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
-                    pointerEvents="none"
-                    data-testid="map-hero-pawn"
-                  >
-                    <ellipse
-                      cx="0"
-                      cy="4"
-                      rx={isOverview ? 36 : 16}
-                      ry={isOverview ? 14 : 6}
-                      fill="rgba(20, 12, 6, 0.56)"
+          {/* Unified Y-Sorted 2.5D Depth Layer: Pre-sorted Structures + POIs with O(log N) Hero insertion */}
+          {(() => {
+            let lo = 0;
+            let hi = sortedStaticDepthItems.length;
+            while (lo < hi) {
+              const mid = (lo + hi) >>> 1;
+              if (sortedStaticDepthItems[mid].y <= heroPos.y) lo = mid + 1;
+              else hi = mid;
+            }
+            const heroInsertIdx = lo;
+            const heroEl = (
+              <g
+                key="__hero__"
+                transform={`translate(${heroPos.x.toFixed(1)}, ${heroPos.y.toFixed(1)})`}
+                pointerEvents="none"
+                data-testid="map-hero-pawn"
+              >
+                <ellipse
+                  cx="0"
+                  cy="4"
+                  rx={isOverview ? 36 : 16}
+                  ry={isOverview ? 14 : 6}
+                  fill="rgba(20, 12, 6, 0.56)"
+                />
+                <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
+                  <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
+                    <image
+                      href={getHeroArt(state.classId)}
+                      x={isOverview ? -44 : -22}
+                      y={isOverview ? -92 : -46}
+                      width={isOverview ? 88 : 44}
+                      height={isOverview ? 96 : 48}
+                      preserveAspectRatio="xMidYMax meet"
                     />
-                    <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
-                      <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
-                        <image
-                          href={getHeroArt(state.classId)}
-                          x={isOverview ? -44 : -22}
-                          y={isOverview ? -92 : -46}
-                          width={isOverview ? 88 : 44}
-                          height={isOverview ? 96 : 48}
-                          preserveAspectRatio="xMidYMax meet"
-                        />
-                      </g>
-                    </g>
                   </g>
-                );
+                </g>
+              </g>
+            );
+
+            const rendered: React.ReactElement[] = [];
+            for (let i = 0; i <= sortedStaticDepthItems.length; i++) {
+              if (i === heroInsertIdx) {
+                rendered.push(heroEl);
+              }
+              if (i === sortedStaticDepthItems.length) break;
+              const item = sortedStaticDepthItems[i];
+              if (item.kind === 'structure') {
+                rendered.push(item.el);
+                continue;
               }
 
               const node = item.node;
@@ -907,7 +926,7 @@ export function WorldMapScreen({
                 node.active &&
                 (node.type === 'boss' || node.type === 'elite' || (node.type === 'minion' && distToHero < 520));
 
-              return (
+              rendered.push(
                 <g
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
@@ -1021,9 +1040,11 @@ export function WorldMapScreen({
                       {node.name}
                     </text>
                   )}
-                </g>
+                </g>,
               );
-            })}
+            }
+            return rendered;
+          })()}
 
           {/* Glowing Spectral Mist Barriers at Locked Region Passes */}
           {lockedGateBarriers.map((b) => (

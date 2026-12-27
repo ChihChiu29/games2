@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.15 (Round 3 Task #11: Optimize 60 FPS WorldMap Y-Sort & SVG Re-Diffing — OTA Only)
+- **60 FPS WorldMap Depth Optimization (`WorldMapScreen.tsx`):** Memoized `activeBossNodes` and `sortedStaticDepthItems` (pre-sorting 3D landmarks + `visibleNodes` and pre-instantiating referentially stable `<ArchitecturalStructure3D />` elements) and inserted the hero via `O(log N)` binary search so 60 FPS walking no longer rebuilds/re-sorts 350+ objects or re-diffs landmark SVGs every frame.
+
 ### Content v4.1.14 (Round 3 Task #10: Gate WorldMap Keyboard Shortcuts Behind Open Modals — OTA Only)
 - **Modal Keyboard Gating (`App.tsx`, `WorldMapScreen.tsx`):** Passed `modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}` to `WorldMapScreen`, suppressing `WASD`/Arrows/`E`/`Enter`/`Space`/`M`/`Tab` shortcuts and clearing active movement keys/thumbstick while `DeckModal` or `InspectPopover` is open.
 

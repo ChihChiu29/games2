@@ -22,8 +22,8 @@
 - [done@2026-12-26 20:17] **8. Fix `Echo Form` / `Double Tap` / `Burst` & `Havoc` Hook-Order Bugs (`combat.ts`)** — Fire pre/post card-play hooks per duplicated copy, preserve `cardDamageDelta`/`cardBlockDelta` & `applyPerPlayCardScaling` through `resolveCombatChoice`, and defer `Havoc` post-hooks until a spawned `pendingChoice` resolves.
 - [done@2026-12-26 20:23] **9. Allow DEV Mode to Walk Past Spectral Mist Region Gates (`game.ts`, `WorldMapScreen.tsx`)** — Bypass `getBlockingRegionGate` when `gameMode === 'dev'` in both `updatePlayerPositionAction` and `WorldMapScreen`'s RAF loop.
 - [done@2026-12-26 20:25] **10. Gate WorldMap Keyboard Shortcuts Behind Open Modals (`WorldMapScreen.tsx`, `App.tsx`)** — Pass `modalOpen` to `WorldMapScreen` and suppress `WASD`/Arrows/`E`/`Space`/`M` while `DeckModal` or `InspectPopover` is open.
-- [ongoing] **11. Optimize 60 FPS WorldMap Y-Sort & SVG Re-Diffing (`WorldMapScreen.tsx`)** — Pre-sort static structures + `visibleNodes` in `useMemo` and insert the hero cleanly so walking doesn't rebuild/re-sort 350+ objects every frame.
-- [not started] **12. Fix Un-Telegraphed Enemy Self-Buffs & Infinite Soul-Farming Exploit Cards (`enemies.ts`, `necrobinder.ts`, `cards.ts`)** — Add `+3 Thorns` to `phantasmal_gardener`'s label, `+2 Str` to `boss_the_champ`'s label, and add `exhaust: true` to `nb_harvest` & `soul_rend`.
+- [done@2026-12-26 20:28] **11. Optimize 60 FPS WorldMap Y-Sort & SVG Re-Diffing (`WorldMapScreen.tsx`)** — Pre-sort static structures + `visibleNodes` in `useMemo` and insert the hero cleanly so walking doesn't rebuild/re-sort 350+ objects every frame.
+- [ongoing] **12. Fix Un-Telegraphed Enemy Self-Buffs & Infinite Soul-Farming Exploit Cards (`enemies.ts`, `necrobinder.ts`, `cards.ts`)** — Add `+3 Thorns` to `phantasmal_gardener`'s label, `+2 Str` to `boss_the_champ`'s label, and add `exhaust: true` to `nb_harvest` & `soul_rend`.
 
 ---
 

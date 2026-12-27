@@ -1562,7 +1562,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     g->menu_cursor = g->area;
                 }
             } else if (g->menu_tab == 2 && g->menu_cursor < g->bag_count) {
-                g->eq_wpn = g->menu_cursor;
+                /* J toggles Equip / Unequip to Bare Fists! */
+                g->eq_wpn = (g->eq_wpn == g->menu_cursor) ? -1 : g->menu_cursor;
                 g->has_save = game_save(g);
                 sound_play(SFX_PICKUP);
             } else if (g->menu_tab == 3 && g->menu_cursor >= 0 && g->menu_cursor < SKILL_SLOTS) {
@@ -1575,6 +1576,17 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->screen = GS_PLAYING;
                 load_area(g, g->area, 1, 1);
             }
+        }
+        /* I (Kick) in BAG tab discards/drops the selected weapon to free bag space! */
+        if ((tap & IN_KICK) && g->menu_tab == 2 && g->bag_count > 0 && g->menu_cursor < g->bag_count) {
+            int di = g->menu_cursor;
+            for (int k = di; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+            g->bag_count--;
+            if (g->eq_wpn == di) g->eq_wpn = -1;
+            else if (g->eq_wpn > di) g->eq_wpn--;
+            if (g->menu_cursor >= g->bag_count && g->menu_cursor > 0) g->menu_cursor--;
+            g->has_save = game_save(g);
+            sound_play(SFX_BLOCK);
         }
         if (tap & (IN_ESC | IN_BLOCK)) {
             /* Exiting Shrine respawns normal enemies & Elites for farming! */

@@ -2535,13 +2535,13 @@ a:focus-visible,
   line-height: 1;
 }
 
-/* Card Title strictly inside painted top curved scroll ribbon (7.5% - 14.5%) */
+/* Card Title centered inside painted top curved scroll ribbon (5.4% - 12.2%) */
 .illus-title {
   position: absolute;
-  top: 7.8%;
+  top: 5.4%;
   left: 20%;
   right: 19%;
-  height: 7.2%;
+  height: 6.8%;
   z-index: 3;
   display: flex;
   align-items: center;
@@ -2576,13 +2576,13 @@ a:focus-visible,
   text-shadow: 0 1px 3px #000;
 }
 
-/* Card Type label strictly inside painted metallic emblem plaque (59.5% - 66%) */
+/* Card Type label centered inside painted metallic emblem plaque (57.8% - 63.4%) */
 .illus-type-label {
   position: absolute;
-  top: 59.8%;
+  top: 57.8%;
   left: 18%;
   right: 18%;
-  height: 5.8%;
+  height: 5.6%;
   z-index: 3;
   display: flex;
   align-items: center;
@@ -2629,11 +2629,11 @@ a:focus-visible,
   }
 }
 
-/* Card Description Ink strictly inside painted weathered parchment scroll (68.5% - 89.5%) */
+/* Card Description Ink centered inside painted weathered parchment scroll (65.5% - 87.0%) */
 .illus-desc {
   position: absolute;
-  top: 68.5%;
-  bottom: 10.5%;
+  top: 65.5%;
+  bottom: 13.0%;
   left: 16%;
   right: 16%;
   z-index: 3;

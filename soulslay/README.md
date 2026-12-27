@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.5 (User Playtest #4: Raise Card Title, Type Plaque & Description Ink Alignment — OTA Only)
+- **Card Text Centering (`styles.css`):** Raised `.illus-title` (`top: 5.4%`, `height: 6.8%`), `.illus-type-label` (`top: 57.8%`, `height: 5.6%`), and `.illus-desc` (`top: 65.5%`, `bottom: 13.0%`) so card titles, type labels, and description ink sit squarely centered inside the painted top ribbons, metallic plaques, and parchment scrolls across all 4 card frames.
+
 ### Content v4.2.4 (User Playtest #3 Fix: Zero-Halo Clean Chroma-Key on Osty Standee — OTA Only)
 - **Clean Osty Alpha Edge (`public/art/osty_companion.webp`):** Re-keyed and eroded/despilled `osty_companion.webp` (lossless RGBA WebP) to eliminate all JPEG magenta/pink chroma-key fringe pixels (`0` strict magenta, `0` pink halo).
 

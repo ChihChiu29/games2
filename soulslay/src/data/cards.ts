@@ -391,7 +391,8 @@ export const CARDS: Record<string, CardDef> = {
     archetype: 'blight',
     cost: 2,
     target: 'single_enemy',
-    description: 'Deal 10 arcane damage. Apply 10 Doom. Gain 12 Souls.',
+    exhaust: true,
+    description: 'Deal 10 arcane damage. Apply 10 Doom. Gain 12 Souls. Exhaust.',
     effects: [
       { kind: 'damage', amount: 10, scaleArcana: true },
       { kind: 'apply_status', status: 'doom', amount: 10, target: 'target', scaleArcana: true },
@@ -399,7 +400,7 @@ export const CARDS: Record<string, CardDef> = {
     ],
     vfxStyle: 'doom',
     upgraded: {
-      description: 'Deal 14 arcane damage. Apply 14 Doom. Gain 18 Souls.',
+      description: 'Deal 14 arcane damage. Apply 14 Doom. Gain 18 Souls. Exhaust.',
       effects: [
         { kind: 'damage', amount: 14, scaleArcana: true },
         { kind: 'apply_status', status: 'doom', amount: 14, target: 'target', scaleArcana: true },

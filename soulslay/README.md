@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.16 (Round 3 Task #12: Telegraph Enemy Self-Buffs & Exhaust Soul-Farming Cards — OTA Only)
+- **Intent Clarity & Balance (`enemies.ts`, `necrobinder.ts`, `cards.ts`, `engine.test.ts`):** Added `+3 Thorns` to `phantasmal_gardener`'s `Bramble Cloak` intent label and `+2 Str` to `boss_the_champ`'s `Defensive Stance` intent label; added `exhaust: true` (and updated card text) to `nb_harvest` and `soul_rend` to prevent infinite Soul-farming exploits; added 44th Vitest test.
+
 ### Content v4.1.15 (Round 3 Task #11: Optimize 60 FPS WorldMap Y-Sort & SVG Re-Diffing — OTA Only)
 - **60 FPS WorldMap Depth Optimization (`WorldMapScreen.tsx`):** Memoized `activeBossNodes` and `sortedStaticDepthItems` (pre-sorting 3D landmarks + `visibleNodes` and pre-instantiating referentially stable `<ArchitecturalStructure3D />` elements) and inserted the hero via `O(log N)` binary search so 60 FPS walking no longer rebuilds/re-sorts 350+ objects or re-diffs landmark SVGs every frame.
 

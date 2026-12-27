@@ -2352,4 +2352,27 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(devAggro.screen).toBe('combat');
     expect(devAggro.combat?.nodeId).toBe(reg2Hostile!.id);
   });
+
+  it('telegraphs enemy self-buffs accurately and exhausts Soul-granting cards to prevent infinite farming (R3 Task #12)', () => {
+    const pgLabel = CONTENT_REGISTRY.enemies.phantasmal_gardener.pattern[1].label;
+    expect(pgLabel).toContain('+3 Thorns');
+    const champLabel = CONTENT_REGISTRY.enemies.boss_the_champ.pattern[0].label;
+    expect(champLabel).toContain('+2 Str');
+
+    expect(CONTENT_REGISTRY.cards.nb_harvest.exhaust).toBe(true);
+    expect(CONTENT_REGISTRY.cards.soul_rend.exhaust).toBe(true);
+
+    let r = createNewRun('necrobinder', 8050, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    r.combat!.energy = 10;
+    r.combat!.enemies[0].hp = 200;
+    r.combat!.hand = [
+      { uid: 'h1', defId: 'nb_harvest', upgrades: 0 },
+      { uid: 'sr1', defId: 'soul_rend', upgrades: 0 },
+    ];
+    r = playCardAction(r, 'h1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    r = playCardAction(r, 'sr1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r.combat!.exhaustPile.some((c) => c.uid === 'h1')).toBe(true);
+    expect(r.combat!.exhaustPile.some((c) => c.uid === 'sr1')).toBe(true);
+  });
 });

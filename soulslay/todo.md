@@ -23,13 +23,13 @@
 - [done@2026-12-26 20:23] **9. Allow DEV Mode to Walk Past Spectral Mist Region Gates (`game.ts`, `WorldMapScreen.tsx`)** — Bypass `getBlockingRegionGate` when `gameMode === 'dev'` in both `updatePlayerPositionAction` and `WorldMapScreen`'s RAF loop.
 - [done@2026-12-26 20:25] **10. Gate WorldMap Keyboard Shortcuts Behind Open Modals (`WorldMapScreen.tsx`, `App.tsx`)** — Pass `modalOpen` to `WorldMapScreen` and suppress `WASD`/Arrows/`E`/`Space`/`M` while `DeckModal` or `InspectPopover` is open.
 - [done@2026-12-26 20:28] **11. Optimize 60 FPS WorldMap Y-Sort & SVG Re-Diffing (`WorldMapScreen.tsx`)** — Pre-sort static structures + `visibleNodes` in `useMemo` and insert the hero cleanly so walking doesn't rebuild/re-sort 350+ objects every frame.
-- [ongoing] **12. Fix Un-Telegraphed Enemy Self-Buffs & Infinite Soul-Farming Exploit Cards (`enemies.ts`, `necrobinder.ts`, `cards.ts`)** — Add `+3 Thorns` to `phantasmal_gardener`'s label, `+2 Str` to `boss_the_champ`'s label, and add `exhaust: true` to `nb_harvest` & `soul_rend`.
+- [done@2026-12-26 20:31] **12. Fix Un-Telegraphed Enemy Self-Buffs & Infinite Soul-Farming Exploit Cards (`enemies.ts`, `necrobinder.ts`, `cards.ts`)** — Add `+3 Thorns` to `phantasmal_gardener`'s label, `+2 Str` to `boss_the_champ`'s label, and add `exhaust: true` to `nb_harvest` & `soul_rend`.
 
 ---
 
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
-- [not started] **13. Fix Web Audio `lfoGain` Node Leak (`audio.ts`)** — Store `lfoGain` in `ambienceNodes` and disconnect it in `stopBonfireAmbience`.
+- [ongoing] **13. Fix Web Audio `lfoGain` Node Leak (`audio.ts`)** — Store `lfoGain` in `ambienceNodes` and disconnect it in `stopBonfireAmbience`.
 - [not started] **14. Clear Open Overlays on `onGoTitle` (`App.tsx`)** — Reset `showDeck`, `pileView`, and `inspectEntry` when returning to the Title screen.
 - [not started] **15. Replace Hardcoded `Georgia, serif` in `WorldMapScreen` SVG Labels (`WorldMapScreen.tsx`)** — Switch continental titles and POI labels to `var(--font-display)` (`Cinzel`).
 - [not started] **16. Remove Dead `.panel-scroll`, Legacy `'ashen_vanguard'` Fallback & Unused Glossary Emojis (`styles.css`, `ClassSelectScreen.tsx`, `glossary.ts`)** — Prune `.panel-scroll`, default `ClassSelectScreen` to `'ironclad'`, and strip unused emoji `icon:` properties from `glossary.ts`.

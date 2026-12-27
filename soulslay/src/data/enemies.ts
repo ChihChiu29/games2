@@ -277,7 +277,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     dropCardIds: ['nb_dirge', 'si_noxious_fumes', 'ic_crimson_mantle', 'wa_mental_fortress', 'rg_furnace'],
     pattern: [
       { type: 'attack_debuff', damage: 11, status: 'poison', statusAmount: 4, label: 'Thorn Shear 11 + 4 Poison' },
-      { type: 'defend', block: 14, selfStatus: 'thorns', selfStatusAmount: 3, label: 'Bramble Cloak (+14 Blk)' },
+      { type: 'defend', block: 14, selfStatus: 'thorns', selfStatusAmount: 3, label: 'Bramble Cloak (+14 Blk, +3 Thorns)' },
       { type: 'attack', damage: 18, label: 'Spectral Scythe 18' },
     ],
   },
@@ -445,7 +445,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     glyph: '🏆',
     dropCardIds: ['ic_limit_break', 'ic_offering', 'wa_judgment', 'rg_royal_tribute', 'si_glass_knife'],
     pattern: [
-      { type: 'defend', block: 18, selfStatus: 'strength', selfStatusAmount: 2, label: 'Defensive Stance (+18 Blk)' },
+      { type: 'defend', block: 18, selfStatus: 'strength', selfStatusAmount: 2, label: 'Defensive Stance (+18 Blk, +2 Str)' },
       { type: 'attack', damage: 18, label: 'Heavy Slash 18' },
       { type: 'attack_debuff', damage: 14, status: 'vulnerable', statusAmount: 2, label: 'Face Slap 14 + 2 Vuln' },
       { type: 'attack', damage: 14, hits: 2, label: 'Execute 14×2!' },

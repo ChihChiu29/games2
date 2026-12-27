@@ -65,8 +65,8 @@ export const NECROBINDER_CARDS: CardDef[] = [
     [{ kind: 'apply_status', status: 'doom', amount: 11, target: 'all_enemies', scaleArcana: true }, { kind: 'add_card_to_hand', cardId: 'soul_card', count: 2 }],
     { vfxStyle: 'doom', upgraded: { description: 'Apply 15 Doom to ALL enemies. Add 2 Souls to hand.', effects: [{ kind: 'apply_status', status: 'doom', amount: 15, target: 'all_enemies', scaleArcana: true }, { kind: 'add_card_to_hand', cardId: 'soul_card', count: 2 }] } }),
   simpleAtk('nb_harvest', 'Harvest', 'uncommon', 'blight', 1, 9, 12, {
-    vfx: 'doom', extra: [{ kind: 'gain_souls', amount: 15 }],
-    desc: 'Deal 9 damage. Harvest 15 Souls.', upgDesc: 'Deal 12 damage. Harvest 15 Souls.',
+    vfx: 'doom', exhaust: true, extra: [{ kind: 'gain_souls', amount: 15 }],
+    desc: 'Deal 9 damage. Harvest 15 Souls. Exhaust.', upgDesc: 'Deal 12 damage. Harvest 15 Souls. Exhaust.',
   }),
   makeCard('nb_lethality', 'Lethality', 'power', 'uncommon', 'blight', 1, 'self',
     'Gain 2 Strength and 6 Bone Armor.',

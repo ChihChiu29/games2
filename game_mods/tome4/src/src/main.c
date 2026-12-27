@@ -1805,6 +1805,42 @@ int main(int argc, char *argv[])
 	// Filter events, to catch the quit event
 	SDL_SetEventFilter(event_filter, NULL);
 
+#ifdef SELFEXE_LINUX
+	/* Smart first-run UI zoom guess based on desktop resolution (only if screen_zoom.cfg does not exist yet) */
+	{
+		const char *home = override_home ? override_home : getenv("HOME");
+		if (home && *home) {
+			char zpath[1024];
+			snprintf(zpath, sizeof(zpath), "%s/.t-engine/4.0/settings/screen_zoom.cfg", home);
+			FILE *zf = fopen(zpath, "r");
+			if (zf) {
+				fclose(zf);
+			} else {
+				SDL_DisplayMode dm;
+				if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.h > 0) {
+					float auto_zoom = 1.0f;
+					if (dm.h >= 2000)      auto_zoom = 2.0f;
+					else if (dm.h >= 1600) auto_zoom = 1.75f;
+					else if (dm.h >= 1350) auto_zoom = 1.5f;
+					else if (dm.h >= 1050) auto_zoom = 1.25f;
+					if (auto_zoom > 1.0f) {
+						char dirbuf[1024];
+						snprintf(dirbuf, sizeof(dirbuf), "%s/.t-engine", home); mkdir(dirbuf, 0777);
+						snprintf(dirbuf, sizeof(dirbuf), "%s/.t-engine/4.0", home); mkdir(dirbuf, 0777);
+						snprintf(dirbuf, sizeof(dirbuf), "%s/.t-engine/4.0/settings", home); mkdir(dirbuf, 0777);
+						zf = fopen(zpath, "w");
+						if (zf) {
+							fprintf(zf, "screen_zoom = %.2f\n", auto_zoom);
+							fclose(zf);
+							printf("[AUTO-ZOOM] Desktop %dx%d -> seeded screen_zoom = %.0f%%\n", dm.w, dm.h, auto_zoom * 100.0f);
+						}
+					}
+				}
+			}
+		}
+	}
+#endif
+
 	boot_lua(1, FALSE, argc, argv);
 
 	do_resize(WIDTH, HEIGHT, FALSE, FALSE, screen_zoom);

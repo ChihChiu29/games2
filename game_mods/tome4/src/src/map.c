@@ -1460,7 +1460,7 @@ void do_quad(lua_State *L, const map_object *m, const map_object *dm, const map_
 		y1 = dy; y2 = map->tile_h * dh * dm->scale + dy;
 	}
 
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 	/* Snap quad edges to physical pixels when zoomed != 100% to prevent 1px black seams */
 	if (screen_zoom != 1.0f && screen_zoom > 0.01f) {
 		x1 = floorf(x1 * screen_zoom + 0.5f) / screen_zoom;
@@ -1479,7 +1479,7 @@ void do_quad(lua_State *L, const map_object *m, const map_object *dm, const map_
 
 	float tx1 = dm->tex_x[0] + anim, tx2 = dm->tex_x[0] + anim + dm->tex_factorx[0];
 	float ty1 = dm->tex_y[0] + anim, ty2 = dm->tex_y[0] + anim + dm->tex_factory[0];
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 	/* Inset sub-atlas UVs slightly at non-100% zoom to prevent GL_LINEAR border bleed */
 	if (screen_zoom != 1.0f && dm->tex_factorx[0] > 0.0f && dm->tex_factory[0] > 0.0f) {
 		float epsx = dm->tex_factorx[0] * 0.004f;

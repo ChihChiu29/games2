@@ -275,7 +275,7 @@ static char *largest_black = NULL;
 static int largest_size = 0;
 void make_texture_for_surface(SDL_Surface *s, int *fw, int *fh, bool clamp) {
 	// Paramétrage de la texture.
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 	(void)clamp;
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -2390,9 +2390,10 @@ static int gl_scissor(lua_State *L)
 		float y = luaL_checknumber(L, 3);
 		float w = luaL_checknumber(L, 4);
 		float h = luaL_checknumber(L, 5);
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 		/* glScissor uses physical framebuffer pixels, whereas Lua passes logical (zoom-divided) coords */
 		GLint bar_y = 0;
+#if defined(__SWITCH__) || defined(__ANDROID__)
 		{
 			int aw = 0, ah = 0;
 			if (window) SDL_GetWindowSize(window, &aw, &ah);
@@ -2402,6 +2403,7 @@ static int gl_scissor(lua_State *L)
 			bar_y = (GLint)switch_input_bar_height(ah);
 #endif
 		}
+#endif
 		GLint sx = (GLint)(x * screen_zoom + 0.5f);
 		GLint sy = bar_y + (GLint)(screen->h - (y + h) * screen_zoom + 0.5f);
 		GLsizei sw = (GLsizei)(w * screen_zoom + 0.5f);

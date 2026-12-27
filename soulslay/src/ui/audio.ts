@@ -28,7 +28,7 @@ let muted = (() => {
   }
 })();
 
-let ambienceNodes: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+let ambienceNodes: { osc: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; gain: GainNode } | null = null;
 
 export function isMuted(): boolean {
   return muted;
@@ -72,7 +72,7 @@ export function startBonfireAmbience(): void {
 
     osc.start();
     lfo.start();
-    ambienceNodes = { osc, lfo, gain: masterGain };
+    ambienceNodes = { osc, lfo, lfoGain, gain: masterGain };
   } catch {
     // Ignore Web Audio errors on restricted environments
   }
@@ -85,6 +85,7 @@ export function stopBonfireAmbience(): void {
     ambienceNodes.lfo.stop();
     ambienceNodes.osc.disconnect();
     ambienceNodes.lfo.disconnect();
+    ambienceNodes.lfoGain.disconnect();
     ambienceNodes.gain.disconnect();
   } catch {
     // Already stopped

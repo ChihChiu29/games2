@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.17 (Round 3 Task #13: Fix Web Audio `lfoGain` Node Leak — OTA Only)
+- **Web Audio Cleanup (`audio.ts`):** Stored `lfoGain` in `ambienceNodes` and disconnected it in `stopBonfireAmbience` so repeated Bonfire enter/leave cycles do not leak GainNodes.
+
 ### Content v4.1.16 (Round 3 Task #12: Telegraph Enemy Self-Buffs & Exhaust Soul-Farming Cards — OTA Only)
 - **Intent Clarity & Balance (`enemies.ts`, `necrobinder.ts`, `cards.ts`, `engine.test.ts`):** Added `+3 Thorns` to `phantasmal_gardener`'s `Bramble Cloak` intent label and `+2 Str` to `boss_the_champ`'s `Defensive Stance` intent label; added `exhaust: true` (and updated card text) to `nb_harvest` and `soul_rend` to prevent infinite Soul-farming exploits; added 44th Vitest test.
 

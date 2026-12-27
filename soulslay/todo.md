@@ -29,8 +29,8 @@
 
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
-- [ongoing] **13. Fix Web Audio `lfoGain` Node Leak (`audio.ts`)** — Store `lfoGain` in `ambienceNodes` and disconnect it in `stopBonfireAmbience`.
-- [not started] **14. Clear Open Overlays on `onGoTitle` (`App.tsx`)** — Reset `showDeck`, `pileView`, and `inspectEntry` when returning to the Title screen.
+- [done@2026-12-26 20:34] **13. Fix Web Audio `lfoGain` Node Leak (`audio.ts`)** — Store `lfoGain` in `ambienceNodes` and disconnect it in `stopBonfireAmbience`.
+- [ongoing] **14. Clear Open Overlays on `onGoTitle` (`App.tsx`)** — Reset `showDeck`, `pileView`, and `inspectEntry` when returning to the Title screen.
 - [not started] **15. Replace Hardcoded `Georgia, serif` in `WorldMapScreen` SVG Labels (`WorldMapScreen.tsx`)** — Switch continental titles and POI labels to `var(--font-display)` (`Cinzel`).
 - [not started] **16. Remove Dead `.panel-scroll`, Legacy `'ashen_vanguard'` Fallback & Unused Glossary Emojis (`styles.css`, `ClassSelectScreen.tsx`, `glossary.ts`)** — Prune `.panel-scroll`, default `ClassSelectScreen` to `'ironclad'`, and strip unused emoji `icon:` properties from `glossary.ts`.
 - [not started] **17. Sync Stale Design Docs & `ART_AUDIT.md` (`docs/gen_effect_order.md`, `docs/gen_ui.md`, `ART_AUDIT.md`)** — Fix Doom timing & `onTakeDamage`/Thorns trigger rule in `gen_effect_order.md`, remove obsolete CSS class/pill refs in `gen_ui.md`, and update live card counts in `ART_AUDIT.md`.

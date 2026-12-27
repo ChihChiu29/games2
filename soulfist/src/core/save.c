@@ -1,0 +1,194 @@
+#include "soulfist.h"
+#include <stdio.h>
+#include <string.h>
+
+#define SAVE_MAGIC   0x31565346u /* "FSV1" */
+#define SAVE_VERSION 1u
+
+typedef struct {
+    uint32_t world_seed;
+    int32_t  ng_plus;
+    int32_t  level;
+    int32_t  souls;
+    int32_t  attr_vig;
+    int32_t  attr_str;
+    int32_t  attr_agi;
+    int32_t  attr_grd;
+    int32_t  attr_spi;
+    int32_t  last_shrine_area;
+    int32_t  last_shrine_idx;
+    int32_t  lantern_active;
+    int32_t  lantern_area;
+    int32_t  lantern_souls;
+    float    lantern_x;
+    float    lantern_y;
+    uint8_t  shrine_found[NUM_AREAS][SHRIN_PER_AREA];
+    uint8_t  boss_defeated[NUM_AREAS];
+    uint8_t  art_collected[ART_COUNT];
+    int32_t  area_art_id[NUM_AREAS];
+    float    area_art_x[NUM_AREAS];
+    uint8_t  area_mod_table[NUM_AREAS][4];
+    WeaponItem bag[MAX_BAG_WPNS];
+    int32_t  bag_count;
+    int32_t  eq_wpn;
+    SkillItem skills[SKILL_SLOTS];
+} SavePayload;
+
+typedef struct {
+    uint32_t    magic;
+    uint32_t    version;
+    uint32_t    checksum;
+    SavePayload data;
+} SaveFile;
+
+static char g_save_path[256] = "SOULFIST.SAV";
+
+void save_set_path(const char *path) {
+    if (!path || !path[0]) {
+        snprintf(g_save_path, sizeof(g_save_path), "SOULFIST.SAV");
+        return;
+    }
+    snprintf(g_save_path, sizeof(g_save_path), "%s", path);
+}
+
+const char *save_get_path(void) {
+    return g_save_path;
+}
+
+static uint32_t fnv1a_32(const void *ptr, size_t len) {
+    const uint8_t *p = (const uint8_t *)ptr;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static int read_valid_save(SaveFile *sf) {
+    FILE *fp = fopen(g_save_path, "rb");
+    if (!fp) return 0;
+    size_t n = fread(sf, sizeof(*sf), 1, fp);
+    fclose(fp);
+    if (n != 1) return 0;
+    if (sf->magic != SAVE_MAGIC || sf->version != SAVE_VERSION) return 0;
+    if (sf->checksum != fnv1a_32(&sf->data, sizeof(sf->data))) return 0;
+    return 1;
+}
+
+int game_has_save(void) {
+    SaveFile sf;
+    return read_valid_save(&sf);
+}
+
+int game_save(const Game *g) {
+    SaveFile sf;
+    memset(&sf, 0, sizeof(sf));
+    sf.magic   = SAVE_MAGIC;
+    sf.version = SAVE_VERSION;
+
+    SavePayload *d = &sf.data;
+    d->world_seed       = g->world_seed;
+    d->ng_plus          = g->ng_plus;
+    d->level            = g->level;
+    d->souls            = g->souls;
+    d->attr_vig         = g->attr_vig;
+    d->attr_str         = g->attr_str;
+    d->attr_agi         = g->attr_agi;
+    d->attr_grd         = g->attr_grd;
+    d->attr_spi         = g->attr_spi;
+    d->last_shrine_area = g->last_shrine_area;
+    d->last_shrine_idx  = g->last_shrine_idx;
+    d->lantern_active   = g->lantern_active;
+    d->lantern_area     = g->lantern_area;
+    d->lantern_souls    = g->lantern_souls;
+    d->lantern_x        = g->lantern_x;
+    d->lantern_y        = g->lantern_y;
+    memcpy(d->shrine_found,   g->shrine_found,   sizeof(d->shrine_found));
+    memcpy(d->boss_defeated,  g->boss_defeated,  sizeof(d->boss_defeated));
+    memcpy(d->art_collected,  g->art_collected,  sizeof(d->art_collected));
+    for (int a = 0; a < NUM_AREAS; a++) {
+        d->area_art_id[a] = g->area_art_id[a];
+        d->area_art_x[a]  = g->area_art_x[a];
+    }
+    memcpy(d->area_mod_table, g->area_mod_table, sizeof(d->area_mod_table));
+    memcpy(d->bag,            g->bag,            sizeof(d->bag));
+    d->bag_count = g->bag_count;
+    d->eq_wpn    = g->eq_wpn;
+    memcpy(d->skills,         g->skills,         sizeof(d->skills));
+
+    sf.checksum = fnv1a_32(&sf.data, sizeof(sf.data));
+
+    FILE *fp = fopen(g_save_path, "wb");
+    if (!fp) return 0;
+    size_t n = fwrite(&sf, sizeof(sf), 1, fp);
+    fclose(fp);
+    return (n == 1) ? 1 : 0;
+}
+
+int game_load(Game *g) {
+    SaveFile sf;
+    if (!read_valid_save(&sf)) return 0;
+
+    const SavePayload *d = &sf.data;
+    memset(g, 0, sizeof(*g));
+
+    g->world_seed = d->world_seed ? d->world_seed : 0x501F157u;
+    g->ng_plus    = (d->ng_plus >= 0) ? d->ng_plus : 0;
+    g->level      = (d->level >= 1) ? d->level : 1;
+    g->souls      = (d->souls >= 0) ? d->souls : 0;
+    g->attr_vig   = (d->attr_vig >= 1) ? d->attr_vig : 1;
+    g->attr_str   = (d->attr_str >= 1) ? d->attr_str : 1;
+    g->attr_agi   = (d->attr_agi >= 1) ? d->attr_agi : 1;
+    g->attr_grd   = (d->attr_grd >= 1) ? d->attr_grd : 1;
+    g->attr_spi   = (d->attr_spi >= 1) ? d->attr_spi : 1;
+
+    g->last_shrine_area = (d->last_shrine_area >= 0 && d->last_shrine_area < NUM_AREAS) ? d->last_shrine_area : 0;
+    g->last_shrine_idx  = (d->last_shrine_idx >= 0 && d->last_shrine_idx < SHRIN_PER_AREA) ? d->last_shrine_idx : 0;
+
+    g->lantern_active = d->lantern_active ? 1 : 0;
+    g->lantern_area   = (d->lantern_area >= 0 && d->lantern_area < NUM_AREAS) ? d->lantern_area : 0;
+    g->lantern_souls  = (d->lantern_souls >= 0) ? d->lantern_souls : 0;
+    g->lantern_x      = d->lantern_x;
+    g->lantern_y      = d->lantern_y;
+
+    memcpy(g->shrine_found,  d->shrine_found,  sizeof(g->shrine_found));
+    memcpy(g->boss_defeated, d->boss_defeated, sizeof(g->boss_defeated));
+    memcpy(g->art_collected, d->art_collected, sizeof(g->art_collected));
+    for (int a = 0; a < NUM_AREAS; a++) {
+        g->area_art_id[a] = (d->area_art_id[a] >= 0 && d->area_art_id[a] < ART_COUNT) ? d->area_art_id[a] : 0;
+        g->area_art_x[a]  = (d->area_art_x[a] >= 100.0f && d->area_art_x[a] <= AREA_LEN - 100.0f) ? d->area_art_x[a] : 640.0f;
+        for (int m = 0; m < 4; m++) {
+            g->area_mod_table[a][m] = (d->area_mod_table[a][m] < MOD_COUNT) ? d->area_mod_table[a][m] : MOD_NONE;
+        }
+    }
+
+    g->bag_count = d->bag_count;
+    if (g->bag_count < 0) g->bag_count = 0;
+    if (g->bag_count > MAX_BAG_WPNS) g->bag_count = MAX_BAG_WPNS;
+    for (int i = 0; i < g->bag_count; i++) {
+        WeaponItem w = d->bag[i];
+        if (w.wclass >= WPN_CLASS_COUNT) w.wclass = WPN_DAO;
+        if (w.mod >= MOD_COUNT) w.mod = MOD_NONE;
+        if (w.max_dur == 0) w.max_dur = 1;
+        if (w.dur > w.max_dur) w.dur = w.max_dur;
+        if (w.dur == 0) w.dur = 1;
+        g->bag[i] = w;
+    }
+    g->eq_wpn = (d->eq_wpn >= -1 && d->eq_wpn < g->bag_count) ? d->eq_wpn : (g->bag_count > 0 ? 0 : -1);
+
+    for (int i = 0; i < SKILL_SLOTS; i++) {
+        SkillItem sk = d->skills[i];
+        if (sk.id >= SK_COUNT) sk.id = SK_NONE;
+        if (sk.mod >= MOD_COUNT) sk.mod = MOD_NONE;
+        if (sk.level == 0 && sk.id != SK_NONE) sk.level = 1;
+        g->skills[i] = sk;
+    }
+
+    g->player.active = 1;
+    g->player.is_player = 1;
+    g->player.grab_target = -1;
+    g->rng = g->world_seed ^ (uint32_t)(g->souls + g->level * 37 + 1);
+    g->has_save = 1;
+    return 1;
+}

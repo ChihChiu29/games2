@@ -199,10 +199,20 @@ void game_init(Game *g) {
     g->screen = GS_TITLE;
     g->world_seed = 0x501F157u;
     g->rng = g->world_seed;
+    g->has_save = game_has_save();
+    g->menu_cursor = 0;
     g->fade_level = 3;
     g->fade_dir = -1;
     g->fade_timer = 5;
     fb_set_gb_fade(3, 0);
+}
+
+int game_continue(Game *g) {
+    if (!game_load(g)) return 0;
+    g->screen = GS_PLAYING;
+    load_area(g, g->last_shrine_area, g->last_shrine_idx, 0);
+    show_banner(g, "GAME LOADED!");
+    return 1;
 }
 
 void game_new_world(Game *g, uint32_t seed) {
@@ -235,6 +245,7 @@ void game_new_world(Game *g, uint32_t seed) {
     g->eq_wpn = 0;
 
     load_area(g, AREA_SLUMS, 0, 0);
+    g->has_save = game_save(g);
 }
 
 static void add_weapon_to_bag(Game *g, WeaponItem w) {
@@ -290,6 +301,7 @@ static void kill_enemy(Game *g, int idx, int dir) {
         g->in_boss_fight = 0;
         g->lock_x = -1;
         g->lcd_invert = 4;
+        g->has_save = game_save(g);
         show_banner(g, "BOSS VANQUISHED! SHRINE REMATCH UNLOCKED");
         sound_play(SFX_LEVELUP);
     }
@@ -445,6 +457,7 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
             g->souls = 0;
         }
         g->screen = GS_GAME_OVER;
+        g->has_save = game_save(g);
     } else if (knock) {
         p->state = ST_KNOCKDOWN; p->state_timer = 32; p->invuln = 55;
         p->vx = dir * 2.2f; p->vz = 2.6f;
@@ -689,8 +702,9 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                     g->screen = GS_SHRINE_MENU;
                     g->menu_tab = 0; g->menu_cursor = 0;
                     recalc_player_stats(g, 1);
+                    g->has_save = game_save(g);
                     sound_play(SFX_SHRINE);
-                    show_banner(g, "SOUL SHRINE LIT!");
+                    show_banner(g, "SOUL SHRINE LIT! SAVED");
                     goto clamp_p;
                 }
             }
@@ -712,6 +726,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                 } else if (d->kind == DROP_ARTIFACT) {
                     g->art_collected[d->art_id] = 1;
                     recalc_player_stats(g, 0);
+                    g->has_save = game_save(g);
                     char b[44]; snprintf(b, sizeof(b), "RELIC: %s!", ART_NAMES[d->art_id]);
                     show_banner(g, b);
                 }
@@ -976,8 +991,9 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->fade_level = 3;
                 int act = g->fade_action; g->fade_action = 0;
                 if (act == 1) game_new_world(g, g->world_seed ^ (uint32_t)(g->frame * 2654435761u));
-                else if (act == 2) { g->screen = GS_PLAYING; load_area(g, g->pending_area, g->pending_shrine, 0); }
+                else if (act == 2) { g->screen = GS_PLAYING; load_area(g, g->pending_area, g->pending_shrine, 0); g->has_save = game_save(g); }
                 else if (act == 3) { g->screen = GS_PLAYING; load_area(g, g->last_shrine_area, g->last_shrine_idx, 0); }
+                else if (act == 4) { if (!game_continue(g)) game_new_world(g, g->world_seed ^ (uint32_t)(g->frame * 2654435761u)); }
                 g->fade_level = 3; g->fade_dir = -1; g->fade_timer = 4;
             } else if (g->fade_dir < 0 && g->fade_level <= 0) {
                 g->fade_level = 0; g->fade_dir = 0;
@@ -991,8 +1007,12 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
 
     if (g->screen == GS_TITLE) {
         sound_tick(0);
+        if (g->has_save && (tap & (IN_UP | IN_DOWN))) {
+            g->menu_cursor = 1 - g->menu_cursor;
+        }
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
-            g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 1;
+            g->fade_dir = 1; g->fade_timer = 3;
+            g->fade_action = (g->has_save && g->menu_cursor == 0) ? 4 : 1;
         }
         return;
     }
@@ -1001,6 +1021,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
             g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 3;
         } else if (tap & IN_ESC) {
+            g->has_save = game_has_save();
+            g->menu_cursor = 0;
             g->screen = GS_TITLE;
         }
         return;
@@ -1010,8 +1032,14 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if (tap & (IN_UP | IN_DOWN)) g->menu_cursor = 1 - g->menu_cursor;
         if (tap & IN_ESC) { g->screen = GS_PLAYING; return; }
         if (tap & (IN_PUNCH | IN_START)) {
-            if (g->menu_cursor == 0) g->screen = GS_PLAYING;
-            else g->screen = GS_TITLE;
+            if (g->menu_cursor == 0) {
+                g->screen = GS_PLAYING;
+            } else {
+                game_save(g);
+                g->has_save = game_has_save();
+                g->menu_cursor = 0;
+                g->screen = GS_TITLE;
+            }
         }
         return;
     }
@@ -1038,13 +1066,16 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     else if (g->menu_cursor == 3) g->attr_grd++;
                     else g->attr_spi++;
                     recalc_player_stats(g, 1);
+                    g->has_save = game_save(g);
                     sound_play(SFX_LEVELUP);
                 }
             } else if (g->menu_tab == 1) {
                 g->pending_area = g->menu_cursor; g->pending_shrine = 0;
                 g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
             } else if (g->menu_tab == 2 && g->menu_cursor < g->bag_count) {
-                g->eq_wpn = g->menu_cursor; sound_play(SFX_PICKUP);
+                g->eq_wpn = g->menu_cursor;
+                g->has_save = game_save(g);
+                sound_play(SFX_PICKUP);
             } else if (g->menu_tab == 4 && g->boss_defeated[g->area]) {
                 g->screen = GS_PLAYING;
                 load_area(g, g->area, 1, 1);
@@ -1052,6 +1083,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         }
         if (tap & (IN_ESC | IN_BLOCK)) {
             /* Exiting Shrine respawns normal enemies & Elites for farming! */
+            g->has_save = game_save(g);
             g->screen = GS_PLAYING;
             load_area(g, g->area, g->last_shrine_idx, 0);
         }
@@ -1172,7 +1204,7 @@ void game_render(const Game *g) {
     for (int i = 0; i < MAX_FTEXT; i++) {
         const FloatText *ft = &g->ftexts[i];
         if (!ft->active) continue;
-        fb_text((int)(ft->x - g->cam_x), (int)ft->y, ft->text, ft->col);
+        fb_text_outline((int)(ft->x - g->cam_x), (int)ft->y, ft->text, SH_PALE, SH_INK);
     }
 
     draw_bottom_hud(g);

@@ -1,4 +1,5 @@
 #include "soulfist.h"
+#include "assets_data.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -20,39 +21,44 @@ static void draw_shadow(int cx, int cy, int rx) {
     fb_rect(cx - rx + 2, cy + 2, (rx - 2) * 2, 1, SH_TEAL);
 }
 
-/* Draw 1990 GB chunky outlined limb/block */
-static void gb_part(int x, int y, int w, int h, uint8_t fill, uint8_t hi) {
-    fb_rect_outline(x, y, w, h, fill, SH_INK);
-    if (w > 3 && h > 3 && hi != SH_TRANSP) {
-        fb_rect(x + 1, y + 1, w - 2, 1, hi);
+static SpriteId wpn_sprite_id(WeaponClass wc) {
+    switch (wc) {
+        case WPN_DAO:     return SPR_WPN_DAO;
+        case WPN_KATANA:  return SPR_WPN_KATANA;
+        case WPN_STAFF:   return SPR_WPN_STAFF;
+        case WPN_HALBERD: return SPR_WPN_HALBERD;
+        case WPN_WHIP:    return SPR_WPN_WHIP;
+        case WPN_CLAWS:   return SPR_WPN_CLAWS;
+        case WPN_HAMMER:  return SPR_WPN_HAMMER;
+        case WPN_SAI:     return SPR_WPN_SAI;
+        case WPN_BOMB:    return SPR_WPN_BOMB;
+        case WPN_SHIELD:  return SPR_WPN_SHIELD;
+        default:          return SPR_WPN_DAO;
     }
 }
 
 void draw_shrine(const Game *g, float wx, int discovered) {
     int sx = (int)(wx - g->cam_x);
-    if (sx < -24 || sx > SCREEN_W + 24) return;
+    if (sx < -28 || sx > SCREEN_W + 28) return;
     int sy = ROAD_TOP + 2;
-    draw_shadow(sx, sy + 2, 12);
-    /* Stone Soul Brazier pedestal */
-    gb_part(sx - 10, sy - 6, 20, 8, SH_MINT, SH_PALE);
-    gb_part(sx - 7,  sy - 14, 14, 9, SH_TEAL, SH_MINT);
-    gb_part(sx - 11, sy - 18, 22, 5, SH_MINT, SH_PALE);
-    /* Flickering GB Shrine flame (low-FPS 5 FPS animation!) */
-    int f = (g->frame / 10) & 1;
+    const SpriteDef *base = &ASSET_SPRITES[SPR_SHRINE_BASE];
+    draw_shadow(sx, sy + 2, 13);
+    fb_blit_sprite(sx - base->w / 2, sy - base->h + 2, base->px, base->w, base->h, 0, 0, NULL);
+
+    /* Flickering 5 FPS Game Boy Shrine flame */
     if (discovered) {
-        fb_rect_outline(sx - 5 - f, sy - 27 - f, 10 + f * 2, 10 + f, SH_PALE, SH_INK);
-        fb_rect(sx - 3, sy - 24, 6, 6, SH_MINT);
-        fb_rect(sx - 1, sy - 26 - f, 2, 4, SH_PALE);
-        if (g->player.x > wx - 36 && g->player.x < wx + 36) {
-            fb_rect_outline(sx - 34, sy - 40, 68, 10, SH_INK, SH_PALE);
-            fb_text(sx - 30, sy - 37, "J:REST SHRINE", SH_PALE);
-        }
-    } else {
-        fb_rect_outline(sx - 2, sy - 22, 4, 4, SH_TEAL, SH_INK);
-        if (g->player.x > wx - 36 && g->player.x < wx + 36) {
-            fb_rect_outline(sx - 32, sy - 38, 64, 10, SH_INK, SH_PALE);
-            fb_text(sx - 28, sy - 35, "J:LIGHT FIRE", SH_PALE);
-        }
+        const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 10) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
+        fb_blit_sprite(sx - fl->w / 2, sy - base->h - fl->h + 4, fl->px, fl->w, fl->h, 0, 0, NULL);
+    }
+
+    if (g->player.x > wx - 28 && g->player.x < wx + 28 && g->player.y < ROAD_TOP + 16.0f && !g->in_boss_fight) {
+        const char *msg = discovered ? "J:REST SHRINE" : "J:LIGHT SHRINE";
+        int lw = (int)strlen(msg) * 6;
+        int bx = sx - lw / 2 - 4;
+        if (bx < 2) bx = 2;
+        if (bx + lw + 8 > SCREEN_W - 2) bx = SCREEN_W - 2 - (lw + 8);
+        fb_rect_outline(bx, sy - 42, lw + 8, 11, SH_INK, SH_PALE);
+        fb_text(bx + 4, sy - 39, msg, SH_PALE);
     }
 }
 
@@ -62,10 +68,10 @@ void draw_lantern(const Game *g) {
     int sy = (int)g->lantern_y;
     if (sx < -20 || sx > SCREEN_W + 20) return;
     int bob = ((g->frame / 12) & 1) ? -2 : 0;
+    const SpriteDef *sp = &ASSET_SPRITES[SPR_LANTERN];
     draw_shadow(sx, sy, 7);
-    fb_rect_outline(sx - 5, sy - 16 + bob, 10, 12, SH_PALE, SH_INK);
-    fb_rect(sx - 3, sy - 13 + bob, 6, 6, SH_MINT);
-    fb_text(sx - 14, sy - 25 + bob, "SOULS", SH_INK);
+    fb_blit_sprite(sx - sp->w / 2, sy - sp->h - 4 + bob, sp->px, sp->w, sp->h, 0, 0, NULL);
+    fb_text_outline(sx - 14, sy - sp->h - 13 + bob, "SOULS", SH_PALE, SH_INK);
 }
 
 void draw_drop(const Game *g, const WorldDrop *d) {
@@ -77,23 +83,16 @@ void draw_drop(const Game *g, const WorldDrop *d) {
     int bob = ((g->frame / 12) & 1) ? -1 : 0;
     draw_shadow(sx, (int)d->y, 7);
 
-    if (d->kind == DROP_WEAPON) {
-        fb_rect_outline(sx - 9, sy - 7 + bob, 18, 6, SH_PALE, SH_INK);
-        fb_rect(sx - 7, sy - 5 + bob, 10, 2, SH_TEAL);
-    } else if (d->kind == DROP_SKILL) {
-        /* Scroll icon */
-        fb_rect_outline(sx - 7, sy - 12 + bob, 14, 11, SH_PALE, SH_INK);
-        fb_rect(sx - 5, sy - 10 + bob, 10, 2, SH_TEAL);
-        fb_rect(sx - 5, sy - 6 + bob, 8, 2, SH_MINT);
-    } else if (d->kind == DROP_ARTIFACT) {
-        /* Sacred Relic chest/amulet */
-        fb_rect_outline(sx - 7, sy - 14 + bob, 14, 13, SH_MINT, SH_INK);
-        fb_rect_outline(sx - 3, sy - 11 + bob, 6, 7, SH_PALE, SH_INK);
-    }
+    SpriteId sid = SPR_DROP_SCROLL;
+    if (d->kind == DROP_WEAPON)        sid = wpn_sprite_id((WeaponClass)d->wpn.wclass);
+    else if (d->kind == DROP_SKILL)    sid = SPR_DROP_SCROLL;
+    else if (d->kind == DROP_ARTIFACT) sid = SPR_DROP_RELIC;
 
-    /* Show pickup label when Billy is near */
-    if (g->player.x > d->x - 32 && g->player.x < d->x + 32 && g->player.y > d->y - 22 && g->player.y < d->y + 22) {
-        char buf[28];
+    const SpriteDef *sp = &ASSET_SPRITES[sid];
+    fb_blit_sprite(sx - sp->w / 2, sy - sp->h + 1 + bob, sp->px, sp->w, sp->h, 0, 0, NULL);
+
+    if (g->player.x > d->x - 28 && g->player.x < d->x + 28 && g->player.y > d->y - 20 && g->player.y < d->y + 20) {
+        char buf[30];
         if (d->kind == DROP_WEAPON) {
             snprintf(buf, sizeof(buf), "J:%s %s", MOD_NAMES[d->wpn.mod], WPN_NAMES[d->wpn.wclass]);
         } else if (d->kind == DROP_SKILL) {
@@ -103,37 +102,18 @@ void draw_drop(const Game *g, const WorldDrop *d) {
         }
         int len = (int)strlen(buf);
         int bx = sx - (len * 6) / 2;
-        if (bx < 2) bx = 2;
-        if (bx + len * 6 > SCREEN_W - 2) bx = SCREEN_W - 2 - len * 6;
-        fb_rect_outline(bx - 2, sy - 26, len * 6 + 4, 9, SH_INK, SH_PALE);
-        fb_text(bx, sy - 24, buf, SH_PALE);
+        if (bx < 4) bx = 4;
+        if (bx + len * 6 > SCREEN_W - 4) bx = SCREEN_W - 4 - len * 6;
+        fb_rect_outline(bx - 3, sy - sp->h - 14, len * 6 + 6, 10, SH_INK, SH_PALE);
+        fb_text(bx, sy - sp->h - 11, buf, SH_PALE);
     }
 }
 
-/* Draw held weapon cleanly at fighter's hand */
-static void draw_held_weapon(int hx, int hy, int dir, WeaponClass wc, int swinging) {
-    if (wc == WPN_NONE) return;
-    int len = (wc == WPN_HALBERD || wc == WPN_STAFF) ? 20 :
-              (wc == WPN_WHIP) ? (swinging ? 34 : 12) :
-              (wc == WPN_SHIELD) ? 8 : 14;
-    if (wc == WPN_SHIELD) {
-        gb_part(hx + (dir > 0 ? 0 : -8), hy - 6, 8, 14, SH_MINT, SH_PALE);
-        return;
-    }
-    if (wc == WPN_BOMB) {
-        fb_rect_outline(hx - 3, hy - 5, 7, 7, SH_TEAL, SH_INK);
-        fb_px(hx + dir * 2, hy - 6, SH_PALE);
-        return;
-    }
-    int wx = (dir > 0) ? hx : (hx - len);
-    int wy = swinging ? (hy - 2) : (hy - 8);
-    int wh = (wc == WPN_HAMMER) ? 6 : 4;
-    fb_rect_outline(wx, wy, len, wh, SH_PALE, SH_INK);
-    if (wc == WPN_HAMMER) {
-        int headx = (dir > 0) ? (wx + len - 6) : wx;
-        fb_rect_outline(headx, wy - 3, 7, 10, SH_TEAL, SH_INK);
-    }
-}
+/* Shade remaps for distinct enemy classes, elites, and bosses in 4-shade GB palette */
+static const uint8_t REMAP_NORMAL[5] = { 0, SH_INK, SH_TEAL, SH_MINT, SH_PALE };
+static const uint8_t REMAP_DARK[5]   = { 0, SH_INK, SH_INK,  SH_TEAL, SH_MINT };
+static const uint8_t REMAP_ELITE[5]  = { 0, SH_INK, SH_MINT, SH_PALE, SH_PALE };
+static const uint8_t REMAP_BOSS[5]   = { 0, SH_INK, SH_TEAL, SH_PALE, SH_PALE };
 
 void draw_fighter(const Game *g, const Fighter *f) {
     if (!f->active) return;
@@ -143,129 +123,129 @@ void draw_fighter(const Game *g, const Fighter *f) {
 
     int sx = (int)(f->x - g->cam_x);
     int sy = (int)(f->y - f->z);
-    if (sx < -48 || sx > SCREEN_W + 48) return;
+    if (sx < -52 || sx > SCREEN_W + 52) return;
 
     const EnemyDef *def = f->is_player ? NULL : (f->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[f->def_idx]);
-    int chassis = f->is_player ? 0 : def->chassis;
-    int big = (chassis == 4);
-    int h_extra = big ? 10 : (chassis == 1 || chassis == 3 ? 3 : 0);
-    int w_extra = big ? 6  : (chassis == 1 || chassis == 3 ? 3 : 0);
-    int dir = f->facing;
+    int flip_x = (f->facing < 0);
+    int flash = (f->state == ST_HURT && (g->frame & 1)) || (f->state == ST_WINDUP && ((g->frame / 2) & 1));
+    const uint8_t *remap = NULL;
 
-    /* Full-size lying-flat knockdown / corpse (same length as standing height!) */
-    if (f->state == ST_KNOCKDOWN || f->state == ST_DEAD) {
-        int kw = 34 + h_extra;
-        int kh = 12 + (big ? 4 : 0);
-        draw_shadow(sx, (int)f->y, kw / 2 - 2);
-        gb_part(sx - kw / 2, sy - kh, kw - 10, kh, f->is_player ? SH_PALE : SH_MINT, SH_PALE);
-        gb_part(sx + (dir > 0 ? (-kw / 2 - 2) : (kw / 2 - 8)), sy - kh - 1, 10, 10, SH_PALE, SH_PALE);
-        fb_rect(sx - kw / 2 + 12, sy - kh + 2, 10, kh - 4, SH_TEAL); /* belt/gi */
-        return;
-    }
-
-    draw_shadow(sx, (int)f->y, big ? 16 : 11);
-
-    /* Deliberate low-FPS 6 FPS walk cycle (authentic 1990 GB Double Dragon!) */
-    int walk_frame = (f->state == ST_WALK) ? ((f->anim_timer / 8) & 1) : 0;
-    int step = walk_frame ? 3 : -2;
-
-    uint8_t gi_col = f->is_player ? SH_PALE : (chassis == 3 ? SH_TEAL : (chassis == 2 ? SH_MINT : SH_PALE));
-    uint8_t trim   = f->is_player ? SH_TEAL : (f->elite ? SH_PALE : SH_INK);
-    if (f->state == ST_HURT && (g->frame & 1)) gi_col = SH_PALE;
-    if (f->state == ST_WINDUP && ((g->frame / 2) & 1)) {
-        /* Crisp 1990 GB telegraph blink! */
-        fb_rect_outline(sx - 13 - w_extra / 2, sy - 38 - h_extra, 26 + w_extra, 38 + h_extra, SH_TRANSP, SH_INK);
-    }
-
-    /* Legs */
-    int leg_h = 12 + h_extra / 2;
-    if (f->state == ST_KICK1 || f->state == ST_KICK2 || f->state == ST_AIR_KICK) {
-        gb_part(sx - 5, sy - leg_h, 6, leg_h, gi_col, SH_PALE);
-        int kx = (dir > 0) ? (sx + 2) : (sx - 18);
-        gb_part(kx, sy - 14, 16, 6, gi_col, SH_PALE);
-    } else if (f->state == ST_JUMP || f->state == ST_AIR_PUNCH) {
-        gb_part(sx - 6, sy - leg_h - 3, 6, 9, gi_col, SH_PALE);
-        gb_part(sx + 1, sy - leg_h - 1, 6, 9, gi_col, SH_PALE);
-    } else {
-        gb_part(sx - 6 + step, sy - leg_h, 6, leg_h, gi_col, SH_PALE);
-        gb_part(sx + 1 - step, sy - leg_h, 6, leg_h, gi_col, SH_PALE);
-        fb_rect(sx - 6 + step, sy - 3, 6, 3, SH_INK);
-        fb_rect(sx + 1 - step, sy - 3, 6, 3, SH_INK);
-    }
-
-    /* Torso (high-contrast 1990 GB Double Dragon silhouette) */
-    int tw = 14 + w_extra;
-    int th = 14 + h_extra / 2;
-    int ty = sy - leg_h - th + 2;
-    gb_part(sx - tw / 2, ty, tw, th, gi_col, SH_PALE);
-    /* Vest/sash detail */
-    fb_rect(sx - 3, ty + 2, 6, th - 4, trim);
-    fb_rect(sx - tw / 2 + 1, ty + th - 3, tw - 2, 2, SH_INK);
-
-    /* Head + Modular Headgear */
-    int hw = 10 + (big ? 2 : 0);
-    int hh = 10 + (big ? 2 : 0);
-    int hy = ty - hh + 1;
-    gb_part(sx - hw / 2, hy, hw, hh, SH_PALE, SH_PALE);
-    fb_rect(sx - hw / 2 + 1, hy + 1, hw - 2, 3, SH_INK); /* hair */
-    fb_px(sx + dir * 2, hy + 5, SH_INK);
-    fb_px(sx + dir * 2, hy + 6, SH_INK);
+    SpriteId sid = SPR_HERO_IDLE;
+    int draw_slash = 0;
 
     if (f->is_player) {
-        /* Hero headband with fluttering tail */
-        fb_rect(sx - hw / 2, hy + 3, hw, 2, SH_TEAL);
-        fb_rect(sx - dir * (hw / 2 + 3), hy + 3 + walk_frame, 4, 2, SH_INK);
+        switch (f->state) {
+            case ST_WALK:      sid = (((f->anim_timer / 8) & 1) ? SPR_HERO_WALK : SPR_HERO_IDLE); break;
+            case ST_PUNCH1:
+            case ST_PUNCH2:    sid = SPR_HERO_PUNCH; break;
+            case ST_PUNCH3:    sid = SPR_HERO_UPPERCUT; break;
+            case ST_KICK1:
+            case ST_KICK2:     sid = SPR_HERO_KICK; break;
+            case ST_JUMP:      sid = SPR_HERO_WALK; break;
+            case ST_AIR_PUNCH: sid = SPR_HERO_PUNCH; break;
+            case ST_AIR_KICK:  sid = SPR_HERO_JUMPKICK; break;
+            case ST_SKILL:
+                if (f->active_skill.id == SK_DRAGON_UPPER || f->active_skill.id == SK_HURRICANE_UP ||
+                    f->active_skill.id == SK_METEOR_FIST) sid = SPR_HERO_UPPERCUT;
+                else if (f->active_skill.id == SK_TORNADO_KICK || f->active_skill.id == SK_LOTUS_SWEEP ||
+                         f->active_skill.id == SK_GALE_SLIDE) sid = SPR_HERO_KICK;
+                else sid = SPR_HERO_BLITZ;
+                break;
+            case ST_HURT:
+            case ST_STUNNED:   sid = SPR_HERO_HURT; break;
+            case ST_KNOCKDOWN:
+            case ST_DEAD:      sid = SPR_HERO_DOWN; break;
+            default:           sid = SPR_HERO_IDLE; break;
+        }
+        if (f->state == ST_PUNCH1 || f->state == ST_PUNCH2 || f->state == ST_PUNCH3 || f->state == ST_SKILL) {
+            if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].wclass != WPN_BOMB) {
+                draw_slash = 1;
+            }
+        }
     } else {
-        uint8_t hg = def->headgear;
-        if (hg == 1) fb_rect(sx - hw / 2, hy + 3, hw, 2, SH_TEAL);
-        else if (hg == 2) { /* Ronin Straw Hat! */
-            fb_rect_outline(sx - hw, hy - 2, hw * 2, 4, SH_MINT, SH_INK);
-            fb_rect(sx - hw / 2, hy - 4, hw, 2, SH_INK);
-        } else if (hg == 3) { /* Armored Helm */
-            fb_rect_outline(sx - hw / 2 - 1, hy - 1, hw + 2, 5, SH_TEAL, SH_INK);
-        } else if (hg == 4) { /* Assassin Hood */
-            fb_rect_outline(sx - hw / 2 - 1, hy - 1, hw + 2, 6, SH_INK, SH_INK);
-        } else if (hg == 5) { /* Boss Crown */
-            fb_rect_outline(sx - hw / 2, hy - 4, hw, 5, SH_PALE, SH_INK);
+        int ch = def->chassis;
+        int attacking = (f->state == ST_PUNCH1 || f->state == ST_CHARGE || f->state == ST_SLAM || f->state == ST_WINDUP);
+        int down = (f->state == ST_KNOCKDOWN || f->state == ST_DEAD);
+        if (ch == 4 || f->is_boss) {
+            sid = down ? SPR_ABOBO_DOWN : (attacking ? SPR_ABOBO_ATK : SPR_ABOBO_IDLE);
+        } else if (ch == 2) {
+            sid = down ? SPR_LINDA_DOWN : (attacking ? SPR_LINDA_ATK : SPR_LINDA_IDLE);
+        } else if (ch == 1 || ch == 3) {
+            sid = down ? SPR_ROPER_DOWN : (attacking ? SPR_ROPER_ATK : SPR_ROPER_IDLE);
+        } else {
+            sid = down ? SPR_WILLIAMS_DOWN : (attacking ? SPR_WILLIAMS_ATK : SPR_WILLIAMS_IDLE);
+        }
+        if (f->is_boss) remap = (f->boss_phase == 2 && ((g->frame / 4) & 1)) ? REMAP_ELITE : REMAP_BOSS;
+        else if (f->elite) remap = REMAP_ELITE;
+        else if (ch == 3) remap = REMAP_DARK;
+        else remap = REMAP_NORMAL;
+    }
+
+    const SpriteDef *sp = &ASSET_SPRITES[sid];
+    int is_down = (f->state == ST_KNOCKDOWN || f->state == ST_DEAD);
+    draw_shadow(sx, (int)f->y, is_down ? (sp->w / 2 - 2) : (sp->w / 3 + 2));
+
+    int bob = (!is_down && f->state == ST_WALK && ((f->anim_timer / 8) & 1)) ? -1 : 0;
+    int draw_x = sx - sp->w / 2;
+    int draw_y = sy - sp->h + 2 + bob;
+
+    /* Crisp 1990 GB sprite blit! */
+    fb_blit_sprite(draw_x, draw_y, sp->px, sp->w, sp->h, flip_x, flash, remap);
+
+    /* Modular Headgear Pixel-Art Overlay for standing enemies & bosses */
+    if (!f->is_player && !is_down && def->headgear >= 2) {
+        SpriteId hid = SPR_HAT_STRAW;
+        if (def->headgear == 2)      hid = SPR_HAT_STRAW;
+        else if (def->headgear == 3) hid = SPR_HAT_HELM;
+        else if (def->headgear == 4) hid = SPR_HAT_HOOD;
+        else if (def->headgear == 5) hid = SPR_HAT_CROWN;
+        const SpriteDef *hsp = &ASSET_SPRITES[hid];
+        fb_blit_sprite(sx - hsp->w / 2, draw_y - 2, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
+    }
+
+    /* Held Weapon Sprite + Slash Arc */
+    if (!is_down) {
+        WeaponClass wc = WPN_NONE;
+        if (f->is_player && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) wc = (WeaponClass)g->bag[g->eq_wpn].wclass;
+        else if (!f->is_player) wc = (WeaponClass)f->held_wpn.wclass;
+
+        if (wc != WPN_NONE) {
+            const SpriteDef *wsp = &ASSET_SPRITES[wpn_sprite_id(wc)];
+            int attacking = (f->state == ST_PUNCH1 || f->state == ST_PUNCH2 || f->state == ST_PUNCH3 ||
+                             f->state == ST_SKILL || f->state == ST_CHARGE);
+            int wx = flip_x ? (sx - 10 - (attacking ? 8 : 0) - wsp->w / 2)
+                            : (sx + 10 + (attacking ? 8 : 0) - wsp->w / 2);
+            int wy = sy - sp->h / 2 - wsp->h / 2 + (attacking ? -2 : 2);
+            fb_blit_sprite(wx, wy, wsp->px, wsp->w, wsp->h, flip_x, 0, NULL);
+        }
+        if (draw_slash) {
+            const SpriteDef *sl = &ASSET_SPRITES[SPR_SLASH_ARC];
+            int slx = flip_x ? (sx - 22 - sl->w / 2) : (sx + 22 - sl->w / 2);
+            fb_blit_sprite(slx, sy - sp->h / 2 - sl->h / 2 - 2, sl->px, sl->w, sl->h, flip_x, 0, NULL);
         }
     }
 
-    /* Arms, Block/Parry Guard, Attacks & Held Weapon */
-    int ay = ty + 3;
-    WeaponClass wc = WPN_NONE;
-    if (f->is_player && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) wc = (WeaponClass)g->bag[g->eq_wpn].wclass;
-    else if (!f->is_player) wc = (WeaponClass)f->held_wpn.wclass;
-
-    int punching = (f->state == ST_PUNCH1 || f->state == ST_PUNCH2 || f->state == ST_PUNCH3 ||
-                    f->state == ST_AIR_PUNCH || f->state == ST_SKILL || f->state == ST_CHARGE || f->state == ST_SLAM);
+    /* Block / Parry Guard Shield Glint */
     if (f->state == ST_BLOCK || f->state == ST_PARRY_OK) {
-        /* Guard pose: arms crossed in front + crisp parry glint */
-        gb_part(sx + (dir > 0 ? 4 : -10), ay - 2, 6, 12, SH_PALE, SH_PALE);
+        int gx = sx + f->facing * 12;
+        int gy = sy - sp->h / 2 - 8;
+        fb_rect_outline(gx - 2, gy, 5, 16, SH_PALE, SH_INK);
         if (f->parry_window > 0 || f->state == ST_PARRY_OK) {
-            fb_rect_outline(sx + dir * 10 - 2, ay - 4, 5, 16, SH_PALE, SH_INK);
+            fb_rect_outline(gx - 4, gy - 2, 9, 20, SH_TRANSP, SH_PALE);
         }
-        draw_held_weapon(sx + dir * 7, ay + 4, dir, wc, 0);
-    } else if (punching) {
-        int reach = (f->state == ST_SKILL || f->state == ST_CHARGE) ? 16 : 12;
-        int fx = (dir > 0) ? (sx + 4) : (sx - 4 - reach);
-        gb_part(fx, ay, reach, 5, SH_PALE, SH_PALE);
-        draw_held_weapon(dir > 0 ? (sx + 4 + reach - 2) : (sx - 4 - reach + 2), ay + 2, dir, wc, 1);
-    } else {
-        gb_part(sx + (dir > 0 ? 4 : -9), ay + 1, 5, 8, SH_PALE, SH_PALE);
-        draw_held_weapon(sx + dir * 7, ay + 3, dir, wc, 0);
     }
 
-    /* Stunned / Poise-Broken stars above head! */
+    /* Stunned / Poise-Broken indicator above head */
     if (f->state == ST_STUNNED) {
         int ox = ((g->frame / 6) & 1) ? 4 : -4;
-        fb_text(sx - 12 + ox, hy - 9, "*STUN*", SH_INK);
+        fb_text_outline(sx - 14 + ox, draw_y - 9, "*STUN*", SH_PALE, SH_INK);
     }
 
-    /* Enemy mini HP + Poise bar above head */
-    if (!f->is_player && !f->is_boss && (f->elite || f->hp < f->max_hp)) {
-        int bw = 20;
+    /* Enemy mini HP bar above head */
+    if (!f->is_player && !f->is_boss && !is_down && (f->elite || f->hp < f->max_hp)) {
+        int bw = 22;
         int bx = sx - bw / 2;
-        int by = hy - 7;
+        int by = draw_y - 7;
         int fill = (f->hp * (bw - 2)) / (f->max_hp > 0 ? f->max_hp : 1);
         fb_rect_outline(bx, by, bw, 4, SH_PALE, SH_INK);
         if (fill > 0) fb_rect(bx + 1, by + 1, fill, 2, SH_INK);
@@ -276,21 +256,19 @@ void draw_projectile(const Game *g, const Projectile *pr) {
     if (!pr->active) return;
     int sx = (int)(pr->x - g->cam_x);
     int sy = (int)(pr->y - pr->z);
-    if (sx < -24 || sx > SCREEN_W + 24) return;
+    if (sx < -28 || sx > SCREEN_W + 28) return;
+    int flip_x = (pr->vx < 0);
+
     if (pr->kind == 1) {
+        const SpriteDef *sp = &ASSET_SPRITES[SPR_WPN_BOMB];
         draw_shadow(sx, (int)pr->y, 5);
-        fb_rect_outline(sx - 4, sy - 6, 8, 7, SH_TEAL, SH_INK);
-        fb_px(sx + 3, sy - 7, (g->frame & 2) ? SH_PALE : SH_INK);
+        fb_blit_sprite(sx - sp->w / 2, sy - sp->h + 2, sp->px, sp->w, sp->h, flip_x, (g->frame & 2), NULL);
     } else if (pr->kind == 3) {
-        /* Ground shockwave crest */
-        fb_rect_outline(sx - 8, sy - 10, 16, 10, SH_MINT, SH_INK);
-        fb_rect(sx - 5, sy - 8, 10, 4, SH_PALE);
+        const SpriteDef *sp = &ASSET_SPRITES[SPR_SHOCKWAVE];
+        fb_blit_sprite(sx - sp->w / 2, sy - sp->h + 2, sp->px, sp->w, sp->h, flip_x, 0, NULL);
     } else {
-        /* Crescent Chi Wave! */
-        int dir = (pr->vx >= 0) ? 1 : -1;
-        fb_rect_outline(sx - 4, sy - 16, 8, 16, SH_PALE, SH_INK);
-        fb_rect(sx - 4 - dir * 3, sy - 14, 4, 12, SH_MINT);
-        fb_rect(sx - 2, sy - 12, 4, 8, SH_PALE);
+        const SpriteDef *sp = &ASSET_SPRITES[((g->frame / 4) & 1) ? SPR_WAVE_1 : SPR_WAVE_0];
+        fb_blit_sprite(sx - sp->w / 2, sy - sp->h + 2, sp->px, sp->w, sp->h, flip_x, 0, NULL);
     }
 }
 
@@ -299,60 +277,67 @@ void draw_bottom_hud(const Game *g) {
     fb_rect(0, HUD_Y, SCREEN_W, HUD_H, SH_INK);
     fb_rect(0, HUD_Y, SCREEN_W, 1, SH_TEAL);
 
-    /* Left: Big "1P" + Vertical Tick-Mark HP Pips (just like the reference screenshot!) */
-    fb_text(6, HUD_Y + 5, "1P", SH_PALE);
+    /* Chunky 2x "1P" emblem just like the 1990 GB Double Dragon reference screenshot! */
+    fb_text_2x(6, HUD_Y + 4, "1P", SH_PALE);
+
+    /* Crisp vertical HP pips (SH_PALE body + SH_MINT right shadow edge!) */
     int max_pips = 16;
     int filled = (g->player.hp * max_pips + g->player.max_hp - 1) / (g->player.max_hp > 0 ? g->player.max_hp : 1);
     if (g->player.hp <= 0) filled = 0;
     if (filled > max_pips) filled = max_pips;
     for (int i = 0; i < max_pips; i++) {
-        int px = 24 + i * 5;
+        int px = 34 + i * 5;
         fb_rect(px, HUD_Y + 4, 3, 9, (i < filled) ? SH_PALE : SH_TEAL);
         if (i < filled) fb_rect(px + 2, HUD_Y + 4, 1, 9, SH_MINT);
     }
 
     /* Souls & Level right below HP pips */
-    char buf[40];
-    snprintf(buf, sizeof(buf), "LV%02d  SOULS:%05d", g->level, g->souls);
-    fb_text(6, HUD_Y + 17, buf, SH_PALE);
+    char buf[44];
+    snprintf(buf, sizeof(buf), "LV%02d SOULS:%05d", g->level, g->souls);
+    fb_text(6, HUD_Y + 18, buf, SH_PALE);
 
-    /* Chi / Stamina mini-bar */
-    int chi_w = 50;
+    /* Crisp 4-shade Hero Face Portrait (matching GB Double Dragon HUD icons!) */
+    const SpriteDef *port = &ASSET_SPRITES[SPR_HERO_PORTRAIT];
+    fb_rect_outline(118, HUD_Y + 4, port->w + 2, port->h + 2, SH_INK, SH_MINT);
+    fb_blit_sprite(119, HUD_Y + 5, port->px, port->w, port->h, 0, 0, NULL);
+
+    /* Chi bar + Equipped Weapon & BotW Durability (guaranteed <= 14 chars -> zero overlap!) */
+    int chi_w = 54;
     int chi_f = (g->player.chi * (chi_w - 2)) / (g->player.max_chi > 0 ? g->player.max_chi : 1);
-    fb_text(112, HUD_Y + 5, "CHI", SH_MINT);
-    fb_rect_outline(132, HUD_Y + 5, chi_w, 6, SH_INK, SH_MINT);
-    if (chi_f > 0) fb_rect(133, HUD_Y + 6, chi_f, 4, SH_PALE);
+    fb_text(144, HUD_Y + 5, "CHI", SH_MINT);
+    fb_rect_outline(164, HUD_Y + 5, chi_w, 6, SH_INK, SH_MINT);
+    if (chi_f > 0) fb_rect(165, HUD_Y + 6, chi_f, 4, SH_PALE);
 
-    /* Equipped Weapon + BotW Durability bar */
     if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
         const WeaponItem *w = &g->bag[g->eq_wpn];
-        snprintf(buf, sizeof(buf), "%s %s %d/%d", MOD_NAMES[w->mod], WPN_NAMES[w->wclass], w->dur, w->max_dur);
-        fb_text(112, HUD_Y + 17, buf, SH_PALE);
+        snprintf(buf, sizeof(buf), "%.3s %.5s %2d",
+                 w->mod ? MOD_NAMES[w->mod] : "STD", WPN_NAMES[w->wclass], w->dur);
+        fb_text(144, HUD_Y + 18, buf, SH_PALE);
     } else {
-        fb_text(112, HUD_Y + 17, "WPN:BARE FISTS", SH_MINT);
+        fb_text(144, HUD_Y + 18, "BARE FISTS", SH_MINT);
     }
 
-    /* Right: Area name & Control reminder */
-    fb_text(230, HUD_Y + 5, AREA_NAMES[g->area], SH_PALE);
-    fb_text(230, HUD_Y + 14, "J:PNCH I:KICK", SH_MINT);
-    fb_text(230, HUD_Y + 22, "K:JMP  L:BLCK", SH_MINT);
+    /* Right: Area name & Controls */
+    fb_text(234, HUD_Y + 5, AREA_NAMES[g->area], SH_PALE);
+    fb_text(234, HUD_Y + 14, "J:PNCH I:KICK", SH_MINT);
+    fb_text(234, HUD_Y + 22, "K:JMP  L:BLCK", SH_MINT);
 
-    /* Top Boss HP + Poise Bar during Boss Fight */
+    /* Top Boss HP Bar during Boss Fight */
     for (int i = 0; i < MAX_ENEMIES; i++) {
         const Fighter *be = &g->enemies[i];
         if (be->active && be->is_boss && be->state != ST_DEAD) {
-            fb_box(50, 4, 220, 18, SH_INK);
-            fb_text(58, 9, BOSS_DEFS[g->area].name, SH_PALE);
+            fb_box(48, 4, 224, 18, SH_INK);
+            fb_text(56, 10, BOSS_DEFS[g->area].name, SH_PALE);
             int bw = 114;
             int bf = (be->hp * (bw - 2)) / (be->max_hp > 0 ? be->max_hp : 1);
-            fb_rect_outline(148, 8, bw, 8, SH_TEAL, SH_PALE);
-            if (bf > 0) fb_rect(149, 9, bf, 6, SH_PALE);
+            fb_rect_outline(150, 9, bw, 8, SH_TEAL, SH_PALE);
+            if (bf > 0) fb_rect(151, 10, bf, 6, SH_PALE);
             break;
         }
     }
 
-    /* Top toast banner */
-    if (g->banner_timer > 0) {
+    /* Top toast banner (hidden when Shrine modal is open) */
+    if (g->banner_timer > 0 && g->screen == GS_PLAYING) {
         int len = (int)strlen(g->banner_text);
         int bw = len * 6 + 14;
         if (bw > SCREEN_W - 8) bw = SCREEN_W - 8;
@@ -364,23 +349,28 @@ void draw_bottom_hud(const Game *g) {
 }
 
 void draw_title_screen(const Game *g) {
-    fb_clear(SH_INK);
-    fb_box(10, 8, SCREEN_W - 20, SCREEN_H - 16, SH_TEAL);
-    fb_box(28, 20, SCREEN_W - 56, 46, SH_INK);
-    fb_text_center(29, "SOUL FIST", SH_PALE);
-    fb_text_center(41, "GB DOUBLE DRAGON X SOULSLIKE", SH_MINT);
-    fb_text_center(52, "V0.1  SEEDED WORLD EDITION", SH_PALE);
+    /* Dramatic 1990 Game Boy 4-shade mint-teal Title Artwork! */
+    memcpy(g_fb, ASSET_TITLE_PX, SCREEN_W * SCREEN_H);
 
-    fb_box(24, 74, SCREEN_W - 48, 76, SH_INK);
-    fb_text(36, 82,  "WASD:MOVE   J:PUNCH   I:KICK", SH_PALE);
-    fb_text(36, 92,  "K:JUMP      L:BLOCK / PARRY!", SH_PALE);
-    fb_text(36, 102, "Q/E:SWAP WEAPON (10-SLOT BAG)", SH_MINT);
-    fb_text(36, 114, "6 COMBO SKILL SLOTS (NO SHORTCUT):", SH_PALE);
-    fb_text(36, 124, "<>+J  DN+UP+J  DN+FWD+J  (ARM)", SH_MINT);
-    fb_text(36, 134, "<>+I  DN+UP+I  DN+FWD+I  (LEG)", SH_MINT);
+    /* Top title crest */
+    fb_box(28, 10, SCREEN_W - 56, 40, SH_INK);
+    fb_text_2x(106, 16, "SOUL FIST", SH_PALE);
+    fb_text_center(36, "V" SOULFIST_VERSION "  1990 GB DOUBLE DRAGON X SOULSLIKE", SH_MINT);
 
-    if (((g->frame / 18) & 1) == 0) {
-        fb_text_center(162, "PRESS J OR ENTER TO BEGIN!", SH_PALE);
+    /* Bottom controls & menu */
+    if (g->has_save) {
+        fb_box(76, 146, SCREEN_W - 152, 42, SH_INK);
+        fb_text(112, 154, g->menu_cursor == 0 ? "> CONTINUE" : "  CONTINUE",
+                g->menu_cursor == 0 ? SH_PALE : SH_MINT);
+        fb_text(112, 166, g->menu_cursor == 1 ? "> NEW GAME" : "  NEW GAME",
+                g->menu_cursor == 1 ? SH_PALE : SH_MINT);
+        fb_text_center(178, "WASD+IJKL  ESC:QUIT", SH_TEAL);
+    } else {
+        fb_box(30, 154, SCREEN_W - 60, 32, SH_INK);
+        if (((g->frame / 18) & 1) == 0) {
+            fb_text_center(161, "PRESS J OR ENTER: NEW GAME", SH_PALE);
+        }
+        fb_text_center(173, "WASD:MOVE J:PNCH I:KICK K:JMP L:BLCK", SH_MINT);
     }
 }
 
@@ -462,14 +452,13 @@ void draw_overworld_screen(const Game *g) {
 }
 
 void draw_pause_menu(const Game *g) {
-    fb_box(76, 48, SCREEN_W - 152, 68, SH_INK);
+    fb_box(66, 48, SCREEN_W - 132, 68, SH_INK);
     fb_text_center(58, "-- PAUSED --", SH_PALE);
-    fb_text(98, 76, g->menu_cursor == 0 ? "> RESUME" : "  RESUME", g->menu_cursor == 0 ? SH_PALE : SH_MINT);
-    fb_text(98, 90, g->menu_cursor == 1 ? "> RETURN TO TITLE" : "  RETURN TO TITLE", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
+    fb_text(86, 76, g->menu_cursor == 0 ? "> RESUME" : "  RESUME", g->menu_cursor == 0 ? SH_PALE : SH_MINT);
+    fb_text(86, 90, g->menu_cursor == 1 ? "> SAVE & QUIT TO TITLE" : "  SAVE & QUIT TO TITLE", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
 }
 
 void draw_game_over_screen(const Game *g) {
-    (void)g;
     fb_box(42, 48, SCREEN_W - 84, 70, SH_INK);
     fb_text_center(62, "YOU DIED", SH_PALE);
     fb_text_center(80, g->in_boss_fight ? "SOULS KEPT SAFE (BOSS FIGHT)!" : "SOUL LANTERN LEFT BEHIND!", SH_MINT);

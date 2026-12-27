@@ -135,6 +135,49 @@ void fb_text(int x, int y, const char *s, uint8_t col) {
     }
 }
 
+void fb_text_outline(int x, int y, const char *s, uint8_t col, uint8_t outline) {
+    fb_text(x - 1, y, s, outline);
+    fb_text(x + 1, y, s, outline);
+    fb_text(x, y - 1, s, outline);
+    fb_text(x, y + 1, s, outline);
+    fb_text(x, y, s, col);
+}
+
+void fb_text_2x(int x, int y, const char *s, uint8_t col) {
+    int cx = x;
+    for (; *s; s++) {
+        int idx = glyph_idx(*s);
+        for (int row = 0; row < 5; row++) {
+            uint8_t bits = FONT_5X5[idx][row];
+            for (int bit = 0; bit < 5; bit++) {
+                if (bits & (16 >> bit)) {
+                    fb_rect(cx + bit * 2, y + row * 2, 2, 2, col);
+                }
+            }
+        }
+        cx += 12;
+    }
+}
+
+void fb_blit_sprite(int x, int y, const uint8_t *px, int w, int h, int flip_x, int flash, const uint8_t *remap) {
+    int y0 = y < 0 ? -y : 0;
+    int y1 = (y + h > SCREEN_H) ? (SCREEN_H - y) : h;
+    int x0 = x < 0 ? -x : 0;
+    int x1 = (x + w > SCREEN_W) ? (SCREEN_W - x) : w;
+    if (x0 >= x1 || y0 >= y1) return;
+    for (int sy = y0; sy < y1; sy++) {
+        uint8_t *dst = &g_fb[(y + sy) * SCREEN_W];
+        const uint8_t *src = &px[sy * w];
+        for (int sx = x0; sx < x1; sx++) {
+            uint8_t c = flip_x ? src[(w - 1) - sx] : src[sx];
+            if (c == SH_TRANSP) continue;
+            if (flash) c = (c == SH_INK) ? SH_TEAL : SH_PALE;
+            else if (remap && c <= 4) c = remap[c];
+            dst[x + sx] = c;
+        }
+    }
+}
+
 void fb_text_center(int y, const char *s, uint8_t col) {
     int len = 0;
     while (s[len]) len++;

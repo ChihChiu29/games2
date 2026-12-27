@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define SOULFIST_VERSION "0.4"
+
 #define SCREEN_W    320
 #define SCREEN_H    200
 #define PLAY_H      168   /* Playfield y = 0..167 */
@@ -346,6 +348,7 @@ typedef struct {
     /* Shrine / Overworld UI cursor */
     int menu_tab;       /* 0=LevelUp, 1=Warp, 2=Bag, 3=Skills, 4=BossRematch */
     int menu_cursor;
+    int has_save;       /* 1 if valid SOULFIST.SAV exists on disk */
 
     /* Procedural tilemap columns for current area (100 columns x 8 chunk types) */
     uint8_t map_chunk[MAP_COLS];
@@ -383,7 +386,10 @@ void fb_rect(int x, int y, int w, int h, uint8_t col);
 void fb_rect_outline(int x, int y, int w, int h, uint8_t fill, uint8_t border);
 void fb_box(int x, int y, int w, int h, uint8_t bg);
 void fb_text(int x, int y, const char *s, uint8_t col);
+void fb_text_outline(int x, int y, const char *s, uint8_t col, uint8_t outline);
+void fb_text_2x(int x, int y, const char *s, uint8_t col);
 void fb_text_center(int y, const char *s, uint8_t col);
+void fb_blit_sprite(int x, int y, const uint8_t *px, int w, int h, int flip_x, int flash, const uint8_t *remap);
 
 /* core/input_buf.c + platform input hooks */
 void input_buf_reset(void);
@@ -438,9 +444,17 @@ void draw_overworld_screen(const Game *g);
 void draw_pause_menu(const Game *g);
 void draw_game_over_screen(const Game *g);
 
+/* core/save.c */
+void save_set_path(const char *path);
+const char *save_get_path(void);
+int  game_has_save(void);
+int  game_save(const Game *g);
+int  game_load(Game *g);
+
 /* core/game.c */
 void game_init(Game *g);
 void game_new_world(Game *g, uint32_t seed);
+int  game_continue(Game *g);
 void game_update(Game *g, uint16_t inp, uint16_t prev_inp);
 void game_render(const Game *g);
 

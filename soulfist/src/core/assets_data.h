@@ -1,0 +1,65 @@
+#ifndef SOULFIST_ASSETS_DATA_H
+#define SOULFIST_ASSETS_DATA_H
+
+#include <stdint.h>
+
+typedef enum {
+    SPR_HERO_IDLE = 0,
+    SPR_HERO_WALK = 1,
+    SPR_HERO_PUNCH = 2,
+    SPR_HERO_KICK = 3,
+    SPR_HERO_JUMPKICK = 4,
+    SPR_HERO_BLITZ = 5,
+    SPR_HERO_UPPERCUT = 6,
+    SPR_HERO_HURT = 7,
+    SPR_HERO_DOWN = 8,
+    SPR_HERO_PORTRAIT = 9,
+    SPR_WILLIAMS_IDLE = 10,
+    SPR_WILLIAMS_ATK = 11,
+    SPR_WILLIAMS_DOWN = 12,
+    SPR_ROPER_IDLE = 13,
+    SPR_ROPER_ATK = 14,
+    SPR_ROPER_DOWN = 15,
+    SPR_LINDA_IDLE = 16,
+    SPR_LINDA_ATK = 17,
+    SPR_LINDA_DOWN = 18,
+    SPR_ABOBO_IDLE = 19,
+    SPR_ABOBO_ATK = 20,
+    SPR_ABOBO_DOWN = 21,
+    SPR_WAVE_0 = 22,
+    SPR_WAVE_1 = 23,
+    SPR_SLASH_ARC = 24,
+    SPR_SHOCKWAVE = 25,
+    SPR_WPN_DAO = 26,
+    SPR_WPN_KATANA = 27,
+    SPR_WPN_STAFF = 28,
+    SPR_WPN_HALBERD = 29,
+    SPR_WPN_WHIP = 30,
+    SPR_WPN_CLAWS = 31,
+    SPR_WPN_HAMMER = 32,
+    SPR_WPN_SAI = 33,
+    SPR_WPN_BOMB = 34,
+    SPR_WPN_SHIELD = 35,
+    SPR_SHRINE_BASE = 36,
+    SPR_SHRINE_FLAME0 = 37,
+    SPR_SHRINE_FLAME1 = 38,
+    SPR_LANTERN = 39,
+    SPR_DROP_SCROLL = 40,
+    SPR_DROP_RELIC = 41,
+    SPR_HAT_STRAW = 42,
+    SPR_HAT_HELM = 43,
+    SPR_HAT_HOOD = 44,
+    SPR_HAT_CROWN = 45,
+    SPR_COUNT = 46
+} SpriteId;
+
+typedef struct {
+    int w;
+    int h;
+    const uint8_t *px;
+} SpriteDef;
+
+extern const uint8_t ASSET_TITLE_PX[320 * 200];
+extern const SpriteDef ASSET_SPRITES[SPR_COUNT];
+
+#endif /* SOULFIST_ASSETS_DATA_H */

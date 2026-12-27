@@ -5,8 +5,10 @@ add_library(main SHARED
     ../core/fb.c
     ../core/input_buf.c
     ../core/data.c
+    ../core/assets_data.c
     ../core/tilemap.c
     ../core/sprites.c
+    ../core/save.c
     ../core/game.c
     ../platform/plat_sdl.c
 )

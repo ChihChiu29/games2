@@ -13,8 +13,10 @@ CORE_SRCS=(
   src/core/fb.c
   src/core/input_buf.c
   src/core/data.c
+  src/core/assets_data.c
   src/core/tilemap.c
   src/core/sprites.c
+  src/core/save.c
   src/core/game.c
 )
 

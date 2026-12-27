@@ -1,13 +1,31 @@
-# Soulslay — User Playtest Polish Work Log (Pre-Round 4 Director)
+# Soulslay — Round 4 Master Quality & Engineering Work Log (Hostile Director Audit)
 
-> **Workflow Rule:** Address all 5 user playtest findings **one by one**, verify each with an **independent QA agent** (`VERDICT: PASS`), commit & push, then summon the **Hostile Game Director (Round 4)**.
+> **Workflow Rule:** Address items **one by one**. Every item must pass an **independent QA agent** (`VERDICT: PASS`) before moving to the next item. After all Round 4 items pass, run one more **Round 5 critic-then-fix** pass.
 > **Status Legend:** `[done@YYYY-MM-DD HH:MM]` · `[ongoing]` · `[not started]`
 
 ---
 
-- [done@2026-12-27 13:29] **1. Fix Orb Rectangular Background (`styles.css`)** — Remove legacy `.orb-lightning`/`.orb-frost`/`.orb-dark`/`.orb-plasma` rectangular `background` fills behind transparent hand-painted orb sprites (and keep clean transparent `.orb-crystal` floating orbs).
-- [done@2026-12-27 13:33] **2. Upgrade Fog-of-War to Real Billowing Fog & Hide Undiscovered POI Icons (`WorldMapScreen.tsx`)** — Replace flat solid `#19130e` fog rect with layered, atmospheric drifting SVG mist/fog texture, and strictly hide undiscovered locations (enemies, chests, events, shops, boss fog) until `isNodeDiscovered` is true (zero preview icons).
-- [done@2026-12-27 13:40] **3. Render Necrobinder's Pet Osty Standee + Class-Specific Card Pools (`CombatScreen.tsx`, `styles.css`, `combat.ts`, `game.ts`, `artMap.ts`)** — Generate bespoke Dark Paper Cardboard Osty companion standee beside the Necrobinder on the battlefield (with live HP & reactions), and filter combat drops, shop cards, and card rewards to the selected character's class pool + colorless cards.
-- [done@2026-12-27 13:43] **4. Raise Card Title, Type Plaque & Description Ink Alignment (`styles.css`)** — Adjust `.illus-title`, `.illus-type-label`, and `.illus-desc` vertical positioning so text centers cleanly inside the painted ribbons and parchment scroll across all 4 card frames.
-- [done@2026-12-27 13:46] **5. Multi-Location Battle Backgrounds per Area (`artMap.ts`, `CombatScreen.tsx`, `public/art/`)** — Add bespoke Dark Paper Cardboard battle background variants per biome (12 total arenas, 2+ per area), each with measured `groundYPercent`, deterministically assigned per map location (`nodeId`).
-- [ongoing] **6. Summon Hostile Game Director (Round 4)** — Run a fresh independent hostile critic audit across the full game after all 5 playtest issues are verified & pushed.
+## S0 — Critical Ship-Blockers
+
+- [done@2026-12-27 14:08] **1. Fix Corrupt Heart `Beat of Death` Routed as Enemy Attack (`combat.ts`)** — Add `isBeatOfDeath?: boolean` to `applyDamageToPlayer` (included in `isNonAttack`, excluded from retaliation) so `Beat of Death` ignores Wrath/Vulnerable scaling, does not strip Plated Armor, and never triggers Bronze Scales/Thorns/Flame Barrier.
+
+---
+
+## S1 — Severe Gameplay, Fidelity, UI & Performance Flaws
+
+- [ongoing] **2. Route `Choke` Through `applyDamageToEnemy` to Respect Corrupt Heart 200-HP Cap (`combat.ts`)** — Replace direct `enemy.hp` mutation in `applyCardPlayPreHooks` with `applyDamageToEnemy(..., ignoreBlock = true, ..., isAttack = false)`.
+- [not started] **3. Fix Enemy `Drops:` UI & Remove `starter` Dead Drops (`CombatScreen.tsx`, `WorldMapScreen.tsx`, `enemies.ts`)** — Filter enemy inspect `Drops:` by `isCardInClassPool(state.classId, def)` and replace `df_zap`, `rg_venerate`, and `rg_falling_star` in `enemies.ts` with valid non-starter class cards.
+- [not started] **4. Add Live Previews & `LETHAL` Support for Remaining 5 EffectStep Kinds (`combat.ts`)** — Implement `damage_per_status`, `random_enemy_damage`, `exhaust_hand_damage`, `second_wind`, and `if_stance` (`Halt`) in `computeLiveCardMetrics`.
+- [not started] **5. Convert Remaining Rectangular / `999px` Pills & Fix `clip-path` Clipped Shadows/Borders (`styles.css`)** — Convert `.keyword-callout-chip`, `.boss-mechanic-badge`, `.rune-plaque-cost-seal`, `.illus-star-cost`, and `.atlas-whisper-nav` to hand-cut/sculpted silhouettes, and replace outer `border`/`box-shadow` with `inset` + `filter: drop-shadow` on `.end-turn-btn`, `.map-interact-fab`, `.lore-vellum-slip`, and `.rune-plaque-card.can-channel:hover`.
+- [not started] **6. Add Mobile/480p Responsive Scaling for Osty Companion Standee (`styles.css`)** — Scale `.osty-companion-stage`, `.osty-companion-sprite`, and `.osty-ground-shadow` proportionally under `@media (max-height: 500px), (max-width: 960px)`.
+- [not started] **7. Fix `ClassSelectScreen` Miniature Signature Card Specificity (`styles.css`)** — Add `.class-fan-slot .game-card.illustrated-card` after `.illustrated-card` rules with miniature dimensions and scaled title/desc/cost-gem sizing.
+- [not started] **8. Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans (`WorldMapScreen.tsx`, `game.ts`)** — Narrow `visibleNodes` deps to `[allNodes, isDev]` and optimize `getBlockingRegionGate` with precomputed node coordinates during 60 FPS walking.
+
+---
+
+## S2 — Medium / Polish, Accessibility, CSS & Hygiene
+
+- [not started] **9. Pass `locationId` to `getBiomeBg` in `OverlayScreens` (`OverlayScreens.tsx`)** — Pass `state.currentNodeId` so Reward/Death screens keep the exact battle arena variant instead of snapping to variant #1.
+- [not started] **10. Stop `WorldMapScreen` from Hijacking `Tab` Globally (`WorldMapScreen.tsx`)** — Bind overview toggle to `M` only so keyboard `Tab` focus navigation works cleanly.
+- [not started] **11. Prune Dead Legacy CSS Rules (`styles.css`)** — Remove unused `.map-loot-preview`, `.bonfire-medallion-orb`, `.card-art-frame`, `.card-desc`, `.soul-altar-*`, and `.combat-stage-backdrop`.
+- [not started] **12. Sync Minor Doc Drift in `docs/gen_ui.md` (`docs/gen_ui.md`)** — Update `BIOME_STAGE_SPECS` → `BIOME_STAGE_VARIANTS`, remove obsolete CSS class names, and align Bonfire/Relic descriptions with `v4.2.x`.

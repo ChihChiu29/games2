@@ -2466,4 +2466,50 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       expect(seenBgs.size).toBeGreaterThanOrEqual(2);
     }
   });
+
+  it('routes Corrupt Heart Beat of Death as non-attack damage (no Wrath/Vuln scaling, no Plated Armor strip, no Thorns/Flame Barrier/Bronze Scales retaliation, R4 Task #1)', () => {
+    let r = createNewRun('watcher', 9301, CONTENT_REGISTRY, 0, 'dev');
+    r.relics.push({ defId: 'thorn_mantle', copies: 1, equipped: true }); // Bronze Scales
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const heart = r.combat!.enemies[0];
+    heart.defId = 'boss_corrupt_heart';
+    heart.name = 'Corrupt Heart';
+    heart.hp = 750;
+    heart.maxHp = 750;
+    heart.statuses.beat_of_death = 2;
+
+    r.combat!.block = 0;
+    r.combat!.energy = 10;
+    r.combat!.stance = 'wrath';
+    r.combat!.playerStatuses.vulnerable = 2;
+    r.combat!.playerStatuses.plated_armor = 3;
+    r.combat!.playerStatuses.thorns = 5;
+    r.combat!.playerStatuses.flame_barrier = 4;
+    // Play a 0-block Skill so Beat of Death hits unblocked
+    r.combat!.hand = [{ uid: 'bod_skill', defId: 'ic_battle_trance', upgrades: 0 }];
+    const hpBefore = r.hp;
+    r = playCardAction(r, 'bod_skill', undefined, CONTENT_REGISTRY);
+
+    // Deals flat 2 (NOT 6 under Wrath+Vuln), does NOT strip Plated Armor, and Heart takes ZERO retaliation damage!
+    expect(r.hp).toBe(hpBefore - 2);
+    expect(r.combat!.playerStatuses.plated_armor).toBe(3);
+    expect(r.combat!.enemies[0].hp).toBe(750);
+
+    // Beat of Death is still absorbed by Block and clamped to 1 under Intangible
+    r.combat!.block = 5;
+    r.combat!.hand = [{ uid: 'bod_skill2', defId: 'ic_battle_trance', upgrades: 0 }];
+    const hpBeforeBlocked = r.hp;
+    r = playCardAction(r, 'bod_skill2', undefined, CONTENT_REGISTRY);
+    expect(r.hp).toBe(hpBeforeBlocked);
+    expect(r.combat!.block).toBe(3);
+    expect(r.combat!.enemies[0].hp).toBe(750);
+
+    r.combat!.block = 0;
+    r.combat!.playerStatuses.intangible = 2;
+    r.combat!.hand = [{ uid: 'bod_skill3', defId: 'ic_battle_trance', upgrades: 0 }];
+    const hpBeforeIntang = r.hp;
+    r = playCardAction(r, 'bod_skill3', undefined, CONTENT_REGISTRY);
+    expect(r.hp).toBe(hpBeforeIntang - 1);
+    expect(r.combat!.enemies[0].hp).toBe(750);
+  });
 });

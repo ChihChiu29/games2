@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.7 (Round 4 Task #1: Fix Corrupt Heart `Beat of Death` Non-Attack Routing — OTA Only)
+- **Authentic `Beat of Death` (`combat.ts`, `engine.test.ts`):** Added `{ isBeatOfDeath: true }` non-attack routing in `applyDamageToPlayer` so Corrupt Heart's `Beat of Death` ignores Wrath/Vulnerable scaling, does not strip Plated Armor, and never triggers Bronze Scales/player Thorns/Flame Barrier retaliation (while still being absorbed by Block, Osty, Intangible, and Buffer); added 47th Vitest test.
+
 ### Content v4.2.6 (User Playtest #5: Multi-Location Battle Backgrounds per Area — OTA Only)
 - **12 Bespoke Battle Arenas (`artMap.ts`, `CombatScreen.tsx`, `public/art/bg_*.webp`, `engine.test.ts`):** Generated 6 additional hand-painted Dark Paper Cardboard battle arena backdrops (`bg_outskirts_bridge`, `bg_undercroft_cavern`, `bg_sunken_cloister`, `bg_hive_ossuary`, `bg_beyond_observatory`, `bg_glory_kiln`) — giving every biome 2 distinct arenas (12 total), each with its exact measured `groundYPercent` (`81–87%`), deterministically assigned per map location (`nodeId`); added 46th Vitest test.
 

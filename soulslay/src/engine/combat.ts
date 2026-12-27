@@ -831,11 +831,17 @@ function applyDamageToPlayer(
   state: GameState,
   combat: CombatState,
   rawDamage: number,
-  opts: { isStatusDamage?: boolean; isThorns?: boolean; isBurn?: boolean; attackerEnemy?: EnemyInstance },
+  opts: {
+    isStatusDamage?: boolean;
+    isThorns?: boolean;
+    isBurn?: boolean;
+    isBeatOfDeath?: boolean;
+    attackerEnemy?: EnemyInstance;
+  },
   registry: ContentRegistry,
   rng: SeededRng,
 ): number {
-  const isNonAttack = Boolean(opts.isThorns || opts.isBurn);
+  const isNonAttack = Boolean(opts.isThorns || opts.isBurn || opts.isBeatOfDeath);
   let dmg = Math.max(0, rawDamage);
   let blocked = 0;
   if (opts.isStatusDamage) {
@@ -874,7 +880,11 @@ function applyDamageToPlayer(
     }
   }
 
-  const attackerName = opts.isBurn ? 'Burn' : opts.attackerEnemy?.name ?? 'Enemy';
+  const attackerName = opts.isBurn
+    ? 'Burn'
+    : opts.isBeatOfDeath
+      ? 'Beat of Death'
+      : opts.attackerEnemy?.name ?? 'Enemy';
   if (blocked > 0 && dmg === 0) {
     pushVfx(state, combat, {
       kind: 'blocked_hit',
@@ -884,8 +894,8 @@ function applyDamageToPlayer(
       value: 0,
     });
     combat.log.push(
-      opts.isBurn
-        ? `Blocked Burn (${blocked} dmg absorbed)!`
+      opts.isBurn || opts.isBeatOfDeath
+        ? `Blocked ${attackerName} (${blocked} dmg absorbed)!`
         : `Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`,
     );
   } else if (dmg > 0) {
@@ -941,8 +951,8 @@ function applyDamageToPlayer(
     }
   }
 
-  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (never on enemy Thorns!)
-  if (opts.attackerEnemy && !opts.isStatusDamage && !opts.isThorns && opts.attackerEnemy.hp > 0) {
+  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (never on Thorns/Burn/Beat of Death!)
+  if (opts.attackerEnemy && !opts.isStatusDamage && !isNonAttack && opts.attackerEnemy.hp > 0) {
     triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
       attackerEnemy: opts.attackerEnemy,
     });
@@ -1455,7 +1465,14 @@ function applyCardPlayPostHooks(
         combat.log.push(`${enemy.name}'s Curiosity triggered (+${enemy.statuses.curiosity} Str)!`);
       }
       if ((enemy.statuses.beat_of_death ?? 0) > 0) {
-        applyDamageToPlayer(state, combat, enemy.statuses.beat_of_death!, { attackerEnemy: enemy }, registry, rng);
+        applyDamageToPlayer(
+          state,
+          combat,
+          enemy.statuses.beat_of_death!,
+          { isBeatOfDeath: true, attackerEnemy: enemy },
+          registry,
+          rng,
+        );
       }
       if (enemy.defId === 'boss_time_eater') {
         combat.timeEaterCounter += 1;

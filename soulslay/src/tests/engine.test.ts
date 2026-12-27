@@ -2822,4 +2822,33 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const won = { ...run, combat: { ...run.combat!, result: 'victory' as const } };
     expect(isSafeToPersistState(won, true)).toBe(true);
   });
+
+  it('emits VFX and combat log on enemy debuffs, enemy self-buffs, and player Regen (R6 Task #3)', () => {
+    let run = createNewRun('ironclad', 6161, CONTENT_REGISTRY, 0, 'dev');
+    run = interactWithNodeAction(run, 'ex_south_ruins', CONTENT_REGISTRY);
+    const enemy = run.combat!.enemies[0];
+    enemy.currentIntent = {
+      type: 'debuff',
+      label: 'Curse & Bolster',
+      status: 'weak',
+      statusAmount: 2,
+      selfStatus: 'strength',
+      selfStatusAmount: 3,
+    };
+    run.hp = Math.max(1, run.maxHp - 10);
+    run.combat!.playerStatuses.regen = 4;
+    run.combat!.vfxQueue = [];
+
+    // Enemy step emits status_applied VFX for both player debuff and enemy self-buff
+    const afterEnemy = resolveEnemyStepAction(run, enemy.uid, CONTENT_REGISTRY);
+    const vfx = afterEnemy.combat!.vfxQueue;
+    expect(vfx.some((v) => v.kind === 'status_applied' && v.targetId === 'player' && v.status === 'weak' && v.value === 2)).toBe(true);
+    expect(vfx.some((v) => v.kind === 'status_applied' && v.targetId === enemy.uid && v.status === 'strength' && v.value === 3)).toBe(true);
+
+    // Next turn Regen heal emits heal VFX and log
+    afterEnemy.combat!.vfxQueue = [];
+    const nextTurn = finishEnemyTurnAction(afterEnemy, CONTENT_REGISTRY);
+    expect(nextTurn.combat!.vfxQueue.some((v) => v.kind === 'heal' && v.value === 4)).toBe(true);
+    expect(nextTurn.combat!.log.some((l) => l.includes('Regen restored 4 HP'))).toBe(true);
+  });
 });

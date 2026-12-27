@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.32 (Round 6 Task #3: Emit VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen — OTA Only)
+- **Zero Silent Combat Mutations (`combat.ts`, `engine.test.ts`):** Emitted `status_applied` floating VFX and combat log entries when enemies inflict debuffs or gain self-buffs in `resolveSingleEnemyTurn`, emitted `heal` floating VFX and log when `Regen` heals the player in `beginPlayerTurn`, and added 55th Vitest test.
+
 ### Content v4.2.31 (Round 6 Task #2: Telegraph Enemy `selfStatus` Buffs on Combined Intent Badges — OTA Only)
 - **Complete Enemy Intent Telegraphs (`CombatScreen.tsx`):** Rendered `intent.selfStatus` (`StatusSigilIcon` + `+amount`) alongside `damage`, `block`, and debuff icons on enemy intent badges so all 22 combined intents (Guardian/Doormaker `Thorns`, Jaw Worm/Cultist/Time Eater/Giant Head `Strength`, etc.) telegraph self-buffs clearly at a glance.
 

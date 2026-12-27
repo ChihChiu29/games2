@@ -1449,8 +1449,14 @@ function beginPlayerTurn(
   }
   const regen = combat.playerStatuses.regen ?? 0;
   if (regen > 0 && (combat.turn > 1 || state.hp < state.maxHp)) {
+    const prevHp = state.hp;
     state.hp = Math.min(state.maxHp, state.hp + regen);
+    const healed = state.hp - prevHp;
     addStatus(combat.playerStatuses, 'regen', -1);
+    if (healed > 0) {
+      pushVfx(state, combat, { kind: 'heal', targetId: 'player', value: healed });
+      combat.log.push(`Regen restored ${healed} HP.`);
+    }
   }
 
   // Player Poison/Bleed tick (mitigated by Ward!)
@@ -3377,12 +3383,31 @@ export function resolveSingleEnemyTurn(
       combat.playerVulnerableJustApplied = true;
     }
     const applied = addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
-    if (applied && intent.status === 'doom') {
-      pushVfx(state, combat, { kind: 'doom', targetId: 'player', value: intent.statusAmount });
+    if (applied) {
+      if (intent.status === 'doom') {
+        pushVfx(state, combat, { kind: 'doom', targetId: 'player', value: intent.statusAmount });
+      } else {
+        pushVfx(state, combat, {
+          kind: 'status_applied',
+          targetId: 'player',
+          status: intent.status,
+          value: intent.statusAmount,
+        });
+      }
+      combat.log.push(`${enemy.name} inflicted ${intent.statusAmount} ${intent.status}.`);
+    } else {
+      combat.log.push(`Artifact negated ${enemy.name}'s ${intent.status}!`);
     }
   }
   if (intent.selfStatus && intent.selfStatusAmount) {
     addStatus(enemy.statuses, intent.selfStatus, intent.selfStatusAmount);
+    pushVfx(state, combat, {
+      kind: 'status_applied',
+      targetId: enemy.uid,
+      status: intent.selfStatus,
+      value: intent.selfStatusAmount,
+    });
+    combat.log.push(`${enemy.name} gained +${intent.selfStatusAmount} ${intent.selfStatus}.`);
   }
 
   // Decrement enemy temporary debuffs

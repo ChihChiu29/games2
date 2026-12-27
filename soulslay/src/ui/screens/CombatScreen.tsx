@@ -727,7 +727,7 @@ export function CombatScreen({
           } ${statusFlash.player ?? ''}`}
           style={{
             left: `${stageSpec.heroXPercent}%`,
-            bottom: `calc(${100 - stageSpec.groundYPercent}% - 46px)`,
+            bottom: `calc(${100 - stageSpec.groundYPercent}% - var(--ground-plate-offset, 46px))`,
           }}
           data-testid="player-combat-box"
         >
@@ -944,7 +944,7 @@ export function CombatScreen({
           className="enemy-row"
           style={{
             right: `${stageSpec.enemyRightPercent}%`,
-            bottom: `calc(${100 - stageSpec.groundYPercent}% - 46px)`,
+            bottom: `calc(${100 - stageSpec.groundYPercent}% - var(--ground-plate-offset, 46px))`,
           }}
         >
           {combat.enemies.map((enemy) => {

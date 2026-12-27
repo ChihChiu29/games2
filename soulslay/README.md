@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.25 (Round 5 Task #3 Fix: Zero Hand-Tray Protrusion at 540p/620p — OTA Only)
+- **540p Hand-Tray Clearance (`styles.css`):** Tightened `.hand-row` in `@media (max-height: 640px)` (`min-height: 174px; padding: 20px 10px 10px; margin-top: -8px;`) and scaled `.game-card.illustrated-card` (`118×168px`) + `.hand-row.compact-hand .game-card.illustrated-card` (`114×162px`) in `@media (max-height: 620px)` so hand cards sit at `0px` protrusion above `.combat-bottom` on both 540p and 480p viewports.
+
+### Content v4.2.24 (Round 5 Task #3: Fix Battle Arena Vertical Clipping & 480p Hand-Tray Overlap on Tall Bosses — OTA Only)
+- **Responsive Stage Headroom (`styles.css`, `CombatScreen.tsx`):** Added an intermediate `@media (max-height: 640px)` tier (`--stage-scale: 0.82`, `--ground-plate-offset: 36px`, `.combat-bottom` `174px`), tightened `@media (max-height: 500px), (max-width: 960px)` to `--stage-scale: 0.65` / `--ground-plate-offset: 24px` (with `.hand-row` `margin-top: -8px`), and wired Hero & Enemy stages in `CombatScreen.tsx` to `var(--ground-plate-offset, 46px)` so tall bosses and status bars never clip the Top HUD or overlap the hand tray on 540p/480p viewports.
+
 ### Content v4.2.23 (Round 5 Task #2: Cap Corrupt Heart `LETHAL` at 200 HP/Turn & Live Previews for `Judgment`/`Pressure Points`/`Dodge and Roll` — OTA Only)
 - **Accurate Boss `LETHAL` & Live Previews (`combat.ts`, `engine.test.ts`):** Clamped projected HP loss in `computeLiveCardMetrics` by `Math.max(0, 200 - combat.heartDamageThisTurn)` for `boss_corrupt_heart` so `LETHAL` never false-triggers past the Invincible cap, and added live preview & `LETHAL` support for `judgment_execute` (`Judgment`), `damage_per_mark` (`Pressure Points`), and `next_turn_block` (`Dodge and Roll`); added 52nd Vitest test.
 

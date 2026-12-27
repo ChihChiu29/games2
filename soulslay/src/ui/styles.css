@@ -17,6 +17,7 @@
   --font-ui: 'Crimson Pro', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   --font-body: var(--font-ui);
   --stage-scale: 1;
+  --ground-plate-offset: 46px;
 }
 
 /* Custom dark-brass scrollbars (zero default OS gray bars!) */
@@ -1760,14 +1761,29 @@ a:focus-visible,
   }
 }
 
+@media (max-height: 640px) {
+  :root {
+    --stage-scale: 0.82;
+    --ground-plate-offset: 36px;
+  }
+  .combat-bottom {
+    height: 174px;
+  }
+  .hand-row {
+    min-height: 174px;
+    padding: 20px 10px 10px;
+    margin-top: -8px;
+  }
+}
+
 @media (max-height: 500px) {
   .combat-bottom {
     height: 162px;
   }
   .hand-row {
-    min-height: 170px;
-    padding: 26px 10px 14px;
-    margin-top: -16px;
+    min-height: 162px;
+    padding: 20px 10px 12px;
+    margin-top: -8px;
   }
   .bonfire-hub-stage {
     padding-bottom: 6px;
@@ -1803,7 +1819,8 @@ a:focus-visible,
 
 @media (max-height: 500px), (max-width: 960px) {
   :root {
-    --stage-scale: 0.68;
+    --stage-scale: 0.65;
+    --ground-plate-offset: 24px;
   }
 }
 
@@ -2583,13 +2600,18 @@ a:focus-visible,
 
 @media (max-height: 620px) {
   .game-card.illustrated-card {
-    width: 132px;
-    min-width: 124px;
-    height: 188px;
+    width: 118px;
+    min-width: 112px;
+    height: 168px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card {
+    width: 114px;
+    min-width: 108px;
+    height: 162px;
   }
   .illus-desc {
-    font-size: 9.2px;
-    line-height: 1.16;
+    font-size: 8.8px;
+    line-height: 1.14;
   }
 }
 

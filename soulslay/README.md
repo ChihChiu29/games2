@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.8 (Round 3 Task #5: Enforce "No Rectangular Menus" Across All Remaining UI Components — OTA Only)
+- **Hand-Cut / Deckled / Notched UI Overhaul (`styles.css`):** Converted all 13 remaining rectangular/pill UI components (`.relic-plaque-card`, `.waystone-medallion`, `.hearth-mode-sigil`, `.ember-altar-crest`, `.reliquary-header-bar`, `.victory-medallion`, `.toast-banner`, `.title-ota-corner`, `.atlas-mode-pill`, `.dev-debug-hud`, `.vessel-pick-btn`, `.lethal-badge`, `.status-btn`) to organic hand-cut `clip-path` silhouettes with `filter: drop-shadow(...)` and zero rectangular `border-radius` boxes.
+
 ### Content v4.1.7 (Round 3 Task #4: Authentic Player Doom Execution for Soul Nexus — OTA Only)
 - **Player Doom Execution (`combat.ts`, `CombatScreen.tsx`, `glossary.ts`, `engine.test.ts`):** Implemented symmetric end-of-player-turn `Doom` execution (when `playerStatuses.doom >= state.hp`, bypassing Block/Intangible, mirroring enemy Doom), emitted `doom` VFX when enemies inflict Doom on the player, added a `DOOM` lethal warning badge on the hero plate when `doom >= hp`, updated the Doom glossary description, and added 39th Vitest test.
 

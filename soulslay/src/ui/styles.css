@@ -2153,10 +2153,13 @@ a:focus-visible,
 }
 
 .atlas-mode-pill {
-  background: rgba(156, 53, 13, 0.14);
-  border: 1px solid rgba(156, 53, 13, 0.45);
-  border-radius: 5px;
-  padding: 2px 8px;
+  background: rgba(156, 53, 13, 0.18);
+  border: none;
+  border-radius: 0;
+  padding: 3px 12px;
+  clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
+  box-shadow: inset 0 0 0 1px rgba(156, 53, 13, 0.5);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
 }
 
 /* === v2.0.0 2.5D TABLETOP DIORAMA, BOSS FOG WALLS & VIRTUAL THUMBSTICK === */
@@ -2725,11 +2728,18 @@ a:focus-visible,
   left: 14px;
   z-index: 26;
   min-width: 176px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: rgba(18, 13, 10, 0.84);
-  border: 1px solid rgba(212, 161, 69, 0.48);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.58);
+  padding: 8px 12px;
+  border-radius: 0;
+  border: none;
+  clip-path: polygon(
+    2% 1%, 38% 0%, 74% 1.8%, 99% 0.8%,
+    99.6% 32%, 98.4% 68%, 99.5% 98.5%,
+    64% 100%, 28% 98.2%, 1.2% 99.2%,
+    0.4% 64%, 1.5% 28%
+  );
+  background: rgba(18, 13, 10, 0.88);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.48);
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.68));
   color: #e8dcc4;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
@@ -2974,13 +2984,15 @@ a:focus-visible,
 }
 
 .lethal-badge {
-  border-radius: 4px;
+  border-radius: 0;
   letter-spacing: 0.05em;
   animation: pulse-soft 1.1s infinite;
-  background: transparent;
+  background: rgba(88, 12, 16, 0.88);
   border: none;
-  padding: 0 2px;
-  color: #ff6259;
+  padding: 1px 8px;
+  clip-path: polygon(6px 0%, calc(100% - 6px) 0%, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0% 50%);
+  filter: drop-shadow(0 0 6px rgba(255, 58, 48, 0.72));
+  color: #ff7870;
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 900;
@@ -3379,15 +3391,17 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  background: linear-gradient(180deg, rgba(58, 42, 24, 0.88) 0%, rgba(28, 19, 12, 0.94) 100%);
-  border: 1.5px solid rgba(212, 161, 69, 0.65);
-  border-radius: 4px;
+  padding: 7px 18px;
+  background: linear-gradient(180deg, rgba(58, 42, 24, 0.9) 0%, rgba(28, 19, 12, 0.96) 100%);
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 28%, 100% 72%, calc(100% - 10px) 100%, 10px 100%, 0% 72%, 0% 28%);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.65);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
   color: #f4e6ce;
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
 /* Cross-browser antique scrollbars & Tapered Parchment Toast Ribbon (todo #20) */
@@ -3406,18 +3420,24 @@ a:focus-visible,
   left: 50%;
   transform: translateX(-50%);
   z-index: 80;
-  padding: 6px 16px;
+  padding: 7px 26px;
   font-size: 12px;
   max-width: min(560px, calc(100vw - 32px));
   white-space: normal;
   text-align: center;
   pointer-events: auto;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 0;
+  border: none;
+  clip-path: polygon(
+    14px 2%, 34% 0%, 67% 2.5%, calc(100% - 14px) 0.5%,
+    100% 50%, calc(100% - 14px) 98.5%, 64% 100%, 31% 97.5%, 14px 99.5%,
+    0% 50%
+  );
   background: linear-gradient(180deg, #ead6b0 0%, #cfb484 100%);
   color: #291709;
-  border: 1.5px solid #6b4722;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0 0 1.5px rgba(107, 71, 34, 0.65);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -3447,16 +3467,18 @@ a:focus-visible,
   bottom: 14px;
   left: 18px;
   z-index: 25;
-  padding: 6px 14px;
+  padding: 7px 18px 7px 14px;
   background: linear-gradient(180deg, #9c3416 0%, #5e1a0a 100%);
-  border: 1.5px solid #f2c14e;
-  border-radius: 3px;
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(8px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 8px 100%, 0% 70%, 0% 30%);
+  box-shadow: inset 0 0 0 1.5px #f2c14e;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 8px rgba(242, 148, 52, 0.42));
   color: #fff4d6;
   font-family: var(--font-display);
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.05em;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), 0 0 12px rgba(242, 148, 52, 0.45);
   cursor: pointer;
 }
 
@@ -3553,8 +3575,9 @@ a:focus-visible,
 
 .status-btn {
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 0;
+  clip-path: polygon(5px 0%, calc(100% - 5px) 0%, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0% 50%);
   transition: background 0.12s ease, transform 0.12s ease;
 }
 
@@ -3688,11 +3711,13 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 5px 16px;
-  background: linear-gradient(180deg, rgba(44, 31, 20, 0.9) 0%, rgba(22, 15, 10, 0.94) 100%);
-  border: 1.5px solid rgba(212, 161, 69, 0.68);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  padding: 6px 22px;
+  background: linear-gradient(180deg, rgba(44, 31, 20, 0.92) 0%, rgba(22, 15, 10, 0.96) 100%);
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.68);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.68));
 }
 
 .ember-altar-lvl {
@@ -3959,30 +3984,36 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 22px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(255, 168, 66, 0.22) 0%, rgba(28, 19, 13, 0.94) 80%);
-  border: 1.5px solid rgba(242, 193, 78, 0.65);
-  border-radius: 6px;
+  padding: 12px 24px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 168, 66, 0.22) 0%, rgba(28, 19, 13, 0.95) 80%);
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 24%, 100% 76%, calc(100% - 12px) 100%, 12px 100%, 0% 76%, 0% 24%);
+  box-shadow: inset 0 0 0 1.5px rgba(242, 193, 78, 0.65);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
   color: #fff2d6;
   font-family: var(--font-display);
   font-size: 13.5px;
   font-weight: 800;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
 
 .waystone-medallion:hover {
   transform: translateY(-3px);
-  border-color: #ffe28a;
+  box-shadow: inset 0 0 0 1.5px #ffe28a;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 10px rgba(242, 193, 78, 0.35));
 }
 
 .reliquary-header-bar {
   display: flex;
   gap: 18px;
-  padding: 5px 22px;
-  background: rgba(24, 17, 12, 0.82);
-  border-bottom: 1.5px solid rgba(212, 161, 69, 0.55);
+  padding: 6px 28px;
+  background: rgba(24, 17, 12, 0.86);
+  border-bottom: none;
+  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%);
+  box-shadow: inset 0 -2px 0 rgba(212, 161, 69, 0.55), inset 0 1px 0 rgba(212, 161, 69, 0.25);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.62));
   font-family: var(--font-display);
   font-size: 13px;
   color: #dfd0b8;
@@ -3999,16 +4030,23 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 12px 14px;
+  padding: 13px 16px;
   background: linear-gradient(175deg, rgba(44, 33, 25, 0.94) 0%, rgba(22, 16, 13, 0.96) 100%);
-  border: 1.5px solid rgba(168, 132, 82, 0.48);
-  border-radius: 6px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.68);
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(
+    1.6% 2.4%, 18% 0.6%, 46% 1.8%, 78% 0.5%, 98.4% 2.2%,
+    99.6% 26%, 98.6% 62%, 99.5% 97.6%,
+    82% 99.4%, 52% 98.2%, 22% 99.5%, 1.4% 97.8%,
+    0.4% 68%, 1.4% 34%
+  );
+  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.52);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
 }
 
 .relic-plaque-card.equipped {
-  border-color: #f2c14e;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.74), 0 0 14px rgba(242, 193, 78, 0.24);
+  box-shadow: inset 0 0 0 2px #f2c14e;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.76)) drop-shadow(0 0 10px rgba(242, 193, 78, 0.34));
 }
 
 .hearth-mode-row {
@@ -4021,23 +4059,26 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 20px;
-  background: rgba(30, 22, 16, 0.85);
-  border: 1.5px solid rgba(168, 132, 82, 0.45);
-  border-radius: 4px;
+  padding: 8px 24px;
+  background: rgba(30, 22, 16, 0.88);
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
+  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.48);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
   color: #cbbba2;
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: transform 0.12s ease, filter 0.12s ease, color 0.12s ease;
 }
 
 .hearth-mode-sigil.active {
   background: radial-gradient(ellipse at 50% 0%, rgba(242, 152, 56, 0.28) 0%, rgba(36, 22, 14, 0.95) 85%);
-  border-color: #f2c14e;
+  box-shadow: inset 0 0 0 1.5px #f2c14e;
   color: #fff4d8;
-  box-shadow: 0 0 14px rgba(242, 152, 56, 0.35);
+  filter: drop-shadow(0 0 12px rgba(242, 152, 56, 0.42));
 }
 
 .forge-ritual-stage {
@@ -4143,36 +4184,37 @@ a:focus-visible,
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
 }
 
-/* Circular Forged-Brass Class Select Medallion Tokens */
+/* Notched Heraldic Class Select Pennant Tokens */
 .vessel-pick-btn {
   display: inline-flex;
-  border-bottom: 2px solid transparent;
+  border: none;
+  border-radius: 0;
   color: #b8aa96;
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
   text-shadow: 0 2px 6px #000;
   cursor: pointer;
-  opacity: 0.65;
+  opacity: 0.72;
   transition: transform 0.14s, opacity 0.14s, color 0.14s, filter 0.14s;
   flex-direction: row;
   align-items: center;
   gap: 7px;
-  border-radius: 999px;
-  padding: 4px 12px 4px 5px;
-  background: rgba(24, 17, 13, 0.76);
-  border: 1.5px solid rgba(168, 132, 82, 0.38);
+  padding: 4px 18px 4px 12px;
+  clip-path: polygon(10px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 10px 100%, 0% 50%);
+  background: rgba(24, 17, 13, 0.84);
+  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.42);
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65));
 }
 
 .vessel-pick-btn.active {
   opacity: 1;
   color: #fff4df;
-  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.65));
-  border-bottom: none;
-  border: 1.5px solid #f2c14e;
-  border-radius: 999px;
-  background: radial-gradient(ellipse at 30% 50%, rgba(242, 193, 78, 0.28) 0%, rgba(28, 19, 12, 0.92) 80%);
-  box-shadow: 0 0 14px rgba(242, 193, 78, 0.42), 0 4px 12px rgba(0, 0, 0, 0.7);
+  border: none;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 30% 50%, rgba(242, 193, 78, 0.28) 0%, rgba(28, 19, 12, 0.94) 80%);
+  box-shadow: inset 0 0 0 1.5px #f2c14e;
+  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.65)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
 }
 
 .vessel-pick-thumb {

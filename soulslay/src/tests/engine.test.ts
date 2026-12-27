@@ -2004,4 +2004,23 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       expect(crossNode).toBeDefined();
     }
   });
+
+  it('keeps Doormaker, Kiln of the Heart, and Corrupt Heart safely outside BOSS_TRIGGER_RADIUS so defeating Doormaker never ambushes the player (R3 Task #1)', () => {
+    let r = createNewRun('ironclad', 8001, CONTENT_REGISTRY, 0, 'normal');
+    const summit = r.map.nodes.gl_bonfire_summit;
+    const door = r.map.nodes.gl_doormaker_gate;
+    const heart = r.map.nodes.gl_corrupt_heart;
+    expect(Math.hypot(door.x - heart.x, door.y - heart.y)).toBeGreaterThan(95);
+    expect(Math.hypot(door.x - summit.x, door.y - summit.y)).toBeGreaterThan(95);
+
+    // Clear all region gate bosses + Doormaker, stand at Doormaker's arena, and walk toward Kiln of the Heart
+    for (const bossId of [...Object.values(REGION_GATE_BOSS), 'gl_doormaker_gate']) {
+      r.map.nodes[bossId].cleared = true;
+      r.map.nodes[bossId].active = false;
+    }
+    r.playerX = door.x;
+    r.playerY = door.y;
+    r = updatePlayerPositionAction(r, door.x, door.y + 8, CONTENT_REGISTRY);
+    expect(r.screen).toBe('map'); // MUST NOT be yanked into Corrupt Heart!
+  });
 });

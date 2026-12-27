@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.3 (Round 3 Task #1: Safe Boss Spacing at Region VI Summit — OTA Only)
+- **Corrupt Heart Ambush Fix (`mapGen.ts`, `engine.test.ts`):** Repositioned `gl_bonfire_summit` `(2430, 2125)`, `gl_doormaker_gate` `(2425, 2010)`, and `gl_corrupt_heart` `(2315, 1935)` onto dry walkable plateau coordinates separated by `> 110` world units (well outside `BOSS_TRIGGER_RADIUS = 72` and landmark footprint clearance) so defeating Doormaker lets the player safely retreat to `Kiln of the Heart` before challenging `Corrupt Heart`; added 36th Vitest test.
+
 ### Content v4.1.2 (No Rectangular Menus Rule + Hand-Cut Altar Choices & Dropped Soul Bloodstain — OTA Only)
 - **No Rectangular Menus Rule (`AGENTS.md`, `docs/gen_ui.md`):** Codified the local rule that no menu, folio, choice button, stat plaque, or bloodstain banner may be a plain rectangle — all menus must use hand-cut / deckled-parchment / notched-ribbon silhouettes.
 - **Hand-Drawn Altar & Dropped Soul Overhaul (`styles.css`, `WorldMapScreen.tsx`, `OverlayScreens.tsx`):** Replaced rectangular `.event-folio`, `.event-choice-ribbon`, `.outcome-stat-tag`, `.map-node-popover`, `.rune-plaque-card`, and `.hud-bloodstain-inline` boxes with organic hand-cut deckled-parchment and pointed-ribbon silhouettes; replaced the map Bloodstain circle with a hand-inked crimson soul-flame sigil and wrapped the DeathScreen dropped-soul notice in a torn crimson ribbon scroll.

@@ -124,9 +124,9 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 2380, y: 2220 },
   { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Test Subject', type: 'boss', x: 2560, y: 2040, enemyIds: ['boss_test_subject'] },
   { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Spire Shield & Spear', type: 'elite', x: 2260, y: 2120, enemyIds: ['spire_shield_spear'] },
-  { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2390, y: 2060 },
-  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2360, y: 1990, enemyIds: ['boss_doormaker'] },
-  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2320, y: 1960, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
+  { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2430, y: 2125 },
+  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2425, y: 2010, enemyIds: ['boss_doormaker'] },
+  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2315, y: 1935, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
 ];
 
 /**

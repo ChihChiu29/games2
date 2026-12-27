@@ -2023,4 +2023,45 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r = updatePlayerPositionAction(r, door.x, door.y + 8, CONTENT_REGISTRY);
     expect(r.screen).toBe('map'); // MUST NOT be yanked into Corrupt Heart!
   });
+
+  it('ends player turn via forceEndTurn on Time Eater 12th card and blocks 0-cost follow-ups (R3 Task #2)', () => {
+    let r = createNewRun('silent', 8002, CONTENT_REGISTRY, 0, 'dev');
+    const teNode = r.map.nodes.bc_time_gate;
+    r.playerX = teNode.x;
+    r.playerY = teNode.y;
+    r = moveToNode(r, teNode.id, CONTENT_REGISTRY);
+    // If safe-path blocked, enter combat directly via interact/updatePlayerPositionAction
+    if (r.screen !== 'combat') {
+      for (const bId of Object.values(REGION_GATE_BOSS)) {
+        r.map.nodes[bId].cleared = true;
+        r.map.nodes[bId].active = false;
+      }
+      r.map.nodes.bc_time_gate.cleared = false;
+      r.map.nodes.bc_time_gate.active = true;
+      r = updatePlayerPositionAction(r, teNode.x, teNode.y, CONTENT_REGISTRY);
+    }
+    expect(r.screen).toBe('combat');
+    const te = r.combat!.enemies.find((e) => e.defId === 'boss_time_eater')!;
+    expect(te).toBeDefined();
+    te.hp = 400;
+    r.combat!.timeEaterCounter = 11;
+    r.combat!.energy = 5;
+    const strBefore = te.statuses.strength ?? 0;
+    r.combat!.hand = [
+      { uid: 'tw12', defId: 'shiv', upgrades: 0 },
+      { uid: 'tw13', defId: 'shiv', upgrades: 0 },
+    ];
+
+    // 12th card triggers Time Warp: resets clock to 0, +2 Strength, sets forceEndTurn=true
+    r = playCardAction(r, 'tw12', te.uid, CONTENT_REGISTRY);
+    expect(r.combat!.timeEaterCounter).toBe(0);
+    expect(r.combat!.enemies[0].statuses.strength).toBe(strBefore + 2);
+    expect(r.combat!.forceEndTurn).toBe(true);
+
+    // 0-cost follow-up Shiv is blocked while forceEndTurn is pending
+    const hpAfter12 = r.combat!.enemies[0].hp;
+    r = playCardAction(r, 'tw13', te.uid, CONTENT_REGISTRY);
+    expect(r.combat!.enemies[0].hp).toBe(hpAfter12);
+    expect(r.combat!.hand.some((c) => c.uid === 'tw13')).toBe(true);
+  });
 });

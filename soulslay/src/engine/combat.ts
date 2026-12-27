@@ -1435,8 +1435,8 @@ function applyCardPlayPostHooks(
         if (combat.timeEaterCounter >= 12) {
           combat.timeEaterCounter = 0;
           addStatus(enemy.statuses, 'strength', 2);
-          combat.energy = 0;
-          combat.log.push('TIME WARP! Time Eater gained +2 Strength and drained remaining Energy!');
+          combat.forceEndTurn = true;
+          combat.log.push('TIME WARP! Time Eater gained +2 Strength and ended your turn!');
         }
       }
     }

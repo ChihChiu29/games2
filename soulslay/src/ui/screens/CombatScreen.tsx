@@ -1056,7 +1056,7 @@ export function CombatScreen({
                           e.stopPropagation();
                           onInspect({
                             title: `Time Warp (${combat.timeEaterCounter}/12)`,
-                            body: 'Every 12 cards played, Time Eater gains +2 Strength and drains your remaining Energy.',
+                            body: 'Every 12 cards played, Time Eater gains +2 Strength and immediately ends your turn.',
                             accent: '#c084fc',
                           });
                         }}

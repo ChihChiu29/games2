@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.4 (Round 3 Task #2: Authentic Time Eater `Time Warp` Turn End — OTA Only)
+- **Authentic Time Warp (`combat.ts`, `CombatScreen.tsx`, `engine.test.ts`):** Updated `boss_time_eater`'s 12th-card `Time Warp` trigger to set `combat.forceEndTurn = true` (preventing 0-cost infinite bypasses and routing cleanly through sequential enemy turn choreography), updated the `Time Warp` badge inspect text, and added 37th Vitest test.
+
 ### Content v4.1.3 (Round 3 Task #1: Safe Boss Spacing at Region VI Summit — OTA Only)
 - **Corrupt Heart Ambush Fix (`mapGen.ts`, `engine.test.ts`):** Repositioned `gl_bonfire_summit` `(2430, 2125)`, `gl_doormaker_gate` `(2425, 2010)`, and `gl_corrupt_heart` `(2315, 1935)` onto dry walkable plateau coordinates separated by `> 110` world units (well outside `BOSS_TRIGGER_RADIUS = 72` and landmark footprint clearance) so defeating Doormaker lets the player safely retreat to `Kiln of the Heart` before challenging `Corrupt Heart`; added 36th Vitest test.
 

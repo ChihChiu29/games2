@@ -8,8 +8,8 @@
 ## S0 — Critical Ship-Blockers
 
 - [done@2026-12-26 19:48] **1. Fix Instant Unavoidable Corrupt Heart Ambush After Doormaker (`mapGen.ts`, `game.ts`)** — Separate `gl_bonfire_summit`, `gl_doormaker_gate`, and `gl_corrupt_heart` safely beyond `BOSS_TRIGGER_RADIUS` (72) on dry walkable land with landmark clearance so defeating Doormaker lets the player walk back to the Bonfire without getting yanked into the 750-HP Corrupt Heart fight.
-- [ongoing] **2. Make Time Eater's `Time Warp` Actually End the Player's Turn (`combat.ts`, `CombatScreen.tsx`)** — Set `combat.forceEndTurn = true` on the 12th card played against `boss_time_eater` (stopping infinite 0-cost bypasses and routing cleanly through sequential enemy turn choreography) and update the `CombatScreen.tsx` inspect text.
-- [not started] **3. Fix `Burn` Status Piercing Block, Osty & Intangible (`combat.ts`)** — Route `Burn` end-of-turn damage through Block, Osty, and Intangible (clamped to 1 under Intangible, NOT Wrath/Vulnerable-amplified, NOT stripping Plated Armor or triggering Thorns loops).
+- [done@2026-12-26 19:52] **2. Make Time Eater's `Time Warp` Actually End the Player's Turn (`combat.ts`, `CombatScreen.tsx`)** — Set `combat.forceEndTurn = true` on the 12th card played against `boss_time_eater` (stopping infinite 0-cost bypasses and routing cleanly through sequential enemy turn choreography) and update the `CombatScreen.tsx` inspect text.
+- [ongoing] **3. Fix `Burn` Status Piercing Block, Osty & Intangible (`combat.ts`)** — Route `Burn` end-of-turn damage through Block, Osty, and Intangible (clamped to 1 under Intangible, NOT Wrath/Vulnerable-amplified, NOT stripping Plated Armor or triggering Thorns loops).
 - [not started] **4. Fix `Soul Nexus` Dead `Doom` Debuff on Player (`enemies.ts`, `combat.ts`)** — Implement authentic player `Doom` execution (or replace with a working debuff if inappropriate) so `Soul Nexus`'s `Soul Drain` is never a dead no-op status.
 
 ---

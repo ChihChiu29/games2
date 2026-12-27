@@ -205,6 +205,9 @@ void draw_fighter(const Game *g, const Fighter *f) {
         if (f->is_boss && g->area == AREA_CITADEL) {
             /* Final Boss SHADOW JIMMY: dark martial-arts twin of the Hero! */
             sid = down ? SPR_HERO_DOWN : (f->state == ST_CHARGE ? SPR_HERO_BLITZ : (f->state == ST_SLAM ? SPR_HERO_UPPERCUT : (attacking ? SPR_HERO_KICK : SPR_HERO_IDLE)));
+        } else if (f->is_boss && g->area == AREA_BAMBOO) {
+            /* Area 1 Boss MASTER CHIN: lean male martial arts master (not female Linda!) */
+            sid = down ? SPR_WILLIAMS_DOWN : (attacking ? SPR_WILLIAMS_ATK : SPR_WILLIAMS_IDLE);
         } else if (ch == 4) {
             sid = down ? SPR_ABOBO_DOWN : (attacking ? SPR_ABOBO_ATK : SPR_ABOBO_IDLE);
         } else if (ch == 2) {
@@ -315,14 +318,14 @@ void draw_fighter(const Game *g, const Fighter *f) {
         fb_text_outline(sx - 14 + ox, draw_y - 9, "*STUN*", SH_PALE, SH_INK);
     }
 
-    /* Enemy mini HP bar above head */
+    /* Enemy mini HP bar above head (crisp SH_PALE fill on SH_TEAL bg inside SH_INK frame!) */
     if (!f->is_player && !f->is_boss && !is_down && (f->elite || f->hp < f->max_hp)) {
         int bw = 22;
         int bx = sx - bw / 2;
-        int by = draw_y - 7;
+        int by = draw_y - 8;
         int fill = (f->hp * (bw - 2)) / (f->max_hp > 0 ? f->max_hp : 1);
-        fb_rect_outline(bx, by, bw, 4, SH_PALE, SH_INK);
-        if (fill > 0) fb_rect(bx + 1, by + 1, fill, 2, SH_INK);
+        fb_rect_outline(bx, by, bw, 5, SH_TEAL, SH_INK);
+        if (fill > 0) fb_rect(bx + 1, by + 1, fill, 3, SH_PALE);
     }
 }
 
@@ -425,24 +428,24 @@ void draw_bottom_hud(const Game *g) {
         }
     }
 
-    /* Top-right live Combo Counter badge during active combat */
-    if (g->screen == GS_PLAYING && g->combo_hits >= 2) {
-        char cbuf[16];
-        snprintf(cbuf, sizeof(cbuf), "%2d HIT!", g->combo_hits);
-        int cy = g->in_boss_fight ? 28 : 6;
-        fb_rect_outline(260, cy, 54, 11, SH_INK, SH_PALE);
-        fb_text(266, cy + 3, cbuf, SH_PALE);
-    }
-
-    /* Top toast banner (hidden when Shrine modal is open) */
+    /* Top toast banner (hidden when Shrine modal is open; 3px clear gap below Boss HP bar!) */
+    int banner_by = g->in_boss_fight ? 27 : 6;
     if (g->banner_timer > 0 && g->screen == GS_PLAYING) {
         int len = (int)strlen(g->banner_text);
         int bw = len * 6 + 14;
         if (bw > SCREEN_W - 8) bw = SCREEN_W - 8;
         int bx = (SCREEN_W - bw) / 2;
-        int by = g->in_boss_fight ? 25 : 6;
-        fb_box(bx, by, bw, 15, SH_INK);
-        fb_text(bx + 7, by + 5, g->banner_text, SH_PALE);
+        fb_box(bx, banner_by, bw, 15, SH_INK);
+        fb_text(bx + 7, banner_by + 5, g->banner_text, SH_PALE);
+    }
+
+    /* Top-right live Combo Counter badge (shifts cleanly below banner so it NEVER overlaps!) */
+    if (g->screen == GS_PLAYING && g->combo_hits >= 2) {
+        char cbuf[16];
+        snprintf(cbuf, sizeof(cbuf), "%2d HIT!", g->combo_hits);
+        int cy = (g->banner_timer > 0) ? (banner_by + 18) : banner_by;
+        fb_rect_outline(260, cy, 54, 11, SH_INK, SH_PALE);
+        fb_text(266, cy + 3, cbuf, SH_PALE);
     }
 }
 

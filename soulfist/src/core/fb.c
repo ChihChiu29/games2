@@ -185,8 +185,12 @@ void fb_blit_sprite(int x, int y, const uint8_t *px, int w, int h, int flip_x, i
         for (int sx = x0; sx < x1; sx++) {
             uint8_t c = flip_x ? src[(w - 1) - sx] : src[sx];
             if (c == SH_TRANSP) continue;
-            if (flash) c = (c == SH_INK) ? SH_TEAL : SH_PALE;
-            else if (remap && c <= 4) c = remap[c];
+            if (flash) {
+                /* High-contrast GB strobe: keep SH_INK outline intact so flashing sprites pop on SH_PALE street! */
+                if (c == SH_TEAL) c = SH_PALE;
+                else if (c == SH_MINT) c = SH_INK;
+                else if (c == SH_PALE) c = SH_TEAL;
+            } else if (remap && c <= 4) c = remap[c];
             dst[x + sx] = c;
         }
     }

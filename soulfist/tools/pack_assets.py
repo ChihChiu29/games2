@@ -568,21 +568,14 @@ def main():
     else:
         title_crop = title_im
     title_320 = title_crop.resize((320, 200), Image.Resampling.NEAREST)
-    # Paint seamless 4-shade GB sky over the old "DOUBLE DRAGON X RAGE" logo area (y=0..76)
-    # and clean solid deep ink over the bottom strip (y=150..199) so zero white border lines leak!
+    # Paint clean 4-shade GB sky over the old "DOUBLE DRAGON X RAGE" logo area (y=0..76)
+    # unconditionally (zero floating dark logo remnants!) and solid deep ink over y=150..199.
     tpx = title_320.load()
-    for y in range(0, 78):
-        # Smooth sky gradient matching the bright clouds right below y=78 (no hard seam!)
-        lum = 76 + int((y / 78.0) * 108)
+    for y in range(0, 77):
+        lum = 88 if y < 4 else (88 + int(((y - 4) / 73.0) * 102))
         for x in range(0, 320):
             if x < 72 and y > 44:
                 continue
-            if y >= 70:
-                # Feather into existing skyline/clouds by blending only bright logo pixels
-                r, g, b = tpx[x, y]
-                orig_lum = 0.299 * r + 0.587 * g + 0.114 * b
-                if orig_lum < 95:
-                    continue
             tpx[x, y] = (lum, lum, lum)
     for y in range(150, 200):
         for x in range(0, 320):

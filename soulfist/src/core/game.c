@@ -138,6 +138,8 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
     g->boss_rematch = start_boss_rematch;
     g->lock_x = -1;
     g->ashen_used = 0;
+    g->combo_hits = 0;
+    g->combo_timer = 0;
     memset(g->enemies, 0, sizeof(g->enemies));
     memset(g->drops, 0, sizeof(g->drops));
     memset(g->projs, 0, sizeof(g->projs));

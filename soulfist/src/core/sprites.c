@@ -39,26 +39,61 @@ static SpriteId wpn_sprite_id(WeaponClass wc) {
 
 void draw_shrine(const Game *g, float wx, int discovered) {
     int sx = (int)(wx - g->cam_x);
-    if (sx < -28 || sx > SCREEN_W + 28) return;
+    if (sx < -36 || sx > SCREEN_W + 36) return;
     int sy = ROAD_TOP + 2;
+
+    /* Unmistakable recessed Sanctuary Archway behind the Soul Bonfire! */
+    fb_rect_outline(sx - 18, sy - 42, 36, 42, SH_INK, SH_PALE);
+    fb_rect_outline(sx - 15, sy - 39, 30, 39, SH_INK, SH_TEAL);
+    fb_rect(sx - 20, sy - 44, 40, 4, SH_PALE);
+    fb_rect(sx - 19, sy - 43, 38, 2, SH_MINT);
+    /* Carved hearth circle on the ground in front of the Bonfire */
+    fb_rect_outline(sx - 16, sy - 1, 32, 6, SH_MINT, SH_INK);
+    fb_rect(sx - 12, sy + 1, 24, 2, SH_PALE);
+
     const SpriteDef *base = &ASSET_SPRITES[SPR_SHRINE_BASE];
     draw_shadow(sx, sy + 2, 13);
     fb_blit_sprite(sx - base->w / 2, sy - base->h + 2, base->px, base->w, base->h, 0, 0, NULL);
 
-    /* Flickering 5 FPS Game Boy Shrine flame */
+    /* Coiled Soul Sword rising out of the bonfire brazier */
+    fb_rect(sx - 1, sy - base->h - 14, 2, 15, SH_PALE);
+    fb_rect(sx - 4, sy - base->h - 10, 8, 2, SH_MINT);
+    fb_px(sx, sy - base->h - 15, SH_PALE);
+
+    /* Flickering 5 FPS Game Boy Bonfire flame + rising pixel embers! */
     if (discovered) {
-        const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 10) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
+        const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 8) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
         fb_blit_sprite(sx - fl->w / 2, sy - base->h - fl->h + 4, fl->px, fl->w, fl->h, 0, 0, NULL);
+        for (int e = 0; e < 3; e++) {
+            int t = (g->frame + e * 11) % 30;
+            int ex = sx + ((e == 0) ? -5 : (e == 1 ? 4 : 0)) + (((t / 6) & 1) ? 1 : -1);
+            int ey = sy - base->h - 8 - t;
+            if (ey > 8) fb_rect(ex, ey, 2, 2, (t < 16) ? SH_PALE : SH_MINT);
+        }
+    } else if (((g->frame / 14) & 1) == 0) {
+        /* Unlit bonfire pulsing ember cue so players spot it immediately */
+        fb_rect(sx - 2, sy - base->h - 2, 4, 3, SH_PALE);
     }
 
-    if (g->player.x > wx - 28 && g->player.x < wx + 28 && g->player.y < ROAD_TOP + 16.0f && !g->in_boss_fight) {
-        const char *msg = discovered ? "J:REST SHRINE" : "J:LIGHT SHRINE";
+    float dist = g->player.x - wx;
+    if (dist < 0) dist = -dist;
+    if (!g->in_boss_fight && dist < 34.0f && g->player.y < ROAD_TOP + 22.0f) {
+        const char *msg = discovered ? "J:REST BONFIRE" : "J:LIGHT BONFIRE";
         int lw = (int)strlen(msg) * 6;
         int bx = sx - lw / 2 - 4;
         if (bx < 2) bx = 2;
         if (bx + lw + 8 > SCREEN_W - 2) bx = SCREEN_W - 2 - (lw + 8);
-        fb_rect_outline(bx, sy - 42, lw + 8, 11, SH_INK, SH_PALE);
-        fb_text(bx + 4, sy - 39, msg, SH_PALE);
+        fb_rect_outline(bx, sy - 56, lw + 8, 11, SH_INK, SH_PALE);
+        fb_text(bx + 4, sy - 53, msg, SH_PALE);
+    } else if (!g->in_boss_fight && dist < 150.0f) {
+        /* Distant landmark sign so Bonfires are never missed while scrolling! */
+        const char *tag = discovered ? "BONFIRE" : "UNLIT FIRE";
+        int lw = (int)strlen(tag) * 6;
+        int bx = sx - lw / 2 - 3;
+        if (bx >= 2 && bx + lw + 6 <= SCREEN_W - 2) {
+            fb_rect_outline(bx, sy - 55, lw + 6, 9, SH_INK, SH_MINT);
+            fb_text(bx + 3, sy - 53, tag, SH_PALE);
+        }
     }
 }
 
@@ -214,19 +249,45 @@ void draw_fighter(const Game *g, const Fighter *f) {
         fb_blit_sprite(sx + hx_off - hsp->w / 2, draw_y + hy_off, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
     }
 
-    /* Held Weapon Sprite + Slash Arc */
+    /* Per-Pose Hand-Anchored Weapon Sprite + Slash Arc (hidden on pure kicks!) */
+    WeaponClass wc = WPN_NONE;
     if (!is_down) {
-        WeaponClass wc = WPN_NONE;
         if (f->is_player && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) wc = (WeaponClass)g->bag[g->eq_wpn].wclass;
         else if (!f->is_player) wc = (WeaponClass)f->held_wpn.wclass;
 
-        if (wc != WPN_NONE) {
+        int is_kick_pose = (f->state == ST_KICK1 || f->state == ST_KICK2 || f->state == ST_AIR_KICK);
+        if (wc != WPN_NONE && !is_kick_pose) {
             const SpriteDef *wsp = &ASSET_SPRITES[wpn_sprite_id(wc)];
-            int attacking = (f->state == ST_PUNCH1 || f->state == ST_PUNCH2 || f->state == ST_PUNCH3 ||
-                             f->state == ST_SKILL || f->state == ST_CHARGE);
-            int wx = flip_x ? (sx - 10 - (attacking ? 8 : 0) - wsp->w / 2)
-                            : (sx + 10 + (attacking ? 8 : 0) - wsp->w / 2);
-            int wy = sy - sp->h / 2 - wsp->h / 2 + (attacking ? -2 : 2);
+            /* Exact hand/fist anchor relative to (sx, draw_y) for facing == +1 */
+            int hand_x = 8, hand_y = sp->h / 2;
+            switch (sid) {
+                case SPR_HERO_IDLE:     hand_x = 8;  hand_y = 19; break;
+                case SPR_HERO_WALK:     hand_x = 9;  hand_y = 18; break;
+                case SPR_HERO_PUNCH:    hand_x = 17; hand_y = 15; break;
+                case SPR_HERO_UPPERCUT: hand_x = 11; hand_y = 9;  break;
+                case SPR_HERO_BLITZ:    hand_x = 17; hand_y = 16; break;
+                case SPR_HERO_HURT:     hand_x = 5;  hand_y = 19; break;
+                case SPR_WILLIAMS_IDLE: hand_x = 7;  hand_y = 19; break;
+                case SPR_WILLIAMS_ATK:  hand_x = 15; hand_y = 16; break;
+                case SPR_ROPER_IDLE:    hand_x = 8;  hand_y = 20; break;
+                case SPR_ROPER_ATK:     hand_x = 16; hand_y = 17; break;
+                case SPR_LINDA_IDLE:    hand_x = 6;  hand_y = 18; break;
+                case SPR_LINDA_ATK:     hand_x = 14; hand_y = 16; break;
+                case SPR_ABOBO_IDLE:    hand_x = 11; hand_y = 23; break;
+                case SPR_ABOBO_ATK:     hand_x = 14; hand_y = 14; break;
+                default: break;
+            }
+            if (f->state == ST_BLOCK || f->state == ST_PARRY_OK) {
+                hand_x += 2; hand_y -= 2;
+            }
+            /* Exact handle/grip pixel inside weapon sprite (facing == +1) */
+            int grip_x = 2, grip_y = wsp->h - 3;
+            if (wc == WPN_SHIELD)     { grip_x = wsp->w / 2; grip_y = wsp->h / 2; }
+            else if (wc == WPN_BOMB)  { grip_x = wsp->w / 2; grip_y = wsp->h / 2 + 1; }
+            else if (wc == WPN_CLAWS) { grip_x = 3; grip_y = wsp->h - 3; }
+
+            int wx = flip_x ? (sx - hand_x - (wsp->w - 1 - grip_x)) : (sx + hand_x - grip_x);
+            int wy = draw_y + hand_y - grip_y;
             fb_blit_sprite(wx, wy, wsp->px, wsp->w, wsp->h, flip_x, 0, NULL);
         }
         if (draw_slash) {
@@ -236,13 +297,15 @@ void draw_fighter(const Game *g, const Fighter *f) {
         }
     }
 
-    /* Block / Parry Guard Shield Glint */
-    if (f->state == ST_BLOCK || f->state == ST_PARRY_OK) {
-        int gx = sx + f->facing * 12;
-        int gy = sy - sp->h / 2 - 8;
-        fb_rect_outline(gx - 2, gy, 5, 16, SH_PALE, SH_INK);
+    /* Block / Parry Guard Indicator (skip generic bar when holding WPN_SHIELD!) */
+    if (!is_down && (f->state == ST_BLOCK || f->state == ST_PARRY_OK)) {
+        int gx = sx + f->facing * 11;
+        int gy = sy - sp->h / 2 - 7;
+        if (wc != WPN_SHIELD) {
+            fb_rect_outline(gx - 2, gy, 5, 14, SH_PALE, SH_INK);
+        }
         if (f->parry_window > 0 || f->state == ST_PARRY_OK) {
-            fb_rect_outline(gx - 4, gy - 2, 9, 20, SH_TRANSP, SH_PALE);
+            fb_rect_outline(gx - 5, gy - 2, 11, 18, SH_TRANSP, SH_PALE);
         }
     }
 
@@ -326,9 +389,13 @@ void draw_bottom_hud(const Game *g) {
     if (poi_f > 0) fb_rect(165, HUD_Y + 12, poi_f, 3, SH_MINT);
 
     if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+        static const char *MOD_TAG[MOD_COUNT] = { "", "BL", "TH", "VN", "VP", "HV", "SW", "GT", "CR" };
         const WeaponItem *w = &g->bag[g->eq_wpn];
-        snprintf(buf, sizeof(buf), "%.3s %.5s %2d",
-                 w->mod ? MOD_NAMES[w->mod] : "STD", WPN_NAMES[w->wclass], w->dur);
+        if (w->mod != MOD_NONE && w->mod < MOD_COUNT) {
+            snprintf(buf, sizeof(buf), "%s %s %2d", MOD_TAG[w->mod], WPN_NAMES[w->wclass], w->dur);
+        } else {
+            snprintf(buf, sizeof(buf), "%s %2d", WPN_NAMES[w->wclass], w->dur);
+        }
         fb_text(144, HUD_Y + 20, buf, SH_PALE);
     } else {
         fb_text(144, HUD_Y + 20, "BARE FISTS", SH_MINT);

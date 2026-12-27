@@ -587,6 +587,15 @@ static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int k
         if (w->mod != MOD_NONE) mod = w->mod;
         if (w->wclass == WPN_WHIP) reach += 22.0f;
         else if (w->wclass == WPN_HALBERD || w->wclass == WPN_STAFF) reach += 14.0f;
+        if (w->wclass == WPN_HAMMER)  poise_dmg += 18;
+        if (w->wclass == WPN_HALBERD) poise_dmg += 12;
+        if (w->wclass == WPN_KATANA && (rng_next(g) % 100) < 25) {
+            dmg = (dmg * 150) / 100;
+            spawn_ftext(g, p->x + p->facing * 12, p->y - 48, "CRIT!", SH_PALE);
+        }
+        if (w->wclass == WPN_CLAWS) {
+            dmg = (dmg * 135) / 100; /* Rapid twin-claw flurry! */
+        }
         if (w->mod == MOD_GIANT) reach *= 1.35f;
         if (w->dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
             dmg *= 3; knock = 1; final_blast = 1;
@@ -894,10 +903,11 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Block / Tap-to-Parry (L) */
+    /* Block / Tap-to-Parry (L) — WPN_SAI grants +5f parry window! */
     if (inp & IN_BLOCK) {
         if (tap & IN_BLOCK) {
-            p->parry_window = 8 + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
+            int sai_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].wclass == WPN_SAI) ? 5 : 0;
+            p->parry_window = 8 + sai_bonus + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
         }
         p->state = ST_BLOCK;
         goto clamp_p;
@@ -907,10 +917,10 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
 
     /* J (Punch / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
     if (tap & IN_PUNCH) {
-        /* 1. Interact with Soul Shrine */
+        /* 1. Interact with Soul Bonfire (generous approach hitbox) */
         if (!g->in_boss_fight) {
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
-                if (fabsf(p->x - g->shrine_x[s]) < 28.0f && p->y < ROAD_TOP + 16.0f) {
+                if (fabsf(p->x - g->shrine_x[s]) < 34.0f && p->y < ROAD_TOP + 22.0f) {
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
                     g->last_shrine_idx = s;
@@ -954,9 +964,14 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                 goto clamp_p;
             }
         }
-        /* 3. Throw Bomb Gourd if equipped */
+        /* 3. Throw Bomb Gourd if equipped (honors ART_FRAGILE_MIGHT on final durability!) */
         if (g->eq_wpn >= 0 && g->bag[g->eq_wpn].wclass == WPN_BOMB) {
-            spawn_proj(g, 1, 1, g->bag[g->eq_wpn].mod, p->x + p->facing * 12, p->y, 14.0f, p->facing * 3.2f, 36, 40);
+            int bdmg = 36;
+            if (g->bag[g->eq_wpn].dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
+                bdmg *= 3;
+                spawn_ftext(g, p->x - 16, p->y - 46, "3X BLAST!", SH_PALE);
+            }
+            spawn_proj(g, 1, 1, g->bag[g->eq_wpn].mod, p->x + p->facing * 12, p->y, 14.0f, p->facing * 3.2f, bdmg, 40);
             if (--g->bag[g->eq_wpn].dur == 0) {
                 for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
                 g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
@@ -974,12 +989,19 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        /* 5. Classic 3-Hit Punch Combo (MOD_SWIFT weapons recover faster!) */
+        /* 5. Classic 3-Hit Punch Combo (MOD_SWIFT / WPN_KATANA / WPN_CLAWS recover faster!) */
         int step = (p->combo_window > 0) ? ((p->combo_step + 1) % 3) : 0;
         p->combo_step = step; p->kick_step = 1; p->combo_window = 24;
         p->state = (ActionState)(ST_PUNCH1 + step);
-        int swift_wpn = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].mod == MOD_SWIFT);
-        p->state_timer = (step == 2) ? (swift_wpn ? 10 : 14) : (swift_wpn ? 7 : 10);
+        int fast_bonus = 0;
+        if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+            WeaponItem *ew = &g->bag[g->eq_wpn];
+            if (ew->mod == MOD_SWIFT) fast_bonus += 3;
+            if (ew->wclass == WPN_CLAWS) fast_bonus += 3;
+            else if (ew->wclass == WPN_KATANA) fast_bonus += 2;
+        }
+        int base_t = (step == 2) ? 14 : 10;
+        p->state_timer = (base_t - fast_bonus > 6) ? (base_t - fast_bonus) : 6;
         p->hit_done = 0;
         sound_play(SFX_PUNCH);
         goto clamp_p;

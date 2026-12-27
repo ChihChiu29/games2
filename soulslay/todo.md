@@ -27,7 +27,7 @@
 
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
-- [ongoing] **9. Pass `locationId` to `getBiomeBg` in `OverlayScreens` (`OverlayScreens.tsx`)** — Pass `state.currentNodeId` so Reward/Death screens keep the exact battle arena variant instead of snapping to variant #1.
-- [not started] **10. Stop `WorldMapScreen` from Hijacking `Tab` Globally (`WorldMapScreen.tsx`)** — Bind overview toggle to `M` only so keyboard `Tab` focus navigation works cleanly.
+- [done@2026-12-27 14:43] **9. Pass `locationId` to `getBiomeBg` in `OverlayScreens` (`OverlayScreens.tsx`)** — Pass `state.currentNodeId` so Reward/Death screens keep the exact battle arena variant instead of snapping to variant #1.
+- [ongoing] **10. Stop `WorldMapScreen` from Hijacking `Tab` Globally (`WorldMapScreen.tsx`)** — Bind overview toggle to `M` only so keyboard `Tab` focus navigation works cleanly.
 - [not started] **11. Prune Dead Legacy CSS Rules (`styles.css`)** — Remove unused `.map-loot-preview`, `.bonfire-medallion-orb`, `.card-art-frame`, `.card-desc`, `.soul-altar-*`, and `.combat-stage-backdrop`.
 - [not started] **12. Sync Minor Doc Drift in `docs/gen_ui.md` (`docs/gen_ui.md`)** — Update `BIOME_STAGE_SPECS` → `BIOME_STAGE_VARIANTS`, remove obsolete CSS class names, and align Bonfire/Relic descriptions with `v4.2.x`.

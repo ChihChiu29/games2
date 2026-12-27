@@ -8,7 +8,8 @@ import { BloodDropIcon, CoinBagIcon, CrownIcon, RelicArtIcon, ShrineIcon, SoulFl
 import type { GlossaryEntry } from '../glossary';
 
 function getBiomeBackdrop(state: GameState): string {
-  return getBiomeBg(state.map.nodes[state.currentNodeId]?.biomeId);
+  const nodeId = state.reward?.sourceNodeId ?? state.currentNodeId;
+  return getBiomeBg(state.map.nodes[nodeId]?.biomeId, nodeId);
 }
 
 export function RewardScreen({

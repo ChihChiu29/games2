@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.18 (Round 4 Task #9: Pass `locationId` to `getBiomeBg` in `OverlayScreens` — OTA Only)
+- **Seamless Arena Continuity (`OverlayScreens.tsx`):** Updated `getBiomeBackdrop` to pass `state.reward?.sourceNodeId ?? state.currentNodeId` as the second argument to `getBiomeBg` so Reward and Death screens keep the exact location-specific battle arena variant instead of snapping back to variant #1.
+
 ### Content v4.2.17 (Round 4 Task #8: Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans — OTA Only)
 - **Zero-Allocation 60 FPS Map Walking (`WorldMapScreen.tsx`, `game.ts`):** Narrowed `visibleNodes` dependencies from `[allNodes, isDev, state]` to `[allNodes, isDev]` (preventing `visibleNodes` and `sortedStaticDepthItems` from rebuilding on every walk commit), reused `allNodesRef` in the 60 FPS RAF trigger loop, and added a `WeakMap`-backed `getNodeList` cache + squared-distance scan in `getBlockingRegionGate`, `getNearbyInteractableNode`, and `updatePlayerPositionAction` to eliminate per-frame `Object.values(state.map.nodes)` allocations.
 

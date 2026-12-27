@@ -43,8 +43,19 @@ export function GiftSnackDialog({
             key={f.userId}
             style={[styles.primaryBtn, { width: '100%', marginTop: 8 }]}
             onPress={() => {
+              if (state.isOffline) {
+                notify.toast(
+                  t3(
+                    lang,
+                    '⚠️ Offline — reconnect to gift snacks',
+                    '⚠️ 離線中 — 連線後才能贈送點心',
+                    '⚠️ 오프라인 — 연결 후 간식을 선물할 수 있어요',
+                  ),
+                  'warning',
+                );
+                return;
+              }
               PawPartyBridge.giftSnack(foodId, f.userId, f.displayName);
-              notify.toast(isZh ? `🎁 已送點心給 ${f.displayName}！` : `🎁 Sent snack to ${f.displayName}!`);
               onClose();
             }}
           >

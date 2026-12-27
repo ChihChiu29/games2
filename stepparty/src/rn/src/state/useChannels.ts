@@ -14,7 +14,7 @@ export function useChannels(state: PawPartyState | null) {
     const stepSourceBadge =
       stepStatus === 'HEALTH_CONNECT_READY'
         ? '💚 Health Connect'
-        : stepStatus === 'SENSOR_FALLBACK'
+        : stepStatus === 'HARDWARE_SENSOR_FALLBACK' || stepStatus === 'SENSOR_FALLBACK'
           ? t3(lang, '📱 Step Sensor', '📱 手機計步器', '📱 기기 만보기')
           : stepStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION'
             ? t3(lang, '⚠️ Allow Steps', '⚠️ 需授權計步', '⚠️ 걸음 권한 필요')

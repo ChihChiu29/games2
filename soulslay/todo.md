@@ -7,8 +7,8 @@
 
 ## S0 — Critical Ship-Blockers & User Playtest Directives
 
-- [ongoing] **U1. True Zero-Preview Discovery-by-Triggering (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`)** — Undiscovered non-boss nodes (enemies, elites, events, chests, shops, unlit bonfires) show **nothing** on the map in NORMAL mode until triggered/entered. Walking into trigger range of an undiscovered enemy, event, chest, or bonfire immediately triggers it (and marks it discovered). Only boss arenas show atmospheric boss fog when approached/revealed.
-- [not started] **U2. Universal Character & Enemy Size Rescaling (`artMap.ts`, `CombatScreen.tsx`, `styles.css`, `engine.test.ts`)** — Audit and universally rescale all 6 playable characters, Osty, and all 48 enemies/bosses using opaque bounding-box fill normalization + lore-accurate visual height tiers (small critters < humanoids/heroes < brutes/elites < towering bosses) on desktop and mobile/480p.
+- [done@2026-12-27 14:29] **U1. True Zero-Preview Discovery-by-Triggering (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`)** — Undiscovered non-boss nodes (enemies, elites, events, chests, shops, unlit bonfires) show **nothing** on the map in NORMAL mode until triggered/entered. Walking into trigger range of an undiscovered enemy, event, chest, or bonfire immediately triggers it (and marks it discovered). Only boss arenas show atmospheric boss fog when approached/revealed.
+- [ongoing] **U2. Universal Character & Enemy Size Rescaling (`artMap.ts`, `CombatScreen.tsx`, `styles.css`, `engine.test.ts`)** — Audit and universally rescale all 6 playable characters, Osty, and all 48 enemies/bosses using opaque bounding-box fill normalization + lore-accurate visual height tiers (small critters < humanoids/heroes < brutes/elites < towering bosses) on desktop and mobile/480p.
 - [done@2026-12-27 14:08] **1. Fix Corrupt Heart `Beat of Death` Routed as Enemy Attack (`combat.ts`)** — Add `isBeatOfDeath?: boolean` to `applyDamageToPlayer` (included in `isNonAttack`, excluded from retaliation) so `Beat of Death` ignores Wrath/Vulnerable scaling, does not strip Plated Armor, and never triggers Bronze Scales/Thorns/Flame Barrier.
 
 ---

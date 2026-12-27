@@ -23,6 +23,7 @@ import {
 
 export const POI_DISCOVER_RADIUS = 175;
 export const POI_INTERACT_RADIUS = 105;
+export const POI_TRIGGER_RADIUS = 52;
 export const ENEMY_TRIGGER_RADIUS = 48;
 export const ELITE_TRIGGER_RADIUS = 56;
 export const BOSS_TRIGGER_RADIUS = 72;
@@ -149,6 +150,8 @@ export function getNearbyInteractableNode(state: GameState): import('./types').M
       continue;
     }
     if ((node.type === 'event' || node.type === 'treasure') && !node.active) continue;
+    // True zero-preview: in NORMAL mode, never show an Interact prompt for an undiscovered POI
+    if (state.gameMode !== 'dev' && !node.discovered && !node.visited && !node.lit) continue;
     if (state.gameMode !== 'dev' && getBlockingGateForNode(state, node)) continue;
     const d = Math.hypot(node.x - state.playerX, node.y - state.playerY);
     if (d <= POI_INTERACT_RADIUS && d < bestDist) {
@@ -223,12 +226,14 @@ export function updatePlayerPositionAction(
   let nearestNodeId = prevState.currentNodeId;
   let nearestNodeDist = Infinity;
 
-  // 1. Read-only scan to discover nearby POIs, kindle bonfires, recover bloodstains, and check hostile triggers
-  const newlyDiscoveredIds: string[] = [];
+  // 1. Read-only scan to check hostile triggers, event/treasure/first-shop auto-triggers, bonfire kindles, and bloodstains.
+  // True zero-preview discovery: non-boss POIs are NEVER pre-discovered by proximity — players learn by triggering them!
   let kindledBonfire: import('./types').MapNode | null = null;
   let recoveredBloodstain = false;
   let hostileTrigger: import('./types').MapNode | null = null;
   let hostileDist = Infinity;
+  let poiAutoTrigger: import('./types').MapNode | null = null;
+  let poiAutoDist = Infinity;
 
   for (const node of Object.values(prevState.map.nodes)) {
     const d = Math.hypot(node.x - nextX, node.y - nextY);
@@ -237,16 +242,12 @@ export function updatePlayerPositionAction(
       nearestNodeId = node.id;
     }
 
-    if (d <= POI_DISCOVER_RADIUS && !node.discovered) {
-      newlyDiscoveredIds.push(node.id);
-    }
-
-    // Auto-kindle bonfires when you walk right beside them (only if not sealed behind an undefeated gate boss, or in DEV mode)
+    // Auto-kindle bonfires when you walk right onto them (only if not sealed behind an undefeated gate boss, or in DEV mode)
     if (
       !kindledBonfire &&
       node.type === 'bonfire' &&
       !node.lit &&
-      d <= POI_INTERACT_RADIUS &&
+      d <= POI_TRIGGER_RADIUS &&
       (prevState.gameMode === 'dev' || !getBlockingGateForNode(prevState, node))
     ) {
       kindledBonfire = node;
@@ -278,17 +279,27 @@ export function updatePlayerPositionAction(
         hostileDist = d;
       }
     }
+
+    // Non-hostile discovery-by-triggering: active Events, Treasure chests, and first-time Shops auto-trigger on contact
+    if (
+      ((node.type === 'event' && node.active && !node.cleared) ||
+        (node.type === 'treasure' && node.active && !node.cleared) ||
+        (node.type === 'shop' && !node.discovered)) &&
+      d <= POI_TRIGGER_RADIUS &&
+      d < poiAutoDist
+    ) {
+      if (prevState.gameMode !== 'dev' && getBlockingGateForNode(prevState, node)) continue;
+      poiAutoTrigger = node;
+      poiAutoDist = d;
+    }
   }
 
-  // Only deep-clone when transitioning into combat (rare, once per battle)
+  // Only deep-clone when transitioning into combat or triggering an event/chest/first-time shop
   if (hostileTrigger) {
     const state = cloneState(prevState);
     state.playerX = nextX;
     state.playerY = nextY;
     addExploredFogCircle(state, nextX, nextY);
-    for (const id of newlyDiscoveredIds) {
-      if (state.map.nodes[id]) state.map.nodes[id].discovered = true;
-    }
     if (kindledBonfire && state.map.nodes[kindledBonfire.id]) {
       const bf = state.map.nodes[kindledBonfire.id];
       bf.lit = true;
@@ -309,22 +320,57 @@ export function updatePlayerPositionAction(
     return startCombat(state, triggerNode, registry);
   }
 
+  if (poiAutoTrigger) {
+    const state = cloneState(prevState);
+    state.playerX = nextX;
+    state.playerY = nextY;
+    addExploredFogCircle(state, nextX, nextY);
+    if (kindledBonfire && state.map.nodes[kindledBonfire.id]) {
+      const bf = state.map.nodes[kindledBonfire.id];
+      bf.lit = true;
+      bf.cleared = true;
+      bf.discovered = true;
+      bf.visited = true;
+      state.lastBonfireNodeId = bf.id;
+    }
+    if (recoveredBloodstain && state.bloodstain) {
+      state.souls += state.bloodstain.souls;
+      state.bloodstain = null;
+    }
+    const triggerNode = state.map.nodes[poiAutoTrigger.id];
+    triggerNode.discovered = true;
+    triggerNode.visited = true;
+    state.currentNodeId = triggerNode.id;
+    state.toast = null;
+    if (triggerNode.type === 'event') {
+      state.event = {
+        nodeId: triggerNode.id,
+        eventId: triggerNode.eventId ?? Object.keys(registry.events)[0],
+        resolved: false,
+        outcomeText: '',
+      };
+      state.screen = 'event';
+      return state;
+    }
+    if (triggerNode.type === 'treasure') {
+      return openTreasureNode(state, triggerNode, registry);
+    }
+    if (triggerNode.type === 'shop') {
+      return openShop(state, triggerNode.id, registry);
+    }
+  }
+
   // Fast path: structural sharing (zero full JSON clone during free-roam walking!)
   let nextNodes = prevState.map.nodes;
-  if (newlyDiscoveredIds.length > 0 || kindledBonfire) {
+  if (kindledBonfire) {
     nextNodes = { ...prevState.map.nodes };
-    for (const id of newlyDiscoveredIds) {
-      nextNodes[id] = { ...nextNodes[id], discovered: true };
-    }
-    if (kindledBonfire) {
-      nextNodes[kindledBonfire.id] = {
-        ...nextNodes[kindledBonfire.id],
-        lit: true,
-        cleared: true,
-        discovered: true,
-        visited: true,
-      };
-    }
+    nextNodes[kindledBonfire.id] = {
+      ...nextNodes[kindledBonfire.id],
+      lit: true,
+      cleared: true,
+      discovered: true,
+      visited: true,
+    };
   }
 
   const nextMap = nextNodes === prevState.map.nodes ? prevState.map : { ...prevState.map, nodes: nextNodes };

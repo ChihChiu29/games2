@@ -7,8 +7,8 @@ import {
   ELITE_TRIGGER_RADIUS,
   ENEMY_TRIGGER_RADIUS,
   FOG_LANTERN_RADIUS,
-  POI_DISCOVER_RADIUS,
   POI_INTERACT_RADIUS,
+  POI_TRIGGER_RADIUS,
   getBlockingRegionGate,
   getNearbyInteractableNode,
   isNodeDiscovered,
@@ -355,11 +355,16 @@ export function WorldMapScreen({
           if (!needsImmediateCommit) {
             for (const n of Object.values(s.map.nodes)) {
               const d = Math.hypot(n.x - step.x, n.y - step.y);
-              if (!n.discovered && d <= POI_DISCOVER_RADIUS) {
+              if (n.type === 'bonfire' && !n.lit && d <= POI_TRIGGER_RADIUS + 2) {
                 needsImmediateCommit = true;
                 break;
               }
-              if (n.type === 'bonfire' && !n.lit && d <= POI_INTERACT_RADIUS) {
+              if (
+                ((n.type === 'event' && n.active && !n.cleared) ||
+                  (n.type === 'treasure' && n.active && !n.cleared) ||
+                  (n.type === 'shop' && !n.discovered)) &&
+                d <= POI_TRIGGER_RADIUS + 2
+              ) {
                 needsImmediateCommit = true;
                 break;
               }
@@ -571,11 +576,11 @@ export function WorldMapScreen({
     return { bossesSlainCount: bossesSlain, totalBossesCount: totalBosses, litBonfiresCount: litBonfires };
   }, [allNodes]);
 
-  // Memoize active bosses for fog curtain layer and pre-sort static 2.5D structures + POIs
-  // (ArchitecturalStructure3D elements are pre-instantiated so 60 FPS hero frames skip diffing them!)
+  // Memoize ALL active bosses for the swirling boss fog curtain (the sole exception to zero-preview:
+  // boss arenas are surrounded by atmospheric fog once your lantern nears them, while the boss icon itself stays hidden until triggered!)
   const activeBossNodes = useMemo(
-    () => visibleNodes.filter((n) => n.type === 'boss' && n.active),
-    [visibleNodes],
+    () => allNodes.filter((n) => n.type === 'boss' && n.active),
+    [allNodes],
   );
 
   const sortedStaticDepthItems = useMemo(() => {

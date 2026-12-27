@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.13 (User Directive U1: True Zero-Preview Discovery-by-Triggering — OTA Only)
+- **Zero-Preview Discovery (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`):** Removed blanket proximity pre-discovery (`POI_DISCOVER_RADIUS`) and hid `getNearbyInteractableNode` prompts for undiscovered POIs in NORMAL mode so enemies, events, chests, shops, and unlit bonfires reveal **nothing** until triggered. Walking into trigger range (`POI_TRIGGER_RADIUS = 52`) of an active event, treasure chest, or first-time shop now auto-triggers it immediately (just like enemies), while active boss arenas remain the sole exception with their swirling atmospheric boss fog curtain.
+
 ### Content v4.2.12 (Round 4 Task #5 Fix: Clean Hover Shadow on `.map-interact-fab` & Explicit Border Reset on `.atlas-whisper-nav` — OTA Only)
 - **Clip-Path Hover Polish (`styles.css`):** Replaced outer `box-shadow` on `.map-interact-fab:hover` with `inset` ring + `filter: drop-shadow(...)` so hover never strips the inset border or gets clipped by `clip-path`, added explicit `border: none; border-radius: 0;` to `.atlas-whisper-nav` controls, and added `.boss-mechanic-badge.time-warp.urgent:hover` brightness feedback.
 

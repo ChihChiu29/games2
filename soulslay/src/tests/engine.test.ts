@@ -529,10 +529,14 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(isNodeDiscovered(run, 'gl_corrupt_heart')).toBe(false);
     expect(isNodeDiscovered(run, 'ex_strait_tower')).toBe(false);
 
-    // Walking near ex_courtyard discovers it
+    // Walking near ex_courtyard (dist 80, outside trigger range) still reveals NOTHING;
+    // stepping into trigger range triggers combat and discovers it!
     const courtyard = run.map.nodes['ex_courtyard'];
-    const walked = updatePlayerPositionAction(run, courtyard.x + 80, courtyard.y, CONTENT_REGISTRY);
-    expect(isNodeDiscovered(walked, 'ex_courtyard')).toBe(true);
+    const walkedNear = updatePlayerPositionAction(run, courtyard.x + 80, courtyard.y, CONTENT_REGISTRY);
+    expect(isNodeDiscovered(walkedNear, 'ex_courtyard')).toBe(false);
+    const triggered = updatePlayerPositionAction(walkedNear, courtyard.x + 20, courtyard.y, CONTENT_REGISTRY);
+    expect(triggered.screen).toBe('combat');
+    expect(isNodeDiscovered(triggered, 'ex_courtyard')).toBe(true);
 
     // Toggle to DEV mode: all 81 core nodes revealed
     run = toggleGameModeAction(run);
@@ -576,21 +580,56 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const landStep = resolveWorldMovement(run.playerX, run.playerY, 10, -10, 14);
     expect(landStep.moved).toBe(true);
 
-    // Already starts in NORMAL mode: verify proximity discovery + lantern Fog of War
+    // Already starts in NORMAL mode: verify TRUE zero-preview discovery-by-triggering!
     expect(run.gameMode).toBe('normal');
     const shop = run.map.nodes.ex_strait_tower;
     expect(shop.discovered).toBe(false);
 
-    // Walk within discovery/interact distance of Shop -> discovers it WITHOUT auto-opening!
-    run = updatePlayerPositionAction(run, shop.x - 45, shop.y, CONTENT_REGISTRY);
+    // Walking nearby (distance 90, outside trigger radius 52) reveals NOTHING — no pre-discovery, no interact prompt!
+    run = updatePlayerPositionAction(run, shop.x - 90, shop.y, CONTENT_REGISTRY);
     expect(run.screen).toBe('map');
-    expect(run.map.nodes.ex_strait_tower.discovered).toBe(true);
-    expect(getNearbyInteractableNode(run)?.id).toBe('ex_strait_tower');
+    expect(run.map.nodes.ex_strait_tower.discovered).toBe(false);
+    expect(getNearbyInteractableNode(run)).toBeNull();
 
-    // Triggering interact button / clicking discovered shop while close opens it!
+    // Walking into trigger range of an undiscovered Shop auto-triggers it AND discovers it!
+    run = updatePlayerPositionAction(run, shop.x - 30, shop.y, CONTENT_REGISTRY);
+    expect(run.screen).toBe('shop');
+    expect(run.map.nodes.ex_strait_tower.discovered).toBe(true);
+    run.screen = 'map';
+
+    // Once discovered, walking next to the shop does NOT trap you in a loop; interact prompt is now shown!
+    run = updatePlayerPositionAction(run, shop.x - 35, shop.y, CONTENT_REGISTRY);
+    expect(run.screen).toBe('map');
+    expect(getNearbyInteractableNode(run)?.id).toBe('ex_strait_tower');
     run = interactWithNodeAction(run, 'ex_strait_tower', CONTENT_REGISTRY);
     expect(run.screen).toBe('shop');
     run.screen = 'map';
+
+    // Walking into an undiscovered Event or Treasure chest auto-triggers it immediately (and shows nothing before trigger!)
+    const eventNode = Object.values(run.map.nodes).find((n) => n.areaIndex === 0 && n.type === 'event' && n.active);
+    expect(eventNode).toBeTruthy();
+    if (eventNode) {
+      run = updatePlayerPositionAction(run, eventNode.x - 90, eventNode.y, CONTENT_REGISTRY);
+      expect(run.map.nodes[eventNode.id].discovered).toBe(false);
+      run = updatePlayerPositionAction(run, eventNode.x - 20, eventNode.y, CONTENT_REGISTRY);
+      expect(run.screen).toBe('event');
+      expect(run.map.nodes[eventNode.id].discovered).toBe(true);
+      run.screen = 'map';
+      run.event = null;
+    }
+
+    const chestNode = Object.values(run.map.nodes).find((n) => n.areaIndex === 0 && n.type === 'treasure' && n.active);
+    expect(chestNode).toBeTruthy();
+    if (chestNode) {
+      run = updatePlayerPositionAction(run, chestNode.x - 90, chestNode.y, CONTENT_REGISTRY);
+      expect(run.map.nodes[chestNode.id].discovered).toBe(false);
+      run = updatePlayerPositionAction(run, chestNode.x - 20, chestNode.y, CONTENT_REGISTRY);
+      expect(run.screen).toBe('reward');
+      expect(run.map.nodes[chestNode.id].discovered).toBe(true);
+      expect(run.map.nodes[chestNode.id].cleared).toBe(true);
+      run.screen = 'map';
+      run.reward = null;
+    }
 
     // Bonfire teleport works right from the beginning!
     run = interactWithNodeAction(run, 'ex_bonfire_south', CONTENT_REGISTRY);
@@ -599,11 +638,15 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.playerY).toBe(run.map.nodes.ex_bonfire_south.y);
     run.screen = 'map';
 
-    // Walking close to an active hostile enemy AUTO-TRIGGERS combat immediately!
+    // Walking near an undiscovered enemy (distance 90) shows nothing; stepping into trigger range AUTO-TRIGGERS combat!
     const enemyNode = run.map.nodes.ex_south_ruins;
+    run = updatePlayerPositionAction(run, enemyNode.x - 90, enemyNode.y, CONTENT_REGISTRY);
+    expect(run.screen).toBe('map');
+    expect(run.map.nodes.ex_south_ruins.discovered).toBe(false);
     run = updatePlayerPositionAction(run, enemyNode.x - 20, enemyNode.y, CONTENT_REGISTRY);
     expect(run.screen).toBe('combat');
     expect(run.combat?.nodeId).toBe('ex_south_ruins');
+    expect(run.map.nodes.ex_south_ruins.discovered).toBe(true);
   });
 
   it('enforces strict semantic card art matching (Defend/Block Skills never get weapon/dagger art, Attacks never get shield/defend art)', () => {

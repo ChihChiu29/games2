@@ -881,7 +881,7 @@ function applyDamageToPlayer(
       blocked,
       value: 0,
     });
-    combat.log.push(`🛡 Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
+    combat.log.push(`Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
   } else if (dmg > 0) {
     // Defect Buffer: prevent the next time you would lose HP!
     if ((combat.playerStatuses.buffer ?? 0) > 0) {
@@ -927,7 +927,7 @@ function applyDamageToPlayer(
         } else {
           combat.log.push(
             blocked > 0
-              ? `${attackerName} hit for ${dmg} HP (🛡 blocked ${blocked}).`
+              ? `${attackerName} hit for ${dmg} HP (blocked ${blocked}).`
               : `${attackerName} dealt ${dmg} damage!`,
           );
         }

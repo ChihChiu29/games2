@@ -4,6 +4,7 @@ export interface GlossaryEntry {
   title: string;
   body: string;
   icon?: string;
+  sigilKey?: string;
   accent?: string;
   relicId?: string;
 }
@@ -417,23 +418,31 @@ export const KEYWORD_GLOSSARY: Record<string, GlossaryEntry> = {
 export function getCardKeywords(def: CardDef): GlossaryEntry[] {
   const found: GlossaryEntry[] = [];
   const seen = new Set<string>();
-  const add = (entry?: GlossaryEntry) => {
+  const add = (entry: GlossaryEntry | undefined, sigilKey?: string) => {
     if (entry && !seen.has(entry.title)) {
       seen.add(entry.title);
-      found.push(entry);
+      found.push(sigilKey ? { ...entry, sigilKey } : entry);
     }
   };
-  if (def.exhaust) add(KEYWORD_GLOSSARY.Exhaust);
-  if (def.retain) add(KEYWORD_GLOSSARY.Retain);
-  if (def.ethereal) add(KEYWORD_GLOSSARY.Ethereal);
-  if (def.innate) add(KEYWORD_GLOSSARY.Innate);
+  if (def.exhaust) add(KEYWORD_GLOSSARY.Exhaust, 'exhaust');
+  if (def.retain) add(KEYWORD_GLOSSARY.Retain, 'retain');
+  if (def.ethereal) add(KEYWORD_GLOSSARY.Ethereal, 'ethereal');
+  if (def.innate) add(KEYWORD_GLOSSARY.Innate, 'innate');
 
   const scanSteps = (steps: CardDef['effects']) => {
     for (const step of steps) {
-      if (step.kind === 'apply_status' || step.kind === 'double_status' || step.kind === 'damage_per_status') {
-        add(STATUS_GLOSSARY[step.status]);
+      if (
+        step.kind === 'apply_status' ||
+        step.kind === 'double_status' ||
+        step.kind === 'damage_per_status' ||
+        step.kind === 'damage_if_status' ||
+        step.kind === 'apply_status_random_bounces'
+      ) {
+        add(STATUS_GLOSSARY[step.status], step.status);
+      } else if (step.kind === 'temp_strength_down') {
+        add(STATUS_GLOSSARY.strength, 'strength');
       } else if (step.kind === 'set_stance' && step.stance !== 'none') {
-        add(STANCE_GLOSSARY[step.stance]);
+        add(STANCE_GLOSSARY[step.stance], step.stance);
       } else if ('then' in step && Array.isArray(step.then)) {
         scanSteps(step.then);
         if ('elseSteps' in step && Array.isArray(step.elseSteps)) {

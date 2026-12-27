@@ -1132,8 +1132,9 @@ export function CombatScreen({
         <div className="keyword-callout-stack" data-testid="keyword-callouts">
           {focusedKeywords.map((kw) => (
             <div key={kw.title} className="keyword-callout-chip">
-              <strong>
-                {kw.icon} {kw.title}
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: kw.accent }}>
+                <StatusSigilIcon status={kw.sigilKey ?? kw.title.toLowerCase()} size={13} />
+                {kw.title}
               </strong>
               <span>{kw.body}</span>
             </div>

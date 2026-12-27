@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.14 (Round 2 Task #10: Complete SVG Status Sigils & Zero Combat Emojis — OTA Only)
+- **Full SVG Status & Keyword Sigils (`GameIcons.tsx`, `glossary.ts`, `CombatScreen.tsx`, `combat.ts`):** Added custom Dark Paper SVG sigils for all 21 remaining `StatusId`s (`mantra`, `devotion`, `mark`, `intangible`, `wraith_form`, `artifact`, `forge`, `dark_embrace`, `rushdown`, `accuracy`, `fan_of_knives`, `burst`, `curiosity`, `deva`, `fasting`, `no_draw`, `retain_hand`, `combust`, `berserk`, `choked`, `tesla_coil`) plus card keywords (`exhaust`, `retain`, `ethereal`, `innate`), replaced raw glossary emojis in `.keyword-callout-chip` with `<StatusSigilIcon />`, and removed raw `🛡` emojis from `combat.ts` log messages.
+
 ### Content v4.0.13 (Round 2 Task #9: Boss Mechanic Counters in Combat UI — OTA Only)
 - **Boss Mechanic Badges (`CombatScreen.tsx`, `styles.css`):** Rendered live clickable `Time Warp` (`X/12` rotating clock dial, pulsing gold at `>= 10`) on `boss_time_eater`'s enemy plate and `Invincible` (`remaining/200` fill-bar cap meter) on `boss_corrupt_heart`'s enemy plate with detailed inspect popovers.
 

@@ -464,6 +464,145 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
           <path d="M10 3V17M4 6H16M5 6L3 12H7L5 6ZM15 6L13 12H17L15 6Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case 'mantra':
+    case 'devotion':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M10 5L12 10L10 15L8 10Z" fill="currentColor" />
+        </svg>
+      );
+    case 'mark':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="5.5" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M10 2V6M10 14V18M2 10H6M14 10H18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="10" cy="10" r="1.8" fill="currentColor" />
+        </svg>
+      );
+    case 'intangible':
+    case 'wraith_form':
+    case 'ethereal':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5C6.4 2.5 4.2 5.2 4.2 9.2V16.8L6.8 14.8L10 17L13.2 14.8L15.8 16.8V9.2C15.8 5.2 13.6 2.5 10 2.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <circle cx="8" cy="8.5" r="1.2" fill="#120c08" />
+          <circle cx="12" cy="8.5" r="1.2" fill="#120c08" />
+        </svg>
+      );
+    case 'artifact':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
+          <polygon points="10,5.5 13.8,7.8 13.8,12.2 10,14.5 6.2,12.2 6.2,7.8" fill="none" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'forge':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 7H17V10.5C15 11.5 13.5 12 13 13.5H15.5V16.5H4.5V13.5H7C6.5 12 5 11.5 3 10.5V7Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'dark_embrace':
+    case 'rushdown':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="8.5" height="12" rx="1.4" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <rect x="8" y="3" width="8.5" height="12" rx="1.4" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
+    case 'accuracy':
+    case 'fan_of_knives':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2L11.8 12.5H8.2L10 2Z" fill="currentColor" stroke="#120c08" strokeWidth="1" />
+          <path d="M4 5L8.2 13.2L6.2 14.5L4 5Z" fill="currentColor" stroke="#120c08" strokeWidth="1" />
+          <path d="M16 5L13.8 14.5L11.8 13.2L16 5Z" fill="currentColor" stroke="#120c08" strokeWidth="1" />
+          <rect x="8.5" y="13.5" width="3" height="4" rx="0.8" fill="currentColor" />
+        </svg>
+      );
+    case 'burst':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="8" cy="10" r="4.5" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="12.5" cy="10" r="4.5" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      );
+    case 'curiosity':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M2 10C4.2 5.8 7 4.5 10 4.5C13 4.5 15.8 5.8 18 10C15.8 14.2 13 15.5 10 15.5C7 15.5 4.2 14.2 2 10Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <circle cx="10" cy="10" r="2.6" fill="#120c08" />
+        </svg>
+      );
+    case 'deva':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="5" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <path d="M10 2V4.5M10 15.5V18M2 10H4.5M15.5 10H18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'fasting':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="6" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M5.5 5.5L14.5 14.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'no_draw':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="4.5" y="3" width="11" height="14" rx="1.6" stroke="currentColor" strokeWidth="1.7" />
+          <path d="M4.5 16L15.5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'retain_hand':
+    case 'retain':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5V16M6 6.5H14M5 12.5C5 15.2 7.2 17 10 17C12.8 17 15 15.2 15 12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="10" cy="4" r="1.8" fill="currentColor" />
+        </svg>
+      );
+    case 'combust':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2L12.2 6.8L17.5 5.5L14.2 10L17.5 14.5L12.2 13.2L10 18L7.8 13.2L2.5 14.5L5.8 10L2.5 5.5L7.8 6.8Z" fill="currentColor" stroke="#120c08" strokeWidth="1.1" />
+        </svg>
+      );
+    case 'berserk':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M4 5C4 9 6 12 10 16C14 12 16 9 16 5L13 8L10 4L7 8L4 5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'choked':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="11.5" r="5" stroke="currentColor" strokeWidth="2" />
+          <path d="M10 2.5V6.5M7.5 4.5H12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'tesla_coil':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3V17M6 7H14M5 11H15M7 15H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="10" cy="3.5" r="2.2" fill="currentColor" />
+        </svg>
+      );
+    case 'exhaust':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5C12.5 5.5 14.5 8 14 11.5C13.6 14.3 11.8 16.5 10 17.5C8.2 16.5 6.4 14.3 6 11.5C5.5 8 7.5 5.5 10 2.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <path d="M4 16L16 4" stroke="#120c08" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case 'innate':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2L12.4 7.6L18 10L12.4 12.4L10 18L7.6 12.4L2 10L7.6 7.6Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+        </svg>
+      );
     default:
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">

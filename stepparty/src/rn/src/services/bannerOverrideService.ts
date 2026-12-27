@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { PawPartyBridge } from '../nativeBridge';
+import { PawPartyBridge, waitForNativeGachaSettle } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSeason, GachaSkin, PawPartyState } from '../types';
 
@@ -194,14 +194,24 @@ function weightForSkin(sk: GachaSkin & { weight?: number }): number {
   }
 }
 
+let drawInFlight = false;
+
 /**
  * Performs a 100% Pure-OTA Gacha draw against any `GachaSeason` (global or overridden)
  * via `PlatformBridge.fs` using pure weighted RNG (no Star Dust / no pity guarantee).
+ * Guarded by an in-flight mutex and `waitForNativeGachaSettle` so rapid taps or recent
+ * native poke/feed/pin writes cannot cause overdraws or clobbered state.
  */
 export async function drawFromBanner(
   state: PawPartyState,
   season: GachaSeason | OverrideGachaSeason,
-): Promise<{ ok: true; roll: GachaRollData } | { ok: false; error: string; fallbackNative?: boolean }> {
+): Promise<
+  | { ok: true; roll: GachaRollData; spentBonus: boolean; spentCost: number }
+  | { ok: false; error: string; fallbackNative?: boolean }
+> {
+  if (drawInFlight) {
+    return { ok: false, error: 'Draw already in progress' };
+  }
   const uid = (state.profile.userId || '').trim();
   if (!uid || !PlatformBridge.isAvailable()) {
     return { ok: false, error: 'Bridge unavailable', fallbackNative: true };
@@ -209,92 +219,105 @@ export async function drawFromBanner(
   if (state.isOffline) {
     return { ok: false, error: 'Offline' };
   }
+  if (state.isSyncing) {
+    return { ok: false, error: 'Syncing steps — try again in a moment' };
+  }
   if (season.skins.length === 0) {
     return { ok: false, error: 'Empty banner' };
   }
 
-  const docPath = `users/${uid}/gacha/state`;
-  const doc = await PlatformBridge.fs.getDoc<{
-    spentSteps?: unknown;
-    bonusTickets?: unknown;
-    unlockedSkinIds?: unknown;
-    stepsPerDrawOverride?: unknown;
-  }>(docPath);
+  drawInFlight = true;
+  try {
+    // Wait for any 600ms debounced native poke/feed/pin saveGachaUserState() to flush first
+    await waitForNativeGachaSettle(1200);
 
-  if (!doc.exists || !doc.data || typeof doc.data.spentSteps !== 'number') {
-    return { ok: false, error: 'Gacha state not initialized yet', fallbackNative: true };
-  }
+    const docPath = `users/${uid}/gacha/state`;
+    const doc = await PlatformBridge.fs.getDoc<{
+      spentSteps?: unknown;
+      bonusTickets?: unknown;
+      unlockedSkinIds?: unknown;
+      stepsPerDrawOverride?: unknown;
+    }>(docPath);
 
-  const serverSpentSteps = Math.max(0, Math.floor(doc.data.spentSteps));
-  const serverBonusTickets =
-    typeof doc.data.bonusTickets === 'number' ? Math.max(0, Math.floor(doc.data.bonusTickets)) : 0;
-  const serverUnlocked = new Set<string>(
-    Array.isArray(doc.data.unlockedSkinIds)
-      ? doc.data.unlockedSkinIds.filter((x): x is string => typeof x === 'string')
-      : state.gachaState.unlockedSkinIds,
-  );
-  const stepsPerDrawOverride =
-    typeof doc.data.stepsPerDrawOverride === 'number' && doc.data.stepsPerDrawOverride > 0
-      ? Math.floor(doc.data.stepsPerDrawOverride)
-      : null;
-
-  const cost = Math.max(1, stepsPerDrawOverride ?? season.stepsPerDraw);
-  const remainingSteps = Math.max(0, state.gachaState.lifetimeSteps - serverSpentSteps);
-  const stepTickets = Math.floor(remainingSteps / cost);
-  if (serverBonusTickets + stepTickets <= 0) {
-    return { ok: false, error: 'Not enough tickets' };
-  }
-
-  // Pure weighted RNG across all skins in the banner (no pity / no Star Dust)
-  const pool = season.skins;
-  const totalWeight = pool.reduce((sum, sk) => sum + weightForSkin(sk), 0);
-  let pick = Math.floor(Math.random() * totalWeight);
-  let chosen = pool[pool.length - 1];
-  for (const sk of pool) {
-    const w = weightForSkin(sk);
-    if (pick < w) {
-      chosen = sk;
-      break;
+    if (!doc.exists || !doc.data || typeof doc.data.spentSteps !== 'number') {
+      return { ok: false, error: 'Gacha state not initialized yet', fallbackNative: true };
     }
-    pick -= w;
+
+    const serverSpentSteps = Math.max(0, Math.floor(doc.data.spentSteps));
+    const serverBonusTickets =
+      typeof doc.data.bonusTickets === 'number' ? Math.max(0, Math.floor(doc.data.bonusTickets)) : 0;
+    const serverUnlocked = new Set<string>(
+      Array.isArray(doc.data.unlockedSkinIds)
+        ? doc.data.unlockedSkinIds.filter((x): x is string => typeof x === 'string')
+        : state.gachaState.unlockedSkinIds,
+    );
+    const stepsPerDrawOverride =
+      typeof doc.data.stepsPerDrawOverride === 'number' && doc.data.stepsPerDrawOverride > 0
+        ? Math.floor(doc.data.stepsPerDrawOverride)
+        : null;
+
+    const cost = Math.max(1, stepsPerDrawOverride ?? season.stepsPerDraw);
+    const remainingSteps = Math.max(0, state.gachaState.lifetimeSteps - serverSpentSteps);
+    const stepTickets = Math.floor(remainingSteps / cost);
+    if (serverBonusTickets + stepTickets <= 0) {
+      return { ok: false, error: 'Not enough tickets' };
+    }
+
+    // Pure weighted RNG across all skins in the banner (no pity / no Star Dust)
+    const pool = season.skins;
+    const totalWeight = pool.reduce((sum, sk) => sum + weightForSkin(sk), 0);
+    let pick = Math.floor(Math.random() * totalWeight);
+    let chosen = pool[pool.length - 1];
+    for (const sk of pool) {
+      const w = weightForSkin(sk);
+      if (pick < w) {
+        chosen = sk;
+        break;
+      }
+      pick -= w;
+    }
+
+    const isNew = !serverUnlocked.has(chosen.id);
+    const useBonus = serverBonusTickets > 0;
+    const nowMs = Date.now();
+
+    const skinMetaPayload: Record<string, unknown> = {
+      id: chosen.id,
+      nameEn: chosen.nameEn,
+      nameZh: chosen.nameZh,
+      rarity: chosen.rarity,
+      seasonId: season.seasonId,
+    };
+    if (chosen.nameKo) skinMetaPayload.nameKo = chosen.nameKo;
+    if (chosen.frame1Url) skinMetaPayload.frame1Url = chosen.frame1Url;
+    if (chosen.frame2Url) skinMetaPayload.frame2Url = chosen.frame2Url;
+    if (chosen.souvenirPostcardUrl) skinMetaPayload.souvenirPostcardUrl = chosen.souvenirPostcardUrl;
+
+    const updates: Record<string, unknown> = {
+      unlockedSkinIds: PlatformBridge.fs.arrayUnion(chosen.id),
+      [`unlockedSkinsMeta.${chosen.id}`]: skinMetaPayload,
+      updatedAt: nowMs,
+      expireAt: PlatformBridge.fs.timestampMs(nowMs + PLAYER_TTL_MS),
+    };
+    if (useBonus) {
+      updates.bonusTickets = PlatformBridge.fs.increment(-1);
+    } else {
+      updates.spentSteps = PlatformBridge.fs.increment(cost);
+    }
+
+    await PlatformBridge.fs.updateDoc(docPath, updates);
+    PawPartyBridge.loadGachaData();
+    return {
+      ok: true,
+      roll: {
+        skin: chosen,
+        isNew,
+        guaranteedByPity: false,
+      },
+      spentBonus: useBonus,
+      spentCost: useBonus ? 0 : cost,
+    };
+  } finally {
+    drawInFlight = false;
   }
-
-  const isNew = !serverUnlocked.has(chosen.id);
-  const useBonus = serverBonusTickets > 0;
-  const nowMs = Date.now();
-
-  const skinMetaPayload: Record<string, unknown> = {
-    id: chosen.id,
-    nameEn: chosen.nameEn,
-    nameZh: chosen.nameZh,
-    rarity: chosen.rarity,
-    seasonId: season.seasonId,
-  };
-  if (chosen.nameKo) skinMetaPayload.nameKo = chosen.nameKo;
-  if (chosen.frame1Url) skinMetaPayload.frame1Url = chosen.frame1Url;
-  if (chosen.frame2Url) skinMetaPayload.frame2Url = chosen.frame2Url;
-  if (chosen.souvenirPostcardUrl) skinMetaPayload.souvenirPostcardUrl = chosen.souvenirPostcardUrl;
-
-  const updates: Record<string, unknown> = {
-    unlockedSkinIds: PlatformBridge.fs.arrayUnion(chosen.id),
-    [`unlockedSkinsMeta.${chosen.id}`]: skinMetaPayload,
-    updatedAt: nowMs,
-    expireAt: PlatformBridge.fs.timestampMs(nowMs + PLAYER_TTL_MS),
-  };
-  if (useBonus) {
-    updates.bonusTickets = PlatformBridge.fs.increment(-1);
-  } else {
-    updates.spentSteps = PlatformBridge.fs.increment(cost);
-  }
-
-  await PlatformBridge.fs.updateDoc(docPath, updates);
-  PawPartyBridge.loadGachaData();
-  return {
-    ok: true,
-    roll: {
-      skin: chosen,
-      isNew,
-      guaranteedByPity: false,
-    },
-  };
 }

@@ -68,6 +68,25 @@ export async function fetchLatestGithubApkRelease(
   }
 }
 
+let lastNativeGachaMutationMs = 0;
+
+export function markNativeGachaMutation(): void {
+  lastNativeGachaMutationMs = Date.now();
+}
+
+/**
+ * Waits until at least `minQuietMs` have elapsed since the last native `saveGachaUserState()`
+ * trigger (poke 600ms debounce, feed, snack gift, postcard pin) so OTA Firestore writes to
+ * `users/{uid}/gacha/state` cannot be clobbered by a stale native flush.
+ */
+export async function waitForNativeGachaSettle(minQuietMs = 1200): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    const remaining = minQuietMs - (Date.now() - lastNativeGachaMutationMs);
+    if (remaining <= 0) return;
+    await new Promise<void>(resolve => setTimeout(resolve, remaining));
+  }
+}
+
 export const PawPartyBridge = {
   markBootHealthy: () => Native?.markBootHealthy(),
   getState: async (): Promise<PawPartyState | null> => {
@@ -130,10 +149,18 @@ export const PawPartyBridge = {
   loadGachaData: () => Native?.loadGachaData(),
   drawGacha: () => Native?.drawGacha(),
   dismissGachaResult: () => Native?.dismissGachaResult(),
-  pokePet: (skinId: string) => Native?.pokePet(skinId),
-  feedPet: (skinId: string, foodId: string) => Native?.feedPet(skinId, foodId),
-  giftSnack: (foodId: string, toUserId: string, toDisplayName: string) =>
-    Native?.giftSnack(foodId, toUserId, toDisplayName),
+  pokePet: (skinId: string) => {
+    markNativeGachaMutation();
+    return Native?.pokePet(skinId);
+  },
+  feedPet: (skinId: string, foodId: string) => {
+    markNativeGachaMutation();
+    return Native?.feedPet(skinId, foodId);
+  },
+  giftSnack: (foodId: string, toUserId: string, toDisplayName: string) => {
+    markNativeGachaMutation();
+    return Native?.giftSnack(foodId, toUserId, toDisplayName);
+  },
   equipAvatar: (payload: {
     avatarType: string;
     avatarId: string;
@@ -150,7 +177,10 @@ export const PawPartyBridge = {
   loadPostcards: () => Native?.loadPostcards(),
   acceptDeliveringPostcard: () => Native?.acceptDeliveringPostcard(),
   declineDeliveringPostcard: () => Native?.declineDeliveringPostcard(),
-  toggleShowoffPostcard: (id: string) => Native?.toggleShowoffPostcard(id),
+  toggleShowoffPostcard: (id: string) => {
+    markNativeGachaMutation();
+    return Native?.toggleShowoffPostcard(id);
+  },
   deletePostcard: (id: string) => Native?.deletePostcard(id),
   savePostcardToGallery: (id: string) => Native?.savePostcardToGallery(id),
   postBulletin: async (

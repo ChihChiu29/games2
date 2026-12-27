@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PawPartyBridge } from '../nativeBridge';
+import { PawPartyBridge, waitForNativeGachaSettle } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { FoodItem, PawPartyState } from '../types';
 
@@ -91,6 +91,7 @@ export const CoopGoalService = {
 
     inFlightWeeks.add(weekStart);
     try {
+      await waitForNativeGachaSettle(1200);
       const kvHit = await PlatformBridge.kv.get(`${KV_PREFIX}${weekStart}`).catch(() => null);
       if (kvHit === '1') {
         claimedWeeksCache.add(weekStart);

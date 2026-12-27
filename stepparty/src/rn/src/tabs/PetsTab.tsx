@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
@@ -25,9 +25,17 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
   const [drawingOverride, setDrawingOverride] = useState(false);
+  // Optimistic local spend deltas cleared as soon as native `loadGachaData()` emits updated state
+  const [pendingBonusSpent, setPendingBonusSpent] = useState(0);
+  const [pendingStepCostSpent, setPendingStepCostSpent] = useState(0);
   const overrideSeason = useBannerOverride(state);
   const activeSeason = overrideSeason ?? state.gachaSeason;
   const isDrawingAny = state.isDrawingGacha || drawingOverride;
+
+  useEffect(() => {
+    setPendingBonusSpent(0);
+    setPendingStepCostSpent(0);
+  }, [state.gachaState.bonusTickets, state.gachaState.spentSteps]);
 
   // Preserve per-user stepsPerDrawOverride if set; otherwise use activeSeason.stepsPerDraw
   const hasUserStepOverride =
@@ -37,16 +45,12 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
     1,
     hasUserStepOverride ? state.gachaState.effectiveStepsPerDraw : activeSeason.stepsPerDraw,
   );
-  const remainingSteps = Math.max(
-    0,
-    state.gachaState.lifetimeSteps - state.gachaState.spentSteps,
-  );
-  const activeAvailableTickets = overrideSeason
-    ? Math.floor(remainingSteps / activeStepsPerDraw) + state.gachaState.bonusTickets
-    : state.gachaState.availableTickets;
-  const activeStepsIntoTicket = overrideSeason
-    ? remainingSteps % activeStepsPerDraw
-    : state.gachaState.stepsIntoCurrentTicket;
+  const effectiveSpentSteps = state.gachaState.spentSteps + pendingStepCostSpent;
+  const effectiveBonusTickets = Math.max(0, state.gachaState.bonusTickets - pendingBonusSpent);
+  const remainingSteps = Math.max(0, state.gachaState.lifetimeSteps - effectiveSpentSteps);
+  const activeAvailableTickets =
+    Math.floor(remainingSteps / activeStepsPerDraw) + effectiveBonusTickets;
+  const activeStepsIntoTicket = remainingSteps % activeStepsPerDraw;
 
   const handleDrawGacha = async () => {
     if (isDrawingAny || activeAvailableTickets <= 0) return;
@@ -54,6 +58,11 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
     try {
       const res = await drawFromBanner(state, activeSeason);
       if (res.ok) {
+        if (res.spentBonus) {
+          setPendingBonusSpent(v => v + 1);
+        } else if (res.spentCost > 0) {
+          setPendingStepCostSpent(v => v + res.spentCost);
+        }
         dialog.openDialog({
           id: 'ota_gacha_result',
           render: (close, live) => (

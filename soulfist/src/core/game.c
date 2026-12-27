@@ -215,6 +215,33 @@ int game_continue(Game *g) {
     return 1;
 }
 
+/* Fisher-Yates shuffle so all NUM_AREAS get strictly unique Artifacts (0% duplicates!) */
+static void roll_unique_area_artifacts(Game *g) {
+    int pool[ART_COUNT];
+    int n_uncol = 0;
+    for (int i = 0; i < ART_COUNT; i++) {
+        if (!g->art_collected[i]) pool[n_uncol++] = i;
+    }
+    int n_total = n_uncol;
+    for (int i = 0; i < ART_COUNT; i++) {
+        if (g->art_collected[i]) pool[n_total++] = i;
+    }
+    /* Shuffle uncollected first so NG+ prioritizes remaining relics */
+    for (int i = n_uncol - 1; i > 0; i--) {
+        int j = (int)(hash_u32(g->world_seed ^ ((uint32_t)(i + 1) * 0x9E3779B9u)) % (uint32_t)(i + 1));
+        int tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    for (int i = n_total - 1; i > n_uncol; i--) {
+        int span = i - n_uncol + 1;
+        int j = n_uncol + (int)(hash_u32(g->world_seed ^ ((uint32_t)(i + 17) * 0x85EBCA6Bu)) % (uint32_t)span);
+        int tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    for (int a = 0; a < NUM_AREAS; a++) {
+        g->area_art_id[a] = pool[a];
+        g->area_art_x[a] = 620.0f + (float)(hash_u32(g->world_seed + (uint32_t)a * 71u) % 420);
+    }
+}
+
 void game_new_world(Game *g, uint32_t seed) {
     memset(g, 0, sizeof(*g));
     g->world_seed = seed ? seed : 0x501F157u;
@@ -227,14 +254,13 @@ void game_new_world(Game *g, uint32_t seed) {
     g->player.grab_target = -1;
     g->eq_wpn = -1;
 
-    /* Pre-roll persistent per-world modifiers per area + randomized Unique Artifact locations */
+    /* Pre-roll persistent per-world modifiers per area + unique randomized Artifact locations */
     for (int a = 0; a < NUM_AREAS; a++) {
         for (int m = 0; m < 4; m++) {
             g->area_mod_table[a][m] = (uint8_t)(1 + (hash_u32(g->world_seed + a * 17u + m * 53u) % (MOD_COUNT - 1)));
         }
-        g->area_art_id[a] = (int)(hash_u32(g->world_seed + (uint32_t)a * 131u) % ART_COUNT);
-        g->area_art_x[a] = 620.0f + (float)(hash_u32(g->world_seed + (uint32_t)a * 71u) % 420);
     }
+    roll_unique_area_artifacts(g);
 
     /* Starter Skill Kit: 1 Punch-branch & 1 Kick-branch starter skill (rest farmed!) */
     g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   g->area_mod_table[0][0], 1 };
@@ -248,14 +274,17 @@ void game_new_world(Game *g, uint32_t seed) {
     g->has_save = game_save(g);
 }
 
-static void add_weapon_to_bag(Game *g, WeaponItem w) {
+static int add_weapon_to_bag(Game *g, WeaponItem w) {
     if (g->bag_count < MAX_BAG_WPNS) {
         g->bag[g->bag_count] = w;
         if (g->eq_wpn < 0) g->eq_wpn = g->bag_count;
         g->bag_count++;
-    } else if (g->eq_wpn >= 0) {
+        return 1;
+    } else if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
         g->bag[g->eq_wpn] = w;
+        return 1;
     }
+    return 0; /* Bag full while bare-handed: do NOT delete drop! */
 }
 
 static int skill_target_slot(SkillId id) {
@@ -735,7 +764,11 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             if (!d->active || d->z > 6.0f) continue;
             if (fabsf(p->x - d->x) < 22.0f && fabsf(p->y - d->y) < 16.0f) {
                 if (d->kind == DROP_WEAPON) {
-                    add_weapon_to_bag(g, d->wpn);
+                    if (!add_weapon_to_bag(g, d->wpn)) {
+                        show_banner(g, "BAG FULL! EQUIP TO SWAP");
+                        sound_play(SFX_BLOCK);
+                        goto clamp_p;
+                    }
                     char b[40]; snprintf(b, sizeof(b), "GOT %s %s!", MOD_NAMES[d->wpn.mod], WPN_NAMES[d->wpn.wclass]);
                     show_banner(g, b);
                 } else if (d->kind == DROP_SKILL) {
@@ -1010,8 +1043,8 @@ static void start_ng_plus(Game *g) {
         for (int m = 0; m < 4; m++) {
             g->area_mod_table[a][m] = (uint8_t)(1 + (hash_u32(g->world_seed + (uint32_t)a * 17u + (uint32_t)m * 53u) % (MOD_COUNT - 1)));
         }
-        g->area_art_x[a] = 620.0f + (float)(hash_u32(g->world_seed + (uint32_t)a * 71u) % 420);
     }
+    roll_unique_area_artifacts(g);
     g->screen = GS_PLAYING;
     load_area(g, AREA_SLUMS, 0, 0);
     g->has_save = game_save(g);
@@ -1150,13 +1183,14 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     }
     if (g->screen == GS_SHRINE_MENU) {
         sound_tick(0);
-        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 5; g->menu_cursor = 0; }
-        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 4) % 5; g->menu_cursor = 0; }
+        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 6; g->menu_cursor = 0; }
+        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 5) % 6; g->menu_cursor = 0; }
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
         int warp_n = build_warp_list(g, wa, ws);
         int max_c = (g->menu_tab == 0) ? 5 :
                     (g->menu_tab == 1) ? (warp_n + 1) :
-                    (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) : 1;
+                    (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) :
+                    (g->menu_tab == 4) ? ART_COUNT : 1;
         if (g->menu_cursor >= max_c) g->menu_cursor = 0;
         if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % max_c;
         if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c;
@@ -1187,7 +1221,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->eq_wpn = g->menu_cursor;
                 g->has_save = game_save(g);
                 sound_play(SFX_PICKUP);
-            } else if (g->menu_tab == 4 && g->boss_defeated[g->area]) {
+            } else if (g->menu_tab == 5 && g->boss_defeated[g->area]) {
                 g->screen = GS_PLAYING;
                 load_area(g, g->area, 1, 1);
             }

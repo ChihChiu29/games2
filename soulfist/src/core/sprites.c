@@ -377,10 +377,10 @@ void draw_title_screen(const Game *g) {
 void draw_shrine_menu(const Game *g) {
     fb_box(20, 12, SCREEN_W - 40, 146, SH_INK);
     fb_text_center(19, "-- SOUL SHRINE --", SH_PALE);
-    static const char *TABS[5] = { "LEVEL", "WARP", "BAG", "SKILLS", "BOSS" };
-    for (int t = 0; t < 5; t++) {
-        int tx = 30 + t * 52;
-        if (t == g->menu_tab) fb_rect(tx - 2, 29, 46, 9, SH_PALE);
+    static const char *TABS[6] = { "LVL", "WARP", "BAG", "SKIL", "RELC", "BOSS" };
+    for (int t = 0; t < 6; t++) {
+        int tx = 28 + t * 44;
+        if (t == g->menu_tab) fb_rect(tx - 2, 29, 38, 9, SH_PALE);
         fb_text(tx, 31, TABS[t], (t == g->menu_tab) ? SH_INK : SH_MINT);
     }
     fb_rect(26, 40, SCREEN_W - 52, 1, SH_MINT);
@@ -429,14 +429,23 @@ void draw_shrine_menu(const Game *g) {
     } else if (g->menu_tab == 2) {
         snprintf(buf, sizeof(buf), "10-WEAPON BAG (%d/10)  J:EQUIP", g->bag_count);
         fb_text(34, 46, buf, SH_PALE);
-        for (int i = 0; i < g->bag_count && i < 6; i++) {
+        int vis = 6;
+        int start = 0;
+        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
+        if (start + vis > g->bag_count) start = g->bag_count - vis;
+        if (start < 0) start = 0;
+        for (int row = 0; row < vis && (start + row) < g->bag_count; row++) {
+            int i = start + row;
             const WeaponItem *w = &g->bag[i];
-            snprintf(buf, sizeof(buf), "%c %s %s (%d/%d)%s",
-                     (g->menu_cursor == i) ? '>' : ' ', MOD_NAMES[w->mod], WPN_NAMES[w->wclass],
+            snprintf(buf, sizeof(buf), "%c%2d.%s %s (%d/%d)%s",
+                     (g->menu_cursor == i) ? '>' : ' ', i + 1, MOD_NAMES[w->mod], WPN_NAMES[w->wclass],
                      w->dur, w->max_dur, (g->eq_wpn == i) ? "*" : "");
-            fb_text(34, 58 + i * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            fb_text(30, 58 + row * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
         }
+        if (start > 0) fb_text(282, 58, "^", SH_PALE);
+        if (start + vis < g->bag_count) fb_text(282, 118, "V", SH_PALE);
         if (g->bag_count == 0) fb_text(34, 66, "(FARM ENEMIES FOR WEAPONS!)", SH_MINT);
+        fb_text(34, 134, "W/S:SCROLL  J:EQUIP  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 3) {
         fb_text(34, 46, "6 COMBO SKILL SLOTS:", SH_PALE);
         static const char *SN[6] = { "<>+J:", "DU+J:", "DF+J:", "<>+I:", "DU+I:", "DF+I:" };
@@ -444,6 +453,34 @@ void draw_shrine_menu(const Game *g) {
             snprintf(buf, sizeof(buf), "%s %s %s", SN[i], MOD_NAMES[g->skills[i].mod], SKILL_NAMES[g->skills[i].id]);
             fb_text(34, 58 + i * 12, buf, (g->skills[i].id != SK_NONE) ? SH_PALE : SH_TEAL);
         }
+        fb_text(34, 134, "A/D:TAB   ESC:EXIT", SH_MINT);
+    } else if (g->menu_tab == 4) {
+        int col_cnt = 0;
+        for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) col_cnt++;
+        snprintf(buf, sizeof(buf), "RELICS COLLECTED (%d/%d):", col_cnt, ART_COUNT);
+        fb_text(34, 46, buf, SH_PALE);
+        int vis = 5;
+        int start = 0;
+        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
+        if (start + vis > ART_COUNT) start = ART_COUNT - vis;
+        if (start < 0) start = 0;
+        for (int row = 0; row < vis && (start + row) < ART_COUNT; row++) {
+            int idx = start + row;
+            snprintf(buf, sizeof(buf), "%c [%c] %s",
+                     (g->menu_cursor == idx) ? '>' : ' ',
+                     g->art_collected[idx] ? 'X' : ' ',
+                     g->art_collected[idx] ? ART_NAMES[idx] : "???");
+            fb_text(34, 58 + row * 12, buf, (g->menu_cursor == idx) ? SH_PALE : (g->art_collected[idx] ? SH_MINT : SH_TEAL));
+        }
+        if (start > 0) fb_text(282, 58, "^", SH_PALE);
+        if (start + vis < ART_COUNT) fb_text(282, 106, "V", SH_PALE);
+        fb_rect(28, 120, SCREEN_W - 56, 1, SH_TEAL);
+        if (g->art_collected[g->menu_cursor]) {
+            fb_text(30, 125, ART_DESCS[g->menu_cursor], SH_PALE);
+        } else {
+            fb_text(30, 125, "EXPLORE AREAS TO FIND THIS RELIC!", SH_MINT);
+        }
+        fb_text(34, 138, "W/S:BROWSE   A/D:TAB   ESC:EXIT", SH_MINT);
     } else {
         snprintf(buf, sizeof(buf), "AREA BOSS: %s", BOSS_DEFS[g->area].name);
         fb_text(34, 52, buf, SH_PALE);
@@ -454,6 +491,7 @@ void draw_shrine_menu(const Game *g) {
             fb_text(34, 72, "DEFEAT AREA BOSS FIRST TO", SH_MINT);
             fb_text(34, 84, "UNLOCK SHRINE REMATCH!", SH_MINT);
         }
+        fb_text(34, 134, "A/D:TAB   ESC:EXIT", SH_MINT);
     }
 }
 

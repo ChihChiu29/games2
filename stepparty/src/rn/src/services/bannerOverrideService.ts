@@ -75,6 +75,36 @@ let cachedKey = '';
 let cachedSeason: OverrideGachaSeason | null = null;
 let cachedAtMs = 0;
 
+// Shared optimistic spend store so App.tsx (bottom nav badge) and PetsTab.tsx stay 100% synced
+let spendBaseSig = '';
+let pendingBonusSpent = 0;
+let pendingStepCostSpent = 0;
+const spendListeners = new Set<() => void>();
+
+function notifySpendListeners() {
+  spendListeners.forEach(fn => fn());
+}
+
+export function recordOptimisticDrawSpend(
+  baseBonusTickets: number,
+  baseSpentSteps: number,
+  spentBonus: boolean,
+  spentCost: number,
+): void {
+  const sig = `${baseBonusTickets}|${baseSpentSteps}`;
+  if (sig !== spendBaseSig) {
+    spendBaseSig = sig;
+    pendingBonusSpent = 0;
+    pendingStepCostSpent = 0;
+  }
+  if (spentBonus) {
+    pendingBonusSpent += 1;
+  } else if (spentCost > 0) {
+    pendingStepCostSpent += spentCost;
+  }
+  notifySpendListeners();
+}
+
 /**
  * Resolves a per-user or per-room gacha banner override from Firestore `appConfig/bannerOverrides`
  * (100% Pure OTA — zero APK update required).
@@ -143,13 +173,23 @@ export async function fetchBannerOverrideForUser(
   }
 }
 
-export function useBannerOverride(state: PawPartyState): OverrideGachaSeason | null {
+export function useBannerOverride(state: PawPartyState | null): OverrideGachaSeason | null {
+  const uid = (state?.profile.userId || '').trim();
+  const displayName = (state?.profile.displayName || '').trim().toLowerCase();
+  const roomId = (state?.profile.roomId || '').trim().toUpperCase();
+  const isOffline = !!state?.isOffline;
+  const globalSeasonId = state?.gachaSeason.seasonId || '';
+
   const [overrideSeason, setOverrideSeason] = useState<OverrideGachaSeason | null>(() => {
-    const key = `${(state.profile.userId || '').trim()}|${(state.profile.displayName || '').trim().toLowerCase()}|${(state.profile.roomId || '').trim().toUpperCase()}`;
+    const key = `${uid}|${displayName}|${roomId}`;
     return key === cachedKey ? cachedSeason : null;
   });
 
   useEffect(() => {
+    if (!state || !uid) {
+      setOverrideSeason(null);
+      return;
+    }
     let active = true;
     const load = () => {
       fetchBannerOverrideForUser(state)
@@ -169,15 +209,73 @@ export function useBannerOverride(state: PawPartyState): OverrideGachaSeason | n
       active = false;
       sub?.remove?.();
     };
-  }, [
-    state.profile.userId,
-    state.profile.displayName,
-    state.profile.roomId,
-    state.isOffline,
-    state.gachaSeason.seasonId,
-  ]);
+  }, [uid, displayName, roomId, isOffline, globalSeasonId]);
 
   return overrideSeason;
+}
+
+/**
+ * Single source of truth for active banner + ticket counts across `App.tsx` bottom nav badge
+ * and `PetsTab.tsx` (accounting for override season `stepsPerDraw`, per-user `stepsPerDrawOverride`,
+ * and optimistic pending draws before native `loadGachaData()` emits).
+ */
+export function useActiveGachaSummary(state: PawPartyState | null): {
+  overrideSeason: OverrideGachaSeason | null;
+  activeSeason: GachaSeason | OverrideGachaSeason | null;
+  activeStepsPerDraw: number;
+  activeAvailableTickets: number;
+  activeStepsIntoTicket: number;
+} {
+  const overrideSeason = useBannerOverride(state);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setTick(t => t + 1);
+    spendListeners.add(bump);
+    return () => {
+      spendListeners.delete(bump);
+    };
+  }, []);
+
+  if (!state) {
+    return {
+      overrideSeason: null,
+      activeSeason: null,
+      activeStepsPerDraw: 10_000,
+      activeAvailableTickets: 0,
+      activeStepsIntoTicket: 0,
+    };
+  }
+
+  const curSig = `${state.gachaState.bonusTickets}|${state.gachaState.spentSteps}`;
+  if (spendBaseSig && curSig !== spendBaseSig) {
+    spendBaseSig = '';
+    pendingBonusSpent = 0;
+    pendingStepCostSpent = 0;
+  }
+
+  const activeSeason = overrideSeason ?? state.gachaSeason;
+  const hasUserStepOverride =
+    state.gachaState.effectiveStepsPerDraw > 0 &&
+    state.gachaState.effectiveStepsPerDraw !== state.gachaSeason.stepsPerDraw;
+  const activeStepsPerDraw = Math.max(
+    1,
+    hasUserStepOverride ? state.gachaState.effectiveStepsPerDraw : activeSeason.stepsPerDraw,
+  );
+  const effectiveSpentSteps = state.gachaState.spentSteps + pendingStepCostSpent;
+  const effectiveBonusTickets = Math.max(0, state.gachaState.bonusTickets - pendingBonusSpent);
+  const remainingSteps = Math.max(0, state.gachaState.lifetimeSteps - effectiveSpentSteps);
+  const activeAvailableTickets =
+    Math.floor(remainingSteps / activeStepsPerDraw) + effectiveBonusTickets;
+  const activeStepsIntoTicket = remainingSteps % activeStepsPerDraw;
+
+  return {
+    overrideSeason,
+    activeSeason,
+    activeStepsPerDraw,
+    activeAvailableTickets,
+    activeStepsIntoTicket,
+  };
 }
 
 function weightForSkin(sk: GachaSkin & { weight?: number }): number {

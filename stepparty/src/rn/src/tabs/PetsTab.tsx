@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
 import { useDialog } from '../dialogs/DialogHost';
 import { GachaResultDialog, GiftSnackDialog } from '../dialogs/EventDialogs';
@@ -7,7 +7,12 @@ import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
-import { drawFromBanner, useBannerOverride } from '../services/bannerOverrideService';
+import { PlatformBridge } from '../platformBridge';
+import {
+  drawFromBanner,
+  recordOptimisticDrawSpend,
+  useActiveGachaSummary,
+} from '../services/bannerOverrideService';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
@@ -25,44 +30,47 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
   const [drawingOverride, setDrawingOverride] = useState(false);
-  // Optimistic local spend deltas cleared as soon as native `loadGachaData()` emits updated state
-  const [pendingBonusSpent, setPendingBonusSpent] = useState(0);
-  const [pendingStepCostSpent, setPendingStepCostSpent] = useState(0);
-  const overrideSeason = useBannerOverride(state);
-  const activeSeason = overrideSeason ?? state.gachaSeason;
+  const drawPulse = useRef(new Animated.Value(1)).current;
+  const {
+    overrideSeason,
+    activeSeason: resolvedSeason,
+    activeStepsPerDraw,
+    activeAvailableTickets,
+    activeStepsIntoTicket,
+  } = useActiveGachaSummary(state);
+  const activeSeason = resolvedSeason ?? state.gachaSeason;
   const isDrawingAny = state.isDrawingGacha || drawingOverride;
 
   useEffect(() => {
-    setPendingBonusSpent(0);
-    setPendingStepCostSpent(0);
-  }, [state.gachaState.bonusTickets, state.gachaState.spentSteps]);
-
-  // Preserve per-user stepsPerDrawOverride if set; otherwise use activeSeason.stepsPerDraw
-  const hasUserStepOverride =
-    state.gachaState.effectiveStepsPerDraw > 0 &&
-    state.gachaState.effectiveStepsPerDraw !== state.gachaSeason.stepsPerDraw;
-  const activeStepsPerDraw = Math.max(
-    1,
-    hasUserStepOverride ? state.gachaState.effectiveStepsPerDraw : activeSeason.stepsPerDraw,
-  );
-  const effectiveSpentSteps = state.gachaState.spentSteps + pendingStepCostSpent;
-  const effectiveBonusTickets = Math.max(0, state.gachaState.bonusTickets - pendingBonusSpent);
-  const remainingSteps = Math.max(0, state.gachaState.lifetimeSteps - effectiveSpentSteps);
-  const activeAvailableTickets =
-    Math.floor(remainingSteps / activeStepsPerDraw) + effectiveBonusTickets;
-  const activeStepsIntoTicket = remainingSteps % activeStepsPerDraw;
+    if (!isDrawingAny) {
+      drawPulse.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drawPulse, { toValue: 1.04, duration: 220, useNativeDriver: true }),
+        Animated.timing(drawPulse, { toValue: 0.97, duration: 220, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isDrawingAny, drawPulse]);
 
   const handleDrawGacha = async () => {
     if (isDrawingAny || activeAvailableTickets <= 0) return;
+    if (PlatformBridge.isAvailable()) {
+      PlatformBridge.haptics.trigger('light').catch(() => {});
+    }
     setDrawingOverride(true);
     try {
       const res = await drawFromBanner(state, activeSeason);
       if (res.ok) {
-        if (res.spentBonus) {
-          setPendingBonusSpent(v => v + 1);
-        } else if (res.spentCost > 0) {
-          setPendingStepCostSpent(v => v + res.spentCost);
-        }
+        recordOptimisticDrawSpend(
+          state.gachaState.bonusTickets,
+          state.gachaState.spentSteps,
+          res.spentBonus,
+          res.spentCost,
+        );
         dialog.openDialog({
           id: 'ota_gacha_result',
           render: (close, live) => (
@@ -297,19 +305,21 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 ]}
               />
             </View>
-            <TouchableOpacity
-              disabled={activeAvailableTickets <= 0 || isDrawingAny}
-              style={[styles.primaryBtn, { marginTop: 10 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
-              onPress={handleDrawGacha}
-            >
-              <Text style={styles.primaryBtnText}>
-                {isDrawingAny
-                  ? '...'
-                  : activeAvailableTickets > 0
-                    ? t3(lang, '🎁 Draw Gacha (1 Ticket)', '🎁 抽一次扭蛋 (1 張券)', '🎁 뽑기 1회 (티켓 1장)')
-                    : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
-              </Text>
-            </TouchableOpacity>
+            <Animated.View style={{ transform: [{ scale: drawPulse }] }}>
+              <TouchableOpacity
+                disabled={activeAvailableTickets <= 0 || isDrawingAny}
+                style={[styles.primaryBtn, { marginTop: 10 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
+                onPress={handleDrawGacha}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {isDrawingAny
+                    ? t3(lang, '✨ Rolling Capsule…', '✨ 扭蛋轉動中…', '✨ 뽑기 진행 중…')
+                    : activeAvailableTickets > 0
+                      ? t3(lang, '🎁 Draw Gacha (1 Ticket)', '🎁 抽一次扭蛋 (1 張券)', '🎁 뽑기 1회 (티켓 1장)')
+                      : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
           </View>
 
           <View style={[styles.card, { marginTop: 10 }]}>

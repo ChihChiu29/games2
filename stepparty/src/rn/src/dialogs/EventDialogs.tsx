@@ -1,12 +1,14 @@
-import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { PlatformBridge } from '../platformBridge';
 import { COLORS, fmtNum, rankBadgeBg, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
+import { computeEffectivePetBoostPercent, formatSignedPct } from '../utils/petBoost';
 
 type GachaRollData = NonNullable<PawPartyState['lastGachaRoll']>;
 type WeeklyRecapData = NonNullable<PawPartyState['weeklyRecap']>;
@@ -80,15 +82,50 @@ export function GachaResultDialog({
   onClose: () => void;
 }) {
   const lang = state.language;
-  const isZh = lang === 'zh';
   const notify = useNotify();
   const sk = roll.skin;
   const skName = petDisplayName(lang, sk);
   const rt = RARITY_THEME[sk.rarity] ?? RARITY_THEME.common;
+  const revealScale = useRef(new Animated.Value(0.35)).current;
+  const revealOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(revealScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(revealOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    if (PlatformBridge.isAvailable()) {
+      const style = sk.rarity === 'legend' || sk.rarity === 'epic' ? 'heavy' : 'medium';
+      PlatformBridge.haptics.trigger(style).catch(() => {});
+    }
+  }, [revealScale, revealOpacity, sk.rarity]);
+
+  const squad =
+    state.profile.equippedPetIds ??
+    (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const inSquad = squad.includes(sk.id);
+  const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
+  const inGlobalBanner = state.gachaSeason.skins.some(s => s.id === sk.id);
+  const petHearts = state.gachaState.petHearts[sk.id]?.hearts ?? 0;
+  const newLeadBoost = computeEffectivePetBoostPercent(petHearts, sk.rarity, inGlobalBanner, true);
+  const curLeadId = state.profile.avatarType === 'preset' ? state.profile.avatarId : null;
+  const curLeadPh = curLeadId ? state.gachaState.petHearts[curLeadId] : undefined;
+  const curLeadBase = curLeadPh?.boostPercent ?? 0;
+  const curLeadBoost = curLeadBase > 0 ? Math.round(curLeadBase * 1.5) : curLeadBase;
+  const wouldDropLeadBoost = !isLead && curLeadId != null && newLeadBoost < curLeadBoost;
 
   return (
     <AppDialog
-      icon="✨"
+      icon={sk.rarity === 'legend' ? '🌟' : sk.rarity === 'epic' ? '💜' : '✨'}
       title={
         roll.isNew
           ? t3(lang, 'NEW PET!', '獲得新角色！', '새 펫 획득!')
@@ -98,32 +135,70 @@ export function GachaResultDialog({
       centerBody
       footer={
         <View style={{ gap: 8 }}>
+          {!inSquad && squad.length < 3 && (
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => {
+                PawPartyBridge.toggleWalkSquadPet(sk.id);
+                notify.toast(
+                  t3(
+                    lang,
+                    `🐾 ${skName} joined Walk Squad (${squad.length + 1}/3)!`,
+                    `🐾 ${skName} 已加入散步小隊 (${squad.length + 1}/3)！`,
+                    `🐾 ${skName} 산책 팀 합류 (${squad.length + 1}/3)!`,
+                  ),
+                );
+                onClose();
+              }}
+            >
+              <Text style={styles.primaryBtnText}>
+                🐾 {t3(lang, `Add to Walk Squad (${squad.length}/3)`, `加入散步小隊 (${squad.length}/3)`, `산책 팀에 추가 (${squad.length}/3)`)}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {!isLead && (
+            <TouchableOpacity
+              style={!inSquad && squad.length < 3 ? styles.outlineBtn : styles.primaryBtn}
+              onPress={() => {
+                PawPartyBridge.equipAvatar({
+                  avatarType: 'preset',
+                  avatarId: sk.id,
+                  avatarFrame1Url: sk.frame1Url,
+                  avatarFrame2Url: sk.frame2Url,
+                  displayLabel: skName,
+                });
+                notify.toast(t3(lang, `👑 ${skName} is now Lead Pet!`, `👑 已設 ${skName} 為主寵物！`, `👑 ${skName} 대표 펫 설정!`));
+                onClose();
+              }}
+            >
+              <Text style={!inSquad && squad.length < 3 ? styles.outlineBtnText : styles.primaryBtnText}>
+                👑 {t3(lang, 'Set as Lead Pet', '設為主寵物', '대표 펫으로 설정')}
+              </Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() => {
-              PawPartyBridge.equipAvatar({
-                avatarType: 'preset',
-                avatarId: sk.id,
-                avatarFrame1Url: sk.frame1Url,
-                avatarFrame2Url: sk.frame2Url,
-                displayLabel: skName,
-              });
-              notify.toast(t3(lang, `🐾 Equipped ${skName}!`, `🐾 已裝備 ${skName}！`, `🐾 ${skName} 장착!`));
-              onClose();
-            }}
-          >
-            <Text style={styles.primaryBtnText}>🐾 {t3(lang, 'Equip Now!', '立刻裝備！', '지금 장착!')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.outlineBtn}
+            style={isLead ? styles.primaryBtn : styles.outlineBtn}
             onPress={onClose}
           >
-            <Text style={styles.outlineBtnText}>{t3(lang, 'Awesome!', '太棒了！', '좋아요!')}</Text>
+            <Text style={isLead ? styles.primaryBtnText : styles.outlineBtnText}>
+              {t3(lang, 'Awesome!', '太棒了！', '좋아요!')}
+            </Text>
           </TouchableOpacity>
         </View>
       }
     >
-      <View style={{ marginVertical: 10 }}>
+      <Animated.View
+        style={{
+          marginVertical: 10,
+          padding: 12,
+          borderRadius: 24,
+          backgroundColor: rt.bg,
+          borderWidth: 2,
+          borderColor: rt.border,
+          opacity: revealOpacity,
+          transform: [{ scale: revealScale }],
+        }}
+      >
         <PetSprite
           avatarType="preset"
           avatarId={sk.id}
@@ -133,10 +208,23 @@ export function GachaResultDialog({
           animate
           rarity={sk.rarity}
         />
-      </View>
+      </Animated.View>
       <Text style={[styles.sectionTitle, { color: rt.text }]}>
         {skName} {sk.stars}
       </Text>
+      <Text style={[styles.rawStepsText, { marginTop: 4, textAlign: 'center' }]}>
+        ♥ {petHearts.toFixed(2)} · {t3(lang, 'Lead boost', '主寵物加成', '대표 부스트')}: {formatSignedPct(newLeadBoost)}
+      </Text>
+      {wouldDropLeadBoost && (
+        <Text style={[styles.rawStepsText, { color: '#B0722C', marginTop: 4, textAlign: 'center' }]}>
+          ⚠️ {t3(
+            lang,
+            `Lead boost: ${formatSignedPct(curLeadBoost)} → ${formatSignedPct(newLeadBoost)} (raise hearts to boost!)`,
+            `主寵物加成將從 ${formatSignedPct(curLeadBoost)} → ${formatSignedPct(newLeadBoost)}（先培養愛心可提升加成！）`,
+            `대표 부스트: ${formatSignedPct(curLeadBoost)} → ${formatSignedPct(newLeadBoost)} (하트를 키우면 올라가요!)`,
+          )}
+        </Text>
+      )}
     </AppDialog>
   );
 }

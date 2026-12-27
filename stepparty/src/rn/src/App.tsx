@@ -35,6 +35,7 @@ import {
   useNotify,
 } from './notifications/NotificationCenter';
 import { OnboardingScreen } from './screens/OnboardingScreen';
+import { useActiveGachaSummary } from './services/bannerOverrideService';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
 import { isNetworkReachable } from './services/chatService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
@@ -98,6 +99,7 @@ function PawPartyShell({
   const dialog = useDialog();
   const notify = useNotify();
   const { local, gacha, postcards, room, updates } = useChannels(state);
+  const { activeAvailableTickets } = useActiveGachaSummary(state);
   const lang = local.language;
   const isZh = lang === 'zh';
 
@@ -631,7 +633,7 @@ function PawPartyShell({
       <View style={styles.bottomBar}>
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
-          { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: state.gachaState.availableTickets },
+          { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: activeAvailableTickets },
           { idx: 2, icon: '💬', label: t3(lang, 'Social', '社交', '소셜'), badge: room.unreadChatCount + postcards.unreadPostcards },
           { idx: 3, icon: '📊', label: t3(lang, 'History', '紀錄', '기록') },
           { idx: 4, icon: '⚙️', label: t3(lang, 'Settings', '設定', '설정') },

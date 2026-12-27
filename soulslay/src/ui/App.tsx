@@ -476,6 +476,7 @@ export function App() {
               <WorldMapScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
+                modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
                 onMovePosition={handleMovePosition}
                 onInteractNode={handleInteractNode}
               />

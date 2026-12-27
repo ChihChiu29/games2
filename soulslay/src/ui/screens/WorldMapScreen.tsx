@@ -41,6 +41,7 @@ import {
 interface WorldMapScreenProps {
   state: GameState;
   registry: ContentRegistry;
+  modalOpen?: boolean;
   onMovePosition: (x: number, y: number) => void;
   onInteractNode: (nodeId: string) => void;
 }
@@ -106,6 +107,7 @@ function interactLabelFor(node: MapNode): string {
 export function WorldMapScreen({
   state,
   registry,
+  modalOpen = false,
   onMovePosition,
   onInteractNode,
 }: WorldMapScreenProps) {
@@ -141,6 +143,8 @@ export function WorldMapScreen({
   });
   const stateRef = useRef(state);
   stateRef.current = state;
+  const modalOpenRef = useRef(modalOpen);
+  modalOpenRef.current = modalOpen;
 
   // Sync heroPos when state teleports (bonfire warp, respawn, dev click)
   useEffect(() => {
@@ -220,9 +224,24 @@ export function WorldMapScreen({
     });
   }, [isDev]);
 
+  // Clear any held movement keys/thumbstick immediately when a modal overlay opens
+  useEffect(() => {
+    if (modalOpen) {
+      keysRef.current.clear();
+      stickVecRef.current = { x: 0, y: 0 };
+      setStickKnob({ x: 0, y: 0, active: false });
+      if (heroPosRef.current.walking) {
+        const stopped = { ...heroPosRef.current, walking: false };
+        heroPosRef.current = stopped;
+        setHeroPos(stopped);
+      }
+    }
+  }, [modalOpen]);
+
   // Keyboard listener: WASD / Arrows, [E]/Space to interact, [M]/Tab to toggle Gaming/Overview
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         keysRef.current.add(k);
@@ -272,6 +291,11 @@ export function WorldMapScreen({
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
+
+      if (modalOpenRef.current) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
 
       let vx = stickVecRef.current.x;
       let vy = stickVecRef.current.y;

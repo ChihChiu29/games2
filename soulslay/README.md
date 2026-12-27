@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.14 (Round 3 Task #10: Gate WorldMap Keyboard Shortcuts Behind Open Modals — OTA Only)
+- **Modal Keyboard Gating (`App.tsx`, `WorldMapScreen.tsx`):** Passed `modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}` to `WorldMapScreen`, suppressing `WASD`/Arrows/`E`/`Enter`/`Space`/`M`/`Tab` shortcuts and clearing active movement keys/thumbstick while `DeckModal` or `InspectPopover` is open.
+
 ### Content v4.1.13 (Round 3 Task #9 Fix: DEV Mode Hostile Auto-Trigger Inside Locked Regions — OTA Only)
 - **DEV Hostile Aggro Fix (`game.ts`, `engine.test.ts`):** Updated `updatePlayerPositionAction`'s hostile auto-trigger gate check to bypass `getBlockingRegionGate` in DEV mode (while still respecting explicit `lockedByBossId` locks), and extended test #43 to verify hostile combat triggers when walking onto an active enemy in a locked region in DEV mode.
 

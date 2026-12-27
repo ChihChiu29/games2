@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.22 (Round 5 Task #1: Persist Shop Stock & Purify State Per Node — OTA Only)
+- **Per-Node Shop Persistence (`types.ts`, `game.ts`, `engine.test.ts`):** Added `shopsByNodeId` on `GameState` (synced across `openShop`, `buyShopItem`, `purifyCardAtShop`, `deserializeSave`, and reset on `startNextNgPlus`) so bouncing between shops can no longer infinitely reroll stock or bypass the per-shop Purify limit; added 51st Vitest test.
+
 ### Content v4.2.21 (Round 4 Task #12: Sync `docs/gen_ui.md` with `v4.2.x` — All 12 Round 4 + 2 User Directive Items Complete! — OTA Only)
 - **Design Doc Sync (`docs/gen_ui.md`):** Updated `BIOME_STAGE_SPECS` → `BIOME_STAGE_VARIANTS` (12 arenas, 2 per biome), documented universal sprite scaling (`HERO_SPRITE_SCALES` / `ENEMY_SPRITE_SCALES` / `--stage-scale`), Osty companion standee, class-specific card pools, True Zero-Preview Discovery-by-Triggering (boss fog sole exception), `M`-only overview toggle, and replaced obsolete `.art-backdrop`/`.energy-orb` references in the z-index table. Completes all 12/12 Round 4 Hostile Game Director items + User Directives U1 & U2.
 

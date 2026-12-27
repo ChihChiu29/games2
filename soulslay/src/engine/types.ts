@@ -687,6 +687,7 @@ export interface GameState {
   combat: CombatState | null;
   reward: RewardState | null;
   shop: ShopState | null;
+  shopsByNodeId?: Record<string, ShopState>;
   event: EventState | null;
   toast: string | null;
 }

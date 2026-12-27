@@ -135,6 +135,7 @@ export function createNewRun(
     combat: null,
     reward: null,
     shop: null,
+    shopsByNodeId: {},
     event: null,
     toast: `Awakened at the Shrine of Embers as ${cls.name}.`,
   };
@@ -947,10 +948,15 @@ export function finishReward(prevState: GameState): GameState {
 }
 
 function openShop(state: GameState, nodeId: string, registry: ContentRegistry): GameState {
-  if (state.shop && state.shop.nodeId === nodeId) {
-    if (!state.shop.purifyUsed) {
-      state.shop.purifyCost = getPurifyCost(state.purifiesUsed);
+  if (!state.shopsByNodeId) state.shopsByNodeId = {};
+  const existing =
+    state.shopsByNodeId[nodeId] ?? (state.shop && state.shop.nodeId === nodeId ? state.shop : null);
+  if (existing) {
+    if (!existing.purifyUsed) {
+      existing.purifyCost = getPurifyCost(state.purifiesUsed);
     }
+    state.shopsByNodeId[nodeId] = existing;
+    state.shop = existing;
     state.screen = 'shop';
     return state;
   }
@@ -986,12 +992,14 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
   }
 
   state.rngState = rng.getState();
-  state.shop = {
+  const createdShop = {
     nodeId,
     items,
     purifyCost: getPurifyCost(state.purifiesUsed),
     purifyUsed: false,
   };
+  state.shopsByNodeId[nodeId] = createdShop;
+  state.shop = createdShop;
   state.screen = 'shop';
   return state;
 }
@@ -1007,6 +1015,8 @@ export function buyShopItem(prevState: GameState, itemId: string): GameState {
   }
   state.souls -= item.price;
   item.sold = true;
+  if (!state.shopsByNodeId) state.shopsByNodeId = {};
+  state.shopsByNodeId[state.shop.nodeId] = state.shop;
   if (item.kind === 'card') {
     state.uidCounter += 1;
     state.deck.push({ uid: `card_${state.uidCounter}`, defId: item.defId, upgrades: 0 });
@@ -1045,6 +1055,8 @@ export function purifyCardAtShop(prevState: GameState, cardUid: string): GameSta
   state.deck.splice(idx, 1);
   state.shop.purifyUsed = true;
   state.shop.purifyCost = getPurifyCost(state.purifiesUsed);
+  if (!state.shopsByNodeId) state.shopsByNodeId = {};
+  state.shopsByNodeId[state.shop.nodeId] = state.shop;
   state.toast = 'Card purified from your deck.';
   return state;
 }
@@ -1188,6 +1200,7 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   state.combat = null;
   state.reward = null;
   state.shop = null;
+  state.shopsByNodeId = {};
   state.event = null;
   state.bloodstain = null;
   state.map = generateWorldMap(state.seed + state.ngPlus * 7919, registry);
@@ -1214,6 +1227,9 @@ export function deserializeSave(raw: string): GameState | null {
     }
     if (!parsed.gameMode) {
       parsed.gameMode = 'normal';
+    }
+    if (!parsed.shopsByNodeId) {
+      parsed.shopsByNodeId = parsed.shop ? { [parsed.shop.nodeId]: parsed.shop } : {};
     }
     const curNode = parsed.map.nodes[parsed.currentNodeId] ?? parsed.map.nodes[parsed.map.startNodeId];
     if (typeof parsed.playerX !== 'number' || typeof parsed.playerY !== 'number') {

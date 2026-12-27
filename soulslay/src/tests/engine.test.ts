@@ -2684,4 +2684,49 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       ENEMY_SPRITE_SCALES.giant_head.opaqueHeight,
     );
   });
+
+  it('persists shop stock and purifyUsed per shop node across visits so bouncing cannot reroll or bypass Purify (R5 Task #1)', () => {
+    let run = createNewRun('ironclad', 4242, CONTENT_REGISTRY, 0, 'dev');
+    run.souls = 2000;
+    const shops = Object.values(run.map.nodes).filter((n) => n.type === 'shop');
+    expect(shops.length).toBeGreaterThanOrEqual(2);
+    const [shopA, shopB] = shops;
+
+    // 1. Visit Shop A, buy first item, and purify a card
+    run = interactWithNodeAction(run, shopA.id, CONTENT_REGISTRY);
+    expect(run.screen).toBe('shop');
+    const shopAInitialIds = run.shop!.items.map((i) => i.id);
+    const boughtId = shopAInitialIds[0];
+    run = buyShopItem(run, boughtId);
+    expect(run.shop!.items[0].sold).toBe(true);
+    const cardToPurify = run.deck[0].uid;
+    run = purifyCardAtShop(run, cardToPurify);
+    expect(run.shop!.purifyUsed).toBe(true);
+    run.screen = 'map';
+
+    // 2. Visit Shop B (gets its own distinct fresh inventory & unused purify)
+    run = interactWithNodeAction(run, shopB.id, CONTENT_REGISTRY);
+    expect(run.screen).toBe('shop');
+    expect(run.shop!.nodeId).toBe(shopB.id);
+    expect(run.shop!.purifyUsed).toBe(false);
+    run.screen = 'map';
+
+    // 3. Return to Shop A -> exact same items, bought item still sold, purifyUsed still true!
+    run = interactWithNodeAction(run, shopA.id, CONTENT_REGISTRY);
+    expect(run.shop!.nodeId).toBe(shopA.id);
+    expect(run.shop!.items.map((i) => i.id)).toEqual(shopAInitialIds);
+    expect(run.shop!.items.find((i) => i.id === boughtId)?.sold).toBe(true);
+    expect(run.shop!.purifyUsed).toBe(true);
+
+    // 4. Attempting a second purify at Shop A is rejected
+    const deckBefore = run.deck.length;
+    run = purifyCardAtShop(run, run.deck[0].uid);
+    expect(run.deck.length).toBe(deckBefore);
+
+    // 5. Save/load preserves shopsByNodeId and NG+ resets it
+    const loaded = deserializeSave(serializeSave(run));
+    expect(loaded?.shopsByNodeId?.[shopA.id]?.purifyUsed).toBe(true);
+    const ng = startNextNgPlus(run, CONTENT_REGISTRY);
+    expect(Object.keys(ng.shopsByNodeId ?? {}).length).toBe(0);
+  });
 });

@@ -1532,7 +1532,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 5) % 6; g->menu_cursor = 0; }
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
         int warp_n = build_warp_list(g, wa, ws);
-        int max_c = (g->menu_tab == 0) ? 5 :
+        int max_c = (g->menu_tab == 0) ? 6 :
                     (g->menu_tab == 1) ? (warp_n + 1) :
                     (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) :
                     (g->menu_tab == 3) ? SKILL_SLOTS :
@@ -1542,6 +1542,15 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c;
         if (tap & (IN_PUNCH | IN_START)) {
             if (g->menu_tab == 0) {
+                if (g->menu_cursor == 5) {
+                    /* Explicit REST & RESPAWN AREA for farming enemies & Elites! */
+                    g->has_save = game_save(g);
+                    g->screen = GS_PLAYING;
+                    load_area(g, g->area, g->last_shrine_idx, 0);
+                    show_banner(g, "AREA ENEMIES RESPAWNED!");
+                    sound_play(SFX_SHRINE);
+                    return;
+                }
                 int cost = 100 + g->level * 65;
                 if (g->souls >= cost) {
                     g->souls -= cost; g->level++;
@@ -1591,10 +1600,9 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             sound_play(SFX_BLOCK);
         }
         if (tap & (IN_ESC | IN_BLOCK)) {
-            /* Exiting Shrine respawns normal enemies & Elites for farming! */
+            /* Closing Shrine preserves player position & area state (use REST & RESPAWN to farm!) */
             g->has_save = game_save(g);
             g->screen = GS_PLAYING;
-            load_area(g, g->area, g->last_shrine_idx, 0);
         }
         return;
     }

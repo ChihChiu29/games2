@@ -532,11 +532,13 @@ void draw_shrine_menu(const Game *g) {
         const char *anames[5] = { "VIGOR (HP)", "STRENGTH (ARM)", "AGILITY (LEG)", "GUARD (PARRY)", "SPIRIT (CHI)" };
         int avals[5] = { g->attr_vig, g->attr_str, g->attr_agi, g->attr_grd, g->attr_spi };
         for (int i = 0; i < 5; i++) {
-            if (g->menu_cursor == i) gb_cursor(28, 60 + i * 13, g->frame);
+            if (g->menu_cursor == i) gb_cursor(28, 57 + i * 12, g->frame);
             snprintf(buf, sizeof(buf), "%-15s : %2d", anames[i], avals[i]);
-            fb_text(38, 60 + i * 13, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            fb_text(38, 57 + i * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
         }
-        fb_text(30, 140, "J:LEVEL UP  A/D:TAB  ESC:EXIT", SH_MINT);
+        if (g->menu_cursor == 5) gb_cursor(28, 121, g->frame);
+        fb_text(38, 121, "REST & RESPAWN AREA", (g->menu_cursor == 5) ? SH_PALE : SH_MINT);
+        fb_text(30, 140, "J:SELECT  A/D:TAB  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 1) {
         fb_text(30, 46, "DISCOVERED BONFIRES:", SH_PALE);
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];

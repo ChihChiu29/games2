@@ -149,8 +149,8 @@ int game_load(Game *g) {
     g->lantern_active = d->lantern_active ? 1 : 0;
     g->lantern_area   = (d->lantern_area >= 0 && d->lantern_area < NUM_AREAS) ? d->lantern_area : 0;
     g->lantern_souls  = (d->lantern_souls >= 0) ? d->lantern_souls : 0;
-    g->lantern_x      = d->lantern_x;
-    g->lantern_y      = d->lantern_y;
+    g->lantern_x      = (d->lantern_x >= 12.0f && d->lantern_x <= (float)(AREA_LEN - 16)) ? d->lantern_x : 122.0f;
+    g->lantern_y      = (d->lantern_y >= (float)ROAD_TOP && d->lantern_y <= (float)ROAD_BOTTOM) ? d->lantern_y : 142.0f;
 
     memcpy(g->shrine_found,  d->shrine_found,  sizeof(g->shrine_found));
     memcpy(g->boss_defeated, d->boss_defeated, sizeof(g->boss_defeated));

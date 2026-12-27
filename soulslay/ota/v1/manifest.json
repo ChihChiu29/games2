@@ -1,7 +1,7 @@
 {
-  "contentVersion": "4.0.14",
+  "contentVersion": "4.0.15",
   "minShellVersionCode": 11,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/soulslay/ota/v1/soulslay_ota.zip",
-  "sha256": "645410b51ba9b7652554c733dc46a9c88da09a2e226d46e47f632895955db4da",
+  "sha256": "2216244704d28263c0c2d3e231549d08d9975b2a15acbf335f89a200c3438ff9",
   "shellVersion": "1.1"
 }

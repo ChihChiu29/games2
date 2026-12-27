@@ -15,6 +15,7 @@
   --gold: #f2c14e;
   --font-display: 'Cinzel', 'Georgia', 'Times New Roman', serif;
   --font-ui: 'Crimson Pro', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-body: var(--font-ui);
 }
 
 /* Custom dark-brass scrollbars (zero default OS gray bars!) */

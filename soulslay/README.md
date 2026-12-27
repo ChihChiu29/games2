@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.15 (Round 2 Task #11: Load Real `Cinzel` & `Crimson Pro` Fonts — OTA Only)
+- **Typography (`index.html`, `styles.css`):** Loaded `Cinzel` (600/700/800) and `Crimson Pro` (400/600/700/italic) via non-blocking `display=swap` stylesheet with graceful offline serif fallback (`Palatino Linotype` / `Georgia`), and defined `--font-body: var(--font-ui)` in `:root` so all 4 `--font-body` rules resolve to `Crimson Pro`.
+
 ### Content v4.0.14 (Round 2 Task #10: Complete SVG Status Sigils & Zero Combat Emojis — OTA Only)
 - **Full SVG Status & Keyword Sigils (`GameIcons.tsx`, `glossary.ts`, `CombatScreen.tsx`, `combat.ts`):** Added custom Dark Paper SVG sigils for all 21 remaining `StatusId`s (`mantra`, `devotion`, `mark`, `intangible`, `wraith_form`, `artifact`, `forge`, `dark_embrace`, `rushdown`, `accuracy`, `fan_of_knives`, `burst`, `curiosity`, `deva`, `fasting`, `no_draw`, `retain_hand`, `combust`, `berserk`, `choked`, `tesla_coil`) plus card keywords (`exhaust`, `retain`, `ethereal`, `innate`), replaced raw glossary emojis in `.keyword-callout-chip` with `<StatusSigilIcon />`, and removed raw `🛡` emojis from `combat.ts` log messages.
 

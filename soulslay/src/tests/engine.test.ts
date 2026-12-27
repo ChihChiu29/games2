@@ -13,6 +13,7 @@ import { canUpgradeCard, resolveCard } from '../engine/cards';
 import { formatLiveCardDescription, previewEnemyIntentDamage } from '../engine/combat';
 import {
   beginEnemyTurnAction,
+  buyShopItem,
   chooseEventOption,
   claimCardReward,
   claimRelicReward,
@@ -43,6 +44,7 @@ import {
   updatePlayerPositionAction,
   upgradeCardAtBonfire,
 } from '../engine/game';
+import { REGION_GATE_BOSS } from '../engine/mapGen';
 import { addRelicToState, getRelicLevel, getRelicValue } from '../engine/relics';
 import type { GameState } from '../engine/types';
 import { isWorldPointWalkable, resolveWorldMovement } from '../engine/worldCollisionData';
@@ -1934,5 +1936,72 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.event!.outcomeDetails?.relicMergeInfo?.dismantledForSouls).toBe(60);
     expect(r.event!.outcomeText).toContain('auto-dismantled for +60 Souls');
     expect(r.event!.outcomeText).not.toContain('In Satchel');
+  });
+
+  it('verifies complete Round 2 regression matrix: remaining effect-order cards, Reward/Shop full-satchel dismantle, and region gate passes (R2 Task #18)', () => {
+    // 1. Dash effect order: Block BEFORE Damage absorbs enemy Thorns
+    let rSi = createNewRun('silent', 7718, CONTENT_REGISTRY, 0, 'dev');
+    rSi = moveToNode(rSi, findAdjacentMinionNode(rSi), CONTENT_REGISTRY);
+    rSi.combat!.energy = 5;
+    rSi.combat!.block = 0;
+    rSi.combat!.enemies[0].hp = 100;
+    rSi.combat!.enemies[0].statuses.thorns = 8;
+    const hpBeforeDash = rSi.hp;
+    rSi.combat!.hand = [{ uid: 'dash1', defId: 'si_dash', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'dash1', rSi.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rSi.hp).toBe(hpBeforeDash); // 10+ Block absorbed 8 Thorns!
+
+    // 2. Canonical effect order verified on Hemokinesis, Power Through, Leg Sweep, Prostrate
+    expect(CONTENT_REGISTRY.cards.ic_hemokinesis.effects.map((e) => e.kind)).toEqual(['lose_hp', 'damage']);
+    expect(CONTENT_REGISTRY.cards.ic_power_through.effects.map((e) => e.kind)).toEqual(['add_card_to_hand', 'block']);
+    expect(CONTENT_REGISTRY.cards.si_leg_sweep.effects.map((e) => e.kind)).toEqual(['apply_status', 'block']);
+    expect(CONTENT_REGISTRY.cards.wa_prostrate.effects.map((e) => e.kind)).toEqual(['apply_status', 'block']);
+
+    // 3. Reward & Shop full-satchel (24/24) auto-dismantle +60 Souls
+    let rFull = createNewRun('ironclad', 7719, CONTENT_REGISTRY, 0, 'dev');
+    rFull.relics = Array.from({ length: rFull.maxRelicStockpile }, (_, i) => ({
+      defId: `synthetic_full_${i}`,
+      copies: 1,
+      equipped: i < rFull.maxRelicEquip,
+    }));
+    rFull.screen = 'reward';
+    rFull.reward = {
+      sourceNodeId: rFull.currentNodeId,
+      soulsGained: 40,
+      recoveredBloodstainSouls: 0,
+      cardChoices: [],
+      cardClaimed: true,
+      relicDropId: 'ashen_ring',
+      relicClaimed: false,
+      relicPouchGained: false,
+      isBoss: false,
+    };
+    const soulsBeforeReward = rFull.souls;
+    rFull = claimRelicReward(rFull);
+    expect(rFull.souls).toBe(soulsBeforeReward + 60);
+    expect(rFull.reward!.relicMergeInfo?.dismantledForSouls).toBe(60);
+
+    // Shop relic purchase with 24/24 satchel reports auto-dismantle toast
+    const shopNode = Object.values(rFull.map.nodes).find((n) => n.type === 'shop')!;
+    rFull.screen = 'map';
+    rFull.playerX = shopNode.x;
+    rFull.playerY = shopNode.y;
+    rFull = interactWithNodeAction(rFull, shopNode.id, CONTENT_REGISTRY);
+    const shopRelic = rFull.shop!.items.find((it) => it.kind === 'relic')!;
+    rFull.souls = shopRelic.price + 10;
+    rFull = buyShopItem(rFull, shopRelic.id);
+    expect(rFull.souls).toBe(10 + 60);
+    expect(rFull.toast).toContain('auto-dismantled for +60 Souls');
+
+    // 4. All 5 REGION_GATE_BOSS entries connect directly to their gated region (so Spectral Mist barriers always render)
+    for (const [areaStr, bossId] of Object.entries(REGION_GATE_BOSS)) {
+      const targetArea = Number(areaStr);
+      const bossNode = rFull.map.nodes[bossId];
+      expect(bossNode).toBeDefined();
+      const crossNode = bossNode.connections
+        .map((cid) => rFull.map.nodes[cid])
+        .find((n) => n && n.areaIndex === targetArea);
+      expect(crossNode).toBeDefined();
+    }
   });
 });

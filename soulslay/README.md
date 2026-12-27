@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.0 (Round 2 Task #18: Complete Round 2 Regression Suite — All 18 Round 2 Audit Items Complete! — OTA Only)
+- **Full Round 2 Regression Coverage (`engine.test.ts`):** Added 35th Vitest test completing coverage across all Round 2 S0/S1/S2 fixes (Dash Block-before-Thorns & canonical effect-order checks for `Hemokinesis`, `Power Through`, `Leg Sweep`, `Prostrate`; Reward & Shop full-satchel auto-dismantle `+60 Souls`; and all 5 `REGION_GATE_BOSS` cross-region barrier connections). Completes all 18/18 Round 2 Hostile Game Director items.
+
 ### Content v4.0.23 (Round 2 Task #17: Track & Clear Remaining UI Timers on Unmount — OTA Only)
 - **Timer Cleanup (`BonfireScreen.tsx`, `WorldMapScreen.tsx`):** Tracked all remaining `setTimeout` calls (`restTimerRef`, `levelTimerRef`, `panResetTimerRef`), cleared previous handles before rescheduling, and cleaned up all pending timers on unmount.
 

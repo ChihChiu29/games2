@@ -40,12 +40,22 @@ static ALSrc s_srcs[MAX_AL_SOURCES];
 static float s_listener_gain = 1.0f;
 static SDL_AudioDeviceID s_dev = 0;
 static int s_inited = 0;
+static volatile int s_paused = 0;
+
+void alcompat_set_paused(int paused)
+{
+    s_paused = paused ? 1 : 0;
+    if (s_dev != 0) {
+        SDL_PauseAudioDevice(s_dev, s_paused);
+    }
+}
 
 static void mix_callback(void *userdata, Uint8 *stream, int len)
 {
     (void)userdata;
     int frames = len / (2 * (int)sizeof(int16_t));
     memset(stream, 0, (size_t)len);
+    if (s_paused) return;
     int16_t *out = (int16_t *)stream;
 
     for (int i = 1; i < MAX_AL_SOURCES; i++) {

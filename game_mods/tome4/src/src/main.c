@@ -58,6 +58,7 @@
 #include <sys/stat.h>
 #include "switch_glcompat.h"
 #include "android_input.h"
+extern void alcompat_set_paused(int paused);
 #endif
 
 #if defined(__SWITCH__) || defined(__ANDROID__)
@@ -310,6 +311,18 @@ typedef struct {
 
 int event_filter(void *userdata, SDL_Event* event)
 {
+#ifdef __ANDROID__
+	if (event->type == SDL_APP_WILLENTERBACKGROUND || event->type == SDL_APP_DIDENTERBACKGROUND) {
+		isActive = FALSE;
+		alcompat_set_paused(1);
+		return 0;
+	}
+	if (event->type == SDL_APP_WILLENTERFOREGROUND || event->type == SDL_APP_DIDENTERFOREGROUND) {
+		isActive = TRUE;
+		alcompat_set_paused(0);
+		return 0;
+	}
+#endif
 	// Do not allow the user to close without asking the game to know about it
 	if (event->type == SDL_QUIT && (current_game != LUA_NOREF))
 	{
@@ -2005,17 +2018,27 @@ int main(int argc, char *argv[])
 					break;
 
 				case SDL_WINDOWEVENT_SHOWN:
+				case SDL_WINDOWEVENT_RESTORED:
 				case SDL_WINDOWEVENT_FOCUS_GAINED:
 					SDL_SetModState(KMOD_NONE);
+#ifdef __ANDROID__
+					isActive = TRUE;
+					alcompat_set_paused(0);
+#endif
 					/* break from idle */
 					//printf("[EVENT HANDLER]: Got a SHOW/FOCUS_GAINED event, restoring full FPS.\n");
 					handleIdleTransition(0);
 					break;
 
 				case SDL_WINDOWEVENT_HIDDEN:
+				case SDL_WINDOWEVENT_MINIMIZED:
 				case SDL_WINDOWEVENT_FOCUS_LOST:
 					/* go idle */
 					SDL_SetModState(KMOD_NONE);
+#ifdef __ANDROID__
+					isActive = FALSE;
+					alcompat_set_paused(1);
+#endif
 					//printf("[EVENT HANDLER]: Got a HIDDEN/FOCUS_LOST event, going idle.\n");
 					handleIdleTransition(1);
 					break;

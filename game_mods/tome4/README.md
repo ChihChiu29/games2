@@ -55,6 +55,8 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.31:**
+  - **Android:** Fully pause audio (`alcompat_set_paused(1)` -> `SDL_PauseAudioDevice` + silent mix guard) and suspend rendering/game loop (`isActive = FALSE`) whenever the app leaves the foreground (`SDL_APP_WILLENTERBACKGROUND` / `SDL_APP_DIDENTERBACKGROUND` / `SDL_WINDOWEVENT_FOCUS_LOST` / `MINIMIZED`), resuming cleanly on return to foreground.
 - **v0.30:**
   - **Android:** Enabled smart first-run UI auto-zoom in `main.c` using the display short edge (landscape height: `720p` → `100%`, `1080p` → `125%`, `1440p` → `150%`, `1600p+` → `175%`, `4K` → `200%`, seeded into `screen_zoom.cfg` only when unset).
 - **v0.29:**

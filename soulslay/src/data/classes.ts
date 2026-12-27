@@ -79,7 +79,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Defect',
     title: 'Awakened Automaton (StS 1 & 2)',
     description:
-      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), channels Lightning, Frost, Dark & Plasma Orbs, and starts with Cracked Core.',
+      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), auto-channels 1 Lightning orb each turn (Turn 2+), and starts with Cracked Core.',
     baseHp: 62,
     startingSouls: 65,
     startingAttributes: {

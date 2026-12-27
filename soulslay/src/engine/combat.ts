@@ -61,6 +61,8 @@ const DEBUFF_STATUSES = new Set<StatusId>([
   'no_draw',
   'fasting',
   'choked',
+  'talk_to_the_hand',
+  'corpse_explosion',
 ]);
 
 const STAT_DEBUFFABLE = new Set<StatusId>(['strength', 'dexterity', 'focus_orb']);
@@ -717,8 +719,7 @@ function triggerRelics(
         }
         break;
       case 'skill_gain_block':
-        combat.block += val;
-        pushVfx(state, combat, { kind: 'block', value: val });
+        gainPlayerBlock(state, combat, val, registry, rng);
         break;
       case 'take_damage_thorns':
         if (context?.attackerEnemy && context.attackerEnemy.hp > 0) {
@@ -801,9 +802,9 @@ function applyDamageToEnemy(
     value: rawDamage,
   });
 
-  // Watcher Talk to the Hand: gain Block ONLY on unblocked Attack damage!
+  // Watcher Talk to the Hand: gain Block on every Attack hit (even if blocked by enemy Block)!
   const tth = enemy.statuses.talk_to_the_hand ?? 0;
-  if (tth > 0 && isAttack && actualHpLoss > 0) {
+  if (tth > 0 && isAttack) {
     gainPlayerBlock(state, combat, tth, registry, rng);
   }
 

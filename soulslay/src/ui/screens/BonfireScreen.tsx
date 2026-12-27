@@ -95,7 +95,7 @@ function getAttrCurrentEffect(
     }
     case 'ward': {
       const pct = Math.round(computeStatusDamageReduction(cur) * 100);
-      return `Take ${pct}% less damage from Poison, Bleed & Curses.`;
+      return `Take ${pct}% less damage from Poison & Bleed.`;
     }
     case 'luck': {
       const dropPct = Math.round(computeMinionCardDropChance(cur) * 100);

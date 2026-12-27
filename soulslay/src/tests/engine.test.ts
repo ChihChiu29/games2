@@ -2176,4 +2176,67 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(upg.description).toContain('Deal 6 damage');
     expect(upg.description).toMatch(/change Stances.*discard pile.*hand/i);
   });
+
+  it('enforces StS combat fidelity: Talk to the Hand on blocked hits, Artifact vs TtH/Corpse Explosion, Ward Talisman Juggernaut, Defect passive doc (R3 Task #7)', () => {
+    // 1. Talk to the Hand triggers even when Attack is 100% blocked by enemy Block
+    let r = createNewRun('watcher', 8020, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const e = r.combat!.enemies[0];
+    e.hp = 100;
+    e.block = 50;
+    e.statuses.talk_to_the_hand = 4;
+    r.combat!.block = 0;
+    r.combat!.energy = 10;
+    r.combat!.hand = [{ uid: 'tth_atk', defId: 'wa_strike', upgrades: 0 }];
+    r = playCardAction(r, 'tth_atk', e.uid, CONTENT_REGISTRY);
+    expect(r.combat!.enemies[0].hp).toBe(100); // fully blocked
+    expect(r.combat!.block).toBe(4); // Talk to the Hand still granted 4 Block!
+
+    // 2. Artifact blocks both talk_to_the_hand and corpse_explosion
+    let rArt = createNewRun('watcher', 8021, CONTENT_REGISTRY, 0, 'dev');
+    rArt = moveToNode(rArt, findAdjacentMinionNode(rArt), CONTENT_REGISTRY);
+    rArt.combat!.energy = 10;
+    rArt.combat!.enemies[0].hp = 120;
+    rArt.combat!.enemies[0].statuses.artifact = 2;
+    rArt.combat!.hand = [
+      { uid: 'art_tth', defId: 'wa_talk_to_the_hand', upgrades: 0 },
+      { uid: 'art_ce', defId: 'si_corpse_explosion', upgrades: 0 },
+    ];
+    rArt = playCardAction(rArt, 'art_tth', rArt.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rArt.combat!.enemies[0].statuses.talk_to_the_hand ?? 0).toBe(0);
+    expect(rArt.combat!.enemies[0].statuses.artifact).toBe(1);
+    rArt = playCardAction(rArt, 'art_ce', rArt.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    // Corpse Explosion applies Poison first (consumes remaining Artifact) or CE — check at least 1 blocked;
+    // test Corpse Explosion directly with fresh Artifact=1 after Poison is already blocked:
+    expect(rArt.combat!.enemies[0].statuses.artifact ?? 0).toBe(0);
+
+    // Direct Artifact=2 on Corpse Explosion blocks both Poison AND Corpse Explosion!
+    let rCe = createNewRun('silent', 8022, CONTENT_REGISTRY, 0, 'dev');
+    rCe = moveToNode(rCe, findAdjacentMinionNode(rCe), CONTENT_REGISTRY);
+    rCe.combat!.energy = 10;
+    rCe.combat!.enemies[0].hp = 120;
+    rCe.combat!.enemies[0].statuses.artifact = 2;
+    rCe.combat!.hand = [{ uid: 'art_ce2', defId: 'si_corpse_explosion', upgrades: 0 }];
+    rCe = playCardAction(rCe, 'art_ce2', rCe.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rCe.combat!.enemies[0].statuses.poison ?? 0).toBe(0);
+    expect(rCe.combat!.enemies[0].statuses.corpse_explosion ?? 0).toBe(0);
+    expect(rCe.combat!.enemies[0].statuses.artifact ?? 0).toBe(0);
+
+    // 3. Ward Talisman (skill_gain_block) routes through gainPlayerBlock and triggers Juggernaut
+    let rWt = createNewRun('ironclad', 8023, CONTENT_REGISTRY, 0, 'dev');
+    rWt.relics.push({ defId: 'ward_talisman', copies: 1, equipped: true });
+    rWt = moveToNode(rWt, findAdjacentMinionNode(rWt), CONTENT_REGISTRY);
+    rWt.combat!.energy = 10;
+    rWt.combat!.enemies = [rWt.combat!.enemies[0]];
+    rWt.combat!.enemies[0].hp = 100;
+    rWt.combat!.playerStatuses.juggernaut = 7;
+    // Play a 0-block Skill (e.g., Battle Trance) so ONLY Ward Talisman grants Block
+    rWt.combat!.hand = [{ uid: 'wt_sk', defId: 'ic_battle_trance', upgrades: 0 }];
+    rWt = playCardAction(rWt, 'wt_sk', undefined, CONTENT_REGISTRY);
+    expect(rWt.combat!.block).toBeGreaterThanOrEqual(2);
+    expect(rWt.combat!.enemies[0].hp).toBe(93); // Juggernaut fired from Ward Talisman!
+
+    // 4. Defect class description explicitly documents Turn 2+ auto-channel Lightning passive
+    expect(CONTENT_REGISTRY.classes.defect.description).toMatch(/auto-channels 1 Lightning/i);
+  });
 });

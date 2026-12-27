@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.10 (Round 3 Task #7: StS Combat Fidelity Fixes — Talk to the Hand, Artifact, Ward Talisman, Defect & Ward Text — OTA Only)
+- **Combat Fidelity (`combat.ts`, `classes.ts`, `BonfireScreen.tsx`, `engine.test.ts`):** Updated `Talk to the Hand` to grant Block on every Attack hit even when blocked by enemy Block; added `talk_to_the_hand` and `corpse_explosion` to `DEBUFF_STATUSES` so `Artifact` blocks them; routed `ward_talisman` (`skill_gain_block`) through `gainPlayerBlock` so it triggers `Juggernaut`; documented Defect's Turn 2+ auto-channel Lightning passive in `classes.ts`; aligned Bonfire Ward description to `Poison & Bleed`; added 41st Vitest test.
+
 ### Content v4.1.9 (Round 3 Task #6: Add Missing `Flurry of Blows` Stance-Return Description — OTA Only)
 - **Card Text Fidelity (`watcher.ts`, `engine.test.ts`):** Added explicit base (`Deal 4 damage...`) and upgraded (`Deal 6 damage...`) descriptions to `wa_flurry_of_blows` explaining that changing Stances returns it from the discard pile to hand; added 40th Vitest test.
 

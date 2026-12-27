@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.20 (Round 4 Task #11: Prune Dead Legacy CSS Rules — OTA Only)
+- **CSS Hygiene (`styles.css`):** Pruned unused legacy selectors (`.map-loot-preview`, `.bonfire-medallion-orb`, `.card-art-frame`, `.card-desc`, `.soul-altar-*`, and `.combat-stage-backdrop`) verified to have zero JSX usages while preserving active `.card-desc-text`.
+
 ### Content v4.2.19 (Round 4 Task #10: Stop `WorldMapScreen` from Hijacking `Tab` Globally — OTA Only)
 - **Keyboard Accessibility (`WorldMapScreen.tsx`):** Removed `Tab` from the global map-overview toggle shortcut (keeping `M` only) so standard keyboard `Tab` focus navigation works cleanly across all controls.
 

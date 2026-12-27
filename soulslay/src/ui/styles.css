@@ -984,13 +984,6 @@ a:focus-visible,
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 16px rgba(255, 77, 77, 0.95));
 }
 
-.map-loot-preview {
-  padding: 7px 9px;
-  border-radius: 5px;
-  background: rgba(38, 30, 24, 0.9);
-  border: 1.5px solid var(--border-ash);
-}
-
 .bonfire-rest-flash {
   box-shadow: inset 0 0 64px rgba(242, 193, 78, 0.55);
 }
@@ -1196,10 +1189,6 @@ a:focus-visible,
   height: 138px;
   padding: 4px 5px;
   cursor: default;
-}
-
-.class-fan-slot .card-desc {
-  font-size: 8.6px;
 }
 
 /* Hand-Cut Notched Parchment Map Node Callout (NO plain rectangle!) */
@@ -1783,21 +1772,10 @@ a:focus-visible,
   .bonfire-hub-stage {
     padding-bottom: 6px;
   }
-  .bonfire-medallion-orb {
-    width: 52px;
-    height: 52px;
-  }
   .class-fan-slot .game-card {
     width: 94px;
     min-width: 88px;
     height: 122px;
-  }
-  .class-fan-slot .card-art-frame {
-    height: 36px;
-  }
-  .class-fan-slot .card-desc {
-    font-size: 7.8px;
-    line-height: 1.15;
   }
   .game-card {
     width: 106px;
@@ -1805,19 +1783,9 @@ a:focus-visible,
     height: 132px;
     padding: 4px 5px;
   }
-  .card-art-frame {
-    height: 40px;
-  }
-  .card-art-frame.frame-power {
-    width: 56px;
-    height: 44px;
-  }
   .keyword-callout-stack {
     top: 32px;
     max-width: 200px;
-  }
-  .card-desc {
-    font-size: 8.8px;
   }
   .combat-arena {
     grid-template-columns: 185px 1fr;
@@ -1911,22 +1879,6 @@ a:focus-visible,
   padding: 1px 6px;
   background: linear-gradient(180deg, #9c3416 0%, #631a08 100%);
   clip-path: polygon(4px 0%, calc(100% - 4px) 0%, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0% 50%);
-}
-
-@media (max-width: 700px) {
-  .soul-altar-layout {
-    grid-template-columns: 1fr;
-  }
-  .soul-altar-vessel {
-    flex-direction: row;
-    justify-content: center;
-  }
-  .soul-altar-standee-wrap {
-    height: 92px;
-  }
-  .soul-altar-standee {
-    max-height: 90px;
-  }
 }
 
 /* === GIANT 6-AREA ATLAS NAV BAR, DEFECT ORBS & REGENT STARS === */
@@ -2048,9 +2000,6 @@ a:focus-visible,
 }
 
 @media (max-height: 500px) {
-  .combat-stage-backdrop {
-    bottom: 118px;
-  }
   .combat-tray-backdrop {
     height: 122px;
   }
@@ -2356,46 +2305,9 @@ a:focus-visible,
   height: 192px;
 }
 
-/* Warm Aged-Parchment Recessed Text Scroll — crisp dark ink, ZERO text truncation! */
-.card-desc {
-  overflow: hidden;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  align-content: safe center;
-  justify-items: center;
-  text-align: center;
-  padding: 5px 6px;
-  border-radius: 4px 4px 6px 6px;
-  background: linear-gradient(180deg, #f2e5ca 0%, #e4d2ae 100%);
-  border: 1px solid rgba(112, 78, 38, 0.62);
-  box-shadow: inset 0 2px 5px rgba(48, 28, 12, 0.24), 0 1px 0 rgba(255, 244, 214, 0.22);
-  font-family: var(--font-body);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.26;
-  color: #26180c;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
 .card-desc-text {
   display: inline;
   width: 100%;
-}
-
-.card-desc::-webkit-scrollbar {
-  display: none;
-}
-
-.card-desc .num-boost {
-  color: #0e7a40;
-  font-weight: 800;
-}
-
-.card-desc .num-nerf {
-  color: #b51f1f;
-  font-weight: 800;
 }
 
 .game-card.playable:not(:disabled):hover, .game-card.selected, .game-card.dragging {
@@ -2413,13 +2325,6 @@ a:focus-visible,
     min-width: 124px;
     height: 186px;
   }
-  .card-art-frame {
-    height: 58px;
-  }
-  .card-desc {
-    font-size: 9.8px;
-    line-height: 1.22;
-  }
 }
 
 @media (max-height: 500px) {
@@ -2433,18 +2338,6 @@ a:focus-visible,
     width: 108px;
     min-width: 100px;
     height: 142px;
-  }
-  .card-art-frame {
-    height: 44px;
-  }
-  .card-art-frame.frame-power {
-    width: 56px;
-    height: 44px;
-  }
-  .card-desc {
-    font-size: 9px;
-    line-height: 1.18;
-    padding: 3px 4px;
   }
 }
 

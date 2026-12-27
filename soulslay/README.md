@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.8 (Round 4 Task #2: Route `Choke` Through `applyDamageToEnemy` for Corrupt Heart Cap — OTA Only)
+- **Corrupt Heart Invincible Cap Fidelity (`combat.ts`, `engine.test.ts`):** Routed `Choke` HP loss in `applyCardPlayPreHooks` through `applyDamageToEnemy(..., ignoreBlock = true, ..., isAttack = false)` so it ignores enemy Block without triggering enemy Thorns while strictly enforcing Corrupt Heart's 200 HP/turn `Invincible` cap; added 48th Vitest test.
+
 ### Content v4.2.7 (Round 4 Task #1: Fix Corrupt Heart `Beat of Death` Non-Attack Routing — OTA Only)
 - **Authentic `Beat of Death` (`combat.ts`, `engine.test.ts`):** Added `{ isBeatOfDeath: true }` non-attack routing in `applyDamageToPlayer` so Corrupt Heart's `Beat of Death` ignores Wrath/Vulnerable scaling, does not strip Plated Armor, and never triggers Bronze Scales/player Thorns/Flame Barrier retaliation (while still being absorbed by Block, Osty, Intangible, and Buffer); added 47th Vitest test.
 

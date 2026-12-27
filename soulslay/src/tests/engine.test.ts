@@ -2512,4 +2512,28 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.hp).toBe(hpBeforeIntang - 1);
     expect(r.combat!.enemies[0].hp).toBe(750);
   });
+
+  it('routes Choke HP loss through applyDamageToEnemy so Corrupt Heart 200 HP/turn Invincible cap is respected (R4 Task #2)', () => {
+    let r = createNewRun('silent', 9302, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const heart = r.combat!.enemies[0];
+    heart.defId = 'boss_corrupt_heart';
+    heart.name = 'Corrupt Heart';
+    heart.hp = 750;
+    heart.maxHp = 750;
+    heart.block = 30;
+    heart.statuses.choked = 15;
+    heart.statuses.thorns = 5;
+    r.combat!.heartDamageThisTurn = 195; // only 5 damage remaining in turn cap
+    r.combat!.energy = 10;
+    r.combat!.hand = [{ uid: 'chk_1', defId: 'ic_battle_trance', upgrades: 0 }];
+    const playerHpBefore = r.hp;
+    r = playCardAction(r, 'chk_1', undefined, CONTENT_REGISTRY);
+
+    // Choke ignores Block (30 untouched), is clamped to remaining 5 of 200 cap, and does NOT trigger enemy Thorns!
+    expect(r.combat!.enemies[0].hp).toBe(745);
+    expect(r.combat!.enemies[0].block).toBe(30);
+    expect(r.combat!.heartDamageThisTurn).toBe(200);
+    expect(r.hp).toBe(playerHpBefore);
+  });
 });

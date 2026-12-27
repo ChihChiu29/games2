@@ -1404,15 +1404,13 @@ function applyCardPlayPreHooks(
   combat.cardsPlayedThisTurn += 1;
   state.stats.cardsPlayed += 1;
 
-  // Silent Choke debuff: whenever a card is played this turn, choked enemies lose HP directly!
+  // Silent Choke debuff: whenever a card is played this turn, choked enemies lose HP (respects Corrupt Heart 200 cap!)
   for (const enemy of combat.enemies) {
     const choked = enemy.statuses.choked ?? 0;
     if (enemy.hp > 0 && choked > 0) {
-      enemy.hp = Math.max(0, enemy.hp - choked);
-      pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: choked, vfxStyle: 'venom' });
-      combat.log.push(`Choke dealt ${choked} HP loss to ${enemy.name}!`);
-      if (enemy.hp <= 0) {
-        handleEnemyDeath(state, combat, enemy, registry, rng);
+      const dealt = applyDamageToEnemy(state, combat, enemy, choked, true, registry, rng, 'venom', false);
+      if (dealt > 0) {
+        combat.log.push(`Choke dealt ${dealt} HP loss to ${enemy.name}!`);
       }
     }
   }

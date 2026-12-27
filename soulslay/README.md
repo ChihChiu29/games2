@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.19 (Round 4 Task #10: Stop `WorldMapScreen` from Hijacking `Tab` Globally — OTA Only)
+- **Keyboard Accessibility (`WorldMapScreen.tsx`):** Removed `Tab` from the global map-overview toggle shortcut (keeping `M` only) so standard keyboard `Tab` focus navigation works cleanly across all controls.
+
 ### Content v4.2.18 (Round 4 Task #9: Pass `locationId` to `getBiomeBg` in `OverlayScreens` — OTA Only)
 - **Seamless Arena Continuity (`OverlayScreens.tsx`):** Updated `getBiomeBackdrop` to pass `state.reward?.sourceNodeId ?? state.currentNodeId` as the second argument to `getBiomeBg` so Reward and Death screens keep the exact location-specific battle arena variant instead of snapping back to variant #1.
 

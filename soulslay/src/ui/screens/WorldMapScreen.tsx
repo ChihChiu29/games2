@@ -241,7 +241,7 @@ export function WorldMapScreen({
     }
   }, [modalOpen]);
 
-  // Keyboard listener: WASD / Arrows, [E]/Space to interact, [M]/Tab to toggle Gaming/Overview
+  // Keyboard listener: WASD / Arrows, [E]/Space to interact, [M] to toggle Gaming/Overview
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (modalOpenRef.current) return;
@@ -252,7 +252,7 @@ export function WorldMapScreen({
         // If walking in overview mode, smoothly snap back to gaming mode
         setViewMode('gaming');
         setDevCam((prev) => (prev.freePan ? { ...prev, freePan: false } : prev));
-      } else if (k === 'm' || k === 'tab') {
+      } else if (k === 'm') {
         e.preventDefault();
         toggleViewMode();
       } else if (k === 'e' || k === 'enter' || k === ' ') {

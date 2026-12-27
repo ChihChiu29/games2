@@ -14,8 +14,8 @@
 ## S1 — Severe Gameplay, Fidelity, UI & Layout Flaws
 
 - [done@2026-12-27 15:00] **1. Persist Shop Stock & Purify State Per Node (`types.ts`, `game.ts`, `engine.test.ts`)** — Store shop inventories in `shopsByNodeId?: Record<string, ShopState>` on `GameState` (updated in `openShop`, `buyShopItem`, `purifyCardAtShop`, with backward-compatible fallback in `deserializeSave`) so bouncing between shops cannot infinitely reroll stock or bypass the per-shop Purify limit.
-- [ongoing] **2. Cap Corrupt Heart `LETHAL` at 200 HP/Turn & Add Live Previews for `judgment_execute`, `damage_per_mark`, `next_turn_block` (`combat.ts`, `engine.test.ts`)** — Enforce Corrupt Heart's `200 - combat.heartDamageThisTurn` Invincible cap in `computeLiveCardMetrics`, and add live preview / `LETHAL` support for `Judgment`, `Pressure Points`, and `next_turn_block` cards (`Dodge and Roll`, `Charge Battery`).
-- [not started] **3. Fix Battle Arena Vertical Clipping & 480p Hand-Tray Overlap on Tall Bosses (`styles.css`, `CombatScreen.tsx`)** — Add intermediate `@media (max-height: 640px)` tier (`--stage-scale: 0.82`, `.combat-bottom` `174px`) and replace hardcoded `- 46px` ground plate offset with responsive `var(--ground-plate-offset, 46px)` (`24px` at `max-height: 500px`).
+- [done@2026-12-27 15:03] **2. Cap Corrupt Heart `LETHAL` at 200 HP/Turn & Add Live Previews for `judgment_execute`, `damage_per_mark`, `next_turn_block` (`combat.ts`, `engine.test.ts`)** — Enforce Corrupt Heart's `200 - combat.heartDamageThisTurn` Invincible cap in `computeLiveCardMetrics`, and add live preview / `LETHAL` support for `Judgment`, `Pressure Points`, and `next_turn_block` cards (`Dodge and Roll`, `Charge Battery`).
+- [ongoing] **3. Fix Battle Arena Vertical Clipping & 480p Hand-Tray Overlap on Tall Bosses (`styles.css`, `CombatScreen.tsx`)** — Add intermediate `@media (max-height: 640px)` tier (`--stage-scale: 0.82`, `.combat-bottom` `174px`) and replace hardcoded `- 46px` ground plate offset with responsive `var(--ground-plate-offset, 46px)` (`24px` at `max-height: 500px`).
 
 ---
 

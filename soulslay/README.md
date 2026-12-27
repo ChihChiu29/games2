@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.23 (Round 5 Task #2: Cap Corrupt Heart `LETHAL` at 200 HP/Turn & Live Previews for `Judgment`/`Pressure Points`/`Dodge and Roll` — OTA Only)
+- **Accurate Boss `LETHAL` & Live Previews (`combat.ts`, `engine.test.ts`):** Clamped projected HP loss in `computeLiveCardMetrics` by `Math.max(0, 200 - combat.heartDamageThisTurn)` for `boss_corrupt_heart` so `LETHAL` never false-triggers past the Invincible cap, and added live preview & `LETHAL` support for `judgment_execute` (`Judgment`), `damage_per_mark` (`Pressure Points`), and `next_turn_block` (`Dodge and Roll`); added 52nd Vitest test.
+
 ### Content v4.2.22 (Round 5 Task #1: Persist Shop Stock & Purify State Per Node — OTA Only)
 - **Per-Node Shop Persistence (`types.ts`, `game.ts`, `engine.test.ts`):** Added `shopsByNodeId` on `GameState` (synced across `openShop`, `buyShopItem`, `purifyCardAtShop`, `deserializeSave`, and reset on `startNextNgPlus`) so bouncing between shops can no longer infinitely reroll stock or bypass the per-shop Purify limit; added 51st Vitest test.
 

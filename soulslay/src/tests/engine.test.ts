@@ -2729,4 +2729,55 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const ng = startNextNgPlus(run, CONTENT_REGISTRY);
     expect(Object.keys(ng.shopsByNodeId ?? {}).length).toBe(0);
   });
+
+  it('caps Corrupt Heart LETHAL at 200 HP/turn and previews judgment_execute, damage_per_mark, and next_turn_block (R5 Task #2)', () => {
+    const run = createNewRun('watcher', 5050, CONTENT_REGISTRY, 0, 'dev');
+    run.map.nodes.gl_doormaker_gate.cleared = true;
+    const r = interactWithNodeAction(run, 'gl_corrupt_heart', CONTENT_REGISTRY);
+    const heart = r.combat!.enemies[0];
+    expect(heart.defId).toBe('boss_corrupt_heart');
+
+    // 1. Corrupt Heart at 250 HP with 0 damage taken this turn: 300+ dmg Strike is NOT lethal (capped at 200!)
+    heart.hp = 250;
+    r.combat!.heartDamageThisTurn = 0;
+    r.combat!.playerStatuses.strength = 300;
+    const strikeInst: CardInstance = { uid: 'st1', defId: 'wa_strike', upgrades: 0 };
+    const mNotLethal = computeLiveCardMetrics(r, r.combat!, strikeInst, CONTENT_REGISTRY.cards.wa_strike, heart);
+    expect(mNotLethal.isLethal).toBe(false);
+
+    // At 180 HP with 0 damage taken this turn (cap 200 >= 180): IS lethal!
+    heart.hp = 180;
+    const mLethal = computeLiveCardMetrics(r, r.combat!, strikeInst, CONTENT_REGISTRY.cards.wa_strike, heart);
+    expect(mLethal.isLethal).toBe(true);
+
+    // At 180 HP with 100 damage already taken this turn (remaining cap 100 < 180): NOT lethal!
+    r.combat!.heartDamageThisTurn = 100;
+    const mCapped = computeLiveCardMetrics(r, r.combat!, strikeInst, CONTENT_REGISTRY.cards.wa_strike, heart);
+    expect(mCapped.isLethal).toBe(false);
+
+    // 2. Judgment (judgment_execute): LETHAL at <= 30 HP (even with 500 Block!), NOT lethal at 31 HP
+    heart.block = 500;
+    heart.hp = 30;
+    const judgInst: CardInstance = { uid: 'jg1', defId: 'wa_judgment', upgrades: 0 };
+    expect(computeLiveCardMetrics(r, r.combat!, judgInst, CONTENT_REGISTRY.cards.wa_judgment, heart).isLethal).toBe(true);
+    heart.hp = 31;
+    expect(computeLiveCardMetrics(r, r.combat!, judgInst, CONTENT_REGISTRY.cards.wa_judgment, heart).isLethal).toBe(false);
+
+    // 3. Pressure Points (damage_per_mark): applies +8 Mark then deals total Mark ignoring Block
+    heart.hp = 15;
+    heart.block = 99;
+    heart.statuses.mark = 8;
+    r.combat!.heartDamageThisTurn = 0;
+    const ppInst: CardInstance = { uid: 'pp1', defId: 'wa_pressure_points', upgrades: 0 };
+    const ppM = computeLiveCardMetrics(r, r.combat!, ppInst, CONTENT_REGISTRY.cards.wa_pressure_points, heart);
+    expect(ppM.description).toContain('(16 dmg)');
+    expect(ppM.isLethal).toBe(true);
+
+    // 4. Dodge and Roll (next_turn_block): both this-turn and next-turn Block scale with Dexterity!
+    r.combat!.playerStatuses.dexterity = 5;
+    const drInst: CardInstance = { uid: 'dr1', defId: 'si_dodge_and_roll', upgrades: 0 };
+    const drM = computeLiveCardMetrics(r, r.combat!, drInst, CONTENT_REGISTRY.cards.si_dodge_and_roll, null);
+    expect(drM.liveBlock).toBeGreaterThan(4);
+    expect(drM.description).not.toContain('gain 4 Block');
+  });
 });

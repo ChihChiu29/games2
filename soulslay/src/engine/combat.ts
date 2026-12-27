@@ -331,6 +331,9 @@ export function computeLiveCardMetrics(
   let liveBlock: number | undefined;
   const liveCost = r.isXCost ? undefined : getEffectiveCardCost(combat, card, def);
   let totalProjectedDmg = 0;
+  let totalUnblockableDmg = 0;
+  let isJudgmentLethal = false;
+  let pendingMarkOnTarget = 0;
 
   for (const step of r.effects) {
     if (step.kind === 'damage') {
@@ -566,15 +569,48 @@ export function computeLiveCardMetrics(
           desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
         }
       }
+    } else if (step.kind === 'next_turn_block') {
+      const live = previewCardBlock(state, combat, step.amount);
+      if (live !== step.amount) {
+        desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
+      }
+      if (baseBlock === undefined) {
+        baseBlock = step.amount;
+        liveBlock = live;
+      }
+    } else if (step.kind === 'apply_status' && step.status === 'mark' && step.target !== 'self') {
+      if (target && (target.statuses.artifact ?? 0) <= 0) {
+        pendingMarkOnTarget += step.amount;
+      }
+    } else if (step.kind === 'damage_per_mark') {
+      if (target && target.hp > 0) {
+        const projectedMarks = (target.statuses.mark ?? 0) + pendingMarkOnTarget;
+        if (projectedMarks > 0) {
+          totalUnblockableDmg += projectedMarks;
+          desc = `${desc} (${projectedMarks} dmg)`;
+        }
+      }
+    } else if (step.kind === 'judgment_execute') {
+      if (target && target.hp > 0 && target.hp <= step.threshold) {
+        isJudgmentLethal = true;
+      }
     }
   }
 
   let isLethal = false;
-  if (target && target.hp > 0 && totalProjectedDmg > 0) {
-    const unblocked = Math.max(0, totalProjectedDmg - target.block);
-    const remainingHp = target.hp - unblocked;
-    const doom = target.statuses.doom ?? 0;
-    isLethal = remainingHp <= 0 || (doom > 0 && doom >= remainingHp);
+  if (target && target.hp > 0) {
+    if (isJudgmentLethal) {
+      isLethal = true;
+    } else if (totalProjectedDmg > 0 || totalUnblockableDmg > 0) {
+      const unblocked = Math.max(0, totalProjectedDmg - target.block) + totalUnblockableDmg;
+      const effectiveHpLoss =
+        target.defId === 'boss_corrupt_heart'
+          ? Math.min(unblocked, Math.max(0, 200 - combat.heartDamageThisTurn))
+          : unblocked;
+      const remainingHp = target.hp - effectiveHpLoss;
+      const doom = target.statuses.doom ?? 0;
+      isLethal = effectiveHpLoss > 0 && (remainingHp <= 0 || (doom > 0 && doom >= remainingHp));
+    }
   }
 
   return { description: desc, baseDamage, liveDamage, baseBlock, liveBlock, liveCost, isLethal };

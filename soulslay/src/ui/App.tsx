@@ -441,6 +441,9 @@ export function App() {
             setEnemyTurnBusy(false);
             setActingEnemyUid(null);
             setTelegraphEnemyUid(null);
+            setShowDeck(false);
+            setPileView(null);
+            setInspectEntry(null);
             setScreenMode('title');
           }}
         />

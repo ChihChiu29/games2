@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.18 (Round 3 Task #14: Clear Open Overlays on `onGoTitle` — OTA Only)
+- **Title Screen Overlay Cleanup (`App.tsx`):** Reset `showDeck`, `pileView`, and `inspectEntry` inside `onGoTitle` so returning to the Title screen never leaves stale modal overlays visible.
+
 ### Content v4.1.17 (Round 3 Task #13: Fix Web Audio `lfoGain` Node Leak — OTA Only)
 - **Web Audio Cleanup (`audio.ts`):** Stored `lfoGain` in `ambienceNodes` and disconnected it in `stopBonfireAmbience` so repeated Bonfire enter/leave cycles do not leak GainNodes.
 

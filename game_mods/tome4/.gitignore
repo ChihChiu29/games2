@@ -2,6 +2,7 @@ orig/
 build-switch/
 build-android/
 build-win/
+build-linux/
 release/
 *.keystore
 *.teaa

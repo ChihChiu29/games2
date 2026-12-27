@@ -35,8 +35,14 @@ Nintendo Switch `.xci` port of **Tales of Maj'Eyal 1.7.6** (T-Engine4 core v17) 
 
 # Android arm64-v8a (.apk)
 ./game_mods/tome4/build-android.sh
+
+# Linux x86_64 portable (.zip)
+./game_mods/tome4/build-linux.sh
+
+# Windows portable (.zip)
+./game_mods/tome4/build-windows.sh
 ```
-Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci` and `release/tome4-1.7.6-mod<VERSION>-android.apk`.
+Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod<VERSION>-android.apk`, `release/tome4-1.7.6-mod<VERSION>-linux-x86_64.zip`, and `release/tome4-1.7.6-mod<VERSION>-windows.zip`.
 
 ## Android Controls (`v0.21+`)
 - **Game area (laptop-style touchpad, everywhere outside the shortcut bar & expanded `KB`):**
@@ -49,6 +55,9 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci` and `release/tome4-1.7.6-
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.25:**
+  - **Linux (x86_64):** Added reproducible portable Linux x86_64 build (`build-linux.sh` → `release/tome4-1.7.6-mod0.25-linux-x86_64.zip`) with native x86_64 LuaJIT 2.1 (JIT enabled), desktop OpenGL + `glew.c`, FreeType2 `sdl2_ttf.c` & SDL2-Audio `alcompat.c`, bundled non-core `.so` libraries in `lib/`, `run.sh` launcher, all 3 DLCs, and the latest `tome-chaos-world.teaa` addon.
+  - **Windows:** Added reproducible `build-windows.sh` repacking the portable Windows ZIP with the latest hardened `tome-chaos-world.teaa`.
 - **v0.24:**
   - **Switch:** Reserved the bottom shortcut bar strip (`game_h = win_h - bar_h`, `glViewport` + `screen->h` + `glScissor` offset — matching Android's zero-overlap layout) and replaced the lone `[KB]` pill with a full 11-button shortcut bar (`RCLK | HOV | ESC | ENT | Z | R | G | > | < | WAIT | KB`), where `RCLK` is a one-shot right-click touch modifier and `HOV` toggles hover-only tooltip inspection; updated `build.sh` to locate `devkitpro` under `game_mods/dcss/tools/devkitpro`.
 - **v0.23:**

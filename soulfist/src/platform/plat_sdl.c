@@ -11,7 +11,14 @@ static SDL_GameController *g_pad = NULL;
 static uint32_t g_rgba[SCREEN_W * SCREEN_H];
 static uint32_t g_pal32[256];
 static int g_quit = 0;
-static uint16_t g_touch_mask = 0;
+
+#define MAX_TOUCH_FINGERS 8
+typedef struct {
+    int active;
+    SDL_FingerID id;
+    uint16_t mask;
+} TouchFinger;
+static TouchFinger g_fingers[MAX_TOUCH_FINGERS];
 
 void plat_vga_init(void) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
@@ -71,12 +78,22 @@ void input_shutdown(void) {
 }
 
 static uint16_t map_touch(float fx, float fy) {
+    /* Top utility strip: Pause, Prev/Next Weapon, Start */
+    if (fy < 0.16f) {
+        if (fx < 0.20f) return IN_ESC;
+        if (fx >= 0.34f && fx < 0.49f) return IN_WPN_PREV;
+        if (fx >= 0.51f && fx < 0.66f) return IN_WPN_NEXT;
+        if (fx > 0.80f) return IN_START;
+        return 0;
+    }
+    /* Bottom-left virtual D-pad */
     if (fx < 0.45f && fy > 0.45f) {
         uint16_t m = 0;
         if (fx < 0.14f) m |= IN_LEFT; else if (fx > 0.24f) m |= IN_RIGHT;
         if (fy < 0.68f) m |= IN_UP;   else if (fy > 0.80f) m |= IN_DOWN;
         return m;
     }
+    /* Bottom-right 4-button action cluster (Punch/Kick/Jump/Block) */
     if (fx > 0.55f && fy > 0.45f) {
         if (fx < 0.76f && fy > 0.72f)  return IN_PUNCH;
         if (fx >= 0.76f && fy > 0.72f) return IN_JMP;
@@ -86,15 +103,76 @@ static uint16_t map_touch(float fx, float fy) {
     return 0;
 }
 
+static void touch_set(SDL_FingerID id, uint16_t mask) {
+    int free_idx = -1;
+    for (int i = 0; i < MAX_TOUCH_FINGERS; i++) {
+        if (g_fingers[i].active && g_fingers[i].id == id) {
+            g_fingers[i].mask = mask;
+            return;
+        }
+        if (!g_fingers[i].active && free_idx < 0) free_idx = i;
+    }
+    if (free_idx >= 0) {
+        g_fingers[free_idx].active = 1;
+        g_fingers[free_idx].id = id;
+        g_fingers[free_idx].mask = mask;
+    }
+}
+
+static void touch_clear(SDL_FingerID id) {
+    for (int i = 0; i < MAX_TOUCH_FINGERS; i++) {
+        if (g_fingers[i].active && g_fingers[i].id == id) {
+            g_fingers[i].active = 0;
+            g_fingers[i].mask = 0;
+            return;
+        }
+    }
+}
+
 uint16_t input_poll(void) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_QUIT) g_quit = 1;
-        else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION) g_touch_mask |= map_touch(ev.tfinger.x, ev.tfinger.y);
-        else if (ev.type == SDL_FINGERUP) g_touch_mask = 0;
+        else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION) {
+            touch_set(ev.tfinger.fingerId, map_touch(ev.tfinger.x, ev.tfinger.y));
+        } else if (ev.type == SDL_FINGERUP) {
+            touch_clear(ev.tfinger.fingerId);
+        } else if (ev.type == SDL_CONTROLLERDEVICEADDED && !g_pad) {
+            if (SDL_IsGameController(ev.cdevice.which)) {
+                g_pad = SDL_GameControllerOpen(ev.cdevice.which);
+            }
+        } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED && g_pad) {
+            if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pad)) == ev.cdevice.which) {
+                SDL_GameControllerClose(g_pad);
+                g_pad = NULL;
+            }
+        }
+    }
+    uint16_t m = 0;
+    for (int i = 0; i < MAX_TOUCH_FINGERS; i++) {
+        if (g_fingers[i].active) m |= g_fingers[i].mask;
+    }
+    if (g_pad) {
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT))  m |= IN_LEFT;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) m |= IN_RIGHT;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_DPAD_UP))    m |= IN_UP;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN))  m |= IN_DOWN;
+        int16_t lx = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTX);
+        int16_t ly = SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_LEFTY);
+        if (lx < -10000) m |= IN_LEFT;
+        else if (lx > 10000) m |= IN_RIGHT;
+        if (ly < -10000) m |= IN_UP;
+        else if (ly > 10000) m |= IN_DOWN;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_X))             m |= IN_PUNCH;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_Y))             m |= IN_KICK;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_A))             m |= IN_JMP;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_B))             m |= IN_BLOCK;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))  m |= IN_WPN_PREV;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) m |= IN_WPN_NEXT;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_START))         m |= IN_START;
+        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_BACK))          m |= IN_ESC;
     }
     const uint8_t *k = SDL_GetKeyboardState(NULL);
-    uint16_t m = g_touch_mask;
     if (k[SDL_SCANCODE_A] || k[SDL_SCANCODE_LEFT])   m |= IN_LEFT;
     if (k[SDL_SCANCODE_D] || k[SDL_SCANCODE_RIGHT])  m |= IN_RIGHT;
     if (k[SDL_SCANCODE_W] || k[SDL_SCANCODE_UP])     m |= IN_UP;
@@ -220,7 +298,9 @@ int main(int argc, char **argv) {
     input_init();
     sound_init();
     uint16_t prev = 0;
-    uint32_t next_frame = SDL_GetTicks();
+    uint64_t freq = SDL_GetPerformanceFrequency();
+    uint64_t step = freq / 60; /* Exact 60 Hz fixed-step pacing! */
+    uint64_t next_tick = SDL_GetPerformanceCounter();
     while (!g_quit) {
         uint16_t inp = input_poll();
         if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE) break;
@@ -228,10 +308,14 @@ int main(int argc, char **argv) {
         game_render(&g);
         fb_flip();
         prev = inp;
-        next_frame += 16;
-        uint32_t now = SDL_GetTicks();
-        if (next_frame > now) SDL_Delay(next_frame - now);
-        else next_frame = now;
+        next_tick += step;
+        uint64_t now = SDL_GetPerformanceCounter();
+        if (next_tick > now) {
+            uint32_t ms = (uint32_t)(((next_tick - now) * 1000) / freq);
+            if (ms > 0) SDL_Delay(ms);
+        } else {
+            next_tick = now;
+        }
     }
     sound_shutdown();
     input_shutdown();

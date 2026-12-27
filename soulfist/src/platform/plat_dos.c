@@ -30,6 +30,31 @@ static volatile uint8_t g_keys[128];
 static volatile uint8_t g_ext_prefix = 0;
 static _go32_dpmi_seginfo g_old_kbd, g_new_kbd;
 static int g_kbd_installed = 0;
+static int g_joy_present = 0;
+static int g_joy_cx = 0, g_joy_cy = 0;
+
+static int joy_read_axes(int *ox, int *oy) {
+    int x = 0, y = 0;
+    outportb(0x201, 0);
+    for (int i = 0; i < 4096; i++) {
+        uint8_t s = inportb(0x201);
+        int bx = (s & 1) != 0;
+        int by = (s & 2) != 0;
+        if (!bx && !by) { *ox = x; *oy = y; return 1; }
+        if (bx) x++;
+        if (by) y++;
+    }
+    return 0;
+}
+
+static void joy_init(void) {
+    int x = 0, y = 0;
+    if (joy_read_axes(&x, &y) && x > 4 && y > 4) {
+        g_joy_present = 1;
+        g_joy_cx = x;
+        g_joy_cy = y;
+    }
+}
 
 static void kbd_isr(void) {
     uint8_t sc = inportb(0x60);
@@ -56,6 +81,7 @@ void input_init(void) {
     _go32_dpmi_allocate_iret_wrapper(&g_new_kbd);
     _go32_dpmi_set_protected_mode_interrupt_vector(0x09, &g_new_kbd);
     g_kbd_installed = 1;
+    joy_init();
 }
 void input_shutdown(void) {
     if (g_kbd_installed) {
@@ -78,6 +104,22 @@ uint16_t input_poll(void) {
     if (g_keys[0x12] || g_keys[0x18]) m |= IN_WPN_NEXT; /* E / O */
     if (g_keys[0x1C]) m |= IN_START;
     if (g_keys[0x01]) m |= IN_ESC;
+    if (g_joy_present) {
+        int jx = 0, jy = 0;
+        if (joy_read_axes(&jx, &jy)) {
+            int dzx = g_joy_cx / 3; if (dzx < 8) dzx = 8;
+            int dzy = g_joy_cy / 3; if (dzy < 8) dzy = 8;
+            if (jx < g_joy_cx - dzx) m |= IN_LEFT;
+            else if (jx > g_joy_cx + dzx) m |= IN_RIGHT;
+            if (jy < g_joy_cy - dzy) m |= IN_UP;
+            else if (jy > g_joy_cy + dzy) m |= IN_DOWN;
+        }
+        uint8_t btns = (uint8_t)~inportb(0x201);
+        if (btns & 0x10) m |= IN_PUNCH;
+        if (btns & 0x20) m |= IN_KICK;
+        if (btns & 0x40) m |= IN_JMP;
+        if (btns & 0x80) m |= IN_BLOCK;
+    }
     return m;
 }
 
@@ -170,13 +212,18 @@ int main(void) {
     input_init();
     sound_init();
     uint16_t prev = 0;
+    int pace_acc = 0; /* Bresenham 60/70 Hz pacing so DOS 70Hz VGA matches SDL2 60Hz! */
     while (1) {
-        uint16_t inp = input_poll();
-        if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE) break;
-        game_update(&g, inp, prev);
-        game_render(&g);
+        pace_acc += 60;
+        if (pace_acc >= 70) {
+            pace_acc -= 70;
+            uint16_t inp = input_poll();
+            if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE) break;
+            game_update(&g, inp, prev);
+            game_render(&g);
+            prev = inp;
+        }
         fb_flip();
-        prev = inp;
     }
     sound_shutdown();
     input_shutdown();

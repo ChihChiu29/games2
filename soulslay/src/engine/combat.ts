@@ -2982,6 +2982,16 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     combat.log.push(`Doubt applied ${doubtWeakToApply} Weak!`);
   }
 
+  // StS 2 Doom on Player (e.g., Soul Nexus Soul Drain): executes at end of player turn when Doom >= remaining HP!
+  const playerDoom = combat.playerStatuses.doom ?? 0;
+  if (state.hp > 0 && playerDoom > 0 && playerDoom >= state.hp) {
+    const prevHp = state.hp;
+    state.hp = 0;
+    pushVfx(state, combat, { kind: 'doom', targetId: 'player', value: playerDoom });
+    combat.log.push(`You succumbed to Doom (${playerDoom} ≥ ${prevHp} HP)!`);
+    checkCombatEnd(state, combat, registry, rng);
+  }
+
   combat.playerVulnerableJustApplied = false;
   state.rngState = rng.getState();
   return state;
@@ -3059,7 +3069,10 @@ export function resolveSingleEnemyTurn(
     if (intent.status === 'vulnerable' && (combat.playerStatuses.vulnerable ?? 0) === 0) {
       combat.playerVulnerableJustApplied = true;
     }
-    addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
+    const applied = addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
+    if (applied && intent.status === 'doom') {
+      pushVfx(state, combat, { kind: 'doom', targetId: 'player', value: intent.statusAmount });
+    }
   }
   if (intent.selfStatus && intent.selfStatusAmount) {
     addStatus(enemy.statuses, intent.selfStatus, intent.selfStatusAmount);

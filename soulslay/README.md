@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.7 (Round 3 Task #4: Authentic Player Doom Execution for Soul Nexus — OTA Only)
+- **Player Doom Execution (`combat.ts`, `CombatScreen.tsx`, `glossary.ts`, `engine.test.ts`):** Implemented symmetric end-of-player-turn `Doom` execution (when `playerStatuses.doom >= state.hp`, bypassing Block/Intangible, mirroring enemy Doom), emitted `doom` VFX when enemies inflict Doom on the player, added a `DOOM` lethal warning badge on the hero plate when `doom >= hp`, updated the Doom glossary description, and added 39th Vitest test.
+
 ### Content v4.1.6 (Round 3 Task #3 Fix: Clean Burn Combat Log & Osty Interception Test — OTA Only)
 - **Burn Log & Osty Coverage (`combat.ts`, `engine.test.ts`):** Removed duplicate/contradictory `Burn dealt` log line in `beginEnemyTurnPhase`, refined blocked Burn log wording (`Blocked Burn (X dmg absorbed)!`), and added Necrobinder Osty interception & log assertions to test #38.
 

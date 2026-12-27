@@ -806,6 +806,16 @@ export function CombatScreen({
           <div className="unit-plate">
             <div className="unit-name-row">
               <strong className="unit-name">{cls?.name}</strong>
+              {(combat.playerStatuses.doom ?? 0) > 0 && (combat.playerStatuses.doom ?? 0) >= state.hp && (
+                <span
+                  className="lethal-badge"
+                  data-testid="hero-doom-lethal-warn"
+                  title="Doom will execute you at the end of your turn unless you heal above it!"
+                >
+                  <SkullIcon size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                  DOOM
+                </span>
+              )}
               {unblockedIncoming >= state.hp && totalIncoming > 0 && (
                 <span className="lethal-badge" data-testid="hero-lethal-warn">
                   <SkullIcon size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />

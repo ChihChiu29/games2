@@ -2115,4 +2115,55 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r3.hp).toBe(hp3Before - 3);
     expect(r3.combat!.playerStatuses.plated_armor).toBe(1);
   });
+
+  it('executes player Doom at end of player turn when Doom >= remaining HP (Soul Nexus Soul Drain, R3 Task #4)', () => {
+    // 1. Soul Nexus Soul Drain is blocked by Artifact, otherwise applies 10 Doom + VFX
+    let r = createNewRun('ironclad', 8010, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const snDef = CONTENT_REGISTRY.enemies.soul_nexus;
+    const enemy = r.combat!.enemies[0];
+    enemy.defId = 'soul_nexus';
+    enemy.name = snDef.name;
+    enemy.hp = snDef.maxHp;
+    enemy.maxHp = snDef.maxHp;
+    enemy.intentIndex = 0;
+    enemy.currentIntent = { ...snDef.pattern[0] }; // Soul Drain 16 + 10 Doom
+
+    // Artifact blocks Doom
+    r.combat!.block = 20;
+    r.combat!.playerStatuses.artifact = 1;
+    r = resolveEnemyStepAction(r, enemy.uid, CONTENT_REGISTRY);
+    expect(r.combat!.playerStatuses.doom ?? 0).toBe(0);
+    expect(r.combat!.playerStatuses.artifact ?? 0).toBe(0);
+
+    // Without Artifact, Soul Drain applies 10 Doom and emits doom VFX; player is NOT executed during enemy turn
+    r.combat!.enemies[0].intentIndex = 0;
+    r.combat!.enemies[0].currentIntent = { ...snDef.pattern[0] };
+    r.hp = 10;
+    r.combat!.block = 20;
+    r.combat!.vfxQueue = [];
+    r = resolveEnemyStepAction(r, r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r.combat!.playerStatuses.doom).toBe(10);
+    expect(r.combat!.vfxQueue.some((e) => e.kind === 'doom' && e.targetId === 'player')).toBe(true);
+    expect(r.hp).toBe(10);
+    expect(r.combat!.result).toBe('ongoing');
+
+    // 2. If player heals above Doom (11 HP > 10 Doom) and ends turn, player survives
+    r.hp = 11;
+    r.combat!.hand = [];
+    r = beginEnemyTurnAction(r, CONTENT_REGISTRY);
+    expect(r.hp).toBe(11);
+    expect(r.combat!.result).toBe('ongoing');
+
+    // 3. If player ends turn with Doom >= HP (even with 99 Block & Intangible), Doom executes immediately
+    r.hp = 10;
+    r.combat!.block = 99;
+    r.combat!.playerStatuses.intangible = 2;
+    r.combat!.hand = [];
+    r = beginEnemyTurnAction(r, CONTENT_REGISTRY);
+    expect(r.hp).toBe(0);
+    expect(r.combat!.result).toBe('defeat');
+    expect(r.screen).toBe('death');
+    expect(r.combat!.log.some((l) => l.includes('succumbed to Doom'))).toBe(true);
+  });
 });

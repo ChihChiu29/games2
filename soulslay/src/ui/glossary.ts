@@ -55,7 +55,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
   doom: {
     icon: '🔔',
     title: 'Doom',
-    body: 'Never decays. At the end of the enemy turn, if Doom ≥ its remaining HP, it is instantly executed!',
+    body: "Never decays. At the end of a creature's turn, if Doom ≥ its remaining HP, it is instantly executed!",
     accent: '#9b72ff',
   },
   thorns: {

@@ -22,6 +22,6 @@
 ## S2 — Medium / Polish, Accessibility & Hygiene
 
 - [done@2026-12-27 15:14] **4. Prevent `WorldMapScreen` Global `Enter`/`Space` from Hijacking Focused Buttons (`WorldMapScreen.tsx`)** — Skip `Enter`/`Space` interact shortcut when `e.target` is inside an interactive element (`button, a, input, select, textarea, [role="button"]`).
-- [ongoing] **5. Short-Circuit Post-Play Relics When `Beat of Death` Kills the Player (`combat.ts`, `engine.test.ts`)** — Immediately call `checkCombatEnd` and break if `beat_of_death` drops `state.hp <= 0` so post-play relics never fire for a dead player.
-- [not started] **6. Fix Negative Status Floating VFX Formatting (`+-6 Strength` → `-6 Strength`) (`CombatScreen.tsx`)** — Prepend `+` only when `val > 0` in `status_applied` floating VFX text.
+- [done@2026-12-27 15:16] **5. Short-Circuit Post-Play Relics When `Beat of Death` Kills the Player (`combat.ts`, `engine.test.ts`)** — Immediately call `checkCombatEnd` and break if `beat_of_death` drops `state.hp <= 0` so post-play relics never fire for a dead player.
+- [ongoing] **6. Fix Negative Status Floating VFX Formatting (`+-6 Strength` → `-6 Strength`) (`CombatScreen.tsx`)** — Prepend `+` only when `val > 0` in `status_applied` floating VFX text.
 - [not started] **7. Add `Escape` Key Dismissal to Bonfire Forge Confirm & Shop Purify Overlays (`BonfireScreen.tsx`, `OverlayScreens.tsx`)** — Bind `Escape` to dismiss `forgeConfirm` in `BonfireScreen` and `purifyConfirm` → `purifyOpen` in `ShopScreen`.

@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.27 (Round 5 Task #5: Short-Circuit Post-Play Relics When `Beat of Death` Kills Player — OTA Only)
+- **Lethal `Beat of Death` Short-Circuit (`combat.ts`, `engine.test.ts`):** Immediately invoked `checkCombatEnd` and broke out of boss reaction hooks if `beat_of_death` drops `state.hp <= 0`, ensuring post-play relics (`Ward Talisman`, `Blood Chalice`, `Ornamental Fan`, etc.) never trigger for an already-dead player; added 53rd Vitest test.
+
 ### Content v4.2.26 (Round 5 Task #4: Prevent `WorldMapScreen` Global `Enter`/`Space` from Hijacking Focused Buttons — OTA Only)
 - **Keyboard Focus Safety (`WorldMapScreen.tsx`):** Guarded the `Enter`/`Space` interact shortcut so pressing `Enter` or `Space` while a button or link has keyboard focus activates that control instead of hijacking it to interact with a nearby Bonfire/Shop.
 

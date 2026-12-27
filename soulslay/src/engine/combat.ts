@@ -1579,6 +1579,10 @@ function applyCardPlayPostHooks(
           registry,
           rng,
         );
+        if (state.hp <= 0) {
+          checkCombatEnd(state, combat, registry, rng);
+          break;
+        }
       }
       if (enemy.defId === 'boss_time_eater') {
         combat.timeEaterCounter += 1;

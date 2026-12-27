@@ -2780,4 +2780,24 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(drM.liveBlock).toBeGreaterThan(4);
     expect(drM.description).not.toContain('gain 4 Block');
   });
+
+  it('short-circuits post-play relics when Corrupt Heart Beat of Death kills the player (R5 Task #5)', () => {
+    let run = createNewRun('ironclad', 5151, CONTENT_REGISTRY, 0, 'dev');
+    run.map.nodes.gl_doormaker_gate.cleared = true;
+    // Equip ward_talisman (onSkillPlayed -> +3 Block) so we can detect if post-play relics fire after death
+    run.relics = [{ defId: 'ward_talisman', copies: 1, equipped: true }];
+    run = interactWithNodeAction(run, 'gl_corrupt_heart', CONTENT_REGISTRY);
+    run.hp = 1;
+    run.combat!.block = 0;
+    run.combat!.energy = 3;
+    const skillInst: CardInstance = { uid: 'sk_dead', defId: 'ic_shrug_it_off', upgrades: 0 };
+    // Use a 0-block skill (ic_flex) so Beat of Death (2 dmg) is lethal and ward_talisman would grant Block if not short-circuited
+    const flexInst: CardInstance = { uid: 'fl_dead', defId: 'ic_flex', upgrades: 0 };
+    run.combat!.hand = [flexInst, skillInst];
+    const after = playCardAction(run, 'fl_dead', undefined, CONTENT_REGISTRY);
+    expect(after.hp).toBe(0);
+    expect(after.combat?.result).toBe('defeat');
+    // Post-play ward_talisman must NOT have fired after Beat of Death killed the player
+    expect(after.combat?.block).toBe(0);
+  });
 });

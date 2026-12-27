@@ -278,7 +278,8 @@ void sound_tick(int mode) {
         if (bn >= 0) { g_voices[0].freq = note_hz(bn, 2); g_voices[0].vol = 0.20f; g_voices[0].wave = 2; }
         int8_t ln = lead[step]; g_voices[1].ttl = (ln >= 0) ? 2600 : 0;
         if (ln >= 0) { g_voices[1].freq = note_hz(ln, 3); g_voices[1].vol = 0.16f; g_voices[1].wave = 1; }
-        int8_t an = EXPLORE_ARP[step];
+        const int8_t *arp = (mode == 2) ? BOSS_ARP : EXPLORE_ARP;
+        int8_t an = arp[step];
         g_voices[2].freq = note_hz(an, 4); g_voices[2].vol = 0.08f; g_voices[2].wave = 0; g_voices[2].ttl = 1800;
         uint8_t dr = drum[step & 15];
         g_voices[3].wave = (dr == 1) ? 2 : 3;

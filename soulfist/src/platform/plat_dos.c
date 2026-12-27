@@ -195,7 +195,8 @@ void sound_tick(int mode) {
         if (bn >= 0) opl_note(0, NOTE_FNUM[bn % 12], 2 + bn / 12, 1);
         int8_t ln = lead[step]; opl_note(1, 0, 0, 0);
         if (ln >= 0) opl_note(1, NOTE_FNUM[ln % 12], 3 + ln / 12, 1);
-        int8_t an = EXPLORE_ARP[step]; opl_note(2, 0, 0, 0);
+        const int8_t *arp = (mode == 2) ? BOSS_ARP : EXPLORE_ARP;
+        int8_t an = arp[step]; opl_note(2, 0, 0, 0);
         opl_note(2, NOTE_FNUM[an % 12], 4 + an / 12, 1);
         uint8_t dr = drum[step & 15]; opl_note(3, 0, 0, 0);
         if (dr == 1) opl_note(3, 0x130, 1, 1);

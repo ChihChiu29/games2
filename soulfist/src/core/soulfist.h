@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.12"
+#define SOULFIST_VERSION "0.13"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -235,8 +235,7 @@ typedef struct {
 typedef enum {
     DROP_WEAPON = 0,
     DROP_SKILL,
-    DROP_ARTIFACT,
-    DROP_SOULS
+    DROP_ARTIFACT
 } DropKind;
 
 typedef struct {
@@ -245,7 +244,6 @@ typedef struct {
     WeaponItem wpn;
     SkillItem skill;
     int art_id;
-    int souls;
     float x, y, z, vz;
     int spawn_timer;
 } WorldDrop;

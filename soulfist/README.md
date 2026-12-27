@@ -9,9 +9,11 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 - **`K`**: Jump
 - **`L`**: Block / Tap-to-Parry (0 dmg, 0 durability loss, heavy enemy Stun/Poise break!)
 - **`Q` / `E`** (or `U` / `O`): Cycle 10-slot BotW Weapon Bag
+- **`ESC`**: Pause (`RESUME` / `SAVE & QUIT TO TITLE`)
+- **Gamepad / Touch / DOS Joystick:** Supported via SDL2 `GameController`, 8-finger multi-touch, and DOS gameport `0x201`
 - **6 Farmable Combo Skill Slots (Zero Quick-Use Key!):**
-  - Punch-branch: `←→ + J`, `↓↑ + J`, `↓→ + J`
-  - Kick-branch: `←→ + I`, `↓↑ + I`, `↓→ + I`
+  - Punch-branch: `→→ + J` / `←← + J`, `↓↑ + J`, `↓→ + J`
+  - Kick-branch: `→→ + I` / `←← + I`, `↓↑ + I`, `↓→ + I`
 
 ## Build
 ```bash
@@ -21,6 +23,7 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 ```
 
 ## Changelog
+- **v0.13:** Task 8 [S2] polish pass — added harmonious C-Phrygian `BOSS_ARP[64]` for boss music on both DOS OPL2 and SDL2; added live `N HIT!` HUD combo counter; brightened Title save-menu footer (`SH_MINT` on `SH_INK`); removed unused `DROP_SOULS`/`WorldDrop.souls` symbols; synced `README.md` controls & docs.
 - **v0.12:** Task 7 [S1] controller, multi-touch & 60 Hz pacing — polled `SDL_GameController` (`g_pad`, D-pad/left stick + X/Y/A/B/L1/R1/Start/Back + hotplug) in `plat_sdl.c`; replaced single touch bitmask with 8-slot per-finger `SDL_FingerID` tracking + top-bar touch Pause/Weapon-Swap/Start buttons; added bounded DOS gameport `0x201` joystick polling in `plat_dos.c`; aligned both SDL2 (`SDL_GetPerformanceCounter` exact 60 Hz) and DOS (Bresenham 60/70 Hz VGA vsync pacing) to consistent 60 Hz gameplay.
 - **v0.11:** Task 6 [S1] combat feel fixes — preserved `ST_STUNNED` riposte window on normal enemies during light hits; tightened `input_detect_combo()` to same-direction double-tap (`-> -> + J/I`, `<- <- + J/I`) so turning around never misfires forward skills; upgraded `WPN_BOMB` to a true `52x26px` AoE explosion (`BOOM!`) hitting all nearby enemies; added Jump (`K`) and Block (`L`) instant escape out of `ST_GRAB`.
 - **v0.10:** Fixed `SK_SHADOW_DASH` double-flip bug (`state_timer <= 0` so facing flips cleanly once at the end of the phase-through dash).

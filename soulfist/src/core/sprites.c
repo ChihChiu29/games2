@@ -358,6 +358,15 @@ void draw_bottom_hud(const Game *g) {
         }
     }
 
+    /* Top-right live Combo Counter badge during active combat */
+    if (g->screen == GS_PLAYING && g->combo_hits >= 2) {
+        char cbuf[16];
+        snprintf(cbuf, sizeof(cbuf), "%2d HIT!", g->combo_hits);
+        int cy = g->in_boss_fight ? 28 : 6;
+        fb_rect_outline(260, cy, 54, 11, SH_INK, SH_PALE);
+        fb_text(266, cy + 3, cbuf, SH_PALE);
+    }
+
     /* Top toast banner (hidden when Shrine modal is open) */
     if (g->banner_timer > 0 && g->screen == GS_PLAYING) {
         int len = (int)strlen(g->banner_text);
@@ -386,7 +395,7 @@ void draw_title_screen(const Game *g) {
                 g->menu_cursor == 0 ? SH_PALE : SH_MINT);
         fb_text(112, 166, g->menu_cursor == 1 ? "> NEW GAME" : "  NEW GAME",
                 g->menu_cursor == 1 ? SH_PALE : SH_MINT);
-        fb_text_center(178, "WASD+IJKL  ESC:QUIT", SH_TEAL);
+        fb_text_center(178, "WASD+IJKL  ESC:QUIT", SH_MINT);
     } else {
         fb_box(30, 154, SCREEN_W - 60, 32, SH_INK);
         if (((g->frame / 18) & 1) == 0) {

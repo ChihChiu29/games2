@@ -184,6 +184,22 @@ export function ShopScreen({
   const shop = state.shop;
   const [purifyOpen, setPurifyOpen] = useState(false);
   const [purifyConfirm, setPurifyConfirm] = useState<CardInstance | null>(null);
+
+  useEffect(() => {
+    if (!purifyOpen && !purifyConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (purifyConfirm) {
+        setPurifyConfirm(null);
+      } else if (purifyOpen) {
+        setPurifyOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [purifyOpen, purifyConfirm]);
+
   if (!shop) return null;
   const bg = getBiomeBackdrop(state);
   const canPurify =

@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.29 (Round 5 Task #7: Add `Escape` Key Dismissal to Bonfire Forge Confirm & Shop Purify Overlays — All 7 Round 5 Items Complete! — OTA Only)
+- **Modal `Escape` Accessibility (`BonfireScreen.tsx`, `OverlayScreens.tsx`):** Added `Escape` keydown listeners to dismiss `forgeConfirm` in `BonfireScreen` and step back `purifyConfirm` → `purifyOpen` in `ShopScreen`. Completes all 7/7 Round 5 Hostile Game Director items.
+
 ### Content v4.2.28 (Round 5 Task #6: Fix Negative Status Floating VFX Formatting — OTA Only)
 - **Clean Status VFX Formatting (`CombatScreen.tsx`):** Prepended `+` only when `val > 0` in `status_applied` floating VFX so temporary Strength/Dexterity debuffs (`Piercing Wail`, `Dark Shackles`) display `-6 Strength` instead of `+-6 Strength`.
 

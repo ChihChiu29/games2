@@ -135,6 +135,18 @@ export function BonfireScreen({
     };
   }, []);
 
+  useEffect(() => {
+    if (!forgeConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setForgeConfirm(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [forgeConfirm]);
+
   const node = state.map.nodes[state.currentNodeId];
   const otherLitBonfires = Object.values(state.map.nodes).filter(
     (n) => n.type === 'bonfire' && n.lit && n.id !== state.currentNodeId,

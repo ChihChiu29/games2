@@ -60,7 +60,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 48,
     soulsReward: 38,
     glyph: '🐦',
-    dropCardIds: ['ic_inflame', 'wa_pray', 'nb_scourge', 'rg_venerate', 'df_zap'],
+    dropCardIds: ['ic_inflame', 'wa_pray', 'nb_scourge', 'rg_gathering_light', 'df_ball_lightning'],
     pattern: [
       { type: 'buff', selfStatus: 'strength', selfStatusAmount: 3, label: 'Incantation (+3 Str)' },
       { type: 'attack', damage: 6, label: 'Dark Strike 6' },
@@ -119,7 +119,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     maxHp: 46,
     soulsReward: 40,
     glyph: '⛓',
-    dropCardIds: ['ic_clothesline', 'si_sucker_punch', 'wa_sash_whip', 'nb_wither', 'rg_falling_star'],
+    dropCardIds: ['ic_clothesline', 'si_sucker_punch', 'wa_sash_whip', 'nb_wither', 'rg_starlight_slash'],
     pattern: [
       { type: 'attack', damage: 12, label: 'Stab 12' },
       { type: 'attack_debuff', damage: 7, status: 'weak', statusAmount: 1, label: 'Rake 7 + Weak' },

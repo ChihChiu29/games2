@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { resolveCard } from '../../engine/cards';
+import { isCardInClassPool, resolveCard } from '../../engine/cards';
 import {
   computeLiveCardMetrics,
   formatLiveCardDescription,
@@ -985,7 +985,11 @@ export function CombatScreen({
                     onClick={(e) => {
                       e.stopPropagation();
                       const dropNames = (enemy.dropCardIds ?? [])
-                        .map((cid) => registry.cards[cid]?.name ?? cid)
+                        .map((cid) => registry.cards[cid])
+                        .filter((cdef): cdef is NonNullable<typeof cdef> =>
+                          Boolean(cdef && isCardInClassPool(state.classId, cdef)),
+                        )
+                        .map((cdef) => cdef.name)
                         .join(', ');
                       const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
                       onInspect({

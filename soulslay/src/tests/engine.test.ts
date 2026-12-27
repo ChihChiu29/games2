@@ -450,7 +450,12 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     for (const enemy of Object.values(CONTENT_REGISTRY.enemies)) {
       expect(enemy.dropCardIds.length).toBeGreaterThanOrEqual(2);
       for (const cid of enemy.dropCardIds) {
-        expect(CONTENT_REGISTRY.cards[cid], `Invalid drop ${cid} on ${enemy.id}`).toBeTruthy();
+        const card = CONTENT_REGISTRY.cards[cid];
+        expect(card, `Invalid drop ${cid} on ${enemy.id}`).toBeTruthy();
+        expect(card.rarity, `Starter/special drop ${cid} on ${enemy.id}`).not.toBe('starter');
+        expect(card.rarity, `Starter/special drop ${cid} on ${enemy.id}`).not.toBe('special');
+        expect(card.type, `Curse/status drop ${cid} on ${enemy.id}`).not.toBe('curse');
+        expect(card.type, `Curse/status drop ${cid} on ${enemy.id}`).not.toBe('status');
       }
     }
   });

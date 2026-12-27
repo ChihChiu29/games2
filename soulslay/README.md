@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.9 (Round 4 Task #3: Filter Enemy `Drops:` UI by Class Pool & Remove Starter Dead Drops — OTA Only)
+- **Class-Accurate Enemy Drops (`CombatScreen.tsx`, `WorldMapScreen.tsx`, `enemies.ts`, `engine.test.ts`):** Filtered enemy inspect `Drops:` lists in both Combat and World Map through `isCardInClassPool(state.classId, def)`, replaced the 3 starter-rarity dead drops (`df_zap`, `rg_venerate`, `rg_falling_star`) in `enemies.ts` with valid non-starter class cards (`df_ball_lightning`, `rg_gathering_light`, `rg_starlight_slash`), and added a Vitest guard preventing starter/special/curse/status cards in enemy drop tables.
+
 ### Content v4.2.8 (Round 4 Task #2: Route `Choke` Through `applyDamageToEnemy` for Corrupt Heart Cap — OTA Only)
 - **Corrupt Heart Invincible Cap Fidelity (`combat.ts`, `engine.test.ts`):** Routed `Choke` HP loss in `applyCardPlayPreHooks` through `applyDamageToEnemy(..., ignoreBlock = true, ..., isAttack = false)` so it ignores enemy Block without triggering enemy Thorns while strictly enforcing Corrupt Heart's 200 HP/turn `Invincible` cap; added 48th Vitest test.
 

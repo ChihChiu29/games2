@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import { isCardInClassPool } from '../../engine/cards';
 import {
   BOSS_FOG_WARNING_RADIUS,
   BOSS_TRIGGER_RADIUS,
@@ -709,7 +710,12 @@ export function WorldMapScreen({
   const inspectedDropNames = Array.from(
     new Set(
       inspectedEnemies.flatMap((e) =>
-        (e.dropCardIds ?? []).map((cid) => registry.cards[cid]?.name ?? cid),
+        (e.dropCardIds ?? [])
+          .map((cid) => registry.cards[cid])
+          .filter((cdef): cdef is NonNullable<typeof cdef> =>
+            Boolean(cdef && isCardInClassPool(state.classId, cdef)),
+          )
+          .map((cdef) => cdef.name),
       ),
     ),
   );

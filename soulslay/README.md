@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.16 (Round 4 Task #7: Fix `ClassSelectScreen` Miniature Signature Card Specificity — OTA Only)
+- **Miniature Fan Card CSS (`styles.css`):** Added `.class-fan-slot .game-card.illustrated-card` rules (plus scaled `.illus-cost-gem`, `.illus-cost-num`, `.illus-title`, `.illus-type-label`, `.illus-desc`, `.illus-star-cost`, and mobile/480p sizing) after all `.illustrated-card` media rules so Class Select signature cards render at crisp miniature fan proportions instead of full combat card size.
+
 ### Content v4.2.15 (User Directive U2 + R4 Task #6 Fix: Cascade-Safe `--stage-scale` on Osty & `.sprite-stage-wrap` — OTA Only)
 - **Cascade-Safe Responsive Stage Scaling (`styles.css`):** Wired `.osty-companion-stage`, `.osty-companion-sprite`, `.osty-ground-shadow`, and `.sprite-stage-wrap` directly to `calc(... * var(--stage-scale, 1))` in their canonical base rules and removed overridden earlier media-query declarations so Osty and stage wrappers scale cleanly under both `max-height: 500px` and `max-width: 960px`.
 

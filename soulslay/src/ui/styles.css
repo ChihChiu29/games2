@@ -2727,6 +2727,64 @@ a:focus-visible,
   }
 }
 
+/* ClassSelectScreen miniature signature card fan (higher specificity & placed after .illustrated-card rules) */
+.class-fan-slot .game-card.illustrated-card {
+  width: 108px;
+  min-width: 102px;
+  height: 154px;
+  padding: 0;
+  cursor: default;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-cost-gem {
+  width: 24px;
+  height: 24px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-cost-num {
+  font-size: 11px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-title {
+  font-size: 7.4px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-type-label {
+  font-size: 6.2px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-desc {
+  font-size: 7.4px;
+  line-height: 1.12;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-star-cost {
+  font-size: 7.5px;
+  padding: 1px 6px;
+}
+
+@media (max-height: 500px), (max-width: 960px) {
+  .class-fan-slot .game-card.illustrated-card {
+    width: 88px;
+    min-width: 84px;
+    height: 126px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-cost-gem {
+    width: 20px;
+    height: 20px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-cost-num {
+    font-size: 9.5px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-title {
+    font-size: 6.4px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-desc {
+    font-size: 6.5px;
+    line-height: 1.08;
+  }
+}
+
 /* === v2.4.1 DEV MODE DEBUG TELEMETRY HUD === */
 .dev-debug-hud {
   position: fixed;

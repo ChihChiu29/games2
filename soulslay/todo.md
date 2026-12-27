@@ -20,8 +20,8 @@
 - [done@2026-12-27 14:17] **4. Add Live Previews & `LETHAL` Support for Remaining 5 EffectStep Kinds (`combat.ts`)** — Implement `damage_per_status`, `random_enemy_damage`, `exhaust_hand_damage`, `second_wind`, and `if_stance` (`Halt`) in `computeLiveCardMetrics`.
 - [done@2026-12-27 14:24] **5. Convert Remaining Rectangular / `999px` Pills & Fix `clip-path` Clipped Shadows/Borders (`styles.css`)** — Convert `.keyword-callout-chip`, `.boss-mechanic-badge`, `.rune-plaque-cost-seal`, `.illus-star-cost`, and `.atlas-whisper-nav` to hand-cut/sculpted silhouettes, and replace outer `border`/`box-shadow` with `inset` + `filter: drop-shadow` on `.end-turn-btn`, `.map-interact-fab`, `.lore-vellum-slip`, and `.rune-plaque-card.can-channel:hover`.
 - [done@2026-12-27 14:36] **6. Add Mobile/480p Responsive Scaling for Osty Companion Standee (`styles.css`)** — Scale `.osty-companion-stage`, `.osty-companion-sprite`, and `.osty-ground-shadow` proportionally under `@media (max-height: 500px), (max-width: 960px)`.
-- [ongoing] **7. Fix `ClassSelectScreen` Miniature Signature Card Specificity (`styles.css`)** — Add `.class-fan-slot .game-card.illustrated-card` after `.illustrated-card` rules with miniature dimensions and scaled title/desc/cost-gem sizing.
-- [not started] **8. Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans (`WorldMapScreen.tsx`, `game.ts`)** — Narrow `visibleNodes` deps to `[allNodes, isDev]` and optimize `getBlockingRegionGate` with precomputed node coordinates during 60 FPS walking.
+- [done@2026-12-27 14:38] **7. Fix `ClassSelectScreen` Miniature Signature Card Specificity (`styles.css`)** — Add `.class-fan-slot .game-card.illustrated-card` after `.illustrated-card` rules with miniature dimensions and scaled title/desc/cost-gem sizing.
+- [ongoing] **8. Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans (`WorldMapScreen.tsx`, `game.ts`)** — Narrow `visibleNodes` deps to `[allNodes, isDev]` and optimize `getBlockingRegionGate` with precomputed node coordinates during 60 FPS walking.
 
 ---
 

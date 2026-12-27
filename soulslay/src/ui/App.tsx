@@ -402,11 +402,15 @@ export function App() {
   const currentBiomeId =
     gameState && screenMode === 'playing'
       ? gameState.map.nodes[gameState.currentNodeId]?.biomeId
-      : 'ashen_outskirts';
+      : 'exordium_outskirts';
   const emberTint =
-    gameState?.screen === 'death'
+    gameState?.screen === 'death' ||
+    currentBiomeId === 'hive_and_gloam' ||
+    currentBiomeId === 'glory_abyssal_heart'
       ? 'blood'
-      : currentBiomeId === 'sunken_crypt'
+      : currentBiomeId === 'overgrown_undercroft' ||
+          currentBiomeId === 'sunken_city' ||
+          currentBiomeId === 'beyond_citadel'
         ? 'crypt'
         : 'ember';
 

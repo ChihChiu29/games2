@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.16 (Round 2 Task #12: Memoized Fog-of-War, Spectral Mist Gate Barriers & Biome Ember Tints — OTA Only)
+- **WorldMap & Atmosphere (`WorldMapScreen.tsx`, `App.tsx`):** Memoized static `exploredFog` mask circles (`useMemo` on `[state.exploredFog]`) so 60 FPS hero walking only updates the single live hero lantern cutout; added glowing violet **Spectral Mist** barriers across all 6 locked region passes (vanishing once the gate boss is cleared); wired real `mapGen.ts` biome IDs (`exordium_outskirts`, `overgrown_undercroft`, `sunken_city`, `hive_and_gloam`, `beyond_citadel`, `glory_abyssal_heart`) to `EmberCanvas` tints.
+
 ### Content v4.0.15 (Round 2 Task #11: Load Real `Cinzel` & `Crimson Pro` Fonts — OTA Only)
 - **Typography (`index.html`, `styles.css`):** Loaded `Cinzel` (600/700/800) and `Crimson Pro` (400/600/700/italic) via non-blocking `display=swap` stylesheet with graceful offline serif fallback (`Palatino Linotype` / `Georgia`), and defined `--font-body: var(--font-ui)` in `:root` so all 4 `--font-body` rules resolve to `Crimson Pro`.
 

@@ -12,6 +12,7 @@ import {
   getNearbyInteractableNode,
   isNodeDiscovered,
 } from '../../engine/game';
+import { REGION_GATE_BOSS } from '../../engine/mapGen';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState, MapNode } from '../../engine/types';
 import {
@@ -535,6 +536,57 @@ export function WorldMapScreen({
     return { bossesSlainCount: bossesSlain, totalBossesCount: totalBosses, litBonfiresCount: litBonfires };
   }, [allNodes]);
 
+  // Memoize static explored Fog-of-War cutout circles so 60 FPS hero movement only updates the 1 live lantern circle
+  const staticExploredFogCircles = useMemo(
+    () =>
+      state.exploredFog.map((c, idx) => (
+        <circle key={idx} cx={c.x} cy={c.y} r={c.r} fill="url(#fogSoftCutout)" />
+      )),
+    [state.exploredFog],
+  );
+
+  // Memoize glowing Spectral Mist barriers across locked region passes (vanish when gate boss is cleared)
+  const lockedGateBarriers = useMemo(() => {
+    const barriers: Array<{
+      id: string;
+      bossName: string;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      mx: number;
+      my: number;
+    }> = [];
+    const addBarrier = (id: string, from: MapNode, to: MapNode, bossName: string, halfWidth = 68) => {
+      const mx = (from.x + to.x) * 0.5;
+      const my = (from.y + to.y) * 0.5;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const px = (-dy / len) * halfWidth;
+      const py = (dx / len) * halfWidth;
+      barriers.push({ id, bossName, x1: mx - px, y1: my - py, x2: mx + px, y2: my + py, mx, my });
+    };
+
+    for (const [areaStr, bossId] of Object.entries(REGION_GATE_BOSS)) {
+      const targetArea = Number(areaStr);
+      const bossNode = state.map.nodes[bossId];
+      if (!bossNode || bossNode.cleared) continue;
+      const nextNode = bossNode.connections
+        .map((cid) => state.map.nodes[cid])
+        .find((n) => n && n.areaIndex === targetArea);
+      if (nextNode) {
+        addBarrier(`gate_${bossId}`, bossNode, nextNode, bossNode.name);
+      }
+    }
+    const heartNode = state.map.nodes.gl_corrupt_heart;
+    const doorBoss = heartNode?.lockedByBossId ? state.map.nodes[heartNode.lockedByBossId] : undefined;
+    if (heartNode && doorBoss && !doorBoss.cleared) {
+      addBarrier('gate_gl_doormaker_gate', doorBoss, heartNode, doorBoss.name, 46);
+    }
+    return barriers;
+  }, [state.map.nodes]);
+
   const staticAtlasBackdrop = useMemo(
     () => (
       <>
@@ -664,9 +716,7 @@ export function WorldMapScreen({
             {!isDev && (
               <mask id="worldFogMask">
                 <rect x="0" y="0" width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="white" />
-                {state.exploredFog.map((c, idx) => (
-                  <circle key={idx} cx={c.x} cy={c.y} r={c.r} fill="url(#fogSoftCutout)" />
-                ))}
+                {staticExploredFogCircles}
                 <circle
                   cx={heroPos.x}
                   cy={heroPos.y}
@@ -926,6 +976,53 @@ export function WorldMapScreen({
                 </g>
               );
             })}
+
+          {/* Glowing Spectral Mist Barriers at Locked Region Passes */}
+          {lockedGateBarriers.map((b) => (
+            <g key={b.id} pointerEvents="none" data-testid={`mist-barrier-${b.id}`}>
+              <line
+                x1={b.x1}
+                y1={b.y1}
+                x2={b.x2}
+                y2={b.y2}
+                stroke="rgba(168, 107, 245, 0.32)"
+                strokeWidth={isOverview ? 26 : 18}
+                strokeLinecap="round"
+              />
+              <line
+                x1={b.x1}
+                y1={b.y1}
+                x2={b.x2}
+                y2={b.y2}
+                stroke="rgba(224, 200, 255, 0.78)"
+                strokeWidth={isOverview ? 8 : 5}
+                strokeDasharray="10 7"
+                strokeLinecap="round"
+              />
+              <polygon
+                points={`${b.mx},${b.my - 9} ${b.mx + 8},${b.my} ${b.mx},${b.my + 9} ${b.mx - 8},${b.my}`}
+                fill="#2b1444"
+                stroke="#e9d5ff"
+                strokeWidth="2"
+              />
+              {!isOverview && (
+                <text
+                  x={b.mx}
+                  y={b.my - 14}
+                  textAnchor="middle"
+                  fill="#f3e8ff"
+                  fontSize="10.5"
+                  fontFamily="var(--font-display)"
+                  fontWeight={800}
+                  stroke="rgba(20, 10, 32, 0.92)"
+                  strokeWidth="3"
+                  paintOrder="stroke"
+                >
+                  SEALED · {b.bossName}
+                </text>
+              )}
+            </g>
+          ))}
 
           {/* Smooth Lantern Fog of War Overlay (Normal Mode ONLY) */}
           {!isDev && (

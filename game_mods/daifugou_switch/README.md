@@ -36,8 +36,10 @@ chmod +x build.sh
 ./build.sh
 ```
 
-Output is written to `release/daifugou_switch_mod<VERSION>.nsp` and automatically verified by `src/verify_daifugou.py` (NSP/NCA/CNMT/XML/ExeFS/NSO0 hash checks, exact byte diff, full `.text` branch scan, disassembly, and 34 concrete ARM64 simulation tests).
+Output is packed as a portable Eden bundle at `release/EdenDaifugou<VERSION>.zip` (containing `EdenDaifugou/game/daifugou_switch_mod<VERSION>.nsp`), after automatically verifying the patched NSP with `src/verify_daifugou.py` (NSP/NCA/CNMT/XML/ExeFS/NSO0 hash checks, exact byte diff, full `.text` branch scan, disassembly, and 34 concrete ARM64 simulation tests).
 
 ## Changelog
 
+- **v1.2**: Defaulted bundled Eden `qt-config.ini` to Handheld mode (`use_docked_mode=false`) so mouse/touch coordinates align 1:1 with Switch 720p touchscreen input on Windows.
+- **v1.1**: Packaged as portable Eden bundle `release/EdenDaifugou1.1.zip` (with `daifugou_switch_mod1.1.nsp` inside `EdenDaifugou/game/`), added `prod.keys` template fallback in `build.sh`, and kept `release/` `.zip`-only.
 - **v1.0**: Initial release — Round 1 starts with the player holding Spade 3 (`♠3`) instead of always Player 0.

@@ -1,0 +1,42 @@
+# 掼蛋 (Guandan) — Offline Switch, Android & Windows Edition
+
+Standalone cross-platform **Guandan (掼蛋)** card game built in C++17 + SDL2 + FreeType2, targeting **Nintendo Switch**, **Android**, and **Windows** from a single codebase.
+
+## Features
+
+- **Complete Official 2-Deck Guandan Rules (108 cards, 2v2 teams):**
+  - All legal combos: Single (单张), Pair (对子), Triple (三张), Full House (三带二), Straight (顺子), Tube (三连对), Steel Plate (钢板), 4–10 Card Bombs (炸弹), **Straight Flush (同花顺, beats 5-card bomb)**, and **Four-Joker Bomb (天王炸)**.
+  - **逢人配 (Heart Level Wild Cards):** Both Heart cards of the active team level act as wild cards that can complete any combo or bomb (cannot substitute for Jokers).
+  - **Level Progression (`2 → A`) & Scoring:** Double Win (双下 +3), 1st & 3rd (+2), 1st & 4th (+1); clear `A` with 1st+2nd or 1st+3rd to win the match.
+  - **Tribute System (进贡 / 还贡 / 抗贡):** Automatic highest-card tribute, interactive ≤10 return-card selection for the player, and double-Big-Joker tribute resistance (抗贡).
+  - **Partner Free Lead (借风):** When a player goes out and nobody beats their last play, their partner automatically gets the free lead.
+- **4-Tier Offline AI (Heuristic + Real DanLM V1 RL Neural Network):**
+  - **简单 AI (`规则入门`)** & **普通 AI (`规则进阶`)** — fast heuristic AI for casual play.
+  - **RL 精英 (`DanLM 探索`)** — real **DanLM V1** Transformer RL model (Q8 quantized, 4.1 MiB) with Boltzmann top-3 sampling for strong RL card counting & 2v2 strategy with human-like variety.
+  - **RL 大师 ★ (`DanLM 最强`)** — real **DanLM V1** greedy argmax (#1 Botzone GuanDan leaderboard model, 100% offline pure-C++ inference on Switch, Android, and Windows).
+  - **RL-Powered Hints (`提示`):** Automatically ranks your legal moves by DanLM V1 Q-value.
+- **Multi-Input Controls:**
+  - **Touch / Mouse:** Tap or drag across cards to select; on-screen buttons for `出牌`, `不出`, `提示` (Hint cycling), `重选`, `理牌` (Sort by Strength / Suit / Bomb).
+  - **Switch Gamepad / Keyboard:** D-Pad / `← →` moves cursor, `A` / `Space` selects card, `X` / `Enter` plays, `B` / `Backspace` passes, `Y` / `H` hints, `L` / `Tab` sorts, `R` / `C` clears, `+` / `Esc` menu.
+
+## Build
+
+```bash
+chmod +x build.sh
+./build.sh --all        # Linux self-test + Windows + Android + Switch
+./build.sh --windows    # release/Guandan-v<VERSION>-win64.zip
+./build.sh --android    # release/guandan-v<VERSION>-android.apk
+./build.sh --switch     # release/EdenGuandan<VERSION>.zip
+```
+
+## Changelog
+
+- **v2.4**: Converted Quick Rules into a centered bilingual modal dialog popup (`980×528`) with clean multi-line sections, zero text overflow in both EN & ZH, and Close/tap-outside dismissal.
+- **v2.3**: Widened Title Quick-Rules box (`1168px`) and adjusted English text size (`14px`) so all 5 English/Chinese lines fit cleanly with generous padding.
+- **v2.2**: Added automatic Quick-Save & **Resume Game (`继续对局`)** on the Title menu (preserves full match/round state, hands, tribute, and DanLM RL history across restarts on Switch, Android, and Windows), live **English / 中文** language switch, and toggleable concise bilingual **Rules (`规则速览`)**.
+- **v2.1**: Added live **English / 中文** UI language toggle (Title menu & in-game HUD) and an always-visible concise Quick-Rules card on the Title screen in both languages.
+- **v2.0**: Integrated real offline **DanLM V1** Transformer RL AI (`danlm_v1_q8.bin`, Q8 per-row quantized, 4.14 MiB, pure-C++17 inference) powering two clearly labeled RL difficulty tiers (**RL 精英 · DanLM 探索** and **RL 大师 ★ · DanLM 最强**) alongside **简单/普通** heuristic tiers, plus DanLM Q-value-ranked `提示` hints.
+- **v1.3**: Added Switch / gamepad 2-row hand navigation (`D-Pad Up/Down` + `Left Stick` with auto-repeat) and on-screen Switch button prompts (`[Y] 提示`, `[B] 不出`, `[X] 出牌`, `[R] 重选`, `[L] 理牌`) alongside the enlarged 2-row cards and fixed touch mapping.
+- **v1.2**: Fixed double-applied logical-viewport touch coordinate offset on non-16:9 Android screens (`SDL_FINGER*` now maps directly from SDL's logical `[0..1]` space), and enlarged hand cards into a spacious 2-row layout (`92×122` px with ~`78px` exposed width per card when >14 cards; `96×134` px single row when ≤14 cards) for effortless touch selection.
+- **v1.1**: Fixed 过A match-win check to require being the active attacking team on level A, prevented 2-wild + triple from being downgraded from 5-Bomb to FullHouse in move generation/hints, dynamically sized status banner for long tribute messages, added Title screen gamepad/keyboard difficulty selection, and cleaned stale `recentFiles` in Switch Eden `qt-config.ini`.
+- **v1.0**: Initial release — complete 2-deck Guandan rules engine, 3-tier team-aware offline AI, 1280×720 SDL2/FreeType UI, and reproducible builds for Windows (`.zip`), Android (`.apk`), and Nintendo Switch (portable Eden `.zip`, Handheld mode default).

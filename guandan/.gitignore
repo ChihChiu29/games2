@@ -1,0 +1,14 @@
+build/
+assets/models/*.bin
+release/*.zip
+release/*.apk
+release/*.xci
+release/*.nsp
+release/*.exe
+*.keystore
+*.idsig
+*.o
+*.elf
+*.nro
+__pycache__/
+*.pyc

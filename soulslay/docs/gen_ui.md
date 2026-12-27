@@ -17,9 +17,9 @@
 ## 1. Visual Theme: Dark Paper Cardboard ("Dark Paper Mario")
 
 Soulslay uses a unified **Gothic Paper-Craft Diorama** aesthetic (Paper Mario × Dark Souls):
-- **Layered Cardboard Theater Stage & Explicit Per-Background Ground-Y Rule:** Combat arenas and the Bonfire sanctuary are hand-cut dark-fantasy pop-up dioramas. **Never guess character vertical placement based on viewport form factor:** every battle background MUST declare an explicit `groundYPercent` (measured from the top of the background's painted floor) plus balanced `heroXPercent` (inward from the left edge, ~`23%`) and `enemyRightPercent` (~`14%`) in `BIOME_STAGE_SPECS` (`artMap.ts`), and `.combat-arena` MUST anchor both Hero and Enemy feet directly to that exact `groundYPercent` with crisp contact shadows.
-- **Paper-Cutout Standees:** Heroes and enemies are simplified, expressive grimdark **matte cardstock standees** with bold hand-inked silhouettes, crisp **pale-parchment cutout edges**, and tabletop drop shadows.
-- **360 StS 1+2 Cards & 48/48 Unique Bespoke Enemy Standees:** Strictly type-separated semantic card art (Skills never receive weapon/dagger art; Attacks never receive shield/prayer art) and 100% unique bespoke Dark Paper Cardboard standees across all 48 enemies and bosses (enforced by automated tests).
+- **Layered Cardboard Theater Stage & Explicit Per-Background Ground-Y Rule:** Combat arenas and the Bonfire sanctuary are hand-cut dark-fantasy pop-up dioramas. **Never guess character vertical placement based on viewport form factor:** every battle background MUST declare an explicit `groundYPercent` (measured from the top of the background's painted floor) plus balanced `heroXPercent` (inward from the left edge, ~`23%`) and `enemyRightPercent` (~`14%`) in `BIOME_STAGE_VARIANTS` (`artMap.ts` — 12 bespoke arenas, 2 per biome, deterministically assigned per map location `nodeId` via `getBiomeStageSpec` / `getBiomeBg`), and `.combat-arena` MUST anchor Hero, Osty, and Enemy feet directly to that exact `groundYPercent` with crisp contact shadows.
+- **Paper-Cutout Standees & Universal Size Rescaling:** Heroes, Osty, and enemies are simplified, expressive grimdark **matte cardstock standees** with bold hand-inked silhouettes, crisp **pale-parchment cutout edges**, and tabletop drop shadows. All 6 playable heroes (`HERO_SPRITE_SCALES`) and all 48 enemies/bosses (`ENEMY_SPRITE_SCALES`) use opaque-fill-normalized visual height tiers (small critters `92–112px` < heroes/humanoids `134–154px` < elites `162–188px` < towering bosses `184–232px`) with a unified `--stage-scale` responsive multiplier (`0.68` on mobile/480p).
+- **360 StS 1+2 Cards (Class-Specific Pools) & 48/48 Unique Bespoke Enemy Standees:** Strictly type-separated semantic card art (Skills never receive weapon/dagger art; Attacks never receive shield/prayer art), class-filtered combat/shop/chest/drop pools (`isCardInClassPool`), and 100% unique bespoke Dark Paper Cardboard standees across all 48 enemies and bosses (enforced by automated tests).
 - **Matte Cardstock UI Chrome:** Warm charcoal/kraft panels (`#221c19`), crisp parchment borders (`#574a3e` / `#b7a387`), hard tabletop shadows (`0 3px 0 #090708`), zero glossy SaaS blur pills or OS emojis in headers.
 - **2.5D Paper-Craft Motion Language:**
   - Gentle paper standee idle sway
@@ -35,15 +35,15 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 
 | Layer | `z-index` | Element(s) | Rules |
 |---|---:|---|---|
-| **0. Diorama Backdrop & Embers** | `0` | `.art-backdrop`, `.ember-canvas` | Non-interactive (`pointer-events: none` on canvas). |
-| **1. Battle Stage & Standees** | `2` | `.combat-arena`, `.hero-stage`, `.enemy-stage`, `.unit-plate`, `.intent-badge` | Hero & enemy paper standees, shadows, HP bars, intents. Always **below** the hand and dragged cards. |
+| **0. Diorama Backdrop & Embers** | `0` | `.combat-arena`, `.ember-canvas` | Non-interactive (`pointer-events: none` on canvas). |
+| **1. Battle Stage & Standees** | `2` | `.combat-arena`, `.hero-stage`, `.osty-companion-stage`, `.enemy-stage`, `.unit-plate`, `.intent-badge` | Hero, Osty, & enemy paper standees, shadows, HP bars, intents. Always **below** the hand and dragged cards. |
 | **2. Unit Impact VFX** | `4–8` | `.vfx-svg` (attack/shield/doom/venom SVGs), `.vfx-anchor` (floating combat callouts) | Renders over standees/plates within the arena, strictly below lifted hand cards. |
 | **3. Top HUD & Combat Whisper** | `15` | `.top-hud`, `.combat-float-header` | Borderless top ribbon, circular relic medallions (with proc flash), `1×/2×` speed toggle, floating turn/incoming whisper. |
-| **4. Player Hand & Controls** | `25` | `.combat-bottom`, `.hand-row`, `.energy-orb`, `.end-turn-btn` | **Strictly ON TOP of enemies and arena.** Fixed `min-height` so arena never jumps when hand empties. |
-| **5. Focused Card & Keyword Stack** | `35–40` | `.game-card:not(:disabled):hover`, `.selected`, `.dragging`, `.keyword-callout-stack` | Lifts cleanly above neighboring cards and enemies without clipping top-left cost orb. |
+| **4. Player Hand & Controls** | `25` | `.combat-bottom`, `.hand-row`, `.energy-medallion`, `.end-turn-btn` | **Strictly ON TOP of enemies and arena.** Fixed `min-height` so arena never jumps when hand empties. |
+| **5. Focused Card & Keyword Stack** | `35–40` | `.game-card.illustrated-card:not(:disabled):hover`, `.selected`, `.dragging`, `.keyword-callout-stack` | Lifts cleanly above neighboring cards and enemies without clipping top-left cost gem. |
 | **6. Turn Banner** | `45` | `.turn-banner` | Brief `"TURN X"` inked parchment ribbon on turn start (`pointer-events: none`). |
 | **7. Targeting Arrow** | `60` | `.targeting-svg` | StS curved Bezier targeting arrow drawn over arena and hand. |
-| **8. Floating Dragged Card** | `65–70` | `.floating-drag-card` (`65`), `.release-play-pill` (`70`) | Self/AoE card following cursor/finger; `"RELEASE TO PLAY"` pill strictly above the card and its cost orb. |
+| **8. Floating Dragged Card** | `65–70` | `.floating-drag-card` (`65`), `.release-play-pill` (`70`) | Self/AoE card following cursor/finger; `"RELEASE TO PLAY"` banner strictly above the card and its cost gem. |
 | **9. Toast & OTA Banner** | `80` | `.toast-banner` | Top-center tapered parchment ribbon below Top HUD (clickable to dismiss) so it never covers World Map travel controls, hand cards, or Bonfire actions. |
 | **10. Modals & Inspect Popovers** | `95` | `.modal-backdrop`, `.modal-box`, `.inspect-card` | Deck/Pile Viewers, Forge Before→After confirmation, and touch Inspect Popovers. |
 
@@ -67,8 +67,8 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 ### B. World Map Screen (2.5D Free-Roam Continental Atlas)
 - **6-Region Interconnected Dark-Fantasy Continent:** Full-bleed high-resolution terrain + 2.5D Paper-Mario architectural standees + walkability collision mask across all 6 biomes (`Exordium Outskirts`, `Overgrown Undercroft`, `The Sunken City`, `The Hive & Gloam`, `The Beyond Citadel`, `Glory & Abyssal Heart`).
 - **Free-Roam Controls & Fog of War:**
-  - **WASD / Arrow Keys (Web) + Virtual Joystick (Mobile):** Free movement constrained by the continent walkability mask; hostile enemies/elites/bosses auto-trigger on proximity while friendly POIs (Bonfires, Shops, Events, Caches) discover on proximity and open via Interact button or click.
-  - **Normal vs. DEV Mode:** Release default `'normal'` mode uses a memoized Lantern Fog-of-War cutout mask + 2-zoom toggle (`Gaming 1× 2.5D` / `Overview`); `'dev'` mode reveals the entire atlas, enables free mouse-wheel zoom, and displays a live telemetry HUD.
+  - **WASD / Arrow Keys (Web) + Virtual Joystick (Mobile):** Free movement constrained by the continent walkability mask. **True Zero-Preview Discovery-by-Triggering:** in `'normal'` mode, undiscovered enemies, elites, events, treasure chests, shops, and unlit bonfires show **nothing** on the map until triggered/entered; walking into trigger range immediately triggers combat / event / chest / first-time shop or kindles the bonfire (and marks it discovered for future visits). Active **boss arenas** are the sole exception, surrounded by swirling atmospheric boss fog curtains as your lantern nears them.
+  - **Normal vs. DEV Mode:** Release default `'normal'` mode uses a layered drifting Fog-of-War mist overlay + 2-zoom toggle (`M` key only — never hijacks `Tab`; `Gaming 1× 2.5D` / `Overview`); `'dev'` mode reveals the entire atlas, enables free mouse-wheel zoom, and displays a live telemetry HUD.
   - **Spectral Mist Region Barriers:** Undefeated gate bosses seal the next region behind visible glowing Spectral Mist barriers and free-roam/fast-travel locks until slain.
   - **Bonfire Fast Travel:** Lit Bonfires allow instant fast travel across unlocked regions.
 

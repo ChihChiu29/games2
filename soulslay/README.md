@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.21 (Round 4 Task #12: Sync `docs/gen_ui.md` with `v4.2.x` — All 12 Round 4 + 2 User Directive Items Complete! — OTA Only)
+- **Design Doc Sync (`docs/gen_ui.md`):** Updated `BIOME_STAGE_SPECS` → `BIOME_STAGE_VARIANTS` (12 arenas, 2 per biome), documented universal sprite scaling (`HERO_SPRITE_SCALES` / `ENEMY_SPRITE_SCALES` / `--stage-scale`), Osty companion standee, class-specific card pools, True Zero-Preview Discovery-by-Triggering (boss fog sole exception), `M`-only overview toggle, and replaced obsolete `.art-backdrop`/`.energy-orb` references in the z-index table. Completes all 12/12 Round 4 Hostile Game Director items + User Directives U1 & U2.
+
 ### Content v4.2.20 (Round 4 Task #11: Prune Dead Legacy CSS Rules — OTA Only)
 - **CSS Hygiene (`styles.css`):** Pruned unused legacy selectors (`.map-loot-preview`, `.bonfire-medallion-orb`, `.card-art-frame`, `.card-desc`, `.soul-altar-*`, and `.combat-stage-backdrop`) verified to have zero JSX usages while preserving active `.card-desc-text`.
 

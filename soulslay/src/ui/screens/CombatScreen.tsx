@@ -970,6 +970,7 @@ export function CombatScreen({
               (resolveCard(focusedCardInst, focusedCardDef).target === 'all_enemies' || isActivelyPointedAt) &&
               computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
             const intentStatusId = intent.status ?? null;
+            const intentSelfStatusId = intent.selfStatus ?? null;
 
             return (
               <div
@@ -1059,7 +1060,17 @@ export function CombatScreen({
                         <StatusSigilIcon status={intentStatusId} size={18} />
                       </span>
                     ) : null}
-                    {!dmgPreview && !intent.block && !intentStatusId ? (
+                    {intentSelfStatusId ? (
+                      <span className="intent-pair" data-testid={`intent-self-buff-${enemy.defId}`}>
+                        <StatusSigilIcon status={intentSelfStatusId} size={18} />
+                        {intent.selfStatusAmount ? (
+                          <strong className="intent-num" style={{ color: '#f2c14e', fontSize: 13 }}>
+                            +{intent.selfStatusAmount}
+                          </strong>
+                        ) : null}
+                      </span>
+                    ) : null}
+                    {!dmgPreview && !intent.block && !intentStatusId && !intentSelfStatusId ? (
                       <SparkIcon size={23} style={{ color: '#f2c14e' }} />
                     ) : null}
                   </button>

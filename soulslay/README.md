@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.31 (Round 6 Task #2: Telegraph Enemy `selfStatus` Buffs on Combined Intent Badges — OTA Only)
+- **Complete Enemy Intent Telegraphs (`CombatScreen.tsx`):** Rendered `intent.selfStatus` (`StatusSigilIcon` + `+amount`) alongside `damage`, `block`, and debuff icons on enemy intent badges so all 22 combined intents (Guardian/Doormaker `Thorns`, Jaw Worm/Cultist/Time Eater/Giant Head `Strength`, etc.) telegraph self-buffs clearly at a glance.
+
 ### Content v4.2.30 (Round 6 Task #1 [S0]: Prevent Mid-Enemy-Turn Autosave Corruption & `forceEndTurn` Reload Stranding — OTA Only)
 - **Safe Combat Autosave (`game.ts`, `App.tsx`, `engine.test.ts`):** Added `isSafeToPersistState(state, enemyTurnBusy)` and gated `persistRunNow` + autosave `useEffect` so half-resolved mid-enemy-turn (Phase D/E) and pending `forceEndTurn` combat snapshots are never written to `localStorage` (persisting immediately once Phase F finishes or combat ends), added an automatic recovery effect for any legacy `forceEndTurn: true` save, and added 54th Vitest test.
 

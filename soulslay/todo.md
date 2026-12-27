@@ -14,8 +14,8 @@
 
 ## S1 — Severe
 
-- [ongoing] **2. Display `selfStatus` Buffs (`Thorns` / `Strength`) on Combined Enemy Intent Badges (`CombatScreen.tsx`)** — Render `intent.selfStatus` sigil/amount alongside `damage` and `block` on all 22 combined enemy intents so players are never blindsided by Thorns or Strength buffs.
-- [not started] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)** — Emit `status_applied` VFX + combat log for enemy-applied debuffs & self-buffs in `resolveSingleEnemyTurn`, and emit `heal` VFX + log when `Regen` heals the player in `beginPlayerTurn`.
+- [done@2026-12-27 15:56] **2. Display `selfStatus` Buffs (`Thorns` / `Strength`) on Combined Enemy Intent Badges (`CombatScreen.tsx`)** — Render `intent.selfStatus` sigil/amount alongside `damage` and `block` on all 22 combined enemy intents so players are never blindsided by Thorns or Strength buffs.
+- [ongoing] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)** — Emit `status_applied` VFX + combat log for enemy-applied debuffs & self-buffs in `resolveSingleEnemyTurn`, and emit `heal` VFX + log when `Regen` heals the player in `beginPlayerTurn`.
 - [not started] **4. Route `ignoreBlock: true` Damage to `totalUnblockableDmg` in `computeLiveCardMetrics` (`combat.ts`, `engine.test.ts`)** — Ensure `nb_spectral_lance` and `rg_radiant_lance` ignore enemy Block when computing `isLethal`.
 - [not started] **5. Delete Zero-Stack `strength`, `dexterity`, and `focus_orb` Entries in `addStatus` (`combat.ts`, `engine.test.ts`)** — When `next === 0`, delete the key from the status map (while still allowing negative values `< 0`) so bogus `0` status pills never linger on unit plates.
 - [not started] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)** — Gate `showLethal` on `isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy unplayable AoE/attack cards never flash false `LETHAL` badges.

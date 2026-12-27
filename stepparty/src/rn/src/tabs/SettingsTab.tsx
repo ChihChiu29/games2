@@ -162,9 +162,20 @@ export function SettingsTab({
         onPress={() =>
           dialog.openDialog({
             id: HOW_TO_PLAY_DIALOG_ID,
-            render: (close, liveState) => (
-              <HowToPlayDialog lang={liveState?.language ?? lang} onClose={close} />
-            ),
+            render: (close, liveState) => {
+              const s = liveState ?? state;
+              const liveStepsPerDraw =
+                s.gachaState.effectiveStepsPerDraw > 0
+                  ? s.gachaState.effectiveStepsPerDraw
+                  : s.gachaSeason.stepsPerDraw;
+              return (
+                <HowToPlayDialog
+                  lang={s.language}
+                  stepsPerDraw={liveStepsPerDraw}
+                  onClose={close}
+                />
+              );
+            },
           })
         }
       >

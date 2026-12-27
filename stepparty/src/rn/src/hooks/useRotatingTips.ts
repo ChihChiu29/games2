@@ -9,9 +9,9 @@ const BITE_SIZE_TIPS: { en: string; zh: string; ko: string }[] = [
     ko: '💡 팁: 희귀도가 높은 펫일수록 부스트가 크고, 👑 대표 펫은 ×1.5 배예요!',
   },
   {
-    en: '💡 Tip: Walk with up to 3 pets at once to stack their boosts (up to +45%)!',
-    zh: '💡 小秘訣：最多可帶 3 隻寵物一起散步，加成疊加最高可達 +45%！',
-    ko: '💡 팁: 최대 3마리와 함께 산책하면 부스트가 합산돼요 (최대 +45%)!',
+    en: '💡 Tip: Walk with up to 3 pets at once to stack their boosts (up to +53% with Lead ×1.5)!',
+    zh: '💡 小秘訣：最多可帶 3 隻寵物散步，領隊 ×1.5 加成疊加最高可達 +53%！',
+    ko: '💡 팁: 최대 3마리와 함께 산책하면 리더 ×1.5 포함 최대 +53%까지 합산돼요!',
   },
   {
     en: '💡 Tip: Pets from the current Gacha banner get an extra 🔥 +5% step boost!',

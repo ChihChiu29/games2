@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { t3 } from '../i18n';
-import { COLORS, styles } from '../theme';
+import { COLORS, fmtNum, styles } from '../theme';
 import type { PawPartyState } from '../types';
 
 type AppLang = PawPartyState['language'];
@@ -17,7 +17,9 @@ interface TutorialPage {
   renderIllustration: (lang: AppLang) => React.ReactNode;
 }
 
-const PAGES_EN_ZH_KO = (lang: AppLang): TutorialPage[] => [
+const PAGES_EN_ZH_KO = (lang: AppLang, stepsPerDraw: number): TutorialPage[] => {
+  const spd = fmtNum(Math.max(1, Math.round(stepsPerDraw)));
+  return [
   {
     badge: t3(lang, 'Step 1 · Party & Race', '第 1 頁 · 派對與共同目標', '1단계 · 파티 & 목표'),
     title: t3(lang, '🏃 Walk Together & 150k Goal', '🏃 每週步數賽與 15 萬步目標', '🏃 함께 걷기 & 15만 걸음 목표'),
@@ -121,13 +123,13 @@ const PAGES_EN_ZH_KO = (lang: AppLang): TutorialPage[] => [
   },
   {
     badge: t3(lang, 'Step 3 · Gacha & Park', '第 3 頁 · 抽獎與寵物公園', '3단계 · 뽑기 & 펫 파크'),
-    title: t3(lang, '🎁 10k Pulls & 🌿 Pet Park', '🎁 每萬步 1 抽與 🌿 寵物公園', '🎁 1만 걸음 뽑기 & 🌿 펫 파크'),
+    title: t3(lang, '🎁 Gacha Pulls & 🌿 Pet Park', '🎁 步數抽獎與 🌿 寵物公園', '🎁 걸음 뽑기 & 🌿 펫 파크'),
     bullets: [
       t3(
         lang,
-        '• Every 10,000 raw steps earns 1 Gacha Pull to unlock seasonal pets!',
-        '• 每累積 10,000 原始步數即可獲得 1 張抽獎券，收集當期限定寵物！',
-        '• 10,000 걸음마다 뽑기권 1장을 얻어 시즌 펫을 수집할 수 있어요!',
+        `• Every ${spd} raw steps earns 1 Gacha Pull to unlock seasonal pets!`,
+        `• 每累積 ${spd} 原始步數即可獲得 1 張抽獎券，收集當期限定寵物！`,
+        `• ${spd} 걸음마다 뽑기권 1장을 얻어 시즌 펫을 수집할 수 있어요!`,
       ),
       t3(
         lang,
@@ -146,7 +148,7 @@ const PAGES_EN_ZH_KO = (lang: AppLang): TutorialPage[] => [
       <View style={[illus.scene, { backgroundColor: '#EDF8E8', borderColor: '#CBE6BF' }]}>
         <View style={illus.parkHeader}>
           <View style={illus.pillCoral}>
-            <Text style={illus.pillCoralText}>🎁 10,000 👣 = 1 {t3(l, 'Pull', '抽', '뽑기')}</Text>
+            <Text style={illus.pillCoralText}>🎁 {spd} 👣 = 1 {t3(l, 'Pull', '抽', '뽑기')}</Text>
           </View>
           <View style={illus.pillGreen}>
             <Text style={illus.pillGreenText}>🌿 {t3(l, 'Pet Park', '寵物公園', '펫 파크')}</Text>
@@ -257,17 +259,20 @@ const PAGES_EN_ZH_KO = (lang: AppLang): TutorialPage[] => [
       </View>
     ),
   },
-];
+  ];
+};
 
 export function HowToPlayDialog({
   lang,
+  stepsPerDraw = 10_000,
   onClose,
 }: {
   lang: AppLang;
+  stepsPerDraw?: number;
   onClose: () => void;
 }) {
   const [pageIdx, setPageIdx] = useState(0);
-  const pages = PAGES_EN_ZH_KO(lang);
+  const pages = PAGES_EN_ZH_KO(lang, stepsPerDraw);
   const safeIdx = Math.min(pageIdx, pages.length - 1);
   const page = pages[safeIdx];
   const isFirst = safeIdx === 0;

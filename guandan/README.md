@@ -31,6 +31,7 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.10**: Eliminated GPU bilinear texture-edge hairlines across all platforms (Windows D3D9, Linux, Android, Switch) by adding 3-pass RGB color bleeding into transparent fringe pixels + 2px transparent safety margins in `tools/pack_art.py`; added portable **Linux x86_64 `.zip`** release target (`Guandan-v3.10-linux-x64.zip`, statically linked `libstdc++`/`libgcc` + bundled `libSDL2`/`libfreetype` via `$ORIGIN/lib` RPATH).
 - **v3.9**: Replaced plain Title text with bespoke hand-crafted logos — expressive brushed **墨笔 calligraphy (`掼 蛋`)** with a vermilion chop seal for Chinese, and weathered **carved-woodblock (`GUANDAN`)** display lettering for English — and rebalanced Title screen button spacing underneath.
 - **v3.8**: Audited and completed 100% bilingual EN/ZH localization across the codebase — translated remaining error prompts in `engine.cpp` and added `GameEngine::refreshLocalizedTexts()` so Tribute Return instructions, status banners, and Round/Match summaries automatically re-localize when switching language or resuming a saved game.
 - **v3.7**: Added pure-C++17 SDL2 vintage acoustic audio engine (`src/audio.{h,cpp}`) with zero extra dependencies across Switch, Android, Windows, and Linux — features a cozy Karplus-Strong plucked-string pentatonic tavern BGM loop, tactile cardstock/felt/wood-knock/wax-seal/marimba/bomb/win/lose sound effects, and a circular **`♪`** Mute toggle coin on the Title screen and top-right HUD.

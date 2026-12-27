@@ -66,18 +66,52 @@ fi
 mkdir -p "$BUILD_DIR" "$REL_DIR"
 
 # ==============================================================================
-# 1. Linux native build + unit/simulation self-test
+# 1. Linux native x86_64 build + self-test + portable ZIP
 # ==============================================================================
 if [ "$BUILD_LINUX" -eq 1 ]; then
-    echo "=== [Linux] Building native guandan (v$VERSION) ==="
+    echo "=== [Linux] Building native guandan & Guandan-v${VERSION}-linux-x64.zip ==="
     mkdir -p "$BUILD_DIR/linux"
     g++ -O2 -std=c++17 -Wall -Wextra \
         -I/usr/include/SDL2 -I/usr/include/freetype2 \
         "${SRCS[@]}" \
+        -static-libstdc++ -static-libgcc \
+        -Wl,-rpath,'$ORIGIN/lib' \
         -lSDL2 -lfreetype -lz \
         -o "$BUILD_DIR/linux/guandan"
     ln -sfn "$ROOT_DIR/assets" "$BUILD_DIR/linux/assets"
     "$BUILD_DIR/linux/guandan" --selftest
+
+    LINUX_STAGE="$BUILD_DIR/linux_pkg/Guandan"
+    rm -rf "$BUILD_DIR/linux_pkg"
+    mkdir -p "$LINUX_STAGE/lib" "$LINUX_STAGE/assets/fonts" "$LINUX_STAGE/assets/models" "$LINUX_STAGE/assets/art"
+
+    cp -f "$BUILD_DIR/linux/guandan" "$LINUX_STAGE/guandan"
+    strip --strip-unneeded "$LINUX_STAGE/guandan"
+
+    # Bundle non-system shared libs so the ZIP runs portably across x86_64 Linux distros
+    for libpat in \
+        libSDL2-2.0.so.0 \
+        libfreetype.so.6 \
+        libz.so.1 \
+        libpng16.so.16 \
+        libbz2.so.1.0 \
+        libbrotlidec.so.1 \
+        libbrotlicommon.so.1; do
+        src_lib="$(ldd "$BUILD_DIR/linux/guandan" | awk -v p="$libpat" '$1 == p && $3 ~ /^\// {print $3; exit}')"
+        if [[ -n "$src_lib" && -f "$src_lib" ]]; then
+            cp -Lf "$src_lib" "$LINUX_STAGE/lib/$libpat"
+        fi
+    done
+
+    cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$LINUX_STAGE/assets/fonts/"
+    cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$LINUX_STAGE/assets/models/"
+    cp -rf "$ROOT_DIR/assets/art/"* "$LINUX_STAGE/assets/art/"
+
+    OUT_LINUX_ZIP="$REL_DIR/Guandan-v${VERSION}-linux-x64.zip"
+    rm -f "$REL_DIR"/Guandan-v*-linux-x64.zip
+    (cd "$BUILD_DIR/linux_pkg" && zip -6qr "$OUT_LINUX_ZIP" Guandan)
+    unzip -tq "$OUT_LINUX_ZIP"
+    ls -lh "$OUT_LINUX_ZIP"
 fi
 
 # ==============================================================================

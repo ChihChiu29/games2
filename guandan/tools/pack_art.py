@@ -14,7 +14,66 @@ VINTAGE_TITLE_SRC = os.path.join(BRAIN_DIR, "vintage_tabletop_title_bg_179834785
 ART_ROOT = "/home/chih/Workspace/git/games2/guandan/assets/art"
 
 
-def save_gimg(img: Image.Image, out_path: str) -> int:
+def fix_alpha_edges(img: Image.Image, pad: int = 2) -> Image.Image:
+    """
+    Eliminate GPU bilinear texture-edge hairlines (Windows D3D9 / OpenGL / GLES):
+    1) Add a transparent safety border (`pad` px) so quad edges never clip opaque texels.
+    2) Bleed RGB colors from opaque pixels into adjacent alpha==0 pixels (3 passes)
+       so bilinear filtering never interpolates stale #FFFFFF or #000000 background RGB.
+    """
+    rgba = img.convert("RGBA")
+    if pad > 0:
+        w, h = rgba.size
+        padded = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+        padded.paste(rgba, (pad, pad))
+        rgba = padded
+
+    w, h = rgba.size
+    px = rgba.load()
+    # Track which pixels have valid RGB (initially all alpha > 0)
+    valid = bytearray(w * h)
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if px[x, y][3] > 0:
+                valid[row + x] = 1
+
+    # 3 passes of 8-neighbor RGB bleed into transparent fringe pixels
+    for _ in range(3):
+        updates = []
+        for y in range(h):
+            row = y * w
+            for x in range(w):
+                if valid[row + x]:
+                    continue
+                sr = sg = sb = cnt = 0
+                for dy in (-1, 0, 1):
+                    ny = y + dy
+                    if ny < 0 or ny >= h:
+                        continue
+                    nrow = ny * w
+                    for dx in (-1, 0, 1):
+                        nx = x + dx
+                        if 0 <= nx < w and valid[nrow + nx]:
+                            r, g, b, _ = px[nx, ny]
+                            sr += r
+                            sg += g
+                            sb += b
+                            cnt += 1
+                if cnt > 0:
+                    updates.append((x, y, sr // cnt, sg // cnt, sb // cnt))
+        if not updates:
+            break
+        for x, y, r, g, b in updates:
+            px[x, y] = (r, g, b, 0)
+            valid[y * w + x] = 1
+
+    return rgba
+
+
+def save_gimg(img: Image.Image, out_path: str, edge_bleed: bool = False) -> int:
+    if edge_bleed:
+        img = fix_alpha_edges(img, pad=2)
     rgba = img.convert("RGBA")
     w, h = rgba.size
     raw = rgba.tobytes()
@@ -133,15 +192,15 @@ def pack_vintage():
     os.makedirs(out_dir, exist_ok=True)
     total = 0
 
-    def pack(name, img):
+    def pack(name, img, edge_bleed=True):
         nonlocal total
-        sz = save_gimg(img, os.path.join(out_dir, name + ".gimg"))
+        sz = save_gimg(img, os.path.join(out_dir, name + ".gimg"), edge_bleed=edge_bleed)
         total += sz
         print(f"  [vintage] {name}.gimg: {img.size[0]}x{img.size[1]}  ({sz / 1024:.1f} KB)")
 
-    # 1. Backgrounds
-    pack("bg_title", Image.open(VINTAGE_TITLE_SRC).resize((1280, 720), Image.LANCZOS))
-    pack("bg_table", Image.open(os.path.join(BRAIN_DIR, "vintage_tavern_card_table_bg_1798347917149.jpg")).resize((1280, 720), Image.LANCZOS))
+    # 1. Backgrounds (full-bleed opaque, no transparent pad)
+    pack("bg_title", Image.open(VINTAGE_TITLE_SRC).resize((1280, 720), Image.LANCZOS), edge_bleed=False)
+    pack("bg_table", Image.open(os.path.join(BRAIN_DIR, "vintage_tavern_card_table_bg_1798347917149.jpg")).resize((1280, 720), Image.LANCZOS), edge_bleed=False)
 
     # 2. Woodblock modal panel
     panel = Image.open(os.path.join(BRAIN_DIR, "woodblock_modal_panel_bg_1798347915436.jpg")).resize((512, 288), Image.LANCZOS)

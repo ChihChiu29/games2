@@ -463,7 +463,8 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
         if (knock) {
             e->state = ST_KNOCKDOWN; e->state_timer = 38;
             e->vx = dir * 2.5f; e->vz = 3.0f;
-        } else {
+        } else if (e->state != ST_STUNNED) {
+            /* Preserve ST_STUNNED riposte window on light hits! */
             e->state = ST_HURT; e->state_timer = 12;
             e->vx = dir * 0.8f;
         }
@@ -816,11 +817,21 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Clinch / Grab: 2 knees + directional bowling-pin throw! */
+    /* Clinch / Grab: 2 knees + directional bowling-pin throw, or K/L to escape! */
     if (p->state == ST_GRAB) {
         int gi = p->grab_target;
         if (gi < 0 || gi >= MAX_ENEMIES || !g->enemies[gi].active || g->enemies[gi].state == ST_DEAD || p->state_timer <= 0) {
             p->grab_target = -1; p->state = ST_IDLE; goto clamp_p;
+        }
+        if (tap & IN_JMP) {
+            p->grab_target = -1; p->state = ST_JUMP;
+            p->vz = 4.6f; p->vx = -p->facing * 2.2f; p->invuln = 12;
+            goto clamp_p;
+        }
+        if (tap & IN_BLOCK) {
+            p->grab_target = -1; p->state = ST_BLOCK;
+            p->parry_window = 8 + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
+            goto clamp_p;
         }
         Fighter *ge = &g->enemies[gi];
         ge->x = p->x + p->facing * 14.0f; ge->y = p->y; ge->facing = -p->facing;
@@ -1587,13 +1598,33 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             if (pr->z <= 0.0f) { pr->z = 0.0f; pr->vz = -pr->vz * 0.4f; pr->vx *= 0.6f; }
         }
         if (pr->owner_player) {
+            int bomb_hit = 0;
             for (int e = 0; e < MAX_ENEMIES; e++) {
                 Fighter *en = &g->enemies[e];
                 if (!en->active || en->state == ST_DEAD || en->state == ST_KNOCKDOWN) continue;
                 if (fabsf(en->x - pr->x) < 16.0f && fabsf(en->y - pr->y) < 16.0f) {
+                    if (pr->kind == 1) {
+                        bomb_hit = 1;
+                        break;
+                    }
                     damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, (pr->vx >= 0) ? 1 : -1, pr->mod);
-                    if (pr->kind == 1) { pr->active = 0; break; }
                 }
+            }
+            if (pr->kind == 1 && (bomb_hit || pr->life <= 0)) {
+                /* WPN_BOMB AoE Explosion: damages ALL enemies within 52x26px blast radius! */
+                g->shake = 7;
+                sound_play(SFX_HEAVY);
+                spawn_burst(g, pr->x, pr->y, 10, SH_PALE, 14);
+                spawn_ftext(g, pr->x - 14, pr->y - 36, "BOOM!", SH_PALE);
+                for (int e = 0; e < MAX_ENEMIES; e++) {
+                    Fighter *en = &g->enemies[e];
+                    if (!en->active || en->state == ST_DEAD) continue;
+                    if (fabsf(en->x - pr->x) <= 52.0f && fabsf(en->y - pr->y) <= 26.0f) {
+                        int bdir = (en->x >= pr->x) ? 1 : -1;
+                        damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, bdir, pr->mod);
+                    }
+                }
+                pr->active = 0;
             }
         } else {
             if (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f) {

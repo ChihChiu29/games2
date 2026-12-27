@@ -58,10 +58,10 @@ int input_detect_combo(int is_kick, int *out_dir) {
             else if ((tap & IN_LEFT) && !(tap & IN_RIGHT)) { saw_horiz_after_down = 1; fwd_dir = -1; }
         }
 
-        /* <- ->, -> <-, -> ->, <- <- */
+        /* Double-tap forward (<- <- or -> ->): prevents accidental turn-around misfires! */
         if (i >= HIST_LEN - 12) {
             if ((tap & IN_LEFT) && !(tap & IN_RIGHT)) {
-                if ((last_horiz_tap == IN_LEFT || last_horiz_tap == IN_RIGHT) &&
+                if (last_horiz_tap == IN_LEFT &&
                     (i - last_horiz_frame) <= 11 && i >= HIST_LEN - 7) {
                     dash_ready = 1;
                     dash_dir = -1;
@@ -69,7 +69,7 @@ int input_detect_combo(int is_kick, int *out_dir) {
                 last_horiz_tap = IN_LEFT;
                 last_horiz_frame = i;
             } else if ((tap & IN_RIGHT) && !(tap & IN_LEFT)) {
-                if ((last_horiz_tap == IN_LEFT || last_horiz_tap == IN_RIGHT) &&
+                if (last_horiz_tap == IN_RIGHT &&
                     (i - last_horiz_frame) <= 11 && i >= HIST_LEN - 7) {
                     dash_ready = 1;
                     dash_dir = 1;

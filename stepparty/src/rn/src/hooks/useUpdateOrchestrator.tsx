@@ -25,8 +25,10 @@ export interface UpdatesChannelSlice {
 }
 
 /**
- * Click-to-update orchestrator for both Content Patch (OTA) and App Shell (APK) updates.
- * Drives GlobalBannerSlot priority 100 (OTA) and priority 90 (App Shell) without auto-updating.
+ * Update orchestrator for both Content Patch (OTA) and App Shell (APK) updates.
+ * Auto-applies OTA Content Patches on cold start & foreground resume with a progress modal
+ * (falling back to GlobalBannerSlot priority 100 on failure/mid-session push), and drives
+ * click-to-update App Shell (APK) banners at priority 90.
  */
 export function useUpdateOrchestrator(state: PawPartyState | null, updates: UpdatesChannelSlice) {
   const dialog = useDialog();

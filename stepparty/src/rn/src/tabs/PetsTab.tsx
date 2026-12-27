@@ -317,9 +317,17 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               <Text style={styles.sectionTitle}>
                 {activeSeason.themeIcon} {t3(lang, 'Current Banner', '當期扭蛋角色', '이번 배너 펫')}
               </Text>
-              <View style={styles.chip}>
-                <Text style={styles.chipText}>🔥 {t3(lang, 'Featured +5%', '當期 +5%', '배너 +5%')}</Text>
-              </View>
+              {overrideSeason ? (
+                <View style={[styles.chip, { backgroundColor: '#EFE9FF' }]}>
+                  <Text style={[styles.chipText, { color: '#5B3CC4' }]}>
+                    ✨ {t3(lang, 'Early Access', '搶先體驗', '얼리 액세스')}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>🔥 {t3(lang, 'Featured +5%', '當期 +5%', '배너 +5%')}</Text>
+                </View>
+              )}
             </View>
             <View style={styles.grid4}>
               {activeSeason.skins.map(sk => {

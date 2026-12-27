@@ -346,6 +346,33 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
     Fighter *e = &g->enemies[idx];
     if (!e->active || e->state == ST_DEAD) return;
 
+    /* AI_GUARD / Boss Guard Stance: blocks light hits and launches a swift counter! */
+    if (e->state == ST_BLOCK && !knock && poise_dmg < 26) {
+        int chip = base_dmg / 4;
+        if (chip < 1) chip = 1;
+        e->hp -= chip;
+        e->poise -= poise_dmg / 2;
+        sound_play(SFX_BLOCK);
+        spawn_ftext(g, e->x - 14, e->y - 44, "GUARDED!", SH_INK);
+        if (e->hp <= 0) {
+            kill_enemy(g, idx, dir);
+        } else if (e->poise <= 0) {
+            e->poise = e->max_poise;
+            e->state = ST_STUNNED;
+            e->state_timer = 55;
+            spawn_ftext(g, e->x - 14, e->y - 52, "BROKEN!", SH_INK);
+            sound_play(SFX_PARRY);
+        } else {
+            /* Counter-attack! */
+            e->facing = -dir;
+            e->state = ST_WINDUP;
+            e->next_atk = ST_PUNCH1;
+            e->state_timer = 10;
+            e->ai_cd = 18;
+        }
+        return;
+    }
+
     int dmg = base_dmg;
     if (e->state == ST_STUNNED) dmg = (dmg * 165) / 100; /* Riposte bonus on parried/stunned! */
     if (e->venom_timer > 0) dmg = (dmg * 120) / 100;
@@ -918,6 +945,11 @@ static void update_enemies(Game *g) {
                     if (dx * dx + dy * dy < 60.0f * 60.0f && p->z < 10.0f) {
                         damage_player(g, def->dmg + 4, 30, (dx >= 0) ? 1 : -1, 1, i);
                     }
+                    /* Area 0 Boss Phase 2: Seismic Leap Slam fires twin ground shockwaves! */
+                    if (e->is_boss && g->area == AREA_SLUMS && e->boss_phase == 2) {
+                        spawn_proj(g, 0, 3, MOD_HEAVY, e->x + 12, e->y, 0.0f,  3.6f, def->dmg, 24);
+                        spawn_proj(g, 0, 3, MOD_HEAVY, e->x - 12, e->y, 0.0f, -3.6f, def->dmg, 24);
+                    }
                     e->state_timer = 14;
                 }
             }
@@ -955,26 +987,84 @@ static void update_enemies(Game *g) {
             sound_play(SFX_BOSS);
         }
 
+        if (e->state == ST_BLOCK) {
+            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 18; }
+            continue;
+        }
+
         if (e->state == ST_WINDUP) {
             if (e->state_timer <= 0) {
                 e->hit_done = 0;
-                if (e->next_atk == ST_CHARGE) { e->state = ST_CHARGE; e->state_timer = 22; }
-                else if (e->next_atk == ST_SLAM) { e->state = ST_SLAM; e->state_timer = 38; e->vz = 5.2f; e->vx = e->facing * 1.8f; }
-                else { e->state = ST_PUNCH1; e->state_timer = 16; }
+                if (e->next_atk == ST_CHARGE) {
+                    e->state = ST_CHARGE;
+                    e->state_timer = (def->ai == AI_ASSASSIN) ? 16 : 22;
+                } else if (e->next_atk == ST_SLAM) {
+                    e->state = ST_SLAM; e->state_timer = 38; e->vz = 5.2f; e->vx = e->facing * 1.8f;
+                } else if (e->next_atk == ST_SKILL) {
+                    e->state = ST_SKILL; e->state_timer = 20;
+                } else {
+                    e->state = ST_PUNCH1; e->state_timer = 16;
+                }
+            }
+            continue;
+        }
+        if (e->state == ST_SKILL) {
+            /* Signature Boss Special Attacks (unique per Area Boss + Phase 2 upgrades!) */
+            if (!e->hit_done && e->state_timer <= 12) {
+                e->hit_done = 1;
+                if (g->area == AREA_BAMBOO) {
+                    /* MASTER CHIN: Crescent Chi Wave (twin waves in Phase 2!) */
+                    spawn_proj(g, 0, 0, MOD_NONE, e->x + e->facing * 14, e->y, 12.0f, e->facing * 4.2f, def->dmg, 20);
+                    if (e->boss_phase == 2) {
+                        spawn_proj(g, 0, 0, MOD_THUNDER, e->x + e->facing * 6, e->y - 10, 12.0f, e->facing * 3.4f, def->dmg, 18);
+                    }
+                    sound_play(SFX_WAVE);
+                } else if (g->area == AREA_CRYPT) {
+                    /* LORD JIANGSHI: Twin Crypt Shockwaves (+ Bomb in Phase 2!) */
+                    g->shake = 6;
+                    spawn_proj(g, 0, 3, MOD_VENOM, e->x + 12, e->y, 0.0f,  3.5f, def->dmg, 24);
+                    spawn_proj(g, 0, 3, MOD_VENOM, e->x - 12, e->y, 0.0f, -3.5f, def->dmg, 24);
+                    if (e->boss_phase == 2) {
+                        spawn_proj(g, 0, 1, MOD_BLAZING, e->x + e->facing * 12, e->y, 14.0f, e->facing * 3.2f, def->dmg, 22);
+                    }
+                    sound_play(SFX_HEAVY);
+                } else {
+                    /* SHADOW JIMMY (and fallback): Piercing Shadow Chi Wave (+ double wave in Phase 2!) */
+                    spawn_proj(g, 0, 0, MOD_CURSED, e->x + e->facing * 14, e->y, 12.0f, e->facing * 4.8f, def->dmg, 22);
+                    if (e->boss_phase == 2) {
+                        spawn_proj(g, 0, 0, MOD_BLAZING, e->x + e->facing * 14, e->y + 8, 12.0f, e->facing * 3.8f, def->dmg, 18);
+                    }
+                    sound_play(SFX_WAVE);
+                }
+            }
+            if (e->state_timer <= 0) {
+                if (e->is_boss && g->area == AREA_CITADEL && e->boss_phase == 2 && (e->boss_cycle & 1)) {
+                    /* Shadow Jimmy P2 chains Chi Wave directly into Shadow Blitz! */
+                    e->state = ST_CHARGE; e->state_timer = 18; e->hit_done = 0;
+                } else {
+                    e->state = ST_IDLE; e->ai_cd = (e->boss_phase == 2) ? 22 : 34;
+                }
             }
             continue;
         }
         if (e->state == ST_CHARGE) {
-            e->x += e->facing * (e->boss_phase == 2 ? 4.8f : 4.0f);
+            float cspd = (def->ai == AI_ASSASSIN) ? 4.8f :
+                         (e->is_boss && g->area == AREA_CITADEL) ? (e->boss_phase == 2 ? 5.4f : 4.6f) :
+                         (e->boss_phase == 2 ? 4.8f : 4.0f);
+            e->x += e->facing * cspd;
+            if (g->lock_x >= 0) {
+                if (e->x < g->lock_x + 14.0f) e->x = g->lock_x + 14.0f;
+                if (e->x > g->lock_x + SCREEN_W - 14.0f) e->x = g->lock_x + SCREEN_W - 14.0f;
+            }
             if (!e->hit_done && fabsf(p->x - e->x) < 24.0f && fabsf(p->y - e->y) < 14.0f && p->z < 14.0f) {
                 e->hit_done = 1;
                 damage_player(g, def->dmg, 24, e->facing, 1, i);
             }
-            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 38; }
+            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (def->ai == AI_ASSASSIN) ? 26 : 36; }
             continue;
         }
         if (e->state == ST_SLAM) {
-            if (e->z <= 0.0f && e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 42; }
+            if (e->z <= 0.0f && e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (e->boss_phase == 2) ? 28 : 40; }
             continue;
         }
         if (e->state == ST_PUNCH1) {
@@ -984,45 +1074,115 @@ static void update_enemies(Game *g) {
                     spawn_proj(g, 0, 1, MOD_NONE, e->x + e->facing * 10, e->y, 14.0f, e->facing * 3.0f, def->dmg, 20);
                 } else {
                     float dx = (p->x - e->x) * e->facing;
-                    float reach = (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD) ? 38.0f : 26.0f;
+                    float reach = (def->ai == AI_POKER) ? 44.0f :
+                                  (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD || def->wclass == WPN_STAFF) ? 42.0f : 28.0f;
                     if (dx >= -6.0f && dx <= reach && fabsf(p->y - e->y) <= 14.0f && p->z < 12.0f) {
                         damage_player(g, def->dmg, 16, e->facing, (e->is_boss || e->elite), i);
                     }
                 }
             }
-            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (e->boss_phase == 2) ? 20 : 34; }
+            if (e->state_timer <= 0) {
+                /* AI_POKER retreats cleanly after poking! */
+                if (!e->is_boss && def->ai == AI_POKER) {
+                    e->vx = -e->facing * 3.0f;
+                    e->z = 2.0f; e->vz = 1.4f;
+                }
+                e->state = ST_IDLE;
+                e->ai_cd = (e->boss_phase == 2) ? 20 : 32;
+            }
             continue;
         }
 
         /* Only wake up enemies within 260px of player */
         float dx = p->x - e->x, dy = p->y - e->y;
-        if (fabsf(dx) > 260.0f && !e->is_boss) continue;
+        float adx = fabsf(dx), ady = fabsf(dy);
+        if (adx > 260.0f && !e->is_boss) continue;
         e->facing = (dx >= 0) ? 1 : -1;
 
         if (e->ai_cd <= 0 && active_atks < 2) {
             if (e->is_boss) {
                 int mv = e->boss_cycle % 3;
-                if (mv == 1 && fabsf(dx) > 45.0f && fabsf(dy) <= 16.0f) {
-                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 18; active_atks++; continue;
-                } else if (mv == 2 && fabsf(dx) <= 95.0f) {
-                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = 18; active_atks++; continue;
-                } else if (fabsf(dx) <= 34.0f && fabsf(dy) <= 14.0f) {
-                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
+                int wtime = (e->boss_phase == 2) ? 13 : 17;
+                if (g->area == AREA_SLUMS) {
+                    /* IRON OX ABOBO: Close Heavy Punch, Bull Charge (no deadzone!), Seismic Slam */
+                    if (mv == 1 && adx > 34.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = wtime; active_atks++; continue;
+                    } else if (mv == 2 && adx <= 110.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 42.0f && ady <= 16.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 110.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = wtime; active_atks++; continue;
+                    }
+                } else if (g->area == AREA_BAMBOO) {
+                    /* MASTER CHIN: Long Staff Sweep, Crescent Chi Wave, Agile Leap Slam */
+                    if (mv == 1 && adx <= 170.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
+                    } else if (mv == 2 && adx <= 105.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 48.0f && ady <= 16.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 160.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
+                    }
+                } else if (g->area == AREA_CRYPT) {
+                    /* LORD JIANGSHI: Halberd Cleave, Crypt Guard Stance, Twin Shockwave Slam */
+                    if (mv == 1 && adx <= 70.0f && ady <= 20.0f) {
+                        e->boss_cycle++; e->state = ST_BLOCK; e->state_timer = 28; continue;
+                    } else if (mv == 2 && adx <= 150.0f && ady <= 20.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 48.0f && ady <= 16.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = wtime; active_atks++; continue;
+                    } else if (adx <= 150.0f && ady <= 20.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
+                    }
+                } else {
+                    /* SHADOW JIMMY: Katana Slash, Shadow Blitz Rush, Chi Wave Barrage */
+                    if (mv == 1 && adx > 30.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = wtime - 2; active_atks++; continue;
+                    } else if (mv == 2 && adx <= 180.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime - 2; active_atks++; continue;
+                    } else if (adx <= 44.0f && ady <= 16.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = wtime - 2; active_atks++; continue;
+                    } else if (adx <= 140.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = wtime - 2; active_atks++; continue;
+                    }
                 }
-            } else if (def->ai == AI_THROWER && fabsf(dx) < 130.0f && fabsf(dy) <= 14.0f) {
+            } else if (def->ai == AI_THROWER && adx < 130.0f && ady <= 14.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 18; active_atks++; continue;
-            } else if (def->ai == AI_CHARGER && fabsf(dx) > 45.0f && fabsf(dx) < 125.0f && fabsf(dy) <= 12.0f) {
+            } else if (def->ai == AI_POKER && adx <= 44.0f && ady <= 13.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 14; active_atks++; continue;
+            } else if (def->ai == AI_GUARD && adx <= 54.0f && ady <= 16.0f) {
+                if ((e->boss_cycle++ & 1) == 0) {
+                    e->state = ST_BLOCK; e->state_timer = 30; continue;
+                } else if (adx <= 32.0f && ady <= 12.0f) {
+                    e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
+                }
+            } else if (def->ai == AI_ASSASSIN && ady <= 14.0f) {
+                if (adx < 34.0f && (e->boss_cycle++ & 1) == 0) {
+                    /* Quick evasive backstep! */
+                    e->vx = -e->facing * 3.6f; e->z = 3.0f; e->vz = 1.6f;
+                    e->ai_cd = 16; continue;
+                } else if (adx >= 34.0f && adx < 105.0f) {
+                    e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 12; active_atks++; continue;
+                } else if (adx <= 34.0f) {
+                    e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 11; active_atks++; continue;
+                }
+            } else if (def->ai == AI_CHARGER && adx > 42.0f && adx < 125.0f && ady <= 12.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 20; active_atks++; continue;
-            } else if (def->ai == AI_JUMPER && fabsf(dx) < 85.0f && fabsf(dy) <= 16.0f) {
+            } else if (def->ai == AI_JUMPER && adx < 85.0f && ady <= 16.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = 18; active_atks++; continue;
-            } else if (fabsf(dx) <= 28.0f && fabsf(dy) <= 11.0f) {
+            } else if (adx <= 28.0f && ady <= 11.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 15; active_atks++; continue;
             }
         }
 
         float spd = def->speed * (e->boss_phase == 2 ? 1.25f : 1.0f);
         int flank = (i & 1) ? 1 : -1;
-        float tx = p->x + flank * ((def->ai == AI_THROWER) ? 95.0f : 24.0f);
+        float dist = (def->ai == AI_THROWER) ? 95.0f :
+                     (def->ai == AI_POKER) ? 40.0f :
+                     (def->ai == AI_ASSASSIN) ? 52.0f : 24.0f;
+        float tx = p->x + flank * dist;
         if (fabsf(tx - e->x) > 5.0f) e->x += (tx > e->x) ? spd : -spd;
         if (fabsf(dy) > 4.0f) e->y += (dy > 0) ? spd * 0.6f : -spd * 0.6f;
         if (e->y < ROAD_TOP) e->y = ROAD_TOP;

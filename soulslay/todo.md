@@ -21,13 +21,13 @@
 - [done@2026-12-27 14:24] **5. Convert Remaining Rectangular / `999px` Pills & Fix `clip-path` Clipped Shadows/Borders (`styles.css`)** — Convert `.keyword-callout-chip`, `.boss-mechanic-badge`, `.rune-plaque-cost-seal`, `.illus-star-cost`, and `.atlas-whisper-nav` to hand-cut/sculpted silhouettes, and replace outer `border`/`box-shadow` with `inset` + `filter: drop-shadow` on `.end-turn-btn`, `.map-interact-fab`, `.lore-vellum-slip`, and `.rune-plaque-card.can-channel:hover`.
 - [done@2026-12-27 14:36] **6. Add Mobile/480p Responsive Scaling for Osty Companion Standee (`styles.css`)** — Scale `.osty-companion-stage`, `.osty-companion-sprite`, and `.osty-ground-shadow` proportionally under `@media (max-height: 500px), (max-width: 960px)`.
 - [done@2026-12-27 14:38] **7. Fix `ClassSelectScreen` Miniature Signature Card Specificity (`styles.css`)** — Add `.class-fan-slot .game-card.illustrated-card` after `.illustrated-card` rules with miniature dimensions and scaled title/desc/cost-gem sizing.
-- [ongoing] **8. Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans (`WorldMapScreen.tsx`, `game.ts`)** — Narrow `visibleNodes` deps to `[allNodes, isDev]` and optimize `getBlockingRegionGate` with precomputed node coordinates during 60 FPS walking.
+- [done@2026-12-27 14:41] **8. Eliminate `WorldMapScreen` 60 FPS Walk Memoization Churn & Per-Frame Node Scans (`WorldMapScreen.tsx`, `game.ts`)** — Narrow `visibleNodes` deps to `[allNodes, isDev]` and optimize `getBlockingRegionGate` with precomputed node coordinates during 60 FPS walking.
 
 ---
 
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
-- [not started] **9. Pass `locationId` to `getBiomeBg` in `OverlayScreens` (`OverlayScreens.tsx`)** — Pass `state.currentNodeId` so Reward/Death screens keep the exact battle arena variant instead of snapping to variant #1.
+- [ongoing] **9. Pass `locationId` to `getBiomeBg` in `OverlayScreens` (`OverlayScreens.tsx`)** — Pass `state.currentNodeId` so Reward/Death screens keep the exact battle arena variant instead of snapping to variant #1.
 - [not started] **10. Stop `WorldMapScreen` from Hijacking `Tab` Globally (`WorldMapScreen.tsx`)** — Bind overview toggle to `M` only so keyboard `Tab` focus navigation works cleanly.
 - [not started] **11. Prune Dead Legacy CSS Rules (`styles.css`)** — Remove unused `.map-loot-preview`, `.bonfire-medallion-orb`, `.card-art-frame`, `.card-desc`, `.soul-altar-*`, and `.combat-stage-backdrop`.
 - [not started] **12. Sync Minor Doc Drift in `docs/gen_ui.md` (`docs/gen_ui.md`)** — Update `BIOME_STAGE_SPECS` → `BIOME_STAGE_VARIANTS`, remove obsolete CSS class names, and align Bonfire/Relic descriptions with `v4.2.x`.

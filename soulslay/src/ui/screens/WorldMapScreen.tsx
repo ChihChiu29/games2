@@ -11,7 +11,6 @@ import {
   POI_TRIGGER_RADIUS,
   getBlockingRegionGate,
   getNearbyInteractableNode,
-  isNodeDiscovered,
 } from '../../engine/game';
 import { REGION_GATE_BOSS } from '../../engine/mapGen';
 import type { ContentRegistry } from '../../engine/registry';
@@ -142,6 +141,9 @@ export function WorldMapScreen({
     x: state.playerX,
     y: state.playerY,
   });
+  const allNodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
+  const allNodesRef = useRef(allNodes);
+  allNodesRef.current = allNodes;
   const stateRef = useRef(state);
   stateRef.current = state;
   const modalOpenRef = useRef(modalOpen);
@@ -353,7 +355,7 @@ export function WorldMapScreen({
           );
           let needsImmediateCommit = movedSinceCommit >= 48;
           if (!needsImmediateCommit) {
-            for (const n of Object.values(s.map.nodes)) {
+            for (const n of allNodesRef.current) {
               const d = Math.hypot(n.x - step.x, n.y - step.y);
               if (n.type === 'bonfire' && !n.lit && d <= POI_TRIGGER_RADIUS + 2) {
                 needsImmediateCommit = true;
@@ -547,7 +549,6 @@ export function WorldMapScreen({
   // - Defeated Elites & Bosses are REMOVED from the map.
   // - Defeated Minions remain as GREYED-OUT markers (since they respawn on bonfire rest).
   // - In normal mode, strictly show ONLY discovered POIs (zero preview icons before discovery!).
-  const allNodes = useMemo(() => Object.values(state.map.nodes), [state.map.nodes]);
   const visibleNodes = useMemo(() => {
     return allNodes
       .filter((n) => {
@@ -556,10 +557,10 @@ export function WorldMapScreen({
           return false;
         }
         if (isDev) return true;
-        return isNodeDiscovered(state, n.id);
+        return Boolean(n.discovered || n.visited || n.lit);
       })
       .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
-  }, [allNodes, isDev, state]);
+  }, [allNodes, isDev]);
 
   const { bossesSlainCount, totalBossesCount, litBonfiresCount } = useMemo(() => {
     let bossesSlain = 0;

@@ -18,8 +18,20 @@ import {
   type AttributeKey,
   type CardInstance,
   type GameState,
+  type MapNode,
   type ShopItem,
 } from './types';
+
+const cachedNodeListMap = new WeakMap<Record<string, MapNode>, MapNode[]>();
+
+function getNodeList(nodes: Record<string, MapNode>): MapNode[] {
+  let list = cachedNodeListMap.get(nodes);
+  if (!list) {
+    list = Object.values(nodes);
+    cachedNodeListMap.set(nodes, list);
+  }
+  return list;
+}
 
 export const POI_DISCOVER_RADIUS = 175;
 export const POI_INTERACT_RADIUS = 105;
@@ -137,10 +149,10 @@ export function isNodeDiscovered(state: GameState, nodeId: string): boolean {
 }
 
 /** Returns the closest friendly POI (bonfire, shop, event, treasure) within interaction radius. */
-export function getNearbyInteractableNode(state: GameState): import('./types').MapNode | null {
-  let best: import('./types').MapNode | null = null;
+export function getNearbyInteractableNode(state: GameState): MapNode | null {
+  let best: MapNode | null = null;
   let bestDist = Infinity;
-  for (const node of Object.values(state.map.nodes)) {
+  for (const node of getNodeList(state.map.nodes)) {
     if (
       node.type !== 'bonfire' &&
       node.type !== 'shop' &&
@@ -170,13 +182,15 @@ export function getBlockingRegionGate(
   state: GameState,
   x: number,
   y: number,
-): import('./types').MapNode | null {
+): MapNode | null {
   let nearestArea = 0;
-  let bestDist = Infinity;
-  for (const node of Object.values(state.map.nodes)) {
-    const d = Math.hypot(node.x - x, node.y - y);
-    if (d < bestDist) {
-      bestDist = d;
+  let bestDistSq = Infinity;
+  for (const node of getNodeList(state.map.nodes)) {
+    const dx = node.x - x;
+    const dy = node.y - y;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
       nearestArea = node.areaIndex ?? 0;
     }
   }
@@ -235,7 +249,7 @@ export function updatePlayerPositionAction(
   let poiAutoTrigger: import('./types').MapNode | null = null;
   let poiAutoDist = Infinity;
 
-  for (const node of Object.values(prevState.map.nodes)) {
+  for (const node of getNodeList(prevState.map.nodes)) {
     const d = Math.hypot(node.x - nextX, node.y - nextY);
     if (d < nearestNodeDist) {
       nearestNodeDist = d;

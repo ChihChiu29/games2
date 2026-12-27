@@ -1,4 +1,24 @@
-import type { CardDef, CardInstance, EffectStep } from './types';
+import type { Archetype, CardDef, CardInstance, EffectStep } from './types';
+
+export const CLASS_ARCHETYPE_MAP: Record<string, Archetype> = {
+  ironclad: 'vanguard',
+  silent: 'shadow',
+  defect: 'arcane',
+  watcher: 'oath',
+  necrobinder: 'blight',
+  regent: 'sovereign',
+};
+
+export function getClassArchetype(classId: string): Archetype {
+  return CLASS_ARCHETYPE_MAP[classId] ?? 'vanguard';
+}
+
+export function isCardInClassPool(classId: string, card: CardDef): boolean {
+  if (card.rarity === 'starter' || card.rarity === 'special') return false;
+  if (card.type === 'curse' || card.type === 'status') return false;
+  const arch = getClassArchetype(classId);
+  return card.archetype === arch || card.archetype === 'colorless';
+}
 
 export interface ResolvedCard {
   uid: string;

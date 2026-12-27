@@ -10,7 +10,7 @@ import {
   computeStartingBlock,
   computeStatusDamageReduction,
 } from './attributes';
-import { resolveCard } from './cards';
+import { isCardInClassPool, resolveCard } from './cards';
 import { GATE_BOSS_UNLOCK_LABELS } from './mapGen';
 import { getEquippedRelics, getRelicLevel, getRelicValue } from './relics';
 import type { ContentRegistry } from './registry';
@@ -1020,21 +1020,42 @@ function checkCombatEnd(
     // Check if defeating this gate boss unseals the next region or final sanctum
     const regionUnlockedLabel = GATE_BOSS_UNLOCK_LABELS[combat.nodeId];
 
-    // Generate card reward choices strictly from defeated enemies' fixed drop tables!
+    // Generate card reward choices strictly from the selected character's class pool (+ colorless),
+    // prioritizing class-matching cards from the defeated enemies' fixed drop tables!
     const enemyDropSet = new Set<string>();
     for (const enemy of combat.enemies) {
       for (const cid of enemy.dropCardIds ?? []) {
-        if (registry.cards[cid]) enemyDropSet.add(cid);
+        const cdef = registry.cards[cid];
+        if (cdef && isCardInClassPool(state.classId, cdef)) enemyDropSet.add(cid);
       }
     }
-    const fixedDropPool = Array.from(enemyDropSet);
+    const classPoolAll = Object.values(registry.cards).filter((c) =>
+      isCardInClassPool(state.classId, c),
+    );
+    const tierFiltered = classPoolAll.filter((c) => {
+      if (combat.isBoss) return c.rarity === 'rare' || c.rarity === 'uncommon';
+      if (combat.isElite) return c.rarity === 'uncommon' || c.rarity === 'rare';
+      return c.rarity === 'common' || c.rarity === 'uncommon';
+    });
+    const fallbackPool = (tierFiltered.length >= 3 ? tierFiltered : classPoolAll)
+      .map((c) => c.id)
+      .filter((id) => !enemyDropSet.has(id));
+
     const cardChance =
       combat.isBoss || combat.isElite ? 1.0 : computeMinionCardDropChance(state.attributes);
     const cardChoices: string[] = [];
-    if (rng.chance(cardChance) && fixedDropPool.length > 0) {
-      const shuffled = rng.shuffle(fixedDropPool);
-      for (let i = 0; i < Math.min(3, shuffled.length); i++) {
-        cardChoices.push(shuffled[i]);
+    if (rng.chance(cardChance) && (enemyDropSet.size > 0 || fallbackPool.length > 0)) {
+      const primaryShuffled = rng.shuffle(Array.from(enemyDropSet));
+      for (const cid of primaryShuffled) {
+        if (cardChoices.length >= 3) break;
+        cardChoices.push(cid);
+      }
+      if (cardChoices.length < 3) {
+        const extraShuffled = rng.shuffle(fallbackPool);
+        for (const cid of extraShuffled) {
+          if (cardChoices.length >= 3) break;
+          cardChoices.push(cid);
+        }
       }
     }
 

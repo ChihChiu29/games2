@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.4 (User Playtest #3 Fix: Zero-Halo Clean Chroma-Key on Osty Standee — OTA Only)
+- **Clean Osty Alpha Edge (`public/art/osty_companion.webp`):** Re-keyed and eroded/despilled `osty_companion.webp` (lossless RGBA WebP) to eliminate all JPEG magenta/pink chroma-key fringe pixels (`0` strict magenta, `0` pink halo).
+
+### Content v4.2.3 (User Playtest #3: Necrobinder Pet Osty Standee + Class-Specific Card Pools — OTA Only)
+- **Necrobinder Pet Osty on Battlefield (`CombatScreen.tsx`, `styles.css`, `public/art/osty_companion.webp`):** Generated a bespoke Dark Paper Cardboard Osty skeletal-hand companion standee (`osty_companion.webp`) and rendered it beside the Hero whenever `ostyHp > 0`, complete with ground shadow, floating bob animation, live bone-HP badge, and clickable inspect popover.
+- **Class-Specific Card Pools (`cards.ts`, `combat.ts`, `game.ts`, `engine.test.ts`):** Added `CLASS_ARCHETYPE_MAP` / `isCardInClassPool` so combat rewards (prioritizing class-matching cards from defeated enemy tables), treasure chests, and shops strictly offer cards from the selected character's class pool + colorless cards; added 45th Vitest test covering all 6 classes.
+
 ### Content v4.2.2 (User Playtest #2: Billowing Fog-of-War & Strict Zero-Preview POI Discovery — OTA Only)
 - **Atmospheric Fog-of-War (`WorldMapScreen.tsx`, `styles.css`):** Replaced the flat `#19130e` fog rectangle with two layered, gently drifting billowing mist cloud patterns (`worldFogBanks` + `worldFogWisps`) and a multi-stop feathered lantern cutout (`fogSoftCutout`).
 - **Strict Zero-Preview Discovery (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`):** Removed the legacy adjacent-connection discovery leak in `isNodeDiscovered` and the proximity preview fallback in `WorldMapScreen.visibleNodes` so undiscovered enemies, chests, events, shops, and boss fog curtains never show preview icons until the player actually discovers them.

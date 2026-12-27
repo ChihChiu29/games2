@@ -800,6 +800,34 @@ export function CombatScreen({
               className="combat-sprite hero-sprite"
               draggable={false}
             />
+            {boneArmor > 0 && (
+              <button
+                type="button"
+                className="osty-companion-stage"
+                data-testid="osty-companion-standee"
+                title={`Osty Companion (${boneArmor} HP) — intercepts damage after Block & strikes on Osty cards`}
+                onClick={() =>
+                  onInspect({
+                    title: `Osty · Bone Companion (${boneArmor} HP)`,
+                    body: 'Your summoned skeletal hand companion. Osty intercepts incoming damage after Block and strikes enemies for its current HP when you play Osty Attack cards.',
+                    sigilKey: 'bone_armor',
+                    accent: '#9ef0c2',
+                  })
+                }
+              >
+                <div className="osty-ground-shadow" />
+                <img
+                  src="./art/osty_companion.webp"
+                  alt="Osty Companion"
+                  className="osty-companion-sprite"
+                  draggable={false}
+                />
+                <span className="osty-hp-badge" data-testid="osty-companion-hp">
+                  <OstySkullShieldIcon size={14} />
+                  <span>{boneArmor}</span>
+                </span>
+              </button>
+            )}
           </div>
 
           {/* StS Graphical Floor HP Bar (Stamped Shield + Pulsing Incoming-Damage Danger Slice!) */}

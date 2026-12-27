@@ -2380,4 +2380,67 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.combat!.exhaustPile.some((c) => c.uid === 'h1')).toBe(true);
     expect(r.combat!.exhaustPile.some((c) => c.uid === 'sr1')).toBe(true);
   });
+
+  it('restricts combat rewards, treasure chests, and shop cards to the selected class pool + colorless (Playtest #3)', () => {
+    const classArchetype: Record<string, string> = {
+      ironclad: 'vanguard',
+      silent: 'shadow',
+      defect: 'arcane',
+      watcher: 'oath',
+      necrobinder: 'blight',
+      regent: 'sovereign',
+    };
+
+    for (const [cid, expectedArch] of Object.entries(classArchetype)) {
+      let r = createNewRun(cid, 9100 + cid.length, CONTENT_REGISTRY, 0, 'dev');
+      // 1. Combat reward (win an elite fight so 100% card drop chance)
+      const eliteNode = Object.values(r.map.nodes).find((n) => n.type === 'elite' && n.active);
+      expect(eliteNode).toBeDefined();
+      r.playerX = eliteNode!.x;
+      r.playerY = eliteNode!.y;
+      r = interactWithNodeAction(r, eliteNode!.id, CONTENT_REGISTRY);
+      expect(r.screen).toBe('combat');
+      if (cid === 'necrobinder') {
+        expect(r.combat!.ostyHp).toBeGreaterThanOrEqual(10);
+      }
+      r.combat!.enemies.forEach((e) => { e.hp = 1; });
+      r.combat!.energy = 10;
+      r.combat!.hand = [{ uid: 'fin_aoe', defId: 'ic_cleave', upgrades: 0 }];
+      r = playCardAction(r, 'fin_aoe', undefined, CONTENT_REGISTRY);
+      expect(r.screen).toBe('reward');
+      expect(r.reward!.cardChoices.length).toBeGreaterThan(0);
+      for (const cardId of r.reward!.cardChoices) {
+        const def = CONTENT_REGISTRY.cards[cardId];
+        expect([expectedArch, 'colorless']).toContain(def.archetype);
+      }
+
+      // 2. Shop cards strictly belong to class archetype or colorless
+      r = finishReward(r);
+      const shopNode = Object.values(r.map.nodes).find((n) => n.type === 'shop');
+      expect(shopNode).toBeDefined();
+      r.playerX = shopNode!.x;
+      r.playerY = shopNode!.y;
+      r = interactWithNodeAction(r, shopNode!.id, CONTENT_REGISTRY);
+      expect(r.screen).toBe('shop');
+      const shopCards = r.shop!.items.filter((i) => i.kind === 'card');
+      expect(shopCards.length).toBe(4);
+      for (const item of shopCards) {
+        const def = CONTENT_REGISTRY.cards[item.defId];
+        expect([expectedArch, 'colorless']).toContain(def.archetype);
+      }
+
+      // 3. Treasure chest cards strictly belong to class archetype or colorless
+      r.screen = 'map';
+      const chestNode = Object.values(r.map.nodes).find((n) => n.type === 'treasure' && n.active);
+      expect(chestNode).toBeDefined();
+      r.playerX = chestNode!.x;
+      r.playerY = chestNode!.y;
+      r = interactWithNodeAction(r, chestNode!.id, CONTENT_REGISTRY);
+      expect(r.screen).toBe('reward');
+      for (const cardId of r.reward!.cardChoices) {
+        const def = CONTENT_REGISTRY.cards[cardId];
+        expect([expectedArch, 'colorless']).toContain(def.archetype);
+      }
+    }
+  });
 });

@@ -1,5 +1,5 @@
 import { computeMaxHp, getAttributeLevelUpCost } from './attributes';
-import { canUpgradeCard } from './cards';
+import { canUpgradeCard, getClassArchetype, isCardInClassPool } from './cards';
 import {
   beginEnemyTurnPhase,
   endPlayerTurn,
@@ -374,7 +374,7 @@ function openTreasureNode(
   );
   const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
   const rareCards = Object.values(registry.cards).filter(
-    (c) => c.rarity === 'rare' || c.rarity === 'uncommon',
+    (c) => isCardInClassPool(state.classId, c) && (c.rarity === 'rare' || c.rarity === 'uncommon'),
   );
   const shuffled = rng.shuffle(rareCards);
   // Cursed Key authentic StS Boss Relic drawback: opening a Treasure chest adds a Curse to your deck!
@@ -895,35 +895,21 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     return state;
   }
   const rng = new SeededRng(state.rngState ^ 0x7777);
-  const buyableCards = Object.values(registry.cards).filter(
-    (c) =>
-      c.rarity !== 'starter' &&
-      c.rarity !== 'special' &&
-      c.type !== 'curse' &&
-      c.type !== 'status',
+  const buyableCards = Object.values(registry.cards).filter((c) =>
+    isCardInClassPool(state.classId, c),
   );
   const buyableRelics = Object.values(registry.relics).filter(
     (r) => r.rarity !== 'starter' && r.rarity !== 'boss',
   );
 
-  const classArchetypeMap: Record<string, string> = {
-    ironclad: 'vanguard',
-    silent: 'shadow',
-    defect: 'arcane',
-    watcher: 'oath',
-    necrobinder: 'blight',
-    regent: 'sovereign',
-  };
-  const preferredArch = classArchetypeMap[state.classId];
-  const classCards = preferredArch
-    ? buyableCards.filter((c) => c.archetype === preferredArch)
-    : [];
-  const otherCards = buyableCards.filter((c) => c.archetype !== preferredArch);
+  const preferredArch = getClassArchetype(state.classId);
+  const classCards = buyableCards.filter((c) => c.archetype === preferredArch);
+  const colorlessCards = buyableCards.filter((c) => c.archetype === 'colorless');
 
   const items: ShopItem[] = [];
   const pickedCards = [
-    ...rng.shuffle(classCards).slice(0, 2),
-    ...rng.shuffle(otherCards).slice(0, 2),
+    ...rng.shuffle(classCards).slice(0, 3),
+    ...rng.shuffle(colorlessCards).slice(0, 1),
   ];
   while (pickedCards.length < 4 && buyableCards.length > pickedCards.length) {
     const fallback = rng.pick(buyableCards);

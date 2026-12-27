@@ -1,0 +1,155 @@
+#include "soulfist.h"
+#include <string.h>
+#include <stdio.h>
+
+uint8_t g_fb[SCREEN_W * SCREEN_H];
+uint8_t g_active_pal[256][3];
+
+/* Exact 4-shade 1990 Game Boy Double Dragon Mint-Teal Palette!
+ * Index 1=SH_INK, 2=SH_TEAL, 3=SH_MINT, 4=SH_PALE (0=SH_TRANSP) */
+static const uint8_t GB_REF_PAL[4][3] = {
+    {  7,  24,  32}, /* #071820 Deep Ink */
+    { 51, 104,  86}, /* #336856 Slate Teal */
+    {136, 193, 112}, /* #88C170 Soft Mint */
+    {225, 248, 208}, /* #E1F8D0 Pale Cream-Mint */
+};
+
+static int g_cur_fade = 0;
+static int g_cur_invert = 0;
+
+static void upload_palette(void) {
+    memset(g_active_pal, 0, sizeof(g_active_pal));
+    for (int s = 0; s < 4; s++) {
+        int sh = g_cur_invert ? (3 - s) : s;
+        sh += g_cur_fade;
+        if (sh > 3) sh = 3;
+        if (sh < 0) sh = 0;
+        g_active_pal[1 + s][0] = GB_REF_PAL[sh][0];
+        g_active_pal[1 + s][1] = GB_REF_PAL[sh][1];
+        g_active_pal[1 + s][2] = GB_REF_PAL[sh][2];
+    }
+    plat_vga_upload_palette(g_active_pal);
+}
+
+void fb_init(void) {
+    plat_vga_init();
+    g_cur_fade = 0;
+    g_cur_invert = 0;
+    upload_palette();
+    memset(g_fb, SH_INK, sizeof(g_fb));
+}
+
+void fb_set_gb_fade(int fade_level, int invert) {
+    if (fade_level < 0) fade_level = 0;
+    if (fade_level > 3) fade_level = 3;
+    if (fade_level != g_cur_fade || invert != g_cur_invert) {
+        g_cur_fade = fade_level;
+        g_cur_invert = invert;
+        upload_palette();
+    }
+}
+
+void fb_shutdown(void) { plat_vga_shutdown(); }
+void fb_flip(void) { plat_vga_flip(); }
+void fb_clear(uint8_t col) { memset(g_fb, col, sizeof(g_fb)); }
+
+void fb_px(int x, int y, uint8_t col) {
+    if (col == SH_TRANSP) return;
+    if ((unsigned)x < SCREEN_W && (unsigned)y < SCREEN_H) {
+        g_fb[y * SCREEN_W + x] = col;
+    }
+}
+
+void fb_rect(int x, int y, int w, int h, uint8_t col) {
+    if (col == SH_TRANSP || w <= 0 || h <= 0) return;
+    int x0 = x < 0 ? 0 : x;
+    int y0 = y < 0 ? 0 : y;
+    int x1 = (x + w) > SCREEN_W ? SCREEN_W : (x + w);
+    int y1 = (y + h) > SCREEN_H ? SCREEN_H : (y + h);
+    if (x0 >= x1 || y0 >= y1) return;
+    int span = x1 - x0;
+    for (int yy = y0; yy < y1; yy++) {
+        memset(&g_fb[yy * SCREEN_W + x0], col, span);
+    }
+}
+
+void fb_rect_outline(int x, int y, int w, int h, uint8_t fill, uint8_t border) {
+    fb_rect(x, y, w, h, border);
+    if (w > 2 && h > 2) fb_rect(x + 1, y + 1, w - 2, h - 2, fill);
+}
+
+void fb_box(int x, int y, int w, int h, uint8_t bg) {
+    fb_rect(x, y, w, h, SH_INK);
+    if (w > 2 && h > 2) fb_rect(x + 1, y + 1, w - 2, h - 2, SH_PALE);
+    if (w > 4 && h > 4) fb_rect(x + 2, y + 2, w - 4, h - 4, SH_INK);
+    if (w > 6 && h > 6) fb_rect(x + 3, y + 3, w - 6, h - 6, bg);
+}
+
+static const uint8_t FONT_5X5[][5] = {
+    {0,0,0,0,0}, {4,4,4,0,4}, {0,4,14,4,0}, {0,0,14,0,0}, {0,0,0,0,4}, {1,2,4,8,16},
+    {14,17,17,17,14}, {4,12,4,4,14}, {14,1,14,16,31}, {30,1,14,1,30}, {17,17,31,1,1},
+    {31,16,30,1,30}, {14,16,30,17,14}, {31,1,2,4,4}, {14,17,14,17,14}, {14,17,15,1,14},
+    {0,4,0,4,0},
+    {14,17,31,17,17}, {30,17,30,17,30}, {14,17,16,17,14}, {30,17,17,17,30}, {31,16,30,16,31},
+    {31,16,30,16,16}, {14,16,19,17,14}, {17,17,31,17,17}, {14,4,4,4,14}, {7,2,2,18,12},
+    {17,18,28,18,17}, {16,16,16,16,31}, {17,27,21,17,17}, {17,25,21,19,17}, {14,17,17,17,14},
+    {30,17,30,16,16}, {14,17,21,18,13}, {30,17,30,18,17}, {15,16,14,1,30}, {31,4,4,4,4},
+    {17,17,17,17,14}, {17,17,17,10,4}, {17,17,21,27,17}, {17,10,4,10,17}, {17,10,4,4,4},
+    {31,2,4,8,31}, {2,4,8,4,2}, {8,4,2,4,8}, {2,4,4,4,2}, {8,4,4,4,8}, {25,26,4,11,19},
+    {0,21,14,21,0}, {12,8,8,8,12}, {6,2,2,2,6}
+};
+
+static int glyph_idx(char c) {
+    if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    if (c == ' ') return 0;
+    if (c == '!') return 1;
+    if (c == '+') return 2;
+    if (c == '-') return 3;
+    if (c == '.') return 4;
+    if (c == '/') return 5;
+    if (c >= '0' && c <= '9') return 6 + (c - '0');
+    if (c == ':') return 16;
+    if (c >= 'A' && c <= 'Z') return 17 + (c - 'A');
+    if (c == '<') return 43;
+    if (c == '>') return 44;
+    if (c == '(') return 45;
+    if (c == ')') return 46;
+    if (c == '%') return 47;
+    if (c == '*') return 48;
+    if (c == '[') return 49;
+    if (c == ']') return 50;
+    return 0;
+}
+
+void fb_text(int x, int y, const char *s, uint8_t col) {
+    int cx = x;
+    for (; *s; s++) {
+        int idx = glyph_idx(*s);
+        for (int row = 0; row < 5; row++) {
+            uint8_t bits = FONT_5X5[idx][row];
+            for (int bit = 0; bit < 5; bit++) {
+                if (bits & (16 >> bit)) fb_px(cx + bit, y + row, col);
+            }
+        }
+        cx += 6;
+    }
+}
+
+void fb_text_center(int y, const char *s, uint8_t col) {
+    int len = 0;
+    while (s[len]) len++;
+    fb_text((SCREEN_W - len * 6) / 2, y, s, col);
+}
+
+#ifdef HEADLESS_TEST
+void fb_save_ppm(const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H);
+    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        uint8_t c = g_fb[i];
+        fwrite(g_active_pal[c], 1, 3, f);
+    }
+    fclose(f);
+}
+#endif

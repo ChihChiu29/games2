@@ -1,0 +1,1182 @@
+#include "soulfist.h"
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+static uint32_t rng_next(Game *g) {
+    uint32_t x = g->rng ? g->rng : 0x9E3779B9u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    g->rng = x;
+    return x;
+}
+
+static uint32_t hash_u32(uint32_t x) {
+    x ^= x >> 16; x *= 0x7FEB352Du;
+    x ^= x >> 15; x *= 0x846CA68Bu;
+    x ^= x >> 16;
+    return x;
+}
+
+static void show_banner(Game *g, const char *msg) {
+    snprintf(g->banner_text, sizeof(g->banner_text), "%s", msg);
+    g->banner_timer = 110;
+}
+
+static void spawn_part(Game *g, float x, float y, float z, float vx, float vy, float vz, uint8_t col, int life, int sz) {
+    for (int i = 0; i < MAX_PARTS; i++) {
+        if (!g->parts[i].active) {
+            g->parts[i] = (Particle){ 1, x, y, z, vx, vy, vz, col, life, sz };
+            return;
+        }
+    }
+}
+
+static void spawn_burst(Game *g, float x, float y, float z, uint8_t col, int count) {
+    for (int i = 0; i < count; i++) {
+        float vx = ((int)(rng_next(g) % 100) - 50) * 0.05f;
+        float vy = ((int)(rng_next(g) % 100) - 50) * 0.02f;
+        float vz = 0.8f + (rng_next(g) % 100) * 0.02f;
+        spawn_part(g, x, y, z, vx, vy, vz, col, 12 + (int)(rng_next(g) % 12), 2);
+    }
+}
+
+static void spawn_ftext(Game *g, float x, float y, const char *s, uint8_t col) {
+    for (int i = 0; i < MAX_FTEXT; i++) {
+        if (!g->ftexts[i].active) {
+            g->ftexts[i].active = 1;
+            g->ftexts[i].x = x; g->ftexts[i].y = y;
+            g->ftexts[i].life = 36; g->ftexts[i].col = col;
+            snprintf(g->ftexts[i].text, sizeof(g->ftexts[i].text), "%s", s);
+            return;
+        }
+    }
+}
+
+static void recalc_player_stats(Game *g, int full_heal) {
+    Fighter *p = &g->player;
+    p->max_hp = 100 + g->attr_vig * 15;
+    p->max_poise = 40 + g->attr_grd * 8 + (g->art_collected[ART_IRON_LOTUS] ? 15 : 0);
+    p->max_chi = 100 + g->attr_spi * 12;
+    if (full_heal || p->hp > p->max_hp) p->hp = p->max_hp;
+    if (full_heal) { p->poise = p->max_poise; p->chi = p->max_chi; }
+}
+
+static WeaponItem make_seeded_weapon(const Game *g, int area, WeaponClass wc, int tier) {
+    WeaponItem w;
+    w.wclass = (uint8_t)wc;
+    /* Deterministic per-world modifier bound to (area, weapon class) so farming has purpose! */
+    w.mod = g->area_mod_table[area][(wc + area) & 3];
+    int dur = WPN_BASE_DUR[wc] + tier * 2;
+    if (w.mod == MOD_CURSED) dur = (dur * 85) / 100;
+    if (dur < 3) dur = 3;
+    w.dur = (uint8_t)dur;
+    w.max_dur = (uint8_t)dur;
+    w.tier = (uint8_t)tier;
+    return w;
+}
+
+static void spawn_drop(Game *g, DropKind kind, float x, float y, WeaponItem wpn, SkillItem sk, int art_id) {
+    for (int i = 0; i < MAX_DROPS; i++) {
+        if (!g->drops[i].active) {
+            WorldDrop *d = &g->drops[i];
+            memset(d, 0, sizeof(*d));
+            d->active = 1;
+            d->kind = kind;
+            d->wpn = wpn;
+            d->skill = sk;
+            d->art_id = art_id;
+            d->x = x; d->y = y; d->z = 10.0f; d->vz = 2.6f;
+            d->spawn_timer = 18;
+            return;
+        }
+    }
+}
+
+static void spawn_proj(Game *g, int owner_p, int kind, uint8_t mod, float x, float y, float z, float vx, int dmg, int poise_dmg) {
+    for (int i = 0; i < MAX_PROJS; i++) {
+        if (!g->projs[i].active) {
+            g->projs[i] = (Projectile){ 1, owner_p, kind, mod, x, y, z, vx, (kind == 1) ? 3.2f : 0.0f, dmg, poise_dmg, 48 };
+            return;
+        }
+    }
+}
+
+static void spawn_enemy_slot(Game *g, int def_idx, int is_boss, int elite, float x, float y) {
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        if (!g->enemies[i].active) {
+            Fighter *e = &g->enemies[i];
+            memset(e, 0, sizeof(*e));
+            const EnemyDef *def = is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[def_idx];
+            e->active = 1;
+            e->is_boss = is_boss;
+            e->elite = elite;
+            e->def_idx = def_idx;
+            e->x = x; e->y = y; e->z = 0.0f;
+            e->facing = -1;
+            float ng_mult = 1.0f + g->ng_plus * 0.35f;
+            float el_mult = elite ? 1.45f : 1.0f;
+            e->max_hp = (int)(def->hp * ng_mult * el_mult);
+            e->hp = e->max_hp;
+            e->max_poise = (int)(def->poise * el_mult);
+            e->poise = e->max_poise;
+            e->grab_target = -1;
+            e->ai_cd = 20 + (i * 7) % 24;
+            e->boss_phase = 1;
+            e->spawn_timer = 20;
+            if (def->wclass != WPN_NONE) {
+                e->held_wpn = make_seeded_weapon(g, g->area, (WeaponClass)def->wclass, g->area + (elite ? 2 : 1));
+            }
+            return;
+        }
+    }
+}
+
+/* Populate persistent seeded enemies & area's randomized Unique Artifact */
+static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rematch) {
+    g->area = area_idx;
+    g->in_boss_fight = 0;
+    g->boss_rematch = start_boss_rematch;
+    g->lock_x = -1;
+    g->ashen_used = 0;
+    memset(g->enemies, 0, sizeof(g->enemies));
+    memset(g->drops, 0, sizeof(g->drops));
+    memset(g->projs, 0, sizeof(g->projs));
+    memset(g->parts, 0, sizeof(g->parts));
+    memset(g->ftexts, 0, sizeof(g->ftexts));
+
+    tilemap_generate_area(g, area_idx);
+    g->shrine_found[area_idx][shrine_idx] = 1;
+    g->last_shrine_area = area_idx;
+    g->last_shrine_idx = shrine_idx;
+
+    Fighter *p = &g->player;
+    p->x = start_boss_rematch ? 1310.0f : g->shrine_x[shrine_idx];
+    p->y = 140.0f;
+    p->z = 0.0f; p->vx = p->vy = p->vz = 0.0f;
+    p->facing = 1;
+    p->state = ST_IDLE; p->state_timer = 0; p->grab_target = -1;
+    recalc_player_stats(g, 1);
+
+    g->cam_x = p->x - 80.0f;
+    if (g->cam_x < 0) g->cam_x = 0;
+    if (g->cam_x > AREA_LEN - SCREEN_W) g->cam_x = AREA_LEN - SCREEN_W;
+
+    if (start_boss_rematch) {
+        g->in_boss_fight = 1;
+        g->lock_x = 1280;
+        g->cam_x = 1280.0f;
+        spawn_enemy_slot(g, 0, 1, 0, 1520.0f, 140.0f);
+        char b[44];
+        snprintf(b, sizeof(b), "REMATCH: %s!", BOSS_DEFS[area_idx].name);
+        show_banner(g, b);
+        sound_play(SFX_BOSS);
+        return;
+    }
+
+    /* Deterministic pre-generated enemy placements per area (so farming routes are consistent!) */
+    uint32_t s = g->world_seed ^ ((uint32_t)(area_idx + 1) * 0x517CC1B7u);
+    int base_def = area_idx * 6;
+    static const float ZONE_XS[9] = { 260, 340, 480, 560, 720, 820, 960, 1040, 1100 };
+    for (int k = 0; k < 9; k++) {
+        int d = base_def + (int)(hash_u32(s + (uint32_t)k * 31u) % 6);
+        int elite = (k == 4 || k == 8) ? 1 : 0; /* Guaranteed farmable Elites! */
+        float ey = ROAD_TOP + 10.0f + (float)((hash_u32(s + (uint32_t)k * 97u) % 34));
+        spawn_enemy_slot(g, d, 0, elite, ZONE_XS[k], ey);
+    }
+
+    /* Spawn the area's randomized Unique Artifact if not yet collected */
+    int aid = g->area_art_id[area_idx];
+    if (aid >= 0 && aid < ART_COUNT && !g->art_collected[aid]) {
+        WeaponItem nw = {0}; SkillItem ns = {0};
+        spawn_drop(g, DROP_ARTIFACT, g->area_art_x[area_idx], ROAD_TOP + 8.0f, nw, ns, aid);
+    }
+
+    show_banner(g, AREA_NAMES[area_idx]);
+}
+
+void game_init(Game *g) {
+    memset(g, 0, sizeof(*g));
+    g->screen = GS_TITLE;
+    g->world_seed = 0x501F157u;
+    g->rng = g->world_seed;
+    g->fade_level = 3;
+    g->fade_dir = -1;
+    g->fade_timer = 5;
+    fb_set_gb_fade(3, 0);
+}
+
+void game_new_world(Game *g, uint32_t seed) {
+    memset(g, 0, sizeof(*g));
+    g->world_seed = seed ? seed : 0x501F157u;
+    g->rng = g->world_seed;
+    g->screen = GS_PLAYING;
+    g->level = 1;
+    g->attr_vig = 1; g->attr_str = 1; g->attr_agi = 1; g->attr_grd = 1; g->attr_spi = 1;
+    g->player.active = 1;
+    g->player.is_player = 1;
+    g->player.grab_target = -1;
+    g->eq_wpn = -1;
+
+    /* Pre-roll persistent per-world modifiers per area + randomized Unique Artifact locations */
+    for (int a = 0; a < NUM_AREAS; a++) {
+        for (int m = 0; m < 4; m++) {
+            g->area_mod_table[a][m] = (uint8_t)(1 + (hash_u32(g->world_seed + a * 17u + m * 53u) % (MOD_COUNT - 1)));
+        }
+        g->area_art_id[a] = (int)(hash_u32(g->world_seed + (uint32_t)a * 131u) % ART_COUNT);
+        g->area_art_x[a] = 620.0f + (float)(hash_u32(g->world_seed + (uint32_t)a * 71u) % 420);
+    }
+
+    /* Starter Skill Kit: 1 Punch-branch & 1 Kick-branch starter skill (rest farmed!) */
+    g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   g->area_mod_table[0][0], 1 };
+    g->skills[SLOT_K_UP]  = (SkillItem){ SK_HURRICANE_UP, g->area_mod_table[0][1], 1 };
+    /* Starter Weapon in 10-slot bag: Dao blade */
+    g->bag[0] = make_seeded_weapon(g, 0, WPN_DAO, 1);
+    g->bag_count = 1;
+    g->eq_wpn = 0;
+
+    load_area(g, AREA_SLUMS, 0, 0);
+}
+
+static void add_weapon_to_bag(Game *g, WeaponItem w) {
+    if (g->bag_count < MAX_BAG_WPNS) {
+        g->bag[g->bag_count] = w;
+        if (g->eq_wpn < 0) g->eq_wpn = g->bag_count;
+        g->bag_count++;
+    } else if (g->eq_wpn >= 0) {
+        g->bag[g->eq_wpn] = w;
+    }
+}
+
+static int skill_target_slot(SkillId id) {
+    switch (id) {
+        case SK_IRON_BLITZ: case SK_SHADOW_DASH: return SLOT_P_FWD;
+        case SK_DRAGON_UPPER: case SK_METEOR_FIST: return SLOT_P_UP;
+        case SK_CHI_WAVE: case SK_PALM_BLAST: return SLOT_P_CHI;
+        case SK_TORNADO_KICK: case SK_GALE_SLIDE: return SLOT_K_FWD;
+        case SK_HURRICANE_UP: case SK_CRESCENT_AXE: return SLOT_K_UP;
+        default: return SLOT_K_GND;
+    }
+}
+
+static void kill_enemy(Game *g, int idx, int dir) {
+    Fighter *e = &g->enemies[idx];
+    const EnemyDef *def = e->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[e->def_idx];
+    e->hp = 0;
+    e->state = ST_DEAD;
+    e->state_timer = 48;
+    e->vx = dir * 2.8f;
+    e->vz = 3.0f;
+
+    int souls = def->souls + (e->elite ? def->souls / 2 : 0);
+    if (g->art_collected[ART_SOUL_LANTERN]) souls = (souls * 135) / 100;
+    g->souls += souls;
+
+    /* Drop enemy's exact weapon (higher rate for elites & 100% for bosses!) */
+    int wdrop_pct = e->is_boss ? 100 : (e->elite ? 75 : 28);
+    if (e->held_wpn.wclass != WPN_NONE && (int)(rng_next(g) % 100) < wdrop_pct) {
+        SkillItem ns = {0};
+        spawn_drop(g, DROP_WEAPON, e->x - 8, e->y, e->held_wpn, ns, 0);
+    }
+    /* Drop enemy's farmable Skill Scroll! */
+    int sdrop_pct = e->is_boss ? 100 : (e->elite ? 55 : 14);
+    if (def->drop_skill != SK_NONE && (int)(rng_next(g) % 100) < sdrop_pct) {
+        WeaponItem nw = {0};
+        SkillItem sk = { def->drop_skill, g->area_mod_table[g->area][(idx + g->area) & 3], (uint8_t)(g->area + 1) };
+        spawn_drop(g, DROP_SKILL, e->x + 10, e->y, nw, sk, 0);
+    }
+
+    if (e->is_boss) {
+        g->boss_defeated[g->area] = 1;
+        g->in_boss_fight = 0;
+        g->lock_x = -1;
+        g->lcd_invert = 4;
+        show_banner(g, "BOSS VANQUISHED! SHRINE REMATCH UNLOCKED");
+        sound_play(SFX_LEVELUP);
+    }
+}
+
+static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knock, int dir, uint8_t mod) {
+    Fighter *e = &g->enemies[idx];
+    if (!e->active || e->state == ST_DEAD) return;
+
+    int dmg = base_dmg;
+    if (e->state == ST_STUNNED) dmg = (dmg * 165) / 100; /* Riposte bonus on parried/stunned! */
+    if (e->venom_timer > 0) dmg = (dmg * 120) / 100;
+    if (mod == MOD_CURSED) dmg = (dmg * 150) / 100;
+    if (mod == MOD_HEAVY) poise_dmg = (poise_dmg * 160) / 100;
+    if (dmg < 1) dmg = 1;
+
+    e->hp -= dmg;
+    e->poise -= poise_dmg;
+    g->combo_hits++;
+    g->combo_timer = 100;
+
+    /* Artifact: Phantom Sash — every 4th hit triggers shadow echo! */
+    if (g->art_collected[ART_PHANTOM_SASH] && (g->combo_hits % 4) == 0 && e->hp > 0) {
+        e->hp -= 8 + g->attr_str * 2;
+        spawn_ftext(g, e->x - 10, e->y - 44, "ECHO!", SH_INK);
+    }
+    if (mod == MOD_BLAZING) e->burn_timer = 110;
+    if (mod == MOD_VENOM)   e->venom_timer = 130;
+    if (mod == MOD_THUNDER) { e->shock_timer = 45; e->poise -= 12; }
+    if (mod == MOD_VAMPIRIC && g->player.hp < g->player.max_hp) {
+        g->player.hp += 3;
+        if (g->player.hp > g->player.max_hp) g->player.hp = g->player.max_hp;
+    }
+
+    char dbuf[14];
+    snprintf(dbuf, sizeof(dbuf), "%d", dmg);
+    spawn_ftext(g, e->x - 4, e->y - e->z - 34, dbuf, SH_INK);
+    spawn_burst(g, e->x, e->y, e->z + 18, SH_INK, knock ? 8 : 5);
+    sound_play(knock ? SFX_HEAVY : SFX_PUNCH);
+    g->hitstop = knock ? 4 : 2;
+    if (knock) g->shake = 4;
+
+    if (e->hp <= 0) {
+        kill_enemy(g, idx, dir);
+    } else if (e->poise <= 0) {
+        /* POISE BREAK! */
+        e->poise = e->max_poise;
+        e->state = ST_STUNNED;
+        e->state_timer = 55;
+        spawn_ftext(g, e->x - 14, e->y - 44, "STUNNED!", SH_INK);
+        sound_play(SFX_PARRY);
+    } else if (!e->is_boss && !e->elite) {
+        if (knock) {
+            e->state = ST_KNOCKDOWN; e->state_timer = 38;
+            e->vx = dir * 2.5f; e->vz = 3.0f;
+        } else {
+            e->state = ST_HURT; e->state_timer = 12;
+            e->vx = dir * 0.8f;
+        }
+    }
+}
+
+static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, int attacker_idx) {
+    Fighter *p = &g->player;
+    if (p->invuln > 0 || p->state == ST_DEAD) return;
+
+    /* BLOCK & PARRY CHECK (L key)! */
+    if (p->state == ST_BLOCK) {
+        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        if (p->parry_window > 0) {
+            /* CLEAN PARRY! 0 dmg, 0 weapon durability lost, HUGE enemy Stun/Poise damage! */
+            p->state = ST_PARRY_OK;
+            p->state_timer = 12;
+            p->invuln = 20 + (g->art_collected[ART_GHOST_STEP] ? 10 : 0);
+            g->hitstop = 6;
+            g->lcd_invert = 2;
+            sound_play(SFX_PARRY);
+            spawn_ftext(g, p->x - 12, p->y - 44, "PARRY!", SH_INK);
+            if (attacker_idx >= 0 && attacker_idx < MAX_ENEMIES && g->enemies[attacker_idx].active) {
+                Fighter *ae = &g->enemies[attacker_idx];
+                ae->poise -= 60 + g->attr_grd * 12;
+                if (ae->poise <= 0) {
+                    ae->poise = ae->max_poise;
+                    ae->state = ST_STUNNED;
+                    ae->state_timer = 65;
+                    spawn_ftext(g, ae->x - 14, ae->y - 44, "STUNNED!", SH_INK);
+                }
+            }
+            if (g->art_collected[ART_MIRROR_PARRY]) {
+                spawn_proj(g, 1, 0, MOD_THUNDER, p->x + p->facing * 12, p->y, 12.0f, p->facing * 5.2f, 22, 25);
+            }
+            return;
+        }
+        /* Standard Block: weapon vs hand mitigation + durability consumption + guard-break! */
+        int pct = WPN_BLOCK_PCT[wc];
+        dmg = (dmg * (100 - pct)) / 100;
+        if (dmg < 1) dmg = 1;
+        p->poise -= (poise_dmg + 1) / 2;
+        if (wc != WPN_NONE && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+            if (g->bag[g->eq_wpn].dur > 0) g->bag[g->eq_wpn].dur--;
+            if (g->bag[g->eq_wpn].dur == 0) {
+                spawn_ftext(g, p->x - 14, p->y - 44, "WPN BROKE!", SH_INK);
+                sound_play(SFX_HEAVY);
+                for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+                g->bag_count--;
+                g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+            }
+        }
+        p->hp -= dmg;
+        if (p->hp > 0) {
+            if (p->poise <= 0) {
+                /* Player Guard Break! */
+                p->poise = p->max_poise;
+                p->state = ST_STUNNED;
+                p->state_timer = 40;
+                p->invuln = 0;
+                g->shake = 6;
+                sound_play(SFX_HEAVY);
+                spawn_ftext(g, p->x - 18, p->y - 44, "GUARD BREAK!", SH_INK);
+            } else {
+                sound_play(SFX_BLOCK);
+                spawn_ftext(g, p->x - 10, p->y - 40, "BLOCK!", SH_INK);
+            }
+            return;
+        }
+    }
+
+    p->hp -= dmg;
+    p->grab_target = -1;
+    g->combo_hits = 0;
+    sound_play(SFX_HURT);
+    g->shake = 5;
+
+    /* Artifact: Ashen Heart survives 1 fatal blow per Shrine rest */
+    if (p->hp <= 0 && g->art_collected[ART_ASHEN_HEART] && !g->ashen_used) {
+        g->ashen_used = 1;
+        p->hp = 1;
+        p->invuln = 45;
+        spawn_ftext(g, p->x - 14, p->y - 44, "ASHEN HEART!", SH_INK);
+        return;
+    }
+
+    if (p->hp <= 0) {
+        p->hp = 0;
+        p->state = ST_DEAD;
+        /* DEATH PENALTY: Boss deaths NEVER drop Souls! Normal deaths leave a Soul Lantern. */
+        if (!g->in_boss_fight && g->souls > 0) {
+            g->lantern_active = 1;
+            g->lantern_area = g->area;
+            g->lantern_x = p->x;
+            g->lantern_y = p->y;
+            g->lantern_souls = g->souls;
+            g->souls = 0;
+        }
+        g->screen = GS_GAME_OVER;
+    } else if (knock) {
+        p->state = ST_KNOCKDOWN; p->state_timer = 32; p->invuln = 55;
+        p->vx = dir * 2.2f; p->vz = 2.6f;
+    } else {
+        p->state = ST_HURT; p->state_timer = 12; p->invuln = 24;
+        p->vx = dir * 0.8f;
+    }
+}
+
+static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int knock, uint8_t mod, int use_wpn) {
+    Fighter *p = &g->player;
+    int hit_any = 0;
+    int final_blast = 0;
+
+    if (use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+        WeaponItem *w = &g->bag[g->eq_wpn];
+        dmg += WPN_BASE_DMG[w->wclass] + w->tier * 2;
+        if (w->mod != MOD_NONE) mod = w->mod;
+        if (w->wclass == WPN_WHIP) reach += 22.0f;
+        else if (w->wclass == WPN_HALBERD || w->wclass == WPN_STAFF) reach += 14.0f;
+        if (w->mod == MOD_GIANT) reach *= 1.35f;
+        if (w->dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
+            dmg *= 3; knock = 1; final_blast = 1;
+        }
+    } else if (use_wpn && g->art_collected[ART_DEMON_CESTUS]) {
+        dmg = (dmg * 140) / 100;
+    }
+
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        Fighter *e = &g->enemies[i];
+        if (!e->active || e->state == ST_DEAD || e->state == ST_KNOCKDOWN) continue;
+        float dx = (e->x - p->x) * p->facing;
+        float dy = fabsf(e->y - p->y);
+        if (dx >= -10.0f && dx <= reach && dy <= 16.0f) {
+            damage_enemy(g, i, dmg, poise_dmg, knock, p->facing, mod);
+            hit_any = 1;
+        }
+    }
+
+    /* BotW Weapon Durability loss on hit (cannot be repaired!) */
+    if (hit_any && use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+        WeaponItem *w = &g->bag[g->eq_wpn];
+        if (w->dur > 0) w->dur--;
+        if (w->dur == 0) {
+            spawn_ftext(g, p->x - 14, p->y - 44, final_blast ? "3X BREAK!" : "WPN BROKE!", SH_INK);
+            sound_play(SFX_HEAVY);
+            for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+            g->bag_count--;
+            g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+        }
+    }
+}
+
+static void launch_skill(Game *g, SkillItem sk) {
+    Fighter *p = &g->player;
+    int cost = 28;
+    if (p->chi < cost) {
+        spawn_ftext(g, p->x - 12, p->y - 42, "LOW CHI!", SH_INK);
+        return;
+    }
+    p->chi -= cost;
+    p->active_skill = sk;
+    p->state = ST_SKILL;
+    p->hit_done = 0;
+    p->state_timer = (sk.mod == MOD_SWIFT) ? 16 : 22;
+    p->invuln = 10;
+    if (sk.id == SK_DRAGON_UPPER || sk.id == SK_HURRICANE_UP || sk.id == SK_METEOR_FIST) {
+        p->vz = 5.2f;
+        p->vx = p->facing * 1.4f;
+    }
+    sound_play(SFX_SKILL);
+    spawn_ftext(g, p->x - 18, p->y - 46, SKILL_NAMES[sk.id], SH_INK);
+}
+
+static void update_player(Game *g, uint16_t inp, uint16_t prev) {
+    Fighter *p = &g->player;
+    uint16_t tap = (uint16_t)(inp & ~prev);
+    input_record_frame(inp, prev);
+
+    if (p->invuln > 0) p->invuln--;
+    if (p->parry_window > 0) p->parry_window--;
+    if (p->combo_window > 0) p->combo_window--;
+    if (p->state_timer > 0) p->state_timer--;
+
+    /* Chi & Poise passive regeneration */
+    int chi_regen = 1 + (g->attr_spi / 2) + (g->art_collected[ART_CHI_VESSEL] ? 1 : 0);
+    if ((g->frame % 3) == 0 && p->chi < p->max_chi) {
+        p->chi += chi_regen;
+        if (p->chi > p->max_chi) p->chi = p->max_chi;
+    }
+    if (p->state != ST_BLOCK && (g->frame % 4) == 0 && p->poise < p->max_poise) {
+        p->poise += 1 + (g->art_collected[ART_IRON_LOTUS] ? 1 : 0);
+        if (p->poise > p->max_poise) p->poise = p->max_poise;
+    }
+
+    /* Cycle 10-slot weapon bag with Q/E */
+    if ((tap & IN_WPN_NEXT) && g->bag_count > 0) {
+        g->eq_wpn = (g->eq_wpn + 1 >= g->bag_count) ? -1 : (g->eq_wpn + 1);
+    } else if ((tap & IN_WPN_PREV) && g->bag_count > 0) {
+        g->eq_wpn = (g->eq_wpn < 0) ? (g->bag_count - 1) : (g->eq_wpn - 1);
+    }
+
+    /* Reclaim Soul Lantern on walk-over! */
+    if (g->lantern_active && g->lantern_area == g->area &&
+        fabsf(p->x - g->lantern_x) < 18.0f && fabsf(p->y - g->lantern_y) < 16.0f) {
+        g->souls += g->lantern_souls;
+        g->lantern_active = 0;
+        show_banner(g, "SOULS RECLAIMED!");
+        sound_play(SFX_SHRINE);
+    }
+
+    /* Jump / Gravity */
+    if (p->z > 0.0f || p->vz != 0.0f) {
+        p->z += p->vz; p->vz -= 0.30f; p->x += p->vx;
+        if (p->z <= 0.0f) {
+            p->z = 0.0f; p->vz = 0.0f; p->vx = 0.0f;
+            if (p->state == ST_JUMP || p->state == ST_AIR_PUNCH || p->state == ST_AIR_KICK) {
+                p->state = ST_IDLE;
+            }
+        }
+    }
+
+    if (p->state == ST_HURT || p->state == ST_KNOCKDOWN || p->state == ST_PARRY_OK || p->state == ST_STUNNED) {
+        p->x += p->vx; p->vx *= 0.85f;
+        if (p->state_timer <= 0 && p->z <= 0.0f) p->state = ST_IDLE;
+        goto clamp_p;
+    }
+
+    /* Active Farmed Skill execution */
+    if (p->state == ST_SKILL) {
+        SkillItem sk = p->active_skill;
+        int sdmg = 18 + g->attr_spi * 3 + sk.level * 4;
+        if (sk.id == SK_IRON_BLITZ || sk.id == SK_TORNADO_KICK || sk.id == SK_SHADOW_DASH || sk.id == SK_GALE_SLIDE) {
+            p->x += p->facing * 4.2f;
+            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f, sdmg / 2, 16, (p->state_timer <= 6), sk.mod, 0);
+        } else if (sk.id == SK_CHI_WAVE) {
+            if (!p->hit_done && p->state_timer <= 12) {
+                p->hit_done = 1;
+                spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 14, p->y, 12.0f, p->facing * 4.8f, sdmg, 20);
+                sound_play(SFX_WAVE);
+            }
+        } else if (sk.id == SK_EARTH_STOMP) {
+            if (!p->hit_done && p->state_timer <= 10) {
+                p->hit_done = 1;
+                g->shake = 8;
+                spawn_proj(g, 1, 3, sk.mod, p->x + 12, p->y, 0.0f,  3.6f, sdmg, 32);
+                spawn_proj(g, 1, 3, sk.mod, p->x - 12, p->y, 0.0f, -3.6f, sdmg, 32);
+                sound_play(SFX_HEAVY);
+            }
+        } else {
+            if ((p->state_timer % 5) == 0) player_melee_hit(g, 34.0f, sdmg / 2 + 4, 20, 1, sk.mod, 0);
+        }
+        if (p->state_timer <= 0 && p->z <= 0.0f) p->state = ST_IDLE;
+        goto clamp_p;
+    }
+
+    /* Clinch / Grab: 2 knees + directional bowling-pin throw! */
+    if (p->state == ST_GRAB) {
+        int gi = p->grab_target;
+        if (gi < 0 || gi >= MAX_ENEMIES || !g->enemies[gi].active || g->enemies[gi].state == ST_DEAD || p->state_timer <= 0) {
+            p->grab_target = -1; p->state = ST_IDLE; goto clamp_p;
+        }
+        Fighter *ge = &g->enemies[gi];
+        ge->x = p->x + p->facing * 14.0f; ge->y = p->y; ge->facing = -p->facing;
+        ge->state = ST_HURT; ge->state_timer = 12;
+        if (tap & (IN_PUNCH | IN_KICK)) {
+            if (p->grab_knees >= 2 || (inp & (IN_LEFT | IN_RIGHT))) {
+                int tdir = (inp & IN_LEFT) ? -1 : ((inp & IN_RIGHT) ? 1 : p->facing);
+                p->facing = tdir;
+                damage_enemy(g, gi, 22 + g->attr_str * 3, 40, 1, tdir, MOD_NONE);
+                if (ge->active && (ge->state == ST_KNOCKDOWN || ge->state == ST_DEAD)) {
+                    ge->vx = tdir * 5.8f; ge->vz = 3.2f; ge->thrown = 1;
+                }
+                if (g->art_collected[ART_BLOOD_JADE]) {
+                    p->hp += (p->max_hp * 15) / 100;
+                    if (p->hp > p->max_hp) p->hp = p->max_hp;
+                }
+                spawn_ftext(g, p->x - 10, p->y - 44, "THROW!", SH_INK);
+                p->grab_target = -1; p->state = ST_PUNCH3; p->state_timer = 10; p->hit_done = 1;
+            } else {
+                p->grab_knees++; p->state_timer = 65;
+                damage_enemy(g, gi, 11 + g->attr_str * 2, 12, 0, p->facing, MOD_NONE);
+                spawn_ftext(g, p->x - 8, p->y - 42, "KNEE!", SH_INK);
+                if (!ge->active || ge->state == ST_DEAD) { p->grab_target = -1; p->state = ST_IDLE; }
+            }
+        }
+        goto clamp_p;
+    }
+
+    /* Active Melee States (Punch J & Kick I) */
+    if (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3 ||
+        p->state == ST_KICK1  || p->state == ST_KICK2) {
+        if (!p->hit_done && p->state_timer <= 6) {
+            p->hit_done = 1;
+            int is_kick = (p->state == ST_KICK1 || p->state == ST_KICK2);
+            int dmg = is_kick ? (13 + g->attr_agi * 3) : (10 + g->attr_str * 3);
+            int poise = is_kick ? 18 : 12;
+            int knock = (p->state == ST_PUNCH3 || p->state == ST_KICK2);
+            if (knock) dmg += 6;
+            player_melee_hit(g, is_kick ? 30.0f : 26.0f, dmg, poise, knock, MOD_NONE, !is_kick);
+        }
+        if (p->state_timer <= 0) p->state = ST_IDLE;
+        goto clamp_p;
+    }
+
+    /* Mid-air attacks */
+    if (p->z > 0.0f) {
+        if ((tap & IN_KICK) && p->state == ST_JUMP) {
+            p->state = ST_AIR_KICK; p->hit_done = 0; sound_play(SFX_KICK);
+        } else if ((tap & IN_PUNCH) && p->state == ST_JUMP) {
+            p->state = ST_AIR_PUNCH; p->hit_done = 0; sound_play(SFX_PUNCH);
+        }
+        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done) {
+            p->hit_done = 1;
+            player_melee_hit(g, 28.0f, 15 + g->attr_agi * 2, 22, 1,
+                             g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE,
+                             p->state == ST_AIR_PUNCH);
+        }
+        goto clamp_p;
+    }
+
+    /* Block / Tap-to-Parry (L) */
+    if (inp & IN_BLOCK) {
+        if (tap & IN_BLOCK) {
+            p->parry_window = 8 + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
+        }
+        p->state = ST_BLOCK;
+        goto clamp_p;
+    } else if (p->state == ST_BLOCK) {
+        p->state = ST_IDLE;
+    }
+
+    /* J (Punch / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
+    if (tap & IN_PUNCH) {
+        /* 1. Interact with Soul Shrine */
+        if (!g->in_boss_fight) {
+            for (int s = 0; s < SHRIN_PER_AREA; s++) {
+                if (fabsf(p->x - g->shrine_x[s]) < 28.0f && p->y < ROAD_TOP + 16.0f) {
+                    g->shrine_found[g->area][s] = 1;
+                    g->last_shrine_area = g->area;
+                    g->last_shrine_idx = s;
+                    g->screen = GS_SHRINE_MENU;
+                    g->menu_tab = 0; g->menu_cursor = 0;
+                    recalc_player_stats(g, 1);
+                    sound_play(SFX_SHRINE);
+                    show_banner(g, "SOUL SHRINE LIT!");
+                    goto clamp_p;
+                }
+            }
+        }
+        /* 2. Pickup World Drops (Weapons / Skill Scrolls / Unique Artifacts) */
+        for (int i = 0; i < MAX_DROPS; i++) {
+            WorldDrop *d = &g->drops[i];
+            if (!d->active || d->z > 6.0f) continue;
+            if (fabsf(p->x - d->x) < 22.0f && fabsf(p->y - d->y) < 16.0f) {
+                if (d->kind == DROP_WEAPON) {
+                    add_weapon_to_bag(g, d->wpn);
+                    char b[40]; snprintf(b, sizeof(b), "GOT %s %s!", MOD_NAMES[d->wpn.mod], WPN_NAMES[d->wpn.wclass]);
+                    show_banner(g, b);
+                } else if (d->kind == DROP_SKILL) {
+                    int sl = skill_target_slot((SkillId)d->skill.id);
+                    g->skills[sl] = d->skill;
+                    char b[40]; snprintf(b, sizeof(b), "LEARNED %s!", SKILL_NAMES[d->skill.id]);
+                    show_banner(g, b);
+                } else if (d->kind == DROP_ARTIFACT) {
+                    g->art_collected[d->art_id] = 1;
+                    recalc_player_stats(g, 0);
+                    char b[44]; snprintf(b, sizeof(b), "RELIC: %s!", ART_NAMES[d->art_id]);
+                    show_banner(g, b);
+                }
+                d->active = 0;
+                sound_play(SFX_PICKUP);
+                goto clamp_p;
+            }
+        }
+        /* 3. Throw Bomb Gourd if equipped */
+        if (g->eq_wpn >= 0 && g->bag[g->eq_wpn].wclass == WPN_BOMB) {
+            spawn_proj(g, 1, 1, g->bag[g->eq_wpn].mod, p->x + p->facing * 12, p->y, 14.0f, p->facing * 3.2f, 36, 40);
+            if (--g->bag[g->eq_wpn].dur == 0) {
+                for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+                g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+            }
+            sound_play(SFX_SKILL);
+            goto clamp_p;
+        }
+        /* 4. Check 3 Punch-Branch Combo Skill Slots! */
+        int sdir = 0;
+        int slot = input_detect_combo(0, &sdir);
+        if (slot >= 0 && g->skills[slot].id != SK_NONE) {
+            if ((inp & IN_RIGHT) && !(inp & IN_LEFT)) p->facing = 1;
+            else if ((inp & IN_LEFT) && !(inp & IN_RIGHT)) p->facing = -1;
+            else if (sdir != 0) p->facing = sdir;
+            launch_skill(g, g->skills[slot]);
+            goto clamp_p;
+        }
+        /* 5. Classic 3-Hit Punch Combo */
+        int step = (p->combo_window > 0) ? ((p->combo_step + 1) % 3) : 0;
+        p->combo_step = step; p->kick_step = 1; p->combo_window = 24;
+        p->state = (ActionState)(ST_PUNCH1 + step);
+        p->state_timer = (step == 2) ? 14 : 10;
+        p->hit_done = 0;
+        sound_play(SFX_PUNCH);
+        goto clamp_p;
+    }
+
+    /* I (Kick / Leg Attack & 3 Kick-Branch Combo Skill Slots!) */
+    if (tap & IN_KICK) {
+        int sdir = 0;
+        int slot = input_detect_combo(1, &sdir);
+        if (slot >= 0 && g->skills[slot].id != SK_NONE) {
+            if ((inp & IN_RIGHT) && !(inp & IN_LEFT)) p->facing = 1;
+            else if ((inp & IN_LEFT) && !(inp & IN_RIGHT)) p->facing = -1;
+            else if (sdir != 0) p->facing = sdir;
+            launch_skill(g, g->skills[slot]);
+            goto clamp_p;
+        }
+        int step = (p->combo_window > 0 && p->kick_step == 0) ? 1 : 0;
+        p->kick_step = step; p->combo_step = 2; p->combo_window = 28;
+        p->state = step ? ST_KICK2 : ST_KICK1;
+        p->state_timer = step ? 15 : 12;
+        p->hit_done = 0;
+        sound_play(SFX_KICK);
+        goto clamp_p;
+    }
+
+    /* K (Jump) */
+    if (tap & IN_JMP) {
+        p->state = ST_JUMP;
+        p->vz = 5.0f + g->attr_agi * 0.1f;
+        p->vx = (inp & IN_RIGHT) ? 2.1f : ((inp & IN_LEFT) ? -2.1f : 0.0f);
+        goto clamp_p;
+    }
+
+    /* 2.5D Walking + Auto-Clinch Grab */
+    float spd = 2.0f + g->attr_agi * 0.08f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.45f : 0.0f);
+    float mx = 0.0f, my = 0.0f;
+    if (inp & IN_LEFT)  { mx = -spd; p->facing = -1; }
+    if (inp & IN_RIGHT) { mx =  spd; p->facing =  1; }
+    if (inp & IN_UP)    my = -spd * 0.65f;
+    if (inp & IN_DOWN)  my =  spd * 0.65f;
+    if (mx != 0.0f || my != 0.0f) {
+        p->x += mx; p->y += my;
+        p->state = ST_WALK; p->anim_timer++;
+        for (int i = 0; i < MAX_ENEMIES; i++) {
+            Fighter *e = &g->enemies[i];
+            if (!e->active || e->is_boss || e->elite) continue;
+            if (e->state != ST_IDLE && e->state != ST_WALK && e->state != ST_STUNNED) continue;
+            if (fabsf(e->x - p->x) < 12.0f && fabsf(e->y - p->y) < 9.0f) {
+                p->state = ST_GRAB; p->grab_target = i; p->grab_knees = 0; p->state_timer = 80;
+                p->facing = (e->x >= p->x) ? 1 : -1;
+                spawn_ftext(g, p->x - 8, p->y - 42, "GRAB!", SH_INK);
+                break;
+            }
+        }
+    } else {
+        p->state = ST_IDLE;
+    }
+
+clamp_p:
+    if (p->y < ROAD_TOP) p->y = ROAD_TOP;
+    if (p->y > ROAD_BOTTOM) p->y = ROAD_BOTTOM;
+    float min_x = (g->lock_x >= 0) ? (float)g->lock_x + 12.0f : 12.0f;
+    float max_x = (g->lock_x >= 0) ? (float)(g->lock_x + SCREEN_W - 12) : (float)(AREA_LEN - 16);
+    if (p->x < min_x) p->x = min_x;
+    if (p->x > max_x) p->x = max_x;
+}
+
+static void update_enemies(Game *g) {
+    Fighter *p = &g->player;
+    int active_atks = 0;
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        Fighter *e = &g->enemies[i];
+        if (!e->active) continue;
+        if (e->state == ST_WINDUP || e->state == ST_PUNCH1 || e->state == ST_CHARGE || e->state == ST_SLAM) active_atks++;
+    }
+
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        Fighter *e = &g->enemies[i];
+        if (!e->active) continue;
+        const EnemyDef *def = e->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[e->def_idx];
+
+        if (e->spawn_timer > 0) e->spawn_timer--;
+        if (e->state_timer > 0) e->state_timer--;
+        if (e->ai_cd > 0) e->ai_cd--;
+        if (e->burn_timer > 0) {
+            e->burn_timer--;
+            if ((e->burn_timer % 28) == 0 && e->state != ST_DEAD) {
+                e->hp -= 4;
+                if (e->hp <= 0) { kill_enemy(g, i, 1); continue; }
+            }
+        }
+        if (e->venom_timer > 0) e->venom_timer--;
+        if (e->shock_timer > 0) e->shock_timer--;
+
+        if (e->z > 0.0f || e->vz != 0.0f) {
+            e->z += e->vz; e->vz -= 0.30f; e->x += e->vx;
+            if (e->z <= 0.0f) {
+                e->z = 0.0f; e->vz = 0.0f; e->vx *= 0.3f;
+                if (e->state == ST_SLAM && !e->hit_done) {
+                    e->hit_done = 1; g->shake = 10; sound_play(SFX_HEAVY);
+                    spawn_burst(g, e->x, e->y, 4, SH_INK, 14);
+                    float dx = p->x - e->x, dy = p->y - e->y;
+                    if (dx * dx + dy * dy < 60.0f * 60.0f && p->z < 10.0f) {
+                        damage_player(g, def->dmg + 4, 30, (dx >= 0) ? 1 : -1, 1, i);
+                    }
+                    e->state_timer = 14;
+                }
+            }
+        }
+
+        /* Bowling-pin throw collisions (works even on lethal throws!) */
+        if (e->thrown && (e->state == ST_KNOCKDOWN || e->state == ST_DEAD) && fabsf(e->vx) > 1.2f) {
+            for (int o = 0; o < MAX_ENEMIES; o++) {
+                if (o == i) continue;
+                Fighter *oe = &g->enemies[o];
+                if (!oe->active || oe->state == ST_DEAD || oe->state == ST_KNOCKDOWN) continue;
+                if (fabsf(oe->x - e->x) < 18.0f && fabsf(oe->y - e->y) < 14.0f) {
+                    damage_enemy(g, o, 18, 25, 1, (e->vx >= 0) ? 1 : -1, MOD_NONE);
+                    spawn_ftext(g, oe->x - 10, oe->y - 42, "STRIKE!", SH_INK);
+                }
+            }
+        }
+
+        if (e->state == ST_DEAD) {
+            e->x += e->vx; e->vx *= 0.85f;
+            if (e->state_timer <= 0) e->active = 0;
+            continue;
+        }
+        if (e->state == ST_HURT || e->state == ST_KNOCKDOWN || e->state == ST_STUNNED) {
+            e->x += e->vx; e->vx *= 0.85f;
+            if (e->state_timer <= 0 && e->z <= 0.0f) { e->state = ST_IDLE; e->thrown = 0; }
+            continue;
+        }
+
+        /* Boss Phase 2 Enrage at <= 50% HP! */
+        if (e->is_boss && e->boss_phase == 1 && e->hp * 2 <= e->max_hp) {
+            e->boss_phase = 2;
+            g->lcd_invert = 3;
+            show_banner(g, "BOSS ENRAGED! PHASE 2!");
+            sound_play(SFX_BOSS);
+        }
+
+        if (e->state == ST_WINDUP) {
+            if (e->state_timer <= 0) {
+                e->hit_done = 0;
+                if (e->next_atk == ST_CHARGE) { e->state = ST_CHARGE; e->state_timer = 22; }
+                else if (e->next_atk == ST_SLAM) { e->state = ST_SLAM; e->state_timer = 38; e->vz = 5.2f; e->vx = e->facing * 1.8f; }
+                else { e->state = ST_PUNCH1; e->state_timer = 16; }
+            }
+            continue;
+        }
+        if (e->state == ST_CHARGE) {
+            e->x += e->facing * (e->boss_phase == 2 ? 4.8f : 4.0f);
+            if (!e->hit_done && fabsf(p->x - e->x) < 24.0f && fabsf(p->y - e->y) < 14.0f && p->z < 14.0f) {
+                e->hit_done = 1;
+                damage_player(g, def->dmg, 24, e->facing, 1, i);
+            }
+            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 38; }
+            continue;
+        }
+        if (e->state == ST_SLAM) {
+            if (e->z <= 0.0f && e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 42; }
+            continue;
+        }
+        if (e->state == ST_PUNCH1) {
+            if (!e->hit_done && e->state_timer <= 8) {
+                e->hit_done = 1;
+                if (def->ai == AI_THROWER) {
+                    spawn_proj(g, 0, 1, MOD_NONE, e->x + e->facing * 10, e->y, 14.0f, e->facing * 3.0f, def->dmg, 20);
+                } else {
+                    float dx = (p->x - e->x) * e->facing;
+                    float reach = (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD) ? 38.0f : 26.0f;
+                    if (dx >= -6.0f && dx <= reach && fabsf(p->y - e->y) <= 14.0f && p->z < 12.0f) {
+                        damage_player(g, def->dmg, 16, e->facing, (e->is_boss || e->elite), i);
+                    }
+                }
+            }
+            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (e->boss_phase == 2) ? 20 : 34; }
+            continue;
+        }
+
+        /* Only wake up enemies within 260px of player */
+        float dx = p->x - e->x, dy = p->y - e->y;
+        if (fabsf(dx) > 260.0f && !e->is_boss) continue;
+        e->facing = (dx >= 0) ? 1 : -1;
+
+        if (e->ai_cd <= 0 && active_atks < 2) {
+            if (e->is_boss) {
+                int mv = e->boss_cycle % 3;
+                if (mv == 1 && fabsf(dx) > 45.0f && fabsf(dy) <= 16.0f) {
+                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 18; active_atks++; continue;
+                } else if (mv == 2 && fabsf(dx) <= 95.0f) {
+                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = 18; active_atks++; continue;
+                } else if (fabsf(dx) <= 34.0f && fabsf(dy) <= 14.0f) {
+                    e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
+                }
+            } else if (def->ai == AI_THROWER && fabsf(dx) < 130.0f && fabsf(dy) <= 14.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 18; active_atks++; continue;
+            } else if (def->ai == AI_CHARGER && fabsf(dx) > 45.0f && fabsf(dx) < 125.0f && fabsf(dy) <= 12.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 20; active_atks++; continue;
+            } else if (def->ai == AI_JUMPER && fabsf(dx) < 85.0f && fabsf(dy) <= 16.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = 18; active_atks++; continue;
+            } else if (fabsf(dx) <= 28.0f && fabsf(dy) <= 11.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 15; active_atks++; continue;
+            }
+        }
+
+        float spd = def->speed * (e->boss_phase == 2 ? 1.25f : 1.0f);
+        int flank = (i & 1) ? 1 : -1;
+        float tx = p->x + flank * ((def->ai == AI_THROWER) ? 95.0f : 24.0f);
+        if (fabsf(tx - e->x) > 5.0f) e->x += (tx > e->x) ? spd : -spd;
+        if (fabsf(dy) > 4.0f) e->y += (dy > 0) ? spd * 0.6f : -spd * 0.6f;
+        if (e->y < ROAD_TOP) e->y = ROAD_TOP;
+        if (e->y > ROAD_BOTTOM) e->y = ROAD_BOTTOM;
+        e->state = ST_WALK; e->anim_timer++;
+    }
+}
+
+void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
+    uint16_t tap = (uint16_t)(inp & ~prev_inp);
+    g->frame++;
+
+    if (g->lcd_invert > 0) g->lcd_invert--;
+    if (g->fade_dir != 0) {
+        if (--g->fade_timer <= 0) {
+            g->fade_timer = 4;
+            g->fade_level += g->fade_dir;
+            if (g->fade_dir > 0 && g->fade_level >= 3) {
+                g->fade_level = 3;
+                int act = g->fade_action; g->fade_action = 0;
+                if (act == 1) game_new_world(g, g->world_seed ^ (uint32_t)(g->frame * 2654435761u));
+                else if (act == 2) { g->screen = GS_PLAYING; load_area(g, g->pending_area, g->pending_shrine, 0); }
+                else if (act == 3) { g->screen = GS_PLAYING; load_area(g, g->last_shrine_area, g->last_shrine_idx, 0); }
+                g->fade_level = 3; g->fade_dir = -1; g->fade_timer = 4;
+            } else if (g->fade_dir < 0 && g->fade_level <= 0) {
+                g->fade_level = 0; g->fade_dir = 0;
+            }
+        }
+        fb_set_gb_fade(g->fade_level, g->lcd_invert > 0);
+        if (g->fade_dir > 0) { sound_tick(0); return; }
+    } else {
+        fb_set_gb_fade(0, g->lcd_invert > 0);
+    }
+
+    if (g->screen == GS_TITLE) {
+        sound_tick(0);
+        if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
+            g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 1;
+        }
+        return;
+    }
+    if (g->screen == GS_GAME_OVER) {
+        sound_tick(0);
+        if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
+            g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 3;
+        } else if (tap & IN_ESC) {
+            g->screen = GS_TITLE;
+        }
+        return;
+    }
+    if (g->screen == GS_PAUSE) {
+        sound_tick(0);
+        if (tap & (IN_UP | IN_DOWN)) g->menu_cursor = 1 - g->menu_cursor;
+        if (tap & IN_ESC) { g->screen = GS_PLAYING; return; }
+        if (tap & (IN_PUNCH | IN_START)) {
+            if (g->menu_cursor == 0) g->screen = GS_PLAYING;
+            else g->screen = GS_TITLE;
+        }
+        return;
+    }
+    if (g->screen == GS_PLAYING && (tap & IN_ESC)) {
+        g->screen = GS_PAUSE;
+        g->menu_cursor = 0;
+        return;
+    }
+    if (g->screen == GS_SHRINE_MENU) {
+        sound_tick(0);
+        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 5; g->menu_cursor = 0; }
+        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 4) % 5; g->menu_cursor = 0; }
+        int max_c = (g->menu_tab == 0) ? 5 : (g->menu_tab == 1 ? NUM_AREAS : (g->menu_tab == 2 ? (g->bag_count ? g->bag_count : 1) : 1));
+        if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % max_c;
+        if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c;
+        if (tap & (IN_PUNCH | IN_START)) {
+            if (g->menu_tab == 0) {
+                int cost = 100 + g->level * 65;
+                if (g->souls >= cost) {
+                    g->souls -= cost; g->level++;
+                    if (g->menu_cursor == 0) g->attr_vig++;
+                    else if (g->menu_cursor == 1) g->attr_str++;
+                    else if (g->menu_cursor == 2) g->attr_agi++;
+                    else if (g->menu_cursor == 3) g->attr_grd++;
+                    else g->attr_spi++;
+                    recalc_player_stats(g, 1);
+                    sound_play(SFX_LEVELUP);
+                }
+            } else if (g->menu_tab == 1) {
+                g->pending_area = g->menu_cursor; g->pending_shrine = 0;
+                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
+            } else if (g->menu_tab == 2 && g->menu_cursor < g->bag_count) {
+                g->eq_wpn = g->menu_cursor; sound_play(SFX_PICKUP);
+            } else if (g->menu_tab == 4 && g->boss_defeated[g->area]) {
+                g->screen = GS_PLAYING;
+                load_area(g, g->area, 1, 1);
+            }
+        }
+        if (tap & (IN_ESC | IN_BLOCK)) {
+            /* Exiting Shrine respawns normal enemies & Elites for farming! */
+            g->screen = GS_PLAYING;
+            load_area(g, g->area, g->last_shrine_idx, 0);
+        }
+        return;
+    }
+
+    sound_tick(g->in_boss_fight ? 2 : 1);
+    if (g->banner_timer > 0) g->banner_timer--;
+    if (g->shake > 0) g->shake--;
+    if (g->combo_timer > 0 && --g->combo_timer == 0) g->combo_hits = 0;
+    if (g->hitstop > 0) { g->hitstop--; return; }
+
+    update_player(g, inp, prev_inp);
+    update_enemies(g);
+
+    /* Camera scroll & Boss Arena entry trigger (x >= 1310) */
+    if (g->lock_x < 0) {
+        float target = g->player.x - 110.0f;
+        if (target < 0) target = 0;
+        if (target > AREA_LEN - SCREEN_W) target = AREA_LEN - SCREEN_W;
+        g->cam_x += (target - g->cam_x) * 0.25f;
+        if (!g->boss_defeated[g->area] && !g->in_boss_fight && g->player.x >= 1310.0f) {
+            g->in_boss_fight = 1;
+            g->lock_x = 1280;
+            g->cam_x = 1280.0f;
+            spawn_enemy_slot(g, 0, 1, 0, 1520.0f, 140.0f);
+            char b[44]; snprintf(b, sizeof(b), "BOSS: %s!", BOSS_DEFS[g->area].name);
+            show_banner(g, b);
+            sound_play(SFX_BOSS);
+        }
+    }
+
+    /* Update Drops, Projectiles, Particles, Floating Text */
+    for (int i = 0; i < MAX_DROPS; i++) {
+        WorldDrop *d = &g->drops[i];
+        if (!d->active) continue;
+        if (d->spawn_timer > 0) d->spawn_timer--;
+        if (d->z > 0.0f || d->vz != 0.0f) {
+            d->z += d->vz; d->vz -= 0.28f;
+            if (d->z <= 0.0f) { d->z = 0.0f; d->vz = 0.0f; }
+        }
+    }
+    for (int i = 0; i < MAX_PROJS; i++) {
+        Projectile *pr = &g->projs[i];
+        if (!pr->active) continue;
+        pr->x += pr->vx; pr->life--;
+        if (pr->kind == 1) {
+            pr->z += pr->vz; pr->vz -= 0.25f;
+            if (pr->z <= 0.0f) { pr->z = 0.0f; pr->vz = -pr->vz * 0.4f; pr->vx *= 0.6f; }
+        }
+        if (pr->owner_player) {
+            for (int e = 0; e < MAX_ENEMIES; e++) {
+                Fighter *en = &g->enemies[e];
+                if (!en->active || en->state == ST_DEAD || en->state == ST_KNOCKDOWN) continue;
+                if (fabsf(en->x - pr->x) < 16.0f && fabsf(en->y - pr->y) < 16.0f) {
+                    damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, (pr->vx >= 0) ? 1 : -1, pr->mod);
+                    if (pr->kind == 1) { pr->active = 0; break; }
+                }
+            }
+        } else {
+            if (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f) {
+                damage_player(g, pr->dmg, pr->poise_dmg, (pr->vx >= 0) ? 1 : -1, 1, -1);
+                pr->active = 0;
+            }
+        }
+        if (pr->life <= 0 || pr->x < g->cam_x - 24 || pr->x > g->cam_x + SCREEN_W + 24) pr->active = 0;
+    }
+    for (int i = 0; i < MAX_PARTS; i++) {
+        Particle *pt = &g->parts[i];
+        if (!pt->active) continue;
+        pt->x += pt->vx; pt->y += pt->vy; pt->z += pt->vz; pt->vz -= 0.15f;
+        if (pt->z < 0) pt->z = 0;
+        if (--pt->life <= 0) pt->active = 0;
+    }
+    for (int i = 0; i < MAX_FTEXT; i++) {
+        if (!g->ftexts[i].active) continue;
+        g->ftexts[i].y -= 0.35f;
+        if (--g->ftexts[i].life <= 0) g->ftexts[i].active = 0;
+    }
+}
+
+typedef struct { int type; int idx; float y; } DrawItem;
+
+void game_render(const Game *g) {
+    if (g->screen == GS_TITLE)     { draw_title_screen(g); return; }
+    if (g->screen == GS_OVERWORLD) { draw_overworld_screen(g); return; }
+
+    tilemap_draw(g);
+    for (int s = 0; s < SHRIN_PER_AREA; s++) {
+        draw_shrine(g, g->shrine_x[s], g->shrine_found[g->area][s]);
+    }
+    draw_lantern(g);
+
+    DrawItem items[1 + MAX_ENEMIES + MAX_DROPS + MAX_PROJS];
+    int n = 0;
+    items[n++] = (DrawItem){0, 0, g->player.y};
+    for (int i = 0; i < MAX_ENEMIES; i++) if (g->enemies[i].active) items[n++] = (DrawItem){1, i, g->enemies[i].y};
+    for (int i = 0; i < MAX_DROPS; i++)   if (g->drops[i].active)   items[n++] = (DrawItem){2, i, g->drops[i].y};
+    for (int i = 0; i < MAX_PROJS; i++)   if (g->projs[i].active)   items[n++] = (DrawItem){3, i, g->projs[i].y};
+
+    for (int i = 1; i < n; i++) {
+        DrawItem key = items[i];
+        int j = i - 1;
+        while (j >= 0 && items[j].y > key.y) { items[j + 1] = items[j]; j--; }
+        items[j + 1] = key;
+    }
+    for (int i = 0; i < n; i++) {
+        if (items[i].type == 0) draw_fighter(g, &g->player);
+        else if (items[i].type == 1) draw_fighter(g, &g->enemies[items[i].idx]);
+        else if (items[i].type == 2) draw_drop(g, &g->drops[items[i].idx]);
+        else draw_projectile(g, &g->projs[items[i].idx]);
+    }
+    for (int i = 0; i < MAX_PARTS; i++) {
+        const Particle *pt = &g->parts[i];
+        if (!pt->active) continue;
+        fb_rect((int)(pt->x - g->cam_x), (int)(pt->y - pt->z), pt->size, pt->size, pt->col);
+    }
+    for (int i = 0; i < MAX_FTEXT; i++) {
+        const FloatText *ft = &g->ftexts[i];
+        if (!ft->active) continue;
+        fb_text((int)(ft->x - g->cam_x), (int)ft->y, ft->text, ft->col);
+    }
+
+    draw_bottom_hud(g);
+    if (g->screen == GS_SHRINE_MENU) draw_shrine_menu(g);
+    else if (g->screen == GS_PAUSE) draw_pause_menu(g);
+    else if (g->screen == GS_GAME_OVER) draw_game_over_screen(g);
+}

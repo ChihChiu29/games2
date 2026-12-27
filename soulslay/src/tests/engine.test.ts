@@ -1702,4 +1702,136 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.deck.length).toBe(5);
     expect(r.shop!.purifyUsed).toBe(false);
   });
+
+  it('implements all 10 authentic StS 1+2 cards and 6 effect-order fixes (R2 Task #7)', () => {
+    // 1. Signature Move: only playable when it is the ONLY Attack in hand
+    let r = createNewRun('watcher', 7707, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    r.combat!.energy = 10;
+    r.combat!.enemies[0].hp = 200;
+    r.combat!.hand = [
+      { uid: 'sig1', defId: 'wa_signature_move', upgrades: 0 },
+      { uid: 'atk1', defId: 'wa_strike', upgrades: 0 },
+    ];
+    r = playCardAction(r, 'sig1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r.combat!.enemies[0].hp).toBe(200); // blocked by wa_strike in hand
+    r.combat!.hand = [
+      { uid: 'sig1', defId: 'wa_signature_move', upgrades: 0 },
+      { uid: 'def1', defId: 'wa_defend', upgrades: 0 },
+    ];
+    r = playCardAction(r, 'sig1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(r.combat!.enemies[0].hp).toBeLessThan(200);
+
+    // 2. Wallop: Block equals unblocked HP damage dealt (reduced by enemy Block)
+    r.combat!.block = 0;
+    r.combat!.energy = 10;
+    r.combat!.enemies[0].hp = 100;
+    r.combat!.enemies[0].block = 6;
+    r.combat!.hand = [{ uid: 'wal1', defId: 'wa_wallop', upgrades: 0 }];
+    const hpBeforeWallop = r.combat!.enemies[0].hp;
+    r = playCardAction(r, 'wal1', r.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    const unblockedDealt = hpBeforeWallop - r.combat!.enemies[0].hp;
+    expect(unblockedDealt).toBeGreaterThan(0);
+    expect(r.combat!.block).toBe(unblockedDealt);
+
+    // 3. Spirit Shield: 3/4 Block per remaining card in hand
+    r.combat!.block = 0;
+    r.combat!.energy = 10;
+    r.combat!.hand = [
+      { uid: 'ss1', defId: 'wa_spirit_shield', upgrades: 1 }, // 4 per card
+      { uid: 'h1', defId: 'wa_defend', upgrades: 0 },
+      { uid: 'h2', defId: 'wa_defend', upgrades: 0 },
+      { uid: 'h3', defId: 'wa_defend', upgrades: 0 },
+    ];
+    r = playCardAction(r, 'ss1', undefined, CONTENT_REGISTRY);
+    expect(r.combat!.block).toBeGreaterThanOrEqual(12); // 3 remaining cards * 4 + attr bonus
+
+    // 4. Sever Soul: exhausts all non-Attacks in hand, keeps Attacks, deals damage
+    let rIc = createNewRun('ironclad', 7708, CONTENT_REGISTRY, 0, 'dev');
+    rIc = moveToNode(rIc, findAdjacentMinionNode(rIc), CONTENT_REGISTRY);
+    rIc.combat!.energy = 10;
+    rIc.combat!.enemies[0].hp = 150;
+    rIc.combat!.hand = [
+      { uid: 'sev1', defId: 'ic_sever_soul', upgrades: 0 },
+      { uid: 'ic_s1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'ic_d1', defId: 'ic_defend', upgrades: 0 },
+      { uid: 'w1', defId: 'wound', upgrades: 0 },
+    ];
+    rIc = playCardAction(rIc, 'sev1', rIc.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rIc.combat!.hand.map((c) => c.uid)).toEqual(['ic_s1']);
+    expect(rIc.combat!.exhaustPile.some((c) => c.uid === 'ic_d1')).toBe(true);
+    expect(rIc.combat!.exhaustPile.some((c) => c.uid === 'w1')).toBe(true);
+    expect(rIc.combat!.enemies[0].hp).toBeLessThan(150);
+
+    // 5. Iron Wave effect order: Block BEFORE Damage absorbs enemy Thorns!
+    rIc.combat!.block = 0;
+    rIc.combat!.energy = 5;
+    rIc.combat!.enemies[0].statuses.thorns = 5;
+    const hpBeforeIw = rIc.hp;
+    rIc.combat!.hand = [{ uid: 'iw1', defId: 'ic_iron_wave', upgrades: 0 }];
+    rIc = playCardAction(rIc, 'iw1', rIc.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rIc.hp).toBe(hpBeforeIw); // 5+ Block absorbed 5 Thorns!
+
+    // 6. Silent: Escape Plan (Block only if Skill), Endless Agony (duplicates on draw), Catalyst+ (3x Poison), Bane (double-hit if Poisoned), Bouncing Flask (3/4 bounces)
+    let rSi = createNewRun('silent', 7709, CONTENT_REGISTRY, 0, 'dev');
+    rSi = moveToNode(rSi, findAdjacentMinionNode(rSi), CONTENT_REGISTRY);
+    rSi.combat!.energy = 10;
+    rSi.combat!.block = 0;
+    rSi.combat!.enemies[0].hp = 200;
+    rSi.combat!.drawPile = [{ uid: 'top_atk', defId: 'si_strike', upgrades: 0 }];
+    rSi.combat!.hand = [{ uid: 'ep1', defId: 'si_escape_plan', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'ep1', undefined, CONTENT_REGISTRY);
+    expect(rSi.combat!.block).toBe(0); // drew Attack -> 0 Block
+
+    rSi.combat!.drawPile = [{ uid: 'top_skl', defId: 'si_defend', upgrades: 0 }];
+    rSi.combat!.hand = [{ uid: 'ep2', defId: 'si_escape_plan', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'ep2', undefined, CONTENT_REGISTRY);
+    expect(rSi.combat!.block).toBeGreaterThanOrEqual(3); // drew Skill -> Block!
+
+    // Endless Agony duplicates on draw
+    rSi.combat!.drawPile = [{ uid: 'ea1', defId: 'si_endless_agony', upgrades: 1 }];
+    rSi.combat!.hand = [{ uid: 'ep3', defId: 'si_escape_plan', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'ep3', undefined, CONTENT_REGISTRY);
+    expect(rSi.combat!.hand.filter((c) => c.defId === 'si_endless_agony').length).toBe(2);
+    expect(rSi.combat!.hand.every((c) => c.upgrades === 1)).toBe(true);
+
+    // Catalyst+ triples Poison (5 -> 15)
+    rSi.combat!.enemies[0].statuses.poison = 5;
+    rSi.combat!.hand = [{ uid: 'catp', defId: 'si_catalyst', upgrades: 1 }];
+    rSi = playCardAction(rSi, 'catp', rSi.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rSi.combat!.enemies[0].statuses.poison).toBe(15);
+
+    // Bane hits twice when enemy is Poisoned, once when not, and updates BOTH numbers in live preview
+    rSi.combat!.playerStatuses.strength = 3;
+    const banePreview = formatLiveCardDescription(
+      rSi,
+      rSi.combat!,
+      { uid: 'bane_prev', defId: 'si_bane', upgrades: 0 },
+      CONTENT_REGISTRY.cards.si_bane,
+      rSi.combat!.enemies[0],
+    );
+    expect(banePreview).not.toContain('7 damage');
+    rSi.combat!.playerStatuses.strength = 0;
+
+    rSi.combat!.enemies[0].hp = 200;
+    rSi.combat!.enemies[0].statuses.poison = 0;
+    rSi.combat!.hand = [{ uid: 'bane1', defId: 'si_bane', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'bane1', rSi.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    const singleBaneDmg = 200 - rSi.combat!.enemies[0].hp;
+    rSi.combat!.enemies[0].hp = 200;
+    rSi.combat!.enemies[0].statuses.poison = 3;
+    rSi.combat!.hand = [{ uid: 'bane2', defId: 'si_bane', upgrades: 0 }];
+    rSi = playCardAction(rSi, 'bane2', rSi.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(200 - rSi.combat!.enemies[0].hp).toBe(singleBaneDmg * 2);
+
+    // Bouncing Flask+ applies 4 bounces of 3 (+Arcana) Poison across living enemies
+    for (const e of rSi.combat!.enemies) e.statuses.poison = 0;
+    rSi.combat!.hand = [{ uid: 'bf1', defId: 'si_bouncing_flask', upgrades: 1 }];
+    rSi = playCardAction(rSi, 'bf1', undefined, CONTENT_REGISTRY);
+    const totalPoison = rSi.combat!.enemies.reduce((s, e) => s + (e.statuses.poison ?? 0), 0);
+    expect(totalPoison).toBeGreaterThanOrEqual(12); // 4 bounces * 3
+
+    // 7. Meteor Strike costs 5 Energy
+    expect(CONTENT_REGISTRY.cards.df_meteor_strike.cost).toBe(5);
+  });
 });

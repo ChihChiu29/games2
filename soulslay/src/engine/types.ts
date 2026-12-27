@@ -131,7 +131,7 @@ export type EffectStep =
   | { kind: 'add_card_to_discard'; cardId: string; upgraded?: number; count?: number }
   | { kind: 'add_card_to_draw'; cardId: string; count?: number }
   | { kind: 'exhaust_random'; count: number }
-  | { kind: 'double_status'; status: StatusId; target: 'self' | 'target' | 'all_enemies' }
+  | { kind: 'double_status'; status: StatusId; target: 'self' | 'target' | 'all_enemies'; multiplier?: number }
   | { kind: 'damage_per_status'; status: StatusId; multiplier: number }
   | { kind: 'damage_per_exhaust'; multiplier: number }
   | { kind: 'channel_orb'; orb: OrbType; count?: number; xTimes?: boolean }
@@ -188,7 +188,13 @@ export type EffectStep =
   | { kind: 'wish_choice'; upgraded: boolean }
   | { kind: 'judgment_execute'; threshold: number }
   | { kind: 'exhaust_card_instance'; card: CardInstance }
-  | { kind: 'temp_strength_down'; amount: number; target: 'target' | 'all_enemies' };
+  | { kind: 'temp_strength_down'; amount: number; target: 'target' | 'all_enemies' }
+  | { kind: 'damage_gain_unblocked_block'; amount: number }
+  | { kind: 'block_per_hand_card'; amount: number }
+  | { kind: 'exhaust_non_attacks' }
+  | { kind: 'draw_and_block_if_skill'; amount: number }
+  | { kind: 'damage_if_status'; amount: number; status: StatusId }
+  | { kind: 'apply_status_random_bounces'; status: StatusId; amount: number; bounces: number; scaleArcana?: boolean };
 
 export type CombatChoiceKind =
   | 'discard_from_hand'
@@ -264,6 +270,7 @@ export interface CardDef {
   unplayable?: boolean;
   isXCost?: boolean;
   requireAllAttacks?: boolean;
+  requireOnlyAttackInHand?: boolean;
   requireEmptyDraw?: boolean;
   artGlyph?: string;
 }

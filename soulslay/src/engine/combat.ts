@@ -252,6 +252,12 @@ export function isCardPlayableInCombat(
     const allAtk = combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack');
     if (!allAtk) return false;
   }
+  if (r.requireOnlyAttackInHand) {
+    const otherAttacks = combat.hand.some(
+      (c) => c.uid !== card.uid && registry.cards[c.defId]?.type === 'attack',
+    );
+    if (otherAttacks) return false;
+  }
   if (r.requireEmptyDraw && combat.drawPile.length > 0) {
     return false;
   }
@@ -435,6 +441,37 @@ export function computeLiveCardMetrics(
       if (live !== step.amount) {
         desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
       }
+    } else if (step.kind === 'damage_gain_unblocked_block') {
+      const live = previewCardDamage(state, combat, step.amount, target, false);
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = live;
+        if (live !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
+        }
+      }
+      totalProjectedDmg += live;
+    } else if (step.kind === 'damage_if_status') {
+      const live = previewCardDamage(state, combat, step.amount, target, false);
+      if (live !== step.amount) {
+        desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
+      }
+      if (target && (target.statuses[step.status] ?? 0) > 0) {
+        totalProjectedDmg += live;
+      }
+    } else if (step.kind === 'draw_and_block_if_skill') {
+      const live = previewCardBlock(state, combat, step.amount);
+      if (baseBlock === undefined) {
+        baseBlock = step.amount;
+        liveBlock = live;
+        if (live !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
+        }
+      }
+    } else if (step.kind === 'block_per_hand_card') {
+      const otherCards = combat.hand.filter((c) => c.uid !== card.uid).length;
+      const total = otherCards > 0 ? previewCardBlock(state, combat, otherCards * step.amount) : 0;
+      desc = `${desc} (${total} Block)`;
     } else if (step.kind === 'spend_stars_damage') {
       const raw = combat.stars >= step.minStars ? combat.stars * step.damagePerStar : 0;
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
@@ -482,8 +519,9 @@ export function formatLiveCardDescription(
   return computeLiveCardMetrics(state, combat, card, def, target).description;
 }
 
-function drawCards(combat: CombatState, rng: SeededRng, count: number): void {
-  if ((combat.playerStatuses.no_draw ?? 0) > 0) return;
+function drawCards(combat: CombatState, rng: SeededRng, count: number): CardInstance[] {
+  const drawn: CardInstance[] = [];
+  if ((combat.playerStatuses.no_draw ?? 0) > 0) return drawn;
   const MAX_HAND = 10;
   for (let i = 0; i < count; i++) {
     if (combat.hand.length >= MAX_HAND) break;
@@ -495,13 +533,24 @@ function drawCards(combat: CombatState, rng: SeededRng, count: number): void {
     const card = combat.drawPile.pop();
     if (card) {
       combat.hand.push(card);
+      drawn.push(card);
       // StS Void Status: lose 1 Energy when drawn!
       if (card.defId === 'void_status' || card.defId === 'void') {
         combat.energy = Math.max(0, combat.energy - 1);
         combat.log.push('Void drawn: -1 Energy!');
       }
+      // StS Endless Agony: whenever you draw this card, add a copy of it to your hand!
+      if (card.defId === 'si_endless_agony' && combat.hand.length < MAX_HAND) {
+        combat.hand.push({
+          uid: `${card.uid}_agony_${combat.turn}_${combat.hand.length}_${rng.int(0, 99999)}`,
+          defId: card.defId,
+          upgrades: card.upgrades,
+        });
+        combat.log.push('Endless Agony duplicated into your hand!');
+      }
     }
   }
+  return drawn;
 }
 
 function triggerRelics(
@@ -1998,15 +2047,16 @@ function executeEffectStep(
       break;
     }
     case 'double_status': {
+      const mult = step.multiplier ?? 2;
       if (step.target === 'self') {
         const cur = combat.playerStatuses[step.status] ?? 0;
-        if (cur > 0) addStatus(combat.playerStatuses, step.status, cur);
+        if (cur > 0) addStatus(combat.playerStatuses, step.status, cur * (mult - 1));
       } else {
         const list = step.target === 'all_enemies' ? livingEnemies : targets;
         for (const enemy of list) {
           const cur = enemy.statuses[step.status] ?? 0;
           if (cur > 0) {
-            addStatus(enemy.statuses, step.status, cur);
+            addStatus(enemy.statuses, step.status, cur * (mult - 1));
           }
         }
       }
@@ -2649,6 +2699,82 @@ function executeEffectStep(
           });
         } else {
           combat.log.push(`${enemy.name}'s Artifact blocked Strength loss!`);
+        }
+      }
+      break;
+    }
+    case 'damage_gain_unblocked_block': {
+      for (const enemy of targets) {
+        if (enemy.hp <= 0 || state.hp <= 0) continue;
+        const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
+        const hpBefore = enemy.hp;
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const unblocked = Math.max(0, hpBefore - enemy.hp);
+        if (unblocked > 0 && state.hp > 0) {
+          gainPlayerBlock(state, combat, unblocked, registry, rng);
+        }
+      }
+      break;
+    }
+    case 'block_per_hand_card': {
+      const handCount = combat.hand.length;
+      if (handCount > 0) {
+        const blk = previewCardBlock(state, combat, handCount * step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng);
+      }
+      break;
+    }
+    case 'exhaust_non_attacks': {
+      const kept: CardInstance[] = [];
+      const toExhaust: CardInstance[] = [];
+      for (const c of combat.hand) {
+        if (registry.cards[c.defId]?.type !== 'attack') {
+          toExhaust.push(c);
+        } else {
+          kept.push(c);
+        }
+      }
+      combat.hand = kept;
+      for (const ex of toExhaust) {
+        onCardExhausted(state, combat, ex, registry, rng);
+      }
+      break;
+    }
+    case 'draw_and_block_if_skill': {
+      const drawn = drawCards(combat, rng, 1);
+      if (drawn.length > 0 && registry.cards[drawn[0].defId]?.type === 'skill') {
+        const blk = previewCardBlock(state, combat, step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng);
+      }
+      break;
+    }
+    case 'damage_if_status': {
+      for (const enemy of targets) {
+        if (enemy.hp <= 0 || state.hp <= 0) continue;
+        if ((enemy.statuses[step.status] ?? 0) > 0) {
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        }
+      }
+      break;
+    }
+    case 'apply_status_random_bounces': {
+      const arcanaBonus = step.scaleArcana ? computeArcanaBonus(state.attributes) : 0;
+      const amt = step.amount + arcanaBonus;
+      for (let b = 0; b < step.bounces; b++) {
+        const alive = combat.enemies.filter((e) => e.hp > 0);
+        if (alive.length === 0) break;
+        const enemy = rng.pick(alive);
+        const applied = addStatus(enemy.statuses, step.status, amt);
+        if (applied) {
+          pushVfx(state, combat, {
+            kind: 'status_applied',
+            targetId: enemy.uid,
+            status: step.status,
+            value: amt,
+          });
+        } else {
+          combat.log.push(`${enemy.name}'s Artifact negated ${step.status}!`);
         }
       }
       break;

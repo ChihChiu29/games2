@@ -176,7 +176,7 @@ export const DEFECT_CARDS: CardDef[] = [
     all: true, vfx: 'fire', extra: [{ kind: 'apply_status', status: 'focus_orb', amount: -3, target: 'self' }],
     desc: 'Deal 26 damage to ALL enemies. Lose 3 Focus.', upgDesc: 'Deal 34 damage to ALL enemies. Lose 3 Focus.',
   }),
-  simpleAtk('df_meteor_strike', 'Meteor Strike', 'rare', 'arcane', 4, 24, 30, {
+  simpleAtk('df_meteor_strike', 'Meteor Strike', 'rare', 'arcane', 5, 24, 30, {
     vfx: 'fire', extra: [{ kind: 'channel_orb', orb: 'plasma', count: 3 }],
     desc: 'Deal 24 damage. Channel 3 Plasma.', upgDesc: 'Deal 30 damage. Channel 3 Plasma.',
   }),

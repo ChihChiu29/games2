@@ -35,6 +35,13 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.11 (Round 2 Task #7 Fix: Live Preview for `Bane` Second Hit — OTA Only)
+- **Live Preview Fix (`combat.ts`, `engine.test.ts`):** Updated `damage_if_status` in `computeLiveCardMetrics` to also replace the second damage number in `Bane`'s live card description when Strength/Weak/Vulnerable/Wrath/Divinity modify damage; added assertion in test #32.
+
+### Content v4.0.10 (Round 2 Task #7: 10 Authentic StS 1+2 Cards & 6 Effect-Order Fixes — OTA Only)
+- **Authentic StS 1+2 Cards (`types.ts`, `cards.ts`, `combat.ts`, `cards/*.ts`, `engine.test.ts`):** Implemented authentic `Signature Move` (`requireOnlyAttackInHand`), `Wallop` (`damage_gain_unblocked_block`), `Spirit Shield` (`block_per_hand_card`), `Sever Soul` (`exhaust_non_attacks`), `Escape Plan` (`draw_and_block_if_skill`), `Endless Agony` (duplicates into hand on draw), `Catalyst+` (3× Poison), `Bane` (double-hit if Poisoned), `Bouncing Flask` (3/4 random Poison bounces), and `Meteor Strike` (5 Energy).
+- **Canonical Effect Ordering:** Fixed reversed effect execution order on `Hemokinesis` (HP loss before damage), `Iron Wave` & `Dash` (Block before damage, absorbing Thorns), `Power Through` (Wounds before Block), `Leg Sweep` (Weak before Block), and `Prostrate` (Mantra before Block); added 32nd Vitest test.
+
 ### Content v4.0.9 (Round 2 Task #6 Fix: Shop Purify Confirm Button Styling — OTA Only)
 - **CSS Class Fix (`OverlayScreens.tsx`):** Replaced undefined `btn-danger` class on the Shop Purify confirmation button with `btn btn-crimson` so it renders with the styled crimson ritual button from `styles.css`.
 

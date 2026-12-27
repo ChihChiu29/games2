@@ -21,6 +21,7 @@ export interface ResolvedCard {
   unplayable: boolean;
   isXCost: boolean;
   requireAllAttacks: boolean;
+  requireOnlyAttackInHand: boolean;
   requireEmptyDraw: boolean;
   artGlyph: string;
 }
@@ -120,6 +121,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     unplayable: Boolean(def.unplayable),
     isXCost: Boolean(def.isXCost),
     requireAllAttacks: Boolean(def.requireAllAttacks),
+    requireOnlyAttackInHand: Boolean(def.requireOnlyAttackInHand),
     requireEmptyDraw: Boolean(def.requireEmptyDraw),
     artGlyph: def.artGlyph ?? '⚔',
   };

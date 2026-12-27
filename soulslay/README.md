@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.13 (Round 2 Task #9: Boss Mechanic Counters in Combat UI — OTA Only)
+- **Boss Mechanic Badges (`CombatScreen.tsx`, `styles.css`):** Rendered live clickable `Time Warp` (`X/12` rotating clock dial, pulsing gold at `>= 10`) on `boss_time_eater`'s enemy plate and `Invincible` (`remaining/200` fill-bar cap meter) on `boss_corrupt_heart`'s enemy plate with detailed inspect popovers.
+
 ### Content v4.0.12 (Round 2 Task #8: Combat Engine Edge Cases — OTA Only)
 - **Combat Fidelity (`combat.ts`, `classes.ts`, `relics.ts`, `engine.test.ts`):** Updated `All for One` (`fetch_zero_cost_discard`) to check dynamic `getEffectiveCardCost === 0` (`Streamline`, `Sands of Time`, `Eviscerate`, `Blood for Blood`); returned `Flurry of Blows` from discard on Divinity end-of-turn exit; extracted shared `applyCardPlayPreHooks`/`applyCardPlayPostHooks` so `Havoc` fires card-play hooks (`After Image`, `Choke`, `Rage`, `Pain`, `Curiosity`, `Beat of Death`, `Time Warp`, relics), enforces play restrictions, and triggers per-play scaling (`Rampage`/`Glass Knife`/`Steam Barrier`); gated `Regen` Turn 1 tick to `state.hp < state.maxHp` so full-HP Turn 1 never wastes a stack; added lethal-Thorns stop guard to `spend_stars_damage`; clarified Defect 3 Orb Slots and Necrobinder 10 base Osty HP in `classes.ts` & `relics.ts`; added 33rd Vitest test.
 

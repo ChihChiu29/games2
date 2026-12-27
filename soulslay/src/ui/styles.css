@@ -4420,6 +4420,59 @@ body,
   transform: translateY(-1px);
 }
 
+/* Boss Mechanic Counters (Time Eater 12-card clock & Corrupt Heart 200 Invincible cap) */
+.boss-mechanic-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  overflow: hidden;
+  border: 1.5px solid #c084fc;
+  background: linear-gradient(180deg, rgba(46, 20, 68, 0.94), rgba(24, 11, 38, 0.96));
+  color: #f3e8ff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.boss-mechanic-badge:hover {
+  transform: scale(1.07);
+  filter: brightness(1.15);
+}
+
+.boss-mechanic-badge.time-warp.urgent {
+  border-color: #f2c14e;
+  color: #fde68a;
+  box-shadow: 0 0 10px rgba(242, 193, 78, 0.6);
+}
+
+.boss-mechanic-badge.invincible-cap {
+  border-color: #f87171;
+  background: rgba(34, 10, 14, 0.95);
+  color: #fee2e2;
+}
+
+.boss-mechanic-badge.invincible-cap.capped {
+  border-color: #9ca3af;
+  color: #d1d5db;
+  opacity: 0.88;
+}
+
+.invincible-cap-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.65), rgba(239, 68, 68, 0.45));
+  pointer-events: none;
+  transition: width 0.22s ease;
+}
+
 /* v3.6.0: Hand-painted Orb Sprites (Lightning, Frost, Dark, Plasma) */
 .orb-sprite-img {
   width: 44px;

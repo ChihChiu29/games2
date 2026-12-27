@@ -1047,6 +1047,54 @@ export function CombatScreen({
                     </div>
                   </div>
                   <div className="status-row">
+                    {enemy.defId === 'boss_time_eater' && enemy.hp > 0 && (
+                      <button
+                        type="button"
+                        className={`boss-mechanic-badge time-warp ${combat.timeEaterCounter >= 10 ? 'urgent' : ''}`}
+                        data-testid="boss-time-warp-badge"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspect({
+                            title: `Time Warp (${combat.timeEaterCounter}/12)`,
+                            body: 'Every 12 cards played, Time Eater gains +2 Strength and drains your remaining Energy.',
+                            accent: '#c084fc',
+                          });
+                        }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                          <circle cx="8" cy="8" r="6.5" fill="rgba(35,18,52,0.9)" stroke="#c084fc" strokeWidth="1.5" />
+                          <line x1="8" y1="8" x2="8" y2="3.5" stroke="#f3e8ff" strokeWidth="1.5" strokeLinecap="round" transform={`rotate(${(combat.timeEaterCounter / 12) * 360} 8 8)`} />
+                          <circle cx="8" cy="8" r="1.2" fill="#f2c14e" />
+                        </svg>
+                        <span>{combat.timeEaterCounter}/12</span>
+                      </button>
+                    )}
+                    {enemy.defId === 'boss_corrupt_heart' && enemy.hp > 0 && (() => {
+                      const remainingCap = Math.max(0, 200 - combat.heartDamageThisTurn);
+                      const capPct = Math.max(0, Math.min(100, (remainingCap / 200) * 100));
+                      return (
+                        <button
+                          type="button"
+                          className={`boss-mechanic-badge invincible-cap ${remainingCap === 0 ? 'capped' : ''}`}
+                          data-testid="boss-invincible-badge"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onInspect({
+                              title: `Invincible (${remainingCap}/200 left)`,
+                              body: `The Corrupt Heart can only lose 200 HP per turn (${combat.heartDamageThisTurn}/200 dealt this turn). Resets at the start of your next turn.`,
+                              accent: '#f87171',
+                            });
+                          }}
+                        >
+                          <span className="invincible-cap-fill" style={{ width: `${capPct}%` }} />
+                          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
+                            <path d="M8 1.5L13.5 3.8V8.2C13.5 11.4 11.1 13.7 8 14.8C4.9 13.7 2.5 11.4 2.5 8.2V3.8L8 1.5Z" fill="rgba(60,12,18,0.9)" stroke="#f87171" strokeWidth="1.4" />
+                            <path d="M5.5 7.5L8 10L10.5 7.5" fill="none" stroke="#fecaca" strokeWidth="1.4" strokeLinecap="round" />
+                          </svg>
+                          <span style={{ position: 'relative', zIndex: 1 }}>{remainingCap}/200</span>
+                        </button>
+                      );
+                    })()}
                     {Object.entries(enemy.statuses).map(([k, v]) => {
                       const sid = k as StatusId;
                       const info = STATUS_GLOSSARY[sid];

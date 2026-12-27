@@ -1,0 +1,5 @@
+src/
+tools/*
+!tools/build-switch.sh
+!tools/pack-switch-xci.py
+release/*

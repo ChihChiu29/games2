@@ -1,0 +1,4861 @@
+diff --git a/crawl-ref/source/AppHdr.h b/crawl-ref/source/AppHdr.h
+index de36640..fc28ac3 100644
+--- a/crawl-ref/source/AppHdr.h
++++ b/crawl-ref/source/AppHdr.h
+@@ -54,7 +54,8 @@ static inline double pow(int x, double y) { return std::pow((double)x, y); }
+ #if defined(TARGET_OS_MACOSX) || defined(TARGET_OS_LINUX) || \
+     defined(TARGET_OS_FREEBSD) || defined(TARGET_OS_NETBSD) || \
+     defined(TARGET_OS_OPENBSD) || defined(TARGET_OS_CYGWIN) || \
+-    defined(TARGET_OS_SOLARIS) || defined(TARGET_OS_UNKNOWN)
++    defined(TARGET_OS_SOLARIS) || defined(TARGET_OS_SWITCH) || \
++    defined(TARGET_OS_UNKNOWN)
+     #ifndef UNIX
+     #define UNIX
+     #endif
+@@ -80,7 +81,9 @@ static inline double pow(int x, double y) { return std::pow((double)x, y); }
+     //
+     // #define DGAMELAUNCH
+ 
++#ifndef TARGET_OS_SWITCH
+     #define USE_UNIX_SIGNALS
++#endif
+ 
+     #define FILE_SEPARATOR '/'
+ 
+@@ -94,7 +97,9 @@ static inline double pow(int x, double y) { return std::pow((double)x, y); }
+ 
+     // Have the utimes function to set access and modification time on
+     // a file.
++#ifndef TARGET_OS_SWITCH
+     #define HAVE_UTIMES
++#endif
+ 
+     // Use POSIX regular expressions
+ #ifndef REGEX_PCRE
+diff --git a/crawl-ref/source/Makefile.obj b/crawl-ref/source/Makefile.obj
+index 3ea0533..ad2890f 100644
+--- a/crawl-ref/source/Makefile.obj
++++ b/crawl-ref/source/Makefile.obj
+@@ -9,6 +9,8 @@ adjust.o \
+ areas.o \
+ arena.o \
+ artefact.o \
++chaos-mod.o \
++switch-ui.o \
+ attack.o \
+ attitude-change.o \
+ beam.o \
+diff --git a/crawl-ref/source/android-project/app/src/main/java/org/develz/crawl/DCSSKeyboardBase.java b/crawl-ref/source/android-project/app/src/main/java/org/develz/crawl/DCSSKeyboardBase.java
+index 175f4e5..d015c65 100644
+--- a/crawl-ref/source/android-project/app/src/main/java/org/develz/crawl/DCSSKeyboardBase.java
++++ b/crawl-ref/source/android-project/app/src/main/java/org/develz/crawl/DCSSKeyboardBase.java
+@@ -140,6 +140,8 @@ public abstract class DCSSKeyboardBase extends RelativeLayout implements View.On
+     // Process all keyboard events
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent event) {
++        if (inputConnection == null)
++            return false;
+         Log.v("KEY", "KeyEvent: " + event.toString());
+         if (isActionEvent(event)) {
+             inputConnection.sendKeyEvent(event);
+diff --git a/crawl-ref/source/android-project/app/src/main/java/org/libsdl/app/SDLActivity.java b/crawl-ref/source/android-project/app/src/main/java/org/libsdl/app/SDLActivity.java
+index e69d104..f9f19d6 100644
+--- a/crawl-ref/source/android-project/app/src/main/java/org/libsdl/app/SDLActivity.java
++++ b/crawl-ref/source/android-project/app/src/main/java/org/libsdl/app/SDLActivity.java
+@@ -243,10 +243,10 @@ public class SDLActivity extends AppCompatActivity {
+         mLayout.setBackgroundColor(getResources().getColor(R.color.black));
+         mSurface = new SDLSurface(getApplication());
+         mKeyboard = new DCSSKeyboard(this);
+-        mKeyboard.setVisibility(View.INVISIBLE);
++        mKeyboard.setVisibility(View.GONE);
+         mKeyboard.initKeyboard(keyboardOption, keyboardSize);
+         mKeyboardExtra = new DCSSKeyboardExtra(this);
+-        mKeyboardExtra.setVisibility(View.INVISIBLE);
++        mKeyboardExtra.setVisibility(View.GONE);
+         mKeyboardExtra.initKeyboard(extraKeyboardOption, keyboardSize);
+ 
+         // Add the SDLSurface to the main layout aligned top
+@@ -457,6 +457,7 @@ public class SDLActivity extends AppCompatActivity {
+             } else {
+                 SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ENTER);
+             }
++            return true;
+         }
+ 
+         // Ignore certain special keys so they're handled by Android
+@@ -467,8 +468,8 @@ public class SDLActivity extends AppCompatActivity {
+             return false;
+         }
+ 
+-        // CRAWL HACK: Process hardware keyboard events
+-        return mKeyboard.dispatchKeyEvent(event);
++        // Chaos Mod: delegate hardware keyboard events directly to SDL (legacy mKeyboard disabled)
++        return super.dispatchKeyEvent(event);
+     }
+ 
+     /* Transition to next state */
+@@ -611,28 +612,14 @@ public class SDLActivity extends AppCompatActivity {
+             }
+             case COMMAND_UPDATE_KEYBOARD_VISIBILITY:
+             {
+-                Log.v(TAG, "command update keyboard visibility");
++                // Chaos Mod: always keep legacy Java keyboards hidden (replaced by in-house OpenGL bar + translucent KB)
++                Log.v(TAG, "command update keyboard visibility (disabled — using in-house KB)");
+                 if (context instanceof Activity) {
+-                    if (mScreenKeyboardShown && (keyboardOption == 1 || keyboardOption == 2)) {
+-                        mKeyboard.setVisibility(View.VISIBLE);
+-                    } else {
+-                        mKeyboard.setVisibility(View.GONE);
+-                    }
+-                    if (mScreenKeyboardShown && extraKeyboardOption > 0) {
+-                        mKeyboardExtra.setVisibility(View.VISIBLE);
+-                    } else {
+-                        mKeyboardExtra.setVisibility(View.GONE);
+-                    }
+-                    // Update SDL Surface heigh
+-                    if (keyboardOption == 1) {
+-                        ViewGroup.LayoutParams lParams = mSurface.getLayoutParams();
+-                        if (mScreenKeyboardShown) {
+-                            lParams.height = keyboardsLayout.getHeight() - mKeyboard.getHeight();
+-                        } else {
+-                            lParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
+-                        }
+-                        mSurface.setLayoutParams(lParams);
+-                    }
++                    if (mKeyboard != null) mKeyboard.setVisibility(View.GONE);
++                    if (mKeyboardExtra != null) mKeyboardExtra.setVisibility(View.GONE);
++                    ViewGroup.LayoutParams lParams = mSurface.getLayoutParams();
++                    lParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
++                    mSurface.setLayoutParams(lParams);
+                 }
+                 break;
+             }
+@@ -827,8 +814,8 @@ public class SDLActivity extends AppCompatActivity {
+      * This method is called by SDL using JNI.
+      */
+     public static boolean showTextInput(int x, int y, int w, int h) {
+-        // Transfer the task to the main thread as a Runnable
+-        return mSingleton.commandHandler.post(new ShowTextInputTask(x, y, w, h));
++        // Chaos Mod: system IME disabled in favor of in-house translucent KB
++        return false;
+     }
+ 
+     // CRAWL HACK: Function used to get the reference display size
+@@ -840,22 +827,10 @@ public class SDLActivity extends AppCompatActivity {
+     }
+ 
+     // CRAWL HACK: Function used to toggle the keyboard
+-    // This method is called using JNI
++    // Chaos Mod: legacy Android Java/system keyboard disabled in favor of in-house translucent KB
+     public static boolean jniKeyboardControl(int action) {
+-        Log.i(TAG, "jniKeyboardControl. Action = " + action);
+-        if (action == 0) { // Hide keyboard
+-            mScreenKeyboardShown = false;
+-        } else if (action == 1) { // Show keyboard
+-            mScreenKeyboardShown = true;
+-        } else if (action == 2) { // Toggle keyboard
+-            mScreenKeyboardShown = !mScreenKeyboardShown;
+-        }
+-        mSingleton.sendCommand(COMMAND_UPDATE_KEYBOARD_VISIBILITY, null);
+-        // This function always shows the system keyboard, it can be hidden with the back key
+-        if (keyboardOption == 3 && action > 0) {
+-            mSingleton.commandHandler.post(new ShowTextInputTask((int)mSurface.getX(), (int)mSurface.getY(), mSurface.getWidth(), mSurface.getHeight()));
+-        }
+-        return mScreenKeyboardShown;
++        mScreenKeyboardShown = false;
++        return false;
+     }
+ 
+     // CRAWL HACK: Function to force a screen update
+diff --git a/crawl-ref/source/android-project/jni/src/Android.mk b/crawl-ref/source/android-project/jni/src/Android.mk
+index df6d900..b5ab11f 100644
+--- a/crawl-ref/source/android-project/jni/src/Android.mk
++++ b/crawl-ref/source/android-project/jni/src/Android.mk
+@@ -28,6 +28,8 @@ LOCAL_SRC_FILES := $(SDL_PATH)/src/main/android/SDL_android_main.c \
+     $(CRAWL_PATH)/areas.cc \
+     $(CRAWL_PATH)/arena.cc \
+     $(CRAWL_PATH)/artefact.cc \
++    $(CRAWL_PATH)/chaos-mod.cc \
++    $(CRAWL_PATH)/switch-ui.cc \
+     $(CRAWL_PATH)/attack.cc \
+     $(CRAWL_PATH)/attitude-change.cc \
+     $(CRAWL_PATH)/beam.cc \
+diff --git a/crawl-ref/source/artefact.cc b/crawl-ref/source/artefact.cc
+index 9f31144..f6bbe6c 100644
+--- a/crawl-ref/source/artefact.cc
++++ b/crawl-ref/source/artefact.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "artefact.h"
++#include "chaos-mod.h"
+ #include "art-enum.h"
+ 
+ #include <algorithm>
+@@ -1271,7 +1272,7 @@ static void _get_randart_properties(const item_def &item,
+ 
+     // Each point of quality lets us add or enhance a good property.
+     const int max_quality = 7;
+-    const int quality = 1 + binomial(max_quality - 1, 21);
++    int quality = 1 + binomial(max_quality - 1, 21);
+ 
+     // We'll potentially add up to 2 bad properties, also considering any fixed
+     // bad properties.
+@@ -1279,10 +1280,6 @@ static void _get_randart_properties(const item_def &item,
+     if (fixed_bad < 2)
+         bad = binomial(2 - fixed_bad,  21);
+ 
+-    // For each point of quality and for each bad property added, we'll add or
+-    // enhance one good property.
+-    int good = max(quality + fixed_bad + bad - fixed_good, 0);
+-
+     // We want to avoid generating more than 4-ish properties or things
+     // get spammy. Extra "good" properties will be used to enhance properties
+     // only, not to add more distinct properties. There's still a small chance
+@@ -1291,11 +1288,19 @@ static void _get_randart_properties(const item_def &item,
+     // sequence point
+     max_properties += one_chance_in(40);
+ 
++    // Chaos Mod: heavy-tailed lottery for wild multi-property artefacts (up to 8-12+!)
++    int chaos_dup_bonus = 0;
++    chaos_boost_randart_budget(item, quality, max_properties, chaos_dup_bonus);
++
++    // For each point of quality and for each bad property added, we'll add or
++    // enhance one good property.
++    int good = max(quality + fixed_bad + bad - fixed_good, 0);
++
+     int enhance = 0;
+     if (good + bad > max_properties)
+     {
+         enhance = good + bad - max_properties;
+-        good = max_properties - bad;
++        good = max(0, max_properties - bad);
+     }
+ 
+     // Initialize a vector of weighted artefact properties. Don't add any
+@@ -1334,12 +1339,13 @@ static void _get_randart_properties(const item_def &item,
+     // Randomly pick properties from the list, choose an appropriate value,
+     // then subtract them from the good/bad/enhance count as needed the
+     // 'enhance' count is not guaranteed to be used.
+-    while (good > 0 || bad > 0)
++    int chaos_safety = 200;
++    while ((good > 0 || bad > 0) && !art_prop_weights.empty() && --chaos_safety > 0)
+     {
+         const artefact_prop_type *prop_ptr
+             = random_choose_weighted(art_prop_weights);
+-        ASSERTM(prop_ptr, "all %d randart properties have weight 0?",
+-                (int) art_prop_weights.size());
++        if (!prop_ptr)
++            break;
+         const artefact_prop_type prop = *prop_ptr;
+ 
+         // Should we try to generate a good or bad version of the prop?
+@@ -1362,9 +1368,11 @@ static void _get_randart_properties(const item_def &item,
+             // using up a good property each time. Always do so if there's any
+             // 'enhance' left, if possible.
+             bool bad_prop = false;
++            const int dup_limit = artp_data[prop].max_dup
++                + ((artp_data[prop].value_types != ARTP_VAL_BOOL
++                    && artp_data[prop].max_dup >= 3) ? chaos_dup_bonus : 0);
+             for (int chance_denom = 1;
+-                 intrinsic_props[prop] + item_props[prop]
+-                     <= artp_data[prop].max_dup
++                 intrinsic_props[prop] + item_props[prop] <= dup_limit
+                  && (enhance > 0
+                      || good > 0 && one_chance_in(chance_denom));
+                  chance_denom += artp_data[prop].odds_inc)
+diff --git a/crawl-ref/source/beam.cc b/crawl-ref/source/beam.cc
+index 92a6ef6..0731901 100644
+--- a/crawl-ref/source/beam.cc
++++ b/crawl-ref/source/beam.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "beam.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -1174,6 +1175,57 @@ void bolt::fire()
+ {
+     path_taken.clear();
+ 
++    // Chaos Mod: apply per-run wild beam modifiers (damage, AoE radius, pierce)
++    // using unwind_var so tracer previews and real shots match without double-applying.
++    dice_def chaos_dmg = damage;
++    int chaos_ex_size = ex_size;
++    bool chaos_is_expl = is_explosion;
++    bool chaos_pierce = pierce;
++    int chaos_spec_ex = special_explosion ? special_explosion->ex_size : 0;
++
++    if (thrower == KILL_YOU_MISSILE && origin_spell != SPELL_NO_SPELL)
++    {
++        const ChaosSpellMod &cmod = chaos_get_spell_mod(origin_spell);
++        if (cmod.damage_pct != 100 && chaos_dmg.num > 0 && chaos_dmg.size > 0)
++            chaos_dmg.size = max(1, chaos_dmg.size * cmod.damage_pct / 100);
++
++        if (cmod.aoe_bonus > 0 && !aimed_at_feet && target != source
++            && chaos_dmg.num > 0 && chaos_dmg.size > 0 && !is_enchantment())
++        {
++            const int dist_from_src = (target - source).rdist();
++            if (special_explosion != nullptr)
++            {
++                const int next_ex = min(3, chaos_spec_ex + cmod.aoe_bonus);
++                if (dist_from_src > next_ex)
++                    chaos_spec_ex = next_ex;
++            }
++            else
++            {
++                const int next_ex = min(3, chaos_ex_size + cmod.aoe_bonus);
++                if (dist_from_src > next_ex)
++                {
++                    chaos_ex_size = next_ex;
++                    chaos_is_expl = true;
++                }
++            }
++        }
++
++        if (cmod.pierce && !aimed_at_feet && !chaos_is_expl
++            && !is_enchantment() && chaos_dmg.num > 0)
++        {
++            chaos_pierce = true;
++        }
++    }
++
++    unwind_var<dice_def> unwind_dmg(damage, chaos_dmg);
++    unwind_var<int> unwind_ex(ex_size, chaos_ex_size);
++    unwind_var<bool> unwind_expl(is_explosion, chaos_is_expl);
++    unwind_var<bool> unwind_pierce(pierce, chaos_pierce);
++    int dummy_spec_ex = 0;
++    unwind_var<int> unwind_spec_ex(
++        special_explosion ? special_explosion->ex_size : dummy_spec_ex,
++        chaos_spec_ex);
++
+     if (is_tracer())
+     {
+         bolt boltcopy = *this;
+@@ -2410,6 +2462,12 @@ bool bolt::is_bouncy(dungeon_feature_type feat) const
+         return true;
+     }
+ 
++    if (thrower == KILL_YOU_MISSILE && origin_spell != SPELL_NO_SPELL
++        && chaos_get_spell_mod(origin_spell).bouncy && feat_is_solid(feat))
++    {
++        return true;
++    }
++
+     if ((origin_spell == SPELL_REBOUNDING_BLAZE ||
+         origin_spell == SPELL_REBOUNDING_CHILL)
+         && feat_is_solid(feat)
+@@ -6885,6 +6943,13 @@ void bolt::refine_for_explosion(const string& explode_msg)
+             seeMsg = explosion->seeMsg;
+             hearMsg = make_stringf("You hear %s!", explosion->sound);
+         }
++        else if (thrower == KILL_YOU_MISSILE && origin_spell != SPELL_NO_SPELL
++                 && chaos_get_spell_mod(origin_spell).aoe_bonus > 0)
++        {
++            seeMsg  = make_stringf("The %s explodes in a burst of chaotic energy!",
++                                   name.empty() ? "spell" : name.c_str());
++            hearMsg = "You hear a chaotic explosion!";
++        }
+         else
+         {
+             seeMsg  = "The beam explodes into a cloud of software bugs!";
+diff --git a/crawl-ref/source/crash.cc b/crawl-ref/source/crash.cc
+index 76a5fc6..55d75e1 100644
+--- a/crawl-ref/source/crash.cc
++++ b/crawl-ref/source/crash.cc
+@@ -32,7 +32,7 @@
+     defined(TARGET_OS_NETBSD) || \
+     defined(TARGET_OS_OPENBSD) || \
+     defined(TARGET_COMPILER_CYGWIN) || \
+-    defined(__ANDROID__)
++    defined(__ANDROID__) || defined(__SWITCH__)
+         #undef BACKTRACE_SUPPORTED
+ #endif
+ #endif
+@@ -285,12 +285,19 @@ string crash_signal_info()
+         if (_crash_signal >= SIGHUP && _crash_signal <= SIGLIBRT)
+             name = sys_signame[_crash_signal];
+     #else
+-        const char *name = strsignal(_crash_signal);
++        const char *name = nullptr;
++    #if !defined(__SWITCH__)
++        name = strsignal(_crash_signal);
++    #endif
+     #endif
+ 
+     if (name == nullptr)
+         name = "INVALID";
++#if defined(__SWITCH__)
++    return "";
++#else
+     return make_stringf("Crash caused by signal #%d: %s", _crash_signal, name);
++#endif
+ #else
+     return "";
+ #endif
+@@ -394,7 +401,7 @@ void write_stack_trace(FILE* file)
+ 
+ void call_gdb(FILE *file)
+ {
+-#ifndef TARGET_OS_WINDOWS
++#if !defined(TARGET_OS_WINDOWS) && !defined(__SWITCH__)
+     if (crawl_state.no_gdb)
+         return (void)fprintf(file, "%s\n", crawl_state.no_gdb);
+ 
+@@ -454,7 +461,9 @@ void disable_other_crashes()
+ 
+ void watchdog()
+ {
+-#ifdef UNIX
++#ifdef __SWITCH__
++    return;
++#elif defined(UNIX)
+     struct itimerval t;
+     t.it_interval.tv_sec = 0;
+     t.it_interval.tv_usec = 0;
+diff --git a/crawl-ref/source/describe.cc b/crawl-ref/source/describe.cc
+index 0a381e1..ee67656 100644
+--- a/crawl-ref/source/describe.cc
++++ b/crawl-ref/source/describe.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "describe.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
+@@ -2701,6 +2702,13 @@ string get_item_description(const item_def &item,
+     }
+ #endif
+ 
++    if (mode == IDM_DEFAULT)
++    {
++        const string rarity = chaos_item_rarity_banner(item);
++        if (!rarity.empty())
++            description << "\n" << rarity;
++    }
++
+     if (verbose || (item.base_type != OBJ_WEAPONS
+                     && item.base_type != OBJ_ARMOUR
+                     && item.base_type != OBJ_BOOKS))
+@@ -4715,7 +4723,10 @@ static void _get_spell_description(const spell_type spell,
+ 
+     }
+     else
++    {
+         description += player_spell_desc(spell);
++        description += chaos_spell_description(spell);
++    }
+ 
+     const string quote = getQuoteString(string(spell_title(spell)) + " spell");
+     if (!quote.empty())
+diff --git a/crawl-ref/source/end.cc b/crawl-ref/source/end.cc
+index 8109dfd..e6bd2c8 100644
+--- a/crawl-ref/source/end.cc
++++ b/crawl-ref/source/end.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "end.h"
++#include "package.h"
+ 
+ #include <cerrno>
+ 
+@@ -207,14 +208,20 @@ NORETURN void end(int exit_code, bool print_error, const char *format, ...)
+     exit(exit_code);
+ }
+ 
+-// Delete save files on game end.
++// Delete save files on game end (or preserve checkpoint on death in Chaos Mod).
+ // Non-static for catch2-tests.
+-void delete_files()
++void delete_files(bool keep_save)
+ {
+     crawl_state.need_save = false;
+-    you.save->unlink();
+-    delete you.save;
+-    you.save = 0;
++    if (you.save)
++    {
++        if (keep_save)
++            you.save->abort();
++        else
++            you.save->unlink();
++        delete you.save;
++        you.save = 0;
++    }
+ }
+ 
+ NORETURN void screen_end_game(string text, game_exit exit)
+@@ -223,7 +230,7 @@ NORETURN void screen_end_game(string text, game_exit exit)
+     tiles.send_exit_reason("quit");
+ #endif
+     crawl_state.cancel_cmd_all();
+-    delete_files();
++    delete_files(exit == game_exit::death);
+ 
+     if (!text.empty())
+         ui::message(text, "", "<cyan>Hit any key to exit...</cyan>", true);
+@@ -308,7 +315,7 @@ NORETURN void end_game(scorefile_entry &se)
+ 
+     identify_inventory();
+ 
+-    delete_files();
++    delete_files(!non_death);
+ 
+     string fname = morgue_name(you.your_name, se.get_death_time());
+     if (!dump_char(fname, true, true, &se))
+diff --git a/crawl-ref/source/end.h b/crawl-ref/source/end.h
+index 157579f..058a860 100644
+--- a/crawl-ref/source/end.h
++++ b/crawl-ref/source/end.h
+@@ -27,4 +27,4 @@ struct game_ended_condition : public exception
+ };
+ 
+ // Available for catch2-tests
+-void delete_files();
++void delete_files(bool keep_save = false);
+diff --git a/crawl-ref/source/evoke.cc b/crawl-ref/source/evoke.cc
+index f64efe4..595fc9e 100644
+--- a/crawl-ref/source/evoke.cc
++++ b/crawl-ref/source/evoke.cc
+@@ -17,6 +17,7 @@
+ #include "artefact.h"
+ #include "art-enum.h"
+ #include "branch.h"
++#include "chaos-mod.h"
+ #include "chardump.h"
+ #include "cloud.h"
+ #include "coordit.h"
+@@ -1094,9 +1095,18 @@ bool evoke_item(item_def& item, dist *preselect)
+     switch (item.base_type)
+     {
+     case OBJ_WANDS:
++    {
+         ASSERT(in_inventory(item));
++        const spell_type evoke_sp = item.props.exists("chaos_on_evoke_spell")
++            ? static_cast<spell_type>(item.props["chaos_on_evoke_spell"].get_int())
++            : SPELL_NO_SPELL;
++        const int evoke_pct = item.props.exists("chaos_on_evoke_chance")
++            ? item.props["chaos_on_evoke_chance"].get_int() : 0;
+         zap_wand(item.link, preselect);
++        if (you.turn_is_over && evoke_sp != SPELL_NO_SPELL && evoke_pct > 0)
++            chaos_trigger_on_evoke_spell(evoke_sp, evoke_pct);
+         return true;
++    }
+ 
+     case OBJ_BAUBLES:
+         if (!check_transform_into(transformation::flux, false))
+@@ -1254,7 +1264,28 @@ bool evoke_item(item_def& item, dist *preselect)
+             break;
+         }
+         if (did_work && !unevokable)
++        {
+             count_action(CACT_EVOKE, item.sub_type, OBJ_MISCELLANY);
++            if (is_xp_evoker(item))
++            {
++                int save_pct = 0;
++                if (item.props.exists("chaos_evoker_save"))
++                    save_pct = item.props["chaos_evoker_save"].get_int();
++                else
++                {
++                    const int ctier = chaos_get_item_tier(item);
++                    if (ctier > 0)
++                        save_pct = (ctier == 1) ? 25 : (ctier == 2) ? 50 : 75;
++                }
++                if (save_pct > 0 && x_chance_in_y(save_pct, 100))
++                {
++                    const int cost = evoker_charge_xp_debt(item.sub_type);
++                    evoker_debt(item.sub_type) = max(0, evoker_debt(item.sub_type) - cost);
++                    mpr("<lightcyan>Chaos Surge preserves your evoker's charge!</lightcyan>");
++                }
++            }
++            chaos_trigger_on_evoke_item(item);
++        }
+         break;
+ 
+     default:
+diff --git a/crawl-ref/source/files.cc b/crawl-ref/source/files.cc
+index f2d101a..72e6a47 100644
+--- a/crawl-ref/source/files.cc
++++ b/crawl-ref/source/files.cc
+@@ -431,6 +431,9 @@ static vector<string> _get_base_dirs()
+ #ifdef __ANDROID__
+         ANDROID_ASSETS
+ #endif
++#ifdef __SWITCH__
++        "romfs:/",
++#endif
+ #ifdef __HAIKU__
+         std::string(path),
+ #endif
+@@ -4040,7 +4043,7 @@ FILE *fopen_replace(const char *name)
+ // Returns the size of the opened file with the give FILE* handle.
+ off_t file_size(FILE *handle)
+ {
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) || defined(__SWITCH__)
+     off_t pos = ftello(handle);
+     if (fseeko(handle, 0, SEEK_END) < 0)
+         return 0;
+diff --git a/crawl-ref/source/glwrapper-ogl.cc b/crawl-ref/source/glwrapper-ogl.cc
+index 8e6838f..178fad0 100644
+--- a/crawl-ref/source/glwrapper-ogl.cc
++++ b/crawl-ref/source/glwrapper-ogl.cc
+@@ -10,7 +10,7 @@
+ // include more conditional includes here.
+ #ifdef USE_SDL
+ # ifdef USE_GLES
+-#  ifdef __ANDROID__
++#  if defined(__ANDROID__) || defined(__SWITCH__)
+ #   include <SDL.h>
+ #  else
+ #   include <SDL2/SDL.h>
+@@ -62,7 +62,7 @@ namespace opengl
+             return "GL_INVALID_VALUE";
+         case GL_INVALID_OPERATION:
+             return "GL_INVALID_OPERATION";
+-#ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__SWITCH__)
+         case GL_INVALID_FRAMEBUFFER_OPERATION:
+             return "GL_INVALID_FRAMEBUFFER_OPERATION";
+ #endif
+@@ -363,6 +363,18 @@ int OGLStateManager::device_to_logical(int n, bool round) const
+ void OGLStateManager::set_scissor(int x, int y, unsigned int w, unsigned int h)
+ {
+     glEnable(GL_SCISSOR_TEST);
++#ifdef __SWITCH__
++    if (m_window_width > 0 && m_window_height > 0
++        && m_drawable_width > 0 && m_drawable_height > 0)
++    {
++        const int sx = x * m_drawable_width / m_window_width;
++        const int sy = (m_window_height - y - static_cast<int>(h)) * m_drawable_height / m_window_height;
++        const int sw = (static_cast<int>(w) * m_drawable_width + m_window_width - 1) / m_window_width;
++        const int sh = (static_cast<int>(h) * m_drawable_height + m_window_height - 1) / m_window_height;
++        glScissor(sx, sy, sw, sh);
++        return;
++    }
++#endif
+     glScissor(logical_to_device(x), logical_to_device(m_window_height-y-h),
+                 logical_to_device(w), logical_to_device(h));
+ }
+@@ -376,14 +388,17 @@ void OGLStateManager::reset_view_for_resize(const coord_def &m_windowsz,
+                                             const coord_def &m_drawablesz)
+ {
+     glViewport(0, 0, m_drawablesz.x, m_drawablesz.y);
++    m_window_width = m_windowsz.x;
+     m_window_height = m_windowsz.y;
++    m_drawable_width = m_drawablesz.x;
++    m_drawable_height = m_drawablesz.y;
+ 
+     glMatrixMode(GL_PROJECTION);
+     glLoadIdentity();
+ 
+     // For ease, vertex positions are pixel positions.
+ #ifdef USE_GLES
+-# ifdef __ANDROID__
++# if defined(__ANDROID__) || defined(__SWITCH__)
+     glOrthof(0, m_windowsz.x, m_windowsz.y, 0, -1000, 1000);
+ # else
+     glOrthox(0, m_windowsz.x, m_windowsz.y, 0, -1000, 1000);
+@@ -423,7 +438,7 @@ void OGLStateManager::load_texture(unsigned char *pixels, unsigned int width,
+                                    int xoffset, int yoffset)
+ {
+     // Assumptions...
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) || defined(__SWITCH__)
+     const GLenum bpp = GL_RGBA;
+ #else
+     const unsigned int bpp = 4;
+diff --git a/crawl-ref/source/glwrapper-ogl.h b/crawl-ref/source/glwrapper-ogl.h
+index 737bbec..ef013e7 100644
+--- a/crawl-ref/source/glwrapper-ogl.h
++++ b/crawl-ref/source/glwrapper-ogl.h
+@@ -37,7 +37,10 @@ public:
+     int device_to_logical(int n, bool round=true) const override;
+ protected:
+     GLState m_current_state;
+-    int m_window_height;
++    int m_window_width = 1920;
++    int m_window_height = 1080;
++    int m_drawable_width = 1920;
++    int m_drawable_height = 1080;
+     // optional, possibly nullptr function pointer to OpenGL 3+ function
+     // The function pointer type is often ifdef'd in annoying headers
+     // So we save the cast for the point where we use it, rather than
+diff --git a/crawl-ref/source/initfile.cc b/crawl-ref/source/initfile.cc
+index 246325a..238e3b2 100644
+--- a/crawl-ref/source/initfile.cc
++++ b/crawl-ref/source/initfile.cc
+@@ -853,14 +853,23 @@ const vector<GameOption*> game_options::build_options_list()
+         // disabled by default due to performance issues
+         new BoolGameOption(SIMPLE_NAME(tile_water_anim), !USING_WEB_TILES),
+         new BoolGameOption(SIMPLE_NAME(tile_misc_anim), true),
++#ifdef __SWITCH__
++        new IntGameOption(SIMPLE_NAME(tile_font_crt_size), 24, 0, INT_MAX),
++        new IntGameOption(SIMPLE_NAME(tile_font_msg_size), 22, 0, INT_MAX),
++        new IntGameOption(SIMPLE_NAME(tile_font_stat_size), 24, 0, INT_MAX),
++        new IntGameOption(SIMPLE_NAME(tile_font_tip_size), 22, 0, INT_MAX),
++        new IntGameOption(SIMPLE_NAME(tile_font_lbl_size), 22, 0, INT_MAX),
++        new IntGameOption(SIMPLE_NAME(tile_cell_pixels), 48, 1, INT_MAX),
++#else
+         new IntGameOption(SIMPLE_NAME(tile_font_crt_size), 0, 0, INT_MAX),
+         new IntGameOption(SIMPLE_NAME(tile_font_msg_size), 0, 0, INT_MAX),
+         new IntGameOption(SIMPLE_NAME(tile_font_stat_size), 0, 0, INT_MAX),
+         new IntGameOption(SIMPLE_NAME(tile_font_tip_size), 0, 0, INT_MAX),
+         new IntGameOption(SIMPLE_NAME(tile_font_lbl_size), 0, 0, INT_MAX),
+         new IntGameOption(SIMPLE_NAME(tile_cell_pixels), 32, 1, INT_MAX),
++#endif
+         new IntGameOption(SIMPLE_NAME(tile_map_pixels), 0, 0, INT_MAX),
+-#ifndef __ANDROID__
++#if !defined(__ANDROID__) && !defined(__SWITCH__)
+         new IntGameOption(SIMPLE_NAME(tile_tooltip_ms), 500, 0, INT_MAX),
+ #else
+         new IntGameOption(SIMPLE_NAME(tile_tooltip_ms), 0, 0, INT_MAX),
+@@ -4721,6 +4730,11 @@ void get_system_environment()
+         SysEnv.crawl_dir = SDL_AndroidGetExternalStoragePath();
+         chdir(SysEnv.crawl_dir.c_str());
+     }
++#elif defined(__SWITCH__)
++    if (SysEnv.crawl_dir.empty())
++        SysEnv.crawl_dir = "sdmc:/switch/dcss/";
++    if (SysEnv.crawl_base.empty())
++        SysEnv.crawl_base = "romfs:/";
+ #endif
+ 
+ #ifdef DGL_SIMPLE_MESSAGING
+@@ -5667,21 +5681,22 @@ bool parse_args(int argc, char **argv, bool rc_only)
+                                "DEBUG_STATISTICS builds.\n";
+ #endif
+ 
+-    if (crawl_state.command_line_arguments.empty())
++    if (crawl_state.command_line_arguments.empty() && argc > 0 && argv)
+     {
+-        crawl_state.command_line_arguments.insert(
+-            crawl_state.command_line_arguments.end(),
+-            argv, argv + argc);
++        for (int i = 0; i < argc; ++i)
++            if (argv[i])
++                crawl_state.command_line_arguments.emplace_back(argv[i]);
+     }
+ 
+     string exe_path = _find_executable_path();
++    const char *argv0 = (argc > 0 && argv && argv[0]) ? argv[0] : "crawl";
+ 
+     if (!exe_path.empty())
+         set_crawl_base_dir(exe_path.c_str());
+     else
+-        set_crawl_base_dir(argv[0]);
++        set_crawl_base_dir(argv0);
+ 
+-    SysEnv.crawl_exe = get_base_filename(argv[0]);
++    SysEnv.crawl_exe = get_base_filename(argv0);
+ 
+     SysEnv.rcdirs.clear();
+     SysEnv.map_gen_iters = 0;
+diff --git a/crawl-ref/source/invent.cc b/crawl-ref/source/invent.cc
+index 793664e..0237e3e 100644
+--- a/crawl-ref/source/invent.cc
++++ b/crawl-ref/source/invent.cc
+@@ -15,6 +15,7 @@
+ #include <sstream>
+ 
+ #include "artefact.h"
++#include "chaos-mod.h"
+ #include "colour.h"
+ #include "command.h"
+ #include "describe.h"
+@@ -100,6 +101,12 @@ InvEntry::InvEntry(const item_def &i)
+ 
+ int InvEntry::highlight_colour(bool temp) const
+ {
++    if (item)
++    {
++        const int chaos_col = chaos_item_rarity_colour(*item);
++        if (chaos_col != -1)
++            return chaos_col;
++    }
+     return menu_colour(get_text(), item_prefix(*item, temp), tag, false);
+ }
+ 
+diff --git a/crawl-ref/source/item-name.cc b/crawl-ref/source/item-name.cc
+index 54258d5..8467279 100644
+--- a/crawl-ref/source/item-name.cc
++++ b/crawl-ref/source/item-name.cc
+@@ -16,6 +16,7 @@
+ #include "artefact.h"
+ #include "art-enum.h"
+ #include "branch.h"
++#include "chaos-mod.h"
+ #include "cio.h"
+ #include "colour.h"
+ #include "decks.h"
+@@ -3628,7 +3629,9 @@ string menu_colour_item_name(const item_def &item, description_level_type desc)
+     const string cprf      = item_prefix(item, false);
+     const string item_name = item.name(desc);
+ 
+-    const int col = menu_colour(item_name, cprf, "pickup", false);
++    int col = chaos_item_rarity_colour(item);
++    if (col == -1)
++        col = menu_colour(item_name, cprf, "pickup", false);
+     if (col == -1)
+         return item_name;
+ 
+diff --git a/crawl-ref/source/items.cc b/crawl-ref/source/items.cc
+index 5d6b98f..446d5a3 100644
+--- a/crawl-ref/source/items.cc
++++ b/crawl-ref/source/items.cc
+@@ -19,6 +19,7 @@
+ #include "areas.h"
+ #include "arena.h"
+ #include "artefact.h"
++#include "chaos-mod.h"
+ #include "art-enum.h"
+ #include "beam.h"
+ #include "bitary.h"
+@@ -2161,6 +2162,7 @@ static bool _merge_wand_charges(const item_def &it, int &inv_slot, bool quiet)
+         }
+ 
+         you.inv[inv_slot].charges += it.charges;
++        chaos_merge_wand_props(you.inv[inv_slot], it);
+ 
+         if (!quiet)
+         {
+diff --git a/crawl-ref/source/main.cc b/crawl-ref/source/main.cc
+index 6ecd266..5bc2b77 100644
+--- a/crawl-ref/source/main.cc
++++ b/crawl-ref/source/main.cc
+@@ -5,6 +5,11 @@
+ 
+ #include "AppHdr.h"
+ 
++#ifdef __SWITCH__
++#include <switch.h>
++#include <sys/stat.h>
++#endif
++
+ #include <algorithm>
+ #include <cerrno>
+ #include <cstdio>
+@@ -238,6 +243,12 @@ __attribute__((externally_visible))
+ #endif
+ int main(int argc, char *argv[])
+ {
++#ifdef __SWITCH__
++    romfsInit();
++    atexit([]() { romfsExit(); });
++    mkdir("sdmc:/switch", 0755);
++    mkdir("sdmc:/switch/dcss", 0755);
++#endif
+ #ifdef DGAMELAUNCH
+     // avoid commas instead of dots, etc, on CDO
+     setlocale(LC_CTYPE, "");
+diff --git a/crawl-ref/source/makeitem.cc b/crawl-ref/source/makeitem.cc
+index 4d1469d..fb9c5f4 100644
+--- a/crawl-ref/source/makeitem.cc
++++ b/crawl-ref/source/makeitem.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "makeitem.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ 
+@@ -2207,6 +2208,9 @@ int items(bool allow_uniques,
+             item.brand = 0;
+     }
+ 
++    // Chaos Mod: high-variance luck-gated loot lottery
++    chaos_maybe_mutate_item(item, item_level);
++
+     // Colour the item.
+     item_colour(item);
+ 
+diff --git a/crawl-ref/source/melee-attack.cc b/crawl-ref/source/melee-attack.cc
+index 0ced50c..2fa8d06 100644
+--- a/crawl-ref/source/melee-attack.cc
++++ b/crawl-ref/source/melee-attack.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "melee-attack.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
+@@ -896,6 +897,9 @@ bool melee_attack::handle_phase_hit()
+         if (!handle_phase_damaged())
+             return false;
+ 
++        if (attacker->is_player() && defender && defender->is_monster())
++            chaos_trigger_on_hit_items(defender->pos());
++
+         // TODO: Remove this, (placed here to remove player_attack)
+         if (attacker->is_player() && hit_woke_orc)
+         {
+diff --git a/crawl-ref/source/mon-death.cc b/crawl-ref/source/mon-death.cc
+index 88a1c9b..0d09526 100644
+--- a/crawl-ref/source/mon-death.cc
++++ b/crawl-ref/source/mon-death.cc
+@@ -11,6 +11,7 @@
+ #include "areas.h"
+ #include "arena.h"
+ #include "artefact.h"
++#include "chaos-mod.h"
+ #include "art-enum.h"
+ #include "attitude-change.h"
+ #include "beam.h"
+@@ -3581,6 +3582,8 @@ item_def* monster_die(monster& mons, killer_type killer,
+         // since we still need it.
+         unwind_var<int> fakehp(mons.hit_points, 1);
+         monster_drop_things(&mons, YOU_KILL(killer) || pet_kill);
++        if (YOU_KILL(killer) || pet_kill)
++            chaos_on_monster_killed(mons, mwhere, YOU_KILL(killer));
+     }
+     else
+     {
+diff --git a/crawl-ref/source/mon-place.cc b/crawl-ref/source/mon-place.cc
+index 05181b0..1a370f4 100644
+--- a/crawl-ref/source/mon-place.cc
++++ b/crawl-ref/source/mon-place.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "mon-place.h"
++#include "chaos-mod.h"
+ #include "mgen-data.h"
+ 
+ #include <algorithm>
+@@ -1502,6 +1503,8 @@ static monster* _place_monster_aux(const mgen_data &mg, const monster *leader,
+     else if (mon->type == MONS_ORC_APOSTLE)
+         mon->flags |= (MF_APOSTLE_BAND | MF_HARD_RESET);
+ 
++    chaos_maybe_make_champion(*mon);
++
+     tile_init_props(mon);
+ 
+     init_poly_set(mon);
+diff --git a/crawl-ref/source/ouch.cc b/crawl-ref/source/ouch.cc
+index f84c1f4..d38f47f 100644
+--- a/crawl-ref/source/ouch.cc
++++ b/crawl-ref/source/ouch.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "ouch.h"
++#include "chaos-mod.h"
+ 
+ #include <cctype>
+ #include <cmath>
+@@ -1435,6 +1436,8 @@ void ouch(int dam, kill_method_type death_type, mid_t source, const char *aux,
+ 
+         if (you.hp > 0 && dam > 0)
+         {
++            chaos_trigger_on_hurt_items(source);
++
+             if (death_type != KILLED_BY_POISON || poison_is_lethal())
+                 flush_hp();
+ 
+diff --git a/crawl-ref/source/platform.h b/crawl-ref/source/platform.h
+index 1eb098b..cb54c5a 100644
+--- a/crawl-ref/source/platform.h
++++ b/crawl-ref/source/platform.h
+@@ -310,6 +310,13 @@
+ #endif
+ #endif
+ 
++#if !defined (OS_DETECTED)
++#if defined (__SWITCH__)
++#define OS_DETECTED
++#define TARGET_OS_SWITCH
++#endif
++#endif
++
+ #if !defined (OS_DETECTED)
+ #if defined (TARGET_CPU_ARM)
+ #define OS_DETECTED
+diff --git a/crawl-ref/source/player-reacts.cc b/crawl-ref/source/player-reacts.cc
+index 383ea1f..c3e80b0 100644
+--- a/crawl-ref/source/player-reacts.cc
++++ b/crawl-ref/source/player-reacts.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "player-reacts.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ #include <cerrno>
+@@ -1298,6 +1299,7 @@ void player_reacts()
+         beogh_ally_healing();
+ 
+     unrand_reacts();
++    chaos_tick_item_auras();
+ 
+     if (you.form == transformation::eel_hands && one_chance_in(500))
+         _do_eel_flavour_msg();
+diff --git a/crawl-ref/source/player.cc b/crawl-ref/source/player.cc
+index 982b651..eff7cff 100644
+--- a/crawl-ref/source/player.cc
++++ b/crawl-ref/source/player.cc
+@@ -2153,7 +2153,7 @@ static int _player_armour_adjusted_dodge_bonus(int scale)
+         (800 + you.skill(SK_DODGING, 10) * you.dex() * 8) * scale
+         / (20 - _player_evasion_size_factor()) / 10 / 10;
+ 
+-    const int armour_dodge_penalty = you.unadjusted_body_armour_penalty() - 3;
++    const int armour_dodge_penalty = (you.unadjusted_body_armour_penalty() - 3) / 5;
+     if (armour_dodge_penalty <= 0)
+         return dodge_bonus;
+ 
+@@ -3031,9 +3031,9 @@ void level_change(bool skip_attribute_increase)
+                      new_exp);
+             }
+ 
+-            const bool manual_stat_level = you.has_mutation(MUT_DIVINE_ATTRS)
+-                ? (new_exp % 3 == 0)  // 3,6,9,12...
+-                : (new_exp % 6 == 3); // 3,9,15,21,27
++            // Chaos Mod: player chooses an attribute upgrade every 2 levels
++            // (XL 2, 4, 6, ..., 26) instead of every 6 (or 3 for Demigod).
++            const bool manual_stat_level = (new_exp % 2 == 0);
+ 
+             // Must do this before actually changing experience_level,
+             // so we will re-prompt on load if a hup is received.
+@@ -5450,7 +5450,7 @@ player::player()
+     total_experience = 0;
+     experience_level = 1;
+     experience_pool  = 0;
+-    gold             = 0;
++    gold             = 10000;
+     zigs_completed   = 0;
+     zig_max          = 0;
+ 
+@@ -6180,8 +6180,9 @@ int player::adjusted_body_armour_penalty(int scale, bool archery) const
+     const int base_ev_penalty = unadjusted_body_armour_penalty(archery);
+ 
+     // New formula for effect of str on aevp: (2/5) * evp^2 / (str+3)
+-    return 2 * base_ev_penalty * base_ev_penalty * (450 - skill(SK_ARMOUR, 10))
+-           * scale / (5 * (strength() + 3)) / 450;
++    // Chaos Mod: 1/5 armour burden for both EV and spellcasting
++    return (2 * base_ev_penalty * base_ev_penalty * (450 - skill(SK_ARMOUR, 10))
++           * scale / (5 * (strength() + 3)) / 450) / 5;
+ }
+ 
+ /**
+@@ -6197,9 +6198,10 @@ int player::adjusted_shield_penalty(int scale) const
+         return 0;
+ 
+     const int base_shield_penalty = -property(*shield_l, PARM_EVASION) / 10;
+-    return 2 * base_shield_penalty * base_shield_penalty
++    // Chaos Mod: 1/5 shield burden for both EV and spellcasting
++    return (2 * base_shield_penalty * base_shield_penalty
+            * (270 - skill(SK_SHIELDS, 10)) * scale
+-           / (25 + 5 * strength()) / 270;
++           / (25 + 5 * strength()) / 270) / 5;
+ }
+ 
+ /**
+diff --git a/crawl-ref/source/ranged-attack.cc b/crawl-ref/source/ranged-attack.cc
+index ebd04c9..9c3aa1f 100644
+--- a/crawl-ref/source/ranged-attack.cc
++++ b/crawl-ref/source/ranged-attack.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "ranged-attack.h"
++#include "chaos-mod.h"
+ 
+ #include "areas.h"
+ #include "chardump.h"
+@@ -333,6 +334,7 @@ bool ranged_attack::handle_phase_hit()
+     // XXX: unify this with melee_attack's code
+     if (attacker->is_player() && defender->is_monster())
+     {
++        chaos_trigger_on_hit_items(defender->pos());
+         behaviour_event(defender->as_monster(), ME_WHACK, attacker,
+                         coord_def());
+     }
+diff --git a/crawl-ref/source/spl-cast.cc b/crawl-ref/source/spl-cast.cc
+index e840154..088828f 100644
+--- a/crawl-ref/source/spl-cast.cc
++++ b/crawl-ref/source/spl-cast.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "spl-cast.h"
++#include "chaos-mod.h"
+ 
+ #include <iomanip>
+ #include <sstream>
+@@ -493,7 +494,10 @@ int raw_spell_fail(spell_type spell, bool enkindled)
+         260,
+         340,
+     };
+-    const int spell_level = spell_difficulty(spell);
++    int spell_level = spell_difficulty(spell);
++    const ChaosSpellMod &cmod_fail = chaos_get_spell_mod(spell);
++    if (cmod_fail.fail_ease != 0)
++        spell_level = max(0, min((int)ARRAYSZ(difficulty_by_level) - 1, spell_level - cmod_fail.fail_ease));
+     ASSERT_RANGE(spell_level, 0, (int) ARRAYSZ(difficulty_by_level));
+     chance += difficulty_by_level[spell_level]; // between 0 and 330
+ 
+@@ -597,6 +601,11 @@ int calc_spell_power(spell_type spell)
+     if (you.has_bane(BANE_CLAUSTROPHOBIA))
+         power = power * (100 - you.props[CLAUSTROPHOBIA_KEY].get_int() * 5) / 100;
+ 
++    // Chaos Mod: per-run spellpower multiplier (can exceed normal cap on lucky rolls!)
++    const ChaosSpellMod &cmod_pow = chaos_get_spell_mod(spell);
++    if (cmod_pow.power_pct != 100)
++        power = max(1, power * cmod_pow.power_pct / 100);
++
+     return power;
+ }
+ 
+@@ -1203,6 +1212,100 @@ static spret _do_cast(spell_type spell, int powc, const dist& spd,
+                            bolt& beam, god_type god, bool fail,
+                            bool actual_spell);
+ 
++// Chaos Mod: Shared Silence-proof bonus spell executor (for spell chains/echoes AND item magic procs!)
++void chaos_trigger_bonus_spell(spell_type bonus_spell, int bonus_pow,
++                               coord_def orig_target_pos, const char *label,
++                               bool is_echo)
++{
++    if (!you.alive() || chaos_in_chain_cast())
++        return;
++
++    const spell_flags bflags = get_spell_flags(bonus_spell);
++    const bool needs_tgt = !!(bflags & spflag::targeting_mask);
++    coord_def tpos = orig_target_pos;
++
++    if (needs_tgt)
++    {
++        if (tpos.origin() || tpos == you.pos() || !you.see_cell(tpos)
++            || !monster_at(tpos) || monster_at(tpos)->wont_attack())
++        {
++            int best_dist = 9999;
++            tpos.reset();
++            for (monster_near_iterator mi(&you, LOS_NO_TRANS); mi; ++mi)
++            {
++                if (!mi->wont_attack() && !mi->is_firewood())
++                {
++                    const int d = (mi->pos() - you.pos()).rdist();
++                    if (d < best_dist)
++                    {
++                        best_dist = d;
++                        tpos = mi->pos();
++                    }
++                }
++            }
++            if (tpos.origin())
++                return;
++        }
++
++        // For non-echo AoE/cloud procs, skip if target is too close
++        // to the player so we never accidentally self-blast!
++        if (!is_echo)
++        {
++            const int dist_to_you = (tpos - you.pos()).rdist();
++            if (bonus_spell == SPELL_FIRE_STORM && dist_to_you <= 3)
++                return;
++            if ((bonus_spell == SPELL_FIREBALL
++                 || bonus_spell == SPELL_ICEBLAST
++                 || bonus_spell == SPELL_MEPHITIC_CLOUD
++                 || bonus_spell == SPELL_FREEZING_CLOUD)
++                && dist_to_you <= 2)
++            {
++                return;
++            }
++        }
++    }
++    else
++    {
++        tpos = you.pos();
++    }
++
++    dist chain_spd;
++    chain_spd.isValid = true;
++    chain_spd.isTarget = true;
++    chain_spd.target = tpos;
++    chain_spd.delta = tpos - you.pos();
++
++    bolt chain_beam;
++    chain_beam.origin_spell = bonus_spell;
++    chain_beam.source = you.pos();
++    chain_beam.target = tpos;
++    chain_beam.range = calc_spell_range(bonus_spell, bonus_pow, true);
++    chain_beam.thrower = KILL_YOU_MISSILE;
++
++    mprf(MSGCH_PROMPT, "<lightmagenta>%s: %s!</lightmagenta>",
++         label, spell_title(bonus_spell));
++
++    struct ChaosChainGuard
++    {
++        bool prev_no_confirm;
++        ChaosChainGuard()
++            : prev_no_confirm(crawl_state.disables[DIS_CONFIRMATIONS])
++        {
++            crawl_state.disables.set(DIS_CONFIRMATIONS, true);
++            chaos_set_in_chain_cast(true);
++        }
++        ~ChaosChainGuard()
++        {
++            chaos_set_in_chain_cast(false);
++            crawl_state.disables.set(DIS_CONFIRMATIONS, prev_no_confirm);
++        }
++    } chain_guard;
++
++    // Calls _do_cast with actual_spell=false -> bypasses Silence completely!
++    _do_cast(bonus_spell, bonus_pow, chain_spd, chain_beam,
++             GOD_NO_GOD, false, false);
++}
++
+ /**
+  * Should this spell be aborted before casting properly starts, either because
+  * it can't legally be cast in this circumstance, or because the player opts
+@@ -2347,10 +2450,39 @@ spret your_spells(spell_type spell, int powc, bool actual_spell,
+             fail = spfail_chance - spfl;
+     }
+ 
++    // Chaos Mod: Overdrive critical spellpower surge (2x power!)
++    if (actual_spell && !chaos_in_chain_cast() && !force_failure && !fail)
++    {
++        const ChaosSpellMod &omod = chaos_get_spell_mod(spell);
++        if (omod.overdrive_chance > 0 && x_chance_in_y(omod.overdrive_chance, 100))
++        {
++            powc *= 2;
++            mprf(MSGCH_PROMPT, "<lightmagenta>Chaos Overdrive!</lightmagenta>");
++        }
++    }
++
+     dprf("Spell #%d, power=%d", spell, powc);
+ 
+     const coord_def orig_target_pos = beam.target;
+ 
++    // Chaos Mod: snapshot beneficial buff durations for Duration scaling
++    static const duration_type kChaosBuffDurs[] = {
++        DUR_HASTE, DUR_MIGHT, DUR_BRILLIANCE, DUR_AGILITY, DUR_RESISTANCE,
++        DUR_INVIS, DUR_FLIGHT, DUR_ICY_ARMOUR, DUR_SWIFTNESS,
++        DUR_DEATH_CHANNEL, DUR_VORTEX, DUR_CLEAVE, DUR_FROZEN_RAMPARTS,
++        DUR_CONFUSING_TOUCH, DUR_FUGUE, DUR_JINXBITE,
++        DUR_DETONATION_CATALYST, DUR_TOXIC_RADIANCE, DUR_NOXIOUS_BOG,
++        DUR_SILENCE,
++    };
++    int prev_buff_durs[ARRAYSZ(kChaosBuffDurs)] = {};
++    const int chaos_dur_pct = (actual_spell && !chaos_in_chain_cast())
++        ? chaos_get_spell_mod(spell).duration_pct : 100;
++    if (chaos_dur_pct != 100)
++    {
++        for (size_t i = 0; i < ARRAYSZ(kChaosBuffDurs); ++i)
++            prev_buff_durs[i] = you.duration[kChaosBuffDurs[i]];
++    }
++
+     spret cast_result = _do_cast(spell, powc, *target, beam, god,
+                                  force_failure || fail, actual_spell);
+ 
+@@ -2396,6 +2528,97 @@ spret your_spells(spell_type spell, int powc, bool actual_spell,
+         if (enkindled && --you.props[ENKINDLE_CHARGES_KEY].get_int() == 0)
+             end_enkindled_status();
+ 
++        // Chaos Mod: per-run spell side-effects (Speed, Duration, Vampiric, Mana Siphon, Boon, Echo, Wild Surge, Chains)
++        if (actual_spell && !chaos_in_chain_cast() && you.alive())
++        {
++            const ChaosSpellMod &cmod = chaos_get_spell_mod(spell);
++
++            if (cmod.speed_pct > 0 && cmod.speed_pct != 100)
++                you.time_taken = max(1, you.time_taken * cmod.speed_pct / 100);
++
++            if (chaos_dur_pct != 100)
++            {
++                for (size_t i = 0; i < ARRAYSZ(kChaosBuffDurs); ++i)
++                {
++                    const duration_type d = kChaosBuffDurs[i];
++                    if (you.duration[d] > prev_buff_durs[i])
++                    {
++                        const int gained = you.duration[d] - prev_buff_durs[i];
++                        const int scaled = max(1, gained * chaos_dur_pct / 100);
++                        you.duration[d] = min(prev_buff_durs[i] + scaled, 1000);
++                    }
++                }
++            }
++
++            if (cmod.vampiric_hp > 0 && you.hp < you.hp_max)
++                inc_hp(cmod.vampiric_hp);
++            else if (cmod.vampiric_hp < 0 && you.hp > 1)
++            {
++                const int drain = min(you.hp - 1, -cmod.vampiric_hp);
++                dec_hp(drain, false);
++            }
++
++            if (cmod.mana_siphon_chance > 0 && cmod.mana_siphon_amt > 0
++                && you.magic_points < you.max_magic_points
++                && x_chance_in_y(cmod.mana_siphon_chance, 100))
++            {
++                inc_mp(cmod.mana_siphon_amt);
++                mprf(MSGCH_PROMPT, "<lightcyan>Chaos Mana Siphon (+%d MP)!</lightcyan>",
++                     cmod.mana_siphon_amt);
++            }
++
++            if (cmod.boon_chance > 0 && x_chance_in_y(cmod.boon_chance, 100))
++            {
++                static const struct { duration_type dur; const char *name; } kBoons[] = {
++                    { DUR_HASTE,      "Haste" },
++                    { DUR_BRILLIANCE, "Brilliance" },
++                    { DUR_MIGHT,      "Might" },
++                    { DUR_RESISTANCE, "Resistance" },
++                    { DUR_AGILITY,    "Agility" },
++                };
++                const auto &boon = kBoons[random2(ARRAYSZ(kBoons))];
++                you.increase_duration(boon.dur, random_range(3, 6), 20);
++                mprf(MSGCH_PROMPT, "<yellow>Chaotic Boon: %s!</yellow>", boon.name);
++            }
++
++            if (cmod.echo_chance > 0 && chaos_is_echo_safe(spell)
++                && x_chance_in_y(cmod.echo_chance, 100))
++            {
++                chaos_trigger_bonus_spell(spell, powc, orig_target_pos, "Chaos Echo", true);
++            }
++
++            if (cmod.chain_spell_1 != SPELL_NO_SPELL
++                && x_chance_in_y(cmod.chain_chance_1, 100))
++            {
++                const int bpow = max(powc, calc_spell_power(cmod.chain_spell_1));
++                chaos_trigger_bonus_spell(cmod.chain_spell_1, bpow, orig_target_pos, "Chaos Side-Effect", false);
++            }
++
++            if (cmod.chain_spell_2 != SPELL_NO_SPELL
++                && x_chance_in_y(cmod.chain_chance_2, 100))
++            {
++                const int bpow = max(powc, calc_spell_power(cmod.chain_spell_2));
++                chaos_trigger_bonus_spell(cmod.chain_spell_2, bpow, orig_target_pos, "Chaos Chain Surge", false);
++            }
++
++            if (cmod.chain_spell_3 != SPELL_NO_SPELL
++                && x_chance_in_y(cmod.chain_chance_3, 100))
++            {
++                const int bpow = max(powc, calc_spell_power(cmod.chain_spell_3));
++                chaos_trigger_bonus_spell(cmod.chain_spell_3, bpow, orig_target_pos, "Chaos Cascade", false);
++            }
++
++            if (cmod.wild_surge_chance > 0
++                && x_chance_in_y(cmod.wild_surge_chance, 100))
++            {
++                const spell_type wspell = chaos_pick_wild_spell(spell);
++                const int bpow = max(powc, calc_spell_power(wspell));
++                chaos_trigger_bonus_spell(wspell, bpow, orig_target_pos, "Wild Magic Surge", false);
++            }
++
++            chaos_trigger_staff_resonance(spell, powc, orig_target_pos);
++        }
++
+         return spret::success;
+     }
+     case spret::fail:
+diff --git a/crawl-ref/source/spl-util.cc b/crawl-ref/source/spl-util.cc
+index daf3130..adb52f4 100644
+--- a/crawl-ref/source/spl-util.cc
++++ b/crawl-ref/source/spl-util.cc
+@@ -6,6 +6,7 @@
+ #include "AppHdr.h"
+ 
+ #include "spl-util.h"
++#include "chaos-mod.h"
+ 
+ #include <algorithm>
+ #include <cctype>
+@@ -567,6 +568,13 @@ int spell_mana(spell_type which_spell, bool real_spell)
+         if (you.duration[DUR_BRILLIANCE] || you.unrand_equipped(UNRAND_FOLLY))
+             cost = cost/2 + cost%2; // round up
+ 
++        // Chaos Mod: 1/3 MP cost rounded down (L1-L2 spells are free!) + per-run spell mod
++        cost = cost / 3;
++        const ChaosSpellMod &cmod = chaos_get_spell_mod(which_spell);
++        if (cmod.free_cast)
++            return 0;
++        cost = max(0, cost + cmod.mp_delta);
++
+         return cost;
+     }
+     return level;
+@@ -1021,11 +1029,23 @@ bool is_valid_spell(spell_type spell)
+            && _get_spell_list()[spell] != -1;
+ }
+ 
+-int spell_power_cap(spell_type spell)
++int spell_base_power_cap(spell_type spell)
+ {
+     return _seekspell(spell)->power_cap;
+ }
+ 
++int spell_power_cap(spell_type spell)
++{
++    int cap = _seekspell(spell)->power_cap;
++    if (cap > 0)
++    {
++        const ChaosSpellMod &cmod = chaos_get_spell_mod(spell);
++        if (cmod.power_pct > 100)
++            cap = min(300, cap * cmod.power_pct / 100);
++    }
++    return cap;
++}
++
+ /**
+  * Return the range of a given spell, possibly as cast by a specific actor at a
+  * specific power.
+@@ -1090,6 +1110,17 @@ int calc_spell_range(spell_type spell, int pow,
+         minrange++;
+     }
+ 
++    // Chaos Mod: per-run range shift (-2..+3) for player spells
++    if (allow_veh_bonus && maxrange > 1)
++    {
++        const ChaosSpellMod &cmod = chaos_get_spell_mod(spell);
++        if (cmod.range_bonus != 0)
++        {
++            maxrange = max(1, maxrange + cmod.range_bonus);
++            minrange = max(1, minrange + cmod.range_bonus);
++        }
++    }
++
+     if (minrange == maxrange)
+         return min(minrange, range_cap);
+ 
+@@ -1112,11 +1143,15 @@ int calc_spell_range(spell_type spell, int pow,
+ int spell_noise(spell_type spell)
+ {
+     const spell_flags flags = get_spell_flags(spell);
++    const ChaosSpellMod &cmod = chaos_get_spell_mod(spell);
+ 
+-    if (testbits(flags, spflag::silent))
++    if (testbits(flags, spflag::silent) || cmod.silent)
+         return 0;
+ 
+-    return spell_difficulty(spell);
++    int noise = spell_difficulty(spell);
++    if (cmod.booming)
++        noise = max(4, noise * 2);
++    return noise;
+ }
+ 
+ /**
+diff --git a/crawl-ref/source/spl-util.h b/crawl-ref/source/spl-util.h
+index bc0bf09..9abf345 100644
+--- a/crawl-ref/source/spl-util.h
++++ b/crawl-ref/source/spl-util.h
+@@ -71,6 +71,7 @@ bool del_spell_from_memory(spell_type spell);
+ int spell_mana(spell_type which_spell, bool real_spell = true);
+ int spell_difficulty(spell_type which_spell);
+ int spell_power_cap(spell_type spell);
++int spell_base_power_cap(spell_type spell);
+ int spell_range(spell_type spell, const actor* caster = nullptr, int pow = 1,
+                 bool ignore_los_reductions = false);
+ int calc_spell_range(spell_type spell, int pow,
+diff --git a/crawl-ref/source/sqldbm.cc b/crawl-ref/source/sqldbm.cc
+index 275e397..7168406 100644
+--- a/crawl-ref/source/sqldbm.cc
++++ b/crawl-ref/source/sqldbm.cc
+@@ -108,7 +108,11 @@ From SQLite's documentation:
+                 dbfile.c_str(), &db,
+                 readonly ? SQLITE_OPEN_READONLY :
+                 (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE),
++#ifdef __SWITCH__
++                "unix-none"
++#else
+                 nullptr
++#endif
+               )) != SQLITE_OK)
+     {
+         const string saveerr = error;
+diff --git a/crawl-ref/source/syscalls.cc b/crawl-ref/source/syscalls.cc
+index 9ca68c4..e50a068 100644
+--- a/crawl-ref/source/syscalls.cc
++++ b/crawl-ref/source/syscalls.cc
+@@ -30,6 +30,7 @@
+ #ifdef __ANDROID__
+ #define HAVE_STAT
+ #include "player.h"
++#include "switch-ui.h"
+ #include <errno.h>
+ #include <android/asset_manager.h>
+ #include <android/asset_manager_jni.h>
+@@ -68,23 +69,22 @@ int jni_ref_display_size()
+ 
+ bool jni_keyboard_control(int action)
+ {
+-    JNIEnv *env = Android_JNI_GetEnv();
+-    jclass sdlClass = env->FindClass("org/libsdl/app/SDLActivity");
+-
+-    if (!sdlClass)
+-        return false;
+-
+-    jmethodID mid =
+-        env->GetStaticMethodID(sdlClass, "jniKeyboardControl", "(I)Z");
+-    jboolean shown = env->CallStaticBooleanMethod(sdlClass, mid, action);
+-
+-    return shown;
++    // Chaos Mod: control our translucent in-house OpenGL keyboard instead of legacy Java KB
++    if (action == 0)
++        switch_set_keyboard_open(false);
++    else if (action == 2)
++        switch_toggle_keyboard();
++    // action == 1 (startup auto-show): keep closed until user taps KB
++    return switch_keyboard_is_open();
+ }
+ #endif
+ 
+ bool lock_file(int fd, bool write, bool wait)
+ {
+-#ifdef TARGET_OS_WINDOWS
++#ifdef __SWITCH__
++    UNUSED(fd); UNUSED(write); UNUSED(wait);
++    return true;
++#elif defined(TARGET_OS_WINDOWS)
+     OVERLAPPED pos;
+     pos.hEvent     = 0;
+     pos.Offset     = 0;
+@@ -106,7 +106,10 @@ bool lock_file(int fd, bool write, bool wait)
+ 
+ bool unlock_file(int fd)
+ {
+-#ifdef TARGET_OS_WINDOWS
++#ifdef __SWITCH__
++    UNUSED(fd);
++    return true;
++#elif defined(TARGET_OS_WINDOWS)
+     return !!UnlockFile((HANDLE)_get_osfhandle(fd), 0, 0, -1, -1);
+ #else
+     struct flock fl;
+diff --git a/crawl-ref/source/tilecell.cc b/crawl-ref/source/tilecell.cc
+index 6fb1c49..8e7d3ca 100644
+--- a/crawl-ref/source/tilecell.cc
++++ b/crawl-ref/source/tilecell.cc
+@@ -46,6 +46,7 @@ void packed_cell::clear()
+     travel_trail     = 0;
+     quad_glow        = 0;
+     disjunct         = 0;
++    chaos_aura       = 0;
+ }
+ 
+ bool packed_cell::operator ==(const packed_cell &other) const
+@@ -69,6 +70,7 @@ bool packed_cell::operator ==(const packed_cell &other) const
+     if (travel_trail != other.travel_trail) return false;
+     if (quad_glow != other.quad_glow) return false;
+     if (disjunct != other.disjunct) return false;
++    if (chaos_aura != other.chaos_aura) return false;
+ 
+     if (num_dngn_overlay != other.num_dngn_overlay) return false;
+     for (int i = 0; i < num_dngn_overlay; ++i)
+diff --git a/crawl-ref/source/tilecell.h b/crawl-ref/source/tilecell.h
+index 3f100ac..b15b7d3 100644
+--- a/crawl-ref/source/tilecell.h
++++ b/crawl-ref/source/tilecell.h
+@@ -49,6 +49,7 @@ struct packed_cell
+     char blood_rotation;
+     uint8_t travel_trail;
+     uint8_t disjunct;
++    uint8_t chaos_aura; // 0=none, 1=Magic, 2=Rare, 3=Unique, 4=Chaos Champion
+ 
+     tile_flavour flv;
+     tileidx_t fg;
+@@ -65,7 +66,7 @@ struct packed_cell
+                     is_blasphemy(false), is_liquefied(false),
+                     mangrove_water(false), awakened_forest(false),
+                     has_bfb_corpse(false), orb_glow(0), blood_rotation(0),
+-                    travel_trail(0), disjunct(false), fg(0), bg(0), cloud(0)
++                    travel_trail(0), disjunct(false), chaos_aura(0), fg(0), bg(0), cloud(0)
+                     {
+                         dngn_overlay.fill(0);
+                     }
+@@ -89,6 +90,7 @@ struct packed_cell
+                                         blood_rotation(c->blood_rotation),
+                                         travel_trail(c->travel_trail),
+                                         disjunct(c->disjunct),
++                                        chaos_aura(c->chaos_aura),
+                                         flv(c->flv),
+                                         fg(c->fg),
+                                         bg(c->bg),
+diff --git a/crawl-ref/source/tiledgnbuf.cc b/crawl-ref/source/tiledgnbuf.cc
+index 6b7e5ac..4e91b78 100644
+--- a/crawl-ref/source/tiledgnbuf.cc
++++ b/crawl-ref/source/tiledgnbuf.cc
+@@ -205,6 +205,7 @@ void DungeonCellBuffer::clear()
+     m_buf_wall.clear();
+     m_buf_feat.clear();
+     m_buf_feat_trans.clear();
++    m_buf_chaos_aura.clear();
+     m_buf_doll.clear();
+     m_buf_main_trans.clear();
+     m_buf_main.clear();
+@@ -241,6 +242,7 @@ void DungeonCellBuffer::draw_tiles()
+     m_buf_wall.draw();
+     m_buf_feat.draw();
+     m_buf_feat_trans.draw();
++    m_buf_chaos_aura.draw();
+     m_buf_doll.draw();
+     m_buf_main_trans.draw();
+     m_buf_main.draw();
+@@ -456,6 +458,46 @@ void DungeonCellBuffer::pack_background(int x, int y, const packed_cell &cell)
+                 m_buf_feat.add(TILE_TRAVEL_EXCLUSION_BG, x, y);
+         }
+ 
++        // Chaos Mod: glowing floor aura under Magic/Rare/Unique items & Chaos Champions
++        if (cell.chaos_aura > 0)
++        {
++            const bool oos = !!(bg & TILE_FLAG_UNSEEN);
++            const int div = oos ? 2 : 1;
++            VColour glow_col(85, 175, 255, static_cast<unsigned char>(55 / div));
++            VColour core_col(110, 195, 255, static_cast<unsigned char>(45 / div));
++            VColour rim_col(90, 185, 255, static_cast<unsigned char>(185 / div));
++
++            if (cell.chaos_aura == 2) // Rare (yellow)
++            {
++                glow_col = VColour(255, 215, 40, static_cast<unsigned char>(62 / div));
++                core_col = VColour(255, 235, 95, static_cast<unsigned char>(50 / div));
++                rim_col  = VColour(255, 225, 55, static_cast<unsigned char>(205 / div));
++            }
++            else if (cell.chaos_aura == 3) // Unique (orange-gold)
++            {
++                glow_col = VColour(255, 130, 20, static_cast<unsigned char>(76 / div));
++                core_col = VColour(255, 175, 55, static_cast<unsigned char>(60 / div));
++                rim_col  = VColour(255, 145, 30, static_cast<unsigned char>(225 / div));
++            }
++            else if (cell.chaos_aura == 4) // Chaos Champion (magenta-purple)
++            {
++                glow_col = VColour(210, 40, 245, static_cast<unsigned char>(78 / div));
++                core_col = VColour(245, 100, 255, static_cast<unsigned char>(60 / div));
++                rim_col  = VColour(235, 65, 255, static_cast<unsigned char>(230 / div));
++            }
++
++            const float fx = static_cast<float>(x);
++            const float fy = static_cast<float>(y);
++            // Soft outer glow + radiant inner core
++            m_buf_chaos_aura.add(fx + 0.06f, fy + 0.06f, fx + 0.94f, fy + 0.94f, glow_col);
++            m_buf_chaos_aura.add(fx + 0.20f, fy + 0.20f, fx + 0.80f, fy + 0.80f, core_col);
++            // Crisp 4-edge glowing rim
++            const float t = 0.06f;
++            m_buf_chaos_aura.add(fx + 0.02f, fy + 0.02f, fx + 0.98f, fy + 0.02f + t, rim_col);
++            m_buf_chaos_aura.add(fx + 0.02f, fy + 0.98f - t, fx + 0.98f, fy + 0.98f, rim_col);
++            m_buf_chaos_aura.add(fx + 0.02f, fy + 0.02f + t, fx + 0.02f + t, fy + 0.98f - t, rim_col);
++            m_buf_chaos_aura.add(fx + 0.98f - t, fy + 0.02f + t, fx + 0.98f, fy + 0.98f - t, rim_col);
++        }
+     }
+ }
+ 
+diff --git a/crawl-ref/source/tiledgnbuf.h b/crawl-ref/source/tiledgnbuf.h
+index 43da276..8c69044 100644
+--- a/crawl-ref/source/tiledgnbuf.h
++++ b/crawl-ref/source/tiledgnbuf.h
+@@ -56,6 +56,7 @@ protected:
+     TileBuffer m_buf_wall;
+     TileBuffer m_buf_feat;
+     SubmergedTileBuffer m_buf_feat_trans;
++    ShapeBuffer m_buf_chaos_aura;
+     SubmergedTileBuffer m_buf_doll;
+     SubmergedTileBuffer m_buf_main_trans;
+     TileBuffer m_buf_main;
+diff --git a/crawl-ref/source/tilereg-dgn.cc b/crawl-ref/source/tilereg-dgn.cc
+index f98ec9a..9bb9b7d 100644
+--- a/crawl-ref/source/tilereg-dgn.cc
++++ b/crawl-ref/source/tilereg-dgn.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm> // any_of
+ 
++#include "chaos-mod.h"
+ #include "cio.h"
+ #include "cloud.h"
+ #include "command.h"
+@@ -24,9 +25,11 @@
+ #include "macro.h"
+ #include "message.h"
+ #include "mon-util.h"
++#include "monster.h"
+ #include "nearby-danger.h"
+ #include "options.h"
+ #include "output.h"
++#include "player.h"
+ #include "prompt.h"
+ #include "religion.h"
+ #include "spl-book.h"
+@@ -106,7 +109,36 @@ void DungeonRegion::load_dungeon(const crawl_view_buffer &vbuf,
+             coord_def gc(x + m_cx_to_gx, y + m_cy_to_gy);
+ 
+             if (map_bounds(gc))
++            {
+                 pack_cell_overlays(coord_def(x, y), m_vbuf);
++
++                // Chaos Mod: glowing floor aura using real dungeon grid coord `gc`
++                auto &cell = m_vbuf(coord_def(x, y)).tile;
++                cell.chaos_aura = 0;
++                if (cell.map_knowledge.feat() != DNGN_UNSEEN && in_bounds(gc))
++                {
++                    const monster *mon = monster_at(gc);
++                    if (mon && mon->alive() && you.can_see(*mon)
++                        && mon->props.exists("chaos_champion"))
++                    {
++                        cell.chaos_aura = 4;
++                    }
++                    else if (const item_def *kitem = cell.map_knowledge.item())
++                    {
++                        int best_tier = chaos_get_item_tier(*kitem, true);
++                        if (you.see_cell(gc))
++                        {
++                            for (stack_iterator si(gc); si; ++si)
++                            {
++                                const int t = chaos_get_item_tier(*si, true);
++                                if (t > best_tier)
++                                    best_tier = t;
++                            }
++                        }
++                        cell.chaos_aura = static_cast<uint8_t>(best_tier);
++                    }
++                }
++            }
+         }
+ 
+     place_cursor(CURSOR_TUTORIAL, m_cursor[CURSOR_TUTORIAL]);
+diff --git a/crawl-ref/source/tilereg-grid.cc b/crawl-ref/source/tilereg-grid.cc
+index 36008fe..8461f89 100644
+--- a/crawl-ref/source/tilereg-grid.cc
++++ b/crawl-ref/source/tilereg-grid.cc
+@@ -78,6 +78,11 @@ void GridRegion::place_cursor(const coord_def &cursor)
+ 
+ void GridRegion::draw_desc(const char *desc)
+ {
++#if defined(__SWITCH__) || defined(__ANDROID__)
++    // Suppress sticky touch-cursor 1-line header text that overlaps UI icons on Switch/Android
++    UNUSED(desc);
++    return;
++#endif
+     ASSERT(m_tag_font);
+     ASSERT(desc);
+ 
+diff --git a/crawl-ref/source/tilesdl.cc b/crawl-ref/source/tilesdl.cc
+index 73390a4..e28c38d 100644
+--- a/crawl-ref/source/tilesdl.cc
++++ b/crawl-ref/source/tilesdl.cc
+@@ -4,6 +4,10 @@
+ 
+ #include "tilesdl.h"
+ 
++#if defined(__SWITCH__) || defined(__ANDROID__)
++# include "switch-ui.h"
++#endif
++
+ #include "ability.h"
+ #include "artefact.h"
+ #include "cio.h"
+@@ -344,6 +348,15 @@ bool TilesFramework::initialise()
+     if (!wm->init(&m_windowsz))
+         return false;
+ 
++#if defined(__SWITCH__) || defined(__ANDROID__)
++    switch_set_screen_size(m_windowsz.x, m_windowsz.y);
++    {
++        const int bar_h = switch_bar_height(m_windowsz.y);
++        if (m_windowsz.y > bar_h)
++            m_windowsz.y -= bar_h;
++    }
++#endif
++
+     wm->set_window_title(title.c_str());
+     wm->set_window_icon(icon_name);
+ 
+@@ -529,13 +542,29 @@ void TilesFramework::resize()
+     do_layout();
+     ui::resize(m_windowsz.x, m_windowsz.y);
+     if (wm)
++    {
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        coord_def full_sz(m_windowsz.x, switch_screen_height());
++        if (full_sz.y <= m_windowsz.y)
++            full_sz.y = m_windowsz.y + switch_bar_height(m_windowsz.y);
++        wm->resize(full_sz);
++#else
+         wm->resize(m_windowsz);
++#endif
++    }
+ }
+ 
+ void TilesFramework::resize_event(int w, int h)
+ {
+     m_windowsz.x = display_density.apply_game_scale(w);
+     m_windowsz.y = display_density.apply_game_scale(h);
++#if defined(__SWITCH__) || defined(__ANDROID__)
++    const int full_h = m_windowsz.y;
++    switch_set_screen_size(m_windowsz.x, full_h);
++    const int bar_h = switch_bar_height(full_h);
++    if (m_windowsz.y > bar_h)
++        m_windowsz.y -= bar_h;
++#endif
+     // TODO: does order of this call matter? This is based on a previous
+     // version where it was called from outside this function.
+     ui::resize(m_windowsz.x, m_windowsz.y);
+@@ -543,7 +572,12 @@ void TilesFramework::resize_event(int w, int h)
+     update_dpi();
+     calculate_default_options();
+     do_layout();
++#if defined(__SWITCH__) || defined(__ANDROID__)
++    coord_def full_sz(m_windowsz.x, full_h);
++    wm->resize(full_sz);
++#else
+     wm->resize(m_windowsz);
++#endif
+ }
+ 
+ int TilesFramework::handle_mouse(wm_mouse_event &event)
+@@ -701,6 +735,7 @@ int TilesFramework::getch_ck()
+ 
+                     // update_alt_text() handlers may depend on data set in handle_mouse() handler
+                     m_region_msg->alt_text().clear();
++#if !defined(__SWITCH__) && !defined(__ANDROID__)
+                     if (m_cur_loc.reg)
+                         m_cur_loc.reg->update_alt_text(m_region_msg->alt_text());
+                     if (prev_msg_alt_text != m_region_msg->alt_text())
+@@ -708,6 +743,7 @@ int TilesFramework::getch_ck()
+                         prev_msg_alt_text = m_region_msg->alt_text();
+                         set_need_redraw();
+                     }
++#endif
+ 
+                     wm->remove_timer(m_tooltip_timer_id);
+                     m_tooltip_timer_id = wm->set_timer(Options.tile_tooltip_ms, &_timer_callback);
+@@ -1358,6 +1394,9 @@ void TilesFramework::redraw()
+         m_tip_font->render_tooltip(m_mouse.x, m_mouse.y,
+                 formatted_string(m_tooltip), min_pos, max_pos);
+     }
++#if defined(__SWITCH__) || defined(__ANDROID__)
++    switch_draw_touch_bar(m_crt_font, switch_screen_width(), switch_screen_height());
++#endif
+     wm->swap_buffers();
+ 
+     m_last_tick_redraw = wm->get_ticks();
+diff --git a/crawl-ref/source/ui.cc b/crawl-ref/source/ui.cc
+index 744b710..e71f411 100644
+--- a/crawl-ref/source/ui.cc
++++ b/crawl-ref/source/ui.cc
+@@ -11,6 +11,10 @@
+ #include <cwctype>
+ 
+ #include "ui.h"
++
++#if defined(__SWITCH__) || defined(__ANDROID__)
++# include "switch-ui.h"
++#endif
+ #include "cio.h"
+ #include "macro.h"
+ #include "state.h"
+@@ -2603,7 +2607,12 @@ void UIRoot::swap_buffers()
+     needs_swap = false;
+ #ifdef USE_TILE_LOCAL
+     if (wm)
++    {
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        switch_draw_touch_bar(tiles.get_crt_font(), switch_screen_width(), switch_screen_height());
++#endif
+         wm->swap_buffers();
++    }
+ #else
+     update_screen();
+ #endif
+diff --git a/crawl-ref/source/unicode.h b/crawl-ref/source/unicode.h
+index 8c423eb..b4a3af3 100644
+--- a/crawl-ref/source/unicode.h
++++ b/crawl-ref/source/unicode.h
+@@ -42,7 +42,7 @@ static inline string mb_to_utf8(const string &s)
+ 
+ int wclen(char32_t c);
+ 
+-#ifndef UNIX
++#if !defined(UNIX) || defined(__SWITCH__)
+ int wcwidth(char32_t c);
+ #endif
+ 
+diff --git a/crawl-ref/source/wcwidth.cc b/crawl-ref/source/wcwidth.cc
+index 06daf41..d3190d1 100644
+--- a/crawl-ref/source/wcwidth.cc
++++ b/crawl-ref/source/wcwidth.cc
+@@ -61,7 +61,7 @@
+ 
+ #include "AppHdr.h"
+ 
+-#ifndef UNIX
++#if !defined(UNIX) || defined(__SWITCH__)
+ #include "unicode.h"
+ 
+ struct interval
+diff --git a/crawl-ref/source/windowmanager-sdl.cc b/crawl-ref/source/windowmanager-sdl.cc
+index d5d1a42..1cdd8da 100644
+--- a/crawl-ref/source/windowmanager-sdl.cc
++++ b/crawl-ref/source/windowmanager-sdl.cc
+@@ -5,6 +5,10 @@
+ 
+ #include "windowmanager-sdl.h"
+ 
++#if defined(__SWITCH__) || defined(__ANDROID__)
++# include "switch-ui.h"
++#endif
++
+ #include "sound.h"      // Needs to be here because WINMM_PLAY_SOUNDS is used below
+ 
+ #ifdef __ANDROID__
+@@ -461,6 +465,11 @@ int SDLWrapper::init(coord_def *m_windowsz)
+     int cur_display;
+ #ifdef __ANDROID__
+     cur_display = 0;
++#elif defined(__SWITCH__)
++    cur_display = 0;
++    SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
++    if (SDL_NumJoysticks() > 0 && SDL_IsGameController(0))
++        SDL_GameControllerOpen(0);
+ #else
+     // find the current display, based on the mouse position
+     // TODO: probably want to allow configuring this?
+@@ -496,6 +505,13 @@ int SDLWrapper::init(coord_def *m_windowsz)
+     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+     SDL_SetHint(SDL_HINT_ANDROID_SEPARATE_MOUSE_AND_TOUCH, "1");
+     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
++#elif defined(__SWITCH__)
++    _desktop_width  = SWITCH_SCREEN_W;
++    _desktop_height = SWITCH_SCREEN_H;
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
++    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
++    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
+ #endif
+ 
+     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+@@ -513,8 +529,10 @@ int SDLWrapper::init(coord_def *m_windowsz)
+ 
+     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0");
+ 
+-#ifdef USE_GLES
++#if defined(USE_GLES) && !defined(__SWITCH__)
+     unsigned int flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
++#elif defined(__SWITCH__)
++    unsigned int flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN_DESKTOP;
+ #else
+     unsigned int flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+                          | SDL_WINDOW_ALLOW_HIGHDPI;
+@@ -593,11 +611,21 @@ int SDLWrapper::init(coord_def *m_windowsz)
+         return false;
+     }
+ 
++    init_hidpi();
++
+     int x, y;
+     SDL_GetWindowSize(m_window, &x, &y);
++#ifdef __SWITCH__
++    m_windowsz->x = SWITCH_SCREEN_W;
++    m_windowsz->y = SWITCH_SCREEN_H;
++    switch_set_screen_size(SWITCH_SCREEN_W, SWITCH_SCREEN_H);
++#else
+     m_windowsz->x = display_density.apply_game_scale(x);
+     m_windowsz->y = display_density.apply_game_scale(y);
+-    init_hidpi();
++# ifdef __ANDROID__
++    switch_set_screen_size(m_windowsz->x, m_windowsz->y);
++# endif
++#endif
+ 
+     SDL_GL_GetDrawableSize(m_window, &x, &y);
+     if (Options.tile_window_limit_size)
+@@ -617,16 +645,29 @@ int SDLWrapper::init(coord_def *m_windowsz)
+ 
+ int SDLWrapper::screen_width() const
+ {
++#ifdef __SWITCH__
++    return SWITCH_SCREEN_W;
++#else
+     int w, dummy;
+     SDL_GetWindowSize(m_window, &w, &dummy);
+     return display_density.apply_game_scale(w);
++#endif
+ }
+ 
+ int SDLWrapper::screen_height() const
+ {
++#ifdef __SWITCH__
++    return SWITCH_SCREEN_H - SWITCH_BAR_H;
++#elif defined(__ANDROID__)
++    int dummy, h;
++    SDL_GetWindowSize(m_window, &dummy, &h);
++    const int fh = display_density.apply_game_scale(h);
++    return fh - switch_bar_height(fh);
++#else
+     int dummy, h;
+     SDL_GetWindowSize(m_window, &dummy, &h);
+     return display_density.apply_game_scale(h);
++#endif
+ }
+ 
+ int SDLWrapper::desktop_width() const
+@@ -737,7 +778,19 @@ void SDLWrapper::resize(coord_def &m_windowsz)
+     coord_def m_drawablesz;
+     init_hidpi();
+     SDL_GL_GetDrawableSize(m_window, &(m_drawablesz.x), &(m_drawablesz.y));
++#ifdef __SWITCH__
++    // Always render logical SWITCH_SCREEN_W x SWITCH_SCREEN_H (1920x1080) scaled smoothly
++    // to the live framebuffer (handles Handheld 720p, Docked 1080p, and Eden resizing!)
++    if (m_drawablesz.x <= 0 || m_drawablesz.y <= 0)
++        m_drawablesz = coord_def(SWITCH_SCREEN_W, SWITCH_SCREEN_H);
++    switch_set_screen_size(SWITCH_SCREEN_W, SWITCH_SCREEN_H);
++    glmanager->reset_view_for_resize(coord_def(SWITCH_SCREEN_W, SWITCH_SCREEN_H), m_drawablesz);
++#else
++# ifdef __ANDROID__
++    switch_set_screen_size(m_windowsz.x, m_windowsz.y);
++# endif
+     glmanager->reset_view_for_resize(m_windowsz, m_drawablesz);
++#endif
+ }
+ 
+ unsigned int SDLWrapper::get_ticks() const
+@@ -807,13 +860,28 @@ void SDLWrapper::set_mouse_cursor(mouse_cursor_type type)
+ unsigned short SDLWrapper::get_mouse_state(int *x, int *y) const
+ {
+     Uint32 state = SDL_GetMouseState(x, y);
++#ifdef __SWITCH__
++    int ww = SWITCH_SCREEN_W, wh = SWITCH_SCREEN_H;
++    SDL_GetWindowSize(m_window, &ww, &wh);
++    if (x && ww > 0)
++        *x = (*x) * SWITCH_SCREEN_W / ww;
++    if (y && wh > 0)
++        *y = (*y) * SWITCH_SCREEN_H / wh;
++#else
+     if (x)
+         *x = display_density.apply_game_scale(*x);
+     if (y)
+         *y = display_density.apply_game_scale(*y);
++#endif
+     unsigned short ret = 0;
+     if (state & SDL_BUTTON(SDL_BUTTON_LEFT))
++    {
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        ret |= switch_rclick_mode() ? wm_mouse_event::RIGHT : wm_mouse_event::LEFT;
++#else
+         ret |= wm_mouse_event::LEFT;
++#endif
++    }
+     if (state & SDL_BUTTON(SDL_BUTTON_RIGHT))
+         ret |= wm_mouse_event::RIGHT;
+     if (state & SDL_BUTTON(SDL_BUTTON_MIDDLE))
+@@ -943,8 +1011,25 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
+         // event below.
+     }
+ 
++#ifdef __SWITCH__
++    // Cap idle waits so Eden window resizes refresh automatically (~4 Hz) without needing a click
++    const int wait_ms = (timeout > 250) ? 250 : timeout;
++    if (!SDL_WaitEventTimeout(&sdlevent, wait_ms))
++    {
++        static Uint32 s_last_expose = 0;
++        const Uint32 now = SDL_GetTicks();
++        if (timeout > 250 && (now - s_last_expose >= 250))
++        {
++            s_last_expose = now;
++            event->type = WME_EXPOSE;
++            return 1;
++        }
++        return 0;
++    }
++#else
+     if (!SDL_WaitEventTimeout(&sdlevent, timeout))
+         return 0;
++#endif
+ 
+     if (sdlevent.type != SDL_TEXTINPUT)
+         prev_keycode = 0;
+@@ -954,6 +1039,18 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
+     {
+     case SDL_WINDOWEVENT:
+         SDL_SetModState(KMOD_NONE);
++#ifdef __SWITCH__
++        if (sdlevent.window.event == SDL_WINDOWEVENT_RESIZED
++            || sdlevent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
++        {
++            coord_def dsz(SWITCH_SCREEN_W, SWITCH_SCREEN_H);
++            SDL_GL_GetDrawableSize(m_window, &dsz.x, &dsz.y);
++            if (dsz.x > 0 && dsz.y > 0)
++                glmanager->reset_view_for_resize(coord_def(SWITCH_SCREEN_W, SWITCH_SCREEN_H), dsz);
++            event->type = WME_EXPOSE;
++            return 1;
++        }
++#endif
+         _translate_window_event(sdlevent.window, *event);
+         break;
+     case SDL_KEYDOWN:
+@@ -998,17 +1095,154 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
+         return send_textinput(event);
+     }
+     case SDL_MOUSEMOTION:
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        {
++# ifdef __SWITCH__
++            int ww = SWITCH_SCREEN_W, wh = SWITCH_SCREEN_H;
++            SDL_GetWindowSize(m_window, &ww, &wh);
++            const int fw = SWITCH_SCREEN_W, fh = SWITCH_SCREEN_H;
++            const int lx = (ww > 0) ? (sdlevent.motion.x * SWITCH_SCREEN_W / ww) : sdlevent.motion.x;
++            const int ly = (wh > 0) ? (sdlevent.motion.y * SWITCH_SCREEN_H / wh) : sdlevent.motion.y;
++# else
++            const int fw = switch_screen_width(), fh = switch_screen_height();
++            const int lx = display_density.apply_game_scale(sdlevent.motion.x);
++            const int ly = display_density.apply_game_scale(sdlevent.motion.y);
++# endif
++            if (switch_point_in_overlay(lx, ly, fw, fh))
++                return 0;
++            event->type = WME_MOUSEMOTION;
++            _translate_event(sdlevent.motion, event->mouse_event);
++            event->mouse_event.px = lx;
++            event->mouse_event.py = ly;
++            break;
++        }
++#endif
+         event->type = WME_MOUSEMOTION;
+         _translate_event(sdlevent.motion, event->mouse_event);
+         break;
+     case SDL_MOUSEBUTTONUP:
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        {
++# ifdef __SWITCH__
++            int ww = SWITCH_SCREEN_W, wh = SWITCH_SCREEN_H;
++            SDL_GetWindowSize(m_window, &ww, &wh);
++            const int fw = SWITCH_SCREEN_W, fh = SWITCH_SCREEN_H;
++            const int lx = (ww > 0) ? (sdlevent.button.x * SWITCH_SCREEN_W / ww) : sdlevent.button.x;
++            const int ly = (wh > 0) ? (sdlevent.button.y * SWITCH_SCREEN_H / wh) : sdlevent.button.y;
++# else
++            const int fw = switch_screen_width(), fh = switch_screen_height();
++            const int lx = display_density.apply_game_scale(sdlevent.button.x);
++            const int ly = display_density.apply_game_scale(sdlevent.button.y);
++# endif
++            const bool was_rclick = (sdlevent.button.button == SDL_BUTTON_LEFT)
++                                    && switch_rclick_consume_up();
++            if (switch_point_in_overlay(lx, ly, fw, fh))
++                return 0;
++            event->type = WME_MOUSEBUTTONUP;
++            _translate_event(sdlevent.button, event->mouse_event);
++            if (was_rclick)
++            {
++                event->mouse_event.button = wm_mouse_event::RIGHT;
++                if (event->mouse_event.held & wm_mouse_event::LEFT)
++                    event->mouse_event.held = (event->mouse_event.held & ~wm_mouse_event::LEFT) | wm_mouse_event::RIGHT;
++            }
++            event->mouse_event.px = lx;
++            event->mouse_event.py = ly;
++            break;
++        }
++#endif
+         event->type = WME_MOUSEBUTTONUP;
+         _translate_event(sdlevent.button, event->mouse_event);
+         break;
+     case SDL_MOUSEBUTTONDOWN:
++#if defined(__SWITCH__) || defined(__ANDROID__)
++        {
++# ifdef __SWITCH__
++            int ww = SWITCH_SCREEN_W, wh = SWITCH_SCREEN_H;
++            SDL_GetWindowSize(m_window, &ww, &wh);
++            const int fw = SWITCH_SCREEN_W, fh = SWITCH_SCREEN_H;
++            const int lx = (ww > 0) ? (sdlevent.button.x * SWITCH_SCREEN_W / ww) : sdlevent.button.x;
++            const int ly = (wh > 0) ? (sdlevent.button.y * SWITCH_SCREEN_H / wh) : sdlevent.button.y;
++# else
++            const int fw = switch_screen_width(), fh = switch_screen_height();
++            const int lx = display_density.apply_game_scale(sdlevent.button.x);
++            const int ly = display_density.apply_game_scale(sdlevent.button.y);
++# endif
++            if (switch_point_in_overlay(lx, ly, fw, fh))
++            {
++                if (sdlevent.button.button != SDL_BUTTON_LEFT)
++                    return 0;
++                int bar_key = 0;
++                bool bar_redraw = false;
++                if (switch_handle_touch_bar(lx, ly, fw, fh, bar_key, bar_redraw))
++                {
++                    if (bar_key != 0)
++                    {
++                        event->type = WME_KEYDOWN;
++                        event->key.state = 1;
++                        event->key.keysym.scancode = 0;
++                        event->key.keysym.key_mod = 0;
++                        event->key.keysym.unicode = bar_key;
++                        event->key.keysym.sym = bar_key;
++                        return 1;
++                    }
++                    if (bar_redraw)
++                    {
++                        event->type = WME_EXPOSE;
++                        return 1;
++                    }
++                }
++                return 0;
++            }
++            event->type = WME_MOUSEBUTTONDOWN;
++            _translate_event(sdlevent.button, event->mouse_event);
++            if (sdlevent.button.button == SDL_BUTTON_LEFT && switch_rclick_consume_down())
++            {
++                event->mouse_event.button = wm_mouse_event::RIGHT;
++                if (event->mouse_event.held & wm_mouse_event::LEFT)
++                    event->mouse_event.held = (event->mouse_event.held & ~wm_mouse_event::LEFT) | wm_mouse_event::RIGHT;
++            }
++            event->mouse_event.px = lx;
++            event->mouse_event.py = ly;
++            break;
++        }
++#endif
+         event->type = WME_MOUSEBUTTONDOWN;
+         _translate_event(sdlevent.button, event->mouse_event);
+         break;
++#ifdef __SWITCH__
++    case SDL_CONTROLLERBUTTONDOWN:
++    {
++        int ckey = 0;
++        switch (sdlevent.cbutton.button)
++        {
++        case SDL_CONTROLLER_BUTTON_DPAD_UP:       ckey = CK_UP; break;
++        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     ckey = CK_DOWN; break;
++        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:     ckey = CK_LEFT; break;
++        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    ckey = CK_RIGHT; break;
++        case SDL_CONTROLLER_BUTTON_A:             ckey = CK_ENTER; break;
++        case SDL_CONTROLLER_BUTTON_B:             ckey = ESCAPE; break;
++        case SDL_CONTROLLER_BUTTON_X:             ckey = 'o'; break;
++        case SDL_CONTROLLER_BUTTON_Y:             ckey = '\t'; break;
++        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  ckey = '5'; break;
++        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: ckey = 'z'; break;
++        case SDL_CONTROLLER_BUTTON_START:         ckey = 'S'; break;
++        case SDL_CONTROLLER_BUTTON_BACK:
++            switch_toggle_keyboard();
++            event->type = WME_EXPOSE;
++            return 1;
++        default:
++            return 0;
++        }
++        event->type = WME_KEYDOWN;
++        event->key.state = 1;
++        event->key.keysym.scancode = 0;
++        event->key.keysym.key_mod = 0;
++        event->key.keysym.unicode = ckey;
++        event->key.keysym.sym = ckey;
++        return 1;
++    }
++#endif
+     case SDL_MOUSEWHEEL:
+         event->type = WME_MOUSEWHEEL;
+         _translate_wheel_event(sdlevent.wheel, event->mouse_event);
+@@ -1061,6 +1295,20 @@ void SDLWrapper::remove_timer(unsigned int& timer_id)
+ 
+ void SDLWrapper::swap_buffers()
+ {
++#ifdef __SWITCH__
++    // Continuously sync GL viewport with live Switch/Eden framebuffer size
++    // (fixes Docked 1080p, Handheld 720p, and live Eden window resizing!)
++    static int s_last_dw = 0, s_last_dh = 0;
++    int dw = 0, dh = 0;
++    SDL_GL_GetDrawableSize(m_window, &dw, &dh);
++    if (dw > 0 && dh > 0 && (dw != s_last_dw || dh != s_last_dh))
++    {
++        s_last_dw = dw;
++        s_last_dh = dh;
++        glmanager->reset_view_for_resize(coord_def(SWITCH_SCREEN_W, SWITCH_SCREEN_H),
++                                         coord_def(dw, dh));
++    }
++#endif
+     SDL_GL_SwapWindow(m_window);
+ }
+ 
+diff --git a/crawl-ref/source/chaos-mod.h b/crawl-ref/source/chaos-mod.h
+new file mode 100644
+index 0000000..fc38139
+--- /dev/null
++++ b/crawl-ref/source/chaos-mod.h
+@@ -0,0 +1,130 @@
++#pragma once
++
++#include "coord-def.h"
++#include "item-def.h"
++#include "mgen-enum.h"
++#include "spell-type.h"
++#include <string>
++
++class monster;
++
++// DCSS Chaos Edition v1.0
++// Core principle: Things can go WILD, and VERY POWERFUL spells or equipment
++// can appear, but ONLY BY LUCK.
++
++struct ChaosSpellMod
++{
++    int power_pct          = 100;   // 50%..250% spellpower
++    int mp_delta           = 0;     // -2..+2 MP added after 1/3 MP floor
++    bool free_cast         = false; // Forces 0 MP cost
++    int range_bonus        = 0;     // -2..+3 LOS range
++    int fail_ease          = 0;     // -3..+3 effective spell level shift (+ = easier, - = harder)
++    bool silent            = false; // Zero casting noise
++    bool booming           = false; // 2x casting noise
++    int vampiric_hp        = 0;     // +1..+3 HP healed, or -1..-2 Blood Price (non-lethal)
++    int echo_chance        = 0;     // 15..60% chance to cast the spell a second time
++
++    // Additional chaotic spell procs
++    int wild_surge_chance  = 0;     // 15..55% chance to cast a random pool spell every cast
++    int overdrive_chance   = 0;     // 15..45% chance for 2x spellpower critical surge
++    int mana_siphon_chance = 0;     // 20..65% chance to restore MP on cast
++    int mana_siphon_amt    = 0;     // 1..3 MP restored when Mana Siphon procs
++    int boon_chance        = 0;     // 15..45% chance for a random short buff
++
++    // Wild beam / geometry / tempo / duration modifiers
++    int damage_pct         = 100;   // 50%..250% direct beam damage (scales past power cap!)
++    int aoe_bonus          = 0;     // +1..+2 blast radius (explosive AoE!)
++    bool pierce            = false; // Bolts pierce through lines of enemies
++    bool bouncy            = false; // Bolts ricochet off solid walls
++    int speed_pct          = 100;   // 50%..150% casting time (<100 Quick-Cast, >100 Slow-Cast)
++    int duration_pct       = 100;   // 60%..250% buff duration
++
++    // Chain side-effect spells triggered on cast (never recurse; up to 3!)
++    spell_type chain_spell_1  = SPELL_NO_SPELL;
++    int        chain_chance_1 = 0; // 15..85%
++    spell_type chain_spell_2  = SPELL_NO_SPELL;
++    int        chain_chance_2 = 0; // 15..65%
++    spell_type chain_spell_3  = SPELL_NO_SPELL;
++    int        chain_chance_3 = 0; // 15..50%
++
++    bool has_any_mod() const
++    {
++        return power_pct != 100
++            || mp_delta != 0
++            || free_cast
++            || range_bonus != 0
++            || fail_ease != 0
++            || silent
++            || booming
++            || vampiric_hp != 0
++            || echo_chance > 0
++            || wild_surge_chance > 0
++            || overdrive_chance > 0
++            || mana_siphon_chance > 0
++            || boon_chance > 0
++            || damage_pct != 100
++            || aoe_bonus > 0
++            || pierce
++            || bouncy
++            || speed_pct != 100
++            || duration_pct != 100
++            || chain_spell_1 != SPELL_NO_SPELL
++            || chain_spell_2 != SPELL_NO_SPELL
++            || chain_spell_3 != SPELL_NO_SPELL;
++    }
++};
++
++// Heavy-tailed luck roll: 0=Normal (84%), 1=Magic (11%), 2=Rare (4%), 3=Unique (1%)
++int chaos_roll_loot_tier();
++
++// Expands randart property count & quality budget on lucky rolls (up to 8-12+ modifiers!)
++void chaos_boost_randart_budget(const item_def &item, int &quality,
++                                int &max_properties, int &extra_dup_bonus);
++
++// Applies high-variance loot lottery to newly generated weapons, armour, jewellery, staves
++void chaos_maybe_mutate_item(item_def &item, int item_level, int force_min_tier = 0);
++
++// Preserves highest Chaos rarity & On-Evoke Magic when merging wand stacks
++void chaos_merge_wand_props(item_def &dest, const item_def &src);
++
++// Item rarity tier (0=Normal, 1=Magic, 2=Rare, 3=Unique)
++int chaos_get_item_tier(const item_def &item, bool allow_unidentified = false);
++
++// Menu/text colour override for Chaos rarity items (-1 for Normal / vanilla colour)
++int chaos_item_rarity_colour(const item_def &item);
++
++// Formatted rarity header for describe_item() (empty string for Normal items)
++std::string chaos_item_rarity_banner(const item_def &item);
++
++// Deterministic per-run spell modifier lookup (seeded by you.game_seed + spell)
++const ChaosSpellMod &chaos_get_spell_mod(spell_type spell);
++
++// Pick a fresh random spell from the safe chain pool for Wild Magic Surge
++spell_type chaos_pick_wild_spell(spell_type exclude);
++
++// Whether a spell is safe to double-cast via Chaos Echo
++bool chaos_is_echo_safe(spell_type spell);
++
++// Formatted description snippet for describe_spell()
++std::string chaos_spell_description(spell_type spell);
++
++// Recursion guard for chained / echoed spell casts
++bool chaos_in_chain_cast();
++void chaos_set_in_chain_cast(bool active);
++
++// Shared Silence-proof bonus spell executor (implemented in spl-cast.cc)
++void chaos_trigger_bonus_spell(spell_type bonus_spell, int bonus_pow,
++                               coord_def orig_target_pos, const char *label,
++                               bool is_echo);
++
++// Item side-effect runtime hooks (all immune to Silence!)
++void chaos_trigger_on_hit_items(coord_def target_pos);
++void chaos_trigger_on_hurt_items(mid_t source);
++void chaos_trigger_on_evoke_item(const item_def &item);
++void chaos_trigger_on_evoke_spell(spell_type sp, int chance);
++void chaos_trigger_staff_resonance(spell_type spell, int powc, coord_def target_pos);
++void chaos_tick_item_auras();
++
++// Chaos Champion monsters & Weapon On-Kill magic hooks
++void chaos_maybe_make_champion(monster &mon);
++void chaos_on_monster_killed(const monster &mons, coord_def mwhere, bool player_kill);
+diff --git a/crawl-ref/source/chaos-mod.cc b/crawl-ref/source/chaos-mod.cc
+new file mode 100644
+index 0000000..805b39f
+--- /dev/null
++++ b/crawl-ref/source/chaos-mod.cc
+@@ -0,0 +1,1746 @@
++#include "AppHdr.h"
++
++#include "chaos-mod.h"
++
++#include "artefact.h"
++#include "beam.h"
++#include "branch.h"
++#include "defines.h"
++#include "env.h"
++#include "item-prop.h"
++#include "items.h"
++#include "makeitem.h"
++#include "mapdef.h"
++#include "message.h"
++#include "mon-util.h"
++#include "monster.h"
++#include "player.h"
++#include "random.h"
++#include "religion.h"
++#include "spl-cast.h"
++#include "spl-util.h"
++#include "spl-zap.h"
++#include "state.h"
++#include "stringutil.h"
++#include "terrain.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <vector>
++
++using std::string;
++
++namespace
++{
++    // Fast deterministic SplitMix64 PRNG so spell modifiers never perturb game RNG
++    struct SplitMix64
++    {
++        uint64_t state;
++        explicit SplitMix64(uint64_t s) : state(s) {}
++
++        uint64_t next()
++        {
++            uint64_t z = (state += 0x9E3779B97F4A7C15ULL);
++            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
++            z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
++            return z ^ (z >> 31);
++        }
++
++        int range(int lo, int hi)
++        {
++            if (hi <= lo)
++                return lo;
++            return lo + static_cast<int>(next() % static_cast<uint64_t>(hi - lo + 1));
++        }
++
++        bool pct(int p)
++        {
++            return range(1, 100) <= p;
++        }
++    };
++
++    // Curated pool of fun, safe-to-chain spells that work cleanly via _do_cast
++    // without extra interactive prompts.
++    const spell_type kChainSpellPool[] = {
++        SPELL_MAGIC_DART,
++        SPELL_SHOCK,
++        SPELL_SCORCH,
++        SPELL_STONE_ARROW,
++        SPELL_POISONOUS_VAPOURS,
++        SPELL_FOXFIRE,
++        SPELL_MEPHITIC_CLOUD,
++        SPELL_CALL_IMP,
++        SPELL_SUMMON_SMALL_MAMMAL,
++        SPELL_CALL_CANINE_FAMILIAR,
++        SPELL_SLOW,
++        SPELL_BECKONING,
++        SPELL_TUKIMAS_DANCE,
++        SPELL_SWIFTNESS,
++        SPELL_BLINK,
++        SPELL_DISPERSAL,
++        SPELL_OZOCUBUS_ARMOUR,
++        SPELL_FROZEN_RAMPARTS,
++        SPELL_ISKENDERUNS_MYSTIC_BLAST,
++        SPELL_FIREBALL,
++        SPELL_ICEBLAST,
++        SPELL_ARCJOLT,
++        SPELL_PLASMA_BEAM,
++        SPELL_LEHUDIBS_CRYSTAL_SPEAR,
++        SPELL_FREEZING_CLOUD,
++        SPELL_STARBURST,
++        SPELL_IGNITION,
++        SPELL_CHAIN_LIGHTNING,
++        SPELL_FIRE_STORM,
++        SPELL_OZOCUBUS_REFRIGERATION,
++        SPELL_SHATTER,
++    };
++
++    constexpr int kChainPoolSize = static_cast<int>(sizeof(kChainSpellPool) / sizeof(kChainSpellPool[0]));
++
++    // Melee/close-range safe pool for item On-Hit and Retaliation procs (never self-blasts!)
++    const spell_type kMeleeSafeSpellPool[] = {
++        SPELL_MAGIC_DART,
++        SPELL_SHOCK,
++        SPELL_SCORCH,
++        SPELL_STONE_ARROW,
++        SPELL_POISONOUS_VAPOURS,
++        SPELL_FOXFIRE,
++        SPELL_CALL_IMP,
++        SPELL_SUMMON_SMALL_MAMMAL,
++        SPELL_CALL_CANINE_FAMILIAR,
++        SPELL_SLOW,
++        SPELL_BECKONING,
++        SPELL_SWIFTNESS,
++        SPELL_OZOCUBUS_ARMOUR,
++        SPELL_FROZEN_RAMPARTS,
++        SPELL_ARCJOLT,
++        SPELL_PLASMA_BEAM,
++        SPELL_LEHUDIBS_CRYSTAL_SPEAR,
++        SPELL_STARBURST,
++        SPELL_IGNITION,
++        SPELL_OZOCUBUS_REFRIGERATION,
++        SPELL_CHAIN_LIGHTNING,
++    };
++
++    constexpr int kMeleeSafePoolSize = static_cast<int>(sizeof(kMeleeSafeSpellPool) / sizeof(kMeleeSafeSpellPool[0]));
++
++    enum ChaosAuraType
++    {
++        CHAOS_AURA_NONE = 0,
++        CHAOS_AURA_MIGHT = 1,
++        CHAOS_AURA_BRILLIANCE = 2,
++        CHAOS_AURA_AGILITY = 3,
++        CHAOS_AURA_RESISTANCE = 4,
++        CHAOS_AURA_FROST = 5,
++        CHAOS_AURA_REGEN = 6,
++        CHAOS_AURA_ARCANE_FLOW = 7,
++        CHAOS_AURA_HASTE = 8,
++    };
++
++    const char *chaos_aura_name(int aura)
++    {
++        switch (aura)
++        {
++        case CHAOS_AURA_MIGHT:       return "Aura of Might";
++        case CHAOS_AURA_BRILLIANCE:  return "Aura of Brilliance";
++        case CHAOS_AURA_AGILITY:     return "Aura of Agility";
++        case CHAOS_AURA_RESISTANCE:  return "Aura of Resistance (rF+/rC+/rElec/rPois)";
++        case CHAOS_AURA_FROST:       return "Aura of Frost (Ozocubu's Armour)";
++        case CHAOS_AURA_REGEN:       return "Aura of Vitality (+1 HP every 3 turns)";
++        case CHAOS_AURA_ARCANE_FLOW: return "Aura of Arcane Flow (+1 MP every 3 turns)";
++        case CHAOS_AURA_HASTE:       return "Aura of Haste";
++        default:                     return "";
++        }
++    }
++
++    int chaos_spell_pool_weight(spell_type sp, int max_spell_lvl = 9)
++    {
++        const int lvl = spell_difficulty(sp);
++        if (lvl > max_spell_lvl)
++            return 0;
++        if (lvl >= 7)
++            return 2;
++        if (lvl >= 4)
++            return 5;
++        return 10;
++    }
++
++    spell_type pick_weighted_melee_spell(int max_spell_lvl)
++    {
++        int total_w = 0;
++        for (int i = 0; i < kMeleeSafePoolSize; ++i)
++            total_w += chaos_spell_pool_weight(kMeleeSafeSpellPool[i], max_spell_lvl);
++        if (total_w <= 0)
++            return SPELL_MAGIC_DART;
++        int r = random2(total_w);
++        for (int i = 0; i < kMeleeSafePoolSize; ++i)
++        {
++            const int w = chaos_spell_pool_weight(kMeleeSafeSpellPool[i], max_spell_lvl);
++            if (r < w)
++                return kMeleeSafeSpellPool[i];
++            r -= w;
++        }
++        return SPELL_MAGIC_DART;
++    }
++
++    spell_type pick_weighted_chain_spell_rt(int max_spell_lvl, spell_type exclude = SPELL_NO_SPELL)
++    {
++        int total_w = 0;
++        for (int i = 0; i < kChainPoolSize; ++i)
++        {
++            if (kChainSpellPool[i] == exclude)
++                continue;
++            total_w += chaos_spell_pool_weight(kChainSpellPool[i], max_spell_lvl);
++        }
++        if (total_w <= 0)
++            return SPELL_MAGIC_DART;
++        int r = random2(total_w);
++        for (int i = 0; i < kChainPoolSize; ++i)
++        {
++            if (kChainSpellPool[i] == exclude)
++                continue;
++            const int w = chaos_spell_pool_weight(kChainSpellPool[i], max_spell_lvl);
++            if (r < w)
++                return kChainSpellPool[i];
++            r -= w;
++        }
++        return SPELL_MAGIC_DART;
++    }
++
++    int roll_chaos_aura(int tier, int depth)
++    {
++        // Aura of Haste is super strong — Unique-only (tier 3), depth >= 12, and rare (1-in-6)!
++        if (tier >= 3 && depth >= 12 && one_chance_in(6))
++            return CHAOS_AURA_HASTE;
++        return random_range(CHAOS_AURA_MIGHT, CHAOS_AURA_ARCANE_FLOW);
++    }
++
++    void roll_item_magic_side_effect(item_def &item, int tier, int depth, bool force_effect = false)
++    {
++        // Luck-gated side-effect roll: Magic 25%, Rare 60%, Unique 100%
++        const int proc_roll_pct = (tier == 1) ? 25 : (tier == 2) ? 60 : 100;
++        if (!force_effect && !x_chance_in_y(proc_roll_pct, 100))
++            return;
++
++        // Depth-gated item-proc spell tiers:
++        //   D:1-5 -> L1-3, D:6-15 / Lair / Orc -> L1-6, S-branches / Vaults / Zot+ (16+) -> L1-9
++        const int max_spell_lvl = (depth >= 16) ? 9 : (depth >= 6) ? 6 : 3;
++
++        // Scale proc chance smoothly from 70% at depth 1 up to 115% at depth 32 (capped at 85%)
++        const int d_clamped = std::max(1, std::min(32, depth));
++        auto scale_chance = [&](int base_pct) -> int
++        {
++            return std::max(8, std::min(85, base_pct * (70 + (d_clamped - 1) * 45 / 31) / 100));
++        };
++
++        switch (item.base_type)
++        {
++        case OBJ_WEAPONS:
++        {
++            if (coinflip())
++            {
++                // On-Hit Magic (Silence-proof)
++                const spell_type sp = pick_weighted_melee_spell(max_spell_lvl);
++                const int pct = scale_chance((tier == 1) ? random_range(15, 25)
++                                           : (tier == 2) ? random_range(25, 38)
++                                           : random_range(35, 50));
++                item.props["chaos_on_hit_spell"] = static_cast<int>(sp);
++                item.props["chaos_on_hit_chance"] = pct;
++            }
++            else
++            {
++                // On-Kill Magic: 1=Soul Harvest (+HP/+MP), 2=Bloodlust (Haste/Might), 3=Necrotic Imp
++                const int kind = random_range(1, 3);
++                const int pct = scale_chance((tier == 1) ? random_range(25, 35)
++                                           : (tier == 2) ? random_range(35, 48)
++                                           : random_range(45, 60));
++                item.props["chaos_on_kill_kind"] = kind;
++                item.props["chaos_on_kill_chance"] = pct;
++            }
++            break;
++        }
++
++        case OBJ_STAVES:
++        {
++            if (coinflip())
++            {
++                const spell_type sp = pick_weighted_melee_spell(max_spell_lvl);
++                const int pct = scale_chance((tier == 1) ? random_range(15, 25)
++                                           : (tier == 2) ? random_range(25, 38)
++                                           : random_range(35, 50));
++                item.props["chaos_on_hit_spell"] = static_cast<int>(sp);
++                item.props["chaos_on_hit_chance"] = pct;
++            }
++            else
++            {
++                // Arcane Resonance: 1=Bonus Spell Echo, 2=Arcane Mana Refund
++                const int kind = random_range(1, 2);
++                const int pct = scale_chance((tier == 1) ? random_range(12, 20)
++                                           : (tier == 2) ? random_range(20, 28)
++                                           : random_range(26, 36));
++                item.props["chaos_staff_res_kind"] = kind;
++                item.props["chaos_staff_res_chance"] = pct;
++            }
++            break;
++        }
++
++        case OBJ_ARMOUR:
++        {
++            const int roll = random2(3);
++            if (roll == 0)
++            {
++                const spell_type sp = pick_weighted_melee_spell(max_spell_lvl);
++                const int pct = scale_chance((tier == 1) ? random_range(15, 25)
++                                           : (tier == 2) ? random_range(25, 38)
++                                           : random_range(35, 50));
++                item.props["chaos_on_hurt_spell"] = static_cast<int>(sp);
++                item.props["chaos_on_hurt_chance"] = pct;
++            }
++            else if (roll == 1)
++            {
++                item.props["chaos_aura"] = roll_chaos_aura(tier, depth);
++            }
++            else
++            {
++                // Emergency Ward: 1=Blink+Resistance, 2=Dispersal+Resistance when struck below 35% HP
++                item.props["chaos_ward_kind"] = random_range(1, 2);
++                item.props["chaos_ward_chance"] = scale_chance((tier == 1) ? 45 : (tier == 2) ? 65 : 85);
++            }
++            break;
++        }
++
++        case OBJ_JEWELLERY:
++        case OBJ_TALISMANS:
++        {
++            if (coinflip())
++            {
++                item.props["chaos_aura"] = roll_chaos_aura(tier, depth);
++            }
++            else
++            {
++                const spell_type sp = pick_weighted_melee_spell(max_spell_lvl);
++                const int pct = scale_chance((tier == 1) ? random_range(12, 22)
++                                           : (tier == 2) ? random_range(20, 32)
++                                           : random_range(30, 45));
++                item.props["chaos_on_hit_spell"] = static_cast<int>(sp);
++                item.props["chaos_on_hit_chance"] = pct;
++            }
++            break;
++        }
++
++        case OBJ_WANDS:
++        case OBJ_MISCELLANY:
++        {
++            const spell_type sp = pick_weighted_chain_spell_rt(max_spell_lvl);
++            const int pct = scale_chance((tier == 1) ? random_range(25, 40)
++                                       : (tier == 2) ? random_range(40, 60)
++                                       : random_range(55, 75));
++            item.props["chaos_on_evoke_spell"] = static_cast<int>(sp);
++            item.props["chaos_on_evoke_chance"] = pct;
++            break;
++        }
++
++        default:
++            break;
++        }
++    }
++
++    spell_type pick_chain_spell(SplitMix64 &rng, spell_type exclude1,
++                                spell_type exclude2, spell_type exclude3 = SPELL_NO_SPELL)
++    {
++        int total_w = 0;
++        for (int i = 0; i < kChainPoolSize; ++i)
++        {
++            const spell_type s = kChainSpellPool[i];
++            if (s == exclude1 || s == exclude2 || s == exclude3)
++                continue;
++            total_w += chaos_spell_pool_weight(s, 9);
++        }
++        if (total_w <= 0)
++            return SPELL_MAGIC_DART;
++
++        int r = rng.range(0, total_w - 1);
++        for (int i = 0; i < kChainPoolSize; ++i)
++        {
++            const spell_type s = kChainSpellPool[i];
++            if (s == exclude1 || s == exclude2 || s == exclude3)
++                continue;
++            const int w = chaos_spell_pool_weight(s, 9);
++            if (r < w)
++                return s;
++            r -= w;
++        }
++        return SPELL_MAGIC_DART;
++    }
++
++    // Helper: fair symmetric roll around 100% (excluding dead zone [95..105]),
++    // with a rare 12% jackpot tail up to jackpot_hi so massive high-rolls stay special!
++    int roll_fair_pct(SplitMix64 &rng, int lo, int sym_hi, int jackpot_hi = 0)
++    {
++        if (jackpot_hi > sym_hi && rng.pct(12))
++            return rng.range(sym_hi + 10, jackpot_hi);
++        int v = rng.range(lo, sym_hi);
++        if (v >= 95 && v <= 105)
++            v = rng.pct(50) ? rng.range(lo, 90) : rng.range(110, sym_hi);
++        return v;
++    }
++
++    ChaosSpellMod generate_spell_mod(uint64_t game_seed, spell_type spell)
++    {
++        ChaosSpellMod mod;
++        if (spell == SPELL_NO_SPELL || spell < 0 || spell >= NUM_SPELLS || !is_valid_spell(spell))
++            return mod;
++
++        uint64_t s = game_seed ^ (static_cast<uint64_t>(spell) * 0x9E3779B97F4A7C15ULL) ^ 0xC4A05D00DULL;
++        SplitMix64 rng(s);
++
++        // Inspect spell properties so we ONLY roll modifiers that actually work on this spell!
++        const spell_flags flags = get_spell_flags(spell);
++        const int base_cap = spell_base_power_cap(spell);
++        const int base_range = calc_spell_range(spell, 1, false);
++        const zap_type ztype = spell_to_zap(spell);
++        const bool is_dmg_bolt = (ztype != NUM_ZAPS && !zap_is_enchantment(ztype));
++        const bool already_expl = (ztype != NUM_ZAPS && zap_explodes(ztype));
++        auto has_buff_duration = [](spell_type sp) -> bool
++        {
++            switch (sp)
++            {
++            case SPELL_SWIFTNESS:
++            case SPELL_OZOCUBUS_ARMOUR:
++            case SPELL_FROZEN_RAMPARTS:
++            case SPELL_DEATH_CHANNEL:
++            case SPELL_CONFUSING_TOUCH:
++            case SPELL_FUGUE_OF_THE_FALLEN:
++            case SPELL_JINXBITE:
++            case SPELL_DETONATION_CATALYST:
++            case SPELL_OLGREBS_TOXIC_RADIANCE:
++            case SPELL_NOXIOUS_BOG:
++            case SPELL_SILENCE:
++                return true;
++            default:
++                return false;
++            }
++        };
++        const bool is_self_buff = has_buff_duration(spell);
++
++        std::vector<int> pool;
++        pool.reserve(18);
++        if (base_cap > 0)
++            pool.push_back(0); // Spellpower
++        if (spell_difficulty(spell) / 3 > 0)
++            pool.push_back(1); // MP cost / Free (skip on already-0-MP L1-L2 spells)
++        if (base_range > 1)
++            pool.push_back(2); // Range
++        pool.push_back(3);     // Casting Ease / Difficulty
++        if (chaos_is_echo_safe(spell))
++            pool.push_back(4); // Echo
++        pool.push_back(5);     // Chain Side-Effects (1..3 spells!)
++        pool.push_back(6);     // Noise (Silent vs Booming)
++        pool.push_back(7);     // Vampiric vs Blood Price
++        pool.push_back(8);     // Wild Magic Surge
++        if (base_cap > 0)
++            pool.push_back(9); // Chaos Overdrive (2x power)
++        pool.push_back(10);    // Mana Siphon
++        pool.push_back(11);    // Chaotic Boon
++        if (is_dmg_bolt)
++            pool.push_back(12); // Direct Beam Damage
++        if (is_dmg_bolt && !(flags & spflag::helpful))
++            pool.push_back(13); // Blast Radius (+1..+2 explosive AoE)
++        if (is_dmg_bolt && !already_expl)
++        {
++            pool.push_back(14); // Piercing
++            pool.push_back(15); // Ricochet
++        }
++        pool.push_back(16);    // Casting Tempo (Quick-Cast vs Slow-Cast)
++        if (is_self_buff)
++            pool.push_back(17); // Buff Duration
++
++        // Pure RNG spell randomization (no artificial spell rarity tiers):
++        // Every spell is touched by the RNG god once per run!
++        // Roll how many distinct properties to modify (1..5):
++        //   28% -> 1, 34% -> 2, 22% -> 3, 11% -> 4, 5% -> 5
++        const int count_roll = rng.range(1, 100);
++        int num_mods = 1;
++        if (count_roll <= 28)
++            num_mods = 1;
++        else if (count_roll <= 62)
++            num_mods = 2;
++        else if (count_roll <= 84)
++            num_mods = 3;
++        else if (count_roll <= 95)
++            num_mods = 4;
++        else
++            num_mods = 5;
++
++        for (int i = 0; i < num_mods && !pool.empty(); ++i)
++        {
++            const int idx = rng.range(0, static_cast<int>(pool.size()) - 1);
++            const int cat = pool[idx];
++            pool.erase(pool.begin() + idx);
++
++            switch (cat)
++            {
++            case 0: // Spellpower: symmetric -50%..+50% (rare 12% jackpot spike to +150%)
++                mod.power_pct = roll_fair_pct(rng, 50, 150, 250);
++                break;
++
++            case 1: // MP cost: fair -2..+2 (with rare FREE cast!)
++                if (rng.pct(15))
++                    mod.free_cast = true;
++                else
++                {
++                    int d = rng.range(-2, 2);
++                    if (d == 0)
++                        d = rng.pct(50) ? -1 : 1;
++                    mod.mp_delta = d;
++                }
++                break;
++
++            case 2: // Range: fair -2..+3 (only negative if already at LOS_RADIUS)
++            {
++                if (base_range >= LOS_RADIUS)
++                    mod.range_bonus = -rng.range(1, 2);
++                else
++                {
++                    int r = rng.range(-2, 3);
++                    if (r == 0)
++                        r = rng.pct(50) ? -1 : 1;
++                    mod.range_bonus = r;
++                }
++                break;
++            }
++
++            case 3: // Casting Ease / Difficulty: fair -3..+3 effective levels
++            {
++                int e = rng.range(-3, 3);
++                if (e == 0)
++                    e = rng.pct(50) ? -1 : 1;
++                mod.fail_ease = e;
++                break;
++            }
++
++            case 4: // Echo (chance to double-cast itself)
++                mod.echo_chance = rng.range(15, 60);
++                break;
++
++            case 5: // Chain side-effect spells (1, 2, or even 3 chained spells!)
++                mod.chain_spell_1 = pick_chain_spell(rng, spell, SPELL_NO_SPELL);
++                mod.chain_chance_1 = rng.range(20, 85);
++                if (rng.pct(40))
++                {
++                    mod.chain_spell_2 = pick_chain_spell(rng, spell, mod.chain_spell_1);
++                    mod.chain_chance_2 = rng.range(15, 65);
++                    if (rng.pct(35))
++                    {
++                        mod.chain_spell_3 = pick_chain_spell(rng, spell, mod.chain_spell_1, mod.chain_spell_2);
++                        mod.chain_chance_3 = rng.range(15, 50);
++                    }
++                }
++                break;
++
++            case 6: // Noise: Silent (0) vs Booming (2x)
++                if (!testbits(flags, spflag::silent) && rng.pct(50))
++                    mod.silent = true;
++                else
++                    mod.booming = true;
++                break;
++
++            case 7: // Vampiric (+1..+3 HP) vs Blood Price (-1..-2 HP, non-lethal)
++            {
++                int v = rng.range(-2, 3);
++                if (v == 0)
++                    v = rng.pct(50) ? -1 : 1;
++                mod.vampiric_hp = v;
++                break;
++            }
++
++            case 8: // Wild Magic Surge (random spell from pool every cast!)
++                mod.wild_surge_chance = rng.range(15, 55);
++                break;
++
++            case 9: // Chaos Overdrive (2x spellpower critical cast!)
++                mod.overdrive_chance = rng.range(15, 45);
++                break;
++
++            case 10: // Mana Siphon (chance to restore MP on cast)
++                mod.mana_siphon_chance = rng.range(20, 65);
++                mod.mana_siphon_amt = rng.range(1, 3);
++                break;
++
++            case 11: // Chaotic Boon (random short buff on cast)
++                mod.boon_chance = rng.range(15, 45);
++                break;
++
++            case 12: // Direct beam damage: symmetric -50%..+50% (rare 12% jackpot spike to +150%)
++                mod.damage_pct = roll_fair_pct(rng, 50, 150, 250);
++                break;
++
++            case 13: // Blast Radius / Explosive AoE (+1 common, +2 rarer)
++                mod.aoe_bonus = rng.pct(25) ? 2 : 1;
++                // Explosions don't pierce, so remove Piercing (14) if still in pool
++                pool.erase(std::remove(pool.begin(), pool.end(), 14), pool.end());
++                break;
++
++            case 14: // Piercing bolts
++                mod.pierce = true;
++                // Piercing bolts aren't explosions, so remove Blast Radius (13) if still in pool
++                pool.erase(std::remove(pool.begin(), pool.end(), 13), pool.end());
++                break;
++
++            case 15: // Ricochet / Bouncy bolts off walls
++                mod.bouncy = true;
++                break;
++
++            case 16: // Casting Tempo: symmetric -50% (Quick-Cast) to +50% (Slow-Cast)
++                mod.speed_pct = roll_fair_pct(rng, 50, 150);
++                break;
++
++            case 17: // Buff Duration: symmetric -40%..+40% (rare 12% jackpot spike to +150%)
++                mod.duration_pct = roll_fair_pct(rng, 60, 140, 250);
++                break;
++            }
++        }
++
++        return mod;
++    }
++
++    uint64_t g_cached_seed = 0;
++    bool g_cache_initialized = false;
++    std::array<ChaosSpellMod, NUM_SPELLS> g_spell_cache;
++    bool g_in_chain_cast = false;
++    int  g_active_item_depth = 0;
++    int  g_active_roll_tier  = 0;
++
++    struct ChaosDepthGuard
++    {
++        int prev_depth;
++        int prev_tier;
++        ChaosDepthGuard(int d, int t)
++            : prev_depth(g_active_item_depth), prev_tier(g_active_roll_tier)
++        {
++            g_active_item_depth = d;
++            g_active_roll_tier  = t;
++        }
++        ~ChaosDepthGuard()
++        {
++            g_active_item_depth = prev_depth;
++            g_active_roll_tier  = prev_tier;
++        }
++    };
++
++    // Score an item's ACTUAL rolled outcome -> 0 (Normal), 1 (Magic), 2 (Rare), 3 (Unique).
++    // Tier is earned strictly by what the item actually has (never pre-stamped before rolling).
++    int chaos_score_item_outcome(const item_def &item)
++    {
++        if (!item.defined() || is_unrandom_artefact(item) || item.props.exists(FIXED_PROPS_KEY))
++            return 0;
++
++        int score = 0;
++
++        // 1. Randart property count (actual rolled affixes)
++        if (is_artefact(item))
++        {
++            artefact_properties_t props;
++            artefact_properties(item, props);
++            int prop_count = 0;
++            for (int i = 0; i < ARTP_NUM_PROPERTIES; ++i)
++            {
++                if (props[i] != 0)
++                    ++prop_count;
++            }
++            if (prop_count >= 9)
++                score += 6;
++            else if (prop_count >= 6)
++                score += 4;
++            else if (prop_count >= 4)
++                score += 2;
++            else if (prop_count >= 2)
++                score += 1;
++        }
++
++        // 2. Actual rolled enchantment (+plus) — plain +1/+2/+3 gear scores 0
++        if (item.base_type == OBJ_WEAPONS)
++        {
++            if (item.plus >= 16)      score += 6;
++            else if (item.plus >= 11) score += 4;
++            else if (item.plus >= 7)  score += 2;
++            else if (item.plus >= 4)  score += 1;
++        }
++        else if (item.base_type == OBJ_ARMOUR && armour_is_enchantable(item))
++        {
++            const bool body = (get_armour_slot(item) == SLOT_BODY_ARMOUR);
++            if (body)
++            {
++                if (item.plus >= 12)      score += 6;
++                else if (item.plus >= 9)  score += 4;
++                else if (item.plus >= 6)  score += 2;
++                else if (item.plus >= 4)  score += 1;
++            }
++            else
++            {
++                if (item.plus >= 8)       score += 6;
++                else if (item.plus >= 6)  score += 4;
++                else if (item.plus >= 4)  score += 2;
++                else if (item.plus >= 3)  score += 1;
++            }
++        }
++        else if (item.base_type == OBJ_JEWELLERY && jewellery_has_pluses(item))
++        {
++            if (item.plus >= 13)      score += 6;
++            else if (item.plus >= 10) score += 4;
++            else if (item.plus >= 7)  score += 2;
++            else if (item.plus >= 5)  score += 1;
++        }
++        else if (item.base_type == OBJ_WANDS)
++        {
++            if (item.charges >= 40)      score += 5;
++            else if (item.charges >= 20) score += 3;
++            else if (item.charges >= 14) score += 2;
++        }
++        else if (item.base_type == OBJ_MISCELLANY && is_xp_evoker(item)
++                 && item.props.exists("chaos_evoker_save"))
++        {
++            const int spct = item.props["chaos_evoker_save"].get_int();
++            if (spct >= 75)      score += 4;
++            else if (spct >= 50) score += 3;
++            else if (spct >= 25) score += 2;
++        }
++
++        // 3. Chaos Item Magic (triggered spells / passive auras)
++        if (item.props.exists("chaos_aura"))
++        {
++            const int a = item.props["chaos_aura"].get_int();
++            if (a == CHAOS_AURA_HASTE)
++                score += 5;
++            else if (a > 0)
++                score += 3;
++        }
++        if (item.props.exists("chaos_on_hit_spell") && item.props.exists("chaos_on_hit_chance"))
++        {
++            const spell_type sp = static_cast<spell_type>(item.props["chaos_on_hit_spell"].get_int());
++            const int pct = item.props["chaos_on_hit_chance"].get_int();
++            if (is_valid_spell(sp) && pct > 0)
++                score += (pct >= 35 || spell_difficulty(sp) >= 6) ? 3 : 2;
++        }
++        if (item.props.exists("chaos_on_hurt_spell") && item.props.exists("chaos_on_hurt_chance"))
++        {
++            const spell_type sp = static_cast<spell_type>(item.props["chaos_on_hurt_spell"].get_int());
++            const int pct = item.props["chaos_on_hurt_chance"].get_int();
++            if (is_valid_spell(sp) && pct > 0)
++                score += (pct >= 35 || spell_difficulty(sp) >= 6) ? 3 : 2;
++        }
++        if (item.props.exists("chaos_on_evoke_spell") && item.props.exists("chaos_on_evoke_chance"))
++        {
++            const spell_type sp = static_cast<spell_type>(item.props["chaos_on_evoke_spell"].get_int());
++            const int pct = item.props["chaos_on_evoke_chance"].get_int();
++            if (is_valid_spell(sp) && pct > 0)
++                score += (pct >= 45 || spell_difficulty(sp) >= 6) ? 3 : 2;
++        }
++        if (item.props.exists("chaos_on_kill_kind") && item.props.exists("chaos_on_kill_chance"))
++        {
++            const int pct = item.props["chaos_on_kill_chance"].get_int();
++            if (pct > 0)
++                score += (pct >= 45) ? 3 : 2;
++        }
++        if (item.props.exists("chaos_staff_res_kind") && item.props.exists("chaos_staff_res_chance"))
++        {
++            const int pct = item.props["chaos_staff_res_chance"].get_int();
++            if (pct > 0)
++                score += (pct >= 25) ? 3 : 2;
++        }
++        if (item.props.exists("chaos_ward_kind") && item.props.exists("chaos_ward_chance"))
++        {
++            const int pct = item.props["chaos_ward_chance"].get_int();
++            if (pct > 0)
++                score += (pct >= 65) ? 3 : 2;
++        }
++
++        if (score >= 7) return 3;
++        if (score >= 4) return 2;
++        if (score >= 2) return 1;
++        return 0;
++    }
++
++    // Branch-aware effective item depth on a 1..32 progression scale:
++    //   D:1..10 (1..10), Lair/Orc (11..15), S-branches/Elf (16..19),
++    //   Slime/Vaults/Crypt (18..24), Depths (23..26), Abyss (25..31),
++    //   Tomb/Pan/Zot/Hell/Ziggurat (28..32).
++    // Handles DCSS sentinel item_levels (>= ISPEC_GIFT, e.g. shop good_item /
++    // acquirement / god gifts) by adding +4 floors over actual current branch
++    // depth instead of clamping them straight to Zot:5!
++    int chaos_effective_depth(int item_level)
++    {
++        int base = std::max(1, env.absdepth0 + 1);
++        if (you.where_are_you == BRANCH_TOMB)
++            base = std::max(base, 28 + std::max(1, you.depth));
++        else if (you.where_are_you == BRANCH_PANDEMONIUM)
++            base = std::max(base, 29);
++
++        int eff = base;
++        if (item_level >= ISPEC_GIFT)
++            eff = base + 4;
++        else if (item_level >= 0)
++            eff = std::max(base, item_level + 1);
++
++        return std::max(1, std::min(32, eff));
++    }
++}
++
++int chaos_roll_loot_tier()
++{
++    // Heavy-tailed lottery RNG ("go wild != go easy"):
++    // 84% Normal, 11% Magic, 4% Rare, 1% Unique
++    const int r = random2(1000);
++    if (r < 840)
++        return 0;
++    if (r < 950)
++        return 1;
++    if (r < 990)
++        return 2;
++    return 3;
++}
++
++void chaos_boost_randart_budget(const item_def &item, int &quality,
++                                int &max_properties, int &extra_dup_bonus)
++{
++    extra_dup_bonus = 0;
++    // Use active mutation roll budget if inside chaos_maybe_mutate_item(), else roll cleanly
++    const int tier = (g_active_roll_tier > 0)
++        ? std::max(0, std::min(3, g_active_roll_tier))
++        : (item.props.exists("chaos_tier")
++            ? std::max(0, std::min(3, item.props["chaos_tier"].get_int()))
++            : chaos_roll_loot_tier());
++    if (tier == 0)
++        return;
++
++    const int d = (g_active_item_depth > 0)
++        ? g_active_item_depth
++        : chaos_effective_depth(env.absdepth0);
++
++    // Branch-aware depth bands:
++    //   Early (1-7):   D:1-7 / Sewer / Ossuary
++    //   Mid   (8-15):  D:8-15 / Lair / Orc / Bailey / Volcano
++    //   Late  (16-23): S-branches / Elf / Slime / Vaults:1-4 / Crypt
++    //   Deep  (24-32): Vaults:5 / Depths / Abyss / Zot / Tomb / Pan / Hell / Zig
++    if (tier == 1)
++    {
++        if (d <= 7)
++        {
++            quality += random_range(1, 2);
++            max_properties = std::max(max_properties, random_range(3, 4));
++        }
++        else if (d <= 15)
++        {
++            quality += random_range(1, 3);
++            max_properties = std::max(max_properties, random_range(4, 5));
++        }
++        else if (d <= 23)
++        {
++            quality += random_range(2, 4);
++            max_properties = std::max(max_properties, random_range(5, 6));
++        }
++        else
++        {
++            quality += random_range(2, 5);
++            max_properties = std::max(max_properties, random_range(5, 7));
++        }
++    }
++    else if (tier == 2)
++    {
++        if (d <= 7)
++        {
++            quality += random_range(2, 4);
++            max_properties = std::max(max_properties, random_range(4, 6));
++            extra_dup_bonus = 0;
++        }
++        else if (d <= 15)
++        {
++            quality += random_range(3, 5);
++            max_properties = std::max(max_properties, random_range(5, 7));
++            extra_dup_bonus = (d >= 12 && coinflip()) ? 1 : 0;
++        }
++        else if (d <= 23)
++        {
++            quality += random_range(4, 7);
++            max_properties = std::max(max_properties, random_range(6, 8));
++            extra_dup_bonus = 1;
++        }
++        else
++        {
++            quality += random_range(6, 9);
++            max_properties = std::max(max_properties, random_range(7, 10));
++            extra_dup_bonus = 1;
++        }
++    }
++    else // Tier 3: Unique Lottery (scales from 6-8 props early up to 10-13 props in Zot/Extended!)
++    {
++        if (d <= 7)
++        {
++            quality += random_range(4, 7);
++            max_properties = std::max(max_properties, random_range(6, 8));
++            extra_dup_bonus = 1;
++        }
++        else if (d <= 15)
++        {
++            quality += random_range(6, 9);
++            max_properties = std::max(max_properties, random_range(7, 9));
++            extra_dup_bonus = 1;
++        }
++        else if (d <= 23)
++        {
++            quality += random_range(8, 12);
++            max_properties = std::max(max_properties, random_range(8, 11));
++            extra_dup_bonus = coinflip() ? 2 : 1;
++        }
++        else
++        {
++            quality += random_range(10, 15);
++            max_properties = std::max(max_properties, random_range(10, 13));
++            extra_dup_bonus = 2;
++        }
++    }
++}
++
++void chaos_maybe_mutate_item(item_def &item, int item_level, int force_min_tier)
++{
++    // Never touch unrandarts, fixed-property vault items, runes, orbs, or ziggurat figurines.
++    if (is_unrandom_artefact(item) || item.props.exists(FIXED_PROPS_KEY))
++        return;
++
++    int tier = chaos_roll_loot_tier();
++    if (force_min_tier > 0 && tier < force_min_tier)
++    {
++        // Guaranteed Magic/Rare/Unique roll (65% Magic, 27% Rare, 8% Unique)
++        const int r = random2(100);
++        tier = (r < 65) ? 1 : (r < 92) ? 2 : 3;
++        if (tier < force_min_tier)
++            tier = force_min_tier;
++    }
++    if (tier == 0)
++        return;
++
++    // Branch-aware effective depth (1..32):
++    // Scales enchantments smoothly from 35% at D:1 up to 100% at Zot:5/Hell/Tomb/Zig!
++    const int depth = chaos_effective_depth(item_level);
++    ChaosDepthGuard depth_guard(depth, tier);
++    auto scale_plus = [&](int lo, int hi) -> int
++    {
++        const int pct = 35 + (depth - 1) * 65 / 31;
++        const int scaled_lo = std::max(1, lo * pct / 100);
++        const int scaled_hi = std::max(scaled_lo, hi * pct / 100);
++        return random_range(scaled_lo, scaled_hi);
++    };
++
++    switch (item.base_type)
++    {
++    case OBJ_WEAPONS:
++    case OBJ_ARMOUR:
++    case OBJ_JEWELLERY:
++    case OBJ_STAVES:
++    case OBJ_TALISMANS:
++    {
++        // Chance to upgrade normal items into multi-property randarts!
++        // Covers weapons, body armour, hats/helmets, gloves, boots/shoes,
++        // cloaks, scarves, shields, rings, amulets, staves, and shapeshifting talismans.
++        if (!is_artefact(item))
++        {
++            const bool is_talisman = (item.base_type == OBJ_TALISMANS);
++            const int art_pct = is_talisman
++                ? ((tier == 1) ? 20 : (tier == 2) ? 55 : 100)
++                : ((tier == 1) ? 12 : (tier == 2) ? 45 : 100);
++            if (x_chance_in_y(art_pct, 100))
++                make_item_randart(item, true);
++        }
++
++        // Apply depth-scaled, luck-gated enchantment variance (always positive)
++        if (item.base_type == OBJ_WEAPONS)
++        {
++            if (tier == 1)
++                item.plus += scale_plus(1, 4);
++            else if (tier == 2)
++                item.plus = std::max<int>(item.plus, scale_plus(7, 14));
++            else
++                item.plus = std::max<int>(item.plus, scale_plus(13, 22));
++        }
++        else if (item.base_type == OBJ_ARMOUR && armour_is_enchantable(item))
++        {
++            const bool body = (get_armour_slot(item) == SLOT_BODY_ARMOUR);
++            if (tier == 1)
++                item.plus += scale_plus(1, body ? 4 : 3);
++            else if (tier == 2)
++                item.plus = std::max<int>(item.plus, scale_plus(body ? 5 : 4, body ? 9 : 6));
++            else
++                item.plus = std::max<int>(item.plus, scale_plus(body ? 10 : 6, body ? 15 : 10));
++        }
++        else if (item.base_type == OBJ_JEWELLERY && jewellery_has_pluses(item))
++        {
++            if (tier == 1)
++                item.plus += scale_plus(1, 4);
++            else if (tier == 2)
++                item.plus = std::max<int>(item.plus, scale_plus(5, 9));
++            else
++                item.plus = std::max<int>(item.plus, scale_plus(9, 15));
++        }
++
++        // Roll triggered or permanent item magic (unmuted by Silence!)
++        roll_item_magic_side_effect(item, tier, depth, false);
++
++        // Evaluate rarity strictly from the ACTUAL rolled outcome!
++        // Plain +1/+2/+3 gear with no magic or randart props stays Normal (tier 0).
++        int outcome = chaos_score_item_outcome(item);
++        if (force_min_tier > 0 && outcome < force_min_tier)
++        {
++            // Chaos Champion guaranteed treasure: grant a real Chaos magic effect if natural rolls whiffed
++            roll_item_magic_side_effect(item, tier, depth, true);
++            outcome = chaos_score_item_outcome(item);
++        }
++        if (outcome > 0)
++            item.props["chaos_tier"] = outcome;
++        else
++            item.props.erase("chaos_tier");
++        break;
++    }
++
++    case OBJ_WANDS:
++    {
++        // Supercharged wands + chance for On-Evoke bonus spell!
++        int c = item.charges;
++        if (tier == 1)
++            c += random_range(3, 8);
++        else if (tier == 2)
++            c = std::max(c * 2, random_range(15, 28));
++        else
++            c = std::max(c * 4, random_range(35, 75));
++        item.charges = static_cast<short>(std::min(99, std::max(1, c)));
++        roll_item_magic_side_effect(item, tier, depth);
++
++        int outcome = chaos_score_item_outcome(item);
++        if (force_min_tier > 0 && outcome < force_min_tier)
++        {
++            roll_item_magic_side_effect(item, tier, depth, true);
++            outcome = chaos_score_item_outcome(item);
++        }
++        if (outcome > 0)
++            item.props["chaos_tier"] = outcome;
++        else
++            item.props.erase("chaos_tier");
++        break;
++    }
++
++    case OBJ_MISCELLANY:
++    {
++        if (item.sub_type == MISC_ZIGGURAT)
++            return;
++        if (is_xp_evoker(item))
++        {
++            // XP evokers gain 25% / 50% / 75% charge preservation + chance for On-Evoke magic!
++            item.props["chaos_evoker_save"] = (tier == 1) ? 25 : (tier == 2) ? 50 : 75;
++            roll_item_magic_side_effect(item, tier, depth);
++            const int outcome = chaos_score_item_outcome(item);
++            if (outcome > 0)
++                item.props["chaos_tier"] = outcome;
++            else
++                item.props.erase("chaos_tier");
++        }
++        else if (is_stackable_item(item) && item.quantity >= 1)
++        {
++            const int extra = (tier == 1) ? random_range(1, 2)
++                            : (tier == 2) ? random_range(2, 4)
++                            : random_range(3, 6);
++            item.quantity = static_cast<short>(std::min(15, item.quantity + extra));
++        }
++        break;
++    }
++
++    case OBJ_MISSILES:
++    {
++        // Throwing weapons (boomerangs, javelins, darts, large rocks) — keep stackable!
++        int q = item.quantity;
++        if (tier == 1)
++            q += random_range(3, 8);
++        else if (tier == 2)
++            q = std::max(q * 2, random_range(12, 24));
++        else
++            q = std::max(q * 3, random_range(25, 50));
++        item.quantity = static_cast<short>(std::min(99, std::max(1, q)));
++        break;
++    }
++
++    case OBJ_POTIONS:
++    case OBJ_SCROLLS:
++    case OBJ_BAUBLES:
++    {
++        // Lucky consumable bundles (no chaos_tier prop so stacks merge cleanly in inventory)
++        const int extra = (tier == 1) ? random_range(1, 2)
++                        : (tier == 2) ? random_range(2, 4)
++                        : random_range(4, 7);
++        item.quantity = static_cast<short>(std::min(20, item.quantity + extra));
++        break;
++    }
++
++    case OBJ_GOLD:
++    {
++        const int mult = (tier == 1) ? 2 : (tier == 2) ? 3 : 5;
++        item.quantity = static_cast<short>(std::min(30000, item.quantity * mult));
++        break;
++    }
++
++    default:
++        return;
++    }
++}
++
++int chaos_get_item_tier(const item_def &item, bool allow_unidentified)
++{
++    if (!item.defined())
++        return 0;
++    if (!allow_unidentified && !item.is_identified())
++        return 0;
++
++    int tier = 0;
++    if (item.props.exists("chaos_tier"))
++        tier = std::max(0, std::min(3, item.props["chaos_tier"].get_int()));
++
++    // Always evaluate actual outcome for randarts or items with Chaos properties
++    // (covers vanilla/vault randarts and ensures tier matches actual rolled power).
++    const int scored = chaos_score_item_outcome(item);
++    if (is_artefact(item) || item.props.exists("chaos_tier"))
++        tier = scored;
++    else if (scored > tier)
++        tier = scored;
++
++    return tier;
++}
++
++int chaos_item_rarity_colour(const item_def &item)
++{
++    // Diablo 2 rarity colors — visible right on the floor & in shops (even unidentified!)
++    switch (chaos_get_item_tier(item, true))
++    {
++    case 1: return LIGHTBLUE;
++    case 2: return YELLOW;
++    case 3: return BROWN;
++    default: return -1;
++    }
++}
++
++string chaos_item_rarity_banner(const item_def &item)
++{
++    const int tier = chaos_get_item_tier(item, true);
++    if (tier <= 0)
++        return "";
++
++    if (!item.is_identified())
++    {
++        switch (tier)
++        {
++        case 1: return "<lightblue>[Unidentified Magic]</lightblue>";
++        case 2: return "<yellow>[Unidentified Rare]</yellow>";
++        case 3: return "<brown>[Unidentified Unique]</brown>";
++        default: return "";
++        }
++    }
++
++    const bool evoker = (item.base_type == OBJ_MISCELLANY && is_xp_evoker(item));
++    const int save_pct = item.props.exists("chaos_evoker_save")
++        ? item.props["chaos_evoker_save"].get_int()
++        : ((tier == 1) ? 25 : (tier == 2) ? 50 : 75);
++
++    string out;
++    switch (tier)
++    {
++    case 1:
++        out = evoker
++            ? make_stringf("<lightblue>[Magic — %d%% chance to preserve charge]</lightblue>", save_pct)
++            : "<lightblue>[Magic]</lightblue>";
++        break;
++    case 2:
++        out = evoker
++            ? make_stringf("<yellow>[Rare — %d%% chance to preserve charge]</yellow>", save_pct)
++            : "<yellow>[Rare]</yellow>";
++        break;
++    case 3:
++        out = evoker
++            ? make_stringf("<brown>[Unique — %d%% chance to preserve charge]</brown>", save_pct)
++            : "<brown>[Unique]</brown>";
++        break;
++    default:
++        return "";
++    }
++
++    if (item.props.exists("chaos_on_hit_spell") && item.props.exists("chaos_on_hit_chance"))
++    {
++        const spell_type sp = static_cast<spell_type>(item.props["chaos_on_hit_spell"].get_int());
++        const int pct = item.props["chaos_on_hit_chance"].get_int();
++        if (is_valid_spell(sp) && pct > 0)
++        {
++            out += make_stringf("\n  * <lightmagenta>On-Hit Magic: %d%% chance to cast %s</lightmagenta>",
++                                pct, spell_title(sp));
++        }
++    }
++    if (item.props.exists("chaos_on_hurt_spell") && item.props.exists("chaos_on_hurt_chance"))
++    {
++        const spell_type sp = static_cast<spell_type>(item.props["chaos_on_hurt_spell"].get_int());
++        const int pct = item.props["chaos_on_hurt_chance"].get_int();
++        if (is_valid_spell(sp) && pct > 0)
++        {
++            out += make_stringf("\n  * <yellow>Retaliation Magic: %d%% chance when struck to cast %s</yellow>",
++                                pct, spell_title(sp));
++        }
++    }
++    if (item.props.exists("chaos_on_evoke_spell") && item.props.exists("chaos_on_evoke_chance"))
++    {
++        const spell_type sp = static_cast<spell_type>(item.props["chaos_on_evoke_spell"].get_int());
++        const int pct = item.props["chaos_on_evoke_chance"].get_int();
++        if (is_valid_spell(sp) && pct > 0)
++        {
++            out += make_stringf("\n  * <lightmagenta>On-Evoke Magic: %d%% chance to also cast %s</lightmagenta>",
++                                pct, spell_title(sp));
++        }
++    }
++    if (item.props.exists("chaos_on_kill_kind") && item.props.exists("chaos_on_kill_chance"))
++    {
++        const int kind = item.props["chaos_on_kill_kind"].get_int();
++        const int pct = item.props["chaos_on_kill_chance"].get_int();
++        const char *desc = (kind == 1) ? "Soul Harvest (+3-6 HP & +1-3 MP)"
++                         : (kind == 2) ? "Bloodlust (Haste or Might)"
++                         : "summon a friendly Imp";
++        if (pct > 0)
++        {
++            out += make_stringf("\n  * <lightmagenta>On-Kill Magic: %d%% chance to %s</lightmagenta>",
++                                pct, desc);
++        }
++    }
++    if (item.props.exists("chaos_staff_res_kind") && item.props.exists("chaos_staff_res_chance"))
++    {
++        const int kind = item.props["chaos_staff_res_kind"].get_int();
++        const int pct = item.props["chaos_staff_res_chance"].get_int();
++        const char *desc = (kind == 1) ? "echo your cast spell"
++                                       : "refund 1-2 MP on spellcast";
++        if (pct > 0)
++        {
++            out += make_stringf("\n  * <lightcyan>Arcane Resonance: %d%% chance to %s</lightcyan>",
++                                pct, desc);
++        }
++    }
++    if (item.props.exists("chaos_ward_kind") && item.props.exists("chaos_ward_chance"))
++    {
++        const int kind = item.props["chaos_ward_kind"].get_int();
++        const int pct = item.props["chaos_ward_chance"].get_int();
++        const char *desc = (kind == 1) ? "Blink + Resistance" : "Dispersal + Resistance";
++        if (pct > 0)
++        {
++            out += make_stringf("\n  * <yellow>Emergency Ward: %d%% chance when struck below 35%% HP to trigger %s</yellow>",
++                                pct, desc);
++        }
++    }
++    if (item.props.exists("chaos_aura"))
++    {
++        const char *aname = chaos_aura_name(item.props["chaos_aura"].get_int());
++        if (aname && aname[0])
++        {
++            out += make_stringf("\n  * <lightcyan>Magic Aura: %s</lightcyan>",
++                                aname);
++        }
++    }
++
++    return out;
++}
++
++spell_type chaos_pick_wild_spell(spell_type exclude)
++{
++    return pick_weighted_chain_spell_rt(9, exclude);
++}
++
++void chaos_merge_wand_props(item_def &dest, const item_def &src)
++{
++    const int dst_tier = chaos_score_item_outcome(dest);
++    const int src_tier = chaos_score_item_outcome(src);
++
++    if (src.props.exists("chaos_on_evoke_spell") && src.props.exists("chaos_on_evoke_chance"))
++    {
++        const int src_pct = src.props["chaos_on_evoke_chance"].get_int();
++        const int dst_pct = dest.props.exists("chaos_on_evoke_chance")
++            ? dest.props["chaos_on_evoke_chance"].get_int() : 0;
++        if (!dest.props.exists("chaos_on_evoke_spell")
++            || src_tier > dst_tier
++            || (src_tier == dst_tier && src_pct > dst_pct))
++        {
++            dest.props["chaos_on_evoke_spell"] = src.props["chaos_on_evoke_spell"].get_int();
++            dest.props["chaos_on_evoke_chance"] = src_pct;
++        }
++    }
++
++    const int merged_tier = chaos_score_item_outcome(dest);
++    if (merged_tier > 0)
++        dest.props["chaos_tier"] = merged_tier;
++    else
++        dest.props.erase("chaos_tier");
++}
++
++bool chaos_is_echo_safe(spell_type spell)
++{
++    switch (spell)
++    {
++    case SPELL_FLAME_WAVE:
++    case SPELL_SEARING_RAY:
++    case SPELL_MAXWELLS_COUPLING:
++    case SPELL_CLOCKWORK_BEE:
++    case SPELL_MAGNAVOLT:
++    case SPELL_GRAVE_CLAW:
++    case SPELL_PILEDRIVER:
++    case SPELL_GELLS_GAVOTTE:
++    case SPELL_PLATINUM_PARAGON:
++    case SPELL_GOLUBRIAS_PASSAGE:
++    case SPELL_PERCUSSIVE_TEMPERING:
++    case SPELL_PUTREFACTION:
++    case SPELL_BORGNJORS_REVIVIFICATION:
++    case SPELL_DEATHS_DOOR:
++    case SPELL_SUBLIMATION_OF_BLOOD:
++    case SPELL_PASSWALL:
++    case SPELL_IRRADIATE:
++    case SPELL_APPORTATION:
++    case SPELL_FORTRESS_BLAST:
++        return false;
++    default:
++        return true;
++    }
++}
++
++const ChaosSpellMod &chaos_get_spell_mod(spell_type spell)
++{
++    static const ChaosSpellMod kEmpty;
++    if (spell == SPELL_NO_SPELL || spell < 0 || spell >= NUM_SPELLS)
++        return kEmpty;
++
++    const uint64_t seed = you.game_seed;
++    if (!g_cache_initialized || g_cached_seed != seed)
++    {
++        g_cached_seed = seed;
++        g_cache_initialized = true;
++        for (int i = 0; i < NUM_SPELLS; ++i)
++            g_spell_cache[i] = generate_spell_mod(seed, static_cast<spell_type>(i));
++    }
++
++    return g_spell_cache[spell];
++}
++
++string chaos_spell_description(spell_type spell)
++{
++    const ChaosSpellMod &mod = chaos_get_spell_mod(spell);
++    if (!mod.has_any_mod())
++        return "";
++
++    string out = "\n<lightmagenta>Chaos Modifiers:</lightmagenta>\n";
++
++    if (mod.power_pct != 100)
++    {
++        const int delta = mod.power_pct - 100;
++        const char *col = delta > 0 ? "lightcyan" : "lightred";
++        out += make_stringf("  * <%s>Spellpower: %s%d%%</%s>\n",
++                            col, delta > 0 ? "+" : "", delta, col);
++    }
++    if (mod.damage_pct != 100)
++    {
++        const int delta = mod.damage_pct - 100;
++        const char *col = delta > 0 ? "lightcyan" : "lightred";
++        out += make_stringf("  * <%s>Spell Damage: %s%d%%</%s>\n",
++                            col, delta > 0 ? "+" : "", delta, col);
++    }
++    if (mod.aoe_bonus > 0)
++        out += make_stringf("  * <yellow>Blast Radius: +%d</yellow>\n", mod.aoe_bonus);
++    if (mod.pierce)
++        out += "  * <yellow>Piercing: Bolts tear through lines of enemies</yellow>\n";
++    if (mod.bouncy)
++        out += "  * <yellow>Ricochet: Bolts bounce off solid walls</yellow>\n";
++    if (mod.speed_pct < 100)
++        out += make_stringf("  * <lightcyan>Quick-Cast: %d%% casting time</lightcyan>\n", mod.speed_pct);
++    else if (mod.speed_pct > 100)
++        out += make_stringf("  * <lightred>Slow-Cast: %d%% casting time</lightred>\n", mod.speed_pct);
++    if (mod.duration_pct > 100)
++        out += make_stringf("  * <lightcyan>Duration: %d%% buff duration</lightcyan>\n", mod.duration_pct);
++    else if (mod.duration_pct < 100)
++        out += make_stringf("  * <lightred>Shortened Duration: %d%% buff duration</lightred>\n", mod.duration_pct);
++
++    if (mod.free_cast)
++        out += "  * <lightcyan>Mana Cost: 0 MP</lightcyan>\n";
++    else if (mod.mp_delta != 0)
++    {
++        const char *col = mod.mp_delta < 0 ? "lightcyan" : "lightred";
++        out += make_stringf("  * <%s>Mana Cost: %+d MP</%s>\n", col, mod.mp_delta, col);
++    }
++
++    if (mod.range_bonus != 0)
++    {
++        const char *col = mod.range_bonus > 0 ? "lightcyan" : "lightred";
++        out += make_stringf("  * <%s>Range: %+d</%s>\n", col, mod.range_bonus, col);
++    }
++
++    if (mod.fail_ease > 0)
++        out += make_stringf("  * <lightcyan>Casting Ease: -%d effective spell level</lightcyan>\n", mod.fail_ease);
++    else if (mod.fail_ease < 0)
++        out += make_stringf("  * <lightred>Casting Difficulty: +%d effective spell level</lightred>\n", -mod.fail_ease);
++
++    if (mod.silent)
++        out += "  * <lightcyan>Silent: Produces no casting noise</lightcyan>\n";
++    else if (mod.booming)
++        out += "  * <lightred>Booming: Produces 2x casting noise</lightred>\n";
++
++    if (mod.vampiric_hp > 0)
++        out += make_stringf("  * <lightcyan>Vampiric: Restores %d HP on cast</lightcyan>\n", mod.vampiric_hp);
++    else if (mod.vampiric_hp < 0)
++        out += make_stringf("  * <lightred>Blood Price: Drains %d HP on cast</lightred>\n", -mod.vampiric_hp);
++
++    if (mod.echo_chance > 0)
++        out += make_stringf("  * <yellow>Echo: %d%% chance to cast twice</yellow>\n", mod.echo_chance);
++
++    if (mod.overdrive_chance > 0)
++        out += make_stringf("  * <lightmagenta>Chaos Overdrive: %d%% chance for 2x spellpower</lightmagenta>\n",
++                            mod.overdrive_chance);
++
++    if (mod.mana_siphon_chance > 0 && mod.mana_siphon_amt > 0)
++        out += make_stringf("  * <lightcyan>Mana Siphon: %d%% chance to restore %d MP on cast</lightcyan>\n",
++                            mod.mana_siphon_chance, mod.mana_siphon_amt);
++
++    if (mod.boon_chance > 0)
++        out += make_stringf("  * <yellow>Chaotic Boon: %d%% chance for a random short buff on cast</yellow>\n",
++                            mod.boon_chance);
++
++    if (mod.wild_surge_chance > 0)
++        out += make_stringf("  * <lightmagenta>Wild Magic Surge: %d%% chance to trigger a random spell</lightmagenta>\n",
++                            mod.wild_surge_chance);
++
++    if (mod.chain_spell_1 != SPELL_NO_SPELL)
++    {
++        out += make_stringf("  * <lightmagenta>Side-Effect: %d%% chance to also trigger %s</lightmagenta>\n",
++                            mod.chain_chance_1, spell_title(mod.chain_spell_1));
++    }
++    if (mod.chain_spell_2 != SPELL_NO_SPELL)
++    {
++        out += make_stringf("  * <lightmagenta>Chain Surge: %d%% chance to also trigger %s</lightmagenta>\n",
++                            mod.chain_chance_2, spell_title(mod.chain_spell_2));
++    }
++    if (mod.chain_spell_3 != SPELL_NO_SPELL)
++    {
++        out += make_stringf("  * <lightmagenta>Chaos Cascade: %d%% chance to also trigger %s</lightmagenta>\n",
++                            mod.chain_chance_3, spell_title(mod.chain_spell_3));
++    }
++
++    return out;
++}
++
++bool chaos_in_chain_cast()
++{
++    return g_in_chain_cast;
++}
++
++void chaos_set_in_chain_cast(bool active)
++{
++    g_in_chain_cast = active;
++}
++
++static int _chaos_item_spell_power(spell_type sp)
++{
++    // Scale item-triggered spellpower with player XL + Evocations/Spellcasting (unmuted by Silence)
++    const int base_pow = 20 + you.experience_level * 5;
++    return std::max(base_pow, calc_spell_power(sp));
++}
++
++void chaos_trigger_on_hit_items(coord_def target_pos)
++{
++    if (!you.alive() || chaos_in_chain_cast())
++        return;
++
++    // Cap to at most 1 On-Hit item spell proc per swing so multi-slot stacking stays balanced
++    bool triggered = false;
++    auto check_item = [&](const item_def &it)
++    {
++        if (triggered || !you.alive() || chaos_in_chain_cast())
++            return;
++        if (!it.props.exists("chaos_on_hit_spell") || !it.props.exists("chaos_on_hit_chance"))
++            return;
++        const spell_type sp = static_cast<spell_type>(it.props["chaos_on_hit_spell"].get_int());
++        const int pct = it.props["chaos_on_hit_chance"].get_int();
++        if (is_valid_spell(sp) && pct > 0 && x_chance_in_y(pct, 100))
++        {
++            triggered = true;
++            chaos_trigger_bonus_spell(sp, _chaos_item_spell_power(sp), target_pos, "Item Magic", false);
++        }
++    };
++
++    for (const player_equip_entry &entry : you.equipment.items)
++    {
++        if (triggered)
++            break;
++        if (entry.melded || entry.is_overflow)
++            continue;
++        check_item(entry.get_item());
++    }
++    if (!triggered)
++        if (const item_def *talisman = you.active_talisman())
++            check_item(*talisman);
++}
++
++void chaos_trigger_on_hurt_items(mid_t source)
++{
++    if (!you.alive() || chaos_in_chain_cast())
++        return;
++    if (source == MID_PLAYER || source == MID_NOBODY)
++        return;
++
++    coord_def tpos;
++    if (const monster *m = monster_by_mid(source))
++        if (m->alive() && you.see_cell(m->pos()))
++            tpos = m->pos();
++
++    // Cap to at most 1 Retaliation item spell proc per hit taken
++    bool retal_fired = false;
++    bool ward_fired = false;
++    const bool low_hp = (you.hp_max > 0 && you.hp * 100 <= you.hp_max * 35);
++    const int last_ward = you.props.exists("chaos_last_ward_time")
++        ? you.props["chaos_last_ward_time"].get_int() : -1000;
++    const bool ward_ready = low_hp && (you.elapsed_time - last_ward >= 50);
++
++    for (const player_equip_entry &entry : you.equipment.items)
++    {
++        if (!you.alive() || chaos_in_chain_cast())
++            return;
++        if (entry.melded || entry.is_overflow)
++            continue;
++        const item_def &it = entry.get_item();
++
++        if (ward_ready && !ward_fired
++            && it.props.exists("chaos_ward_kind") && it.props.exists("chaos_ward_chance"))
++        {
++            const int kind = it.props["chaos_ward_kind"].get_int();
++            const int pct = it.props["chaos_ward_chance"].get_int();
++            if (pct > 0 && x_chance_in_y(pct, 100))
++            {
++                ward_fired = true;
++                you.props["chaos_last_ward_time"] = you.elapsed_time;
++                you.increase_duration(DUR_RESISTANCE, random_range(4, 7), 20);
++                const spell_type wsp = (kind == 1) ? SPELL_BLINK : SPELL_DISPERSAL;
++                chaos_trigger_bonus_spell(wsp, _chaos_item_spell_power(wsp), coord_def(),
++                                          "Emergency Ward", false);
++                continue;
++            }
++        }
++
++        if (!retal_fired
++            && it.props.exists("chaos_on_hurt_spell") && it.props.exists("chaos_on_hurt_chance"))
++        {
++            const spell_type sp = static_cast<spell_type>(it.props["chaos_on_hurt_spell"].get_int());
++            const int pct = it.props["chaos_on_hurt_chance"].get_int();
++            if (is_valid_spell(sp) && pct > 0 && x_chance_in_y(pct, 100))
++            {
++                retal_fired = true;
++                chaos_trigger_bonus_spell(sp, _chaos_item_spell_power(sp), tpos, "Item Retaliation", false);
++            }
++        }
++    }
++}
++
++void chaos_trigger_staff_resonance(spell_type spell, int powc, coord_def target_pos)
++{
++    if (!you.alive() || chaos_in_chain_cast())
++        return;
++    const item_def *wpn = you.weapon();
++    if (!wpn || !wpn->props.exists("chaos_staff_res_kind")
++        || !wpn->props.exists("chaos_staff_res_chance"))
++    {
++        return;
++    }
++    const int kind = wpn->props["chaos_staff_res_kind"].get_int();
++    const int pct = wpn->props["chaos_staff_res_chance"].get_int();
++    if (pct <= 0 || !x_chance_in_y(pct, 100))
++        return;
++
++    if (kind == 1 && chaos_is_echo_safe(spell))
++    {
++        chaos_trigger_bonus_spell(spell, powc, target_pos, "Staff Resonance Echo", true);
++    }
++    else if (kind == 2 && you.magic_points < you.max_magic_points)
++    {
++        const int gain = random_range(1, 2);
++        inc_mp(gain, true);
++        mprf(MSGCH_PROMPT, "<lightcyan>Staff Arcane Resonance restores %d MP!</lightcyan>", gain);
++    }
++}
++
++void chaos_trigger_on_evoke_spell(spell_type sp, int chance)
++{
++    if (!you.alive() || chaos_in_chain_cast())
++        return;
++    if (is_valid_spell(sp) && chance > 0 && x_chance_in_y(chance, 100))
++        chaos_trigger_bonus_spell(sp, _chaos_item_spell_power(sp), coord_def(), "Evoked Item Magic", false);
++}
++
++void chaos_trigger_on_evoke_item(const item_def &item)
++{
++    if (!item.props.exists("chaos_on_evoke_spell") || !item.props.exists("chaos_on_evoke_chance"))
++        return;
++    const spell_type sp = static_cast<spell_type>(item.props["chaos_on_evoke_spell"].get_int());
++    const int pct = item.props["chaos_on_evoke_chance"].get_int();
++    chaos_trigger_on_evoke_spell(sp, pct);
++}
++
++void chaos_tick_item_auras()
++{
++    if (!you.alive())
++        return;
++
++    bool has_aura[9] = {};
++    auto collect = [&](const item_def &it)
++    {
++        if (!it.props.exists("chaos_aura"))
++            return;
++        const int a = it.props["chaos_aura"].get_int();
++        if (a >= 1 && a <= 8)
++            has_aura[a] = true;
++    };
++
++    for (const player_equip_entry &entry : you.equipment.items)
++    {
++        if (entry.melded || entry.is_overflow)
++            continue;
++        collect(entry.get_item());
++    }
++    if (const item_def *talisman = you.active_talisman())
++        collect(*talisman);
++
++    // Keep permanent passive magic auras refreshed cleanly (unmuted by Silence!)
++    // Note: player::set_duration() takes turns (multiplies by BASELINE_DELAY),
++    // while you.duration[] stores auts.
++    const int min_dur = 2 * BASELINE_DELAY;
++    if (has_aura[CHAOS_AURA_MIGHT] && you.duration[DUR_MIGHT] < min_dur)
++        you.set_duration(DUR_MIGHT, 2);
++    if (has_aura[CHAOS_AURA_BRILLIANCE] && you.duration[DUR_BRILLIANCE] < min_dur)
++        you.set_duration(DUR_BRILLIANCE, 2);
++    if (has_aura[CHAOS_AURA_AGILITY] && you.duration[DUR_AGILITY] < min_dur)
++        you.set_duration(DUR_AGILITY, 2);
++    if (has_aura[CHAOS_AURA_RESISTANCE] && you.duration[DUR_RESISTANCE] < min_dur)
++        you.set_duration(DUR_RESISTANCE, 2);
++    if (has_aura[CHAOS_AURA_FROST] && player_effectively_in_light_armour()
++        && you.duration[DUR_ICY_ARMOUR] < min_dur)
++    {
++        const int frost_pow = 20 + you.experience_level * 4;
++        if (!you.props.exists(ICY_ARMOUR_KEY) || you.props[ICY_ARMOUR_KEY].get_int() < frost_pow)
++            you.props[ICY_ARMOUR_KEY] = frost_pow;
++        you.set_duration(DUR_ICY_ARMOUR, 2);
++        you.redraw_armour_class = true;
++    }
++    if (has_aura[CHAOS_AURA_HASTE] && !you_worship(GOD_CHEIBRIADOS)
++        && you.duration[DUR_HASTE] < min_dur)
++    {
++        you.set_duration(DUR_HASTE, 2);
++    }
++    // Scale Vitality & Arcane Flow by elapsed auts (you.time_taken) so Haste/Quick-Cast
++    // never double-triggers regen faster than 1 per 3 standard turns.
++    const int auts = std::max(0, you.time_taken);
++    if (has_aura[CHAOS_AURA_REGEN] && you.hp < you.hp_max
++        && auts > 0 && x_chance_in_y(auts, 3 * BASELINE_DELAY))
++    {
++        inc_hp(1);
++    }
++    if (has_aura[CHAOS_AURA_ARCANE_FLOW] && you.magic_points < you.max_magic_points
++        && auts > 0 && x_chance_in_y(auts, 3 * BASELINE_DELAY))
++    {
++        inc_mp(1, true);
++    }
++}
++
++void chaos_maybe_make_champion(monster &mon)
++{
++    if (crawl_state.game_is_arena())
++        return;
++    // Never spawn Chaos Champions on D:1 so early game stays fair
++    if (player_in_branch(BRANCH_DUNGEON) && you.depth <= 1)
++        return;
++    if (mon.attitude != ATT_HOSTILE || mon.is_summoned() || !mon.mname.empty())
++        return;
++    if (mons_is_unique(mon.type) || mon.is_peripheral()
++        || mon.is_firewood() || (mon.flags & MF_NO_REWARD))
++    {
++        return;
++    }
++    if (!x_chance_in_y(4, 100))
++        return;
++
++    mon.props["chaos_champion"] = true;
++    mon.mname = "Chaos Champion " + mon.name(DESC_PLAIN, true);
++    mon.max_hit_points = mon.max_hit_points * 13 / 10 + 4;
++    mon.hit_points = mon.max_hit_points;
++
++    const enchant_type buff = random_choose(ENCH_MIGHT, ENCH_AGILE, ENCH_REGENERATION);
++    mon.add_ench(mon_enchant(buff, &mon, INFINITE_DURATION));
++}
++
++void chaos_on_monster_killed(const monster &mons, coord_def mwhere, bool player_kill)
++{
++    if (!you.alive())
++        return;
++
++    // 1. Weapon On-Kill Magic (unmuted by Silence!)
++    if (player_kill)
++    {
++        if (const item_def *wpn = you.weapon())
++        {
++            if (wpn->props.exists("chaos_on_kill_kind") && wpn->props.exists("chaos_on_kill_chance"))
++            {
++                const int kind = wpn->props["chaos_on_kill_kind"].get_int();
++                const int pct = wpn->props["chaos_on_kill_chance"].get_int();
++                if (pct > 0 && x_chance_in_y(pct, 100))
++                {
++                    if (kind == 1)
++                    {
++                        const int hp_gain = random_range(3, 6);
++                        const int mp_gain = random_range(1, 3);
++                        inc_hp(hp_gain);
++                        inc_mp(mp_gain, true);
++                        mprf(MSGCH_PROMPT, "<lightmagenta>Soul Harvest restores %d HP and %d MP!</lightmagenta>",
++                             hp_gain, mp_gain);
++                    }
++                    else if (kind == 2)
++                    {
++                        const bool use_haste = !you_worship(GOD_CHEIBRIADOS) && coinflip();
++                        if (use_haste)
++                        {
++                            you.increase_duration(DUR_HASTE, random_range(3, 5), 15);
++                            mpr("<lightmagenta>Bloodlust surges through you!</lightmagenta>");
++                        }
++                        else
++                        {
++                            you.increase_duration(DUR_MIGHT, random_range(3, 5), 15);
++                            mpr("<lightmagenta>Bloodlust surges through you!</lightmagenta>");
++                        }
++                    }
++                    else if (kind == 3 && !chaos_in_chain_cast())
++                    {
++                        chaos_trigger_bonus_spell(SPELL_CALL_IMP, _chaos_item_spell_power(SPELL_CALL_IMP),
++                                                  mwhere, "On-Kill Magic", false);
++                    }
++                }
++            }
++        }
++    }
++
++    // 2. Chaos Champion guaranteed Magic/Rare/Unique treasure drop!
++    if (mons.props.exists("chaos_champion") && in_bounds(mwhere))
++    {
++        const int drop_depth = std::max(1, env.absdepth0 + 1);
++        const coord_def drop_pos = !feat_has_solid_floor(env.grid(mwhere)) ? you.pos() : mwhere;
++        const object_class_type cls = random_choose(OBJ_WEAPONS, OBJ_ARMOUR, OBJ_JEWELLERY,
++                                                    OBJ_WANDS, OBJ_STAVES, OBJ_TALISMANS);
++        int idx = items(true, cls, OBJ_RANDOM, drop_depth);
++        if (idx != NON_ITEM)
++        {
++            item_def &loot = env.item[idx];
++            if (chaos_get_item_tier(loot, true) == 0)
++                chaos_maybe_mutate_item(loot, drop_depth, 1);
++            move_item_to_grid(&idx, drop_pos);
++            if (idx != NON_ITEM && you.see_cell(drop_pos))
++                mpr("<lightmagenta>The Chaos Champion drops a radiant treasure!</lightmagenta>");
++        }
++    }
++}
+diff --git a/crawl-ref/source/switch-ui.h b/crawl-ref/source/switch-ui.h
+new file mode 100644
+index 0000000..20eb871
+--- /dev/null
++++ b/crawl-ref/source/switch-ui.h
+@@ -0,0 +1,57 @@
++#pragma once
++
++#include <string>
++
++#if defined(__SWITCH__) || defined(__ANDROID__)
++
++class FontWrapper;
++
++// Render natively at 1080p (1920x1080) on Switch for razor-sharp text in Docked/emulator
++// (supersamples cleanly on 720p Handheld too via Switch NWindow!).
++constexpr int SWITCH_SCREEN_W = 1920;
++constexpr int SWITCH_SCREEN_H = 1080;
++constexpr int SWITCH_BAR_H    = 68;
++constexpr int SWITCH_KBD_H    = 288;
++
++// Track current full logical screen dimensions (fixed 1920x1080 on Switch, dynamic on Android)
++void switch_set_screen_size(int w, int h);
++int  switch_screen_width();
++int  switch_screen_height();
++
++// Proportional bar & keyboard heights (exact 68/288 on Switch, scaled to screen height on Android)
++int  switch_bar_height(int win_h);
++int  switch_kbd_height(int win_h);
++
++// Draw the bottom Touch Action Bar (and in-house On-Screen Keyboard when open)
++void switch_draw_touch_bar(FontWrapper *font, int win_w, int win_h);
++
++// Whether the in-house on-screen keyboard is currently visible
++bool switch_keyboard_is_open();
++
++// Set or toggle the in-house on-screen keyboard open/closed
++void switch_set_keyboard_open(bool open);
++void switch_toggle_keyboard();
++
++// Whether one-shot Right-Click touch mode (RCLK) is currently armed or held
++bool switch_rclick_mode();
++
++// Consume one-shot RCLK on a left-button press outside the overlay.
++// Returns true if this click should be remapped to RIGHT (and disarms RCLK).
++bool switch_rclick_consume_down();
++
++// Complete a one-shot RCLK press on the matching left-button release.
++// Returns true if this release belongs to a remapped RIGHT click.
++bool switch_rclick_consume_up();
++
++// Returns true if (x, y) in logical screen coords falls inside the Touch Bar
++// or (when open) the On-Screen Keyboard overlay.
++bool switch_point_in_overlay(int x, int y, int win_w, int win_h);
++
++// Hit-test a tap/click at (x, y) in logical screen pixels.
++// Returns true if consumed by the Touch Bar or On-Screen Keyboard:
++//  - out_key: DCSS key code to inject (0 if only toggling KB/RCLK/Shift/Sym/Ctrl)
++//  - out_redraw: set true when visual state changed
++bool switch_handle_touch_bar(int x, int y, int win_w, int win_h,
++                             int &out_key, bool &out_redraw);
++
++#endif // __SWITCH__ || __ANDROID__
+diff --git a/crawl-ref/source/switch-ui.cc b/crawl-ref/source/switch-ui.cc
+new file mode 100644
+index 0000000..12907ed
+--- /dev/null
++++ b/crawl-ref/source/switch-ui.cc
+@@ -0,0 +1,640 @@
++#include "AppHdr.h"
++
++#if defined(__SWITCH__) || defined(__ANDROID__)
++
++#include "switch-ui.h"
++
++#include "cio.h"
++#include "colour.h"
++#include "format.h"
++#include "glwrapper.h"
++#include "tilefont.h"
++#include "viewchar.h"
++
++#ifdef __SWITCH__
++#include <unistd.h>
++#endif
++#include <algorithm>
++#include <cstring>
++#include <memory>
++
++#ifdef __SWITCH__
++extern "C" {
++int fdatasync(int fd) { return fsync(fd); }
++uid_t geteuid(void) { return 0; }
++int fchown(int, uid_t, gid_t) { return 0; }
++}
++#endif
++
++namespace
++{
++    constexpr int BAR_ACT_KB    = 0;
++    constexpr int BAR_ACT_RCLK  = -2001;
++
++    struct SwitchButton
++    {
++        const char *label;
++        int         key;      // 0 = toggle KB, BAR_ACT_RCLK = toggle right-click mode
++        VColour     bg;
++        int         fg_col;   // DCSS colour enum
++    };
++
++    // 11 spacious non-UI prompt & utility buttons (~174px wide at 1080p)
++    const SwitchButton kButtons[] = {
++        { "ESC",  ESCAPE,       VColour(125,  32,  32, 245), WHITE      },
++        { "ENT",  CK_ENTER,     VColour( 32,  95,  48, 245), WHITE      },
++        { "<",    '<',          VColour( 52,  58,  78, 245), WHITE      },
++        { ">",    '>',          VColour( 52,  58,  78, 245), WHITE      },
++        { "S",    'S',          VColour( 92,  76,  24, 245), YELLOW     },
++        { "I",    'I',          VColour( 34,  76, 108, 245), LIGHTCYAN  },
++        { "D",    'D',          VColour( 34,  88,  58, 245), LIGHTGREEN },
++        { "y",    'y',          VColour( 32,  82,  76, 245), LIGHTCYAN  },
++        { "n",    'n',          VColour( 96,  36,  36, 245), LIGHTRED   },
++        { "RCLK", BAR_ACT_RCLK, VColour( 96,  64,  28, 245), YELLOW     },
++        { "KB",   BAR_ACT_KB,   VColour( 24,  92, 116, 250), LIGHTCYAN  },
++    };
++
++    constexpr int kNumButtons = static_cast<int>(sizeof(kButtons) / sizeof(kButtons[0]));
++
++    // Special virtual key actions for our Android-style in-house keyboard
++    constexpr int KBD_ACT_SHIFT = -1001;
++    constexpr int KBD_ACT_CTRL  = -1002;
++    constexpr int KBD_ACT_HIDE  = -1003;
++    constexpr int KBD_ACT_SYM   = -1004;
++
++    struct KbdKey
++    {
++        const char *label;
++        const char *shift_label;
++        int         key;
++        int         shift_key;
++        float       weight;
++    };
++
++    // --- Page 0: Clean Android-style Letters Keyboard (4 roomy rows) ---
++    const KbdKey kAlphaRow0[] = {
++        { "q", "Q", 'q', 'Q', 1.0f }, { "w", "W", 'w', 'W', 1.0f },
++        { "e", "E", 'e', 'E', 1.0f }, { "r", "R", 'r', 'R', 1.0f },
++        { "t", "T", 't', 'T', 1.0f }, { "y", "Y", 'y', 'Y', 1.0f },
++        { "u", "U", 'u', 'U', 1.0f }, { "i", "I", 'i', 'I', 1.0f },
++        { "o", "O", 'o', 'O', 1.0f }, { "p", "P", 'p', 'P', 1.0f },
++    };
++
++    const KbdKey kAlphaRow1[] = {
++        { "a", "A", 'a', 'A', 1.0f }, { "s", "S", 's', 'S', 1.0f },
++        { "d", "D", 'd', 'D', 1.0f }, { "f", "F", 'f', 'F', 1.0f },
++        { "g", "G", 'g', 'G', 1.0f }, { "h", "H", 'h', 'H', 1.0f },
++        { "j", "J", 'j', 'J', 1.0f }, { "k", "K", 'k', 'K', 1.0f },
++        { "l", "L", 'l', 'L', 1.0f }, { "BS", "BS", CK_BKSP, CK_BKSP, 1.5f },
++    };
++
++    const KbdKey kAlphaRow2[] = {
++        { "SHF", "CAPS", KBD_ACT_SHIFT, KBD_ACT_SHIFT, 1.5f },
++        { "z", "Z", 'z', 'Z', 1.0f }, { "x", "X", 'x', 'X', 1.0f },
++        { "c", "C", 'c', 'C', 1.0f }, { "v", "V", 'v', 'V', 1.0f },
++        { "b", "B", 'b', 'B', 1.0f }, { "n", "N", 'n', 'N', 1.0f },
++        { "m", "M", 'm', 'M', 1.0f }, { ",", ",", ',', ',', 1.0f },
++        { ".", ".", '.', '.', 1.0f }, { "ENT", "ENT", CK_ENTER, CK_ENTER, 1.6f },
++    };
++
++    const KbdKey kAlphaRow3[] = {
++        { "?123", "?123", KBD_ACT_SYM,  KBD_ACT_SYM,  1.6f },
++        { "CTRL", "CTRL", KBD_ACT_CTRL, KBD_ACT_CTRL, 1.4f },
++        { "TAB",  "TAB",  '\t',         '\t',         1.3f },
++        { "SPACE","SPACE",' ',          ' ',          4.4f },
++        { "ESC",  "ESC",  ESCAPE,       ESCAPE,       1.3f },
++        { "HIDE", "HIDE", KBD_ACT_HIDE, KBD_ACT_HIDE, 1.5f },
++    };
++
++    // --- Page 1: Numbers & Symbols Keyboard (4 roomy rows) ---
++    const KbdKey kSymRow0[] = {
++        { "1", "1", '1', '1', 1.0f }, { "2", "2", '2', '2', 1.0f },
++        { "3", "3", '3', '3', 1.0f }, { "4", "4", '4', '4', 1.0f },
++        { "5", "5", '5', '5', 1.0f }, { "6", "6", '6', '6', 1.0f },
++        { "7", "7", '7', '7', 1.0f }, { "8", "8", '8', '8', 1.0f },
++        { "9", "9", '9', '9', 1.0f }, { "0", "0", '0', '0', 1.0f },
++    };
++
++    const KbdKey kSymRow1[] = {
++        { "!", "!", '!', '!', 1.0f }, { "@", "@", '@', '@', 1.0f },
++        { "#", "#", '#', '#', 1.0f }, { "$", "$", '$', '$', 1.0f },
++        { "%", "%", '%', '%', 1.0f }, { "^", "^", '^', '^', 1.0f },
++        { "&", "&", '&', '&', 1.0f }, { "*", "*", '*', '*', 1.0f },
++        { "(", "(", '(', '(', 1.0f }, { ")", ")", ')', ')', 1.0f },
++    };
++
++    const KbdKey kSymRow2[] = {
++        { "-", "-", '-', '-', 1.0f }, { "_", "_", '_', '_', 1.0f },
++        { "=", "=", '=', '=', 1.0f }, { "+", "+", '+', '+', 1.0f },
++        { "[", "[", '[', '[', 1.0f }, { "]", "]", ']', ']', 1.0f },
++        { "{", "{", '{', '{', 1.0f }, { "}", "}", '}', '}', 1.0f },
++        { "\\", "\\", '\\', '\\', 1.0f }, { "|", "|", '|', '|', 1.0f },
++        { "BS", "BS", CK_BKSP, CK_BKSP, 1.5f },
++    };
++
++    const KbdKey kSymRow3[] = {
++        { "ABC",  "ABC",  KBD_ACT_SYM,  KBD_ACT_SYM,  1.6f },
++        { ";", ";", ';', ';', 1.0f }, { ":", ":", ':', ':', 1.0f },
++        { "'", "'", '\'', '\'', 1.0f }, { "\"", "\"", '"', '"', 1.0f },
++        { "<", "<", '<', '<', 1.0f }, { ">", ">", '>', '>', 1.0f },
++        { "/", "/", '/', '/', 1.0f }, { "?", "?", '?', '?', 1.0f },
++        { "~", "~", '~', '~', 1.0f },
++        { "ENT",  "ENT",  CK_ENTER,     CK_ENTER,     1.5f },
++        { "HIDE", "HIDE", KBD_ACT_HIDE, KBD_ACT_HIDE, 1.4f },
++    };
++
++    struct KbdRow
++    {
++        const KbdKey *keys;
++        int           count;
++    };
++
++    const KbdRow kAlphaRows[] = {
++        { kAlphaRow0, static_cast<int>(sizeof(kAlphaRow0) / sizeof(kAlphaRow0[0])) },
++        { kAlphaRow1, static_cast<int>(sizeof(kAlphaRow1) / sizeof(kAlphaRow1[0])) },
++        { kAlphaRow2, static_cast<int>(sizeof(kAlphaRow2) / sizeof(kAlphaRow2[0])) },
++        { kAlphaRow3, static_cast<int>(sizeof(kAlphaRow3) / sizeof(kAlphaRow3[0])) },
++    };
++
++    const KbdRow kSymRows[] = {
++        { kSymRow0, static_cast<int>(sizeof(kSymRow0) / sizeof(kSymRow0[0])) },
++        { kSymRow1, static_cast<int>(sizeof(kSymRow1) / sizeof(kSymRow1[0])) },
++        { kSymRow2, static_cast<int>(sizeof(kSymRow2) / sizeof(kSymRow2[0])) },
++        { kSymRow3, static_cast<int>(sizeof(kSymRow3) / sizeof(kSymRow3[0])) },
++    };
++
++    constexpr int kNumKbdRows = 4;
++
++    int  g_last_pressed_idx = -1;
++    bool g_kbd_open         = false;
++    bool g_sym_mode         = false; // false = ABC letters, true = ?123 symbols/numbers
++    bool g_rclick_mode      = false; // true = next 1 touch click injects right-click (one-shot)
++    bool g_rclick_holding   = false; // true = one-shot right-click press is held until release
++    int  g_shift_mode       = 0;     // 0=off, 1=one-shot Shift, 2=Caps Lock
++    bool g_ctrl_active      = false; // one-shot Ctrl modifier
++    int  g_last_kbd_row     = -1;
++    int  g_last_kbd_col     = -1;
++    int  g_screen_w         = SWITCH_SCREEN_W;
++    int  g_screen_h         = SWITCH_SCREEN_H;
++
++    const KbdRow *active_kbd_rows()
++    {
++        return g_sym_mode ? kSymRows : kAlphaRows;
++    }
++
++    float row_total_weight(const KbdRow &row)
++    {
++        float sum = 0.0f;
++        for (int c = 0; c < row.count; ++c)
++            sum += row.keys[c].weight;
++        return sum;
++    }
++
++    void draw_inhouse_keyboard(FontWrapper *font, int win_w, int win_h)
++    {
++        const int bar_h     = switch_bar_height(win_h);
++        const int kbd_h     = switch_kbd_height(win_h);
++        const float kbd_top = static_cast<float>(win_h - bar_h - kbd_h);
++        const float kbd_bot = static_cast<float>(win_h - bar_h);
++        const float row_h   = static_cast<float>(kbd_h - 12) / static_cast<float>(kNumKbdRows);
++        const float pad_x   = 18.0f;
++        const float inner_w = static_cast<float>(win_w) - pad_x * 2.0f;
++        const KbdRow *rows  = active_kbd_rows();
++
++        std::unique_ptr<GLShapeBuffer> bg_buf(GLShapeBuffer::create(false, true, GLW_RECTANGLE));
++        if (!bg_buf)
++            return;
++
++        // Translucent dark-glass keyboard panel so dungeon & prompts remain visible underneath
++        GLWPrim panel(0.0f, kbd_top, static_cast<float>(win_w), kbd_bot);
++        panel.set_col(VColour(10, 14, 22, 80));
++        bg_buf->add(panel);
++
++        // Top accent divider
++        GLWPrim top_sep(0.0f, kbd_top, static_cast<float>(win_w), kbd_top + 2.0f);
++        top_sep.set_col(VColour(80, 175, 210, 165));
++        bg_buf->add(top_sep);
++
++        const bool shifted = (g_shift_mode > 0);
++
++        for (int r = 0; r < kNumKbdRows; ++r)
++        {
++            const KbdRow &row = rows[r];
++            const float tot_w = row_total_weight(row);
++            const float y0 = kbd_top + 7.0f + r * row_h + 3.0f;
++            const float y1 = kbd_top + 7.0f + (r + 1) * row_h - 3.0f;
++
++            float cur_x = pad_x;
++            for (int c = 0; c < row.count; ++c)
++            {
++                const KbdKey &k = row.keys[c];
++                const float kw = inner_w * (k.weight / tot_w);
++                const float x0 = cur_x + 3.0f;
++                const float x1 = cur_x + kw - 3.0f;
++                cur_x += kw;
++
++                VColour fill_col(28, 38, 56, 105);
++                if (k.key == KBD_ACT_SHIFT)
++                {
++                    fill_col = (g_shift_mode == 2) ? VColour(165, 118, 22, 165)
++                             : (g_shift_mode == 1) ? VColour( 48, 124, 158, 165)
++                             :                       VColour( 42,  52,  70, 115);
++                }
++                else if (k.key == KBD_ACT_SYM)
++                    fill_col = VColour(36, 86, 118, 125);
++                else if (k.key == KBD_ACT_CTRL)
++                {
++                    fill_col = g_ctrl_active ? VColour(148, 52, 168, 165)
++                                             : VColour( 42, 52,  70, 115);
++                }
++                else if (k.key == KBD_ACT_HIDE)
++                    fill_col = VColour(115, 38, 38, 125);
++                else if (k.key == CK_ENTER)
++                    fill_col = VColour(28, 95, 48, 125);
++                else if (k.key == ESCAPE)
++                    fill_col = VColour(125, 32, 32, 125);
++                else if (k.key == CK_BKSP)
++                    fill_col = VColour(92, 50, 40, 120);
++                else if (k.key == '\t')
++                    fill_col = VColour(44, 56, 76, 115);
++
++                GLWPrim fill(x0, y0, x1, y1);
++                fill.set_col(fill_col);
++                bg_buf->add(fill);
++
++                // Crisp 1px hollow outline strips (no double-blending behind the key fill)
++                const bool is_last = (r == g_last_kbd_row && c == g_last_kbd_col);
++                const VColour bcol = is_last ? VColour(245, 220, 115, 235)
++                                             : VColour(120, 145, 175, 165);
++                GLWPrim b_top(x0 - 1.0f, y0 - 1.0f, x1 + 1.0f, y0);
++                GLWPrim b_bot(x0 - 1.0f, y1,        x1 + 1.0f, y1 + 1.0f);
++                GLWPrim b_lft(x0 - 1.0f, y0,        x0,        y1);
++                GLWPrim b_rgt(x1,        y0,        x1 + 1.0f, y1);
++                b_top.set_col(bcol);
++                b_bot.set_col(bcol);
++                b_lft.set_col(bcol);
++                b_rgt.set_col(bcol);
++                bg_buf->add(b_top);
++                bg_buf->add(b_bot);
++                bg_buf->add(b_lft);
++                bg_buf->add(b_rgt);
++            }
++        }
++
++        if (glmanager)
++        {
++            glmanager->reset_transform();
++            glmanager->reset_scissor();
++        }
++
++        GLState state;
++        state.array_vertex = true;
++        state.array_colour = true;
++        state.blend = true;
++        bg_buf->draw(state);
++
++        if (!font)
++            return;
++
++        const int ch = static_cast<int>(font->char_height());
++        for (int r = 0; r < kNumKbdRows; ++r)
++        {
++            const KbdRow &row = rows[r];
++            const float tot_w = row_total_weight(row);
++            const int text_y = static_cast<int>(kbd_top + 7.0f + r * row_h)
++                             + std::max(0, (static_cast<int>(row_h) - ch) / 2);
++
++            float cur_x = pad_x;
++            for (int c = 0; c < row.count; ++c)
++            {
++                const KbdKey &k = row.keys[c];
++                const float kw = inner_w * (k.weight / tot_w);
++                const char *lbl = (k.key == KBD_ACT_SHIFT)
++                    ? (g_shift_mode == 2 ? "CAPS" : "SHF")
++                    : (shifted ? k.shift_label : k.label);
++
++                int fg = WHITE;
++                if (k.key == KBD_ACT_SHIFT && g_shift_mode > 0)
++                    fg = YELLOW;
++                else if (k.key == KBD_ACT_SYM)
++                    fg = LIGHTCYAN;
++                else if (k.key == KBD_ACT_CTRL && g_ctrl_active)
++                    fg = LIGHTMAGENTA;
++                else if (k.key == KBD_ACT_HIDE)
++                    fg = LIGHTRED;
++
++                const formatted_string fs(lbl, fg);
++                const int tw = static_cast<int>(font->string_width(fs));
++                const int tx = static_cast<int>(cur_x) + std::max(2, (static_cast<int>(kw) - tw) / 2);
++                font->render_string(tx, text_y, fs);
++                cur_x += kw;
++            }
++        }
++    }
++}
++
++void switch_set_screen_size(int w, int h)
++{
++#ifdef __SWITCH__
++    UNUSED(w); UNUSED(h);
++    g_screen_w = SWITCH_SCREEN_W;
++    g_screen_h = SWITCH_SCREEN_H;
++#else
++    if (w > 0) g_screen_w = w;
++    if (h > 0) g_screen_h = h;
++#endif
++}
++
++int switch_screen_width()
++{
++    return g_screen_w;
++}
++
++int switch_screen_height()
++{
++    return g_screen_h;
++}
++
++int switch_bar_height(int win_h)
++{
++#ifdef __SWITCH__
++    UNUSED(win_h);
++    return SWITCH_BAR_H;
++#else
++    return std::max(44, std::min(110, win_h * 68 / 1080));
++#endif
++}
++
++int switch_kbd_height(int win_h)
++{
++#ifdef __SWITCH__
++    UNUSED(win_h);
++    return SWITCH_KBD_H;
++#else
++    return std::max(180, std::min(440, win_h * 300 / 1080));
++#endif
++}
++
++bool switch_keyboard_is_open()
++{
++    return g_kbd_open;
++}
++
++void switch_set_keyboard_open(bool open)
++{
++    g_kbd_open = open;
++    g_last_kbd_row = -1;
++    g_last_kbd_col = -1;
++    if (!g_kbd_open)
++    {
++        g_shift_mode = 0;
++        g_ctrl_active = false;
++        g_sym_mode = false;
++    }
++}
++
++bool switch_rclick_mode()
++{
++    return g_rclick_mode || g_rclick_holding;
++}
++
++bool switch_rclick_consume_down()
++{
++    if (!g_rclick_mode)
++        return false;
++    g_rclick_mode = false;
++    g_rclick_holding = true;
++    return true;
++}
++
++bool switch_rclick_consume_up()
++{
++    if (!g_rclick_holding)
++        return false;
++    g_rclick_holding = false;
++    return true;
++}
++
++void switch_toggle_keyboard()
++{
++    switch_set_keyboard_open(!g_kbd_open);
++}
++
++bool switch_point_in_overlay(int x, int y, int win_w, int win_h)
++{
++    const int bar_h = switch_bar_height(win_h);
++    const int kbd_h = switch_kbd_height(win_h);
++    if (win_w <= 0 || win_h <= bar_h || x < 0 || x >= win_w)
++        return false;
++    const int top_y = (g_kbd_open && win_h > bar_h + kbd_h)
++                    ? (win_h - bar_h - kbd_h)
++                    : (win_h - bar_h);
++    return (y >= top_y && y < win_h);
++}
++
++void switch_draw_touch_bar(FontWrapper *font, int win_w, int win_h)
++{
++    const int bar_h = switch_bar_height(win_h);
++    const int kbd_h = switch_kbd_height(win_h);
++    if (win_w <= 0 || win_h <= bar_h)
++        return;
++
++    // Draw Android-style in-house On-Screen Keyboard directly above the bar when open
++    if (g_kbd_open && win_h > bar_h + kbd_h)
++        draw_inhouse_keyboard(font, win_w, win_h);
++
++    const float bar_y = static_cast<float>(win_h - bar_h);
++    const float btn_w = static_cast<float>(win_w) / static_cast<float>(kNumButtons);
++
++    std::unique_ptr<GLShapeBuffer> bg_buf(GLShapeBuffer::create(false, true, GLW_RECTANGLE));
++    if (!bg_buf)
++        return;
++
++    // Solid dark backdrop strip for the entire bar
++    GLWPrim strip(0.0f, bar_y, static_cast<float>(win_w), static_cast<float>(win_h));
++    strip.set_col(VColour(16, 18, 24, 255));
++    bg_buf->add(strip);
++
++    // Top separator line — glows bright gold when RCLK mode is active!
++    GLWPrim sep(0.0f, bar_y, static_cast<float>(win_w), bar_y + (g_rclick_mode ? 4.0f : 3.0f));
++    sep.set_col(g_rclick_mode ? VColour(245, 195, 55, 255) : VColour(90, 105, 130, 255));
++    bg_buf->add(sep);
++
++    for (int i = 0; i < kNumButtons; ++i)
++    {
++        const float x0 = i * btn_w + 3.0f;
++        const float x1 = (i + 1) * btn_w - 3.0f;
++        const float y0 = bar_y + 6.0f;
++        const float y1 = static_cast<float>(win_h) - 4.0f;
++
++        const bool is_kb_active   = (kButtons[i].key == BAR_ACT_KB && g_kbd_open);
++        const bool is_rclk_active = (kButtons[i].key == BAR_ACT_RCLK && g_rclick_mode);
++
++        GLWPrim border(x0 - 1.0f, y0 - 1.0f, x1 + 1.0f, y1 + 1.0f);
++        border.set_col((i == g_last_pressed_idx || is_kb_active || is_rclk_active)
++                       ? VColour(245, 220, 110, 255)
++                       : VColour(105, 120, 145, 220));
++        bg_buf->add(border);
++
++        VColour fill_col = kButtons[i].bg;
++        if (is_kb_active)
++            fill_col = VColour(44, 142, 178, 255);
++        else if (is_rclk_active)
++            fill_col = VColour(190, 130, 28, 255);
++
++        GLWPrim fill(x0, y0, x1, y1);
++        fill.set_col(fill_col);
++        bg_buf->add(fill);
++    }
++
++    if (glmanager)
++    {
++        glmanager->reset_transform();
++        glmanager->reset_scissor();
++    }
++
++    GLState state;
++    state.array_vertex = true;
++    state.array_colour = true;
++    state.blend = true;
++    bg_buf->draw(state);
++
++    if (!font)
++        return;
++
++    const int ch = static_cast<int>(font->char_height());
++    const int text_y = static_cast<int>(bar_y) + (bar_h - ch) / 2;
++
++    for (int i = 0; i < kNumButtons; ++i)
++    {
++        const char *lbl = (kButtons[i].key == BAR_ACT_RCLK && g_rclick_mode)
++                        ? "RCLK*"
++                        : kButtons[i].label;
++        const int fg = (kButtons[i].key == BAR_ACT_RCLK && g_rclick_mode)
++                     ? WHITE
++                     : kButtons[i].fg_col;
++        const formatted_string fs(lbl, fg);
++        const int tw = static_cast<int>(font->string_width(fs));
++        const int bx = static_cast<int>(i * btn_w);
++        const int bw = static_cast<int>(btn_w);
++        const int tx = bx + std::max(2, (bw - tw) / 2);
++        font->render_string(tx, text_y, fs);
++    }
++}
++
++bool switch_handle_touch_bar(int x, int y, int win_w, int win_h,
++                             int &out_key, bool &out_redraw)
++{
++    out_key = 0;
++    out_redraw = false;
++
++    const int bar_h = switch_bar_height(win_h);
++    const int kbd_h = switch_kbd_height(win_h);
++    if (win_w <= 0 || win_h <= bar_h || x < 0 || x >= win_w)
++        return false;
++
++    const int bar_y = win_h - bar_h;
++
++    // 1. Check Android-style On-Screen Keyboard overlay first when open
++    if (g_kbd_open && win_h > bar_h + kbd_h)
++    {
++        const int kbd_top = bar_y - kbd_h;
++        if (y >= kbd_top && y < bar_y)
++        {
++            const KbdRow *rows = active_kbd_rows();
++            const float row_h = static_cast<float>(kbd_h - 12) / static_cast<float>(kNumKbdRows);
++            int r = static_cast<int>((static_cast<float>(y - kbd_top - 7)) / row_h);
++            r = std::max(0, std::min(kNumKbdRows - 1, r));
++
++            const KbdRow &row = rows[r];
++            const float pad_x = 18.0f;
++            const float inner_w = static_cast<float>(win_w) - pad_x * 2.0f;
++            const float tot_w = row_total_weight(row);
++            const float rel_x = std::max(0.0f, std::min(inner_w - 0.1f, static_cast<float>(x) - pad_x));
++
++            int hit_c = row.count - 1;
++            float acc = 0.0f;
++            for (int c = 0; c < row.count; ++c)
++            {
++                acc += inner_w * (row.keys[c].weight / tot_w);
++                if (rel_x < acc)
++                {
++                    hit_c = c;
++                    break;
++                }
++            }
++
++            g_last_kbd_row = r;
++            g_last_kbd_col = hit_c;
++            out_redraw = true;
++
++            const KbdKey &k = row.keys[hit_c];
++            if (k.key == KBD_ACT_SHIFT)
++            {
++                g_shift_mode = (g_shift_mode + 1) % 3; // Off -> Shift -> Caps -> Off
++                return true;
++            }
++            if (k.key == KBD_ACT_SYM)
++            {
++                g_sym_mode = !g_sym_mode;
++                g_last_kbd_row = -1;
++                g_last_kbd_col = -1;
++                return true;
++            }
++            if (k.key == KBD_ACT_CTRL)
++            {
++                g_ctrl_active = !g_ctrl_active;
++                return true;
++            }
++            if (k.key == KBD_ACT_HIDE)
++            {
++                switch_toggle_keyboard();
++                return true;
++            }
++
++            int code = (g_shift_mode > 0) ? k.shift_key : k.key;
++            if (g_ctrl_active)
++            {
++                if (code >= 'a' && code <= 'z')
++                    code = CONTROL(code - 'a' + 'A');
++                else if (code >= 'A' && code <= 'Z')
++                    code = CONTROL(code);
++                g_ctrl_active = false;
++            }
++            if (g_shift_mode == 1)
++                g_shift_mode = 0;
++
++            out_key = code;
++            return true;
++        }
++    }
++
++    // 2. Check bottom Touch Action Bar
++    if (y < bar_y || y >= win_h)
++        return false;
++
++    int idx = (x * kNumButtons) / win_w;
++    idx = std::max(0, std::min(kNumButtons - 1, idx));
++    g_last_pressed_idx = idx;
++
++    if (kButtons[idx].key == BAR_ACT_KB)
++    {
++        switch_toggle_keyboard();
++        out_redraw = true;
++        return true;
++    }
++
++    if (kButtons[idx].key == BAR_ACT_RCLK)
++    {
++        g_rclick_mode = !g_rclick_mode;
++        g_rclick_holding = false;
++        out_redraw = true;
++        return true;
++    }
++
++    out_key = kButtons[idx].key;
++    out_redraw = true;
++    return true;
++}
++
++#endif // __SWITCH__ || __ANDROID__

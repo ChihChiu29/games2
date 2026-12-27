@@ -2324,4 +2324,32 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(rBurst.combat!.pendingChoice).toBeNull();
     expect(rBurst.combat!.timeEaterCounter).toBe(2);
   });
+
+  it('allows DEV mode to walk past Spectral Mist region gates on foot while keeping NORMAL mode blocked (R3 Task #9)', () => {
+    const normalRun = createNewRun('ironclad', 8040, CONTENT_REGISTRY, 0, 'normal');
+    const devRun = createNewRun('ironclad', 8040, CONTENT_REGISTRY, 0, 'dev');
+    const reg2Bonfire = normalRun.map.nodes['un_bonfire_south'];
+    expect(reg2Bonfire).toBeDefined();
+
+    // NORMAL mode is blocked by Spectral Mist
+    const normalAttempt = updatePlayerPositionAction(normalRun, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
+    expect(normalAttempt.playerX).toBe(normalRun.playerX);
+    expect(normalAttempt.playerY).toBe(normalRun.playerY);
+    expect(normalAttempt.toast).toContain('The Guardian');
+
+    // DEV mode bypasses Spectral Mist on foot and kindles the bonfire inside Region II
+    const devWalk = updatePlayerPositionAction(devRun, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
+    expect(devWalk.playerX).toBe(reg2Bonfire.x);
+    expect(devWalk.playerY).toBe(reg2Bonfire.y);
+    expect(devWalk.map.nodes['un_bonfire_south'].lit).toBe(true);
+
+    // DEV mode also triggers hostile combat when walking onto an active enemy inside a locked region
+    const reg2Hostile = Object.values(devWalk.map.nodes).find(
+      (n) => n.areaIndex === 1 && n.type === 'minion' && n.active && !n.lockedByBossId,
+    );
+    expect(reg2Hostile).toBeDefined();
+    const devAggro = updatePlayerPositionAction(devWalk, reg2Hostile!.x, reg2Hostile!.y, CONTENT_REGISTRY);
+    expect(devAggro.screen).toBe('combat');
+    expect(devAggro.combat?.nodeId).toBe(reg2Hostile!.id);
+  });
 });

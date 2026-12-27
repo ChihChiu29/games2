@@ -288,26 +288,28 @@ export function WorldMapScreen({
         const cur = heroPosRef.current;
         const s = stateRef.current;
         const rawStep = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, ny * HERO_SPEED * dt, 14);
-        const curGate = getBlockingRegionGate(s, cur.x, cur.y);
         let step = rawStep;
 
-        const nextGate = getBlockingRegionGate(s, rawStep.x, rawStep.y);
-        if (nextGate && nextGate.id !== curGate?.id) {
-          // Try axis-sliding along the spectral region border before stopping
-          const slideX = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, 0, 14);
-          const slideY = resolveWorldMovement(cur.x, cur.y, 0, ny * HERO_SPEED * dt, 14);
-          const gateX = getBlockingRegionGate(s, slideX.x, slideX.y);
-          const gateY = getBlockingRegionGate(s, slideY.x, slideY.y);
-          if (slideX.moved && (!gateX || gateX.id === curGate?.id)) {
-            step = slideX;
-          } else if (slideY.moved && (!gateY || gateY.id === curGate?.id)) {
-            step = slideY;
-          } else {
-            step = { x: cur.x, y: cur.y, moved: false };
-          }
-          if (now - lastGateToastAt > 1600) {
-            lastGateToastAt = now;
-            onMovePosition(rawStep.x, rawStep.y);
+        if (s.gameMode !== 'dev') {
+          const curGate = getBlockingRegionGate(s, cur.x, cur.y);
+          const nextGate = getBlockingRegionGate(s, rawStep.x, rawStep.y);
+          if (nextGate && nextGate.id !== curGate?.id) {
+            // Try axis-sliding along the spectral region border before stopping
+            const slideX = resolveWorldMovement(cur.x, cur.y, nx * HERO_SPEED * dt, 0, 14);
+            const slideY = resolveWorldMovement(cur.x, cur.y, 0, ny * HERO_SPEED * dt, 14);
+            const gateX = getBlockingRegionGate(s, slideX.x, slideX.y);
+            const gateY = getBlockingRegionGate(s, slideY.x, slideY.y);
+            if (slideX.moved && (!gateX || gateX.id === curGate?.id)) {
+              step = slideX;
+            } else if (slideY.moved && (!gateY || gateY.id === curGate?.id)) {
+              step = slideY;
+            } else {
+              step = { x: cur.x, y: cur.y, moved: false };
+            }
+            if (now - lastGateToastAt > 1600) {
+              lastGateToastAt = now;
+              onMovePosition(rawStep.x, rawStep.y);
+            }
           }
         }
 

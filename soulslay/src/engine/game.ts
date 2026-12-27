@@ -208,14 +208,16 @@ export function updatePlayerPositionAction(
   nextY: number,
   registry: ContentRegistry,
 ): GameState {
-  const nextGate = getBlockingRegionGate(prevState, nextX, nextY);
-  if (nextGate) {
-    const prevGate = getBlockingRegionGate(prevState, prevState.playerX, prevState.playerY);
-    if (prevGate?.id !== nextGate.id) {
-      return {
-        ...prevState,
-        toast: `Sealed by Spectral Mist — slay ${nextGate.name} to enter this region!`,
-      };
+  if (prevState.gameMode !== 'dev') {
+    const nextGate = getBlockingRegionGate(prevState, nextX, nextY);
+    if (nextGate) {
+      const prevGate = getBlockingRegionGate(prevState, prevState.playerX, prevState.playerY);
+      if (prevGate?.id !== nextGate.id) {
+        return {
+          ...prevState,
+          toast: `Sealed by Spectral Mist — slay ${nextGate.name} to enter this region!`,
+        };
+      }
     }
   }
 
@@ -240,13 +242,13 @@ export function updatePlayerPositionAction(
       newlyDiscoveredIds.push(node.id);
     }
 
-    // Auto-kindle bonfires when you walk right beside them (only if not sealed behind an undefeated gate boss!)
+    // Auto-kindle bonfires when you walk right beside them (only if not sealed behind an undefeated gate boss, or in DEV mode)
     if (
       !kindledBonfire &&
       node.type === 'bonfire' &&
       !node.lit &&
       d <= POI_INTERACT_RADIUS &&
-      !getBlockingGateForNode(prevState, node)
+      (prevState.gameMode === 'dev' || !getBlockingGateForNode(prevState, node))
     ) {
       kindledBonfire = node;
     }
@@ -264,7 +266,8 @@ export function updatePlayerPositionAction(
 
     // Hostile auto-trigger check (cannot avoid once you step into aggro range!)
     if ((node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && node.active) {
-      if (getBlockingGateForNode(prevState, node)) continue;
+      if (node.lockedByBossId && !prevState.map.nodes[node.lockedByBossId]?.cleared) continue;
+      if (prevState.gameMode !== 'dev' && getBlockingRegionGate(prevState, node.x, node.y)) continue;
       const trigR =
         node.type === 'boss'
           ? BOSS_TRIGGER_RADIUS

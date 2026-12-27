@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.13 (Round 3 Task #9 Fix: DEV Mode Hostile Auto-Trigger Inside Locked Regions — OTA Only)
+- **DEV Hostile Aggro Fix (`game.ts`, `engine.test.ts`):** Updated `updatePlayerPositionAction`'s hostile auto-trigger gate check to bypass `getBlockingRegionGate` in DEV mode (while still respecting explicit `lockedByBossId` locks), and extended test #43 to verify hostile combat triggers when walking onto an active enemy in a locked region in DEV mode.
+
+### Content v4.1.12 (Round 3 Task #9: Allow DEV Mode to Walk Past Spectral Mist Region Gates — OTA Only)
+- **DEV Free-Roam Gate Bypass (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`):** Bypassed `getBlockingRegionGate` enforcement in both `updatePlayerPositionAction` (including bonfire auto-kindle) and `WorldMapScreen`'s 60 FPS movement loop when `gameMode === 'dev'`, while preserving strict Spectral Mist barriers in `normal` mode; added 43rd Vitest test.
+
 ### Content v4.1.11 (Round 3 Task #8: Fix `Echo Form`/`Double Tap`/`Burst` & `Havoc` Hook-Order Bugs — OTA Only)
 - **Hook-Order & Choice Continuation (`combat.ts`, `types.ts`, `engine.test.ts`):** Fired pre/post card-play hooks per duplicated copy for `Echo Form`, `Double Tap`, and `Burst` (cancelling copy 2 cleanly if Time Warp or lethal effects end the turn on copy 1); preserved `cardDamageDelta`/`cardBlockDelta`, `applyPerPlayCardScaling`, and remaining duplicated copies across `resolveCombatChoice`; deferred `Havoc`'s sub-card post-hooks & scaling until its spawned `pendingChoice` resolves; added 42nd Vitest test.
 

@@ -20,6 +20,7 @@ DCSS_ROOT="$REPO_ROOT/game_mods/dcss"
 DKP="${DEVKITPRO:-$DCSS_ROOT/tools/devkitpro}"
 PORTLIBS_SW="$REPO_ROOT/portlibs/switch"
 PORTLIBS_AND="$REPO_ROOT/portlibs/android"
+PORTLIBS_LINUX="$REPO_ROOT/portlibs/linux"
 DCSS_CONTRIB="$DCSS_ROOT/src/crawl-ref/source/contrib"
 DCSS_WIN_CONTRIB="$DCSS_ROOT/tools/build-windows/crawl-ref/source/contrib"
 MINGW_BIN="$(ls -d "$DCSS_ROOT/tools"/llvm-mingw-*/bin 2>/dev/null | head -n1 || true)"
@@ -66,52 +67,86 @@ fi
 mkdir -p "$BUILD_DIR" "$REL_DIR"
 
 # ==============================================================================
-# 1. Linux native x86_64 build + self-test + portable ZIP
+# 1. Linux native x86_64 build + self-test + portable AppImage
 # ==============================================================================
 if [ "$BUILD_LINUX" -eq 1 ]; then
-    echo "=== [Linux] Building native guandan & Guandan-v${VERSION}-linux-x64.zip ==="
+    echo "=== [Linux] Building static guandan & Guandan-v${VERSION}-x86_64.AppImage ==="
     mkdir -p "$BUILD_DIR/linux"
+    SDL2_LINUX_A="$PORTLIBS_LINUX/sdl2/lib/libSDL2.a"
+    APPIMAGE_RT="$PORTLIBS_LINUX/appimage/runtime-x86_64"
+    if [[ ! -f "$SDL2_LINUX_A" ]]; then
+        echo "ERROR: portable static SDL2 not found at $SDL2_LINUX_A" >&2
+        exit 1
+    fi
+    if [[ ! -f "$APPIMAGE_RT" ]]; then
+        echo "ERROR: AppImage runtime not found at $APPIMAGE_RT" >&2
+        exit 1
+    fi
+
     g++ -O2 -std=c++17 -Wall -Wextra \
-        -I/usr/include/SDL2 -I/usr/include/freetype2 \
+        -I"$PORTLIBS_LINUX/sdl2/include/SDL2" -I/usr/include/freetype2 \
         "${SRCS[@]}" \
+        "$SDL2_LINUX_A" \
+        /usr/lib/x86_64-linux-gnu/libfreetype.a \
+        /usr/lib/x86_64-linux-gnu/libpng16.a \
+        /usr/lib/x86_64-linux-gnu/libbz2.a \
+        /usr/lib/x86_64-linux-gnu/libbrotlidec.a \
+        /usr/lib/x86_64-linux-gnu/libbrotlicommon.a \
+        /usr/lib/x86_64-linux-gnu/libz.a \
         -static-libstdc++ -static-libgcc \
-        -Wl,-rpath,'$ORIGIN/lib' \
-        -lSDL2 -lfreetype -lz \
+        -lm -ldl -lpthread -lrt \
         -o "$BUILD_DIR/linux/guandan"
     ln -sfn "$ROOT_DIR/assets" "$BUILD_DIR/linux/assets"
+    echo "Checking dynamic library dependencies (should be glibc only):"
+    ldd "$BUILD_DIR/linux/guandan"
     "$BUILD_DIR/linux/guandan" --selftest
 
-    LINUX_STAGE="$BUILD_DIR/linux_pkg/Guandan"
-    rm -rf "$BUILD_DIR/linux_pkg"
-    mkdir -p "$LINUX_STAGE/lib" "$LINUX_STAGE/assets/fonts" "$LINUX_STAGE/assets/models" "$LINUX_STAGE/assets/art"
+    APPDIR="$BUILD_DIR/linux_appdir"
+    rm -rf "$APPDIR"
+    mkdir -p "$APPDIR/usr/bin/assets/fonts" "$APPDIR/usr/bin/assets/models" "$APPDIR/usr/bin/assets/art"
 
-    cp -f "$BUILD_DIR/linux/guandan" "$LINUX_STAGE/guandan"
-    strip --strip-unneeded "$LINUX_STAGE/guandan"
+    cp -f "$BUILD_DIR/linux/guandan" "$APPDIR/usr/bin/guandan"
+    strip --strip-unneeded "$APPDIR/usr/bin/guandan"
+    cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$APPDIR/usr/bin/assets/fonts/"
+    cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$APPDIR/usr/bin/assets/models/"
+    cp -rf "$ROOT_DIR/assets/art/"* "$APPDIR/usr/bin/assets/art/"
 
-    # Bundle non-system shared libs so the ZIP runs portably across x86_64 Linux distros
-    for libpat in \
-        libSDL2-2.0.so.0 \
-        libfreetype.so.6 \
-        libz.so.1 \
-        libpng16.so.16 \
-        libbz2.so.1.0 \
-        libbrotlidec.so.1 \
-        libbrotlicommon.so.1; do
-        src_lib="$(ldd "$BUILD_DIR/linux/guandan" | awk -v p="$libpat" '$1 == p && $3 ~ /^\// {print $3; exit}')"
-        if [[ -n "$src_lib" && -f "$src_lib" ]]; then
-            cp -Lf "$src_lib" "$LINUX_STAGE/lib/$libpat"
-        fi
-    done
+    cat > "$APPDIR/AppRun" <<'EOF'
+#!/usr/bin/env bash
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/guandan" "$@"
+EOF
+    chmod +x "$APPDIR/AppRun"
 
-    cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$LINUX_STAGE/assets/fonts/"
-    cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$LINUX_STAGE/assets/models/"
-    cp -rf "$ROOT_DIR/assets/art/"* "$LINUX_STAGE/assets/art/"
+    cat > "$APPDIR/guandan.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Guandan (掼蛋)
+Comment=Offline 2v2 Guandan Card Game with DanLM V1 RL AI
+Exec=guandan
+Icon=guandan
+Categories=Game;CardGame;
+Terminal=false
+EOF
 
-    OUT_LINUX_ZIP="$REL_DIR/Guandan-v${VERSION}-linux-x64.zip"
-    rm -f "$REL_DIR"/Guandan-v*-linux-x64.zip
-    (cd "$BUILD_DIR/linux_pkg" && zip -6qr "$OUT_LINUX_ZIP" Guandan)
-    unzip -tq "$OUT_LINUX_ZIP"
-    ls -lh "$OUT_LINUX_ZIP"
+    "$PYTHON" -c "
+from PIL import Image
+im = Image.open('$ROOT_DIR/assets/icon.jpg').convert('RGBA')
+im.save('$APPDIR/guandan.png')
+"
+    ln -sf guandan.png "$APPDIR/.DirIcon"
+
+    SQUASHFS="$BUILD_DIR/guandan.squashfs"
+    rm -f "$SQUASHFS"
+    mksquashfs "$APPDIR" "$SQUASHFS" -root-owned -noappend -comp gzip -quiet
+
+    OUT_APPIMAGE="$REL_DIR/Guandan-v${VERSION}-x86_64.AppImage"
+    rm -f "$REL_DIR"/Guandan-v*-linux-x64.zip "$REL_DIR"/Guandan-v*-x86_64.AppImage
+    cat "$APPIMAGE_RT" "$SQUASHFS" > "$OUT_APPIMAGE"
+    chmod +x "$OUT_APPIMAGE"
+    rm -f "$SQUASHFS"
+    echo "AppImage SquashFS offset: $("$OUT_APPIMAGE" --appimage-offset)"
+    ls -lh "$OUT_APPIMAGE"
 fi
 
 # ==============================================================================

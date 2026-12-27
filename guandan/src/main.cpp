@@ -34,6 +34,14 @@ static std::string resolveSavePath() {
     if (env && env[0]) return std::string(env) + "/guandan_save.dat";
     return "guandan_save.dat";
 #else
+    if (const char* appimg = std::getenv("APPIMAGE"); appimg && appimg[0]) {
+        char* pref = SDL_GetPrefPath("games2", "Guandan");
+        if (pref) {
+            std::string dir(pref);
+            SDL_free(pref);
+            return dir + "guandan_save.dat";
+        }
+    }
     char* base = SDL_GetBasePath();
     std::string dir = base ? std::string(base) : "./";
     if (base) SDL_free(base);

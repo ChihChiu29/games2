@@ -23,7 +23,8 @@ Standalone cross-platform **Guandan (掼蛋)** card game built in C++17 + SDL2 +
 
 ```bash
 chmod +x build.sh
-./build.sh --all        # Linux self-test + Windows + Android + Switch
+./build.sh --all        # Linux AppImage + Windows + Android + Switch
+./build.sh --linux      # release/Guandan-v<VERSION>-x86_64.AppImage
 ./build.sh --windows    # release/Guandan-v<VERSION>-win64.zip
 ./build.sh --android    # release/guandan-v<VERSION>-android.apk
 ./build.sh --switch     # release/EdenGuandan<VERSION>.zip
@@ -31,6 +32,7 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.12**: Replaced the Linux ZIP with a truly distro-agnostic single-file **AppImage** (`Guandan-v3.12-x86_64.AppImage`, using official `AppImage/type2-runtime` + SquashFS) — statically links portable `libSDL2.a` (with runtime `dlopen` for X11/Wayland/ALSA/PulseAudio/PipeWire), `libfreetype.a`, `libbz2.a`, `libpng16.a`, `libbrotli*.a`, `libz.a`, `libstdc++`, and `libgcc` so the binary has **zero** external non-glibc `.so` dependencies (fixing `libbz2.so.1` missing errors on non-Debian distros), and persists AppImage saves cleanly to `~/.local/share/games2/Guandan/guandan_save.dat`.
 - **v3.10**: Eliminated GPU bilinear texture-edge hairlines across all platforms (Windows D3D9, Linux, Android, Switch) by adding 3-pass RGB color bleeding into transparent fringe pixels + 2px transparent safety margins in `tools/pack_art.py`; added portable **Linux x86_64 `.zip`** release target (`Guandan-v3.10-linux-x64.zip`, statically linked `libstdc++`/`libgcc` + bundled `libSDL2`/`libfreetype` via `$ORIGIN/lib` RPATH).
 - **v3.9**: Replaced plain Title text with bespoke hand-crafted logos — expressive brushed **墨笔 calligraphy (`掼 蛋`)** with a vermilion chop seal for Chinese, and weathered **carved-woodblock (`GUANDAN`)** display lettering for English — and rebalanced Title screen button spacing underneath.
 - **v3.8**: Audited and completed 100% bilingual EN/ZH localization across the codebase — translated remaining error prompts in `engine.cpp` and added `GameEngine::refreshLocalizedTexts()` so Tribute Return instructions, status banners, and Round/Match summaries automatically re-localize when switching language or resuming a saved game.

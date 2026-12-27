@@ -3,6 +3,7 @@ __pycache__/
 *eboot*.bin
 *.apk
 *.APK
+*.AppImage
 *.jar
 *.JAR
 *.idsig

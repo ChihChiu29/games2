@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.15 (User Directive U2 + R4 Task #6 Fix: Cascade-Safe `--stage-scale` on Osty & `.sprite-stage-wrap` — OTA Only)
+- **Cascade-Safe Responsive Stage Scaling (`styles.css`):** Wired `.osty-companion-stage`, `.osty-companion-sprite`, `.osty-ground-shadow`, and `.sprite-stage-wrap` directly to `calc(... * var(--stage-scale, 1))` in their canonical base rules and removed overridden earlier media-query declarations so Osty and stage wrappers scale cleanly under both `max-height: 500px` and `max-width: 960px`.
+
+### Content v4.2.14 (User Directive U2 + R4 Task #6: Universal Character & Enemy Size Rescaling + Mobile Osty Scaling — OTA Only)
+- **Universal Sprite Rescaling (`artMap.ts`, `CombatScreen.tsx`, `styles.css`, `engine.test.ts`):** Added opaque-fill-normalized `HERO_SPRITE_SCALES` (all 6 classes) and `ENEMY_SPRITE_SCALES` (all 48 enemies/bosses) with 4 lore-accurate height tiers (small critters `92–112px` < heroes/humanoids `134–154px` < elites `162–188px` < towering bosses `184–232px`, plus wide `maxWidth: 280px` for `Donu & Deca` and `Kaiser Crab` so they never squish shorter than heroes), proportional `--shadow-w` footprints, unified `--stage-scale: 0.68` mobile/480p scaling, responsive mobile scaling for Osty (`.osty-companion-stage`, `.osty-companion-sprite`, `.osty-ground-shadow`), and 50th Vitest test.
+
 ### Content v4.2.13 (User Directive U1: True Zero-Preview Discovery-by-Triggering — OTA Only)
 - **Zero-Preview Discovery (`game.ts`, `WorldMapScreen.tsx`, `engine.test.ts`):** Removed blanket proximity pre-discovery (`POI_DISCOVER_RADIUS`) and hid `getNearbyInteractableNode` prompts for undiscovered POIs in NORMAL mode so enemies, events, chests, shops, and unlit bonfires reveal **nothing** until triggered. Walking into trigger range (`POI_TRIGGER_RADIUS = 52`) of an active event, treasure chest, or first-time shop now auto-triggers it immediately (just like enemies), while active boss arenas remain the sole exception with their swirling atmospheric boss fog curtain.
 

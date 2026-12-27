@@ -240,6 +240,101 @@ export function getEnemyArt(enemyDefId: string): string {
   return './art/enemy_hollow_soldier.webp';
 }
 
+/**
+ * Universal Character & Enemy Size Rescaling Spec.
+ * `height` is the desktop CSS height in px (already normalized for each WebP's opaque vertical fill ratio),
+ * `maxWidth` prevents wide creatures/bosses from being squished shorter than heroes,
+ * `shadowWidth` matches the standee's grounded footprint, and `opaqueHeight` records the exact target visual height.
+ */
+export interface SpriteScaleSpec {
+  height: number;
+  maxWidth: number;
+  shadowWidth: number;
+  opaqueHeight: number;
+}
+
+export const HERO_SPRITE_SCALES: Record<string, SpriteScaleSpec> = {
+  ironclad: { height: 143, maxWidth: 168, shadowWidth: 118, opaqueHeight: 142 },
+  silent: { height: 135, maxWidth: 158, shadowWidth: 108, opaqueHeight: 134 },
+  defect: { height: 140, maxWidth: 158, shadowWidth: 112, opaqueHeight: 140 },
+  watcher: { height: 138, maxWidth: 158, shadowWidth: 110, opaqueHeight: 138 },
+  necrobinder: { height: 138, maxWidth: 162, shadowWidth: 114, opaqueHeight: 138 },
+  regent: { height: 144, maxWidth: 168, shadowWidth: 120, opaqueHeight: 144 },
+};
+
+export const ENEMY_SPRITE_SCALES: Record<string, SpriteScaleSpec> = {
+  // Tier 1: Small Critters (92–112px opaque height — noticeably smaller than Heroes)
+  red_louse: { height: 137, maxWidth: 155, shadowWidth: 94, opaqueHeight: 92 },
+  shrinker_beetle: { height: 137, maxWidth: 160, shadowWidth: 96, opaqueHeight: 96 },
+  byrd: { height: 121, maxWidth: 155, shadowWidth: 92, opaqueHeight: 104 },
+  spiny_toad: { height: 128, maxWidth: 165, shadowWidth: 102, opaqueHeight: 104 },
+  acid_slime: { height: 123, maxWidth: 155, shadowWidth: 100, opaqueHeight: 108 },
+  jaw_worm: { height: 144, maxWidth: 180, shadowWidth: 114, opaqueHeight: 112 },
+
+  // Tier 2: Humanoid & Medium Minions (136–154px opaque height — Hero-sized peers)
+  cultist: { height: 146, maxWidth: 165, shadowWidth: 108, opaqueHeight: 136 },
+  frog_knight: { height: 148, maxWidth: 175, shadowWidth: 116, opaqueHeight: 138 },
+  blue_slaver: { height: 149, maxWidth: 170, shadowWidth: 112, opaqueHeight: 140 },
+  devoted_sculptor: { height: 153, maxWidth: 172, shadowWidth: 112, opaqueHeight: 142 },
+  axebot: { height: 156, maxWidth: 182, shadowWidth: 120, opaqueHeight: 142 },
+  living_fog: { height: 155, maxWidth: 180, shadowWidth: 118, opaqueHeight: 146 },
+  snecko: { height: 161, maxWidth: 186, shadowWidth: 122, opaqueHeight: 148 },
+  snake_plant: { height: 163, maxWidth: 190, shadowWidth: 126, opaqueHeight: 150 },
+  orb_walker: { height: 167, maxWidth: 192, shadowWidth: 126, opaqueHeight: 152 },
+  spire_growth: { height: 163, maxWidth: 185, shadowWidth: 120, opaqueHeight: 152 },
+  decimillipede: { height: 169, maxWidth: 198, shadowWidth: 132, opaqueHeight: 154 },
+
+  // Tier 3: Imposing Elites & Brutes (162–188px opaque height — clearly towering over Heroes)
+  sentry_construct: { height: 176, maxWidth: 185, shadowWidth: 116, opaqueHeight: 162 },
+  book_of_stabbing: { height: 186, maxWidth: 205, shadowWidth: 128, opaqueHeight: 164 },
+  taskmaster: { height: 178, maxWidth: 196, shadowWidth: 132, opaqueHeight: 166 },
+  skulking_colony: { height: 181, maxWidth: 198, shadowWidth: 134, opaqueHeight: 168 },
+  phantasmal_gardener: { height: 181, maxWidth: 198, shadowWidth: 134, opaqueHeight: 168 },
+  soul_nexus: { height: 189, maxWidth: 204, shadowWidth: 136, opaqueHeight: 172 },
+  terror_eel: { height: 187, maxWidth: 210, shadowWidth: 140, opaqueHeight: 174 },
+  lagavulin: { height: 200, maxWidth: 222, shadowWidth: 148, opaqueHeight: 174 },
+  spire_shield_spear: { height: 191, maxWidth: 214, shadowWidth: 144, opaqueHeight: 178 },
+  nemesis: { height: 194, maxWidth: 210, shadowWidth: 138, opaqueHeight: 180 },
+  gremlin_nob: { height: 198, maxWidth: 212, shadowWidth: 146, opaqueHeight: 184 },
+  giant_head: { height: 202, maxWidth: 215, shadowWidth: 148, opaqueHeight: 188 },
+
+  // Tier 4: Towering Bosses (184–232px opaque height — true Dark Souls / StS boss presence)
+  boss_donu_and_deca: { height: 184, maxWidth: 280, shadowWidth: 190, opaqueHeight: 184 },
+  boss_kaiser_crab: { height: 192, maxWidth: 280, shadowWidth: 192, opaqueHeight: 192 },
+  boss_the_kin: { height: 198, maxWidth: 235, shadowWidth: 162, opaqueHeight: 198 },
+  boss_the_champ: { height: 202, maxWidth: 240, shadowWidth: 166, opaqueHeight: 202 },
+  boss_the_collector: { height: 204, maxWidth: 220, shadowWidth: 152, opaqueHeight: 204 },
+  boss_queen: { height: 204, maxWidth: 220, shadowWidth: 152, opaqueHeight: 204 },
+  boss_vantom: { height: 206, maxWidth: 235, shadowWidth: 162, opaqueHeight: 206 },
+  boss_time_eater: { height: 208, maxWidth: 244, shadowWidth: 168, opaqueHeight: 208 },
+  boss_test_subject: { height: 208, maxWidth: 244, shadowWidth: 168, opaqueHeight: 208 },
+  boss_guardian: { height: 212, maxWidth: 240, shadowWidth: 168, opaqueHeight: 212 },
+  boss_ceremonial_beast: { height: 212, maxWidth: 244, shadowWidth: 170, opaqueHeight: 212 },
+  boss_knowledge_demon: { height: 214, maxWidth: 240, shadowWidth: 168, opaqueHeight: 214 },
+  boss_bronze_automaton: { height: 216, maxWidth: 244, shadowWidth: 172, opaqueHeight: 216 },
+  boss_insatiable: { height: 216, maxWidth: 248, shadowWidth: 174, opaqueHeight: 216 },
+  boss_hexaghost: { height: 218, maxWidth: 252, shadowWidth: 176, opaqueHeight: 218 },
+  boss_slime_boss: { height: 218, maxWidth: 264, shadowWidth: 186, opaqueHeight: 218 },
+  boss_doormaker: { height: 220, maxWidth: 248, shadowWidth: 174, opaqueHeight: 220 },
+  boss_awakened_one: { height: 224, maxWidth: 258, shadowWidth: 180, opaqueHeight: 224 },
+  boss_corrupt_heart: { height: 232, maxWidth: 268, shadowWidth: 188, opaqueHeight: 232 },
+};
+
+export function getHeroSpriteScale(classId: string): SpriteScaleSpec {
+  return HERO_SPRITE_SCALES[classId] ?? HERO_SPRITE_SCALES.ironclad;
+}
+
+export function getEnemySpriteScale(enemyDefId: string, tier?: 'minion' | 'elite' | 'boss'): SpriteScaleSpec {
+  if (ENEMY_SPRITE_SCALES[enemyDefId]) return ENEMY_SPRITE_SCALES[enemyDefId];
+  if (tier === 'boss' || enemyDefId.startsWith('boss_')) {
+    return { height: 212, maxWidth: 248, shadowWidth: 170, opaqueHeight: 212 };
+  }
+  if (tier === 'elite') {
+    return { height: 182, maxWidth: 204, shadowWidth: 136, opaqueHeight: 170 };
+  }
+  return { height: 148, maxWidth: 174, shadowWidth: 114, opaqueHeight: 138 };
+}
+
 /** Explicit exact-match card artworks (starter cards + bespoke cards). */
 export const CARD_ART_MAP: Record<string, string> = {
   // Starter Defends — 6 bespoke class-specific shields/wards!

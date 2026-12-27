@@ -9,7 +9,13 @@ import {
 } from '../../engine/combat';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
-import { getBiomeStageSpec, getEnemyArt, getHeroArt } from '../artMap';
+import {
+  getBiomeStageSpec,
+  getEnemyArt,
+  getEnemySpriteScale,
+  getHeroArt,
+  getHeroSpriteScale,
+} from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
 import { CardStackIcon, EnergyOrbSvg, HeartIcon, OstySkullShieldIcon, ShieldIcon, SkullIcon, SoulFlameIcon, SparkIcon, StarMedallionSvg, StatusSigilIcon, SwordIcon } from '../components/GameIcons';
@@ -793,13 +799,29 @@ export function CombatScreen({
               <ShieldEmblemSvg key={shieldTargets.player.key} mode={shieldTargets.player.mode} />
             )}
             {heroHitKey !== null && <EnemyHitSlashSvg key={heroHitKey} />}
-            <div className="ground-shadow" />
-            <img
-              src={getHeroArt(state.classId)}
-              alt={cls?.name ?? 'Hero'}
-              className="combat-sprite hero-sprite"
-              draggable={false}
-            />
+            {(() => {
+              const heroScale = getHeroSpriteScale(state.classId);
+              return (
+                <>
+                  <div
+                    className="ground-shadow"
+                    style={{ '--shadow-w': `${heroScale.shadowWidth}px` } as React.CSSProperties}
+                  />
+                  <img
+                    src={getHeroArt(state.classId)}
+                    alt={cls?.name ?? 'Hero'}
+                    className="combat-sprite hero-sprite"
+                    style={
+                      {
+                        '--sprite-h': `${heroScale.height}px`,
+                        '--sprite-w': `${heroScale.maxWidth}px`,
+                      } as React.CSSProperties
+                    }
+                    draggable={false}
+                  />
+                </>
+              );
+            })()}
             {boneArmor > 0 && (
               <button
                 type="button"
@@ -934,6 +956,7 @@ export function CombatScreen({
             const dmgReduced = dmgPreview ? dmgPreview.effective < dmgPreview.base : false;
             const dmgBoosted = dmgPreview ? dmgPreview.effective > dmgPreview.base : false;
             const isBig = enemy.tier === 'boss' || enemy.tier === 'elite';
+            const enemyScale = getEnemySpriteScale(enemy.defId, enemy.tier);
             const enemyHpPct = Math.max(0, (enemy.hp / enemy.maxHp) * 100);
             const isActivelyPointedAt =
               enemy.hp > 0 &&
@@ -953,7 +976,7 @@ export function CombatScreen({
                 ref={(el) => {
                   enemyRefs.current[enemy.uid] = el;
                 }}
-                className={`enemy-stage ${isTargeted ? 'targeted' : ''} ${
+                className={`enemy-stage ${enemy.tier === 'boss' ? 'is-boss' : enemy.tier === 'elite' ? 'is-elite' : ''} ${isTargeted ? 'targeted' : ''} ${
                   isDragHovered ? 'drag-hovered' : ''
                 } ${actingEnemyUid === enemy.uid ? 'acting-enemy' : ''} ${
                   telegraphEnemyUid === enemy.uid ? 'telegraphing-enemy' : ''
@@ -1061,11 +1084,20 @@ export function CombatScreen({
                       style={slashTargets[enemy.uid].style}
                     />
                   )}
-                  <div className="ground-shadow" />
+                  <div
+                    className="ground-shadow"
+                    style={{ '--shadow-w': `${enemyScale.shadowWidth}px` } as React.CSSProperties}
+                  />
                   <img
                     src={getEnemyArt(enemy.defId)}
                     alt={enemy.name}
                     className={`combat-sprite enemy-sprite ${isBig ? 'boss-sprite' : ''}`}
+                    style={
+                      {
+                        '--sprite-h': `${enemyScale.height}px`,
+                        '--sprite-w': `${enemyScale.maxWidth}px`,
+                      } as React.CSSProperties
+                    }
                     draggable={false}
                   />
                 </div>

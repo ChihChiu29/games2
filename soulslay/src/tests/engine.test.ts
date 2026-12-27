@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
 import { CONTINENT_3D_STRUCTURES, LANDMARK_FOOTPRINT_CLEARANCE } from '../engine/landmarks';
 import type { CardInstance } from '../engine/types';
-import { BIOME_STAGE_VARIANTS, getBiomeStageSpec, getCardArt, getEnemyArt } from '../ui/artMap';
+import {
+  BIOME_STAGE_VARIANTS,
+  ENEMY_SPRITE_SCALES,
+  HERO_SPRITE_SCALES,
+  getBiomeStageSpec,
+  getCardArt,
+  getEnemyArt,
+  getEnemySpriteScale,
+  getHeroSpriteScale,
+} from '../ui/artMap';
 import { getCardTagHints, tokenizeCardDescription } from '../ui/components/CardView';
 import {
   computeBaseEnergy,
@@ -2633,5 +2642,46 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const haltM = computeLiveCardMetrics(r, r.combat!, haltInst, CONTENT_REGISTRY.cards.wa_halt, null);
     expect(haltM.liveBlock).toBeGreaterThan(3);
     expect(haltM.description).not.toContain('gain 9 additional Block');
+  });
+
+  it('defines universal opaque-normalized sprite scales for all 6 heroes and all 48 enemies with strict tier proportions (User Directive U2)', () => {
+    // 1. All 6 playable heroes have explicit balanced heights in [132, 146]px
+    const classIds = Object.keys(CONTENT_REGISTRY.classes);
+    expect(classIds.length).toBe(6);
+    for (const cid of classIds) {
+      expect(HERO_SPRITE_SCALES[cid], `Missing HERO_SPRITE_SCALES for ${cid}`).toBeTruthy();
+      const s = getHeroSpriteScale(cid);
+      expect(s.opaqueHeight).toBeGreaterThanOrEqual(132);
+      expect(s.opaqueHeight).toBeLessThanOrEqual(146);
+    }
+
+    // 2. All 48 enemies have explicit ENEMY_SPRITE_SCALES entries (0 fallbacks)
+    const allEnemies = Object.values(CONTENT_REGISTRY.enemies);
+    expect(allEnemies.length).toBe(48);
+    for (const e of allEnemies) {
+      expect(ENEMY_SPRITE_SCALES[e.id], `Missing ENEMY_SPRITE_SCALES for ${e.id}`).toBeTruthy();
+      const s = getEnemySpriteScale(e.id, e.tier);
+      expect(s.height).toBeGreaterThan(0);
+      expect(s.maxWidth).toBeGreaterThanOrEqual(s.height * 0.9);
+      expect(s.shadowWidth).toBeGreaterThan(0);
+    }
+
+    // 3. Lore-accurate tier proportions: small critters < heroes < elites < towering bosses
+    const heroAvg = 139;
+    for (const smallId of ['red_louse', 'shrinker_beetle', 'byrd', 'spiny_toad', 'acid_slime', 'jaw_worm']) {
+      expect(ENEMY_SPRITE_SCALES[smallId].opaqueHeight).toBeLessThan(heroAvg - 20);
+    }
+    for (const e of allEnemies.filter((en) => en.tier === 'elite')) {
+      expect(ENEMY_SPRITE_SCALES[e.id].opaqueHeight).toBeGreaterThan(heroAvg + 15);
+    }
+    for (const b of allEnemies.filter((en) => en.tier === 'boss')) {
+      expect(ENEMY_SPRITE_SCALES[b.id].opaqueHeight).toBeGreaterThanOrEqual(184);
+    }
+    // Wide bosses (Donu & Deca, Kaiser Crab) must never be squished horizontally shorter than heroes
+    expect(ENEMY_SPRITE_SCALES.boss_donu_and_deca.maxWidth).toBeGreaterThanOrEqual(270);
+    expect(ENEMY_SPRITE_SCALES.boss_kaiser_crab.maxWidth).toBeGreaterThanOrEqual(270);
+    expect(ENEMY_SPRITE_SCALES.boss_corrupt_heart.opaqueHeight).toBeGreaterThan(
+      ENEMY_SPRITE_SCALES.giant_head.opaqueHeight,
+    );
   });
 });

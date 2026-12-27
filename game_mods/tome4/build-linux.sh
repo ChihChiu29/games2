@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # Build portable Tales of Maj'Eyal 4 (T-Engine4 1.7.6 + all 3 DLCs + tome-chaos-world.teaa)
-# for Linux x86_64 (.zip)
+# for Linux x86_64 (.AppImage)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PORTLIBS_SW="$REPO_ROOT/portlibs/switch"
 PORTLIBS_AND="$REPO_ROOT/portlibs/android"
+PORTLIBS_LNX="$REPO_ROOT/portlibs/linux"
 SRC="$SCRIPT_DIR/src/src"
 BUILD="$SCRIPT_DIR/build-linux"
 OBJ="$BUILD/obj"
@@ -164,14 +165,19 @@ g++ "${OBJS[@]}" "$LJ_LIB" $PKG_LIBS -lz -lm -ldl -lpthread -Wl,-E -o "$BIN"
 strip --strip-unneeded "$BIN"
 ls -lh "$BIN"
 
-STAGE_NAME="tome4-1.7.6-mod${VERSION}-linux-x86_64"
-STAGE_DIR="$BUILD/pkg/$STAGE_NAME"
-OUT_ZIP="$REL_DIR/tome4-1.7.6-mod${VERSION}-linux-x86_64.zip"
+APPDIR="$BUILD/AppDir"
+OUT_APPIMAGE="$REL_DIR/tome4-1.7.6-mod${VERSION}-x86_64.AppImage"
+RUNTIME="$PORTLIBS_LNX/appimage-runtime-x86_64"
 
-echo "=== Staging portable Linux x86_64 package -> $STAGE_DIR ==="
-rm -rf "$BUILD/pkg" "$OUT_ZIP"
-mkdir -p "$STAGE_DIR/lib" "$STAGE_DIR/bootstrap" "$STAGE_DIR/game"
-cp -p "$BIN" "$STAGE_DIR/t-engine"
+if [ ! -f "$RUNTIME" ]; then
+    echo "ERROR: Missing AppImage runtime at $RUNTIME" >&2
+    exit 1
+fi
+
+echo "=== Staging Linux x86_64 AppDir -> $APPDIR ==="
+rm -rf "$APPDIR" "$OUT_APPIMAGE" "$BUILD/tome4.squashfs"
+mkdir -p "$APPDIR/lib" "$APPDIR/bootstrap" "$APPDIR/game"
+cp -p "$BIN" "$APPDIR/t-engine"
 
 # Bundle non-core shared libraries (AppImage-style: keep glibc/libGL/libX11/libstdc++/libgcc_s from host)
 BUNDLE_LIBS=(
@@ -181,6 +187,7 @@ BUNDLE_LIBS=(
     libpng16.so.16
     libvorbisfile.so.3
     libvorbis.so.0
+    libvorbisenc.so.2
     libogg.so.0
     libjpeg.so.8
     libtiff.so.6
@@ -204,43 +211,62 @@ BUNDLE_LIBS=(
     libXrandr.so.2
 )
 for libname in "${BUNDLE_LIBS[@]}"; do
-    libpath="$(ldd "$STAGE_DIR/t-engine" | awk -v n="$libname" '$1 == n && $3 ~ /^\// { print $3; exit }')"
+    libpath="$(ldd "$APPDIR/t-engine" | awk -v n="$libname" '$1 == n && $3 ~ /^\// { print $3; exit }')"
     if [ -n "$libpath" ] && [ -f "$libpath" ]; then
-        cp -L "$libpath" "$STAGE_DIR/lib/$libname"
+        cp -L "$libpath" "$APPDIR/lib/$libname"
     fi
 done
 
 # Stage bootstrap + game assets + all 3 DLCs + latest tome-chaos-world.teaa
-cp -f "$SCRIPT_DIR/src/bootstrap/boot.lua" "$STAGE_DIR/bootstrap/boot.lua"
+cp -f "$SCRIPT_DIR/src/bootstrap/boot.lua" "$APPDIR/bootstrap/boot.lua"
 rsync -a --delete \
     --exclude='modules/example/' \
     --exclude='modules/example_realtime/' \
     --exclude='addons/tome-remote-designer.teaa' \
-    "$SCRIPT_DIR/orig/win-1.7.6/t-engine4-windows-1.7.6/game/" "$STAGE_DIR/game/"
+    "$SCRIPT_DIR/orig/win-1.7.6/t-engine4-windows-1.7.6/game/" "$APPDIR/game/"
 
 if [ -d "$SCRIPT_DIR/mods" ]; then
     for mod_dir in "$SCRIPT_DIR"/mods/*/; do
         [ -f "$mod_dir/init.lua" ] || continue
         mod_name="$(basename "$mod_dir")"
-        rm -f "$STAGE_DIR/game/addons/${mod_name}.teaa"
+        rm -f "$APPDIR/game/addons/${mod_name}.teaa"
         echo "  Packing addon: ${mod_name}.teaa"
-        (cd "$mod_dir" && zip -q -r "$STAGE_DIR/game/addons/${mod_name}.teaa" .)
+        (cd "$mod_dir" && zip -q -r "$APPDIR/game/addons/${mod_name}.teaa" .)
     done
 fi
 
-cat > "$STAGE_DIR/run.sh" << 'EOF'
+# AppImage metadata: desktop file, custom icon, and AppRun entrypoint
+if [ -f "$SCRIPT_DIR/android/res/mipmap-xxxhdpi/ic_launcher.png" ]; then
+    cp -f "$SCRIPT_DIR/android/res/mipmap-xxxhdpi/ic_launcher.png" "$APPDIR/tome4.png"
+    ln -sf tome4.png "$APPDIR/.DirIcon"
+fi
+
+cat > "$APPDIR/tome4.desktop" << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=Tales of Maj'Eyal 4
+Comment=Tales of Maj'Eyal 1.7.6 with Procedural World of Eyal
+Exec=AppRun
+Icon=tome4
+Categories=Game;RolePlaying;
+Terminal=false
+EOF
+
+cat > "$APPDIR/AppRun" << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-DIR="$(cd "$(dirname "$0")" && pwd)"
-export LD_LIBRARY_PATH="$DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-cd "$DIR"
-exec "$DIR/t-engine" --no-web --no-steam "$@"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+cd "$HERE"
+exec "$HERE/t-engine" --no-web --no-steam "$@"
 EOF
-chmod +x "$STAGE_DIR/run.sh" "$STAGE_DIR/t-engine"
+chmod +x "$APPDIR/AppRun" "$APPDIR/t-engine"
 
-echo "=== Zipping -> $OUT_ZIP ==="
-(cd "$BUILD/pkg" && zip -q -1 -r "$OUT_ZIP" "$STAGE_NAME")
-rm -rf "$BUILD/pkg"
+echo "=== Building SquashFS & Type-2 AppImage -> $OUT_APPIMAGE ==="
+mksquashfs "$APPDIR" "$BUILD/tome4.squashfs" -root-owned -noappend -comp gzip -Xcompression-level 1 -no-progress >/dev/null
+cat "$RUNTIME" "$BUILD/tome4.squashfs" > "$OUT_APPIMAGE"
+chmod +x "$OUT_APPIMAGE"
+rm -rf "$APPDIR" "$BUILD/tome4.squashfs"
 
-echo "=== Built portable Linux x86_64 ZIP ==="
-ls -lh "$OUT_ZIP"
+echo "=== Built portable Linux x86_64 AppImage ==="
+ls -lh "$OUT_APPIMAGE"

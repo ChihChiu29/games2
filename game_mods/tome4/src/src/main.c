@@ -309,17 +309,49 @@ typedef struct {
 	Uint32 color;
 } MainStateData;
 
+#ifdef __ANDROID__
+static int s_android_bg = 0;
+static float s_saved_realtime_freq = 0.0f;
+static int s_saved_display_fps = 0;
+static void android_enter_background(void)
+{
+	if (s_android_bg) return;
+	s_android_bg = 1;
+	isActive = FALSE;
+	alcompat_set_paused(1);
+	if (display_timer_id) {
+		SDL_RemoveTimer(display_timer_id);
+		display_timer_id = 0;
+	}
+	if (realtime_timer_id) {
+		SDL_RemoveTimer(realtime_timer_id);
+		realtime_timer_id = 0;
+	}
+}
+static void android_enter_foreground(void)
+{
+	if (!s_android_bg) return;
+	s_android_bg = 0;
+	isActive = TRUE;
+	alcompat_set_paused(0);
+	if (!display_timer_id && s_saved_display_fps > 0) {
+		setupDisplayTimer(s_saved_display_fps);
+	}
+	if (!realtime_timer_id && s_saved_realtime_freq > 0.0f) {
+		setupRealtime(s_saved_realtime_freq);
+	}
+}
+#endif
+
 int event_filter(void *userdata, SDL_Event* event)
 {
 #ifdef __ANDROID__
 	if (event->type == SDL_APP_WILLENTERBACKGROUND || event->type == SDL_APP_DIDENTERBACKGROUND) {
-		isActive = FALSE;
-		alcompat_set_paused(1);
+		android_enter_background();
 		return 0;
 	}
 	if (event->type == SDL_APP_WILLENTERFOREGROUND || event->type == SDL_APP_DIDENTERFOREGROUND) {
-		isActive = TRUE;
-		alcompat_set_paused(0);
+		android_enter_foreground();
 		return 0;
 	}
 #endif
@@ -983,6 +1015,15 @@ void on_music_stop()
 void setupRealtime(float freq)
 {
 	SDL_mutexP(realtimeLock);
+#ifdef __ANDROID__
+	s_saved_realtime_freq = freq;
+	if (s_android_bg) {
+		if (realtime_timer_id) SDL_RemoveTimer(realtime_timer_id);
+		realtime_timer_id = 0;
+		SDL_mutexV(realtimeLock);
+		return;
+	}
+#endif
 
 	if (!freq)
 	{
@@ -1005,6 +1046,15 @@ void setupRealtime(float freq)
 void setupDisplayTimer(int fps)
 {
 	SDL_mutexP(renderingLock);
+#ifdef __ANDROID__
+	s_saved_display_fps = fps;
+	if (s_android_bg) {
+		if (display_timer_id) SDL_RemoveTimer(display_timer_id);
+		display_timer_id = 0;
+		SDL_mutexV(renderingLock);
+		return;
+	}
+#endif
 	
 	if (display_timer_id) SDL_RemoveTimer(display_timer_id);
 	requested_fps = fps;
@@ -2022,8 +2072,7 @@ int main(int argc, char *argv[])
 				case SDL_WINDOWEVENT_FOCUS_GAINED:
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
-					isActive = TRUE;
-					alcompat_set_paused(0);
+					android_enter_foreground();
 #endif
 					/* break from idle */
 					//printf("[EVENT HANDLER]: Got a SHOW/FOCUS_GAINED event, restoring full FPS.\n");
@@ -2036,8 +2085,7 @@ int main(int argc, char *argv[])
 					/* go idle */
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
-					isActive = FALSE;
-					alcompat_set_paused(1);
+					android_enter_background();
 #endif
 					//printf("[EVENT HANDLER]: Got a HIDDEN/FOCUS_LOST event, going idle.\n");
 					handleIdleTransition(1);

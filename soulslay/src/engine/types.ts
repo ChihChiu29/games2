@@ -550,7 +550,7 @@ export interface RewardState {
   cardClaimed: boolean;
   relicDropId: string | null;
   relicClaimed: boolean;
-  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number };
+  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; dismantledForSouls?: number };
   relicPouchGained: boolean;
   regionUnlockedLabel?: string;
   isBoss: boolean;
@@ -596,7 +596,7 @@ export interface EventDef {
 
 export interface EventOutcomeDetails {
   gainedRelicId?: string;
-  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; autoEquipped: boolean };
+  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; autoEquipped: boolean; dismantledForSouls?: number };
   gainedCardUid?: string;
   upgradedCardUid?: string;
   soulsDelta?: number;

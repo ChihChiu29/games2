@@ -24,13 +24,13 @@
 - [done@2026-12-26 16:17] **10. Replace Remaining `glossary.ts` Emojis in Combat & Add 21 Missing `StatusSigilIcon` SVGs (`GameIcons.tsx`, `CombatScreen.tsx`, `combat.ts`)** — Render crisp SVG sigils in `.keyword-callout-chip`, add custom SVGs for all 21 missing `StatusId`s in `StatusSigilIcon`, and remove raw `🛡` from `combat.ts` logs.
 - [done@2026-12-26 16:19] **11. Load Real `Cinzel` & `Crimson Pro` Fonts (`index.html`, `styles.css`)** — Load `Cinzel` and `Crimson Pro` (with graceful offline serif fallback) so display/UI typography matches the design system instead of defaulting to `Georgia`.
 - [done@2026-12-26 16:24] **12. Optimize WorldMap Fog-of-War, Add Visible Region-Gate Mist Barriers & Fix Biome Ember Tints (`WorldMapScreen.tsx`, `App.tsx`)** — Memoize/optimize `<mask id="worldFogMask">` to avoid 60 FPS re-diffing of 1,200 circles, render visible glowing Spectral Mist gate barriers at locked region passes, and wire real biome IDs for `EmberCanvas` tints.
-- [ongoing] **13. Fix Event Full-Stockpile Relic Messaging (`game.ts`, `OverlayScreens.tsx`)** — When `state.relics.length >= maxRelicStockpile` (24) during `gain_relic_curse`, accurately report auto-dismantle `+60 Souls` instead of `"Stored in Satchel"`.
+- [done@2026-12-26 16:30] **13. Fix Event Full-Stockpile Relic Messaging (`game.ts`, `OverlayScreens.tsx`)** — When `state.relics.length >= maxRelicStockpile` (24) during `gain_relic_curse`, accurately report auto-dismantle `+60 Souls` instead of `"Stored in Satchel"`.
 
 ---
 
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
-- [not started] **14. Sync Design Docs (`docs/gen_ui.md`, `docs/gen_effect_order.md`) & Clean Orphaned Legacy Card Art IDs (`artMap.ts`)** — Update `gen_ui.md` and `gen_effect_order.md` to accurately reflect v4.x mechanics (Orbs, Stars, Osty, Divinity, Intangible, Buffer, Choked, Vault, etc.) and prune dead legacy entries from `artMap.ts`.
+- [ongoing] **14. Sync Design Docs (`docs/gen_ui.md`, `docs/gen_effect_order.md`) & Clean Orphaned Legacy Card Art IDs (`artMap.ts`)** — Update `gen_ui.md` and `gen_effect_order.md` to accurately reflect v4.x mechanics (Orbs, Stars, Osty, Divinity, Intangible, Buffer, Choked, Vault, etc.) and prune dead legacy entries from `artMap.ts`.
 - [not started] **15. Prune Remaining Dead CSS Classes & Consolidate Duplicate Selectors (`styles.css`)** — Remove unused CSS classes and merge duplicate top-level selector blocks cleanly without regressions.
 - [not started] **16. Fix Accessibility & Keyboard Focus (`CombatScreen.tsx`, `styles.css`, `index.html`)** — Fix nested `<button>` inside clickable `<div class="combat-choice-card-slot">`, add `:focus-visible` outlines, and remove `user-scalable=no` from `index.html`.
 - [not started] **17. Clean Up Untracked `setTimeout`s in `BonfireScreen.tsx` & `WorldMapScreen.tsx`** — Track and clear all remaining `setTimeout` calls on unmount.

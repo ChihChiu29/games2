@@ -13,6 +13,7 @@ import { canUpgradeCard, resolveCard } from '../engine/cards';
 import { formatLiveCardDescription, previewEnemyIntentDamage } from '../engine/combat';
 import {
   beginEnemyTurnAction,
+  chooseEventOption,
   claimCardReward,
   claimRelicReward,
   createNewRun,
@@ -1903,5 +1904,35 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     rReg = endTurnAction(rReg, CONTENT_REGISTRY);
     expect(rReg.hp).toBe(rReg.maxHp - 10 + regVal);
     expect(rReg.combat!.playerStatuses.regen).toBe(regVal - 1);
+  });
+
+  it('reports auto-dismantle +60 Souls in Event gain_relic_curse when relic satchel is full (24/24) (R2 Task #13)', () => {
+    let r = createNewRun('ironclad', 7714, CONTENT_REGISTRY, 0, 'dev');
+    // Fill satchel to 24 with synthetic non-pool IDs so the rolled event relic is guaranteed to trigger overflow dismantle
+    r.relics = Array.from({ length: r.maxRelicStockpile }, (_, i) => ({
+      defId: `synthetic_filler_${i}`,
+      copies: 1,
+      equipped: i < r.maxRelicEquip,
+    }));
+    const relicCurseEv = Object.values(CONTENT_REGISTRY.events).find((ev) =>
+      ev.options.some((o) => o.effectKind === 'gain_relic_curse'),
+    )!;
+    const relicCurseOpt = relicCurseEv.options.find((o) => o.effectKind === 'gain_relic_curse')!;
+    const evNode = Object.values(r.map.nodes).find((n) => n.type === 'event')!;
+    r.screen = 'event';
+    r.event = {
+      nodeId: evNode.id,
+      eventId: relicCurseEv.id,
+      resolved: false,
+      outcomeText: '',
+    };
+    const soulsBefore = r.souls;
+    r = chooseEventOption(r, relicCurseOpt.id, CONTENT_REGISTRY);
+    expect(r.souls).toBe(soulsBefore + 60);
+    expect(r.relics.length).toBe(r.maxRelicStockpile);
+    expect(r.event!.outcomeDetails?.soulsDelta).toBe(60);
+    expect(r.event!.outcomeDetails?.relicMergeInfo?.dismantledForSouls).toBe(60);
+    expect(r.event!.outcomeText).toContain('auto-dismantled for +60 Souls');
+    expect(r.event!.outcomeText).not.toContain('In Satchel');
   });
 });

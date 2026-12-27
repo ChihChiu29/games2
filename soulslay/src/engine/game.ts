@@ -857,6 +857,7 @@ export function claimRelicReward(prevState: GameState): GameState {
     merged: res.merged,
     oldLevel: res.oldLevel,
     newLevel: res.newLevel,
+    dismantledForSouls: res.dismantledForSouls,
   };
   return state;
 }
@@ -958,9 +959,11 @@ export function buyShopItem(prevState: GameState, itemId: string): GameState {
     state.toast = 'Card added to your deck!';
   } else {
     const res = addRelicToState(state, item.defId);
-    state.toast = res.merged
-      ? `Relic merged! (Lv.${res.oldLevel} → Lv.${res.newLevel})`
-      : 'Relic added to satchel!';
+    state.toast = res.dismantledForSouls
+      ? `Satchel full — auto-dismantled for +${res.dismantledForSouls} Souls!`
+      : res.merged
+        ? `Relic merged! (Lv.${res.oldLevel} → Lv.${res.newLevel})`
+        : 'Relic added to satchel!';
   }
   return state;
 }
@@ -1065,11 +1068,17 @@ export function chooseEventOption(
           oldLevel: res.oldLevel,
           newLevel: res.newLevel,
           autoEquipped: res.autoEquipped,
+          dismantledForSouls: res.dismantledForSouls,
         };
+        if (res.dismantledForSouls) {
+          details.soulsDelta = (details.soulsDelta ?? 0) + res.dismantledForSouls;
+        }
         details.gainedCardUid = curseUid;
-        state.event.outcomeText = res.merged
-          ? `Merged duplicate ${rel.name} (Lv.${res.oldLevel} → Lv.${res.newLevel}), but a Hollowing Curse clings to your deck.`
-          : `Claimed ${rel.name}${res.autoEquipped ? ' (Equipped)' : ' (In Satchel)'}, but a Hollowing Curse clings to your deck.`;
+        state.event.outcomeText = res.dismantledForSouls
+          ? `Satchel full (${state.maxRelicStockpile}/${state.maxRelicStockpile}) — ${rel.name} was auto-dismantled for +${res.dismantledForSouls} Souls, and a Hollowing Curse clings to your deck.`
+          : res.merged
+            ? `Merged duplicate ${rel.name} (Lv.${res.oldLevel} → Lv.${res.newLevel}), but a Hollowing Curse clings to your deck.`
+            : `Claimed ${rel.name}${res.autoEquipped ? ' (Equipped)' : ' (In Satchel)'}, but a Hollowing Curse clings to your deck.`;
       }
       break;
     }

@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.18 (Round 2 Task #13 Fix: RewardScreen Full-Satchel Auto-Dismantle Badge — OTA Only)
+- **RewardScreen Full-Satchel Badge (`OverlayScreens.tsx`):** Rendered `Satchel Full — Auto-Dismantled (+✦ {dismantledForSouls} Souls)` in `RewardScreen` when `r.relicMergeInfo?.dismantledForSouls` is set, completing full-satchel parity across Event, Shop, and Combat Reward screens.
+
+### Content v4.0.17 (Round 2 Task #13: Accurate Full-Satchel Relic Auto-Dismantle Messaging — OTA Only)
+- **Full-Satchel Messaging (`types.ts`, `game.ts`, `OverlayScreens.tsx`, `engine.test.ts`):** Propagated `dismantledForSouls` into `EventOutcomeDetails.relicMergeInfo` (and `RewardState.relicMergeInfo`), updated `gain_relic_curse`, `buyShopItem`, and `EventScreen` to accurately report `Satchel Full — Auto-Dismantled (+60 Souls)` and `soulsDelta` instead of `"Stored in Satchel"` when the 24-slot relic stockpile is full; added 34th Vitest test.
+
 ### Content v4.0.16 (Round 2 Task #12: Memoized Fog-of-War, Spectral Mist Gate Barriers & Biome Ember Tints — OTA Only)
 - **WorldMap & Atmosphere (`WorldMapScreen.tsx`, `App.tsx`):** Memoized static `exploredFog` mask circles (`useMemo` on `[state.exploredFog]`) so 60 FPS hero walking only updates the single live hero lantern cutout; added glowing violet **Spectral Mist** barriers across all 6 locked region passes (vanishing once the gate boss is cleared); wired real `mapGen.ts` biome IDs (`exordium_outskirts`, `overgrown_undercroft`, `sunken_city`, `hive_and_gloam`, `beyond_citadel`, `glory_abyssal_heart`) to `EmberCanvas` tints.
 

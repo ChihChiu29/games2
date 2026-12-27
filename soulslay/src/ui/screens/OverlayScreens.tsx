@@ -92,6 +92,11 @@ export function RewardScreen({
                 Merged Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
               </div>
             )}
+            {r.relicMergeInfo?.dismantledForSouls && (
+              <div style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
+                Satchel Full — Auto-Dismantled (+✦ {r.relicMergeInfo.dismantledForSouls} Souls)
+              </div>
+            )}
           </div>
         </button>
       )}
@@ -518,12 +523,14 @@ export function EventScreen({
                       {formatRelicDescription(gainedRelicDef, gainedRelicInst?.copies ?? 1)}
                     </div>
                     {details?.relicMergeInfo && (
-                      <div style={{ fontSize: 11, color: 'var(--soul)', fontWeight: 600 }}>
-                        {details.relicMergeInfo.merged
-                          ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
-                          : details.relicMergeInfo.autoEquipped
-                            ? 'Auto-Equipped!'
-                            : 'Stored in Satchel'}
+                      <div style={{ fontSize: 11, color: details.relicMergeInfo.dismantledForSouls ? 'var(--gold)' : 'var(--soul)', fontWeight: 600 }}>
+                        {details.relicMergeInfo.dismantledForSouls
+                          ? `Satchel Full — Auto-Dismantled (+✦ ${details.relicMergeInfo.dismantledForSouls} Souls)`
+                          : details.relicMergeInfo.merged
+                            ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
+                            : details.relicMergeInfo.autoEquipped
+                              ? 'Auto-Equipped!'
+                              : 'Stored in Satchel'}
                       </div>
                     )}
                   </div>

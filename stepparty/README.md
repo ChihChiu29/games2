@@ -27,6 +27,7 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.70 (Instant OTA — Zero APK Reinstall!):** Added deterministic `Before → After` heart & boost % snack feeding preview (with `5.00♥` overflow warning), floating animated `+♥` pop, daily poke-cap feedback, and contextual 5♥ souvenir progress in `PetCareDialog.tsx` (`utils/petBoost.ts`).
 - **Content v1.69 (Instant OTA — Zero APK Reinstall!):** Wired live `effectiveStepsPerDraw` into `HowToPlayDialog` (no more hardcoded `10,000` mismatching server-driven pull costs) and corrected the rotating squad boost tip in `useRotatingTips.ts` from stale `+45%` to accurate `+53%` (`Lead ×1.5`).
 - **Content v1.68 (Instant OTA — Zero APK Reinstall!):** Backfilled missing Korean (`ko`) translations across `SettingsTab.tsx`, `useUpdateOrchestrator.tsx`, `EventDialogs.tsx` (`KickedDialog`, `GiftSnackDialog`), `App.tsx`, and `HistoryTab.tsx`; and synced `design.md` to reflect all v4.35 / v1.46–v1.68 services and dialogs.
 - **Content v1.67 (Instant OTA — Zero APK Reinstall!):** Replaced the misleading `🔥 Featured +5%` chip with `✨ Early Access` on overridden Gacha banners (`PetsTab.tsx`), removed unreferenced legacy `MomentComposerDialog` (`PostcardDialogs.tsx`), and updated the `useUpdateOrchestrator.tsx` docstring.

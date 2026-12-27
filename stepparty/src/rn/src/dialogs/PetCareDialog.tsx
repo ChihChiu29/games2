@@ -1,12 +1,14 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { PlatformBridge } from '../platformBridge';
 import { COLORS, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
+import { computeEffectivePetBoostPercent, formatSignedPct, MAX_HEARTS } from '../utils/petBoost';
 
 interface PetCareDialogProps {
   pet: GachaSkin;
@@ -23,9 +25,14 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const isZh = lang === 'zh';
   const notify = useNotify();
   const pokeScale = useRef(new Animated.Value(1)).current;
+  const popOpacity = useRef(new Animated.Value(0)).current;
+  const popTranslateY = useRef(new Animated.Value(0)).current;
+  const [popText, setPopText] = useState<string>('');
+  const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
 
   const ph = state.gachaState.petHearts[pet.id];
   const hearts = ph?.hearts ?? (pet.seasonId === 'starter' ? 3.0 : 0);
+  const inBanner = !!ph?.inCurrentBanner;
   const baseBoost = ph?.boostPercent ?? 0;
   const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
   const inSquad = squad.includes(pet.id);
@@ -35,6 +42,14 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const displayName = petDisplayName(lang, pet);
 
   const rt = RARITY_THEME[pet.rarity] ?? RARITY_THEME.common;
+  const rarityLabel =
+    pet.rarity === 'legend'
+      ? t3(lang, rt.labelEn, rt.labelZh, '전설')
+      : pet.rarity === 'epic'
+        ? t3(lang, rt.labelEn, rt.labelZh, '에픽')
+        : pet.rarity === 'rare'
+          ? t3(lang, rt.labelEn, rt.labelZh, '희귀')
+          : t3(lang, rt.labelEn, rt.labelZh, '일반');
   const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
   // Guard against floating-point values like 4.996 displaying "5.00" with only 4 filled hearts
   const displayHearts = hearts >= 4.995 ? 5.0 : hearts;
@@ -43,7 +58,14 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const heartIcons = '♥'.repeat(fullHearts) + '♡'.repeat(Math.max(0, 5 - fullHearts));
   const currentHeartFrac = isMaxHearts ? 1 : Math.max(0, Math.min(1, displayHearts - fullHearts));
 
-  const triggerBounce = () => {
+  const selectedSnack = ownedSnacks.find(f => f.id === selectedFoodId) ?? null;
+  useEffect(() => {
+    if (selectedFoodId && !ownedSnacks.some(f => f.id === selectedFoodId)) {
+      setSelectedFoodId(null);
+    }
+  }, [selectedFoodId, ownedSnacks.length]);
+
+  const triggerBounce = (floatingLabel?: string) => {
     pokeScale.setValue(0.86);
     Animated.spring(pokeScale, {
       toValue: 1,
@@ -51,13 +73,30 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
       tension: 160,
       useNativeDriver: true,
     }).start();
+    if (floatingLabel) {
+      setPopText(floatingLabel);
+      popOpacity.setValue(1);
+      popTranslateY.setValue(0);
+      Animated.parallel([
+        Animated.timing(popTranslateY, {
+          toValue: -28,
+          duration: 680,
+          useNativeDriver: true,
+        }),
+        Animated.timing(popOpacity, {
+          toValue: 0,
+          duration: 680,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
   };
 
   return (
     <AppDialog
       icon="🐾"
       title={displayName}
-      subtitle={`${isZh ? rt.labelZh : rt.labelEn} ${pet.stars}`.trim()}
+      subtitle={`${rarityLabel} ${pet.stars}`.trim()}
       onClose={onClose}
       centerBody
       footer={
@@ -138,9 +177,28 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         style={{ marginVertical: 10, alignItems: 'center' }}
         activeOpacity={0.85}
         onPress={() => {
-          triggerBounce();
-          // Max hearts or daily poke cap reached — silent bounce only, no toast spam
-          if (isMaxHearts || ph?.pokeCapReached) return;
+          if (isMaxHearts) {
+            triggerBounce('💖');
+            return;
+          }
+          if (ph?.pokeCapReached) {
+            triggerBounce('💤');
+            notify.toast(
+              t3(
+                lang,
+                '💤 Daily poke cap reached — walk or feed snacks to grow hearts!',
+                '💤 今日互動愛心已達上限 — 帶去散步或餵點心繼續升心！',
+                '💤 오늘 쓰다듬기 한도에 도달했어요 — 산책하거나 간식을 주세요!',
+              ),
+              'info',
+              2000,
+            );
+            return;
+          }
+          triggerBounce('+0.02♥');
+          if (PlatformBridge.isAvailable()) {
+            PlatformBridge.haptics.trigger('light').catch(() => {});
+          }
           PawPartyBridge.pokePet(pet.id);
           const cute = isZh
             ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
@@ -150,22 +208,45 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
           notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
         }}
       >
-        <Animated.View style={{ transform: [{ scale: pokeScale }] }}>
-          <PetSprite
-            avatarType="preset"
-            avatarId={pet.id}
-            frame1Url={pet.frame1Url}
-            frame2Url={pet.frame2Url}
-            size={108}
-            animate
-            rarity={pet.rarity}
-          />
-        </Animated.View>
+        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={{ transform: [{ scale: pokeScale }] }}>
+            <PetSprite
+              avatarType="preset"
+              avatarId={pet.id}
+              frame1Url={pet.frame1Url}
+              frame2Url={pet.frame2Url}
+              size={108}
+              animate
+              rarity={pet.rarity}
+            />
+          </Animated.View>
+          {!!popText && (
+            <Animated.Text
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: -4,
+                fontSize: 14,
+                fontWeight: '800',
+                color: '#E0537B',
+                opacity: popOpacity,
+                transform: [{ translateY: popTranslateY }],
+              }}
+            >
+              {popText}
+            </Animated.Text>
+          )}
+        </View>
       </TouchableOpacity>
 
       <Text style={[styles.heartText, { fontSize: 13 }]}>
         {heartIcons}  {displayHearts.toFixed(2)} / 5.00
       </Text>
+      {!isMaxHearts && ph?.pokeCapReached && (
+        <Text style={[styles.rawStepsText, { color: '#B0722C', marginTop: 3 }]}>
+          💤 {t3(lang, 'Daily poke limit reached (0.25♥/day)', '今日戳戳已達上限（每日 0.25♥）', '오늘 쓰다듬기 한도 도달 (하루 0.25♥)')}
+        </Text>
+      )}
       {/* 5-segment per-heart progress bar so progress inside each heart (including heart 5) is clearly visible */}
       <View style={{ flexDirection: 'row', width: '100%', gap: 4, marginTop: 8 }}>
         {[0, 1, 2, 3, 4].map(idx => {
@@ -199,12 +280,19 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         })}
       </View>
       <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 6 }]}>
-        {t3(
-          lang,
-          'Up to 3 pets walk together! Lead Pet (👑) gets ×1.5 boost. Reach 5♥ for a souvenir postcard.',
-          '最多可帶 3 隻寵物一起散步！主寵物 (👑) 享 ×1.5 倍加成。達 5♥ 解鎖專屬紀念明信片。',
-          '최대 3마리까지 함께 산책! 대표 펫(👑)은 ×1.5 배 부스트를 받아요. 5♥ 달성 시 기념 엽서 증정.',
-        )}
+        {isMaxHearts
+          ? t3(
+              lang,
+              '⭐ 5♥ Souvenir Postcard unlocked!',
+              '⭐ 已解鎖專屬 5♥ 紀念明信片！',
+              '⭐ 전용 5♥ 기념 엽서 해금 완료!',
+            )
+          : t3(
+              lang,
+              `⭐ ${(MAX_HEARTS - displayHearts).toFixed(2)}♥ left to unlock 5♥ Souvenir Postcard`,
+              `⭐ 再累積 ${(MAX_HEARTS - displayHearts).toFixed(2)}♥ 即可解鎖專屬 5♥ 紀念明信片`,
+              `⭐ 5♥ 기념 엽서까지 ${(MAX_HEARTS - displayHearts).toFixed(2)}♥ 남았어요`,
+            )}
       </Text>
 
       {isMaxHearts ? (
@@ -216,25 +304,78 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
       ) : ownedSnacks.length > 0 ? (
         <View style={{ width: '100%', marginTop: 12 }}>
           <Text style={[styles.fieldLabel, { marginTop: 0 }]}>
-            🍓 {t3(lang, 'Feed Snacks', '餵食點心', '간식 주기')}
+            🍓 {t3(lang, 'Feed Snacks (tap to preview)', '餵食點心（點擊預覽效果）', '간식 주기 (탭하여 미리보기)')}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
-            {ownedSnacks.map(f => (
-              <TouchableOpacity
-                key={f.id}
-                style={[styles.actionPill, { marginRight: 6 }]}
-                onPress={() => {
-                  triggerBounce();
-                  PawPartyBridge.feedPet(pet.id, f.id);
-                  notify.toast(`${f.emoji} +${f.heartGain}♥ 💖`, 'success', 1500);
+            {ownedSnacks.map(f => {
+              const selected = f.id === selectedSnack?.id;
+              return (
+                <TouchableOpacity
+                  key={f.id}
+                  style={[
+                    styles.actionPill,
+                    { marginRight: 6 },
+                    selected && { backgroundColor: COLORS.coral, borderColor: COLORS.coral },
+                  ]}
+                  onPress={() => setSelectedFoodId(selected ? null : f.id)}
+                >
+                  <Text style={[styles.actionPillText, selected && { color: '#FFFFFF' }]}>
+                    {f.emoji} {foodDisplayName(lang, f)} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          {selectedSnack && (() => {
+            const nextHearts = Math.min(MAX_HEARTS, displayHearts + selectedSnack.heartGain);
+            const actualGain = Math.max(0, nextHearts - displayHearts);
+            const overflows = displayHearts + selectedSnack.heartGain > MAX_HEARTS + 1e-6;
+            const beforeBoost = computeEffectivePetBoostPercent(displayHearts, pet.rarity, inBanner, isLead);
+            const afterBoost = computeEffectivePetBoostPercent(nextHearts, pet.rarity, inBanner, isLead);
+            return (
+              <View
+                style={{
+                  marginTop: 8,
+                  padding: 10,
+                  borderRadius: 12,
+                  backgroundColor: '#FFF7F0',
+                  borderWidth: 1,
+                  borderColor: '#F3D5BE',
                 }}
               >
-                <Text style={styles.actionPillText}>
-                  {f.emoji} {foodDisplayName(lang, f)} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.espresso, textAlign: 'center' }}>
+                  {displayHearts.toFixed(2)}♥ ({formatSignedPct(beforeBoost)}) →{' '}
+                  <Text style={{ color: '#157A5C' }}>
+                    {nextHearts.toFixed(2)}♥ ({formatSignedPct(afterBoost)})
+                  </Text>
                 </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                {overflows && (
+                  <Text style={{ fontSize: 11, color: '#B0722C', textAlign: 'center', marginTop: 3 }}>
+                    ⚠️ {t3(lang, 'Caps at 5.00♥ (extra hearts won’t carry over)', '最多達 5.00♥（超出部分不會保留）', '최대 5.00♥까지 오릅니다 (초과분은 사라져요)')}
+                  </Text>
+                )}
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { marginTop: 8, paddingVertical: 8 }]}
+                  onPress={() => {
+                    triggerBounce(`+${actualGain.toFixed(2)}♥`);
+                    if (PlatformBridge.isAvailable()) {
+                      PlatformBridge.haptics.trigger('medium').catch(() => {});
+                    }
+                    PawPartyBridge.feedPet(pet.id, selectedSnack.id);
+                    notify.toast(
+                      `${selectedSnack.emoji} ${displayHearts.toFixed(2)}♥ → ${nextHearts.toFixed(2)}♥ 💖`,
+                      'success',
+                      1700,
+                    );
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    {selectedSnack.emoji} {t3(lang, `Feed ${foodDisplayName(lang, selectedSnack)}`, `餵食 ${foodDisplayName(lang, selectedSnack)}`, `${foodDisplayName(lang, selectedSnack)} 먹이기`)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })()}
         </View>
       ) : (
         <Text style={[styles.mutedText, { marginTop: 10, textAlign: 'center' }]}>

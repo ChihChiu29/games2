@@ -1034,16 +1034,6 @@ a:focus-visible,
   text-shadow: 0 2px 8px #000;
 }
 
-.panel-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: rgba(20, 15, 13, 0.8);
-  border: 1px solid rgba(183, 163, 135, 0.32);
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-
 .title-stage {
   position: relative;
   flex: 1;

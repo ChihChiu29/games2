@@ -14,7 +14,7 @@ interface ClassSelectScreenProps {
 
 export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSelectScreenProps) {
   const classes = Object.values(registry.classes);
-  const [activeId, setActiveId] = useState<string>(classes[0]?.id ?? 'ashen_vanguard');
+  const [activeId, setActiveId] = useState<string>(classes[0]?.id ?? 'ironclad');
   const active = classes.find((c) => c.id === activeId) ?? classes[0];
   if (!active) return null;
 

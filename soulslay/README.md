@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.20 (Round 3 Task #16: Prune Dead `.panel-scroll`, Legacy `'ashen_vanguard'` Fallback & Unused Glossary Emojis — OTA Only)
+- **Code & CSS Hygiene (`styles.css`, `ClassSelectScreen.tsx`, `glossary.ts`):** Removed dead `.panel-scroll` CSS rule, replaced legacy `'ashen_vanguard'` fallback in `ClassSelectScreen` with `'ironclad'`, and stripped all 66 unused emoji `icon:` properties (plus `icon?: string` from `GlossaryEntry`) in `glossary.ts`.
+
 ### Content v4.1.19 (Round 3 Task #15: Use `var(--font-display)` for WorldMap SVG Labels — OTA Only)
 - **Typography Consistency (`WorldMapScreen.tsx`):** Replaced hardcoded `fontFamily="Georgia, serif"` on continental region titles and POI labels with `fontFamily="var(--font-display)"` (`Cinzel`).
 

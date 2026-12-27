@@ -1,0 +1,9 @@
+orig/
+build-switch/
+build-android/
+build-win/
+release/
+*.keystore
+*.teaa
+*.o
+*.so

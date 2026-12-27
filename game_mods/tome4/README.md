@@ -1,0 +1,85 @@
+# Tales of Maj'Eyal 4 (T-Engine4 1.7.6) — Nintendo Switch Port
+
+Nintendo Switch `.xci` port of **Tales of Maj'Eyal 1.7.6** (T-Engine4 core v17) with all 3 DLCs (`ashes-urhrok`, `orcs`, `cults`) + `tome-possessors` + `tome-items-vault` bundled in RomFS.
+
+## Architecture & Shared `portlibs/`
+
+- **LuaJIT 2.1 (`LJ_HASJIT=0`, `LUAJIT_USE_SYSMALLOC`)** — cross-compiled for `aarch64-none-elf` in [portlibs/switch/luajit/](file:///home/chih/Workspace/git/games2/portlibs/switch/luajit) via [build-luajit.sh](file:///home/chih/Workspace/git/games2/portlibs/switch/build-luajit.sh). Runs interpreter-only for Horizon OS W^X safety with full LuaJIT compatibility.
+- **Desktop OpenGL 1.x/2.1 Compatibility Loader (`libglcompat.a` + minimal `GL/glu.h`)** — in [portlibs/switch/glcompat/](file:///home/chih/Workspace/git/games2/portlibs/switch/glcompat) via [build-glcompat.sh](file:///home/chih/Workspace/git/games2/portlibs/switch/build-glcompat.sh). Resolves Mesa Nouveau desktop OpenGL Compatibility Profile entrypoints through `eglGetProcAddress()`.
+- **Shared `.xci` Packager** — [pack-switch-xci.py](file:///home/chih/Workspace/git/games2/portlibs/switch/pack-switch-xci.py) packs `t-engine.elf` + `romfs` directly into a 3-NCA Nintendo Switch `.xci` (Title ID `0x0100704E00176000`).
+
+## Paths on Switch
+- **Read-only game assets:** `romfs:/bootstrap/` and `romfs:/game/`
+- **Saves, profiles & logs:** `sdmc:/switch/tome4/` (`te4_log.txt` / `te4_err.txt` written on boot)
+
+## Switch Controls (`v0.2+`)
+- **Left Stick:** Virtual mouse cursor with live on-hover tooltips (hold `L` or `ZL` for fine aim).
+- **`X` / `Y`:** Left Click / Right Click at the virtual cursor.
+- **Touch:** Normal Left Click (tap `[X]` or outside to close windows as usual).
+- **`D-Pad Left` or `L` (L1) + Touch:** Right Click at touch position (cursor turns gold).
+- **`D-Pad Right` or `ZL` (L2) + Touch:** Hover-only tooltip inspect without clicking (cursor turns cyan).
+- **`B` (or `+`):** Close topmost / last-used foreground window (`ESC`).
+- **`A`:** Confirm / Enter (`RETURN`).
+- **`R` / `ZR` / `-`:** Rest (`r`) / Auto-explore (`z`) / Inventory (`i`).
+- **`[KB]` button (bottom-right) or `R3`:** Expands a DCSS-style 4-row translucent on-screen QWERTY / `?123` keyboard (tap keys via touch OR Left Stick + `X`; supports `SHF`/`CAPS`, `CTRL`, `BS`, `ENT`, `TAB`, `SPACE`, `ESC`, `HIDE`).
+
+## Procedural World Map Addon (`tome-chaos-world.teaa`)
+- Automatically packed into `romfs:/game/addons/tome-chaos-world.teaa`.
+- Generates a fresh, 100% BFS-connected procedural World of Eyal per run (Maj'Eyal, Island of Rel, Charred Scar, Far East, Tar'Eyal) with zero dead zones and radial progression rings (`Tier 1` near Derth → `Tier 2` mid-ring → `Dreadfell / Tier 3` outer ring; `Gates of Morning` → `Orc Prides` → `High Peak`).
+
+## Build
+```bash
+# Nintendo Switch (.xci)
+./game_mods/tome4/build.sh
+
+# Android arm64-v8a (.apk)
+./game_mods/tome4/build-android.sh
+```
+Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci` and `release/tome4-1.7.6-mod<VERSION>-android.apk`.
+
+## Android Controls (`v0.21+`)
+- **Game area (laptop-style touchpad, everywhere outside the shortcut bar & expanded `KB`):**
+  - **1-finger drag:** Relative cursor movement (`1.35×` speed) with live on-hover tooltips (your finger never blocks what you're inspecting).
+  - **1-finger quick tap:** Left Click at the virtual cursor.
+  - **1-finger double-tap & hold/drag:** Left-Click Drag (for scrollbars and HUD panels).
+  - **2-finger quick tap:** Right Click at the virtual cursor.
+  - **2-finger vertical drag:** Mouse wheel scroll (`SDL_MOUSEWHEEL`).
+- **Bottom shortcut bar** (dedicated reserved strip below the game viewport, zero overlap with ToME4 UI): `RCLK` (right click), `ESC`, `ENT`, `Z` (auto-explore), `R` (rest), `G` (pick up), `>` (stairs down / enter zone), `<` (stairs up / world map), `WAIT` (wait 1 turn), and `KB` (4-row translucent QWERTY / `?123` keyboard).
+- **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
+
+## Changelog
+- **v0.22:**
+  - **Android:** Fixed 1-finger tap-to-left-click and 2-finger tap-to-right-click by deferring `SDL_MOUSEBUTTONUP` by 2 frames in `android_input_update()` (ToME4's UI ignored same-frame down+up clicks), and routed `SDL_MOUSEWHEEL` coordinates in `main.c` through the virtual cursor `(mousex, mousey)` so 2-finger scrolling always scrolls the list/panel under the cursor.
+- **v0.21:**
+  - **Android:** Switched the game area to **laptop-style touchpad controls** (1-finger relative cursor glide with live hover, 1-finger tap = Left Click, double-tap & hold = Left-Click Drag, 2-finger tap = Right Click, 2-finger vertical drag = Mouse Wheel Scroll) and streamlined the bottom shortcut bar to `RCLK | ESC | ENT | Z | R | G | > | < | WAIT | KB` (removing `LCLK` and prioritizing the most frequently used non-UI ToME4 keys).
+- **v0.20:**
+  - **Android:** Reserved the bottom shortcut bar strip (`game_h = win_h - bar_h`) so ToME4's viewport, `screen->h`, `glOrtho`, `glScissor`, and cursor bounds all live strictly above the shortcut bar—eliminating all overlap with ToME4's bottom talent hotbar and UI panels.
+- **v0.19:**
+  - **Android:** Fixed `lua_open()` returning `NULL` (`SIGSEGV` in `luaL_openlibs`) on Android 14+ ARM64 devices with tagged `scudo` heap pointers (`PR_TAGGED_ADDR_ENABLE`) by removing `-DLUAJIT_USE_SYSMALLOC` from `portlibs/android/build-all.sh` so LuaJIT uses its native `mmap()` allocator (`lj_alloc.c`).
+- **v0.18:**
+  - **Android:** Fixed `dlopen` crash on startup (`__PHYSFS_Archive*_GRP/HOG/LZMA/MVL/QPAK/WAD` and `__emutls_get_address` undefined symbols in `libmain.so` caused by `-DPHYSFS_SUPPORTS_*=0` matching `#ifdef` in `physfs.c`), and added `-Wl,--no-undefined` to guarantee zero missing dynamic symbols at link time.
+  - **Procedural World (`tome-chaos-world.teaa`):** Fixed 53-bit float overflow in `hash2()` and added a guaranteed walkable core fallback in `generate_continent()` so small islands (`Island of Rel`, `Charred Scar`) can never roll 0 walkable tiles on any random seed; added `fflush(stdout)` in `main.c:traceback()`.
+- **v0.17:** Fixed two GLES 1.1 / zoom rendering bugs on **Switch & Android**:
+  - Fixed missing Main Menu background image (and any 24-bit RGB textures) by matching `internalFormat == format` (`GL_RGB` vs `GL_RGBA`) in `core_lua.c:make_texture_for_surface()`.
+  - Fixed cut-off icons/lists on the skill selection (`LevelupDialog`) and scrollable screens when `screen_zoom != 100%` by scaling `glScissor()` coordinates by `screen_zoom` to physical framebuffer pixels (`core_lua.c:gl_scissor()`), and synced `screen->w/h` dynamically with `SDL_GetWindowSize()` per frame for docked/undocked transitions.
+- **v0.16:** Disabled all Lua debug-hook & debug-logging overhead on **Switch & Android** (`no_debug = TRUE` turns Lua `print()` into a no-op; completely removed `lua_sethook(LUA_MASKCOUNT)` in `wait.c` so the LuaJIT VM never enters debug-hook mode during loading or level generation).
+- **v0.15:** Major level-generation & loading performance fixes for **Switch & Android**:
+  - Throttled `wait.c` `LUA_MASKCOUNT` debug hook from `300` → `50000` instructions and throttled `SDL_PumpEvents()` + `redraw_now()` to `150 ms` (eliminates thousands of C-hook/IPC breaks per second during level generation on interpreter-only LuaJIT).
+  - Skipped allocating & uploading the 64 MB zero-filled `largest_black` buffer for `4096×4096` tilesets in `core_lua.c:make_texture_for_surface()` (passes `NULL` to `glTexImage2D`, saving 64 MB RAM and 16.7M-pixel CPU byte-swaps per tileset).
+  - Switched `te4_log.txt` from line-buffered (`_IOLBF`) to 8 KB block-buffered (`_IOFBF`) to avoid thousands of synchronous SD/storage writes during `Zone:newLevel()`.
+- **v0.14:**
+  - **Switch:** Added a bottom-right **`[KB]`** button (and `R3` shortcut) that expands a DCSS-style 4-row translucent on-screen QWERTY / `?123` keyboard rendered in GLES 1.1 with a crisp embedded bitmap font; works with both touch and Left-Stick virtual cursor + `X` and dispatches `SDL_KEYDOWN`/`SDL_TEXTINPUT`/`SDL_KEYUP` for character naming and hotkeys.
+  - **Android (`arm64-v8a` APK):** Built full Android port (`tome4-1.7.6-mod0.14-android.apk`) with shared `portlibs/android/` (`LuaJIT 2.1`, `glcompat` GLES 1.1, `libogg`/`libvorbis`/`libvorbisfile`, `alcompat` OpenAL-over-SDL2-Audio, FreeType2-backed `SDL2_ttf`, `libpng`, `SDL2`/`SDL2_image`), Magic DOSBox-style touch controls (touch-to-hover, 2-finger scroll, bottom shortcut bar with `LCLK`/`RCLK`/`ESC`/`ENT`/`Z`/`R`/`I`/`C`/`KB` + expandable QWERTY keyboard), all 3 DLCs + `tome-chaos-world.teaa`, and first-run asset extractor.
+- **v0.13:** Fixed black screen when clicking **New Game** (module reboot `boot` → `tome-1.7.6`): fixed Switch `PHYSFS_init()` failing silently when `argv[0]` is empty (`__PHYSFS_platformCalcBaseDir()` / `__PHYSFS_platformRealPath()` in `physfs/platform/unix.c`) and fixed `fsync()` returning `-1` on Switch `sdmc:`/`romfs:` (`__PHYSFS_platformFlush()` in `physfs/platform/posix.c`), so `PHYSFS_deinit()` cleanly unmounts `boot` and loads `tome-1.7.6` + all 3 DLCs + `tome-chaos-world.teaa` into Character Creation. Also fixed black grid-line seams between tiles when `screen_zoom != 100%` (pixel-snapped map tile quad vertices + UV inset in `map.c:do_quad()` and `GL_CLAMP_TO_EDGE` in `core_lua.c:make_texture_for_surface()`).
+- **v0.12:** Disabled all online/connectivity features by default on Switch (`no_connectivity = TRUE`, pre-seeded `disable_all_connectivity.cfg` + `firstrun_gdpr.cfg` + `firstrun.profile` so the game boots straight to the Main Menu with zero online popups or DNS thread spam); fixed `core.game.reboot()` crash by stopping particle threads (`free_particles_thread()`) before `lua_close()` and `PHYSFS_deinit()` (required when transitioning from Main Menu into New Game).
+- **v0.11:** Fixed root cause of blank screen on Switch! `screen` was `NULL` on Switch (causing `sdl_screen_size()` to report `0×0` to Lua and `glOrtho` to fail with `GL_INVALID_VALUE` `0x501`, leaving `GL_PROJECTION` as identity). Populated `screen` stub with live `SDL_GetWindowSize` (`1920×1080`) in `do_resize()` and enforced clean `glViewport` + `glOrtho` per frame in `on_redraw()`.
+- **v0.10:** Switched Nintendo Switch OpenGL context from Mesa Desktop Compatibility Profile (which emitted Maxwell `Invalid insn` shaders in Eden) to native **OpenGL ES 1.1 (`GLESv1_CM`)** — the exact rendering stack proven in `dcss` Switch — with `glcompat` translating `glOrtho`→`glOrthof`, `GL_QUADS`→`GL_TRIANGLES` (`GL_UNSIGNED_SHORT`), `GL_BGRA`/`GL_BGR`→`GL_RGBA`/`GL_RGB`, and `glPushAttrib(GL_VIEWPORT_BIT)`.
+- **v0.9:** Replaced client-side vertex array `glDrawArrays` with immediate-mode `glBegin(GL_TRIANGLES)` / `glColor4f` / `glTexCoord2f` / `glVertex2f` / `glEnd()` dispatch in `portlibs/switch/glcompat/switch_glcompat.c` so every T-Engine4 draw call uses the exact Switch Mesa Nouveau rendering path proven working by the virtual cursor.
+- **v0.8:** Fixed blank screen on Switch Mesa Nouveau by converting `glDrawArrays(GL_QUADS, ...)` to indexed `GL_TRIANGLES` (`glDrawElements`) and normalizing legacy `glTexImage2D` internal formats (`3`/`4` → `GL_RGB`/`GL_RGBA`) in `portlibs/switch/glcompat/switch_glcompat.c`; matched initial `resizeWindow()` viewport to live Switch window dimensions (`1920×1080`).
+- **v0.7:** Added T-Engine4's `table.sort(t, field)` key-sorting extension in `bootstrap/boot.lua` (fixing `ActorFOV.lua:86` Lua errors on standard LuaJIT 2.1).
+- **v0.6:** Fixed Switch EGL/Nouveau display layer corruption when Lua calls `do_resize()` (`resizeNeedsNewWindow` now always returns `FALSE` and `SDL_SetWindowSize`/`SDL_SetWindowFullscreen` are skipped on an active Switch window).
+- **v0.5:** Fixed PhysFS 2.0 `PHYSFS_BYTEORDER` defaulting to big-endian on `__aarch64__` (`physfs_internal.h`), which had caused all `.teae`/`.team`/`.teaa`/`.teaac` ZIP archives to fail signature verification on Switch; pre-created `sdmc:/switch/tome4/.t-engine/4.0` on startup.
+- **v0.4:** Fixed Switch PhysFS `lstat()` (`ENOSYS` on libnx RomFS/SDMC) by using `stat()` in `__PHYSFS_platformExists()` and returning `0` in `__PHYSFS_platformIsSymLink()` (`physfs/platform/posix.c`) so `te4-1.7.6.teae` and all `.team`/`.teaa`/`.teaac` archives mount cleanly.
+- **v0.3:** Moved project under `game_mods/tome4/`; fixed critical boot blocker where LuaJIT `luaL_loadfile` / `require` bypassed PhysFS (`te4_lj_load.c` + `te4_lib_package.c` now read via `PHYSFS_openRead`/`PHYSFS_exists`); disabled unwanted Switch `swkbd` popup on boot (`SDL_StartTextInput` guarded in `main.c` and `core_lua.c`); skipped desktop `SDL_SetWindowIcon` on Switch.
+- **v0.2:** Added Switch virtual cursor & touch controls (`switch_input.{h,c}`: Left Stick hover cursor + `X`/`Y` clicks + `D-Pad Left`/`L` + touch right-click + `D-Pad Right`/`ZL` + touch hover-only + `B` close topmost window) and bundled the fully procedural, 100%-connected **Procedural World of Eyal** addon (`tome-chaos-world.teaa`) with radial dungeon level curves.
+- **v0.1:** Initial Nintendo Switch port of T-Engine4 1.7.6 (`t-engine.elf` + LuaJIT 2.1 interpreter + Mesa GL 2.1 compat + PhysFS `romfs:/`/`sdmc:/` support + all 3 DLCs packed into `.xci`).

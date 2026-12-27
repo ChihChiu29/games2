@@ -1090,7 +1090,7 @@ int resizeWindow(int width, int height)
 /* @see main.h#resizeNeedsNewWindow */
 extern bool resizeNeedsNewWindow(int w, int h, bool fullscreen, bool borderless)
 {
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 	(void)w; (void)h; (void)fullscreen; (void)borderless;
 	return FALSE;
 #else
@@ -1186,6 +1186,14 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 				SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN_DESKTOP
 		);
 #else
+#ifdef SELFEXE_LINUX
+		SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
+		SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+		SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+		SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+		SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
+#endif
 		window = SDL_CreateWindow("TE4",
 				(start_xpos == -1) ? SDL_WINDOWPOS_CENTERED : start_xpos,
 				(start_ypos == -1) ? SDL_WINDOWPOS_CENTERED : start_ypos, w, h,
@@ -1201,7 +1209,7 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 		}
 		is_fullscreen = fullscreen;
 		is_borderless = borderless;
-#if !defined(__SWITCH__) && !defined(__ANDROID__)
+#if !defined(__SWITCH__) && !defined(__ANDROID__) && !defined(SELFEXE_LINUX)
 		screen = SDL_GetWindowSurface(window);
 #endif
 		maincontext = SDL_GL_CreateContext(window);
@@ -1279,13 +1287,18 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 		}
 
 		/* Finally, update the screen info */
+#ifndef SELFEXE_LINUX
 		screen = SDL_GetWindowSurface(window);
+#else
+		SDL_SetWindowBordered(window, borderless ? SDL_FALSE : SDL_TRUE);
+		is_borderless = borderless;
+#endif
 #endif
 	}
 
 	/* Check and see if SDL honored our resize request */
 	SDL_GetWindowSize(window, &aw, &ah);
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__) || defined(__ANDROID__) || defined(SELFEXE_LINUX)
 	if (aw <= 0) aw = WIDTH;
 	if (ah <= 0) ah = HEIGHT;
 	{
@@ -1293,8 +1306,10 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 		sw_screen_stub.w = aw;
 #ifdef __ANDROID__
 		sw_screen_stub.h = ah - android_input_bar_height(ah);
-#else
+#elif defined(__SWITCH__)
 		sw_screen_stub.h = ah - switch_input_bar_height(ah);
+#else
+		sw_screen_stub.h = ah;
 #endif
 		screen = &sw_screen_stub;
 	}

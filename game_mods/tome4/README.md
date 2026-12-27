@@ -55,6 +55,8 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.28:**
+  - **Linux (x86_64):** Fixed white screen on real Linux desktops/compositors (Wayland/X11/Gamescope): stopped calling illegal `SDL_GetWindowSurface()` on an `SDL_WINDOW_OPENGL` window in `main.c` (using `SDL_GetWindowSize()` stub instead), set `SDL_GL_DOUBLEBUFFER=1` + opaque `ALPHA_SIZE=0` before `SDL_CreateWindow()`, used `SDL_SetWindowBordered()` instead of destroying/recreating the OpenGL context on resize, and defaulted `SDL_VIDEODRIVER=x11` in `AppRun` so GLX/GLEW always gets a clean X11/XWayland OpenGL context.
 - **v0.27:**
   - **Linux (x86_64):** Fixed white screen on modern Mesa/OpenGL drivers after loading (`main.c` disables `fbo_active` / `shaders_active` on `SELFEXE_LINUX` to bypass ToME4's legacy GLSL 1.20 `full_fbo.frag` uninitialized `gl_FragColor.a` bug without triggering Safe Mode).
 - **v0.26:**

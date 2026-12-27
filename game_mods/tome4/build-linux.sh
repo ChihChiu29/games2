@@ -257,6 +257,7 @@ cat > "$APPDIR/AppRun" << 'EOF'
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
 cd "$HERE"
 exec "$HERE/t-engine" --no-web --no-steam "$@"
 EOF

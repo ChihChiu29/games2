@@ -10,6 +10,9 @@ namespace gd {
 constexpr int RANK_2 = 0;
 constexpr int RANK_3 = 1;
 constexpr int RANK_10 = 8;
+constexpr int RANK_J = 9;
+constexpr int RANK_Q = 10;
+constexpr int RANK_K = 11;
 constexpr int RANK_A = 12;
 constexpr int RANK_SJ = 13;
 constexpr int RANK_BJ = 14;

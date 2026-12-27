@@ -74,6 +74,7 @@ public class GuandanActivity extends SDLActivity {
         try {
             copyAssetDir(getAssets(), "fonts", new File(dataDir, "fonts"));
             copyAssetDir(getAssets(), "models", new File(dataDir, "models"));
+            copyAssetDir(getAssets(), "art", new File(dataDir, "art"));
             try (FileOutputStream out = new FileOutputStream(stamp)) {
                 out.write(1);
             }

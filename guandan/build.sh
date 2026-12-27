@@ -73,7 +73,7 @@ if [ "$BUILD_LINUX" -eq 1 ]; then
     g++ -O2 -std=c++17 -Wall -Wextra \
         -I/usr/include/SDL2 -I/usr/include/freetype2 \
         "${SRCS[@]}" \
-        -lSDL2 -lfreetype \
+        -lSDL2 -lfreetype -lz \
         -o "$BUILD_DIR/linux/guandan"
     ln -sfn "$ROOT_DIR/assets" "$BUILD_DIR/linux/assets"
     "$BUILD_DIR/linux/guandan" --selftest
@@ -91,15 +91,17 @@ if [ "$BUILD_WIN" -eq 1 ]; then
     fi
     WIN_STAGE="$BUILD_DIR/win_pkg/Guandan"
     rm -rf "$BUILD_DIR/win_pkg"
-    mkdir -p "$WIN_STAGE/assets/fonts" "$WIN_STAGE/assets/models"
+    mkdir -p "$WIN_STAGE/assets/fonts" "$WIN_STAGE/assets/models" "$WIN_STAGE/assets/art"
 
     "$MINGW_BIN/x86_64-w64-mingw32-clang++" -O2 -std=c++17 -Wall -Wextra \
         -I"$DCSS_CONTRIB/sdl2/include" \
         -I"$DCSS_CONTRIB/freetype/include" \
+        -I"$DCSS_CONTRIB/zlib" \
         "${SRCS[@]}" \
         "$DCSS_WIN_CONTRIB/sdl2/libSDL2main.a" \
         "$DCSS_WIN_CONTRIB/sdl2/libSDL2.a" \
         "$DCSS_WIN_CONTRIB/freetype/libfreetype.a" \
+        "$DCSS_WIN_CONTRIB/zlib/libz.a" \
         -static -lmingw32 -mwindows \
         -ldinput8 -ldxguid -luser32 -lgdi32 -lwinmm -limm32 \
         -lole32 -loleaut32 -lshell32 -lversion -luuid -lsetupapi -ladvapi32 -lm \
@@ -108,6 +110,7 @@ if [ "$BUILD_WIN" -eq 1 ]; then
     "$MINGW_BIN/x86_64-w64-mingw32-strip" --strip-unneeded "$WIN_STAGE/guandan.exe"
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$WIN_STAGE/assets/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$WIN_STAGE/assets/models/"
+    cp -f "$ROOT_DIR/assets/art/"*.gimg "$WIN_STAGE/assets/art/"
 
     OUT_WIN_ZIP="$REL_DIR/Guandan-v${VERSION}-win64.zip"
     rm -f "$REL_DIR"/Guandan-v*-win64.zip
@@ -133,7 +136,7 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     AND_BUILD="$BUILD_DIR/android"
     STAGE="$AND_BUILD/apk_stage"
     rm -rf "$AND_BUILD"
-    mkdir -p "$AND_BUILD" "$STAGE/lib/arm64-v8a" "$STAGE/assets/fonts" "$STAGE/assets/models"
+    mkdir -p "$AND_BUILD" "$STAGE/lib/arm64-v8a" "$STAGE/assets/fonts" "$STAGE/assets/models" "$STAGE/assets/art"
 
     "$CXX" -O2 -fPIC -shared -std=c++17 -D__ANDROID__ \
         -I"$PORTLIBS_AND/sdl2/include/SDL2" \
@@ -177,6 +180,7 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     cp -f "$JAVA_BUILD/dex/classes.dex"             "$STAGE/classes.dex"
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf            "$STAGE/assets/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$STAGE/assets/models/"
+    cp -f "$ROOT_DIR/assets/art/"*.gimg             "$STAGE/assets/art/"
 
     MANIFEST="$AND_BUILD/AndroidManifest.xml"
     VCODE="$(echo "$VERSION" | awk -F. '{printf "%d", $1*100 + $2}')"
@@ -227,7 +231,7 @@ if [ "$BUILD_SWITCH" -eq 1 ]; then
     SW_BUILD="$BUILD_DIR/switch"
     ROMFS="$SW_BUILD/romfs"
     rm -rf "$SW_BUILD"
-    mkdir -p "$SW_BUILD" "$ROMFS/fonts" "$ROMFS/models"
+    mkdir -p "$SW_BUILD" "$ROMFS/fonts" "$ROMFS/models" "$ROMFS/art"
 
     ARCH_FLAGS="-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE"
     "$DKP/devkitA64/bin/aarch64-none-elf-g++" -O2 -std=c++17 $ARCH_FLAGS -D__SWITCH__ \
@@ -245,6 +249,7 @@ if [ "$BUILD_SWITCH" -eq 1 ]; then
 
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$ROMFS/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$ROMFS/models/"
+    cp -f "$ROOT_DIR/assets/art/"*.gimg "$ROMFS/art/"
 
     # Locate Eden template zip
     OUT_ZIP="$REL_DIR/EdenGuandan${VERSION}.zip"

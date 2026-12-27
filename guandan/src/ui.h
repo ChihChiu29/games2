@@ -12,12 +12,20 @@ namespace gd {
 constexpr int LOGICAL_W = 1280;
 constexpr int LOGICAL_H = 720;
 
+enum class BtnStyle {
+    Iron = 0,
+    Emerald,
+    Indigo,
+    Amber,
+    Crimson
+};
+
 struct UiButton {
     SDL_Rect rect{ 0, 0, 0, 0 };
     std::string label;
-    SDL_Color bg{ 40, 60, 50, 255 };
-    SDL_Color border{ 210, 180, 90, 255 };
-    SDL_Color text{ 255, 255, 255, 255 };
+    BtnStyle style = BtnStyle::Iron;
+    bool highlighted = false;
+    SDL_Color text{ 248, 240, 218, 255 };
     bool enabled = true;
     int id = 0;
     std::string sublabel;
@@ -48,11 +56,13 @@ private:
     void renderSeatPanel(int seat);
     void renderSeatPlay(int seat);
     void renderHumanHand();
-    void renderActionButtons();
     void renderOverlay();
     void renderCard(const Card& c, int x, int y, int w, int h, bool selected, bool focused, bool mini = false);
     void drawRoundedBox(const SDL_Rect& r, SDL_Color fill, SDL_Color border, int borderW = 2);
+    void drawTexturedPanel(const SDL_Rect& r, SDL_Color tint, SDL_Color border, int borderW = 2);
+    void drawSculptedPlate(const SDL_Rect& r, BtnStyle style, bool enabled = true, bool highlighted = false);
     void drawButton(const UiButton& b);
+    SDL_Texture* loadArtTex(const std::string& path);
 
     void rebuildButtons();
     std::vector<SDL_Rect> computeHandCardRects() const;
@@ -68,6 +78,35 @@ private:
     SDL_GameController* controller_ = nullptr;
     FontRenderer font_;
     GameEngine engine_;
+
+    // Dark hand-drawn art & illustrated deck textures (v3.1)
+    SDL_Texture* texBgTitle_ = nullptr;
+    SDL_Texture* texBgTable_ = nullptr;
+    SDL_Texture* texPanelDark_ = nullptr;
+    SDL_Texture* texCardNormal_ = nullptr;
+    SDL_Texture* texCardWild_ = nullptr;
+    SDL_Texture* texCardTrump_ = nullptr;
+    SDL_Texture* texCardJoker_ = nullptr;
+    SDL_Texture* texCardBack_ = nullptr;
+
+    // Illustrated playing card centerpiece art
+    SDL_Texture* texArtKing_ = nullptr;
+    SDL_Texture* texArtQueen_ = nullptr;
+    SDL_Texture* texArtJack_ = nullptr;
+    SDL_Texture* texArtAce_ = nullptr;
+    SDL_Texture* texArtJoker_ = nullptr;
+
+    // Sculpted non-rectangular game UI button plates
+    SDL_Texture* texBtnIron_ = nullptr;
+    SDL_Texture* texBtnEmerald_ = nullptr;
+    SDL_Texture* texBtnIndigo_ = nullptr;
+    SDL_Texture* texBtnAmber_ = nullptr;
+    SDL_Texture* texBtnCrimson_ = nullptr;
+
+    // Hand-drawn circular character portrait medallions
+    SDL_Texture* texAvatarAlly_ = nullptr;
+    SDL_Texture* texAvatarWest_ = nullptr;
+    SDL_Texture* texAvatarEast_ = nullptr;
 
     std::string savePath_;
     bool hasSave_ = false;

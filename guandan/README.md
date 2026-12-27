@@ -31,6 +31,8 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.1**: Full illustrated playing-card deck & sculpted game UI overhaul — hand-inked double-headed pirate/dark-tavern court illustrations for **K, Q, J**, compass-and-skull **Ace** emblem, grinning court-jester **Jokers**, ornate gothic **card backs** fanned beside opponents, bigger & more squarish MTG-Arena-style hand cards (`108×128` 2-row / `114×138` 1-row) with rounded corners, sculpted non-rectangular wrought-iron/crimson-gold/emerald/sapphire/amber game UI buttons, circular hand-drawn character portrait medallions for Ally & Rivals, and zlib-compressed RGBA `.gimg` art assets.
+- **v3.0**: Complete dark hand-drawn art reskin — custom hand-inked candlelit tavern tabletop & title backgrounds, weathered wood-and-iron UI panels, antique parchment playing cards (normal ivory, gilded gold `逢人配` wild, moonlit silver-indigo `主` trump, crimson-and-gold jester-crown Jokers), deep ink typography, and refreshed hand-drawn Switch icon.
 - **v2.4**: Converted Quick Rules into a centered bilingual modal dialog popup (`980×528`) with clean multi-line sections, zero text overflow in both EN & ZH, and Close/tap-outside dismissal.
 - **v2.3**: Widened Title Quick-Rules box (`1168px`) and adjusted English text size (`14px`) so all 5 English/Chinese lines fit cleanly with generous padding.
 - **v2.2**: Added automatic Quick-Save & **Resume Game (`继续对局`)** on the Title menu (preserves full match/round state, hands, tribute, and DanLM RL history across restarts on Switch, Android, and Windows), live **English / 中文** language switch, and toggleable concise bilingual **Rules (`规则速览`)**.

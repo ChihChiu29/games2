@@ -462,7 +462,7 @@ function PawPartyShell({
         id: 'sys_kicked',
         dismissible: false,
         render: (close, live) => (
-          <KickedDialog roomId={roomId} isZh={(live ?? state).language === 'zh'} onClose={close} />
+          <KickedDialog roomId={roomId} lang={(live ?? state).language} onClose={close} />
         ),
       });
     } else {
@@ -537,12 +537,13 @@ function PawPartyShell({
         render: close => (
           <ConfirmDialog
             icon="📦"
-            title={isZh ? '需要更新應用程式主體' : 'App Shell Update Required'}
-            message={
-              isZh
-                ? '自訂頭像照片需要應用程式主體 v4.11+。請至「設定 → 檢查主體版本更新」安裝！'
-                : 'Custom photo avatars require App Shell v4.11+. Please update in Settings.'
-            }
+            title={t3(lang, 'App Shell Update Required', '需要更新應用程式主體', '앱 셸 업데이트 필요')}
+            message={t3(
+              lang,
+              'Custom photo avatars require App Shell v4.11+. Please update in Settings.',
+              '自訂頭像照片需要應用程式主體 v4.11+。請至「設定 → 檢查主體版本更新」安裝！',
+              '사진 아바타는 앱 셸 v4.11+가 필요해요. 설정에서 업데이트해 주세요!',
+            )}
             onClose={close}
           />
         ),
@@ -555,9 +556,9 @@ function PawPartyShell({
         avatarType: 'custom',
         avatarId: 'custom',
         avatarBase64: b64,
-        displayLabel: isZh ? '自訂頭像' : 'Custom Photo',
+        displayLabel: t3(lang, 'Custom Photo', '自訂頭像', '사진 아바타'),
       });
-      notify.toast(isZh ? '📷 已更新自訂頭像！' : '📷 Custom photo updated!');
+      notify.toast(t3(lang, '📷 Custom photo updated!', '📷 已更新自訂頭像！', '📷 사진 아바타가 변경되었어요!'));
     }
   };
 

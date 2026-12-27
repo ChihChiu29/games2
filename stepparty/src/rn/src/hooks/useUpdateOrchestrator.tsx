@@ -280,12 +280,15 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
             render: close => (
               <ConfirmDialog
                 icon="📦"
-                title={isZh ? `有新版主體 v${res.versionName}` : `New App Shell v${res.versionName}`}
+                title={t3(lang, `New App Shell v${res.versionName}`, `有新版主體 v${res.versionName}`, `새 앱 셸 v${res.versionName}`)}
                 message={
                   res.releaseNotes ||
-                  (isZh
-                    ? '可直接在設定頁點擊「下載並安裝主體」進行更新。'
-                    : 'Tap "Install App Shell" in Settings to update.')
+                  t3(
+                    lang,
+                    'Tap "Install App Shell" in Settings to update.',
+                    '可直接在設定頁點擊「下載並安裝主體」進行更新。',
+                    '설정에서 "앱 셸 설치"를 탭해 업데이트하세요.',
+                  )
                 }
                 onClose={close}
               />
@@ -293,9 +296,12 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
           });
         } else {
           notify.toast(
-            isZh
-              ? `📦 主體已是最新版本 (v${state.nativeVersionName})！`
-              : `📦 App Shell is up to date (v${state.nativeVersionName})!`,
+            t3(
+              lang,
+              `📦 App Shell is up to date (v${state.nativeVersionName})!`,
+              `📦 主體已是最新版本 (v${state.nativeVersionName})！`,
+              `📦 앱 셸이 최신 버전이에요 (v${state.nativeVersionName})!`,
+            ),
             'info',
           );
         }
@@ -313,19 +319,23 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
           render: close => (
             <ConfirmDialog
               icon="📦"
-              title={
-                isZh
-                  ? `有新版主體 v${res.latest!.versionName}`
-                  : `New App Shell v${res.latest!.versionName}`
-              }
+              title={t3(
+                lang,
+                `New App Shell v${res.latest!.versionName}`,
+                `有新版主體 v${res.latest!.versionName}`,
+                `새 앱 셸 v${res.latest!.versionName}`,
+              )}
               message={
                 res.latest!.releaseNotes ||
-                (isZh
-                  ? '點擊「下載 APK」透過瀏覽器下載並安裝新版主體！'
-                  : 'Tap "Download APK" to download and install the new App Shell!')
+                t3(
+                  lang,
+                  'Tap "Download APK" to download and install the new App Shell!',
+                  '點擊「下載 APK」透過瀏覽器下載並安裝新版主體！',
+                  '"APK 다운로드"를 탭해 새 앱 셸을 설치해 주세요!',
+                )
               }
-              cancelLabel={isZh ? '稍後' : 'Later'}
-              confirmLabel={isZh ? '下載 APK' : 'Download APK'}
+              cancelLabel={t3(lang, 'Later', '稍後', '나중에')}
+              confirmLabel={t3(lang, 'Download APK', '下載 APK', 'APK 다운로드')}
               onConfirm={() => {
                 Linking.openURL(url).catch(() => {});
               }}
@@ -336,9 +346,12 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
       } else {
         setFallbackApkUpdate(null);
         notify.toast(
-          isZh
-            ? `📦 主體已是最新版本 (v${state.nativeVersionName})！`
-            : `📦 App Shell is up to date (v${state.nativeVersionName})!`,
+          t3(
+            lang,
+            `📦 App Shell is up to date (v${state.nativeVersionName})!`,
+            `📦 主體已是最新版本 (v${state.nativeVersionName})！`,
+            `📦 앱 셸이 최신 버전이에요 (v${state.nativeVersionName})!`,
+          ),
           'info',
         );
       }
@@ -358,7 +371,7 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
       );
       if (!res) {
         notify.toast(
-          isZh ? '無法連線檢查遊戲內容版本' : 'Could not reach update server',
+          t3(lang, 'Could not reach update server', '無法連線檢查遊戲內容版本', '업데이트 서버에 연결할 수 없어요'),
           'error',
         );
         return;
@@ -370,19 +383,23 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
           render: close => (
             <ConfirmDialog
               icon="✨"
-              title={
-                isZh
-                  ? `發現遊戲內容更新 v${res.version}`
-                  : `Content Patch v${res.version} Available`
-              }
+              title={t3(
+                lang,
+                `Content Patch v${res.version} Available`,
+                `發現遊戲內容更新 v${res.version}`,
+                `콘텐츠 패치 v${res.version} 출시`,
+              )}
               message={
                 (isZh ? res.changelogZh : res.changelogEn) ||
-                (isZh
-                  ? '無需重新安裝主體程式，是否立即下載並套用？'
-                  : 'No app reinstall needed — download and apply now?')
+                t3(
+                  lang,
+                  'No app reinstall needed — download and apply now?',
+                  '無需重新安裝主體程式，是否立即下載並套用？',
+                  '재설치 없이 바로 다운로드하여 적용할까요?',
+                )
               }
-              cancelLabel={isZh ? '稍後' : 'Later'}
-              confirmLabel={isZh ? '立即更新' : 'Update Now'}
+              cancelLabel={t3(lang, 'Later', '稍後', '나중에')}
+              confirmLabel={t3(lang, 'Update Now', '立即更新', '지금 업데이트')}
               onConfirm={handleApplyOtaNow}
               onClose={close}
             />
@@ -393,9 +410,12 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
         const isUpToDate = !res.message || res.message.toLowerCase().startsWith('up to date');
         notify.toast(
           isUpToDate
-            ? isZh
-              ? `✨ 遊戲內容已是最新版本 (v${res.version})`
-              : `✨ Content Patch is up to date (v${res.version})`
+            ? t3(
+                lang,
+                `✨ Content Patch is up to date (v${res.version})`,
+                `✨ 遊戲內容已是最新版本 (v${res.version})`,
+                `✨ 콘텐츠 패치가 최신 버전이에요 (v${res.version})`,
+              )
             : res.message,
           'info',
         );

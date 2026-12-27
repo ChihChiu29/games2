@@ -50,7 +50,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
             <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
               <Text style={{ fontSize: 28 }}>🏆</Text>
               <Text style={[styles.mutedText, { marginTop: 6 }]}>
-                {isZh ? '目前還沒有歷史週榜紀錄喔！' : 'No past weekly rankings yet!'}
+                {t3(lang, 'No past weekly rankings yet!', '目前還沒有歷史週榜紀錄喔！', '아직 지난 주간 랭킹 기록이 없어요!')}
               </Text>
             </View>
           ) : (
@@ -77,7 +77,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                           animate={false}
                         />
                         <Text style={[styles.playerName, { marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
-                          {isSelf ? `${r.displayName} (${isZh ? '你' : 'You'})` : r.displayName}
+                          {isSelf ? `${r.displayName} (${t3(lang, 'You', '你', '나')})` : r.displayName}
                         </Text>
                       </View>
                       <Text style={[styles.scoreText, r.rank === 1 && { color: COLORS.coral }]}>

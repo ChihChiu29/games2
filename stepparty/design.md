@@ -2,7 +2,7 @@
 
 > **MANDATORY PRE-READ:** Before modifying this document or implementing any feature/refactor, **read [`design_principle.md`](./design_principle.md) first**. Every section below must conform to those principles.
 
-This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.35` `#99` / Content `v1.64`**) and reflects the actual implemented architecture.
+This is a living design document for **PawParty / 爪步派對** (`com.stepparty.app`, currently **App Shell `v4.35` `#99` / Content `v1.68`**) and reflects the actual implemented architecture.
 
 ---
 
@@ -144,12 +144,16 @@ stepparty/src/rn/src/
 │   └── useChannels.ts            # Channel-isolated memoized state slices (§1: local, gacha, postcards, room, updates)
 ├── hooks/
 │   ├── useRotatingTips.ts        # Low-priority (20) rotating gameplay tips banner
-│   └── useUpdateOrchestrator.tsx # Click-to-update OTA + App Shell banner & manual check orchestration
+│   └── useUpdateOrchestrator.tsx # Auto-OTA on open/resume + App Shell banner & manual check orchestration
 ├── screens/
 │   └── OnboardingScreen.tsx      # Brand-new user setup & starter pet picker
 ├── services/
+│   ├── bannerOverrideService.ts  # Pure-OTA per-player/room banner override (appConfig/bannerOverrides) + pure weighted RNG draws
 │   ├── chatService.ts            # OTA-controlled Group Chat post/reply/implicit-tag/reaction/delete (via platformBridge)
 │   ├── chatOutbox.ts             # Offline-first pending chat queue (text + picture postcards) in PlatformBridge.kv with auto-flush
+│   ├── coopGoalService.ts        # Fixed 150,000-step Weekly Room Co-op Goal progress & idempotent OTA reward claimer
+│   ├── optimisticSync.ts         # 0ms optimistic action queue (isolated per-post reactions, replies, deletes, cheers)
+│   ├── postcardService.ts        # Physical postcard ownership transfer & consumption (incl. 5♥ souvenirs)
 │   └── socialService.ts          # OTA-controlled Daily Cheer (KV dedup + FCM) & Anonymous Vote-to-Kick (via platformBridge)
 ├── components/
 │   ├── AppDialog.tsx             # Unified dialog shell template
@@ -164,9 +168,11 @@ stepparty/src/rn/src/
 │   └── NotificationCenter.tsx    # Unified Toast + 1-line Marquee Global Banner context & renderer
 ├── dialogs/
 │   ├── DialogHost.tsx            # Single-modal real dialog stack + openDialog/closeDialog API
+│   ├── HowToPlayDialog.tsx       # 5-page illustrated tutorial dialog (closable anytime)
+│   ├── PermissionSetupDialog.tsx # Auto-opening 3-core-permission setup checklist on open/resume
 │   ├── PetCareDialog.tsx
 │   ├── FriendVisitDialog.tsx
-│   ├── PostcardDialogs.tsx       # Composer + Delivery + Viewer dialogs
+│   ├── PostcardDialogs.tsx       # Unified Composer + Delivery + Viewer dialogs
 │   ├── EventDialogs.tsx          # Gacha + WeeklyRecap + Forage + SocialInbox + Kicked dialogs
 │   └── ConfirmDialog.tsx
 └── tabs/
@@ -195,3 +201,4 @@ stepparty/src/rn/src/
 - **Phase 4 (`v4.18`–`v4.19`):** Initial `PawPartyNotificationHelper.kt` & background notification channels.
 - **Phase 5 (`v4.21`–`v4.31` / Content `v1.24`–`v1.40`):** Interactive `PostcardPhotoCropper`, multi-recipient postcards, 3-pet squad (`👑 Lead ×1.5`), 5-postcard pinning, thread-safe `BgmPlayer`, step-accelerated foraging, full EN/ZH/KO backfill, Group Chat (`💬 Chat`, 500-message cap, `@`/`＠` tagging, implicit reply notifications, unread badge), **3-Layer $0 Push Notifications** (Cloudflare Worker FCM relay + auto-reconnecting listeners + `KEEP` WorkManager + `pawparty_social_v2` heads-up channel + `pendingOpenTarget` deep-link), **Generic Native Platform Bridge (`GenericPlatformBridge.kt` + `platformBridge.ts` + OTA `chatService.ts`)**, removal of ~6,100 lines of dead v3 Compose UI, 10s local-only HC ticker, 1-line marquee banner + rotating tips, and `4×1` animated Home Screen Widget.
 - **Phase 6 (Content `v1.41`–`v1.45` + App Shell `v4.32`–`v4.34` `#98`):** Closed all §1, §2, and §6 `design_principle.md` gaps and all 13 adversarial audit findings; expanded `GenericPlatformBridge.kt` (`platformCapabilities` v2) with generic WorkManager control (`workConfigure`/`workGetConfig` + `StepSyncWorker` quiet-hours & enabled KV check), `permGetStatus` (`healthBackgroundSupported`) + `permRequestHealthBackground`, `systemOpenSettings`, `systemShare`, `clipboardSet`, `hapticFeedback`, `deviceGetInfo`, and `audioSetVolume`; wired `StepManager.requestableHealthPermissions()` so Health Connect prompts for optional background read when supported; added the OTA-driven **Background Step Sync** toggle & interval selector (`15m`/`30m`/`1h`/`3h`) in `SettingsTab.tsx`; and added **Offline Pending Chat Outbox** (`services/chatOutbox.ts`, pure OTA `v1.45`) so text & picture messages queue locally while offline with a `⏳ Pending — will send when online` status and auto-flush on reconnect.
+- **Phase 7 (App Shell `v4.35` `#99` + Content `v1.46`–`v1.68`):** Added single generic zero-logic `platformCall(op, argsJson)` RPC (`GenericPlatformBridge.kt` v3); added **🌿 Pet Park** (`PetParkPane.tsx`), 5♥ heart rounding fix, multi-tag `@` picker, **0ms Optimistic Action Queue** (`optimisticSync.ts`) with isolated O(1) `PostReactionBar` & `<OutboxRetryManager />`, **Physical Postcard Model** (`postcardService.ts`), fixed **150,000-step Weekly Room Goal** (`coopGoalService.ts`), **Social** tab rename, auto-opening **3-Core-Permission Setup Dialog** (`PermissionSetupDialog.tsx`), 5-page illustrated **HowToPlayDialog**, **Auto-OTA on Open/Resume** (`useUpdateOrchestrator.tsx`), **Pure-OTA Per-Player/Room Banner Overrides** + pure weighted RNG Gacha (`bannerOverrideService.ts`, Star Dust/Pity removed), Pets sub-tab reorder (`Gacha → Pets → Snacks → Park`), and full Hostile Critic self-loop hardening (`v1.65`–`v1.68`).

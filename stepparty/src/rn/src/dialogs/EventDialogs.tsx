@@ -36,7 +36,9 @@ export function GiftSnackDialog({
       onClose={onClose}
     >
       {roomFriends.length === 0 ? (
-        <Text style={styles.mutedText}>{isZh ? '房間裡還沒有其他好友喔！' : 'No other friends in room yet!'}</Text>
+        <Text style={styles.mutedText}>
+          {t3(lang, 'No other friends in room yet!', '房間裡還沒有其他好友喔！', '방에 아직 다른 친구가 없어요!')}
+        </Text>
       ) : (
         roomFriends.map(f => (
           <TouchableOpacity
@@ -340,17 +342,17 @@ export function SocialInboxDialog({
 /* ── Kicked from Room Notice Dialog ──────────────────────────────────────── */
 export function KickedDialog({
   roomId,
-  isZh,
+  lang,
   onClose,
 }: {
   roomId: string;
-  isZh: boolean;
+  lang: PawPartyState['language'];
   onClose: () => void;
 }) {
   return (
     <AppDialog
       icon="🚪"
-      title={isZh ? '已被移出房間' : 'Removed from Room'}
+      title={t3(lang, 'Removed from Room', '已被移出房間', '방에서 내보내짐')}
       dismissible={false}
       footer={
         <TouchableOpacity
@@ -360,14 +362,17 @@ export function KickedDialog({
             onClose();
           }}
         >
-          <Text style={styles.primaryBtnText}>{isZh ? '知道了' : 'OK'}</Text>
+          <Text style={styles.primaryBtnText}>{t3(lang, 'OK', '知道了', '확인')}</Text>
         </TouchableOpacity>
       }
     >
       <Text style={[styles.postBody, { marginTop: 0 }]}>
-        {isZh
-          ? `你已被移出房間 ${roomId}，需等待 7 天後才能重新加入。你也可以隨時在設定頁面加入其他房間。`
-          : `You have been removed from Room ${roomId} and can rejoin after 7 days. You can join another room anytime in Settings.`}
+        {t3(
+          lang,
+          `You have been removed from Room ${roomId} and can rejoin after 7 days. You can join another room anytime in Settings.`,
+          `你已被移出房間 ${roomId}，需等待 7 天後才能重新加入。你也可以隨時在設定頁面加入其他房間。`,
+          `방 ${roomId}에서 내보내져 7일 후 다시 참여할 수 있어요. 설정에서 언제든 다른 방에 참여할 수 있습니다.`,
+        )}
       </Text>
     </AppDialog>
   );

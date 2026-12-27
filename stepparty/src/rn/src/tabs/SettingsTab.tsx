@@ -142,12 +142,15 @@ export function SettingsTab({
     if (!code) return;
     try {
       await Share.share({
-        message: isZh
-          ? `快來加入我的爪步派對房間！房間代碼：${code} 🐾`
-          : `Join my PawParty room! Room ID: ${code} 🐾`,
+        message: t3(
+          lang,
+          `Join my PawParty room! Room ID: ${code} 🐾`,
+          `快來加入我的爪步派對房間！房間代碼：${code} 🐾`,
+          `내 포파티 방에 함께 걸어요! 방 코드: ${code} 🐾`,
+        ),
       });
     } catch {
-      notify.toast(isZh ? `房間代碼：${code}` : `Room ID: ${code}`, 'info');
+      notify.toast(t3(lang, `Room ID: ${code}`, `房間代碼：${code}`, `방 코드: ${code}`), 'info');
     }
   };
 
@@ -202,12 +205,12 @@ export function SettingsTab({
             </View>
           </View>
           <TouchableOpacity style={styles.actionPill} onPress={onPickCustomAvatar}>
-            <Text style={styles.actionPillText}>📷 {isZh ? '換照片' : 'Photo'}</Text>
+            <Text style={styles.actionPillText}>📷 {t3(lang, 'Photo', '換照片', '사진')}</Text>
           </TouchableOpacity>
         </View>
         {state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION' && (
           <TouchableOpacity style={[styles.primaryBtn, { marginTop: 10 }]} onPress={() => PawPartyBridge.requestHealthConnect()}>
-            <Text style={styles.primaryBtnText}>{isZh ? '授權 Health Connect' : 'Allow Health Connect'}</Text>
+            <Text style={styles.primaryBtnText}>{t3(lang, 'Allow Health Connect', '授權 Health Connect', 'Health Connect 허용')}</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity
@@ -229,31 +232,31 @@ export function SettingsTab({
 
       {/* Profile & Room (Primary Settings Card — above Updates!) */}
       <View style={[styles.card, { marginBottom: 10 }]}>
-        <Text style={styles.sectionTitle}>👤 {isZh ? '基本設定與房間' : 'Profile & Room'}</Text>
-        <Text style={styles.fieldLabel}>{isZh ? '暱稱' : 'Display Name'}</Text>
-        <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Display Name" maxLength={24} />
-        <Text style={styles.fieldLabel}>{isZh ? '房間代碼' : 'Room ID'}</Text>
+        <Text style={styles.sectionTitle}>👤 {t3(lang, 'Profile & Room', '基本設定與房間', '프로필 및 방 설정')}</Text>
+        <Text style={styles.fieldLabel}>{t3(lang, 'Display Name', '暱稱', '닉네임')}</Text>
+        <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder={t3(lang, 'Display Name', '暱稱', '닉네임')} maxLength={24} />
+        <Text style={styles.fieldLabel}>{t3(lang, 'Room ID', '房間代碼', '방 코드')}</Text>
         <View style={[styles.rowCenter, { gap: 8 }]}>
           <TextInput
             style={[styles.input, { flex: 1 }]}
             value={editRoom}
             onChangeText={t => setEditRoom(t.toUpperCase())}
-            placeholder="Room ID"
+            placeholder={t3(lang, 'Room ID', '房間代碼', '방 코드')}
             autoCapitalize="characters"
             maxLength={20}
           />
           <TouchableOpacity style={styles.actionPill} onPress={handleShareRoomCode}>
-            <Text style={styles.actionPillText}>📤 {isZh ? '分享' : 'Share'}</Text>
+            <Text style={styles.actionPillText}>📤 {t3(lang, 'Share', '分享', '공유')}</Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.fieldLabel}>{isZh ? '我的 5 句跑步對話' : 'My 5 Running Messages'}</Text>
+        <Text style={styles.fieldLabel}>{t3(lang, 'My 5 Running Messages', '我的 5 句跑步對話', '내 러닝 말풍선 5개')}</Text>
         {editMsgs.map((m, idx) => (
           <TextInput
             key={idx}
             style={[styles.input, { marginTop: 6 }]}
             value={m}
             onChangeText={val => setEditMsgs(prev => prev.map((x, i) => (i === idx ? val : x)))}
-            placeholder={`${isZh ? '跑步對話' : 'Message'} ${idx + 1}`}
+            placeholder={`${t3(lang, 'Message', '跑步對話', '메시지')} ${idx + 1}`}
             maxLength={40}
           />
         ))}
@@ -268,7 +271,7 @@ export function SettingsTab({
             })
           }
         >
-          <Text style={styles.primaryBtnText}>{state.isLoading ? '...' : (isZh ? '儲存設定' : 'Save Settings')}</Text>
+          <Text style={styles.primaryBtnText}>{state.isLoading ? '...' : t3(lang, 'Save Settings', '儲存設定', '설정 저장')}</Text>
         </TouchableOpacity>
         <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 10 }]}>
           ID: {state.profile.userId.slice(0, 12)}
@@ -451,12 +454,12 @@ export function SettingsTab({
 
       {/* Unified Versions & Updates Card (Secondary maintenance controls) */}
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>🔄 {isZh ? '版本與更新' : 'Versions & Updates'}</Text>
+        <Text style={styles.sectionTitle}>🔄 {t3(lang, 'Versions & Updates', '版本與更新', '버전 및 업데이트')}</Text>
 
         {/* Row 1: Content Patch */}
         <View style={styles.versionRow}>
           <View style={styles.rowBetween}>
-            <Text style={styles.versionLabel}>✨ {isZh ? '遊戲內容 (Content)' : 'Content Patch'}</Text>
+            <Text style={styles.versionLabel}>✨ {t3(lang, 'Content Patch', '遊戲內容 (Content)', '콘텐츠 패치')}</Text>
             <View style={styles.versionPill}>
               <Text style={styles.versionPillText}>
                 v{state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
@@ -464,7 +467,7 @@ export function SettingsTab({
             </View>
           </View>
           <Text style={styles.mutedText}>
-            {isZh ? '介面、活動與修復 — 免重新安裝，點擊即可秒更新。' : 'UI, events & fixes — updates in seconds without reinstalling.'}
+            {t3(lang, 'UI, events & fixes — updates in seconds without reinstalling.', '介面、活動與修復 — 免重新安裝，點擊即可秒更新。', 'UI·이벤트·버그 수정 — 재설치 없이 몇 초 만에 업데이트돼요.')}
           </Text>
           <TouchableOpacity
             style={[styles.outlineBtn, { marginTop: 8 }]}
@@ -473,8 +476,8 @@ export function SettingsTab({
           >
             <Text style={styles.outlineBtnText}>
               {checkingOta
-                ? (isZh ? '檢查遊戲內容中...' : 'Checking Content...')
-                : (isZh ? '✨ 檢查遊戲內容更新' : '✨ Check Content Update')}
+                ? t3(lang, 'Checking Content...', '檢查遊戲內容中...', '콘텐츠 확인 중...')
+                : t3(lang, '✨ Check Content Update', '✨ 檢查遊戲內容更新', '✨ 콘텐츠 업데이트 확인')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -482,7 +485,7 @@ export function SettingsTab({
         {/* Row 2: App Shell */}
         <View style={[styles.versionRow, { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border }]}>
           <View style={styles.rowBetween}>
-            <Text style={styles.versionLabel}>📦 {isZh ? '應用程式主體 (App Shell)' : 'App Shell'}</Text>
+            <Text style={styles.versionLabel}>📦 {t3(lang, 'App Shell', '應用程式主體 (App Shell)', '앱 셸 (App Shell)')}</Text>
             <View style={[styles.versionPill, { backgroundColor: '#F3EEEA' }]}>
               <Text style={[styles.versionPillText, { color: COLORS.espresso }]}>
                 v{state.nativeVersionName} (#{state.nativeVersionCode})
@@ -490,13 +493,13 @@ export function SettingsTab({
             </View>
           </View>
           <Text style={styles.mutedText}>
-            {isZh ? '底層計步、小工具與系統功能 — 僅偶爾需要更新。' : 'Core Android engine, widgets & sensors — rarely needs updating.'}
+            {t3(lang, 'Core Android engine, widgets & sensors — rarely needs updating.', '底層計步、小工具與系統功能 — 僅偶爾需要更新。', '핵심 엔진·위젯·센서 — 가끔씩만 업데이트가 필요해요.')}
           </Text>
 
           {state.nativeUpdate ? (
             <View style={styles.shellUpdateBox}>
               <Text style={styles.playerName}>
-                🎉 {isZh ? `有新版主體 v${state.nativeUpdate.versionName}` : `New App Shell v${state.nativeUpdate.versionName}`}
+                🎉 {t3(lang, `New App Shell v${state.nativeUpdate.versionName}`, `有新版主體 v${state.nativeUpdate.versionName}`, `새 앱 셸 v${state.nativeUpdate.versionName}`)}
               </Text>
               {!!state.nativeUpdate.releaseNotes && (
                 <Text style={styles.mutedText}>{state.nativeUpdate.releaseNotes}</Text>
@@ -519,15 +522,15 @@ export function SettingsTab({
               >
                 <Text style={styles.primaryBtnText}>
                   {state.isDownloadingNativeUpdate
-                    ? `${isZh ? '下載中' : 'Downloading'} ${Math.round(Math.max(0, Math.min(1, state.nativeUpdateProgress ?? 0)) * 100)}%`
-                    : (isZh ? `⬇️ 下載並安裝主體 v${state.nativeUpdate.versionName}` : `⬇️ Install App Shell v${state.nativeUpdate.versionName}`)}
+                    ? `${t3(lang, 'Downloading', '下載中', '다운로드 중')} ${Math.round(Math.max(0, Math.min(1, state.nativeUpdateProgress ?? 0)) * 100)}%`
+                    : t3(lang, `⬇️ Install App Shell v${state.nativeUpdate.versionName}`, `⬇️ 下載並安裝主體 v${state.nativeUpdate.versionName}`, `⬇️ 앱 셸 설치 v${state.nativeUpdate.versionName}`)}
                 </Text>
               </TouchableOpacity>
             </View>
           ) : fallbackApkUpdate ? (
             <View style={styles.shellUpdateBox}>
               <Text style={styles.playerName}>
-                🎉 {isZh ? `有新版主體 v${fallbackApkUpdate.versionName}` : `New App Shell v${fallbackApkUpdate.versionName}`}
+                🎉 {t3(lang, `New App Shell v${fallbackApkUpdate.versionName}`, `有新版主體 v${fallbackApkUpdate.versionName}`, `새 앱 셸 v${fallbackApkUpdate.versionName}`)}
               </Text>
               {!!fallbackApkUpdate.releaseNotes && (
                 <Text style={styles.mutedText}>{fallbackApkUpdate.releaseNotes}</Text>
@@ -539,7 +542,7 @@ export function SettingsTab({
                 }}
               >
                 <Text style={styles.primaryBtnText}>
-                  {isZh ? `⬇️ 下載主體 APK v${fallbackApkUpdate.versionName}` : `⬇️ Download APK v${fallbackApkUpdate.versionName}`}
+                  {t3(lang, `⬇️ Download APK v${fallbackApkUpdate.versionName}`, `⬇️ 下載主體 APK v${fallbackApkUpdate.versionName}`, `⬇️ APK 다운로드 v${fallbackApkUpdate.versionName}`)}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -551,8 +554,8 @@ export function SettingsTab({
             >
               <Text style={styles.outlineBtnText}>
                 {checkingShell || state.isCheckingNativeUpdate
-                  ? (isZh ? '檢查主體版本中...' : 'Checking App Shell...')
-                  : (isZh ? '📦 檢查主體版本更新' : '📦 Check App Shell Update')}
+                  ? t3(lang, 'Checking App Shell...', '檢查主體版本中...', '앱 셸 확인 중...')
+                  : t3(lang, '📦 Check App Shell Update', '📦 檢查主體版本更新', '📦 앱 셸 업데이트 확인')}
               </Text>
             </TouchableOpacity>
           )}

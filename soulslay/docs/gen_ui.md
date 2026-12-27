@@ -19,7 +19,7 @@
 Soulslay uses a unified **Gothic Paper-Craft Diorama** aesthetic (Paper Mario × Dark Souls):
 - **Layered Cardboard Theater Stage & Explicit Per-Background Ground-Y Rule:** Combat arenas and the Bonfire sanctuary are hand-cut dark-fantasy pop-up dioramas. **Never guess character vertical placement based on viewport form factor:** every battle background MUST declare an explicit `groundYPercent` (measured from the top of the background's painted floor) plus balanced `heroXPercent` (inward from the left edge, ~`23%`) and `enemyRightPercent` (~`14%`) in `BIOME_STAGE_SPECS` (`artMap.ts`), and `.combat-arena` MUST anchor both Hero and Enemy feet directly to that exact `groundYPercent` with crisp contact shadows.
 - **Paper-Cutout Standees:** Heroes and enemies are simplified, expressive grimdark **matte cardstock standees** with bold hand-inked silhouettes, crisp **pale-parchment cutout edges**, and tabletop drop shadows.
-- **330+ StS 1+2 Cards & 48/48 Unique Bespoke Enemy Standees:** Strictly type-separated semantic card art (Skills never receive weapon/dagger art; Attacks never receive shield/prayer art) and 100% unique bespoke Dark Paper Cardboard standees across all 48 enemies and bosses (enforced by automated tests).
+- **360 StS 1+2 Cards & 48/48 Unique Bespoke Enemy Standees:** Strictly type-separated semantic card art (Skills never receive weapon/dagger art; Attacks never receive shield/prayer art) and 100% unique bespoke Dark Paper Cardboard standees across all 48 enemies and bosses (enforced by automated tests).
 - **Matte Cardstock UI Chrome:** Warm charcoal/kraft panels (`#221c19`), crisp parchment borders (`#574a3e` / `#b7a387`), hard tabletop shadows (`0 3px 0 #090708`), zero glossy SaaS blur pills or OS emojis in headers.
 - **2.5D Paper-Craft Motion Language:**
   - Gentle paper standee idle sway
@@ -44,7 +44,7 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 | **6. Turn Banner** | `45` | `.turn-banner` | Brief `"TURN X"` inked parchment ribbon on turn start (`pointer-events: none`). |
 | **7. Targeting Arrow** | `60` | `.targeting-svg` | StS curved Bezier targeting arrow drawn over arena and hand. |
 | **8. Floating Dragged Card** | `65–70` | `.floating-drag-card` (`65`), `.release-play-pill` (`70`) | Self/AoE card following cursor/finger; `"RELEASE TO PLAY"` pill strictly above the card and its cost orb. |
-| **9. Toast & OTA Banner** | `80` | `.toast-banner` | Top-center below Top HUD (`pointer-events: none`) so it never covers World Map travel strip, hand cards, or Bonfire actions. |
+| **9. Toast & OTA Banner** | `80` | `.toast-banner` | Top-center tapered parchment ribbon below Top HUD (clickable to dismiss) so it never covers World Map travel controls, hand cards, or Bonfire actions. |
 | **10. Modals & Inspect Popovers** | `95` | `.modal-backdrop`, `.modal-box`, `.inspect-card` | Deck/Pile Viewers, Forge Before→After confirmation, and touch Inspect Popovers. |
 
 ---
@@ -56,11 +56,11 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
   - Left: Hero standee, Block badge, HP bar with **delayed golden trailing damage bar**, Stance, Defect Orbs / Regent Stars / Necrobinder Osty HUD, clickable SVG Status tags, Energy Orb + clickable `Draw` pile.
   - Right: 1–3 Enemy standees with clickable **live Intent badges** (clamped under `Intangible`, showing exact incoming damage + enemy's fixed `Drops:` list on tap), Boss Mechanic Counters (`Time Eater` `X/12` Time Warp clock & `Corrupt Heart` `remaining/200` Invincible cap meter), HP bars with trailing drain, clickable SVG Status tags, and target highlight ring.
   - Bottom (Layer 4, above stage): Fanned illustrated hand (`overflow: visible`, locked `min-height`) + smart `End Turn` button + clickable `Disc` / `Exh` piles + modal-aware keyboard hotkeys (`1–9`, `E`, `Esc`).
-- **Live Combat Aids (Target UX Improvements):**
+- **Live Combat Aids:**
   - **Color-Coded Card Numbers:** Boosted damage/block renders in **green** (`#7ef0b8`), weakened renders in **red** (`#ff7b7b`).
-  - **Dynamic Keyword Callout Stack:** Selecting/hovering a card with keywords (`Doom`, `Wrath`, `Calm`, `Penance`, `Exhaust`, `Retain`, `Vulnerable`, `Weak`, `Frail`, `Poison`, `Bleed`) displays compact parchment keyword callout chips beside the hand — zero guesswork.
-  - **Target-Hover Live Preview & `☠ LETHAL` Badge:** Dragging a single-target attack over an enemy updates the card's damage for that specific enemy and stamps a `☠ LETHAL` badge if the hit will slay them.
-  - **Total Incoming Damage Pill:** Shows combined enemy attack damage for the turn vs. current Block (e.g. `⚔ Incoming: 13 (🛡 10 → -3 HP)` or `🛡 Fully Blocked!`).
+  - **Dynamic Keyword Callout Stack:** Selecting/hovering a card with keywords (`Doom`, `Wrath`, `Calm`, `Penance`, `Exhaust`, `Retain`, `Vulnerable`, `Weak`, `Frail`, `Poison`, `Bleed`) displays compact hand-cut parchment keyword callout chips with SVG sigils beside the hand — zero guesswork.
+  - **Target-Hover Live Preview & `LETHAL` / `DOOM` Badges:** Dragging a single-target attack over an enemy updates the card's damage for that specific enemy and stamps a jagged crimson `LETHAL` badge if the hit will slay them; hero plate stamps a `DOOM` warning badge when player Doom ≥ remaining HP.
+  - **Total Incoming Damage Whisper:** Borderless combat whisper showing combined enemy attack damage for the turn vs. current Block & Osty HP.
   - **Smart End Turn Highlight:** Glows warm ember-gold when 0 playable cards remain in hand.
   - **Insufficient-Energy Shake:** Tapping an unaffordable card shakes the Energy Orb with a brief red flash.
 
@@ -73,15 +73,15 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
   - **Bonfire Fast Travel:** Lit Bonfires allow instant fast travel across unlocked regions.
 
 ### C. Bonfire Hub Screen
-- **Atmospheric Framing:** Translucent dark cardstock panel framed so the glowing cardboard Bonfire diorama remains visible around it.
-- **Planned Bonfire UX Upgrades:**
-  - **Card Forge Before → After Modal:** Clicking a card shows a side-by-side **Current Card → Upgraded Card+** preview with exact stat changes and Soul cost before confirming.
-  - **Level Up Before → After Previews:** Each attribute row displays exact next-point impact (e.g. `HP 86 → 92`, `Draw +12% → +18%`, `Focus 2/10 for +1 Energy`).
-  - **Relic Merge Progress Bar:** Visual bar (`2/4 copies to Lv.3`) + next-level value preview (`Lv.1: +5 → Lv.2: +8`).
+- **Atmospheric Framing:** Full-bleed cardboard Bonfire diorama with hand-cut notched heraldic tabs and plaques.
+- **Bonfire UX Features:**
+  - **Card Forge Before → After Ritual:** Clicking a card shows a side-by-side **Current Card → Upgraded Card+** preview with exact stat changes and Soul cost before confirming.
+  - **Altar of Embers Level-Up Plaques:** Each attribute plaque displays a plain-English description of its current active effect alongside brass progress pips and a live pulsing Hero standee.
+  - **Relic Merge Soul-Gem Pips:** Glowing Soul-Gem diamond pips (`2/4` copies to Lv.3) + next-level value preview on hand-cut bronze plaques.
   - **Bonfire Rest Flash:** Warm amber screen glow + `"HP Restored · Minions Risen"` cue.
 
 ### D. Events, Rewards & Shop
-- **Events:** Visual **Outcome Showcase** displaying actual gained Relic card (with effect & merge/equip badge), actual gained/upgraded `<CardView />`, stat-delta pills, and a `320 ms` accidental double-tap guard on `"Return to Map"`.
+- **Events:** Hand-cut deckled-parchment **Event Folio** with pointed choice ribbons, visual **Outcome Showcase** displaying actual gained Relic/Card, notched stat-delta tags, and a `320 ms` accidental double-tap guard on `"Return to Map"`.
 - **Rewards:** Show explicit `"✓ Added <Card> to your deck!"` / `"Claimed ✓"` confirmation badges; warn softly if leaving an unclaimed Relic behind.
 - **Shop:** Clear `"SOLD"` wax stamp, affordable/unaffordable visual contrast, `"Merges! Lv.X → Lv.Y"` preview on owned relics, and **Purify in Ash** single-use deck/Curse removal ritual.
 

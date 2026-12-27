@@ -44,24 +44,29 @@ This document is the **single source of truth** for the exact execution order of
 
 ### Phase C: Playing a Card (Action Resolution)
 1. Validate playability (`!unplayable`, `!pendingChoice`, `!forceEndTurn`, `getEffectiveCardCost <= energy` or `isXCost`, `starCost <= stars`, `requireAllAttacks`, `requireOnlyAttackInHand`, `requireEmptyDraw`, valid living target if `single_enemy`).
-2. Deduct `energy` (all remaining energy for X-cost) and `starCost`; remove card from `hand`; fire shared pre-hooks (`cardsPlayedThisTurn`, `Choke` HP loss on enemies, `Rage` Block on Attacks, `Pain` Curse HP loss, `Penance` +2 Block, `After Image` Block).
-3. Resolve double-play buffs (`Echo Form` first card/turn, `Double Tap` next Attack, `Burst` next Skill) and execute each `EffectStep` **strictly in order** (pausing cleanly if an interactive `CombatChoice` opens and resuming remaining steps on confirm; stopping immediately if combat ends or lethal `Thorns` kills the player):
-   - Each Attack hit against an enemy with `thorns > 0` triggers enemy `Thorns` retaliation (absorbed by Block/Osty/Intangible/Buffer, NOT amplified by Wrath/Vulnerable, does NOT strip Plated Armor or trigger player Thorns loops, stops multi-hit loops if fatal).
-   - `Corrupt Heart` caps HP loss at `200` per turn (`heartDamageThisTurn`).
-   - Each HP loss checks enemy `Doom >= remaining HP` for instant execution.
-   - `Artifact` blocks positive `DEBUFF_STATUSES` (including `fasting`, `choked`) AND negative `strength`/`dexterity`/`focus_orb` debuffs; `temp_strength_down` (`Piercing Wail`, `Dark Shackles`) skips `gain_strength` if Artifact blocked `-Strength`.
-   - `Havoc` (`play_top_draw_and_exhaust`) enforces card restrictions, fires pre/post card-play hooks, and triggers per-play scaling (`Rampage`, `Glass Knife`, `Streamline`, `Steam Barrier`).
+2. Deduct `energy` (all remaining energy for X-cost) and `starCost`; remove card from `hand`.
+3. Resolve double-play buffs (`Echo Form` first card/turn, `Double Tap` next Attack, `Burst` next Skill). For **each copy** played:
+   - Fire shared pre-hooks (`cardsPlayedThisTurn`, `Choke` HP loss on enemies, `Rage` Block on Attacks, `Pain` Curse HP loss, `Penance` +2 Block, `After Image` Block).
+   - Execute each `EffectStep` **strictly in order** (pausing cleanly if an interactive `CombatChoice` opens — preserving `cardDamageDelta`/`cardBlockDelta`, per-play scaling, and any queued duplicate copies across `resolveCombatChoice`; stopping immediately if combat ends or lethal `Thorns` kills the player):
+     - Each Attack hit against an enemy with `talk_to_the_hand > 0` grants Block (even if fully blocked by enemy Block).
+     - Each Attack hit against an enemy with `thorns > 0` triggers enemy `Thorns` retaliation (absorbed by Block/Osty/Intangible/Buffer, NOT amplified by Wrath/Vulnerable, does NOT strip Plated Armor or trigger player Thorns loops, stops multi-hit loops if fatal).
+     - `Corrupt Heart` caps HP loss at `200` per turn (`heartDamageThisTurn`).
+     - `Artifact` blocks positive `DEBUFF_STATUSES` (including `fasting`, `choked`, `talk_to_the_hand`, `corpse_explosion`, `doom`) AND negative `strength`/`dexterity`/`focus_orb` debuffs; `temp_strength_down` (`Piercing Wail`, `Dark Shackles`) skips `gain_strength` if Artifact blocked `-Strength`.
+     - `Havoc` (`play_top_draw_and_exhaust`) enforces card restrictions, fires pre/post card-play hooks (deferring post-hooks & scaling until any spawned `pendingChoice` resolves), and triggers per-play scaling (`Rampage`, `Glass Knife`, `Streamline`, `Steam Barrier`).
+   - Apply per-play card scaling (`Rampage`, `Glass Knife`, `Streamline`, `Steam Barrier`).
+   - Between duplicated copies, fire shared post-hooks; if `combat.result !== 'ongoing'` or `combat.forceEndTurn` became true (e.g., `Time Warp` on 12th card), cancel copy 2 and dispose the card without double-firing post-hooks.
 4. Move played card: `Power` cards leave play cleanly (do NOT enter `exhaustPile`); `Exhaust` cards trigger `onCardExhausted` (`Feel No Pain`, `Dark Embrace`, `Sentinel`); others move to `discardPile`.
-5. Fire shared post-hooks: Boss reactions (`Curiosity` on Power, `Beat of Death`, `Time Eater` 12-card `Time Warp`), `lastCardType`, and relics (`onCardPlayed` → `onAttackPlayed` / `onSkillPlayed`).
-6. If `forceExtraTurn` (`Vault`): run Phase D + Phase F skipping enemy turns. If `forceEndTurn` (`Conclude`): leave `forceEndTurn = true` on `CombatState` (blocking further plays) so UI runs full sequential enemy turn choreography.
+5. Fire shared post-hooks for the final copy: Boss reactions (`Curiosity` on Power, `Beat of Death`, `Time Eater` 12-card `Time Warp` which sets `forceEndTurn = true`), `lastCardType`, and relics (`onCardPlayed` → `onAttackPlayed` / `onSkillPlayed`).
+6. If `forceExtraTurn` (`Vault`): run Phase D + Phase F skipping enemy turns. If `forceEndTurn` (`Conclude` or `Time Warp`): leave `forceEndTurn = true` on `CombatState` (blocking further plays) so UI runs full sequential enemy turn choreography.
 
 ### Phase D: End of Player Turn
 1. Process player end-of-turn buffs: `Metallicize`, `Plated Armor`, `Like Water` (if in Calm), `Combust` (-1 HP, AoE damage), and Defect Orb passives (`Lightning`, `Frost`, `Dark` charge).
-2. Process end-of-turn hand penalties (`Burn`, `Regret`, `Doubt`).
+2. Process end-of-turn hand penalties (`Burn`/`Burn+` absorbed by Block/Osty/Intangible/Buffer without Wrath/Vulnerable scaling or Plated Armor strip; `Regret` direct HP loss; `Doubt` queued Weak; stopping immediately if `state.hp <= 0`).
 3. Exit `Divinity` stance to `'none'` (triggering `Mental Fortress` Block and returning `Flurry of Blows` from discard pile).
 4. Resolve remaining cards in `hand`: `Ethereal` exhausts; `Retain` (or `retain_hand` / `Equilibrium`) stays (`Sands of Time` reduces cost by 1); all others move to `discardPile`.
 5. Expire `Flex` `strength_down` (bypassing Artifact) and clear turn-only buffs (`double_tap`, `burst`, `rage`, `no_draw`, `retain_hand`, enemy `choked`).
 6. Decrement player `Weak` and `Frail` by 1, then apply any `Doubt` Weak so it persists into the next turn.
+7. Check player **`Doom`** (e.g., `Soul Nexus`'s `Soul Drain`): if `playerStatuses.doom >= state.hp`, execute the player immediately (bypasses Block/Intangible, mirroring enemy Doom).
 
 ### Phase E: Enemy Turn (Left-to-Right, Sequentially Paced per Living Enemy)
 > **Pacing Rule:** The goal is for the player to clearly understand what happened — enemies resolve **one-by-one** in the UI with a readable beat (~560 ms) between each enemy's action (see [gen_ui.md](gen_ui.md#4-action-pacing--deliberate-delays)), while the underlying engine step functions remain pure and synchronous for deterministic testing.
@@ -69,18 +74,19 @@ This document is the **single source of truth** for the exact execution order of
 For each living enemy in order:
 1. Clear enemy's `block` from the previous round.
 2. Process enemy start-of-turn DoTs (ignore Block):
-   - `Poison`: deal `poison` HP loss, decrement `Poison` by 1. Check `Doom >= HP` and death.
-   - `Bleed`: deal `bleed` HP loss, reduce `Bleed` by `ceil(bleed/2)`. Check `Doom >= HP` and death.
+   - `Poison`: deal `poison` HP loss, decrement `Poison` by 1. Check enemy death.
+   - `Bleed`: deal `bleed` HP loss, reduce `Bleed` by `ceil(bleed/2)`. Check enemy death.
    - If enemy died from DoTs, skip its intent and fire `onEnemyKilled`.
 3. Execute enemy's `currentIntent`:
    - `block`: enemy gains Block.
-   - `damage` (× `hits`): for each hit, compute damage via the canonical Enemy Damage Pipeline (Section 3) and apply to player. If player takes unblocked HP damage, fire **`onTakeDamage`** relics and player `Thorns`. Stop if player dies.
-   - `status`: apply debuff to player (if `Vulnerable` is applied during this Enemy Turn, flag `vulnerableJustApplied = true` so it is NOT immediately decremented at the end of this same round).
-   - `selfStatus`: apply buff to enemy (e.g. `Strength`).
+   - `damage` (× `hits`): for each hit, compute damage via the canonical Enemy Damage Pipeline (Section 3) and apply to player. On **every enemy attack hit** (even if fully blocked by Block/Osty/Buffer), fire **`onTakeDamage`** relics (e.g., *Bronze Scales*), player `Thorns`, and `Flame Barrier`. Stop if player or attacker dies.
+   - `status`: apply debuff to player (blocked by `Artifact`; if `Vulnerable` is applied during this Enemy Turn, flag `vulnerableJustApplied = true` so it is NOT immediately decremented at the end of this same round).
+   - `selfStatus`: apply buff to enemy (e.g. `Strength`, `Thorns`).
 4. Decrement **enemy** temporary debuffs by 1:
-   - `Weak`, `Vulnerable`, `Frail` → `-1` each.
-5. Advance enemy's intent pattern to the next intent.
-6. Check combat end.
+   - `Weak`, `Vulnerable`, `Frail` → `-1` each; restore temporary `gain_strength` (`Piercing Wail` / `Dark Shackles`).
+5. Check enemy **`Doom`**: if `enemy.hp > 0 && enemy.statuses.doom >= enemy.hp`, execute the enemy immediately and fire `handleEnemyDeath`.
+6. Advance enemy's intent pattern to the next intent.
+7. Check combat end.
 
 ### Phase F: End of Round (Before Next Player Turn)
 1. Decrement player `Vulnerable` by 1 — **unless** `vulnerableJustApplied` is true (in which case clear the flag without decrementing, ensuring `Vulnerable 1` applied by an enemy lasts through the enemy's *next* attack!).
@@ -98,17 +104,18 @@ For each living enemy in order:
 5. `× 1.5` (floored) if `target.vulnerable > 0`
 6. Clamp `max(0, dmg)`
 7. Subtract from `target.block` (unless `ignoreBlock`), clamp remaining HP loss to `200 - heartDamageThisTurn` for `boss_corrupt_heart`, then subtract remainder from `target.hp`.
-8. Check `target.doom >= target.hp` → instant Doom execution; trigger enemy `thorns` retaliation on Attack hits.
+8. Trigger `talk_to_the_hand` Block and enemy `thorns` retaliation on Attack hits (even if blocked).
 
 ### Enemy Attack Damage → Player (`previewEnemyIntentDamage`)
 1. `dmg = intent.damage + enemy.strength`
 2. `× 0.75` (floored) if `enemy.weak > 0`
-3. `× 2` (floored) if `player.stance === 'wrath'` *(skipped for Thorns)*
-4. `× 1.5` (floored) if `player.vulnerable > 0` *(skipped for Thorns)*
+3. `× 2` (floored) if `player.stance === 'wrath'` *(skipped for Thorns & Burn)*
+4. `× 1.5` (floored) if `player.vulnerable > 0` *(skipped for Thorns & Burn)*
 5. If `player.intangible > 0 && dmg > 1`, clamp `dmg = 1`
 6. Clamp `max(0, dmg)`
 7. Subtract from `player.block`, then from Necrobinder's `ostyHp` (`bone_armor`), then check `Buffer` (cancels 1 HP loss), then subtract remainder from `player.hp`.
-8. If unblocked HP loss > 0: strip `1 Plated Armor` *(skipped for Thorns)*, trigger `onTakeDamage` relics, `player.thorns`, and `flame_barrier` *(skipped for Thorns)*.
+8. If unblocked attack HP loss > 0: strip `1 Plated Armor` *(skipped for Status DoTs, Thorns & Burn)*.
+9. On **all enemy attacks** (even if fully blocked; skipped for Status DoTs, Thorns & Burn): trigger `onTakeDamage` relics, `player.thorns`, and `flame_barrier`.
 
 ### Player Card Block (`previewCardBlock`)
 1. `blk = baseBlock + computeCardBlockBonus(attributes) + player.dexterity`
@@ -128,7 +135,7 @@ For each living enemy in order:
 | `Vulnerable` | Enemy | Player deals attack damage (+50%) | End of that Enemy's Turn (Phase E) |
 | `Poison` | Either | Start of owner's turn (HP loss, ignores Block) | `-1` after ticking |
 | `Bleed` | Either | Start of owner's turn (HP loss, ignores Block) | `-ceil(stacks/2)` after ticking |
-| `Doom` | Enemy | Checked after every HP loss or Doom application (`Doom >= HP` → instant kill) | Never decays |
+| `Doom` | Either | Checked at end of owner's turn (Phase D for Player, Phase E for Enemy): if `Doom >= remaining HP` → instant execution | Never decays |
 | `Strength` / `Dexterity` / `Focus` | Either | Persistent for combat (negative applications blocked by `Artifact`) | Never decays (unless `Flex`/`Bias`/`Wraith Form`) |
 | `Artifact` | Either | Negates next debuff or negative stat loss (`Strength`/`Dexterity`/`Focus`/`Fasting`/`Choked`) | `-1` when triggered |
 | `Intangible` | Player | Clamps incoming attack/Thorns damage > 1 down to 1 (reflected in intent preview) | `-1` at Start of Turn 2+ |

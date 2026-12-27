@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.0 (Round 3 Task #17: Sync Design Docs & `ART_AUDIT.md` — All 17 Round 3 Audit Items Complete! — OTA Only)
+- **Design Docs & Art Audit Sync (`docs/gen_effect_order.md`, `docs/gen_ui.md`, `ART_AUDIT.md`):** Fixed Doom execution timing (end of owner's turn: Phase D for Player, Phase E for Enemy), fixed `onTakeDamage`/`Thorns`/`Flame Barrier` trigger rule (all enemy attacks, even blocked; Plated Armor strip on unblocked attack HP loss), synced all Round 3 mechanics (`Burn`, `Talk to the Hand`, `Artifact`, `Echo Form`/`Double Tap`/`Burst`/`Havoc`, `Time Warp`), removed obsolete CSS pill/emoji/"Planned" refs in `gen_ui.md`, and regenerated `ART_AUDIT.md` from live `CONTENT_REGISTRY` (`360` cards / `44` unique card art files, `48/48` unique enemy standees). Completes all 17/17 Round 3 Hostile Game Director items.
+
 ### Content v4.1.20 (Round 3 Task #16: Prune Dead `.panel-scroll`, Legacy `'ashen_vanguard'` Fallback & Unused Glossary Emojis — OTA Only)
 - **Code & CSS Hygiene (`styles.css`, `ClassSelectScreen.tsx`, `glossary.ts`):** Removed dead `.panel-scroll` CSS rule, replaced legacy `'ashen_vanguard'` fallback in `ClassSelectScreen` with `'ironclad'`, and stripped all 66 unused emoji `icon:` properties (plus `icon?: string` from `GlossaryEntry`) in `glossary.ts`.
 

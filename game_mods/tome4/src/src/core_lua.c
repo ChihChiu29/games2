@@ -35,6 +35,9 @@
 #include "useshader.h"
 #include "core_lua.h"
 #include "utf8proc/utf8proc.h"
+#ifdef __SWITCH__
+#include "switch_input.h"
+#endif
 #ifdef __ANDROID__
 #include "android_input.h"
 #endif
@@ -2390,13 +2393,15 @@ static int gl_scissor(lua_State *L)
 #if defined(__SWITCH__) || defined(__ANDROID__)
 		/* glScissor uses physical framebuffer pixels, whereas Lua passes logical (zoom-divided) coords */
 		GLint bar_y = 0;
-#ifdef __ANDROID__
 		{
 			int aw = 0, ah = 0;
 			if (window) SDL_GetWindowSize(window, &aw, &ah);
+#ifdef __ANDROID__
 			bar_y = (GLint)android_input_bar_height(ah);
-		}
+#else
+			bar_y = (GLint)switch_input_bar_height(ah);
 #endif
+		}
 		GLint sx = (GLint)(x * screen_zoom + 0.5f);
 		GLint sy = bar_y + (GLint)(screen->h - (y + h) * screen_zoom + 0.5f);
 		GLsizei sw = (GLsizei)(w * screen_zoom + 0.5f);

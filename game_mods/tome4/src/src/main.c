@@ -772,6 +772,9 @@ void on_redraw()
 		if (window) SDL_GetWindowSize(window, &aw, &ah);
 #ifdef __ANDROID__
 		int bar_h = android_input_bar_height(ah);
+#else
+		int bar_h = switch_input_bar_height(ah);
+#endif
 		if (aw > 0 && ah > bar_h) { screen->w = aw; screen->h = ah - bar_h; }
 		if (screen->w > 0 && screen->h > 0) {
 			glViewport(0, bar_h, screen->w, screen->h);
@@ -780,16 +783,6 @@ void on_redraw()
 			glOrtho(0, screen->w / screen_zoom, screen->h / screen_zoom, 0, -1001, 1001);
 			glMatrixMode(GL_MODELVIEW);
 		}
-#else
-		if (aw > 0 && ah > 0) { screen->w = aw; screen->h = ah; }
-		if (screen->w > 0 && screen->h > 0) {
-			glViewport(0, 0, screen->w, screen->h);
-			glMatrixMode(GL_PROJECTION);
-			glLoadIdentity();
-			glOrtho(0, screen->w / screen_zoom, screen->h / screen_zoom, 0, -1001, 1001);
-			glMatrixMode(GL_MODELVIEW);
-		}
-#endif
 	}
 #endif
 	glLoadIdentity();
@@ -1050,9 +1043,13 @@ int resizeWindow(int width, int height)
 	glEnable(GL_TEXTURE_2D);
 
 	/* Setup our viewport. */
-#ifdef __ANDROID__
+#if defined(__SWITCH__) || defined(__ANDROID__)
 	{
+#ifdef __ANDROID__
 		int bar_h = android_input_bar_height(height);
+#else
+		int bar_h = switch_input_bar_height(height);
+#endif
 		int game_h = (height > bar_h) ? (height - bar_h) : height;
 		glViewport( 0, bar_h, ( GLsizei )width, ( GLsizei )game_h );
 
@@ -1297,7 +1294,7 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 #ifdef __ANDROID__
 		sw_screen_stub.h = ah - android_input_bar_height(ah);
 #else
-		sw_screen_stub.h = ah;
+		sw_screen_stub.h = ah - switch_input_bar_height(ah);
 #endif
 		screen = &sw_screen_stub;
 	}

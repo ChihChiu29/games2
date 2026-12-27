@@ -11,6 +11,8 @@
 
     <application
         android:label="Tales of Maj'Eyal 4"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:hasCode="true"
         android:extractNativeLibs="true"

@@ -21,7 +21,8 @@ Nintendo Switch `.xci` port of **Tales of Maj'Eyal 1.7.6** (T-Engine4 core v17) 
 - **`B` (or `+`):** Close topmost / last-used foreground window (`ESC`).
 - **`A`:** Confirm / Enter (`RETURN`).
 - **`R` / `ZR` / `-`:** Rest (`r`) / Auto-explore (`z`) / Inventory (`i`).
-- **`[KB]` button (bottom-right) or `R3`:** Expands a DCSS-style 4-row translucent on-screen QWERTY / `?123` keyboard (tap keys via touch OR Left Stick + `X`; supports `SHF`/`CAPS`, `CTRL`, `BS`, `ENT`, `TAB`, `SPACE`, `ESC`, `HIDE`).
+- **Bottom Shortcut Bar (dedicated reserved strip below the game viewport, zero UI overlap):**
+  - **`RCLK`** (one-shot gold toggle: next touch sends Right Click and auto-disarms), **`HOV`** (cyan toggle: screen touches/drags hover for tooltips without clicking), **`ESC`**, **`ENT`**, **`Z`** (auto-explore), **`R`** (rest), **`G`** (pick up), **`>`** (stairs down / enter zone), **`<`** (stairs up / world map), **`WAIT`** (wait 1 turn), and **`KB`** (expands the 4-row translucent QWERTY / `?123` keyboard directly above the bar; also toggled by `R3`).
 
 ## Procedural World Map Addon (`tome-chaos-world.teaa`)
 - Automatically packed into `romfs:/game/addons/tome-chaos-world.teaa`.
@@ -48,6 +49,10 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci` and `release/tome4-1.7.6-
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.24:**
+  - **Switch:** Reserved the bottom shortcut bar strip (`game_h = win_h - bar_h`, `glViewport` + `screen->h` + `glScissor` offset — matching Android's zero-overlap layout) and replaced the lone `[KB]` pill with a full 11-button shortcut bar (`RCLK | HOV | ESC | ENT | Z | R | G | > | < | WAIT | KB`), where `RCLK` is a one-shot right-click touch modifier and `HOV` toggles hover-only tooltip inspection; updated `build.sh` to locate `devkitpro` under `game_mods/dcss/tools/devkitpro`.
+- **v0.23:**
+  - **Android:** Added custom dark-fantasy runic crest launcher icon (`mipmap-mdpi`..`xxxhdpi` + Android 8+/14 adaptive icon `mipmap-anydpi-v26/ic_launcher.xml` compiled via `aapt2`).
 - **v0.22:**
   - **Android:** Fixed 1-finger tap-to-left-click and 2-finger tap-to-right-click by deferring `SDL_MOUSEBUTTONUP` by 2 frames in `android_input_update()` (ToME4's UI ignored same-frame down+up clicks), and routed `SDL_MOUSEWHEEL` coordinates in `main.c` through the virtual cursor `(mousex, mousey)` so 2-finger scrolling always scrolls the list/panel under the cursor.
 - **v0.21:**

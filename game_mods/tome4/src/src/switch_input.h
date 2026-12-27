@@ -9,6 +9,7 @@ void switch_input_update(SDL_Window *window);
 /* Returns 1 if the event was translated/consumed, 0 to let main.c process it normally. */
 int switch_input_filter_event(SDL_Window *window, SDL_Event *event);
 void switch_input_draw_cursor(SDL_Window *window);
+int switch_input_bar_height(int win_h);
 
 #endif /* __SWITCH__ */
 #endif /* SWITCH_INPUT_H */

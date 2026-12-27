@@ -178,10 +178,10 @@ JAVA_BUILD="$BUILD/java_build"
 rm -rf "$JAVA_BUILD"
 mkdir -p "$JAVA_BUILD/src/org/libsdl/app" "$JAVA_BUILD/src/org/te4/tome4" "$JAVA_BUILD/classes" "$JAVA_BUILD/dex"
 
-# Copy vanilla SDL 2.0.7 Java glue from contrib/sdl2 + our ToME4Activity
-DCSS_SDL_JAVA="$REPO_ROOT/dcss/src/crawl-ref/source/contrib/sdl2/android-project/src/org/libsdl/app"
-cp -f "$DCSS_SDL_JAVA/SDL.java" "$DCSS_SDL_JAVA/SDLActivity.java" \
-      "$DCSS_SDL_JAVA/SDLAudioManager.java" "$DCSS_SDL_JAVA/SDLControllerManager.java" \
+# Copy vanilla SDL 2.0.7 Java glue from portlibs/android + our ToME4Activity
+SDL_JAVA_DIR="$PORTLIBS_AND/sdl2/java/org/libsdl/app"
+cp -f "$SDL_JAVA_DIR/SDL.java" "$SDL_JAVA_DIR/SDLActivity.java" \
+      "$SDL_JAVA_DIR/SDLAudioManager.java" "$SDL_JAVA_DIR/SDLControllerManager.java" \
       "$JAVA_BUILD/src/org/libsdl/app/"
 sed "s/\.extracted_v0\.[0-9]*/.extracted_v${VERSION}/g" \
     "$SCRIPT_DIR/android/java/org/te4/tome4/ToME4Activity.java" \
@@ -227,12 +227,22 @@ echo "=== Linking APK with aapt2 ==="
 UNALIGNED_APK="$BUILD/tome4-unaligned.apk"
 ALIGNED_APK="$BUILD/tome4-aligned.apk"
 FINAL_APK="$REL/tome4-1.7.6-mod${VERSION}-android.apk"
+RES_ZIP="$BUILD/res.zip"
 
-rm -f "$UNALIGNED_APK" "$ALIGNED_APK" "$FINAL_APK"
-"$BUILD_TOOLS/aapt2" link \
-    -I "$PLATFORM_JAR" \
-    --manifest "$MANIFEST" \
-    -o "$UNALIGNED_APK"
+rm -f "$UNALIGNED_APK" "$ALIGNED_APK" "$FINAL_APK" "$RES_ZIP"
+if [ -d "$SCRIPT_DIR/android/res" ]; then
+    "$BUILD_TOOLS/aapt2" compile --dir "$SCRIPT_DIR/android/res" -o "$RES_ZIP"
+    "$BUILD_TOOLS/aapt2" link \
+        -I "$PLATFORM_JAR" \
+        --manifest "$MANIFEST" \
+        -o "$UNALIGNED_APK" \
+        "$RES_ZIP"
+else
+    "$BUILD_TOOLS/aapt2" link \
+        -I "$PLATFORM_JAR" \
+        --manifest "$MANIFEST" \
+        -o "$UNALIGNED_APK"
+fi
 
 # Add classes.dex, native .so libs, and uncompressed game assets into the APK
 (cd "$STAGE" && zip -q -0 -r "$UNALIGNED_APK" classes.dex lib/ assets/)

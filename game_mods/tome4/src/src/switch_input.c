@@ -32,6 +32,40 @@ enum {
     TOUCH_MODE_HOVER = 2
 };
 
+/* Shortcut bar actions */
+enum {
+    BAR_ACT_RCLK        = -2002,
+    BAR_ACT_HOV         = -2007,
+    BAR_ACT_KB          = -2003,
+    BAR_ACT_STAIRS_DOWN = -2004,
+    BAR_ACT_STAIRS_UP   = -2005,
+    BAR_ACT_WAIT        = -2006
+};
+
+typedef struct {
+    const char *label;
+    int         action; /* positive = SDL_Keycode, negative = BAR_ACT_* */
+    float       r, g, b;
+    float       tr, tg, tb;
+    float       weight;
+} BarButton;
+
+/* Bottom shortcut bar: RCLK (one-shot) + HOV (toggle) + common non-UI ToME4 keys + KB */
+static const BarButton kBarButtons[] = {
+    { "RCLK", BAR_ACT_RCLK,        0.52f, 0.36f, 0.12f, 1.00f, 0.92f, 0.55f, 1.25f },
+    { "HOV",  BAR_ACT_HOV,         0.10f, 0.38f, 0.46f, 0.72f, 0.96f, 1.00f, 1.15f },
+    { "ESC",  SDLK_ESCAPE,         0.48f, 0.14f, 0.14f, 1.00f, 0.85f, 0.85f, 1.00f },
+    { "ENT",  SDLK_RETURN,         0.14f, 0.36f, 0.22f, 0.90f, 1.00f, 0.90f, 1.00f },
+    { "Z",    'z',                 0.16f, 0.34f, 0.46f, 0.75f, 0.96f, 1.00f, 0.90f },
+    { "R",    'r',                 0.20f, 0.36f, 0.26f, 0.80f, 1.00f, 0.80f, 0.90f },
+    { "G",    'g',                 0.30f, 0.34f, 0.18f, 0.95f, 1.00f, 0.75f, 0.90f },
+    { ">",    BAR_ACT_STAIRS_DOWN, 0.24f, 0.28f, 0.44f, 0.82f, 0.92f, 1.00f, 0.85f },
+    { "<",    BAR_ACT_STAIRS_UP,   0.24f, 0.28f, 0.44f, 0.82f, 0.92f, 1.00f, 0.85f },
+    { "WAIT", BAR_ACT_WAIT,        0.28f, 0.26f, 0.32f, 0.90f, 0.90f, 0.98f, 1.05f },
+    { "KB",   BAR_ACT_KB,          0.09f, 0.38f, 0.48f, 0.75f, 0.98f, 1.00f, 1.10f },
+};
+#define NUM_BAR_BUTTONS ((int)(sizeof(kBarButtons) / sizeof(kBarButtons[0])))
+
 /* Special on-screen keyboard actions */
 enum {
     KBD_ACT_SHIFT = -1001,
@@ -255,7 +289,10 @@ static int s_touch_in_overlay = 0;
 static int s_touch_mode = TOUCH_MODE_LEFT;
 static int s_cursor_visible = 1;
 
-/* On-screen keyboard state */
+/* On-screen shortcut bar & keyboard state */
+static int s_bar_rclk_armed = 0; /* one-shot: next game touch sends right-click */
+static int s_bar_hov_active = 0; /* toggle: game touches hover only without clicking */
+static int s_last_bar_idx = -1;
 static int s_kbd_open = 0;
 static int s_sym_mode = 0;      /* 0 = ABC, 1 = ?123 */
 static int s_shift_mode = 0;    /* 0 = off, 1 = one-shot Shift, 2 = Caps Lock */
@@ -267,10 +304,21 @@ static int s_last_kbd_col = -1;
 /* Synthetic event tag so our own pushed events pass straight through */
 static int s_injecting = 0;
 
+int switch_input_bar_height(int win_h)
+{
+    int h = (int)((float)win_h * 0.056f + 0.5f);
+    if (h < 44) h = 44;
+    if (h > 76) h = 76;
+    if (win_h > 0 && h > win_h / 4) h = win_h / 4;
+    return h;
+}
+
 void switch_input_init(int win_w, int win_h)
 {
+    int bh = switch_input_bar_height(win_h);
+    int game_h = (win_h > bh) ? (win_h - bh) : win_h;
     s_cursor_x = (float)(win_w / 2);
-    s_cursor_y = (float)(win_h / 2);
+    s_cursor_y = (float)(game_h / 2);
     s_last_tick = SDL_GetTicks();
     s_cursor_visible = 1;
 }
@@ -370,29 +418,25 @@ static SDL_Scancode ascii_to_scancode(int key)
     }
 }
 
-/* ---- On-screen keyboard geometry helpers ---- */
-static void get_kb_pill_rect(int win_w, int win_h, float *x0, float *y0, float *x1, float *y1)
+/* ---- On-screen shortcut bar & keyboard geometry helpers ---- */
+static float bar_total_weight(void)
 {
-    float h = (float)win_h * 0.048f;
-    if (h < 38.0f) h = 38.0f;
-    if (h > 60.0f) h = 60.0f;
-    float w = h * 2.15f;
-    float margin = 10.0f;
-    *x1 = (float)win_w - margin;
-    *x0 = *x1 - w;
-    *y1 = (float)win_h - margin;
-    *y0 = *y1 - h;
+    float sum = 0.0f;
+    for (int i = 0; i < NUM_BAR_BUTTONS; i++) sum += kBarButtons[i].weight;
+    return sum;
 }
 
 static void get_kbd_panel_rect(int win_w, int win_h, float *x0, float *y0, float *x1, float *y1)
 {
-    float kbd_h = (float)win_h * 0.32f;
-    if (kbd_h < 220.0f) kbd_h = 220.0f;
-    if (kbd_h > 380.0f) kbd_h = 380.0f;
+    float bh = (float)switch_input_bar_height(win_h);
+    float bar_top = (float)win_h - bh;
+    float kbd_h = (float)win_h * 0.30f;
+    if (kbd_h < 210.0f) kbd_h = 210.0f;
+    if (kbd_h > 360.0f) kbd_h = 360.0f;
     *x0 = 0.0f;
     *x1 = (float)win_w;
-    *y1 = (float)win_h;
-    *y0 = (float)win_h - kbd_h;
+    *y1 = bar_top;
+    *y0 = bar_top - kbd_h;
 }
 
 static float row_total_weight(const KbdRow *row)
@@ -416,13 +460,12 @@ static void set_kbd_open(int open)
 
 static int point_in_overlay(int px, int py, int win_w, int win_h)
 {
-    float x0, y0, x1, y1;
+    float bh = (float)switch_input_bar_height(win_h);
+    float bar_top = (float)win_h - bh;
+    if ((float)py >= bar_top) return 1;
     if (s_kbd_open) {
+        float x0, y0, x1, y1;
         get_kbd_panel_rect(win_w, win_h, &x0, &y0, &x1, &y1);
-        if ((float)px >= x0 && (float)px <= x1 && (float)py >= y0 && (float)py <= y1)
-            return 1;
-    } else {
-        get_kb_pill_rect(win_w, win_h, &x0, &y0, &x1, &y1);
         if ((float)px >= x0 && (float)px <= x1 && (float)py >= y0 && (float)py <= y1)
             return 1;
     }
@@ -476,19 +519,63 @@ static void trigger_kbd_key(const KbdKey *k)
     if (s_shift_mode == 1) s_shift_mode = 0;
 }
 
-/* Handle a press at (px, py). Returns 1 if consumed by the [KB] button or keyboard panel. */
+/* Handle a press at (px, py). Returns 1 if consumed by the shortcut bar or keyboard panel. */
 static int handle_overlay_press(int px, int py, int win_w, int win_h)
 {
-    float x0, y0, x1, y1;
-    if (!s_kbd_open) {
-        get_kb_pill_rect(win_w, win_h, &x0, &y0, &x1, &y1);
-        if ((float)px >= x0 && (float)px <= x1 && (float)py >= y0 && (float)py <= y1) {
-            set_kbd_open(1);
-            return 1;
+    float bh = (float)switch_input_bar_height(win_h);
+    float bar_top = (float)win_h - bh;
+
+    /* 1. Bottom shortcut bar */
+    if ((float)py >= bar_top) {
+        float tot = bar_total_weight();
+        float cur_x = 0.0f;
+        for (int i = 0; i < NUM_BAR_BUTTONS; i++) {
+            float bw = (float)win_w * (kBarButtons[i].weight / tot);
+            if ((float)px >= cur_x && (float)px <= cur_x + bw) {
+                s_last_bar_idx = i;
+                int act = kBarButtons[i].action;
+                if (act == BAR_ACT_RCLK) {
+                    s_bar_rclk_armed = !s_bar_rclk_armed;
+                    if (s_bar_rclk_armed) s_bar_hov_active = 0;
+                } else if (act == BAR_ACT_HOV) {
+                    s_bar_hov_active = !s_bar_hov_active;
+                    if (s_bar_hov_active) s_bar_rclk_armed = 0;
+                } else if (act == BAR_ACT_KB) {
+                    set_kbd_open(!s_kbd_open);
+                } else if (act == BAR_ACT_STAIRS_DOWN) {
+                    SDL_SetModState(KMOD_LSHIFT);
+                    push_key(SDLK_PERIOD, SDL_SCANCODE_PERIOD, 1);
+                    push_text_char('>');
+                    push_key(SDLK_PERIOD, SDL_SCANCODE_PERIOD, 0);
+                    s_clear_mod_ticks = 2;
+                } else if (act == BAR_ACT_STAIRS_UP) {
+                    SDL_SetModState(KMOD_LSHIFT);
+                    push_key(SDLK_COMMA, SDL_SCANCODE_COMMA, 1);
+                    push_text_char('<');
+                    push_key(SDLK_COMMA, SDL_SCANCODE_COMMA, 0);
+                    s_clear_mod_ticks = 2;
+                } else if (act == BAR_ACT_WAIT) {
+                    SDL_SetModState(KMOD_NONE);
+                    push_key(SDLK_KP_5, SDL_SCANCODE_KP_5, 1);
+                    push_key(SDLK_KP_5, SDL_SCANCODE_KP_5, 0);
+                } else {
+                    SDL_SetModState(KMOD_NONE);
+                    SDL_Scancode sc = ascii_to_scancode(act);
+                    push_key((SDL_Keycode)act, sc, 1);
+                    if (act >= 32 && act <= 126) push_text_char((char)act);
+                    push_key((SDL_Keycode)act, sc, 0);
+                }
+                break;
+            }
+            cur_x += bw;
         }
-        return 0;
+        return 1;
     }
 
+    /* 2. Expanded keyboard directly above shortcut bar */
+    if (!s_kbd_open) return 0;
+
+    float x0, y0, x1, y1;
     get_kbd_panel_rect(win_w, win_h, &x0, &y0, &x1, &y1);
     if ((float)px < x0 || (float)px > x1 || (float)py < y0 || (float)py > y1)
         return 0;
@@ -691,14 +778,14 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
         s_touch_in_overlay = 0;
 
         /* Modifier priority:
-         *  - D-Pad Right OR ZL (L2) + touch => Hover only (tooltip inspect)
-         *  - D-Pad Left  OR L  (L1) + touch => Right click
-         *  - Plain touch                    => Left click
+         *  - [HOV] toggle OR D-Pad Right OR ZL (L2) + touch => Hover only (tooltip inspect)
+         *  - [RCLK] one-shot OR D-Pad Left OR L (L1) + touch => Right click
+         *  - Plain touch                                    => Left click
          */
-        if (s_dpad_right || s_zl) {
+        if (s_bar_hov_active || s_dpad_right || s_zl) {
             s_touch_mode = TOUCH_MODE_HOVER;
             push_mouse_motion(px, py, px - old_x, py - old_y);
-        } else if (s_dpad_left || s_l1) {
+        } else if (s_bar_rclk_armed || s_dpad_left || s_l1) {
             s_touch_mode = TOUCH_MODE_RIGHT;
             push_mouse_motion(px, py, px - old_x, py - old_y);
             push_mouse_button(SDL_BUTTON_RIGHT, 1, px, py);
@@ -745,6 +832,7 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
                 push_mouse_button(SDL_BUTTON_LEFT, 0, px, py);
             } else if (s_touch_mode == TOUCH_MODE_RIGHT) {
                 push_mouse_button(SDL_BUTTON_RIGHT, 0, px, py);
+                s_bar_rclk_armed = 0; /* one-shot RCLK disarms after right-click */
             }
         }
         s_touch_active = 0;
@@ -839,18 +927,46 @@ static void draw_kb_overlay(int win_w, int win_h)
     float scale = (float)win_h / 1080.0f;
     if (scale < 0.65f) scale = 0.65f;
 
-    if (!s_kbd_open) {
-        /* Compact translucent [KB] pill button at bottom-right */
-        float x0, y0, x1, y1;
-        get_kb_pill_rect(win_w, win_h, &x0, &y0, &x1, &y1);
-        draw_rect_solid(x0, y0, x1, y1, 0.09f, 0.36f, 0.45f, 0.88f);
-        draw_rect_border(x0, y0, x1, y1, 1.5f, 0.45f, 0.88f, 1.0f, 0.95f);
-        draw_bitmap_text_centered("KB", (x0 + x1) * 0.5f, (y0 + y1) * 0.5f,
-                                  3.2f * scale, 0.85f, 0.98f, 1.0f, 1.0f);
-        return;
+    float bh = (float)switch_input_bar_height(win_h);
+    float bar_top = (float)win_h - bh;
+
+    /* 1. Always draw the dedicated bottom shortcut bar */
+    draw_rect_solid(0.0f, bar_top, (float)win_w, (float)win_h, 0.04f, 0.05f, 0.08f, 0.92f);
+    draw_rect_solid(0.0f, bar_top, (float)win_w, bar_top + 2.0f, 0.32f, 0.50f, 0.65f, 0.85f);
+
+    float tot_bw = bar_total_weight();
+    float cur_bx = 0.0f;
+    for (int i = 0; i < NUM_BAR_BUTTONS; i++) {
+        const BarButton *b = &kBarButtons[i];
+        float bw = (float)win_w * (b->weight / tot_bw);
+        float bx0 = cur_bx + 4.0f;
+        float bx1 = cur_bx + bw - 4.0f;
+        float by0 = bar_top + 5.0f;
+        float by1 = (float)win_h - 5.0f;
+        cur_bx += bw;
+
+        float br = b->r, bg = b->g, bb = b->b;
+        int active = (b->action == BAR_ACT_RCLK && (s_bar_rclk_armed || s_dpad_left || s_l1)) ||
+                     (b->action == BAR_ACT_HOV  && (s_bar_hov_active || s_dpad_right || s_zl)) ||
+                     (b->action == BAR_ACT_KB   && s_kbd_open);
+        if (active) { br += 0.22f; bg += 0.22f; bb += 0.22f; }
+
+        draw_rect_solid(bx0, by0, bx1, by1, br, bg, bb, 0.92f);
+        if (active)
+            draw_rect_border(bx0, by0, bx1, by1, 2.2f, 0.98f, 0.90f, 0.42f, 1.0f);
+        else if (i == s_last_bar_idx)
+            draw_rect_border(bx0, by0, bx1, by1, 1.8f, 0.82f, 0.88f, 0.95f, 0.90f);
+        else
+            draw_rect_border(bx0, by0, bx1, by1, 1.2f, 0.48f, 0.60f, 0.72f, 0.75f);
+
+        float tscale = (strlen(b->label) > 2 ? 2.6f : 3.2f) * scale;
+        draw_bitmap_text_centered(b->label, (bx0 + bx1) * 0.5f, (by0 + by1) * 0.5f,
+                                  tscale, b->tr, b->tg, b->tb, 1.0f);
     }
 
-    /* Expanded DCSS-style 4-row translucent QWERTY / Symbols keyboard */
+    if (!s_kbd_open) return;
+
+    /* 2. Expanded DCSS-style 4-row translucent QWERTY / Symbols keyboard directly above shortcut bar */
     float px0, py0, px1, py1;
     get_kbd_panel_rect(win_w, win_h, &px0, &py0, &px1, &py1);
 
@@ -963,12 +1079,12 @@ void switch_input_draw_cursor(SDL_Window *window)
         float y = s_cursor_y;
 
         /* Cursor fill color indicates active touch modifier:
-         * Gold = Right-Click (L / D-Left), Cyan = Hover-Only (ZL / D-Right), White = Normal
+         * Gold = Right-Click (RCLK / L / D-Left), Cyan = Hover-Only (HOV / ZL / D-Right), White = Normal
          */
         float cr = 1.0f, cg = 1.0f, cb = 1.0f;
-        if (s_dpad_right || s_zl) {
+        if (s_bar_hov_active || s_dpad_right || s_zl) {
             cr = 0.25f; cg = 0.90f; cb = 1.0f;
-        } else if (s_dpad_left || s_l1) {
+        } else if (s_bar_rclk_armed || s_dpad_left || s_l1) {
             cr = 1.0f; cg = 0.82f; cb = 0.15f;
         }
 
@@ -1000,6 +1116,10 @@ void switch_input_draw_cursor(SDL_Window *window)
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glEnableClientState(GL_COLOR_ARRAY);
 
+    {
+        int bh = switch_input_bar_height(win_h);
+        glViewport(0, bh, win_w, win_h - bh);
+    }
     glMatrixMode(GL_MODELVIEW);
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);

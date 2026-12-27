@@ -4,7 +4,11 @@ set -euo pipefail
 # Build Tales of Maj'Eyal 4 (T-Engine4 1.7.6) for Nintendo Switch (.xci)
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$ROOT_DIR/../.." && pwd)"
-DKP="${DEVKITPRO:-$REPO_ROOT/dcss/tools/devkitpro}"
+if [ -d "$REPO_ROOT/game_mods/dcss/tools/devkitpro" ]; then
+    DKP="${DEVKITPRO:-$REPO_ROOT/game_mods/dcss/tools/devkitpro}"
+else
+    DKP="${DEVKITPRO:-$REPO_ROOT/dcss/tools/devkitpro}"
+fi
 PORTLIBS_SW="$REPO_ROOT/portlibs/switch"
 SRC="$ROOT_DIR/src/src"
 BUILD="$ROOT_DIR/build-switch"

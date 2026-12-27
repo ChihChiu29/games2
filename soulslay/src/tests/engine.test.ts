@@ -37,6 +37,7 @@ import {
   getNearbyInteractableNode,
   interactWithNodeAction,
   isNodeDiscovered,
+  isSafeToPersistState,
   levelUpAttribute,
   moveToNode,
   playCardAction,
@@ -2799,5 +2800,26 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(after.combat?.result).toBe('defeat');
     // Post-play ward_talisman must NOT have fired after Beat of Death killed the player
     expect(after.combat?.block).toBe(0);
+  });
+
+  it('blocks persisting transient mid-enemy-turn and forceEndTurn combat states while allowing stable/terminal states (R6 Task #1)', () => {
+    let run = createNewRun('ironclad', 6060, CONTENT_REGISTRY, 0, 'dev');
+    expect(isSafeToPersistState(run, false)).toBe(true);
+
+    run = interactWithNodeAction(run, 'ex_south_ruins', CONTENT_REGISTRY);
+    expect(run.screen).toBe('combat');
+    expect(isSafeToPersistState(run, false)).toBe(true);
+
+    // Mid-enemy-turn (Phase D / Phase E while enemyTurnBusy === true) MUST NOT be persisted!
+    const midTurn = beginEnemyTurnAction(run, CONTENT_REGISTRY);
+    expect(isSafeToPersistState(midTurn, true)).toBe(false);
+
+    // Pending forceEndTurn (Conclude / Time Warp 280ms delay) MUST NOT be persisted!
+    const forced = { ...run, combat: { ...run.combat!, forceEndTurn: true } };
+    expect(isSafeToPersistState(forced, false)).toBe(false);
+
+    // Terminal combat result (during 400ms lethal hold) IS safe to persist (normalized to reward/death)
+    const won = { ...run, combat: { ...run.combat!, result: 'victory' as const } };
+    expect(isSafeToPersistState(won, true)).toBe(true);
   });
 });

@@ -14,6 +14,7 @@ import {
   finishEnemyTurnAction,
   finishReward,
   interactWithNodeAction,
+  isSafeToPersistState,
   levelUpAttribute,
   playCardAction,
   purifyCardAtBonfire,
@@ -80,6 +81,7 @@ export function App() {
   const [fastMode, setFastMode] = useState(false);
   const [otaReadyVersion, setOtaReadyVersion] = useState<string | null>(null);
   const [enemyTurnBusy, setEnemyTurnBusy] = useState(false);
+  const enemyTurnBusyRef = useRef(false);
   const [actingEnemyUid, setActingEnemyUid] = useState<string | null>(null);
   const [telegraphEnemyUid, setTelegraphEnemyUid] = useState<string | null>(null);
   const enemyTurnTokenRef = useRef(0);
@@ -119,6 +121,7 @@ export function App() {
 
   const persistRunNow = useCallback((stateToSave: GameState | null) => {
     if (!stateToSave) return;
+    if (!isSafeToPersistState(stateToSave, enemyTurnBusyRef.current)) return;
     try {
       const normalized =
         stateToSave.screen === 'combat' &&
@@ -196,6 +199,7 @@ export function App() {
   // Autosave: immediate on all non-map screens and discrete map milestones; debounced (1.5s) on free-roam micro-movement
   useEffect(() => {
     if (!gameState || screenMode !== 'playing') return;
+    if (!isSafeToPersistState(gameState, enemyTurnBusy)) return;
     const milestoneKey = [
       gameState.screen,
       gameState.souls,
@@ -231,7 +235,7 @@ export function App() {
         saveTimerRef.current = null;
       }
     };
-  }, [gameState, screenMode, persistRunNow]);
+  }, [gameState, screenMode, enemyTurnBusy, persistRunNow]);
 
   // Flush any pending debounced autosave on tab hide / page unload
   useEffect(() => {
@@ -307,6 +311,7 @@ export function App() {
       if (!initial || !initial.combat || initial.combat.pendingChoice) return;
       const token = ++enemyTurnTokenRef.current;
       const pace = fastMode ? 0.5 : 1.0;
+      enemyTurnBusyRef.current = true;
       setEnemyTurnBusy(true);
       if (!opts?.skipClickSfx) playSfx('click');
 
@@ -336,6 +341,7 @@ export function App() {
             latestGameStateRef.current = committed;
             return committed;
           });
+          enemyTurnBusyRef.current = false;
           setEnemyTurnBusy(false);
           return { state: next, ended: true };
         }
@@ -351,7 +357,10 @@ export function App() {
       if (phaseD.ended) return;
       let cur = phaseD.state;
       if (!cur) {
-        if (enemyTurnTokenRef.current === token) setEnemyTurnBusy(false);
+        if (enemyTurnTokenRef.current === token) {
+          enemyTurnBusyRef.current = false;
+          setEnemyTurnBusy(false);
+        }
         return;
       }
       await waitTracked(Math.round(240 * pace));
@@ -394,10 +403,24 @@ export function App() {
         );
         if (phaseF.ended) return;
       }
+      enemyTurnBusyRef.current = false;
       setEnemyTurnBusy(false);
     },
     [fastMode, waitTracked],
   );
+
+  // Guard against stranded forceEndTurn saves (e.g. legacy save reloaded during Conclude/Time Warp delay)
+  useEffect(() => {
+    if (
+      screenMode === 'playing' &&
+      gameState?.screen === 'combat' &&
+      gameState.combat?.result === 'ongoing' &&
+      gameState.combat.forceEndTurn &&
+      !enemyTurnBusy
+    ) {
+      void runSequentialEnemyTurn({ initialDelayMs: 280, skipClickSfx: true });
+    }
+  }, [screenMode, gameState, enemyTurnBusy, runSequentialEnemyTurn]);
 
   const currentBiomeId =
     gameState && screenMode === 'playing'
@@ -438,6 +461,7 @@ export function App() {
           onGoTitle={() => {
             flushPendingSave();
             enemyTurnTokenRef.current += 1;
+            enemyTurnBusyRef.current = false;
             setEnemyTurnBusy(false);
             setActingEnemyUid(null);
             setTelegraphEnemyUid(null);

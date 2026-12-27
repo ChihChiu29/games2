@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.30 (Round 6 Task #1 [S0]: Prevent Mid-Enemy-Turn Autosave Corruption & `forceEndTurn` Reload Stranding — OTA Only)
+- **Safe Combat Autosave (`game.ts`, `App.tsx`, `engine.test.ts`):** Added `isSafeToPersistState(state, enemyTurnBusy)` and gated `persistRunNow` + autosave `useEffect` so half-resolved mid-enemy-turn (Phase D/E) and pending `forceEndTurn` combat snapshots are never written to `localStorage` (persisting immediately once Phase F finishes or combat ends), added an automatic recovery effect for any legacy `forceEndTurn: true` save, and added 54th Vitest test.
+
 ### Content v4.2.29 (Round 5 Task #7: Add `Escape` Key Dismissal to Bonfire Forge Confirm & Shop Purify Overlays — All 7 Round 5 Items Complete! — OTA Only)
 - **Modal `Escape` Accessibility (`BonfireScreen.tsx`, `OverlayScreens.tsx`):** Added `Escape` keydown listeners to dismiss `forgeConfirm` in `BonfireScreen` and step back `purifyConfirm` → `purifyOpen` in `ShopScreen`. Completes all 7/7 Round 5 Hostile Game Director items.
 

@@ -1215,6 +1215,19 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   return state;
 }
 
+/**
+ * Returns false for transient mid-enemy-turn or pending forced-end-turn combat states
+ * that must never overwrite the player's last stable localStorage save.
+ */
+export function isSafeToPersistState(state: GameState, enemyTurnBusy = false): boolean {
+  if (state.screen === 'combat' && state.combat && state.combat.result === 'ongoing') {
+    if (enemyTurnBusy || state.combat.forceEndTurn) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function serializeSave(state: GameState): string {
   return JSON.stringify(state);
 }

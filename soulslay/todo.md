@@ -1,27 +1,29 @@
-# Soulslay — Round 5 Master Quality & Engineering Work Log (Hostile Director Audit)
+# Soulslay — Round 6 Master Quality & Engineering Work Log (Hostile Director Audit vs. `game_design.md`)
 
 > **Workflow Rule:** Address items **one by one**. Every item must pass an **independent QA agent** (`VERDICT: PASS`) before moving to the next item.
+> **Triage Note:** Dropped Critic #8 (Bonfire Level-Up `+1` delta preview) — intentionally shows plain-English CURRENT effect per explicit user preference.
 > **Status Legend:** `[done@YYYY-MM-DD HH:MM]` · `[ongoing]` · `[not started]`
 
 ---
 
-## S0 — Critical Ship-Blockers
+## S0 — Critical / Ship-Blockers
 
-- *(None — 0 S0 ship-blockers found in Round 5 audit!)*
-
----
-
-## S1 — Severe Gameplay, Fidelity, UI & Layout Flaws
-
-- [done@2026-12-27 15:00] **1. Persist Shop Stock & Purify State Per Node (`types.ts`, `game.ts`, `engine.test.ts`)** — Store shop inventories in `shopsByNodeId?: Record<string, ShopState>` on `GameState` (updated in `openShop`, `buyShopItem`, `purifyCardAtShop`, with backward-compatible fallback in `deserializeSave`) so bouncing between shops cannot infinitely reroll stock or bypass the per-shop Purify limit.
-- [done@2026-12-27 15:03] **2. Cap Corrupt Heart `LETHAL` at 200 HP/Turn & Add Live Previews for `judgment_execute`, `damage_per_mark`, `next_turn_block` (`combat.ts`, `engine.test.ts`)** — Enforce Corrupt Heart's `200 - combat.heartDamageThisTurn` Invincible cap in `computeLiveCardMetrics`, and add live preview / `LETHAL` support for `Judgment`, `Pressure Points`, and `next_turn_block` cards (`Dodge and Roll`, `Charge Battery`).
-- [done@2026-12-27 15:12] **3. Fix Battle Arena Vertical Clipping & 480p Hand-Tray Overlap on Tall Bosses (`styles.css`, `CombatScreen.tsx`)** — Add intermediate `@media (max-height: 640px)` tier (`--stage-scale: 0.82`, `.combat-bottom` `174px`) and replace hardcoded `- 46px` ground plate offset with responsive `var(--ground-plate-offset, 46px)` (`24px` at `max-height: 500px`).
+- [done@2026-12-27 15:54] **1. Fix Mid-Enemy-Turn Autosave Corruption & `forceEndTurn` Reload Stranding (`App.tsx`, `game.ts`, `engine.test.ts`)** — Never persist mid-enemy-turn or pending `forceEndTurn` combat states to `localStorage` (persist only stable player-turn / screen-transition snapshots, finish/abort cleanly on `onGoTitle`, and auto-resolve `combat.forceEndTurn` in `deserializeSave`).
 
 ---
 
-## S2 — Medium / Polish, Accessibility & Hygiene
+## S1 — Severe
 
-- [done@2026-12-27 15:14] **4. Prevent `WorldMapScreen` Global `Enter`/`Space` from Hijacking Focused Buttons (`WorldMapScreen.tsx`)** — Skip `Enter`/`Space` interact shortcut when `e.target` is inside an interactive element (`button, a, input, select, textarea, [role="button"]`).
-- [done@2026-12-27 15:16] **5. Short-Circuit Post-Play Relics When `Beat of Death` Kills the Player (`combat.ts`, `engine.test.ts`)** — Immediately call `checkCombatEnd` and break if `beat_of_death` drops `state.hp <= 0` so post-play relics never fire for a dead player.
-- [done@2026-12-27 15:18] **6. Fix Negative Status Floating VFX Formatting (`+-6 Strength` → `-6 Strength`) (`CombatScreen.tsx`)** — Prepend `+` only when `val > 0` in `status_applied` floating VFX text.
-- [done@2026-12-27 15:20] **7. Add `Escape` Key Dismissal to Bonfire Forge Confirm & Shop Purify Overlays (`BonfireScreen.tsx`, `OverlayScreens.tsx`)** — Bind `Escape` to dismiss `forgeConfirm` in `BonfireScreen` and `purifyConfirm` → `purifyOpen` in `ShopScreen`.
+- [ongoing] **2. Display `selfStatus` Buffs (`Thorns` / `Strength`) on Combined Enemy Intent Badges (`CombatScreen.tsx`)** — Render `intent.selfStatus` sigil/amount alongside `damage` and `block` on all 22 combined enemy intents so players are never blindsided by Thorns or Strength buffs.
+- [not started] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)** — Emit `status_applied` VFX + combat log for enemy-applied debuffs & self-buffs in `resolveSingleEnemyTurn`, and emit `heal` VFX + log when `Regen` heals the player in `beginPlayerTurn`.
+- [not started] **4. Route `ignoreBlock: true` Damage to `totalUnblockableDmg` in `computeLiveCardMetrics` (`combat.ts`, `engine.test.ts`)** — Ensure `nb_spectral_lance` and `rg_radiant_lance` ignore enemy Block when computing `isLethal`.
+- [not started] **5. Delete Zero-Stack `strength`, `dexterity`, and `focus_orb` Entries in `addStatus` (`combat.ts`, `engine.test.ts`)** — When `next === 0`, delete the key from the status map (while still allowing negative values `< 0`) so bogus `0` status pills never linger on unit plates.
+- [not started] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)** — Gate `showLethal` on `isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy unplayable AoE/attack cards never flash false `LETHAL` badges.
+- [not started] **7. Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards (`CombatScreen.tsx`)** — Replace `descriptionOverride` with `liveMetrics={computeLiveCardMetrics(...)}` so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
+
+---
+
+## S2 — Medium / Polish
+
+- [not started] **8. Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`)** — Pass `modalOpen` (or use `stopImmediatePropagation` / top-modal guard) so `Escape` closes only the topmost overlay.
+- [not started] **9. Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop (`OverlayScreens.tsx`)** — Show owned-relic merge indicator + `formatRelicDescription(def, nextLevel)` in `RewardScreen` and `ShopScreen` before claiming/buying.

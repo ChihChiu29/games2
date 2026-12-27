@@ -1841,6 +1841,11 @@ int main(int argc, char *argv[])
 		shaders_active = FALSE;
 		fbo_active = FALSE;
 	}
+#ifdef SELFEXE_LINUX
+	/* Avoid modern Mesa GLSL 1.20 white-screen bug in full_fbo.frag (uninitialized gl_FragColor.a) */
+	shaders_active = FALSE;
+	fbo_active = FALSE;
+#endif
 #endif
 	if (safe_mode) printf("Safe mode activated\n");
 

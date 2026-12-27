@@ -55,6 +55,8 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.27:**
+  - **Linux (x86_64):** Fixed white screen on modern Mesa/OpenGL drivers after loading (`main.c` disables `fbo_active` / `shaders_active` on `SELFEXE_LINUX` to bypass ToME4's legacy GLSL 1.20 `full_fbo.frag` uninitialized `gl_FragColor.a` bug without triggering Safe Mode).
 - **v0.26:**
   - **Linux (x86_64):** Switched `build-linux.sh` to package a single-file Type-2 **AppImage** (`release/tome4-1.7.6-mod0.26-x86_64.AppImage`) using shared `portlibs/linux/appimage-runtime-x86_64` + `mksquashfs`, custom `tome4.png` icon, `tome4.desktop`, `AppRun`, and full bundled `lib/` (including `libvorbisenc.so.2`).
 - **v0.25:**

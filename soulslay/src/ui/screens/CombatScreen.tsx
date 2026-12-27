@@ -1332,25 +1332,25 @@ export function CombatScreen({
               const def = registry.cards[card.defId];
               if (!def) return null;
               const isPicked = choiceSelected.includes(card.uid);
+              const toggleChoiceCard = () => {
+                playSfx('click');
+                setChoiceSelected((prev) => {
+                  if (prev.includes(card.uid)) {
+                    return prev.filter((u) => u !== card.uid);
+                  }
+                  if (pendingChoice.maxSelect === 1) {
+                    return [card.uid];
+                  }
+                  if (prev.length >= pendingChoice.maxSelect) {
+                    return [...prev.slice(1), card.uid];
+                  }
+                  return [...prev, card.uid];
+                });
+              };
               return (
                 <div
                   key={card.uid}
                   className={`combat-choice-card-slot ${isPicked ? 'picked' : ''}`}
-                  onClick={() => {
-                    playSfx('click');
-                    setChoiceSelected((prev) => {
-                      if (prev.includes(card.uid)) {
-                        return prev.filter((u) => u !== card.uid);
-                      }
-                      if (pendingChoice.maxSelect === 1) {
-                        return [card.uid];
-                      }
-                      if (prev.length >= pendingChoice.maxSelect) {
-                        return [...prev.slice(1), card.uid];
-                      }
-                      return [...prev, card.uid];
-                    });
-                  }}
                 >
                   {isPicked && <div className="combat-choice-wax-mark">✓</div>}
                   <CardView
@@ -1358,6 +1358,7 @@ export function CombatScreen({
                     def={def}
                     playable
                     selected={isPicked}
+                    onClick={toggleChoiceCard}
                     descriptionOverride={formatLiveCardDescription(state, combat, card, def, null)}
                   />
                 </div>

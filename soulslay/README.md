@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.22 (Round 2 Task #16: Accessibility & Keyboard Focus Fixes — OTA Only)
+- **Accessibility (`CombatScreen.tsx`, `styles.css`, `index.html`):** Moved `combat-choice-card-slot` click handler onto `<CardView />` directly to eliminate nested interactive elements and enable keyboard selection; added warm-gold `:focus-visible` focus rings for keyboard navigation; removed `user-scalable=no` and `maximum-scale=1.0` from `index.html`.
+
 ### Content v4.0.21 (Round 2 Task #15 Fix: Restore Circular Wax Stamp & `.status-btn` Cascade Order — OTA Only)
 - **CSS Cascade Fix (`styles.css`):** Dropped superseded legacy rectangular properties from `.sold-wax-stamp` / `.sold-wax-stamp-inline` so the circular scalloped crimson wax stamp wins cleanly, and placed `.status-tag` before `.status-btn` so `.status-btn`'s `2px 5px` hit-target padding is preserved.
 

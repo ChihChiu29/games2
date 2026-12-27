@@ -31,7 +31,7 @@
 ## S2 — Medium / Polish, Accessibility, CSS & Hygiene
 
 - [done@2026-12-26 16:35] **14. Sync Design Docs (`docs/gen_ui.md`, `docs/gen_effect_order.md`) & Clean Orphaned Legacy Card Art IDs (`artMap.ts`)** — Update `gen_ui.md` and `gen_effect_order.md` to accurately reflect v4.x mechanics (Orbs, Stars, Osty, Divinity, Intangible, Buffer, Choked, Vault, etc.) and prune dead legacy entries from `artMap.ts`.
-- [ongoing] **15. Prune Remaining Dead CSS Classes & Consolidate Duplicate Selectors (`styles.css`)** — Remove unused CSS classes and merge duplicate top-level selector blocks cleanly without regressions.
-- [not started] **16. Fix Accessibility & Keyboard Focus (`CombatScreen.tsx`, `styles.css`, `index.html`)** — Fix nested `<button>` inside clickable `<div class="combat-choice-card-slot">`, add `:focus-visible` outlines, and remove `user-scalable=no` from `index.html`.
+- [done@2026-12-26 16:46] **15. Prune Remaining Dead CSS Classes & Consolidate Duplicate Selectors (`styles.css`)** — Remove unused CSS classes and merge duplicate top-level selector blocks cleanly without regressions.
+- [ongoing] **16. Fix Accessibility & Keyboard Focus (`CombatScreen.tsx`, `styles.css`, `index.html`)** — Fix nested `<button>` inside clickable `<div class="combat-choice-card-slot">`, add `:focus-visible` outlines, and remove `user-scalable=no` from `index.html`.
 - [not started] **17. Clean Up Untracked `setTimeout`s in `BonfireScreen.tsx` & `WorldMapScreen.tsx`** — Track and clear all remaining `setTimeout` calls on unmount.
 - [not started] **18. Expand Regression Test Coverage (`engine.test.ts`)** — Ensure full Vitest coverage for every Round 2 S0/S1 fix (enemy Thorns, Artifact vs negative stats, Intangible intent preview, All for One dynamic 0-cost, Flurry Divinity exit, Conclude `forceEndTurn`, Shop purify, Event full-satchel).

@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.21 (Round 2 Task #15 Fix: Restore Circular Wax Stamp & `.status-btn` Cascade Order — OTA Only)
+- **CSS Cascade Fix (`styles.css`):** Dropped superseded legacy rectangular properties from `.sold-wax-stamp` / `.sold-wax-stamp-inline` so the circular scalloped crimson wax stamp wins cleanly, and placed `.status-tag` before `.status-btn` so `.status-btn`'s `2px 5px` hit-target padding is preserved.
+
+### Content v4.0.20 (Round 2 Task #15: Dead CSS Pruning & Duplicate Selector Consolidation — OTA Only)
+- **CSS Hygiene (`styles.css`):** Pruned 71 verified-unused legacy CSS rules and consolidated 37 duplicate top-level selector blocks (preserving exact CSS cascade precedence), trimming `styles.css` from 4,984 to 4,152 lines (-16 KB raw).
+
 ### Content v4.0.19 (Round 2 Task #14: Design Docs Sync & Legacy `artMap.ts` Cleanup — OTA Only)
 - **Docs & Art Hygiene (`docs/gen_effect_order.md`, `docs/gen_ui.md`, `artMap.ts`):** Synced `gen_effect_order.md` and `gen_ui.md` with all v4.x mechanics (Orbs, Stars, Osty, Divinity, Intangible, Buffer, Artifact negative stats, Enemy Thorns, Choked, Vault, Conclude choreography, Time Eater/Heart counters, 2.5D free-roam Spectral Mist barriers, Shop Purify, 58 SVG status sigils), and pruned 10 orphaned legacy prototype entries (`sunken_crypt`, `hollow_thief`, and 8 dead prototype enemy IDs) from `artMap.ts`.
 

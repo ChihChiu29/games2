@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.1 (Bonfire Attribute Hints: Plain-English Current Effect Descriptions — OTA Only)
+- **Clear Attribute Effects (`BonfireScreen.tsx`):** Replaced cryptic `+x → +y` delta shorthand on Bonfire Level-Up attribute plaques and Ember Altar summary whispers with clear, plain-English descriptions of each attribute's current active effect (e.g., `"Start battle with 2 Strength (attacks deal 2 more damage)."`).
+
 ### Content v4.1.0 (Round 2 Task #18: Complete Round 2 Regression Suite — All 18 Round 2 Audit Items Complete! — OTA Only)
 - **Full Round 2 Regression Coverage (`engine.test.ts`):** Added 35th Vitest test completing coverage across all Round 2 S0/S1/S2 fixes (Dash Block-before-Thorns & canonical effect-order checks for `Hemokinesis`, `Power Through`, `Leg Sweep`, `Prostrate`; Reward & Shop full-satchel auto-dismantle `+60 Souls`; and all 5 `REGION_GATE_BOSS` cross-region barrier connections). Completes all 18/18 Round 2 Hostile Game Director items.
 

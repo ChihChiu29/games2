@@ -9,6 +9,7 @@ import {
   computeInnateStrength,
   computeMaxHp,
   computeMinionCardDropChance,
+  computeSoulsMultiplier,
   computeStartingBlock,
   computeStatusDamageReduction,
   getAttributeLevelUpCost,
@@ -53,33 +54,54 @@ interface BonfireScreenProps {
 
 type BonfireMode = 'hub' | 'level' | 'relics' | 'forge' | 'warp';
 
-function getAttrDeltaPreview(
+function getAttrCurrentEffect(
   state: GameState,
   registry: ContentRegistry,
   key: AttributeKey,
 ): string {
   const cur = state.attributes;
-  const next = { ...cur, [key]: cur[key] + 1 };
   const baseHp = registry.classes[state.classId]?.baseHp ?? 60;
   switch (key) {
     case 'vitality':
-      return `HP ${computeMaxHp(baseHp, cur)} → ${computeMaxHp(baseHp, next)}`;
-    case 'endurance':
-      return `Start Block ${computeStartingBlock(cur)} → ${computeStartingBlock(next)} · Card +${computeCardBlockBonus(cur)} → +${computeCardBlockBonus(next)}`;
-    case 'might':
-      return `Innate Str +${computeInnateStrength(cur)} → +${computeInnateStrength(next)}`;
-    case 'arcana':
-      return `Arcana +${computeArcanaBonus(cur)} → +${computeArcanaBonus(next)}`;
-    case 'insight':
-      return `Extra Draw ${Math.round(computeExtraDrawChance(cur) * 100)}% → ${Math.round(computeExtraDrawChance(next) * 100)}%`;
-    case 'focus': {
-      const nextMilestone = cur.focus < 10 ? 10 : cur.focus < 22 ? 22 : null;
-      return `Energy ${computeBaseEnergy(cur)} → ${computeBaseEnergy(next)}${nextMilestone ? ` (+1 @${nextMilestone})` : ''}`;
+      return `Max HP is ${computeMaxHp(baseHp, cur)}.`;
+    case 'endurance': {
+      const startBlk = computeStartingBlock(cur);
+      const cardBlk = computeCardBlockBonus(cur);
+      return cardBlk > 0
+        ? `Start battle with ${startBlk} Block; Block cards grant ${cardBlk} extra Block.`
+        : `Start battle with ${startBlk} Block (extra card Block at Endurance 4).`;
     }
-    case 'ward':
-      return `Ward -${Math.round(computeStatusDamageReduction(cur) * 100)}% → -${Math.round(computeStatusDamageReduction(next) * 100)}%`;
-    case 'luck':
-      return `Drops ${Math.round(computeMinionCardDropChance(cur) * 100)}% → ${Math.round(computeMinionCardDropChance(next) * 100)}%`;
+    case 'might': {
+      const str = computeInnateStrength(cur);
+      return str > 0
+        ? `Start battle with ${str} Strength (attacks deal ${str} more damage).`
+        : `0 starting Strength (gain 1 Strength at Might 3).`;
+    }
+    case 'arcana': {
+      const arc = computeArcanaBonus(cur);
+      return arc > 0
+        ? `Poison, Bleed, Doom & Arcane effects gain ${arc} extra potency.`
+        : `0 Arcane potency (gain 1 potency at Arcana 3).`;
+    }
+    case 'insight': {
+      const pct = Math.round(computeExtraDrawChance(cur) * 100);
+      return `${pct}% chance to draw an extra card each turn.`;
+    }
+    case 'focus': {
+      const energy = computeBaseEnergy(cur);
+      if (cur.focus < 10) return `${energy} Energy per turn (4th Energy at Focus 10).`;
+      if (cur.focus < 22) return `${energy} Energy per turn (5th Energy at Focus 22).`;
+      return `${energy} Energy per turn (max milestone reached).`;
+    }
+    case 'ward': {
+      const pct = Math.round(computeStatusDamageReduction(cur) * 100);
+      return `Take ${pct}% less damage from Poison, Bleed & Curses.`;
+    }
+    case 'luck': {
+      const dropPct = Math.round(computeMinionCardDropChance(cur) * 100);
+      const soulsPct = Math.round((computeSoulsMultiplier(cur) - 1) * 100);
+      return `${dropPct}% minion card drop chance; earn ${soulsPct}% more Souls.`;
+    }
   }
 }
 
@@ -260,10 +282,10 @@ export function BonfireScreen({
               </span>
             </div>
             <div className="ember-altar-whispers">
-              <span>{computeBaseEnergy(state.attributes)} Energy</span>
-              <span>+{computeInnateStrength(state.attributes)} Str</span>
-              <span>+{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
-              <span>-{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Ward</span>
+              <span>{computeBaseEnergy(state.attributes)} Energy / turn</span>
+              <span>{computeInnateStrength(state.attributes)} Base Strength</span>
+              <span>{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Extra Draw</span>
+              <span>{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Status Resist</span>
             </div>
           </div>
 
@@ -297,7 +319,7 @@ export function BonfireScreen({
                     </div>
                   </div>
                   <div className="rune-plaque-blessing">
-                    {getAttrDeltaPreview(state, registry, key)}
+                    {getAttrCurrentEffect(state, registry, key)}
                   </div>
                   <div className={`rune-plaque-cost-seal ${canAfford ? 'ready' : ''}`}>
                     <SoulFlameIcon size={12} style={{ color: canAfford ? '#7ef0e8' : '#8a7e72' }} />

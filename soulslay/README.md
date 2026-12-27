@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.6 (Round 3 Task #3 Fix: Clean Burn Combat Log & Osty Interception Test — OTA Only)
+- **Burn Log & Osty Coverage (`combat.ts`, `engine.test.ts`):** Removed duplicate/contradictory `Burn dealt` log line in `beginEnemyTurnPhase`, refined blocked Burn log wording (`Blocked Burn (X dmg absorbed)!`), and added Necrobinder Osty interception & log assertions to test #38.
+
+### Content v4.1.5 (Round 3 Task #3: `Burn` Absorbed by Block, Osty & Intangible — OTA Only)
+- **Authentic `Burn` Resolution (`combat.ts`, `engine.test.ts`):** Added `{ isBurn: true }` non-attack damage routing in `applyDamageToPlayer` so `Burn`/`Burn+` is absorbed by Block & Osty, clamped to `1` by Intangible, NOT amplified by Wrath/Vulnerable, and does NOT strip Plated Armor; added lethal stop guard to the end-of-turn hand penalty loop and 38th Vitest test.
+
 ### Content v4.1.4 (Round 3 Task #2: Authentic Time Eater `Time Warp` Turn End — OTA Only)
 - **Authentic Time Warp (`combat.ts`, `CombatScreen.tsx`, `engine.test.ts`):** Updated `boss_time_eater`'s 12th-card `Time Warp` trigger to set `combat.forceEndTurn = true` (preventing 0-cost infinite bypasses and routing cleanly through sequential enemy turn choreography), updated the `Time Warp` badge inspect text, and added 37th Vitest test.
 

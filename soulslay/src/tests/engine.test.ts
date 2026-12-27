@@ -722,6 +722,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const hpStart = r6.hp;
     r6 = playCardAction(r6, 's1', undefined, CONTENT_REGISTRY);
     expect(r6.hp).toBe(hpStart - 1); // Pain dealt 1 HP!
+    r6.combat!.block = 0; // Clear Block so unblocked Burn deals 2 HP at end of turn
     r6 = endTurnAction(r6, CONTENT_REGISTRY);
     expect(r6.hp).toBeLessThan(hpStart - 1); // Burn dealt damage at end of turn!
     expect(r6.combat!.playerStatuses.weak).toBe(1); // Doubt Weak persists into next player turn!
@@ -2063,5 +2064,55 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r = playCardAction(r, 'tw13', te.uid, CONTENT_REGISTRY);
     expect(r.combat!.enemies[0].hp).toBe(hpAfter12);
     expect(r.combat!.hand.some((c) => c.uid === 'tw13')).toBe(true);
+  });
+
+  it('routes Burn end-of-turn damage through Block, Osty & Intangible without Wrath/Vulnerable scaling or Plated Armor strip (R3 Task #3)', () => {
+    // 1. Burn is fully absorbed by Block
+    let r = createNewRun('ironclad', 8003, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    r.combat!.block = 10;
+    r.combat!.hand = [{ uid: 'b1', defId: 'burn', upgrades: 0 }];
+    const hpBefore = r.hp;
+    r = beginEnemyTurnAction(r, CONTENT_REGISTRY);
+    expect(r.hp).toBe(hpBefore);
+    expect(r.combat!.block).toBe(8);
+    expect(r.combat!.log.some((l) => l.includes('Blocked Burn (2 dmg absorbed)'))).toBe(true);
+    expect(r.combat!.log.some((l) => l.includes('Burn dealt'))).toBe(false);
+
+    // 1b. Burn is intercepted by Necrobinder Osty Bone Armor when Block is 0
+    let rOsty = createNewRun('necrobinder', 8006, CONTENT_REGISTRY, 0, 'dev');
+    rOsty = moveToNode(rOsty, findAdjacentMinionNode(rOsty), CONTENT_REGISTRY);
+    rOsty.combat!.block = 0;
+    const ostyBefore = rOsty.combat!.ostyHp;
+    const hpOstyBefore = rOsty.hp;
+    rOsty.combat!.hand = [{ uid: 'b_osty', defId: 'burn', upgrades: 0 }];
+    rOsty = beginEnemyTurnAction(rOsty, CONTENT_REGISTRY);
+    expect(rOsty.hp).toBe(hpOstyBefore);
+    expect(rOsty.combat!.ostyHp).toBe(ostyBefore - 2);
+
+    // 2. Burn+ (4 dmg) is clamped to 1 under Intangible and not amplified by Wrath/Vulnerable
+    let r2 = createNewRun('watcher', 8004, CONTENT_REGISTRY, 0, 'dev');
+    r2 = moveToNode(r2, findAdjacentMinionNode(r2), CONTENT_REGISTRY);
+    r2.combat!.block = 0;
+    r2.combat!.stance = 'wrath';
+    r2.combat!.playerStatuses.vulnerable = 2;
+    r2.combat!.playerStatuses.intangible = 2;
+    r2.combat!.hand = [{ uid: 'b2', defId: 'burn', upgrades: 1 }];
+    const hp2Before = r2.hp;
+    r2 = beginEnemyTurnAction(r2, CONTENT_REGISTRY);
+    expect(r2.hp).toBe(hp2Before - 1);
+
+    // 3. Burn+ without Intangible deals flat 4 (not 12 under Wrath+Vuln), and unblocked Burn does NOT strip Plated Armor
+    let r3 = createNewRun('watcher', 8005, CONTENT_REGISTRY, 0, 'dev');
+    r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
+    r3.combat!.block = 0;
+    r3.combat!.stance = 'wrath';
+    r3.combat!.playerStatuses.vulnerable = 2;
+    r3.combat!.playerStatuses.plated_armor = 1; // grants 1 Block -> Burn+ (4) deals 3 unblocked HP damage
+    r3.combat!.hand = [{ uid: 'b3', defId: 'burn', upgrades: 1 }];
+    const hp3Before = r3.hp;
+    r3 = beginEnemyTurnAction(r3, CONTENT_REGISTRY);
+    expect(r3.hp).toBe(hp3Before - 3);
+    expect(r3.combat!.playerStatuses.plated_armor).toBe(1);
   });
 });

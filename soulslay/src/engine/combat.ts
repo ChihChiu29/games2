@@ -830,17 +830,18 @@ function applyDamageToPlayer(
   state: GameState,
   combat: CombatState,
   rawDamage: number,
-  opts: { isStatusDamage?: boolean; isThorns?: boolean; attackerEnemy?: EnemyInstance },
+  opts: { isStatusDamage?: boolean; isThorns?: boolean; isBurn?: boolean; attackerEnemy?: EnemyInstance },
   registry: ContentRegistry,
   rng: SeededRng,
 ): number {
+  const isNonAttack = Boolean(opts.isThorns || opts.isBurn);
   let dmg = Math.max(0, rawDamage);
   let blocked = 0;
   if (opts.isStatusDamage) {
     const wardRed = computeStatusDamageReduction(state.attributes);
     dmg = Math.max(0, Math.floor(dmg * (1 - wardRed)));
   } else {
-    if (!opts.isThorns) {
+    if (!isNonAttack) {
       if (combat.stance === 'wrath') {
         dmg = Math.floor(dmg * 2);
       }
@@ -872,7 +873,7 @@ function applyDamageToPlayer(
     }
   }
 
-  const attackerName = opts.attackerEnemy?.name ?? 'Enemy';
+  const attackerName = opts.isBurn ? 'Burn' : opts.attackerEnemy?.name ?? 'Enemy';
   if (blocked > 0 && dmg === 0) {
     pushVfx(state, combat, {
       kind: 'blocked_hit',
@@ -881,7 +882,11 @@ function applyDamageToPlayer(
       blocked,
       value: 0,
     });
-    combat.log.push(`Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`);
+    combat.log.push(
+      opts.isBurn
+        ? `Blocked Burn (${blocked} dmg absorbed)!`
+        : `Blocked ${attackerName}'s attack (${blocked} dmg absorbed)!`,
+    );
   } else if (dmg > 0) {
     // Defect Buffer: prevent the next time you would lose HP!
     if ((combat.playerStatuses.buffer ?? 0) > 0) {
@@ -898,8 +903,8 @@ function applyDamageToPlayer(
     } else {
       state.hp = Math.max(0, state.hp - dmg);
       combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
-      // Plated Armor loses 1 stack when taking unblocked attack HP damage (not status/thorns)!
-      if (!opts.isStatusDamage && !opts.isThorns && (combat.playerStatuses.plated_armor ?? 0) > 0) {
+      // Plated Armor loses 1 stack when taking unblocked attack HP damage (not status/thorns/burn)!
+      if (!opts.isStatusDamage && !isNonAttack && (combat.playerStatuses.plated_armor ?? 0) > 0) {
         addStatus(combat.playerStatuses, 'plated_armor', -1);
       }
       if (blocked > 0) {
@@ -2896,10 +2901,10 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   const handCountAtEnd = combat.hand.length;
   let doubtWeakToApply = 0;
   for (const card of combat.hand) {
+    if (state.hp <= 0) break;
     if (card.defId === 'burn') {
       const burnDmg = card.upgrades > 0 ? 4 : 2;
-      applyDamageToPlayer(state, combat, burnDmg, { isStatusDamage: true }, registry, rng);
-      combat.log.push(`Burn dealt ${burnDmg} damage!`);
+      applyDamageToPlayer(state, combat, burnDmg, { isBurn: true }, registry, rng);
     } else if (card.defId === 'regret') {
       if (losePlayerHp(state, combat, handCountAtEnd, registry, rng)) {
         combat.log.push(`Regret caused -${handCountAtEnd} HP loss!`);

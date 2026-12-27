@@ -325,6 +325,26 @@ static void kill_enemy(Game *g, int idx, int dir) {
         spawn_drop(g, DROP_SKILL, e->x + 10, e->y, nw, sk, 0);
     }
 
+    if (e->burn_timer > 0) {
+        /* MOD_BLAZING KO Burst: scorches nearby enemies on death! */
+        spawn_burst(g, e->x, e->y, 14, SH_PALE, 14);
+        spawn_ftext(g, e->x - 16, e->y - 48, "INFERNO!", SH_PALE);
+        for (int o = 0; o < MAX_ENEMIES; o++) {
+            if (o == idx) continue;
+            Fighter *oe = &g->enemies[o];
+            if (!oe->active || oe->state == ST_DEAD) continue;
+            float ox = oe->x - e->x, oy = oe->y - e->y;
+            if (ox * ox + oy * oy <= 54.0f * 54.0f) {
+                oe->hp -= 14;
+                oe->poise -= 12;
+                if (oe->hp <= 0) {
+                    oe->hp = 0; oe->state = ST_DEAD; oe->state_timer = 40;
+                    oe->vx = (ox >= 0 ? 1 : -1) * 2.4f; oe->vz = 2.4f;
+                }
+            }
+        }
+    }
+
     if (e->is_boss) {
         g->boss_defeated[g->area] = 1;
         g->in_boss_fight = 0;
@@ -392,7 +412,31 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
     }
     if (mod == MOD_BLAZING) e->burn_timer = 110;
     if (mod == MOD_VENOM)   e->venom_timer = 130;
-    if (mod == MOD_THUNDER) { e->shock_timer = 45; e->poise -= 12; }
+    if (mod == MOD_THUNDER) {
+        e->shock_timer = 45;
+        e->poise -= 12;
+        /* Chain lightning arcs to nearest other active enemy within 76px! */
+        int best = -1;
+        float best_d2 = 76.0f * 76.0f;
+        for (int o = 0; o < MAX_ENEMIES; o++) {
+            if (o == idx) continue;
+            Fighter *oe = &g->enemies[o];
+            if (!oe->active || oe->state == ST_DEAD) continue;
+            float ox = oe->x - e->x, oy = oe->y - e->y;
+            float d2 = ox * ox + oy * oy;
+            if (d2 < best_d2) { best_d2 = d2; best = o; }
+        }
+        if (best >= 0) {
+            Fighter *oe = &g->enemies[best];
+            oe->hp -= 10;
+            oe->poise -= 18;
+            oe->shock_timer = 36;
+            spawn_ftext(g, oe->x - 10, oe->y - 44, "ZAP!", SH_PALE);
+            spawn_burst(g, oe->x, oe->y, 14, SH_PALE, 6);
+            if (oe->hp <= 0) kill_enemy(g, best, (oe->x >= e->x) ? 1 : -1);
+            else if (oe->poise <= 0) { oe->poise = oe->max_poise; oe->state = ST_STUNNED; oe->state_timer = 50; }
+        }
+    }
     if (mod == MOD_VAMPIRIC && g->player.hp < g->player.max_hp) {
         g->player.hp += 3;
         if (g->player.hp > g->player.max_hp) g->player.hp = g->player.max_hp;
@@ -573,6 +617,19 @@ static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int k
     }
 }
 
+/* Radial 360-degree melee hit helper (for SK_PALM_BLAST, SK_LOTUS_SWEEP, SK_METEOR_FIST, SK_TORNADO_KICK) */
+static void player_radial_hit(Game *g, float rx, float ry, int dmg, int poise_dmg, int knock, uint8_t mod) {
+    Fighter *p = &g->player;
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        Fighter *e = &g->enemies[i];
+        if (!e->active || e->state == ST_DEAD || e->state == ST_KNOCKDOWN) continue;
+        if (fabsf(e->x - p->x) <= rx && fabsf(e->y - p->y) <= ry) {
+            int dir = (e->x >= p->x) ? 1 : -1;
+            damage_enemy(g, i, dmg, poise_dmg, knock, dir, mod);
+        }
+    }
+}
+
 static void launch_skill(Game *g, SkillItem sk) {
     Fighter *p = &g->player;
     int cost = 28;
@@ -585,10 +642,18 @@ static void launch_skill(Game *g, SkillItem sk) {
     p->state = ST_SKILL;
     p->hit_done = 0;
     p->state_timer = (sk.mod == MOD_SWIFT) ? 16 : 22;
-    p->invuln = 10;
-    if (sk.id == SK_DRAGON_UPPER || sk.id == SK_HURRICANE_UP || sk.id == SK_METEOR_FIST) {
-        p->vz = 5.2f;
+    p->invuln = (sk.id == SK_SHADOW_DASH || sk.id == SK_IRON_BLITZ) ? 18 :
+                (sk.id == SK_GALE_SLIDE) ? 12 : 10;
+    if (sk.id == SK_DRAGON_UPPER || sk.id == SK_HURRICANE_UP) {
+        p->vz = 5.4f;
         p->vx = p->facing * 1.4f;
+    } else if (sk.id == SK_METEOR_FIST) {
+        p->vz = 5.4f;
+        p->vx = p->facing * 1.8f;
+        p->state_timer = (sk.mod == MOD_SWIFT) ? 24 : 30;
+    } else if (sk.id == SK_CRESCENT_AXE) {
+        p->vz = 3.2f;
+        p->vx = p->facing * 1.2f;
     }
     sound_play(SFX_SKILL);
     spawn_ftext(g, p->x - 18, p->y - 46, SKILL_NAMES[sk.id], SH_INK);
@@ -662,29 +727,90 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Active Farmed Skill execution */
+    /* Active Farmed Skill execution (all 12 skills with distinct mechanics + MOD_GIANT reach!) */
     if (p->state == ST_SKILL) {
         SkillItem sk = p->active_skill;
         int sdmg = 18 + g->attr_spi * 3 + sk.level * 4;
-        if (sk.id == SK_IRON_BLITZ || sk.id == SK_TORNADO_KICK || sk.id == SK_SHADOW_DASH || sk.id == SK_GALE_SLIDE) {
+        float rmult = (sk.mod == MOD_GIANT) ? 1.35f : 1.0f;
+
+        if (sk.id == SK_IRON_BLITZ) {
             p->x += p->facing * 4.2f;
-            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f, sdmg / 2, 16, (p->state_timer <= 6), sk.mod, 0);
+            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f * rmult, sdmg / 2 + 2, 18, (p->state_timer <= 6), sk.mod, 0);
+        } else if (sk.id == SK_SHADOW_DASH) {
+            p->x += p->facing * 6.0f;
+            if (!p->hit_done && p->state_timer <= 12) {
+                p->hit_done = 1;
+                player_radial_hit(g, 32.0f * rmult, 18.0f, (sdmg * 135) / 100, 22, 1, sk.mod);
+            }
+            if (p->state_timer <= 0) p->facing = -p->facing;
+        } else if (sk.id == SK_GALE_SLIDE) {
+            p->x += p->facing * 5.2f;
+            if (!p->hit_done && p->state_timer <= 14) {
+                p->hit_done = 1;
+                player_melee_hit(g, 34.0f * rmult, sdmg, 20, 1, sk.mod, 0);
+            }
+        } else if (sk.id == SK_TORNADO_KICK) {
+            p->x += p->facing * 3.4f;
+            if ((p->state_timer % 5) == 0) player_radial_hit(g, 32.0f * rmult, 18.0f, sdmg / 2, 16, (p->state_timer <= 6), sk.mod);
+        } else if (sk.id == SK_HURRICANE_UP) {
+            if ((p->state_timer % 4) == 0) player_radial_hit(g, 34.0f * rmult, 20.0f, sdmg / 2, 16, (p->state_timer <= 5), sk.mod);
+        } else if (sk.id == SK_DRAGON_UPPER) {
+            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f * rmult, sdmg / 2 + 5, 24, 1, sk.mod, 0);
+        } else if (sk.id == SK_METEOR_FIST) {
+            if (p->z > 0.0f && p->vz <= 0.0f && p->vz > -5.5f) {
+                p->vz = -6.5f;
+                p->vx = p->facing * 2.2f;
+            }
+            if (!p->hit_done && p->z <= 0.0f && p->state_timer < 22) {
+                p->hit_done = 1;
+                g->shake = 9;
+                sound_play(SFX_HEAVY);
+                spawn_burst(g, p->x, p->y, 4, SH_INK, 14);
+                spawn_ftext(g, p->x - 16, p->y - 44, "METEOR!", SH_PALE);
+                player_radial_hit(g, 56.0f * rmult, 26.0f, sdmg + 8, 36, 1, sk.mod);
+                p->state_timer = 4;
+            }
         } else if (sk.id == SK_CHI_WAVE) {
             if (!p->hit_done && p->state_timer <= 12) {
                 p->hit_done = 1;
-                spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 14, p->y, 12.0f, p->facing * 4.8f, sdmg, 20);
+                int wdmg = (sk.mod == MOD_GIANT) ? (sdmg + 6) : sdmg;
+                spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 14, p->y, 12.0f, p->facing * 4.8f, wdmg, 20);
+                if (sk.mod == MOD_SWIFT) {
+                    spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 4, p->y, 12.0f, p->facing * 5.6f, wdmg / 2, 12);
+                }
                 sound_play(SFX_WAVE);
+            }
+        } else if (sk.id == SK_PALM_BLAST) {
+            if (!p->hit_done && p->state_timer <= 12) {
+                p->hit_done = 1;
+                g->shake = 7;
+                sound_play(SFX_HEAVY);
+                spawn_burst(g, p->x + p->facing * 12, p->y, 14, SH_PALE, 14);
+                spawn_ftext(g, p->x - 14, p->y - 44, "BLAST!", SH_PALE);
+                player_radial_hit(g, 46.0f * rmult, 24.0f, sdmg + 6, 30, 1, sk.mod);
+            }
+        } else if (sk.id == SK_LOTUS_SWEEP) {
+            if (!p->hit_done && p->state_timer <= 12) {
+                p->hit_done = 1;
+                sound_play(SFX_KICK);
+                player_radial_hit(g, 42.0f * rmult, 22.0f, sdmg, 24, 1, sk.mod);
+            }
+        } else if (sk.id == SK_CRESCENT_AXE) {
+            if (!p->hit_done && p->state_timer <= 10) {
+                p->hit_done = 1;
+                g->shake = 6;
+                sound_play(SFX_HEAVY);
+                player_melee_hit(g, 36.0f * rmult, sdmg + 8, 65, 1, sk.mod, 0);
             }
         } else if (sk.id == SK_EARTH_STOMP) {
             if (!p->hit_done && p->state_timer <= 10) {
                 p->hit_done = 1;
                 g->shake = 8;
-                spawn_proj(g, 1, 3, sk.mod, p->x + 12, p->y, 0.0f,  3.6f, sdmg, 32);
-                spawn_proj(g, 1, 3, sk.mod, p->x - 12, p->y, 0.0f, -3.6f, sdmg, 32);
+                int edmg = (sk.mod == MOD_GIANT) ? (sdmg + 6) : sdmg;
+                spawn_proj(g, 1, 3, sk.mod, p->x + 12, p->y, 0.0f,  3.6f, edmg, 32);
+                spawn_proj(g, 1, 3, sk.mod, p->x - 12, p->y, 0.0f, -3.6f, edmg, 32);
                 sound_play(SFX_HEAVY);
             }
-        } else {
-            if ((p->state_timer % 5) == 0) player_melee_hit(g, 34.0f, sdmg / 2 + 4, 20, 1, sk.mod, 0);
         }
         if (p->state_timer <= 0 && p->z <= 0.0f) p->state = ST_IDLE;
         goto clamp_p;
@@ -835,11 +961,12 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        /* 5. Classic 3-Hit Punch Combo */
+        /* 5. Classic 3-Hit Punch Combo (MOD_SWIFT weapons recover faster!) */
         int step = (p->combo_window > 0) ? ((p->combo_step + 1) % 3) : 0;
         p->combo_step = step; p->kick_step = 1; p->combo_window = 24;
         p->state = (ActionState)(ST_PUNCH1 + step);
-        p->state_timer = (step == 2) ? 14 : 10;
+        int swift_wpn = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].mod == MOD_SWIFT);
+        p->state_timer = (step == 2) ? (swift_wpn ? 10 : 14) : (swift_wpn ? 7 : 10);
         p->hit_done = 0;
         sound_play(SFX_PUNCH);
         goto clamp_p;
@@ -1178,6 +1305,7 @@ static void update_enemies(Game *g) {
         }
 
         float spd = def->speed * (e->boss_phase == 2 ? 1.25f : 1.0f);
+        if (e->shock_timer > 0) spd *= 0.5f; /* MOD_THUNDER shock slows enemy! */
         int flank = (i & 1) ? 1 : -1;
         float dist = (def->ai == AI_THROWER) ? 95.0f :
                      (def->ai == AI_POKER) ? 40.0f :
@@ -1350,6 +1478,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         int max_c = (g->menu_tab == 0) ? 5 :
                     (g->menu_tab == 1) ? (warp_n + 1) :
                     (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) :
+                    (g->menu_tab == 3) ? SKILL_SLOTS :
                     (g->menu_tab == 4) ? ART_COUNT : 1;
         if (g->menu_cursor >= max_c) g->menu_cursor = 0;
         if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % max_c;
@@ -1381,6 +1510,12 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->eq_wpn = g->menu_cursor;
                 g->has_save = game_save(g);
                 sound_play(SFX_PICKUP);
+            } else if (g->menu_tab == 3 && g->menu_cursor >= 0 && g->menu_cursor < SKILL_SLOTS) {
+                if (g->skills[g->menu_cursor].id != SK_NONE) {
+                    g->skills[g->menu_cursor] = (SkillItem){ SK_NONE, MOD_NONE, 0 };
+                    g->has_save = game_save(g);
+                    sound_play(SFX_BLOCK);
+                }
             } else if (g->menu_tab == 5 && g->boss_defeated[g->area]) {
                 g->screen = GS_PLAYING;
                 load_area(g, g->area, 1, 1);

@@ -469,13 +469,20 @@ void draw_shrine_menu(const Game *g) {
         if (g->bag_count == 0) fb_text(34, 66, "(FARM ENEMIES FOR WEAPONS!)", SH_MINT);
         fb_text(34, 134, "W/S:SCROLL  J:EQUIP  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 3) {
-        fb_text(34, 46, "6 COMBO SKILL SLOTS:", SH_PALE);
-        static const char *SN[6] = { "<>+J:", "DU+J:", "DF+J:", "<>+I:", "DU+I:", "DF+I:" };
+        fb_text(34, 46, "6 COMBO SKILL SLOTS (J:CLEAR):", SH_PALE);
+        static const char *SN[6] = { "FWD+J", "D-U+J", "D-F+J", "FWD+I", "D-U+I", "D-F+I" };
         for (int i = 0; i < 6; i++) {
-            snprintf(buf, sizeof(buf), "%s %s %s", SN[i], MOD_NAMES[g->skills[i].mod], SKILL_NAMES[g->skills[i].id]);
-            fb_text(34, 58 + i * 12, buf, (g->skills[i].id != SK_NONE) ? SH_PALE : SH_TEAL);
+            const SkillItem *sk = &g->skills[i];
+            if (sk->id != SK_NONE) {
+                snprintf(buf, sizeof(buf), "%c%s:%s %s",
+                         (g->menu_cursor == i) ? '>' : ' ', SN[i], MOD_NAMES[sk->mod], SKILL_NAMES[sk->id]);
+            } else {
+                snprintf(buf, sizeof(buf), "%c%s:(EMPTY)",
+                         (g->menu_cursor == i) ? '>' : ' ', SN[i]);
+            }
+            fb_text(30, 58 + i * 12, buf, (g->menu_cursor == i) ? SH_PALE : ((sk->id != SK_NONE) ? SH_MINT : SH_TEAL));
         }
-        fb_text(34, 134, "A/D:TAB   ESC:EXIT", SH_MINT);
+        fb_text(34, 134, "W/S:SEL  J:CLEAR  A/D:TAB", SH_MINT);
     } else if (g->menu_tab == 4) {
         int col_cnt = 0;
         for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) col_cnt++;

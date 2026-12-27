@@ -479,6 +479,78 @@ export function computeLiveCardMetrics(
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
       totalProjectedDmg += live;
       desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'damage_per_status') {
+      const stacks = target ? (target.statuses[step.status] ?? 0) : 0;
+      const live = stacks > 0 ? previewCardDamage(state, combat, stacks * step.multiplier, target, true) : 0;
+      totalProjectedDmg += live;
+      if (target) desc = `${desc} (${live} dmg)`;
+    } else if (step.kind === 'random_enemy_damage') {
+      const live = previewCardDamage(state, combat, step.amount, target, false);
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = live;
+        if (live !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
+        }
+      }
+      const livingCount = combat.enemies.filter((e) => e.hp > 0).length;
+      if (livingCount <= 1) {
+        totalProjectedDmg += live * step.times;
+      }
+    } else if (step.kind === 'exhaust_hand_damage') {
+      const otherCards = combat.hand.filter((c) => c.uid !== card.uid).length;
+      const perCardLive = previewCardDamage(state, combat, step.perCard, target, false);
+      if (baseDamage === undefined) {
+        baseDamage = step.perCard;
+        liveDamage = perCardLive;
+        if (perCardLive !== step.perCard) {
+          desc = desc.replace(new RegExp(`\\b${step.perCard}\\b(?=\\s+damage)`), `${perCardLive}`);
+        }
+      }
+      totalProjectedDmg += perCardLive * otherCards;
+      desc = `${desc} (${perCardLive}×${otherCards})`;
+    } else if (step.kind === 'second_wind') {
+      const perCardBlk = previewCardBlock(state, combat, step.blockPerCard);
+      if (baseBlock === undefined) {
+        baseBlock = step.blockPerCard;
+        liveBlock = perCardBlk;
+        if (perCardBlk !== step.blockPerCard) {
+          desc = desc.replace(new RegExp(`\\b${step.blockPerCard}\\b(?=\\s+Block)`), `${perCardBlk}`);
+        }
+      }
+    } else if (step.kind === 'if_stance') {
+      const activeBranch = combat.stance === step.stance ? step.then : (step.elseSteps ?? []);
+      for (const sub of step.then) {
+        if (sub.kind === 'block') {
+          const live = previewCardBlock(state, combat, sub.amount);
+          if (live !== sub.amount) {
+            desc = desc.replace(new RegExp(`\\b${sub.amount}\\b(?=\\s+(?:additional\\s+)?Block)`), `${live}`);
+          }
+          if (baseBlock === undefined) {
+            baseBlock = sub.amount;
+            liveBlock = live;
+          }
+        } else if (sub.kind === 'damage') {
+          const live = previewCardDamage(
+            state,
+            combat,
+            sub.amount,
+            target,
+            sub.scaleArcana,
+            sub.isShiv,
+            sub.strengthMult ?? 1,
+          );
+          if (live !== sub.amount) {
+            desc = desc.replace(
+              new RegExp(`\\b${sub.amount}\\b(?=\\s+(?:(?:arcane|unblockable)\\s+)?damage)`),
+              `${live}`,
+            );
+          }
+          if (activeBranch.includes(sub)) {
+            totalProjectedDmg += live;
+          }
+        }
+      }
     } else if (step.kind === 'damage_per_exhaust') {
       const raw = combat.exhaustPile.length * step.multiplier;
       const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;

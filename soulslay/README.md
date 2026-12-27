@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.10 (Round 4 Task #4: Live Previews & `LETHAL` Support for 5 Missing EffectStep Kinds — OTA Only)
+- **Complete Live Card Previews (`combat.ts`, `engine.test.ts`):** Added live damage/block preview and `LETHAL` calculations in `computeLiveCardMetrics` for `damage_per_status` (`Time's Up`), `random_enemy_damage` (`Sword Boomerang`, `Rip and Tear`, `Ragnarok`, `Osty Rampage`, `Starfall`), `exhaust_hand_damage` (`Fiend Fire`, `Funeral Pyre`), `second_wind` (`Second Wind`), and `if_stance` (`Halt`); added 49th Vitest test.
+
 ### Content v4.2.9 (Round 4 Task #3: Filter Enemy `Drops:` UI by Class Pool & Remove Starter Dead Drops — OTA Only)
 - **Class-Accurate Enemy Drops (`CombatScreen.tsx`, `WorldMapScreen.tsx`, `enemies.ts`, `engine.test.ts`):** Filtered enemy inspect `Drops:` lists in both Combat and World Map through `isCardInClassPool(state.classId, def)`, replaced the 3 starter-rarity dead drops (`df_zap`, `rg_venerate`, `rg_falling_star`) in `enemies.ts` with valid non-starter class cards (`df_ball_lightning`, `rg_gathering_light`, `rg_starlight_slash`), and added a Vitest guard preventing starter/special/curse/status cards in enemy drop tables.
 

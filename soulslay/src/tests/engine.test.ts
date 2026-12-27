@@ -10,7 +10,7 @@ import {
   getAttributeLevelUpCost,
 } from '../engine/attributes';
 import { canUpgradeCard, resolveCard } from '../engine/cards';
-import { formatLiveCardDescription, previewEnemyIntentDamage } from '../engine/combat';
+import { computeLiveCardMetrics, formatLiveCardDescription, previewEnemyIntentDamage } from '../engine/combat';
 import {
   beginEnemyTurnAction,
   buyShopItem,
@@ -2540,5 +2540,55 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r.combat!.enemies[0].block).toBe(30);
     expect(r.combat!.heartDamageThisTurn).toBe(200);
     expect(r.hp).toBe(playerHpBefore);
+  });
+
+  it('computes live previews and LETHAL for damage_per_status, random_enemy_damage, exhaust_hand_damage, second_wind, and if_stance (R4 Task #4)', () => {
+    let r = createNewRun('watcher', 9304, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    r.combat!.enemies = [r.combat!.enemies[0]];
+    const e = r.combat!.enemies[0];
+    e.hp = 20;
+    e.block = 0;
+    e.statuses.doom = 20;
+    r.combat!.playerStatuses.strength = 3;
+    r.combat!.playerStatuses.dexterity = 4;
+
+    // 1. damage_per_status (nb_times_up)
+    const tuInst: CardInstance = { uid: 'tu1', defId: 'nb_times_up', upgrades: 0 };
+    const tuM = computeLiveCardMetrics(r, r.combat!, tuInst, CONTENT_REGISTRY.cards.nb_times_up, e);
+    expect(tuM.isLethal).toBe(true);
+    expect(tuM.description).toMatch(/\(\d+ dmg\)/);
+
+    // 2. random_enemy_damage (ic_sword_boomerang: 3 dmg x 3 -> with +3 Str = 6 x 3 = 18; against 18 HP = LETHAL)
+    e.hp = 18;
+    e.statuses.doom = 0;
+    const sbInst: CardInstance = { uid: 'sb1', defId: 'ic_sword_boomerang', upgrades: 0 };
+    const sbM = computeLiveCardMetrics(r, r.combat!, sbInst, CONTENT_REGISTRY.cards.ic_sword_boomerang, e);
+    expect(sbM.liveDamage).toBeGreaterThan(3);
+    expect(sbM.isLethal).toBe(true);
+
+    // 3. exhaust_hand_damage (ic_fiend_fire: 7 per card -> with 2 other cards + Str = lethal vs 18 HP)
+    const ffInst: CardInstance = { uid: 'ff1', defId: 'ic_fiend_fire', upgrades: 0 };
+    r.combat!.hand = [
+      ffInst,
+      { uid: 'h1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'h2', defId: 'ic_defend', upgrades: 0 },
+    ];
+    const ffM = computeLiveCardMetrics(r, r.combat!, ffInst, CONTENT_REGISTRY.cards.ic_fiend_fire, e);
+    expect(ffM.liveDamage).toBeGreaterThan(7);
+    expect(ffM.description).toContain('×2');
+    expect(ffM.isLethal).toBe(true);
+
+    // 4. second_wind (ic_second_wind: 5 Block per card + Dex 4 + Endurance bonus)
+    const swInst: CardInstance = { uid: 'sw1', defId: 'ic_second_wind', upgrades: 0 };
+    const swM = computeLiveCardMetrics(r, r.combat!, swInst, CONTENT_REGISTRY.cards.ic_second_wind, null);
+    expect(swM.liveBlock).toBeGreaterThan(5);
+    expect(swM.description).toContain(`${swM.liveBlock} Block`);
+
+    // 5. if_stance (wa_halt: Gain 3 Block. If in Wrath, gain 9 additional Block. -> both numbers scale with Dex!)
+    const haltInst: CardInstance = { uid: 'h_wa', defId: 'wa_halt', upgrades: 0 };
+    const haltM = computeLiveCardMetrics(r, r.combat!, haltInst, CONTENT_REGISTRY.cards.wa_halt, null);
+    expect(haltM.liveBlock).toBeGreaterThan(3);
+    expect(haltM.description).not.toContain('gain 9 additional Block');
   });
 });

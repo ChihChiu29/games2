@@ -244,11 +244,12 @@ export function CombatScreen({
       } else if (ev.kind === 'status_applied' && ev.status) {
         const sTitle = STATUS_GLOSSARY[ev.status]?.title ?? ev.status;
         const sColor = STATUS_GLOSSARY[ev.status]?.accent ?? '#d8ccb8';
+        const val = ev.value ?? 0;
         created.push({
           id: ev.id,
           kind: 'status_applied',
           targetId: ev.targetId,
-          text: `+${ev.value ?? 0} ${sTitle}`,
+          text: `${val > 0 ? '+' : ''}${val} ${sTitle}`,
           color: sColor,
         });
         if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-weak' });

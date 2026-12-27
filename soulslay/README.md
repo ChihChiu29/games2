@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.28 (Round 5 Task #6: Fix Negative Status Floating VFX Formatting — OTA Only)
+- **Clean Status VFX Formatting (`CombatScreen.tsx`):** Prepended `+` only when `val > 0` in `status_applied` floating VFX so temporary Strength/Dexterity debuffs (`Piercing Wail`, `Dark Shackles`) display `-6 Strength` instead of `+-6 Strength`.
+
 ### Content v4.2.27 (Round 5 Task #5: Short-Circuit Post-Play Relics When `Beat of Death` Kills Player — OTA Only)
 - **Lethal `Beat of Death` Short-Circuit (`combat.ts`, `engine.test.ts`):** Immediately invoked `checkCombatEnd` and broke out of boss reaction hooks if `beat_of_death` drops `state.hp <= 0`, ensuring post-play relics (`Ward Talisman`, `Blood Chalice`, `Ornamental Fan`, etc.) never trigger for an already-dead player; added 53rd Vitest test.
 

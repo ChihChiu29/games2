@@ -1221,8 +1221,8 @@ void GuandanApp::renderTitleScreen() {
         drawButton(b);
     }
 
-    font_.drawText("v3.12  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2 + 1, 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.12  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2, 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+    font_.drawText("v3.13  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2 + 1, 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText("v3.13  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2, 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {

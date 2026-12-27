@@ -32,6 +32,7 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.13**: Added multi-density square and round Android launcher icons (`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher{,_round}.png` wired via `android:icon` / `android:roundIcon`) generated from `assets/icon.jpg`.
 - **v3.12**: Replaced the Linux ZIP with a truly distro-agnostic single-file **AppImage** (`Guandan-v3.12-x86_64.AppImage`, using official `AppImage/type2-runtime` + SquashFS) — statically links portable `libSDL2.a` (with runtime `dlopen` for X11/Wayland/ALSA/PulseAudio/PipeWire), `libfreetype.a`, `libbz2.a`, `libpng16.a`, `libbrotli*.a`, `libz.a`, `libstdc++`, and `libgcc` so the binary has **zero** external non-glibc `.so` dependencies (fixing `libbz2.so.1` missing errors on non-Debian distros), and persists AppImage saves cleanly to `~/.local/share/games2/Guandan/guandan_save.dat`.
 - **v3.10**: Eliminated GPU bilinear texture-edge hairlines across all platforms (Windows D3D9, Linux, Android, Switch) by adding 3-pass RGB color bleeding into transparent fringe pixels + 2px transparent safety margins in `tools/pack_art.py`; added portable **Linux x86_64 `.zip`** release target (`Guandan-v3.10-linux-x64.zip`, statically linked `libstdc++`/`libgcc` + bundled `libSDL2`/`libfreetype` via `$ORIGIN/lib` RPATH).
 - **v3.9**: Replaced plain Title text with bespoke hand-crafted logos — expressive brushed **墨笔 calligraphy (`掼 蛋`)** with a vermilion chop seal for Chinese, and weathered **carved-woodblock (`GUANDAN`)** display lettering for English — and rebalanced Title screen button spacing underneath.

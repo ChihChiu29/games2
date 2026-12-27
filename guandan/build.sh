@@ -263,7 +263,26 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     FINAL_APK="$REL_DIR/guandan-v${VERSION}-android.apk"
     rm -f "$REL_DIR"/guandan-v*-android.apk
 
-    "$BUILD_TOOLS/aapt2" link -I "$PLATFORM_JAR" --manifest "$MANIFEST" -o "$UNALIGNED"
+    # Generate multi-density square + round Android launcher icons from assets/icon.jpg
+    RES_DIR="$AND_BUILD/res"
+    "$PYTHON" -c "
+import os
+from PIL import Image, ImageDraw
+src = Image.open('$ROOT_DIR/assets/icon.jpg').convert('RGBA')
+densities = [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]
+for name, sz in densities:
+    d = os.path.join('$RES_DIR', f'mipmap-{name}')
+    os.makedirs(d, exist_ok=True)
+    sq = src.resize((sz, sz), Image.LANCZOS)
+    sq.save(os.path.join(d, 'ic_launcher.png'))
+    mask = Image.new('L', (sz, sz), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, sz - 1, sz - 1), fill=255)
+    rd = Image.new('RGBA', (sz, sz), (0, 0, 0, 0))
+    rd.paste(sq, (0, 0), mask)
+    rd.save(os.path.join(d, 'ic_launcher_round.png'))
+"
+    "$BUILD_TOOLS/aapt2" compile --dir "$RES_DIR" -o "$AND_BUILD/res.zip"
+    "$BUILD_TOOLS/aapt2" link -I "$PLATFORM_JAR" --manifest "$MANIFEST" -R "$AND_BUILD/res.zip" -o "$UNALIGNED"
     (cd "$STAGE" && zip -q -0 -r "$UNALIGNED" classes.dex lib/ assets/)
     "$BUILD_TOOLS/zipalign" -f -p 4 "$UNALIGNED" "$ALIGNED"
 

@@ -11,6 +11,8 @@
 
     <application
         android:label="掼蛋 Guandan"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
         android:hasCode="true"
         android:extractNativeLibs="true"

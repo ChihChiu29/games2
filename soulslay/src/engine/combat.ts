@@ -1303,7 +1303,7 @@ function beginPlayerTurn(
     addStatus(combat.playerStatuses, 'intangible', -1);
   }
   const regen = combat.playerStatuses.regen ?? 0;
-  if (regen > 0) {
+  if (regen > 0 && (combat.turn > 1 || state.hp < state.maxHp)) {
     state.hp = Math.min(state.maxHp, state.hp + regen);
     addStatus(combat.playerStatuses, 'regen', -1);
   }
@@ -1357,38 +1357,79 @@ function applyPerPlayCardScaling(cardInst: CardInstance): void {
   }
 }
 
-function finalizePlayedCard(
+function applyCardPlayPreHooks(
   state: GameState,
   combat: CombatState,
-  cardInst: CardInstance,
   cardType: CardType,
-  cardExhaust: boolean,
   registry: ContentRegistry,
   rng: SeededRng,
-): GameState {
-  // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
-  if (cardType === 'power') {
-    // Removed from combat deck cleanly without inflating exhaustPile
-  } else if (cardExhaust) {
-    onCardExhausted(state, combat, cardInst, registry, rng);
-  } else {
-    combat.discardPile.push(cardInst);
+): boolean {
+  combat.cardsPlayedThisTurn += 1;
+  state.stats.cardsPlayed += 1;
+
+  // Silent Choke debuff: whenever a card is played this turn, choked enemies lose HP directly!
+  for (const enemy of combat.enemies) {
+    const choked = enemy.statuses.choked ?? 0;
+    if (enemy.hp > 0 && choked > 0) {
+      enemy.hp = Math.max(0, enemy.hp - choked);
+      pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: choked, vfxStyle: 'venom' });
+      combat.log.push(`Choke dealt ${choked} HP loss to ${enemy.name}!`);
+      if (enemy.hp <= 0) {
+        handleEnemyDeath(state, combat, enemy, registry, rng);
+      }
+    }
+  }
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') return false;
+
+  if (cardType === 'attack') {
+    combat.attacksPlayedThisTurn += 1;
+    const rage = combat.playerStatuses.rage ?? 0;
+    if (rage > 0) {
+      gainPlayerBlock(state, combat, rage, registry, rng);
+    }
   }
 
+  // StS Pain Curse: while Pain is in hand, lose 1 HP whenever another card is played!
+  const painCount = combat.hand.filter((c) => c.defId === 'pain').length;
+  if (painCount > 0) {
+    for (let pi = 0; pi < painCount; pi++) {
+      if (losePlayerHp(state, combat, 1, registry, rng)) {
+        combat.log.push('Pain curse dealt 1 HP!');
+      }
+      if (combat.result !== 'ongoing') return false;
+    }
+  }
+
+  // Penance stance: +2 Block whenever you play a card; After Image: +Block per card played
+  if (combat.stance === 'penance') {
+    gainPlayerBlock(state, combat, 2, registry, rng);
+  }
+  const afterImg = combat.playerStatuses.after_image ?? 0;
+  if (afterImg > 0) {
+    gainPlayerBlock(state, combat, afterImg, registry, rng);
+  }
+  return true;
+}
+
+function applyCardPlayPostHooks(
+  state: GameState,
+  combat: CombatState,
+  cardType: CardType,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
   // Boss Signature Reactions when player plays a card!
   if (combat.result === 'ongoing') {
     for (const enemy of combat.enemies) {
       if (enemy.hp <= 0) continue;
-      // Awakened One Curiosity: playing a Power grants the boss Strength!
       if (cardType === 'power' && (enemy.statuses.curiosity ?? 0) > 0) {
         addStatus(enemy.statuses, 'strength', enemy.statuses.curiosity!);
         combat.log.push(`${enemy.name}'s Curiosity triggered (+${enemy.statuses.curiosity} Str)!`);
       }
-      // Corrupt Heart Beat of Death: playing any card deals Beat of Death damage to player!
       if ((enemy.statuses.beat_of_death ?? 0) > 0) {
         applyDamageToPlayer(state, combat, enemy.statuses.beat_of_death!, { attackerEnemy: enemy }, registry, rng);
       }
-      // Time Eater 12-card Time Warp clock!
       if (enemy.defId === 'boss_time_eater') {
         combat.timeEaterCounter += 1;
         if (combat.timeEaterCounter >= 12) {
@@ -1412,6 +1453,27 @@ function finalizePlayedCard(
     }
     checkCombatEnd(state, combat, registry, rng);
   }
+}
+
+function finalizePlayedCard(
+  state: GameState,
+  combat: CombatState,
+  cardInst: CardInstance,
+  cardType: CardType,
+  cardExhaust: boolean,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): GameState {
+  // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
+  if (cardType === 'power') {
+    // Removed from combat deck cleanly without inflating exhaustPile
+  } else if (cardExhaust) {
+    onCardExhausted(state, combat, cardInst, registry, rng);
+  } else {
+    combat.discardPile.push(cardInst);
+  }
+
+  applyCardPlayPostHooks(state, combat, cardType, registry, rng);
 
   state.rngState = rng.getState();
   if (combat.result === 'ongoing' && combat.forceExtraTurn) {
@@ -1489,55 +1551,9 @@ export function playCardInCombat(
     combat.stars = Math.max(0, combat.stars - resolved.starCost);
   }
   combat.hand.splice(handIdx, 1);
-  combat.cardsPlayedThisTurn += 1;
-  state.stats.cardsPlayed += 1;
-
-  // Silent Choke debuff: whenever a card is played this turn, choked enemies lose HP directly!
-  for (const enemy of combat.enemies) {
-    const choked = enemy.statuses.choked ?? 0;
-    if (enemy.hp > 0 && choked > 0) {
-      enemy.hp = Math.max(0, enemy.hp - choked);
-      pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: choked, vfxStyle: 'venom' });
-      combat.log.push(`Choke dealt ${choked} HP loss to ${enemy.name}!`);
-      if (enemy.hp <= 0) {
-        handleEnemyDeath(state, combat, enemy, registry, rng);
-      }
-    }
-  }
-  checkCombatEnd(state, combat, registry, rng);
-  if (combat.result !== 'ongoing') {
+  if (!applyCardPlayPreHooks(state, combat, resolved.type, registry, rng)) {
     state.rngState = rng.getState();
     return state;
-  }
-  if (resolved.type === 'attack') {
-    combat.attacksPlayedThisTurn += 1;
-    const rage = combat.playerStatuses.rage ?? 0;
-    if (rage > 0) {
-      gainPlayerBlock(state, combat, rage, registry, rng);
-    }
-  }
-
-  // StS Pain Curse: while Pain is in hand, lose 1 HP whenever another card is played!
-  const painCount = combat.hand.filter((c) => c.defId === 'pain').length;
-  if (painCount > 0) {
-    for (let pi = 0; pi < painCount; pi++) {
-      if (losePlayerHp(state, combat, 1, registry, rng)) {
-        combat.log.push('Pain curse dealt 1 HP!');
-      }
-      if (combat.result !== 'ongoing') {
-        state.rngState = rng.getState();
-        return state;
-      }
-    }
-  }
-
-  // Penance stance: +2 Block whenever you play a card; After Image: +Block per card played
-  if (combat.stance === 'penance') {
-    gainPlayerBlock(state, combat, 2, registry, rng);
-  }
-  const afterImg = combat.playerStatuses.after_image ?? 0;
-  if (afterImg > 0) {
-    gainPlayerBlock(state, combat, afterImg, registry, rng);
   }
 
   // Check Double-Play effects: Echo Form (first card each turn), Double Tap (next Attack), Burst (next Skill)
@@ -2139,6 +2155,7 @@ function executeEffectStep(
         combat.stars = 0;
         const list = step.target === 'all_enemies' ? livingEnemies : targets;
         for (const enemy of list) {
+          if (enemy.hp <= 0 || state.hp <= 0) continue;
           const dmg = previewCardDamage(state, combat, spent * step.damagePerStar, enemy, true);
           applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
         }
@@ -2359,7 +2376,7 @@ function executeEffectStep(
         const d = registry.cards[c.defId];
         if (!d) continue;
         const rc = resolveCard(c, d);
-        if (!rc.isXCost && rc.cost === 0 && !rc.unplayable) {
+        if (!rc.isXCost && getEffectiveCardCost(combat, c, d) === 0 && !rc.unplayable) {
           combat.discardPile.splice(i, 1);
           combat.hand.push(c);
         }
@@ -2554,8 +2571,22 @@ function executeEffectStep(
         break;
       }
       const topResolved = resolveCard(topCard, topDef);
-      if (!topResolved.unplayable) {
-        const randTarget = livingEnemies.length > 0 ? rng.pick(livingEnemies) : null;
+      const restricted =
+        topResolved.unplayable ||
+        (topResolved.requireAllAttacks &&
+          !combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack')) ||
+        (topResolved.requireOnlyAttackInHand &&
+          combat.hand.some((c) => registry.cards[c.defId]?.type === 'attack')) ||
+        (topResolved.requireEmptyDraw && combat.drawPile.length > 0);
+      if (!restricted) {
+        if (!applyCardPlayPreHooks(state, combat, topResolved.type, registry, rng)) {
+          if (topResolved.type !== 'power') {
+            onCardExhausted(state, combat, topCard, registry, rng);
+          }
+          break;
+        }
+        const liveTargets = combat.enemies.filter((e) => e.hp > 0);
+        const randTarget = liveTargets.length > 0 ? rng.pick(liveTargets) : null;
         const topVfx: AttackVfxStyle = topDef.vfxStyle ?? 'slash';
         const topX = topResolved.isXCost ? combat.energy : 0;
         combat.log.push(`Havoc played ${topResolved.name} and Exhausted it!`);
@@ -2590,11 +2621,17 @@ function executeEffectStep(
             openedSubChoice.remainingTargetUid = randTarget?.uid;
             openedSubChoice.remainingVfxStyle = topVfx;
             openedSubChoice.remainingXValue = topX;
+            applyPerPlayCardScaling(topCard);
+            applyCardPlayPostHooks(state, combat, topResolved.type, registry, rng);
             return;
           }
         }
+        applyPerPlayCardScaling(topCard);
+        applyCardPlayPostHooks(state, combat, topResolved.type, registry, rng);
+      } else {
+        combat.log.push(`Havoc exhausted ${topResolved.name} (cannot be played)!`);
       }
-      if (topResolved.unplayable || topResolved.type !== 'power') {
+      if (restricted || topResolved.type !== 'power') {
         onCardExhausted(state, combat, topCard, registry, rng);
       }
       break;
@@ -2882,6 +2919,12 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     combat.stance = 'none';
     const mf = combat.playerStatuses.mental_fortress ?? 0;
     if (mf > 0) gainPlayerBlock(state, combat, mf, registry, rng);
+    for (let i = combat.discardPile.length - 1; i >= 0; i--) {
+      if (combat.discardPile[i].defId === 'wa_flurry_of_blows' && combat.hand.length < 10) {
+        const [flurry] = combat.discardPile.splice(i, 1);
+        combat.hand.push(flurry);
+      }
+    }
   }
 
   // Handle hand: Retain (or Equilibrium retain_hand) stays, Ethereal exhausts, rest discarded

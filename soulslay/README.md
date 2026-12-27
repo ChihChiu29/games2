@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.12 (Round 2 Task #8: Combat Engine Edge Cases — OTA Only)
+- **Combat Fidelity (`combat.ts`, `classes.ts`, `relics.ts`, `engine.test.ts`):** Updated `All for One` (`fetch_zero_cost_discard`) to check dynamic `getEffectiveCardCost === 0` (`Streamline`, `Sands of Time`, `Eviscerate`, `Blood for Blood`); returned `Flurry of Blows` from discard on Divinity end-of-turn exit; extracted shared `applyCardPlayPreHooks`/`applyCardPlayPostHooks` so `Havoc` fires card-play hooks (`After Image`, `Choke`, `Rage`, `Pain`, `Curiosity`, `Beat of Death`, `Time Warp`, relics), enforces play restrictions, and triggers per-play scaling (`Rampage`/`Glass Knife`/`Steam Barrier`); gated `Regen` Turn 1 tick to `state.hp < state.maxHp` so full-HP Turn 1 never wastes a stack; added lethal-Thorns stop guard to `spend_stars_damage`; clarified Defect 3 Orb Slots and Necrobinder 10 base Osty HP in `classes.ts` & `relics.ts`; added 33rd Vitest test.
+
 ### Content v4.0.11 (Round 2 Task #7 Fix: Live Preview for `Bane` Second Hit — OTA Only)
 - **Live Preview Fix (`combat.ts`, `engine.test.ts`):** Updated `damage_if_status` in `computeLiveCardMetrics` to also replace the second damage number in `Bane`'s live card description when Strength/Weak/Vulnerable/Wrath/Divinity modify damage; added assertion in test #32.
 

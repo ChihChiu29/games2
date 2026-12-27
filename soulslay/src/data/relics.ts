@@ -47,7 +47,7 @@ export const RELICS: Record<string, RelicDef> = {
     name: 'Bound Phylactery',
     rarity: 'starter',
     icon: '💀',
-    descriptionTemplate: 'At the start of combat, summon Osty with {val} Bone Armor.',
+    descriptionTemplate: 'At the start of combat, bolster Osty with +{val} Bone Armor (stacks with Necrobinder\'s 10 base Osty HP).',
     valuesByLevel: [6, 10, 14, 20, 28],
     hook: 'onBattleStart',
     effectKind: 'start_bone_armor',

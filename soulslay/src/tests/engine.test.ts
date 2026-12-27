@@ -1834,4 +1834,74 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     // 7. Meteor Strike costs 5 Energy
     expect(CONTENT_REGISTRY.cards.df_meteor_strike.cost).toBe(5);
   });
+
+  it('enforces combat engine edge cases: All for One dynamic 0-cost, Flurry Divinity exit, Havoc hooks/restrictions/scaling, Regen Turn 1 (R2 Task #8)', () => {
+    // 1. All for One returns dynamically 0-cost cards (Streamline reduced via combatCostDelta)
+    let rDf = createNewRun('defect', 7710, CONTENT_REGISTRY, 0, 'dev');
+    rDf = moveToNode(rDf, findAdjacentMinionNode(rDf), CONTENT_REGISTRY);
+    rDf.combat!.energy = 10;
+    rDf.combat!.enemies[0].hp = 200;
+    rDf.combat!.discardPile = [
+      { uid: 'sl_zero', defId: 'df_streamline', upgrades: 0, combatCostDelta: -2 }, // 2 - 2 = 0!
+      { uid: 'sl_costly', defId: 'df_streamline', upgrades: 0, combatCostDelta: 0 }, // 2 != 0
+    ];
+    rDf.combat!.hand = [{ uid: 'afo1', defId: 'df_all_for_one', upgrades: 0 }];
+    rDf = playCardAction(rDf, 'afo1', rDf.combat!.enemies[0].uid, CONTENT_REGISTRY);
+    expect(rDf.combat!.hand.some((c) => c.uid === 'sl_zero')).toBe(true);
+    expect(rDf.combat!.hand.some((c) => c.uid === 'sl_costly')).toBe(false);
+
+    // 2. Flurry of Blows returns from discard on Divinity end-of-turn exit (retained via Equilibrium)
+    let rWa = createNewRun('watcher', 7711, CONTENT_REGISTRY, 0, 'dev');
+    rWa = moveToNode(rWa, findAdjacentMinionNode(rWa), CONTENT_REGISTRY);
+    rWa.combat!.stance = 'divinity';
+    rWa.combat!.playerStatuses.retain_hand = 1;
+    rWa.combat!.hand = [];
+    rWa.combat!.discardPile = [{ uid: 'flurry_div', defId: 'wa_flurry_of_blows', upgrades: 0 }];
+    rWa = beginEnemyTurnAction(rWa, CONTENT_REGISTRY);
+    expect(rWa.combat!.stance).toBe('none');
+    expect(rWa.combat!.hand.some((c) => c.uid === 'flurry_div')).toBe(true);
+
+    // 3. Havoc fires After Image & Choke hooks, respects Signature Move restriction, and scales Rampage
+    let rIc = createNewRun('ironclad', 7712, CONTENT_REGISTRY, 0, 'dev');
+    rIc = moveToNode(rIc, findAdjacentMinionNode(rIc), CONTENT_REGISTRY);
+    rIc.combat!.energy = 10;
+    rIc.combat!.block = 0;
+    rIc.combat!.enemies[0].hp = 200;
+    rIc.combat!.playerStatuses.after_image = 2;
+    rIc.combat!.drawPile = [{ uid: 'hav_ramp', defId: 'ic_rampage', upgrades: 0 }];
+    rIc.combat!.hand = [{ uid: 'hav1', defId: 'ic_havoc', upgrades: 0 }];
+    rIc = playCardAction(rIc, 'hav1', undefined, CONTENT_REGISTRY);
+    // After Image fires twice: once for Havoc (+2) and once for Rampage (+2) => >= 4 Block
+    expect(rIc.combat!.block).toBeGreaterThanOrEqual(4);
+    const exhaustedRamp = rIc.combat!.exhaustPile.find((c) => c.uid === 'hav_ramp');
+    expect(exhaustedRamp).toBeDefined();
+    expect(exhaustedRamp!.combatDamageDelta).toBe(5);
+
+    // Havoc respects Signature Move restriction (when another Attack is in hand, exhausts without dealing damage)
+    rIc.combat!.enemies[0].hp = 200;
+    rIc.combat!.drawPile = [{ uid: 'hav_sig', defId: 'wa_signature_move', upgrades: 0 }];
+    rIc.combat!.hand = [
+      { uid: 'hav2', defId: 'ic_havoc', upgrades: 0 },
+      { uid: 'other_atk', defId: 'ic_strike', upgrades: 0 },
+    ];
+    rIc = playCardAction(rIc, 'hav2', undefined, CONTENT_REGISTRY);
+    expect(rIc.combat!.enemies[0].hp).toBe(200);
+    expect(rIc.combat!.exhaustPile.some((c) => c.uid === 'hav_sig')).toBe(true);
+
+    // 4. Regen does NOT waste a stack on Turn 1 at full HP, but ticks on Turn 2
+    let rReg = createNewRun('ironclad', 7713, CONTENT_REGISTRY, 0, 'dev');
+    rReg.relics.push({ defId: 'ashen_ring', copies: 1, equipped: true });
+    rReg.hp = rReg.maxHp;
+    rReg = moveToNode(rReg, findAdjacentMinionNode(rReg), CONTENT_REGISTRY);
+    expect(rReg.combat!.turn).toBe(1);
+    const regVal = getRelicValue(CONTENT_REGISTRY.relics.ashen_ring, 1);
+    expect(rReg.combat!.playerStatuses.regen).toBe(regVal); // full stacks preserved on Turn 1 at full HP!
+    rReg.hp = rReg.maxHp - 10;
+    for (const e of rReg.combat!.enemies) {
+      e.currentIntent = { type: 'defend', block: 5, label: 'Guard' };
+    }
+    rReg = endTurnAction(rReg, CONTENT_REGISTRY);
+    expect(rReg.hp).toBe(rReg.maxHp - 10 + regVal);
+    expect(rReg.combat!.playerStatuses.regen).toBe(regVal - 1);
+  });
 });

@@ -79,7 +79,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Defect',
     title: 'Awakened Automaton (StS 1 & 2)',
     description:
-      'High Arcana & Focus. Channels Lightning, Frost, Dark & Plasma Orbs, amplifies them with Focus, and starts with Cracked Core.',
+      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), channels Lightning, Frost, Dark & Plasma Orbs, and starts with Cracked Core.',
     baseHp: 62,
     startingSouls: 65,
     startingAttributes: {
@@ -147,7 +147,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Necrobinder',
     title: 'Lich & Osty the Undying (StS 2)',
     description:
-      'High Arcana & Ward. Stacks lethal Doom executions, shields behind Osty Bone Armor, harvests Souls, and holds Bound Phylactery.',
+      'High Arcana & Ward. Stacks lethal Doom executions, starts combat with Osty (10 base Bone Armor), harvests Souls, and holds Bound Phylactery.',
     baseHp: 56,
     startingSouls: 85,
     startingAttributes: {

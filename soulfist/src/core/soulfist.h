@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.21"
+#define SOULFIST_VERSION "0.22"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -253,6 +253,7 @@ typedef struct {
     int owner_player;
     int kind;       /* 0=chi_wave, 1=bomb, 2=dagger/dart, 3=shockwave */
     uint8_t mod;
+    uint16_t hit_mask; /* per-enemy hit bitmask so piercing projectiles hit each target once! */
     float x, y, z, vx, vz;
     int dmg, poise_dmg, life;
 } Projectile;

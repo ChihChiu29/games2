@@ -95,7 +95,7 @@ static void spawn_drop(Game *g, DropKind kind, float x, float y, WeaponItem wpn,
 static void spawn_proj(Game *g, int owner_p, int kind, uint8_t mod, float x, float y, float z, float vx, int dmg, int poise_dmg) {
     for (int i = 0; i < MAX_PROJS; i++) {
         if (!g->projs[i].active) {
-            g->projs[i] = (Projectile){ 1, owner_p, kind, mod, x, y, z, vx, (kind == 1) ? 3.2f : 0.0f, dmg, poise_dmg, 48 };
+            g->projs[i] = (Projectile){ 1, owner_p, kind, mod, 0, x, y, z, vx, (kind == 1) ? 3.2f : 0.0f, dmg, poise_dmg, 48 };
             return;
         }
     }
@@ -350,12 +350,14 @@ static void kill_enemy(Game *g, int idx, int dir) {
     }
 
     if (e->is_boss) {
+        int was_rematch = g->boss_rematch;
         g->boss_defeated[g->area] = 1;
         g->in_boss_fight = 0;
+        g->boss_rematch = 0; /* Clear rematch flag so player is never stranded! */
         g->lock_x = -1;
         g->lcd_invert = 4;
         g->has_save = game_save(g);
-        if (g->boss_rematch) {
+        if (was_rematch) {
             show_banner(g, "REMATCH WON! LOOT DROPPED!");
         } else if (g->area == NUM_AREAS - 1) {
             show_banner(g, "FINAL BOSS FALLS! WALK RIGHT ->");
@@ -538,6 +540,7 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
             }
             return;
         }
+        dmg = 0; /* Already subtracted chip damage; avoid double-subtracting below! */
     }
 
     p->hp -= dmg;
@@ -928,10 +931,9 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                     g->last_shrine_idx = s;
                     g->screen = GS_SHRINE_MENU;
                     g->menu_tab = 0; g->menu_cursor = 0;
-                    recalc_player_stats(g, 1);
                     g->has_save = game_save(g);
                     sound_play(SFX_SHRINE);
-                    show_banner(g, "SOUL SHRINE LIT! SAVED");
+                    show_banner(g, "BONFIRE OPENED! (REST TO HEAL)");
                     goto clamp_p;
                 }
             }
@@ -1559,6 +1561,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     else if (g->menu_cursor == 2) g->attr_agi++;
                     else if (g->menu_cursor == 3) g->attr_grd++;
                     else g->attr_spi++;
+                    g->ashen_used = 0;
                     recalc_player_stats(g, 1);
                     g->has_save = game_save(g);
                     sound_play(SFX_LEVELUP);
@@ -1670,11 +1673,13 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             for (int e = 0; e < MAX_ENEMIES; e++) {
                 Fighter *en = &g->enemies[e];
                 if (!en->active || en->state == ST_DEAD || en->state == ST_KNOCKDOWN) continue;
+                if (pr->kind != 1 && (pr->hit_mask & (1u << e))) continue;
                 if (fabsf(en->x - pr->x) < 16.0f && fabsf(en->y - pr->y) < 16.0f) {
                     if (pr->kind == 1) {
                         bomb_hit = 1;
                         break;
                     }
+                    pr->hit_mask |= (uint16_t)(1u << e);
                     damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, (pr->vx >= 0) ? 1 : -1, pr->mod);
                 }
             }

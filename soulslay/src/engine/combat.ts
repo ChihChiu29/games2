@@ -1469,6 +1469,7 @@ function finalizePlayedCard(
   cardExhaust: boolean,
   registry: ContentRegistry,
   rng: SeededRng,
+  skipPostHooks = false,
 ): GameState {
   // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
   if (cardType === 'power') {
@@ -1479,7 +1480,9 @@ function finalizePlayedCard(
     combat.discardPile.push(cardInst);
   }
 
-  applyCardPlayPostHooks(state, combat, cardType, registry, rng);
+  if (!skipPostHooks) {
+    applyCardPlayPostHooks(state, combat, cardType, registry, rng);
+  }
 
   state.rngState = rng.getState();
   if (combat.result === 'ongoing' && combat.forceExtraTurn) {
@@ -1557,10 +1560,6 @@ export function playCardInCombat(
     combat.stars = Math.max(0, combat.stars - resolved.starCost);
   }
   combat.hand.splice(handIdx, 1);
-  if (!applyCardPlayPreHooks(state, combat, resolved.type, registry, rng)) {
-    state.rngState = rng.getState();
-    return state;
-  }
 
   // Check Double-Play effects: Echo Form (first card each turn), Double Tap (next Attack), Burst (next Skill)
   let playTimes = 1;
@@ -1578,9 +1577,15 @@ export function playCardInCombat(
     combat.log.push(`Burst duplicated ${resolved.name}!`);
   }
 
-  // Resolve effects (1 or 2 times if duplicated), pausing cleanly if an interactive choice is opened
+  // Resolve effects (1 or 2 times if duplicated), firing pre/post hooks per copy and pausing cleanly if a choice opens
   const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
   for (let p = 0; p < playTimes; p++) {
+    if (!applyCardPlayPreHooks(state, combat, resolved.type, registry, rng)) {
+      return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng, true);
+    }
+    if (resolved.target === 'single_enemy' && (!targetEnemy || targetEnemy.hp <= 0)) {
+      targetEnemy = combat.enemies.find((e) => e.hp > 0) ?? null;
+    }
     const steps = resolved.effects;
     for (let idx = 0; idx < steps.length; idx++) {
       executeEffectStep(
@@ -1603,18 +1608,26 @@ export function playCardInCombat(
       }
       const openedChoice = (combat as CombatState).pendingChoice;
       if (openedChoice) {
-        const remainingForThisAndNext: EffectStep[] = [...steps.slice(idx + 1)];
-        for (let np = p + 1; np < playTimes; np++) {
-          remainingForThisAndNext.push(...resolved.effects);
-        }
+        const remainingForThisCopy: EffectStep[] = [...steps.slice(idx + 1)];
         if (!openedChoice.remainingSteps) {
-          openedChoice.remainingSteps = remainingForThisAndNext;
+          openedChoice.remainingSteps = remainingForThisCopy;
           openedChoice.remainingTargetType = resolved.target;
           openedChoice.remainingTargetUid = targetEnemy?.uid;
           openedChoice.remainingVfxStyle = cardVfxStyle;
           openedChoice.remainingXValue = xValue;
-        } else if (remainingForThisAndNext.length > 0) {
-          openedChoice.remainingSteps = [...openedChoice.remainingSteps, ...remainingForThisAndNext];
+          openedChoice.remainingCardDamageDelta = cardInst.combatDamageDelta ?? 0;
+          openedChoice.remainingCardBlockDelta = cardInst.combatBlockDelta ?? 0;
+        } else if (remainingForThisCopy.length > 0) {
+          openedChoice.remainingSteps = [...openedChoice.remainingSteps, ...remainingForThisCopy];
+        }
+        const extraCopies = playTimes - 1 - p;
+        if (extraCopies > 0) {
+          openedChoice.remainingDuplicatePlays = {
+            remainingCopies: extraCopies,
+            card: cardInst,
+            cardType: resolved.type,
+            fullSteps: resolved.effects,
+          };
         }
         openedChoice.pendingCardToDispose = {
           card: cardInst,
@@ -1628,6 +1641,12 @@ export function playCardInCombat(
     }
     if (combat.result !== 'ongoing') break;
     applyPerPlayCardScaling(cardInst);
+    if (p < playTimes - 1) {
+      applyCardPlayPostHooks(state, combat, resolved.type, registry, rng);
+      if (combat.result !== 'ongoing' || combat.forceEndTurn) {
+        return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng, true);
+      }
+    }
   }
 
   return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng);
@@ -1774,16 +1793,30 @@ export function resolveCombatChoice(
   // Resume remaining effect steps from the card that opened this choice
   const remaining = choice.remainingSteps ?? [];
   const targetType: TargetType = choice.remainingTargetType ?? 'none';
-  const targetEnemy =
+  let targetEnemy =
     (choice.remainingTargetUid
       ? combat.enemies.find((e) => e.uid === choice.remainingTargetUid && e.hp > 0)
       : null) ?? combat.enemies.find((e) => e.hp > 0) ?? null;
   const vfxStyle: AttackVfxStyle = choice.remainingVfxStyle ?? 'slash';
   const xValue = choice.remainingXValue ?? 0;
+  const cardDamageDelta = choice.remainingCardDamageDelta ?? 0;
+  const cardBlockDelta = choice.remainingCardBlockDelta ?? 0;
 
   for (let idx = 0; idx < remaining.length; idx++) {
     if (combat.result !== 'ongoing') break;
-    executeEffectStep(state, combat, remaining[idx], targetType, targetEnemy, registry, rng, vfxStyle, xValue);
+    executeEffectStep(
+      state,
+      combat,
+      remaining[idx],
+      targetType,
+      targetEnemy,
+      registry,
+      rng,
+      vfxStyle,
+      xValue,
+      cardDamageDelta,
+      cardBlockDelta,
+    );
     if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
       combat.pendingChoice = null;
       checkCombatEnd(state, combat, registry, rng);
@@ -1798,8 +1831,19 @@ export function resolveCombatChoice(
         nextChoice.remainingTargetUid = targetEnemy?.uid;
         nextChoice.remainingVfxStyle = vfxStyle;
         nextChoice.remainingXValue = xValue;
+        nextChoice.remainingCardDamageDelta = cardDamageDelta;
+        nextChoice.remainingCardBlockDelta = cardBlockDelta;
       } else if (rest.length > 0) {
         nextChoice.remainingSteps = [...nextChoice.remainingSteps, ...rest];
+      }
+      if (choice.deferredPostHooks?.length) {
+        nextChoice.deferredPostHooks = [
+          ...(nextChoice.deferredPostHooks ?? []),
+          ...choice.deferredPostHooks,
+        ];
+      }
+      if (choice.remainingDuplicatePlays) {
+        nextChoice.remainingDuplicatePlays = choice.remainingDuplicatePlays;
       }
       nextChoice.pendingCardToDispose = choice.pendingCardToDispose;
       state.rngState = rng.getState();
@@ -1807,7 +1851,117 @@ export function resolveCombatChoice(
     }
   }
 
+  // Fire any deferred Havoc-played card scaling & post-hooks now that its choice has resolved
+  if (choice.deferredPostHooks?.length) {
+    for (const deferred of choice.deferredPostHooks) {
+      applyPerPlayCardScaling(deferred.card);
+      if (combat.result === 'ongoing') {
+        applyCardPlayPostHooks(state, combat, deferred.cardType, registry, rng);
+      }
+    }
+  }
+
   if (choice.pendingCardToDispose) {
+    applyPerPlayCardScaling(choice.pendingCardToDispose.card);
+
+    const dup = choice.remainingDuplicatePlays;
+    if (dup && dup.remainingCopies > 0 && combat.result === 'ongoing') {
+      // Complete post-hooks for the copy that just finished before starting duplicated copy
+      applyCardPlayPostHooks(state, combat, choice.pendingCardToDispose.type, registry, rng);
+      if (combat.result !== 'ongoing' || combat.forceEndTurn) {
+        return finalizePlayedCard(
+          state,
+          combat,
+          choice.pendingCardToDispose.card,
+          choice.pendingCardToDispose.type,
+          choice.pendingCardToDispose.exhaust,
+          registry,
+          rng,
+          true,
+        );
+      }
+      for (let c = 0; c < dup.remainingCopies; c++) {
+        if (!applyCardPlayPreHooks(state, combat, dup.cardType, registry, rng)) {
+          return finalizePlayedCard(
+            state,
+            combat,
+            choice.pendingCardToDispose.card,
+            choice.pendingCardToDispose.type,
+            choice.pendingCardToDispose.exhaust,
+            registry,
+            rng,
+            true,
+          );
+        }
+        if (targetType === 'single_enemy' && (!targetEnemy || targetEnemy.hp <= 0)) {
+          targetEnemy = combat.enemies.find((e) => e.hp > 0) ?? null;
+        }
+        for (let si = 0; si < dup.fullSteps.length; si++) {
+          executeEffectStep(
+            state,
+            combat,
+            dup.fullSteps[si],
+            targetType,
+            targetEnemy,
+            registry,
+            rng,
+            vfxStyle,
+            xValue,
+            dup.card.combatDamageDelta ?? 0,
+            dup.card.combatBlockDelta ?? 0,
+          );
+          if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+            combat.pendingChoice = null;
+            checkCombatEnd(state, combat, registry, rng);
+            break;
+          }
+          const nextChoice = (combat as CombatState).pendingChoice;
+          if (nextChoice) {
+            const rest = dup.fullSteps.slice(si + 1);
+            if (!nextChoice.remainingSteps) {
+              nextChoice.remainingSteps = rest;
+              nextChoice.remainingTargetType = targetType;
+              nextChoice.remainingTargetUid = targetEnemy?.uid;
+              nextChoice.remainingVfxStyle = vfxStyle;
+              nextChoice.remainingXValue = xValue;
+              nextChoice.remainingCardDamageDelta = dup.card.combatDamageDelta ?? 0;
+              nextChoice.remainingCardBlockDelta = dup.card.combatBlockDelta ?? 0;
+            } else if (rest.length > 0) {
+              nextChoice.remainingSteps = [...nextChoice.remainingSteps, ...rest];
+            }
+            const moreCopies = dup.remainingCopies - 1 - c;
+            if (moreCopies > 0) {
+              nextChoice.remainingDuplicatePlays = {
+                ...dup,
+                remainingCopies: moreCopies,
+              };
+            }
+            nextChoice.pendingCardToDispose = choice.pendingCardToDispose;
+            state.rngState = rng.getState();
+            return state;
+          }
+          if (combat.result !== 'ongoing') break;
+        }
+        if (combat.result !== 'ongoing') break;
+        applyPerPlayCardScaling(dup.card);
+        if (c < dup.remainingCopies - 1) {
+          applyCardPlayPostHooks(state, combat, dup.cardType, registry, rng);
+          if (combat.result !== 'ongoing' || combat.forceEndTurn) {
+            return finalizePlayedCard(
+              state,
+              combat,
+              choice.pendingCardToDispose.card,
+              choice.pendingCardToDispose.type,
+              choice.pendingCardToDispose.exhaust,
+              registry,
+              rng,
+              true,
+            );
+          }
+        }
+      }
+    }
+
     return finalizePlayedCard(
       state,
       combat,
@@ -2627,8 +2781,12 @@ function executeEffectStep(
             openedSubChoice.remainingTargetUid = randTarget?.uid;
             openedSubChoice.remainingVfxStyle = topVfx;
             openedSubChoice.remainingXValue = topX;
-            applyPerPlayCardScaling(topCard);
-            applyCardPlayPostHooks(state, combat, topResolved.type, registry, rng);
+            openedSubChoice.remainingCardDamageDelta = topCard.combatDamageDelta ?? 0;
+            openedSubChoice.remainingCardBlockDelta = topCard.combatBlockDelta ?? 0;
+            openedSubChoice.deferredPostHooks = [
+              ...(openedSubChoice.deferredPostHooks ?? []),
+              { card: topCard, cardType: topResolved.type },
+            ];
             return;
           }
         }

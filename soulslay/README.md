@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.11 (Round 3 Task #8: Fix `Echo Form`/`Double Tap`/`Burst` & `Havoc` Hook-Order Bugs — OTA Only)
+- **Hook-Order & Choice Continuation (`combat.ts`, `types.ts`, `engine.test.ts`):** Fired pre/post card-play hooks per duplicated copy for `Echo Form`, `Double Tap`, and `Burst` (cancelling copy 2 cleanly if Time Warp or lethal effects end the turn on copy 1); preserved `cardDamageDelta`/`cardBlockDelta`, `applyPerPlayCardScaling`, and remaining duplicated copies across `resolveCombatChoice`; deferred `Havoc`'s sub-card post-hooks & scaling until its spawned `pendingChoice` resolves; added 42nd Vitest test.
+
 ### Content v4.1.10 (Round 3 Task #7: StS Combat Fidelity Fixes — Talk to the Hand, Artifact, Ward Talisman, Defect & Ward Text — OTA Only)
 - **Combat Fidelity (`combat.ts`, `classes.ts`, `BonfireScreen.tsx`, `engine.test.ts`):** Updated `Talk to the Hand` to grant Block on every Attack hit even when blocked by enemy Block; added `talk_to_the_hand` and `corpse_explosion` to `DEBUFF_STATUSES` so `Artifact` blocks them; routed `ward_talisman` (`skill_gain_block`) through `gainPlayerBlock` so it triggers `Juggernaut`; documented Defect's Turn 2+ auto-channel Lightning passive in `classes.ts`; aligned Bonfire Ward description to `Poison & Bleed`; added 41st Vitest test.
 

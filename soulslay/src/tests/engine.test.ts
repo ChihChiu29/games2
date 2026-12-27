@@ -2239,4 +2239,89 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     // 4. Defect class description explicitly documents Turn 2+ auto-channel Lightning passive
     expect(CONTENT_REGISTRY.classes.defect.description).toMatch(/auto-channels 1 Lightning/i);
   });
+
+  it('fires per-copy hooks for Echo Form/Double Tap/Burst, preserves deltas through pendingChoice, and defers Havoc post-hooks (R3 Task #8)', () => {
+    // 1. Double Tap fires pre-hooks (After Image, Rage) and post-hooks (Time Warp) TWICE (once per copy)
+    let r = createNewRun('ironclad', 8030, CONTENT_REGISTRY, 0, 'dev');
+    r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
+    const e = r.combat!.enemies[0];
+    e.defId = 'boss_time_eater';
+    e.hp = 300;
+    r.combat!.timeEaterCounter = 0;
+    r.combat!.block = 0;
+    r.combat!.energy = 10;
+    r.combat!.playerStatuses.after_image = 2;
+    r.combat!.playerStatuses.double_tap = 1;
+    r.combat!.hand = [{ uid: 'dt_atk', defId: 'ic_strike', upgrades: 0 }];
+    r = playCardAction(r, 'dt_atk', e.uid, CONTENT_REGISTRY);
+    expect(r.combat!.block).toBe(4); // After Image triggered twice (2 * 2)
+    expect(r.combat!.timeEaterCounter).toBe(2); // Time Warp counted both copies
+    expect(r.combat!.cardsPlayedThisTurn).toBe(2);
+
+    // 2. Time Warp on 12th card during copy 1 of Double Tap stops copy 2 from playing
+    let rTw = createNewRun('ironclad', 8031, CONTENT_REGISTRY, 0, 'dev');
+    rTw = moveToNode(rTw, findAdjacentMinionNode(rTw), CONTENT_REGISTRY);
+    const eTw = rTw.combat!.enemies[0];
+    eTw.defId = 'boss_time_eater';
+    eTw.hp = 300;
+    rTw.combat!.timeEaterCounter = 11;
+    rTw.combat!.energy = 10;
+    rTw.combat!.playerStatuses.double_tap = 1;
+    rTw.combat!.hand = [{ uid: 'dt_tw', defId: 'ic_strike', upgrades: 0 }];
+    rTw = playCardAction(rTw, 'dt_tw', eTw.uid, CONTENT_REGISTRY);
+    expect(rTw.combat!.forceEndTurn).toBe(true);
+    expect(rTw.combat!.timeEaterCounter).toBe(0); // did NOT increment to 1 for cancelled copy 2
+    expect(rTw.combat!.cardsPlayedThisTurn).toBe(1);
+
+    // 3. Havoc playing a choice card (True Grit+) defers post-hooks until the choice resolves!
+    let rHav = createNewRun('ironclad', 8032, CONTENT_REGISTRY, 0, 'dev');
+    rHav = moveToNode(rHav, findAdjacentMinionNode(rHav), CONTENT_REGISTRY);
+    const eHav = rHav.combat!.enemies[0];
+    eHav.defId = 'boss_time_eater';
+    eHav.hp = 300;
+    rHav.combat!.timeEaterCounter = 0;
+    rHav.combat!.energy = 10;
+    rHav.combat!.drawPile = [{ uid: 'tg_top', defId: 'ic_true_grit', upgrades: 1 }];
+    rHav.combat!.hand = [
+      { uid: 'hav_card', defId: 'ic_havoc', upgrades: 0 },
+      { uid: 'fodder_1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'fodder_2', defId: 'ic_defend', upgrades: 0 },
+    ];
+    rHav = playCardAction(rHav, 'hav_card', undefined, CONTENT_REGISTRY);
+    expect(rHav.combat!.pendingChoice).not.toBeNull();
+    // Neither True Grit+ nor Havoc post-hooks should have fired yet while choice is open!
+    expect(rHav.combat!.timeEaterCounter).toBe(0);
+
+    // Resolve True Grit+'s exhaust choice -> NOW both True Grit+ and Havoc post-hooks fire!
+    rHav = resolveCombatChoiceAction(rHav, ['fodder_1'], CONTENT_REGISTRY);
+    expect(rHav.combat!.pendingChoice).toBeNull();
+    expect(rHav.combat!.timeEaterCounter).toBe(2);
+    expect(rHav.combat!.exhaustPile.some((c) => c.uid === 'tg_top')).toBe(true);
+
+    // 4. Burst duplicating True Grit+ fires pre/post hooks for both copies across two choices!
+    let rBurst = createNewRun('ironclad', 8033, CONTENT_REGISTRY, 0, 'dev');
+    rBurst = moveToNode(rBurst, findAdjacentMinionNode(rBurst), CONTENT_REGISTRY);
+    const eBurst = rBurst.combat!.enemies[0];
+    eBurst.defId = 'boss_time_eater';
+    eBurst.hp = 300;
+    rBurst.combat!.timeEaterCounter = 0;
+    rBurst.combat!.energy = 10;
+    rBurst.combat!.playerStatuses.burst = 1;
+    rBurst.combat!.hand = [
+      { uid: 'tg_burst', defId: 'ic_true_grit', upgrades: 1 },
+      { uid: 'f1', defId: 'ic_strike', upgrades: 0 },
+      { uid: 'f2', defId: 'ic_defend', upgrades: 0 },
+      { uid: 'f3', defId: 'ic_defend', upgrades: 0 },
+    ];
+    rBurst = playCardAction(rBurst, 'tg_burst', undefined, CONTENT_REGISTRY);
+    expect(rBurst.combat!.pendingChoice).not.toBeNull();
+    expect(rBurst.combat!.timeEaterCounter).toBe(0);
+    rBurst = resolveCombatChoiceAction(rBurst, ['f1'], CONTENT_REGISTRY);
+    // Copy 1 finished (counter=1) and Copy 2 opened its own choice!
+    expect(rBurst.combat!.timeEaterCounter).toBe(1);
+    expect(rBurst.combat!.pendingChoice).not.toBeNull();
+    rBurst = resolveCombatChoiceAction(rBurst, ['f2'], CONTENT_REGISTRY);
+    expect(rBurst.combat!.pendingChoice).toBeNull();
+    expect(rBurst.combat!.timeEaterCounter).toBe(2);
+  });
 });

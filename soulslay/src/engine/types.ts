@@ -221,6 +221,20 @@ export interface CombatChoice {
   remainingTargetUid?: string;
   remainingVfxStyle?: AttackVfxStyle;
   remainingXValue?: number;
+  remainingCardDamageDelta?: number;
+  remainingCardBlockDelta?: number;
+  /** Extra duplicated plays (Echo Form / Double Tap / Burst) queued after current copy finishes. */
+  remainingDuplicatePlays?: {
+    remainingCopies: number;
+    card: CardInstance;
+    cardType: CardType;
+    fullSteps: EffectStep[];
+  };
+  /** Deferred per-play scaling & post-hooks for Havoc-played cards that spawned a pendingChoice. */
+  deferredPostHooks?: {
+    card: CardInstance;
+    cardType: CardType;
+  }[];
   /** Played card waiting to be moved to discard/exhaust after choice completes. */
   pendingCardToDispose?: {
     card: CardInstance;

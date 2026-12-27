@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.19 (Round 2 Task #14: Design Docs Sync & Legacy `artMap.ts` Cleanup — OTA Only)
+- **Docs & Art Hygiene (`docs/gen_effect_order.md`, `docs/gen_ui.md`, `artMap.ts`):** Synced `gen_effect_order.md` and `gen_ui.md` with all v4.x mechanics (Orbs, Stars, Osty, Divinity, Intangible, Buffer, Artifact negative stats, Enemy Thorns, Choked, Vault, Conclude choreography, Time Eater/Heart counters, 2.5D free-roam Spectral Mist barriers, Shop Purify, 58 SVG status sigils), and pruned 10 orphaned legacy prototype entries (`sunken_crypt`, `hollow_thief`, and 8 dead prototype enemy IDs) from `artMap.ts`.
+
 ### Content v4.0.18 (Round 2 Task #13 Fix: RewardScreen Full-Satchel Auto-Dismantle Badge — OTA Only)
 - **RewardScreen Full-Satchel Badge (`OverlayScreens.tsx`):** Rendered `Satchel Full — Auto-Dismantled (+✦ {dismantledForSouls} Souls)` in `RewardScreen` when `r.relicMergeInfo?.dismantledForSouls` is set, completing full-satchel parity across Event, Shop, and Combat Reward screens.
 

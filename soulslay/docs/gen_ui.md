@@ -6,7 +6,7 @@
    - **Zero system sans-serif chrome:** Use antique book-serif (`Crimson Pro` / `Georgia`) & display serif (`Cinzel`)—never `Inter` or `system-ui` dashboards.
    - **Zero plain HTML rectangles, dashed dropzones, or OS scrollbars:** Every button is a hand-cut pointed StS banner or borderless engraved link; rugs and folios use chamfered tapestry/parchment silhouettes and custom dark-brass scrollbars.
    - **Zero HTML progress bars, Jira tag pills, or cookie-bar dialogs:** Represent relic merge progress with **glowing Soul-Gem diamond pips**, attribute growth with **sigils + segmented brass pips + a live pulsing Hero standee**, and confirmations as clean borderless whispers.
-   - **Zero OS emojis in HUD/cards:** Use custom hand-inked SVG game glyphs (`HeartIcon`, `SoulFlameIcon`, `BloodDropIcon`, `EnergyOrbSvg`, `RelicArtIcon`, `CardStackIcon`).
+   - **Zero OS emojis in HUD/cards/combat:** Use custom hand-inked SVG game glyphs (`HeartIcon`, `SoulFlameIcon`, `BloodDropIcon`, `EnergyOrbSvg`, `RelicArtIcon`, `CardStackIcon`, and all 58 `StatusSigilIcon` SVGs).
 2. **Do not add a UI component unless it's for a good reason.** Every element on screen must earn its space—if information can live directly on the world, character, card, or map, don't add another bar, box, pill, or modal.
 3. **Icons & Silhouettes First, Details on Examination:** Communicate at a glance with vivid iconography and distinct shapes; tuck math, rules, and drop tables behind touch-friendly inspection.
 4. **Zero Mental Math & Clear Feedback:** Show live effective damage, incoming damage vs. Block, lethal indicators, Before → After previews, and vivid outcome showcases—never mutate state silently.
@@ -19,7 +19,7 @@
 Soulslay uses a unified **Gothic Paper-Craft Diorama** aesthetic (Paper Mario × Dark Souls):
 - **Layered Cardboard Theater Stage & Explicit Per-Background Ground-Y Rule:** Combat arenas and the Bonfire sanctuary are hand-cut dark-fantasy pop-up dioramas. **Never guess character vertical placement based on viewport form factor:** every battle background MUST declare an explicit `groundYPercent` (measured from the top of the background's painted floor) plus balanced `heroXPercent` (inward from the left edge, ~`23%`) and `enemyRightPercent` (~`14%`) in `BIOME_STAGE_SPECS` (`artMap.ts`), and `.combat-arena` MUST anchor both Hero and Enemy feet directly to that exact `groundYPercent` with crisp contact shadows.
 - **Paper-Cutout Standees:** Heroes and enemies are simplified, expressive grimdark **matte cardstock standees** with bold hand-inked silhouettes, crisp **pale-parchment cutout edges**, and tabletop drop shadows.
-- **30/30 Unique Card Artworks:** Every single card has its own unique Dark Paper Cardboard vignette — zero reused card art (enforced by automated test).
+- **330+ StS 1+2 Cards & 48/48 Unique Bespoke Enemy Standees:** Strictly type-separated semantic card art (Skills never receive weapon/dagger art; Attacks never receive shield/prayer art) and 100% unique bespoke Dark Paper Cardboard standees across all 48 enemies and bosses (enforced by automated tests).
 - **Matte Cardstock UI Chrome:** Warm charcoal/kraft panels (`#221c19`), crisp parchment borders (`#574a3e` / `#b7a387`), hard tabletop shadows (`0 3px 0 #090708`), zero glossy SaaS blur pills or OS emojis in headers.
 - **2.5D Paper-Craft Motion Language:**
   - Gentle paper standee idle sway
@@ -53,9 +53,9 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 
 ### A. Combat Screen
 - **Spatial Layout (16:9 Landscape):**
-  - Left: Hero standee, Block badge, HP bar with **delayed golden trailing damage bar**, Stance & clickable Status tags, Energy Orb + clickable `Draw` pile.
-  - Right: 1–3 Enemy standees with clickable **live Intent badges** (showing exact incoming damage + enemy's fixed `Drops:` list on tap), HP bars with trailing drain, clickable Status tags, and target highlight ring.
-  - Bottom (Layer 4, above stage): Fanned illustrated hand (`overflow: visible`, locked `min-height`) + smart `End Turn` button + clickable `Disc` / `Exh` piles.
+  - Left: Hero standee, Block badge, HP bar with **delayed golden trailing damage bar**, Stance, Defect Orbs / Regent Stars / Necrobinder Osty HUD, clickable SVG Status tags, Energy Orb + clickable `Draw` pile.
+  - Right: 1–3 Enemy standees with clickable **live Intent badges** (clamped under `Intangible`, showing exact incoming damage + enemy's fixed `Drops:` list on tap), Boss Mechanic Counters (`Time Eater` `X/12` Time Warp clock & `Corrupt Heart` `remaining/200` Invincible cap meter), HP bars with trailing drain, clickable SVG Status tags, and target highlight ring.
+  - Bottom (Layer 4, above stage): Fanned illustrated hand (`overflow: visible`, locked `min-height`) + smart `End Turn` button + clickable `Disc` / `Exh` piles + modal-aware keyboard hotkeys (`1–9`, `E`, `Esc`).
 - **Live Combat Aids (Target UX Improvements):**
   - **Color-Coded Card Numbers:** Boosted damage/block renders in **green** (`#7ef0b8`), weakened renders in **red** (`#ff7b7b`).
   - **Dynamic Keyword Callout Stack:** Selecting/hovering a card with keywords (`Doom`, `Wrath`, `Calm`, `Penance`, `Exhaust`, `Retain`, `Vulnerable`, `Weak`, `Frail`, `Poison`, `Bleed`) displays compact parchment keyword callout chips beside the hand — zero guesswork.
@@ -64,14 +64,13 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
   - **Smart End Turn Highlight:** Glows warm ember-gold when 0 playable cards remain in hand.
   - **Insufficient-Energy Shake:** Tapping an unaffordable card shakes the Energy Orb with a brief red flash.
 
-### B. World Map Screen
-- **Full-Bleed StS Aged Parchment Scroll:** Warm weathered parchment fills the entire map viewport with hand-inked topography doodles, compass rose, borderless inked node icons, and hand-drawn ink rings—zero permanent sidebar box and zero dashed biome rectangles.
-- **Interactive Navigation:**
-  - **Pulsing Reachable Ring:** Adjacent nodes you can travel to right now gently pulse ember-ink so valid next moves pop immediately.
-  - **Double-Tap-to-Travel:** Tap once to inspect a node in the compact floating bottom-center travel strip, tap again (or click the strip button) to travel immediately.
-  - **Node Loot & Enemy Preview:** Selecting a Minion/Elite/Boss node shows which enemies wait there **and their fixed card drops** right in the floating travel strip so you can plan farming runs from the map.
-  - **Locked Shortcut Preview:** Show locked one-way shortcuts as faint `🔒` dotted ink trails that unlock into active routes when cleared.
-  - **Compact Map Legend:** Subtle bottom-left key (`🔥 Bonfire · ⚔ Minion · ☠ Elite · 👑 Boss · 🪙 Shop · ❓ Event · 🎁 Cache`).
+### B. World Map Screen (2.5D Free-Roam Continental Atlas)
+- **6-Region Interconnected Dark-Fantasy Continent:** Full-bleed high-resolution terrain + 2.5D Paper-Mario architectural standees + walkability collision mask across all 6 biomes (`Exordium Outskirts`, `Overgrown Undercroft`, `The Sunken City`, `The Hive & Gloam`, `The Beyond Citadel`, `Glory & Abyssal Heart`).
+- **Free-Roam Controls & Fog of War:**
+  - **WASD / Arrow Keys (Web) + Virtual Joystick (Mobile):** Free movement constrained by the continent walkability mask; hostile enemies/elites/bosses auto-trigger on proximity while friendly POIs (Bonfires, Shops, Events, Caches) discover on proximity and open via Interact button or click.
+  - **Normal vs. DEV Mode:** Release default `'normal'` mode uses a memoized Lantern Fog-of-War cutout mask + 2-zoom toggle (`Gaming 1× 2.5D` / `Overview`); `'dev'` mode reveals the entire atlas, enables free mouse-wheel zoom, and displays a live telemetry HUD.
+  - **Spectral Mist Region Barriers:** Undefeated gate bosses seal the next region behind visible glowing Spectral Mist barriers and free-roam/fast-travel locks until slain.
+  - **Bonfire Fast Travel:** Lit Bonfires allow instant fast travel across unlocked regions.
 
 ### C. Bonfire Hub Screen
 - **Atmospheric Framing:** Translucent dark cardstock panel framed so the glowing cardboard Bonfire diorama remains visible around it.
@@ -84,7 +83,7 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 ### D. Events, Rewards & Shop
 - **Events:** Visual **Outcome Showcase** displaying actual gained Relic card (with effect & merge/equip badge), actual gained/upgraded `<CardView />`, stat-delta pills, and a `320 ms` accidental double-tap guard on `"Return to Map"`.
 - **Rewards:** Show explicit `"✓ Added <Card> to your deck!"` / `"Claimed ✓"` confirmation badges; warn softly if leaving an unclaimed Relic behind.
-- **Shop:** Clear `"SOLD"` stamp, affordable/unaffordable visual contrast, and `"Merges! Lv.X → Lv.Y"` preview on owned relics.
+- **Shop:** Clear `"SOLD"` wax stamp, affordable/unaffordable visual contrast, `"Merges! Lv.X → Lv.Y"` preview on owned relics, and **Purify in Ash** single-use deck/Curse removal ritual.
 
 ---
 
@@ -114,4 +113,4 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 ## 5. Shell APK + GitHub OTA Architecture
 
 - **`soulslay/VERSION` (Shell APK, `1.1`, `versionCode 11`):** Stable Capacitor wrapper (`MainActivity.load()` pre-boot `ServerPath`, `OtaUpdater.java` SHA-256 + Zip-Slip protection, `SoulslayOtaPlugin.applyUpdate()` user-triggered reload, `allowBackup="false"`).
-- **`soulslay/CONTENT_VERSION` (OTA Content, `0.5.2`):** Full playable web/art/engine bundle packaged into non-LFS `soulslay/ota/v1/soulslay_ota.zip` + `manifest.json` served via GitHub raw URLs.
+- **`soulslay/CONTENT_VERSION` (OTA Content, `v4.x`, tracked in `CONTENT_VERSION`):** Full playable web/art/engine bundle packaged into non-LFS `soulslay/ota/v1/soulslay_ota.zip` + `manifest.json` served via GitHub raw URLs.

@@ -30,12 +30,6 @@ export const BIOME_STAGE_SPECS: Record<string, BiomeStageSpec> = {
     heroXPercent: 23,
     enemyRightPercent: 14,
   },
-  sunken_crypt: {
-    bg: './art/bg_crypt.webp',
-    groundYPercent: 82,
-    heroXPercent: 23,
-    enemyRightPercent: 14,
-  },
   sunken_city: {
     bg: './art/bg_crypt.webp',
     groundYPercent: 82,
@@ -75,7 +69,6 @@ export function getBiomeBg(biomeId: string | undefined): string {
 
 export function getHeroArt(classId: string): string {
   switch (classId) {
-    case 'hollow_thief':
     case 'silent':
       return './art/hero_hollow_thief.webp';
     case 'defect':
@@ -93,14 +86,6 @@ export function getHeroArt(classId: string): string {
 
 export function getEnemyArt(enemyDefId: string): string {
   const known: Record<string, string> = {
-    hollow_soldier: './art/enemy_hollow_soldier.webp',
-    ashen_hound: './art/enemy_ashen_hound.webp',
-    hollow_archer: './art/enemy_hollow_archer.webp',
-    black_iron_sentinel: './art/enemy_black_iron_sentinel.webp',
-    crypt_skeleton: './art/enemy_crypt_skeleton.webp',
-    plague_acolyte: './art/enemy_plague_acolyte.webp',
-    bone_warden: './art/enemy_bone_warden.webp',
-    ashen_warden_boss: './art/enemy_ashen_warden_boss.webp',
     // ALL 29 Bespoke StS 1 + StS 2 Minion & Elite Standees (ZERO shared enemy art!)
     cultist: './art/enemy_cultist.webp',
     jaw_worm: './art/enemy_jaw_worm.webp',

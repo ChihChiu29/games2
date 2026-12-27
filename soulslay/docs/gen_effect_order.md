@@ -7,64 +7,61 @@ This document is the **single source of truth** for the exact execution order of
 ## 1. Golden Rule: Single-Source-of-Truth Live Previews
 
 **The UI must never display raw base numbers when modifiers are active.**
-- **Enemy Intent Damage:** Displayed intent damage MUST be computed by the exact same `previewEnemyIntentDamage(combat, enemy)` function used during enemy attack execution. Applying `Weak`, gaining/removing `Vulnerable`, entering `Wrath`, or an enemy gaining `Strength` **immediately** updates the displayed intent number.
+- **Enemy Intent Damage:** Displayed intent damage MUST be computed by the exact same `previewEnemyIntentDamage(combat, enemy)` function used during enemy attack execution. Applying `Weak`, gaining/removing `Vulnerable`, entering `Wrath`, gaining `Intangible` (clamps each hit to `1`, preserving `0`-damage hits), or an enemy gaining `Strength` **immediately** updates the displayed intent number.
   - Visual cues:
-    - Effective < Base (e.g. enemy is `Weak`): show reduced number in **teal/green** alongside struck-through base damage.
+    - Effective < Base (e.g. enemy is `Weak` or player has `Intangible`): show reduced number in **teal/green** alongside struck-through base damage.
     - Effective > Base (e.g. `Strength`, `Vulnerable`, `Wrath`): show boosted number in **bright crimson**.
-- **Player Hand Card Numbers:** Displayed damage and block values on cards in hand MUST be computed by `previewCardDamage(...)` and `previewCardBlock(...)`:
-  - **Default (not pointed at any enemy):** Uses **ONLY player info** (`Strength`, `Arcana`, `Wrath`, `Weak`, `Endurance`, `Dexterity`, `Frail`) with `target = null`.
-  - **Actively pointed at a specific enemy** (dragging targeting arrow over an enemy, or card selected + hovering an enemy): Dynamically includes that specific enemy's modifiers (e.g., `Vulnerable` ×1.5) and `☠ LETHAL` check.
+- **Player Hand Card Numbers:** Displayed damage and block values on cards in hand MUST be computed by `computeLiveCardMetrics(...)` / `previewCardDamage(...)` / `previewCardBlock(...)`:
+  - **Default (not pointed at any enemy):** Uses **ONLY player info** (`Strength`, `Arcana`, `Accuracy` for Shivs, `Wrath` ×2, `Divinity` ×3, `Weak`, `Endurance`, `Dexterity`, `Frail`, per-card dynamic scaling) with `target = null`.
+  - **Actively pointed at a specific enemy** (dragging targeting arrow over an enemy, or card selected + hovering an enemy): Dynamically includes that specific enemy's modifiers (e.g., `Vulnerable` ×1.5, `Bane` Poison double-hit) and `LETHAL` check.
 
 ---
 
 ## 2. Combat Lifecycle & Turn Phase Order
 
 ### Phase A: Battle Start (Once)
-1. Initialize `maxEnergy` from `Focus` attribute (`3`, `+1` at Focus 10, `+2` at Focus 22).
+1. Initialize `maxEnergy` from `Focus` attribute (`3`, `+1` at Focus 10, `+2` at Focus 22), Orb slots (`3` for Defect, `1` for all other classes so cross-class Orb cards always work), and Necrobinder's `10` base `ostyHp` / `bone_armor`.
 2. Apply starting `Block` from `Endurance` attribute (`+1` per point).
 3. Apply innate `Strength` from `Might` attribute (`+1` per 3 points).
 4. Shuffle deck into `drawPile` with `Innate` cards placed on top.
-5. Fire **`onBattleStart`** relics in equipped left-to-right order (e.g. *Ember Prism*, *Iron Bulwark*, *Blood Chalice*, *Serpent Idol*).
-6. Begin Turn 1 (Phase B).
+5. Apply Boss Relic combat-start drawbacks (e.g., *Philosopher's Stone* grants all enemies `+1 Strength`).
+6. Fire **`onBattleStart`** relics in equipped left-to-right order (e.g. *Ember Prism*, *Cracked Core*, *Bound Phylactery*, *Pure Water*, *Divine Right*, *Ashen Ring*).
+7. Begin Turn 1 (Phase B).
 
 ### Phase B: Start of Player Turn
-1. Increment `turn` counter.
-2. Reset `energy = maxEnergy` (note: Turn 1 `onBattleStart` bonus energy like *Ember Prism* is preserved on Turn 1).
-3. Clear remaining `block` (skipped on Turn 1 so starting Block from Endurance / *Iron Bulwark* is preserved).
-4. Reset per-turn counters (`attacksPlayedThisTurn = 0`, `cardsPlayedThisTurn = 0`).
-5. Process player start-of-turn buffs:
-   - `Ritual`: gain `+X Strength` (Turn 2+).
-   - `Regen`: heal `X HP`, then decrement `Regen` by 1.
-6. Process player start-of-turn DoTs (mitigated by **Ward** attribute, up to -60%):
+1. Increment `turn` counter; reset `heartDamageThisTurn = 0` and `echoFormUsedThisTurn = false`.
+2. Turn 2+ expirations: clear `flame_barrier`, trigger `blasphemy` lethal check, tick `bias` (`-1 Focus`, bypassing Artifact), `wraith_form` (`-1 Dexterity`, bypassing Artifact), `devotion` (`+Mantra`), `deva` (`+Energy`), `berserk` (`+Energy`), `fasting` (`-1 Energy`), `demon_form` / `ritual` (`+Strength`), `noxious` (`+Poison` to all enemies), and `intangible` (`-1`).
+3. Reset `energy = maxEnergy` (+ `nextTurnEnergy` + `Plasma` Orb passives; Turn 1 `onBattleStart` bonus energy is preserved).
+4. Clear remaining `block` (skipped on Turn 1, or if `barricade` / `blur` is active; `blur` decrements by 1). Apply `nextTurnBlock`.
+5. Reset per-turn counters (`attacksPlayedThisTurn = 0`, `cardsPlayedThisTurn = 0`, `discardedThisTurn = 0`).
+6. Process `Regen`: heal `X HP` and decrement by 1 — **skipped on Turn 1 if already at full HP** so no stack is wasted.
+7. Process player start-of-turn DoTs (mitigated by **Ward** attribute, up to -60%):
    - `Poison`: take `Ward(poison)` HP loss (ignores Block), decrement `Poison` by 1.
    - `Bleed`: take `Ward(bleed)` HP loss (ignores Block), halve `Bleed` (`-ceil(bleed/2)`).
    - Check player defeat.
-7. Draw hand: base `5` cards + `Insight` extra-draw roll (`+1` card if triggered).
-8. Fire **`onTurnStart`** relics in equipped order (e.g. *Scholar's Lens* on Turn 1).
+8. Draw hand: base `5` cards + `nextTurnDraw` + `Insight` extra-draw roll (`+1` card if triggered). Drawing `Void` loses `1` Energy; drawing `Endless Agony` adds a copy to hand (respecting hand limit `10`).
+9. Fire **`onTurnStart`** relics in equipped order (e.g. *Ring of the Snake*, *Scholar's Lens* on Turn 1).
 
 ### Phase C: Playing a Card (Action Resolution)
-1. Validate playability (`!unplayable`, `cost <= energy`, valid living target if `single_enemy`).
-2. Deduct `energy`, remove card from `hand`, increment `cardsPlayedThisTurn` (and `attacksPlayedThisTurn` if Attack).
-3. Apply stance card-play triggers (`Penance`: `+2 Block`).
-4. Execute each `EffectStep` in the card's `effects` array **strictly in order** (stopping immediately if combat ends mid-card):
-   - Each damage hit checks enemy `Doom >= remaining HP` immediately after HP loss, and fires `onEnemyKilled` if slain.
-5. Move played card to `exhaustPile` (if `Power` or `Exhaust`) or `discardPile`.
-6. Fire relics in order:
-   1. **`onCardPlayed`**
-   2. **`onAttackPlayed`** (if Attack) or **`onSkillPlayed`** (if Skill)
-7. Check combat end (victory/defeat).
+1. Validate playability (`!unplayable`, `!pendingChoice`, `!forceEndTurn`, `getEffectiveCardCost <= energy` or `isXCost`, `starCost <= stars`, `requireAllAttacks`, `requireOnlyAttackInHand`, `requireEmptyDraw`, valid living target if `single_enemy`).
+2. Deduct `energy` (all remaining energy for X-cost) and `starCost`; remove card from `hand`; fire shared pre-hooks (`cardsPlayedThisTurn`, `Choke` HP loss on enemies, `Rage` Block on Attacks, `Pain` Curse HP loss, `Penance` +2 Block, `After Image` Block).
+3. Resolve double-play buffs (`Echo Form` first card/turn, `Double Tap` next Attack, `Burst` next Skill) and execute each `EffectStep` **strictly in order** (pausing cleanly if an interactive `CombatChoice` opens and resuming remaining steps on confirm; stopping immediately if combat ends or lethal `Thorns` kills the player):
+   - Each Attack hit against an enemy with `thorns > 0` triggers enemy `Thorns` retaliation (absorbed by Block/Osty/Intangible/Buffer, NOT amplified by Wrath/Vulnerable, does NOT strip Plated Armor or trigger player Thorns loops, stops multi-hit loops if fatal).
+   - `Corrupt Heart` caps HP loss at `200` per turn (`heartDamageThisTurn`).
+   - Each HP loss checks enemy `Doom >= remaining HP` for instant execution.
+   - `Artifact` blocks positive `DEBUFF_STATUSES` (including `fasting`, `choked`) AND negative `strength`/`dexterity`/`focus_orb` debuffs; `temp_strength_down` (`Piercing Wail`, `Dark Shackles`) skips `gain_strength` if Artifact blocked `-Strength`.
+   - `Havoc` (`play_top_draw_and_exhaust`) enforces card restrictions, fires pre/post card-play hooks, and triggers per-play scaling (`Rampage`, `Glass Knife`, `Streamline`, `Steam Barrier`).
+4. Move played card: `Power` cards leave play cleanly (do NOT enter `exhaustPile`); `Exhaust` cards trigger `onCardExhausted` (`Feel No Pain`, `Dark Embrace`, `Sentinel`); others move to `discardPile`.
+5. Fire shared post-hooks: Boss reactions (`Curiosity` on Power, `Beat of Death`, `Time Eater` 12-card `Time Warp`), `lastCardType`, and relics (`onCardPlayed` → `onAttackPlayed` / `onSkillPlayed`).
+6. If `forceExtraTurn` (`Vault`): run Phase D + Phase F skipping enemy turns. If `forceEndTurn` (`Conclude`): leave `forceEndTurn = true` on `CombatState` (blocking further plays) so UI runs full sequential enemy turn choreography.
 
 ### Phase D: End of Player Turn
-1. Process player end-of-turn buffs:
-   - `Metallicize`: gain `+X Block`.
-2. Resolve remaining cards in `hand`:
-   - `Retain` cards remain in `hand`.
-   - `Ethereal` cards move to `exhaustPile`.
-   - All other cards move to `discardPile`.
-3. Decrement **player-turn** temporary debuffs by 1:
-   - `Weak` (affects player's attacks) → `-1`.
-   - `Frail` (affects player's block cards) → `-1`.
-   - *(Note: `Vulnerable` on the player does **NOT** decrement here — it affects incoming enemy attacks and decrements in Phase F!)*
+1. Process player end-of-turn buffs: `Metallicize`, `Plated Armor`, `Like Water` (if in Calm), `Combust` (-1 HP, AoE damage), and Defect Orb passives (`Lightning`, `Frost`, `Dark` charge).
+2. Process end-of-turn hand penalties (`Burn`, `Regret`, `Doubt`).
+3. Exit `Divinity` stance to `'none'` (triggering `Mental Fortress` Block and returning `Flurry of Blows` from discard pile).
+4. Resolve remaining cards in `hand`: `Ethereal` exhausts; `Retain` (or `retain_hand` / `Equilibrium`) stays (`Sands of Time` reduces cost by 1); all others move to `discardPile`.
+5. Expire `Flex` `strength_down` (bypassing Artifact) and clear turn-only buffs (`double_tap`, `burst`, `rage`, `no_draw`, `retain_hand`, enemy `choked`).
+6. Decrement player `Weak` and `Frail` by 1, then apply any `Doubt` Weak so it persists into the next turn.
 
 ### Phase E: Enemy Turn (Left-to-Right, Sequentially Paced per Living Enemy)
 > **Pacing Rule:** The goal is for the player to clearly understand what happened — enemies resolve **one-by-one** in the UI with a readable beat (~560 ms) between each enemy's action (see [gen_ui.md](gen_ui.md#4-action-pacing--deliberate-delays)), while the underlying engine step functions remain pure and synchronous for deterministic testing.
@@ -94,24 +91,24 @@ For each living enemy in order:
 ## 3. Canonical Damage & Block Pipelines
 
 ### Player Attack Damage → Enemy (`previewCardDamage`)
-1. `dmg = baseDamage`
-2. `+ player.strength`
-3. `+ computeArcanaBonus(attributes)` *(only if `scaleArcana` is true)*
-4. `× 2` (floored) if `stance === 'wrath'`
-5. `× 0.75` (floored) if `player.weak > 0`
-6. `× 1.5` (floored) if `target.vulnerable > 0`
-7. Clamp `max(0, dmg)`
-8. Subtract from `target.block` (unless `ignoreBlock`), then subtract remainder from `target.hp`.
-9. Check `target.doom >= target.hp` → instant Doom execution.
+1. `dmg = baseDamage + (player.strength * strengthMult)`
+2. `+ player.accuracy` *(if `isShiv`)* + `computeArcanaBonus(attributes)` *(if `scaleArcana`)*
+3. `× 3` if `stance === 'divinity'`, else `× 2` if `stance === 'wrath'` (floored)
+4. `× 0.75` (floored) if `player.weak > 0`
+5. `× 1.5` (floored) if `target.vulnerable > 0`
+6. Clamp `max(0, dmg)`
+7. Subtract from `target.block` (unless `ignoreBlock`), clamp remaining HP loss to `200 - heartDamageThisTurn` for `boss_corrupt_heart`, then subtract remainder from `target.hp`.
+8. Check `target.doom >= target.hp` → instant Doom execution; trigger enemy `thorns` retaliation on Attack hits.
 
 ### Enemy Attack Damage → Player (`previewEnemyIntentDamage`)
 1. `dmg = intent.damage + enemy.strength`
 2. `× 0.75` (floored) if `enemy.weak > 0`
-3. `× 2` (floored) if `player.stance === 'wrath'`
-4. `× 1.5` (floored) if `player.vulnerable > 0`
-5. Clamp `max(0, dmg)`
-6. Subtract from `player.block`, then subtract remainder from `player.hp`.
-7. If unblocked HP loss > 0: trigger `onTakeDamage` relics and `player.thorns`.
+3. `× 2` (floored) if `player.stance === 'wrath'` *(skipped for Thorns)*
+4. `× 1.5` (floored) if `player.vulnerable > 0` *(skipped for Thorns)*
+5. If `player.intangible > 0 && dmg > 1`, clamp `dmg = 1`
+6. Clamp `max(0, dmg)`
+7. Subtract from `player.block`, then from Necrobinder's `ostyHp` (`bone_armor`), then check `Buffer` (cancels 1 HP loss), then subtract remainder from `player.hp`.
+8. If unblocked HP loss > 0: strip `1 Plated Armor` *(skipped for Thorns)*, trigger `onTakeDamage` relics, `player.thorns`, and `flame_barrier` *(skipped for Thorns)*.
 
 ### Player Card Block (`previewCardBlock`)
 1. `blk = baseBlock + computeCardBlockBonus(attributes) + player.dexterity`
@@ -132,4 +129,10 @@ For each living enemy in order:
 | `Poison` | Either | Start of owner's turn (HP loss, ignores Block) | `-1` after ticking |
 | `Bleed` | Either | Start of owner's turn (HP loss, ignores Block) | `-ceil(stacks/2)` after ticking |
 | `Doom` | Enemy | Checked after every HP loss or Doom application (`Doom >= HP` → instant kill) | Never decays |
-| `Strength` / `Dexterity` | Either | Persistent for combat | Never decays |
+| `Strength` / `Dexterity` / `Focus` | Either | Persistent for combat (negative applications blocked by `Artifact`) | Never decays (unless `Flex`/`Bias`/`Wraith Form`) |
+| `Artifact` | Either | Negates next debuff or negative stat loss (`Strength`/`Dexterity`/`Focus`/`Fasting`/`Choked`) | `-1` when triggered |
+| `Intangible` | Player | Clamps incoming attack/Thorns damage > 1 down to 1 (reflected in intent preview) | `-1` at Start of Turn 2+ |
+| `Buffer` | Player | Prevents next unblocked HP loss completely | `-1` when triggered |
+| `Osty` / `Bone Armor` | Player | Intercepts incoming attack damage after Block, before HP | Reduced by absorbed damage |
+| `Thorns` | Either | Retaliates against every incoming Attack hit (no Wrath/Vuln scaling, no Thorns loop) | Never decays |
+| `Choked` | Enemy | Loses X HP whenever player plays a card | Cleared at End of Player Turn (Phase D) |

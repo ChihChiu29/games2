@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.26 (Round 5 Task #4: Prevent `WorldMapScreen` Global `Enter`/`Space` from Hijacking Focused Buttons — OTA Only)
+- **Keyboard Focus Safety (`WorldMapScreen.tsx`):** Guarded the `Enter`/`Space` interact shortcut so pressing `Enter` or `Space` while a button or link has keyboard focus activates that control instead of hijacking it to interact with a nearby Bonfire/Shop.
+
 ### Content v4.2.25 (Round 5 Task #3 Fix: Zero Hand-Tray Protrusion at 540p/620p — OTA Only)
 - **540p Hand-Tray Clearance (`styles.css`):** Tightened `.hand-row` in `@media (max-height: 640px)` (`min-height: 174px; padding: 20px 10px 10px; margin-top: -8px;`) and scaled `.game-card.illustrated-card` (`118×168px`) + `.hand-row.compact-hand .game-card.illustrated-card` (`114×162px`) in `@media (max-height: 620px)` so hand cards sit at `0px` protrusion above `.combat-bottom` on both 540p and 480p viewports.
 

@@ -256,6 +256,12 @@ export function WorldMapScreen({
         e.preventDefault();
         toggleViewMode();
       } else if (k === 'e' || k === 'enter' || k === ' ') {
+        if (
+          (k === 'enter' || k === ' ') &&
+          (e.target as HTMLElement | null)?.closest('button, a, input, select, textarea, [role="button"]')
+        ) {
+          return;
+        }
         const near = getNearbyInteractableNode({
           ...stateRef.current,
           playerX: heroPosRef.current.x,

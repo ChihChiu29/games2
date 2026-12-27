@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.2 (No Rectangular Menus Rule + Hand-Cut Altar Choices & Dropped Soul Bloodstain — OTA Only)
+- **No Rectangular Menus Rule (`AGENTS.md`, `docs/gen_ui.md`):** Codified the local rule that no menu, folio, choice button, stat plaque, or bloodstain banner may be a plain rectangle — all menus must use hand-cut / deckled-parchment / notched-ribbon silhouettes.
+- **Hand-Drawn Altar & Dropped Soul Overhaul (`styles.css`, `WorldMapScreen.tsx`, `OverlayScreens.tsx`):** Replaced rectangular `.event-folio`, `.event-choice-ribbon`, `.outcome-stat-tag`, `.map-node-popover`, `.rune-plaque-card`, and `.hud-bloodstain-inline` boxes with organic hand-cut deckled-parchment and pointed-ribbon silhouettes; replaced the map Bloodstain circle with a hand-inked crimson soul-flame sigil and wrapped the DeathScreen dropped-soul notice in a torn crimson ribbon scroll.
+
 ### Content v4.1.1 (Bonfire Attribute Hints: Plain-English Current Effect Descriptions — OTA Only)
 - **Clear Attribute Effects (`BonfireScreen.tsx`):** Replaced cryptic `+x → +y` delta shorthand on Bonfire Level-Up attribute plaques and Ember Altar summary whispers with clear, plain-English descriptions of each attribute's current active effect (e.g., `"Start battle with 2 Strength (attacks deal 2 more damage)."`).
 

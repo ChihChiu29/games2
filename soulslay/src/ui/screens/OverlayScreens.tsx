@@ -591,19 +591,19 @@ export function DeathScreen({
       <div className="souls-banner-band band-crimson">
         <h1 className="souls-banner-title title-crimson">YOU DIED</h1>
       </div>
-      <p style={{ maxWidth: 460, fontSize: 13, color: '#d8c5be', textShadow: '0 2px 6px #000', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <div className="bloodstain-whisper-scroll">
         {state.bloodstain ? (
           <>
-            <BloodDropIcon size={15} style={{ color: '#ff5c5c' }} />
+            <BloodDropIcon size={16} style={{ color: '#ff6b6b', flexShrink: 0 }} />
             <span>
-              {state.bloodstain.souls} Souls remain as a Bloodstain at{' '}
-              {state.map.nodes[state.bloodstain.nodeId]?.name}.
+              {state.bloodstain.souls} Dropped Souls flicker as a Bloodstain at{' '}
+              <strong>{state.map.nodes[state.bloodstain.nodeId]?.name}</strong>.
             </span>
           </>
         ) : (
-          'Minions have risen once more.'
+          <span>Minions have risen once more.</span>
         )}
-      </p>
+      </div>
       <button className="btn btn-crimson" onClick={onRespawn} data-testid="btn-respawn">
         Awaken at Bonfire
       </button>

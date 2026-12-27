@@ -4,7 +4,7 @@
 
 1. **This is a GAME, not a presentation or office software.** Never use typical web/SaaS/office UI patterns—prefer vivid, lively, tactile, graphical ways to show info:
    - **Zero system sans-serif chrome:** Use antique book-serif (`Crimson Pro` / `Georgia`) & display serif (`Cinzel`)—never `Inter` or `system-ui` dashboards.
-   - **Zero plain HTML rectangles, dashed dropzones, or OS scrollbars:** Every button is a hand-cut pointed StS banner or borderless engraved link; rugs and folios use chamfered tapestry/parchment silhouettes and custom dark-brass scrollbars.
+   - **No Rectangular Menus (Hand-Drawn / Hand-Cut Only):** No menu, altar folio, choice button, popover, stat plaque, or dropped-soul/bloodstain banner may ever be a plain rectangle (`border-radius` box). Every menu and interactive panel MUST use an organic hand-cut / deckled-parchment / notched-ribbon / carved-tablet silhouette (`clip-path` polygon, hand-drawn SVG frame, or wax seal) with custom dark-brass scrollbars.
    - **Zero HTML progress bars, Jira tag pills, or cookie-bar dialogs:** Represent relic merge progress with **glowing Soul-Gem diamond pips**, attribute growth with **sigils + segmented brass pips + a live pulsing Hero standee**, and confirmations as clean borderless whispers.
    - **Zero OS emojis in HUD/cards/combat:** Use custom hand-inked SVG game glyphs (`HeartIcon`, `SoulFlameIcon`, `BloodDropIcon`, `EnergyOrbSvg`, `RelicArtIcon`, `CardStackIcon`, and all 58 `StatusSigilIcon` SVGs).
 2. **Do not add a UI component unless it's for a good reason.** Every element on screen must earn its space—if information can live directly on the world, character, card, or map, don't add another bar, box, pill, or modal.

@@ -948,14 +948,22 @@ export function WorldMapScreen({
                     </g>
                   )}
 
-                  {/* Bloodstain Drop */}
+                  {/* Hand-Inked Dropped Soul / Bloodstain Flame Sigil */}
                   {hasBloodstain && (
-                    <g transform={`translate(${radius - 2}, ${-radius + 2})`}>
-                      <circle r={9 * iconScale} fill="#8f1818" stroke="#f0d9b8" strokeWidth="1.5" />
+                    <g transform={`translate(${radius - 1}, ${-radius + 2}) scale(${iconScale})`}>
+                      <ellipse cx="0" cy="6" rx="8" ry="3.2" fill="rgba(120, 14, 18, 0.55)" />
                       <path
-                        d="M0 -4 C2.5 -1 3.5 1 3.5 2.5 A3.5 3.5 0 0 1 -3.5 2.5 C-3.5 1 -2.5 -1 0 -4 Z"
-                        fill="#ffb8b8"
+                        d="M0 -11 C4.5 -5.5 7.5 -1 6.2 4.5 C5 8 2.6 9.5 0 9.5 C-2.6 9.5 -5 8 -6.2 4.5 C-7.5 -1 -4.5 -5.5 0 -11 Z"
+                        fill="#a61c22"
+                        stroke="#22080a"
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
                       />
+                      <path
+                        d="M0 -6.5 C2.4 -2.8 3.6 0.5 2.8 3.8 C2.1 6.2 1.1 7.2 0 7.2 C-1.1 7.2 -2.1 6.2 -2.8 3.8 C-3.6 0.5 -2.4 -2.8 0 -6.5 Z"
+                        fill="#ff9e8a"
+                      />
+                      <circle cx="0" cy="2.8" r="1.6" fill="#fff1d6" />
                     </g>
                   )}
 

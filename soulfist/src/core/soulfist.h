@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.4"
+#define SOULFIST_VERSION "0.5"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -280,6 +280,7 @@ typedef enum {
     GS_SHRINE_MENU,
     GS_OVERWORLD,
     GS_PAUSE,
+    GS_VICTORY,
     GS_GAME_OVER
 } GameScreen;
 
@@ -442,6 +443,7 @@ void draw_title_screen(const Game *g);
 void draw_shrine_menu(const Game *g);
 void draw_overworld_screen(const Game *g);
 void draw_pause_menu(const Game *g);
+void draw_victory_screen(const Game *g);
 void draw_game_over_screen(const Game *g);
 
 /* core/save.c */

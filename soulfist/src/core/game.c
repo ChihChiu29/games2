@@ -302,7 +302,13 @@ static void kill_enemy(Game *g, int idx, int dir) {
         g->lock_x = -1;
         g->lcd_invert = 4;
         g->has_save = game_save(g);
-        show_banner(g, "BOSS VANQUISHED! SHRINE REMATCH UNLOCKED");
+        if (g->area == NUM_AREAS - 1 && !g->boss_rematch) {
+            show_banner(g, "FINAL BOSS FALLS! WALK RIGHT ->");
+        } else if (g->area + 1 < NUM_AREAS && !g->boss_rematch) {
+            show_banner(g, "BOSS VANQUISHED! EXIT RIGHT ->");
+        } else {
+            show_banner(g, "BOSS VANQUISHED! SHRINE REMATCH UNLOCKED");
+        }
         sound_play(SFX_LEVELUP);
     }
 }
@@ -558,6 +564,20 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         g->eq_wpn = (g->eq_wpn + 1 >= g->bag_count) ? -1 : (g->eq_wpn + 1);
     } else if ((tap & IN_WPN_PREV) && g->bag_count > 0) {
         g->eq_wpn = (g->eq_wpn < 0) ? (g->bag_count - 1) : (g->eq_wpn - 1);
+    }
+
+    /* Auto-discover Soul Shrines (including pre-boss Shrine 1) when walking past them! */
+    if (!g->in_boss_fight) {
+        for (int s = 0; s < SHRIN_PER_AREA; s++) {
+            if (!g->shrine_found[g->area][s] && fabsf(p->x - g->shrine_x[s]) < 42.0f) {
+                g->shrine_found[g->area][s] = 1;
+                g->last_shrine_area = g->area;
+                g->last_shrine_idx = s;
+                g->has_save = game_save(g);
+                show_banner(g, "SHRINE DISCOVERED!");
+                sound_play(SFX_SHRINE);
+            }
+        }
     }
 
     /* Reclaim Soul Lantern on walk-over! */
@@ -978,6 +998,44 @@ static void update_enemies(Game *g) {
     }
 }
 
+static void start_ng_plus(Game *g) {
+    g->ng_plus++;
+    g->world_seed = hash_u32(g->world_seed ^ (uint32_t)(g->ng_plus * 2654435761u + g->frame));
+    if (!g->world_seed) g->world_seed = 0x501F157u;
+    g->rng = g->world_seed;
+    memset(g->shrine_found, 0, sizeof(g->shrine_found));
+    memset(g->boss_defeated, 0, sizeof(g->boss_defeated));
+    g->lantern_active = 0;
+    for (int a = 0; a < NUM_AREAS; a++) {
+        for (int m = 0; m < 4; m++) {
+            g->area_mod_table[a][m] = (uint8_t)(1 + (hash_u32(g->world_seed + (uint32_t)a * 17u + (uint32_t)m * 53u) % (MOD_COUNT - 1)));
+        }
+        g->area_art_x[a] = 620.0f + (float)(hash_u32(g->world_seed + (uint32_t)a * 71u) % 420);
+    }
+    g->screen = GS_PLAYING;
+    load_area(g, AREA_SLUMS, 0, 0);
+    g->has_save = game_save(g);
+    char b[44];
+    snprintf(b, sizeof(b), "NEW GAME+ %d BEGINS!", g->ng_plus);
+    show_banner(g, b);
+    sound_play(SFX_LEVELUP);
+}
+
+/* Helper: collect discovered (area, shrine) pairs for gated Shrine Warp */
+static int build_warp_list(const Game *g, int out_area[NUM_AREAS * SHRIN_PER_AREA], int out_shrine[NUM_AREAS * SHRIN_PER_AREA]) {
+    int n = 0;
+    for (int a = 0; a < NUM_AREAS; a++) {
+        for (int s = 0; s < SHRIN_PER_AREA; s++) {
+            if (g->shrine_found[a][s]) {
+                out_area[n] = a;
+                out_shrine[n] = s;
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
 void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     uint16_t tap = (uint16_t)(inp & ~prev_inp);
     g->frame++;
@@ -994,6 +1052,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 else if (act == 2) { g->screen = GS_PLAYING; load_area(g, g->pending_area, g->pending_shrine, 0); g->has_save = game_save(g); }
                 else if (act == 3) { g->screen = GS_PLAYING; load_area(g, g->last_shrine_area, g->last_shrine_idx, 0); }
                 else if (act == 4) { if (!game_continue(g)) game_new_world(g, g->world_seed ^ (uint32_t)(g->frame * 2654435761u)); }
+                else if (act == 5) { start_ng_plus(g); }
                 g->fade_level = 3; g->fade_dir = -1; g->fade_timer = 4;
             } else if (g->fade_dir < 0 && g->fade_level <= 0) {
                 g->fade_level = 0; g->fade_dir = 0;
@@ -1043,6 +1102,47 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         }
         return;
     }
+    if (g->screen == GS_VICTORY) {
+        sound_tick(0);
+        if (tap & (IN_UP | IN_DOWN)) g->menu_cursor = 1 - g->menu_cursor;
+        if ((tap & (IN_PUNCH | IN_START)) && g->fade_dir == 0) {
+            if (g->menu_cursor == 0) {
+                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 5;
+            } else {
+                game_save(g);
+                g->has_save = game_has_save();
+                g->menu_cursor = 0;
+                g->screen = GS_TITLE;
+            }
+        } else if (tap & IN_ESC) {
+            game_save(g);
+            g->has_save = game_has_save();
+            g->menu_cursor = 0;
+            g->screen = GS_TITLE;
+        }
+        return;
+    }
+    if (g->screen == GS_OVERWORLD) {
+        sound_tick(0);
+        if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % NUM_AREAS;
+        if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + NUM_AREAS - 1) % NUM_AREAS;
+        if ((tap & (IN_PUNCH | IN_START)) && g->fade_dir == 0) {
+            int a = g->menu_cursor;
+            if (g->shrine_found[a][0] || g->shrine_found[a][1]) {
+                g->pending_area = a;
+                g->pending_shrine = g->shrine_found[a][0] ? 0 : 1;
+                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
+            } else {
+                sound_play(SFX_BLOCK);
+            }
+        }
+        if (tap & (IN_ESC | IN_BLOCK)) {
+            g->screen = GS_SHRINE_MENU;
+            g->menu_tab = 1;
+            g->menu_cursor = 0;
+        }
+        return;
+    }
     if (g->screen == GS_PLAYING && (tap & IN_ESC)) {
         g->screen = GS_PAUSE;
         g->menu_cursor = 0;
@@ -1052,7 +1152,12 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         sound_tick(0);
         if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 5; g->menu_cursor = 0; }
         if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 4) % 5; g->menu_cursor = 0; }
-        int max_c = (g->menu_tab == 0) ? 5 : (g->menu_tab == 1 ? NUM_AREAS : (g->menu_tab == 2 ? (g->bag_count ? g->bag_count : 1) : 1));
+        int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
+        int warp_n = build_warp_list(g, wa, ws);
+        int max_c = (g->menu_tab == 0) ? 5 :
+                    (g->menu_tab == 1) ? (warp_n + 1) :
+                    (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) : 1;
+        if (g->menu_cursor >= max_c) g->menu_cursor = 0;
         if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % max_c;
         if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c;
         if (tap & (IN_PUNCH | IN_START)) {
@@ -1070,8 +1175,14 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     sound_play(SFX_LEVELUP);
                 }
             } else if (g->menu_tab == 1) {
-                g->pending_area = g->menu_cursor; g->pending_shrine = 0;
-                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
+                if (g->menu_cursor < warp_n) {
+                    g->pending_area = wa[g->menu_cursor];
+                    g->pending_shrine = ws[g->menu_cursor];
+                    g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
+                } else {
+                    g->screen = GS_OVERWORLD;
+                    g->menu_cursor = g->area;
+                }
             } else if (g->menu_tab == 2 && g->menu_cursor < g->bag_count) {
                 g->eq_wpn = g->menu_cursor;
                 g->has_save = game_save(g);
@@ -1113,6 +1224,18 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             char b[44]; snprintf(b, sizeof(b), "BOSS: %s!", BOSS_DEFS[g->area].name);
             show_banner(g, b);
             sound_play(SFX_BOSS);
+        }
+        /* Area Exit Gate after Boss Defeat: advance to next area or trigger Victory/NG+! */
+        if (g->boss_defeated[g->area] && !g->in_boss_fight && g->player.x >= AREA_LEN - 26.0f && g->fade_dir == 0) {
+            if (g->area + 1 < NUM_AREAS) {
+                g->pending_area = g->area + 1;
+                g->pending_shrine = 0;
+                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 2;
+            } else {
+                g->screen = GS_VICTORY;
+                g->menu_cursor = 0;
+                sound_play(SFX_LEVELUP);
+            }
         }
     }
 
@@ -1170,10 +1293,22 @@ typedef struct { int type; int idx; float y; } DrawItem;
 void game_render(const Game *g) {
     if (g->screen == GS_TITLE)     { draw_title_screen(g); return; }
     if (g->screen == GS_OVERWORLD) { draw_overworld_screen(g); return; }
+    if (g->screen == GS_VICTORY)   { draw_victory_screen(g); return; }
 
     tilemap_draw(g);
     for (int s = 0; s < SHRIN_PER_AREA; s++) {
         draw_shrine(g, g->shrine_x[s], g->shrine_found[g->area][s]);
+    }
+    /* Glowing Area Exit Gate indicator after Boss Defeat */
+    if (g->boss_defeated[g->area] && !g->in_boss_fight) {
+        int gx = (int)((AREA_LEN - 36) - g->cam_x);
+        if (gx > -48 && gx < SCREEN_W + 48 && ((g->frame / 12) & 1) == 0) {
+            const char *lbl = (g->area + 1 < NUM_AREAS) ? "NEXT AREA >" : "VICTORY >";
+            int bx = gx - 34;
+            if (bx > SCREEN_W - 76) bx = SCREEN_W - 76;
+            fb_rect_outline(bx, 72, 72, 13, SH_INK, SH_PALE);
+            fb_text(bx + 4, 76, lbl, SH_PALE);
+        }
     }
     draw_lantern(g);
 

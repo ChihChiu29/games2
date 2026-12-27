@@ -398,11 +398,32 @@ void draw_shrine_menu(const Game *g) {
         }
         fb_text(34, 134, "J:LEVEL UP   A/D:TAB   ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 1) {
-        fb_text(34, 46, "WARP TO OVERWORLD / AREA:", SH_PALE);
+        fb_text(34, 46, "DISCOVERED SHRINES:", SH_PALE);
+        int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
+        int warp_n = 0;
         for (int a = 0; a < NUM_AREAS; a++) {
-            snprintf(buf, sizeof(buf), "%c %s %s", (g->menu_cursor == a) ? '>' : ' ',
-                     AREA_NAMES[a], g->boss_defeated[a] ? "[CLEAR]" : "");
-            fb_text(34, 62 + a * 14, buf, (g->menu_cursor == a) ? SH_PALE : SH_MINT);
+            for (int s = 0; s < SHRIN_PER_AREA; s++) {
+                if (g->shrine_found[a][s]) { wa[warp_n] = a; ws[warp_n] = s; warp_n++; }
+            }
+        }
+        int total = warp_n + 1; /* +1 for OVERWORLD MAP */
+        int vis = 5;
+        int start = 0;
+        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
+        if (start + vis > total) start = total - vis;
+        if (start < 0) start = 0;
+        for (int row = 0; row < vis && (start + row) < total; row++) {
+            int idx = start + row;
+            if (idx < warp_n) {
+                snprintf(buf, sizeof(buf), "%c %s S%d%s",
+                         (g->menu_cursor == idx) ? '>' : ' ',
+                         AREA_NAMES[wa[idx]], ws[idx] + 1,
+                         g->boss_defeated[wa[idx]] ? " [OK]" : "");
+            } else {
+                snprintf(buf, sizeof(buf), "%c OVERWORLD MAP",
+                         (g->menu_cursor == idx) ? '>' : ' ');
+            }
+            fb_text(34, 60 + row * 13, buf, (g->menu_cursor == idx) ? SH_PALE : SH_MINT);
         }
         fb_text(34, 134, "J:WARP HERE   A/D:TAB   ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 2) {
@@ -441,14 +462,37 @@ void draw_overworld_screen(const Game *g) {
     fb_box(16, 12, SCREEN_W - 32, SCREEN_H - 24, SH_TEAL);
     fb_text_center(22, "-- OVERWORLD MAP --", SH_PALE);
     for (int a = 0; a < NUM_AREAS; a++) {
+        int unlocked = (g->shrine_found[a][0] || g->shrine_found[a][1]);
+        const char *tag = g->boss_defeated[a] ? "[CLEAR]" : (unlocked ? "[OPEN]" : "[LOCKED]");
         char buf[44];
-        snprintf(buf, sizeof(buf), "%c %d. %-14s %s",
-                 (g->menu_cursor == a) ? '>' : ' ', a + 1, AREA_NAMES[a],
-                 g->boss_defeated[a] ? "[BOSS KO]" : "[ACTIVE]");
-        fb_box(34, 42 + a * 28, SCREEN_W - 68, 22, (g->menu_cursor == a) ? SH_INK : SH_TEAL);
-        fb_text(44, 50 + a * 28, buf, SH_PALE);
+        snprintf(buf, sizeof(buf), "%c %d. %-13s %s",
+                 (g->menu_cursor == a) ? '>' : ' ', a + 1, AREA_NAMES[a], tag);
+        fb_box(28, 42 + a * 28, SCREEN_W - 56, 22, (g->menu_cursor == a) ? SH_INK : SH_TEAL);
+        fb_text(38, 50 + a * 28, buf, unlocked ? SH_PALE : SH_MINT);
     }
-    fb_text_center(166, "W/S:SELECT   J:TRAVEL", SH_PALE);
+    fb_text_center(166, "W/S:SELECT  J:TRAVEL  ESC:BACK", SH_PALE);
+}
+
+void draw_victory_screen(const Game *g) {
+    fb_clear(SH_INK);
+    fb_box(18, 16, SCREEN_W - 36, SCREEN_H - 32, SH_TEAL);
+    fb_box(34, 28, SCREEN_W - 68, 36, SH_INK);
+    fb_text_2x(108, 35, "VICTORY!", SH_PALE);
+    char buf[48];
+    int arts = 0;
+    for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) arts++;
+    fb_box(34, 72, SCREEN_W - 68, 52, SH_INK);
+    snprintf(buf, sizeof(buf), "CYCLE: NG+%d   LEVEL: %02d", g->ng_plus, g->level);
+    fb_text_center(82, buf, SH_PALE);
+    snprintf(buf, sizeof(buf), "SOULS: %05d  RELICS: %d/%d", g->souls, arts, ART_COUNT);
+    fb_text_center(96, buf, SH_MINT);
+    fb_text_center(110, "SHADOW JIMMY VANQUISHED!", SH_PALE);
+
+    fb_box(66, 132, SCREEN_W - 132, 38, SH_INK);
+    snprintf(buf, sizeof(buf), "%c BEGIN NG+%d (KEEP GEAR)", g->menu_cursor == 0 ? '>' : ' ', g->ng_plus + 1);
+    fb_text(78, 141, buf, g->menu_cursor == 0 ? SH_PALE : SH_MINT);
+    fb_text(78, 155, g->menu_cursor == 1 ? "> SAVE & QUIT TO TITLE" : "  SAVE & QUIT TO TITLE",
+            g->menu_cursor == 1 ? SH_PALE : SH_MINT);
 }
 
 void draw_pause_menu(const Game *g) {

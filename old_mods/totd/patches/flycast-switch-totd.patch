@@ -1,0 +1,993 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0115233..7de9300 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -201,7 +201,9 @@ if(NINTENDO_SWITCH)
+ 	else()
+ 		add_executable(${PROJECT_NAME} core/emulator.cpp)
+ 	endif()
+-	if(USE_GLES)
++	if(USE_GLES2)
++		target_compile_definitions(${PROJECT_NAME} PRIVATE GLES GLES2)
++	elseif(USE_GLES)
+ 		target_compile_definitions(${PROJECT_NAME} PRIVATE GLES)
+ 	endif()
+ 	# asio
+diff --git a/core/audio/audiobackend_sdl2.cpp b/core/audio/audiobackend_sdl2.cpp
+index 7396f59..3ce849f 100644
+--- a/core/audio/audiobackend_sdl2.cpp
++++ b/core/audio/audiobackend_sdl2.cpp
+@@ -134,8 +134,10 @@ public:
+ 		if (wait) {
+ 			while (sample_count + samples > sample_buffer_size) {
+ 				stream_mutex.unlock();
+-				read_wait.Wait();
++				bool signaled = read_wait.Wait(20);
+ 				stream_mutex.lock();
++				if (!signaled)
++					break;
+ 			}
+ 		}
+ 
+diff --git a/core/build.h b/core/build.h
+index 6ea5355..2c5116e 100755
+--- a/core/build.h
++++ b/core/build.h
+@@ -61,6 +61,9 @@
+ 
+ #ifdef __SWITCH__
+ #define FEAT_NO_RWX_PAGES
++#define FEAT_SHREC DYNAREC_JIT
++#define FEAT_AREC DYNAREC_NONE
++#define FEAT_DSPREC DYNAREC_NONE
+ #endif
+ 
+ //defaults
+diff --git a/core/cfg/option.cpp b/core/cfg/option.cpp
+index 575622c..e023204 100644
+--- a/core/cfg/option.cpp
++++ b/core/cfg/option.cpp
+@@ -135,8 +135,13 @@ Option<bool> SerialPTY("Debug.SerialPTY");
+ Option<bool> GDB("Debug.GDBEnabled");
+ Option<int> GDBPort("Debug.GDBPort", debugger::DEFAULT_PORT);
+ Option<bool> GDBWaitForConnection("Debug.GDBWaitForConnection");
++#ifdef __SWITCH__
++Option<bool> UseReios("UseReios", true);
++Option<bool> FastGDRomLoad("FastGDRomLoad", true);
++#else
+ Option<bool> UseReios("UseReios");
+ Option<bool> FastGDRomLoad("FastGDRomLoad", false);
++#endif
+ Option<bool> RamMod32MB("Dreamcast.RamMod32MB", false);
+ 
+ Option<bool> OpenGlChecks("OpenGlChecks", false, "validate");
+@@ -200,12 +205,29 @@ Option<int> VirtualGamepadVibration("VirtualGamepadVibration", 20, "input");
+ Option<int> VirtualGamepadTransparency("VirtualGamepadTransparency", 37, "input");
+ 
+ std::array<Option<MapleDeviceType>, 4> MapleMainDevices {
++#ifdef __SWITCH__
++	Option<MapleDeviceType>("device1", MDT_Keyboard, "input"),
++	Option<MapleDeviceType>("device2", MDT_None, "input"),
++	Option<MapleDeviceType>("device3", MDT_SegaController, "input"),
++	Option<MapleDeviceType>("device4", MDT_None, "input"),
++#else
+ 	Option<MapleDeviceType>("device1", MDT_SegaController, "input"),
+ 	Option<MapleDeviceType>("device2", MDT_None, "input"),
+ 	Option<MapleDeviceType>("device3", MDT_None, "input"),
+ 	Option<MapleDeviceType>("device4", MDT_None, "input"),
++#endif
+ };
+ std::array<std::array<Option<MapleDeviceType>, 2>, 4> MapleExpansionDevices {{
++#ifdef __SWITCH__
++	{{Option<MapleDeviceType>("device1.1", MDT_None, "input"),
++	Option<MapleDeviceType>("device1.2", MDT_None, "input")}},
++
++	{{Option<MapleDeviceType>("device2.1", MDT_None, "input"),
++	Option<MapleDeviceType>("device2.2", MDT_None, "input")}},
++
++	{{Option<MapleDeviceType>("device3.1", MDT_SegaVMU, "input"),
++	Option<MapleDeviceType>("device3.2", MDT_None, "input")}},
++#else
+ 	{{Option<MapleDeviceType>("device1.1", MDT_SegaVMU, "input"),
+ 	Option<MapleDeviceType>("device1.2", MDT_SegaVMU, "input")}},
+ 
+@@ -214,6 +236,7 @@ std::array<std::array<Option<MapleDeviceType>, 2>, 4> MapleExpansionDevices {{
+ 
+ 	{{Option<MapleDeviceType>("device3.1", MDT_None, "input"),
+ 	Option<MapleDeviceType>("device3.2", MDT_None, "input")}},
++#endif
+ 
+ 	{{Option<MapleDeviceType>("device4.1", MDT_None, "input"),
+ 	Option<MapleDeviceType>("device4.2", MDT_None, "input")}},
+diff --git a/core/hw/mem/addrspace.cpp b/core/hw/mem/addrspace.cpp
+index 8cf3722..6804c12 100644
+--- a/core/hw/mem/addrspace.cpp
++++ b/core/hw/mem/addrspace.cpp
+@@ -6,6 +6,9 @@
+ #include "hw/sh4/sh4_mem.h"
+ #include "oslib/oslib.h"
+ #include "oslib/virtmem.h"
++#ifdef __SWITCH__
++#include "rend/TexCache.h"
++#endif
+ #include <cassert>
+ 
+ namespace addrspace
+@@ -171,6 +174,10 @@ void DYNACALL writet(u32 addr, T data)
+ 		addr <<= (iirf & HANDLER_MAX);
+ 		addr >>= (iirf & HANDLER_MAX);
+ 
++#ifdef __SWITCH__
++		if (unlikely(ptr == &vram[0]))
++			vramNotifyWriteOffset(addr);
++#endif
+ 		*(T *)&((u8 *)ptr)[addr] = data;
+ 	}
+ 	else
+diff --git a/core/hw/pvr/pvr_mem.cpp b/core/hw/pvr/pvr_mem.cpp
+index 4b809d6..cebc362 100644
+--- a/core/hw/pvr/pvr_mem.cpp
++++ b/core/hw/pvr/pvr_mem.cpp
+@@ -10,6 +10,9 @@
+ #include "hw/holly/sb.h"
+ #include "hw/holly/holly_intc.h"
+ #include "serialize.h"
++#ifdef __SWITCH__
++#include "rend/TexCache.h"
++#endif
+ 
+ static u32 pvr_map32(u32 offset32);
+ 
+@@ -101,6 +104,9 @@ static void YUV_ConvertMacroBlock(const u8 *datap)
+ 	TA_YUV_TEX_CNT++;
+ 
+ 	YUV_Block384(datap, &vram[YUV_dest]);
++#ifdef __SWITCH__
++	vramNotifyWriteRange(YUV_dest, 15 * YUV_x_size * 2 + 32);
++#endif
+ 
+ 	YUV_dest+=32;
+ 
+@@ -230,7 +236,11 @@ void DYNACALL pvr_write32p(u32 addr, T data)
+ 	if (vaddr >= fb_watch_addr_start && vaddr < fb_watch_addr_end)
+ 		fb_dirty = true;
+ 
+-	*(T *)&vram[pvr_map32(addr)] = data;
++	const u32 mapped = pvr_map32(addr);
++#ifdef __SWITCH__
++	vramNotifyWriteOffset(mapped);
++#endif
++	*(T *)&vram[mapped] = data;
+ }
+ template void pvr_write32p<u8, false>(u32 addr, u8 data);
+ template void pvr_write32p<u8, true>(u32 addr, u8 data);
+@@ -270,7 +280,11 @@ void DYNACALL TAWriteSQ(u32 address, const SQBuffer *sqb)
+ 		if (path64b)
+ 		{
+ 			// 64b path
+-			SQBuffer *dest = (SQBuffer *)&vram[address_w & VRAM_MASK];
++			const u32 voff = address_w & VRAM_MASK;
++#ifdef __SWITCH__
++			vramNotifyWriteRange(voff, sizeof(SQBuffer));
++#endif
++			SQBuffer *dest = (SQBuffer *)&vram[voff];
+ 			*dest = *sq;
+ 		}
+ 		else
+@@ -326,7 +340,13 @@ void DYNACALL pvr_write_area4(u32 addr, T data)
+ 	if (access32)
+ 		pvr_write32p(addr, data);
+ 	else
+-		*(T*)&vram[addr & VRAM_MASK] = data;
++	{
++		const u32 voff = addr & VRAM_MASK;
++#ifdef __SWITCH__
++		vramNotifyWriteOffset(voff);
++#endif
++		*(T*)&vram[voff] = data;
++	}
+ }
+ template void pvr_write_area4<u8, false>(u32 addr, u8 data);
+ template void pvr_write_area4<u16, false>(u32 addr, u16 data);
+diff --git a/core/hw/sh4/dyna/blockmanager.cpp b/core/hw/sh4/dyna/blockmanager.cpp
+index e9817f7..1fd04f1 100644
+--- a/core/hw/sh4/dyna/blockmanager.cpp
++++ b/core/hw/sh4/dyna/blockmanager.cpp
+@@ -481,7 +481,7 @@ void RuntimeBlockInfo::Discard()
+ 
+ void RuntimeBlockInfo::SetProtectedFlags()
+ {
+-#ifdef __SWITCH2__
++#if defined(__SWITCH__) || defined(__SWITCH2__)
+ 	// no page faults there, so no write-protected pages: every block checks its code
+ 	this->read_only = false;
+ 	unprotected_blocks++;
+diff --git a/core/hw/sh4/dyna/driver.cpp b/core/hw/sh4/dyna/driver.cpp
+index 2c41f45..922154b 100644
+--- a/core/hw/sh4/dyna/driver.cpp
++++ b/core/hw/sh4/dyna/driver.cpp
+@@ -431,6 +431,10 @@ bool rdv_writeMemImmediate(u32 addr, int size, void*& ptr, bool& isRam, u32& phy
+ 	if (!translateAddress(addr, size, MMU_TT_DWRITE, physAddr, block))
+ 		return false;
+ 	ptr = addrspace::writeConst(physAddr, isRam, size);
++#ifdef __SWITCH__
++	if (isRam && addrspace::getVramOffset((u8 *)ptr) != (u32)-1)
++		return false;
++#endif
+ 
+ 	return true;
+ }
+diff --git a/core/hw/sh4/sh4_mem.cpp b/core/hw/sh4/sh4_mem.cpp
+index 196cdf5..7f395f5 100644
+--- a/core/hw/sh4/sh4_mem.cpp
++++ b/core/hw/sh4/sh4_mem.cpp
+@@ -12,6 +12,9 @@
+ #include "hw/mem/addrspace.h"
+ #include "hw/sh4/modules/mmu.h"
+ #include "cfg/option.h"
++#ifdef __SWITCH__
++#include "rend/TexCache.h"
++#endif
+ 
+ #ifdef STRICT_MODE
+ #include "sh4_cache.h"
+@@ -209,6 +212,9 @@ void WriteMemBlock_nommu_dma(u32 dst, u32 src, u32 size)
+ 
+ 	if (dst_ismem && src_ismem)
+ 	{
++#ifdef __SWITCH__
++		vramNotifyWritePtr(dst_ptr, size);
++#endif
+ 		memcpy(dst_ptr, src_ptr, size);
+ 	}
+ 	else if (src_ismem)
+@@ -231,6 +237,9 @@ void WriteMemBlock_nommu_ptr(u32 dst, const u32 *src, u32 size)
+ 
+ 	if (dst_ismem)
+ 	{
++#ifdef __SWITCH__
++		vramNotifyWritePtr(dst_ptr, size);
++#endif
+ 		memcpy(dst_ptr, src, size);
+ 	}
+ 	else
+@@ -263,6 +272,9 @@ void WriteMemBlock_nommu_sq(u32 dst, const SQBuffer *src)
+ 	SQBuffer *pdst = (SQBuffer *)GetMemPtr(dst, sizeof(SQBuffer));
+ 	if (pdst != nullptr)
+ 	{
++#ifdef __SWITCH__
++		vramNotifyWritePtr(pdst, sizeof(SQBuffer));
++#endif
+ 		*pdst = *src;
+ 	}
+ 	else
+diff --git a/core/oslib/virtmem.h b/core/oslib/virtmem.h
+index a5fc72c..3a38e00 100644
+--- a/core/oslib/virtmem.h
++++ b/core/oslib/virtmem.h
+@@ -1,13 +1,13 @@
+ #pragma once
+ #include "types.h"
+ 
+-#if defined(_WIN32) || defined(__APPLE__) || defined(__SWITCH2__)
++#if defined(_WIN32) || defined(__APPLE__) || defined(__SWITCH2__) || defined(__SWITCH__)
+ #define DECLARE_CODE_CACHE(Name, Size) static u8 *Name;
+ #elif defined(__ANDROID__)
+ #define DECLARE_CODE_CACHE(Name, Size) alignas(4096) static u8 Name[Size];
+ #elif defined(__OpenBSD__)
+ #define DECLARE_CODE_CACHE(Name, Size) alignas(4096) static u8 Name[Size] __attribute__((section(".openbsd.mutable")));
+-#elif defined(__unix__) || defined(__SWITCH__) || defined(__HAIKU__)
++#elif defined(__unix__) || defined(__HAIKU__)
+ #define DECLARE_CODE_CACHE(Name, Size) alignas(4096) static u8 Name[Size] __attribute__((section(".text")));
+ #else
+ #error Unknown platform for dynarec code cache declaration
+diff --git a/core/rend/TexCache.cpp b/core/rend/TexCache.cpp
+index 6d45ead..e019668 100644
+--- a/core/rend/TexCache.cpp
++++ b/core/rend/TexCache.cpp
+@@ -19,6 +19,7 @@
+ #include "hw/pvr/pvr_mem.h"
+ #include "hw/mem/addrspace.h"
+ 
++#include <atomic>
+ #include <mutex>
+ #include <xxhash.h>
+ 
+@@ -34,6 +35,54 @@ const std::array<f32, 16> D_Adjust_LoD_Bias = {
+ };
+ 
+ static std::vector<vram_block*> *VramLocks;
++#ifdef __SWITCH__
++static std::atomic<u8> vramPageLocked[VRAM_SIZE_MAX / PAGE_SIZE];
++
++void vramNotifyWriteOffset(u32 offset)
++{
++	const u32 masked = offset & VRAM_MASK;
++	if (unlikely(vramPageLocked[masked / PAGE_SIZE].load(std::memory_order_acquire) != 0))
++		VramLockedWriteOffset(masked);
++}
++
++void vramNotifyWriteRange(u32 offset, u32 size)
++{
++	if (size == 0)
++		return;
++	const u32 maxPage = VRAM_SIZE / PAGE_SIZE;
++	if (unlikely(size > VRAM_SIZE - PAGE_SIZE))
++	{
++		for (u32 p = 0; p < maxPage; p++)
++			if (unlikely(vramPageLocked[p].load(std::memory_order_acquire) != 0))
++				VramLockedWriteOffset(p * PAGE_SIZE);
++		return;
++	}
++	const u32 startPage = (offset & VRAM_MASK) / PAGE_SIZE;
++	const u32 endPage = ((offset + size - 1) & VRAM_MASK) / PAGE_SIZE;
++	if (startPage <= endPage)
++	{
++		for (u32 p = startPage; p <= endPage; p++)
++			if (unlikely(vramPageLocked[p].load(std::memory_order_acquire) != 0))
++				VramLockedWriteOffset(p * PAGE_SIZE);
++	}
++	else
++	{
++		for (u32 p = startPage; p < maxPage; p++)
++			if (unlikely(vramPageLocked[p].load(std::memory_order_acquire) != 0))
++				VramLockedWriteOffset(p * PAGE_SIZE);
++		for (u32 p = 0; p <= endPage; p++)
++			if (unlikely(vramPageLocked[p].load(std::memory_order_acquire) != 0))
++				VramLockedWriteOffset(p * PAGE_SIZE);
++	}
++}
++
++void vramNotifyWritePtr(void *ptr, u32 size)
++{
++	const u32 offset = addrspace::getVramOffset((u8 *)ptr);
++	if (unlikely(offset != (u32)-1))
++		vramNotifyWriteRange(offset, size);
++}
++#endif
+ 
+ static inline void initVramLocks() {
+ 	if (VramLocks == nullptr)
+@@ -69,6 +118,9 @@ static void vramlock_list_add(vram_block* block)
+ 		// If the list is empty then we need to protect vram, otherwise it's already been done
+ 		if (list.empty() || std::all_of(list.begin(), list.end(), [](vram_block *block) { return block == nullptr; }))
+ 			addrspace::protectVram(i * PAGE_SIZE, PAGE_SIZE);
++#ifdef __SWITCH__
++		vramPageLocked[i].store(1, std::memory_order_release);
++#endif
+ 		auto it = std::find(list.begin(), list.end(), nullptr);
+ 		if (it != list.end())
+ 			*it = block;
+@@ -104,6 +156,9 @@ bool VramLockedWriteOffset(size_t offset)
+ 			}
+ 		}
+ 		list.clear();
++#ifdef __SWITCH__
++		vramPageLocked[addr_hash].store(0, std::memory_order_release);
++#endif
+ 
+ 		addrspace::unprotectVram((u32)(offset & ~PAGE_MASK), PAGE_SIZE);
+ 	}
+diff --git a/core/rend/TexCache.h b/core/rend/TexCache.h
+index 65f5ed9..c589614 100644
+--- a/core/rend/TexCache.h
++++ b/core/rend/TexCache.h
+@@ -43,6 +43,12 @@ struct vram_block
+ bool VramLockedWriteOffset(size_t offset);
+ bool VramLockedWrite(u8* address);
+ 
++#ifdef __SWITCH__
++void vramNotifyWriteOffset(u32 offset);
++void vramNotifyWriteRange(u32 offset, u32 size);
++void vramNotifyWritePtr(void *ptr, u32 size);
++#endif
++
+ void UpscalexBRZ(int factor, u32* source, u32* dest, int width, int height, bool has_alpha);
+ 
+ class BaseTextureCacheData
+diff --git a/core/rend/gles/gles.cpp b/core/rend/gles/gles.cpp
+index 945ecf7..c4a0155 100644
+--- a/core/rend/gles/gles.cpp
++++ b/core/rend/gles/gles.cpp
+@@ -186,14 +186,9 @@ highp vec4 fog_clamp(lowp vec4 col)
+ 
+ lowp vec4 getPaletteEntry(highp float colorIndex)
+ {
+-	highp int color_idx = int(floor(colorIndex * 255.0 + 0.5)) + palette_index;
+-#if TARGET_GL == GLES2 || TARGET_GL == GL2
+-    highp vec2 c = vec2((mod(float(color_idx), 32.0) * 2.0 + 1.0) / 64.0, (float(color_idx / 32) * 2.0 + 1.0) / 64.0);
++	highp float color_idx = floor(colorIndex * 255.0 + 0.5) + float(palette_index);
++	highp vec2 c = vec2((mod(color_idx, 32.0) * 2.0 + 1.0) / 64.0, (floor(color_idx / 32.0) * 2.0 + 1.0) / 64.0);
+ 	return texture(palette, c);
+-#else
+-    highp ivec2 c = ivec2(color_idx % 32, color_idx / 32);
+-	return texelFetch(palette, c, 0);
+-#endif
+ }
+ 
+ #endif
+@@ -518,7 +513,13 @@ void findGLVersion()
+ 			if (gl.gl_major > 3 || gl.gl_minor >= 2)
+ 		    	gl.border_clamp_supported = true;
+ 			gl.prim_restart_supported = false;
++#ifdef __SWITCH__
++			// Switch Mesa Nouveau / Eden mishandles GL_PRIMITIVE_RESTART_FIXED_INDEX (0xFFFFFFFF),
++			// stretching triangle-strip vertices to (0,0); use degenerate triangles instead.
++			gl.prim_restart_fixed_supported = false;
++#else
+ 			gl.prim_restart_fixed_supported = true;
++#endif
+ 			gl.single_channel_format = GL_RED;
+ 		}
+ 		else
+@@ -791,7 +792,11 @@ public:
+ 		addConstant("pp_TriLinear", s->trilinear);
+ 		addConstant("pp_Palette", s->palette);
+ 		addConstant("DIV_POS_Z", s->divPosZ);
++#ifdef __SWITCH__
++		addConstant("DITHERING", 0);
++#else
+ 		addConstant("DITHERING", s->dithering);
++#endif
+ 
+ 		addSource(PixelCompatShader);
+ 		addSource(GouraudSource);
+diff --git a/core/rend/gles/gltex.cpp b/core/rend/gles/gltex.cpp
+index 075b8eb..af37c7a 100644
+--- a/core/rend/gles/gltex.cpp
++++ b/core/rend/gles/gltex.cpp
+@@ -222,15 +222,15 @@ void ReadRTTBuffer()
+ 
+ 	if (config::RenderToTextureBuffer)
+ 	{
+-#ifdef TARGET_VIDEOCORE
+-		// Remove all vram locks before calling glReadPixels
+-		// (deadlock on rpi)
+-		u32 size = w * h * 2;
++#if defined(TARGET_VIDEOCORE) || defined(__SWITCH__)
++		// Remove all vram locks before writing RTT back into vram
++		u32 linestride_bytes = gl.rendContext->fb_W_LINESTRIDE * 8;
++		u32 size = (linestride_bytes ? linestride_bytes : w * 2) * h;
+ 		u32 page_tex_addr = tex_addr & ~PAGE_MASK;
+ 		u32 page_size = size + tex_addr - page_tex_addr;
+ 		page_size = ((page_size - 1) / PAGE_SIZE + 1) * PAGE_SIZE;
+ 		for (u32 page = page_tex_addr; page < page_tex_addr + page_size; page += PAGE_SIZE)
+-			VramLockedWriteOffset(page);
++			VramLockedWriteOffset(page & VRAM_MASK);
+ #endif
+ 
+ 		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+diff --git a/core/rend/gles/postprocess.cpp b/core/rend/gles/postprocess.cpp
+index 357319a..c48082e 100644
+--- a/core/rend/gles/postprocess.cpp
++++ b/core/rend/gles/postprocess.cpp
+@@ -195,7 +195,11 @@ private:
+ 				.addSource(VertexShaderSource);
+ 
+ 		OpenGlSource fragmentShader;
++#ifdef __SWITCH__
++		fragmentShader.addConstant("DITHERING", 0)
++#else
+ 		fragmentShader.addConstant("DITHERING", dither)
++#endif
+ 				.addConstant("INTERLACED", interlaced)
+ 				.addConstant("VGASIGNAL", vga)
+ 				.addSource(PixelCompatShader)
+diff --git a/shell/switch/libnx_vmem.cpp b/shell/switch/libnx_vmem.cpp
+index 3c53204..23bb4dd 100644
+--- a/shell/switch/libnx_vmem.cpp
++++ b/shell/switch/libnx_vmem.cpp
+@@ -1,329 +1,111 @@
+ #if defined(__SWITCH__)
+-#include "hw/sh4/sh4_if.h"
+-#include "hw/mem/addrspace.h"
+ #include "oslib/virtmem.h"
++#include "nswitch.h"
+ 
+ #include <switch.h>
+-#include <malloc.h>
+-#include <unordered_set>
++#include <cstdint>
++#include <cstdlib>
+ 
+ namespace virtmem
+ {
+ 
+-#define siginfo_t switch_siginfo_t
+-
+-// Allocated RAM
+-static void *ramBase;
+-static size_t ramSize;
+-
+-// Reserved memory space
+-static void *reserved_base;
+-static size_t reserved_size;
+-static VirtmemReservation *virtmemReservation;
+-
+-// Mapped regions
+-static Mapping *memMappings;
+-static u32 memMappingCount;
+-
+-static void deleteMappings();
++static Jit jits[4];
+ 
+ bool region_lock(void *start, size_t len)
+ {
+-	const size_t inpage = (uintptr_t)start & PAGE_MASK;
+-	len = (len + inpage + PAGE_SIZE - 1) & ~PAGE_MASK;
+-
+-	Result rc;
+-	uintptr_t start_addr = (uintptr_t)start - inpage;
+-	for (uintptr_t addr = start_addr; addr < (start_addr + len); addr += PAGE_SIZE)
+-	{
+-		rc = svcSetMemoryPermission((void *)addr, PAGE_SIZE, Perm_R);
+-		if (R_FAILED(rc))
+-			ERROR_LOG(VMEM, "Failed to SetPerm Perm_R on %p len 0x%x rc 0x%x", (void*)addr, PAGE_SIZE, rc);
+-	}
+-
+-	return true;
++	// No hardware page-fault VRAM/RAM protection in standalone .xci / Eden mode;
++	// slow-memory software write handlers handle texture cache invalidation safely.
++	return false;
+ }
+ 
+ bool region_unlock(void *start, size_t len)
+ {
+-	const size_t inpage = (uintptr_t)start & PAGE_MASK;
+-	len = (len + inpage + PAGE_SIZE - 1) & ~PAGE_MASK;
+-
+-	Result rc;
+-	uintptr_t start_addr = (uintptr_t)start - inpage;
+-	for (uintptr_t addr = start_addr; addr < (start_addr + len); addr += PAGE_SIZE)
+-	{
+-		rc = svcSetMemoryPermission((void *)addr, PAGE_SIZE, Perm_Rw);
+-		if (R_FAILED(rc))
+-			ERROR_LOG(VMEM, "Failed to SetPerm Perm_Rw on %p len 0x%x rc 0x%x", (void*)addr, PAGE_SIZE, rc);
+-	}
+-
+ 	return true;
+ }
+ 
+-// Implement vmem initialization for RAM, ARAM, VRAM and SH4 context, fpcb etc.
++bool region_set_exec(void *start, size_t len)
++{
++	return false;
++}
+ 
+-// vmem_base_addr points to an address space of 512MB that can be used for fast memory ops.
+-// In negative offsets of the pointer (up to FPCB size, usually 65/129MB) the context and jump table
+-// can be found. If the platform init returns error, the user is responsible for initializing the
+-// memory using a fallback (that is, regular mallocs and falling back to slow memory JIT).
+ bool init(void **vmem_base_addr, void **sh4rcb_addr, size_t ramSize)
+ {
+-	// Allocate RAM
+-	ramSize += sizeof(Sh4RCB);
+-	virtmem::ramSize = ramSize;
+-	ramBase = memalign(PAGE_SIZE, ramSize);
+-	if (ramBase == nullptr) {
+-		ERROR_LOG(VMEM, "memalign(%zx) failed", ramSize);
+-		return false;
+-	}
+-
+-	// Reserve address space
+-	reserved_size = 512_MB + sizeof(Sh4RCB) + ARAM_SIZE_MAX;
+-	virtmemLock();
+-    // virtual mem
+-    reserved_base = virtmemFindCodeMemory(reserved_size, PAGE_SIZE);
+-	if (reserved_base != nullptr)
+-		virtmemReservation = virtmemAddReservation(reserved_base, reserved_size);
+-	virtmemUnlock();
+-	if (reserved_base == nullptr || virtmemReservation == nullptr)
+-	{
+-		ERROR_LOG(VMEM, "virtmemReserve(%zx) failed: base %p res %p", reserved_size, reserved_base, virtmemReservation);
+-		free(ramBase);
+-		return false;
+-	}
+-
+-	constexpr size_t fpcb_size = sizeof(Sh4RCB::fpcb);
+-	void *sh4rcb_base_ptr  = (u8 *)reserved_base + fpcb_size;
+-	Handle process = envGetOwnProcessHandle();
+-
+-	// Now map the memory for the SH4 context, do not include FPCB on purpose (paged on demand).
+-	size_t sz = sizeof(Sh4RCB) - fpcb_size;
+-	DEBUG_LOG(VMEM, "mapping %lx to %p size %zx", (u64)ramBase + fpcb_size, sh4rcb_base_ptr, sz);
+-	Result rc = svcMapProcessCodeMemory(process, (u64)sh4rcb_base_ptr, (u64)ramBase + fpcb_size, sz);
+-	if (R_FAILED(rc))
+-	{
+-		ERROR_LOG(VMEM, "Failed to Map Sh4RCB (%p, %p, %zx) -> %x", sh4rcb_base_ptr, (u8 *)ramBase + fpcb_size, sz, rc);
+-		destroy();
+-		return false;
+-	}
+-	rc = svcSetProcessMemoryPermission(process, (u64)sh4rcb_base_ptr, sz, Perm_Rw);
+-	if (R_FAILED(rc))
+-	{
+-		ERROR_LOG(VMEM, "Failed to set Sh4RCB perms (%p, %zx) -> %x", sh4rcb_base_ptr, sz, rc);
+-		destroy();
+-		return false;
+-	}
+-	*sh4rcb_addr = reserved_base;
+-	*vmem_base_addr = (u8 *)reserved_base + sizeof(Sh4RCB);
+-	NOTICE_LOG(VMEM, "virtmem::init successful");
+-
+-	return true;
++	// Returning false tells addrspace::initMappings() to use regular heap buffers
++	// instead of envGetOwnProcessHandle() + svcMapProcessCodeMemory (hbmenu-only).
++	return false;
+ }
+ 
+ void destroy()
+ {
+-	deleteMappings();
+-	constexpr size_t fpcb_size = sizeof(Sh4RCB::fpcb);
+-	Result rc = svcUnmapProcessCodeMemory(envGetOwnProcessHandle(), (u64)reserved_base + fpcb_size,
+-			(u64)ramBase + fpcb_size, sizeof(Sh4RCB) - fpcb_size);
+-	if (R_FAILED(rc))
+-		ERROR_LOG(VMEM, "Failed to Unmap Sh4RCB -> %x", rc);
+-	if (virtmemReservation != nullptr)
+-	{
+-		virtmemLock();
+-		virtmemRemoveReservation(virtmemReservation);
+-		virtmemUnlock();
+-		virtmemReservation = nullptr;
+-	}
+-	free(ramBase);
+-	ramBase = nullptr;
+-	NOTICE_LOG(VMEM, "virtmem::destroy done");
+ }
+ 
+-// Flush (unmap) the FPCB array
+ void reset_mem(void *ptr, unsigned size)
+ {
+-	u64 offset = (u8 *)ptr - (u8 *)reserved_base;
+-	DEBUG_LOG(VMEM, "Unmapping %lx from %p size %x", (u64)ramBase + offset, ptr, size);
+-	Handle process = envGetOwnProcessHandle();
+-	for (; offset < size; offset += PAGE_SIZE)
+-	{
+-		svcUnmapProcessCodeMemory(process, (u64)ptr + offset, (u64)ramBase + offset, PAGE_SIZE);
+-		// fails if page is unmapped, which isn't an error
+-	}
+ }
+ 
+-// Allocates a memory page for the FPCB array
+ void ondemand_page(void *address, unsigned size)
+ {
+-	u64 offset = (u8 *)address - (u8 *)reserved_base;
+-	//DEBUG_LOG(VMEM, "Mapping %lx to %p size %x", (u64)ramBase + offset, address, size);
+-	Result rc = svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)address, (u64)ramBase + offset, size);
+-	if (R_FAILED(rc)) {
+-		ERROR_LOG(VMEM, "svcMapProcessCodeMemory(%p, %lx, %x) failed: %x", address, (u64)ramBase + offset, size, rc);
+-		return;
+-	}
+-	rc = svcSetProcessMemoryPermission(envGetOwnProcessHandle(), (u64)address, size, Perm_Rw);
+-	if (R_FAILED(rc))
+-		ERROR_LOG(VMEM, "svcSetProcessMemoryPermission(%p, %x) failed: %x", address, size, rc);
+ }
+ 
+-static void deleteMappings()
+-{
+-	if (memMappings == nullptr)
+-		return;
+-	std::unordered_set<u64> backingAddrs;
+-	Handle process = envGetOwnProcessHandle();
+-	for (u32 i = 0; i < memMappingCount; i++)
+-	{
+-		// Ignore unmapped stuff
+-		if (memMappings[i].memsize == 0)
+-			continue;
+-		if (!memMappings[i].allow_writes) // don't (un)map ARAM read-only
+-			continue;
+-
+-		u64 ramOffset = (u64)ramBase + sizeof(Sh4RCB) + memMappings[i].memoffset;
+-		if (backingAddrs.count(ramOffset) != 0)
+-			continue;
+-		backingAddrs.insert(ramOffset);
+-		u64 offset = memMappings[i].start_address + sizeof(Sh4RCB);
+-		Result rc = svcUnmapProcessCodeMemory(process, (u64)reserved_base + offset,
+-					ramOffset, memMappings[i].memsize);
+-		if (R_FAILED(rc))
+-			ERROR_LOG(VMEM, "deleteMappings: error unmapping offset %lx from %lx", memMappings[i].memoffset, offset);
+-	}
+-	delete [] memMappings;
+-	memMappings = nullptr;
+-	memMappingCount = 0;
+-}
+-
+-// Creates mappings to the underlying ram (not including mirroring sections)
+ void create_mappings(const Mapping *vmem_maps, unsigned nummaps)
+ {
+-	deleteMappings();
+-	memMappingCount = nummaps;
+-	memMappings = new Mapping[nummaps];
+-	memcpy(memMappings, vmem_maps, nummaps * sizeof(Mapping));
+-
+-	std::unordered_set<u64> backingAddrs;
+-	Handle process = envGetOwnProcessHandle();
+-	for (u32 i = 0; i < nummaps; i++)
+-	{
+-		// Ignore unmapped stuff, it is already reserved as PROT_NONE
+-		if (vmem_maps[i].memsize == 0)
+-			continue;
+-		if (!vmem_maps[i].allow_writes) // don't map ARAM read-only
+-			continue;
+-
+-		u64 ramOffset = (u64)ramBase + sizeof(Sh4RCB) + vmem_maps[i].memoffset;
+-		if (backingAddrs.count(ramOffset) != 0)
+-			// already mapped once so ignore other mirrors
+-			continue;
+-		backingAddrs.insert(ramOffset);
+-		u64 offset = vmem_maps[i].start_address + sizeof(Sh4RCB);
+-		Result rc = svcMapProcessCodeMemory(process, (u64)reserved_base + offset, ramOffset, vmem_maps[i].memsize);
+-		if (R_FAILED(rc)) {
+-			ERROR_LOG(VMEM, "create_mappings: error mapping offset %lx to %lx", vmem_maps[i].memoffset, offset);
+-		}
+-		else
+-		{
+-			rc = svcSetProcessMemoryPermission(process, (u64)reserved_base + offset, vmem_maps[i].memsize, Perm_Rw);
+-			if (R_FAILED(rc))
+-				ERROR_LOG(VMEM, "svcSetProcessMemoryPermission() failed: %x", rc);
+-			else
+-				DEBUG_LOG(VMEM, "create_mappings: mapped offset %lx to %lx size %lx", vmem_maps[i].memoffset, offset, vmem_maps[i].memsize);
+-		}
+-	}
+ }
+ 
+-// Prepares the code region for JIT operations, thus marking it as RWX
+ bool prepare_jit_block(void *code_area, size_t size, void **code_area_rwx)
+ {
+-	die("Not supported in libnx");
+-
+ 	return false;
+ }
+ 
+ void release_jit_block(void *code_area, size_t size)
+ {
+-	die("Not supported in libnx");
+ }
+ 
+-// Use two addr spaces: need to remap something twice, therefore use allocate_shared_filemem()
+ bool prepare_jit_block(void *code_area, size_t size, void **code_area_rw, ptrdiff_t *rx_offset)
+ {
+-	const size_t size_aligned = ((size + PAGE_SIZE) & (~(PAGE_SIZE-1)));
+-
+-	virtmemLock();
+-	void* ptr_rw = virtmemFindAslr(size_aligned, 0);
+-	bool failure = ptr_rw == nullptr
+-			|| R_FAILED(svcMapProcessMemory(ptr_rw, envGetOwnProcessHandle(), (u64)code_area, size_aligned));
+-	virtmemUnlock();
+-	if (failure)
++	constexpr size_t kPageSize = 0x1000;
++	const size_t size_aligned = (size + kPageSize - 1) & ~(kPageSize - 1);
++	for (Jit& jit : jits)
+ 	{
+-		ERROR_LOG(DYNAREC, "Failed to map jit rw block...");
+-		return false;
++		if (jit.rx_addr != nullptr)
++			continue;
++		Result rc = jitCreate(&jit, size_aligned);
++		if (R_FAILED(rc))
++		{
++			ERROR_LOG(DYNAREC, "jitCreate(%zx) failed: %x", size_aligned, rc);
++			jit = {};
++			return false;
++		}
++		if (jit.type != JitType_CodeMemory || jit.rw_addr == jit.src_addr)
++		{
++			ERROR_LOG(DYNAREC, "JIT lacks separate RW/RX views (type=%d)", (int)jit.type);
++			jitClose(&jit);
++			jit = {};
++			return false;
++		}
++		*code_area_rw = jit.rw_addr;
++		*rx_offset = (u8 *)jit.rx_addr - (u8 *)jit.rw_addr;
++		INFO_LOG(DYNAREC, "Switch JIT: rx %p, rw %p, size %zx", jit.rx_addr, jit.rw_addr, size_aligned);
++		return true;
+ 	}
+-
+-	*code_area_rw = ptr_rw;
+-	*rx_offset = (char*)code_area - (char*)ptr_rw;
+-	INFO_LOG(DYNAREC, "Info: Using NO_RWX mode, rx ptr: %p, rw ptr: %p, offset: %ld\n", code_area, ptr_rw, (long)*rx_offset);
+-
+-	return true;
++	ERROR_LOG(DYNAREC, "No JIT slot left");
++	return false;
+ }
+ 
+ void release_jit_block(void *code_area1, void *code_area2, size_t size)
+ {
+-	const size_t size_aligned = ((size + PAGE_SIZE) & (~(PAGE_SIZE-1)));
+-	virtmemLock();
+-	svcUnmapProcessMemory(code_area2, envGetOwnProcessHandle(), (u64)code_area1, size_aligned);
+-	virtmemUnlock();
++	for (Jit& jit : jits)
++	{
++		if (jit.rx_addr != nullptr && (jit.rx_addr == code_area2 || jit.rw_addr == code_area1))
++		{
++			jitClose(&jit);
++			jit = {};
++			return;
++		}
++	}
+ }
+ 
+ } // namespace virtmem
+ 
+-#include <ucontext.h>
+-void fault_handler(int sn, siginfo_t * si, void *segfault_ctx);
+-
+-extern "C"
+-{
+-alignas(16) u8 __nx_exception_stack[0x1000];
+-u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
+-
+-void context_switch_aarch64(void* context);
+-
+-void __libnx_exception_handler(ThreadExceptionDump *ctx)
+-{
+-	alignas(16) static ucontext_t u_ctx;
+-	u_ctx.uc_mcontext.pc = ctx->pc.x;
+-	for (int i = 0; i < 29; i++)
+-		u_ctx.uc_mcontext.regs[i] = ctx->cpu_gprs[i].x;
+-
+-	siginfo_t sig_info;
+-	sig_info.si_addr = (void*)ctx->far.x;
+-
+-	fault_handler(0, &sig_info, (void *)&u_ctx);
+-
+-	alignas(16) static uint64_t savedRegisters[66];
+-	uint64_t *ptr = savedRegisters;
+-	// fpu registers (64 bits)
+-	for (int i = 0; i < 32; i++)
+-		ptr[i]  = *(u64 *)&ctx->fpu_gprs[i].d;
+-	// cpu gp registers
+-	for (int i = 0; i < 29; i++)
+-		ptr[i + 32]  = u_ctx.uc_mcontext.regs[i];
+-	// Special regs
+-	ptr[29 + 32] = ctx->fp.x;	// frame pointer
+-	ptr[30 + 32] = ctx->lr.x;	// link register
+-	ptr[31 + 32] = ctx->pstate;	// sprs
+-	ptr[32 + 32] = ctx->sp.x;	// stack pointer
+-	ptr[33 + 32] = u_ctx.uc_mcontext.pc; // PC
+-
+-	context_switch_aarch64(ptr);
+-}
+-}
+-
+ #ifndef LIBRETRO
+ [[noreturn]] void os_DebugBreak()
+ {
+diff --git a/shell/switch/switch_main.cpp b/shell/switch/switch_main.cpp
+index d66033f..34b9949 100644
+--- a/shell/switch/switch_main.cpp
++++ b/shell/switch/switch_main.cpp
+@@ -19,11 +19,15 @@
+ #include "stdclass.h"
+ #include "log/LogManager.h"
+ #include "emulator.h"
++#include "cfg/cfg.h"
++#include "cfg/option.h"
+ #include "ui/mainui.h"
+ #include "oslib/directory.h"
+ #include "oslib/i18n.h"
++#include <cstdio>
+ #include <vector>
+ #include <string>
++#include <algorithm>
+ 
+ static void warmUpSwitchExceptions()
+ {
+@@ -33,8 +37,40 @@ static void warmUpSwitchExceptions()
+ 	}
+ }
+ 
++static bool probeSwitchJit()
++{
++	Jit testJit{};
++	Result rc = jitCreate(&testJit, 16 * 1024 * 1024);
++	if (R_FAILED(rc))
++		return false;
++	bool ok = (testJit.type == JitType_CodeMemory && testJit.rw_addr != testJit.src_addr);
++	jitClose(&testJit);
++	return ok;
++}
++
++static void copyFileIfMissing(const char *srcPath, const char *dstPath)
++{
++	if (file_exists(dstPath))
++		return;
++	FILE *in = fopen(srcPath, "rb");
++	if (in == nullptr)
++		return;
++	FILE *out = fopen(dstPath, "wb");
++	if (out == nullptr) {
++		fclose(in);
++		return;
++	}
++	u8 buf[32768];
++	size_t n;
++	while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
++		fwrite(buf, 1, n, out);
++	fclose(out);
++	fclose(in);
++}
++
+ int main(int argc, char *argv[])
+ {
++	romfsInit();
+ 	socketInitializeDefault();
+ 	nxlinkStdio();
+ 	//appletSetFocusHandlingMode(AppletFocusHandlingMode_NoSuspend);
+@@ -42,23 +78,58 @@ int main(int argc, char *argv[])
+ 	LogManager::Init();
+ 	i18n::init();
+ 
+-	// Set directories
+-	flycast::mkdir("/flycast", 0755);
+-	flycast::mkdir("/flycast/data", 0755);
+-	set_user_config_dir("/flycast/");
+-	set_user_data_dir("/flycast/data/");
++	// Persistent config & VMU save directories on SDMC
++	flycast::mkdir("sdmc:/switch", 0755);
++	flycast::mkdir("sdmc:/switch/totd", 0755);
++	flycast::mkdir("sdmc:/switch/totd/data", 0755);
++	set_user_config_dir("sdmc:/switch/totd/");
++	set_user_data_dir("sdmc:/switch/totd/data/");
+ 
+-	add_system_config_dir("/flycast");
++	// Seed writable dc_flash.bin from RomFS on first launch
++	copyFileIfMissing("romfs:/data/dc_flash.bin", "sdmc:/switch/totd/data/dc_flash.bin");
++
++	add_system_config_dir("sdmc:/switch/totd/");
++	add_system_config_dir("romfs:/");
+ 	add_system_config_dir("./");
+-	add_system_data_dir("/flycast/data/");
++	add_system_data_dir("sdmc:/switch/totd/data/");
++	add_system_data_dir("romfs:/data/");
+ 	add_system_data_dir("./");
+ 	add_system_data_dir("data/");
+ 
+ 	warmUpSwitchExceptions();
+ 
+-	if (flycast_init(argc, argv))
++	const bool jitOk = probeSwitchJit();
++	if (!jitOk)
++	{
++		NOTICE_LOG(BOOT, "Switch CodeMemory JIT unavailable; forcing SH4 interpreter");
++		config::setTransient("config", "Dynarec.Enabled", "no");
++	}
++	const char *defaultGame = "romfs:/game/Typing of the Dead, The (USA).gdi";
++	const char *totdArgv[] = {
++		"flycast",
++		defaultGame,
++		nullptr
++	};
++	int effArgc = argc;
++	char **effArgv = argv;
++	if (argc <= 1 && file_exists(defaultGame))
++	{
++		effArgc = 2;
++		effArgv = const_cast<char **>(totdArgv);
++	}
++
++	if (flycast_init(effArgc, effArgv))
+ 		die("Flycast initialization failed");
+ 
++	if (!jitOk)
++		config::DynarecEnabled.override(false);
++	auto& paths = config::ContentPath.get();
++	if (std::find(paths.begin(), paths.end(), "romfs:/game") == paths.end())
++	{
++		paths.push_back("romfs:/game");
++		config::ContentPath.save();
++	}
++
+ 	try {
+ 		mainui_loop();
+ 	} catch (const std::exception& e) {
+@@ -70,6 +141,7 @@ int main(int argc, char *argv[])
+ 	flycast_term();
+ 
+ 	socketExit();
++	romfsExit();
+ 
+ 	return 0;
+ }

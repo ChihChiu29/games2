@@ -1,0 +1,8 @@
+original/
+flycast/
+tools/
+build-switch/
+romfs/
+release/*.xci
+release/*.nsp
+release/*.zip

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio.h"
 #include "engine.h"
 #include "font.h"
 
@@ -29,6 +30,7 @@ struct UiButton {
     bool enabled = true;
     int id = 0;
     std::string sublabel;
+    bool isCircle = true;
 };
 
 class GuandanApp {
@@ -60,9 +62,11 @@ private:
     void renderCard(const Card& c, int x, int y, int w, int h, bool selected, bool focused, bool mini = false);
     void drawRoundedBox(const SDL_Rect& r, SDL_Color fill, SDL_Color border, int borderW = 2);
     void drawTexturedPanel(const SDL_Rect& r, SDL_Color tint, SDL_Color border, int borderW = 2);
-    void drawSculptedPlate(const SDL_Rect& r, BtnStyle style, bool enabled = true, bool highlighted = false);
+    void drawCoinToken(const SDL_Rect& r, BtnStyle style, bool enabled = true, bool highlighted = false, bool pressed = false);
     void drawButton(const UiButton& b);
     SDL_Texture* loadArtTex(const std::string& path);
+    void loadSkinTextures();
+    void freeSkinTextures();
 
     void rebuildButtons();
     std::vector<SDL_Rect> computeHandCardRects() const;
@@ -77,9 +81,10 @@ private:
     SDL_Renderer* renderer_ = nullptr;
     SDL_GameController* controller_ = nullptr;
     FontRenderer font_;
+    AudioEngine audio_;
     GameEngine engine_;
 
-    // Dark hand-drawn art & illustrated deck textures (v3.1)
+    // Vintage hand-crafted woodcut art textures (v3.5)
     SDL_Texture* texBgTitle_ = nullptr;
     SDL_Texture* texBgTable_ = nullptr;
     SDL_Texture* texPanelDark_ = nullptr;
@@ -89,30 +94,35 @@ private:
     SDL_Texture* texCardJoker_ = nullptr;
     SDL_Texture* texCardBack_ = nullptr;
 
-    // Illustrated playing card centerpiece art
+    // Abstract woodcut card icons
     SDL_Texture* texArtKing_ = nullptr;
     SDL_Texture* texArtQueen_ = nullptr;
     SDL_Texture* texArtJack_ = nullptr;
     SDL_Texture* texArtAce_ = nullptr;
     SDL_Texture* texArtJoker_ = nullptr;
 
-    // Sculpted non-rectangular game UI button plates
-    SDL_Texture* texBtnIron_ = nullptr;
-    SDL_Texture* texBtnEmerald_ = nullptr;
-    SDL_Texture* texBtnIndigo_ = nullptr;
-    SDL_Texture* texBtnAmber_ = nullptr;
-    SDL_Texture* texBtnCrimson_ = nullptr;
+    // Circular hand-crafted wood & wax-seal game tokens
+    SDL_Texture* texCoinIron_ = nullptr;
+    SDL_Texture* texCoinEmerald_ = nullptr;
+    SDL_Texture* texCoinIndigo_ = nullptr;
+    SDL_Texture* texCoinAmber_ = nullptr;
+    SDL_Texture* texCoinCrimson_ = nullptr;
+    SDL_Texture* texCoinGrey_ = nullptr;
 
-    // Hand-drawn circular character portrait medallions
+    // Abstract woodcut AI portrait stamps & bespoke title logos
     SDL_Texture* texAvatarAlly_ = nullptr;
     SDL_Texture* texAvatarWest_ = nullptr;
     SDL_Texture* texAvatarEast_ = nullptr;
+    SDL_Texture* texTitleZh_ = nullptr;
+    SDL_Texture* texTitleEn_ = nullptr;
 
+    std::string assetDir_;
     std::string savePath_;
     bool hasSave_ = false;
     bool running_ = true;
     bool showRulesModal_ = false;
     int titleDiffIdx_ = 3; // 0=Easy, 1=Normal, 2=RL Elite, 3=RL Master
+    int pressedBtnId_ = 0;
 
     SortMode sortMode_ = SortMode::ByStrength;
     std::vector<int> selectedIds_;

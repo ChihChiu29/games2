@@ -35,6 +35,7 @@ SRCS=(
     "$SRC_DIR/danlm.cpp"
     "$SRC_DIR/ai.cpp"
     "$SRC_DIR/engine.cpp"
+    "$SRC_DIR/audio.cpp"
     "$SRC_DIR/font.cpp"
     "$SRC_DIR/ui.cpp"
     "$SRC_DIR/main.cpp"
@@ -110,7 +111,7 @@ if [ "$BUILD_WIN" -eq 1 ]; then
     "$MINGW_BIN/x86_64-w64-mingw32-strip" --strip-unneeded "$WIN_STAGE/guandan.exe"
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$WIN_STAGE/assets/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$WIN_STAGE/assets/models/"
-    cp -f "$ROOT_DIR/assets/art/"*.gimg "$WIN_STAGE/assets/art/"
+    cp -rf "$ROOT_DIR/assets/art/"* "$WIN_STAGE/assets/art/"
 
     OUT_WIN_ZIP="$REL_DIR/Guandan-v${VERSION}-win64.zip"
     rm -f "$REL_DIR"/Guandan-v*-win64.zip
@@ -180,7 +181,7 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     cp -f "$JAVA_BUILD/dex/classes.dex"             "$STAGE/classes.dex"
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf            "$STAGE/assets/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$STAGE/assets/models/"
-    cp -f "$ROOT_DIR/assets/art/"*.gimg             "$STAGE/assets/art/"
+    cp -rf "$ROOT_DIR/assets/art/"*                 "$STAGE/assets/art/"
 
     MANIFEST="$AND_BUILD/AndroidManifest.xml"
     VCODE="$(echo "$VERSION" | awk -F. '{printf "%d", $1*100 + $2}')"
@@ -249,7 +250,7 @@ if [ "$BUILD_SWITCH" -eq 1 ]; then
 
     cp -f "$ROOT_DIR/assets/fonts/"*.ttf "$ROMFS/fonts/"
     cp -f "$ROOT_DIR/assets/models/danlm_v1_q8.bin" "$ROMFS/models/"
-    cp -f "$ROOT_DIR/assets/art/"*.gimg "$ROMFS/art/"
+    cp -rf "$ROOT_DIR/assets/art/"* "$ROMFS/art/"
 
     # Locate Eden template zip
     OUT_ZIP="$REL_DIR/EdenGuandan${VERSION}.zip"

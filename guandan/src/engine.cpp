@@ -241,13 +241,13 @@ void GameEngine::handleTributePhase() {
 
 bool GameEngine::humanReturnTribute(Card card, std::string& errOut) {
     if (phase_ != Phase::TributeReturn) {
-        errOut = "当前不是还贡阶段";
+        errOut = tr("当前不是还贡阶段", "Not in tribute return phase");
         return false;
     }
     int lvl = activeLevelRank();
     auto it = std::find(hands_[0].begin(), hands_[0].end(), card);
     if (it == hands_[0].end()) {
-        errOut = "手牌中无此牌";
+        errOut = tr("手牌中无此牌", "Card not in hand");
         return false;
     }
     if (card.isWild(lvl) || card.isJoker() || card.rank() > RANK_10) {
@@ -299,7 +299,7 @@ bool GameEngine::humanPlay(const std::vector<Card>& selected, std::string& errOu
 
 bool GameEngine::humanPass(std::string& errOut) {
     if (phase_ != Phase::Playing || currentTurn_ != 0) {
-        errOut = "还没轮到你";
+        errOut = tr("还没轮到你", "Not your turn");
         return false;
     }
     if (!lastCombo_.isValid()) {
@@ -572,6 +572,40 @@ void GameEngine::finishRound() {
     statusBanner_ = sum.headline;
 }
 
+void GameEngine::refreshLocalizedTexts() {
+    if (phase_ == Phase::TributeReturn) {
+        statusBanner_ = isEn()
+            ? (std::string("Received tribute ") + suitSymbol(pendingReceivedTribute_.suit()) + rankNameTr(pendingReceivedTribute_.rank()) + " — pick a <=10 card to return to " + seatNameTr(pendingReturnToSeat_))
+            : (std::string("收到进贡 ") + suitSymbol(pendingReceivedTribute_.suit()) + rankName(pendingReceivedTribute_.rank()) + "，请选择一张 ≤10 的牌还贡给 " + seatName(pendingReturnToSeat_));
+    } else if (phase_ == Phase::Playing) {
+        statusBanner_ = isEn()
+            ? ("Round " + std::to_string(roundNumber_) + " — " + seatNameTr(currentTurn_) + "'s turn")
+            : ("第 " + std::to_string(roundNumber_) + " 局 — 轮到 " + seatName(currentTurn_));
+    } else if (phase_ == Phase::RoundOver || phase_ == Phase::MatchOver) {
+        int winTeam = lastSummary_.winningTeam;
+        int p1 = lastSummary_.finishOrder[0];
+        std::string kindStr = (lastSummary_.levelDelta >= 3) ? tr("双下 (+3级)", "Double Win (+3 Lv)") :
+                              (lastSummary_.levelDelta == 2) ? tr("单下 (+2级)", "1st & 3rd (+2 Lv)") :
+                                                               tr("末游拖后 (+1级)", "1st & 4th (+1 Lv)");
+        if (phase_ == Phase::MatchOver) {
+            lastSummary_.headline = (winTeam == 0)
+                ? tr("我方过A，赢得整场胜利！", "You cleared A — Match Victory!")
+                : tr("对方过A，本场落败！", "Opponents cleared A — Defeat!");
+            lastSummary_.detail = isEn()
+                ? (std::string("1st: ") + seatNameTr(p1) + "  |  " + kindStr)
+                : (std::string("头游：") + seatName(p1) + "  |  " + kindStr);
+        } else {
+            lastSummary_.headline = (winTeam == 0
+                ? tr("本局我方胜出！", "Your Team Wins the Round!")
+                : tr("本局对方胜出！", "Opponents Win the Round!")) + std::string("  ") + kindStr;
+            lastSummary_.detail = isEn()
+                ? (std::string("1st: ") + seatNameTr(p1) + "  |  Next Level: " + rankNameTr(lastSummary_.newLevel))
+                : (std::string("头游：") + seatName(p1) + "  |  下局打 " + rankName(lastSummary_.newLevel));
+        }
+        statusBanner_ = lastSummary_.headline;
+    }
+}
+
 // ---- Quick Save / Load ----
 
 static void writeStr(std::ostream& out, const std::string& s) {
@@ -762,6 +796,7 @@ bool GameEngine::loadFromFile(const std::string& path) {
     if (!readStr(in, tmp.lastSummary_.detail)) return false;
 
     *this = std::move(tmp);
+    refreshLocalizedTexts();
     return true;
 }
 

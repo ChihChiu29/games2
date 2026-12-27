@@ -47,6 +47,7 @@ public:
     // Quick save / load (preserves full match, round, hands, tribute, and DanLM tokenizers)
     bool saveToFile(const std::string& path) const;
     bool loadFromFile(const std::string& path);
+    void refreshLocalizedTexts();
     static bool hasValidSave(const std::string& path);
 
     // Human (Seat 0) actions

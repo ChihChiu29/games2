@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.12 (Round 4 Task #5 Fix: Clean Hover Shadow on `.map-interact-fab` & Explicit Border Reset on `.atlas-whisper-nav` — OTA Only)
+- **Clip-Path Hover Polish (`styles.css`):** Replaced outer `box-shadow` on `.map-interact-fab:hover` with `inset` ring + `filter: drop-shadow(...)` so hover never strips the inset border or gets clipped by `clip-path`, added explicit `border: none; border-radius: 0;` to `.atlas-whisper-nav` controls, and added `.boss-mechanic-badge.time-warp.urgent:hover` brightness feedback.
+
+### Content v4.2.11 (Round 4 Task #5: Convert Remaining Rectangular/`999px` Pills & Fix `clip-path` Clipped Shadows — OTA Only)
+- **Hand-Cut UI & Shadow Polish (`styles.css`):** Converted `.keyword-callout-chip`, `.boss-mechanic-badge`, `.rune-plaque-cost-seal`, `.illus-star-cost`, and `.atlas-whisper-nav` controls from plain rectangles / `999px` pills into notched/deckled `clip-path` silhouettes, and replaced clipped outer `border`/`box-shadow` with `inset` rings + `filter: drop-shadow(...)` on `.end-turn-btn`, `.map-interact-fab`, `.lore-vellum-slip`, and `.rune-plaque-card.can-channel:hover`.
+
 ### Content v4.2.10 (Round 4 Task #4: Live Previews & `LETHAL` Support for 5 Missing EffectStep Kinds — OTA Only)
 - **Complete Live Card Previews (`combat.ts`, `engine.test.ts`):** Added live damage/block preview and `LETHAL` calculations in `computeLiveCardMetrics` for `damage_per_status` (`Time's Up`), `random_enemy_damage` (`Sword Boomerang`, `Rip and Tear`, `Ragnarok`, `Osty Rampage`, `Starfall`), `exhaust_hand_damage` (`Fiend Fire`, `Funeral Pyre`), `second_wind` (`Second Wind`), and `if_stance` (`Halt`); added 49th Vitest test.
 

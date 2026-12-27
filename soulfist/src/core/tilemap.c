@@ -250,13 +250,17 @@ static void draw_bamboo_col(int sx, int col, uint8_t kind) {
         draw_gb_boulder(sx - 1, 64, 18, 18);
         draw_gb_boulder(sx - 1, 82, 18, 18);
     } else if (kind == CHK_DOORWAY || kind == CHK_SHRINE_ARCH) {
-        /* Traditional Wooden Torii / Pagoda Eaves */
-        fb_rect(sx, 18, 16, 10, SH_INK);
-        fb_rect(sx, 20, 16, 4, SH_MINT);
-        fb_rect(sx, 20, 16, 2, SH_PALE);
-        fb_rect(sx, 32, 16, 6, SH_INK);
-        fb_rect(sx, 33, 16, 3, SH_TEAL);
-        draw_gb_pillar(sx + 2, 28, 100);
+        /* Traditional Wooden Torii Gate (tapered timber post + curved kasagi lintels!) */
+        fb_rect(sx, 16, 16, 7, SH_INK);
+        fb_rect(sx, 18, 16, 3, SH_PALE);
+        fb_rect(sx, 28, 16, 5, SH_INK);
+        fb_rect(sx, 29, 16, 2, SH_MINT);
+        /* Dark lacquered wooden Torii post */
+        fb_rect(sx + 4, 23, 8, 77, SH_INK);
+        fb_rect(sx + 5, 23, 3, 77, SH_TEAL);
+        fb_rect(sx + 8, 23, 2, 77, SH_MINT);
+        fb_rect(sx + 3, 94, 10, 6, SH_INK);
+        fb_rect(sx + 4, 95, 8, 3, SH_TEAL);
     } else {
         /* Wooden garden fence & paper lantern */
         fb_rect(sx, 58, 16, 42, SH_INK);
@@ -376,22 +380,52 @@ void tilemap_draw(const Game *g) {
         else                             draw_citadel_col(sx, col, kind, g->frame);
     }
 
-    /* Classic 1990 GB Double Dragon Perspective Tiled Sidewalk (y = 100..113)! */
-    fb_rect(0, 100, SCREEN_W, 14, SH_PALE);
-    fb_rect(0, 100, SCREEN_W, 2, SH_INK);
-    fb_rect(0, 106, SCREEN_W, 1, SH_TEAL);
-    fb_rect(0, 112, SCREEN_W, 2, SH_INK);
-    /* Alternating Mint/Pale sidewalk perspective tiles matching the reference! */
-    for (int tx = -(cam & 31); tx < SCREEN_W + 32; tx += 16) {
-        int tile_id = (tx + cam) / 16;
-        if (tile_id & 1) {
-            fb_rect(tx, 102, 16, 4, SH_MINT);
-        } else {
-            fb_rect(tx, 107, 16, 5, SH_MINT);
+    /* Distinct Biome Sidewalks / Curbs (y = 100..113)! */
+    if (g->area == AREA_SLUMS) {
+        /* Area 0: Exact 1990 GB Double Dragon checkerboard perspective sidewalk */
+        fb_rect(0, 100, SCREEN_W, 14, SH_PALE);
+        fb_rect(0, 100, SCREEN_W, 2, SH_INK);
+        fb_rect(0, 106, SCREEN_W, 1, SH_TEAL);
+        fb_rect(0, 112, SCREEN_W, 2, SH_INK);
+        for (int tx = -(cam & 31); tx < SCREEN_W + 32; tx += 16) {
+            int tile_id = (tx + cam) / 16;
+            if (tile_id & 1) fb_rect(tx, 102, 16, 4, SH_MINT);
+            else             fb_rect(tx, 107, 16, 5, SH_MINT);
+            for (int k = 0; k < 12; k++) fb_px(tx - k / 2, 101 + k, SH_INK);
         }
-        /* Crisp angled perspective mortar joints */
-        for (int k = 0; k < 12; k++) {
-            fb_px(tx - k / 2, 101 + k, SH_INK);
+    } else if (g->area == AREA_BAMBOO) {
+        /* Area 1: Garden stepping stones & mossy timber border */
+        fb_rect(0, 100, SCREEN_W, 14, SH_MINT);
+        fb_rect(0, 100, SCREEN_W, 2, SH_INK);
+        fb_rect(0, 111, SCREEN_W, 3, SH_TEAL);
+        fb_rect(0, 113, SCREEN_W, 1, SH_INK);
+        for (int tx = -(cam % 24); tx < SCREEN_W + 24; tx += 24) {
+            fb_rect_outline(tx + 2, 103, 18, 7, SH_PALE, SH_INK);
+            fb_rect(tx + 4, 107, 14, 2, SH_MINT);
+        }
+    } else if (g->area == AREA_CRYPT) {
+        /* Area 2: Cracked dungeon flagstone curb with iron drainage grates */
+        fb_rect(0, 100, SCREEN_W, 14, SH_TEAL);
+        fb_rect(0, 100, SCREEN_W, 2, SH_INK);
+        fb_rect(0, 112, SCREEN_W, 2, SH_INK);
+        for (int tx = -(cam % 32); tx < SCREEN_W + 32; tx += 32) {
+            fb_rect_outline(tx, 102, 20, 10, SH_MINT, SH_INK);
+            fb_rect(tx + 2, 103, 16, 2, SH_PALE);
+            fb_rect(tx + 9, 105, 1, 5, SH_INK); /* stone crack */
+            /* Iron grate */
+            fb_rect_outline(tx + 20, 102, 12, 10, SH_INK, SH_TEAL);
+            fb_rect(tx + 23, 103, 2, 8, SH_MINT);
+            fb_rect(tx + 27, 103, 2, 8, SH_MINT);
+        }
+    } else {
+        /* Area 3: Royal obsidian & pale inlaid palace border */
+        fb_rect(0, 100, SCREEN_W, 14, SH_INK);
+        fb_rect(0, 102, SCREEN_W, 10, SH_TEAL);
+        fb_rect(0, 112, SCREEN_W, 2, SH_INK);
+        for (int tx = -(cam & 15); tx < SCREEN_W + 16; tx += 16) {
+            fb_rect_outline(tx + 2, 103, 12, 8, SH_PALE, SH_INK);
+            fb_rect(tx + 5, 105, 6, 4, SH_INK);
+            fb_rect(tx + 7, 106, 2, 2, SH_MINT);
         }
     }
 

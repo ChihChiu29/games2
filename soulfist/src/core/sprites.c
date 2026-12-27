@@ -109,11 +109,12 @@ void draw_drop(const Game *g, const WorldDrop *d) {
     }
 }
 
-/* Shade remaps for distinct enemy classes, elites, and bosses in 4-shade GB palette */
+/* Shade remaps for distinct enemy classes, elites, and bosses in 4-shade GB palette
+ * High-contrast dark remaps ensure Elites & Bosses POP cleanly against the #E1F8D0 street! */
 static const uint8_t REMAP_NORMAL[5] = { 0, SH_INK, SH_TEAL, SH_MINT, SH_PALE };
 static const uint8_t REMAP_DARK[5]   = { 0, SH_INK, SH_INK,  SH_TEAL, SH_MINT };
-static const uint8_t REMAP_ELITE[5]  = { 0, SH_INK, SH_MINT, SH_PALE, SH_PALE };
-static const uint8_t REMAP_BOSS[5]   = { 0, SH_INK, SH_TEAL, SH_PALE, SH_PALE };
+static const uint8_t REMAP_ELITE[5]  = { 0, SH_INK, SH_INK,  SH_MINT, SH_PALE };
+static const uint8_t REMAP_BOSS[5]   = { 0, SH_INK, SH_INK,  SH_TEAL, SH_PALE };
 
 void draw_fighter(const Game *g, const Fighter *f) {
     if (!f->active) return;
@@ -166,7 +167,10 @@ void draw_fighter(const Game *g, const Fighter *f) {
         int ch = def->chassis;
         int attacking = (f->state == ST_PUNCH1 || f->state == ST_CHARGE || f->state == ST_SLAM || f->state == ST_WINDUP);
         int down = (f->state == ST_KNOCKDOWN || f->state == ST_DEAD);
-        if (ch == 4 || f->is_boss) {
+        if (f->is_boss && g->area == AREA_CITADEL) {
+            /* Final Boss SHADOW JIMMY: dark martial-arts twin of the Hero! */
+            sid = down ? SPR_HERO_DOWN : (f->state == ST_CHARGE ? SPR_HERO_BLITZ : (f->state == ST_SLAM ? SPR_HERO_UPPERCUT : (attacking ? SPR_HERO_KICK : SPR_HERO_IDLE)));
+        } else if (ch == 4) {
             sid = down ? SPR_ABOBO_DOWN : (attacking ? SPR_ABOBO_ATK : SPR_ABOBO_IDLE);
         } else if (ch == 2) {
             sid = down ? SPR_LINDA_DOWN : (attacking ? SPR_LINDA_ATK : SPR_LINDA_IDLE);
@@ -192,7 +196,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
     /* Crisp 1990 GB sprite blit! */
     fb_blit_sprite(draw_x, draw_y, sp->px, sp->w, sp->h, flip_x, flash, remap);
 
-    /* Modular Headgear Pixel-Art Overlay for standing enemies & bosses */
+    /* Per-sprite/pose anchored Modular Headgear Overlay for standing enemies & bosses */
     if (!f->is_player && !is_down && def->headgear >= 2) {
         SpriteId hid = SPR_HAT_STRAW;
         if (def->headgear == 2)      hid = SPR_HAT_STRAW;
@@ -200,7 +204,14 @@ void draw_fighter(const Game *g, const Fighter *f) {
         else if (def->headgear == 4) hid = SPR_HAT_HOOD;
         else if (def->headgear == 5) hid = SPR_HAT_CROWN;
         const SpriteDef *hsp = &ASSET_SPRITES[hid];
-        fb_blit_sprite(sx - hsp->w / 2, draw_y - 2, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
+        int hx_off = 0, hy_off = -1;
+        if (sid == SPR_ABOBO_ATK)      { hy_off = 9; }
+        else if (sid == SPR_ABOBO_IDLE){ hy_off = 1; }
+        else if (sid == SPR_LINDA_ATK) { hy_off = 5; hx_off = flip_x ? 4 : -4; }
+        else if (sid == SPR_ROPER_ATK) { hy_off = 2; hx_off = flip_x ? -2 : 2; }
+        else if (sid == SPR_HERO_KICK || sid == SPR_HERO_BLITZ) { hy_off = 2; }
+        else if (sid == SPR_HERO_UPPERCUT) { hy_off = 8; }
+        fb_blit_sprite(sx + hx_off - hsp->w / 2, draw_y + hy_off, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
     }
 
     /* Held Weapon Sprite + Slash Arc */
@@ -301,20 +312,26 @@ void draw_bottom_hud(const Game *g) {
     fb_rect_outline(118, HUD_Y + 4, port->w + 2, port->h + 2, SH_INK, SH_MINT);
     fb_blit_sprite(119, HUD_Y + 5, port->px, port->w, port->h, 0, 0, NULL);
 
-    /* Chi bar + Equipped Weapon & BotW Durability (guaranteed <= 14 chars -> zero overlap!) */
-    int chi_w = 54;
-    int chi_f = (g->player.chi * (chi_w - 2)) / (g->player.max_chi > 0 ? g->player.max_chi : 1);
-    fb_text(144, HUD_Y + 5, "CHI", SH_MINT);
-    fb_rect_outline(164, HUD_Y + 5, chi_w, 6, SH_INK, SH_MINT);
-    if (chi_f > 0) fb_rect(165, HUD_Y + 6, chi_f, 4, SH_PALE);
+    /* Chi bar + Player Poise bar + Equipped Weapon & BotW Durability */
+    int bar_w = 54;
+    int chi_f = (g->player.chi * (bar_w - 2)) / (g->player.max_chi > 0 ? g->player.max_chi : 1);
+    fb_text(144, HUD_Y + 3, "CHI", SH_MINT);
+    fb_rect_outline(164, HUD_Y + 3, bar_w, 5, SH_INK, SH_MINT);
+    if (chi_f > 0) fb_rect(165, HUD_Y + 4, chi_f, 3, SH_PALE);
+
+    int poi_f = (g->player.poise * (bar_w - 2)) / (g->player.max_poise > 0 ? g->player.max_poise : 1);
+    if (poi_f < 0) poi_f = 0;
+    fb_text(144, HUD_Y + 11, "POI", SH_MINT);
+    fb_rect_outline(164, HUD_Y + 11, bar_w, 5, SH_INK, SH_TEAL);
+    if (poi_f > 0) fb_rect(165, HUD_Y + 12, poi_f, 3, SH_MINT);
 
     if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
         const WeaponItem *w = &g->bag[g->eq_wpn];
         snprintf(buf, sizeof(buf), "%.3s %.5s %2d",
                  w->mod ? MOD_NAMES[w->mod] : "STD", WPN_NAMES[w->wclass], w->dur);
-        fb_text(144, HUD_Y + 18, buf, SH_PALE);
+        fb_text(144, HUD_Y + 20, buf, SH_PALE);
     } else {
-        fb_text(144, HUD_Y + 18, "BARE FISTS", SH_MINT);
+        fb_text(144, HUD_Y + 20, "BARE FISTS", SH_MINT);
     }
 
     /* Right: Area name & Controls */
@@ -322,16 +339,21 @@ void draw_bottom_hud(const Game *g) {
     fb_text(234, HUD_Y + 14, "J:PNCH I:KICK", SH_MINT);
     fb_text(234, HUD_Y + 22, "K:JMP  L:BLCK", SH_MINT);
 
-    /* Top Boss HP Bar during Boss Fight */
+    /* Top Boss HP + Poise Bar during Boss Fight */
     for (int i = 0; i < MAX_ENEMIES; i++) {
         const Fighter *be = &g->enemies[i];
         if (be->active && be->is_boss && be->state != ST_DEAD) {
-            fb_box(48, 4, 224, 18, SH_INK);
-            fb_text(56, 10, BOSS_DEFS[g->area].name, SH_PALE);
+            fb_box(48, 3, 224, 21, SH_INK);
+            fb_text(56, 8, BOSS_DEFS[g->area].name, SH_PALE);
             int bw = 114;
             int bf = (be->hp * (bw - 2)) / (be->max_hp > 0 ? be->max_hp : 1);
-            fb_rect_outline(150, 9, bw, 8, SH_TEAL, SH_PALE);
-            if (bf > 0) fb_rect(151, 10, bf, 6, SH_PALE);
+            fb_rect_outline(150, 7, bw, 7, SH_TEAL, SH_PALE);
+            if (bf > 0) fb_rect(151, 8, bf, 5, SH_PALE);
+            /* Boss Poise bar directly beneath HP bar */
+            int bpf = (be->poise * (bw - 2)) / (be->max_poise > 0 ? be->max_poise : 1);
+            if (bpf < 0) bpf = 0;
+            fb_rect_outline(150, 15, bw, 5, SH_INK, SH_TEAL);
+            if (bpf > 0) fb_rect(151, 16, bpf, 3, SH_MINT);
             break;
         }
     }

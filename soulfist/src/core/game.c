@@ -150,8 +150,8 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
     g->last_shrine_idx = shrine_idx;
 
     Fighter *p = &g->player;
-    p->x = start_boss_rematch ? 1310.0f : g->shrine_x[shrine_idx];
-    p->y = 140.0f;
+    p->x = start_boss_rematch ? 1310.0f : (g->shrine_x[shrine_idx] + 34.0f);
+    p->y = 142.0f;
     p->z = 0.0f; p->vx = p->vy = p->vz = 0.0f;
     p->facing = 1;
     p->state = ST_IDLE; p->state_timer = 0; p->grab_target = -1;

@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.1.19 (Round 3 Task #15: Use `var(--font-display)` for WorldMap SVG Labels — OTA Only)
+- **Typography Consistency (`WorldMapScreen.tsx`):** Replaced hardcoded `fontFamily="Georgia, serif"` on continental region titles and POI labels with `fontFamily="var(--font-display)"` (`Cinzel`).
+
 ### Content v4.1.18 (Round 3 Task #14: Clear Open Overlays on `onGoTitle` — OTA Only)
 - **Title Screen Overlay Cleanup (`App.tsx`):** Reset `showDeck`, `pileView`, and `inspectEntry` inside `onGoTitle` so returning to the Title screen never leaves stale modal overlays visible.
 

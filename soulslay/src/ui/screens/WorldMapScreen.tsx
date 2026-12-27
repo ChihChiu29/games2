@@ -806,7 +806,7 @@ export function WorldMapScreen({
                 y={area.ly}
                 textAnchor="middle"
                 fontSize={isOverview ? '42' : '28'}
-                fontFamily="Georgia, serif"
+                fontFamily="var(--font-display)"
                 fontWeight="700"
                 letterSpacing="5"
                 fill="#332011"
@@ -1031,7 +1031,7 @@ export function WorldMapScreen({
                             ? '13'
                             : '10.5'
                       }
-                      fontFamily="Georgia, serif"
+                      fontFamily="var(--font-display)"
                       fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
                       stroke="rgba(244, 232, 208, 0.85)"
                       strokeWidth={isOverview ? '4' : '2.2'}

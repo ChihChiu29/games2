@@ -300,15 +300,21 @@ void draw_fighter(const Game *g, const Fighter *f) {
         }
     }
 
-    /* Block / Parry Guard Indicator (skip generic bar when holding WPN_SHIELD!) */
+    /* Block / Parry Guard Indicator:
+     * - Bare-handed shows forearm guard brace; weapon/shield guard uses the shifted weapon sprite itself!
+     * - Active parry window draws a high-contrast SH_INK + SH_TEAL corner glint that POPS on the #E1F8D0 street! */
     if (!is_down && (f->state == ST_BLOCK || f->state == ST_PARRY_OK)) {
         int gx = sx + f->facing * 11;
         int gy = sy - sp->h / 2 - 7;
-        if (wc != WPN_SHIELD) {
-            fb_rect_outline(gx - 2, gy, 5, 14, SH_PALE, SH_INK);
+        if (wc == WPN_NONE) {
+            fb_rect_outline(gx - 2, gy, 5, 14, SH_MINT, SH_INK);
         }
         if (f->parry_window > 0 || f->state == ST_PARRY_OK) {
-            fb_rect_outline(gx - 5, gy - 2, 11, 18, SH_TRANSP, SH_PALE);
+            fb_rect_outline(gx - 6, gy - 3, 13, 20, SH_TRANSP, SH_INK);
+            fb_rect(gx - 5, gy - 2, 2, 2, SH_TEAL);
+            fb_rect(gx + 4, gy - 2, 2, 2, SH_TEAL);
+            fb_rect(gx - 5, gy + 14, 2, 2, SH_TEAL);
+            fb_rect(gx + 4, gy + 14, 2, 2, SH_TEAL);
         }
     }
 

@@ -581,7 +581,7 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     }
 }
 
-static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int knock, uint8_t mod, int use_wpn) {
+static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int knock, uint8_t mod, int use_wpn) {
     Fighter *p = &g->player;
     int hit_any = 0;
     int final_blast = 0;
@@ -589,7 +589,7 @@ static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int k
     if (use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
         WeaponItem *w = &g->bag[g->eq_wpn];
         dmg += WPN_BASE_DMG[w->wclass] + w->tier * 2;
-        if (w->mod != MOD_NONE) mod = w->mod;
+        if (mod == MOD_NONE && w->mod != MOD_NONE) mod = w->mod;
         if (w->wclass == WPN_WHIP) reach += 22.0f;
         else if (w->wclass == WPN_HALBERD || w->wclass == WPN_STAFF) reach += 14.0f;
         if (w->wclass == WPN_HAMMER)  poise_dmg += 18;
@@ -632,6 +632,7 @@ static void player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int k
             g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
         }
     }
+    return hit_any;
 }
 
 /* Radial 360-degree melee hit helper (for SK_PALM_BLAST, SK_LOTUS_SWEEP, SK_METEOR_FIST, SK_TORNADO_KICK) */
@@ -892,18 +893,19 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Mid-air attacks */
+    /* Mid-air attacks: real active hit window when descending within vertical reach (z <= 24)! */
     if (p->z > 0.0f) {
         if ((tap & IN_KICK) && p->state == ST_JUMP) {
             p->state = ST_AIR_KICK; p->hit_done = 0; sound_play(SFX_KICK);
         } else if ((tap & IN_PUNCH) && p->state == ST_JUMP) {
             p->state = ST_AIR_PUNCH; p->hit_done = 0; sound_play(SFX_PUNCH);
         }
-        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done) {
-            p->hit_done = 1;
-            player_melee_hit(g, 28.0f, 15 + g->attr_agi * 2, 22, 1,
-                             g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE,
-                             p->state == ST_AIR_PUNCH);
+        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done && p->z <= 24.0f) {
+            if (player_melee_hit(g, 28.0f, 15 + g->attr_agi * 2, 22, 1,
+                                 g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE,
+                                 p->state == ST_AIR_PUNCH)) {
+                p->hit_done = 1;
+            }
         }
         goto clamp_p;
     }
@@ -980,6 +982,9 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                 for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
                 g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
             }
+            p->state = ST_PUNCH1;
+            p->state_timer = 14;
+            p->hit_done = 1;
             sound_play(SFX_SKILL);
             goto clamp_p;
         }
@@ -1700,7 +1705,18 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 pr->active = 0;
             }
         } else {
-            if (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f) {
+            int hit_p = (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f);
+            if (pr->kind == 1 && (hit_p || pr->life <= 0)) {
+                /* Enemy Bomb AoE Explosion on hit OR fuse expiry! */
+                g->shake = 6;
+                sound_play(SFX_HEAVY);
+                spawn_burst(g, pr->x, pr->y, 10, SH_PALE, 12);
+                spawn_ftext(g, pr->x - 14, pr->y - 36, "BOOM!", SH_PALE);
+                if (fabsf(g->player.x - pr->x) <= 44.0f && fabsf(g->player.y - pr->y) <= 22.0f && g->player.z < 16.0f) {
+                    damage_player(g, pr->dmg, pr->poise_dmg, (g->player.x >= pr->x) ? 1 : -1, 1, -1);
+                }
+                pr->active = 0;
+            } else if (hit_p) {
                 damage_player(g, pr->dmg, pr->poise_dmg, (pr->vx >= 0) ? 1 : -1, 1, -1);
                 pr->active = 0;
             }

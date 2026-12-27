@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ATTRIBUTE_META,
   ATTRIBUTE_ORDER,
@@ -103,6 +103,15 @@ export function BonfireScreen({
   } | null>(null);
   const [restFlash, setRestFlash] = useState(false);
   const [levelFlash, setLevelFlash] = useState(false);
+  const restTimerRef = useRef<number | null>(null);
+  const levelTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (restTimerRef.current !== null) window.clearTimeout(restTimerRef.current);
+      if (levelTimerRef.current !== null) window.clearTimeout(levelTimerRef.current);
+    };
+  }, []);
 
   const node = state.map.nodes[state.currentNodeId];
   const otherLitBonfires = Object.values(state.map.nodes).filter(
@@ -113,13 +122,21 @@ export function BonfireScreen({
 
   const handleRestClick = () => {
     setRestFlash(true);
-    setTimeout(() => setRestFlash(false), 600);
+    if (restTimerRef.current !== null) window.clearTimeout(restTimerRef.current);
+    restTimerRef.current = window.setTimeout(() => {
+      restTimerRef.current = null;
+      setRestFlash(false);
+    }, 600);
     onRest();
   };
 
   const handleLevelClick = (key: AttributeKey) => {
     setLevelFlash(true);
-    setTimeout(() => setLevelFlash(false), 450);
+    if (levelTimerRef.current !== null) window.clearTimeout(levelTimerRef.current);
+    levelTimerRef.current = window.setTimeout(() => {
+      levelTimerRef.current = null;
+      setLevelFlash(false);
+    }, 450);
     onLevelUp(key);
   };
 

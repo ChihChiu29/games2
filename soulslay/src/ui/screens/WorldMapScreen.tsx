@@ -450,9 +450,23 @@ export function WorldMapScreen({
     }));
   };
 
+  const panResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (panResetTimerRef.current !== null) {
+        window.clearTimeout(panResetTimerRef.current);
+      }
+    };
+  }, []);
+
   const handlePointerUp = () => {
     panRef.current.active = false;
-    setTimeout(() => {
+    if (panResetTimerRef.current !== null) {
+      window.clearTimeout(panResetTimerRef.current);
+    }
+    panResetTimerRef.current = window.setTimeout(() => {
+      panResetTimerRef.current = null;
       panRef.current.moved = false;
     }, 30);
   };

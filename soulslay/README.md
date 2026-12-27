@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.0.23 (Round 2 Task #17: Track & Clear Remaining UI Timers on Unmount — OTA Only)
+- **Timer Cleanup (`BonfireScreen.tsx`, `WorldMapScreen.tsx`):** Tracked all remaining `setTimeout` calls (`restTimerRef`, `levelTimerRef`, `panResetTimerRef`), cleared previous handles before rescheduling, and cleaned up all pending timers on unmount.
+
 ### Content v4.0.22 (Round 2 Task #16: Accessibility & Keyboard Focus Fixes — OTA Only)
 - **Accessibility (`CombatScreen.tsx`, `styles.css`, `index.html`):** Moved `combat-choice-card-slot` click handler onto `<CardView />` directly to eliminate nested interactive elements and enable keyboard selection; added warm-gold `:focus-visible` focus rings for keyboard navigation; removed `user-scalable=no` and `maximum-scale=1.0` from `index.html`.
 

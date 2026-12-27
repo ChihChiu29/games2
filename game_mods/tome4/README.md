@@ -55,6 +55,8 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.30:**
+  - **Android:** Enabled smart first-run UI auto-zoom in `main.c` using the display short edge (landscape height: `720p` → `100%`, `1080p` → `125%`, `1440p` → `150%`, `1600p+` → `175%`, `4K` → `200%`, seeded into `screen_zoom.cfg` only when unset).
 - **v0.29:**
   - **Linux (x86_64):** Enabled pixel-snapped map tile quads + UV inset (`map.c:do_quad()`), `GL_CLAMP_TO_EDGE` (`core_lua.c:make_texture_for_surface()`), and `screen_zoom`-scaled `glScissor()` (`core_lua.c:gl_scissor()`) on `SELFEXE_LINUX` to eliminate 1px grid-line seams and clipped lists at zoom > 100%; added smart first-run auto-zoom in `main.c` (`1080p` → `125%`, `1440p` → `150%`, `1600p/1800p` → `175%`, `4K` → `200%`, seeded into `~/.t-engine/4.0/settings/screen_zoom.cfg` only when unset).
 - **v0.28:**

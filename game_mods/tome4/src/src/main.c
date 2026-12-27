@@ -1805,8 +1805,8 @@ int main(int argc, char *argv[])
 	// Filter events, to catch the quit event
 	SDL_SetEventFilter(event_filter, NULL);
 
-#ifdef SELFEXE_LINUX
-	/* Smart first-run UI zoom guess based on desktop resolution (only if screen_zoom.cfg does not exist yet) */
+#if defined(SELFEXE_LINUX) || defined(__ANDROID__)
+	/* Smart first-run UI zoom guess based on display resolution (only if screen_zoom.cfg does not exist yet) */
 	{
 		const char *home = override_home ? override_home : getenv("HOME");
 		if (home && *home) {
@@ -1817,12 +1817,18 @@ int main(int argc, char *argv[])
 				fclose(zf);
 			} else {
 				SDL_DisplayMode dm;
-				if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.h > 0) {
+				if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+#ifdef __ANDROID__
+					/* Always use short edge (landscape height) in case rotation is still settling */
+					int eff_h = (dm.w < dm.h) ? dm.w : dm.h;
+#else
+					int eff_h = dm.h;
+#endif
 					float auto_zoom = 1.0f;
-					if (dm.h >= 2000)      auto_zoom = 2.0f;
-					else if (dm.h >= 1600) auto_zoom = 1.75f;
-					else if (dm.h >= 1350) auto_zoom = 1.5f;
-					else if (dm.h >= 1050) auto_zoom = 1.25f;
+					if (eff_h >= 2000)      auto_zoom = 2.0f;
+					else if (eff_h >= 1600) auto_zoom = 1.75f;
+					else if (eff_h >= 1350) auto_zoom = 1.5f;
+					else if (eff_h >= 1000) auto_zoom = 1.25f;
 					if (auto_zoom > 1.0f) {
 						char dirbuf[1024];
 						snprintf(dirbuf, sizeof(dirbuf), "%s/.t-engine", home); mkdir(dirbuf, 0777);
@@ -1832,7 +1838,7 @@ int main(int argc, char *argv[])
 						if (zf) {
 							fprintf(zf, "screen_zoom = %.2f\n", auto_zoom);
 							fclose(zf);
-							printf("[AUTO-ZOOM] Desktop %dx%d -> seeded screen_zoom = %.0f%%\n", dm.w, dm.h, auto_zoom * 100.0f);
+							printf("[AUTO-ZOOM] Display %dx%d (eff_h=%d) -> seeded screen_zoom = %.0f%%\n", dm.w, dm.h, eff_h, auto_zoom * 100.0f);
 						}
 					}
 				}

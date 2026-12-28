@@ -1,4 +1,4 @@
-import { formatRelicDescription, getEquippedRelics, getRelicLevel } from '../../engine/relics';
+import { formatRelicDescription, getCopiesForNextLevel, getEquippedRelics, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import type { GlossaryEntry } from '../glossary';
@@ -80,16 +80,20 @@ export function TopHud({
           const def = registry.relics[r.defId];
           if (!def) return null;
           const lvl = getRelicLevel(r.copies);
+          const nextCopies = getCopiesForNextLevel(r.copies);
+          const levelNote = nextCopies !== null
+            ? `Level ${lvl} (${nextCopies - r.copies} more to next level)`
+            : `Level ${lvl} (Max)`;
           const isProc = procRelicId === r.defId;
           return (
             <button
               type="button"
               key={r.defId}
               className={`relic-icon-btn ${isProc ? 'relic-proc-flash' : ''}`}
-              title={`${def.name} (Lv.${lvl})`}
+              title={`${def.name} — Level ${lvl}`}
               onClick={() =>
                 onInspect({
-                  title: `${def.name} (Lv.${lvl} · ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'})`,
+                  title: `${def.name} — ${levelNote}`,
                   body: formatRelicDescription(def, r.copies),
                   accent: '#9c6b1c',
                   relicId: def.id,

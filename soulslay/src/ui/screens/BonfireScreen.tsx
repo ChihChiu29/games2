@@ -440,9 +440,9 @@ export function BonfireScreen({
                         {formatRelicDescription(def, inst.copies)}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--soul)' }}>
-                        {nextVal !== null
-                          ? `Copies: ${inst.copies}/${nextCopies} (Next Lv.${lvl + 1}: ${curVal} → ${nextVal})`
-                          : 'MAX LEVEL'}
+                        {nextVal !== null && nextCopies !== null
+                          ? `${nextCopies - inst.copies} more to Level ${lvl + 1} (${curVal} → ${nextVal})`
+                          : 'Max Level'}
                       </div>
                       <div style={{ display: 'flex', gap: 14, marginTop: 'auto', paddingTop: 4 }}>
                         <button

@@ -3748,51 +3748,130 @@ a:focus-visible,
 
 /* === v2.8.0 P0 OFFICEWARE ERADICATION (VELLUM LORE-SLIP, ORB HALO, FORGED HP TROUGHS, DARK SOULS BANNERS) === */
 
-/* 1. Artifact / Relic / Status Vellum Lore-Slip (replaces dark SaaS modal!) */
+/* 1. Artifact / Relic / Enemy Unboxed Inspection Stage (Soulsborne floating overlay) */
 .lore-slip-backdrop {
   position: fixed;
   inset: 0;
   z-index: 95;
-  background: radial-gradient(circle at 50% 45%, rgba(16, 10, 6, 0.32), rgba(10, 6, 4, 0.68));
+  background: radial-gradient(circle at 50% 45%, rgba(16, 10, 6, 0.52) 0%, rgba(6, 4, 4, 0.86) 72%);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  cursor: pointer;
 }
 
-.lore-vellum-slip {
+.lore-artifact-stage {
   position: relative;
-  width: min(390px, 92vw);
-  padding: 16px 20px 18px;
-  background:
-    radial-gradient(ellipse at 18% 12%, rgba(255, 248, 226, 0.52), transparent 60%),
-    linear-gradient(180deg, #f2e4c6 0%, #e1cda4 100%);
-  border: none;
-  box-shadow:
-    inset 0 0 0 2px #7d5b2f,
-    inset 0 0 0 4.5px rgba(244, 232, 204, 0.72),
-    inset 0 0 0 6px rgba(125, 91, 47, 0.55);
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.8));
-  clip-path: polygon(
-    10px 0%, calc(100% - 10px) 0%, 100% 10px,
-    100% calc(100% - 10px), calc(100% - 10px) 100%,
-    10px 100%, 0% calc(100% - 10px), 0% 10px
-  );
-  color: #26180c;
+  width: min(440px, 92vw);
+  padding: 18px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #f4e6cc;
   animation: card-pop-in 0.18s ease-out;
+}
+
+.lore-artifact-hero {
+  position: relative;
+  width: 156px;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.lore-artifact-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 216, 118, 0.3) 0deg 10deg,
+    transparent 10deg 26deg
+  );
+  mask-image: radial-gradient(circle at center, #000 0%, rgba(0, 0, 0, 0.65) 42%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at center, #000 0%, rgba(0, 0, 0, 0.65) 42%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: spoils-rays-spin 36s linear infinite;
+  pointer-events: none;
+}
+
+.lore-artifact-halo {
+  position: absolute;
+  inset: -18px;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 212, 108, 0.44) 0%, rgba(228, 132, 34, 0.18) 52%, transparent 74%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.lore-artifact-halo.is-enemy {
+  background: radial-gradient(circle, rgba(220, 74, 52, 0.36) 0%, rgba(120, 22, 16, 0.14) 52%, transparent 74%);
+}
+
+.lore-artifact-art {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 26px rgba(255, 202, 82, 0.45));
+  animation: spoils-float 2.8s ease-in-out infinite;
+}
+
+.lore-artifact-enemy-art {
+  position: relative;
+  z-index: 2;
+  max-width: 148px;
+  max-height: 148px;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.96));
+}
+
+.lore-artifact-title {
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(28px, 3.6vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffe6a6;
+  text-shadow:
+    0 3px 14px rgba(0, 0, 0, 0.98),
+    0 0 24px rgba(242, 172, 52, 0.55);
+  line-height: 1.15;
+}
+
+.lore-artifact-slash {
+  width: min(280px, 72%);
+  height: 1px;
+  margin: 10px 0 12px;
+  background: linear-gradient(90deg, transparent 0%, rgba(236, 188, 96, 0.72) 50%, transparent 100%);
+}
+
+.lore-artifact-body {
+  margin: 0;
+  max-width: 360px;
+  font-family: var(--font-body);
+  font-size: 16.5px;
+  font-weight: 600;
+  color: #efe2c8;
+  line-height: 1.5;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.9);
 }
 
 .lore-card-spread {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 24px;
   max-width: 94vw;
   flex-wrap: wrap;
-}
-
-.lore-card-spread.has-spoils .lore-vellum-slip {
-  width: min(330px, 88vw);
 }
 
 .lore-enemy-medallion {

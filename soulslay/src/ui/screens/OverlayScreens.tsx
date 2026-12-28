@@ -866,41 +866,36 @@ export function InspectPopover({
   return (
     <div className="lore-slip-backdrop" onClick={onClose}>
       <div
-        className={`lore-card-spread ${dropCards.length > 0 ? 'has-spoils' : ''}`}
-        onClick={(e) => e.stopPropagation()}
+        className={`lore-card-spread ${dropCards.length > 0 ? 'has-spoils' : ''} ${entry.relicId ? 'is-relic' : ''}`}
+        onClick={onClose}
         data-testid="inspect-popover"
       >
-        <div className="lore-vellum-slip">
-          <div className="lore-vellum-header">
-            {entry.relicId && (
-              <div className="lore-relic-medallion">
-                <RelicArtIcon defId={entry.relicId} size={42} />
-              </div>
-            )}
-            {!entry.relicId && entry.enemyArt && (
-              <div className="lore-enemy-medallion">
-                <img src={entry.enemyArt} alt={entry.enemyName ?? entry.title} draggable={false} />
-              </div>
-            )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="lore-vellum-title">{entry.title}</div>
+        <div className={`lore-artifact-stage ${entry.relicId ? 'is-relic' : ''}`}>
+          {entry.relicId && (
+            <div className="lore-artifact-hero">
+              <div className="lore-artifact-rays" aria-hidden="true" />
+              <div className="lore-artifact-halo" aria-hidden="true" />
+              <RelicArtIcon defId={entry.relicId} size={132} className="lore-artifact-art" />
             </div>
-            <button
-              type="button"
-              className="lore-wax-close"
-              onClick={onClose}
-              aria-label="Close"
-              title="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="lore-vellum-divider" />
-          <p className="lore-vellum-body">{entry.body}</p>
+          )}
+          {!entry.relicId && entry.enemyArt && (
+            <div className="lore-artifact-hero">
+              <div className="lore-artifact-halo is-enemy" aria-hidden="true" />
+              <img
+                src={entry.enemyArt}
+                alt={entry.enemyName ?? entry.title}
+                draggable={false}
+                className="lore-artifact-enemy-art"
+              />
+            </div>
+          )}
+          <div className="lore-artifact-title">{entry.title}</div>
+          <div className="lore-artifact-slash" aria-hidden="true" />
+          <p className="lore-artifact-body">{entry.body}</p>
         </div>
 
         {dropCards.length > 0 && (
-          <div className="lore-spoils-tray" data-testid="inspect-spoils-cards">
+          <div className="lore-spoils-tray" data-testid="inspect-spoils-cards" onClick={(e) => e.stopPropagation()}>
             <div className="lore-spoils-ribbon">
               <span>DROP</span>
             </div>

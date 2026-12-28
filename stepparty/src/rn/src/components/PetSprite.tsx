@@ -19,12 +19,20 @@ const RARITY_HALO: Record<string, string> = {
   rare: 'rgba(100, 181, 246, 0.30)',
 };
 
-// Pure-OTA sprite hotfix overrides (cache-busted URLs so repaired sprites apply immediately without an APK rebuild)
+// Pure-OTA sprite hotfix overrides (cache-busted URLs so repaired sprites from `banners/`
+// always act as the single source of truth — including on postcards — without an APK rebuild)
+const PUSHEEN_BASE = 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-pusheen-cats/sprites';
 const SPRITE_URL_OVERRIDES: Record<string, { f1: string; f2: string }> = {
   chii_momonga: {
     f1: 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_1.png?v=2',
     f2: 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/banners/2026-12-santa-fluffy/sprites/ic_char_chii_momonga_2.png?v=2',
   },
+  push_boba: { f1: `${PUSHEEN_BASE}/ic_char_push_boba_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_boba_2.png?v=2` },
+  push_chef: { f1: `${PUSHEEN_BASE}/ic_char_push_chef_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_chef_2.png?v=2` },
+  push_donut: { f1: `${PUSHEEN_BASE}/ic_char_push_donut_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_donut_2.png?v=2` },
+  push_gamer: { f1: `${PUSHEEN_BASE}/ic_char_push_gamer_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_gamer_2.png?v=2` },
+  push_pizza: { f1: `${PUSHEEN_BASE}/ic_char_push_pizza_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_pizza_2.png?v=2` },
+  push_ramen: { f1: `${PUSHEEN_BASE}/ic_char_push_ramen_1.png?v=2`, f2: `${PUSHEEN_BASE}/ic_char_push_ramen_2.png?v=2` },
 };
 
 // Single shared fixed-pace clock (380ms per frame) so every animated pet runs at the exact same steady pace.

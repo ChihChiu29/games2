@@ -118,16 +118,16 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         )}
       </View>
 
-      {/* Weekly Room Co-op Goal — Festive Treasure Trail */}
+      {/* Weekly Room Co-op Goal — Warm Frosted Glass Treasure Trail */}
       {state.roomCurrent && players.length > 0 && (
         <View
           style={[
             styles.card,
             {
               marginTop: 10,
-              backgroundColor: coopClaimed || coopProgress >= 1 ? '#EFFCF5' : '#FFFBF0',
-              borderColor: coopClaimed || coopProgress >= 1 ? '#9CE0BF' : '#F2D28E',
-              borderBottomColor: coopClaimed || coopProgress >= 1 ? '#70C79E' : '#DFB459',
+              backgroundColor: coopClaimed || coopProgress >= 1 ? 'rgba(226, 255, 242, 0.64)' : 'rgba(255, 250, 240, 0.62)',
+              borderColor: 'rgba(255, 255, 255, 0.90)',
+              borderBottomColor: 'rgba(255, 255, 255, 0.56)',
             },
           ]}
         >
@@ -284,125 +284,137 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               />
             </View>
 
-            {/* Sunlit Meadow Race Track with 1..3 animated running pets parade! */}
-            <View
-              style={[
-                styles.trackArea,
-                {
-                  backgroundColor: '#EAF7FF',
-                  borderRadius: 16,
-                  borderWidth: 1.5,
-                  borderColor: '#CFE8F5',
-                  overflow: 'hidden',
-                  paddingTop: 6,
-                },
-              ]}
-            >
-              {/* Subtle sunny sky decorations */}
-              <View style={{ position: 'absolute', top: 4, left: 10, opacity: 0.45 }}>
-                <Text style={{ fontSize: 10 }}>☁️</Text>
-              </View>
-              <View style={{ position: 'absolute', top: 5, right: 34, opacity: 0.45 }}>
-                <Text style={{ fontSize: 10 }}>☁️</Text>
-              </View>
-              <View style={[styles.rowBetween, { paddingHorizontal: 8, alignItems: 'flex-end' }]}>
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  style={{
-                    marginLeft: `${Math.min(extraCompanions.length > 0 ? 50 : 70, Math.max(0, pct - 4))}%`,
-                    alignItems: 'center',
-                    zIndex: 2,
-                  }}
-                  onPress={() => {
-                    if (isSelf) {
-                      if (state.profile.avatarType === 'preset') openPetCareById(state.profile.avatarId);
-                    } else {
-                      dialog.openDialog({
-                        id: `friend_visit_${pl.userId}`,
-                        render: (close, live) => <FriendVisitDialog friend={pl} state={live ?? state} onClose={close} />,
-                      });
-                    }
-                  }}
-                >
-                  <View style={[styles.rowCenter, { alignItems: 'flex-end' }]}>
-                    {extraCompanions.map(c => (
-                      <View key={c.id} style={{ marginRight: -6 }}>
-                        <PetSprite
-                          avatarType="preset"
-                          avatarId={c.id}
-                          frame1Url={c.frame1Url}
-                          frame2Url={c.frame2Url}
-                          size={36}
-                          animate
-                        />
-                      </View>
-                    ))}
-                    <PetSprite
-                      avatarType={pl.avatarType}
-                      avatarId={pl.avatarId}
-                      avatarBase64={pl.avatarBase64}
-                      frame1Url={pl.avatarFrame1Url}
-                      frame2Url={pl.avatarFrame2Url}
-                      size={50}
-                      animate
-                    />
+            {/* Unified Frosted-Glass Running Track — pet parade synced directly to progress tip */}
+            {(() => {
+              const minStartPct = extraCompanions.length >= 2 ? 32 : extraCompanions.length === 1 ? 24 : 16;
+              const syncedPct = Math.round(minStartPct + ((pct / 100) * (92 - minStartPct)));
+              const fillColor = pl.rank === 1 ? COLORS.coral : COLORS.mint;
+              const trailGlow = pl.rank === 1 ? 'rgba(240, 106, 75, 0.14)' : 'rgba(56, 184, 140, 0.14)';
+              return (
+                <View style={[styles.trackArea, { marginTop: 10 }]}>
+                  {/* Runner row: pet parade right-aligned to syncedPct so feet land on the exact bar tip */}
+                  <View style={{ position: 'relative', minHeight: 50, justifyContent: 'flex-end' }}>
+                    <View style={{ width: `${syncedPct}%`, alignItems: 'flex-end', zIndex: 2 }}>
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        hitSlop={{ top: 6, bottom: 8, left: 6, right: 6 }}
+                        onPress={() => {
+                          if (isSelf) {
+                            if (state.profile.avatarType === 'preset') openPetCareById(state.profile.avatarId);
+                          } else {
+                            dialog.openDialog({
+                              id: `friend_visit_${pl.userId}`,
+                              render: (close, live) => <FriendVisitDialog friend={pl} state={live ?? state} onClose={close} />,
+                            });
+                          }
+                        }}
+                      >
+                        <View style={[styles.rowCenter, { alignItems: 'flex-end', marginBottom: -5 }]}>
+                          {extraCompanions.map(c => (
+                            <View key={c.id} style={{ marginRight: -7 }}>
+                              <PetSprite
+                                avatarType="preset"
+                                avatarId={c.id}
+                                frame1Url={c.frame1Url}
+                                frame2Url={c.frame2Url}
+                                size={34}
+                                animate
+                              />
+                            </View>
+                          ))}
+                          <PetSprite
+                            avatarType={pl.avatarType}
+                            avatarId={pl.avatarId}
+                            avatarBase64={pl.avatarBase64}
+                            frame1Url={pl.avatarFrame1Url}
+                            frame2Url={pl.avatarFrame2Url}
+                            size={48}
+                            animate
+                          />
+                        </View>
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Finish flag pinned cleanly at the right end of the track */}
+                    <View
+                      pointerEvents="none"
+                      style={{ position: 'absolute', right: 2, bottom: 2, alignItems: 'center' }}
+                    >
+                      <Text style={{ fontSize: 15, opacity: 0.85 }}>🏁</Text>
+                    </View>
                   </View>
+
+                  {/* Slim frosted-glass progress rail directly beneath the pets' feet */}
                   <View
                     style={{
-                      backgroundColor: 'rgba(255,253,248,0.92)',
-                      borderRadius: 8,
-                      paddingHorizontal: 5,
-                      paddingVertical: 1,
-                      marginTop: -3,
-                      marginBottom: 2,
+                      height: 10,
+                      borderRadius: 99,
+                      backgroundColor: 'rgba(226, 212, 198, 0.55)',
                       borderWidth: 1,
-                      borderColor: '#EBD6C0',
+                      borderColor: 'rgba(255, 255, 255, 0.85)',
+                      overflow: 'hidden',
+                      justifyContent: 'center',
                     }}
                   >
-                    <Text style={[styles.petTapHint, { marginTop: 0 }]}>
-                      {isSelf
-                        ? t3(lang, '👆 Care', '👆 照顧', '👆 돌보기')
-                        : cheered
-                          ? '💖'
-                          : t3(lang, '👆 Pet', '👆 互動', '👆 쓰담')}
+                    <View
+                      style={{
+                        height: '100%',
+                        width: `${syncedPct}%`,
+                        backgroundColor: fillColor,
+                        borderRadius: 99,
+                        paddingRight: 2,
+                        alignItems: 'flex-end',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {/* Glossy specular dot at the runner's exact stride point */}
+                      <View
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: 3,
+                          backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                        }}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Subtle interactive hint pill aligned cleanly below the rail */}
+                  <View style={[styles.rowBetween, { marginTop: 4 }]}>
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      style={{
+                        backgroundColor: trailGlow,
+                        borderRadius: 99,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                      }}
+                      onPress={() => {
+                        if (isSelf) {
+                          if (state.profile.avatarType === 'preset') openPetCareById(state.profile.avatarId);
+                        } else {
+                          dialog.openDialog({
+                            id: `friend_visit_${pl.userId}`,
+                            render: (close, live) => <FriendVisitDialog friend={pl} state={live ?? state} onClose={close} />,
+                          });
+                        }
+                      }}
+                    >
+                      <Text style={[styles.petTapHint, { marginTop: 0, color: fillColor }]}>
+                        {isSelf
+                          ? t3(lang, '✨ Tap pet to care', '✨ 點寵物照顧', '✨ 펫 눌러 돌보기')
+                          : cheered
+                            ? t3(lang, '💖 Cheered today', '💖 今日已互動', '💖 오늘 응원함')
+                            : t3(lang, '🐾 Tap pet to visit', '🐾 點寵物互動', '🐾 펫 눌러 놀러가기')}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: COLORS.muted }}>
+                      {pct}%
                     </Text>
                   </View>
-                </TouchableOpacity>
-                <View style={{ alignItems: 'center', marginBottom: 2 }}>
-                  <Text style={{ fontSize: 16 }}>🏁</Text>
                 </View>
-              </View>
-              {/* Grassy walking trail + progress ribbon */}
-              <View
-                style={{
-                  backgroundColor: COLORS.grass,
-                  borderTopWidth: 2,
-                  borderTopColor: COLORS.grassEdge,
-                  paddingHorizontal: 8,
-                  paddingVertical: 6,
-                }}
-              >
-                <View
-                  style={{
-                    height: 10,
-                    backgroundColor: '#C2E5AF',
-                    borderRadius: 6,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: '#9ED184',
-                  }}
-                >
-                  <View
-                    style={{
-                      height: 8,
-                      width: `${pct}%`,
-                      backgroundColor: pl.rank === 1 ? COLORS.coral : COLORS.mint,
-                      borderRadius: 5,
-                    }}
-                  />
-                </View>
-              </View>
-            </View>
+              );
+            })()}
 
             {/* Up to 5 Pinned Showoff Postcards (horizontal strip so 5 cards never clip!) */}
             {pl.showoffPostcards && pl.showoffPostcards.length > 0 && (

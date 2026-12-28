@@ -271,13 +271,15 @@ object PostcardExporter {
     }
 
     private fun loadPetSpriteBitmap(context: Context, postcard: Postcard): Bitmap? {
+        // Prefer the remote single-source-of-truth banner sprite first so OTA sprite fixes
+        // automatically apply to newly baked postcards; fall back to APK-bundled drawable offline.
+        if (!postcard.messengerFrame1Url.isNullOrBlank()) {
+            downloadBitmap(postcard.messengerFrame1Url)?.let { return it }
+        }
         val bundled = BundledSkins.bundledFramesFor(postcard.messengerSkinId)?.first
             ?: PresetAvatars.all.firstOrNull { it.id == postcard.messengerSkinId }?.frame1
         if (bundled != null) {
             runCatching { BitmapFactory.decodeResource(context.resources, bundled) }.getOrNull()?.let { return it }
-        }
-        if (!postcard.messengerFrame1Url.isNullOrBlank()) {
-            return downloadBitmap(postcard.messengerFrame1Url)
         }
         return null
     }

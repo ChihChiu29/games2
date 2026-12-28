@@ -579,6 +579,81 @@ function PawPartyShell({
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Rich warm sunset-aurora wallpaper behind frosted-glass cards */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+        {/* Warm coral-apricot sunrise glow (top-left) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -90,
+            left: -80,
+            width: 320,
+            height: 320,
+            borderRadius: 160,
+            backgroundColor: 'rgba(255, 148, 112, 0.44)',
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: -30,
+            left: -20,
+            width: 210,
+            height: 210,
+            borderRadius: 105,
+            backgroundColor: 'rgba(255, 184, 130, 0.42)',
+          }}
+        />
+        {/* Golden sunlit amber glow (upper-right) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 40,
+            right: -100,
+            width: 300,
+            height: 300,
+            borderRadius: 150,
+            backgroundColor: 'rgba(255, 206, 110, 0.48)',
+          }}
+        />
+        {/* Dreamy rose-lavender mist (mid-left) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 260,
+            left: -90,
+            width: 290,
+            height: 290,
+            borderRadius: 145,
+            backgroundColor: 'rgba(228, 162, 232, 0.36)',
+          }}
+        />
+        {/* Soft sky-mint breeze (mid-right) */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 180,
+            right: -85,
+            width: 290,
+            height: 290,
+            borderRadius: 145,
+            backgroundColor: 'rgba(130, 222, 212, 0.38)',
+          }}
+        />
+        {/* Warm peach-rose glow behind floating bottom dock */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: -90,
+            left: 30,
+            width: 320,
+            height: 280,
+            borderRadius: 160,
+            backgroundColor: 'rgba(255, 162, 142, 0.44)',
+          }}
+        />
+      </View>
+
       <GlobalHeader state={state} />
       <GlobalBannerSlot />
 

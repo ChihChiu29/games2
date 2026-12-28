@@ -2646,14 +2646,14 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
   });
 
   it('defines universal opaque-normalized sprite scales for all 6 heroes and all 48 enemies with strict tier proportions (User Directive U2)', () => {
-    // 1. All 6 playable heroes have explicit balanced heights in [132, 146]px
+    // 1. All 6 playable heroes have explicit balanced heights in [150, 174]px (unified ~156px human body + raised weapon headroom)
     const classIds = Object.keys(CONTENT_REGISTRY.classes);
     expect(classIds.length).toBe(6);
     for (const cid of classIds) {
       expect(HERO_SPRITE_SCALES[cid], `Missing HERO_SPRITE_SCALES for ${cid}`).toBeTruthy();
       const s = getHeroSpriteScale(cid);
-      expect(s.opaqueHeight).toBeGreaterThanOrEqual(132);
-      expect(s.opaqueHeight).toBeLessThanOrEqual(146);
+      expect(s.opaqueHeight).toBeGreaterThanOrEqual(150);
+      expect(s.opaqueHeight).toBeLessThanOrEqual(174);
     }
 
     // 2. All 48 enemies have explicit ENEMY_SPRITE_SCALES entries (0 fallbacks)
@@ -2667,13 +2667,18 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       expect(s.shadowWidth).toBeGreaterThan(0);
     }
 
-    // 3. Lore-accurate tier proportions: small critters < heroes < elites < towering bosses
-    const heroAvg = 139;
+    // 3. Lore-accurate formidable tier proportions: formidable critters (124–144px) < humanoid peers (~150–162px) < elites (>=172px) < towering bosses (>=184px)
+    const heroBodyRef = 156;
     for (const smallId of ['red_louse', 'shrinker_beetle', 'byrd', 'spiny_toad', 'acid_slime', 'jaw_worm']) {
-      expect(ENEMY_SPRITE_SCALES[smallId].opaqueHeight).toBeLessThan(heroAvg - 20);
+      expect(ENEMY_SPRITE_SCALES[smallId].opaqueHeight).toBeGreaterThanOrEqual(124);
+      expect(ENEMY_SPRITE_SCALES[smallId].opaqueHeight).toBeLessThan(heroBodyRef - 8);
+    }
+    for (const humanId of ['cultist', 'blue_slaver', 'devoted_sculptor', 'frog_knight']) {
+      expect(ENEMY_SPRITE_SCALES[humanId].opaqueHeight).toBeGreaterThanOrEqual(150);
+      expect(ENEMY_SPRITE_SCALES[humanId].opaqueHeight).toBeLessThanOrEqual(164);
     }
     for (const e of allEnemies.filter((en) => en.tier === 'elite')) {
-      expect(ENEMY_SPRITE_SCALES[e.id].opaqueHeight).toBeGreaterThan(heroAvg + 15);
+      expect(ENEMY_SPRITE_SCALES[e.id].opaqueHeight).toBeGreaterThanOrEqual(heroBodyRef + 16);
     }
     for (const b of allEnemies.filter((en) => en.tier === 'boss')) {
       expect(ENEMY_SPRITE_SCALES[b.id].opaqueHeight).toBeGreaterThanOrEqual(184);

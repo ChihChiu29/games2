@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.40 (Character Art Style Unification & Formidable Enemy Rescaling — OTA Only)
+- **Realistic ~6.5–7-Head Dark-Fantasy Hero Standees (`public/art/hero_*.webp`, `img_repo/`):** Redrew all 6 playable hero sprites (`ironclad`, `silent`, `defect`, `watcher`, `necrobinder`, `regent`) from chibi (~2.5–3-head) proportions into unified realistic adult dark-fantasy ~6.5–7-head hand-inked tabletop cardboard standees with matching warm cream die-cut borders, facing 3/4 right. Archived the 6 former chibi sprites in `img_repo/` and logged them in `img_repo/INDEX.md`.
+- **Unified Humanoid Heights & Formidable Enemy Scaling (`artMap.ts`, `engine.test.ts`):** Recalibrated `HERO_SPRITE_SCALES` (unified ~156px human body height across all 6 classes, accounting for Necrobinder's scythe arc and Regent's raised sword tip) and `ENEMY_SPRITE_SCALES` so humanoid minions (`cultist`, `blue_slaver`, `devoted_sculptor`, `frog_knight`, `axebot`) match hero height (`150–162px`), Tier 1 beasts/critters (`red_louse`, `shrinker_beetle`, `byrd`, `spiny_toad`, `acid_slime`, `jaw_worm`) are scaled up to formidable `124–144px`, elites tower at `172–196px`, and bosses command `184–234px` (with humanoid bosses like `boss_the_kin` & `boss_queen` tuned to ~1.18–1.20× Dark Souls boss proportions).
+
 ### Content v4.2.39 (Round 6 Task #9 Fix: Pass `previewCopies` Instead of Level to `formatRelicDescription` — OTA Only)
 - **Accurate Lv.3–Lv.5 Relic Preview (`OverlayScreens.tsx`):** Fixed `RewardScreen` and `ShopScreen` to pass `previewCopies` (rather than `previewLvl`) into `formatRelicDescription(def, previewCopies)` so Lv.3/Lv.4/Lv.5 merge previews and post-claim/post-sold descriptions resolve exact threshold values.
 

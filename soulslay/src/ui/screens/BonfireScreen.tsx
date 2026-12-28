@@ -155,6 +155,14 @@ export function BonfireScreen({
   );
   const equippedCount = getEquippedRelics(state).length;
   const purifyCost = getPurifyCost(state.purifiesUsed);
+  const needsRest = state.hp < state.maxHp;
+  const canLevelUp = ATTRIBUTE_ORDER.some(
+    (k) => state.souls >= getAttributeLevelUpCost(state.level, k, state.attributes[k]),
+  );
+  const upgradableCount = state.deck.filter((c) => {
+    const def = registry.cards[c.defId];
+    return Boolean(def && canUpgradeCard(c, def));
+  }).length;
 
   const handleRestClick = () => {
     setRestFlash(true);
@@ -186,53 +194,64 @@ export function BonfireScreen({
             : `linear-gradient(180deg, rgba(12,9,10,0.72) 0%, rgba(12,9,10,0.88) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Minimal Floating Header — NO web-app tab bar! */}
-      <div className="bonfire-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* Engraved Sanctuary Header — centered area crest in hub, clean back nav in sub-stages */}
+      <div className={`bonfire-header ${mode === 'hub' ? 'is-hub' : ''}`}>
+        <div className="bonfire-header-left">
           {mode !== 'hub' && (
-            <button type="button" className="hud-icon-btn" onClick={() => setMode('hub')}>
+            <button type="button" className="game-link-btn" onClick={() => setMode('hub')}>
               ← Bonfire
             </button>
           )}
-          <h2 className="bonfire-title">
-            <FlameIcon size={20} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 6 }} />
-            {node?.name ?? 'Bonfire'}
-          </h2>
         </div>
 
-        <button type="button" className="game-link-btn" onClick={onLeave} data-testid="btn-leave-bonfire">
-          ← Map
-        </button>
+        <div className="bonfire-sanctuary-crest">
+          <span className="bonfire-crest-rule" aria-hidden="true" />
+          <h2 className="bonfire-title">
+            <FlameIcon size={18} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 6 }} />
+            {node?.name ?? 'Bonfire'}
+          </h2>
+          <span className="bonfire-crest-rule bonfire-crest-rule-r" aria-hidden="true" />
+        </div>
+
+        <div className="bonfire-header-right">
+          <button type="button" className="game-link-btn" onClick={onLeave} data-testid="btn-leave-bonfire">
+            ← Map
+          </button>
+        </div>
       </div>
 
-      {/* HUB VIEW: Unwrapped Graphical Rest Site Emblems floating directly over the Bonfire! */}
+      {/* HUB VIEW: Borderless Ritual Emblems floating directly over the Bonfire! */}
       {mode === 'hub' ? (
         <div className="bonfire-hub-stage">
           <div className="bonfire-emblem-row">
             <button
               type="button"
-              className="bonfire-emblem-btn emblem-ember"
+              className={`bonfire-emblem-btn emblem-ember ${needsRest ? 'can-act' : ''}`}
               onClick={handleRestClick}
               data-testid="btn-rest"
             >
-              <FlameIcon size={44} className="bonfire-emblem-svg" style={{ color: '#ff9d3b' }} />
+              <span className="bonfire-medallion-ring">
+                <FlameIcon size={48} className="bonfire-emblem-svg" style={{ color: '#ff9d3b' }} />
+              </span>
               <strong className="bonfire-emblem-label">Rest</strong>
               <span className="bonfire-emblem-sub">
-                <HeartIcon size={12} style={{ color: '#e8534a', verticalAlign: '-1px', marginRight: 3 }} />
-                {state.hp} → {state.maxHp}
+                <HeartIcon size={11} style={{ color: '#e8534a', verticalAlign: '-1px', marginRight: 3 }} />
+                {needsRest ? `${state.hp} → ${state.maxHp}` : 'Full'}
               </span>
             </button>
 
             <button
               type="button"
-              className="bonfire-emblem-btn"
+              className={`bonfire-emblem-btn emblem-soul ${canLevelUp ? 'can-act' : ''}`}
               onClick={() => setMode('level')}
               data-testid="tab-level"
             >
-              <SparkIcon size={42} className="bonfire-emblem-svg" style={{ color: '#4ecdc4' }} />
+              <span className="bonfire-medallion-ring">
+                <SparkIcon size={46} className="bonfire-emblem-svg" style={{ color: '#4ecdc4' }} />
+              </span>
               <strong className="bonfire-emblem-label">Level Up</strong>
               <span className="bonfire-emblem-sub">
-                <SoulFlameIcon size={12} style={{ color: '#4ecdc4', verticalAlign: '-1px', marginRight: 3 }} />
+                <SoulFlameIcon size={11} style={{ color: '#4ecdc4', verticalAlign: '-1px', marginRight: 3 }} />
                 {state.souls}
               </span>
             </button>
@@ -243,7 +262,9 @@ export function BonfireScreen({
               onClick={() => setMode('relics')}
               data-testid="tab-relics"
             >
-              <RingIcon size={42} className="bonfire-emblem-svg" style={{ color: '#f2c14e' }} />
+              <span className="bonfire-medallion-ring">
+                <RingIcon size={46} className="bonfire-emblem-svg" style={{ color: '#f2c14e' }} />
+              </span>
               <strong className="bonfire-emblem-label">Relics</strong>
               <span className="bonfire-emblem-sub">
                 {equippedCount}/{state.maxRelicEquip}
@@ -256,9 +277,13 @@ export function BonfireScreen({
               onClick={() => setMode('forge')}
               data-testid="tab-forge"
             >
-              <AnvilIcon size={42} className="bonfire-emblem-svg" style={{ color: '#e6c896' }} />
+              <span className="bonfire-medallion-ring">
+                <AnvilIcon size={46} className="bonfire-emblem-svg" style={{ color: '#e6c896' }} />
+              </span>
               <strong className="bonfire-emblem-label">Forge</strong>
-              <span className="bonfire-emblem-sub">Reinforce · Purify</span>
+              <span className="bonfire-emblem-sub">
+                {upgradableCount > 0 ? `${upgradableCount} Ready` : 'Purify'}
+              </span>
             </button>
 
             {otherLitBonfires.length > 0 && (
@@ -268,7 +293,9 @@ export function BonfireScreen({
                 onClick={() => setMode('warp')}
                 data-testid="tab-warp"
               >
-                <CompassIcon size={42} className="bonfire-emblem-svg" style={{ color: '#e8a45c' }} />
+                <span className="bonfire-medallion-ring">
+                  <CompassIcon size={46} className="bonfire-emblem-svg" style={{ color: '#e8a45c' }} />
+                </span>
                 <strong className="bonfire-emblem-label">Warp</strong>
                 <span className="bonfire-emblem-sub">{otherLitBonfires.length} Lit</span>
               </button>

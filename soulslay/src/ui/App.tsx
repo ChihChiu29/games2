@@ -478,15 +478,17 @@ export function App() {
         {screenMode === 'title' && (
           <TitleScreen
             hasSave={hasSave}
+            savedClassId={hasSave ? loadSavedRun()?.classId ?? null : null}
+            registry={CONTENT_REGISTRY}
             contentVersion={CONTENT_VERSION}
             shellVersion={SHELL_VERSION}
             otaReadyVersion={otaReadyVersion}
             onApplyOta={handleApplyOta}
             onContinue={handleContinue}
-            onNewJourney={() => {
-              playSfx('click');
-              setScreenMode('class_select');
+            onNewJourney={(classId) => {
+              handleStartClass(classId);
             }}
+            onInspect={setInspectEntry}
           />
         )}
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, GameState } from '../../engine/types';
-import { BONFIRE_BG, getBiomeBg } from '../artMap';
+import { BONFIRE_BG, getBiomeBg, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
 import { BloodDropIcon, CoinBagIcon, CrownIcon, RelicArtIcon, ShrineIcon, SoulFlameIcon, SwordIcon } from '../components/GameIcons';
 import type { GlossaryEntry } from '../glossary';
@@ -680,32 +680,61 @@ export function VictoryScreen({
 }) {
   return (
     <div
-      className="center-stage art-backdrop"
+      className="center-stage art-backdrop victory-stage"
       style={{
-        backgroundImage: `radial-gradient(circle at 50% 45%, rgba(120,76,18,0.34) 0%, rgba(10,8,9,0.9) 80%), url(${BONFIRE_BG})`,
+        backgroundImage: `radial-gradient(ellipse at 50% 38%, rgba(168,108,28,0.38) 0%, rgba(28,16,8,0.72) 48%, rgba(8,6,7,0.94) 86%), url(${BONFIRE_BG})`,
       }}
     >
-      <CrownIcon size={46} style={{ color: '#f2c14e', filter: 'drop-shadow(0 4px 12px rgba(242,193,78,0.5))' }} />
-      <div className="souls-banner-band band-gold">
-        <h1 className="souls-banner-title title-gold">LORD OF ASH SLAIN</h1>
+      <div className="victory-hero-wrap" aria-hidden="true">
+        <div className="victory-hero-aura" />
+        <img
+          src={getHeroArt(state.classId)}
+          alt=""
+          className="victory-hero-standee"
+          draggable={false}
+        />
+        <div className="victory-hero-shadow" />
       </div>
+
+      <CrownIcon size={44} className="victory-crown" />
+
+      <div className="souls-banner-band band-gold victory-banner-band">
+        <h1 className="souls-banner-title title-gold victory-banner-title">LORD OF ASH SLAIN</h1>
+      </div>
+
       <div className="victory-medallions-row">
-        <span className="victory-medallion">
-          <CrownIcon size={15} style={{ color: '#f2c14e' }} /> Lv.{state.level}
-        </span>
-        <span className="victory-medallion">
-          <SwordIcon size={15} style={{ color: '#e87848' }} /> {state.stats.battlesWon} Battles Won
-        </span>
-        <span className="victory-medallion">
-          <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} /> {state.stats.soulsEarned} Souls
-        </span>
+        <div className="victory-medallion">
+          <CrownIcon size={16} style={{ color: '#f2c14e' }} />
+          <span className="victory-stat-num">Lv.{state.level}</span>
+        </div>
+        <div className="victory-medallion">
+          <SwordIcon size={16} style={{ color: '#e87848' }} />
+          <span className="victory-stat-num">{state.stats.battlesWon}</span>
+          <span className="victory-stat-label">Wins</span>
+        </div>
+        <div className="victory-medallion">
+          <SoulFlameIcon size={16} style={{ color: '#4ecdc4' }} />
+          <span className="victory-stat-num">{state.stats.soulsEarned}</span>
+          <span className="victory-stat-label">Souls</span>
+        </div>
       </div>
-      <div style={{ display: 'flex', gap: 12 }}>
-        <button className="btn btn-primary" onClick={onStartNgPlus} data-testid="btn-ng-plus">
-          New Game +{state.ngPlus + 1}
+
+      <div className="victory-actions-row">
+        <button
+          type="button"
+          className="victory-action-btn victory-action-primary"
+          onClick={onStartNgPlus}
+          data-testid="btn-ng-plus"
+        >
+          <SwordIcon size={15} className="victory-action-icon" />
+          <span>NG+{state.ngPlus + 1}</span>
         </button>
-        <button className="btn" onClick={onContinueMap}>
-          Explore World
+        <button
+          type="button"
+          className="victory-action-btn"
+          onClick={onContinueMap}
+        >
+          <span>Explore World</span>
         </button>
       </div>
     </div>

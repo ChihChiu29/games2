@@ -164,6 +164,15 @@ static int staticLoader(void *sound) {
 	return 0;
 }
 
+#ifdef __ANDROID__
+static int sound_check_exit_cb(void *ctx) {
+	return ((Sound *)ctx)->loaderShouldExit ? 1 : 0;
+}
+static void sound_set_exit_cb(void *ctx) {
+	((Sound *)ctx)->loaderShouldExit = 1;
+}
+#endif
+
 static int streamingLoader(void *sound) {
 #define STREAMING_BUFFER_SIZE (1*2*2*44100)
 	ALint i;
@@ -178,7 +187,19 @@ static int streamingLoader(void *sound) {
 	SDL_LockMutex(((Sound *)sound)->mutex);
 	info = ov_info(((Sound *)sound)->vorbisFile, -1);
 
+#ifdef __ANDROID__
+	extern int alcompat_is_paused(void);
+	extern void alcompat_wait_if_paused_cb(int (*should_abort)(void *), void *ctx);
+#endif
 	do {
+#ifdef __ANDROID__
+		if (alcompat_is_paused() && !(((Sound *)sound)->loaderShouldExit)) {
+			SDL_UnlockMutex(((Sound *)sound)->mutex);
+			alcompat_wait_if_paused_cb(sound_check_exit_cb, sound);
+			SDL_LockMutex(((Sound *)sound)->mutex);
+			if (((Sound *)sound)->loaderShouldExit) break;
+		}
+#endif
 		testRest = 1;
 		alGetSourcei(((Sound *)sound)->static_source, AL_BUFFERS_QUEUED, &i);
 //		printf("==1: %d\n", i);
@@ -314,7 +335,14 @@ static int soundCollectLua(lua_State *L) {
 	s = (Sound*)auxiliar_checkclass(L, "sound{buffer}", 1);
 
 	if (s->type == SOUND_STREAMING) {
+#ifdef __ANDROID__
+		{
+			extern void alcompat_signal_under_pause_lock(void (*set_fn)(void *), void *ctx);
+			alcompat_signal_under_pause_lock(sound_set_exit_cb, s);
+		}
+#else
 		s->loaderShouldExit = 1;
+#endif
 		SDL_CondSignal(s->cond);
 		SDL_WaitThread(s->loaderThread, NULL);
 		SDL_DestroyCond(s->cond);

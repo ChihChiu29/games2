@@ -41,12 +41,45 @@ static float s_listener_gain = 1.0f;
 static SDL_AudioDeviceID s_dev = 0;
 static int s_inited = 0;
 static volatile int s_paused = 0;
+static SDL_mutex *s_pause_mutex = NULL;
+static SDL_cond  *s_pause_cond  = NULL;
+
+int alcompat_is_paused(void)
+{
+    return s_paused ? 1 : 0;
+}
+
+void alcompat_signal_under_pause_lock(void (*set_fn)(void *), void *ctx)
+{
+    if (!s_pause_mutex || !s_pause_cond) {
+        if (set_fn) set_fn(ctx);
+        return;
+    }
+    SDL_LockMutex(s_pause_mutex);
+    if (set_fn) set_fn(ctx);
+    SDL_CondBroadcast(s_pause_cond);
+    SDL_UnlockMutex(s_pause_mutex);
+}
+
+void alcompat_wait_if_paused_cb(int (*should_abort)(void *), void *ctx)
+{
+    if (!s_paused || !s_pause_mutex || !s_pause_cond) return;
+    SDL_LockMutex(s_pause_mutex);
+    while (s_paused && (!should_abort || !should_abort(ctx))) {
+        SDL_CondWait(s_pause_cond, s_pause_mutex);
+    }
+    SDL_UnlockMutex(s_pause_mutex);
+}
 
 void alcompat_set_paused(int paused)
 {
-    s_paused = paused ? 1 : 0;
+    int p = paused ? 1 : 0;
+    if (s_pause_mutex) SDL_LockMutex(s_pause_mutex);
+    s_paused = p;
+    if (!p && s_pause_cond) SDL_CondBroadcast(s_pause_cond);
+    if (s_pause_mutex) SDL_UnlockMutex(s_pause_mutex);
     if (s_dev != 0) {
-        SDL_PauseAudioDevice(s_dev, s_paused);
+        SDL_PauseAudioDevice(s_dev, p);
     }
 }
 
@@ -117,6 +150,8 @@ ALCdevice *alcOpenDevice(const ALCchar *devicename)
 {
     (void)devicename;
     if (!s_inited) {
+        if (!s_pause_mutex) s_pause_mutex = SDL_CreateMutex();
+        if (!s_pause_cond)  s_pause_cond  = SDL_CreateCond();
         if (SDL_WasInit(SDL_INIT_AUDIO) == 0) {
             SDL_InitSubSystem(SDL_INIT_AUDIO);
         }
@@ -129,7 +164,7 @@ ALCdevice *alcOpenDevice(const ALCchar *devicename)
         want.callback = mix_callback;
         s_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
         if (s_dev != 0) {
-            SDL_PauseAudioDevice(s_dev, 0);
+            SDL_PauseAudioDevice(s_dev, s_paused ? 1 : 0);
         }
         s_inited = 1;
     }

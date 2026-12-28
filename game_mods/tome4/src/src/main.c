@@ -102,7 +102,7 @@ core_boot_type *core_def = NULL;
 bool exit_engine = FALSE;
 bool no_sound = FALSE;
 bool no_steam = FALSE;
-bool isActive = TRUE;
+volatile bool isActive = TRUE;
 bool tickPaused = FALSE;
 bool anims_paused = FALSE;
 int mouse_cursor_ox, mouse_cursor_oy;
@@ -311,10 +311,51 @@ typedef struct {
 
 #ifdef __ANDROID__
 static volatile int s_android_bg = 0;
+static volatile int s_android_bg_saved = 0;
+static volatile int s_android_bg_saving = 0;
+static SDL_threadID s_main_thread_id = 0;
 static float s_saved_realtime_freq = 0.0f;
 static int s_saved_display_fps = 0;
 extern Uint32 redraw_timer(Uint32 interval, void *param);
 extern Uint32 realtime_timer(Uint32 interval, void *param);
+
+/* Must ONLY be called on SDLThread, never from Java UI thread.
+ * Performs a synchronous, headless (no GL/EGL/UI) save directly to disk when truly in-game. */
+static void android_save_if_ingame(void)
+{
+	if (s_android_bg_saved || !L || current_game == LUA_NOREF) return;
+	if (s_main_thread_id != 0 && SDL_ThreadID() != s_main_thread_id) return;
+	s_android_bg_saved = 1;
+	int top = lua_gettop(L);
+	static const char *bg_save_lua =
+		"local g = game "
+		"if g and g.player and not g.player.dead and not g.creating_player "
+		"   and g.level and g.zone and g.save_name and g.save_name ~= '' "
+		"   and g.saveGame and savefile_pipe and config and config.settings then "
+		"  local old_shot = g.takeScreenshot "
+		"  local old_bg = config.settings.background_saves "
+		"  local old_fw = savefile_pipe.forceWait "
+		"  g.takeScreenshot = function() return nil end "
+		"  config.settings.background_saves = false "
+		"  savefile_pipe.forceWait = function(self) "
+		"    while self.co and coroutine.status(self.co) ~= 'dead' do "
+		"      local ok, err = coroutine.resume(self.co) "
+		"      if not ok then break end "
+		"    end "
+		"  end "
+		"  pcall(function() g:saveGame() end) "
+		"  g.takeScreenshot = old_shot "
+		"  config.settings.background_saves = old_bg "
+		"  savefile_pipe.forceWait = old_fw "
+		"end";
+	if (luaL_loadstring(L, bg_save_lua) == 0) {
+		s_android_bg_saving = 1;
+		docall(L, 0, 0);
+		s_android_bg_saving = 0;
+	}
+	lua_settop(L, top);
+}
+
 static void android_enter_background(void)
 {
 	if (s_android_bg) return;
@@ -344,6 +385,7 @@ static void android_enter_foreground(void)
 {
 	if (!s_android_bg) return;
 	s_android_bg = 0;
+	s_android_bg_saved = 0;
 	isActive = TRUE;
 	alcompat_set_paused(0);
 	if (renderingLock) {
@@ -371,6 +413,9 @@ int event_filter(void *userdata, SDL_Event* event)
 {
 #ifdef __ANDROID__
 	if (event->type == SDL_APP_WILLENTERBACKGROUND || event->type == SDL_APP_DIDENTERBACKGROUND) {
+		if (s_main_thread_id != 0 && SDL_ThreadID() == s_main_thread_id) {
+			android_save_if_ingame();
+		}
 		android_enter_background();
 		return 0;
 	}
@@ -800,6 +845,9 @@ long total_keyframes = 0;
 redraw_type_t current_redraw_type = redraw_type_normal;
 void on_redraw()
 {
+#ifdef __ANDROID__
+	if (!isActive || s_android_bg || s_android_bg_saving) return;
+#endif
 	static int Frames = 0;
 	static int T0     = 0;
 	static float nb_keyframes = 0;
@@ -897,6 +945,9 @@ void on_redraw()
 
 void redraw_now(redraw_type_t rtype)
 {
+#ifdef __ANDROID__
+	if (!isActive || s_android_bg || s_android_bg_saving) return;
+#endif
 	bool changed_gamma = FALSE;
 	if (rtype == redraw_type_savefile_screenshot)
 	{
@@ -1706,6 +1757,9 @@ int main(int argc, char *argv[])
 
 	g_argc = argc;
 	g_argv = argv;
+#ifdef __ANDROID__
+	s_main_thread_id = SDL_ThreadID();
+#endif
 
 	bool logtofile = FALSE;
 	bool is_zygote = FALSE;
@@ -2017,6 +2071,11 @@ int main(int argc, char *argv[])
 	SDL_Event event;
 	while (!exit_engine)
 	{
+#ifdef __ANDROID__
+		if (s_android_bg && !s_android_bg_saved) {
+			android_save_if_ingame();
+		}
+#endif
 		if (!isActive || tickPaused) SDL_WaitEvent(NULL);
 
 #ifdef __SWITCH__
@@ -2112,6 +2171,7 @@ int main(int argc, char *argv[])
 					/* go idle */
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
+					android_save_if_ingame();
 					android_enter_background();
 #else
 					//printf("[EVENT HANDLER]: Got a HIDDEN/FOCUS_LOST event, going idle.\n");
@@ -2125,6 +2185,9 @@ int main(int argc, char *argv[])
 				break;
 			case SDL_QUIT:
 				/* handle quit requests */
+#ifdef __ANDROID__
+				alcompat_set_paused(0);
+#endif
 				exit_engine = TRUE;
 				break;
 			case SDL_USEREVENT:

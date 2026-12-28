@@ -37,7 +37,7 @@ public class SDLAudioManager
         if (track != null) {
             try {
                 if (track.getState() == AudioTrack.STATE_INITIALIZED &&
-                    track.getPlayState() == AudioTrack.PLAYSTATE_PAUSED) {
+                    track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
                     track.play();
                 }
             } catch (Throwable ignored) {}
@@ -75,7 +75,9 @@ public class SDLAudioManager
                 return -1;
             }
 
-            mAudioTrack.play();
+            if (!mAudioPaused) {
+                mAudioTrack.play();
+            }
         }
 
         Log.v(TAG, "SDL audio: got " + ((mAudioTrack.getChannelCount() >= 2) ? "stereo" : "mono") + " " + ((mAudioTrack.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT) ? "16-bit" : "8-bit") + " " + (mAudioTrack.getSampleRate() / 1000f) + "kHz, " + desiredFrames + " frames buffer");
@@ -87,15 +89,18 @@ public class SDLAudioManager
      * This method is called by SDL using JNI.
      */
     public static void audioWriteShortBuffer(short[] buffer) {
-        if (mAudioTrack == null || mAudioPaused) {
+        AudioTrack track = mAudioTrack;
+        if (track == null || mAudioPaused) {
             return;
         }
 
         for (int i = 0; i < buffer.length; ) {
-            int result = mAudioTrack.write(buffer, i, buffer.length - i);
+            if (mAudioPaused) return;
+            int result = track.write(buffer, i, buffer.length - i);
             if (result > 0) {
                 i += result;
             } else if (result == 0) {
+                if (mAudioPaused) return;
                 try {
                     Thread.sleep(1);
                 } catch(InterruptedException e) {
@@ -112,16 +117,18 @@ public class SDLAudioManager
      * This method is called by SDL using JNI.
      */
     public static void audioWriteByteBuffer(byte[] buffer) {
-        if (mAudioTrack == null) {
-            Log.e(TAG, "Attempted to make audio call with uninitialized audio!");
+        AudioTrack track = mAudioTrack;
+        if (track == null || mAudioPaused) {
             return;
         }
-        
+
         for (int i = 0; i < buffer.length; ) {
-            int result = mAudioTrack.write(buffer, i, buffer.length - i);
+            if (mAudioPaused) return;
+            int result = track.write(buffer, i, buffer.length - i);
             if (result > 0) {
                 i += result;
             } else if (result == 0) {
+                if (mAudioPaused) return;
                 try {
                     Thread.sleep(1);
                 } catch(InterruptedException e) {

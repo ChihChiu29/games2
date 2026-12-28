@@ -55,6 +55,21 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.38:**
+  - **Android (Final QA Sign-Off Fixes):** Added `s_android_bg_saving` guard to both `on_redraw()` and `redraw_now()` so `Savefile:saveGame()` / `saveWorld()` can never invoke GL/EGL calls during background auto-save, and synchronized `loaderShouldExit` checks/writes under `s_pause_mutex` (`alcompat_wait_if_paused_cb` / `alcompat_signal_under_pause_lock`) to eliminate any lost-wakeup race between `streamingLoader` and `soundCollectLua`.
+- **v0.37:**
+  - **Android (3rd Independent QA Sign-Off Fixes):** Resolved all 5 remaining edge-case bugs from sign-off audit:
+    - Fixed `streamingLoader` / `soundCollectLua` GC/exit deadlock while paused (`alcompat_wait_if_paused(&loaderShouldExit)` + `alcompat_wake_waiters()` in `music.c` + unpause on `SDL_QUIT`).
+    - Made background auto-save 100% headless (`on_redraw()` guarded by `!isActive || s_android_bg`, and `savefile_pipe.forceWait` overridden to drain `self.co` without `Dialog:simpleWaiter` or `core.display.forceRedraw()`).
+    - Triggered `android_save_if_ingame()` on `SDLThread` inside `event_filter()` on `SDL_APP_WILLENTERBACKGROUND` (guarded by `SDL_ThreadID() == s_main_thread_id`) so the save writes to disk *before* SDL 2.0.7's `Android_PumpEvents()` blocks on `Android_ResumeSem`.
+    - Fixed `SDLAudioManager.audioResume()` to resume from `PLAYSTATE_STOPPED` (`!= PLAYSTATE_PLAYING`) and synced `ToME4Activity` audio state across both `onResume()` and `onWindowFocusChanged()`.
+- **v0.36:**
+  - **Android (2nd Independent QA Audit Fixes):** Resolved all 6 remaining HIGH/MEDIUM findings:
+    - Made `android_save_if_ingame()` write synchronously straight to disk (`config.settings.background_saves = false` during the save, restored via `pcall`), stubbed `takeScreenshot` so zero OpenGL/`glReadPixels` calls ever run against a destroyed EGL surface, and gated strictly on `player && !player.dead && !creating_player && level && zone && save_name ~= ''`.
+    - Added `alcompat_wait_if_paused()` condvar sleep in `alcompat.c` + `music.c:streamingLoader` so Ogg streaming threads cause **0 wakeups/sec** while backgrounded.
+    - Hardened `SDLAudioManager.java` (`audioOpen`, `audioWriteShortBuffer`, `audioWriteByteBuffer`) with local `AudioTrack` snapshots and in-loop `mAudioPaused` checks, and marked `isActive` `volatile` in `main.c`.
+- **v0.35:**
+  - **Android:** Added thread-safe automatic save (`android_save_if_ingame()` on `SDLThread`) whenever the app enters the background during an active character run (before sleeping in `SDL_WaitEvent`), so progress is preserved even if Android later reclaims the backgrounded process.
 - **v0.34:**
   - **Android (Independent QA Audit Fixes):** Fixed 3 high-severity background-pause issues caught by independent QA audit:
     - Added `SDLAudioManager.audioPause()` (`AudioTrack.pause()` + `flush()`) and `audioResume()` (`AudioTrack.play()`), wired into `ToME4Activity.onPause()` and `onWindowFocusChanged()`, so Android releases `AudioFlinger` and the kernel `AudioMix` wakelock immediately in the background (allowing deep sleep/Doze).

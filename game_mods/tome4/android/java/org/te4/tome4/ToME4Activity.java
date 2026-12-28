@@ -21,6 +21,8 @@ public class ToME4Activity extends SDLActivity {
     private static final String ASSET_STAMP = ".extracted_v0.14";
     private volatile boolean assetsReady = false;
     private volatile String extractError = null;
+    private boolean mActivityResumed = false;
+    private boolean mWindowFocused = false;
     private File dataDir;
 
     @Override
@@ -58,27 +60,35 @@ public class ToME4Activity extends SDLActivity {
         super.onCreate(savedInstanceState);
     }
 
+    private void updateAudioState() {
+        if (mActivityResumed && mWindowFocused) {
+            SDLAudioManager.audioResume();
+        } else {
+            SDLAudioManager.audioPause();
+        }
+    }
+
     @Override
     protected void onPause() {
-        SDLAudioManager.audioPause();
+        mActivityResumed = false;
+        updateAudioState();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        mActivityResumed = true;
         enableImmersiveMode();
+        updateAudioState();
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            enableImmersiveMode();
-            SDLAudioManager.audioResume();
-        } else {
-            SDLAudioManager.audioPause();
-        }
+        mWindowFocused = hasFocus;
+        if (hasFocus) enableImmersiveMode();
+        updateAudioState();
     }
 
     private void enableImmersiveMode() {

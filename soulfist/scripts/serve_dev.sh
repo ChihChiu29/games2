@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PORT="${1:-${PORT:-8080}}"
+WEB_DIR="build_tmp/web"
+
+if [[ ! -f "${WEB_DIR}/index.html" ]]; then
+  echo "=== [DEV] Initial web build ==="
+  ./scripts/build.sh web
+fi
+
+echo "=== [DEV] Starting live-reload server on http://localhost:${PORT} ==="
+echo "=== [DEV] Watching src/core, src/platform, assets_src, scripts, VERSION ==="
+echo "=== [DEV] Press Ctrl+C to stop ==="
+
+exec python3 -u - "${PORT}" "${WEB_DIR}" <<'PY'
+import http.server
+import os
+import queue
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+
+PORT = int(sys.argv[1])
+WEB_DIR = os.path.abspath(sys.argv[2])
+WATCH_PATHS = [
+    "src/core",
+    "src/platform",
+    "assets_src",
+    "scripts/pack_assets.py",
+    "VERSION",
+]
+WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png"}
+
+LIVE_RELOAD_SNIPPET = """
+<script>
+(() => {
+  const es = new EventSource('/__dev_events');
+  es.addEventListener('reload', () => {
+    console.log('[soulfist-dev] Rebuilt — reloading...');
+    location.reload();
+  });
+  es.addEventListener('building', () => {
+    console.log('[soulfist-dev] Change detected — rebuilding...');
+  });
+  es.addEventListener('build_error', (e) => {
+    console.error('[soulfist-dev] Build failed:', e.data);
+  });
+  es.onerror = () => { /* auto-reconnect */ };
+})();
+</script>
+"""
+
+clients_lock = threading.Lock()
+clients = []
+
+
+def broadcast(event, data="ok"):
+    msg = f"event: {event}\ndata: {data}\n\n".encode("utf-8")
+    with clients_lock:
+        dead = []
+        for q in clients:
+            try:
+                q.put_nowait(msg)
+            except queue.Full:
+                dead.append(q)
+        for q in dead:
+            clients.remove(q)
+
+
+def snapshot_mtimes():
+    snap = {}
+    for p in WATCH_PATHS:
+        if os.path.isfile(p):
+            try:
+                snap[p] = os.path.getmtime(p)
+            except OSError:
+                pass
+        elif os.path.isdir(p):
+            for root, _, files in os.walk(p):
+                for f in files:
+                    _, ext = os.path.splitext(f)
+                    if ext.lower() not in WATCH_EXTS:
+                        continue
+                    fp = os.path.join(root, f)
+                    try:
+                        snap[fp] = os.path.getmtime(fp)
+                    except OSError:
+                        pass
+    return snap
+
+
+def watcher_loop():
+    last = snapshot_mtimes()
+    while True:
+        time.sleep(0.5)
+        cur = snapshot_mtimes()
+        changed = [k for k, v in cur.items() if last.get(k) != v]
+        removed = [k for k in last if k not in cur]
+        if not changed and not removed:
+            continue
+        # Brief debounce for multi-file saves
+        time.sleep(0.3)
+        last = snapshot_mtimes()
+        names = ", ".join(sorted(changed + removed)[:4])
+        print(f"\n[DEV] Change detected ({names}) — rebuilding...", flush=True)
+        broadcast("building", names)
+        res = subprocess.run(["./scripts/build.sh", "web"])
+        if res.returncode == 0:
+            print("[DEV] Rebuild OK — refreshing connected browsers.", flush=True)
+            broadcast("reload", str(int(time.time())))
+        else:
+            print(f"[DEV] Rebuild FAILED (exit {res.returncode}).", flush=True)
+            broadcast("build_error", f"exit {res.returncode}")
+
+
+class DevHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".js": "application/javascript",
+        ".html": "text/html; charset=utf-8",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=WEB_DIR, **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        if self.path != "/__dev_events":
+            super().log_message(format, *args)
+
+    def do_GET(self):
+        if self.path == "/__dev_events":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            q = queue.Queue(maxsize=16)
+            with clients_lock:
+                clients.append(q)
+            try:
+                self.wfile.write(b": connected\n\n")
+                self.wfile.flush()
+                while True:
+                    try:
+                        msg = q.get(timeout=15)
+                        self.wfile.write(msg)
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                with clients_lock:
+                    if q in clients:
+                        clients.remove(q)
+            return
+
+        if self.path in ("/", "/index.html"):
+            index_path = os.path.join(WEB_DIR, "index.html")
+            if os.path.isfile(index_path):
+                with open(index_path, "r", encoding="utf-8") as f:
+                    html = f.read()
+                if "</body>" in html:
+                    html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
+                else:
+                    html += LIVE_RELOAD_SNIPPET
+                body = html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+        return super().do_GET()
+
+
+class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+threading.Thread(target=watcher_loop, daemon=True).start()
+with ThreadedServer(("0.0.0.0", PORT), DevHandler) as httpd:
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[DEV] Stopped.")
+PY

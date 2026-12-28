@@ -19,13 +19,14 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 ## Build
 Going forward, **iteration builds target `web` only**, while **stable releases** also build `pc` and `android`.
 ```bash
-./build.sh         # Default (iteration): Web / WASM (itch.io) -> release/soulfist_<VERSION>_web.zip
-./build.sh web     # Web / WASM (Emscripten SDL2 + IDBFS saves)
-./build.sh pc      # PC (Linux SDL2) -> build_tmp/soulfist_linux & release/soulfist_<VERSION>_pc_linux.zip
-./build.sh android # Android (arm64-v8a NDK libmain.so via CMake + portlibs/android/sdl2)
-./build.sh stable  # Stable release targets: pc + android
-./build.sh all     # web + pc + android
-./build.sh dos     # Legacy optional DOSBox-Pure .zip
+./scripts/build.sh         # Default (iteration): Web / WASM (itch.io) -> release/soulfist_<VERSION>_web.zip
+./scripts/build.sh web     # Web / WASM (Emscripten SDL2 + IDBFS saves)
+./scripts/build.sh pc      # PC (Linux SDL2) -> build_tmp/soulfist_linux & release/soulfist_<VERSION>_pc_linux.zip
+./scripts/build.sh android # Android (arm64-v8a NDK libmain.so via CMake + portlibs/android/sdl2)
+./scripts/build.sh stable  # Stable release targets: pc + android
+./scripts/build.sh all     # web + pc + android
+./scripts/build.sh dos     # Legacy optional DOSBox-Pure .zip
+./scripts/serve_dev.sh     # Live-reload dev server (auto-rebuilds web on edit)
 ```
 
 ## Changelog

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 TARGET="${1:-web}"
 VERSION="$(tr -d '[:space:]' < VERSION)"

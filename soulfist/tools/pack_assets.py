@@ -17,8 +17,12 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.dirname(ROOT)
 SRC_DIR = os.path.join(REPO_ROOT, "ddrage", "assets_src")
+LOCAL_SRC_DIR = os.path.join(ROOT, "assets_src")
 OUT_H = os.path.join(ROOT, "src", "core", "assets_data.h")
 OUT_C = os.path.join(ROOT, "src", "core", "assets_data.c")
+
+INTRO_W = 296
+INTRO_H = 124
 
 CHAR_TO_SH = {
     '.': 0,  # SH_TRANSP
@@ -580,6 +584,47 @@ def main():
             tpx[x, y] = (7, 24, 32)
     title_idx = quantize_4shade_rgb(title_320)
 
+    # Pack 4 widescreen NES cinema intro panels (296x124) in 4-shade indexed palette!
+    def pack_cinema_panel(path, w=INTRO_W, h=INTRO_H):
+        im = Image.open(path).convert("RGB")
+        iw, ih = im.size
+        target_ratio = w / float(h)
+        if (iw / float(ih)) > target_ratio:
+            nw = int(round(ih * target_ratio))
+            left = (iw - nw) // 2
+            im = im.crop((left, 0, left + nw, ih))
+        else:
+            nh = int(round(iw / target_ratio))
+            top = (ih - nh) // 2
+            im = im.crop((0, top, iw, top + nh))
+        im = im.resize((w, h), Image.Resampling.LANCZOS)
+        # Preserve crisp dark pixel outlines & high-contrast 4-shade GB tones
+        data = list(im.getdata())
+        lums = [0.299 * r + 0.587 * g + 0.114 * b for (r, g, b) in data]
+        # Auto-stretch luminance softly (2nd..98th percentile) so all 4 shades pop cleanly
+        sl = sorted(lums)
+        lo = sl[int(len(sl) * 0.02)]
+        hi = sl[int(len(sl) * 0.98)]
+        span = max(1.0, hi - lo)
+        out = [1] * (w * h)
+        for y in range(h):
+            for x in range(w):
+                lum = (lums[y * w + x] - lo) * 255.0 / span
+                bayer = ((x & 1) * 2 + (y & 1) * 3) & 3
+                lum += (bayer - 1.5) * 7.0
+                if lum < 58:
+                    out[y * w + x] = 1
+                elif lum < 124:
+                    out[y * w + x] = 2
+                elif lum < 192:
+                    out[y * w + x] = 3
+                else:
+                    out[y * w + x] = 4
+        return out
+
+    intro_files = ["intro_0.jpg", "intro_1.jpg", "intro_2.jpg", "intro_map.jpg"]
+    intro_panels = [pack_cinema_panel(os.path.join(LOCAL_SRC_DIR, fn)) for fn in intro_files]
+
     def make_down_sprite(im_rgba, thickness_scale=0.72):
         rot = im_rgba.transpose(Image.Transpose.ROTATE_90)
         rw, rh = rot.size
@@ -632,7 +677,11 @@ def main():
         f.write(f"    SPR_COUNT = {len(spr_names)}\n")
         f.write("} SpriteId;\n\n")
         f.write("typedef struct {\n    int w;\n    int h;\n    const uint8_t *px;\n} SpriteDef;\n\n")
+        f.write("#define ASSET_INTRO_W 296\n")
+        f.write("#define ASSET_INTRO_H 124\n")
+        f.write("#define ASSET_INTRO_COUNT 4\n\n")
         f.write("extern const uint8_t ASSET_TITLE_PX[320 * 200];\n")
+        f.write("extern const uint8_t ASSET_INTRO_PX[ASSET_INTRO_COUNT][ASSET_INTRO_W * ASSET_INTRO_H];\n")
         f.write("extern const SpriteDef ASSET_SPRITES[SPR_COUNT];\n\n")
         f.write("#endif /* SOULFIST_ASSETS_DATA_H */\n")
 
@@ -644,6 +693,12 @@ def main():
         f.write('#include "assets_data.h"\n\n')
         f.write("const uint8_t ASSET_TITLE_PX[320 * 200] = {\n")
         write_bytes(f, title_idx)
+        f.write("};\n\n")
+        f.write("const uint8_t ASSET_INTRO_PX[ASSET_INTRO_COUNT][ASSET_INTRO_W * ASSET_INTRO_H] = {\n")
+        for p in intro_panels:
+            f.write("    {\n")
+            write_bytes(f, p)
+            f.write("    },\n")
         f.write("};\n\n")
         for name in spr_names:
             sw, sh, data = spr_idx[name]

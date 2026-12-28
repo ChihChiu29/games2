@@ -1682,8 +1682,14 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             if (g->fade_dir == 0) { g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 1; }
             return;
         }
-        int advance = (tap & (IN_PUNCH | IN_START)) || (g->intro_timer >= 200);
-        if (advance && g->fade_dir == 0) {
+        int btn = (tap & (IN_PUNCH | IN_START)) != 0;
+        int auto_lim = (g->intro_scene < 3) ? 360 : 480;
+        if (btn && g->intro_scene < 3 && g->intro_timer < 155) {
+            /* First tap finishes the NES typewriter text; second tap advances */
+            g->intro_timer = 160;
+            return;
+        }
+        if ((btn || g->intro_timer >= auto_lim) && g->fade_dir == 0) {
             if (g->intro_scene < 3) {
                 g->intro_scene++;
                 g->intro_timer = 0;

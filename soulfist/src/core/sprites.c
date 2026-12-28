@@ -751,102 +751,134 @@ void draw_file_select_screen(const Game *g) {
     }
 }
 
+static void intro_blit_panel(int idx, int dx, int dy, int timer) {
+    /* Blit 296x124 4-shade indexed cinema panel with NES 12-frame iris/curtain reveal */
+    if (idx < 0 || idx >= ASSET_INTRO_COUNT) return;
+    const uint8_t *src = ASSET_INTRO_PX[idx];
+    int open_h = (timer < 12) ? ((timer + 1) * (ASSET_INTRO_H / 2)) / 12 : (ASSET_INTRO_H / 2);
+    int y_top = (ASSET_INTRO_H / 2) - open_h;
+    int y_bot = (ASSET_INTRO_H / 2) + open_h;
+    if (y_top < 0) y_top = 0;
+    if (y_bot > ASSET_INTRO_H) y_bot = ASSET_INTRO_H;
+    for (int y = y_top; y < y_bot; y++) {
+        memcpy(&g_fb[(dy + y) * SCREEN_W + dx], &src[y * ASSET_INTRO_W], ASSET_INTRO_W);
+    }
+}
+
+static void intro_type_center(int y, const char *s, int max_chars, uint8_t col) {
+    char buf[64];
+    int len = (int)strlen(s);
+    if (max_chars <= 0) return;
+    if (max_chars < len) len = max_chars;
+    if (len >= (int)sizeof(buf)) len = (int)sizeof(buf) - 1;
+    memcpy(buf, s, (size_t)len);
+    buf[len] = '\0';
+    int full_w = (int)strlen(s) * 6;
+    int x0 = (SCREEN_W - full_w) / 2;
+    fb_text(x0, y, buf, col);
+}
+
 void draw_intro_screen(const Game *g) {
-    /* 4-Scene NES-Era Animated Story Intro + Flashing City Overview Map! */
+    /* 4-Scene NES-Era Pixel-Art Cinema Story Intro + Pixel-Art City Overview Map! */
     fb_clear(SH_INK);
-    if (g->intro_scene < 3) {
-        /* Widescreen NES cinematic letterbox frame (y=14..134) + subtitle box (y=142..184) */
-        gb_panel(14, 12, SCREEN_W - 28, 124, SH_INK);
-        if (g->intro_scene == 0) {
-            /* Scene 0: Night City Skyline + Crime Syndicate Gangsters seizing the streets! */
-            fb_rect(22, 20, SCREEN_W - 44, 62, SH_TEAL);
-            /* Crescent moon */
-            fb_rect(264, 28, 12, 12, SH_PALE);
-            fb_rect(268, 28, 8, 9, SH_TEAL);
-            /* City tenement skyline silhouettes */
-            static const int BH[10] = { 34, 48, 28, 52, 40, 56, 36, 46, 30, 44 };
-            for (int b = 0; b < 10; b++) {
-                int bx = 24 + b * 27;
-                fb_rect(bx, 82 - BH[b], 24, BH[b], SH_INK);
-                for (int wy = 82 - BH[b] + 6; wy < 76; wy += 9) {
-                    fb_rect(bx + 4, wy, 4, 4, ((b + wy) & 2) ? SH_MINT : SH_TEAL);
-                    fb_rect(bx + 14, wy, 4, 4, ((b + wy) & 1) ? SH_PALE : SH_TEAL);
-                }
-            }
-            /* Street ground + menacing syndicate gangsters */
-            fb_rect(22, 82, SCREEN_W - 44, 46, SH_PALE);
-            fb_rect(22, 82, SCREEN_W - 44, 3, SH_INK);
-            const SpriteDef *ab = &ASSET_SPRITES[SPR_ABOBO_ATK];
-            const SpriteDef *w1 = &ASSET_SPRITES[SPR_WILLIAMS_ATK];
-            const SpriteDef *ro = &ASSET_SPRITES[SPR_ROPER_ATK];
-            int shift = (g->intro_timer / 14) % 4;
-            fb_blit_sprite(76 + shift, 122 - w1->h, w1->px, w1->w, w1->h, 0, 0, NULL);
-            fb_blit_sprite(142,        124 - ab->h, ab->px, ab->w, ab->h, 0, 0, REMAP_BOSS);
-            fb_blit_sprite(214 - shift,122 - ro->h, ro->px, ro->w, ro->h, 1, 0, NULL);
+    int sc = g->intro_scene;
+    if (sc < 0) sc = 0;
+    if (sc >= ASSET_INTRO_COUNT) sc = ASSET_INTRO_COUNT - 1;
 
-            fb_text_center(146, "THE IRON SYNDICATE SEIZED THE CITY.", SH_PALE);
-            fb_text_center(160, "CRIME GANGS RULE EVERY STREET...", SH_MINT);
-        } else if (g->intro_scene == 1) {
-            /* Scene 1: The Hero's Vow amidst rising bonfire flames! */
-            fb_rect(22, 20, SCREEN_W - 44, 108, SH_INK);
-            /* Dramatic vertical speedlines */
-            for (int x = 30; x < SCREEN_W - 30; x += 18) {
-                int oy = (g->frame * 2 + x) % 24;
-                fb_rect(x, 22 + oy, 2, 16, SH_TEAL);
-            }
-            /* Spotlight floor + Hero in fighting blitz stance flanked by flames */
-            fb_rect(76, 108, 168, 14, SH_PALE);
-            fb_rect_outline(76, 108, 168, 14, SH_MINT, SH_PALE);
-            const SpriteDef *hr = &ASSET_SPRITES[((g->intro_timer / 20) & 1) ? SPR_HERO_BLITZ : SPR_HERO_UPPERCUT];
-            fb_blit_sprite(160 - hr->w / 2, 114 - hr->h, hr->px, hr->w, hr->h, 0, 0, NULL);
-            gb_icon_flame(104, 96, g->frame, 1);
-            gb_icon_flame(208, 96, g->frame + 4, 1);
+    const int px = 12, py = 10;
+    uint8_t frame_col = SH_PALE;
+    if (sc == 2 && (g->intro_timer % 96) < 2) frame_col = SH_MINT;
+    /* Crisp double-line NES cinema bezel around the 296x124 pixel-art panel */
+    fb_rect_outline(px - 2, py - 2, ASSET_INTRO_W + 4, ASSET_INTRO_H + 4, SH_INK, frame_col);
+    fb_rect_outline(px - 1, py - 1, ASSET_INTRO_W + 2, ASSET_INTRO_H + 2, SH_INK, SH_TEAL);
+    intro_blit_panel(sc, px, py, g->intro_timer);
 
-            fb_text_center(146, "ONE MARTIAL ARTIST REFUSES TO KNEEL.", SH_PALE);
-            fb_text_center(160, "FISTS, FEET, AND SOUL AGAINST ALL!", SH_MINT);
-        } else {
-            /* Scene 2: Four Crime Lords holding the 4 City Districts! */
-            fb_rect(22, 20, SCREEN_W - 44, 108, SH_TEAL);
-            fb_rect(22, 92, SCREEN_W - 44, 36, SH_INK);
-            static const SpriteId BS[4] = { SPR_ABOBO_IDLE, SPR_WILLIAMS_IDLE, SPR_ROPER_IDLE, SPR_HERO_BLITZ };
-            for (int b = 0; b < 4; b++) {
-                const SpriteDef *sp = &ASSET_SPRITES[BS[b]];
-                int cx = 56 + b * 68;
-                fb_rect_outline(cx - 24, 32, 48, 66, SH_INK, SH_PALE);
-                fb_blit_sprite(cx - sp->w / 2, 92 - sp->h, sp->px, sp->w, sp->h, 0, 0, REMAP_BOSS);
-                char n[4]; snprintf(n, sizeof(n), "%d", b + 1);
-                fb_text(cx - 3, 104, n, SH_PALE);
+    if (sc < 3) {
+        /* Subtle animated NES cinema accents over the pixel art (never obscuring it) */
+        if (sc == 0 && g->intro_timer >= 12) {
+            /* Subtle rising sparks from the burning barrel on the left */
+            for (int i = 0; i < 4; i++) {
+                int sx = px + 46 + ((i * 7 + (g->frame / 6)) % 18);
+                int sy = py + 76 - ((g->frame + i * 11) % 30);
+                fb_px(sx, sy, (i & 1) ? SH_PALE : SH_MINT);
             }
-            fb_text_center(146, "FOUR DISTRICTS. FOUR CRIME LORDS.", SH_PALE);
-            fb_text_center(160, "DEFEAT THEM ALL TO FREE THE CITY!", SH_MINT);
+        } else if (sc == 1 && g->intro_timer >= 12) {
+            /* Subtle drifting embers in the night sky behind the hero */
+            for (int i = 0; i < 6; i++) {
+                int sx = px + 18 + ((i * 53 + (g->frame / 3)) % (ASSET_INTRO_W - 36));
+                int sy = py + 110 - ((g->frame + i * 19) % 98);
+                fb_px(sx, sy, SH_PALE);
+            }
         }
-        fb_text_center(182, "J:NEXT   ESC:SKIP", SH_TEAL);
+
+        static const char *LINE1[3] = {
+            "THE IRON SYNDICATE SEIZED THE CITY.",
+            "ONE MARTIAL ARTIST REFUSES TO KNEEL.",
+            "FOUR DISTRICTS. FOUR CRIME LORDS."
+        };
+        static const char *LINE2[3] = {
+            "CRIME GANGS RULE EVERY STREET...",
+            "FISTS, FEET, AND SOUL AGAINST ALL!",
+            "DEFEAT THEM ALL TO FREE THE CITY!"
+        };
+        int chars = (g->intro_timer > 10) ? ((g->intro_timer - 10) / 2) : 0;
+        int len1 = (int)strlen(LINE1[sc]);
+        intro_type_center(146, LINE1[sc], chars, SH_PALE);
+        if (chars > len1 + 4) {
+            intro_type_center(160, LINE2[sc], chars - len1 - 4, SH_MINT);
+        }
+
+        /* Scene progress pips (1..4) + prompt */
+        for (int p = 0; p < 4; p++) {
+            fb_rect(144 + p * 9, 176, 5, 3, (p == sc) ? SH_PALE : SH_TEAL);
+        }
+        fb_text_center(186, "J:NEXT   ESC:SKIP", SH_TEAL);
     } else {
-        /* Scene 3: City Overview Map with Area 1 (ASHEN SLUMS) Flashing Brightly! */
-        gb_panel(10, 8, SCREEN_W - 20, SCREEN_H - 16, SH_INK);
-        fb_text_center(17, "CITY DISTRICTS - MISSION START", SH_PALE);
-        static const int NX[NUM_AREAS] = { 56, 126, 196, 264 };
-        static const int NY[NUM_AREAS] = { 96,  68, 100,  64 };
-        for (int a = 0; a < NUM_AREAS - 1; a++) {
-            for (int step = 1; step <= 8; step++) {
-                int px = NX[a] + ((NX[a + 1] - NX[a]) * step) / 9;
-                int py = NY[a] + ((NY[a + 1] - NY[a]) * step) / 9;
-                fb_rect(px - 1, py - 1, 3, 2, (a == 0) ? SH_MINT : SH_TEAL);
+        /* Scene 3: Pixel-Art City Overview Map with Flashing Area 1 Mission Target! */
+        fb_text_center(1, "CITY DISTRICTS - MISSION START", SH_PALE);
+        static const int MX[NUM_AREAS] = { 62, 134, 206, 274 };
+        static const int MY[NUM_AREAS] = { 66,  72,  48,  76 };
+        if (g->intro_timer >= 12) {
+            int flash = ((g->frame / 8) & 1) == 0;
+            /* Subtle numbered pins for Districts 2..4 */
+            for (int a = 1; a < NUM_AREAS; a++) {
+                fb_rect_outline(MX[a] - 6, MY[a] - 6, 13, 13, SH_INK, SH_MINT);
+                char num[4]; snprintf(num, sizeof(num), "%d", a + 1);
+                fb_text(MX[a] - 3, MY[a] - 3, num, SH_PALE);
             }
+            /* District 1 (Ashen Slums): Flashing NES Target Reticle + Bouncing Arrow! */
+            int x0 = MX[0], y0 = MY[0];
+            uint8_t rcol = flash ? SH_PALE : SH_MINT;
+            int pad = flash ? 14 : 12;
+            /* Corner target brackets */
+            fb_rect(x0 - pad, y0 - pad, 7, 2, rcol);
+            fb_rect(x0 - pad, y0 - pad, 2, 7, rcol);
+            fb_rect(x0 + pad - 6, y0 - pad, 7, 2, rcol);
+            fb_rect(x0 + pad - 1, y0 - pad, 2, 7, rcol);
+            fb_rect(x0 - pad, y0 + pad - 1, 7, 2, rcol);
+            fb_rect(x0 - pad, y0 + pad - 6, 2, 7, rcol);
+            fb_rect(x0 + pad - 6, y0 + pad - 1, 7, 2, rcol);
+            fb_rect(x0 + pad - 1, y0 + pad - 6, 2, 7, rcol);
+            /* Flashing center "1" badge */
+            fb_rect_outline(x0 - 7, y0 - 7, 15, 15, flash ? SH_PALE : SH_INK, SH_INK);
+            fb_rect_outline(x0 - 6, y0 - 6, 13, 13, flash ? SH_PALE : SH_INK, flash ? SH_INK : SH_PALE);
+            fb_text(x0 - 3, y0 - 3, "1", flash ? SH_INK : SH_PALE);
+            /* Bouncing downward NES pointer arrow above Area 1 */
+            int bob = (g->frame / 10) & 1;
+            int ay = y0 - pad - 10 + bob * 2;
+            fb_rect(x0 - 4, ay,     9, 2, SH_INK);
+            fb_rect(x0 - 3, ay + 1, 7, 2, SH_PALE);
+            fb_rect(x0 - 2, ay + 3, 5, 2, SH_PALE);
+            fb_rect(x0 - 1, ay + 5, 3, 2, SH_PALE);
+            fb_px(x0, ay + 7, SH_PALE);
         }
-        for (int a = 0; a < NUM_AREAS; a++) {
-            int flash_start = (a == 0) && (((g->frame / 8) & 1) == 0);
-            gb_biome_node(NX[a], NY[a], a, (a == 0), 0, flash_start, g->frame);
-            if (a == 0 && flash_start) {
-                fb_rect_outline(NX[0] - 19, NY[0] - 15, 38, 30, SH_TRANSP, SH_PALE);
-            }
-            char num[4]; snprintf(num, sizeof(num), "%d", a + 1);
-            fb_text(NX[a] - 2, NY[a] + 15, num, (a == 0) ? SH_PALE : SH_TEAL);
+
+        fb_text_center(144, "FIRST TARGET: AREA 1 - ASHEN SLUMS", SH_PALE);
+        fb_text_center(159, "PRESS J OR ENTER TO BEGIN!", (((g->frame / 10) & 1) == 0) ? SH_PALE : SH_MINT);
+        for (int p = 0; p < 4; p++) {
+            fb_rect(144 + p * 9, 176, 5, 3, (p == 3) ? SH_PALE : SH_TEAL);
         }
-        fb_rect_outline(24, 132, SCREEN_W - 48, 34, SH_TEAL, SH_PALE);
-        fb_text_center(139, "FIRST TARGET: AREA 1 - ASHEN SLUMS", SH_PALE);
-        fb_text_center(152, "PRESS J OR ENTER TO BEGIN!", (((g->frame / 10) & 1) == 0) ? SH_PALE : SH_MINT);
-        fb_text_center(175, "ESC:SKIP", SH_TEAL);
+        fb_text_center(186, "ESC:SKIP", SH_TEAL);
     }
 }
 

@@ -59,7 +59,12 @@ typedef struct {
     const uint8_t *px;
 } SpriteDef;
 
+#define ASSET_INTRO_W 296
+#define ASSET_INTRO_H 124
+#define ASSET_INTRO_COUNT 4
+
 extern const uint8_t ASSET_TITLE_PX[320 * 200];
+extern const uint8_t ASSET_INTRO_PX[ASSET_INTRO_COUNT][ASSET_INTRO_W * ASSET_INTRO_H];
 extern const SpriteDef ASSET_SPRITES[SPR_COUNT];
 
 #endif /* SOULFIST_ASSETS_DATA_H */

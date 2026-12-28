@@ -58,25 +58,40 @@ void plat_vga_upload_palette(const uint8_t pal[256][3]) {
 static void draw_touch_overlay(void) {
     if (!g_ren || !g_touch_seen) return;
     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
-    /* Subtle 1990 GB mint-teal translucent touch pads matching map_touch() regions! */
-    SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
-    SDL_Rect pads[9] = {
-        { 14, 136, 28, 22 }, { 76, 136, 28, 22 }, { 45, 112, 28, 22 }, { 45, 158, 28, 22 }, /* D-pad */
-        { 196, 150, 42, 34 }, { 252, 150, 42, 34 }, { 196, 108, 42, 34 }, { 252, 108, 42, 34 }, /* J/K/I/L */
-        { 8, 6, 48, 20 } /* Top-left Pause */
+    /* Authentic 1990 Game Boy Cross D-Pad + Bevelled Arcade Action Buttons (no grey wireframe boxes!) */
+    SDL_Rect dpad_h = { 14, 136, 90, 22 };
+    SDL_Rect dpad_v = { 45, 112, 28, 68 };
+    SDL_Rect dpad_c = { 51, 141, 16, 12 };
+    SDL_SetRenderDrawColor(g_ren, 51, 104, 86, 86);
+    SDL_RenderFillRect(g_ren, &dpad_h);
+    SDL_RenderFillRect(g_ren, &dpad_v);
+    SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 120);
+    SDL_RenderDrawRect(g_ren, &dpad_h);
+    SDL_RenderDrawRect(g_ren, &dpad_v);
+    SDL_SetRenderDrawColor(g_ren, 7, 24, 32, 95);
+    SDL_RenderFillRect(g_ren, &dpad_c);
+
+    /* Bevelled 4-button arcade cluster (J/K bottom, I/L top) */
+    SDL_Rect btns[4] = {
+        { 196, 150, 42, 34 }, { 252, 150, 42, 34 },
+        { 196, 108, 42, 34 }, { 252, 108, 42, 34 }
     };
-    for (int i = 0; i < 9; i++) {
-        SDL_RenderFillRect(g_ren, &pads[i]);
-        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 110);
-        SDL_RenderDrawRect(g_ren, &pads[i]);
-        SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
+    for (int i = 0; i < 4; i++) {
+        SDL_Rect inner = { btns[i].x + 3, btns[i].y + 3, btns[i].w - 6, btns[i].h - 6 };
+        SDL_SetRenderDrawColor(g_ren, 51, 104, 86, 82);
+        SDL_RenderFillRect(g_ren, &btns[i]);
+        SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 72);
+        SDL_RenderFillRect(g_ren, &inner);
+        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 125);
+        SDL_RenderDrawRect(g_ren, &btns[i]);
     }
-    SDL_Rect top_extra[3] = { { 112, 6, 42, 20 }, { 164, 6, 42, 20 }, { 264, 6, 48, 20 } };
-    for (int i = 0; i < 3; i++) {
-        SDL_RenderFillRect(g_ren, &top_extra[i]);
-        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 110);
-        SDL_RenderDrawRect(g_ren, &top_extra[i]);
-        SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
+    /* Top Game Boy SELECT / START pill strip */
+    SDL_Rect top_pills[4] = { { 8, 6, 48, 16 }, { 112, 6, 42, 16 }, { 164, 6, 42, 16 }, { 264, 6, 48, 16 } };
+    for (int i = 0; i < 4; i++) {
+        SDL_SetRenderDrawColor(g_ren, 51, 104, 86, 76);
+        SDL_RenderFillRect(g_ren, &top_pills[i]);
+        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 115);
+        SDL_RenderDrawRect(g_ren, &top_pills[i]);
     }
     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
 }

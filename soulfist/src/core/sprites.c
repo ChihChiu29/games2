@@ -377,6 +377,167 @@ void draw_projectile(const Game *g, const Projectile *pr) {
 }
 
 /* EXACT 1990 Game Boy Double Dragon Chunky Black BOTTOM HUD (y = 168..199)! */
+/* =========================================================================
+ * 1990 Game Boy Arcade/RPG Pixel-Art UI Primitives (ZERO officeware UI!)
+ * ========================================================================= */
+
+/* Chunky segmented 1990 GB arcade pip-gauge (replaces flat office progress bars) */
+static void gb_pip_gauge(int x, int y, int pips, int filled, int h, uint8_t col_on, uint8_t col_off) {
+    if (filled < 0) filled = 0;
+    if (filled > pips) filled = pips;
+    for (int i = 0; i < pips; i++) {
+        int px = x + i * 4;
+        fb_rect(px, y, 3, h, (i < filled) ? col_on : col_off);
+        if (i < filled && h >= 4) fb_px(px + 2, y + h - 1, SH_TEAL);
+    }
+}
+
+/* Swallowtail arcade ribbon banner */
+static void gb_ribbon(int x, int y, int w, int h, uint8_t bg, uint8_t border) {
+    fb_rect(x + 2, y + 2, w, h, SH_INK);
+    fb_rect_outline(x, y, w, h, bg, border);
+    /* Left & right notched ribbon tails */
+    fb_rect(x - 3, y + 2, 3, h - 4, border);
+    fb_px(x - 3, y + h / 2, SH_INK);
+    fb_rect(x + w, y + 2, 3, h - 4, border);
+    fb_px(x + w + 2, y + h / 2, SH_INK);
+}
+
+/* 7x8 flickering pixel bonfire flame icon */
+static void gb_icon_flame(int x, int y, int frame, int lit) {
+    int f = (frame / 8) & 1;
+    if (!lit) {
+        fb_rect(x + 1, y + 5, 5, 2, SH_TEAL);
+        fb_rect(x + 2, y + 3, 3, 2, SH_TEAL);
+        return;
+    }
+    fb_px(x + 3 + (f ? 0 : -1), y, SH_PALE);
+    fb_rect(x + 2, y + 1, 3, 2, SH_MINT);
+    fb_rect(x + 1, y + 3, 5, 3, SH_PALE);
+    fb_rect(x + 2, y + 4, 3, 2, SH_MINT);
+    fb_rect(x + 1, y + 6, 5, 2, SH_TEAL);
+    fb_px(x + 3, y + 5, SH_PALE);
+}
+
+/* 7x7 pixel skull emblem */
+static void gb_icon_skull(int x, int y, uint8_t col) {
+    fb_rect(x + 1, y,     5, 1, col);
+    fb_rect(x,     y + 1, 7, 3, col);
+    fb_px(x + 1,   y + 2, SH_INK);
+    fb_px(x + 5,   y + 2, SH_INK);
+    fb_rect(x + 1, y + 4, 5, 2, col);
+    fb_px(x + 2,   y + 5, SH_INK);
+    fb_px(x + 4,   y + 5, SH_INK);
+}
+
+/* 7x7 pixel relic diamond gem (replaces ASCII [X]/[ ]) */
+static void gb_icon_diamond(int x, int y, int collected) {
+    uint8_t c = collected ? SH_PALE : SH_TEAL;
+    fb_px(x + 3, y, c);
+    fb_rect(x + 2, y + 1, 3, 1, c);
+    fb_rect(x + 1, y + 2, 5, 2, c);
+    fb_rect(x + 2, y + 4, 3, 1, c);
+    fb_px(x + 3, y + 5, c);
+    if (!collected) fb_rect(x + 2, y + 2, 3, 2, SH_INK);
+    else fb_px(x + 2, y + 2, SH_MINT);
+}
+
+/* 9x9 tactile arcade keycap medallion */
+static void gb_keycap(int x, int y, char ch, int hi) {
+    fb_rect(x, y, 9, 9, SH_INK);
+    fb_rect(x + 1, y + 1, 7, 7, hi ? SH_PALE : SH_MINT);
+    fb_rect(x + 1, y + 7, 7, 1, SH_TEAL);
+    char s[2] = { ch, '\0' };
+    fb_text(x + 2, y + 1, s, SH_INK);
+}
+
+/* 5x5 crisp pixel directional arrow (0=Right, 1=Up, 2=Down, 3=Left) */
+static void gb_arrow_px(int x, int y, int dir, uint8_t col) {
+    if (dir == 0) { /* Right -> */
+        fb_rect(x, y + 2, 4, 1, col);
+        fb_px(x + 2, y + 1, col); fb_px(x + 2, y + 3, col);
+        fb_px(x + 3, y + 2, col);
+    } else if (dir == 1) { /* Up ^ */
+        fb_rect(x + 2, y, 1, 5, col);
+        fb_px(x + 1, y + 1, col); fb_px(x + 3, y + 1, col);
+    } else if (dir == 2) { /* Down v */
+        fb_rect(x + 2, y, 1, 5, col);
+        fb_px(x + 1, y + 3, col); fb_px(x + 3, y + 3, col);
+    } else { /* Left <- */
+        fb_rect(x + 1, y + 2, 4, 1, col);
+        fb_px(x + 2, y + 1, col); fb_px(x + 2, y + 3, col);
+    }
+}
+
+/* 1990 Game Boy RPG/Arcade Ornate Panel (corner rivets + inner bevel + drop shadow!) */
+static void gb_panel(int x, int y, int w, int h, uint8_t bg) {
+    fb_rect(x + 2, y + 2, w, h, SH_INK);
+    fb_rect(x, y, w, h, SH_INK);
+    if (w > 2 && h > 2) fb_rect(x + 1, y + 1, w - 2, h - 2, SH_PALE);
+    if (w > 4 && h > 4) fb_rect(x + 2, y + 2, w - 4, h - 4, SH_TEAL);
+    if (w > 6 && h > 6) fb_rect(x + 3, y + 3, w - 6, h - 6, SH_INK);
+    if (w > 8 && h > 8) fb_rect(x + 4, y + 4, w - 8, h - 8, bg);
+    fb_rect(x + 1, y + 1, 3, 3, SH_PALE); fb_px(x + 2, y + 2, SH_INK);
+    fb_rect(x + w - 4, y + 1, 3, 3, SH_PALE); fb_px(x + w - 3, y + 2, SH_INK);
+    fb_rect(x + 1, y + h - 4, 3, 3, SH_PALE); fb_px(x + 2, y + h - 3, SH_INK);
+    fb_rect(x + w - 4, y + h - 4, 3, 3, SH_PALE); fb_px(x + w - 3, y + h - 3, SH_INK);
+}
+
+/* Animated 1990 GB Pixel-Art Arrow Cursor */
+static void gb_cursor(int x, int y, int frame) {
+    int ox = ((frame / 10) & 1) ? 1 : 0;
+    fb_rect(x + ox,     y,     2, 5, SH_PALE);
+    fb_rect(x + ox + 2, y + 1, 2, 3, SH_PALE);
+    fb_px(  x + ox + 4, y + 2,       SH_PALE);
+}
+
+/* Miniature 26x18 1990 GB landmark silhouette for the Overworld Journey Map */
+static void gb_biome_node(int cx, int cy, int area, int unlocked, int cleared, int sel, int frame) {
+    int x = cx - 15, y = cy - 11;
+    uint8_t bg = sel ? SH_INK : (unlocked ? SH_TEAL : SH_INK);
+    uint8_t br = sel ? SH_PALE : (unlocked ? SH_MINT : SH_TEAL);
+    fb_rect(x + 2, y + 2, 30, 22, SH_INK);
+    fb_rect_outline(x, y, 30, 22, bg, br);
+    if (sel && ((frame / 10) & 1)) {
+        fb_rect_outline(x - 2, y - 2, 34, 26, SH_TRANSP, SH_PALE);
+    }
+    uint8_t fg = unlocked ? SH_PALE : SH_TEAL;
+    uint8_t mid = unlocked ? SH_MINT : SH_TEAL;
+    if (area == 0) {
+        /* Ashen Slums: tenement facade + doorway */
+        fb_rect(x + 5, y + 4, 20, 14, mid);
+        fb_rect(x + 7, y + 6, 4, 4, SH_INK);
+        fb_rect(x + 19, y + 6, 4, 4, SH_INK);
+        fb_rect(x + 12, y + 11, 6, 7, SH_INK);
+        fb_rect(x + 4, y + 3, 22, 2, fg);
+    } else if (area == 1) {
+        /* Bamboo Road: Japanese Torii gate */
+        fb_rect(x + 4, y + 4, 22, 2, fg);
+        fb_rect(x + 6, y + 7, 18, 2, mid);
+        fb_rect(x + 9, y + 6, 3, 12, fg);
+        fb_rect(x + 18, y + 6, 3, 12, fg);
+    } else if (area == 2) {
+        /* Sunken Crypts: gothic tomb arch + skull */
+        fb_rect(x + 7, y + 5, 16, 13, mid);
+        fb_rect(x + 10, y + 8, 10, 10, SH_INK);
+        fb_rect(x + 12, y + 6, 6, 2, SH_INK);
+        gb_icon_skull(x + 12, y + 10, fg);
+    } else {
+        /* Obsidian Citadel: twin-towered fortress spire */
+        fb_rect(x + 6, y + 5, 5, 13, mid);
+        fb_rect(x + 19, y + 5, 5, 13, mid);
+        fb_rect(x + 11, y + 8, 8, 10, fg);
+        fb_rect(x + 13, y + 3, 4, 5, fg);
+        fb_rect(x + 13, y + 12, 4, 6, SH_INK);
+    }
+    if (cleared) {
+        /* Crown / victory badge at top-right corner */
+        fb_rect(x + 23, y - 3, 7, 6, SH_INK);
+        fb_rect(x + 24, y - 2, 5, 4, SH_PALE);
+        fb_px(x + 25, y - 2, SH_INK); fb_px(x + 27, y - 2, SH_INK);
+    }
+}
+
 void draw_bottom_hud(const Game *g) {
     fb_rect(0, HUD_Y, SCREEN_W, HUD_H, SH_INK);
     fb_rect(0, HUD_Y, SCREEN_W, 1, SH_TEAL);
@@ -405,18 +566,16 @@ void draw_bottom_hud(const Game *g) {
     fb_rect_outline(118, HUD_Y + 4, port->w + 2, port->h + 2, SH_INK, SH_MINT);
     fb_blit_sprite(119, HUD_Y + 5, port->px, port->w, port->h, 0, 0, NULL);
 
-    /* Chi bar + Player Poise bar + Equipped Weapon & BotW Durability */
-    int bar_w = 54;
-    int chi_f = (g->player.chi * (bar_w - 2)) / (g->player.max_chi > 0 ? g->player.max_chi : 1);
+    /* Segmented 1990 GB Pip Gauges for CHI & POI (zero flat office bars!) */
+    int chi_pips = (g->player.chi * 13 + g->player.max_chi - 1) / (g->player.max_chi > 0 ? g->player.max_chi : 1);
+    if (g->player.chi <= 0) chi_pips = 0;
     fb_text(144, HUD_Y + 3, "CHI", SH_MINT);
-    fb_rect_outline(164, HUD_Y + 3, bar_w, 5, SH_INK, SH_MINT);
-    if (chi_f > 0) fb_rect(165, HUD_Y + 4, chi_f, 3, SH_PALE);
+    gb_pip_gauge(165, HUD_Y + 4, 13, chi_pips, 4, SH_PALE, SH_TEAL);
 
-    int poi_f = (g->player.poise * (bar_w - 2)) / (g->player.max_poise > 0 ? g->player.max_poise : 1);
-    if (poi_f < 0) poi_f = 0;
+    int poi_pips = (g->player.poise * 13 + g->player.max_poise - 1) / (g->player.max_poise > 0 ? g->player.max_poise : 1);
+    if (g->player.poise <= 0) poi_pips = 0;
     fb_text(144, HUD_Y + 11, "POI", SH_MINT);
-    fb_rect_outline(164, HUD_Y + 11, bar_w, 5, SH_INK, SH_TEAL);
-    if (poi_f > 0) fb_rect(165, HUD_Y + 12, poi_f, 3, SH_MINT);
+    gb_pip_gauge(165, HUD_Y + 12, 13, poi_pips, 4, SH_MINT, SH_TEAL);
 
     if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
         static const char *MOD_TAG[MOD_COUNT] = { "", "BL", "VL", "VN", "VP", "HV", "SW", "GT", "CR" };
@@ -436,34 +595,33 @@ void draw_bottom_hud(const Game *g) {
     fb_text(234, HUD_Y + 14, "J:PNCH K:KICK", SH_MINT);
     fb_text(234, HUD_Y + 22, "I:JMP  L:BLCK", SH_MINT);
 
-    /* Top Boss HP + Poise Bar during Boss Fight */
+    /* Top Boss HP + Poise Arcade Gauge with Skull Crest during Boss Fight */
     for (int i = 0; i < MAX_ENEMIES; i++) {
         const Fighter *be = &g->enemies[i];
         if (be->active && be->is_boss && be->state != ST_DEAD) {
-            fb_box(48, 3, 224, 21, SH_INK);
-            fb_text(56, 8, BOSS_DEFS[g->area].name, SH_PALE);
-            int bw = 114;
-            int bf = (be->hp * (bw - 2)) / (be->max_hp > 0 ? be->max_hp : 1);
-            fb_rect_outline(150, 7, bw, 7, SH_TEAL, SH_PALE);
-            if (bf > 0) fb_rect(151, 8, bf, 5, SH_PALE);
-            /* Boss Poise bar directly beneath HP bar */
-            int bpf = (be->poise * (bw - 2)) / (be->max_poise > 0 ? be->max_poise : 1);
-            if (bpf < 0) bpf = 0;
-            fb_rect_outline(150, 15, bw, 5, SH_INK, SH_TEAL);
-            if (bpf > 0) fb_rect(151, 16, bpf, 3, SH_MINT);
+            gb_ribbon(44, 2, 232, 22, SH_INK, SH_PALE);
+            gb_icon_skull(50, 9, SH_PALE);
+            fb_text(60, 7, BOSS_DEFS[g->area].name, SH_PALE);
+            int bpips = 26;
+            int bh = (be->hp * bpips + be->max_hp - 1) / (be->max_hp > 0 ? be->max_hp : 1);
+            if (be->hp <= 0) bh = 0;
+            gb_pip_gauge(162, 6, bpips, bh, 6, SH_PALE, SH_TEAL);
+            int bpo = (be->poise * bpips + be->max_poise - 1) / (be->max_poise > 0 ? be->max_poise : 1);
+            if (be->poise <= 0) bpo = 0;
+            gb_pip_gauge(162, 15, bpips, bpo, 3, SH_MINT, SH_TEAL);
             break;
         }
     }
 
-    /* Top toast banner (hidden when Shrine modal is open; 3px clear gap below Boss HP bar!) */
+    /* Top arcade ribbon banner (hidden when Shrine modal is open; 3px clear gap below Boss Gauge!) */
     int banner_by = g->in_boss_fight ? 27 : 6;
     if (g->banner_timer > 0 && g->screen == GS_PLAYING) {
         int len = (int)strlen(g->banner_text);
         int bw = len * 6 + 14;
-        if (bw > SCREEN_W - 8) bw = SCREEN_W - 8;
+        if (bw > SCREEN_W - 14) bw = SCREEN_W - 14;
         int bx = (SCREEN_W - bw) / 2;
-        fb_box(bx, banner_by, bw, 15, SH_INK);
-        fb_text(bx + 7, banner_by + 5, g->banner_text, SH_PALE);
+        gb_ribbon(bx, banner_by, bw, 14, SH_INK, SH_PALE);
+        fb_text(bx + 7, banner_by + 4, g->banner_text, SH_PALE);
     }
 
     /* Top-right live Combo Counter badge (shifts cleanly below banner so it NEVER overlaps!) */
@@ -471,48 +629,8 @@ void draw_bottom_hud(const Game *g) {
         char cbuf[16];
         snprintf(cbuf, sizeof(cbuf), "%2d HIT!", g->combo_hits);
         int cy = (g->banner_timer > 0) ? (banner_by + 18) : banner_by;
-        fb_rect_outline(260, cy, 54, 11, SH_INK, SH_PALE);
+        gb_ribbon(260, cy, 52, 12, SH_INK, SH_PALE);
         fb_text(266, cy + 3, cbuf, SH_PALE);
-    }
-}
-
-/* 1990 Game Boy RPG/Arcade Ornate Panel (corner rivets + inner bevel + drop shadow!) */
-static void gb_panel(int x, int y, int w, int h, uint8_t bg) {
-    fb_rect(x + 2, y + 2, w, h, SH_INK); /* crisp drop shadow */
-    fb_rect(x, y, w, h, SH_INK);
-    if (w > 2 && h > 2) fb_rect(x + 1, y + 1, w - 2, h - 2, SH_PALE);
-    if (w > 4 && h > 4) fb_rect(x + 2, y + 2, w - 4, h - 4, SH_TEAL);
-    if (w > 6 && h > 6) fb_rect(x + 3, y + 3, w - 6, h - 6, SH_INK);
-    if (w > 8 && h > 8) fb_rect(x + 4, y + 4, w - 8, h - 8, bg);
-    /* Decorative corner rivets */
-    fb_rect(x + 1, y + 1, 3, 3, SH_PALE); fb_px(x + 2, y + 2, SH_INK);
-    fb_rect(x + w - 4, y + 1, 3, 3, SH_PALE); fb_px(x + w - 3, y + 2, SH_INK);
-    fb_rect(x + 1, y + h - 4, 3, 3, SH_PALE); fb_px(x + 2, y + h - 3, SH_INK);
-    fb_rect(x + w - 4, y + h - 4, 3, 3, SH_PALE); fb_px(x + w - 3, y + h - 3, SH_INK);
-}
-
-/* Animated 1990 GB Pixel-Art Arrow Cursor */
-static void gb_cursor(int x, int y, int frame) {
-    int ox = ((frame / 10) & 1) ? 1 : 0;
-    fb_rect(x + ox,     y,     2, 5, SH_PALE);
-    fb_rect(x + ox + 2, y + 1, 2, 3, SH_PALE);
-    fb_px(  x + ox + 4, y + 2,       SH_PALE);
-}
-
-/* Chunky 1990 GB Arcade Bevelled Tab Button (zero flat office-software tabs!) */
-static void gb_tab_btn(int x, int y, int w, const char *lbl, int active) {
-    int ty = active ? (y - 2) : y;
-    int h  = active ? 12 : 10;
-    fb_rect(x, ty, w, h, SH_INK);
-    if (active) {
-        fb_rect(x + 1, ty + 1, w - 2, h - 1, SH_PALE);
-        fb_rect(x + 1, ty + 1, w - 2, 1, SH_PALE);
-        fb_rect(x + w - 2, ty + 1, 1, h - 1, SH_MINT);
-        fb_text(x + 4, ty + 4, lbl, SH_INK);
-    } else {
-        fb_rect(x + 1, ty + 1, w - 2, h - 2, SH_TEAL);
-        fb_rect(x + 2, ty + 2, w - 4, h - 4, SH_INK);
-        fb_text(x + 4, ty + 3, lbl, SH_MINT);
     }
 }
 
@@ -520,33 +638,40 @@ void draw_title_screen(const Game *g) {
     /* Dramatic 1990 Game Boy 4-shade mint-teal Title Artwork! */
     memcpy(g_fb, ASSET_TITLE_PX, SCREEN_W * SCREEN_H);
 
-    /* Top title crest */
-    gb_panel(26, 8, SCREEN_W - 52, 42, SH_INK);
-    fb_text_2x(106, 16, "SOUL FIST", SH_PALE);
-    fb_text_center(36, "V" SOULFIST_VERSION "  1990 GB DOUBLE DRAGON X SOULSLIKE", SH_MINT);
+    /* Top carved title crest with flanking bonfire flames */
+    gb_panel(26, 6, SCREEN_W - 52, 42, SH_INK);
+    gb_icon_flame(42, 16, g->frame, 1);
+    gb_icon_flame(SCREEN_W - 49, 16, g->frame + 4, 1);
+    fb_text_2x(106, 14, "SOUL FIST", SH_PALE);
+    fb_text_center(34, "V" SOULFIST_VERSION "  1990 GB DOUBLE DRAGON X SOULSLIKE", SH_MINT);
 
-    /* 3 Save Slots panel (New Game / Continue / Delete!) */
+    /* 3 Physical 1990 GB Save Cards (New Game / Continue / 2-Tap Delete!) */
     static const char *SHORT_AREA[NUM_AREAS] = { "SLUMS", "BAMBOO", "CRYPTS", "KEEP" };
-    gb_panel(26, 126, SCREEN_W - 52, 68, SH_INK);
-    fb_text_center(132, "SELECT SAVE SLOT", SH_PALE);
+    gb_panel(20, 120, SCREEN_W - 40, 74, SH_INK);
     for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
-        int ry = 144 + i * 12;
+        int cy = 126 + i * 18;
         int sel = (g->menu_cursor == i);
-        if (sel) gb_cursor(34, ry, g->frame);
-        char line[44];
         const SaveSlotInfo *si = &g->slot_info[i];
+        /* Individual recessed cartridge plate per slot */
+        fb_rect_outline(28, cy, SCREEN_W - 56, 15, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
+        if (sel) gb_cursor(32, cy + 5, g->frame);
+        /* Slot number medallion + lit/unlit bonfire emblem */
+        gb_keycap(40, cy + 3, (char)('1' + i), sel);
+        gb_icon_flame(52, cy + 3, g->frame + i * 5, si->used);
+
+        char line[44];
         if (si->used) {
             if (si->ng_plus > 0) {
-                snprintf(line, sizeof(line), "SLOT %d: NG+%d LV%02d %-6s %04dS",
-                         i + 1, si->ng_plus, si->level, SHORT_AREA[si->area], si->souls);
+                snprintf(line, sizeof(line), "NG+%d LV%02d %-6s %04dS",
+                         si->ng_plus, si->level, SHORT_AREA[si->area], si->souls);
             } else {
-                snprintf(line, sizeof(line), "SLOT %d: CONT LV%02d %-6s %04dS",
-                         i + 1, si->level, SHORT_AREA[si->area], si->souls);
+                snprintf(line, sizeof(line), "CONT LV%02d %-6s %04dS",
+                         si->level, SHORT_AREA[si->area], si->souls);
             }
         } else {
-            snprintf(line, sizeof(line), "SLOT %d: --- NEW GAME ---", i + 1);
+            snprintf(line, sizeof(line), "NEW JOURNEY");
         }
-        fb_text(44, ry, line, sel ? SH_PALE : (si->used ? SH_MINT : SH_TEAL));
+        fb_text(64, cy + 5, line, sel ? SH_PALE : (si->used ? SH_MINT : SH_TEAL));
     }
     if (g->menu_msg_timer > 0) {
         fb_text_center(182, g->menu_msg, SH_PALE);
@@ -556,44 +681,83 @@ void draw_title_screen(const Game *g) {
 }
 
 void draw_shrine_menu(const Game *g) {
-    gb_panel(16, 10, SCREEN_W - 32, 150, SH_INK);
-    fb_text_center(18, "* SOUL BONFIRE *", SH_PALE);
-    static const char *TABS[6] = { "LVL", "WARP", "BAG", "SKIL", "RELC", "BOSS" };
+    gb_panel(14, 8, SCREEN_W - 28, 154, SH_INK);
+
+    /* Carved Sanctuary Header: flanking animated bonfire flames + horizontal scroll switcher (NO browser tabs!) */
+    static const char *TABS[6] = { "SOUL ALTAR", "BONFIRE WARP", "WEAPON BAG", "COMBO SKILLS", "RELIQUARY", "BOSS ARENA" };
+    gb_icon_flame(24, 15, g->frame, 1);
+    gb_icon_flame(SCREEN_W - 31, 15, g->frame + 5, 1);
+    fb_text_center(16, TABS[g->menu_tab], SH_PALE);
+
+    /* Left/Right chevron arrows + 6 tactile page gems (authentic 1990 GB menu paging!) */
+    gb_arrow_px(24, 27, 3, SH_PALE);
+    gb_arrow_px(SCREEN_W - 29, 27, 0, SH_PALE);
+    static const char *SHORT_T[6] = { "LVL", "WRP", "BAG", "SKL", "RLC", "BOS" };
     for (int t = 0; t < 6; t++) {
-        int tx = 24 + t * 45;
-        gb_tab_btn(tx, 29, 42, TABS[t], t == g->menu_tab);
+        int sx = 40 + t * 40;
+        int act = (t == g->menu_tab);
+        if (act) {
+            fb_rect(sx - 2, 25, 34, 10, SH_PALE);
+            fb_text(sx + 6, 27, SHORT_T[t], SH_INK);
+        } else {
+            fb_rect_outline(sx - 2, 26, 34, 8, SH_INK, SH_TEAL);
+            fb_text(sx + 6, 27, SHORT_T[t], SH_MINT);
+        }
     }
-    fb_rect(22, 39, SCREEN_W - 44, 2, SH_PALE);
+    fb_rect(22, 37, SCREEN_W - 44, 1, SH_TEAL);
 
     char buf[48];
     int cost = 100 + g->level * 65;
     if (g->menu_tab == 0) {
-        snprintf(buf, sizeof(buf), "SOULS:%d   COST:%d", g->souls, cost);
-        fb_text(30, 45, buf, SH_PALE);
+        /* Left visual column: Hero Portrait + Soul Lantern bounty */
+        const SpriteDef *port = &ASSET_SPRITES[SPR_HERO_PORTRAIT];
+        fb_rect_outline(24, 43, port->w + 6, port->h + 6, SH_TEAL, SH_PALE);
+        fb_blit_sprite(27, 46, port->px, port->w, port->h, 0, 0, NULL);
+        snprintf(buf, sizeof(buf), "LV%02d", g->level);
+        fb_text(25, 74, buf, SH_PALE);
+        const SpriteDef *lan = &ASSET_SPRITES[SPR_LANTERN];
+        fb_blit_sprite(28, 86, lan->px, lan->w, lan->h, 0, 0, NULL);
+        snprintf(buf, sizeof(buf), "%d", g->souls);
+        fb_text(22, 102, buf, SH_PALE);
+        snprintf(buf, sizeof(buf), "/%d", cost);
+        fb_text(22, 111, buf, (g->souls >= cost) ? SH_MINT : SH_TEAL);
+
+        /* Right column: 5 Attributes with Before->After + chunky pip meters + Rest Hearth */
         const char *anames[5] = { "VIG", "STR", "AGI", "GRD", "SPI" };
         int avals[5] = { g->attr_vig, g->attr_str, g->attr_agi, g->attr_grd, g->attr_spi };
         int cur_s[5] = {
             100 + g->attr_vig * 15,
-            10 + g->attr_str * 3,
-            13 + g->attr_agi * 3,
+            9 + g->attr_str * 3,
+            14 + g->attr_agi * 3,
             40 + g->attr_grd * 8 + (g->art_collected[ART_IRON_LOTUS] ? 15 : 0),
             100 + g->attr_spi * 12
         };
         int nxt_s[5] = { cur_s[0] + 15, cur_s[1] + 3, cur_s[2] + 3, cur_s[3] + 8, cur_s[4] + 12 };
         const char *slbl[5] = { "HP ", "ARM", "LEG", "POI", "CHI" };
         for (int i = 0; i < 5; i++) {
-            if (g->menu_cursor == i) gb_cursor(26, 56 + i * 11, g->frame);
-            snprintf(buf, sizeof(buf), "%s %2d  %s:%3d>%3d", anames[i], avals[i], slbl[i], cur_s[i], nxt_s[i]);
-            fb_text(35, 56 + i * 11, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            int ry = 44 + i * 13;
+            int sel = (g->menu_cursor == i);
+            if (sel) {
+                fb_rect(64, ry - 1, 232, 10, SH_TEAL);
+                gb_cursor(66, ry + 1, g->frame);
+            }
+            snprintf(buf, sizeof(buf), "%s %2d", anames[i], avals[i]);
+            fb_text(74, ry + 1, buf, sel ? SH_PALE : SH_MINT);
+            gb_pip_gauge(116, ry + 2, 10, avals[i] > 10 ? 10 : avals[i], 5, sel ? SH_PALE : SH_MINT, SH_INK);
+            snprintf(buf, sizeof(buf), "%s %3d>%3d", slbl[i], cur_s[i], nxt_s[i]);
+            fb_text(162, ry + 1, buf, sel ? SH_PALE : SH_MINT);
         }
-        if (g->menu_cursor == 5) gb_cursor(26, 114, g->frame);
-        fb_text(35, 114, "REST & RESPAWN AREA (HEAL)", (g->menu_cursor == 5) ? SH_PALE : SH_MINT);
+        /* Carved Bonfire Rest plate */
+        int rsel = (g->menu_cursor == 5);
+        fb_rect_outline(64, 112, 232, 14, rsel ? SH_TEAL : SH_INK, rsel ? SH_PALE : SH_MINT);
+        if (rsel) gb_cursor(68, 117, g->frame);
+        gb_icon_flame(76, 115, g->frame, 1);
+        fb_text(88, 116, "REST & RESPAWN AREA (HEAL)", rsel ? SH_PALE : SH_MINT);
         if (g->menu_msg_timer > 0) {
-            fb_text(30, 128, g->menu_msg, SH_PALE);
+            fb_text(64, 130, g->menu_msg, SH_PALE);
         }
-        fb_text(30, 140, "J:SELECT  A/D:TAB  ESC:EXIT", SH_MINT);
+        fb_text_center(146, "W/S:SEL  J:OK  A/D:PAGE  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 1) {
-        fb_text(30, 46, "DISCOVERED BONFIRES:", SH_PALE);
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
         int warp_n = 0;
         for (int a = 0; a < NUM_AREAS; a++) {
@@ -609,22 +773,27 @@ void draw_shrine_menu(const Game *g) {
         if (start < 0) start = 0;
         for (int row = 0; row < vis && (start + row) < total; row++) {
             int idx = start + row;
-            if (g->menu_cursor == idx) gb_cursor(28, 60 + row * 13, g->frame);
+            int ry = 46 + row * 17;
+            int sel = (g->menu_cursor == idx);
+            fb_rect_outline(26, ry, 256, 14, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
+            if (sel) gb_cursor(30, ry + 4, g->frame);
             if (idx < warp_n) {
-                snprintf(buf, sizeof(buf), "%s S%d%s",
-                         AREA_NAMES[wa[idx]], ws[idx] + 1,
-                         g->boss_defeated[wa[idx]] ? " [OK]" : "");
+                gb_icon_flame(38, ry + 3, g->frame + row * 3, 1);
+                snprintf(buf, sizeof(buf), "%-14s BONFIRE %d", AREA_NAMES[wa[idx]], ws[idx] + 1);
+                fb_text(50, ry + 4, buf, sel ? SH_PALE : SH_MINT);
+                if (g->boss_defeated[wa[idx]]) gb_icon_skull(268, ry + 3, SH_PALE);
             } else {
-                snprintf(buf, sizeof(buf), "OVERWORLD MAP");
+                gb_icon_diamond(38, ry + 4, 1);
+                fb_text(50, ry + 4, "OPEN OVERWORLD JOURNEY MAP", sel ? SH_PALE : SH_MINT);
             }
-            fb_text(38, 60 + row * 13, buf, (g->menu_cursor == idx) ? SH_PALE : SH_MINT);
         }
-        if (start > 0) fb_text(284, 60, "^", SH_PALE);
-        if (start + vis < total) fb_text(284, 112, "V", SH_PALE);
-        fb_text(30, 140, "J:WARP HERE  A/D:TAB  ESC:EXIT", SH_MINT);
+        if (start > 0) gb_arrow_px(288, 48, 1, SH_PALE);
+        if (start + vis < total) gb_arrow_px(288, 120, 2, SH_PALE);
+        fb_text_center(146, "W/S:SEL  J:WARP  A/D:PAGE  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 2) {
-        snprintf(buf, sizeof(buf), "10-WEAPON BAG (%d/10)", g->bag_count);
-        fb_text(30, 45, buf, SH_PALE);
+        /* Left: weapon list; Right: physical 1990 GB Weapon Pedestal showing actual sprite + pip durability! */
+        snprintf(buf, sizeof(buf), "CARRYING %d/10", g->bag_count);
+        fb_text(26, 43, buf, SH_MINT);
         int vis = 5;
         int start = 0;
         if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
@@ -632,147 +801,248 @@ void draw_shrine_menu(const Game *g) {
         if (start < 0) start = 0;
         for (int row = 0; row < vis && (start + row) < g->bag_count; row++) {
             int i = start + row;
+            int ry = 55 + row * 15;
+            int sel = (g->menu_cursor == i);
             const WeaponItem *w = &g->bag[i];
-            if (g->menu_cursor == i) gb_cursor(26, 56 + row * 12, g->frame);
+            fb_rect_outline(24, ry, 174, 13, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
+            if (sel) gb_cursor(27, ry + 4, g->frame);
+            if (g->eq_wpn == i) fb_rect(34, ry + 4, 4, 5, SH_PALE);
             if (w->mod != MOD_NONE && w->mod < MOD_COUNT) {
-                snprintf(buf, sizeof(buf), "%2d.%s %s (%d/%d)%s",
-                         i + 1, MOD_NAMES[w->mod], WPN_NAMES[w->wclass],
-                         w->dur, w->max_dur, (g->eq_wpn == i) ? "*" : "");
+                snprintf(buf, sizeof(buf), "%s %s", MOD_NAMES[w->mod], WPN_NAMES[w->wclass]);
             } else {
-                snprintf(buf, sizeof(buf), "%2d.%s (%d/%d)%s",
-                         i + 1, WPN_NAMES[w->wclass],
-                         w->dur, w->max_dur, (g->eq_wpn == i) ? "*" : "");
+                snprintf(buf, sizeof(buf), "%s", WPN_NAMES[w->wclass]);
             }
-            fb_text(35, 56 + row * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            fb_text(41, ry + 4, buf, sel ? SH_PALE : SH_MINT);
         }
-        if (start > 0) fb_text(284, 56, "^", SH_PALE);
-        if (start + vis < g->bag_count) fb_text(284, 104, "V", SH_PALE);
+        if (start > 0) gb_arrow_px(201, 57, 1, SH_PALE);
+        if (start + vis < g->bag_count) gb_arrow_px(201, 120, 2, SH_PALE);
+
+        /* Right Weapon Pedestal */
+        fb_rect_outline(210, 43, 86, 94, SH_INK, SH_MINT);
         if (g->bag_count == 0) {
-            fb_text(34, 68, "(FARM ENEMIES FOR WEAPONS!)", SH_MINT);
+            fb_text(32, 74, "BARE FISTS ONLY", SH_PALE);
+            fb_text(32, 88, "FARM ENEMIES FOR", SH_MINT);
+            fb_text(32, 99, "RARE WEAPONS!", SH_MINT);
+            fb_text(226, 82, "EMPTY", SH_TEAL);
         } else if (g->menu_cursor < g->bag_count) {
             const WeaponItem *sw = &g->bag[g->menu_cursor];
-            fb_rect(26, 118, SCREEN_W - 52, 1, SH_TEAL);
-            snprintf(buf, sizeof(buf), "ATK:+%d  BLK:%d%%  TIER:%d",
-                     WPN_BASE_DMG[sw->wclass] + sw->tier * 2,
-                     WPN_BLOCK_PCT[sw->wclass], sw->tier);
-            fb_text(30, 124, buf, SH_PALE);
+            const SpriteDef *wsp = &ASSET_SPRITES[wpn_sprite_id((WeaponClass)sw->wclass)];
+            fb_rect_outline(222, 49, 62, 34, SH_TEAL, SH_PALE);
+            fb_blit_sprite(253 - wsp->w / 2, 66 - wsp->h / 2, wsp->px, wsp->w, wsp->h, 0, 0, NULL);
+            int dpips = (sw->dur * 10 + sw->max_dur - 1) / (sw->max_dur > 0 ? sw->max_dur : 1);
+            fb_text(216, 88, "DUR", SH_MINT);
+            gb_pip_gauge(238, 89, 10, dpips, 5, SH_PALE, SH_TEAL);
+            snprintf(buf, sizeof(buf), "ATK +%d", WPN_BASE_DMG[sw->wclass] + sw->tier * 2);
+            fb_text(216, 100, buf, SH_PALE);
+            snprintf(buf, sizeof(buf), "BLK %d%%", WPN_BLOCK_PCT[sw->wclass]);
+            fb_text(216, 111, buf, SH_MINT);
+            snprintf(buf, sizeof(buf), "TIER %d%s", sw->tier, (g->eq_wpn == g->menu_cursor) ? " EQ" : "");
+            fb_text(216, 122, buf, SH_PALE);
         }
-        fb_text(26, 140, "J:EQUIP/UNEQ  K:DROP  ESC:EXIT", SH_MINT);
+        fb_text_center(146, "J:EQUIP/UNEQ  K:DROP  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 3) {
-        fb_text(30, 45, "6 COMBO SKILL SLOTS:", SH_PALE);
-        static const char *SN[6] = { ">>+J", "S+W+J", "S+D+J", ">>+K", "S+W+K", "S+D+K" };
+        /* Visual Arcade Combo Strips (pixel arrows + J/K medallions instead of raw ASCII!) */
         for (int i = 0; i < 6; i++) {
+            int ry = 43 + i * 14;
+            int sel = (g->menu_cursor == i);
             const SkillItem *sk = &g->skills[i];
-            if (g->menu_cursor == i) gb_cursor(26, 56 + i * 11, g->frame);
+            fb_rect_outline(24, ry, 272, 12, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
+            if (sel) gb_cursor(27, ry + 3, g->frame);
+            /* Directional pixel-arrow icons per slot */
+            int pat = i % 3;
+            if (pat == 0) { gb_arrow_px(36, ry + 3, 0, SH_PALE); gb_arrow_px(43, ry + 3, 0, SH_PALE); }
+            else if (pat == 1) { gb_arrow_px(36, ry + 3, 2, SH_PALE); gb_arrow_px(43, ry + 3, 1, SH_PALE); }
+            else { gb_arrow_px(36, ry + 3, 2, SH_PALE); gb_arrow_px(43, ry + 3, 0, SH_PALE); }
+            gb_keycap(52, ry + 1, (i < 3) ? 'J' : 'K', sel);
             if (sk->id != SK_NONE) {
                 if (sk->mod != MOD_NONE && sk->mod < MOD_COUNT) {
-                    snprintf(buf, sizeof(buf), "%-5s %s %s", SN[i], MOD_NAMES[sk->mod], SKILL_NAMES[sk->id]);
+                    snprintf(buf, sizeof(buf), "%s %s", MOD_NAMES[sk->mod], SKILL_NAMES[sk->id]);
                 } else {
-                    snprintf(buf, sizeof(buf), "%-5s %s", SN[i], SKILL_NAMES[sk->id]);
+                    snprintf(buf, sizeof(buf), "%s", SKILL_NAMES[sk->id]);
                 }
+                fb_text(66, ry + 3, buf, sel ? SH_PALE : SH_MINT);
             } else {
-                snprintf(buf, sizeof(buf), "%-5s (EMPTY)", SN[i]);
+                fb_text(66, ry + 3, "EMPTY SCROLL SLOT", SH_TEAL);
             }
-            fb_text(35, 56 + i * 11, buf, (g->menu_cursor == i) ? SH_PALE : ((sk->id != SK_NONE) ? SH_MINT : SH_TEAL));
         }
         if (g->menu_msg_timer > 0) {
-            fb_text(30, 126, g->menu_msg, SH_PALE);
+            fb_text_center(132, g->menu_msg, SH_PALE);
         }
-        fb_text(30, 140, "W/S:SEL  J:CLEAR(2X)  A/D:TAB", SH_MINT);
+        fb_text_center(146, "W/S:SEL  J:CLEAR(2X)  A/D:PAGE", SH_MINT);
     } else if (g->menu_tab == 4) {
         int col_cnt = 0;
         for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) col_cnt++;
-        snprintf(buf, sizeof(buf), "RELICS COLLECTED (%d/%d):", col_cnt, ART_COUNT);
-        fb_text(30, 46, buf, SH_PALE);
-        int vis = 5;
+        snprintf(buf, sizeof(buf), "RELICS %d/%d", col_cnt, ART_COUNT);
+        fb_text(26, 43, buf, SH_PALE);
+        int vis = 4;
         int start = 0;
         if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
         if (start + vis > ART_COUNT) start = ART_COUNT - vis;
         if (start < 0) start = 0;
         for (int row = 0; row < vis && (start + row) < ART_COUNT; row++) {
             int idx = start + row;
-            if (g->menu_cursor == idx) gb_cursor(28, 58 + row * 12, g->frame);
-            snprintf(buf, sizeof(buf), "[%c] %s",
-                     g->art_collected[idx] ? 'X' : ' ',
-                     g->art_collected[idx] ? ART_NAMES[idx] : "???");
-            fb_text(38, 58 + row * 12, buf, (g->menu_cursor == idx) ? SH_PALE : (g->art_collected[idx] ? SH_MINT : SH_TEAL));
+            int ry = 55 + row * 15;
+            int sel = (g->menu_cursor == idx);
+            fb_rect_outline(24, ry, 204, 13, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
+            if (sel) gb_cursor(27, ry + 4, g->frame);
+            gb_icon_diamond(36, ry + 3, g->art_collected[idx]);
+            fb_text(47, ry + 4, g->art_collected[idx] ? ART_NAMES[idx] : "UNKNOWN RELIC",
+                    sel ? SH_PALE : (g->art_collected[idx] ? SH_MINT : SH_TEAL));
         }
-        if (start > 0) fb_text(284, 58, "^", SH_PALE);
-        if (start + vis < ART_COUNT) fb_text(284, 106, "V", SH_PALE);
-        fb_rect(26, 120, SCREEN_W - 52, 1, SH_TEAL);
+        if (start > 0) gb_arrow_px(231, 57, 1, SH_PALE);
+        if (start + vis < ART_COUNT) gb_arrow_px(231, 106, 2, SH_PALE);
+
+        /* Right Reliquary Pedestal with SPR_DROP_RELIC */
+        fb_rect_outline(240, 43, 56, 72, SH_INK, SH_MINT);
         if (g->art_collected[g->menu_cursor]) {
-            fb_text(28, 126, ART_DESCS[g->menu_cursor], SH_PALE);
+            const SpriteDef *rsp = &ASSET_SPRITES[SPR_DROP_RELIC];
+            fb_rect_outline(248, 52, 40, 34, SH_TEAL, SH_PALE);
+            fb_blit_sprite(268 - rsp->w / 2, 69 - rsp->h / 2, rsp->px, rsp->w, rsp->h, 0, 0, NULL);
+            fb_text(247, 96, "OWNED!", SH_PALE);
         } else {
-            fb_text(28, 126, "EXPLORE AREAS TO FIND THIS RELIC!", SH_MINT);
+            fb_rect_outline(248, 52, 40, 34, SH_INK, SH_TEAL);
+            fb_text(262, 66, "??", SH_TEAL);
+            fb_text(246, 96, "HIDDEN", SH_TEAL);
         }
-        fb_text(30, 140, "W/S:BROWSE   A/D:TAB   ESC:EXIT", SH_MINT);
+        fb_rect_outline(24, 120, 272, 18, SH_INK, SH_TEAL);
+        if (g->art_collected[g->menu_cursor]) {
+            fb_text(30, 126, ART_DESCS[g->menu_cursor], SH_PALE);
+        } else {
+            fb_text(30, 126, "EXPLORE AREAS TO UNCOVER THIS RELIC!", SH_MINT);
+        }
+        fb_text_center(146, "W/S:BROWSE  A/D:PAGE  ESC:EXIT", SH_MINT);
     } else {
-        snprintf(buf, sizeof(buf), "AREA BOSS: %s", BOSS_DEFS[g->area].name);
-        fb_text(30, 52, buf, SH_PALE);
+        /* Boss Arena Challenge Pedestal with LIVE Area Boss sprite! */
+        const EnemyDef *bdef = &BOSS_DEFS[g->area];
+        SpriteId bsid = (g->area == 0) ? SPR_ABOBO_IDLE :
+                        (g->area == 1) ? SPR_WILLIAMS_IDLE :
+                        (g->area == 2) ? SPR_ROPER_IDLE : SPR_HERO_BLITZ;
+        const SpriteDef *bsp = &ASSET_SPRITES[bsid];
+        fb_rect_outline(26, 46, 72, 76, SH_TEAL, SH_PALE);
+        fb_blit_sprite(62 - bsp->w / 2, 114 - bsp->h, bsp->px, bsp->w, bsp->h, 0, 0, REMAP_BOSS);
+
+        gb_icon_skull(108, 50, SH_PALE);
+        fb_text(119, 50, bdef->name, SH_PALE);
+        snprintf(buf, sizeof(buf), "BOUNTY: %d SOULS", bdef->souls);
+        fb_text(108, 64, buf, SH_MINT);
         if (g->boss_defeated[g->area]) {
-            gb_cursor(28, 74, g->frame);
-            fb_text(38, 74, "J: REMATCH BOSS (FARM LOOT!)", SH_PALE);
-            fb_text(30, 92, "BOSS DEATHS NEVER DROP SOULS!", SH_MINT);
+            fb_rect_outline(108, 82, 184, 18, SH_TEAL, SH_PALE);
+            gb_cursor(113, 88, g->frame);
+            fb_text(122, 88, "J: REMATCH BOSS (LOOT!)", SH_PALE);
+            fb_text(108, 108, "BOSS DEATHS KEEP SOULS SAFE!", SH_MINT);
         } else {
-            fb_text(30, 74, "DEFEAT AREA BOSS FIRST TO", SH_MINT);
-            fb_text(30, 86, "UNLOCK BONFIRE REMATCH!", SH_MINT);
+            fb_rect_outline(108, 82, 184, 28, SH_INK, SH_TEAL);
+            fb_text(114, 88, "VANQUISH THIS BOSS FIRST", SH_MINT);
+            fb_text(114, 99, "TO UNLOCK REMATCHES!", SH_MINT);
         }
-        fb_text(30, 140, "A/D:TAB   ESC:EXIT", SH_MINT);
+        fb_text_center(146, "A/D:PAGE   ESC:EXIT", SH_MINT);
     }
 }
 
 void draw_overworld_screen(const Game *g) {
     fb_clear(SH_INK);
-    gb_panel(14, 10, SCREEN_W - 28, SCREEN_H - 20, SH_TEAL);
-    fb_text_center(20, "* OVERWORLD MAP *", SH_PALE);
+    gb_panel(10, 8, SCREEN_W - 20, SCREEN_H - 16, SH_INK);
+    gb_icon_flame(24, 16, g->frame, 1);
+    gb_icon_flame(SCREEN_W - 31, 16, g->frame + 4, 1);
+    fb_text_center(17, "WORLD JOURNEY MAP", SH_PALE);
+
+    /* Illustrated 4-node connected pixel-art journey trail across the land! */
+    static const int NX[NUM_AREAS] = { 56, 126, 196, 264 };
+    static const int NY[NUM_AREAS] = { 96,  68, 100,  64 };
+    for (int a = 0; a < NUM_AREAS - 1; a++) {
+        int unlocked = (g->shrine_found[a + 1][0] || g->shrine_found[a + 1][1]);
+        uint8_t tc = unlocked ? SH_PALE : SH_TEAL;
+        for (int step = 1; step <= 8; step++) {
+            int px = NX[a] + ((NX[a + 1] - NX[a]) * step) / 9;
+            int py = NY[a] + ((NY[a + 1] - NY[a]) * step) / 9;
+            fb_rect(px - 1, py - 1, 3, 2, tc);
+        }
+    }
     for (int a = 0; a < NUM_AREAS; a++) {
         int unlocked = (g->shrine_found[a][0] || g->shrine_found[a][1]);
-        const char *tag = g->boss_defeated[a] ? "[CLEAR]" : (unlocked ? "[OPEN]" : "[LOCKED]");
-        char buf[44];
-        snprintf(buf, sizeof(buf), "%d. %-13s %s", a + 1, AREA_NAMES[a], tag);
-        int py = 40 + a * 28;
-        fb_box(28, py, SCREEN_W - 56, 22, (g->menu_cursor == a) ? SH_INK : SH_TEAL);
-        if (g->menu_cursor == a) gb_cursor(36, py + 8, g->frame);
-        fb_text(46, py + 8, buf, unlocked ? SH_PALE : SH_MINT);
+        int sel = (g->menu_cursor == a);
+        gb_biome_node(NX[a], NY[a], a, unlocked, g->boss_defeated[a], sel, g->frame);
+        char num[4];
+        snprintf(num, sizeof(num), "%d", a + 1);
+        fb_text(NX[a] - 2, NY[a] + 15, num, sel ? SH_PALE : (unlocked ? SH_MINT : SH_TEAL));
     }
-    fb_text_center(166, "W/S:SELECT  J:TRAVEL  ESC:BACK", SH_PALE);
+
+    /* Bottom Illustrated Region Plaque for Selected Area */
+    int sa = g->menu_cursor;
+    if (sa < 0 || sa >= NUM_AREAS) sa = 0;
+    int sunlock = (g->shrine_found[sa][0] || g->shrine_found[sa][1]);
+    int sfound = (g->shrine_found[sa][0] ? 1 : 0) + (g->shrine_found[sa][1] ? 1 : 0);
+    fb_rect_outline(22, 130, SCREEN_W - 44, 38, SH_TEAL, SH_PALE);
+    char buf[48];
+    snprintf(buf, sizeof(buf), "AREA %d: %s", sa + 1, AREA_NAMES[sa]);
+    fb_text(30, 137, buf, SH_PALE);
+    const char *st = g->boss_defeated[sa] ? "BOSS VANQUISHED" : (sunlock ? "PATH OPEN" : "LOCKED");
+    snprintf(buf, sizeof(buf), "BONFIRES:%d/2   %s", sfound, st);
+    fb_text(30, 151, buf, sunlock ? SH_PALE : SH_MINT);
+
+    fb_text_center(174, "W/S:AREA  J:TRAVEL  ESC:BACK", SH_MINT);
 }
 
 void draw_victory_screen(const Game *g) {
     fb_clear(SH_INK);
-    gb_panel(16, 14, SCREEN_W - 32, SCREEN_H - 28, SH_TEAL);
-    gb_panel(34, 24, SCREEN_W - 68, 36, SH_INK);
-    fb_text_2x(113, 37, "VICTORY!", SH_PALE);
+    gb_panel(14, 10, SCREEN_W - 28, SCREEN_H - 20, SH_TEAL);
+    gb_panel(30, 18, SCREEN_W - 60, 38, SH_INK);
+    gb_icon_flame(44, 30, g->frame, 1);
+    gb_icon_flame(SCREEN_W - 51, 30, g->frame + 4, 1);
+    fb_text_2x(113, 29, "VICTORY!", SH_PALE);
+
     char buf[48];
     int arts = 0;
     for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) arts++;
-    gb_panel(34, 68, SCREEN_W - 68, 52, SH_INK);
-    snprintf(buf, sizeof(buf), "CYCLE: NG+%d   LEVEL: %02d", g->ng_plus, g->level);
-    fb_text_center(78, buf, SH_PALE);
-    snprintf(buf, sizeof(buf), "SOULS: %05d  RELICS: %d/%d", g->souls, arts, ART_COUNT);
-    fb_text_center(92, buf, SH_MINT);
-    fb_text_center(106, "SHADOW JIMMY VANQUISHED!", SH_PALE);
+    gb_panel(30, 62, SCREEN_W - 60, 56, SH_INK);
+    const SpriteDef *hsp = &ASSET_SPRITES[SPR_HERO_IDLE];
+    fb_blit_sprite(44, 110 - hsp->h, hsp->px, hsp->w, hsp->h, 0, 0, NULL);
+    snprintf(buf, sizeof(buf), "CYCLE: NG+%d   LV:%02d", g->ng_plus, g->level);
+    fb_text(86, 72, buf, SH_PALE);
+    snprintf(buf, sizeof(buf), "SOULS: %05d", g->souls);
+    fb_text(86, 86, buf, SH_MINT);
+    snprintf(buf, sizeof(buf), "RELICS: %d/%d", arts, ART_COUNT);
+    fb_text(86, 100, buf, SH_PALE);
 
-    gb_panel(58, 128, SCREEN_W - 116, 42, SH_INK);
-    gb_cursor(68, (g->menu_cursor == 0) ? 139 : 153, g->frame);
+    gb_panel(48, 126, SCREEN_W - 96, 46, SH_INK);
+    fb_rect_outline(56, 134, SCREEN_W - 112, 13, (g->menu_cursor == 0) ? SH_TEAL : SH_INK, (g->menu_cursor == 0) ? SH_PALE : SH_TEAL);
+    fb_rect_outline(56, 151, SCREEN_W - 112, 13, (g->menu_cursor == 1) ? SH_TEAL : SH_INK, (g->menu_cursor == 1) ? SH_PALE : SH_TEAL);
+    gb_cursor(60, (g->menu_cursor == 0) ? 138 : 155, g->frame);
     snprintf(buf, sizeof(buf), "BEGIN NG+%d (KEEP GEAR)", g->ng_plus + 1);
-    fb_text(78, 139, buf, g->menu_cursor == 0 ? SH_PALE : SH_MINT);
-    fb_text(78, 153, "SAVE & QUIT TO TITLE", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
+    fb_text(70, 138, buf, g->menu_cursor == 0 ? SH_PALE : SH_MINT);
+    fb_text(70, 155, "SAVE & QUIT TO TITLE", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
 }
 
 void draw_pause_menu(const Game *g) {
-    gb_panel(62, 46, SCREEN_W - 124, 70, SH_INK);
-    fb_text_center(58, "* PAUSED *", SH_PALE);
-    gb_cursor(78, (g->menu_cursor == 0) ? 76 : 90, g->frame);
-    fb_text(88, 76, "RESUME", g->menu_cursor == 0 ? SH_PALE : SH_MINT);
-    fb_text(88, 90, "SAVE & QUIT TO TITLE", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
+    gb_panel(54, 40, SCREEN_W - 108, 82, SH_INK);
+    gb_icon_flame(68, 49, g->frame, 1);
+    gb_icon_flame(SCREEN_W - 75, 49, g->frame + 4, 1);
+    fb_text_center(50, "PAUSED", SH_PALE);
+
+    const SpriteDef *port = &ASSET_SPRITES[SPR_HERO_PORTRAIT];
+    fb_rect_outline(66, 68, port->w + 4, port->h + 4, SH_TEAL, SH_PALE);
+    fb_blit_sprite(68, 70, port->px, port->w, port->h, 0, 0, NULL);
+
+    fb_rect_outline(96, 68, 156, 15, (g->menu_cursor == 0) ? SH_TEAL : SH_INK, (g->menu_cursor == 0) ? SH_PALE : SH_TEAL);
+    fb_rect_outline(96, 88, 156, 15, (g->menu_cursor == 1) ? SH_TEAL : SH_INK, (g->menu_cursor == 1) ? SH_PALE : SH_TEAL);
+    gb_cursor(101, (g->menu_cursor == 0) ? 73 : 93, g->frame);
+    fb_text(111, 73, "RESUME FIGHT", g->menu_cursor == 0 ? SH_PALE : SH_MINT);
+    fb_text(111, 93, "SAVE & QUIT", g->menu_cursor == 1 ? SH_PALE : SH_MINT);
 }
 
 void draw_game_over_screen(const Game *g) {
-    gb_panel(40, 46, SCREEN_W - 80, 74, SH_INK);
-    fb_text_center(60, "YOU DIED", SH_PALE);
+    gb_panel(32, 36, SCREEN_W - 64, 92, SH_INK);
+    fb_text_2x(106, 48, "YOU DIED", SH_PALE);
+
+    /* Visual Soul Lantern sprite (or Skull Crest on Boss Fight) */
+    if (g->lantern_dropped_this_death) {
+        const SpriteDef *lan = &ASSET_SPRITES[SPR_LANTERN];
+        fb_blit_sprite(SCREEN_W / 2 - lan->w / 2, 70, lan->px, lan->w, lan->h, 0, 0, NULL);
+    } else {
+        gb_icon_skull(SCREEN_W / 2 - 3, 74, SH_MINT);
+    }
     const char *sub = g->in_boss_fight ? "SOULS KEPT SAFE (BOSS FIGHT)!" :
                       (g->lantern_dropped_this_death ? "SOUL LANTERN LEFT BEHIND!" : "NO SOULS LOST!");
-    fb_text_center(78, sub, SH_MINT);
-    fb_text_center(98, "PRESS J OR ENTER TO RISE", SH_PALE);
+    fb_text_center(90, sub, SH_MINT);
+    fb_text_center(108, "PRESS J OR ENTER TO RISE", SH_PALE);
 }

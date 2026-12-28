@@ -1,38 +1,51 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+type AppLang = 'en' | 'zh' | 'ko';
 
 interface Props {
   rank: number;
   totalPlayers: number;
   customMessages: string[];
-  isZh: boolean;
+  lang: AppLang;
   staggerIndex: number;
 }
 
-function defaultRankLines(rank: number, total: number, isZh: boolean): string[] {
+function defaultRankLines(rank: number, total: number, lang: AppLang): string[] {
   if (total <= 1) {
-    return isZh ? ['🐾 一起散步吧！', '✨ 享受悠閒步調～'] : ['🐾 Let’s walk!', '✨ Enjoying the stroll~'];
+    if (lang === 'zh') return ['🐾 一起散步吧！', '✨ 享受悠閒步調～'];
+    if (lang === 'ko') return ['🐾 함께 산책해요!', '✨ 여유로운 발걸음~'];
+    return ['🐾 Let’s walk!', '✨ Enjoying the stroll~'];
   }
   if (rank === 1) {
-    return isZh ? ['👑 目前第一名！', '🔥 狀態絕佳！'] : ['👑 Leading the pack!', '🔥 Feeling unstoppable!'];
+    if (lang === 'zh') return ['👑 目前第一名！', '🔥 狀態絕佳！'];
+    if (lang === 'ko') return ['👑 현재 1위!', '🔥 기세 최고예요!'];
+    return ['👑 Leading the pack!', '🔥 Feeling unstoppable!'];
   }
   if (rank === 2) {
-    return isZh ? ['🥈 快追上第一了！', '💨 加速衝刺中！'] : ['🥈 Right behind #1!', '💨 Closing the gap!'];
+    if (lang === 'zh') return ['🥈 快追上第一了！', '💨 加速衝刺中！'];
+    if (lang === 'ko') return ['🥈 1위 바로 뒤예요!', '💨 격차를 좁히는 중!'];
+    return ['🥈 Right behind #1!', '💨 Closing the gap!'];
   }
   if (rank === 3) {
-    return isZh ? ['🥉 穩居前三名！', '🐾 一步一腳印！'] : ['🥉 Holding top 3!', '🐾 Steady steps!'];
+    if (lang === 'zh') return ['🥉 穩居前三名！', '🐾 一步一腳印！'];
+    if (lang === 'ko') return ['🥉 TOP 3 유지 중!', '🐾 꾸준히 걷는 중!'];
+    return ['🥉 Holding top 3!', '🐾 Steady steps!'];
   }
   if (rank === total) {
-    return isZh ? ['🐢 慢慢走也很棒～', '💪 準備反超！'] : ['🐢 Slow & steady~', '💪 Comeback time!'];
+    if (lang === 'zh') return ['🐢 慢慢走也很棒～', '💪 準備反超！'];
+    if (lang === 'ko') return ['🐢 천천히 꾸준히~', '💪 역전 준비 중!'];
+    return ['🐢 Slow & steady~', '💪 Comeback time!'];
   }
-  return isZh ? ['🐾 繼續加油！', '✨ 今天也要散步！'] : ['🐾 Keep walking!', '✨ Great pace today!'];
+  if (lang === 'zh') return ['🐾 繼續加油！', '✨ 今天也要散步！'];
+  if (lang === 'ko') return ['🐾 계속 힘내요!', '✨ 오늘도 산책해요!'];
+  return ['🐾 Keep walking!', '✨ Great pace today!'];
 }
 
 export const CyclingSpeechBubble: React.FC<Props> = ({
   rank,
   totalPlayers,
   customMessages,
-  isZh,
+  lang,
   staggerIndex,
 }) => {
   const msgKey = (customMessages ?? []).join('\u0001');
@@ -41,7 +54,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       .split('\u0001')
       .map(m => m.trim())
       .filter(m => m.length > 0);
-    const banter = defaultRankLines(rank, totalPlayers, isZh);
+    const banter = defaultRankLines(rank, totalPlayers, lang);
     if (custom.length === 0) return banter;
     // Interleave all 5 custom messages with rank banter so every custom line gets shown
     const merged: string[] = [];
@@ -51,7 +64,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       if (i < banter.length) merged.push(banter[i]);
     }
     return merged;
-  }, [rank, totalPlayers, msgKey, isZh]);
+  }, [rank, totalPlayers, msgKey, lang]);
 
   const [idx, setIdx] = useState(0);
 

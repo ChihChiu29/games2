@@ -15,7 +15,6 @@ interface HistoryTabProps {
 
 export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTabProps) {
   const lang = state.language;
-  const isZh = lang === 'zh';
   const [historySub, setHistorySub] = useState<number>(1); // 1=My Daily Steps (default), 0=Weekly Ranks
   const players = state.roomCurrent?.players ?? [];
   const selfPlayer = players.find(p => p.userId === state.profile.userId);
@@ -123,7 +122,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                 onChangeDailyRange(days);
                 PawPartyBridge.loadDailyHistory(days);
               }}
-              isZh={isZh}
+              lang={lang}
             />
 
             {(state.dailyHistory?.days ?? []).slice(-30).reverse().map(d => (

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { t3 } from '../i18n';
 
 interface DayPoint {
   date: string;
@@ -10,20 +11,20 @@ interface Props {
   days: DayPoint[];
   selectedRange: number;
   onSelectRange: (days: number) => void;
-  isZh: boolean;
+  lang: 'en' | 'zh' | 'ko';
 }
 
 const RANGES = [
-  { days: 7, en: '7D', zh: '7天' },
-  { days: 30, en: '30D', zh: '30天' },
-  { days: 90, en: '90D', zh: '90天' },
-  { days: 365, en: '1Y', zh: '1年' },
-  { days: 730, en: '2Y', zh: '2年' },
+  { days: 7, en: '7D', zh: '7天', ko: '7일' },
+  { days: 30, en: '30D', zh: '30天', ko: '30일' },
+  { days: 90, en: '90D', zh: '90天', ko: '90일' },
+  { days: 365, en: '1Y', zh: '1年', ko: '1년' },
+  { days: 730, en: '2Y', zh: '2年', ko: '2년' },
 ];
 
 const fmtNum = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
-export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelectRange, isZh }) => {
+export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelectRange, lang }) => {
   const sliced = useMemo(() => days.slice(-selectedRange), [days, selectedRange]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
@@ -83,7 +84,7 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
               }}
             >
               <Text style={[styles.rangeText, active && styles.rangeTextActive]}>
-                {isZh ? r.zh : r.en}
+                {t3(lang, r.en, r.zh, r.ko)}
               </Text>
             </TouchableOpacity>
           );
@@ -93,15 +94,15 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
       {/* 3 Summary Stat Cards */}
       <View style={styles.statRow}>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>{isZh ? '總步數' : 'Total'}</Text>
+          <Text style={styles.statLabel}>{t3(lang, 'Total', '總步數', '총 걸음')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.total)}</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>{isZh ? '日均' : 'Daily Avg'}</Text>
+          <Text style={styles.statLabel}>{t3(lang, 'Daily Avg', '日均', '일 평균')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.avg)}</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>{isZh ? '最高單日' : 'Best Day'}</Text>
+          <Text style={styles.statLabel}>{t3(lang, 'Best Day', '最高單日', '최고 기록')}</Text>
           <Text style={[styles.statVal, { color: '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
         </View>
       </View>
@@ -109,7 +110,12 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
       {/* Interactive Bar Chart */}
       {bars.length === 0 ? (
         <Text style={styles.emptyText}>
-          {isZh ? '目前還沒有每日步數紀錄，先去散步同步看看吧！' : 'No daily step records yet — sync your steps after a walk!'}
+          {t3(
+            lang,
+            'No daily step records yet — sync your steps after a walk!',
+            '目前還沒有每日步數紀錄，先去散步同步看看吧！',
+            '아직 일일 걸음 기록이 없어요 — 산책 후 걸음 수를 동기화해 보세요!',
+          )}
         </Text>
       ) : (
         <>
@@ -117,7 +123,7 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
             <View style={styles.inspectPill}>
               <Text style={styles.inspectText}>
                 📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)}{' '}
-                {isBucketed ? (isZh ? '步/日均' : 'avg/day') : (isZh ? '步' : 'steps')}
+                {isBucketed ? t3(lang, 'avg/day', '步/日均', '일 평균') : t3(lang, 'steps', '步', '걸음')}
               </Text>
             </View>
           )}

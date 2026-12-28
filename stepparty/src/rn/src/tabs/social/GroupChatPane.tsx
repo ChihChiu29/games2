@@ -974,7 +974,7 @@ export function GroupChatPane({
             style={[styles.input, { flex: 1, paddingVertical: 7, fontSize: 13 }]}
             value={chatDraft}
             onChangeText={handleChatTextChange}
-            placeholder={t3(lang, 'Message your party... (@ to tag)', '傳訊息給派對夥伴...（輸入 @ 標記）', '파티에 메시지 보내기... (@로 태그)')}
+            placeholder={t3(lang, 'Message party... (@ tag)', '傳訊息...（@ 標記）', '메시지... (@ 태그)')}
             maxLength={240}
             returnKeyType="send"
             onSubmitEditing={handleSendChat}

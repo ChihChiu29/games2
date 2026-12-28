@@ -124,7 +124,7 @@ try {
   await page.screenshot({ path: path.join(OUT_DIR, '02_pets.png') });
   console.log('Captured 02_pets.png');
 
-  await page.getByText(/圖鑑/).first().click();
+  await page.getByText(/寵物\(\d\/3\)/).first().click();
   await page.waitForTimeout(300);
 
   // Tap exclusive pet to open Pet Care modal

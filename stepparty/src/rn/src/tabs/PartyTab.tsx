@@ -49,8 +49,9 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         if (!pr) return null;
         return {
           id: pr.id,
-          nameEn: pr.label,
+          nameEn: pr.labelEn || pr.label,
           nameZh: pr.label,
+          nameKo: pr.labelKo,
           rarity: 'common',
           stars: '',
           frame1Url: null,
@@ -250,7 +251,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 rank={pl.rank}
                 totalPlayers={players.length}
                 customMessages={pl.customMessages}
-                isZh={isZh}
+                lang={lang}
                 staggerIndex={idx}
               />
             </View>

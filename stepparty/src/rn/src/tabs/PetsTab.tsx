@@ -129,7 +129,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 1 && styles.subTabTextActive]}
             numberOfLines={1}
           >
-            🐾 {t3(lang, 'Pets', '圖鑑', '펫')}({squad.length}/3)
+            🐾 {t3(lang, 'Pets', '寵物', '펫')}({squad.length}/3)
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -281,13 +281,6 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
               </View>
             </View>
-            {overrideSeason && (
-              <View style={[styles.chip, { alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#EFE9FF' }]}>
-                <Text style={[styles.chipText, { color: '#5B3CC4' }]}>
-                  ✨ {t3(lang, 'Early Access Banner', '搶先體驗卡池', '얼리 액세스 배너')}
-                </Text>
-              </View>
-            )}
             <View style={[styles.rowBetween, { marginTop: 6 }]}>
               <Text style={styles.mutedText}>
                 {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}{' '}

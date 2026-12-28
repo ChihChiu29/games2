@@ -26,4 +26,4 @@
 ## S2 — Medium / Polish
 
 - [done@2026-12-27 16:08] **8. Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`)** — Pass `modalOpen` (or use `stopImmediatePropagation` / top-modal guard) so `Escape` closes only the topmost overlay.
-- [ongoing] **9. Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop (`OverlayScreens.tsx`)** — Show owned-relic merge indicator + `formatRelicDescription(def, nextLevel)` in `RewardScreen` and `ShopScreen` before claiming/buying.
+- [done@2026-12-27 16:12] **9. Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop (`OverlayScreens.tsx`)** — Show owned-relic merge indicator + `formatRelicDescription(def, nextLevel)` in `RewardScreen` and `ShopScreen` before claiming/buying.

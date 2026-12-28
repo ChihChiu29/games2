@@ -72,35 +72,50 @@ export function RewardScreen({
       </div>
 
       {/* Clickable Relic Medallion directly on stage */}
-      {relicDef && (
-        <button
-          type="button"
-          className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : ''}`}
-          disabled={r.relicClaimed}
-          onClick={onClaimRelic}
-          data-testid="btn-claim-relic"
-        >
-          <RelicArtIcon defId={relicDef.id} size={34} />
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontWeight: 700, color: 'var(--gold)', fontSize: 13 }}>
-              {relicDef.name} {r.relicClaimed ? '✓' : ''}
-            </div>
-            <div style={{ fontSize: 11.5, color: '#dfd2be' }}>
-              {formatRelicDescription(relicDef, 1)}
-            </div>
-            {r.relicMergeInfo?.merged && (
-              <div style={{ color: 'var(--soul)', fontSize: 11, fontWeight: 700 }}>
-                Merged Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+      {relicDef && (() => {
+        const ownedRelic = state.relics.find((inst) => inst.defId === relicDef.id);
+        const curLvl = ownedRelic ? getRelicLevel(ownedRelic.copies) : 0;
+        const previewCopies = r.relicClaimed
+          ? (ownedRelic ? ownedRelic.copies : 1)
+          : ownedRelic
+            ? ownedRelic.copies + 1
+            : 1;
+        const previewLvl = getRelicLevel(previewCopies);
+        return (
+          <button
+            type="button"
+            className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : ''}`}
+            disabled={r.relicClaimed}
+            onClick={onClaimRelic}
+            data-testid="btn-claim-relic"
+          >
+            <RelicArtIcon defId={relicDef.id} size={34} />
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontWeight: 700, color: 'var(--gold)', fontSize: 13 }}>
+                {relicDef.name} {r.relicClaimed ? '✓' : ''}
+                {!r.relicClaimed && ownedRelic && (
+                  <span style={{ color: 'var(--soul)', fontSize: 11, marginLeft: 5 }}>
+                    (Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'})
+                  </span>
+                )}
               </div>
-            )}
-            {r.relicMergeInfo?.dismantledForSouls && (
-              <div style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
-                Satchel Full — Auto-Dismantled (+✦ {r.relicMergeInfo.dismantledForSouls} Souls)
+              <div style={{ fontSize: 11.5, color: '#dfd2be' }}>
+                {formatRelicDescription(relicDef, previewCopies)}
               </div>
-            )}
-          </div>
-        </button>
-      )}
+              {r.relicMergeInfo?.merged && (
+                <div style={{ color: 'var(--soul)', fontSize: 11, fontWeight: 700 }}>
+                  Merged Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+                </div>
+              )}
+              {r.relicMergeInfo?.dismantledForSouls && (
+                <div style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
+                  Satchel Full — Auto-Dismantled (+✦ {r.relicMergeInfo.dismantledForSouls} Souls)
+                </div>
+              )}
+            </div>
+          </button>
+        );
+      })()}
 
       {/* 3 Fanned Cards directly on the dimmed battlefield */}
       {!r.cardClaimed && r.cardChoices.length > 0 && (
@@ -260,6 +275,13 @@ export function ShopScreen({
               const def = registry.relics[item.defId];
               if (!def) return null;
               const owned = state.relics.find((r) => r.defId === item.defId);
+              const curLvl = owned ? getRelicLevel(owned.copies) : 0;
+              const previewCopies = item.sold
+                ? (owned ? owned.copies : 1)
+                : owned
+                  ? owned.copies + 1
+                  : 1;
+              const previewLvl = getRelicLevel(previewCopies);
               const affordable = !item.sold && state.souls >= item.price;
               return (
                 <button
@@ -273,14 +295,14 @@ export function ShopScreen({
                   <div style={{ textAlign: 'left', flex: 1 }}>
                     <div style={{ fontWeight: 700, color: '#f4e6ce', fontSize: 12.5 }}>
                       {def.name}{' '}
-                      {owned && (
+                      {owned && !item.sold && (
                         <span style={{ color: 'var(--gold)', fontSize: 10.5 }}>
-                          (Lv.{getRelicLevel(owned.copies)} → Merge)
+                          (Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'})
                         </span>
                       )}
                     </div>
                     <div style={{ fontSize: 11, color: '#cfc2b0' }}>
-                      {formatRelicDescription(def, 1)}
+                      {formatRelicDescription(def, previewCopies)}
                     </div>
                   </div>
                   {item.sold ? (

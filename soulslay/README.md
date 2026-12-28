@@ -35,6 +35,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.39 (Round 6 Task #9 Fix: Pass `previewCopies` Instead of Level to `formatRelicDescription` — OTA Only)
+- **Accurate Lv.3–Lv.5 Relic Preview (`OverlayScreens.tsx`):** Fixed `RewardScreen` and `ShopScreen` to pass `previewCopies` (rather than `previewLvl`) into `formatRelicDescription(def, previewCopies)` so Lv.3/Lv.4/Lv.5 merge previews and post-claim/post-sold descriptions resolve exact threshold values.
+
+### Content v4.2.38 (Round 6 Task #9: Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop — All 9 Round 6 Items Complete! — OTA Only)
+- **Before → After Relic Merge Previews (`OverlayScreens.tsx`):** Updated `RewardScreen` and `ShopScreen` to show `(Lv.X → Lv.Y)` / `(Lv.X → Merge)` indicators and `formatRelicDescription(def, previewLvl)` for owned duplicate relics so players see the exact merged effect before claiming or purchasing. Completes all 9/9 Round 6 Hostile Game Director items.
+
 ### Content v4.2.37 (Round 6 Task #8: Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once — OTA Only)
 - **Single-Layer `Escape` Dismissal (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`):** Registered `App.tsx`'s top-level modal `Escape` listener in the capture phase with `e.stopImmediatePropagation()` and passed `modalOpen` to `BonfireScreen` and `ShopScreen` so pressing `Escape` closes strictly the topmost overlay.
 

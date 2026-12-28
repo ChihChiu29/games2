@@ -356,12 +356,11 @@ void game_new_world(Game *g, uint32_t seed) {
 
 static void spawn_test_wave(Game *g) {
     memset(g->enemies, 0, sizeof(g->enemies));
-    /* Spawn 2 showcase IRON RONIN (ENEMY_DEFS index 24) with clean lane separation */
+    /* Spawn 1 showcase IRON RONIN (ENEMY_DEFS index 24) for 1v1 duel */
     int ronin_idx = ENEMY_DEF_COUNT - 1;
     int make_elite = (g->test_wave >= 2);
-    spawn_enemy_slot(g, ronin_idx, 0, 0, 210.0f, 132.0f);
-    spawn_enemy_slot(g, ronin_idx, 0, make_elite, 266.0f, 150.0f);
-    for (int i = 0; i < 2; i++) g->enemies[i].spawn_timer = 10;
+    spawn_enemy_slot(g, ronin_idx, 0, make_elite, 220.0f, 140.0f);
+    g->enemies[0].spawn_timer = 10;
 }
 
 void game_start_test_arena(Game *g) {
@@ -385,6 +384,9 @@ void game_start_test_arena(Game *g) {
     g->bag[2] = (WeaponItem){ WPN_ODACHI, MOD_BLAZING, 99, 99, 2 };
     g->eq_wpn = 0;
 
+    g->player.active = 1;
+    g->player.is_player = 1;
+    g->player.grab_target = -1;
     g->player.x = 84.0f;
     g->player.y = 140.0f;
     g->player.z = 0.0f;
@@ -393,7 +395,7 @@ void game_start_test_arena(Game *g) {
     recalc_player_stats(g, 1);
 
     spawn_test_wave(g);
-    show_banner(g, "TEST ARENA: ODACHI VS IRON RONIN");
+    show_banner(g, "TEST ARENA: 1V1 ODACHI VS IRON RONIN");
 }
 
 static int add_weapon_to_bag(Game *g, WeaponItem w) {

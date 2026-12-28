@@ -34,7 +34,148 @@ static SpriteId wpn_sprite_id(WeaponClass wc) {
         case WPN_SAI:     return SPR_WPN_SAI;
         case WPN_BOMB:    return SPR_WPN_BOMB;
         case WPN_SHIELD:  return SPR_WPN_SHIELD;
+        case WPN_ODACHI:  return SPR_WPN_ODACHI_HOLD;
         default:          return SPR_WPN_DAO;
+    }
+}
+
+/* Helper: Render 5-pose WPN_ODACHI locked to fighter hand socket with WZ_BEHIND/WZ_FRONT Z-layering,
+ * diegetic modifier glint, and high-contrast 4-shade motion smears (per weapon_design.md). */
+static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid,
+                              int sx, int sy, int draw_y, int flip_x, int want_front) {
+    WpnPose wpose = WPOSE_HOLD;
+    WpnZOrder zord = WZ_BEHIND;
+    int phase = 0; /* 0=hold, 1=windup, 2=active, 3=follow */
+    int sidx = 0;
+    int elapsed = 0;
+    int windup_glint = 0;
+
+    if (f->is_player) {
+        if (f->state == ST_PUNCH1 || f->state == ST_PUNCH2 || f->state == ST_PUNCH3) {
+            sidx = (int)(f->state - ST_PUNCH1);
+            if (sidx < 0) sidx = 0; else if (sidx > 2) sidx = 2;
+            const AttackStep *st = &ODACHI_STEPS[sidx];
+            int total = st->startup + st->active + st->recovery;
+            elapsed = total - f->state_timer;
+            if (elapsed < st->startup) {
+                wpose = WPOSE_WINDUP; zord = WZ_BEHIND; phase = 1;
+                if (elapsed >= st->startup - 2) windup_glint = 1;
+            } else if (elapsed < st->startup + st->active) {
+                wpose = (st->swing_shape == SWING_SLASH_V) ? WPOSE_STRIKE_V : WPOSE_STRIKE_H;
+                zord = WZ_FRONT; phase = 2;
+            } else {
+                wpose = WPOSE_FOLLOW; zord = WZ_FRONT; phase = 3;
+            }
+        } else {
+            wpose = WPOSE_HOLD; zord = WZ_BEHIND; phase = 0;
+        }
+    } else {
+        if (f->state == ST_WINDUP) {
+            wpose = WPOSE_WINDUP; zord = WZ_BEHIND; phase = 1;
+            if (f->state_timer <= 4) windup_glint = 1;
+        } else if (f->state == ST_PUNCH1 || f->state == ST_CHARGE || f->state == ST_SLAM) {
+            wpose = WPOSE_STRIKE_H; zord = WZ_FRONT; phase = 2;
+        } else {
+            wpose = WPOSE_HOLD; zord = WZ_BEHIND; phase = 0;
+        }
+    }
+
+    if ((int)zord != want_front) return;
+
+    SpriteId wsid = SPR_WPN_ODACHI_HOLD;
+    int grip_x = 4, grip_y = 20;
+    int tip_x = 22, tip_y = 2;
+    switch (wpose) {
+        case WPOSE_WINDUP:
+            wsid = SPR_WPN_ODACHI_WINDUP; grip_x = 17; grip_y = 16; tip_x = 2; tip_y = 2; break;
+        case WPOSE_STRIKE_H:
+            wsid = SPR_WPN_ODACHI_STRIKE_H; grip_x = 4; grip_y = 3; tip_x = 30; tip_y = 2; break;
+        case WPOSE_STRIKE_V:
+            wsid = SPR_WPN_ODACHI_STRIKE_V; grip_x = 4; grip_y = 4; tip_x = 22; tip_y = 22; break;
+        case WPOSE_FOLLOW:
+            wsid = SPR_WPN_ODACHI_FOLLOW; grip_x = 4; grip_y = 3; tip_x = 22; tip_y = 13; break;
+        default:
+            wsid = SPR_WPN_ODACHI_HOLD; grip_x = 4; grip_y = 20; tip_x = 22; tip_y = 2; break;
+    }
+
+    /* Per-pose hand socket (facing == +1) */
+    int hand_x = 6, hand_y = 18;
+    if (wpose == WPOSE_WINDUP) {
+        hand_x = -6; hand_y = 15;
+    } else if (wpose == WPOSE_STRIKE_H) {
+        hand_x = 15; hand_y = 15;
+    } else if (wpose == WPOSE_STRIKE_V) {
+        hand_x = 13; hand_y = 10;
+    } else if (wpose == WPOSE_FOLLOW) {
+        hand_x = 12; hand_y = 20;
+    } else {
+        /* WPOSE_HOLD: resting diagonally over shoulder */
+        hand_x = (body_sid == SPR_HERO_WALK || body_sid == SPR_RONIN_WALK) ? 7 : 6;
+        hand_y = 18;
+    }
+
+    const SpriteDef *wsp = &ASSET_SPRITES[wsid];
+    int wx = flip_x ? (sx - hand_x - (wsp->w - 1 - grip_x)) : (sx + hand_x - grip_x);
+    int wy = draw_y + hand_y - grip_y;
+    fb_blit_sprite(wx, wy, wsp->px, wsp->w, wsp->h, flip_x, windup_glint ? 2 : 0, NULL);
+
+    /* Exact world tip pixel for diegetic modifier VFX & glint */
+    int tx = flip_x ? (wx + (wsp->w - 1 - tip_x)) : (wx + tip_x);
+    int ty = wy + tip_y;
+
+    /* Weapon swap draw-glint flash! */
+    if (f->is_player && f->wpn_swap_timer >= 20) {
+        int gx = flip_x ? (sx - hand_x) : (sx + hand_x);
+        int gy = draw_y + hand_y;
+        fb_rect(gx - 5, gy, 11, 1, SH_PALE);
+        fb_rect(gx, gy - 5, 1, 11, SH_PALE);
+    }
+
+    /* Diegetic Elemental Mod VFX at blade tip (VOLT crackle / BLAZE ember) */
+    uint8_t mod = f->is_player
+        ? ((g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? g->bag[g->eq_wpn].mod : MOD_NONE)
+        : f->held_wpn.mod;
+    if (mod == MOD_THUNDER && ((g->frame / 3) & 1)) {
+        fb_rect(tx - 2, ty - 2, 2, 1, SH_PALE);
+        fb_rect(tx,     ty - 1, 2, 1, SH_INK);
+        fb_rect(tx + 1, ty,     2, 1, SH_PALE);
+    } else if (mod == MOD_BLAZING && ((g->frame / 4) & 1)) {
+        int fy = ty - ((g->frame / 2) % 5);
+        fb_rect(tx - 1, fy, 3, 2, SH_INK);
+        fb_rect(tx,     fy, 1, 1, SH_PALE);
+    }
+
+    /* High-Contrast 4-Shade Motion Smears during active & early follow-through! */
+    if (f->is_player && (phase == 2 || (phase == 3 && f->state_timer >= ODACHI_STEPS[sidx].recovery - 2))) {
+        int fading = (phase == 3);
+        if (ODACHI_STEPS[sidx].swing_shape == SWING_SLASH_V) {
+            /* P3 Overhead Heaven Cleave: dramatic 90-deg vertical downward crescent + ground impact ring! */
+            int ax = sx + f->facing * 26;
+            if (!fading) {
+                fb_rect(ax - 3, sy - 38, 6, 30, SH_INK);
+                fb_rect(ax - 1, sy - 36, 2, 26, SH_PALE);
+                fb_rect(ax - f->facing * 5, sy - 34, 4, 24, SH_TEAL);
+                fb_rect_outline(ax - 16, sy - 4, 32, 7, SH_TRANSP, SH_INK);
+                fb_rect_outline(ax - 10, sy - 2, 20, 3, SH_TRANSP, SH_TEAL);
+            } else {
+                fb_rect(ax - f->facing * 2, sy - 30, 3, 22, SH_TEAL);
+                fb_rect(ax - f->facing * 5, sy - 26, 2, 16, SH_MINT);
+            }
+        } else {
+            /* P1/P2 Horizontal & Reverse Slash: razor SH_INK outer edge + SH_PALE blade gleam + SH_TEAL wake */
+            int len = (sidx == 1) ? 44 : 40;
+            int sx0 = flip_x ? (sx - len - 4) : (sx + 6);
+            int sy0 = (sidx == 1) ? (sy - 24) : (sy - 20);
+            if (!fading) {
+                fb_rect(sx0, sy0,     len, 2, SH_INK);
+                fb_rect(sx0 + 2, sy0 + 2, len - 4, 2, SH_PALE);
+                fb_rect(sx0 + 1, sy0 + 4, len - 2, 2, SH_INK);
+                fb_rect(sx0 + (flip_x ? 6 : 0), sy0 + 6, len - 8, 2, SH_TEAL);
+            } else {
+                fb_rect(sx0 + (flip_x ? 8 : 0), sy0 + 1, len - 10, 2, SH_TEAL);
+                fb_rect(sx0 + (flip_x ? 12 : 0), sy0 + 4, len - 14, 1, SH_MINT);
+            }
+        }
     }
 }
 
@@ -195,7 +336,13 @@ void draw_fighter(const Game *g, const Fighter *f) {
 
     const EnemyDef *def = f->is_player ? NULL : (f->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[f->def_idx]);
     int flip_x = (f->facing < 0);
-    int flash = ((f->hurt_flash > 0 || f->state == ST_HURT) && (g->frame & 1)) || (f->state == ST_WINDUP && ((g->frame / 2) & 1));
+    /* Crisp Impact Inverse Silhouette (flash=2) on fresh hitstop/armor clank; NO hurt-blink on ST_WINDUP! */
+    int flash = 0;
+    if (f->hitstop_shake >= 4 || f->armor_flash >= 3) {
+        flash = 2;
+    } else if ((f->hurt_flash > 0 || f->state == ST_HURT) && (g->frame & 1)) {
+        flash = 1;
+    }
     const uint8_t *remap = NULL;
 
     SpriteId sid = SPR_HERO_IDLE;
@@ -240,6 +387,15 @@ void draw_fighter(const Game *g, const Fighter *f) {
         } else if (f->is_boss && g->area == AREA_BAMBOO) {
             /* Area 1 Boss MASTER CHIN: lean male martial arts master (not female Linda!) */
             sid = down ? SPR_WILLIAMS_DOWN : (attacking ? SPR_WILLIAMS_ATK : SPR_WILLIAMS_IDLE);
+        } else if (ch == 5) {
+            /* Showcase Enemy IRON RONIN: Full 7-Pose Silhouette Set per enemy_design.md! */
+            if (down) sid = SPR_RONIN_DOWN;
+            else if (f->state == ST_STUNNED) sid = SPR_RONIN_HURT_LO;
+            else if (f->state == ST_HURT) sid = (f->hurt_pose == 2) ? SPR_RONIN_HURT_LO : SPR_RONIN_HURT_HI;
+            else if (f->state == ST_WINDUP) sid = SPR_RONIN_WINDUP;
+            else if (f->state == ST_PUNCH1 || f->state == ST_CHARGE || f->state == ST_SLAM) sid = SPR_RONIN_ATK;
+            else if (f->state == ST_WALK) sid = (((f->anim_timer / 9) & 1) ? SPR_RONIN_WALK : SPR_RONIN_IDLE);
+            else sid = SPR_RONIN_IDLE;
         } else if (ch == 4) {
             sid = down ? SPR_ABOBO_DOWN : (attacking ? SPR_ABOBO_ATK : SPR_ABOBO_IDLE);
         } else if (ch == 2) {
@@ -260,15 +416,18 @@ void draw_fighter(const Game *g, const Fighter *f) {
     draw_shadow(sx, (int)f->y, is_down ? (sp->w / 2 - 2) : (sp->w / 3 + 2));
 
     int bob = (!is_down && f->state == ST_WALK && ((f->anim_timer / 10) & 1)) ? -1 : 0;
-    /* Double Dragon hitstun recoil: snap back, vibrate on impact, hunch/sway while stunned! */
+    /* Double Dragon hitstun recoil: victim vibrates ±2px during hitstop, snaps back, hunches while stunned! */
     int recoil_x = 0, hunch_y = 0;
     if (!is_down) {
-        if (f->hurt_flash > 3) {
+        if (f->hitstop_shake > 0 && f->armor_flash == 0) {
+            recoil_x += ((g->frame & 1) ? -2 : 2) - f->facing * 2;
+            hunch_y = (f->hurt_pose == 2) ? 3 : 1;
+        } else if (f->hurt_flash > 3 && f->armor_flash == 0) {
             recoil_x += ((g->frame & 1) ? -2 : 2) - f->facing * 3;
-            hunch_y = 2;
+            hunch_y = (f->hurt_pose == 2) ? 3 : 2;
         } else if (f->state == ST_HURT) {
             recoil_x -= f->facing * 2;
-            hunch_y = 2;
+            hunch_y = (f->hurt_pose == 2) ? 3 : 1;
         } else if (f->state == ST_STUNNED) {
             recoil_x += ((g->frame / 5) & 1) ? -2 : 2;
             hunch_y = 2;
@@ -276,6 +435,18 @@ void draw_fighter(const Game *g, const Fighter *f) {
     }
     int draw_x = sx - sp->w / 2 + recoil_x;
     int draw_y = sy - sp->h + 2 + bob + hunch_y;
+
+    WeaponClass wc = WPN_NONE;
+    if (!is_down) {
+        if (f->is_player && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) wc = (WeaponClass)g->bag[g->eq_wpn].wclass;
+        else if (!f->is_player) wc = (WeaponClass)f->held_wpn.wclass;
+    }
+    int is_kick_pose = (f->state == ST_KICK1 || f->state == ST_KICK2 || f->state == ST_AIR_KICK);
+
+    /* Back-layer weapon (WZ_BEHIND: over-shoulder hold & windup cock-back behind body!) */
+    if (!is_down && wc == WPN_ODACHI && !is_kick_pose) {
+        draw_odachi_layer(g, f, sid, sx + recoil_x, sy, draw_y, flip_x, 0);
+    }
 
     /* Crisp 1990 GB sprite blit! */
     fb_blit_sprite(draw_x, draw_y, sp->px, sp->w, sp->h, flip_x, flash, remap);
@@ -295,17 +466,18 @@ void draw_fighter(const Game *g, const Fighter *f) {
         else if (sid == SPR_ROPER_ATK) { hy_off = 2; hx_off = flip_x ? -2 : 2; }
         else if (sid == SPR_HERO_KICK || sid == SPR_HERO_BLITZ) { hy_off = 2; }
         else if (sid == SPR_HERO_UPPERCUT) { hy_off = 8; }
-        fb_blit_sprite(sx + hx_off - hsp->w / 2, draw_y + hy_off, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
+        else if (sid == SPR_RONIN_WINDUP) { hx_off = flip_x ? 3 : -3; hy_off = 1; }
+        else if (sid == SPR_RONIN_HURT_HI) { hx_off = flip_x ? 4 : -4; hy_off = 0; }
+        else if (sid == SPR_RONIN_HURT_LO) { hx_off = flip_x ? -2 : 2; hy_off = 4; }
+        fb_blit_sprite(sx + recoil_x + hx_off - hsp->w / 2, draw_y + hy_off, hsp->px, hsp->w, hsp->h, flip_x, flash, NULL);
     }
 
     /* Per-Pose Hand-Anchored Weapon Sprite + Slash Arc (hidden on pure kicks!) */
-    WeaponClass wc = WPN_NONE;
     if (!is_down) {
-        if (f->is_player && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) wc = (WeaponClass)g->bag[g->eq_wpn].wclass;
-        else if (!f->is_player) wc = (WeaponClass)f->held_wpn.wclass;
-
-        int is_kick_pose = (f->state == ST_KICK1 || f->state == ST_KICK2 || f->state == ST_AIR_KICK);
-        if (wc != WPN_NONE && !is_kick_pose) {
+        if (wc == WPN_ODACHI && !is_kick_pose) {
+            /* Front-layer Odachi (WZ_FRONT: active strike & follow-through + 4-shade motion smears!) */
+            draw_odachi_layer(g, f, sid, sx + recoil_x, sy, draw_y, flip_x, 1);
+        } else if (wc != WPN_NONE && !is_kick_pose) {
             const SpriteDef *wsp = &ASSET_SPRITES[wpn_sprite_id(wc)];
             /* Exact hand/fist anchor relative to (sx, draw_y) for facing == +1 */
             int hand_x = 8, hand_y = sp->h / 2;
@@ -336,7 +508,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
             int wy = draw_y + hand_y - grip_y;
             fb_blit_sprite(wx, wy, wsp->px, wsp->w, wsp->h, flip_x, 0, NULL);
         }
-        if (draw_slash) {
+        if (draw_slash && wc != WPN_ODACHI) {
             if (f->is_player && wc == WPN_WHIP && f->state == ST_PUNCH1) {
                 /* Cracking 60px segmented chain-whip lash across the street! */
                 for (int seg = 0; seg < 10; seg++) {
@@ -424,14 +596,31 @@ void draw_fighter(const Game *g, const Fighter *f) {
         fb_text_outline(sx - 14 + ox, draw_y - 16, "*STUN*", SH_PALE, SH_INK);
     }
 
-    /* Enemy mini HP bar above head (crisp SH_PALE fill on SH_TEAL bg inside SH_INK frame!) */
-    if (!f->is_player && !f->is_boss && !is_down && (f->elite || f->hp < f->max_hp)) {
+    /* Readable Overhead Telegraph Cue (! normal / !! heavy-charge) during ST_WINDUP */
+    if (!f->is_player && !is_down && f->state == ST_WINDUP) {
+        int heavy_tel = (f->next_atk == ST_CHARGE || f->next_atk == ST_SLAM || f->next_atk == ST_SKILL);
+        const char *cue = heavy_tel ? "!!" : "!";
+        int cx = sx - (heavy_tel ? 5 : 2);
+        int cy = draw_y - 16 - ((g->frame / 2) & 1);
+        fb_text_outline(cx, cy, cue, SH_PALE, SH_INK);
+    }
+
+    /* Enemy mini HP bar + Diegetic 2px Poise Underline Bar above head */
+    if (!f->is_player && !f->is_boss && !is_down && (f->elite || f->hp < f->max_hp || f->poise < f->max_poise)) {
         int bw = 22;
         int bx = sx - bw / 2;
-        int by = draw_y - 8;
+        int by = draw_y - 10;
         int fill = (f->hp * (bw - 2)) / (f->max_hp > 0 ? f->max_hp : 1);
         fb_rect_outline(bx, by, bw, 5, SH_TEAL, SH_INK);
         if (fill > 0) fb_rect(bx + 1, by + 1, fill, 3, SH_PALE);
+        /* 2px Poise underline (blinks SH_PALE when < 30% poise -> almost stunned!) */
+        if (f->max_poise > 0) {
+            int pfill = (f->poise * (bw - 2)) / f->max_poise;
+            int low_p = (f->poise * 100 <= f->max_poise * 30);
+            uint8_t pcol = (low_p && ((g->frame / 3) & 1)) ? SH_PALE : SH_MINT;
+            fb_rect(bx, by + 5, bw, 3, SH_INK);
+            if (pfill > 0) fb_rect(bx + 1, by + 6, pfill, 1, pcol);
+        }
     }
 }
 

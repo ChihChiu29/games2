@@ -421,13 +421,26 @@ static void main_loop_step(void *arg) {
 #endif
 
 int main(int argc, char **argv) {
-    (void)argc; (void)argv;
     Game g;
     fb_init();
 #ifdef __EMSCRIPTEN__
     web_init_idbfs(&g);
 #endif
-    game_init(&g);
+    int start_test = 0;
+#ifdef __EMSCRIPTEN__
+    start_test = EM_ASM_INT({
+        return (window.SOULFIST_TEST_ARENA ||
+                (typeof location !== 'undefined' &&
+                 (location.pathname.indexOf('test.html') >= 0 || location.search.indexOf('test=1') >= 0))) ? 1 : 0;
+    });
+#else
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--test") == 0) start_test = 1;
+    }
+#endif
+    (void)argc; (void)argv;
+    if (start_test) game_start_test_arena(&g);
+    else game_init(&g);
     input_init();
     sound_init();
 #ifdef __EMSCRIPTEN__

@@ -392,6 +392,108 @@ HAND_SPRITES = {
         "KMMMMMMMMK",
         "KKKKKKKKKK",
     ]),
+    # Showcase Weapon: ODACHI (Great Warblade) — 5 crisp poses per weapon_design.md!
+    # WPOSE_HOLD: Diagonal over-shoulder / ready stance (grip near bottom-left: x=4, y=20, tip: x=22, y=2)
+    "WPN_ODACHI_HOLD": parse_ascii([
+        ".....................KKK",
+        "....................KPPK",
+        "...................KPPMK",
+        "..................KPPMK.",
+        ".................KPPMK..",
+        "................KPPMK...",
+        "...............KPPMK....",
+        "..............KPPMK.....",
+        ".............KPPMK......",
+        "............KPPMK.......",
+        "...........KPPMK........",
+        "..........KPPMK.........",
+        ".........KPPMK..........",
+        "........KPPMK...........",
+        ".......KPPMK............",
+        "......KPPMK.............",
+        ".....KKKKKK.............",
+        ".....KTTTTK.............",
+        "....KTTKKK..............",
+        "...KTTK.................",
+        "..KTTK..................",
+        ".KTTK...................",
+        "KTTK....................",
+        "KKK.....................",
+    ]),
+    # WPOSE_WINDUP: Cocked back behind shoulder (grip near bottom-right: x=17, y=16, tip: x=2, y=2)
+    "WPN_ODACHI_WINDUP": parse_ascii([
+        "KKK...................",
+        "KPPK..................",
+        ".KPPMK................",
+        "..KPPMK...............",
+        "...KPPMK..............",
+        "....KPPMK.............",
+        ".....KPPMK............",
+        "......KPPMK...........",
+        ".......KPPMK..........",
+        "........KPPMK.........",
+        ".........KPPMK........",
+        "..........KPPMK.......",
+        "...........KPPMK......",
+        "............KKKKKK....",
+        "............KTTTTK....",
+        ".............KKKTTK...",
+        "................KTTK..",
+        ".................KTTK.",
+        "..................KTTK",
+        "...................KKK",
+    ]),
+    # WPOSE_STRIKE_H: Long horizontal extended warblade (grip: x=4, y=4, tip: x=30, y=3)
+    "WPN_ODACHI_STRIKE_H": parse_ascii([
+        "......KKKKKKKKKKKKKKKKKKKKKKKK..",
+        ".....KPPPPPPPPPPPPPPPPPPPPPPPPKK",
+        "KKKKKKMMMMMMMMMMMMMMMMMMMMMMMMMK",
+        "KTTTTKTTTTTTTTTTTTTTTTTTTTTTKKK.",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKKKK....",
+    ]),
+    # WPOSE_STRIKE_V: Steep downward overhead cleave (grip: x=4, y=4, tip: x=22, y=22)
+    "WPN_ODACHI_STRIKE_V": parse_ascii([
+        "KKK.....................",
+        "KTTK....................",
+        ".KTTK...................",
+        "..KTTK..................",
+        "...KTTKKK...............",
+        "....KTTTTK..............",
+        "....KKKKKK..............",
+        "......KPPMK.............",
+        ".......KPPMK............",
+        "........KPPMK...........",
+        ".........KPPMK..........",
+        "..........KPPMK.........",
+        "...........KPPMK........",
+        "............KPPMK.......",
+        ".............KPPMK......",
+        "..............KPPMK.....",
+        "...............KPPMK....",
+        "................KPPMK...",
+        ".................KPPMK..",
+        "..................KPPMK.",
+        "...................KPPMK",
+        "....................KPPK",
+        ".....................KKK",
+    ]),
+    # WPOSE_FOLLOW: Settled low across front hip (grip: x=4, y=3, tip: x=22, y=13)
+    "WPN_ODACHI_FOLLOW": parse_ascii([
+        "KKK....................",
+        "KTTK...................",
+        ".KTTKKK................",
+        "..KTTTTK...............",
+        "..KKKKKKK..............",
+        ".....KPPPMKK...........",
+        ".......KPPPMKK.........",
+        ".........KPPPMKK.......",
+        "...........KPPPMKK.....",
+        ".............KPPPMKK...",
+        "...............KPPPMKK.",
+        ".................KPPPMK",
+        "...................KPPK",
+        "....................KKK",
+    ]),
 }
 
 def is_magenta(r, g, b):
@@ -658,6 +760,44 @@ def main():
     raw_sprs["ABOBO_IDLE"]    = extract_cell_rgba(enemy_sh, 3, 0, target_h=46, max_w=50)
     raw_sprs["ABOBO_ATK"]     = extract_cell_rgba(enemy_sh, 3, 1, target_h=48, max_w=52)
     raw_sprs["ABOBO_DOWN"]    = make_down_sprite(raw_sprs["ABOBO_IDLE"], 0.72)
+
+    # Showcase Enemy: IRON RONIN — Full 7-pose silhouette set per enemy_design.md!
+    def shear_pose(im_rgba, top_dx, mid_dx, bot_dx, squish_y=0):
+        w, h = im_rgba.size
+        pad = 8
+        nw = w + pad * 2
+        nh = h
+        out = Image.new("RGBA", (nw, nh), (0, 0, 0, 0))
+        sp = im_rgba.load()
+        dp = out.load()
+        for y in range(h):
+            t = y / float(max(1, h - 1))
+            if t < 0.35:
+                dx = top_dx
+            elif t < 0.70:
+                dx = mid_dx
+            else:
+                dx = bot_dx
+            dy = int(round(squish_y * (1.0 - t)))
+            ny = y + dy
+            if 0 <= ny < nh:
+                for x in range(w):
+                    px = sp[x, y]
+                    if px[3] > 0:
+                        nx = x + pad + dx
+                        if 0 <= nx < nw:
+                            dp[nx, ny] = px
+        bbox = out.getbbox()
+        return out.crop(bbox) if bbox else out
+
+    ronin_base = raw_sprs["WILLIAMS_IDLE"]
+    raw_sprs["RONIN_IDLE"]    = ronin_base
+    raw_sprs["RONIN_WALK"]    = shear_pose(ronin_base, 1, 1, -1, 0)
+    raw_sprs["RONIN_WINDUP"]  = shear_pose(ronin_base, -4, -3, 1, 1)    # Coiled back telegraph!
+    raw_sprs["RONIN_ATK"]     = raw_sprs["WILLIAMS_ATK"]
+    raw_sprs["RONIN_HURT_HI"] = shear_pose(ronin_base, -6, -3, 0, 0)    # Head snapped back!
+    raw_sprs["RONIN_HURT_LO"] = shear_pose(ronin_base, 4, 2, -1, 5)     # Doubled over clutching gut!
+    raw_sprs["RONIN_DOWN"]    = make_down_sprite(ronin_base, 0.74)
 
     spr_idx = {}
     for name, im in raw_sprs.items():

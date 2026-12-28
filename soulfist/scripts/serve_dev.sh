@@ -166,11 +166,19 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                         clients.remove(q)
             return
 
-        if self.path in ("/", "/index.html"):
+        path_clean = self.path.split("?", 1)[0]
+        if path_clean in ("/", "/index.html", "/test.html"):
             index_path = os.path.join(WEB_DIR, "index.html")
             if os.path.isfile(index_path):
                 with open(index_path, "r", encoding="utf-8") as f:
                     html = f.read()
+                if path_clean == "/test.html":
+                    test_flag = "<script>window.SOULFIST_TEST_ARENA = 1;</script>\n"
+                    if "<head>" in html:
+                        html = html.replace("<head>", "<head>\n" + test_flag, 1)
+                    else:
+                        html = test_flag + html
+                    html = html.replace("<title>SOUL FIST", "<title>SOUL FIST [TEST ARENA]", 1)
                 if "</body>" in html:
                     html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
                 else:
@@ -206,9 +214,9 @@ def get_lan_ip():
 threading.Thread(target=watcher_loop, daemon=True).start()
 with ThreadedServer(("0.0.0.0", PORT), DevHandler) as httpd:
     lan_ip = get_lan_ip()
-    print(f"=== [DEV] Local: http://localhost:{PORT} ===", flush=True)
+    print(f"=== [DEV] Local: http://localhost:{PORT}  (Test Arena: http://localhost:{PORT}/test.html) ===", flush=True)
     if lan_ip and lan_ip != "127.0.0.1":
-        print(f"=== [DEV] LAN:   http://{lan_ip}:{PORT} ===", flush=True)
+        print(f"=== [DEV] LAN:   http://{lan_ip}:{PORT}  (Test Arena: http://{lan_ip}:{PORT}/test.html) ===", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

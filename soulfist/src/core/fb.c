@@ -268,7 +268,10 @@ void fb_blit_sprite(int x, int y, const uint8_t *px, int w, int h, int flip_x, i
         for (int sx = x0; sx < x1; sx++) {
             uint8_t c = flip_x ? src[(w - 1) - sx] : src[sx];
             if (c == SH_TRANSP) continue;
-            if (flash) {
+            if (flash == 2) {
+                /* Impact Inverse Silhouette: crisp SH_INK outline, solid SH_PALE body! */
+                if (c != SH_INK) c = SH_PALE;
+            } else if (flash == 1) {
                 /* High-contrast GB strobe: keep SH_INK outline intact so flashing sprites pop on SH_PALE street! */
                 if (c == SH_TEAL) c = SH_PALE;
                 else if (c == SH_MINT) c = SH_INK;

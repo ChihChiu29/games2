@@ -9,7 +9,7 @@ const char *AREA_NAMES[NUM_AREAS] = {
 
 const char *WPN_NAMES[WPN_CLASS_COUNT] = {
     "FISTS", "DAO", "KATANA", "STAFF", "HALBRD",
-    "WHIP", "CLAWS", "HAMMER", "SAI", "BOMB", "SHIELD"
+    "WHIP", "CLAWS", "HAMMER", "SAI", "BOMB", "SHIELD", "ODACHI"
 };
 
 const char *MOD_NAMES[MOD_COUNT] = {
@@ -44,11 +44,21 @@ const char *ART_DESCS[ART_COUNT] = {
 };
 
 const int WPN_BASE_DMG[WPN_CLASS_COUNT] = {
-    0, 10, 13, 9, 16, 11, 12, 18, 10, 28, 7
+    0, 10, 13, 9, 16, 11, 12, 18, 10, 28, 7, 16
 };
 
 const int WPN_BASE_DUR[WPN_CLASS_COUNT] = {
-    0, 16, 12, 22, 14, 15, 14, 11, 18, 5, 26
+    0, 16, 12, 22, 14, 15, 14, 11, 18, 5, 26, 18
+};
+
+/* Showcase Weapon: ODACHI 3-step AttackStep frame data (per weapon_design.md) */
+const AttackStep ODACHI_STEPS[3] = {
+    /* P1: Horizontal Draw Slash (S:4 / A:4 / R:8) */
+    { 4, 4,  8, 4, SWING_SLASH_H, HIT_WEIGHT_MEDIUM,    2, 44, 16, 28,  95, 14 },
+    /* P2: Rising Reverse Slash (S:4 / A:4 / R:9) */
+    { 4, 4,  9, 4, SWING_SLASH_H, HIT_WEIGHT_MEDIUM,    3, 46, 18, 28, 110, 18 },
+    /* P3: Overhead Heaven Cleave (S:7 / A:5 / R:13) */
+    { 7, 5, 13, 0, SWING_SLASH_V, HIT_WEIGHT_KNOCKDOWN, 4, 52, 20, 28, 150, 30 },
 };
 
 /* Data-driven Enemy Roster (24 distinct archetypes across 4 areas — slower 1990 GB Double Dragon pace!) */
@@ -84,6 +94,9 @@ const EnemyDef ENEMY_DEFS[] = {
     { "BLOOD REAPER", 0, 4, WPN_HALBERD, AI_CHARGER,  SK_METEOR_FIST, 118,  80, 25, 295, 0.86f },
     { "PYRO CULTIST", 1, 4, WPN_BOMB,    AI_THROWER,  SK_PALM_BLAST,  104,  65, 24, 275, 0.80f },
     { "IRON COLOSS",  4, 3, WPN_HAMMER,  AI_CHARGER,  SK_EARTH_STOMP, 155, 130, 27, 360, 0.58f },
+
+    /* Showcase Enemy (index 24): IRON RONIN — 7-pose chassis (chassis=5) per enemy_design.md! */
+    { "IRON RONIN",   5, 2, WPN_ODACHI,  AI_ASSASSIN, SK_SHADOW_DASH,  82,  52, 14, 150, 0.86f },
 };
 const int ENEMY_DEF_COUNT = (int)(sizeof(ENEMY_DEFS) / sizeof(ENEMY_DEFS[0]));
 

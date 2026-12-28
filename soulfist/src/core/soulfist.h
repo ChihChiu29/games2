@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.40"
+#define SOULFIST_VERSION "0.41"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -81,9 +81,58 @@ typedef enum {
     WPN_HAMMER,      /* Crushing war hammer, massive stun */
     WPN_SAI,         /* Fast parry-bonus twin sai */
     WPN_BOMB,        /* Throwable explosive gourd */
-    WPN_SHIELD,      /* Heavy iron buckler, 85% block mitigation */
+    WPN_SHIELD,      /* Heavy iron buckler, armored bash */
+    WPN_ODACHI,      /* Great warblade — 5-pose showcase weapon */
     WPN_CLASS_COUNT
 } WeaponClass;
+
+typedef enum {
+    WZ_BEHIND = 0,
+    WZ_FRONT  = 1
+} WpnZOrder;
+
+typedef enum {
+    WPOSE_HOLD = 0,
+    WPOSE_WINDUP,
+    WPOSE_STRIKE_H,
+    WPOSE_STRIKE_V,
+    WPOSE_FOLLOW,
+    WPOSE_COUNT
+} WpnPose;
+
+typedef enum {
+    HIT_WEIGHT_LIGHT = 0,
+    HIT_WEIGHT_MEDIUM,
+    HIT_WEIGHT_HEAVY,
+    HIT_WEIGHT_LAUNCH,
+    HIT_WEIGHT_KNOCKDOWN
+} HitWeight;
+
+typedef enum {
+    SWING_SLASH_H = 0,
+    SWING_SLASH_V,
+    SWING_THRUST,
+    SWING_SPIN_360,
+    SWING_WHIP_LASH,
+    SWING_SLAM_AOE,
+    SWING_BASH,
+    SWING_THROW
+} SwingShape;
+
+typedef struct {
+    uint8_t startup;
+    uint8_t active;
+    uint8_t recovery;
+    uint8_t cancel_at;
+    uint8_t swing_shape;
+    uint8_t hit_weight;
+    int8_t  lunge_vx;
+    uint8_t reach_x;
+    uint8_t depth_y;
+    uint8_t min_x;
+    uint8_t dmg_pct;
+    uint8_t poise_dmg;
+} AttackStep;
 
 typedef struct {
     uint8_t wclass;  /* WeaponClass */
@@ -214,6 +263,13 @@ typedef struct {
     int invuln;
     int hurt_flash;     /* >0 right after taking a hit: drives impact jitter & spark */
     int hit_done;
+    uint16_t swing_hit_mask; /* per-swing multi-frame hit mask */
+    uint8_t  hurt_pose;      /* 0=none, 1=HURT_HI (head snap), 2=HURT_LO (gut hunch) */
+    uint8_t  hitstop_shake;  /* >0: vibrates ±2px & inverse silhouette during hitstop */
+    uint8_t  juggle_count;   /* air-juggle counter (capped at 2) */
+    uint8_t  bounced;        /* 1 after first ground bounce on knockdown */
+    uint8_t  armor_flash;    /* >0: hyper-armor clank flash */
+    uint8_t  wpn_swap_timer; /* >0: draw-glint + floating swap tag */
     int combo_step;
     int kick_step;
     int combo_window;
@@ -315,6 +371,9 @@ typedef struct {
     int frame;
     int hitstop;
     int shake;
+    int test_arena;         /* 1 = /test.html dedicated combat feel sandbox */
+    int test_wave;
+    int test_respawn_timer;
 
     /* GB 4-step LCD fade transitions */
     int fade_level;
@@ -467,6 +526,7 @@ extern const char *ART_NAMES[ART_COUNT];
 extern const char *ART_DESCS[ART_COUNT];
 extern const int WPN_BASE_DMG[WPN_CLASS_COUNT];
 extern const int WPN_BASE_DUR[WPN_CLASS_COUNT];
+extern const AttackStep ODACHI_STEPS[3];
 extern const EnemyDef ENEMY_DEFS[];
 extern const int ENEMY_DEF_COUNT;
 extern const EnemyDef BOSS_DEFS[NUM_AREAS];
@@ -506,6 +566,7 @@ int  game_load(Game *g);
 
 /* core/game.c */
 void game_init(Game *g);
+void game_start_test_arena(Game *g);
 void game_new_world(Game *g, uint32_t seed);
 int  game_continue(Game *g);
 int  game_shrine_blocked(const Game *g, int shrine_idx);

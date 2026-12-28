@@ -52,7 +52,10 @@ build_web() {
     -lm \
     -o "${out_dir}/index.html"
 
-  # Zip only web outputs (index.html, index.js, index.wasm) for itch.io upload
+  # Also emit /test.html (boots straight into the Odachi vs Iron Ronin combat feel sandbox)
+  sed 's|<head>|<head><script>window.SOULFIST_TEST_ARENA = 1;</script>|' "${out_dir}/index.html" > "${out_dir}/test.html"
+
+  # Zip only web outputs (index.html, test.html, index.js, index.wasm) for itch.io upload
   rm -f release/soulfist_*_web.zip
   (cd "${out_dir}" && zip -rq "../../${out_zip}" .)
   unzip -tq "${out_zip}"

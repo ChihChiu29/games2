@@ -1,7 +1,7 @@
 #include "soulfist.h"
 #include <string.h>
 
-#define HIST_LEN 18
+#define HIST_LEN 28
 typedef struct {
     uint8_t dir;
     uint8_t tap;
@@ -23,8 +23,8 @@ void input_record_frame(uint16_t cur, uint16_t prev) {
     g_hist_pos = (g_hist_pos + 1) % HIST_LEN;
 }
 
-/* Returns SkillSlot (0..2 for Punch J, 3..5 for Kick I) or -1 if normal attack.
- * NO quick-use key: players trigger all 6 farmed Skill Slots with classic arcade motions! */
+/* Returns SkillSlot (0..2 for Punch J, 3..5 for Kick K) or -1 if normal attack.
+ * Generous arcade-standard motion windows (28f buffer) so keyboard taps register cleanly! */
 int input_detect_combo(int is_kick, int *out_dir) {
     int saw_down_up = -1;
     int saw_down_fwd = -1;
@@ -42,41 +42,39 @@ int input_detect_combo(int is_kick, int *out_dir) {
         uint8_t tap = g_hist[idx].tap;
 
         /* Down -> Up */
-        if (i >= HIST_LEN - 12 && (dir & IN_DOWN)) {
+        if (i >= HIST_LEN - 18 && (dir & IN_DOWN)) {
             saw_down_up = i;
-        } else if (saw_down_up >= 0 && i >= HIST_LEN - 6) {
-            if ((tap & IN_UP) || ((dir & IN_UP) && i >= HIST_LEN - 3)) {
+        } else if (saw_down_up >= 0 && i >= HIST_LEN - 10) {
+            if ((tap & IN_UP) || ((dir & IN_UP) && i >= HIST_LEN - 4)) {
                 saw_up_after_down = 1;
             }
         }
 
         /* Down -> Left/Right */
-        if (i >= HIST_LEN - 10 && (dir & IN_DOWN) && !(dir & (IN_LEFT | IN_RIGHT))) {
+        if (i >= HIST_LEN - 16 && (dir & IN_DOWN) && !(dir & (IN_LEFT | IN_RIGHT))) {
             saw_down_fwd = i;
-        } else if (saw_down_fwd >= 0 && i >= HIST_LEN - 6) {
+        } else if (saw_down_fwd >= 0 && i >= HIST_LEN - 10) {
             if ((tap & IN_RIGHT) && !(tap & IN_LEFT)) { saw_horiz_after_down = 1; fwd_dir = 1; }
             else if ((tap & IN_LEFT) && !(tap & IN_RIGHT)) { saw_horiz_after_down = 1; fwd_dir = -1; }
         }
 
-        /* Double-tap forward (<- <- or -> ->): prevents accidental turn-around misfires! */
-        if (i >= HIST_LEN - 12) {
-            if ((tap & IN_LEFT) && !(tap & IN_RIGHT)) {
-                if (last_horiz_tap == IN_LEFT &&
-                    (i - last_horiz_frame) <= 11 && i >= HIST_LEN - 7) {
-                    dash_ready = 1;
-                    dash_dir = -1;
-                }
-                last_horiz_tap = IN_LEFT;
-                last_horiz_frame = i;
-            } else if ((tap & IN_RIGHT) && !(tap & IN_LEFT)) {
-                if (last_horiz_tap == IN_RIGHT &&
-                    (i - last_horiz_frame) <= 11 && i >= HIST_LEN - 7) {
-                    dash_ready = 1;
-                    dash_dir = 1;
-                }
-                last_horiz_tap = IN_RIGHT;
-                last_horiz_frame = i;
+        /* Double-tap forward (<- <- or -> ->): up to 18f between taps, 12f before J/K! */
+        if ((tap & IN_LEFT) && !(tap & IN_RIGHT)) {
+            if (last_horiz_tap == IN_LEFT &&
+                (i - last_horiz_frame) <= 18 && i >= HIST_LEN - 12) {
+                dash_ready = 1;
+                dash_dir = -1;
             }
+            last_horiz_tap = IN_LEFT;
+            last_horiz_frame = i;
+        } else if ((tap & IN_RIGHT) && !(tap & IN_LEFT)) {
+            if (last_horiz_tap == IN_RIGHT &&
+                (i - last_horiz_frame) <= 18 && i >= HIST_LEN - 12) {
+                dash_ready = 1;
+                dash_dir = 1;
+            }
+            last_horiz_tap = IN_RIGHT;
+            last_horiz_frame = i;
         }
     }
 

@@ -386,6 +386,12 @@ void game_start_test_arena(Game *g) {
     g->bag[2] = (WeaponItem){ WPN_ODACHI, MOD_BLAZING, 99, 99, 2 };
     g->eq_wpn = 0;
 
+    /* Equip starter motion skills so F-F-J (Iron Blitz) and D-U-K (Hurricane) work in /test.html! */
+    g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   MOD_NONE, 1 };
+    g->skills[SLOT_K_UP]  = (SkillItem){ SK_HURRICANE_UP, MOD_NONE, 1 };
+    g->skill_owned[SK_IRON_BLITZ]   = 1;
+    g->skill_owned[SK_HURRICANE_UP] = 1;
+
     g->player.active = 1;
     g->player.is_player = 1;
     g->player.grab_target = -1;

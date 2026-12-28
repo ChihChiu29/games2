@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.44 (Title Screen Anti-Officeware Overhaul — Bespoke Crest & Forged Medieval Banners — OTA Only)
+- **Hand-Painted Bonfire-Sword Crest (`public/art/title_crest.webp`, `TitleScreen.tsx`, `styles.css`):** Replaced the 4-path flat vector `<svg>` crest and keynote horizontal divider with a bespoke hand-inked dark-fantasy bonfire-sword emblem matching the tabletop standee art style.
+- **Forged Medieval Menu Banners & Grounded Framing (`TitleScreen.tsx`, `styles.css`):** Replaced flat top/bottom-bordered web-nav menu bars with hand-cut chamfered crimson-ember & dark-iron banners (`Continue` / `New Run`), added floor contact shadows and responsive standee sizing, and tightened corner copy (`✦ Update vX.Y.Z`, `v4.2.44`).
+
 ### Content v4.2.43 (Fewer Words, More Visuals UI Sweep, Seamless Fog of War & Victory/Spoils Tabletop Overhaul — OTA Only)
 - **Crisp Visual-First Copy (`OverlayScreens.tsx`, `BonfireScreen.tsx`, `CombatScreen.tsx`, `WorldMapScreen.tsx`, `AGENTS.md`):** Renamed `POSSIBLE SPOILS` → `DROP`; tightened verbose buttons, ribbons, and map prompts (`Pick 1`, `Discard`, `Keep`, `Skip`, `Leave loot?`, `Purify · ✦75`, `Reinforce`, `[E] Trade`, `Click · Fast Travel`, `Approach to fight`); added `.combat-choice-stage.centered` so Shop Purify and Bonfire Forge stay centered while Combat Discard stays anchored low; documented the **Fewer words, more images** UI rule in `soulslay/AGENTS.md`.
 - **Seamless Fog of War (`WorldMapScreen.tsx`):** Eliminated moving black rectangular tile seams caused by fog pattern ellipses overflowing their `640×640` / `480×480` `<pattern>` bounds—moved the dark unexplored base veil to a static full-world `<rect>` and confined all drifting mist puffs strictly inside their tile bounds.

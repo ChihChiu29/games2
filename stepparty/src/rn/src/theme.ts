@@ -1,8 +1,11 @@
 import { StyleSheet } from 'react-native';
+import { PlatformBridge } from './platformBridge';
+
+export type UiTheme = 'glass' | 'classic';
 
 export const REACTION_EMOJIS = ['❤️', '👏', '🔥', '😂', '🐾'];
 
-export const COLORS = {
+const GLASS_COLORS = {
   bg: '#F4D9C8',
   card: 'rgba(255, 252, 249, 0.60)',
   cardSolid: '#FFFDF8',
@@ -25,6 +28,71 @@ export const COLORS = {
   borderDeep: 'rgba(210, 175, 152, 0.55)',
   track: 'rgba(255, 255, 255, 0.45)',
 };
+
+const CLASSIC_COLORS: typeof GLASS_COLORS = {
+  bg: '#FBF5EE',
+  card: '#FFFFFF',
+  cardSolid: '#FFFFFF',
+  glassBorder: '#EADCCB',
+  glassEdge: '#D8C3AD',
+  dialogSurface: '#FFFFFF',
+  peach: '#FFF0E4',
+  coral: '#EB5E40',
+  coralDark: '#C44228',
+  gold: '#FFC84A',
+  goldDark: '#DDA028',
+  mint: '#2BB384',
+  mintDark: '#1E8763',
+  sky: '#DDF2FF',
+  grass: '#D9F2C9',
+  grassEdge: '#A9DC8E',
+  espresso: '#35221B',
+  muted: '#6E5549',
+  border: '#E8D9C8',
+  borderDeep: '#D5C0AA',
+  track: '#F2E7DA',
+};
+
+export const COLORS: typeof GLASS_COLORS = { ...GLASS_COLORS };
+
+const UI_THEME_KV_KEY = 'ui_theme';
+let currentUiTheme: UiTheme = 'glass';
+const themeListeners = new Set<(t: UiTheme) => void>();
+
+export function getUiTheme(): UiTheme {
+  return currentUiTheme;
+}
+
+export function subscribeUiTheme(cb: (t: UiTheme) => void): () => void {
+  themeListeners.add(cb);
+  return () => {
+    themeListeners.delete(cb);
+  };
+}
+
+export async function hydrateUiTheme(): Promise<UiTheme> {
+  try {
+    const saved = await PlatformBridge.kv.get(UI_THEME_KV_KEY);
+    if (saved === 'classic' || saved === 'glass') {
+      applyUiTheme(saved, false);
+    }
+  } catch {
+    // ignore storage read error, keep default 'glass'
+  }
+  return currentUiTheme;
+}
+
+export function applyUiTheme(next: UiTheme, persist = true): void {
+  if (next !== 'glass' && next !== 'classic') return;
+  currentUiTheme = next;
+  const palette = next === 'classic' ? CLASSIC_COLORS : GLASS_COLORS;
+  Object.assign(COLORS, palette);
+  Object.assign(styles, buildStyles(next));
+  themeListeners.forEach(cb => cb(next));
+  if (persist) {
+    PlatformBridge.kv.set(UI_THEME_KV_KEY, next).catch(() => {});
+  }
+}
 
 export const RARITY_THEME: Record<string, { bg: string; border: string; text: string; labelEn: string; labelZh: string }> = {
   legend: { bg: '#FFF7DF', border: '#F2B830', text: '#B87400', labelEn: 'LEGEND', labelZh: '傳說' },
@@ -65,7 +133,9 @@ export const formatResetCountdown = (nextResetEpochMs: number, lang: string | bo
       : `⏳ Resets in ${d}d ${h}h`;
 };
 
-export const styles = StyleSheet.create({
+function buildStyles(theme: UiTheme) {
+  const isClassic = theme === 'classic';
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
   pad: { padding: 14, paddingBottom: 24 },
@@ -107,24 +177,24 @@ export const styles = StyleSheet.create({
   iconPillText: { fontSize: 11, fontWeight: '800', color: COLORS.coral },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 24,
+    borderRadius: isClassic ? 18 : 24,
     padding: 14,
-    borderWidth: 1.5,
+    borderWidth: isClassic ? 1 : 1.5,
     borderColor: COLORS.glassBorder,
-    borderBottomWidth: 1.5,
+    borderBottomWidth: isClassic ? 2.5 : 1.5,
     borderBottomColor: COLORS.glassEdge,
   },
   roomCardHighlight: {
-    backgroundColor: 'rgba(255, 251, 246, 0.64)',
-    borderColor: 'rgba(255, 255, 255, 0.90)',
-    borderBottomColor: 'rgba(255, 255, 255, 0.58)',
+    backgroundColor: isClassic ? '#FFFDF8' : 'rgba(255, 251, 246, 0.64)',
+    borderColor: isClassic ? '#EBD8C3' : 'rgba(255, 255, 255, 0.90)',
+    borderBottomColor: isClassic ? '#D6BFA4' : 'rgba(255, 255, 255, 0.58)',
   },
   selfCard: {
-    borderColor: 'rgba(240, 118, 86, 0.62)',
+    borderColor: isClassic ? COLORS.coral : 'rgba(240, 118, 86, 0.62)',
     borderWidth: 1.75,
-    borderBottomWidth: 1.75,
-    borderBottomColor: 'rgba(240, 118, 86, 0.42)',
-    backgroundColor: 'rgba(255, 246, 241, 0.68)',
+    borderBottomWidth: isClassic ? 3 : 1.75,
+    borderBottomColor: isClassic ? COLORS.coralDark : 'rgba(240, 118, 86, 0.42)',
+    backgroundColor: isClassic ? '#FFF8F3' : 'rgba(255, 246, 241, 0.68)',
   },
   roomTitle: { fontSize: 17, fontWeight: '900', color: COLORS.espresso, letterSpacing: -0.2 },
   sectionTitle: { fontSize: 15, fontWeight: '900', color: COLORS.espresso },
@@ -320,14 +390,15 @@ export const styles = StyleSheet.create({
   subTabTextActive: { color: '#FFF' },
   postBody: { fontSize: 14, color: COLORS.espresso, marginTop: 8, lineHeight: 20 },
   bottomBar: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 251, 248, 0.72)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.90)',
-    borderRadius: 26,
-    marginHorizontal: 10,
-    marginBottom: 8,
-    marginTop: 2,
+    flexDirection: 'row' as const,
+    backgroundColor: isClassic ? '#FFFFFF' : 'rgba(255, 251, 248, 0.72)',
+    borderWidth: isClassic ? 0 : 1.5,
+    borderTopWidth: isClassic ? 1 : 1.5,
+    borderColor: isClassic ? '#EBDCCB' : 'rgba(255, 255, 255, 0.90)',
+    borderRadius: isClassic ? 0 : 26,
+    marginHorizontal: isClassic ? 0 : 10,
+    marginBottom: isClassic ? 0 : 8,
+    marginTop: isClassic ? 0 : 2,
     paddingHorizontal: 6,
     paddingVertical: 6,
     gap: 4,
@@ -358,5 +429,8 @@ export const styles = StyleSheet.create({
   },
   navBadgeText: { color: '#FFF', fontSize: 9, fontWeight: '900' },
   navLabel: { fontSize: 10, fontWeight: '700', color: COLORS.muted, marginTop: 1 },
-  navLabelActive: { color: COLORS.coral, fontWeight: '900' },
-});
+  navLabelActive: { color: COLORS.coral, fontWeight: '900' as const },
+  });
+}
+
+export const styles: ReturnType<typeof buildStyles> = { ...buildStyles('glass') };

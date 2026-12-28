@@ -47,7 +47,14 @@ import { PartyTab } from './tabs/PartyTab';
 import { PetsTab } from './tabs/PetsTab';
 import { SettingsTab } from './tabs/SettingsTab';
 import { SocialTab } from './tabs/SocialTab';
-import { COLORS, styles } from './theme';
+import {
+  COLORS,
+  getUiTheme,
+  hydrateUiTheme,
+  styles,
+  subscribeUiTheme,
+  type UiTheme,
+} from './theme';
 import type { PawPartyState } from './types';
 
 export default function App() {
@@ -95,6 +102,12 @@ function PawPartyShell({
   const [tab, setTab] = useState<number>(0); // 0=Party, 1=Pets, 2=Chat, 3=History, 4=Settings
   const [requestedSocialSub, setRequestedSocialSub] = useState<number | null>(null);
   const [dailyRange, setDailyRange] = useState<number>(30);
+  const [uiTheme, setUiTheme] = useState<UiTheme>(() => getUiTheme());
+
+  useEffect(() => {
+    hydrateUiTheme().catch(() => {});
+    return subscribeUiTheme(t => setUiTheme(t));
+  }, []);
 
   const dialog = useDialog();
   const notify = useNotify();
@@ -578,8 +591,9 @@ function PawPartyShell({
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView key={uiTheme} style={styles.container}>
       {/* Rich warm sunset-aurora wallpaper behind frosted-glass cards */}
+      {uiTheme === 'glass' && (
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
         {/* Warm coral-apricot sunrise glow (top-left) */}
         <View
@@ -653,6 +667,7 @@ function PawPartyShell({
           }}
         />
       </View>
+      )}
 
       <GlobalHeader state={state} />
       <GlobalBannerSlot />

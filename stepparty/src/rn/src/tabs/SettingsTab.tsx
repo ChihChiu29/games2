@@ -11,7 +11,14 @@ import { t3 } from '../i18n';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
-import { COLORS, styles } from '../theme';
+import {
+  applyUiTheme,
+  COLORS,
+  getUiTheme,
+  styles,
+  subscribeUiTheme,
+  type UiTheme,
+} from '../theme';
 import type { PawPartyState } from '../types';
 
 interface SettingsTabProps {
@@ -55,7 +62,10 @@ export function SettingsTab({
   const [hcBgSupported, setHcBgSupported] = useState<boolean>(false);
   const [hcBgGranted, setHcBgGranted] = useState<boolean | null>(null);
   const [batteryUnrestricted, setBatteryUnrestricted] = useState<boolean | null>(null);
+  const [uiTheme, setUiTheme] = useState<UiTheme>(() => getUiTheme());
   const workSupported = PlatformBridge.work.isAvailable();
+
+  useEffect(() => subscribeUiTheme(t => setUiTheme(t)), []);
 
   useEffect(() => {
     let active = true;
@@ -196,6 +206,58 @@ export function SettingsTab({
           <Text style={[styles.mutedText, { fontSize: 16, marginLeft: 8 }]}>›</Text>
         </View>
       </TouchableOpacity>
+
+      {/* Appearance / Theme Picker */}
+      <View style={[styles.card, { marginBottom: 10 }]}>
+        <Text style={styles.sectionTitle}>
+          🎨 {t3(lang, 'Appearance', '介面風格', '테마 스타일')}
+        </Text>
+        <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
+          {t3(
+            lang,
+            'Switch between translucent warm glass and crisp classic cards.',
+            '自由切換暖光霧面玻璃與經典純白卡片風格。',
+            '따뜻한 글래스 스타일과 깔끔한 클래식 카드 중 선택하세요.',
+          )}
+        </Text>
+        <View style={[styles.rowCenter, { gap: 8 }]}>
+          {([
+            {
+              key: 'glass' as UiTheme,
+              label: t3(lang, '✨ Warm Glass', '✨ 暖光玻璃', '✨ 웜 글래스'),
+            },
+            {
+              key: 'classic' as UiTheme,
+              label: t3(lang, '☀️ Classic', '☀️ 經典純白', '☀️ 클래식'),
+            },
+          ]).map(opt => {
+            const active = uiTheme === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                style={[
+                  active ? styles.primaryBtn : styles.outlineBtn,
+                  { flex: 1, paddingVertical: 9 },
+                ]}
+                onPress={() => {
+                  if (uiTheme === opt.key) return;
+                  applyUiTheme(opt.key, true);
+                  notify.toast(
+                    opt.key === 'glass'
+                      ? t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨')
+                      : t3(lang, 'Switched to Classic', '已切換至經典純白風格', '클래식 테마로 변경됨'),
+                    'info',
+                  );
+                }}
+              >
+                <Text style={active ? styles.primaryBtnText : styles.outlineBtnText}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
 
       {/* Avatar & Health Connect Card */}
       <View style={[styles.card, { marginBottom: 10 }]}>

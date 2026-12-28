@@ -83,7 +83,7 @@ function addStatus(
     return false;
   }
   const next = (map[status] ?? 0) + amount;
-  if (next <= 0 && status !== 'strength' && status !== 'dexterity' && status !== 'focus_orb') {
+  if (next === 0 || (next < 0 && !STAT_DEBUFFABLE.has(status))) {
     delete map[status];
   } else {
     map[status] = next;

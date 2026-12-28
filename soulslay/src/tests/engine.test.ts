@@ -1630,7 +1630,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r1.combat!.enemies[0].statuses.strength).toBe(-9);
     expect(r1.combat!.enemies[0].statuses.gain_strength).toBe(9);
     r1 = endTurnAction(r1, CONTENT_REGISTRY);
-    expect(r1.combat!.enemies[0].statuses.strength).toBe(0);
+    expect(r1.combat!.enemies[0].statuses.strength ?? 0).toBe(0);
     expect(r1.combat!.enemies[0].statuses.gain_strength ?? 0).toBe(0);
   });
 
@@ -2870,5 +2870,28 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     // Normal Strike (6 dmg) is absorbed by 25 Block -> NOT lethal
     const strikeInst: CardInstance = { uid: 'str1', defId: 'ic_strike', upgrades: 0 };
     expect(computeLiveCardMetrics(run, run.combat!, strikeInst, CONTENT_REGISTRY.cards.ic_strike, enemy).isLethal).toBe(false);
+  });
+
+  it('deletes zero-stack strength/dexterity/focus_orb entries while preserving negative values (R6 Task #5)', () => {
+    let run = createNewRun('ironclad', 6363, CONTENT_REGISTRY, 0, 'dev');
+    run = interactWithNodeAction(run, 'ex_south_ruins', CONTENT_REGISTRY);
+    delete run.combat!.playerStatuses.strength;
+    const flexInst: CardInstance = { uid: 'fl0', defId: 'ic_flex', upgrades: 0 };
+    run.combat!.hand = [flexInst];
+    run = playCardAction(run, 'fl0', undefined, CONTENT_REGISTRY);
+    expect(run.combat!.playerStatuses.strength).toBe(2);
+
+    // End turn -> temporary Strength expires back to 0 -> key MUST be deleted (no bogus "0" badge!)
+    const afterEnd = beginEnemyTurnAction(run, CONTENT_REGISTRY);
+    expect('strength' in afterEnd.combat!.playerStatuses).toBe(false);
+
+    // Piercing Wail on a 2-Str enemy -> drops to -4 (negative Strength preserved!)
+    const enemy = run.combat!.enemies[0];
+    enemy.statuses.strength = 2;
+    const pwInst: CardInstance = { uid: 'pw0', defId: 'si_piercing_wail', upgrades: 0 };
+    run.combat!.hand = [pwInst];
+    run.combat!.energy = 3;
+    const afterPw = playCardAction(run, 'pw0', undefined, CONTENT_REGISTRY);
+    expect(afterPw.combat!.enemies[0].statuses.strength).toBe(-4);
   });
 });

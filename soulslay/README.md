@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.34 (Round 6 Task #5: Delete Zero-Stack `strength`/`dexterity`/`focus_orb` Status Entries — OTA Only)
+- **Clean Status Maps (`combat.ts`, `engine.test.ts`):** Updated `addStatus` to delete any status key when `next === 0` (while preserving negative `< 0` stacks for `strength`, `dexterity`, and `focus_orb`) so bogus `0` badges never linger after temporary buffs/debuffs expire; added 57th Vitest test.
+
 ### Content v4.2.33 (Round 6 Task #4: Accurate `LETHAL` Preview for `ignoreBlock: true` Unblockable Cards — OTA Only)
 - **Unblockable `LETHAL` Preview (`combat.ts`, `engine.test.ts`):** Routed `step.ignoreBlock` damage steps in `computeLiveCardMetrics` into `totalUnblockableDmg` so `nb_spectral_lance` and `rg_radiant_lance` accurately display `LETHAL` when piercing enemy Block; added 56th Vitest test.
 

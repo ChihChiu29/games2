@@ -5,7 +5,7 @@ set -euo pipefail
 # Targets: --linux, --windows, --android, --switch, or --all (default: --windows --android --switch)
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$ROOT_DIR/.." && pwd)"
+REPO_ROOT="$(git -C "$ROOT_DIR" rev-parse --show-toplevel 2>/dev/null || (cd "$ROOT_DIR/../../.." && pwd))"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 SRC_DIR="$ROOT_DIR/src"
 BUILD_DIR="$ROOT_DIR/build"
@@ -403,6 +403,8 @@ SKIP_SUBSTRS = (
     "0100df200b690000",
     "/user/log/",
     "/user/cache/launched.json",
+    "/eden/user/nand/system/contents/registered/",
+    "/eden/eden-cli.exe",
 )
 
 def clone_info(item, name):

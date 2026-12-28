@@ -32,6 +32,8 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.24**: Slim portable Switch Eden bundle:
+  - **Switch Packaging (`build.sh`):** Stripped bundled official Switch firmware NCAs (`/eden/user/nand/system/Contents/registered/`) and unused `eden-cli.exe` from `EdenGuandan<VERSION>.zip`, dramatically reducing download size while keeping `eden.exe`, `prod.keys`, and `Guandan_Switch_v<VERSION>.xci` intact.
 - **v3.23**: Critical Android SDL 2.0.7 touch double-fire fix & polish:
   - **Android Touch (`ui.cpp`):** Added `SDL_SetHint("SDL_ANDROID_SEPARATE_MOUSE_AND_TOUCH", "1")` and filtered `ev.button.which == SDL_TOUCH_MOUSEID` / `ev.motion.which == SDL_TOUCH_MOUSEID` in `handleEvent()`, eliminating synthetic mouse-event double-firing on Android SDL 2.0.7 (which could toggle cards twice per tap or re-open the Rules modal on `✕`).
   - **UI State (`ui.cpp`):** Cleared `bombFlashTimer_` and `toastTimer_` across `BTN_NEW_GAME`, `BTN_RESUME`, `BTN_NEXT_ROUND`, `BTN_NEW_MATCH`, and `BTN_MENU`.

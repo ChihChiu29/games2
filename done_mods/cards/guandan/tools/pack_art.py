@@ -11,7 +11,8 @@ from PIL import Image, ImageDraw
 
 BRAIN_DIR = "/home/chih/.gemini/antigravity-cli/brain/93f467b1-69f3-423d-bf75-c7a44f06dd45"
 VINTAGE_TITLE_SRC = os.path.join(BRAIN_DIR, "vintage_tabletop_title_bg_1798347857439.jpg")
-ART_ROOT = "/home/chih/Workspace/git/games2/guandan/assets/art"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ART_ROOT = os.path.join(PROJECT_ROOT, "assets", "art")
 
 
 def fix_alpha_edges(img: Image.Image, pad: int = 2) -> Image.Image:
@@ -268,7 +269,7 @@ def pack_vintage():
 
     # 7. Refresh Switch icon (256x256 JPEG) to matching vintage woodcut crown & compass
     icon_im = Image.open(os.path.join(BRAIN_DIR, "switch_icon_crown_compass_1798350258019.jpg")).convert("RGB").resize((256, 256), Image.LANCZOS)
-    icon_im.save("/home/chih/Workspace/git/games2/guandan/assets/icon.jpg", "JPEG", quality=92)
+    icon_im.save(os.path.join(PROJECT_ROOT, "assets", "icon.jpg"), "JPEG", quality=92)
 
     # 8. Bespoke calligraphic (ZH) & carved-woodblock (EN) title logos (pure black -> smooth luminance alpha)
     def black_bg_to_alpha(im: Image.Image, target_h: int) -> Image.Image:

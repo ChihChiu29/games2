@@ -23,23 +23,23 @@ static const ThemePalette THEMES[THEME_COUNT] = {
     { "16C DEMO S1",  { { 16,  16,  30}, { 56,  68, 108}, {128, 152, 200}, {248, 240, 216} } },
 };
 
-/* Rich 16-bit-style Scene 1 palette banks (zero sprite duplication!) */
+/* Rich NES/arcade-era 256-color indexed palette banks (zero sprite duplication!) */
 static const uint8_t PAL16_BANKS[PAL_BANK_COUNT][4][3] = {
-    /* PAL_BANK_UI: midnight navy, slate indigo, sky steel, warm ivory */
-    { { 16,  16,  30}, { 56,  68, 108}, {128, 152, 200}, {248, 240, 216} },
-    /* PAL_BANK_BG: dusk ink, terracotta brick, warm sandstone, sunlit concrete */
-    { { 20,  16,  32}, {110,  66,  60}, {166, 146, 130}, {232, 222, 200} },
-    /* PAL_BANK_HERO: deep ink, cobalt gi, warm skin/tan, crisp cream highlight */
-    { { 20,  12,  28}, { 40,  88, 184}, {216, 156, 120}, {248, 232, 200} },
-    /* PAL_BANK_ENEMY: deep ink, charcoal leather, olive drab, pale bone */
-    { { 16,  16,  24}, { 68,  72,  88}, {136, 152,  96}, {224, 216, 192} },
-    /* PAL_BANK_BOSS: deep ink, crimson armor, ember orange, pale gold */
-    { { 28,   8,  12}, {136,  32,  40}, {216, 104,  40}, {248, 228, 168} },
-    /* PAL_BANK_FIRE: deep ember, burnt orange, bright gold, blazing white-gold */
-    { { 32,  12,   8}, {184,  64,  24}, {240, 160,  40}, {255, 244, 184} },
+    /* PAL_BANK_UI: midnight navy, cobalt slate, sky blue, warm ivory */
+    { { 12,  12,  28}, { 44,  64, 128}, {116, 164, 232}, {252, 244, 212} },
+    /* PAL_BANK_BG: dusk ink, brick red, warm tan, sunlit concrete */
+    { { 16,  12,  24}, {132,  60,  52}, {176, 144, 112}, {236, 224, 196} },
+    /* PAL_BANK_HERO: crisp ink, vibrant blue gi, warm NES skin, cream highlight */
+    { { 12,   8,  20}, { 36,  92, 216}, {228, 152, 108}, {252, 236, 200} },
+    /* PAL_BANK_ENEMY: deep ink, crimson-brown armor, olive steel, pale bone */
+    { { 16,  12,  20}, {108,  48,  56}, {148, 156, 104}, {232, 220, 192} },
+    /* PAL_BANK_BOSS: deep ink, royal crimson, blazing orange, bright gold */
+    { { 24,   8,  12}, {168,  28,  36}, {236, 112,  32}, {252, 232, 152} },
+    /* PAL_BANK_FIRE: deep ember, orange-red, bright gold, blazing white-gold */
+    { { 28,  12,   8}, {212,  68,  20}, {248, 176,  32}, {255, 248, 188} },
 };
 
-static int g_cur_theme = 0;
+static int g_cur_theme = THEME_16C_DEMO;
 static int g_cur_fade = 0;
 static int g_cur_invert = 0;
 static int g_16c_active = 0;

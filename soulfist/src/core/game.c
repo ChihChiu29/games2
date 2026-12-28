@@ -368,6 +368,8 @@ void game_start_test_arena(Game *g) {
     g->test_arena = 1;
     g->test_wave = 1;
     g->test_respawn_timer = 0;
+    g->theme_idx = THEME_16C_DEMO;
+    fb_set_theme(g->theme_idx);
     g->area = AREA_SLUMS;
     g->screen = GS_PLAYING;
     g->fade_dir = 0;
@@ -2354,11 +2356,8 @@ int game_shrine_blocked(const Game *g, int shrine_idx) {
 }
 
 void game_render(const Game *g) {
-    /* Activate rich 16-color palette banks ONLY on Scene 1 (Intro Scene 0 or Area 1 Ashen Slums) */
-    int want_16c = (g->theme_idx == THEME_16C_DEMO) &&
-                   ((g->screen == GS_INTRO && g->intro_scene == 0) ||
-                    (g->screen != GS_TITLE && g->screen != GS_FILE_SELECT && g->screen != GS_INTRO &&
-                     g->screen != GS_OVERWORLD && g->area == AREA_SLUMS));
+    /* Activate rich NES-era 256-color palette banks across all screens & areas */
+    int want_16c = (g->theme_idx == THEME_16C_DEMO);
     fb_set_16c_active(want_16c);
     fb_set_pal_bank(PAL_BANK_UI);
 

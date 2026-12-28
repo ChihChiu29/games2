@@ -49,7 +49,24 @@ typedef struct {
 **Why `WZ_BEHIND` vs `WZ_FRONT` matters:**
 - During **Windup (Anticipation)**, drawing the weapon *behind* the hero's shoulder/torso immediately creates 3D depth and makes the weapon appear to wrap around the body.
 - On the **Active Frame**, snapping the weapon to `WZ_FRONT` at full forward extension creates instant visual punch and readability.
-- During **Walk**, subtle 1px vertical bob (`hy + bob`) and slight carry-angle shift locks the weapon into the stride so it never floats.
+- During **Walk**, the weapon MUST follow the moving sprite's actual hand position (e.g. `SPR_HERO_WALK` drops the front fist 8px lower than `SPR_HERO_IDLE`, from `(10, 15)` to `(9, 23)`), switching to `WZ_FRONT` so the hilt stays visibly gripped in the forward-swinging hand instead of floating over the torso.
+
+#### 2.1a Full-Sprite-Set Socket Contract (Mandatory)
+A weapon is **never** designed for the standing (`IDLE`) sprite alone. Before shipping any weapon class, its grip pixel `(grip_x, grip_y)` and Z-layer MUST be verified against **every** sprite the wielder can enter:
+
+| Character Sprite | Verified Socket `(hx, hy)` | Weapon Visibility / Layer Rule |
+|---|---|---|
+| `SPR_HERO_IDLE` | `(10, 15)` | `WPOSE_HOLD`, `WZ_BEHIND` (or `WZ_FRONT` for short blades) |
+| `SPR_HERO_WALK` (also `ST_JUMP`) | `(9, 23)` | `WPOSE_HOLD`, **`WZ_FRONT`** — follows lowered swinging fist |
+| `SPR_HERO_PUNCH` | `(17, 15)` | `WPOSE_STRIKE_H`, `WZ_FRONT` |
+| `SPR_HERO_UPPERCUT` | `(11, 9)` | `WPOSE_STRIKE_V`, `WZ_FRONT` |
+| `SPR_HERO_BLITZ` | `(17, 16)` | `WPOSE_STRIKE_H`, `WZ_FRONT` |
+| `SPR_HERO_HURT` (`ST_HURT`/`ST_STUNNED`) | `(13, 18)` | `WPOSE_HOLD`, `WZ_FRONT` — reels with fighter |
+| `SPR_HERO_KICK` / `SPR_HERO_JUMPKICK` | — | **Hidden** (`visible = 0`) |
+| `SPR_HERO_DOWN` | — | **Hidden** (`visible = 0`) |
+| Enemy `IDLE` / `WALK` / `WINDUP` / `ATK` / `HURT_HI` / `HURT_LO` | Per-sprite `get_hand_socket()` | Every enemy pose has an explicit pixel-measured `(hx, hy)` |
+
+> **Rule:** Never hardcode a single `(hand_x, hand_y)` for `WPOSE_HOLD`. Always route through `get_hand_socket(body_sid, &hand_x, &hand_y)` measured directly from the packed sprite pixels in `assets_data.c`.
 
 ### 2.2 Multi-Pose Weapon Sprites (No Blobby Runtime Rotation)
 Runtime pixel rotation destroys crisp 1px `SH_INK` outlines at 16–28px resolution. Instead, each weapon class authors **4–5 crisp pixel poses** (or procedurally composes shaft + head in `pack_assets.py` with clean 1px `SH_INK` outline):

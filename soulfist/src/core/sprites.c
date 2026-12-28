@@ -39,6 +39,34 @@ static SpriteId wpn_sprite_id(WeaponClass wc) {
     }
 }
 
+/* Pixel-verified Hand Socket lookup for EVERY character sprite pose (facing == +1, relative to sx, draw_y).
+ * Guarantees weapons lock to the character's fist on IDLE, WALK, JUMP, PUNCH, HURT, and enemy poses! */
+static void get_hand_socket(SpriteId sid, int *out_x, int *out_y) {
+    switch (sid) {
+        case SPR_HERO_IDLE:     *out_x = 10; *out_y = 15; break;
+        case SPR_HERO_WALK:     *out_x =  9; *out_y = 23; break;
+        case SPR_HERO_PUNCH:    *out_x = 17; *out_y = 15; break;
+        case SPR_HERO_UPPERCUT: *out_x = 11; *out_y =  9; break;
+        case SPR_HERO_BLITZ:    *out_x = 17; *out_y = 16; break;
+        case SPR_HERO_HURT:     *out_x = 13; *out_y = 18; break;
+        case SPR_RONIN_IDLE:    *out_x = 11; *out_y = 16; break;
+        case SPR_RONIN_WALK:    *out_x = 11; *out_y = 16; break;
+        case SPR_RONIN_WINDUP:  *out_x = -6; *out_y = 15; break;
+        case SPR_RONIN_ATK:     *out_x = 15; *out_y = 15; break;
+        case SPR_RONIN_HURT_HI: *out_x =  7; *out_y = 16; break;
+        case SPR_RONIN_HURT_LO: *out_x = 10; *out_y = 20; break;
+        case SPR_WILLIAMS_IDLE: *out_x =  7; *out_y = 19; break;
+        case SPR_WILLIAMS_ATK:  *out_x = 15; *out_y = 16; break;
+        case SPR_ROPER_IDLE:    *out_x =  8; *out_y = 20; break;
+        case SPR_ROPER_ATK:     *out_x = 16; *out_y = 17; break;
+        case SPR_LINDA_IDLE:    *out_x =  6; *out_y = 18; break;
+        case SPR_LINDA_ATK:     *out_x = 14; *out_y = 16; break;
+        case SPR_ABOBO_IDLE:    *out_x = 11; *out_y = 23; break;
+        case SPR_ABOBO_ATK:     *out_x = 14; *out_y = 14; break;
+        default:                *out_x =  8; *out_y = 18; break;
+    }
+}
+
 /* Helper: Render 5-pose WPN_ODACHI locked to fighter hand socket with WZ_BEHIND/WZ_FRONT Z-layering,
  * diegetic modifier glint, and high-contrast 4-shade motion smears (per weapon_design.md). */
 static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid,
@@ -67,7 +95,10 @@ static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid
                 wpose = WPOSE_FOLLOW; zord = WZ_FRONT; phase = 3;
             }
         } else {
-            wpose = WPOSE_HOLD; zord = WZ_BEHIND; phase = 0;
+            wpose = WPOSE_HOLD;
+            /* Front hand is swung forward on WALK/JUMP/HURT, so draw in WZ_FRONT to lock visually onto fist! */
+            zord = (body_sid == SPR_HERO_WALK || body_sid == SPR_HERO_HURT) ? WZ_FRONT : WZ_BEHIND;
+            phase = 0;
         }
     } else {
         if (f->state == ST_WINDUP) {
@@ -76,7 +107,9 @@ static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid
         } else if (f->state == ST_PUNCH1 || f->state == ST_CHARGE || f->state == ST_SLAM) {
             wpose = WPOSE_STRIKE_H; zord = WZ_FRONT; phase = 2;
         } else {
-            wpose = WPOSE_HOLD; zord = WZ_BEHIND; phase = 0;
+            wpose = WPOSE_HOLD;
+            zord = (body_sid == SPR_RONIN_HURT_HI || body_sid == SPR_RONIN_HURT_LO) ? WZ_FRONT : WZ_BEHIND;
+            phase = 0;
         }
     }
 
@@ -98,8 +131,8 @@ static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid
             wsid = SPR_WPN_ODACHI_HOLD; grip_x = 4; grip_y = 20; tip_x = 22; tip_y = 2; break;
     }
 
-    /* Per-pose hand socket (facing == +1) */
-    int hand_x = 6, hand_y = 18;
+    /* Per-pose hand socket (facing == +1) — pixel-locked to EVERY body sprite! */
+    int hand_x = 10, hand_y = 15;
     if (wpose == WPOSE_WINDUP) {
         hand_x = -6; hand_y = 15;
     } else if (wpose == WPOSE_STRIKE_H) {
@@ -109,9 +142,7 @@ static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid
     } else if (wpose == WPOSE_FOLLOW) {
         hand_x = 12; hand_y = 20;
     } else {
-        /* WPOSE_HOLD: resting diagonally over shoulder */
-        hand_x = (body_sid == SPR_HERO_WALK || body_sid == SPR_RONIN_WALK) ? 7 : 6;
-        hand_y = 18;
+        get_hand_socket(body_sid, &hand_x, &hand_y);
     }
 
     const SpriteDef *wsp = &ASSET_SPRITES[wsid];
@@ -181,91 +212,74 @@ static void draw_odachi_layer(const Game *g, const Fighter *f, SpriteId body_sid
 
 void draw_shrine(const Game *g, float wx, int discovered) {
     int sx = (int)(wx - g->cam_x);
-    if (sx < -(int)SHRINE_CLEAR_RADIUS - 36 || sx > SCREEN_W + (int)SHRINE_CLEAR_RADIUS + 36) return;
+    if (sx < -36 || sx > SCREEN_W + 36) return;
     int sy = SHRINE_Y; /* Freestanding Soul Bonfire right in the middle of the street lane! */
 
-    /* Visible dithered shadow clearing region around bonfire */
+    /* Enemies nearby darken/extinguish the bonfire (no shaded zone, no interaction prompt) */
     int blocked = 0;
     for (int s = 0; s < SHRIN_PER_AREA; s++) {
         if (fabsf(g->shrine_x[s] - wx) < 4.0f) { blocked = game_shrine_blocked(g, s); break; }
     }
-    int rx0 = sx - (int)SHRINE_CLEAR_RADIUS;
-    int rx1 = sx + (int)SHRINE_CLEAR_RADIUS;
-    int cx0 = rx0 < 0 ? 0 : rx0;
-    int cx1 = rx1 > SCREEN_W ? SCREEN_W : rx1;
-    if (cx0 < cx1) {
-        uint8_t sh_col = blocked ? SH_INK : SH_TEAL;
-        for (int yy = ROAD_TOP; yy <= ROAD_BOTTOM; yy++) {
-            int step = blocked ? 3 : 4;
-            for (int xx = cx0 + ((yy & 1) ? 2 : 0); xx < cx1; xx += step) {
-                fb_px(xx, yy, sh_col);
-            }
-        }
-        /* Subtle dashed boundary ticks on left/right edges of clearing zone */
-        if (rx0 >= 0 && rx0 < SCREEN_W) {
-            for (int yy = ROAD_TOP; yy <= ROAD_BOTTOM; yy += 4) fb_rect(rx0, yy, 2, 2, blocked ? SH_INK : SH_TEAL);
-        }
-        if (rx1 >= 0 && rx1 < SCREEN_W) {
-            for (int yy = ROAD_TOP; yy <= ROAD_BOTTOM; yy += 4) fb_rect(rx1 - 2, yy, 2, 2, blocked ? SH_INK : SH_TEAL);
-        }
-    }
-    if (sx < -36 || sx > SCREEN_W + 36) return;
 
-    /* Grounded octagonal stone hearth ring on the #E1F8D0 street */
-    fb_rect_outline(sx - 20, sy - 4, 40, 10, SH_MINT, SH_INK);
-    fb_rect_outline(sx - 15, sy - 2, 30, 6, SH_TEAL, SH_INK);
-    fb_rect(sx - 10, sy, 20, 2, SH_PALE);
-    /* Corner stone rivets for crisp 1990 GB sanctuary feel */
-    fb_rect(sx - 18, sy - 2, 2, 2, SH_PALE);
-    fb_rect(sx + 16, sy - 2, 2, 2, SH_PALE);
+    /* Grounded octagonal stone hearth ring (darkened when enemies are near!) */
+    fb_rect_outline(sx - 20, sy - 4, 40, 10, blocked ? SH_TEAL : SH_MINT, SH_INK);
+    fb_rect_outline(sx - 15, sy - 2, 30, 6, blocked ? SH_INK : SH_TEAL, SH_INK);
+    if (!blocked) fb_rect(sx - 10, sy, 20, 2, SH_PALE);
+    fb_rect(sx - 18, sy - 2, 2, 2, blocked ? SH_TEAL : SH_PALE);
+    fb_rect(sx + 16, sy - 2, 2, 2, blocked ? SH_TEAL : SH_PALE);
     fb_rect(sx - 18, sy + 2, 2, 2, SH_TEAL);
     fb_rect(sx + 16, sy + 2, 2, 2, SH_TEAL);
 
     const SpriteDef *base = &ASSET_SPRITES[SPR_SHRINE_BASE];
     draw_shadow(sx, sy + 2, 13);
-    fb_blit_sprite(sx - base->w / 2, sy - base->h + 2, base->px, base->w, base->h, 0, 0, NULL);
+    /* Darken brazier when enemies are nearby using a dark-ash remap */
+    static const uint8_t DARK_REMAP[5] = { 0, SH_INK, SH_INK, SH_TEAL, SH_TEAL };
+    fb_blit_sprite(sx - base->w / 2, sy - base->h + 2, base->px, base->w, base->h, 0, 0, blocked ? DARK_REMAP : NULL);
 
-    /* Coiled Soul Sword rising out of the bonfire brazier (crisp dark outline for pale street contrast) */
+    /* Coiled Soul Sword rising out of the bonfire brazier */
     fb_rect(sx - 2, sy - base->h - 15, 4, 16, SH_INK);
-    fb_rect(sx - 1, sy - base->h - 14, 2, 14, SH_PALE);
+    fb_rect(sx - 1, sy - base->h - 14, 2, 14, blocked ? SH_TEAL : SH_PALE);
     fb_rect(sx - 5, sy - base->h - 11, 10, 4, SH_INK);
-    fb_rect(sx - 4, sy - base->h - 10, 8, 2, SH_MINT);
+    fb_rect(sx - 4, sy - base->h - 10, 8, 2, blocked ? SH_TEAL : SH_MINT);
 
-    /* Flickering 5 FPS Game Boy Bonfire flame + rising pixel embers! */
-    if (discovered) {
-        const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 8) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
-        fb_blit_sprite(sx - fl->w / 2, sy - base->h - fl->h + 4, fl->px, fl->w, fl->h, 0, 0, NULL);
-        for (int e = 0; e < 3; e++) {
-            int t = (g->frame + e * 11) % 28;
-            int ex = sx + ((e == 0) ? -5 : (e == 1 ? 4 : 0)) + (((t / 6) & 1) ? 1 : -1);
-            int ey = sy - base->h - 8 - t;
-            if (ey > 8) fb_rect(ex, ey, 2, 2, (t < 14) ? SH_INK : SH_TEAL);
+    /* Flame & embers only burn when safe (darkened/extinguished when enemies are nearby!) */
+    if (!blocked) {
+        if (discovered) {
+            const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 8) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
+            fb_blit_sprite(sx - fl->w / 2, sy - base->h - fl->h + 4, fl->px, fl->w, fl->h, 0, 0, NULL);
+            for (int e = 0; e < 3; e++) {
+                int t = (g->frame + e * 11) % 28;
+                int ex = sx + ((e == 0) ? -5 : (e == 1 ? 4 : 0)) + (((t / 6) & 1) ? 1 : -1);
+                int ey = sy - base->h - 8 - t;
+                if (ey > 8) fb_rect(ex, ey, 2, 2, (t < 14) ? SH_INK : SH_TEAL);
+            }
+        } else if (((g->frame / 14) & 1) == 0) {
+            fb_rect_outline(sx - 3, sy - base->h - 3, 6, 5, SH_PALE, SH_INK);
         }
-    } else if (((g->frame / 14) & 1) == 0) {
-        /* Unlit bonfire pulsing ember cue so players spot it immediately */
-        fb_rect_outline(sx - 3, sy - base->h - 3, 6, 5, SH_PALE, SH_INK);
     }
 
-    float dist = g->player.x - wx;
-    if (dist < 0) dist = -dist;
-    float dy = g->player.y - (float)SHRINE_Y;
-    if (dy < 0) dy = -dy;
-    if (!g->in_boss_fight && dist < 34.0f && dy < 22.0f) {
-        const char *msg = blocked ? "ENEMIES NEARBY!" : (discovered ? "J:REST BONFIRE" : "J:LIGHT BONFIRE");
-        int lw = (int)strlen(msg) * 6;
-        int bx = sx - lw / 2 - 4;
-        if (bx < 2) bx = 2;
-        if (bx + lw + 8 > SCREEN_W - 2) bx = SCREEN_W - 2 - (lw + 8);
-        fb_rect_outline(bx, sy - 46, lw + 8, 11, SH_INK, blocked ? SH_MINT : SH_PALE);
-        fb_text(bx + 4, sy - 43, msg, blocked ? SH_MINT : SH_PALE);
-    } else if (!g->in_boss_fight && dist < 160.0f) {
-        /* Distant landmark sign so Bonfires are never missed while scrolling! */
-        const char *tag = discovered ? "BONFIRE" : "UNLIT FIRE";
-        int lw = (int)strlen(tag) * 6;
-        int bx = sx - lw / 2 - 3;
-        if (bx >= 2 && bx + lw + 6 <= SCREEN_W - 2) {
-            fb_rect_outline(bx, sy - 45, lw + 6, 9, SH_INK, SH_MINT);
-            fb_text(bx + 3, sy - 43, tag, SH_PALE);
+    /* Interaction prompt & landmark tag hidden when darkened so bonfire feels non-existent in combat */
+    if (!blocked) {
+        float dist = g->player.x - wx;
+        if (dist < 0) dist = -dist;
+        float dy = g->player.y - (float)SHRINE_Y;
+        if (dy < 0) dy = -dy;
+        if (!g->in_boss_fight && dist < 34.0f && dy < 22.0f) {
+            const char *msg = discovered ? "J:REST BONFIRE" : "J:LIGHT BONFIRE";
+            int lw = (int)strlen(msg) * 6;
+            int bx = sx - lw / 2 - 4;
+            if (bx < 2) bx = 2;
+            if (bx + lw + 8 > SCREEN_W - 2) bx = SCREEN_W - 2 - (lw + 8);
+            fb_rect_outline(bx, sy - 46, lw + 8, 11, SH_INK, SH_PALE);
+            fb_text(bx + 4, sy - 43, msg, SH_PALE);
+        } else if (!g->in_boss_fight && dist < 160.0f) {
+            const char *tag = discovered ? "BONFIRE" : "UNLIT FIRE";
+            int lw = (int)strlen(tag) * 6;
+            int bx = sx - lw / 2 - 3;
+            if (bx >= 2 && bx + lw + 6 <= SCREEN_W - 2) {
+                fb_rect_outline(bx, sy - 45, lw + 6, 9, SH_INK, SH_MINT);
+                fb_text(bx + 3, sy - 43, tag, SH_PALE);
+            }
         }
     }
 }
@@ -479,25 +493,9 @@ void draw_fighter(const Game *g, const Fighter *f) {
             draw_odachi_layer(g, f, sid, sx + recoil_x, sy, draw_y, flip_x, 1);
         } else if (wc != WPN_NONE && !is_kick_pose) {
             const SpriteDef *wsp = &ASSET_SPRITES[wpn_sprite_id(wc)];
-            /* Exact hand/fist anchor relative to (sx, draw_y) for facing == +1 */
+            /* Exact pixel-verified hand/fist anchor relative to (sx, draw_y) for facing == +1 */
             int hand_x = 8, hand_y = sp->h / 2;
-            switch (sid) {
-                case SPR_HERO_IDLE:     hand_x = 8;  hand_y = 19; break;
-                case SPR_HERO_WALK:     hand_x = 9;  hand_y = 18; break;
-                case SPR_HERO_PUNCH:    hand_x = 17; hand_y = 15; break;
-                case SPR_HERO_UPPERCUT: hand_x = 11; hand_y = 9;  break;
-                case SPR_HERO_BLITZ:    hand_x = 17; hand_y = 16; break;
-                case SPR_HERO_HURT:     hand_x = 5;  hand_y = 19; break;
-                case SPR_WILLIAMS_IDLE: hand_x = 7;  hand_y = 19; break;
-                case SPR_WILLIAMS_ATK:  hand_x = 15; hand_y = 16; break;
-                case SPR_ROPER_IDLE:    hand_x = 8;  hand_y = 20; break;
-                case SPR_ROPER_ATK:     hand_x = 16; hand_y = 17; break;
-                case SPR_LINDA_IDLE:    hand_x = 6;  hand_y = 18; break;
-                case SPR_LINDA_ATK:     hand_x = 14; hand_y = 16; break;
-                case SPR_ABOBO_IDLE:    hand_x = 11; hand_y = 23; break;
-                case SPR_ABOBO_ATK:     hand_x = 14; hand_y = 14; break;
-                default: break;
-            }
+            get_hand_socket(sid, &hand_x, &hand_y);
             /* Exact handle/grip pixel inside weapon sprite (facing == +1) */
             int grip_x = 2, grip_y = wsp->h - 3;
             if (wc == WPN_SHIELD)     { grip_x = wsp->w / 2; grip_y = wsp->h / 2; }

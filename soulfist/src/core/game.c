@@ -449,8 +449,8 @@ static void kill_enemy(Game *g, int idx, int dir) {
         SkillItem ns = {0};
         spawn_drop(g, DROP_WEAPON, e->x - 8, e->y, e->held_wpn, ns, 0);
     }
-    /* Drop enemy's farmable Skill Scroll! */
-    int sdrop_pct = e->is_boss ? 100 : (e->elite ? 55 : 14);
+    /* Skill Scrolls are ultra-rare prized drops! */
+    int sdrop_pct = e->is_boss ? 25 : (e->elite ? 8 : 2);
     if (def->drop_skill != SK_NONE && (int)(rng_next(g) % 100) < sdrop_pct) {
         WeaponItem nw = {0};
         SkillItem sk = { def->drop_skill, g->area_mod_table[g->area][(idx + g->area) & 3], (uint8_t)(g->area + 1) };
@@ -1286,11 +1286,8 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         if (!g->in_boss_fight) {
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
                 if (fabsf(p->x - g->shrine_x[s]) < 34.0f && fabsf(p->y - (float)SHRINE_Y) < 22.0f) {
-                    if (game_shrine_blocked(g, s)) {
-                        sound_play(SFX_BLOCK);
-                        show_banner(g, "CLEAR ENEMIES NEAR FIRE!");
-                        goto clamp_p;
-                    }
+                    /* Enemies nearby darken the bonfire: ignore it completely so J attacks normally! */
+                    if (game_shrine_blocked(g, s)) continue;
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
                     g->last_shrine_idx = s;

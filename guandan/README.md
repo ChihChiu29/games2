@@ -32,6 +32,10 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.21**: UI/UX & audio polish pass from hostile UI critic:
+  - **English Layout:** Positioned North seat's mini card deck dynamically from `measureText("Partner (N)")` so it never overlaps the label; auto-fitted `RoundOver` / `MatchOver` modal headlines & details to `modal.w - 48` so long English summaries never overflow the modal frame.
+  - **Audio & Feedback:** Cleared queued SFX and reset `bgmFadeIn_` on mute/unmute for pop-free transitions; added missing `ButtonClick`/`CardSelect`/`CardDeselect` SFX on Next Round, Play Again, Menu, Rules dismissal, TributeReturn card pick, and gamepad/keyboard `ACT_SELECT`.
+  - **Desktop / Input Polish:** Cleared `pressedBtnId_` when pointer leaves button or window loses focus; set desktop window icon via `SDL_SetWindowIcon` (`art_king.gimg`).
 - **v3.20**: Adversarial stress-test & edge-case fixes:
   - **Save/Load:** Fixed `readCombo()` rejecting valid saves containing a JokerBomb (`bombTier=100`) or 9/10-Bomb (`bombTier=7..8`), and added cross-field validation for `TributeReturn` (`pendingReturnToSeat_ >= 0`), `RoundOver` (`finishOrder >= 0`), and `Dan54` tribute indices (`< 54`).
   - **Rules / AI:** Fixed rare permanent soft-lock in `humanReturnTribute()` when holding zero non-wild cards `<= 10` (matches AI fallback); prevented `generateLegalPlays()` from downgrading Straight Flushes into plain tier-0 `Straight`s.

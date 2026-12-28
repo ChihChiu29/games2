@@ -100,6 +100,15 @@ void AudioEngine::setPaused(bool paused) {
 
 void AudioEngine::setMuted(bool muted) {
     muted_.store(muted);
+    {
+        std::lock_guard<std::mutex> lk(mutex_);
+        activeVoices_.clear();
+    }
+    if (!muted && dev_ != 0) {
+        SDL_LockAudioDevice(dev_);
+        bgmFadeIn_ = 0.0f;
+        SDL_UnlockAudioDevice(dev_);
+    }
 }
 
 void AudioEngine::playSfx(SfxId id) {

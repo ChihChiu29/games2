@@ -66,7 +66,7 @@ private:
     void drawTexturedPanel(const SDL_Rect& r, SDL_Color tint, SDL_Color border, int borderW = 2);
     void drawCoinToken(const SDL_Rect& r, BtnStyle style, bool enabled = true, bool highlighted = false, bool pressed = false);
     void drawButton(const UiButton& b);
-    SDL_Texture* loadArtTex(const std::string& path);
+    SDL_Texture* loadArtTex(const std::string& path, bool setAsWindowIcon = false);
     void loadSkinTextures();
     void freeSkinTextures();
 

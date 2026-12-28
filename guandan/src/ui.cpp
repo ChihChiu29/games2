@@ -172,9 +172,9 @@ void GuandanApp::freeSkinTextures() {
 void GuandanApp::loadSkinTextures() {
     freeSkinTextures();
     const std::string sub = "/art/vintage/";
-    auto loadArt = [&](const char* name) -> SDL_Texture* {
-        SDL_Texture* t = loadArtTex(assetDir_ + sub + name);
-        if (!t) t = loadArtTex(std::string("assets") + sub + name);
+    auto loadArt = [&](const char* name, bool setAsIcon = false) -> SDL_Texture* {
+        SDL_Texture* t = loadArtTex(assetDir_ + sub + name, setAsIcon);
+        if (!t) t = loadArtTex(std::string("assets") + sub + name, setAsIcon);
         return t;
     };
     texBgTitle_    = loadArt("bg_title.gimg");
@@ -186,7 +186,7 @@ void GuandanApp::loadSkinTextures() {
     texCardJoker_  = loadArt("card_joker.gimg");
     texCardBack_   = loadArt("card_back.gimg");
 
-    texArtKing_    = loadArt("art_king.gimg");
+    texArtKing_    = loadArt("art_king.gimg", true);
     texArtQueen_   = loadArt("art_queen.gimg");
     texArtJack_    = loadArt("art_jack.gimg");
     texArtAce_     = loadArt("art_ace.gimg");
@@ -206,7 +206,7 @@ void GuandanApp::loadSkinTextures() {
     texTitleEn_    = loadArt("title_en.gimg");
 }
 
-SDL_Texture* GuandanApp::loadArtTex(const std::string& path) {
+SDL_Texture* GuandanApp::loadArtTex(const std::string& path, bool setAsWindowIcon) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) return nullptr;
     std::streamsize sz = in.tellg();
@@ -229,6 +229,13 @@ SDL_Texture* GuandanApp::loadArtTex(const std::string& path) {
     SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormatFrom(
         rgba.data(), w, h, 32, w * 4, SDL_PIXELFORMAT_ABGR8888);
     if (!surf) return nullptr;
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
+    if (setAsWindowIcon && window_) {
+        SDL_SetWindowIcon(window_, surf);
+    }
+#else
+    (void)setAsWindowIcon;
+#endif
     SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer_, surf);
     SDL_FreeSurface(surf);
     if (tex) {
@@ -530,6 +537,7 @@ void GuandanApp::onButtonClicked(int id) {
             }
             break;
         case BTN_NEXT_ROUND:
+            audio_.playSfx(SfxId::ButtonClick);
             engine_.startNextRound();
             sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
             selectedIds_.clear();
@@ -540,6 +548,7 @@ void GuandanApp::onButtonClicked(int id) {
             autoSave();
             break;
         case BTN_NEW_MATCH:
+            audio_.playSfx(SfxId::ButtonClick);
             engine_.startNewMatch(engine_.difficulty());
             sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
             selectedIds_.clear();
@@ -550,6 +559,7 @@ void GuandanApp::onButtonClicked(int id) {
             autoSave();
             break;
         case BTN_MENU:
+            audio_.playSfx(SfxId::ButtonClick);
             autoSave();
             engine_ = GameEngine{};
             selectedIds_.clear();
@@ -645,6 +655,7 @@ void GuandanApp::handlePointerDown(int x, int y) {
         SDL_Rect modal{ ox + 150, oy + 96, 980, 528 };
         SDL_Rect closeBtn{ ox + 606, oy + 550, 68, 68 };
         if (ptInRect(x, y, closeBtn) || !ptInRect(x, y, modal)) {
+            audio_.playSfx(SfxId::ButtonClick);
             showRulesModal_ = false;
             rebuildButtons();
         }
@@ -666,7 +677,12 @@ void GuandanApp::handlePointerDown(int x, int y) {
             auto it = std::find(selectedIds_.begin(), selectedIds_.end(), cid);
             if (engine_.phase() == Phase::TributeReturn) {
                 selectedIds_.clear();
-                if (it == selectedIds_.end()) selectedIds_.push_back(cid);
+                if (it == selectedIds_.end()) {
+                    selectedIds_.push_back(cid);
+                    audio_.playSfx(SfxId::CardSelect);
+                } else {
+                    audio_.playSfx(SfxId::CardDeselect);
+                }
             } else {
                 draggingCards_ = true;
                 lastDragCardIdx_ = idx;
@@ -692,6 +708,16 @@ void GuandanApp::handlePointerDown(int x, int y) {
 }
 
 void GuandanApp::handlePointerMove(int x, int y) {
+    if (pressedBtnId_ != 0) {
+        bool stillOver = false;
+        for (const auto& b : buttons_) {
+            if (b.id == pressedBtnId_ && ptInRect(x, y, b.rect)) {
+                stillOver = true;
+                break;
+            }
+        }
+        if (!stillOver) pressedBtnId_ = 0;
+    }
     if (!draggingCards_ || engine_.phase() != Phase::Playing) return;
     int idx = hitTestHandCard(x, y);
     if (idx >= 0 && idx != lastDragCardIdx_) {
@@ -722,6 +748,7 @@ void GuandanApp::handleKeyOrButton(int action) {
         useCursor_ = true;
         if (showRulesModal_) {
             if (action == ACT_SELECT || action == ACT_PLAY || action == ACT_PASS || action == ACT_MENU) {
+                audio_.playSfx(SfxId::ButtonClick);
                 showRulesModal_ = false;
                 rebuildButtons();
             }
@@ -810,10 +837,20 @@ void GuandanApp::handleKeyOrButton(int action) {
                 auto it = std::find(selectedIds_.begin(), selectedIds_.end(), cid);
                 if (ph == Phase::TributeReturn) {
                     selectedIds_.clear();
-                    if (it == selectedIds_.end()) selectedIds_.push_back(cid);
+                    if (it == selectedIds_.end()) {
+                        selectedIds_.push_back(cid);
+                        audio_.playSfx(SfxId::CardSelect);
+                    } else {
+                        audio_.playSfx(SfxId::CardDeselect);
+                    }
                 } else {
-                    if (it != selectedIds_.end()) selectedIds_.erase(it);
-                    else selectedIds_.push_back(cid);
+                    if (it != selectedIds_.end()) {
+                        selectedIds_.erase(it);
+                        audio_.playSfx(SfxId::CardDeselect);
+                    } else {
+                        selectedIds_.push_back(cid);
+                        audio_.playSfx(SfxId::CardSelect);
+                    }
                 }
                 rebuildButtons();
             }
@@ -865,6 +902,17 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             loadSkinTextures();
             font_.clearCache();
             updateViewportMetrics();
+            break;
+        case SDL_WINDOWEVENT:
+            if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                pressedBtnId_ = 0;
+                draggingCards_ = false;
+                lastDragCardIdx_ = -1;
+                stickDirX_ = 0;
+                stickDirY_ = 0;
+            } else if (ev.window.event == SDL_WINDOWEVENT_LEAVE) {
+                pressedBtnId_ = 0;
+            }
             break;
         case SDL_MOUSEBUTTONDOWN:
             if (ev.button.button == SDL_BUTTON_LEFT) {
@@ -1399,8 +1447,8 @@ void GuandanApp::renderTitleScreen() {
         drawButton(b);
     }
 
-    font_.drawText("v3.20  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.20  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+    font_.drawText("v3.21  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText("v3.21  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {
@@ -1511,7 +1559,10 @@ void GuandanApp::renderSeatPanel(int seat) {
         const char* sub = (rank > 0) ? finishTitleTr(rank) : (active ? tr("出牌中...", "Thinking...") : tr("队友", "Ally"));
         font_.drawText(sub, ox + 634, 46, 15, { 10, 8, 6, 220 });
         font_.drawText(sub, ox + 633, 45, 15, active ? SDL_Color{ 252, 218, 102, 255 } : SDL_Color{ 188, 214, 236, 255 });
-        if (rank == 0) drawMiniDeck(ox + 736, 20, rem);
+        if (rank == 0) {
+            int nameW = font_.measureText(seatNameTr(seat), 19);
+            drawMiniDeck(ox + 633 + std::max(104, nameW + 14), 20, rem);
+        }
     } else {
         // West (seat 3) & East (seat 1): pinned to left/right edges, centered in upper-middle table
         bool isWest = (seat == 3);
@@ -1597,9 +1648,14 @@ void GuandanApp::renderOverlay() {
     drawTexturedPanel(modal, { 24, 22, 18, 250 }, { 226, 184, 86, 255 }, 3);
 
     const auto& sum = engine_.lastSummary();
-    font_.drawText(sum.headline, cx + 2, oy + 208, 34, { 10, 8, 4, 230 }, TextAlign::Center);
-    font_.drawText(sum.headline, cx, oy + 206, 34, { 250, 214, 102, 255 }, TextAlign::Center);
-    font_.drawText(sum.detail, cx, oy + 260, 21, { 234, 226, 208, 255 }, TextAlign::Center);
+    int maxTxtW = modal.w - 48;
+    int hdrSz = 34;
+    while (hdrSz > 18 && font_.measureText(sum.headline, hdrSz) > maxTxtW) hdrSz -= 2;
+    int detSz = 21;
+    while (detSz > 14 && font_.measureText(sum.detail, detSz) > maxTxtW) detSz -= 1;
+    font_.drawText(sum.headline, cx + 2, oy + 208 + (34 - hdrSz) / 2, hdrSz, { 10, 8, 4, 230 }, TextAlign::Center);
+    font_.drawText(sum.headline, cx, oy + 206 + (34 - hdrSz) / 2, hdrSz, { 250, 214, 102, 255 }, TextAlign::Center);
+    font_.drawText(sum.detail, cx, oy + 260, detSz, { 234, 226, 208, 255 }, TextAlign::Center);
 
     for (int i = 0; i < 4; ++i) {
         int s = sum.finishOrder[i];

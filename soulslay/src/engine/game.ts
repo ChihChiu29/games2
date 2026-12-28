@@ -40,8 +40,8 @@ export const ENEMY_TRIGGER_RADIUS = 48;
 export const ELITE_TRIGGER_RADIUS = 56;
 export const BOSS_TRIGGER_RADIUS = 72;
 export const BOSS_FOG_WARNING_RADIUS = 114;
-export const FOG_LANTERN_RADIUS = 230;
-export const FOG_CIRCLE_MIN_SPACING = 64;
+export const FOG_LANTERN_RADIUS = 108;
+export const FOG_CIRCLE_MIN_SPACING = 40;
 export const MAX_EXPLORED_FOG_CIRCLES = 1200;
 
 function shouldAddFogCircle(

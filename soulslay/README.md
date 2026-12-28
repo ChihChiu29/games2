@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.42 (In-World Discard/Choice Tabletop Ritual & Tight Dual-Layer Fog of War — OTA Only)
+- **In-World Discard / Choice Tabletop Ritual (`CombatScreen.tsx`, `styles.css`):** Replaced the full-screen blurred blackout modal with a bottom-weighted vignette keeping enemy intents, HP, and hero readable above; replaced the geometric hexagon + redundant prose with a compact hand-torn parchment banner + diegetic diamond selection pips; replaced the generic `✓` checkbox with custom hand-inked SVG action seals + smoky ash-dim discard rim; added organic card-fan tilt (≤7 cards) with generous zero-clip padding; wired live card metrics to `activeTargetEnemy`; added double-click (1-card choices) and `1–9` / `Enter` / `Space` keyboard support.
+- **Tight "Find by Surprise" Dual-Layer Fog of War (`game.ts`, `WorldMapScreen.tsx`):** Tightened `FOG_LANTERN_RADIUS` (`230 → 108`) and `FOG_CIRCLE_MIN_SPACING` (`64 → 40`) to match surprise-trigger exploration, and upgraded `<mask id="worldFogMask">` to a dual-layer shadow (full candlelit clarity in the tight live lantern around the player, soft `0.64` twilight veil over previously explored paths, and deeper `0.94` rolling mist over unexplored lands).
+
 ### Content v4.2.41 (Multi-Card Enemy Intent & Spoils Inspector, Defect-Only Orbs, Closer Combat Framing & Discard/Choice Tabletop Ritual — OTA Only)
 - **Multi-Card Enemy Intent & Spoils Inspector (`glossary.ts`, `CombatScreen.tsx`, `OverlayScreens.tsx`, `styles.css`):** Replaced pipe-delimited `| Drops: ...` spreadsheet text on enemy intent inspection with a multi-card tabletop spread: a hand-cut parchment **Intent Card** (with enemy portrait medallion) paired beside a **Possible Spoils** tray displaying the actual illustrated `CardView` game cards droppable for your class.
 - **Defect-Only Orb Slots & UI (`combat.ts`, `CombatScreen.tsx`, `engine.test.ts`):** Restricted starting Arcane Orb slots (`3`) and the orbiting Orb astrolabe UI strictly to the **Defect** class; Ironclad, Silent, Watcher, Necrobinder, and Regent now start with `0` orb slots and never display empty orb sockets.

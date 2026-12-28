@@ -3256,7 +3256,7 @@ a:focus-visible,
   pointer-events: none;
 }
 
-/* === v3.1.0 INTERACTIVE TABLETOP CARD CHOICE OVERLAY === */
+/* === v4.2.42 IN-WORLD TABLETOP CARD CHOICE RITUAL (NO BLACKOUT MODAL!) === */
 .combat-choice-stage {
   position: fixed;
   inset: 0;
@@ -3264,31 +3264,43 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 20px 28px;
-  background: radial-gradient(ellipse at center, rgba(20, 14, 10, 0.84) 0%, rgba(8, 5, 4, 0.94) 100%);
-  backdrop-filter: blur(4px);
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 20px 24px 26px;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 5, 4, 0.16) 0%,
+    rgba(10, 7, 5, 0.44) 42%,
+    rgba(9, 6, 5, 0.84) 76%,
+    rgba(6, 4, 3, 0.94) 100%
+  );
 }
 
 .combat-choice-ribbon {
-  text-align: center;
-  padding: 12px 42px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 28px 10px 30px;
   background:
-    radial-gradient(ellipse at 50% 15%, rgba(255, 248, 224, 0.55), transparent 65%),
-    linear-gradient(180deg, #f0dfc0 0%, #d4ba88 100%);
+    radial-gradient(ellipse at 32% 18%, rgba(255, 248, 224, 0.58), transparent 65%),
+    linear-gradient(180deg, #f0dfc0 0%, #d2b682 100%);
   border: none;
   box-shadow:
-    inset 0 0 0 2px #7d572c,
-    inset 0 0 0 4.5px rgba(248, 236, 208, 0.72),
-    inset 0 0 0 6px rgba(105, 68, 28, 0.55);
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
-  clip-path: polygon(18px 0%, calc(100% - 18px) 0%, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0% 50%);
+    inset 0 0 0 2px #7a5429,
+    inset 0 0 0 4.5px rgba(248, 236, 208, 0.7),
+    inset 0 0 0 6px rgba(105, 68, 28, 0.5);
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.85));
+  clip-path: polygon(
+    14px 1px, 34% 0%, 67% 2px, calc(100% - 14px) 0%,
+    100% 38%, calc(100% - 7px) 62%, calc(100% - 14px) 100%,
+    62% calc(100% - 2px), 28% 100%, 14px calc(100% - 1px),
+    6px 64%, 0% 36%
+  );
 }
 
 .combat-choice-title {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 16.5px;
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3296,58 +3308,96 @@ a:focus-visible,
   text-shadow: 0 1px 0 rgba(255, 246, 220, 0.65);
 }
 
-.combat-choice-subtitle {
-  font-family: var(--font-body);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #4f3119;
-  margin-top: 2px;
+.combat-choice-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.combat-choice-pip {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: rgba(84, 52, 24, 0.25);
+  box-shadow: inset 0 0 0 1.5px #6f4820;
+  transition: background 0.16s ease, transform 0.16s ease, filter 0.16s ease;
+}
+
+.combat-choice-pip.filled {
+  background: radial-gradient(circle at 35% 30%, #f5b95b 0%, #b8291d 78%);
+  box-shadow: inset 0 0 0 1px #ffe7b0;
+  transform: rotate(45deg) scale(1.18);
+  filter: drop-shadow(0 0 5px rgba(224, 92, 46, 0.75));
+}
+
+.combat-choice-pip-count {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: #5a2b12;
+  margin-left: 2px;
 }
 
 .combat-choice-spread {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: center;
-  gap: 14px;
-  max-width: 92vw;
-  max-height: 58vh;
+  align-items: flex-end;
+  gap: 12px;
+  max-width: 94vw;
+  max-height: 54vh;
   overflow-y: auto;
-  padding: 16px 14px;
+  overflow-x: visible;
+  padding: 26px 22px 18px;
+}
+
+.combat-choice-spread.fanned {
+  flex-wrap: nowrap;
+  overflow: visible;
+  gap: 8px;
 }
 
 .combat-choice-card-slot {
   position: relative;
   cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-rot, 0deg));
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 
 .combat-choice-card-slot:hover {
-  transform: translateY(-6px) scale(1.03);
+  z-index: 6;
+  transform: translateY(calc(var(--fan-drop, 0px) - 8px)) rotate(0deg) scale(1.04);
 }
 
 .combat-choice-card-slot.picked {
-  transform: translateY(-10px) scale(1.05);
-  filter: drop-shadow(0 0 16px rgba(242, 193, 78, 0.78));
+  z-index: 7;
+  transform: translateY(calc(var(--fan-drop, 0px) - 12px)) rotate(0deg) scale(1.05);
+  filter: drop-shadow(0 0 16px rgba(242, 193, 78, 0.8));
+}
+
+.combat-choice-card-slot.picked.kind-discard {
+  filter: saturate(0.72) brightness(0.92) drop-shadow(0 0 14px rgba(208, 66, 46, 0.85));
+}
+
+.combat-choice-card-slot.picked.kind-exhaust {
+  filter: saturate(0.85) drop-shadow(0 0 16px rgba(255, 114, 38, 0.92));
 }
 
 .combat-choice-wax-mark {
   position: absolute;
-  top: -10px;
-  right: -8px;
-  z-index: 8;
-  width: 28px;
-  height: 28px;
+  top: -12px;
+  right: -9px;
+  z-index: 9;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e04a3b 0%, #8f1b15 78%);
+  background: radial-gradient(circle at 35% 30%, #e04a3b 0%, #8f1b15 74%, #520d09 100%);
   border: 2px solid #f7d99c;
-  color: #fff8e7;
-  font-weight: 900;
-  font-size: 14px;
+  color: #fff6dc;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }
 

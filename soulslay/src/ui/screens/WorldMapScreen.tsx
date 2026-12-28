@@ -612,11 +612,17 @@ export function WorldMapScreen({
     return items;
   }, [isOverview, visibleNodes]);
 
-  // Memoize static explored Fog-of-War cutout circles so 60 FPS hero movement only updates the 1 live lantern circle
+  // Memoize static explored Fog-of-War cutout circles (twilight veil so explored paths stay moody while live lantern glows brightly)
   const staticExploredFogCircles = useMemo(
     () =>
       state.exploredFog.map((c, idx) => (
-        <circle key={idx} cx={c.x} cy={c.y} r={c.r} fill="url(#fogSoftCutout)" />
+        <circle
+          key={idx}
+          cx={c.x}
+          cy={c.y}
+          r={Math.min(c.r, FOG_LANTERN_RADIUS)}
+          fill="url(#fogExploredCutout)"
+        />
       )),
     [state.exploredFog],
   );
@@ -787,12 +793,20 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
             </radialGradient>
 
-            {/* Soft Feathered Lantern Fog of War Cutout (Normal Mode) */}
+            {/* Tight Candlelit Lantern Fog of War Cutout (Normal Mode — intimate "find by surprise" view range) */}
             <radialGradient id="fogSoftCutout" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="black" stopOpacity="1" />
-              <stop offset="48%" stopColor="black" stopOpacity="0.96" />
-              <stop offset="72%" stopColor="black" stopOpacity="0.62" />
-              <stop offset="88%" stopColor="black" stopOpacity="0.22" />
+              <stop offset="46%" stopColor="black" stopOpacity="0.96" />
+              <stop offset="72%" stopColor="black" stopOpacity="0.58" />
+              <stop offset="88%" stopColor="black" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="black" stopOpacity="0" />
+            </radialGradient>
+
+            {/* Twilight Veil for Previously Explored Paths (keeps terrain readable while preserving fog tension) */}
+            <radialGradient id="fogExploredCutout" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="black" stopOpacity="0.64" />
+              <stop offset="56%" stopColor="black" stopOpacity="0.54" />
+              <stop offset="82%" stopColor="black" stopOpacity="0.22" />
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
 
@@ -814,7 +828,7 @@ export function WorldMapScreen({
             </radialGradient>
 
             <pattern id="worldFogBanks" width="640" height="640" patternUnits="userSpaceOnUse">
-              <rect width="640" height="640" fill="#2d2926" fillOpacity="0.88" />
+              <rect width="640" height="640" fill="#211d1b" fillOpacity="0.94" />
               <ellipse cx="120" cy="140" rx="220" ry="135" fill="url(#fogPuffLight)" />
               <ellipse cx="460" cy="110" rx="240" ry="145" fill="url(#fogPuffDeep)" />
               <ellipse cx="320" cy="310" rx="260" ry="155" fill="url(#fogPuffLight)" />

@@ -520,7 +520,35 @@ export function CombatScreen({
         return;
       }
 
-      if (enemyTurnBusy || pendingChoice) return;
+      if (pendingChoice) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const valid =
+            choiceSelected.length >= pendingChoice.minSelect &&
+            choiceSelected.length <= pendingChoice.maxSelect;
+          if (valid && onResolveChoice) {
+            e.preventDefault();
+            onResolveChoice(choiceSelected);
+          }
+          return;
+        }
+        if (/^[1-9]$/.test(e.key)) {
+          const idx = Number(e.key) - 1;
+          const cand = pendingChoice.candidates[idx];
+          if (cand) {
+            e.preventDefault();
+            playSfx('click');
+            setChoiceSelected((prev) => {
+              if (prev.includes(cand.uid)) return prev.filter((u) => u !== cand.uid);
+              if (pendingChoice.maxSelect === 1) return [cand.uid];
+              if (prev.length >= pendingChoice.maxSelect) return [...prev.slice(1), cand.uid];
+              return [...prev, cand.uid];
+            });
+          }
+        }
+        return;
+      }
+
+      if (enemyTurnBusy) return;
 
       const lower = e.key.toLowerCase();
       if (lower === 'e' || e.key === ' ') {
@@ -572,7 +600,7 @@ export function CombatScreen({
     pendingChoice,
     selectedCardUid,
     selectedEnemyUid,
-    choiceSelected.length,
+    choiceSelected,
     registry,
     onPlayCard,
     onEndTurn,
@@ -1407,100 +1435,177 @@ export function CombatScreen({
         </svg>
       )}
 
-      {/* v3.1.0 Interactive Tabletop Card Choice Overlay (Discard, Exhaust, Upgrade, Scry, Fetch) */}
-      {pendingChoice && (
-        <div className="combat-choice-stage" data-testid="combat-choice-overlay">
-          <div className="combat-choice-ribbon">
-            <div className="combat-choice-title">{pendingChoice.title}</div>
-            <div className="combat-choice-subtitle">{pendingChoice.subtitle}</div>
-          </div>
-
-          <div className="combat-choice-spread">
-            {pendingChoice.candidates.map((card) => {
-              const def = registry.cards[card.defId];
-              if (!def) return null;
-              const isPicked = choiceSelected.includes(card.uid);
-              const toggleChoiceCard = () => {
-                playSfx('click');
-                setChoiceSelected((prev) => {
-                  if (prev.includes(card.uid)) {
-                    return prev.filter((u) => u !== card.uid);
-                  }
-                  if (pendingChoice.maxSelect === 1) {
-                    return [card.uid];
-                  }
-                  if (prev.length >= pendingChoice.maxSelect) {
-                    return [...prev.slice(1), card.uid];
-                  }
-                  return [...prev, card.uid];
-                });
-              };
-              return (
-                <div
-                  key={card.uid}
-                  className={`combat-choice-card-slot ${isPicked ? 'picked' : ''}`}
-                >
-                  {isPicked && <div className="combat-choice-wax-mark">✓</div>}
-                  <CardView
-                    card={card}
-                    def={def}
-                    playable
-                    selected={isPicked}
-                    onClick={toggleChoiceCard}
-                    liveMetrics={computeLiveCardMetrics(state, combat, card, def, null)}
-                  />
+      {/* Interactive In-World Tabletop Card Choice Overlay (Discard, Exhaust, Upgrade, Scry, Fetch) */}
+      {pendingChoice && (() => {
+        const activeTargetEnemy =
+          combat.enemies.find((e) => e.uid === activeTargetId && e.hp > 0) ?? null;
+        const totalCands = pendingChoice.candidates.length;
+        const useFan = totalCands > 1 && totalCands <= 7;
+        const fanMid = (totalCands - 1) / 2;
+        const isDiscardLike =
+          pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry';
+        const isExhaustLike = pendingChoice.kind === 'exhaust_from_hand';
+        const pipTotal = Math.min(pendingChoice.maxSelect, 5);
+        const renderSealSvg = () => {
+          if (isDiscardLike) {
+            return (
+              <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
+                <path d="M9 3v8M5.5 8.5L9 12l3.5-3.5M4 14.5h10" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            );
+          }
+          if (isExhaustLike) {
+            return (
+              <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
+                <path d="M9 2.2c2.5 2.7 4 4.8 4 7.3a4 4 0 0 1-8 0c0-1.6.7-3 1.8-4.2.1 1.1.7 1.8 1.5 2 .1-1.8.2-3.4.7-5.1z" fill="currentColor" />
+              </svg>
+            );
+          }
+          if (pendingChoice.kind === 'upgrade_in_hand') {
+            return (
+              <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
+                <path d="M9 2l1.8 4.6L15.5 8l-4.7 1.4L9 14l-1.8-4.6L2.5 8l4.7-1.4z" fill="currentColor" />
+              </svg>
+            );
+          }
+          return (
+            <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
+              <path d="M9 15V5M5.5 8.5L9 5l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          );
+        };
+        return (
+          <div className="combat-choice-stage" data-testid="combat-choice-overlay">
+            <div className="combat-choice-ribbon">
+              <div className="combat-choice-title">{pendingChoice.title}</div>
+              {pipTotal > 0 && (
+                <div className="combat-choice-pips" aria-label={`${choiceSelected.length} of ${pendingChoice.maxSelect} selected`}>
+                  {Array.from({ length: pipTotal }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`combat-choice-pip ${i < choiceSelected.length ? 'filled' : ''}`}
+                    />
+                  ))}
+                  {pendingChoice.maxSelect > 5 && (
+                    <span className="combat-choice-pip-count">
+                      {choiceSelected.length}/{pendingChoice.maxSelect}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
 
-          <div className="combat-choice-actions">
-            <button
-              type="button"
-              className="combat-choice-confirm-btn"
-              disabled={
-                choiceSelected.length < pendingChoice.minSelect ||
-                choiceSelected.length > pendingChoice.maxSelect
-              }
-              onClick={() => onResolveChoice?.(choiceSelected)}
-            >
-              {(() => {
-                const n = choiceSelected.length;
-                const need = pendingChoice.minSelect;
-                if (pendingChoice.allowZero && n === 0) return 'Keep All';
-                if (n < need) {
-                  return `Choose ${need - n} ${need - n === 1 ? 'Card' : 'Cards'}`;
+            <div className={`combat-choice-spread ${useFan ? 'fanned' : ''}`}>
+              {pendingChoice.candidates.map((card, idx) => {
+                const def = registry.cards[card.defId];
+                if (!def) return null;
+                const isPicked = choiceSelected.includes(card.uid);
+                const fanRel = useFan ? idx - fanMid : 0;
+                const fanRot = useFan ? fanRel * 2.4 : 0;
+                const fanDrop = useFan ? Math.round(fanRel * fanRel * 2.2) : 0;
+                const toggleChoiceCard = () => {
+                  playSfx('click');
+                  setChoiceSelected((prev) => {
+                    if (prev.includes(card.uid)) {
+                      return prev.filter((u) => u !== card.uid);
+                    }
+                    if (pendingChoice.maxSelect === 1) {
+                      return [card.uid];
+                    }
+                    if (prev.length >= pendingChoice.maxSelect) {
+                      return [...prev.slice(1), card.uid];
+                    }
+                    return [...prev, card.uid];
+                  });
+                };
+                const handleDoubleClick = () => {
+                  if (pendingChoice.maxSelect === 1 && pendingChoice.minSelect <= 1 && onResolveChoice) {
+                    playSfx('click');
+                    onResolveChoice([card.uid]);
+                  }
+                };
+                return (
+                  <div
+                    key={card.uid}
+                    className={`combat-choice-card-slot ${isPicked ? 'picked' : ''} ${
+                      isDiscardLike ? 'kind-discard' : isExhaustLike ? 'kind-exhaust' : ''
+                    }`}
+                    style={
+                      useFan
+                        ? ({
+                            '--fan-rot': `${fanRot}deg`,
+                            '--fan-drop': `${fanDrop}px`,
+                          } as React.CSSProperties)
+                        : undefined
+                    }
+                    onDoubleClick={handleDoubleClick}
+                  >
+                    {isPicked && (
+                      <div className="combat-choice-wax-mark" aria-hidden="true">
+                        {renderSealSvg()}
+                      </div>
+                    )}
+                    <CardView
+                      card={card}
+                      def={def}
+                      playable
+                      selected={isPicked}
+                      onClick={toggleChoiceCard}
+                      liveMetrics={computeLiveCardMetrics(state, combat, card, def, activeTargetEnemy)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="combat-choice-actions">
+              <button
+                type="button"
+                className="combat-choice-confirm-btn"
+                disabled={
+                  choiceSelected.length < pendingChoice.minSelect ||
+                  choiceSelected.length > pendingChoice.maxSelect
                 }
-                const single = pendingChoice.maxSelect === 1;
-                if (
-                  pendingChoice.kind === 'put_on_draw_from_hand' ||
-                  pendingChoice.kind === 'put_on_draw_from_discard'
-                ) {
-                  return single ? 'Place Atop Deck' : `Place ${n} Atop Deck`;
-                }
-                if (
-                  pendingChoice.kind === 'fetch_from_draw' ||
-                  pendingChoice.kind === 'fetch_from_discard'
-                ) {
-                  return single ? 'Draw to Hand' : `Draw ${n} to Hand`;
-                }
-                if (pendingChoice.kind === 'wish_choice') {
-                  return 'Claim Wish';
-                }
-                const verb =
-                  pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
-                    ? 'Discard'
-                    : pendingChoice.kind === 'exhaust_from_hand'
-                      ? 'Exhaust'
-                      : 'Forge';
-                return single
-                  ? `${verb} Card`
-                  : `${verb} ${n} ${n === 1 ? 'Card' : 'Cards'}`;
-              })()}
-            </button>
+                onClick={() => onResolveChoice?.(choiceSelected)}
+              >
+                {(() => {
+                  const n = choiceSelected.length;
+                  const need = pendingChoice.minSelect;
+                  if (pendingChoice.allowZero && n === 0) return 'Keep All';
+                  if (n < need) {
+                    return `Choose ${need - n} ${need - n === 1 ? 'Card' : 'Cards'}`;
+                  }
+                  const single = pendingChoice.maxSelect === 1;
+                  if (
+                    pendingChoice.kind === 'put_on_draw_from_hand' ||
+                    pendingChoice.kind === 'put_on_draw_from_discard'
+                  ) {
+                    return single ? 'Place Atop Deck' : `Place ${n} Atop Deck`;
+                  }
+                  if (
+                    pendingChoice.kind === 'fetch_from_draw' ||
+                    pendingChoice.kind === 'fetch_from_discard'
+                  ) {
+                    return single ? 'Draw to Hand' : `Draw ${n} to Hand`;
+                  }
+                  if (pendingChoice.kind === 'wish_choice') {
+                    return 'Claim Wish';
+                  }
+                  const verb =
+                    pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
+                      ? 'Discard'
+                      : pendingChoice.kind === 'exhaust_from_hand'
+                        ? 'Exhaust'
+                        : 'Forge';
+                  return single
+                    ? `${verb} Card`
+                    : `${verb} ${n} ${n === 1 ? 'Card' : 'Cards'}`;
+                })()}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

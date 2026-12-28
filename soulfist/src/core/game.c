@@ -155,7 +155,7 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
 
     Fighter *p = &g->player;
     p->x = start_boss_rematch ? 1310.0f : (g->shrine_x[shrine_idx] + 34.0f);
-    p->y = 142.0f;
+    p->y = (float)SHRINE_Y;
     p->z = 0.0f; p->vx = p->vy = p->vz = 0.0f;
     p->facing = 1;
     p->state = ST_IDLE; p->state_timer = 0; p->grab_target = -1;
@@ -177,10 +177,10 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
         return;
     }
 
-    /* Deterministic pre-generated enemy placements well outside Shrine 0 (88) & Shrine 1 (1160) safe zones! */
+    /* Deterministic pre-generated enemy placements >= 1 full screen (~304-312px) clear of both Bonfires! */
     uint32_t s = g->world_seed ^ ((uint32_t)(area_idx + 1) * 0x517CC1B7u);
     int base_def = area_idx * 6;
-    static const float ZONE_XS[9] = { 280, 355, 470, 545, 680, 760, 860, 940, 1005 };
+    static const float ZONE_XS[9] = { 400, 458, 516, 574, 632, 690, 748, 804, 856 };
     for (int k = 0; k < 9; k++) {
         int d = base_def + (int)(hash_u32(s + (uint32_t)k * 31u) % 6);
         int elite = (k == 4 || k == 8) ? 1 : 0; /* Guaranteed farmable Elites! */
@@ -203,7 +203,9 @@ void game_init(Game *g) {
     g->screen = GS_TITLE;
     g->world_seed = 0x501F157u;
     g->rng = g->world_seed;
-    g->has_save = game_has_save();
+    g->save_slot = 0;
+    save_set_active_slot(0);
+    save_refresh_slots(g);
     g->menu_cursor = 0;
     g->fade_level = 3;
     g->fade_dir = -1;
@@ -247,7 +249,11 @@ static void roll_unique_area_artifacts(Game *g) {
 }
 
 void game_new_world(Game *g, uint32_t seed) {
+    int slot = g->save_slot;
+    if (slot < 0 || slot >= NUM_SAVE_SLOTS) slot = save_get_active_slot();
     memset(g, 0, sizeof(*g));
+    g->save_slot = slot;
+    save_set_active_slot(slot);
     g->world_seed = seed ? seed : 0x501F157u;
     g->rng = g->world_seed;
     g->screen = GS_PLAYING;
@@ -269,13 +275,13 @@ void game_new_world(Game *g, uint32_t seed) {
     /* Starter Skill Kit: 1 Punch-branch & 1 Kick-branch starter skill (rest farmed!) */
     g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   g->area_mod_table[0][0], 1 };
     g->skills[SLOT_K_UP]  = (SkillItem){ SK_HURRICANE_UP, g->area_mod_table[0][1], 1 };
-    /* Starter Weapon in 10-slot bag: Dao blade */
-    g->bag[0] = make_seeded_weapon(g, 0, WPN_DAO, 1);
-    g->bag_count = 1;
-    g->eq_wpn = 0;
+    /* Start bare-handed so martial arts fists & feet lead combat and weapon drops feel rare! */
+    g->bag_count = 0;
+    g->eq_wpn = -1;
 
     load_area(g, AREA_SLUMS, 0, 0);
-    g->has_save = game_save(g);
+    game_save(g);
+    save_refresh_slots(g);
 }
 
 static int add_weapon_to_bag(Game *g, WeaponItem w) {
@@ -315,8 +321,8 @@ static void kill_enemy(Game *g, int idx, int dir) {
     if (g->art_collected[ART_SOUL_LANTERN]) souls = (souls * 135) / 100;
     g->souls += souls;
 
-    /* Drop enemy's exact weapon (higher rate for elites & 100% for bosses!) */
-    int wdrop_pct = e->is_boss ? 100 : (e->elite ? 75 : 28);
+    /* Rare weapon drops: bare hands & feet are primary; weapons are prized finds! */
+    int wdrop_pct = e->is_boss ? 75 : (e->elite ? 25 : 7);
     if (e->held_wpn.wclass != WPN_NONE && (int)(rng_next(g) % 100) < wdrop_pct) {
         SkillItem ns = {0};
         spawn_drop(g, DROP_WEAPON, e->x - 8, e->y, e->held_wpn, ns, 0);
@@ -470,9 +476,9 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
             e->state = ST_KNOCKDOWN; e->state_timer = 38;
             e->vx = dir * 2.5f; e->vz = 3.0f;
         } else if (e->state != ST_STUNNED) {
-            /* Preserve ST_STUNNED riposte window on light hits! */
-            e->state = ST_HURT; e->state_timer = 12;
-            e->vx = dir * 0.8f;
+            /* Preserve ST_STUNNED riposte window on light hits! Heavy-poise kicks shove enemies back! */
+            e->state = ST_HURT; e->state_timer = (poise_dmg >= 26) ? 16 : 11;
+            e->vx = dir * ((poise_dmg >= 26) ? 3.4f : 0.6f);
         }
     }
 }
@@ -879,17 +885,51 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Active Melee States (Punch J & Kick I) */
-    if (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3 ||
-        p->state == ST_KICK1  || p->state == ST_KICK2) {
-        if (!p->hit_done && p->state_timer <= 6) {
+    /* Active Melee States:
+     * - Punch (J): fast, snappy close-range flurry (7f jab -> 8f cross -> 13f rising uppercut) + bonus Chi bare-handed!
+     * - Kick  (K): deliberate, heavy, long-reach guard-breaker (16f thrust shove -> 22f wide roundhouse sweep)! */
+    if (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3) {
+        int hit_at = (p->state == ST_PUNCH3) ? 7 : 5;
+        if (!p->hit_done && p->state_timer <= hit_at) {
             p->hit_done = 1;
-            int is_kick = (p->state == ST_KICK1 || p->state == ST_KICK2);
-            int dmg = is_kick ? (13 + g->attr_agi * 3) : (10 + g->attr_str * 3);
-            int poise = is_kick ? 18 : 12;
-            int knock = (p->state == ST_PUNCH3 || p->state == ST_KICK2);
-            if (knock) dmg += 6;
-            player_melee_hit(g, is_kick ? 30.0f : 26.0f, dmg, poise, knock, MOD_NONE, !is_kick);
+            int is_fin = (p->state == ST_PUNCH3);
+            int dmg = (9 + g->attr_str * 3) + (is_fin ? 5 : 0);
+            int poise = (p->state == ST_PUNCH1) ? 8 : (p->state == ST_PUNCH2 ? 10 : 18);
+            int hit = player_melee_hit(g, 23.0f, dmg, poise, is_fin, MOD_NONE, 1);
+            if (hit && g->eq_wpn < 0 && p->chi < p->max_chi) {
+                p->chi += 3;
+                if (p->chi > p->max_chi) p->chi = p->max_chi;
+            }
+        }
+        if (p->state_timer <= 0) p->state = ST_IDLE;
+        goto clamp_p;
+    }
+    if (p->state == ST_KICK1 || p->state == ST_KICK2) {
+        /* Deliberate step-in lunge during strike frames */
+        if (p->state == ST_KICK1 && p->state_timer >= 9 && p->state_timer <= 12) p->x += p->facing * 0.6f;
+        if (p->state == ST_KICK2 && p->state_timer >= 11 && p->state_timer <= 15) p->x += p->facing * 0.7f;
+        int hit_at = (p->state == ST_KICK2) ? 11 : 9;
+        if (!p->hit_done && p->state_timer <= hit_at) {
+            p->hit_done = 1;
+            if (p->state == ST_KICK1) {
+                /* Front Thrust Kick: long 36px reach, 28 poise (breaks AI_GUARD & shoves enemies back!) */
+                player_melee_hit(g, 36.0f, 14 + g->attr_agi * 3, 28, 0, MOD_NONE, 0);
+            } else {
+                /* Roundhouse Sweep: wide 38px reach & 22px lane cleave, 40 poise, heavy knockdown! */
+                int hit_any = 0;
+                int kdmg = 21 + g->attr_agi * 3;
+                for (int i = 0; i < MAX_ENEMIES; i++) {
+                    Fighter *e = &g->enemies[i];
+                    if (!e->active || e->state == ST_DEAD || e->state == ST_KNOCKDOWN) continue;
+                    float dx = (e->x - p->x) * p->facing;
+                    float dy = fabsf(e->y - p->y);
+                    if (dx >= -12.0f && dx <= 38.0f && dy <= 22.0f) {
+                        damage_enemy(g, i, kdmg, 40, 1, p->facing, MOD_NONE);
+                        hit_any = 1;
+                    }
+                }
+                if (hit_any) { g->shake = 4; sound_play(SFX_HEAVY); }
+            }
         }
         if (p->state_timer <= 0) p->state = ST_IDLE;
         goto clamp_p;
@@ -926,10 +966,10 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
 
     /* J (Punch / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
     if (tap & IN_PUNCH) {
-        /* 1. Interact with Soul Bonfire (generous approach hitbox) */
+        /* 1. Interact with Soul Bonfire (middle of lane at SHRINE_Y) */
         if (!g->in_boss_fight) {
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
-                if (fabsf(p->x - g->shrine_x[s]) < 34.0f && p->y < ROAD_TOP + 22.0f) {
+                if (fabsf(p->x - g->shrine_x[s]) < 34.0f && fabsf(p->y - (float)SHRINE_Y) < 22.0f) {
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
                     g->last_shrine_idx = s;
@@ -1001,25 +1041,25 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        /* 5. Classic 3-Hit Punch Combo (MOD_SWIFT / WPN_KATANA / WPN_CLAWS recover faster!) */
+        /* 5. Classic 3-Hit Snappy Punch Flurry (7f Jab -> 8f Cross -> 13f Uppercut!) */
         int step = (p->combo_window > 0) ? ((p->combo_step + 1) % 3) : 0;
-        p->combo_step = step; p->kick_step = 1; p->combo_window = 24;
+        p->combo_step = step; p->kick_step = 1; p->combo_window = 22;
         p->state = (ActionState)(ST_PUNCH1 + step);
         int fast_bonus = 0;
         if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
             WeaponItem *ew = &g->bag[g->eq_wpn];
-            if (ew->mod == MOD_SWIFT) fast_bonus += 3;
-            if (ew->wclass == WPN_CLAWS) fast_bonus += 3;
-            else if (ew->wclass == WPN_KATANA) fast_bonus += 2;
+            if (ew->mod == MOD_SWIFT) fast_bonus += 2;
+            if (ew->wclass == WPN_CLAWS) fast_bonus += 2;
+            else if (ew->wclass == WPN_KATANA) fast_bonus += 1;
         }
-        int base_t = (step == 2) ? 14 : 10;
-        p->state_timer = (base_t - fast_bonus > 6) ? (base_t - fast_bonus) : 6;
+        int base_t = (step == 0) ? 7 : ((step == 1) ? 8 : 13);
+        p->state_timer = (base_t - fast_bonus > 5) ? (base_t - fast_bonus) : 5;
         p->hit_done = 0;
         sound_play(SFX_PUNCH);
         goto clamp_p;
     }
 
-    /* I (Kick / Leg Attack & 3 Kick-Branch Combo Skill Slots!) */
+    /* K (Kick / Heavy Leg Attack & 3 Kick-Branch Combo Skill Slots!) */
     if (tap & IN_KICK) {
         int sdir = 0;
         int slot = input_detect_combo(1, &sdir);
@@ -1031,29 +1071,29 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             goto clamp_p;
         }
         int step = (p->combo_window > 0 && p->kick_step == 0) ? 1 : 0;
-        p->kick_step = step; p->combo_step = 2; p->combo_window = 28;
+        p->kick_step = step; p->combo_step = 2; p->combo_window = 30;
         p->state = step ? ST_KICK2 : ST_KICK1;
-        p->state_timer = step ? 15 : 12;
+        p->state_timer = step ? 22 : 16;
         p->hit_done = 0;
         sound_play(SFX_KICK);
         goto clamp_p;
     }
 
-    /* K (Jump) */
+    /* I (Jump) */
     if (tap & IN_JMP) {
         p->state = ST_JUMP;
-        p->vz = 5.0f + g->attr_agi * 0.1f;
-        p->vx = (inp & IN_RIGHT) ? 2.1f : ((inp & IN_LEFT) ? -2.1f : 0.0f);
+        p->vz = 4.8f + g->attr_agi * 0.08f;
+        p->vx = (inp & IN_RIGHT) ? 1.55f : ((inp & IN_LEFT) ? -1.55f : 0.0f);
         goto clamp_p;
     }
 
-    /* 2.5D Walking + Auto-Clinch Grab */
-    float spd = 2.0f + g->attr_agi * 0.08f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.45f : 0.0f);
+    /* 2.5D Walking (weighty 1990 GB Double Dragon pace!) + Auto-Clinch Grab */
+    float spd = 1.28f + g->attr_agi * 0.04f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.28f : 0.0f);
     float mx = 0.0f, my = 0.0f;
     if (inp & IN_LEFT)  { mx = -spd; p->facing = -1; }
     if (inp & IN_RIGHT) { mx =  spd; p->facing =  1; }
-    if (inp & IN_UP)    my = -spd * 0.65f;
-    if (inp & IN_DOWN)  my =  spd * 0.65f;
+    if (inp & IN_UP)    my = -spd * 0.60f;
+    if (inp & IN_DOWN)  my =  spd * 0.60f;
     if (mx != 0.0f || my != 0.0f) {
         p->x += mx; p->y += my;
         p->state = ST_WALK; p->anim_timer++;
@@ -1222,9 +1262,9 @@ static void update_enemies(Game *g) {
             continue;
         }
         if (e->state == ST_CHARGE) {
-            float cspd = (def->ai == AI_ASSASSIN) ? 4.8f :
-                         (e->is_boss && g->area == AREA_CITADEL) ? (e->boss_phase == 2 ? 5.4f : 4.6f) :
-                         (e->boss_phase == 2 ? 4.8f : 4.0f);
+            float cspd = (def->ai == AI_ASSASSIN) ? 3.5f :
+                         (e->is_boss && g->area == AREA_CITADEL) ? (e->boss_phase == 2 ? 4.0f : 3.4f) :
+                         (e->boss_phase == 2 ? 3.6f : 3.0f);
             e->x += e->facing * cspd;
             if (g->lock_x >= 0) {
                 if (e->x < g->lock_x + 14.0f) e->x = g->lock_x + 14.0f;
@@ -1267,21 +1307,21 @@ static void update_enemies(Game *g) {
             continue;
         }
 
-        /* Only wake up enemies within 260px of player; leash ONLY enemies near an active Bonfire sanctuary! */
+        /* Only wake up enemies within 260px of player; enforce ~1-screen (300px) Bonfire sanctuary! */
         float dx = p->x - e->x, dy = p->y - e->y;
         float adx = fabsf(dx), ady = fabsf(dy);
         if (!e->is_boss && !g->in_boss_fight) {
             int leashed = 0;
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
                 float sdx = e->x - g->shrine_x[s];
-                if (fabsf(sdx) < 115.0f) {
+                if (fabsf(sdx) < 300.0f) {
                     e->x += (sdx >= 0.0f ? 1.0f : -1.0f) * def->speed;
                     e->facing = (sdx >= 0.0f) ? 1 : -1;
                     e->state = ST_WALK; e->anim_timer++;
                     leashed = 1;
                     break;
                 }
-                if (fabsf(p->x - g->shrine_x[s]) < 80.0f && fabsf(sdx) < 165.0f) {
+                if (fabsf(p->x - g->shrine_x[s]) < 240.0f && fabsf(sdx) < 318.0f) {
                     e->state = ST_IDLE;
                     leashed = 1;
                     break;
@@ -1453,12 +1493,38 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
 
     if (g->screen == GS_TITLE) {
         sound_tick(0);
-        if (g->has_save && (tap & (IN_UP | IN_DOWN))) {
-            g->menu_cursor = 1 - g->menu_cursor;
-        }
+        if (g->menu_msg_timer > 0) g->menu_msg_timer--;
+        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % NUM_SAVE_SLOTS; if (g->menu_confirm) g->menu_msg_timer = 0; g->menu_confirm = 0; }
+        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + NUM_SAVE_SLOTS - 1) % NUM_SAVE_SLOTS; if (g->menu_confirm) g->menu_msg_timer = 0; g->menu_confirm = 0; }
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
+            int sl = g->menu_cursor;
+            if (sl < 0 || sl >= NUM_SAVE_SLOTS) sl = 0;
+            g->save_slot = sl;
+            save_set_active_slot(sl);
+            g->menu_confirm = 0;
+            g->menu_msg_timer = 0;
             g->fade_dir = 1; g->fade_timer = 3;
-            g->fade_action = (g->has_save && g->menu_cursor == 0) ? 4 : 1;
+            g->fade_action = g->slot_info[sl].used ? 4 : 1;
+        } else if ((tap & IN_KICK) && g->fade_dir == 0) {
+            int sl = g->menu_cursor;
+            if (sl >= 0 && sl < NUM_SAVE_SLOTS && g->slot_info[sl].used) {
+                if (!g->menu_confirm) {
+                    g->menu_confirm = 1;
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "DEL SLOT %d? PRESS K AGAIN!", sl + 1);
+                    g->menu_msg_timer = 90;
+                    sound_play(SFX_BLOCK);
+                } else {
+                    g->menu_confirm = 0;
+                    save_delete_slot(sl);
+                    save_refresh_slots(g);
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "SLOT %d DELETED!", sl + 1);
+                    g->menu_msg_timer = 60;
+                    sound_play(SFX_HEAVY);
+                }
+            }
+        } else if (tap & IN_ESC) {
+            g->menu_confirm = 0;
+            g->menu_msg_timer = 0;
         }
         return;
     }
@@ -1467,8 +1533,9 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
             g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 3;
         } else if (tap & IN_ESC) {
-            g->has_save = game_has_save();
-            g->menu_cursor = 0;
+            save_refresh_slots(g);
+            g->menu_cursor = g->save_slot;
+            g->menu_confirm = 0;
             g->screen = GS_TITLE;
         }
         return;
@@ -1482,8 +1549,9 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->screen = GS_PLAYING;
             } else {
                 game_save(g);
-                g->has_save = game_has_save();
-                g->menu_cursor = 0;
+                save_refresh_slots(g);
+                g->menu_cursor = g->save_slot;
+                g->menu_confirm = 0;
                 g->screen = GS_TITLE;
             }
         }
@@ -1497,14 +1565,16 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 5;
             } else {
                 game_save(g);
-                g->has_save = game_has_save();
-                g->menu_cursor = 0;
+                save_refresh_slots(g);
+                g->menu_cursor = g->save_slot;
+                g->menu_confirm = 0;
                 g->screen = GS_TITLE;
             }
         } else if (tap & IN_ESC) {
             game_save(g);
-            g->has_save = game_has_save();
-            g->menu_cursor = 0;
+            save_refresh_slots(g);
+            g->menu_cursor = g->save_slot;
+            g->menu_confirm = 0;
             g->screen = GS_TITLE;
         }
         return;
@@ -1764,9 +1834,6 @@ void game_render(const Game *g) {
     if (g->screen == GS_VICTORY)   { draw_victory_screen(g); return; }
 
     tilemap_draw(g);
-    for (int s = 0; s < SHRIN_PER_AREA; s++) {
-        draw_shrine(g, g->shrine_x[s], g->shrine_found[g->area][s]);
-    }
     /* Glowing Area Exit Gate indicator after Boss Defeat (hidden on Rematch) */
     if (g->boss_defeated[g->area] && !g->in_boss_fight && !g->boss_rematch) {
         int gx = (int)((AREA_LEN - 36) - g->cam_x);
@@ -1780,9 +1847,10 @@ void game_render(const Game *g) {
     }
     draw_lantern(g);
 
-    DrawItem items[1 + MAX_ENEMIES + MAX_DROPS + MAX_PROJS];
+    DrawItem items[1 + SHRIN_PER_AREA + MAX_ENEMIES + MAX_DROPS + MAX_PROJS];
     int n = 0;
     items[n++] = (DrawItem){0, 0, g->player.y};
+    for (int s = 0; s < SHRIN_PER_AREA; s++) items[n++] = (DrawItem){4, s, (float)SHRINE_Y};
     for (int i = 0; i < MAX_ENEMIES; i++) if (g->enemies[i].active) items[n++] = (DrawItem){1, i, g->enemies[i].y};
     for (int i = 0; i < MAX_DROPS; i++)   if (g->drops[i].active)   items[n++] = (DrawItem){2, i, g->drops[i].y};
     for (int i = 0; i < MAX_PROJS; i++)   if (g->projs[i].active)   items[n++] = (DrawItem){3, i, g->projs[i].y};
@@ -1797,7 +1865,8 @@ void game_render(const Game *g) {
         if (items[i].type == 0) draw_fighter(g, &g->player);
         else if (items[i].type == 1) draw_fighter(g, &g->enemies[items[i].idx]);
         else if (items[i].type == 2) draw_drop(g, &g->drops[items[i].idx]);
-        else draw_projectile(g, &g->projs[items[i].idx]);
+        else if (items[i].type == 3) draw_projectile(g, &g->projs[items[i].idx]);
+        else draw_shrine(g, g->shrine_x[items[i].idx], g->shrine_found[g->area][items[i].idx]);
     }
     for (int i = 0; i < MAX_PARTS; i++) {
         const Particle *pt = &g->parts[i];

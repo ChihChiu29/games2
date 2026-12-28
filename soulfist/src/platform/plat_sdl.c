@@ -125,11 +125,11 @@ static uint16_t map_touch(float fx, float fy) {
         if (fy < 0.68f) m |= IN_UP;   else if (fy > 0.80f) m |= IN_DOWN;
         return m;
     }
-    /* Bottom-right 4-button action cluster (Punch/Kick/Jump/Block) */
+    /* Bottom-right 4-button action cluster (Bottom: J=Punch, K=Kick; Top: I=Jump, L=Block) */
     if (fx > 0.55f && fy > 0.45f) {
         if (fx < 0.76f && fy > 0.72f)  return IN_PUNCH;
-        if (fx >= 0.76f && fy > 0.72f) return IN_JMP;
-        if (fx < 0.76f && fy <= 0.72f) return IN_KICK;
+        if (fx >= 0.76f && fy > 0.72f) return IN_KICK;
+        if (fx < 0.76f && fy <= 0.72f) return IN_JMP;
         return IN_BLOCK;
     }
     return 0;
@@ -211,8 +211,8 @@ uint16_t input_poll(void) {
     if (k[SDL_SCANCODE_W] || k[SDL_SCANCODE_UP])     m |= IN_UP;
     if (k[SDL_SCANCODE_S] || k[SDL_SCANCODE_DOWN])   m |= IN_DOWN;
     if (k[SDL_SCANCODE_J] || k[SDL_SCANCODE_Z])      m |= IN_PUNCH;
-    if (k[SDL_SCANCODE_I] || k[SDL_SCANCODE_X])      m |= IN_KICK;
-    if (k[SDL_SCANCODE_K] || k[SDL_SCANCODE_SPACE])  m |= IN_JMP;
+    if (k[SDL_SCANCODE_K] || k[SDL_SCANCODE_X])      m |= IN_KICK;
+    if (k[SDL_SCANCODE_I] || k[SDL_SCANCODE_SPACE])  m |= IN_JMP;
     if (k[SDL_SCANCODE_L] || k[SDL_SCANCODE_C])      m |= IN_BLOCK;
     if (k[SDL_SCANCODE_Q] || k[SDL_SCANCODE_U])      m |= IN_WPN_PREV;
     if (k[SDL_SCANCODE_E] || k[SDL_SCANCODE_O])      m |= IN_WPN_NEXT;
@@ -337,7 +337,7 @@ int main(int argc, char **argv) {
     uint64_t next_tick = SDL_GetPerformanceCounter();
     while (!g_quit) {
         uint16_t inp = input_poll();
-        if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE) break;
+        if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE && !g.menu_confirm) break;
         game_update(&g, inp, prev);
         game_render(&g);
         fb_flip();

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.26"
+#define SOULFIST_VERSION "0.28"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -15,6 +15,7 @@
 /* 2.5D belt-scrolling street bounds (bright #E1F8D0 flat street!) */
 #define ROAD_TOP    114
 #define ROAD_BOTTOM 163
+#define SHRINE_Y    138   /* Middle of the playable street lane */
 #define AREA_LEN    1600  /* 100 columns of 16px tiles per area */
 #define TILE_SZ     16
 #define MAP_COLS    (AREA_LEN / TILE_SZ) /* 100 */
@@ -34,22 +35,22 @@ enum {
 #define IN_UP       (1 << 2)
 #define IN_DOWN     (1 << 3)
 #define IN_PUNCH    (1 << 4) /* J: Arm attack / Weapon / Grab-Knee-Throw / Interact */
-#define IN_KICK     (1 << 5) /* I: Leg attack / Sweep / Jump Kick */
-#define IN_JMP      (1 << 6) /* K: Jump */
+#define IN_KICK     (1 << 5) /* K: Leg attack / Sweep / Jump Kick */
+#define IN_JMP      (1 << 6) /* I: Jump */
 #define IN_BLOCK    (1 << 7) /* L: Block / Tap-to-Parry */
 #define IN_WPN_PREV (1 << 8) /* Q / U: Prev weapon in 10-slot bag */
 #define IN_WPN_NEXT (1 << 9) /* E / O: Next weapon in 10-slot bag */
 #define IN_START    (1 << 10)/* Enter: Confirm / Shrine menu */
 #define IN_ESC      (1 << 11)/* Esc: Pause / Back / Quit */
 
-/* 6 Combo-Triggered Directional Skill Slots (3 Punch J + 3 Kick I) */
+/* 6 Combo-Triggered Directional Skill Slots (3 Punch J + 3 Kick K) */
 typedef enum {
     SLOT_P_FWD = 0,  /* <- -> + J  or  -> -> + J */
     SLOT_P_UP,       /* dn -> up + J */
     SLOT_P_CHI,      /* dn -> fwd + J */
-    SLOT_K_FWD,      /* <- -> + I  or  -> -> + I */
-    SLOT_K_UP,       /* dn -> up + I */
-    SLOT_K_GND,      /* dn -> fwd + I */
+    SLOT_K_FWD,      /* <- -> + K  or  -> -> + K */
+    SLOT_K_UP,       /* dn -> up + K */
+    SLOT_K_GND,      /* dn -> fwd + K */
     SKILL_SLOTS = 6
 } SkillSlot;
 
@@ -289,6 +290,15 @@ typedef enum {
 #define MAX_PROJS    16
 #define MAX_PARTS    80
 #define MAX_FTEXT    16
+#define NUM_SAVE_SLOTS 3
+
+typedef struct {
+    int used;
+    int area;
+    int level;
+    int souls;
+    int ng_plus;
+} SaveSlotInfo;
 
 typedef struct {
     GameScreen screen;
@@ -349,10 +359,12 @@ typedef struct {
     /* Shrine / Overworld UI cursor */
     int menu_tab;       /* 0=LevelUp, 1=Warp, 2=Bag, 3=Skills, 4=Relics, 5=BossRematch */
     int menu_cursor;
-    int menu_confirm;   /* 2-tap confirm state (e.g. SKIL clear) */
+    int menu_confirm;   /* 2-tap confirm state (e.g. SKIL clear or Title delete) */
     char menu_msg[36];  /* In-modal feedback message */
     int menu_msg_timer;
-    int has_save;       /* 1 if valid SOULFIST.SAV exists on disk */
+    int has_save;       /* 1 if any valid save slot exists on disk */
+    int save_slot;      /* Active save slot 0..NUM_SAVE_SLOTS-1 */
+    SaveSlotInfo slot_info[NUM_SAVE_SLOTS];
 
     /* Procedural tilemap columns for current area (100 columns x 8 chunk types) */
     uint8_t map_chunk[MAP_COLS];
@@ -452,6 +464,11 @@ void draw_game_over_screen(const Game *g);
 /* core/save.c */
 void save_set_path(const char *path);
 const char *save_get_path(void);
+void save_set_active_slot(int slot);
+int  save_get_active_slot(void);
+void save_get_slot_info(int slot, SaveSlotInfo *out);
+void save_refresh_slots(Game *g);
+int  save_delete_slot(int slot);
 int  game_has_save(void);
 int  game_save(const Game *g);
 int  game_load(Game *g);

@@ -1,19 +1,19 @@
 # SOUL FIST — 1990 Game Boy *Double Dragon* × Soulslike
 
-A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game Boy *Double Dragon* 4-shade mint-teal palette** (`#071820`, `#336856`, `#88C170`, `#E1F8D0`), with procedural 8×8/16×16 tile maps, two attack buttons (`J` Punch + `I` Kick), 6 combo-triggered farmable Skill Slots, Block & Parry, BotW-style breakable 10-weapon bag, Soul Shrines (Bonfires), Boss-safe death rules, and farmable Elites & Boss Rematches.
+A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game Boy *Double Dragon* 4-shade mint-teal palette** (`#071820`, `#336856`, `#88C170`, `#E1F8D0`), with procedural 8×8/16×16 tile maps, two attack buttons (`J` Punch + `K` Kick), 6 combo-triggered farmable Skill Slots, Block & Parry, BotW-style breakable 10-weapon bag, Soul Shrines (Bonfires), Boss-safe death rules, 3 save slots, and farmable Elites & Boss Rematches.
 
 ## Controls (`WASD + IJKL`)
 - **`WASD`** (or Arrows): 2.5D Movement
 - **`J`**: Punch / Weapon Swing / Grab-Knee-Throw / Interact with Shrine or Drop
-- **`I`**: Kick / Heavy Sweep / Flying Jump Kick
-- **`K`**: Jump
+- **`K`**: Kick / Heavy Sweep / Flying Jump Kick (also deletes save slot on Title / drops weapon in Bag)
+- **`I`**: Jump
 - **`L`**: Block / Tap-to-Parry (0 dmg, 0 durability loss, heavy enemy Stun/Poise break!)
 - **`Q` / `E`** (or `U` / `O`): Cycle 10-slot BotW Weapon Bag
 - **`ESC`**: Pause (`RESUME` / `SAVE & QUIT TO TITLE`)
 - **Gamepad / Touch / DOS Joystick:** Supported via SDL2 `GameController`, 8-finger multi-touch, and DOS gameport `0x201`
 - **6 Farmable Combo Skill Slots (Zero Quick-Use Key!):**
   - Punch-branch: `→→ + J` / `←← + J`, `↓↑ + J`, `↓→ + J`
-  - Kick-branch: `→→ + I` / `←← + I`, `↓↑ + I`, `↓→ + I`
+  - Kick-branch: `→→ + K` / `←← + K`, `↓↑ + K`, `↓→ + K`
 
 ## Build
 ```bash
@@ -23,6 +23,8 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 ```
 
 ## Changelog
+- **v0.28:** Fixed Title screen save-slot delete cancellation: `ESC` now cancels active delete confirmation (`!g.menu_confirm`) instead of exiting DOS/SDL2 immediately, and cancelling with `W`/`S`/`ESC` immediately clears the `"DEL SLOT N? PRESS K AGAIN!"` prompt.
+- **v0.27:** User playtest overhaul — (1) made weapon drops rare (7% normal / 25% elite / 75% boss) and started New Game bare-handed so fists & feet lead combat; (2) swapped `K` (Kick) and `I` (Jump) across DOS, SDL2, touch overlay, HUD, Shrine menus, and README; (3) differentiated Hand (`J`: fast 7f/8f/13f close-range flurry + bare-hand Chi gain + uppercut streak) vs Feet (`K`: deliberate 16f/22f step-in lunge, 36-38px long reach, 28-40 poise guard-break + heavy shove/wide roundhouse cleave + crescent arcs); (4) moved Soul Bonfires to the middle of the playable lane (`y=138`, Y-sorted with fighters) with a full ~1-screen (300px+) enemy-free sanctuary; (5) added 3 DOS-safe save slots (`SOULSF1-3.SAV`) on the Title screen with New Game, Continue (Area/Level/Souls/NG+ summary), and 2-tap `K` Delete; (6) slowed player and enemy movement by ~35% for authentic 1990 GB *Double Dragon* pacing.
 - **v0.26:** Round 3 Task 5 [S2] — fixed sanctuary leash loop overwriting `ST_WALK` with `ST_IDLE` and scoped sanctuary leash to enemies near Shrines (no map-wide enemy freeze); tracked `lantern_dropped_this_death` so Game Over accurately displays `"NO SOULS LOST!"` on 0-Soul deaths even if an older lantern exists; added subtle translucent GB mint-teal on-screen touch button overlay in `plat_sdl.c` when touch input is active.
 - **v0.25:** Round 3 Task 4 [S1] — reserved `SPR_LINDA_*` strictly for female whip fighters (`CHAIN ROGUE`, `WRAITH WHIP`, no floating beret headgear) and mapped male/undead robed enemies (`BOMB TOSSER`, `STAFF MONK`, `TOMB JIANGSHI`, `VENOM ALCH`, `PYRO CULTIST`, `MASTER CHIN`) to male `WILLIAMS`/`ROPER` sprites; built a full Grand Bamboo Temple Hall backdrop (tiled roof, glowing shoji lattice panels, lacquered pillars) for Area 1's Boss Arena; removed the Title sky stair-step cut at `x=72`; tightened Area 0 shopfront marquee kerning (`"DOJO"` / `"GYM!"`).
 - **v0.24:** Round 3 Task 3 [S1] — eliminated mental math & silent mutations in Bonfire UI: added Before→After HP/ARM/LEG/POI/CHI stat previews and `"NEED N MORE SOULS!"` feedback on `LVL` tab; added live `ATK / BLK% / TIER` stat bar on `BAG` tab; replaced `D+U+J`/`D+F+J` with `WASD`-aligned `S+W+J`/`S+D+J` and 2-tap confirmation before clearing a farmed skill on `SKIL` tab; aligned HUD `MOD_THUNDER` tag to `VL` (`VOLT`).

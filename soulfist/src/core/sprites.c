@@ -40,59 +40,63 @@ static SpriteId wpn_sprite_id(WeaponClass wc) {
 void draw_shrine(const Game *g, float wx, int discovered) {
     int sx = (int)(wx - g->cam_x);
     if (sx < -36 || sx > SCREEN_W + 36) return;
-    int sy = ROAD_TOP + 2;
+    int sy = SHRINE_Y; /* Freestanding Soul Bonfire right in the middle of the street lane! */
 
-    /* Unmistakable recessed Sanctuary Archway behind the Soul Bonfire! */
-    fb_rect_outline(sx - 18, sy - 42, 36, 42, SH_INK, SH_PALE);
-    fb_rect_outline(sx - 15, sy - 39, 30, 39, SH_INK, SH_TEAL);
-    fb_rect(sx - 20, sy - 44, 40, 4, SH_PALE);
-    fb_rect(sx - 19, sy - 43, 38, 2, SH_MINT);
-    /* Carved hearth circle on the ground in front of the Bonfire */
-    fb_rect_outline(sx - 16, sy - 1, 32, 6, SH_MINT, SH_INK);
-    fb_rect(sx - 12, sy + 1, 24, 2, SH_PALE);
+    /* Grounded octagonal stone hearth ring on the #E1F8D0 street */
+    fb_rect_outline(sx - 20, sy - 4, 40, 10, SH_MINT, SH_INK);
+    fb_rect_outline(sx - 15, sy - 2, 30, 6, SH_TEAL, SH_INK);
+    fb_rect(sx - 10, sy, 20, 2, SH_PALE);
+    /* Corner stone rivets for crisp 1990 GB sanctuary feel */
+    fb_rect(sx - 18, sy - 2, 2, 2, SH_PALE);
+    fb_rect(sx + 16, sy - 2, 2, 2, SH_PALE);
+    fb_rect(sx - 18, sy + 2, 2, 2, SH_TEAL);
+    fb_rect(sx + 16, sy + 2, 2, 2, SH_TEAL);
 
     const SpriteDef *base = &ASSET_SPRITES[SPR_SHRINE_BASE];
     draw_shadow(sx, sy + 2, 13);
     fb_blit_sprite(sx - base->w / 2, sy - base->h + 2, base->px, base->w, base->h, 0, 0, NULL);
 
-    /* Coiled Soul Sword rising out of the bonfire brazier */
-    fb_rect(sx - 1, sy - base->h - 14, 2, 15, SH_PALE);
+    /* Coiled Soul Sword rising out of the bonfire brazier (crisp dark outline for pale street contrast) */
+    fb_rect(sx - 2, sy - base->h - 15, 4, 16, SH_INK);
+    fb_rect(sx - 1, sy - base->h - 14, 2, 14, SH_PALE);
+    fb_rect(sx - 5, sy - base->h - 11, 10, 4, SH_INK);
     fb_rect(sx - 4, sy - base->h - 10, 8, 2, SH_MINT);
-    fb_px(sx, sy - base->h - 15, SH_PALE);
 
     /* Flickering 5 FPS Game Boy Bonfire flame + rising pixel embers! */
     if (discovered) {
         const SpriteDef *fl = &ASSET_SPRITES[((g->frame / 8) & 1) ? SPR_SHRINE_FLAME1 : SPR_SHRINE_FLAME0];
         fb_blit_sprite(sx - fl->w / 2, sy - base->h - fl->h + 4, fl->px, fl->w, fl->h, 0, 0, NULL);
         for (int e = 0; e < 3; e++) {
-            int t = (g->frame + e * 11) % 30;
+            int t = (g->frame + e * 11) % 28;
             int ex = sx + ((e == 0) ? -5 : (e == 1 ? 4 : 0)) + (((t / 6) & 1) ? 1 : -1);
             int ey = sy - base->h - 8 - t;
-            if (ey > 8) fb_rect(ex, ey, 2, 2, (t < 16) ? SH_PALE : SH_MINT);
+            if (ey > 8) fb_rect(ex, ey, 2, 2, (t < 14) ? SH_INK : SH_TEAL);
         }
     } else if (((g->frame / 14) & 1) == 0) {
         /* Unlit bonfire pulsing ember cue so players spot it immediately */
-        fb_rect(sx - 2, sy - base->h - 2, 4, 3, SH_PALE);
+        fb_rect_outline(sx - 3, sy - base->h - 3, 6, 5, SH_PALE, SH_INK);
     }
 
     float dist = g->player.x - wx;
     if (dist < 0) dist = -dist;
-    if (!g->in_boss_fight && dist < 34.0f && g->player.y < ROAD_TOP + 22.0f) {
+    float dy = g->player.y - (float)SHRINE_Y;
+    if (dy < 0) dy = -dy;
+    if (!g->in_boss_fight && dist < 34.0f && dy < 22.0f) {
         const char *msg = discovered ? "J:REST BONFIRE" : "J:LIGHT BONFIRE";
         int lw = (int)strlen(msg) * 6;
         int bx = sx - lw / 2 - 4;
         if (bx < 2) bx = 2;
         if (bx + lw + 8 > SCREEN_W - 2) bx = SCREEN_W - 2 - (lw + 8);
-        fb_rect_outline(bx, sy - 56, lw + 8, 11, SH_INK, SH_PALE);
-        fb_text(bx + 4, sy - 53, msg, SH_PALE);
-    } else if (!g->in_boss_fight && dist < 150.0f) {
+        fb_rect_outline(bx, sy - 46, lw + 8, 11, SH_INK, SH_PALE);
+        fb_text(bx + 4, sy - 43, msg, SH_PALE);
+    } else if (!g->in_boss_fight && dist < 160.0f) {
         /* Distant landmark sign so Bonfires are never missed while scrolling! */
         const char *tag = discovered ? "BONFIRE" : "UNLIT FIRE";
         int lw = (int)strlen(tag) * 6;
         int bx = sx - lw / 2 - 3;
         if (bx >= 2 && bx + lw + 6 <= SCREEN_W - 2) {
-            fb_rect_outline(bx, sy - 55, lw + 6, 9, SH_INK, SH_MINT);
-            fb_text(bx + 3, sy - 53, tag, SH_PALE);
+            fb_rect_outline(bx, sy - 45, lw + 6, 9, SH_INK, SH_MINT);
+            fb_text(bx + 3, sy - 43, tag, SH_PALE);
         }
     }
 }
@@ -171,7 +175,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
 
     if (f->is_player) {
         switch (f->state) {
-            case ST_WALK:      sid = (((f->anim_timer / 8) & 1) ? SPR_HERO_WALK : SPR_HERO_IDLE); break;
+            case ST_WALK:      sid = (((f->anim_timer / 10) & 1) ? SPR_HERO_WALK : SPR_HERO_IDLE); break;
             case ST_PUNCH1:
             case ST_PUNCH2:    sid = SPR_HERO_PUNCH; break;
             case ST_PUNCH3:    sid = SPR_HERO_UPPERCUT; break;
@@ -227,7 +231,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
     int is_down = (f->state == ST_KNOCKDOWN || f->state == ST_DEAD);
     draw_shadow(sx, (int)f->y, is_down ? (sp->w / 2 - 2) : (sp->w / 3 + 2));
 
-    int bob = (!is_down && f->state == ST_WALK && ((f->anim_timer / 8) & 1)) ? -1 : 0;
+    int bob = (!is_down && f->state == ST_WALK && ((f->anim_timer / 10) & 1)) ? -1 : 0;
     int draw_x = sx - sp->w / 2;
     int draw_y = sy - sp->h + 2 + bob;
 
@@ -297,6 +301,23 @@ void draw_fighter(const Game *g, const Fighter *f) {
             const SpriteDef *sl = &ASSET_SPRITES[SPR_SLASH_ARC];
             int slx = flip_x ? (sx - 22 - sl->w / 2) : (sx + 22 - sl->w / 2);
             fb_blit_sprite(slx, sy - sp->h / 2 - sl->h / 2 - 2, sl->px, sl->w, sl->h, flip_x, 0, NULL);
+        }
+        /* Distinct visual motion trails for Punch Uppercut vs Heavy Kicks on pale street! */
+        if (f->is_player && f->state == ST_PUNCH3 && f->state_timer >= 4 && f->state_timer <= 9) {
+            int ux = sx + f->facing * 14;
+            fb_rect(ux, draw_y + 2, 2, 12, SH_INK);
+            fb_rect(ux + f->facing * 2, draw_y + 5, 2, 8, SH_TEAL);
+        } else if (f->is_player && f->state == ST_KICK1 && f->state_timer >= 6 && f->state_timer <= 11) {
+            /* Long-reach thrust kick shock-streak */
+            int kx = flip_x ? (sx - 32) : (sx + 16);
+            fb_rect(kx, sy - 18, 16, 2, SH_INK);
+            fb_rect(kx + (flip_x ? 4 : 0), sy - 15, 12, 2, SH_TEAL);
+        } else if (f->is_player && f->state == ST_KICK2 && f->state_timer >= 7 && f->state_timer <= 14) {
+            /* Wide sweeping roundhouse crescent arc */
+            int kx = flip_x ? (sx - 36) : (sx + 14);
+            fb_rect(kx, sy - 22, 22, 2, SH_INK);
+            fb_rect(kx + (flip_x ? -2 : 4), sy - 19, 20, 3, SH_TEAL);
+            fb_rect(kx + (flip_x ? 2 : 0), sy - 15, 18, 2, SH_INK);
         }
     }
 
@@ -412,8 +433,8 @@ void draw_bottom_hud(const Game *g) {
 
     /* Right: Area name & Controls */
     fb_text(234, HUD_Y + 5, AREA_NAMES[g->area], SH_PALE);
-    fb_text(234, HUD_Y + 14, "J:PNCH I:KICK", SH_MINT);
-    fb_text(234, HUD_Y + 22, "K:JMP  L:BLCK", SH_MINT);
+    fb_text(234, HUD_Y + 14, "J:PNCH K:KICK", SH_MINT);
+    fb_text(234, HUD_Y + 22, "I:JMP  L:BLCK", SH_MINT);
 
     /* Top Boss HP + Poise Bar during Boss Fight */
     for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -504,19 +525,33 @@ void draw_title_screen(const Game *g) {
     fb_text_2x(106, 16, "SOUL FIST", SH_PALE);
     fb_text_center(36, "V" SOULFIST_VERSION "  1990 GB DOUBLE DRAGON X SOULSLIKE", SH_MINT);
 
-    /* Bottom controls & menu */
-    if (g->has_save) {
-        gb_panel(72, 144, SCREEN_W - 144, 48, SH_INK);
-        gb_cursor(106, (g->menu_cursor == 0) ? 154 : 166, g->frame);
-        fb_text(116, 154, "CONTINUE", (g->menu_cursor == 0) ? SH_PALE : SH_MINT);
-        fb_text(116, 166, "NEW GAME", (g->menu_cursor == 1) ? SH_PALE : SH_MINT);
-        fb_text_center(179, "WASD+IJKL  ESC:QUIT", SH_MINT);
+    /* 3 Save Slots panel (New Game / Continue / Delete!) */
+    static const char *SHORT_AREA[NUM_AREAS] = { "SLUMS", "BAMBOO", "CRYPTS", "KEEP" };
+    gb_panel(26, 126, SCREEN_W - 52, 68, SH_INK);
+    fb_text_center(132, "SELECT SAVE SLOT", SH_PALE);
+    for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
+        int ry = 144 + i * 12;
+        int sel = (g->menu_cursor == i);
+        if (sel) gb_cursor(34, ry, g->frame);
+        char line[44];
+        const SaveSlotInfo *si = &g->slot_info[i];
+        if (si->used) {
+            if (si->ng_plus > 0) {
+                snprintf(line, sizeof(line), "SLOT %d: NG+%d LV%02d %-6s %04dS",
+                         i + 1, si->ng_plus, si->level, SHORT_AREA[si->area], si->souls);
+            } else {
+                snprintf(line, sizeof(line), "SLOT %d: CONT LV%02d %-6s %04dS",
+                         i + 1, si->level, SHORT_AREA[si->area], si->souls);
+            }
+        } else {
+            snprintf(line, sizeof(line), "SLOT %d: --- NEW GAME ---", i + 1);
+        }
+        fb_text(44, ry, line, sel ? SH_PALE : (si->used ? SH_MINT : SH_TEAL));
+    }
+    if (g->menu_msg_timer > 0) {
+        fb_text_center(182, g->menu_msg, SH_PALE);
     } else {
-        gb_panel(28, 152, SCREEN_W - 56, 36, SH_INK);
-        /* Pulse shade (SH_PALE <-> SH_MINT) so the prompt never leaves a hollow box! */
-        uint8_t pcol = (((g->frame / 16) & 1) == 0) ? SH_PALE : SH_MINT;
-        fb_text_center(161, "PRESS J OR ENTER: NEW GAME", pcol);
-        fb_text_center(174, "WASD:MOVE J:PNCH I:KICK K:JMP L:BLCK", SH_MINT);
+        fb_text_center(182, "W/S:SLOT  J:PLAY  K:DEL  ESC:QUIT", SH_MINT);
     }
 }
 
@@ -622,10 +657,10 @@ void draw_shrine_menu(const Game *g) {
                      WPN_BLOCK_PCT[sw->wclass], sw->tier);
             fb_text(30, 124, buf, SH_PALE);
         }
-        fb_text(26, 140, "J:EQUIP/UNEQ  I:DROP  ESC:EXIT", SH_MINT);
+        fb_text(26, 140, "J:EQUIP/UNEQ  K:DROP  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 3) {
         fb_text(30, 45, "6 COMBO SKILL SLOTS:", SH_PALE);
-        static const char *SN[6] = { ">>+J", "S+W+J", "S+D+J", ">>+I", "S+W+I", "S+D+I" };
+        static const char *SN[6] = { ">>+J", "S+W+J", "S+D+J", ">>+K", "S+W+K", "S+D+K" };
         for (int i = 0; i < 6; i++) {
             const SkillItem *sk = &g->skills[i];
             if (g->menu_cursor == i) gb_cursor(26, 56 + i * 11, g->frame);

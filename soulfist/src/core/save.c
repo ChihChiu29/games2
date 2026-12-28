@@ -41,18 +41,42 @@ typedef struct {
     SavePayload data;
 } SaveFile;
 
-static char g_save_path[256] = "SOULFIST.SAV";
+static char g_save_path[256] = "";
+static int  g_active_slot = 0;
+
+static void build_slot_path(int slot, char *out, size_t out_sz) {
+    if (slot < 0 || slot >= NUM_SAVE_SLOTS) slot = 0;
+    if (g_save_path[0]) {
+        if (slot == 0) snprintf(out, out_sz, "%s", g_save_path);
+        else snprintf(out, out_sz, "%s.%d", g_save_path, slot + 1);
+    } else {
+        /* 8.3 DOS-safe filenames: SOULSF1.SAV, SOULSF2.SAV, SOULSF3.SAV */
+        snprintf(out, out_sz, "SOULSF%d.SAV", slot + 1);
+    }
+}
 
 void save_set_path(const char *path) {
     if (!path || !path[0]) {
-        snprintf(g_save_path, sizeof(g_save_path), "SOULFIST.SAV");
+        g_save_path[0] = '\0';
         return;
     }
     snprintf(g_save_path, sizeof(g_save_path), "%s", path);
 }
 
 const char *save_get_path(void) {
-    return g_save_path;
+    static char cur_path[272];
+    build_slot_path(g_active_slot, cur_path, sizeof(cur_path));
+    return cur_path;
+}
+
+void save_set_active_slot(int slot) {
+    if (slot < 0) slot = 0;
+    if (slot >= NUM_SAVE_SLOTS) slot = NUM_SAVE_SLOTS - 1;
+    g_active_slot = slot;
+}
+
+int save_get_active_slot(void) {
+    return g_active_slot;
 }
 
 static uint32_t fnv1a_32(const void *ptr, size_t len) {
@@ -65,8 +89,8 @@ static uint32_t fnv1a_32(const void *ptr, size_t len) {
     return h;
 }
 
-static int read_valid_save(SaveFile *sf) {
-    FILE *fp = fopen(g_save_path, "rb");
+static int read_valid_save_path(const char *path, SaveFile *sf) {
+    FILE *fp = fopen(path, "rb");
     if (!fp) return 0;
     size_t n = fread(sf, sizeof(*sf), 1, fp);
     fclose(fp);
@@ -76,9 +100,54 @@ static int read_valid_save(SaveFile *sf) {
     return 1;
 }
 
+static int read_valid_save_slot(int slot, SaveFile *sf) {
+    char path[272];
+    build_slot_path(slot, path, sizeof(path));
+    if (read_valid_save_path(path, sf)) return 1;
+    /* Legacy fallback for slot 0 if user had an older SOULFIST.SAV */
+    if (slot == 0 && !g_save_path[0]) {
+        return read_valid_save_path("SOULFIST.SAV", sf);
+    }
+    return 0;
+}
+
+void save_get_slot_info(int slot, SaveSlotInfo *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    SaveFile sf;
+    if (!read_valid_save_slot(slot, &sf)) return;
+    out->used    = 1;
+    out->area    = (sf.data.last_shrine_area >= 0 && sf.data.last_shrine_area < NUM_AREAS) ? sf.data.last_shrine_area : 0;
+    out->level   = (sf.data.level >= 1) ? sf.data.level : 1;
+    out->souls   = (sf.data.souls >= 0) ? sf.data.souls : 0;
+    out->ng_plus = (sf.data.ng_plus >= 0) ? sf.data.ng_plus : 0;
+}
+
+void save_refresh_slots(Game *g) {
+    int any = 0;
+    for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
+        save_get_slot_info(i, &g->slot_info[i]);
+        if (g->slot_info[i].used) any = 1;
+    }
+    g->has_save = any;
+}
+
+int save_delete_slot(int slot) {
+    char path[272];
+    build_slot_path(slot, path, sizeof(path));
+    int ok = (remove(path) == 0);
+    if (slot == 0 && !g_save_path[0]) {
+        if (remove("SOULFIST.SAV") == 0) ok = 1;
+    }
+    return ok;
+}
+
 int game_has_save(void) {
     SaveFile sf;
-    return read_valid_save(&sf);
+    for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
+        if (read_valid_save_slot(i, &sf)) return 1;
+    }
+    return 0;
 }
 
 int game_save(const Game *g) {
@@ -119,7 +188,9 @@ int game_save(const Game *g) {
 
     sf.checksum = fnv1a_32(&sf.data, sizeof(sf.data));
 
-    FILE *fp = fopen(g_save_path, "wb");
+    char path[272];
+    build_slot_path(g->save_slot, path, sizeof(path));
+    FILE *fp = fopen(path, "wb");
     if (!fp) return 0;
     size_t n = fwrite(&sf, sizeof(sf), 1, fp);
     fclose(fp);
@@ -127,11 +198,15 @@ int game_save(const Game *g) {
 }
 
 int game_load(Game *g) {
+    int slot = g->save_slot;
+    if (slot < 0 || slot >= NUM_SAVE_SLOTS) slot = g_active_slot;
     SaveFile sf;
-    if (!read_valid_save(&sf)) return 0;
+    if (!read_valid_save_slot(slot, &sf)) return 0;
 
     const SavePayload *d = &sf.data;
     memset(g, 0, sizeof(*g));
+    g->save_slot = slot;
+    save_set_active_slot(slot);
 
     g->world_seed = d->world_seed ? d->world_seed : 0x501F157u;
     g->ng_plus    = (d->ng_plus >= 0) ? d->ng_plus : 0;

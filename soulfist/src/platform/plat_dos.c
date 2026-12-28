@@ -96,10 +96,10 @@ uint16_t input_poll(void) {
     if (g_keys[0x20] || g_keys[0x4D]) m |= IN_RIGHT;
     if (g_keys[0x11] || g_keys[0x48]) m |= IN_UP;
     if (g_keys[0x1F] || g_keys[0x50]) m |= IN_DOWN;
-    if (g_keys[0x24] || g_keys[0x2C]) m |= IN_PUNCH;
-    if (g_keys[0x17] || g_keys[0x2D]) m |= IN_KICK;
-    if (g_keys[0x25] || g_keys[0x39]) m |= IN_JMP;
-    if (g_keys[0x26] || g_keys[0x2E]) m |= IN_BLOCK;
+    if (g_keys[0x24] || g_keys[0x2C]) m |= IN_PUNCH; /* J / Z */
+    if (g_keys[0x25] || g_keys[0x2D]) m |= IN_KICK;  /* K / X */
+    if (g_keys[0x17] || g_keys[0x39]) m |= IN_JMP;   /* I / Space */
+    if (g_keys[0x26] || g_keys[0x2E]) m |= IN_BLOCK; /* L / C */
     if (g_keys[0x10] || g_keys[0x16]) m |= IN_WPN_PREV; /* Q / U */
     if (g_keys[0x12] || g_keys[0x18]) m |= IN_WPN_NEXT; /* E / O */
     if (g_keys[0x1C]) m |= IN_START;
@@ -219,7 +219,7 @@ int main(void) {
         if (pace_acc >= 70) {
             pace_acc -= 70;
             uint16_t inp = input_poll();
-            if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE) break;
+            if ((inp & IN_ESC) && !(prev & IN_ESC) && g.screen == GS_TITLE && !g.menu_confirm) break;
             game_update(&g, inp, prev);
             game_render(&g);
             prev = inp;

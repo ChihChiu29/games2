@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.57:** Turned `test_weapon.html` and `test_enemy.html` into live playable arenas (`test_arena = 2` / `3`) instead of static JSON tables:
+  - **C engine (`soulfist.h`, `game.c`, `plat_sdl.c`):** Added `game_start_test_weapon_arena()`, `game_start_test_enemy_arena()`, `game_test_set_weapon()`, `game_test_spawn_enemy()`, and exported `_web_set_weapon` / `_web_spawn_enemy`.
+  - **`test_weapon.html`:** Playable weapon arena with fast Chi regen, respawning Iron Bruiser dummy, `Q/E` cycling through all `WPN_CLASS_COUNT` weapons, and a dynamic bottom switcher bar loaded from `data/weapons_index.json`.
+  - **`test_enemy.html`:** Playable enemy arena spawning the first 5 enemies staggered across the belt, plus a dynamic bottom bar (`ALL 5` or click any enemy for a 1v1 duel) loaded from `data/enemies_index.json`.
 - **v0.56:** Fixed infinite rebuild loop in `scripts/serve_dev.sh` (removed `data/*.json` from watched paths, refreshed mtime snapshot *after* `gen_indexes.py` and `build.sh web` finish so generated files cannot self-trigger rebuilds, skipped full WASM rebuilds when only `tests/` changes, and raised poll interval to `1.0s`).
 - **v0.55:** Implemented the complete 3-phase **Poses → Skills → Weapons** overhaul via `flash` subagents:
   - **Poses (`design/poses.md`):** Added 6 new `24×28` hero sprites (`HERO_COIL`, `HERO_DASH`, `HERO_SLAM`, `HERO_SPIN`, `HERO_SWEEP`, `HERO_RECOVER`), `POSE_DEFS[14]` across 4 `WeaponCarryMode`s (`CARRY_LEAD_SWING`, `CARRY_BACK_TUCK`, `CARRY_TRAIL`, `CARRY_BRACE`), `WeaponSpriteMeta`, and `draw_hero_with_weapon()` (retiring `weapon_visible = 0` so weapons stay visibly carried during skills, kicks, and knockdowns).

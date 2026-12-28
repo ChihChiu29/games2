@@ -180,22 +180,128 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         path_clean = self.path.split("?", 1)[0]
-        if path_clean in ("/", "/index.html", "/test_1v1.html"):
+        if path_clean in ("/", "/index.html", "/test_1v1.html", "/test_weapon.html", "/test_enemy.html"):
             index_path = os.path.join(WEB_DIR, "index.html")
             if os.path.isfile(index_path):
                 with open(index_path, "r", encoding="utf-8") as f:
                     html = f.read()
+                arena_mode = 0
+                title_tag = None
+                extra_panel = ""
                 if path_clean == "/test_1v1.html":
-                    test_flag = "<script>window.SOULFIST_TEST_ARENA = 1;</script>\n"
+                    arena_mode = 1
+                    title_tag = "<title>SOUL FIST [1V1 ARENA]"
+                elif path_clean == "/test_weapon.html":
+                    arena_mode = 2
+                    title_tag = "<title>SOUL FIST [WEAPON ARENA]"
+                    extra_panel = """
+<style>
+  .sf-test-bar { width: 100%; max-width: 960px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 8px; border: 2px solid #336856; background: #0b242c; font-size: 11px; }
+  .sf-test-bar a { color: #7cc4fa; text-decoration: none; margin-right: 6px; }
+  .sf-test-bar button { background: #14363a; color: #e1f8d0; border: 1px solid #88c170; padding: 2px 7px; font-family: inherit; font-size: 10px; cursor: pointer; }
+  .sf-test-bar button:hover, .sf-test-bar button.active { background: #88c170; color: #071820; font-weight: bold; }
+</style>
+<div class="sf-test-bar" id="sf-test-bar"><a href="test.html">&larr; HUB</a><span>Loading weapons...</span></div>
+<script>
+(async () => {
+  const bar = document.getElementById('sf-test-bar');
+  const cabinet = document.querySelector('.cabinet');
+  if (cabinet && bar) cabinet.appendChild(bar);
+  try {
+    const res = await fetch('data/weapons_index.json', { cache: 'no-store' });
+    const data = await res.json();
+    const list = Array.isArray(data.weapons) ? data.weapons : [];
+    bar.innerHTML = '<a href="test.html">&larr; HUB</a><span style="color:#88c170;margin-right:4px;">WEAPONS (' + list.length + '):</span>';
+    list.forEach((w) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = w.id + ':' + w.name;
+      btn.title = w.enum + ' | DMG ' + w.base_dmg + ' | DUR ' + w.base_dur;
+      if (w.id === 1) btn.classList.add('active');
+      btn.addEventListener('click', () => {
+        bar.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (window.Module && window.Module._web_set_weapon) {
+          window.Module._web_set_weapon(w.id);
+        }
+        const c = document.getElementById('canvas');
+        if (c) c.focus();
+      });
+      bar.appendChild(btn);
+    });
+  } catch (e) {
+    bar.innerHTML = '<a href="test.html">&larr; HUB</a><span>Failed to load weapons_index.json</span>';
+  }
+})();
+</script>
+"""
+                elif path_clean == "/test_enemy.html":
+                    arena_mode = 3
+                    title_tag = "<title>SOUL FIST [ENEMY ARENA]"
+                    extra_panel = """
+<style>
+  .sf-test-bar { width: 100%; max-width: 960px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 8px; border: 2px solid #336856; background: #0b242c; font-size: 11px; }
+  .sf-test-bar a { color: #7cc4fa; text-decoration: none; margin-right: 6px; }
+  .sf-test-bar button { background: #14363a; color: #e1f8d0; border: 1px solid #88c170; padding: 2px 7px; font-family: inherit; font-size: 10px; cursor: pointer; }
+  .sf-test-bar button:hover, .sf-test-bar button.active { background: #88c170; color: #071820; font-weight: bold; }
+</style>
+<div class="sf-test-bar" id="sf-test-bar"><a href="test.html">&larr; HUB</a><span>Loading enemies...</span></div>
+<script>
+(async () => {
+  const bar = document.getElementById('sf-test-bar');
+  const cabinet = document.querySelector('.cabinet');
+  if (cabinet && bar) cabinet.appendChild(bar);
+  try {
+    const res = await fetch('data/enemies_index.json', { cache: 'no-store' });
+    const data = await res.json();
+    const list = (Array.isArray(data.enemies) ? data.enemies : []).slice(0, 5);
+    bar.innerHTML = '<a href="test.html">&larr; HUB</a><span style="color:#88c170;margin-right:4px;">ENEMIES (FIRST ' + list.length + '):</span>';
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.textContent = 'ALL 5';
+    allBtn.classList.add('active');
+    allBtn.addEventListener('click', () => {
+      bar.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+      allBtn.classList.add('active');
+      if (window.Module && window.Module._web_spawn_enemy) window.Module._web_spawn_enemy(-1);
+      const c = document.getElementById('canvas');
+      if (c) c.focus();
+    });
+    bar.appendChild(allBtn);
+    list.forEach((e) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = e.id + ':' + e.name;
+      btn.title = 'HP ' + e.hp + ' | Poise ' + e.poise + ' | DMG ' + e.dmg + ' | ' + e.weapon + ' | ' + e.ai;
+      btn.addEventListener('click', () => {
+        bar.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (window.Module && window.Module._web_spawn_enemy) {
+          window.Module._web_spawn_enemy(e.id);
+        }
+        const c = document.getElementById('canvas');
+        if (c) c.focus();
+      });
+      bar.appendChild(btn);
+    });
+  } catch (err) {
+    bar.innerHTML = '<a href="test.html">&larr; HUB</a><span>Failed to load enemies_index.json</span>';
+  }
+})();
+</script>
+"""
+                if arena_mode:
+                    test_flag = f"<script>window.SOULFIST_TEST_ARENA = {arena_mode};</script>\n"
                     if "<head>" in html:
                         html = html.replace("<head>", "<head>\n" + test_flag, 1)
                     else:
                         html = test_flag + html
-                    html = html.replace("<title>SOUL FIST", "<title>SOUL FIST [1V1 ARENA]", 1)
+                if title_tag:
+                    html = html.replace("<title>SOUL FIST", title_tag, 1)
                 if "</body>" in html:
-                    html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
+                    html = html.replace("</body>", extra_panel + LIVE_RELOAD_SNIPPET + "</body>", 1)
                 else:
-                    html += LIVE_RELOAD_SNIPPET
+                    html += extra_panel + LIVE_RELOAD_SNIPPET
                 body = html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -204,7 +310,7 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(body)
                 return
 
-        if path_clean in ("/test.html", "/test_weapon.html", "/test_enemy.html"):
+        if path_clean == "/test.html":
             test_file = os.path.join("tests", os.path.basename(path_clean))
             if os.path.isfile(test_file):
                 with open(test_file, "r", encoding="utf-8") as f:

@@ -372,6 +372,18 @@ EMSCRIPTEN_KEEPALIVE void web_on_saves_ready(void) {
     }
 }
 
+EMSCRIPTEN_KEEPALIVE void web_set_weapon(int wpn_id) {
+    if (g_web_game) {
+        game_test_set_weapon(g_web_game, wpn_id);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE void web_spawn_enemy(int enemy_id) {
+    if (g_web_game) {
+        game_test_spawn_enemy(g_web_game, enemy_id);
+    }
+}
+
 static void web_init_idbfs(Game *g) {
     g_web_game = g;
     save_set_path("/saves/soulfist.sav");
@@ -443,17 +455,27 @@ int main(int argc, char **argv) {
     int start_test = 0;
 #ifdef __EMSCRIPTEN__
     start_test = EM_ASM_INT({
-        return (window.SOULFIST_TEST_ARENA ||
-                (typeof location !== 'undefined' &&
-                 (location.pathname.indexOf('test_1v1.html') >= 0 || location.search.indexOf('test=1') >= 0))) ? 1 : 0;
+        if (window.SOULFIST_TEST_ARENA) return window.SOULFIST_TEST_ARENA | 0;
+        if (typeof location !== 'undefined') {
+            var p = location.pathname || '';
+            var s = location.search || '';
+            if (p.indexOf('test_weapon.html') >= 0 || s.indexOf('test=2') >= 0) return 2;
+            if (p.indexOf('test_enemy.html') >= 0 || s.indexOf('test=3') >= 0) return 3;
+            if (p.indexOf('test_1v1.html') >= 0 || s.indexOf('test=1') >= 0) return 1;
+        }
+        return 0;
     });
 #else
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--test") == 0) start_test = 1;
+        else if (strcmp(argv[i], "--test-weapon") == 0) start_test = 2;
+        else if (strcmp(argv[i], "--test-enemy") == 0) start_test = 3;
     }
 #endif
     (void)argc; (void)argv;
-    if (start_test) game_start_test_arena(&g);
+    if (start_test == 2) game_start_test_weapon_arena(&g);
+    else if (start_test == 3) game_start_test_enemy_arena(&g);
+    else if (start_test == 1) game_start_test_arena(&g);
     else game_init(&g);
     input_init();
     sound_init();

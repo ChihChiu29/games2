@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.56"
+#define SOULFIST_VERSION "0.57"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -538,7 +538,7 @@ typedef struct {
     int frame;
     int hitstop;
     int shake;
-    int test_arena;         /* 1 = /test.html dedicated combat feel sandbox */
+    int test_arena;         /* 0=normal, 1=1v1 duel, 2=weapon arena, 3=enemy arena */
     int test_wave;
     int test_respawn_timer;
 
@@ -747,6 +747,10 @@ int  game_load(Game *g);
 /* core/game.c */
 void game_init(Game *g);
 void game_start_test_arena(Game *g);
+void game_start_test_weapon_arena(Game *g);
+void game_start_test_enemy_arena(Game *g);
+void game_test_set_weapon(Game *g, int wpn_id);
+void game_test_spawn_enemy(Game *g, int enemy_id);
 void game_new_world(Game *g, uint32_t seed);
 int  game_continue(Game *g);
 int  game_shrine_blocked(const Game *g, int shrine_idx);

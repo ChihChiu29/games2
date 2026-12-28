@@ -356,16 +356,34 @@ void game_new_world(Game *g, uint32_t seed) {
 
 static void spawn_test_wave(Game *g) {
     memset(g->enemies, 0, sizeof(g->enemies));
-    /* Spawn 1 showcase IRON RONIN (ENEMY_DEFS index 24) for 1v1 duel */
+    if (g->test_arena == 2) {
+        /* Weapon arena: 1 respawning training foe (IRON BRUISER) to test R1/R2/L2 */
+        int idx = (ENEMY_DEF_COUNT > 3) ? 3 : 0;
+        spawn_enemy_slot(g, idx, 0, 0, 210.0f, 140.0f);
+        g->enemies[0].spawn_timer = 10;
+        return;
+    }
+    if (g->test_arena == 3) {
+        /* Enemy arena: spawn first 5 enemies dynamically, staggered so all are visible */
+        static const float xs[5] = { 132.0f, 174.0f, 216.0f, 258.0f, 296.0f };
+        static const float ys[5] = { 126.0f, 152.0f, 134.0f, 158.0f, 128.0f };
+        int count = ENEMY_DEF_COUNT < 5 ? ENEMY_DEF_COUNT : 5;
+        for (int i = 0; i < count && i < MAX_ENEMIES; i++) {
+            spawn_enemy_slot(g, i, i, 0, xs[i], ys[i]);
+            g->enemies[i].spawn_timer = 10 + i * 4;
+        }
+        return;
+    }
+    /* Default (test_arena == 1): 1 showcase IRON RONIN (ENEMY_DEFS index 24) for 1v1 duel */
     int ronin_idx = ENEMY_DEF_COUNT - 1;
     int make_elite = (g->test_wave >= 2);
     spawn_enemy_slot(g, ronin_idx, 0, make_elite, 220.0f, 140.0f);
     g->enemies[0].spawn_timer = 10;
 }
 
-void game_start_test_arena(Game *g) {
+static void init_test_arena_common(Game *g, int mode) {
     game_init(g);
-    g->test_arena = 1;
+    g->test_arena = mode;
     g->test_wave = 1;
     g->test_respawn_timer = 0;
     g->theme_idx = THEME_16C_DEMO;
@@ -379,14 +397,7 @@ void game_start_test_arena(Game *g) {
     g->in_boss_fight = 0;
     tilemap_generate_area(g, AREA_SLUMS);
 
-    /* Equip Showcase Weapon: ODACHI (+ VOLT ODACHI & BLAZE ODACHI in bag; Q/E cycles to FISTS too) */
-    g->bag_count = 3;
-    g->bag[0] = (WeaponItem){ WPN_ODACHI, MOD_NONE,    99, 99, 2 };
-    g->bag[1] = (WeaponItem){ WPN_ODACHI, MOD_THUNDER, 99, 99, 2 };
-    g->bag[2] = (WeaponItem){ WPN_ODACHI, MOD_BLAZING, 99, 99, 2 };
-    g->eq_wpn = 0;
-
-    /* Equip starter motion skills so F-F-J (Iron Blitz) and D-U-K (Hurricane) work in /test.html! */
+    /* Equip starter motion skills so F-F-J (Iron Blitz) and D-U-K (Hurricane) work! */
     g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   MOD_NONE, 1 };
     g->skills[SLOT_K_UP]  = (SkillItem){ SK_HURRICANE_UP, MOD_NONE, 1 };
     g->skill_owned[SK_IRON_BLITZ]   = 1;
@@ -395,15 +406,86 @@ void game_start_test_arena(Game *g) {
     g->player.active = 1;
     g->player.is_player = 1;
     g->player.grab_target = -1;
-    g->player.x = 84.0f;
+    g->player.x = (mode == 3) ? 56.0f : 84.0f;
     g->player.y = 140.0f;
     g->player.z = 0.0f;
     g->player.facing = 1;
     g->player.state = ST_IDLE;
     recalc_player_stats(g, 1);
+    g->player.chi = g->player.max_chi;
+}
 
+void game_test_set_weapon(Game *g, int wpn_id) {
+    if (!g) return;
+    if (wpn_id < 0 || wpn_id >= WPN_CLASS_COUNT) wpn_id = WPN_NONE;
+    g->player.wpn_in_flight = 0;
+    if (wpn_id == WPN_NONE) {
+        g->eq_wpn = -1;
+        g->bag_count = 0;
+    } else {
+        g->bag[0] = (WeaponItem){ (uint8_t)wpn_id, MOD_NONE, 99, 99, 2 };
+        g->bag_count = 1;
+        g->eq_wpn = 0;
+    }
+    g->player.wpn_swap_timer = 26;
+    g->player.chi = g->player.max_chi;
+    recalc_player_stats(g, 0);
+    sound_play(SFX_PICKUP);
+    char sb[40];
+    snprintf(sb, sizeof(sb), "%s", WPN_NAMES[wpn_id]);
+    spawn_ftext(g, g->player.x - 14, g->player.y - 46, sb, SH_PALE);
+    snprintf(sb, sizeof(sb), "WEAPON: %s (J/K/I)", WPN_NAMES[wpn_id]);
+    show_banner(g, sb);
+}
+
+void game_test_spawn_enemy(Game *g, int enemy_id) {
+    if (!g) return;
+    memset(g->enemies, 0, sizeof(g->enemies));
+    g->test_respawn_timer = 0;
+    if (enemy_id < 0) {
+        spawn_test_wave(g);
+        show_banner(g, "ENEMY ARENA: ALL 5 ENEMIES");
+        sound_play(SFX_SHRINE);
+        return;
+    }
+    if (enemy_id >= ENEMY_DEF_COUNT) enemy_id = 0;
+    spawn_enemy_slot(g, enemy_id, 0, 0, 210.0f, 140.0f);
+    g->enemies[0].spawn_timer = 10;
+    char sb[48];
+    snprintf(sb, sizeof(sb), "ENEMY: %s", ENEMY_DEFS[enemy_id].name);
+    show_banner(g, sb);
+    sound_play(SFX_SHRINE);
+}
+
+void game_start_test_arena(Game *g) {
+    init_test_arena_common(g, 1);
+    /* Equip Showcase Weapon: ODACHI (+ VOLT ODACHI & BLAZE ODACHI in bag; Q/E cycles to FISTS too) */
+    g->bag_count = 3;
+    g->bag[0] = (WeaponItem){ WPN_ODACHI, MOD_NONE,    99, 99, 2 };
+    g->bag[1] = (WeaponItem){ WPN_ODACHI, MOD_THUNDER, 99, 99, 2 };
+    g->bag[2] = (WeaponItem){ WPN_ODACHI, MOD_BLAZING, 99, 99, 2 };
+    g->eq_wpn = 0;
     spawn_test_wave(g);
     show_banner(g, "TEST ARENA: 1V1 ODACHI VS IRON RONIN");
+}
+
+void game_start_test_weapon_arena(Game *g) {
+    init_test_arena_common(g, 2);
+    g->bag_count = 1;
+    g->bag[0] = (WeaponItem){ WPN_LONGSWORD, MOD_NONE, 99, 99, 2 };
+    g->eq_wpn = 0;
+    spawn_test_wave(g);
+    show_banner(g, "WEAPON ARENA: Q/E OR CLICK TO SWAP");
+}
+
+void game_start_test_enemy_arena(Game *g) {
+    init_test_arena_common(g, 3);
+    g->bag_count = 2;
+    g->bag[0] = (WeaponItem){ WPN_ODACHI, MOD_NONE,    99, 99, 2 };
+    g->bag[1] = (WeaponItem){ WPN_LONGSWORD, MOD_NONE, 99, 99, 2 };
+    g->eq_wpn = 0;
+    spawn_test_wave(g);
+    show_banner(g, "ENEMY ARENA: FIRST 5 ENEMIES");
 }
 
 static int add_weapon_to_bag(Game *g, WeaponItem w) {
@@ -1092,8 +1174,14 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         }
     }
 
-    /* Cycle 10-slot weapon bag with Q/E (with crisp draw-glint + floating swap tag!) */
-    if ((tap & IN_WPN_NEXT) && g->bag_count > 0) {
+    /* Cycle weapon bag with Q/E (in weapon test arena, cycle ALL WPN_CLASS_COUNT weapons dynamically) */
+    if (g->test_arena == 2 && ((tap & IN_WPN_NEXT) || (tap & IN_WPN_PREV))) {
+        int cur = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? (int)g->bag[g->eq_wpn].wclass : 0;
+        int next = (tap & IN_WPN_NEXT)
+                   ? (cur + 1) % WPN_CLASS_COUNT
+                   : (cur - 1 + WPN_CLASS_COUNT) % WPN_CLASS_COUNT;
+        game_test_set_weapon(g, next);
+    } else if ((tap & IN_WPN_NEXT) && g->bag_count > 0) {
         g->eq_wpn = (g->eq_wpn + 1 >= g->bag_count) ? -1 : (g->eq_wpn + 1);
         p->wpn_swap_timer = 26;
         sound_play(SFX_PICKUP);
@@ -2829,7 +2917,10 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     update_player(g, inp, prev_inp);
     update_enemies(g);
 
-    /* /test.html Combat Arena endless wave respawn */
+    /* Test Arena endless wave respawn & weapon-arena fast Chi regen */
+    if (g->test_arena == 2 && g->player.chi < g->player.max_chi && (g->frame % 4) == 0) {
+        g->player.chi++;
+    }
     if (g->test_arena) {
         int alive = 0;
         for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -2837,14 +2928,22 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         }
         if (alive == 0) {
             if (g->test_respawn_timer == 0) {
-                g->test_respawn_timer = 45;
-                show_banner(g, "WAVE CLEARED! NEXT RONIN...");
+                g->test_respawn_timer = (g->test_arena == 2) ? 25 : 45;
+                show_banner(g, g->test_arena == 2 ? "DUMMY DEFEATED! RESPAWNING..." :
+                               g->test_arena == 3 ? "ALL DEFEATED! RESPAWNING..." :
+                               "WAVE CLEARED! NEXT RONIN...");
             } else if (--g->test_respawn_timer == 0) {
                 g->test_wave++;
                 g->player.hp = g->player.max_hp;
+                g->player.chi = g->player.max_chi;
                 spawn_test_wave(g);
-                char wb[40];
-                snprintf(wb, sizeof(wb), "TEST WAVE %d: IRON RONIN!", g->test_wave);
+                char wb[48];
+                if (g->test_arena == 2)
+                    snprintf(wb, sizeof(wb), "WEAPON TEST: %s", WPN_NAMES[(g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? g->bag[g->eq_wpn].wclass : 0]);
+                else if (g->test_arena == 3)
+                    snprintf(wb, sizeof(wb), "ENEMY WAVE %d: FIRST 5", g->test_wave);
+                else
+                    snprintf(wb, sizeof(wb), "TEST WAVE %d: IRON RONIN!", g->test_wave);
                 show_banner(g, wb);
                 sound_play(SFX_SHRINE);
             }

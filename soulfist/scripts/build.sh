@@ -45,7 +45,7 @@ build_web() {
     -s USE_SDL=2 \
     -s ALLOW_MEMORY_GROWTH=1 \
     -s INITIAL_MEMORY=33554432 \
-    -s EXPORTED_FUNCTIONS='["_main","_web_on_saves_ready"]' \
+    -s EXPORTED_FUNCTIONS='["_main","_web_on_saves_ready","_web_set_weapon","_web_spawn_enemy"]' \
     -s EXPORTED_RUNTIME_METHODS='["FS","IDBFS"]' \
     -lidbfs.js \
     --shell-file "${shell_tmp}" \

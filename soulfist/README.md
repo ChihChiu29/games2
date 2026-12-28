@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.58:** Added `docs/pose_design.md` (mandatory equal-size & anatomical proportion contract matching `SPR_HERO_IDLE` `40 px` height) and audited `design/poses.md` (§9). Measured all 14 hero sprites in `assets_data.c`: the 8 legacy sprites pass (`38–39 px` standing ink height), while all 6 new sprites (`COIL`, `DASH`, `SLAM`, `SPIN`, `SWEEP`, `RECOVER`) fail at `24×28` (`14–24 px` ink height, 49–62% of `SPR_HERO_IDLE`).
 - **v0.57:** Turned `test_weapon.html` and `test_enemy.html` into live playable arenas (`test_arena = 2` / `3`) instead of static JSON tables:
   - **C engine (`soulfist.h`, `game.c`, `plat_sdl.c`):** Added `game_start_test_weapon_arena()`, `game_start_test_enemy_arena()`, `game_test_set_weapon()`, `game_test_spawn_enemy()`, and exported `_web_set_weapon` / `_web_spawn_enemy`.
   - **`test_weapon.html`:** Playable weapon arena with fast Chi regen, respawning Iron Bruiser dummy, `Q/E` cycling through all `WPN_CLASS_COUNT` weapons, and a dynamic bottom switcher bar loaded from `data/weapons_index.json`.

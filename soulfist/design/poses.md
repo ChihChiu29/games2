@@ -5,11 +5,13 @@
 > - Every **skill** and **weapon attack** is a data-driven sequence of `PoseKey` keyframes referencing `BodyPoseId` + `WeaponCarryMode`.
 > - **No Pose-Based Weapon Hiding:** `weapon_visible = 0` on kicks, palms, spins, or knockdowns is permanently retired. Weapon rendering is skipped **ONLY** when `wclass == WPN_NONE` or `p->wpn_in_flight == 1` (`WPN_CHAKRAM` boomerang / `WPN_GOURD` post-release until recovery ends).
 
+> **Reference Standard:** Follow [docs/pose_design.md](../docs/pose_design.md) — **all 14 hero poses MUST share equal anatomical scale (`40 px` baseline height matching `SPR_HERO_IDLE`)**. See [§9. Equal-Size Audit](#-9-equal-size-audit-vs-docspose_designmd-v058) for measured discrepancies in the current `v0.55` 6 new sprites.
+
 ---
 
 ## 1. Coordinate System, Mirroring & Clamping Rules
 
-- **Fighter Sprite Box:** Canonical hero sprite canvas is `24×28 px` (origin `(0, 0)` = top-left of sprite, feet baseline at `y = 27`, horizontal center `x = 11`). Existing `SPR_HERO_*` sprites in `assets_data.c` use these exact coordinates when `facing == +1`.
+- **Fighter Sprite Box:** Canonical standing hero height is **`40 px`** (matching `SPR_HERO_IDLE` `28×40`, feet baseline at `y = H - 1`; see `docs/pose_design.md §1`). Width varies by pose extension (`26–44 px`), `POSE_RISE` (`SPR_HERO_UPPERCUT`) is `27×46 px`, and `POSE_DOWN` (`SPR_HERO_DOWN`) is `40×24 px` prone. **Socket `(hx, hy)` coordinates MUST always be authored against each sprite's actual `ASSET_SPRITES[sid].{w, h}`.**
 - **Mirroring (`facing == -1` or `flip_visual == 1`):**
   - Let `eff_flip = (facing < 0) ^ flip_visual` (`flip_visual` is render-only for 360° spins and NEVER mutates logical `p->facing`).
   - Given socket `(hx, hy)` in `facing == +1` space and hero sprite width `body_w`:
@@ -18,7 +20,7 @@
   - Given weapon sprite `(grip_x, grip_y)` and width `wpn_w`:
     - `wpn_draw_x = eff_flip ? (world_hx - (wpn_w - 1 - grip_x)) : (world_hx - grip_x)`
     - `wpn_draw_y = world_hy - grip_y`
-- **Prone Ground Clamp (`POSE_DOWN`):** When `pose == POSE_DOWN`, clamp `wpn_draw_y` so `wpn_draw_y + wpn_h <= draw_y + 28` (weapon rests flush on the ground baseline `y = 27` without dipping below the floor).
+- **Prone Ground Clamp (`POSE_DOWN`):** When `pose == POSE_DOWN`, clamp `wpn_draw_y` so `wpn_draw_y + wpn_h <= draw_y + ASSET_SPRITES[pd->body_sid].h` (weapon rests flush on the ground baseline without dipping below the floor).
 - **Draw Order (`WpnZOrder`) & Per-Weapon Overrides:**
   - `WZ_BEHIND (0)`: blit weapon **before** fighter body sprite.
   - `WZ_FRONT (1)`: blit weapon **after** fighter body sprite.
@@ -252,4 +254,36 @@ void draw_hero_with_weapon(const Fighter *f, WeaponClass wclass,
     if (show_wpn && z_order == WZ_FRONT)  fb_blit_sprite(wsid, wx, wy, eff_flip, flash, remap);
 }
 ```
+
+---
+
+## 9. Equal-Size Audit vs `docs/pose_design.md` (v0.58)
+
+Measured directly from `src/core/assets_data.c` (`ASSET_SPRITES[]` + non-transparent ink bounding boxes) against [docs/pose_design.md](../docs/pose_design.md):
+
+| Pose / Sprite | Canvas `W×H` | Ink BBox `(x0,y0)..(x1,y1)` | Ink Size `W×H` | Feet Row | Status vs `SPR_HERO_IDLE` (`40 px`) |
+|---|---:|---|---:|---:|---|
+| `POSE_IDLE` (`SPR_HERO_IDLE`) | `28×40` | `(1,0)..(26,38)` | `26×39` | `38/39` | **PASS (baseline)** |
+| `POSE_WALK` (`SPR_HERO_WALK`) | `26×40` | `(1,1)..(24,38)` | `24×38` | `38/39` | **PASS** |
+| `POSE_LUNGE` (`SPR_HERO_PUNCH`) | `35×40` | `(1,1)..(34,38)` | `34×38` | `38/39` | **PASS** |
+| `POSE_KICK` (`SPR_HERO_KICK`) | `37×40` | `(1,1)..(35,38)` | `35×38` | `38/39` | **PASS** |
+| `POSE_AIR_KICK` (`SPR_HERO_JUMPKICK`) | `39×38` | `(1,1)..(37,36)` | `37×36` | `36/37` | **PASS (airborne)** |
+| `POSE_RISE` (`SPR_HERO_UPPERCUT`) | `27×46` | `(1,1)..(25,44)` | `25×44` | `44/45` | **PASS (raised arm)** |
+| `POSE_HURT` (`SPR_HERO_HURT`) | `33×40` | `(0,1)..(31,38)` | `32×38` | `38/39` | **PASS** |
+| `POSE_DOWN` (`SPR_HERO_DOWN`) | `40×24` | `(1,1)..(38,23)` | `38×23` | `23/23` | **PASS (prone length matches standing)** |
+| `POSE_COIL` (`SPR_HERO_COIL`) | `24×28` | `(3,6)..(18,27)` | **`16×22`** | `27/27` | **FAIL** — shrunk to 56% height (needs `~32×40`, crouched ink `~30 px`) |
+| `POSE_DASH` (`SPR_HERO_DASH`) | `24×28` | `(2,7)..(20,27)` | **`19×21`** | `27/27` | **FAIL** — shrunk to 54% height (needs `~40×40`, leaning ink `~32 px`) |
+| `POSE_SLAM` (`SPR_HERO_SLAM`) | `24×28` | `(3,9)..(18,27)` | **`16×19`** | `27/27` | **FAIL** — shrunk to 49% height (needs `~36×40`, lunge-drop ink `~28–30 px`) |
+| `POSE_SPIN` (`SPR_HERO_SPIN`) | `24×28` | `(2,4)..(22,27)` | **`21×24`** | `27/27` | **FAIL** — upright spin only 62% height (needs `~36×40`, ink `~37–39 px`) |
+| `POSE_SWEEP` (`SPR_HERO_SWEEP`) | `24×28` | `(0,14)..(23,27)` | **`24×14`** | `27/27` | **FAIL** — shrunk width & head scale (needs `~44×40` with transparent headroom, ink `~20–22 px` tall) |
+| `POSE_RECOVER` (`SPR_HERO_RECOVER`) | `24×28` | `(3,5)..(17,27)` | **`15×23`** | `27/27` | **FAIL** — near-upright settle only 59% height (needs `~28×40`, ink `~35–37 px`) |
+
+### Findings Summary
+1. **Root Cause:** `design/poses.md` originally specified a `24×28` canvas assuming legacy sprites matched it; in reality, all 8 existing hero sprites are **`40 px` tall** (`38–39 px` ink height).
+2. **Additional Spec Drift Found:**
+   - **§3.1/§3.2 Socket Tables:** Existing 8 sprites in `data.c` (`POSE_DEFS[0..5, 8, 9]`) were correctly adjusted to their real `(w, h)` boxes, so `design/poses.md §3.1/§3.2` tables are now stale relative to `data.c` for those 8 poses.
+   - **§4 Comment:** Still says `24x28 fighter space`.
+   - **§7 Pixel-Art Spec:** Still specifies `24×28`, `y = 27`, and `6×6` heads (must be updated to `40 px` height, `y = 38..39` feet baseline, and `SPR_HERO_IDLE`-matched head/torso/limb thickness when redrawing the 6 new sprites).
+   - **§8 Reference Snippet:** Now updated to clamp `POSE_DOWN` against `ASSET_SPRITES[pd->body_sid].h` instead of hardcoded `28`.
+3. **Remediation Action:** Redraw the 6 new sprites (`COIL`, `DASH`, `SLAM`, `SPIN`, `SWEEP`, `RECOVER`) at **`40 px` canvas height** matching `SPR_HERO_IDLE`'s anatomical proportions (head/torso/limbs 1:1), update their `POSE_DEFS[]` sockets in `src/core/data.c`, and update `design/poses.md §3` & `§7` to the new pixel-accurate coordinates.
 

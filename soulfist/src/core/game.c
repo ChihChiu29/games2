@@ -933,6 +933,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                     g->last_shrine_idx = s;
                     g->screen = GS_SHRINE_MENU;
                     g->menu_tab = 0; g->menu_cursor = 0;
+                    g->menu_confirm = 0; g->menu_msg_timer = 0;
                     g->has_save = game_save(g);
                     sound_play(SFX_SHRINE);
                     show_banner(g, "BONFIRE OPENED! (REST TO HEAL)");
@@ -1535,8 +1536,9 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     }
     if (g->screen == GS_SHRINE_MENU) {
         sound_tick(0);
-        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 6; g->menu_cursor = 0; }
-        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 5) % 6; g->menu_cursor = 0; }
+        if (g->menu_msg_timer > 0) g->menu_msg_timer--;
+        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 6; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
+        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 5) % 6; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
         int warp_n = build_warp_list(g, wa, ws);
         int max_c = (g->menu_tab == 0) ? 6 :
@@ -1545,8 +1547,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     (g->menu_tab == 3) ? SKILL_SLOTS :
                     (g->menu_tab == 4) ? ART_COUNT : 1;
         if (g->menu_cursor >= max_c) g->menu_cursor = 0;
-        if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % max_c;
-        if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c;
+        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % max_c; g->menu_confirm = 0; }
+        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c; g->menu_confirm = 0; }
         if (tap & (IN_PUNCH | IN_START)) {
             if (g->menu_tab == 0) {
                 if (g->menu_cursor == 5) {
@@ -1569,7 +1571,13 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     g->ashen_used = 0;
                     recalc_player_stats(g, 1);
                     g->has_save = game_save(g);
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "LEVELED UP TO LV%02d!", g->level);
+                    g->menu_msg_timer = 50;
                     sound_play(SFX_LEVELUP);
+                } else {
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "NEED %d MORE SOULS!", cost - g->souls);
+                    g->menu_msg_timer = 50;
+                    sound_play(SFX_BLOCK);
                 }
             } else if (g->menu_tab == 1) {
                 if (g->menu_cursor < warp_n) {
@@ -1587,9 +1595,19 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 sound_play(SFX_PICKUP);
             } else if (g->menu_tab == 3 && g->menu_cursor >= 0 && g->menu_cursor < SKILL_SLOTS) {
                 if (g->skills[g->menu_cursor].id != SK_NONE) {
-                    g->skills[g->menu_cursor] = (SkillItem){ SK_NONE, MOD_NONE, 0 };
-                    g->has_save = game_save(g);
-                    sound_play(SFX_BLOCK);
+                    if (!g->menu_confirm) {
+                        g->menu_confirm = 1;
+                        snprintf(g->menu_msg, sizeof(g->menu_msg), "PRESS J AGAIN TO CLEAR!");
+                        g->menu_msg_timer = 75;
+                        sound_play(SFX_BLOCK);
+                    } else {
+                        g->menu_confirm = 0;
+                        g->skills[g->menu_cursor] = (SkillItem){ SK_NONE, MOD_NONE, 0 };
+                        g->has_save = game_save(g);
+                        snprintf(g->menu_msg, sizeof(g->menu_msg), "SKILL SLOT CLEARED!");
+                        g->menu_msg_timer = 50;
+                        sound_play(SFX_BLOCK);
+                    }
                 }
             } else if (g->menu_tab == 5 && g->boss_defeated[g->area]) {
                 g->screen = GS_PLAYING;

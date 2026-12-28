@@ -398,7 +398,7 @@ void draw_bottom_hud(const Game *g) {
     if (poi_f > 0) fb_rect(165, HUD_Y + 12, poi_f, 3, SH_MINT);
 
     if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
-        static const char *MOD_TAG[MOD_COUNT] = { "", "BL", "TH", "VN", "VP", "HV", "SW", "GT", "CR" };
+        static const char *MOD_TAG[MOD_COUNT] = { "", "BL", "VL", "VN", "VP", "HV", "SW", "GT", "CR" };
         const WeaponItem *w = &g->bag[g->eq_wpn];
         if (w->mod != MOD_NONE && w->mod < MOD_COUNT) {
             snprintf(buf, sizeof(buf), "%s %s %2d", MOD_TAG[w->mod], WPN_NAMES[w->wclass], w->dur);
@@ -534,16 +534,28 @@ void draw_shrine_menu(const Game *g) {
     int cost = 100 + g->level * 65;
     if (g->menu_tab == 0) {
         snprintf(buf, sizeof(buf), "SOULS:%d   COST:%d", g->souls, cost);
-        fb_text(30, 46, buf, SH_PALE);
-        const char *anames[5] = { "VIGOR (HP)", "STRENGTH (ARM)", "AGILITY (LEG)", "GUARD (PARRY)", "SPIRIT (CHI)" };
+        fb_text(30, 45, buf, SH_PALE);
+        const char *anames[5] = { "VIG", "STR", "AGI", "GRD", "SPI" };
         int avals[5] = { g->attr_vig, g->attr_str, g->attr_agi, g->attr_grd, g->attr_spi };
+        int cur_s[5] = {
+            100 + g->attr_vig * 15,
+            10 + g->attr_str * 3,
+            13 + g->attr_agi * 3,
+            40 + g->attr_grd * 8 + (g->art_collected[ART_IRON_LOTUS] ? 15 : 0),
+            100 + g->attr_spi * 12
+        };
+        int nxt_s[5] = { cur_s[0] + 15, cur_s[1] + 3, cur_s[2] + 3, cur_s[3] + 8, cur_s[4] + 12 };
+        const char *slbl[5] = { "HP ", "ARM", "LEG", "POI", "CHI" };
         for (int i = 0; i < 5; i++) {
-            if (g->menu_cursor == i) gb_cursor(28, 57 + i * 12, g->frame);
-            snprintf(buf, sizeof(buf), "%-15s : %2d", anames[i], avals[i]);
-            fb_text(38, 57 + i * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            if (g->menu_cursor == i) gb_cursor(26, 56 + i * 11, g->frame);
+            snprintf(buf, sizeof(buf), "%s %2d  %s:%3d>%3d", anames[i], avals[i], slbl[i], cur_s[i], nxt_s[i]);
+            fb_text(35, 56 + i * 11, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
         }
-        if (g->menu_cursor == 5) gb_cursor(28, 121, g->frame);
-        fb_text(38, 121, "REST & RESPAWN AREA", (g->menu_cursor == 5) ? SH_PALE : SH_MINT);
+        if (g->menu_cursor == 5) gb_cursor(26, 114, g->frame);
+        fb_text(35, 114, "REST & RESPAWN AREA (HEAL)", (g->menu_cursor == 5) ? SH_PALE : SH_MINT);
+        if (g->menu_msg_timer > 0) {
+            fb_text(30, 128, g->menu_msg, SH_PALE);
+        }
         fb_text(30, 140, "J:SELECT  A/D:TAB  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 1) {
         fb_text(30, 46, "DISCOVERED BONFIRES:", SH_PALE);
@@ -577,8 +589,8 @@ void draw_shrine_menu(const Game *g) {
         fb_text(30, 140, "J:WARP HERE  A/D:TAB  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 2) {
         snprintf(buf, sizeof(buf), "10-WEAPON BAG (%d/10)", g->bag_count);
-        fb_text(30, 46, buf, SH_PALE);
-        int vis = 6;
+        fb_text(30, 45, buf, SH_PALE);
+        int vis = 5;
         int start = 0;
         if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
         if (start + vis > g->bag_count) start = g->bag_count - vis;
@@ -586,7 +598,7 @@ void draw_shrine_menu(const Game *g) {
         for (int row = 0; row < vis && (start + row) < g->bag_count; row++) {
             int i = start + row;
             const WeaponItem *w = &g->bag[i];
-            if (g->menu_cursor == i) gb_cursor(26, 58 + row * 12, g->frame);
+            if (g->menu_cursor == i) gb_cursor(26, 56 + row * 12, g->frame);
             if (w->mod != MOD_NONE && w->mod < MOD_COUNT) {
                 snprintf(buf, sizeof(buf), "%2d.%s %s (%d/%d)%s",
                          i + 1, MOD_NAMES[w->mod], WPN_NAMES[w->wclass],
@@ -596,18 +608,27 @@ void draw_shrine_menu(const Game *g) {
                          i + 1, WPN_NAMES[w->wclass],
                          w->dur, w->max_dur, (g->eq_wpn == i) ? "*" : "");
             }
-            fb_text(35, 58 + row * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
+            fb_text(35, 56 + row * 12, buf, (g->menu_cursor == i) ? SH_PALE : SH_MINT);
         }
-        if (start > 0) fb_text(284, 58, "^", SH_PALE);
-        if (start + vis < g->bag_count) fb_text(284, 118, "V", SH_PALE);
-        if (g->bag_count == 0) fb_text(34, 68, "(FARM ENEMIES FOR WEAPONS!)", SH_MINT);
+        if (start > 0) fb_text(284, 56, "^", SH_PALE);
+        if (start + vis < g->bag_count) fb_text(284, 104, "V", SH_PALE);
+        if (g->bag_count == 0) {
+            fb_text(34, 68, "(FARM ENEMIES FOR WEAPONS!)", SH_MINT);
+        } else if (g->menu_cursor < g->bag_count) {
+            const WeaponItem *sw = &g->bag[g->menu_cursor];
+            fb_rect(26, 118, SCREEN_W - 52, 1, SH_TEAL);
+            snprintf(buf, sizeof(buf), "ATK:+%d  BLK:%d%%  TIER:%d",
+                     WPN_BASE_DMG[sw->wclass] + sw->tier * 2,
+                     WPN_BLOCK_PCT[sw->wclass], sw->tier);
+            fb_text(30, 124, buf, SH_PALE);
+        }
         fb_text(26, 140, "J:EQUIP/UNEQ  I:DROP  ESC:EXIT", SH_MINT);
     } else if (g->menu_tab == 3) {
-        fb_text(30, 46, "6 COMBO SKILL SLOTS:", SH_PALE);
-        static const char *SN[6] = { ">>+J", "D+U+J", "D+F+J", ">>+I", "D+U+I", "D+F+I" };
+        fb_text(30, 45, "6 COMBO SKILL SLOTS:", SH_PALE);
+        static const char *SN[6] = { ">>+J", "S+W+J", "S+D+J", ">>+I", "S+W+I", "S+D+I" };
         for (int i = 0; i < 6; i++) {
             const SkillItem *sk = &g->skills[i];
-            if (g->menu_cursor == i) gb_cursor(26, 58 + i * 12, g->frame);
+            if (g->menu_cursor == i) gb_cursor(26, 56 + i * 11, g->frame);
             if (sk->id != SK_NONE) {
                 if (sk->mod != MOD_NONE && sk->mod < MOD_COUNT) {
                     snprintf(buf, sizeof(buf), "%-5s %s %s", SN[i], MOD_NAMES[sk->mod], SKILL_NAMES[sk->id]);
@@ -617,9 +638,12 @@ void draw_shrine_menu(const Game *g) {
             } else {
                 snprintf(buf, sizeof(buf), "%-5s (EMPTY)", SN[i]);
             }
-            fb_text(35, 58 + i * 12, buf, (g->menu_cursor == i) ? SH_PALE : ((sk->id != SK_NONE) ? SH_MINT : SH_TEAL));
+            fb_text(35, 56 + i * 11, buf, (g->menu_cursor == i) ? SH_PALE : ((sk->id != SK_NONE) ? SH_MINT : SH_TEAL));
         }
-        fb_text(30, 140, "W/S:SEL  J:CLEAR  A/D:TAB", SH_MINT);
+        if (g->menu_msg_timer > 0) {
+            fb_text(30, 126, g->menu_msg, SH_PALE);
+        }
+        fb_text(30, 140, "W/S:SEL  J:CLEAR(2X)  A/D:TAB", SH_MINT);
     } else if (g->menu_tab == 4) {
         int col_cnt = 0;
         for (int i = 0; i < ART_COUNT; i++) if (g->art_collected[i]) col_cnt++;

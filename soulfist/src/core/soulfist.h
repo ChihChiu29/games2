@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.23"
+#define SOULFIST_VERSION "0.24"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -346,8 +346,11 @@ typedef struct {
     SkillItem skills[SKILL_SLOTS];
 
     /* Shrine / Overworld UI cursor */
-    int menu_tab;       /* 0=LevelUp, 1=Warp, 2=Bag, 3=Skills, 4=BossRematch */
+    int menu_tab;       /* 0=LevelUp, 1=Warp, 2=Bag, 3=Skills, 4=Relics, 5=BossRematch */
     int menu_cursor;
+    int menu_confirm;   /* 2-tap confirm state (e.g. SKIL clear) */
+    char menu_msg[36];  /* In-modal feedback message */
+    int menu_msg_timer;
     int has_save;       /* 1 if valid SOULFIST.SAV exists on disk */
 
     /* Procedural tilemap columns for current area (100 columns x 8 chunk types) */

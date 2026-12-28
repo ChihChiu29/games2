@@ -383,36 +383,10 @@ static void kill_enemy(Game *g, int idx, int dir) {
 static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knock, int dir, uint8_t mod) {
     Fighter *e = &g->enemies[idx];
     if (!e->active || e->state == ST_DEAD) return;
-
-    /* AI_GUARD / Boss Guard Stance: blocks light hits and launches a swift counter! */
-    if (e->state == ST_BLOCK && !knock && poise_dmg < 26) {
-        int chip = base_dmg / 4;
-        if (chip < 1) chip = 1;
-        e->hp -= chip;
-        e->poise -= poise_dmg / 2;
-        sound_play(SFX_BLOCK);
-        spawn_ftext(g, e->x - 14, e->y - 44, "GUARDED!", SH_INK);
-        if (e->hp <= 0) {
-            kill_enemy(g, idx, dir);
-        } else if (e->poise <= 0) {
-            e->poise = e->max_poise;
-            e->state = ST_STUNNED;
-            e->state_timer = 55;
-            spawn_ftext(g, e->x - 14, e->y - 52, "BROKEN!", SH_INK);
-            sound_play(SFX_PARRY);
-        } else {
-            /* Counter-attack! */
-            e->facing = -dir;
-            e->state = ST_WINDUP;
-            e->next_atk = ST_PUNCH1;
-            e->state_timer = 10;
-            e->ai_cd = 18;
-        }
-        return;
-    }
+    const EnemyDef *def = e->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[e->def_idx];
 
     int dmg = base_dmg;
-    if (e->state == ST_STUNNED) dmg = (dmg * 165) / 100; /* Riposte bonus on parried/stunned! */
+    if (e->state == ST_STUNNED) dmg = (dmg * 165) / 100; /* Riposte bonus on stunned foes! */
     if (e->venom_timer > 0) dmg = (dmg * 120) / 100;
     if (mod == MOD_CURSED) dmg = (dmg * 150) / 100;
     if (mod == MOD_HEAVY) poise_dmg = (poise_dmg * 160) / 100;
@@ -463,46 +437,77 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
     char dbuf[14];
     snprintf(dbuf, sizeof(dbuf), "%d", dmg);
     spawn_ftext(g, e->x - 4, e->y - e->z - 34, dbuf, SH_INK);
-    spawn_burst(g, e->x, e->y, e->z + 18, SH_INK, knock ? 8 : 5);
+    spawn_burst(g, e->x, e->y, e->z + 18, SH_INK, knock ? 10 : 6);
     sound_play(knock ? SFX_HEAVY : SFX_PUNCH);
-    g->hitstop = knock ? 4 : 2;
-    if (knock) g->shake = 4;
+    g->hitstop = knock ? 5 : 3;
+    if (knock) g->shake = 5;
+    else if (poise_dmg >= 24) g->shake = 3;
+
+    /* Every hit drives unmistakable visual impact jitter & starburst */
+    e->hurt_flash = knock ? 14 : 11;
+    if (!e->is_boss || (e->state != ST_CHARGE && e->state != ST_SLAM)) {
+        e->facing = -dir;
+    }
 
     if (e->hp <= 0) {
         kill_enemy(g, idx, dir);
     } else if (e->poise <= 0) {
-        /* POISE BREAK! */
+        /* POISE BREAK -> full dizzy stun! */
         e->poise = e->max_poise;
         e->state = ST_STUNNED;
-        e->state_timer = e->is_boss ? 50 : 60;
-        e->vx = dir * (e->is_boss ? 1.0f : 1.8f);
+        e->state_timer = e->is_boss ? 55 : 65;
+        e->vx = dir * (e->is_boss ? 1.0f : 1.6f);
+        if (e->ai_cd < 32) e->ai_cd = 32;
+        g->hitstop = 6;
+        g->shake = 5;
         spawn_ftext(g, e->x - 14, e->y - 44, "STUNNED!", SH_INK);
         sound_play(SFX_PARRY);
-    } else if (e->state != ST_STUNNED) {
-        /* Double Dragon-style hitstun scaled by enemy resistance:
-         * Normal mobs reel hard on every hit; Elites resist more; Bosses take a brief flinch. */
+    } else if (e->state == ST_STUNNED) {
+        /* Rock stunned enemies slightly on every follow-up blow without ending stun early */
+        e->vx = dir * 0.55f;
+    } else {
+        /* Double Dragon-style hitstun scaled by enemy resistance (poise, elite, boss):
+         * Light punches lock mobs in combo range with crisp reel/stun; heavy kicks shove; finishers knock down. */
         if (!e->is_boss && !e->elite) {
+            int tough = (def->poise >= 55);
             if (knock) {
-                e->state = ST_KNOCKDOWN; e->state_timer = 40;
-                e->vx = dir * 2.6f; e->vz = 3.0f;
+                e->state = ST_KNOCKDOWN;
+                e->state_timer = tough ? 38 : 42;
+                e->vx = dir * (tough ? 2.3f : 2.8f);
+                e->vz = tough ? 2.8f : 3.2f;
+                if (e->ai_cd < 30) e->ai_cd = 30;
             } else {
                 int heavy = (poise_dmg >= 24);
                 e->state = ST_HURT;
-                e->state_timer = heavy ? 28 : 20;
-                e->vx = dir * (heavy ? 3.2f : 1.1f);
+                e->state_timer = tough ? (heavy ? 26 : 18) : (heavy ? 34 : 28);
+                e->vx = dir * (heavy ? (tough ? 1.9f : 2.8f) : (tough ? 0.35f : 0.45f));
+                if (e->ai_cd < (tough ? 20 : 26)) e->ai_cd = tough ? 20 : 26;
             }
         } else if (e->elite) {
             int heavy = (knock || poise_dmg >= 20);
-            e->state = ST_HURT;
-            e->state_timer = heavy ? 14 : 9;
-            e->vx = dir * (heavy ? 1.4f : 0.5f);
-        } else {
-            /* Boss: brief hit-confirm flinch (doesn't allow infinite light stunlock) */
-            int heavy = (knock || poise_dmg >= 24);
-            if (heavy || e->state != ST_WINDUP) {
+            if (knock && e->poise <= e->max_poise / 2) {
+                e->state = ST_KNOCKDOWN; e->state_timer = 36;
+                e->vx = dir * 2.0f; e->vz = 2.5f;
+                if (e->ai_cd < 24) e->ai_cd = 24;
+            } else {
                 e->state = ST_HURT;
-                e->state_timer = heavy ? 11 : 6;
-                e->vx = dir * (heavy ? 0.8f : 0.25f);
+                e->state_timer = heavy ? 22 : 14;
+                e->vx = dir * (heavy ? 1.3f : 0.35f);
+                if (e->ai_cd < 18) e->ai_cd = 18;
+            }
+        } else {
+            /* Boss: highest resistance — brief flinch on neutral hits, stronger stagger on heavy hits */
+            int heavy = (knock || poise_dmg >= 24);
+            if (heavy && e->state != ST_CHARGE && e->state != ST_SLAM) {
+                e->state = ST_HURT;
+                e->state_timer = 15;
+                e->vx = dir * 0.85f;
+                if (e->ai_cd < 16) e->ai_cd = 16;
+            } else if (e->state == ST_IDLE || e->state == ST_WALK || e->state == ST_HURT) {
+                e->state = ST_HURT;
+                e->state_timer = 8;
+                e->vx = dir * 0.25f;
+                if (e->ai_cd < 12) e->ai_cd = 12;
             }
         }
     }
@@ -517,6 +522,7 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     /* Block/Parry removed — hits apply directly. */
 
     p->hp -= dmg;
+    p->hurt_flash = 10;
     p->grab_target = -1;
     g->combo_hits = 0;
     sound_play(SFX_HURT);
@@ -683,7 +689,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
     input_record_frame(inp, prev);
 
     if (p->invuln > 0) p->invuln--;
-    if (p->parry_window > 0) p->parry_window--;
+    if (p->hurt_flash > 0) p->hurt_flash--;
     if (p->combo_window > 0) p->combo_window--;
     if (p->state_timer > 0) p->state_timer--;
 
@@ -693,7 +699,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         p->chi += chi_regen;
         if (p->chi > p->max_chi) p->chi = p->max_chi;
     }
-    if (p->state != ST_BLOCK && (g->frame % 4) == 0 && p->poise < p->max_poise) {
+    if ((g->frame % 4) == 0 && p->poise < p->max_poise) {
         p->poise += 1 + (g->art_collected[ART_IRON_LOTUS] ? 1 : 0);
         if (p->poise > p->max_poise) p->poise = p->max_poise;
     }
@@ -739,7 +745,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         }
     }
 
-    if (p->state == ST_HURT || p->state == ST_KNOCKDOWN || p->state == ST_PARRY_OK || p->state == ST_STUNNED) {
+    if (p->state == ST_HURT || p->state == ST_KNOCKDOWN || p->state == ST_STUNNED) {
         p->x += p->vx; p->vx *= 0.85f;
         if (p->state_timer <= 0 && p->z <= 0.0f) p->state = ST_IDLE;
         goto clamp_p;
@@ -845,11 +851,6 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             p->vz = 4.6f; p->vx = -p->facing * 2.2f; p->invuln = 12;
             goto clamp_p;
         }
-        if (tap & IN_BLOCK) {
-            p->grab_target = -1; p->state = ST_BLOCK;
-            p->parry_window = 8 + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
-            goto clamp_p;
-        }
         Fighter *ge = &g->enemies[gi];
         ge->x = p->x + p->facing * 14.0f; ge->y = p->y; ge->facing = -p->facing;
         ge->state = ST_HURT; ge->state_timer = 12;
@@ -947,6 +948,10 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                 if (hit && wc == WPN_NONE && p->chi < p->max_chi) {
                     p->chi += 3;
                     if (p->chi > p->max_chi) p->chi = p->max_chi;
+                }
+                if (is_fin && g->art_collected[ART_MIRROR_PARRY]) {
+                    spawn_proj(g, 1, 0, MOD_THUNDER, p->x + p->facing * 12, p->y, 12.0f, p->facing * 5.0f, 18 + g->attr_spi * 2, 22);
+                    sound_play(SFX_WAVE);
                 }
             }
         }
@@ -1199,6 +1204,7 @@ static void update_enemies(Game *g) {
 
         if (e->spawn_timer > 0) e->spawn_timer--;
         if (e->state_timer > 0) e->state_timer--;
+        if (e->hurt_flash > 0) e->hurt_flash--;
         if (e->ai_cd > 0) e->ai_cd--;
         if (e->burn_timer > 0) {
             e->burn_timer--;
@@ -1261,11 +1267,6 @@ static void update_enemies(Game *g) {
             g->lcd_invert = 3;
             show_banner(g, "BOSS ENRAGED! PHASE 2!");
             sound_play(SFX_BOSS);
-        }
-
-        if (e->state == ST_BLOCK) {
-            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = 18; }
-            continue;
         }
 
         if (e->state == ST_WINDUP) {
@@ -1402,9 +1403,9 @@ static void update_enemies(Game *g) {
                         e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
                     }
                 } else if (g->area == AREA_CRYPT) {
-                    /* LORD JIANGSHI: Halberd Cleave, Crypt Guard Stance, Twin Shockwave Slam */
-                    if (mv == 1 && adx <= 70.0f && ady <= 20.0f) {
-                        e->boss_cycle++; e->state = ST_BLOCK; e->state_timer = 28; continue;
+                    /* LORD JIANGSHI: Halberd Cleave, Crypt Charge, Twin Shockwave Slam */
+                    if (mv == 1 && adx > 34.0f && adx <= 120.0f && ady <= 18.0f) {
+                        e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = wtime; active_atks++; continue;
                     } else if (mv == 2 && adx <= 150.0f && ady <= 20.0f) {
                         e->boss_cycle++; e->state = ST_WINDUP; e->next_atk = ST_SKILL; e->state_timer = wtime; active_atks++; continue;
                     } else if (adx <= 48.0f && ady <= 16.0f) {
@@ -1428,12 +1429,8 @@ static void update_enemies(Game *g) {
                 e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 18; active_atks++; continue;
             } else if (def->ai == AI_POKER && adx <= 44.0f && ady <= 13.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 14; active_atks++; continue;
-            } else if (def->ai == AI_GUARD && adx <= 54.0f && ady <= 16.0f) {
-                if ((e->boss_cycle++ & 1) == 0) {
-                    e->state = ST_BLOCK; e->state_timer = 30; continue;
-                } else if (adx <= 32.0f && ady <= 12.0f) {
-                    e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
-                }
+            } else if (def->ai == AI_GUARD && adx <= 36.0f && ady <= 14.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
             } else if (def->ai == AI_ASSASSIN && ady <= 14.0f) {
                 if (adx < 34.0f && (e->boss_cycle++ & 1) == 0) {
                     /* Quick evasive backstep! */
@@ -1599,7 +1596,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     sound_play(SFX_SHRINE);
                 }
             }
-        } else if (tap & (IN_ESC | IN_BLOCK)) {
+        } else if (tap & IN_ESC) {
             if (g->file_erase_mode) {
                 g->file_erase_mode = 0;
                 sound_play(SFX_BLOCK);
@@ -1717,7 +1714,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 sound_play(SFX_BLOCK);
             }
         }
-        if (tap & (IN_ESC | IN_BLOCK)) {
+        if (tap & IN_ESC) {
             g->screen = GS_SHRINE_MENU;
             g->menu_tab = 1;
             g->menu_cursor = 0;
@@ -1760,7 +1757,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 g->menu_msg_timer = 55;
                 g->has_save = game_save(g);
                 sound_play(SFX_PICKUP);
-            } else if (tap & (IN_ESC | IN_BLOCK | IN_MENU)) {
+            } else if (tap & (IN_ESC | IN_MENU)) {
                 g->menu_confirm = 0;
                 sound_play(SFX_BLOCK);
             }
@@ -1801,7 +1798,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             g->has_save = game_save(g);
             sound_play(SFX_BLOCK);
         }
-        if (tap & (IN_ESC | IN_BLOCK | IN_MENU)) {
+        if (tap & (IN_ESC | IN_MENU)) {
             g->has_save = game_save(g);
             g->screen = GS_PLAYING;
         }
@@ -1867,7 +1864,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 load_area(g, g->area, 1, 1);
             }
         }
-        if (tap & (IN_ESC | IN_BLOCK)) {
+        if (tap & IN_ESC) {
             g->has_save = game_save(g);
             g->screen = GS_PLAYING;
         }

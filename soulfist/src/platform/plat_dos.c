@@ -118,7 +118,6 @@ uint16_t input_poll(void) {
         if (btns & 0x10) m |= IN_PUNCH;
         if (btns & 0x20) m |= IN_KICK;
         if (btns & 0x40) m |= IN_JMP;
-        if (btns & 0x80) m |= IN_BLOCK;
     }
     return m;
 }

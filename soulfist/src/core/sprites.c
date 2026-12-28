@@ -187,7 +187,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
     if (!f->active) return;
     if (f->spawn_timer > 0 && !gb_blink_vis(f->spawn_timer, g->frame, 1)) return;
     if (f->state == ST_DEAD && f->state_timer <= 32 && !gb_blink_vis(f->state_timer, g->frame, 0)) return;
-    if (f->invuln > 0 && ((g->frame / 2) & 1) && f->state != ST_PARRY_OK && f->state != ST_SKILL) return;
+    if (f->invuln > 0 && ((g->frame / 2) & 1) && f->state != ST_SKILL) return;
 
     int sx = (int)(f->x - g->cam_x);
     int sy = (int)(f->y - f->z);
@@ -195,7 +195,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
 
     const EnemyDef *def = f->is_player ? NULL : (f->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[f->def_idx]);
     int flip_x = (f->facing < 0);
-    int flash = (f->state == ST_HURT && (g->frame & 1)) || (f->state == ST_WINDUP && ((g->frame / 2) & 1));
+    int flash = ((f->hurt_flash > 0 || f->state == ST_HURT) && (g->frame & 1)) || (f->state == ST_WINDUP && ((g->frame / 2) & 1));
     const uint8_t *remap = NULL;
 
     SpriteId sid = SPR_HERO_IDLE;
@@ -236,7 +236,7 @@ void draw_fighter(const Game *g, const Fighter *f) {
         int down = (f->state == ST_KNOCKDOWN || f->state == ST_DEAD);
         if (f->is_boss && g->area == AREA_CITADEL) {
             /* Final Boss SHADOW JIMMY: dark martial-arts twin of the Hero! */
-            sid = down ? SPR_HERO_DOWN : (f->state == ST_CHARGE ? SPR_HERO_BLITZ : (f->state == ST_SLAM ? SPR_HERO_UPPERCUT : (attacking ? SPR_HERO_KICK : SPR_HERO_IDLE)));
+            sid = down ? SPR_HERO_DOWN : ((f->state == ST_HURT || f->state == ST_STUNNED) ? SPR_HERO_HURT : (f->state == ST_CHARGE ? SPR_HERO_BLITZ : (f->state == ST_SLAM ? SPR_HERO_UPPERCUT : (attacking ? SPR_HERO_KICK : SPR_HERO_IDLE))));
         } else if (f->is_boss && g->area == AREA_BAMBOO) {
             /* Area 1 Boss MASTER CHIN: lean male martial arts master (not female Linda!) */
             sid = down ? SPR_WILLIAMS_DOWN : (attacking ? SPR_WILLIAMS_ATK : SPR_WILLIAMS_IDLE);
@@ -260,8 +260,22 @@ void draw_fighter(const Game *g, const Fighter *f) {
     draw_shadow(sx, (int)f->y, is_down ? (sp->w / 2 - 2) : (sp->w / 3 + 2));
 
     int bob = (!is_down && f->state == ST_WALK && ((f->anim_timer / 10) & 1)) ? -1 : 0;
-    int draw_x = sx - sp->w / 2;
-    int draw_y = sy - sp->h + 2 + bob;
+    /* Double Dragon hitstun recoil: snap back, vibrate on impact, hunch/sway while stunned! */
+    int recoil_x = 0, hunch_y = 0;
+    if (!is_down) {
+        if (f->hurt_flash > 3) {
+            recoil_x += ((g->frame & 1) ? -2 : 2) - f->facing * 3;
+            hunch_y = 2;
+        } else if (f->state == ST_HURT) {
+            recoil_x -= f->facing * 2;
+            hunch_y = 2;
+        } else if (f->state == ST_STUNNED) {
+            recoil_x += ((g->frame / 5) & 1) ? -2 : 2;
+            hunch_y = 2;
+        }
+    }
+    int draw_x = sx - sp->w / 2 + recoil_x;
+    int draw_y = sy - sp->h + 2 + bob + hunch_y;
 
     /* Crisp 1990 GB sprite blit! */
     fb_blit_sprite(draw_x, draw_y, sp->px, sp->w, sp->h, flip_x, flash, remap);
@@ -311,9 +325,6 @@ void draw_fighter(const Game *g, const Fighter *f) {
                 case SPR_ABOBO_IDLE:    hand_x = 11; hand_y = 23; break;
                 case SPR_ABOBO_ATK:     hand_x = 14; hand_y = 14; break;
                 default: break;
-            }
-            if (f->state == ST_BLOCK || f->state == ST_PARRY_OK) {
-                hand_x += 2; hand_y -= 2;
             }
             /* Exact handle/grip pixel inside weapon sprite (facing == +1) */
             int grip_x = 2, grip_y = wsp->h - 3;
@@ -387,28 +398,30 @@ void draw_fighter(const Game *g, const Fighter *f) {
         }
     }
 
-    /* Block / Parry Guard Indicator:
-     * - Bare-handed shows forearm guard brace; weapon/shield guard uses the shifted weapon sprite itself!
-     * - Active parry window draws a high-contrast SH_INK + SH_TEAL corner glint that POPS on the #E1F8D0 street! */
-    if (!is_down && (f->state == ST_BLOCK || f->state == ST_PARRY_OK)) {
-        int gx = sx + f->facing * 11;
-        int gy = sy - sp->h / 2 - 7;
-        if (wc == WPN_NONE) {
-            fb_rect_outline(gx - 2, gy, 5, 14, SH_MINT, SH_INK);
-        }
-        if (f->parry_window > 0 || f->state == ST_PARRY_OK) {
-            fb_rect_outline(gx - 6, gy - 3, 13, 20, SH_TRANSP, SH_INK);
-            fb_rect(gx - 5, gy - 2, 2, 2, SH_TEAL);
-            fb_rect(gx + 4, gy - 2, 2, 2, SH_TEAL);
-            fb_rect(gx - 5, gy + 14, 2, 2, SH_TEAL);
-            fb_rect(gx + 4, gy + 14, 2, 2, SH_TEAL);
-        }
+    /* Crisp arcade impact starburst on fresh hit! */
+    if (!is_down && f->hurt_flash > 5) {
+        int ix = sx + f->facing * 3;
+        int iy = sy - sp->h / 2 - 2;
+        fb_rect(ix - 5, iy - 1, 11, 3, SH_INK);
+        fb_rect(ix - 1, iy - 5, 3, 11, SH_INK);
+        fb_rect(ix - 4, iy, 9, 1, SH_PALE);
+        fb_rect(ix, iy - 4, 1, 9, SH_PALE);
+        fb_rect(ix - 2, iy - 2, 5, 5, SH_PALE);
     }
 
-    /* Stunned / Poise-Broken indicator above head */
-    if (f->state == ST_STUNNED) {
-        int ox = ((g->frame / 6) & 1) ? 4 : -4;
-        fb_text_outline(sx - 14 + ox, draw_y - 9, "*STUN*", SH_PALE, SH_INK);
+    /* Stunned / Poise-Broken orbiting stars + label above head */
+    if (!is_down && f->state == ST_STUNNED) {
+        for (int k = 0; k < 3; k++) {
+            int ph = (g->frame / 3 + k * 4) % 12;
+            static const int ox_tbl[12] = { -10, -7, -2, 3, 8, 10, 8, 3, -2, -7, -10, -11 };
+            static const int oy_tbl[12] = { 0, -2, -3, -2, 0, 1, 2, 3, 2, 1, 0, -1 };
+            int stx = sx + ox_tbl[ph];
+            int sty = draw_y - 6 + oy_tbl[ph];
+            fb_rect(stx - 1, sty - 1, 3, 3, SH_INK);
+            fb_rect(stx, sty, 1, 1, SH_PALE);
+        }
+        int ox = ((g->frame / 6) & 1) ? 2 : -2;
+        fb_text_outline(sx - 14 + ox, draw_y - 16, "*STUN*", SH_PALE, SH_INK);
     }
 
     /* Enemy mini HP bar above head (crisp SH_PALE fill on SH_TEAL bg inside SH_INK frame!) */
@@ -825,7 +838,7 @@ void draw_bottom_hud(const Game *g) {
     /* Right: Area name & Controls */
     fb_text(234, HUD_Y + 5, AREA_NAMES[g->area], SH_PALE);
     fb_text(234, HUD_Y + 14, "J:PNCH K:KICK", SH_MINT);
-    fb_text(234, HUD_Y + 22, "I:JMP  L:BLCK", SH_MINT);
+    fb_text(234, HUD_Y + 22, "L:JUMP TAB:GR", SH_MINT);
 
     /* Top Boss HP + Poise Arcade Gauge with Skull Crest during Boss Fight */
     for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -1079,9 +1092,8 @@ void draw_char_menu(const Game *g) {
             gb_icon_sword(214, 104, SH_PALE);
             snprintf(buf, sizeof(buf), "+%d", WPN_BASE_DMG[sw->wclass] + sw->tier * 2);
             fb_text(224, 105, buf, SH_PALE);
-            gb_icon_shield(252, 104, SH_MINT);
-            snprintf(buf, sizeof(buf), "%d%%", WPN_BLOCK_PCT[sw->wclass]);
-            fb_text(262, 105, buf, SH_MINT);
+            snprintf(buf, sizeof(buf), "D:%d/%d", sw->dur, sw->max_dur);
+            fb_text(250, 105, buf, SH_MINT);
             snprintf(buf, sizeof(buf), "T%d%s", sw->tier, (g->eq_wpn == g->menu_cursor) ? " EQUIPPED" : "");
             fb_text(214, 119, buf, SH_PALE);
         }

@@ -74,12 +74,12 @@ static void draw_touch_overlay(void) {
     SDL_SetRenderDrawColor(g_ren, 7, 24, 32, 95);
     SDL_RenderFillRect(g_ren, &dpad_c);
 
-    /* Bevelled 4-button arcade cluster (J/K bottom, I/L top) */
-    SDL_Rect btns[4] = {
+    /* Bevelled 3-button arcade cluster (J/K bottom, L Jump top) */
+    SDL_Rect btns[3] = {
         { 196, 150, 42, 34 }, { 252, 150, 42, 34 },
-        { 196, 108, 42, 34 }, { 252, 108, 42, 34 }
+        { 224, 108, 46, 34 }
     };
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
         SDL_Rect inner = { btns[i].x + 3, btns[i].y + 3, btns[i].w - 6, btns[i].h - 6 };
         SDL_SetRenderDrawColor(g_ren, 51, 104, 86, 82);
         SDL_RenderFillRect(g_ren, &btns[i]);
@@ -216,7 +216,6 @@ uint16_t input_poll(void) {
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_X))             m |= IN_PUNCH;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_Y))             m |= IN_KICK;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_A))             m |= IN_JMP;
-        if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_B))             m |= IN_BLOCK;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))  m |= IN_WPN_PREV;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) m |= IN_WPN_NEXT;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_START))         m |= IN_START;

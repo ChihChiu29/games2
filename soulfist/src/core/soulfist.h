@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.37"
+#define SOULFIST_VERSION "0.38"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -37,8 +37,7 @@ enum {
 #define IN_DOWN     (1 << 3)
 #define IN_PUNCH    (1 << 4) /* J: Arm attack / Weapon / Grab-Knee-Throw / Interact */
 #define IN_KICK     (1 << 5) /* K: Leg attack / Sweep / Jump Kick */
-#define IN_JMP      (1 << 6) /* I: Jump */
-#define IN_BLOCK    (1 << 7) /* L: Block / Tap-to-Parry */
+#define IN_JMP      (1 << 6) /* L / Space: Jump */
 #define IN_WPN_PREV (1 << 8) /* Q / U: Prev weapon in 10-slot bag */
 #define IN_WPN_NEXT (1 << 9) /* E / O: Next weapon in 10-slot bag */
 #define IN_START    (1 << 10)/* Enter: Confirm / Start */
@@ -186,8 +185,6 @@ typedef enum {
     ST_JUMP,
     ST_AIR_PUNCH,
     ST_AIR_KICK,
-    ST_BLOCK,
-    ST_PARRY_OK,
     ST_GRAB,
     ST_SKILL,
     ST_WINDUP,
@@ -215,7 +212,7 @@ typedef struct {
     int state_timer;
     int anim_timer;
     int invuln;
-    int parry_window;   /* >0 for first 8 frames of holding L (Block) */
+    int hurt_flash;     /* >0 right after taking a hit: drives impact jitter & spark */
     int hit_done;
     int combo_step;
     int kick_step;
@@ -470,7 +467,6 @@ extern const char *ART_NAMES[ART_COUNT];
 extern const char *ART_DESCS[ART_COUNT];
 extern const int WPN_BASE_DMG[WPN_CLASS_COUNT];
 extern const int WPN_BASE_DUR[WPN_CLASS_COUNT];
-extern const int WPN_BLOCK_PCT[WPN_CLASS_COUNT];
 extern const EnemyDef ENEMY_DEFS[];
 extern const int ENEMY_DEF_COUNT;
 extern const EnemyDef BOSS_DEFS[NUM_AREAS];

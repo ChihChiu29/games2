@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { langButtonLabel, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
-import { styles as shared } from '../theme';
+import { getUiTheme, styles as shared } from '../theme';
 import type { PawPartyState } from '../types';
 import { PetSprite } from './PetSprite';
 
@@ -16,11 +16,33 @@ interface GlobalHeaderProps {
  */
 export function GlobalHeader({ state }: GlobalHeaderProps) {
   const lang = state.language;
+  const theme = getUiTheme();
+  const isSketch = theme === 'sketch';
+  const isClassic = theme === 'classic';
 
   return (
-    <View style={headerStyles.bar}>
+    <View
+      style={[
+        headerStyles.bar,
+        isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
+        isSketch && {
+          backgroundColor: 'rgba(255, 253, 247, 0.78)',
+          borderBottomColor: 'rgba(138, 114, 94, 0.38)',
+          borderStyle: 'dashed',
+        },
+      ]}
+    >
       <View style={[shared.rowCenter, { flex: 1, flexShrink: 1, marginRight: 8 }]}>
-        <View style={headerStyles.appIcon}>
+        <View
+          style={[
+            headerStyles.appIcon,
+            isSketch && {
+              backgroundColor: '#FFFDF7',
+              borderColor: 'rgba(138, 114, 94, 0.42)',
+              borderStyle: 'dashed',
+            },
+          ]}
+        >
           <PetSprite avatarType="preset" avatarId="shiba" size={30} animate={false} />
         </View>
         <View style={{ flexShrink: 1 }}>
@@ -39,7 +61,15 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Language', '切換語言', '언어 전환')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={headerStyles.pill}
+          style={[
+            headerStyles.pill,
+            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
+            isSketch && {
+              backgroundColor: 'rgba(255, 253, 247, 0.85)',
+              borderColor: 'rgba(138, 114, 94, 0.40)',
+              borderStyle: 'dashed',
+            },
+          ]}
           onPress={() => PawPartyBridge.toggleLanguage()}
         >
           <Text style={shared.iconPillText}>{langButtonLabel(lang)}</Text>
@@ -47,7 +77,15 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Music', '切換音樂', '음악 켜기/끄기')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={headerStyles.pill}
+          style={[
+            headerStyles.pill,
+            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
+            isSketch && {
+              backgroundColor: 'rgba(255, 253, 247, 0.85)',
+              borderColor: 'rgba(138, 114, 94, 0.40)',
+              borderStyle: 'dashed',
+            },
+          ]}
           onPress={() => PawPartyBridge.toggleBgm()}
         >
           <Text style={shared.iconPillText}>{state.bgmEnabled ? '🎵' : '🔇'}</Text>
@@ -55,7 +93,15 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Sync Steps', '同步步數', '걸음 동기화')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={headerStyles.pill}
+          style={[
+            headerStyles.pill,
+            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
+            isSketch && {
+              backgroundColor: 'rgba(255, 253, 247, 0.85)',
+              borderColor: 'rgba(138, 114, 94, 0.40)',
+              borderStyle: 'dashed',
+            },
+          ]}
           onPress={() => PawPartyBridge.syncSteps()}
         >
           <Text style={shared.iconPillText}>{state.isSyncing ? '⏳' : '↻'}</Text>

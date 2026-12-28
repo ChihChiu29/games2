@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  Image,
   Platform,
   SafeAreaView,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
@@ -667,6 +669,19 @@ function PawPartyShell({
           }}
         />
       </View>
+      )}
+
+      {uiTheme === 'sketch' && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <Image
+            source={{ uri: SKETCH_PAPER_BG_URI }}
+            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
+          />
+        </View>
       )}
 
       <GlobalHeader state={state} />

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, Image, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
 import { PetSprite } from '../components/PetSprite';
 import { useDialog } from '../dialogs/DialogHost';
 import { HOW_TO_PLAY_DIALOG_ID, HowToPlayDialog } from '../dialogs/HowToPlayDialog';
@@ -208,7 +209,29 @@ export function SettingsTab({
       </TouchableOpacity>
 
       {/* Appearance / Theme Picker */}
-      <View style={[styles.card, { marginBottom: 10 }]}>
+      <View style={[styles.card, { marginBottom: 10 }, uiTheme === 'sketch' && { marginTop: 6, overflow: 'visible' }]}>
+        {uiTheme === 'sketch' && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -11,
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+            }}
+          >
+            <Image
+              source={{ uri: SKETCH_WASHI_TAPE_URI }}
+              resizeMode="contain"
+              style={{
+                width: 96,
+                height: 20,
+                transform: [{ rotate: '1.5deg' }],
+              }}
+            />
+          </View>
+        )}
         <Text style={styles.sectionTitle}>
           🎨 {t3(lang, 'Appearance', '介面風格', '테마 스타일')}
         </Text>
@@ -228,7 +251,7 @@ export function SettingsTab({
             },
             {
               key: 'classic' as UiTheme,
-              label: t3(lang, '☀️ Classic', '☀️ 經典純白', '☀️ 클래식'),
+              label: t3(lang, '☀️ Classic', '☀️ 經典', '☀️ 클래식'),
             },
             {
               key: 'sketch' as UiTheme,

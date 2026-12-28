@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
@@ -17,7 +18,7 @@ import {
 } from '../services/coopGoalService';
 import { useOptimisticOverlay } from '../services/optimisticSync';
 import { useOtaCheeredIds } from '../services/socialService';
-import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
+import { COLORS, fmtNum, formatResetCountdown, getUiTheme, rankBadgeBg, styles } from '../theme';
 import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
 
 interface PartyTabProps {
@@ -79,7 +80,29 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   return (
     <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       {/* Room Card with Countdown & Step Source Pill */}
-      <View style={[styles.card, styles.roomCardHighlight]}>
+      <View style={[styles.card, styles.roomCardHighlight, getUiTheme() === 'sketch' && { marginTop: 6, overflow: 'visible' }]}>
+        {getUiTheme() === 'sketch' && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -11,
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+            }}
+          >
+            <Image
+              source={{ uri: SKETCH_WASHI_TAPE_URI }}
+              resizeMode="contain"
+              style={{
+                width: 96,
+                height: 20,
+                transform: [{ rotate: '-1.8deg' }],
+              }}
+            />
+          </View>
+        )}
         <View style={styles.rowBetween}>
           <Text style={styles.roomTitle}>
             🏃 {t3(lang, `Room ${state.profile.roomId || '—'}`, `房間 ${state.profile.roomId || '—'}`, `방 ${state.profile.roomId || '—'}`)}

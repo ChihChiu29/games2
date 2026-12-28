@@ -3,7 +3,7 @@
 #include <string.h>
 
 #define SAVE_MAGIC   0x31565346u /* "FSV1" */
-#define SAVE_VERSION 1u
+#define SAVE_VERSION 2u
 
 typedef struct {
     uint32_t world_seed;
@@ -32,6 +32,10 @@ typedef struct {
     int32_t  bag_count;
     int32_t  eq_wpn;
     SkillItem skills[SKILL_SLOTS];
+    uint8_t  skill_owned[SK_COUNT];
+    uint8_t  skill_mod[SK_COUNT];
+    uint8_t  skill_lvl[SK_COUNT];
+    int32_t  theme_idx;
 } SavePayload;
 
 typedef struct {
@@ -185,6 +189,10 @@ int game_save(const Game *g) {
     d->bag_count = g->bag_count;
     d->eq_wpn    = g->eq_wpn;
     memcpy(d->skills,         g->skills,         sizeof(d->skills));
+    memcpy(d->skill_owned,    g->skill_owned,    sizeof(d->skill_owned));
+    memcpy(d->skill_mod,      g->skill_mod,      sizeof(d->skill_mod));
+    memcpy(d->skill_lvl,      g->skill_lvl,      sizeof(d->skill_lvl));
+    d->theme_idx = g->theme_idx;
 
     sf.checksum = fnv1a_32(&sf.data, sizeof(sf.data));
 
@@ -259,6 +267,21 @@ int game_load(Game *g) {
         if (sk.level == 0 && sk.id != SK_NONE) sk.level = 1;
         g->skills[i] = sk;
     }
+    for (int i = 1; i < SK_COUNT; i++) {
+        g->skill_owned[i] = d->skill_owned[i] ? 1 : 0;
+        g->skill_mod[i]   = (d->skill_mod[i] < MOD_COUNT) ? d->skill_mod[i] : MOD_NONE;
+        g->skill_lvl[i]   = (d->skill_lvl[i] >= 1 && d->skill_lvl[i] <= 3) ? d->skill_lvl[i] : (g->skill_owned[i] ? 1 : 0);
+    }
+    /* Ensure any equipped skills are marked owned in library */
+    for (int i = 0; i < SKILL_SLOTS; i++) {
+        if (g->skills[i].id != SK_NONE && g->skills[i].id < SK_COUNT) {
+            g->skill_owned[g->skills[i].id] = 1;
+            g->skill_mod[g->skills[i].id]   = g->skills[i].mod;
+            g->skill_lvl[g->skills[i].id]   = g->skills[i].level;
+        }
+    }
+    g->theme_idx = (d->theme_idx >= 0 && d->theme_idx < THEME_COUNT) ? d->theme_idx : 0;
+    fb_set_theme(g->theme_idx);
 
     g->player.active = 1;
     g->player.is_player = 1;

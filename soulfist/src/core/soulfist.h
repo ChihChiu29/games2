@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.29"
+#define SOULFIST_VERSION "0.30"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -40,8 +40,9 @@ enum {
 #define IN_BLOCK    (1 << 7) /* L: Block / Tap-to-Parry */
 #define IN_WPN_PREV (1 << 8) /* Q / U: Prev weapon in 10-slot bag */
 #define IN_WPN_NEXT (1 << 9) /* E / O: Next weapon in 10-slot bag */
-#define IN_START    (1 << 10)/* Enter: Confirm / Shrine menu */
+#define IN_START    (1 << 10)/* Enter: Confirm / Start */
 #define IN_ESC      (1 << 11)/* Esc: Pause / Back / Quit */
+#define IN_MENU     (1 << 12)/* Tab / M: In-game Equipment & Skills Screen */
 
 /* 6 Combo-Triggered Directional Skill Slots (3 Punch J + 3 Kick K) */
 typedef enum {
@@ -276,7 +277,10 @@ typedef struct {
 
 typedef enum {
     GS_TITLE = 0,
+    GS_FILE_SELECT,
+    GS_INTRO,
     GS_PLAYING,
+    GS_CHAR_MENU,
     GS_SHRINE_MENU,
     GS_OVERWORLD,
     GS_PAUSE,
@@ -350,16 +354,25 @@ typedef struct {
     int last_shrine_area;
     int last_shrine_idx;
 
-    /* 10-slot BotW Weapon Bag + 6 Combo Skill Slots */
+    /* 10-slot BotW Weapon Bag + 6 Combo Skill Slots + Unlocked Skill Library */
     WeaponItem bag[MAX_BAG_WPNS];
     int bag_count;
     int eq_wpn;         /* -1 = bare-handed, 0..bag_count-1 = equipped */
     SkillItem skills[SKILL_SLOTS];
+    uint8_t skill_owned[SK_COUNT];
+    uint8_t skill_mod[SK_COUNT];
+    uint8_t skill_lvl[SK_COUNT];
 
-    /* Shrine / Overworld UI cursor */
-    int menu_tab;       /* 0=LevelUp, 1=Warp, 2=Bag, 3=Skills, 4=Relics, 5=BossRematch */
+    /* Shrine / Character / File Select / Intro UI state */
+    int menu_tab;       /* Shrine: 0=Upgrade/Rest, 1=Teleport, 2=Boss(shrine 1 only); Char: 0=Weapons, 1=Skills, 2=Relics */
     int menu_cursor;
-    int menu_confirm;   /* 2-tap confirm state (e.g. SKIL clear or Title delete) */
+    int menu_confirm;   /* 2-tap confirm state or skill-picker active */
+    int char_pick_cursor;/* Selected skill index while equipping a skill slot */
+    int active_shrine_idx;/* 0 or 1: which Bonfire was opened (Boss Rematch only at Shrine 1!) */
+    int file_erase_mode;/* NES Zelda-style PLAY vs ERASE mode on File Select */
+    int intro_scene;    /* 0..3 story cutscene panels before Area 1 */
+    int intro_timer;
+    int theme_idx;      /* Customizable 4-color theme palette index (0..THEME_COUNT-1) */
     char menu_msg[36];  /* In-modal feedback message */
     int menu_msg_timer;
     int has_save;       /* 1 if any valid save slot exists on disk */
@@ -392,7 +405,12 @@ void plat_vga_upload_palette(const uint8_t pal[256][3]);
 void plat_vga_flip(void);
 void plat_vga_shutdown(void);
 
+#define THEME_COUNT 6
+
 void fb_init(void);
+void fb_set_theme(int theme_idx);
+int  fb_get_theme(void);
+const char *fb_get_theme_name(int theme_idx);
 void fb_set_gb_fade(int fade_level, int invert);
 void fb_shutdown(void);
 void fb_flip(void);
@@ -455,6 +473,9 @@ void draw_fighter(const Game *g, const Fighter *f);
 void draw_projectile(const Game *g, const Projectile *pr);
 void draw_bottom_hud(const Game *g);
 void draw_title_screen(const Game *g);
+void draw_file_select_screen(const Game *g);
+void draw_intro_screen(const Game *g);
+void draw_char_menu(const Game *g);
 void draw_shrine_menu(const Game *g);
 void draw_overworld_screen(const Game *g);
 void draw_pause_menu(const Game *g);
@@ -477,6 +498,7 @@ int  game_load(Game *g);
 void game_init(Game *g);
 void game_new_world(Game *g, uint32_t seed);
 int  game_continue(Game *g);
+int  game_get_branch_skills(const Game *g, int is_kick, uint8_t out_ids[8]);
 void game_update(Game *g, uint16_t inp, uint16_t prev_inp);
 void game_render(const Game *g);
 

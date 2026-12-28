@@ -233,6 +233,7 @@ uint16_t input_poll(void) {
     if (k[SDL_SCANCODE_E] || k[SDL_SCANCODE_O])      m |= IN_WPN_NEXT;
     if (k[SDL_SCANCODE_RETURN])                      m |= IN_START;
     if (k[SDL_SCANCODE_ESCAPE])                      m |= IN_ESC;
+    if (k[SDL_SCANCODE_TAB] || k[SDL_SCANCODE_M])    m |= IN_MENU;
     return m;
 }
 

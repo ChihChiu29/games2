@@ -104,6 +104,7 @@ uint16_t input_poll(void) {
     if (g_keys[0x12] || g_keys[0x18]) m |= IN_WPN_NEXT; /* E / O */
     if (g_keys[0x1C]) m |= IN_START;
     if (g_keys[0x01]) m |= IN_ESC;
+    if (g_keys[0x0F] || g_keys[0x32]) m |= IN_MENU; /* Tab / M: Gear & Skills */
     if (g_joy_present) {
         int jx = 0, jy = 0;
         if (joy_read_axes(&jx, &jy)) {

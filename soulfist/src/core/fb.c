@@ -5,30 +5,57 @@
 uint8_t g_fb[SCREEN_W * SCREEN_H];
 uint8_t g_active_pal[256][3];
 
-/* Exact 4-shade 1990 Game Boy Double Dragon Mint-Teal Palette!
- * Index 1=SH_INK, 2=SH_TEAL, 3=SH_MINT, 4=SH_PALE (0=SH_TRANSP) */
-static const uint8_t GB_REF_PAL[4][3] = {
-    {  7,  24,  32}, /* #071820 Deep Ink */
-    { 51, 104,  86}, /* #336856 Slate Teal */
-    {136, 193, 112}, /* #88C170 Soft Mint */
-    {225, 248, 208}, /* #E1F8D0 Pale Cream-Mint */
+/* Customizable 4-Color Indexed Game Theme Palettes (ZERO sprite duplication!).
+ * Every sprite, tile, HUD, and menu uses indices 1..4 (SH_INK..SH_PALE).
+ * Add or tweak any theme here by editing its 4 RGB entries! */
+typedef struct {
+    const char *name;
+    uint8_t col[4][3]; /* [0]=SH_INK, [1]=SH_TEAL, [2]=SH_MINT, [3]=SH_PALE */
+} ThemePalette;
+
+static const ThemePalette THEMES[THEME_COUNT] = {
+    { "GB CLASSIC",   { {  7,  24,  32}, { 51, 104,  86}, {136, 193, 112}, {225, 248, 208} } },
+    { "GB POCKET",    { { 16,  16,  16}, { 84,  88,  84}, {164, 170, 162}, {238, 242, 232} } },
+    { "AMBER CRT",    { { 26,  12,   8}, {110,  52,  24}, {200, 120,  40}, {252, 224, 160} } },
+    { "BLOOD MOON",   { { 20,   8,  16}, { 92,  24,  40}, {184,  64,  72}, {248, 208, 200} } },
+    { "CYBER INDIGO", { {  8,  12,  36}, { 40,  56, 120}, {104, 136, 208}, {216, 236, 255} } },
+    { "TOXIC JADE",   { {  4,  20,  12}, { 20,  84,  48}, { 72, 168,  88}, {200, 248, 184} } },
 };
 
+static int g_cur_theme = 0;
 static int g_cur_fade = 0;
 static int g_cur_invert = 0;
 
 static void upload_palette(void) {
     memset(g_active_pal, 0, sizeof(g_active_pal));
+    const ThemePalette *tp = &THEMES[g_cur_theme];
     for (int s = 0; s < 4; s++) {
         int sh = g_cur_invert ? (3 - s) : s;
         sh += g_cur_fade;
         if (sh > 3) sh = 3;
         if (sh < 0) sh = 0;
-        g_active_pal[1 + s][0] = GB_REF_PAL[sh][0];
-        g_active_pal[1 + s][1] = GB_REF_PAL[sh][1];
-        g_active_pal[1 + s][2] = GB_REF_PAL[sh][2];
+        g_active_pal[1 + s][0] = tp->col[sh][0];
+        g_active_pal[1 + s][1] = tp->col[sh][1];
+        g_active_pal[1 + s][2] = tp->col[sh][2];
     }
     plat_vga_upload_palette(g_active_pal);
+}
+
+void fb_set_theme(int theme_idx) {
+    int idx = ((theme_idx % THEME_COUNT) + THEME_COUNT) % THEME_COUNT;
+    if (idx != g_cur_theme) {
+        g_cur_theme = idx;
+        upload_palette();
+    }
+}
+
+int fb_get_theme(void) {
+    return g_cur_theme;
+}
+
+const char *fb_get_theme_name(int theme_idx) {
+    int idx = ((theme_idx % THEME_COUNT) + THEME_COUNT) % THEME_COUNT;
+    return THEMES[idx].name;
 }
 
 void fb_init(void) {

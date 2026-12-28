@@ -204,6 +204,7 @@ void game_init(Game *g) {
     g->world_seed = 0x501F157u;
     g->rng = g->world_seed;
     g->save_slot = 0;
+    g->theme_idx = fb_get_theme();
     save_set_active_slot(0);
     save_refresh_slots(g);
     g->menu_cursor = 0;
@@ -250,9 +251,12 @@ static void roll_unique_area_artifacts(Game *g) {
 
 void game_new_world(Game *g, uint32_t seed) {
     int slot = g->save_slot;
+    int theme = g->theme_idx;
     if (slot < 0 || slot >= NUM_SAVE_SLOTS) slot = save_get_active_slot();
     memset(g, 0, sizeof(*g));
     g->save_slot = slot;
+    g->theme_idx = (theme >= 0 && theme < THEME_COUNT) ? theme : 0;
+    fb_set_theme(g->theme_idx);
     save_set_active_slot(slot);
     g->world_seed = seed ? seed : 0x501F157u;
     g->rng = g->world_seed;
@@ -272,9 +276,11 @@ void game_new_world(Game *g, uint32_t seed) {
     }
     roll_unique_area_artifacts(g);
 
-    /* Starter Skill Kit: 1 Punch-branch & 1 Kick-branch starter skill (rest farmed!) */
+    /* Starter Skill Kit: 1 Punch-branch & 1 Kick-branch starter skill (stored in library & equipped!) */
     g->skills[SLOT_P_FWD] = (SkillItem){ SK_IRON_BLITZ,   g->area_mod_table[0][0], 1 };
     g->skills[SLOT_K_UP]  = (SkillItem){ SK_HURRICANE_UP, g->area_mod_table[0][1], 1 };
+    g->skill_owned[SK_IRON_BLITZ]   = 1; g->skill_mod[SK_IRON_BLITZ]   = g->area_mod_table[0][0]; g->skill_lvl[SK_IRON_BLITZ]   = 1;
+    g->skill_owned[SK_HURRICANE_UP] = 1; g->skill_mod[SK_HURRICANE_UP] = g->area_mod_table[0][1]; g->skill_lvl[SK_HURRICANE_UP] = 1;
     /* Start bare-handed so martial arts fists & feet lead combat and weapon drops feel rare! */
     g->bag_count = 0;
     g->eq_wpn = -1;
@@ -593,21 +599,30 @@ static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int kn
     Fighter *p = &g->player;
     int hit_any = 0;
     int final_blast = 0;
+    WeaponClass wc = (use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                     ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
 
-    if (use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+    if (wc != WPN_NONE) {
         WeaponItem *w = &g->bag[g->eq_wpn];
         dmg += WPN_BASE_DMG[w->wclass] + w->tier * 2;
         if (mod == MOD_NONE && w->mod != MOD_NONE) mod = w->mod;
-        if (w->wclass == WPN_WHIP) reach += 22.0f;
-        else if (w->wclass == WPN_HALBERD || w->wclass == WPN_STAFF) reach += 14.0f;
-        if (w->wclass == WPN_HAMMER)  poise_dmg += 18;
-        if (w->wclass == WPN_HALBERD) poise_dmg += 12;
-        if (w->wclass == WPN_KATANA && (rng_next(g) % 100) < 25) {
-            dmg = (dmg * 150) / 100;
+        if (w->wclass == WPN_WHIP) reach = 64.0f;
+        else if (w->wclass == WPN_HALBERD) reach = 50.0f;
+        else if (w->wclass == WPN_STAFF) reach = 44.0f;
+        else if (w->wclass == WPN_KATANA) reach = 32.0f;
+        else if (w->wclass == WPN_DAO) reach = 30.0f;
+        else if (w->wclass == WPN_HAMMER) reach = 32.0f;
+        else if (w->wclass == WPN_CLAWS) reach = 22.0f;
+        else if (w->wclass == WPN_SAI) reach = 24.0f;
+        else if (w->wclass == WPN_SHIELD) reach = 26.0f;
+
+        if (w->wclass == WPN_HAMMER)  poise_dmg += 26;
+        if (w->wclass == WPN_HALBERD) poise_dmg += 18;
+        if (w->wclass == WPN_SHIELD)  poise_dmg += 24;
+        if (w->wclass == WPN_STAFF)   poise_dmg += 14;
+        if (w->wclass == WPN_KATANA && (rng_next(g) % 100) < 30) {
+            dmg = (dmg * 155) / 100;
             spawn_ftext(g, p->x + p->facing * 12, p->y - 48, "CRIT!", SH_PALE);
-        }
-        if (w->wclass == WPN_CLAWS) {
-            dmg = (dmg * 135) / 100; /* Rapid twin-claw flurry! */
         }
         if (w->mod == MOD_GIANT) reach *= 1.35f;
         if (w->dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
@@ -623,7 +638,23 @@ static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int kn
         float dx = (e->x - p->x) * p->facing;
         float dy = fabsf(e->y - p->y);
         if (dx >= -10.0f && dx <= reach && dy <= 16.0f) {
-            damage_enemy(g, i, dmg, poise_dmg, knock, p->facing, mod);
+            int edmg = dmg;
+            /* WPN_HALBERD sweet-spot polearm tip bonus! */
+            if (wc == WPN_HALBERD && dx >= 26.0f) {
+                edmg = (edmg * 135) / 100;
+                spawn_ftext(g, e->x - 10, e->y - 46, "SWEET!", SH_PALE);
+            }
+            /* WPN_SAI lethal 2.2x riposte bonus on stunned/parried foes! */
+            if (wc == WPN_SAI && e->state == ST_STUNNED) {
+                edmg = (edmg * 220) / 100;
+                spawn_ftext(g, e->x - 14, e->y - 48, "RIPOSTE!", SH_PALE);
+            }
+            damage_enemy(g, i, edmg, poise_dmg, knock, p->facing, mod);
+            /* WPN_WHIP cracks and yanks enemy slightly toward mid-range! */
+            if (wc == WPN_WHIP && e->active && e->state != ST_DEAD && !e->is_boss) {
+                e->vx = -p->facing * 1.4f;
+                spawn_ftext(g, e->x - 10, e->y - 44, "SNAP!", SH_PALE);
+            }
             hit_any = 1;
         }
     }
@@ -886,19 +917,76 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
     }
 
     /* Active Melee States:
-     * - Punch (J): fast, snappy close-range flurry (7f jab -> 8f cross -> 13f rising uppercut) + bonus Chi bare-handed!
+     * - Punch (J) / Equipped Weapon: EACH weapon class has unique timing, lunge, range & hit pattern!
      * - Kick  (K): deliberate, heavy, long-reach guard-breaker (16f thrust shove -> 22f wide roundhouse sweep)! */
     if (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3) {
-        int hit_at = (p->state == ST_PUNCH3) ? 7 : 5;
+        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        /* Per-weapon movement lunges & armored bash frames */
+        if (wc == WPN_KATANA && p->state == ST_PUNCH3 && p->state_timer >= 4 && p->state_timer <= 9) {
+            p->x += p->facing * 1.6f; /* Iaido draw-cut dash! */
+        } else if (wc == WPN_SHIELD && p->state_timer >= 5 && p->state_timer <= 10) {
+            p->x += p->facing * 1.4f; /* Armored shield bash lunge! */
+            if (p->invuln < 2) p->invuln = 2;
+        } else if (wc == WPN_DAO && p->state == ST_PUNCH3 && p->state_timer >= 6 && p->state_timer <= 9) {
+            p->x += p->facing * 0.8f;
+        }
+
+        int hit_at = (wc == WPN_HAMMER) ? ((p->state == ST_PUNCH2) ? 10 : 8) :
+                     (wc == WPN_HALBERD) ? 8 :
+                     (wc == WPN_WHIP) ? 6 :
+                     (wc == WPN_STAFF) ? 7 :
+                     (wc == WPN_CLAWS) ? 4 :
+                     (p->state == ST_PUNCH3 ? 7 : 5);
+
+        /* WPN_CLAWS: rapid twin-hit flurry (hits once at hit_at, and a 2nd rake 2 frames later!) */
+        if (wc == WPN_CLAWS && p->hit_done == 1 && p->state_timer == hit_at - 2) {
+            p->hit_done = 2;
+            player_melee_hit(g, 22.0f, 7 + g->attr_str * 2, 7, (p->state == ST_PUNCH3), MOD_NONE, 1);
+            sound_play(SFX_PUNCH);
+        }
+
         if (!p->hit_done && p->state_timer <= hit_at) {
             p->hit_done = 1;
             int is_fin = (p->state == ST_PUNCH3);
             int dmg = (9 + g->attr_str * 3) + (is_fin ? 5 : 0);
             int poise = (p->state == ST_PUNCH1) ? 8 : (p->state == ST_PUNCH2 ? 10 : 18);
-            int hit = player_melee_hit(g, 23.0f, dmg, poise, is_fin, MOD_NONE, 1);
-            if (hit && g->eq_wpn < 0 && p->chi < p->max_chi) {
-                p->chi += 3;
-                if (p->chi > p->max_chi) p->chi = p->max_chi;
+
+            if (wc == WPN_HAMMER && p->state == ST_PUNCH2) {
+                /* War Hammer Hit 2: Seismic Ground Slam AoE shockwave (44x22px)! */
+                WeaponItem *hw = &g->bag[g->eq_wpn];
+                int hdmg = dmg + WPN_BASE_DMG[WPN_HAMMER] + hw->tier * 2 + 8;
+                g->shake = 7;
+                sound_play(SFX_HEAVY);
+                spawn_burst(g, p->x + p->facing * 18, p->y, 4, SH_INK, 12);
+                spawn_ftext(g, p->x - 14, p->y - 44, "SMASH!", SH_PALE);
+                player_radial_hit(g, 44.0f, 22.0f, hdmg, 50, 1, hw->mod);
+                if (hw->dur > 0 && --hw->dur == 0) {
+                    spawn_ftext(g, p->x - 14, p->y - 52, "WPN BROKE!", SH_INK);
+                    for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+                    g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+                }
+            } else if (wc == WPN_STAFF && p->state == ST_PUNCH3) {
+                /* Bo Staff Hit 3: 360-degree crowd-control whirlwind spin! */
+                WeaponItem *sw = &g->bag[g->eq_wpn];
+                int sdmg = dmg + WPN_BASE_DMG[WPN_STAFF] + sw->tier * 2;
+                sound_play(SFX_HEAVY);
+                player_radial_hit(g, 42.0f, 20.0f, sdmg, 30, 1, sw->mod);
+                if (sw->dur > 0 && --sw->dur == 0) {
+                    spawn_ftext(g, p->x - 14, p->y - 44, "WPN BROKE!", SH_INK);
+                    for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+                    g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+                }
+            } else if (wc == WPN_SHIELD) {
+                /* Iron Buckler: Armored Shield Bash with high poise stun & shove! */
+                int hit = player_melee_hit(g, 26.0f, dmg, 36, 0, MOD_NONE, 1);
+                if (hit) { g->shake = 4; spawn_ftext(g, p->x + p->facing * 10, p->y - 44, "BASH!", SH_PALE); }
+            } else {
+                int hit = player_melee_hit(g, 23.0f, dmg, poise, is_fin || (wc == WPN_WHIP), MOD_NONE, 1);
+                if (hit && wc == WPN_NONE && p->chi < p->max_chi) {
+                    p->chi += 3;
+                    if (p->chi > p->max_chi) p->chi = p->max_chi;
+                }
             }
         }
         if (p->state_timer <= 0) p->state = ST_IDLE;
@@ -955,7 +1043,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
     /* Block / Tap-to-Parry (L) — WPN_SAI grants +5f parry window! */
     if (inp & IN_BLOCK) {
         if (tap & IN_BLOCK) {
-            int sai_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].wclass == WPN_SAI) ? 5 : 0;
+            int sai_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].wclass == WPN_SAI) ? 6 : 0;
             p->parry_window = 8 + sai_bonus + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
         }
         p->state = ST_BLOCK;
@@ -973,6 +1061,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
                     g->last_shrine_idx = s;
+                    g->active_shrine_idx = s;
                     g->screen = GS_SHRINE_MENU;
                     g->menu_tab = 0; g->menu_cursor = 0;
                     g->menu_confirm = 0; g->menu_msg_timer = 0;
@@ -997,9 +1086,17 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                     char b[40]; snprintf(b, sizeof(b), "GOT %s %s!", MOD_NAMES[d->wpn.mod], WPN_NAMES[d->wpn.wclass]);
                     show_banner(g, b);
                 } else if (d->kind == DROP_SKILL) {
-                    int sl = skill_target_slot((SkillId)d->skill.id);
-                    g->skills[sl] = d->skill;
-                    char b[40]; snprintf(b, sizeof(b), "LEARNED %s!", SKILL_NAMES[d->skill.id]);
+                    SkillId sid = (SkillId)d->skill.id;
+                    if (sid > SK_NONE && sid < SK_COUNT) {
+                        g->skill_owned[sid] = 1;
+                        g->skill_mod[sid]   = d->skill.mod;
+                        g->skill_lvl[sid]   = d->skill.level;
+                        int sl = skill_target_slot(sid);
+                        if (g->skills[sl].id == SK_NONE) {
+                            g->skills[sl] = d->skill;
+                        }
+                    }
+                    char b[42]; snprintf(b, sizeof(b), "GOT %s! (TAB:EQUIP)", SKILL_NAMES[d->skill.id]);
                     show_banner(g, b);
                 } else if (d->kind == DROP_ARTIFACT) {
                     g->art_collected[d->art_id] = 1;
@@ -1041,21 +1138,30 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        /* 5. Classic 3-Hit Snappy Punch Flurry (7f Jab -> 8f Cross -> 13f Uppercut!) */
-        int step = (p->combo_window > 0) ? ((p->combo_step + 1) % 3) : 0;
-        p->combo_step = step; p->kick_step = 1; p->combo_window = 22;
+        /* 5. Weapon-Distinct Attack Dispatch (every weapon class has its own combo length & tempo!) */
+        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        int max_steps = (wc == WPN_WHIP || wc == WPN_SHIELD) ? 1 : ((wc == WPN_HAMMER) ? 2 : 3);
+        int step = (p->combo_window > 0 && max_steps > 1) ? ((p->combo_step + 1) % max_steps) : 0;
+        p->combo_step = step; p->kick_step = 1; p->combo_window = (wc == WPN_HAMMER) ? 32 : 24;
         p->state = (ActionState)(ST_PUNCH1 + step);
-        int fast_bonus = 0;
-        if (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
-            WeaponItem *ew = &g->bag[g->eq_wpn];
-            if (ew->mod == MOD_SWIFT) fast_bonus += 2;
-            if (ew->wclass == WPN_CLAWS) fast_bonus += 2;
-            else if (ew->wclass == WPN_KATANA) fast_bonus += 1;
+        int fast_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].mod == MOD_SWIFT) ? 2 : 0;
+        int base_t = 7;
+        switch (wc) {
+            case WPN_CLAWS:   base_t = (step == 2) ? 9  : 5; break;
+            case WPN_SAI:     base_t = (step == 2) ? 9  : 6; break;
+            case WPN_KATANA:  base_t = (step == 0) ? 6  : ((step == 1) ? 7 : 11); break;
+            case WPN_DAO:     base_t = (step == 0) ? 8  : ((step == 1) ? 9 : 13); break;
+            case WPN_STAFF:   base_t = (step == 0) ? 11 : ((step == 1) ? 12 : 16); break;
+            case WPN_HALBERD: base_t = (step == 0) ? 13 : ((step == 1) ? 15 : 19); break;
+            case WPN_WHIP:    base_t = 12; break;
+            case WPN_HAMMER:  base_t = (step == 0) ? 18 : 24; break;
+            case WPN_SHIELD:  base_t = 12; break;
+            default:          base_t = (step == 0) ? 7  : ((step == 1) ? 8 : 13); break;
         }
-        int base_t = (step == 0) ? 7 : ((step == 1) ? 8 : 13);
         p->state_timer = (base_t - fast_bonus > 5) ? (base_t - fast_bonus) : 5;
         p->hit_done = 0;
-        sound_play(SFX_PUNCH);
+        sound_play((wc == WPN_HAMMER || wc == WPN_HALBERD) ? SFX_HEAVY : SFX_PUNCH);
         goto clamp_p;
     }
 
@@ -1463,6 +1569,17 @@ static int build_warp_list(const Game *g, int out_area[NUM_AREAS * SHRIN_PER_ARE
     return n;
 }
 
+int game_get_branch_skills(const Game *g, int is_kick, uint8_t out_ids[8]) {
+    int n = 0;
+    out_ids[n++] = SK_NONE; /* Option 0: (UNEQUIP / EMPTY) */
+    int lo = is_kick ? SK_TORNADO_KICK : SK_IRON_BLITZ;
+    int hi = is_kick ? SK_GALE_SLIDE   : SK_METEOR_FIST;
+    for (int id = lo; id <= hi; id++) {
+        if (g->skill_owned[id]) out_ids[n++] = (uint8_t)id;
+    }
+    return n;
+}
+
 void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     uint16_t tap = (uint16_t)(inp & ~prev_inp);
     g->frame++;
@@ -1480,6 +1597,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 else if (act == 3) { g->screen = GS_PLAYING; load_area(g, g->last_shrine_area, g->last_shrine_idx, 0); }
                 else if (act == 4) { if (!game_continue(g)) game_new_world(g, g->world_seed ^ (uint32_t)(g->frame * 2654435761u)); }
                 else if (act == 5) { start_ng_plus(g); }
+                else if (act == 6) { g->screen = GS_INTRO; g->intro_scene = 0; g->intro_timer = 0; }
+                else if (act == 7) { save_refresh_slots(g); g->screen = GS_FILE_SELECT; g->menu_cursor = g->save_slot; g->file_erase_mode = 0; g->menu_msg_timer = 0; }
                 g->fade_level = 3; g->fade_dir = -1; g->fade_timer = 4;
             } else if (g->fade_dir < 0 && g->fade_level <= 0) {
                 g->fade_level = 0; g->fade_dir = 0;
@@ -1491,50 +1610,98 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         fb_set_gb_fade(0, g->lcd_invert > 0);
     }
 
+    /* 1. Classic NES-Era Attract Title Screen (ZERO save-table officeware!) */
     if (g->screen == GS_TITLE) {
         sound_tick(0);
-        if (g->menu_msg_timer > 0) g->menu_msg_timer--;
-        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % NUM_SAVE_SLOTS; if (g->menu_confirm) g->menu_msg_timer = 0; g->menu_confirm = 0; }
-        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + NUM_SAVE_SLOTS - 1) % NUM_SAVE_SLOTS; if (g->menu_confirm) g->menu_msg_timer = 0; g->menu_confirm = 0; }
+        if (tap & (IN_LEFT | IN_WPN_PREV)) {
+            g->theme_idx = (g->theme_idx + THEME_COUNT - 1) % THEME_COUNT;
+            fb_set_theme(g->theme_idx);
+            sound_play(SFX_PICKUP);
+        } else if (tap & (IN_RIGHT | IN_WPN_NEXT)) {
+            g->theme_idx = (g->theme_idx + 1) % THEME_COUNT;
+            fb_set_theme(g->theme_idx);
+            sound_play(SFX_PICKUP);
+        }
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
-            int sl = g->menu_cursor;
-            if (sl < 0 || sl >= NUM_SAVE_SLOTS) sl = 0;
-            g->save_slot = sl;
-            save_set_active_slot(sl);
-            g->menu_confirm = 0;
-            g->menu_msg_timer = 0;
-            g->fade_dir = 1; g->fade_timer = 3;
-            g->fade_action = g->slot_info[sl].used ? 4 : 1;
-        } else if ((tap & IN_KICK) && g->fade_dir == 0) {
-            int sl = g->menu_cursor;
-            if (sl >= 0 && sl < NUM_SAVE_SLOTS && g->slot_info[sl].used) {
-                if (!g->menu_confirm) {
-                    g->menu_confirm = 1;
-                    snprintf(g->menu_msg, sizeof(g->menu_msg), "DEL SLOT %d? PRESS K AGAIN!", sl + 1);
-                    g->menu_msg_timer = 90;
-                    sound_play(SFX_BLOCK);
-                } else {
-                    g->menu_confirm = 0;
-                    save_delete_slot(sl);
-                    save_refresh_slots(g);
-                    snprintf(g->menu_msg, sizeof(g->menu_msg), "SLOT %d DELETED!", sl + 1);
-                    g->menu_msg_timer = 60;
-                    sound_play(SFX_HEAVY);
-                }
-            }
-        } else if (tap & IN_ESC) {
-            g->menu_confirm = 0;
-            g->menu_msg_timer = 0;
+            sound_play(SFX_SHRINE);
+            g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 7; /* -> GS_FILE_SELECT */
         }
         return;
     }
+
+    /* 2. Classic NES Zelda-Style 3-File Select Screen (PLAY / ERASE) */
+    if (g->screen == GS_FILE_SELECT) {
+        sound_tick(0);
+        if (g->menu_msg_timer > 0) g->menu_msg_timer--;
+        int rows = NUM_SAVE_SLOTS + 1; /* 0..2 = Files 1..3, 3 = ERASE MODE toggle */
+        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % rows; g->menu_msg_timer = 0; }
+        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + rows - 1) % rows; g->menu_msg_timer = 0; }
+        if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
+            if (g->menu_cursor == NUM_SAVE_SLOTS) {
+                g->file_erase_mode = !g->file_erase_mode;
+                sound_play(SFX_BLOCK);
+            } else {
+                int sl = g->menu_cursor;
+                if (g->file_erase_mode) {
+                    if (g->slot_info[sl].used) {
+                        save_delete_slot(sl);
+                        save_refresh_slots(g);
+                        g->file_erase_mode = 0;
+                        snprintf(g->menu_msg, sizeof(g->menu_msg), "FILE %d ERASED!", sl + 1);
+                        g->menu_msg_timer = 65;
+                        sound_play(SFX_HEAVY);
+                    } else {
+                        sound_play(SFX_BLOCK);
+                    }
+                } else {
+                    g->save_slot = sl;
+                    save_set_active_slot(sl);
+                    g->fade_dir = 1; g->fade_timer = 3;
+                    /* New Game plays 4-scene Story Intro + Flashing City Map -> Area 1! */
+                    g->fade_action = g->slot_info[sl].used ? 4 : 6;
+                    sound_play(SFX_SHRINE);
+                }
+            }
+        } else if (tap & (IN_ESC | IN_BLOCK)) {
+            if (g->file_erase_mode) {
+                g->file_erase_mode = 0;
+                sound_play(SFX_BLOCK);
+            } else {
+                g->screen = GS_TITLE;
+                g->menu_cursor = 0;
+            }
+        }
+        return;
+    }
+
+    /* 3. Multi-Scene NES-Style Story Intro Cutscene + Flashing City Map -> Area 1 */
+    if (g->screen == GS_INTRO) {
+        sound_tick(1);
+        g->intro_timer++;
+        if (tap & IN_ESC) {
+            if (g->fade_dir == 0) { g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 1; }
+            return;
+        }
+        int advance = (tap & (IN_PUNCH | IN_START)) || (g->intro_timer >= 200);
+        if (advance && g->fade_dir == 0) {
+            if (g->intro_scene < 3) {
+                g->intro_scene++;
+                g->intro_timer = 0;
+                sound_play(SFX_PICKUP);
+            } else {
+                g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 1; /* -> Area 1! */
+            }
+        }
+        return;
+    }
+
     if (g->screen == GS_GAME_OVER) {
         sound_tick(0);
         if ((tap & (IN_START | IN_PUNCH)) && g->fade_dir == 0) {
             g->fade_dir = 1; g->fade_timer = 3; g->fade_action = 3;
         } else if (tap & IN_ESC) {
             save_refresh_slots(g);
-            g->menu_cursor = g->save_slot;
+            g->menu_cursor = 0;
             g->menu_confirm = 0;
             g->screen = GS_TITLE;
         }
@@ -1542,15 +1709,29 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     }
     if (g->screen == GS_PAUSE) {
         sound_tick(0);
-        if (tap & (IN_UP | IN_DOWN)) g->menu_cursor = 1 - g->menu_cursor;
+        if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % 4;
+        if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + 3) % 4;
         if (tap & IN_ESC) { g->screen = GS_PLAYING; return; }
+        if (tap & (IN_LEFT | IN_RIGHT) && g->menu_cursor == 2) {
+            g->theme_idx = (g->theme_idx + ((tap & IN_RIGHT) ? 1 : (THEME_COUNT - 1))) % THEME_COUNT;
+            fb_set_theme(g->theme_idx);
+            sound_play(SFX_PICKUP);
+            return;
+        }
         if (tap & (IN_PUNCH | IN_START)) {
             if (g->menu_cursor == 0) {
                 g->screen = GS_PLAYING;
+            } else if (g->menu_cursor == 1) {
+                g->screen = GS_CHAR_MENU;
+                g->menu_tab = 0; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0;
+            } else if (g->menu_cursor == 2) {
+                g->theme_idx = (g->theme_idx + 1) % THEME_COUNT;
+                fb_set_theme(g->theme_idx);
+                sound_play(SFX_PICKUP);
             } else {
                 game_save(g);
                 save_refresh_slots(g);
-                g->menu_cursor = g->save_slot;
+                g->menu_cursor = 0;
                 g->menu_confirm = 0;
                 g->screen = GS_TITLE;
             }
@@ -1566,14 +1747,14 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
             } else {
                 game_save(g);
                 save_refresh_slots(g);
-                g->menu_cursor = g->save_slot;
+                g->menu_cursor = 0;
                 g->menu_confirm = 0;
                 g->screen = GS_TITLE;
             }
         } else if (tap & IN_ESC) {
             game_save(g);
             save_refresh_slots(g);
-            g->menu_cursor = g->save_slot;
+            g->menu_cursor = 0;
             g->menu_confirm = 0;
             g->screen = GS_TITLE;
         }
@@ -1600,30 +1781,109 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         }
         return;
     }
+    if (g->screen == GS_PLAYING && (tap & IN_MENU)) {
+        g->screen = GS_CHAR_MENU;
+        g->menu_tab = 0; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0;
+        sound_play(SFX_PICKUP);
+        return;
+    }
     if (g->screen == GS_PLAYING && (tap & IN_ESC)) {
         g->screen = GS_PAUSE;
         g->menu_cursor = 0;
         return;
     }
+
+    /* 4. In-Game Equipment, Skills & Relics Loadout Screen (TAB / M / Pause) */
+    if (g->screen == GS_CHAR_MENU) {
+        sound_tick(0);
+        if (g->menu_msg_timer > 0) g->menu_msg_timer--;
+        /* Interactive Skill-Equip Picker inside Tab 1 (SKILLS)! */
+        if (g->menu_tab == 1 && g->menu_confirm) {
+            uint8_t choices[8];
+            int cn = game_get_branch_skills(g, g->menu_cursor >= 3, choices);
+            if (g->char_pick_cursor >= cn) g->char_pick_cursor = 0;
+            if (tap & IN_DOWN) g->char_pick_cursor = (g->char_pick_cursor + 1) % cn;
+            if (tap & IN_UP)   g->char_pick_cursor = (g->char_pick_cursor + cn - 1) % cn;
+            if (tap & (IN_PUNCH | IN_START)) {
+                uint8_t picked = choices[g->char_pick_cursor];
+                if (picked == SK_NONE) {
+                    g->skills[g->menu_cursor] = (SkillItem){ SK_NONE, MOD_NONE, 0 };
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "SLOT CLEARED!");
+                } else {
+                    g->skills[g->menu_cursor] = (SkillItem){ picked, g->skill_mod[picked], g->skill_lvl[picked] ? g->skill_lvl[picked] : 1 };
+                    snprintf(g->menu_msg, sizeof(g->menu_msg), "EQUIPPED %s!", SKILL_NAMES[picked]);
+                }
+                g->menu_confirm = 0;
+                g->menu_msg_timer = 55;
+                g->has_save = game_save(g);
+                sound_play(SFX_PICKUP);
+            } else if (tap & (IN_ESC | IN_BLOCK | IN_MENU)) {
+                g->menu_confirm = 0;
+                sound_play(SFX_BLOCK);
+            }
+            return;
+        }
+
+        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 3; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
+        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 2) % 3; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
+        int max_c = (g->menu_tab == 0) ? (g->bag_count ? g->bag_count : 1) :
+                    (g->menu_tab == 1) ? SKILL_SLOTS : ART_COUNT;
+        if (g->menu_cursor >= max_c) g->menu_cursor = 0;
+        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % max_c; }
+        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c; }
+        if (tap & (IN_PUNCH | IN_START)) {
+            if (g->menu_tab == 0 && g->menu_cursor < g->bag_count) {
+                g->eq_wpn = (g->eq_wpn == g->menu_cursor) ? -1 : g->menu_cursor;
+                g->has_save = game_save(g);
+                sound_play(SFX_PICKUP);
+            } else if (g->menu_tab == 1 && g->menu_cursor < SKILL_SLOTS) {
+                /* Open owned skill picker for this Punch or Kick combo slot! */
+                g->menu_confirm = 1;
+                g->char_pick_cursor = 0;
+                uint8_t choices[8];
+                int cn = game_get_branch_skills(g, g->menu_cursor >= 3, choices);
+                for (int i = 0; i < cn; i++) {
+                    if (choices[i] == g->skills[g->menu_cursor].id) { g->char_pick_cursor = i; break; }
+                }
+                sound_play(SFX_PICKUP);
+            }
+        }
+        if ((tap & IN_KICK) && g->menu_tab == 0 && g->bag_count > 0 && g->menu_cursor < g->bag_count) {
+            int di = g->menu_cursor;
+            for (int k = di; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+            g->bag_count--;
+            if (g->eq_wpn == di) g->eq_wpn = -1;
+            else if (g->eq_wpn > di) g->eq_wpn--;
+            if (g->menu_cursor >= g->bag_count && g->menu_cursor > 0) g->menu_cursor--;
+            g->has_save = game_save(g);
+            sound_play(SFX_BLOCK);
+        }
+        if (tap & (IN_ESC | IN_BLOCK | IN_MENU)) {
+            g->has_save = game_save(g);
+            g->screen = GS_PLAYING;
+        }
+        return;
+    }
+
+    /* 5. Focused Bonfire Menu: ONLY Rest/Upgrade, Teleport, and Boss Rematch (Shrine 1 after Boss KO ONLY!) */
     if (g->screen == GS_SHRINE_MENU) {
         sound_tick(0);
         if (g->menu_msg_timer > 0) g->menu_msg_timer--;
-        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % 6; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
-        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + 5) % 6; g->menu_cursor = 0; g->menu_confirm = 0; g->menu_msg_timer = 0; }
+        int can_rematch = (g->active_shrine_idx == 1 && g->boss_defeated[g->area]);
+        int tab_cnt = can_rematch ? 3 : 2;
+        if (g->menu_tab >= tab_cnt) g->menu_tab = 0;
+        if (tap & IN_RIGHT) { g->menu_tab = (g->menu_tab + 1) % tab_cnt; g->menu_cursor = 0; g->menu_msg_timer = 0; }
+        if (tap & IN_LEFT)  { g->menu_tab = (g->menu_tab + tab_cnt - 1) % tab_cnt; g->menu_cursor = 0; g->menu_msg_timer = 0; }
         int wa[NUM_AREAS * SHRIN_PER_AREA], ws[NUM_AREAS * SHRIN_PER_AREA];
         int warp_n = build_warp_list(g, wa, ws);
         int max_c = (g->menu_tab == 0) ? 6 :
-                    (g->menu_tab == 1) ? (warp_n + 1) :
-                    (g->menu_tab == 2) ? (g->bag_count ? g->bag_count : 1) :
-                    (g->menu_tab == 3) ? SKILL_SLOTS :
-                    (g->menu_tab == 4) ? ART_COUNT : 1;
+                    (g->menu_tab == 1) ? (warp_n + 1) : 1;
         if (g->menu_cursor >= max_c) g->menu_cursor = 0;
-        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % max_c; g->menu_confirm = 0; }
-        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c; g->menu_confirm = 0; }
+        if (tap & IN_DOWN) { g->menu_cursor = (g->menu_cursor + 1) % max_c; }
+        if (tap & IN_UP)   { g->menu_cursor = (g->menu_cursor + max_c - 1) % max_c; }
         if (tap & (IN_PUNCH | IN_START)) {
             if (g->menu_tab == 0) {
                 if (g->menu_cursor == 5) {
-                    /* Explicit REST & RESPAWN AREA for farming enemies & Elites! */
                     g->has_save = game_save(g);
                     g->screen = GS_PLAYING;
                     load_area(g, g->area, g->last_shrine_idx, 0);
@@ -1659,45 +1919,12 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                     g->screen = GS_OVERWORLD;
                     g->menu_cursor = g->area;
                 }
-            } else if (g->menu_tab == 2 && g->menu_cursor < g->bag_count) {
-                /* J toggles Equip / Unequip to Bare Fists! */
-                g->eq_wpn = (g->eq_wpn == g->menu_cursor) ? -1 : g->menu_cursor;
-                g->has_save = game_save(g);
-                sound_play(SFX_PICKUP);
-            } else if (g->menu_tab == 3 && g->menu_cursor >= 0 && g->menu_cursor < SKILL_SLOTS) {
-                if (g->skills[g->menu_cursor].id != SK_NONE) {
-                    if (!g->menu_confirm) {
-                        g->menu_confirm = 1;
-                        snprintf(g->menu_msg, sizeof(g->menu_msg), "PRESS J AGAIN TO CLEAR!");
-                        g->menu_msg_timer = 75;
-                        sound_play(SFX_BLOCK);
-                    } else {
-                        g->menu_confirm = 0;
-                        g->skills[g->menu_cursor] = (SkillItem){ SK_NONE, MOD_NONE, 0 };
-                        g->has_save = game_save(g);
-                        snprintf(g->menu_msg, sizeof(g->menu_msg), "SKILL SLOT CLEARED!");
-                        g->menu_msg_timer = 50;
-                        sound_play(SFX_BLOCK);
-                    }
-                }
-            } else if (g->menu_tab == 5 && g->boss_defeated[g->area]) {
+            } else if (g->menu_tab == 2 && can_rematch) {
                 g->screen = GS_PLAYING;
                 load_area(g, g->area, 1, 1);
             }
         }
-        /* I (Kick) in BAG tab discards/drops the selected weapon to free bag space! */
-        if ((tap & IN_KICK) && g->menu_tab == 2 && g->bag_count > 0 && g->menu_cursor < g->bag_count) {
-            int di = g->menu_cursor;
-            for (int k = di; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-            g->bag_count--;
-            if (g->eq_wpn == di) g->eq_wpn = -1;
-            else if (g->eq_wpn > di) g->eq_wpn--;
-            if (g->menu_cursor >= g->bag_count && g->menu_cursor > 0) g->menu_cursor--;
-            g->has_save = game_save(g);
-            sound_play(SFX_BLOCK);
-        }
         if (tap & (IN_ESC | IN_BLOCK)) {
-            /* Closing Shrine preserves player position & area state (use REST & RESPAWN to farm!) */
             g->has_save = game_save(g);
             g->screen = GS_PLAYING;
         }
@@ -1829,9 +2056,11 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
 typedef struct { int type; int idx; float y; } DrawItem;
 
 void game_render(const Game *g) {
-    if (g->screen == GS_TITLE)     { draw_title_screen(g); return; }
-    if (g->screen == GS_OVERWORLD) { draw_overworld_screen(g); return; }
-    if (g->screen == GS_VICTORY)   { draw_victory_screen(g); return; }
+    if (g->screen == GS_TITLE)       { draw_title_screen(g); return; }
+    if (g->screen == GS_FILE_SELECT) { draw_file_select_screen(g); return; }
+    if (g->screen == GS_INTRO)       { draw_intro_screen(g); return; }
+    if (g->screen == GS_OVERWORLD)   { draw_overworld_screen(g); return; }
+    if (g->screen == GS_VICTORY)     { draw_victory_screen(g); return; }
 
     tilemap_draw(g);
     /* Glowing Area Exit Gate indicator after Boss Defeat (hidden on Rematch) */
@@ -1881,6 +2110,7 @@ void game_render(const Game *g) {
 
     draw_bottom_hud(g);
     if (g->screen == GS_SHRINE_MENU) draw_shrine_menu(g);
+    else if (g->screen == GS_CHAR_MENU) draw_char_menu(g);
     else if (g->screen == GS_PAUSE) draw_pause_menu(g);
     else if (g->screen == GS_GAME_OVER) draw_game_over_screen(g);
 }

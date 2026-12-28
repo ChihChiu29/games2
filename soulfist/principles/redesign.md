@@ -1,94 +1,123 @@
-# SOUL FIST — Weapon & Skill Architecture Redesign (`principles/redesign.md`)
+# SOUL FIST — Skill-Driven Beat-'Em-Up Engine Principles (`principles/redesign.md`)
 
-> **Core Principle:** **Weapons decide their own combat poses, weight, and rhythm** — never force weapons onto generic paper-doll sockets. Every sprite across all Weapon Families and Skills MUST obey the **`40 px` equal-scale contract** ([docs/pose_design.md](../docs/pose_design.md)).
-
----
-
-## 1. Design Dependency Order
-
-1. **Shared Combat Ruler (Unarmed Baseline):**
-   - `40 px` standing hero height (`SPR_HERO_IDLE` proportions, ±1 px head/limb thickness).
-   - Reference movement speed, jump arc, hitstop, *Double Dragon* stun timing, and Chi economy (`J`/`K` build Chi; `I` & Skills spend Chi).
-2. **Weapon Families FIRST (Weapons Drive Core Combat & Poses):**
-   - Players spend ~80% of combat on `J` (`R1`), `K` (`R2`), `L+J/K` (Aerial), and `I` (`L2` Weapon Art).
-   - Group weapons into **5–6 Weapon Families**. Each Family owns its **baked `40 px` body+weapon animation set** (`IDLE`, `WALK`, `R1`, `R2`, `AIR_ATK`, `L2`, plus `1–2` Family-Skill poses).
-3. **Skills SECOND (Gap-Fillers + Family Mastery + Passives):**
-   - Designed strictly **around** Weapons so zero Skills duplicate `J`/`K`/`I` attacks.
-   - Splits cleanly into **Universal Soul Fist Skills** (always usable via Spirit-Sheathe), **Weapon-Family Skills** (per-family `ffJ` / motion loadouts), and **Passive Skills** (zero art cost, high build incentive).
-4. **Vertical Slice Before Scaling:**
-   - Prove the `40 px` baked art, root motion, enemy reactions, and Spirit-Sheathe feel on **2 Weapon Families** (e.g., *1H Blade* + *2H Heavy*) + **2–3 Skills** in `test_weapon.html` before building out the full roster.
+> **Core Thesis:** *Soul Fist* is a **Skill-Driven Beat-'Em-Up Engine** (inspired by *Double Dragon*, *Streets of Rage 4*, *Dead Cells*, and *Dark Souls*). Every combat action — `J` (`R1` combo), `K` (`R2` heavy), `L+J/K` (aerial), `I` (`L2` Weapon Art), `ffJ` Family Skills, and Universal Skills — runs through **one unified `Skill / Move` system**. Every animation sprite across all Weapon Families and Skills MUST obey the **`40 px` equal-scale contract** ([docs/pose_design.md](../docs/pose_design.md)).
 
 ---
 
-## 2. Weapon Family Architecture
+## 1. Skill-Driven Workflow (One Unified Engine)
 
-### 2.1 Weapon Families (5–6 Total)
-| Family | Example Weapons | Core Identity |
-|---|---|---|
-| **Unarmed / Fist** | Fists, Claws | Fast close-range *Double Dragon* brawler & combos |
-| **1H Blade** | Longsword, Katana | Crisp slashes, fluid forward step, fast cancels, Iai draw |
-| **2H Heavy** | Claymore, Odachi, Great Axe, War Hammer | Slow windup, deep cleave, hyper-armor trades, poise crush |
-| **Polearm / Thrust** | Estoc, Iron Bo, Halberd, Twinblade | Long horizontal reach, precise spacing, pokes & sweeps |
-| **Flexible / Ranged** | Chain Whip, Chakram, Fire Gourd | Mid-range crowd control, sweetspot spacing, thrown zoning |
-| **Shield / Utility** *(or folded into 1H)* | Iron Buckler | Armored bash, knockdown shove, defensive counter |
+There is **no split** between "basic attack code" and "skill code." Basic attacks (`J`, `K`, `I`, `L+J`) are simply **multi-step Skill sequences** bound to a weapon.
 
-### 2.2 Per-Weapon Differentiation Inside a Family
-A Family owns the **baked `40 px` pose sprites**; each **individual weapon** owns its **MoveData** so two weapons in the same family feel unmistakably different:
-- **Animation Speed / Frame Data:** `startup_f`, `active_f`, `recovery_f` (e.g., *War Hammer* swings slower and heavier than *Claymore* inside `2H Heavy`).
-- **Root Motion (`step_vx`, `step_frames`):** How far the hero steps/lunges forward with each swing (e.g., *Katana* glides forward, *Estoc* lunges deep, *Great Axe* plants feet then steps hard on impact).
-- **Aerial Attack (`L+J` / `L+K`):** Every Weapon Family includes a dedicated **`AIR_ATK`** pose (e.g., diagonal air slash for 1H Blade, plunging cleave for 2H Heavy, angled dive-thrust for Polearm). Individual weapons vary air speed, hitbox, and plunge velocity (`vz`).
-- **Combat Output:** `dmg`, `poise_dmg`, `hitstop_f`, `knockback`, `reaction_class`, durability, and a **unique `I` (`L2`) Weapon Art**.
+### The Authoring Flow
+1. **Define a `Skill / Move`** (e.g., `1H_SLASH_1`, `1H_REVERSE_CUT`, `1H_IAI_FLASH`, `2H_OVERHEAD_CLEAVE`, `UNI_EARTH_STOMP`).
+2. **Assign its `WeaponFamily` scope:**
+   - **Family-Scoped** (`FAM_UNARMED`, `FAM_1H_BLADE`, `FAM_2H_HEAVY`, `FAM_POLEARM`, `FAM_FLEXIBLE`, `FAM_SHIELD`): can only execute when holding a weapon of that Family.
+   - **Universal** (`FAM_UNIVERSAL`): always usable regardless of weapon; triggers a **2-frame Chi Spirit-Sheathe** while executing clean `40 px` unarmed martial art frames, then restores the weapon on recovery.
+   - **Passive** (`SKILL_PASSIVE`): pure stat/hook modifier (**0 animation frames**).
+3. **Author baked `40 px` animation frames** for that `Skill / Move` in its assigned Family — **zero paper-doll weapon sockets** and **zero $M \times N$ art explosion** (adding a new Family Skill only ever costs 1–2 frames for that 1 Family; adding a Universal Skill costs 1–2 unarmed frames).
 
 ---
 
-## 3. Three-Layer Skill System (Universal + Family + Passive)
+## 2. Multi-Step Attack Sequences (`ComboSeq`) & Weapon Variety
 
-### 3.1 Universal Soul Fist Skills (Always Usable — Spirit-Sheathe)
-- Focus on **mobility, evade, barehand martial arts, and Chi utility** (*Shadow Dash*, *Gale Slide*, *Earth Stomp*, *Hurricane Kick*, *Chi Wave*, *Shatter Palm*).
-- **Spirit-Sheathe Rule:** When triggered while holding a weapon, the weapon vanishes in a **2-frame Chi flash** so the hero runs the clean, full-scale `40 px` unarmed animation, then snaps back into hand on recovery.
-- **Benefit:** Breakable weapons never lock out your permanent movement/martial toolkit, and art cost stays $O(1)$.
+### 2.1 Basic Inputs Are Multi-Step Sequences
+Every weapon input (`J` R1, `K` R2, `I` L2, `L+J` Air) can bind a **sequence of `SkillId`s** (1 to 4 steps), not just a single hardcoded swing:
+- **`J` (`R1` Chain):** e.g., `[Step 1 → Step 2 → Step 3]` advancing on buffered press within the cancel window.
+- **`K` (`R2` Heavy):** 1–2 step heavy sequence (e.g., charge/cleave → follow-up smash), cross-cancellable from `R1`.
+- **`I` (`L2` Weapon Art):** 1–3 step signature burst (costs Chi).
+- **`L+J` / `L+K` (Aerial):** Dedicated aerial `SkillId` (diagonal air slash, plunging cleave, dive-thrust).
 
-### 3.2 Weapon-Family Skills (Per-Family Motion Slots, e.g., `ffJ`)
-- Players can equip **Weapon-Family Skills** onto motion slots (`ffJ`, `duJ`, `dfJ`) **per Weapon Family** (e.g., *1H Blade* `ffJ` = **Iai Flash**: lightning-speed forward sprint with Katana drawn low at the side → instant slice + stun; *2H Heavy* `ffJ` = **Shoulder Cleave**; *Unarmed* `ffJ` = **Iron Blitz**).
-- **Art Cost Stays Bounded:** Each Weapon Family only needs **1–2 signature Family-Skill poses** baked at `40 px` (no $16 \times 12$ explosion).
-- **Incentive to Collect Weapons:** Finding a Katana or Great Axe doesn't just change `J`/`K`/`I` — it activates that family's specialized `ffJ` technique and passive synergies.
-
-### 3.3 Passive Skills (Zero Art Cost, High Build Depth)
-- Permanent unlockable passives (slotted in Passive slots or active by family) that reward collecting specific weapon types:
-  - *Weapon-Specific Passives:* e.g., **Bloodletter** (HP drain on Claws hits), **Quick Draw** (faster 1H Blade startup), **Crushing Blows** (+poise damage on 2H Heavy).
-  - *Universal Passives:* e.g., **Iron Body** (boosts player hyper-armor tier during `R2`), **Chi Flow** (faster Chi gain on melee hits), **Featherstep** (lower jump/air recovery).
-
----
-
-## 4. Enemy Reactions & Player Interruption (Poise & Hyper-Armor)
-
-### 4.1 Enemy Reaction Matrix
-Every weapon/skill hit specifies a **`ReactionClass`** (`REACT_FLINCH`, `REACT_STAGGER`, `REACT_LAUNCH`, `REACT_KNOCKDOWN`, `REACT_STUN`) plus **`poise_dmg`**:
-
-| Enemy Tier | Poise / Armor Behavior | Reaction to Light (`R1`) | Reaction to Heavy (`R2` / `L2` / Stun Skill) |
-|---|---|---|---|
-| **Normal Mobs** | Low poise (`20–40`) | Immediate *Double Dragon* hit-stun/flinch (interrupts attacks) | Heavy stagger, launch, or knockdown |
-| **Elites** | Medium poise (`50–80`) + active-frame hyper-armor on telegraphed attacks | Flinches in neutral; **does NOT interrupt** elite's telegraphed attack | Breaks poise → heavy stagger / stun / knockdown |
-| **Bosses** | High poise gauge (`100+`) | Chip damage + hitstop only (no random flinching) | Fills stagger gauge → **Poise Break (Kneel/Stun punish window)** |
-
-### 4.2 Player Interruption Rule (Hyper-Armor Tiers)
-When the player is struck mid-animation, **`armor_level`** on the current attack frame decides whether the player continues or is interrupted:
-
-| Tier | Value | Used By | Interrupted By |
-|---|---:|---|---|
-| `ARMOR_NONE` | `0` | Neutral, `R1` startup/recovery, light attacks | **Any** enemy hit → `ST_HURT` (or `ST_KNOCKDOWN` on heavy blows) |
-| `ARMOR_LIGHT` | `1` | Medium `R2` active frames, armored rush skills (*Iron Blitz*) | Continues through normal mob light hits (takes HP damage + white flash); **interrupted** by Heavy / Elite / Boss blows |
-| `ARMOR_HEAVY` | `2` | `2H Heavy` `R2` active frames, committed `L2` Weapon Arts | Powers through Normal & Elite hits (high-risk trade); **only interrupted** by Boss knockdowns/grabs or player poise break |
-| `ARMOR_INVULN` | `3` | Evade / iframe windows (*Shadow Dash*, *Gale Slide* vs high attacks) | Immune to matching hitboxes during iframe window |
+### 2.2 Same-Family Weapons Can Use Different Movesets
+Weapons in the same Family do **not** have to share identical `J`/`K`/`I` sequences — they can pick different `SkillId`s from their Family's move pool:
+- *Example (`FAM_1H_BLADE`):*
+  - **Longsword `R1`:** `[1H_SLASH_H → 1H_CROSS_CUT → 1H_OVERHEAD_FINISHER]`
+  - **Katana `R1`:** `[1H_SLASH_H → 1H_REVERSE_CUT → 1H_QUICK_THRUST]`
+  - **Longsword `L2`:** `[1H_SQUARE_OFF]` vs **Katana `L2`:** `[1H_UNSHEATHE_ARC]`
 
 ---
 
-## 5. Implementation Roadmap
+## 3. Non-Uniform Animation Pacing (How Beat-'Em-Up Engines Create Weight)
 
-1. **Phase 1 — Vertical Slice (2 Families + 3 Skills):**
-   - Build **1H Blade** (*Longsword*, *Katana*) + **2H Heavy** (*Claymore*, *War Hammer*) with baked `40 px` poses (`IDLE`, `WALK`, `R1`, `R2`, `AIR_ATK`, `L2`, plus `1H Blade` *Iai Flash* `ffJ`).
-   - Implement `MoveData` (per-weapon speed + `step_vx` root motion), `armor_level` player hyper-armor, and the 3-tier Enemy Reaction Matrix.
-   - Implement Spirit-Sheathe Chi flash for Universal Skills + Passive Skill slot hooks.
-   - Playtest in `test_weapon.html` and `test_enemy.html`.
-2. **Phase 2 — Full Roster Scale-Out:**
-   - Expand to remaining Weapon Families (*Polearm/Thrust*, *Flexible/Ranged*, *Unarmed/Claws*, *Shield*), per-family `ffJ` skills, and full Passive roster.
+> **Rule:** **NEVER use a single global `speed_scale` multiplier.** Scaling an entire animation uniformly makes heavy weapons feel like slow-motion underwater swings instead of weighty impacts.
+
+Following proven beat-'em-up & action engines (*Streets of Rage 4*, *Dead Cells*, *Street Fighter*, *Dark Souls*), every `Skill / Move` is authored as keyframes tagged with **4 distinct timing phases** plus **Hitstop**:
+
+| Phase | Tag | Role in Game Feel | Heavy Weapon (*War Hammer*) | Fast Weapon (*Katana*) |
+|---|---|---|---|---|
+| **1. Startup (Windup)** | `PHASE_STARTUP` | Anticipation & enemy-readable telegraph before hitbox spawns | **Slowed down** (`140–160%`) — builds tension & weight | **Shortened** (`75–85%`) — instant snap |
+| **2. Active (Snap)** | `PHASE_ACTIVE` | Live hitbox window — **explosively fast** even on heavy weapons | **Sped up / tight** (`75–90%`, `2–4f`) — violent release! | **Crisp** (`90–100%`, `2–3f`) |
+| **3. Forced Lock** | `PHASE_LOCK` | Uncancellable post-impact follow-through (commitment risk) | **Long** (`130–150%`) — punishes whiffing | **Short** (`70–85%`) |
+| **4. Cancel Window** | `PHASE_CANCEL` | Tail frames where player can cancel into next combo step, jump, or skill | **Late / narrow** | **Early / generous** (fluid flow-state) |
+| **+ Hitstop** | `hitstop_f` | Micro-freeze on both attacker & target upon contact (`2–10f`) | **Heavy (`6–9f`)** — sells crushing mass | **Crisp (`2–4f`)** — keeps pace rapid |
+
+### How Weapons Modify a Shared Move (C99 Engine Model)
+Each `MoveFrame` in a `Skill` stores:
+- `sprite_id` (`40 px` baked frame)
+- `base_frames` (default duration at 60 FPS)
+- `phase` (`PHASE_STARTUP`, `PHASE_ACTIVE`, `PHASE_LOCK`, `PHASE_CANCEL`)
+- `step_vx`, `step_vz` (per-frame root motion curve — how far the hero steps/lunges/plunges during *that specific frame*)
+
+Each concrete **Weapon** applies a **`WeaponModProfile`** on top of its bound Skills:
+- **Non-Uniform Phase Pacing:** `startup_pct`, `active_pct`, `lock_pct`, `cancel_pct` (so *first half slows down, second half snaps fast* automatically!).
+- **Path / Root Motion Scaling:** `step_vx_pct`, `step_vz_pct` (e.g., *Katana* glides further forward; *Great Axe* plants feet on startup and lunges hard on active snap).
+- **Reach & Visuals:** `reach_x_bonus`, `arc_vfx_scale`, `palette_remap` (blade/trail tint).
+- **Combat Output:** `dmg_scale`, `poise_dmg_scale`, `hitstop_bonus`, `durability`, elemental/status tag.
+
+```c
+/* Conceptual per-weapon modifier applied to any Skill/Move at runtime */
+typedef struct {
+    uint8_t  startup_pct;   /* 100 = 1.0x; 145 = slower windup (Hammer); 80 = snappier (Katana) */
+    uint8_t  active_pct;    /* 100 = 1.0x; 80 = explosive fast snap! */
+    uint8_t  lock_pct;      /* Forced uncancellable recovery scaling */
+    uint8_t  cancel_pct;    /* Cancellable tail window scaling */
+    uint8_t  step_vx_pct;   /* Horizontal root-motion multiplier (lunge/glide distance) */
+    int8_t   hitstop_add;   /* Extra hit-freeze frames on contact */
+    int8_t   reach_add;     /* Extra hitbox reach_x (+ matching slash-arc VFX size) */
+    uint8_t  dmg_pct;
+    uint8_t  poise_pct;
+} WeaponModProfile;
+```
+
+---
+
+## 4. Three-Layer Player Skill Loadout
+
+1. **Universal Skills (Always Available — Spirit-Sheathe):**
+   - Mobility, evades, barehand martial arts, Chi blasts (*Shadow Dash*, *Gale Slide*, *Earth Stomp*, *Hurricane Kick*, *Chi Wave*, *Shatter Palm*).
+   - Never locked out when a weapon breaks.
+2. **Weapon-Family Skills (Equipable Per-Family on Motion Inputs like `ffJ`, `duJ`, `dfJ`):**
+   - Each Weapon Family has its own motion-skill slots — e.g., *1H Blade* `ffJ` = **Iai Flash** (low crouch → lightning forward sprint with blade at side → instant stun-slice), *2H Heavy* `ffJ` = **Shoulder Cleave**, *Unarmed* `ffJ` = **Iron Blitz**.
+   - Gives strong incentive to hunt, collect, and preserve specific weapon families.
+3. **Passive Skills (0 Art Cost, Build Synergies):**
+   - Family passives (*Bloodletter*: HP drain on Claws; *Quick Draw*: faster 1H Blade startup; *Crushing Blows*: +poise damage on 2H Heavy) + Universal passives (*Iron Body*: +active poise; *Chi Flow*: +Chi gain on hit).
+
+---
+
+## 5. Unified Poise Gauge (Enemy Reactions & Player Interruption)
+
+One unified **Poise Gauge** governs both **Player** and **Enemy** interruption (no ad-hoc tier spaghetti):
+
+- **Every fighter** has `poise / max_poise` (regenerates after ~2.5s without taking poise damage).
+- **Every `Skill / Move` frame** can grant **`active_hyper_armor`** (temporary poise bonus active *only* during committed attack frames).
+- **On Hit Resolution:**
+  1. `defender.poise -= attack.poise_dmg`.
+  2. If `defender.poise > 0` AND defender has active poise (Elite/Boss base poise OR Player/Enemy `active_hyper_armor` during `R2`/`L2`/armored skill): **no interruption** — defender powers through, takes HP damage + white flash.
+  3. If `defender.poise <= 0`: **POISE BREAK!** → interrupts animation immediately into the attack's `ReactionClass` (`REACT_FLINCH`, `REACT_STAGGER`, `REACT_LAUNCH`, `REACT_KNOCKDOWN`, or `REACT_STUN` kneel window for Elites/Bosses), then refills `poise = max_poise` after recovery.
+- **Resulting Feel:**
+  - *Normal mobs* (`max_poise = 20–30`): `R1` breaks them on hit 1–2 (*Double Dragon* stun).
+  - *Elites* (`max_poise = 60` + attack hyper-armor): light pokes won't stop their telegraphed swings; `R2`/`L2`/*Iai Flash* breaks them.
+  - *Bosses* (`max_poise = 140+`): never randomly flinch; sustained heavy/skill pressure triggers a dramatic **Poise Break** punish window.
+  - *Player* (`base_poise = 0` in neutral/`R1`, high `active_hyper_armor` during `2H Heavy R2` / `L2`): 1 mob jab won't interrupt a Great Axe cleave, but **multiple simultaneous hits or an Elite heavy blow WILL break your poise and interrupt you**.
+
+---
+
+## 6. Execution Plan (Vertical Slice First)
+
+1. **Phase 1 — Vertical Slice (`test_weapon.html` + `test_enemy.html`):**
+   - Implement the unified `Skill/Move` runner (`PHASE_STARTUP` → `PHASE_ACTIVE` → `PHASE_LOCK` → `PHASE_CANCEL` + `WeaponModProfile` + per-frame root motion + unified Poise Gauge).
+   - Author **2 Weapon Families** at full `40 px` scale:
+     - **`FAM_1H_BLADE`:** *Longsword* & *Katana* (distinct `R1` sequences, distinct `WeaponModProfile` pacing/glide, `AIR_ATK`, unique `L2`, plus *Iai Flash* `ffJ`).
+     - **`FAM_2H_HEAVY`:** *Claymore* & *War Hammer* (slowed-down windup + explosive active snap + heavy hitstop + hyper-armor trades, `AIR_ATK`, unique `L2`).
+   - Wire Spirit-Sheathe Chi flash for 2 Universal Skills + 2 Passive Skills.
+2. **Phase 2 — Scale Out:**
+   - Expand remaining Weapon Families (*Unarmed/Claws*, *Polearm/Thrust*, *Flexible/Ranged*, *Shield*), full per-family `ffJ` skills, and full Passive roster once Phase 1 feel is verified.

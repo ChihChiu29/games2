@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { PlatformBridge } from './platformBridge';
 
-export type UiTheme = 'glass' | 'classic';
+export type UiTheme = 'glass' | 'classic' | 'sketch';
 
 export const REACTION_EMOJIS = ['❤️', '👏', '🔥', '😂', '🐾'];
 
@@ -53,6 +53,30 @@ const CLASSIC_COLORS: typeof GLASS_COLORS = {
   track: '#F2E7DA',
 };
 
+const SKETCH_COLORS: typeof GLASS_COLORS = {
+  bg: '#FAF1E2',
+  card: '#FFFCF5',
+  cardSolid: '#FFFCF5',
+  glassBorder: '#3A2D28',
+  glassEdge: '#2E221D',
+  dialogSurface: '#FFFCF5',
+  peach: '#FFE5D0',
+  coral: '#E05A47',
+  coralDark: '#B23E2E',
+  gold: '#F5CB5C',
+  goldDark: '#C99B2E',
+  mint: '#58A883',
+  mintDark: '#3A7C5E',
+  sky: '#E2F0F7',
+  grass: '#E3F0CE',
+  grassEdge: '#9DC478',
+  espresso: '#2E221D',
+  muted: '#66574F',
+  border: '#3A2D28',
+  borderDeep: '#2E221D',
+  track: '#EFE4D0',
+};
+
 export const COLORS: typeof GLASS_COLORS = { ...GLASS_COLORS };
 
 const UI_THEME_KV_KEY = 'ui_theme';
@@ -73,7 +97,7 @@ export function subscribeUiTheme(cb: (t: UiTheme) => void): () => void {
 export async function hydrateUiTheme(): Promise<UiTheme> {
   try {
     const saved = await PlatformBridge.kv.get(UI_THEME_KV_KEY);
-    if (saved === 'classic' || saved === 'glass') {
+    if (saved === 'classic' || saved === 'glass' || saved === 'sketch') {
       applyUiTheme(saved, false);
     }
   } catch {
@@ -83,9 +107,14 @@ export async function hydrateUiTheme(): Promise<UiTheme> {
 }
 
 export function applyUiTheme(next: UiTheme, persist = true): void {
-  if (next !== 'glass' && next !== 'classic') return;
+  if (next !== 'glass' && next !== 'classic' && next !== 'sketch') return;
   currentUiTheme = next;
-  const palette = next === 'classic' ? CLASSIC_COLORS : GLASS_COLORS;
+  const palette =
+    next === 'classic'
+      ? CLASSIC_COLORS
+      : next === 'sketch'
+        ? SKETCH_COLORS
+        : GLASS_COLORS;
   Object.assign(COLORS, palette);
   Object.assign(styles, buildStyles(next));
   themeListeners.forEach(cb => cb(next));
@@ -135,6 +164,7 @@ export const formatResetCountdown = (nextResetEpochMs: number, lang: string | bo
 
 function buildStyles(theme: UiTheme) {
   const isClassic = theme === 'classic';
+  const isSketch = theme === 'sketch';
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg },
@@ -177,24 +207,26 @@ function buildStyles(theme: UiTheme) {
   iconPillText: { fontSize: 11, fontWeight: '800', color: COLORS.coral },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: isClassic ? 18 : 24,
+    borderRadius: isSketch ? 12 : isClassic ? 18 : 24,
     padding: 14,
-    borderWidth: isClassic ? 1 : 1.5,
+    borderWidth: isSketch ? 2 : isClassic ? 1 : 1.5,
     borderColor: COLORS.glassBorder,
-    borderBottomWidth: isClassic ? 2.5 : 1.5,
+    borderRightWidth: isSketch ? 3.5 : isClassic ? 1 : 1.5,
+    borderBottomWidth: isSketch ? 4 : isClassic ? 2.5 : 1.5,
     borderBottomColor: COLORS.glassEdge,
   },
   roomCardHighlight: {
-    backgroundColor: isClassic ? '#FFFDF8' : 'rgba(255, 251, 246, 0.64)',
-    borderColor: isClassic ? '#EBD8C3' : 'rgba(255, 255, 255, 0.90)',
-    borderBottomColor: isClassic ? '#D6BFA4' : 'rgba(255, 255, 255, 0.58)',
+    backgroundColor: isSketch ? '#FFF8E7' : isClassic ? '#FFFDF8' : 'rgba(255, 251, 246, 0.64)',
+    borderColor: isSketch ? '#3A2D28' : isClassic ? '#EBD8C3' : 'rgba(255, 255, 255, 0.90)',
+    borderBottomColor: isSketch ? '#2E221D' : isClassic ? '#D6BFA4' : 'rgba(255, 255, 255, 0.58)',
   },
   selfCard: {
-    borderColor: isClassic ? COLORS.coral : 'rgba(240, 118, 86, 0.62)',
-    borderWidth: 1.75,
-    borderBottomWidth: isClassic ? 3 : 1.75,
-    borderBottomColor: isClassic ? COLORS.coralDark : 'rgba(240, 118, 86, 0.42)',
-    backgroundColor: isClassic ? '#FFF8F3' : 'rgba(255, 246, 241, 0.68)',
+    borderColor: isSketch ? '#3A2D28' : isClassic ? COLORS.coral : 'rgba(240, 118, 86, 0.62)',
+    borderWidth: isSketch ? 2.25 : 1.75,
+    borderRightWidth: isSketch ? 4 : 1.75,
+    borderBottomWidth: isSketch ? 4.5 : isClassic ? 3 : 1.75,
+    borderBottomColor: isSketch ? COLORS.coralDark : isClassic ? COLORS.coralDark : 'rgba(240, 118, 86, 0.42)',
+    backgroundColor: isSketch ? '#FFF0E4' : isClassic ? '#FFF8F3' : 'rgba(255, 246, 241, 0.68)',
   },
   roomTitle: { fontSize: 17, fontWeight: '900', color: COLORS.espresso, letterSpacing: -0.2 },
   sectionTitle: { fontSize: 15, fontWeight: '900', color: COLORS.espresso },
@@ -391,13 +423,13 @@ function buildStyles(theme: UiTheme) {
   postBody: { fontSize: 14, color: COLORS.espresso, marginTop: 8, lineHeight: 20 },
   bottomBar: {
     flexDirection: 'row' as const,
-    backgroundColor: isClassic ? '#FFFFFF' : 'rgba(255, 251, 248, 0.72)',
-    borderWidth: isClassic ? 0 : 1.5,
-    borderTopWidth: isClassic ? 1 : 1.5,
-    borderColor: isClassic ? '#EBDCCB' : 'rgba(255, 255, 255, 0.90)',
-    borderRadius: isClassic ? 0 : 26,
-    marginHorizontal: isClassic ? 0 : 10,
-    marginBottom: isClassic ? 0 : 8,
+    backgroundColor: isSketch ? '#FFFCF5' : isClassic ? '#FFFFFF' : 'rgba(255, 251, 248, 0.72)',
+    borderWidth: isSketch ? 2 : isClassic ? 0 : 1.5,
+    borderTopWidth: isSketch ? 2.5 : isClassic ? 1 : 1.5,
+    borderColor: isSketch ? '#3A2D28' : isClassic ? '#EBDCCB' : 'rgba(255, 255, 255, 0.90)',
+    borderRadius: isSketch ? 12 : isClassic ? 0 : 26,
+    marginHorizontal: isSketch ? 8 : isClassic ? 0 : 10,
+    marginBottom: isSketch ? 6 : isClassic ? 0 : 8,
     marginTop: isClassic ? 0 : 2,
     paddingHorizontal: 6,
     paddingVertical: 6,

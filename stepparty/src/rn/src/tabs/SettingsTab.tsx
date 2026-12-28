@@ -215,20 +215,24 @@ export function SettingsTab({
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Switch between translucent warm glass and crisp classic cards.',
-            '自由切換暖光霧面玻璃與經典純白卡片風格。',
-            '따뜻한 글래스 스타일과 깔끔한 클래식 카드 중 선택하세요.',
+            'Switch between warm glass, crisp classic, or sketchbook style.',
+            '自由切換暖光玻璃、經典純白或手繪風介面。',
+            '웜 글래스, 클래식, 스케치북 스타일 중 선택하세요.',
           )}
         </Text>
-        <View style={[styles.rowCenter, { gap: 8 }]}>
+        <View style={[styles.rowCenter, { gap: 6 }]}>
           {([
             {
               key: 'glass' as UiTheme,
-              label: t3(lang, '✨ Warm Glass', '✨ 暖光玻璃', '✨ 웜 글래스'),
+              label: t3(lang, '✨ Glass', '✨ 暖光玻璃', '✨ 글래스'),
             },
             {
               key: 'classic' as UiTheme,
               label: t3(lang, '☀️ Classic', '☀️ 經典純白', '☀️ 클래식'),
+            },
+            {
+              key: 'sketch' as UiTheme,
+              label: t3(lang, '✏️ Sketch', '✏️ 手繪風', '✏️ 스케치'),
             },
           ]).map(opt => {
             const active = uiTheme === opt.key;
@@ -237,7 +241,7 @@ export function SettingsTab({
                 key={opt.key}
                 style={[
                   active ? styles.primaryBtn : styles.outlineBtn,
-                  { flex: 1, paddingVertical: 9 },
+                  { flex: 1, paddingVertical: 9, paddingHorizontal: 4 },
                 ]}
                 onPress={() => {
                   if (uiTheme === opt.key) return;
@@ -245,12 +249,20 @@ export function SettingsTab({
                   notify.toast(
                     opt.key === 'glass'
                       ? t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨')
-                      : t3(lang, 'Switched to Classic', '已切換至經典純白風格', '클래식 테마로 변경됨'),
+                      : opt.key === 'sketch'
+                        ? t3(lang, 'Switched to Sketch', '已切換至手繪風', '스케치 테마로 변경됨')
+                        : t3(lang, 'Switched to Classic', '已切換至經典純白風格', '클래식 테마로 변경됨'),
                     'info',
                   );
                 }}
               >
-                <Text style={active ? styles.primaryBtnText : styles.outlineBtnText}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    active ? styles.primaryBtnText : styles.outlineBtnText,
+                    { fontSize: 12 },
+                  ]}
+                >
                   {opt.label}
                 </Text>
               </TouchableOpacity>

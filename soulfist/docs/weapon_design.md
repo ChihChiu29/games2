@@ -1,7 +1,7 @@
 # SOUL FIST — Weapon System & Combat Feel (`weapon_design.md`)
 
-> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, 1990 Game Boy *Double Dragon* 4-shade mint-teal palette: `SH_INK`, `SH_TEAL`, `SH_MINT`, `SH_PALE`).
-> **Goal:** Replace the current "static glued icon + generic slash" weapon presentation with a cohesive, data-driven weapon architecture where every weapon **attaches seamlessly to the fighter's body**, **animates through distinct 3-phase swings**, **drives unique hitboxes & tactile 手感 (hitstop, recoil, audio, trails)**, and **telegraphs modifiers and durability directly in the world**.
+> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, **256-color NES-era palette banks** via `THEME_16C_DEMO` — 6 per-layer banks `UI`, `BG`, `HERO`, `ENEMY`, `BOSS`, `FIRE` — with 4-shade `SH_INK`/`SH_TEAL`/`SH_MINT`/`SH_PALE` per-sprite contrast & crisp 1px `SH_INK` outlines).
+> **Goal:** Replace the legacy "static glued icon + generic slash" weapon presentation with a cohesive, data-driven weapon architecture where every weapon **attaches seamlessly across every sprite the wielder uses**, **animates through distinct 3-phase swings**, **drives unique hitboxes & authentic *Double Dragon* 手感 (hitstop, recoil, audio, trails)**, and **telegraphs modifiers and durability directly in the world**.
 
 ---
 
@@ -156,11 +156,21 @@ typedef struct {
 Each attack step resets `p->swing_hit_mask = 0` on startup. During every frame of `active` (`timer` between `recovery + active` and `recovery`):
 - Check all enemies not yet in `p->swing_hit_mask` against `(dx in [-8, reach_x], |dy| <= depth_y, z overlap)`.
 - On hit: set `p->swing_hit_mask |= (1u << enemy_idx)`, apply damage/hitstop/reaction.
-- **Why this transforms 手感:** A sweeping Katana or Halberd physically *catches* an enemy walking into the blade or staggered mid-sweep, and multi-enemy cleaves feel stagger-sequenced (front enemy hits on frame 1 of active, back enemy hits 1 frame later) without ever double-hitting the same target.
+- **Why this transforms 手感:** A sweeping Katana, Odachi, or Halberd physically *catches* an enemy walking into the blade or staggered mid-sweep, and multi-enemy cleaves feel stagger-sequenced (front enemy hits on frame 1 of active, back enemy hits 1 frame later) without ever double-hitting the same target.
+
+### 3.2 Proven *Double Dragon* Combat Feel & Input Contract (Playtest-Verified)
+Every weapon and martial-arts attack MUST obey these playtest-proven tactile rules:
+- **Chunky Hitstop & Combo-Locking Hitstun:**
+  - Hitstop: `4f` light/medium, `5f` heavy/kick, `7f` finisher/KO (`4f`/`6f` on player hurt).
+  - Openers (`P1`/`P2`) deal `32–36f` hitstun with tiny `0.25–0.32f` reel pushback so 3-hit combos connect cleanly without pushing foes out of range; only finishers (`P3`), Kicks (`K`), and Heavy weapons shove/launch.
+- **Clinch Grab Coexistence:** Armed melee attacks take priority over clinch grabs on fresh enemies; clinch grab engages **only** on reeling/dizzy foes (`ST_HURT`/`ST_STUNNED`) or when bare-handed (`WPN_NONE`).
+- **Classic Jump Kick (`L` + `K`):** Grounded jump arc `vz=4.6f`, `vx=±1.45f`; Jump Kick connects cleanly against grounded enemies up to `z <= 28` with `32px` forward reach.
+- **Generous Arcade Motion Input Buffer (`input_buf.c`):** Keep a `28f` directional history allowing up to `18f` between double-tap forward (`→→+J` / `←←+J`) taps and `12f` from the 2nd tap to `J`/`K` (with wide `↓↑` and `↓→` windows) so motion skills register reliably on keyboard and gamepad.
+- **Verified Reference Benchmark (`WPN_ODACHI`):** `ODACHI_STEPS[3]` (`P1: 5/4/9`, `P2: 5/4/10`, `P3: 8/5/14`; reach `44/46/52px`; sweet-spot `dx >= 28px`; 5 hand-socketed poses with `WZ_BEHIND`/`WZ_FRONT` transitions across `IDLE`, `WALK`, `PUNCH`, `UPPERCUT`, `BLITZ`, `HURT`; cross-cancel into `K` kick; 4-shade motion smears; diegetic mod tip VFX; swap draw-glint) is the approved gold standard for migrating all remaining weapon classes.
 
 ---
 
-## 4. Complete 11-Class Weapon Roster Specification
+## 4. Complete 12-Class Weapon Roster Specification
 
 Every weapon must have an unmistakable **silhouette**, **rhythm**, **signature mechanic**, and **tactile identity**.
 
@@ -177,6 +187,7 @@ Every weapon must have an unmistakable **silhouette**, **rhythm**, **signature m
 | **8. SAI** (Twin Sai) | 4 | P1: `2/3/6`<br>P2: `2/3/6`<br>P3: `3/3/7`<br>P4: `5/4/10` | `24 / 24 / 26 / 28` | Precision executioner. Rapid alternating thrusts + `2.2×` **Riposte** multiplier on `ST_STUNNED` enemies (with bright cross-flash + `"RIPOSTE!"` + extra 3f hitstop). Fastest cancel windows (`cancel_at=3`). |
 | **9. BOMB** (Fire Gourd) | 1 | P1: `6/3/12` | Throw (`110px` arc) | Tactical explosive. Windup cocks gourd behind head with sparking fuse; active tosses parabolic projectile (`vx=3.4, vz=3.0`) that explodes on contact or ground bounce in a 42×22px blast (`KNOCKDOWN`, `shake=7`). |
 | **10. SHIELD** (Iron Buckler) | 2 | P1: `5/5/10`<br>P2: `7/6/13` | `26 / 32` | **Aggressive Battering Ram** (replaces legacy block role). P1 **Armored Bash** (`armor_frames=5`, forward lunge, huge poise damage `32`, shoves & breaks enemy guards). P2 **Shield Charge Slam** (`armor_frames=6`, bowls through enemies with `KNOCKDOWN` + `"BASH!"`). |
+| **11. ODACHI** *(Verified Benchmark)* | 3 | P1: `5/4/9`<br>P2: `5/4/10`<br>P3: `8/5/14` | `44 / 46 / 52` | **Great Katana Showcase.** Weighty *Double Dragon* cadence: P1 horizontal draw slash → P2 rising reverse slash → P3 overhead Heaven Cleave (`KNOCKDOWN`). Tip sweet-spot (`dx >= 28px`) deals bonus impact; full 5-pose `get_hand_socket()` integration across all standing/moving/hurt sprites + `WZ_BEHIND`/`WZ_FRONT` layering. |
 
 ### 4.1 Seamless Unarmed Kick Integration (`K` Button)
 Pressing `K` (Kick) ALWAYS executes the hero's martial-arts leg moves (`ST_KICK1` thrust shove, `ST_KICK2` roundhouse sweep, `ST_AIR_KICK` flying dive kick) with the weapon tucked/hidden (`socket.visible = 0` or `WZ_BEHIND` off-hand).

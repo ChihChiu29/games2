@@ -1,7 +1,7 @@
 # SOUL FIST — Enemy Architecture, Hit Reactions & Combat Feel (`enemy_design.md`)
 
-> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, 1990 Game Boy *Double Dragon* 4-shade mint-teal palette: `SH_INK`, `SH_TEAL`, `SH_MINT`, `SH_PALE`).
-> **Goal:** Define how enemies MUST be built—sprites, state machine, hit-reaction ladder, hitstop vibration, poise/armor rules, attack telegraphs, crowd spacing, and wakeup rules—so every punch, kick, and weapon swing delivers unmistakable arcade beat-'em-up **手感 (tactile impact)**.
+> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, **256-color NES-era palette banks** via `THEME_16C_DEMO` — 6 per-layer banks `UI`, `BG`, `HERO`, `ENEMY`, `BOSS`, `FIRE` — with 4-shade `SH_INK`/`SH_TEAL`/`SH_MINT`/`SH_PALE` per-sprite contrast & crisp 1px `SH_INK` outlines).
+> **Goal:** Define how enemies MUST be built—movement pacing, sprites, state machine, hit-reaction ladder, hitstop vibration, poise/armor rules, attack telegraphs, 1v1/crowd spacing, and wakeup rules—so every punch, kick, and weapon swing delivers authentic ***Double Dragon* arcade 手感 (tactile impact)**.
 
 ---
 
@@ -23,7 +23,7 @@ Every landed melee hit MUST execute this exact **5-beat choreography**:
 | Beat | Timing | Attacker | Victim (Enemy) | World / Audio / VFX |
 |---|---|---|---|---|
 | **1. Contact** | Frame `0` | Locks in `WPOSE_STRIKE_*` | Faces attacker (`-dir`), `hurt_flash` set, damage & poise deducted | Impact starburst spawns at **weapon `tip` / fist contact point** (not enemy center). Play material-matched SFX (`FLESH`/`SLASH`/`CRUSH`/`CLANK`). |
-| **2. Hitstop Freeze** | Frames `1..N`<br>(Light `3f`, Med `4f`, Heavy `6f`, Break/KO `7f`) | **Frozen solid** in strike pose (creates perceived force!) | **Vibrates** `±2px` on X (`(hitstop & 1) ? -2 : 2`) in `SPR_*_HURT_HI` / `HURT_LO` pose; **Frame 1–2 renders crisp solid `SH_PALE` silhouette with `SH_INK` outline** (instant impact flash) | `g->shake` ticks (`0` light, `2` med, `4–6` heavy). World/other enemies pause cleanly. |
+| **2. Hitstop Freeze** | Frames `1..N`<br>(Light/Med `4f`, Heavy/Kick `5f`, Finisher/Break/KO `7f`; Player hurt `4f`/`6f`) | **Frozen solid** in strike pose (creates perceived force!) | **Vibrates** `±2px` on X (`(hitstop & 1) ? -2 : 2`) in `SPR_*_HURT_HI` / `HURT_LO` pose; **Frame 1–2 renders crisp solid `SH_PALE` silhouette with `SH_INK` outline** (instant impact flash) | `g->shake` ticks (`0` light, `2` med, `4–6` heavy). World/other enemies pause cleanly. |
 | **3. Impulse Release** | Frame `N+1` | Resumes recovery/cancel window | Launches with `vx, vz` according to **Hit Reaction Tier**; particles burst outward in `dir` | Floating damage number pops with upward arc (`vz`), larger/bold on `CRIT!` / `SWEET!` / `RIPOSTE!`. |
 | **4. Hitstun Hold** | Frames `N+2..End` | Free to chain `P2`/`P3` or `K` | Holds clear stagger pose (`HURT_HI` snaps head back → settles into `HURT_LO` hunch), `vx` decays with ground friction (`0.80` light, `0.86` shove) | `ai_cd` is reset so enemy **never** instant-counters on frame 1 of recovery. |
 | **5. Recovery / Bounce** | End of stun | Neutral / next combo | Grounded foes return to `ST_IDLE` with `8–16f` post-stun grace (`ai_cd`); knocked-down foes hit ground → **1 crisp bounce** (`vz = 1.8f`) → lie flat `18f` → rise with `14f` wakeup invuln. | Dust puff on ground impact & bounce. |
@@ -61,9 +61,10 @@ Enemies are classified into **4 Resistance Tiers** (driven by `EnemyDef.tier` / 
 | **T2: Elite** (`e->elite == 1`) | Any Elite variant | Brief flinch (`14f`) in neutral; **Hyper-Armor** during active attacks (`CLANK!`) | `HURT_HI` (`20f`), cancels `ST_WINDUP` | `HURT_LO` (`28f`), shoves back | Launches if `poise <= 50%`, else heavy `HURT_LO` (`30f`) | `ST_STUNNED` (`60f`), opens for full combo/grab |
 | **T3: Boss** (`e->is_boss == 1`) | Iron Ox Abobo, Master Chin, Lord Jiangshi, Shadow Jimmy | **No interrupt** during attacks (Armor Clank + `2f` hitstop); micro-flinch (`8f`) in idle/walk | Micro-flinch (`10f`) in idle/walk; interrupts only if `poise <= 25%` | `HURT_LO` stagger (`18f`) in neutral/windup; heavy `5f` hitstop | Stagger (`20f`) + push (`vx=1.2`); **only launches on Poise Break or KO** | `ST_STUNNED` (`55f`), kneeling pose, massive riposte window |
 
-### 4.1 Combo-Preserving Pushback Rule (Crucial for *Double Dragon* Feel)
-- **Light combo openers (`P1`, `P2`, Claws, Sai)** MUST apply tiny horizontal pushback (`vx = 0.30..0.50`, friction `0.78`) so the enemy stays cleanly inside your 23–34px reach for the entire 3-hit string!
+### 4.1 Combo-Preserving Pushback & Clinch Grab Rules (Crucial for *Double Dragon* Feel)
+- **Combo-Locking Openers (`P1`, `P2`, Claws, Sai):** MUST apply generous hitstun (`32–36f` on normal foes) with tiny horizontal reel (`vx = 0.25..0.32f`, friction `0.78`) so the enemy stays cleanly inside your melee reach for the entire 3-hit string!
 - **Only finishers (`P3`), Kicks (`K1`/`K2`), and Heavy weapons (Hammer/Shield/Halberd)** shove or launch enemies away to create space.
+- **Intentional Clinch Grab:** Walking into a fresh enemy while wielding a weapon MUST NOT hijack sword swings into an accidental grab. Clinch grab triggers **only** when the enemy is already reeling/dizzy (`ST_HURT` / `ST_STUNNED`) OR when the player is bare-handed (`WPN_NONE`).
 - **Corner Pushback Transfer:** If an enemy is pinned against a screen/arena lock wall (`x <= lock_x + 14` or `x >= lock_x + SCREEN_W - 14`), transfer `50%` of excess knockback onto the *attacker* (slight recoil) so wall combos feel physical instead of clipping into the border.
 
 ### 4.2 Hyper-Armor & Poise Visual Feedback (Zero Mystery)
@@ -97,14 +98,25 @@ Every enemy attack MUST be readable at a glance, even in a 3-enemy brawl:
 
 ---
 
-## 6. AI Architecture: Engagement Tokens, Spacing & Archetype Roles
+## 6. AI Architecture: *Double Dragon* Pacing, Positioning & Archetype Roles
 
-### 6.1 Engagement Slot & Token System (No More 5v1 Mosh Pits)
+### 6.0 The *Double Dragon* Pacing Law (Speed, Footwork & Anti-Spam)
+Playtesting proved that **enemy speed and movement discipline make or break beat-'em-up feel**:
+- **35%–52% Speed Law:** The grounded player walks at `1.08f px/f` X (`0.58×` Y). **Every enemy MUST walk at `0.36f–0.56f px/f`**:
+  - Heavy / Brute / Guard (`HAMMER`, `SHIELD`, Boss tanks): `0.36f–0.42f px/f`
+  - Standard Brawler / Duelist (`ASH THUG`, `DAO BRIGAND`, `IRON RONIN`): `0.42f–0.48f px/f`
+  - Agile / Striker / Final Boss (`CLAW SHINOBI`, `SECT MASTER`, `SHADOW JIMMY`): `0.48f–0.56f px/f`
+  - Anything `>= 0.80f px/f` feels like skating/kiting and breaks deliberate lane footsies.
+- **Honest Footwork (No Walking-in-Place):** Enemies only enter `ST_WALK` when their position actually changes; when squared up at attack range waiting on `ai_cd`, they stand cleanly in `ST_IDLE` facing the player.
+- **Anti-Spam Discipline:** Standard and showcase street fighters MUST NOT spam invincible backflips or armored rocket dashes. Prefer honest `AI_BRAWLER` spacing (`18f+` readable telegraph, `30–40f` punish recovery) over gimmicky evasion spam.
+
+### 6.1 Engagement Slot, 1v1 Nearest-Side & Token System (No More Mosh Pits)
 Instead of every active enemy walking blindly onto the same pixel:
+- **Nearest-Side 1v1 Rule (Slot-0):** The primary engaged enemy (`slot 0`) ALWAYS approaches the player's **nearest side** (`(e->x >= p->x) ? +1 : -1`). It must **NEVER** walk *through* the player just to reach a hardcoded left/right flank. Only secondary flankers (`slot >= 1`) wrap to the opposite side.
 - **Attack Tokens (`diff_max_atks`):** `1` in Area 0, `2` in Areas 1–2, `3` in Area 3 / NG+. Only enemies holding an active token may enter `ST_WINDUP`.
 - **Combat Ring Slots:** Assign each engaged enemy a preferred slot relative to the player:
-  - **2 Inner Slots:** `(p->x - 28, p->y)` and `(p->x + 28, p->y)` (left/right flanking).
-  - **Outer Orbit Slots:** `(p->x ± 68, p->y ± 14)` — enemies without a token circle, pace, or taunt at mid-range instead of dogpiling onto the player's hitbox.
+  - **2 Inner Slots:** `(p->x ± 28..36, p->y)` (nearest side first, then opposite flank).
+  - **Outer Orbit Slots:** `(p->x ± 68, p->y ± 14)` — enemies without a token circle, pace, or wait at mid-range instead of dogpiling onto the player's hitbox.
 - **Soft Separation Force:** Every frame in `ST_WALK`, apply a gentle repulsion (`0.35px/f`) between any two living enemies closer than `18px` in X and `10px` in Y so silhouettes NEVER merge into an unreadable blob.
 
 ### 6.2 Behavioral Archetype Contracts (`AiStyle`)
@@ -119,6 +131,15 @@ Instead of every active enemy walking blindly onto the same pixel:
 | `AI_GUARD` | `30–36px` | Holds **Front Guard Stance** (weapon/shield forward) that clanks light `J` jabs (`50%` dmg, 0 stagger). | Break immediately with **Kick (`K`)**, **Heavy weapons (Hammer/Shield/Halberd)**, **Grab**, or flank behind! |
 | `AI_ASSASSIN` | `34–95px` | Fast strafer; after taking 2 light hits (if not stunned), can **backflip-evade** out of combo and counter-lunge. | Lock down with Heavy stun, Grab, or punish the predictable lunge landing. |
 | `AI_BOSS_MULTI` | Dynamic | 3-move rotating pattern + **Phase 2 Enrage at ≤50% HP** (shorter windups, upgraded combo chains, 1.25× speed, visual aura). | Read telegraphs, build poise damage with Kicks/Heavy hits to trigger `ST_STUNNED` riposte bursts! |
+
+### 6.3 World-Enemy Interaction Rules (Bonfires & Loot)
+- **Darkened Non-Blocking Bonfires:** When any living enemy is within `SHRINE_CLEAR_RADIUS` (`140px`) of a bonfire, the bonfire **darkens/extinguishes visually** (no flame, no embers, no shaded zone, no prompt) and completely ignores `J` so pressing `J` attacks enemies normally instead of blocking or interrupting the player.
+- **Ultra-Rare Skill Drops:** Skill scrolls drop rarely (`2%` normal / `8%` elite / `25%` boss) so unlocking new motion skills feels earned and exciting.
+
+### 6.4 Verified Reference Benchmark: `IRON RONIN` (Vertical Slice)
+`IRON RONIN` (`ENEMY_DEFS[24]`, `chassis=5`, `/test.html` 1v1 arena) is the playtest-approved gold standard all other enemy chassis must match:
+- **Stats & Pacing:** `HP=82`, `Poise=52`, `DMG=14`, `Speed=0.44f px/f`, `AI_BRAWLER`, `38px` Odachi slash, `18f` telegraph (`POSE_WINDUP` + `!`/`!!` + 6f facing lock), `38f` recovery.
+- **Visuals:** Full 7-pose silhouette set (`IDLE`, `WALK`, `WINDUP`, `ATK`, `HURT_HI`, `HURT_LO`, `DOWN`), pixel-measured `get_hand_socket()` per pose, victim-only hitstop vibration + 2-frame inverse `SH_PALE`/`SH_INK` silhouette, 2px poise underline bar, capped 2-hit air juggle, and 1-bounce knockdown/wakeup invuln.
 
 ---
 

@@ -165,6 +165,9 @@ public class ToME4Activity extends SDLActivity {
             byte[] buf = new byte[1024 * 1024];
             extractAssetTree(am, "bootstrap", new File(dataDir, "bootstrap"), buf, statusHolder);
             extractAssetTree(am, "game", new File(dataDir, "game"), buf, statusHolder);
+            /* Remove legacy procedural worldmap addon if upgrading from <= v0.46 */
+            File legacyAddon = new File(dataDir, "game/addons/tome-chaos-world.teaa");
+            if (legacyAddon.exists()) legacyAddon.delete();
             stamp.getParentFile().mkdirs();
             try (FileOutputStream fos = new FileOutputStream(stamp)) {
                 fos.write("ok\n".getBytes());

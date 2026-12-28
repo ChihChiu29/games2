@@ -24,10 +24,6 @@ Nintendo Switch `.xci` port of **Tales of Maj'Eyal 1.7.6** (T-Engine4 core v17) 
 - **Bottom Shortcut Bar (dedicated reserved strip below the game viewport, zero UI overlap):**
   - **`RCLK`** (one-shot gold toggle: next touch sends Right Click and auto-disarms), **`HOV`** (cyan toggle: screen touches/drags hover for tooltips without clicking), **`ESC`**, **`ENT`**, **`Z`** (auto-explore), **`R`** (rest), **`G`** (pick up), **`>`** (stairs down / enter zone), **`<`** (stairs up / world map), **`WAIT`** (wait 1 turn), and **`KB`** (expands the 4-row translucent QWERTY / `?123` keyboard directly above the bar; also toggled by `R3`).
 
-## Procedural World Map Addon (`tome-chaos-world.teaa`)
-- Automatically packed into `romfs:/game/addons/tome-chaos-world.teaa`.
-- Generates a fresh, 100% BFS-connected procedural World of Eyal per run (Maj'Eyal, Island of Rel, Charred Scar, Far East, Tar'Eyal) with zero dead zones and radial progression rings (`Tier 1` near Derth → `Tier 2` mid-ring → `Dreadfell / Tier 3` outer ring; `Gates of Morning` → `Orc Prides` → `High Peak`).
-
 ## Build
 ```bash
 # Nintendo Switch (.xci)
@@ -38,11 +34,8 @@ Nintendo Switch `.xci` port of **Tales of Maj'Eyal 1.7.6** (T-Engine4 core v17) 
 
 # Linux x86_64 portable (.AppImage)
 ./game_mods/tome4/build-linux.sh
-
-# Windows portable (.zip)
-./game_mods/tome4/build-windows.sh
 ```
-Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod<VERSION>-android.apk`, `release/tome4-1.7.6-mod<VERSION>-x86_64.AppImage`, and `release/tome4-1.7.6-mod<VERSION>-windows.zip`.
+Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci` (packed into `release/EdenToME4-<VERSION>.zip`), `release/tome4-1.7.6-mod<VERSION>-android.apk`, and `release/tome4-1.7.6-mod<VERSION>-x86_64.AppImage`.
 
 ## Android Controls (`v0.21+`)
 - **Game area (laptop-style touchpad, everywhere outside the shortcut bar & expanded `KB`):**
@@ -52,9 +45,17 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
   - **2-finger quick tap:** Right Click at the virtual cursor.
   - **2-finger vertical drag:** Mouse wheel scroll (`SDL_MOUSEWHEEL`).
 - **Bottom shortcut bar** (dedicated reserved strip below the game viewport, zero overlap with ToME4 UI): `RCLK` (right click), `ESC`, `ENT`, `Z` (auto-explore), `R` (rest), `G` (pick up), `>` (stairs down / enter zone), `<` (stairs up / world map), `WAIT` (wait 1 turn), and `KB` (4-row translucent QWERTY / `?123` keyboard).
-- **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
+- **First launch:** Automatically extracts bundled vanilla game assets (`tome-1.7.6` and all 3 DLCs) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.49:**
+  - **Defensive C Fixes (`Android` + `Switch` + `Linux`):** Used `surface->format` (with NULL guard) instead of `screen->format` in `display_sdl.c:display_put_char()`, and checked `PHYSFS_sint64 n <= 0` before casting to `size_t` in `te4_lj_load.c:reader_file()`.
+  - **Switch Eden Bundle (`EdenToME4-0.49.zip`):** Placed `tome4-1.7.6-mod0.49-switch.xci` under `EdenToME4/ROM/` (keeping `VC_redist_2022.x64.ex` and `prod.keys`, stripping firmware/junk, zero host/game paths in `qt-config.ini`).
+- **v0.48:**
+  - **Linux (`AppImage`):** Extended `screen_zoom` scaling and framebuffer clamping in `core_lua.c:sdl_get_png_screenshot()` to `SELFEXE_LINUX` (`bar_y = 0`), fixing cropped/offset screenshots and save thumbnails when auto-zoom (`>100%`) is active.
+- **v0.47:**
+  - **Vanilla Gameplay Restored:** Removed the custom `tome-chaos-world` procedural overworld addon (`mods/tome-chaos-world/`) and `build-windows.sh` so all ports (Switch, Android, Linux AppImage) ship pure, unmodified vanilla Tales of Maj'Eyal 1.7.6 gameplay + official DLCs.
+  - **Android Upgrade Cleanup:** `ToME4Activity.java` removes any leftover `game/addons/tome-chaos-world.teaa` when upgrading from `<= v0.46`.
 - **v0.46:**
   - **Switch:** Suppressed SDL2's synthesized `SDL_TOUCH_MOUSEID` mouse events in `switch_input_filter_event()` (matching `android_input.c`), eliminating leaked left-clicks through `[HOV]`, `[RCLK]`, the bottom shortcut bar, and the on-screen keyboard as well as double left-clicks on normal touches.
 - **v0.45:**

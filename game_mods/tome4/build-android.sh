@@ -208,13 +208,9 @@ cp -f "$PORTLIBS_AND/sdl2/lib/libSDL2_image.so" "$STAGE/lib/arm64-v8a/"
 cp -f "$BUILD/libmain.so"                        "$STAGE/lib/arm64-v8a/"
 cp -f "$JAVA_BUILD/dex/classes.dex"              "$STAGE/classes.dex"
 
-# Stage game assets (reuse Switch RomFS staging logic + pack tome-chaos-world.teaa)
+# Stage vanilla game assets
 cp -f "$SCRIPT_DIR/src/bootstrap/boot.lua" "$STAGE/assets/bootstrap/boot.lua"
 rsync -a --delete "$SCRIPT_DIR/orig/win-1.7.6/t-engine4-windows-1.7.6/game/" "$STAGE/assets/game/"
-if [ -d "$SCRIPT_DIR/mods/tome-chaos-world" ]; then
-    echo "  Packing addon: tome-chaos-world.teaa"
-    (cd "$SCRIPT_DIR/mods/tome-chaos-world" && zip -q -0 -r "$STAGE/assets/game/addons/tome-chaos-world.teaa" .)
-fi
 
 # Update versionName / versionCode in manifest copy
 MANIFEST="$BUILD/AndroidManifest.xml"

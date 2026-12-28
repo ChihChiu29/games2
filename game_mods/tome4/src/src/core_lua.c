@@ -3214,14 +3214,16 @@ static int sdl_get_png_screenshot(lua_State *L)
 	SDL_GetWindowSize(window, &aw, &ah);
 
 	/* Y coordinate must be reversed for OpenGL. */
-#if defined(__ANDROID__) || defined(__SWITCH__)
+#if defined(__ANDROID__) || defined(__SWITCH__) || defined(SELFEXE_LINUX)
 	{
 #ifdef __ANDROID__
 		extern int android_input_bar_height(int win_h);
 		int bar_y = android_input_bar_height(ah);
-#else
+#elif defined(__SWITCH__)
 		extern int switch_input_bar_height(int win_h);
 		int bar_y = switch_input_bar_height(ah);
+#else
+		int bar_y = 0;
 #endif
 		int px = (int)(x * screen_zoom + 0.5f);
 		int pw = (int)(width * screen_zoom + 0.5f);

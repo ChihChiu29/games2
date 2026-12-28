@@ -168,16 +168,6 @@ rsync -a --delete \
     --exclude='addons/tome-remote-designer.teaa' \
     "$ORIG_GAME/" "$ROMFS_DIR/game/"
 
-# Package custom Lua addons from tome4/mods/ into romfs/game/addons/*.teaa
-if [ -d "$ROOT_DIR/mods" ]; then
-    for mod_dir in "$ROOT_DIR"/mods/*/; do
-        [ -f "$mod_dir/init.lua" ] || continue
-        mod_name="$(basename "$mod_dir")"
-        echo "  Packing addon: ${mod_name}.teaa"
-        (cd "$mod_dir" && zip -q -r "$ROMFS_DIR/game/addons/${mod_name}.teaa" .)
-    done
-fi
-
 OUT_XCI="$REL_DIR/tome4-1.7.6-mod${VERSION}-switch.xci"
 echo "=== Packaging Switch XCI -> $OUT_XCI ==="
 python3 "$PORTLIBS_SW/pack-switch-xci.py" \

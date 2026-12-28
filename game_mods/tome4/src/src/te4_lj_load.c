@@ -92,8 +92,13 @@ static const char *reader_file(lua_State *L, void *ud, size_t *size)
   FileReaderCtx *ctx = (FileReaderCtx *)ud;
   UNUSED(L);
   if (PHYSFS_eof(ctx->fp)) return NULL;
-  *size = (size_t)PHYSFS_read(ctx->fp, ctx->buf, 1, sizeof(ctx->buf));
-  return *size > 0 ? ctx->buf : NULL;
+  PHYSFS_sint64 n = PHYSFS_read(ctx->fp, ctx->buf, 1, sizeof(ctx->buf));
+  if (n <= 0) {
+    *size = 0;
+    return NULL;
+  }
+  *size = (size_t)n;
+  return ctx->buf;
 }
 
 LUALIB_API int luaL_loadfilex(lua_State *L, const char *filename,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build portable Tales of Maj'Eyal 4 (T-Engine4 1.7.6 + all 3 DLCs + tome-chaos-world.teaa)
+# Build portable Tales of Maj'Eyal 4 (T-Engine4 1.7.6 + all 3 DLCs)
 # for Linux x86_64 (.AppImage)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -217,23 +217,13 @@ for libname in "${BUNDLE_LIBS[@]}"; do
     fi
 done
 
-# Stage bootstrap + game assets + all 3 DLCs + latest tome-chaos-world.teaa
+# Stage bootstrap + vanilla game assets + all 3 DLCs
 cp -f "$SCRIPT_DIR/src/bootstrap/boot.lua" "$APPDIR/bootstrap/boot.lua"
 rsync -a --delete \
     --exclude='modules/example/' \
     --exclude='modules/example_realtime/' \
     --exclude='addons/tome-remote-designer.teaa' \
     "$SCRIPT_DIR/orig/win-1.7.6/t-engine4-windows-1.7.6/game/" "$APPDIR/game/"
-
-if [ -d "$SCRIPT_DIR/mods" ]; then
-    for mod_dir in "$SCRIPT_DIR"/mods/*/; do
-        [ -f "$mod_dir/init.lua" ] || continue
-        mod_name="$(basename "$mod_dir")"
-        rm -f "$APPDIR/game/addons/${mod_name}.teaa"
-        echo "  Packing addon: ${mod_name}.teaa"
-        (cd "$mod_dir" && zip -q -r "$APPDIR/game/addons/${mod_name}.teaa" .)
-    done
-fi
 
 # AppImage metadata: desktop file, custom icon, and AppRun entrypoint
 if [ -f "$SCRIPT_DIR/android/res/mipmap-xxxhdpi/ic_launcher.png" ]; then
@@ -245,7 +235,7 @@ cat > "$APPDIR/tome4.desktop" << 'EOF'
 [Desktop Entry]
 Type=Application
 Name=Tales of Maj'Eyal 4
-Comment=Tales of Maj'Eyal 1.7.6 with Procedural World of Eyal
+Comment=Tales of Maj'Eyal 1.7.6
 Exec=AppRun
 Icon=tome4
 Categories=Game;RolePlaying;

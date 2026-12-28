@@ -1,9 +1,0 @@
-long_name = "Procedural World of Eyal"
-short_name = "chaos-world"
-for_module = "tome"
-version = {1,7,6}
-weight = 100
-author = { "ToME4 Switch Mod" }
-homepage = "https://te4.org/"
-description = [[Replaces the fixed World of Eyal map with a fully procedural, 100% connected world map with progression-ring dungeon placement (Tier 1 -> Tier 2 -> Tier 3 -> Far East -> High Peak).]]
-overload = true

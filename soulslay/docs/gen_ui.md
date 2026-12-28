@@ -112,5 +112,5 @@ Every UI element MUST adhere to this strict z-index stack so interactive element
 
 ## 5. Shell APK + GitHub OTA Architecture
 
-- **`soulslay/VERSION` (Shell APK, `1.1`, `versionCode 11`):** Stable Capacitor wrapper (`MainActivity.load()` pre-boot `ServerPath`, `OtaUpdater.java` SHA-256 + Zip-Slip protection, `SoulslayOtaPlugin.applyUpdate()` user-triggered reload, `allowBackup="false"`).
-- **`soulslay/CONTENT_VERSION` (OTA Content, `v4.x`, tracked in `CONTENT_VERSION`):** Full playable web/art/engine bundle packaged into non-LFS `soulslay/ota/v1/soulslay_ota.zip` + `manifest.json` served via GitHub raw URLs.
+- **`soulslay/src/VERSION` (Shell APK, `1.1`, `versionCode 11`):** Stable Capacitor wrapper (`MainActivity.load()` pre-boot `ServerPath`, `OtaUpdater.java` SHA-256 + Zip-Slip protection, `SoulslayOtaPlugin.applyUpdate()` user-triggered reload, `allowBackup="false"`).
+- **`soulslay/src/CONTENT_VERSION` (OTA Content, `v4.x`, tracked in `src/CONTENT_VERSION`):** Full playable web/art/engine bundle packaged into non-LFS `soulslay/ota/v1/soulslay_ota.zip` + `manifest.json` served via GitHub raw URLs.

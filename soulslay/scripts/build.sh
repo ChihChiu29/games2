@@ -2,16 +2,16 @@
 set -euo pipefail
 
 # Usage:
-#   ./build.sh           # Runs tests, builds OTA bundle (ota/v1/) AND stable Shell APK (release/soulslay_shell_v<VERSION>.apk)
-#   ./build.sh --ota     # Runs tests, builds web bundle & updates ota/v1/ (soulslay_ota.zip + manifest.json) ONLY (no APK rebuild)
-#   ./build.sh --web-only
+#   ./scripts/build.sh           # Runs tests, builds OTA bundle (ota/v1/) AND stable Shell APK (release/soulslay_shell_v<VERSION>.apk)
+#   ./scripts/build.sh --ota     # Runs tests, builds web bundle & updates ota/v1/ (soulslay_ota.zip + manifest.json) ONLY (no APK rebuild)
+#   ./scripts/build.sh --web-only
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${ROOT_DIR}/src"
 REL_DIR="${ROOT_DIR}/release"
 OTA_DIR="${ROOT_DIR}/ota/v1"
-SHELL_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
-CONTENT_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/CONTENT_VERSION")"
+SHELL_VERSION="$(tr -d '[:space:]' < "${SRC_DIR}/VERSION")"
+CONTENT_VERSION="$(tr -d '[:space:]' < "${SRC_DIR}/CONTENT_VERSION")"
 SHELL_VERSION_CODE=11
 OUT_APK="${REL_DIR}/soulslay_shell_v${SHELL_VERSION}.apk"
 OTA_ZIP="${OTA_DIR}/soulslay_ota.zip"

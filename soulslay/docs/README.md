@@ -20,9 +20,9 @@ Soulslay uses **separate Shell APK (`VERSION`) and OTA Content (`CONTENT_VERSION
 
 ```bash
 cd soulslay
-./build.sh --ota      # Fast content-only build: Vitest + Vite + ota/v1/ (no APK rebuild needed)
-./build.sh            # Full build: Vitest + Vite + ota/v1/ + signed release/soulslay_shell_v<VERSION>.apk
-./build.sh --web-only # Vitest + Vite web bundle only
+./scripts/build.sh --ota      # Fast content-only build: Vitest + Vite + ota/v1/ (no APK rebuild needed)
+./scripts/build.sh            # Full build: Vitest + Vite + ota/v1/ + signed release/soulslay_shell_v<VERSION>.apk
+./scripts/build.sh --web-only # Vitest + Vite web bundle only
 ```
 
 ## Architecture
@@ -31,7 +31,10 @@ cd soulslay
 - `src/data/` — Declarative content registries (`classes.ts`, `cards.ts`, `relics.ts`, `enemies.ts`, `events.ts`, `registry.ts`) built to scale from the vertical slice to 500+ cards without engine rewrites.
 - `src/ui/` — Landscape 16:9 Dark Paper Cardboard ("Dark Paper Mario") React + SVG + HTML5 Canvas UI with procedural Web Audio SFX.
 - `src/android/.../OtaUpdater.java` — Offline-first GitHub OTA updater with SHA-256 verification and Zip-Slip protection.
-- `docs/` — Design specs: [gen_effect_order.md](docs/gen_effect_order.md) and [gen_ui.md](docs/gen_ui.md).
+- `docs/` — Design specs & audits: [gen_effect_order.md](gen_effect_order.md), [gen_ui.md](gen_ui.md), [ART_AUDIT.md](ART_AUDIT.md), [STS_FIDELITY_AUDIT.md](STS_FIDELITY_AUDIT.md).
+- `scripts/` — Build & dev helper scripts (`build.sh`, `start_dev.sh`).
+- `instructions/` — Project workflow pointers (see [../AGENTS.md](../AGENTS.md)).
+- `ota/v1/` — Published GitHub OTA bundle (`soulslay_ota.zip` + `manifest.json`; kept at `soulslay/ota/v1/` for installed APK URL compatibility).
 
 ## Changelog
 

@@ -11,8 +11,8 @@ function readTrimmed(relPath: string, fallback: string): string {
   }
 }
 
-const CONTENT_VERSION = readTrimmed('../CONTENT_VERSION', '0.3.0');
-const SHELL_VERSION = readTrimmed('../VERSION', '1.0');
+const CONTENT_VERSION = readTrimmed('./CONTENT_VERSION', '0.3.0');
+const SHELL_VERSION = readTrimmed('./VERSION', '1.0');
 
 export default defineConfig({
   plugins: [react()],

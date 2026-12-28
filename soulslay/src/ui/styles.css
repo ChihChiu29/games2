@@ -427,12 +427,85 @@ a:focus-visible,
   font-weight: 700;
 }
 
-.class-info-desc {
-  margin: 2px 0;
+/* Visual-first stat & clickable relic chips on Class Select */
+.class-osty-companion,
+.class-orb-companion {
+  position: absolute;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.class-osty-companion {
+  right: -36px;
+  bottom: 18px;
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(126, 240, 184, 0.35));
+  animation: idle-breathe 3.6s ease-in-out infinite reverse;
+}
+
+.class-osty-companion img,
+.class-orb-companion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.class-orb-companion {
+  right: -12px;
+  top: 26%;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 0 14px rgba(124, 212, 255, 0.85));
+  animation: idle-breathe 2.4s ease-in-out infinite;
+}
+
+.class-osty-companion:hover,
+.class-orb-companion:hover {
+  transform: scale(1.12);
+}
+
+.class-stat-chip,
+.class-relic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 13px;
+  background: linear-gradient(180deg, rgba(36, 26, 20, 0.9) 0%, rgba(18, 12, 9, 0.95) 100%);
+  border: none;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1.5px rgba(186, 142, 74, 0.5);
+  clip-path: polygon(8px 0%, calc(100% - 8px) 0%, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0% 50%);
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
+  font-family: var(--font-display);
   font-size: 13px;
-  line-height: 1.45;
-  color: #ddd0bc;
-  max-width: 440px;
+  font-weight: 800;
+}
+
+.chip-hp {
+  color: #ff9c92;
+  box-shadow: inset 0 0 0 1.5px rgba(232, 83, 74, 0.55);
+}
+
+.chip-souls {
+  color: #7df0e6;
+  box-shadow: inset 0 0 0 1.5px rgba(78, 205, 196, 0.55);
+}
+
+.class-relic-chip {
+  color: #f6d488;
+  cursor: pointer;
+  padding: 3px 14px 3px 10px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.class-relic-chip:hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.55));
 }
 
 .class-select-footer {
@@ -446,23 +519,44 @@ a:focus-visible,
   padding-top: 6px;
 }
 
-/* Unwrapped Paper-Standee Vessel Switcher (NO rectangular boxes!) */
+/* Portrait-Only Hand-Cut Hero Medallion Switcher (NO repeated text labels!) */
 .class-switcher-row {
   display: flex;
   align-items: flex-end;
-  gap: 20px;
-}
-
-.vessel-pick-btn:hover {
-  opacity: 0.95;
-  transform: translateY(-3px);
+  gap: 12px;
 }
 
 .class-embark-btn {
-  padding: 10px 28px;
+  min-width: 176px;
+  padding: 11px 32px;
+  border: none;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse at 50% 22%, rgba(255, 206, 122, 0.3), transparent 65%),
+    linear-gradient(180deg, #a63222 0%, #6d1911 64%, #460d08 100%);
+  color: #fff4d8;
   font-family: var(--font-display);
-  font-size: 14.5px;
-  letter-spacing: 0.08em;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(244, 202, 124, 0.85),
+    inset 0 0 12px rgba(255, 174, 84, 0.22);
+  clip-path: polygon(
+    14px 0%, 38% 1px, 68% 0%, calc(100% - 14px) 1px,
+    100% 50%, calc(100% - 14px) 100%, 62% calc(100% - 1px),
+    30% 100%, 14px calc(100% - 1px), 0% 50%
+  );
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(226, 114, 44, 0.3));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.class-embark-btn:hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 16px rgba(242, 168, 66, 0.5)) brightness(1.1);
 }
 
 /* === FULL-BLEED StS PARCHMENT WORLD MAP === */
@@ -2182,22 +2276,15 @@ a:focus-visible,
   }
   .class-switcher-row {
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     overflow-x: auto;
-    max-width: 68%;
-  }
-  .vessel-pick-btn {
-    font-size: 11px;
-    gap: 4px;
-    padding: 2px 3px;
-  }
-  .vessel-pick-thumb {
-    width: 22px;
-    height: 22px;
+    max-width: 70%;
+    padding: 4px 2px;
   }
   .class-embark-btn {
-    padding: 7px 16px;
-    font-size: 11.5px;
+    min-width: 136px;
+    padding: 8px 20px;
+    font-size: 12.5px;
   }
 }
 
@@ -3973,30 +4060,38 @@ a:focus-visible,
   cursor: pointer;
 }
 
-/* Class Select Pedestal Ring & Centered Ornate Heading (todo #17) */
+/* Minimal Corner Back Icon Seal on Class Select */
 .class-select-top {
   display: flex;
   align-items: center;
   position: relative;
-  justify-content: center;
+  justify-content: flex-start;
+  min-height: 34px;
 }
 
 .class-back-btn {
-  position: absolute;
-  left: 18px;
-}
-
-.class-select-heading-wrap {
-  display: flex;
-  flex-direction: column;
+  width: 38px;
+  height: 34px;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(44, 33, 25, 0.92) 0%, rgba(22, 16, 12, 0.96) 100%);
+  border: none;
+  border-radius: 0;
+  color: #f0dec0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px rgba(196, 152, 82, 0.65);
+  clip-path: polygon(9px 0%, calc(100% - 6px) 0%, 100% 50%, calc(100% - 6px) 100%, 9px 100%, 0% 50%);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
 
-.class-heading-filigree {
-  width: 140px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent 0%, #d4a145 50%, transparent 100%);
+.class-back-btn:hover {
+  transform: translateX(-2px) scale(1.06);
+  filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.55));
 }
 
 /* High-contrast light text over dark-teal Osty Skull Shield crest */
@@ -4658,57 +4753,51 @@ a:focus-visible,
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
 }
 
-/* Notched Heraldic Class Select Pennant Tokens */
+/* Sculpted Portrait-Only Hero Medallions (Class Select Switcher) */
 .vessel-pick-btn {
+  width: 58px;
+  height: 58px;
+  padding: 4px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
   border-radius: 0;
-  color: #b8aa96;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  text-shadow: 0 2px 6px #000;
   cursor: pointer;
-  opacity: 0.72;
-  transition: transform 0.14s, opacity 0.14s, color 0.14s, filter 0.14s;
-  flex-direction: row;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 18px 4px 12px;
-  clip-path: polygon(10px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 10px 100%, 0% 50%);
-  background: rgba(24, 17, 13, 0.84);
-  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.42);
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65));
+  opacity: 0.62;
+  background: radial-gradient(circle at 50% 35%, rgba(56, 40, 28, 0.92) 0%, rgba(18, 12, 9, 0.96) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.5);
+  clip-path: polygon(16% 0%, 84% 0%, 100% 16%, 100% 84%, 84% 100%, 16% 100%, 0% 84%, 0% 16%);
+  filter: grayscale(0.28) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
+  transition: transform 0.14s ease, opacity 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.vessel-pick-btn:hover {
+  opacity: 0.95;
+  transform: translateY(-4px) scale(1.06);
+  filter: grayscale(0) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
 }
 
 .vessel-pick-btn.active {
   opacity: 1;
-  color: #fff4df;
-  border: none;
-  border-radius: 0;
-  background: radial-gradient(ellipse at 30% 50%, rgba(242, 193, 78, 0.28) 0%, rgba(28, 19, 12, 0.94) 80%);
-  box-shadow: inset 0 0 0 1.5px #f2c14e;
-  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.65)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+  transform: translateY(-6px) scale(1.1);
+  background: radial-gradient(ellipse at 50% 35%, rgba(242, 193, 78, 0.28) 0%, rgba(28, 19, 12, 0.96) 80%);
+  box-shadow: inset 0 0 0 2px var(--vessel-accent, #f2c14e);
+  filter: grayscale(0) drop-shadow(0 0 14px rgba(242, 193, 78, 0.62)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
 }
 
 .vessel-pick-thumb {
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.85));
-  width: 34px;
-  height: 34px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: top center;
-  border-radius: 50%;
-  border: 1.5px solid rgba(212, 161, 69, 0.55);
-  background: radial-gradient(circle, rgba(48, 34, 22, 0.9) 0%, rgba(18, 12, 9, 0.96) 100%);
+  pointer-events: none;
 }
 
 @media (max-width: 960px), (max-height: 540px) {
   .vessel-pick-btn {
-    padding: 3px 9px 3px 4px;
-    gap: 5px;
-  }
-  .vessel-pick-thumb {
-    width: 26px;
-    height: 26px;
+    width: 46px;
+    height: 46px;
+    padding: 3px;
   }
 }

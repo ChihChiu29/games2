@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.45 (Visual-First Class Select Overhaul — Fewer Words, Companions & Portrait Medallions — OTA Only)
+- **Visual-First Class Select (`ClassSelectScreen.tsx`, `App.tsx`, `styles.css`):** Removed the `CHOOSE YOUR VESSEL` header and multi-sentence class/relic prose paragraph; added clickable **Osty** (Necrobinder) and **Lightning Orb** (Defect) companions right on the hero diorama; turned HP, Souls, and starting Relic into chamfered icon chips (relic opens `InspectPopover` on click); switched the bottom vessel bar to portrait-only octagonal hand-cut medallions; replaced `.btn.btn-primary` `"Embark as ..."` with a forged chamfered `EMBARK →` banner and `←` corner seal.
+
 ### Content v4.2.44 (Title Screen Anti-Officeware Overhaul — Bespoke Crest & Forged Medieval Banners — OTA Only)
 - **Hand-Painted Bonfire-Sword Crest (`public/art/title_crest.webp`, `TitleScreen.tsx`, `styles.css`):** Replaced the 4-path flat vector `<svg>` crest and keynote horizontal divider with a bespoke hand-inked dark-fantasy bonfire-sword emblem matching the tabletop standee art style.
 - **Forged Medieval Menu Banners & Grounded Framing (`TitleScreen.tsx`, `styles.css`):** Replaced flat top/bottom-bordered web-nav menu bars with hand-cut chamfered crimson-ember & dark-iron banners (`Continue` / `New Run`), added floor contact shadows and responsive standee sizing, and tightened corner copy (`✦ Update vX.Y.Z`, `v4.2.44`).

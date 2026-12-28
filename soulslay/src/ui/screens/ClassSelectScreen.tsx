@@ -5,14 +5,21 @@ import type { ContentRegistry } from '../../engine/registry';
 import { BONFIRE_BG, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
 import { HeartIcon, RelicArtIcon, SoulFlameIcon } from '../components/GameIcons';
+import type { GlossaryEntry } from '../glossary';
 
 interface ClassSelectScreenProps {
   registry: ContentRegistry;
   onSelectClass: (classId: string) => void;
+  onInspect: (entry: GlossaryEntry) => void;
   onBack: () => void;
 }
 
-export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSelectScreenProps) {
+export function ClassSelectScreen({
+  registry,
+  onSelectClass,
+  onInspect,
+  onBack,
+}: ClassSelectScreenProps) {
   const classes = Object.values(registry.classes);
   const [activeId, setActiveId] = useState<string>(classes[0]?.id ?? 'ironclad');
   const active = classes.find((c) => c.id === activeId) ?? classes[0];
@@ -28,23 +35,25 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
     <div
       className="class-select-stage art-backdrop"
       style={{
-        backgroundImage: `linear-gradient(90deg, rgba(10,8,10,0.42) 0%, rgba(10,8,10,0.72) 52%, rgba(10,8,10,0.9) 100%), url(${BONFIRE_BG})`,
+        backgroundImage: `linear-gradient(90deg, rgba(10,8,10,0.4) 0%, rgba(10,8,10,0.7) 52%, rgba(10,8,10,0.9) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Top Whisper Header */}
+      {/* Minimal Corner Back Icon Seal (no redundant header text!) */}
       <div className="class-select-top">
-        <button type="button" className="hud-icon-btn class-back-btn" onClick={onBack}>
-          ← Back
+        <button
+          type="button"
+          className="class-back-btn"
+          onClick={onBack}
+          aria-label="Back"
+          title="Back"
+        >
+          ←
         </button>
-        <div className="class-select-heading-wrap">
-          <h2 className="class-select-heading">CHOOSE YOUR VESSEL</h2>
-          <div className="class-heading-filigree" aria-hidden="true" />
-        </div>
       </div>
 
-      {/* Main StS-style Diorama Showcase (Hero Standee + Signature Cards — NO stat spreadsheet!) */}
+      {/* Main Visual-First Diorama Showcase (Hero + Companions + Signature Cards) */}
       <div className="class-showcase-body">
-        {/* Left: Full-body Hero Standee standing directly on the diorama */}
+        {/* Left: Full-body Hero Standee + Live Class Mechanic Companion */}
         <div className="class-standee-wrap">
           <div className="class-standee-shadow" />
           <img
@@ -53,9 +62,44 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
             className="class-standee-img"
             draggable={false}
           />
+          {active.id === 'necrobinder' && (
+            <button
+              type="button"
+              className="class-osty-companion"
+              aria-label="Inspect Osty companion"
+              title="Osty"
+              onClick={() =>
+                onInspect({
+                  title: 'Osty',
+                  body: 'Bone companion. Absorbs hits after Block and strikes for its HP on Osty cards.',
+                  sigilKey: 'bone_armor',
+                  accent: '#9ef0c2',
+                })
+              }
+            >
+              <img src="./art/osty_companion.webp" alt="Osty" draggable={false} />
+            </button>
+          )}
+          {active.id === 'defect' && (
+            <button
+              type="button"
+              className="class-orb-companion"
+              aria-label="Inspect Lightning Orb"
+              title="Lightning Orb"
+              onClick={() =>
+                onInspect({
+                  title: 'Lightning Orb',
+                  body: 'Starts with 3 Orb slots and channels 1 Lightning Orb each turn.',
+                  accent: '#7cd4ff',
+                })
+              }
+            >
+              <img src="./art/orb_lightning.webp" alt="Lightning Orb" draggable={false} />
+            </button>
+          )}
         </div>
 
-        {/* Right: Clean Floating Typography + Fanned Signature Cards */}
+        {/* Right: Hero Name + Icon Stat Chips + Fanned Signature Cards (NO prose paragraph!) */}
         <div className="class-info-column">
           <div className="class-info-title" style={{ color: active.accentColor }}>
             {active.title}
@@ -63,25 +107,32 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
           <h1 className="class-info-name">{active.name}</h1>
 
           <div className="class-info-stats">
-            <span className="hud-hp-text" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span className="class-stat-chip chip-hp">
               <HeartIcon size={15} style={{ color: '#e8534a' }} /> {hp}
             </span>
-            <span className="hud-souls-text" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span className="class-stat-chip chip-souls">
               <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} /> {active.startingSouls}
             </span>
             {relic && (
-              <span style={{ color: '#f2c14e', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <RelicArtIcon defId={relic.id} size={22} /> {relic.name}
-              </span>
+              <button
+                type="button"
+                className="class-relic-chip"
+                title={formatRelicDescription(relic, 1)}
+                onClick={() =>
+                  onInspect({
+                    title: relic.name,
+                    body: formatRelicDescription(relic, 1),
+                    relicId: relic.id,
+                  })
+                }
+              >
+                <RelicArtIcon defId={relic.id} size={22} />
+                <span>{relic.name}</span>
+              </button>
             )}
           </div>
 
-          <p className="class-info-desc">
-            {active.description}
-            {relic ? ` — ${formatRelicDescription(relic, 1)}` : ''}
-          </p>
-
-          {/* Fanned miniature signature starter cards (graphical identity!) */}
+          {/* Fanned signature starter cards (visual identity!) */}
           <div className="class-signature-fan" aria-label="Signature Starter Cards">
             {signatureCardIds.map((cid, idx) => {
               const def = registry.cards[cid];
@@ -101,7 +152,7 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
         </div>
       </div>
 
-      {/* Bottom Vessel Switcher & Embark CTA */}
+      {/* Bottom Portrait-Only Vessel Switcher & Forged Embark Banner */}
       <div className="class-select-footer">
         <div className="class-switcher-row">
           {classes.map((cls) => {
@@ -111,8 +162,10 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
                 key={cls.id}
                 type="button"
                 className={`vessel-pick-btn ${isSelected ? 'active' : ''}`}
-                style={isSelected ? { borderColor: cls.accentColor } : undefined}
+                style={{ '--vessel-accent': cls.accentColor } as React.CSSProperties}
                 onClick={() => setActiveId(cls.id)}
+                aria-label={cls.name}
+                title={cls.name}
                 data-testid={`class-${cls.id}`}
               >
                 <img
@@ -121,7 +174,6 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
                   className="vessel-pick-thumb"
                   draggable={false}
                 />
-                <span>{cls.name}</span>
               </button>
             );
           })}
@@ -129,11 +181,11 @@ export function ClassSelectScreen({ registry, onSelectClass, onBack }: ClassSele
 
         <button
           type="button"
-          className="btn btn-primary class-embark-btn"
+          className="class-embark-btn"
           onClick={() => onSelectClass(active.id)}
           data-testid={`start-${active.id}`}
         >
-          Embark as {active.name} →
+          EMBARK →
         </button>
       </div>
     </div>

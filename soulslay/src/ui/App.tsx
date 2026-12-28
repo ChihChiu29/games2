@@ -494,6 +494,7 @@ export function App() {
           <ClassSelectScreen
             registry={CONTENT_REGISTRY}
             onSelectClass={handleStartClass}
+            onInspect={setInspectEntry}
             onBack={() => setScreenMode('title')}
           />
         )}

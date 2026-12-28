@@ -348,7 +348,13 @@ void copy_surface_to_texture(SDL_Surface *s) {
 static int lua_get_mouse(lua_State *L)
 {
 	int x = 0, y = 0;
+#ifdef __ANDROID__
+	extern void android_input_get_mouse(int *x, int *y, int *buttons);
+	int buttons = 0;
+	android_input_get_mouse(&x, &y, &buttons);
+#else
 	int buttons = SDL_GetMouseState(&x, &y);
+#endif
 
 	lua_pushnumber(L, x / screen_zoom);
 	lua_pushnumber(L, y / screen_zoom);
@@ -360,7 +366,12 @@ static int lua_set_mouse(lua_State *L)
 {
 	int x = luaL_checknumber(L, 1);
 	int y = luaL_checknumber(L, 2);
+#ifdef __ANDROID__
+	extern void android_input_set_mouse(SDL_Window *window, int x, int y);
+	android_input_set_mouse(window, (int)(x * screen_zoom), (int)(y * screen_zoom));
+#else
 	SDL_WarpMouseInWindow(window, x * screen_zoom, y * screen_zoom);
+#endif
 	return 0;
 }
 extern int current_mousehandler;

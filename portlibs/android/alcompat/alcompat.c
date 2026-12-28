@@ -78,9 +78,12 @@ void alcompat_set_paused(int paused)
     s_paused = p;
     if (!p && s_pause_cond) SDL_CondBroadcast(s_pause_cond);
     if (s_pause_mutex) SDL_UnlockMutex(s_pause_mutex);
-    if (s_dev != 0) {
-        SDL_PauseAudioDevice(s_dev, p);
-    }
+    /* Do NOT call SDL_PauseAudioDevice(s_dev, 1) on Android: SDL 2.0.7's
+     * ANDROIDAUDIO_PauseDevices() skips locking mixer_lock if device->paused
+     * is already 1, which causes SDL_RunAudio to busy-spin while backgrounded.
+     * Letting ANDROIDAUDIO_PauseDevices() own device->paused parks SDL_RunAudio
+     * on mixer_lock at 0% CPU; mix_callback() already outputs silence while
+     * s_paused is set. */
 }
 
 static void mix_callback(void *userdata, Uint8 *stream, int len)
@@ -164,7 +167,10 @@ ALCdevice *alcOpenDevice(const ALCchar *devicename)
         want.callback = mix_callback;
         s_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
         if (s_dev != 0) {
-            SDL_PauseAudioDevice(s_dev, s_paused ? 1 : 0);
+            /* Always unpause at SDL level so ANDROIDAUDIO_PauseDevices/ResumeDevices
+             * own device->paused; mix_callback() outputs silence while s_paused==1 and
+             * SDLAudioManager parks SDL_RunAudio on sAudioLock while mAudioPaused==true. */
+            SDL_PauseAudioDevice(s_dev, 0);
         }
         s_inited = 1;
     }

@@ -9,37 +9,71 @@ public class SDLAudioManager
 
     protected static AudioTrack mAudioTrack;
     protected static AudioRecord mAudioRecord;
+    private static final Object sAudioLock = new Object();
     private static volatile boolean mAudioPaused = false;
+    private static volatile boolean mAudioShutdown = false;
 
     public static void initialize() {
-        mAudioTrack = null;
-        mAudioRecord = null;
-        mAudioPaused = false;
+        synchronized (sAudioLock) {
+            mAudioTrack = null;
+            mAudioRecord = null;
+            mAudioPaused = false;
+            mAudioShutdown = false;
+            sAudioLock.notifyAll();
+        }
     }
 
     public static void audioPause() {
-        mAudioPaused = true;
-        AudioTrack track = mAudioTrack;
-        if (track != null) {
-            try {
-                if (track.getState() == AudioTrack.STATE_INITIALIZED &&
-                    track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
-                    track.pause();
-                    track.flush();
-                }
-            } catch (Throwable ignored) {}
+        synchronized (sAudioLock) {
+            mAudioPaused = true;
+            AudioTrack track = mAudioTrack;
+            if (track != null) {
+                try {
+                    if (track.getState() == AudioTrack.STATE_INITIALIZED &&
+                        track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.pause();
+                        track.flush();
+                    }
+                } catch (Throwable ignored) {}
+            }
         }
     }
 
     public static void audioResume() {
-        mAudioPaused = false;
-        AudioTrack track = mAudioTrack;
+        synchronized (sAudioLock) {
+            mAudioPaused = false;
+            if (!mAudioShutdown) {
+                AudioTrack track = mAudioTrack;
+                if (track != null) {
+                    try {
+                        if (track.getState() == AudioTrack.STATE_INITIALIZED &&
+                            track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
+                            track.play();
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+            sAudioLock.notifyAll();
+        }
+    }
+
+    public static void audioShutdown() {
+        AudioTrack track;
+        synchronized (sAudioLock) {
+            mAudioShutdown = true;
+            mAudioPaused = false;
+            track = mAudioTrack;
+            mAudioTrack = null;
+            sAudioLock.notifyAll();
+        }
         if (track != null) {
             try {
-                if (track.getState() == AudioTrack.STATE_INITIALIZED &&
-                    track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
-                    track.play();
+                if (track.getState() == AudioTrack.STATE_INITIALIZED) {
+                    track.pause();
+                    track.flush();
+                    track.stop();
                 }
+                track.release();
             } catch (Throwable ignored) {}
         }
     }
@@ -61,26 +95,31 @@ public class SDLAudioManager
         // latency already
         desiredFrames = Math.max(desiredFrames, (AudioTrack.getMinBufferSize(sampleRate, channelConfig, audioFormat) + frameSize - 1) / frameSize);
 
-        if (mAudioTrack == null) {
-            mAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, sampleRate,
-                    channelConfig, audioFormat, desiredFrames * frameSize, AudioTrack.MODE_STREAM);
-
-            // Instantiating AudioTrack can "succeed" without an exception and the track may still be invalid
-            // Ref: https://android.googlesource.com/platform/frameworks/base/+/refs/heads/master/media/java/android/media/AudioTrack.java
-            // Ref: http://developer.android.com/reference/android/media/AudioTrack.html#getState()
-
-            if (mAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
-                Log.e(TAG, "Failed during initialization of Audio Track");
-                mAudioTrack = null;
+        synchronized (sAudioLock) {
+            if (mAudioShutdown) {
                 return -1;
             }
+            if (mAudioTrack == null) {
+                AudioTrack track = new AudioTrack(AudioManager.STREAM_MUSIC, sampleRate,
+                        channelConfig, audioFormat, desiredFrames * frameSize, AudioTrack.MODE_STREAM);
 
-            if (!mAudioPaused) {
-                mAudioTrack.play();
+                // Instantiating AudioTrack can "succeed" without an exception and the track may still be invalid
+                // Ref: https://android.googlesource.com/platform/frameworks/base/+/refs/heads/master/media/java/android/media/AudioTrack.java
+                // Ref: http://developer.android.com/reference/android/media/AudioTrack.html#getState()
+
+                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                    Log.e(TAG, "Failed during initialization of Audio Track");
+                    try { track.release(); } catch (Throwable ignored) {}
+                    return -1;
+                }
+
+                mAudioTrack = track;
+                if (!mAudioPaused) {
+                    mAudioTrack.play();
+                }
             }
+            Log.v(TAG, "SDL audio: got " + ((mAudioTrack.getChannelCount() >= 2) ? "stereo" : "mono") + " " + ((mAudioTrack.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT) ? "16-bit" : "8-bit") + " " + (mAudioTrack.getSampleRate() / 1000f) + "kHz, " + desiredFrames + " frames buffer");
         }
-
-        Log.v(TAG, "SDL audio: got " + ((mAudioTrack.getChannelCount() >= 2) ? "stereo" : "mono") + " " + ((mAudioTrack.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT) ? "16-bit" : "8-bit") + " " + (mAudioTrack.getSampleRate() / 1000f) + "kHz, " + desiredFrames + " frames buffer");
 
         return 0;
     }
@@ -89,18 +128,33 @@ public class SDLAudioManager
      * This method is called by SDL using JNI.
      */
     public static void audioWriteShortBuffer(short[] buffer) {
-        AudioTrack track = mAudioTrack;
-        if (track == null || mAudioPaused) {
-            return;
+        AudioTrack track;
+        synchronized (sAudioLock) {
+            while (mAudioPaused && !mAudioShutdown && mAudioTrack != null) {
+                try {
+                    sAudioLock.wait();
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+            if (mAudioShutdown || mAudioTrack == null) {
+                return;
+            }
+            track = mAudioTrack;
         }
 
         for (int i = 0; i < buffer.length; ) {
-            if (mAudioPaused) return;
-            int result = track.write(buffer, i, buffer.length - i);
+            if (mAudioPaused || mAudioShutdown) return;
+            int result;
+            try {
+                result = track.write(buffer, i, buffer.length - i);
+            } catch (Throwable ignored) {
+                return;
+            }
             if (result > 0) {
                 i += result;
             } else if (result == 0) {
-                if (mAudioPaused) return;
+                if (mAudioPaused || mAudioShutdown) return;
                 try {
                     Thread.sleep(1);
                 } catch(InterruptedException e) {
@@ -117,18 +171,33 @@ public class SDLAudioManager
      * This method is called by SDL using JNI.
      */
     public static void audioWriteByteBuffer(byte[] buffer) {
-        AudioTrack track = mAudioTrack;
-        if (track == null || mAudioPaused) {
-            return;
+        AudioTrack track;
+        synchronized (sAudioLock) {
+            while (mAudioPaused && !mAudioShutdown && mAudioTrack != null) {
+                try {
+                    sAudioLock.wait();
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+            if (mAudioShutdown || mAudioTrack == null) {
+                return;
+            }
+            track = mAudioTrack;
         }
 
         for (int i = 0; i < buffer.length; ) {
-            if (mAudioPaused) return;
-            int result = track.write(buffer, i, buffer.length - i);
+            if (mAudioPaused || mAudioShutdown) return;
+            int result;
+            try {
+                result = track.write(buffer, i, buffer.length - i);
+            } catch (Throwable ignored) {
+                return;
+            }
             if (result > 0) {
                 i += result;
             } else if (result == 0) {
-                if (mAudioPaused) return;
+                if (mAudioPaused || mAudioShutdown) return;
                 try {
                     Thread.sleep(1);
                 } catch(InterruptedException e) {
@@ -193,10 +262,18 @@ public class SDLAudioManager
 
     /** This method is called by SDL using JNI. */
     public static void audioClose() {
-        if (mAudioTrack != null) {
-            mAudioTrack.stop();
-            mAudioTrack.release();
+        AudioTrack track;
+        synchronized (sAudioLock) {
+            track = mAudioTrack;
             mAudioTrack = null;
+            mAudioPaused = false;
+            sAudioLock.notifyAll();
+        }
+        if (track != null) {
+            try {
+                track.stop();
+                track.release();
+            } catch (Throwable ignored) {}
         }
     }
 

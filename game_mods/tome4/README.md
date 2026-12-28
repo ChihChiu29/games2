@@ -55,6 +55,25 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.43:**
+  - **Android (7th Audit Fix):** Blocked `SDLThread` on `extractErrorLatch` (released on `"Exit"` or `onDestroy()`) and skipped `SDL_main` if first-run asset extraction fails, so the `"Setup Error"` dialog stays readable and native engine startup never runs against partial assets.
+- **v0.42:**
+  - **Android (6th Full-Surface Adversarial Audit Fixes):**
+    - Synced `core.mouse.get()` and `core.mouse.set()` (`core_lua.c`) with Android's virtual touchpad cursor (`android_input_get_mouse` / `android_input_set_mouse`) so item context menus, inventory/store tooltips, and button hover/press checks use the virtual cursor instead of raw finger coordinates.
+    - Fixed streaming music `static_source` leak + zombie playback in `music.c:soundCollectLua()` (now stops, detaches buffers, and deletes `s->static_source` before `alDeleteBuffers`).
+    - Fixed `ov_raw_seek()` data race in `music.c:soundPlayLua()` by acquiring `s->sound->mutex` before stopping/seeking/unqueuing.
+    - Fixed double-tap & hold drag (and rapid `RCLK`) being cancelled 2 frames later by a pending deferred tap release in `android_input.c`.
+    - Fixed on-screen keyboard `SHF`/`CAPS` and shifted symbols (`<`, `>`, etc.) preserving `KMOD_LSHIFT` (and `KMOD_LCTRL`) on `SDL_KEYDOWN` so Shift+letter shortcuts (`Shift+C`, `Shift+G`, `Shift+L`, `<`, `>`) work.
+    - Guarded first-run asset extraction `AlertDialog` against `BadTokenException` and surfaced extraction `IOException` errors cleanly in `ToME4Activity.java`.
+- **v0.41:**
+  - **Android (5th Adversarial Audit Fixes):**
+    - Fixed permanent audio silence if `alcOpenDevice()` ran while paused (`portlibs/android/alcompat/alcompat.c` now always calls `SDL_PauseAudioDevice(s_dev, 0)` so `ANDROIDAUDIO_PauseDevices`/`ResumeDevices` own `device->paused` while `mix_callback` + `SDLAudioManager` park silence at 0% CPU).
+    - Wrapped `AudioTrack.write()` calls in `SDLAudioManager` with `try/catch (Throwable)` so concurrent `audioShutdown()` releasing `AudioTrack` can never throw an uncaught JNI exception while `SDLThread` finishes `android_save_if_ingame()`.
+- **v0.40:**
+  - **Android (4th Adversarial Audit Fixes — Critical CPU Spin & ANR Deadlock):**
+    - **Fixed 100% CPU background spin on SDL audio thread:** Removed `SDL_PauseAudioDevice(s_dev, p)` from `alcompat_set_paused()` (in SDL 2.0.7, pre-setting `device->paused = 1` caused `ANDROIDAUDIO_PauseDevices()` to skip locking `mixer_lock`, making `SDL_RunAudio` busy-spin against `audioWriteShortBuffer` in the background). Also added `sAudioLock` synchronization and `wait()`/`notifyAll()` parking in `SDLAudioManager` (`audioOpen`, `audioPause`, `audioResume`, `audioShutdown`, `audioWrite*`) so `AudioTrack` transitions are race-free and audio writes never spin at 0 µs when paused.
+    - **Fixed AB-BA deadlock (ANR) between Java UI thread and SDL timer thread:** Released `renderingLock` / `realtimeLock` before calling `SDL_PushEvent()` in `redraw_timer()` / `realtime_timer()` so they never invert lock order with `SDL_event_watchers_lock` -> `event_filter()`.
+    - **Fixed clean Android shutdown & direct `onDestroy()` auto-save:** Triggered `android_save_if_ingame()` on `case SDL_QUIT:` when `!s_android_bg_saved` (covers `nativeQuit()` flushing `FOCUS_LOST`), unregistered `SDL_SetEventFilter(NULL, NULL)` and nulled timer locks before `_exit(0)` on Android (preventing UAF, leaked threads, and dirty-global crashes on relaunch), and added `ToME4Activity.onDestroy()` -> `SDLAudioManager.audioShutdown()`.
 - **v0.39:**
   - **Android (3rd Adversarial Audit Fixes):**
     - Fixed `onDestroy()` / Recents-kill ANR & UI-thread Lua race by letting `SDL_QUIT` pass through `event_filter()` directly to `SDLThread` on Android (never calling `game:onQuit()` on the Java UI thread or swallowing `SDL_QUIT`).

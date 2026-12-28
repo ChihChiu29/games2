@@ -16,11 +16,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
 
 public class ToME4Activity extends SDLActivity {
     private static final String ASSET_STAMP = ".extracted_v0.14";
     private volatile boolean assetsReady = false;
     private volatile String extractError = null;
+    private final CountDownLatch extractErrorLatch = new CountDownLatch(1);
     private boolean mActivityResumed = false;
     private boolean mWindowFocused = false;
     private File dataDir;
@@ -91,6 +93,13 @@ public class ToME4Activity extends SDLActivity {
         if (hasFocus) enableImmersiveMode();
     }
 
+    @Override
+    protected void onDestroy() {
+        extractErrorLatch.countDown();
+        SDLAudioManager.audioShutdown();
+        super.onDestroy();
+    }
+
     private void enableImmersiveMode() {
         View decor = getWindow().getDecorView();
         decor.setSystemUiVisibility(
@@ -106,6 +115,7 @@ public class ToME4Activity extends SDLActivity {
     @Override
     protected String getMainFunction() {
         ensureAssetsExtracted();
+        if (!assetsReady) return "";
         return "SDL_main";
     }
 
@@ -120,23 +130,26 @@ public class ToME4Activity extends SDLActivity {
         final AlertDialog[] dlgHolder = new AlertDialog[1];
         final TextView[] statusHolder = new TextView[1];
         runOnUiThread(() -> {
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(48, 36, 48, 36);
-            ProgressBar pb = new ProgressBar(this);
-            TextView tv = new TextView(this);
-            tv.setText("First-time setup: extracting Tales of Maj'Eyal 1.7.6 assets...");
-            tv.setPadding(0, 24, 0, 0);
-            box.addView(pb);
-            box.addView(tv);
-            statusHolder[0] = tv;
-            AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("Tales of Maj'Eyal 4")
-                .setView(box)
-                .setCancelable(false)
-                .create();
-            dlg.show();
-            dlgHolder[0] = dlg;
+            if (isFinishing() || isDestroyed()) return;
+            try {
+                LinearLayout box = new LinearLayout(this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setPadding(48, 36, 48, 36);
+                ProgressBar pb = new ProgressBar(this);
+                TextView tv = new TextView(this);
+                tv.setText("First-time setup: extracting Tales of Maj'Eyal 1.7.6 assets...");
+                tv.setPadding(0, 24, 0, 0);
+                box.addView(pb);
+                box.addView(tv);
+                statusHolder[0] = tv;
+                AlertDialog dlg = new AlertDialog.Builder(this)
+                    .setTitle("Tales of Maj'Eyal 4")
+                    .setView(box)
+                    .setCancelable(false)
+                    .create();
+                dlg.show();
+                dlgHolder[0] = dlg;
+            } catch (Throwable ignored) {}
         });
 
         try {
@@ -151,11 +164,42 @@ public class ToME4Activity extends SDLActivity {
             assetsReady = true;
         } catch (IOException e) {
             extractError = e.toString();
+            android.util.Log.e("ToME4", "First-run asset extraction failed: " + extractError, e);
+            final String errMsg = extractError;
+            runOnUiThread(() -> {
+                try {
+                    if (dlgHolder[0] != null && dlgHolder[0].isShowing() && !isDestroyed()) {
+                        dlgHolder[0].dismiss();
+                    }
+                } catch (Throwable ignored) {}
+                if (isFinishing() || isDestroyed()) {
+                    extractErrorLatch.countDown();
+                    return;
+                }
+                try {
+                    new AlertDialog.Builder(this)
+                        .setTitle("Tales of Maj'Eyal 4 — Setup Error")
+                        .setMessage("Failed to extract game assets (check free storage):\n" + errMsg)
+                        .setCancelable(false)
+                        .setPositiveButton("Exit", (d, w) -> {
+                            extractErrorLatch.countDown();
+                            finish();
+                        })
+                        .show();
+                } catch (Throwable ignored) {
+                    extractErrorLatch.countDown();
+                }
+            });
+            try {
+                extractErrorLatch.await();
+            } catch (InterruptedException ignored) {}
         } finally {
             runOnUiThread(() -> {
-                if (dlgHolder[0] != null && dlgHolder[0].isShowing()) {
-                    dlgHolder[0].dismiss();
-                }
+                try {
+                    if (dlgHolder[0] != null && dlgHolder[0].isShowing() && !isDestroyed()) {
+                        dlgHolder[0].dismiss();
+                    }
+                } catch (Throwable ignored) {}
             });
         }
     }

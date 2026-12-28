@@ -56,6 +56,7 @@
 #endif
 #ifdef __ANDROID__
 #include <sys/stat.h>
+#include <unistd.h>
 #include "switch_glcompat.h"
 #include "android_input.h"
 extern void alcompat_set_paused(int paused);
@@ -415,7 +416,6 @@ int event_filter(void *userdata, SDL_Event* event)
 	if (event->type == SDL_QUIT) {
 		/* Never touch Lua from Java UI thread or swallow SDL_QUIT on Android,
 		 * otherwise SDLActivity.onDestroy() deadlocks in mSDLThread.join(). */
-		alcompat_set_paused(0);
 		return 1;
 	}
 	if (event->type == SDL_APP_WILLENTERBACKGROUND || event->type == SDL_APP_DIDENTERBACKGROUND) {
@@ -1033,13 +1033,23 @@ Uint32 redraw_timer(Uint32 interval, void *param)
 	event.user = userevent;
 
 	// Grab the rendering lock and see if a redraw should be requested.
+	// Release renderingLock BEFORE calling SDL_PushEvent (which acquires
+	// SDL_event_watchers_lock and invokes event_filter) to prevent AB-BA deadlock.
+	int should_push = 0;
 	SDL_mutexP(renderingLock);
 	// If there is no redraw pending, request one.  Otherwise, ignore.
 	if (!redraw_pending && isActive) {
-		SDL_PushEvent(&event);
 		redraw_pending = 1;
+		should_push = 1;
 	}
 	SDL_mutexV(renderingLock);
+	if (should_push) {
+		if (SDL_PushEvent(&event) <= 0) {
+			SDL_mutexP(renderingLock);
+			redraw_pending = 0;
+			SDL_mutexV(renderingLock);
+		}
+	}
 
 	return(interval);
 }
@@ -1062,13 +1072,22 @@ Uint32 realtime_timer(Uint32 interval, void *param)
 	event.user = userevent;
 
 	// Grab the realtime lock and see if a tick should be requested.
+	// Release realtimeLock BEFORE calling SDL_PushEvent to prevent AB-BA deadlock.
+	int should_push = 0;
 	SDL_mutexP(realtimeLock);
 	// If there is no realtime tick pending, request one.  Otherwise, ignore.
 	if (!realtime_pending && isActive) {
-		SDL_PushEvent(&event);
 		realtime_pending = 1;
+		should_push = 1;
 	}
 	SDL_mutexV(realtimeLock);
+	if (should_push) {
+		if (SDL_PushEvent(&event) <= 0) {
+			SDL_mutexP(realtimeLock);
+			realtime_pending = 0;
+			SDL_mutexV(realtimeLock);
+		}
+	}
 
 	return(interval);
 }
@@ -2193,7 +2212,11 @@ int main(int argc, char *argv[])
 			case SDL_QUIT:
 				/* handle quit requests */
 #ifdef __ANDROID__
-				alcompat_set_paused(0);
+				/* Direct onDestroy() -> nativeQuit() flushes FOCUS_LOST before SDL_QUIT;
+				 * save synchronously on SDLThread here if we haven't already saved. */
+				if (!s_android_bg_saved) {
+					android_save_if_ingame();
+				}
 #endif
 				exit_engine = TRUE;
 				break;
@@ -2278,8 +2301,15 @@ int main(int argc, char *argv[])
 
 	// Clean up locks.
 	printf("Cleaning up!\n");
+#ifdef __ANDROID__
+	SDL_SetEventFilter(NULL, NULL);
+#endif
 	cleanupTimerLock(renderingLock, &display_timer_id, &redraw_pending);
 	cleanupTimerLock(realtimeLock, &realtime_timer_id, &realtime_pending);
+#ifdef __ANDROID__
+	renderingLock = NULL;
+	realtimeLock = NULL;
+#endif
 	
 	printf("Terminating!\n");
 	te4_web_terminate();
@@ -2295,6 +2325,11 @@ int main(int argc, char *argv[])
 #ifdef SELFEXE_WINDOWS
 	TerminateProcess( GetCurrentProcess(),0);
 	fclose(stdout);
+#endif
+#ifdef __ANDROID__
+	fflush(stdout);
+	fflush(stderr);
+	_exit(0);
 #endif
 #ifdef SELFEXE_MACOSX
 	fclose(stdout);

@@ -245,6 +245,34 @@ static Uint32 current_mouse_mask(void)
     return mask;
 }
 
+void android_input_get_mouse(int *x, int *y, int *buttons)
+{
+    if (x) *x = (int)s_cursor_x;
+    if (y) *y = (int)s_cursor_y;
+    if (buttons) *buttons = (int)current_mouse_mask();
+}
+
+static void push_mouse_motion(int x, int y, int xrel, int yrel);
+
+void android_input_set_mouse(SDL_Window *window, int x, int y)
+{
+    int win_w = 1280, win_h = 720;
+    if (window) SDL_GetWindowSize(window, &win_w, &win_h);
+    if (win_w <= 0) win_w = 1280;
+    if (win_h <= 0) win_h = 720;
+    int max_y = win_h - android_input_bar_height(win_h) - 1;
+    if (max_y < 0) max_y = 0;
+    if (x < 0) x = 0;
+    if (x >= win_w) x = win_w - 1;
+    if (y < 0) y = 0;
+    if (y > max_y) y = max_y;
+    int old_x = (int)s_cursor_x;
+    int old_y = (int)s_cursor_y;
+    s_cursor_x = (float)x;
+    s_cursor_y = (float)y;
+    push_mouse_motion(x, y, x - old_x, y - old_y);
+}
+
 static void push_mouse_motion(int x, int y, int xrel, int yrel)
 {
     SDL_Event ev;
@@ -297,7 +325,7 @@ static void push_key(SDL_Keycode sym, SDL_Scancode scancode, int down)
     ev.key.repeat = 0;
     ev.key.keysym.sym = sym;
     ev.key.keysym.scancode = scancode;
-    ev.key.keysym.mod = KMOD_NONE;
+    ev.key.keysym.mod = SDL_GetModState();
     s_injecting = 1;
     SDL_PushEvent(&ev);
     s_injecting = 0;
@@ -402,23 +430,38 @@ static void trigger_kbd_key(const KbdKey *k)
     int shifted = (s_shift_mode > 0);
     int code = shifted ? k->shift_key : k->key;
     SDL_Scancode sc = ascii_to_scancode(code);
-    SDL_Keycode sym = (code >= 'A' && code <= 'Z') ? (SDL_Keycode)(code + 32) : (SDL_Keycode)code;
+    SDL_Keycode sym;
+    if (code >= 'A' && code <= 'Z') sym = (SDL_Keycode)(code + 32);
+    else if (code == '<') sym = SDLK_COMMA;
+    else if (code == '>') sym = SDLK_PERIOD;
+    else sym = (SDL_Keycode)code;
 
+    int needs_shift = shifted || (code >= 'A' && code <= 'Z') ||
+        (code == '<' || code == '>' || code == '?' || code == '!' || code == '@' ||
+         code == '#' || code == '$' || code == '%' || code == '^' || code == '&' ||
+         code == '*' || code == '(' || code == ')' || code == '_' || code == '+' ||
+         code == '{' || code == '}' || code == '|' || code == ':' || code == '"' ||
+         code == '~');
+
+    SDL_Keymod mod = KMOD_NONE;
+    if (s_ctrl_active) mod = (SDL_Keymod)(mod | KMOD_LCTRL);
+    if (needs_shift)   mod = (SDL_Keymod)(mod | KMOD_LSHIFT);
+
+    SDL_SetModState(mod);
     if (s_ctrl_active) {
-        SDL_SetModState(KMOD_LCTRL);
         push_key(sym, sc, 1);
         push_key(sym, sc, 0);
         s_ctrl_active = 0;
         s_clear_mod_ticks = 2;
     } else if (code >= 32 && code <= 126) {
-        SDL_SetModState(KMOD_NONE);
         push_key(sym, sc, 1);
         push_text_char((char)code);
         push_key(sym, sc, 0);
+        if (mod != KMOD_NONE) s_clear_mod_ticks = 2;
     } else {
-        SDL_SetModState(KMOD_NONE);
         push_key(sym, sc, 1);
         push_key(sym, sc, 0);
+        if (mod != KMOD_NONE) s_clear_mod_ticks = 2;
     }
     if (s_shift_mode == 1) s_shift_mode = 0;
 }
@@ -510,6 +553,11 @@ int android_input_filter_event(SDL_Window *window, SDL_Event *event)
                     int act = kBarButtons[i].action;
                     if (act == BAR_ACT_RCLK) {
                         slot->role = 2;
+                        if (s_pending_release_btn == SDL_BUTTON_RIGHT) {
+                            push_mouse_button(SDL_BUTTON_RIGHT, 0, (int)s_cursor_x, (int)s_cursor_y);
+                            s_pending_release_btn = 0;
+                            s_pending_release_ticks = 0;
+                        }
                         push_mouse_motion((int)s_cursor_x, (int)s_cursor_y, 0, 0);
                         push_mouse_button(SDL_BUTTON_RIGHT, 1, (int)s_cursor_x, (int)s_cursor_y);
                     } else if (act == BAR_ACT_KB) {
@@ -586,6 +634,11 @@ int android_input_filter_event(SDL_Window *window, SDL_Event *event)
                 s_scroll_accum = 0.0f;
                 /* Double-tap & hold: left-click drag */
                 if (s_tp_last_tap_ticks != 0 && (now - s_tp_last_tap_ticks) <= 300) {
+                    if (s_pending_release_btn == SDL_BUTTON_LEFT) {
+                        push_mouse_button(SDL_BUTTON_LEFT, 0, (int)s_cursor_x, (int)s_cursor_y);
+                        s_pending_release_btn = 0;
+                        s_pending_release_ticks = 0;
+                    }
                     s_tp_dragging = 1;
                     s_tp_last_tap_ticks = 0;
                     push_mouse_motion((int)s_cursor_x, (int)s_cursor_y, 0, 0);

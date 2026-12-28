@@ -352,6 +352,12 @@ static int soundCollectLua(lua_State *L) {
 		if (s->loaderThread != NULL) SDL_WaitThread(s->loaderThread, NULL);
 	}
 
+	if (s->static_source) {
+		alSourceStop(s->static_source);
+		alSourcei(s->static_source, AL_BUFFER, AL_NONE);
+		alDeleteSources(1, &s->static_source);
+		s->static_source = 0;
+	}
 	alDeleteBuffers(2, s->buffers);
 	if (s->path != NULL) free(s->path);
 	if (s->vorbisFile != NULL) {
@@ -401,6 +407,7 @@ static int soundPlayLua(lua_State *L) {
 	ALint i;
 	s = (SoundSource*)auxiliar_checkclass(L, "sound{source}", 1);
 	if (s->sound->type == SOUND_STREAMING) {
+		SDL_LockMutex(s->sound->mutex);
 		alGetSourcei(s->source, AL_SOURCE_STATE, &i);
 //				printf("====>>play %d\n",i);
 		switch (i) {
@@ -411,7 +418,6 @@ static int soundPlayLua(lua_State *L) {
 				alSourcei(s->source, AL_BUFFER, AL_NONE); /*unqueue all buffers*/
 			case AL_INITIAL:
 			case AL_PAUSED:
-				SDL_LockMutex(s->sound->mutex);
 				SDL_CondSignal(s->sound->cond); /*wake up loader*/
 #ifdef __ANDROID__
 				{
@@ -425,9 +431,9 @@ static int soundPlayLua(lua_State *L) {
 #endif
 				alSourcePlay(s->source);
 				SDL_CondSignal(s->sound->cond); /*wake up loader again (it will stay awake this time since the source is playing now)*/
-				SDL_UnlockMutex(s->sound->mutex);
 				break;
 		}
+		SDL_UnlockMutex(s->sound->mutex);
 	}
 	else {
 		alSourcePlay(s->source);

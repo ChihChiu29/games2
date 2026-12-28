@@ -86,8 +86,10 @@ int main(int argc, char* argv[]) {
     std::string assetDir = resolveAssetDir();
     std::string savePath = resolveSavePath();
     if (!app.init(assetDir, savePath)) {
+        app.shutdown();
         // Fallback to local ./assets when running from repo root
         if (!app.init("assets", savePath)) {
+            app.shutdown();
 #ifdef __SWITCH__
             romfsExit();
 #endif

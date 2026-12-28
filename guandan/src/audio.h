@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDL.h>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -45,9 +46,11 @@ private:
         float gain = 1.0f;
     };
 
-    // Plucked-string Karplus-Strong voice for warm vintage acoustic BGM
+    // Plucked-string Karplus-Strong voice for warm vintage acoustic BGM (zero heap alloc in callback)
     struct PluckVoice {
-        std::vector<float> ring;
+        static constexpr size_t MAX_RING = 2048;
+        std::array<float, MAX_RING> ring{};
+        size_t ringLen = 0;
         size_t idx = 0;
         float env = 0.0f;
         float damp = 0.994f;
@@ -55,13 +58,14 @@ private:
         float panR = 0.5f;
         bool active = false;
 
-        void trigger(float freqHz, float velocity, float pan, float damping = 0.9945f);
+        void trigger(float freqHz, float velocity, float pan, uint32_t& rngState, float damping = 0.9945f);
         void step(float& outL, float& outR);
     };
 
     SDL_AudioDeviceID dev_ = 0;
     std::atomic<bool> muted_{ false };
     std::mutex mutex_;
+    uint32_t rng_ = 0x5A17C3D1u;
 
     std::vector<std::vector<float>> sfxBank_;
     std::vector<ActiveVoice> activeVoices_;

@@ -83,7 +83,7 @@ if [ "$BUILD_LINUX" -eq 1 ]; then
         exit 1
     fi
 
-    g++ -O2 -std=c++17 -Wall -Wextra \
+    g++ -O2 -std=c++17 -Wall -Wextra -DGUANDAN_VERSION="\"${VERSION}\"" \
         -I"$PORTLIBS_LINUX/sdl2/include/SDL2" -I/usr/include/freetype2 \
         "${SRCS[@]}" \
         "$SDL2_LINUX_A" \
@@ -163,7 +163,7 @@ if [ "$BUILD_WIN" -eq 1 ]; then
     rm -rf "$BUILD_DIR/win_pkg"
     mkdir -p "$WIN_STAGE/assets/fonts" "$WIN_STAGE/assets/models" "$WIN_STAGE/assets/art"
 
-    "$MINGW_BIN/x86_64-w64-mingw32-clang++" -O2 -std=c++17 -Wall -Wextra \
+    "$MINGW_BIN/x86_64-w64-mingw32-clang++" -O2 -std=c++17 -Wall -Wextra -DGUANDAN_VERSION="\"${VERSION}\"" \
         -I"$DCSS_CONTRIB/sdl2/include" \
         -I"$DCSS_CONTRIB/freetype/include" \
         -I"$DCSS_CONTRIB/zlib" \
@@ -208,7 +208,7 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     rm -rf "$AND_BUILD"
     mkdir -p "$AND_BUILD" "$STAGE/lib/arm64-v8a" "$STAGE/assets/fonts" "$STAGE/assets/models" "$STAGE/assets/art"
 
-    "$CXX" -O2 -fPIC -shared -std=c++17 -D__ANDROID__ \
+    "$CXX" -O2 -fPIC -shared -std=c++17 -D__ANDROID__ -DGUANDAN_VERSION="\"${VERSION}\"" \
         -I"$PORTLIBS_AND/sdl2/include/SDL2" \
         -I"$PORTLIBS_AND/sdl2/include/freetype2" \
         "${SRCS[@]}" \
@@ -229,9 +229,8 @@ if [ "$BUILD_ANDROID" -eq 1 ]; then
     cp -f "$DCSS_SDL_JAVA/SDL.java" "$DCSS_SDL_JAVA/SDLActivity.java" \
           "$DCSS_SDL_JAVA/SDLAudioManager.java" "$DCSS_SDL_JAVA/SDLControllerManager.java" \
           "$JAVA_BUILD/src/org/libsdl/app/"
-    sed "s/\.extracted_v[0-9.]*/.extracted_v${VERSION}/g" \
-        "$ROOT_DIR/android/java/com/games2/guandan/GuandanActivity.java" \
-        > "$JAVA_BUILD/src/com/games2/guandan/GuandanActivity.java"
+    cp -f "$ROOT_DIR/android/java/com/games2/guandan/GuandanActivity.java" \
+          "$JAVA_BUILD/src/com/games2/guandan/GuandanActivity.java"
 
     "$JAVA_HOME/bin/javac" --release 11 \
         -cp "$PLATFORM_JAR" \
@@ -323,7 +322,7 @@ if [ "$BUILD_SWITCH" -eq 1 ]; then
     mkdir -p "$SW_BUILD" "$ROMFS/fonts" "$ROMFS/models" "$ROMFS/art"
 
     ARCH_FLAGS="-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE"
-    "$DKP/devkitA64/bin/aarch64-none-elf-g++" -O2 -std=c++17 $ARCH_FLAGS -D__SWITCH__ \
+    "$DKP/devkitA64/bin/aarch64-none-elf-g++" -O2 -std=c++17 $ARCH_FLAGS -D__SWITCH__ -DGUANDAN_VERSION="\"${VERSION}\"" \
         -isystem "$DKP/libnx/include" \
         -isystem "$DKP/portlibs/switch/include" \
         -isystem "$DKP/portlibs/switch/include/SDL2" \

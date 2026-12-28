@@ -129,7 +129,10 @@ private:
     int titleDiffIdx_ = 3; // 0=Easy, 1=Normal, 2=RL Elite, 3=RL Master
     int titleFocusRow_ = 1; // 0=Difficulty row, 1=Primary action row (New/Resume/Rules)
     int titleActionIdx_ = 0; // 0=New Game, 1=Resume, 2=Rules
+    int modalFocusIdx_ = 0; // 0=Next/Again, 1=Menu on RoundOver/MatchOver
     int pressedBtnId_ = 0;
+    bool hasActiveFinger_ = false;
+    SDL_FingerID activeFingerId_ = 0;
 
     SortMode sortMode_ = SortMode::ByStrength;
     std::vector<int> selectedIds_;

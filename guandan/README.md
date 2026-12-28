@@ -32,6 +32,10 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.22**: Perfectionist QA audit fixes (15 items across UI, input, rules, audio, and build):
+  - **UI & Typography:** Auto-fitted English bomb callout text (`4-Bomb!`..`4-Joker Bomb!`) inside the 120px crimson wax seal and medallion labels (`"Master"`) inside 104px difficulty coins; offset active toast below the bomb callout seal so they never overlap; updated Rules modal text to `6-to-10 Bomb` / `6~10 炸`.
+  - **Touch, Pointer & Gamepad Input:** Switched buttons to fire on `PointerUp` (supports drag-off cancel and prevents `?`→`✕` pressed-state bleed); added single-finger `SDL_FingerID` tracking so secondary palm/finger touches cannot cancel card drag-select; added `Menu` button + `Left`/`Right` focus navigation on both `RoundOver` and `MatchOver` modals; prevented analog stick Y-axis from clobbering X-axis repeat timer; added TributeReturn 0-card toast and consistent `ACT_PLAY` turn gating; added `ButtonClick` SFX on Android Back closing Rules and guarded `BTN_CLEAR` SFX.
+  - **Gameplay, Audio & Init:** Preserved active `sortMode_` after `humanReturnTribute()`; validated card ownership & uniqueness in `GameEngine::humanPlay()`; eliminated real-time heap allocation in `AudioEngine::PluckVoice::trigger()` with a fixed `std::array<float, 2048>` ring buffer and instance RNG; added `"assets/fonts"` fallback in `ui.cpp` and `app.shutdown()` before retry in `main.cpp`; removed obsolete `sed` in `build.sh`.
 - **v3.21**: UI/UX & audio polish pass from hostile UI critic:
   - **English Layout:** Positioned North seat's mini card deck dynamically from `measureText("Partner (N)")` so it never overlaps the label; auto-fitted `RoundOver` / `MatchOver` modal headlines & details to `modal.w - 48` so long English summaries never overflow the modal frame.
   - **Audio & Feedback:** Cleared queued SFX and reset `bgmFadeIn_` on mute/unmute for pop-free transitions; added missing `ButtonClick`/`CardSelect`/`CardDeselect` SFX on Next Round, Play Again, Menu, Rules dismissal, TributeReturn card pick, and gamepad/keyboard `ACT_SELECT`.

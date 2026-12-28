@@ -10,24 +10,23 @@ static constexpr int SAMPLE_RATE = 44100;
 static constexpr float PI = 3.14159265358979323846f;
 
 // Fast deterministic LCG for warm analog noise / Karplus-Strong excitation
-static uint32_t sRng = 0x5A17C3D1u;
-static inline float randSigned() {
-    sRng = sRng * 1664525u + 1013904223u;
-    return static_cast<float>(static_cast<int32_t>(sRng)) / 2147483648.0f;
+static inline float nextRandSigned(uint32_t& state) {
+    state = state * 1664525u + 1013904223u;
+    return static_cast<float>(static_cast<int32_t>(state)) / 2147483648.0f;
 }
 
 static inline float midiToFreq(int midi) {
     return 440.0f * std::pow(2.0f, (midi - 69) / 12.0f);
 }
 
-void AudioEngine::PluckVoice::trigger(float freqHz, float velocity, float pan, float damping) {
+void AudioEngine::PluckVoice::trigger(float freqHz, float velocity, float pan, uint32_t& rngState, float damping) {
     if (freqHz < 35.0f) return;
-    int period = std::max(16, static_cast<int>(std::round(SAMPLE_RATE / freqHz)));
-    ring.resize(static_cast<size_t>(period));
+    int period = std::clamp(static_cast<int>(std::round(SAMPLE_RATE / freqHz)), 16, static_cast<int>(MAX_RING));
+    ringLen = static_cast<size_t>(period);
     // Warm nylon/gut-string excitation: low-pass filtered burst (no harsh metallic buzz)
     float prev = 0.0f;
     for (int i = 0; i < period; ++i) {
-        float w = randSigned();
+        float w = nextRandSigned(rngState);
         prev = 0.62f * prev + 0.38f * w;
         ring[static_cast<size_t>(i)] = prev * velocity;
     }
@@ -40,8 +39,8 @@ void AudioEngine::PluckVoice::trigger(float freqHz, float velocity, float pan, f
 }
 
 void AudioEngine::PluckVoice::step(float& outL, float& outR) {
-    if (!active || ring.empty()) return;
-    size_t n = ring.size();
+    if (!active || ringLen == 0) return;
+    size_t n = ringLen;
     size_t next = (idx + 1 == n) ? 0 : (idx + 1);
     float s = ring[idx];
     // Karplus-Strong warm averaging filter
@@ -135,7 +134,7 @@ void AudioEngine::buildSfxBank() {
         for (int i = 0; i < n; ++i) {
             float t = static_cast<float>(i) / SAMPLE_RATE;
             float env = std::exp(-t * 95.0f) * std::min(1.0f, t * 400.0f);
-            float nse = randSigned();
+            float nse = nextRandSigned(rng_);
             lp = 0.55f * lp + 0.45f * nse;
             hp = lp - 0.82f * hp;
             float tap = std::sin(2.0f * PI * (680.0f + 420.0f * std::exp(-t * 80.0f)) * t) * std::exp(-t * 140.0f);
@@ -152,7 +151,7 @@ void AudioEngine::buildSfxBank() {
         for (int i = 0; i < n; ++i) {
             float t = static_cast<float>(i) / SAMPLE_RATE;
             float env = std::exp(-t * 110.0f);
-            lp = 0.72f * lp + 0.28f * randSigned();
+            lp = 0.72f * lp + 0.28f * nextRandSigned(rng_);
             float tap = std::sin(2.0f * PI * 420.0f * t) * std::exp(-t * 150.0f);
             v[i] = (lp * 0.30f + tap * 0.22f) * env;
         }
@@ -168,7 +167,7 @@ void AudioEngine::buildSfxBank() {
             float t = static_cast<float>(i) / SAMPLE_RATE;
             // Quick paper swish + soft felt thud
             float swishEnv = std::exp(-t * 48.0f) * std::min(1.0f, t * 180.0f);
-            lp = 0.60f * lp + 0.40f * randSigned();
+            lp = 0.60f * lp + 0.40f * nextRandSigned(rng_);
             float thudEnv = (t > 0.012f) ? std::exp(-(t - 0.012f) * 65.0f) : 0.0f;
             float thud = std::sin(2.0f * PI * (155.0f * std::exp(-t * 18.0f)) * t) * thudEnv;
             v[i] = lp * swishEnv * 0.48f + thud * 0.42f;
@@ -227,7 +226,7 @@ void AudioEngine::buildSfxBank() {
             float t = static_cast<float>(i) / SAMPLE_RATE;
             float boomFreq = 125.0f * std::exp(-t * 12.0f) + 46.0f;
             float boom = std::sin(2.0f * PI * boomFreq * t) * std::exp(-t * 7.5f);
-            lp = 0.78f * lp + 0.22f * randSigned();
+            lp = 0.78f * lp + 0.22f * nextRandSigned(rng_);
             float crack = lp * std::exp(-t * 22.0f) * 0.55f;
             float gong = (std::sin(2.0f * PI * 293.66f * t) + 0.5f * std::sin(2.0f * PI * 440.0f * t)
                         + 0.35f * std::sin(2.0f * PI * 660.0f * t)) * std::exp(-t * 6.5f) * 0.22f;
@@ -316,12 +315,12 @@ void AudioEngine::mix(float* outStereo, int numFrames) {
             if (mel > 0) {
                 float vel = (step % 4 == 0) ? 0.14f : 0.105f;
                 float pan = (step & 1) ? 0.18f : -0.18f;
-                bgmMelody_[nextMelVoice_].trigger(midiToFreq(mel), vel, pan, 0.9955f);
+                bgmMelody_[nextMelVoice_].trigger(midiToFreq(mel), vel, pan, rng_, 0.9955f);
                 nextMelVoice_ = (nextMelVoice_ + 1) & 3;
             }
             int8_t bas = kBass[step];
             if (bas > 0) {
-                bgmBass_[nextBassVoice_].trigger(midiToFreq(bas), 0.16f, -0.08f, 0.9968f);
+                bgmBass_[nextBassVoice_].trigger(midiToFreq(bas), 0.16f, -0.08f, rng_, 0.9968f);
                 nextBassVoice_ = (nextBassVoice_ + 1) & 1;
             }
         }

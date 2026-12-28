@@ -117,7 +117,9 @@ bool GuandanApp::init(const std::string& assetDir, const std::string& savePath) 
     std::string latinPath = assetDir + "/fonts/DejaVuSans-Bold.ttf";
     std::string cjkPath = assetDir + "/fonts/DroidSansFallbackFull.ttf";
     if (!font_.init(renderer_, latinPath, cjkPath)) {
-        std::fprintf(stderr, "Warning: failed to load fonts from %s\n", assetDir.c_str());
+        if (!font_.init(renderer_, "assets/fonts/DejaVuSans-Bold.ttf", "assets/fonts/DroidSansFallbackFull.ttf")) {
+            std::fprintf(stderr, "Warning: failed to load fonts from %s or assets/fonts\n", assetDir.c_str());
+        }
     }
 
     // Load bundled DanLM V1 Q8 RL model (offline neural network for RL 精英 / RL 大师)
@@ -376,13 +378,14 @@ void GuandanApp::rebuildButtons() {
     }
 
     if (ph == Phase::RoundOver) {
-        buttons_.push_back({ { ox + 596, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEXT_ROUND, tr("下局", "Next"), true });
+        buttons_.push_back({ { ox + 520, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, modalFocusIdx_ == 0, { 255, 244, 212, 255 }, true, BTN_NEXT_ROUND, tr("下局", "Next"), true });
+        buttons_.push_back({ { ox + 672, oy + 434, 88, 88 }, "≡", BtnStyle::Iron, modalFocusIdx_ == 1, { 244, 236, 220, 255 }, true, BTN_MENU, tr("菜单", "Menu"), true });
         return;
     }
 
     if (ph == Phase::MatchOver) {
-        buttons_.push_back({ { ox + 520, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEW_MATCH, tr("再战", "Again"), true });
-        buttons_.push_back({ { ox + 672, oy + 434, 88, 88 }, "≡", BtnStyle::Iron, false, { 244, 236, 220, 255 }, true, BTN_MENU, tr("菜单", "Menu"), true });
+        buttons_.push_back({ { ox + 520, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, modalFocusIdx_ == 0, { 255, 244, 212, 255 }, true, BTN_NEW_MATCH, tr("再战", "Again"), true });
+        buttons_.push_back({ { ox + 672, oy + 434, 88, 88 }, "≡", BtnStyle::Iron, modalFocusIdx_ == 1, { 244, 236, 220, 255 }, true, BTN_MENU, tr("菜单", "Menu"), true });
         return;
     }
 }
@@ -423,6 +426,7 @@ void GuandanApp::onButtonClicked(int id) {
             audio_.playSfx(SfxId::ButtonClick);
             if (hasSave_ && engine_.loadFromFile(savePath_)) {
                 showRulesModal_ = false;
+                modalFocusIdx_ = 0;
                 sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
                 selectedIds_.clear();
                 cachedHints_.clear();
@@ -463,6 +467,7 @@ void GuandanApp::onButtonClicked(int id) {
                     audio_.playSfx(SfxId::CardPlay);
                 }
                 if (prevPh != engine_.phase() && (engine_.phase() == Phase::RoundOver || engine_.phase() == Phase::MatchOver)) {
+                    modalFocusIdx_ = 0;
                     audio_.playSfx(engine_.lastSummary().winningTeam == 0 ? SfxId::RoundWin : SfxId::RoundLose);
                 }
                 selectedIds_.clear();
@@ -510,9 +515,11 @@ void GuandanApp::onButtonClicked(int id) {
             break;
         }
         case BTN_CLEAR:
-            audio_.playSfx(SfxId::CardDeselect);
-            selectedIds_.clear();
-            hintIndex_ = -1;
+            if (!selectedIds_.empty()) {
+                audio_.playSfx(SfxId::CardDeselect);
+                selectedIds_.clear();
+                hintIndex_ = -1;
+            }
             break;
         case BTN_SORT:
             audio_.playSfx(SfxId::ButtonClick);
@@ -527,6 +534,7 @@ void GuandanApp::onButtonClicked(int id) {
                 std::string err;
                 if (engine_.humanReturnTribute(Card{ selectedIds_[0] }, err)) {
                     audio_.playSfx(SfxId::CardPlay);
+                    sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
                     selectedIds_.clear();
                     syncSelectionWithHand();
                     cpuTimer_ = 0.8f;
@@ -534,6 +542,8 @@ void GuandanApp::onButtonClicked(int id) {
                 } else {
                     showToast(err);
                 }
+            } else {
+                showToast(tr("请选择 1 张 ≤10 的牌还贡", "Select 1 card <= 10 to return"));
             }
             break;
         case BTN_NEXT_ROUND:
@@ -566,9 +576,11 @@ void GuandanApp::onButtonClicked(int id) {
             cachedHints_.clear();
             hintIndex_ = -1;
             cursorIdx_ = 0;
+            modalFocusIdx_ = 0;
             draggingCards_ = false;
             lastDragCardIdx_ = -1;
             pressedBtnId_ = 0;
+            hasActiveFinger_ = false;
             stickDirX_ = 0;
             stickDirY_ = 0;
             refreshSaveAvailability();
@@ -665,7 +677,6 @@ void GuandanApp::handlePointerDown(int x, int y) {
     for (const auto& b : buttons_) {
         if (b.enabled && ptInRect(x, y, b.rect)) {
             pressedBtnId_ = b.id;
-            onButtonClicked(b.id);
             return;
         }
     }
@@ -736,10 +747,19 @@ void GuandanApp::handlePointerMove(int x, int y) {
     }
 }
 
-void GuandanApp::handlePointerUp(int /*x*/, int /*y*/) {
+void GuandanApp::handlePointerUp(int x, int y) {
+    int firedId = pressedBtnId_;
     pressedBtnId_ = 0;
     draggingCards_ = false;
     lastDragCardIdx_ = -1;
+    if (firedId != 0) {
+        for (const auto& b : buttons_) {
+            if (b.id == firedId && b.enabled && ptInRect(x, y, b.rect)) {
+                onButtonClicked(firedId);
+                break;
+            }
+        }
+    }
 }
 
 void GuandanApp::handleKeyOrButton(int action) {
@@ -793,13 +813,17 @@ void GuandanApp::handleKeyOrButton(int action) {
         }
         return;
     }
-    if (ph == Phase::RoundOver) {
-        if (action == ACT_SELECT || action == ACT_PLAY) onButtonClicked(BTN_NEXT_ROUND);
-        return;
-    }
-    if (ph == Phase::MatchOver) {
-        if (action == ACT_SELECT || action == ACT_PLAY) onButtonClicked(BTN_NEW_MATCH);
-        else if (action == ACT_MENU) onButtonClicked(BTN_MENU);
+    if (ph == Phase::RoundOver || ph == Phase::MatchOver) {
+        if (action == ACT_LEFT || action == ACT_RIGHT) {
+            modalFocusIdx_ = 1 - modalFocusIdx_;
+            audio_.playSfx(SfxId::CardSelect);
+            rebuildButtons();
+        } else if (action == ACT_SELECT || action == ACT_PLAY) {
+            if (modalFocusIdx_ == 1) onButtonClicked(BTN_MENU);
+            else onButtonClicked(ph == Phase::RoundOver ? BTN_NEXT_ROUND : BTN_NEW_MATCH);
+        } else if (action == ACT_MENU) {
+            onButtonClicked(BTN_MENU);
+        }
         return;
     }
 
@@ -856,7 +880,8 @@ void GuandanApp::handleKeyOrButton(int action) {
             }
             break;
         case ACT_PLAY:
-            onButtonClicked(ph == Phase::TributeReturn ? BTN_RETURN_TRIBUTE : BTN_PLAY);
+            if (ph == Phase::TributeReturn) onButtonClicked(BTN_RETURN_TRIBUTE);
+            else if (ph == Phase::Playing && engine_.currentTurn() == 0) onButtonClicked(BTN_PLAY);
             break;
         case ACT_PASS:
             if (ph == Phase::Playing && engine_.currentTurn() == 0) onButtonClicked(BTN_PASS);
@@ -889,6 +914,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             draggingCards_ = false;
             lastDragCardIdx_ = -1;
             pressedBtnId_ = 0;
+            hasActiveFinger_ = false;
             stickDirX_ = 0;
             stickDirY_ = 0;
             autoSave();
@@ -908,6 +934,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
                 pressedBtnId_ = 0;
                 draggingCards_ = false;
                 lastDragCardIdx_ = -1;
+                hasActiveFinger_ = false;
                 stickDirX_ = 0;
                 stickDirY_ = 0;
             } else if (ev.window.event == SDL_WINDOWEVENT_LEAVE) {
@@ -944,6 +971,15 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
         case SDL_FINGERDOWN:
         case SDL_FINGERMOTION:
         case SDL_FINGERUP: {
+            // Track a single active finger so secondary palm/finger touches cannot cancel drags or clicks
+            if (ev.type == SDL_FINGERDOWN) {
+                if (hasActiveFinger_) break;
+                hasActiveFinger_ = true;
+                activeFingerId_ = ev.tfinger.fingerId;
+            } else {
+                if (!hasActiveFinger_ || ev.tfinger.fingerId != activeFingerId_) break;
+                if (ev.type == SDL_FINGERUP) hasActiveFinger_ = false;
+            }
             // Uniform-scale responsive canvas: tfinger.x/y in [0..1] map directly onto viewW_ x viewH_
             int lx = static_cast<int>(ev.tfinger.x * (viewW_ - 1) + 0.5f);
             int ly = static_cast<int>(ev.tfinger.y * (viewH_ - 1) + 0.5f);
@@ -968,6 +1004,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
                 case SDLK_AC_BACK:
                     if (engine_.phase() == Phase::Title) {
                         if (showRulesModal_) {
+                            audio_.playSfx(SfxId::ButtonClick);
                             showRulesModal_ = false;
                             rebuildButtons();
                         } else {
@@ -1022,7 +1059,6 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
                     stickDirY_ = newDir;
                     if (newDir != 0) {
                         handleKeyOrButton(newDir < 0 ? ACT_UP : ACT_DOWN);
-                        stickRepeatTimer_ = 0.28f;
                     }
                 }
             }
@@ -1085,6 +1121,7 @@ void GuandanApp::update(float dt) {
                 audio_.playSfx(SfxId::Pass);
             }
             if (prevPh != engine_.phase() && (engine_.phase() == Phase::RoundOver || engine_.phase() == Phase::MatchOver)) {
+                modalFocusIdx_ = 0;
                 audio_.playSfx(engine_.lastSummary().winningTeam == 0 ? SfxId::RoundWin : SfxId::RoundLose);
             }
             cachedHints_.clear();
@@ -1204,6 +1241,8 @@ void GuandanApp::drawButton(const UiButton& b) {
         font_.drawText(b.label, cx, ty, fsz, tc, TextAlign::Center);
     } else {
         int mainSz = (b.rect.h >= 120) ? 34 : (b.rect.h >= 100 ? 22 : (b.rect.h >= 72 ? 26 : 21));
+        int maxLabelW = std::max(36, b.rect.w - 24);
+        while (mainSz > 14 && font_.measureText(b.label, mainSz) > maxLabelW) --mainSz;
         int subSz  = (b.rect.h >= 120) ? 19 : (b.rect.h >= 72 ? 15 : 13);
         int topY   = b.rect.y + py + b.rect.h / 2 - mainSz + (b.rect.h >= 120 ? 4 : (b.rect.h < 72 ? 3 : 0));
         int botY   = b.rect.y + py + b.rect.h / 2 + (b.rect.h >= 120 ? 10 : (b.rect.h < 72 ? 8 : 6));
@@ -1447,8 +1486,12 @@ void GuandanApp::renderTitleScreen() {
         drawButton(b);
     }
 
-    font_.drawText("v3.21  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.21  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+#ifndef GUANDAN_VERSION
+#define GUANDAN_VERSION "3.22"
+#endif
+    static const char* const kFooterVer = "v" GUANDAN_VERSION "  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL";
+    font_.drawText(kFooterVer, cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText(kFooterVer, cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {
@@ -1476,7 +1519,7 @@ void GuandanApp::renderTitleScreen() {
 
             font_.drawText("2. Combos, Bombs & Wild Cards", lx, oy + 286, 19, hdrCol);
             font_.drawText("   Normal: Single, Pair, Triple, Full House, 5-Straight, 3-Pairs, Steel Plate (2 Triples).", lx, oy + 312, 16, bodyCol);
-            font_.drawText("   Bombs: 4-Joker > 6-to-8 Bomb > Straight Flush > 5-Bomb > 4-Bomb > Normal.", lx, oy + 336, 16, bodyCol);
+            font_.drawText("   Bombs: 4-Joker > 6-to-10 Bomb > Straight Flush > 5-Bomb > 4-Bomb > Normal.", lx, oy + 336, 16, bodyCol);
             font_.drawText("   Active level rank (T) beats Ace; its two Hearts (W) are Wild (cannot replace Jokers).", lx, oy + 360, 16, bodyCol);
 
             font_.drawText("3. First Lead, Tribute & Controls", lx, oy + 398, 19, hdrCol);
@@ -1491,7 +1534,7 @@ void GuandanApp::renderTitleScreen() {
 
             font_.drawText("2. 牌型、炸弹与逢人配", lx, oy + 286, 19, hdrCol);
             font_.drawText("   普通牌型：单张、对子、三张、三带二、5 张顺子、三连对、钢板（二连三）。", lx, oy + 312, 16, bodyCol);
-            font_.drawText("   炸弹大小：天王炸(4王) > 6~8 炸 > 同花顺 > 5 炸 > 4 炸 > 普通牌型。", lx, oy + 336, 16, bodyCol);
+            font_.drawText("   炸弹大小：天王炸(4王) > 6~10 炸 > 同花顺 > 5 炸 > 4 炸 > 普通牌型。", lx, oy + 336, 16, bodyCol);
             font_.drawText("   当前级数为主牌(主，大于 A)，其中两张红桃级牌为「逢人配」(配，可任意配非王牌)。", lx, oy + 360, 16, bodyCol);
 
             font_.drawText("3. 先出、进贡与操作", lx, oy + 398, 19, hdrCol);
@@ -1727,14 +1770,18 @@ void GuandanApp::renderTable() {
     if (bombFlashTimer_ > 0.0f) {
         int by = 186 + extraY / 3;
         drawCoinToken({ cx - 60, by, 120, 120 }, BtnStyle::Crimson, true, true);
-        font_.drawText(bombFlashText_, cx + 2, by + 46, 28, { 16, 6, 4, 235 }, TextAlign::Center);
-        font_.drawText(bombFlashText_, cx, by + 44, 28, { 255, 232, 128, 255 }, TextAlign::Center);
+        int bsz = 28;
+        while (bsz > 13 && font_.measureText(bombFlashText_, bsz) > 96) --bsz;
+        int bty = by + (120 - bsz) / 2 - 2;
+        font_.drawText(bombFlashText_, cx + 2, bty + 2, bsz, { 16, 6, 4, 235 }, TextAlign::Center);
+        font_.drawText(bombFlashText_, cx, bty, bsz, { 255, 232, 128, 255 }, TextAlign::Center);
     }
 
-    // Toast notification (subtle floating text with dark shadow, cleanly above played cards)
+    // Toast notification (subtle floating text with dark shadow, cleanly offset below bomb flash when active)
     if (toastTimer_ > 0.0f && !toastMsg_.empty()) {
-        font_.drawText(toastMsg_, cx + 2, 243 + extraY / 3, 19, { 10, 8, 6, 240 }, TextAlign::Center);
-        font_.drawText(toastMsg_, cx, 242 + extraY / 3, 19, { 255, 228, 134, 255 }, TextAlign::Center);
+        int toastY = (bombFlashTimer_ > 0.0f) ? (316 + extraY / 3) : (242 + extraY / 3);
+        font_.drawText(toastMsg_, cx + 2, toastY + 1, 19, { 10, 8, 6, 240 }, TextAlign::Center);
+        font_.drawText(toastMsg_, cx, toastY, 19, { 255, 228, 134, 255 }, TextAlign::Center);
     }
 
     renderOverlay();

@@ -297,6 +297,23 @@ bool GameEngine::humanPlay(const std::vector<Card>& selected, std::string& errOu
         errOut = tr("请先选择要出的牌", "Select cards first");
         return false;
     }
+    // Validate card ownership and uniqueness in Seat 0's hand
+    for (size_t i = 0; i < selected.size(); ++i) {
+        bool inHand = false;
+        for (const Card& hc : hands_[0]) {
+            if (hc.id == selected[i].id) { inHand = true; break; }
+        }
+        if (!inHand) {
+            errOut = tr("选中的牌不在手牌中", "Selected card not in hand");
+            return false;
+        }
+        for (size_t j = i + 1; j < selected.size(); ++j) {
+            if (selected[i].id == selected[j].id) {
+                errOut = tr("选中的牌包含重复项", "Duplicate cards in selection");
+                return false;
+            }
+        }
+    }
     Combo c = evaluateComboAgainst(selected, activeLevelRank(), lastCombo_);
     if (!c.isValid()) {
         if (lastCombo_.isValid()) {

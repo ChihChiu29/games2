@@ -431,7 +431,7 @@ int main(int argc, char **argv) {
     start_test = EM_ASM_INT({
         return (window.SOULFIST_TEST_ARENA ||
                 (typeof location !== 'undefined' &&
-                 (location.pathname.indexOf('test.html') >= 0 || location.search.indexOf('test=1') >= 0))) ? 1 : 0;
+                 (location.pathname.indexOf('test_1v1.html') >= 0 || location.search.indexOf('test=1') >= 0))) ? 1 : 0;
     });
 #else
     for (int i = 1; i < argc; i++) {

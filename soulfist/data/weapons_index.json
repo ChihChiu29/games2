@@ -1,0 +1,89 @@
+{
+  "count": 12,
+  "weapons": [
+    {
+      "id": 0,
+      "enum": "SLOT_P_FWD",
+      "name": "FISTS",
+      "base_dmg": 0,
+      "base_dur": 0
+    },
+    {
+      "id": 1,
+      "enum": "SLOT_P_UP",
+      "name": "DAO",
+      "base_dmg": 10,
+      "base_dur": 16
+    },
+    {
+      "id": 2,
+      "enum": "SLOT_P_CHI",
+      "name": "KATANA",
+      "base_dmg": 13,
+      "base_dur": 12
+    },
+    {
+      "id": 3,
+      "enum": "SLOT_K_FWD",
+      "name": "STAFF",
+      "base_dmg": 9,
+      "base_dur": 22
+    },
+    {
+      "id": 4,
+      "enum": "SLOT_K_UP",
+      "name": "HALBRD",
+      "base_dmg": 16,
+      "base_dur": 14
+    },
+    {
+      "id": 5,
+      "enum": "SLOT_K_GND",
+      "name": "WHIP",
+      "base_dmg": 11,
+      "base_dur": 15
+    },
+    {
+      "id": 6,
+      "enum": "SKILL_SLOTS",
+      "name": "CLAWS",
+      "base_dmg": 12,
+      "base_dur": 14
+    },
+    {
+      "id": 7,
+      "enum": "} SkillSlot;",
+      "name": "HAMMER",
+      "base_dmg": 18,
+      "base_dur": 11
+    },
+    {
+      "id": 8,
+      "enum": "typedef enum {",
+      "name": "SAI",
+      "base_dmg": 10,
+      "base_dur": 18
+    },
+    {
+      "id": 9,
+      "enum": "MOD_NONE",
+      "name": "BOMB",
+      "base_dmg": 28,
+      "base_dur": 5
+    },
+    {
+      "id": 10,
+      "enum": "MOD_BLAZING",
+      "name": "SHIELD",
+      "base_dmg": 7,
+      "base_dur": 26
+    },
+    {
+      "id": 11,
+      "enum": "MOD_THUNDER",
+      "name": "ODACHI",
+      "base_dmg": 16,
+      "base_dur": 18
+    }
+  ]
+}

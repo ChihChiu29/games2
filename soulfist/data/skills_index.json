@@ -1,0 +1,70 @@
+{
+  "count": 13,
+  "skills": [
+    {
+      "id": 0,
+      "enum": "SLOT_P_FWD",
+      "name": "NONE"
+    },
+    {
+      "id": 1,
+      "enum": "SLOT_P_UP",
+      "name": "IRON BLITZ"
+    },
+    {
+      "id": 2,
+      "enum": "SLOT_P_CHI",
+      "name": "DRAGON UP"
+    },
+    {
+      "id": 3,
+      "enum": "SLOT_K_FWD",
+      "name": "CHI WAVE"
+    },
+    {
+      "id": 4,
+      "enum": "SLOT_K_UP",
+      "name": "PALM BLAST"
+    },
+    {
+      "id": 5,
+      "enum": "SLOT_K_GND",
+      "name": "SHADOW DASH"
+    },
+    {
+      "id": 6,
+      "enum": "SKILL_SLOTS",
+      "name": "METEOR FIST"
+    },
+    {
+      "id": 7,
+      "enum": "} SkillSlot;",
+      "name": "TORNADO KCK"
+    },
+    {
+      "id": 8,
+      "enum": "typedef enum {",
+      "name": "HURRICANE"
+    },
+    {
+      "id": 9,
+      "enum": "MOD_NONE",
+      "name": "EARTH STOMP"
+    },
+    {
+      "id": 10,
+      "enum": "MOD_BLAZING",
+      "name": "LOTUS SWEEP"
+    },
+    {
+      "id": 11,
+      "enum": "MOD_THUNDER",
+      "name": "AXE KICK"
+    },
+    {
+      "id": 12,
+      "enum": "MOD_VENOM",
+      "name": "GALE SLIDE"
+    }
+  ]
+}

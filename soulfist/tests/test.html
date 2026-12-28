@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOUL FIST — Test Hub</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px 20px; background: #0d131a; color: #e6f2e8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 2px; color: #9be08a; }
+  p.sub { margin: 0 0 24px; color: #8ea0ad; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  a.card { display: block; padding: 16px; background: #16202b; border: 1px solid #2b3c4d; border-radius: 6px; color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+  a.card:hover { border-color: #9be08a; background: #1b2836; }
+  .card h2 { margin: 0 0 6px; font-size: 15px; color: #f2f8d5; }
+  .card p { margin: 0; font-size: 12px; color: #9fb0bd; line-height: 1.45; }
+  .meta { margin-top: 28px; padding-top: 16px; border-top: 1px solid #22303e; font-size: 12px; color: #8ea0ad; display: flex; flex-wrap: wrap; gap: 14px; }
+  .meta a { color: #7cc4fa; text-decoration: none; }
+  .meta a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SOUL FIST // TEST HUB</h1>
+  <p class="sub">Central directory for all combat-feel arenas and dynamic data inspectors.</p>
+  <div class="grid">
+    <a class="card" href="test_1v1.html">
+      <h2>test_1v1.html</h2>
+      <p>Playable 1v1 duel arena: WPN_ODACHI vs IRON RONIN with F-F-J / D-U-K skills equipped.</p>
+    </a>
+    <a class="card" href="test_weapon.html">
+      <h2>test_weapon.html</h2>
+      <p>Dynamic roster of every weapon in the game loaded live from weapons_index.json.</p>
+    </a>
+    <a class="card" href="test_enemy.html">
+      <h2>test_enemy.html</h2>
+      <p>Dynamic roster of the first 5 enemies in the game loaded live from enemies_index.json.</p>
+    </a>
+    <a class="card" href="index.html">
+      <h2>index.html</h2>
+      <p>Launch the full SOUL FIST game build.</p>
+    </a>
+  </div>
+  <div class="meta">
+    <span>Indexes:</span>
+    <a href="data/weapons_index.json">weapons_index.json</a>
+    <a href="data/enemies_index.json">enemies_index.json</a>
+    <a href="data/skills_index.json">skills_index.json</a>
+  </div>
+</div>
+</body>
+</html>

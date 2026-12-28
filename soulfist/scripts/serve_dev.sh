@@ -30,10 +30,13 @@ WATCH_PATHS = [
     "src/core",
     "src/platform",
     "assets_src",
+    "tests",
+    "data",
     "scripts/pack_assets.py",
+    "scripts/gen_indexes.py",
     "VERSION",
 ]
-WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png"}
+WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".json", ".py", ".jpg", ".png"}
 
 LIVE_RELOAD_SNIPPET = """
 <script>
@@ -108,6 +111,7 @@ def watcher_loop():
         names = ", ".join(sorted(changed + removed)[:4])
         print(f"\n[DEV] Change detected ({names}) — rebuilding...", flush=True)
         broadcast("building", names)
+        subprocess.run(["python3", "scripts/gen_indexes.py"])
         res = subprocess.run(["./scripts/build.sh", "web"])
         if res.returncode == 0:
             print("[DEV] Rebuild OK — refreshing connected browsers.", flush=True)
@@ -167,18 +171,18 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         path_clean = self.path.split("?", 1)[0]
-        if path_clean in ("/", "/index.html", "/test.html"):
+        if path_clean in ("/", "/index.html", "/test_1v1.html"):
             index_path = os.path.join(WEB_DIR, "index.html")
             if os.path.isfile(index_path):
                 with open(index_path, "r", encoding="utf-8") as f:
                     html = f.read()
-                if path_clean == "/test.html":
+                if path_clean == "/test_1v1.html":
                     test_flag = "<script>window.SOULFIST_TEST_ARENA = 1;</script>\n"
                     if "<head>" in html:
                         html = html.replace("<head>", "<head>\n" + test_flag, 1)
                     else:
                         html = test_flag + html
-                    html = html.replace("<title>SOUL FIST", "<title>SOUL FIST [TEST ARENA]", 1)
+                    html = html.replace("<title>SOUL FIST", "<title>SOUL FIST [1V1 ARENA]", 1)
                 if "</body>" in html:
                     html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
                 else:
@@ -186,6 +190,35 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 body = html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+        if path_clean in ("/test.html", "/test_weapon.html", "/test_enemy.html"):
+            test_file = os.path.join("tests", os.path.basename(path_clean))
+            if os.path.isfile(test_file):
+                with open(test_file, "r", encoding="utf-8") as f:
+                    html = f.read()
+                if "</body>" in html:
+                    html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
+                else:
+                    html += LIVE_RELOAD_SNIPPET
+                body = html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+        if path_clean.startswith("/data/") and path_clean.endswith(".json"):
+            data_file = os.path.join("data", os.path.basename(path_clean))
+            if os.path.isfile(data_file):
+                with open(data_file, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)

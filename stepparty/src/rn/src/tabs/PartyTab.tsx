@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
+import { SKETCH_BRUSH_RULE_URI, SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
@@ -120,6 +120,15 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
             <Text style={styles.statusChipText}>{stepSourceBadge}</Text>
           </TouchableOpacity>
         </View>
+        {getUiTheme() === 'sketch' && (
+          <View pointerEvents="none" style={{ marginTop: 4, marginBottom: 2 }}>
+            <Image
+              source={{ uri: SKETCH_BRUSH_RULE_URI }}
+              resizeMode="stretch"
+              style={{ width: 132, height: 10, opacity: 0.72 }}
+            />
+          </View>
+        )}
         {state.roomCurrent && (
           <View style={[styles.rowBetween, { marginTop: 6, flexWrap: 'wrap', gap: 4 }]}>
             <Text style={styles.mutedText}>

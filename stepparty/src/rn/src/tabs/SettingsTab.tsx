@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Image, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
+import { SKETCH_BRUSH_RULE_URI, SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
 import { PetSprite } from '../components/PetSprite';
 import { useDialog } from '../dialogs/DialogHost';
 import { HOW_TO_PLAY_DIALOG_ID, HowToPlayDialog } from '../dialogs/HowToPlayDialog';
@@ -235,12 +235,21 @@ export function SettingsTab({
         <Text style={styles.sectionTitle}>
           🎨 {t3(lang, 'Appearance', '介面風格', '테마 스타일')}
         </Text>
+        {uiTheme === 'sketch' && (
+          <View pointerEvents="none" style={{ marginTop: 3, marginBottom: 2 }}>
+            <Image
+              source={{ uri: SKETCH_BRUSH_RULE_URI }}
+              resizeMode="stretch"
+              style={{ width: 112, height: 9, opacity: 0.72 }}
+            />
+          </View>
+        )}
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Switch between warm glass, crisp classic, or sketchbook style.',
-            '自由切換暖光玻璃、經典純白或手繪風介面。',
-            '웜 글래스, 클래식, 스케치북 스타일 중 선택하세요.',
+            'Switch between warm glass, classic, or paper journal style.',
+            '自由切換暖光玻璃、經典或手帳風介面。',
+            '웜 글래스, 클래식, 다이어리 스타일 중 선택하세요.',
           )}
         </Text>
         <View style={[styles.rowCenter, { gap: 6 }]}>
@@ -255,7 +264,7 @@ export function SettingsTab({
             },
             {
               key: 'sketch' as UiTheme,
-              label: t3(lang, '✏️ Sketch', '✏️ 手繪風', '✏️ 스케치'),
+              label: t3(lang, '📓 Journal', '📓 手帳風', '📓 다이어리'),
             },
           ]).map(opt => {
             const active = uiTheme === opt.key;
@@ -273,8 +282,8 @@ export function SettingsTab({
                     opt.key === 'glass'
                       ? t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨')
                       : opt.key === 'sketch'
-                        ? t3(lang, 'Switched to Sketch', '已切換至手繪風', '스케치 테마로 변경됨')
-                        : t3(lang, 'Switched to Classic', '已切換至經典純白風格', '클래식 테마로 변경됨'),
+                        ? t3(lang, 'Switched to Paper Journal', '已切換至手帳風', '다이어리 테마로 변경됨')
+                        : t3(lang, 'Switched to Classic', '已切換至經典風格', '클래식 테마로 변경됨'),
                     'info',
                   );
                 }}

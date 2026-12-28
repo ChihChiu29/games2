@@ -11,7 +11,7 @@ OUT_DIR = os.path.join(ROOT, "data")
 
 
 def parse_enum(text, enum_name):
-    m = re.search(rf"typedef\s+enum\s*\{{(.*?)\}}\s*{enum_name}\s*;", text, re.S)
+    m = re.search(rf"typedef\s+enum\s*\{{([^{{}}]*)\}}\s*{enum_name}\s*;", text, re.S)
     if not m:
         return []
     body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)

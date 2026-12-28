@@ -3,67 +3,67 @@
   "skills": [
     {
       "id": 0,
-      "enum": "SLOT_P_FWD",
+      "enum": "SK_NONE",
       "name": "NONE"
     },
     {
       "id": 1,
-      "enum": "SLOT_P_UP",
+      "enum": "SK_IRON_BLITZ",
       "name": "IRON BLITZ"
     },
     {
       "id": 2,
-      "enum": "SLOT_P_CHI",
+      "enum": "SK_DRAGON_UPPER",
       "name": "DRAGON UP"
     },
     {
       "id": 3,
-      "enum": "SLOT_K_FWD",
+      "enum": "SK_CHI_WAVE",
       "name": "CHI WAVE"
     },
     {
       "id": 4,
-      "enum": "SLOT_K_UP",
+      "enum": "SK_PALM_BLAST",
       "name": "PALM BLAST"
     },
     {
       "id": 5,
-      "enum": "SLOT_K_GND",
+      "enum": "SK_SHADOW_DASH",
       "name": "SHADOW DASH"
     },
     {
       "id": 6,
-      "enum": "SKILL_SLOTS",
+      "enum": "SK_METEOR_FIST",
       "name": "METEOR FIST"
     },
     {
       "id": 7,
-      "enum": "} SkillSlot;",
+      "enum": "SK_TORNADO_KICK",
       "name": "TORNADO KCK"
     },
     {
       "id": 8,
-      "enum": "typedef enum {",
+      "enum": "SK_HURRICANE_UP",
       "name": "HURRICANE"
     },
     {
       "id": 9,
-      "enum": "MOD_NONE",
+      "enum": "SK_EARTH_STOMP",
       "name": "EARTH STOMP"
     },
     {
       "id": 10,
-      "enum": "MOD_BLAZING",
+      "enum": "SK_LOTUS_SWEEP",
       "name": "LOTUS SWEEP"
     },
     {
       "id": 11,
-      "enum": "MOD_THUNDER",
+      "enum": "SK_CRESCENT_AXE",
       "name": "AXE KICK"
     },
     {
       "id": 12,
-      "enum": "MOD_VENOM",
+      "enum": "SK_GALE_SLIDE",
       "name": "GALE SLIDE"
     }
   ]

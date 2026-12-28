@@ -250,10 +250,26 @@ bool GameEngine::humanReturnTribute(Card card, std::string& errOut) {
         errOut = tr("手牌中无此牌", "Card not in hand");
         return false;
     }
-    if (card.isWild(lvl) || card.isJoker() || card.rank() > RANK_10) {
-        errOut = tr("还贡牌必须是不大于 10 的普通牌 (不能还王或红桃逢人配)",
-                    "Return card must be <= 10 (no Jokers or Heart wild cards)");
-        return false;
+    bool hasLe10 = false;
+    bool hasNormal = false;
+    for (const Card& c : hands_[0]) {
+        if (!c.isWild(lvl) && !c.isJoker()) {
+            hasNormal = true;
+            if (c.rank() <= RANK_10) hasLe10 = true;
+        }
+    }
+    if (hasLe10) {
+        if (card.isWild(lvl) || card.isJoker() || card.rank() > RANK_10) {
+            errOut = tr("还贡牌必须是不大于 10 的普通牌 (不能还王或红桃逢人配)",
+                        "Return card must be <= 10 (no Jokers or Heart wild cards)");
+            return false;
+        }
+    } else if (hasNormal) {
+        if (card.isWild(lvl) || card.isJoker()) {
+            errOut = tr("无 ≤10 牌时，请还一张非王非逢人配的牌",
+                        "No <= 10 cards: return any non-Joker, non-Wild card");
+            return false;
+        }
     }
     hands_[0].erase(it);
     hands_[pendingReturnToSeat_].push_back(card);
@@ -639,7 +655,9 @@ static bool readCombo(std::istream& in, Combo& c) {
     in.read(reinterpret_cast<char*>(vals), sizeof(vals));
     if (!in) return false;
     if (vals[0] < 0 || vals[0] > static_cast<int32_t>(ComboType::JokerBomb)) return false;
-    if (vals[2] < 0 || vals[2] > 12 || vals[3] < 0 || vals[3] > 6) return false;
+    bool validBombTier = (vals[3] >= 0 && vals[3] <= 8) ||
+                         (vals[0] == static_cast<int32_t>(ComboType::JokerBomb) && vals[3] == 100);
+    if (vals[2] < 0 || vals[2] > 12 || !validBombTier) return false;
     c.type = static_cast<ComboType>(vals[0]);
     c.mainValue = vals[1];
     c.cardCount = vals[2];
@@ -753,6 +771,7 @@ bool GameEngine::loadFromFile(const std::string& path) {
     if (!r32(v)) return false;
     tmp.hasPrevRound_ = (v != 0);
     if (!r32(tmp.pendingReturnToSeat_) || tmp.pendingReturnToSeat_ < -1 || tmp.pendingReturnToSeat_ > 3) return false;
+    if (tmp.phase_ == Phase::TributeReturn && tmp.pendingReturnToSeat_ < 0) return false;
     if (!r32(v) || v < -1 || v >= 108) return false;
     tmp.pendingReceivedTribute_ = Card{ v };
     if (!r32(tmp.plannedFirstLead_) || tmp.plannedFirstLead_ < 0 || tmp.plannedFirstLead_ > 3) return false;
@@ -799,7 +818,7 @@ bool GameEngine::loadFromFile(const std::string& path) {
             !r32(tmp.pendingTributeRecords_[i][2])) return false;
         if (tmp.pendingTributeRecords_[i][0] < 0 || tmp.pendingTributeRecords_[i][0] > 3 ||
             tmp.pendingTributeRecords_[i][1] < 0 || tmp.pendingTributeRecords_[i][1] > 3 ||
-            tmp.pendingTributeRecords_[i][2] < 0 || tmp.pendingTributeRecords_[i][2] >= 108) return false;
+            tmp.pendingTributeRecords_[i][2] < 0 || tmp.pendingTributeRecords_[i][2] >= 54) return false;
     }
 
     for (int s = 0; s < 4; ++s) {
@@ -810,6 +829,7 @@ bool GameEngine::loadFromFile(const std::string& path) {
     if (!readStr(in, tmp.tributeBanner_)) return false;
     for (int i = 0; i < 4; ++i) {
         if (!r32(tmp.lastSummary_.finishOrder[i]) || tmp.lastSummary_.finishOrder[i] < -1 || tmp.lastSummary_.finishOrder[i] > 3) return false;
+        if (tmp.phase_ == Phase::RoundOver && tmp.lastSummary_.finishOrder[i] < 0) return false;
     }
     if (!r32(tmp.lastSummary_.winningTeam) || tmp.lastSummary_.winningTeam < -1 || tmp.lastSummary_.winningTeam > 1) return false;
     if (!r32(tmp.lastSummary_.levelDelta) || tmp.lastSummary_.levelDelta < 0 || tmp.lastSummary_.levelDelta > 3) return false;

@@ -32,6 +32,10 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.20**: Adversarial stress-test & edge-case fixes:
+  - **Save/Load:** Fixed `readCombo()` rejecting valid saves containing a JokerBomb (`bombTier=100`) or 9/10-Bomb (`bombTier=7..8`), and added cross-field validation for `TributeReturn` (`pendingReturnToSeat_ >= 0`), `RoundOver` (`finishOrder >= 0`), and `Dan54` tribute indices (`< 54`).
+  - **Rules / AI:** Fixed rare permanent soft-lock in `humanReturnTribute()` when holding zero non-wild cards `<= 10` (matches AI fallback); prevented `generateLegalPlays()` from downgrading Straight Flushes into plain tier-0 `Straight`s.
+  - **Input / State:** Gated keyboard/gamepad `ACT_HINT` & `ACT_PASS` to player's active turn; clamped/reset `cursorIdx_` across `BTN_RESUME`, `BTN_RETURN_TRIBUTE`, `BTN_NEW_GAME`, `BTN_NEXT_ROUND`, `BTN_NEW_MATCH`, and `BTN_MENU`; cleared drag/press/stick input state on backgrounding & `BTN_MENU`.
 - **v3.19**: Fixed Android 13–15 (`targetSdkVersion=35`) Predictive Back interception in `GuandanActivity.java` by registering `OnBackInvokedCallback` (API 33+) and overriding `onBackPressed()` to forward `KEYCODE_BACK` to `SDLActivity.onNativeKeyDown/Up` so back-swipe / Back button cleanly returns from in-game to Title instead of immediately terminating the activity.
 - **v3.18**: Deep Android & Switch platform QA hardening:
   - **Switch:** Fixed inverted A/B & X/Y face buttons under devkitPro `libSDL2.a` (physical `A`=Select, `B`=Pass, `X`=Play, `Y`=Hint now match Nintendo layout & Rules legend); fixed `Paths\gamedirs\size=3` → `4` in `EdenGuandan` `qt-config.ini` so `game/Guandan_Switch_v3.18.xci` appears in Eden's game list automatically on first launch.

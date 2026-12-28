@@ -452,13 +452,37 @@ std::vector<Combo> generateLegalPlays(const std::vector<Card>& hand, int levelRa
             if (missing <= numWilds) {
                 std::vector<Card> v;
                 int wIdx = 0;
+                int firstSuit = -1;
+                bool allSameSuit = true;
                 for (int k = 0; k < 5; ++k) {
                     int r = seqRankAt(start, k);
-                    if (!byRank[r].empty()) v.push_back(byRank[r][0]);
-                    else v.push_back(wildCards[wIdx++]);
+                    if (!byRank[r].empty()) {
+                        Card picked = byRank[r][0];
+                        v.push_back(picked);
+                        if (firstSuit < 0) firstSuit = picked.suit();
+                        else if (picked.suit() != firstSuit) allSameSuit = false;
+                    } else {
+                        v.push_back(wildCards[wIdx++]);
+                    }
                 }
-                // Check if it accidentally forms a StraightFlush (still valid as Straight, but SF is generated separately)
-                addIfLegal(ComboType::Straight, start, 0, std::move(v));
+                if (allSameSuit && firstSuit >= 0) {
+                    // Try swapping one non-wild card to a different suit so we never downgrade a StraightFlush to a plain Straight
+                    for (int k = 0; k < 5 && allSameSuit; ++k) {
+                        int r = seqRankAt(start, k);
+                        if (byRank[r].size() > 1) {
+                            for (const Card& alt : byRank[r]) {
+                                if (alt.suit() != firstSuit) {
+                                    v[k] = alt;
+                                    allSameSuit = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!allSameSuit) {
+                    addIfLegal(ComboType::Straight, start, 0, std::move(v));
+                }
             }
         }
     }

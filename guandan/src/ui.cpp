@@ -407,6 +407,7 @@ void GuandanApp::onButtonClicked(int id) {
             selectedIds_.clear();
             cachedHints_.clear();
             hintIndex_ = -1;
+            cursorIdx_ = 0;
             cpuTimer_ = 0.7f;
             autoSave();
             break;
@@ -419,6 +420,7 @@ void GuandanApp::onButtonClicked(int id) {
                 selectedIds_.clear();
                 cachedHints_.clear();
                 hintIndex_ = -1;
+                syncSelectionWithHand();
                 cpuTimer_ = 0.75f;
                 showToast(tr("已恢复上次对局", "Resumed saved game"), 1.5f);
             } else {
@@ -519,6 +521,7 @@ void GuandanApp::onButtonClicked(int id) {
                 if (engine_.humanReturnTribute(Card{ selectedIds_[0] }, err)) {
                     audio_.playSfx(SfxId::CardPlay);
                     selectedIds_.clear();
+                    syncSelectionWithHand();
                     cpuTimer_ = 0.8f;
                     autoSave();
                 } else {
@@ -532,6 +535,7 @@ void GuandanApp::onButtonClicked(int id) {
             selectedIds_.clear();
             cachedHints_.clear();
             hintIndex_ = -1;
+            cursorIdx_ = 0;
             cpuTimer_ = 0.8f;
             autoSave();
             break;
@@ -541,6 +545,7 @@ void GuandanApp::onButtonClicked(int id) {
             selectedIds_.clear();
             cachedHints_.clear();
             hintIndex_ = -1;
+            cursorIdx_ = 0;
             cpuTimer_ = 0.8f;
             autoSave();
             break;
@@ -550,6 +555,12 @@ void GuandanApp::onButtonClicked(int id) {
             selectedIds_.clear();
             cachedHints_.clear();
             hintIndex_ = -1;
+            cursorIdx_ = 0;
+            draggingCards_ = false;
+            lastDragCardIdx_ = -1;
+            pressedBtnId_ = 0;
+            stickDirX_ = 0;
+            stickDirY_ = 0;
             refreshSaveAvailability();
             break;
         default:
@@ -811,10 +822,10 @@ void GuandanApp::handleKeyOrButton(int action) {
             onButtonClicked(ph == Phase::TributeReturn ? BTN_RETURN_TRIBUTE : BTN_PLAY);
             break;
         case ACT_PASS:
-            onButtonClicked(BTN_PASS);
+            if (ph == Phase::Playing && engine_.currentTurn() == 0) onButtonClicked(BTN_PASS);
             break;
         case ACT_HINT:
-            onButtonClicked(BTN_HINT);
+            if (ph == Phase::Playing && engine_.currentTurn() == 0) onButtonClicked(BTN_HINT);
             break;
         case ACT_SORT:
             onButtonClicked(BTN_SORT);
@@ -838,6 +849,11 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             break;
         case SDL_APP_WILLENTERBACKGROUND:
         case SDL_APP_TERMINATING:
+            draggingCards_ = false;
+            lastDragCardIdx_ = -1;
+            pressedBtnId_ = 0;
+            stickDirX_ = 0;
+            stickDirY_ = 0;
             autoSave();
             audio_.setPaused(true);
             break;
@@ -1383,8 +1399,8 @@ void GuandanApp::renderTitleScreen() {
         drawButton(b);
     }
 
-    font_.drawText("v3.19  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.19  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+    font_.drawText("v3.20  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText("v3.20  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {

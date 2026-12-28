@@ -413,7 +413,16 @@ static int soundPlayLua(lua_State *L) {
 			case AL_PAUSED:
 				SDL_LockMutex(s->sound->mutex);
 				SDL_CondSignal(s->sound->cond); /*wake up loader*/
+#ifdef __ANDROID__
+				{
+					extern int alcompat_is_paused(void);
+					if (!alcompat_is_paused()) {
+						SDL_CondWaitTimeout(s->sound->cond, s->sound->mutex, 100);
+					}
+				}
+#else
 				SDL_CondWait(s->sound->cond, s->sound->mutex); /*wait until loader has queued initial buffers (if necessary), it will have gone to sleep when this returns because the source isn't playing yet*/
+#endif
 				alSourcePlay(s->source);
 				SDL_CondSignal(s->sound->cond); /*wake up loader again (it will stay awake this time since the source is playing now)*/
 				SDL_UnlockMutex(s->sound->mutex);

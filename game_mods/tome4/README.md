@@ -55,6 +55,11 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.39:**
+  - **Android (3rd Adversarial Audit Fixes):**
+    - Fixed `onDestroy()` / Recents-kill ANR & UI-thread Lua race by letting `SDL_QUIT` pass through `event_filter()` directly to `SDLThread` on Android (never calling `game:onQuit()` on the Java UI thread or swallowing `SDL_QUIT`).
+    - Made `SDL_APP_WILLENTERBACKGROUND` / `WILLENTERFOREGROUND` the sole authority for `s_android_bg` so stale queued `FOCUS_LOST` / `MINIMIZED` events after a rapid pause→resume never re-pause or trigger a duplicate save.
+    - Guarded `music.c:soundPlayLua()`'s `SDL_CondWait` with `!alcompat_is_paused()` + `100 ms` timeout to prevent a mid-tick pause deadlock, and ordered `ToME4Activity.onWindowFocusChanged()` audio state updates before `super`.
 - **v0.38:**
   - **Android (Final QA Sign-Off Fixes):** Added `s_android_bg_saving` guard to both `on_redraw()` and `redraw_now()` so `Savefile:saveGame()` / `saveWorld()` can never invoke GL/EGL calls during background auto-save, and synchronized `loaderShouldExit` checks/writes under `s_pause_mutex` (`alcompat_wait_if_paused_cb` / `alcompat_signal_under_pause_lock`) to eliminate any lost-wakeup race between `streamingLoader` and `soundCollectLua`.
 - **v0.37:**

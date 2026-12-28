@@ -85,10 +85,10 @@ public class ToME4Activity extends SDLActivity {
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
         mWindowFocused = hasFocus;
-        if (hasFocus) enableImmersiveMode();
         updateAudioState();
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) enableImmersiveMode();
     }
 
     private void enableImmersiveMode() {

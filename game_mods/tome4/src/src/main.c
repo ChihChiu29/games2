@@ -412,6 +412,12 @@ static void android_enter_foreground(void)
 int event_filter(void *userdata, SDL_Event* event)
 {
 #ifdef __ANDROID__
+	if (event->type == SDL_QUIT) {
+		/* Never touch Lua from Java UI thread or swallow SDL_QUIT on Android,
+		 * otherwise SDLActivity.onDestroy() deadlocks in mSDLThread.join(). */
+		alcompat_set_paused(0);
+		return 1;
+	}
 	if (event->type == SDL_APP_WILLENTERBACKGROUND || event->type == SDL_APP_DIDENTERBACKGROUND) {
 		if (s_main_thread_id != 0 && SDL_ThreadID() == s_main_thread_id) {
 			android_save_if_ingame();
@@ -2157,12 +2163,11 @@ int main(int argc, char *argv[])
 				case SDL_WINDOWEVENT_RESTORED:
 				case SDL_WINDOWEVENT_FOCUS_GAINED:
 					SDL_SetModState(KMOD_NONE);
-#ifdef __ANDROID__
-					android_enter_foreground();
-#endif
+#ifndef __ANDROID__
 					/* break from idle */
 					//printf("[EVENT HANDLER]: Got a SHOW/FOCUS_GAINED event, restoring full FPS.\n");
 					handleIdleTransition(0);
+#endif
 					break;
 
 				case SDL_WINDOWEVENT_HIDDEN:
@@ -2171,8 +2176,10 @@ int main(int argc, char *argv[])
 					/* go idle */
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
-					android_save_if_ingame();
-					android_enter_background();
+					/* Only auto-save if still genuinely backgrounded (ignores stale queued events after fast resume) */
+					if (s_android_bg && !s_android_bg_saved) {
+						android_save_if_ingame();
+					}
 #else
 					//printf("[EVENT HANDLER]: Got a HIDDEN/FOCUS_LOST event, going idle.\n");
 					handleIdleTransition(1);

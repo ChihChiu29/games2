@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.36 (Round 6 Task #7: Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards — OTA Only)
+- **Live Cost & Coloring Everywhere (`CombatScreen.tsx`):** Replaced `descriptionOverride={formatLiveCardDescription(...)}` with `liveMetrics={computeLiveCardMetrics(...)}` on both `floating-drag-card` and `combat-choice-overlay` `CardView` instances so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
+
 ### Content v4.2.35 (Round 6 Task #6: Suppress `LETHAL` Badge on Unplayable Cards — OTA Only)
 - **Playable-Only `LETHAL` Indicators (`CombatScreen.tsx`):** Gated `showLethal` on `!enemyTurnBusy && !combat.forceEndTurn && isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy or restricted unplayable cards never flash false `LETHAL` badges on enemies.
 

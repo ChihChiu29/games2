@@ -3,7 +3,6 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { isCardInClassPool, resolveCard } from '../../engine/cards';
 import {
   computeLiveCardMetrics,
-  formatLiveCardDescription,
   isCardPlayableInCombat,
   previewEnemyIntentDamage,
 } from '../../engine/combat';
@@ -1367,7 +1366,7 @@ export function CombatScreen({
             card={draggedCardInst}
             def={draggedCardDef}
             playable
-            descriptionOverride={formatLiveCardDescription(
+            liveMetrics={computeLiveCardMetrics(
               state,
               combat,
               draggedCardInst,
@@ -1448,7 +1447,7 @@ export function CombatScreen({
                     playable
                     selected={isPicked}
                     onClick={toggleChoiceCard}
-                    descriptionOverride={formatLiveCardDescription(state, combat, card, def, null)}
+                    liveMetrics={computeLiveCardMetrics(state, combat, card, def, null)}
                   />
                 </div>
               );

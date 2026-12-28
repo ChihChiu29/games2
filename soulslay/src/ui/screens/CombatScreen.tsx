@@ -965,8 +965,11 @@ export function CombatScreen({
                 (Boolean(selectedCardUid) && hoveredEnemyUid === enemy.uid));
             const showLethal =
               enemy.hp > 0 &&
+              !enemyTurnBusy &&
+              !combat.forceEndTurn &&
               focusedCardInst &&
               focusedCardDef &&
+              isCardPlayableInCombat(combat, focusedCardInst, registry) &&
               (resolveCard(focusedCardInst, focusedCardDef).target === 'all_enemies' || isActivelyPointedAt) &&
               computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
             const intentStatusId = intent.status ?? null;

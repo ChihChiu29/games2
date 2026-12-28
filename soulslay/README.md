@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.35 (Round 6 Task #6: Suppress `LETHAL` Badge on Unplayable Cards — OTA Only)
+- **Playable-Only `LETHAL` Indicators (`CombatScreen.tsx`):** Gated `showLethal` on `!enemyTurnBusy && !combat.forceEndTurn && isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy or restricted unplayable cards never flash false `LETHAL` badges on enemies.
+
 ### Content v4.2.34 (Round 6 Task #5: Delete Zero-Stack `strength`/`dexterity`/`focus_orb` Status Entries — OTA Only)
 - **Clean Status Maps (`combat.ts`, `engine.test.ts`):** Updated `addStatus` to delete any status key when `next === 0` (while preserving negative `< 0` stacks for `strength`, `dexterity`, and `focus_orb`) so bogus `0` badges never linger after temporary buffs/debuffs expire; added 57th Vitest test.
 

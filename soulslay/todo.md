@@ -18,8 +18,8 @@
 - [done@2026-12-27 15:58] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)** — Emit `status_applied` VFX + combat log for enemy-applied debuffs & self-buffs in `resolveSingleEnemyTurn`, and emit `heal` VFX + log when `Regen` heals the player in `beginPlayerTurn`.
 - [done@2026-12-27 16:00] **4. Route `ignoreBlock: true` Damage to `totalUnblockableDmg` in `computeLiveCardMetrics` (`combat.ts`, `engine.test.ts`)** — Ensure `nb_spectral_lance` and `rg_radiant_lance` ignore enemy Block when computing `isLethal`.
 - [done@2026-12-27 16:02] **5. Delete Zero-Stack `strength`, `dexterity`, and `focus_orb` Entries in `addStatus` (`combat.ts`, `engine.test.ts`)** — When `next === 0`, delete the key from the status map (while still allowing negative values `< 0`) so bogus `0` status pills never linger on unit plates.
-- [ongoing] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)** — Gate `showLethal` on `isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy unplayable AoE/attack cards never flash false `LETHAL` badges.
-- [not started] **7. Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards (`CombatScreen.tsx`)** — Replace `descriptionOverride` with `liveMetrics={computeLiveCardMetrics(...)}` so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
+- [done@2026-12-27 16:04] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)** — Gate `showLethal` on `isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy unplayable AoE/attack cards never flash false `LETHAL` badges.
+- [ongoing] **7. Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards (`CombatScreen.tsx`)** — Replace `descriptionOverride` with `liveMetrics={computeLiveCardMetrics(...)}` so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
 
 ---
 

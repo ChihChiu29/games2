@@ -55,7 +55,8 @@ GuandanApp::~GuandanApp() { shutdown(); }
 bool GuandanApp::init(const std::string& assetDir, const std::string& savePath) {
     assetDir_ = assetDir;
     savePath_ = savePath;
-    // Prevent SDL2 from synthesizing mouse events from touch (avoids double taps on Android/Switch)
+    // Prevent SDL2 (including SDL 2.0.7 on Android) from synthesizing mouse events from touch
+    SDL_SetHint("SDL_ANDROID_SEPARATE_MOUSE_AND_TOUCH", "1");
     SDL_SetHint("SDL_TOUCH_MOUSE_EVENTS", "0");
     SDL_SetHint("SDL_MOUSE_TOUCH_EVENTS", "0");
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
@@ -418,6 +419,8 @@ void GuandanApp::onButtonClicked(int id) {
             cachedHints_.clear();
             hintIndex_ = -1;
             cursorIdx_ = 0;
+            bombFlashTimer_ = 0.0f;
+            toastTimer_ = 0.0f;
             cpuTimer_ = 0.7f;
             autoSave();
             break;
@@ -427,6 +430,7 @@ void GuandanApp::onButtonClicked(int id) {
             if (hasSave_ && engine_.loadFromFile(savePath_)) {
                 showRulesModal_ = false;
                 modalFocusIdx_ = 0;
+                bombFlashTimer_ = 0.0f;
                 sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
                 selectedIds_.clear();
                 cachedHints_.clear();
@@ -554,6 +558,8 @@ void GuandanApp::onButtonClicked(int id) {
             cachedHints_.clear();
             hintIndex_ = -1;
             cursorIdx_ = 0;
+            bombFlashTimer_ = 0.0f;
+            toastTimer_ = 0.0f;
             cpuTimer_ = 0.8f;
             autoSave();
             break;
@@ -565,6 +571,8 @@ void GuandanApp::onButtonClicked(int id) {
             cachedHints_.clear();
             hintIndex_ = -1;
             cursorIdx_ = 0;
+            bombFlashTimer_ = 0.0f;
+            toastTimer_ = 0.0f;
             cpuTimer_ = 0.8f;
             autoSave();
             break;
@@ -577,6 +585,8 @@ void GuandanApp::onButtonClicked(int id) {
             hintIndex_ = -1;
             cursorIdx_ = 0;
             modalFocusIdx_ = 0;
+            bombFlashTimer_ = 0.0f;
+            toastTimer_ = 0.0f;
             draggingCards_ = false;
             lastDragCardIdx_ = -1;
             pressedBtnId_ = 0;
@@ -942,6 +952,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             }
             break;
         case SDL_MOUSEBUTTONDOWN:
+            if (ev.button.which == SDL_TOUCH_MOUSEID) break;
             if (ev.button.button == SDL_BUTTON_LEFT) {
                 int winW = viewW_, winH = viewH_;
                 SDL_GetWindowSize(window_, &winW, &winH);
@@ -951,6 +962,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             }
             break;
         case SDL_MOUSEMOTION:
+            if (ev.motion.which == SDL_TOUCH_MOUSEID) break;
             if (ev.motion.state & SDL_BUTTON_LMASK) {
                 int winW = viewW_, winH = viewH_;
                 SDL_GetWindowSize(window_, &winW, &winH);
@@ -960,6 +972,7 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             }
             break;
         case SDL_MOUSEBUTTONUP:
+            if (ev.button.which == SDL_TOUCH_MOUSEID) break;
             if (ev.button.button == SDL_BUTTON_LEFT) {
                 int winW = viewW_, winH = viewH_;
                 SDL_GetWindowSize(window_, &winW, &winH);

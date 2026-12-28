@@ -99,13 +99,10 @@ void AudioEngine::setPaused(bool paused) {
 
 void AudioEngine::setMuted(bool muted) {
     muted_.store(muted);
-    {
-        std::lock_guard<std::mutex> lk(mutex_);
-        activeVoices_.clear();
-    }
-    if (!muted && dev_ != 0) {
+    if (dev_ != 0) {
         SDL_LockAudioDevice(dev_);
-        bgmFadeIn_ = 0.0f;
+        activeVoices_.clear();
+        if (!muted) bgmFadeIn_ = 0.0f;
         SDL_UnlockAudioDevice(dev_);
     }
 }
@@ -115,11 +112,12 @@ void AudioEngine::playSfx(SfxId id) {
     size_t idx = static_cast<size_t>(id);
     if (idx >= sfxBank_.size()) return;
 
-    std::lock_guard<std::mutex> lk(mutex_);
+    SDL_LockAudioDevice(dev_);
     if (activeVoices_.size() >= 16) {
         activeVoices_.erase(activeVoices_.begin());
     }
     activeVoices_.push_back(ActiveVoice{ &sfxBank_[idx], 0, 0.85f });
+    SDL_UnlockAudioDevice(dev_);
 }
 
 void AudioEngine::buildSfxBank() {
@@ -302,8 +300,6 @@ void AudioEngine::mix(float* outStereo, int numFrames) {
         50,  0,  0,  0, 57,  0,  0,  0,   47,  0,  0,  0, 54,  0,  0,  0,
         43,  0,  0,  0, 50,  0,  0,  0,   45,  0,  0,  0, 50,  0,  0,  0
     };
-
-    std::lock_guard<std::mutex> lk(mutex_);
 
     for (int f = 0; f < numFrames; ++f) {
         if (--stepSamplesLeft_ <= 0) {

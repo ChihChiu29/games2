@@ -4,7 +4,6 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
-#include <mutex>
 #include <vector>
 
 namespace gd {
@@ -64,7 +63,6 @@ private:
 
     SDL_AudioDeviceID dev_ = 0;
     std::atomic<bool> muted_{ false };
-    std::mutex mutex_;
     uint32_t rng_ = 0x5A17C3D1u;
 
     std::vector<std::vector<float>> sfxBank_;

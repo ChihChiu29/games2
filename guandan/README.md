@@ -32,6 +32,10 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.23**: Critical Android SDL 2.0.7 touch double-fire fix & polish:
+  - **Android Touch (`ui.cpp`):** Added `SDL_SetHint("SDL_ANDROID_SEPARATE_MOUSE_AND_TOUCH", "1")` and filtered `ev.button.which == SDL_TOUCH_MOUSEID` / `ev.motion.which == SDL_TOUCH_MOUSEID` in `handleEvent()`, eliminating synthetic mouse-event double-firing on Android SDL 2.0.7 (which could toggle cards twice per tap or re-open the Rules modal on `✕`).
+  - **UI State (`ui.cpp`):** Cleared `bombFlashTimer_` and `toastTimer_` across `BTN_NEW_GAME`, `BTN_RESUME`, `BTN_NEXT_ROUND`, `BTN_NEW_MATCH`, and `BTN_MENU`.
+  - **Audio (`audio.h`, `audio.cpp`):** Removed redundant `std::mutex` from the real-time `mix()` callback and standardized on `SDL_LockAudioDevice(dev_)` in `playSfx()` and `setMuted()`.
 - **v3.22**: Perfectionist QA audit fixes (15 items across UI, input, rules, audio, and build):
   - **UI & Typography:** Auto-fitted English bomb callout text (`4-Bomb!`..`4-Joker Bomb!`) inside the 120px crimson wax seal and medallion labels (`"Master"`) inside 104px difficulty coins; offset active toast below the bomb callout seal so they never overlap; updated Rules modal text to `6-to-10 Bomb` / `6~10 炸`.
   - **Touch, Pointer & Gamepad Input:** Switched buttons to fire on `PointerUp` (supports drag-off cancel and prevents `?`→`✕` pressed-state bleed); added single-finger `SDL_FingerID` tracking so secondary palm/finger touches cannot cancel card drag-select; added `Menu` button + `Left`/`Right` focus navigation on both `RoundOver` and `MatchOver` modals; prevented analog stick Y-axis from clobbering X-axis repeat timer; added TributeReturn 0-card toast and consistent `ACT_PLAY` turn gating; added `ButtonClick` SFX on Android Back closing Rules and guarded `BTN_CLEAR` SFX.

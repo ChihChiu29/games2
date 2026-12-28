@@ -143,12 +143,11 @@ static uint16_t map_touch(float fx, float fy) {
         if (fy < 0.68f) m |= IN_UP;   else if (fy > 0.80f) m |= IN_DOWN;
         return m;
     }
-    /* Bottom-right 4-button action cluster (Bottom: J=Punch, K=Kick; Top: I=Jump, L=Block) */
+    /* Bottom-right action cluster (Bottom: J=Punch, K=Kick; Top: L=Jump) */
     if (fx > 0.55f && fy > 0.45f) {
         if (fx < 0.76f && fy > 0.72f)  return IN_PUNCH;
         if (fx >= 0.76f && fy > 0.72f) return IN_KICK;
-        if (fx < 0.76f && fy <= 0.72f) return IN_JMP;
-        return IN_BLOCK;
+        return IN_JMP;
     }
     return 0;
 }
@@ -230,8 +229,7 @@ uint16_t input_poll(void) {
     if (k[SDL_SCANCODE_S] || k[SDL_SCANCODE_DOWN])   m |= IN_DOWN;
     if (k[SDL_SCANCODE_J] || k[SDL_SCANCODE_Z])      m |= IN_PUNCH;
     if (k[SDL_SCANCODE_K] || k[SDL_SCANCODE_X])      m |= IN_KICK;
-    if (k[SDL_SCANCODE_I] || k[SDL_SCANCODE_SPACE])  m |= IN_JMP;
-    if (k[SDL_SCANCODE_L] || k[SDL_SCANCODE_C])      m |= IN_BLOCK;
+    if (k[SDL_SCANCODE_L] || k[SDL_SCANCODE_SPACE])  m |= IN_JMP;
     if (k[SDL_SCANCODE_Q] || k[SDL_SCANCODE_U])      m |= IN_WPN_PREV;
     if (k[SDL_SCANCODE_E] || k[SDL_SCANCODE_O])      m |= IN_WPN_NEXT;
     if (k[SDL_SCANCODE_RETURN])                      m |= IN_START;

@@ -474,86 +474,47 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
         /* POISE BREAK! */
         e->poise = e->max_poise;
         e->state = ST_STUNNED;
-        e->state_timer = 55;
+        e->state_timer = e->is_boss ? 50 : 60;
+        e->vx = dir * (e->is_boss ? 1.0f : 1.8f);
         spawn_ftext(g, e->x - 14, e->y - 44, "STUNNED!", SH_INK);
         sound_play(SFX_PARRY);
-    } else if (!e->is_boss && !e->elite) {
-        if (knock) {
-            e->state = ST_KNOCKDOWN; e->state_timer = 38;
-            e->vx = dir * 2.5f; e->vz = 3.0f;
-        } else if (e->state != ST_STUNNED) {
-            /* Preserve ST_STUNNED riposte window on light hits! Heavy-poise kicks shove enemies back! */
-            e->state = ST_HURT; e->state_timer = (poise_dmg >= 26) ? 16 : 11;
-            e->vx = dir * ((poise_dmg >= 26) ? 3.4f : 0.6f);
+    } else if (e->state != ST_STUNNED) {
+        /* Double Dragon-style hitstun scaled by enemy resistance:
+         * Normal mobs reel hard on every hit; Elites resist more; Bosses take a brief flinch. */
+        if (!e->is_boss && !e->elite) {
+            if (knock) {
+                e->state = ST_KNOCKDOWN; e->state_timer = 40;
+                e->vx = dir * 2.6f; e->vz = 3.0f;
+            } else {
+                int heavy = (poise_dmg >= 24);
+                e->state = ST_HURT;
+                e->state_timer = heavy ? 28 : 20;
+                e->vx = dir * (heavy ? 3.2f : 1.1f);
+            }
+        } else if (e->elite) {
+            int heavy = (knock || poise_dmg >= 20);
+            e->state = ST_HURT;
+            e->state_timer = heavy ? 14 : 9;
+            e->vx = dir * (heavy ? 1.4f : 0.5f);
+        } else {
+            /* Boss: brief hit-confirm flinch (doesn't allow infinite light stunlock) */
+            int heavy = (knock || poise_dmg >= 24);
+            if (heavy || e->state != ST_WINDUP) {
+                e->state = ST_HURT;
+                e->state_timer = heavy ? 11 : 6;
+                e->vx = dir * (heavy ? 0.8f : 0.25f);
+            }
         }
     }
 }
 
 static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, int attacker_idx) {
+    (void)poise_dmg;
+    (void)attacker_idx;
     Fighter *p = &g->player;
     if (p->invuln > 0 || p->state == ST_DEAD) return;
 
-    /* BLOCK & PARRY CHECK (L key)! */
-    if (p->state == ST_BLOCK) {
-        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
-        if (p->parry_window > 0) {
-            /* CLEAN PARRY! 0 dmg, 0 weapon durability lost, HUGE enemy Stun/Poise damage! */
-            p->state = ST_PARRY_OK;
-            p->state_timer = 12;
-            p->invuln = 20 + (g->art_collected[ART_GHOST_STEP] ? 10 : 0);
-            g->hitstop = 6;
-            g->lcd_invert = 2;
-            sound_play(SFX_PARRY);
-            spawn_ftext(g, p->x - 12, p->y - 44, "PARRY!", SH_INK);
-            if (attacker_idx >= 0 && attacker_idx < MAX_ENEMIES && g->enemies[attacker_idx].active) {
-                Fighter *ae = &g->enemies[attacker_idx];
-                ae->poise -= 60 + g->attr_grd * 12;
-                if (ae->poise <= 0) {
-                    ae->poise = ae->max_poise;
-                    ae->state = ST_STUNNED;
-                    ae->state_timer = 65;
-                    spawn_ftext(g, ae->x - 14, ae->y - 44, "STUNNED!", SH_INK);
-                }
-            }
-            if (g->art_collected[ART_MIRROR_PARRY]) {
-                spawn_proj(g, 1, 0, MOD_THUNDER, p->x + p->facing * 12, p->y, 12.0f, p->facing * 5.2f, 22, 25);
-            }
-            return;
-        }
-        /* Standard Block: weapon vs hand mitigation + durability consumption + guard-break! */
-        int pct = WPN_BLOCK_PCT[wc];
-        dmg = (dmg * (100 - pct)) / 100;
-        if (dmg < 1) dmg = 1;
-        p->poise -= (poise_dmg + 1) / 2;
-        if (wc != WPN_NONE && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
-            if (g->bag[g->eq_wpn].dur > 0) g->bag[g->eq_wpn].dur--;
-            if (g->bag[g->eq_wpn].dur == 0) {
-                spawn_ftext(g, p->x - 14, p->y - 44, "WPN BROKE!", SH_INK);
-                sound_play(SFX_HEAVY);
-                for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-                g->bag_count--;
-                g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
-            }
-        }
-        p->hp -= dmg;
-        if (p->hp > 0) {
-            if (p->poise <= 0) {
-                /* Player Guard Break! */
-                p->poise = p->max_poise;
-                p->state = ST_STUNNED;
-                p->state_timer = 40;
-                p->invuln = 0;
-                g->shake = 6;
-                sound_play(SFX_HEAVY);
-                spawn_ftext(g, p->x - 18, p->y - 44, "GUARD BREAK!", SH_INK);
-            } else {
-                sound_play(SFX_BLOCK);
-                spawn_ftext(g, p->x - 10, p->y - 40, "BLOCK!", SH_INK);
-            }
-            return;
-        }
-        dmg = 0; /* Already subtracted chip damage; avoid double-subtracting below! */
-    }
+    /* Block/Parry removed — hits apply directly. */
 
     p->hp -= dmg;
     p->grab_target = -1;
@@ -1040,17 +1001,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Block / Tap-to-Parry (L) — WPN_SAI grants +5f parry window! */
-    if (inp & IN_BLOCK) {
-        if (tap & IN_BLOCK) {
-            int sai_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].wclass == WPN_SAI) ? 6 : 0;
-            p->parry_window = 8 + sai_bonus + (g->art_collected[ART_GHOST_STEP] ? 4 : 0);
-        }
-        p->state = ST_BLOCK;
-        goto clamp_p;
-    } else if (p->state == ST_BLOCK) {
-        p->state = ST_IDLE;
-    }
+    /* Block/Parry removed — L is now Jump! */
 
     /* J (Punch / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
     if (tap & IN_PUNCH) {

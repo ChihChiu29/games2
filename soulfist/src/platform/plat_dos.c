@@ -98,8 +98,7 @@ uint16_t input_poll(void) {
     if (g_keys[0x1F] || g_keys[0x50]) m |= IN_DOWN;
     if (g_keys[0x24] || g_keys[0x2C]) m |= IN_PUNCH; /* J / Z */
     if (g_keys[0x25] || g_keys[0x2D]) m |= IN_KICK;  /* K / X */
-    if (g_keys[0x17] || g_keys[0x39]) m |= IN_JMP;   /* I / Space */
-    if (g_keys[0x26] || g_keys[0x2E]) m |= IN_BLOCK; /* L / C */
+    if (g_keys[0x26] || g_keys[0x39]) m |= IN_JMP;   /* L / Space */
     if (g_keys[0x10] || g_keys[0x16]) m |= IN_WPN_PREV; /* Q / U */
     if (g_keys[0x12] || g_keys[0x18]) m |= IN_WPN_NEXT; /* E / O */
     if (g_keys[0x1C]) m |= IN_START;

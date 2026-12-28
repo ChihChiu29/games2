@@ -6,8 +6,7 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 - **`WASD`** (or Arrows): 2.5D Movement
 - **`J`**: Punch / Weapon Swing / Grab-Knee-Throw / Interact with Shrine or Drop
 - **`K`**: Kick / Heavy Sweep / Flying Jump Kick (also deletes save slot on Title / drops weapon in Bag)
-- **`I`**: Jump
-- **`L`**: Block / Tap-to-Parry (0 dmg, 0 durability loss, heavy enemy Stun/Poise break!)
+- **`L`** (or `Space`): Jump
 - **`Q` / `E`** (or `U` / `O`): Cycle 10-slot BotW Weapon Bag (or switch 4-color Theme Palette on Title!)
 - **`TAB` / `M`**: Open in-game **Gear, Skills & Relics** loadout screen anytime
 - **`ESC`**: Pause (`RESUME`, `GEAR & SKILLS`, `THEME PALETTE`, `SAVE & QUIT`)
@@ -30,6 +29,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.37:** Restored *Double Dragon*-style enemy hitstun scaled by resistance (normal mobs: `20f` light / `28f` heavy kick / `40f` knockdown; Elites: `9f`/`14f` flinch; Bosses: `6f`/`11f` flinch; poise break: `60f`/`50f` `ST_STUNNED`), removed player Block/Parry completely, and remapped **`L`** (plus `Space`) to **Jump**.
 - **v0.36:** Reworked build structure for **Web (Emscripten WASM / itch.io)**, **PC (Linux SDL2)**, and **Android (NDK arm64-v8a)** targets — `./build.sh` now defaults to `web` for fast iteration (`./build.sh stable` builds `pc` + `android`; `./build.sh dos` kept as legacy optional). Added `src/platform/web_shell.html` (crisp pixelated 320×200 cabinet, fullscreen button, key-scroll guard, key legend) and `#ifdef __EMSCRIPTEN__` 60 Hz main loop + `IDBFS` save persistence + audio unlock in `src/platform/plat_sdl.c`. Updated `src/android/CMakeLists.txt` to accept configurable `SDL2_INCLUDE_DIR`/`SDL2_LIB` from `portlibs/android/sdl2`.
 - **v0.35:** Fixed active `RELICS` tab diamond icon contrast in `gb_menu_tabs_icons()` (now draws crisp `SH_INK` silhouette with `SH_PALE` glint on the active `SH_PALE` tab background).
 - **v0.34:** Bonfire chase/clearing rule, icon-driven RPG menus, and **16-color Scene 1 preview palette** — (1) removed the invisible bonfire sanctuary leash so enemies who spot the player can chase right into the bonfire area (they still never spawn near bonfires); added a visible dithered shadow clearing region (`SHRINE_CLEAR_RADIUS = 140px`) and blocked bonfire use until all nearby enemies are cleared (`"ENEMIES NEARBY!"` / `"CLEAR ENEMIES NEAR FIRE!"`); (2) replaced text-heavy menu lists with chunky 1990 NES/GB icon-driven arcade/RPG UI: pixel icons on all tabs, stats (`Heart`, `Fist`, `Boot`, `Shield`, `Star`), Pause tiles (`Play`, `Sword`, `Palette` swatches, `Exit`), a **5×2 Visual Cartridge Weapon Grid** showing live weapon sprites/durability/`E` badge, and a **4×3 Visual Relic Shrine Grid**; (3) added a 7th theme preset **`16C DEMO S1`** using palette banks (`PAL_BANK_UI/BG/HERO/ENEMY/BOSS/FIRE`) to render **Intro Scene 0 & Area 1 (*Ashen Slums*)** in rich 16-bit-style GBC/SNES color ramps with zero sprite duplication, so players can toggle directly against 4-shade `GB CLASSIC`.

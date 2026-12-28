@@ -172,6 +172,8 @@ Every weapon and martial-arts attack MUST obey these playtest-proven tactile rul
 
 ## 4. Complete 12-Class Weapon Roster Specification
 
+> **Zero-Duplicate Rule (Weapons & Skills):** Quality over quantity. Every weapon class and every combo skill MUST occupy a distinct mechanical, visual, and tactile niche (reach, cadence, hitbox shape, and signature payoff). **If two weapons or two skills feel similar in play, remove one of them**—never pad the roster with redundant stat-tweaked variants.
+
 Every weapon must have an unmistakable **silhouette**, **rhythm**, **signature mechanic**, and **tactile identity**.
 
 | Class | Combo Len | Cadence (S/A/R per step) | Reach (px) | Signature Mechanic & Visual Feel |

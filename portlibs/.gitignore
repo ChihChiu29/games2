@@ -1,3 +1,4 @@
 switch/luajit-src/
 djgpp/
+emsdk/
 *.o

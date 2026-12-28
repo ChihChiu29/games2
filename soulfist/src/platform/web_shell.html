@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SOUL FIST v{{VERSION}}</title>
+  <style>
+    :root {
+      --ink: #071820;
+      --teal: #336856;
+      --mint: #88c170;
+      --pale: #e1f8d0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--ink);
+      color: var(--pale);
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .cabinet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      max-width: 1280px;
+      padding: 8px;
+      gap: 8px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px;
+      border: 2px solid var(--teal);
+      background: #0b242c;
+      font-size: 12px;
+      letter-spacing: 1px;
+    }
+    .brand {
+      color: var(--pale);
+      font-weight: bold;
+    }
+    .ver {
+      color: var(--mint);
+      margin-left: 8px;
+      font-size: 11px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button.btn {
+      background: var(--teal);
+      color: var(--pale);
+      border: 2px solid var(--mint);
+      padding: 3px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+    button.btn:hover {
+      background: var(--mint);
+      color: var(--ink);
+    }
+    .screen-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 320 / 200;
+      border: 3px solid var(--teal);
+      background: var(--ink);
+      box-shadow: 0 0 0 2px #020a0e, 0 12px 32px rgba(0, 0, 0, 0.7);
+    }
+    canvas#canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+      background: var(--ink);
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--ink);
+      color: var(--pale);
+      gap: 10px;
+      font-size: 14px;
+      letter-spacing: 2px;
+      pointer-events: none;
+    }
+    #loading.hidden { display: none; }
+    .bar-track {
+      width: 220px;
+      height: 12px;
+      border: 2px solid var(--mint);
+      background: #0b242c;
+      padding: 2px;
+    }
+    #bar-fill {
+      width: 15%;
+      height: 100%;
+      background: var(--pale);
+      transition: width 0.15s ease;
+    }
+    .legend {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 14px;
+      font-size: 11px;
+      color: var(--mint);
+      letter-spacing: 0.5px;
+    }
+    .legend b {
+      color: var(--ink);
+      background: var(--mint);
+      padding: 0 4px;
+      margin-right: 3px;
+    }
+    @media (max-width: 600px) {
+      .cabinet { padding: 4px; gap: 4px; }
+      .topbar { font-size: 11px; padding: 3px 6px; }
+      .legend { font-size: 10px; gap: 4px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cabinet">
+    <div class="topbar">
+      <div><span class="brand">SOUL FIST</span><span class="ver">v{{VERSION}}</span></div>
+      <div class="actions">
+        <button class="btn" id="fs-btn" type="button">FULLSCREEN</button>
+      </div>
+    </div>
+
+    <div class="screen-wrap" id="screen-wrap">
+      <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+      <div id="loading">
+        <div>LOADING SOUL FIST...</div>
+        <div class="bar-track"><div id="bar-fill"></div></div>
+        <div id="status" style="font-size:11px;color:#88c170;">INIT WASM</div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><b>WASD</b>MOVE</span>
+      <span><b>J</b>PUNCH</span>
+      <span><b>K</b>KICK</span>
+      <span><b>I</b>JUMP</span>
+      <span><b>L</b>BLOCK</span>
+      <span><b>Q/E</b>WEAPON</span>
+      <span><b>TAB</b>GEAR</span>
+      <span><b>ENTER</b>START</span>
+      <span><b>ESC</b>PAUSE</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById('canvas');
+      var loading = document.getElementById('loading');
+      var barFill = document.getElementById('bar-fill');
+      var statusEl = document.getElementById('status');
+      var fsBtn = document.getElementById('fs-btn');
+      var wrap = document.getElementById('screen-wrap');
+
+      // Prevent browser scrolling / tab-focus jumps on game keys.
+      window.addEventListener('keydown', function (e) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' ', 'Tab'].indexOf(e.key) !== -1 ||
+            ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(e.code) !== -1) {
+          e.preventDefault();
+        }
+        canvas.focus();
+      }, { passive: false });
+
+      canvas.addEventListener('pointerdown', function () { canvas.focus(); });
+
+      fsBtn.addEventListener('click', function () {
+        if (!document.fullscreenElement) {
+          (wrap.requestFullscreen || wrap.webkitRequestFullscreen || function () {}).call(wrap);
+        } else {
+          (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+        }
+        canvas.focus();
+      });
+
+      window.Module = {
+        canvas: canvas,
+        print: function (text) { console.log(text); },
+        printErr: function (text) { console.error(text); },
+        setStatus: function (text) {
+          if (!text) {
+            barFill.style.width = '100%';
+            loading.classList.add('hidden');
+            canvas.focus();
+            return;
+          }
+          var m = text.match(/\((\d+(\.\d+)?)\/(\d+)\)/);
+          if (m) {
+            var pct = Math.min(100, Math.round((parseFloat(m[1]) / parseFloat(m[3])) * 100));
+            barFill.style.width = pct + '%';
+          }
+          statusEl.textContent = text;
+        },
+        onRuntimeInitialized: function () {
+          barFill.style.width = '100%';
+          loading.classList.add('hidden');
+          canvas.focus();
+        }
+      };
+    })();
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

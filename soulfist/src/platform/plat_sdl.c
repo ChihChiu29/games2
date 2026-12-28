@@ -3,6 +3,9 @@
 #include <SDL.h>
 #include <math.h>
 #include <string.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 static SDL_Window   *g_win = NULL;
 static SDL_Renderer *g_ren = NULL;
@@ -340,13 +343,106 @@ void sound_tick(int mode) {
     SDL_UnlockAudioDevice(g_audio_dev);
 }
 
+typedef struct {
+    Game     *g;
+    uint16_t  prev;
+    uint64_t  freq;
+    uint64_t  last_tick;
+    double    accum;
+} LoopCtx;
+
+#ifdef __EMSCRIPTEN__
+static Game *g_web_game = NULL;
+static int   g_web_audio_unlocked = 0;
+
+EMSCRIPTEN_KEEPALIVE void web_on_saves_ready(void) {
+    if (g_web_game && g_web_game->screen == GS_TITLE) {
+        save_refresh_slots(g_web_game);
+    }
+}
+
+static void web_init_idbfs(Game *g) {
+    g_web_game = g;
+    save_set_path("/saves/soulfist.sav");
+    EM_ASM({
+        try {
+            FS.mkdir('/saves');
+        } catch (e) {}
+        try {
+            FS.mount(IDBFS, {}, '/saves');
+            FS.syncfs(true, function (err) {
+                if (!err && typeof Module !== 'undefined' && Module._web_on_saves_ready) {
+                    Module._web_on_saves_ready();
+                }
+            });
+        } catch (e) {}
+    });
+}
+
+static void web_sync_idbfs(void) {
+    EM_ASM({
+        try {
+            FS.syncfs(false, function (err) {});
+        } catch (e) {}
+    });
+}
+
+static void main_loop_step(void *arg) {
+    LoopCtx *ctx = (LoopCtx *)arg;
+    uint64_t now = SDL_GetPerformanceCounter();
+    double dt = (double)(now - ctx->last_tick) / (double)ctx->freq;
+    ctx->last_tick = now;
+    if (dt > 0.1) dt = 0.1;
+    if (dt < 0.0) dt = 0.0;
+    ctx->accum += dt;
+
+    const double step_sec = 1.0 / 60.0;
+    int steps = 0;
+    int did_step = 0;
+    while (ctx->accum >= step_sec && steps < 4) {
+        uint16_t inp = input_poll();
+        if (!g_web_audio_unlocked && inp != 0 && g_audio_dev) {
+            SDL_PauseAudioDevice(g_audio_dev, 0);
+            g_web_audio_unlocked = 1;
+        }
+        game_update(ctx->g, inp, ctx->prev);
+        ctx->prev = inp;
+        ctx->accum -= step_sec;
+        steps++;
+        did_step = 1;
+    }
+    if (did_step) {
+        static int sync_tick = 0;
+        game_render(ctx->g);
+        fb_flip();
+        if (++sync_tick >= 180) {
+            sync_tick = 0;
+            web_sync_idbfs();
+        }
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     Game g;
     fb_init();
+#ifdef __EMSCRIPTEN__
+    web_init_idbfs(&g);
+#endif
     game_init(&g);
     input_init();
     sound_init();
+#ifdef __EMSCRIPTEN__
+    static LoopCtx ctx;
+    ctx.g = &g;
+    ctx.prev = 0;
+    ctx.freq = SDL_GetPerformanceFrequency();
+    ctx.last_tick = SDL_GetPerformanceCounter();
+    ctx.accum = 0.0;
+    emscripten_set_main_loop_arg(main_loop_step, &ctx, 0, 1);
+    return 0;
+#else
     uint16_t prev = 0;
     uint64_t freq = SDL_GetPerformanceFrequency();
     uint64_t step = freq / 60; /* Exact 60 Hz fixed-step pacing! */
@@ -371,4 +467,5 @@ int main(int argc, char **argv) {
     input_shutdown();
     fb_shutdown();
     return 0;
+#endif
 }

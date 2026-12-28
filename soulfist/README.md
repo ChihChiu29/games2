@@ -17,13 +17,19 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
   - Kick-branch: `→→ + K` / `←← + K`, `↓↑ + K`, `↓→ + K`
 
 ## Build
+Going forward, **iteration builds target `web` only**, while **stable releases** also build `pc` and `android`.
 ```bash
-./build.sh         # Builds DOSBox-Pure release/soulfist_<VERSION>.zip + native Linux SDL2
-./build.sh dos     # Builds iPad/DOSBox-Pure .zip only
-./build.sh linux   # Builds native Linux SDL2 test binary (build_tmp/soulfist_linux)
+./build.sh         # Default (iteration): Web / WASM (itch.io) -> release/soulfist_<VERSION>_web.zip
+./build.sh web     # Web / WASM (Emscripten SDL2 + IDBFS saves)
+./build.sh pc      # PC (Linux SDL2) -> build_tmp/soulfist_linux & release/soulfist_<VERSION>_pc_linux.zip
+./build.sh android # Android (arm64-v8a NDK libmain.so via CMake + portlibs/android/sdl2)
+./build.sh stable  # Stable release targets: pc + android
+./build.sh all     # web + pc + android
+./build.sh dos     # Legacy optional DOSBox-Pure .zip
 ```
 
 ## Changelog
+- **v0.36:** Reworked build structure for **Web (Emscripten WASM / itch.io)**, **PC (Linux SDL2)**, and **Android (NDK arm64-v8a)** targets — `./build.sh` now defaults to `web` for fast iteration (`./build.sh stable` builds `pc` + `android`; `./build.sh dos` kept as legacy optional). Added `src/platform/web_shell.html` (crisp pixelated 320×200 cabinet, fullscreen button, key-scroll guard, key legend) and `#ifdef __EMSCRIPTEN__` 60 Hz main loop + `IDBFS` save persistence + audio unlock in `src/platform/plat_sdl.c`. Updated `src/android/CMakeLists.txt` to accept configurable `SDL2_INCLUDE_DIR`/`SDL2_LIB` from `portlibs/android/sdl2`.
 - **v0.35:** Fixed active `RELICS` tab diamond icon contrast in `gb_menu_tabs_icons()` (now draws crisp `SH_INK` silhouette with `SH_PALE` glint on the active `SH_PALE` tab background).
 - **v0.34:** Bonfire chase/clearing rule, icon-driven RPG menus, and **16-color Scene 1 preview palette** — (1) removed the invisible bonfire sanctuary leash so enemies who spot the player can chase right into the bonfire area (they still never spawn near bonfires); added a visible dithered shadow clearing region (`SHRINE_CLEAR_RADIUS = 140px`) and blocked bonfire use until all nearby enemies are cleared (`"ENEMIES NEARBY!"` / `"CLEAR ENEMIES NEAR FIRE!"`); (2) replaced text-heavy menu lists with chunky 1990 NES/GB icon-driven arcade/RPG UI: pixel icons on all tabs, stats (`Heart`, `Fist`, `Boot`, `Shield`, `Star`), Pause tiles (`Play`, `Sword`, `Palette` swatches, `Exit`), a **5×2 Visual Cartridge Weapon Grid** showing live weapon sprites/durability/`E` badge, and a **4×3 Visual Relic Shrine Grid**; (3) added a 7th theme preset **`16C DEMO S1`** using palette banks (`PAL_BANK_UI/BG/HERO/ENEMY/BOSS/FIRE`) to render **Intro Scene 0 & Area 1 (*Ashen Slums*)** in rich 16-bit-style GBC/SNES color ramps with zero sprite duplication, so players can toggle directly against 4-shade `GB CLASSIC`.
 - **v0.33:** Added a full `SH_INK` silhouette outline around the bouncing NES City Map pointer arrow in `draw_city_map_panel()` so it pops cleanly over bright `SH_PALE` map terrain (e.g. above Area 3 *Sunken Crypts*) as well as dark water/buildings.

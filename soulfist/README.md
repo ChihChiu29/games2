@@ -29,6 +29,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.45:** Overhauled combat pacing and 1v1 AI to mimic authentic **Double Dragon** feel — (1) switched `IRON RONIN` from `AI_ASSASSIN` (which spammed backflips and armored dashes) to honest `AI_BRAWLER` spacing (`0.44f` walk, `38px` Odachi slash, `18f` readable telegraph, `38f` recovery); (2) fixed the 1v1 flanking bug where slot-0 enemies walked *through* the player to reach the left side, and stopped enemies from walking in place when squared up (`ST_IDLE`); (3) scaled the entire enemy & boss roster walk speeds to authentic *Double Dragon* range (`0.36f–0.56f`); (4) tuned player footwork (`1.08f`), chunky hitstop (`4/5/7f`) with combo-locking hitstun (`32–36f`, `0.25–0.32f` reel), intentional clinch grab (reeling/dizzy or bare-handed), and classic Jump Kick (`z <= 28`, `32px` reach).
 - **v0.44:** Enabled **256-color NES-era palette banks** (`THEME_16C_DEMO`) by default across all screens, areas, and `/test.html`, replacing the default 4-shade GB mint palette with distinct per-layer color banks (`UI`, `BG`, `HERO`, `ENEMY`, `BOSS`, `FIRE`).
 - **v0.43:** Slowed `IRON RONIN` walk speed from `0.86f` to `0.46f` px/frame to match classic *Double Dragon* enemy pacing (deliberate ~40–50% of player speed).
 - **v0.42:** Fixed invisible player in `/test.html` (`game_start_test_arena()` was missing `player.active = 1`, `player.is_player = 1`, `player.grab_target = -1`) and changed the test arena to a clean **1v1 duel** against a single `IRON RONIN`.

@@ -562,11 +562,11 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
 
     spawn_burst(g, e->x - dir * 6, e->y, e->z + 18, SH_INK, knock ? 10 : 6);
     sound_play(knock ? SFX_HEAVY : SFX_PUNCH);
-    g->hitstop = knock ? 6 : (poise_dmg >= 18 ? 4 : 3);
+    g->hitstop = knock ? 7 : (poise_dmg >= 20 ? 5 : 4);
     if (knock) g->shake = 5;
     else if (poise_dmg >= 20) g->shake = 3;
 
-    /* Every hit drives unmistakable victim hitstop vibration & inverse silhouette flash! */
+    /* Every hit drives unmistakable Double Dragon hitstop vibration & inverse silhouette flash! */
     e->hitstop_shake = (uint8_t)(g->hitstop + 2);
     e->hurt_flash = knock ? 14 : 11;
     e->hurt_pose = (poise_dmg >= 20 || knock) ? 2 : 1; /* 1=HURT_HI head-snap, 2=HURT_LO gut-hunch */
@@ -609,18 +609,18 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
             int tough = (def->poise >= 55);
             if (knock) {
                 e->state = ST_KNOCKDOWN;
-                e->state_timer = tough ? 38 : 42;
-                e->vx = dir * (tough ? 2.3f : 2.8f);
-                e->vz = tough ? 2.8f : 3.2f;
+                e->state_timer = tough ? 40 : 44;
+                e->vx = dir * (tough ? 2.3f : 2.6f);
+                e->vz = tough ? 2.9f : 3.2f;
                 e->bounced = 0;
                 e->juggle_count = 0;
-                if (e->ai_cd < 30) e->ai_cd = 30;
+                if (e->ai_cd < 36) e->ai_cd = 36;
             } else {
                 int heavy = (poise_dmg >= 24);
                 e->state = ST_HURT;
-                e->state_timer = tough ? (heavy ? 26 : 18) : (heavy ? 34 : 28);
-                e->vx = dir * (heavy ? (tough ? 1.9f : 2.8f) : (tough ? 0.35f : 0.45f));
-                if (e->ai_cd < (tough ? 20 : 26)) e->ai_cd = tough ? 20 : 26;
+                e->state_timer = tough ? (heavy ? 30 : 24) : (heavy ? 36 : 32);
+                e->vx = dir * (heavy ? (tough ? 1.6f : 2.2f) : (tough ? 0.25f : 0.32f));
+                if (e->ai_cd < (tough ? 26 : 32)) e->ai_cd = tough ? 26 : 32;
             }
         } else if (e->elite) {
             int heavy = (knock || poise_dmg >= 20);
@@ -673,6 +673,7 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     p->grab_target = -1;
     g->combo_hits = 0;
     sound_play(SFX_HURT);
+    g->hitstop = knock ? 6 : 4;
     g->shake = 5;
 
     /* Artifact: Ashen Heart survives 1 fatal blow per Shrine rest */
@@ -1261,8 +1262,8 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         } else if ((tap & IN_PUNCH) && p->state == ST_JUMP) {
             p->state = ST_AIR_PUNCH; p->hit_done = 0; sound_play(SFX_PUNCH);
         }
-        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done && p->z <= 24.0f) {
-            if (player_melee_hit(g, 28.0f, 15 + g->attr_agi * 2, 22, 1,
+        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done && p->z <= 28.0f) {
+            if (player_melee_hit(g, 32.0f, 16 + g->attr_agi * 2, 24, 1,
                                  g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE,
                                  p->state == ST_AIR_PUNCH)) {
                 p->hit_done = 1;
@@ -1417,28 +1418,31 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* I (Jump) */
+    /* L / Space (Jump — classic Double Dragon arc!) */
     if (tap & IN_JMP) {
         p->state = ST_JUMP;
-        p->vz = 4.8f + g->attr_agi * 0.08f;
-        p->vx = (inp & IN_RIGHT) ? 1.55f : ((inp & IN_LEFT) ? -1.55f : 0.0f);
+        p->vz = 4.6f + g->attr_agi * 0.08f;
+        p->vx = (inp & IN_RIGHT) ? 1.45f : ((inp & IN_LEFT) ? -1.45f : 0.0f);
         goto clamp_p;
     }
 
-    /* 2.5D Walking (weighty 1990 GB Double Dragon pace!) + Auto-Clinch Grab */
-    float spd = 1.28f + g->attr_agi * 0.04f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.28f : 0.0f);
+    /* 2.5D Walking (grounded Double Dragon pace!) + Intentional Clinch Grab (on reeling/dizzy or bare-handed) */
+    float spd = 1.08f + g->attr_agi * 0.03f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.24f : 0.0f);
     float mx = 0.0f, my = 0.0f;
     if (inp & IN_LEFT)  { mx = -spd; p->facing = -1; }
     if (inp & IN_RIGHT) { mx =  spd; p->facing =  1; }
-    if (inp & IN_UP)    my = -spd * 0.60f;
-    if (inp & IN_DOWN)  my =  spd * 0.60f;
+    if (inp & IN_UP)    my = -spd * 0.58f;
+    if (inp & IN_DOWN)  my =  spd * 0.58f;
     if (mx != 0.0f || my != 0.0f) {
         p->x += mx; p->y += my;
         p->state = ST_WALK; p->anim_timer++;
+        int bare_handed = (g->eq_wpn < 0 || g->eq_wpn >= g->bag_count);
         for (int i = 0; i < MAX_ENEMIES; i++) {
             Fighter *e = &g->enemies[i];
             if (!e->active || e->is_boss || e->elite) continue;
-            if (e->state != ST_IDLE && e->state != ST_WALK && e->state != ST_STUNNED) continue;
+            int can_grab = (e->state == ST_HURT || e->state == ST_STUNNED) ||
+                           (bare_handed && (e->state == ST_IDLE || e->state == ST_WALK));
+            if (!can_grab) continue;
             if (fabsf(e->x - p->x) < 12.0f && fabsf(e->y - p->y) < 9.0f) {
                 p->state = ST_GRAB; p->grab_target = i; p->grab_knees = 0; p->state_timer = 80;
                 p->facing = (e->x >= p->x) ? 1 : -1;
@@ -1651,6 +1655,7 @@ static void update_enemies(Game *g) {
                 } else {
                     float dx = (p->x - e->x) * e->facing;
                     float reach = (def->ai == AI_POKER) ? 44.0f :
+                                  (def->wclass == WPN_ODACHI) ? 38.0f :
                                   (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD || def->wclass == WPN_STAFF) ? 42.0f : 28.0f;
                     if (dx >= -6.0f && dx <= reach && fabsf(p->y - e->y) <= 14.0f && p->z < 12.0f) {
                         damage_player(g, def->dmg, 16, e->facing, (e->is_boss || e->elite), i);
@@ -1664,7 +1669,7 @@ static void update_enemies(Game *g) {
                     e->z = 2.0f; e->vz = 1.4f;
                 }
                 e->state = ST_IDLE;
-                e->ai_cd = diff_ai_cd(g, (e->boss_phase == 2) ? 20 : 32);
+                e->ai_cd = diff_ai_cd(g, (e->boss_phase == 2) ? 22 : 38);
             }
             continue;
         }
@@ -1744,20 +1749,26 @@ static void update_enemies(Game *g) {
                 e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = diff_windup(g, 20); active_atks++; continue;
             } else if (def->ai == AI_JUMPER && adx < 85.0f && ady <= 16.0f) {
                 e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = diff_windup(g, 18); active_atks++; continue;
+            } else if (def->wclass == WPN_ODACHI && adx <= 38.0f && ady <= 12.0f) {
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 18); active_atks++; continue;
             } else if (adx <= 28.0f && ady <= 11.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 15); active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 16); active_atks++; continue;
             }
         }
 
         float spd = def->speed * diff_speed_mult(g) * (e->boss_phase == 2 ? 1.25f : 1.0f);
         if (e->shock_timer > 0) spd *= 0.5f; /* MOD_THUNDER shock slows enemy! */
-        int flank = (i & 1) ? 1 : -1;
+        /* Double Dragon spacing: approach player's nearest side (never walk through player in 1v1!) */
+        int near_side = (e->x >= p->x) ? 1 : -1;
+        int flank = (i == 0) ? near_side : ((i & 1) ? -near_side : near_side);
         float dist = (def->ai == AI_THROWER) ? 95.0f :
                      (def->ai == AI_POKER) ? 40.0f :
-                     (def->ai == AI_ASSASSIN) ? 52.0f : 24.0f;
+                     (def->wclass == WPN_ODACHI) ? 34.0f :
+                     (def->ai == AI_ASSASSIN) ? 48.0f : 24.0f;
         float tx = p->x + flank * dist;
-        if (fabsf(tx - e->x) > 5.0f) e->x += (tx > e->x) ? spd : -spd;
-        if (fabsf(dy) > 4.0f) e->y += (dy > 0) ? spd * 0.6f : -spd * 0.6f;
+        int moved = 0;
+        if (fabsf(tx - e->x) > 6.0f) { e->x += (tx > e->x) ? spd : -spd; moved = 1; }
+        if (fabsf(dy) > 5.0f) { e->y += (dy > 0) ? spd * 0.60f : -spd * 0.60f; moved = 1; }
 
         /* Soft Separation Force: keep living enemies from stacking pixel-on-pixel */
         for (int o = 0; o < MAX_ENEMIES; o++) {
@@ -1777,7 +1788,8 @@ static void update_enemies(Game *g) {
             if (e->x < g->lock_x + 14.0f) e->x = g->lock_x + 14.0f;
             if (e->x > g->lock_x + SCREEN_W - 14.0f) e->x = g->lock_x + SCREEN_W - 14.0f;
         }
-        e->state = ST_WALK; e->anim_timer++;
+        if (moved) { e->state = ST_WALK; e->anim_timer++; }
+        else       { e->state = ST_IDLE; }
     }
 }
 

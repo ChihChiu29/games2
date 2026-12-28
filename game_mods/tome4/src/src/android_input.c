@@ -273,6 +273,38 @@ void android_input_set_mouse(SDL_Window *window, int x, int y)
     push_mouse_motion(x, y, x - old_x, y - old_y);
 }
 
+static void push_mouse_button(Uint8 button, int down, int x, int y);
+
+void android_input_reset(void)
+{
+    if (s_pending_release_btn != 0) {
+        Uint8 btn = s_pending_release_btn;
+        s_pending_release_btn = 0;
+        s_pending_release_ticks = 0;
+        push_mouse_button(btn, 0, (int)s_cursor_x, (int)s_cursor_y);
+    }
+    if (s_left_down) {
+        push_mouse_button(SDL_BUTTON_LEFT, 0, (int)s_cursor_x, (int)s_cursor_y);
+    }
+    if (s_right_down) {
+        push_mouse_button(SDL_BUTTON_RIGHT, 0, (int)s_cursor_x, (int)s_cursor_y);
+    }
+    memset(s_fingers, 0, sizeof(s_fingers));
+    s_tp_max_fingers = 0;
+    s_tp_moved = 0.0f;
+    s_tp_scrolled = 0;
+    s_tp_dragging = 0;
+    s_tp_last_tap_ticks = 0;
+    s_scroll_accum = 0.0f;
+    s_ctrl_active = 0;
+    s_shift_mode = 0;
+    s_clear_mod_ticks = 0;
+    s_last_bar_idx = -1;
+    s_last_kbd_row = -1;
+    s_last_kbd_col = -1;
+    SDL_SetModState(KMOD_NONE);
+}
+
 static void push_mouse_motion(int x, int y, int xrel, int yrel)
 {
     SDL_Event ev;
@@ -350,7 +382,16 @@ static SDL_Scancode ascii_to_scancode(int key)
     if (key >= 'A' && key <= 'Z') return (SDL_Scancode)(SDL_SCANCODE_A + (key - 'A'));
     if (key >= '1' && key <= '9') return (SDL_Scancode)(SDL_SCANCODE_1 + (key - '1'));
     switch (key) {
-    case '0': return SDL_SCANCODE_0;
+    case '0': case ')': return SDL_SCANCODE_0;
+    case '!': return SDL_SCANCODE_1;
+    case '@': return SDL_SCANCODE_2;
+    case '#': return SDL_SCANCODE_3;
+    case '$': return SDL_SCANCODE_4;
+    case '%': return SDL_SCANCODE_5;
+    case '^': return SDL_SCANCODE_6;
+    case '&': return SDL_SCANCODE_7;
+    case '*': return SDL_SCANCODE_8;
+    case '(': return SDL_SCANCODE_9;
     case ' ': return SDL_SCANCODE_SPACE;
     case SDLK_RETURN: return SDL_SCANCODE_RETURN;
     case SDLK_BACKSPACE: return SDL_SCANCODE_BACKSPACE;
@@ -716,6 +757,11 @@ int android_input_filter_event(SDL_Window *window, SDL_Event *event)
 
         if (role == 2) {
             push_mouse_button(SDL_BUTTON_RIGHT, 0, (int)s_cursor_x, (int)s_cursor_y);
+            s_last_bar_idx = -1;
+        } else if (role == 3) {
+            s_last_bar_idx = -1;
+            s_last_kbd_row = -1;
+            s_last_kbd_col = -1;
         } else if (role == 0) {
             int remaining = count_game_fingers();
             if (remaining < 2) s_scroll_accum = 0.0f;
@@ -1007,6 +1053,7 @@ void android_input_draw_overlay(SDL_Window *window)
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
 
     if (was_tex) glEnable(GL_TEXTURE_2D);
     if (was_depth) glEnable(GL_DEPTH_TEST);

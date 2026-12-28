@@ -144,7 +144,22 @@ static int enable(lua_State *L)
 		while (bkg_realw < w) bkg_realw *= 2;
 		while (bkg_realh < h) bkg_realh *= 2;
 		glTexImage2D(GL_TEXTURE_2D, 0, 3, bkg_realw, bkg_realh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+#if defined(__ANDROID__) || defined(__SWITCH__)
+		{
+			int aw = 0, ah = 0;
+			SDL_GetWindowSize(window, &aw, &ah);
+#ifdef __ANDROID__
+			extern int android_input_bar_height(int win_h);
+			int bar_y = android_input_bar_height(ah);
+#else
+			extern int switch_input_bar_height(int win_h);
+			int bar_y = switch_input_bar_height(ah);
+#endif
+			glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, bar_y, w, h);
+		}
+#else
 		glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+#endif
 		printf("Make wait background texture %d : %dx%d (%d, %d)\n", bkg_t, w, h, bkg_realw, bkg_realh);
 
 #if !defined(__SWITCH__) && !defined(__ANDROID__)

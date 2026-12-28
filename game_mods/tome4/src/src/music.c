@@ -340,10 +340,13 @@ static int soundCollectLua(lua_State *L) {
 			extern void alcompat_signal_under_pause_lock(void (*set_fn)(void *), void *ctx);
 			alcompat_signal_under_pause_lock(sound_set_exit_cb, s);
 		}
-#else
-		s->loaderShouldExit = 1;
-#endif
 		SDL_CondSignal(s->cond);
+#else
+		SDL_LockMutex(s->mutex);
+		s->loaderShouldExit = 1;
+		SDL_CondSignal(s->cond);
+		SDL_UnlockMutex(s->mutex);
+#endif
 		SDL_WaitThread(s->loaderThread, NULL);
 		SDL_DestroyCond(s->cond);
 		SDL_DestroyMutex(s->mutex);
@@ -426,6 +429,8 @@ static int soundPlayLua(lua_State *L) {
 						SDL_CondWaitTimeout(s->sound->cond, s->sound->mutex, 100);
 					}
 				}
+#elif defined(__SWITCH__)
+				SDL_CondWaitTimeout(s->sound->cond, s->sound->mutex, 100);
 #else
 				SDL_CondWait(s->sound->cond, s->sound->mutex); /*wait until loader has queued initial buffers (if necessary), it will have gone to sleep when this returns because the source isn't playing yet*/
 #endif

@@ -300,6 +300,7 @@ static int s_ctrl_active = 0;   /* one-shot Ctrl */
 static int s_clear_mod_ticks = 0;
 static int s_last_kbd_row = -1;
 static int s_last_kbd_col = -1;
+static SDL_FingerID s_touch_finger_id = 0;
 
 /* Synthetic event tag so our own pushed events pass straight through */
 static int s_injecting = 0;
@@ -329,6 +330,44 @@ static Uint32 current_mouse_mask(void)
     if (s_left_down) mask |= SDL_BUTTON_LMASK;
     if (s_right_down) mask |= SDL_BUTTON_RMASK;
     return mask;
+}
+
+void switch_input_get_mouse(int *x, int *y, int *buttons)
+{
+    if (x) *x = (int)s_cursor_x;
+    if (y) *y = (int)s_cursor_y;
+    if (buttons) *buttons = (int)current_mouse_mask();
+}
+
+static void push_mouse_motion(int x, int y, int xrel, int yrel);
+
+void switch_input_clamp_cursor(int win_w, int win_h)
+{
+    if (win_w <= 0) win_w = 1280;
+    if (win_h <= 0) win_h = 720;
+    if (s_cursor_x < 0.0f) s_cursor_x = 0.0f;
+    if (s_cursor_x >= (float)win_w) s_cursor_x = (float)(win_w - 1);
+    if (s_cursor_y < 0.0f) s_cursor_y = 0.0f;
+    if (s_cursor_y >= (float)win_h) s_cursor_y = (float)(win_h - 1);
+}
+
+void switch_input_set_mouse(SDL_Window *window, int x, int y)
+{
+    int win_w = 1280, win_h = 720;
+    if (window) SDL_GetWindowSize(window, &win_w, &win_h);
+    if (win_w <= 0) win_w = 1280;
+    if (win_h <= 0) win_h = 720;
+    int max_y = win_h - switch_input_bar_height(win_h) - 1;
+    if (max_y < 0) max_y = 0;
+    if (x < 0) x = 0;
+    if (x >= win_w) x = win_w - 1;
+    if (y < 0) y = 0;
+    if (y > max_y) y = max_y;
+    int old_x = (int)s_cursor_x;
+    int old_y = (int)s_cursor_y;
+    s_cursor_x = (float)x;
+    s_cursor_y = (float)y;
+    push_mouse_motion(x, y, x - old_x, y - old_y);
 }
 
 static void push_mouse_motion(int x, int y, int xrel, int yrel)
@@ -372,7 +411,7 @@ static void push_key(SDL_Keycode sym, SDL_Scancode scancode, int down)
     ev.key.repeat = 0;
     ev.key.keysym.sym = sym;
     ev.key.keysym.scancode = scancode;
-    ev.key.keysym.mod = KMOD_NONE;
+    ev.key.keysym.mod = SDL_GetModState();
     s_injecting = 1;
     SDL_PushEvent(&ev);
     s_injecting = 0;
@@ -397,7 +436,16 @@ static SDL_Scancode ascii_to_scancode(int key)
     if (key >= 'A' && key <= 'Z') return (SDL_Scancode)(SDL_SCANCODE_A + (key - 'A'));
     if (key >= '1' && key <= '9') return (SDL_Scancode)(SDL_SCANCODE_1 + (key - '1'));
     switch (key) {
-    case '0': return SDL_SCANCODE_0;
+    case '0': case ')': return SDL_SCANCODE_0;
+    case '!': return SDL_SCANCODE_1;
+    case '@': return SDL_SCANCODE_2;
+    case '#': return SDL_SCANCODE_3;
+    case '$': return SDL_SCANCODE_4;
+    case '%': return SDL_SCANCODE_5;
+    case '^': return SDL_SCANCODE_6;
+    case '&': return SDL_SCANCODE_7;
+    case '*': return SDL_SCANCODE_8;
+    case '(': return SDL_SCANCODE_9;
     case ' ': return SDL_SCANCODE_SPACE;
     case SDLK_RETURN: return SDL_SCANCODE_RETURN;
     case SDLK_BACKSPACE: return SDL_SCANCODE_BACKSPACE;
@@ -496,23 +544,38 @@ static void trigger_kbd_key(const KbdKey *k)
     int shifted = (s_shift_mode > 0);
     int code = shifted ? k->shift_key : k->key;
     SDL_Scancode sc = ascii_to_scancode(code);
-    SDL_Keycode sym = (code >= 'A' && code <= 'Z') ? (SDL_Keycode)(code + 32) : (SDL_Keycode)code;
+    SDL_Keycode sym;
+    if (code >= 'A' && code <= 'Z') sym = (SDL_Keycode)(code + 32);
+    else if (code == '<') sym = SDLK_COMMA;
+    else if (code == '>') sym = SDLK_PERIOD;
+    else sym = (SDL_Keycode)code;
 
+    int needs_shift = shifted || (code >= 'A' && code <= 'Z') ||
+        (code == '<' || code == '>' || code == '?' || code == '!' || code == '@' ||
+         code == '#' || code == '$' || code == '%' || code == '^' || code == '&' ||
+         code == '*' || code == '(' || code == ')' || code == '_' || code == '+' ||
+         code == '{' || code == '}' || code == '|' || code == ':' || code == '"' ||
+         code == '~');
+
+    SDL_Keymod mod = KMOD_NONE;
+    if (s_ctrl_active) mod = (SDL_Keymod)(mod | KMOD_LCTRL);
+    if (needs_shift)   mod = (SDL_Keymod)(mod | KMOD_LSHIFT);
+
+    SDL_SetModState(mod);
     if (s_ctrl_active) {
-        SDL_SetModState(KMOD_LCTRL);
         push_key(sym, sc, 1);
         push_key(sym, sc, 0);
         s_ctrl_active = 0;
         s_clear_mod_ticks = 2;
     } else if (code >= 32 && code <= 126) {
-        SDL_SetModState(KMOD_NONE);
         push_key(sym, sc, 1);
         push_text_char((char)code);
         push_key(sym, sc, 0);
+        if (mod != KMOD_NONE) s_clear_mod_ticks = 2;
     } else {
-        SDL_SetModState(KMOD_NONE);
         push_key(sym, sc, 1);
         push_key(sym, sc, 0);
+        if (mod != KMOD_NONE) s_clear_mod_ticks = 2;
     }
 
     /* One-shot shift resets after typing one character */
@@ -690,15 +753,31 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
         switch (event->jbutton.button) {
         case SW_BTN_X:
             /* X = Left Click at virtual cursor (or click on-screen [KB] / keyboard key) */
-            if (point_in_overlay(cx, cy, win_w, win_h)) {
-                if (down) handle_overlay_press(cx, cy, win_w, win_h);
+            if (!down && s_left_down) {
+                SDL_SetModState(KMOD_NONE);
+                push_mouse_motion(cx, cy, 0, 0);
+                push_mouse_button(SDL_BUTTON_LEFT, 0, cx, cy);
                 return 1;
             }
+            if (point_in_overlay(cx, cy, win_w, win_h)) {
+                if (down) handle_overlay_press(cx, cy, win_w, win_h);
+                else { s_last_bar_idx = -1; s_last_kbd_row = -1; s_last_kbd_col = -1; }
+                return 1;
+            }
+            SDL_SetModState(KMOD_NONE);
             push_mouse_motion(cx, cy, 0, 0);
             push_mouse_button(SDL_BUTTON_LEFT, down, cx, cy);
             return 1;
         case SW_BTN_Y:
-            /* Y = Right Click at virtual cursor */
+            /* Y = Right Click at virtual cursor (ignored over overlay unless releasing) */
+            if (!down && s_right_down) {
+                SDL_SetModState(KMOD_NONE);
+                push_mouse_motion(cx, cy, 0, 0);
+                push_mouse_button(SDL_BUTTON_RIGHT, 0, cx, cy);
+                return 1;
+            }
+            if (point_in_overlay(cx, cy, win_w, win_h)) return 1;
+            SDL_SetModState(KMOD_NONE);
             push_mouse_motion(cx, cy, 0, 0);
             push_mouse_button(SDL_BUTTON_RIGHT, down, cx, cy);
             return 1;
@@ -712,10 +791,12 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
                 if (down) set_kbd_open(0);
                 return 1;
             }
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, down);
             return 1;
         case SW_BTN_A:
             /* A = Confirm / Enter */
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_RETURN, SDL_SCANCODE_RETURN, down);
             return 1;
         case SW_BTN_L:
@@ -731,24 +812,30 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
             s_dpad_right = down;
             return 1;
         case SW_BTN_DUP:
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_UP, SDL_SCANCODE_UP, down);
             return 1;
         case SW_BTN_DDOWN:
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_DOWN, SDL_SCANCODE_DOWN, down);
             return 1;
         case SW_BTN_R:
             /* R = Rest */
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_r, SDL_SCANCODE_R, down);
             return 1;
         case SW_BTN_ZR:
             /* ZR = Auto-explore */
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_z, SDL_SCANCODE_Z, down);
             return 1;
         case SW_BTN_PLUS:
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, down);
             return 1;
         case SW_BTN_MINUS:
             /* Minus = Inventory / Equipment */
+            SDL_SetModState(KMOD_NONE);
             push_key(SDLK_i, SDL_SCANCODE_I, down);
             return 1;
         default:
@@ -757,6 +844,7 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
     }
 
     case SDL_FINGERDOWN: {
+        if (s_touch_active) return 1; /* ignore secondary fingers so LMB/RCLK never get stuck */
         int px = (int)(event->tfinger.x * (float)win_w);
         int py = (int)(event->tfinger.y * (float)win_h);
         if (px < 0) px = 0;
@@ -770,6 +858,7 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
         s_cursor_y = (float)py;
         s_cursor_visible = 1;
         s_touch_active = 1;
+        s_touch_finger_id = event->tfinger.fingerId;
 
         if (handle_overlay_press(px, py, win_w, win_h)) {
             s_touch_in_overlay = 1;
@@ -787,10 +876,12 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
             push_mouse_motion(px, py, px - old_x, py - old_y);
         } else if (s_bar_rclk_armed || s_dpad_left || s_l1) {
             s_touch_mode = TOUCH_MODE_RIGHT;
+            SDL_SetModState(KMOD_NONE);
             push_mouse_motion(px, py, px - old_x, py - old_y);
             push_mouse_button(SDL_BUTTON_RIGHT, 1, px, py);
         } else {
             s_touch_mode = TOUCH_MODE_LEFT;
+            SDL_SetModState(KMOD_NONE);
             push_mouse_motion(px, py, px - old_x, py - old_y);
             push_mouse_button(SDL_BUTTON_LEFT, 1, px, py);
         }
@@ -798,7 +889,7 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
     }
 
     case SDL_FINGERMOTION: {
-        if (!s_touch_active) return 1;
+        if (!s_touch_active || event->tfinger.fingerId != s_touch_finger_id) return 1;
         int px = (int)(event->tfinger.x * (float)win_w);
         int py = (int)(event->tfinger.y * (float)win_h);
         if (px < 0) px = 0;
@@ -817,7 +908,7 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
     }
 
     case SDL_FINGERUP: {
-        if (!s_touch_active) return 1;
+        if (!s_touch_active || event->tfinger.fingerId != s_touch_finger_id) return 1;
         int px = (int)(event->tfinger.x * (float)win_w);
         int py = (int)(event->tfinger.y * (float)win_h);
         if (px < 0) px = 0;
@@ -834,6 +925,10 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
                 push_mouse_button(SDL_BUTTON_RIGHT, 0, px, py);
                 s_bar_rclk_armed = 0; /* one-shot RCLK disarms after right-click */
             }
+        } else {
+            s_last_bar_idx = -1;
+            s_last_kbd_row = -1;
+            s_last_kbd_col = -1;
         }
         s_touch_active = 0;
         s_touch_in_overlay = 0;
@@ -1124,6 +1219,7 @@ void switch_input_draw_cursor(SDL_Window *window)
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
 
     if (was_tex) glEnable(GL_TEXTURE_2D);
     if (was_depth) glEnable(GL_DEPTH_TEST);

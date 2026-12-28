@@ -291,6 +291,8 @@ void glTexImage2D(GLenum target, GLint level, GLint internalFormat, GLsizei widt
 {
     if (!fn_glTexImage2D) return;
     unsigned char *tmp = NULL;
+    GLint prev_unpack = 4;
+    int restore_unpack = 0;
     if (format == GL_BGRA) {
         tmp = swap_rb(pixels, width, height, 4);
         format = GL_RGBA;
@@ -300,13 +302,23 @@ void glTexImage2D(GLenum target, GLint level, GLint internalFormat, GLsizei widt
         tmp = swap_rb(pixels, width, height, 3);
         format = GL_RGB;
         internalFormat = GL_RGB;
-        pixels = tmp ? (const GLvoid *)tmp : pixels;
+        if (tmp) {
+            pixels = (const GLvoid *)tmp;
+            if (fn_glGetIntegerv && fn_glPixelStorei) {
+                fn_glGetIntegerv(GL_UNPACK_ALIGNMENT, &prev_unpack);
+                if (prev_unpack != 1) {
+                    fn_glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                    restore_unpack = 1;
+                }
+            }
+        }
     } else {
         if (internalFormat == 3) internalFormat = GL_RGB;
         else if (internalFormat == 4) internalFormat = GL_RGBA;
         if (internalFormat != (GLint)format) internalFormat = (GLint)format;
     }
     fn_glTexImage2D(target, level, internalFormat, width, height, 0, format, type, pixels);
+    if (restore_unpack) fn_glPixelStorei(GL_UNPACK_ALIGNMENT, prev_unpack);
     if (tmp) free(tmp);
 }
 
@@ -314,6 +326,8 @@ void glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, G
 {
     if (!fn_glTexSubImage2D) return;
     unsigned char *tmp = NULL;
+    GLint prev_unpack = 4;
+    int restore_unpack = 0;
     if (format == GL_BGRA) {
         tmp = swap_rb(pixels, width, height, 4);
         format = GL_RGBA;
@@ -321,9 +335,19 @@ void glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, G
     } else if (format == GL_BGR) {
         tmp = swap_rb(pixels, width, height, 3);
         format = GL_RGB;
-        pixels = tmp ? (const GLvoid *)tmp : pixels;
+        if (tmp) {
+            pixels = (const GLvoid *)tmp;
+            if (fn_glGetIntegerv && fn_glPixelStorei) {
+                fn_glGetIntegerv(GL_UNPACK_ALIGNMENT, &prev_unpack);
+                if (prev_unpack != 1) {
+                    fn_glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                    restore_unpack = 1;
+                }
+            }
+        }
     }
     fn_glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels);
+    if (restore_unpack) fn_glPixelStorei(GL_UNPACK_ALIGNMENT, prev_unpack);
     if (tmp) free(tmp);
 }
 
@@ -370,7 +394,37 @@ void glPixelStorei(GLenum pname, GLint param) { if (fn_glPixelStorei) fn_glPixel
 void glPointSize(GLfloat size) { if (fn_glPointSize) fn_glPointSize(size); }
 void glPopMatrix(void) { if (fn_glPopMatrix) fn_glPopMatrix(); }
 void glPushMatrix(void) { if (fn_glPushMatrix) fn_glPushMatrix(); }
-void glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, GLvoid *pixels) { if (fn_glReadPixels) fn_glReadPixels(x, y, width, height, format, type, pixels); }
+void glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, GLvoid *pixels)
+{
+    if (!fn_glReadPixels || !pixels || width <= 0 || height <= 0) return;
+    if (format == GL_RGB && type == GL_UNSIGNED_BYTE) {
+        /* OpenGL ES 1.1 only guarantees GL_RGBA + GL_UNSIGNED_BYTE for glReadPixels. */
+        size_t count = (size_t)width * (size_t)height;
+        unsigned char *rgba = (unsigned char *)malloc(count * 4);
+        if (rgba) {
+            GLint prev_pack = 4;
+            if (fn_glGetIntegerv) fn_glGetIntegerv(GL_PACK_ALIGNMENT, &prev_pack);
+            if (fn_glPixelStorei && prev_pack != 1) fn_glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            fn_glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+            if (fn_glPixelStorei && prev_pack != 1) fn_glPixelStorei(GL_PACK_ALIGNMENT, prev_pack);
+            size_t row_bytes = (size_t)width * 3;
+            size_t stride = (prev_pack > 1) ? ((row_bytes + (size_t)prev_pack - 1) & ~((size_t)prev_pack - 1)) : row_bytes;
+            unsigned char *dst = (unsigned char *)pixels;
+            for (GLsizei row = 0; row < height; row++) {
+                const unsigned char *s = rgba + (size_t)row * (size_t)width * 4;
+                unsigned char *d = dst + (size_t)row * stride;
+                for (GLsizei col = 0; col < width; col++) {
+                    d[col * 3 + 0] = s[col * 4 + 0];
+                    d[col * 3 + 1] = s[col * 4 + 1];
+                    d[col * 3 + 2] = s[col * 4 + 2];
+                }
+            }
+            free(rgba);
+            return;
+        }
+    }
+    fn_glReadPixels(x, y, width, height, format, type, pixels);
+}
 void glRotatef(GLfloat angle, GLfloat x, GLfloat y, GLfloat z) { if (fn_glRotatef) fn_glRotatef(angle, x, y, z); }
 void glScalef(GLfloat x, GLfloat y, GLfloat z) { if (fn_glScalef) fn_glScalef(x, y, z); }
 void glScissor(GLint x, GLint y, GLsizei width, GLsizei height) { if (fn_glScissor) fn_glScissor(x, y, width, height); }

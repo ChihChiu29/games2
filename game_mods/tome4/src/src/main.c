@@ -314,17 +314,21 @@ typedef struct {
 static volatile int s_android_bg = 0;
 static volatile int s_android_bg_saved = 0;
 static volatile int s_android_bg_saving = 0;
+static volatile int s_android_pending_resize = 0;
+static int s_android_pending_w = 0;
+static int s_android_pending_h = 0;
 static SDL_threadID s_main_thread_id = 0;
 static float s_saved_realtime_freq = 0.0f;
 static int s_saved_display_fps = 0;
 extern Uint32 redraw_timer(Uint32 interval, void *param);
 extern Uint32 realtime_timer(Uint32 interval, void *param);
+extern bool is_waiting(void);
 
 /* Must ONLY be called on SDLThread, never from Java UI thread.
  * Performs a synchronous, headless (no GL/EGL/UI) save directly to disk when truly in-game. */
 static void android_save_if_ingame(void)
 {
-	if (s_android_bg_saved || !L || current_game == LUA_NOREF) return;
+	if (s_android_bg_saved || s_android_bg_saving || is_waiting() || !L || current_game == LUA_NOREF) return;
 	if (s_main_thread_id != 0 && SDL_ThreadID() != s_main_thread_id) return;
 	s_android_bg_saved = 1;
 	int top = lua_gettop(L);
@@ -332,7 +336,8 @@ static void android_save_if_ingame(void)
 		"local g = game "
 		"if g and g.player and not g.player.dead and not g.creating_player "
 		"   and g.level and g.zone and g.save_name and g.save_name ~= '' "
-		"   and g.saveGame and savefile_pipe and config and config.settings then "
+		"   and g.saveGame and savefile_pipe and not savefile_pipe.saving "
+		"   and not coroutine.running() and config and config.settings then "
 		"  local old_shot = g.takeScreenshot "
 		"  local old_bg = config.settings.background_saves "
 		"  local old_fw = savefile_pipe.forceWait "
@@ -412,6 +417,12 @@ static void android_enter_foreground(void)
 
 int event_filter(void *userdata, SDL_Event* event)
 {
+#ifdef __SWITCH__
+	if (event->type == SDL_QUIT) {
+		/* Allow Horizon OS HOME -> Close Software to exit cleanly through romfsExit(). */
+		return 1;
+	}
+#endif
 #ifdef __ANDROID__
 	if (event->type == SDL_QUIT) {
 		/* Never touch Lua from Java UI thread or swallow SDL_QUIT on Android,
@@ -489,6 +500,12 @@ bool on_event(SDL_Event *event)
 		return TRUE;
 	case SDL_KEYDOWN:
 	case SDL_KEYUP:
+#ifdef __ANDROID__
+		if (event->key.keysym.sym == SDLK_AC_BACK) {
+			event->key.keysym.sym = SDLK_ESCAPE;
+			event->key.keysym.scancode = SDL_SCANCODE_ESCAPE;
+		}
+#endif
 		if (current_keyhandler != LUA_NOREF)
 		{
 			lua_rawgeti(L, LUA_REGISTRYINDEX, current_keyhandler);
@@ -587,7 +604,7 @@ bool on_event(SDL_Event *event)
 		if (current_mousehandler != LUA_NOREF)
 		{
 			int x = 0, y = 0;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__SWITCH__)
 			x = (int)(mousex * screen_zoom + 0.5f);
 			y = (int)(mousey * screen_zoom + 0.5f);
 #else
@@ -1346,7 +1363,13 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 		SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
 		window = SDL_CreateWindow("TE4",
 				SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h,
+#ifdef __SWITCH__
+				/* Omit SDL_WINDOW_FULLSCREEN_DESKTOP on Switch so SWITCH_PumpEvents'
+				 * SDL_SetWindowSize() updates nwindow/EGL on dock/undock (1080p <-> 720p). */
+				SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+#else
 				SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN_DESKTOP
+#endif
 		);
 #else
 #ifdef SELFEXE_LINUX
@@ -2083,7 +2106,11 @@ int main(int argc, char *argv[])
 	init_blank_surface();
 
 #ifdef __SWITCH__
-	switch_input_init(WIDTH, HEIGHT);
+	{
+		int aw = WIDTH, ah = HEIGHT;
+		if (window) SDL_GetWindowSize(window, &aw, &ah);
+		switch_input_init(aw > 0 ? aw : WIDTH, ah > 0 ? ah : HEIGHT);
+	}
 #endif
 #ifdef __ANDROID__
 	{
@@ -2130,13 +2157,24 @@ int main(int argc, char *argv[])
 				switch (event.window.event)
 				{
 				case SDL_WINDOWEVENT_RESIZED:
+#ifdef __SWITCH__
+				case SDL_WINDOWEVENT_SIZE_CHANGED:
+#endif
 					/* Note: SDL can't resize a fullscreen window, so don't bother! */
 #ifdef __ANDROID__
-					if (!isActive) break;
+					if (!isActive) {
+						s_android_pending_resize = 1;
+						s_android_pending_w = event.window.data1;
+						s_android_pending_h = event.window.data2;
+						break;
+					}
 #endif
 					if (!is_fullscreen) {
 						printf("SDL_WINDOWEVENT_RESIZED: %d x %d\n", event.window.data1, event.window.data2);
 						do_resize(event.window.data1, event.window.data2, is_fullscreen, is_borderless, screen_zoom);
+#ifdef __SWITCH__
+						switch_input_clamp_cursor(event.window.data1, event.window.data2);
+#endif
 						if (current_game != LUA_NOREF)
 						{
 							lua_rawgeti(L, LUA_REGISTRYINDEX, current_game);
@@ -2182,7 +2220,25 @@ int main(int argc, char *argv[])
 				case SDL_WINDOWEVENT_RESTORED:
 				case SDL_WINDOWEVENT_FOCUS_GAINED:
 					SDL_SetModState(KMOD_NONE);
-#ifndef __ANDROID__
+#ifdef __ANDROID__
+					android_input_reset();
+					if (s_android_pending_resize && isActive && !is_fullscreen) {
+						s_android_pending_resize = 0;
+						int rw = s_android_pending_w, rh = s_android_pending_h;
+						if (window && (rw <= 0 || rh <= 0)) SDL_GetWindowSize(window, &rw, &rh);
+						if (rw > 0 && rh > 0) {
+							do_resize(rw, rh, is_fullscreen, is_borderless, screen_zoom);
+							if (current_game != LUA_NOREF) {
+								lua_rawgeti(L, LUA_REGISTRYINDEX, current_game);
+								lua_pushstring(L, "onResolutionChange");
+								lua_gettable(L, -2);
+								lua_remove(L, -2);
+								lua_rawgeti(L, LUA_REGISTRYINDEX, current_game);
+								docall(L, 1, 0);
+							}
+						}
+					}
+#else
 					/* break from idle */
 					//printf("[EVENT HANDLER]: Got a SHOW/FOCUS_GAINED event, restoring full FPS.\n");
 					handleIdleTransition(0);
@@ -2195,6 +2251,7 @@ int main(int argc, char *argv[])
 					/* go idle */
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
+					android_input_reset();
 					/* Only auto-save if still genuinely backgrounded (ignores stale queued events after fast resume) */
 					if (s_android_bg && !s_android_bg_saved) {
 						android_save_if_ingame();

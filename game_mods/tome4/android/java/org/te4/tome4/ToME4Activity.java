@@ -100,6 +100,14 @@ public class ToME4Activity extends SDLActivity {
         super.onDestroy();
     }
 
+    @Override
+    public void onBackPressed() {
+        /* Handled via KEYCODE_BACK -> SDLK_AC_BACK -> SDLK_ESCAPE in native code;
+         * do not let accidental Back swipes finish() the Activity. */
+        SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_ESCAPE);
+        SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_ESCAPE);
+    }
+
     private void enableImmersiveMode() {
         View decor = getWindow().getDecorView();
         decor.setSystemUiVisibility(

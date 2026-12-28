@@ -6,7 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-DKP="${DEVKITPRO:-$REPO_ROOT/dcss/tools/devkitpro}"
+DKP="${DEVKITPRO:-$REPO_ROOT/game_mods/dcss/tools/devkitpro}"
 SRC_DIR="$SCRIPT_DIR/luajit-src"
 OUT_DIR="$SCRIPT_DIR/luajit"
 

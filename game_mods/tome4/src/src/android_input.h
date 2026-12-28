@@ -12,6 +12,7 @@ void android_input_draw_overlay(SDL_Window *window);
 int  android_input_bar_height(int win_h);
 void android_input_get_mouse(int *x, int *y, int *buttons);
 void android_input_set_mouse(SDL_Window *window, int x, int y);
+void android_input_reset(void);
 
 #endif /* __ANDROID__ */
 #endif /* TOME4_ANDROID_INPUT_H */

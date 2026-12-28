@@ -352,6 +352,10 @@ static int lua_get_mouse(lua_State *L)
 	extern void android_input_get_mouse(int *x, int *y, int *buttons);
 	int buttons = 0;
 	android_input_get_mouse(&x, &y, &buttons);
+#elif defined(__SWITCH__)
+	extern void switch_input_get_mouse(int *x, int *y, int *buttons);
+	int buttons = 0;
+	switch_input_get_mouse(&x, &y, &buttons);
 #else
 	int buttons = SDL_GetMouseState(&x, &y);
 #endif
@@ -369,6 +373,9 @@ static int lua_set_mouse(lua_State *L)
 #ifdef __ANDROID__
 	extern void android_input_set_mouse(SDL_Window *window, int x, int y);
 	android_input_set_mouse(window, (int)(x * screen_zoom), (int)(y * screen_zoom));
+#elif defined(__SWITCH__)
+	extern void switch_input_set_mouse(SDL_Window *window, int x, int y);
+	switch_input_set_mouse(window, (int)(x * screen_zoom), (int)(y * screen_zoom));
 #else
 	SDL_WarpMouseInWindow(window, x * screen_zoom, y * screen_zoom);
 #endif
@@ -3207,7 +3214,23 @@ static int sdl_get_png_screenshot(lua_State *L)
 	SDL_GetWindowSize(window, &aw, &ah);
 
 	/* Y coordinate must be reversed for OpenGL. */
+#if defined(__ANDROID__) || defined(__SWITCH__)
+	{
+#ifdef __ANDROID__
+		extern int android_input_bar_height(int win_h);
+		int bar_y = android_input_bar_height(ah);
+#else
+		extern int switch_input_bar_height(int win_h);
+		int bar_y = switch_input_bar_height(ah);
+#endif
+		int ry = ah - (int)((y + height) * screen_zoom);
+		if (ry < bar_y) ry = bar_y;
+		x = (unsigned int)(x * screen_zoom);
+		y = (unsigned int)ry;
+	}
+#else
 	y = ah - (y + height);
+#endif
 
 	png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
 

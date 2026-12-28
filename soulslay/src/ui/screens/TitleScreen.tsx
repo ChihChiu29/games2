@@ -54,7 +54,7 @@ export function TitleScreen({
         draggable={false}
       />
 
-      {/* Center Hand-Painted Crest, Sculpted Title & Forged Banner Menu */}
+      {/* Center Hand-Painted Crest, Sculpted Painted Wordmark & Unboxed Floating Menu */}
       <div className="title-center-lockup">
         <img
           src="./art/title_crest.webp"
@@ -64,9 +64,16 @@ export function TitleScreen({
           draggable={false}
         />
 
-        <h1 className="title-logo">SOULSLAY</h1>
+        <h1 className="title-logo-heading">
+          <img
+            src="./art/title_logo.webp"
+            alt="SOULSLAY"
+            className="title-logo-img"
+            draggable={false}
+          />
+        </h1>
 
-        {/* Hand-Cut Forged Medieval Banner Menu */}
+        {/* Unboxed Floating Dark-Fantasy Menu (ZERO boxes, ZERO borders — pure glowing serif + ember sword pointer!) */}
         <nav className="title-menu" aria-label="Main Menu">
           {hasSave && (
             <button
@@ -75,8 +82,9 @@ export function TitleScreen({
               onClick={onContinue}
               data-testid="btn-continue"
             >
-              <SwordIcon size={18} className="title-menu-pointer" />
+              <SwordIcon size={20} className="title-menu-pointer" />
               <span>Continue</span>
+              <SwordIcon size={20} className="title-menu-pointer title-pointer-right" />
             </button>
           )}
           <button
@@ -85,8 +93,9 @@ export function TitleScreen({
             onClick={onNewJourney}
             data-testid="btn-new-journey"
           >
-            <SwordIcon size={18} className="title-menu-pointer" />
+            <SwordIcon size={20} className="title-menu-pointer" />
             <span>New Run</span>
+            <SwordIcon size={20} className="title-menu-pointer title-pointer-right" />
           </button>
         </nav>
       </div>

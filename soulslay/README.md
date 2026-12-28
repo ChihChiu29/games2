@@ -35,6 +35,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.46 (Aggressive Anti-Officeware Overhaul: Painted Title Logo & Unboxed Standee Class Select — OTA Only)
+- **Painted `SOULSLAY` Logo & Unboxed Floating Menu (`public/art/title_logo.webp`, `TitleScreen.tsx`, `styles.css`):** Replaced the HTML `<h1>` title text with a bespoke hand-inked carved iron/gold `SOULSLAY` wordmark; removed boxed menu button chrome in favor of unboxed floating glowing serif menu calls with dual ember-sword pointers and brush-smoke hover underlines; pruned dead `.title-crest-svg` and conflicting mobile rules.
+- **Zero-Box Theatrical Class Select (`ClassSelectScreen.tsx`, `styles.css`):** Stripped all pill/tile/box wrappers from HP, Souls, Relic, Back arrow, and vessel switcher—now uses floating stats + naked clickable relic crest beside the sculpted hero name, a dynamic class-colored firelight aura under the hero standee, **6 unwrapped full-body miniature cardboard standees** along the bottom edge (dimmed silhouettes vs. glowing active hero), a naked floating `←` arrow, and a glowing carved `EMBARK →` call.
+
 ### Content v4.2.45 (Visual-First Class Select Overhaul — Fewer Words, Companions & Portrait Medallions — OTA Only)
 - **Visual-First Class Select (`ClassSelectScreen.tsx`, `App.tsx`, `styles.css`):** Removed the `CHOOSE YOUR VESSEL` header and multi-sentence class/relic prose paragraph; added clickable **Osty** (Necrobinder) and **Lightning Orb** (Defect) companions right on the hero diorama; turned HP, Souls, and starting Relic into chamfered icon chips (relic opens `InspectPopover` on click); switched the bottom vessel bar to portrait-only octagonal hand-cut medallions; replaced `.btn.btn-primary` `"Embark as ..."` with a forged chamfered `EMBARK →` banner and `←` corner seal.
 

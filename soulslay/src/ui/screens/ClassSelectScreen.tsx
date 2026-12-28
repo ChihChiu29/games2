@@ -35,26 +35,29 @@ export function ClassSelectScreen({
     <div
       className="class-select-stage art-backdrop"
       style={{
-        backgroundImage: `linear-gradient(90deg, rgba(10,8,10,0.4) 0%, rgba(10,8,10,0.7) 52%, rgba(10,8,10,0.9) 100%), url(${BONFIRE_BG})`,
+        backgroundImage: `radial-gradient(ellipse at 28% 58%, color-mix(in srgb, ${active.accentColor} 22%, transparent) 0%, rgba(10,8,10,0.46) 44%, rgba(8,6,8,0.88) 88%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Minimal Corner Back Icon Seal (no redundant header text!) */}
-      <div className="class-select-top">
-        <button
-          type="button"
-          className="class-back-btn"
-          onClick={onBack}
-          aria-label="Back"
-          title="Back"
-        >
-          ←
-        </button>
-      </div>
+      {/* Naked Floating Back Arrow (ZERO box background!) */}
+      <button
+        type="button"
+        className="class-back-btn"
+        onClick={onBack}
+        aria-label="Back"
+        title="Back"
+      >
+        ←
+      </button>
 
-      {/* Main Visual-First Diorama Showcase (Hero + Companions + Signature Cards) */}
+      {/* Main Unboxed Theatrical Diorama (Hero + Companion + Floating Stats + Fanned Cards) */}
       <div className="class-showcase-body">
-        {/* Left: Full-body Hero Standee + Live Class Mechanic Companion */}
+        {/* Left: Full-body Hero Standee standing on a warm firelit floor aura */}
         <div className="class-standee-wrap">
+          <div
+            className="class-standee-aura"
+            style={{ background: `radial-gradient(ellipse at center, color-mix(in srgb, ${active.accentColor} 45%, transparent) 0%, transparent 72%)` }}
+            aria-hidden="true"
+          />
           <div className="class-standee-shadow" />
           <img
             src={getHeroArt(active.id)}
@@ -99,25 +102,18 @@ export function ClassSelectScreen({
           )}
         </div>
 
-        {/* Right: Hero Name + Icon Stat Chips + Fanned Signature Cards (NO prose paragraph!) */}
+        {/* Right: Floating Sculpted Name + Unboxed Icon Stats + Fanned Signature Cards */}
         <div className="class-info-column">
-          <div className="class-info-title" style={{ color: active.accentColor }}>
-            {active.title}
-          </div>
-          <h1 className="class-info-name">{active.name}</h1>
-
-          <div className="class-info-stats">
-            <span className="class-stat-chip chip-hp">
-              <HeartIcon size={15} style={{ color: '#e8534a' }} /> {hp}
-            </span>
-            <span className="class-stat-chip chip-souls">
-              <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} /> {active.startingSouls}
-            </span>
+          <div className="class-title-row">
+            <h1 className="class-info-name" style={{ textShadow: `0 4px 16px #000, 0 0 24px color-mix(in srgb, ${active.accentColor} 55%, transparent)` }}>
+              {active.name}
+            </h1>
             {relic && (
               <button
                 type="button"
-                className="class-relic-chip"
-                title={formatRelicDescription(relic, 1)}
+                className="class-relic-floating"
+                aria-label={relic.name}
+                title={`${relic.name} — ${formatRelicDescription(relic, 1)}`}
                 onClick={() =>
                   onInspect({
                     title: relic.name,
@@ -126,23 +122,31 @@ export function ClassSelectScreen({
                   })
                 }
               >
-                <RelicArtIcon defId={relic.id} size={22} />
-                <span>{relic.name}</span>
+                <RelicArtIcon defId={relic.id} size={34} />
               </button>
             )}
           </div>
 
-          {/* Fanned signature starter cards (visual identity!) */}
+          <div className="class-info-stats">
+            <span className="class-stat-raw stat-hp">
+              <HeartIcon size={18} style={{ color: '#e8534a' }} /> {hp}
+            </span>
+            <span className="class-stat-raw stat-souls">
+              <SoulFlameIcon size={18} style={{ color: '#4ecdc4' }} /> {active.startingSouls}
+            </span>
+          </div>
+
+          {/* Fanned signature starter cards (physical tabletop cards!) */}
           <div className="class-signature-fan" aria-label="Signature Starter Cards">
             {signatureCardIds.map((cid, idx) => {
               const def = registry.cards[cid];
               if (!def) return null;
-              const rot = (idx - 1) * 5;
+              const rot = (idx - 1) * 6;
               return (
                 <div
                   key={cid}
                   className="class-fan-slot"
-                  style={{ transform: `rotate(${rot}deg) translateY(${Math.abs(idx - 1) * 4}px)` }}
+                  style={{ transform: `rotate(${rot}deg) translateY(${Math.abs(idx - 1) * 6}px)` }}
                 >
                   <CardView card={{ uid: `sig_${cid}`, defId: cid, upgrades: 0 }} def={def} />
                 </div>
@@ -152,7 +156,7 @@ export function ClassSelectScreen({
         </div>
       </div>
 
-      {/* Bottom Portrait-Only Vessel Switcher & Forged Embark Banner */}
+      {/* Bottom: 6 Unwrapped Miniature Full-Body Standees + Floating Embark Call */}
       <div className="class-select-footer">
         <div className="class-switcher-row">
           {classes.map((cls) => {
@@ -161,7 +165,7 @@ export function ClassSelectScreen({
               <button
                 key={cls.id}
                 type="button"
-                className={`vessel-pick-btn ${isSelected ? 'active' : ''}`}
+                className={`vessel-standee-btn ${isSelected ? 'active' : ''}`}
                 style={{ '--vessel-accent': cls.accentColor } as React.CSSProperties}
                 onClick={() => setActiveId(cls.id)}
                 aria-label={cls.name}
@@ -171,7 +175,7 @@ export function ClassSelectScreen({
                 <img
                   src={getHeroArt(cls.id)}
                   alt={cls.name}
-                  className="vessel-pick-thumb"
+                  className="vessel-standee-thumb"
                   draggable={false}
                 />
               </button>

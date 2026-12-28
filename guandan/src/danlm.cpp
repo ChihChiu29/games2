@@ -271,16 +271,20 @@ bool DanTokenizer::readFrom(std::istream& in) {
         return static_cast<bool>(in);
     };
     int32_t v = 0;
-    if (!r32(v)) return false; level_ = v;
-    if (!r32(v)) return false; mySeat_ = v;
-    if (!r32(v)) return false; passStreak_ = v;
-    if (!r32(v)) return false; maxPlayer_ = v;
-    for (int i = 0; i < 4; ++i) { if (!r32(v)) return false; rest_[i] = v; }
+    if (!r32(v) || v < 0 || v > 12) return false;
+    level_ = v;
+    if (!r32(v) || v < 0 || v > 3) return false;
+    mySeat_ = v;
+    if (!r32(v) || v < 0 || v > 4) return false;
+    passStreak_ = v;
+    if (!r32(v) || v < -1 || v > 3) return false;
+    maxPlayer_ = v;
+    for (int i = 0; i < 4; ++i) { if (!r32(v) || v < 0 || v > 30) return false; rest_[i] = v; }
     for (int i = 0; i < 4; ++i) { if (!r32(v)) return false; finished_[i] = (v != 0); }
     int32_t n = 0;
     if (!r32(n) || n < 0 || n > 10000) return false;
     toks_.resize(n);
-    for (int i = 0; i < n; ++i) { if (!r32(v)) return false; toks_[i] = v; }
+    for (int i = 0; i < n; ++i) { if (!r32(v) || v < 0 || v > 127) return false; toks_[i] = v; }
     return true;
 }
 

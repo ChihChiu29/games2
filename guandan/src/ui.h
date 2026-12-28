@@ -52,6 +52,8 @@ private:
     void handleKeyOrButton(int action);
     void update(float dt);
     void render();
+    void updateViewportMetrics();
+    void drawCoverBackground(SDL_Texture* tex);
 
     void renderTitleScreen();
     void renderTable();
@@ -80,6 +82,9 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
     SDL_GameController* controller_ = nullptr;
+    int viewW_ = LOGICAL_W;
+    int viewH_ = LOGICAL_H;
+    float viewScale_ = 1.0f;
     FontRenderer font_;
     AudioEngine audio_;
     GameEngine engine_;
@@ -122,6 +127,8 @@ private:
     bool running_ = true;
     bool showRulesModal_ = false;
     int titleDiffIdx_ = 3; // 0=Easy, 1=Normal, 2=RL Elite, 3=RL Master
+    int titleFocusRow_ = 1; // 0=Difficulty row, 1=Primary action row (New/Resume/Rules)
+    int titleActionIdx_ = 0; // 0=New Game, 1=Resume, 2=Rules
     int pressedBtnId_ = 0;
 
     SortMode sortMode_ = SortMode::ByStrength;

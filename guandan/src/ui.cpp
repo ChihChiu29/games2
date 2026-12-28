@@ -68,16 +68,27 @@ bool GuandanApp::init(const std::string& assetDir, const std::string& savePath) 
     }
 
     Uint32 winFlags = SDL_WINDOW_SHOWN;
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if defined(__SWITCH__)
     winFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#elif defined(__ANDROID__)
+    winFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_RESIZABLE;
 #else
     winFlags |= SDL_WINDOW_RESIZABLE;
 #endif
 
+    int initW = LOGICAL_W, initH = LOGICAL_H;
+    if (const char* sz = std::getenv("GUANDAN_WIN_SIZE"); sz && sz[0]) {
+        int w = 0, h = 0;
+        if (std::sscanf(sz, "%dx%d", &w, &h) == 2 && w >= 640 && h >= 480) {
+            initW = w;
+            initH = h;
+        }
+    }
+
     window_ = SDL_CreateWindow(
         "掼蛋 Guandan",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        LOGICAL_W, LOGICAL_H, winFlags);
+        initW, initH, winFlags);
     if (!window_) {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return false;
@@ -93,7 +104,7 @@ bool GuandanApp::init(const std::string& assetDir, const std::string& savePath) 
     }
 
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-    SDL_RenderSetLogicalSize(renderer_, LOGICAL_W, LOGICAL_H);
+    updateViewportMetrics();
 
     // Open first available game controller (Switch Joy-Con / Pro Controller / Android gamepad)
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
@@ -283,50 +294,61 @@ void GuandanApp::syncSelectionWithHand() {
 void GuandanApp::rebuildButtons() {
     buttons_.clear();
     Phase ph = engine_.phase();
+    int ox = (viewW_ - LOGICAL_W) / 2;
+    int oy = (viewH_ - LOGICAL_H) / 2;
+    int extraY = viewH_ - LOGICAL_H;
+    float tallT = std::clamp(extraY / 300.0f, 0.0f, 1.0f);
+    // On tall/tablet/foldable screens (e.g. Z Fold 5), lift action & count coins higher above the enlarged hand
+    int actionShiftY = extraY - static_cast<int>(std::lround(96.0f * tallT));
 
     if (ph == Phase::Title) {
         // Top-right: Mute coin (♪) + Language coin (EN/中)
         bool muted = audio_.isMuted();
-        buttons_.push_back({ { 1114, 34, 52, 52 }, "♪", muted ? BtnStyle::Iron : BtnStyle::Amber, false,
+        buttons_.push_back({ { viewW_ - 166, 26, 52, 52 }, "♪", muted ? BtnStyle::Iron : BtnStyle::Amber, false,
                              muted ? SDL_Color{ 138, 132, 126, 200 } : SDL_Color{ 255, 244, 212, 255 }, true, BTN_TOGGLE_MUTE, "", true });
-        buttons_.push_back({ { 1178, 34, 52, 52 }, isEn() ? "中" : "EN", BtnStyle::Iron, false, { 248, 232, 188, 255 }, true, BTN_TOGGLE_LANG, "", true });
+        buttons_.push_back({ { viewW_ - 102, 26, 52, 52 }, isEn() ? "中" : "EN", BtnStyle::Iron, false, { 248, 232, 188, 255 }, true, BTN_TOGGLE_LANG, "", true });
 
-        // Row 1: 4 EQUAL-SIZE circular difficulty medallions (104x104 each)
-        buttons_.push_back({ { 294, 224, 104, 104 }, tr("简单", "Easy"), BtnStyle::Emerald, titleDiffIdx_ == 0, { 250, 242, 218, 255 }, true, BTN_SELECT_EASY, "I", true });
-        buttons_.push_back({ { 484, 224, 104, 104 }, tr("普通", "Club"), BtnStyle::Emerald, titleDiffIdx_ == 1, { 250, 242, 218, 255 }, true, BTN_SELECT_NORMAL, "II", true });
-        buttons_.push_back({ { 674, 224, 104, 104 }, tr("精英", "Elite"), BtnStyle::Indigo, titleDiffIdx_ == 2, { 246, 240, 228, 255 }, true, BTN_SELECT_RL_ELITE, "RL", true });
-        buttons_.push_back({ { 864, 224, 104, 104 }, tr("大师", "Master"), BtnStyle::Crimson, titleDiffIdx_ == 3, { 255, 232, 148, 255 }, true, BTN_SELECT_RL_MASTER, "★", true });
+        // Row 1: 4 EQUAL-SIZE circular difficulty medallions (104x104 each), centered on screen
+        buttons_.push_back({ { ox + 294, oy + 224, 104, 104 }, tr("简单", "Easy"), BtnStyle::Emerald, titleDiffIdx_ == 0, { 250, 242, 218, 255 }, true, BTN_SELECT_EASY, "I", true });
+        buttons_.push_back({ { ox + 484, oy + 224, 104, 104 }, tr("普通", "Club"), BtnStyle::Emerald, titleDiffIdx_ == 1, { 250, 242, 218, 255 }, true, BTN_SELECT_NORMAL, "II", true });
+        buttons_.push_back({ { ox + 674, oy + 224, 104, 104 }, tr("精英", "Elite"), BtnStyle::Indigo, titleDiffIdx_ == 2, { 246, 240, 228, 255 }, true, BTN_SELECT_RL_ELITE, "RL", true });
+        buttons_.push_back({ { ox + 864, oy + 224, 104, 104 }, tr("大师", "Master"), BtnStyle::Crimson, titleDiffIdx_ == 3, { 255, 232, 148, 255 }, true, BTN_SELECT_RL_MASTER, "★", true });
 
         // Row 2: 2 BIGGER EQUAL-SIZE circular primary wax-seal/wood medallions (128x128 each)
-        buttons_.push_back({ { 460, 390, 128, 128 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEW_GAME, tr("新对局", "New"), true });
-        buttons_.push_back({ { 692, 390, 128, 128 }, "↻", hasSave_ ? BtnStyle::Emerald : BtnStyle::Iron, hasSave_, { 250, 242, 218, 255 }, hasSave_, BTN_RESUME, tr("继续", "Resume"), true });
+        bool focusNew    = !useCursor_ || (titleFocusRow_ == 1 && titleActionIdx_ == 0);
+        bool focusResume = hasSave_ && (!useCursor_ || (titleFocusRow_ == 1 && titleActionIdx_ == 1));
+        bool focusRules  = useCursor_ && (titleFocusRow_ == 1 && titleActionIdx_ == 2);
+        buttons_.push_back({ { ox + 460, oy + 390, 128, 128 }, "▶", BtnStyle::Crimson, focusNew, { 255, 244, 212, 255 }, true, BTN_NEW_GAME, tr("新对局", "New"), true });
+        buttons_.push_back({ { ox + 692, oy + 390, 128, 128 }, "↻", hasSave_ ? BtnStyle::Emerald : BtnStyle::Iron, focusResume, { 250, 242, 218, 255 }, hasSave_, BTN_RESUME, tr("继续", "Resume"), true });
 
         // Row 3: Compact circular ? Rules medallion
-        buttons_.push_back({ { 611, 546, 58, 58 }, "?", BtnStyle::Iron, false, { 246, 234, 202, 255 }, true, BTN_TOGGLE_RULES, "", true });
+        buttons_.push_back({ { ox + 611, oy + 546, 58, 58 }, "?", BtnStyle::Iron, focusRules, { 246, 234, 202, 255 }, true, BTN_TOGGLE_RULES, "", true });
 
         if (showRulesModal_) {
-            buttons_.push_back({ { 606, 550, 68, 68 }, "✕", BtnStyle::Crimson, true, { 255, 242, 210, 255 }, true, BTN_TOGGLE_RULES, "", true });
+            buttons_.push_back({ { ox + 606, oy + 550, 68, 68 }, "✕", BtnStyle::Crimson, true, { 255, 242, 210, 255 }, true, BTN_TOGGLE_RULES, "", true });
         }
         return;
     }
 
-    // Minimalist In-Game UI: Top-right Mute (♪) + Menu (≡) coins
-    bool muted = audio_.isMuted();
-    buttons_.push_back({ { 1160, 12, 46, 46 }, "♪", muted ? BtnStyle::Iron : BtnStyle::Amber, false,
-                         muted ? SDL_Color{ 138, 132, 126, 200 } : SDL_Color{ 255, 244, 212, 255 }, true, BTN_TOGGLE_MUTE, "", true });
-    buttons_.push_back({ { 1214, 12, 46, 46 }, "≡", BtnStyle::Iron, false, { 246, 234, 208, 255 }, true, BTN_MENU, "", true });
+    // Minimalist In-Game UI: Top-right Mute (♪) + Menu (≡) coins (hidden & disabled under RoundOver/MatchOver modals)
+    if (ph != Phase::RoundOver && ph != Phase::MatchOver) {
+        bool muted = audio_.isMuted();
+        buttons_.push_back({ { viewW_ - 120, 12, 46, 46 }, "♪", muted ? BtnStyle::Iron : BtnStyle::Amber, false,
+                             muted ? SDL_Color{ 138, 132, 126, 200 } : SDL_Color{ 255, 244, 212, 255 }, true, BTN_TOGGLE_MUTE, "", true });
+        buttons_.push_back({ { viewW_ - 66, 12, 46, 46 }, "≡", BtnStyle::Iron, false, { 246, 234, 208, 255 }, true, BTN_MENU, "", true });
+    }
 
-    // Bottom-Left: Merged Hand-Count + Sort coin (tap anytime to cycle Rank/Suit/Bomb sort!)
+    // Bottom-Left: Merged Hand-Count + Sort coin (anchored above bottom hand; lifted higher on tablets/foldables)
     if (ph == Phase::Playing || ph == Phase::TributeReturn) {
         bool myTurn = (ph == Phase::Playing && engine_.currentTurn() == 0);
         std::string myCnt = std::to_string(engine_.hand(0).size());
-        buttons_.push_back({ { 24, 394, 62, 62 }, myCnt, myTurn ? BtnStyle::Emerald : BtnStyle::Iron, myTurn,
+        buttons_.push_back({ { 24, 394 + actionShiftY, 62, 62 }, myCnt, myTurn ? BtnStyle::Emerald : BtnStyle::Iron, myTurn,
                              { 252, 244, 220, 255 }, true, BTN_SORT, "↕", true });
     }
 
     if (ph == Phase::TributeReturn) {
         bool canRet = (selectedIds_.size() == 1);
-        buttons_.push_back({ { 603, 384, 74, 74 }, tr("还", "↩"), canRet ? BtnStyle::Crimson : BtnStyle::Iron, canRet, { 255, 244, 212, 255 }, canRet, BTN_RETURN_TRIBUTE, "", true });
+        buttons_.push_back({ { ox + 603, 384 + actionShiftY, 74, 74 }, tr("还", "↩"), canRet ? BtnStyle::Crimson : BtnStyle::Iron, canRet, { 255, 244, 212, 255 }, canRet, BTN_RETURN_TRIBUTE, "", true });
         return;
     }
 
@@ -340,20 +362,20 @@ void GuandanApp::rebuildButtons() {
             canPlay = evaluateComboAgainst(sel, engine_.activeLevelRank(), engine_.lastCombo()).isValid();
         }
         // Fixed 3-coin layout (✕ Pass greyed out when leading so ▶ and ? never jump!)
-        buttons_.push_back({ { 502, 396, 60, 60 }, "✕", BtnStyle::Iron, false, { 242, 234, 218, 255 }, canPass, BTN_PASS, "", true });
-        buttons_.push_back({ { 604, 388, 72, 72 }, "▶", canPlay ? BtnStyle::Crimson : BtnStyle::Iron, canPlay, { 255, 246, 214, 255 }, canPlay, BTN_PLAY, "", true });
-        buttons_.push_back({ { 718, 396, 60, 60 }, "?", myTurn ? BtnStyle::Amber : BtnStyle::Iron, false, { 255, 246, 218, 255 }, myTurn, BTN_HINT, "", true });
+        buttons_.push_back({ { ox + 502, 396 + actionShiftY, 60, 60 }, "✕", BtnStyle::Iron, false, { 242, 234, 218, 255 }, canPass, BTN_PASS, "", true });
+        buttons_.push_back({ { ox + 604, 388 + actionShiftY, 72, 72 }, "▶", canPlay ? BtnStyle::Crimson : BtnStyle::Iron, canPlay, { 255, 246, 214, 255 }, canPlay, BTN_PLAY, "", true });
+        buttons_.push_back({ { ox + 718, 396 + actionShiftY, 60, 60 }, "?", myTurn ? BtnStyle::Amber : BtnStyle::Iron, false, { 255, 246, 218, 255 }, myTurn, BTN_HINT, "", true });
         return;
     }
 
     if (ph == Phase::RoundOver) {
-        buttons_.push_back({ { 596, 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEXT_ROUND, tr("下局", "Next"), true });
+        buttons_.push_back({ { ox + 596, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEXT_ROUND, tr("下局", "Next"), true });
         return;
     }
 
     if (ph == Phase::MatchOver) {
-        buttons_.push_back({ { 520, 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEW_MATCH, tr("再战", "Again"), true });
-        buttons_.push_back({ { 672, 434, 88, 88 }, "≡", BtnStyle::Iron, false, { 244, 236, 220, 255 }, true, BTN_MENU, tr("菜单", "Menu"), true });
+        buttons_.push_back({ { ox + 520, oy + 434, 88, 88 }, "▶", BtnStyle::Crimson, true, { 255, 244, 212, 255 }, true, BTN_NEW_MATCH, tr("再战", "Again"), true });
+        buttons_.push_back({ { ox + 672, oy + 434, 88, 88 }, "≡", BtnStyle::Iron, false, { 244, 236, 220, 255 }, true, BTN_MENU, tr("菜单", "Menu"), true });
         return;
     }
 }
@@ -381,6 +403,7 @@ void GuandanApp::onButtonClicked(int id) {
             static const Difficulty kDiffs[4] = { Difficulty::Easy, Difficulty::Normal, Difficulty::RlElite, Difficulty::RlMaster };
             showRulesModal_ = false;
             engine_.startNewMatch(kDiffs[titleDiffIdx_]);
+            sortHand(engine_.mutableHand(0), engine_.activeLevelRank(), sortMode_);
             selectedIds_.clear();
             cachedHints_.clear();
             hintIndex_ = -1;
@@ -542,34 +565,41 @@ std::vector<SDL_Rect> GuandanApp::computeHandCardRects() const {
     if (n == 0) return rects;
     rects.resize(n);
 
+    int extraY = viewH_ - LOGICAL_H;
+    float tallT = std::clamp(extraY / 300.0f, 0.0f, 1.0f);
+    int availW = std::min(viewW_ - 32, 1520);
+
     if (n <= 14) {
-        // Single spacious row of big, chunky squarish cards (clear air gap below circular action seals)
-        constexpr int cardW = 114;
-        constexpr int cardH = 136;
-        int step = (n <= 1) ? 0 : std::min(90, (1236 - cardW) / (n - 1));
+        // Single spacious row of chunky cards — smoothly larger on tall/tablet/foldable screens, unchanged on long phones
+        int cardW = 114 + static_cast<int>(std::lround(22.0f * tallT));
+        int cardH = 136 + static_cast<int>(std::lround(30.0f * tallT));
+        int step = (n <= 1) ? 0 : std::min(96, (availW - cardW) / (n - 1));
         int totalW = cardW + (n - 1) * step;
-        int startX = (LOGICAL_W - totalW) / 2;
-        int baseY = 562;
+        int startX = (viewW_ - totalW) / 2;
+        int baseY = viewH_ - cardH - 22;
+        int lift = 22 + static_cast<int>(std::lround(4.0f * tallT));
         for (int i = 0; i < n; ++i) {
             bool sel = std::find(selectedIds_.begin(), selectedIds_.end(), h[i].id) != selectedIds_.end();
-            rects[i] = SDL_Rect{ startX + i * step, baseY - (sel ? 22 : 0), cardW, cardH };
+            rects[i] = SDL_Rect{ startX + i * step, baseY - (sel ? lift : 0), cardW, cardH };
         }
     } else {
-        // Two spacious rows separated cleanly from action tokens even when top-row cards lift (-18px -> y=474)
-        constexpr int cardW = 108;
-        constexpr int cardH = 126;
+        // Two spacious rows — smoothly larger & taller-spaced on tablets/foldables, unchanged on long phones (tallT=0)
+        int cardW = 108 + static_cast<int>(std::lround(18.0f * tallT));
+        int cardH = 126 + static_cast<int>(std::lround(26.0f * tallT));
+        int rowGap = 88 + static_cast<int>(std::lround(28.0f * tallT));
         int topCount = (n + 1) / 2;
         int botCount = n - topCount;
 
-        int topStep = (topCount <= 1) ? 0 : std::min(84, (1244 - cardW) / (topCount - 1));
+        int topStep = (topCount <= 1) ? 0 : std::min(92, (availW - cardW) / (topCount - 1));
         int topW = cardW + (topCount - 1) * topStep;
-        int topStartX = (LOGICAL_W - topW) / 2;
-        int topY = 492;
+        int topStartX = (viewW_ - topW) / 2;
 
-        int botStep = (botCount <= 1) ? 0 : std::min(84, (1244 - cardW) / (botCount - 1));
+        int botStep = (botCount <= 1) ? 0 : std::min(92, (availW - cardW) / (botCount - 1));
         int botW = cardW + (botCount - 1) * botStep;
-        int botStartX = (LOGICAL_W - botW) / 2;
-        int botY = 580;
+        int botStartX = (viewW_ - botW) / 2;
+
+        int botY = viewH_ - cardH - 14;
+        int topY = botY - rowGap;
 
         for (int i = 0; i < topCount; ++i) {
             bool sel = std::find(selectedIds_.begin(), selectedIds_.end(), h[i].id) != selectedIds_.end();
@@ -599,8 +629,10 @@ void GuandanApp::handlePointerDown(int x, int y) {
 
     // When Rules dialog popup is open on Title screen, intercept clicks modal-style
     if (engine_.phase() == Phase::Title && showRulesModal_) {
-        SDL_Rect modal{ 150, 96, 980, 528 };
-        SDL_Rect closeBtn{ 606, 550, 68, 68 };
+        int ox = (viewW_ - LOGICAL_W) / 2;
+        int oy = (viewH_ - LOGICAL_H) / 2;
+        SDL_Rect modal{ ox + 150, oy + 96, 980, 528 };
+        SDL_Rect closeBtn{ ox + 606, oy + 550, 68, 68 };
         if (ptInRect(x, y, closeBtn) || !ptInRect(x, y, modal)) {
             showRulesModal_ = false;
             rebuildButtons();
@@ -676,6 +708,7 @@ void GuandanApp::handlePointerUp(int /*x*/, int /*y*/) {
 void GuandanApp::handleKeyOrButton(int action) {
     Phase ph = engine_.phase();
     if (ph == Phase::Title) {
+        useCursor_ = true;
         if (showRulesModal_) {
             if (action == ACT_SELECT || action == ACT_PLAY || action == ACT_PASS || action == ACT_MENU) {
                 showRulesModal_ = false;
@@ -683,16 +716,42 @@ void GuandanApp::handleKeyOrButton(int action) {
             }
             return;
         }
-        if (action == ACT_LEFT) {
-            titleDiffIdx_ = (titleDiffIdx_ + 3) % 4;
+        if (!hasSave_ && titleActionIdx_ == 1) titleActionIdx_ = 0;
+        if (action == ACT_UP || action == ACT_DOWN) {
+            titleFocusRow_ = (titleFocusRow_ == 0) ? 1 : 0;
+            audio_.playSfx(SfxId::CardSelect);
             rebuildButtons();
-        } else if (action == ACT_RIGHT) {
-            titleDiffIdx_ = (titleDiffIdx_ + 1) % 4;
+        } else if (action == ACT_LEFT || action == ACT_RIGHT) {
+            int dir = (action == ACT_LEFT) ? -1 : 1;
+            if (titleFocusRow_ == 0) {
+                titleDiffIdx_ = (titleDiffIdx_ + 4 + dir) % 4;
+            } else {
+                // Cycle across enabled primary actions: 0=New, 1=Resume (if hasSave_), 2=Rules
+                for (int step = 0; step < 3; ++step) {
+                    titleActionIdx_ = (titleActionIdx_ + 3 + dir) % 3;
+                    if (titleActionIdx_ != 1 || hasSave_) break;
+                }
+            }
+            audio_.playSfx(SfxId::CardSelect);
             rebuildButtons();
         } else if (action == ACT_SELECT || action == ACT_PLAY) {
-            onButtonClicked(BTN_NEW_GAME);
+            if (titleFocusRow_ == 0 && action == ACT_SELECT) {
+                titleFocusRow_ = 1;
+                audio_.playSfx(SfxId::ButtonClick);
+                rebuildButtons();
+            } else if (titleActionIdx_ == 1 && hasSave_) {
+                onButtonClicked(BTN_RESUME);
+            } else if (titleActionIdx_ == 2) {
+                onButtonClicked(BTN_TOGGLE_RULES);
+            } else {
+                onButtonClicked(BTN_NEW_GAME);
+            }
         } else if (action == ACT_HINT) {
             onButtonClicked(BTN_TOGGLE_LANG);
+        } else if (action == ACT_SORT) {
+            onButtonClicked(BTN_TOGGLE_MUTE);
+        } else if (action == ACT_MENU) {
+            onButtonClicked(BTN_TOGGLE_RULES);
         }
         return;
     }
@@ -779,25 +838,37 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             break;
         case SDL_MOUSEBUTTONDOWN:
             if (ev.button.button == SDL_BUTTON_LEFT) {
-                handlePointerDown(ev.button.x, ev.button.y);
+                int winW = viewW_, winH = viewH_;
+                SDL_GetWindowSize(window_, &winW, &winH);
+                int lx = (winW > 0) ? (ev.button.x * viewW_ / winW) : ev.button.x;
+                int ly = (winH > 0) ? (ev.button.y * viewH_ / winH) : ev.button.y;
+                handlePointerDown(lx, ly);
             }
             break;
         case SDL_MOUSEMOTION:
             if (ev.motion.state & SDL_BUTTON_LMASK) {
-                handlePointerMove(ev.motion.x, ev.motion.y);
+                int winW = viewW_, winH = viewH_;
+                SDL_GetWindowSize(window_, &winW, &winH);
+                int lx = (winW > 0) ? (ev.motion.x * viewW_ / winW) : ev.motion.x;
+                int ly = (winH > 0) ? (ev.motion.y * viewH_ / winH) : ev.motion.y;
+                handlePointerMove(lx, ly);
             }
             break;
         case SDL_MOUSEBUTTONUP:
             if (ev.button.button == SDL_BUTTON_LEFT) {
-                handlePointerUp(ev.button.x, ev.button.y);
+                int winW = viewW_, winH = viewH_;
+                SDL_GetWindowSize(window_, &winW, &winH);
+                int lx = (winW > 0) ? (ev.button.x * viewW_ / winW) : ev.button.x;
+                int ly = (winH > 0) ? (ev.button.y * viewH_ / winH) : ev.button.y;
+                handlePointerUp(lx, ly);
             }
             break;
         case SDL_FINGERDOWN:
         case SDL_FINGERMOTION:
         case SDL_FINGERUP: {
-            // SDL_RenderSetLogicalSize already transforms tfinger.x/y into [0..1] of the 1280x720 logical viewport
-            int lx = static_cast<int>(ev.tfinger.x * (LOGICAL_W - 1) + 0.5f);
-            int ly = static_cast<int>(ev.tfinger.y * (LOGICAL_H - 1) + 0.5f);
+            // Uniform-scale responsive canvas: tfinger.x/y in [0..1] map directly onto viewW_ x viewH_
+            int lx = static_cast<int>(ev.tfinger.x * (viewW_ - 1) + 0.5f);
+            int ly = static_cast<int>(ev.tfinger.y * (viewH_ - 1) + 0.5f);
             if (ev.type == SDL_FINGERDOWN) handlePointerDown(lx, ly);
             else if (ev.type == SDL_FINGERMOTION) handlePointerMove(lx, ly);
             else handlePointerUp(lx, ly);
@@ -858,6 +929,25 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             }
             break;
         }
+        case SDL_CONTROLLERDEVICEADDED:
+            if (!controller_ && SDL_IsGameController(ev.cdevice.which)) {
+                controller_ = SDL_GameControllerOpen(ev.cdevice.which);
+            }
+            break;
+        case SDL_CONTROLLERDEVICEREMOVED:
+            if (controller_ && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller_)) == ev.cdevice.which) {
+                SDL_GameControllerClose(controller_);
+                controller_ = nullptr;
+                stickDirX_ = 0;
+                stickDirY_ = 0;
+                for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+                    if (SDL_IsGameController(i)) {
+                        controller_ = SDL_GameControllerOpen(i);
+                        if (controller_) break;
+                    }
+                }
+            }
+            break;
         default:
             break;
     }
@@ -1138,27 +1228,64 @@ void GuandanApp::renderCard(const Card& c, int x, int y, int w, int h, bool sele
         }
     }
 
-    // Wax-seal style badges for Wild (逢人配) and Trump (主)
+    // Wax-seal style badges for Wild (逢人配) and Trump (主) placed on visible left strip below rank+suit
     if (wild) {
-        SDL_Rect badge{ x + w - (mini ? 23 : 29), y + 6, mini ? 18 : 23, mini ? 18 : 23 };
+        int bsz = mini ? 18 : 22;
+        SDL_Rect badge{ x + 7, y + (mini ? 46 : 64), bsz, bsz };
         drawRoundedBox(badge, { 168, 34, 28, 255 }, { 244, 202, 92, 255 }, 1);
-        font_.drawText(tr("配", "W"), badge.x + badge.w / 2, badge.y + 1, mini ? 13 : 16, { 255, 244, 204, 255 }, TextAlign::Center);
+        font_.drawText(tr("配", "W"), badge.x + badge.w / 2, badge.y + 1, mini ? 12 : 15, { 255, 244, 204, 255 }, TextAlign::Center);
     } else if (trump && !mini) {
-        SDL_Rect badge{ x + w - 27, y + 6, 21, 21 };
+        SDL_Rect badge{ x + 7, y + 64, 21, 21 };
         drawRoundedBox(badge, { 36, 62, 118, 255 }, { 196, 210, 238, 255 }, 1);
         font_.drawText(tr("主", "T"), badge.x + badge.w / 2, badge.y + 1, 14, { 246, 248, 255, 255 }, TextAlign::Center);
     }
 }
 
+void GuandanApp::updateViewportMetrics() {
+    if (!renderer_) return;
+    int outW = LOGICAL_W, outH = LOGICAL_H;
+    SDL_GetRendererOutputSize(renderer_, &outW, &outH);
+    if (outW <= 0 || outH <= 0) return;
+
+    float scale = std::min(static_cast<float>(outW) / LOGICAL_W, static_cast<float>(outH) / LOGICAL_H);
+    if (scale <= 0.0f) scale = 1.0f;
+    int newW = std::max(LOGICAL_W, static_cast<int>(std::lround(outW / scale)));
+    int newH = std::max(LOGICAL_H, static_cast<int>(std::lround(outH / scale)));
+
+    viewScale_ = scale;
+    SDL_RenderSetViewport(renderer_, nullptr);
+    SDL_RenderSetScale(renderer_, scale, scale);
+    if (newW != viewW_ || newH != viewH_) {
+        viewW_ = newW;
+        viewH_ = newH;
+        rebuildButtons();
+    }
+}
+
+void GuandanApp::drawCoverBackground(SDL_Texture* tex) {
+    if (!tex) return;
+    int tw = 0, th = 0;
+    SDL_QueryTexture(tex, nullptr, nullptr, &tw, &th);
+    if (tw <= 0 || th <= 0) return;
+    float s = std::max(static_cast<float>(viewW_) / tw, static_cast<float>(viewH_) / th);
+    int dw = static_cast<int>(std::ceil(tw * s));
+    int dh = static_cast<int>(std::ceil(th * s));
+    SDL_Rect dst{ (viewW_ - dw) / 2, (viewH_ - dh) / 2, dw, dh };
+    SDL_RenderCopy(renderer_, tex, nullptr, &dst);
+}
+
 void GuandanApp::renderTitleScreen() {
-    // Dark candlelit hand-drawn tavern background
+    int ox = (viewW_ - LOGICAL_W) / 2;
+    int oy = (viewH_ - LOGICAL_H) / 2;
+    int cx = viewW_ / 2;
+
+    // Dark candlelit hand-drawn tavern background (aspect-cover fill, zero distortion/black bars)
     SDL_SetRenderDrawColor(renderer_, 14, 16, 15, 255);
     SDL_RenderClear(renderer_);
     if (texBgTitle_) {
-        SDL_Rect full{ 0, 0, LOGICAL_W, LOGICAL_H };
-        SDL_RenderCopy(renderer_, texBgTitle_, nullptr, &full);
+        drawCoverBackground(texBgTitle_);
     } else {
-        drawRoundedBox({ 24, 24, LOGICAL_W - 48, LOGICAL_H - 48 }, { 20, 26, 24, 255 }, { 184, 148, 72, 255 }, 3);
+        drawRoundedBox({ 24, 24, viewW_ - 48, viewH_ - 48 }, { 20, 26, 24, 255 }, { 184, 148, 72, 255 }, 3);
     }
 
     // Bespoke brushed-ink (ZH) or carved-woodblock (EN) title logo
@@ -1169,8 +1296,8 @@ void GuandanApp::renderTitleScreen() {
         if (tw > 0 && th > 0) {
             int dstH = isEn() ? 88 : 118;
             int dstW = static_cast<int>(tw * (static_cast<float>(dstH) / th));
-            int dstX = (LOGICAL_W - dstW) / 2;
-            int dstY = isEn() ? 66 : 48;
+            int dstX = (viewW_ - dstW) / 2;
+            int dstY = oy + (isEn() ? 66 : 48);
             SDL_Rect sh{ dstX + 4, dstY + 5, dstW, dstH };
             SDL_SetTextureColorMod(titleTex, 0, 0, 0);
             SDL_SetTextureAlphaMod(titleTex, 165);
@@ -1183,15 +1310,15 @@ void GuandanApp::renderTitleScreen() {
     } else {
         const char* titleStr = tr("掼 蛋", "GUANDAN");
         int titleSz = isEn() ? 66 : 74;
-        font_.drawText(titleStr, LOGICAL_W / 2 + 3, 55, titleSz, { 12, 8, 4, 230 }, TextAlign::Center);
-        font_.drawText(titleStr, LOGICAL_W / 2, 52, titleSz, { 246, 208, 108, 255 }, TextAlign::Center);
+        font_.drawText(titleStr, cx + 3, oy + 55, titleSz, { 12, 8, 4, 230 }, TextAlign::Center);
+        font_.drawText(titleStr, cx, oy + 52, titleSz, { 246, 208, 108, 255 }, TextAlign::Center);
     }
 
     const char* subStr = globalDanLM().isLoaded()
         ? tr("两副牌 2v2 离线单机  ·  DanLM V1 强化学习已就绪", "2-Deck 2v2 Offline  ·  DanLM V1 RL Ready")
         : tr("两副牌 2v2 离线单机版", "2-Deck 2v2 Offline Card Game");
-    font_.drawText(subStr, LOGICAL_W / 2 + 2, 179, 19, { 10, 8, 6, 225 }, TextAlign::Center);
-    font_.drawText(subStr, LOGICAL_W / 2, 178, 19, { 226, 218, 194, 255 }, TextAlign::Center);
+    font_.drawText(subStr, cx + 2, oy + 179, 19, { 10, 8, 6, 225 }, TextAlign::Center);
+    font_.drawText(subStr, cx, oy + 178, 19, { 226, 218, 194, 255 }, TextAlign::Center);
 
     // Dynamic 1-line description of the selected difficulty right below Row 1
     bool rlOk = globalDanLM().isLoaded();
@@ -1213,69 +1340,69 @@ void GuandanApp::renderTitleScreen() {
             : tr("RL 大师 ★：当前未加载模型，使用进阶规则兜底。",
                  "RL Master ★: Model not loaded — using heuristic fallback."); break;
     }
-    font_.drawText(diffDesc, LOGICAL_W / 2 + 1, 349, 18, { 10, 8, 6, 225 }, TextAlign::Center);
-    font_.drawText(diffDesc, LOGICAL_W / 2, 348, 18, { 244, 224, 168, 255 }, TextAlign::Center);
+    font_.drawText(diffDesc, cx + 1, oy + 349, 18, { 10, 8, 6, 225 }, TextAlign::Center);
+    font_.drawText(diffDesc, cx, oy + 348, 18, { 244, 224, 168, 255 }, TextAlign::Center);
 
     for (const auto& b : buttons_) {
-        if (showRulesModal_ && b.rect.y == 550) continue; // drawn inside modal
+        if (showRulesModal_ && b.rect.y == oy + 550) continue; // drawn inside modal
         drawButton(b);
     }
 
-    font_.drawText("v3.13  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2 + 1, 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.13  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", LOGICAL_W / 2, 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+    font_.drawText("v3.17  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText("v3.17  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {
         SDL_SetRenderDrawColor(renderer_, 6, 5, 4, 185);
-        SDL_Rect full{ 0, 0, LOGICAL_W, LOGICAL_H };
+        SDL_Rect full{ 0, 0, viewW_, viewH_ };
         SDL_RenderFillRect(renderer_, &full);
 
-        SDL_Rect modal{ 150, 96, 980, 528 };
+        SDL_Rect modal{ ox + 150, oy + 96, 980, 528 };
         drawTexturedPanel(modal, { 22, 20, 18, 250 }, { 216, 174, 82, 255 }, 3);
 
         font_.drawText(tr("掼蛋 · 快速规则指南", "Guandan · Quick Rules"),
-                       LOGICAL_W / 2 + 2, 122, 30, { 10, 8, 4, 230 }, TextAlign::Center);
+                       cx + 2, oy + 122, 30, { 10, 8, 4, 230 }, TextAlign::Center);
         font_.drawText(tr("掼蛋 · 快速规则指南", "Guandan · Quick Rules"),
-                       LOGICAL_W / 2, 120, 30, { 246, 210, 108, 255 }, TextAlign::Center);
+                       cx, oy + 120, 30, { 246, 210, 108, 255 }, TextAlign::Center);
 
-        int lx = 186;
+        int lx = ox + 186;
         SDL_Color hdrCol{ 244, 204, 102, 255 };
         SDL_Color bodyCol{ 232, 224, 206, 255 };
         SDL_Color tipCol{ 178, 222, 186, 255 };
         if (isEn()) {
-            font_.drawText("1. Goal & Winning", lx, 174, 19, hdrCol);
-            font_.drawText("   2v2 (You + North vs East + West), 2 decks (108 cards), counter-clockwise.", lx, 200, 16, bodyCol);
-            font_.drawText("   1st player out wins the round: +3 Lv (1st&2nd), +2 Lv (1st&3rd), +1 Lv (1st&4th).", lx, 224, 16, bodyCol);
-            font_.drawText("   Climb from 2 to A. Win while actively on Level A (partner not 4th) to win the match.", lx, 248, 16, bodyCol);
+            font_.drawText("1. Goal & Winning", lx, oy + 174, 19, hdrCol);
+            font_.drawText("   2v2 (You + North vs East + West), 2 decks (108 cards), counter-clockwise.", lx, oy + 200, 16, bodyCol);
+            font_.drawText("   1st player out wins the round: +3 Lv (1st&2nd), +2 Lv (1st&3rd), +1 Lv (1st&4th).", lx, oy + 224, 16, bodyCol);
+            font_.drawText("   Climb from 2 to A. Win while actively on Level A (partner not 4th) to win the match.", lx, oy + 248, 16, bodyCol);
 
-            font_.drawText("2. Combos, Bombs & Wild Cards", lx, 286, 19, hdrCol);
-            font_.drawText("   Normal: Single, Pair, Triple, Full House, 5-Straight, 3-Pairs, Steel Plate (2 Triples).", lx, 312, 16, bodyCol);
-            font_.drawText("   Bombs: 4-Joker > 6-to-8 Bomb > Straight Flush > 5-Bomb > 4-Bomb > Normal.", lx, 336, 16, bodyCol);
-            font_.drawText("   Active level rank (T) beats Ace; its two Hearts (W) are Wild (cannot replace Jokers).", lx, 360, 16, bodyCol);
+            font_.drawText("2. Combos, Bombs & Wild Cards", lx, oy + 286, 19, hdrCol);
+            font_.drawText("   Normal: Single, Pair, Triple, Full House, 5-Straight, 3-Pairs, Steel Plate (2 Triples).", lx, oy + 312, 16, bodyCol);
+            font_.drawText("   Bombs: 4-Joker > 6-to-8 Bomb > Straight Flush > 5-Bomb > 4-Bomb > Normal.", lx, oy + 336, 16, bodyCol);
+            font_.drawText("   Active level rank (T) beats Ace; its two Hearts (W) are Wild (cannot replace Jokers).", lx, oy + 360, 16, bodyCol);
 
-            font_.drawText("3. First Lead, Tribute & Controls", lx, 398, 19, hdrCol);
-            font_.drawText("   Round 1 leads randomly. Round 2+: loser(s) tribute highest card & lead first.", lx, 424, 16, bodyCol);
-            font_.drawText("   Losers holding both Big Jokers resist tribute (1st place leads). Free Lead on partner out.", lx, 448, 16, bodyCol);
-            font_.drawText("   Touch/Mouse: tap or drag cards. Switch: D-Pad/Stick + A(Sel) X(Play) B(Pass) Y(Hint).", lx, 486, 16, tipCol);
+            font_.drawText("3. First Lead, Tribute & Controls", lx, oy + 398, 19, hdrCol);
+            font_.drawText("   Round 1 leads randomly. Round 2+: loser(s) tribute highest card & lead first.", lx, oy + 424, 16, bodyCol);
+            font_.drawText("   Losers holding both Big Jokers resist tribute (1st place leads). Free Lead on partner out.", lx, oy + 448, 16, bodyCol);
+            font_.drawText("   Touch/Mouse: tap or drag cards. Switch: D-Pad/Stick + A(Sel) X(Play) B(Pass) Y(Hint).", lx, oy + 486, 16, tipCol);
         } else {
-            font_.drawText("1. 目标与胜负规则", lx, 174, 19, hdrCol);
-            font_.drawText("   2v2 组队（你+北 vs 东+西），两副牌 108 张，逆时针轮流出牌。", lx, 200, 16, bodyCol);
-            font_.drawText("   头游方赢单局：双下 +3 级、单下 +2 级、末游拖后 +1 级（从 2 打到 A）。", lx, 224, 16, bodyCol);
-            font_.drawText("   打 A 局拿到头游且队友不是末游，即「过 A」赢得整场胜利。", lx, 248, 16, bodyCol);
+            font_.drawText("1. 目标与胜负规则", lx, oy + 174, 19, hdrCol);
+            font_.drawText("   2v2 组队（你+北 vs 东+西），两副牌 108 张，逆时针轮流出牌。", lx, oy + 200, 16, bodyCol);
+            font_.drawText("   头游方赢单局：双下 +3 级、单下 +2 级、末游拖后 +1 级（从 2 打到 A）。", lx, oy + 224, 16, bodyCol);
+            font_.drawText("   打 A 局拿到头游且队友不是末游，即「过 A」赢得整场胜利。", lx, oy + 248, 16, bodyCol);
 
-            font_.drawText("2. 牌型、炸弹与逢人配", lx, 286, 19, hdrCol);
-            font_.drawText("   普通牌型：单张、对子、三张、三带二、5 张顺子、三连对、钢板（二连三）。", lx, 312, 16, bodyCol);
-            font_.drawText("   炸弹大小：天王炸(4王) > 6~8 炸 > 同花顺 > 5 炸 > 4 炸 > 普通牌型。", lx, 336, 16, bodyCol);
-            font_.drawText("   当前级数为主牌(主，大于 A)，其中两张红桃级牌为「逢人配」(配，可任意配非王牌)。", lx, 360, 16, bodyCol);
+            font_.drawText("2. 牌型、炸弹与逢人配", lx, oy + 286, 19, hdrCol);
+            font_.drawText("   普通牌型：单张、对子、三张、三带二、5 张顺子、三连对、钢板（二连三）。", lx, oy + 312, 16, bodyCol);
+            font_.drawText("   炸弹大小：天王炸(4王) > 6~8 炸 > 同花顺 > 5 炸 > 4 炸 > 普通牌型。", lx, oy + 336, 16, bodyCol);
+            font_.drawText("   当前级数为主牌(主，大于 A)，其中两张红桃级牌为「逢人配」(配，可任意配非王牌)。", lx, oy + 360, 16, bodyCol);
 
-            font_.drawText("3. 先出、进贡与操作", lx, 398, 19, hdrCol);
-            font_.drawText("   第 1 局随机先出；第 2 局起败方进贡最大非配牌并由进贡方先出，赢家还 ≤10 牌。", lx, 424, 16, bodyCol);
-            font_.drawText("   败方持有双大王可「抗贡」（头游先出）；队友出完且无人压牌时「借风」自由领出。", lx, 448, 16, bodyCol);
-            font_.drawText("   触屏/鼠标点击或滑动选牌；Switch 手柄方向键/摇杆选牌，A选 X出 B过 Y提示 L理牌。", lx, 486, 16, tipCol);
+            font_.drawText("3. 先出、进贡与操作", lx, oy + 398, 19, hdrCol);
+            font_.drawText("   第 1 局随机先出；第 2 局起败方进贡最大非配牌并由进贡方先出，赢家还 ≤10 牌。", lx, oy + 424, 16, bodyCol);
+            font_.drawText("   败方持有双大王可「抗贡」（头游先出）；队友出完且无人压牌时「借风」自由领出。", lx, oy + 448, 16, bodyCol);
+            font_.drawText("   触屏/鼠标点击或滑动选牌；Switch 手柄方向键/摇杆选牌，A选 X出 B过 Y提示 L理牌。", lx, oy + 486, 16, tipCol);
         }
 
         for (const auto& b : buttons_) {
-            if (b.rect.y == 550) drawButton(b);
+            if (b.rect.y == oy + 550) drawButton(b);
         }
     }
 }
@@ -1321,29 +1448,33 @@ void GuandanApp::renderSeatPanel(int seat) {
         }
     };
 
-    if (seat == 2) {
-        // North (Ally): floating portrait + circular card-count coin + clean floating text (NO rectangle!)
-        drawAvatar(texAvatarAlly_, 548, 12, 66);
-        drawCountCoin(612, 68);
-        font_.drawText(seatNameTr(seat), 634, 21, 19, { 10, 8, 6, 225 });
-        font_.drawText(seatNameTr(seat), 633, 20, 19, { 248, 240, 218, 255 });
-        const char* sub = (rank > 0) ? finishTitleTr(rank) : (active ? tr("出牌中...", "Thinking...") : tr("队友", "Ally"));
-        font_.drawText(sub, 634, 46, 15, { 10, 8, 6, 220 });
-        font_.drawText(sub, 633, 45, 15, active ? SDL_Color{ 252, 218, 102, 255 } : SDL_Color{ 188, 214, 236, 255 });
-        if (rank == 0) drawMiniDeck(736, 20, rem);
-    } else {
-        // West (seat 3) & East (seat 1): floating portrait + circular count coin + floating name (NO rectangle!)
-        bool isWest = (seat == 3);
-        int cx = isWest ? 84 : (LOGICAL_W - 84);
-        drawAvatar(isWest ? texAvatarWest_ : texAvatarEast_, cx - 40, 180, 80);
-        drawCountCoin(isWest ? (cx + 32) : (cx - 32), 252);
+    int ox = (viewW_ - LOGICAL_W) / 2;
+    int extraY = viewH_ - LOGICAL_H;
 
-        font_.drawText(seatNameTr(seat), cx + 1, 271, 18, { 10, 8, 6, 225 }, TextAlign::Center);
-        font_.drawText(seatNameTr(seat), cx, 270, 18, active ? SDL_Color{ 252, 218, 102, 255 } : SDL_Color{ 246, 236, 214, 255 }, TextAlign::Center);
+    if (seat == 2) {
+        // North (Ally): centered top
+        drawAvatar(texAvatarAlly_, ox + 548, 12, 66);
+        drawCountCoin(ox + 612, 68);
+        font_.drawText(seatNameTr(seat), ox + 634, 21, 19, { 10, 8, 6, 225 });
+        font_.drawText(seatNameTr(seat), ox + 633, 20, 19, { 248, 240, 218, 255 });
+        const char* sub = (rank > 0) ? finishTitleTr(rank) : (active ? tr("出牌中...", "Thinking...") : tr("队友", "Ally"));
+        font_.drawText(sub, ox + 634, 46, 15, { 10, 8, 6, 220 });
+        font_.drawText(sub, ox + 633, 45, 15, active ? SDL_Color{ 252, 218, 102, 255 } : SDL_Color{ 188, 214, 236, 255 });
+        if (rank == 0) drawMiniDeck(ox + 736, 20, rem);
+    } else {
+        // West (seat 3) & East (seat 1): pinned to left/right edges, centered in upper-middle table
+        bool isWest = (seat == 3);
+        int cx = isWest ? 84 : (viewW_ - 84);
+        int py = 180 + extraY / 3;
+        drawAvatar(isWest ? texAvatarWest_ : texAvatarEast_, cx - 40, py, 80);
+        drawCountCoin(isWest ? (cx + 32) : (cx - 32), py + 72);
+
+        font_.drawText(seatNameTr(seat), cx + 1, py + 91, 18, { 10, 8, 6, 225 }, TextAlign::Center);
+        font_.drawText(seatNameTr(seat), cx, py + 90, 18, active ? SDL_Color{ 252, 218, 102, 255 } : SDL_Color{ 246, 236, 214, 255 }, TextAlign::Center);
         if (rank > 0) {
-            font_.drawText(finishTitleTr(rank), cx, 294, 17, { 252, 214, 88, 255 }, TextAlign::Center);
+            font_.drawText(finishTitleTr(rank), cx, py + 114, 17, { 252, 214, 88, 255 }, TextAlign::Center);
         } else {
-            drawMiniDeck(cx - 18, 298, rem);
+            drawMiniDeck(cx - 18, py + 118, rem);
         }
     }
 }
@@ -1352,11 +1483,13 @@ void GuandanApp::renderSeatPlay(int seat) {
     SeatAction act = engine_.seatAction(seat);
     if (act == SeatAction::None) return;
 
-    int cx = 640, cy = 288;
-    if (seat == 0) { cx = 640; cy = 304; }
-    else if (seat == 2) { cx = 640; cy = 136; }
-    else if (seat == 3) { cx = 296; cy = 232; }
-    else if (seat == 1) { cx = 984; cy = 232; }
+    int ox = (viewW_ - LOGICAL_W) / 2;
+    int extraY = viewH_ - LOGICAL_H;
+    int cx = viewW_ / 2, cy = 288 + extraY / 2;
+    if (seat == 0) { cx = viewW_ / 2; cy = 304 + static_cast<int>(std::lround(extraY * 0.50f)); }
+    else if (seat == 2) { cx = viewW_ / 2; cy = 136 + extraY / 6; }
+    else if (seat == 3) { cx = 296 + ox / 2; cy = 232 + extraY / 3; }
+    else if (seat == 1) { cx = viewW_ - 296 - ox / 2; cy = 232 + extraY / 3; }
 
     if (act == SeatAction::Passed) {
         // Hand-stamped circular Pass coin (NO rectangle!)
@@ -1401,24 +1534,28 @@ void GuandanApp::renderOverlay() {
     Phase ph = engine_.phase();
     if (ph != Phase::RoundOver && ph != Phase::MatchOver) return;
 
+    int ox = (viewW_ - LOGICAL_W) / 2;
+    int oy = (viewH_ - LOGICAL_H) / 2;
+    int cx = viewW_ / 2;
+
     SDL_SetRenderDrawColor(renderer_, 6, 5, 4, 175);
-    SDL_Rect full{ 0, 0, LOGICAL_W, LOGICAL_H };
+    SDL_Rect full{ 0, 0, viewW_, viewH_ };
     SDL_RenderFillRect(renderer_, &full);
 
-    SDL_Rect modal{ 270, 175, 740, 360 };
+    SDL_Rect modal{ ox + 270, oy + 175, 740, 360 };
     drawTexturedPanel(modal, { 24, 22, 18, 250 }, { 226, 184, 86, 255 }, 3);
 
     const auto& sum = engine_.lastSummary();
-    font_.drawText(sum.headline, LOGICAL_W / 2 + 2, 208, 34, { 10, 8, 4, 230 }, TextAlign::Center);
-    font_.drawText(sum.headline, LOGICAL_W / 2, 206, 34, { 250, 214, 102, 255 }, TextAlign::Center);
-    font_.drawText(sum.detail, LOGICAL_W / 2, 260, 21, { 234, 226, 208, 255 }, TextAlign::Center);
+    font_.drawText(sum.headline, cx + 2, oy + 208, 34, { 10, 8, 4, 230 }, TextAlign::Center);
+    font_.drawText(sum.headline, cx, oy + 206, 34, { 250, 214, 102, 255 }, TextAlign::Center);
+    font_.drawText(sum.detail, cx, oy + 260, 21, { 234, 226, 208, 255 }, TextAlign::Center);
 
     for (int i = 0; i < 4; ++i) {
         int s = sum.finishOrder[i];
         std::string line = std::string(finishTitleTr(i + 1)) + " :  " + seatNameTr(s) +
                            (GameEngine::teamOf(s) == 0 ? tr("  [我方]", "  [Your Team]") : tr("  [对方]", "  [Opponents]"));
         SDL_Color col = (GameEngine::teamOf(s) == 0) ? SDL_Color{ 164, 228, 184, 255 } : SDL_Color{ 242, 166, 158, 255 };
-        font_.drawText(line, LOGICAL_W / 2, 306 + i * 30, 20, col, TextAlign::Center);
+        font_.drawText(line, cx, oy + 306 + i * 30, 20, col, TextAlign::Center);
     }
 
     for (const auto& b : buttons_) {
@@ -1429,14 +1566,16 @@ void GuandanApp::renderOverlay() {
 }
 
 void GuandanApp::renderTable() {
-    // Fullscreen hand-drawn tabletop — ZERO black top HUD bar, ZERO rectangular banners!
+    int cx = viewW_ / 2;
+    int extraY = viewH_ - LOGICAL_H;
+
+    // Fullscreen hand-drawn tabletop (aspect-cover fill, zero distortion/black bars)
     SDL_SetRenderDrawColor(renderer_, 16, 18, 18, 255);
     SDL_RenderClear(renderer_);
     if (texBgTable_) {
-        SDL_Rect full{ 0, 0, LOGICAL_W, LOGICAL_H };
-        SDL_RenderCopy(renderer_, texBgTable_, nullptr, &full);
+        drawCoverBackground(texBgTable_);
     } else {
-        drawRoundedBox({ 12, 12, LOGICAL_W - 24, LOGICAL_H - 24 }, { 22, 28, 26, 255 }, { 154, 128, 72, 200 }, 2);
+        drawRoundedBox({ 12, 12, viewW_ - 24, viewH_ - 24 }, { 22, 28, 26, 255 }, { 154, 128, 72, 200 }, 2);
     }
 
     // Top-Left: 2 circular Team Level coins + subtle floating round/wild indicator (NO rectangles!)
@@ -1455,10 +1594,10 @@ void GuandanApp::renderTable() {
     font_.drawText(meta, 145, 27, 19, { 10, 8, 6, 230 });
     font_.drawText(meta, 144, 26, 19, { 248, 222, 134, 255 });
 
-    // Floating status text directly on the felt (NO rectangular box!)
-    if (!engine_.statusBanner().empty()) {
-        font_.drawText(engine_.statusBanner(), 641, 217, 18, { 10, 8, 6, 230 }, TextAlign::Center);
-        font_.drawText(engine_.statusBanner(), 640, 216, 18, { 242, 234, 208, 255 }, TextAlign::Center);
+    // Floating status text directly on the felt (NO rectangular box; hidden while bomb splash is shown)
+    if (!engine_.statusBanner().empty() && bombFlashTimer_ <= 0.0f) {
+        font_.drawText(engine_.statusBanner(), cx + 1, 217 + extraY / 3, 18, { 10, 8, 6, 230 }, TextAlign::Center);
+        font_.drawText(engine_.statusBanner(), cx, 216 + extraY / 3, 18, { 242, 234, 208, 255 }, TextAlign::Center);
     }
 
     // Other seats + played cards
@@ -1479,21 +1618,23 @@ void GuandanApp::renderTable() {
 
     // Bomb callout flash (floating crimson wax-seal emblem, NO rectangle!)
     if (bombFlashTimer_ > 0.0f) {
-        drawCoinToken({ 580, 186, 120, 120 }, BtnStyle::Crimson, true, true);
-        font_.drawText(bombFlashText_, 642, 232, 28, { 16, 6, 4, 235 }, TextAlign::Center);
-        font_.drawText(bombFlashText_, 640, 230, 28, { 255, 232, 128, 255 }, TextAlign::Center);
+        int by = 186 + extraY / 3;
+        drawCoinToken({ cx - 60, by, 120, 120 }, BtnStyle::Crimson, true, true);
+        font_.drawText(bombFlashText_, cx + 2, by + 46, 28, { 16, 6, 4, 235 }, TextAlign::Center);
+        font_.drawText(bombFlashText_, cx, by + 44, 28, { 255, 232, 128, 255 }, TextAlign::Center);
     }
 
     // Toast notification (subtle floating text with dark shadow, cleanly above played cards)
     if (toastTimer_ > 0.0f && !toastMsg_.empty()) {
-        font_.drawText(toastMsg_, 642, 243, 19, { 10, 8, 6, 240 }, TextAlign::Center);
-        font_.drawText(toastMsg_, 640, 242, 19, { 255, 228, 134, 255 }, TextAlign::Center);
+        font_.drawText(toastMsg_, cx + 2, 243 + extraY / 3, 19, { 10, 8, 6, 240 }, TextAlign::Center);
+        font_.drawText(toastMsg_, cx, 242 + extraY / 3, 19, { 255, 228, 134, 255 }, TextAlign::Center);
     }
 
     renderOverlay();
 }
 
 void GuandanApp::render() {
+    updateViewportMetrics();
     if (engine_.phase() == Phase::Title) {
         renderTitleScreen();
     } else {
@@ -1534,7 +1675,9 @@ void GuandanApp::captureScreenshot(const std::string& bmpPath, bool startMatchFi
         rebuildButtons();
     }
     render();
-    SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormat(0, LOGICAL_W, LOGICAL_H, 32, SDL_PIXELFORMAT_ARGB8888);
+    int capW = LOGICAL_W, capH = LOGICAL_H;
+    SDL_GetRendererOutputSize(renderer_, &capW, &capH);
+    SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormat(0, capW, capH, 32, SDL_PIXELFORMAT_ARGB8888);
     if (surf) {
         SDL_RenderReadPixels(renderer_, nullptr, SDL_PIXELFORMAT_ARGB8888, surf->pixels, surf->pitch);
         SDL_SaveBMP(surf, bmpPath.c_str());

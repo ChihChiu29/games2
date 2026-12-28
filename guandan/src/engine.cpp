@@ -638,6 +638,8 @@ static bool readCombo(std::istream& in, Combo& c) {
     int32_t vals[4]{};
     in.read(reinterpret_cast<char*>(vals), sizeof(vals));
     if (!in) return false;
+    if (vals[0] < 0 || vals[0] > static_cast<int32_t>(ComboType::JokerBomb)) return false;
+    if (vals[2] < 0 || vals[2] > 12 || vals[3] < 0 || vals[3] > 6) return false;
     c.type = static_cast<ComboType>(vals[0]);
     c.mainValue = vals[1];
     c.cardCount = vals[2];
@@ -649,7 +651,7 @@ static bool readCombo(std::istream& in, Combo& c) {
     for (int i = 0; i < n; ++i) {
         int32_t id = -1;
         in.read(reinterpret_cast<char*>(&id), 4);
-        if (!in) return false;
+        if (!in || id < 0 || id >= 108) return false;
         c.cards[i] = Card{ id };
     }
     return true;
@@ -731,38 +733,54 @@ bool GameEngine::loadFromFile(const std::string& path) {
     if (!r32(ver) || ver != 1) return false;
 
     GameEngine tmp;
-    if (!r32(v)) return false; tmp.phase_ = static_cast<Phase>(v);
-    if (tmp.phase_ == Phase::Title || tmp.phase_ == Phase::MatchOver) return false;
-    if (!r32(v)) return false; tmp.difficulty_ = static_cast<Difficulty>(v);
-    if (!r32(tmp.roundNumber_)) return false;
-    if (!r32(tmp.teamLevel_[0])) return false;
-    if (!r32(tmp.teamLevel_[1])) return false;
-    if (!r32(tmp.attackingTeam_)) return false;
-    if (!r32(tmp.matchWinnerTeam_)) return false;
-    if (!r32(tmp.currentTurn_)) return false;
-    if (!r32(tmp.lastPlayer_)) return false;
-    if (!r32(tmp.consecutivePasses_)) return false;
-    if (!r32(v)) return false; tmp.lastPlayWasBomb_ = (v != 0);
-    if (!r32(v)) return false; tmp.hasPrevRound_ = (v != 0);
-    if (!r32(tmp.pendingReturnToSeat_)) return false;
-    if (!r32(v)) return false; tmp.pendingReceivedTribute_ = Card{ v };
-    if (!r32(tmp.plannedFirstLead_)) return false;
+    if (!r32(v)) return false;
+    if (v != static_cast<int32_t>(Phase::Playing) &&
+        v != static_cast<int32_t>(Phase::TributeReturn) &&
+        v != static_cast<int32_t>(Phase::RoundOver)) return false;
+    tmp.phase_ = static_cast<Phase>(v);
+    if (!r32(v) || v < 0 || v > static_cast<int32_t>(Difficulty::RlMaster)) return false;
+    tmp.difficulty_ = static_cast<Difficulty>(v);
+    if (!r32(tmp.roundNumber_) || tmp.roundNumber_ < 1 || tmp.roundNumber_ > 10000) return false;
+    if (!r32(tmp.teamLevel_[0]) || tmp.teamLevel_[0] < 0 || tmp.teamLevel_[0] > 12) return false;
+    if (!r32(tmp.teamLevel_[1]) || tmp.teamLevel_[1] < 0 || tmp.teamLevel_[1] > 12) return false;
+    if (!r32(tmp.attackingTeam_) || tmp.attackingTeam_ < 0 || tmp.attackingTeam_ > 1) return false;
+    if (!r32(tmp.matchWinnerTeam_) || tmp.matchWinnerTeam_ < -1 || tmp.matchWinnerTeam_ > 1) return false;
+    if (!r32(tmp.currentTurn_) || tmp.currentTurn_ < 0 || tmp.currentTurn_ > 3) return false;
+    if (!r32(tmp.lastPlayer_) || tmp.lastPlayer_ < -1 || tmp.lastPlayer_ > 3) return false;
+    if (!r32(tmp.consecutivePasses_) || tmp.consecutivePasses_ < 0 || tmp.consecutivePasses_ > 3) return false;
+    if (!r32(v)) return false;
+    tmp.lastPlayWasBomb_ = (v != 0);
+    if (!r32(v)) return false;
+    tmp.hasPrevRound_ = (v != 0);
+    if (!r32(tmp.pendingReturnToSeat_) || tmp.pendingReturnToSeat_ < -1 || tmp.pendingReturnToSeat_ > 3) return false;
+    if (!r32(v) || v < -1 || v >= 108) return false;
+    tmp.pendingReceivedTribute_ = Card{ v };
+    if (!r32(tmp.plannedFirstLead_) || tmp.plannedFirstLead_ < 0 || tmp.plannedFirstLead_ > 3) return false;
 
-    for (int i = 0; i < 4; ++i) { if (!r32(tmp.prevFinishOrder_[i])) return false; }
-    for (int i = 0; i < 4; ++i) { if (!r32(v)) return false; tmp.seatAction_[i] = static_cast<SeatAction>(v); }
+    for (int i = 0; i < 4; ++i) {
+        if (!r32(tmp.prevFinishOrder_[i])) return false;
+        if (tmp.prevFinishOrder_[i] < -1 || tmp.prevFinishOrder_[i] > 3) return false;
+        if (tmp.hasPrevRound_ && tmp.prevFinishOrder_[i] < 0) return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!r32(v) || v < 0 || v > static_cast<int32_t>(SeatAction::Passed)) return false;
+        tmp.seatAction_[i] = static_cast<SeatAction>(v);
+    }
     for (int i = 0; i < 4; ++i) { if (!r32(v)) return false; tmp.finished_[i] = (v != 0); }
 
     int32_t foN = 0;
     if (!r32(foN) || foN < 0 || foN > 4) return false;
     tmp.finishOrder_.resize(foN);
-    for (int i = 0; i < foN; ++i) { if (!r32(tmp.finishOrder_[i])) return false; }
+    for (int i = 0; i < foN; ++i) {
+        if (!r32(tmp.finishOrder_[i]) || tmp.finishOrder_[i] < 0 || tmp.finishOrder_[i] > 3) return false;
+    }
 
     for (int s = 0; s < 4; ++s) {
         int32_t hn = 0;
         if (!r32(hn) || hn < 0 || hn > 30) return false;
         tmp.hands_[s].resize(hn);
         for (int i = 0; i < hn; ++i) {
-            if (!r32(v)) return false;
+            if (!r32(v) || v < 0 || v >= 108) return false;
             tmp.hands_[s][i] = Card{ v };
         }
     }
@@ -779,6 +797,9 @@ bool GameEngine::loadFromFile(const std::string& path) {
         if (!r32(tmp.pendingTributeRecords_[i][0]) ||
             !r32(tmp.pendingTributeRecords_[i][1]) ||
             !r32(tmp.pendingTributeRecords_[i][2])) return false;
+        if (tmp.pendingTributeRecords_[i][0] < 0 || tmp.pendingTributeRecords_[i][0] > 3 ||
+            tmp.pendingTributeRecords_[i][1] < 0 || tmp.pendingTributeRecords_[i][1] > 3 ||
+            tmp.pendingTributeRecords_[i][2] < 0 || tmp.pendingTributeRecords_[i][2] >= 108) return false;
     }
 
     for (int s = 0; s < 4; ++s) {
@@ -787,11 +808,13 @@ bool GameEngine::loadFromFile(const std::string& path) {
 
     if (!readStr(in, tmp.statusBanner_)) return false;
     if (!readStr(in, tmp.tributeBanner_)) return false;
-    for (int i = 0; i < 4; ++i) { if (!r32(tmp.lastSummary_.finishOrder[i])) return false; }
-    if (!r32(tmp.lastSummary_.winningTeam)) return false;
-    if (!r32(tmp.lastSummary_.levelDelta)) return false;
-    if (!r32(tmp.lastSummary_.prevLevel)) return false;
-    if (!r32(tmp.lastSummary_.newLevel)) return false;
+    for (int i = 0; i < 4; ++i) {
+        if (!r32(tmp.lastSummary_.finishOrder[i]) || tmp.lastSummary_.finishOrder[i] < -1 || tmp.lastSummary_.finishOrder[i] > 3) return false;
+    }
+    if (!r32(tmp.lastSummary_.winningTeam) || tmp.lastSummary_.winningTeam < -1 || tmp.lastSummary_.winningTeam > 1) return false;
+    if (!r32(tmp.lastSummary_.levelDelta) || tmp.lastSummary_.levelDelta < 0 || tmp.lastSummary_.levelDelta > 3) return false;
+    if (!r32(tmp.lastSummary_.prevLevel) || tmp.lastSummary_.prevLevel < 0 || tmp.lastSummary_.prevLevel > 12) return false;
+    if (!r32(tmp.lastSummary_.newLevel) || tmp.lastSummary_.newLevel < 0 || tmp.lastSummary_.newLevel > 12) return false;
     if (!readStr(in, tmp.lastSummary_.headline)) return false;
     if (!readStr(in, tmp.lastSummary_.detail)) return false;
 

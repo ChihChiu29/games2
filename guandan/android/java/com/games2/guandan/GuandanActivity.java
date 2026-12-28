@@ -1,5 +1,6 @@
 package com.games2.guandan;
 
+import android.content.pm.PackageInfo;
 import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.system.Os;
@@ -13,7 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 public class GuandanActivity extends SDLActivity {
-    private static final String ASSET_STAMP = ".extracted_v1.0";
+    private static final String ASSET_STAMP_PREFIX = ".extracted_";
     private File dataDir;
 
     @Override
@@ -34,6 +35,11 @@ public class GuandanActivity extends SDLActivity {
         } catch (Exception ignored) {}
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         enableImmersiveMode();
         super.onCreate(savedInstanceState);
     }
@@ -68,13 +74,36 @@ public class GuandanActivity extends SDLActivity {
         return "SDL_main";
     }
 
+    private String currentAssetStampName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long vc = (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P)
+                ? pi.getLongVersionCode()
+                : pi.versionCode;
+            String vn = (pi.versionName != null) ? pi.versionName : "0";
+            return ASSET_STAMP_PREFIX + vn + "_" + vc;
+        } catch (Exception e) {
+            return ASSET_STAMP_PREFIX + "fallback";
+        }
+    }
+
     private void ensureAssetsExtracted() {
-        File stamp = new File(dataDir, "fonts/" + ASSET_STAMP);
+        File fontsDir = new File(dataDir, "fonts");
+        String stampName = currentAssetStampName();
+        File stamp = new File(fontsDir, stampName);
         if (stamp.exists()) return;
         try {
-            copyAssetDir(getAssets(), "fonts", new File(dataDir, "fonts"));
+            copyAssetDir(getAssets(), "fonts", fontsDir);
             copyAssetDir(getAssets(), "models", new File(dataDir, "models"));
             copyAssetDir(getAssets(), "art", new File(dataDir, "art"));
+            File[] existing = fontsDir.listFiles();
+            if (existing != null) {
+                for (File f : existing) {
+                    if (f.getName().startsWith(ASSET_STAMP_PREFIX) && !f.getName().equals(stampName)) {
+                        f.delete();
+                    }
+                }
+            }
             try (FileOutputStream out = new FileOutputStream(stamp)) {
                 out.write(1);
             }

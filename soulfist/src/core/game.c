@@ -1768,8 +1768,8 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
     }
     if (g->screen == GS_OVERWORLD) {
         sound_tick(0);
-        if (tap & IN_DOWN) g->menu_cursor = (g->menu_cursor + 1) % NUM_AREAS;
-        if (tap & IN_UP)   g->menu_cursor = (g->menu_cursor + NUM_AREAS - 1) % NUM_AREAS;
+        if (tap & (IN_RIGHT | IN_DOWN)) g->menu_cursor = (g->menu_cursor + 1) % NUM_AREAS;
+        if (tap & (IN_LEFT | IN_UP))    g->menu_cursor = (g->menu_cursor + NUM_AREAS - 1) % NUM_AREAS;
         if ((tap & (IN_PUNCH | IN_START)) && g->fade_dir == 0) {
             int a = g->menu_cursor;
             if (g->shrine_found[a][0] || g->shrine_found[a][1]) {

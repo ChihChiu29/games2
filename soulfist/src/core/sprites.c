@@ -529,50 +529,119 @@ static void gb_cursor(int x, int y, int frame) {
     fb_px(  x + ox + 4, y + 2,       SH_PALE);
 }
 
-/* Miniature 26x18 1990 GB landmark silhouette for the Overworld Journey Map */
-static void gb_biome_node(int cx, int cy, int area, int unlocked, int cleared, int sel, int frame) {
-    int x = cx - 15, y = cy - 11;
-    uint8_t bg = sel ? SH_INK : (unlocked ? SH_TEAL : SH_INK);
-    uint8_t br = sel ? SH_PALE : (unlocked ? SH_MINT : SH_TEAL);
-    fb_rect(x + 2, y + 2, 30, 22, SH_INK);
-    fb_rect_outline(x, y, 30, 22, bg, br);
-    if (sel && ((frame / 10) & 1)) {
-        fb_rect_outline(x - 2, y - 2, 34, 26, SH_TRANSP, SH_PALE);
+static int gb_scroll_start(int cursor, int total, int vis) {
+    int start = 0;
+    if (cursor >= vis) start = cursor - vis + 1;
+    if (start + vis > total) start = total - vis;
+    return start < 0 ? 0 : start;
+}
+
+static void gb_menu_header(const char *title, int frame) {
+    gb_panel(14, 8, SCREEN_W - 28, 154, SH_INK);
+    gb_icon_flame(24, 15, frame, 1);
+    gb_icon_flame(SCREEN_W - 31, 15, frame + 4, 1);
+    fb_text_center(16, title, SH_PALE);
+}
+
+static void gb_menu_tabs(const char *const *labels, int tab_cnt, int active_tab) {
+    gb_arrow_px(44, 27, 3, SH_PALE);
+    gb_arrow_px(SCREEN_W - 49, 27, 0, SH_PALE);
+    int step_x = (tab_cnt == 3) ? 68 : 96;
+    int start_x = (tab_cnt == 3) ? 64 : 84;
+    for (int t = 0; t < tab_cnt; t++) {
+        int sx = start_x + t * step_x;
+        if (t == active_tab) {
+            fb_rect(sx - 2, 25, 58, 10, SH_PALE);
+            fb_text(sx + 6, 27, labels[t], SH_INK);
+        } else {
+            fb_rect_outline(sx - 2, 26, 58, 8, SH_INK, SH_TEAL);
+            fb_text(sx + 6, 27, labels[t], SH_MINT);
+        }
     }
-    uint8_t fg = unlocked ? SH_PALE : SH_TEAL;
-    uint8_t mid = unlocked ? SH_MINT : SH_TEAL;
-    if (area == 0) {
-        /* Ashen Slums: tenement facade + doorway */
-        fb_rect(x + 5, y + 4, 20, 14, mid);
-        fb_rect(x + 7, y + 6, 4, 4, SH_INK);
-        fb_rect(x + 19, y + 6, 4, 4, SH_INK);
-        fb_rect(x + 12, y + 11, 6, 7, SH_INK);
-        fb_rect(x + 4, y + 3, 22, 2, fg);
-    } else if (area == 1) {
-        /* Bamboo Road: Japanese Torii gate */
-        fb_rect(x + 4, y + 4, 22, 2, fg);
-        fb_rect(x + 6, y + 7, 18, 2, mid);
-        fb_rect(x + 9, y + 6, 3, 12, fg);
-        fb_rect(x + 18, y + 6, 3, 12, fg);
-    } else if (area == 2) {
-        /* Sunken Crypts: gothic tomb arch + skull */
-        fb_rect(x + 7, y + 5, 16, 13, mid);
-        fb_rect(x + 10, y + 8, 10, 10, SH_INK);
-        fb_rect(x + 12, y + 6, 6, 2, SH_INK);
-        gb_icon_skull(x + 12, y + 10, fg);
+    fb_rect(22, 37, SCREEN_W - 44, 1, SH_TEAL);
+}
+
+static void gb_format_mod_name(char *buf, size_t n, int mod, const char *base_name) {
+    if (mod != MOD_NONE && mod < MOD_COUNT) {
+        snprintf(buf, n, "%s %s", MOD_NAMES[mod], base_name);
     } else {
-        /* Obsidian Citadel: twin-towered fortress spire */
-        fb_rect(x + 6, y + 5, 5, 13, mid);
-        fb_rect(x + 19, y + 5, 5, 13, mid);
-        fb_rect(x + 11, y + 8, 8, 10, fg);
-        fb_rect(x + 13, y + 3, 4, 5, fg);
-        fb_rect(x + 13, y + 12, 4, 6, SH_INK);
+        snprintf(buf, n, "%s", base_name);
     }
-    if (cleared) {
-        /* Crown / victory badge at top-right corner */
-        fb_rect(x + 23, y - 3, 7, 6, SH_INK);
-        fb_rect(x + 24, y - 2, 5, 4, SH_PALE);
-        fb_px(x + 25, y - 2, SH_INK); fb_px(x + 27, y - 2, SH_INK);
+}
+
+static const int CITY_MAP_X[NUM_AREAS] = { 62, 134, 206, 274 };
+static const int CITY_MAP_Y[NUM_AREAS] = { 66,  72,  48,  76 };
+
+static void intro_blit_panel(int idx, int dx, int dy, int timer) {
+    /* Blit 296x124 4-shade indexed cinema panel with NES 12-frame iris/curtain reveal */
+    if (idx < 0 || idx >= ASSET_INTRO_COUNT) return;
+    const uint8_t *src = ASSET_INTRO_PX[idx];
+    int open_h = (timer < 12) ? ((timer + 1) * (ASSET_INTRO_H / 2)) / 12 : (ASSET_INTRO_H / 2);
+    int y_top = (ASSET_INTRO_H / 2) - open_h;
+    int y_bot = (ASSET_INTRO_H / 2) + open_h;
+    if (y_top < 0) y_top = 0;
+    if (y_bot > ASSET_INTRO_H) y_bot = ASSET_INTRO_H;
+    for (int y = y_top; y < y_bot; y++) {
+        memcpy(&g_fb[(dy + y) * SCREEN_W + dx], &src[y * ASSET_INTRO_W], ASSET_INTRO_W);
+    }
+}
+
+/* Shared pixel-art City Overview Map panel used by BOTH Intro Scene 3 and GS_OVERWORLD! */
+static void draw_city_map_panel(int sel_area, const int unlocked[NUM_AREAS], const int cleared[NUM_AREAS],
+                                int frame, int timer, uint8_t bezel_col) {
+    const int px = 12, py = 10;
+    fb_rect_outline(px - 2, py - 2, ASSET_INTRO_W + 4, ASSET_INTRO_H + 4, SH_INK, bezel_col);
+    fb_rect_outline(px - 1, py - 1, ASSET_INTRO_W + 2, ASSET_INTRO_H + 2, SH_INK, SH_TEAL);
+    intro_blit_panel(3, px, py, timer);
+    if (timer < 12) return;
+
+    int flash = ((frame / 8) & 1) == 0;
+    for (int a = 0; a < NUM_AREAS; a++) {
+        int x0 = CITY_MAP_X[a], y0 = CITY_MAP_Y[a];
+        char num[4];
+        snprintf(num, sizeof(num), "%d", a + 1);
+        if (a == sel_area) {
+            /* Flashing NES corner target brackets around selected district */
+            uint8_t rcol = flash ? SH_PALE : SH_MINT;
+            int pad = flash ? 14 : 12;
+            fb_rect(x0 - pad,     y0 - pad,     7, 2, rcol);
+            fb_rect(x0 - pad,     y0 - pad,     2, 7, rcol);
+            fb_rect(x0 + pad - 6, y0 - pad,     7, 2, rcol);
+            fb_rect(x0 + pad - 1, y0 - pad,     2, 7, rcol);
+            fb_rect(x0 - pad,     y0 + pad - 1, 7, 2, rcol);
+            fb_rect(x0 - pad,     y0 + pad - 6, 2, 7, rcol);
+            fb_rect(x0 + pad - 6, y0 + pad - 1, 7, 2, rcol);
+            fb_rect(x0 + pad - 1, y0 + pad - 6, 2, 7, rcol);
+            /* Flashing inverted center badge */
+            fb_rect_outline(x0 - 7, y0 - 7, 15, 15, flash ? SH_PALE : SH_INK, SH_INK);
+            fb_rect_outline(x0 - 6, y0 - 6, 13, 13, flash ? SH_PALE : SH_INK, flash ? SH_INK : SH_PALE);
+            fb_text(x0 - 3, y0 - 3, num, flash ? SH_INK : SH_PALE);
+            /* Bouncing downward NES pointer arrow with full SH_INK silhouette outline */
+            int bob = (frame / 10) & 1;
+            int ay = y0 - pad - 10 + bob * 2;
+            fb_rect(x0 - 5, ay,     11, 2, SH_INK);
+            fb_rect(x0 - 4, ay + 2,  9, 2, SH_INK);
+            fb_rect(x0 - 3, ay + 4,  7, 2, SH_INK);
+            fb_rect(x0 - 2, ay + 6,  5, 2, SH_INK);
+            fb_rect(x0 - 1, ay + 8,  3, 1, SH_INK);
+            fb_px(x0, ay + 9, SH_INK);
+            fb_rect(x0 - 3, ay + 1,  7, 2, SH_PALE);
+            fb_rect(x0 - 2, ay + 3,  5, 2, SH_PALE);
+            fb_rect(x0 - 1, ay + 5,  3, 2, SH_PALE);
+            fb_px(x0, ay + 7, SH_PALE);
+        } else {
+            int unl = unlocked ? unlocked[a] : 1;
+            fb_rect_outline(x0 - 6, y0 - 6, 13, 13, SH_INK, unl ? SH_MINT : SH_TEAL);
+            fb_text(x0 - 3, y0 - 3, num, unl ? SH_PALE : SH_TEAL);
+        }
+        if (cleared && cleared[a]) {
+            /* Crown / cleared badge perched cleanly at top-right of pin */
+            int cx = x0 + 5, cy = y0 - 11;
+            fb_rect(cx, cy, 7, 5, SH_INK);
+            fb_rect(cx + 1, cy + 1, 5, 3, SH_PALE);
+            fb_px(cx + 2, cy + 1, SH_INK);
+            fb_px(cx + 4, cy + 1, SH_INK);
+        }
     }
 }
 
@@ -751,20 +820,6 @@ void draw_file_select_screen(const Game *g) {
     }
 }
 
-static void intro_blit_panel(int idx, int dx, int dy, int timer) {
-    /* Blit 296x124 4-shade indexed cinema panel with NES 12-frame iris/curtain reveal */
-    if (idx < 0 || idx >= ASSET_INTRO_COUNT) return;
-    const uint8_t *src = ASSET_INTRO_PX[idx];
-    int open_h = (timer < 12) ? ((timer + 1) * (ASSET_INTRO_H / 2)) / 12 : (ASSET_INTRO_H / 2);
-    int y_top = (ASSET_INTRO_H / 2) - open_h;
-    int y_bot = (ASSET_INTRO_H / 2) + open_h;
-    if (y_top < 0) y_top = 0;
-    if (y_bot > ASSET_INTRO_H) y_bot = ASSET_INTRO_H;
-    for (int y = y_top; y < y_bot; y++) {
-        memcpy(&g_fb[(dy + y) * SCREEN_W + dx], &src[y * ASSET_INTRO_W], ASSET_INTRO_W);
-    }
-}
-
 static void intro_type_center(int y, const char *s, int max_chars, uint8_t col) {
     char buf[64];
     int len = (int)strlen(s);
@@ -779,7 +834,7 @@ static void intro_type_center(int y, const char *s, int max_chars, uint8_t col) 
 }
 
 void draw_intro_screen(const Game *g) {
-    /* 4-Scene NES-Era Pixel-Art Cinema Story Intro + Pixel-Art City Overview Map! */
+    /* 4-Scene NES-Era Pixel-Art Cinema Story Intro + Shared Pixel-Art City Map! */
     fb_clear(SH_INK);
     int sc = g->intro_scene;
     if (sc < 0) sc = 0;
@@ -788,22 +843,21 @@ void draw_intro_screen(const Game *g) {
     const int px = 12, py = 10;
     uint8_t frame_col = SH_PALE;
     if (sc == 2 && (g->intro_timer % 96) < 2) frame_col = SH_MINT;
-    /* Crisp double-line NES cinema bezel around the 296x124 pixel-art panel */
-    fb_rect_outline(px - 2, py - 2, ASSET_INTRO_W + 4, ASSET_INTRO_H + 4, SH_INK, frame_col);
-    fb_rect_outline(px - 1, py - 1, ASSET_INTRO_W + 2, ASSET_INTRO_H + 2, SH_INK, SH_TEAL);
-    intro_blit_panel(sc, px, py, g->intro_timer);
 
     if (sc < 3) {
+        /* Crisp double-line NES cinema bezel around the 296x124 pixel-art panel */
+        fb_rect_outline(px - 2, py - 2, ASSET_INTRO_W + 4, ASSET_INTRO_H + 4, SH_INK, frame_col);
+        fb_rect_outline(px - 1, py - 1, ASSET_INTRO_W + 2, ASSET_INTRO_H + 2, SH_INK, SH_TEAL);
+        intro_blit_panel(sc, px, py, g->intro_timer);
+
         /* Subtle animated NES cinema accents over the pixel art (never obscuring it) */
         if (sc == 0 && g->intro_timer >= 12) {
-            /* Subtle rising sparks from the burning barrel on the left */
             for (int i = 0; i < 4; i++) {
                 int sx = px + 46 + ((i * 7 + (g->frame / 6)) % 18);
                 int sy = py + 76 - ((g->frame + i * 11) % 30);
                 fb_px(sx, sy, (i & 1) ? SH_PALE : SH_MINT);
             }
         } else if (sc == 1 && g->intro_timer >= 12) {
-            /* Subtle drifting embers in the night sky behind the hero */
             for (int i = 0; i < 6; i++) {
                 int sx = px + 18 + ((i * 53 + (g->frame / 3)) % (ASSET_INTRO_W - 36));
                 int sy = py + 110 - ((g->frame + i * 19) % 98);
@@ -827,84 +881,28 @@ void draw_intro_screen(const Game *g) {
         if (chars > len1 + 4) {
             intro_type_center(160, LINE2[sc], chars - len1 - 4, SH_MINT);
         }
-
-        /* Scene progress pips (1..4) + prompt */
-        for (int p = 0; p < 4; p++) {
-            fb_rect(144 + p * 9, 176, 5, 3, (p == sc) ? SH_PALE : SH_TEAL);
-        }
         fb_text_center(186, "J:NEXT   ESC:SKIP", SH_TEAL);
     } else {
-        /* Scene 3: Pixel-Art City Overview Map with Flashing Area 1 Mission Target! */
+        /* Scene 3: Shared Pixel-Art City Overview Map with Area 1 Flashing! */
         fb_text_center(1, "CITY DISTRICTS - MISSION START", SH_PALE);
-        static const int MX[NUM_AREAS] = { 62, 134, 206, 274 };
-        static const int MY[NUM_AREAS] = { 66,  72,  48,  76 };
-        if (g->intro_timer >= 12) {
-            int flash = ((g->frame / 8) & 1) == 0;
-            /* Subtle numbered pins for Districts 2..4 */
-            for (int a = 1; a < NUM_AREAS; a++) {
-                fb_rect_outline(MX[a] - 6, MY[a] - 6, 13, 13, SH_INK, SH_MINT);
-                char num[4]; snprintf(num, sizeof(num), "%d", a + 1);
-                fb_text(MX[a] - 3, MY[a] - 3, num, SH_PALE);
-            }
-            /* District 1 (Ashen Slums): Flashing NES Target Reticle + Bouncing Arrow! */
-            int x0 = MX[0], y0 = MY[0];
-            uint8_t rcol = flash ? SH_PALE : SH_MINT;
-            int pad = flash ? 14 : 12;
-            /* Corner target brackets */
-            fb_rect(x0 - pad, y0 - pad, 7, 2, rcol);
-            fb_rect(x0 - pad, y0 - pad, 2, 7, rcol);
-            fb_rect(x0 + pad - 6, y0 - pad, 7, 2, rcol);
-            fb_rect(x0 + pad - 1, y0 - pad, 2, 7, rcol);
-            fb_rect(x0 - pad, y0 + pad - 1, 7, 2, rcol);
-            fb_rect(x0 - pad, y0 + pad - 6, 2, 7, rcol);
-            fb_rect(x0 + pad - 6, y0 + pad - 1, 7, 2, rcol);
-            fb_rect(x0 + pad - 1, y0 + pad - 6, 2, 7, rcol);
-            /* Flashing center "1" badge */
-            fb_rect_outline(x0 - 7, y0 - 7, 15, 15, flash ? SH_PALE : SH_INK, SH_INK);
-            fb_rect_outline(x0 - 6, y0 - 6, 13, 13, flash ? SH_PALE : SH_INK, flash ? SH_INK : SH_PALE);
-            fb_text(x0 - 3, y0 - 3, "1", flash ? SH_INK : SH_PALE);
-            /* Bouncing downward NES pointer arrow above Area 1 */
-            int bob = (g->frame / 10) & 1;
-            int ay = y0 - pad - 10 + bob * 2;
-            fb_rect(x0 - 4, ay,     9, 2, SH_INK);
-            fb_rect(x0 - 3, ay + 1, 7, 2, SH_PALE);
-            fb_rect(x0 - 2, ay + 3, 5, 2, SH_PALE);
-            fb_rect(x0 - 1, ay + 5, 3, 2, SH_PALE);
-            fb_px(x0, ay + 7, SH_PALE);
-        }
-
+        static const int INTRO_UNL[NUM_AREAS] = { 1, 1, 1, 1 };
+        draw_city_map_panel(0, INTRO_UNL, NULL, g->frame, g->intro_timer, frame_col);
         fb_text_center(144, "FIRST TARGET: AREA 1 - ASHEN SLUMS", SH_PALE);
         fb_text_center(159, "PRESS J OR ENTER TO BEGIN!", (((g->frame / 10) & 1) == 0) ? SH_PALE : SH_MINT);
-        for (int p = 0; p < 4; p++) {
-            fb_rect(144 + p * 9, 176, 5, 3, (p == 3) ? SH_PALE : SH_TEAL);
-        }
         fb_text_center(186, "ESC:SKIP", SH_TEAL);
+    }
+
+    for (int p = 0; p < 4; p++) {
+        fb_rect(144 + p * 9, 176, 5, 3, (p == sc) ? SH_PALE : SH_TEAL);
     }
 }
 
 void draw_char_menu(const Game *g) {
     /* In-Game Equipment, Skills & Relics Loadout Screen (TAB / M / Pause)! */
-    gb_panel(14, 8, SCREEN_W - 28, 154, SH_INK);
     static const char *CTABS[3] = { "WEAPON BAG", "COMBO SKILLS", "RELIQUARY" };
-    gb_icon_flame(24, 15, g->frame, 1);
-    gb_icon_flame(SCREEN_W - 31, 15, g->frame + 4, 1);
-    fb_text_center(16, CTABS[g->menu_tab], SH_PALE);
-
-    gb_arrow_px(44, 27, 3, SH_PALE);
-    gb_arrow_px(SCREEN_W - 49, 27, 0, SH_PALE);
     static const char *CSHORT[3] = { "WEAPONS", "SKILLS", "RELICS" };
-    for (int t = 0; t < 3; t++) {
-        int sx = 64 + t * 68;
-        int act = (t == g->menu_tab);
-        if (act) {
-            fb_rect(sx - 2, 25, 58, 10, SH_PALE);
-            fb_text(sx + 6, 27, CSHORT[t], SH_INK);
-        } else {
-            fb_rect_outline(sx - 2, 26, 58, 8, SH_INK, SH_TEAL);
-            fb_text(sx + 6, 27, CSHORT[t], SH_MINT);
-        }
-    }
-    fb_rect(22, 37, SCREEN_W - 44, 1, SH_TEAL);
+    gb_menu_header(CTABS[g->menu_tab], g->frame);
+    gb_menu_tabs(CSHORT, 3, g->menu_tab);
 
     char buf[48];
     if (g->menu_tab == 0) {
@@ -912,10 +910,7 @@ void draw_char_menu(const Game *g) {
         snprintf(buf, sizeof(buf), "CARRYING %d/10", g->bag_count);
         fb_text(26, 43, buf, SH_MINT);
         int vis = 5;
-        int start = 0;
-        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
-        if (start + vis > g->bag_count) start = g->bag_count - vis;
-        if (start < 0) start = 0;
+        int start = gb_scroll_start(g->menu_cursor, g->bag_count, vis);
         for (int row = 0; row < vis && (start + row) < g->bag_count; row++) {
             int i = start + row;
             int ry = 55 + row * 15;
@@ -924,11 +919,7 @@ void draw_char_menu(const Game *g) {
             fb_rect_outline(24, ry, 174, 13, sel ? SH_TEAL : SH_INK, sel ? SH_PALE : SH_TEAL);
             if (sel) gb_cursor(27, ry + 4, g->frame);
             if (g->eq_wpn == i) fb_rect(34, ry + 4, 4, 5, SH_PALE);
-            if (w->mod != MOD_NONE && w->mod < MOD_COUNT) {
-                snprintf(buf, sizeof(buf), "%s %s", MOD_NAMES[w->mod], WPN_NAMES[w->wclass]);
-            } else {
-                snprintf(buf, sizeof(buf), "%s", WPN_NAMES[w->wclass]);
-            }
+            gb_format_mod_name(buf, sizeof(buf), w->mod, WPN_NAMES[w->wclass]);
             fb_text(41, ry + 4, buf, sel ? SH_PALE : SH_MINT);
         }
         if (start > 0) gb_arrow_px(201, 57, 1, SH_PALE);
@@ -970,11 +961,7 @@ void draw_char_menu(const Game *g) {
             else { gb_arrow_px(36, ry + 3, 2, SH_PALE); gb_arrow_px(43, ry + 3, 0, SH_PALE); }
             gb_keycap(52, ry + 1, (i < 3) ? 'J' : 'K', sel);
             if (sk->id != SK_NONE) {
-                if (sk->mod != MOD_NONE && sk->mod < MOD_COUNT) {
-                    snprintf(buf, sizeof(buf), "%s %s", MOD_NAMES[sk->mod], SKILL_NAMES[sk->id]);
-                } else {
-                    snprintf(buf, sizeof(buf), "%s", SKILL_NAMES[sk->id]);
-                }
+                gb_format_mod_name(buf, sizeof(buf), sk->mod, SKILL_NAMES[sk->id]);
                 fb_text(66, ry + 3, buf, sel ? SH_PALE : SH_MINT);
             } else {
                 fb_text(66, ry + 3, "EMPTY SCROLL SLOT", SH_TEAL);
@@ -987,10 +974,7 @@ void draw_char_menu(const Game *g) {
             gb_panel(54, 42, SCREEN_W - 108, 96, SH_INK);
             fb_text_center(49, (g->menu_cursor < 3) ? "EQUIP PUNCH SKILL" : "EQUIP KICK SKILL", SH_PALE);
             int vis = 5;
-            int st = 0;
-            if (g->char_pick_cursor >= vis) st = g->char_pick_cursor - vis + 1;
-            if (st + vis > cn) st = cn - vis;
-            if (st < 0) st = 0;
+            int st = gb_scroll_start(g->char_pick_cursor, cn, vis);
             for (int r = 0; r < vis && (st + r) < cn; r++) {
                 int ci = st + r;
                 int py = 61 + r * 12;
@@ -1002,11 +986,9 @@ void draw_char_menu(const Game *g) {
                 uint8_t sid = choices[ci];
                 if (sid == SK_NONE) {
                     fb_text(74, py + 1, "(UNEQUIP / EMPTY)", psel ? SH_PALE : SH_MINT);
-                } else if (g->skill_mod[sid] != MOD_NONE) {
-                    snprintf(buf, sizeof(buf), "%s %s", MOD_NAMES[g->skill_mod[sid]], SKILL_NAMES[sid]);
-                    fb_text(74, py + 1, buf, psel ? SH_PALE : SH_MINT);
                 } else {
-                    fb_text(74, py + 1, SKILL_NAMES[sid], psel ? SH_PALE : SH_MINT);
+                    gb_format_mod_name(buf, sizeof(buf), g->skill_mod[sid], SKILL_NAMES[sid]);
+                    fb_text(74, py + 1, buf, psel ? SH_PALE : SH_MINT);
                 }
             }
             fb_text_center(125, "W/S:PICK  J:EQUIP  ESC:BACK", SH_MINT);
@@ -1021,10 +1003,7 @@ void draw_char_menu(const Game *g) {
         snprintf(buf, sizeof(buf), "RELICS %d/%d", col_cnt, ART_COUNT);
         fb_text(26, 43, buf, SH_PALE);
         int vis = 4;
-        int start = 0;
-        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
-        if (start + vis > ART_COUNT) start = ART_COUNT - vis;
-        if (start < 0) start = 0;
+        int start = gb_scroll_start(g->menu_cursor, ART_COUNT, vis);
         for (int row = 0; row < vis && (start + row) < ART_COUNT; row++) {
             int idx = start + row;
             int ry = 55 + row * 15;
@@ -1061,32 +1040,12 @@ void draw_char_menu(const Game *g) {
 
 void draw_shrine_menu(const Game *g) {
     /* Focused Bonfire: ONLY Rest/Upgrade, Teleport, and Boss Rematch (Shrine 1 after Boss KO ONLY!) */
-    gb_panel(14, 8, SCREEN_W - 28, 154, SH_INK);
     int can_rematch = (g->active_shrine_idx == 1 && g->boss_defeated[g->area]);
     int tab_cnt = can_rematch ? 3 : 2;
-
     static const char *TABS[3] = { "SOUL ALTAR", "BONFIRE WARP", "BOSS REMATCH" };
-    gb_icon_flame(24, 15, g->frame, 1);
-    gb_icon_flame(SCREEN_W - 31, 15, g->frame + 5, 1);
-    fb_text_center(16, TABS[g->menu_tab < tab_cnt ? g->menu_tab : 0], SH_PALE);
-
-    gb_arrow_px(44, 27, 3, SH_PALE);
-    gb_arrow_px(SCREEN_W - 49, 27, 0, SH_PALE);
     static const char *SHORT_T[3] = { "UPGRADE", "WARP", "BOSS" };
-    int step_x = (tab_cnt == 3) ? 68 : 96;
-    int start_x = (tab_cnt == 3) ? 64 : 84;
-    for (int t = 0; t < tab_cnt; t++) {
-        int sx = start_x + t * step_x;
-        int act = (t == g->menu_tab);
-        if (act) {
-            fb_rect(sx - 2, 25, 58, 10, SH_PALE);
-            fb_text(sx + 6, 27, SHORT_T[t], SH_INK);
-        } else {
-            fb_rect_outline(sx - 2, 26, 58, 8, SH_INK, SH_TEAL);
-            fb_text(sx + 6, 27, SHORT_T[t], SH_MINT);
-        }
-    }
-    fb_rect(22, 37, SCREEN_W - 44, 1, SH_TEAL);
+    gb_menu_header(TABS[g->menu_tab < tab_cnt ? g->menu_tab : 0], g->frame);
+    gb_menu_tabs(SHORT_T, tab_cnt, g->menu_tab);
 
     char buf[48];
     int cost = 100 + g->level * 65;
@@ -1146,10 +1105,7 @@ void draw_shrine_menu(const Game *g) {
         }
         int total = warp_n + 1;
         int vis = 5;
-        int start = 0;
-        if (g->menu_cursor >= vis) start = g->menu_cursor - vis + 1;
-        if (start + vis > total) start = total - vis;
-        if (start < 0) start = 0;
+        int start = gb_scroll_start(g->menu_cursor, total, vis);
         for (int row = 0; row < vis && (start + row) < total; row++) {
             int idx = start + row;
             int ry = 46 + row * 17;
@@ -1192,47 +1148,33 @@ void draw_shrine_menu(const Game *g) {
 }
 
 void draw_overworld_screen(const Game *g) {
+    /* Reuses the exact same pixel-art City Overview Map panel as Intro Scene 3! */
     fb_clear(SH_INK);
-    gb_panel(10, 8, SCREEN_W - 20, SCREEN_H - 16, SH_INK);
-    gb_icon_flame(24, 16, g->frame, 1);
-    gb_icon_flame(SCREEN_W - 31, 16, g->frame + 4, 1);
-    fb_text_center(17, "WORLD JOURNEY MAP", SH_PALE);
+    fb_text_center(1, "WORLD JOURNEY MAP", SH_PALE);
 
-    /* Illustrated 4-node connected pixel-art journey trail across the land! */
-    static const int NX[NUM_AREAS] = { 56, 126, 196, 264 };
-    static const int NY[NUM_AREAS] = { 96,  68, 100,  64 };
-    for (int a = 0; a < NUM_AREAS - 1; a++) {
-        int unlocked = (g->shrine_found[a + 1][0] || g->shrine_found[a + 1][1]);
-        uint8_t tc = unlocked ? SH_PALE : SH_TEAL;
-        for (int step = 1; step <= 8; step++) {
-            int px = NX[a] + ((NX[a + 1] - NX[a]) * step) / 9;
-            int py = NY[a] + ((NY[a + 1] - NY[a]) * step) / 9;
-            fb_rect(px - 1, py - 1, 3, 2, tc);
-        }
-    }
+    int unlocked[NUM_AREAS];
+    int cleared[NUM_AREAS];
     for (int a = 0; a < NUM_AREAS; a++) {
-        int unlocked = (g->shrine_found[a][0] || g->shrine_found[a][1]);
-        int sel = (g->menu_cursor == a);
-        gb_biome_node(NX[a], NY[a], a, unlocked, g->boss_defeated[a], sel, g->frame);
-        char num[4];
-        snprintf(num, sizeof(num), "%d", a + 1);
-        fb_text(NX[a] - 2, NY[a] + 15, num, sel ? SH_PALE : (unlocked ? SH_MINT : SH_TEAL));
+        unlocked[a] = (g->shrine_found[a][0] || g->shrine_found[a][1]) ? 1 : 0;
+        cleared[a] = g->boss_defeated[a] ? 1 : 0;
     }
 
-    /* Bottom Illustrated Region Plaque for Selected Area */
     int sa = g->menu_cursor;
     if (sa < 0 || sa >= NUM_AREAS) sa = 0;
-    int sunlock = (g->shrine_found[sa][0] || g->shrine_found[sa][1]);
+    draw_city_map_panel(sa, unlocked, cleared, g->frame, 180, SH_PALE);
+
+    /* Bottom Region Plaque for Selected Area */
+    int sunlock = unlocked[sa];
     int sfound = (g->shrine_found[sa][0] ? 1 : 0) + (g->shrine_found[sa][1] ? 1 : 0);
-    fb_rect_outline(22, 130, SCREEN_W - 44, 38, SH_TEAL, SH_PALE);
+    fb_rect_outline(12, 140, SCREEN_W - 24, 34, SH_TEAL, SH_PALE);
     char buf[48];
     snprintf(buf, sizeof(buf), "AREA %d: %s", sa + 1, AREA_NAMES[sa]);
-    fb_text(30, 137, buf, SH_PALE);
-    const char *st = g->boss_defeated[sa] ? "BOSS VANQUISHED" : (sunlock ? "PATH OPEN" : "LOCKED");
+    fb_text(22, 147, buf, SH_PALE);
+    const char *st = cleared[sa] ? "BOSS VANQUISHED" : (sunlock ? "PATH OPEN" : "LOCKED");
     snprintf(buf, sizeof(buf), "BONFIRES:%d/2   %s", sfound, st);
-    fb_text(30, 151, buf, sunlock ? SH_PALE : SH_MINT);
+    fb_text(22, 160, buf, sunlock ? SH_PALE : SH_MINT);
 
-    fb_text_center(174, "W/S:AREA  J:TRAVEL  ESC:BACK", SH_MINT);
+    fb_text_center(183, "A/D:AREA   J:TRAVEL   ESC:BACK", SH_MINT);
 }
 
 void draw_victory_screen(const Game *g) {

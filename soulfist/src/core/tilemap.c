@@ -229,14 +229,14 @@ static void draw_slums_col(int sx, int col, int sp, int sub) {
         /* 4-col (64px) Street Shopfront with Sign + Shutters + Ribbed Barrels! */
         draw_stipple_wall(sx, 38, 16, 62);
         if (sub == 1 || sub == 2) {
-            /* Shop sign marquee anchored to setpiece origin (col - sub) so halves always match! */
+            /* Shop sign marquee anchored to setpiece origin with tight uniform kerning ("DOJO" / "GYM!") */
             fb_rect(sx, 40, 16, 11, SH_INK);
             fb_rect(sx, 41, 16, 9, SH_PALE);
             fb_rect(sx, 42, 16, 7, SH_INK);
             int origin = col - sub;
             int is_dojo = (((origin / 3) + origin) & 1) == 0;
-            if (is_dojo) fb_text(sx + 2, 43, (sub == 1) ? "DO" : "JO", SH_PALE);
-            else         fb_text(sx + 2, 43, (sub == 1) ? "GY" : "M!", SH_PALE);
+            if (is_dojo) fb_text((sub == 1) ? (sx + 4) : (sx + 1), 43, (sub == 1) ? "DO" : "JO", SH_PALE);
+            else         fb_text((sub == 1) ? (sx + 4) : (sx + 1), 43, (sub == 1) ? "GY" : "M!", SH_PALE);
             /* Rolling shop shutter */
             fb_rect_outline(sx, 53, 16, 47, SH_TEAL, SH_INK);
             for (int sy = 56; sy < 98; sy += 4) {
@@ -367,12 +367,26 @@ static void draw_bamboo_col(int sx, int col, int sp, int sub) {
             fb_rect(sx + 5, 24, 3, 76, SH_MINT);
         }
     } else {
-        /* Bamboo Boss Temple Gate */
-        fb_rect(sx, 20, 16, 8, SH_INK);
-        fb_rect(sx, 22, 16, 4, SH_PALE);
+        /* Grand Bamboo Temple Boss Hall (tiled roof + shoji lattice bays + lacquered pillars!) */
+        int ry = (sub == 0 || sub == 4) ? 20 : 16;
+        fb_rect(sx, ry, 16, 12, SH_INK);
+        for (int ty = ry + 2; ty < ry + 10; ty += 3) fb_rect(sx, ty, 16, 1, SH_MINT);
+        fb_rect(sx, ry + 10, 16, 2, SH_PALE);
+        fb_rect(sx, 28, 16, 72, SH_TEAL);
+        fb_rect(sx, 28, 16, 3, SH_INK);
         if (sub == 0 || sub == 4) {
             fb_rect(sx + 2, 28, 12, 72, SH_INK);
             fb_rect(sx + 4, 28, 4, 72, SH_MINT);
+            fb_rect(sx + 8, 28, 2, 72, SH_PALE);
+            fb_rect(sx + 1, 93, 14, 7, SH_INK);
+            fb_rect(sx + 2, 94, 12, 4, SH_PALE);
+        } else {
+            /* Glowing Shoji Temple Lattice Panels + Wood Wainscot */
+            fb_rect_outline(sx + 1, 36, 14, 44, SH_PALE, SH_INK);
+            for (int sy = 44; sy < 78; sy += 8) fb_rect(sx + 2, sy, 12, 1, SH_TEAL);
+            fb_rect(sx + 7, 37, 2, 42, SH_INK);
+            fb_rect_outline(sx, 80, 16, 20, SH_MINT, SH_INK);
+            fb_rect(sx + 2, 84, 12, 12, SH_TEAL);
         }
     }
 }

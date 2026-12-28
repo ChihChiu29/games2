@@ -568,14 +568,12 @@ def main():
     else:
         title_crop = title_im
     title_320 = title_crop.resize((320, 200), Image.Resampling.NEAREST)
-    # Paint clean 4-shade GB sky over the old "DOUBLE DRAGON X RAGE" logo area (y=0..76)
-    # unconditionally (zero floating dark logo remnants!) and solid deep ink over y=150..199.
+    # Paint clean 4-shade GB sky across the full top band (y=0..76) with zero stair-step cut
+    # and solid deep ink over the bottom menu strip (y=150..199).
     tpx = title_320.load()
     for y in range(0, 77):
         lum = 88 if y < 4 else (88 + int(((y - 4) / 73.0) * 102))
         for x in range(0, 320):
-            if x < 72 and y > 44:
-                continue
             tpx[x, y] = (lum, lum, lum)
     for y in range(150, 200):
         for x in range(0, 320):

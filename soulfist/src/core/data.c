@@ -60,33 +60,33 @@ const EnemyDef ENEMY_DEFS[] = {
     /* Area 0: Ashen Slums (indices 0..5) */
     { "ASH THUG",     0, 1, WPN_NONE,    AI_BRAWLER,  SK_IRON_BLITZ,   44,  30,  9,  60, 1.25f },
     { "DAO BRIGAND",  0, 1, WPN_DAO,     AI_BRAWLER,  SK_PALM_BLAST,   52,  35, 12,  80, 1.20f },
-    { "CHAIN ROGUE",  0, 4, WPN_WHIP,    AI_POKER,    SK_LOTUS_SWEEP,  46,  28, 11,  85, 1.38f },
+    { "CHAIN ROGUE",  2, 0, WPN_WHIP,    AI_POKER,    SK_LOTUS_SWEEP,  46,  28, 11,  85, 1.38f },
     { "IRON BRUISER", 1, 0, WPN_HAMMER,  AI_CHARGER,  SK_EARTH_STOMP,  74,  60, 16, 120, 1.00f },
-    { "BOMB TOSSER",  2, 4, WPN_BOMB,    AI_THROWER,  SK_CHI_WAVE,     42,  24, 14,  90, 1.15f },
+    { "BOMB TOSSER",  0, 1, WPN_BOMB,    AI_THROWER,  SK_CHI_WAVE,     42,  24, 14,  90, 1.15f },
     { "BUCKLER GRD",  3, 3, WPN_SHIELD,  AI_GUARD,    SK_DRAGON_UPPER, 68,  55, 12, 115, 0.98f },
 
     /* Area 1: Bamboo Road (indices 6..11) */
     { "RONIN BLADE",  0, 2, WPN_KATANA,  AI_ASSASSIN, SK_SHADOW_DASH,  64,  40, 15, 130, 1.42f },
-    { "STAFF MONK",   2, 2, WPN_STAFF,   AI_POKER,    SK_HURRICANE_UP, 70,  48, 13, 135, 1.28f },
+    { "STAFF MONK",   0, 2, WPN_STAFF,   AI_POKER,    SK_HURRICANE_UP, 70,  48, 13, 135, 1.28f },
     { "GALE KICKER",  0, 1, WPN_NONE,    AI_JUMPER,   SK_TORNADO_KICK, 58,  36, 14, 125, 1.45f },
     { "CLAW SHINOBI", 0, 4, WPN_CLAWS,   AI_ASSASSIN, SK_GALE_SLIDE,   56,  32, 16, 140, 1.50f },
     { "SPEAR BANDIT", 1, 2, WPN_HALBERD, AI_CHARGER,  SK_CRESCENT_AXE, 84,  65, 18, 160, 1.12f },
     { "SAI DUELIST",  0, 1, WPN_SAI,     AI_GUARD,    SK_DRAGON_UPPER, 66,  45, 15, 145, 1.36f },
 
     /* Area 2: Sunken Crypts (indices 12..17) */
-    { "TOMB JIANGSHI",2, 3, WPN_CLAWS,   AI_JUMPER,   SK_METEOR_FIST,  82,  55, 17, 175, 1.18f },
+    { "TOMB JIANGSHI",3, 3, WPN_CLAWS,   AI_JUMPER,   SK_METEOR_FIST,  82,  55, 17, 175, 1.18f },
     { "CRYPT GUARD",  3, 3, WPN_HALBERD, AI_GUARD,    SK_IRON_BLITZ,   98,  80, 19, 210, 0.96f },
     { "BONE LANCER",  0, 3, WPN_STAFF,   AI_CHARGER,  SK_TORNADO_KICK, 76,  50, 18, 185, 1.30f },
-    { "VENOM ALCH",   2, 4, WPN_BOMB,    AI_THROWER,  SK_CHI_WAVE,     72,  40, 19, 190, 1.20f },
+    { "VENOM ALCH",   0, 4, WPN_BOMB,    AI_THROWER,  SK_CHI_WAVE,     72,  40, 19, 190, 1.20f },
     { "GRAVE BRUTE",  4, 0, WPN_HAMMER,  AI_JUMPER,   SK_EARTH_STOMP, 120,  95, 22, 240, 0.92f },
-    { "WRAITH WHIP",  2, 4, WPN_WHIP,    AI_POKER,    SK_LOTUS_SWEEP,  78,  45, 18, 195, 1.35f },
+    { "WRAITH WHIP",  2, 0, WPN_WHIP,    AI_POKER,    SK_LOTUS_SWEEP,  78,  45, 18, 195, 1.35f },
 
     /* Area 3: Obsidian Keep (indices 18..23) */
     { "SECT MASTER",  0, 2, WPN_KATANA,  AI_ASSASSIN, SK_SHADOW_DASH, 110,  75, 22, 260, 1.48f },
     { "DEMON MONK",   1, 1, WPN_STAFF,   AI_JUMPER,   SK_HURRICANE_UP,124,  85, 23, 280, 1.30f },
     { "OBSIDIAN KNT", 3, 3, WPN_SHIELD,  AI_GUARD,    SK_CRESCENT_AXE,138, 110, 24, 310, 1.02f },
     { "BLOOD REAPER", 0, 4, WPN_HALBERD, AI_CHARGER,  SK_METEOR_FIST, 118,  80, 25, 295, 1.34f },
-    { "PYRO CULTIST", 2, 4, WPN_BOMB,    AI_THROWER,  SK_PALM_BLAST,  104,  65, 24, 275, 1.24f },
+    { "PYRO CULTIST", 1, 4, WPN_BOMB,    AI_THROWER,  SK_PALM_BLAST,  104,  65, 24, 275, 1.24f },
     { "IRON COLOSS",  4, 3, WPN_HAMMER,  AI_CHARGER,  SK_EARTH_STOMP, 155, 130, 27, 360, 0.90f },
 };
 const int ENEMY_DEF_COUNT = (int)(sizeof(ENEMY_DEFS) / sizeof(ENEMY_DEFS[0]));
@@ -94,7 +94,7 @@ const int ENEMY_DEF_COUNT = (int)(sizeof(ENEMY_DEFS) / sizeof(ENEMY_DEFS[0]));
 /* 4 Unique Formidable Multi-Phase Bosses (1 per area, farmable via Shrine Rematch!) */
 const EnemyDef BOSS_DEFS[NUM_AREAS] = {
     { "IRON OX ABOBO",  4, 0, WPN_HAMMER,  AI_BOSS_MULTI, SK_METEOR_FIST,  260, 120, 20,  650, 1.02f },
-    { "MASTER CHIN",    2, 2, WPN_STAFF,   AI_BOSS_MULTI, SK_HURRICANE_UP, 340, 140, 24, 1100, 1.32f },
+    { "MASTER CHIN",    0, 2, WPN_STAFF,   AI_BOSS_MULTI, SK_HURRICANE_UP, 340, 140, 24, 1100, 1.32f },
     { "LORD JIANGSHI",  3, 5, WPN_HALBERD, AI_BOSS_MULTI, SK_EARTH_STOMP,  440, 170, 28, 1750, 1.15f },
     { "SHADOW JIMMY",   0, 1, WPN_KATANA,  AI_BOSS_MULTI, SK_SHADOW_DASH,  560, 180, 32, 2800, 1.48f },
 };

@@ -55,6 +55,8 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.46:**
+  - **Switch:** Suppressed SDL2's synthesized `SDL_TOUCH_MOUSEID` mouse events in `switch_input_filter_event()` (matching `android_input.c`), eliminating leaked left-clicks through `[HOV]`, `[RCLK]`, the bottom shortcut bar, and the on-screen keyboard as well as double left-clicks on normal touches.
 - **v0.45:**
   - **Android & Switch (Final Audit Polish):**
     - Scaled `width` and `height` by `screen_zoom` (with framebuffer/`bar_h` clamping) in `core_lua.c:sdl_get_png_screenshot()` so zoomed screenshots & save thumbnails never crop or read out-of-bounds.

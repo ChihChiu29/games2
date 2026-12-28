@@ -732,6 +732,12 @@ int switch_input_filter_event(SDL_Window *window, SDL_Event *event)
     if (win_w <= 0) win_w = 1920;
     if (win_h <= 0) win_h = 1080;
 
+    /* Suppress SDL2's synthesized mouse events from touch so [HOV], [RCLK],
+     * bottom bar, and on-screen keyboard never leak raw left-clicks into the game. */
+    if (event->type == SDL_MOUSEMOTION && event->motion.which == SDL_TOUCH_MOUSEID) return 1;
+    if ((event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP) &&
+        event->button.which == SDL_TOUCH_MOUSEID) return 1;
+
     switch (event->type) {
     case SDL_JOYAXISMOTION:
         if (event->jaxis.axis == 0) {

@@ -1571,25 +1571,23 @@ export function CombatScreen({
                 {(() => {
                   const n = choiceSelected.length;
                   const need = pendingChoice.minSelect;
-                  if (pendingChoice.allowZero && n === 0) return 'Keep All';
-                  if (n < need) {
-                    return `Choose ${need - n} ${need - n === 1 ? 'Card' : 'Cards'}`;
-                  }
+                  if (pendingChoice.allowZero && n === 0) return 'Keep';
+                  if (n < need) return `Pick ${need - n}`;
                   const single = pendingChoice.maxSelect === 1;
                   if (
                     pendingChoice.kind === 'put_on_draw_from_hand' ||
                     pendingChoice.kind === 'put_on_draw_from_discard'
                   ) {
-                    return single ? 'Place Atop Deck' : `Place ${n} Atop Deck`;
+                    return single ? 'Top of Deck' : `Top ${n}`;
                   }
                   if (
                     pendingChoice.kind === 'fetch_from_draw' ||
                     pendingChoice.kind === 'fetch_from_discard'
                   ) {
-                    return single ? 'Draw to Hand' : `Draw ${n} to Hand`;
+                    return single ? 'Draw' : `Draw ${n}`;
                   }
                   if (pendingChoice.kind === 'wish_choice') {
-                    return 'Claim Wish';
+                    return 'Claim';
                   }
                   const verb =
                     pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
@@ -1597,9 +1595,7 @@ export function CombatScreen({
                       : pendingChoice.kind === 'exhaust_from_hand'
                         ? 'Exhaust'
                         : 'Forge';
-                  return single
-                    ? `${verb} Card`
-                    : `${verb} ${n} ${n === 1 ? 'Card' : 'Cards'}`;
+                  return single ? verb : `${verb} ${n}`;
                 })()}
               </button>
             </div>

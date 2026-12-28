@@ -810,38 +810,30 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
 
-            {/* Billowing Mist Cloud Gradients & Tiled Fog Banks (Feels like real rolling fog, NOT a flat box!) */}
-            <radialGradient id="fogPuffLight" cx="46%" cy="44%" r="54%">
-              <stop offset="0%" stopColor="#cfc7bc" stopOpacity="0.44" />
-              <stop offset="48%" stopColor="#9d958c" stopOpacity="0.26" />
+            {/* Seamless Billowing Mist Cloud Gradients (Every puff is strictly inside its tile — ZERO clipped rectangle seams!) */}
+            <radialGradient id="fogPuffLight" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#cbc2b6" stopOpacity="0.24" />
+              <stop offset="55%" stopColor="#9d9489" stopOpacity="0.11" />
               <stop offset="100%" stopColor="#463f3b" stopOpacity="0" />
             </radialGradient>
-            <radialGradient id="fogPuffDeep" cx="52%" cy="50%" r="52%">
-              <stop offset="0%" stopColor="#262220" stopOpacity="0.72" />
-              <stop offset="55%" stopColor="#3c3734" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#1b1816" stopOpacity="0" />
-            </radialGradient>
             <radialGradient id="fogPuffSilver" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#e8e2d8" stopOpacity="0.34" />
-              <stop offset="52%" stopColor="#a79f96" stopOpacity="0.16" />
+              <stop offset="0%" stopColor="#e5dfd5" stopOpacity="0.18" />
+              <stop offset="55%" stopColor="#a79f96" stopOpacity="0.08" />
               <stop offset="100%" stopColor="#6a625a" stopOpacity="0" />
             </radialGradient>
 
             <pattern id="worldFogBanks" width="640" height="640" patternUnits="userSpaceOnUse">
-              <rect width="640" height="640" fill="#211d1b" fillOpacity="0.94" />
-              <ellipse cx="120" cy="140" rx="220" ry="135" fill="url(#fogPuffLight)" />
-              <ellipse cx="460" cy="110" rx="240" ry="145" fill="url(#fogPuffDeep)" />
-              <ellipse cx="320" cy="310" rx="260" ry="155" fill="url(#fogPuffLight)" />
-              <ellipse cx="90" cy="480" rx="230" ry="140" fill="url(#fogPuffDeep)" />
-              <ellipse cx="520" cy="490" rx="245" ry="150" fill="url(#fogPuffLight)" />
-              <ellipse cx="260" cy="590" rx="210" ry="120" fill="url(#fogPuffSilver)" />
-              <ellipse cx="590" cy="270" rx="190" ry="130" fill="url(#fogPuffSilver)" />
+              <ellipse cx="180" cy="170" rx="165" ry="120" fill="url(#fogPuffLight)" />
+              <ellipse cx="465" cy="185" rx="160" ry="115" fill="url(#fogPuffSilver)" />
+              <ellipse cx="320" cy="340" rx="185" ry="125" fill="url(#fogPuffLight)" />
+              <ellipse cx="175" cy="485" rx="160" ry="115" fill="url(#fogPuffSilver)" />
+              <ellipse cx="465" cy="495" rx="160" ry="120" fill="url(#fogPuffLight)" />
             </pattern>
 
             <pattern id="worldFogWisps" width="480" height="480" patternUnits="userSpaceOnUse">
-              <ellipse cx="140" cy="130" rx="185" ry="95" fill="url(#fogPuffSilver)" />
-              <ellipse cx="360" cy="260" rx="195" ry="110" fill="url(#fogPuffLight)" />
-              <ellipse cx="180" cy="390" rx="200" ry="105" fill="url(#fogPuffSilver)" />
+              <ellipse cx="155" cy="145" rx="140" ry="95" fill="url(#fogPuffSilver)" />
+              <ellipse cx="335" cy="245" rx="135" ry="95" fill="url(#fogPuffLight)" />
+              <ellipse cx="195" cy="360" rx="145" ry="95" fill="url(#fogPuffSilver)" />
             </pattern>
 
             {!isDev && (
@@ -1155,9 +1147,17 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY) */}
+          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY — static dark veil + seamless drifting wisps) */}
           {!isDev && (
             <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
+              <rect
+                x="0"
+                y="0"
+                width={WORLD_WIDTH}
+                height={WORLD_HEIGHT}
+                fill="#1d1917"
+                fillOpacity="0.93"
+              />
               <rect
                 x="-640"
                 y="-640"
@@ -1172,7 +1172,7 @@ export function WorldMapScreen({
                 width={WORLD_WIDTH + 960}
                 height={WORLD_HEIGHT + 960}
                 fill="url(#worldFogWisps)"
-                opacity="0.78"
+                opacity="0.72"
                 className="world-fog-drift-fast"
               />
             </g>
@@ -1405,17 +1405,16 @@ export function WorldMapScreen({
                 </div>
               )}
               <div style={{ fontSize: '11px', opacity: 0.78, marginTop: '4px' }}>
-                Walk close to engage (cannot avoid)
+                Approach to fight
               </div>
             </div>
           ) : (
             <div className="map-popover-details">
-              {inspected.type === 'bonfire' && 'Click to Teleport & Rest (Bonfire Fast Travel)'}
-              {inspected.type === 'shop' && 'Walk close & click or press [E] to trade'}
-              {inspected.type === 'event' && (inspected.active ? 'Walk close & press [E] to inspect' : 'Visited')}
-              {inspected.type === 'treasure' &&
-                (inspected.active ? 'Walk close & press [E] to loot' : 'Looted')}
-              {inspected.type === 'minion' && !inspected.active && 'Defeated (respawns on Bonfire rest)'}
+              {inspected.type === 'bonfire' && 'Click · Fast Travel'}
+              {inspected.type === 'shop' && '[E] Trade'}
+              {inspected.type === 'event' && (inspected.active ? '[E] Inspect' : 'Visited')}
+              {inspected.type === 'treasure' && (inspected.active ? '[E] Loot' : 'Looted')}
+              {inspected.type === 'minion' && !inspected.active && 'Slain · Respawns at Bonfire'}
             </div>
           )}
         </div>

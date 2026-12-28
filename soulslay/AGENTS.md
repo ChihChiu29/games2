@@ -16,6 +16,7 @@ Whenever the user says **"Let the director speak"** (or asks for a Director audi
 ## UI Rule: No Rectangular Menus (Hand-Drawn / Hand-Cut Only)
 - **No menu, modal, popover, choice button, stat plaque, or dropped-soul/bloodstain banner may be a plain rectangle** (never plain `border-radius` boxes with straight edges).
 - Every menu and interactive panel MUST feel **hand-drawn / hand-cut** on dark cardstock or aged vellum — using organic deckled/torn-parchment `clip-path` polygons, notched/pointed ribbon tips, hand-inked SVG frames, or sculpted wax seals.
+- **Fewer words, more images:** Prefer icons, portraits, card visuals, and 1–3 word labels (`DROP`, `Discard`, `Purify · ✦75`, `[E] Trade`) over multi-word prose instructions.
 
 ## Standard Quality Loop
 - Track active work in `soulslay/todo.md` using `[done@YYYY-MM-DD HH:MM]`, `[ongoing]`, and `[not started]`.

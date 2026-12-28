@@ -517,11 +517,11 @@ export function BonfireScreen({
           upgrades: forgeConfirm.card.upgrades + 1,
         };
         return (
-          <div className="combat-choice-stage" onClick={() => setForgeConfirm(null)}>
+          <div className="combat-choice-stage centered" onClick={() => setForgeConfirm(null)}>
             <div className="forge-ritual-stage" onClick={(e) => e.stopPropagation()} data-testid="forge-confirm-modal">
               <div className="combat-choice-ribbon">
                 <div className="combat-choice-title">
-                  {isUpg ? 'Reinforce at the Anvil' : 'Purify in Ash'}
+                  {isUpg ? 'Reinforce' : 'Purify'}
                 </div>
               </div>
               <div className="forge-ritual-cards">
@@ -558,7 +558,7 @@ export function BonfireScreen({
                     setForgeConfirm(null);
                   }}
                 >
-                  {isUpg ? `Reinforce (✦ ${cost})` : `Purify (✦ ${cost})`}
+                  {isUpg ? `Reinforce · ✦ ${cost}` : `Purify · ✦ ${cost}`}
                 </button>
               </div>
             </div>

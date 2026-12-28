@@ -35,43 +35,44 @@ export function RewardScreen({
 
   return (
     <div
-      className="center-stage art-backdrop"
+      className="center-stage art-backdrop spoils-stage"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.72) 0%, rgba(10,8,9,0.88) 100%), url(${bg})`,
-        gap: 10,
+        backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.58) 0%, rgba(10,8,9,0.88) 100%), url(${bg})`,
       }}
     >
-      <h2 className="spoils-heading">
-        {r.isBoss ? 'HEIR OF ASH FELLED' : 'SPOILS OF BATTLE'}
-      </h2>
+      {/* Hand-Cut Dark Parchment Victory Banner + Sculpted Loot Medallions */}
+      <div className="spoils-banner">
+        <h2 className="spoils-heading">
+          {r.isBoss ? 'BOSS SLAIN' : 'VICTORY'}
+        </h2>
+      </div>
 
-      {/* Floating Graphical Spoils Strip */}
       <div className="spoils-loot-row">
-        <span className="spoils-token" style={{ color: 'var(--soul)' }}>
-          <SoulFlameIcon size={15} style={{ color: '#4ecdc4', verticalAlign: '-2px', marginRight: 4 }} />
+        <span className="spoils-token spoils-token-soul">
+          <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} />
           +{r.soulsGained}
         </span>
         {r.recoveredBloodstainSouls > 0 && (
-          <span className="spoils-token" style={{ color: '#ff9c9c' }}>
-            <BloodDropIcon size={14} style={{ color: '#ff6b6b', verticalAlign: '-2px', marginRight: 4 }} />
-            +{r.recoveredBloodstainSouls} Reclaimed
+          <span className="spoils-token spoils-token-blood">
+            <BloodDropIcon size={14} style={{ color: '#ff6b6b' }} />
+            +{r.recoveredBloodstainSouls}
           </span>
         )}
         {r.relicPouchGained && (
-          <span className="spoils-token" style={{ color: 'var(--gold)' }}>
-            <CrownIcon size={14} style={{ color: '#f2c14e', verticalAlign: '-2px', marginRight: 4 }} />
-            +1 Relic Slot
+          <span className="spoils-token spoils-token-gold">
+            <CrownIcon size={14} style={{ color: '#f2c14e' }} />
+            +1 Slot
           </span>
         )}
         {r.regionUnlockedLabel && (
-          <span className="spoils-token" style={{ color: '#f2c14e' }}>
-            <ShrineIcon size={14} style={{ color: '#f2c14e', verticalAlign: '-2px', marginRight: 4 }} />
+          <span className="spoils-token spoils-token-gold">
+            <ShrineIcon size={14} style={{ color: '#f2c14e' }} />
             {r.regionUnlockedLabel}
           </span>
         )}
       </div>
 
-      {/* Clickable Relic Medallion directly on stage */}
+      {/* Sculpted Relic Plaque */}
       {relicDef && (() => {
         const ownedRelic = state.relics.find((inst) => inst.defId === relicDef.id);
         const curLvl = ownedRelic ? getRelicLevel(ownedRelic.copies) : 0;
@@ -89,27 +90,29 @@ export function RewardScreen({
             onClick={onClaimRelic}
             data-testid="btn-claim-relic"
           >
-            <RelicArtIcon defId={relicDef.id} size={34} />
-            <div style={{ textAlign: 'left' }}>
-              <div style={{ fontWeight: 700, color: 'var(--gold)', fontSize: 13 }}>
-                {relicDef.name} {r.relicClaimed ? '✓' : ''}
+            <span className="spoils-relic-crest">
+              <RelicArtIcon defId={relicDef.id} size={36} />
+            </span>
+            <div style={{ textAlign: 'left', minWidth: 0 }}>
+              <div className="spoils-relic-name">
+                {relicDef.name}
                 {!r.relicClaimed && ownedRelic && (
-                  <span style={{ color: 'var(--soul)', fontSize: 11, marginLeft: 5 }}>
-                    (Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'})
+                  <span className="spoils-relic-merge">
+                    Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 11.5, color: '#dfd2be' }}>
+              <div className="spoils-relic-desc">
                 {formatRelicDescription(relicDef, previewCopies)}
               </div>
               {r.relicMergeInfo?.merged && (
-                <div style={{ color: 'var(--soul)', fontSize: 11, fontWeight: 700 }}>
-                  Merged Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+                <div className="spoils-relic-merge">
+                  Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
                 </div>
               )}
               {r.relicMergeInfo?.dismantledForSouls && (
-                <div style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
-                  Satchel Full — Auto-Dismantled (+✦ {r.relicMergeInfo.dismantledForSouls} Souls)
+                <div className="spoils-relic-merge" style={{ color: 'var(--gold)' }}>
+                  +✦ {r.relicMergeInfo.dismantledForSouls}
                 </div>
               )}
             </div>
@@ -117,16 +120,24 @@ export function RewardScreen({
         );
       })()}
 
-      {/* 3 Fanned Cards directly on the dimmed battlefield */}
+      {/* 3 Fanned Tabletop Reward Cards */}
       {!r.cardClaimed && r.cardChoices.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div className="cards-grid" style={{ justifyContent: 'center' }}>
-            {r.cardChoices.map((cid) => {
-              const def = registry.cards[cid];
-              if (!def) return null;
-              return (
+        <div className="spoils-card-fan">
+          {r.cardChoices.map((cid, idx) => {
+            const def = registry.cards[cid];
+            if (!def) return null;
+            const mid = (r.cardChoices.length - 1) / 2;
+            const rel = idx - mid;
+            return (
+              <div
+                key={cid}
+                className="spoils-card-slot"
+                style={{
+                  '--fan-rot': `${rel * 3.2}deg`,
+                  '--fan-drop': `${Math.round(rel * rel * 4)}px`,
+                } as React.CSSProperties}
+              >
                 <CardView
-                  key={cid}
                   card={{ uid: `rew_${cid}`, defId: cid, upgrades: 0 }}
                   def={def}
                   onClick={() => {
@@ -134,28 +145,29 @@ export function RewardScreen({
                     onClaimCard(cid);
                   }}
                 />
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
       {r.cardClaimed && pickedCardName && (
-        <div className="outcome-stat-tag tag-soul" data-testid="reward-card-claimed">
-          ✓ Added {pickedCardName} to deck
+        <div className="spoils-claimed-ribbon" data-testid="reward-card-claimed">
+          + {pickedCardName}
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="spoils-actions">
         {!r.cardClaimed && r.cardChoices.length > 0 && !confirmSkip && (
-          <button className="btn btn-sm" onClick={() => onClaimCard(null)}>
-            Skip Card
+          <button type="button" className="spoils-skip-btn" onClick={() => onClaimCard(null)}>
+            Skip
           </button>
         )}
 
         {!confirmSkip ? (
           <button
-            className="btn btn-primary"
+            type="button"
+            className="spoils-proceed-btn"
             onClick={() => {
               if (hasUnclaimed) {
                 setConfirmSkip(true);
@@ -169,11 +181,16 @@ export function RewardScreen({
           </button>
         ) : (
           <div className="spoils-skip-confirm" data-testid="reward-skip-confirm">
-            <span style={{ fontSize: 12, color: '#ffe0b5' }}>Leave unclaimed loot?</span>
-            <button className="btn btn-sm" onClick={() => setConfirmSkip(false)}>
+            <span className="spoils-leave-label">Leave loot?</span>
+            <button type="button" className="spoils-skip-btn" onClick={() => setConfirmSkip(false)}>
               Stay
             </button>
-            <button className="btn btn-sm btn-crimson" onClick={onFinish} data-testid="btn-confirm-leave-reward">
+            <button
+              type="button"
+              className="spoils-leave-btn"
+              onClick={onFinish}
+              data-testid="btn-confirm-leave-reward"
+            >
               Leave
             </button>
           </div>
@@ -348,7 +365,7 @@ export function ShopScreen({
 
       {/* Open-stage Deck Purify Picker */}
       {purifyOpen && !purifyConfirm && (
-        <div className="combat-choice-stage" onClick={() => setPurifyOpen(false)}>
+        <div className="combat-choice-stage centered" onClick={() => setPurifyOpen(false)}>
           <div
             className="forge-ritual-stage"
             style={{ maxWidth: 880, width: '92%' }}
@@ -357,7 +374,7 @@ export function ShopScreen({
           >
             <div className="combat-choice-ribbon">
               <div className="combat-choice-title">
-                Choose a Card to Purify (✦ {shop.purifyCost})
+                Purify · ✦ {shop.purifyCost}
               </div>
             </div>
             <div className="cards-grid" style={{ justifyContent: 'center', maxHeight: '58vh', overflowY: 'auto' }}>
@@ -390,14 +407,14 @@ export function ShopScreen({
         const def = registry.cards[purifyConfirm.defId];
         if (!def) return null;
         return (
-          <div className="combat-choice-stage" onClick={() => setPurifyConfirm(null)}>
+          <div className="combat-choice-stage centered" onClick={() => setPurifyConfirm(null)}>
             <div
               className="forge-ritual-stage"
               onClick={(e) => e.stopPropagation()}
               data-testid="shop-purify-confirm"
             >
               <div className="combat-choice-ribbon">
-                <div className="combat-choice-title">Purify in Ash</div>
+                <div className="combat-choice-title">Purify</div>
               </div>
               <div className="forge-ritual-cards">
                 <CardView card={purifyConfirm} def={def} />
@@ -413,7 +430,7 @@ export function ShopScreen({
                   }}
                   data-testid="btn-confirm-shop-purify"
                 >
-                  Burn Permanently (✦ {shop.purifyCost})
+                  Purify · ✦ {shop.purifyCost}
                 </button>
                 <button type="button" className="game-link-btn" onClick={() => setPurifyConfirm(null)}>
                   Back
@@ -802,7 +819,7 @@ export function InspectPopover({
         {dropCards.length > 0 && (
           <div className="lore-spoils-tray" data-testid="inspect-spoils-cards">
             <div className="lore-spoils-ribbon">
-              <span>POSSIBLE SPOILS</span>
+              <span>DROP</span>
             </div>
             <div className="lore-spoils-cards">
               {dropCards.map((cdef) => (

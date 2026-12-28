@@ -263,6 +263,7 @@ static int loadsoundLua(lua_State *L) {
 	bool is_stream = lua_toboolean(L, 2);
 
 	Sound *sound = (Sound*)lua_newuserdata(L, sizeof(Sound));
+	memset(sound, 0, sizeof(Sound));
 	auxiliar_setclass(L, "sound{buffer}", -1);
 	sound->type = SOUND_STATIC;
 	sound->loop = 0;
@@ -291,12 +292,23 @@ static int loadsoundLua(lua_State *L) {
 
 	if (is_stream) {
 		alGenSources(1, &sound->static_source);
-		sound->type = SOUND_STREAMING;
 		sound->mutex = SDL_CreateMutex();
 		if (sound->mutex == NULL) luaL_error(L, "out of memory");
 		sound->cond = SDL_CreateCond();
-		if (sound->cond == NULL) luaL_error(L, "out of memory");
+		if (sound->cond == NULL) {
+			SDL_DestroyMutex(sound->mutex);
+			sound->mutex = NULL;
+			luaL_error(L, "out of memory");
+		}
 		sound->loaderThread = SDL_CreateThread(streamingLoader, "steamer", sound);
+		if (sound->loaderThread == NULL) {
+			SDL_DestroyCond(sound->cond);
+			SDL_DestroyMutex(sound->mutex);
+			sound->cond = NULL;
+			sound->mutex = NULL;
+			luaL_error(L, "out of memory");
+		}
+		sound->type = SOUND_STREAMING;
 	}
 	else {
 		sound->static_source = 0;
@@ -340,7 +352,9 @@ static int soundCollectLua(lua_State *L) {
 			extern void alcompat_signal_under_pause_lock(void (*set_fn)(void *), void *ctx);
 			alcompat_signal_under_pause_lock(sound_set_exit_cb, s);
 		}
+		SDL_LockMutex(s->mutex);
 		SDL_CondSignal(s->cond);
+		SDL_UnlockMutex(s->mutex);
 #else
 		SDL_LockMutex(s->mutex);
 		s->loaderShouldExit = 1;

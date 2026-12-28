@@ -16,7 +16,8 @@
         android:allowBackup="true"
         android:hasCode="true"
         android:extractNativeLibs="true"
-        android:hardwareAccelerated="true">
+        android:hardwareAccelerated="true"
+        android:enableOnBackInvokedCallback="false">
 
         <activity
             android:name="org.te4.tome4.ToME4Activity"

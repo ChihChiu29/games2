@@ -55,6 +55,12 @@ Produces `release/tome4-1.7.6-mod<VERSION>-switch.xci`, `release/tome4-1.7.6-mod
 - **First launch:** Automatically extracts bundled game assets (`tome-1.7.6`, all 3 DLCs, and `tome-chaos-world.teaa`) to `/Android/data/org.te4.tome4/files/` once (logs written to `te4_log.txt` / `te4_err.txt`).
 
 ## Changelog
+- **v0.45:**
+  - **Android & Switch (Final Audit Polish):**
+    - Scaled `width` and `height` by `screen_zoom` (with framebuffer/`bar_h` clamping) in `core_lua.c:sdl_get_png_screenshot()` so zoomed screenshots & save thumbnails never crop or read out-of-bounds.
+    - **Switch:** Detected initial docked mode (`appletGetOperationMode() == AppletOperationMode_Console`) in `main.c:do_resize()` so docked launches start at 1920×1080 instead of 1280×720.
+    - **Android:** Added `android:enableOnBackInvokedCallback="false"` in `AndroidManifest.xml` so Android 13–15 predictive back never bypasses `onBackPressed()`, and removed redundant `android_input_reset()` on `FOCUS_GAINED` so late WMS focus events don't cancel active touch gestures.
+    - **Audio (`music.c`):** Zero-initialized `Sound` userdata in `loadsoundLua()` (only setting `SOUND_STREAMING` after mutex/cond/thread creation succeeds) and locked `s->mutex` around `SDL_CondSignal(s->cond)` in `soundCollectLua()` on Android.
 - **v0.44:**
   - **Android & Switch (Deep Cross-Platform Adversarial Audit Fixes):**
     - **Android:** Guarded `android_save_if_ingame()` against re-entrancy during `wait.c` / active save / level transitions (`is_waiting()`, `s_android_bg_saving`, `not savefile_pipe.saving and not coroutine.running()`); added `android_input_reset()` on focus loss/gain to prevent leaked finger slots or stuck buttons across pause/resume; deferred `SDL_WINDOWEVENT_RESIZED` while paused and added `android:resizeableActivity="false"`; mapped Android Back (`onBackPressed` / `SDLK_AC_BACK`) to `SDLK_ESCAPE`; cleared bar/keyboard button highlight on `SDL_FINGERUP`.

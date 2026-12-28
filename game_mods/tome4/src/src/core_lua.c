@@ -3223,10 +3223,22 @@ static int sdl_get_png_screenshot(lua_State *L)
 		extern int switch_input_bar_height(int win_h);
 		int bar_y = switch_input_bar_height(ah);
 #endif
-		int ry = ah - (int)((y + height) * screen_zoom);
-		if (ry < bar_y) ry = bar_y;
-		x = (unsigned int)(x * screen_zoom);
-		y = (unsigned int)ry;
+		int px = (int)(x * screen_zoom + 0.5f);
+		int pw = (int)(width * screen_zoom + 0.5f);
+		int ph = (int)(height * screen_zoom + 0.5f);
+		int py = ah - (int)((y + height) * screen_zoom + 0.5f);
+		if (px < 0) px = 0;
+		if (px >= aw) px = aw > 0 ? aw - 1 : 0;
+		if (py < bar_y) py = bar_y;
+		if (py >= ah) py = ah > 0 ? ah - 1 : 0;
+		if (pw < 1) pw = 1;
+		if (px + pw > aw) pw = aw - px;
+		if (ph < 1) ph = 1;
+		if (py + ph > ah) ph = ah - py;
+		x = (unsigned int)px;
+		y = (unsigned int)py;
+		width = (unsigned long)(pw > 0 ? pw : 1);
+		height = (unsigned long)(ph > 0 ? ph : 1);
 	}
 #else
 	y = ah - (y + height);

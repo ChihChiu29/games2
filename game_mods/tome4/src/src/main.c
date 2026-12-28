@@ -1350,8 +1350,18 @@ void do_resize(int w, int h, bool fullscreen, bool borderless, float zoom)
 	/* If there is no current window, we have to make one and initialize */
 	if (!window) {
 #if defined(__SWITCH__) || defined(__ANDROID__)
+#ifdef __SWITCH__
+		if (appletGetOperationMode() == AppletOperationMode_Console) {
+			w = 1920;
+			h = 1080;
+		} else {
+			w = WIDTH;
+			h = HEIGHT;
+		}
+#else
 		w = WIDTH;
 		h = HEIGHT;
+#endif
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
@@ -2221,7 +2231,6 @@ int main(int argc, char *argv[])
 				case SDL_WINDOWEVENT_FOCUS_GAINED:
 					SDL_SetModState(KMOD_NONE);
 #ifdef __ANDROID__
-					android_input_reset();
 					if (s_android_pending_resize && isActive && !is_fullscreen) {
 						s_android_pending_resize = 0;
 						int rw = s_android_pending_w, rh = s_android_pending_h;

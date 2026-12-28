@@ -1106,6 +1106,44 @@ a:focus-visible,
   justify-content: flex-start;
 }
 
+/* Large dark-fantasy top-left Back button (Hub → Map, Sub-screens → Bonfire) */
+.bonfire-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  background: transparent;
+  border: none;
+  color: #f4dfba;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(22px, 2.5vw, 29px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow:
+    0 3px 10px #000,
+    0 0 16px rgba(0, 0, 0, 0.96),
+    0 0 18px rgba(232, 152, 56, 0.28);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
+}
+
+.bonfire-back-arrow {
+  font-size: 1.08em;
+  color: #f2be62;
+  transition: transform 0.16s ease;
+}
+
+.bonfire-back-btn:hover {
+  color: #fff2ce;
+  transform: translateX(-3px);
+  filter: drop-shadow(0 0 16px rgba(255, 198, 86, 0.65));
+}
+
+.bonfire-back-btn:hover .bonfire-back-arrow {
+  transform: translateX(-4px);
+}
+
 .bonfire-header-right {
   display: flex;
   align-items: center;
@@ -1131,12 +1169,12 @@ a:focus-visible,
 
 .bonfire-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(16px, 2.2vw, 20px);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f6e7cc;
-  text-shadow: 0 2px 10px #000, 0 0 18px rgba(232, 135, 44, 0.35);
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(24px, 3.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffe6a8;
+  text-shadow: 0 3px 12px #000, 0 0 24px rgba(232, 135, 44, 0.5);
   white-space: nowrap;
 }
 
@@ -1686,9 +1724,8 @@ a:focus-visible,
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  padding-bottom: 14px;
+  align-items: stretch;
+  padding-bottom: 0;
   min-height: 0;
 }
 
@@ -1763,102 +1800,199 @@ a:focus-visible,
   z-index: 1;
 }
 
-.bonfire-emblem-row {
+/* Cathedral-framed Sanctuary Offerings: symmetric Gothic flanking arc keeping the rose window & bonfire completely clear */
+.bonfire-emblem-ring {
   position: relative;
   z-index: 3;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(14px, 3vw, 34px);
-  flex-wrap: wrap;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 .bonfire-emblem-btn {
+  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   background: transparent;
   border: none;
   color: #f4e6ce;
   cursor: pointer;
-  padding: 2px 4px;
-  transition: transform 0.16s ease, filter 0.16s ease;
+  padding: 6px 10px;
+  transform: translate(-50%, -50%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
 }
 
-/* Subtle ritual arc so the emblems break the flat horizontal app-dock line */
-.bonfire-emblem-btn:nth-child(2),
-.bonfire-emblem-btn:nth-child(4) {
-  transform: translateY(-6px);
+/* 4-offering symmetric cathedral arch flanking the center nave (rose window + coiled-sword bonfire) */
+.bonfire-emblem-btn.slot-rest {
+  left: 26%;
+  top: 27%;
 }
-.bonfire-emblem-btn:nth-child(3) {
-  transform: translateY(-10px);
+.bonfire-emblem-btn.slot-level {
+  left: 18%;
+  top: 65%;
+}
+.bonfire-emblem-btn.slot-relics {
+  left: 74%;
+  top: 27%;
+}
+.bonfire-emblem-btn.slot-forge {
+  left: 82%;
+  top: 65%;
 }
 
-/* Borderless floating icon — no circle ring or background disk */
+/* When Warp is unlocked (5th offering), nestle it cleanly at the foreground stone hearth edge */
+.bonfire-emblem-ring.has-warp .slot-rest {
+  left: 26%;
+  top: 25%;
+}
+.bonfire-emblem-ring.has-warp .slot-level {
+  left: 17%;
+  top: 63%;
+}
+.bonfire-emblem-ring.has-warp .slot-relics {
+  left: 74%;
+  top: 25%;
+}
+.bonfire-emblem-ring.has-warp .slot-forge {
+  left: 83%;
+  top: 63%;
+}
+.bonfire-emblem-btn.slot-warp {
+  left: 50%;
+  top: 86%;
+}
+.bonfire-emblem-btn.slot-warp .bonfire-medallion-ring {
+  width: clamp(72px, 8.8vw, 94px);
+  height: clamp(72px, 8.8vw, 94px);
+}
+
+/* Painted dark-fantasy emblem floating directly in the cathedral arches */
 .bonfire-medallion-ring {
-  width: 58px;
-  height: 58px;
-  border-radius: 0;
+  position: relative;
+  width: clamp(92px, 11.5vw, 126px);
+  height: clamp(92px, 11.5vw, 126px);
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
   border: none;
-  box-shadow: none;
-  transition: transform 0.16s ease, filter 0.16s ease;
+  transition: transform 0.22s ease, filter 0.22s ease;
 }
 
-.bonfire-emblem-btn.emblem-ember.can-act .bonfire-medallion-ring {
-  filter: drop-shadow(0 0 16px rgba(255, 134, 42, 0.72));
+.bonfire-emblem-aura {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 192, 92, 0.28) 0%, rgba(212, 112, 32, 0.08) 55%, transparent 76%);
+  filter: blur(11px);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
-.bonfire-emblem-btn.emblem-soul.can-act .bonfire-medallion-ring {
-  filter: drop-shadow(0 0 16px rgba(78, 205, 196, 0.72));
+.bonfire-emblem-btn.emblem-soul .bonfire-emblem-aura {
+  background: radial-gradient(circle, rgba(92, 230, 218, 0.34) 0%, rgba(44, 152, 148, 0.1) 55%, transparent 76%);
 }
 
-.bonfire-emblem-svg {
-  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 10px rgba(232, 135, 44, 0.34));
-  transition: transform 0.16s ease, filter 0.16s ease;
+.bonfire-emblem-btn.can-act .bonfire-emblem-aura {
+  opacity: 1;
+  animation: pulse-soft 2.2s ease-in-out infinite;
+}
+
+.bonfire-emblem-art {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter:
+    drop-shadow(0 12px 18px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 16px rgba(242, 162, 54, 0.3));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+}
+
+.bonfire-emblem-btn.emblem-soul .bonfire-emblem-art {
+  filter:
+    drop-shadow(0 12px 18px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 18px rgba(78, 205, 196, 0.38));
 }
 
 .bonfire-emblem-btn:hover {
-  transform: translateY(-12px) scale(1.09);
+  transform: translate(-50%, calc(-50% - 8px)) scale(1.07);
 }
 
-.bonfire-emblem-btn:hover .bonfire-medallion-ring {
-  filter: drop-shadow(0 0 18px rgba(255, 196, 92, 0.78));
+.bonfire-emblem-btn:hover .bonfire-emblem-aura {
+  opacity: 1;
+  transform: scale(1.2);
 }
 
-.bonfire-emblem-btn:hover .bonfire-emblem-svg {
-  transform: scale(1.08);
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 14px rgba(255, 198, 102, 0.85));
+.bonfire-emblem-btn:hover .bonfire-emblem-art {
+  filter:
+    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.98))
+    drop-shadow(0 0 24px rgba(255, 204, 96, 0.75))
+    brightness(1.08);
 }
 
-.bonfire-emblem-btn.emblem-ember .bonfire-emblem-svg {
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(255, 140, 44, 0.7));
+.bonfire-emblem-btn.emblem-soul:hover .bonfire-emblem-art {
+  filter:
+    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.98))
+    drop-shadow(0 0 24px rgba(92, 236, 224, 0.8))
+    brightness(1.08);
+}
+
+@media (max-width: 720px) {
+  .bonfire-emblem-ring {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+    align-content: center;
+    justify-items: center;
+    gap: 18px 12px;
+    padding: 12px 16px;
+  }
+  .bonfire-emblem-btn {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    transform: none;
+  }
+  .bonfire-emblem-btn:hover {
+    transform: translateY(-6px) scale(1.05);
+  }
+  .bonfire-emblem-btn.slot-warp {
+    grid-column: 1 / -1;
+  }
 }
 
 .bonfire-emblem-label {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 6px #000, 0 0 10px rgba(0, 0, 0, 0.95);
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(20px, 2.3vw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffe6a8;
+  text-shadow:
+    0 2px 10px #000,
+    0 0 16px rgba(0, 0, 0, 0.96),
+    0 0 18px rgba(232, 142, 48, 0.35);
+  line-height: 1.1;
+  margin-top: 2px;
 }
 
 .bonfire-emblem-sub {
   display: inline-flex;
   align-items: center;
-  padding: 2px 12px;
+  padding: 0;
   font-family: var(--font-display);
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #e6d7be;
-  background: rgba(16, 11, 8, 0.78);
-  clip-path: polygon(7px 0%, calc(100% - 7px) 0%, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0% 50%);
-  box-shadow: inset 0 0 0 1px rgba(186, 146, 84, 0.32);
-  text-shadow: 0 1px 3px #000;
+  letter-spacing: 0.04em;
+  color: rgba(236, 222, 196, 0.88);
+  background: transparent;
+  clip-path: none;
+  box-shadow: none;
+  text-shadow: 0 2px 8px #000, 0 0 10px rgba(0, 0, 0, 0.95);
 }
 
 /* Spoils / Treasure Theatrical Game Stage (Hero + Chest + God-Rays + Die-Cut Actions — ZERO Officeware!) */
@@ -3214,12 +3348,30 @@ a:focus-visible,
   }
 }
 
-/* Contextual Diegetic Interact Button (Bonfire / Shop / Shrine / Cache) */
+/* Contextual Diegetic Interact Prompt (Soulsborne fade-veil — Bonfire / Shop / Shrine / Cache) */
 
 .map-interact-fab:hover {
-  transform: translateX(-50%) scale(1.04);
-  box-shadow: inset 0 0 0 2px #8a642c;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 14px rgba(242, 193, 78, 0.55));
+  transform: translateX(-50%) scale(1.03);
+  color: #fff6dc;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.96),
+    0 0 22px rgba(255, 178, 72, 0.72);
+}
+
+.map-interact-fab:hover::before,
+.map-interact-fab:hover::after {
+  background: linear-gradient(
+    90deg,
+    rgba(245, 198, 108, 0) 0%,
+    rgba(245, 198, 108, 0.82) 50%,
+    rgba(245, 198, 108, 0) 100%
+  );
+}
+
+.map-interact-fab:hover .map-interact-kbd {
+  border-color: rgba(255, 214, 122, 0.92);
+  color: #fff4d2;
+  box-shadow: 0 0 12px rgba(255, 174, 68, 0.45);
 }
 
 /* Antique Brass Virtual Thumbstick Controller (Mobile / Touch) */
@@ -4244,7 +4396,7 @@ a:focus-visible,
   }
 }
 
-/* 6. Parchment Scroll Map Interact Ribbon (Wax [E] Seal) & Compass-Rose Virtual Stick */
+/* 6. Soulsborne Diegetic Map Interact Prompt (Gilded Fade-Veil + Engraved [E] Key) & Compass-Rose Virtual Stick */
 .map-interact-fab {
   position: fixed;
   left: 50%;
@@ -4253,39 +4405,76 @@ a:focus-visible,
   z-index: 22;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  gap: 12px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(18px, 2.2vw, 23px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.16s ease, color 0.16s ease, text-shadow 0.16s ease;
   border: none;
   border-radius: 0;
-  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
-  padding: 9px 24px;
-  background: linear-gradient(180deg, #f0e0be 0%, #d8c092 100%);
-  box-shadow: inset 0 0 0 2px #6e4e24;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.68));
-  color: #2b190b;
+  clip-path: none;
+  padding: 11px 56px;
+  background: linear-gradient(
+    90deg,
+    rgba(10, 7, 5, 0) 0%,
+    rgba(12, 8, 6, 0.78) 18%,
+    rgba(14, 9, 6, 0.92) 50%,
+    rgba(12, 8, 6, 0.78) 82%,
+    rgba(10, 7, 5, 0) 100%
+  );
+  box-shadow: none;
+  filter: none;
+  color: #f3ddb0;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.96),
+    0 0 16px rgba(242, 174, 72, 0.32);
+  white-space: nowrap;
+}
+
+.map-interact-fab::before,
+.map-interact-fab::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(226, 178, 92, 0) 0%,
+    rgba(226, 178, 92, 0.55) 50%,
+    rgba(226, 178, 92, 0) 100%
+  );
+  transition: background 0.16s ease;
+}
+
+.map-interact-fab::before {
+  top: 0;
+}
+
+.map-interact-fab::after {
+  bottom: 0;
 }
 
 .map-interact-kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  padding: 0 5px;
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  border-radius: 50%;
-  width: 24px;
+  min-width: 24px;
   height: 24px;
-  background: radial-gradient(circle at 35% 30%, #c93b2e 0%, #7d1914 75%);
-  border: 1.5px solid #4d0d0a;
-  color: #fbe6c4;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  padding: 0 6px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 3px;
+  background: rgba(18, 12, 8, 0.85);
+  border: 1px solid rgba(226, 178, 92, 0.58);
+  color: #f2c872;
+  box-shadow: inset 0 0 6px rgba(226, 178, 92, 0.14), 0 2px 6px rgba(0, 0, 0, 0.75);
+  transition: border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .virtual-stick-base {
@@ -4864,34 +5053,81 @@ a:focus-visible,
   scrollbar-color: rgba(196, 152, 78, 0.45) transparent;
 }
 
+/* Soulsborne Gilded Whisper Banner — open dark-ink fade veil with delicate hairline rules (ZERO jagged beige pills!) */
 .toast-banner {
   position: fixed;
-  top: 52px;
-  bottom: auto;
+  top: 94px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 80;
-  padding: 7px 26px;
-  font-size: 12px;
-  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px clamp(44px, 8vw, 96px);
+  max-width: min(760px, calc(100vw - 24px));
   white-space: normal;
   text-align: center;
   pointer-events: auto;
   cursor: pointer;
-  border-radius: 0;
   border: none;
-  clip-path: polygon(
-    14px 2%, 34% 0%, 67% 2.5%, calc(100% - 14px) 0.5%,
-    100% 50%, calc(100% - 14px) 98.5%, 64% 100%, 31% 97.5%, 14px 99.5%,
-    0% 50%
+  border-radius: 0;
+  clip-path: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(10, 7, 6, 0.72) 20%,
+    rgba(10, 7, 6, 0.78) 50%,
+    rgba(10, 7, 6, 0.72) 80%,
+    transparent 100%
   );
-  background: linear-gradient(180deg, #ead6b0 0%, #cfb484 100%);
-  color: #291709;
-  box-shadow: inset 0 0 0 1.5px rgba(107, 71, 34, 0.65);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
-  font-family: var(--font-display);
+  box-shadow: none;
+  filter: none;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(20px, 2.3vw, 27px);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  color: #ffe5a6;
+  text-shadow:
+    0 2px 12px #000,
+    0 0 22px rgba(236, 152, 52, 0.58),
+    0 0 42px rgba(0, 0, 0, 0.95);
+  animation: souls-banner-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-banner::before,
+.toast-banner::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 178, 86, 0.55) 35%,
+    rgba(255, 222, 146, 0.78) 50%,
+    rgba(232, 178, 86, 0.55) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.toast-banner::before {
+  top: 0;
+}
+
+.toast-banner::after {
+  bottom: 0;
+}
+
+@keyframes souls-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scaleX(0.96);
+    letter-spacing: 0.02em;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scaleX(1);
+    letter-spacing: 0.06em;
+  }
 }
 
 /* === v3.4.0 FINAL ANTI-OFFICEWARE P2 POLISH === */
@@ -5106,23 +5342,29 @@ a:focus-visible,
   pointer-events: none;
 }
 
-/* === v3.6.1 ALTAR OF EMBERS LEVEL UP SCREEN (ZERO OFFICEWARE TABLES!) === */
+/* === ALTAR OF EMBERS LEVEL UP SCREEN (Centered Hero Sanctuary + Hand-Painted Flanking Offerings) === */
 .ember-altar-stage {
+  position: relative;
+  z-index: 3;
   flex: 1;
   min-height: 0;
+  width: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 260px) minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
-  padding: 6px 22px 16px;
+  gap: clamp(10px, 2vw, 28px);
+  padding: 6px clamp(14px, 3vw, 44px) 18px;
 }
 
 .ember-altar-vessel {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .ember-altar-standee-wrap {
@@ -5130,247 +5372,262 @@ a:focus-visible,
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 190px;
-  height: 210px;
+  width: clamp(190px, 21vw, 248px);
+  height: clamp(220px, 36vh, 300px);
   transition: filter 0.25s ease, transform 0.25s ease;
 }
 
 .ember-altar-standee-wrap.vessel-ascend {
   transform: scale(1.06);
-  filter: drop-shadow(0 0 24px rgba(78, 205, 196, 0.92)) drop-shadow(0 0 14px rgba(242, 193, 78, 0.85));
+  filter: drop-shadow(0 0 30px rgba(78, 205, 196, 0.95)) drop-shadow(0 0 18px rgba(242, 193, 78, 0.9));
 }
 
 .ember-altar-rune-circle {
   position: absolute;
   bottom: 4px;
-  width: 164px;
-  height: 36px;
+  width: 92%;
+  height: 48px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(78, 205, 196, 0.42) 0%, rgba(232, 135, 44, 0.22) 55%, transparent 78%);
-  border: 1.5px solid rgba(242, 193, 78, 0.45);
-  box-shadow: 0 0 22px rgba(78, 205, 196, 0.32);
+  background: radial-gradient(ellipse at center, rgba(78, 205, 196, 0.44) 0%, rgba(232, 135, 44, 0.22) 55%, transparent 78%);
+  border: 1.5px solid rgba(242, 193, 78, 0.42);
+  box-shadow: 0 0 28px rgba(78, 205, 196, 0.36);
   pointer-events: none;
 }
 
 .ember-altar-standee {
   position: relative;
   z-index: 2;
-  max-height: 198px;
-  max-width: 176px;
+  max-height: 94%;
+  max-width: 92%;
   object-fit: contain;
   transform-origin: bottom center;
   animation: idle-breathe 3.2s ease-in-out infinite;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.94));
 }
 
 .ember-altar-crest {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
-  padding: 6px 22px;
-  background: linear-gradient(180deg, rgba(44, 31, 20, 0.92) 0%, rgba(22, 15, 10, 0.96) 100%);
+  padding: 2px 4px;
+  background: transparent;
   border: none;
-  border-radius: 0;
-  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
-  box-shadow: inset 0 0 0 1.5px rgba(212, 161, 69, 0.68);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.68));
 }
 
 .ember-altar-lvl {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #f4d68c;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffe4a0;
+  text-shadow: 0 2px 12px #000, 0 0 18px rgba(242, 178, 66, 0.45);
+}
+
+.ember-altar-dot {
+  color: rgba(232, 184, 96, 0.55);
+  font-size: 20px;
 }
 
 .ember-altar-souls {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 800;
+  gap: 5px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(22px, 2.3vw, 27px);
+  font-weight: 700;
   color: #7ef0e8;
+  text-shadow: 0 2px 10px #000, 0 0 16px rgba(78, 205, 196, 0.55);
 }
 
 .ember-altar-whispers {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px 10px;
-  font-size: 11px;
-  color: #cfc0a8;
-  text-shadow: 0 1px 3px #000;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: rgba(226, 212, 188, 0.78);
+  text-shadow: 0 2px 6px #000;
 }
 
-.rune-plaque-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px 14px;
-  align-content: center;
-}
-
-/* Unboxed Floating Runic Sigils — ZERO rectangular boxes or card grids */
-.rune-plaque-card {
-  position: relative;
+.altar-attr-col {
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: clamp(12px, 2.2vh, 22px);
+}
+
+.altar-attr-col.col-left {
+  align-items: flex-end;
+}
+
+.altar-attr-col.col-right {
+  align-items: flex-start;
+}
+
+/* Subtle cathedral ritual curve around the Hero Vessel */
+.altar-attr-offering.side-left.pos-1,
+.altar-attr-offering.side-left.pos-2 {
+  margin-right: clamp(12px, 2.4vw, 34px);
+}
+
+.altar-attr-offering.side-right.pos-1,
+.altar-attr-offering.side-right.pos-2 {
+  margin-left: clamp(12px, 2.4vw, 34px);
+}
+
+/* Unboxed hand-painted Attribute Offering */
+.altar-attr-offering {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 6px 4px 8px;
-  text-align: center;
+  gap: 14px;
+  padding: 4px 8px;
   background: transparent;
   border: none;
-  border-radius: 0;
-  box-shadow: none;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.78));
+  color: #f4e6ce;
+  text-align: left;
   cursor: pointer;
-  transition: transform 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.2s ease;
 }
 
-.rune-plaque-card.can-channel:hover {
-  transform: translateY(-5px) scale(1.04);
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 16px rgba(78, 205, 196, 0.45));
+.altar-attr-offering.side-left {
+  flex-direction: row-reverse;
+  text-align: right;
 }
 
-.rune-plaque-card.locked {
-  opacity: 0.56;
-  filter: saturate(0.55) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+.altar-attr-offering.side-left .altar-attr-head {
+  justify-content: flex-end;
+}
+
+.altar-attr-offering.can-channel:hover {
+  transform: translateY(-4px) scale(1.045);
+}
+
+.altar-attr-offering.can-channel:hover .altar-attr-aura {
+  opacity: 1;
+  transform: scale(1.22);
+}
+
+.altar-attr-offering.can-channel:hover .altar-attr-art {
+  filter:
+    drop-shadow(0 12px 18px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 20px rgba(255, 212, 108, 0.72))
+    brightness(1.1);
+}
+
+.altar-attr-offering.locked {
+  opacity: 0.45;
+  filter: saturate(0.48);
   cursor: not-allowed;
 }
 
-.rune-plaque-top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.rune-plaque-socket {
+.altar-attr-emblem-wrap {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: clamp(64px, 7.2vw, 84px);
+  height: clamp(64px, 7.2vw, 84px);
   flex-shrink: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(74, 56, 40, 0.92) 0%, rgba(20, 14, 10, 0.96) 72%, rgba(8, 6, 5, 0.98) 100%);
-  border: 2px solid #c99a45;
-  box-shadow:
-    inset 0 2px 6px rgba(255, 224, 168, 0.2),
-    inset 0 -4px 10px rgba(0, 0, 0, 0.85),
-    0 0 18px rgba(201, 154, 69, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.rune-plaque-card.can-channel:hover .rune-plaque-socket {
-  box-shadow:
-    inset 0 2px 8px rgba(255, 232, 184, 0.35),
-    inset 0 -4px 10px rgba(0, 0, 0, 0.8),
-    0 0 24px rgba(242, 193, 78, 0.55);
+.altar-attr-aura {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  filter: blur(10px);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.rune-plaque-rank-wrap {
+.altar-attr-art {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.95));
+  transition: filter 0.2s ease;
+}
+
+.altar-attr-body {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
-.rune-plaque-name {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 6px #000;
+.altar-attr-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.altar-attr-name {
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(20px, 2.1vw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 10px #000, 0 0 14px rgba(0, 0, 0, 0.96);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.rune-plaque-val {
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 900;
-  line-height: 1.05;
+.altar-attr-val {
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(24px, 2.5vw, 30px);
+  font-weight: 700;
+  line-height: 1;
   color: #fff6e2;
-  text-shadow: 0 2px 8px #000, 0 0 12px rgba(242, 193, 78, 0.3);
+  text-shadow: 0 2px 10px #000, 0 0 14px rgba(242, 193, 78, 0.36);
 }
 
-.rune-plaque-blessing {
-  font-size: 10.5px;
-  line-height: 1.25;
-  color: rgba(226, 210, 186, 0.82);
-  text-shadow: 0 1px 4px #000;
-  min-height: 26px;
-  max-width: 150px;
-}
-
-.rune-plaque-cost-seal {
-  align-self: center;
+.altar-attr-cost {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 14px;
-  border: none;
-  border-radius: 0;
-  clip-path: polygon(8px 0%, calc(100% - 8px) 0%, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0% 50%);
-  background: rgba(16, 12, 10, 0.82);
-  box-shadow: inset 0 0 0 1px rgba(154, 134, 106, 0.42);
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
   color: #9e9182;
+  text-shadow: 0 2px 6px #000;
 }
 
-.rune-plaque-cost-seal.ready {
-  background: linear-gradient(180deg, rgba(28, 76, 74, 0.94) 0%, rgba(12, 36, 38, 0.98) 100%);
-  box-shadow: inset 0 0 0 1.5px #4ecdc4;
-  color: #e6fffc;
-  filter: drop-shadow(0 0 10px rgba(78, 205, 196, 0.52));
+.altar-attr-cost.ready {
+  color: #8cf6ee;
+  text-shadow: 0 2px 8px #000, 0 0 14px rgba(78, 205, 196, 0.72);
 }
 
-@media (max-height: 500px) {
+.altar-attr-blessing {
+  font-size: 12px;
+  line-height: 1.28;
+  color: rgba(234, 222, 200, 0.86);
+  text-shadow: 0 2px 8px #000, 0 0 10px rgba(0, 0, 0, 0.94);
+  white-space: normal;
+  max-width: 240px;
+}
+
+@media (max-width: 900px) {
   .ember-altar-stage {
-    grid-template-columns: 168px 1fr;
-    gap: 12px;
-    padding: 4px 14px 10px;
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
-  .ember-altar-standee-wrap {
-    width: 148px;
-    height: 150px;
+  .altar-attr-col.col-left,
+  .altar-attr-col.col-right {
+    align-items: center;
   }
-  .ember-altar-standee {
-    max-height: 142px;
+  .altar-attr-offering.side-left {
+    flex-direction: row;
+    text-align: left;
+    margin-right: 0 !important;
   }
-  .rune-plaque-grid {
-    gap: 8px;
+  .altar-attr-offering.side-left .altar-attr-head {
+    justify-content: flex-start;
   }
-  .rune-plaque-card {
-    padding: 7px 8px;
-    gap: 5px;
-  }
-  .rune-plaque-socket {
-    width: 30px;
-    height: 30px;
-  }
-  .rune-plaque-name {
-    font-size: 9.5px;
-    letter-spacing: 0.03em;
-  }
-  .rune-plaque-val {
-    font-size: 16px;
-  }
-  .rune-plaque-blessing {
-    font-size: 10px;
-    min-height: 22px;
+  .altar-attr-offering.side-right {
+    margin-left: 0 !important;
   }
 }
 
@@ -5401,149 +5658,411 @@ a:focus-visible,
   text-shadow: 0 1px 3px #000, 0 0 6px #3a1f00;
 }
 
-/* Open Bonfire Sub-Stages (Reliquary, Blacksmith Hearth, Waystone Ring — ZERO gray SaaS panel!) */
+/* Open Bonfire Sub-Stages (Reliquary, Ember Forge, Waystones — ZERO officeware cards or clipped tabs!) */
 .bonfire-open-stage {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 24px 18px;
+  padding: 6px clamp(16px, 3vw, 38px) 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
 .bonfire-waystone-stage, .reliquary-open-stage, .hearth-forge-stage {
-  width: min(94vw, 940px);
+  width: min(96vw, 1080px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
 }
 
 .waystone-ring {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
+  gap: 28px;
+  padding-top: 24px;
 }
 
 .waystone-medallion {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px 24px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(255, 168, 66, 0.22) 0%, rgba(28, 19, 13, 0.95) 80%);
+  gap: 8px;
+  padding: 10px 18px;
+  background: transparent;
   border: none;
-  border-radius: 0;
-  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 24%, 100% 76%, calc(100% - 12px) 100%, 12px 100%, 0% 76%, 0% 24%);
-  box-shadow: inset 0 0 0 1.5px rgba(242, 193, 78, 0.65);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
-  color: #fff2d6;
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 800;
+  color: #ffe8b8;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  text-shadow: 0 2px 10px #000, 0 0 16px rgba(242, 168, 62, 0.4);
   cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.waystone-art {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 16px rgba(242, 178, 64, 0.35));
 }
 
 .waystone-medallion:hover {
-  transform: translateY(-3px);
-  box-shadow: inset 0 0 0 1.5px #ffe28a;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 10px rgba(242, 193, 78, 0.35));
+  transform: translateY(-6px) scale(1.06);
+  filter: drop-shadow(0 0 20px rgba(255, 204, 96, 0.72));
 }
 
+/* Unboxed Reliquary header tally */
 .reliquary-header-bar {
-  display: flex;
-  gap: 18px;
-  padding: 6px 28px;
-  background: rgba(24, 17, 12, 0.86);
-  border-bottom: none;
-  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%);
-  box-shadow: inset 0 -2px 0 rgba(212, 161, 69, 0.55), inset 0 1px 0 rgba(212, 161, 69, 0.25);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.62));
-  font-family: var(--font-display);
-  font-size: 13px;
-  color: #dfd0b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 2px 8px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: #e4d4b6;
+  text-shadow: 0 2px 10px #000, 0 0 14px rgba(0, 0, 0, 0.95);
 }
 
+.reliquary-tally strong {
+  color: #ffe298;
+  font-weight: 700;
+}
+
+.reliquary-sep {
+  color: rgba(242, 193, 78, 0.65);
+  font-size: 13px;
+}
+
+/* Open Floating Relic Pedestals (ZERO rectangular inventory boxes!) */
 .relic-plaque-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 28px 22px;
+  padding: 8px 6px 16px;
 }
 
 .relic-plaque-card {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 13px 16px;
-  background: linear-gradient(175deg, rgba(44, 33, 25, 0.94) 0%, rgba(22, 16, 13, 0.96) 100%);
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 6px 8px 10px;
+  background: transparent;
   border: none;
-  border-radius: 0;
-  clip-path: polygon(
-    1.6% 2.4%, 18% 0.6%, 46% 1.8%, 78% 0.5%, 98.4% 2.2%,
-    99.6% 26%, 98.6% 62%, 99.5% 97.6%,
-    82% 99.4%, 52% 98.2%, 22% 99.5%, 1.4% 97.8%,
-    0.4% 68%, 1.4% 34%
-  );
-  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.52);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
+  box-shadow: none;
+  filter: none;
+  transition: transform 0.18s ease;
 }
 
-.relic-plaque-card.equipped {
-  box-shadow: inset 0 0 0 2px #f2c14e;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.76)) drop-shadow(0 0 10px rgba(242, 193, 78, 0.34));
-}
-
-.hearth-mode-row {
+.relic-pedestal-btn {
   display: flex;
-  gap: 14px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+}
+
+.relic-pedestal-btn:hover {
+  transform: translateY(-5px) scale(1.04);
+}
+
+.relic-pedestal-stage {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-.hearth-mode-sigil {
+.relic-pedestal-aura {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 184, 134, 0.18) 0%, transparent 72%);
+  filter: blur(8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.relic-plaque-card.equipped .relic-pedestal-aura {
+  inset: -12px;
+  background: radial-gradient(circle, rgba(255, 208, 92, 0.44) 0%, rgba(232, 132, 34, 0.16) 52%, transparent 76%);
+  animation: pulse-soft 2.6s ease-in-out infinite;
+}
+
+.relic-pedestal-stage img {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.95));
+  transition: filter 0.18s ease;
+}
+
+.relic-plaque-card.equipped .relic-pedestal-stage img {
+  filter:
+    drop-shadow(0 12px 18px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 18px rgba(255, 204, 88, 0.62));
+}
+
+.relic-pedestal-btn:hover .relic-pedestal-stage img {
+  filter:
+    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.98))
+    drop-shadow(0 0 24px rgba(255, 212, 108, 0.78))
+    brightness(1.08);
+}
+
+.relic-pedestal-name {
+  font-family: 'Almendra', var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #e8dcc6;
+  text-shadow: 0 2px 10px #000, 0 0 12px rgba(0, 0, 0, 0.95);
+  line-height: 1.15;
+}
+
+.relic-plaque-card.equipped .relic-pedestal-name {
+  color: #ffe7a6;
+  text-shadow: 0 2px 10px #000, 0 0 16px rgba(242, 178, 62, 0.55);
+}
+
+.relic-pedestal-rank {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: rgba(232, 206, 152, 0.85);
+  text-shadow: 0 2px 6px #000;
+}
+
+.relic-equipped-mark {
+  color: #ffd978;
+  text-shadow: 0 0 10px rgba(255, 202, 74, 0.65), 0 2px 6px #000;
+}
+
+.relic-pedestal-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(234, 224, 204, 0.9);
+  text-shadow: 0 2px 8px #000, 0 0 10px rgba(0, 0, 0, 0.92);
+  max-width: 220px;
+}
+
+.relic-pedestal-progress {
+  font-size: 11.5px;
+  color: #7eece3;
+  text-shadow: 0 2px 6px #000;
+}
+
+.relic-pedestal-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 24px;
-  background: rgba(30, 22, 16, 0.88);
+  gap: 16px;
+  margin-top: 2px;
+}
+
+.relic-action-link {
+  background: transparent;
   border: none;
-  border-radius: 0;
-  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
-  box-shadow: inset 0 0 0 1.5px rgba(168, 132, 82, 0.48);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
-  color: #cbbba2;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 800;
+  padding: 2px 4px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f0d7a4;
+  text-shadow: 0 2px 8px #000;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.12s ease, color 0.12s ease;
+  transition: transform 0.14s ease, color 0.14s ease, filter 0.14s ease;
+}
+
+.relic-action-link:hover {
+  color: #fff2cc;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 10px rgba(255, 202, 86, 0.65));
+}
+
+.relic-action-link.is-equipped {
+  color: #cfc0a4;
+}
+
+.relic-action-link.danger {
+  color: #f4968c;
+}
+
+.relic-action-link.danger:hover {
+  color: #ffc8c2;
+  filter: drop-shadow(0 0 10px rgba(232, 82, 68, 0.65));
+}
+
+/* Unboxed Ember Forge Mode Switcher (Glowing Cathedral Headings — ZERO clipped tab pills!) */
+.hearth-mode-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 24px;
+  justify-content: center;
+}
+
+.hearth-mode-divider {
+  width: 1px;
+  height: 26px;
+  background: linear-gradient(180deg, transparent 0%, rgba(232, 178, 86, 0.6) 50%, transparent 100%);
+}
+
+.hearth-mode-sigil {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px 10px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: rgba(214, 198, 172, 0.62);
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 10px #000;
+  cursor: pointer;
+  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
+}
+
+.hearth-mode-sigil::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #f2be54 50%, transparent 100%);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.hearth-mode-sigil.is-purify::after {
+  background: linear-gradient(90deg, transparent 0%, #ff7a52 50%, transparent 100%);
+}
+
+.hearth-mode-sigil:hover {
+  color: #f4e2bc;
+  transform: translateY(-2px);
 }
 
 .hearth-mode-sigil.active {
-  background: radial-gradient(ellipse at 50% 0%, rgba(242, 152, 56, 0.28) 0%, rgba(36, 22, 14, 0.95) 85%);
-  box-shadow: inset 0 0 0 1.5px #f2c14e;
-  color: #fff4d8;
-  filter: drop-shadow(0 0 12px rgba(242, 152, 56, 0.42));
+  color: #ffe8ad;
+  text-shadow: 0 2px 12px #000, 0 0 22px rgba(242, 168, 56, 0.58);
+}
+
+.hearth-mode-sigil.is-purify.active {
+  color: #ffcfb8;
+  text-shadow: 0 2px 12px #000, 0 0 22px rgba(242, 92, 56, 0.62);
+}
+
+.hearth-mode-sigil.active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.hearth-mode-cost {
+  font-size: 0.68em;
+  color: #7eece3;
+  text-shadow: 0 2px 8px #000, 0 0 12px rgba(78, 205, 196, 0.52);
+}
+
+.hearth-whisper {
+  font-family: 'Almendra', var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  color: rgba(232, 214, 182, 0.78);
+  text-shadow: 0 2px 8px #000;
+  margin-top: -8px;
 }
 
 .forge-ritual-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 22px;
+}
+
+.forge-ritual-heading {
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(28px, 3.4vw, 38px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffe6a8;
+  text-shadow: 0 3px 14px #000, 0 0 24px rgba(242, 152, 48, 0.55);
 }
 
 .forge-ritual-cards {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 22px;
 }
 
 .forge-molten-arrow {
-  filter: drop-shadow(0 0 8px rgba(242, 193, 78, 0.7));
+  filter: drop-shadow(0 0 12px rgba(242, 193, 78, 0.8));
+}
+
+.forge-ritual-actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.forge-ritual-confirm {
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(24px, 2.8vw, 30px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffe49c;
+  text-shadow: 0 3px 12px #000, 0 0 22px rgba(242, 168, 56, 0.65);
+  cursor: pointer;
+  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
+}
+
+.forge-ritual-confirm:hover {
+  color: #fff4cc;
+  transform: translateY(-2px) scale(1.06);
+  filter: drop-shadow(0 0 18px rgba(255, 206, 86, 0.78));
+}
+
+.forge-ritual-cancel {
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #cbbba0;
+  text-shadow: 0 2px 8px #000;
+  cursor: pointer;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.forge-ritual-cancel:hover {
+  color: #fff0d4;
+  transform: translateY(-1px);
 }
 
 /* Hand-Cut Deckled-Parchment Altar / Event Scroll (ZERO rectangular boxes!) */

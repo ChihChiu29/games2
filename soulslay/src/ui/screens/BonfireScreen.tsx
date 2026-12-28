@@ -29,14 +29,10 @@ import { BONFIRE_BG, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
 import {
   AnvilIcon,
-  AttrSigilIcon,
-  CompassIcon,
   FlameIcon,
   HeartIcon,
   RelicArtIcon,
-  RingIcon,
   SoulFlameIcon,
-  SparkIcon,
 } from '../components/GameIcons';
 
 interface BonfireScreenProps {
@@ -54,6 +50,9 @@ interface BonfireScreenProps {
 }
 
 type BonfireMode = 'hub' | 'level' | 'relics' | 'forge' | 'warp';
+
+const LEFT_ATTRS: AttributeKey[] = ['vitality', 'endurance', 'might', 'arcana'];
+const RIGHT_ATTRS: AttributeKey[] = ['insight', 'focus', 'ward', 'luck'];
 
 function getAttrCurrentEffect(
   state: GameState,
@@ -194,12 +193,28 @@ export function BonfireScreen({
             : `linear-gradient(180deg, rgba(12,9,10,0.72) 0%, rgba(12,9,10,0.88) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Engraved Sanctuary Header — centered area crest in hub, clean back nav in sub-stages */}
+      {/* Engraved Sanctuary Header — large top-left back navigation ONLY (Hub → Map, Sub-screens → Bonfire) */}
       <div className={`bonfire-header ${mode === 'hub' ? 'is-hub' : ''}`}>
         <div className="bonfire-header-left">
-          {mode !== 'hub' && (
-            <button type="button" className="game-link-btn" onClick={() => setMode('hub')}>
-              ← Bonfire
+          {mode === 'hub' ? (
+            <button
+              type="button"
+              className="bonfire-back-btn"
+              onClick={onLeave}
+              data-testid="btn-leave-bonfire"
+            >
+              <span className="bonfire-back-arrow" aria-hidden="true">←</span>
+              <span>Map</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="bonfire-back-btn"
+              onClick={() => setMode('hub')}
+              data-testid="btn-back-bonfire"
+            >
+              <span className="bonfire-back-arrow" aria-hidden="true">←</span>
+              <span>Bonfire</span>
             </button>
           )}
         </div>
@@ -207,78 +222,106 @@ export function BonfireScreen({
         <div className="bonfire-sanctuary-crest">
           <span className="bonfire-crest-rule" aria-hidden="true" />
           <h2 className="bonfire-title">
-            <FlameIcon size={18} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 6 }} />
-            {node?.name ?? 'Bonfire'}
+            <FlameIcon size={20} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 7 }} />
+            {mode === 'hub'
+              ? (node?.name ?? 'Bonfire')
+              : mode === 'level'
+                ? 'Level Up'
+                : mode === 'relics'
+                  ? 'Reliquary'
+                  : mode === 'forge'
+                    ? 'Ember Forge'
+                    : 'Waystones'}
           </h2>
           <span className="bonfire-crest-rule bonfire-crest-rule-r" aria-hidden="true" />
         </div>
 
-        <div className="bonfire-header-right">
-          <button type="button" className="game-link-btn" onClick={onLeave} data-testid="btn-leave-bonfire">
-            ← Map
-          </button>
-        </div>
+        <div className="bonfire-header-right" />
       </div>
 
-      {/* HUB VIEW: Borderless Ritual Emblems floating directly over the Bonfire! */}
+      {/* HUB VIEW: Hand-painted dark-fantasy Sanctuary Offerings framing the Bonfire */}
       {mode === 'hub' ? (
         <div className="bonfire-hub-stage">
-          <div className="bonfire-emblem-row">
+          <div className={`bonfire-emblem-ring ${otherLitBonfires.length > 0 ? 'has-warp' : ''}`}>
             <button
               type="button"
-              className={`bonfire-emblem-btn emblem-ember ${needsRest ? 'can-act' : ''}`}
+              className={`bonfire-emblem-btn emblem-ember slot-rest ${needsRest ? 'can-act' : ''}`}
               onClick={handleRestClick}
               data-testid="btn-rest"
             >
               <span className="bonfire-medallion-ring">
-                <FlameIcon size={48} className="bonfire-emblem-svg" style={{ color: '#ff9d3b' }} />
+                <span className="bonfire-emblem-aura" aria-hidden="true" />
+                <img
+                  src="./art/bonfire/rest.webp"
+                  alt=""
+                  className="bonfire-emblem-art"
+                  draggable={false}
+                />
               </span>
               <strong className="bonfire-emblem-label">Rest</strong>
               <span className="bonfire-emblem-sub">
-                <HeartIcon size={11} style={{ color: '#e8534a', verticalAlign: '-1px', marginRight: 3 }} />
+                <HeartIcon size={12} style={{ color: '#ff736a', verticalAlign: '-2px', marginRight: 4 }} />
                 {needsRest ? `${state.hp} → ${state.maxHp}` : 'Full'}
               </span>
             </button>
 
             <button
               type="button"
-              className={`bonfire-emblem-btn emblem-soul ${canLevelUp ? 'can-act' : ''}`}
+              className={`bonfire-emblem-btn emblem-soul slot-level ${canLevelUp ? 'can-act' : ''}`}
               onClick={() => setMode('level')}
               data-testid="tab-level"
             >
               <span className="bonfire-medallion-ring">
-                <SparkIcon size={46} className="bonfire-emblem-svg" style={{ color: '#4ecdc4' }} />
+                <span className="bonfire-emblem-aura" aria-hidden="true" />
+                <img
+                  src="./art/bonfire/level.webp"
+                  alt=""
+                  className="bonfire-emblem-art"
+                  draggable={false}
+                />
               </span>
               <strong className="bonfire-emblem-label">Level Up</strong>
               <span className="bonfire-emblem-sub">
-                <SoulFlameIcon size={11} style={{ color: '#4ecdc4', verticalAlign: '-1px', marginRight: 3 }} />
+                <SoulFlameIcon size={12} style={{ color: '#5ce6da', verticalAlign: '-2px', marginRight: 4 }} />
                 {state.souls}
               </span>
             </button>
 
             <button
               type="button"
-              className="bonfire-emblem-btn"
+              className="bonfire-emblem-btn emblem-gold slot-relics"
               onClick={() => setMode('relics')}
               data-testid="tab-relics"
             >
               <span className="bonfire-medallion-ring">
-                <RingIcon size={46} className="bonfire-emblem-svg" style={{ color: '#f2c14e' }} />
+                <span className="bonfire-emblem-aura" aria-hidden="true" />
+                <img
+                  src="./art/bonfire/relics.webp"
+                  alt=""
+                  className="bonfire-emblem-art"
+                  draggable={false}
+                />
               </span>
               <strong className="bonfire-emblem-label">Relics</strong>
               <span className="bonfire-emblem-sub">
-                {equippedCount}/{state.maxRelicEquip}
+                {equippedCount}/{state.maxRelicEquip} Equipped
               </span>
             </button>
 
             <button
               type="button"
-              className="bonfire-emblem-btn"
+              className="bonfire-emblem-btn emblem-forge slot-forge"
               onClick={() => setMode('forge')}
               data-testid="tab-forge"
             >
               <span className="bonfire-medallion-ring">
-                <AnvilIcon size={46} className="bonfire-emblem-svg" style={{ color: '#e6c896' }} />
+                <span className="bonfire-emblem-aura" aria-hidden="true" />
+                <img
+                  src="./art/bonfire/forge.webp"
+                  alt=""
+                  className="bonfire-emblem-art"
+                  draggable={false}
+                />
               </span>
               <strong className="bonfire-emblem-label">Forge</strong>
               <span className="bonfire-emblem-sub">
@@ -289,12 +332,18 @@ export function BonfireScreen({
             {otherLitBonfires.length > 0 && (
               <button
                 type="button"
-                className="bonfire-emblem-btn"
+                className="bonfire-emblem-btn emblem-warp slot-warp"
                 onClick={() => setMode('warp')}
                 data-testid="tab-warp"
               >
                 <span className="bonfire-medallion-ring">
-                  <CompassIcon size={46} className="bonfire-emblem-svg" style={{ color: '#e8a45c' }} />
+                  <span className="bonfire-emblem-aura" aria-hidden="true" />
+                  <img
+                    src="./art/bonfire/warp.webp"
+                    alt=""
+                    className="bonfire-emblem-art"
+                    draggable={false}
+                  />
                 </span>
                 <strong className="bonfire-emblem-label">Warp</strong>
                 <span className="bonfire-emblem-sub">{otherLitBonfires.length} Lit</span>
@@ -303,8 +352,58 @@ export function BonfireScreen({
           </div>
         </div>
       ) : mode === 'level' ? (
-        /* v3.6.1 ALTAR OF EMBERS: Open full-stage runic shrine with 8 clickable Carved Stone Rune Plaques (ZERO form tables!) */
+        /* ALTAR OF EMBERS: Centered Hero Vessel flanked by 4-left / 4-right hand-painted Attribute Offerings */
         <div className="ember-altar-stage">
+          <div className="altar-attr-col col-left">
+            {LEFT_ATTRS.map((key, idx) => {
+              const meta = ATTRIBUTE_META[key];
+              const val = state.attributes[key];
+              const cost = getAttributeLevelUpCost(state.level, key, val);
+              const canAfford = state.souls >= cost;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  className={`altar-attr-offering side-left pos-${idx} ${canAfford ? 'can-channel' : 'locked'}`}
+                  disabled={!canAfford}
+                  onClick={() => handleLevelClick(key)}
+                  data-testid={`levelup-${key}`}
+                >
+                  <span className="altar-attr-emblem-wrap">
+                    <span
+                      className="altar-attr-aura"
+                      style={{
+                        background: `radial-gradient(circle, ${meta.color}55 0%, ${meta.color}18 52%, transparent 76%)`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <img
+                      src={`./art/attrs/${key}.webp`}
+                      alt=""
+                      className="altar-attr-art"
+                      draggable={false}
+                    />
+                  </span>
+                  <span className="altar-attr-body">
+                    <span className="altar-attr-head">
+                      <span className="altar-attr-name" style={{ color: meta.color }}>
+                        {meta.name}
+                      </span>
+                      <span className="altar-attr-val">{val}</span>
+                      <span className={`altar-attr-cost ${canAfford ? 'ready' : ''}`}>
+                        <SoulFlameIcon size={13} style={{ color: canAfford ? '#7ef0e8' : '#8a7e72' }} />
+                        {cost}
+                      </span>
+                    </span>
+                    <span className="altar-attr-blessing">
+                      {getAttrCurrentEffect(state, registry, key)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="ember-altar-vessel">
             <div className={`ember-altar-standee-wrap ${levelFlash ? 'vessel-ascend' : ''}`}>
               <div className="ember-altar-rune-circle" aria-hidden="true" />
@@ -316,22 +415,26 @@ export function BonfireScreen({
               />
             </div>
             <div className="ember-altar-crest">
-              <span className="ember-altar-lvl">LV. {state.level}</span>
+              <span className="ember-altar-lvl">Level {state.level}</span>
+              <span className="ember-altar-dot" aria-hidden="true">·</span>
               <span className="ember-altar-souls">
-                <SoulFlameIcon size={14} style={{ color: '#4ecdc4' }} />
+                <SoulFlameIcon size={17} style={{ color: '#5ce6da' }} />
                 {state.souls}
               </span>
             </div>
             <div className="ember-altar-whispers">
-              <span>{computeBaseEnergy(state.attributes)} Energy / turn</span>
-              <span>{computeInnateStrength(state.attributes)} Base Strength</span>
-              <span>{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Extra Draw</span>
-              <span>{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Status Resist</span>
+              <span>{computeBaseEnergy(state.attributes)} Energy</span>
+              <span>·</span>
+              <span>{computeInnateStrength(state.attributes)} Str</span>
+              <span>·</span>
+              <span>{Math.round(computeExtraDrawChance(state.attributes) * 100)}% Draw</span>
+              <span>·</span>
+              <span>{Math.round(computeStatusDamageReduction(state.attributes) * 100)}% Resist</span>
             </div>
           </div>
 
-          <div className="rune-plaque-grid">
-            {ATTRIBUTE_ORDER.map((key) => {
+          <div className="altar-attr-col col-right">
+            {RIGHT_ATTRS.map((key, idx) => {
               const meta = ATTRIBUTE_META[key];
               const val = state.attributes[key];
               const cost = getAttributeLevelUpCost(state.level, key, val);
@@ -340,45 +443,51 @@ export function BonfireScreen({
                 <button
                   type="button"
                   key={key}
-                  className={`rune-plaque-card ${canAfford ? 'can-channel' : 'locked'}`}
+                  className={`altar-attr-offering side-right pos-${idx} ${canAfford ? 'can-channel' : 'locked'}`}
                   disabled={!canAfford}
                   onClick={() => handleLevelClick(key)}
                   data-testid={`levelup-${key}`}
                 >
-                  <div className="rune-plaque-top">
-                    <div
-                      className="rune-plaque-socket"
-                      style={{ borderColor: meta.color, boxShadow: `0 0 12px ${meta.color}44` }}
-                    >
-                      <AttrSigilIcon attr={key} size={26} style={{ color: meta.color }} />
-                    </div>
-                    <div className="rune-plaque-rank-wrap">
-                      <span className="rune-plaque-name" style={{ color: meta.color }}>
+                  <span className="altar-attr-emblem-wrap">
+                    <span
+                      className="altar-attr-aura"
+                      style={{
+                        background: `radial-gradient(circle, ${meta.color}55 0%, ${meta.color}18 52%, transparent 76%)`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <img
+                      src={`./art/attrs/${key}.webp`}
+                      alt=""
+                      className="altar-attr-art"
+                      draggable={false}
+                    />
+                  </span>
+                  <span className="altar-attr-body">
+                    <span className="altar-attr-head">
+                      <span className="altar-attr-name" style={{ color: meta.color }}>
                         {meta.name}
                       </span>
-                      <span className="rune-plaque-val">{val}</span>
-                    </div>
-                  </div>
-                  <div className="rune-plaque-blessing">
-                    {getAttrCurrentEffect(state, registry, key)}
-                  </div>
-                  <div className={`rune-plaque-cost-seal ${canAfford ? 'ready' : ''}`}>
-                    <SoulFlameIcon size={12} style={{ color: canAfford ? '#7ef0e8' : '#8a7e72' }} />
-                    <span>{cost}</span>
-                  </div>
+                      <span className="altar-attr-val">{val}</span>
+                      <span className={`altar-attr-cost ${canAfford ? 'ready' : ''}`}>
+                        <SoulFlameIcon size={13} style={{ color: canAfford ? '#7ef0e8' : '#8a7e72' }} />
+                        {cost}
+                      </span>
+                    </span>
+                    <span className="altar-attr-blessing">
+                      {getAttrCurrentEffect(state, registry, key)}
+                    </span>
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
       ) : (
-        /* v3.7.0 Open Bonfire Sub-Stages (Reliquary Altar, Blacksmith's Hearth, Waystone Ring — ZERO gray SaaS box!) */
+        /* Open Bonfire Sub-Stages (Reliquary Altar, Ember Forge, Waystones — ZERO officeware cards or tabs!) */
         <div className="bonfire-open-stage">
           {mode === 'warp' && (
             <div className="bonfire-waystone-stage">
-              <div className="combat-choice-ribbon">
-                <div className="combat-choice-title">Waystone Fast Travel</div>
-              </div>
               <div className="waystone-ring">
                 {otherLitBonfires.map((bf) => (
                   <button
@@ -390,7 +499,7 @@ export function BonfireScreen({
                       setMode('hub');
                     }}
                   >
-                    <FlameIcon size={24} style={{ color: '#ffb84d' }} />
+                    <img src="./art/bonfire/warp.webp" alt="" className="waystone-art" draggable={false} />
                     <span>{bf.name}</span>
                   </button>
                 ))}
@@ -402,8 +511,9 @@ export function BonfireScreen({
             <div className="reliquary-open-stage">
               <div className="reliquary-header-bar">
                 <span className="reliquary-tally">
-                  Equipped <strong style={{ color: 'var(--gold)' }}>{equippedCount}/{state.maxRelicEquip}</strong>
+                  Equipped <strong>{equippedCount}/{state.maxRelicEquip}</strong>
                 </span>
+                <span className="reliquary-sep" aria-hidden="true">✦</span>
                 <span className="reliquary-tally">
                   Satchel <strong>{state.relics.length}/{state.maxRelicStockpile}</strong>
                 </span>
@@ -422,43 +532,45 @@ export function BonfireScreen({
                       className={`relic-plaque-card ${inst.equipped ? 'equipped' : ''}`}
                       data-testid={`relic-${inst.defId}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontFamily: 'var(--font-display)', fontSize: 13 }}>
-                          <span className={`relic-art-aura ${inst.equipped ? 'active' : ''}`}>
-                            <RelicArtIcon defId={inst.defId} size={26} />
-                          </span>
-                          {def.name}
-                        </strong>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          {inst.equipped && <span className="relic-wax-seal">EQUIPPED</span>}
-                          <span style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 700 }}>
-                            Lv.{lvl}
-                          </span>
+                      <button
+                        type="button"
+                        className="relic-pedestal-btn"
+                        onClick={() => onToggleRelic(inst.defId)}
+                        data-testid={`toggle-relic-${inst.defId}`}
+                        title={inst.equipped ? 'Click to unequip' : 'Click to equip'}
+                      >
+                        <span className="relic-pedestal-stage">
+                          <span className="relic-pedestal-aura" aria-hidden="true" />
+                          <RelicArtIcon defId={inst.defId} size={82} />
                         </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: '#e2d6c2' }}>
+                        <span className="relic-pedestal-name">{def.name}</span>
+                        <span className="relic-pedestal-rank">
+                          {inst.equipped && <span className="relic-equipped-mark">✦ Equipped · </span>}
+                          Level {lvl}
+                        </span>
+                      </button>
+
+                      <div className="relic-pedestal-desc">
                         {formatRelicDescription(def, inst.copies)}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--soul)' }}>
+                      <div className="relic-pedestal-progress">
                         {nextVal !== null && nextCopies !== null
                           ? `${nextCopies - inst.copies} more to Level ${lvl + 1} (${curVal} → ${nextVal})`
                           : 'Max Level'}
                       </div>
-                      <div style={{ display: 'flex', gap: 14, marginTop: 'auto', paddingTop: 4 }}>
+
+                      <div className="relic-pedestal-actions">
                         <button
                           type="button"
-                          className="game-link-btn"
-                          style={{ padding: '2px 0', fontSize: 12 }}
+                          className={`relic-action-link ${inst.equipped ? 'is-equipped' : ''}`}
                           onClick={() => onToggleRelic(inst.defId)}
-                          data-testid={`toggle-relic-${inst.defId}`}
                         >
-                          {inst.equipped ? '✦ Unequip' : '✦ Equip'}
+                          {inst.equipped ? 'Unequip' : 'Equip'}
                         </button>
                         {!inst.equipped && (
                           <button
                             type="button"
-                            className="game-link-btn danger"
-                            style={{ padding: '2px 0', fontSize: 12 }}
+                            className="relic-action-link danger"
                             onClick={() => onDismantleRelic(inst.defId)}
                           >
                             Dismantle (+{45 * inst.copies})
@@ -480,17 +592,24 @@ export function BonfireScreen({
                   className={`hearth-mode-sigil ${forgeMode === 'upgrade' ? 'active' : ''}`}
                   onClick={() => setForgeMode('upgrade')}
                 >
-                  <AnvilIcon size={18} />
-                  <span>Reinforce Card</span>
+                  <AnvilIcon size={22} />
+                  <span>Reinforce</span>
                 </button>
+                <span className="hearth-mode-divider" aria-hidden="true" />
                 <button
                   type="button"
-                  className={`hearth-mode-sigil ${forgeMode === 'purify' ? 'active' : ''}`}
+                  className={`hearth-mode-sigil is-purify ${forgeMode === 'purify' ? 'active' : ''}`}
                   onClick={() => setForgeMode('purify')}
                 >
-                  <FlameIcon size={18} />
-                  <span>Purify Card ({purifyCost} Souls)</span>
+                  <FlameIcon size={22} />
+                  <span>Purify</span>
+                  <span className="hearth-mode-cost">✦ {purifyCost}</span>
                 </button>
+              </div>
+              <div className="hearth-whisper">
+                {forgeMode === 'upgrade'
+                  ? 'Select a card to temper in the embers'
+                  : 'Select a card to burn away from your deck'}
               </div>
               <div className="cards-grid" style={{ justifyContent: 'center' }}>
                 {state.deck.map((card) => {
@@ -533,7 +652,7 @@ export function BonfireScreen({
         </div>
       )}
 
-      {/* v3.7.0 Open Anvil Forge Ritual Confirmation Overlay (ZERO dark SaaS modal box!) */}
+      {/* Open Anvil Forge Ritual Confirmation Overlay (ZERO dark SaaS modal box!) */}
       {forgeConfirm && (() => {
         const def = registry.cards[forgeConfirm.card.defId];
         if (!def) return null;
@@ -546,35 +665,24 @@ export function BonfireScreen({
         return (
           <div className="combat-choice-stage centered" onClick={() => setForgeConfirm(null)}>
             <div className="forge-ritual-stage" onClick={(e) => e.stopPropagation()} data-testid="forge-confirm-modal">
-              <div className="combat-choice-ribbon">
-                <div className="combat-choice-title">
-                  {isUpg ? 'Reinforce' : 'Purify'}
-                </div>
+              <div className="forge-ritual-heading">
+                {isUpg ? 'Reinforce Card' : 'Purify Card'}
               </div>
               <div className="forge-ritual-cards">
                 <CardView card={forgeConfirm.card} def={def} />
                 {isUpg && (
                   <>
-                    <svg width="44" height="28" viewBox="0 0 44 28" fill="none" aria-hidden="true" className="forge-molten-arrow">
-                      <path d="M4 14 H34 M24 5 L38 14 L24 23" stroke="#f2c14e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <svg width="52" height="32" viewBox="0 0 52 32" fill="none" aria-hidden="true" className="forge-molten-arrow">
+                      <path d="M4 16 H40 M28 5 L44 16 L28 27" stroke="#f2c14e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                     <CardView card={upgradedPreview} def={def} />
                   </>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+              <div className="forge-ritual-actions">
                 <button
                   type="button"
-                  className="lore-wax-close"
-                  onClick={() => setForgeConfirm(null)}
-                  aria-label="Cancel"
-                  title="Cancel"
-                >
-                  ✕
-                </button>
-                <button
-                  type="button"
-                  className="combat-choice-confirm-btn"
+                  className="forge-ritual-confirm"
                   data-testid="btn-confirm-forge"
                   onClick={() => {
                     if (isUpg) {
@@ -586,6 +694,13 @@ export function BonfireScreen({
                   }}
                 >
                   {isUpg ? `Reinforce · ✦ ${cost}` : `Purify · ✦ ${cost}`}
+                </button>
+                <button
+                  type="button"
+                  className="forge-ritual-cancel"
+                  onClick={() => setForgeConfirm(null)}
+                >
+                  Cancel
                 </button>
               </div>
             </div>

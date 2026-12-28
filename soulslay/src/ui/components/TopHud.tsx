@@ -124,11 +124,11 @@ export function TopHud({
           className="hud-ghost-btn"
           style={{ color: state.gameMode === 'dev' ? '#f2c14e' : '#9ed4cf' }}
           onClick={onToggleGameMode}
-          title="Toggle Map Mode: DEV (full map revealed) / NORMAL (Fog of War)"
+          title="Toggle Mode: PROD (Fog of War, clean HUD) / DEV (full map & dev tools)"
           data-testid="btn-game-mode"
         >
           <LanternEyeIcon size={15} revealed={state.gameMode === 'dev'} />
-          <span>{state.gameMode === 'dev' ? 'DEV' : 'FOG'}</span>
+          <span>{state.gameMode === 'dev' ? 'DEV' : 'PROD'}</span>
         </button>
         <button
           type="button"

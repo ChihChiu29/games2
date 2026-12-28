@@ -644,8 +644,8 @@ export function toggleGameModeAction(prevState: GameState): GameState {
   state.gameMode = state.gameMode === 'dev' ? 'normal' : 'dev';
   state.toast =
     state.gameMode === 'dev'
-      ? 'DEV Mode: Full World Map revealed.'
-      : 'NORMAL Mode: Fog of War enabled — explore to uncover the map.';
+      ? 'DEV Mode: Full World Map & dev controls revealed.'
+      : 'PROD Mode: Fog of War enabled — explore to uncover the map.';
   return state;
 }
 

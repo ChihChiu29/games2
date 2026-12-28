@@ -46,7 +46,7 @@ interface WorldMapScreenProps {
   onInteractNode: (nodeId: string) => void;
 }
 
-const GAMING_ZOOM = 1.0;
+const GAMING_ZOOM = 1.72;
 const OVERVIEW_ZOOM = 0.255;
 const HERO_SPEED = 165; // world units per second (~40% slower measured exploration pace)
 
@@ -793,6 +793,14 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
             </radialGradient>
 
+            {/* Soft Blurry Ground Shadow for Hero & Standees */}
+            <radialGradient id="heroGroundShadow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(16, 9, 4, 0.64)" />
+              <stop offset="40%" stopColor="rgba(16, 9, 4, 0.4)" />
+              <stop offset="72%" stopColor="rgba(16, 9, 4, 0.14)" />
+              <stop offset="100%" stopColor="rgba(16, 9, 4, 0)" />
+            </radialGradient>
+
             {/* Tight Candlelit Lantern Fog of War Cutout (Normal Mode — intimate "find by surprise" view range) */}
             <radialGradient id="fogSoftCutout" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="black" stopOpacity="1" />
@@ -981,9 +989,9 @@ export function WorldMapScreen({
                 <ellipse
                   cx="0"
                   cy="4"
-                  rx={isOverview ? 36 : 16}
-                  ry={isOverview ? 14 : 6}
-                  fill="rgba(20, 12, 6, 0.56)"
+                  rx={isOverview ? 44 : 21}
+                  ry={isOverview ? 17 : 8.5}
+                  fill="url(#heroGroundShadow)"
                 />
                 <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
                   <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
@@ -1316,40 +1324,40 @@ export function WorldMapScreen({
         </div>
       )}
 
-      {/* Minimal Diegetic Cartographer Controls */}
-      <div className="atlas-whisper-nav" onClick={(e) => e.stopPropagation()}>
-        <div className="atlas-area-links">
-          <button
-            type="button"
-            className="atlas-ink-btn atlas-mode-pill"
-            onClick={toggleViewMode}
-            data-testid="btn-camera-mode"
-            title="Toggle Gaming Mode / Overview Mode (M)"
-          >
-            {isOverview ? (
-              <>
-                <SwordIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                Explore [M]
-              </>
-            ) : (
-              <>
-                <CompassIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                Overview [M]
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            className="atlas-ink-btn"
-            onClick={() => setShowVirtualPad((v) => !v)}
-            title="Toggle Virtual Thumbstick"
-            data-testid="btn-toggle-stick"
-          >
-            <CompassIcon size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
-            {showVirtualPad ? 'Pad: On' : 'Pad'}
-          </button>
-          {isDev &&
-            CONTINENT_LABELS.map((a) => (
+      {/* DEV-Only Cartographer & Telemetry Controls (hidden in PROD mode) */}
+      {isDev && (
+        <div className="atlas-whisper-nav" onClick={(e) => e.stopPropagation()}>
+          <div className="atlas-area-links">
+            <button
+              type="button"
+              className="atlas-ink-btn atlas-mode-pill"
+              onClick={toggleViewMode}
+              data-testid="btn-camera-mode"
+              title="Toggle Gaming Mode / Overview Mode (M)"
+            >
+              {isOverview ? (
+                <>
+                  <SwordIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  Explore [M]
+                </>
+              ) : (
+                <>
+                  <CompassIcon size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                  Overview [M]
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              className="atlas-ink-btn"
+              onClick={() => setShowVirtualPad((v) => !v)}
+              title="Toggle Virtual Thumbstick"
+              data-testid="btn-toggle-stick"
+            >
+              <CompassIcon size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
+              {showVirtualPad ? 'Pad: On' : 'Pad'}
+            </button>
+            {CONTINENT_LABELS.map((a) => (
               <button
                 key={a.idx}
                 type="button"
@@ -1360,60 +1368,57 @@ export function WorldMapScreen({
                 {a.short}
               </button>
             ))}
-        </div>
+          </div>
 
-        <div className="atlas-zoom-controls">
-          <span className="atlas-ink-stat" title="Bosses Slain">
-            <CrownIcon size={13} style={{ color: '#8f4f12', verticalAlign: '-2px', marginRight: 3 }} />
-            {bossesSlainCount}/{totalBossesCount}
-          </span>
-          <span className="atlas-ink-stat" title="Lit Bonfires (Click any lit Bonfire to Teleport!)">
-            <FlameIcon size={13} style={{ color: '#c84b18', verticalAlign: '-2px', marginRight: 3 }} />
-            {litBonfiresCount}
-          </span>
-          <button
-            type="button"
-            className="atlas-ink-btn"
-            title="Center on Hero"
-            onClick={() => {
-              setViewMode('gaming');
-              setDevCam({ cx: heroPos.x, cy: heroPos.y, zoom: GAMING_ZOOM, freePan: false });
-            }}
-          >
-            ◎
-          </button>
-          {isDev && (
-            <>
-              <button
-                type="button"
-                className="atlas-ink-btn"
-                title="Zoom In (DEV)"
-                onClick={() =>
-                  setDevCam((p) => ({
-                    ...p,
-                    zoom: Math.min(2.6, +(p.zoom * 1.2).toFixed(2)),
-                  }))
-                }
-              >
-                +
-              </button>
-              <button
-                type="button"
-                className="atlas-ink-btn"
-                title="Zoom Out (DEV)"
-                onClick={() =>
-                  setDevCam((p) => ({
-                    ...p,
-                    zoom: Math.max(OVERVIEW_ZOOM, +(p.zoom / 1.2).toFixed(2)),
-                  }))
-                }
-              >
-                −
-              </button>
-            </>
-          )}
+          <div className="atlas-zoom-controls">
+            <span className="atlas-ink-stat" title="Bosses Slain">
+              <CrownIcon size={13} style={{ color: '#8f4f12', verticalAlign: '-2px', marginRight: 3 }} />
+              {bossesSlainCount}/{totalBossesCount}
+            </span>
+            <span className="atlas-ink-stat" title="Lit Bonfires (Click any lit Bonfire to Teleport!)">
+              <FlameIcon size={13} style={{ color: '#c84b18', verticalAlign: '-2px', marginRight: 3 }} />
+              {litBonfiresCount}
+            </span>
+            <button
+              type="button"
+              className="atlas-ink-btn"
+              title="Center on Hero"
+              onClick={() => {
+                setViewMode('gaming');
+                setDevCam({ cx: heroPos.x, cy: heroPos.y, zoom: GAMING_ZOOM, freePan: false });
+              }}
+            >
+              ◎
+            </button>
+            <button
+              type="button"
+              className="atlas-ink-btn"
+              title="Zoom In (DEV)"
+              onClick={() =>
+                setDevCam((p) => ({
+                  ...p,
+                  zoom: Math.min(2.6, +(p.zoom * 1.2).toFixed(2)),
+                }))
+              }
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="atlas-ink-btn"
+              title="Zoom Out (DEV)"
+              onClick={() =>
+                setDevCam((p) => ({
+                  ...p,
+                  zoom: Math.max(OVERVIEW_ZOOM, +(p.zoom / 1.2).toFixed(2)),
+                }))
+              }
+            >
+              −
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Contextual Node Popover */}
       {inspected && (

@@ -115,12 +115,23 @@ static void spawn_enemy_slot(Game *g, int def_idx, int is_boss, int elite, float
             e->facing = -1;
             float ng_mult = 1.0f + g->ng_plus * 0.35f;
             float el_mult = elite ? 1.45f : 1.0f;
-            e->max_hp = (int)(def->hp * ng_mult * el_mult);
+            /* Difficulty curve: easier opener in Area 0, scaling up across areas & along each stage */
+            static const float AREA_HP_MULT[NUM_AREAS]    = { 0.78f, 1.00f, 1.22f, 1.45f };
+            static const float AREA_POISE_MULT[NUM_AREAS] = { 0.80f, 0.95f, 1.12f, 1.28f };
+            static const int   AREA_CD_BONUS[NUM_AREAS]   = { 12, 6, 0, -6 };
+            float prog = x / (float)AREA_LEN;
+            if (prog < 0.0f) prog = 0.0f; else if (prog > 1.0f) prog = 1.0f;
+            float stage_mult = is_boss ? 1.0f : (0.88f + prog * 0.24f);
+            int a_idx = (g->area >= 0 && g->area < NUM_AREAS) ? g->area : 0;
+            e->max_hp = (int)(def->hp * ng_mult * el_mult * AREA_HP_MULT[a_idx] * stage_mult);
+            if (e->max_hp < 10) e->max_hp = 10;
             e->hp = e->max_hp;
-            e->max_poise = (int)(def->poise * el_mult);
+            e->max_poise = (int)(def->poise * el_mult * AREA_POISE_MULT[a_idx] * stage_mult);
+            if (e->max_poise < 12) e->max_poise = 12;
             e->poise = e->max_poise;
             e->grab_target = -1;
-            e->ai_cd = 20 + (i * 7) % 24;
+            int cd = 20 + (i * 7) % 24 + AREA_CD_BONUS[a_idx];
+            e->ai_cd = (cd < 10) ? 10 : cd;
             e->boss_phase = 1;
             e->spawn_timer = 20;
             if (def->wclass != WPN_NONE) {
@@ -519,7 +530,14 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     Fighter *p = &g->player;
     if (p->invuln > 0 || p->state == ST_DEAD) return;
 
-    /* Block/Parry removed — hits apply directly. */
+    /* Block/Parry removed — hits apply directly.
+     * Scale incoming enemy damage gently by area progression (easier opener -> tougher late areas). */
+    {
+        static const float AREA_DMG_MULT[NUM_AREAS] = { 0.75f, 0.95f, 1.12f, 1.28f };
+        int a_idx = (g->area >= 0 && g->area < NUM_AREAS) ? g->area : 0;
+        dmg = (int)(dmg * AREA_DMG_MULT[a_idx]);
+        if (dmg < 1) dmg = 1;
+    }
 
     p->hp -= dmg;
     p->hurt_flash = 10;

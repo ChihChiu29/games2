@@ -1,56 +1,85 @@
 # SOUL FIST — Final 16-Weapon Roster Design (`design/weapons.md`)
 
-> **Authoritative Architecture Reference:** Every weapon below MUST be implemented strictly following [docs/weapon_design.md](../docs/weapon_design.md):
-> - **Hand Sockets & Z-Layering:** `docs/weapon_design.md` §2.1 & §2.1a (`get_hand_socket(body_sid, &hx, &hy)`, mandatory check across `IDLE`, `WALK`/`JUMP`, `PUNCH`, `UPPERCUT`, `BLITZ`, `HURT`, `KICK`, `DOWN`; `WZ_BEHIND` vs `WZ_FRONT`).
-> - **5-Pose Weapon Sprites:** `docs/weapon_design.md` §2.2 (`WPOSE_HOLD`, `WPOSE_WINDUP`, `WPOSE_STRIKE_H`, `WPOSE_STRIKE_V`, `WPOSE_FOLLOW` with explicit `grip_x, grip_y, tip_x, tip_y` metadata — no runtime pixel rotation).
-> - **High-Contrast 4-Shade Motion Smears:** `docs/weapon_design.md` §2.3 (`SH_INK` outer + `SH_PALE` inner gleam + `SH_TEAL`/`SH_MINT` wake, crisp on all 256-color NES-era palette banks).
-> - **Data-Driven `WeaponDef` & Sweeping Hitboxes:** `docs/weapon_design.md` §3 & §3.1 (`AttackStep`, `swing_hit_mask` per swing, never 1-frame hit checks).
-> - **Combat Feel, Controls & Chi Economy:** `docs/weapon_design.md` §3.2 & §4.1 (`J` = `R1` Light Combo, `K` = `R2` Heavy/Signature, `I` = `L2` Weapon Art costing `45–65 Chi`, `L` = Jump, `L+K` = Jump Kick, slow passive Chi regen `1 Chi / 20f`, `+3..+6 Chi` on melee hit).
-> - **Mod VFX, Durability Shatter & Audio:** `docs/weapon_design.md` §5 & §6 (`dur == 1` gets `+1` HitWeight + 6–8 bouncing shards; layered Whoosh + Impact SFX).
+> **Authoritative Architecture Reference:** Every weapon below MUST be implemented strictly following [`docs/weapon_design.md`](../docs/weapon_design.md) and [`design/poses.md`](poses.md):
+> - **Canonical 14-Pose & Socket Contract:** [`design/poses.md`](poses.md) §1–§4 & §8 (`draw_hero_with_weapon()`, `POSE_DEFS[14]`, 4 `WeaponCarryMode`s: `CARRY_LEAD_SWING`, `CARRY_BACK_TUCK`, `CARRY_TRAIL`, `CARRY_BRACE`). **No pose-based weapon hiding (`visible = 0` is retired)** — weapon rendering is skipped ONLY when `wclass == WPN_NONE` or `f->wpn_in_flight == 1`.
+> - **5-Pose Weapon Sprites & `WeaponSpriteMeta`:** [`docs/weapon_design.md`](../docs/weapon_design.md) §2.1a & §2.2 (`WPOSE_HOLD`, `WPOSE_WINDUP`, `WPOSE_STRIKE_H`, `WPOSE_STRIKE_V`, `WPOSE_FOLLOW` with explicit `grip_x, grip_y, tip_x, tip_y`, `trail_wpose`, and `WPN_FLAG_*` — no runtime pixel rotation; `WPOSE_STRIKE_H` MUST be horizontal for prone `POSE_DOWN` floor clamp).
+> - **High-Contrast 4-Shade Motion Smears:** [`docs/weapon_design.md`](../docs/weapon_design.md) §2.3 (`SH_INK` outer + `SH_PALE` inner gleam + `SH_TEAL`/`SH_MINT` wake, crisp on all 256-color NES-era palette banks).
+> - **Data-Driven `WeaponDef` & Sweeping Hitboxes:** [`docs/weapon_design.md`](../docs/weapon_design.md) §3 & §3.1 (`AttackStep`, `swing_hit_mask` per swing, never 1-frame hit checks).
+> - **Combat Feel, Controls & Chi Economy:** [`docs/weapon_design.md`](../docs/weapon_design.md) §3.2 & §4.1 (`J` = `R1` Light Combo, `K` = `R2` Heavy/Signature, `I` = `L2` Weapon Art costing `45–65 Chi`, `L` = Jump, `L+K` = Jump Kick (`POSE_AIR_KICK` + `CARRY_BACK_TUCK`), slow passive Chi regen `1 Chi / 18–24f`, `+3..+6 Chi` on melee `R1`/`R2` hit). Motion Skills (`18–35 Chi`) live in [`design/skills.md`](skills.md).
+> - **Mod VFX, Durability Shatter & Audio:** [`docs/weapon_design.md`](../docs/weapon_design.md) §5 & §6 (`dur == 1` gets `+1` HitWeight + 6–8 bouncing shards; layered Whoosh + Impact SFX).
 
 ---
 
-## 1. Implementation Playbook (Step-by-Step for Any Implementer)
+## 1. Implementation Playbook (Step-by-Step for `flash` / `flash_lite` Subagents)
 
 To implement or migrate any weapon `#N` from this document into code without guesswork:
-1. **Enum & Tables (`src/core/soulfist.h`, `src/core/data.c`):** Add/verify `WeaponClass` enum, `WPN_NAMES[]`, `WPN_BASE_DMG[]`, `WPN_BASE_DUR[]`, and its `WeaponDef` entry (`r1_steps[]`, `r2_step`, `l2_art`, `l2_chi_cost`, `air_step`).
-2. **5-Pose Sprites (`scripts/pack_assets.py`):** Author 5 poses (`HOLD`, `WINDUP`, `STRIKE_H`, `STRIKE_V`, `FOLLOW`) with 1px `SH_INK` outline and record `(grip_x, grip_y, tip_x, tip_y)` in `WeaponSpriteMeta`.
-3. **Socket & Layer Wiring (`src/core/sprites.c`):** Route every pose through `get_hand_socket(body_sid, &hx, &hy)`. Verify visually on **standing (`IDLE`), walking (`WALK`), attacking (`PUNCH`/`UPPERCUT`), and reeling (`HURT`)** — never only `IDLE`! Hide (`visible = 0`) on `KICK`/`JUMPKICK`/`DOWN`.
-4. **Combat Execution (`src/core/game.c`):**
-   - `J` executes `r1_steps[step]`; `K` executes `r2_step` (cancellable from `R1` at `cancel_at`); `I` checks `p->chi >= def->l2_chi_cost`, deducts Chi, spawns `def->l2_name` callout, and executes `l2_art`.
-   - Reset `p->swing_hit_mask = 0` at step start; sweep hitbox every `active` frame.
-   - Openers apply `32–36f` hitstun + `0.25–0.32f` reel; finishers/R2/L2 apply their listed `HitWeight`.
-   - Award `+3..+6 Chi` per landed `R1`/`R2` hit (never on `L2` itself).
-5. **Index Sync:** Run `python3 scripts/gen_indexes.py` so `data/weapons_index.json` and `/test_weapon.html` update automatically.
+1. **Prerequisite:** [`design/poses.md`](poses.md) (`POSE_DEFS[14]`, `WeaponSpriteMeta`, `draw_hero_with_weapon()`) must be implemented first.
+2. **Enum, Struct & `soulfist.h` Migration Checklist (`src/core/soulfist.h`, `src/core/data.c`, `src/core/sound.c`):**
+   - **Input Bit:** Define `#define IN_ART (1 << 7)` (`I` key) in `soulfist.h` and wire it in `plat_sdl.c` and `plat_dos.c`.
+   - **Fighter & State Fields:** Add `ST_PUNCH4`, `ST_WEAPON_ART` to `ActionState`; add `uint8_t wpn_in_flight;` and `uint8_t poise_aura_timer;` to `Fighter`.
+   - **`AttackStep` Expansion:** Add `uint8_t multi_hits, armor_frames, sfx_swing, sfx_hit, pose_startup, pose_active, pose_recovery, carry_mode, pkey_flags, behavior;` (`WpnBehId` enum for bespoke mechanics: `WBEH_NONE`, `WBEH_PERSEVERANCE`, `WBEH_GUARD_BREAK`, `WBEH_GUARD_PIERCE_BACKSTEP`, `WBEH_RIPOSTE_2X`, `WBEH_WHIP_YANK`, `WBEH_BOOMERANG`, `WBEH_ORBIT_RINGS`, `WBEH_BOMB_LOB`, `WBEH_BOMB_ROLL`, `WBEH_TRIPLE_BOMB`, `WBEH_VAULT_SLAM`, `WBEH_EARTHSHAKER`, `WBEH_SHIELD_CRASH`, `WBEH_WARCRY_ROAR`). **Overflow Armor Rule:** When `armor_frames > active`, overflow frames begin on the tail of `startup` (`startup - (armor_frames - active)`).
+   - **`WeaponClass` Migration Map (12 → 16 classes):** Rename `WPN_DAO → WPN_LONGSWORD`, `WPN_STAFF → WPN_IRON_BO`, `WPN_HAMMER → WPN_WAR_HAMMER`, `WPN_BOMB → WPN_GOURD`, drop `WPN_SAI` (migrate any `ENEMY_DEFS`/`BOSS_DEFS` references to `WPN_ESTOC` or `WPN_CLAWS`), add `WPN_CLAYMORE`, `WPN_ESTOC`, `WPN_TWINBLADE`, `WPN_GREAT_AXE`, `WPN_CHAKRAM`, and update `ENEMY_DEFS`/`BOSS_DEFS`/`save.c` to use enum symbols rather than raw integers.
+   - **Audio (`SfxId`):** Map weapon whoosh/impact SFX to existing `SfxId` (`SFX_KICK`, `SFX_HEAVY`, `SFX_WAVE`, `SFX_SKILL`, `SFX_HIT`) or add the new `SFX_WHOOSH_*`/`SFX_HIT_*` IDs to `SfxId` + `sound.c` synthesizer.
+3. **5-Pose Sprites (`scripts/pack_assets.py` / `src/core/sprites.c`):** Author 5 poses (`HOLD`, `WINDUP`, `STRIKE_H`, `STRIKE_V`, `FOLLOW`) with 1px `SH_INK` outline and record `(grip_x, grip_y, tip_x, tip_y)`, `trail_wpose`, and `flags` (`WPN_FLAG_FRONT_CARRY` / `WPN_FLAG_WRIST_GEAR`) in `WEAPON_SPR_META[wclass]`.
+4. **Pose & Combat Execution (`src/core/game.c`):**
+   - Route all hero rendering through `draw_hero_with_weapon()` (zero per-weapon pose hacks; `R1`/`R2`/`L2` map to `PoseKey` sequences via `§2.1` and `design/poses.md §6`).
+   - `J` executes `r1_steps[step]`; `K` executes `r2_step` (cancellable from `R1` at `cancel_at`); `I` checks `f->chi >= def->l2_chi_cost`, deducts Chi, spawns `def->l2_name` callout, and executes `l2_art`.
+   - Reset `f->swing_hit_mask = 0` at step start; sweep hitbox every `active` frame.
+   - Openers apply `32–36f` hitstun + `0.25–0.32f` reel; finishers/R2/L2 apply their listed `HitWeight`. `ST_STUNNED` triggers ONLY via `poise <= 0` or breaking `guard_active == 1`.
+   - Slow passive Chi regen (`1 Chi / 20f`) + award `+3..+6 Chi` per landed `R1`/`R2` hit (never on `L2` itself).
+5. **Index Sync:** Run `python3 soulfist/scripts/gen_indexes.py` so `data/weapons_index.json` and `/test_weapon.html` update automatically.
 
 ---
 
-## 2. Master 16-Weapon Matrix (Zero Duplicates, 4 Areas × 4 Classes)
+## 2. Master 16-Weapon Matrix (Zero Duplicates, 16 Distinct Classes)
 
 | # | Weapon *(DS Archetype)* | Area Intro | `J` (`R1` Light) | `K` (`R2` Heavy) | `I` (`L2` Weapon Art) | Chi | DMG | DUR | Walk |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 | **FISTS** *(Caestus)* | Starter | 1-2-Uppercut (+5 Chi, Clinch) | Kick Shove / Sweep | **PERSEVERANCE** | 45 | 0 | ∞ | 1.04× |
+| 0 | **FISTS** *(Caestus)* | Starter | 1-2-Uppercut (+5 Chi, Clinch) | Martial Kick Shove | **PERSEVERANCE** | 45 | 0 | ∞ | 1.04× |
 | 1 | **LONGSWORD** *(Straight Sword)* | Area 0 | 3-hit balanced slashes | Stepping Piercing Thrust | **SQUARE OFF** | 50 | 12 | 20 | 1.00× |
 | 2 | **KATANA** *(Uchigatana)* | Area 1 | Fast 3-hit diagonal cuts | Overhead draw-chop | **UNSHEATHE** | 55 | 13 | 15 | 1.04× |
 | 3 | **ODACHI** *(Great Katana)* | Area 1 | Weighty sweet-spot slashes | Heaven Cleave knockdown | **DRAGON SEVER** | 60 | 16 | 18 | 1.00× |
 | 4 | **CLAYMORE** *(Greatsword)* | Area 2 | Wide armored 2-hit sweeps | Heavy skewer thrust | **LION'S CLAW** | 60 | 17 | 16 | 0.94× |
 | 5 | **ESTOC** *(Rapier)* | Area 1 | 4-hit rapid narrow pokes | Backstep + Guard-Pierce Lunge | **REPEATING THRUST** | 50 | 10 | 18 | 1.04× |
-| 6 | **CLAWS** *(Demon Claws)* | Area 1 | 4-step twin-hit flurry | `2.0×` Stunned Riposte X-Rend | **QUICKSTEP REND** | 45 | 11 | 16 | 1.06× |
+| 6 | **CLAWS** *(Demon Claws)* | Area 1 | 4-step twin-hit flurry | `2.0×` Stunned Riposte X-Rend | **FERAL FLURRY** | 45 | 11 | 16 | 1.06× |
 | 7 | **TWINBLADE** *(Twinblade)* | Area 2 | Flowing double-end spin cuts | Advancing corkscrew thrust | **WHIRLWIND TORNADO** | 55 | 12 | 17 | 1.02× |
 | 8 | **IRON BO** *(Staff)* | Area 0 | Long poke → vault smack | 360° Whirlwind crowd knockback | **VAULTING SLAM** | 50 | 10 | 24 | 1.00× |
-| 9 | **HALBERD** *(Glaive)* | Area 2 | Long `54px` sweet-spot pokes | Delayed wide sweeping cleave | **CHARGE FORTH** | 55 | 15 | 16 | 0.96× |
-| 10 | **GREAT AXE** *(Executioner)* | Area 3 | Heavy vertical chops | Hook-cleave knockdown | **WARCRY GUILLOTINE** | 65 | 19 | 13 | 0.92× |
+| 9 | **HALBERD** *(Glaive)* | Area 2 | Long `54px` sweet-spot pokes | Delayed wide sweeping cleave | **PHANTOM GLAIVE** | 55 | 15 | 16 | 0.96× |
+| 10 | **GREAT AXE** *(Executioner)* | Area 3 | Heavy vertical chops | Hook-cleave guard-crack | **WARCRY GUILLOTINE** | 65 | 19 | 13 | 0.92× |
 | 11 | **WAR HAMMER** *(Great Club)* | Area 0 | Armored golf-swing | Seismic AoE Pancake Slam | **EARTHSHAKER** | 65 | 18 | 12 | 0.90× |
 | 12 | **IRON BUCKLER** *(Greatshield)* | Area 0 | Fast armored bash | Shield Charge knockdown | **SHIELD CRASH** | 55 | 9 | 26 | 0.96× |
 | 13 | **CHAIN WHIP** *(Notched Whip)* | Area 0 | `64px` crack + **Yank** inward | Overhead snap-down (`68px`) | **CHAIN STORM** | 55 | 11 | 15 | 1.00× |
 | 14 | **CHAKRAM** *(Returning Blade)* | Area 2 | Close curved slashes | **Boomerang Throw** (hits 2×) | **ORBITING RINGS** | 55 | 12 | 16 | 1.04× |
 | 15 | **FIRE GOURD** *(Pyro Bomb)* | Area 0 | `110px` parabolic blast lob | Short-fuse floor roll bomb | **CHAOS FIRESTORM** | 60 | 28 | 6 | 1.00× |
 
+### 2.1 `WeaponSpriteMeta` & Canonical Pose Mapping (All 16 Weapons — See [`design/poses.md`](poses.md))
+
+Every weapon uses the exact 14 body poses in [`design/poses.md`](poses.md) with zero custom body sprites:
+
+| # | `WeaponClass` Enum | `WeaponSpriteMeta.flags` | `trail_wpose` | `wpn_in_flight` | `R1` Combo Poses (`CARRY_LEAD_SWING`) | `R2` Pose Sequence | `L2` Pose Sequence |
+|---:|---|---|---|---|---|---|---|
+| 0 | `WPN_NONE` | `0` | — | Skipped (`NONE`) | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE` · P3 `COIL→RISE` | `COIL→POSE_KICK→RECOVER` | `COIL→LUNGE→RECOVER` |
+| 1 | `WPN_LONGSWORD` | `FRONT_CARRY` | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` · P3 `COIL→SLAM` | `COIL→LUNGE→RECOVER` | `COIL→RISE→RECOVER` |
+| 2 | `WPN_KATANA` | `0` (`BEHIND` idle) | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` · P3 `COIL→RISE` | `COIL→SLAM→RECOVER` | `COIL→DASH→LUNGE→RECOVER` |
+| 3 | `WPN_ODACHI` | `0` (`BEHIND` idle) | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→RISE` · P3 `COIL→SLAM` | `COIL→SLAM→RECOVER` | `COIL→RISE→SLAM→RECOVER` |
+| 4 | `WPN_CLAYMORE` | `0` (`BEHIND` idle) | `WPOSE_FOLLOW` | No | P1 `COIL→LUNGE` · P2 `RECOVER→SLAM` | `COIL→LUNGE→RECOVER` | `COIL→RISE→SLAM→RECOVER` |
+| 5 | `WPN_ESTOC` | `FRONT_CARRY` | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` · P3 `COIL→LUNGE` · P4 `LUNGE→RISE` | `COIL→LUNGE→RECOVER` | `COIL→LUNGE→RISE→RECOVER` |
+| 6 | `WPN_CLAWS` | `WRIST_GEAR` | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` · P3 `COIL→LUNGE` · P4 `COIL→RISE` | `COIL→SLAM→RECOVER` | `COIL→LUNGE→RISE→RECOVER` |
+| 7 | `WPN_TWINBLADE` | `0` (`BEHIND` idle) | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` · P3 `COIL→SPIN(FLIP_4F)` | `COIL→LUNGE→RECOVER` | `COIL→SPIN(FLIP_4F)→RECOVER` |
+| 8 | `WPN_IRON_BO` | `0` (`BEHIND` idle) | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `COIL→SLAM` · P3 `RECOVER→LUNGE` | `COIL→SPIN(FLIP_4F)→RECOVER` | `COIL→RISE→SLAM→RECOVER` |
+| 9 | `WPN_HALBERD` | `0` (`BEHIND` idle) | `WPOSE_FOLLOW` | No | P1 `COIL→LUNGE` · P2 `COIL→SLAM` | `COIL→LUNGE→RECOVER` | `COIL→SPIN(FLIP_4F)→SLAM→RECOVER` |
+| 10 | `WPN_GREAT_AXE` | `0` (`BEHIND` idle) | `WPOSE_FOLLOW` | No | P1 `COIL→SLAM` · P2 `RECOVER→SLAM(+2)` | `COIL→LUNGE→RECOVER` | `COIL→SLAM→RECOVER` |
+| 11 | `WPN_WAR_HAMMER` | `0` (`BEHIND` idle) | `WPOSE_FOLLOW` | No | P1 `COIL→LUNGE` · P2 `COIL→SLAM` | `COIL→SLAM→RECOVER` | `COIL→SLAM→RECOVER` |
+| 12 | `WPN_SHIELD` | `WRIST_GEAR` | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE(BRACE)` · P2 `RECOVER→SLAM(BRACE)` | `COIL→DASH(BRACE)→RECOVER` | `COIL→DASH(BRACE)→LUNGE(BRACE)→RECOVER` |
+| 13 | `WPN_WHIP` | `FRONT_CARRY` | `WPOSE_WINDUP` | No | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` | `COIL→SLAM→RECOVER` | `COIL→SPIN(FLIP_4F)→RECOVER` |
+| 14 | `WPN_CHAKRAM` | `FRONT_CARRY` | `WPOSE_WINDUP` | **Yes** (`R2` & `L+J`) | P1 `COIL→LUNGE` · P2 `RECOVER→LUNGE(+2)` | `COIL→LUNGE(in_flight=1)→RECOVER` | `COIL→SPIN(FLIP_4F)→RECOVER` |
+| 15 | `WPN_GOURD` | `FRONT_CARRY` | `WPOSE_FOLLOW` | **Yes** (post-release) | P1 `COIL→LUNGE(in_flight=1)→RECOVER` | `COIL→SWEEP(in_flight=1)→RECOVER` | `COIL→RISE(in_flight=1)→RECOVER` |
+
 ---
 
 ## 3. Detailed Per-Weapon Specifications (All 16 Classes)
 
-*(Format key: `S/A/R/C` = Startup / Active / Recovery / Cancel_at frames; `HitWeight` per `docs/weapon_design.md` §3; `reach/dy` in pixels; `lunge` in 0.25px/f units; `dmg%/poise` = % base dmg / poise dmg.)*
+*(Format key: `S/A/R/C` = Startup / Active / Recovery / Cancel_at frames; `HitWeight` per `docs/weapon_design.md` §3; `reach/dy` in pixels; `lunge` in 0.25px/f units; `dmg%/poise` = % base dmg / poise dmg. Default `L+J` Air Attack contract unless overridden: `depth_y=16, dmg=90%, poise=16, hitstop=4f, SWING_SLASH_H, POSE_LUNGE`.)*
 
 ---
 
@@ -61,10 +90,10 @@ To implement or migrate any weapon `#N` from this document into code without gue
   - P1 Snap Jab: `3/3/7/3` | `SWING_THRUST` | `LIGHT` | `23/15` | `lunge:+1` | `90%/10` | `hitstop:4f`.
   - P2 Cross Hook: `3/3/8/3` | `SWING_SLASH_H` | `LIGHT` | `24/16` | `lunge:+2` | `100%/14` | `hitstop:4f`.
   - P3 Rising Uppercut: `5/4/11/0` | `SWING_SLASH_V` | `LAUNCH` | `26/16` | `lunge:+2` | `145%/24` | `hitstop:7f` (`vz=3.2f`).
-- **`K` (`R2` Heavy):** Martial Kick Shove (`4/4/9/4`, `reach:28`, `HEAVY`, shoves foe back) → chains into Roundhouse Sweep (`5/4/12/0`, `reach:32`, `KNOCKDOWN`).
+- **`K` (`R2` Heavy):** Martial Kick Shove (`4/4/9/0`, `reach:28`, `HEAVY`, shoves foe back; uses `POSE_KICK`).
 - **`I` (`L2` — `PERSEVERANCE`, `45 Chi`):** `4/6/8/0` | Grants `90f` Iron Poise Aura (hyper-armor + 40% damage reduction) + immediate `34px` radial stagger burst (`poise:30`, `shake:5`).
 - **`L+J` Air:** Hammer Fist (`3/6/6`, `24px`, `MEDIUM`).
-- **Sockets/Visuals/Audio:** `visible=0` (native hero sprites). 3-line jab streaks; `SH_PALE` pulsing body outline during Perseverance. `SFX_WHOOSH_LIGHT` + `SFX_HIT_FLESH`.
+- **Sockets/Visuals/Audio:** `wclass == WPN_NONE` (native hero sprites; `POSE_KICK` for unarmed `R2`, `POSE_AIR_KICK` for `L+K`). 3-line jab streaks; `SH_PALE` pulsing body outline during Perseverance. `SFX_WHOOSH_LIGHT` + `SFX_HIT_FLESH`.
 
 ---
 
@@ -106,7 +135,7 @@ To implement or migrate any weapon `#N` from this document into code without gue
 - **`K` (`R2` Heavy — Heaven Cleave):** `9/5/14/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `52/18` (`min_x:28`) | `lunge:+4` | `160%/38` | `hitstop:7f` | Direct access to heavy overhead slam.
 - **`I` (`L2` — `DRAGON SEVER`, `60 Chi`):** `8/6/14/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `64/20` | `lunge:+4`, `vz=3.2f` | `200%/48` | `hitstop:8f`, `shake:7` | Short hop → 2-hit crashing downward crescent wave.
 - **`L+J` Air:** Falling Crescent (`4/5/8`, `42px`, `MEDIUM`).
-- **Sockets/Visuals/Audio:** Reference implementation already in `sprites.c` (`draw_odachi_layer()`): `IDLE (10,15)` `WZ_BEHIND`, `WALK (9,23)`/`HURT (13,18)` `WZ_FRONT`, `WINDUP` `WZ_BEHIND`. `SFX_WHOOSH_BLADE` + `SFX_HIT_SLASH`.
+- **Sockets/Visuals/Audio:** Reference implementation via `draw_hero_with_weapon()` across all 14 canonical poses (`flags=0`, `trail_wpose=WPOSE_WINDUP`). `SFX_WHOOSH_BLADE` + `SFX_HIT_SLASH`.
 
 ---
 
@@ -115,7 +144,7 @@ To implement or migrate any weapon `#N` from this document into code without gue
 - **Stats:** `base_dmg=17`, `base_dur=16`, `combo_len=2`, `walk=0.94×`, `l2_chi_cost=60`.
 - **`J` (`R1` Light):**
   - P1 Wide Armored Sweep: `7/5/11/5` | `SWING_SLASH_H` | `HEAVY` | `44/20` | `lunge:+2` | `110%/28` | `armor:3` | `hitstop:5f`.
-  - P2 Return Cleave: `8/5/14/0` | `SWING_SLASH_H` | `KNOCKDOWN` | `46/20` | `lunge:+3` | `145%/36` | `armor:4` | `hitstop:7f`.
+  - P2 Return Cleave: `8/5/14/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `46/20` | `lunge:+3` | `145%/36` | `armor:4` | `hitstop:7f`.
 - **`K` (`R2` Heavy — Heavy Skewer Thrust):** `8/5/13/0` | `SWING_THRUST` | `HEAVY` | `50/14` | `lunge:+5` | `155%/38` | `hitstop:6f` | Huge forward reach + shove.
 - **`I` (`L2` — `LION'S CLAW`, `60 Chi`):** `9/6/16/0` | `SWING_SLAM_AOE` | `KNOCKDOWN` | `48/22` | `lunge:+6`, `vz=4.0f` | `215%/60` | `armor:12` | `hitstop:8f`, `shake:8` | Armored front-flip somersault slamming blade into ground!
 - **`L+J` Air:** Plunging Greatsword (`5/6/10`, `38px`, `HEAVY`).
@@ -143,9 +172,9 @@ To implement or migrate any weapon `#N` from this document into code without gue
   - P1–P3 Twin Rakes: `2/3/5/2`, `2/3/5/2`, `3/4/6/3` | `SWING_SLASH_H` | `LIGHT` | `22/22/24`, `dy:15` | `lunge:+1` | `55%/60%/65% × 2`, `poise:8×2` | `hitstop:3f`.
   - P4 Cross Shred: `5/4/11/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `26/18` | `lunge:+3` | `145%/24` | `hitstop:7f`.
 - **`K` (`R2` Heavy — X-Rend Riposte):** `5/4/10/0` | `SWING_SLASH_V` | `HEAVY` | `28/16` | `lunge:+3` | `130%/26` | Deals **`2.0×` `"RIPOSTE!"`** on `ST_STUNNED` foes (`+2f` hitstop).
-- **`I` (`L2` — `QUICKSTEP REND`, `45 Chi`):** `3/8/9/0` | `SWING_SLASH_H` | `KNOCKDOWN` | `34/18` | phases through foes (`invuln:10`, `+6` speed) & flips facing | `165%/32` | Backstab twin cross-slash!
+- **`I` (`L2` — `FERAL FLURRY`, `45 Chi`):** `4/10/10/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `30/18` | `lunge:+3` | `5 × 40%` (`multi_hits=5`, `poise:36`) | Close-range advancing 5-hit X-shred flurry (`2.0×` `"RIPOSTE!"` bonus on `ST_STUNNED` foes; leaves phase-through cross-up exclusively to `SK_SHADOW_DASH`).
 - **`L+J` Air:** Diving Rake (`2/6/5`, `24px`, `multi_hits=2`).
-- **Sockets/Visuals/Audio:** Wrist-mounted claws (`grip = wrist cuff`) `WZ_FRONT` on all standing/moving/attacking poses (§2.1a); 3-claw diagonal tear smears. `SFX_WHOOSH_LIGHT` + double `SFX_HIT_SLASH`.
+- **Sockets/Visuals/Audio:** Wrist-mounted claws (`grip = wrist cuff`, `flags = WPN_FLAG_WRIST_GEAR` → `WZ_FRONT` on `POSE_IDLE` & `POSE_COIL`; `trail_wpose = WPOSE_WINDUP`); 3-claw diagonal tear smears. `SFX_WHOOSH_LIGHT` + double `SFX_HIT_SLASH`.
 
 ---
 
@@ -184,7 +213,7 @@ To implement or migrate any weapon `#N` from this document into code without gue
   - P1 Long Tip Poke: `6/4/10/4` | `SWING_THRUST` | `MEDIUM` | `54/14` (`min_x:28`) | `lunge:+2` | `105%/20` | `hitstop:4f` (`6f` sweet).
   - P2 Overhead Glaive Chop: `7/5/12/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `56/16` (`min_x:28`) | `lunge:+3` | `145%/32` | `hitstop:7f`.
 - **`K` (`R2` Heavy — Delayed Wide Sweep):** `8/5/13/0` | `SWING_SLASH_H` | `HEAVY` | `54/22` (`min_x:28`) | `lunge:+2` | `145%/34` | Wide Y-lane crowd cleave.
-- **`I` (`L2` — `CHARGE FORTH`, `55 Chi`):** `6/14/14/0` | `SWING_THRUST` | `KNOCKDOWN` | `56/16` | `armor:12`, sprints `+4.5f` dragging hit foes | `3 × 65%`, `poise:50` | `shake:6`.
+- **`I` (`L2` — `PHANTOM GLAIVE`, `55 Chi`):** `6/10/14/0` | `SWING_SPIN_360` | `KNOCKDOWN` | `58/20` (`min_x:28` sweet-spot) | `lunge:+3` | `95%` spinning low-sweep + `135%` overhead tip-cleave (`poise:54`) | `hitstop:5f/8f`, `shake:7` | Polearm tip-spacing 2-hit finisher (distinct from Iron Buckler's armored `SHIELD CRASH`).
 - **`L+J` Air:** Reaching Thrust (`4/5/8`, `48px`, `MEDIUM`).
 - **Sockets/Visuals/Audio:** Long shaft (`grip` at lower 1/3); `WZ_BEHIND` on `IDLE`/windup, `WZ_FRONT` on `WALK`/active. `SFX_WHOOSH_POLE` + metallic sweet-spot ring.
 
@@ -196,7 +225,7 @@ To implement or migrate any weapon `#N` from this document into code without gue
 - **`J` (`R1` Light):**
   - P1 Heavy Chop: `8/5/12/6` | `SWING_SLASH_V` | `HEAVY` | `36/16` | `lunge:+2` | `115%/32` | `armor:3` | `hitstop:6f`.
   - P2 Crushing Split: `10/5/15/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `40/18` | `lunge:+3` | `155%/44` | `armor:4` | `hitstop:7f`.
-- **`K` (`R2` Heavy — Hook-Cleave):** `8/5/13/0` | `SWING_SLASH_H` | `HEAVY` | `42/18` | `lunge:+3` | `145%/40` | Hooks & trips foe downward (`POSE_HURT_LO` + guard-break).
+- **`K` (`R2` Heavy — Hook-Cleave):** `8/5/13/0` | `SWING_SLASH_H` | `HEAVY` | `42/18` | `lunge:+3` | `145%/40` | Hooks & cracks guard (`guard_active = 0`, deep grounded `HURT_LO` stagger).
 - **`I` (`L2` — `WARCRY GUILLOTINE`, `65 Chi`):** `10/6/16/0` | `SWING_SLAM_AOE` | `KNOCKDOWN` | `46/22` | `armor:10`, emits `54px` stagger roar on frame 4 → massive overhead guillotine | `240%/70` | `hitstop:9f`, `shake:9`.
 - **`L+J` Air:** Execution Drop (`5/6/11`, `36px`, `HEAVY`).
 - **Sockets/Visuals/Audio:** Massive crescent axe-head rested on shoulder (`IDLE` `WZ_BEHIND`), low two-hand grip (`WALK` `WZ_FRONT`). `SFX_WHOOSH_HEAVY` + `SFX_HIT_SLASH`+`CRUSH`.
@@ -225,7 +254,7 @@ To implement or migrate any weapon `#N` from this document into code without gue
 - **`K` (`R2` Heavy — Shield Charge):** `7/6/13/0` | `SWING_BASH` | `KNOCKDOWN` | `34/18` | `lunge:+6` | `140%/46` | `armor:7` | Bowls through enemies (`"BASH!"`).
 - **`I` (`L2` — `SHIELD CRASH`, `55 Chi`):** `5/16/12/0` | `SWING_BASH` | `KNOCKDOWN` | `34/20` | `armor:16`, full-lane `+4.8f` bulldozer sprint pushing every hit enemy into the wall! | `3 × 55%`, `poise:60` | `shake:7`.
 - **`L+J` Air:** Shield Drop (`4/6/8`, `armor:3`).
-- **Sockets/Visuals/Audio:** Center-gripped (`w/2, h/2`) on lead forearm (`WZ_FRONT` on `IDLE`/`WALK`/`HURT`); `SH_PALE` rim glint during armor frames. `SFX_WHOOSH_HEAVY` + `SFX_HIT_CLANK`.
+- **Sockets/Visuals/Audio:** Center-gripped (`w/2, h/2`) on lead forearm (`flags = WPN_FLAG_WRIST_GEAR` → `WZ_FRONT` on `POSE_IDLE`, `POSE_COIL`, `POSE_WALK`, `POSE_HURT`; `trail_wpose = WPOSE_WINDUP`); `SH_PALE` rim glint during armor frames. `SFX_WHOOSH_HEAVY` + `SFX_HIT_CLANK`.
 
 ---
 
@@ -236,9 +265,9 @@ To implement or migrate any weapon `#N` from this document into code without gue
   - P1 Horizontal Crack & Yank: `6/4/11/5` | `SWING_WHIP_LASH` | `MEDIUM` | `64/15` | `lunge:0` | `95%/18` | **Pulls** non-boss targets inward (`vx = -facing * 1.8f`)!
   - P2 Reverse Snap: `7/4/12/0` | `SWING_WHIP_LASH` | `HEAVY` | `66/16` | `lunge:0` | `125%/26` | Staggers pulled foes.
 - **`K` (`R2` Heavy — Overhead Snap-Down):** `8/5/14/0` | `SWING_SLASH_V` | `KNOCKDOWN` | `68/18` | `lunge:+1` | `150%/34` | Hard ground-bounce slam on airborne/stunned foes.
-- **`I` (`L2` — `CHAIN STORM`, `55 Chi`):** `6/14/12/0` | `SWING_SPIN_360` | `HEAVY` | `62/24` (360°) | `lunge:0` | `3 × 55%`, `poise:48` | Multi-lash chain storm around hero that pulls and stuns (`ST_STUNNED` setup) surrounding foes.
+- **`I` (`L2` — `CHAIN STORM`, `55 Chi`):** `6/14/12/0` | `SWING_SPIN_360` | `HEAVY` | `62/24` (360°) | `lunge:0` | `3 × 55%`, `poise:48` | Multi-lash chain storm around hero that pulls surrounding foes inward (`ST_STUNNED` triggers via standard `poise <= 0`).
 - **`L+J` Air:** Diagonal Lash (`5/5/8`, `56px`, `MEDIUM`).
-- **Sockets/Visuals/Audio:** Coiled handle on `IDLE`/`WALK` (`WZ_FRONT`); procedural 10-segment iron chain from `get_hand_socket()` to `reach_x` + 5×5 `SH_PALE`/`SH_INK` tip crack pop. `SFX_WHIP_CRACK` + `SFX_HIT_SNAP`.
+- **Sockets/Visuals/Audio:** Coiled handle (`flags = WPN_FLAG_FRONT_CARRY`, `trail_wpose = WPOSE_WINDUP`); procedural 10-segment iron chain drawn from `POSE_DEFS[pose].carry[carry]` (`world_hx, world_hy` in `draw_hero_with_weapon()`) to `reach_x` + 5×5 `SH_PALE`/`SH_INK` tip crack pop. `SFX_WHIP_CRACK` + `SFX_HIT_SNAP`.
 
 ---
 
@@ -251,15 +280,15 @@ To implement or migrate any weapon `#N` from this document into code without gue
 - **`K` (`R2` Heavy — Boomerang Throw):** `5/4/11/0` | `SWING_THROW` | `MEDIUM` | `95px` horizontal boomerang (`vx=+5.0f` decelerating to `-5.0f` back to hero) | `85%` out + `85%` return, `poise:18×2` | Pierces lane twice!
 - **`I` (`L2` — `ORBITING RINGS`, `55 Chi`):** `5/5/10/0` | Spawns 2 spinning chakrams orbiting hero at `36px` radius for `120f` (dealing `65%` dmg + `16` poise per pass, destroying enemy projectiles!).
 - **`L+J` Air:** Downward Chakram Toss (`4/4/8`, `70px` diagonal return).
-- **Sockets/Visuals/Audio:** Ring gripped on inner rim (`WZ_FRONT` on `IDLE`/`WALK`/`HURT`; temporarily hidden while boomerang projectile is in flight). `SFX_WHOOSH_BLADE` + humming spin SFX.
+- **Sockets/Visuals/Audio:** Ring gripped on inner rim (`flags = WPN_FLAG_FRONT_CARRY`, `trail_wpose = WPOSE_WINDUP`); sets `f->wpn_in_flight = 1` on `R2`/`L+J` release and clears it on boomerang catch or recovery end. `SFX_WHOOSH_BLADE` + humming spin SFX.
 
 ---
 
 ### 15. FIRE GOURD — Pyro Bomb *(Ranged Explosive Specialist)*
 - **Role:** Pure explosive tactical weapon (`base_dur=6`). Clears dense packs, breaks enemy formations from across the screen, and carpets lanes with **Chaos Firestorm**.
 - **Stats:** `base_dmg=28`, `base_dur=6`, `combo_len=1`, `walk=1.00×`, `l2_chi_cost=60`.
-- **`J` (`R1` Light — Parabolic Lob):** `6/3/12/0` | `SWING_THROW` | `KNOCKDOWN` | `110px` arc (`vx=3.4f, vz=3.0f, grav=0.24f`), `42×22px` blast | `100%/40` | `hitstop:6f`, `shake:7` | Explodes on hit or 1st bounce.
+- **`J` (`R1` Light — Parabolic Lob):** `6/3/12/0` | `SWING_THROW` | `KNOCKDOWN` | `110px` arc (`vx=3.4f, vz=3.0f`, projectile `grav=0.24f`), `42×22px` blast | `100%/40` | `hitstop:6f`, `shake:7` | Explodes on hit or 1st bounce.
 - **`K` (`R2` Heavy — Short-Fuse Roll):** `5/3/10/0` | `SWING_THROW` | `KNOCKDOWN` | rolls along floor (`vx=2.6f, z=0`) for `28f` or enemy contact → `48×24px` blast (`115%/46`) | Catches advancing rushers/chargers.
 - **`I` (`L2` — `CHAOS FIRESTORM`, `60 Chi`):** `5/8/12/0` | Backhops `vx=-2.6f, vz=3.2f` (`invuln:8`) while lobbing **3 staggered Fire Gourds** (`55px`, `85px`, `115px` arcs) carpeting the lane in explosions (`3 × 85%`, `shake:9`)! Consumes only `1` durability.
 - **`L+J` Air:** Air Bomb Drop (`4/3/8`, steep `vx=2.2f, vz=0.8f`).
-- **Sockets/Visuals/Audio:** Held in lead hand (`grip=w/2, h/2+1`, `WZ_FRONT`) with live sparkling 1px `SH_PALE`/`SH_INK` fuse pixel at `tip`; 3-frame expanding blast + 10 spark flecks. `SFX_WHOOSH_LIGHT` + `SFX_HEAVY`.
+- **Sockets/Visuals/Audio:** Held in lead hand (`grip=w/2, h/2+1`, `flags = WPN_FLAG_FRONT_CARRY`, `trail_wpose = WPOSE_FOLLOW`); sets `f->wpn_in_flight = 1` on release frame until recovery ends; live sparkling 1px `SH_PALE`/`SH_INK` fuse pixel at `tip`; 3-frame expanding blast + 10 spark flecks. `SFX_WHOOSH_LIGHT` + `SFX_HEAVY`.

@@ -96,7 +96,7 @@ const EnemyDef ENEMY_DEFS[] = {
     { "IRON COLOSS",  4, 3, WPN_HAMMER,  AI_CHARGER,  SK_EARTH_STOMP, 155, 130, 27, 360, 0.58f },
 
     /* Showcase Enemy (index 24): IRON RONIN — 7-pose chassis (chassis=5) per enemy_design.md! */
-    { "IRON RONIN",   5, 2, WPN_ODACHI,  AI_ASSASSIN, SK_SHADOW_DASH,  82,  52, 14, 150, 0.86f },
+    { "IRON RONIN",   5, 2, WPN_ODACHI,  AI_ASSASSIN, SK_SHADOW_DASH,  82,  52, 14, 150, 0.46f },
 };
 const int ENEMY_DEF_COUNT = (int)(sizeof(ENEMY_DEFS) / sizeof(ENEMY_DEFS[0]));
 

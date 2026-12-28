@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.33 (Round 6 Task #4: Accurate `LETHAL` Preview for `ignoreBlock: true` Unblockable Cards — OTA Only)
+- **Unblockable `LETHAL` Preview (`combat.ts`, `engine.test.ts`):** Routed `step.ignoreBlock` damage steps in `computeLiveCardMetrics` into `totalUnblockableDmg` so `nb_spectral_lance` and `rg_radiant_lance` accurately display `LETHAL` when piercing enemy Block; added 56th Vitest test.
+
 ### Content v4.2.32 (Round 6 Task #3: Emit VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen — OTA Only)
 - **Zero Silent Combat Mutations (`combat.ts`, `engine.test.ts`):** Emitted `status_applied` floating VFX and combat log entries when enemies inflict debuffs or gain self-buffs in `resolveSingleEnemyTurn`, emitted `heal` floating VFX and log when `Regen` heals the player in `beginPlayerTurn`, and added 55th Vitest test.
 

@@ -2851,4 +2851,24 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(nextTurn.combat!.vfxQueue.some((v) => v.kind === 'heal' && v.value === 4)).toBe(true);
     expect(nextTurn.combat!.log.some((l) => l.includes('Regen restored 4 HP'))).toBe(true);
   });
+
+  it('computes LETHAL accurately for ignoreBlock unblockable cards through enemy Block (R6 Task #4)', () => {
+    let run = createNewRun('regent', 6262, CONTENT_REGISTRY, 0, 'dev');
+    run = interactWithNodeAction(run, 'ex_south_ruins', CONTENT_REGISTRY);
+    const enemy = run.combat!.enemies[0];
+    enemy.hp = 8;
+    enemy.block = 25;
+
+    // Radiant Lance (10 unblockable) & Spectral Lance (7+ unblockable) ignore enemy Block
+    const radInst: CardInstance = { uid: 'rad1', defId: 'rg_radiant_lance', upgrades: 0 };
+    expect(computeLiveCardMetrics(run, run.combat!, radInst, CONTENT_REGISTRY.cards.rg_radiant_lance, enemy).isLethal).toBe(true);
+
+    enemy.hp = 7;
+    const specInst: CardInstance = { uid: 'spec1', defId: 'nb_spectral_lance', upgrades: 0 };
+    expect(computeLiveCardMetrics(run, run.combat!, specInst, CONTENT_REGISTRY.cards.nb_spectral_lance, enemy).isLethal).toBe(true);
+
+    // Normal Strike (6 dmg) is absorbed by 25 Block -> NOT lethal
+    const strikeInst: CardInstance = { uid: 'str1', defId: 'ic_strike', upgrades: 0 };
+    expect(computeLiveCardMetrics(run, run.combat!, strikeInst, CONTENT_REGISTRY.cards.ic_strike, enemy).isLethal).toBe(false);
+  });
 });

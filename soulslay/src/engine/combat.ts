@@ -358,7 +358,11 @@ export function computeLiveCardMetrics(
         }
       }
       const mult = step.xTimes ? combat.energy : (step.times ?? 1);
-      totalProjectedDmg += live * mult;
+      if (step.ignoreBlock) {
+        totalUnblockableDmg += live * mult;
+      } else {
+        totalProjectedDmg += live * mult;
+      }
     } else if (step.kind === 'damage_per_enemy') {
       const livingCount = combat.enemies.filter((e) => e.hp > 0).length;
       const perHit = previewCardDamage(state, combat, step.amount, target, false);
@@ -550,7 +554,11 @@ export function computeLiveCardMetrics(
             );
           }
           if (activeBranch.includes(sub)) {
-            totalProjectedDmg += live;
+            if (sub.ignoreBlock) {
+              totalUnblockableDmg += live;
+            } else {
+              totalProjectedDmg += live;
+            }
           }
         }
       }

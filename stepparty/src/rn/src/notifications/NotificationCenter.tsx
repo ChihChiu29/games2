@@ -192,7 +192,12 @@ function BannerMarqueeText({ text, style }: { text: string; style: (TextStyle | 
   );
 }
 
-/** Renders the highest-priority global banner directly beneath GlobalHeader (strictly 1-line height). */
+/**
+ * Renders the highest-priority global banner:
+ * - High-priority actionable banners (`priority >= 50`: updates, offline, errors) dock beneath GlobalHeader.
+ * - Low-priority informational tips (`priority < 50`) float cleanly above the bottom nav bar with
+ *   `ellipsizeMode="tail"` so they NEVER cause a 36px full-screen layout shift or clip mid-glyph.
+ */
 export function GlobalBannerSlot() {
   const { banners, dismissBanner } = useNotify();
   if (banners.length === 0) return null;
@@ -200,11 +205,12 @@ export function GlobalBannerSlot() {
   const isUpdate = top.tone === 'update';
   const isError = top.tone === 'error';
   const isWarn = top.tone === 'warning';
+  const isFloatingTip = (top.priority ?? 0) < 50;
 
   return (
     <View
       style={[
-        notifyStyles.banner,
+        isFloatingTip ? notifyStyles.floatingTipBanner : notifyStyles.banner,
         isUpdate && notifyStyles.bannerUpdate,
         isError && notifyStyles.bannerError,
         isWarn && notifyStyles.bannerWarn,
@@ -215,15 +221,25 @@ export function GlobalBannerSlot() {
         style={{ flex: 1, alignSelf: 'stretch', overflow: 'hidden', justifyContent: 'center' }}
         onPress={top.onAction}
       >
-        <BannerMarqueeText
-          text={top.message}
-          style={[
-            notifyStyles.bannerText,
-            isUpdate && { color: '#FFF' },
-            isError && { color: '#B02A1E' },
-            isWarn && { color: '#8A5300' },
-          ]}
-        />
+        {isFloatingTip ? (
+          <Text
+            style={notifyStyles.bannerText}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {top.message}
+          </Text>
+        ) : (
+          <BannerMarqueeText
+            text={top.message}
+            style={[
+              notifyStyles.bannerText,
+              isUpdate && { color: '#FFF' },
+              isError && { color: '#B02A1E' },
+              isWarn && { color: '#8A5300' },
+            ]}
+          />
+        )}
       </TouchableOpacity>
       {!!top.actionLabel && !!top.onAction && (
         <TouchableOpacity
@@ -271,6 +287,26 @@ const notifyStyles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#C5EBDC',
     paddingHorizontal: 14,
+  },
+  floatingTipBanner: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 66,
+    zIndex: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#E8F8F1',
+    borderWidth: 1,
+    borderColor: '#BCE6D4',
+    paddingHorizontal: 12,
+    elevation: 4,
+    shadowColor: '#1B3B2D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
   },
   bannerUpdate: {
     backgroundColor: COLORS.coral,

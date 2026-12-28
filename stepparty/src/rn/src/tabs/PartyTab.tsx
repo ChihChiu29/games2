@@ -9,6 +9,7 @@ import { PetCareDialog } from '../dialogs/PetCareDialog';
 import { PostcardViewerDialog } from '../dialogs/PostcardDialogs';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
+import { useNotify } from '../notifications/NotificationCenter';
 import {
   computeRoomCoopProgress,
   FIXED_ROOM_COOP_TARGET,
@@ -29,14 +30,15 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   const lang = state.language;
   const isZh = lang === 'zh';
   const dialog = useDialog();
+  const notify = useNotify();
   const otaCheeredIds = useOtaCheeredIds();
   const optimistic = useOptimisticOverlay(state.profile.roomId || '');
   const otaCoopClaimed = useOtaCoopClaimed(state.roomCurrent?.weekStart || '');
   const coopClaimed = !!state.roomCurrent?.coopClaimedThisWeek || otaCoopClaimed;
   const coopProgress = computeRoomCoopProgress(state.roomCurrent?.coopTotalRawSteps ?? 0);
   const players = state.roomCurrent?.players ?? [];
-  const maxSteps = Math.max(10_000, Math.round((players[0]?.weeklySteps ?? 0) * 1.25));
-  const selfPlayer = players.find(p => p.userId === state.profile.userId);
+  const leaderSteps = players.reduce((m, p) => Math.max(m, p.weeklySteps), 0);
+  const maxSteps = Math.max(10_000, Math.round(leaderSteps * 1.25));
 
   const openPetCareById = (petId: string) => {
     const found =
@@ -75,7 +77,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      {/* Room Card with Countdown, Today's Steps & Step Source Pill */}
+      {/* Room Card with Countdown & Step Source Pill */}
       <View style={[styles.card, styles.roomCardHighlight]}>
         <View style={styles.rowBetween}>
           <Text style={styles.roomTitle}>
@@ -104,16 +106,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 {formatResetCountdown(state.roomCurrent.nextResetEpochMs, lang)}
               </Text>
             )}
-          </View>
-        )}
-        {selfPlayer && (
-          <View style={[styles.rowBetween, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F6E5D8' }]}>
-            <Text style={[styles.playerName, { fontSize: 13 }]}>
-              ☀️ {t3(lang, "Today's Steps", '今日步數', '오늘 걸음 수')}
-            </Text>
-            <Text style={[styles.scoreText, { color: COLORS.coral }]}>
-              👣 {fmtNum(selfPlayer.todaySteps)}
-            </Text>
           </View>
         )}
         {state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION' && (
@@ -210,17 +202,45 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     {fmtNum(pl.weeklySteps)}
                   </Text>
                   {pl.petBoostPercent !== 0 && (
-                    <View style={[styles.boostBadge, pl.petBoostPercent < 0 && styles.boostNeg]}>
+                    <TouchableOpacity
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      style={[styles.boostBadge, pl.petBoostPercent < 0 && styles.boostNeg]}
+                      onPress={() => {
+                        const bonusDelta = pl.weeklySteps - pl.rawWeeklySteps;
+                        const bonusStr = `${bonusDelta >= 0 ? '+' : '-'}${fmtNum(Math.abs(bonusDelta))}`;
+                        const rateStr = `${pl.petBoostPercent > 0 ? '+' : ''}${pl.petBoostPercent}%`;
+                        notify.toast(
+                          t3(
+                            lang,
+                            `🐾 ${fmtNum(pl.rawWeeklySteps)} raw ${bonusStr} pet bonus = ${fmtNum(pl.weeklySteps)} (rate ${rateStr})`,
+                            `🐾 原始 ${fmtNum(pl.rawWeeklySteps)} 步 ${bonusStr} 寵物加成 = ${fmtNum(pl.weeklySteps)}（目前倍率 ${rateStr}）`,
+                            `🐾 실제 ${fmtNum(pl.rawWeeklySteps)} ${bonusStr} 펫 보너스 = ${fmtNum(pl.weeklySteps)} (현재 ${rateStr})`,
+                          ),
+                          'info',
+                          3400,
+                        );
+                      }}
+                    >
                       <Text style={[styles.boostText, pl.petBoostPercent < 0 && styles.boostTextNeg]}>
                         {pl.petBoostPercent > 0 ? `+${pl.petBoostPercent}%` : `${pl.petBoostPercent}%`}
                       </Text>
-                    </View>
+                    </TouchableOpacity>
                   )}
                 </View>
                 <Text style={styles.rawStepsText}>
                   ☀️ {t3(lang, 'Today', '今日', '오늘')} {fmtNum(pl.todaySteps)}
                   {pl.petBoostPercent !== 0 ? ` · 👣 ${fmtNum(pl.rawWeeklySteps)}` : ''}
                 </Text>
+                {pl.rank > 1 && leaderSteps > pl.weeklySteps && (
+                  <Text style={[styles.rawStepsText, { color: COLORS.coral, fontWeight: '700' }]}>
+                    {t3(
+                      lang,
+                      `-${fmtNum(leaderSteps - pl.weeklySteps)} to #1`,
+                      `距 #1 差 ${fmtNum(leaderSteps - pl.weeklySteps)} 步`,
+                      `#1까지 ${fmtNum(leaderSteps - pl.weeklySteps)}`,
+                    )}
+                  </Text>
+                )}
               </View>
             </View>
 

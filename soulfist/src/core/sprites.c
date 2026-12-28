@@ -737,7 +737,7 @@ void draw_game_over_screen(const Game *g) {
     gb_panel(40, 46, SCREEN_W - 80, 74, SH_INK);
     fb_text_center(60, "YOU DIED", SH_PALE);
     const char *sub = g->in_boss_fight ? "SOULS KEPT SAFE (BOSS FIGHT)!" :
-                      (g->lantern_active ? "SOUL LANTERN LEFT BEHIND!" : "NO SOULS LOST!");
+                      (g->lantern_dropped_this_death ? "SOUL LANTERN LEFT BEHIND!" : "NO SOULS LOST!");
     fb_text_center(78, sub, SH_MINT);
     fb_text_center(98, "PRESS J OR ENTER TO RISE", SH_PALE);
 }

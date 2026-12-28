@@ -561,9 +561,11 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     if (p->hp <= 0) {
         p->hp = 0;
         p->state = ST_DEAD;
+        g->lantern_dropped_this_death = 0;
         /* DEATH PENALTY: Boss deaths NEVER drop Souls! Normal deaths leave a Soul Lantern. */
         if (!g->in_boss_fight && g->souls > 0) {
             g->lantern_active = 1;
+            g->lantern_dropped_this_death = 1;
             g->lantern_area = g->area;
             g->lantern_x = p->x;
             g->lantern_y = p->y;
@@ -1265,28 +1267,27 @@ static void update_enemies(Game *g) {
             continue;
         }
 
-        /* Only wake up enemies within 260px of player; respect Soul Shrine safe zones! */
+        /* Only wake up enemies within 260px of player; leash ONLY enemies near an active Bonfire sanctuary! */
         float dx = p->x - e->x, dy = p->y - e->y;
         float adx = fabsf(dx), ady = fabsf(dy);
         if (!e->is_boss && !g->in_boss_fight) {
-            int in_sanctuary = 0;
+            int leashed = 0;
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
-                if (fabsf(p->x - g->shrine_x[s]) < 80.0f) { in_sanctuary = 1; break; }
-            }
-            if (in_sanctuary) {
-                /* Keep enemies cleanly away from Soul Bonfires! */
-                for (int s = 0; s < SHRIN_PER_AREA; s++) {
-                    float sdx = e->x - g->shrine_x[s];
-                    if (fabsf(sdx) < 115.0f) {
-                        e->x += (sdx >= 0.0f ? 1.0f : -1.0f) * def->speed;
-                        e->facing = (sdx >= 0.0f) ? 1 : -1;
-                        e->state = ST_WALK; e->anim_timer++;
-                    } else {
-                        e->state = ST_IDLE;
-                    }
+                float sdx = e->x - g->shrine_x[s];
+                if (fabsf(sdx) < 115.0f) {
+                    e->x += (sdx >= 0.0f ? 1.0f : -1.0f) * def->speed;
+                    e->facing = (sdx >= 0.0f) ? 1 : -1;
+                    e->state = ST_WALK; e->anim_timer++;
+                    leashed = 1;
+                    break;
                 }
-                continue;
+                if (fabsf(p->x - g->shrine_x[s]) < 80.0f && fabsf(sdx) < 165.0f) {
+                    e->state = ST_IDLE;
+                    leashed = 1;
+                    break;
+                }
             }
+            if (leashed) continue;
         }
         if (adx > 260.0f && !e->is_boss) continue;
         e->facing = (dx >= 0) ? 1 : -1;

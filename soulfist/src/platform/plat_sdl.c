@@ -11,6 +11,11 @@ static SDL_GameController *g_pad = NULL;
 static uint32_t g_rgba[SCREEN_W * SCREEN_H];
 static uint32_t g_pal32[256];
 static int g_quit = 0;
+#ifdef __ANDROID__
+static int g_touch_seen = 1;
+#else
+static int g_touch_seen = 0;
+#endif
 
 #define MAX_TOUCH_FINGERS 8
 typedef struct {
@@ -50,6 +55,32 @@ void plat_vga_upload_palette(const uint8_t pal[256][3]) {
     }
 }
 
+static void draw_touch_overlay(void) {
+    if (!g_ren || !g_touch_seen) return;
+    SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
+    /* Subtle 1990 GB mint-teal translucent touch pads matching map_touch() regions! */
+    SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
+    SDL_Rect pads[9] = {
+        { 14, 136, 28, 22 }, { 76, 136, 28, 22 }, { 45, 112, 28, 22 }, { 45, 158, 28, 22 }, /* D-pad */
+        { 196, 150, 42, 34 }, { 252, 150, 42, 34 }, { 196, 108, 42, 34 }, { 252, 108, 42, 34 }, /* J/K/I/L */
+        { 8, 6, 48, 20 } /* Top-left Pause */
+    };
+    for (int i = 0; i < 9; i++) {
+        SDL_RenderFillRect(g_ren, &pads[i]);
+        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 110);
+        SDL_RenderDrawRect(g_ren, &pads[i]);
+        SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
+    }
+    SDL_Rect top_extra[3] = { { 112, 6, 42, 20 }, { 164, 6, 42, 20 }, { 264, 6, 48, 20 } };
+    for (int i = 0; i < 3; i++) {
+        SDL_RenderFillRect(g_ren, &top_extra[i]);
+        SDL_SetRenderDrawColor(g_ren, 225, 248, 208, 110);
+        SDL_RenderDrawRect(g_ren, &top_extra[i]);
+        SDL_SetRenderDrawColor(g_ren, 136, 193, 112, 52);
+    }
+    SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
+}
+
 void plat_vga_flip(void) {
     if (!g_ren || !g_tex) return;
     for (int i = 0; i < SCREEN_W * SCREEN_H; i++) g_rgba[i] = g_pal32[g_fb[i]];
@@ -57,6 +88,7 @@ void plat_vga_flip(void) {
     SDL_SetRenderDrawColor(g_ren, 7, 24, 32, 255);
     SDL_RenderClear(g_ren);
     SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
+    draw_touch_overlay();
     SDL_RenderPresent(g_ren);
 }
 
@@ -134,6 +166,7 @@ uint16_t input_poll(void) {
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_QUIT) g_quit = 1;
         else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION) {
+            g_touch_seen = 1;
             touch_set(ev.tfinger.fingerId, map_touch(ev.tfinger.x, ev.tfinger.y));
         } else if (ev.type == SDL_FINGERUP) {
             touch_clear(ev.tfinger.fingerId);

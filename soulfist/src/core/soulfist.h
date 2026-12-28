@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.25"
+#define SOULFIST_VERSION "0.26"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -325,6 +325,7 @@ typedef struct {
 
     /* Soul Lantern (classic bloodstain outside boss rooms) */
     int lantern_active;
+    int lantern_dropped_this_death;
     int lantern_area;
     float lantern_x, lantern_y;
     int lantern_souls;

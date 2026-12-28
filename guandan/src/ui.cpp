@@ -836,6 +836,20 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
             autoSave();
             running_ = false;
             break;
+        case SDL_APP_WILLENTERBACKGROUND:
+        case SDL_APP_TERMINATING:
+            autoSave();
+            audio_.setPaused(true);
+            break;
+        case SDL_APP_DIDENTERFOREGROUND:
+            audio_.setPaused(false);
+            break;
+        case SDL_RENDER_DEVICE_RESET:
+        case SDL_RENDER_TARGETS_RESET:
+            loadSkinTextures();
+            font_.clearCache();
+            updateViewportMetrics();
+            break;
         case SDL_MOUSEBUTTONDOWN:
             if (ev.button.button == SDL_BUTTON_LEFT) {
                 int winW = viewW_, winH = viewH_;
@@ -887,6 +901,19 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
                 case SDLK_TAB:       handleKeyOrButton(ACT_SORT); break;
                 case SDLK_c:         handleKeyOrButton(ACT_CLEAR); break;
                 case SDLK_ESCAPE:    handleKeyOrButton(ACT_MENU); break;
+                case SDLK_AC_BACK:
+                    if (engine_.phase() == Phase::Title) {
+                        if (showRulesModal_) {
+                            showRulesModal_ = false;
+                            rebuildButtons();
+                        } else {
+                            autoSave();
+                            running_ = false;
+                        }
+                    } else {
+                        onButtonClicked(BTN_MENU);
+                    }
+                    break;
                 default: break;
             }
             break;
@@ -896,10 +923,18 @@ void GuandanApp::handleEvent(const SDL_Event& ev) {
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    handleKeyOrButton(ACT_RIGHT); break;
                 case SDL_CONTROLLER_BUTTON_DPAD_UP:       handleKeyOrButton(ACT_UP); break;
                 case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     handleKeyOrButton(ACT_DOWN); break;
+#ifdef __SWITCH__
+                // devkitPro Switch SDL2 maps libnx b0(A)->BUTTON_B, b1(B)->BUTTON_A, b2(X)->BUTTON_Y, b3(Y)->BUTTON_X
+                case SDL_CONTROLLER_BUTTON_B:             handleKeyOrButton(ACT_SELECT); break;
+                case SDL_CONTROLLER_BUTTON_Y:             handleKeyOrButton(ACT_PLAY); break;
+                case SDL_CONTROLLER_BUTTON_A:             handleKeyOrButton(ACT_PASS); break;
+                case SDL_CONTROLLER_BUTTON_X:             handleKeyOrButton(ACT_HINT); break;
+#else
                 case SDL_CONTROLLER_BUTTON_A:             handleKeyOrButton(ACT_SELECT); break;
                 case SDL_CONTROLLER_BUTTON_X:             handleKeyOrButton(ACT_PLAY); break;
                 case SDL_CONTROLLER_BUTTON_B:             handleKeyOrButton(ACT_PASS); break;
                 case SDL_CONTROLLER_BUTTON_Y:             handleKeyOrButton(ACT_HINT); break;
+#endif
                 case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  handleKeyOrButton(ACT_SORT); break;
                 case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: handleKeyOrButton(ACT_CLEAR); break;
                 case SDL_CONTROLLER_BUTTON_START:         handleKeyOrButton(ACT_MENU); break;
@@ -1348,8 +1383,8 @@ void GuandanApp::renderTitleScreen() {
         drawButton(b);
     }
 
-    font_.drawText("v3.17  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
-    font_.drawText("v3.17  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
+    font_.drawText("v3.19  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx + 1, oy + 647, 16, { 8, 6, 4, 210 }, TextAlign::Center);
+    font_.drawText("v3.19  ·  Switch / Android / Windows / Linux  ·  DanLM V1 RL", cx, oy + 646, 16, { 188, 178, 154, 255 }, TextAlign::Center);
 
     // Centered Quick-Rules Dialog Popup (dark hand-drawn weathered panel, zero overflow in EN & ZH)
     if (showRulesModal_) {

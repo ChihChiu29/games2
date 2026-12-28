@@ -455,6 +455,8 @@ with zipfile.ZipFile(ref_zip, "r") as zin, zipfile.ZipFile(out_zip, "w", allowZi
                 rf'Paths\\recentFiles="F:/EMU/{new_root}/game/{new_rom_name}"\1',
                 txt,
             )
+            if "Paths\\gamedirs\\4\\path=" in txt:
+                txt = re.sub(r"(?m)^Paths\\gamedirs\\size=3(\r?)$", r"Paths\\gamedirs\\size=4\1", txt)
             txt = re.sub(r"(?m)^use_docked_mode\\default=true(\r?)$", r"use_docked_mode\\default=false\1", txt)
             txt = re.sub(r"(?m)^use_docked_mode=true(\r?)$", r"use_docked_mode=false\1", txt)
             txt = re.sub(r"(?m)^use_docked_mode=1(\r?)$", r"use_docked_mode=0\1", txt)

@@ -64,11 +64,15 @@ bool FontRenderer::init(SDL_Renderer* renderer, const std::string& latinFontPath
     return true;
 }
 
-void FontRenderer::shutdown() {
+void FontRenderer::clearCache() {
     for (auto& kv : cache_) {
         if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     }
     cache_.clear();
+}
+
+void FontRenderer::shutdown() {
+    clearCache();
     if (faceLatin_) {
         FT_Done_Face(static_cast<FT_Face>(faceLatin_));
         faceLatin_ = nullptr;

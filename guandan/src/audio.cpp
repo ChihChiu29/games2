@@ -92,6 +92,12 @@ void AudioEngine::shutdown() {
     }
 }
 
+void AudioEngine::setPaused(bool paused) {
+    if (dev_ != 0) {
+        SDL_PauseAudioDevice(dev_, paused ? 1 : 0);
+    }
+}
+
 void AudioEngine::setMuted(bool muted) {
     muted_.store(muted);
 }

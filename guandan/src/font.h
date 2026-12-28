@@ -31,6 +31,7 @@ public:
     FontRenderer& operator=(const FontRenderer&) = delete;
 
     bool init(SDL_Renderer* renderer, const std::string& latinFontPath, const std::string& cjkFontPath);
+    void clearCache();
     void shutdown();
 
     int measureText(const std::string& utf8, int pixelSize);

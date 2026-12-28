@@ -32,6 +32,10 @@ chmod +x build.sh
 
 ## Changelog
 
+- **v3.19**: Fixed Android 13–15 (`targetSdkVersion=35`) Predictive Back interception in `GuandanActivity.java` by registering `OnBackInvokedCallback` (API 33+) and overriding `onBackPressed()` to forward `KEYCODE_BACK` to `SDLActivity.onNativeKeyDown/Up` so back-swipe / Back button cleanly returns from in-game to Title instead of immediately terminating the activity.
+- **v3.18**: Deep Android & Switch platform QA hardening:
+  - **Switch:** Fixed inverted A/B & X/Y face buttons under devkitPro `libSDL2.a` (physical `A`=Select, `B`=Pass, `X`=Play, `Y`=Hint now match Nintendo layout & Rules legend); fixed `Paths\gamedirs\size=3` → `4` in `EdenGuandan` `qt-config.ini` so `game/Guandan_Switch_v3.18.xci` appears in Eden's game list automatically on first launch.
+  - **Android:** Added `SDL_RENDER_DEVICE_RESET` / `SDL_RENDER_TARGETS_RESET` recovery (`loadSkinTextures()` + `FontRenderer::clearCache()`) to prevent blank/corrupted textures after EGL context loss or foldable fold/unfold; added native Android Back button / back-swipe (`SDLK_AC_BACK`) support; added `SDL_APP_WILLENTERBACKGROUND` / `SDL_APP_TERMINATING` / `SDL_APP_DIDENTERFOREGROUND` auto-save and audio pause/resume.
 - **v3.17**: Full independent QA hardening pass across all 4 platforms:
   - **Android:** Version-keyed asset extraction stamp (`PackageInfo` `versionName` + `versionCode`) so upgrading APKs automatically refreshes updated `art/`, `fonts/`, and `models/` instead of keeping stale v1.0 files.
   - **Switch / Gamepad:** Added full Title-screen controller/keyboard navigation (D-Pad/Stick Up/Down switches Difficulty vs. New/Resume/Rules row, Left/Right cycles selection, A/X confirms, L toggles Mute, Start opens Rules) and `SDL_CONTROLLERDEVICEADDED`/`REMOVED` hot-plug handling for Joy-Con dock/undock and Bluetooth controllers.

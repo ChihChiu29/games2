@@ -4,8 +4,11 @@ import android.content.pm.PackageInfo;
 import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.system.Os;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
@@ -42,6 +45,25 @@ public class GuandanActivity extends SDLActivity {
         }
         enableImmersiveMode();
         super.onCreate(savedInstanceState);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+                        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+                    }
+                }
+            );
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
     }
 
     @Override

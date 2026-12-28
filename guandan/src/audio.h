@@ -29,6 +29,7 @@ public:
     void shutdown();
 
     void playSfx(SfxId id);
+    void setPaused(bool paused);
     void setMuted(bool muted);
     bool isMuted() const { return muted_.load(); }
     void toggleMute() { setMuted(!isMuted()); }

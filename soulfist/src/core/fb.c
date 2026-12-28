@@ -20,11 +20,30 @@ static const ThemePalette THEMES[THEME_COUNT] = {
     { "BLOOD MOON",   { { 20,   8,  16}, { 92,  24,  40}, {184,  64,  72}, {248, 208, 200} } },
     { "CYBER INDIGO", { {  8,  12,  36}, { 40,  56, 120}, {104, 136, 208}, {216, 236, 255} } },
     { "TOXIC JADE",   { {  4,  20,  12}, { 20,  84,  48}, { 72, 168,  88}, {200, 248, 184} } },
+    { "16C DEMO S1",  { { 16,  16,  30}, { 56,  68, 108}, {128, 152, 200}, {248, 240, 216} } },
+};
+
+/* Rich 16-bit-style Scene 1 palette banks (zero sprite duplication!) */
+static const uint8_t PAL16_BANKS[PAL_BANK_COUNT][4][3] = {
+    /* PAL_BANK_UI: midnight navy, slate indigo, sky steel, warm ivory */
+    { { 16,  16,  30}, { 56,  68, 108}, {128, 152, 200}, {248, 240, 216} },
+    /* PAL_BANK_BG: dusk ink, terracotta brick, warm sandstone, sunlit concrete */
+    { { 20,  16,  32}, {110,  66,  60}, {166, 146, 130}, {232, 222, 200} },
+    /* PAL_BANK_HERO: deep ink, cobalt gi, warm skin/tan, crisp cream highlight */
+    { { 20,  12,  28}, { 40,  88, 184}, {216, 156, 120}, {248, 232, 200} },
+    /* PAL_BANK_ENEMY: deep ink, charcoal leather, olive drab, pale bone */
+    { { 16,  16,  24}, { 68,  72,  88}, {136, 152,  96}, {224, 216, 192} },
+    /* PAL_BANK_BOSS: deep ink, crimson armor, ember orange, pale gold */
+    { { 28,   8,  12}, {136,  32,  40}, {216, 104,  40}, {248, 228, 168} },
+    /* PAL_BANK_FIRE: deep ember, burnt orange, bright gold, blazing white-gold */
+    { { 32,  12,   8}, {184,  64,  24}, {240, 160,  40}, {255, 244, 184} },
 };
 
 static int g_cur_theme = 0;
 static int g_cur_fade = 0;
 static int g_cur_invert = 0;
+static int g_16c_active = 0;
+static int g_pal_bank = 0;
 
 static void upload_palette(void) {
     memset(g_active_pal, 0, sizeof(g_active_pal));
@@ -38,7 +57,42 @@ static void upload_palette(void) {
         g_active_pal[1 + s][1] = tp->col[sh][1];
         g_active_pal[1 + s][2] = tp->col[sh][2];
     }
+    if (g_16c_active) {
+        for (int b = 0; b < PAL_BANK_COUNT; b++) {
+            int base = b * 16;
+            for (int s = 0; s < 4; s++) {
+                int sh = g_cur_invert ? (3 - s) : s;
+                sh += g_cur_fade;
+                if (sh > 3) sh = 3;
+                if (sh < 0) sh = 0;
+                g_active_pal[base + 1 + s][0] = PAL16_BANKS[b][sh][0];
+                g_active_pal[base + 1 + s][1] = PAL16_BANKS[b][sh][1];
+                g_active_pal[base + 1 + s][2] = PAL16_BANKS[b][sh][2];
+            }
+        }
+    }
     plat_vga_upload_palette(g_active_pal);
+}
+
+int fb_is_16color(void) { return g_16c_active; }
+
+void fb_set_16c_active(int active) {
+    int a = active ? 1 : 0;
+    if (a != g_16c_active) {
+        g_16c_active = a;
+        if (!g_16c_active) g_pal_bank = 0;
+        upload_palette();
+    }
+}
+
+void fb_set_pal_bank(int bank) {
+    if (bank < 0 || bank >= PAL_BANK_COUNT) bank = 0;
+    g_pal_bank = bank;
+}
+
+static inline uint8_t fb_map_col(uint8_t col) {
+    if (!g_16c_active || col == SH_TRANSP || col > 4) return col;
+    return (uint8_t)((g_pal_bank << 4) | col);
 }
 
 void fb_set_theme(int theme_idx) {
@@ -78,12 +132,12 @@ void fb_set_gb_fade(int fade_level, int invert) {
 
 void fb_shutdown(void) { plat_vga_shutdown(); }
 void fb_flip(void) { plat_vga_flip(); }
-void fb_clear(uint8_t col) { memset(g_fb, col, sizeof(g_fb)); }
+void fb_clear(uint8_t col) { memset(g_fb, fb_map_col(col), sizeof(g_fb)); }
 
 void fb_px(int x, int y, uint8_t col) {
     if (col == SH_TRANSP) return;
     if ((unsigned)x < SCREEN_W && (unsigned)y < SCREEN_H) {
-        g_fb[y * SCREEN_W + x] = col;
+        g_fb[y * SCREEN_W + x] = fb_map_col(col);
     }
 }
 
@@ -95,8 +149,9 @@ void fb_rect(int x, int y, int w, int h, uint8_t col) {
     int y1 = (y + h) > SCREEN_H ? SCREEN_H : (y + h);
     if (x0 >= x1 || y0 >= y1) return;
     int span = x1 - x0;
+    uint8_t mc = fb_map_col(col);
     for (int yy = y0; yy < y1; yy++) {
-        memset(&g_fb[yy * SCREEN_W + x0], col, span);
+        memset(&g_fb[yy * SCREEN_W + x0], mc, span);
     }
 }
 
@@ -219,7 +274,7 @@ void fb_blit_sprite(int x, int y, const uint8_t *px, int w, int h, int flip_x, i
                 else if (c == SH_MINT) c = SH_INK;
                 else if (c == SH_PALE) c = SH_TEAL;
             } else if (remap && c <= 4) c = remap[c];
-            dst[x + sx] = c;
+            dst[x + sx] = fb_map_col(c);
         }
     }
 }

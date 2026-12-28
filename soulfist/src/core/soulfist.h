@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.33"
+#define SOULFIST_VERSION "0.35"
 
 #define SCREEN_W    320
 #define SCREEN_H    200
@@ -16,6 +16,7 @@
 #define ROAD_TOP    114
 #define ROAD_BOTTOM 163
 #define SHRINE_Y    138   /* Middle of the playable street lane */
+#define SHRINE_CLEAR_RADIUS 140.0f /* Enemies may chase inside, blocking bonfire until cleared */
 #define AREA_LEN    1600  /* 100 columns of 16px tiles per area */
 #define TILE_SZ     16
 #define MAP_COLS    (AREA_LEN / TILE_SZ) /* 100 */
@@ -405,12 +406,25 @@ void plat_vga_upload_palette(const uint8_t pal[256][3]);
 void plat_vga_flip(void);
 void plat_vga_shutdown(void);
 
-#define THEME_COUNT 6
+#define THEME_COUNT 7
+#define THEME_16C_DEMO 6
+enum {
+    PAL_BANK_UI    = 0,
+    PAL_BANK_BG    = 1,
+    PAL_BANK_HERO  = 2,
+    PAL_BANK_ENEMY = 3,
+    PAL_BANK_BOSS  = 4,
+    PAL_BANK_FIRE  = 5,
+    PAL_BANK_COUNT = 6
+};
 
 void fb_init(void);
 void fb_set_theme(int theme_idx);
 int  fb_get_theme(void);
 const char *fb_get_theme_name(int theme_idx);
+int  fb_is_16color(void);
+void fb_set_16c_active(int active);
+void fb_set_pal_bank(int bank);
 void fb_set_gb_fade(int fade_level, int invert);
 void fb_shutdown(void);
 void fb_flip(void);
@@ -498,6 +512,7 @@ int  game_load(Game *g);
 void game_init(Game *g);
 void game_new_world(Game *g, uint32_t seed);
 int  game_continue(Game *g);
+int  game_shrine_blocked(const Game *g, int shrine_idx);
 int  game_get_branch_skills(const Game *g, int is_kick, uint8_t out_ids[8]);
 void game_update(Game *g, uint16_t inp, uint16_t prev_inp);
 void game_render(const Game *g);

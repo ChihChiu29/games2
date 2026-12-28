@@ -1058,6 +1058,11 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         if (!g->in_boss_fight) {
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
                 if (fabsf(p->x - g->shrine_x[s]) < 34.0f && fabsf(p->y - (float)SHRINE_Y) < 22.0f) {
+                    if (game_shrine_blocked(g, s)) {
+                        sound_play(SFX_BLOCK);
+                        show_banner(g, "CLEAR ENEMIES NEAR FIRE!");
+                        goto clamp_p;
+                    }
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
                     g->last_shrine_idx = s;
@@ -1413,28 +1418,9 @@ static void update_enemies(Game *g) {
             continue;
         }
 
-        /* Only wake up enemies within 260px of player; enforce ~1-screen (300px) Bonfire sanctuary! */
+        /* Wake up enemies within 260px of player. Once awake, they may chase right into the bonfire! */
         float dx = p->x - e->x, dy = p->y - e->y;
         float adx = fabsf(dx), ady = fabsf(dy);
-        if (!e->is_boss && !g->in_boss_fight) {
-            int leashed = 0;
-            for (int s = 0; s < SHRIN_PER_AREA; s++) {
-                float sdx = e->x - g->shrine_x[s];
-                if (fabsf(sdx) < 300.0f) {
-                    e->x += (sdx >= 0.0f ? 1.0f : -1.0f) * def->speed;
-                    e->facing = (sdx >= 0.0f) ? 1 : -1;
-                    e->state = ST_WALK; e->anim_timer++;
-                    leashed = 1;
-                    break;
-                }
-                if (fabsf(p->x - g->shrine_x[s]) < 240.0f && fabsf(sdx) < 318.0f) {
-                    e->state = ST_IDLE;
-                    leashed = 1;
-                    break;
-                }
-            }
-            if (leashed) continue;
-        }
         if (adx > 260.0f && !e->is_boss) continue;
         e->facing = (dx >= 0) ? 1 : -1;
 
@@ -2061,14 +2047,36 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
 
 typedef struct { int type; int idx; float y; } DrawItem;
 
+/* Returns 1 if any live non-boss enemy is inside the bonfire's clearing shadow zone. */
+int game_shrine_blocked(const Game *g, int shrine_idx) {
+    if (shrine_idx < 0 || shrine_idx >= SHRIN_PER_AREA) return 0;
+    float sx = g->shrine_x[shrine_idx];
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        const Fighter *e = &g->enemies[i];
+        if (!e->active || e->is_boss || e->state == ST_DEAD) continue;
+        if (fabsf(e->x - sx) <= SHRINE_CLEAR_RADIUS) return 1;
+    }
+    return 0;
+}
+
 void game_render(const Game *g) {
+    /* Activate rich 16-color palette banks ONLY on Scene 1 (Intro Scene 0 or Area 1 Ashen Slums) */
+    int want_16c = (g->theme_idx == THEME_16C_DEMO) &&
+                   ((g->screen == GS_INTRO && g->intro_scene == 0) ||
+                    (g->screen != GS_TITLE && g->screen != GS_FILE_SELECT && g->screen != GS_INTRO &&
+                     g->screen != GS_OVERWORLD && g->area == AREA_SLUMS));
+    fb_set_16c_active(want_16c);
+    fb_set_pal_bank(PAL_BANK_UI);
+
     if (g->screen == GS_TITLE)       { draw_title_screen(g); return; }
     if (g->screen == GS_FILE_SELECT) { draw_file_select_screen(g); return; }
     if (g->screen == GS_INTRO)       { draw_intro_screen(g); return; }
     if (g->screen == GS_OVERWORLD)   { draw_overworld_screen(g); return; }
     if (g->screen == GS_VICTORY)     { draw_victory_screen(g); return; }
 
+    fb_set_pal_bank(PAL_BANK_BG);
     tilemap_draw(g);
+    fb_set_pal_bank(PAL_BANK_UI);
     /* Glowing Area Exit Gate indicator after Boss Defeat (hidden on Rematch) */
     if (g->boss_defeated[g->area] && !g->in_boss_fight && !g->boss_rematch) {
         int gx = (int)((AREA_LEN - 36) - g->cam_x);
@@ -2080,6 +2088,7 @@ void game_render(const Game *g) {
             fb_text(bx + 4, 76, lbl, SH_PALE);
         }
     }
+    fb_set_pal_bank(PAL_BANK_FIRE);
     draw_lantern(g);
 
     DrawItem items[1 + SHRIN_PER_AREA + MAX_ENEMIES + MAX_DROPS + MAX_PROJS];
@@ -2097,17 +2106,30 @@ void game_render(const Game *g) {
         items[j + 1] = key;
     }
     for (int i = 0; i < n; i++) {
-        if (items[i].type == 0) draw_fighter(g, &g->player);
-        else if (items[i].type == 1) draw_fighter(g, &g->enemies[items[i].idx]);
-        else if (items[i].type == 2) draw_drop(g, &g->drops[items[i].idx]);
-        else if (items[i].type == 3) draw_projectile(g, &g->projs[items[i].idx]);
-        else draw_shrine(g, g->shrine_x[items[i].idx], g->shrine_found[g->area][items[i].idx]);
+        if (items[i].type == 0) {
+            fb_set_pal_bank(PAL_BANK_HERO);
+            draw_fighter(g, &g->player);
+        } else if (items[i].type == 1) {
+            fb_set_pal_bank(g->enemies[items[i].idx].is_boss ? PAL_BANK_BOSS : PAL_BANK_ENEMY);
+            draw_fighter(g, &g->enemies[items[i].idx]);
+        } else if (items[i].type == 2) {
+            fb_set_pal_bank(PAL_BANK_FIRE);
+            draw_drop(g, &g->drops[items[i].idx]);
+        } else if (items[i].type == 3) {
+            fb_set_pal_bank(PAL_BANK_FIRE);
+            draw_projectile(g, &g->projs[items[i].idx]);
+        } else {
+            fb_set_pal_bank(PAL_BANK_FIRE);
+            draw_shrine(g, g->shrine_x[items[i].idx], g->shrine_found[g->area][items[i].idx]);
+        }
     }
+    fb_set_pal_bank(PAL_BANK_FIRE);
     for (int i = 0; i < MAX_PARTS; i++) {
         const Particle *pt = &g->parts[i];
         if (!pt->active) continue;
         fb_rect((int)(pt->x - g->cam_x), (int)(pt->y - pt->z), pt->size, pt->size, pt->col);
     }
+    fb_set_pal_bank(PAL_BANK_UI);
     for (int i = 0; i < MAX_FTEXT; i++) {
         const FloatText *ft = &g->ftexts[i];
         if (!ft->active) continue;

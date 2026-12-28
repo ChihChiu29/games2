@@ -2,8 +2,9 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { langButtonLabel, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
-import { COLORS, styles as shared } from '../theme';
+import { styles as shared } from '../theme';
 import type { PawPartyState } from '../types';
+import { PetSprite } from './PetSprite';
 
 interface GlobalHeaderProps {
   state: PawPartyState;
@@ -18,20 +19,18 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
 
   return (
     <View style={headerStyles.bar}>
-      <View style={[shared.rowCenter, { flex: 1, flexShrink: 1 }]}>
-        <View style={shared.brandCircle}>
-          <Text style={{ fontSize: 15 }}>🐾</Text>
+      <View style={[shared.rowCenter, { flex: 1, flexShrink: 1, marginRight: 8 }]}>
+        <View style={headerStyles.appIcon}>
+          <PetSprite avatarType="preset" avatarId="shiba" size={30} animate={false} />
         </View>
         <View style={{ flexShrink: 1 }}>
-          <View style={shared.rowCenter}>
-            <Text style={shared.brandTitle} numberOfLines={1}>
-              {t3(lang, 'PawParty', '爪步派對', '포파티')}
+          <Text style={[shared.brandTitle, { lineHeight: 20 }]} numberOfLines={1}>
+            {t3(lang, 'PawParty', '爪步派對', '포파티')}
+          </Text>
+          <View style={[shared.versionPill, { marginLeft: 0, marginTop: 2, alignSelf: 'flex-start' }]}>
+            <Text style={shared.versionPillText} numberOfLines={1}>
+              v{state.nativeVersionName} · {state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
             </Text>
-            <View style={shared.versionPill}>
-              <Text style={shared.versionPillText}>
-                v{state.nativeVersionName} · {state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
-              </Text>
-            </View>
           </View>
         </View>
       </View>
@@ -72,10 +71,21 @@ const headerStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 8,
     backgroundColor: 'rgba(255, 250, 247, 0.56)',
     borderBottomWidth: 1.25,
     borderBottomColor: 'rgba(255, 255, 255, 0.82)',
+  },
+  appIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 253, 250, 0.88)',
+    borderWidth: 1.25,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 9,
   },
   pill: {
     backgroundColor: 'rgba(255, 253, 250, 0.66)',

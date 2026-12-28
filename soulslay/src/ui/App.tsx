@@ -268,18 +268,19 @@ export function App() {
     stopBonfireAmbience();
   }, [screenMode, gameState?.screen, muted]);
 
-  // Escape closes topmost overlay modal (InspectPopover -> PileModal -> DeckModal)
+  // Escape closes topmost overlay modal (InspectPopover -> PileModal -> DeckModal) in capture phase
   useEffect(() => {
     if (!inspectEntry && !pileView && !showDeck) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       if (inspectEntry) setInspectEntry(null);
       else if (pileView) setPileView(null);
       else if (showDeck) setShowDeck(false);
     };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
+    window.addEventListener('keydown', onEsc, true);
+    return () => window.removeEventListener('keydown', onEsc, true);
   }, [inspectEntry, pileView, showDeck]);
 
   const handleContinue = () => {
@@ -602,6 +603,7 @@ export function App() {
               <BonfireScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
+                modalOpen={Boolean(showDeck || pileView || inspectEntry)}
                 onRest={() => {
                   playSfx('bonfire');
                   setGameState((prev) => (prev ? restAtBonfire(prev) : prev));
@@ -664,6 +666,7 @@ export function App() {
               <ShopScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
+                modalOpen={Boolean(showDeck || pileView || inspectEntry)}
                 onBuy={(itemId) => {
                   playSfx('levelup');
                   setGameState((prev) => (prev ? buyShopItem(prev, itemId) : prev));

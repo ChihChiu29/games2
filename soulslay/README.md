@@ -35,6 +35,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.37 (Round 6 Task #8: Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once — OTA Only)
+- **Single-Layer `Escape` Dismissal (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`):** Registered `App.tsx`'s top-level modal `Escape` listener in the capture phase with `e.stopImmediatePropagation()` and passed `modalOpen` to `BonfireScreen` and `ShopScreen` so pressing `Escape` closes strictly the topmost overlay.
+
 ### Content v4.2.36 (Round 6 Task #7: Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards — OTA Only)
 - **Live Cost & Coloring Everywhere (`CombatScreen.tsx`):** Replaced `descriptionOverride={formatLiveCardDescription(...)}` with `liveMetrics={computeLiveCardMetrics(...)}` on both `floating-drag-card` and `combat-choice-overlay` `CardView` instances so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
 

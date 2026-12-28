@@ -42,6 +42,7 @@ import {
 interface BonfireScreenProps {
   state: GameState;
   registry: ContentRegistry;
+  modalOpen?: boolean;
   onRest: () => void;
   onLevelUp: (attr: AttributeKey) => void;
   onToggleRelic: (defId: string) => void;
@@ -108,6 +109,7 @@ function getAttrCurrentEffect(
 export function BonfireScreen({
   state,
   registry,
+  modalOpen = false,
   onRest,
   onLevelUp,
   onToggleRelic,
@@ -136,7 +138,7 @@ export function BonfireScreen({
   }, []);
 
   useEffect(() => {
-    if (!forgeConfirm) return;
+    if (!forgeConfirm || modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -145,7 +147,7 @@ export function BonfireScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [forgeConfirm]);
+  }, [forgeConfirm, modalOpen]);
 
   const node = state.map.nodes[state.currentNodeId];
   const otherLitBonfires = Object.values(state.map.nodes).filter(

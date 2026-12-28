@@ -171,12 +171,14 @@ export function RewardScreen({
 export function ShopScreen({
   state,
   registry,
+  modalOpen = false,
   onBuy,
   onPurify,
   onLeave,
 }: {
   state: GameState;
   registry: ContentRegistry;
+  modalOpen?: boolean;
   onBuy: (itemId: string) => void;
   onPurify: (cardUid: string) => void;
   onLeave: () => void;
@@ -186,7 +188,7 @@ export function ShopScreen({
   const [purifyConfirm, setPurifyConfirm] = useState<CardInstance | null>(null);
 
   useEffect(() => {
-    if (!purifyOpen && !purifyConfirm) return;
+    if ((!purifyOpen && !purifyConfirm) || modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -198,7 +200,7 @@ export function ShopScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [purifyOpen, purifyConfirm]);
+  }, [purifyOpen, purifyConfirm, modalOpen]);
 
   if (!shop) return null;
   const bg = getBiomeBackdrop(state);

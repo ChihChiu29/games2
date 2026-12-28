@@ -56,7 +56,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
+    <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       <View style={[styles.rowBetween, { marginBottom: 8 }]}>
         <Text style={styles.mutedText}>
           {t3(

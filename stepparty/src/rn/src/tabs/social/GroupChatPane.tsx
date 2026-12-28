@@ -104,8 +104,6 @@ export function GroupChatPane({
   const mentionFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stagedMentionUidsRef = useRef<string[]>([]);
   stagedMentionUidsRef.current = stagedMentionUids;
-  const isNearBottomRef = useRef(true);
-  const hasInitialScrollRef = useRef(false);
   const prevMsgCountRef = useRef(0);
 
   const roomMembers = useMemo(
@@ -132,7 +130,8 @@ export function GroupChatPane({
     return roomMembers.filter(m => m.displayName.toLowerCase().includes(q));
   }, [roomMembers, mentionQuery]);
 
-  const chatMessages = useMemo(() => [...state.bulletinPosts].reverse(), [state.bulletinPosts]);
+  // Status-board order: newest posts at the top right below the composer!
+  const chatMessages = useMemo(() => [...state.bulletinPosts], [state.bulletinPosts]);
   const pendingMessages = usePendingChatMessages(state.profile.roomId || '');
   // Reaction taps are handled inside isolated PostReactionBar -> skip re-rendering the entire chat list on emoji tap!
   const optimistic = useOptimisticOverlay(state.profile.roomId || '', { includeReactions: false });
@@ -155,8 +154,6 @@ export function GroupChatPane({
   );
 
   useEffect(() => {
-    hasInitialScrollRef.current = false;
-    isNearBottomRef.current = true;
     PawPartyBridge.markChatRead();
   }, []);
 
@@ -168,12 +165,11 @@ export function GroupChatPane({
 
   useEffect(() => {
     if (chatMessages.length === 0) return;
-    const isNewMessage = chatMessages.length > prevMsgCountRef.current;
+    const isNewMessage = prevMsgCountRef.current > 0 && chatMessages.length > prevMsgCountRef.current;
     prevMsgCountRef.current = chatMessages.length;
-    if (!hasInitialScrollRef.current || isNewMessage || isNearBottomRef.current) {
-      const animated = hasInitialScrollRef.current && isNewMessage;
+    if (isNewMessage) {
       const t = setTimeout(() => {
-        chatScrollRef.current?.scrollToEnd({ animated });
+        chatScrollRef.current?.scrollTo({ y: 0, animated: true });
       }, 40);
       return () => clearTimeout(t);
     }
@@ -341,7 +337,7 @@ export function GroupChatPane({
         'info',
         2600,
       );
-      setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
+      setTimeout(() => chatScrollRef.current?.scrollTo({ y: 0, animated: true }), 120);
     }
   };
 
@@ -397,7 +393,7 @@ export function GroupChatPane({
         setMentionQuery(null);
         setShowMentionBar(false);
         setShowAttachTray(false);
-        setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: true }), 120);
+        setTimeout(() => chatScrollRef.current?.scrollTo({ y: 0, animated: true }), 120);
       } else {
         await queueOfflineMessage(text, effectiveMentionIds);
       }
@@ -411,51 +407,328 @@ export function GroupChatPane({
 
   return (
     <View style={{ flex: 1 }}>
+      {/* Top Status Composer — Cozy Bulletin Board Input (never blocked by bottom dock/hint pill!) */}
+      <View
+        style={{
+          backgroundColor: '#FFFBF3',
+          borderBottomWidth: 2,
+          borderBottomColor: COLORS.border,
+          paddingHorizontal: 12,
+          paddingTop: 8,
+          paddingBottom: 9,
+        }}
+      >
+        <View style={[styles.rowCenter, { gap: 6 }]}>
+          <TouchableOpacity
+            style={[styles.actionPill, (showAttachTray || !!attachedPostcardId) && { backgroundColor: '#FFE1CE' }]}
+            onPress={() => {
+              commitStagedMentions(true, false);
+              setShowAttachTray(v => !v);
+              if (!showAttachTray) PawPartyBridge.loadPostcards();
+            }}
+          >
+            <Text style={styles.actionPillText}>📷</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.actionPill,
+              (showMentionBar || activeMentionIds.length > 0 || stagedMentionUids.length > 0) && { backgroundColor: '#FFE1CE' },
+            ]}
+            onPress={() => {
+              if (showMentionBar) {
+                commitStagedMentions(true);
+              } else {
+                setMentionQuery(null);
+                setShowMentionBar(true);
+                setShowAttachTray(false);
+              }
+            }}
+          >
+            <Text style={styles.actionPillText}>@</Text>
+          </TouchableOpacity>
+          <TextInput
+            ref={chatInputRef}
+            style={[styles.input, { flex: 1, paddingVertical: 7, fontSize: 13 }]}
+            value={chatDraft}
+            onChangeText={handleChatTextChange}
+            placeholder={t3(lang, 'Share a status... (@ tag)', '發佈動態...（@ 標記）', '상태 공유... (@ 태그)')}
+            maxLength={240}
+            returnKeyType="send"
+            onSubmitEditing={handleSendChat}
+          />
+          <TouchableOpacity
+            disabled={!canSendChat}
+            style={[styles.smallPrimaryBtn, { paddingHorizontal: 14, paddingVertical: 8 }, !canSendChat && styles.disabledBtn]}
+            onPress={handleSendChat}
+          >
+            <Text style={styles.primaryBtnText}>{busy ? '...' : t3(lang, 'Post', '發佈', '게시')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {!!attachedPostcardId && (
+          <View
+            style={[
+              styles.rowBetween,
+              { marginTop: 7, backgroundColor: '#FFF2E6', borderRadius: 12, borderWidth: 1, borderColor: '#F4C9AD', paddingHorizontal: 10, paddingVertical: 6 },
+            ]}
+          >
+            <Text style={[styles.mutedText, { marginTop: 0, color: COLORS.coral, fontWeight: '800' }]} numberOfLines={1}>
+              🖼️ {t3(lang, 'Attached Postcard', '已附加明信片', '엽서 첨부됨')}
+              {attachedCard?.message ? `: ${attachedCard.message.slice(0, 22)}` : ''}
+            </Text>
+            <TouchableOpacity onPress={() => setAttachedPostcardId(null)}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.muted }}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {showMentionBar && (
+          <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
+            {roomMembers.length === 0 ? (
+              <Text style={[styles.mutedText, { marginTop: 0 }]}>
+                {t3(lang, 'No other members in room yet', '房間裡還沒有其他夥伴喔', '방에 다른 멤버가 아직 없어요')}
+              </Text>
+            ) : filteredMentionMembers.length === 0 ? (
+              <Text style={[styles.mutedText, { marginTop: 0 }]}>
+                {t3(lang, 'No matching member', '找不到符合的夥伴', '일치하는 멤버가 없어요')}
+              </Text>
+            ) : (
+              <>
+                {mentionQuery === null && stagedMentionUids.length > 0 && (
+                  <TouchableOpacity
+                    style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 4, paddingHorizontal: 10 }]}
+                    onPress={() => commitStagedMentions(true)}
+                  >
+                    <Text style={[styles.primaryBtnText, { fontSize: 11 }]}>
+                      ✓ {t3(lang, `Done (${stagedMentionUids.length})`, `完成 (${stagedMentionUids.length})`, `완료 (${stagedMentionUids.length})`)}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {mentionQuery === null && roomMembers.length > 1 && (
+                  <TouchableOpacity
+                    style={[styles.actionPill, { marginRight: 6, backgroundColor: '#E1F7EE' }]}
+                    onPress={handleTagAll}
+                  >
+                    <Text style={[styles.actionPillText, { color: '#157A5C' }]}>
+                      👥 {t3(lang, 'All', '全部', '전체')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {filteredMentionMembers.map(m => {
+                  const isTagged = activeMentionIds.includes(m.userId);
+                  const isStaged = stagedMentionUids.includes(m.userId);
+                  const highlighted = isTagged || isStaged;
+                  return (
+                    <TouchableOpacity
+                      key={m.userId}
+                      style={[
+                        styles.actionPill,
+                        { marginRight: 6 },
+                        isTagged && { backgroundColor: COLORS.coral },
+                        isStaged && !isTagged && { backgroundColor: '#2E9E6F' },
+                      ]}
+                      onPress={() => insertMention(m.userId, m.displayName)}
+                    >
+                      <Text style={[styles.actionPillText, highlighted && { color: '#FFFFFF' }]}>
+                        {highlighted ? '✓ ' : ''}@{m.displayName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </>
+            )}
+          </ScrollView>
+        )}
+
+        {showAttachTray && (
+          <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
+            <TouchableOpacity
+              style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 6 }]}
+              onPress={() => {
+                setShowAttachTray(false);
+                dialog.openDialog({
+                  id: 'chat_create_postcard',
+                  render: (close, live) => (
+                    <PostcardComposerDialog
+                      state={live ?? state}
+                      allUnlockedSkins={allUnlockedSkins}
+                      mode="moment"
+                      onMomentPostcardCreated={cardId => {
+                        setAttachedPostcardId(cardId);
+                        PawPartyBridge.loadPostcards();
+                      }}
+                      onClose={close}
+                    />
+                  ),
+                });
+              }}
+            >
+              <Text style={styles.primaryBtnText}>✨ {t3(lang, 'New Postcard', '新建明信片', '새 엽서')}</Text>
+            </TouchableOpacity>
+            {combinedPostcards
+              .filter(
+                x =>
+                  !x.inTransit &&
+                  !pendingMessages.some(pm => pm.attachedPostcardId === x.card.id),
+              )
+              .slice(0, 12)
+              .map(({ card: pc }) => {
+                const selected = attachedPostcardId === pc.id;
+                return (
+                  <TouchableOpacity
+                    key={pc.id}
+                    style={[styles.actionPill, { marginRight: 6 }, selected && { backgroundColor: COLORS.coral }]}
+                    onPress={() => {
+                      setAttachedPostcardId(selected ? null : pc.id);
+                      setShowAttachTray(false);
+                    }}
+                  >
+                    <Text style={[styles.actionPillText, selected && { color: '#FFFFFF' }]}>
+                      {pc.isSouvenir ? '⭐' : '✉️'} {pc.message ? pc.message.slice(0, 10) : pc.fromDisplayName.slice(0, 10)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+          </ScrollView>
+        )}
+      </View>
+
       <ScrollView
         ref={chatScrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.pad, { paddingBottom: 14 }]}
+        contentContainerStyle={[styles.pad, { paddingTop: 10, paddingBottom: 68 }]}
         keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={64}
-        onScroll={e => {
-          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-          const distanceFromBottom =
-            contentSize.height - (contentOffset.y + layoutMeasurement.height);
-          isNearBottomRef.current = distanceFromBottom < 90;
-          if (distanceFromBottom >= 90) {
-            hasInitialScrollRef.current = true;
-          }
-        }}
-        onLayout={() => {
-          if (!hasInitialScrollRef.current && chatMessages.length > 0) {
-            chatScrollRef.current?.scrollToEnd({ animated: false });
-          }
-        }}
-        onContentSizeChange={() => {
-          if (!hasInitialScrollRef.current || isNearBottomRef.current) {
-            chatScrollRef.current?.scrollToEnd({ animated: false });
-          }
-        }}
       >
-        <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 8 }]}>
-          💬{' '}
+        <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 4 }]}>
+          📌{' '}
           {t3(
             lang,
-            `Room Group Chat · Keeps latest 500 messages (${chatMessages.length})`,
-            `房間群聊 · 保留最新 500 則訊息（目前 ${chatMessages.length} 則）`,
-            `방 그룹 채팅 · 최근 500개 메시지 보관 (${chatMessages.length}개)`,
+            `Party Status Board · Latest first (${chatMessages.length}/500)`,
+            `派對動態牆 · 最新優先（${chatMessages.length}/500 則）`,
+            `파티 상태 보드 · 최신순 (${chatMessages.length}/500)`,
           )}
         </Text>
 
+        {/* Pending offline queued statuses appear immediately at the top */}
+        {[...pendingMessages].reverse().map(pm => {
+          const pmCard = pm.attachedPostcardId
+            ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
+              state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
+              null
+            : null;
+          return (
+            <View
+              key={pm.localId}
+              style={[
+                styles.card,
+                {
+                  marginTop: 8,
+                  backgroundColor: '#FFF8F0',
+                  borderColor: '#E8B898',
+                  borderStyle: 'dashed',
+                  opacity: pm.status === 'sending' ? 0.85 : 0.92,
+                },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                  <PetSprite
+                    avatarType={state.profile.avatarType}
+                    avatarId={state.profile.avatarId}
+                    avatarBase64={state.profile.avatarBase64}
+                    frame1Url={state.profile.avatarFrame1Url}
+                    size={32}
+                    animate={false}
+                  />
+                  <View style={{ marginLeft: 8, flex: 1 }}>
+                    <Text style={styles.playerName} numberOfLines={1}>
+                      {state.profile.displayName} ({t3(lang, 'You', '你', '나')})
+                    </Text>
+                    <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
+                      {pm.status === 'sending'
+                        ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
+                        : t3(
+                            lang,
+                            '⏳ Pending — will send when online',
+                            '⏳ 等待連線中，恢復網路後自動發送',
+                            '⏳ 전송 대기 중 — 온라인 시 자동 전송',
+                          )}
+                    </Text>
+                  </View>
+                </View>
+                {pm.status !== 'sending' && (
+                  <View style={[styles.rowCenter, { gap: 8 }]}>
+                    <TouchableOpacity
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => {
+                        const roomId = latestStateRef.current.profile.roomId || '';
+                        const alreadyFlushing = ChatOutbox.isFlushing(roomId);
+                        ChatOutbox.flush(
+                          () => latestStateRef.current,
+                          count => {
+                            const latest = latestStateRef.current;
+                            if (latest.isOffline) PawPartyBridge.syncSteps();
+                            notify.toast(
+                              t3(
+                                latest.language,
+                                `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
+                                `✅ 已發送 ${count} 則待傳訊息！`,
+                                `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
+                              ),
+                              'success',
+                            );
+                          },
+                          { ignoreIsOfflineFlag: true },
+                        )
+                          .then(sent => {
+                            if (sent === 0 && !alreadyFlushing) {
+                              const l = latestStateRef.current.language;
+                              notify.toast(
+                                t3(
+                                  l,
+                                  '📡 Still offline — will retry automatically',
+                                  '📡 仍處於離線狀態，恢復網路後將自動重試',
+                                  '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
+                                ),
+                                'info',
+                              );
+                            }
+                          })
+                          .catch(() => {});
+                      }}
+                    >
+                      <Text style={{ fontSize: 15 }}>↻</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}
+                    >
+                      <Text style={{ fontSize: 14, color: COLORS.muted }}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              {!!pm.text && <Text style={styles.postBody}>{pm.text}</Text>}
+              {pmCard ? (
+                <PostcardView postcard={pmCard} mode="card" isZh={isZh} />
+              ) : pm.attachedPostcardId ? (
+                <Text style={[styles.mutedText, { marginTop: 4 }]}>
+                  🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
+
         {visibleChatMessages.length === 0 && pendingMessages.length === 0 ? (
           <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
-            <Text style={{ fontSize: 28 }}>💬</Text>
+            <Text style={{ fontSize: 28 }}>📌</Text>
             <Text style={[styles.mutedText, { marginTop: 6 }]}>
               {t3(
                 lang,
-                'No messages yet — say hi to your walking party!',
-                '還沒有訊息，跟派對夥伴打聲招呼吧！',
-                '아직 메시지가 없어요 — 파티 친구들에게 인사해 보세요!',
+                'No updates yet — share a walk status or postcard above!',
+                '還沒有動態，在上方發佈今天的散步心情或明信片吧！',
+                '아직 게시물이 없어요 — 위에서 산책 상태나 엽서를 공유해 보세요!',
               )}
             </Text>
           </View>
@@ -692,302 +965,7 @@ export function GroupChatPane({
             );
           })
         )}
-
-        {/* Offline Pending Messages (auto-sent when connectivity returns) */}
-        {pendingMessages.map(pm => {
-          const pmCard = pm.attachedPostcardId
-            ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
-              state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
-              null
-            : null;
-          return (
-            <View
-              key={pm.localId}
-              style={[
-                styles.card,
-                {
-                  marginTop: 8,
-                  backgroundColor: '#FFF8F2',
-                  borderColor: '#E8B898',
-                  borderStyle: 'dashed',
-                  opacity: pm.status === 'sending' ? 0.85 : 0.92,
-                },
-              ]}
-            >
-              <View style={styles.rowBetween}>
-                <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-                  <PetSprite
-                    avatarType={state.profile.avatarType}
-                    avatarId={state.profile.avatarId}
-                    avatarBase64={state.profile.avatarBase64}
-                    frame1Url={state.profile.avatarFrame1Url}
-                    size={32}
-                    animate={false}
-                  />
-                  <View style={{ marginLeft: 8, flex: 1 }}>
-                    <Text style={styles.playerName} numberOfLines={1}>
-                      {state.profile.displayName} ({t3(lang, 'You', '你', '나')})
-                    </Text>
-                    <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
-                      {pm.status === 'sending'
-                        ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
-                        : t3(
-                            lang,
-                            '⏳ Pending — will send when online',
-                            '⏳ 等待連線中，恢復網路後自動發送',
-                            '⏳ 전송 대기 중 — 온라인 시 자동 전송',
-                          )}
-                    </Text>
-                  </View>
-                </View>
-                {pm.status !== 'sending' && (
-                  <View style={[styles.rowCenter, { gap: 8 }]}>
-                    <TouchableOpacity
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      onPress={() => {
-                        const roomId = latestStateRef.current.profile.roomId || '';
-                        const alreadyFlushing = ChatOutbox.isFlushing(roomId);
-                        ChatOutbox.flush(
-                          () => latestStateRef.current,
-                          count => {
-                            const latest = latestStateRef.current;
-                            if (latest.isOffline) PawPartyBridge.syncSteps();
-                            notify.toast(
-                              t3(
-                                latest.language,
-                                `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
-                                `✅ 已發送 ${count} 則待傳訊息！`,
-                                `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
-                              ),
-                              'success',
-                            );
-                          },
-                          { ignoreIsOfflineFlag: true },
-                        )
-                          .then(sent => {
-                            if (sent === 0 && !alreadyFlushing) {
-                              const l = latestStateRef.current.language;
-                              notify.toast(
-                                t3(
-                                  l,
-                                  '📡 Still offline — will retry automatically',
-                                  '📡 仍處於離線狀態，恢復網路後將自動重試',
-                                  '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
-                                ),
-                                'info',
-                              );
-                            }
-                          })
-                          .catch(() => {});
-                      }}
-                    >
-                      <Text style={{ fontSize: 15 }}>↻</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}
-                    >
-                      <Text style={{ fontSize: 14, color: COLORS.muted }}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-              {!!pm.text && <Text style={styles.postBody}>{pm.text}</Text>}
-              {pmCard ? (
-                <PostcardView postcard={pmCard} mode="card" isZh={isZh} />
-              ) : pm.attachedPostcardId ? (
-                <Text style={[styles.mutedText, { marginTop: 4 }]}>
-                  🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
       </ScrollView>
-
-      <View
-        style={{
-          backgroundColor: COLORS.card,
-          borderTopWidth: 1,
-          borderTopColor: COLORS.border,
-          paddingHorizontal: 10,
-          paddingVertical: 8,
-        }}
-      >
-        {!!attachedPostcardId && (
-          <View
-            style={[
-              styles.rowBetween,
-              { marginBottom: 6, backgroundColor: '#FFF4ED', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-            ]}
-          >
-            <Text style={[styles.mutedText, { marginTop: 0, color: COLORS.coral, fontWeight: '700' }]} numberOfLines={1}>
-              🖼️ {t3(lang, 'Attached Postcard', '已附加明信片', '엽서 첨부됨')}
-              {attachedCard?.message ? `: ${attachedCard.message.slice(0, 22)}` : ''}
-            </Text>
-            <TouchableOpacity onPress={() => setAttachedPostcardId(null)}>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.muted }}>✕</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {showMentionBar && (
-          <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
-            {roomMembers.length === 0 ? (
-              <Text style={[styles.mutedText, { marginTop: 0 }]}>
-                {t3(lang, 'No other members in room yet', '房間裡還沒有其他夥伴喔', '방에 다른 멤버가 아직 없어요')}
-              </Text>
-            ) : filteredMentionMembers.length === 0 ? (
-              <Text style={[styles.mutedText, { marginTop: 0 }]}>
-                {t3(lang, 'No matching member', '找不到符合的夥伴', '일치하는 멤버가 없어요')}
-              </Text>
-            ) : (
-              <>
-                {mentionQuery === null && stagedMentionUids.length > 0 && (
-                  <TouchableOpacity
-                    style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 4, paddingHorizontal: 10 }]}
-                    onPress={() => commitStagedMentions(true)}
-                  >
-                    <Text style={[styles.primaryBtnText, { fontSize: 11 }]}>
-                      ✓ {t3(lang, `Done (${stagedMentionUids.length})`, `完成 (${stagedMentionUids.length})`, `완료 (${stagedMentionUids.length})`)}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-                {mentionQuery === null && roomMembers.length > 1 && (
-                  <TouchableOpacity
-                    style={[styles.actionPill, { marginRight: 6, backgroundColor: '#E1F7EE' }]}
-                    onPress={handleTagAll}
-                  >
-                    <Text style={[styles.actionPillText, { color: '#157A5C' }]}>
-                      👥 {t3(lang, 'All', '全部', '전체')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-                {filteredMentionMembers.map(m => {
-                  const isTagged = activeMentionIds.includes(m.userId);
-                  const isStaged = stagedMentionUids.includes(m.userId);
-                  const highlighted = isTagged || isStaged;
-                  return (
-                    <TouchableOpacity
-                      key={m.userId}
-                      style={[
-                        styles.actionPill,
-                        { marginRight: 6 },
-                        isTagged && { backgroundColor: COLORS.coral },
-                        isStaged && !isTagged && { backgroundColor: '#2E9E6F' },
-                      ]}
-                      onPress={() => insertMention(m.userId, m.displayName)}
-                    >
-                      <Text style={[styles.actionPillText, highlighted && { color: '#FFFFFF' }]}>
-                        {highlighted ? '✓ ' : ''}@{m.displayName}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </>
-            )}
-          </ScrollView>
-        )}
-
-        {showAttachTray && (
-          <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
-            <TouchableOpacity
-              style={[styles.smallPrimaryBtn, { marginRight: 6, paddingVertical: 6 }]}
-              onPress={() => {
-                setShowAttachTray(false);
-                dialog.openDialog({
-                  id: 'chat_create_postcard',
-                  render: (close, live) => (
-                    <PostcardComposerDialog
-                      state={live ?? state}
-                      allUnlockedSkins={allUnlockedSkins}
-                      mode="moment"
-                      onMomentPostcardCreated={cardId => {
-                        setAttachedPostcardId(cardId);
-                        PawPartyBridge.loadPostcards();
-                      }}
-                      onClose={close}
-                    />
-                  ),
-                });
-              }}
-            >
-              <Text style={styles.primaryBtnText}>✨ {t3(lang, 'New Postcard', '新建明信片', '새 엽서')}</Text>
-            </TouchableOpacity>
-            {combinedPostcards
-              .filter(
-                x =>
-                  !x.inTransit &&
-                  !pendingMessages.some(pm => pm.attachedPostcardId === x.card.id),
-              )
-              .slice(0, 12)
-              .map(({ card: pc }) => {
-              const selected = attachedPostcardId === pc.id;
-              return (
-                <TouchableOpacity
-                  key={pc.id}
-                  style={[styles.actionPill, { marginRight: 6 }, selected && { backgroundColor: COLORS.coral }]}
-                  onPress={() => {
-                    setAttachedPostcardId(selected ? null : pc.id);
-                    setShowAttachTray(false);
-                  }}
-                >
-                  <Text style={[styles.actionPillText, selected && { color: '#FFFFFF' }]}>
-                    {pc.isSouvenir ? '⭐' : '✉️'} {pc.message ? pc.message.slice(0, 10) : pc.fromDisplayName.slice(0, 10)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        <View style={[styles.rowCenter, { gap: 6 }]}>
-          <TouchableOpacity
-            style={[styles.actionPill, (showAttachTray || !!attachedPostcardId) && { backgroundColor: '#FFE5D8' }]}
-            onPress={() => {
-              commitStagedMentions(true, false);
-              setShowAttachTray(v => !v);
-              if (!showAttachTray) PawPartyBridge.loadPostcards();
-            }}
-          >
-            <Text style={styles.actionPillText}>📷</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.actionPill,
-              (showMentionBar || activeMentionIds.length > 0 || stagedMentionUids.length > 0) && { backgroundColor: '#FFE5D8' },
-            ]}
-            onPress={() => {
-              if (showMentionBar) {
-                commitStagedMentions(true);
-              } else {
-                setMentionQuery(null);
-                setShowMentionBar(true);
-                setShowAttachTray(false);
-              }
-            }}
-          >
-            <Text style={styles.actionPillText}>@</Text>
-          </TouchableOpacity>
-          <TextInput
-            ref={chatInputRef}
-            style={[styles.input, { flex: 1, paddingVertical: 7, fontSize: 13 }]}
-            value={chatDraft}
-            onChangeText={handleChatTextChange}
-            placeholder={t3(lang, 'Message party... (@ tag)', '傳訊息...（@ 標記）', '메시지... (@ 태그)')}
-            maxLength={240}
-            returnKeyType="send"
-            onSubmitEditing={handleSendChat}
-          />
-          <TouchableOpacity
-            disabled={!canSendChat}
-            style={[styles.smallPrimaryBtn, { paddingHorizontal: 14, paddingVertical: 8 }, !canSendChat && styles.disabledBtn]}
-            onPress={handleSendChat}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? '...' : t3(lang, 'Send', '發送', '전송')}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
     </View>
   );
 }

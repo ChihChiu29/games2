@@ -642,7 +642,7 @@ function PawPartyShell({
           return (
             <TouchableOpacity
               key={item.idx}
-              style={styles.navItem}
+              style={[styles.navItem, active && styles.navItemActive]}
               onPress={() => {
                 if (item.idx === tab) return;
                 setTab(item.idx);

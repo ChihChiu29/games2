@@ -155,7 +155,7 @@ export function SettingsTab({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
+    <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       {/* Multi-page Illustrated Tutorial Dialog Launcher */}
       <TouchableOpacity
         style={[styles.card, { marginBottom: 10 }]}

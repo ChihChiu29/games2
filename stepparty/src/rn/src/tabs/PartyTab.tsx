@@ -77,7 +77,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
+    <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       {/* Room Card with Countdown & Step Source Pill */}
       <View style={[styles.card, styles.roomCardHighlight]}>
         <View style={styles.rowBetween}>
@@ -118,9 +118,19 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         )}
       </View>
 
-      {/* Weekly Room Co-op Goal */}
+      {/* Weekly Room Co-op Goal — Festive Treasure Trail */}
       {state.roomCurrent && players.length > 0 && (
-        <View style={[styles.card, { marginTop: 10 }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              marginTop: 10,
+              backgroundColor: coopClaimed || coopProgress >= 1 ? '#EFFCF5' : '#FFFBF0',
+              borderColor: coopClaimed || coopProgress >= 1 ? '#9CE0BF' : '#F2D28E',
+              borderBottomColor: coopClaimed || coopProgress >= 1 ? '#70C79E' : '#DFB459',
+            },
+          ]}
+        >
           <View style={styles.rowBetween}>
             <Text style={styles.sectionTitle}>
               🏔️ {t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}
@@ -133,21 +143,39 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               </Text>
             </View>
           </View>
-          <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressTrack,
+              {
+                height: 16,
+                borderRadius: 10,
+                backgroundColor: '#F3E5CC',
+                borderColor: '#E5CFA8',
+                justifyContent: 'center',
+              },
+            ]}
+          >
             <View
               style={[
                 styles.progressFill,
                 {
-                  width: `${Math.min(100, Math.round(coopProgress * 100))}%`,
+                  height: 14,
+                  width: `${Math.min(100, Math.max(3, Math.round(coopProgress * 100)))}%`,
                   backgroundColor: coopClaimed || coopProgress >= 1 ? COLORS.mint : COLORS.gold,
+                  borderRadius: 9,
                 },
               ]}
             />
           </View>
-          <Text style={styles.mutedText}>
-            {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(FIXED_ROOM_COOP_TARGET)}{' '}
-            {t3(lang, 'raw steps', '原始步', '실제 걸음')} ({Math.round(coopProgress * 100)}%)
-          </Text>
+          <View style={[styles.rowBetween, { marginTop: 5 }]}>
+            <Text style={[styles.mutedText, { marginTop: 0, fontWeight: '700' }]}>
+              🐾 {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(FIXED_ROOM_COOP_TARGET)}{' '}
+              {t3(lang, 'raw steps', '原始步', '실제 걸음')}
+            </Text>
+            <Text style={[styles.countdownText, { color: coopClaimed || coopProgress >= 1 ? '#157A5C' : '#C87A19' }]}>
+              {Math.round(coopProgress * 100)}% {coopClaimed || coopProgress >= 1 ? '🏆' : '✨'}
+            </Text>
+          </View>
         </View>
       )}
 
@@ -256,14 +284,34 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               />
             </View>
 
-            {/* Race track with 1..3 animated running pets parade! */}
-            <View style={styles.trackArea}>
-              <View style={styles.rowBetween}>
+            {/* Sunlit Meadow Race Track with 1..3 animated running pets parade! */}
+            <View
+              style={[
+                styles.trackArea,
+                {
+                  backgroundColor: '#EAF7FF',
+                  borderRadius: 16,
+                  borderWidth: 1.5,
+                  borderColor: '#CFE8F5',
+                  overflow: 'hidden',
+                  paddingTop: 6,
+                },
+              ]}
+            >
+              {/* Subtle sunny sky decorations */}
+              <View style={{ position: 'absolute', top: 4, left: 10, opacity: 0.45 }}>
+                <Text style={{ fontSize: 10 }}>☁️</Text>
+              </View>
+              <View style={{ position: 'absolute', top: 5, right: 34, opacity: 0.45 }}>
+                <Text style={{ fontSize: 10 }}>☁️</Text>
+              </View>
+              <View style={[styles.rowBetween, { paddingHorizontal: 8, alignItems: 'flex-end' }]}>
                 <TouchableOpacity
                   activeOpacity={0.75}
                   style={{
-                    marginLeft: `${Math.min(extraCompanions.length > 0 ? 52 : 72, Math.max(0, pct - 4))}%`,
+                    marginLeft: `${Math.min(extraCompanions.length > 0 ? 50 : 70, Math.max(0, pct - 4))}%`,
                     alignItems: 'center',
+                    zIndex: 2,
                   }}
                   onPress={() => {
                     if (isSelf) {
@@ -299,23 +347,60 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                       animate
                     />
                   </View>
-                  <Text style={styles.petTapHint}>
-                    {isSelf
-                      ? t3(lang, '👆 Care', '👆 照顧', '👆 돌보기')
-                      : cheered
-                        ? '💖'
-                        : t3(lang, '👆 Pet', '👆 互動', '👆 쓰담')}
-                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(255,253,248,0.92)',
+                      borderRadius: 8,
+                      paddingHorizontal: 5,
+                      paddingVertical: 1,
+                      marginTop: -3,
+                      marginBottom: 2,
+                      borderWidth: 1,
+                      borderColor: '#EBD6C0',
+                    }}
+                  >
+                    <Text style={[styles.petTapHint, { marginTop: 0 }]}>
+                      {isSelf
+                        ? t3(lang, '👆 Care', '👆 照顧', '👆 돌보기')
+                        : cheered
+                          ? '💖'
+                          : t3(lang, '👆 Pet', '👆 互動', '👆 쓰담')}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
-                <Text style={{ fontSize: 14, opacity: 0.75, marginRight: 2 }}>🏁</Text>
+                <View style={{ alignItems: 'center', marginBottom: 2 }}>
+                  <Text style={{ fontSize: 16 }}>🏁</Text>
+                </View>
               </View>
-              <View style={styles.progressTrack}>
+              {/* Grassy walking trail + progress ribbon */}
+              <View
+                style={{
+                  backgroundColor: COLORS.grass,
+                  borderTopWidth: 2,
+                  borderTopColor: COLORS.grassEdge,
+                  paddingHorizontal: 8,
+                  paddingVertical: 6,
+                }}
+              >
                 <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${pct}%`, backgroundColor: pl.rank === 1 ? COLORS.coral : COLORS.mint },
-                  ]}
-                />
+                  style={{
+                    height: 10,
+                    backgroundColor: '#C2E5AF',
+                    borderRadius: 6,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: '#9ED184',
+                  }}
+                >
+                  <View
+                    style={{
+                      height: 8,
+                      width: `${pct}%`,
+                      backgroundColor: pl.rank === 1 ? COLORS.coral : COLORS.mint,
+                      borderRadius: 5,
+                    }}
+                  />
+                </View>
               </View>
             </View>
 

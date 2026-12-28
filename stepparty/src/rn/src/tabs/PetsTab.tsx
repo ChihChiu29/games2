@@ -157,7 +157,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       </View>
 
       {sub === 1 && (
-        <ScrollView contentContainerStyle={styles.pad}>
+        <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
           {/* Exclusive Pets */}
           {exclusiveSkins.length > 0 && (
             <View style={[styles.card, { marginBottom: 10 }]}>
@@ -266,53 +266,105 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       )}
 
       {sub === 0 && (
-        <ScrollView contentContainerStyle={styles.pad}>
-          <View style={styles.card}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.sectionTitle, { flex: 1 }]}>
-                {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
-                {lang === 'zh'
-                  ? activeSeason.titleZh
-                  : lang === 'ko'
-                    ? (activeSeason.titleKo || activeSeason.titleEn)
-                    : activeSeason.titleEn}
-              </Text>
-              <View style={styles.rankBadge}>
-                <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
+        <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
+          {/* Toy Gashapon Capsule Machine Cabinet */}
+          <View
+            style={[
+              styles.card,
+              {
+                padding: 0,
+                overflow: 'hidden',
+                backgroundColor: '#FFF8EC',
+                borderColor: '#F3B497',
+                borderBottomColor: '#DF8B68',
+              },
+            ]}
+          >
+            {/* Festive Machine Canopy */}
+            <View
+              style={{
+                backgroundColor: COLORS.coral,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderBottomWidth: 3,
+                borderBottomColor: COLORS.coralDark,
+              }}
+            >
+              <View style={styles.rowBetween}>
+                <Text style={[styles.sectionTitle, { flex: 1, color: '#FFF' }]}>
+                  {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
+                  {lang === 'zh'
+                    ? activeSeason.titleZh
+                    : lang === 'ko'
+                      ? (activeSeason.titleKo || activeSeason.titleEn)
+                      : activeSeason.titleEn}
+                </Text>
+                <View
+                  style={[
+                    styles.rankBadge,
+                    {
+                      marginRight: 0,
+                      backgroundColor: '#FFE07A',
+                      borderColor: '#E5A823',
+                      borderBottomColor: '#C98A12',
+                    },
+                  ]}
+                >
+                  <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
+                </View>
               </View>
             </View>
-            <View style={[styles.rowBetween, { marginTop: 6 }]}>
-              <Text style={styles.mutedText}>
-                {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}{' '}
-                {t3(lang, 'steps', '步', '걸음')}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
+
+            {/* Capsule Dome Window + Step Meter + Chunky Crank Button */}
+            <View style={{ padding: 14 }}>
               <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${Math.min(100, Math.round((activeStepsIntoTicket / activeStepsPerDraw) * 100))}%`,
-                    backgroundColor: COLORS.coral,
-                  },
-                ]}
-              />
-            </View>
-            <Animated.View style={{ transform: [{ scale: drawPulse }] }}>
-              <TouchableOpacity
-                disabled={activeAvailableTickets <= 0 || isDrawingAny}
-                style={[styles.primaryBtn, { marginTop: 10 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
-                onPress={handleDrawGacha}
+                style={{
+                  backgroundColor: '#FFFDF9',
+                  borderRadius: 16,
+                  borderWidth: 1.5,
+                  borderColor: '#EED8C2',
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  marginBottom: 8,
+                }}
               >
-                <Text style={styles.primaryBtnText}>
-                  {isDrawingAny
-                    ? t3(lang, '✨ Rolling Capsule…', '✨ 扭蛋轉動中…', '✨ 뽑기 진행 중…')
-                    : activeAvailableTickets > 0
-                      ? t3(lang, '🎁 Draw Gacha (1 Ticket)', '🎁 抽一次扭蛋 (1 張券)', '🎁 뽑기 1회 (티켓 1장)')
-                      : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
-                </Text>
-              </TouchableOpacity>
-            </Animated.View>
+                <View style={styles.rowBetween}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.espresso }}>
+                    🔴 🟡 🟢 🔵 {t3(lang, 'Next Ticket', '距離下張券', '다음 티켓')}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: COLORS.coral }}>
+                    {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}
+                  </Text>
+                </View>
+                <View style={[styles.progressTrack, { marginTop: 6, height: 14, borderRadius: 9 }]}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        height: 12,
+                        width: `${Math.min(100, Math.max(3, Math.round((activeStepsIntoTicket / activeStepsPerDraw) * 100)))}%`,
+                        backgroundColor: COLORS.coral,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+              <Animated.View style={{ transform: [{ scale: drawPulse }] }}>
+                <TouchableOpacity
+                  disabled={activeAvailableTickets <= 0 || isDrawingAny}
+                  style={[styles.primaryBtn, { marginTop: 4 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
+                  onPress={handleDrawGacha}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    {isDrawingAny
+                      ? t3(lang, '✨ Rolling Capsule…', '✨ 扭蛋轉動中…', '✨ 뽑기 진행 중…')
+                      : activeAvailableTickets > 0
+                        ? t3(lang, '🎁 Turn Crank! (1 Ticket)', '🎁 轉動扭蛋機！(1 張券)', '🎁 뽑기 돌리기! (티켓 1장)')
+                        : t3(lang, 'Walk more to earn tickets!', '繼續走路收集抽獎券！', '더 걸어서 뽑기 티켓을 모으세요!')}
+                  </Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
           </View>
 
           <View style={[styles.card, { marginTop: 10 }]}>
@@ -366,7 +418,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       )}
 
       {sub === 2 && (
-        <ScrollView contentContainerStyle={styles.pad}>
+        <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
               🎒 {t3(lang, 'Snacks Bag', '點心袋', '간식 가방')} ({totalSnacks})
@@ -375,7 +427,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               {t3(
                 lang,
                 'Tap a snack to gift a friend, or tap any pet to feed! Walking speeds up foraging (+1h per 2,000 steps) 🚶',
-                '點擊點心可送給好友，或在「圖鑑」點寵物餵食！走路可加速尋寶（每 2,000 步額外 +1 小時尋寶）🚶',
+                '點擊點心可送給好友，或在「寵物」點寵物餵食！走路可加速尋寶（每 2,000 步額外 +1 小時尋寶）🚶',
                 '간식을 탭해 친구에게 선물하거나 펫에게 먹여보세요! 걸을수록 탐색 속도가 빨라져요 (2,000걸음당 +1시간) 🚶',
               )}
             </Text>

@@ -43,7 +43,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
         {historySub === 0 ? (
           (state.roomHistory?.weeks ?? []).length === 0 ? (
             <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>

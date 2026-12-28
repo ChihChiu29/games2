@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View, type TextStyle } from 'react-native';
+import { Animated, Easing, Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View, type TextStyle } from 'react-native';
 import { COLORS } from '../theme';
 
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error' | 'update';
@@ -200,12 +200,24 @@ function BannerMarqueeText({ text, style }: { text: string; style: (TextStyle | 
  */
 export function GlobalBannerSlot() {
   const { banners, dismissBanner } = useNotify();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard?.addListener?.('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard?.addListener?.('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub?.remove?.();
+      hideSub?.remove?.();
+    };
+  }, []);
+
   if (banners.length === 0) return null;
   const top = banners[0];
   const isUpdate = top.tone === 'update';
   const isError = top.tone === 'error';
   const isWarn = top.tone === 'warning';
   const isFloatingTip = (top.priority ?? 0) < 50;
+  if (isFloatingTip && keyboardVisible) return null;
 
   return (
     <View
@@ -290,17 +302,19 @@ const notifyStyles = StyleSheet.create({
   },
   floatingTipBanner: {
     position: 'absolute',
-    left: 10,
-    right: 10,
-    bottom: 66,
+    left: 12,
+    right: 12,
+    bottom: 74,
     zIndex: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: '#E8F8F1',
-    borderWidth: 1,
-    borderColor: '#BCE6D4',
+    height: 38,
+    borderRadius: 16,
+    backgroundColor: '#E5F9EE',
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    borderColor: '#9FDCC0',
+    borderBottomColor: '#7DC5A4',
     paddingHorizontal: 12,
     elevation: 4,
     shadowColor: '#1B3B2D',

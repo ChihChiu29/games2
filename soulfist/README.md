@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.56:** Fixed infinite rebuild loop in `scripts/serve_dev.sh` (removed `data/*.json` from watched paths, refreshed mtime snapshot *after* `gen_indexes.py` and `build.sh web` finish so generated files cannot self-trigger rebuilds, skipped full WASM rebuilds when only `tests/` changes, and raised poll interval to `1.0s`).
 - **v0.55:** Implemented the complete 3-phase **Poses → Skills → Weapons** overhaul via `flash` subagents:
   - **Poses (`design/poses.md`):** Added 6 new `24×28` hero sprites (`HERO_COIL`, `HERO_DASH`, `HERO_SLAM`, `HERO_SPIN`, `HERO_SWEEP`, `HERO_RECOVER`), `POSE_DEFS[14]` across 4 `WeaponCarryMode`s (`CARRY_LEAD_SWING`, `CARRY_BACK_TUCK`, `CARRY_TRAIL`, `CARRY_BRACE`), `WeaponSpriteMeta`, and `draw_hero_with_weapon()` (retiring `weapon_visible = 0` so weapons stay visibly carried during skills, kicks, and knockdowns).
   - **12 Motion Skills (`design/skills.md`):** Implemented data-driven `SKILL_DEFS[13]` (`18–35 Chi`) with `PoseKey[5]` timelines, `MOD_SWIFT` runtime frame-window shift, `PKEY_FLIP_4F`, `PKEY_ADVANCE_ON_HIT`, `SK_VAULT_KICK` hit-confirm back-vault, `SK_SHATTER_PALM` projectile deletion, `SK_GALE_SLIDE` `evade_high`, `SK_METEOR_DROP` landing trigger, and `SK_EARTH_STOMP` ground-only launch ring.

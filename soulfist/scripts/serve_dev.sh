@@ -31,12 +31,11 @@ WATCH_PATHS = [
     "src/platform",
     "assets_src",
     "tests",
-    "data",
     "scripts/pack_assets.py",
     "scripts/gen_indexes.py",
     "VERSION",
 ]
-WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".json", ".py", ".jpg", ".png"}
+WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png"}
 
 LIVE_RELOAD_SNIPPET = """
 <script>
@@ -99,20 +98,30 @@ def snapshot_mtimes():
 def watcher_loop():
     last = snapshot_mtimes()
     while True:
-        time.sleep(0.5)
+        time.sleep(1.0)
         cur = snapshot_mtimes()
         changed = [k for k, v in cur.items() if last.get(k) != v]
         removed = [k for k in last if k not in cur]
         if not changed and not removed:
             continue
         # Brief debounce for multi-file saves
-        time.sleep(0.3)
-        last = snapshot_mtimes()
-        names = ", ".join(sorted(changed + removed)[:4])
+        time.sleep(0.4)
+        all_touched = sorted(changed + removed)
+        names = ", ".join(all_touched[:4])
+        # If only test HTML/assets changed, just reload without rebuilding WASM
+        needs_build = any(not p.startswith("tests/") for p in all_touched)
+        if not needs_build:
+            last = snapshot_mtimes()
+            print(f"\n[DEV] Test page updated ({names}) — reloading browsers.", flush=True)
+            broadcast("reload", str(int(time.time())))
+            continue
         print(f"\n[DEV] Change detected ({names}) — rebuilding...", flush=True)
         broadcast("building", names)
         subprocess.run(["python3", "scripts/gen_indexes.py"])
         res = subprocess.run(["./scripts/build.sh", "web"])
+        # Always re-snapshot AFTER build so generated files (assets_data.[ch])
+        # cannot trigger an infinite self-rebuild loop.
+        last = snapshot_mtimes()
         if res.returncode == 0:
             print("[DEV] Rebuild OK — refreshing connected browsers.", flush=True)
             broadcast("reload", str(int(time.time())))

@@ -101,6 +101,32 @@ static void spawn_proj(Game *g, int owner_p, int kind, uint8_t mod, float x, flo
     }
 }
 
+/* =========================================================================
+ * Progressive Difficulty Curve (Area 0 Warmup -> Area 3 Endgame Gauntlet)
+ * ========================================================================= */
+static int diff_area(const Game *g) {
+    return (g->area >= 0 && g->area < NUM_AREAS) ? g->area : 0;
+}
+static int diff_max_atks(const Game *g) {
+    if (g->ng_plus > 0) return 3;
+    static const int MAX_ATKS[NUM_AREAS] = { 1, 2, 2, 3 };
+    return MAX_ATKS[diff_area(g)];
+}
+static int diff_ai_cd(const Game *g, int base_cd) {
+    static const int CD_DELTA[NUM_AREAS] = { 14, 6, 0, -8 };
+    int cd = base_cd + CD_DELTA[diff_area(g)] - g->ng_plus * 4;
+    return (cd < 10) ? 10 : cd;
+}
+static int diff_windup(const Game *g, int base_w) {
+    static const int W_DELTA[NUM_AREAS] = { 5, 2, 0, -3 };
+    int w = base_w + W_DELTA[diff_area(g)] - g->ng_plus;
+    return (w < 8) ? 8 : w;
+}
+static float diff_speed_mult(const Game *g) {
+    static const float SPD_MULT[NUM_AREAS] = { 0.86f, 0.96f, 1.05f, 1.14f };
+    return SPD_MULT[diff_area(g)] + g->ng_plus * 0.05f;
+}
+
 static void spawn_enemy_slot(Game *g, int def_idx, int is_boss, int elite, float x, float y) {
     for (int i = 0; i < MAX_ENEMIES; i++) {
         if (!g->enemies[i].active) {
@@ -113,25 +139,24 @@ static void spawn_enemy_slot(Game *g, int def_idx, int is_boss, int elite, float
             e->def_idx = def_idx;
             e->x = x; e->y = y; e->z = 0.0f;
             e->facing = -1;
+            int a_idx = diff_area(g);
             float ng_mult = 1.0f + g->ng_plus * 0.35f;
             float el_mult = elite ? 1.45f : 1.0f;
-            /* Difficulty curve: easier opener in Area 0, scaling up across areas & along each stage */
-            static const float AREA_HP_MULT[NUM_AREAS]    = { 0.78f, 1.00f, 1.22f, 1.45f };
-            static const float AREA_POISE_MULT[NUM_AREAS] = { 0.80f, 0.95f, 1.12f, 1.28f };
-            static const int   AREA_CD_BONUS[NUM_AREAS]   = { 12, 6, 0, -6 };
-            float prog = x / (float)AREA_LEN;
+            static const float AREA_HP_MULT[NUM_AREAS]    = { 0.72f, 0.95f, 1.18f, 1.40f };
+            static const float BOSS_HP_MULT[NUM_AREAS]    = { 0.85f, 1.00f, 1.15f, 1.30f };
+            static const float AREA_POISE_MULT[NUM_AREAS] = { 0.75f, 0.92f, 1.10f, 1.28f };
+            float prog = (x - 380.0f) / 560.0f;
             if (prog < 0.0f) prog = 0.0f; else if (prog > 1.0f) prog = 1.0f;
-            float stage_mult = is_boss ? 1.0f : (0.88f + prog * 0.24f);
-            int a_idx = (g->area >= 0 && g->area < NUM_AREAS) ? g->area : 0;
-            e->max_hp = (int)(def->hp * ng_mult * el_mult * AREA_HP_MULT[a_idx] * stage_mult);
-            if (e->max_hp < 10) e->max_hp = 10;
+            float stage_mult = is_boss ? 1.0f : (0.90f + prog * 0.22f);
+            float hp_m = is_boss ? BOSS_HP_MULT[a_idx] : (AREA_HP_MULT[a_idx] * stage_mult);
+            e->max_hp = (int)(def->hp * ng_mult * el_mult * hp_m);
+            if (e->max_hp < 12) e->max_hp = 12;
             e->hp = e->max_hp;
             e->max_poise = (int)(def->poise * el_mult * AREA_POISE_MULT[a_idx] * stage_mult);
             if (e->max_poise < 12) e->max_poise = 12;
             e->poise = e->max_poise;
             e->grab_target = -1;
-            int cd = 20 + (i * 7) % 24 + AREA_CD_BONUS[a_idx];
-            e->ai_cd = (cd < 10) ? 10 : cd;
+            e->ai_cd = diff_ai_cd(g, 20 + (i * 7) % 20);
             e->boss_phase = 1;
             e->spawn_timer = 20;
             if (def->wclass != WPN_NONE) {
@@ -188,15 +213,43 @@ static void load_area(Game *g, int area_idx, int shrine_idx, int start_boss_rema
         return;
     }
 
-    /* Deterministic pre-generated enemy placements >= 1 full screen (~304-312px) clear of both Bonfires! */
+    /* Structured 3-Encounter Progression Curve per Area (cleanly spaced clear of Bonfires 0 & 1):
+     * - Area 0 (Ashen Slums):  7 foes, 1 Elite  — starts with 2 simple melee brawlers, builds up to mixed squad + Elite!
+     * - Area 1 (Bamboo Road):  8 foes, 2 Elites — agile opener -> Elite squad -> heavy Elite gatekeepers
+     * - Area 2 (Sunken Crypt): 9 foes, 2 Elites — 3x3 escalating undead squads
+     * - Area 3 (Obsidian Keep):10 foes, 3 Elites — relentless endgame gauntlet leading to Shadow Jimmy */
     uint32_t s = g->world_seed ^ ((uint32_t)(area_idx + 1) * 0x517CC1B7u);
     int base_def = area_idx * 6;
-    static const float ZONE_XS[9] = { 400, 458, 516, 574, 632, 690, 748, 804, 856 };
-    for (int k = 0; k < 9; k++) {
-        int d = base_def + (int)(hash_u32(s + (uint32_t)k * 31u) % 6);
-        int elite = (k == 4 || k == 8) ? 1 : 0; /* Guaranteed farmable Elites! */
+    static const float A0_XS[7]  = { 400, 446,  610, 654, 698,  846, 894 };
+    static const float A1_XS[8]  = { 395, 438,  585, 628, 670,  825, 868, 910 };
+    static const float A2_XS[9]  = { 390, 432, 474,  615, 656, 698,  830, 872, 914 };
+    static const float A3_XS[10] = { 385, 426, 468,  595, 636, 678,  805, 846, 886, 926 };
+    const float *xs = (area_idx == 0) ? A0_XS : (area_idx == 1) ? A1_XS : (area_idx == 2) ? A2_XS : A3_XS;
+    int count = (area_idx == 0) ? 7 : (area_idx == 1) ? 8 : (area_idx == 2) ? 9 : 10;
+
+    for (int k = 0; k < count; k++) {
+        uint32_t h = hash_u32(s + (uint32_t)k * 31u);
+        int sub = 0;
+        int elite = 0;
+        if (area_idx == 0) {
+            if (k < 2)      { sub = k; }                       /* Encounter 1: Ash Thug + Dao Brigand ONLY */
+            else if (k < 5) { sub = (int)(h % 5); }            /* Encounter 2: introduces Whip / Bomb / Bruiser */
+            else            { sub = 3 + (int)(h % 3); elite = (k == 6); } /* Encounter 3: Heavy + 1 Elite */
+        } else if (area_idx == 1) {
+            if (k < 2)      { sub = (int)(h % 3); }
+            else if (k < 5) { sub = (int)(h % 5); elite = (k == 4); }
+            else            { sub = 2 + (int)(h % 4); elite = (k == 7); }
+        } else if (area_idx == 2) {
+            if (k < 3)      { sub = (int)(h % 4); }
+            else if (k < 6) { sub = 1 + (int)(h % 5); elite = (k == 5); }
+            else            { sub = 2 + (int)(h % 4); elite = (k == 8); }
+        } else {
+            if (k < 3)      { sub = (int)(h % 4); }
+            else if (k < 6) { sub = 1 + (int)(h % 5); elite = (k == 5); }
+            else            { sub = 2 + (int)(h % 4); elite = (k == 8 || k == 9); }
+        }
         float ey = ROAD_TOP + 10.0f + (float)((hash_u32(s + (uint32_t)k * 97u) % 34));
-        spawn_enemy_slot(g, d, 0, elite, ZONE_XS[k], ey);
+        spawn_enemy_slot(g, base_def + sub, 0, elite, xs[k], ey);
     }
 
     /* Spawn the area's randomized Unique Artifact if not yet collected */
@@ -531,11 +584,11 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     if (p->invuln > 0 || p->state == ST_DEAD) return;
 
     /* Block/Parry removed — hits apply directly.
-     * Scale incoming enemy damage gently by area progression (easier opener -> tougher late areas). */
+     * Scale incoming enemy damage along the progression curve (gentler Area 0 -> lethal Area 3 & NG+). */
     {
-        static const float AREA_DMG_MULT[NUM_AREAS] = { 0.75f, 0.95f, 1.12f, 1.28f };
-        int a_idx = (g->area >= 0 && g->area < NUM_AREAS) ? g->area : 0;
-        dmg = (int)(dmg * AREA_DMG_MULT[a_idx]);
+        static const float AREA_DMG_MULT[NUM_AREAS] = { 0.72f, 0.92f, 1.12f, 1.30f };
+        float ng_dmg = 1.0f + g->ng_plus * 0.25f;
+        dmg = (int)(dmg * AREA_DMG_MULT[diff_area(g)] * ng_dmg);
         if (dmg < 1) dmg = 1;
     }
 
@@ -1355,11 +1408,11 @@ static void update_enemies(Game *g) {
                 e->hit_done = 1;
                 damage_player(g, def->dmg, 24, e->facing, 1, i);
             }
-            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (def->ai == AI_ASSASSIN) ? 26 : 36; }
+            if (e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = diff_ai_cd(g, (def->ai == AI_ASSASSIN) ? 26 : 36); }
             continue;
         }
         if (e->state == ST_SLAM) {
-            if (e->z <= 0.0f && e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = (e->boss_phase == 2) ? 28 : 40; }
+            if (e->z <= 0.0f && e->state_timer <= 0) { e->state = ST_IDLE; e->ai_cd = diff_ai_cd(g, (e->boss_phase == 2) ? 28 : 40); }
             continue;
         }
         if (e->state == ST_PUNCH1) {
@@ -1383,21 +1436,21 @@ static void update_enemies(Game *g) {
                     e->z = 2.0f; e->vz = 1.4f;
                 }
                 e->state = ST_IDLE;
-                e->ai_cd = (e->boss_phase == 2) ? 20 : 32;
+                e->ai_cd = diff_ai_cd(g, (e->boss_phase == 2) ? 20 : 32);
             }
             continue;
         }
 
-        /* Wake up enemies within 260px of player. Once awake, they may chase right into the bonfire! */
+        /* Wake up enemies encounter-by-encounter (185px aggro radius so encounters don't clump into 5v1!) */
         float dx = p->x - e->x, dy = p->y - e->y;
         float adx = fabsf(dx), ady = fabsf(dy);
-        if (adx > 260.0f && !e->is_boss) continue;
+        if (adx > 185.0f && !e->is_boss) continue;
         e->facing = (dx >= 0) ? 1 : -1;
 
-        if (e->ai_cd <= 0 && active_atks < 2) {
+        if (e->ai_cd <= 0 && active_atks < diff_max_atks(g)) {
             if (e->is_boss) {
                 int mv = e->boss_cycle % 3;
-                int wtime = (e->boss_phase == 2) ? 13 : 17;
+                int wtime = diff_windup(g, (e->boss_phase == 2) ? 13 : 17);
                 if (g->area == AREA_SLUMS) {
                     /* IRON OX ABOBO: Close Heavy Punch, Bull Charge (no deadzone!), Seismic Slam */
                     if (mv == 1 && adx > 34.0f && ady <= 18.0f) {
@@ -1444,31 +1497,31 @@ static void update_enemies(Game *g) {
                     }
                 }
             } else if (def->ai == AI_THROWER && adx < 130.0f && ady <= 14.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 18; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 18); active_atks++; continue;
             } else if (def->ai == AI_POKER && adx <= 44.0f && ady <= 13.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 14; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 14); active_atks++; continue;
             } else if (def->ai == AI_GUARD && adx <= 36.0f && ady <= 14.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 16; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 16); active_atks++; continue;
             } else if (def->ai == AI_ASSASSIN && ady <= 14.0f) {
                 if (adx < 34.0f && (e->boss_cycle++ & 1) == 0) {
                     /* Quick evasive backstep! */
                     e->vx = -e->facing * 3.6f; e->z = 3.0f; e->vz = 1.6f;
-                    e->ai_cd = 16; continue;
+                    e->ai_cd = diff_ai_cd(g, 16); continue;
                 } else if (adx >= 34.0f && adx < 105.0f) {
-                    e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 12; active_atks++; continue;
+                    e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = diff_windup(g, 12); active_atks++; continue;
                 } else if (adx <= 34.0f) {
-                    e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 11; active_atks++; continue;
+                    e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 11); active_atks++; continue;
                 }
             } else if (def->ai == AI_CHARGER && adx > 42.0f && adx < 125.0f && ady <= 12.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = 20; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_CHARGE; e->state_timer = diff_windup(g, 20); active_atks++; continue;
             } else if (def->ai == AI_JUMPER && adx < 85.0f && ady <= 16.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = 18; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_SLAM; e->state_timer = diff_windup(g, 18); active_atks++; continue;
             } else if (adx <= 28.0f && ady <= 11.0f) {
-                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = 15; active_atks++; continue;
+                e->state = ST_WINDUP; e->next_atk = ST_PUNCH1; e->state_timer = diff_windup(g, 15); active_atks++; continue;
             }
         }
 
-        float spd = def->speed * (e->boss_phase == 2 ? 1.25f : 1.0f);
+        float spd = def->speed * diff_speed_mult(g) * (e->boss_phase == 2 ? 1.25f : 1.0f);
         if (e->shock_timer > 0) spd *= 0.5f; /* MOD_THUNDER shock slows enemy! */
         int flank = (i & 1) ? 1 : -1;
         float dist = (def->ai == AI_THROWER) ? 95.0f :

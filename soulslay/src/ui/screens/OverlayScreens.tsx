@@ -29,141 +29,193 @@ export function RewardScreen({
   const [pickedCardName, setPickedCardName] = useState<string | null>(null);
   const [confirmSkip, setConfirmSkip] = useState(false);
   if (!r) return null;
+  const sourceNode = state.map.nodes[r.sourceNodeId];
+  const isChest = sourceNode?.type === 'treasure';
   const relicDef = r.relicDropId ? registry.relics[r.relicDropId] : null;
   const hasUnclaimed = (!r.relicClaimed && Boolean(relicDef)) || (!r.cardClaimed && r.cardChoices.length > 0);
   const bg = getBiomeBackdrop(state);
+  const headingText = isChest ? 'Treasure Found' : r.isBoss ? 'Boss Slain' : 'Victory';
 
   return (
     <div
-      className="center-stage art-backdrop spoils-stage"
+      className={`center-stage art-backdrop spoils-stage ${isChest ? 'spoils-is-chest' : ''} ${r.isBoss ? 'spoils-is-boss' : ''}`}
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.58) 0%, rgba(10,8,9,0.88) 100%), url(${bg})`,
+        backgroundImage: `radial-gradient(ellipse at 54% 46%, rgba(44,28,14,0.32) 0%, rgba(10,8,9,0.74) 64%, rgba(6,4,5,0.94) 100%), url(${bg})`,
       }}
     >
-      {/* Hand-Cut Dark Parchment Victory Banner + Sculpted Loot Medallions */}
-      <div className="spoils-banner">
-        <h2 className="spoils-heading">
-          {r.isBoss ? 'BOSS SLAIN' : 'VICTORY'}
-        </h2>
-      </div>
+      {/* SVG die-cut sticker contour filter matching TitleScreen & hero standees */}
+      <svg className="title-svg-filters" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="spoils-sticker-outline" x="-24%" y="-40%" width="148%" height="190%">
+            <feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="expanded" />
+            <feGaussianBlur in="expanded" stdDeviation="0.65" result="softened" />
+            <feComponentTransfer in="softened" result="rounded">
+              <feFuncA type="table" tableValues="0 0 1 1 1 1 1" />
+            </feComponentTransfer>
+            <feFlood floodColor="#f5e9d2" floodOpacity="0.98" result="rimColor" />
+            <feComposite in="rimColor" in2="rounded" operator="in" result="rim" />
+            <feMerge result="sticker">
+              <feMergeNode in="rim" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+            <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#ff9a2e" floodOpacity="0.45" />
+            <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#000000" floodOpacity="0.94" />
+          </filter>
+        </defs>
+      </svg>
 
-      <div className="spoils-loot-row">
-        <span className="spoils-token spoils-token-soul">
-          <SoulFlameIcon size={15} style={{ color: '#4ecdc4' }} />
-          +{r.soulsGained}
-        </span>
-        {r.recoveredBloodstainSouls > 0 && (
-          <span className="spoils-token spoils-token-blood">
-            <BloodDropIcon size={14} style={{ color: '#ff6b6b' }} />
-            +{r.recoveredBloodstainSouls}
-          </span>
-        )}
-        {r.relicPouchGained && (
-          <span className="spoils-token spoils-token-gold">
-            <CrownIcon size={14} style={{ color: '#f2c14e' }} />
-            +1 Slot
-          </span>
-        )}
-        {r.regionUnlockedLabel && (
-          <span className="spoils-token spoils-token-gold">
-            <ShrineIcon size={14} style={{ color: '#f2c14e' }} />
-            {r.regionUnlockedLabel}
-          </span>
-        )}
-      </div>
+      {/* Rotating golden / crimson god-rays bursting behind the spoils */}
+      <div className="spoils-godrays" aria-hidden="true" />
+      <div className="spoils-floor-vignette" aria-hidden="true" />
 
-      {/* Sculpted Relic Plaque */}
-      {relicDef && (() => {
-        const ownedRelic = state.relics.find((inst) => inst.defId === relicDef.id);
-        const curLvl = ownedRelic ? getRelicLevel(ownedRelic.copies) : 0;
-        const previewCopies = r.relicClaimed
-          ? (ownedRelic ? ownedRelic.copies : 1)
-          : ownedRelic
-            ? ownedRelic.copies + 1
-            : 1;
-        const previewLvl = getRelicLevel(previewCopies);
-        return (
-          <button
-            type="button"
-            className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : ''}`}
-            disabled={r.relicClaimed}
-            onClick={onClaimRelic}
-            data-testid="btn-claim-relic"
-          >
-            <span className="spoils-relic-crest">
-              <RelicArtIcon defId={relicDef.id} size={36} />
+      {/* Top Soulsborne Mist Slash Banner + Floating Soul/Bonus Glyphs */}
+      <div className="spoils-header-wrap">
+        <div className="spoils-mist-band">
+          <h2 className={`spoils-heading ${isChest ? 'is-treasure' : r.isBoss ? 'is-boss' : ''}`}>
+            {headingText}
+          </h2>
+        </div>
+
+        <div className="spoils-loot-row">
+          <span className="spoils-token spoils-token-soul">
+            <SoulFlameIcon size={18} style={{ color: '#5ce6da' }} />
+            +{r.soulsGained}
+          </span>
+          {r.recoveredBloodstainSouls > 0 && (
+            <span className="spoils-token spoils-token-blood">
+              <BloodDropIcon size={16} style={{ color: '#ff7b7b' }} />
+              +{r.recoveredBloodstainSouls}
             </span>
-            <div style={{ textAlign: 'left', minWidth: 0 }}>
-              <div className="spoils-relic-name">
-                {relicDef.name}
-                {!r.relicClaimed && ownedRelic && (
-                  <span className="spoils-relic-merge">
-                    Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'}
-                  </span>
-                )}
-              </div>
-              <div className="spoils-relic-desc">
-                {formatRelicDescription(relicDef, previewCopies)}
-              </div>
-              {r.relicMergeInfo?.merged && (
-                <div className="spoils-relic-merge">
-                  Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
-                </div>
-              )}
-              {r.relicMergeInfo?.dismantledForSouls && (
-                <div className="spoils-relic-merge" style={{ color: 'var(--gold)' }}>
-                  +✦ {r.relicMergeInfo.dismantledForSouls}
-                </div>
-              )}
-            </div>
-          </button>
-        );
-      })()}
+          )}
+          {r.relicPouchGained && (
+            <span className="spoils-token spoils-token-gold">
+              <CrownIcon size={16} style={{ color: '#f6d272' }} />
+              +1 Relic Slot
+            </span>
+          )}
+          {r.regionUnlockedLabel && (
+            <span className="spoils-token spoils-token-gold">
+              <ShrineIcon size={16} style={{ color: '#f6d272' }} />
+              {r.regionUnlockedLabel}
+            </span>
+          )}
+        </div>
+      </div>
 
-      {/* 3 Fanned Tabletop Reward Cards */}
-      {!r.cardClaimed && r.cardChoices.length > 0 && (
-        <div className="spoils-card-fan">
-          {r.cardChoices.map((cid, idx) => {
-            const def = registry.cards[cid];
-            if (!def) return null;
-            const mid = (r.cardChoices.length - 1) / 2;
-            const rel = idx - mid;
+      {/* Theatrical Game Stage: Centered spoils on treasure chests, Hero + Spoils on combat victory */}
+      <div className="spoils-theater">
+        {!isChest && (
+          <div className="spoils-actor-stage" aria-hidden="true">
+            <div className="spoils-actor-aura" />
+            <img
+              src={getHeroArt(state.classId)}
+              alt=""
+              className="spoils-hero-standee"
+              draggable={false}
+            />
+            <div className="spoils-actor-shadow" />
+          </div>
+        )}
+
+        <div className="spoils-loot-stage">
+          {/* Gleaming Floating Relic Showcase (Unboxed — hoverable glowing treasure) */}
+          {relicDef && (() => {
+            const ownedRelic = state.relics.find((inst) => inst.defId === relicDef.id);
+            const curLvl = ownedRelic ? getRelicLevel(ownedRelic.copies) : 0;
+            const previewCopies = r.relicClaimed
+              ? (ownedRelic ? ownedRelic.copies : 1)
+              : ownedRelic
+                ? ownedRelic.copies + 1
+                : 1;
+            const previewLvl = getRelicLevel(previewCopies);
             return (
-              <div
-                key={cid}
-                className="spoils-card-slot"
-                style={{
-                  '--fan-rot': `${rel * 3.2}deg`,
-                  '--fan-drop': `${Math.round(rel * rel * 4)}px`,
-                } as React.CSSProperties}
+              <button
+                type="button"
+                className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : 'unclaimed'}`}
+                disabled={r.relicClaimed}
+                onClick={onClaimRelic}
+                data-testid="btn-claim-relic"
               >
-                <CardView
-                  card={{ uid: `rew_${cid}`, defId: cid, upgrades: 0 }}
-                  def={def}
-                  onClick={() => {
-                    setPickedCardName(def.name);
-                    onClaimCard(cid);
-                  }}
-                />
-              </div>
+                <span className="spoils-relic-crest">
+                  <span className="spoils-relic-halo" aria-hidden="true" />
+                  <RelicArtIcon defId={relicDef.id} size={74} />
+                </span>
+                <div className="spoils-relic-info">
+                  <div className="spoils-relic-name">
+                    {relicDef.name}
+                    {!r.relicClaimed && ownedRelic && (
+                      <span className="spoils-relic-merge">
+                        Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'}
+                      </span>
+                    )}
+                    {!r.relicClaimed && !ownedRelic && (
+                      <span className="spoils-relic-claim-cue">✦ Claim</span>
+                    )}
+                    {r.relicClaimed && (
+                      <span className="spoils-relic-claimed-tag">✓ Claimed</span>
+                    )}
+                  </div>
+                  <div className="spoils-relic-desc">
+                    {formatRelicDescription(relicDef, previewCopies)}
+                  </div>
+                  {r.relicMergeInfo?.merged && (
+                    <div className="spoils-relic-merge">
+                      Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+                    </div>
+                  )}
+                  {r.relicMergeInfo?.dismantledForSouls && (
+                    <div className="spoils-relic-merge" style={{ color: 'var(--gold)' }}>
+                      +✦ {r.relicMergeInfo.dismantledForSouls}
+                    </div>
+                  )}
+                </div>
+              </button>
             );
-          })}
-        </div>
-      )}
+          })()}
 
-      {r.cardClaimed && pickedCardName && (
-        <div className="spoils-claimed-ribbon" data-testid="reward-card-claimed">
-          + {pickedCardName}
+          {/* 3 Fanned Tabletop Reward Cards */}
+          {!r.cardClaimed && r.cardChoices.length > 0 && (
+            <div className="spoils-cards-wrap">
+              <div className="spoils-cards-prompt">Choose a Card</div>
+              <div className="spoils-card-fan">
+                {r.cardChoices.map((cid, idx) => {
+                  const def = registry.cards[cid];
+                  if (!def) return null;
+                  const mid = (r.cardChoices.length - 1) / 2;
+                  const rel = idx - mid;
+                  return (
+                    <div
+                      key={cid}
+                      className="spoils-card-slot"
+                      style={{
+                        '--fan-rot': `${rel * 3.4}deg`,
+                        '--fan-drop': `${Math.round(rel * rel * 5)}px`,
+                      } as React.CSSProperties}
+                    >
+                      <CardView
+                        card={{ uid: `rew_${cid}`, defId: cid, upgrades: 0 }}
+                        def={def}
+                        onClick={() => {
+                          setPickedCardName(def.name);
+                          onClaimCard(cid);
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {r.cardClaimed && pickedCardName && (
+            <div className="spoils-claimed-ribbon" data-testid="reward-card-claimed">
+              ✦ Added {pickedCardName} to Deck
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="spoils-actions">
-        {!r.cardClaimed && r.cardChoices.length > 0 && !confirmSkip && (
-          <button type="button" className="spoils-skip-btn" onClick={() => onClaimCard(null)}>
-            Skip
-          </button>
-        )}
-
         {!confirmSkip ? (
           <button
             type="button"
@@ -177,11 +229,13 @@ export function RewardScreen({
             }}
             data-testid="btn-finish-reward"
           >
-            Proceed →
+            <SwordIcon size={18} className="spoils-proceed-sword" />
+            <span>{hasUnclaimed ? 'Skip' : 'Proceed'}</span>
+            <SwordIcon size={18} className="spoils-proceed-sword spoils-proceed-sword-r" />
           </button>
         ) : (
           <div className="spoils-skip-confirm" data-testid="reward-skip-confirm">
-            <span className="spoils-leave-label">Leave loot?</span>
+            <span className="spoils-leave-label">Leave unclaimed spoils?</span>
             <button type="button" className="spoils-skip-btn" onClick={() => setConfirmSkip(false)}>
               Stay
             </button>

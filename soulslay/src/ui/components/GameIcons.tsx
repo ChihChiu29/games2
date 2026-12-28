@@ -612,10 +612,66 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
   }
 }
 
+const RELIC_ART_IDS = new Set([
+  'ashen_ring',
+  'thief_signet',
+  'ember_prism',
+  'iron_bulwark',
+  'cinder_blade',
+  'serpent_idol',
+  'scholars_lens',
+  'thorn_crown',
+  'blood_chalice',
+  'ward_talisman',
+  'burning_blood',
+  'ring_of_the_snake',
+  'cracked_core',
+  'pure_water',
+  'bound_phylactery',
+  'divine_right',
+  'anchor',
+  'vajra',
+  'oddly_smooth_stone',
+  'bag_of_preparation',
+  'bag_of_marbles',
+  'red_mask',
+  'clockwork_souvenir',
+  'shuriken',
+  'kunai',
+  'ornamental_fan',
+  'bronze_scales',
+  'lantern',
+  'philosophers_stone',
+  'cursed_key',
+  'slavers_collar',
+  'black_blood',
+]);
+
 /**
- * Unwrapped, bespoke Dark Paper Cardboard SVG illustration for every Relic (NO circle wrapper!).
+ * Painted dark-fantasy relic illustration (256x256 transparent WebP under ./art/relics/).
+ * Falls back to legacy inline SVG only if an unknown relic ID is added later.
  */
 export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId: string }) {
+  if (RELIC_ART_IDS.has(defId)) {
+    return (
+      <img
+        src={`./art/relics/${defId}.webp`}
+        alt=""
+        width={size}
+        height={size}
+        draggable={false}
+        aria-hidden="true"
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'contain',
+          display: 'block',
+          ...rest.style,
+        }}
+        className={rest.className}
+      />
+    );
+  }
   switch (defId) {
     case 'ashen_ring':
       return (

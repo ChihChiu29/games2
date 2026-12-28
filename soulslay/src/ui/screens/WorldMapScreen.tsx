@@ -48,7 +48,7 @@ interface WorldMapScreenProps {
 
 const GAMING_ZOOM = 1.0;
 const OVERVIEW_ZOOM = 0.255;
-const HERO_SPEED = 275; // world units per second
+const HERO_SPEED = 165; // world units per second (~40% slower measured exploration pace)
 
 const CONTINENT_LABELS = [
   { idx: 0, label: 'I. Exordium', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2480 },
@@ -836,16 +836,73 @@ export function WorldMapScreen({
               <ellipse cx="195" cy="360" rx="145" ry="95" fill="url(#fogPuffSilver)" />
             </pattern>
 
+            {/* Organic curling fog edge filter so the lantern cutout dissolves like rolling mist */}
+            <filter id="worldFogEdge" x="-30%" y="-30%" width="160%" height="160%">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.014 0.018"
+                numOctaves="3"
+                seed="7"
+                result="edgeNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="edgeNoise"
+                scale="46"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+
+            {/* Layered fractal-noise billowing mist filter for realistic swirling fog texture */}
+            <filter id="worldFogMist" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.0045 0.0065"
+                numOctaves="4"
+                seed="11"
+                result="noise"
+              />
+              <feColorMatrix
+                in="noise"
+                type="matrix"
+                values="0 0 0 0 0.72
+                        0 0 0 0 0.68
+                        0 0 0 0 0.63
+                        0.45 0.35 0.2 0 -0.22"
+              />
+            </filter>
+
+            <filter id="worldFogMistFine" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.009 0.012"
+                numOctaves="3"
+                seed="29"
+                result="noise"
+              />
+              <feColorMatrix
+                in="noise"
+                type="matrix"
+                values="0 0 0 0 0.85
+                        0 0 0 0 0.81
+                        0 0 0 0 0.75
+                        0.4 0.35 0.25 0 -0.28"
+              />
+            </filter>
+
             {!isDev && (
               <mask id="worldFogMask">
                 <rect x="0" y="0" width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="white" />
-                {staticExploredFogCircles}
-                <circle
-                  cx={heroPos.x}
-                  cy={heroPos.y}
-                  r={FOG_LANTERN_RADIUS}
-                  fill="url(#fogSoftCutout)"
-                />
+                <g filter="url(#worldFogEdge)">
+                  {staticExploredFogCircles}
+                  <circle
+                    cx={heroPos.x}
+                    cy={heroPos.y}
+                    r={FOG_LANTERN_RADIUS}
+                    fill="url(#fogSoftCutout)"
+                  />
+                </g>
               </mask>
             )}
           </defs>
@@ -1147,7 +1204,7 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY — static dark veil + seamless drifting wisps) */}
+          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY — fractal-noise drifting fog) */}
           {!isDev && (
             <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
               <rect
@@ -1155,15 +1212,16 @@ export function WorldMapScreen({
                 y="0"
                 width={WORLD_WIDTH}
                 height={WORLD_HEIGHT}
-                fill="#1d1917"
-                fillOpacity="0.93"
+                fill="#191614"
+                fillOpacity="0.88"
               />
               <rect
                 x="-640"
                 y="-640"
                 width={WORLD_WIDTH + 1280}
                 height={WORLD_HEIGHT + 1280}
-                fill="url(#worldFogBanks)"
+                filter="url(#worldFogMist)"
+                opacity="0.72"
                 className="world-fog-drift-slow"
               />
               <rect
@@ -1171,8 +1229,8 @@ export function WorldMapScreen({
                 y="-480"
                 width={WORLD_WIDTH + 960}
                 height={WORLD_HEIGHT + 960}
-                fill="url(#worldFogWisps)"
-                opacity="0.72"
+                filter="url(#worldFogMistFine)"
+                opacity="0.52"
                 className="world-fog-drift-fast"
               />
             </g>

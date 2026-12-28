@@ -1861,149 +1861,370 @@ a:focus-visible,
   text-shadow: 0 1px 3px #000;
 }
 
-/* Spoils / Victory Tabletop Stage (Hand-Cut Parchment & Forged Seals — ZERO Officeware!) */
+/* Spoils / Treasure Theatrical Game Stage (Hero + Chest + God-Rays + Die-Cut Actions — ZERO Officeware!) */
 .spoils-stage {
-  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  justify-content: space-between;
+  padding: clamp(42px, 7vh, 66px) clamp(18px, 4vw, 48px) clamp(18px, 3.6vh, 32px);
+  gap: 10px;
 }
 
-.spoils-banner {
-  padding: 9px 44px;
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(255, 224, 150, 0.22), transparent 68%),
-    linear-gradient(180deg, rgba(46, 28, 18, 0.94) 0%, rgba(22, 13, 9, 0.97) 100%);
-  border: none;
-  box-shadow:
-    inset 0 0 0 1.5px rgba(212, 166, 86, 0.78),
-    inset 0 0 0 4px rgba(24, 14, 9, 0.72),
-    inset 0 0 0 5px rgba(176, 132, 62, 0.45);
-  clip-path: polygon(
-    18px 0%, 38% 1px, 66% 0%, calc(100% - 18px) 1px,
-    100% 50%, calc(100% - 18px) 100%, 60% calc(100% - 1px),
-    32% 100%, 18px calc(100% - 1px), 0% 50%
+.spoils-godrays {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(1100px, 120vw);
+  height: min(1100px, 120vw);
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 206, 108, 0.085) 0deg 8deg,
+    transparent 8deg 24deg
   );
-  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.85));
+  -webkit-mask-image: radial-gradient(circle at center, #000 0%, rgba(0, 0, 0, 0.55) 36%, transparent 66%);
+  mask-image: radial-gradient(circle at center, #000 0%, rgba(0, 0, 0, 0.55) 36%, transparent 66%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 0;
+  animation: spoils-rays-spin 52s linear infinite;
+}
+
+.spoils-is-boss .spoils-godrays {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(236, 76, 48, 0.11) 0deg 8deg,
+    transparent 8deg 24deg
+  );
+}
+
+@keyframes spoils-rays-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.spoils-floor-vignette {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  background: linear-gradient(180deg, transparent 0%, rgba(8, 6, 6, 0.52) 55%, rgba(5, 4, 4, 0.88) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.spoils-header-wrap {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Sweeping Soulsborne horizontal ink-mist slash fading smoothly at both ends */
+.spoils-mist-band {
+  width: min(680px, 92vw);
+  padding: 6px 24px 8px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(12, 8, 7, 0.58) 18%,
+    rgba(16, 10, 8, 0.78) 50%,
+    rgba(12, 8, 7, 0.58) 82%,
+    transparent 100%
+  );
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent 8%, rgba(232, 184, 92, 0.58) 50%, transparent 92%) 1;
 }
 
 .spoils-heading {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #f6d488;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(34px, 4.6vw, 52px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8de9a;
+  text-shadow:
+    0 3px 14px rgba(0, 0, 0, 0.98),
+    0 0 28px rgba(238, 162, 52, 0.58);
+}
+
+.spoils-heading.is-treasure {
+  color: #ffe694;
+  text-shadow:
+    0 3px 16px rgba(0, 0, 0, 0.98),
+    0 0 34px rgba(248, 182, 46, 0.72);
+}
+
+.spoils-heading.is-boss {
+  color: #ff9f88;
+  text-shadow:
+    0 3px 16px rgba(0, 0, 0, 0.98),
+    0 0 34px rgba(212, 48, 32, 0.75);
 }
 
 .spoils-loot-row {
   display: flex;
-  gap: 10px;
+  gap: 22px;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
 }
 
 .spoils-token {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 15px;
+  gap: 6px;
+  padding: 2px 4px;
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 16.5px;
   font-weight: 800;
   white-space: nowrap;
-  background: linear-gradient(180deg, rgba(36, 26, 20, 0.92) 0%, rgba(18, 13, 10, 0.96) 100%);
+  background: transparent;
   border: none;
-  box-shadow: inset 0 0 0 1.5px rgba(186, 142, 74, 0.55);
-  clip-path: polygon(9px 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0% 50%);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+  text-shadow: 0 2px 10px #000, 0 0 12px rgba(0, 0, 0, 0.95);
 }
 
 .spoils-token-soul {
   color: #7df0e6;
-  box-shadow: inset 0 0 0 1.5px rgba(78, 205, 196, 0.62);
+  filter: drop-shadow(0 0 10px rgba(78, 205, 196, 0.6));
 }
 
 .spoils-token-blood {
   color: #ff9c9c;
-  box-shadow: inset 0 0 0 1.5px rgba(224, 92, 92, 0.65);
+  filter: drop-shadow(0 0 10px rgba(224, 92, 92, 0.6));
 }
 
 .spoils-token-gold {
-  color: #f6d488;
-  box-shadow: inset 0 0 0 1.5px rgba(242, 193, 78, 0.7);
+  color: #f8d886;
+  filter: drop-shadow(0 0 10px rgba(242, 193, 78, 0.65));
 }
 
+/* Theatrical 2-Column Game Stage: Victorious Hero (+ Chest) facing the Spoils */
+.spoils-theater {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1080px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(22px, 4vw, 56px);
+}
+
+.spoils-actor-stage {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 10px;
+}
+
+.spoils-actor-aura {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(248, 184, 68, 0.28) 0%, rgba(212, 112, 32, 0.08) 52%, transparent 74%);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
+.spoils-hero-standee {
+  position: relative;
+  z-index: 2;
+  height: clamp(178px, 34vh, 265px);
+  width: auto;
+  display: block;
+  object-fit: contain;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 18px rgba(242, 186, 72, 0.25));
+  animation: idle-breathe 3.6s ease-in-out infinite;
+}
+
+.spoils-chest-wrap {
+  position: relative;
+  z-index: 3;
+  margin-left: -26px;
+  margin-bottom: -4px;
+}
+
+.spoils-chest-glow {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  width: 150px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 118, 0.62) 0%, rgba(242, 148, 36, 0.22) 50%, transparent 74%);
+  filter: blur(10px);
+  pointer-events: none;
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
+
+.spoils-chest-art {
+  position: relative;
+  width: clamp(92px, 11vw, 128px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 18px rgba(255, 206, 86, 0.45));
+  animation: idle-breathe 3.9s ease-in-out infinite;
+}
+
+.spoils-actor-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 112%;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(4, 3, 2, 0.9) 0%, rgba(4, 3, 2, 0.45) 58%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.spoils-loot-stage {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Unboxed floating relic treasure showcase */
 .spoils-relic-medallion {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  max-width: min(440px, 90vw);
-  padding: 10px 22px 10px 14px;
-  background:
-    radial-gradient(ellipse at 14% 50%, rgba(242, 193, 78, 0.16), transparent 55%),
-    linear-gradient(180deg, #f0dfc0 0%, #d4ba88 100%);
+  gap: 22px;
+  max-width: min(620px, 92vw);
+  padding: 12px 24px;
+  background: radial-gradient(ellipse at 22% 50%, rgba(255, 204, 88, 0.2) 0%, rgba(18, 12, 8, 0.32) 56%, transparent 82%);
   border: none;
-  color: #26160a;
+  color: #f2e4c8;
   cursor: pointer;
-  box-shadow:
-    inset 0 0 0 2px #7a5429,
-    inset 0 0 0 4.5px rgba(248, 236, 208, 0.72),
-    inset 0 0 0 5.5px rgba(105, 68, 28, 0.5);
-  clip-path: polygon(
-    12px 0%, calc(100% - 12px) 1px, 100% 12px,
-    calc(100% - 1px) calc(100% - 12px), calc(100% - 12px) 100%,
-    12px calc(100% - 1px), 0% calc(100% - 12px), 1px 12px
-  );
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85));
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.16s ease, filter 0.16s ease;
 }
 
-.spoils-relic-medallion:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.03);
-  filter: drop-shadow(0 10px 22px rgba(242, 193, 78, 0.48)) brightness(1.04);
+.spoils-relic-medallion.unclaimed:hover:not(:disabled) {
+  transform: translateY(-4px) scale(1.035);
+  filter: drop-shadow(0 0 24px rgba(255, 206, 88, 0.65)) brightness(1.08);
 }
 
 .spoils-relic-medallion.claimed {
-  opacity: 0.58;
-  filter: grayscale(0.45) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+  opacity: 0.56;
+  filter: grayscale(0.4);
   cursor: default;
 }
 
 .spoils-relic-crest {
-  width: 46px;
-  height: 46px;
+  position: relative;
+  width: 88px;
+  height: 88px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #473220 0%, #1e130b 100%);
-  border: 2px solid #b58638;
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85);
   display: flex;
   align-items: center;
   justify-content: center;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 20px rgba(255, 204, 82, 0.55));
+}
+
+.spoils-relic-medallion.unclaimed .spoils-relic-crest {
+  animation: spoils-float 2.8s ease-in-out infinite;
+}
+
+@keyframes spoils-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.spoils-relic-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 108, 0.36) 0%, rgba(242, 152, 36, 0.14) 55%, transparent 74%);
+  pointer-events: none;
+}
+
+.spoils-relic-info {
+  text-align: left;
+  min-width: 0;
 }
 
 .spoils-relic-name {
-  font-family: var(--font-display);
-  font-weight: 900;
-  color: #361908;
-  font-size: 13.5px;
+  font-family: 'Almendra', var(--font-display);
+  font-weight: 700;
+  color: #ffe6a6;
+  font-size: 28px;
+  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
+  text-shadow: 0 2px 12px #000, 0 0 16px rgba(242, 172, 54, 0.48);
+}
+
+.spoils-relic-claim-cue {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffe07d;
+  text-shadow: 0 0 12px rgba(255, 202, 72, 0.85), 0 2px 6px #000;
+  animation: pulse-soft 1.8s ease-in-out infinite;
+}
+
+.spoils-relic-claimed-tag {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7df0e6;
 }
 
 .spoils-relic-merge {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
-  color: #166a64;
+  color: #7df0e6;
+  text-shadow: 0 2px 6px #000;
 }
 
 .spoils-relic-desc {
-  font-size: 11.5px;
-  color: #4a2d16;
-  line-height: 1.3;
-  margin-top: 2px;
+  font-size: 16px;
+  color: #e9dcc4;
+  line-height: 1.38;
+  margin-top: 4px;
+  text-shadow: 0 2px 8px #000, 0 0 10px rgba(0, 0, 0, 0.95);
+}
+
+.spoils-cards-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.spoils-cards-prompt {
+  font-family: 'Almendra', var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: rgba(242, 214, 152, 0.82);
+  text-shadow: 0 2px 8px #000;
 }
 
 .spoils-card-fan {
@@ -2011,98 +2232,129 @@ a:focus-visible,
   align-items: flex-end;
   justify-content: center;
   gap: 14px;
-  padding: 12px 10px 8px;
+  padding: 10px 10px 6px;
 }
 
 .spoils-card-slot {
   transform: translateY(var(--fan-drop, 0px)) rotate(var(--fan-rot, 0deg));
-  transition: transform 0.15s ease, filter 0.15s ease;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.86));
+  transition: transform 0.16s ease, filter 0.16s ease;
 }
 
 .spoils-card-slot:hover {
   z-index: 6;
-  transform: translateY(calc(var(--fan-drop, 0px) - 10px)) rotate(0deg) scale(1.06);
-  filter: drop-shadow(0 12px 22px rgba(242, 193, 78, 0.45));
+  transform: translateY(calc(var(--fan-drop, 0px) - 14px)) rotate(0deg) scale(1.08);
+  filter: drop-shadow(0 16px 26px rgba(248, 198, 78, 0.58));
 }
 
 .spoils-claimed-ribbon {
-  padding: 6px 22px;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 800;
+  padding: 4px 10px;
+  font-family: 'Almendra', var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
   color: #7df0e6;
-  background: linear-gradient(180deg, rgba(24, 42, 40, 0.92) 0%, rgba(12, 24, 24, 0.96) 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(78, 205, 196, 0.65);
-  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.75));
+  background: transparent;
+  text-shadow: 0 2px 10px #000, 0 0 16px rgba(78, 205, 196, 0.62);
 }
 
 .spoils-actions {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 32px;
   margin-top: 2px;
 }
 
-.spoils-proceed-btn,
-.spoils-skip-btn,
-.spoils-leave-btn {
+/* Die-cut sticker-outlined Proceed action matching the Title Screen menu craft */
+.spoils-proceed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: transparent;
   border: none;
-  border-radius: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: #ffe39c;
+  -webkit-text-stroke: 2.2px #1b0d09;
+  paint-order: stroke fill;
+  font-family: 'Almendra', var(--font-display);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
-  transition: transform 0.13s ease, filter 0.13s ease;
+  filter: url(#spoils-sticker-outline);
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
-.spoils-proceed-btn {
-  padding: 10px 32px;
-  font-size: 13.5px;
-  color: #fff5dc;
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(255, 206, 122, 0.28), transparent 65%),
-    linear-gradient(180deg, #b87624 0%, #7d4711 68%, #4d2908 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(248, 212, 134, 0.85);
+.spoils-proceed-sword {
+  color: #f0b860;
+  stroke: #1b0d09;
+  stroke-width: 1.4px;
+  paint-order: stroke fill;
+}
+
+.spoils-proceed-sword-r {
+  transform: scaleX(-1);
+}
+
+.spoils-proceed-btn:hover {
+  color: #fff2c4;
+  transform: translateY(-2px) scale(1.06);
+}
+
+.spoils-skip-btn,
+.spoils-leave-btn {
+  background: transparent;
+  border: none;
+  font-family: 'Almendra', var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  padding: 4px 10px;
+  transition: transform 0.14s ease, color 0.14s ease, filter 0.14s ease;
 }
 
 .spoils-skip-btn {
-  padding: 8px 22px;
-  font-size: 12px;
-  color: #dfd2be;
-  background: linear-gradient(180deg, #3c3026 0%, #221a14 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(176, 146, 102, 0.55);
+  font-size: 19px;
+  color: #cfc0a4;
+  text-shadow: 0 2px 8px #000;
 }
 
 .spoils-leave-btn {
-  padding: 8px 22px;
-  font-size: 12px;
-  color: #fff2df;
-  background: linear-gradient(180deg, #a63222 0%, #661710 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(242, 180, 120, 0.72);
+  font-size: 20px;
+  color: #ff9c8a;
+  text-shadow: 0 2px 10px #000, 0 0 14px rgba(224, 72, 48, 0.55);
 }
 
-.spoils-proceed-btn:hover,
+@media (max-width: 820px) {
+  .spoils-theater {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .spoils-hero-standee {
+    height: clamp(120px, 22vh, 168px);
+  }
+  .spoils-chest-art {
+    width: 78px;
+  }
+}
+
 .spoils-skip-btn:hover,
 .spoils-leave-btn:hover {
-  transform: translateY(-2px) scale(1.03);
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9)) brightness(1.12);
+  transform: translateY(-2px) scale(1.05);
+  color: #fff2d4;
+  filter: drop-shadow(0 0 12px rgba(248, 196, 86, 0.55));
 }
 
 .spoils-skip-confirm {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 16px;
-  background: linear-gradient(180deg, rgba(38, 24, 18, 0.92) 0%, rgba(20, 12, 9, 0.96) 100%);
+  gap: 14px;
+  padding: 4px 12px;
+  background: linear-gradient(90deg, transparent 0%, rgba(16, 10, 8, 0.72) 20%, rgba(16, 10, 8, 0.72) 80%, transparent 100%);
   border: none;
-  box-shadow: inset 0 0 0 1.5px rgba(196, 142, 74, 0.55);
-  clip-path: polygon(10px 0%, calc(100% - 10px) 0%, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0% 50%);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8));
 }
 
 .spoils-leave-label {

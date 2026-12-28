@@ -144,11 +144,14 @@ typedef struct {
     const char *name;
     uint8_t     base_dmg;
     uint8_t     base_dur;
-    uint8_t     combo_len;       /* 1 (Bomb), 2 (Hammer/Whip), 3 (most), 4 (Claws/Sai) */
-    float       walk_speed_mult; /* Subtle weight feel: Hammer 0.90x, Claws/Sai 1.06x, most 1.0x */
-    AttackStep  steps[4];        /* Ground J combo chain */
-    AttackStep  air_step;        /* Jump + J attack */
-    AttackStep  dash_step;       /* Optional forward-step/running J attack */
+    uint8_t     combo_len;       /* R1 (J) chain length: 1..4 */
+    float       walk_speed_mult; /* Subtle weight feel: Hammer 0.90x, Claws 1.06x, most 1.0x */
+    AttackStep  r1_steps[4];     /* J (R1): Light combo chain */
+    AttackStep  r2_step;         /* K (R2): Signature heavy / utility attack (cross-cancellable from R1!) */
+    AttackStep  l2_art;          /* I (L2): Built-in Weapon Art (heavy Chi cost: 45..65 Chi) */
+    uint8_t     l2_chi_cost;     /* Chi cost for I Weapon Art (45..65) */
+    const char *l2_name;         /* Floating callout name for Weapon Art */
+    AttackStep  air_step;        /* L + J: Air weapon attack (L + K remains Flying Jump Kick) */
 } WeaponDef;
 ```
 
@@ -191,9 +194,14 @@ Every weapon must have an unmistakable **silhouette**, **rhythm**, **signature m
 | **10. SHIELD** (Iron Buckler) | 2 | P1: `5/5/10`<br>P2: `7/6/13` | `26 / 32` | **Aggressive Battering Ram** (replaces legacy block role). P1 **Armored Bash** (`armor_frames=5`, forward lunge, huge poise damage `32`, shoves & breaks enemy guards). P2 **Shield Charge Slam** (`armor_frames=6`, bowls through enemies with `KNOCKDOWN` + `"BASH!"`). |
 | **11. ODACHI** *(Verified Benchmark)* | 3 | P1: `5/4/9`<br>P2: `5/4/10`<br>P3: `8/5/14` | `44 / 46 / 52` | **Great Katana Showcase.** Weighty *Double Dragon* cadence: P1 horizontal draw slash → P2 rising reverse slash → P3 overhead Heaven Cleave (`KNOCKDOWN`). Tip sweet-spot (`dx >= 28px`) deals bonus impact; full 5-pose `get_hand_socket()` integration across all standing/moving/hurt sprites + `WZ_BEHIND`/`WZ_FRONT` layering. |
 
-### 4.1 Seamless Unarmed Kick Integration (`K` Button)
-Pressing `K` (Kick) ALWAYS executes the hero's martial-arts leg moves (`ST_KICK1` thrust shove, `ST_KICK2` roundhouse sweep, `ST_AIR_KICK` flying dive kick) with the weapon tucked/hidden (`socket.visible = 0` or `WZ_BEHIND` off-hand).
-- **Cross-cancel synergy:** Allow cancelling `P1`/`P2` (Weapon) directly into `K1` (Kick Shove) or `K2` (Sweep) at `cancel_at`, enabling seamless martial-arts + weapon strings (e.g., *Dao Slash → Dao Slash → Roundhouse Kick* to knock away flankers without burning durability on the finisher).
+### 4.1 Armed `J` (`R1`) / `K` (`R2`) / `I` (`L2` Weapon Art) & Chi Economy
+- **Unarmed (`WPN_NONE` / `FISTS`):** Preserves classic *Double Dragon* controls (`J` = Punch 1-2-Uppercut, `K` = Kick Shove / Roundhouse Sweep, `L + K` = Flying Jump Kick, `I` = *Perseverance* poise aura).
+- **Armed:**
+  - **`J` (`R1` Light Attack):** 1–4 hit weapon combo chain (`r1_steps[]`), combo-locking hitstun on openers.
+  - **`K` (`R2` Heavy / Signature Attack):** Weapon's unique heavy or utility move (`r2_step`), **cross-cancellable** out of `R1` (`J → K` or `J → J → K`) at `cancel_at`.
+  - **`I` (`L2` Weapon Art):** Weapon's built-in *Dark Souls* signature art (`l2_art`), costing **`45–65 Chi`**.
+  - **`L + K`:** Remains universal **Flying Jump Kick** (weapon hidden `visible = 0`) so aerial crowd control always feels crisp.
+- **Slow Chi Economy (Earned Resource):** Passive Chi regen is intentionally slow (`1 Chi` every `18–24f`, boosted slightly by `SPI` / `ART_CHI_VESSEL`). Players primarily build Chi by landing melee `R1`/`R2` hits (`+3..+6 Chi`, highest on bare fists), making `I` Weapon Arts and Martial Skills genuine high-stakes spenders rather than spammable buttons.
 
 ---
 

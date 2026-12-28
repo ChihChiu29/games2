@@ -1,5 +1,5 @@
 {
-  "count": 12,
+  "count": 16,
   "weapons": [
     {
       "id": 0,
@@ -10,80 +10,108 @@
     },
     {
       "id": 1,
-      "enum": "WPN_DAO",
-      "name": "DAO",
-      "base_dmg": 10,
-      "base_dur": 16
+      "enum": "WPN_LONGSWORD",
+      "name": "LONGSWD",
+      "base_dmg": 12,
+      "base_dur": 20
     },
     {
       "id": 2,
       "enum": "WPN_KATANA",
       "name": "KATANA",
       "base_dmg": 13,
-      "base_dur": 12
+      "base_dur": 15
     },
     {
       "id": 3,
-      "enum": "WPN_STAFF",
-      "name": "STAFF",
-      "base_dmg": 9,
-      "base_dur": 22
+      "enum": "WPN_ODACHI",
+      "name": "ODACHI",
+      "base_dmg": 16,
+      "base_dur": 18
     },
     {
       "id": 4,
-      "enum": "WPN_HALBERD",
-      "name": "HALBRD",
-      "base_dmg": 16,
-      "base_dur": 14
+      "enum": "WPN_CLAYMORE",
+      "name": "CLAYMORE",
+      "base_dmg": 17,
+      "base_dur": 16
     },
     {
       "id": 5,
+      "enum": "WPN_ESTOC",
+      "name": "ESTOC",
+      "base_dmg": 10,
+      "base_dur": 18
+    },
+    {
+      "id": 6,
+      "enum": "WPN_CLAWS",
+      "name": "CLAWS",
+      "base_dmg": 11,
+      "base_dur": 16
+    },
+    {
+      "id": 7,
+      "enum": "WPN_TWINBLADE",
+      "name": "TWINBLD",
+      "base_dmg": 12,
+      "base_dur": 17
+    },
+    {
+      "id": 8,
+      "enum": "WPN_IRON_BO",
+      "name": "IRON BO",
+      "base_dmg": 10,
+      "base_dur": 24
+    },
+    {
+      "id": 9,
+      "enum": "WPN_HALBERD",
+      "name": "HALBERD",
+      "base_dmg": 15,
+      "base_dur": 16
+    },
+    {
+      "id": 10,
+      "enum": "WPN_GREAT_AXE",
+      "name": "GRT AXE",
+      "base_dmg": 19,
+      "base_dur": 13
+    },
+    {
+      "id": 11,
+      "enum": "WPN_WAR_HAMMER",
+      "name": "HAMMER",
+      "base_dmg": 18,
+      "base_dur": 12
+    },
+    {
+      "id": 12,
+      "enum": "WPN_SHIELD",
+      "name": "BUCKLER",
+      "base_dmg": 9,
+      "base_dur": 26
+    },
+    {
+      "id": 13,
       "enum": "WPN_WHIP",
       "name": "WHIP",
       "base_dmg": 11,
       "base_dur": 15
     },
     {
-      "id": 6,
-      "enum": "WPN_CLAWS",
-      "name": "CLAWS",
+      "id": 14,
+      "enum": "WPN_CHAKRAM",
+      "name": "CHAKRAM",
       "base_dmg": 12,
-      "base_dur": 14
+      "base_dur": 16
     },
     {
-      "id": 7,
-      "enum": "WPN_HAMMER",
-      "name": "HAMMER",
-      "base_dmg": 18,
-      "base_dur": 11
-    },
-    {
-      "id": 8,
-      "enum": "WPN_SAI",
-      "name": "SAI",
-      "base_dmg": 10,
-      "base_dur": 18
-    },
-    {
-      "id": 9,
-      "enum": "WPN_BOMB",
-      "name": "BOMB",
+      "id": 15,
+      "enum": "WPN_GOURD",
+      "name": "GOURD",
       "base_dmg": 28,
-      "base_dur": 5
-    },
-    {
-      "id": 10,
-      "enum": "WPN_SHIELD",
-      "name": "SHIELD",
-      "base_dmg": 7,
-      "base_dur": 26
-    },
-    {
-      "id": 11,
-      "enum": "WPN_ODACHI",
-      "name": "ODACHI",
-      "base_dmg": 16,
-      "base_dur": 18
+      "base_dur": 6
     }
   ]
 }

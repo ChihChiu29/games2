@@ -218,6 +218,7 @@ uint16_t input_poll(void) {
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_A))             m |= IN_JMP;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER))  m |= IN_WPN_PREV;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) m |= IN_WPN_NEXT;
+        if (SDL_GameControllerGetAxis(g_pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 10000) m |= IN_ART;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_START))         m |= IN_START;
         if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_BACK))          m |= IN_ESC;
     }
@@ -229,6 +230,7 @@ uint16_t input_poll(void) {
     if (k[SDL_SCANCODE_J] || k[SDL_SCANCODE_Z])      m |= IN_PUNCH;
     if (k[SDL_SCANCODE_K] || k[SDL_SCANCODE_X])      m |= IN_KICK;
     if (k[SDL_SCANCODE_L] || k[SDL_SCANCODE_SPACE])  m |= IN_JMP;
+    if (k[SDL_SCANCODE_I])                           m |= IN_ART;
     if (k[SDL_SCANCODE_Q] || k[SDL_SCANCODE_U])      m |= IN_WPN_PREV;
     if (k[SDL_SCANCODE_E] || k[SDL_SCANCODE_O])      m |= IN_WPN_NEXT;
     if (k[SDL_SCANCODE_RETURN])                      m |= IN_START;
@@ -309,6 +311,18 @@ void sound_play(SfxId id) {
         case SFX_HURT:    vc->freq = 150; vc->vol = 0.28f; vc->wave = 0; vc->ttl = 2800; break;
         case SFX_LEVELUP: vc->freq = 1046;vc->vol = 0.30f; vc->wave = 1; vc->ttl = 6400; break;
         case SFX_BOSS:    vc->freq = 120; vc->vol = 0.34f; vc->wave = 1; vc->ttl = 6800; break;
+        case SFX_WHOOSH_LIGHT: vc->freq = 360; vc->vol = 0.16f; vc->wave = 3; vc->ttl = 1100; break;
+        case SFX_WHOOSH_BLADE: vc->freq = 540; vc->vol = 0.18f; vc->wave = 3; vc->ttl = 1400; break;
+        case SFX_WHOOSH_POLE:  vc->freq = 280; vc->vol = 0.18f; vc->wave = 3; vc->ttl = 1600; break;
+        case SFX_WHOOSH_HEAVY: vc->freq = 160; vc->vol = 0.22f; vc->wave = 3; vc->ttl = 2100; break;
+        case SFX_WHIP_CRACK:   vc->freq = 780; vc->vol = 0.28f; vc->wave = 3; vc->ttl = 1400; break;
+        case SFX_HIT_FLESH:    vc->freq = 180; vc->vol = 0.30f; vc->wave = 3; vc->ttl = 1800; break;
+        case SFX_HIT_SLASH:    vc->freq = 720; vc->vol = 0.26f; vc->wave = 1; vc->ttl = 1900; break;
+        case SFX_HIT_POLE:     vc->freq = 240; vc->vol = 0.28f; vc->wave = 0; vc->ttl = 2000; break;
+        case SFX_HIT_CRUSH:    vc->freq = 95;  vc->vol = 0.38f; vc->wave = 3; vc->ttl = 3200; break;
+        case SFX_HIT_SNAP:     vc->freq = 860; vc->vol = 0.26f; vc->wave = 3; vc->ttl = 1500; break;
+        case SFX_HIT_CLANK:    vc->freq = 420; vc->vol = 0.26f; vc->wave = 0; vc->ttl = 1800; break;
+        case SFX_WPN_BREAK:    vc->freq = 210; vc->vol = 0.34f; vc->wave = 3; vc->ttl = 3600; break;
     }
     SDL_UnlockAudioDevice(g_audio_dev);
 }

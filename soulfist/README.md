@@ -4,9 +4,10 @@ A 2.5D belt-scrolling beat-'em-up × Soulslike rendered in the exact **1990 Game
 
 ## Controls (`WASD + IJKL`)
 - **`WASD`** (or Arrows): 2.5D Movement
-- **`J`**: Punch / Weapon Swing / Grab-Knee-Throw / Interact with Shrine or Drop
-- **`K`**: Kick / Heavy Sweep / Flying Jump Kick (also deletes save slot on Title / drops weapon in Bag)
-- **`L`** (or `Space`): Jump
+- **`J`**: `R1` Light Attack (1–4 hit weapon combo / Punch 1-2-Uppercut) / Grab-Knee-Throw / Interact with Shrine or Drop
+- **`K`**: `R2` Heavy / Signature Weapon Attack (cross-cancellable from `R1`; Martial Kick Shove unarmed; Flying Jump Kick with `L+K`)
+- **`I`** (or Gamepad L2): `L2` Built-in **Weapon Art** (`45–65 Chi`)
+- **`L`** (or `Space`): Jump (`L+J` = Air Weapon Attack, `L+K` = Flying Jump Kick)
 - **`Q` / `E`** (or `U` / `O`): Cycle 10-slot BotW Weapon Bag (or switch 4-color Theme Palette on Title!)
 - **`TAB` / `M`**: Open in-game **Gear, Skills & Relics** loadout screen anytime
 - **`ESC`**: Pause (`RESUME`, `GEAR & SKILLS`, `THEME PALETTE`, `SAVE & QUIT`)
@@ -29,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.55:** Implemented the complete 3-phase **Poses → Skills → Weapons** overhaul via `flash` subagents:
+  - **Poses (`design/poses.md`):** Added 6 new `24×28` hero sprites (`HERO_COIL`, `HERO_DASH`, `HERO_SLAM`, `HERO_SPIN`, `HERO_SWEEP`, `HERO_RECOVER`), `POSE_DEFS[14]` across 4 `WeaponCarryMode`s (`CARRY_LEAD_SWING`, `CARRY_BACK_TUCK`, `CARRY_TRAIL`, `CARRY_BRACE`), `WeaponSpriteMeta`, and `draw_hero_with_weapon()` (retiring `weapon_visible = 0` so weapons stay visibly carried during skills, kicks, and knockdowns).
+  - **12 Motion Skills (`design/skills.md`):** Implemented data-driven `SKILL_DEFS[13]` (`18–35 Chi`) with `PoseKey[5]` timelines, `MOD_SWIFT` runtime frame-window shift, `PKEY_FLIP_4F`, `PKEY_ADVANCE_ON_HIT`, `SK_VAULT_KICK` hit-confirm back-vault, `SK_SHATTER_PALM` projectile deletion, `SK_GALE_SLIDE` `evade_high`, `SK_METEOR_DROP` landing trigger, and `SK_EARTH_STOMP` ground-only launch ring.
+  - **16 Weapons & `R1`/`R2`/`L2` (`design/weapons.md`):** Migrated `WeaponClass` to all 16 distinct weapons (`WPN_NONE`..`WPN_GOURD`), wired `IN_ART` (`I` / Gamepad L2), implemented `WEAPON_DEFS[16]` + bespoke `WBEH_*` mechanics + 5 new weapon sprites (`CLAYMORE`, `ESTOC`, `TWINBLADE`, `GREAT_AXE`, `CHAKRAM`), switched to slow passive Chi regen (`1 Chi / 20f`, `+3..+6 Chi` on melee hits), and regenerated `data/{weapons,skills,enemies}_index.json`.
 - **v0.54:** Completed 6-step critic-audited design pipeline (`todo.md`): authored **`design/skills.md`** (12 strictly distinct Option A permanent Motion Skills, `18–35 Chi`, zero overlap with `I` Weapon Arts) and **`design/poses.md`** (14 exact 1-to-1 canonical body poses, 4 `WeaponCarryMode`s retiring `weapon_visible = 0`, `WeaponSpriteMeta`, `draw_hero_with_weapon()`, and 24×28 pixel-art specs for 6 new sprites); updated **`docs/skill_design.md`**, **`docs/weapon_design.md`**, and **`design/weapons.md`** (16 weapons mapped onto canonical poses, `Halberd L2 → PHANTOM GLAIVE`, `Claws L2 → FERAL FLURRY`, `soulfist.h` migration map).
 - **v0.53:** Upgraded **`docs/weapon_design.md`** and **`design/weapons.md`** to the *Dark Souls* × *Double Dragon* **`J` (`R1` Light) / `K` (`R2` Heavy) / `I` (`L2` Weapon Art, `45–65 Chi`) + Slow Chi Regen** architecture — wrote the complete, implementation-ready **16-weapon roster** (`FISTS`, `LONGSWORD`, `KATANA`, `ODACHI`, `CLAYMORE`, `ESTOC`, `CLAWS`, `TWINBLADE`, `IRON BO`, `HALBERD`, `GREAT AXE`, `WAR HAMMER`, `IRON BUCKLER`, `CHAIN WHIP`, `CHAKRAM`, `FIRE GOURD`) with explicit `docs/weapon_design.md` section references, frame data, socket rules, VFX, and audio profiles.
 - **v0.52:** Created **`design/weapons.md`** applying the Zero-Duplicate Rule from `docs/weapon_design.md` — pruned the legacy 12 weapons down to **8 strictly distinct classes** (`FISTS`, `CLAWS`, `ODACHI`, `STAFF`, `WHIP`, `HAMMER`, `SHIELD`, `BOMB`, cutting redundant `DAO`, `KATANA`, `HALBERD`, `SAI`) with full frame data, hitstop/pushback, socket/Z-layer specs, smears, and audio profiles.

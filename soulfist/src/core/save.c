@@ -251,7 +251,7 @@ int game_load(Game *g) {
     if (g->bag_count > MAX_BAG_WPNS) g->bag_count = MAX_BAG_WPNS;
     for (int i = 0; i < g->bag_count; i++) {
         WeaponItem w = d->bag[i];
-        if (w.wclass >= WPN_CLASS_COUNT) w.wclass = WPN_DAO;
+        if (w.wclass >= WPN_CLASS_COUNT) w.wclass = WPN_LONGSWORD;
         if (w.mod >= MOD_COUNT) w.mod = MOD_NONE;
         if (w.max_dur == 0) w.max_dur = 1;
         if (w.dur > w.max_dur) w.dur = w.max_dur;

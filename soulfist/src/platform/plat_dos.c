@@ -99,6 +99,7 @@ uint16_t input_poll(void) {
     if (g_keys[0x24] || g_keys[0x2C]) m |= IN_PUNCH; /* J / Z */
     if (g_keys[0x25] || g_keys[0x2D]) m |= IN_KICK;  /* K / X */
     if (g_keys[0x26] || g_keys[0x39]) m |= IN_JMP;   /* L / Space */
+    if (g_keys[0x17])                 m |= IN_ART;   /* I: Weapon Art */
     if (g_keys[0x10] || g_keys[0x16]) m |= IN_WPN_PREV; /* Q / U */
     if (g_keys[0x12] || g_keys[0x18]) m |= IN_WPN_NEXT; /* E / O */
     if (g_keys[0x1C]) m |= IN_START;
@@ -175,6 +176,18 @@ void sound_play(SfxId id) {
         case SFX_HURT:    opl_note(ch, 0x16B, 2, 1); g_sfx_timer[slot] = 9; break;
         case SFX_LEVELUP: opl_note(ch, 0x287, 6, 1); g_sfx_timer[slot] = 20; break;
         case SFX_BOSS:    opl_note(ch, 0x157, 3, 1); g_sfx_timer[slot] = 22; break;
+        case SFX_WHOOSH_LIGHT: opl_note(ch, 0x1E5, 3, 1); g_sfx_timer[slot] = 4; break;
+        case SFX_WHOOSH_BLADE: opl_note(ch, 0x241, 4, 1); g_sfx_timer[slot] = 5; break;
+        case SFX_WHOOSH_POLE:  opl_note(ch, 0x198, 3, 1); g_sfx_timer[slot] = 5; break;
+        case SFX_WHOOSH_HEAVY: opl_note(ch, 0x157, 2, 1); g_sfx_timer[slot] = 7; break;
+        case SFX_WHIP_CRACK:   opl_note(ch, 0x263, 5, 1); g_sfx_timer[slot] = 5; break;
+        case SFX_HIT_FLESH:    opl_note(ch, 0x180, 2, 1); g_sfx_timer[slot] = 6; break;
+        case SFX_HIT_SLASH:    opl_note(ch, 0x263, 4, 1); g_sfx_timer[slot] = 6; break;
+        case SFX_HIT_POLE:     opl_note(ch, 0x1CA, 3, 1); g_sfx_timer[slot] = 7; break;
+        case SFX_HIT_CRUSH:    opl_note(ch, 0x130, 1, 1); g_sfx_timer[slot] = 10; break;
+        case SFX_HIT_SNAP:     opl_note(ch, 0x287, 5, 1); g_sfx_timer[slot] = 5; break;
+        case SFX_HIT_CLANK:    opl_note(ch, 0x202, 4, 1); g_sfx_timer[slot] = 6; break;
+        case SFX_WPN_BREAK:    opl_note(ch, 0x16B, 2, 1); g_sfx_timer[slot] = 12; break;
     }
 }
 

@@ -8,63 +8,63 @@
     },
     {
       "id": 1,
-      "enum": "SK_IRON_BLITZ",
-      "name": "IRON BLITZ"
-    },
-    {
-      "id": 2,
-      "enum": "SK_DRAGON_UPPER",
-      "name": "DRAGON UP"
-    },
-    {
-      "id": 3,
-      "enum": "SK_CHI_WAVE",
-      "name": "CHI WAVE"
-    },
-    {
-      "id": 4,
-      "enum": "SK_PALM_BLAST",
-      "name": "PALM BLAST"
-    },
-    {
-      "id": 5,
       "enum": "SK_SHADOW_DASH",
       "name": "SHADOW DASH"
     },
     {
+      "id": 2,
+      "enum": "SK_IRON_BLITZ",
+      "name": "IRON BLITZ"
+    },
+    {
+      "id": 3,
+      "enum": "SK_DRAGON_UPPER",
+      "name": "DRAGON UP"
+    },
+    {
+      "id": 4,
+      "enum": "SK_METEOR_DROP",
+      "name": "METEOR DROP"
+    },
+    {
+      "id": 5,
+      "enum": "SK_CHI_WAVE",
+      "name": "CHI WAVE"
+    },
+    {
       "id": 6,
-      "enum": "SK_METEOR_FIST",
-      "name": "METEOR FIST"
+      "enum": "SK_SHATTER_PALM",
+      "name": "SHATTER PLM"
     },
     {
       "id": 7,
-      "enum": "SK_TORNADO_KICK",
-      "name": "TORNADO KCK"
+      "enum": "SK_GALE_SLIDE",
+      "name": "GALE SLIDE"
     },
     {
       "id": 8,
-      "enum": "SK_HURRICANE_UP",
-      "name": "HURRICANE"
+      "enum": "SK_VAULT_KICK",
+      "name": "VAULT KICK"
     },
     {
       "id": 9,
-      "enum": "SK_EARTH_STOMP",
-      "name": "EARTH STOMP"
-    },
-    {
-      "id": 10,
-      "enum": "SK_LOTUS_SWEEP",
-      "name": "LOTUS SWEEP"
-    },
-    {
-      "id": 11,
       "enum": "SK_CRESCENT_AXE",
       "name": "AXE KICK"
     },
     {
+      "id": 10,
+      "enum": "SK_HURRICANE_UP",
+      "name": "HURRICANE"
+    },
+    {
+      "id": 11,
+      "enum": "SK_LOTUS_SWEEP",
+      "name": "LOTUS SWEEP"
+    },
+    {
       "id": 12,
-      "enum": "SK_GALE_SLIDE",
-      "name": "GALE SLIDE"
+      "enum": "SK_EARTH_STOMP",
+      "name": "EARTH STOMP"
     }
   ]
 }

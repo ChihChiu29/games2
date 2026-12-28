@@ -420,14 +420,8 @@ static int add_weapon_to_bag(Game *g, WeaponItem w) {
 }
 
 static int skill_target_slot(SkillId id) {
-    switch (id) {
-        case SK_IRON_BLITZ: case SK_SHADOW_DASH: return SLOT_P_FWD;
-        case SK_DRAGON_UPPER: case SK_METEOR_FIST: return SLOT_P_UP;
-        case SK_CHI_WAVE: case SK_PALM_BLAST: return SLOT_P_CHI;
-        case SK_TORNADO_KICK: case SK_GALE_SLIDE: return SLOT_K_FWD;
-        case SK_HURRICANE_UP: case SK_CRESCENT_AXE: return SLOT_K_UP;
-        default: return SLOT_K_GND;
-    }
+    if (id > SK_NONE && id < SK_COUNT) return (int)SKILL_DEFS[id].slot;
+    return SLOT_K_GND;
 }
 
 static void kill_enemy(Game *g, int idx, int dir) {
@@ -659,14 +653,49 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
     }
 }
 
+static int player_has_skill_armor(const Fighter *p) {
+    if (p->state != ST_SKILL || p->sk_hit_closed) return 0;
+    if (p->active_skill.id == SK_NONE || p->active_skill.id >= SK_COUNT) return 0;
+    const SkillDef *def = &SKILL_DEFS[p->active_skill.id];
+    if (def->armor_frames == 0 || p->sk_armor_start == 0) return 0;
+    if (def->armor_frames == 0xFF) {
+        return (p->sk_elapsed >= p->sk_armor_start && !p->sk_landed);
+    }
+    return (p->sk_elapsed >= p->sk_armor_start &&
+            p->sk_elapsed < p->sk_armor_start + def->armor_frames);
+}
+
+/* Overflow Armor Rule: when armor_frames > active, overflow starts on tail of startup */
+static int player_has_attack_armor(const Game *g) {
+    const Fighter *p = &g->player;
+    if (p->poise_aura_timer > 0) return 1;
+    WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                     ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+    const AttackStep *st = weapon_get_step(wc, p->state);
+    if (!st || st->armor_frames == 0) return 0;
+    uint8_t wmod = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? g->bag[g->eq_wpn].mod : MOD_NONE;
+    int s = 0, a = 0, r = 0;
+    weapon_effective_timings(st, wmod, &s, &a, &r);
+    int total = s + a + r;
+    int elapsed = total - p->state_timer;
+    int overflow = (st->armor_frames > a) ? ((int)st->armor_frames - a) : 0;
+    int armor_start = (s > overflow) ? (s - overflow) : 0;
+    int armor_end = armor_start + (int)st->armor_frames;
+    return (elapsed >= armor_start && elapsed < armor_end);
+}
+
 static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, int attacker_idx) {
     (void)poise_dmg;
-    (void)attacker_idx;
     Fighter *p = &g->player;
     if (p->invuln > 0 || p->state == ST_DEAD) return;
 
-    /* Block/Parry removed — hits apply directly.
-     * Scale incoming enemy damage along the progression curve (gentler Area 0 -> lethal Area 3 & NG+). */
+    /* SK_GALE_SLIDE (evade_high=1): immune to ST_PUNCH1, ST_CHARGE, and projectiles; still hit by ST_SLAM */
+    if (p->evade_high && attacker_idx >= 0 && attacker_idx < MAX_ENEMIES) {
+        ActionState ast = g->enemies[attacker_idx].state;
+        if (ast == ST_PUNCH1 || ast == ST_CHARGE) return;
+    }
+
+    /* Scale incoming enemy damage along the progression curve (gentler Area 0 -> lethal Area 3 & NG+). */
     {
         static const float AREA_DMG_MULT[NUM_AREAS] = { 0.72f, 0.92f, 1.12f, 1.30f };
         float ng_dmg = 1.0f + g->ng_plus * 0.25f;
@@ -674,21 +703,54 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
         if (dmg < 1) dmg = 1;
     }
 
-    p->hp -= dmg;
-    p->hurt_flash = 10;
-    p->grab_target = -1;
-    g->combo_hits = 0;
-    sound_play(SFX_HURT);
-    g->hitstop = knock ? 6 : 4;
-    g->shake = 5;
+    /* Hyper-armor: Perseverance (40% dmg reduction) or skill/weapon armor (50% chip dmg) */
+    if (p->poise_aura_timer > 0 || player_has_skill_armor(p) || player_has_attack_armor(g)) {
+        int chip = (p->poise_aura_timer > 0) ? ((dmg * 60) / 100) : (dmg / 2);
+        if (chip < 1) chip = 1;
+        p->hp -= chip;
+        if (p->hp <= 0 && g->art_collected[ART_ASHEN_HEART] && !g->ashen_used) {
+            g->ashen_used = 1;
+            p->hp = 1;
+            p->invuln = 45;
+            spawn_ftext(g, p->x - 14, p->y - 44, "ASHEN HEART!", SH_INK);
+        }
+        if (p->hp > 0) {
+            p->armor_flash = 5;
+            p->hurt_flash = 6;
+            sound_play(SFX_HIT_CLANK);
+            spawn_burst(g, p->x, p->y, p->z + 18, SH_PALE, 5);
+            spawn_ftext(g, p->x - 14, p->y - 46, "ARMOR!", SH_PALE);
+            return;
+        }
+        p->hurt_flash = 10;
+        p->grab_target = -1;
+        p->flip_visual = 0;
+        p->evade_high = 0;
+        p->wpn_in_flight = 0;
+        g->combo_hits = 0;
+        sound_play(SFX_HURT);
+        g->hitstop = 6;
+        g->shake = 5;
+    } else {
+        p->hp -= dmg;
+        p->hurt_flash = 10;
+        p->grab_target = -1;
+        p->flip_visual = 0;
+        p->evade_high = 0;
+        p->wpn_in_flight = 0;
+        g->combo_hits = 0;
+        sound_play(SFX_HURT);
+        g->hitstop = knock ? 6 : 4;
+        g->shake = 5;
 
-    /* Artifact: Ashen Heart survives 1 fatal blow per Shrine rest */
-    if (p->hp <= 0 && g->art_collected[ART_ASHEN_HEART] && !g->ashen_used) {
-        g->ashen_used = 1;
-        p->hp = 1;
-        p->invuln = 45;
-        spawn_ftext(g, p->x - 14, p->y - 44, "ASHEN HEART!", SH_INK);
-        return;
+        /* Artifact: Ashen Heart survives 1 fatal blow per Shrine rest */
+        if (p->hp <= 0 && g->art_collected[ART_ASHEN_HEART] && !g->ashen_used) {
+            g->ashen_used = 1;
+            p->hp = 1;
+            p->invuln = 45;
+            spawn_ftext(g, p->x - 14, p->y - 44, "ASHEN HEART!", SH_INK);
+            return;
+        }
     }
 
     if (p->hp <= 0) {
@@ -725,6 +787,52 @@ static void damage_player(Game *g, int dmg, int poise_dmg, int dir, int knock, i
     }
 }
 
+static void break_equipped_weapon(Game *g, float tip_x, float tip_y, int final_blast) {
+    if (g->eq_wpn < 0 || g->eq_wpn >= g->bag_count) return;
+    Fighter *p = &g->player;
+    spawn_ftext(g, p->x - 14, p->y - 44, final_blast ? "3X BREAK!" : "WPN BROKE!", SH_INK);
+    sound_play(SFX_WPN_BREAK);
+    g->hitstop = 6;
+    for (int i = 0; i < 7; i++) {
+        float vx = ((int)(rng_next(g) % 100) - 50) * 0.06f;
+        float vy = ((int)(rng_next(g) % 100) - 50) * 0.02f;
+        float vz = 1.4f + (rng_next(g) % 100) * 0.02f;
+        spawn_part(g, tip_x, tip_y, p->z + 16.0f, vx, vy, vz, (i & 1) ? SH_INK : SH_PALE, 18 + (i % 6), 2);
+    }
+    for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
+    g->bag_count--;
+    g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+}
+
+static void award_melee_chi(Fighter *p, WeaponClass wc, ActionState st) {
+    if (st == ST_WEAPON_ART) return;
+    int gain = 4;
+    if (wc == WPN_NONE) gain = 5;
+    else if (wc == WPN_CLAYMORE || wc == WPN_GREAT_AXE || wc == WPN_WAR_HAMMER) gain = (st == ST_KICK1) ? 6 : 5;
+    else if (wc == WPN_LONGSWORD || wc == WPN_ODACHI || wc == WPN_TWINBLADE || wc == WPN_IRON_BO || wc == WPN_HALBERD || wc == WPN_SHIELD) gain = (st == ST_KICK1) ? 4 : 3;
+    else if (wc == WPN_GOURD) gain = 0;
+    else gain = (st == ST_KICK1) ? 5 : 4;
+    if (gain > 0 && p->chi < p->max_chi) {
+        p->chi += gain;
+        if (p->chi > p->max_chi) p->chi = p->max_chi;
+    }
+}
+
+static void start_weapon_attack(Game *g, WeaponClass wc, ActionState st_state) {
+    Fighter *p = &g->player;
+    const AttackStep *st = weapon_get_step(wc, st_state);
+    uint8_t wmod = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? g->bag[g->eq_wpn].mod : MOD_NONE;
+    int s = 0, a = 0, r = 0;
+    weapon_effective_timings(st, wmod, &s, &a, &r);
+    p->state = st_state;
+    p->state_timer = s + a + r;
+    p->hit_done = 0;
+    p->swing_hit_mask = 0;
+    p->atk_hit_seq = 0;
+    p->flip_visual = 0;
+    p->wpn_in_flight = 0;
+}
+
 static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int knock, uint8_t mod, int use_wpn) {
     Fighter *p = &g->player;
     int hit_any = 0;
@@ -736,24 +844,6 @@ static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int kn
         WeaponItem *w = &g->bag[g->eq_wpn];
         dmg += WPN_BASE_DMG[w->wclass] + w->tier * 2;
         if (mod == MOD_NONE && w->mod != MOD_NONE) mod = w->mod;
-        if (w->wclass == WPN_WHIP) reach = 64.0f;
-        else if (w->wclass == WPN_HALBERD) reach = 50.0f;
-        else if (w->wclass == WPN_STAFF) reach = 44.0f;
-        else if (w->wclass == WPN_KATANA) reach = 32.0f;
-        else if (w->wclass == WPN_DAO) reach = 30.0f;
-        else if (w->wclass == WPN_HAMMER) reach = 32.0f;
-        else if (w->wclass == WPN_CLAWS) reach = 22.0f;
-        else if (w->wclass == WPN_SAI) reach = 24.0f;
-        else if (w->wclass == WPN_SHIELD) reach = 26.0f;
-
-        if (w->wclass == WPN_HAMMER)  poise_dmg += 26;
-        if (w->wclass == WPN_HALBERD) poise_dmg += 18;
-        if (w->wclass == WPN_SHIELD)  poise_dmg += 24;
-        if (w->wclass == WPN_STAFF)   poise_dmg += 14;
-        if (w->wclass == WPN_KATANA && (rng_next(g) % 100) < 30) {
-            dmg = (dmg * 155) / 100;
-            spawn_ftext(g, p->x + p->facing * 12, p->y - 48, "CRIT!", SH_PALE);
-        }
         if (w->mod == MOD_GIANT) reach *= 1.35f;
         if (w->dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
             dmg *= 3; knock = 1; final_blast = 1;
@@ -768,43 +858,22 @@ static int player_melee_hit(Game *g, float reach, int dmg, int poise_dmg, int kn
         float dx = (e->x - p->x) * p->facing;
         float dy = fabsf(e->y - p->y);
         if (dx >= -10.0f && dx <= reach && dy <= 16.0f) {
-            int edmg = dmg;
-            /* WPN_HALBERD sweet-spot polearm tip bonus! */
-            if (wc == WPN_HALBERD && dx >= 26.0f) {
-                edmg = (edmg * 135) / 100;
-                spawn_ftext(g, e->x - 10, e->y - 46, "SWEET!", SH_PALE);
-            }
-            /* WPN_SAI lethal 2.2x riposte bonus on stunned/parried foes! */
-            if (wc == WPN_SAI && e->state == ST_STUNNED) {
-                edmg = (edmg * 220) / 100;
-                spawn_ftext(g, e->x - 14, e->y - 48, "RIPOSTE!", SH_PALE);
-            }
-            damage_enemy(g, i, edmg, poise_dmg, knock, p->facing, mod);
-            /* WPN_WHIP cracks and yanks enemy slightly toward mid-range! */
-            if (wc == WPN_WHIP && e->active && e->state != ST_DEAD && !e->is_boss) {
-                e->vx = -p->facing * 1.4f;
-                spawn_ftext(g, e->x - 10, e->y - 44, "SNAP!", SH_PALE);
-            }
+            damage_enemy(g, i, dmg, poise_dmg, knock, p->facing, mod);
             hit_any = 1;
         }
     }
 
-    /* BotW Weapon Durability loss on hit (cannot be repaired!) */
-    if (hit_any && use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
+    if (hit_any && use_wpn && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && !g->test_arena) {
         WeaponItem *w = &g->bag[g->eq_wpn];
         if (w->dur > 0) w->dur--;
         if (w->dur == 0) {
-            spawn_ftext(g, p->x - 14, p->y - 44, final_blast ? "3X BREAK!" : "WPN BROKE!", SH_INK);
-            sound_play(SFX_HEAVY);
-            for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-            g->bag_count--;
-            g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+            break_equipped_weapon(g, p->x + p->facing * 16.0f, p->y, final_blast);
         }
     }
     return hit_any;
 }
 
-/* Radial 360-degree melee hit helper (for SK_PALM_BLAST, SK_LOTUS_SWEEP, SK_METEOR_FIST, SK_TORNADO_KICK) */
+/* Radial 360-degree melee hit helper */
 static void player_radial_hit(Game *g, float rx, float ry, int dmg, int poise_dmg, int knock, uint8_t mod) {
     Fighter *p = &g->player;
     for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -817,31 +886,150 @@ static void player_radial_hit(Game *g, float rx, float ry, int dmg, int poise_dm
     }
 }
 
+static void clamp_fighter_lock_14(const Game *g, Fighter *f) {
+    float min_x = (g->lock_x >= 0) ? ((float)g->lock_x + 14.0f) : 14.0f;
+    float max_x = (g->lock_x >= 0) ? ((float)(g->lock_x + SCREEN_W - 14)) : (float)(AREA_LEN - 14);
+    if (f->x < min_x) f->x = min_x;
+    if (f->x > max_x) f->x = max_x;
+}
+
+static int skill_key_duration(const SkillDef *def, const SkillItem *sk, int key_idx, int hit_landed) {
+    const PoseKey *pk = &def->keys[key_idx];
+    if (pk->duration == 0) return 0;
+    uint8_t base_dur = ((pk->flags & PKEY_USE_HIT_DUR) && hit_landed) ? pk->alt_duration : pk->duration;
+    int is_recovery = (key_idx == (int)def->key_count - 1);
+    int is_startup = 0;
+    int cutoff = (def->active_start > 0) ? (int)def->active_start : (int)def->armor_start;
+    int cum = 0;
+    for (int k = 0; k <= key_idx; k++) {
+        cum += def->keys[k].duration;
+    }
+    if (cum < cutoff) is_startup = 1;
+    if (sk->mod == MOD_SWIFT && (is_startup || is_recovery)) {
+        int d = ((int)base_dur * 3) / 4;
+        if (d < 2) d = 2;
+        return d;
+    }
+    return (int)base_dur;
+}
+
+static int skill_hit_sweep(Game *g, const SkillDef *def, const SkillItem *sk,
+                           int is_radial, int ground_only, int dmg, int poise,
+                           int knock, int hitstop, int shake, uint16_t *out_new_mask) {
+    Fighter *p = &g->player;
+    float rmult = (sk->mod == MOD_GIANT) ? 1.35f : 1.0f;
+    float reach = (float)def->reach_x * rmult;
+    float depth = (float)def->depth_y;
+    uint8_t eff_mod = (sk->mod == MOD_CURSED) ? MOD_NONE : sk->mod;
+    int hit_cnt = 0;
+    uint16_t new_mask = 0;
+
+    for (int i = 0; i < MAX_ENEMIES; i++) {
+        Fighter *e = &g->enemies[i];
+        if (!e->active || e->state == ST_DEAD) continue;
+        if (p->swing_hit_mask & (1u << i)) continue;
+        if (e->state == ST_KNOCKDOWN && (e->z <= 4.0f || e->juggle_count >= 2)) continue;
+        if (ground_only && e->z > 4.0f) continue;
+
+        float dy = fabsf(e->y - p->y);
+        if (dy > depth) continue;
+        if (is_radial) {
+            if (fabsf(e->x - p->x) > reach) continue;
+        } else {
+            float dx = (e->x - p->x) * p->facing;
+            if (dx < -10.0f || dx > reach) continue;
+        }
+
+        int dir = is_radial ? ((e->x >= p->x) ? 1 : -1) : p->facing;
+        p->swing_hit_mask |= (uint16_t)(1u << i);
+        new_mask |= (uint16_t)(1u << i);
+        damage_enemy(g, i, dmg, poise, knock, dir, eff_mod);
+
+        if (e->active && e->state != ST_DEAD) {
+            if (def->hit_weight == HIT_WEIGHT_LIGHT && !e->is_boss && !e->elite && e->state == ST_HURT) {
+                e->state_timer = 18;
+                e->vx = 0.0f;
+            } else if (def->hit_weight == HIT_WEIGHT_HEAVY && e->state == ST_HURT) {
+                e->hurt_pose = 2;
+            } else if (def->hit_weight == HIT_WEIGHT_LAUNCH && e->state == ST_KNOCKDOWN && e->juggle_count == 0) {
+                e->vz = 4.2f;
+                e->vx = dir * 0.8f;
+            }
+        }
+
+        if (hitstop > 0) {
+            g->hitstop = hitstop;
+            e->hitstop_shake = (uint8_t)(hitstop + 2);
+        }
+        if (shake > 0 && g->shake < shake) g->shake = shake;
+        hit_cnt++;
+    }
+    if (out_new_mask) *out_new_mask = new_mask;
+    return hit_cnt;
+}
+
 static void launch_skill(Game *g, SkillItem sk) {
     Fighter *p = &g->player;
-    int cost = 28;
+    if (sk.id == SK_NONE || sk.id >= SK_COUNT) return;
+    const SkillDef *def = &SKILL_DEFS[sk.id];
+
+    int cost = (int)def->chi_cost;
+    if (sk.mod == MOD_CURSED) cost += 8;
+    if (sk.level >= 3) {
+        cost -= 4;
+        if (cost < 14) cost = 14;
+    }
     if (p->chi < cost) {
         spawn_ftext(g, p->x - 12, p->y - 42, "LOW CHI!", SH_INK);
         return;
     }
+
     p->chi -= cost;
     p->active_skill = sk;
     p->state = ST_SKILL;
+    p->state_timer = 0;
     p->hit_done = 0;
-    p->state_timer = (sk.mod == MOD_SWIFT) ? 16 : 22;
-    p->invuln = (sk.id == SK_SHADOW_DASH || sk.id == SK_IRON_BLITZ) ? 18 :
-                (sk.id == SK_GALE_SLIDE) ? 12 : 10;
-    if (sk.id == SK_DRAGON_UPPER || sk.id == SK_HURRICANE_UP) {
-        p->vz = 5.4f;
-        p->vx = p->facing * 1.4f;
-    } else if (sk.id == SK_METEOR_FIST) {
-        p->vz = 5.4f;
-        p->vx = p->facing * 1.8f;
-        p->state_timer = (sk.mod == MOD_SWIFT) ? 24 : 30;
-    } else if (sk.id == SK_CRESCENT_AXE) {
-        p->vz = 3.2f;
-        p->vx = p->facing * 1.2f;
+    p->swing_hit_mask = 0;
+    p->flip_visual = 0;
+    p->sk_key_idx = 0;
+    p->sk_key_timer = 0;
+    p->sk_elapsed = 0;
+    p->sk_hit_landed = 0;
+    p->sk_hit_closed = 0;
+    p->sk_landed = 0;
+    p->sk_land_timer = 0;
+    p->evade_high = 0;
+
+    int orig_startup = 0, swift_startup = 0, cum = 0;
+    int cutoff = (def->active_start > 0) ? (int)def->active_start : (int)def->armor_start;
+    for (int k = 0; k < (int)def->key_count; k++) {
+        uint8_t d = def->keys[k].duration;
+        if (d == 0 || cum + d >= cutoff) break;
+        orig_startup += d;
+        if (sk.mod == MOD_SWIFT) {
+            int sd = ((int)d * 3) / 4;
+            if (sd < 2) sd = 2;
+            swift_startup += sd;
+        } else {
+            swift_startup += d;
+        }
+        cum += d;
     }
+    int startup_delta = orig_startup - swift_startup;
+
+    p->sk_active_start = (def->active_start > 0)
+        ? (uint8_t)((def->active_start > startup_delta) ? (def->active_start - startup_delta) : 1)
+        : 0;
+    p->sk_active_end = (def->active_start > 0)
+        ? (uint8_t)((def->active_end > startup_delta) ? (def->active_end - startup_delta) : 1)
+        : def->active_end;
+    p->sk_armor_start = (def->armor_start > 0)
+        ? (uint8_t)((def->armor_start > startup_delta) ? (def->armor_start - startup_delta) : 1)
+        : 0;
+    p->sk_invuln_start = (def->invuln_start > 1 && def->invuln_start > startup_delta)
+        ? (uint8_t)(def->invuln_start - startup_delta)
+        : def->invuln_start;
+
     sound_play(SFX_SKILL);
     spawn_ftext(g, p->x - 18, p->y - 46, SKILL_NAMES[sk.id], SH_INK);
 }
@@ -853,19 +1041,55 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
 
     if (p->invuln > 0) p->invuln--;
     if (p->hurt_flash > 0) p->hurt_flash--;
+    if (p->armor_flash > 0) p->armor_flash--;
     if (p->wpn_swap_timer > 0) p->wpn_swap_timer--;
+    if (p->poise_aura_timer > 0) p->poise_aura_timer--;
     if (p->combo_window > 0) p->combo_window--;
     if (p->state_timer > 0) p->state_timer--;
 
-    /* Chi & Poise passive regeneration */
-    int chi_regen = 1 + (g->attr_spi / 2) + (g->art_collected[ART_CHI_VESSEL] ? 1 : 0);
-    if ((g->frame % 3) == 0 && p->chi < p->max_chi) {
-        p->chi += chi_regen;
+    /* Slow Passive Chi Regen (1 Chi / 20f, slightly faster with SPI & ART_CHI_VESSEL) */
+    int chi_interval = 20 - (g->attr_spi / 2) - (g->art_collected[ART_CHI_VESSEL] ? 5 : 0);
+    if (chi_interval < 8) chi_interval = 8;
+    if ((g->frame % chi_interval) == 0 && p->chi < p->max_chi) {
+        p->chi += 1;
         if (p->chi > p->max_chi) p->chi = p->max_chi;
     }
     if ((g->frame % 4) == 0 && p->poise < p->max_poise) {
         p->poise += 1 + (g->art_collected[ART_IRON_LOTUS] ? 1 : 0);
         if (p->poise > p->max_poise) p->poise = p->max_poise;
+    }
+
+    /* Chakram L2 Orbiting Rings active update: deflects enemy projectiles + slices nearby enemies */
+    if (p->orbit_rings_timer > 0) {
+        p->orbit_rings_timer--;
+        for (int pi = 0; pi < MAX_PROJS; pi++) {
+            Projectile *pr = &g->projs[pi];
+            if (!pr->active || pr->owner_player) continue;
+            if (fabsf(pr->x - p->x) <= 40.0f && fabsf(pr->y - p->y) <= 20.0f) {
+                spawn_burst(g, pr->x, pr->y, pr->z, SH_PALE, 6);
+                spawn_ftext(g, pr->x - 10, pr->y - 28, "DEFLECT!", SH_PALE);
+                pr->active = 0;
+            }
+        }
+        if ((p->orbit_rings_timer % 15) == 0) {
+            int rdmg = ((9 + g->attr_str * 3 + WPN_BASE_DMG[WPN_CHAKRAM]) * 65) / 100;
+            player_radial_hit(g, 40.0f, 20.0f, rdmg, 16, 0, MOD_NONE);
+        }
+    }
+
+    /* Safety clear for Chakram wpn_in_flight if no boomerang is active outside throw recovery */
+    if (p->wpn_in_flight) {
+        WeaponClass cur_wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                             ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        if (cur_wc == WPN_CHAKRAM && p->state != ST_KICK1 && p->state != ST_AIR_ATK) {
+            int has_boom = 0;
+            for (int pi = 0; pi < MAX_PROJS; pi++) {
+                if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 4) {
+                    has_boom = 1; break;
+                }
+            }
+            if (!has_boom) p->wpn_in_flight = 0;
+        }
     }
 
     /* Cycle 10-slot weapon bag with Q/E (with crisp draw-glint + floating swap tag!) */
@@ -927,8 +1151,9 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         p->z += p->vz; p->vz -= 0.30f; p->x += p->vx;
         if (p->z <= 0.0f) {
             p->z = 0.0f; p->vz = 0.0f; p->vx = 0.0f;
-            if (p->state == ST_JUMP || p->state == ST_AIR_PUNCH || p->state == ST_AIR_KICK) {
+            if (p->state == ST_JUMP || p->state == ST_AIR_ATK || p->state == ST_AIR_KICK) {
                 p->state = ST_IDLE;
+                p->flip_visual = 0;
             }
         }
     }
@@ -939,92 +1164,379 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Active Farmed Skill execution (all 12 skills with distinct mechanics + MOD_GIANT reach!) */
+    /* Active Motion Skill execution (12 skills driven by SKILL_DEFS[] + PoseKey[5] timelines) */
     if (p->state == ST_SKILL) {
         SkillItem sk = p->active_skill;
-        int sdmg = 18 + g->attr_spi * 3 + sk.level * 4;
-        float rmult = (sk.mod == MOD_GIANT) ? 1.35f : 1.0f;
-
-        if (sk.id == SK_IRON_BLITZ) {
-            p->x += p->facing * 4.2f;
-            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f * rmult, sdmg / 2 + 2, 18, (p->state_timer <= 6), sk.mod, 0);
-        } else if (sk.id == SK_SHADOW_DASH) {
-            p->x += p->facing * 6.0f;
-            if (!p->hit_done && p->state_timer <= 12) {
-                p->hit_done = 1;
-                player_radial_hit(g, 32.0f * rmult, 18.0f, (sdmg * 135) / 100, 22, 1, sk.mod);
-            }
-            if (p->state_timer <= 0) p->facing = -p->facing;
-        } else if (sk.id == SK_GALE_SLIDE) {
-            p->x += p->facing * 5.2f;
-            if (!p->hit_done && p->state_timer <= 14) {
-                p->hit_done = 1;
-                player_melee_hit(g, 34.0f * rmult, sdmg, 20, 1, sk.mod, 0);
-            }
-        } else if (sk.id == SK_TORNADO_KICK) {
-            p->x += p->facing * 3.4f;
-            if ((p->state_timer % 5) == 0) player_radial_hit(g, 32.0f * rmult, 18.0f, sdmg / 2, 16, (p->state_timer <= 6), sk.mod);
-        } else if (sk.id == SK_HURRICANE_UP) {
-            if ((p->state_timer % 4) == 0) player_radial_hit(g, 34.0f * rmult, 20.0f, sdmg / 2, 16, (p->state_timer <= 5), sk.mod);
-        } else if (sk.id == SK_DRAGON_UPPER) {
-            if ((p->state_timer % 5) == 0) player_melee_hit(g, 30.0f * rmult, sdmg / 2 + 5, 24, 1, sk.mod, 0);
-        } else if (sk.id == SK_METEOR_FIST) {
-            if (p->z > 0.0f && p->vz <= 0.0f && p->vz > -5.5f) {
-                p->vz = -6.5f;
-                p->vx = p->facing * 2.2f;
-            }
-            if (!p->hit_done && p->z <= 0.0f && p->state_timer < 22) {
-                p->hit_done = 1;
-                g->shake = 9;
-                sound_play(SFX_HEAVY);
-                spawn_burst(g, p->x, p->y, 4, SH_INK, 14);
-                spawn_ftext(g, p->x - 16, p->y - 44, "METEOR!", SH_PALE);
-                player_radial_hit(g, 56.0f * rmult, 26.0f, sdmg + 8, 36, 1, sk.mod);
-                p->state_timer = 4;
-            }
-        } else if (sk.id == SK_CHI_WAVE) {
-            if (!p->hit_done && p->state_timer <= 12) {
-                p->hit_done = 1;
-                int wdmg = (sk.mod == MOD_GIANT) ? (sdmg + 6) : sdmg;
-                spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 14, p->y, 12.0f, p->facing * 4.8f, wdmg, 20);
-                if (sk.mod == MOD_SWIFT) {
-                    spawn_proj(g, 1, 0, sk.mod, p->x + p->facing * 4, p->y, 12.0f, p->facing * 5.6f, wdmg / 2, 12);
+        if (sk.id == SK_NONE || sk.id >= SK_COUNT) {
+            p->state = ST_IDLE; p->flip_visual = 0; p->evade_high = 0;
+            goto clamp_p;
+        }
+        const SkillDef *def = &SKILL_DEFS[sk.id];
+        if (p->sk_key_idx < def->key_count) {
+            const PoseKey *curk = &def->keys[p->sk_key_idx];
+            if (curk->duration == 0) {
+                if ((p->z <= 0.0f && p->vz <= 0.0f) || p->sk_key_timer >= 60) {
+                    p->sk_landed = 1;
+                    p->sk_land_timer = 0;
+                    p->sk_key_idx++;
+                    p->sk_key_timer = 0;
                 }
-                sound_play(SFX_WAVE);
-            }
-        } else if (sk.id == SK_PALM_BLAST) {
-            if (!p->hit_done && p->state_timer <= 12) {
-                p->hit_done = 1;
-                g->shake = 7;
-                sound_play(SFX_HEAVY);
-                spawn_burst(g, p->x + p->facing * 12, p->y, 14, SH_PALE, 14);
-                spawn_ftext(g, p->x - 14, p->y - 44, "BLAST!", SH_PALE);
-                player_radial_hit(g, 46.0f * rmult, 24.0f, sdmg + 6, 30, 1, sk.mod);
-            }
-        } else if (sk.id == SK_LOTUS_SWEEP) {
-            if (!p->hit_done && p->state_timer <= 12) {
-                p->hit_done = 1;
-                sound_play(SFX_KICK);
-                player_radial_hit(g, 42.0f * rmult, 22.0f, sdmg, 24, 1, sk.mod);
-            }
-        } else if (sk.id == SK_CRESCENT_AXE) {
-            if (!p->hit_done && p->state_timer <= 10) {
-                p->hit_done = 1;
-                g->shake = 6;
-                sound_play(SFX_HEAVY);
-                player_melee_hit(g, 36.0f * rmult, sdmg + 8, 65, 1, sk.mod, 0);
-            }
-        } else if (sk.id == SK_EARTH_STOMP) {
-            if (!p->hit_done && p->state_timer <= 10) {
-                p->hit_done = 1;
-                g->shake = 8;
-                int edmg = (sk.mod == MOD_GIANT) ? (sdmg + 6) : sdmg;
-                spawn_proj(g, 1, 3, sk.mod, p->x + 12, p->y, 0.0f,  3.6f, edmg, 32);
-                spawn_proj(g, 1, 3, sk.mod, p->x - 12, p->y, 0.0f, -3.6f, edmg, 32);
-                sound_play(SFX_HEAVY);
+            } else {
+                int kdur = skill_key_duration(def, &sk, p->sk_key_idx, p->sk_hit_landed);
+                if (p->sk_key_timer >= kdur) {
+                    p->sk_key_idx++;
+                    p->sk_key_timer = 0;
+                }
             }
         }
-        if (p->state_timer <= 0 && p->z <= 0.0f) p->state = ST_IDLE;
+        if (p->sk_key_idx >= def->key_count) {
+            p->state = ST_IDLE; p->flip_visual = 0; p->evade_high = 0;
+            goto clamp_p;
+        }
+
+        /* Level 3 +2f cancel advantage on hit (allows non-skill actions out of recovery tail) */
+        if (p->sk_key_idx == def->key_count - 1 && sk.level >= 3 && p->sk_hit_landed) {
+            int kdur = skill_key_duration(def, &sk, p->sk_key_idx, p->sk_hit_landed);
+            if (kdur - (int)p->sk_key_timer <= 2 &&
+                ((inp & (IN_LEFT | IN_RIGHT | IN_UP | IN_DOWN)) || (tap & (IN_JMP | IN_PUNCH | IN_KICK)))) {
+                p->state = ST_IDLE; p->flip_visual = 0; p->evade_high = 0;
+                if (tap & IN_JMP) {
+                    p->state = ST_JUMP;
+                    p->vz = 4.6f + g->attr_agi * 0.08f;
+                    p->vx = (inp & IN_RIGHT) ? 1.45f : ((inp & IN_LEFT) ? -1.45f : 0.0f);
+                } else if (tap & IN_PUNCH) {
+                    WeaponClass cur_wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+                    p->combo_step = 0; p->kick_step = 1; p->combo_window = 28;
+                    start_weapon_attack(g, cur_wc, ST_PUNCH1);
+                    sound_play((SfxId)WEAPON_DEFS[cur_wc].r1_steps[0].sfx_swing);
+                } else if (tap & IN_KICK) {
+                    WeaponClass cur_wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+                    p->kick_step = 0; p->combo_step = 2; p->combo_window = 30;
+                    start_weapon_attack(g, cur_wc, ST_KICK1);
+                    sound_play((SfxId)WEAPON_DEFS[cur_wc].r2_step.sfx_swing);
+                }
+                goto clamp_p;
+            }
+        }
+
+        p->sk_elapsed++;
+        if (p->sk_invuln_start > 0 && p->sk_elapsed == p->sk_invuln_start && def->invuln_frames > 0) {
+            p->invuln = def->invuln_frames;
+        }
+
+        const PoseKey *key = &def->keys[p->sk_key_idx];
+        p->flip_visual = (key->flags & PKEY_FLIP_4F) ? (uint8_t)((p->sk_key_timer / 4) & 1) : 0;
+        p->evade_high = (def->evade_high && !p->sk_hit_closed &&
+                         p->sk_elapsed >= p->sk_active_start && p->sk_elapsed <= p->sk_active_end) ? 1 : 0;
+
+        int tick_frame = 0;
+        if (def->hit_interval > 0 && !p->sk_hit_closed &&
+            p->sk_elapsed >= p->sk_active_start && p->sk_elapsed <= p->sk_active_end) {
+            if (((p->sk_elapsed - p->sk_active_start) % def->hit_interval) == 0) {
+                p->swing_hit_mask = 0;
+                tick_frame = 1;
+            }
+        }
+
+        int active_now = 0;
+        if (!p->sk_hit_closed) {
+            if (def->active_start == 0) {
+                active_now = (p->sk_landed && p->sk_land_timer < p->sk_active_end);
+            } else {
+                active_now = (p->sk_elapsed >= p->sk_active_start && p->sk_elapsed <= p->sk_active_end);
+            }
+        }
+
+        int base_pwr = 20 + g->attr_spi * 3;
+        int lvl_pct = (sk.level <= 1) ? 100 : (sk.level == 2 ? 115 : 130);
+        int sdmg = (base_pwr * (int)def->dmg_pct * lvl_pct) / 10000;
+        if (sk.mod == MOD_CURSED) sdmg = (sdmg * 135) / 100;
+        if (sdmg < 1) sdmg = 1;
+        int spoise = ((int)def->poise_dmg * lvl_pct) / 100;
+        if (spoise < 1) spoise = 1;
+        float rmult = (sk.mod == MOD_GIANT) ? 1.35f : 1.0f;
+        int advanced = 0;
+
+        switch ((SkillBehavior)def->behavior) {
+            case SK_BEH_PHASE_DASH:
+                if (p->sk_key_idx == 1) {
+                    float old_x = p->x;
+                    p->x += p->facing * 5.5f;
+                    clamp_fighter_lock_14(g, p);
+                    for (int i = 0; i < MAX_ENEMIES; i++) {
+                        Fighter *e = &g->enemies[i];
+                        if (!e->active || e->state == ST_DEAD) continue;
+                        if (fabsf(e->y - p->y) <= 24.0f &&
+                            (e->x - old_x) * p->facing >= -4.0f &&
+                            (p->x - e->x) * p->facing > 0.0f) {
+                            p->hit_done |= 1;
+                        }
+                    }
+                    if ((p->sk_key_timer & 1) == 0) {
+                        spawn_part(g, old_x, p->y, p->z + 14.0f, -p->facing * 0.4f, 0.0f, 0.1f, SH_TEAL, 8, 3);
+                    }
+                }
+                if (p->sk_elapsed == p->sk_active_start) {
+                    sound_play((SfxId)def->sfx_exec);
+                    if (p->hit_done & 1) {
+                        p->facing *= -1;
+                        p->hit_done |= 2;
+                    }
+                }
+                if (active_now) {
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 0, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                if (p->sk_elapsed == p->sk_active_end && p->sk_hit_landed && !(p->hit_done & 2)) {
+                    p->facing *= -1;
+                    p->hit_done |= 2;
+                }
+                break;
+
+            case SK_BEH_ARMOR_CHECK:
+                if (p->sk_key_idx == 1 && !p->sk_hit_closed) {
+                    p->x += p->facing * 3.2f;
+                }
+                if (p->sk_elapsed == p->sk_active_start) sound_play(SFX_KICK);
+                if (active_now) {
+                    uint16_t hitm = 0;
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 0, def->hitstop, def->shake, &hitm) > 0) {
+                        p->sk_hit_landed = 1;
+                        p->vx = 0.0f;
+                        for (int i = 0; i < MAX_ENEMIES; i++) {
+                            if (!(hitm & (1u << i))) continue;
+                            Fighter *e = &g->enemies[i];
+                            if (e->active && e->state != ST_DEAD) {
+                                e->x += p->facing * 12.0f;
+                                e->vx = p->facing * 2.0f;
+                                clamp_fighter_lock_14(g, e);
+                            }
+                        }
+                        sound_play((SfxId)def->sfx_exec);
+                        spawn_burst(g, p->x + p->facing * 14, p->y, 16, SH_PALE, 10);
+                        if (key->flags & PKEY_ADVANCE_ON_HIT) {
+                            p->sk_hit_closed = 1;
+                            p->sk_key_idx++;
+                            p->sk_key_timer = 0;
+                            advanced = 1;
+                        }
+                    }
+                }
+                break;
+
+            case SK_BEH_RISING_LAUNCH:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    p->vx = p->facing * 1.1f;
+                    p->vz = 5.1f;
+                    sound_play((SfxId)def->sfx_exec);
+                }
+                if (active_now) {
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 1, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                break;
+
+            case SK_BEH_STEEP_DROP:
+                if (p->sk_key_idx == 1 && p->sk_key_timer == 0) {
+                    p->vx = p->facing * 0.8f;
+                    p->vz = 5.4f;
+                } else if (p->sk_key_idx == 2 && p->sk_key_timer == 0) {
+                    p->vx = 0.0f;
+                    p->vz = -6.5f;
+                }
+                if (active_now) {
+                    if (p->sk_land_timer == 0) {
+                        g->shake = def->shake;
+                        sound_play((SfxId)def->sfx_exec);
+                        spawn_burst(g, p->x, p->y, 4, SH_INK, 14);
+                        spawn_ftext(g, p->x - 16, p->y - 44, "METEOR!", SH_PALE);
+                    }
+                    if (skill_hit_sweep(g, def, &sk, 1, 0, sdmg, spoise, 1, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                    p->sk_land_timer++;
+                }
+                break;
+
+            case SK_BEH_PROJECTILE:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    p->x -= p->facing * 0.4f;
+                    uint8_t eff_mod = (sk.mod == MOD_CURSED) ? MOD_NONE : sk.mod;
+                    spawn_proj(g, 1, 0, eff_mod, p->x + p->facing * 12.0f, p->y, 12.0f, p->facing * 4.6f, sdmg, spoise);
+                    for (int pi = MAX_PROJS - 1; pi >= 0; pi--) {
+                        if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 0 && g->projs[pi].life == 48) {
+                            g->projs[pi].life = 36;
+                            break;
+                        }
+                    }
+                    sound_play((SfxId)def->sfx_exec);
+                }
+                break;
+
+            case SK_BEH_SHOCK_CONE:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    p->x += p->facing * 0.6f;
+                    sound_play((SfxId)def->sfx_exec);
+                    spawn_burst(g, p->x + p->facing * 16, p->y, 14, SH_PALE, 12);
+                    spawn_ftext(g, p->x - 14, p->y - 44, "SHATTER!", SH_PALE);
+                }
+                if (active_now) {
+                    float cone_x = (float)def->reach_x * rmult;
+                    float cone_y = (float)def->depth_y;
+                    for (int pi = 0; pi < MAX_PROJS; pi++) {
+                        Projectile *pr = &g->projs[pi];
+                        if (!pr->active || pr->owner_player) continue;
+                        float pdx = (pr->x - p->x) * p->facing;
+                        if (pdx >= -8.0f && pdx <= cone_x && fabsf(pr->y - p->y) <= cone_y) {
+                            spawn_burst(g, pr->x, pr->y, pr->z, SH_PALE, 8);
+                            spawn_ftext(g, pr->x - 10, pr->y - 28, "BREAK!", SH_PALE);
+                            pr->active = 0;
+                        }
+                    }
+                    uint16_t hitm = 0;
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 0, def->hitstop, def->shake, &hitm) > 0) {
+                        p->sk_hit_landed = 1;
+                        for (int i = 0; i < MAX_ENEMIES; i++) {
+                            if (!(hitm & (1u << i))) continue;
+                            Fighter *e = &g->enemies[i];
+                            if (e->active && e->state != ST_DEAD) {
+                                e->x += p->facing * 14.0f;
+                                e->vx = p->facing * 2.0f;
+                                e->hurt_pose = 2;
+                                clamp_fighter_lock_14(g, e);
+                            }
+                        }
+                    }
+                }
+                break;
+
+            case SK_BEH_LOW_SLIDE:
+                if (p->sk_elapsed == p->sk_active_start) sound_play((SfxId)def->sfx_exec);
+                if (active_now) {
+                    float span = (float)(p->sk_active_end - p->sk_active_start);
+                    float t = (span > 0.0f) ? ((float)(p->sk_elapsed - p->sk_active_start) / span) : 0.0f;
+                    p->x += p->facing * (4.4f - 3.0f * t);
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 1, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                break;
+
+            case SK_BEH_VAULT_KICK:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    p->vx = p->facing * 2.6f;
+                    p->vz = 1.8f;
+                    sound_play((SfxId)def->sfx_exec);
+                }
+                if (active_now) {
+                    uint16_t hitm = 0;
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 0, def->hitstop, def->shake, &hitm) > 0) {
+                        p->sk_hit_landed = 1;
+                        p->invuln = def->invuln_frames;
+                        p->vx = -p->facing * 3.5f;
+                        p->vz = 2.8f;
+                        for (int i = 0; i < MAX_ENEMIES; i++) {
+                            if (!(hitm & (1u << i))) continue;
+                            Fighter *e = &g->enemies[i];
+                            if (e->active && e->state != ST_DEAD) {
+                                e->x += p->facing * 8.0f;
+                                clamp_fighter_lock_14(g, e);
+                            }
+                        }
+                        clamp_fighter_lock_14(g, p);
+                        spawn_burst(g, p->x + p->facing * 12, p->y, p->z + 12, SH_PALE, 6);
+                        if (key->flags & PKEY_ADVANCE_ON_HIT) {
+                            p->sk_hit_closed = 1;
+                            p->sk_key_idx++;
+                            p->sk_key_timer = 0;
+                            advanced = 1;
+                        }
+                    }
+                }
+                if (p->sk_key_idx == 2) clamp_fighter_lock_14(g, p);
+                break;
+
+            case SK_BEH_OVERHEAD_BREAK:
+                if (p->sk_elapsed == 1) {
+                    p->vx = p->facing * 1.4f;
+                    p->vz = 2.4f;
+                }
+                if (p->sk_elapsed == p->sk_active_start) {
+                    p->z = 0.0f; p->vz = 0.0f; p->vx = 0.0f;
+                    sound_play((SfxId)def->sfx_exec);
+                    spawn_burst(g, p->x + p->facing * 18, p->y, 2, SH_PALE, 10);
+                }
+                if (active_now) {
+                    if (skill_hit_sweep(g, def, &sk, 0, 0, sdmg, spoise, 0, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                break;
+
+            case SK_BEH_SPIN_RISE:
+                if (p->sk_key_idx == 1 && p->sk_key_timer == 0) {
+                    p->vz = 4.6f;
+                    p->vx = 0.0f;
+                }
+                if (p->sk_key_idx == 1) {
+                    if (inp & IN_RIGHT) p->x += 0.7f;
+                    else if (inp & IN_LEFT) p->x -= 0.7f;
+                    if (inp & IN_DOWN) p->y += 0.35f;
+                    else if (inp & IN_UP) p->y -= 0.35f;
+                }
+                if (active_now) {
+                    int tick = (def->hit_interval > 0) ? ((p->sk_elapsed - p->sk_active_start) / def->hit_interval) : 0;
+                    if (tick_frame) sound_play((SfxId)def->sfx_exec);
+                    int is_fin = (tick >= 2);
+                    uint16_t hitm = 0;
+                    if (skill_hit_sweep(g, def, &sk, 1, 0, sdmg, spoise, is_fin ? 1 : 0,
+                                        is_fin ? 6 : def->hitstop, is_fin ? 6 : def->shake, &hitm) > 0) {
+                        p->sk_hit_landed = 1;
+                        if (!is_fin) {
+                            for (int i = 0; i < MAX_ENEMIES; i++) {
+                                if (!(hitm & (1u << i))) continue;
+                                Fighter *e = &g->enemies[i];
+                                if (e->active && e->state == ST_HURT) {
+                                    e->vx = ((p->x >= e->x) ? 1.0f : -1.0f) * 0.25f;
+                                }
+                            }
+                        }
+                    }
+                }
+                break;
+
+            case SK_BEH_RADIAL_SWEEP:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    sound_play((SfxId)def->sfx_exec);
+                    spawn_burst(g, p->x, p->y, 2, SH_PALE, 12);
+                }
+                if (active_now) {
+                    if (skill_hit_sweep(g, def, &sk, 1, 0, sdmg, spoise, 1, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                break;
+
+            case SK_BEH_SEISMIC_RING:
+                if (p->sk_elapsed == p->sk_active_start) {
+                    sound_play((SfxId)def->sfx_exec);
+                    g->shake = def->shake;
+                    spawn_burst(g, p->x, p->y, 2, SH_INK, 14);
+                }
+                if (active_now) {
+                    if (skill_hit_sweep(g, def, &sk, 1, 1, sdmg, spoise, 1, def->hitstop, def->shake, NULL) > 0) {
+                        p->sk_hit_landed = 1;
+                    }
+                }
+                break;
+        }
+
+        if (advanced) p->sk_key_timer = 1;
+        else p->sk_key_timer++;
         goto clamp_p;
     }
 
@@ -1066,227 +1578,356 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* Active Melee States:
-     * - Punch (J) / Equipped Weapon: EACH weapon class has unique timing, lunge, range & hit pattern!
-     * - Kick  (K): deliberate, heavy, long-reach guard-breaker (16f thrust shove -> 22f wide roundhouse sweep)! */
-    if (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3) {
+    /* Unified Data-Driven Weapon & Martial Arts Attack Execution:
+     * - J (R1): ST_PUNCH1..4 -> r1_steps[0..combo_len-1]
+     * - K (R2): ST_KICK1     -> r2_step (or POSE_KICK for Fists)
+     * - I (L2): ST_WEAPON_ART-> l2_art (45..65 Chi)
+     * - L+J:    ST_AIR_ATK   -> air_step */
+    {
         WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
                          ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
-
-        /* Showcase Weapon: WPN_ODACHI — Data-Driven 3-Phase Multi-Frame Sweeping Hitbox + Cross-Cancel! */
-        if (wc == WPN_ODACHI && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) {
-            int sidx = (int)(p->state - ST_PUNCH1);
-            if (sidx < 0) sidx = 0; else if (sidx > 2) sidx = 2;
-            const AttackStep *st = &ODACHI_STEPS[sidx];
-            int total = st->startup + st->active + st->recovery;
+        const AttackStep *st = weapon_get_step(wc, p->state);
+        if (st && (p->state == ST_PUNCH1 || p->state == ST_PUNCH2 || p->state == ST_PUNCH3 ||
+                   p->state == ST_PUNCH4 || p->state == ST_KICK1 || p->state == ST_WEAPON_ART ||
+                   p->state == ST_AIR_ATK)) {
+            uint8_t wmod = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count) ? g->bag[g->eq_wpn].mod : MOD_NONE;
+            int s = 0, a = 0, r = 0;
+            weapon_effective_timings(st, wmod, &s, &a, &r);
+            int total = s + a + r;
             int elapsed = total - p->state_timer;
+            if (elapsed < 0) elapsed = 0;
+
+            /* Startup bespoke behaviors */
+            if (st->behavior == WBEH_GUARD_PIERCE_BACKSTEP && elapsed < s) {
+                p->x -= p->facing * 0.9f;
+            } else if (st->behavior == WBEH_DRAGON_SEVER && elapsed == 1) {
+                p->vz = 3.2f; p->vx = p->facing * 1.0f;
+            } else if (st->behavior == WBEH_LIONS_CLAW && elapsed == 1) {
+                p->vz = 4.0f; p->vx = p->facing * 1.5f;
+            } else if (st->behavior == WBEH_VAULT_SLAM && elapsed == 1) {
+                p->vz = 5.0f; p->vx = p->facing * 3.2f;
+            } else if (st->behavior == WBEH_WARCRY_ROAR && elapsed == 4) {
+                sound_play(SFX_BOSS);
+                g->shake = 4;
+                spawn_burst(g, p->x, p->y, 16, SH_PALE, 10);
+                spawn_ftext(g, p->x - 14, p->y - 46, "WARCRY!", SH_PALE);
+                player_radial_hit(g, 54.0f, 22.0f, 4, 22, 0, MOD_NONE);
+            } else if (st->behavior == WBEH_UNSHEATHE && elapsed == (s > 2 ? s - 2 : 1)) {
+                spawn_burst(g, p->x - p->facing * 6, p->y, 16, SH_PALE, 4);
+            }
 
             /* Forward lunge during late startup -> active */
-            if (elapsed >= st->startup - 1 && elapsed < st->startup + st->active) {
-                p->x += p->facing * (st->lunge_vx * 0.25f);
+            if (st->behavior == WBEH_SHIELD_CRASH && elapsed >= s && elapsed < s + a) {
+                p->x += p->facing * 4.8f;
+            } else if (st->lunge_vx != 0 && elapsed >= s - 1 && elapsed < s + a) {
+                float mult = (st->behavior == WBEH_GUARD_PIERCE_BACKSTEP) ? 0.45f : 0.25f;
+                p->x += p->facing * ((float)st->lunge_vx * mult);
             }
-            /* Multi-frame active sweep window with per-swing hit_mask (catches enemies across the arc!) */
-            if (elapsed >= st->startup && elapsed < st->startup + st->active) {
-                WeaponItem *ow = &g->bag[g->eq_wpn];
-                int base_d = ((9 + g->attr_str * 3 + WPN_BASE_DMG[WPN_ODACHI] + ow->tier * 2) * st->dmg_pct) / 100;
-                float reach = (float)st->reach_x * ((ow->mod == MOD_GIANT) ? 1.35f : 1.0f);
-                int knock = (st->hit_weight >= HIT_WEIGHT_LAUNCH);
-                int hit_now = 0;
 
-                for (int i = 0; i < MAX_ENEMIES; i++) {
-                    Fighter *e = &g->enemies[i];
-                    if (!e->active || e->state == ST_DEAD || e->invuln > 0) continue;
-                    if (p->swing_hit_mask & (1u << i)) continue;
-                    /* Allow air-juggle on airborne knockdown foes, skip flat ground foes */
-                    if (e->state == ST_KNOCKDOWN && (e->z <= 4.0f || e->juggle_count >= 2)) continue;
-                    float dx = (e->x - p->x) * p->facing;
-                    float dy = fabsf(e->y - p->y);
-                    if (dx >= -8.0f && dx <= reach && dy <= (float)st->depth_y) {
-                        int edmg = base_d;
-                        int sweet = (st->min_x > 0 && dx >= (float)st->min_x);
+            /* Active window: multi-hit sweeps, projectiles, and bespoke weapon arts */
+            if (elapsed >= s && elapsed < s + a) {
+                int mh = (st->multi_hits > 0) ? (int)st->multi_hits : 1;
+                int sub = ((elapsed - s) * mh) / (a > 0 ? a : 1);
+                if (sub >= mh) sub = mh - 1;
+                if ((uint8_t)(sub + 1) > p->atk_hit_seq) {
+                    p->atk_hit_seq = (uint8_t)(sub + 1);
+                    p->swing_hit_mask = 0;
+                    sound_play((SfxId)st->sfx_swing);
+                }
+
+                WeaponItem *ow = (wc != WPN_NONE && g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                                 ? &g->bag[g->eq_wpn] : NULL;
+                int base_d = (wc == WPN_NONE)
+                    ? (((9 + g->attr_str * 3) * (g->art_collected[ART_DEMON_CESTUS] ? 140 : 100)) / 100)
+                    : (9 + g->attr_str * 3 + WPN_BASE_DMG[wc] + (ow ? ow->tier * 2 : 0));
+                int step_dmg = (base_d * (int)st->dmg_pct) / 100;
+                if (st->behavior == WBEH_PHANTOM_GLAIVE) {
+                    step_dmg = (base_d * (sub == 0 ? 95 : 135)) / 100;
+                }
+                int final_blast = (ow && ow->dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]);
+                if (final_blast) step_dmg *= 3;
+
+                if (elapsed == s && st->behavior == WBEH_PERSEVERANCE) {
+                    p->poise_aura_timer = 90;
+                    g->shake = 5;
+                    spawn_burst(g, p->x, p->y, 14, SH_PALE, 10);
+                    spawn_ftext(g, p->x - 16, p->y - 46, "IRON POISE!", SH_PALE);
+                } else if (elapsed == s && st->behavior == WBEH_ORBIT_RINGS) {
+                    p->orbit_rings_timer = 120;
+                    spawn_burst(g, p->x, p->y, 14, SH_PALE, 8);
+                } else if (elapsed == s && st->behavior == WBEH_EARTHSHAKER) {
+                    int fdmg = (step_dmg * 70) / 100;
+                    g->shake = 9;
+                    spawn_proj(g, 1, 3, wmod, p->x + 14, p->y, 0.0f,  3.8f, fdmg, 40);
+                    spawn_proj(g, 1, 3, wmod, p->x - 14, p->y, 0.0f, -3.8f, fdmg, 40);
+                }
+
+                if (elapsed == s && (st->behavior == WBEH_BOOMERANG || st->behavior == WBEH_BOMB_LOB ||
+                                     st->behavior == WBEH_BOMB_ROLL || st->behavior == WBEH_TRIPLE_BOMB)) {
+                    p->wpn_in_flight = 1;
+                    p->hit_done = 1;
+                    if (st->behavior == WBEH_BOOMERANG) {
+                        spawn_proj(g, 1, 4, wmod, p->x + p->facing * 12, p->y,
+                                   p->z + 12.0f, p->facing * 5.0f, step_dmg, st->poise_dmg);
+                        for (int pi = MAX_PROJS - 1; pi >= 0; pi--) {
+                            if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 4) {
+                                g->projs[pi].vz = (p->state == ST_AIR_ATK) ? -0.6f : 0.0f;
+                                g->projs[pi].life = 38;
+                                break;
+                            }
+                        }
+                    } else if (st->behavior == WBEH_BOMB_ROLL) {
+                        spawn_proj(g, 1, 5, wmod, p->x + p->facing * 12, p->y,
+                                   0.0f, p->facing * 2.6f, step_dmg, st->poise_dmg);
+                        for (int pi = MAX_PROJS - 1; pi >= 0; pi--) {
+                            if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 5) {
+                                g->projs[pi].life = 28;
+                                break;
+                            }
+                        }
+                    } else if (st->behavior == WBEH_TRIPLE_BOMB) {
+                        static const float vx_tbl[3] = { 2.2f, 3.0f, 3.8f };
+                        static const float vz_tbl[3] = { 2.6f, 3.0f, 3.4f };
+                        p->vx = -p->facing * 2.6f; p->vz = 3.2f; p->invuln = 8;
+                        g->shake = 9;
+                        for (int b = 0; b < 3; b++) {
+                            spawn_proj(g, 1, 1, wmod, p->x + p->facing * 12, p->y,
+                                       14.0f, p->facing * vx_tbl[b], step_dmg, st->poise_dmg);
+                            for (int pi = MAX_PROJS - 1; pi >= 0; pi--) {
+                                if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 1) {
+                                    g->projs[pi].vz = vz_tbl[b];
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        /* WBEH_BOMB_LOB */
+                        float bvx = p->facing * ((p->state == ST_AIR_ATK) ? 2.2f : 3.4f);
+                        float bvz = (p->state == ST_AIR_ATK) ? 0.8f : 3.0f;
+                        spawn_proj(g, 1, 1, wmod, p->x + p->facing * 12, p->y,
+                                   p->z + 14.0f, bvx, step_dmg, st->poise_dmg);
+                        for (int pi = MAX_PROJS - 1; pi >= 0; pi--) {
+                            if (g->projs[pi].active && g->projs[pi].owner_player && g->projs[pi].kind == 1) {
+                                g->projs[pi].vz = bvz;
+                                break;
+                            }
+                        }
+                    }
+                    if (ow && ow->dur > 0 && !g->test_arena) {
+                        ow->dur--;
+                        if (ow->dur == 0) break_equipped_weapon(g, p->x + p->facing * 14.0f, p->y, final_blast);
+                    }
+                } else if (st->swing_shape != SWING_THROW && st->behavior != WBEH_ORBIT_RINGS) {
+                    float reach = (float)st->reach_x * ((wmod == MOD_GIANT) ? 1.35f : 1.0f);
+                    int is_radial = (st->swing_shape == SWING_SPIN_360 || st->swing_shape == SWING_SLAM_AOE);
+                    uint8_t eff_hw = (mh > 1 && sub < mh - 1) ? HIT_WEIGHT_LIGHT : st->hit_weight;
+                    if (ow && ow->dur == 1 && eff_hw < HIT_WEIGHT_KNOCKDOWN) eff_hw++;
+                    int knock = (eff_hw >= HIT_WEIGHT_LAUNCH || final_blast);
+                    int hit_now = 0;
+
+                    for (int i = 0; i < MAX_ENEMIES; i++) {
+                        Fighter *e = &g->enemies[i];
+                        if (!e->active || e->state == ST_DEAD || e->invuln > 0) continue;
+                        if (p->swing_hit_mask & (1u << i)) continue;
+                        if (e->state == ST_KNOCKDOWN && (e->z <= 4.0f || e->juggle_count >= 2)) continue;
+                        float dx = (e->x - p->x) * p->facing;
+                        float dy = fabsf(e->y - p->y);
+                        if (dy > (float)st->depth_y) continue;
+                        if (is_radial) {
+                            if (fabsf(e->x - p->x) > reach) continue;
+                        } else {
+                            if (dx < -8.0f || dx > reach) continue;
+                        }
+
+                        int edmg = step_dmg;
+                        int epoise = (int)st->poise_dmg;
+                        int eknock = knock;
+                        int dir = is_radial ? ((e->x >= p->x) ? 1 : -1) : p->facing;
+                        int sweet = (!is_radial && st->min_x > 0 && dx >= (float)st->min_x);
                         if (sweet) {
-                            edmg = (edmg * 135) / 100;
+                            int smult = (wc == WPN_HALBERD) ? 135 : 130;
+                            edmg = (edmg * smult) / 100;
                             spawn_ftext(g, e->x - 10, e->y - e->z - 48, "SWEET!", SH_PALE);
                             spawn_burst(g, e->x - p->facing * 4, e->y, e->z + 20, SH_PALE, 6);
                         }
+                        if (st->behavior == WBEH_RIPOSTE_2X && e->state == ST_STUNNED) {
+                            edmg *= 2;
+                            spawn_ftext(g, e->x - 14, e->y - e->z - 48, "RIPOSTE!", SH_PALE);
+                        } else if (st->behavior == WBEH_CRIT_25 && (rng_next(g) % 100) < 25) {
+                            edmg = (edmg * 150) / 100;
+                            spawn_ftext(g, e->x - 10, e->y - e->z - 48, "CRIT!", SH_PALE);
+                        } else if (st->behavior == WBEH_UNSHEATHE) {
+                            edmg = (edmg * 160) / 100;
+                        }
+
+                        /* AI_GUARD front-block handling */
+                        int front_guard = (e->guard_active && ((p->x - e->x) * e->facing >= -4.0f));
+                        if (front_guard && st->behavior == WBEH_GUARD_BREAK) {
+                            e->guard_active = 0;
+                            epoise += 60;
+                            spawn_ftext(g, e->x - 16, e->y - e->z - 48,
+                                        (wc == WPN_SHIELD) ? "CRUSH!" : "GUARD BRK!", SH_PALE);
+                        } else if (front_guard && st->behavior == WBEH_GUARD_PIERCE_BACKSTEP) {
+                            spawn_ftext(g, e->x - 12, e->y - e->z - 48, "PIERCE!", SH_PALE);
+                        } else if (front_guard) {
+                            edmg = (edmg / 4 > 1) ? (edmg / 4) : 1;
+                            eknock = 0;
+                            e->poise -= epoise;
+                            e->hurt_flash = 6;
+                            sound_play(SFX_HIT_CLANK);
+                            spawn_burst(g, e->x + e->facing * 8, e->y, e->z + 18, SH_PALE, 5);
+                            if (e->poise <= 0) {
+                                e->guard_active = 0;
+                                e->poise = e->max_poise;
+                                e->state = ST_STUNNED;
+                                e->state_timer = 60;
+                                e->hurt_pose = 2;
+                                spawn_ftext(g, e->x - 14, e->y - 46, "CRUSH!", SH_PALE);
+                            } else {
+                                e->hp -= edmg;
+                                spawn_ftext(g, e->x - 12, e->y - 44, "GUARD!", SH_MINT);
+                                if (e->hp <= 0) kill_enemy(g, i, dir);
+                            }
+                            p->swing_hit_mask |= (uint16_t)(1u << i);
+                            hit_now = 1;
+                            continue;
+                        }
+
                         p->swing_hit_mask |= (uint16_t)(1u << i);
-                        damage_enemy(g, i, edmg, st->poise_dmg, knock, p->facing, ow->mod);
-                        if (sweet && g->hitstop < 7) g->hitstop++;
+                        damage_enemy(g, i, edmg, epoise, eknock, dir, wmod);
+                        sound_play((SfxId)st->sfx_hit);
+
+                        if (eff_hw == HIT_WEIGHT_LAUNCH && e->active && e->state == ST_KNOCKDOWN && e->juggle_count == 0) {
+                            e->vz = (wc == WPN_NONE) ? 3.2f : 3.8f;
+                        }
+                        if (sweet && g->hitstop < 8) g->hitstop += 2;
+                        if (st->behavior == WBEH_RIPOSTE_2X && e->state == ST_STUNNED && g->hitstop < 8) g->hitstop += 2;
+                        if (st->behavior == WBEH_UNSHEATHE) { g->hitstop = 8; if (g->shake < 6) g->shake = 6; }
+
+                        if (e->active && e->state != ST_DEAD && !e->is_boss) {
+                            if (st->behavior == WBEH_WHIP_YANK) {
+                                e->vx = is_radial ? (((p->x >= e->x) ? 1.0f : -1.0f) * 1.8f) : (-p->facing * 1.8f);
+                                spawn_ftext(g, e->x - 10, e->y - 44, "YANK!", SH_PALE);
+                            } else if (st->behavior == WBEH_WHIRLWIND_PULL && sub < mh - 1) {
+                                e->vx = ((p->x >= e->x) ? 1.0f : -1.0f) * 0.9f;
+                            } else if (st->behavior == WBEH_SHIELD_CRASH) {
+                                e->x = p->x + p->facing * 18.0f;
+                                clamp_fighter_lock_14(g, e);
+                            }
+                        }
+
+                        if (p->state == (ActionState)(ST_PUNCH1 + WEAPON_DEFS[wc].combo_len - 1) &&
+                            g->art_collected[ART_MIRROR_PARRY]) {
+                            spawn_proj(g, 1, 0, MOD_THUNDER, p->x + p->facing * 12, p->y, 12.0f,
+                                       p->facing * 5.0f, 18 + g->attr_spi * 2, 22);
+                            sound_play(SFX_WAVE);
+                        }
                         hit_now = 1;
                     }
-                }
-                /* Overhead P3 ground dust ring on final active frame */
-                if (sidx == 2 && elapsed == st->startup + st->active - 1) {
-                    spawn_burst(g, p->x + p->facing * 32, p->y, 2, SH_TEAL, 8);
-                    if (g->shake < 4) g->shake = 4;
-                }
-                if (hit_now && !p->hit_done) {
-                    p->hit_done = 1;
-                    if (ow->dur > 0 && !g->test_arena) {
-                        ow->dur--;
-                        if (ow->dur == 0) {
-                            spawn_ftext(g, p->x - 14, p->y - 44, "WPN BROKE!", SH_INK);
-                            sound_play(SFX_HEAVY);
-                            for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-                            g->bag_count--;
-                            g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
+                    if (st->swing_shape == SWING_SLAM_AOE && elapsed == s + a - 1) {
+                        spawn_burst(g, p->x + p->facing * 24, p->y, 2, SH_TEAL, 8);
+                        if (g->shake < 6) g->shake = 6;
+                    }
+                    if (hit_now && !p->hit_done) {
+                        p->hit_done = 1;
+                        award_melee_chi(p, wc, p->state);
+                        if (ow && ow->dur > 0 && !g->test_arena) {
+                            ow->dur--;
+                            if (ow->dur == 0) {
+                                break_equipped_weapon(g, p->x + p->facing * (float)st->reach_x, p->y, final_blast);
+                            }
                         }
                     }
                 }
             }
-            /* Cross-cancel during recovery tail into next Odachi slash or K1 Kick Shove! */
-            if (st->cancel_at > 0 && p->state_timer <= st->cancel_at) {
-                if (tap & IN_KICK) {
-                    p->kick_step = 0; p->combo_step = 2; p->combo_window = 30;
-                    p->state = ST_KICK1; p->state_timer = 16; p->hit_done = 0;
-                    sound_play(SFX_KICK);
-                    goto clamp_p;
-                } else if (tap & IN_PUNCH) {
-                    int nstep = (sidx + 1) % 3;
-                    const AttackStep *nst = &ODACHI_STEPS[nstep];
-                    p->combo_step = nstep; p->combo_window = 28;
-                    p->state = (ActionState)(ST_PUNCH1 + nstep);
-                    p->state_timer = nst->startup + nst->active + nst->recovery;
-                    p->hit_done = 0; p->swing_hit_mask = 0;
-                    sound_play(nstep == 2 ? SFX_HEAVY : SFX_PUNCH);
+
+            /* Recovery / Cross-cancel window */
+            if (p->state >= ST_PUNCH1 && p->state <= ST_PUNCH4 && st->cancel_at > 0 && p->state_timer <= st->cancel_at) {
+                if (tap & IN_ART) {
+                    const WeaponDef *wdef = &WEAPON_DEFS[wc];
+                    if (p->chi >= wdef->l2_chi_cost) {
+                        p->chi -= wdef->l2_chi_cost;
+                        spawn_ftext(g, p->x - 18, p->y - 46, wdef->l2_name, SH_PALE);
+                        start_weapon_attack(g, wc, ST_WEAPON_ART);
+                    } else {
+                        spawn_ftext(g, p->x - 12, p->y - 42, "LOW CHI!", SH_INK);
+                    }
                     goto clamp_p;
                 }
-            }
-            if (p->state_timer <= 0) p->state = ST_IDLE;
-            goto clamp_p;
-        }
-
-        /* Per-weapon movement lunges & armored bash frames */
-        if (wc == WPN_KATANA && p->state == ST_PUNCH3 && p->state_timer >= 4 && p->state_timer <= 9) {
-            p->x += p->facing * 1.6f; /* Iaido draw-cut dash! */
-        } else if (wc == WPN_SHIELD && p->state_timer >= 5 && p->state_timer <= 10) {
-            p->x += p->facing * 1.4f; /* Armored shield bash lunge! */
-            if (p->invuln < 2) p->invuln = 2;
-        } else if (wc == WPN_DAO && p->state == ST_PUNCH3 && p->state_timer >= 6 && p->state_timer <= 9) {
-            p->x += p->facing * 0.8f;
-        }
-
-        int hit_at = (wc == WPN_HAMMER) ? ((p->state == ST_PUNCH2) ? 10 : 8) :
-                     (wc == WPN_HALBERD) ? 8 :
-                     (wc == WPN_WHIP) ? 6 :
-                     (wc == WPN_STAFF) ? 7 :
-                     (wc == WPN_CLAWS) ? 4 :
-                     (p->state == ST_PUNCH3 ? 7 : 5);
-
-        /* WPN_CLAWS: rapid twin-hit flurry (hits once at hit_at, and a 2nd rake 2 frames later!) */
-        if (wc == WPN_CLAWS && p->hit_done == 1 && p->state_timer == hit_at - 2) {
-            p->hit_done = 2;
-            player_melee_hit(g, 22.0f, 7 + g->attr_str * 2, 7, (p->state == ST_PUNCH3), MOD_NONE, 1);
-            sound_play(SFX_PUNCH);
-        }
-
-        if (!p->hit_done && p->state_timer <= hit_at) {
-            p->hit_done = 1;
-            int is_fin = (p->state == ST_PUNCH3);
-            int dmg = (9 + g->attr_str * 3) + (is_fin ? 5 : 0);
-            int poise = (p->state == ST_PUNCH1) ? 8 : (p->state == ST_PUNCH2 ? 10 : 18);
-
-            if (wc == WPN_HAMMER && p->state == ST_PUNCH2) {
-                /* War Hammer Hit 2: Seismic Ground Slam AoE shockwave (44x22px)! */
-                WeaponItem *hw = &g->bag[g->eq_wpn];
-                int hdmg = dmg + WPN_BASE_DMG[WPN_HAMMER] + hw->tier * 2 + 8;
-                g->shake = 7;
-                sound_play(SFX_HEAVY);
-                spawn_burst(g, p->x + p->facing * 18, p->y, 4, SH_INK, 12);
-                spawn_ftext(g, p->x - 14, p->y - 44, "SMASH!", SH_PALE);
-                player_radial_hit(g, 44.0f, 22.0f, hdmg, 50, 1, hw->mod);
-                if (hw->dur > 0 && --hw->dur == 0) {
-                    spawn_ftext(g, p->x - 14, p->y - 52, "WPN BROKE!", SH_INK);
-                    for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-                    g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
-                }
-            } else if (wc == WPN_STAFF && p->state == ST_PUNCH3) {
-                /* Bo Staff Hit 3: 360-degree crowd-control whirlwind spin! */
-                WeaponItem *sw = &g->bag[g->eq_wpn];
-                int sdmg = dmg + WPN_BASE_DMG[WPN_STAFF] + sw->tier * 2;
-                sound_play(SFX_HEAVY);
-                player_radial_hit(g, 42.0f, 20.0f, sdmg, 30, 1, sw->mod);
-                if (sw->dur > 0 && --sw->dur == 0) {
-                    spawn_ftext(g, p->x - 14, p->y - 44, "WPN BROKE!", SH_INK);
-                    for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-                    g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
-                }
-            } else if (wc == WPN_SHIELD) {
-                /* Iron Buckler: Armored Shield Bash with high poise stun & shove! */
-                int hit = player_melee_hit(g, 26.0f, dmg, 36, 0, MOD_NONE, 1);
-                if (hit) { g->shake = 4; spawn_ftext(g, p->x + p->facing * 10, p->y - 44, "BASH!", SH_PALE); }
-            } else {
-                int hit = player_melee_hit(g, 23.0f, dmg, poise, is_fin || (wc == WPN_WHIP), MOD_NONE, 1);
-                if (hit && wc == WPN_NONE && p->chi < p->max_chi) {
-                    p->chi += 3;
-                    if (p->chi > p->max_chi) p->chi = p->max_chi;
-                }
-                if (is_fin && g->art_collected[ART_MIRROR_PARRY]) {
-                    spawn_proj(g, 1, 0, MOD_THUNDER, p->x + p->facing * 12, p->y, 12.0f, p->facing * 5.0f, 18 + g->attr_spi * 2, 22);
-                    sound_play(SFX_WAVE);
-                }
-            }
-        }
-        if (p->state_timer <= 0) p->state = ST_IDLE;
-        goto clamp_p;
-    }
-    if (p->state == ST_KICK1 || p->state == ST_KICK2) {
-        /* Deliberate step-in lunge during strike frames */
-        if (p->state == ST_KICK1 && p->state_timer >= 9 && p->state_timer <= 12) p->x += p->facing * 0.6f;
-        if (p->state == ST_KICK2 && p->state_timer >= 11 && p->state_timer <= 15) p->x += p->facing * 0.7f;
-        int hit_at = (p->state == ST_KICK2) ? 11 : 9;
-        if (!p->hit_done && p->state_timer <= hit_at) {
-            p->hit_done = 1;
-            if (p->state == ST_KICK1) {
-                /* Front Thrust Kick: long 36px reach, 28 poise (breaks AI_GUARD & shoves enemies back!) */
-                player_melee_hit(g, 36.0f, 14 + g->attr_agi * 3, 28, 0, MOD_NONE, 0);
-            } else {
-                /* Roundhouse Sweep: wide 38px reach & 22px lane cleave, 40 poise, heavy knockdown! */
-                int hit_any = 0;
-                int kdmg = 21 + g->attr_agi * 3;
-                for (int i = 0; i < MAX_ENEMIES; i++) {
-                    Fighter *e = &g->enemies[i];
-                    if (!e->active || e->state == ST_DEAD || e->state == ST_KNOCKDOWN) continue;
-                    float dx = (e->x - p->x) * p->facing;
-                    float dy = fabsf(e->y - p->y);
-                    if (dx >= -12.0f && dx <= 38.0f && dy <= 22.0f) {
-                        damage_enemy(g, i, kdmg, 40, 1, p->facing, MOD_NONE);
-                        hit_any = 1;
+                if (p->hit_done && (tap & (IN_PUNCH | IN_KICK))) {
+                    int sdir = 0;
+                    int slot = input_detect_combo((tap & IN_KICK) != 0, &sdir);
+                    if (slot >= 0 && g->skills[slot].id != SK_NONE) {
+                        if ((inp & IN_RIGHT) && !(inp & IN_LEFT)) p->facing = 1;
+                        else if ((inp & IN_LEFT) && !(inp & IN_RIGHT)) p->facing = -1;
+                        else if (sdir != 0) p->facing = sdir;
+                        launch_skill(g, g->skills[slot]);
+                        goto clamp_p;
                     }
                 }
-                if (hit_any) { g->shake = 4; sound_play(SFX_HEAVY); }
+                if (tap & IN_KICK) {
+                    p->kick_step = 0; p->combo_step = 2; p->combo_window = 30;
+                    start_weapon_attack(g, wc, ST_KICK1);
+                    sound_play((SfxId)WEAPON_DEFS[wc].r2_step.sfx_swing);
+                    goto clamp_p;
+                } else if ((tap & IN_PUNCH) && WEAPON_DEFS[wc].combo_len > 1) {
+                    int cur = (int)(p->state - ST_PUNCH1);
+                    int nstep = (cur + 1) % WEAPON_DEFS[wc].combo_len;
+                    p->combo_step = nstep; p->combo_window = 28;
+                    start_weapon_attack(g, wc, (ActionState)(ST_PUNCH1 + nstep));
+                    sound_play((SfxId)WEAPON_DEFS[wc].r1_steps[nstep].sfx_swing);
+                    goto clamp_p;
+                }
             }
+            if (p->state_timer <= 0) {
+                if (wc == WPN_GOURD) p->wpn_in_flight = 0;
+                p->state = ST_IDLE;
+                p->flip_visual = 0;
+            }
+            goto clamp_p;
         }
-        if (p->state_timer <= 0) p->state = ST_IDLE;
-        goto clamp_p;
     }
 
-    /* Mid-air attacks: real active hit window when descending within vertical reach (z <= 24)! */
+    /* Mid-air attacks: L + K = Flying Jump Kick, L + J = Weapon Air Attack */
     if (p->z > 0.0f) {
         if ((tap & IN_KICK) && p->state == ST_JUMP) {
             p->state = ST_AIR_KICK; p->hit_done = 0; sound_play(SFX_KICK);
         } else if ((tap & IN_PUNCH) && p->state == ST_JUMP) {
-            p->state = ST_AIR_PUNCH; p->hit_done = 0; sound_play(SFX_PUNCH);
+            WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                             ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+            start_weapon_attack(g, wc, ST_AIR_ATK);
+            sound_play((SfxId)WEAPON_DEFS[wc].air_step.sfx_swing);
         }
-        if ((p->state == ST_AIR_KICK || p->state == ST_AIR_PUNCH) && !p->hit_done && p->z <= 28.0f) {
+        if (p->state == ST_AIR_KICK && !p->hit_done && p->z <= 28.0f) {
             if (player_melee_hit(g, 32.0f, 16 + g->attr_agi * 2, 24, 1,
-                                 g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE,
-                                 p->state == ST_AIR_PUNCH)) {
+                                 g->art_collected[ART_THUNDER_BELL] ? MOD_THUNDER : MOD_NONE, 0)) {
                 p->hit_done = 1;
             }
         }
         goto clamp_p;
     }
 
-    /* Block/Parry removed — L is now Jump! */
+    /* I (L2 Weapon Art — 45..65 Chi) */
+    if (tap & IN_ART) {
+        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        const WeaponDef *wdef = &WEAPON_DEFS[wc];
+        if (p->chi < wdef->l2_chi_cost) {
+            spawn_ftext(g, p->x - 12, p->y - 42, "LOW CHI!", SH_INK);
+        } else {
+            p->chi -= wdef->l2_chi_cost;
+            spawn_ftext(g, p->x - 18, p->y - 46, wdef->l2_name, SH_PALE);
+            start_weapon_attack(g, wc, ST_WEAPON_ART);
+        }
+        goto clamp_p;
+    }
 
-    /* J (Punch / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
+    /* J (R1 Light Attack / Interact Shrine / Pickup Drop / Punch-Branch Combo Skills!) */
     if (tap & IN_PUNCH) {
         /* 1. Interact with Soul Bonfire (middle of lane at SHRINE_Y) */
         if (!g->in_boss_fight) {
             for (int s = 0; s < SHRIN_PER_AREA; s++) {
                 if (fabsf(p->x - g->shrine_x[s]) < 34.0f && fabsf(p->y - (float)SHRINE_Y) < 22.0f) {
-                    /* Enemies nearby darken the bonfire: ignore it completely so J attacks normally! */
                     if (game_shrine_blocked(g, s)) continue;
                     g->shrine_found[g->area][s] = 1;
                     g->last_shrine_area = g->area;
@@ -1340,25 +1981,7 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
                 goto clamp_p;
             }
         }
-        /* 3. Throw Bomb Gourd if equipped (honors ART_FRAGILE_MIGHT on final durability!) */
-        if (g->eq_wpn >= 0 && g->bag[g->eq_wpn].wclass == WPN_BOMB) {
-            int bdmg = 36;
-            if (g->bag[g->eq_wpn].dur == 1 && g->art_collected[ART_FRAGILE_MIGHT]) {
-                bdmg *= 3;
-                spawn_ftext(g, p->x - 16, p->y - 46, "3X BLAST!", SH_PALE);
-            }
-            spawn_proj(g, 1, 1, g->bag[g->eq_wpn].mod, p->x + p->facing * 12, p->y, 14.0f, p->facing * 3.2f, bdmg, 40);
-            if (--g->bag[g->eq_wpn].dur == 0) {
-                for (int k = g->eq_wpn; k + 1 < g->bag_count; k++) g->bag[k] = g->bag[k + 1];
-                g->bag_count--; g->eq_wpn = (g->bag_count > 0) ? 0 : -1;
-            }
-            p->state = ST_PUNCH1;
-            p->state_timer = 14;
-            p->hit_done = 1;
-            sound_play(SFX_SKILL);
-            goto clamp_p;
-        }
-        /* 4. Check 3 Punch-Branch Combo Skill Slots! */
+        /* 3. Check 3 Punch-Branch Combo Skill Slots! */
         int sdir = 0;
         int slot = input_detect_combo(0, &sdir);
         if (slot >= 0 && g->skills[slot].id != SK_NONE) {
@@ -1368,40 +1991,19 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        /* 5. Weapon-Distinct Attack Dispatch (every weapon class has its own combo length & tempo!) */
+        /* 4. Data-driven R1 Combo Dispatch */
         WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
                          ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
-        int max_steps = (wc == WPN_WHIP || wc == WPN_SHIELD) ? 1 : ((wc == WPN_HAMMER) ? 2 : 3);
+        int max_steps = (int)WEAPON_DEFS[wc].combo_len;
+        if (max_steps < 1) max_steps = 1;
         int step = (p->combo_window > 0 && max_steps > 1) ? ((p->combo_step + 1) % max_steps) : 0;
-        p->combo_step = step; p->kick_step = 1; p->combo_window = (wc == WPN_HAMMER) ? 32 : 24;
-        p->state = (ActionState)(ST_PUNCH1 + step);
-        int fast_bonus = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count && g->bag[g->eq_wpn].mod == MOD_SWIFT) ? 2 : 0;
-        int base_t = 7;
-        switch (wc) {
-            case WPN_CLAWS:   base_t = (step == 2) ? 9  : 5; break;
-            case WPN_SAI:     base_t = (step == 2) ? 9  : 6; break;
-            case WPN_KATANA:  base_t = (step == 0) ? 6  : ((step == 1) ? 7 : 11); break;
-            case WPN_DAO:     base_t = (step == 0) ? 8  : ((step == 1) ? 9 : 13); break;
-            case WPN_STAFF:   base_t = (step == 0) ? 11 : ((step == 1) ? 12 : 16); break;
-            case WPN_HALBERD: base_t = (step == 0) ? 13 : ((step == 1) ? 15 : 19); break;
-            case WPN_WHIP:    base_t = 12; break;
-            case WPN_HAMMER:  base_t = (step == 0) ? 18 : 24; break;
-            case WPN_SHIELD:  base_t = 12; break;
-            case WPN_ODACHI: {
-                const AttackStep *ost = &ODACHI_STEPS[step < 3 ? step : 2];
-                base_t = ost->startup + ost->active + ost->recovery;
-                break;
-            }
-            default:          base_t = (step == 0) ? 7  : ((step == 1) ? 8 : 13); break;
-        }
-        p->state_timer = (base_t - fast_bonus > 5) ? (base_t - fast_bonus) : 5;
-        p->hit_done = 0;
-        p->swing_hit_mask = 0;
-        sound_play((wc == WPN_HAMMER || wc == WPN_HALBERD || (wc == WPN_ODACHI && step == 2)) ? SFX_HEAVY : SFX_PUNCH);
+        p->combo_step = step; p->kick_step = 1; p->combo_window = 28;
+        start_weapon_attack(g, wc, (ActionState)(ST_PUNCH1 + step));
+        sound_play((SfxId)WEAPON_DEFS[wc].r1_steps[step].sfx_swing);
         goto clamp_p;
     }
 
-    /* K (Kick / Heavy Leg Attack & 3 Kick-Branch Combo Skill Slots!) */
+    /* K (R2 Heavy / Signature Attack & 3 Kick-Branch Combo Skill Slots!) */
     if (tap & IN_KICK) {
         int sdir = 0;
         int slot = input_detect_combo(1, &sdir);
@@ -1412,12 +2014,11 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
             launch_skill(g, g->skills[slot]);
             goto clamp_p;
         }
-        int step = (p->combo_window > 0 && p->kick_step == 0) ? 1 : 0;
-        p->kick_step = step; p->combo_step = 2; p->combo_window = 30;
-        p->state = step ? ST_KICK2 : ST_KICK1;
-        p->state_timer = step ? 22 : 16;
-        p->hit_done = 0;
-        sound_play(SFX_KICK);
+        WeaponClass wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                         ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+        p->kick_step = 0; p->combo_step = 2; p->combo_window = 30;
+        start_weapon_attack(g, wc, ST_KICK1);
+        sound_play((SfxId)WEAPON_DEFS[wc].r2_step.sfx_swing);
         goto clamp_p;
     }
 
@@ -1429,8 +2030,11 @@ static void update_player(Game *g, uint16_t inp, uint16_t prev) {
         goto clamp_p;
     }
 
-    /* 2.5D Walking (grounded Double Dragon pace!) + Intentional Clinch Grab (on reeling/dizzy or bare-handed) */
-    float spd = 1.08f + g->attr_agi * 0.03f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.24f : 0.0f);
+    /* 2.5D Walking (scaled by weapon walk_speed_mult!) + Intentional Clinch Grab */
+    WeaponClass walk_wc = (g->eq_wpn >= 0 && g->eq_wpn < g->bag_count)
+                          ? (WeaponClass)g->bag[g->eq_wpn].wclass : WPN_NONE;
+    float spd = (1.08f + g->attr_agi * 0.03f + (g->art_collected[ART_SWIFT_SANDALS] ? 0.24f : 0.0f))
+                * WEAPON_DEFS[walk_wc].walk_speed_mult;
     float mx = 0.0f, my = 0.0f;
     if (inp & IN_LEFT)  { mx = -spd; p->facing = -1; }
     if (inp & IN_RIGHT) { mx =  spd; p->facing =  1; }
@@ -1548,6 +2152,7 @@ static void update_enemies(Game *g) {
             continue;
         }
         if (e->state == ST_HURT || e->state == ST_KNOCKDOWN || e->state == ST_STUNNED) {
+            e->guard_active = 0;
             e->x += e->vx; e->vx *= 0.85f;
             if (e->state_timer <= 0 && e->z <= 0.0f) {
                 if (e->state == ST_KNOCKDOWN) {
@@ -1572,6 +2177,7 @@ static void update_enemies(Game *g) {
         }
 
         if (e->state == ST_WINDUP) {
+            e->guard_active = 0;
             /* Lock facing direction in the final 6 frames of windup so player can jump/sidestep! */
             if (e->state_timer > 6) {
                 e->facing = (p->x >= e->x) ? 1 : -1;
@@ -1659,7 +2265,7 @@ static void update_enemies(Game *g) {
                     float dx = (p->x - e->x) * e->facing;
                     float reach = (def->ai == AI_POKER) ? 44.0f :
                                   (def->wclass == WPN_ODACHI) ? 38.0f :
-                                  (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD || def->wclass == WPN_STAFF) ? 42.0f : 28.0f;
+                                  (def->wclass == WPN_WHIP || def->wclass == WPN_HALBERD || def->wclass == WPN_IRON_BO) ? 42.0f : 28.0f;
                     if (dx >= -6.0f && dx <= reach && fabsf(p->y - e->y) <= 14.0f && p->z < 12.0f) {
                         damage_player(g, def->dmg, 16, e->facing, (e->is_boss || e->elite), i);
                     }
@@ -1793,6 +2399,7 @@ static void update_enemies(Game *g) {
         }
         if (moved) { e->state = ST_WALK; e->anim_timer++; }
         else       { e->state = ST_IDLE; }
+        e->guard_active = (def->ai == AI_GUARD && (e->state == ST_IDLE || e->state == ST_WALK)) ? 1 : 0;
     }
 }
 
@@ -1837,10 +2444,11 @@ static int build_warp_list(const Game *g, int out_area[NUM_AREAS * SHRIN_PER_ARE
 int game_get_branch_skills(const Game *g, int is_kick, uint8_t out_ids[8]) {
     int n = 0;
     out_ids[n++] = SK_NONE; /* Option 0: (UNEQUIP / EMPTY) */
-    int lo = is_kick ? SK_TORNADO_KICK : SK_IRON_BLITZ;
-    int hi = is_kick ? SK_GALE_SLIDE   : SK_METEOR_FIST;
-    for (int id = lo; id <= hi; id++) {
-        if (g->skill_owned[id]) out_ids[n++] = (uint8_t)id;
+    for (int id = 1; id < SK_COUNT; id++) {
+        int sk_kick = (SKILL_DEFS[id].slot >= 3);
+        if (g->skill_owned[id] && sk_kick == (is_kick != 0)) {
+            out_ids[n++] = (uint8_t)id;
+        }
     }
     return n;
 }
@@ -2289,26 +2897,64 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
         if (!pr->active) continue;
         pr->x += pr->vx; pr->life--;
         if (pr->kind == 1) {
-            pr->z += pr->vz; pr->vz -= 0.25f;
-            if (pr->z <= 0.0f) { pr->z = 0.0f; pr->vz = -pr->vz * 0.4f; pr->vx *= 0.6f; }
+            pr->z += pr->vz; pr->vz -= 0.24f;
+            if (pr->z <= 0.0f) { pr->z = 0.0f; if (pr->owner_player) pr->life = 0; else { pr->vz = -pr->vz * 0.4f; pr->vx *= 0.6f; } }
+        } else if (pr->kind == 4) {
+            /* Chakram boomerang: outbound deceleration -> apex hit_mask reset -> return to player */
+            if (pr->life == 19) {
+                pr->hit_mask = 0;
+            }
+            if (pr->life > 19) {
+                pr->vx *= 0.88f;
+                if (pr->z > 4.0f) pr->z += pr->vz;
+            } else {
+                float dx = g->player.x - pr->x;
+                float dy = g->player.y - pr->y;
+                float d = sqrtf(dx * dx + dy * dy);
+                if (d < 14.0f || pr->life <= 1) {
+                    pr->active = 0;
+                    g->player.wpn_in_flight = 0;
+                    continue;
+                }
+                pr->vx = (dx / d) * 5.0f;
+                pr->y += (dy / d) * 2.0f;
+                pr->z += (g->player.z + 12.0f - pr->z) * 0.25f;
+            }
         }
         if (pr->owner_player) {
             int bomb_hit = 0;
+            int is_bomb = (pr->kind == 1 || pr->kind == 5);
+            float proj_dy = (pr->kind == 0) ? 14.0f : 16.0f;
+            int hits_so_far = 0;
+            if (pr->kind == 0) {
+                for (int b = 0; b < MAX_ENEMIES; b++) {
+                    if (pr->hit_mask & (1u << b)) hits_so_far++;
+                }
+            }
             for (int e = 0; e < MAX_ENEMIES; e++) {
                 Fighter *en = &g->enemies[e];
                 if (!en->active || en->state == ST_DEAD || en->state == ST_KNOCKDOWN) continue;
-                if (pr->kind != 1 && (pr->hit_mask & (1u << e))) continue;
-                if (fabsf(en->x - pr->x) < 16.0f && fabsf(en->y - pr->y) < 16.0f) {
-                    if (pr->kind == 1) {
+                if (!is_bomb && (pr->hit_mask & (1u << e))) continue;
+                if (pr->kind == 0 && hits_so_far >= 3) break;
+                if (fabsf(en->x - pr->x) < 16.0f && fabsf(en->y - pr->y) < proj_dy) {
+                    if (is_bomb) {
                         bomb_hit = 1;
                         break;
                     }
                     pr->hit_mask |= (uint16_t)(1u << e);
-                    damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, (pr->vx >= 0) ? 1 : -1, pr->mod);
+                    hits_so_far++;
+                    damage_enemy(g, e, pr->dmg, pr->poise_dmg, (pr->kind != 4), (pr->vx >= 0) ? 1 : -1, pr->mod);
+                    if (pr->kind == 4) sound_play(SFX_HIT_SLASH);
+                    if (pr->kind == 0 && hits_so_far >= 3) {
+                        pr->active = 0;
+                        break;
+                    }
                 }
             }
-            if (pr->kind == 1 && (bomb_hit || pr->life <= 0)) {
-                /* WPN_BOMB AoE Explosion: damages ALL enemies within 52x26px blast radius! */
+            if (is_bomb && (bomb_hit || pr->life <= 0)) {
+                /* Fire Gourd AoE Explosion: 42x22 (lob) or 48x24 (roll) blast radius */
+                float rx = (pr->kind == 5) ? 48.0f : 42.0f;
+                float ry = (pr->kind == 5) ? 24.0f : 22.0f;
                 g->shake = 7;
                 sound_play(SFX_HEAVY);
                 spawn_burst(g, pr->x, pr->y, 10, SH_PALE, 14);
@@ -2316,7 +2962,7 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 for (int e = 0; e < MAX_ENEMIES; e++) {
                     Fighter *en = &g->enemies[e];
                     if (!en->active || en->state == ST_DEAD) continue;
-                    if (fabsf(en->x - pr->x) <= 52.0f && fabsf(en->y - pr->y) <= 26.0f) {
+                    if (fabsf(en->x - pr->x) <= rx && fabsf(en->y - pr->y) <= ry) {
                         int bdir = (en->x >= pr->x) ? 1 : -1;
                         damage_enemy(g, e, pr->dmg, pr->poise_dmg, 1, bdir, pr->mod);
                     }
@@ -2324,14 +2970,15 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 pr->active = 0;
             }
         } else {
-            int hit_p = (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f);
+            int evade_proj = (g->player.evade_high && pr->kind != 3);
+            int hit_p = !evade_proj && (fabsf(g->player.x - pr->x) < 14.0f && fabsf(g->player.y - pr->y) < 14.0f && g->player.z < 12.0f);
             if (pr->kind == 1 && (hit_p || pr->life <= 0)) {
                 /* Enemy Bomb AoE Explosion on hit OR fuse expiry! */
                 g->shake = 6;
                 sound_play(SFX_HEAVY);
                 spawn_burst(g, pr->x, pr->y, 10, SH_PALE, 12);
                 spawn_ftext(g, pr->x - 14, pr->y - 36, "BOOM!", SH_PALE);
-                if (fabsf(g->player.x - pr->x) <= 44.0f && fabsf(g->player.y - pr->y) <= 22.0f && g->player.z < 16.0f) {
+                if (!evade_proj && fabsf(g->player.x - pr->x) <= 44.0f && fabsf(g->player.y - pr->y) <= 22.0f && g->player.z < 16.0f) {
                     damage_player(g, pr->dmg, pr->poise_dmg, (g->player.x >= pr->x) ? 1 : -1, 1, -1);
                 }
                 pr->active = 0;
@@ -2340,7 +2987,10 @@ void game_update(Game *g, uint16_t inp, uint16_t prev_inp) {
                 pr->active = 0;
             }
         }
-        if (pr->life <= 0 || pr->x < g->cam_x - 24 || pr->x > g->cam_x + SCREEN_W + 24) pr->active = 0;
+        if (pr->life <= 0 || pr->x < g->cam_x - 24 || pr->x > g->cam_x + SCREEN_W + 24) {
+            if (pr->owner_player && pr->kind == 4) g->player.wpn_in_flight = 0;
+            pr->active = 0;
+        }
     }
     for (int i = 0; i < MAX_PARTS; i++) {
         Particle *pt = &g->parts[i];

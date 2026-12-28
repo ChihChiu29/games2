@@ -10,7 +10,6 @@ if [[ ! -f "${WEB_DIR}/index.html" ]]; then
   ./scripts/build.sh web
 fi
 
-echo "=== [DEV] Starting live-reload server on http://localhost:${PORT} ==="
 echo "=== [DEV] Watching src/core, src/platform, assets_src, scripts, VERSION ==="
 echo "=== [DEV] Press Ctrl+C to stop ==="
 
@@ -18,6 +17,7 @@ exec python3 -u - "${PORT}" "${WEB_DIR}" <<'PY'
 import http.server
 import os
 import queue
+import socket
 import socketserver
 import subprocess
 import sys
@@ -191,8 +191,24 @@ class ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 
+def get_lan_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return "127.0.0.1"
+
+
 threading.Thread(target=watcher_loop, daemon=True).start()
 with ThreadedServer(("0.0.0.0", PORT), DevHandler) as httpd:
+    lan_ip = get_lan_ip()
+    print(f"=== [DEV] Local: http://localhost:{PORT} ===", flush=True)
+    if lan_ip and lan_ip != "127.0.0.1":
+        print(f"=== [DEV] LAN:   http://{lan_ip}:{PORT} ===", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

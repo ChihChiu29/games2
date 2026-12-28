@@ -1277,8 +1277,8 @@ export function startCombat(
     block: computeStartingBlock(state.attributes),
     stance: 'none',
     playerStatuses: state.classId === 'necrobinder' ? { bone_armor: 10 } : {},
-    // All characters start with 1 Orb slot so cross-class Orb cards always work; Defect starts with 3!
-    orbSlots: state.classId === 'defect' ? 3 : 1,
+    // Class-locked mechanics: only Defect uses Arcane Orb conduits (3 slots); other classes have 0.
+    orbSlots: state.classId === 'defect' ? 3 : 0,
     orbs: [],
     stars: 0,
     ostyHp: state.classId === 'necrobinder' ? 10 : 0,

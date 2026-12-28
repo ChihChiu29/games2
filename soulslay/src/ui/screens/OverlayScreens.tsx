@@ -762,34 +762,61 @@ export function InspectPopover({
   entry: GlossaryEntry;
   onClose: () => void;
 }) {
+  const dropCards = entry.dropCards ?? [];
   return (
     <div className="lore-slip-backdrop" onClick={onClose}>
       <div
-        className="lore-vellum-slip"
+        className={`lore-card-spread ${dropCards.length > 0 ? 'has-spoils' : ''}`}
         onClick={(e) => e.stopPropagation()}
         data-testid="inspect-popover"
       >
-        <div className="lore-vellum-header">
-          {entry.relicId && (
-            <div className="lore-relic-medallion">
-              <RelicArtIcon defId={entry.relicId} size={42} />
+        <div className="lore-vellum-slip">
+          <div className="lore-vellum-header">
+            {entry.relicId && (
+              <div className="lore-relic-medallion">
+                <RelicArtIcon defId={entry.relicId} size={42} />
+              </div>
+            )}
+            {!entry.relicId && entry.enemyArt && (
+              <div className="lore-enemy-medallion">
+                <img src={entry.enemyArt} alt={entry.enemyName ?? entry.title} draggable={false} />
+              </div>
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="lore-vellum-title">{entry.title}</div>
             </div>
-          )}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="lore-vellum-title">{entry.title}</div>
+            <button
+              type="button"
+              className="lore-wax-close"
+              onClick={onClose}
+              aria-label="Close"
+              title="Dismiss"
+            >
+              ✕
+            </button>
           </div>
-          <button
-            type="button"
-            className="lore-wax-close"
-            onClick={onClose}
-            aria-label="Close"
-            title="Dismiss"
-          >
-            ✕
-          </button>
+          <div className="lore-vellum-divider" />
+          <p className="lore-vellum-body">{entry.body}</p>
         </div>
-        <div className="lore-vellum-divider" />
-        <p className="lore-vellum-body">{entry.body}</p>
+
+        {dropCards.length > 0 && (
+          <div className="lore-spoils-tray" data-testid="inspect-spoils-cards">
+            <div className="lore-spoils-ribbon">
+              <span>POSSIBLE SPOILS</span>
+            </div>
+            <div className="lore-spoils-cards">
+              {dropCards.map((cdef) => (
+                <div key={cdef.id} className="lore-spoils-card-wrap">
+                  <CardView
+                    card={{ uid: `inspect_${cdef.id}`, defId: cdef.id, upgrades: 0 }}
+                    def={cdef}
+                    playable={true}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

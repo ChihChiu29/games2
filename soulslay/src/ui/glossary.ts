@@ -6,6 +6,12 @@ export interface GlossaryEntry {
   sigilKey?: string;
   accent?: string;
   relicId?: string;
+  /** Optional enemy standee art for tactile enemy intent parchment cards. */
+  enemyArt?: string;
+  /** Optional enemy display name subtitle. */
+  enemyName?: string;
+  /** Optional droppable cards rendered as separate illustrated game cards ("Possible Spoils"). */
+  dropCards?: CardDef[];
 }
 
 export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {

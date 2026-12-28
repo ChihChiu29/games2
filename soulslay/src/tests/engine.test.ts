@@ -934,14 +934,16 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r6.combat!.turn).toBe(turnBefore);
     expect(r6.combat!.pendingChoice).not.toBeNull();
 
-    // 7. Cross-class Orb Slots: non-Defect starts with 1 Orb slot; Defect starts with 3 & auto-channels 1 Lightning/turn!
+    // 7. Class-locked Orb Slots: only Defect gets Arcane Orb conduits (3 slots + 1 Lightning/turn); other classes start with 0!
     let r7 = createNewRun('ironclad', 3107, CONTENT_REGISTRY);
     r7 = moveToNode(r7, findAdjacentMinionNode(r7), CONTENT_REGISTRY);
-    expect(r7.combat!.orbSlots).toBe(1);
-    r7.combat!.hand = [{ uid: 'zap_ic', defId: 'df_zap', upgrades: 0 }];
-    r7 = playCardAction(r7, 'zap_ic', undefined, CONTENT_REGISTRY);
-    expect(r7.combat!.orbs.length).toBe(1);
-    expect(r7.combat!.orbs[0].type).toBe('lightning');
+    expect(r7.combat!.orbSlots).toBe(0);
+    expect(r7.combat!.orbs.length).toBe(0);
+
+    let r7s = createNewRun('silent', 3109, CONTENT_REGISTRY);
+    r7s = moveToNode(r7s, findAdjacentMinionNode(r7s), CONTENT_REGISTRY);
+    expect(r7s.combat!.orbSlots).toBe(0);
+    expect(r7s.combat!.orbs.length).toBe(0);
 
     let r8 = createNewRun('defect', 3108, CONTENT_REGISTRY);
     r8 = moveToNode(r8, findAdjacentMinionNode(r8), CONTENT_REGISTRY);

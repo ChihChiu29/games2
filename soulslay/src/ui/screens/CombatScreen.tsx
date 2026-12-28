@@ -742,8 +742,8 @@ export function CombatScreen({
               ))}
           </div>
 
-          {/* Defect Channeled Orbs: Curved Orbiting Arcane Halo & Brass Astrolabe Sockets */}
-          {combat.orbSlots > 0 && (
+          {/* Defect-Only Channeled Orbs: Curved Orbiting Arcane Halo & Brass Astrolabe Sockets */}
+          {state.classId === 'defect' && combat.orbSlots > 0 && (
             <div className="hero-orbs-arc" data-testid="hero-orbs">
               {Array.from({ length: combat.orbSlots }, (_, idx) => {
                 const orb = combat.orbs[idx];
@@ -939,11 +939,11 @@ export function CombatScreen({
           </div>
         </div>
 
-        {/* ENEMIES STAGE — pinned to exact same per-background groundYPercent */}
+        {/* ENEMIES STAGE — pinned to exact same per-background groundYPercent, pulled closer to hero */}
         <div
           className="enemy-row"
           style={{
-            right: `${stageSpec.enemyRightPercent}%`,
+            right: `${Math.max(12, stageSpec.enemyRightPercent - Math.max(0, combat.enemies.length - 1) * 4)}%`,
             bottom: `calc(${100 - stageSpec.groundYPercent}% - var(--ground-plate-offset, 46px))`,
           }}
         >
@@ -1011,17 +1011,17 @@ export function CombatScreen({
                     data-testid={`intent-${enemy.defId}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      const dropNames = (enemy.dropCardIds ?? [])
+                      const dropCards = (enemy.dropCardIds ?? [])
                         .map((cid) => registry.cards[cid])
                         .filter((cdef): cdef is NonNullable<typeof cdef> =>
                           Boolean(cdef && isCardInClassPool(state.classId, cdef)),
-                        )
-                        .map((cdef) => cdef.name)
-                        .join(', ');
+                        );
                       const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
                       onInspect({
                         ...entry,
-                        body: dropNames ? `${entry.body}  |  Drops: ${dropNames}.` : entry.body,
+                        enemyArt: getEnemyArt(enemy.defId),
+                        enemyName: enemy.name,
+                        dropCards: dropCards.length > 0 ? dropCards : undefined,
                       });
                     }}
                   >
@@ -1464,11 +1464,39 @@ export function CombatScreen({
               }
               onClick={() => onResolveChoice?.(choiceSelected)}
             >
-              {pendingChoice.allowZero && choiceSelected.length === 0
-                ? 'Keep All'
-                : pendingChoice.minSelect === pendingChoice.maxSelect
-                  ? `Confirm (${choiceSelected.length} / ${pendingChoice.maxSelect})`
-                  : `Confirm (${choiceSelected.length} selected)`}
+              {(() => {
+                const n = choiceSelected.length;
+                const need = pendingChoice.minSelect;
+                if (pendingChoice.allowZero && n === 0) return 'Keep All';
+                if (n < need) {
+                  return `Choose ${need - n} ${need - n === 1 ? 'Card' : 'Cards'}`;
+                }
+                const single = pendingChoice.maxSelect === 1;
+                if (
+                  pendingChoice.kind === 'put_on_draw_from_hand' ||
+                  pendingChoice.kind === 'put_on_draw_from_discard'
+                ) {
+                  return single ? 'Place Atop Deck' : `Place ${n} Atop Deck`;
+                }
+                if (
+                  pendingChoice.kind === 'fetch_from_draw' ||
+                  pendingChoice.kind === 'fetch_from_discard'
+                ) {
+                  return single ? 'Draw to Hand' : `Draw ${n} to Hand`;
+                }
+                if (pendingChoice.kind === 'wish_choice') {
+                  return 'Claim Wish';
+                }
+                const verb =
+                  pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
+                    ? 'Discard'
+                    : pendingChoice.kind === 'exhaust_from_hand'
+                      ? 'Exhaust'
+                      : 'Forge';
+                return single
+                  ? `${verb} Card`
+                  : `${verb} ${n} ${n === 1 ? 'Card' : 'Cards'}`;
+              })()}
             </button>
           </div>
         </div>

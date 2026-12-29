@@ -14,6 +14,11 @@ import {
   recordOptimisticDrawSpend,
   useActiveGachaSummary,
 } from '../services/bannerOverrideService';
+import {
+  getEffectiveFoodCount,
+  getEffectivePetHeart,
+  usePetCareVersion,
+} from '../services/petCareStore';
 import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
@@ -31,6 +36,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
   const [drawingOverride, setDrawingOverride] = useState(false);
+  usePetCareVersion();
   const drawPulse = useRef(new Animated.Value(1)).current;
   const {
     overrideSeason,
@@ -98,8 +104,8 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
 
   const exclusiveSkins = allUnlockedSkins.filter(s => s.seasonId.toLowerCase() === 'exclusive');
   const regularUnlocked = allUnlockedSkins.filter(s => s.seasonId.toLowerCase() !== 'exclusive');
-  const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
-  const totalSnacks = Object.values(state.gachaState.foodInventory).reduce((a, b) => a + b, 0);
+  const ownedSnacks = state.foodCatalog.filter(f => getEffectiveFoodCount(state, f.id) > 0);
+  const totalSnacks = ownedSnacks.reduce((acc, f) => acc + getEffectiveFoodCount(state, f.id), 0);
 
   const openPetCare = (sk: GachaSkin) => {
     dialog.openDialog({
@@ -173,7 +179,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
-                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    hearts={getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts}
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     squadSlot={slotOf(sk.id)}
@@ -202,7 +208,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
-                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    hearts={getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts}
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     squadSlot={slotOf(sk.id)}
@@ -233,7 +239,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     key={pr.id}
                     id={pr.id}
                     label={prLabel}
-                    hearts={state.gachaState.petHearts[pr.id]?.hearts ?? 3.0}
+                    hearts={getEffectivePetHeart(state, pr.id, { isStarter: true }).hearts}
                     squadSlot={slotOf(pr.id)}
                     onPress={() =>
                       openPetCare({
@@ -373,7 +379,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     label={petDisplayName(lang, sk)}
                     rarity={sk.rarity}
                     stars={sk.stars}
-                    hearts={state.gachaState.petHearts[sk.id]?.hearts ?? 0}
+                    hearts={getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts}
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     unlocked={unlocked}
@@ -436,7 +442,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     >
                       <Text style={{ fontSize: 22 }}>{f.emoji}</Text>
                       <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{foodDisplayName(lang, f)}</Text>
-                      <Text style={styles.heartText}>×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)</Text>
+                      <Text style={styles.heartText}>×{getEffectiveFoodCount(state, f.id)} (+{f.heartGain}♥)</Text>
                     </TouchableOpacity>
                   );
                 })}

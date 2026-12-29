@@ -228,12 +228,12 @@ export function GlobalBannerSlot() {
       style={[
         isFloatingTip ? notifyStyles.floatingTipBanner : notifyStyles.banner,
         isFloatingTip && isSketch && {
-          borderRadius: 10,
-          backgroundColor: 'rgba(238, 247, 240, 0.94)',
-          borderWidth: 1,
-          borderColor: '#A9C8B5',
-          borderBottomWidth: 1.75,
-          borderBottomColor: '#8FB79F',
+          borderRadius: 12,
+          backgroundColor: '#FFF9D6',
+          borderWidth: 1.75,
+          borderColor: '#483D6B',
+          borderBottomWidth: 3,
+          borderBottomColor: '#483D6B',
         },
         isFloatingTip && isClassic && {
           borderRadius: 16,

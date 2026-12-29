@@ -6,6 +6,7 @@ import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
+import { getEffectiveFoodCount, getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
 import { COLORS, fmtNum, rankBadgeBg, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { computeEffectivePetBoostPercent, formatSignedPct } from '../utils/petBoost';
@@ -26,8 +27,9 @@ export function GiftSnackDialog({
   const lang = state.language;
   const isZh = lang === 'zh';
   const notify = useNotify();
+  usePetCareVersion();
   const food = state.foodCatalog.find(f => f.id === foodId);
-  const count = state.gachaState.foodInventory[foodId] ?? 0;
+  const count = getEffectiveFoodCount(state, foodId);
   const roomFriends = (state.roomCurrent?.players ?? []).filter(p => p.userId !== state.profile.userId);
 
   return (
@@ -115,10 +117,11 @@ export function GachaResultDialog({
   const inSquad = squad.includes(sk.id);
   const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
   const inGlobalBanner = state.gachaSeason.skins.some(s => s.id === sk.id);
-  const petHearts = state.gachaState.petHearts[sk.id]?.hearts ?? 0;
+  usePetCareVersion();
+  const petHearts = getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts;
   const newLeadBoost = computeEffectivePetBoostPercent(petHearts, sk.rarity, inGlobalBanner, true);
   const curLeadId = state.profile.avatarType === 'preset' ? state.profile.avatarId : null;
-  const curLeadPh = curLeadId ? state.gachaState.petHearts[curLeadId] : undefined;
+  const curLeadPh = curLeadId ? getEffectivePetHeart(state, curLeadId) : undefined;
   const curLeadBase = curLeadPh?.boostPercent ?? 0;
   const curLeadBoost = curLeadBase > 0 ? Math.round(curLeadBase * 1.5) : curLeadBase;
   const wouldDropLeadBoost = !isLead && curLeadId != null && newLeadBoost < curLeadBoost;

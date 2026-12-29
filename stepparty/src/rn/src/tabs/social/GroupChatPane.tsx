@@ -340,13 +340,13 @@ export function GroupChatPane({
       <View
         style={{
           backgroundColor: isSketch
-            ? 'rgba(255, 253, 248, 0.94)'
+            ? '#FFFFFF'
             : isClassic
               ? '#FFFDF8'
               : 'rgba(255, 251, 247, 0.62)',
-          borderBottomWidth: isSketch ? 1 : 1.25,
+          borderBottomWidth: isSketch ? 2 : 1.25,
           borderBottomColor: isSketch
-            ? '#D5C6B0'
+            ? '#483D6B'
             : isClassic
               ? '#E9D6C0'
               : 'rgba(255, 255, 255, 0.84)',

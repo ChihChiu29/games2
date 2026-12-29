@@ -52,8 +52,10 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isSketch ? 12 : isClassic ? 18 : 24,
-            borderColor: isSketch ? '#CEBFA9' : COLORS.border,
+            borderRadius: isSketch ? 14 : isClassic ? 18 : 24,
+            borderWidth: isSketch ? 2 : 1.5,
+            borderBottomWidth: isSketch ? 4 : 1.5,
+            borderColor: isSketch ? '#483D6B' : COLORS.border,
           },
         ]}
       >

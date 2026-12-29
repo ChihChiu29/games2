@@ -1,7 +1,6 @@
 import React from 'react';
-import { Image, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { SKETCH_BRUSH_RULE_URI } from '../../assets/sketchThemeAssets';
-import { COLORS, getUiTheme, styles } from '../../theme';
+import { StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { getUiTheme, styles } from '../../theme';
 
 interface SectionHeaderProps {
   title: string;
@@ -29,47 +28,66 @@ export function SectionHeader({
   style,
 }: SectionHeaderProps) {
   const isSketch = getUiTheme() === 'sketch';
-  const ruleWidth = accentWidth ?? (large ? 132 : 112);
-  const showBrushRule = (accent || large) && isSketch;
+  const showStickerTag = (accent || large) && isSketch;
 
   return (
     <View style={style}>
       <View style={styles.rowBetween}>
-        <View style={[styles.rowCenter, right ? { flex: 1, marginRight: 8 } : null]}>
-          {isSketch && (
-            <View
-              style={{
-                width: 3.5,
-                height: large ? 16 : 13,
-                borderRadius: 2,
-                backgroundColor: COLORS.coral,
-                opacity: 0.82,
-                marginRight: 7,
-              }}
-            />
-          )}
-          <Text
-            style={[
-              large ? styles.roomTitle : styles.sectionTitle,
-              right ? { flexShrink: 1 } : null,
-              isSketch ? { letterSpacing: 0.3 } : null,
-              titleStyle,
-            ]}
+        {showStickerTag ? (
+          /* Bright sunshine-yellow bullet-journal sticker header tag */
+          <View
+            style={{
+              backgroundColor: '#FDE97A',
+              borderWidth: 1.75,
+              borderColor: '#483D6B',
+              borderBottomWidth: 3,
+              borderRadius: 8,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              alignSelf: 'flex-start',
+              flexShrink: 1,
+              marginRight: right ? 8 : 0,
+            }}
           >
-            {title}
-          </Text>
-        </View>
+            <Text
+              style={[
+                large ? styles.roomTitle : styles.sectionTitle,
+                { fontSize: large ? 15.5 : 14, color: '#352C52' },
+                titleStyle,
+              ]}
+              numberOfLines={1}
+            >
+              {title}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.rowCenter, right ? { flex: 1, marginRight: 8 } : null]}>
+            {isSketch && (
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#FF7597',
+                  borderWidth: 1.25,
+                  borderColor: '#483D6B',
+                  marginRight: 6,
+                }}
+              />
+            )}
+            <Text
+              style={[
+                large ? styles.roomTitle : styles.sectionTitle,
+                right ? { flexShrink: 1 } : null,
+                titleStyle,
+              ]}
+            >
+              {title}
+            </Text>
+          </View>
+        )}
         {right}
       </View>
-      {showBrushRule && (
-        <View pointerEvents="none" style={{ marginTop: 3, marginBottom: 2, marginLeft: 10 }}>
-          <Image
-            source={{ uri: SKETCH_BRUSH_RULE_URI }}
-            resizeMode="stretch"
-            style={{ width: ruleWidth, height: large ? 9 : 8, opacity: 0.68 }}
-          />
-        </View>
-      )}
     </View>
   );
 }

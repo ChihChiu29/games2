@@ -40,15 +40,15 @@ export function ProgressBar({
   const pct = clamped <= 0 && floorPct === 0 ? 0 : Math.min(100, Math.max(floorPct, Math.round(clamped * 100)));
 
   if (variant === 'rail') {
-    const h = height ?? (isSketch ? 10 : 10);
-    const radius = isSketch ? 3 : isGlass ? 99 : 8;
+    const h = height ?? (isSketch ? 11 : 10);
+    const radius = isSketch ? 6 : isGlass ? 99 : 8;
     const trackBg = isSketch
-      ? '#EFE5D1'
+      ? '#FFFFFF'
       : isGlass
         ? 'rgba(226, 212, 198, 0.55)'
         : '#EFE3D4';
     const trackBorder = isSketch
-      ? '#B9A489'
+      ? '#483D6B'
       : isGlass
         ? 'rgba(255, 255, 255, 0.85)'
         : '#D7BEA2';
@@ -61,7 +61,7 @@ export function ProgressBar({
             height: h,
             borderRadius: radius,
             backgroundColor: trackBg,
-            borderWidth: 1,
+            borderWidth: isSketch ? 1.75 : 1,
             borderColor: trackBorder,
             overflow: 'hidden',
             justifyContent: 'center',
@@ -74,21 +74,19 @@ export function ProgressBar({
             height: '100%',
             width: `${pct}%`,
             backgroundColor: color,
-            opacity: isSketch ? 0.88 : 1,
-            borderRadius: Math.max(2, radius - 1),
+            borderRadius: Math.max(2, radius - 2),
             paddingRight: isSketch ? 1.5 : 2,
             alignItems: 'flex-end',
             justifyContent: 'center',
           }}
         >
           {isSketch ? (
-            /* Matte sepia-ink stride tick on Paper Journal ruler */
             <View
               style={{
                 width: 2.5,
-                height: h - 2,
+                height: h - 3,
                 borderRadius: 1,
-                backgroundColor: 'rgba(62, 47, 38, 0.62)',
+                backgroundColor: '#483D6B',
               }}
             />
           ) : (
@@ -104,11 +102,10 @@ export function ProgressBar({
           )}
         </View>
         {isSketch && (
-          /* Subtle bullet-journal ruler ticks at 25%, 50%, 75% */
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-            <View style={{ position: 'absolute', left: '25%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.22)' }} />
-            <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.28)' }} />
-            <View style={{ position: 'absolute', left: '75%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.22)' }} />
+            <View style={{ position: 'absolute', left: '25%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.24)' }} />
+            <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.30)' }} />
+            <View style={{ position: 'absolute', left: '75%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.24)' }} />
           </View>
         )}
       </View>
@@ -118,14 +115,14 @@ export function ProgressBar({
   // 'goal' or 'compact' bar
   const isGoal = variant === 'goal';
   const h = height ?? (isGoal ? 16 : 13);
-  const radius = isSketch ? 4 : isGoal ? 10 : 9;
+  const radius = isSketch ? 7 : isGoal ? 10 : 9;
   const trackBg = isSketch
-    ? '#EFE5D1'
+    ? '#FFFFFF'
     : isGlass
       ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
       : (isGoal ? '#F3E5CC' : COLORS.track);
   const trackBorder = isSketch
-    ? '#B9A489'
+    ? '#483D6B'
     : isGlass
       ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
       : (isGoal ? '#E5CFA8' : '#E2D2BF');
@@ -138,7 +135,7 @@ export function ProgressBar({
           height: h,
           borderRadius: radius,
           backgroundColor: trackBg,
-          borderWidth: 1,
+          borderWidth: isSketch ? 2 : 1,
           borderColor: trackBorder,
           overflow: 'hidden',
           justifyContent: 'center',
@@ -149,21 +146,19 @@ export function ProgressBar({
     >
       <View
         style={{
-          height: Math.max(2, h - 2),
+          height: Math.max(2, h - (isSketch ? 4 : 2)),
           width: `${pct}%`,
           backgroundColor: color,
-          opacity: isSketch ? 0.86 : 1,
-          borderRadius: Math.max(2, radius - 1),
-          borderRightWidth: isSketch && pct > 0 && pct < 100 ? 1.5 : 0,
-          borderRightColor: 'rgba(62, 47, 38, 0.42)',
+          borderRadius: Math.max(2, radius - 2),
+          borderRightWidth: isSketch && pct > 0 && pct < 100 ? 1.75 : 0,
+          borderRightColor: '#483D6B',
         }}
       />
       {isSketch && (
-        /* Habit-tracker ruler tick marks at 25%, 50%, 75% */
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-          <View style={{ position: 'absolute', left: '25%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.20)' }} />
-          <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.26)' }} />
-          <View style={{ position: 'absolute', left: '75%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(110, 86, 64, 0.20)' }} />
+          <View style={{ position: 'absolute', left: '25%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.22)' }} />
+          <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.28)' }} />
+          <View style={{ position: 'absolute', left: '75%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.22)' }} />
         </View>
       )}
     </View>

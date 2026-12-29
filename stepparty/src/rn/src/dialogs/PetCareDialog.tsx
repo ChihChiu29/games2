@@ -6,6 +6,13 @@ import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
+import {
+  feedPetUnified,
+  getEffectiveFoodCount,
+  getEffectivePetHeart,
+  pokePetUnified,
+  usePetCareVersion,
+} from '../services/petCareStore';
 import { COLORS, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { computeEffectivePetBoostPercent, formatSignedPct, MAX_HEARTS } from '../utils/petBoost';
@@ -29,11 +36,15 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const popTranslateY = useRef(new Animated.Value(0)).current;
   const [popText, setPopText] = useState<string>('');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
+  usePetCareVersion();
 
-  const ph = state.gachaState.petHearts[pet.id];
-  const hearts = ph?.hearts ?? (pet.seasonId === 'starter' ? 3.0 : 0);
-  const inBanner = !!ph?.inCurrentBanner;
-  const baseBoost = ph?.boostPercent ?? 0;
+  const ph = getEffectivePetHeart(state, pet.id, {
+    isStarter: pet.seasonId === 'starter',
+    rarity: pet.rarity,
+  });
+  const hearts = ph.hearts;
+  const inBanner = ph.inCurrentBanner;
+  const baseBoost = ph.boostPercent;
   const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
   const inSquad = squad.includes(pet.id);
   const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === pet.id;
@@ -50,7 +61,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         : pet.rarity === 'rare'
           ? t3(lang, rt.labelEn, rt.labelZh, '희귀')
           : t3(lang, rt.labelEn, rt.labelZh, '일반');
-  const ownedSnacks = state.foodCatalog.filter(f => (state.gachaState.foodInventory[f.id] ?? 0) > 0);
+  const ownedSnacks = state.foodCatalog.filter(f => getEffectiveFoodCount(state, f.id) > 0);
   // Guard against floating-point values like 4.996 displaying "5.00" with only 4 filled hearts
   const displayHearts = hearts >= 4.995 ? 5.0 : hearts;
   const fullHearts = Math.min(5, Math.floor(displayHearts + 1e-6));
@@ -177,11 +188,12 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         style={{ marginVertical: 10, alignItems: 'center' }}
         activeOpacity={0.85}
         onPress={() => {
-          if (isMaxHearts) {
+          const res = pokePetUnified(state, pet.id, { isStarter: pet.seasonId === 'starter' });
+          if (res.isMax && res.gained <= 0) {
             triggerBounce('💖');
             return;
           }
-          if (ph?.pokeCapReached) {
+          if (res.gained <= 0 && res.hitDailyCap) {
             triggerBounce('💤');
             notify.toast(
               t3(
@@ -195,11 +207,10 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
             );
             return;
           }
-          triggerBounce('+0.02♥');
+          triggerBounce(`+${res.gained.toFixed(2)}♥`);
           if (PlatformBridge.isAvailable()) {
             PlatformBridge.haptics.trigger('light').catch(() => {});
           }
-          PawPartyBridge.pokePet(pet.id);
           const cute = isZh
             ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
             : lang === 'ko'
@@ -320,7 +331,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
                   onPress={() => setSelectedFoodId(selected ? null : f.id)}
                 >
                   <Text style={[styles.actionPillText, selected && { color: '#FFFFFF' }]}>
-                    {f.emoji} {foodDisplayName(lang, f)} ×{state.gachaState.foodInventory[f.id]} (+{f.heartGain}♥)
+                    {f.emoji} {foodDisplayName(lang, f)} ×{getEffectiveFoodCount(state, f.id)} (+{f.heartGain}♥)
                   </Text>
                 </TouchableOpacity>
               );
@@ -361,7 +372,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
                     if (PlatformBridge.isAvailable()) {
                       PlatformBridge.haptics.trigger('medium').catch(() => {});
                     }
-                    PawPartyBridge.feedPet(pet.id, selectedSnack.id);
+                    feedPetUnified(state, pet.id, selectedSnack.id, selectedSnack.heartGain, {
+                      isStarter: pet.seasonId === 'starter',
+                    });
                     notify.toast(
                       `${selectedSnack.emoji} ${displayHearts.toFixed(2)}♥ → ${nextHearts.toFixed(2)}♥ 💖`,
                       'success',

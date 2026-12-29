@@ -1,6 +1,5 @@
 import React from 'react';
-import { Image, StyleProp, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { SKETCH_WASHI_TAPE_URI } from '../../assets/sketchThemeAssets';
+import { StyleProp, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { COLORS, getUiTheme, styles } from '../../theme';
 
 export type SurfaceCardVariant =
@@ -52,12 +51,12 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(255, 252, 243, 0.96)',
-        borderColor: '#C9B599',
-        borderBottomColor: '#B8A080',
-        borderRightColor: '#C3AE90',
-        borderLeftWidth: 4,
-        borderLeftColor: '#7DA87E',
+        backgroundColor: '#FFFFFF',
+        borderColor: '#483D6B',
+        borderBottomColor: '#483D6B',
+        borderRightColor: '#483D6B',
+        borderLeftWidth: 5,
+        borderLeftColor: '#58C9A4',
       };
     case 'goalDone':
       if (isGlass) {
@@ -75,12 +74,12 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(238, 248, 238, 0.96)',
-        borderColor: '#98C4AA',
-        borderBottomColor: '#78AD8E',
-        borderRightColor: '#8BB99E',
-        borderLeftWidth: 4,
-        borderLeftColor: '#4E9970',
+        backgroundColor: '#EEFCF5',
+        borderColor: '#483D6B',
+        borderBottomColor: '#483D6B',
+        borderRightColor: '#483D6B',
+        borderLeftWidth: 5,
+        borderLeftColor: '#3EC498',
       };
     case 'mention':
       if (isGlass) {
@@ -98,24 +97,24 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(255, 247, 224, 0.97)',
-        borderColor: '#D6A640',
-        borderBottomColor: '#B88928',
-        borderRightColor: '#C79834',
-        borderWidth: 1.25,
-        borderLeftWidth: 4,
-        borderLeftColor: '#C98A28',
+        backgroundColor: '#FFF8C7',
+        borderColor: '#483D6B',
+        borderBottomColor: '#483D6B',
+        borderRightColor: '#483D6B',
+        borderWidth: 2,
+        borderLeftWidth: 5,
+        borderLeftColor: '#FDE058',
       };
     case 'inset':
       return {
-        backgroundColor: isSketch ? '#F4EBDA' : isClassic ? '#FAF3E9' : 'rgba(255, 252, 248, 0.54)',
-        borderColor: isSketch ? '#CDBB9E' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderBottomColor: isSketch ? '#BFA98B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderRightColor: isSketch ? '#C7B396' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderWidth: isSketch ? 1 : 1.25,
-        borderBottomWidth: isSketch ? 1.5 : 1.25,
-        borderRightWidth: isSketch ? 1 : 1.25,
-        borderRadius: isSketch ? 6 : isClassic ? 14 : 16,
+        backgroundColor: isSketch ? '#F2F6FF' : isClassic ? '#FAF3E9' : 'rgba(255, 252, 248, 0.54)',
+        borderColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        borderBottomColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        borderRightColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        borderWidth: isSketch ? 1.5 : 1.25,
+        borderBottomWidth: isSketch ? 2.5 : 1.25,
+        borderRightWidth: isSketch ? 1.5 : 1.25,
+        borderRadius: isSketch ? 9 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':
@@ -139,39 +138,67 @@ export function SurfaceCard({
 }: SurfaceCardProps) {
   const isSketch = getUiTheme() === 'sketch';
   const showTape = Boolean(tape) && isSketch;
-  const rotateDeg = tape === 'right' ? '1.6deg' : '-1.8deg';
+  const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
+  const tapeColor = tape === 'right' ? '#FFB5C8' : '#FDE97A';
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
     getVariantStyle(variant),
     noPadding && { padding: 0, overflow: 'hidden' },
-    showTape && { marginTop: 6, overflow: 'visible' },
+    showTape && { marginTop: 8, overflow: 'visible' },
     style,
   ];
 
   const content = (
     <>
       {showTape && (
+        /* Kawaii pastel doodle tape strip with crisp indigo ink outline */
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: -11,
+            top: -10,
             left: 0,
             right: 0,
             alignItems: 'center',
             zIndex: 2,
           }}
         >
-          <Image
-            source={{ uri: SKETCH_WASHI_TAPE_URI }}
-            resizeMode="contain"
+          <View
             style={{
-              width: 96,
-              height: 20,
+              width: 78,
+              height: 15,
+              borderRadius: 4,
+              backgroundColor: tapeColor,
+              borderWidth: 1.75,
+              borderColor: '#483D6B',
               transform: [{ rotate: rotateDeg }],
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-evenly',
             }}
-          />
+          >
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
+          </View>
+        </View>
+      )}
+      {isSketch && variant === 'featured' && !noPadding && (
+        /* Cute corner thumbtack dots inspired by bullet journal note cards */
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 7,
+            left: 8,
+            right: 8,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#6E6299', borderWidth: 1, borderColor: '#483D6B' }} />
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#6E6299', borderWidth: 1, borderColor: '#483D6B' }} />
         </View>
       )}
       {children}
@@ -192,5 +219,5 @@ export function SurfaceCard({
 /** Helper to read theme-consistent divider color without hardcoding hex in tabs. */
 export function getDividerColor(): string {
   const theme = getUiTheme();
-  return theme === 'sketch' ? '#DFD3C0' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
+  return theme === 'sketch' ? '#D5DFF5' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
 }

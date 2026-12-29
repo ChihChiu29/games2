@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { petDisplayName, t3 } from '../i18n';
+import { getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
 import { PlatformBridge } from '../platformBridge';
 import { COLORS } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
@@ -518,6 +519,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
   const [bounds, setBounds] = useState({ w: 0, h: 0 });
   const [treat, setTreat] = useState<TreatSpot | null>(null);
   const [selectedPetKey, setSelectedPetKey] = useState<string | null>(null);
+  const petCareVer = usePetCareVersion();
   const [isAppActive, setIsAppActive] = useState(
     Platform.OS === 'web' || AppState.currentState === 'active',
   );
@@ -611,7 +613,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
         frame1Url: sk.frame1Url,
         frame2Url: sk.frame2Url,
         rarity: sk.rarity,
-        hearts: state.gachaState.petHearts[sk.id]?.hearts ?? 0,
+        hearts: getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts,
         skin: sk,
       });
     }
@@ -642,12 +644,12 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
         id: pr.id,
         label: prLabel,
         avatarType: 'preset',
-        hearts: state.gachaState.petHearts[pr.id]?.hearts ?? 3.0,
+        hearts: getEffectivePetHeart(state, pr.id, { isStarter: true }).hearts,
         skin: syntheticSkin,
       });
     }
     return out;
-  }, [allUnlockedSkins, state.starterPresets, state.gachaState.petHearts, lang]);
+  }, [allUnlockedSkins, state.starterPresets, state.gachaState.petHearts, petCareVer, lang]);
 
   // Build list of Party room players' equipped pets
   const partyPets = useMemo<ParkPetItem[]>(() => {
@@ -700,7 +702,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
         frame2Url: p.avatarFrame2Url ?? leadSkin?.frame2Url,
         rarity: leadSkin?.rarity,
         hearts: isSelf
-          ? state.gachaState.petHearts[leadId]?.hearts ?? (leadSkin?.seasonId === 'starter' ? 3.0 : 0)
+          ? getEffectivePetHeart(state, leadId, { isStarter: leadSkin?.seasonId === 'starter' }).hearts
           : undefined,
         skin: isSelf ? leadSkin : undefined,
       });
@@ -717,7 +719,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
           frame2Url: comp.frame2Url ?? sk?.frame2Url,
           rarity: sk?.rarity,
           hearts: isSelf
-            ? state.gachaState.petHearts[comp.id]?.hearts ?? (sk?.seasonId === 'starter' ? 3.0 : 0)
+            ? getEffectivePetHeart(state, comp.id, { isStarter: sk?.seasonId === 'starter' }).hearts
             : undefined,
           skin: isSelf ? sk : undefined,
         });
@@ -729,6 +731,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
     state.gachaSeason.skins,
     state.starterPresets,
     state.gachaState.petHearts,
+    petCareVer,
     state.profile.userId,
     allUnlockedSkins,
     lang,

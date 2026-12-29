@@ -26,9 +26,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         headerStyles.bar,
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
-          backgroundColor: 'rgba(250, 242, 227, 0.96)',
-          borderBottomColor: '#C5B195',
-          borderBottomWidth: 1.5,
+          backgroundColor: '#FFFFFF',
+          borderBottomColor: '#483D6B',
+          borderBottomWidth: 2,
         },
       ]}
     >
@@ -37,11 +37,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           style={[
             headerStyles.appIcon,
             isSketch && {
-              backgroundColor: '#FFFDF7',
-              borderColor: '#BFA98B',
-              borderBottomWidth: 2,
-              borderRadius: 7,
-              borderWidth: 1,
+              backgroundColor: '#FDE97A',
+              borderColor: '#483D6B',
+              borderBottomWidth: 2.5,
+              borderRadius: 10,
+              borderWidth: 1.75,
             },
           ]}
         >
@@ -67,11 +67,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FFFBF2',
-              borderColor: '#C9B69A',
-              borderBottomWidth: 2,
-              borderRadius: 8,
-              borderWidth: 1,
+              backgroundColor: '#EEF4FF',
+              borderColor: '#483D6B',
+              borderBottomWidth: 2.5,
+              borderRadius: 10,
+              borderWidth: 1.75,
             },
           ]}
           onPress={() => PawPartyBridge.toggleLanguage()}
@@ -85,11 +85,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FFFBF2',
-              borderColor: '#C9B69A',
-              borderBottomWidth: 2,
-              borderRadius: 8,
-              borderWidth: 1,
+              backgroundColor: '#EEF4FF',
+              borderColor: '#483D6B',
+              borderBottomWidth: 2.5,
+              borderRadius: 10,
+              borderWidth: 1.75,
             },
           ]}
           onPress={() => PawPartyBridge.toggleBgm()}
@@ -103,11 +103,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FFFBF2',
-              borderColor: '#C9B69A',
-              borderBottomWidth: 2,
-              borderRadius: 8,
-              borderWidth: 1,
+              backgroundColor: '#EEF4FF',
+              borderColor: '#483D6B',
+              borderBottomWidth: 2.5,
+              borderRadius: 10,
+              borderWidth: 1.75,
             },
           ]}
           onPress={() => PawPartyBridge.syncSteps()}

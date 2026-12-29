@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SOUL FIST — KURO 1v1 Combat Feel Arena</title>
+<title>SOUL FIST — KUROGAMI (黑神) 1v1 Combat Arena</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -35,6 +35,12 @@
   }
   button.btn:hover { border-color: #b030e8; color: #fff; }
   button.btn.active { background: #b030e8; border-color: #f8b8ff; color: #fff; font-weight: bold; }
+  button.btn.ult-on { background: #c87810; border-color: #ffea70; color: #fff; font-weight: bold; }
+  button.mini {
+    background: #20293e; color: #e8ecf4; border: 1px solid #445374;
+    border-radius: 3px; padding: 1px 6px; font-family: inherit; font-size: 10px; cursor: pointer;
+  }
+  button.mini:hover { border-color: #f8b8ff; background: #36204e; color: #fff; }
   .stage-wrap {
     position: relative; width: 960px; max-width: 100%;
     border: 2px solid #3c2a56; border-radius: 6px; overflow: hidden;
@@ -51,68 +57,61 @@
   .hint-bar {
     width: 100%; max-width: 960px;
     padding: 7px 12px; background: #111622; border: 1px solid #262e42; border-radius: 6px;
-    font-size: 11px; color: #aab6ca; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+    font-size: 11px; color: #aab6ca; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
   }
   .hint-bar kbd {
     background: #232b3e; border: 1px solid #44506e; border-radius: 3px;
     padding: 1px 5px; color: #f8b8ff; font-family: inherit; font-size: 10px;
   }
-  .loadout-panel {
+  .sheet-panel {
     width: 100%; max-width: 960px;
     background: #121724; border: 1px solid #352b52; border-radius: 6px;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 7px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;
   }
-  .loadout-head {
+  .sheet-head {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
     font-size: 11px; color: #c7d2e6;
   }
-  .loadout-head .ttl { font-weight: bold; color: #f8b8ff; letter-spacing: 0.5px; }
-  .loadout-grid {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px;
+  .sheet-head .ttl { font-weight: bold; color: #f8b8ff; letter-spacing: 0.5px; }
+  .attr-bar {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
   }
-  @media (max-width: 780px) {
-    .loadout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  .slot-box {
+  @media (max-width: 720px) { .attr-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .attr-box {
     background: #181f31; border: 1px solid #343f5c; border-radius: 5px;
-    padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;
+    padding: 6px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px;
   }
-  .slot-box .slot-lbl {
-    font-size: 11px; font-weight: bold; color: #f8b8ff;
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  .slot-box .slot-sub { font-size: 9px; color: #7e8da8; font-weight: normal; }
-  .slot-row { display: flex; flex-direction: column; gap: 2px; }
-  .slot-row label { font-size: 9px; color: #8c9ab0; }
-  .slot-row label.air-lbl { color: #7ce8ff; }
-  .slot-row select {
-    width: 100%; background: #0f1420; color: #e8ecf4;
-    border: 1px solid #3c4a66; border-radius: 3px;
-    padding: 2px 3px; font-family: inherit; font-size: 10px; cursor: pointer;
-  }
-  .slot-row select:focus { outline: none; border-color: #b030e8; }
+  .attr-box .a-name { font-weight: bold; color: #ffea70; }
+  .attr-box .a-sub { font-size: 9px; color: #8c9ab0; display: block; }
+  .attr-box .a-val { font-weight: bold; color: #fff; font-size: 13px; min-width: 24px; text-align: right; }
+  .attr-btns { display: flex; gap: 3px; }
   .skill-deck {
     width: 100%; max-width: 960px;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 7px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   }
+  @media (max-width: 780px) { .skill-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .skill-card {
-    background: #141a28; border: 1px solid #2c354c; border-radius: 5px;
-    padding: 7px 9px; cursor: pointer; transition: border-color .12s, background .12s;
-    text-align: left; color: inherit; font-family: inherit;
+    background: #141a28; border: 1px solid #323c58; border-radius: 6px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 5px;
+    transition: border-color .12s, background .12s;
   }
-  .skill-card:hover { border-color: #b030e8; background: #1b2134; }
-  .skill-card.sig { border-color: #6c3898; }
-  .skill-card.active-now { border-color: #f8b8ff; background: #2c1942; box-shadow: 0 0 10px rgba(176,48,232,0.5); }
-  .skill-card .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; }
-  .skill-card .name { font-size: 11px; font-weight: bold; color: #f4f6fc; }
-  .skill-card .key { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: #291c3d; color: #f8b8ff; border: 1px solid #7236a8; }
-  .skill-card .key.unequipped { background: #1d2332; color: #7f8ea8; border-color: #344058; }
-  .skill-card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; font-size: 9px; }
-  .tag { padding: 1px 4px; border-radius: 2px; background: #222a3d; color: #9db2ce; }
-  .tag.sig { background: #4a1e68; color: #f8b8ff; }
+  .skill-card.ult { border-color: #b87818; background: #1d1720; }
+  .skill-card.active-now { border-color: #f8b8ff; background: #2c1942; box-shadow: 0 0 12px rgba(176,48,232,0.55); }
+  .skill-card .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .skill-card .name { font-size: 12px; font-weight: bold; color: #f4f6fc; cursor: pointer; }
+  .skill-card .name:hover { color: #f8b8ff; text-decoration: underline; }
+  .skill-card .key { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: #291c3d; color: #f8b8ff; border: 1px solid #7236a8; cursor: pointer; }
+  .skill-card.ult .key { background: #462c10; color: #ffea70; border-color: #d89020; }
+  .skill-card .tags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 9px; }
+  .tag { padding: 1px 5px; border-radius: 2px; background: #222a3d; color: #9db2ce; }
+  .tag.ult { background: #5a3410; color: #ffea70; font-weight: bold; }
   .tag.air { background: #143d52; color: #7ce8ff; }
-  .tag.out { background: #3b1c28; color: #ff8fa8; }
-  .skill-card .desc { font-size: 10px; color: #9aa6bc; line-height: 1.35; }
+  .tag.focus { background: #381e48; color: #f8b8ff; }
+  .skill-card .desc { font-size: 10px; color: #a8b6cc; line-height: 1.35; }
+  .skill-card .live-stat { font-size: 10px; color: #7ce8ff; background: #0f1420; border: 1px solid #26314a; border-radius: 3px; padding: 3px 6px; }
+  .skill-card .lv-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: auto; padding-top: 2px; }
+  .lv-badge { font-size: 11px; font-weight: bold; color: #ffea70; }
 </style>
 </head>
 <body>
@@ -123,21 +122,22 @@
     <a href="test_anim.html">test_anim</a> &nbsp;|&nbsp;
     <a href="test_dd_1v1.html">test_dd_1v1</a>
   </div>
-  <div class="title">KURO 1V1 COMBAT FEEL ARENA (320&times;200 @ 60 FPS)</div>
-  <div id="status-txt" style="color:#88c170;">Loading KURO sprites...</div>
+  <div class="title">KUROGAMI (黑神) 1V1 ARENA — J-ONLY + CONDENSED CHI ULT + UNLIMITED LV.1&rarr;&infin;</div>
+  <div id="status-txt" style="color:#88c170;">Loading KUROGAMI sprites...</div>
 </div>
 
 <div class="controls-row">
   <span class="lbl">ENEMY AI:</span>
-  <button class="btn active" data-ai="fight">FIGHT (Balanced)</button>
-  <button class="btn" data-ai="guard">GUARD (Test Break)</button>
-  <button class="btn" data-ai="proj">PROJECTILE (Test Duck/Delete)</button>
-  <button class="btn" data-ai="dummy">DUMMY (Juggle Bag)</button>
+  <button class="btn active" data-ai="fight">FIGHT</button>
+  <button class="btn" data-ai="guard">GUARD</button>
+  <button class="btn" data-ai="proj">PROJECTILE</button>
+  <button class="btn" data-ai="dummy">DUMMY</button>
   <span style="flex:1"></span>
   <button class="btn active" id="btn-inf-chi">INF CHI: ON</button>
+  <button class="btn active ult-on" id="btn-inf-ult">FULL ULT: ON</button>
   <button class="btn" id="btn-hitbox">HITBOX: OFF</button>
   <button class="btn" id="btn-pal">PAL: 16-COLOR</button>
-  <button class="btn" id="btn-reset">RESET DUEL (R)</button>
+  <button class="btn" id="btn-reset">RESET (R)</button>
 </div>
 
 <div class="stage-wrap">
@@ -145,21 +145,21 @@
 </div>
 
 <div class="hint-bar">
-  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Claw / Air Claw &nbsp; <kbd>K</kbd> Knee Crush (Stun+Armor)</div>
-  <div id="motion-summary"></div>
-  <div>Quick-Cast: <kbd>1</kbd>-<kbd>0</kbd> or click any skill card below</div>
+  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Claw / Air Claw</div>
+  <div><kbd>&darr;&rarr;J</kbd> Dark Crescent &nbsp; <kbd>&rarr;&darr;&rarr;J</kbd> Oni Blaze &nbsp; <kbd>&rarr;&rarr;J</kbd> Phantom Gale &nbsp; <kbd>&darr;&uarr;J</kbd> Dusk Moon &nbsp; <kbd>&darr;&rarr;&darr;&rarr;J</kbd> <b>ULT Eight Maidens</b> &nbsp; <kbd>Air+&darr;&rarr;J</kbd> Lily Heel</div>
+  <div>Quick-Cast: <kbd>1</kbd>-<kbd>6</kbd> or click skill</div>
 </div>
 
-<div class="loadout-panel">
-  <div class="loadout-head">
-    <span class="ttl">SKILL LOADOUT — EQUIP ANY OF KURO'S 10 SKILLS TO THE 6 MOTION SLOTS</span>
+<div class="sheet-panel">
+  <div class="sheet-head">
+    <span class="ttl">KUROGAMI (黑神) CHARACTER SHEET — UNLIMITED BASE ATTRIBUTES &amp; SKILL GROWTH (NO EQUIP MENU)</span>
     <div style="display:flex;gap:5px;flex-wrap:wrap;">
-      <button class="btn" id="btn-preset-default">PRESET: DEFAULT</button>
-      <button class="btn" id="btn-preset-alt">PRESET: GALE + STOMP</button>
-      <button class="btn" id="btn-preset-clear">CLEAR SLOTS</button>
+      <button class="btn" id="btn-preset-lv1">LV.1 FRESH</button>
+      <button class="btn" id="btn-preset-lv10">LV.10 WILD</button>
+      <button class="btn" id="btn-preset-glass">LV.25 GLASS CANNON (脆皮)</button>
     </div>
   </div>
-  <div class="loadout-grid" id="loadout-grid"></div>
+  <div class="attr-bar" id="attr-bar"></div>
 </div>
 
 <div class="skill-deck" id="skill-deck"></div>
@@ -187,7 +187,6 @@
   const charsData = await charsRes.json();
   const RONIN = await roninRes.json();
 
-  // Fetch all individual animation JSON files referenced by anims_index.json
   const kuroEntries = animsData.anims.filter(a => a.character === 'CHAR_KURO');
   const loadedAnims = await Promise.all(
     kuroEntries.map(async (meta) => {
@@ -207,24 +206,52 @@
     O: '#543824', G: '#ff9820', Y: '#fff098', T: '#6c3038'
   };
   const waveKuroPal  = { K: '#180628', T: '#7e1cc8', M: '#d868ff', P: '#fff0ff' };
+  const waveSpiralPal= { K: '#100828', T: '#3858e8', M: '#98c8ff', P: '#ffffff' };
   const waveEnemyPal = { K: '#240808', T: '#c82818', M: '#ff8828', P: '#fff4a0' };
+  const flashPal = {
+    K: '#ffffff', D: '#ffffff', B: '#ffffff', L: '#ffffff',
+    S: '#ffffff', s: '#ffffff', H: '#ffffff', W: '#ffffff',
+    M: '#ffffff', P: '#ffffff', R: '#ffffff', r: '#ffffff',
+    O: '#ffffff', G: '#ffffff', Y: '#ffffff', T: '#ffffff'
+  };
+
+  // Oni Blaze heat-shifted palettes (Violet -> Crimson -> White-Hot -> Blue Plasma)
+  function makeOniPal(tier) {
+    const p = { ...kuroPal16 };
+    if (tier === 1) { p.G = '#e82838'; p.Y = '#ff9850'; }
+    else if (tier === 2) { p.G = '#ffea70'; p.Y = '#ffffff'; }
+    else if (tier >= 3) { p.G = '#38b8ff'; p.Y = '#e8fbff'; }
+    return p;
+  }
+  const oniPals = [kuroPal16, makeOniPal(1), makeOniPal(2), makeOniPal(3)];
+
+  function getOniHeat(lv) {
+    if (lv >= 18) return { tier: 3, name: 'BLUE PLASMA', c1: '#38b8ff', c2: '#e8fbff' };
+    if (lv >= 10) return { tier: 2, name: 'WHITE-HOT',   c1: '#ffea70', c2: '#ffffff' };
+    if (lv >= 5)  return { tier: 1, name: 'CRIMSON',     c1: '#e82838', c2: '#ff9850' };
+    return               { tier: 0, name: 'VIOLET',      c1: '#b030e8', c2: '#f8b8ff' };
+  }
 
   const ANIMS = {};
   for (const a of loadedAnims) ANIMS[a.anim_id] = a;
-  const HERO_REF = animsData.hero_idle_ref;
 
-  // Extract KURO's standing idle pose from kuro_r1_rake's last frame
   const KURO_IDLE_FRAME = ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1];
   const KURO_DASH_FRAME = ANIMS['kuro_sig_dusk_moon'].frames[0];
   const KURO_AIR_FRAME  = ANIMS['kuro_air_claw'].frames[0];
   const KURO_COIL_FRAME = ANIMS['kuro_r1_rake'].frames[0];
 
-  // Sprite cache (offscreen canvases per (rowsHash, paletteKey, flip))
   const sprCache = new Map();
   let useGB4 = false;
 
-  function getSpriteCanvas(rows, pal, flip) {
-    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : pal === flashPal ? 'FLH' : pal === waveKuroPal ? 'WK' : pal === waveEnemyPal ? 'WE' : 'GB4');
+  function getSpriteCanvas(rows, pal, flip, tagOverride = null) {
+    const palTag = tagOverride || (
+      pal === kuroPal16 ? 'K16' :
+      pal === enemyPal16 ? 'E16' :
+      pal === flashPal ? 'FLH' :
+      pal === waveKuroPal ? 'WK' :
+      pal === waveSpiralPal ? 'WS' :
+      pal === waveEnemyPal ? 'WE' : 'GB4'
+    );
     const key = palTag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length/2)] + rows[rows.length-1];
     if (sprCache.has(key)) return sprCache.get(key);
     const h = rows.length, w = rows[0].length;
@@ -244,266 +271,196 @@
     return c;
   }
 
-  // --- Skill definitions (all 10 KURO skills with real distinct mechanics!) ---
+  // --- Unlimited Base Attributes (Soul-style) ---
+  const ATTRS = { VIT: 5, STR: 5, AGI: 5, CHI: 5 };
+  const ATTR_META = [
+    { id: 'VIT', sub: 'HP & Poise' },
+    { id: 'STR', sub: 'Melee & Guard' },
+    { id: 'AGI', sub: 'Speed & Crit' },
+    { id: 'CHI', sub: 'Skill Power' },
+  ];
+
+  // --- Fixed KUROGAMI (黑神) 6-Skill Moveset (Unlimited Lv.1 -> ∞) ---
   const SKILLS = [
     {
-      key: '1', slot: 'dfJ', anim: 'kuro_sig_dark_hook', sig: true, chi: 24,
-      name: '108th: Dark Crescent', ctx: 'GROUND', outcome: 'FULL-SCREEN OTG',
-      desc: 'Full-screen 300px floor flame that burns & bounces downed enemies (OTG)!',
-      special: 'ground_wave'
-    },
-    {
-      key: '2', slot: 'duJ', anim: 'kuro_sig_oni_blaze', sig: true, chi: 28,
-      name: '100th: Oni Blaze', ctx: 'GROUND', outcome: 'LAUNCH -> AIR',
-      desc: 'Invuln anti-air flame uppercut! Cancel at peak into Sky Rend -> Meteor Heel!',
-      special: 'invuln_startup'
-    },
-    {
-      key: '3', slot: 'ffK', anim: 'kuro_sig_dusk_moon', sig: true, chi: 32,
-      name: '212th: Dusk Moon', ctx: 'GROUND', outcome: 'UNBLOCK GRAB',
-      desc: '95px armored rush-grab: IGNORES GUARD, pins foe & detonates them sky-high!',
-      special: 'pin_blast'
-    },
-    {
-      key: '4', slot: 'ffJ', anim: 'kuro_sk_blitz', sig: false, chi: 20,
-      name: 'Iron Blitz', ctx: 'GROUND', outcome: '6-HIT CHI+',
-      desc: '62px hyper 6-hit claw flurry! Refunds +30 CHI on hit, stuns & skill-cancels!',
-      special: 'multi_hit'
-    },
-    {
-      key: '5', slot: 'dfK (Air)', anim: 'kuro_sk_meteor_drop', sig: false, chi: 24,
-      name: 'Meteor Heel', ctx: 'AIR_ONLY', outcome: 'CRATER BOUNCE',
-      desc: 'Supersonic dive slam into a huge 96px full-lane crater shockwave bounce!',
-      special: 'air_dive'
-    },
-    {
-      key: '6', slot: 'dfK', anim: 'kuro_sk_shadow_step', sig: false, chi: 18,
-      name: 'Phantom Step', ctx: 'BOTH', outcome: 'BLINK + 2X CRIT',
-      desc: 'Instant 120px ninja blink BEHIND enemy + next hit deals 2X BACKSTAB STUN!',
-      special: 'phase_through'
-    },
-    {
-      key: '7', slot: 'duK', anim: 'kuro_sk_shatter_palm', sig: false, chi: 30,
-      name: 'Shatter Palm', ctx: 'GROUND', outcome: 'REFLECT + DIZZY',
-      desc: 'REFLECTS fireballs back at 2.5X dmg & shatters GUARD into 95f dizzy stun!',
-      special: 'anti_proj_guard'
-    },
-    {
-      key: '8', slot: 'alt', anim: 'kuro_sk_gale_slide', sig: false, chi: 18,
-      name: 'Gale Slide', ctx: 'GROUND', outcome: '115PX SWEEP',
-      desc: '115px low slide: DUCKS fireballs/swings, slides THROUGH foe & trips in place!',
-      special: 'evade_high'
-    },
-    {
-      key: '9', slot: 'ffJ (Air)', anim: 'kuro_sk_air_barrage', sig: false, chi: 24,
-      name: 'Sky Rend', ctx: 'AIR_ONLY', outcome: '5-HIT MAGNET',
-      desc: 'Freezes mid-air & pulls launched foe into 5-hit blender! Cancels to Meteor!',
-      special: 'air_juggle'
-    },
-    {
-      key: '0', slot: 'alt', anim: 'kuro_sk_earth_stomp', sig: false, chi: 32,
-      name: 'Earth Stomp', ctx: 'GROUND', outcome: '360° QUAKE OTG',
-      desc: '120px full-street 360° seismic ring hitting behind, above/below & downed foes!',
-      special: 'aoe_360'
-    },
-  ];
-
-  // --- Equippable 6-Slot Motion Loadout (Ground + Air per slot) ---
-  const SLOTS = [
-    { id: 'ffJ', label: '→→+J', desc: 'Fwd-Fwd J' },
-    { id: 'duJ', label: '↓↑+J', desc: 'Down-Up J' },
-    { id: 'dfJ', label: '↓→+J', desc: 'Down-Fwd J' },
-    { id: 'ffK', label: '→→+K', desc: 'Fwd-Fwd K' },
-    { id: 'duK', label: '↓↑+K', desc: 'Down-Up K' },
-    { id: 'dfK', label: '↓→+K', desc: 'Down-Fwd K' },
-  ];
-
-  const DEFAULT_LOADOUT = {
-    ffJ: { ground: 'kuro_sk_blitz',        air: 'kuro_sk_air_barrage' },
-    duJ: { ground: 'kuro_sig_oni_blaze',   air: '' },
-    dfJ: { ground: 'kuro_sig_dark_hook',   air: '' },
-    ffK: { ground: 'kuro_sig_dusk_moon',   air: '' },
-    duK: { ground: 'kuro_sk_shatter_palm', air: '' },
-    dfK: { ground: 'kuro_sk_shadow_step',  air: 'kuro_sk_meteor_drop' },
-  };
-
-  const ALT_LOADOUT = {
-    ffJ: { ground: 'kuro_sk_gale_slide',   air: 'kuro_sk_air_barrage' },
-    duJ: { ground: 'kuro_sig_oni_blaze',   air: 'kuro_sk_shadow_step' },
-    dfJ: { ground: 'kuro_sig_dark_hook',   air: '' },
-    ffK: { ground: 'kuro_sig_dusk_moon',   air: '' },
-    duK: { ground: 'kuro_sk_earth_stomp',  air: '' },
-    dfK: { ground: 'kuro_sk_shatter_palm', air: 'kuro_sk_meteor_drop' },
-  };
-
-  const LOADOUT_KEY = 'soulfist_kuro_1v1_loadout_v1';
-  const skillByAnim = Object.fromEntries(SKILLS.map(s => [s.anim, s]));
-
-  function cloneLoadout(src) {
-    const out = {};
-    for (const sl of SLOTS) out[sl.id] = { ground: src[sl.id]?.ground || '', air: src[sl.id]?.air || '' };
-    return out;
-  }
-
-  function loadSavedLoadout() {
-    try {
-      const raw = localStorage.getItem(LOADOUT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const out = cloneLoadout(DEFAULT_LOADOUT);
-        for (const sl of SLOTS) {
-          if (parsed[sl.id]) {
-            const g = parsed[sl.id].ground || '';
-            const a = parsed[sl.id].air || '';
-            out[sl.id] = {
-              ground: skillByAnim[g] ? g : '',
-              air: skillByAnim[a] ? a : '',
-            };
-          }
-        }
-        return out;
+      id: 'dark_crescent', key: '1', motion: 'dfJ', label: '↓→+J', anim: 'kuro_sig_dark_hook',
+      chi: 22, ult: false, ctx: 'GROUND',
+      name: '108th: Dark Crescent (暗勾手)',
+      focus: 'Wild Wave Paths & Count',
+      desc: 'Ground OTG flame wave. Upgrades unlock Z-lane sinusoidal weaving & outward-spiraling flame rings!',
+      special: 'ground_wave', lv: 1,
+      statLine: (lv) => {
+        const weaves = lv >= 3 ? (lv >= 6 ? 2 : 1) : 0;
+        const spirals = lv >= 10 ? (2 + Math.floor((lv - 10) / 4)) : 0;
+        const parts = ['1 straight'];
+        if (weaves) parts.push(weaves + ' Z-weave');
+        if (spirals) parts.push(spirals + ' spiral');
+        return `Waves: ${parts.join(' + ')} | OTG`;
       }
-    } catch (_) {}
-    return cloneLoadout(DEFAULT_LOADOUT);
-  }
+    },
+    {
+      id: 'oni_blaze', key: '2', motion: 'fdfJ', label: '→↓→+J', anim: 'kuro_sig_oni_blaze',
+      chi: 26, ult: false, ctx: 'GROUND',
+      name: '100th: Oni Blaze (鬼燃烧)',
+      focus: 'Horizontal Sweep + Damage + Color',
+      desc: 'Invuln anti-air uppercut. Upgrades sweep further horizontally, boost damage & shift flame heat!',
+      special: 'oni_blaze', lv: 1,
+      statLine: (lv) => {
+        const heat = getOniHeat(lv);
+        const sweep = Math.round(28 + Math.min(130, (lv - 1) * 5.2));
+        const mult = (1 + (lv - 1) * 0.22).toFixed(2);
+        return `Sweep: ${sweep}px | Dmg: ${mult}x | ${heat.name}`;
+      }
+    },
+    {
+      id: 'phantom_gale', key: '3', motion: 'ffJ', label: '→→+J', anim: 'kuro_sk_shadow_step',
+      chi: 20, ult: false, ctx: 'BOTH',
+      name: 'Phantom Gale (屑风)',
+      focus: 'Bullet-Time Slow-Mo + Backstab Crit',
+      desc: 'Instant blink BEHIND enemy + slows enemy time (0.32x) so you start full combos on their back!',
+      special: 'phantom_gale', lv: 1,
+      statLine: (lv) => {
+        const slowSec = ((38 + (lv - 1) * 7) / 60).toFixed(2);
+        const crit = (2.0 + (lv - 1) * 0.25).toFixed(2);
+        return `Slow-Mo: ${slowSec}s | Backstab: ${crit}x${lv >= 5 ? ' + Decoy!' : ''}`;
+      }
+    },
+    {
+      id: 'dusk_moon', key: '4', motion: 'duJ', label: '↓↑+J', anim: 'kuro_sig_dusk_moon',
+      chi: 28, ult: false, ctx: 'GROUND',
+      name: '212th: Dusk Moon (琴月阴)',
+      focus: 'Sprint Distance + Detonation AoE',
+      desc: 'Armored UNBLOCKABLE rush-grab slamming foe into the street to detonate surrounding crowds!',
+      special: 'dusk_moon', lv: 1,
+      statLine: (lv) => {
+        const rush = Math.round(95 + Math.min(185, (lv - 1) * 8));
+        const blast = Math.round(58 + Math.min(150, (lv - 1) * 6));
+        return `Rush: ${rush}px | Blast AoE: ${blast}px (Unblockable)`;
+      }
+    },
+    {
+      id: 'eight_maidens', key: '5', motion: 'dfdfJ', label: '↓→↓→+J', anim: 'kuro_sk_blitz',
+      chi: 0, ult: true, ctx: 'GROUND',
+      name: 'ULT: 1211th Eight Maidens (八稚女)',
+      focus: 'Slash Count + Final Pillar Nuke',
+      desc: 'CONDENSED CHI ULT! Unstoppable dash-grab into anime slash storm + screen-shaking violet pillar nuke!',
+      special: 'eight_maidens', lv: 1,
+      statLine: (lv) => {
+        const hits = 8 + (lv - 1);
+        const nuke = Math.round(74 + Math.min(180, (lv - 1) * 7));
+        return `Slashes: ${hits} hits | Pillar Nuke: ${nuke}px`;
+      }
+    },
+    {
+      id: 'lily_heel', key: '6', motion: 'air_dfJ', label: 'Air+↓→J', anim: 'kuro_sk_meteor_drop',
+      chi: 22, ult: false, ctx: 'AIR_ONLY',
+      name: 'Lily Heel (百合折) [Air Test]',
+      focus: 'Crater Radius + Bounce Height',
+      desc: 'Mid-air cross-up dive slam bouncing foes sky-high for air combos. Prototype to judge live feel!',
+      special: 'lily_heel', lv: 1,
+      statLine: (lv) => {
+        const rad = Math.round(72 + Math.min(170, (lv - 1) * 7));
+        const bnc = (4.0 + Math.min(3.2, (lv - 1) * 0.16)).toFixed(1);
+        return `Crater: ${rad}px | Bounce Vz: ${bnc}`;
+      }
+    },
+  ];
+  const skillById = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
-  let loadout = loadSavedLoadout();
-  function saveLoadout() {
-    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(loadout)); } catch (_) {}
-  }
-
-  const groundSkills = SKILLS.filter(s => s.ctx === 'GROUND' || s.ctx === 'BOTH');
-  const airSkills    = SKILLS.filter(s => s.ctx === 'AIR_ONLY' || s.ctx === 'BOTH');
-
-  // Render 6-Slot Loadout Bar
-  const loadoutGridEl = document.getElementById('loadout-grid');
-  const motionSummaryEl = document.getElementById('motion-summary');
-  const slotSelects = {};
-
-  for (const sl of SLOTS) {
+  // --- Render Attributes & Skill Sheet UI ---
+  const attrBarEl = document.getElementById('attr-bar');
+  const attrValEls = {};
+  for (const m of ATTR_META) {
     const box = document.createElement('div');
-    box.className = 'slot-box';
-    const gOpts = ['<option value="">— None —</option>']
-      .concat(groundSkills.map(s => `<option value="${s.anim}">${s.sig ? '★ ' : ''}${s.name}</option>`))
-      .join('');
-    const aOpts = ['<option value="">— None —</option>']
-      .concat(airSkills.map(s => `<option value="${s.anim}">${s.name}</option>`))
-      .join('');
+    box.className = 'attr-box';
     box.innerHTML = `
-      <div class="slot-lbl"><span>${sl.label}</span><span class="slot-sub">${sl.desc}</span></div>
-      <div class="slot-row">
-        <label>GROUND</label>
-        <select data-slot="${sl.id}" data-ctx="ground">${gOpts}</select>
-      </div>
-      <div class="slot-row">
-        <label class="air-lbl">AIR</label>
-        <select data-slot="${sl.id}" data-ctx="air">${aOpts}</select>
+      <div><span class="a-name">${m.id}</span><span class="a-sub">${m.sub}</span></div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="a-val" id="attr-${m.id}">${ATTRS[m.id]}</span>
+        <div class="attr-btns">
+          <button class="mini" data-attr="${m.id}" data-d="1">+1</button>
+          <button class="mini" data-attr="${m.id}" data-d="5">+5</button>
+        </div>
       </div>
     `;
-    const gSel = box.querySelector('select[data-ctx="ground"]');
-    const aSel = box.querySelector('select[data-ctx="air"]');
-    slotSelects[sl.id] = { ground: gSel, air: aSel };
-
-    gSel.addEventListener('change', (e) => {
-      loadout[sl.id].ground = e.target.value;
-      saveLoadout();
-      syncLoadoutUI();
-      e.target.blur();
-      canvas.focus();
-    });
-    aSel.addEventListener('change', (e) => {
-      loadout[sl.id].air = e.target.value;
-      saveLoadout();
-      syncLoadoutUI();
-      e.target.blur();
-      canvas.focus();
-    });
-    loadoutGridEl.appendChild(box);
+    attrBarEl.appendChild(box);
+    attrValEls[m.id] = box.querySelector(`#attr-${m.id}`);
   }
+  attrBarEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-attr]');
+    if (!b) return;
+    const id = b.dataset.attr, d = parseInt(b.dataset.d, 10);
+    ATTRS[id] = Math.max(1, ATTRS[id] + d);
+    syncDerivedStats();
+    canvas.focus();
+  });
 
-  // Render skill cards
   const deckEl = document.getElementById('skill-deck');
-  const cardByAnim = {};
-  const badgeByAnim = {};
-  SKILLS.forEach((sk) => {
-    const btn = document.createElement('button');
-    btn.className = 'skill-card' + (sk.sig ? ' sig' : '');
-    btn.innerHTML = `
+  const cardById = {};
+  const lvElById = {};
+  const statElById = {};
+  for (const sk of SKILLS) {
+    const card = document.createElement('div');
+    card.className = 'skill-card' + (sk.ult ? ' ult' : '');
+    card.innerHTML = `
       <div class="top">
-        <span class="name">${sk.name}</span>
-        <span class="key" data-badge="${sk.anim}">[${sk.key}]</span>
+        <span class="name" data-cast="${sk.id}">${sk.name}</span>
+        <span class="key" data-cast="${sk.id}">[${sk.key}] ${sk.label}</span>
       </div>
       <div class="tags">
-        ${sk.sig ? '<span class="tag sig">SIG</span>' : '<span class="tag">FAM</span>'}
+        ${sk.ult ? '<span class="tag ult">CONDENSED CHI ULT</span>' : `<span class="tag">${sk.chi} CHI</span>`}
         ${sk.ctx === 'AIR_ONLY' ? '<span class="tag air">AIR ONLY</span>' : `<span class="tag">${sk.ctx}</span>`}
-        <span class="tag out">${sk.outcome}</span>
-        <span class="tag">${sk.chi} CHI</span>
+        <span class="tag focus">${sk.focus}</span>
       </div>
       <div class="desc">${sk.desc}</div>
+      <div class="live-stat" data-stat="${sk.id}">${sk.statLine(sk.lv)}</div>
+      <div class="lv-row">
+        <span class="lv-badge" data-lv="${sk.id}">LV.${sk.lv}</span>
+        <div class="attr-btns">
+          <button class="mini" data-sk="${sk.id}" data-d="-1">-1</button>
+          <button class="mini" data-sk="${sk.id}" data-d="1">+1</button>
+          <button class="mini" data-sk="${sk.id}" data-d="5">+5</button>
+        </div>
+      </div>
     `;
-    btn.addEventListener('click', () => {
-      canvas.focus();
-      triggerQuickSkill(sk);
-    });
-    deckEl.appendChild(btn);
-    cardByAnim[sk.anim] = btn;
-    badgeByAnim[sk.anim] = btn.querySelector('[data-badge]');
-  });
-
-  function syncLoadoutUI() {
-    // Sync dropdowns
-    for (const sl of SLOTS) {
-      slotSelects[sl.id].ground.value = loadout[sl.id].ground;
-      slotSelects[sl.id].air.value = loadout[sl.id].air;
-    }
-    // Sync skill card badges
-    for (const sk of SKILLS) {
-      const assigned = [];
-      for (const sl of SLOTS) {
-        if (loadout[sl.id].ground === sk.anim) assigned.push(sl.label);
-        if (loadout[sl.id].air === sk.anim) assigned.push(sl.label + ' Air');
-      }
-      const b = badgeByAnim[sk.anim];
-      if (assigned.length > 0) {
-        b.textContent = `[${sk.key}] ${assigned.join(', ')}`;
-        b.classList.remove('unequipped');
-      } else {
-        b.textContent = `[${sk.key}] unequipped`;
-        b.classList.add('unequipped');
-      }
-    }
-    // Sync compact motion summary in hint bar
-    const parts = [];
-    for (const sl of SLOTS) {
-      const g = skillByAnim[loadout[sl.id].ground];
-      const a = skillByAnim[loadout[sl.id].air];
-      if (!g && !a) continue;
-      const gName = g ? g.name.replace(/^\d+th:\s*/, '') : '';
-      const aName = a ? 'Air:' + a.name.replace(/^\d+th:\s*/, '') : '';
-      const txt = [gName, aName].filter(Boolean).join('/');
-      parts.push(`<kbd>${sl.label}</kbd> ${txt}`);
-    }
-    motionSummaryEl.innerHTML = parts.length ? ('Equipped: ' + parts.join(' &nbsp; ')) : 'Equipped: <em>none (use dropdowns below or 1-0 quick-cast)</em>';
+    deckEl.appendChild(card);
+    cardById[sk.id] = card;
+    lvElById[sk.id] = card.querySelector(`[data-lv="${sk.id}"]`);
+    statElById[sk.id] = card.querySelector(`[data-stat="${sk.id}"]`);
   }
-  syncLoadoutUI();
+  deckEl.addEventListener('click', (e) => {
+    const up = e.target.closest('button[data-sk]');
+    if (up) {
+      const sk = skillById[up.dataset.sk];
+      sk.lv = Math.max(1, sk.lv + parseInt(up.dataset.d, 10));
+      syncSheetUI();
+      canvas.focus();
+      return;
+    }
+    const cast = e.target.closest('[data-cast]');
+    if (cast) {
+      canvas.focus();
+      triggerQuickSkill(skillById[cast.dataset.cast]);
+    }
+  });
 
-  document.getElementById('btn-preset-default').addEventListener('click', () => {
-    loadout = cloneLoadout(DEFAULT_LOADOUT); saveLoadout(); syncLoadoutUI(); canvas.focus();
-  });
-  document.getElementById('btn-preset-alt').addEventListener('click', () => {
-    loadout = cloneLoadout(ALT_LOADOUT); saveLoadout(); syncLoadoutUI(); canvas.focus();
-  });
-  document.getElementById('btn-preset-clear').addEventListener('click', () => {
-    for (const sl of SLOTS) loadout[sl.id] = { ground: '', air: '' };
-    saveLoadout(); syncLoadoutUI(); canvas.focus();
-  });
+  function syncSheetUI() {
+    for (const m of ATTR_META) attrValEls[m.id].textContent = ATTRS[m.id];
+    for (const sk of SKILLS) {
+      lvElById[sk.id].textContent = 'LV.' + sk.lv;
+      statElById[sk.id].textContent = sk.statLine(sk.lv);
+    }
+  }
 
-  // --- Combat state ---
+  // --- Combat State ---
   let aiMode = 'fight';
   let infChi = true;
+  let fullUlt = true;
   let showHitbox = false;
   let hitstop = 0;
   let shakeTimer = 0;
+  let slowMoTimer = 0; // Phantom Gale Bullet-Time (enemies run at ~0.32x!)
+  let ultDarkTimer = 0;
   let tick = 0;
 
   const keys = {};
@@ -511,46 +468,82 @@
 
   const P = {
     x: 96, y: 138, z: 0, vx: 0, vz: 0, facing: 1,
-    hp: 92, maxHp: 92, chi: 100, maxChi: 100, poise: 50, maxPoise: 50,
+    hp: 100, maxHp: 100, chi: 100, maxChi: 100,
+    ult: 100, maxUlt: 100, // Condensed Chi (fills from dealing/taking damage)
+    poise: 50, maxPoise: 50,
     anim: null, skill: null, kfIdx: 0, kfTick: 0,
     hitAppliedThisKf: false,
-    comboStep: 0, comboWindow: 0,
-    comboHits: 0, comboTimer: 0,
-    hurtTimer: 0, invulnTimer: 0, evadeHigh: false,
-    backstabTimer: 0, canAirCancel: false, canSkillCancel: false,
-    blitzHits: 0, skyRendTicks: 0, duskGrabbed: false,
+    comboStep: 0, comboHits: 0, comboTimer: 0,
+    hurtTimer: 0, invulnTimer: 0,
+    backstabTimer: 0, backstabMult: 2.0,
+    duskGrabbed: false,
+    ultPhase: 0, // 0=none, 1=rush, 2=slash_storm, 3=pillar_nuke
+    ultSlashesLeft: 0, ultTick: 0,
     afterimages: [],
-    queuedMove: null,
   };
 
   const E = {
     x: 224, y: 138, z: 0, vx: 0, vz: 0, facing: -1,
-    hp: 160, maxHp: 160, poise: 55, maxPoise: 55,
-    state: 'IDLE', // IDLE, WALK, GUARD, WINDUP, ATTACK, RECOVER, HURT, STUN, LAUNCHED, DOWN, WAKEUP
-    timer: 0, aiCd: 35, projCd: 90,
-    hitFlash: 0, invuln: 0,
-    attackDidHit: false,
-    pinned: false,
+    hp: 260, maxHp: 260, poise: 60, maxPoise: 60,
+    state: 'IDLE', timer: 0, aiCd: 35, projCd: 90,
+    hitFlash: 0, invuln: 0, attackDidHit: false, pinned: false,
   };
 
-  let projectiles = []; // { owner:'P'|'E', x, y, z, vx, w, h, dmg, poise, life, high, color, otg, reflected }
+  let projectiles = []; // { owner, x, y, baseY, z, vx, dmg, poise, life, age, mode, amp, freq, phase, cx, cy, ang, rad, radSpeed, otg }
   let shockwaves = [];  // { x, y, rx, maxRx, ry, color, life, maxLife }
+  let slashLines = [];  // { x0, y0, x1, y1, color, life, maxLife }
+  let decoys = [];      // { x, y, z, rows, anchor, facing, timer, dmg }
   let particles = [];
-  let floats = []; // { x, y, text, color, life }
+  let floats = [];
+
+  function syncDerivedStats() {
+    const oldMax = P.maxHp;
+    P.maxHp = Math.max(36, 36 + ATTRS.VIT * 14);
+    P.hp = Math.min(P.maxHp, P.hp + Math.max(0, P.maxHp - oldMax));
+    P.maxPoise = 30 + ATTRS.VIT * 5;
+    P.maxChi = 90 + ATTRS.CHI * 4;
+    if (infChi) P.chi = P.maxChi;
+    syncSheetUI();
+  }
+  syncDerivedStats();
+
+  function meleeMult() { return 1 + (ATTRS.STR - 1) * 0.12; }
+  function skillMult() { return 1 + (ATTRS.CHI - 1) * 0.14; }
+  function walkSpeed() { return 1.65 * (1 + Math.min(0.85, (ATTRS.AGI - 1) * 0.032)); }
+
+  document.getElementById('btn-preset-lv1').addEventListener('click', () => {
+    ATTRS.VIT = 5; ATTRS.STR = 5; ATTRS.AGI = 5; ATTRS.CHI = 5;
+    for (const sk of SKILLS) sk.lv = 1;
+    syncDerivedStats(); P.hp = P.maxHp; canvas.focus();
+  });
+  document.getElementById('btn-preset-lv10').addEventListener('click', () => {
+    ATTRS.VIT = 12; ATTRS.STR = 14; ATTRS.AGI = 14; ATTRS.CHI = 16;
+    for (const sk of SKILLS) sk.lv = 10;
+    syncDerivedStats(); P.hp = P.maxHp; canvas.focus();
+  });
+  document.getElementById('btn-preset-glass').addEventListener('click', () => {
+    ATTRS.VIT = 1; ATTRS.STR = 28; ATTRS.AGI = 22; ATTRS.CHI = 32;
+    for (const sk of SKILLS) sk.lv = 25;
+    syncDerivedStats(); P.hp = P.maxHp;
+    spawnFloat(P.x, P.y - 48, 'GLASS CANNON LV.25!', '#ffea70');
+    canvas.focus();
+  });
 
   function spawnShockwave(x, y, maxRx, ry, color = '#f8b8ff', maxLife = 16) {
     shockwaves.push({ x, y, rx: 10, maxRx, ry, color, life: maxLife, maxLife });
   }
-
+  function spawnSlashLine(x0, y0, x1, y1, color = '#f8b8ff', maxLife = 10) {
+    slashLines.push({ x0, y0, x1, y1, color, life: maxLife, maxLife });
+  }
   function spawnFloat(x, y, text, color = '#fff') {
     floats.push({ x, y, text, color, life: 42 });
   }
   function spawnBurst(x, y, z, color, count = 10) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 0.8 + Math.random() * 2.6;
+      const sp = 0.8 + Math.random() * 2.8;
       particles.push({
-        x, y, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp + 1.0,
+        x, y, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp + 1.1,
         color, life: 12 + Math.floor(Math.random() * 14), sz: Math.random() < 0.4 ? 3 : 2
       });
     }
@@ -558,112 +551,146 @@
 
   function resetDuel() {
     P.x = 96; P.y = 138; P.z = 0; P.vx = 0; P.vz = 0; P.facing = 1;
-    P.hp = P.maxHp; P.chi = P.maxChi; P.poise = P.maxPoise;
+    P.hp = P.maxHp; P.chi = P.maxChi; P.ult = fullUlt ? P.maxUlt : 0; P.poise = P.maxPoise;
     P.anim = null; P.skill = null; P.kfIdx = 0; P.kfTick = 0;
     P.comboStep = 0; P.comboHits = 0; P.comboTimer = 0;
-    P.hurtTimer = 0; P.invulnTimer = 0; P.evadeHigh = false; P.afterimages = [];
-    P.backstabTimer = 0; P.canAirCancel = false; P.canSkillCancel = false;
-    P.blitzHits = 0; P.skyRendTicks = 0; P.duskGrabbed = false;
+    P.hurtTimer = 0; P.invulnTimer = 0; P.afterimages = [];
+    P.backstabTimer = 0; P.duskGrabbed = false; P.ultPhase = 0;
     E.x = 224; E.y = 138; E.z = 0; E.vx = 0; E.vz = 0; E.facing = -1;
     E.hp = E.maxHp; E.poise = E.maxPoise; E.state = 'IDLE'; E.timer = 0; E.aiCd = 35; E.projCd = 80;
     E.hitFlash = 0; E.invuln = 0; E.pinned = false;
-    projectiles = []; shockwaves = []; particles = []; floats = []; hitstop = 0; shakeTimer = 0;
+    projectiles = []; shockwaves = []; slashLines = []; decoys = []; particles = []; floats = [];
+    hitstop = 0; shakeTimer = 0; slowMoTimer = 0; ultDarkTimer = 0;
   }
 
-  // --- Start an animation / skill ---
+  // --- Start Move / Skill ---
   function startMove(animId, skillObj = null) {
     const a = ANIMS[animId];
     if (!a) return false;
     if (skillObj) {
-      if (!infChi && P.chi < skillObj.chi) {
-        spawnFloat(P.x, P.y - P.z - 42, 'LOW CHI!', '#ff7070');
-        return false;
+      if (skillObj.ult) {
+        if (!fullUlt && P.ult < P.maxUlt) {
+          spawnFloat(P.x, P.y - P.z - 44, 'NEED 100% ULT!', '#ffea70');
+          return false;
+        }
+        if (!fullUlt) P.ult = 0;
+      } else {
+        if (!infChi && P.chi < skillObj.chi) {
+          spawnFloat(P.x, P.y - P.z - 44, 'LOW CHI!', '#ff7070');
+          return false;
+        }
+        if (!infChi) P.chi = Math.max(0, P.chi - skillObj.chi);
       }
-      if (!infChi) P.chi = Math.max(0, P.chi - skillObj.chi);
     }
     P.anim = a;
     P.skill = skillObj;
     P.kfIdx = 0;
     P.kfTick = 0;
     P.hitAppliedThisKf = false;
-    P.canAirCancel = false;
-    P.canSkillCancel = false;
-    P.blitzHits = 0;
-    P.skyRendTicks = 0;
     P.duskGrabbed = false;
-    P.evadeHigh = (skillObj && skillObj.special === 'evade_high');
-    if (skillObj && skillObj.special === 'invuln_startup') {
-      P.invulnTimer = 16;
-      spawnFloat(P.x, P.y - P.z - 44, 'INVULN!', '#f8b8ff');
+    P.ultPhase = 0;
+
+    if (skillObj && skillObj.special === 'oni_blaze') {
+      const heat = getOniHeat(skillObj.lv);
+      P.invulnTimer = 16 + Math.min(12, Math.floor(skillObj.lv / 2));
+      spawnBurst(P.x, P.y, P.z + 10, heat.c1, 14);
+      spawnFloat(P.x, P.y - P.z - 46, 'ONI BLAZE! ' + heat.name, heat.c2);
     }
-    if (skillObj && skillObj.special === 'phase_through') {
+
+    if (skillObj && skillObj.special === 'phantom_gale') {
+      const lv = skillObj.lv;
       P.invulnTimer = 18;
-      // Instant 110px ninja blink — snaps cleanly BEHIND enemy if within 150px!
-      const startX = P.x;
+      const startX = P.x, startY = P.y;
+      const maxSnap = 150 + Math.min(120, (lv - 1) * 6);
       const dxToE = (E.x - P.x) * P.facing;
-      let targetX;
-      if (dxToE > -10 && dxToE <= 150 && Math.abs(E.y - P.y) <= 36) {
-        targetX = E.x + P.facing * 26;
-      } else {
-        targetX = P.x + P.facing * 110;
-      }
+      let targetX = (dxToE > -20 && dxToE <= maxSnap && Math.abs(E.y - P.y) <= 44)
+        ? (E.x + P.facing * 26)
+        : (P.x + P.facing * Math.min(200, 115 + (lv - 1) * 5));
       targetX = Math.max(18, Math.min(W - 18, targetX));
-      // Leave 4 fading blink afterimages along the teleport line!
       const blinkFr = a.frames[0] || KURO_DASH_FRAME;
-      for (let s = 0; s < 4; s++) {
-        const t = s / 4;
+      for (let s = 0; s < 5; s++) {
+        const t = s / 5;
         P.afterimages.push({
           x: startX + (targetX - startX) * t, y: P.y, z: P.z,
           rows: blinkFr.rows, anchor: blinkFr.anchor_x || 16,
-          facing: P.facing, life: 10 + s * 2
+          facing: P.facing, life: 12 + s * 2
         });
       }
-      spawnBurst(startX, P.y, P.z + 18, '#b030e8', 12);
+      // Lv.5+ leaves an exploding shadow decoy at origin!
+      if (lv >= 5) {
+        decoys.push({
+          x: startX, y: startY, z: P.z, rows: blinkFr.rows,
+          anchor: blinkFr.anchor_x || 16, facing: P.facing,
+          timer: 26, dmg: Math.round((14 + lv * 2.5) * skillMult())
+        });
+      }
+      spawnBurst(startX, startY, P.z + 18, '#b030e8', 12);
       P.x = targetX;
-      if (Math.abs(E.y - P.y) <= 36) P.y = E.y;
+      if (Math.abs(E.y - P.y) <= 44) P.y = E.y;
       P.facing = (E.x >= P.x) ? 1 : -1;
-      P.backstabTimer = 38;
-      spawnBurst(P.x, P.y, P.z + 18, '#f8b8ff', 14);
-      spawnFloat(P.x, P.y - P.z - 46, 'BLINK! 2X READY', '#7ce8ff');
+      // BULLET-TIME SLOWDOWN + BACKSTAB CRIT!
+      slowMoTimer = 38 + (lv - 1) * 7;
+      P.backstabTimer = Math.max(46, slowMoTimer);
+      P.backstabMult = 2.0 + (lv - 1) * 0.25;
+      spawnBurst(P.x, P.y, P.z + 18, '#7ce8ff', 16);
+      spawnFloat(P.x, P.y - P.z - 48, `TIME SLOW! ${P.backstabMult.toFixed(1)}X`, '#7ce8ff');
     }
-    // Highlight card
-    Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
-    if (cardByAnim[animId]) cardByAnim[animId].classList.add('active-now');
+
+    if (skillObj && skillObj.special === 'eight_maidens') {
+      P.ultPhase = 1; // Unstoppable screen-crossing rush!
+      P.ultTick = 0;
+      P.ultSlashesLeft = 8 + (skillObj.lv - 1);
+      P.invulnTimer = 80;
+      ultDarkTimer = 54;
+      hitstop = 8;
+      shakeTimer = 10;
+      spawnShockwave(P.x, P.y, 48, 18, '#ffea70', 14);
+      spawnFloat(P.x, P.y - P.z - 52, 'EIGHT MAIDENS!!', '#ffea70');
+    }
+
+    Object.values(cardById).forEach(el => el.classList.remove('active-now'));
+    if (skillObj && cardById[skillObj.id]) cardById[skillObj.id].classList.add('active-now');
     return true;
   }
 
   function triggerQuickSkill(sk) {
     if (P.hurtTimer > 0) return;
-    // Auto-hop if player clicks/presses an AIR_ONLY quick skill while grounded
-    if (sk.ctx === 'AIR_ONLY' && P.z <= 0) {
-      P.z = 26;
-      P.vz = 2.6;
-    }
+    if (sk.ctx === 'AIR_ONLY' && P.z <= 0) { P.z = 28; P.vz = 2.8; }
     startMove(sk.anim, sk);
   }
 
-  function canStartAttack(isSkill = false, isAirSkill = false) {
-    if (P.hurtTimer > 0) return false;
+  function canStartAttack(isSkill = false) {
+    if (P.hurtTimer > 0 || P.ultPhase > 0) return false;
     if (!P.anim) return true;
-    if (isAirSkill && P.canAirCancel) return true;
-    if (isSkill && P.canSkillCancel) return true;
     const kf = P.anim.frames[P.kfIdx];
-    return !!(kf && kf.cancel);
+    return !!(kf && (kf.cancel || (isSkill && P.anim.category === 'R1')));
   }
 
-  // --- Motion detector (ff, du, df within last 16 frames) ---
+  // --- Generous Arcade Motion Detector (dfdf, fdf, df, du, ff) ---
   function detectMotion() {
-    const recent = dirHistory.filter(d => tick - d.t <= 16);
     const fwd = P.facing > 0 ? 'R' : 'L';
-    // Check df (Down -> Forward)
+    // 1. Check dfdf (↓→↓→ within 36 frames) for ULT!
+    const rUlt = dirHistory.filter(d => tick - d.t <= 36).map(d => d.dir);
+    let stage = 0;
+    const patUlt = ['D', fwd, 'D', fwd];
+    for (const d of rUlt) {
+      if (d === patUlt[stage]) { stage++; if (stage === 4) return 'dfdf'; }
+    }
+    // 2. Check fdf (→↓→ within 22 frames) for Oni Blaze!
+    const rDp = dirHistory.filter(d => tick - d.t <= 22).map(d => d.dir);
+    stage = 0;
+    const patDp = [fwd, 'D', fwd];
+    for (const d of rDp) {
+      if (d === patDp[stage]) { stage++; if (stage === 3) return 'fdf'; }
+    }
+    // 3. Single motions within 18 frames: df, du, ff
+    const recent = dirHistory.filter(d => tick - d.t <= 18);
     for (let i = recent.length - 1; i >= 1; i--) {
       if (recent[i].dir === fwd && recent[i - 1].dir === 'D') return 'df';
     }
-    // Check du (Down -> Up)
     for (let i = recent.length - 1; i >= 1; i--) {
       if (recent[i].dir === 'U' && recent[i - 1].dir === 'D') return 'du';
     }
-    // Check ff (Forward -> Forward)
     let fCount = 0;
     for (let i = recent.length - 1; i >= 0; i--) {
       if (recent[i].dir === fwd) fCount++;
@@ -673,45 +700,47 @@
     return null;
   }
 
-  function handleAttackButton(btn) {
+  function handleJButton() {
     const mot = detectMotion();
     const airborne = P.z > 2;
 
-    if (mot) {
-      const slotId = mot + btn; // e.g. 'ffJ', 'duK'
-      const slotCfg = loadout[slotId];
-      const equippedAnim = slotCfg ? (airborne ? slotCfg.air : slotCfg.ground) : '';
-      if (equippedAnim && skillByAnim[equippedAnim]) {
-        const sk = skillByAnim[equippedAnim];
-        if (!canStartAttack(true, sk.ctx === 'AIR_ONLY' || airborne)) return;
-        dirHistory.length = 0;
-        return startMove(equippedAnim, sk);
-      }
+    if (mot === 'dfdf' && !airborne) {
+      if (canStartAttack(true)) { dirHistory.length = 0; return startMove('kuro_sk_blitz', skillById['eight_maidens']); }
+      return;
     }
-
-    if (airborne) {
-      if (btn === 'K') {
-        const diveSk = skillByAnim['kuro_sk_meteor_drop'];
-        if (canStartAttack(true, true)) return startMove('kuro_sk_meteor_drop', diveSk);
-      } else if (canStartAttack(false, true)) {
-        return startMove('kuro_air_claw', null);
+    if (mot === 'fdf' && !airborne) {
+      if (canStartAttack(true)) { dirHistory.length = 0; return startMove('kuro_sig_oni_blaze', skillById['oni_blaze']); }
+      return;
+    }
+    if (mot === 'ff') {
+      if (canStartAttack(true)) { dirHistory.length = 0; return startMove('kuro_sk_shadow_step', skillById['phantom_gale']); }
+      return;
+    }
+    if (mot === 'du' && !airborne) {
+      if (canStartAttack(true)) { dirHistory.length = 0; return startMove('kuro_sig_dusk_moon', skillById['dusk_moon']); }
+      return;
+    }
+    if (mot === 'df') {
+      if (canStartAttack(true)) {
+        dirHistory.length = 0;
+        if (airborne) return startMove('kuro_sk_meteor_drop', skillById['lily_heel']);
+        return startMove('kuro_sig_dark_hook', skillById['dark_crescent']);
       }
       return;
     }
 
-    if (!canStartAttack(false, false)) return;
-    if (btn === 'J') {
-      const seq = ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'];
-      const step = (P.anim && P.anim.category === 'R1') ? (P.comboStep % 3) : 0;
-      P.comboStep = (step + 1) % 3;
-      startMove(seq[step], null);
-    } else if (btn === 'K') {
-      P.comboStep = 0;
-      startMove('kuro_r2_knee_crush', null);
+    if (airborne) {
+      if (canStartAttack(false)) return startMove('kuro_air_claw', null);
+      return;
     }
+    if (!canStartAttack(false)) return;
+    const seq = ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'];
+    const step = (P.anim && P.anim.category === 'R1') ? (P.comboStep % 3) : 0;
+    P.comboStep = (step + 1) % 3;
+    startMove(seq[step], null);
   }
 
-  // --- Input listeners ---
+  // --- Input Listeners ---
   window.addEventListener('keydown', (e) => {
     const code = e.code;
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) e.preventDefault();
@@ -722,17 +751,15 @@
       if (code === 'KeyD' || code === 'ArrowRight') dirHistory.push({ dir: 'R', t: tick });
       if (code === 'KeyW' || code === 'ArrowUp')    dirHistory.push({ dir: 'U', t: tick });
       if (code === 'KeyS' || code === 'ArrowDown')  dirHistory.push({ dir: 'D', t: tick });
-      if (dirHistory.length > 10) dirHistory.shift();
+      if (dirHistory.length > 14) dirHistory.shift();
 
-      if (code === 'KeyJ') handleAttackButton('J');
-      if (code === 'KeyK') handleAttackButton('K');
-      if ((code === 'KeyL' || code === 'Space') && P.z <= 0 && !P.anim && P.hurtTimer <= 0) {
-        P.vz = 4.8;
+      if (code === 'KeyJ') handleJButton();
+      if ((code === 'KeyL' || code === 'Space') && P.z <= 0 && !P.anim && P.hurtTimer <= 0 && P.ultPhase === 0) {
+        P.vz = 4.9;
       }
       if (code === 'KeyR') resetDuel();
-      if (code >= 'Digit0' && code <= 'Digit9') {
-        const d = code.slice(5);
-        const sk = SKILLS.find(s => s.key === d);
+      if (code >= 'Digit1' && code <= 'Digit6') {
+        const sk = SKILLS[parseInt(code.slice(5), 10) - 1];
         if (sk) triggerQuickSkill(sk);
       }
     }
@@ -754,6 +781,15 @@
     infChi = !infChi;
     e.target.textContent = 'INF CHI: ' + (infChi ? 'ON' : 'OFF');
     e.target.classList.toggle('active', infChi);
+    if (infChi) P.chi = P.maxChi;
+    canvas.focus();
+  });
+  document.getElementById('btn-inf-ult').addEventListener('click', (e) => {
+    fullUlt = !fullUlt;
+    e.target.textContent = 'FULL ULT: ' + (fullUlt ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', fullUlt);
+    e.target.classList.toggle('ult-on', fullUlt);
+    if (fullUlt) P.ult = P.maxUlt;
     canvas.focus();
   });
   document.getElementById('btn-hitbox').addEventListener('click', (e) => {
@@ -771,165 +807,116 @@
   document.getElementById('btn-reset').addEventListener('click', () => { resetDuel(); canvas.focus(); });
 
   // --- Damage & Hit Outcome Engine ---
-  function applyHitToEnemy(dmg, poiseDmg, outcome, hs, special, knockDir, allowOtg = false) {
-    // OTG skills (Dark Crescent, Earth Stomp) can hit downed enemies even during wake invuln!
+  function addCondensedChi(amount) {
+    if (fullUlt) { P.ult = P.maxUlt; return; }
+    const wasReady = P.ult >= P.maxUlt;
+    P.ult = Math.min(P.maxUlt, P.ult + amount);
+    if (!wasReady && P.ult >= P.maxUlt) {
+      spawnFloat(P.x, P.y - P.z - 52, 'ULT READY!', '#ffea70');
+    }
+  }
+
+  function applyHitToEnemy(rawDmg, poiseDmg, outcome, hs, special, knockDir, allowOtg = false, extra = {}) {
     if (E.invuln > 0 && !(allowOtg && E.state === 'DOWN')) return;
     const wasDown = (E.state === 'DOWN');
+    const isUnblockable = (special === 'dusk_moon' && P.kfIdx === 1) || special === 'eight_maidens';
 
-    // Dusk Moon is an UNBLOCKABLE Command Grab on kf 1!
-    const isUnblockableGrab = (special === 'pin_blast' && P.kfIdx === 1);
-
-    // Check enemy guard (bypassed by unblockable grab!)
-    if (E.state === 'GUARD' && !isUnblockableGrab) {
-      if (outcome === 'GUARD_BREAK' || special === 'anti_proj_guard' || E.poise <= poiseDmg) {
+    if (E.state === 'GUARD' && !isUnblockable) {
+      if (outcome === 'GUARD_BREAK' || E.poise <= poiseDmg) {
         E.poise = E.maxPoise;
-        E.state = 'STUN';
-        E.timer = (special === 'anti_proj_guard') ? 95 : 55;
-        const gbMult = (special === 'anti_proj_guard') ? 1.4 : 1.1;
-        E.hp = Math.max(1, E.hp - Math.round(dmg * gbMult));
-        E.hitFlash = 12;
-        hitstop = Math.max(hs, 9);
-        shakeTimer = 12;
+        E.state = 'STUN'; E.timer = 65;
+        E.hp = Math.max(1, E.hp - Math.round(rawDmg * 1.1));
+        E.hitFlash = 10; hitstop = Math.max(hs, 8); shakeTimer = 10;
         spawnShockwave(E.x, E.y, 44, 16, '#ffea70', 14);
-        spawnBurst(E.x, E.y, E.z + 20, '#f8b8ff', 22);
-        spawnFloat(E.x, E.y - 46, special === 'anti_proj_guard' ? 'SHATTERED!' : 'GUARD BREAK!', '#ffea70');
+        spawnFloat(E.x, E.y - 46, 'GUARD BREAK!', '#ffea70');
         P.comboHits++; P.comboTimer = 95;
+        addCondensedChi(12);
         return;
       } else {
-        // Blocked!
         E.poise = Math.max(0, E.poise - Math.round(poiseDmg * 0.6));
-        E.vx = knockDir * 1.4;
-        hitstop = 3;
+        E.vx = knockDir * 1.4; hitstop = 3;
         spawnBurst(E.x - knockDir * 8, E.y, 22, '#9cb0c8', 6);
         spawnFloat(E.x, E.y - 42, 'BLOCKED!', '#9cb0c8');
+        addCondensedChi(4);
         return;
       }
     }
 
-    // Phantom Step BACKSTAB 2X CRIT!
+    let dmg = Math.max(1, Math.round(rawDmg));
     let isBackstab = false;
-    if (P.backstabTimer > 0 && special !== 'phase_through') {
+    if (P.backstabTimer > 0 && special !== 'phantom_gale' && special !== 'eight_maidens') {
       isBackstab = true;
       P.backstabTimer = 0;
-      dmg = Math.round(dmg * 2.0);
+      dmg = Math.round(dmg * P.backstabMult);
       poiseDmg = Math.round(poiseDmg * 1.8);
-      hs = Math.max(hs, 8);
-      shakeTimer = Math.max(shakeTimer, 10);
+      hs = Math.max(hs, 8); shakeTimer = Math.max(shakeTimer, 10);
       spawnBurst(E.x, E.y, E.z + 22, '#ffea70', 18);
-      spawnFloat(E.x, E.y - E.z - 54, 'BACKSTAB 2X!', '#ffea70');
+      spawnFloat(E.x, E.y - E.z - 54, `BACKSTAB ${P.backstabMult.toFixed(1)}X!`, '#ffea70');
     }
 
-    // Dusk Moon pin-and-blast 2-stage (true grab confirm + clean damage split)
-    if (special === 'pin_blast' && P.kfIdx === 1) {
-      dmg = 10;
+    // Dusk Moon grab confirm (kf 1)
+    if (special === 'dusk_moon' && P.kfIdx === 1) {
       P.duskGrabbed = true;
-      E.pinned = true;
-      E.state = 'STUN';
-      E.timer = 24;
+      E.pinned = true; E.state = 'STUN'; E.timer = 26;
       E.x = Math.max(20, Math.min(W - 20, P.x + P.facing * 20));
-      E.y = P.y;
-      E.z = 0;
-      E.hp -= dmg;
+      E.y = P.y; E.z = 0;
+      E.hp -= Math.round(10 * skillMult());
       if (E.hp <= 0) { E.hp = E.maxHp; spawnFloat(E.x, E.y - 52, 'K.O.! (REFILL)', '#ff88a0'); }
-      E.hitFlash = 8;
-      hitstop = 6;
-      shakeTimer = 6;
+      E.hitFlash = 8; hitstop = 6; shakeTimer = 6;
       P.comboHits++; P.comboTimer = 95;
+      addCondensedChi(10);
       spawnBurst(E.x, E.y, 16, '#f8b8ff', 14);
       spawnFloat(E.x, E.y - 44, 'GRABBED!', '#f8b8ff');
       return;
     }
 
-    // Apply damage & poise
     E.hp -= dmg;
     if (E.hp <= 0) {
-      E.hp = E.maxHp; // Auto-refill in sparring arena with KO flash!
-      spawnFloat(E.x, E.y - 52, 'K.O.! (REFILL)', '#ff88a0');
+      E.hp = E.maxHp;
+      spawnFloat(E.x, E.y - 56, 'K.O.! (REFILL)', '#ff88a0');
     }
     E.poise = Math.max(0, E.poise - poiseDmg);
-    E.hitFlash = 8;
+    E.hitFlash = 7;
     hitstop = Math.max(hitstop, hs);
-    shakeTimer = Math.max(shakeTimer, Math.min(14, hs + 2));
+    shakeTimer = Math.max(shakeTimer, Math.min(16, hs + 2));
     P.comboHits++; P.comboTimer = 95;
-    P.chi = Math.min(P.maxChi, P.chi + (special === 'multi_hit' ? 5 : 4));
-    spawnBurst(E.x, E.y, E.z + 20, '#b030e8', 10);
+    P.chi = Math.min(P.maxChi, P.chi + 5);
+    if (special !== 'eight_maidens') addCondensedChi(special ? 11 : 7);
+    spawnBurst(E.x, E.y, E.z + 20, extra.color || '#b030e8', 10);
 
-    // Enable cancel chains on hit!
-    if (special === 'invuln_startup') P.canAirCancel = true;
-    if (special === 'multi_hit') P.canSkillCancel = true;
-    if (special === 'air_juggle') P.canAirCancel = true;
-
-    // Outcome routing
     if (isBackstab) {
-      E.state = 'STUN';
-      E.timer = 60;
-      E.vx = knockDir * 1.0;
+      E.state = 'STUN'; E.timer = 58; E.vx = knockDir * 0.9;
     } else if (wasDown && allowOtg) {
-      E.invuln = 0;
+      E.invuln = 0; E.state = 'LAUNCHED'; E.vz = 3.0; E.vx = knockDir * 1.4;
+      spawnFloat(E.x, E.y - 44, 'FLAME OTG!', '#ff98ff');
+    } else if (special === 'lily_heel') {
       E.state = 'LAUNCHED';
-      E.vz = (special === 'aoe_360') ? 3.8 : 2.8;
-      E.vx = knockDir * 1.4;
-      spawnFloat(E.x, E.y - 44, special === 'aoe_360' ? 'SEISMIC OTG!' : 'FLAME OTG!', '#ff98ff');
-    } else if (special === 'air_juggle') {
-      // Sky Rend magnet-pulls enemy right into the claw blender!
-      E.state = 'LAUNCHED';
-      E.x = E.x + ((P.x + P.facing * 24) - E.x) * 0.45;
-      E.z = Math.max(E.z, Math.max(10, P.z - 4));
-      E.vz = 2.4;
-      E.vx = knockDir * 0.4;
-      spawnFloat(E.x, E.y - E.z - 44, 'BLENDER!', '#7ce8ff');
-    } else if (special === 'evade_high') {
-      // Gale Slide: true in-place SWEEP (zero knockback away!)
-      E.state = 'DOWN';
-      E.timer = 44;
-      E.invuln = 12;
-      E.vx = 0;
-      E.vz = 0;
-      E.z = 0;
-      spawnBurst(E.x, E.y, 4, '#88f0a0', 12);
-      spawnFloat(E.x, E.y - 42, 'SWEPT!', '#88f0a0');
-    } else if (special === 'air_dive') {
-      // Meteor Heel crater bounce!
-      E.state = 'LAUNCHED';
-      E.vz = 4.0;
-      E.vx = knockDir * 1.8;
-      spawnFloat(E.x, E.y - E.z - 46, 'CRATER BOUNCE!', '#ff90ff');
-    } else if (special === 'aoe_360') {
-      // Earth Stomp: whole-street seismic quake push-bounce!
-      E.state = 'LAUNCHED';
-      E.vz = 3.6;
-      E.vx = knockDir * 3.4;
-      spawnFloat(E.x, E.y - E.z - 46, '360° QUAKE!', '#f8b8ff');
-    } else if (outcome === 'LAUNCH') {
-      E.state = 'LAUNCHED';
-      E.vz = 5.2;
-      E.vx = knockDir * 1.0;
-      spawnFloat(E.x, E.y - E.z - 46, 'LAUNCH! (AIR OK)', '#f8b8ff');
+      E.vz = extra.bounceVz || 4.2;
+      E.vx = knockDir * 1.6;
+      spawnFloat(E.x, E.y - E.z - 46, 'LILY BOUNCE!', '#ff90ff');
+    } else if (special === 'oni_blaze') {
+      const heat = getOniHeat(skillById['oni_blaze'].lv);
+      E.state = 'LAUNCHED'; E.vz = 5.4; E.vx = knockDir * 1.4;
+      spawnFloat(E.x, E.y - E.z - 48, `-${dmg} ${heat.name}!`, heat.c2);
     } else if (outcome === 'KNOCKDOWN') {
       E.state = 'LAUNCHED';
-      E.vz = special === 'pin_blast' ? 5.0 : 2.8;
-      E.vx = knockDir * (special === 'pin_blast' ? 3.8 : 2.2);
+      E.vz = special === 'dusk_moon' ? 5.2 : 3.0;
+      E.vx = knockDir * (special === 'dusk_moon' ? 4.0 : 2.2);
       E.pinned = false;
-      if (special === 'pin_blast') {
-        spawnShockwave(E.x, E.y, 58, 22, '#f8b8ff', 16);
-        spawnBurst(E.x, E.y, 18, '#ffea70', 22);
+      if (special === 'dusk_moon') {
+        const blastR = extra.blastR || 58;
+        spawnShockwave(E.x, E.y, blastR, Math.round(blastR * 0.38), '#f8b8ff', 18);
+        spawnShockwave(E.x, E.y, Math.round(blastR * 0.65), Math.round(blastR * 0.24), '#ffea70', 14);
+        spawnBurst(E.x, E.y, 18, '#ffea70', 26);
       }
-      spawnFloat(E.x, E.y - E.z - 44, special === 'pin_blast' ? 'DUSK BLAST!' : 'KNOCKDOWN!', '#ff90b0');
-    } else if (outcome === 'STUN' || (special === 'multi_hit' && P.blitzHits >= 6) || E.poise <= 0) {
-      E.state = 'STUN';
-      E.timer = 52;
-      E.poise = E.maxPoise;
-      E.vx = knockDir * 1.2;
-      spawnFloat(E.x, E.y - E.z - 44, special === 'multi_hit' ? 'BLITZ STUN!' : 'STUN!', '#ffea70');
+      spawnFloat(E.x, E.y - E.z - 46, special === 'dusk_moon' ? `DUSK BLAST -${dmg}!` : 'KNOCKDOWN!', '#ff90b0');
+    } else if (outcome === 'STUN' || E.poise <= 0) {
+      E.state = 'STUN'; E.timer = 52; E.poise = E.maxPoise; E.vx = knockDir * 1.2;
+      spawnFloat(E.x, E.y - E.z - 44, 'STUN!', '#ffea70');
     } else if (E.z > 2) {
-      // Juggle keep-up on airborne enemy
-      E.state = 'LAUNCHED';
-      E.vz = Math.max(E.vz, 2.3);
-      E.vx = knockDir * 0.9;
+      E.state = 'LAUNCHED'; E.vz = Math.max(E.vz, 2.5); E.vx = knockDir * 0.9;
     } else {
-      E.state = 'HURT';
-      E.timer = 20;
-      E.vx = knockDir * (special === 'multi_hit' ? 0.8 : 1.2);
+      E.state = 'HURT'; E.timer = 20; E.vx = knockDir * 1.2;
     }
   }
 
@@ -938,26 +925,61 @@
       spawnFloat(P.x, P.y - P.z - 44, 'INVULN!', '#7ce8ff');
       return false;
     }
-    if (isHigh && P.evadeHigh) {
-      spawnFloat(P.x, P.y - P.z - 44, 'DUCKED!', '#88f0a0');
-      return false;
-    }
     const kf = P.anim ? P.anim.frames[P.kfIdx] : null;
     if (kf && kf.armor) {
       P.hp = Math.max(1, P.hp - Math.round(dmg * 0.5));
+      addCondensedChi(14);
       spawnBurst(P.x, P.y, P.z + 20, '#ffea70', 6);
       spawnFloat(P.x, P.y - P.z - 44, 'ARMOR!', '#ffea70');
       return true;
     }
     P.hp = Math.max(1, P.hp - dmg);
-    P.hurtTimer = 16;
-    P.anim = null; P.skill = null; P.evadeHigh = false;
+    addCondensedChi(18); // Taking damage builds Condensed Chi!
+    P.hurtTimer = 15;
+    P.anim = null; P.skill = null; P.ultPhase = 0;
     P.vx = knockDir * 2.0;
-    hitstop = 4;
-    shakeTimer = 6;
+    hitstop = 4; shakeTimer = 6;
     spawnBurst(P.x, P.y, P.z + 20, '#ff4050', 8);
     spawnFloat(P.x, P.y - P.z - 44, '-' + dmg, '#ff6070');
     return true;
+  }
+
+  // --- Spawn Dark Crescent Wild Waves (Straight -> Z-Weave -> Spiraling Rings!) ---
+  function spawnDarkCrescentWaves(lv) {
+    const baseDmg = Math.round((16 + lv * 2.2) * skillMult());
+    // 1. Always fire the classic fast straight OTG floor flame
+    projectiles.push({
+      owner: 'P', x: P.x + P.facing * 20, y: P.y, baseY: P.y, z: 0,
+      vx: P.facing * (4.4 + Math.min(2.0, (lv - 1) * 0.08)),
+      dmg: baseDmg, poise: 24, life: 72, age: 0, mode: 'straight', otg: true
+    });
+    // 2. Lv.3+: Sinusoidal Z-lane weaving flame snakes!
+    if (lv >= 3) {
+      const weaveCount = lv >= 6 ? 2 : 1;
+      for (let i = 0; i < weaveCount; i++) {
+        projectiles.push({
+          owner: 'P', x: P.x + P.facing * 16, y: P.y, baseY: P.y, z: 0,
+          vx: P.facing * 3.8, dmg: Math.round(baseDmg * 0.85), poise: 18,
+          life: 82, age: 0, mode: 'weave',
+          amp: Math.min(22, 10 + lv * 0.6), freq: 0.22,
+          phase: i === 0 ? 0 : Math.PI, otg: true
+        });
+      }
+    }
+    // 3. Lv.10+: Outward-spiraling / circular flame rings sweeping the whole street!
+    if (lv >= 10) {
+      const spiralCount = 2 + Math.floor((lv - 10) / 4);
+      for (let i = 0; i < spiralCount; i++) {
+        projectiles.push({
+          owner: 'P', x: P.x, y: P.y, baseY: P.y, z: 0, vx: P.facing * 0.6,
+          dmg: Math.round(baseDmg * 0.75), poise: 16, life: 92, age: 0,
+          mode: 'spiral', cx: P.x + P.facing * 14, cy: P.y,
+          ang: (i / spiralCount) * Math.PI * 2,
+          rad: 14, radSpeed: 1.55 + Math.min(1.2, (lv - 10) * 0.06), otg: true
+        });
+      }
+    }
+    spawnBurst(P.x + P.facing * 18, P.y, 4, '#f8b8ff', 10 + Math.min(14, lv));
   }
 
   // --- Main 60 FPS Update ---
@@ -965,112 +987,129 @@
     tick++;
     if (hitstop > 0) { hitstop--; return; }
     if (shakeTimer > 0) shakeTimer--;
+    if (slowMoTimer > 0) slowMoTimer--;
+    if (ultDarkTimer > 0) ultDarkTimer--;
 
-    // Slow Chi regen
     if (tick % 16 === 0 && P.chi < P.maxChi) P.chi++;
     if (P.comboTimer > 0) { P.comboTimer--; if (P.comboTimer === 0) P.comboHits = 0; }
     if (P.hurtTimer > 0) P.hurtTimer--;
     if (P.invulnTimer > 0) P.invulnTimer--;
     if (P.backstabTimer > 0) P.backstabTimer--;
 
-    // --- Player update ---
-    if (P.anim) {
+    // --- ULT: Eight Maidens (八稚女) 3-Phase State Machine ---
+    if (P.ultPhase > 0) {
+      const sk = skillById['eight_maidens'];
+      const lv = sk.lv;
+      P.ultTick++;
+      if (P.ultPhase === 1) {
+        // Phase 1: Unstoppable screen-crossing rush-grab!
+        P.x += P.facing * 6.8;
+        if (tick % 2 === 0) {
+          P.afterimages.push({ x: P.x, y: P.y, z: 0, rows: KURO_DASH_FRAME.rows, anchor: KURO_DASH_FRAME.anchor_x || 16, facing: P.facing, life: 12 });
+        }
+        if (Math.abs(E.x - P.x) <= 26 && Math.abs(E.y - P.y) <= 28) {
+          P.ultPhase = 2; P.ultTick = 0;
+          E.pinned = true; E.state = 'STUN'; E.timer = 180; E.z = 0; E.y = P.y;
+          ultDarkTimer = 120;
+          hitstop = 6;
+          spawnFloat(E.x, E.y - 50, 'LOCKED!', '#ffea70');
+        } else if (P.ultTick >= 32 || P.x <= 20 || P.x >= W - 20) {
+          P.ultPhase = 0; P.anim = null; P.skill = null;
+          Object.values(cardById).forEach(el => el.classList.remove('active-now'));
+        }
+      } else if (P.ultPhase === 2) {
+        // Phase 2: Rapid anime X-slash storm!
+        if (P.ultTick % 4 === 0) {
+          P.ultSlashesLeft--;
+          P.facing = (P.ultSlashesLeft % 2 === 0) ? 1 : -1;
+          P.x = Math.max(20, Math.min(W - 20, E.x - P.facing * 18));
+          P.kfIdx = P.ultSlashesLeft % P.anim.frames.length;
+          const ang = (Math.random() - 0.5) * 1.4;
+          const len = 34 + Math.random() * 24;
+          spawnSlashLine(E.x - Math.cos(ang)*len, E.y - 20 - Math.sin(ang)*len, E.x + Math.cos(ang)*len, E.y - 20 + Math.sin(ang)*len, (P.ultSlashesLeft % 2 === 0) ? '#f8b8ff' : '#ffea70', 10);
+          applyHitToEnemy(Math.round((5 + lv * 0.6) * skillMult()), 10, 'STUN', 1, 'eight_maidens', P.facing, true, { color: '#f8b8ff' });
+          E.state = 'STUN'; E.timer = 30;
+          shakeTimer = 6;
+          if (P.ultSlashesLeft <= 0) {
+            P.ultPhase = 3; P.ultTick = 0;
+            P.anim = ANIMS['kuro_sig_dusk_moon'];
+            P.kfIdx = Math.min(2, P.anim.frames.length - 1);
+          }
+        }
+      } else if (P.ultPhase === 3) {
+        // Phase 3: Massive Violet Flame Pillar Nuke!
+        if (P.ultTick === 6) {
+          const nukeR = Math.round(74 + Math.min(180, (lv - 1) * 7));
+          const nukeDmg = Math.round((36 + lv * 6) * skillMult());
+          spawnShockwave(E.x, E.y, nukeR, Math.round(nukeR * 0.36), '#f8b8ff', 22);
+          spawnShockwave(E.x, E.y, Math.round(nukeR * 0.7), Math.round(nukeR * 0.25), '#ffea70', 18);
+          spawnBurst(E.x, E.y, 16, '#f8b8ff', 36);
+          spawnBurst(E.x, E.y, 30, '#ffea70', 22);
+          E.pinned = false;
+          applyHitToEnemy(nukeDmg, 80, 'KNOCKDOWN', 10, 'eight_maidens', P.facing, true, { color: '#ffea70' });
+          E.vz = 5.6; E.vx = P.facing * 4.2;
+          shakeTimer = 20;
+          spawnFloat(E.x, E.y - 58, `MAIDEN NUKE -${nukeDmg}!`, '#ffea70');
+        }
+        if (P.ultTick >= 24) {
+          P.ultPhase = 0; P.anim = null; P.skill = null;
+          Object.values(cardById).forEach(el => el.classList.remove('active-now'));
+        }
+      }
+    } else if (P.anim) {
+      // --- Standard Attack & Core Skill Runner ---
       const kf = P.anim.frames[P.kfIdx];
       const sp = P.skill ? P.skill.special : null;
+      const lv = P.skill ? P.skill.lv : 1;
 
-      // Aggressive skill root motion multipliers (no timid shuffles!)
       let moveVx = kf.vx || 0;
-      if (sp === 'phase_through') moveVx = 0; // Blink already teleported!
-      else if (sp === 'pin_blast' && P.kfIdx <= 1) moveVx *= 2.8; // 95px Dusk Moon rush!
-      else if (sp === 'evade_high') moveVx *= 2.8;                // 115px Gale Slide!
-      else if (sp === 'multi_hit') moveVx *= 1.9;                 // 62px Iron Blitz rush!
-      else if (sp === 'air_dive' && P.kfIdx === 0) moveVx = 3.6;  // Supersonic dive angle!
+      if (sp === 'phantom_gale') moveVx = 0;
+      else if (sp === 'oni_blaze') {
+        // Horizontal sweep scales with level!
+        moveVx = 1.4 + Math.min(5.2, (lv - 1) * 0.22);
+      } else if (sp === 'dusk_moon' && P.kfIdx <= 1) {
+        moveVx = (kf.vx || 1.6) * (2.6 + Math.min(3.5, (lv - 1) * 0.16));
+      } else if (sp === 'lily_heel' && P.kfIdx === 0) {
+        moveVx = 3.6;
+      }
       if (moveVx) P.x += P.facing * moveVx;
 
       if (kf.vz) {
-        if (P.kfTick === 0 && kf.vz > 0) P.vz = (sp === 'invuln_startup') ? 5.1 : kf.vz;
-        else if (kf.vz < 0) P.vz = Math.min(P.vz, (sp === 'air_dive') ? -5.4 : kf.vz);
+        if (P.kfTick === 0 && kf.vz > 0) P.vz = (sp === 'oni_blaze') ? 5.2 : kf.vz;
+        else if (kf.vz < 0) P.vz = Math.min(P.vz, (sp === 'lily_heel') ? -5.4 : kf.vz);
       }
-      if (sp === 'air_juggle' && P.z > 0) P.vz = 0.05; // True mid-air gravity freeze!
 
-      // Afterimages for fast rush / dive / slide skills
-      if ((sp === 'pin_blast' && P.kfIdx <= 1 || sp === 'evade_high' || sp === 'multi_hit' || (sp === 'air_dive' && P.kfIdx === 0)) && tick % 2 === 0) {
+      // Afterimages & Oni Blaze heat flame trail
+      if (sp === 'oni_blaze' && tick % 2 === 0) {
+        const heat = getOniHeat(lv);
+        spawnBurst(P.x, P.y, P.z + 18, heat.c1, 4);
+        P.afterimages.push({ x: P.x, y: P.y, z: P.z, rows: kf.rows, anchor: kf.anchor_x || 16, facing: P.facing, life: 10 });
+      } else if (((sp === 'dusk_moon' && P.kfIdx <= 1) || (sp === 'lily_heel' && P.kfIdx === 0)) && tick % 2 === 0) {
         P.afterimages.push({ x: P.x, y: P.y, z: P.z, rows: kf.rows, anchor: kf.anchor_x || 16, facing: P.facing, life: 10 });
       }
 
-      // Dark Crescent: full-screen 300px OTG floor flame!
+      // Dark Crescent spawn
       if (sp === 'ground_wave' && kf.active && !P.hitAppliedThisKf) {
         P.hitAppliedThisKf = true;
-        projectiles.push({
-          owner: 'P', x: P.x + P.facing * 20, y: P.y, z: 0,
-          vx: P.facing * 4.4, w: 20, h: 16, dmg: 18, poise: 26,
-          life: 68, high: false, otg: true, reflected: false, color: '#b030e8'
-        });
-        spawnBurst(P.x + P.facing * 18, P.y, 4, '#f8b8ff', 10);
-      }
-
-      // Shatter Palm: REFLECTS enemy projectiles back at 2.2X speed & 2.5X damage!
-      if (sp === 'anti_proj_guard' && kf.active) {
-        for (let i = projectiles.length - 1; i >= 0; i--) {
-          const pr = projectiles[i];
-          if (pr.owner === 'E' && Math.abs(pr.y - P.y) < 22) {
-            const dx = (pr.x - P.x) * P.facing;
-            if (dx >= -10 && dx <= 54) {
-              pr.owner = 'P';
-              pr.vx = P.facing * Math.max(5.0, Math.abs(pr.vx) * 2.2);
-              pr.dmg = Math.round(pr.dmg * 2.5);
-              pr.poise = 45;
-              pr.life = 80;
-              pr.reflected = true;
-              hitstop = 6;
-              shakeTimer = 8;
-              spawnShockwave(pr.x, pr.y, 32, 12, '#7ce8ff', 12);
-              spawnBurst(pr.x, pr.y, pr.z + 10, '#7ce8ff', 16);
-              spawnFloat(pr.x, pr.y - 36, 'REFLECTED 2.5X!', '#7ce8ff');
-            }
-          }
-        }
-      }
-
-      // Earth Stomp: whole-street 120px 360° seismic ring visual on active start
-      if (sp === 'aoe_360' && kf.active && P.kfTick === 0) {
-        spawnShockwave(P.x, P.y, 64, 30, '#f8b8ff', 18);
-        spawnBurst(P.x, P.y, 4, '#f8b8ff', 18);
-        shakeTimer = 14;
-      }
-
-      // Iron Blitz (6-hit flurry) & Sky Rend (5-hit blender): allow multi-tick hits per kf!
-      let multiTickTrigger = false;
-      if (sp === 'multi_hit' && kf.active && (P.kfTick === 0 || P.kfTick === 2)) {
-        P.hitAppliedThisKf = false;
-        multiTickTrigger = true;
-      }
-      if (sp === 'air_juggle' && kf.active && (P.kfTick === 0 || P.kfTick === 2)) {
-        P.hitAppliedThisKf = false;
-        multiTickTrigger = true;
+        spawnDarkCrescentWaves(lv);
       }
 
       // Active hitbox check
       if (kf.active && !P.hitAppliedThisKf && sp !== 'ground_wave') {
-        // Dusk Moon kf 2 only explodes if kf 1 grabbed the enemy!
-        if (sp === 'pin_blast' && P.kfIdx === 2 && !P.duskGrabbed) {
+        if (sp === 'dusk_moon' && P.kfIdx === 2 && !P.duskGrabbed) {
           P.hitAppliedThisKf = true;
         } else {
           let hb = kf.hitbox || P.anim.hitbox;
-          let maxDy = 14;
-          let allowOtg = false;
-          if (sp === 'aoe_360') {
-            // True whole-street 120px symmetric 360° seismic shockwave!
-            hb = { x: -60, y: -26, w: 120, h: 28 };
-            maxDy = 48;
-            allowOtg = true;
-          } else if (sp === 'air_dive' && P.kfIdx === 1) {
-            // Huge 96px full-lane crater landing shockwave!
-            hb = { x: -48, y: -26, w: 96, h: 26 };
-            maxDy = 34;
-          } else if (sp === 'air_juggle') {
-            hb = { x: -4, y: -36, w: 42, h: 36 };
-            maxDy = 20;
+          let maxDy = 15;
+          let blastR = 58;
+          if (sp === 'dusk_moon' && P.kfIdx === 2) {
+            blastR = Math.round(58 + Math.min(150, (lv - 1) * 6));
+            hb = { x: -blastR, y: -38, w: blastR * 2, h: 40 };
+            maxDy = Math.min(54, Math.round(blastR * 0.45));
+          } else if (sp === 'lily_heel' && P.kfIdx === 1) {
+            const rad = Math.round(72 + Math.min(170, (lv - 1) * 7));
+            hb = { x: -Math.round(rad/2), y: -28, w: rad, h: 30 };
+            maxDy = Math.min(48, Math.round(rad * 0.4));
           }
           if (hb && hb.w > 0 && hb.h > 0) {
             const hx0 = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
@@ -1081,12 +1120,20 @@
             const ez0 = E.z, ez1 = E.z + 36;
             if (dy <= maxDy && (E.x + 10 >= hx0 && E.x - 10 <= hx1) && (ez1 >= hz0 && ez0 <= hz1)) {
               P.hitAppliedThisKf = true;
-              if (sp === 'multi_hit') P.blitzHits++;
-              const knockDir = (sp === 'aoe_360' || (sp === 'air_dive' && P.kfIdx === 1))
-                ? (E.x >= P.x ? 1 : -1) : P.facing;
-              const hitDmg = (sp === 'multi_hit') ? 5 : (sp === 'air_juggle' ? 6 : P.anim.dmg);
-              const hitHs  = (sp === 'multi_hit' || sp === 'air_juggle') ? 2 : P.anim.hitstop;
-              applyHitToEnemy(hitDmg, P.anim.poise, P.anim.hit_outcome, hitHs, sp, knockDir, allowOtg);
+              const knockDir = (sp === 'lily_heel' && P.kfIdx === 1) ? (E.x >= P.x ? 1 : -1) : P.facing;
+              let dmg = P.anim.dmg * (P.skill ? skillMult() : meleeMult());
+              const extra = {};
+              if (sp === 'oni_blaze') {
+                dmg = (24 * (1 + (lv - 1) * 0.22)) * skillMult();
+                extra.color = getOniHeat(lv).c1;
+              } else if (sp === 'dusk_moon' && P.kfIdx === 2) {
+                dmg = (28 + lv * 3.5) * skillMult();
+                extra.blastR = blastR;
+              } else if (sp === 'lily_heel') {
+                dmg = (20 + lv * 2.0) * skillMult();
+                extra.bounceVz = 4.0 + Math.min(3.2, (lv - 1) * 0.16);
+              }
+              applyHitToEnemy(dmg, P.anim.poise * meleeMult(), P.anim.hit_outcome, P.anim.hitstop, sp, knockDir, false, extra);
             }
           }
         }
@@ -1094,45 +1141,35 @@
 
       P.kfTick++;
       if (P.kfTick >= kf.frames) {
-        P.kfTick = 0;
-        P.kfIdx++;
-        P.hitAppliedThisKf = false;
+        P.kfTick = 0; P.kfIdx++; P.hitAppliedThisKf = false;
         if (P.kfIdx >= P.anim.frames.length) {
-          if (sp === 'phase_through' || sp === 'evade_high') {
-            P.facing = (E.x >= P.x) ? 1 : -1;
-          }
-          P.anim = null;
-          P.skill = null;
-          P.evadeHigh = false;
-          P.canAirCancel = false;
-          P.canSkillCancel = false;
-          Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
+          if (sp === 'phantom_gale') P.facing = (E.x >= P.x) ? 1 : -1;
+          P.anim = null; P.skill = null;
+          Object.values(cardById).forEach(el => el.classList.remove('active-now'));
         }
       }
     } else if (P.hurtTimer <= 0) {
-      // Free movement (KURO walk speed = 1.16 * 1.45)
       let mx = 0, my = 0;
       if (keys['KeyA'] || keys['ArrowLeft'])  mx -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
       if (keys['KeyW'] || keys['ArrowUp'])    my -= 1;
       if (keys['KeyS'] || keys['ArrowDown'])  my += 1;
-      if (mx !== 0) { P.x += mx * 1.7; P.facing = mx > 0 ? 1 : -1; }
-      if (my !== 0) P.y += my * 1.1;
+      const spd = walkSpeed();
+      if (mx !== 0) { P.x += mx * spd; P.facing = mx > 0 ? 1 : -1; }
+      if (my !== 0) P.y += my * (spd * 0.65);
     }
 
     // Player physics & bounds
     P.x += P.vx; P.vx *= 0.8;
     if (P.z > 0 || P.vz !== 0) {
-      P.z += P.vz;
-      P.vz -= 0.29;
+      P.z += P.vz; P.vz -= 0.29;
       if (P.z <= 0) {
         P.z = 0; P.vz = 0;
-        // Landing shockwave if Meteor Heel was active!
-        if (P.skill && P.skill.special === 'air_dive') {
+        if (P.skill && P.skill.special === 'lily_heel') {
+          const rad = Math.round(72 + Math.min(170, (P.skill.lv - 1) * 7));
           P.kfIdx = Math.min(1, P.anim.frames.length - 1);
-          P.kfTick = 0;
-          P.hitAppliedThisKf = false;
-          spawnShockwave(P.x, P.y, 54, 24, '#f8b8ff', 16);
+          P.kfTick = 0; P.hitAppliedThisKf = false;
+          spawnShockwave(P.x, P.y, Math.round(rad * 0.55), Math.round(rad * 0.22), '#f8b8ff', 16);
           spawnBurst(P.x, P.y, 2, '#f8b8ff', 20);
           shakeTimer = 11;
         }
@@ -1141,142 +1178,135 @@
     P.x = Math.max(18, Math.min(W - 18, P.x));
     P.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, P.y));
 
-    // --- Enemy physics & AI ---
+    // --- Shadow Decoys (Phantom Gale Lv.5+) ---
+    for (let i = decoys.length - 1; i >= 0; i--) {
+      const dc = decoys[i];
+      dc.timer--;
+      if (dc.timer <= 0) {
+        spawnShockwave(dc.x, dc.y, 46, 18, '#7ce8ff', 14);
+        spawnBurst(dc.x, dc.y, 16, '#b030e8', 16);
+        if (Math.abs(E.x - dc.x) <= 52 && Math.abs(E.y - dc.y) <= 28) {
+          applyHitToEnemy(dc.dmg, 24, 'STUN', 4, 'decoy', E.x >= dc.x ? 1 : -1, true, { color: '#7ce8ff' });
+          spawnFloat(dc.x, dc.y - 42, 'DECOY BLAST!', '#7ce8ff');
+        }
+        decoys.splice(i, 1);
+      }
+    }
+
+    // --- Enemy Update (Runs at 0.32x during Phantom Gale Bullet-Time!) ---
+    const enemyCanStep = (slowMoTimer <= 0) || (tick % 3 === 0);
     if (E.hitFlash > 0) E.hitFlash--;
     if (E.invuln > 0) E.invuln--;
-    E.x += E.vx; E.vx *= 0.82;
-    if (E.z > 0 || E.vz !== 0) {
-      E.z += E.vz;
-      E.vz -= 0.26;
-      if (E.z <= 0) {
-        E.z = 0; E.vz = 0;
-        if (E.state === 'LAUNCHED') {
-          E.state = 'DOWN';
-          E.timer = 28;
-          E.invuln = 34;
-          spawnBurst(E.x, E.y, 2, '#9cb0c8', 6);
-        }
-      }
-    }
-    E.x = Math.max(20, Math.min(W - 20, E.x));
-    E.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y));
 
-    if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'DOWN' || E.state === 'RECOVER') {
-      E.timer--;
-      if (E.timer <= 0) {
-        E.state = (aiMode === 'guard') ? 'GUARD' : 'IDLE';
-        E.pinned = false;
-      }
-    } else if (E.state === 'WINDUP') {
-      E.timer--;
-      if (E.timer <= 0) {
-        E.state = 'ATTACK';
-        E.timer = 10;
-        E.attackDidHit = false;
-      }
-    } else if (E.state === 'ATTACK') {
-      if (!E.attackDidHit && E.timer >= 5) {
-        const dx = (P.x - E.x) * E.facing;
-        const dy = Math.abs(P.y - E.y);
-        if (dx >= 0 && dx <= 34 && dy <= 12 && P.z < 20) {
-          E.attackDidHit = true;
-          applyHitToPlayer(10, true, E.facing);
+    if (enemyCanStep) {
+      E.x += E.vx; E.vx *= 0.82;
+      if (E.z > 0 || E.vz !== 0) {
+        E.z += E.vz; E.vz -= 0.26;
+        if (E.z <= 0) {
+          E.z = 0; E.vz = 0;
+          if (E.state === 'LAUNCHED') {
+            E.state = 'DOWN'; E.timer = 28; E.invuln = 34;
+            spawnBurst(E.x, E.y, 2, '#9cb0c8', 6);
+          }
         }
       }
-      E.timer--;
-      if (E.timer <= 0) { E.state = 'RECOVER'; E.timer = 22; }
-    } else if (E.state === 'IDLE' || E.state === 'WALK' || E.state === 'GUARD') {
-      E.facing = (P.x >= E.x) ? 1 : -1;
-      if (aiMode === 'guard') {
-        E.state = 'GUARD';
-      } else if (aiMode === 'dummy') {
-        E.state = 'IDLE';
-      } else if (aiMode === 'proj') {
-        E.state = 'IDLE';
-        E.projCd--;
-        if (E.projCd <= 0) {
-          E.projCd = 105;
-          projectiles.push({
-            owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22,
-            vx: E.facing * 2.3, w: 12, h: 10, dmg: 12, poise: 15,
-            life: 110, high: true, color: '#ff6838'
-          });
-          spawnFloat(E.x, E.y - 44, 'HIGH FIRE!', '#ff9850');
-        }
-      } else if (aiMode === 'fight') {
-        const dx = P.x - E.x, dy = P.y - E.y;
-        const adx = Math.abs(dx), ady = Math.abs(dy);
-        if (E.aiCd > 0) E.aiCd--;
-        if (E.projCd > 0) E.projCd--;
+      E.x = Math.max(20, Math.min(W - 20, E.x));
+      E.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y));
 
-        if (E.state === 'GUARD') {
-          E.timer--;
-          if (E.timer <= 0) E.state = 'IDLE';
-        } else if (adx > 30 || ady > 8) {
-          // Double Dragon paced walk
-          E.state = 'WALK';
-          if (adx > 26) E.x += Math.sign(dx) * 0.72;
-          if (ady > 5)  E.y += Math.sign(dy) * 0.55;
-          // Occasional projectile from afar
-          if (adx > 95 && ady < 14 && E.projCd <= 0) {
-            E.projCd = 190;
-            projectiles.push({
-              owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22,
-              vx: E.facing * 2.2, w: 12, h: 10, dmg: 10, poise: 12,
-              life: 110, high: true, color: '#ff6838'
-            });
+      if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'DOWN' || E.state === 'RECOVER') {
+        E.timer--;
+        if (E.timer <= 0) { E.state = (aiMode === 'guard') ? 'GUARD' : 'IDLE'; E.pinned = false; }
+      } else if (E.state === 'WINDUP') {
+        E.timer--;
+        if (E.timer <= 0) { E.state = 'ATTACK'; E.timer = 10; E.attackDidHit = false; }
+      } else if (E.state === 'ATTACK') {
+        if (!E.attackDidHit && E.timer >= 5) {
+          const dx = (P.x - E.x) * E.facing, dy = Math.abs(P.y - E.y);
+          if (dx >= 0 && dx <= 34 && dy <= 12 && P.z < 20) {
+            E.attackDidHit = true;
+            applyHitToPlayer(12, true, E.facing);
+          }
+        }
+        E.timer--;
+        if (E.timer <= 0) { E.state = 'RECOVER'; E.timer = 22; }
+      } else if (E.state === 'IDLE' || E.state === 'WALK' || E.state === 'GUARD') {
+        E.facing = (P.x >= E.x) ? 1 : -1;
+        if (aiMode === 'guard') E.state = 'GUARD';
+        else if (aiMode === 'dummy') E.state = 'IDLE';
+        else if (aiMode === 'proj') {
+          E.state = 'IDLE'; E.projCd--;
+          if (E.projCd <= 0) {
+            E.projCd = 105;
+            projectiles.push({ owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22, vx: E.facing * 2.3, dmg: 12, poise: 15, life: 110, mode: 'straight' });
             spawnFloat(E.x, E.y - 44, 'FIREBALL!', '#ff9850');
           }
-        } else if (E.aiCd <= 0) {
-          if (Math.random() < 0.32) {
-            E.state = 'GUARD';
-            E.timer = 55;
-            E.aiCd = 65;
-          } else {
-            E.state = 'WINDUP';
-            E.timer = 18;
-            E.aiCd = 58;
-          }
-        } else {
-          E.state = 'IDLE';
+        } else if (aiMode === 'fight') {
+          const dx = P.x - E.x, dy = P.y - E.y, adx = Math.abs(dx), ady = Math.abs(dy);
+          if (E.aiCd > 0) E.aiCd--;
+          if (E.projCd > 0) E.projCd--;
+          if (E.state === 'GUARD') { E.timer--; if (E.timer <= 0) E.state = 'IDLE'; }
+          else if (adx > 30 || ady > 8) {
+            E.state = 'WALK';
+            if (adx > 26) E.x += Math.sign(dx) * 0.72;
+            if (ady > 5)  E.y += Math.sign(dy) * 0.55;
+            if (adx > 95 && ady < 14 && E.projCd <= 0) {
+              E.projCd = 190;
+              projectiles.push({ owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22, vx: E.facing * 2.2, dmg: 10, poise: 12, life: 110, mode: 'straight' });
+              spawnFloat(E.x, E.y - 44, 'FIREBALL!', '#ff9850');
+            }
+          } else if (E.aiCd <= 0) {
+            if (Math.random() < 0.30) { E.state = 'GUARD'; E.timer = 55; E.aiCd = 65; }
+            else { E.state = 'WINDUP'; E.timer = 18; E.aiCd = 58; }
+          } else E.state = 'IDLE';
         }
       }
     }
 
-    // --- Projectiles ---
+    // --- Projectiles (Straight, Sinusoidal Z-Weave, Outward Spiral!) ---
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
-      pr.x += pr.vx;
+      if (pr.owner === 'E' && !enemyCanStep) continue;
+      pr.age = (pr.age || 0) + 1;
+      if (pr.mode === 'weave') {
+        pr.x += pr.vx;
+        pr.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, pr.baseY + Math.sin(pr.age * pr.freq + pr.phase) * pr.amp));
+      } else if (pr.mode === 'spiral') {
+        pr.cx += pr.vx;
+        pr.ang += 0.16;
+        pr.rad += pr.radSpeed;
+        pr.x = pr.cx + Math.cos(pr.ang) * pr.rad;
+        pr.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, pr.cy + Math.sin(pr.ang) * pr.rad * 0.42));
+      } else {
+        pr.x += pr.vx;
+      }
       pr.life--;
       if (pr.owner === 'P' && tick % 3 === 0) {
-        particles.push({ x: pr.x, y: pr.y, z: pr.z + 2, vx: -pr.vx * 0.2, vz: 0.7, color: pr.reflected ? '#7ce8ff' : '#b030e8', life: 10, sz: 2 });
+        particles.push({ x: pr.x, y: pr.y, z: 2, vx: 0, vz: 0.7, color: pr.mode === 'spiral' ? '#7ce8ff' : '#b030e8', life: 10, sz: 2 });
       }
       if (pr.owner === 'P') {
-        const hitZ = pr.reflected ? (E.z < 34) : (E.z < 18);
-        if (Math.abs(pr.y - E.y) <= 16 && Math.abs(pr.x - E.x) <= 16 && hitZ) {
-          applyHitToEnemy(pr.dmg, pr.poise, pr.reflected ? 'KNOCKDOWN' : 'FLINCH', pr.reflected ? 8 : 4, 'ground_wave', Math.sign(pr.vx), !!pr.otg);
+        if (Math.abs(pr.y - E.y) <= 18 && Math.abs(pr.x - E.x) <= 18 && E.z < 20) {
+          applyHitToEnemy(pr.dmg, pr.poise, 'FLINCH', 3, 'ground_wave', Math.sign(pr.vx || 1), !!pr.otg);
           projectiles.splice(i, 1);
           continue;
         }
       } else {
         if (Math.abs(pr.y - P.y) <= 12 && Math.abs(pr.x - P.x) <= 12 && P.z < 28) {
-          const hit = applyHitToPlayer(pr.dmg, pr.high, Math.sign(pr.vx));
-          if (hit) { projectiles.splice(i, 1); continue; }
+          if (applyHitToPlayer(pr.dmg, true, Math.sign(pr.vx))) { projectiles.splice(i, 1); continue; }
         }
       }
-      if (pr.life <= 0 || pr.x < -20 || pr.x > W + 20) projectiles.splice(i, 1);
+      if (pr.life <= 0 || pr.x < -30 || pr.x > W + 30) projectiles.splice(i, 1);
     }
 
-    // Expanding ground shockwaves
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.life--;
-      const t = 1 - sw.life / sw.maxLife;
-      sw.rx = 10 + (sw.maxRx - 10) * t;
+      sw.rx = 10 + (sw.maxRx - 10) * (1 - sw.life / sw.maxLife);
       if (sw.life <= 0) shockwaves.splice(i, 1);
     }
-
-    // Particles, afterimages & floats
+    for (let i = slashLines.length - 1; i >= 0; i--) {
+      slashLines[i].life--;
+      if (slashLines[i].life <= 0) slashLines.splice(i, 1);
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.z = Math.max(0, p.z + p.vz); p.vz -= 0.14; p.life--;
@@ -1292,7 +1322,7 @@
     }
   }
 
-  // --- Crisp 5x7 Pixel Bitmap Font (zero browser anti-aliasing blur!) ---
+  // --- Crisp 5x7 Pixel Font ---
   const FONT5X7 = {
     'A':['01110','10001','10001','11111','10001','10001','10001'],
     'B':['11110','10001','10001','11110','10001','10001','11110'],
@@ -1334,12 +1364,11 @@
     ':':['00000','00100','00100','00000','00100','00100','00000'],
     '-':['00000','00000','00000','11111','00000','00000','00000'],
     '.':['00000','00000','00000','00000','00000','01100','01100'],
+    '%':['11001','11010','00100','00100','01011','10011','00000'],
     '(':['00010','00100','01000','01000','01000','00100','00010'],
     ')':['01000','00100','00010','00010','00010','00100','01000'],
     '/':['00001','00010','00010','00100','01000','01000','10000'],
     '+':['00000','00100','00100','11111','00100','00100','00000'],
-    '°':['01100','10010','01100','00000','00000','00000','00000'],
-    '_':['00000','00000','00000','00000','00000','00000','11111'],
     ' ':['00000','00000','00000','00000','00000','00000','00000'],
   };
 
@@ -1362,19 +1391,16 @@
     }
   }
 
-  // --- Pre-rendered Crisp Ashen Slums 1990 Street Stage (matches test_dd_1v1.html!) ---
+  // --- Pre-rendered Crisp Ashen Slums 1990 Street Stage ---
   const bgCache = { pal16: null, gb4: null };
-
   function buildStageCanvas(isGB4) {
     const c = document.createElement('canvas');
     c.width = W; c.height = PLAY_H;
     const g = c.getContext('2d');
-    // Exact PAL_BANK_BG (16-color NES/arcade) vs GB CLASSIC 4-shade palette
     const INK  = isGB4 ? '#071820' : '#100c18';
     const TEAL = isGB4 ? '#336856' : '#843c34';
     const MINT = isGB4 ? '#88c170' : '#b09070';
     const PALE = isGB4 ? '#e1f8d0' : '#ece0c4';
-
     const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const px   = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
     const rectOut = (x, y, w, h, fill, border) => {
@@ -1387,46 +1413,31 @@
       rect(x + 3, y0, 2, y1 - y0, MINT);
       rect(x + 5, y0, 4, y1 - y0, PALE);
       rect(x + 9, y0, 2, y1 - y0, TEAL);
-      rect(x - 1, y0, 14, 3, INK);
-      rect(x, y0 + 1, 12, 1, PALE);
-      rect(x - 1, y1 - 4, 14, 4, INK);
-      rect(x, y1 - 3, 12, 2, PALE);
+      rect(x - 1, y0, 14, 3, INK); rect(x, y0 + 1, 12, 1, PALE);
+      rect(x - 1, y1 - 4, 14, 4, INK); rect(x, y1 - 3, 12, 2, PALE);
     };
     const stipple = (x, y, w, h) => {
-      rect(x, y, w, h, MINT);
-      rect(x, y, w, 2, INK);
-      rect(x, y + 2, w, 2, TEAL);
-      rect(x, y + h - 3, w, 3, TEAL);
+      rect(x, y, w, h, MINT); rect(x, y, w, 2, INK);
+      rect(x, y + 2, w, 2, TEAL); rect(x, y + h - 3, w, 3, TEAL);
       for (let yy = y + 5; yy < y + h - 3; yy += 3)
-        for (let xx = x + ((yy & 1) ? 2 : 0); xx < x + w; xx += 5)
-          px(xx, yy, TEAL);
+        for (let xx = x + ((yy & 1) ? 2 : 0); xx < x + w; xx += 5) px(xx, yy, TEAL);
     };
     const boulder = (x, y, w, h) => {
-      rect(x + 2, y, w - 4, h, INK);
-      rect(x + 1, y + 1, w - 2, h - 2, INK);
-      rect(x, y + 2, w, h - 4, INK);
-      rect(x + 2, y + 1, w - 4, h - 2, MINT);
-      rect(x + 1, y + 2, w - 2, h - 4, MINT);
-      rect(x + 3, y + 2, w - 7, 3, PALE);
-      rect(x + 2, y + 3, 3, 4, PALE);
+      rect(x + 2, y, w - 4, h, INK); rect(x + 1, y + 1, w - 2, h - 2, INK); rect(x, y + 2, w, h - 4, INK);
+      rect(x + 2, y + 1, w - 4, h - 2, MINT); rect(x + 1, y + 2, w - 2, h - 4, MINT);
+      rect(x + 3, y + 2, w - 7, 3, PALE); rect(x + 2, y + 3, 3, 4, PALE);
       rect(x + 2, y + h - 4, w - 4, 3, TEAL);
-      for (let xx = x + 3; xx < x + w - 3; xx += 3) {
-        px(xx, y + h - 5, TEAL);
-        px(xx + 1, y + h - 6, TEAL);
-      }
     };
     const brickUpper = (sx, hasWin) => {
       rect(sx, 0, 16, 26, INK);
       if (hasWin) {
-        rectOut(sx + 1, 2, 14, 22, MINT, INK);
-        rectOut(sx + 3, 4, 10, 18, INK, TEAL);
+        rectOut(sx + 1, 2, 14, 22, MINT, INK); rectOut(sx + 3, 4, 10, 18, INK, TEAL);
         for (let wy = 6; wy < 20; wy += 3) rect(sx + 4, wy, 8, 1, MINT);
       } else {
         for (let by = 1; by < 25; by += 5) {
           const st = ((Math.floor(by / 5)) & 1) ? 4 : 0;
           rect(sx + 1, by, 14, 4, TEAL);
-          rect(sx + 2, by, 5, 1, MINT);
-          rect(sx + 9, by, 5, 1, MINT);
+          rect(sx + 2, by, 5, 1, MINT); rect(sx + 9, by, 5, 1, MINT);
           rect(sx + 6 + st, by, 1, 4, INK);
         }
       }
@@ -1435,19 +1446,10 @@
       rect(sx, 26, 16, 12, INK);
       for (let s = 0; s < 2; s++) {
         const ax = sx + s * 8;
-        rect(ax + 1, 27, 6, 9, PALE);
-        rect(ax + 4, 27, 3, 9, MINT);
-        rect(ax + 6, 28, 1, 8, TEAL);
-        rect(ax + 1, 35, 6, 2, TEAL);
+        rect(ax + 1, 27, 6, 9, PALE); rect(ax + 4, 27, 3, 9, MINT);
+        rect(ax + 6, 28, 1, 8, TEAL); rect(ax + 1, 35, 6, 2, TEAL);
       }
     };
-
-    // 20 cohesive 16px columns = 320px:
-    // Cols 0..3: Open Alley + Skyline + Boulders (SP_C)
-    // Cols 4..8: Double Dragon Tenement with Twin Bevelled Doors (SP_A)
-    // Cols 9..12: DOJO Street Shopfront + Shutter + Steel Drums (SP_B)
-    // Cols 13..16: Chain-Link Fence Yard + Warehouse (SP_D)
-    // Cols 17..19: Tenement Wing (SP_A)
     const layout = [
       ['C',0],['C',1],['C',2],['C',3],
       ['A',0],['A',1],['A',2],['A',3],['A',4],
@@ -1455,30 +1457,18 @@
       ['D',0],['D',1],['D',2],['D',3],
       ['A',0],['A',1],['A',4]
     ];
-
     for (let col = 0; col < 20; col++) {
-      const sx = col * 16;
-      const [sp, sub] = layout[col];
+      const sx = col * 16, [sp, sub] = layout[col];
       if (sp === 'C') {
         rect(sx, 0, 16, 100, TEAL);
         const bh = [58, 74, 46, 64][sub];
-        rect(sx + 1, 100 - bh, 14, bh, INK);
-        rect(sx + 2, 100 - bh, 1, bh, TEAL);
-        for (let wy = 100 - bh + 5; wy < 92; wy += 5) {
-          rect(sx + 4, wy, 3, 2, MINT);
-          rect(sx + 9, wy, 3, 2, MINT);
-        }
-        if (sub === 0 || sub === 1) {
-          boulder(sx, 50, 16, 17); boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18);
-        } else if (sub === 2) {
-          boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18);
-        }
+        rect(sx + 1, 100 - bh, 14, bh, INK); rect(sx + 2, 100 - bh, 1, bh, TEAL);
+        for (let wy = 100 - bh + 5; wy < 92; wy += 5) { rect(sx + 4, wy, 3, 2, MINT); rect(sx + 9, wy, 3, 2, MINT); }
+        if (sub <= 1) { boulder(sx, 50, 16, 17); boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18); }
+        else if (sub === 2) { boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18); }
       } else if (sp === 'D') {
-        rect(sx, 0, 16, 48, TEAL);
-        rect(sx, 28, 16, 72, INK);
-        rect(sx + 1, 32, 14, 24, TEAL);
-        rect(sx + 3, 36, 10, 6, MINT);
-        rect(sx, 52, 16, 2, PALE);
+        rect(sx, 0, 16, 48, TEAL); rect(sx, 28, 16, 72, INK);
+        rect(sx + 1, 32, 14, 24, TEAL); rect(sx + 3, 36, 10, 6, MINT); rect(sx, 52, 16, 2, PALE);
         if (sub !== 2) {
           for (let fy = 54; fy < 100; fy++)
             for (let fx = 0; fx < 16; fx++)
@@ -1486,74 +1476,38 @@
         }
         if (sub === 0 || sub === 3) rect(sx + 6, 50, 3, 50, PALE);
       } else if (sp === 'A') {
-        brickUpper(sx, sub === 1 || sub === 3);
-        awning(sx);
-        if (sub === 0 || sub === 4) {
-          stipple(sx, 38, 16, 62);
-          pillar(sx + 2, 38, 100);
-        } else if (sub === 2 || sub === 3) {
-          rect(sx, 38, 16, 62, INK);
-          rect(sx, 40, 16, 5, MINT);
-          rect(sx, 40, 16, 2, PALE);
-          rectOut(sx + 1, 47, 14, 53, TEAL, MINT);
-          rect(sx + 3, 49, 10, 49, INK);
-          rect(sx + 4, 51, 8, 45, TEAL);
-          px(sx + (sub === 2 ? 11 : 4), 74, PALE);
+        brickUpper(sx, sub === 1 || sub === 3); awning(sx);
+        if (sub === 0 || sub === 4) { stipple(sx, 38, 16, 62); pillar(sx + 2, 38, 100); }
+        else if (sub === 2 || sub === 3) {
+          rect(sx, 38, 16, 62, INK); rect(sx, 40, 16, 5, MINT); rect(sx, 40, 16, 2, PALE);
+          rectOut(sx + 1, 47, 14, 53, TEAL, MINT); rect(sx + 3, 49, 10, 49, INK);
+          rect(sx + 4, 51, 8, 45, TEAL); px(sx + (sub === 2 ? 11 : 4), 74, PALE);
         } else {
-          stipple(sx, 38, 16, 62);
-          rectOut(sx + 2, 48, 12, 26, INK, PALE);
+          stipple(sx, 38, 16, 62); rectOut(sx + 2, 48, 12, 26, INK, PALE);
           for (let sy = 51; sy < 72; sy += 3) rect(sx + 4, sy, 8, 1, MINT);
         }
       } else if (sp === 'B') {
-        brickUpper(sx, sub === 1 || sub === 2);
-        awning(sx);
-        stipple(sx, 38, 16, 62);
+        brickUpper(sx, sub === 1 || sub === 2); awning(sx); stipple(sx, 38, 16, 62);
         if (sub === 1 || sub === 2) {
-          rect(sx, 40, 16, 11, INK);
-          rect(sx, 41, 16, 9, PALE);
-          rect(sx, 42, 16, 7, INK);
+          rect(sx, 40, 16, 11, INK); rect(sx, 41, 16, 9, PALE); rect(sx, 42, 16, 7, INK);
           drawPixelText(g, sub === 1 ? sx + 4 : sx + 1, 42, sub === 1 ? 'DO' : 'JO', PALE);
           rectOut(sx, 53, 16, 47, TEAL, INK);
-          for (let sy = 56; sy < 98; sy += 4) {
-            rect(sx + 1, sy, 14, 1, MINT);
-            rect(sx + 1, sy + 2, 14, 1, INK);
-          }
+          for (let sy = 56; sy < 98; sy += 4) { rect(sx + 1, sy, 14, 1, MINT); rect(sx + 1, sy + 2, 14, 1, INK); }
         } else if (sub === 3) {
           for (let b = 0; b < 2; b++) {
             const by = 60 + b * 20;
-            rectOut(sx + 1, by, 14, 20, MINT, INK);
-            rect(sx + 2, by + 1, 4, 18, PALE);
-            rect(sx + 11, by + 1, 3, 18, TEAL);
-            rect(sx + 1, by + 6, 14, 2, INK);
-            rect(sx + 1, by + 13, 14, 2, INK);
+            rectOut(sx + 1, by, 14, 20, MINT, INK); rect(sx + 2, by + 1, 4, 18, PALE);
+            rect(sx + 11, by + 1, 3, 18, TEAL); rect(sx + 1, by + 6, 14, 2, INK); rect(sx + 1, by + 13, 14, 2, INK);
           }
-        } else {
-          pillar(sx + 2, 38, 100);
-        }
+        } else pillar(sx + 2, 38, 100);
       }
     }
-
-    // Crisp Double Dragon Sidewalk & Curb (y=100..114)
-    rect(0, 100, W, 1, INK);
-    rect(0, 101, W, 9, MINT);
-    rect(0, 101, W, 2, PALE);
-    for (let x = 0; x < W; x += 24) {
-      rect(x, 101, 1, 9, TEAL);
-      rect(x + 1, 101, 1, 9, PALE);
-    }
-    rect(0, 110, W, 3, TEAL);
-    rect(0, 113, W, 2, INK);
-
-    // Sunlit Concrete Playable Street (y=115..167) with crisp pixel cracks
-    rect(0, 115, W, PLAY_H - 115, PALE);
-    rect(0, 115, W, 2, MINT);
-    for (let x = 18; x < W; x += 48) {
-      rect(x, 138, 14, 2, MINT);
-      rect(x + 2, 139, 10, 1, TEAL);
-    }
-    // Bottom curb shadow edge
-    rect(0, PLAY_H - 3, W, 2, MINT);
-    rect(0, PLAY_H - 1, W, 1, INK);
+    rect(0, 100, W, 1, INK); rect(0, 101, W, 9, MINT); rect(0, 101, W, 2, PALE);
+    for (let x = 0; x < W; x += 24) { rect(x, 101, 1, 9, TEAL); rect(x + 1, 101, 1, 9, PALE); }
+    rect(0, 110, W, 3, TEAL); rect(0, 113, W, 2, INK);
+    rect(0, 115, W, PLAY_H - 115, PALE); rect(0, 115, W, 2, MINT);
+    for (let x = 18; x < W; x += 48) { rect(x, 138, 14, 2, MINT); rect(x + 2, 139, 10, 1, TEAL); }
+    rect(0, PLAY_H - 3, W, 2, MINT); rect(0, PLAY_H - 1, W, 1, INK);
     return c;
   }
 
@@ -1561,6 +1515,17 @@
     const key = useGB4 ? 'gb4' : 'pal16';
     if (!bgCache[key]) bgCache[key] = buildStageCanvas(useGB4);
     ctx.drawImage(bgCache[key], 0, 0);
+    // Subtle dark atmosphere during Eight Maidens ULT or Phantom Gale Bullet-Time
+    if (ultDarkTimer > 0) {
+      ctx.fillStyle = 'rgba(18, 4, 34, 0.55)';
+      ctx.fillRect(0, 0, W, PLAY_H);
+    } else if (slowMoTimer > 0) {
+      ctx.fillStyle = 'rgba(10, 26, 48, 0.28)';
+      ctx.fillRect(0, 0, W, PLAY_H);
+      ctx.strokeStyle = '#7ce8ff';
+      ctx.strokeRect(1, 1, W - 2, PLAY_H - 2);
+      drawPixelText(ctx, 118, 6, 'TIME SLOW!', '#7ce8ff', '#080a14');
+    }
   }
 
   function drawShadow(x, y, z, w = 22) {
@@ -1570,12 +1535,29 @@
   }
 
   function drawPlayer() {
-    const pal = useGB4 ? gb4Pal : kuroPal16;
+    let pal = useGB4 ? gb4Pal : kuroPal16;
+    let palTag = null;
+    if (!useGB4 && P.skill && P.skill.special === 'oni_blaze') {
+      const heat = getOniHeat(P.skill.lv);
+      pal = oniPals[heat.tier];
+      palTag = 'ONI' + heat.tier;
+    }
+
+    // Decoys
+    for (const dc of decoys) {
+      ctx.save();
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(tick * 0.6);
+      const sc = getSpriteCanvas(dc.rows, useGB4 ? gb4Pal : oniPals[3], dc.facing < 0, 'ONI3');
+      const ax = dc.facing < 0 ? (sc.width - 1 - dc.anchor) : dc.anchor;
+      ctx.drawImage(sc, Math.round(dc.x - ax), Math.round(dc.y - dc.z - sc.height));
+      ctx.restore();
+    }
+
     // Afterimages
     for (const ai of P.afterimages) {
       ctx.save();
       ctx.globalAlpha = ai.life / 16;
-      const sc = getSpriteCanvas(ai.rows, pal, ai.facing < 0);
+      const sc = getSpriteCanvas(ai.rows, pal, ai.facing < 0, palTag);
       const ax = ai.facing < 0 ? (sc.width - 1 - ai.anchor) : ai.anchor;
       ctx.drawImage(sc, Math.round(ai.x - ax), Math.round(ai.y - ai.z - sc.height));
       ctx.restore();
@@ -1589,7 +1571,7 @@
       fr = (Math.floor(tick / 8) % 2 === 0) ? KURO_DASH_FRAME : KURO_COIL_FRAME;
     }
 
-    const sc = getSpriteCanvas(fr.rows, pal, P.facing < 0);
+    const sc = getSpriteCanvas(fr.rows, pal, P.facing < 0, palTag);
     const anc = fr.anchor_x || Math.floor(sc.width / 2);
     const ax = P.facing < 0 ? (sc.width - 1 - anc) : anc;
     const dx = Math.round(P.x - ax);
@@ -1603,31 +1585,21 @@
     ctx.drawImage(sc, dx, dy);
     ctx.restore();
 
-    // Crisp pixel indicator when Phantom Step 2X Backstab is primed!
     if (P.backstabTimer > 0) {
-      const bx = Math.round(P.x - 6), by = Math.round(P.y - P.z - sc.height - 9);
-      drawPixelText(ctx, bx, by, '2X', (tick % 6 < 3) ? '#ffea70' : '#7ce8ff', '#0c0814');
+      const txt = P.backstabMult.toFixed(1) + 'X';
+      drawPixelText(ctx, Math.round(P.x - txt.length * 3), Math.round(P.y - P.z - sc.height - 9), txt, (tick % 6 < 3) ? '#ffea70' : '#7ce8ff', '#0c0814');
     }
 
-    // Hitbox overlay
     if (showHitbox && P.anim) {
       const kf = P.anim.frames[P.kfIdx];
       const hb = kf.hitbox || P.anim.hitbox;
       if (kf.active && hb && hb.w > 0) {
         const hx = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
-        const hy = P.y - P.z + hb.y;
         ctx.strokeStyle = '#ff3860';
-        ctx.strokeRect(Math.round(hx), Math.round(hy), hb.w, hb.h);
+        ctx.strokeRect(Math.round(hx), Math.round(P.y - P.z + hb.y), hb.w, hb.h);
       }
     }
   }
-
-  const flashPal = {
-    K: '#ffffff', D: '#ffffff', B: '#ffffff', L: '#ffffff',
-    S: '#ffffff', s: '#ffffff', H: '#ffffff', W: '#ffffff',
-    M: '#ffffff', P: '#ffffff', R: '#ffffff', r: '#ffffff',
-    O: '#ffffff', G: '#ffffff', Y: '#ffffff', T: '#ffffff'
-  };
 
   function drawEnemy() {
     const isFlash = (E.hitFlash > 0 && tick % 2 === 0);
@@ -1643,25 +1615,19 @@
     else if (E.state === 'WALK') spr = (Math.floor(tick / 8) % 2 === 0) ? RONIN.ronin_walk : RONIN.ronin_idle;
 
     const sc = getSpriteCanvas(spr.rows, pal, E.facing < 0);
-    const dx = Math.round(E.x - sc.width / 2);
-    const dy = Math.round(E.y - E.z - sc.height);
-    ctx.drawImage(sc, dx, dy);
+    ctx.drawImage(sc, Math.round(E.x - sc.width / 2), Math.round(E.y - E.z - sc.height));
 
-    // Clear visual state indicators on enemy
     if (E.state === 'GUARD') {
-      ctx.strokeStyle = '#7ce8ff';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#7ce8ff'; ctx.lineWidth = 2;
       ctx.beginPath();
       const gx = Math.round(E.x + E.facing * 14);
       ctx.moveTo(gx, Math.round(E.y - 34)); ctx.lineTo(gx, Math.round(E.y - 6));
-      ctx.stroke();
-      ctx.lineWidth = 1;
+      ctx.stroke(); ctx.lineWidth = 1;
     } else if (E.state === 'WINDUP') {
       ctx.fillStyle = '#ffea70';
       ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 46), 3, 6);
       ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 38), 3, 2);
     } else if (E.state === 'STUN') {
-      // Dizzy stars
       ctx.fillStyle = '#ffea70';
       const ang = tick * 0.25;
       ctx.fillRect(Math.round(E.x + Math.cos(ang) * 9), Math.round(E.y - 43), 2, 2);
@@ -1674,50 +1640,52 @@
     const borderCol = useGB4 ? '#88c170' : '#74a4e8';
     const textMain = useGB4 ? '#e1f8d0' : '#fcf4d4';
     const textSub  = useGB4 ? '#88c170' : '#74a4e8';
-    ctx.fillStyle = hudBg;
-    ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
-    ctx.fillStyle = borderCol;
-    ctx.fillRect(0, PLAY_H, W, 1);
+    ctx.fillStyle = hudBg; ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
+    ctx.fillStyle = borderCol; ctx.fillRect(0, PLAY_H, W, 1);
 
-    // KURO (left)
-    drawPixelText(ctx, 6, PLAY_H + 4, 'KURO', useGB4 ? textMain : '#f8b8ff');
-    // HP bar (pixel-bordered)
-    ctx.fillStyle = borderCol; ctx.fillRect(36, PLAY_H + 4, 86, 7);
-    ctx.fillStyle = '#181024'; ctx.fillRect(37, PLAY_H + 5, 84, 5);
+    // KUROGAMI (left): HP + CHI + CONDENSED CHI ULT
+    drawPixelText(ctx, 4, PLAY_H + 3, 'KURO', useGB4 ? textMain : '#f8b8ff');
+    ctx.fillStyle = borderCol; ctx.fillRect(32, PLAY_H + 3, 88, 7);
+    ctx.fillStyle = '#181024'; ctx.fillRect(33, PLAY_H + 4, 86, 5);
     ctx.fillStyle = useGB4 ? '#88c170' : '#d82848';
-    ctx.fillRect(37, PLAY_H + 5, Math.round(84 * P.hp / P.maxHp), 5);
+    ctx.fillRect(33, PLAY_H + 4, Math.round(86 * P.hp / P.maxHp), 5);
 
-    // CHI bar
-    drawPixelText(ctx, 6, PLAY_H + 13, 'CHI', textSub);
-    ctx.fillStyle = borderCol; ctx.fillRect(36, PLAY_H + 13, 86, 6);
-    ctx.fillStyle = '#141024'; ctx.fillRect(37, PLAY_H + 14, 84, 4);
+    drawPixelText(ctx, 4, PLAY_H + 12, 'CHI', textSub);
+    ctx.fillStyle = borderCol; ctx.fillRect(32, PLAY_H + 12, 88, 6);
+    ctx.fillStyle = '#141024'; ctx.fillRect(33, PLAY_H + 13, 86, 4);
     ctx.fillStyle = useGB4 ? '#e1f8d0' : '#b030e8';
-    ctx.fillRect(37, PLAY_H + 14, Math.round(84 * P.chi / P.maxChi), 4);
+    ctx.fillRect(33, PLAY_H + 13, Math.round(86 * P.chi / P.maxChi), 4);
 
-    // Active move name
-    const moveLbl = P.skill ? P.skill.name.replace(/^\d+th:\s*/, '') : (P.anim ? P.anim.anim_id.replace('kuro_','') : 'READY');
-    drawPixelText(ctx, 6, PLAY_H + 22, moveLbl.slice(0, 20), textSub);
+    // Condensed Chi ULT bar!
+    const ultFull = P.ult >= P.maxUlt;
+    drawPixelText(ctx, 4, PLAY_H + 21, 'ULT', ultFull && (tick % 10 < 5) ? '#ffffff' : '#ffea70');
+    ctx.fillStyle = ultFull ? '#ffea70' : borderCol; ctx.fillRect(32, PLAY_H + 21, 88, 7);
+    ctx.fillStyle = '#1c1408'; ctx.fillRect(33, PLAY_H + 22, 86, 5);
+    ctx.fillStyle = useGB4 ? '#e1f8d0' : (ultFull && (tick % 8 < 4) ? '#fff6a8' : '#f0a828');
+    ctx.fillRect(33, PLAY_H + 22, Math.round(86 * P.ult / P.maxUlt), 5);
 
-    // Combo counter (center)
+    // Center: Combo or ULT READY!
     if (P.comboHits >= 2) {
       const cTxt = P.comboHits + ' HIT!';
-      drawPixelText(ctx, Math.round(160 - cTxt.length * 3), PLAY_H + 12, cTxt, useGB4 ? '#e1f8d0' : '#ffea70', '#000');
+      drawPixelText(ctx, Math.round(160 - cTxt.length * 3), PLAY_H + 11, cTxt, useGB4 ? '#e1f8d0' : '#ffea70', '#000');
+    } else if (ultFull) {
+      drawPixelText(ctx, 132, PLAY_H + 11, 'ULT MAX!', (tick % 12 < 6) ? '#ffea70' : '#f8b8ff', '#000');
     }
 
     // ENEMY (right)
-    drawPixelText(ctx, 192, PLAY_H + 4, 'RONIN', useGB4 ? textMain : '#ff8070');
-    ctx.fillStyle = borderCol; ctx.fillRect(228, PLAY_H + 4, 86, 7);
-    ctx.fillStyle = '#241418'; ctx.fillRect(229, PLAY_H + 5, 84, 5);
+    drawPixelText(ctx, 194, PLAY_H + 3, 'RONIN', useGB4 ? textMain : '#ff8070');
+    ctx.fillStyle = borderCol; ctx.fillRect(230, PLAY_H + 3, 86, 7);
+    ctx.fillStyle = '#241418'; ctx.fillRect(231, PLAY_H + 4, 84, 5);
     ctx.fillStyle = useGB4 ? '#88c170' : '#e84838';
-    ctx.fillRect(229, PLAY_H + 5, Math.round(84 * E.hp / E.maxHp), 5);
+    ctx.fillRect(231, PLAY_H + 4, Math.round(84 * E.hp / E.maxHp), 5);
 
-    drawPixelText(ctx, 192, PLAY_H + 13, 'POI', textSub);
-    ctx.fillStyle = borderCol; ctx.fillRect(228, PLAY_H + 13, 86, 6);
-    ctx.fillStyle = '#201c12'; ctx.fillRect(229, PLAY_H + 14, 84, 4);
+    drawPixelText(ctx, 194, PLAY_H + 12, 'POI', textSub);
+    ctx.fillStyle = borderCol; ctx.fillRect(230, PLAY_H + 12, 86, 6);
+    ctx.fillStyle = '#201c12'; ctx.fillRect(231, PLAY_H + 13, 84, 4);
     ctx.fillStyle = useGB4 ? '#e1f8d0' : '#f0b838';
-    ctx.fillRect(229, PLAY_H + 14, Math.round(84 * E.poise / E.maxPoise), 4);
+    ctx.fillRect(231, PLAY_H + 13, Math.round(84 * E.poise / E.maxPoise), 4);
 
-    drawPixelText(ctx, 192, PLAY_H + 22, 'AI:' + E.state, textMain);
+    drawPixelText(ctx, 194, PLAY_H + 21, 'AI:' + E.state, textMain);
   }
 
   function render() {
@@ -1727,11 +1695,9 @@
     }
     drawBackground();
 
-    // Ground shockwaves (crisp pixel ellipses on the street!)
     for (const sw of shockwaves) {
-      const alpha = Math.max(0.2, sw.life / sw.maxLife);
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = Math.max(0.2, sw.life / sw.maxLife);
       ctx.strokeStyle = useGB4 ? '#e1f8d0' : sw.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1740,36 +1706,44 @@
       ctx.restore();
     }
 
-    // Y-sort KURO & Enemy
     if (P.y <= E.y) { drawPlayer(); drawEnemy(); }
     else { drawEnemy(); drawPlayer(); }
 
-    // Projectiles (real baked wave sprites!)
+    // Anime slash lines (Eight Maidens ULT!)
+    for (const sl of slashLines) {
+      ctx.save();
+      ctx.globalAlpha = sl.life / sl.maxLife;
+      ctx.strokeStyle = useGB4 ? '#e1f8d0' : sl.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(sl.x0), Math.round(sl.y0));
+      ctx.lineTo(Math.round(sl.x1), Math.round(sl.y1));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Projectiles
     const wSpr = (Math.floor(tick / 5) % 2 === 0) ? RONIN.wave_0 : RONIN.wave_1;
     for (const pr of projectiles) {
-      const wPal = useGB4 ? gb4Pal : (pr.owner === 'P' ? waveKuroPal : waveEnemyPal);
-      const wsc = getSpriteCanvas(wSpr.rows, wPal, pr.vx < 0);
+      const wPal = useGB4 ? gb4Pal : (pr.owner === 'P' ? (pr.mode === 'spiral' ? waveSpiralPal : waveKuroPal) : waveEnemyPal);
+      const wsc = getSpriteCanvas(wSpr.rows, wPal, (pr.vx || 1) < 0);
       ctx.drawImage(wsc, Math.round(pr.x - wsc.width / 2), Math.round(pr.y - pr.z - wsc.height));
     }
 
-    // Particles
     for (const p of particles) {
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x), Math.round(p.y - p.z), p.sz, p.sz);
     }
 
-    // Crisp pixel floating combat callouts
     for (const f of floats) {
-      const fx = Math.round(f.x - f.text.length * 3);
-      const fy = Math.round(f.y);
-      drawPixelText(ctx, fx, fy, f.text, f.color, '#0c0814');
+      drawPixelText(ctx, Math.round(f.x - f.text.length * 3), Math.round(f.y), f.text, f.color, '#0c0814');
     }
 
     ctx.restore();
     drawHUD();
   }
 
-  statusEl.textContent = 'Ready — click arena & press WASD + J/K/L or 1-0!';
+  statusEl.textContent = 'Ready — click arena & press WASD + J / L (or 1-6)! Try LV.25 GLASS CANNON!';
   canvas.focus();
 
   let last = performance.now(), acc = 0;

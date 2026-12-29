@@ -1,42 +1,46 @@
 # SOUL FIST — Architecture & Design Principles (`principles/redesign.md`)
 
-> **Status:** Active Canonical Architecture (v0.68+). Replaces the legacy breakable 16-weapon bag and shared-family stick model.
-> **Core Thesis:** **Character-Driven × Permanent Signature Weapon × O(100) Farmable Per-Family Skills × 16-Color Semantic Indexed Palette.**
+> **Status:** Active Canonical Architecture (v0.79+). Replaces breakable weapons, shared farmable family scrolls, and 2-button (`J`/`K`) equip-skill menus.
+> **Core Thesis:** **Fixed Character Movesets × Single-Button `J` Arcade Motions × Condensed Chi Ults × Unlimited `Lv.1 → ∞` Skill Growth + Soul Attributes + Diablo Relics × 16-Color Indexed Sprites.**
 
 ---
 
 ## 1. Core Pillars
 
-### 1.1 Playable Character Roster (Permanent Signature Weapons)
-- Instead of one hero swapping 16 breakable weapons, players choose from a roster of **iconic playable characters** (`O(8–10)` fighters).
-- Each character carries **one permanent, unbreakable signature weapon** (or martial-arts style) that defines their silhouette, stance, and combat identity.
-- Every character belongs to one of the **6 Weapon Families**:
-  - `FAM_UNARMED` — Fist/Kick/Flame martial artists (e.g., **KAI** *Street Fighter Ryu*-inspired karateka; **KURO** *Iori Yagami / 八神庵*-inspired feral crimson-flame claw fighter)
-  - `FAM_1H_BLADE` — Swordsmen (e.g., **SHION** *Ukyo Tachibana / 橘右京*-inspired pale iaido ronin; **ALDRIC** armored longsword knight)
-  - `FAM_2H_HEAVY` — Heavy two-handed bruisers (e.g., **GORR** war-hammer colossus)
-  - `FAM_POLEARM` — Acrobatic long-reach fighters (e.g., **JIN** iron-bo temple monk)
-  - `FAM_FLEXIBLE` — Spacing & trap specialists (e.g., **VERA** chain-whip rogue)
-  - `FAM_SHIELD` — Armored vanguard brawlers (e.g., **BROM** iron-bulwark crusader)
-- **Distinct Character Physics:** Each character has their own physical stats — walk speed (`vx`/`vy`), jump height (`jump_vz`), gravity, HP, base poise, and weight. Slow juggernauts feel heavy and unflinching; acrobats leap high for air-only skill combos; iaido duelists dash fast with low poise.
+### 1.1 Playable Character Roster (Permanent Signature Identity)
+- Players choose from a roster of **iconic playable characters** (`O(6–10)` fighters), each with a **permanent, unbreakable weapon/style** and **100% bespoke fixed moveset** (no generic shared filler skills).
+- Initial showcase roster:
+  - **KUROGAMI (黑神)** (`CHAR_KURO`) — *Iori Yagami / 八神庵*-inspired feral cursed-flame claw fighter (first locked prototype).
+  - **KAI** (`CHAR_KAI`) — *Street Fighter Ryu*-inspired balanced karateka (pending per-character skill-upgrade review).
+  - **SHION** (`CHAR_SHION`) — *Ukyo Tachibana / 橘右京*-inspired glass-cannon iaido ronin (pending per-character skill-upgrade review).
+- **Distinct Character Physics:** Each character owns their own walk speed, jump height, gravity, HP, base poise, and weight.
 
-### 1.2 O(100) Farmable Per-Family Skills (The Main Progression Loop)
-- **Skill Scrolls** are the primary rare farmable drop from enemies, Elites, and Bosses.
-- Skills belong to a **Weapon Family** (starting at **10 distinct skills per family = 60 skills**, designed to scale cleanly to **O(100)**).
-- **6 Equippable Motion Skill Slots:**
-  - Punch / Weapon Light branch (`J`): **`ffJ`** (`→→+J`), **`duJ`** (`↓↑+J`), **`dfJ`** (`↓→+J`)
-  - Heavy / Signature branch (`K`): **`ffK`** (`→→+K`), **`duK`** (`↓↑+K`), **`dfK`** (`↓→+K`)
-- **Ground vs `AIR_ONLY` Skills:**
-  - Skills are tagged **`GROUND`**, **`AIR_ONLY`**, or **`BOTH`**.
-  - An **`AIR_ONLY`** skill uses the exact same motion input (`ffJ`/`duJ`/`dfJ`/`ffK`/`duK`/`dfK`) while airborne (`z > 0`), enabling iconic aerial techniques (e.g., Shion's falling swallow-arc slash, Jin's pole-vault meteor dive, Kai's diving hurricane kick).
-- **Weapon Tempering & Relics (Replacing Disposable Weapons):**
-  - Characters temper/infuse their permanent weapon at Bonfires (Blaze, Volt, Bleed, Poise-Breaker runes) and equip passive **Relics** — zero weapon-breaking inventory churn.
+### 1.2 Single-Button `J` Controls & Condensed Chi Ults
+- **Sacred Muscle Memory (Zero Equip-Skill Menu):** Every character has a **fixed, permanent moveset** displayed on a single **Character & Skill Sheet** — no skill-scroll farming, no slot-swapping menus.
+- **Inputs (`J` Attack + Jump `L`/`Space` + D-Pad):**
+  - **`J → J → J`:** 3-hit basic combo (`Air + J` default aerial strike).
+  - **Core CHI Skills (3–4 per fighter, normal slowly-regenerating CHI):**
+    - `dfJ` (`↓→+J`) — Projectile / long-range poke
+    - `fdfJ` (`→↓→+J`) — Dragon Punch / rising anti-air
+    - `ffJ` (`→→+J`) — Dash / blink / rush
+    - `duJ` (`↓↑+J`) — Command grab / tactical breaker
+  - **Condensed Chi Ults (1–2 per fighter, `~30f` generous input buffer):**
+    - `dfdfJ` (`↓→↓→+J`, **Ult 1**) and optional `duduJ` (`↓↑↓↑+J`, **Ult 2**).
+    - Fueled strictly by **Condensed Chi** (Super Gauge) accumulated *only* by landing hits or taking damage.
+  - **Optional Air Skills (`Air + dfJ / fdfJ / ffJ / duJ`):** Iconic aerial techniques for characters that have them.
 
-### 1.3 Character-Specific Hand-Crafted Animations (No Shared Generic Stick)
-- **Rule:** Every `(Character, Move)` or `(Character, Skill)` pair owns its **own hand-authored baked sprite animation**.
-- If two characters share a Weapon Family (e.g., **KAI** and **KURO** both in `FAM_UNARMED`; **SHION** and **ALDRIC** both in `FAM_1H_BLADE`), both can equip the exact same farmed family Skill Scrolls — **but each character executes the skill with their own bespoke animation, posture, weapon silhouette, and feel**:
-  - *Example (`FAM_UNARMED` — `SK_U_FLAME_RUSH`):* KAI executes a disciplined blazing shoulder-and-palm barrage; KURO hunches low and shreds forward with wild violet-crimson claw arcs.
-  - *Example (`FAM_1H_BLADE` — `SK_B_SWALLOW_ARC` `AIR_ONLY`):* SHION snaps an inverted curving crescent flash mid-air; ALDRIC drops a heavy broadsword somersault cleave.
-- **Simpler Engine Data:** Because each animation is unique to one `(Character, Skill)`, we no longer need fragile global `WeaponModProfile` percentage sliders trying to fake weight differences across shared sprites. Each animation's keyframes directly author its exact `base_frames`, `phase`, `step_vx`/`step_vz`, `hitstop`, `hyper_armor`, `hitbox`, and `anchor_x`.
+### 1.3 Unlimited Progression (Shining Soul II × Diablo — 20+ Area Endless Grinding)
+1. **Unlimited Soul-Style Base Attributes:** Spend XP/Souls at Bonfires on **`VIT`** (HP/Poise), **`STR`** (Melee/Guard Break), **`AGI`** (Move/Attack Speed/Crit), and **`CHI`** (Chi Cap/Skill Power). Leaving `VIT = 1` enables true glass-cannon (`脆皮`) builds.
+2. **Unlimited Linear Per-Skill Upgrades (`Lv.1 → ∞` — Option A):**
+   - Each fixed skill has **ONE unlimited upgrade bar** that scales its **hand-reviewed, bespoke signature wild axis** (never 5 messy sub-bars per skill; never generic `+3% dmg` filler).
+   - **Per-Character Review Gate:** Every character's skill upgrade foci MUST be explicitly reviewed and approved before implementation (e.g., Kurogami's *Dark Crescent* wild wave trajectories, *Oni Blaze* horizontal sweep + raw damage + flame color shift, *Phantom Gale* bullet-time slowdown + backstab crit; Shion's *横斩* slash length up to full-screen `320px`).
+   - **Scaling Visuals Rule:** **Never stretch character sprites.** Keep fighters crisp 1:1 pixel art and scale separate **16-color VFX layers** (slash-arc beams, flame waves, concentric shockwave rings, flame heat color shifts) matched 1:1 to hitbox growth.
+3. **Diablo-Style Relic & Charm Loot (4 Invisible Accessory Slots: `Wraps`, `Belt`, `Talisman`, `Ring`):**
+   - Rolls Attributes, Move Speed, **`+1~+3 to [Specific Skill]`**, and **Legendary rule-breakers** (build twists like extra echo cuts or spread-shot reflects) without breaking character sprites.
+
+### 1.4 Character-Specific Hand-Crafted Animations
+- **Rule:** Every `(Character, Move)` pair owns its **own hand-authored 16-color sprite animation** baked from 4×2 `#00FF00` sprite sheets.
+- Because each fighter only needs **~5–7 bespoke moves** instead of `O(100)` shared scrolls, every single move gets higher animation polish and zero filler duplication.
 
 ---
 

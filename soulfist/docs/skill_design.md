@@ -1,42 +1,42 @@
 # SOUL FIST — Skill System, Motion Design & Generation Guide (`skill_design.md`)
 
-> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, **256-color NES-era palette banks** via `THEME_16C_DEMO`, `J` `R1` Light / `K` `R2` Heavy / `I` `L2` Weapon Art (`45–65 Chi`) + `L` Jump, 6 arcade-motion slots for permanent Motion Skills (`18–35 Chi`), slow Chi regen `1 Chi / 18–24f`).
-> **Goal:** Define the rules and constraints for designing **Permanent Hero Motion Skills** so every skill complements weapons and `I` Weapon Arts, obeys *Double Dragon* combat pacing, works seamlessly while armed via [`design/poses.md`](../design/poses.md), and never pads the roster with duplicates. Concrete skill specs live in [`design/skills.md`](../design/skills.md).
+> **Target Engine:** `soulfist` (C99, 320×200 @ 60 FPS, 16-color semantic indexed sprites, **Single-Button `J` Attack/Skills** + `L`/`Space` Jump; Core Skills cost slowly-regenerating **CHI**; Ults cost **Condensed Chi** accumulated from dealing/taking damage).
+> **Goal:** Define the rules for **Fixed Per-Character Movesets** and **Unlimited `Lv.1 → ∞` Skill Growth** (v0.79+ canonical architecture in [`principles/redesign.md`](../principles/redesign.md)). Concrete character skill specs live in [`design/skills.md`](../design/skills.md).
 
 ---
 
 ## 1. Core Design Pillars
 
 1. **Zero-Duplicate Rule (Non-Negotiable):**
-   - Quality over quantity. Every skill MUST own a unique **tactical job**, **spatial trajectory**, **hitbox geometry**, and **visual silhouette**.
-   - **If two skills feel similar in play, remove one of them** or radically redesign one into an unfilled tactical niche. Never ship stat-tweaked clones.
-2. **Option A Coexistence — Permanent Utility vs. Temporary `I` Weapon Arts:**
-   - Basic `J` (`R1`) / `K` (`R2`) strings carry the zero-Chi *Double Dragon* rhythm; `I` (`L2` Weapon Arts, `45–65 Chi`) belong to temporary breakable weapons ([`design/weapons.md`](../design/weapons.md)) for high-damage bursts.
-   - Motion Skills (`18–35 Chi`) are **permanent hero martial arts** that solve tactical gaps (reposition, projectile defense, anti-air, spacing retreat, guard-crushing, crowd escape) at lower damage/poise than L2 Arts—and remain available even when a weapon breaks.
-3. **Ultra-Rare Drop Prestige (`2% / 8% / 25%`):**
-   - Skill scrolls drop rarely (`2%` normal, `8%` elite, `25%` boss) from enemies who use that style.
-   - Because earning a skill is a genuine event, every skill MUST deliver immediate visual spectacle, unmistakable audio, and a clear gameplay upgrade the first time the player fires it.
-4. **Enemy-to-Player Consistency:**
-   - Whenever possible, a skill dropped by an enemy archetype should visually echo that enemy's signature move (e.g., Charger → `SK_IRON_BLITZ`, Jumper → `SK_METEOR_DROP` / `SK_HURRICANE_UP`, Guard → `SK_DRAGON_UPPER`).
+   - Quality over quantity. Every skill on a character MUST own a unique **tactical job**, **spatial trajectory**, **hitbox geometry**, and **visual silhouette**.
+2. **Fixed Character Movesets (Sacred Muscle Memory):**
+   - No skill-scroll farming and no equip-skill menus. Every fighter has **3–4 permanent Core CHI Skills + 1–2 Condensed Chi Ults + optional Air skill** bound forever to classic arcade motions on a single **`J`** attack button.
+3. **Unlimited `Lv.1 → ∞` Single-Axis Skill Growth (GO WILD & GO SANE):**
+   - Every skill has **ONE unlimited upgrade bar** that pushes its hand-reviewed **signature wild axis** into screen-breaking territory (e.g., Kurogami's *Dark Crescent* wild trajectories, *Oni Blaze* horizontal sweep + raw damage + flame color shift, *Phantom Gale* bullet-time slowdown + backstab crit; Shion's *横斩* slash length up to full-screen `320px`).
+   - Base HP/Damage/Speed/Chi scale via unlimited Soul-style Base Attributes (`VIT`/`STR`/`AGI`/`CHI`), while Diablo-style Relics (`Wraps`, `Belt`, `Talisman`, `Ring`) add `+Skill Lv` & Legendary build twists.
+   - **Per-Character Review Gate:** Always review & approve every skill's upgrade focus for a character before implementing it.
+4. **Scaled 16-Color VFX Layers (Never Stretch Character Sprites):**
+   - When a skill grows huge at `Lv.15–30+`, keep the character sprite crisp 1:1 pixel art and grow separate **16-color VFX layers** (slash-arc beams, flame waves, shockwave rings, flame color shifts) synced 1:1 with the hitbox.
 5. **Bold Player-Facing Verbs — No Timid Numbers (v0.77 Principle):**
    - Always test skills from the **player's chair**: *"Why would I press this instead of mashing `J` or another skill?"*
-   - Never ship timid `30–40px` lunges/slides/teleports on a `320px` screen where every move feels like "step forward and poke."
-   - Push each skill's verb to an unmistakable extreme: **`100–150px` blinks** with Backstab payoff, **unblockable `95px` command grabs**, **`115px` pass-through sweeps**, **full-screen (`300px`) OTG waves**, **`2.5×` fireball reflection**, **symmetric full-street (`dy <= 48`) 360° quakes**, **Chi-positive cancel flurries**, and **true air-cancel chains** (`Launcher → Air Magnet Blender → Supersonic Crater Dive`).
+   - Never ship timid `30–40px` lunges/slides/teleports on a `320px` screen. Exaggerate spatial scale: **`110–150px` behind-enemy blinks with bullet-time slowdown**, **unblockable `95px+` command grabs**, **full-screen (`300px`) OTG flame waves**, **horizontal-sweeping color-shifting anti-airs**, and **screen-crossing Condensed Chi Ults**.
 
 ---
 
-## 2. Input Ergonomics & Motion-Slot Coherence
+## 2. Input Ergonomics (Single-Button `J` + Condensed Chi Ults)
 
-*SOUL FIST* has **no quick-use hotkey**. All 6 equipped skills trigger via classic arcade directional motions + `J` (Punch) or `K` (Kick), buffered through `input_buf.c` (`28f` history, `18f` double-tap gap, `12f` button window).
+All skills trigger via classic arcade directional motions + **`J`**, buffered through a generous input buffer (`~20f` single motions, `~30f` double-motion Ults):
 
-| Slot | Motion | Branch | Required Physical Trajectory |
-|---|---|---|---|
-| `SLOT_P_FWD` | `→→ + J` / `←← + J` | Punch | Horizontal forward rush, drill, or phase-dash |
-| `SLOT_P_UP` | `↓↑ + J` | Punch | Vertical rising strike, anti-air, or leap-and-slam |
-| `SLOT_P_CHI` | `↓→ + J` / `↓← + J` | Punch | Forward projectile or mid-range energy burst |
-| `SLOT_K_FWD` | `→→ + K` / `←← + K` | Kick | Horizontal dash-kick or low-profile slide |
-| `SLOT_K_UP` | `↓↑ + K` | Kick | Rising anti-air kick or leaping overhead axe |
-| `SLOT_K_GND` | `↓→ + K` / `↓← + K` | Kick | Ground shockwave or 360° crowd-clearing sweep |
+| Motion | Resource | Role |
+|---|---|---|
+| `J → J → J` | Free | 3-hit character basic combo (`Air + J` default air strike) |
+| `dfJ` (`↓→ + J`) | **CHI** | Projectile / long-range slash / floor wave |
+| `fdfJ` (`→↓→ + J`) | **CHI** | Classic Dragon Punch / rising anti-air |
+| `ffJ` (`→→ + J`) | **CHI** | Blink / flash-step / dash-rush |
+| `duJ` (`↓↑ + J`) | **CHI** | Command grab / tactical guard-breaker |
+| `dfdfJ` (`↓→↓→ + J`) | **CONDENSED CHI (ULT 1)** | Signature high-impact Super (built only via dealing/taking damage) |
+| `duduJ` (`↓↑↓↑ + J`) | **CONDENSED CHI (ULT 2)** | Optional secondary Super (character-dependent) |
+| `Air + dfJ` *(etc.)* | **CHI** | Optional character-specific aerial skill |
 
 ### Motion Rules
 - **Gesture-to-Physics Coherence:** The motion MUST match what the character's body does. Never bind a stationary 360° burst to `→→`, and never bind a horizontal dash to `↓↑`.

@@ -1,33 +1,39 @@
-# SOUL FIST — Character-Specific & Per-Family Skills (`design/skills.md`)
+# SOUL FIST — Fixed Character Movesets & Unlimited Skill Growth (`design/skills.md`)
 
-> **Governing Principles:** [`principles/redesign.md`](../principles/redesign.md) & [`design/characters.md`](characters.md).
-> **Two Skill Tiers:**
-> 1. **Character-Specific Signature Skills (3 per fighter):** Exclusive, iconic moves that define each fighter's soul and cannot be equipped by anyone else (even within the same Weapon Family).
-> 2. **Per-Family Farmable Skills (7–8 strictly distinct skills per family, scaling to O(100)):** Dropped by enemies/bosses as Weapon-Family Scrolls; every fighter in that family renders **their own bespoke 16-color animation** for each family skill.
->
-> **6 Equippable Motion Slots:** `ffJ` (`→→+J`), `duJ` (`↓↑+J`), `dfJ` (`↓→+J`), `ffK` (`→→+K`), `duK` (`↓↑+K`), `dfK` (`↓→+K`).
-> **Context Tags:** `GROUND` (ground only), `AIR_ONLY` (triggers only when airborne `z > 0` using the same motion key!), `BOTH` (works grounded or airborne).
-> **Quality-over-Quantity Audit Rule:** Every skill in a family (plus every signature skill on a character) must have a **unique tactical job** — differing in at least 2 of `{Context, Hit Outcome, Trajectory/Reach, Defensive Utility/Armor}`. Duplicates and filler moves are cut.
+> **Governing Principles:** [`principles/redesign.md`](../principles/redesign.md) & [`docs/skill_design.md`](../docs/skill_design.md) (v0.79+).
+> **Architecture:** **Fixed Character Movesets** (zero skill-scroll farming, zero equip-skill menu) + **Single-Button `J` Arcade Motions** (`dfJ`, `fdfJ`, `ffJ`, `duJ`, `dfdfJ` Ult 1, optional `duduJ` Ult 2, optional `Air+dfJ`) + **Unlimited `Lv.1 → ∞` Per-Skill Focus** + **Soul Attributes (`VIT`/`STR`/`AGI`/`CHI`)** + **Diablo Relics**.
+> **Review Rule:** Each character's skill kit & unlimited upgrade foci are reviewed and locked one character at a time before implementation.
 
 ---
 
-## Part 1: Character-Specific Signature Skills (Exclusive)
+## Part 1: Locked Character Kits (v0.79+)
 
-### KAI (`CHAR_KAI` — `FAM_UNARMED`, *Street Fighter Ryu*-inspired)
+### KUROGAMI (黑神) (`CHAR_KURO` — *Iori Yagami / 八神庵*-inspired) — **LOCKED**
+
+| Input | Resource | Skill ID | Anim ID | Name | Combat Job | Unlimited `Lv.1 → ∞` Upgrade Focus |
+|---|---|---|---|---|---|---|
+| `J-J-J` | Free | `BASIC_KURO_CLAW` | `kuro_r1_rake/backclaw/xrend` | **Violet Claw Combo** | 3-hit bread-and-butter (`Air+J` air claw) | Scales with `STR` / `AGI` |
+| `dfJ` | **CHI** (22) | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: Dark Crescent** (百八式·暗勾手) | Full-screen ground OTG flame wave | **Wild Wave Paths & Count:** straight OTG wave → sinusoidal Z-lane weaving twin waves → outward-spiraling / circular flame waves |
+| `fdfJ` | **CHI** (26) | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: Oni Blaze** (百式·鬼燃烧) | Invuln anti-air flame uppercut | **Horizontal Sweep + Raw Damage + Flame Color Shift:** sweeps further across lane, huge damage scaling, flames burn hotter (`Violet → Crimson → White-Hot → Blue Plasma`) |
+| `ffJ` | **CHI** (20) | `SK_KURO_PHANTOM_GALE` | `kuro_sk_shadow_step` | **Phantom Gale** (屑风) | Instant behind-enemy blink + **Bullet-Time** (`0.35×` enemy speed) | **Slow-Mo Duration + Backstab Crit ×:** longer enemy slowdown window & higher backstab crit multiplier (`2× → 5×+`) + shadow decoy burst |
+| `duJ` | **CHI** (28) | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: Dusk Moon** (二百十二式·琴月阴) | Armored **UNBLOCKABLE** rush-grab → ground detonation | **Sprint Distance & Detonation AoE:** full-lane predator sprint-grab whose ground blast nukes surrounding crowds |
+| `dfdfJ` | **ULT** (100 Condensed Chi) | `ULT_KURO_EIGHT_MAIDENS` | `kuro_sk_blitz` + `kuro_sig_dusk_moon` | **1211th: Eight Maidens** (禁千二百十一式·八稚女) | Screen-crossing dash-grab slash storm + violet flame pillar nuke | **Slash Count & Final Nuke Radius:** `8 → 16 → 28+` rapid anime slashes ending in a screen-shaking violet pillar explosion |
+| `Air+dfJ` | **CHI** (22) | `AIR_KURO_LILY_HEEL` | `kuro_sk_meteor_drop` | **Lily Heel** (百合折) *(Live Feel Test)* | Mid-air cross-up dive & pavement bounce | **Crater Radius & Bounce Height:** larger impact shockwave & higher juggle bounce |
+
+---
+
+## Part 2: Pending Per-Character Review (KAI, SHION, Roster Archive)
+
+> *KAI (`CHAR_KAI`) and SHION (`CHAR_SHION`) will be reviewed and converted to the v0.79 `J`-only Fixed Moveset + Unlimited Focus format one by one after Kurogami is locked in.*
+
+### KAI (`CHAR_KAI` — `FAM_UNARMED`, *Street Fighter Ryu*-inspired) *(Legacy Reference — Pending Review)*
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
 |---:|---|---|---|---|---|---:|---|---:|---|
 | 1 | `SIG_KAI_HADOU` | `kai_sig_hadou` | **HADOU PULSE** (波动拳) | `GROUND` | `dfJ` | 24 | `PROJECTILE` (Mid) | 26 | Classic two-handed karate chi thrust firing a fast mid-height cyan-blue energy sphere straight across the lane (clashes with & destroys enemy fireballs). |
 | 2 | `SIG_KAI_SHORYU` | `kai_sig_shoryu` | **RISING DRAGON** (升龙拳) | `GROUND` | `duJ` | 28 | `LAUNCH` (Anti-Air) | 48 | Invulnerable-startup vertical corkscrew dragon uppercut wrapped in cyan-white chi (`z +40px`); premier anti-air launcher. |
 | 3 | `SIG_KAI_HURRICANE` | `kai_sig_hurricane` | **HURRICANE KICK** (旋风腿) | `BOTH` | `ffK` | 26 | `MULTI_HIT` (360°) | 36 | Iconic hovering horizontal spinning tornado kick (`z +14px`) crossing the lane to shred crowds & pass over low attacks. |
 
-### KURO (`CHAR_KURO` — `FAM_UNARMED`, *Iori Yagami / 八神庵*-inspired)
-| # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
-|---:|---|---|---|---|---|---:|---|---:|---|
-| 1 | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: DARK CRESCENT** (百八式·暗勾手) | `GROUND` | `dfJ` | 24 | `PROJECTILE` (OTG) | 26 | Low hunched palm-sweep launching a fast **full-screen (`300px`)** ground-crawling violet flame wave that **hits downed enemies (OTG)**. |
-| 2 | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: ONI BLAZE** (百式·鬼燃烧) | `GROUND` | `duJ` | 28 | `LAUNCH` (Air-Cancel) | 44 | `16f` invulnerable-startup soaring flame uppercut (`z +48px`), **air-skill cancellable at peak** into `Sky Rend → Meteor Heel`. |
-| 3 | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: DUSK MOON** (二百十二式·琴月阴) | `GROUND` | `ffK` | 32 | `UNBLOCKABLE GRAB` | 56 | Armored **`95px` sprint-grab that ignores `GUARD`**, slams foe into pavement, and detonates them sky-high on grab confirm. |
-
-### SHION (`CHAR_SHION` — `FAM_1H_BLADE`, *Ukyo Tachibana / 橘右京*-inspired)
+### SHION (`CHAR_SHION` — `FAM_1H_BLADE`, *Ukyo Tachibana / 橘右京*-inspired) *(Legacy Reference — Pending Review)*
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
 |---:|---|---|---|---|---|---:|---|---:|---|
 | 1 | `SIG_SHION_SWALLOW` | `shion_sig_swallow` | **SWALLOW RETURN** (燕返) | `AIR_ONLY` | `dfJ` | 28 | `KNOCKDOWN` (Arc) | 44 | Iconic mid-air flaming-ice swallow crescent; hangs briefly in a graceful arc while carving a sweeping 180° air-to-ground slash. |

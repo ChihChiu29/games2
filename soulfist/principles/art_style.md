@@ -44,7 +44,20 @@ Every playable fighter, enemy, elite, boss, prop, and VFX sprite in **Soul Fist*
 
 ---
 
-## 5. Mandatory Sprite Generation Checklist
+## 5. Animation Completeness & Kinetic Feel (The "Kurogami Standard")
+Matching proportions alone is NOT enough — every fighter must match KUROGAMI's **snappy, complete arcade animation craft**:
+1. **Dedicated Anticipation / Windup Poses (NEVER Recycle `IDLE` or `WALK`):**
+   - Every attack (`J1`, `J2`, `J3`, specials, ults) MUST have a distinct coiled windup / anticipation pose (e.g. `coil crouch -> slash -> follow-through`), never `IDLE -> PUNCH -> IDLE`.
+2. **Built-in Kinetic Motion Smears & Chi Arcs:**
+   - Every active strike frame MUST draw bold pixel-art motion smears, blade arcs, or chi trails directly in the sprite silhouette (violet flames for KURO, cyan-white Iai crescents & flame-swallow arcs for SHION, crisp blue-white/gold martial shockwave smears for KAI) so hits explode off the screen.
+3. **Exaggerated Silhouettes & Multi-Stage Specials:**
+   - Push dynamic poses: deep crouched coils, stretched lunges, dramatic hair/headband/hakama billowing, and 3-stage signature sequences (windup → apex/rush → finisher/follow-through).
+4. **Never Cannibalize Attack Slots for Locomotion:**
+   - Keep `basics` focused on combat (`idle`, `windups`, `J1/J2/J3` smears, `air attack`); put `walk/hurt/guard/down` in their own dedicated sheet or non-combat slots so attacks never lose anticipation frames.
+
+---
+
+## 6. Mandatory Sprite Generation Checklist
 Before committing ANY new `image-generator` sprite sheet:
 1. **Prompt Anchor:** Explicitly instruct: *"Chunky 3.5-head-tall GBA beat-'em-up pixel art (Double Dragon Advance / River City / Neo Geo Pocket proportions — large expressive anime head ~1/3 of body height, compact punchy body, bold dark 1px outlines, 2–3 tone cel shading). Flat `#00FF00` chroma-key green background, strict 4×2 grid with wide gutters, ZERO text/labels/borders. NOT tall realistic 6-head Street Fighter proportions."*
 2. **Side-by-Side Visual Audit:** Open the generated sheet AND the baked contact sheet via `read_file` alongside `kuro_sheet_basics.jpg`.

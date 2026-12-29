@@ -94,7 +94,7 @@
 </div>
 
 <div class="hint-bar">
-  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump (Cross Bridge Gap!) &nbsp; <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Signature Skill</div>
+  <div><kbd>WASD</kbd> Move &nbsp; <kbd>K</kbd>/<kbd>Space</kbd> Jump (Cross Bridge Gap!) &nbsp; <kbd>J</kbd> Attack &nbsp; <kbd>U</kbd> Signature Skill</div>
   <div id="seg-desc" style="color:#7ce8ff;">Segment 1: Flat Alley — walk right or click any segment button above!</div>
 </div>
 
@@ -166,7 +166,7 @@
       },
       {
         id: 3, type: 'BRIDGE_HAZARD', name: '4. ROOFTOP BRIDGE & GAP', len: 500,
-        desc: 'SEG 4 (BRIDGE HAZARD): JUMP (Space/L) over the abyss gap (x=190..248) & dodge the telegraphed Laser Beam!',
+        desc: 'SEG 4 (BRIDGE HAZARD): JUMP (K/Space) over the abyss gap (x=190..248) & dodge the telegraphed Laser Beam!',
         roadBounds: (wx) => ({ top: 112, bot: 160 }),
         gapX0: 192, gapX1: 246,
         spawns: [ { kind: 'ENEMY_SHINOBI', x: 320, y: 134 }, { kind: 'ENEMY_BULWARK', x: 400, y: 146 } ],
@@ -289,9 +289,9 @@
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
       keys[e.code] = true;
       if (e.code === 'KeyR') loadSegment(segIdx);
-      if ((e.code === 'Space' || e.code === 'KeyL') && P.z === 0 && P.fallTimer <= 0) P.vz = 5.4;
+      if ((e.code === 'Space' || e.code === 'KeyK') && P.z === 0 && P.fallTimer <= 0) P.vz = 5.4;
       if (e.code === 'KeyJ' && P.atkTimer <= 0 && P.sigTimer <= 0) { P.atkTimer = 16; doPlayerHit(44, 24, 3.2); }
-      if (e.code === 'KeyK' && P.sigTimer <= 0) { P.sigTimer = 26; doPlayerHit(76, 46, 6.0); shake = 7; }
+      if (e.code === 'KeyU' && P.sigTimer <= 0) { P.sigTimer = 26; doPlayerHit(76, 46, 6.0); shake = 7; }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 

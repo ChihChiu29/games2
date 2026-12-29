@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.84:** Rebound Jump to **`K`** (plus `Space`) in `tests/test_kuro_1v1.html` and `tests/test_map_demo.html` (now that single-button `J` handles all attacks & skills), and added Section 5 (**Animation Completeness & Kinetic Feel**) to `principles/art_style.md`.
 - **v0.83:** **Canonical Art Style Bible (`principles/art_style.md`) + Normal-Attack Pushback & Post-`J3` Recovery Pause (`tests/test_kuro_1v1.html`):**
   - Locked **chunky 3.5–4-head GBA pixel art** (anchored to `kuro_sheet_basics.jpg`) as the mandatory visual standard for all fighters, enemies, elites, bosses, and VFX (banning tall 6-head realistic proportions and geometric VFX placeholders).
   - Added progressive normal-attack pushback (`J1`/`J2` crisp micro-recoil + attacker step-in, `J3` strong pushback scaled by enemy weight for Bulwark/Elite/Boss) and a **17-frame post-`J3` recovery pause** that prevents infinite `J` mashing while letting skills (`dfJ`/`duJ`/`ffJ`/Ults) cancel out with 0-frame delay.

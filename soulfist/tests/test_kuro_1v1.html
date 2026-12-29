@@ -159,7 +159,7 @@
 </div>
 
 <div class="hint-bar" id="hint-bar">
-  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Combo / Air</div>
+  <div><kbd>WASD</kbd> Move &nbsp; <kbd>K</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Combo / Air</div>
   <div id="hint-motions"></div>
   <div>Quick-Cast: <kbd>1</kbd>-<kbd>5</kbd> or click skill</div>
 </div>
@@ -1034,7 +1034,7 @@
       if (dirHistory.length > 14) dirHistory.shift();
 
       if (code === 'KeyJ') handleJButton();
-      if ((code === 'KeyL' || code === 'Space') && P.z <= 0 && !P.anim && P.hurtTimer <= 0 && !P.ultMode) {
+      if ((code === 'KeyK' || code === 'Space') && P.z <= 0 && !P.anim && P.hurtTimer <= 0 && !P.ultMode) {
         P.vz = curFighter.jumpVz;
       }
       if (code === 'KeyR') resetDuel();

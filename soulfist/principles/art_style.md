@@ -57,7 +57,20 @@ Matching proportions alone is NOT enough — every fighter must match KUROGAMI's
 
 ---
 
-## 6. Mandatory Sprite Generation Checklist
+## 6. Anti-Regression Process Rules (Lessons from KURO vs SHION/KAI)
+Why KUROGAMI succeeded while SHION & KAI regressed — and how we prevent it permanently:
+1. **One Fighter at a Time (NEVER Batch Multiple Fighters in Parallel):**
+   - Generate, bake, playtest in-browser, and get visual sign-off on **1 character completely** before starting the next. Parallel 6-sheet batches sacrifice choreography and QA depth.
+2. **NEVER Name Realistic-Proportion Games in Prompts:**
+   - Naming *"Street Fighter"* or *"Samurai Shodown"* pulls the image generator into tall 6-head CPS2 proportions (tiny faces, thin limbs). Always anchor prompts strictly to **chunky 3.5-head GBA / Neo Geo Pocket / River City** proportions and describe the costume, hair, and weapon directly.
+3. **Paired `(Windup, Smear)` Combat Sheets:**
+   - Every attack must have a dedicated coiled anticipation frame + an active strike frame with built-in pixel-art motion smears/chi arcs. Never spend combat sheet cells on `walk`, `hurt`, or `victory`.
+4. **Playtest-Gated Signoff (Cropping Clean ≠ Done):**
+   - A sprite sheet is NOT approved just because the chroma-key crop is clean. It only passes once `J1→J2→J3`, Air attack, and every Special feel snappy, weighty, and complete in live 60 FPS motion.
+
+---
+
+## 7. Mandatory Sprite Generation Checklist
 Before committing ANY new `image-generator` sprite sheet:
 1. **Prompt Anchor:** Explicitly instruct: *"Chunky 3.5-head-tall GBA beat-'em-up pixel art (Double Dragon Advance / River City / Neo Geo Pocket proportions — large expressive anime head ~1/3 of body height, compact punchy body, bold dark 1px outlines, 2–3 tone cel shading). Flat `#00FF00` chroma-key green background, strict 4×2 grid with wide gutters, ZERO text/labels/borders. NOT tall realistic 6-head Street Fighter proportions."*
 2. **Side-by-Side Visual Audit:** Open the generated sheet AND the baked contact sheet via `read_file` alongside `kuro_sheet_basics.jpg`.

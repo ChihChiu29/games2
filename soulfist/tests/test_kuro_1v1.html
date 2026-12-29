@@ -674,8 +674,8 @@
     RONIN:       { kind: 'RONIN',       name: 'ASH RONIN',       hp: 260,  poise: 60,  spd: 0.72, isElite: false, isBoss: false, shieldFront: false, sprId: null },
     SHINOBI:     { kind: 'SHINOBI',     name: 'BLINK SHINOBI',   hp: 190,  poise: 42,  spd: 1.35, isElite: false, isBoss: false, shieldFront: false, sprId: 'ENEMY_SHINOBI' },
     BULWARK:     { kind: 'BULWARK',     name: 'IRON BULWARK',    hp: 340,  poise: 95,  spd: 0.56, isElite: false, isBoss: false, shieldFront: true,  sprId: 'ENEMY_BULWARK' },
-    ELITE_ONI:   { kind: 'ELITE_ONI',   name: 'ONI JUGGERNAUT',  hp: 900,  poise: 140, spd: 0.62, isElite: true,  isBoss: false, shieldFront: false, sprId: 'ELITE_ONI' },
-    BOSS_SHOGUN: { kind: 'BOSS_SHOGUN', name: 'SHOGUN KUROGANE', hp: 1400, poise: 160, spd: 0.85, isElite: true,  isBoss: true,  shieldFront: false, sprId: 'BOSS_KUROGANE' },
+    ELITE_ONI:   { kind: 'ELITE_ONI',   name: 'ONI JUGGERNAUT',  hp: 900,  poise: 420, spd: 0.62, isElite: true,  isBoss: false, shieldFront: false, sprId: 'ELITE_ONI' },
+    BOSS_SHOGUN: { kind: 'BOSS_SHOGUN', name: 'SHOGUN KUROGANE', hp: 1400, poise: 650, spd: 0.85, isElite: true,  isBoss: true,  shieldFront: false, sprId: 'BOSS_KUROGANE' },
   };
 
   function makeEnemy(id, x, y, kind = 'RONIN') {
@@ -1198,18 +1198,31 @@
       return;
     }
 
-    // Elite & Boss Fair Anti-Stunlock: Hyper-Armor during telegraphed attacks + Push-Roar after 6 rapid hits!
+    // Elite & Boss True Super-Armor:
+    // While their long Poise gauge > 0, Bosses & Elites NEVER flinch, launch, or stagger like minions!
+    // Only breaking their full Poise bar (or landing a Condensed Chi ULT) triggers a dramatic POISE BREAK!
     if (E.isElite) {
-      const inTelegraphedMove = (E.state === 'WINDUP' || E.state === 'ATTACK') && E.subMove !== 'roar';
-      if (E.hitsTakenBurst >= 6 && E.state !== 'WINDUP' && E.state !== 'ATTACK' && !E.pinned) {
-        E.hitsTakenBurst = 0;
-        E.state = 'WINDUP'; E.subMove = 'roar'; E.timer = 20;
-        E.telegraph = { type: 'ring', x: E.x, y: E.y, r: 66, color: '#ffae28' };
-        spawnFloat(E.x, E.y - 64, 'ARMORED ROAR!', '#ffae28');
+      const isUltHit = ['eight_maidens', 'moonlit_sever', 'shinku_hadou'].includes(special);
+      if (E.poise <= 0) {
+        E.state = 'STUN'; E.timer = E.isBoss ? 72 : 64; E.poise = E.maxPoise;
+        E.telegraph = null; E.hitsTakenBurst = 0; E.vx = knockDir * 1.4;
+        hitstop = Math.max(hs, 8); shakeTimer = Math.max(shakeTimer, 12);
+        spawnShockwave(E.x, E.y, 64, 24, '#ffea70', 18);
+        spawnBurst(E.x, E.y, 26, '#ffea70', 22);
+        spawnFloat(E.x, E.y - 68, 'POISE BREAK!!', '#ffea70');
         return;
       }
-      if (inTelegraphedMove && E.poise > 0) {
-        spawnFloat(E.x, E.y - 60, `ARMOR -${dmg}`, '#ffea70');
+      if (E.hitsTakenBurst >= 7 && E.state !== 'WINDUP' && E.state !== 'ATTACK' && !E.pinned) {
+        E.hitsTakenBurst = 0;
+        E.state = 'WINDUP'; E.subMove = 'roar'; E.timer = 20;
+        E.telegraph = { type: 'ring', x: E.x, y: E.y, r: E.isBoss ? 86 : 74, color: '#ffae28' };
+        spawnFloat(E.x, E.y - 66, 'ARMORED ROAR!', '#ffae28');
+        return;
+      }
+      if (!isUltHit && E.state !== 'STUN') {
+        // Eats the hit with Super-Armor: takes full HP + Poise damage, zero interruption!
+        E.vx += knockDir * (E.isBoss ? 0.22 : 0.35);
+        spawnFloat(E.x, E.y - 62, `-${dmg} (POI ${Math.round(E.poise)})`, '#ffea70');
         return;
       }
     }
@@ -1795,20 +1808,21 @@
             E.vx = E.facing * (E.kind === 'ELITE_ONI' ? 5.2 : 3.8);
           } else if (E.subMove === 'slam') {
             E.timer = 16;
-            const slamR = E.kind === 'ELITE_ONI' ? 76 : 48;
-            spawnShockwave(E.x + E.facing * 18, E.y, slamR, Math.round(slamR * 0.36), '#ffae28', 18);
-            spawnBurst(E.x + E.facing * 18, E.y, 6, '#ffea70', 22);
-            shakeTimer = 11;
-            const dSlam = Math.hypot(P.x - (E.x + E.facing * 18), (P.y - E.y) * 1.6);
-            if (dSlam <= slamR && P.z < 14) {
-              applyHitToPlayer(E.kind === 'ELITE_ONI' ? 20 : 14, false, P.x >= E.x ? 1 : -1, E);
+            const slamR = E.kind === 'ELITE_ONI' ? 92 : 52;
+            spawnShockwave(E.x + E.facing * 20, E.y, slamR, Math.round(slamR * 0.36), '#ffae28', 20);
+            spawnShockwave(E.x + E.facing * 20, E.y, Math.round(slamR * 0.65), Math.round(slamR * 0.24), '#ff5030', 16);
+            spawnBurst(E.x + E.facing * 20, E.y, 6, '#ffea70', 26);
+            shakeTimer = 13;
+            const dSlam = Math.hypot(P.x - (E.x + E.facing * 20), (P.y - E.y) * 1.55);
+            if (dSlam <= slamR && P.z < 16) {
+              applyHitToPlayer(E.kind === 'ELITE_ONI' ? 22 : 14, false, P.x >= E.x ? 1 : -1, E);
             }
             E.attackDidHit = true;
           } else if (E.subMove === 'roar') {
             E.timer = 16;
-            const roarR = E.isBoss ? 80 : 68;
-            spawnShockwave(E.x, E.y, roarR, 26, E.isBoss ? '#ff3040' : '#ffae28', 18);
-            spawnBurst(E.x, E.y, 20, '#ffea70', 20);
+            const roarR = E.isBoss ? 86 : 74;
+            spawnShockwave(E.x, E.y, roarR, 28, E.isBoss ? '#ff3040' : '#ffae28', 18);
+            spawnBurst(E.x, E.y, 20, '#ffea70', 22);
             shakeTimer = 10;
             if (Math.hypot(P.x - E.x, (P.y - E.y) * 1.5) <= roarR) {
               applyHitToPlayer(10, true, P.x >= E.x ? 1 : -1, E);
@@ -1821,17 +1835,22 @@
             E.vx = Math.max(-5.5, Math.min(5.5, ddx / 14));
             E.vz = -3.4;
           } else if (E.subMove === 'cleave') {
-            E.timer = 14;
-            spawnSlashLine(E.x + E.facing * 8, E.y - 34, E.x + E.facing * 68, E.y - 12, '#ff3040', 12, 3);
+            E.timer = 16;
+            // Massive 94px crimson Odachi Iai crescent VFX matching exact large hit region!
+            slashBeams.push({ x: E.x + E.facing * 6, y: E.y, z: 20, len: 94, h: 34, facing: E.facing, c1: '#ff3040', c2: '#ffea70', life: 16, maxLife: 16, style: 'beam' });
+            spawnSlashLine(E.x + E.facing * 6, E.y - 38, E.x + E.facing * 96, E.y - 8, '#ff3040', 14, 3);
+            shakeTimer = 10;
             if (E.phase >= 2) {
-              for (const dyOff of [-12, 0, 12]) {
-                projectiles.push({ owner: 'E', x: E.x + E.facing * 24, y: Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y + dyOff)), z: 16, vx: E.facing * 3.2, dmg: 14, poise: 18, life: 95, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
+              for (const dyOff of [-14, 0, 14]) {
+                projectiles.push({ owner: 'E', x: E.x + E.facing * 26, y: Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y + dyOff)), z: 16, vx: E.facing * 3.4, dmg: 14, poise: 18, life: 95, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
               }
             }
           } else if (E.subMove === 'thrust') {
             E.timer = 18;
-            E.vx = E.facing * 5.6;
-            spawnSlashLine(E.x, E.y - 24, E.x + E.facing * 72, E.y - 24, '#ffea70', 10, 2);
+            E.vx = E.facing * 6.4;
+            slashBeams.push({ x: E.x + E.facing * 6, y: E.y, z: 20, len: 96, h: 24, facing: E.facing, c1: '#ff8828', c2: '#fff8c0', life: 14, maxLife: 14, style: 'beam' });
+            spawnSlashLine(E.x, E.y - 24, E.x + E.facing * 96, E.y - 24, '#ffea70', 12, 3);
+            shakeTimer = 8;
           } else {
             E.timer = 10;
           }
@@ -1839,11 +1858,13 @@
         }
       } else if (E.state === 'ATTACK') {
         if (E.subMove === 'charge' || E.subMove === 'bash') {
-          E.vx = E.facing * (E.kind === 'ELITE_ONI' ? 4.4 : 3.2);
-          if (tick % 3 === 0) spawnBurst(E.x - E.facing * 12, E.y, 4, '#ff9828', 3);
-          if (!E.attackDidHit && Math.abs(P.x - E.x) <= 24 && Math.abs(P.y - E.y) <= 16 && P.z < 22) {
+          E.vx = E.facing * (E.kind === 'ELITE_ONI' ? 4.6 : 3.2);
+          if (tick % 3 === 0) spawnBurst(E.x - E.facing * 12, E.y, 4, '#ff9828', 4);
+          const hitW = E.kind === 'ELITE_ONI' ? 34 : 24;
+          const hitY = E.kind === 'ELITE_ONI' ? 22 : 16;
+          if (!E.attackDidHit && Math.abs(P.x - E.x) <= hitW && Math.abs(P.y - E.y) <= hitY && P.z < 28) {
             E.attackDidHit = true;
-            applyHitToPlayer(E.kind === 'ELITE_ONI' ? 18 : 13, true, E.facing, E);
+            applyHitToPlayer(E.kind === 'ELITE_ONI' ? 20 : 13, true, E.facing, E);
           }
         } else if (E.subMove === 'dive') {
           if (!E.attackDidHit && Math.abs(P.x - E.x) <= 22 && Math.abs(P.y - E.y) <= 16 && Math.abs(P.z - E.z) <= 22) {
@@ -1852,12 +1873,13 @@
           }
           if (E.z <= 1) { E.timer = 0; spawnBurst(E.x, E.y, 4, '#ff7030', 8); }
         } else if (E.subMove === 'cleave' || E.subMove === 'thrust') {
-          const reach = E.subMove === 'cleave' ? 62 : 58;
+          const reach = E.subMove === 'cleave' ? 94 : 96;
+          const hitDy = E.subMove === 'cleave' ? 28 : 22;
           if (!E.attackDidHit && E.timer >= 5) {
             const dx = (P.x - E.x) * E.facing, dy = Math.abs(P.y - E.y);
-            if (dx >= -4 && dx <= reach && dy <= 18 && P.z < 28) {
+            if (dx >= -6 && dx <= reach && dy <= hitDy && P.z < 36) {
               E.attackDidHit = true;
-              applyHitToPlayer(E.phase >= 2 ? 18 : 15, true, E.facing, E);
+              applyHitToPlayer(E.phase >= 2 ? 20 : 16, true, E.facing, E);
             }
           }
         } else if (!E.attackDidHit && E.timer >= 5) {
@@ -1900,7 +1922,7 @@
                 spawnFloat(E.x, E.y - 62, 'BULL CHARGE!', '#ff5040');
               } else {
                 E.state = 'WINDUP'; E.subMove = 'slam'; E.timer = 36; E.aiCd = 82;
-                E.telegraph = { type: 'ring', x: E.x + E.facing * 18, y: E.y, r: 76, color: '#ffea70' };
+                E.telegraph = { type: 'ring', x: E.x + E.facing * 20, y: E.y, r: 92, color: '#ffea70' };
                 spawnFloat(E.x, E.y - 62, 'SEISMIC SLAM!', '#ffea70');
               }
             } else if (adx > 42 || ady > 10) {
@@ -1918,7 +1940,7 @@
                 spawnFloat(E.x, E.y - 66, 'PIERCING THRUST!', '#ff6070');
               } else {
                 E.state = 'WINDUP'; E.subMove = 'cleave'; E.timer = 30 - fast; E.aiCd = 64 - fast * 2;
-                E.telegraph = { type: 'ring', x: E.x + E.facing * 24, y: E.y, r: 62, color: '#ff3040' };
+                E.telegraph = { type: 'ring', x: E.x + E.facing * 42, y: E.y, r: 84, color: '#ff3040' };
                 spawnFloat(E.x, E.y - 66, E.phase >= 2 ? 'CRIMSON IAI!!' : 'ODACHI CLEAVE!', '#ffea70');
               }
             } else if (adx > 46 || ady > 10) {

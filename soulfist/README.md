@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.85:** **True Boss/Elite Super-Armor & Massive Poise Bars + Large Animation-Backed Boss Hit Regions (`tests/test_kuro_1v1.html`) + Anti-Regression Art Rules (`principles/art_style.md`):**
+  - Raised `ELITE_ONI` Poise to `420` and `BOSS_SHOGUN` Poise to `650`. While `poise > 0`, Bosses & Elites NEVER flinch, launch, or stagger like minions — they eat hits with Super-Armor until their full Poise gauge shatters into a dramatic `POISE BREAK!!` punish window.
+  - Expanded Boss & Elite attack hitboxes backed by matching pixel-art VFX (`BOSS_SHOGUN` 94px×28px crimson Odachi Iai Cleave + 96px Piercing Thrust; `ELITE_ONI` 92px Seismic Slam + 34px×22px Bull Charge).
+  - Documented the 4 Anti-Regression Art Rules in `principles/art_style.md` (1 fighter at a time, never name realistic-proportion games in prompts, paired windup/smear sheets, playtest-gated signoff).
 - **v0.84:** Rebound Jump to **`K`** (plus `Space`) in `tests/test_kuro_1v1.html` and `tests/test_map_demo.html` (now that single-button `J` handles all attacks & skills), and added Section 5 (**Animation Completeness & Kinetic Feel**) to `principles/art_style.md`.
 - **v0.83:** **Canonical Art Style Bible (`principles/art_style.md`) + Normal-Attack Pushback & Post-`J3` Recovery Pause (`tests/test_kuro_1v1.html`):**
   - Locked **chunky 3.5–4-head GBA pixel art** (anchored to `kuro_sheet_basics.jpg`) as the mandatory visual standard for all fighters, enemies, elites, bosses, and VFX (banning tall 6-head realistic proportions and geometric VFX placeholders).

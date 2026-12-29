@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.88",
+  "bundleVersion": "1.89",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "ab91e5d1f16dc22cf8c32781fe196cb3e383f401dd0971527d977efea5005f2d",
-  "changelogEn": "Overhauled Celestial (pitch-black occult tarot woodcut) & Retro Pixel (16-bit PC-98 cyberpunk night) themes, plus new Gothic Stained Glass (彩繪玻璃) theme",
-  "changelogZh": "全面重製「秘境星空」（極黑古天文塔羅版畫）與「復古像素」（16-bit PC-98 賽博霓虹夜城），並新增第 6 套主題「⛪ 彩繪玻璃」（哥德教堂鉛線寶石花窗）"
+  "sha256": "bdb0fc1186ca1f4f5072f804968b1750bf16fd0befa519843f3fea763f4a7272",
+  "changelogEn": "Upgraded Celestial (engraved tarot card plates & crisp woodcut sky), Retro Pixel (real 16-bit PC-98 Bayer-dithered pixel-art city wallpaper), and Stained Glass (sunlit translucent leaded-glass cards)",
+  "changelogZh": "全面升級三套主題：「秘境星空」（高對比塔羅版畫內框與星空）、「復古像素」（真實 16-bit PC-98 像素夜城桌布）、「彩繪玻璃」（透光柔彩教堂花窗卡片）"
 }

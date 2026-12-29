@@ -29,7 +29,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const isCelestial = theme === 'celestial';
   const isPixel = theme === 'pixel';
   const isStained = theme === 'stained';
-  const isDark = isCelestial || isPixel || isStained;
+  const isDark = isCelestial || isPixel;
 
   const pillThemeStyle = isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
@@ -58,8 +58,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             }
           : isStained
             ? {
-                backgroundColor: '#19234E',
-                borderColor: '#07070B',
+                backgroundColor: '#FFFDF8',
+                borderColor: '#161824',
                 borderWidth: 2,
                 borderBottomWidth: 3,
                 borderRadius: 7,
@@ -94,8 +94,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           zIndex: 10,
         },
         isStained && {
-          backgroundColor: '#10142A',
-          borderBottomColor: '#07070B',
+          backgroundColor: 'rgba(255, 253, 248, 0.96)',
+          borderBottomColor: '#161824',
           borderBottomWidth: 2,
           paddingBottom: 14,
           overflow: 'visible',

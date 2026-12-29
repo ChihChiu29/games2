@@ -44,7 +44,7 @@ export function AppDialog({
   const isCelestial = uiTheme === 'celestial';
   const isPixel = uiTheme === 'pixel';
   const isStained = uiTheme === 'stained';
-  const isDark = isCelestial || isPixel || isStained;
+  const isDark = isCelestial || isPixel;
 
   return (
     <KeyboardAvoidingView
@@ -59,7 +59,7 @@ export function AppDialog({
             borderRadius: isPixel ? 4 : isStained ? 10 : isSketch ? 14 : isClassic ? 18 : 24,
             borderWidth: isStained ? 3 : isPixel ? 2 : isSketch ? 2 : 1.5,
             borderBottomWidth: isStained ? 5 : isPixel ? 4 : isSketch ? 4 : 1.5,
-            borderColor: isStained ? '#07070B' : isPixel ? '#53675E' : isSketch ? '#483D6B' : COLORS.border,
+            borderColor: isStained ? '#161824' : isPixel ? '#53675E' : isSketch ? '#483D6B' : COLORS.border,
           },
         ]}
       >
@@ -76,8 +76,8 @@ export function AppDialog({
               borderBottomWidth: 2,
             },
             isStained && {
-              backgroundColor: '#1A2454',
-              borderBottomColor: '#07070B',
+              backgroundColor: '#F3F6FF',
+              borderBottomColor: '#161824',
               borderBottomWidth: 2.5,
             },
           ]}
@@ -132,17 +132,17 @@ export function AppDialog({
                   borderColor: '#0B0F0E',
                 },
                 isStained && {
-                  backgroundColor: '#D92B3A',
+                  backgroundColor: '#D62839',
                   borderRadius: 7,
                   borderWidth: 2,
-                  borderColor: '#07070B',
+                  borderColor: '#161824',
                 },
               ]}
             >
               <Text
                 style={[
                   dialogStyles.closeBtnText,
-                  { color: isDark ? '#FFFDF8' : COLORS.muted },
+                  { color: isDark || isStained ? '#FFFDF8' : COLORS.muted },
                 ]}
               >
                 ✕
@@ -178,8 +178,8 @@ export function AppDialog({
                 borderTopWidth: 2,
               },
               isStained && {
-                backgroundColor: '#0F1328',
-                borderTopColor: '#07070B',
+                backgroundColor: '#FAF6EE',
+                borderTopColor: '#161824',
                 borderTopWidth: 2.5,
               },
             ]}

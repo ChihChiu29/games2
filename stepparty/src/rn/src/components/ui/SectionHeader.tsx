@@ -189,9 +189,12 @@ export function SectionHeader({
               <Text
                 style={[
                   large ? styles.roomTitle : styles.sectionTitle,
+                  isCelestial && large ? { fontSize: 15 } : null,
                   right ? { flexShrink: 1 } : null,
                   titleStyle,
                 ]}
+                numberOfLines={right ? 1 : undefined}
+                ellipsizeMode={right ? 'tail' : undefined}
               >
                 {title}
               </Text>

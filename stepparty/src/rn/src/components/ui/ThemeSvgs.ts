@@ -20,82 +20,126 @@
  * 1. CELESTIAL TAROT ('celestial') — Pitch-Black Woodcut & Occult Astronomy
  * ========================================================================== */
 
-/** Full-width esoteric astronomy engraving backdrop (ringed Saturn, eclipse, moons, constellations). */
-export const SVG_CELESTIAL_SKY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
-  <!-- Upper-left lunar-phase halo & radiant sun-moon engraving -->
-  <g stroke="#EFE6CE" fill="none" opacity="0.28">
-    <circle cx="58" cy="56" r="22" stroke-width="1"/>
-    <circle cx="58" cy="56" r="18" stroke-width="0.6" stroke-dasharray="2 2"/>
-    <circle cx="58" cy="56" r="32" stroke-width="0.6" stroke-dasharray="1.5 3.5"/>
-    <!-- Woodcut sun rays -->
-    <line x1="58" y1="14" x2="58" y2="26" stroke-width="0.9"/>
-    <line x1="58" y1="86" x2="58" y2="98" stroke-width="0.9"/>
-    <line x1="16" y1="56" x2="28" y2="56" stroke-width="0.9"/>
-    <line x1="88" y1="56" x2="100" y2="56" stroke-width="0.9"/>
-    <line x1="28" y1="26" x2="37" y2="35" stroke-width="0.8"/>
-    <line x1="79" y1="77" x2="88" y2="86" stroke-width="0.8"/>
-    <line x1="88" y1="26" x2="79" y2="35" stroke-width="0.8"/>
-    <line x1="37" y1="77" x2="28" y2="86" stroke-width="0.8"/>
+/** Full-width esoteric astronomy engraving backdrop (ringed Saturn, radiant sun-moon, hexagram, constellations). */
+export const SVG_CELESTIAL_SKY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
+  <!-- Upper-left radiant woodcut sun & lunar-phase ring -->
+  <g stroke="#F5E9CE" fill="none" opacity="0.56">
+    <circle cx="58" cy="58" r="22" stroke-width="1.2"/>
+    <circle cx="58" cy="58" r="16" stroke-width="0.7" stroke-dasharray="2 2"/>
+    <circle cx="58" cy="58" r="34" stroke-width="0.7" stroke-dasharray="1.5 3"/>
+    <!-- 16 alternating woodcut sun rays -->
+    <line x1="58" y1="10" x2="58" y2="26" stroke-width="1.1"/>
+    <line x1="58" y1="90" x2="58" y2="106" stroke-width="1.1"/>
+    <line x1="10" y1="58" x2="26" y2="58" stroke-width="1.1"/>
+    <line x1="90" y1="58" x2="106" y2="58" stroke-width="1.1"/>
+    <line x1="24" y1="24" x2="36" y2="36" stroke-width="1"/>
+    <line x1="80" y1="80" x2="92" y2="92" stroke-width="1"/>
+    <line x1="92" y1="24" x2="80" y2="36" stroke-width="1"/>
+    <line x1="36" y1="80" x2="24" y2="92" stroke-width="1"/>
+    <line x1="40" y1="15" x2="46" y2="28" stroke-width="0.7"/>
+    <line x1="76" y1="15" x2="70" y2="28" stroke-width="0.7"/>
+    <line x1="40" y1="101" x2="46" y2="88" stroke-width="0.7"/>
+    <line x1="76" y1="101" x2="70" y2="88" stroke-width="0.7"/>
     <!-- Orbiting lunar phase discs -->
-    <circle cx="58" cy="24" r="3.5" fill="#EFE6CE" fill-opacity="0.35"/>
-    <circle cx="90" cy="56" r="3.5" fill="#050507" stroke-width="0.9"/>
-    <circle cx="58" cy="88" r="3.5" fill="#050507" stroke-width="0.9"/>
-    <circle cx="26" cy="56" r="3.5" fill="#EFE6CE" fill-opacity="0.25"/>
+    <circle cx="58" cy="24" r="4.2" fill="#F5E9CE" fill-opacity="0.55"/>
+    <circle cx="92" cy="58" r="4.2" fill="#050507" stroke-width="1.1"/>
+    <path d="M92,53.8 A4.2,4.2 0 0,1 92,62.2 Z" fill="#F5E9CE" fill-opacity="0.65"/>
+    <circle cx="58" cy="92" r="4.2" fill="#050507" stroke-width="1.1"/>
+    <circle cx="24" cy="58" r="4.2" fill="#050507" stroke-width="1.1"/>
+    <path d="M24,53.8 A4.2,4.2 0 0,0 24,62.2 Z" fill="#F5E9CE" fill-opacity="0.65"/>
   </g>
   <!-- Center-right ringed Saturn with woodcut hatching -->
-  <g transform="translate(262 118) rotate(-22)" stroke="#EFE6CE" fill="none" opacity="0.26">
-    <ellipse cx="0" cy="0" rx="54" ry="12" stroke-width="1.1"/>
-    <ellipse cx="0" cy="0" rx="46" ry="8.5" stroke-width="0.7" stroke-dasharray="4 2"/>
-    <circle cx="0" cy="0" r="22" fill="#050507" stroke-width="1.1"/>
-    <path d="M-20,-8 Q0,-4 20,-8" stroke-width="0.7"/>
-    <path d="M-22,0 Q0,4 22,0" stroke-width="0.8"/>
-    <path d="M-19,9 Q0,13 19,9" stroke-width="0.7"/>
-    <path d="M-54,0 A54,12 0 0,0 54,0" stroke-width="1.2"/>
+  <g transform="translate(268 124) rotate(-22)" stroke="#F5E9CE" fill="none" opacity="0.54">
+    <ellipse cx="0" cy="0" rx="58" ry="13" stroke-width="1.3"/>
+    <ellipse cx="0" cy="0" rx="50" ry="9.5" stroke-width="0.8" stroke-dasharray="4 2"/>
+    <ellipse cx="0" cy="0" rx="42" ry="6.5" stroke-width="0.6"/>
+    <circle cx="0" cy="0" r="23" fill="#050507" stroke-width="1.3"/>
+    <path d="M-21,-10 Q0,-5 21,-10" stroke-width="0.8"/>
+    <path d="M-23,-2 Q0,3 23,-2" stroke-width="0.9"/>
+    <path d="M-22,6 Q0,11 22,6" stroke-width="0.8"/>
+    <path d="M-16,14 Q0,17 16,14" stroke-width="0.7"/>
+    <path d="M-58,0 A58,13 0 0,0 58,0" stroke-width="1.4"/>
   </g>
   <!-- Sacred geometry hexagram & circle in lower-left -->
-  <g stroke="#D6C291" fill="none" opacity="0.20">
-    <circle cx="72" cy="186" r="28" stroke-width="0.8"/>
-    <polygon points="72,154 99,202 45,202" stroke-width="0.8"/>
-    <polygon points="72,218 99,170 45,170" stroke-width="0.8"/>
-    <circle cx="72" cy="186" r="10" stroke-width="0.8"/>
-    <circle cx="72" cy="186" r="2" fill="#EFE6CE"/>
+  <g stroke="#E5CF9A" fill="none" opacity="0.46">
+    <circle cx="68" cy="198" r="32" stroke-width="1"/>
+    <circle cx="68" cy="198" r="27" stroke-width="0.6" stroke-dasharray="2 2"/>
+    <polygon points="68,162 99,216 37,216" stroke-width="1"/>
+    <polygon points="68,234 99,180 37,180" stroke-width="1"/>
+    <circle cx="68" cy="198" r="11" stroke-width="1"/>
+    <circle cx="68" cy="198" r="2.6" fill="#F5E9CE"/>
   </g>
   <!-- All-seeing alchemical eye at top-center -->
-  <g stroke="#EFE6CE" fill="none" opacity="0.26">
-    <path d="M164,34 Q180,22 196,34 Q180,46 164,34 Z" stroke-width="1"/>
-    <circle cx="180" cy="34" r="4.5" stroke-width="0.9"/>
-    <circle cx="180" cy="34" r="1.8" fill="#EFE6CE"/>
-    <line x1="180" y1="16" x2="180" y2="21" stroke-width="0.8"/>
-    <line x1="171" y1="19" x2="174" y2="24" stroke-width="0.7"/>
-    <line x1="189" y1="19" x2="186" y2="24" stroke-width="0.7"/>
+  <g stroke="#F5E9CE" fill="none" opacity="0.52">
+    <path d="M160,34 Q180,20 200,34 Q180,48 160,34 Z" stroke-width="1.2"/>
+    <circle cx="180" cy="34" r="5" stroke-width="1"/>
+    <circle cx="180" cy="34" r="2.2" fill="#F5E9CE"/>
+    <line x1="180" y1="12" x2="180" y2="19" stroke-width="1"/>
+    <line x1="168" y1="15" x2="172" y2="22" stroke-width="0.8"/>
+    <line x1="192" y1="15" x2="188" y2="22" stroke-width="0.8"/>
+    <line x1="159" y1="22" x2="164" y2="26" stroke-width="0.7"/>
+    <line x1="201" y1="22" x2="196" y2="26" stroke-width="0.7"/>
   </g>
   <!-- Constellation wireframes -->
-  <path d="M132,74 L168,58 L206,84 L244,52 L292,66 L332,42" fill="none" stroke="#EFE6CE" stroke-width="0.7" stroke-opacity="0.22" stroke-dasharray="2.5 3"/>
-  <path d="M126,184 L162,158 L204,174 L246,198 L302,176" fill="none" stroke="#D6C291" stroke-width="0.7" stroke-opacity="0.20" stroke-dasharray="2.5 3"/>
-  <!-- Shooting comets -->
-  <g stroke="#EFE6CE" opacity="0.34">
-    <line x1="216" y1="36" x2="248" y2="18" stroke-width="1.2" stroke-linecap="round"/>
-    <line x1="220" y1="38" x2="240" y2="27" stroke-width="0.6"/>
-    <circle cx="215" cy="37" r="2" fill="#EFE6CE"/>
-    <line x1="142" y1="126" x2="172" y2="108" stroke-width="1" stroke-linecap="round"/>
-    <circle cx="141" cy="127" r="1.6" fill="#EFE6CE"/>
+  <path d="M126,76 L168,58 L206,86 L246,50 L296,64 L336,40" fill="none" stroke="#F5E9CE" stroke-width="0.8" stroke-opacity="0.44" stroke-dasharray="2.5 2.5"/>
+  <path d="M124,192 L162,164 L204,182 L248,208 L306,184 L340,214" fill="none" stroke="#E5CF9A" stroke-width="0.8" stroke-opacity="0.42" stroke-dasharray="2.5 2.5"/>
+  <!-- Shooting comets with engraved tails -->
+  <g stroke="#F5E9CE" opacity="0.58">
+    <line x1="214" y1="38" x2="254" y2="14" stroke-width="1.4" stroke-linecap="round"/>
+    <line x1="219" y1="40" x2="246" y2="24" stroke-width="0.8"/>
+    <circle cx="213" cy="39" r="2.4" fill="#F5E9CE"/>
+    <line x1="138" y1="132" x2="174" y2="110" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="143" y1="134" x2="166" y2="120" stroke-width="0.7"/>
+    <circle cx="137" cy="133" r="2" fill="#F5E9CE"/>
   </g>
   <!-- Engraved 4-point tarot stars & stippled starlight dust -->
-  <path d="M168,52 L169.5,56.5 L174,58 L169.5,59.5 L168,64 L166.5,59.5 L162,58 L166.5,56.5 Z" fill="#EFE6CE" opacity="0.52"/>
-  <path d="M324,36 L325.5,40.5 L330,42 L325.5,43.5 L324,48 L322.5,43.5 L318,42 L322.5,40.5 Z" fill="#EFE6CE" opacity="0.46"/>
-  <path d="M204,168 L205.5,172.5 L210,174 L205.5,175.5 L204,180 L202.5,175.5 L198,174 L202.5,172.5 Z" fill="#D6C291" opacity="0.44"/>
-  <circle cx="132" cy="74" r="1.4" fill="#EFE6CE" opacity="0.5"/>
-  <circle cx="206" cy="84" r="1.3" fill="#EFE6CE" opacity="0.45"/>
-  <circle cx="244" cy="52" r="1.5" fill="#EFE6CE" opacity="0.5"/>
-  <circle cx="292" cy="66" r="1.2" fill="#D6C291" opacity="0.45"/>
-  <circle cx="28" cy="124" r="1.2" fill="#EFE6CE" opacity="0.4"/>
-  <circle cx="116" cy="142" r="1.1" fill="#EFE6CE" opacity="0.38"/>
-  <circle cx="336" cy="158" r="1.3" fill="#EFE6CE" opacity="0.4"/>
-  <circle cx="302" cy="176" r="1.4" fill="#D6C291" opacity="0.45"/>
-  <circle cx="246" cy="198" r="1.2" fill="#EFE6CE" opacity="0.4"/>
-  <circle cx="162" cy="158" r="1.2" fill="#EFE6CE" opacity="0.4"/>
-  <circle cx="18" cy="212" r="1.1" fill="#D6C291" opacity="0.35"/>
-  <circle cx="344" cy="214" r="1.2" fill="#EFE6CE" opacity="0.35"/>
+  <path d="M168,50 L170,56 L176,58 L170,60 L168,66 L166,60 L160,58 L166,56 Z" fill="#F5E9CE" opacity="0.76"/>
+  <path d="M324,32 L326,38 L332,40 L326,42 L324,48 L322,42 L316,40 L322,38 Z" fill="#F5E9CE" opacity="0.72"/>
+  <path d="M204,174 L206,180 L212,182 L206,184 L204,190 L202,184 L196,182 L202,180 Z" fill="#E5CF9A" opacity="0.68"/>
+  <path d="M26,134 L27.5,138.5 L32,140 L27.5,141.5 L26,146 L24.5,141.5 L20,140 L24.5,138.5 Z" fill="#F5E9CE" opacity="0.65"/>
+  <path d="M334,154 L335.5,158.5 L340,160 L335.5,161.5 L334,166 L332.5,161.5 L328,160 L332.5,158.5 Z" fill="#E5CF9A" opacity="0.65"/>
+  <g fill="#F5E9CE" opacity="0.65">
+    <circle cx="126" cy="76" r="1.6"/>
+    <circle cx="206" cy="86" r="1.5"/>
+    <circle cx="246" cy="50" r="1.7"/>
+    <circle cx="296" cy="64" r="1.4"/>
+    <circle cx="116" cy="146" r="1.3"/>
+    <circle cx="306" cy="184" r="1.6"/>
+    <circle cx="248" cy="208" r="1.4"/>
+    <circle cx="162" cy="164" r="1.4"/>
+    <circle cx="18" cy="222" r="1.3"/>
+    <circle cx="344" cy="228" r="1.4"/>
+    <circle cx="14" cy="18" r="1.2"/>
+    <circle cx="112" cy="24" r="1.3"/>
+    <circle cx="282" cy="22" r="1.4"/>
+    <circle cx="348" cy="88" r="1.3"/>
+    <circle cx="12" cy="176" r="1.2"/>
+    <circle cx="186" cy="242" r="1.4"/>
+    <circle cx="288" cy="244" r="1.3"/>
+    <circle cx="96" cy="120" r="1.2"/>
+  </g>
+</svg>`;
+
+/** Engraved tarot-plate interior watermark rendered inside Celestial cards. */
+export const SVG_CELESTIAL_CARD_PLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" preserveAspectRatio="none">
+  <!-- Subtle inner tarot double-hairline frame -->
+  <rect x="6" y="6" width="308" height="128" rx="4" fill="none" stroke="#EFE6CE" stroke-width="0.7" stroke-opacity="0.22"/>
+  <!-- Faint etched celestial compass & ringed orbit on right side -->
+  <g stroke="#EFE6CE" fill="none" opacity="0.14">
+    <circle cx="268" cy="72" r="36" stroke-width="0.9"/>
+    <circle cx="268" cy="72" r="28" stroke-width="0.6" stroke-dasharray="2 3"/>
+    <ellipse cx="268" cy="72" rx="50" ry="13" transform="rotate(-18 268 72)" stroke-width="0.8"/>
+    <line x1="268" y1="28" x2="268" y2="116" stroke-width="0.6"/>
+    <line x1="224" y1="72" x2="312" y2="72" stroke-width="0.6"/>
+    <polygon points="268,48 286,84 250,84" stroke-width="0.7"/>
+    <polygon points="268,96 286,60 250,60" stroke-width="0.7"/>
+  </g>
+  <!-- Top-center tiny lunar-phase dots -->
+  <g fill="#EFE6CE" opacity="0.28">
+    <circle cx="146" cy="6" r="1.4"/>
+    <circle cx="160" cy="6" r="2.1"/>
+    <circle cx="174" cy="6" r="1.4"/>
+  </g>
 </svg>`;
 
 /** Fine bone-ivory occult hairline trim with lunar phases & centered diamond eye. */
@@ -376,52 +420,70 @@ export const SVG_PIXEL_RULE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
  * 3. CATHEDRAL STAINED GLASS ('stained') — Gothic Lead-Came & Jewel Tones
  * ========================================================================== */
 
-/** Backlit gothic cathedral rose-window & flanking lancet stained-glass backdrop. */
-export const SVG_STAINED_BG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
-  <!-- Subtle backlit central rose window behind top area -->
-  <g opacity="0.26">
-    <circle cx="180" cy="72" r="64" fill="#16286B" stroke="#07070B" stroke-width="4"/>
-    <!-- Alternating ruby & sapphire petals -->
-    <polygon points="180,72 166,14 194,14" fill="#D92B3A" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 166,130 194,130" fill="#D92B3A" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 122,58 122,86" fill="#1E5FD6" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 238,58 238,86" fill="#1E5FD6" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 132,26 154,18" fill="#F2B830" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 228,26 206,18" fill="#F2B830" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 132,118 154,126" fill="#1E9B5B" stroke="#07070B" stroke-width="2.5"/>
-    <polygon points="180,72 228,118 206,126" fill="#1E9B5B" stroke="#07070B" stroke-width="2.5"/>
-    <circle cx="180" cy="72" r="18" fill="#F2B830" stroke="#07070B" stroke-width="3"/>
-    <circle cx="180" cy="72" r="8" fill="#D92B3A" stroke="#07070B" stroke-width="2"/>
+/** Sunlit cathedral stained-glass rose-window & geometric mosaic backdrop. */
+export const SVG_STAINED_BG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
+  <!-- Soft backlit pastel-jewel geometric cathedral panes across entire sky -->
+  <g stroke="#181B2C" stroke-width="2" stroke-opacity="0.35">
+    <polygon points="0,0 120,0 90,70 0,54" fill="#3B82F6" fill-opacity="0.22"/>
+    <polygon points="120,0 240,0 215,62 90,70" fill="#F59E0B" fill-opacity="0.22"/>
+    <polygon points="240,0 360,0 360,56 215,62" fill="#EF4444" fill-opacity="0.20"/>
+    <polygon points="0,54 90,70 68,148 0,132" fill="#EF4444" fill-opacity="0.20"/>
+    <polygon points="90,70 215,62 242,144 68,148" fill="#FEF3C7" fill-opacity="0.32"/>
+    <polygon points="215,62 360,56 360,138 242,144" fill="#10B981" fill-opacity="0.20"/>
+    <polygon points="0,132 68,148 92,226 0,218" fill="#10B981" fill-opacity="0.22"/>
+    <polygon points="68,148 242,144 218,224 92,226" fill="#60A5FA" fill-opacity="0.18"/>
+    <polygon points="242,144 360,138 360,222 218,224" fill="#F59E0B" fill-opacity="0.22"/>
+    <polygon points="0,218 92,226 112,260 0,260" fill="#F59E0B" fill-opacity="0.22"/>
+    <polygon points="92,226 218,224 246,260 112,260" fill="#EF4444" fill-opacity="0.18"/>
+    <polygon points="218,224 360,222 360,260 246,260" fill="#3B82F6" fill-opacity="0.22"/>
   </g>
-  <!-- Left gothic lancet stained-glass margin -->
-  <g opacity="0.34" stroke="#07070B" stroke-width="2.5">
-    <path d="M0,24 Q18,8 34,24 L34,240 L0,240 Z" fill="#1E5FD6"/>
-    <rect x="0" y="34" width="17" height="32" fill="#D92B3A"/>
-    <rect x="17" y="34" width="17" height="32" fill="#1E5FD6"/>
-    <rect x="0" y="66" width="17" height="34" fill="#F2B830"/>
-    <rect x="17" y="66" width="17" height="34" fill="#1E9B5B"/>
-    <rect x="0" y="100" width="17" height="36" fill="#1E5FD6"/>
-    <rect x="17" y="100" width="17" height="36" fill="#D92B3A"/>
-    <rect x="0" y="136" width="17" height="34" fill="#1E9B5B"/>
-    <rect x="17" y="136" width="17" height="34" fill="#F2B830"/>
-    <rect x="0" y="170" width="17" height="36" fill="#D92B3A"/>
-    <rect x="17" y="170" width="17" height="36" fill="#1E5FD6"/>
-    <rect x="0" y="206" width="34" height="34" fill="#16286B"/>
+  <!-- Radiant backlit cathedral rose window centered behind upper area -->
+  <g opacity="0.38">
+    <circle cx="180" cy="78" r="64" fill="#DBEAFE" stroke="#181B2C" stroke-width="3"/>
+    <polygon points="180,78 166,18 194,18" fill="#E11D48" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 166,138 194,138" fill="#E11D48" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 120,64 120,92" fill="#2563EB" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 240,64 240,92" fill="#2563EB" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 132,32 154,22" fill="#F59E0B" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 228,32 206,22" fill="#F59E0B" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 132,124 154,134" fill="#10B981" stroke="#181B2C" stroke-width="2"/>
+    <polygon points="180,78 228,124 206,134" fill="#10B981" stroke="#181B2C" stroke-width="2"/>
+    <circle cx="180" cy="78" r="18" fill="#FBBF24" stroke="#181B2C" stroke-width="2.5"/>
+    <circle cx="180" cy="78" r="8" fill="#E11D48" stroke="#181B2C" stroke-width="1.8"/>
   </g>
-  <!-- Right gothic lancet stained-glass margin -->
-  <g opacity="0.34" stroke="#07070B" stroke-width="2.5">
-    <path d="M326,24 Q342,8 360,24 L360,240 L326,240 Z" fill="#1E5FD6"/>
-    <rect x="326" y="34" width="17" height="32" fill="#1E5FD6"/>
-    <rect x="343" y="34" width="17" height="32" fill="#D92B3A"/>
-    <rect x="326" y="66" width="17" height="34" fill="#1E9B5B"/>
-    <rect x="343" y="66" width="17" height="34" fill="#F2B830"/>
-    <rect x="326" y="100" width="17" height="36" fill="#D92B3A"/>
-    <rect x="343" y="100" width="17" height="36" fill="#1E5FD6"/>
-    <rect x="326" y="136" width="17" height="34" fill="#F2B830"/>
-    <rect x="343" y="136" width="17" height="34" fill="#1E9B5B"/>
-    <rect x="326" y="170" width="17" height="36" fill="#1E5FD6"/>
-    <rect x="343" y="170" width="17" height="36" fill="#D92B3A"/>
-    <rect x="326" y="206" width="34" height="34" fill="#16286B"/>
+  <!-- Left & right leaded jewel lancet borders -->
+  <g opacity="0.46" stroke="#181B2C" stroke-width="2">
+    <rect x="0" y="0" width="14" height="44" fill="#2563EB"/>
+    <rect x="0" y="44" width="14" height="44" fill="#E11D48"/>
+    <rect x="0" y="88" width="14" height="44" fill="#F59E0B"/>
+    <rect x="0" y="132" width="14" height="44" fill="#10B981"/>
+    <rect x="0" y="176" width="14" height="44" fill="#2563EB"/>
+    <rect x="0" y="220" width="14" height="40" fill="#E11D48"/>
+    <rect x="346" y="0" width="14" height="44" fill="#E11D48"/>
+    <rect x="346" y="44" width="14" height="44" fill="#2563EB"/>
+    <rect x="346" y="88" width="14" height="44" fill="#10B981"/>
+    <rect x="346" y="132" width="14" height="44" fill="#F59E0B"/>
+    <rect x="346" y="176" width="14" height="44" fill="#E11D48"/>
+    <rect x="346" y="220" width="14" height="40" fill="#2563EB"/>
+  </g>
+</svg>`;
+
+/** Low-alpha sunlit leaded stained-glass facet texture rendered inside every Stained Glass card. */
+export const SVG_STAINED_CARD_GLASS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" preserveAspectRatio="none">
+  <!-- Delicate pastel stained-glass polygonal panes with low alpha so text stays effortlessly crisp -->
+  <g stroke="#181B2C" stroke-width="1.2" stroke-opacity="0.16">
+    <polygon points="0,0 88,0 64,62 0,48" fill="#3B82F6" fill-opacity="0.13"/>
+    <polygon points="88,0 184,0 164,54 64,62" fill="#F59E0B" fill-opacity="0.12"/>
+    <polygon points="184,0 264,0 248,58 164,54" fill="#E11D48" fill-opacity="0.11"/>
+    <polygon points="264,0 320,0 320,66 248,58" fill="#10B981" fill-opacity="0.13"/>
+    <polygon points="0,48 64,62 84,116 0,108" fill="#E11D48" fill-opacity="0.10"/>
+    <polygon points="64,62 164,54 192,112 84,116" fill="#FEF3C7" fill-opacity="0.18"/>
+    <polygon points="164,54 248,58 232,118 192,112" fill="#60A5FA" fill-opacity="0.11"/>
+    <polygon points="248,58 320,66 320,122 232,118" fill="#F59E0B" fill-opacity="0.12"/>
+    <polygon points="0,108 84,116 68,160 0,160" fill="#10B981" fill-opacity="0.12"/>
+    <polygon points="84,116 192,112 204,160 68,160" fill="#3B82F6" fill-opacity="0.10"/>
+    <polygon points="192,112 232,118 258,160 204,160" fill="#E11D48" fill-opacity="0.10"/>
+    <polygon points="232,118 320,122 320,160 258,160" fill="#10B981" fill-opacity="0.13"/>
   </g>
 </svg>`;
 

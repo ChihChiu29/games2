@@ -49,7 +49,7 @@ export function ProgressBar({
     const trackBg = isPixel
       ? '#0D1311'
       : isStained
-        ? '#080A14'
+        ? '#F2EDE2'
         : isCelestial
           ? '#08070B'
           : isSketch
@@ -60,9 +60,9 @@ export function ProgressBar({
     const trackBorder = isPixel
       ? '#4D6057'
       : isStained
-        ? '#07070B'
+        ? '#161824'
         : isCelestial
-          ? 'rgba(232, 217, 178, 0.48)'
+          ? 'rgba(245, 233, 206, 0.58)'
           : isSketch
             ? '#483D6B'
             : isGlass
@@ -108,7 +108,7 @@ export function ProgressBar({
           )}
           {isCelestial && (
             <NativeGradient
-              colors={fillColor ? ['#6E5E3D', fillColor, '#F5EFE0'] : ['#8A7648', '#D6C291', '#F5EFE0']}
+              colors={fillColor ? ['#A68B4C', fillColor, '#FAF2DC'] : ['#B89658', '#E5CF9A', '#FAF2DC']}
               angle={90}
               noiseAlpha={0.07}
               style={StyleSheet.absoluteFill}
@@ -184,7 +184,7 @@ export function ProgressBar({
             />
           )}
         </View>
-        {(isSketch || isPixel || isStained) && (
+        {(isSketch || isPixel || isStained || isCelestial) && (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
             {(isPixel
               ? ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%']
@@ -201,10 +201,12 @@ export function ProgressBar({
                   bottom: 0,
                   width: isStained ? 2.5 : isPixel ? 1.5 : 1,
                   backgroundColor: isStained
-                    ? '#07070B'
+                    ? '#161824'
                     : isPixel
                       ? 'rgba(11, 15, 14, 0.72)'
-                      : 'rgba(72, 61, 107, 0.26)',
+                      : isCelestial
+                        ? 'rgba(9, 8, 13, 0.55)'
+                        : 'rgba(72, 61, 107, 0.26)',
                 }}
               />
             ))}
@@ -221,7 +223,7 @@ export function ProgressBar({
   const trackBg = isPixel
     ? '#0D1311'
     : isStained
-      ? '#080A14'
+      ? '#F2EDE2'
       : isCelestial
         ? '#08070B'
         : isSketch
@@ -232,9 +234,9 @@ export function ProgressBar({
   const trackBorder = isPixel
     ? '#4D6057'
     : isStained
-      ? '#07070B'
+      ? '#161824'
       : isCelestial
-        ? 'rgba(232, 217, 178, 0.50)'
+        ? 'rgba(245, 233, 206, 0.58)'
         : isSketch
           ? '#483D6B'
           : isGlass
@@ -280,7 +282,7 @@ export function ProgressBar({
         )}
         {isCelestial && (
           <NativeGradient
-            colors={isGoal ? ['#7C6940', '#D6C291', '#F5EFE0'] : ['#9A844F', '#EFE6CE']}
+            colors={isGoal ? ['#B89658', '#E5CF9A', '#FAF2DC'] : ['#B89658', '#F5E9CE']}
             angle={90}
             noiseAlpha={0.07}
             style={StyleSheet.absoluteFill}
@@ -315,7 +317,7 @@ export function ProgressBar({
           />
         )}
       </View>
-      {(isSketch || isPixel || isStained) && (
+      {(isSketch || isPixel || isStained || isCelestial) && (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
           {(isPixel
             ? ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%']
@@ -332,10 +334,12 @@ export function ProgressBar({
                 bottom: 0,
                 width: isStained ? 2.5 : isPixel ? 1.5 : 1,
                 backgroundColor: isStained
-                  ? '#07070B'
+                  ? '#161824'
                   : isPixel
                     ? 'rgba(11, 15, 14, 0.72)'
-                    : 'rgba(72, 61, 107, 0.25)',
+                    : isCelestial
+                      ? 'rgba(9, 8, 13, 0.55)'
+                      : 'rgba(72, 61, 107, 0.25)',
               }}
             />
           ))}

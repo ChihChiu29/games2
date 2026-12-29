@@ -343,11 +343,11 @@ export function GroupChatPane({
       <View
         style={{
           backgroundColor: isCelestial
-            ? 'rgba(13, 12, 17, 0.94)'
+            ? 'rgba(11, 10, 15, 0.88)'
             : isPixel
-              ? '#141C19'
+              ? 'rgba(18, 25, 22, 0.90)'
               : isStained
-                ? '#11162E'
+                ? 'rgba(255, 253, 248, 0.92)'
                 : isSketch
                   ? '#FFFFFF'
                   : isClassic
@@ -355,11 +355,11 @@ export function GroupChatPane({
                     : 'rgba(255, 251, 247, 0.62)',
           borderBottomWidth: isStained ? 2.5 : isSketch || isPixel ? 2 : 1.25,
           borderBottomColor: isCelestial
-            ? 'rgba(232, 217, 178, 0.35)'
+            ? 'rgba(245, 233, 206, 0.42)'
             : isPixel
               ? '#4D6057'
               : isStained
-                ? '#07070B'
+                ? '#161824'
                 : isSketch
                   ? '#483D6B'
                   : isClassic

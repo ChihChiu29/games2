@@ -9,10 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { PIXEL_CITY_BG_URI } from './assets/pixelThemeAssets';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
 import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
-import { SVG_CELESTIAL_SKY, SVG_PIXEL_BG_CLOUDS, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
+import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
 import {
@@ -121,7 +122,7 @@ function PawPartyShell({
         : uiTheme === 'pixel'
           ? { statusBarColor: '#0B0F0E', navBarColor: '#121917', lightStatusIcons: false, lightNavIcons: false }
           : uiTheme === 'stained'
-            ? { statusBarColor: '#0A0C18', navBarColor: '#10142A', lightStatusIcons: false, lightNavIcons: false }
+            ? { statusBarColor: '#FFFDF8', navBarColor: '#FFFDF8', lightStatusIcons: true, lightNavIcons: true }
             : uiTheme === 'sketch'
               ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
               : uiTheme === 'classic'
@@ -740,29 +741,10 @@ function PawPartyShell({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
-          <NativeGradient
-            colors={['#080B0A', '#111916', '#18241F', '#0B0F0E']}
-            angle={180}
-            noiseAlpha={0.10}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          />
-          <NativeSvg
-            xml={SVG_PIXEL_BG_CLOUDS}
-            scaleMode="cover"
-            style={{ position: 'absolute', top: 44, left: 0, right: 0, height: 250 }}
-          />
-          <NativeSvg
-            xml={SVG_PIXEL_BG_CLOUDS}
-            scaleMode="cover"
-            style={{
-              position: 'absolute',
-              bottom: 30,
-              left: 0,
-              right: 0,
-              height: 240,
-              opacity: 0.70,
-              transform: [{ scaleX: -1 }],
-            }}
+          <Image
+            source={{ uri: PIXEL_CITY_BG_URI }}
+            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
           />
         </View>
       )}
@@ -773,9 +755,9 @@ function PawPartyShell({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <NativeGradient
-            colors={['#090C1A', '#141936', '#1A1432', '#090C1A']}
+            colors={['#F8F4EC', '#EEF2FA', '#F9F2EA', '#EEF5F0']}
             angle={165}
-            noiseAlpha={0.07}
+            noiseAlpha={0.05}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
           <NativeSvg
@@ -792,7 +774,7 @@ function PawPartyShell({
               left: 0,
               right: 0,
               height: 260,
-              opacity: 0.75,
+              opacity: 0.85,
             }}
           />
         </View>

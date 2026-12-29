@@ -94,19 +94,20 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       style={[
         styles.bubble,
         isCelestial && {
-          backgroundColor: 'rgba(10, 9, 13, 0.85)',
-          borderColor: 'rgba(232, 217, 178, 0.34)',
+          backgroundColor: 'rgba(10, 9, 13, 0.78)',
+          borderColor: 'rgba(245, 233, 206, 0.42)',
+          borderRadius: 5,
         },
         isPixel && {
-          backgroundColor: '#121917',
+          backgroundColor: 'rgba(16, 23, 20, 0.86)',
           borderColor: '#4D6057',
           borderWidth: 1.5,
           borderRadius: 2,
         },
         isStained && {
-          backgroundColor: '#10142A',
-          borderColor: '#07070B',
-          borderWidth: 2,
+          backgroundColor: 'rgba(255, 253, 248, 0.86)',
+          borderColor: '#161824',
+          borderWidth: 1.75,
           borderRadius: 6,
         },
       ]}

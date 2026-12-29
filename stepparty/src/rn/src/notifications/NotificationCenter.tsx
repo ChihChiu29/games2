@@ -225,7 +225,7 @@ export function GlobalBannerSlot() {
   const isCelestial = uiTheme === 'celestial';
   const isPixel = uiTheme === 'pixel';
   const isStained = uiTheme === 'stained';
-  const isDark = isCelestial || isPixel || isStained;
+  const isDark = isCelestial || isPixel;
 
   return (
     <View
@@ -259,9 +259,9 @@ export function GlobalBannerSlot() {
         },
         isFloatingTip && isStained && {
           borderRadius: 8,
-          backgroundColor: '#151B38',
-          borderWidth: 2.5,
-          borderColor: '#07070B',
+          backgroundColor: 'rgba(255, 252, 244, 0.94)',
+          borderWidth: 2,
+          borderColor: '#161824',
         },
         isUpdate && notifyStyles.bannerUpdate,
         isError && notifyStyles.bannerError,

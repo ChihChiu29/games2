@@ -27,21 +27,41 @@ INTRO_W = 296
 INTRO_H = 124
 
 CHAR_TO_SH = {
-    '.': 0,  # SH_TRANSP
-    'K': 1,  # SH_INK
-    'T': 2,  # SH_TEAL
-    'M': 3,  # SH_MINT
-    'P': 4,  # SH_PALE
+    '.': 0,   # Transparent
+    'K': 1,   # Ink Outline / SH_INK
+    'T': 2,   # Legacy SH_TEAL
+    'D': 2,   # Outfit Dark
+    'B': 3,   # Outfit Mid
+    'L': 4,   # Outfit Light
+    'S': 5,   # Skin Shadow
+    's': 6,   # Skin Mid/Lit
+    'H': 7,   # Hair/Boots
+    'W': 8,   # Weapon/Steel Dark
+    'M': 3,   # Legacy SH_MINT (for 4-color sprites; 16c uses parse_ascii_16)
+    'P': 4,   # Legacy SH_PALE (for 4-color sprites; 16c uses parse_ascii_16)
+    'R': 11,  # Accent Crimson Dark
+    'r': 12,  # Accent Crimson Bright
+    'O': 13,  # Leather/Wood
+    'G': 14,  # Gold/VFX Outer
+    'Y': 15,  # VFX Bright Core
+}
+
+CHAR_TO_16 = {
+    '.': 0, 'K': 1, 'D': 2, 'B': 3, 'L': 4, 'S': 5, 's': 6, 'H': 7,
+    'W': 8, 'M': 9, 'P': 10, 'R': 11, 'r': 12, 'O': 13, 'G': 14, 'Y': 15,
+    'T': 3,
 }
 
 def parse_ascii(rows):
     h = len(rows)
     w = len(rows[0])
+    is_16c = any(ch in "DBLSsHWRrOGY" for r in rows for ch in r)
+    lut = CHAR_TO_16 if is_16c else CHAR_TO_SH
     out = []
     for r in rows:
         assert len(r) == w, f"Row width mismatch: {len(r)} != {w}"
         for ch in r:
-            out.append(CHAR_TO_SH[ch])
+            out.append(lut[ch])
     return (w, h, out)
 
 # 1:1 Hand-crafted 4-shade Game Boy pixel-art sprites (ZERO primitive rectangles!)

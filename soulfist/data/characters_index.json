@@ -1,0 +1,208 @@
+{
+  "palette_schema": {
+    "chars": [".", "K", "D", "B", "L", "S", "s", "H", "W", "M", "P", "R", "r", "O", "G", "Y"],
+    "roles": [
+      "Transparent",
+      "Ink Outline",
+      "Outfit Dark",
+      "Outfit Mid",
+      "Outfit Light",
+      "Skin Shadow",
+      "Skin Mid/Lit",
+      "Hair/Boots/Trim",
+      "Steel/Weapon Dark",
+      "Steel/Weapon Mid",
+      "Weapon Glint/White",
+      "Accent Crimson Dark",
+      "Accent Crimson Bright",
+      "Leather/Wood/Belt",
+      "Gold/VFX Outer Glow",
+      "VFX Bright Core"
+    ],
+    "gb4_collapse": {
+      "K": "#071820", "D": "#336856", "B": "#336856", "L": "#88C170",
+      "S": "#336856", "s": "#88C170", "H": "#071820", "W": "#336856",
+      "M": "#88C170", "P": "#E1F8D0", "R": "#336856", "r": "#88C170",
+      "O": "#336856", "G": "#88C170", "Y": "#E1F8D0", "T": "#336856"
+    }
+  },
+  "count": 8,
+  "characters": [
+    {
+      "id": "CHAR_KAI",
+      "name": "KAI",
+      "title": "Street Dragon Brawler",
+      "inspiration": "Double Dragon",
+      "family": "FAM_UNARMED",
+      "weapon": "Bare Fists & Kicks",
+      "height": 40,
+      "physics": { "walk": 1.08, "jump_vz": 4.6, "gravity": 0.28, "hp": 100, "poise": 60, "weight": "Medium" },
+      "moves": {
+        "r1": ["kai_r1_jab", "kai_r1_cross", "kai_r1_uppercut"],
+        "r2": "kai_r2_sidekick",
+        "air": "kai_air_kick",
+        "l2": "kai_l2_dragon_fury"
+      },
+      "palette16": {
+        "K": "#0C0A14", "D": "#1A3468", "B": "#2E64C8", "L": "#6AA4F0",
+        "S": "#B86B4B", "s": "#F2B482", "H": "#201A28", "W": "#485468",
+        "M": "#9CB0C8", "P": "#F8F4E8", "R": "#9E1C2C", "r": "#E83B3B",
+        "O": "#7A4828", "G": "#F0A830", "Y": "#FFF6A8", "T": "#2E64C8"
+      }
+    },
+    {
+      "id": "CHAR_KURO",
+      "name": "KURO",
+      "title": "Violet-Flame Outcast",
+      "inspiration": "Iori Yagami",
+      "family": "FAM_UNARMED",
+      "weapon": "Razor Claws & Violet Flame",
+      "height": 40,
+      "physics": { "walk": 1.16, "jump_vz": 4.8, "gravity": 0.29, "hp": 92, "poise": 50, "weight": "Light-Med" },
+      "moves": {
+        "r1": ["kuro_r1_rake", "kuro_r1_backclaw", "kuro_r1_xrend"],
+        "r2": "kuro_r2_knee_crush",
+        "air": "kuro_air_claw",
+        "l2": "kuro_l2_crimson_maiden"
+      },
+      "palette16": {
+        "K": "#0C0814", "D": "#1E1A2C", "B": "#342C4A", "L": "#5C5278",
+        "S": "#B87864", "s": "#F2C4AC", "H": "#4A1424", "W": "#524868",
+        "M": "#A89EC0", "P": "#F6F2FA", "R": "#881830", "r": "#D82848",
+        "O": "#3C2830", "G": "#B030E8", "Y": "#F8B8FF", "T": "#342C4A"
+      }
+    },
+    {
+      "id": "CHAR_SHION",
+      "name": "SHION",
+      "title": "Pale Swallow Ronin",
+      "inspiration": "Ukyo Tachibana",
+      "family": "FAM_1H_BLADE",
+      "weapon": "Slender Curved Katana",
+      "height": 40,
+      "physics": { "walk": 1.14, "jump_vz": 4.9, "gravity": 0.27, "hp": 85, "poise": 42, "weight": "Light" },
+      "moves": {
+        "r1": ["shion_r1_draw", "shion_r1_return", "shion_r1_flash_cut"],
+        "r2": "shion_r2_snow_arc",
+        "air": "shion_air_cut",
+        "l2": "shion_l2_six_petals"
+      },
+      "palette16": {
+        "K": "#0A0E18", "D": "#6888B0", "B": "#B4CCE6", "L": "#ECF4FF",
+        "S": "#C49080", "s": "#F6D4C2", "H": "#1A2440", "W": "#344864",
+        "M": "#9EB8D4", "P": "#FFFFFF", "R": "#7A2438", "r": "#D4445C",
+        "O": "#2A2228", "G": "#58C8F8", "Y": "#FFF8C0", "T": "#B4CCE6"
+      }
+    },
+    {
+      "id": "CHAR_ALDRIC",
+      "name": "ALDRIC",
+      "title": "Iron Vanguard Knight",
+      "inspiration": "Dark Souls Knight",
+      "family": "FAM_1H_BLADE",
+      "weapon": "Cruciform Longsword",
+      "height": 40,
+      "physics": { "walk": 0.98, "jump_vz": 4.1, "gravity": 0.30, "hp": 118, "poise": 82, "weight": "Heavy-Med" },
+      "moves": {
+        "r1": ["aldric_r1_slash1", "aldric_r1_slash2", "aldric_r1_cleave"],
+        "r2": "aldric_r2_thrust",
+        "air": "aldric_air_slash",
+        "l2": "aldric_l2_square_off"
+      },
+      "palette16": {
+        "K": "#0C0C14", "D": "#1C2C54", "B": "#34508C", "L": "#6488C8",
+        "S": "#B07054", "s": "#E8B08A", "H": "#24242E", "W": "#4E5868",
+        "M": "#98A8BC", "P": "#F4F6FA", "R": "#8E1C24", "r": "#DC343C",
+        "O": "#684024", "G": "#E4A828", "Y": "#FFF2A0", "T": "#34508C"
+      }
+    },
+    {
+      "id": "CHAR_GORR",
+      "name": "GORR",
+      "title": "Anvil Colossus",
+      "inspiration": "Heavy Juggernaut",
+      "family": "FAM_2H_HEAVY",
+      "weapon": "Colossal War Hammer",
+      "height": 44,
+      "physics": { "walk": 0.84, "jump_vz": 3.7, "gravity": 0.33, "hp": 140, "poise": 115, "weight": "Super Heavy" },
+      "moves": {
+        "r1": ["gorr_r1_sweep", "gorr_r1_backhand", "gorr_r1_crush"],
+        "r2": "gorr_r2_seismic",
+        "air": "gorr_air_plunge",
+        "l2": "gorr_l2_earthshaker"
+      },
+      "palette16": {
+        "K": "#100A0C", "D": "#482C20", "B": "#784830", "L": "#B0744C",
+        "S": "#A86444", "s": "#DC9C74", "H": "#281C18", "W": "#464A54",
+        "M": "#8890A0", "P": "#E8ECF0", "R": "#8A2018", "r": "#D84028",
+        "O": "#5A3820", "G": "#F09020", "Y": "#FFF098", "T": "#784830"
+      }
+    },
+    {
+      "id": "CHAR_JIN",
+      "name": "JIN",
+      "title": "Sky-Temple Bo Monk",
+      "inspiration": "Acrobatic Monk",
+      "family": "FAM_POLEARM",
+      "weapon": "Iron-Capped Bo Staff",
+      "height": 40,
+      "physics": { "walk": 1.10, "jump_vz": 5.5, "gravity": 0.22, "hp": 95, "poise": 55, "weight": "Light (Air)" },
+      "moves": {
+        "r1": ["jin_r1_poke", "jin_r1_shaft", "jin_r1_spin"],
+        "r2": "jin_r2_whirlwind",
+        "air": "jin_air_dive",
+        "l2": "jin_l2_vault_slam"
+      },
+      "palette16": {
+        "K": "#120C08", "D": "#884414", "B": "#C86C1C", "L": "#F0A438",
+        "S": "#B46C48", "s": "#ECA878", "H": "#261C18", "W": "#4A5058",
+        "M": "#98A4B0", "P": "#F8F4E4", "R": "#8C1C1C", "r": "#DC3828",
+        "O": "#6E3C1C", "G": "#60D8A0", "Y": "#E8FFF0", "T": "#C86C1C"
+      }
+    },
+    {
+      "id": "CHAR_VERA",
+      "name": "VERA",
+      "title": "Shadow Chain Rogue",
+      "inspiration": "Whip Specialist",
+      "family": "FAM_FLEXIBLE",
+      "weapon": "Barbed Steel Chain Whip",
+      "height": 40,
+      "physics": { "walk": 1.13, "jump_vz": 4.9, "gravity": 0.26, "hp": 88, "poise": 45, "weight": "Light" },
+      "moves": {
+        "r1": ["vera_r1_lash", "vera_r1_snap", "vera_r1_yank"],
+        "r2": "vera_r2_overhead",
+        "air": "vera_air_lash",
+        "l2": "vera_l2_chain_storm"
+      },
+      "palette16": {
+        "K": "#081010", "D": "#144438", "B": "#24745C", "L": "#50B08C",
+        "S": "#B8745C", "s": "#F0B898", "H": "#1E1826", "W": "#485460",
+        "M": "#A0B4C4", "P": "#F0F8FC", "R": "#7E1C44", "r": "#D43874",
+        "O": "#4C3224", "G": "#48E0B8", "Y": "#DCFFF4", "T": "#24745C"
+      }
+    },
+    {
+      "id": "CHAR_BROM",
+      "name": "BROM",
+      "title": "Iron Bulwark",
+      "inspiration": "Greatshield Vanguard",
+      "family": "FAM_SHIELD",
+      "weapon": "Spiked Iron Greatshield",
+      "height": 42,
+      "physics": { "walk": 0.90, "jump_vz": 3.9, "gravity": 0.32, "hp": 135, "poise": 125, "weight": "Super Heavy" },
+      "moves": {
+        "r1": ["brom_r1_bash", "brom_r1_rim_upper"],
+        "r2": "brom_r2_charge",
+        "air": "brom_air_drop",
+        "l2": "brom_l2_shield_crash"
+      },
+      "palette16": {
+        "K": "#0A0E12", "D": "#203828", "B": "#386044", "L": "#649870",
+        "S": "#A86A4C", "s": "#E4A882", "H": "#22262C", "W": "#404C58",
+        "M": "#8C9EB0", "P": "#EEF4F8", "R": "#88241C", "r": "#D44430",
+        "O": "#5C3E24", "G": "#E8B838", "Y": "#FFF4A8", "T": "#386044"
+      }
+    }
+  ]
+}

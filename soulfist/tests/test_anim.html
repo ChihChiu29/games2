@@ -47,25 +47,44 @@
 </head>
 <body>
 <header>
-  <h1>SOUL FIST — Weapon Family &rarr; Weapon &rarr; Animations</h1>
-  <a href="test.html">&larr; Test Hub</a>
+  <h1>SOUL FIST — 16-Color Character &amp; Animation Sandbox</h1>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <select id="pal-mode" title="Switch indexed palette table live without changing sprite data">
+      <option value="16c" selected>Palette: 16-Color (16-Bit)</option>
+      <option value="4c">Palette: 4-Color (GB Collapse)</option>
+    </select>
+    <a href="test.html">&larr; Test Hub</a>
+  </div>
 </header>
 
 <div class="layout">
   <div class="panel left">
-    <h2><span><span class="step-num">1</span>Weapon Family</span></h2>
-    <select id="fam-select">
-      <option value="FAM_1H_BLADE">FAM_1H_BLADE (4 weapons)</option>
-      <option value="FAM_2H_HEAVY">FAM_2H_HEAVY (3 weapons)</option>
-      <option value="FAM_UNARMED">FAM_UNARMED (2 weapons)</option>
-      <option value="FAM_POLEARM">FAM_POLEARM (3 weapons)</option>
-      <option value="FAM_FLEXIBLE">FAM_FLEXIBLE (3 weapons)</option>
-      <option value="FAM_SHIELD">FAM_SHIELD (1 weapon)</option>
-      <option value="FAM_UNIVERSAL">FAM_UNIVERSAL (Skills)</option>
-    </select>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+      <button id="tab-chars" class="primary">Characters (8)</button>
+      <button id="tab-legacy">Legacy 4c (16)</button>
+    </div>
 
-    <h2><span><span class="step-num">2</span>Weapon</span><span id="wpn-count" style="color:#9bc0a8;"></span></h2>
-    <div class="wpn-grid" id="wpn-list"></div>
+    <div id="char-pane" style="display:flex; flex-direction:column; gap:8px;">
+      <h2><span><span class="step-num">1</span>Character</span><span id="char-count" style="color:#9bc0a8;">8</span></h2>
+      <div class="wpn-grid" id="char-list"></div>
+      <div id="pal-swatches" style="display:flex; gap:2px; flex-wrap:wrap; padding:4px; background:#09151c; border:1px solid #24453c; border-radius:3px;"></div>
+    </div>
+
+    <div id="legacy-pane" style="display:none; flex-direction:column; gap:8px;">
+      <h2><span><span class="step-num">1</span>Weapon Family</span></h2>
+      <select id="fam-select">
+        <option value="FAM_1H_BLADE">FAM_1H_BLADE (4 weapons)</option>
+        <option value="FAM_2H_HEAVY">FAM_2H_HEAVY (3 weapons)</option>
+        <option value="FAM_UNARMED">FAM_UNARMED (2 weapons)</option>
+        <option value="FAM_POLEARM">FAM_POLEARM (3 weapons)</option>
+        <option value="FAM_FLEXIBLE">FAM_FLEXIBLE (3 weapons)</option>
+        <option value="FAM_SHIELD">FAM_SHIELD (1 weapon)</option>
+        <option value="FAM_UNIVERSAL">FAM_UNIVERSAL (Skills)</option>
+      </select>
+
+      <h2><span><span class="step-num">2</span>Weapon</span><span id="wpn-count" style="color:#9bc0a8;"></span></h2>
+      <div class="wpn-grid" id="wpn-list"></div>
+    </div>
 
     <h2><span><span class="step-num">3</span>Animations</span><span id="anim-count" style="color:#9bc0a8;"></span></h2>
     <button id="btn-combo-left" class="primary" style="width:100%;">&#9654; Play Full R1 Combo</button>
@@ -106,7 +125,23 @@
 </div>
 
 <script>
-const PAL = { '.': null, 'K': '#071820', 'T': '#336856', 'M': '#88C170', 'P': '#E1F8D0' };
+const PAL_GB4 = {
+  '.': null, 'K': '#071820', 'T': '#336856', 'M': '#88C170', 'P': '#E1F8D0',
+  'D': '#336856', 'B': '#336856', 'L': '#88C170', 'S': '#336856', 's': '#88C170',
+  'H': '#071820', 'W': '#336856', 'R': '#336856', 'r': '#88C170', 'O': '#336856',
+  'G': '#88C170', 'Y': '#E1F8D0'
+};
+const PAL_16C_DEFAULT = {
+  '.': null, 'K': '#0C0A14', 'D': '#1A3468', 'B': '#2E64C8', 'L': '#6AA4F0',
+  'S': '#B86B4B', 's': '#F2B482', 'H': '#201A28', 'W': '#485468', 'M': '#E4986C',
+  'P': '#FCECC8', 'R': '#9E1C2C', 'r': '#E83B3B', 'O': '#7A4828', 'G': '#F0A830',
+  'Y': '#FFF6A8', 'T': '#245CD8'
+};
+let palMode = '16c';
+let activePal = PAL_16C_DEFAULT;
+let charsData = [];
+let curChar = null;
+let viewMode = 'chars';
 const PHASE_COLOR = {
   PHASE_STARTUP: '#f0c83c',
   PHASE_ACTIVE:  '#eb4646',
@@ -181,7 +216,7 @@ function drawSprite(rows, bottomX, bottomY, scale, anchorX, alpha=1.0, whiteFlas
   for (let y = 0; y < h; y++) {
     const r = rows[y];
     for (let x = 0; x < w; x++) {
-      const col = PAL[r[x]];
+      const col = activePal[r[x]];
       if (col) {
         ctx.fillStyle = whiteFlash ? '#ffffff' : col;
         ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
@@ -509,17 +544,119 @@ document.getElementById('btn-next').onclick = () => {
 };
 document.getElementById('btn-reset').onclick = () => { heroX = 230; heroZ = 0; kfIdx = 0; tickInKf = 0; hitstopLeft = 0; hitTriggered = false; renderTimeline(); };
 
+function updateActivePalette() {
+  if (palMode === '4c') {
+    activePal = PAL_GB4;
+  } else if (curChar && curChar.palette16) {
+    activePal = Object.assign({ '.': null }, curChar.palette16);
+  } else {
+    activePal = PAL_16C_DEFAULT;
+  }
+  const sw = document.getElementById('pal-swatches');
+  if (sw) {
+    sw.innerHTML = '';
+    const keys = ['K','D','B','L','S','s','H','W','M','P','R','r','O','G','Y'];
+    keys.forEach(k => {
+      const box = document.createElement('span');
+      box.title = `${k}: ${activePal[k] || ''}`;
+      box.style.cssText = `width:14px;height:14px;border:1px solid #336856;border-radius:2px;background:${activePal[k] || '#000'};display:inline-block;`;
+      sw.appendChild(box);
+    });
+  }
+}
+
+function renderCharAnims(ch) {
+  const listEl = document.getElementById('anim-list');
+  listEl.innerHTML = '';
+  const slots = [];
+  ((ch.moves && ch.moves.r1) || []).forEach((id, i) => slots.push({ slot: `R1-${i + 1}`, id }));
+  if (ch.moves && ch.moves.r2) slots.push({ slot: 'R2', id: ch.moves.r2 });
+  if (ch.moves && ch.moves.air) slots.push({ slot: 'AIR', id: ch.moves.air });
+  if (ch.moves && ch.moves.l2) slots.push({ slot: 'L2', id: ch.moves.l2 });
+  (indexData.anims || []).filter(a => a.character === ch.id && !slots.some(s => s.id === a.anim_id))
+    .forEach(a => slots.push({ slot: a.context === 'AIR_ONLY' ? 'AIR SK' : 'SKILL', id: a.anim_id }));
+
+  const built = slots.filter(s => !!animById[s.id]);
+  document.getElementById('anim-count').textContent = `${built.length}/${slots.length} built`;
+  slots.forEach(s => {
+    const exists = !!animById[s.id];
+    const btn = document.createElement('button');
+    btn.className = 'anim-btn' + (exists ? '' : ' missing');
+    btn.dataset.anim = s.id;
+    btn.innerHTML = `<div class="anim-row"><span><span class="slot-badge">${s.slot}</span> ${s.id}</span><span class="scope-tag">${exists ? animById[s.id].frame_count + 'kf' : 'pending'}</span></div>`;
+    if (exists) btn.onclick = () => selectAnim(s.id);
+    listEl.appendChild(btn);
+  });
+}
+
+async function selectChar(ch) {
+  curChar = ch;
+  curWeapon = null;
+  document.querySelectorAll('.char-btn').forEach(b => b.classList.toggle('active', b.dataset.char === ch.id));
+  for (const k of ['startup','active','lock','cancel','vx']) {
+    mod[k] = 100;
+    document.getElementById('s-' + k).value = 100;
+    document.getElementById('v-' + k).textContent = '100%';
+  }
+  mod.hitstop = 4;
+  document.getElementById('s-hitstop').value = 4;
+  document.getElementById('v-hitstop').textContent = '4f';
+  const ph = ch.physics;
+  document.getElementById('wpn-box').innerHTML =
+    `<b>${ch.name}</b> — ${ch.title}<br>Family: <b>${ch.family}</b> | Weapon: <b>${ch.weapon}</b><br>` +
+    `Walk: ${ph.walk} | Jump: ${ph.jump_vz} | Grav: ${ph.gravity}<br>HP: ${ph.hp} | Poise: ${ph.poise} | ${ph.weight}`;
+  updateActivePalette();
+  renderCharAnims(ch);
+  const avail = ((ch.moves && ch.moves.r1) || []).filter(id => !!animById[id]);
+  if (avail.length) {
+    comboQueue = avail; comboStep = 0;
+    for (const id of avail) await loadAnimData(id);
+    await selectAnim(avail[0], true);
+  } else {
+    const anyCharAnim = (indexData.anims || []).find(a => a.character === ch.id);
+    if (anyCharAnim) await selectAnim(anyCharAnim.anim_id);
+  }
+}
+
+function setViewMode(mode) {
+  viewMode = mode;
+  document.getElementById('char-pane').style.display = mode === 'chars' ? 'flex' : 'none';
+  document.getElementById('legacy-pane').style.display = mode === 'legacy' ? 'flex' : 'none';
+  document.getElementById('tab-chars').classList.toggle('primary', mode === 'chars');
+  document.getElementById('tab-legacy').classList.toggle('primary', mode === 'legacy');
+  if (mode === 'chars' && charsData.length) selectChar(curChar || charsData[0]);
+  else if (mode === 'legacy') { curChar = null; updateActivePalette(); selectFamily(curFamily); }
+}
+
+document.getElementById('pal-mode').onchange = e => { palMode = e.target.value; updateActivePalette(); };
+document.getElementById('tab-chars').onclick = () => setViewMode('chars');
+document.getElementById('tab-legacy').onclick = () => setViewMode('legacy');
+
 (async () => {
   try {
-    const [aRes, wRes] = await Promise.all([
+    const [aRes, wRes, cRes] = await Promise.all([
       fetch('data/anims_index.json', { cache: 'no-store' }),
-      fetch('data/weapons_index.json', { cache: 'no-store' })
+      fetch('data/weapons_index.json', { cache: 'no-store' }),
+      fetch('data/characters_index.json', { cache: 'no-store' })
     ]);
     indexData = await aRes.json();
     (indexData.anims || []).forEach(a => { animById[a.anim_id] = a; });
     const wJson = await wRes.json();
     weaponsData = wJson.weapons || [];
+    const cJson = await cRes.json();
+    charsData = cJson.characters || [];
+    const clist = document.getElementById('char-list');
+    charsData.forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'wpn-btn char-btn';
+      btn.dataset.char = ch.id;
+      btn.innerHTML = `<span>${ch.name}</span><span class="wpn-sub">${ch.family.replace('FAM_','')} &middot; ${ch.weapon.split(' ')[0]}</span>`;
+      btn.onclick = () => selectChar(ch);
+      clist.appendChild(btn);
+    });
+    updateActivePalette();
     await selectFamily('FAM_1H_BLADE');
+    setViewMode('legacy');
   } catch (e) {
     document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load index JSONs</div>';
   }

@@ -30,6 +30,11 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.68:** Architectural pivot to **Character Roster × Permanent Signature Weapons × O(100) Farmable Per-Family Skills × 16-Color Semantic Indexed Palette** (bookmarked previous era as git tag `last-gbc-dd-like`):
+  - Updated `principles/redesign.md` for character-specific hand-crafted animations, 6 skill slots (`ffJ`, `duJ`, `dfJ`, `ffK`, `duK`, `dfK`), `GROUND` / `AIR_ONLY` / `BOTH` skill contexts, distinct character physics, and 16-color semantic palette with lossless 4-color GB collapse.
+  - Authored `design/characters.md` & `data/characters_index.json` (8 playable fighters: **KAI** *Double Dragon*-inspired, **KURO** *Iori Yagami / 八神庵*-inspired, **SHION** *Ukyo Tachibana / 橘右京*-inspired, **ALDRIC**, **GORR**, **JIN**, **VERA**, **BROM** — each with distinct physics and 15-color semantic palettes).
+  - Authored `design/skills.md` with **60 strictly distinct Per-Family Skills** (10 per family across all 6 families, including 13 `AIR_ONLY` skills and character-specific flavor notes).
+  - Upgraded `src/core/fb.c`, `scripts/validate_anim.py`, `scripts/pack_assets.py`, and `tests/test_anim.html` for 16-color indexed sprites + live **16-Color / 4-Color GB Collapse** palette switcher + Character Roster view.
 - **v0.67:** Fixed `Weapon 0` empty selector in `tests/test_anim.html` — added canonical `family`, `r1`, `r2`, `air`, `l2`, and 2–3× `mod` profiles for all 16 weapons to `scripts/gen_indexes.py` and regenerated `data/weapons_index.json` so every Weapon Family populates its weapons and movesets properly.
 - **v0.66:** Reorganized `tests/test_anim.html` into a strict 3-step selector (**1. Weapon Family → 2. Weapon → 3. That Weapon's Animations**) with per-move ownership badges (`Shared by all N in family` vs `Only: <Weapon>`) so it's immediately clear which animations are shared and which are weapon-specific.
 - **v0.65:** Generated all 6 Weapon Families' core R1/R2 animations (36/78 total, covering all 16 weapons!) & widened weapon pacing contrast to 2–3×:

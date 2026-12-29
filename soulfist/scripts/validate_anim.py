@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANIMS_DIR = os.path.join(ROOT, "assets_src", "anims")
 INDEX_OUT = os.path.join(ROOT, "data", "anims_index.json")
 
-VALID_CHARS = set(".KTMP")
+VALID_CHARS = set(".KDBLSsHWMPRrOGYT")
 VALID_PHASES = {"PHASE_STARTUP", "PHASE_ACTIVE", "PHASE_LOCK", "PHASE_CANCEL"}
 VALID_FAMILIES = {
     "FAM_UNARMED",
@@ -77,11 +77,42 @@ HERO_IDLE_ROWS = [
 
 PALETTE_RGB = {
     ".": (0, 0, 0, 0),
-    "K": (7, 24, 32, 255),
-    "T": (51, 104, 86, 255),
-    "M": (136, 193, 112, 255),
-    "P": (225, 248, 208, 255),
+    "K": (12, 10, 20, 255),
+    "D": (26, 52, 104, 255),
+    "B": (46, 100, 200, 255),
+    "L": (106, 164, 240, 255),
+    "S": (184, 107, 75, 255),
+    "s": (242, 180, 130, 255),
+    "H": (32, 26, 40, 255),
+    "W": (72, 84, 104, 255),
+    "M": (156, 176, 200, 255),
+    "P": (248, 244, 232, 255),
+    "R": (158, 28, 44, 255),
+    "r": (232, 59, 59, 255),
+    "O": (122, 72, 40, 255),
+    "G": (240, 168, 48, 255),
+    "Y": (255, 246, 168, 255),
+    "T": (46, 100, 200, 255),
 }
+
+
+def load_char_palette(char_id):
+    chars_path = os.path.join(ROOT, "data", "characters_index.json")
+    if not char_id or not os.path.isfile(chars_path):
+        return PALETTE_RGB
+    try:
+        with open(chars_path, "r", encoding="utf-8") as f:
+            cdata = json.load(f)
+        for ch in cdata.get("characters", []):
+            if ch.get("id") == char_id and "palette16" in ch:
+                out = {".": (0, 0, 0, 0)}
+                for k, hx in ch["palette16"].items():
+                    hx = hx.lstrip("#")
+                    out[k] = (int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16), 255)
+                return out
+    except Exception:
+        pass
+    return PALETTE_RGB
 
 PHASE_RGB = {
     "PHASE_STARTUP": (240, 200, 60, 255),
@@ -149,8 +180,8 @@ def validate_anim_file(path):
 
         w, h = fr["w"], fr["h"]
         rows = fr["rows"]
-        if h not in (40, 46):
-            errors.append(f"{prefix}: h={h} violates 40px equal-size contract (must be 40 or 46)")
+        if h not in (40, 42, 44, 46, 48):
+            errors.append(f"{prefix}: h={h} violates equal-size contract (must be 40/42/44/46/48)")
         if w < 24 or w > 72:
             errors.append(f"{prefix}: w={w} out of allowed 24..72 range")
         if "anchor_x" in fr:
@@ -177,7 +208,7 @@ def validate_anim_file(path):
                     if x < min_x: min_x = x
                     if x > max_x: max_x = x
         if bad_chars:
-            errors.append(f"{prefix}: invalid chars {sorted(bad_chars)} (allowed: .KTMP)")
+            errors.append(f"{prefix}: invalid chars {sorted(bad_chars)} (allowed: .KDBLSsHWMPRrOGYT)")
 
         if max_y < 0:
             errors.append(f"{prefix}: completely empty sprite!")
@@ -220,6 +251,7 @@ def render_contact_sheet(data, out_path, scale=4):
     # Draw ground baseline
     draw.line([(0, baseline_y * scale), (total_w * scale, baseline_y * scale)], fill=(90, 140, 110, 255), width=2)
 
+    pal = load_char_palette(data.get("character"))
     for label, w, h, rows, phase in cells:
         top_y = baseline_y - h
         # Phase bar at bottom
@@ -231,7 +263,7 @@ def render_contact_sheet(data, out_path, scale=4):
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if ch != ".":
-                    col = PALETTE_RGB[ch]
+                    col = pal.get(ch, PALETTE_RGB.get(ch, (255, 0, 255, 255)))
                     px = (cx + x) * scale
                     py = (top_y + y) * scale
                     draw.rectangle([px, py, px + scale - 1, py + scale - 1], fill=col)
@@ -247,8 +279,10 @@ def generate_index(valid_anims):
     for data in sorted(valid_anims, key=lambda d: (d["family"], d["anim_id"])):
         entries.append({
             "anim_id": data["anim_id"],
+            "character": data.get("character", ""),
             "family": data["family"],
             "category": data["category"],
+            "context": data.get("context", "AIR_ONLY" if data["category"] == "Air" else "GROUND"),
             "hit_outcome": data["hit_outcome"],
             "poise_dmg": data["poise_dmg"],
             "base_dmg": data["base_dmg"],

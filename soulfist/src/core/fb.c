@@ -39,6 +39,30 @@ static const uint8_t PAL16_BANKS[PAL_BANK_COUNT][4][3] = {
     { { 28,  12,   8}, {212,  68,  20}, {248, 176,  32}, {255, 248, 188} },
 };
 
+/* 16-Color Semantic Indexed Palette for Playable Characters (indices 1..15)
+ * Collapses cleanly to 4-color GB shades via SEM16_TO_GB4[] when 4-color mode is active! */
+static const uint8_t PAL16_HERO_SEMANTIC[15][3] = {
+    { 12,  10,  20 }, /* 1: K Outline */
+    { 26,  52, 104 }, /* 2: D Outfit Dark */
+    { 46, 100, 200 }, /* 3: B Outfit Mid */
+    {106, 164, 240 }, /* 4: L Outfit Light */
+    {184, 107,  75 }, /* 5: S Skin Shadow */
+    {242, 180, 130 }, /* 6: s Skin Lit */
+    { 32,  26,  40 }, /* 7: H Hair/Boots */
+    { 72,  84, 104 }, /* 8: W Steel Dark */
+    {156, 176, 200 }, /* 9: M Steel Mid */
+    {248, 244, 232 }, /* 10: P Glint/White */
+    {158,  28,  44 }, /* 11: R Crimson Dark */
+    {232,  59,  59 }, /* 12: r Crimson Bright */
+    {122,  72,  40 }, /* 13: O Leather/Wood */
+    {240, 168,  48 }, /* 14: G Gold/VFX Outer */
+    {255, 246, 168 }, /* 15: Y VFX Core */
+};
+
+static const uint8_t SEM16_TO_GB4[15] = {
+    0, 1, 1, 2, 1, 2, 0, 1, 2, 3, 1, 2, 1, 2, 3
+};
+
 static int g_cur_theme = THEME_16C_DEMO;
 static int g_cur_fade = 0;
 static int g_cur_invert = 0;
@@ -57,6 +81,17 @@ static void upload_palette(void) {
         g_active_pal[1 + s][1] = tp->col[sh][1];
         g_active_pal[1 + s][2] = tp->col[sh][2];
     }
+    /* Collapse semantic indices 5..15 cleanly into 4-color GB theme shades */
+    for (int i = 4; i < 15; i++) {
+        int sh = SEM16_TO_GB4[i];
+        if (g_cur_invert) sh = 3 - sh;
+        sh += g_cur_fade;
+        if (sh > 3) sh = 3;
+        if (sh < 0) sh = 0;
+        g_active_pal[1 + i][0] = tp->col[sh][0];
+        g_active_pal[1 + i][1] = tp->col[sh][1];
+        g_active_pal[1 + i][2] = tp->col[sh][2];
+    }
     if (g_16c_active) {
         for (int b = 0; b < PAL_BANK_COUNT; b++) {
             int base = b * 16;
@@ -68,6 +103,11 @@ static void upload_palette(void) {
                 g_active_pal[base + 1 + s][0] = PAL16_BANKS[b][sh][0];
                 g_active_pal[base + 1 + s][1] = PAL16_BANKS[b][sh][1];
                 g_active_pal[base + 1 + s][2] = PAL16_BANKS[b][sh][2];
+            }
+            for (int i = 4; i < 15; i++) {
+                g_active_pal[base + 1 + i][0] = PAL16_HERO_SEMANTIC[i][0];
+                g_active_pal[base + 1 + i][1] = PAL16_HERO_SEMANTIC[i][1];
+                g_active_pal[base + 1 + i][2] = PAL16_HERO_SEMANTIC[i][2];
             }
         }
     }

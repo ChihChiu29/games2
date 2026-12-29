@@ -41,7 +41,7 @@ export function getCardShapeMinPadding(
   if (theme === 'ukiyoe') {
     if (variant === 'featured') {
       // Open Folding Fan (Sensu) — deep convex top arc & angled tapered sides
-      return { paddingTop: 30, paddingBottom: 22, paddingLeft: 26, paddingRight: 26 };
+      return { paddingTop: 28, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
     }
     if (variant === 'goal' || variant === 'goalDone') {
       // Steep upturned Pagoda-Roof Ema trapezoid with hanging Shide streamers

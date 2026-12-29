@@ -97,10 +97,11 @@ export function SectionHeader({
               borderLeftWidth: 4,
               borderLeftColor: '#C83E2B',
               borderRadius: 3,
-              paddingLeft: 7,
-              paddingRight: 10,
+              paddingLeft: 6,
+              paddingRight: 8,
               paddingVertical: 4,
               alignSelf: 'flex-start',
+              flex: right ? 1 : undefined,
               flexShrink: 1,
               marginRight: right ? 6 : 0,
               flexDirection: 'row',
@@ -109,12 +110,12 @@ export function SectionHeader({
           >
             <NativeSvg
               xml={SVG_UKIYOE_CREST}
-              style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
+              style={{ width: 12, height: 12, marginRight: 4, flexShrink: 0 }}
             />
             <Text
               style={[
                 large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 13.5 : 13, color: '#FAF3E3', flexShrink: 1 },
+                { fontSize: large ? 12.5 : 13, color: '#FAF3E3', flexShrink: 1 },
                 titleStyle,
               ]}
               numberOfLines={1}

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.97",
+  "bundleVersion": "1.98",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "5e2b0305a6499a563f67f2fc02ca0059fe81dea225cf58d812bce912159e4e3b",
-  "changelogEn": "Truly non-rectangular Ukiyo-e silhouettes: Folding Fan, Pagoda Ema, Katomado Bell-Window, Billowing Clouds & Taiko-bashi Bridge",
-  "changelogZh": "浮世繪全面去矩形化：展開摺扇、飛簷繪馬、禪寺火燈窗、雲形卡片與太鼓橋導覽列"
+  "sha256": "fcefc1e3137705b7c0963a366cfcd3aad3a4b0fbc6430dd4eebd43ec848386bb",
+  "changelogEn": "Fix Ukiyo-e Folding Fan title truncation on 720p screens",
+  "changelogZh": "修正浮世繪展開摺扇卡片標題在窄螢幕截斷問題"
 }

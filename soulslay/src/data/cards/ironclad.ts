@@ -132,11 +132,38 @@ export const IRONCLAD_CARDS: CardDef[] = [
     desc: 'Deal 5 damage. If enemy is Vulnerable, gain 1 Energy and draw 1 card.',
     upgDesc: 'Deal 8 damage. If enemy is Vulnerable, gain 1 Energy and draw 1 card.',
   }),
+  makeCard('ic_dual_wield', 'Dual Wield', 'skill', 'uncommon', 'vanguard', 1, 'self',
+    'Choose an Attack or Power in your hand; add 1 copy of it to your hand.',
+    [{ kind: 'choose_dual_wield', copies: 1 }],
+    {
+      upgraded: {
+        description: 'Choose an Attack or Power in your hand; add 2 copies of it to your hand.',
+        effects: [{ kind: 'choose_dual_wield', copies: 2 }],
+      },
+    }),
   makeCard('ic_entrench', 'Entrench', 'skill', 'uncommon', 'vanguard', 2, 'self',
     'Double your current Block.', [{ kind: 'double_block' }], { upgraded: { cost: 1 } }),
+  makeCard('ic_evolve', 'Evolve', 'power', 'uncommon', 'vanguard', 1, 'self',
+    'Whenever you draw a Status card, draw 1 card.',
+    [{ kind: 'apply_status', status: 'evolve', amount: 1, target: 'self' }],
+    {
+      upgraded: {
+        description: 'Whenever you draw a Status card, draw 2 cards.',
+        effects: [{ kind: 'apply_status', status: 'evolve', amount: 2, target: 'self' }],
+      },
+    }),
   makeCard('ic_feel_no_pain', 'Feel No Pain', 'power', 'uncommon', 'vanguard', 1, 'self',
     'Whenever a card is Exhausted, gain 3 Block.', [{ kind: 'apply_status', status: 'feel_no_pain', amount: 3, target: 'self' }],
     { upgraded: { description: 'Whenever a card is Exhausted, gain 4 Block.', effects: [{ kind: 'apply_status', status: 'feel_no_pain', amount: 4, target: 'self' }] } }),
+  makeCard('ic_fire_breathing', 'Fire Breathing', 'power', 'uncommon', 'vanguard', 1, 'self',
+    'Whenever you draw a Status or Curse card, deal 6 damage to ALL enemies.',
+    [{ kind: 'apply_status', status: 'fire_breathing', amount: 6, target: 'self' }],
+    {
+      upgraded: {
+        description: 'Whenever you draw a Status or Curse card, deal 10 damage to ALL enemies.',
+        effects: [{ kind: 'apply_status', status: 'fire_breathing', amount: 10, target: 'self' }],
+      },
+    }),
   simpleBlock('ic_flame_barrier', 'Flame Barrier', 'uncommon', 'vanguard', 2, 12, 16, {
     extra: [{ kind: 'apply_status', status: 'flame_barrier', amount: 4, target: 'self' }],
     upgExtra: [{ kind: 'apply_status', status: 'flame_barrier', amount: 6, target: 'self' }],
@@ -148,6 +175,10 @@ export const IRONCLAD_CARDS: CardDef[] = [
     'Lose 2 HP. Deal 15 damage.',
     [{ kind: 'lose_hp', amount: 2 }, { kind: 'damage', amount: 15 }],
     { vfxStyle: 'fire', upgraded: { description: 'Lose 2 HP. Deal 20 damage.', effects: [{ kind: 'lose_hp', amount: 2 }, { kind: 'damage', amount: 20 }] } }),
+  makeCard('ic_infernal_blade', 'Infernal Blade', 'skill', 'uncommon', 'vanguard', 1, 'self',
+    'Add a random Ironclad Attack to your hand. It costs 0 this turn. Exhaust.',
+    [{ kind: 'add_random_card_to_hand', cardType: 'attack', archetype: 'vanguard', zeroCostThisTurn: true }],
+    { exhaust: true, upgraded: { cost: 0 } }),
   makeCard('ic_inflame', 'Inflame', 'power', 'uncommon', 'vanguard', 1, 'self',
     'Gain 2 Strength.', [{ kind: 'apply_status', status: 'strength', amount: 2, target: 'self' }],
     { upgraded: { description: 'Gain 3 Strength.', effects: [{ kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }] } }),
@@ -179,6 +210,15 @@ export const IRONCLAD_CARDS: CardDef[] = [
     desc: 'Deal 7 damage. Shuffle a Dazed into draw pile.',
     upgDesc: 'Deal 10 damage. Shuffle a Dazed into draw pile.',
   }),
+  makeCard('ic_rupture', 'Rupture', 'power', 'uncommon', 'vanguard', 1, 'self',
+    'Whenever you lose HP from a card, gain 1 Strength.',
+    [{ kind: 'apply_status', status: 'rupture', amount: 1, target: 'self' }],
+    {
+      upgraded: {
+        description: 'Whenever you lose HP from a card, gain 2 Strength.',
+        effects: [{ kind: 'apply_status', status: 'rupture', amount: 2, target: 'self' }],
+      },
+    }),
   makeCard('ic_searing_blow', 'Searing Blow', 'attack', 'uncommon', 'vanguard', 2, 'single_enemy',
     'Deal {dmg} damage. Can be upgraded up to +5 times.', [{ kind: 'damage', amount: 12 }],
     { vfxStyle: 'fire', maxUpgrades: 5, perUpgradeDamage: 6 }),
@@ -229,9 +269,26 @@ export const IRONCLAD_CARDS: CardDef[] = [
     [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'berserk', amount: 1, target: 'self' }],
     { upgraded: { description: 'Gain 1 Vulnerable. At the start of your turn, gain 1 Energy.', effects: [{ kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'self' }, { kind: 'apply_status', status: 'berserk', amount: 1, target: 'self' }] } }),
   simpleAtk('ic_bludgeon', 'Bludgeon', 'rare', 'vanguard', 3, 32, 42, { vfx: 'cleave' }),
+  makeCard('ic_brutality', 'Brutality', 'power', 'rare', 'vanguard', 0, 'self',
+    'At the start of your turn, lose 1 HP and draw 1 card.',
+    [{ kind: 'apply_status', status: 'brutality', amount: 1, target: 'self' }],
+    {
+      upgraded: {
+        innate: true,
+        description: 'Innate. At the start of your turn, lose 1 HP and draw 1 card.',
+      },
+    }),
+  makeCard('ic_corruption', 'Corruption', 'power', 'rare', 'vanguard', 3, 'self',
+    'Skills cost 0. Whenever you play a Skill, Exhaust it.',
+    [{ kind: 'apply_status', status: 'corruption', amount: 1, target: 'self' }],
+    { upgraded: { cost: 2 } }),
   makeCard('ic_demon_form', 'Demon Form', 'power', 'rare', 'vanguard', 3, 'self',
     'At the start of each turn, gain 2 Strength.', [{ kind: 'apply_status', status: 'ritual', amount: 2, target: 'self' }],
     { upgraded: { description: 'At the start of each turn, gain 3 Strength.', effects: [{ kind: 'apply_status', status: 'ritual', amount: 3, target: 'self' }] } }),
+  makeCard('ic_exhume', 'Exhume', 'skill', 'rare', 'vanguard', 1, 'self',
+    'Put a card from your Exhaust pile into your hand. Exhaust.',
+    [{ kind: 'choose_exhume', count: 1 }],
+    { exhaust: true, upgraded: { cost: 0 } }),
   makeCard('ic_feed', 'Feed', 'attack', 'rare', 'vanguard', 1, 'single_enemy',
     'Deal 10 damage. If Fatal, raise your Max HP by 3. Exhaust.',
     [{ kind: 'damage_on_kill', amount: 10, onKill: [{ kind: 'gain_max_hp', amount: 3 }] }],
@@ -264,14 +321,42 @@ export const IRONCLAD_CARDS: CardDef[] = [
   }),
 
   // StS 2 Ironclad Additions
-  simpleAtk('ic_molten_fist', 'Molten Fist', 'uncommon', 'vanguard', 1, 10, 14, {
-    vfx: 'fire', extra: [{ kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
-    desc: 'Deal 10 damage. Apply 1 Vulnerable.', upgDesc: 'Deal 14 damage. Apply 1 Vulnerable.',
-  }),
+  makeCard('ic_breakthrough', 'Breakthrough', 'attack', 'common', 'vanguard', 1, 'all_enemies',
+    'Lose 1 HP. Deal 9 damage to ALL enemies.',
+    [{ kind: 'lose_hp', amount: 1 }, { kind: 'damage', amount: 9 }],
+    {
+      vfxStyle: 'fire',
+      upgraded: {
+        description: 'Lose 1 HP. Deal 13 damage to ALL enemies.',
+        effects: [{ kind: 'lose_hp', amount: 1 }, { kind: 'damage', amount: 13 }],
+      },
+    }),
+  makeCard('ic_molten_fist', 'Molten Fist', 'attack', 'common', 'vanguard', 1, 'single_enemy',
+    'Deal 10 damage. Double the enemy\'s Vulnerable. Exhaust.',
+    [{ kind: 'damage', amount: 10 }, { kind: 'double_status', status: 'vulnerable', target: 'target' }],
+    {
+      exhaust: true,
+      vfxStyle: 'fire',
+      upgraded: {
+        description: 'Deal 14 damage. Double the enemy\'s Vulnerable. Exhaust.',
+        effects: [{ kind: 'damage', amount: 14 }, { kind: 'double_status', status: 'vulnerable', target: 'target' }],
+      },
+    }),
   makeCard('ic_crimson_mantle', 'Crimson Mantle', 'power', 'rare', 'vanguard', 1, 'self',
-    'Gain 5 Plated Armor and 2 Regen.',
-    [{ kind: 'apply_status', status: 'plated_armor', amount: 5, target: 'self' }, { kind: 'apply_status', status: 'regen', amount: 2, target: 'self' }],
-    { upgraded: { description: 'Gain 7 Plated Armor and 3 Regen.', effects: [{ kind: 'apply_status', status: 'plated_armor', amount: 7, target: 'self' }, { kind: 'apply_status', status: 'regen', amount: 3, target: 'self' }] } }),
+    'At the start of your turn, lose 1 HP and gain 8 Block.',
+    [
+      { kind: 'apply_status', status: 'crimson_mantle', amount: 8, target: 'self' },
+      { kind: 'apply_status', status: 'crimson_mantle_stacks', amount: 1, target: 'self' },
+    ],
+    {
+      upgraded: {
+        description: 'At the start of your turn, lose 1 HP and gain 11 Block.',
+        effects: [
+          { kind: 'apply_status', status: 'crimson_mantle', amount: 11, target: 'self' },
+          { kind: 'apply_status', status: 'crimson_mantle_stacks', amount: 1, target: 'self' },
+        ],
+      },
+    }),
   simpleAtk('ic_tear_asunder', 'Tear Asunder', 'rare', 'vanguard', 2, 10, 14, {
     times: 2, vfx: 'cleave', extra: [{ kind: 'apply_status', status: 'bleed', amount: 4, target: 'target' }],
     desc: 'Deal 10 damage twice. Apply 4 Bleed.', upgDesc: 'Deal 14 damage twice. Apply 4 Bleed.',
@@ -280,4 +365,90 @@ export const IRONCLAD_CARDS: CardDef[] = [
     extra: [{ kind: 'apply_status', status: 'plated_armor', amount: 2, target: 'self' }],
     desc: 'Gain 6 Block and 2 Plated Armor.', upgDesc: 'Gain 9 Block and 2 Plated Armor.',
   }),
+  makeCard('ic_tremble', 'Tremble', 'skill', 'common', 'vanguard', 1, 'single_enemy',
+    'Apply 3 Vulnerable. Exhaust.',
+    [{ kind: 'apply_status', status: 'vulnerable', amount: 3, target: 'target' }],
+    { exhaust: true, upgraded: { description: 'Apply 4 Vulnerable. Exhaust.', effects: [{ kind: 'apply_status', status: 'vulnerable', amount: 4, target: 'target' }] } }),
+  makeCard('ic_bully', 'Bully', 'attack', 'uncommon', 'vanguard', 0, 'single_enemy',
+    'Deal 4 damage. Deals 2 additional damage for each stack of Vulnerable on the target.',
+    [{ kind: 'damage_plus_per_status', base: 4, status: 'vulnerable', perStack: 2 }],
+    {
+      vfxStyle: 'cleave',
+      upgraded: {
+        description: 'Deal 4 damage. Deals 3 additional damage for each stack of Vulnerable on the target.',
+        effects: [{ kind: 'damage_plus_per_status', base: 4, status: 'vulnerable', perStack: 3 }],
+      },
+    }),
+  makeCard('ic_dominate', 'Dominate', 'skill', 'uncommon', 'vanguard', 1, 'single_enemy',
+    'Gain 1 Strength for each stack of Vulnerable on the target. Exhaust.',
+    [{ kind: 'strength_per_target_status', status: 'vulnerable', perStack: 1 }],
+    {
+      exhaust: true,
+      upgraded: {
+        exhaust: false,
+        description: 'Gain 1 Strength for each stack of Vulnerable on the target.',
+      },
+    }),
+  simpleBlock('ic_colossus', 'Colossus', 'uncommon', 'vanguard', 1, 5, 8, {
+    extra: [{ kind: 'apply_status', status: 'colossus', amount: 1, target: 'self' }],
+    desc: 'Gain 5 Block. Take 50% less damage from Vulnerable enemies until your next turn.',
+    upgDesc: 'Gain 8 Block. Take 50% less damage from Vulnerable enemies until your next turn.',
+  }),
+  makeCard('ic_brand', 'Brand', 'skill', 'uncommon', 'vanguard', 0, 'self',
+    'Lose 1 HP. Exhaust 1 chosen card in your hand. Gain 1 Strength.',
+    [
+      { kind: 'lose_hp', amount: 1 },
+      { kind: 'choose_exhaust', count: 1 },
+      { kind: 'apply_status', status: 'strength', amount: 1, target: 'self' },
+    ],
+    {
+      upgraded: {
+        description: 'Lose 1 HP. Exhaust 1 chosen card in your hand. Gain 2 Strength.',
+        effects: [
+          { kind: 'lose_hp', amount: 1 },
+          { kind: 'choose_exhaust', count: 1 },
+          { kind: 'apply_status', status: 'strength', amount: 2, target: 'self' },
+        ],
+      },
+    }),
+  makeCard('ic_inferno', 'Inferno', 'power', 'uncommon', 'vanguard', 1, 'self',
+    'At the start of your turn, lose 1 HP. Whenever you lose HP during your turn, deal 6 damage to ALL enemies.',
+    [
+      { kind: 'apply_status', status: 'inferno', amount: 6, target: 'self' },
+      { kind: 'apply_status', status: 'inferno_stacks', amount: 1, target: 'self' },
+    ],
+    {
+      upgraded: {
+        description: 'At the start of your turn, lose 1 HP. Whenever you lose HP during your turn, deal 9 damage to ALL enemies.',
+        effects: [
+          { kind: 'apply_status', status: 'inferno', amount: 9, target: 'self' },
+          { kind: 'apply_status', status: 'inferno_stacks', amount: 1, target: 'self' },
+        ],
+      },
+    }),
+  makeCard('ic_vicious', 'Vicious', 'power', 'uncommon', 'vanguard', 1, 'self',
+    'Whenever you apply Vulnerable to an enemy, draw 1 card.',
+    [{ kind: 'apply_status', status: 'vicious', amount: 1, target: 'self' }],
+    {
+      upgraded: {
+        innate: true,
+        description: 'Innate. Whenever you apply Vulnerable to an enemy, draw 1 card.',
+      },
+    }),
+  makeCard('ic_unmovable', 'Unmovable', 'power', 'rare', 'vanguard', 2, 'self',
+    'The first time you gain Block from a card each turn, double the amount gained.',
+    [{ kind: 'apply_status', status: 'unmovable', amount: 1, target: 'self' }],
+    { upgraded: { cost: 1 } }),
+  makeCard('ic_midnight', 'Midnight', 'attack', 'rare', 'vanguard', 6, 'single_enemy',
+    'Costs 1 less Energy for each card Exhausted this combat. Deal 28 damage.',
+    [{ kind: 'damage', amount: 28 }],
+    {
+      costReductionPerExhaust: true,
+      vfxStyle: 'cleave',
+      upgraded: {
+        cost: 5,
+        description: 'Costs 1 less Energy for each card Exhausted this combat. Deal 36 damage.',
+        effects: [{ kind: 'damage', amount: 36 }],
+      },
+    }),
 ];

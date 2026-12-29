@@ -63,7 +63,7 @@ function getAttrCurrentEffect(
   const baseHp = registry.classes[state.classId]?.baseHp ?? 60;
   switch (key) {
     case 'vitality':
-      return `Max HP is ${computeMaxHp(baseHp, cur)}.`;
+      return `Max HP is ${computeMaxHp(baseHp, cur) + (state.bonusMaxHp ?? 0)}.`;
     case 'endurance': {
       const startBlk = computeStartingBlock(cur);
       const cardBlk = computeCardBlockBonus(cur);
@@ -153,23 +153,29 @@ export function BonfireScreen({
     (n) => n.type === 'bonfire' && n.lit && n.id !== state.currentNodeId,
   );
   const equippedCount = getEquippedRelics(state).length;
-  const purifyCost = getPurifyCost(state.purifiesUsed);
-  const needsRest = state.hp < state.maxHp;
+  const purifyCost = getPurifyCost(state.purifiesUsed, state, registry);
+  const hasCoffeeDripper = getEquippedRelics(state).some((r) => r.defId === 'coffee_dripper');
+  const hasFusionHammer = getEquippedRelics(state).some((r) => r.defId === 'fusion_hammer');
+  const needsRest = !hasCoffeeDripper && state.hp < state.maxHp;
   const canLevelUp = ATTRIBUTE_ORDER.some(
     (k) => state.souls >= getAttributeLevelUpCost(state.level, k, state.attributes[k]),
   );
-  const upgradableCount = state.deck.filter((c) => {
-    const def = registry.cards[c.defId];
-    return Boolean(def && canUpgradeCard(c, def));
-  }).length;
+  const upgradableCount = hasFusionHammer
+    ? 0
+    : state.deck.filter((c) => {
+        const def = registry.cards[c.defId];
+        return Boolean(def && canUpgradeCard(c, def));
+      }).length;
 
   const handleRestClick = () => {
-    setRestFlash(true);
-    if (restTimerRef.current !== null) window.clearTimeout(restTimerRef.current);
-    restTimerRef.current = window.setTimeout(() => {
-      restTimerRef.current = null;
-      setRestFlash(false);
-    }, 600);
+    if (!hasCoffeeDripper) {
+      setRestFlash(true);
+      if (restTimerRef.current !== null) window.clearTimeout(restTimerRef.current);
+      restTimerRef.current = window.setTimeout(() => {
+        restTimerRef.current = null;
+        setRestFlash(false);
+      }, 600);
+    }
     onRest();
   };
 
@@ -261,7 +267,7 @@ export function BonfireScreen({
               <strong className="bonfire-emblem-label">Rest</strong>
               <span className="bonfire-emblem-sub">
                 <HeartIcon size={12} style={{ color: '#ff736a', verticalAlign: '-2px', marginRight: 4 }} />
-                {needsRest ? `${state.hp} → ${state.maxHp}` : 'Full'}
+                {hasCoffeeDripper ? 'Blocked' : needsRest ? `${state.hp} → ${state.maxHp}` : 'Full'}
               </span>
             </button>
 
@@ -537,7 +543,13 @@ export function BonfireScreen({
                         className="relic-pedestal-btn"
                         onClick={() => onToggleRelic(inst.defId)}
                         data-testid={`toggle-relic-${inst.defId}`}
-                        title={inst.equipped ? 'Click to unequip' : 'Click to equip'}
+                        title={
+                          def.lockedEquip && inst.equipped
+                            ? 'Locked Boss relic (cannot be unequipped)'
+                            : inst.equipped
+                              ? 'Click to unequip'
+                              : 'Click to equip'
+                        }
                       >
                         <span className="relic-pedestal-stage">
                           <span className="relic-pedestal-aura" aria-hidden="true" />
@@ -546,7 +558,7 @@ export function BonfireScreen({
                         <span className="relic-pedestal-name">{def.name}</span>
                         <span className="relic-pedestal-rank">
                           {inst.equipped && <span className="relic-equipped-mark">✦ Equipped · </span>}
-                          Level {lvl}
+                          {def.nonScalable ? 'Non-Scalable / Max Rank' : `Level ${lvl}`}
                         </span>
                       </button>
 
@@ -554,9 +566,11 @@ export function BonfireScreen({
                         {formatRelicDescription(def, inst.copies)}
                       </div>
                       <div className="relic-pedestal-progress">
-                        {nextVal !== null && nextCopies !== null
-                          ? `${nextCopies - inst.copies} more to Level ${lvl + 1} (${curVal} → ${nextVal})`
-                          : 'Max Level'}
+                        {def.nonScalable
+                          ? 'Non-Scalable / Max Rank'
+                          : nextVal !== null && nextCopies !== null
+                            ? `${nextCopies - inst.copies} more to Level ${lvl + 1} (${curVal} → ${nextVal})`
+                            : 'Max Level'}
                       </div>
 
                       <div className="relic-pedestal-actions">
@@ -564,10 +578,11 @@ export function BonfireScreen({
                           type="button"
                           className={`relic-action-link ${inst.equipped ? 'is-equipped' : ''}`}
                           onClick={() => onToggleRelic(inst.defId)}
+                          disabled={Boolean(def.lockedEquip && inst.equipped)}
                         >
-                          {inst.equipped ? 'Unequip' : 'Equip'}
+                          {inst.equipped ? (def.lockedEquip ? 'Locked' : 'Unequip') : 'Equip'}
                         </button>
-                        {!inst.equipped && (
+                        {!inst.equipped && !def.lockedEquip && (
                           <button
                             type="button"
                             className="relic-action-link danger"
@@ -608,7 +623,9 @@ export function BonfireScreen({
               </div>
               <div className="hearth-whisper">
                 {forgeMode === 'upgrade'
-                  ? 'Select a card to temper in the embers'
+                  ? hasFusionHammer
+                    ? 'Fusion Hammer: You can no longer Reinforce cards at Bonfires.'
+                    : 'Select a card to temper in the embers'
                   : 'Select a card to burn away from your deck'}
               </div>
               <div className="cards-grid" style={{ justifyContent: 'center' }}>
@@ -623,22 +640,27 @@ export function BonfireScreen({
                         key={card.uid}
                         card={card}
                         def={def}
-                        playable={ok && state.souls >= cost}
-                        footerOverride={ok ? `✦${cost}` : 'MAX'}
+                        playable={!hasFusionHammer && ok && state.souls >= cost}
+                        footerOverride={hasFusionHammer ? 'Blocked' : ok ? `✦${cost}` : 'MAX'}
                         onClick={() =>
-                          ok && state.souls >= cost && setForgeConfirm({ mode: 'upgrade', card })
+                          !hasFusionHammer &&
+                          ok &&
+                          state.souls >= cost &&
+                          setForgeConfirm({ mode: 'upgrade', card })
                         }
                       />
                     );
                   }
+                  const isUnremovableCurse = card.defId === 'necronomicurse';
                   return (
                     <CardView
                       key={card.uid}
                       card={card}
                       def={def}
-                      playable={state.deck.length > 5 && state.souls >= purifyCost}
-                      footerOverride={`✦${purifyCost}`}
+                      playable={!isUnremovableCurse && state.deck.length > 5 && state.souls >= purifyCost}
+                      footerOverride={isUnremovableCurse ? 'Bound' : `✦${purifyCost}`}
                       onClick={() =>
+                        !isUnremovableCurse &&
                         state.deck.length > 5 &&
                         state.souls >= purifyCost &&
                         setForgeConfirm({ mode: 'purify', card })

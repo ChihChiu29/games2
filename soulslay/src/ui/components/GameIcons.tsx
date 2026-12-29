@@ -338,6 +338,7 @@ export function StarMedallionSvg({ stars }: { stars: number }) {
 export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: number }) {
   switch (status) {
     case 'strength':
+    case 'vigor':
     case 'ritual':
     case 'double_tap':
     case 'gain_strength':
@@ -347,6 +348,7 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
         </svg>
       );
     case 'strength_down':
+    case 'dexterity_down':
     case 'weak':
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -381,6 +383,9 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
     case 'like_water':
     case 'talk_to_the_hand':
     case 'rage':
+    case 'colossus':
+    case 'crimson_mantle':
+    case 'unmovable':
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M10 2.2L16.5 5V10.4C16.5 14.3 13.6 16.8 10 18C6.4 16.8 3.5 14.3 3.5 10.4V5L10 2.2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
@@ -400,6 +405,10 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
       );
     case 'bleed':
     case 'beat_of_death':
+    case 'rupture':
+    case 'brutality':
+    case 'crimson_mantle_stacks':
+    case 'inferno_stacks':
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M10 2.5C10 2.5 4.5 9 4.5 12.8A5.5 5.5 0 0 0 15.5 12.8C15.5 9 10 2.5 10 2.5Z" fill="currentColor" stroke="#120c08" strokeWidth="1.3" />
@@ -511,6 +520,28 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
           <rect x="8" y="3" width="8.5" height="12" rx="1.4" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
         </svg>
       );
+    case 'vicious':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="3.5" y="4" width="9.5" height="12.5" rx="1.4" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <path d="M14.5 2.5L11.2 9.2L15.2 10.2L12 17" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M14.5 2.5L11.2 9.2L15.2 10.2L12 17" stroke="#120c08" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'evolve':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="9" height="12" rx="1.4" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <path d="M15 14V5.5M15 5.5L12.3 8.2M15 5.5L17.7 8.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'fire_breathing':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5.5 10C8 6.5 12 5 17 4.5C14.7 8 14.7 12 17 15.5C12 15 8 13.5 5.5 10Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" strokeLinejoin="round" />
+          <circle cx="4" cy="10" r="1.8" fill="currentColor" />
+        </svg>
+      );
     case 'accuracy':
     case 'fan_of_knives':
       return (
@@ -556,6 +587,14 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
           <path d="M4.5 16L15.5 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
+    case 'confused':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M2.5 10C4.5 6.2 7.2 4.8 10 4.8C12.8 4.8 15.5 6.2 17.5 10C15.5 13.8 12.8 15.2 10 15.2C7.2 15.2 4.5 13.8 2.5 10Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <circle cx="10" cy="10" r="2.6" fill="#120c08" />
+          <circle cx="10" cy="10" r="1" fill="currentColor" />
+        </svg>
+      );
     case 'retain_hand':
     case 'retain':
       return (
@@ -568,6 +607,13 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <path d="M10 2L12.2 6.8L17.5 5.5L14.2 10L17.5 14.5L12.2 13.2L10 18L7.8 13.2L2.5 14.5L5.8 10L2.5 5.5L7.8 6.8Z" fill="currentColor" stroke="#120c08" strokeWidth="1.1" />
+        </svg>
+      );
+    case 'inferno':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2C12.8 5.2 15.2 8 14.8 11.8C14.4 14.9 12.3 17.2 10 18C7.7 17.2 5.6 14.9 5.2 11.8C4.8 8 7.2 5.2 10 2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <path d="M10 8.5C11.3 10.2 12 11.6 11.8 13.3C11.6 14.7 10.8 15.6 10 16C9.2 15.6 8.4 14.7 8.2 13.3C8 11.6 8.7 10.2 10 8.5Z" fill="#120c08" opacity="0.6" />
         </svg>
       );
     case 'berserk':
@@ -603,6 +649,13 @@ export function StatusSigilIcon({ status, size = 14 }: { status: string; size?: 
           <path d="M10 2L12.4 7.6L18 10L12.4 12.4L10 18L7.6 12.4L2 10L7.6 7.6Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
         </svg>
       );
+    case 'du_vu_doll':
+      return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2C7.5 2 6 4 6 6.5C6 8.5 7.5 10 9 10.5V12C7.5 12.5 5 14 5 17.5V18H15V17.5C15 14 12.5 12.5 11 12V10.5C12.5 10 14 8.5 14 6.5C14 4 12.5 2 10 2Z" fill="currentColor" stroke="#120c08" strokeWidth="1.2" />
+          <circle cx="10" cy="6.5" r="2.2" fill="#120c08" />
+        </svg>
+      );
     default:
       return (
         <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -623,6 +676,7 @@ const RELIC_ART_IDS = new Set([
   'thorn_crown',
   'blood_chalice',
   'ward_talisman',
+  'frozen_egg',
   'burning_blood',
   'ring_of_the_snake',
   'cracked_core',
@@ -630,6 +684,9 @@ const RELIC_ART_IDS = new Set([
   'bound_phylactery',
   'divine_right',
   'anchor',
+  'eternal_feather',
+  'fossilized_helix',
+  'blood_vial',
   'vajra',
   'oddly_smooth_stone',
   'bag_of_preparation',
@@ -673,6 +730,20 @@ export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId:
     );
   }
   switch (defId) {
+    case 'ginger':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M8 12C8 9 11 7 14 7C17 7 20 9 20 12C20 15 17 18 14 21C11 18 8 15 8 12Z" fill="#d9a441" stroke="#24160b" strokeWidth="1.5" />
+          <circle cx="14" cy="12" r="3" fill="#f4ecd8" opacity="0.6" />
+        </svg>
+      );
+    case 'turnip':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <ellipse cx="14" cy="15" rx="7" ry="6.5" fill="#e5dac7" stroke="#24160b" strokeWidth="1.5" />
+          <path d="M14 8V4M12 5L14 3L16 5" stroke="#4a7c59" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case 'ashen_ring':
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
@@ -755,8 +826,17 @@ export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId:
     case 'burning_blood':
       return (
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
-          <path d="M14 3C14 3 6.5 11.2 6.5 16.4A7.5 7.5 0 0 0 21.5 16.4C21.5 11.2 14 3 14 3Z" fill="#c92a2a" stroke="#220808" strokeWidth="1.6" />
+          <path d="M14 3C14 3 6.5 11.2 6.5 16.4A7.5 7.5 0 0 0 21.5 16.4C21.5 11.2 14 3 14 3Z" fill="#c94a4a" stroke="#220808" strokeWidth="1.6" />
           <path d="M14 10C16 12.6 17.4 14.5 17.4 16.8A3.4 3.4 0 0 1 10.6 16.8C10.6 14.5 12 12.6 14 10Z" fill="#ffb84d" />
+        </svg>
+      );
+    case 'meat_on_the_bone':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M17 8L20 11L13 18L10 15L17 8Z" fill="#d9a441" stroke="#24160b" strokeWidth="1.5" />
+          <circle cx="21" cy="7.5" r="3" fill="#f4ecd8" stroke="#24160b" strokeWidth="1.3" />
+          <circle cx="23" cy="9.5" r="3" fill="#f4ecd8" stroke="#f4ecd8" strokeWidth="1.3" />
+          <ellipse cx="10" cy="18" rx="4.5" ry="3.8" fill="#c94a4a" stroke="#24160b" strokeWidth="1.3" />
         </svg>
       );
     case 'ring_of_the_snake':
@@ -803,6 +883,19 @@ export function RelicArtIcon({ defId, size = 28, ...rest }: IconProps & { defId:
         <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
           <circle cx="14" cy="6.5" r="2.6" stroke="#8eb4d4" strokeWidth="2" />
           <path d="M14 9V22M9 12H19M7 17.5C7.5 21 10.5 23 14 23C17.5 23 20.5 21 21 17.5" stroke="#8eb4d4" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'eternal_feather':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 3C14 3 6 8 6 16C6 21 10 25 14 26C18 25 22 21 22 16C22 8 14 3 14 3Z" fill="#a2d2ff" stroke="#48cae4" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M14 5V24M10 12L14 15M18 10L14 13M9 17L14 19M19 15L14 17" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'fossilized_helix':
+      return (
+        <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" {...rest}>
+          <path d="M14 4C8.47715 4 4 8.47715 4 14C4 19.5228 8.47715 24 14 24C19.5228 24 24 19.5228 24 14C24 9.5 20 6 15 6C11 6 8 9 8 13C8 16 11 18 14 18C16 18 18 16.5 18 14.5" stroke="#e5dac7" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
     case 'vajra':

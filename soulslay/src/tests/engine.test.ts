@@ -251,13 +251,13 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const run = createNewRun('ironclad', 77, CONTENT_REGISTRY);
     const prism = CONTENT_REGISTRY.relics.ember_prism;
 
-    let res = addRelicToState(run, 'ember_prism');
+    let res = addRelicToState(run, 'ember_prism', prism);
     expect(res.merged).toBe(false);
     expect(getRelicLevel(1)).toBe(1);
     expect(getRelicValue(prism, 1)).toBe(1);
 
     for (let i = 0; i < 10; i++) {
-      res = addRelicToState(run, 'ember_prism');
+      res = addRelicToState(run, 'ember_prism', prism);
     }
     expect(res.merged).toBe(true);
     expect(res.newLevel).toBe(5);
@@ -292,7 +292,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.screen).toBe('reward');
     expect(run.map.nodes[targetNode].active).toBe(false);
     if (run.reward?.cardChoices.length) run = claimCardReward(run, run.reward.cardChoices[0]);
-    if (run.reward?.relicDropId) run = claimRelicReward(run);
+    if (run.reward?.relicDropId) run = claimRelicReward(run, CONTENT_REGISTRY);
     run = finishReward(run);
     expect(run.screen).toBe('map');
 
@@ -423,7 +423,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.combat!.playerStatuses.vulnerable).toBeUndefined();
 
     let prismRun = createNewRun('ironclad', 606, CONTENT_REGISTRY);
-    addRelicToState(prismRun, 'ember_prism');
+    addRelicToState(prismRun, 'ember_prism', CONTENT_REGISTRY.relics.ember_prism);
     prismRun = moveToNode(prismRun, findAdjacentMinionNode(prismRun), CONTENT_REGISTRY);
     expect(prismRun.combat!.energy).toBe(4);
 
@@ -1444,23 +1444,30 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     }
   });
 
-  it('enforces Boss Relic drawbacks (Philosopher Stone, Cursed Key), Slaver Collar dual stats & unique relic effects (Task #10)', () => {
-    // 1. Philosopher's Stone grants +1 Energy/turn AND gives all enemies +1 Strength
+  it('enforces Boss Relic drawbacks (Philosopher Stone, Cursed Key), Slaver Collar elite/boss energy & unique relic effects (Task #10)', () => {
+    // 1. Philosopher's Stone grants +1 Energy/turn AND gives all enemies +1 Strength;
+    //    Slaver's Collar grants 0 bonus Energy in normal minion combats
     let r1 = createNewRun('ironclad', 3970, CONTENT_REGISTRY);
-    addRelicToState(r1, 'philosophers_stone');
-    addRelicToState(r1, 'slavers_collar');
+    addRelicToState(r1, 'philosophers_stone', CONTENT_REGISTRY.relics.philosophers_stone);
+    addRelicToState(r1, 'slavers_collar', CONTENT_REGISTRY.relics.slavers_collar);
     r1 = moveToNode(r1, findAdjacentMinionNode(r1), CONTENT_REGISTRY);
-    expect(r1.combat!.energy).toBeGreaterThanOrEqual(r1.combat!.maxEnergy + 1);
+    expect(r1.combat!.energy).toBe(r1.combat!.maxEnergy + 1);
     for (const e of r1.combat!.enemies) {
       expect(e.statuses.strength).toBeGreaterThanOrEqual(1);
     }
-    // Slaver's Collar grants BOTH Strength and Dexterity
-    expect(r1.combat!.playerStatuses.strength).toBeGreaterThanOrEqual(2);
-    expect(r1.combat!.playerStatuses.dexterity).toBeGreaterThanOrEqual(2);
+    // Slaver's Collar grants +1 Energy in Elite/Boss combats
+    let r1Elite = createNewRun('ironclad', 3970, CONTENT_REGISTRY, 0, 'dev');
+    addRelicToState(r1Elite, 'slavers_collar', CONTENT_REGISTRY.relics.slavers_collar);
+    const eliteNode = Object.values(r1Elite.map.nodes).find((n) => n.type === 'elite' && n.active)!;
+    r1Elite.playerX = eliteNode.x;
+    r1Elite.playerY = eliteNode.y;
+    r1Elite = interactWithNodeAction(r1Elite, eliteNode.id, CONTENT_REGISTRY);
+    expect(r1Elite.combat!.isElite).toBe(true);
+    expect(r1Elite.combat!.energy).toBe(r1Elite.combat!.maxEnergy + 1);
 
     // 2. Cursed Key adds a Curse to deck when opening a Treasure chest (both interact & moveToNode, only when equipped)
     let r2 = createNewRun('ironclad', 3971, CONTENT_REGISTRY, 0, 'dev');
-    addRelicToState(r2, 'cursed_key');
+    addRelicToState(r2, 'cursed_key', CONTENT_REGISTRY.relics.cursed_key);
     const treasureNode = Object.values(r2.map.nodes).find((n) => n.type === 'treasure' && n.active)!;
     const deckBefore = r2.deck.length;
     r2 = interactWithNodeAction(r2, treasureNode.id, CONTENT_REGISTRY);
@@ -1470,7 +1477,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
     // Also via moveToNode when equipped, and NOT when unequipped
     let r2b = createNewRun('ironclad', 3973, CONTENT_REGISTRY, 0, 'dev');
-    addRelicToState(r2b, 'cursed_key');
+    addRelicToState(r2b, 'cursed_key', CONTENT_REGISTRY.relics.cursed_key);
     const t2 = r2b.map.nodes['ex_secret_crypt'];
     r2b.map.nodes['ex_bonfire_south'].connections.push(t2.id);
     const deckBefore2 = r2b.deck.length;
@@ -1478,7 +1485,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(r2b.deck.length).toBe(deckBefore2 + 1);
 
     let r2c = createNewRun('ironclad', 3974, CONTENT_REGISTRY, 0, 'dev');
-    addRelicToState(r2c, 'cursed_key');
+    addRelicToState(r2c, 'cursed_key', CONTENT_REGISTRY.relics.cursed_key);
     r2c = toggleEquipRelicAction(r2c, 'cursed_key');
     const deckBefore3 = r2c.deck.length;
     r2c = interactWithNodeAction(r2c, Object.values(r2c.map.nodes).find((n) => n.type === 'treasure' && n.active)!.id, CONTENT_REGISTRY);
@@ -1486,8 +1493,8 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
     // 2b. Ember Prism Lv.2 grants +1 Energy and +12 Block (+6 per level)
     let rPrism = createNewRun('ironclad', 3975, CONTENT_REGISTRY);
-    addRelicToState(rPrism, 'ember_prism');
-    addRelicToState(rPrism, 'ember_prism'); // 2 copies => Lv.2!
+    addRelicToState(rPrism, 'ember_prism', CONTENT_REGISTRY.relics.ember_prism);
+    addRelicToState(rPrism, 'ember_prism', CONTENT_REGISTRY.relics.ember_prism); // 2 copies => Lv.2!
     rPrism.attributes.endurance = 0; // Isolate relic Block
     rPrism = moveToNode(rPrism, findAdjacentMinionNode(rPrism), CONTENT_REGISTRY);
     expect(rPrism.combat!.block).toBe(12);
@@ -1497,7 +1504,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r3.hp = 50;
     r3.maxRelicEquip = 6;
     for (const rid of ['ashen_ring', 'iron_bulwark', 'cinder_blade', 'scholars_lens', 'thorn_crown']) {
-      addRelicToState(r3, rid);
+      addRelicToState(r3, rid, CONTENT_REGISTRY.relics[rid]);
     }
     r3 = moveToNode(r3, findAdjacentMinionNode(r3), CONTENT_REGISTRY);
     expect(r3.hp).toBe(52); // Ashen Ring Regen 2 healed +2 HP on Turn 1!
@@ -2043,7 +2050,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       isBoss: false,
     };
     const soulsBeforeReward = rFull.souls;
-    rFull = claimRelicReward(rFull);
+    rFull = claimRelicReward(rFull, CONTENT_REGISTRY);
     expect(rFull.souls).toBe(soulsBeforeReward + 60);
     expect(rFull.reward!.relicMergeInfo?.dismantledForSouls).toBe(60);
 
@@ -2053,9 +2060,11 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     rFull.playerX = shopNode.x;
     rFull.playerY = shopNode.y;
     rFull = interactWithNodeAction(rFull, shopNode.id, CONTENT_REGISTRY);
-    const shopRelic = rFull.shop!.items.find((it) => it.kind === 'relic')!;
+    const shopRelic = rFull.shop!.items.find(
+      (it) => it.kind === 'relic' && !CONTENT_REGISTRY.relics[it.defId]?.consumableOnPickup,
+    )!;
     rFull.souls = shopRelic.price + 10;
-    rFull = buyShopItem(rFull, shopRelic.id);
+    rFull = buyShopItem(rFull, shopRelic.id, CONTENT_REGISTRY);
     expect(rFull.souls).toBe(10 + 60);
     expect(rFull.toast).toContain('auto-dismantled for +60 Souls');
 
@@ -2529,7 +2538,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
 
   it('routes Corrupt Heart Beat of Death as non-attack damage (no Wrath/Vuln scaling, no Plated Armor strip, no Thorns/Flame Barrier/Bronze Scales retaliation, R4 Task #1)', () => {
     let r = createNewRun('watcher', 9301, CONTENT_REGISTRY, 0, 'dev');
-    r.relics.push({ defId: 'thorn_mantle', copies: 1, equipped: true }); // Bronze Scales
+    r.relics.push({ defId: 'bronze_scales', copies: 1, equipped: true }); // Bronze Scales
     r = moveToNode(r, findAdjacentMinionNode(r), CONTENT_REGISTRY);
     const heart = r.combat!.enemies[0];
     heart.defId = 'boss_corrupt_heart';
@@ -2705,7 +2714,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(run.screen).toBe('shop');
     const shopAInitialIds = run.shop!.items.map((i) => i.id);
     const boughtId = shopAInitialIds[0];
-    run = buyShopItem(run, boughtId);
+    run = buyShopItem(run, boughtId, CONTENT_REGISTRY);
     expect(run.shop!.items[0].sold).toBe(true);
     const cardToPurify = run.deck[0].uid;
     run = purifyCardAtShop(run, cardToPurify);

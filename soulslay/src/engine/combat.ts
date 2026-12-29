@@ -1,3 +1,4 @@
+import { CARDS } from '../data/cards';
 import {
   computeArcanaBonus,
   computeBaseEnergy,
@@ -10,13 +11,35 @@ import {
   computeStartingBlock,
   computeStatusDamageReduction,
 } from './attributes';
-import { isCardInClassPool, resolveCard } from './cards';
+import { canUpgradeCard, getClassArchetype, isCardInClassPool, resolveCard } from './cards';
 import { GATE_BOSS_UNLOCK_LABELS } from './mapGen';
-import { getEquippedRelics, getRelicLevel, getRelicValue } from './relics';
+import {
+  getBeatingRemnantCap,
+  getCalipersMaxBlockLoss,
+  getCardRewardChoiceCount,
+  getChemicalXBonus,
+  getEliteRelicDropCount,
+  getEternalFeatherHeal,
+  getEquippedRelics,
+  getGoldPlatedCablesExtraTriggers,
+  getMagicFlowerHealPercent,
+  getOddMushroomVulnerablePercent,
+  getPaperKraneWeakPercent,
+  getPaperPhrogVulnerablePercent,
+  getPenNibDamagePercent,
+  getRelicLevel,
+  getRelicValue,
+  getStrangeSpoonDiscardChancePercent,
+  getStrikeDummyBonus,
+  getTheBootMinDamage,
+  getVelvetChokerCardLimit,
+  isStrikeCardName,
+} from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import type {
   AttackVfxStyle,
+  CardDef,
   CardInstance,
   CardType,
   CombatState,
@@ -26,7 +49,10 @@ import type {
   MapNode,
   OrbInstance,
   OrbType,
+  RelicDef,
   RelicHook,
+  RelicInstance,
+  RewardRelicDrop,
   RewardState,
   StatusId,
   StatusMap,
@@ -56,6 +82,7 @@ const DEBUFF_STATUSES = new Set<StatusId>([
   'doom',
   'mark',
   'strength_down',
+  'dexterity_down',
   'bias',
   'wraith_form',
   'no_draw',
@@ -63,9 +90,30 @@ const DEBUFF_STATUSES = new Set<StatusId>([
   'choked',
   'talk_to_the_hand',
   'corpse_explosion',
+  'confused',
 ]);
 
 const STAT_DEBUFFABLE = new Set<StatusId>(['strength', 'dexterity', 'focus_orb']);
+
+function cleansePlayerDebuffs(combat: CombatState): StatusId[] {
+  const cleansed: StatusId[] = [];
+  for (const status of DEBUFF_STATUSES) {
+    if ((combat.playerStatuses[status] ?? 0) > 0) {
+      delete combat.playerStatuses[status];
+      cleansed.push(status);
+    }
+  }
+  for (const stat of STAT_DEBUFFABLE) {
+    if ((combat.playerStatuses[stat] ?? 0) < 0) {
+      delete combat.playerStatuses[stat];
+      cleansed.push(stat);
+    }
+  }
+  if (cleansed.includes('vulnerable')) {
+    combat.playerVulnerableJustApplied = false;
+  }
+  return cleansed;
+}
 
 function addStatus(
   map: StatusMap,
@@ -85,10 +133,108 @@ function addStatus(
   const next = (map[status] ?? 0) + amount;
   if (next === 0 || (next < 0 && !STAT_DEBUFFABLE.has(status))) {
     delete map[status];
+  } else if (status === 'colossus' || status === 'unmovable' || status === 'double_damage') {
+    map[status] = 1;
   } else {
     map[status] = next;
   }
   return true;
+}
+
+interface ApplyPlayerStatusResult {
+  applied: boolean;
+  blockedBy: 'ginger' | 'turnip' | 'artifact' | null;
+}
+
+function applyPlayerStatus(
+  state: GameState,
+  combat: CombatState,
+  status: StatusId,
+  amount: number,
+  bypassArtifact = false,
+): ApplyPlayerStatusResult {
+  if (amount === 0) return { applied: false, blockedBy: null };
+  if (status === 'weak' && amount > 0) {
+    const ginger = getEquippedRelics(state).find((r) => r.defId === 'ginger');
+    if (ginger) {
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: ginger.defId });
+      return { applied: false, blockedBy: 'ginger' };
+    }
+  }
+  if (status === 'frail' && amount > 0) {
+    const turnip = getEquippedRelics(state).find((r) => r.defId === 'turnip');
+    if (turnip) {
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: turnip.defId });
+      return { applied: false, blockedBy: 'turnip' };
+    }
+  }
+  const applied = addStatus(combat.playerStatuses, status, amount, bypassArtifact);
+  return {
+    applied,
+    blockedBy: applied ? null : 'artifact',
+  };
+}
+
+function applyEnemyStatus(
+  state: GameState,
+  combat: CombatState,
+  enemy: EnemyInstance,
+  status: StatusId,
+  amount: number,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): boolean {
+  const applied = addStatus(enemy.statuses, status, amount);
+  if (applied && status === 'vulnerable' && amount > 0) {
+    const vicious = combat.playerStatuses.vicious ?? 0;
+    if (vicious > 0) {
+      const drawn = drawCards(state, combat, registry, rng, vicious);
+      if (drawn.length > 0) {
+        combat.log.push(`Vicious drew ${drawn.length} card(s)!`);
+      }
+    }
+    if (enemy.hp > 0) {
+      const belt = getEquippedRelics(state).find((r) => r.defId === 'champion_belt');
+      const beltDef = belt ? registry.relics[belt.defId] : undefined;
+      if (belt && beltDef) {
+        const weakAmt = getRelicValue(beltDef, belt.copies);
+        if (weakAmt > 0) {
+          const weakApplied = applyEnemyStatus(state, combat, enemy, 'weak', weakAmt, registry, rng);
+          if (weakApplied) {
+            pushVfx(state, combat, { kind: 'relic_proc', relicId: beltDef.id });
+            pushVfx(state, combat, {
+              kind: 'status_applied',
+              targetId: enemy.uid,
+              status: 'weak',
+              value: weakAmt,
+            });
+            combat.log.push(`${beltDef.name}: Applied ${weakAmt} Weak to ${enemy.name}.`);
+          } else {
+            combat.log.push(`${beltDef.name}: ${enemy.name}'s Artifact negated Weak!`);
+          }
+        }
+      }
+    }
+  }
+  return applied;
+}
+
+function isColorlessOrForgedCard(def: CardDef | undefined): boolean {
+  if (!def) return false;
+  if (def.type === 'curse' || def.type === 'status') return false;
+  return def.archetype === 'colorless' || def.rarity === 'special' || def.id === 'sovereign_blade';
+}
+
+function onCombatCardCreated(
+  state: GameState,
+  combat: CombatState,
+  cardDefId: string,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  if (combat.result !== 'ongoing' || state.hp <= 0) return;
+  if (!isColorlessOrForgedCard(registry.cards[cardDefId])) return;
+  triggerRelics(state, combat, registry, rng, 'onCombatCardCreated');
 }
 
 function gainPlayerBlock(
@@ -97,15 +243,26 @@ function gainPlayerBlock(
   amount: number,
   registry: ContentRegistry,
   rng: SeededRng,
+  source: 'card' | 'other' = 'other',
 ): void {
   if (amount <= 0) return;
-  combat.block += amount;
-  pushVfx(state, combat, { kind: 'block', value: amount });
+  let finalAmount = amount;
+  if (
+    source === 'card' &&
+    (combat.playerStatuses.unmovable ?? 0) > 0 &&
+    !combat.firstCardBlockUsedThisTurn
+  ) {
+    finalAmount = amount * 2;
+    combat.firstCardBlockUsedThisTurn = true;
+  }
+  combat.block += finalAmount;
+  pushVfx(state, combat, { kind: 'block', value: finalAmount });
   const jugg = combat.playerStatuses.juggernaut ?? 0;
   if (jugg > 0) {
     const living = combat.enemies.filter((e) => e.hp > 0);
     if (living.length > 0) {
       applyDamageToEnemy(state, combat, rng.pick(living), jugg, false, registry, rng);
+      checkCombatEnd(state, combat, registry, rng);
     }
   }
 }
@@ -118,13 +275,29 @@ function onCardExhausted(
   rng: SeededRng,
 ): void {
   combat.exhaustPile.push(card);
+  combat.exhaustedCountThisCombat = (combat.exhaustedCountThisCombat ?? 0) + 1;
+  // Necronomicurse: if Exhausted during combat, immediately returns a copy to hand!
+  if (card.defId === 'necronomicurse' && combat.result === 'ongoing' && state.hp > 0) {
+    const copy: CardInstance = {
+      uid: nextUid(state, 'tmpcard'),
+      defId: 'necronomicurse',
+      upgrades: 0,
+    };
+    if (combat.hand.length < 10) {
+      combat.hand.push(copy);
+      combat.log.push('Necronomicurse returned a copy to your hand!');
+    } else {
+      combat.discardPile.push(copy);
+      combat.log.push('Necronomicurse returned a copy to your discard pile (hand full)!');
+    }
+  }
   const fnp = combat.playerStatuses.feel_no_pain ?? 0;
   if (fnp > 0) {
     gainPlayerBlock(state, combat, fnp, registry, rng);
   }
   const de = combat.playerStatuses.dark_embrace ?? 0;
   if (de > 0) {
-    drawCards(combat, rng, de);
+    drawCards(state, combat, registry, rng, de);
   }
   // Ironclad Sentinel: if Exhausted, gain 2 (3) Energy!
   if (card.defId === 'ic_sentinel') {
@@ -132,6 +305,32 @@ function onCardExhausted(
     combat.energy += gain;
     combat.log.push(`Sentinel exhausted: +${gain} Energy!`);
   }
+  if (combat.result === 'ongoing') {
+    triggerRelics(state, combat, registry, rng, 'onCardExhausted');
+  }
+}
+
+/** Places a played exhausting card into discardPile when Strange Spoon triggers; otherwise exhausts it. */
+function disposePlayedExhaustCard(
+  state: GameState,
+  combat: CombatState,
+  card: CardInstance,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  const spoon = getEquippedRelics(state).find((r) => r.defId === 'strange_spoon');
+  if (spoon) {
+    const def = registry.relics[spoon.defId];
+    const chancePct = def ? getRelicValue(def, spoon.copies) : getStrangeSpoonDiscardChancePercent(spoon.copies);
+    if (rng.chance(chancePct / 100)) {
+      combat.discardPile.push(card);
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: spoon.defId });
+      const cardName = registry.cards[card.defId]?.name ?? card.defId;
+      combat.log.push(`${def?.name ?? 'Strange Spoon'}: ${cardName} was discarded instead of Exhausted.`);
+      return;
+    }
+  }
+  onCardExhausted(state, combat, card, registry, rng);
 }
 
 function evokeOrb(
@@ -199,11 +398,24 @@ export function previewCardDamage(
   scaleArcana?: boolean,
   isShiv?: boolean,
   strengthMult = 1,
+  includeVigor = true,
+  includePenNib = includeVigor,
+  isStrike = false,
+  isAttack = includeVigor,
 ): number {
   let dmg = baseDamage;
   dmg += (combat.playerStatuses.strength ?? 0) * strengthMult;
+  if (includeVigor) {
+    dmg += combat.playerStatuses.vigor ?? 0;
+  }
   if (isShiv) {
     dmg += combat.playerStatuses.accuracy ?? 0;
+  }
+  if (isStrike) {
+    const strikeDummy = getEquippedRelics(state).find((r) => r.defId === 'strike_dummy');
+    if (strikeDummy) {
+      dmg += getStrikeDummyBonus(strikeDummy.copies);
+    }
   }
   if (scaleArcana) {
     dmg += computeArcanaBonus(state.attributes);
@@ -213,27 +425,116 @@ export function previewCardDamage(
   } else if (combat.stance === 'wrath') {
     dmg = Math.floor(dmg * 2);
   }
+  if (isAttack && (combat.playerStatuses.double_damage ?? 0) > 0) {
+    dmg = Math.floor(dmg * 2);
+  }
+  if (includePenNib) {
+    const penNib = getEquippedRelics(state).find((r) => r.defId === 'pen_nib');
+    if (penNib && (penNib.counter ?? 0) === 9) {
+      const pct = getPenNibDamagePercent(penNib.copies);
+      dmg = Math.floor((dmg * pct) / 100);
+    }
+  }
   if ((combat.playerStatuses.weak ?? 0) > 0) {
     dmg = Math.floor(dmg * 0.75);
   }
   if (target && (target.statuses.vulnerable ?? 0) > 0) {
-    dmg = Math.floor(dmg * 1.5);
+    const phrog = getEquippedRelics(state).find((r) => r.defId === 'paper_phrog');
+    if (phrog) {
+      const multPct = 100 + getPaperPhrogVulnerablePercent(phrog.copies);
+      dmg = Math.floor((dmg * multPct) / 100);
+    } else {
+      dmg = Math.floor(dmg * 1.5);
+    }
   }
   return Math.max(0, dmg);
+}
+
+function hasMedkitEquipped(state?: GameState): boolean {
+  return Boolean(state && getEquippedRelics(state).some((r) => r.defId === 'medkit'));
+}
+
+function isMedkitPlayableStatus(
+  state: GameState | undefined,
+  def: import('./types').CardDef,
+  resolved: ReturnType<typeof resolveCard>,
+): boolean {
+  return def.type === 'status' && resolved.unplayable && hasMedkitEquipped(state);
+}
+
+function hasBlueCandleEquipped(state?: GameState): boolean {
+  return Boolean(state && getEquippedRelics(state).some((r) => r.defId === 'blue_candle'));
+}
+
+function isBlueCandlePlayableCurse(
+  state: GameState | undefined,
+  def: import('./types').CardDef,
+  resolved: ReturnType<typeof resolveCard>,
+): boolean {
+  return def.type === 'curse' && resolved.unplayable && hasBlueCandleEquipped(state);
+}
+
+export function getEquippedChemicalXBonus(state?: GameState, registry?: ContentRegistry): number {
+  if (!state) return 0;
+  const chem = getEquippedRelics(state).find((r) => r.defId === 'chemical_x');
+  if (!chem) return 0;
+  const def = registry?.relics[chem.defId];
+  return def ? getRelicValue(def, chem.copies) : getChemicalXBonus(chem.copies);
+}
+
+function getVelvetChokerLimitInCombat(
+  state?: GameState,
+  registry?: ContentRegistry,
+): number | null {
+  if (!state) return null;
+  const choker = getEquippedRelics(state).find((r) => r.defId === 'velvet_choker');
+  if (!choker) return null;
+  const def = registry?.relics?.[choker.defId];
+  return def ? getRelicValue(def, choker.copies) : getVelvetChokerCardLimit(choker.copies);
+}
+
+function isVelvetChokerCardLimitReached(
+  combat: CombatState,
+  state?: GameState,
+  registry?: ContentRegistry,
+): boolean {
+  const limit = getVelvetChokerLimitInCombat(state, registry);
+  return limit !== null && combat.cardsPlayedThisTurn >= limit;
 }
 
 export function getEffectiveCardCost(
   combat: CombatState,
   card: CardInstance,
   def: import('./types').CardDef,
+  state?: GameState,
 ): number {
   const r = resolveCard(card, def);
   if (r.isXCost) return 0;
-  let cost = r.cost + (card.combatCostDelta ?? 0);
+  if (isMedkitPlayableStatus(state, def, r)) return 0;
+  if (isBlueCandlePlayableCurse(state, def, r)) return 0;
+  if ((combat.playerStatuses.corruption ?? 0) > 0 && r.type === 'skill') {
+    return 0;
+  }
+  if (card.turnCostOverride !== undefined) {
+    return Math.max(0, card.turnCostOverride);
+  }
+  if (card.freeUntilPlayed) {
+    return 0;
+  }
+  let cost = (card.combatCostOverride ?? r.cost) + (card.combatCostDelta ?? 0);
   if (card.defId === 'ic_blood_for_blood') {
     cost -= combat.hpLostCountThisCombat ?? 0;
   } else if (card.defId === 'si_eviscerate') {
     cost -= combat.discardedThisTurn ?? 0;
+  }
+  if (def.costReductionPerSkillThisTurn) {
+    cost -= combat.skillsPlayedThisTurn ?? 0;
+  }
+  if (def.costReductionPerExhaust) {
+    cost -= combat.exhaustedCountThisCombat ?? 0;
+  }
+  if (def.costIncreasePerHpLoss) {
+    cost += combat.hpLostCountThisCombat ?? 0;
   }
   return Math.max(0, cost);
 }
@@ -242,13 +543,17 @@ export function isCardPlayableInCombat(
   combat: CombatState,
   card: CardInstance,
   registry: ContentRegistry,
+  state?: GameState,
 ): boolean {
   if (combat.pendingChoice || combat.forceEndTurn) return false;
+  if (isVelvetChokerCardLimitReached(combat, state, registry)) return false;
   const def = registry.cards[card.defId];
   if (!def) return false;
   const r = resolveCard(card, def);
-  if (r.unplayable) return false;
-  if (!r.isXCost && getEffectiveCardCost(combat, card, def) > combat.energy) return false;
+  const medkitPlayable = isMedkitPlayableStatus(state, def, r);
+  const blueCandlePlayable = isBlueCandlePlayableCurse(state, def, r);
+  if (r.unplayable && !medkitPlayable && !blueCandlePlayable) return false;
+  if (!r.isXCost && getEffectiveCardCost(combat, card, def, state) > combat.energy) return false;
   if (r.starCost > 0 && r.starCost > combat.stars) return false;
   if (r.requireAllAttacks) {
     const allAtk = combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack');
@@ -266,12 +571,60 @@ export function isCardPlayableInCombat(
   return true;
 }
 
-export function previewCardBlock(state: GameState, combat: CombatState, baseBlock: number): number {
+function computeBaseCardBlock(state: GameState, combat: CombatState, baseBlock: number): number {
   let blk = baseBlock + computeCardBlockBonus(state.attributes) + (combat.playerStatuses.dexterity ?? 0);
   if ((combat.playerStatuses.frail ?? 0) > 0) {
     blk = Math.floor(blk * 0.75);
   }
   return Math.max(0, blk);
+}
+
+export function previewCardBlock(
+  state: GameState,
+  combat: CombatState,
+  baseBlock: number,
+  includeUnmovable = true,
+): number {
+  let blk = computeBaseCardBlock(state, combat, baseBlock);
+  if (
+    includeUnmovable &&
+    blk > 0 &&
+    (combat.playerStatuses.unmovable ?? 0) > 0 &&
+    !combat.firstCardBlockUsedThisTurn
+  ) {
+    blk *= 2;
+  }
+  return blk;
+}
+
+function applyEnemyWeakDamageReduction(dmg: number, state?: GameState): number {
+  const krane = state
+    ? getEquippedRelics(state).find((r) => r.defId === 'paper_krane')
+    : undefined;
+  if (krane) {
+    const multPct = Math.max(0, 100 - getPaperKraneWeakPercent(krane.copies));
+    return Math.floor((dmg * multPct) / 100);
+  }
+  return Math.floor(dmg * 0.75);
+}
+
+function applyPlayerVulnerableDamageIncrease(
+  dmg: number,
+  state?: GameState,
+  registry?: ContentRegistry,
+): number {
+  const mushroom = state
+    ? getEquippedRelics(state).find((r) => r.defId === 'odd_mushroom')
+    : undefined;
+  if (mushroom) {
+    const resolvedRegistry = registry ?? ((state as any)?.registry as ContentRegistry | undefined);
+    const def = resolvedRegistry?.relics?.['odd_mushroom'];
+    const extraPct = def
+      ? getRelicValue(def, mushroom.copies)
+      : getOddMushroomVulnerablePercent(mushroom.copies);
+    return Math.floor((dmg * (100 + extraPct)) / 100);
+  }
+  return Math.floor(dmg * 1.5);
 }
 
 /**
@@ -282,6 +635,7 @@ export function previewCardBlock(state: GameState, combat: CombatState, baseBloc
 export function previewEnemyIntentDamage(
   combat: CombatState,
   enemy: EnemyInstance,
+  state?: GameState,
 ): { base: number; effective: number; hits: number } | null {
   const intent = enemy.currentIntent;
   if (!intent.damage) return null;
@@ -289,13 +643,16 @@ export function previewEnemyIntentDamage(
   const hits = intent.hits ?? 1;
   let dmg = Math.max(0, base + (enemy.statuses.strength ?? 0));
   if ((enemy.statuses.weak ?? 0) > 0) {
-    dmg = Math.floor(dmg * 0.75);
+    dmg = applyEnemyWeakDamageReduction(dmg, state);
   }
   if (combat.stance === 'wrath') {
     dmg = Math.floor(dmg * 2);
   }
   if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
-    dmg = Math.floor(dmg * 1.5);
+    dmg = applyPlayerVulnerableDamageIncrease(dmg, state);
+  }
+  if ((combat.playerStatuses.colossus ?? 0) > 0 && (enemy.statuses.vulnerable ?? 0) > 0) {
+    dmg = Math.floor(dmg * 0.5);
   }
   if ((combat.playerStatuses.intangible ?? 0) > 0 && dmg > 1) {
     dmg = 1;
@@ -309,12 +666,14 @@ export interface LiveCardMetrics {
   liveDamage?: number;
   baseBlock?: number;
   liveBlock?: number;
+  baseHeal?: number;
+  liveHeal?: number;
   liveCost?: number;
   isLethal?: boolean;
 }
 
 /**
- * Computes live effective damage/block numbers AND whether this card will slay `target`.
+ * Computes live effective damage/block/heal numbers AND whether this card will slay `target`.
  */
 export function computeLiveCardMetrics(
   state: GameState,
@@ -322,18 +681,37 @@ export function computeLiveCardMetrics(
   card: CardInstance,
   def: import('./types').CardDef,
   target: EnemyInstance | null,
+  registry?: ContentRegistry,
 ): LiveCardMetrics {
   const r = resolveCard(card, def);
+  const includeVigor = r.type === 'attack';
+  const isStrike = isStrikeCardName(r.name);
   let desc = r.description;
   let baseDamage: number | undefined;
   let liveDamage: number | undefined;
   let baseBlock: number | undefined;
   let liveBlock: number | undefined;
-  const liveCost = r.isXCost ? undefined : getEffectiveCardCost(combat, card, def);
-  let totalProjectedDmg = 0;
-  let totalUnblockableDmg = 0;
+  let baseHeal: number | undefined;
+  let liveHeal: number | undefined;
+  const liveCost = r.isXCost ? undefined : getEffectiveCardCost(combat, card, def, state);
+  const chemXBonus = r.isXCost ? getEquippedChemicalXBonus(state) : 0;
+  const xPreviewValue = r.isXCost ? combat.energy + chemXBonus : 0;
+  let xPreviewAnnotated = false;
+  const projectedHits: Array<{ amount: number; ignoreBlock: boolean; isAttack: boolean }> = [];
+  const pushProjectedHits = (
+    amount: number,
+    count = 1,
+    ignoreBlock = false,
+    isAttack = r.type === 'attack',
+  ) => {
+    const clamped = Math.max(0, amount);
+    for (let i = 0; i < count; i++) {
+      projectedHits.push({ amount: clamped, ignoreBlock, isAttack });
+    }
+  };
   let isJudgmentLethal = false;
   let pendingMarkOnTarget = 0;
+  let unmovableConsumedInPreview = false;
 
   for (const step of r.effects) {
     if (step.kind === 'damage') {
@@ -346,6 +724,10 @@ export function computeLiveCardMetrics(
         step.scaleArcana,
         step.isShiv,
         step.strengthMult ?? 1,
+        includeVigor,
+        includeVigor,
+        isStrike,
+        includeVigor,
       );
       if (baseDamage === undefined) {
         baseDamage = step.amount;
@@ -357,15 +739,15 @@ export function computeLiveCardMetrics(
           );
         }
       }
-      const mult = step.xTimes ? combat.energy : (step.times ?? 1);
-      if (step.ignoreBlock) {
-        totalUnblockableDmg += live * mult;
-      } else {
-        totalProjectedDmg += live * mult;
+      const mult = step.xTimes ? xPreviewValue : (step.times ?? 1);
+      if (step.xTimes) {
+        desc = `${desc} (${live}×${mult})`;
+        xPreviewAnnotated = true;
       }
+      pushProjectedHits(live, mult, Boolean(step.ignoreBlock));
     } else if (step.kind === 'damage_per_enemy') {
       const livingCount = combat.enemies.filter((e) => e.hp > 0).length;
-      const perHit = previewCardDamage(state, combat, step.amount, target, false);
+      const perHit = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.amount;
         liveDamage = perHit;
@@ -373,85 +755,115 @@ export function computeLiveCardMetrics(
           desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${perHit}`);
         }
       }
-      totalProjectedDmg += perHit * livingCount;
+      pushProjectedHits(perHit, livingCount);
       if (livingCount > 0) desc = `${desc} (${perHit}×${livingCount})`;
     } else if (step.kind === 'damage_per_strike') {
       const allCards = [...combat.hand, ...combat.drawPile, ...combat.discardPile];
       const strikeCount = allCards.filter((c) => c.defId.toLowerCase().includes('strike')).length;
       const raw = step.base + strikeCount * step.perStrike;
-      const live = previewCardDamage(state, combat, raw, target, false);
+      const live = previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       baseDamage = step.base;
       liveDamage = live;
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_per_frost_channeled') {
       const raw = combat.frostChanneledThisCombat * step.multiplier;
-      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
-      totalProjectedDmg += live;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor) : 0;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_per_lightning_channeled') {
       const hits = combat.lightningChanneledThisCombat;
-      const perHit = previewCardDamage(state, combat, step.perHit, target, false);
-      totalProjectedDmg += perHit * hits;
+      const perHit = previewCardDamage(state, combat, step.perHit, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
+      pushProjectedHits(perHit, hits);
       desc = `${desc} (${perHit}×${hits})`;
     } else if (step.kind === 'damage_equal_block') {
-      const live = previewCardDamage(state, combat, combat.block, target, false);
+      const live = previewCardDamage(state, combat, combat.block, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       baseDamage = combat.block;
       liveDamage = live;
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_claw') {
       const base = step.base + combat.clawBonus;
-      const live = previewCardDamage(state, combat, base, target, false);
+      const live = previewCardDamage(state, combat, base, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       baseDamage = step.base;
       liveDamage = live;
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       if (live !== step.base) {
         desc = desc.replace(new RegExp(`\\b${step.base}\\b(?=\\s+damage)`), `${live}`);
       }
     } else if (step.kind === 'damage_sovereign_blade') {
       const base = step.base + (combat.playerStatuses.forge ?? 0);
-      const live = previewCardDamage(state, combat, base, target, true);
+      const live = previewCardDamage(state, combat, base, target, true, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       baseDamage = step.base;
       liveDamage = live;
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       desc = `Retain. Deal ${live} damage.`;
     } else if (step.kind === 'damage_per_orb') {
-      const perHit = previewCardDamage(state, combat, step.amount, target, false);
+      const perHit = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       const total = perHit * combat.orbs.length;
-      totalProjectedDmg += total;
+      pushProjectedHits(perHit, combat.orbs.length);
       if (combat.orbs.length > 0) desc = `${desc} (${total} total)`;
     } else if (step.kind === 'damage_per_attack_played') {
       const hits = combat.attacksPlayedThisTurn;
-      const perHit = previewCardDamage(state, combat, step.amount, target, false);
-      totalProjectedDmg += perHit * hits;
+      const perHit = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
+      pushProjectedHits(perHit, hits);
       desc = `${desc} (${perHit}×${hits})`;
+    } else if (step.kind === 'damage_per_skill_in_hand') {
+      const cardDefs = registry?.cards ?? CARDS;
+      const skillCount = combat.hand.filter((c) => {
+        if (c.uid === card.uid) return false;
+        const d = cardDefs[c.defId];
+        return d ? resolveCard(c, d).type === 'skill' : false;
+      }).length;
+      const scaledAmt = Math.max(0, step.amount + (card.combatDamageDelta ?? 0));
+      const perHit = previewCardDamage(
+        state,
+        combat,
+        scaledAmt,
+        target,
+        false,
+        false,
+        1,
+        includeVigor,
+        includeVigor,
+        isStrike,
+        includeVigor,
+      );
+      if (baseDamage === undefined) {
+        baseDamage = step.amount;
+        liveDamage = perHit;
+        if (perHit !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${perHit}`);
+        }
+      }
+      pushProjectedHits(perHit, skillCount);
+      desc = `${desc} (${perHit}×${skillCount})`;
     } else if (step.kind === 'osty_attack') {
       const raw = combat.ostyHp + (step.bonus ?? 0);
-      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
-      totalProjectedDmg += live;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor) : 0;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_brilliance') {
       const raw = step.base + combat.mantraGainedThisCombat;
-      const live = previewCardDamage(state, combat, raw, target, false);
+      const live = previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.base;
         liveDamage = live;
       }
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_on_kill') {
-      const live = previewCardDamage(state, combat, step.amount, target, step.scaleArcana);
+      const live = previewCardDamage(state, combat, step.amount, target, step.scaleArcana, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.amount;
         liveDamage = live;
       }
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
       if (live !== step.amount) {
         desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
       }
     } else if (step.kind === 'damage_gain_unblocked_block') {
-      const live = previewCardDamage(state, combat, step.amount, target, false);
+      const live = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.amount;
         liveDamage = live;
@@ -459,17 +871,45 @@ export function computeLiveCardMetrics(
           desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
         }
       }
-      totalProjectedDmg += live;
+      pushProjectedHits(live);
     } else if (step.kind === 'damage_if_status') {
-      const live = previewCardDamage(state, combat, step.amount, target, false);
+      const live = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (live !== step.amount) {
         desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+damage)`), `${live}`);
       }
       if (target && (target.statuses[step.status] ?? 0) > 0) {
-        totalProjectedDmg += live;
+        pushProjectedHits(live);
+      }
+    } else if (step.kind === 'damage_plus_per_status') {
+      const stacks = target ? Math.max(0, target.statuses[step.status] ?? 0) : 0;
+      const raw = Math.max(0, step.base + stacks * step.perStack + (card.combatDamageDelta ?? 0));
+      const live = previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
+      if (baseDamage === undefined) {
+        baseDamage = step.base;
+        liveDamage = live;
+      }
+      pushProjectedHits(live);
+      if (target) {
+        desc = `${desc} (${live} dmg)`;
+      } else if (live !== step.base) {
+        desc = desc.replace(new RegExp(`\\b${step.base}\\b(?=\\s+damage)`), `${live}`);
+      }
+    } else if (step.kind === 'strength_per_target_status') {
+      if (target) {
+        const stacks = Math.max(0, target.statuses[step.status] ?? 0);
+        const gain = stacks * step.perStack;
+        desc = `${desc} (+${gain} Str)`;
       }
     } else if (step.kind === 'draw_and_block_if_skill') {
-      const live = previewCardBlock(state, combat, step.amount);
+      const canDraw =
+        (combat.playerStatuses.no_draw ?? 0) <= 0 &&
+        (combat.drawPile.length > 0 || combat.discardPile.length > 0);
+      const live = previewCardBlock(
+        state,
+        combat,
+        step.amount,
+        canDraw && !unmovableConsumedInPreview,
+      );
       if (baseBlock === undefined) {
         baseBlock = step.amount;
         liveBlock = live;
@@ -479,20 +919,26 @@ export function computeLiveCardMetrics(
       }
     } else if (step.kind === 'block_per_hand_card') {
       const otherCards = combat.hand.filter((c) => c.uid !== card.uid).length;
-      const total = otherCards > 0 ? previewCardBlock(state, combat, otherCards * step.amount) : 0;
+      const total =
+        otherCards > 0
+          ? previewCardBlock(state, combat, otherCards * step.amount, !unmovableConsumedInPreview)
+          : 0;
+      if (total > 0) {
+        unmovableConsumedInPreview = true;
+      }
       desc = `${desc} (${total} Block)`;
     } else if (step.kind === 'spend_stars_damage') {
       const raw = combat.stars >= step.minStars ? combat.stars * step.damagePerStar : 0;
-      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true) : 0;
-      totalProjectedDmg += live;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, true, false, 1, includeVigor, includeVigor, isStrike, includeVigor) : 0;
+      pushProjectedHits(live);
       desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'damage_per_status') {
       const stacks = target ? (target.statuses[step.status] ?? 0) : 0;
-      const live = stacks > 0 ? previewCardDamage(state, combat, stacks * step.multiplier, target, true) : 0;
-      totalProjectedDmg += live;
+      const live = stacks > 0 ? previewCardDamage(state, combat, stacks * step.multiplier, target, true, false, 1, includeVigor, includeVigor, isStrike, includeVigor) : 0;
+      pushProjectedHits(live);
       if (target) desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'random_enemy_damage') {
-      const live = previewCardDamage(state, combat, step.amount, target, false);
+      const live = previewCardDamage(state, combat, step.amount, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.amount;
         liveDamage = live;
@@ -502,11 +948,11 @@ export function computeLiveCardMetrics(
       }
       const livingCount = combat.enemies.filter((e) => e.hp > 0).length;
       if (livingCount <= 1) {
-        totalProjectedDmg += live * step.times;
+        pushProjectedHits(live, step.times);
       }
     } else if (step.kind === 'exhaust_hand_damage') {
       const otherCards = combat.hand.filter((c) => c.uid !== card.uid).length;
-      const perCardLive = previewCardDamage(state, combat, step.perCard, target, false);
+      const perCardLive = previewCardDamage(state, combat, step.perCard, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor);
       if (baseDamage === undefined) {
         baseDamage = step.perCard;
         liveDamage = perCardLive;
@@ -514,28 +960,40 @@ export function computeLiveCardMetrics(
           desc = desc.replace(new RegExp(`\\b${step.perCard}\\b(?=\\s+damage)`), `${perCardLive}`);
         }
       }
-      totalProjectedDmg += perCardLive * otherCards;
+      pushProjectedHits(perCardLive, otherCards);
       desc = `${desc} (${perCardLive}×${otherCards})`;
     } else if (step.kind === 'second_wind') {
-      const perCardBlk = previewCardBlock(state, combat, step.blockPerCard);
+      const perCardBlk = previewCardBlock(state, combat, step.blockPerCard, false);
       if (baseBlock === undefined) {
         baseBlock = step.blockPerCard;
         liveBlock = perCardBlk;
-        if (perCardBlk !== step.blockPerCard) {
-          desc = desc.replace(new RegExp(`\\b${step.blockPerCard}\\b(?=\\s+Block)`), `${perCardBlk}`);
-        }
+      }
+      if (perCardBlk !== step.blockPerCard) {
+        desc = desc.replace(new RegExp(`\\b${step.blockPerCard}\\b(?=\\s+Block)`), `${perCardBlk}`);
+      }
+      if (
+        perCardBlk > 0 &&
+        (combat.playerStatuses.unmovable ?? 0) > 0 &&
+        !combat.firstCardBlockUsedThisTurn &&
+        !unmovableConsumedInPreview
+      ) {
+        desc = `${desc} (+${perCardBlk} on 1st)`;
+        unmovableConsumedInPreview = true;
       }
     } else if (step.kind === 'if_stance') {
       const activeBranch = combat.stance === step.stance ? step.then : (step.elseSteps ?? []);
       for (const sub of step.then) {
         if (sub.kind === 'block') {
-          const live = previewCardBlock(state, combat, sub.amount);
+          const live = previewCardBlock(state, combat, sub.amount, !unmovableConsumedInPreview);
           if (live !== sub.amount) {
             desc = desc.replace(new RegExp(`\\b${sub.amount}\\b(?=\\s+(?:additional\\s+)?Block)`), `${live}`);
           }
           if (baseBlock === undefined) {
             baseBlock = sub.amount;
             liveBlock = live;
+          }
+          if (activeBranch.includes(sub) && live > 0) {
+            unmovableConsumedInPreview = true;
           }
         } else if (sub.kind === 'damage') {
           const live = previewCardDamage(
@@ -546,6 +1004,10 @@ export function computeLiveCardMetrics(
             sub.scaleArcana,
             sub.isShiv,
             sub.strengthMult ?? 1,
+            includeVigor,
+            includeVigor,
+            isStrike,
+            includeVigor,
           );
           if (live !== sub.amount) {
             desc = desc.replace(
@@ -554,31 +1016,61 @@ export function computeLiveCardMetrics(
             );
           }
           if (activeBranch.includes(sub)) {
-            if (sub.ignoreBlock) {
-              totalUnblockableDmg += live;
-            } else {
-              totalProjectedDmg += live;
-            }
+            pushProjectedHits(live, 1, Boolean(sub.ignoreBlock));
           }
         }
       }
     } else if (step.kind === 'damage_per_exhaust') {
       const raw = combat.exhaustPile.length * step.multiplier;
-      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false) : 0;
-      totalProjectedDmg += live;
+      const live = raw > 0 ? previewCardDamage(state, combat, raw, target, false, false, 1, includeVigor, includeVigor, isStrike, includeVigor) : 0;
+      pushProjectedHits(live);
       if (raw > 0) desc = `${desc} (${live} dmg)`;
     } else if (step.kind === 'block' || step.kind === 'block_if_no_block') {
       const scaledAmt = Math.max(0, step.amount + (card.combatBlockDelta ?? 0));
-      const live = previewCardBlock(state, combat, scaledAmt);
-      if (baseBlock === undefined) {
-        baseBlock = step.amount;
-        liveBlock = live;
+      if (step.kind === 'block' && step.xTimes) {
+        const perHitBase = previewCardBlock(state, combat, scaledAmt, false);
+        if (perHitBase !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${perHitBase}`);
+        }
+        const xHits = xPreviewValue;
+        const willDoubleFirst =
+          xHits > 0 &&
+          perHitBase > 0 &&
+          (combat.playerStatuses.unmovable ?? 0) > 0 &&
+          !combat.firstCardBlockUsedThisTurn &&
+          !unmovableConsumedInPreview;
+        const total =
+          xHits > 0 ? (willDoubleFirst ? perHitBase * 2 : perHitBase) + perHitBase * (xHits - 1) : 0;
+        if (willDoubleFirst) {
+          unmovableConsumedInPreview = true;
+        }
+        desc = `${desc} (${total} Block)`;
+        xPreviewAnnotated = true;
+        if (baseBlock === undefined) {
+          baseBlock = step.amount;
+          liveBlock = total;
+        }
+      } else {
+        const canTrigger = step.kind === 'block' || combat.block === 0;
+        const live = previewCardBlock(
+          state,
+          combat,
+          scaledAmt,
+          canTrigger && !unmovableConsumedInPreview,
+        );
+        if (canTrigger && live > 0) {
+          unmovableConsumedInPreview = true;
+        }
         if (live !== step.amount) {
           desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
         }
+        if (baseBlock === undefined) {
+          baseBlock = step.amount;
+          liveBlock = live;
+        }
       }
     } else if (step.kind === 'next_turn_block') {
-      const live = previewCardBlock(state, combat, step.amount);
+      const live = previewCardBlock(state, combat, step.amount, false);
       if (live !== step.amount) {
         desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`), `${live}`);
       }
@@ -594,14 +1086,32 @@ export function computeLiveCardMetrics(
       if (target && target.hp > 0) {
         const projectedMarks = (target.statuses.mark ?? 0) + pendingMarkOnTarget;
         if (projectedMarks > 0) {
-          totalUnblockableDmg += projectedMarks;
+          pushProjectedHits(projectedMarks, 1, true, false);
           desc = `${desc} (${projectedMarks} dmg)`;
+        }
+      }
+    } else if (step.kind === 'heal') {
+      const live = computeCombatHealAmount(state, step.amount).amount;
+      if (baseHeal === undefined) {
+        baseHeal = step.amount;
+        liveHeal = live;
+        if (live !== step.amount) {
+          desc = desc.replace(new RegExp(`\\b${step.amount}\\b(?=\\s+HP)`), `${live}`);
         }
       }
     } else if (step.kind === 'judgment_execute') {
       if (target && target.hp > 0 && target.hp <= step.threshold) {
         isJudgmentLethal = true;
       }
+    } else if (
+      chemXBonus > 0 &&
+      !xPreviewAnnotated &&
+      ((step.kind === 'apply_status' && step.xTimes) ||
+        (step.kind === 'channel_orb' && step.xTimes) ||
+        ((step.kind === 'next_turn_draw' || step.kind === 'next_turn_energy') && step.xTimes))
+    ) {
+      desc = `${desc} (X=${xPreviewValue})`;
+      xPreviewAnnotated = true;
     }
   }
 
@@ -609,19 +1119,54 @@ export function computeLiveCardMetrics(
   if (target && target.hp > 0) {
     if (isJudgmentLethal) {
       isLethal = true;
-    } else if (totalProjectedDmg > 0 || totalUnblockableDmg > 0) {
-      const unblocked = Math.max(0, totalProjectedDmg - target.block) + totalUnblockableDmg;
-      const effectiveHpLoss =
-        target.defId === 'boss_corrupt_heart'
-          ? Math.min(unblocked, Math.max(0, 200 - combat.heartDamageThisTurn))
-          : unblocked;
+    } else if (projectedHits.some((h) => h.amount > 0)) {
+      const bootInst = getEquippedRelics(state).find((rel) => rel.defId === 'the_boot');
+      const bootMin = bootInst ? getTheBootMinDamage(bootInst.copies) : 0;
+      let simBlock = target.block;
+      let simHeartDmg = combat.heartDamageThisTurn;
+      let effectiveHpLoss = 0;
+
+      for (const hit of projectedHits) {
+        let remaining = Math.max(0, hit.amount);
+        if (!hit.ignoreBlock && simBlock > 0) {
+          const blocked = Math.min(simBlock, remaining);
+          simBlock -= blocked;
+          remaining -= blocked;
+        }
+        if (
+          hit.isAttack &&
+          bootMin > 0 &&
+          remaining > 0 &&
+          remaining < bootMin &&
+          !(target.defId === 'boss_corrupt_heart' && simHeartDmg >= 200)
+        ) {
+          remaining = bootMin;
+        }
+        if (target.defId === 'boss_corrupt_heart' && remaining > 0) {
+          const allowed = Math.max(0, 200 - simHeartDmg);
+          remaining = Math.min(remaining, allowed);
+          simHeartDmg += remaining;
+        }
+        effectiveHpLoss += remaining;
+      }
+
       const remainingHp = target.hp - effectiveHpLoss;
       const doom = target.statuses.doom ?? 0;
       isLethal = effectiveHpLoss > 0 && (remainingHp <= 0 || (doom > 0 && doom >= remainingHp));
     }
   }
 
-  return { description: desc, baseDamage, liveDamage, baseBlock, liveBlock, liveCost, isLethal };
+  return {
+    description: desc,
+    baseDamage,
+    liveDamage,
+    baseBlock,
+    liveBlock,
+    baseHeal,
+    liveHeal,
+    liveCost,
+    isLethal,
+  };
 }
 
 /**
@@ -633,25 +1178,50 @@ export function formatLiveCardDescription(
   card: CardInstance,
   def: import('./types').CardDef,
   target: EnemyInstance | null,
+  registry?: ContentRegistry,
 ): string {
-  return computeLiveCardMetrics(state, combat, card, def, target).description;
+  return computeLiveCardMetrics(state, combat, card, def, target, registry).description;
 }
 
-function drawCards(combat: CombatState, rng: SeededRng, count: number): CardInstance[] {
+function drawCards(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+  count: number,
+): CardInstance[] {
   const drawn: CardInstance[] = [];
+  if (combat.result !== 'ongoing') return drawn;
   if ((combat.playerStatuses.no_draw ?? 0) > 0) return drawn;
   const MAX_HAND = 10;
-  for (let i = 0; i < count; i++) {
+  const MAX_ITERATIONS = 20;
+  let remaining = Math.max(0, count);
+  let iterations = 0;
+  while (remaining > 0 && iterations < MAX_ITERATIONS) {
+    remaining--;
+    iterations++;
+    if (combat.result !== 'ongoing') break;
     if (combat.hand.length >= MAX_HAND) break;
+    if ((combat.playerStatuses.no_draw ?? 0) > 0) break;
     if (combat.drawPile.length === 0) {
       if (combat.discardPile.length === 0) break;
-      combat.drawPile = rng.shuffle(combat.discardPile);
-      combat.discardPile = [];
+      shuffleDiscardIntoDrawPile(state, combat, registry, rng);
     }
     const card = combat.drawPile.pop();
     if (card) {
       combat.hand.push(card);
       drawn.push(card);
+      const def = registry.cards[card.defId];
+      const resolved = def ? resolveCard(card, def) : null;
+      // Confused (Snecko Eye): randomize drawn card's cost to 0..3 (skip X-cost and Unplayable cards)
+      if (
+        (combat.playerStatuses.confused ?? 0) > 0 &&
+        resolved &&
+        !resolved.isXCost &&
+        !resolved.unplayable
+      ) {
+        card.combatCostOverride = rng.int(0, 3);
+      }
       // StS Void Status: lose 1 Energy when drawn!
       if (card.defId === 'void_status' || card.defId === 'void') {
         combat.energy = Math.max(0, combat.energy - 1);
@@ -660,15 +1230,252 @@ function drawCards(combat: CombatState, rng: SeededRng, count: number): CardInst
       // StS Endless Agony: whenever you draw this card, add a copy of it to your hand!
       if (card.defId === 'si_endless_agony' && combat.hand.length < MAX_HAND) {
         combat.hand.push({
-          uid: `${card.uid}_agony_${combat.turn}_${combat.hand.length}_${rng.int(0, 99999)}`,
+          uid: nextUid(state, 'tmpcard'),
           defId: card.defId,
           upgrades: card.upgrades,
+          ...(card.combatCostOverride !== undefined
+            ? { combatCostOverride: card.combatCostOverride }
+            : {}),
+          ...(card.freeUntilPlayed ? { freeUntilPlayed: true } : {}),
+          ...(card.ancientEmpowered ? { ancientEmpowered: true } : {}),
         });
         combat.log.push('Endless Agony duplicated into your hand!');
+      }
+      // Ironclad Evolve: whenever you draw a Status card, draw Evolve extra card(s)
+      const evolve = combat.playerStatuses.evolve ?? 0;
+      if (def?.type === 'status' && evolve > 0 && (combat.playerStatuses.no_draw ?? 0) <= 0) {
+        remaining += evolve;
+        combat.log.push(`Evolve triggered on ${def.name}: +${evolve} draw(s)!`);
+      }
+      // Ironclad Fire Breathing: whenever you draw a Status or Curse card, deal AoE damage to ALL living enemies
+      const fireBreathing = combat.playerStatuses.fire_breathing ?? 0;
+      if (
+        (def?.type === 'status' || def?.type === 'curse') &&
+        fireBreathing > 0 &&
+        combat.result === 'ongoing'
+      ) {
+        let hitAny = false;
+        for (const enemy of combat.enemies) {
+          if (enemy.hp > 0) {
+            hitAny = true;
+            applyDamageToEnemy(state, combat, enemy, fireBreathing, false, registry, rng, 'fire', false);
+          }
+        }
+        if (hitAny) {
+          combat.log.push(`Fire Breathing dealt ${fireBreathing} damage to ALL enemies!`);
+          checkCombatEnd(state, combat, registry, rng);
+          if ((combat.result as string) !== 'ongoing') break;
+        }
       }
     }
   }
   return drawn;
+}
+
+export function syncRedSkull(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+): boolean {
+  if (combat.result !== 'ongoing' || state.hp <= 0) return false;
+  const inst = getEquippedRelics(state).find((r) => r.defId === 'red_skull');
+  if (!inst) return false;
+  const def = registry.relics[inst.defId];
+  if (!def) return false;
+  const val = getRelicValue(def, inst.copies);
+  const shouldBeActive = state.hp <= Math.floor(state.maxHp / 2);
+  const isActive = Boolean(combat.redSkullActive);
+  if (shouldBeActive && !isActive) {
+    combat.redSkullActive = true;
+    addStatus(combat.playerStatuses, 'strength', val, true);
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: def.id });
+    combat.log.push(`${def.name}: HP <= 50% — +${val} Strength.`);
+    return true;
+  }
+  if (!shouldBeActive && isActive) {
+    combat.redSkullActive = false;
+    addStatus(combat.playerStatuses, 'strength', -val, true);
+    combat.log.push(`${def.name}: HP > 50% — -${val} Strength.`);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Computes effective healing after Magic Flower while combat is active (state.combat != null).
+ */
+export function computeCombatHealAmount(
+  state: GameState,
+  rawAmount: number,
+  registry?: ContentRegistry,
+): { amount: number; magicFlowerDef?: RelicDef } {
+  if (rawAmount <= 0) return { amount: 0 };
+  if (state.combat == null) return { amount: rawAmount };
+  const mf = getEquippedRelics(state).find((r) => r.defId === 'magic_flower');
+  if (!mf) return { amount: rawAmount };
+  const mfDef = registry?.relics[mf.defId];
+  const val = mfDef ? getRelicValue(mfDef, mf.copies) : getMagicFlowerHealPercent(mf.copies);
+  return {
+    amount: Math.floor(rawAmount * (1 + val / 100)),
+    magicFlowerDef: mfDef,
+  };
+}
+
+/**
+ * Applies combat healing to the player (amplified by Magic Flower when active) and syncs Red Skull.
+ */
+export function healPlayerInCombat(
+  state: GameState,
+  combat: CombatState,
+  rawAmount: number,
+  registry: ContentRegistry,
+  opts?: { targetId?: string; syncSkull?: boolean },
+): number {
+  if (rawAmount <= 0 || state.hp <= 0) return 0;
+  const { amount, magicFlowerDef } = computeCombatHealAmount(state, rawAmount, registry);
+  const healed = Math.min(state.maxHp - state.hp, amount);
+  if (healed <= 0) return 0;
+  state.hp += healed;
+  if (magicFlowerDef) {
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: magicFlowerDef.id });
+  }
+  pushVfx(
+    state,
+    combat,
+    opts?.targetId
+      ? { kind: 'heal', targetId: opts.targetId, value: healed }
+      : { kind: 'heal', value: healed },
+  );
+  if (opts?.syncSkull !== false) {
+    syncRedSkull(state, combat, registry);
+  }
+  return healed;
+}
+
+function applyPenNibCounterStep(
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+): boolean {
+  const prev = Math.max(0, inst.counter ?? 0);
+  if (prev >= 9) {
+    inst.counter = 0;
+    const val = getRelicValue(def, inst.copies);
+    combat.log.push(`${def.name}: Empowered Attack dealt ${val}% damage! Counter reset.`);
+    return true;
+  }
+  inst.counter = prev + 1;
+  return false;
+}
+
+function applyHappyFlowerCounterStep(
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+): boolean {
+  const next = Math.max(0, inst.counter ?? 0) + 1;
+  if (next >= 3) {
+    inst.counter = 0;
+    const val = getRelicValue(def, inst.copies);
+    combat.energy += val;
+    combat.log.push(`${def.name}: +${val} Energy.`);
+    return true;
+  }
+  inst.counter = next;
+  return false;
+}
+
+function applyIncenseBurnerCounterStep(
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+): boolean {
+  const threshold = Math.max(1, getRelicValue(def, inst.copies));
+  const next = Math.max(0, inst.counter ?? 0) + 1;
+  if (next >= threshold) {
+    inst.counter = 0;
+    addStatus(combat.playerStatuses, 'intangible', 1);
+    combat.log.push(`${def.name}: Gained 1 Intangible.`);
+    return true;
+  }
+  inst.counter = next;
+  return false;
+}
+
+function applyNunchakuCounterStep(
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+): boolean {
+  const next = Math.max(0, inst.counter ?? 0) + 1;
+  if (next >= 10) {
+    inst.counter = 0;
+    const val = getRelicValue(def, inst.copies);
+    combat.energy += val;
+    combat.log.push(`${def.name}: +${val} Energy.`);
+    return true;
+  }
+  inst.counter = next;
+  return false;
+}
+
+function shuffleDiscardIntoDrawPile(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  combat.drawPile = rng.shuffle(combat.discardPile);
+  combat.discardPile = [];
+  triggerRelics(state, combat, registry, rng, 'onDrawPileShuffled');
+}
+
+function applySundialCounterStep(
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+): boolean {
+  const next = Math.max(0, inst.counter ?? 0) + 1;
+  if (next >= 3) {
+    inst.counter = 0;
+    const val = getRelicValue(def, inst.copies);
+    combat.energy += val;
+    combat.log.push(`${def.name}: +${val} Energy.`);
+    return true;
+  }
+  inst.counter = next;
+  return false;
+}
+
+function applyInkBottleCounterStep(
+  state: GameState,
+  combat: CombatState,
+  def: RelicDef,
+  inst: RelicInstance,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): boolean {
+  const next = Math.max(0, inst.counter ?? 0) + 1;
+  if (next >= 10) {
+    inst.counter = 0;
+    if (
+      combat.result === 'ongoing' &&
+      state.hp > 0 &&
+      combat.enemies.some((e) => e.hp > 0)
+    ) {
+      const val = getRelicValue(def, inst.copies);
+      const drawn = drawCards(state, combat, registry, rng, val);
+      combat.log.push(
+        drawn.length > 0
+          ? `${def.name}: Drew ${drawn.length} card(s).`
+          : `${def.name}: Triggered (0 cards drawn).`,
+      );
+      checkCombatEnd(state, combat, registry, rng);
+    }
+    return true;
+  }
+  inst.counter = next;
+  return false;
 }
 
 function triggerRelics(
@@ -677,10 +1484,26 @@ function triggerRelics(
   registry: ContentRegistry,
   rng: SeededRng,
   hook: RelicHook,
-  context?: { attackerEnemy?: EnemyInstance },
 ): void {
   const equipped = getEquippedRelics(state);
-  for (const inst of equipped) {
+  const getHookPriority = (effectKind: RelicDef['effectKind'] | undefined): number => {
+    if (hook === 'onTurnStart') {
+      if (effectKind === 'turn1_upgrade_hand') return 1;
+      if (effectKind === 'turn1_discard_draw') return 2;
+    } else if (hook === 'onBattleStart') {
+      if (effectKind === 'start_temp_strength') return 1;
+    }
+    return 0;
+  };
+  const ordered =
+    hook === 'onTurnStart' || hook === 'onBattleStart'
+      ? [...equipped].sort(
+          (a, b) =>
+            getHookPriority(registry.relics[a.defId]?.effectKind) -
+            getHookPriority(registry.relics[b.defId]?.effectKind),
+        )
+      : equipped;
+  for (const inst of ordered) {
     const def = registry.relics[inst.defId];
     if (!def || def.hook !== hook) continue;
     const val = getRelicValue(def, inst.copies);
@@ -701,22 +1524,104 @@ function triggerRelics(
       case 'turn_start_energy':
         combat.energy += val;
         break;
+      case 'turn_start_energy_card_cap':
+      case 'turn_start_energy_fewer_card_choices':
+        combat.energy += 1;
+        break;
+      case 'elite_boss_turn_energy':
+        if (combat.isBoss || combat.isElite) {
+          combat.energy += val;
+          combat.log.push(`${def.name}: +${val} Energy.`);
+        } else {
+          fired = false;
+        }
+        break;
       case 'start_block':
         gainPlayerBlock(state, combat, val, registry, rng);
         combat.log.push(`${def.name}: +${val} Block.`);
         break;
+      case 'battle_start_heal': {
+        const healed = healPlayerInCombat(state, combat, val, registry);
+        if (healed > 0) {
+          combat.log.push(`${def.name}: Healed ${healed} HP.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'boss_battle_start_heal': {
+        if (combat.isBoss) {
+          const healed = healPlayerInCombat(state, combat, val, registry);
+          if (healed > 0) {
+            combat.log.push(`${def.name}: Healed ${healed} HP.`);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'elite_enemy_hp_reduction': {
+        if (combat.isElite && !combat.isBoss) {
+          let reducedAny = false;
+          for (const enemy of combat.enemies) {
+            if (enemy.hp > 0) {
+              enemy.hp = Math.max(1, Math.floor(enemy.maxHp * (1 - val / 100)));
+              reducedAny = true;
+            }
+          }
+          if (reducedAny) {
+            combat.log.push(`${def.name}: Elite enemies start with ${val}% less HP.`);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      }
       case 'start_strength':
         addStatus(combat.playerStatuses, 'strength', val);
         combat.log.push(`${def.name}: +${val} Strength.`);
         break;
+      case 'start_temp_strength':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          addStatus(combat.playerStatuses, 'strength', val);
+          const strDownRes = applyPlayerStatus(state, combat, 'strength_down', val);
+          if (strDownRes.applied) {
+            combat.log.push(`${def.name}: +${val} temporary Strength this turn.`);
+          } else {
+            combat.log.push(
+              `${def.name}: +${val} Strength (Artifact negated end-of-turn loss).`,
+            );
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      case 'elite_start_strength':
+        if (combat.isElite && !combat.isBoss) {
+          addStatus(combat.playerStatuses, 'strength', val);
+          combat.log.push(`${def.name}: +${val} Strength.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'curse_strength': {
+        const curseCount = state.deck.filter((c) => registry.cards[c.defId]?.type === 'curse').length;
+        const totalStr = val * curseCount;
+        if (totalStr > 0) {
+          addStatus(combat.playerStatuses, 'strength', totalStr);
+          combat.log.push(`${def.name}: Found ${curseCount} curse(s), gained +${totalStr} Strength.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
       case 'start_dexterity':
         addStatus(combat.playerStatuses, 'dexterity', val);
         combat.log.push(`${def.name}: +${val} Dexterity.`);
-        break;
-      case 'start_strength_and_dexterity':
-        addStatus(combat.playerStatuses, 'strength', val);
-        addStatus(combat.playerStatuses, 'dexterity', val);
-        combat.log.push(`${def.name}: +${val} Strength & +${val} Dexterity.`);
         break;
       case 'start_regen':
         addStatus(combat.playerStatuses, 'regen', val);
@@ -740,10 +1645,103 @@ function triggerRelics(
         addStatus(combat.playerStatuses, 'plated_armor', val);
         combat.log.push(`${def.name}: +${val} Plated Armor.`);
         break;
-      case 'start_artifact':
-        addStatus(combat.playerStatuses, 'artifact', val);
-        combat.log.push(`${def.name}: +${val} Artifact.`);
+      case 'start_thorns':
+        addStatus(combat.playerStatuses, 'thorns', val);
+        combat.log.push(`${def.name}: +${val} Thorns.`);
         break;
+      case 'start_vigor':
+        addStatus(combat.playerStatuses, 'vigor', val);
+        combat.log.push(`${def.name}: +${val} Vigor.`);
+        break;
+      case 'start_buffer':
+        addStatus(combat.playerStatuses, 'buffer', val);
+        combat.log.push(`${def.name}: +${val} Buffer.`);
+        break;
+      case 'first_hp_loss_draw':
+        if (!combat.centennialPuzzleTriggered && state.hp > 0 && combat.result === 'ongoing') {
+          combat.centennialPuzzleTriggered = true;
+          const drawn = drawCards(state, combat, registry, rng, val);
+          combat.log.push(`${def.name}: Drew ${drawn.length} card(s).`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'hp_loss_draw':
+        if (state.hp > 0 && combat.result === 'ongoing') {
+          const drawn = drawCards(state, combat, registry, rng, val);
+          if (drawn.length > 0) {
+            combat.log.push(`${def.name}: Drew ${drawn.length} card(s).`);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      case 'hp_loss_next_turn_block':
+        if (state.hp > 0 && combat.result === 'ongoing') {
+          combat.nextTurnBlock += val;
+          combat.log.push(`${def.name}: Gain ${val} Block next turn.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'low_hp_strength':
+        syncRedSkull(state, combat, registry);
+        fired = false;
+        break;
+      case 'end_turn_zero_block':
+        if (combat.block === 0) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: +${val} Block.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'end_turn_few_cards_next_turn_draw':
+        if (combat.result === 'ongoing' && state.hp > 0 && combat.cardsPlayedThisTurn <= 3) {
+          combat.nextTurnDraw += val;
+          combat.log.push(`${def.name}: Draw ${val} additional card(s) next turn.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'end_turn_channel_frost': {
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        const emptySlots = Math.max(0, combat.orbSlots - combat.orbs.length);
+        const toChannel = Math.min(val, emptySlots);
+        if (toChannel <= 0) {
+          fired = false;
+          break;
+        }
+        for (let i = 0; i < toChannel; i++) {
+          channelOrb(state, combat, 'frost', registry, rng);
+        }
+        combat.log.push(`${def.name}: Channeled ${toChannel} Frost orb(s).`);
+        break;
+      }
+      case 'stone_calendar_damage': {
+        if (combat.result === 'ongoing' && state.hp > 0 && combat.turn === 7) {
+          const living = combat.enemies.filter((e) => e.hp > 0);
+          if (living.length > 0) {
+            for (const enemy of living) {
+              if (enemy.hp > 0 && combat.result === 'ongoing' && state.hp > 0) {
+                applyDamageToEnemy(state, combat, enemy, val, false, registry, rng, 'slash', false);
+              }
+            }
+            combat.log.push(`${def.name}: Dealt ${val} non-attack damage to ALL enemies.`);
+            checkCombatEnd(state, combat, registry, rng);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      }
       case 'channel_lightning_start':
         for (let i = 0; i < val; i++) {
           channelOrb(state, combat, 'lightning', registry, rng);
@@ -754,16 +1752,59 @@ function triggerRelics(
         combat.stars += val;
         combat.log.push(`${def.name}: +${val} Stars.`);
         break;
+      case 'turn_start_stars':
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        combat.stars += val;
+        combat.log.push(`${def.name}: +${val} Star(s).`);
+        break;
       case 'start_bone_armor':
+      case 'turn_start_bone_armor':
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
         combat.ostyHp += val;
         addStatus(combat.playerStatuses, 'bone_armor', val);
-        combat.log.push(`${def.name}: Summoned Osty (+${val} HP).`);
+        combat.log.push(
+          def.effectKind === 'turn_start_bone_armor'
+            ? `${def.name}: Bolstered Osty (+${val} Bone Armor).`
+            : `${def.name}: Summoned Osty (+${val} HP).`,
+        );
         break;
-      case 'add_miracle_start':
+      case 'add_miracle_start': {
+        const MAX_HAND = 10;
+        let added = 0;
         for (let i = 0; i < val; i++) {
-          if (combat.hand.length < 10) {
+          if (combat.hand.length < MAX_HAND) {
             combat.hand.push({ uid: nextUid(state, 'miracle'), defId: 'miracle', upgrades: 0 });
+            added += 1;
+            onCombatCardCreated(state, combat, 'miracle', registry, rng);
           }
+        }
+        if (added > 0) {
+          combat.log.push(`${def.name}: Added ${added} Miracle(s) to hand.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'combat_colorless_or_forged_block':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: +${val} Block.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'discard_gain_block':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: +${val} Block.`);
+        } else {
+          fired = false;
         }
         break;
       case 'every_3_attacks_str':
@@ -780,6 +1821,19 @@ function triggerRelics(
           fired = false;
         }
         break;
+      case 'attack_temp_dexterity':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          addStatus(combat.playerStatuses, 'dexterity', val);
+          const dexDownRes = applyPlayerStatus(state, combat, 'dexterity_down', val);
+          if (dexDownRes.applied) {
+            combat.log.push(`${def.name}: +${val} temporary Dexterity this turn.`);
+          } else {
+            combat.log.push(`${def.name}: +${val} Dexterity (Artifact negated end-of-turn loss).`);
+          }
+        } else {
+          fired = false;
+        }
+        break;
       case 'every_3_attacks_block':
         if (combat.attacksPlayedThisTurn > 0 && combat.attacksPlayedThisTurn % 3 === 0) {
           gainPlayerBlock(state, combat, val, registry, rng);
@@ -787,9 +1841,68 @@ function triggerRelics(
           fired = false;
         }
         break;
+      case 'every_10_attacks_damage_mult':
+        fired = applyPenNibCounterStep(combat, def, inst);
+        break;
+      case 'every_10_attacks_energy':
+        fired = applyNunchakuCounterStep(combat, def, inst);
+        break;
+      case 'every_10_cards_draw':
+        fired = applyInkBottleCounterStep(state, combat, def, inst, registry, rng);
+        break;
+      case 'every_3_turns_energy':
+        if (combat.result === 'ongoing') {
+          fired = applyHappyFlowerCounterStep(combat, def, inst);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'every_n_turns_intangible':
+        if (combat.result === 'ongoing') {
+          fired = applyIncenseBurnerCounterStep(combat, def, inst);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'every_3_shuffles_energy':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          fired = applySundialCounterStep(combat, def, inst);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'shuffle_gain_block':
+        if (combat.result === 'ongoing' && state.hp > 0) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: +${val} Block.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'cleanse_debuffs_on_asp': {
+        const played = combat.playedTypesThisTurn;
+        if (
+          combat.result === 'ongoing' &&
+          state.hp > 0 &&
+          played?.attack &&
+          played?.skill &&
+          played?.power
+        ) {
+          combat.playedTypesThisTurn = { attack: false, skill: false, power: false };
+          const cleansed = cleansePlayerDebuffs(combat);
+          if (cleansed.length > 0) {
+            combat.log.push(`${def.name}: Cleansed all debuffs.`);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      }
       case 'start_vulnerable_all':
         for (const enemy of combat.enemies) {
-          if (enemy.hp > 0) addStatus(enemy.statuses, 'vulnerable', val);
+          if (enemy.hp > 0) applyEnemyStatus(state, combat, enemy, 'vulnerable', val, registry, rng);
         }
         break;
       case 'start_weak_all':
@@ -798,11 +1911,36 @@ function triggerRelics(
         }
         break;
       case 'battle_end_heal': {
-        const healed = Math.min(state.maxHp - state.hp, val);
+        const healed = healPlayerInCombat(state, combat, val, registry, { syncSkull: false });
         if (healed > 0) {
-          state.hp += healed;
-          pushVfx(state, combat, { kind: 'heal', value: healed });
           combat.log.push(`${def.name}: Healed ${healed} HP.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'meat_on_the_bone_heal': {
+        if (state.hp > 0 && state.hp <= Math.floor(state.maxHp / 2)) {
+          const healed = healPlayerInCombat(state, combat, val, registry, { syncSkull: false });
+          if (healed > 0) {
+            combat.log.push(`${def.name}: Healed ${healed} HP.`);
+          } else {
+            fired = false;
+          }
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'eternal_feather_heal': {
+        const healAmt = getEternalFeatherHeal(inst.copies, state.deck.length);
+        if (healAmt > 0) {
+          const healed = healPlayerInCombat(state, combat, healAmt, registry, { syncSkull: false });
+          if (healed > 0) {
+            combat.log.push(`${def.name}: Healed ${healed} HP (${state.deck.length} cards in deck).`);
+          } else {
+            fired = false;
+          }
         } else {
           fired = false;
         }
@@ -814,10 +1952,122 @@ function triggerRelics(
         pushVfx(state, combat, { kind: 'soul_burst', value: val });
         combat.log.push(`${def.name}: +${val} bonus Souls.`);
         break;
+      case 'kill_energy_and_draw': {
+        if (combat.result !== 'ongoing' || state.hp <= 0 || !combat.enemies.some((e) => e.hp > 0)) {
+          fired = false;
+          break;
+        }
+        combat.energy += 1;
+        const drawn = drawCards(state, combat, registry, rng, val);
+        combat.log.push(
+          drawn.length > 0
+            ? `${def.name}: +1 Energy, drew ${drawn.length} card(s).`
+            : `${def.name}: +1 Energy.`,
+        );
+        break;
+      }
       case 'turn1_draw':
         if (combat.turn === 1) {
-          drawCards(combat, rng, val);
+          drawCards(state, combat, registry, rng, val);
           combat.log.push(`${def.name}: Drew ${val} extra card(s).`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'turn1_upgrade_hand': {
+        if (combat.turn !== 1 || combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        let upgradedCount = 0;
+        for (const card of combat.hand) {
+          const cardDef = registry.cards[card.defId];
+          if (cardDef && canUpgradeCard(card, cardDef)) {
+            card.upgrades += 1;
+            upgradedCount += 1;
+          }
+        }
+        if (upgradedCount > 0) {
+          combat.log.push(`${def.name}: Upgraded ${upgradedCount} card(s) in your opening hand.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'turn1_discard_draw':
+        if (
+          combat.turn === 1 &&
+          combat.result === 'ongoing' &&
+          state.hp > 0 &&
+          combat.hand.length > 0 &&
+          !combat.pendingChoice
+        ) {
+          combat.pendingChoice = {
+            kind: 'discard_from_hand',
+            title: def.name,
+            subtitle: 'Choose any number of cards to discard and draw that many.',
+            candidates: combat.hand.map((c) => ({ ...c })),
+            minSelect: 0,
+            maxSelect: combat.hand.length,
+            allowZero: true,
+            drawDiscardedCount: true,
+          };
+          combat.log.push(`${def.name}: Choose any number of cards to discard.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'turn_start_draw': {
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        const drawn = drawCards(state, combat, registry, rng, val);
+        if (drawn.length > 0) {
+          combat.log.push(`${def.name}: Drew ${drawn.length} additional card(s).`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'turn_start_lose_hp_draw': {
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        const hpBefore = state.hp;
+        const lost = losePlayerHp(state, combat, val, registry, rng, { source: 'card' });
+        const actualHpLost = lost ? (state.hp < hpBefore ? hpBefore - state.hp : val) : 0;
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          if (!lost) {
+            fired = false;
+          } else {
+            combat.log.push(`${def.name}: Lost ${actualHpLost} HP.`);
+          }
+          break;
+        }
+        const drawn = drawCards(state, combat, registry, rng, val);
+        if (lost || drawn.length > 0) {
+          combat.log.push(
+            `${def.name}: Lost ${actualHpLost} HP, drew ${drawn.length} additional card(s).`,
+          );
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'turn2_block':
+        if (combat.turn === 2) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: Gain ${val} Block.`);
+        } else {
+          fired = false;
+        }
+        break;
+      case 'turn3_block':
+        if (combat.result === 'ongoing' && combat.turn === 3) {
+          gainPlayerBlock(state, combat, val, registry, rng, 'other');
+          combat.log.push(`${def.name}: +${val} Block.`);
         } else {
           fired = false;
         }
@@ -834,16 +2084,29 @@ function triggerRelics(
           fired = false;
         }
         break;
-      case 'skill_gain_block':
-        gainPlayerBlock(state, combat, val, registry, rng);
-        break;
-      case 'take_damage_thorns':
-        if (context?.attackerEnemy && context.attackerEnemy.hp > 0) {
-          applyDamageToEnemy(state, combat, context.attackerEnemy, val, false, registry, rng);
-          combat.log.push(`${def.name}: Retaliated for ${val} damage.`);
+      case 'every_3_skills_damage_all': {
+        if (
+          combat.result === 'ongoing' &&
+          combat.skillsPlayedThisTurn > 0 &&
+          combat.skillsPlayedThisTurn % 3 === 0
+        ) {
+          const living = combat.enemies.filter((e) => e.hp > 0);
+          if (living.length > 0) {
+            for (const enemy of living) {
+              applyDamageToEnemy(state, combat, enemy, val, false, registry, rng, 'slash', false);
+            }
+            combat.log.push(`${def.name}: Dealt ${val} damage to ALL enemies.`);
+            checkCombatEnd(state, combat, registry, rng);
+          } else {
+            fired = false;
+          }
         } else {
           fired = false;
         }
+        break;
+      }
+      case 'skill_gain_block':
+        gainPlayerBlock(state, combat, val, registry, rng);
         break;
       case 'start_poison_all':
         for (const enemy of combat.enemies) {
@@ -854,6 +2117,114 @@ function triggerRelics(
         }
         combat.log.push(`${def.name}: Applied ${val} Poison to all enemies.`);
         break;
+      case 'mercury_hourglass_damage': {
+        const living = combat.enemies.filter((e) => e.hp > 0);
+        if (combat.result === 'ongoing' && living.length > 0) {
+          for (const enemy of living) {
+            applyDamageToEnemy(state, combat, enemy, val, false, registry, rng, 'slash', false);
+          }
+          combat.log.push(`${def.name}: Dealt ${val} non-attack damage to ALL enemies.`);
+          checkCombatEnd(state, combat, registry, rng);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'exhaust_damage_all': {
+        if (combat.result !== 'ongoing') {
+          fired = false;
+          break;
+        }
+        const living = combat.enemies.filter((e) => e.hp > 0);
+        if (living.length > 0) {
+          for (const enemy of living) {
+            applyDamageToEnemy(state, combat, enemy, val, false, registry, rng, 'fire', false);
+          }
+          combat.log.push(`${def.name}: Dealt ${val} damage to ALL enemies.`);
+          checkCombatEnd(state, combat, registry, rng);
+        } else {
+          fired = false;
+        }
+        break;
+      }
+      case 'exhaust_add_random_card': {
+        if (combat.result !== 'ongoing' || state.hp <= 0 || combat.hand.length >= 10) {
+          fired = false;
+          break;
+        }
+        const playerArch = getClassArchetype(state.classId);
+        const pool = Object.values(registry.cards).filter(
+          (c) =>
+            c.archetype === playerArch &&
+            c.rarity !== 'starter' &&
+            c.rarity !== 'special' &&
+            !c.excludeFromRewards &&
+            c.type !== 'curse' &&
+            c.type !== 'status',
+        );
+        if (pool.length === 0) {
+          fired = false;
+          break;
+        }
+        const chosen = rng.pick(pool);
+        combat.hand.push({
+          uid: nextUid(state, 'tmpcard'),
+          defId: chosen.id,
+          upgrades: 0,
+        });
+        combat.log.push(`${def.name}: Added ${chosen.name} to your hand.`);
+        onCombatCardCreated(state, combat, chosen.id, registry, rng);
+        break;
+      }
+      case 'turn_start_strength_and_enemy_str':
+        if (combat.result !== 'ongoing') {
+          fired = false;
+          break;
+        }
+        addStatus(combat.playerStatuses, 'strength', val);
+        for (const enemy of combat.enemies) {
+          if (enemy.hp > 0) {
+            addStatus(enemy.statuses, 'strength', 1);
+          }
+        }
+        combat.log.push(`${def.name}: +${val} Strength, ALL living enemies +1 Strength.`);
+        break;
+      case 'power_zero_cost_hand': {
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        const eligible = combat.hand.filter((c) => {
+          const cardDef = registry.cards[c.defId];
+          if (!cardDef) return false;
+          const resolved = resolveCard(c, cardDef);
+          if (resolved.isXCost || resolved.unplayable) return false;
+          return getEffectiveCardCost(combat, c, cardDef, state) > 0;
+        });
+        if (eligible.length === 0) {
+          fired = false;
+          break;
+        }
+        const chosen = rng.pick(eligible);
+        chosen.turnCostOverride = 0;
+        const chosenDef = registry.cards[chosen.defId];
+        const chosenName = chosenDef ? resolveCard(chosen, chosenDef).name : chosen.defId;
+        combat.log.push(`${def.name}: ${chosenName} costs 0 this turn.`);
+        break;
+      }
+      case 'power_heal': {
+        if (combat.result !== 'ongoing' || state.hp <= 0) {
+          fired = false;
+          break;
+        }
+        const healed = healPlayerInCombat(state, combat, val, registry);
+        if (healed > 0) {
+          combat.log.push(`${def.name}: Healed ${healed} HP.`);
+        } else {
+          fired = false;
+        }
+        break;
+      }
     }
     if (fired) {
       pushVfx(state, combat, { kind: 'relic_proc', relicId: def.id });
@@ -897,10 +2268,34 @@ function applyDamageToEnemy(
 ): number {
   if (enemy.hp <= 0) return 0;
   let remaining = Math.max(0, rawDamage);
+  let blocked = 0;
   if (!ignoreBlock && enemy.block > 0) {
-    const blocked = Math.min(enemy.block, remaining);
+    blocked = Math.min(enemy.block, remaining);
     enemy.block -= blocked;
     remaining -= blocked;
+  }
+  let bootBoosted = false;
+  if (
+    isAttack &&
+    remaining > 0 &&
+    !(enemy.defId === 'boss_corrupt_heart' && combat.heartDamageThisTurn >= 200)
+  ) {
+    const bootInst = getEquippedRelics(state).find((r) => r.defId === 'the_boot');
+    if (bootInst) {
+      const bootDef = registry.relics[bootInst.defId];
+      if (bootDef) {
+        const bootVal = getTheBootMinDamage(bootInst.copies);
+        if (remaining < bootVal) {
+          const prevRemaining = remaining;
+          remaining = bootVal;
+          bootBoosted = true;
+          pushVfx(state, combat, { kind: 'relic_proc', relicId: bootDef.id });
+          combat.log.push(
+            `${bootDef.name}: Increased unblocked Attack damage from ${prevRemaining} to ${bootVal}.`,
+          );
+        }
+      }
+    }
   }
   // Corrupt Heart Invincible Cap: max 200 HP damage taken per turn!
   if (enemy.defId === 'boss_corrupt_heart' && remaining > 0) {
@@ -910,12 +2305,13 @@ function applyDamageToEnemy(
   }
   const actualHpLoss = Math.min(enemy.hp, remaining);
   enemy.hp -= actualHpLoss;
+  const diedFromHit = enemy.hp <= 0;
   pushVfx(state, combat, {
     kind: 'slash',
     sourceId: 'player',
     targetId: enemy.uid,
     vfxStyle,
-    value: rawDamage,
+    value: bootBoosted ? blocked + remaining : rawDamage,
   });
 
   // Watcher Talk to the Hand: gain Block on every Attack hit (even if blocked by enemy Block)!
@@ -924,9 +2320,25 @@ function applyDamageToEnemy(
     gainPlayerBlock(state, combat, tth, registry, rng);
   }
 
+  // Silent Envenom: apply Poison whenever an Attack deals unblocked HP damage to a living enemy
+  const envenomStacks = combat.playerStatuses.envenom ?? 0;
+  if (isAttack && actualHpLoss > 0 && enemy.hp > 0 && envenomStacks > 0) {
+    const applied = applyEnemyStatus(state, combat, enemy, 'poison', envenomStacks, registry, rng);
+    if (applied) {
+      pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: envenomStacks });
+    } else {
+      combat.log.push(`${enemy.name}'s Artifact blocked Envenom's Poison!`);
+    }
+  }
+
+  // Handle enemy death BEFORE Thorns->Inferno can kill remaining enemies and end combat
+  if (diedFromHit) {
+    handleEnemyDeath(state, combat, enemy, registry, rng);
+  }
+
   // Enemy Thorns: attacking a thorny enemy (e.g., Guardian, Doormaker, Spiny Toad) retaliates!
   const enemyThorns = enemy.statuses.thorns ?? 0;
-  if (isAttack && enemyThorns > 0 && state.hp > 0) {
+  if (isAttack && enemyThorns > 0 && state.hp > 0 && combat.result === 'ongoing') {
     applyDamageToPlayer(
       state,
       combat,
@@ -937,10 +2349,72 @@ function applyDamageToEnemy(
     );
   }
 
-  if (enemy.hp <= 0) {
-    handleEnemyDeath(state, combat, enemy, registry, rng);
-  }
   return actualHpLoss;
+}
+
+function triggerInferno(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  const infernoDmg = combat.playerStatuses.inferno ?? 0;
+  if (infernoDmg <= 0 || combat.result !== 'ongoing') return;
+  let hitAny = false;
+  for (const enemy of combat.enemies) {
+    if (enemy.hp > 0) {
+      hitAny = true;
+      applyDamageToEnemy(state, combat, enemy, infernoDmg, false, registry, rng, 'fire', false);
+    }
+  }
+  if (hitAny) {
+    combat.log.push(`Inferno dealt ${infernoDmg} damage to ALL enemies!`);
+    checkCombatEnd(state, combat, registry, rng);
+  }
+}
+
+function applyTungstenRodReduction(
+  state: GameState,
+  combat: CombatState,
+  amount: number,
+  registry: ContentRegistry,
+): number {
+  if (amount <= 0) return 0;
+  const tungstenInst = getEquippedRelics(state).find((r) => r.defId === 'tungsten_rod');
+  if (!tungstenInst) return amount;
+  const tungstenDef = registry.relics[tungstenInst.defId];
+  const reduction = tungstenDef ? getRelicValue(tungstenDef, tungstenInst.copies) : 1;
+  if (reduction <= 0) return amount;
+  const reduced = Math.max(0, amount - reduction);
+  pushVfx(state, combat, { kind: 'relic_proc', relicId: tungstenInst.defId });
+  combat.log.push(
+    `${tungstenDef?.name ?? 'Tungsten Rod'}: Reduced HP loss from ${amount} to ${reduced}.`,
+  );
+  return reduced;
+}
+
+function applyBeatingRemnantCap(
+  state: GameState,
+  combat: CombatState,
+  amount: number,
+  registry: ContentRegistry,
+): number {
+  if (amount <= 0) return 0;
+  const remnantInst = getEquippedRelics(state).find((r) => r.defId === 'beating_remnant');
+  if (!remnantInst) return amount;
+  const remnantDef = registry.relics[remnantInst.defId];
+  const turnCap = remnantDef
+    ? getRelicValue(remnantDef, remnantInst.copies)
+    : getBeatingRemnantCap(remnantInst.copies);
+  const lostSoFar = combat.hpLostThisTurn ?? 0;
+  const remainingCap = Math.max(0, turnCap - lostSoFar);
+  if (amount <= remainingCap) return amount;
+  const capped = remainingCap;
+  pushVfx(state, combat, { kind: 'relic_proc', relicId: remnantInst.defId });
+  combat.log.push(
+    `${remnantDef?.name ?? 'Beating Remnant'}: Capped HP loss from ${amount} to ${capped} (turn limit ${turnCap}).`,
+  );
+  return capped;
 }
 
 function applyDamageToPlayer(
@@ -969,7 +2443,10 @@ function applyDamageToPlayer(
         dmg = Math.floor(dmg * 2);
       }
       if ((combat.playerStatuses.vulnerable ?? 0) > 0) {
-        dmg = Math.floor(dmg * 1.5);
+        dmg = applyPlayerVulnerableDamageIncrease(dmg, state, registry);
+      }
+      if ((combat.playerStatuses.colossus ?? 0) > 0 && (opts.attackerEnemy?.statuses.vulnerable ?? 0) > 0) {
+        dmg = Math.floor(dmg * 0.5);
       }
     }
     if ((combat.playerStatuses.intangible ?? 0) > 0 && dmg > 1) {
@@ -993,6 +2470,22 @@ function applyDamageToPlayer(
       blocked += absorbed;
       dmg -= absorbed;
       combat.log.push(`Osty intercepted ${absorbed} damage (${combat.ostyHp} Osty HP left).`);
+    }
+    // Torii: reduce 2..5 unblocked Attack damage (after Block/Osty/Intangible) to 1 (before Buffer / Tungsten Rod).
+    if (!isNonAttack && dmg >= 2) {
+      const toriiInst = getEquippedRelics(state).find((r) => r.defId === 'torii');
+      if (toriiInst) {
+        const toriiDef = registry.relics[toriiInst.defId];
+        const maxToriiDmg = toriiDef ? getRelicValue(toriiDef, toriiInst.copies) : 5;
+        if (dmg <= maxToriiDmg) {
+          const prevDmg = dmg;
+          dmg = 1;
+          pushVfx(state, combat, { kind: 'relic_proc', relicId: toriiInst.defId });
+          combat.log.push(
+            `${toriiDef?.name ?? 'Torii'}: Reduced unblocked Attack damage from ${prevDmg} to 1.`,
+          );
+        }
+      }
     }
   }
 
@@ -1028,11 +2521,25 @@ function applyDamageToPlayer(
       combat.log.push(`Buffer prevented ${dmg} HP loss!`);
       dmg = 0;
     } else {
-      state.hp = Math.max(0, state.hp - dmg);
-      combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
-      // Plated Armor loses 1 stack when taking unblocked attack HP damage (not status/thorns/burn)!
-      if (!opts.isStatusDamage && !isNonAttack && (combat.playerStatuses.plated_armor ?? 0) > 0) {
-        addStatus(combat.playerStatuses, 'plated_armor', -1);
+      dmg = applyTungstenRodReduction(state, combat, dmg, registry);
+      dmg = applyBeatingRemnantCap(state, combat, dmg, registry);
+      const prevHp = state.hp;
+      if (dmg > 0) {
+        state.hp = Math.max(0, state.hp - dmg);
+      }
+      const actualLost = prevHp - state.hp;
+      if (actualLost > 0) {
+        combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
+        combat.hpLostThisTurn = (combat.hpLostThisTurn ?? 0) + actualLost;
+        // Plated Armor loses 1 stack when taking unblocked attack HP damage (not status/thorns/burn)!
+        if (!opts.isStatusDamage && !isNonAttack && (combat.playerStatuses.plated_armor ?? 0) > 0) {
+          addStatus(combat.playerStatuses, 'plated_armor', -1);
+        }
+      }
+      if (opts.isBurn && actualLost > 0 && (combat.playerStatuses.rupture ?? 0) > 0) {
+        const rup = combat.playerStatuses.rupture!;
+        addStatus(combat.playerStatuses, 'strength', rup);
+        combat.log.push(`Rupture granted +${rup} Strength!`);
       }
       if (blocked > 0) {
         pushVfx(state, combat, {
@@ -1042,36 +2549,49 @@ function applyDamageToPlayer(
           blocked,
         });
       }
-      pushVfx(state, combat, {
-        kind: 'hit_player',
-        sourceId: opts.attackerEnemy?.uid,
-        targetId: 'player',
-        value: dmg,
-        blocked,
-      });
-      if (!opts.isStatusDamage) {
-        if (opts.isThorns) {
-          combat.log.push(
-            blocked > 0
-              ? `${attackerName}'s Thorns dealt ${dmg} HP (blocked ${blocked}).`
-              : `${attackerName}'s Thorns dealt ${dmg} damage!`,
-          );
-        } else {
-          combat.log.push(
-            blocked > 0
-              ? `${attackerName} hit for ${dmg} HP (blocked ${blocked}).`
-              : `${attackerName} dealt ${dmg} damage!`,
-          );
+      if (dmg > 0) {
+        pushVfx(state, combat, {
+          kind: 'hit_player',
+          sourceId: opts.attackerEnemy?.uid,
+          targetId: 'player',
+          value: dmg,
+          blocked,
+        });
+        if (!opts.isStatusDamage) {
+          if (opts.isThorns) {
+            combat.log.push(
+              blocked > 0
+                ? `${attackerName}'s Thorns dealt ${dmg} HP (blocked ${blocked}).`
+                : `${attackerName}'s Thorns dealt ${dmg} damage!`,
+            );
+          } else {
+            combat.log.push(
+              blocked > 0
+                ? `${attackerName} hit for ${dmg} HP (blocked ${blocked}).`
+                : `${attackerName} dealt ${dmg} damage!`,
+            );
+          }
         }
+      }
+      if (state.hp <= 0) {
+        checkCombatEnd(state, combat, registry, rng);
+      }
+      if (actualLost > 0 && state.hp > 0 && combat.result === 'ongoing') {
+        syncRedSkull(state, combat, registry);
+        triggerRelics(state, combat, registry, rng, 'onHpLost');
+      }
+      const isPlayerTurnDamage = Boolean(
+        opts.isBurn || opts.isThorns || opts.isBeatOfDeath || opts.isStatusDamage,
+      );
+      if (isPlayerTurnDamage && actualLost > 0 && state.hp > 0 && (combat.playerStatuses.inferno ?? 0) > 0) {
+        triggerInferno(state, combat, registry, rng);
       }
     }
   }
 
-  // Thorns, Bronze Scales, and Flame Barrier retaliate on ALL enemy attacks (never on Thorns/Burn/Beat of Death!)
-  if (opts.attackerEnemy && !opts.isStatusDamage && !isNonAttack && opts.attackerEnemy.hp > 0) {
-    triggerRelics(state, combat, registry, rng, 'onTakeDamage', {
-      attackerEnemy: opts.attackerEnemy,
-    });
+  // Thorns and Flame Barrier retaliate on ALL enemy attacks (never on Thorns/Burn/Beat of Death!)
+  if (opts.attackerEnemy && !opts.isStatusDamage && !isNonAttack && opts.attackerEnemy.hp > 0 && state.hp > 0 && combat.result === 'ongoing') {
+    triggerRelics(state, combat, registry, rng, 'onTakeDamage');
     const thorns = (combat.playerStatuses.thorns ?? 0) + (combat.playerStatuses.flame_barrier ?? 0);
     if (thorns > 0 && opts.attackerEnemy.hp > 0) {
       applyDamageToEnemy(state, combat, opts.attackerEnemy, thorns, false, registry, rng, 'fire', false);
@@ -1087,6 +2607,21 @@ function checkCombatEnd(
   rng: SeededRng,
 ): void {
   if (combat.result !== 'ongoing') return;
+
+  if (state.hp <= 0) {
+    const lizardTail = getEquippedRelics(state).find(
+      (r) => r.defId === 'lizard_tail' && r.used !== true,
+    );
+    if (lizardTail) {
+      lizardTail.used = true;
+      state.hp = Math.max(1, Math.floor(state.maxHp * 0.5));
+      const def = registry.relics[lizardTail.defId];
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: lizardTail.defId });
+      pushVfx(state, combat, { kind: 'heal', targetId: 'player', value: state.hp });
+      combat.log.push(`${def?.name ?? 'Lizard Tail'}: Revived with ${state.hp} HP!`);
+      syncRedSkull(state, combat, registry);
+    }
+  }
 
   if (state.hp <= 0) {
     combat.result = 'defeat';
@@ -1113,10 +2648,8 @@ function checkCombatEnd(
     // Defect Self Repair: heal at end of combat!
     const selfRepair = combat.playerStatuses.self_repair ?? 0;
     if (selfRepair > 0) {
-      const healed = Math.min(state.maxHp - state.hp, selfRepair);
+      const healed = healPlayerInCombat(state, combat, selfRepair, registry, { syncSkull: false });
       if (healed > 0) {
-        state.hp += healed;
-        pushVfx(state, combat, { kind: 'heal', value: healed });
         combat.log.push(`Self Repair restored ${healed} HP.`);
       }
     }
@@ -1163,7 +2696,8 @@ function checkCombatEnd(
       if (combat.isElite) return c.rarity === 'uncommon' || c.rarity === 'rare';
       return c.rarity === 'common' || c.rarity === 'uncommon';
     });
-    const fallbackPool = (tierFiltered.length >= 3 ? tierFiltered : classPoolAll)
+    const cardChoiceCount = getCardRewardChoiceCount(state, registry);
+    const fallbackPool = (tierFiltered.length >= cardChoiceCount ? tierFiltered : classPoolAll)
       .map((c) => c.id)
       .filter((id) => !enemyDropSet.has(id));
 
@@ -1173,13 +2707,13 @@ function checkCombatEnd(
     if (rng.chance(cardChance) && (enemyDropSet.size > 0 || fallbackPool.length > 0)) {
       const primaryShuffled = rng.shuffle(Array.from(enemyDropSet));
       for (const cid of primaryShuffled) {
-        if (cardChoices.length >= 3) break;
+        if (cardChoices.length >= cardChoiceCount) break;
         cardChoices.push(cid);
       }
-      if (cardChoices.length < 3) {
+      if (cardChoices.length < cardChoiceCount) {
         const extraShuffled = rng.shuffle(fallbackPool);
         for (const cid of extraShuffled) {
-          if (cardChoices.length >= 3) break;
+          if (cardChoices.length >= cardChoiceCount) break;
           cardChoices.push(cid);
         }
       }
@@ -1187,16 +2721,45 @@ function checkCombatEnd(
 
     // Relic drop check (duplicates allowed — they upgrade owned relics!)
     const relicPool = Object.values(registry.relics).filter(
-      (r) => r.rarity !== 'starter' && (combat.isBoss || r.rarity !== 'boss'),
+      (r) =>
+        r.rarity !== 'starter' &&
+        (combat.isBoss || r.rarity !== 'boss') &&
+        (!r.classId || r.classId === state.classId) &&
+        (!r.pool || r.pool === 'standard' || (combat.isBoss && r.pool === 'boss')) &&
+        (!r.replacesRelicId || state.relics.some((x) => x.defId === r.replacesRelicId)),
     );
     const relicChance =
       combat.isBoss || combat.isElite ? 1.0 : computeMinionRelicDropChance(state.attributes);
+    const dropCount =
+      combat.isElite && !combat.isBoss ? getEliteRelicDropCount(state, registry) : 1;
     let relicDropId: string | null = null;
+    const extraRelicDrops: RewardRelicDrop[] = [];
     if (rng.chance(relicChance) && relicPool.length > 0) {
       const filtered = combat.isBoss
         ? relicPool.filter((r) => r.rarity === 'boss' || r.rarity === 'rare')
         : relicPool;
-      relicDropId = rng.pick(filtered.length > 0 ? filtered : relicPool).id;
+      const candidatePool = filtered.length > 0 ? filtered : relicPool;
+      const remaining = [...candidatePool];
+      for (let i = 0; i < dropCount && remaining.length > 0; i++) {
+        const picked = rng.pick(remaining);
+        if (i === 0) {
+          relicDropId = picked.id;
+        } else {
+          extraRelicDrops.push({
+            relicDropId: picked.id,
+            relicClaimed: false,
+          });
+        }
+        const idx = remaining.findIndex((r) => r.id === picked.id);
+        if (idx !== -1) remaining.splice(idx, 1);
+      }
+      if (dropCount > 1 && extraRelicDrops.length > 0) {
+        const blackStarDef = registry.relics['black_star'];
+        pushVfx(state, combat, { kind: 'relic_proc', relicId: 'black_star' });
+        combat.log.push(
+          `${blackStarDef?.name ?? 'Black Star'}: Elite dropped ${1 + extraRelicDrops.length} Relics!`,
+        );
+      }
     }
 
     // Boss grants +1 Relic Equip slot!
@@ -1217,6 +2780,7 @@ function checkCombatEnd(
       cardClaimed: cardChoices.length === 0,
       relicDropId,
       relicClaimed: relicDropId === null,
+      ...(extraRelicDrops.length > 0 ? { extraRelicDrops } : {}),
       relicPouchGained,
       regionUnlockedLabel,
       isBoss: combat.isBoss,
@@ -1257,8 +2821,16 @@ export function startCombat(
   });
 
   // Clone deck into draw pile, checking RESOLVED innate (fixes upgraded After Image+ and Chill+!)
+  // Also treat cards pinned by equipped Bottled relics as Innate.
   const deckCopy: CardInstance[] = state.deck.map((c) => ({ ...c }));
+  const equippedBottledRelics = getEquippedRelics(state).filter((r) => Boolean(r.bottledCardUid));
+  const bottledUids = new Set(
+    equippedBottledRelics
+      .map((r) => r.bottledCardUid)
+      .filter((uid): uid is string => Boolean(uid)),
+  );
   const isCardInnate = (c: CardInstance) => {
+    if (bottledUids.has(c.uid)) return true;
     const d = registry.cards[c.defId];
     return d ? resolveCard(c, d).innate : false;
   };
@@ -1286,6 +2858,8 @@ export function startCombat(
     frostChanneledThisCombat: 0,
     lightningChanneledThisCombat: 0,
     echoFormUsedThisTurn: false,
+    necronomiconUsedThisTurn: false,
+    firstCardBlockUsedThisTurn: false,
     timeEaterCounter: 0,
     heartDamageThisTurn: 0,
     drawPile,
@@ -1294,7 +2868,9 @@ export function startCombat(
     exhaustPile: [],
     enemies,
     attacksPlayedThisTurn: 0,
+    skillsPlayedThisTurn: 0,
     cardsPlayedThisTurn: 0,
+    playedTypesThisTurn: { attack: false, skill: false, power: false },
     discardedThisTurn: 0,
     lastCardType: null,
     mantraGainedThisCombat: 0,
@@ -1302,8 +2878,14 @@ export function startCombat(
     nextTurnDraw: 0,
     nextTurnBlock: 0,
     extraDrawTriggered: false,
+    centennialPuzzleTriggered: false,
+    redSkullActive: false,
     hpLostCountThisCombat: 0,
+    hpLostThisTurn: 0,
+    exhaustedCountThisCombat: 0,
     pendingChoice: null,
+    slyQueue: [],
+    nightmareQueue: [],
     log: [`Entered combat at ${node.name}.`],
     vfxQueue: [],
     result: 'ongoing',
@@ -1325,8 +2907,63 @@ export function startCombat(
     combat.log.push("Philosopher's Stone: All enemies gained +1 Strength!");
   }
 
+  // Mark of Pain authentic StS Boss Relic drawback: shuffle 2 Wounds into draw pile at combat start!
+  if (getEquippedRelics(state).some((r) => r.defId === 'mark_of_pain')) {
+    const maxInsertIdx = Math.max(0, combat.drawPile.length - innateCards.length);
+    for (let i = 0; i < 2; i++) {
+      const idx = rng.int(0, maxInsertIdx);
+      combat.drawPile.splice(idx, 0, {
+        uid: nextUid(state, 'tmpcard'),
+        defId: 'wound',
+        upgrades: 0,
+      });
+    }
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'mark_of_pain' });
+    combat.log.push('Mark of Pain: Shuffled 2 Wounds into your draw pile!');
+  }
+
+  if ((state.nextCombatBonusBlock ?? 0) > 0) {
+    const bonusBlock = state.nextCombatBonusBlock ?? 0;
+    state.nextCombatBonusBlock = 0;
+    gainPlayerBlock(state, combat, bonusBlock, registry, rng);
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'regal_pillow' });
+    combat.log.push(`Regal Pillow: +${bonusBlock} Block.`);
+  }
+
+  // Divine Destiny: gain 4 Stars at the start of combat (+val turn-start Stars fires in onTurnStart)
+  if (getEquippedRelics(state).some((r) => r.defId === 'divine_destiny')) {
+    combat.stars += 4;
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'divine_destiny' });
+    combat.log.push('Divine Destiny: +4 Stars.');
+  }
+
+  // Snecko Eye authentic StS Boss Relic: start each combat Confused (before Turn 1 draw!)
+  if (getEquippedRelics(state).some((r) => r.defId === 'snecko_eye')) {
+    addStatus(combat.playerStatuses, 'confused', 1, true);
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'snecko_eye' });
+    pushVfx(state, combat, {
+      kind: 'status_applied',
+      targetId: 'player',
+      status: 'confused',
+      value: 1,
+    });
+    combat.log.push('Snecko Eye: You are Confused!');
+  }
+
   triggerRelics(state, combat, registry, rng, 'onBattleStart');
-  beginPlayerTurn(state, combat, registry, rng);
+  beginPlayerTurn(state, combat, registry, rng, innateCards.length);
+
+  for (const inst of equippedBottledRelics) {
+    const bottledInHand = combat.hand.find((c) => c.uid === inst.bottledCardUid);
+    if (bottledInHand) {
+      const relicDef = registry.relics[inst.defId];
+      const cardDef = registry.cards[bottledInHand.defId];
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: inst.defId });
+      combat.log.push(
+        `${relicDef?.name ?? 'Bottled Relic'}: ${cardDef?.name ?? bottledInHand.defId} started in your opening hand.`,
+      );
+    }
+  }
 
   state.rngState = rng.getState();
   return state;
@@ -1337,12 +2974,14 @@ function beginPlayerTurn(
   combat: CombatState,
   registry: ContentRegistry,
   rng: SeededRng,
+  minTurn1Draw = 0,
 ): void {
   combat.turn += 1;
   // Preserve Turn 1 onBattleStart Energy (e.g. Ember Prism) and starting Block (Endurance / Iron Bulwark)
   if (combat.turn > 1) {
-    // Flame Barrier expires at start of next player turn
+    // Flame Barrier & Colossus expire at start of next player turn
     delete combat.playerStatuses.flame_barrier;
+    delete combat.playerStatuses.colossus;
 
     // Blasphemy: die at start of next turn!
     if ((combat.playerStatuses.blasphemy ?? 0) > 0) {
@@ -1350,10 +2989,22 @@ function beginPlayerTurn(
       state.hp = 0;
       combat.log.push('Blasphemy claimed your life!');
       checkCombatEnd(state, combat, registry, rng);
-      return;
+      if (combat.result !== 'ongoing') return;
     }
 
-    combat.energy = Math.max(0, combat.maxEnergy - (combat.playerStatuses.fasting ?? 0));
+    const baseEnergy = Math.max(0, combat.maxEnergy - (combat.playerStatuses.fasting ?? 0));
+    const iceCream = getEquippedRelics(state).find((r) => r.defId === 'ice_cream');
+    if (iceCream) {
+      const conserved = combat.energy;
+      combat.energy += baseEnergy;
+      if (conserved > 0) {
+        const iceCreamDef = registry.relics[iceCream.defId];
+        pushVfx(state, combat, { kind: 'relic_proc', relicId: iceCream.defId });
+        combat.log.push(`${iceCreamDef?.name ?? 'Ice Cream'}: Conserved ${conserved} Energy.`);
+      }
+    } else {
+      combat.energy = baseEnergy;
+    }
     // Ironclad Berserk: +1 Energy at start of each turn
     const berserk = combat.playerStatuses.berserk ?? 0;
     if (berserk > 0) {
@@ -1374,7 +3025,26 @@ function beginPlayerTurn(
       if (orb.type === 'plasma') combat.energy += 1;
     }
     if ((combat.playerStatuses.barricade ?? 0) <= 0 && (combat.playerStatuses.blur ?? 0) <= 0) {
-      combat.block = 0;
+      const calipers = getEquippedRelics(state).find((r) => r.defId === 'calipers');
+      if (calipers && combat.block > 0) {
+        const calipersDef = registry.relics[calipers.defId];
+        const maxLoss = calipersDef
+          ? getRelicValue(calipersDef, calipers.copies)
+          : getCalipersMaxBlockLoss(calipers.copies);
+        const retained = Math.max(0, combat.block - maxLoss);
+        if (retained > 0) {
+          const lost = combat.block - retained;
+          combat.block = retained;
+          pushVfx(state, combat, { kind: 'relic_proc', relicId: calipers.defId });
+          combat.log.push(
+            `${calipersDef?.name ?? 'Calipers'}: Retained ${retained} Block (lost ${lost}).`,
+          );
+        } else {
+          combat.block = 0;
+        }
+      } else {
+        combat.block = 0;
+      }
     }
     if ((combat.playerStatuses.blur ?? 0) > 0) {
       addStatus(combat.playerStatuses, 'blur', -1);
@@ -1400,12 +3070,17 @@ function beginPlayerTurn(
     }
   }
   combat.attacksPlayedThisTurn = 0;
+  combat.skillsPlayedThisTurn = 0;
   combat.cardsPlayedThisTurn = 0;
+  combat.playedTypesThisTurn = { attack: false, skill: false, power: false };
   combat.discardedThisTurn = 0;
   combat.lastCardType = null;
   combat.extraDrawTriggered = false;
   combat.echoFormUsedThisTurn = false;
+  combat.necronomiconUsedThisTurn = false;
+  combat.firstCardBlockUsedThisTurn = false;
   combat.heartDamageThisTurn = 0;
+  combat.hpLostThisTurn = 0;
 
   // Watcher Devotion: gain Mantra at start of turn (Turn 2+)!
   const devotion = combat.playerStatuses.devotion ?? 0;
@@ -1457,12 +3132,9 @@ function beginPlayerTurn(
   }
   const regen = combat.playerStatuses.regen ?? 0;
   if (regen > 0 && (combat.turn > 1 || state.hp < state.maxHp)) {
-    const prevHp = state.hp;
-    state.hp = Math.min(state.maxHp, state.hp + regen);
-    const healed = state.hp - prevHp;
+    const healed = healPlayerInCombat(state, combat, regen, registry, { targetId: 'player' });
     addStatus(combat.playerStatuses, 'regen', -1);
     if (healed > 0) {
-      pushVfx(state, combat, { kind: 'heal', targetId: 'player', value: healed });
       combat.log.push(`Regen restored ${healed} HP.`);
     }
   }
@@ -1473,19 +3145,137 @@ function beginPlayerTurn(
     const taken = applyDamageToPlayer(state, combat, pPoison, { isStatusDamage: true }, registry, rng);
     addStatus(combat.playerStatuses, 'poison', -1);
     combat.log.push(`Poison dealt ${taken} damage (mitigated by Ward).`);
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') return;
   }
   const pBleed = combat.playerStatuses.bleed ?? 0;
   if (pBleed > 0) {
     const taken = applyDamageToPlayer(state, combat, pBleed, { isStatusDamage: true }, registry, rng);
     addStatus(combat.playerStatuses, 'bleed', -Math.ceil(pBleed / 2));
     combat.log.push(`Bleed dealt ${taken} damage.`);
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') return;
   }
 
-  checkCombatEnd(state, combat, registry, rng);
-  if (combat.result !== 'ongoing') return;
+  // Ironclad Brutality: at the start of your turn (Turn 2+), for each stack lose 1 HP and draw 1 card
+  const brutality = combat.playerStatuses.brutality ?? 0;
+  if (brutality > 0 && combat.turn > 1) {
+    for (let bi = 0; bi < brutality; bi++) {
+      const hpBefore = state.hp;
+      const lost = losePlayerHp(state, combat, 1, registry, rng, { source: 'card' });
+      if (combat.result !== 'ongoing') return;
+      const actualHpLost = lost ? hpBefore - state.hp : 0;
+      drawCards(state, combat, registry, rng, 1);
+      combat.log.push(`Brutality: Lost ${actualHpLost} HP, drew 1 card.`);
+      if (combat.result !== 'ongoing') return;
+    }
+  }
 
-  // Draw 5 + Insight extra draw chance + delayed Next-Turn Draw (Predator)
-  let drawCount = 5;
+  // Ironclad Crimson Mantle: at the start of your turn (Turn 2+), lose crimson_mantle_stacks HP and gain crimson_mantle Block
+  const crimsonMantle = combat.playerStatuses.crimson_mantle ?? 0;
+  const crimsonMantleStacks = combat.playerStatuses.crimson_mantle_stacks ?? 0;
+  if ((crimsonMantle > 0 || crimsonMantleStacks > 0) && combat.turn > 1) {
+    let actualHpLost = 0;
+    if (crimsonMantleStacks > 0) {
+      const hpBefore = state.hp;
+      const lost = losePlayerHp(state, combat, crimsonMantleStacks, registry, rng, { source: 'card' });
+      if (combat.result !== 'ongoing') return;
+      if (lost) {
+        actualHpLost = hpBefore - state.hp;
+      }
+    }
+    if (crimsonMantle > 0) {
+      gainPlayerBlock(state, combat, crimsonMantle, registry, rng);
+    }
+    combat.log.push(`Crimson Mantle: Lost ${actualHpLost} HP, gained ${crimsonMantle} Block.`);
+    checkCombatEnd(state, combat, registry, rng);
+    if (combat.result !== 'ongoing') return;
+  }
+
+  // Ironclad Inferno: at the start of your turn (Turn 2+), lose inferno_stacks HP (triggers Inferno & Rupture)
+  const infernoStacks = combat.playerStatuses.inferno_stacks ?? 0;
+  if (infernoStacks > 0 && combat.turn > 1) {
+    losePlayerHp(state, combat, infernoStacks, registry, rng, { source: 'card' });
+    if (combat.result !== 'ongoing') return;
+  }
+
+  // Phantasmal Killer: if phantasmal > 0, decrement by 1 and activate double_damage = 1 for this turn
+  if ((combat.playerStatuses.phantasmal ?? 0) > 0) {
+    addStatus(combat.playerStatuses, 'phantasmal', -1);
+    combat.playerStatuses.double_damage = 1;
+    combat.log.push('Phantasmal Killer: Your Attacks deal double damage this turn!');
+  }
+
+  // Nightmare: flush queued copies BEFORE normal drawCards() (overflow >= 10 goes to discardPile)
+  if (combat.nightmareQueue && combat.nightmareQueue.length > 0) {
+    const entries = combat.nightmareQueue.splice(0);
+    for (const entry of entries) {
+      if (combat.result !== 'ongoing' || state.hp <= 0) break;
+      let toHand = 0;
+      let toDiscard = 0;
+      for (let i = 0; i < entry.count; i++) {
+        if (combat.result !== 'ongoing' || state.hp <= 0) break;
+        const copy: CardInstance = {
+          uid: nextUid(state, 'tmpcard'),
+          defId: entry.defId,
+          upgrades: entry.upgrades,
+          ...(entry.ancientEmpowered ? { ancientEmpowered: true } : {}),
+          ...(entry.freeUntilPlayed ? { freeUntilPlayed: true } : {}),
+          ...(entry.combatCostOverride !== undefined
+            ? { combatCostOverride: entry.combatCostOverride }
+            : {}),
+          ...(entry.combatDamageDelta !== undefined
+            ? { combatDamageDelta: entry.combatDamageDelta }
+            : {}),
+        };
+        if (combat.hand.length < 10) {
+          combat.hand.push(copy);
+          toHand += 1;
+        } else {
+          combat.discardPile.push(copy);
+          toDiscard += 1;
+        }
+        onCombatCardCreated(state, combat, entry.defId, registry, rng);
+        if (combat.result !== 'ongoing' || state.hp <= 0) break;
+      }
+      const cardName = registry.cards[entry.defId]?.name ?? entry.defId;
+      if (toDiscard > 0) {
+        combat.log.push(
+          `Nightmare added ${toHand} ${cardName} to hand and ${toDiscard} to discard pile.`,
+        );
+      } else if (toHand > 0) {
+        combat.log.push(`Nightmare added ${toHand} ${cardName} to your hand.`);
+      }
+      if (combat.result !== 'ongoing' || state.hp <= 0) break;
+    }
+    if (combat.result !== 'ongoing' || state.hp <= 0) return;
+  }
+
+  // Infinite Blades: at the start of your turn, add infinite_blades Shivs to hand (respecting MAX_HAND = 10)
+  const infiniteBlades = combat.playerStatuses.infinite_blades ?? 0;
+  if (infiniteBlades > 0) {
+    let added = 0;
+    for (let i = 0; i < infiniteBlades; i++) {
+      if (combat.hand.length >= 10 || combat.result !== 'ongoing' || state.hp <= 0) break;
+      combat.hand.push({
+        uid: nextUid(state, 'tmpcard'),
+        defId: 'shiv',
+        upgrades: 0,
+      });
+      added += 1;
+      onCombatCardCreated(state, combat, 'shiv', registry, rng);
+      if (combat.result !== 'ongoing' || state.hp <= 0) break;
+    }
+    if (added > 0) {
+      combat.log.push(
+        `Infinite Blades added ${added} Shiv${added > 1 ? 's' : ''} to your hand.`,
+      );
+    }
+    if (combat.result !== 'ongoing' || state.hp <= 0) return;
+  }
+
+  // Draw 5 (or up to MAX_HAND = 10 Innate cards on Turn 1) + Insight extra draw chance + delayed Next-Turn Draw (Predator)
+  let drawCount = combat.turn === 1 ? Math.max(5, Math.min(10, minTurn1Draw)) : 5;
   if (combat.nextTurnDraw > 0) {
     drawCount += combat.nextTurnDraw;
     combat.nextTurnDraw = 0;
@@ -1495,13 +3285,250 @@ function beginPlayerTurn(
     combat.extraDrawTriggered = true;
     combat.log.push('Insight triggered: +1 extra card drawn!');
   }
-  drawCards(combat, rng, drawCount);
+  drawCards(state, combat, registry, rng, drawCount);
+  if (combat.result !== 'ongoing') return;
   triggerRelics(state, combat, registry, rng, 'onTurnStart');
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') return;
+  triggerToolsOfTheTrade(state, combat, registry, rng);
+  checkCombatEnd(state, combat, registry, rng);
 }
 
-function onCardDiscarded(combat: CombatState, card: CardInstance): void {
+function triggerToolsOfTheTrade(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  const stacks = combat.playerStatuses.tools_of_the_trade ?? 0;
+  if (stacks <= 0 || combat.result !== 'ongoing' || state.hp <= 0) return;
+  if (combat.pendingChoice) {
+    combat.pendingToolsOfTheTrade = stacks;
+    return;
+  }
+  const drawn = drawCards(state, combat, registry, rng, stacks);
+  combat.log.push(`Tools of the Trade: Drew ${drawn.length} card(s).`);
+  if (combat.result !== 'ongoing' || combat.hand.length === 0) return;
+  const discardCount = Math.min(stacks, combat.hand.length);
+  if (combat.hand.length <= discardCount) {
+    const toDiscard = combat.hand.splice(0);
+    for (const c of toDiscard) {
+      onCardDiscarded(state, combat, c, registry, rng, 'card');
+    }
+    combat.log.push(`Tools of the Trade: Discarded ${toDiscard.length} card(s).`);
+    drainSlyQueue(state, combat, registry, rng);
+    triggerUnceasingTopIfHandEmpty(state, combat, registry, rng);
+  } else {
+    combat.pendingChoice = {
+      kind: 'discard_from_hand',
+      title:
+        discardCount === 1
+          ? 'Tools of the Trade: Discard 1 Card'
+          : `Tools of the Trade: Discard ${discardCount} Cards`,
+      subtitle: `Choose ${discardCount} card${discardCount > 1 ? 's' : ''} from your hand to discard.`,
+      candidates: combat.hand.map((c) => ({ ...c })),
+      minSelect: discardCount,
+      maxSelect: discardCount,
+    };
+  }
+}
+
+function onCardDiscarded(
+  state: GameState,
+  combat: CombatState,
+  card: CardInstance,
+  registry: ContentRegistry,
+  rng: SeededRng,
+  source: 'card' | 'relic' | 'scry' | 'end_turn' = 'card',
+): void {
+  if (source === 'scry' || source === 'end_turn') {
+    combat.discardPile.push(card);
+    return;
+  }
+  const def = registry.cards[card.defId];
   combat.discardedThisTurn += 1;
-  combat.discardPile.push(card);
+  if (def?.sly) {
+    (combat.slyQueue ??= []).push(card);
+  } else {
+    combat.discardPile.push(card);
+  }
+  if (combat.result === 'ongoing' && state.hp > 0) {
+    triggerRelics(state, combat, registry, rng, 'onCardDiscarded');
+    if (combat.result === 'ongoing' && state.hp > 0) {
+      if (card.defId === 'si_reflex') {
+        const drawAmt = card.upgrades > 0 ? 3 : 2;
+        const drawn = drawCards(state, combat, registry, rng, drawAmt);
+        if (drawn.length > 0) {
+          combat.log.push(`Reflex drew ${drawn.length} card(s)!`);
+        }
+      } else if (card.defId === 'si_tactician') {
+        const energyGain = card.upgrades > 0 ? 2 : 1;
+        combat.energy += energyGain;
+        combat.log.push(`Tactician gained +${energyGain} Energy!`);
+      }
+    }
+  }
+}
+
+function drainSlyQueue(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  if (!combat.slyQueue || combat.slyQueue.length === 0) return;
+  while (combat.slyQueue.length > 0) {
+    if (
+      combat.result !== 'ongoing' ||
+      state.hp <= 0 ||
+      combat.forceEndTurn ||
+      combat.pendingChoice ||
+      isVelvetChokerCardLimitReached(combat, state, registry)
+    ) {
+      if (!combat.pendingChoice) {
+        while (combat.slyQueue.length > 0) {
+          combat.discardPile.push(combat.slyQueue.shift()!);
+        }
+      }
+      break;
+    }
+    const cardInst = combat.slyQueue.shift()!;
+    const def = registry.cards[cardInst.defId];
+    if (!def) {
+      combat.discardPile.push(cardInst);
+      continue;
+    }
+    const resolved = resolveCard(cardInst, def);
+    let targetEnemy: EnemyInstance | null = null;
+    if (resolved.target === 'single_enemy') {
+      const living = combat.enemies.filter((e) => e.hp > 0);
+      if (living.length === 0) {
+        combat.discardPile.push(cardInst);
+        continue;
+      }
+      targetEnemy = rng.pick(living);
+    }
+
+    const chemXBonus = resolved.isXCost ? getEquippedChemicalXBonus(state, registry) : 0;
+    const xValue = resolved.isXCost ? combat.energy + chemXBonus : 0;
+    if (resolved.isXCost) {
+      combat.energy = 0;
+    }
+    combat.log.push(`Sly played ${resolved.name} for free!`);
+
+    let playTimes = 1;
+    if ((combat.playerStatuses.echo_form ?? 0) > 0 && !combat.echoFormUsedThisTurn) {
+      combat.echoFormUsedThisTurn = true;
+      playTimes = 2;
+      combat.log.push(`Echo Form duplicated ${resolved.name}!`);
+    } else if (resolved.type === 'attack' && (combat.playerStatuses.double_tap ?? 0) > 0) {
+      addStatus(combat.playerStatuses, 'double_tap', -1);
+      playTimes = 2;
+      combat.log.push(`Double Tap duplicated ${resolved.name}!`);
+    } else if (resolved.type === 'skill' && (combat.playerStatuses.burst ?? 0) > 0) {
+      addStatus(combat.playerStatuses, 'burst', -1);
+      playTimes = 2;
+      combat.log.push(`Burst duplicated ${resolved.name}!`);
+    }
+
+    const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
+    const forceExhaust =
+      resolved.exhaust ||
+      (resolved.type === 'skill' && (combat.playerStatuses.corruption ?? 0) > 0);
+    const isStrikeCard = isStrikeCardName(resolved.name);
+    let pausedForChoice = false;
+    let finishedEarly = false;
+
+    for (let p = 0; p < playTimes; p++) {
+      if (p > 0 && isVelvetChokerCardLimitReached(combat, state, registry)) {
+        finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng, true);
+        finishedEarly = true;
+        break;
+      }
+      if (!applyCardPlayPreHooks(state, combat, resolved.type, registry, rng)) {
+        finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng, false);
+        finishedEarly = true;
+        break;
+      }
+      if (resolved.target === 'single_enemy' && (!targetEnemy || targetEnemy.hp <= 0)) {
+        const living = combat.enemies.filter((e) => e.hp > 0);
+        targetEnemy = living.length > 0 ? rng.pick(living) : null;
+      }
+      const steps = resolved.effects;
+      for (let idx = 0; idx < steps.length; idx++) {
+        executeEffectStep(
+          state,
+          combat,
+          steps[idx],
+          resolved.target,
+          targetEnemy,
+          registry,
+          rng,
+          cardVfxStyle,
+          xValue,
+          cardInst.combatDamageDelta ?? 0,
+          cardInst.combatBlockDelta ?? 0,
+          resolved.type === 'attack',
+          isStrikeCard,
+        );
+        if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
+          checkCombatEnd(state, combat, registry, rng);
+          if (combat.result !== 'ongoing') {
+            combat.pendingChoice = null;
+            break;
+          }
+        }
+        const openedChoice = (combat as CombatState).pendingChoice;
+        if (openedChoice) {
+          const remainingForThisCopy: EffectStep[] = [...steps.slice(idx + 1)];
+          if (!openedChoice.remainingSteps) {
+            openedChoice.remainingSteps = remainingForThisCopy;
+            openedChoice.remainingTargetType = resolved.target;
+            openedChoice.remainingTargetUid = targetEnemy?.uid;
+            openedChoice.remainingVfxStyle = cardVfxStyle;
+            openedChoice.remainingXValue = xValue;
+            openedChoice.remainingCardDamageDelta = cardInst.combatDamageDelta ?? 0;
+            openedChoice.remainingCardBlockDelta = cardInst.combatBlockDelta ?? 0;
+            openedChoice.remainingIsStrikeCard = isStrikeCard;
+          } else if (remainingForThisCopy.length > 0) {
+            openedChoice.remainingSteps = [...openedChoice.remainingSteps, ...remainingForThisCopy];
+          }
+          const extraCopies = playTimes - 1 - p;
+          if (extraCopies > 0) {
+            openedChoice.remainingDuplicatePlays = {
+              remainingCopies: extraCopies,
+              card: cardInst,
+              cardType: resolved.type,
+              fullSteps: resolved.effects,
+            };
+          }
+          openedChoice.pendingCardToDispose = {
+            card: cardInst,
+            type: resolved.type,
+            exhaust: forceExhaust,
+          };
+          pausedForChoice = true;
+          break;
+        }
+        if (combat.result !== 'ongoing') break;
+      }
+      if (pausedForChoice || combat.result !== 'ongoing') break;
+      applyPerPlayCardScaling(cardInst);
+      if (p < playTimes - 1) {
+        applyCardPlayPostHooks(state, combat, resolved.type, registry, rng);
+        if (combat.result !== 'ongoing' || combat.forceEndTurn) {
+          finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng, true);
+          finishedEarly = true;
+          break;
+        }
+      }
+    }
+
+    if (pausedForChoice) break;
+    if (!finishedEarly) {
+      finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng);
+    }
+  }
 }
 
 function applyPerPlayCardScaling(cardInst: CardInstance): void {
@@ -1551,7 +3578,7 @@ function applyCardPlayPreHooks(
   const painCount = combat.hand.filter((c) => c.defId === 'pain').length;
   if (painCount > 0) {
     for (let pi = 0; pi < painCount; pi++) {
-      if (losePlayerHp(state, combat, 1, registry, rng)) {
+      if (losePlayerHp(state, combat, 1, registry, rng, { source: 'card' })) {
         combat.log.push('Pain curse dealt 1 HP!');
       }
       if (combat.result !== 'ongoing') return false;
@@ -1566,6 +3593,22 @@ function applyCardPlayPreHooks(
   if (afterImg > 0) {
     gainPlayerBlock(state, combat, afterImg, registry, rng);
   }
+  const thousandCuts = combat.playerStatuses.a_thousand_cuts ?? 0;
+  if (thousandCuts > 0 && combat.result === 'ongoing') {
+    let hitAny = false;
+    for (const enemy of combat.enemies) {
+      if (enemy.hp > 0) {
+        hitAny = true;
+        applyDamageToEnemy(state, combat, enemy, thousandCuts, false, registry, rng, 'slash', false);
+      }
+    }
+    if (hitAny) {
+      combat.log.push(`A Thousand Cuts dealt ${thousandCuts} damage to ALL enemies!`);
+      checkCombatEnd(state, combat, registry, rng);
+      if (combat.result !== 'ongoing') return false;
+    }
+  }
+  if (combat.result !== 'ongoing') return false;
   return true;
 }
 
@@ -1576,6 +3619,11 @@ function applyCardPlayPostHooks(
   registry: ContentRegistry,
   rng: SeededRng,
 ): void {
+  // Vigor applies to every hit of the next Attack, then is consumed once that Attack finishes.
+  if (cardType === 'attack' && (combat.playerStatuses.vigor ?? 0) > 0) {
+    delete combat.playerStatuses.vigor;
+  }
+
   // Boss Signature Reactions when player plays a card!
   if (combat.result === 'ongoing') {
     for (const enemy of combat.enemies) {
@@ -1595,7 +3643,7 @@ function applyCardPlayPostHooks(
         );
         if (state.hp <= 0) {
           checkCombatEnd(state, combat, registry, rng);
-          break;
+          if (combat.result !== 'ongoing') break;
         }
       }
       if (enemy.defId === 'boss_time_eater') {
@@ -1613,12 +3661,70 @@ function applyCardPlayPostHooks(
   // Trigger card-play relics
   if (combat.result === 'ongoing') {
     combat.lastCardType = cardType;
+    if (cardType === 'attack' || cardType === 'skill' || cardType === 'power') {
+      combat.playedTypesThisTurn ??= { attack: false, skill: false, power: false };
+      combat.playedTypesThisTurn[cardType] = true;
+    }
     triggerRelics(state, combat, registry, rng, 'onCardPlayed');
     if (cardType === 'attack') {
       triggerRelics(state, combat, registry, rng, 'onAttackPlayed');
     } else if (cardType === 'skill') {
+      combat.skillsPlayedThisTurn += 1;
       triggerRelics(state, combat, registry, rng, 'onSkillPlayed');
+    } else if (cardType === 'power') {
+      triggerRelics(state, combat, registry, rng, 'onPowerPlayed');
     }
+    checkCombatEnd(state, combat, registry, rng);
+  } else {
+    // Persistent card/attack-counter relics (Ink Bottle, Pen Nib, Nunchaku) still advance/reset if this card ended combat
+    for (const inst of getEquippedRelics(state)) {
+      const def = registry.relics[inst.defId];
+      if (!def) continue;
+      let procced = false;
+      if (def.hook === 'onCardPlayed' && def.effectKind === 'every_10_cards_draw') {
+        procced = applyInkBottleCounterStep(state, combat, def, inst, registry, rng);
+      } else if (cardType === 'attack' && def.hook === 'onAttackPlayed') {
+        procced =
+          def.effectKind === 'every_10_attacks_damage_mult'
+            ? applyPenNibCounterStep(combat, def, inst)
+            : def.effectKind === 'every_10_attacks_energy'
+              ? applyNunchakuCounterStep(combat, def, inst)
+              : false;
+      }
+      if (procced) {
+        pushVfx(state, combat, { kind: 'relic_proc', relicId: def.id });
+      }
+    }
+  }
+}
+
+function triggerUnceasingTopIfHandEmpty(
+  state: GameState,
+  combat: CombatState,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  if (
+    combat.result !== 'ongoing' ||
+    state.hp <= 0 ||
+    combat.forceEndTurn ||
+    combat.forceExtraTurn ||
+    combat.pendingChoice ||
+    combat.hand.length !== 0 ||
+    (combat.playerStatuses.no_draw ?? 0) > 0 ||
+    (combat.drawPile.length === 0 && combat.discardPile.length === 0)
+  ) {
+    return;
+  }
+  const inst = getEquippedRelics(state).find((r) => r.defId === 'unceasing_top');
+  if (!inst) return;
+  const def = registry.relics[inst.defId];
+  if (!def) return;
+  const drawCount = getRelicValue(def, inst.copies);
+  const drawn = drawCards(state, combat, registry, rng, drawCount);
+  if (drawn.length > 0) {
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: def.id });
+    combat.log.push(`${def.name}: Hand empty — drew ${drawn.length} card(s).`);
     checkCombatEnd(state, combat, registry, rng);
   }
 }
@@ -1633,11 +3739,16 @@ function finalizePlayedCard(
   rng: SeededRng,
   skipPostHooks = false,
 ): GameState {
+  if (cardInst.freeUntilPlayed) {
+    delete cardInst.freeUntilPlayed;
+  }
+  const shouldExhaust =
+    cardExhaust || (cardType === 'skill' && (combat.playerStatuses.corruption ?? 0) > 0);
   // Move card to exhaust or discard (Played Powers leave play — they do NOT enter exhaustPile!)
   if (cardType === 'power') {
     // Removed from combat deck cleanly without inflating exhaustPile
-  } else if (cardExhaust) {
-    onCardExhausted(state, combat, cardInst, registry, rng);
+  } else if (shouldExhaust) {
+    disposePlayedExhaustCard(state, combat, cardInst, registry, rng);
   } else {
     combat.discardPile.push(cardInst);
   }
@@ -1648,8 +3759,8 @@ function finalizePlayedCard(
 
   state.rngState = rng.getState();
   if (combat.result === 'ongoing' && combat.forceExtraTurn) {
-    combat.forceExtraTurn = false;
     beginEnemyTurnPhase(state, registry);
+    combat.forceExtraTurn = false;
     if (state.combat?.result === 'ongoing') {
       return finishEnemyTurnPhase(state, registry);
     }
@@ -1658,6 +3769,20 @@ function finalizePlayedCard(
   if (combat.result !== 'ongoing' && combat.forceEndTurn) {
     combat.forceEndTurn = false;
   }
+  if (!combat.pendingChoice && combat.result === 'ongoing' && (combat.slyQueue?.length ?? 0) > 0) {
+    drainSlyQueue(state, combat, registry, rng);
+  }
+  if (
+    !combat.pendingChoice &&
+    combat.result === 'ongoing' &&
+    (combat.pendingToolsOfTheTrade ?? 0) > 0
+  ) {
+    combat.pendingToolsOfTheTrade = 0;
+    triggerToolsOfTheTrade(state, combat, registry, rng);
+    checkCombatEnd(state, combat, registry, rng);
+  }
+  triggerUnceasingTopIfHandEmpty(state, combat, registry, rng);
+  state.rngState = rng.getState();
   return state;
 }
 
@@ -1667,6 +3792,7 @@ function losePlayerHp(
   amount: number,
   registry: ContentRegistry,
   rng: SeededRng,
+  opts?: { source?: 'card' | 'other' },
 ): boolean {
   if (amount <= 0) return false;
   if ((combat.playerStatuses.buffer ?? 0) > 0) {
@@ -1675,11 +3801,34 @@ function losePlayerHp(
     combat.log.push(`Buffer prevented ${amount} HP loss!`);
     return false;
   }
-  state.hp = Math.max(0, state.hp - amount);
-  combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
-  pushVfx(state, combat, { kind: 'hit_player', value: amount });
+  const reducedAmount = applyTungstenRodReduction(state, combat, amount, registry);
+  const cappedAmount = applyBeatingRemnantCap(state, combat, reducedAmount, registry);
+  if (cappedAmount <= 0) {
+    return false;
+  }
+  const source = opts?.source ?? 'card';
+  const prevHp = state.hp;
+  state.hp = Math.max(0, state.hp - cappedAmount);
+  const actualLost = prevHp - state.hp;
+  if (actualLost > 0) {
+    combat.hpLostCountThisCombat = (combat.hpLostCountThisCombat ?? 0) + 1;
+    combat.hpLostThisTurn = (combat.hpLostThisTurn ?? 0) + actualLost;
+    pushVfx(state, combat, { kind: 'hit_player', value: cappedAmount });
+  }
+  if (actualLost > 0 && source === 'card' && (combat.playerStatuses.rupture ?? 0) > 0) {
+    const rup = combat.playerStatuses.rupture!;
+    addStatus(combat.playerStatuses, 'strength', rup);
+    combat.log.push(`Rupture granted +${rup} Strength!`);
+  }
   checkCombatEnd(state, combat, registry, rng);
-  return true;
+  if (actualLost > 0 && state.hp > 0 && combat.result === 'ongoing') {
+    syncRedSkull(state, combat, registry);
+    triggerRelics(state, combat, registry, rng, 'onHpLost');
+  }
+  if (actualLost > 0 && combat.result === 'ongoing' && (combat.playerStatuses.inferno ?? 0) > 0) {
+    triggerInferno(state, combat, registry, rng);
+  }
+  return actualLost > 0;
 }
 
 export function playCardInCombat(
@@ -1699,7 +3848,7 @@ export function playCardInCombat(
   if (!def) return state;
   const resolved = resolveCard(cardInst, def);
 
-  if (!isCardPlayableInCombat(combat, cardInst, registry)) {
+  if (!isCardPlayableInCombat(combat, cardInst, registry, state)) {
     return state;
   }
 
@@ -1715,15 +3864,26 @@ export function playCardInCombat(
   const rng = new SeededRng(state.rngState);
 
   // Spend energy & Stars (X-cost consumes ALL remaining energy!)
-  const xValue = resolved.isXCost ? combat.energy : 0;
-  const effectiveCost = getEffectiveCardCost(combat, cardInst, def);
-  combat.energy -= resolved.isXCost ? combat.energy : effectiveCost;
+  const chemXBonus = resolved.isXCost ? getEquippedChemicalXBonus(state, registry) : 0;
+  const xValue = resolved.isXCost ? combat.energy + chemXBonus : 0;
+  if (chemXBonus > 0) {
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'chemical_x' });
+    combat.log.push(`Chemical X: +${chemXBonus} to X (X = ${xValue}).`);
+  }
+  const medkitStatus = isMedkitPlayableStatus(state, def, resolved);
+  const blueCandleCurse = isBlueCandlePlayableCurse(state, def, resolved);
+  const effectiveCost = getEffectiveCardCost(combat, cardInst, def, state);
+  const energySpent = resolved.isXCost ? combat.energy : effectiveCost;
+  combat.energy -= energySpent;
   if (resolved.starCost > 0) {
     combat.stars = Math.max(0, combat.stars - resolved.starCost);
   }
   combat.hand.splice(handIdx, 1);
 
-  // Check Double-Play effects: Echo Form (first card each turn), Double Tap (next Attack), Burst (next Skill)
+  // Check Double-Play effects: Echo Form (first card each turn), Double Tap (next Attack), Burst (next Skill), Necronomicon (first >=2-cost Attack)
+  const necroInst = getEquippedRelics(state).find((r) => r.defId === 'necronomicon');
+  const necroDef = necroInst ? registry.relics[necroInst.defId] : undefined;
+  const necroMinCost = necroDef ? getRelicValue(necroDef, necroInst!.copies) : 2;
   let playTimes = 1;
   if ((combat.playerStatuses.echo_form ?? 0) > 0 && !combat.echoFormUsedThisTurn) {
     combat.echoFormUsedThisTurn = true;
@@ -1737,17 +3897,57 @@ export function playCardInCombat(
     addStatus(combat.playerStatuses, 'burst', -1);
     playTimes = 2;
     combat.log.push(`Burst duplicated ${resolved.name}!`);
+  } else if (
+    necroInst &&
+    !combat.necronomiconUsedThisTurn &&
+    resolved.type === 'attack' &&
+    energySpent >= necroMinCost
+  ) {
+    combat.necronomiconUsedThisTurn = true;
+    playTimes = 2;
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: necroInst.defId });
+    combat.log.push(`${necroDef?.name ?? 'Necronomicon'}: Played ${resolved.name} twice!`);
   }
 
   // Resolve effects (1 or 2 times if duplicated), firing pre/post hooks per copy and pausing cleanly if a choice opens
   const cardVfxStyle: AttackVfxStyle = def.vfxStyle ?? 'slash';
+  const forceExhaust =
+    resolved.exhaust ||
+    medkitStatus ||
+    blueCandleCurse ||
+    (resolved.type === 'skill' && (combat.playerStatuses.corruption ?? 0) > 0);
+  if (medkitStatus) {
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'medkit' });
+    combat.log.push(`Medkit: Played and Exhausted ${resolved.name}.`);
+  }
+  if (blueCandleCurse) {
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: 'blue_candle' });
+    combat.log.push(`Blue Candle: Played and Exhausted ${resolved.name} (-1 HP).`);
+  }
   for (let p = 0; p < playTimes; p++) {
+    if (p > 0 && isVelvetChokerCardLimitReached(combat, state, registry)) {
+      return finalizePlayedCard(
+        state,
+        combat,
+        cardInst,
+        resolved.type,
+        forceExhaust,
+        registry,
+        rng,
+        true,
+      );
+    }
     if (!applyCardPlayPreHooks(state, combat, resolved.type, registry, rng)) {
-      return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng, true);
+      return finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng, false);
+    }
+    if (blueCandleCurse) {
+      losePlayerHp(state, combat, 1, registry, rng, { source: 'card' });
+      if (combat.result !== 'ongoing') break;
     }
     if (resolved.target === 'single_enemy' && (!targetEnemy || targetEnemy.hp <= 0)) {
       targetEnemy = combat.enemies.find((e) => e.hp > 0) ?? null;
     }
+    const isStrikeCard = isStrikeCardName(resolved.name);
     const steps = resolved.effects;
     for (let idx = 0; idx < steps.length; idx++) {
       executeEffectStep(
@@ -1762,11 +3962,15 @@ export function playCardInCombat(
         xValue,
         cardInst.combatDamageDelta ?? 0,
         cardInst.combatBlockDelta ?? 0,
+        resolved.type === 'attack',
+        isStrikeCard,
       );
       if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
-        combat.pendingChoice = null;
         checkCombatEnd(state, combat, registry, rng);
-        break;
+        if (combat.result !== 'ongoing') {
+          combat.pendingChoice = null;
+          break;
+        }
       }
       const openedChoice = (combat as CombatState).pendingChoice;
       if (openedChoice) {
@@ -1779,6 +3983,7 @@ export function playCardInCombat(
           openedChoice.remainingXValue = xValue;
           openedChoice.remainingCardDamageDelta = cardInst.combatDamageDelta ?? 0;
           openedChoice.remainingCardBlockDelta = cardInst.combatBlockDelta ?? 0;
+          openedChoice.remainingIsStrikeCard = isStrikeCard;
         } else if (remainingForThisCopy.length > 0) {
           openedChoice.remainingSteps = [...openedChoice.remainingSteps, ...remainingForThisCopy];
         }
@@ -1794,7 +3999,7 @@ export function playCardInCombat(
         openedChoice.pendingCardToDispose = {
           card: cardInst,
           type: resolved.type,
-          exhaust: resolved.exhaust,
+          exhaust: forceExhaust,
         };
         state.rngState = rng.getState();
         return state;
@@ -1806,12 +4011,81 @@ export function playCardInCombat(
     if (p < playTimes - 1) {
       applyCardPlayPostHooks(state, combat, resolved.type, registry, rng);
       if (combat.result !== 'ongoing' || combat.forceEndTurn) {
-        return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng, true);
+        return finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng, true);
       }
     }
   }
 
-  return finalizePlayedCard(state, combat, cardInst, resolved.type, resolved.exhaust, registry, rng);
+  return finalizePlayedCard(state, combat, cardInst, resolved.type, forceExhaust, registry, rng);
+}
+
+function addDualWieldCopies(
+  state: GameState,
+  combat: CombatState,
+  source: CardInstance,
+  copies: number,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): void {
+  const MAX_HAND = 10;
+  let addedToHand = 0;
+  let overflowToDiscard = 0;
+  for (let i = 0; i < copies; i++) {
+    const copy: CardInstance = {
+      uid: nextUid(state, 'dw'),
+      defId: source.defId,
+      upgrades: source.upgrades,
+      ...(source.combatCostDelta !== undefined ? { combatCostDelta: source.combatCostDelta } : {}),
+      ...(source.turnCostOverride !== undefined ? { turnCostOverride: source.turnCostOverride } : {}),
+      ...(source.combatCostOverride !== undefined ? { combatCostOverride: source.combatCostOverride } : {}),
+      ...(source.combatDamageDelta !== undefined ? { combatDamageDelta: source.combatDamageDelta } : {}),
+      ...(source.combatBlockDelta !== undefined ? { combatBlockDelta: source.combatBlockDelta } : {}),
+      ...(source.freeUntilPlayed ? { freeUntilPlayed: true } : {}),
+      ...(source.ancientEmpowered ? { ancientEmpowered: true } : {}),
+    };
+    if (combat.hand.length < MAX_HAND) {
+      combat.hand.push(copy);
+      addedToHand += 1;
+    } else {
+      combat.discardPile.push(copy);
+      overflowToDiscard += 1;
+    }
+    onCombatCardCreated(state, combat, source.defId, registry, rng);
+  }
+  const cardName = registry.cards[source.defId]?.name ?? source.defId;
+  if (overflowToDiscard > 0) {
+    combat.log.push(
+      `Dual Wield copied ${cardName} (${addedToHand} to hand, ${overflowToDiscard} to discard pile).`,
+    );
+  } else {
+    combat.log.push(
+      `Dual Wield added ${addedToHand} cop${addedToHand === 1 ? 'y' : 'ies'} of ${cardName} to your hand.`,
+    );
+  }
+}
+
+function queueNightmareCard(
+  combat: CombatState,
+  picked: CardInstance,
+  count: number,
+  registry: ContentRegistry,
+): void {
+  const safeCount = Math.max(1, count);
+  (combat.nightmareQueue ??= []).push({
+    defId: picked.defId,
+    upgrades: picked.upgrades,
+    count: safeCount,
+    ...(picked.ancientEmpowered ? { ancientEmpowered: true } : {}),
+    ...(picked.freeUntilPlayed ? { freeUntilPlayed: true } : {}),
+    ...(picked.combatCostOverride !== undefined
+      ? { combatCostOverride: picked.combatCostOverride }
+      : {}),
+    ...(picked.combatDamageDelta !== undefined
+      ? { combatDamageDelta: picked.combatDamageDelta }
+      : {}),
+  });
+  const cardName = registry.cards[picked.defId]?.name ?? picked.defId;
+  combat.log.push(`Nightmare: Next turn, add ${safeCount} copies of ${cardName} to your hand.`);
 }
 
 /**
@@ -1840,16 +4114,29 @@ export function resolveCombatChoice(
 
   switch (choice.kind) {
     case 'discard_from_hand': {
+      const toDiscard: CardInstance[] = [];
       for (const uid of uniqueSelected) {
         const idx = combat.hand.findIndex((c) => c.uid === uid);
         if (idx >= 0) {
-          const [c] = combat.hand.splice(idx, 1);
-          onCardDiscarded(combat, c);
+          toDiscard.push(combat.hand.splice(idx, 1)[0]);
         }
       }
-      if (uniqueSelected.length > 0) {
-        combat.log.push(`Discarded ${uniqueSelected.length} card(s).`);
+      const discardSource = choice.drawDiscardedCount ? 'relic' : 'card';
+      for (const c of toDiscard) {
+        onCardDiscarded(state, combat, c, registry, rng, discardSource);
       }
+      if (toDiscard.length > 0) {
+        combat.log.push(`Discarded ${toDiscard.length} card(s).`);
+        if (choice.drawDiscardedCount) {
+          const drawn = drawCards(state, combat, registry, rng, toDiscard.length);
+          if (drawn.length > 0) {
+            combat.log.push(`Gambling Chip: Drew ${drawn.length} card(s).`);
+          }
+        }
+      } else if (choice.drawDiscardedCount) {
+        combat.log.push('Gambling Chip: Kept opening hand.');
+      }
+      drainSlyQueue(state, combat, registry, rng);
       break;
     }
     case 'exhaust_from_hand': {
@@ -1859,6 +4146,29 @@ export function resolveCombatChoice(
           const [c] = combat.hand.splice(idx, 1);
           onCardExhausted(state, combat, c, registry, rng);
         }
+      }
+      break;
+    }
+    case 'exhume_from_exhaust': {
+      for (const uid of uniqueSelected) {
+        if (combat.hand.length >= 10) break;
+        const idx = combat.exhaustPile.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.exhaustPile.splice(idx, 1);
+          combat.hand.push(c);
+          const cardName = registry.cards[c.defId]?.name ?? c.defId;
+          combat.log.push(`Exhume returned ${cardName} from Exhaust pile to hand.`);
+        }
+      }
+      break;
+    }
+    case 'dual_wield_from_hand': {
+      const picked =
+        combat.hand.find((c) => c.uid === uniqueSelected[0]) ??
+        choice.candidates.find((c) => c.uid === uniqueSelected[0]);
+      if (picked) {
+        const copies = Math.max(1, choice.dualWieldCopies ?? 1);
+        addDualWieldCopies(state, combat, picked, copies, registry, rng);
       }
       break;
     }
@@ -1900,7 +4210,7 @@ export function resolveCombatChoice(
         const idx = combat.drawPile.findIndex((c) => c.uid === uid);
         if (idx >= 0) {
           const [c] = combat.drawPile.splice(idx, 1);
-          onCardDiscarded(combat, c);
+          onCardDiscarded(state, combat, c, registry, rng, 'scry');
         }
       }
       combat.log.push(`Scry discarded ${uniqueSelected.length} card(s).`);
@@ -1949,6 +4259,48 @@ export function resolveCombatChoice(
       }
       break;
     }
+    case 'retain_from_hand': {
+      const selectedSet = new Set(uniqueSelected);
+      for (const c of combat.hand) {
+        if (selectedSet.has(c.uid)) {
+          c.retainThisTurn = true;
+        }
+      }
+      if (uniqueSelected.length > 0) {
+        combat.log.push(`Well-Laid Plans: Retained ${uniqueSelected.length} card(s).`);
+      } else {
+        combat.log.push('Well-Laid Plans: Chose not to Retain any cards.');
+      }
+      if (choice.endTurnAfterResolve) {
+        state.rngState = rng.getState();
+        return continueEnemyTurnPhase(state, registry);
+      }
+      break;
+    }
+    case 'setup_from_hand': {
+      for (const uid of uniqueSelected) {
+        const idx = combat.hand.findIndex((c) => c.uid === uid);
+        if (idx >= 0) {
+          const [c] = combat.hand.splice(idx, 1);
+          c.freeUntilPlayed = true;
+          combat.drawPile.push(c);
+          const cardName = registry.cards[c.defId]?.name ?? c.defId;
+          combat.log.push(
+            `Setup placed ${cardName} on top of your draw pile (costs 0 until played).`,
+          );
+        }
+      }
+      break;
+    }
+    case 'nightmare_from_hand': {
+      const picked =
+        combat.hand.find((c) => c.uid === uniqueSelected[0]) ??
+        choice.candidates.find((c) => c.uid === uniqueSelected[0]);
+      if (picked) {
+        queueNightmareCard(combat, picked, choice.nightmareCount ?? 3, registry);
+      }
+      break;
+    }
   }
   void pickedSet;
 
@@ -1963,6 +4315,14 @@ export function resolveCombatChoice(
   const xValue = choice.remainingXValue ?? 0;
   const cardDamageDelta = choice.remainingCardDamageDelta ?? 0;
   const cardBlockDelta = choice.remainingCardBlockDelta ?? 0;
+  const resumedIsAttack =
+    (choice.deferredPostHooks?.at(-1)?.cardType ?? choice.pendingCardToDispose?.type ?? 'attack') ===
+    'attack';
+  const resumedIsStrike =
+    choice.remainingIsStrikeCard ??
+    isStrikeCardName(
+      choice.pendingCardToDispose ? registry.cards[choice.pendingCardToDispose.card.defId]?.name : undefined,
+    );
 
   for (let idx = 0; idx < remaining.length; idx++) {
     if (combat.result !== 'ongoing') break;
@@ -1978,11 +4338,15 @@ export function resolveCombatChoice(
       xValue,
       cardDamageDelta,
       cardBlockDelta,
+      resumedIsAttack,
+      resumedIsStrike,
     );
     if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
-      combat.pendingChoice = null;
       checkCombatEnd(state, combat, registry, rng);
-      break;
+      if (combat.result !== 'ongoing') {
+        combat.pendingChoice = null;
+        break;
+      }
     }
     const nextChoice = (combat as CombatState).pendingChoice;
     if (nextChoice) {
@@ -1995,6 +4359,7 @@ export function resolveCombatChoice(
         nextChoice.remainingXValue = xValue;
         nextChoice.remainingCardDamageDelta = cardDamageDelta;
         nextChoice.remainingCardBlockDelta = cardBlockDelta;
+        nextChoice.remainingIsStrikeCard = resumedIsStrike;
       } else if (rest.length > 0) {
         nextChoice.remainingSteps = [...nextChoice.remainingSteps, ...rest];
       }
@@ -2017,9 +4382,7 @@ export function resolveCombatChoice(
   if (choice.deferredPostHooks?.length) {
     for (const deferred of choice.deferredPostHooks) {
       applyPerPlayCardScaling(deferred.card);
-      if (combat.result === 'ongoing') {
-        applyCardPlayPostHooks(state, combat, deferred.cardType, registry, rng);
-      }
+      applyCardPlayPostHooks(state, combat, deferred.cardType, registry, rng);
     }
   }
 
@@ -2043,7 +4406,7 @@ export function resolveCombatChoice(
         );
       }
       for (let c = 0; c < dup.remainingCopies; c++) {
-        if (!applyCardPlayPreHooks(state, combat, dup.cardType, registry, rng)) {
+        if (isVelvetChokerCardLimitReached(combat, state, registry)) {
           return finalizePlayedCard(
             state,
             combat,
@@ -2055,9 +4418,22 @@ export function resolveCombatChoice(
             true,
           );
         }
+        if (!applyCardPlayPreHooks(state, combat, dup.cardType, registry, rng)) {
+          return finalizePlayedCard(
+            state,
+            combat,
+            choice.pendingCardToDispose.card,
+            choice.pendingCardToDispose.type,
+            choice.pendingCardToDispose.exhaust,
+            registry,
+            rng,
+            false,
+          );
+        }
         if (targetType === 'single_enemy' && (!targetEnemy || targetEnemy.hp <= 0)) {
           targetEnemy = combat.enemies.find((e) => e.hp > 0) ?? null;
         }
+        const dupIsStrike = isStrikeCardName(registry.cards[dup.card.defId]?.name);
         for (let si = 0; si < dup.fullSteps.length; si++) {
           executeEffectStep(
             state,
@@ -2071,11 +4447,15 @@ export function resolveCombatChoice(
             xValue,
             dup.card.combatDamageDelta ?? 0,
             dup.card.combatBlockDelta ?? 0,
+            dup.cardType === 'attack',
+            dupIsStrike,
           );
           if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
-            combat.pendingChoice = null;
             checkCombatEnd(state, combat, registry, rng);
-            break;
+            if (combat.result !== 'ongoing') {
+              combat.pendingChoice = null;
+              break;
+            }
           }
           const nextChoice = (combat as CombatState).pendingChoice;
           if (nextChoice) {
@@ -2088,6 +4468,7 @@ export function resolveCombatChoice(
               nextChoice.remainingXValue = xValue;
               nextChoice.remainingCardDamageDelta = dup.card.combatDamageDelta ?? 0;
               nextChoice.remainingCardBlockDelta = dup.card.combatBlockDelta ?? 0;
+              nextChoice.remainingIsStrikeCard = dupIsStrike;
             } else if (rest.length > 0) {
               nextChoice.remainingSteps = [...nextChoice.remainingSteps, ...rest];
             }
@@ -2135,6 +4516,19 @@ export function resolveCombatChoice(
     );
   }
 
+  if (!combat.pendingChoice && combat.result === 'ongoing' && (combat.slyQueue?.length ?? 0) > 0) {
+    drainSlyQueue(state, combat, registry, rng);
+  }
+  if (
+    !combat.pendingChoice &&
+    combat.result === 'ongoing' &&
+    (combat.pendingToolsOfTheTrade ?? 0) > 0
+  ) {
+    combat.pendingToolsOfTheTrade = 0;
+    triggerToolsOfTheTrade(state, combat, registry, rng);
+    checkCombatEnd(state, combat, registry, rng);
+  }
+  triggerUnceasingTopIfHandEmpty(state, combat, registry, rng);
   state.rngState = rng.getState();
   return state;
 }
@@ -2151,6 +4545,8 @@ function executeEffectStep(
   xValue = 0,
   cardDamageDelta = 0,
   cardBlockDelta = 0,
+  isAttackCard = true,
+  isStrikeCard = false,
 ): void {
   const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
   const targets =
@@ -2168,6 +4564,7 @@ function executeEffectStep(
           ? livingEnemies
           : targets;
       const baseAmt = Math.max(0, step.amount + cardDamageDelta);
+      let lifestealTotal = 0;
       for (let t = 0; t < times; t++) {
         if (state.hp <= 0) break;
         for (const enemy of hitTargets) {
@@ -2180,6 +4577,10 @@ function executeEffectStep(
             step.scaleArcana,
             step.isShiv,
             step.strengthMult ?? 1,
+            isAttackCard,
+            isAttackCard,
+            isStrikeCard,
+            isAttackCard,
           );
           const dealt = applyDamageToEnemy(
             state,
@@ -2190,13 +4591,15 @@ function executeEffectStep(
             registry,
             rng,
             vfxStyle,
-            true,
+            isAttackCard,
           );
           if (step.lifesteal && dealt > 0 && state.hp > 0) {
-            state.hp = Math.min(state.maxHp, state.hp + dealt);
-            pushVfx(state, combat, { kind: 'heal', value: dealt });
+            lifestealTotal += dealt;
           }
         }
+      }
+      if (lifestealTotal > 0 && state.hp > 0) {
+        healPlayerInCombat(state, combat, lifestealTotal, registry);
       }
       break;
     }
@@ -2204,8 +4607,8 @@ function executeEffectStep(
       const times = step.xTimes ? xValue : 1;
       const baseAmt = Math.max(0, step.amount + cardBlockDelta);
       for (let t = 0; t < times; t++) {
-        const blk = previewCardBlock(state, combat, baseAmt);
-        gainPlayerBlock(state, combat, blk, registry, rng);
+        const blk = computeBaseCardBlock(state, combat, baseAmt);
+        gainPlayerBlock(state, combat, blk, registry, rng, 'card');
       }
       break;
     }
@@ -2215,13 +4618,21 @@ function executeEffectStep(
       const amt = baseAmt === 0 ? 0 : baseAmt + (baseAmt > 0 ? arcanaBonus : 0);
       if (amt === 0) break;
       if (step.target === 'self') {
-        addStatus(combat.playerStatuses, step.status, amt);
-        pushVfx(state, combat, {
-          kind: 'status_applied',
-          targetId: 'player',
-          status: step.status,
-          value: amt,
-        });
+        const statusRes = applyPlayerStatus(state, combat, step.status, amt);
+        if (statusRes.applied) {
+          pushVfx(state, combat, {
+            kind: 'status_applied',
+            targetId: 'player',
+            status: step.status,
+            value: amt,
+          });
+        } else if (statusRes.blockedBy === 'ginger') {
+          const gingerDef = registry.relics['ginger'];
+          combat.log.push(`${gingerDef?.name ?? 'Ginger'}: Prevented Weak!`);
+        } else if (statusRes.blockedBy === 'turnip') {
+          const turnipDef = registry.relics['turnip'];
+          combat.log.push(`${turnipDef?.name ?? 'Turnip'}: Prevented Frail!`);
+        }
         // Keep Necrobinder Osty HP synced whenever bone_armor is modified directly
         if (step.status === 'bone_armor') {
           combat.ostyHp = Math.max(0, combat.playerStatuses.bone_armor ?? 0);
@@ -2253,7 +4664,7 @@ function executeEffectStep(
         }
       } else if (step.target === 'all_enemies') {
         for (const enemy of livingEnemies) {
-          addStatus(enemy.statuses, step.status, amt);
+          applyEnemyStatus(state, combat, enemy, step.status, amt, registry, rng);
           if (step.status === 'poison') {
             pushVfx(state, combat, { kind: 'poison', targetId: enemy.uid, value: amt });
           } else if (step.status === 'doom') {
@@ -2268,7 +4679,7 @@ function executeEffectStep(
           }
         }
       } else if (targetEnemy && targetEnemy.hp > 0) {
-        addStatus(targetEnemy.statuses, step.status, amt);
+        applyEnemyStatus(state, combat, targetEnemy, step.status, amt, registry, rng);
         if (step.status === 'poison') {
           pushVfx(state, combat, { kind: 'poison', targetId: targetEnemy.uid, value: amt });
         } else if (step.status === 'doom') {
@@ -2285,8 +4696,15 @@ function executeEffectStep(
       break;
     }
     case 'draw':
-      drawCards(combat, rng, step.amount);
+      drawCards(state, combat, registry, rng, step.amount);
       break;
+    case 'draw_until_hand_size': {
+      const needed = Math.max(0, step.targetSize - combat.hand.length);
+      if (needed > 0) {
+        drawCards(state, combat, registry, rng, needed);
+      }
+      break;
+    }
     case 'gain_energy':
       if (!step.ifDiscardedThisTurn || combat.discardedThisTurn > 0) {
         combat.energy += step.amount;
@@ -2298,15 +4716,11 @@ function executeEffectStep(
       pushVfx(state, combat, { kind: 'soul_burst', value: step.amount });
       break;
     case 'heal': {
-      const healed = Math.min(state.maxHp - state.hp, step.amount);
-      if (healed > 0) {
-        state.hp += healed;
-        pushVfx(state, combat, { kind: 'heal', value: healed });
-      }
+      healPlayerInCombat(state, combat, step.amount, registry);
       break;
     }
     case 'lose_hp':
-      losePlayerHp(state, combat, step.amount, registry, rng);
+      losePlayerHp(state, combat, step.amount, registry, rng, { source: 'card' });
       break;
     case 'set_stance': {
       const prevStance = combat.stance;
@@ -2335,7 +4749,7 @@ function executeEffectStep(
       }
       if (step.stance === 'wrath' && prevStance !== 'wrath') {
         const rd = combat.playerStatuses.rushdown ?? 0;
-        if (rd > 0) drawCards(combat, rng, rd);
+        if (rd > 0) drawCards(state, combat, registry, rng, rd);
       }
       combat.log.push(`Entered ${step.stance.toUpperCase()} stance.`);
       break;
@@ -2349,6 +4763,45 @@ function executeEffectStep(
           defId: step.cardId,
           upgrades: step.upgraded ?? 0,
         });
+        onCombatCardCreated(state, combat, step.cardId, registry, rng);
+      }
+      break;
+    }
+    case 'add_random_card_to_hand': {
+      const MAX_HAND = 10;
+      const count = step.count ?? 1;
+      const pool = Object.values(registry.cards).filter(
+        (c) =>
+          c.type === step.cardType &&
+          (!step.archetype || c.archetype === step.archetype) &&
+          c.rarity !== 'starter' &&
+          c.rarity !== 'special' &&
+          !c.excludeFromRewards &&
+          c.id !== 'ic_feed' &&
+          c.id !== 'ic_reaper' &&
+          c.id !== 'si_distraction',
+      );
+      if (pool.length === 0) break;
+      for (let i = 0; i < count; i++) {
+        const chosen = rng.pick(pool);
+        const created: CardInstance = {
+          uid: nextUid(state, 'tmpcard'),
+          defId: chosen.id,
+          upgrades: 0,
+          ...(step.zeroCostThisTurn ? { turnCostOverride: 0 } : {}),
+        };
+        if (combat.hand.length < MAX_HAND) {
+          combat.hand.push(created);
+          combat.log.push(
+            `Added ${chosen.name}${step.zeroCostThisTurn ? ' (costs 0 this turn)' : ''} to your hand.`,
+          );
+        } else {
+          combat.discardPile.push(created);
+          combat.log.push(
+            `Hand full — ${chosen.name}${step.zeroCostThisTurn ? ' (costs 0 this turn)' : ''} went to discard pile.`,
+          );
+        }
+        onCombatCardCreated(state, combat, chosen.id, registry, rng);
       }
       break;
     }
@@ -2360,6 +4813,7 @@ function executeEffectStep(
           defId: step.cardId,
           upgrades: step.upgraded ?? 0,
         });
+        onCombatCardCreated(state, combat, step.cardId, registry, rng);
       }
       break;
     }
@@ -2372,6 +4826,7 @@ function executeEffectStep(
           defId: step.cardId,
           upgrades: 0,
         });
+        onCombatCardCreated(state, combat, step.cardId, registry, rng);
       }
       break;
     }
@@ -2388,13 +4843,22 @@ function executeEffectStep(
       const mult = step.multiplier ?? 2;
       if (step.target === 'self') {
         const cur = combat.playerStatuses[step.status] ?? 0;
-        if (cur > 0) addStatus(combat.playerStatuses, step.status, cur * (mult - 1));
+        if (cur > 0) {
+          const statusRes = applyPlayerStatus(state, combat, step.status, cur * (mult - 1));
+          if (statusRes.blockedBy === 'ginger') {
+            const gingerDef = registry.relics['ginger'];
+            combat.log.push(`${gingerDef?.name ?? 'Ginger'}: Prevented Weak!`);
+          } else if (statusRes.blockedBy === 'turnip') {
+            const turnipDef = registry.relics['turnip'];
+            combat.log.push(`${turnipDef?.name ?? 'Turnip'}: Prevented Frail!`);
+          }
+        }
       } else {
         const list = step.target === 'all_enemies' ? livingEnemies : targets;
         for (const enemy of list) {
           const cur = enemy.statuses[step.status] ?? 0;
           if (cur > 0) {
-            addStatus(enemy.statuses, step.status, cur * (mult - 1));
+            applyEnemyStatus(state, combat, enemy, step.status, cur * (mult - 1), registry, rng);
           }
         }
       }
@@ -2404,8 +4868,8 @@ function executeEffectStep(
       for (const enemy of targets) {
         const stacks = enemy.statuses[step.status] ?? 0;
         if (stacks > 0) {
-          const dmg = previewCardDamage(state, combat, stacks * step.multiplier, enemy, true);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, stacks * step.multiplier, enemy, true, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
       }
       break;
@@ -2414,8 +4878,8 @@ function executeEffectStep(
       const count = combat.exhaustPile.length;
       if (count > 0) {
         for (const enemy of targets) {
-          const dmg = previewCardDamage(state, combat, count * step.multiplier, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, count * step.multiplier, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
       }
       break;
@@ -2458,8 +4922,8 @@ function executeEffectStep(
       const base = combat.ostyHp + (step.bonus ?? 0);
       if (base > 0) {
         for (const enemy of targets) {
-          const dmg = previewCardDamage(state, combat, base, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'doom', true);
+          const dmg = previewCardDamage(state, combat, base, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'doom', isAttackCard);
         }
       }
       break;
@@ -2478,8 +4942,8 @@ function executeEffectStep(
         const list = step.target === 'all_enemies' ? livingEnemies : targets;
         for (const enemy of list) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, spent * step.damagePerStar, enemy, true);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, spent * step.damagePerStar, enemy, true, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
       }
       break;
@@ -2492,21 +4956,22 @@ function executeEffectStep(
         combat.discardPile.some((c) => c.defId === 'sovereign_blade');
       if (!hasBlade && combat.hand.length < 10) {
         combat.hand.push({ uid: nextUid(state, 'sblade'), defId: 'sovereign_blade', upgrades: 0 });
+        onCombatCardCreated(state, combat, 'sovereign_blade', registry, rng);
       }
       break;
     }
     case 'damage_sovereign_blade': {
       const base = step.base + (combat.playerStatuses.forge ?? 0);
       for (const enemy of targets) {
-        const dmg = previewCardDamage(state, combat, base, enemy, true);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, base, enemy, true, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       break;
     }
     case 'damage_equal_block': {
       for (const enemy of targets) {
-        const dmg = previewCardDamage(state, combat, combat.block, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, combat.block, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       break;
     }
@@ -2517,9 +4982,38 @@ function executeEffectStep(
         if (state.hp <= 0) break;
         for (const enemy of targets) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
+      }
+      break;
+    }
+    case 'damage_per_skill_in_hand': {
+      const hits = combat.hand.filter((c) => {
+        const d = registry.cards[c.defId];
+        return d ? resolveCard(c, d).type === 'skill' : false;
+      }).length;
+      const baseAmt = Math.max(0, step.amount + cardDamageDelta);
+      for (let i = 0; i < hits; i++) {
+        if (state.hp <= 0 || combat.result !== 'ongoing') break;
+        for (const enemy of targets) {
+          if (enemy.hp <= 0 || state.hp <= 0 || combat.result !== 'ongoing') break;
+          const dmg = previewCardDamage(
+            state,
+            combat,
+            baseAmt,
+            enemy,
+            false,
+            false,
+            1,
+            isAttackCard,
+            isAttackCard,
+            isStrikeCard,
+            isAttackCard,
+          );
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
+        }
+        if (targets.every((e) => e.hp <= 0) || state.hp <= 0 || combat.result !== 'ongoing') break;
       }
       break;
     }
@@ -2529,8 +5023,8 @@ function executeEffectStep(
         if (state.hp <= 0) break;
         for (const enemy of targets) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
       }
       break;
@@ -2538,8 +5032,8 @@ function executeEffectStep(
     case 'damage_claw': {
       const base = step.base + combat.clawBonus;
       for (const enemy of targets) {
-        const dmg = previewCardDamage(state, combat, base, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, base, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       combat.clawBonus += step.scale;
       break;
@@ -2554,9 +5048,11 @@ function executeEffectStep(
       break;
     }
     case 'gain_max_hp':
+      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + step.amount;
       state.maxHp += step.amount;
       state.hp = Math.min(state.maxHp, state.hp + step.amount);
       pushVfx(state, combat, { kind: 'heal', value: step.amount });
+      syncRedSkull(state, combat, registry);
       break;
     case 'double_block':
       if (combat.block > 0) {
@@ -2564,37 +5060,41 @@ function executeEffectStep(
       }
       break;
     case 'exhaust_hand_damage': {
-      const count = combat.hand.length;
-      while (combat.hand.length > 0) {
-        const c = combat.hand.pop()!;
+      const toExhaust = combat.hand.splice(0);
+      const count = toExhaust.length;
+      for (const c of toExhaust) {
         onCardExhausted(state, combat, c, registry, rng);
       }
       for (let i = 0; i < count; i++) {
         if (state.hp <= 0) break;
         for (const enemy of targets) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, step.perCard, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'fire', true);
+          const dmg = previewCardDamage(state, combat, step.perCard, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'fire', isAttackCard);
         }
       }
       break;
     }
     case 'discard_hand_draw': {
-      const count = combat.hand.length;
-      while (combat.hand.length > 0) {
-        onCardDiscarded(combat, combat.hand.pop()!);
+      const toDiscard = combat.hand.splice(0);
+      const count = toDiscard.length;
+      for (const c of toDiscard) {
+        onCardDiscarded(state, combat, c, registry, rng, 'card');
       }
-      drawCards(combat, rng, count);
+      drawCards(state, combat, registry, rng, count);
+      drainSlyQueue(state, combat, registry, rng);
       break;
     }
     case 'choose_discard': {
       if (combat.hand.length === 0) break;
       const count = Math.min(step.count, combat.hand.length);
       if (combat.hand.length <= count) {
-        while (combat.hand.length > 0) {
-          onCardDiscarded(combat, combat.hand.pop()!);
+        const toDiscard = combat.hand.splice(0);
+        for (const c of toDiscard) {
+          onCardDiscarded(state, combat, c, registry, rng, 'card');
         }
-        combat.log.push(`Discarded ${count} card(s).`);
+        combat.log.push(`Discarded ${toDiscard.length} card(s).`);
+        drainSlyQueue(state, combat, registry, rng);
       } else {
         combat.pendingChoice = {
           kind: 'discard_from_hand',
@@ -2608,20 +5108,42 @@ function executeEffectStep(
       break;
     }
     case 'discard_random': {
+      const toDiscard: CardInstance[] = [];
       for (let i = 0; i < step.count; i++) {
         if (combat.hand.length === 0) break;
         const idx = rng.int(0, combat.hand.length - 1);
-        const [removed] = combat.hand.splice(idx, 1);
-        onCardDiscarded(combat, removed);
+        toDiscard.push(combat.hand.splice(idx, 1)[0]);
       }
+      for (const removed of toDiscard) {
+        onCardDiscarded(state, combat, removed, registry, rng, 'card');
+      }
+      drainSlyQueue(state, combat, registry, rng);
+      break;
+    }
+    case 'discard_non_attacks': {
+      const kept: CardInstance[] = [];
+      const toDiscard: CardInstance[] = [];
+      for (const c of combat.hand) {
+        if (registry.cards[c.defId]?.type !== 'attack') {
+          toDiscard.push(c);
+        } else {
+          kept.push(c);
+        }
+      }
+      combat.hand = kept;
+      for (const dc of toDiscard) {
+        onCardDiscarded(state, combat, dc, registry, rng, 'card');
+      }
+      drainSlyQueue(state, combat, registry, rng);
       break;
     }
     case 'choose_exhaust': {
       if (combat.hand.length === 0) break;
       const count = Math.min(step.count, combat.hand.length);
       if (combat.hand.length <= count) {
-        while (combat.hand.length > 0) {
-          onCardExhausted(state, combat, combat.hand.pop()!, registry, rng);
+        const toExhaust = combat.hand.splice(0, combat.hand.length);
+        for (const c of toExhaust) {
+          onCardExhausted(state, combat, c, registry, rng);
         }
       } else {
         combat.pendingChoice = {
@@ -2631,6 +5153,63 @@ function executeEffectStep(
           candidates: combat.hand.map((c) => ({ ...c })),
           minSelect: count,
           maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'choose_exhume': {
+      if (combat.hand.length >= 10) {
+        combat.log.push('Exhume had no room in hand (max 10 cards).');
+        break;
+      }
+      const candidates = combat.exhaustPile.filter((c) => c.defId !== 'ic_exhume');
+      if (candidates.length === 0) {
+        combat.log.push('Exhume had no eligible cards in the Exhaust pile.');
+        break;
+      }
+      const count = Math.min(step.count, candidates.length, 10 - combat.hand.length);
+      if (candidates.length <= count) {
+        for (let i = 0; i < count; i++) {
+          const picked = candidates[i];
+          const idx = combat.exhaustPile.findIndex((c) => c.uid === picked.uid);
+          if (idx >= 0) {
+            const [moved] = combat.exhaustPile.splice(idx, 1);
+            combat.hand.push(moved);
+            const cardName = registry.cards[moved.defId]?.name ?? moved.defId;
+            combat.log.push(`Exhume returned ${cardName} from Exhaust pile to hand.`);
+          }
+        }
+      } else {
+        combat.pendingChoice = {
+          kind: 'exhume_from_exhaust',
+          title: count === 1 ? 'Exhume a Card' : `Exhume ${count} Cards`,
+          subtitle: `Choose ${count} card${count > 1 ? 's' : ''} from your Exhaust pile to put into your hand.`,
+          candidates: candidates.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'choose_dual_wield': {
+      const copies = Math.max(1, step.copies);
+      const candidates = combat.hand.filter((c) => {
+        const d = registry.cards[c.defId];
+        return d && (d.type === 'attack' || d.type === 'power');
+      });
+      if (candidates.length === 0) {
+        combat.log.push('Dual Wield had no Attack or Power cards in hand to copy.');
+      } else if (candidates.length === 1) {
+        addDualWieldCopies(state, combat, candidates[0], copies, registry, rng);
+      } else {
+        combat.pendingChoice = {
+          kind: 'dual_wield_from_hand',
+          title: copies > 1 ? `Dual Wield (${copies} Copies)` : 'Dual Wield',
+          subtitle: `Choose an Attack or Power in your hand to add ${copies} cop${copies === 1 ? 'y' : 'ies'} to your hand.`,
+          candidates: candidates.map((c) => ({ ...c })),
+          minSelect: 1,
+          maxSelect: 1,
+          dualWieldCopies: copies,
         };
       }
       break;
@@ -2651,6 +5230,55 @@ function executeEffectStep(
           candidates: source.map((c) => ({ ...c })),
           minSelect: count,
           maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'choose_setup_to_draw_top': {
+      if (combat.hand.length === 0) break;
+      const count = Math.min(step.count, combat.hand.length);
+      if (combat.hand.length <= count) {
+        while (combat.hand.length > 0) {
+          const c = combat.hand.pop()!;
+          c.freeUntilPlayed = true;
+          combat.drawPile.push(c);
+          const cardName = registry.cards[c.defId]?.name ?? c.defId;
+          combat.log.push(
+            `Setup placed ${cardName} on top of your draw pile (costs 0 until played).`,
+          );
+        }
+      } else {
+        combat.pendingChoice = {
+          kind: 'setup_from_hand',
+          title: 'Setup',
+          subtitle:
+            count === 1
+              ? 'Choose a card in your hand to place on top of your draw pile (it costs 0 until played).'
+              : `Choose ${count} cards in your hand to place on top of your draw pile (they cost 0 until played).`,
+          candidates: combat.hand.map((c) => ({ ...c })),
+          minSelect: count,
+          maxSelect: count,
+        };
+      }
+      break;
+    }
+    case 'choose_nightmare': {
+      if (combat.hand.length === 0) {
+        combat.log.push('Nightmare had no cards in hand to copy.');
+        break;
+      }
+      const count = Math.max(1, step.count);
+      if (combat.hand.length === 1) {
+        queueNightmareCard(combat, combat.hand[0], count, registry);
+      } else {
+        combat.pendingChoice = {
+          kind: 'nightmare_from_hand',
+          title: 'Nightmare',
+          subtitle: `Choose a card in your hand. Next turn, add ${count} copies of it into your hand.`,
+          candidates: combat.hand.map((c) => ({ ...c })),
+          minSelect: 1,
+          maxSelect: 1,
+          nightmareCount: count,
         };
       }
       break;
@@ -2706,9 +5334,10 @@ function executeEffectStep(
       break;
     }
     case 'storm_of_steel': {
-      const count = combat.hand.length;
-      while (combat.hand.length > 0) {
-        onCardDiscarded(combat, combat.hand.pop()!);
+      const toDiscard = combat.hand.splice(0);
+      const count = toDiscard.length;
+      for (const c of toDiscard) {
+        onCardDiscarded(state, combat, c, registry, rng, 'card');
       }
       for (let i = 0; i < count; i++) {
         if (combat.hand.length >= 10) break;
@@ -2717,22 +5346,32 @@ function executeEffectStep(
           defId: 'shiv',
           upgrades: step.upgraded ?? 0,
         });
+        onCombatCardCreated(state, combat, 'shiv', registry, rng);
       }
+      drainSlyQueue(state, combat, registry, rng);
       break;
     }
-    case 'next_turn_energy':
-      combat.nextTurnEnergy += step.amount;
+    case 'next_turn_energy': {
+      const amt = step.xTimes
+        ? step.amount * (xValue + (step.xBonus ?? 0))
+        : step.amount;
+      combat.nextTurnEnergy += amt;
       break;
-    case 'next_turn_draw':
-      combat.nextTurnDraw += step.amount;
+    }
+    case 'next_turn_draw': {
+      const amt = step.xTimes
+        ? step.amount * (xValue + (step.xBonus ?? 0))
+        : step.amount;
+      combat.nextTurnDraw += amt;
       break;
+    }
     case 'next_turn_block':
-      combat.nextTurnBlock += previewCardBlock(state, combat, step.amount);
+      combat.nextTurnBlock += computeBaseCardBlock(state, combat, step.amount);
       break;
     case 'if_target_status': {
       if (targetEnemy && (targetEnemy.statuses[step.status] ?? 0) > 0) {
         for (const sub of step.then) {
-          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue, cardDamageDelta, cardBlockDelta, isAttackCard, isStrikeCard);
         }
       }
       break;
@@ -2744,7 +5383,7 @@ function executeEffectStep(
           : livingEnemies.some((e) => Boolean(e.currentIntent.damage && e.currentIntent.damage > 0));
       if (attacking) {
         for (const sub of step.then) {
-          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue, cardDamageDelta, cardBlockDelta, isAttackCard, isStrikeCard);
         }
       }
       break;
@@ -2752,7 +5391,7 @@ function executeEffectStep(
     case 'if_last_card_type': {
       if (combat.lastCardType === step.cardType) {
         for (const sub of step.then) {
-          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue, cardDamageDelta, cardBlockDelta, isAttackCard, isStrikeCard);
         }
       }
       break;
@@ -2760,7 +5399,7 @@ function executeEffectStep(
     case 'if_stance': {
       const branch = combat.stance === step.stance ? step.then : (step.elseSteps ?? []);
       for (const sub of branch) {
-        executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+        executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue, cardDamageDelta, cardBlockDelta, isAttackCard, isStrikeCard);
       }
       break;
     }
@@ -2768,26 +5407,26 @@ function executeEffectStep(
       // cardsPlayedThisTurn was just incremented for the current card; < maxCount means played BEFORE this card < maxCount
       if (combat.cardsPlayedThisTurn <= step.maxCount) {
         for (const sub of step.then) {
-          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue);
+          executeEffectStep(state, combat, sub, cardTarget, targetEnemy, registry, rng, vfxStyle, xValue, cardDamageDelta, cardBlockDelta, isAttackCard, isStrikeCard);
         }
       }
       break;
     }
     case 'block_if_no_block': {
       if (combat.block === 0) {
-        const blk = previewCardBlock(state, combat, step.amount);
-        gainPlayerBlock(state, combat, blk, registry, rng);
+        const blk = computeBaseCardBlock(state, combat, step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng, 'card');
       }
       break;
     }
     case 'damage_on_kill': {
       for (const enemy of targets) {
         if (enemy.hp <= 0 || state.hp <= 0) continue;
-        const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, step.amount, enemy, step.scaleArcana, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         if (enemy.hp <= 0 && state.hp > 0) {
           for (const sub of step.onKill) {
-            executeEffectStep(state, combat, sub, cardTarget, enemy, registry, rng, vfxStyle, xValue);
+            executeEffectStep(state, combat, sub, cardTarget, enemy, registry, rng, vfxStyle, xValue, 0, 0, isAttackCard, isStrikeCard);
           }
         }
       }
@@ -2797,8 +5436,8 @@ function executeEffectStep(
       const raw = step.base + combat.mantraGainedThisCombat;
       for (const enemy of targets) {
         if (enemy.hp <= 0 || state.hp <= 0) continue;
-        const dmg = previewCardDamage(state, combat, raw, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, raw, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       break;
     }
@@ -2808,8 +5447,8 @@ function executeEffectStep(
         const alive = combat.enemies.filter((e) => e.hp > 0);
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
-        const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       break;
     }
@@ -2852,8 +5491,8 @@ function executeEffectStep(
       const strikes = allCards.filter((c) => c.defId.toLowerCase().includes('strike')).length + 1;
       const raw = step.base + strikes * step.perStrike;
       for (const enemy of targets) {
-        const dmg = previewCardDamage(state, combat, raw, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        const dmg = previewCardDamage(state, combat, raw, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
       }
       break;
     }
@@ -2862,8 +5501,8 @@ function executeEffectStep(
       if (raw > 0) {
         for (const enemy of livingEnemies) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, raw, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', true);
+          const dmg = previewCardDamage(state, combat, raw, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', isAttackCard);
         }
       }
       break;
@@ -2875,15 +5514,14 @@ function executeEffectStep(
         const alive = combat.enemies.filter((e) => e.hp > 0);
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
-        const dmg = previewCardDamage(state, combat, step.perHit, enemy, false);
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', true);
+        const dmg = previewCardDamage(state, combat, step.perHit, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, 'oath', isAttackCard);
       }
       break;
     }
     case 'play_top_draw_and_exhaust': {
       if (combat.drawPile.length === 0 && combat.discardPile.length > 0) {
-        combat.drawPile = rng.shuffle(combat.discardPile);
-        combat.discardPile = [];
+        shuffleDiscardIntoDrawPile(state, combat, registry, rng);
       }
       const topCard = combat.drawPile.pop();
       if (!topCard) break;
@@ -2893,25 +5531,42 @@ function executeEffectStep(
         break;
       }
       const topResolved = resolveCard(topCard, topDef);
+      const medkitTop = isMedkitPlayableStatus(state, topDef, topResolved);
+      const blueCandleTop = isBlueCandlePlayableCurse(state, topDef, topResolved);
       const restricted =
-        topResolved.unplayable ||
+        isVelvetChokerCardLimitReached(combat, state, registry) ||
+        (topResolved.unplayable && !medkitTop && !blueCandleTop) ||
         (topResolved.requireAllAttacks &&
           !combat.hand.every((c) => registry.cards[c.defId]?.type === 'attack')) ||
         (topResolved.requireOnlyAttackInHand &&
           combat.hand.some((c) => registry.cards[c.defId]?.type === 'attack')) ||
         (topResolved.requireEmptyDraw && combat.drawPile.length > 0);
       if (!restricted) {
+        if (topCard.freeUntilPlayed) {
+          delete topCard.freeUntilPlayed;
+        }
         if (!applyCardPlayPreHooks(state, combat, topResolved.type, registry, rng)) {
+          applyCardPlayPostHooks(state, combat, topResolved.type, registry, rng);
           if (topResolved.type !== 'power') {
-            onCardExhausted(state, combat, topCard, registry, rng);
+            disposePlayedExhaustCard(state, combat, topCard, registry, rng);
           }
           break;
         }
         const liveTargets = combat.enemies.filter((e) => e.hp > 0);
         const randTarget = liveTargets.length > 0 ? rng.pick(liveTargets) : null;
         const topVfx: AttackVfxStyle = topDef.vfxStyle ?? 'slash';
-        const topX = topResolved.isXCost ? combat.energy : 0;
+        const topChemX = topResolved.isXCost ? getEquippedChemicalXBonus(state, registry) : 0;
+        const topX = topResolved.isXCost ? combat.energy + topChemX : 0;
         combat.log.push(`Havoc played ${topResolved.name} and Exhausted it!`);
+        if (topChemX > 0) {
+          pushVfx(state, combat, { kind: 'relic_proc', relicId: 'chemical_x' });
+          combat.log.push(`Chemical X: +${topChemX} to X (X = ${topX}).`);
+        }
+        if (blueCandleTop) {
+          pushVfx(state, combat, { kind: 'relic_proc', relicId: 'blue_candle' });
+          losePlayerHp(state, combat, 1, registry, rng, { source: 'card' });
+        }
+        const topIsStrike = isStrikeCardName(topResolved.name);
         for (let si = 0; si < topResolved.effects.length; si++) {
           if (combat.result !== 'ongoing') break;
           executeEffectStep(
@@ -2926,11 +5581,15 @@ function executeEffectStep(
             topX,
             topCard.combatDamageDelta ?? 0,
             topCard.combatBlockDelta ?? 0,
+            topResolved.type === 'attack',
+            topIsStrike,
           );
           if (combat.enemies.every((e) => e.hp <= 0) || state.hp <= 0) {
-            combat.pendingChoice = null;
             checkCombatEnd(state, combat, registry, rng);
-            break;
+            if (combat.result !== 'ongoing') {
+              combat.pendingChoice = null;
+              break;
+            }
           }
           const openedSubChoice = (combat as CombatState).pendingChoice;
           if (openedSubChoice) {
@@ -2945,6 +5604,7 @@ function executeEffectStep(
             openedSubChoice.remainingXValue = topX;
             openedSubChoice.remainingCardDamageDelta = topCard.combatDamageDelta ?? 0;
             openedSubChoice.remainingCardBlockDelta = topCard.combatBlockDelta ?? 0;
+            openedSubChoice.remainingIsStrikeCard = topIsStrike;
             openedSubChoice.deferredPostHooks = [
               ...(openedSubChoice.deferredPostHooks ?? []),
               { card: topCard, cardType: topResolved.type },
@@ -2957,8 +5617,10 @@ function executeEffectStep(
       } else {
         combat.log.push(`Havoc exhausted ${topResolved.name} (cannot be played)!`);
       }
-      if (restricted || topResolved.type !== 'power') {
+      if (restricted) {
         onCardExhausted(state, combat, topCard, registry, rng);
+      } else if (topResolved.type !== 'power') {
+        disposePlayedExhaustCard(state, combat, topCard, registry, rng);
       }
       break;
     }
@@ -2976,8 +5638,8 @@ function executeEffectStep(
       combat.hand = kept;
       for (const c of toExhaust) {
         onCardExhausted(state, combat, c, registry, rng);
-        const blk = previewCardBlock(state, combat, step.blockPerCard);
-        gainPlayerBlock(state, combat, blk, registry, rng);
+        const blk = computeBaseCardBlock(state, combat, step.blockPerCard);
+        gainPlayerBlock(state, combat, blk, registry, rng, 'card');
       }
       if (toExhaust.length > 0) {
         combat.log.push(`Second Wind exhausted ${toExhaust.length} non-Attack card(s)!`);
@@ -2987,7 +5649,7 @@ function executeEffectStep(
     case 'draw_per_unique_orb': {
       const uniqueTypes = new Set(combat.orbs.map((o) => o.type)).size;
       if (uniqueTypes > 0) {
-        drawCards(combat, rng, uniqueTypes);
+        drawCards(state, combat, registry, rng, uniqueTypes);
       }
       break;
     }
@@ -3004,8 +5666,8 @@ function executeEffectStep(
         if (state.hp <= 0) break;
         for (const enemy of targets) {
           if (enemy.hp <= 0 || state.hp <= 0) continue;
-          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         }
       }
       break;
@@ -3044,7 +5706,7 @@ function executeEffectStep(
       break;
     }
     case 'exhaust_card_instance': {
-      onCardExhausted(state, combat, step.card, registry, rng);
+      disposePlayedExhaustCard(state, combat, step.card, registry, rng);
       break;
     }
     case 'temp_strength_down': {
@@ -3069,12 +5731,12 @@ function executeEffectStep(
     case 'damage_gain_unblocked_block': {
       for (const enemy of targets) {
         if (enemy.hp <= 0 || state.hp <= 0) continue;
-        const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
+        const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
         const hpBefore = enemy.hp;
-        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
         const unblocked = Math.max(0, hpBefore - enemy.hp);
         if (unblocked > 0 && state.hp > 0) {
-          gainPlayerBlock(state, combat, unblocked, registry, rng);
+          gainPlayerBlock(state, combat, unblocked, registry, rng, 'card');
         }
       }
       break;
@@ -3082,8 +5744,8 @@ function executeEffectStep(
     case 'block_per_hand_card': {
       const handCount = combat.hand.length;
       if (handCount > 0) {
-        const blk = previewCardBlock(state, combat, handCount * step.amount);
-        gainPlayerBlock(state, combat, blk, registry, rng);
+        const blk = computeBaseCardBlock(state, combat, handCount * step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng, 'card');
       }
       break;
     }
@@ -3104,10 +5766,10 @@ function executeEffectStep(
       break;
     }
     case 'draw_and_block_if_skill': {
-      const drawn = drawCards(combat, rng, 1);
+      const drawn = drawCards(state, combat, registry, rng, 1);
       if (drawn.length > 0 && registry.cards[drawn[0].defId]?.type === 'skill') {
-        const blk = previewCardBlock(state, combat, step.amount);
-        gainPlayerBlock(state, combat, blk, registry, rng);
+        const blk = computeBaseCardBlock(state, combat, step.amount);
+        gainPlayerBlock(state, combat, blk, registry, rng, 'card');
       }
       break;
     }
@@ -3115,8 +5777,34 @@ function executeEffectStep(
       for (const enemy of targets) {
         if (enemy.hp <= 0 || state.hp <= 0) continue;
         if ((enemy.statuses[step.status] ?? 0) > 0) {
-          const dmg = previewCardDamage(state, combat, step.amount, enemy, false);
-          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, true);
+          const dmg = previewCardDamage(state, combat, step.amount, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+          applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
+        }
+      }
+      break;
+    }
+    case 'damage_plus_per_status': {
+      for (const enemy of targets) {
+        if (enemy.hp <= 0 || state.hp <= 0) continue;
+        const stacks = Math.max(0, enemy.statuses[step.status] ?? 0);
+        const raw = Math.max(0, step.base + stacks * step.perStack + cardDamageDelta);
+        const dmg = previewCardDamage(state, combat, raw, enemy, false, false, 1, isAttackCard, isAttackCard, isStrikeCard, isAttackCard);
+        applyDamageToEnemy(state, combat, enemy, dmg, false, registry, rng, vfxStyle, isAttackCard);
+      }
+      break;
+    }
+    case 'strength_per_target_status': {
+      if (targetEnemy && targetEnemy.hp > 0) {
+        const stacks = Math.max(0, targetEnemy.statuses[step.status] ?? 0);
+        const gain = stacks * step.perStack;
+        if (gain > 0) {
+          addStatus(combat.playerStatuses, 'strength', gain);
+          pushVfx(state, combat, {
+            kind: 'status_applied',
+            targetId: 'player',
+            status: 'strength',
+            value: gain,
+          });
         }
       }
       break;
@@ -3128,7 +5816,7 @@ function executeEffectStep(
         const alive = combat.enemies.filter((e) => e.hp > 0);
         if (alive.length === 0) break;
         const enemy = rng.pick(alive);
-        const applied = addStatus(enemy.statuses, step.status, amt);
+        const applied = applyEnemyStatus(state, combat, enemy, step.status, amt, registry, rng);
         if (applied) {
           pushVfx(state, combat, {
             kind: 'status_applied',
@@ -3142,18 +5830,128 @@ function executeEffectStep(
       }
       break;
     }
+    case 'reduce_hand_cost_zero_this_turn': {
+      let reducedCount = 0;
+      for (const c of combat.hand) {
+        const cardDef = registry.cards[c.defId];
+        if (!cardDef) continue;
+        const resolved = resolveCard(c, cardDef);
+        if (!resolved.isXCost && !resolved.unplayable) {
+          c.turnCostOverride = 0;
+          reducedCount += 1;
+        }
+      }
+      combat.log.push(`Reduced the cost of ${reducedCount} card(s) in hand to 0 this turn.`);
+      break;
+    }
   }
 }
 
+/** Trigger one end-of-turn passive pulse for a single Defect Orb; returns true if an effect occurred. */
+function triggerOrbEndOfTurnPassive(
+  state: GameState,
+  combat: CombatState,
+  orb: OrbInstance,
+  focus: number,
+  registry: ContentRegistry,
+  rng: SeededRng,
+): boolean {
+  if (orb.type === 'lightning') {
+    const alive = combat.enemies.filter((e) => e.hp > 0);
+    const dmg = Math.max(0, 3 + focus);
+    if (alive.length > 0 && dmg > 0) {
+      if ((combat.playerStatuses.electro ?? 0) > 0) {
+        for (const e of alive) {
+          applyDamageToEnemy(state, combat, e, dmg, false, registry, rng, 'oath');
+        }
+      } else {
+        applyDamageToEnemy(state, combat, rng.pick(alive), dmg, false, registry, rng, 'oath');
+      }
+      return true;
+    }
+    return false;
+  }
+  if (orb.type === 'frost') {
+    const blk = Math.max(0, 2 + focus);
+    if (blk > 0) {
+      gainPlayerBlock(state, combat, blk, registry, rng);
+      return true;
+    }
+    return false;
+  }
+  if (orb.type === 'dark') {
+    const gain = Math.max(0, 6 + focus);
+    if (gain > 0) {
+      orb.value += gain;
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+
 /**
- * Phase D: End player's turn (Orbs passive, Metallicize, Plated Armor, Retain/Ethereal/Discard, Divinity exit).
- * Pure & synchronous — UI calls this, waits a short beat, then calls resolveSingleEnemyTurn per enemy.
+ * Phase D (Part 1): Checks Well-Laid Plans retain prompt before running end-of-turn triggers.
+ * If retain_from_hand opens, returns immediately; continueEnemyTurnPhase runs once resolved.
  */
 export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
   const combat = state.combat;
   if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
   combat.forceEndTurn = false;
+
+  const wlp = combat.playerStatuses.well_laid_plans ?? 0;
+  const retainAll = (combat.playerStatuses.retain_hand ?? 0) > 0;
+  const runicPyramid = getEquippedRelics(state).find((r) => r.defId === 'runic_pyramid');
+  const nonEtherealHand = combat.hand.filter((c) => {
+    const d = registry.cards[c.defId];
+    return !(d && resolveCard(c, d).ethereal);
+  });
+  if (
+    wlp > 0 &&
+    combat.hand.length > 0 &&
+    !runicPyramid &&
+    !retainAll &&
+    !combat.forceExtraTurn &&
+    nonEtherealHand.length > 0
+  ) {
+    const maxSelect = Math.min(wlp, nonEtherealHand.length);
+    combat.pendingChoice = {
+      kind: 'retain_from_hand',
+      title:
+        maxSelect === 1
+          ? 'Well-Laid Plans: Retain a Card'
+          : `Well-Laid Plans: Retain up to ${maxSelect} Cards`,
+      subtitle: `Choose up to ${maxSelect} card${maxSelect > 1 ? 's' : ''} to Retain until next turn.`,
+      candidates: nonEtherealHand.map((c) => ({ ...c })),
+      minSelect: 0,
+      maxSelect,
+      allowZero: true,
+      endTurnAfterResolve: true,
+    };
+    combat.log.push(`Well-Laid Plans: Choose up to ${maxSelect} card(s) to Retain.`);
+    return state;
+  }
+
+  return continueEnemyTurnPhase(state, registry);
+}
+
+/**
+ * Phase D (Part 2): End player's turn (Orbs passive, Metallicize, Plated Armor, Retain/Ethereal/Discard, Divinity exit).
+ * Pure & synchronous — UI calls this via beginEnemyTurnAction (or after retain_from_hand resolves), then calls resolveSingleEnemyTurn per enemy.
+ */
+export function continueEnemyTurnPhase(state: GameState, registry: ContentRegistry): GameState {
+  const combat = state.combat;
+  if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
+  combat.forceEndTurn = false;
   const rng = new SeededRng(state.rngState);
+
+  // End-of-turn relics (e.g. Orichalcum) fire BEFORE Metallicize and Plated Armor
+  triggerRelics(state, combat, registry, rng, 'onTurnEnd');
+  checkCombatEnd(state, combat, registry, rng);
+  if (combat.result !== 'ongoing') {
+    state.rngState = rng.getState();
+    return state;
+  }
 
   // End-of-turn player statuses
   const metallicize = combat.playerStatuses.metallicize ?? 0;
@@ -3172,7 +5970,7 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   // Ironclad Combust: at end of turn, lose 1 HP and deal damage to ALL enemies!
   const combust = combat.playerStatuses.combust ?? 0;
   if (combust > 0) {
-    losePlayerHp(state, combat, 1, registry, rng);
+    losePlayerHp(state, combat, 1, registry, rng, { source: 'card' });
     if (combat.result !== 'ongoing') {
       state.rngState = rng.getState();
       return state;
@@ -3192,24 +5990,32 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
 
   // Defect Orbs end-of-turn passive triggers
   const focus = combat.playerStatuses.focus_orb ?? 0;
-  for (const orb of combat.orbs) {
-    if (orb.type === 'lightning') {
-      const alive = combat.enemies.filter((e) => e.hp > 0);
-      const dmg = Math.max(0, 3 + focus);
-      if (alive.length > 0 && dmg > 0) {
-        if ((combat.playerStatuses.electro ?? 0) > 0) {
-          for (const e of alive) {
-            applyDamageToEnemy(state, combat, e, dmg, false, registry, rng, 'oath');
-          }
-        } else {
-          applyDamageToEnemy(state, combat, rng.pick(alive), dmg, false, registry, rng, 'oath');
+  const cablesInst = getEquippedRelics(state).find((r) => r.defId === 'gold_plated_cables');
+  const cablesDef = cablesInst ? registry.relics[cablesInst.defId] : undefined;
+  const extraFrontTriggers = cablesInst
+    ? cablesDef
+      ? getRelicValue(cablesDef, cablesInst.copies)
+      : getGoldPlatedCablesExtraTriggers(cablesInst.copies)
+    : 0;
+  for (let i = 0; i < combat.orbs.length; i++) {
+    const orb = combat.orbs[i];
+    triggerOrbEndOfTurnPassive(state, combat, orb, focus, registry, rng);
+    if (i === 0 && cablesInst && extraFrontTriggers > 0) {
+      let extraFired = 0;
+      for (let t = 0; t < extraFrontTriggers; t++) {
+        if (triggerOrbEndOfTurnPassive(state, combat, orb, focus, registry, rng)) {
+          extraFired += 1;
         }
       }
-    } else if (orb.type === 'frost') {
-      const blk = Math.max(0, 2 + focus);
-      if (blk > 0) gainPlayerBlock(state, combat, blk, registry, rng);
-    } else if (orb.type === 'dark') {
-      orb.value += Math.max(0, 6 + focus);
+      if (extraFired > 0) {
+        pushVfx(state, combat, {
+          kind: 'relic_proc',
+          relicId: cablesDef?.id ?? cablesInst.defId,
+        });
+        combat.log.push(
+          `${cablesDef?.name ?? 'Gold-Plated Cables'}: Triggered frontmost ${orb.type} orb passive ${extraFired} additional time(s).`,
+        );
+      }
     }
   }
   checkCombatEnd(state, combat, registry, rng);
@@ -3221,13 +6027,16 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   // End-of-turn Status & Curse penalties in hand (Burn, Regret, Doubt!)
   const handCountAtEnd = combat.hand.length;
   let doubtWeakToApply = 0;
-  for (const card of combat.hand) {
-    if (state.hp <= 0) break;
+  for (const card of [...combat.hand]) {
+    if (state.hp <= 0 || combat.result !== 'ongoing') break;
     if (card.defId === 'burn') {
       const burnDmg = card.upgrades > 0 ? 4 : 2;
       applyDamageToPlayer(state, combat, burnDmg, { isBurn: true }, registry, rng);
+      if (state.hp <= 0) {
+        checkCombatEnd(state, combat, registry, rng);
+      }
     } else if (card.defId === 'regret') {
-      if (losePlayerHp(state, combat, handCountAtEnd, registry, rng)) {
+      if (losePlayerHp(state, combat, handCountAtEnd, registry, rng, { source: 'card' })) {
         combat.log.push(`Regret caused -${handCountAtEnd} HP loss!`);
       }
     } else if (card.defId === 'doubt') {
@@ -3253,25 +6062,57 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     }
   }
 
-  // Handle hand: Retain (or Equilibrium retain_hand) stays, Ethereal exhausts, rest discarded
+  // Handle hand: Retain (or retainThisTurn, Equilibrium retain_hand, or Runic Pyramid) stays, Ethereal exhausts, rest discarded
   const retainAll = (combat.playerStatuses.retain_hand ?? 0) > 0;
+  const runicPyramid = getEquippedRelics(state).find((r) => r.defId === 'runic_pyramid');
   const remainingHand: CardInstance[] = [];
-  for (const card of combat.hand) {
+  const etherealToExhaust: CardInstance[] = [];
+  let keptByPyramid = 0;
+  for (const card of combat.hand.splice(0)) {
     const def = registry.cards[card.defId];
     const resolved = def ? resolveCard(card, def) : null;
+    const retainedThisTurn = Boolean(card.retainThisTurn);
+    delete card.retainThisTurn;
     if (resolved?.ethereal) {
-      onCardExhausted(state, combat, card, registry, rng);
-    } else if (resolved?.retain || retainAll) {
+      etherealToExhaust.push(card);
+    } else if (resolved?.retain || retainedThisTurn || retainAll || runicPyramid) {
       // Watcher Sands of Time: when Retained, lower its cost by 1 this combat!
-      if (card.defId === 'wa_sands_of_time') {
+      if (card.defId === 'wa_sands_of_time' && (resolved?.retain || retainedThisTurn || retainAll)) {
         card.combatCostDelta = (card.combatCostDelta ?? 0) - 1;
+      }
+      if (!resolved?.retain && !retainedThisTurn && !retainAll && runicPyramid) {
+        keptByPyramid += 1;
       }
       remainingHand.push(card);
     } else {
-      combat.discardPile.push(card);
+      onCardDiscarded(state, combat, card, registry, rng, 'end_turn');
     }
   }
   combat.hand = remainingHand;
+  if (runicPyramid && keptByPyramid > 0) {
+    const pyramidDef = registry.relics[runicPyramid.defId];
+    pushVfx(state, combat, { kind: 'relic_proc', relicId: runicPyramid.defId });
+    combat.log.push(
+      `${pyramidDef?.name ?? 'Runic Pyramid'}: Kept ${keptByPyramid} card(s) in hand.`,
+    );
+  }
+  for (const card of etherealToExhaust) {
+    onCardExhausted(state, combat, card, registry, rng);
+    if (combat.result !== 'ongoing') break;
+  }
+  if (combat.result !== 'ongoing') {
+    state.rngState = rng.getState();
+    return state;
+  }
+
+  // Clear turn-only cost overrides (Infernal Blade, Mummified Hand) across all combat piles
+  for (const pile of [combat.hand, combat.drawPile, combat.discardPile, combat.exhaustPile]) {
+    for (const c of pile) {
+      if (c.turnCostOverride !== undefined) {
+        delete c.turnCostOverride;
+      }
+    }
+  }
 
   // Flex temporary Strength loss expires at end of turn
   const strDown = combat.playerStatuses.strength_down ?? 0;
@@ -3280,10 +6121,18 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
     delete combat.playerStatuses.strength_down;
   }
 
-  // Clear turn-only buffs (Double Tap, Burst, Rage, No Draw, Retain Hand) and enemy Choked
+  // Duality temporary Dexterity loss expires at end of turn
+  const dexDown = combat.playerStatuses.dexterity_down ?? 0;
+  if (dexDown > 0) {
+    addStatus(combat.playerStatuses, 'dexterity', -dexDown, true);
+    delete combat.playerStatuses.dexterity_down;
+  }
+
+  // Clear turn-only buffs (Double Tap, Burst, Rage, Double Damage, No Draw, Retain Hand) and enemy Choked
   delete combat.playerStatuses.double_tap;
   delete combat.playerStatuses.burst;
   delete combat.playerStatuses.rage;
+  delete combat.playerStatuses.double_damage;
   delete combat.playerStatuses.no_draw;
   delete combat.playerStatuses.retain_hand;
   for (const e of combat.enemies) {
@@ -3299,8 +6148,18 @@ export function beginEnemyTurnPhase(state: GameState, registry: ContentRegistry)
   }
   // Apply Doubt Weak AFTER end-of-turn Weak decrement so it persists into the player's next turn!
   if (doubtWeakToApply > 0) {
-    addStatus(combat.playerStatuses, 'weak', doubtWeakToApply);
-    combat.log.push(`Doubt applied ${doubtWeakToApply} Weak!`);
+    const statusRes = applyPlayerStatus(state, combat, 'weak', doubtWeakToApply);
+    if (statusRes.applied) {
+      combat.log.push(`Doubt applied ${doubtWeakToApply} Weak!`);
+    } else if (statusRes.blockedBy === 'ginger') {
+      const gingerDef = registry.relics['ginger'];
+      combat.log.push(`${gingerDef?.name ?? 'Ginger'}: Negated Doubt's Weak!`);
+    } else if (statusRes.blockedBy === 'turnip') {
+      const turnipDef = registry.relics['turnip'];
+      combat.log.push(`${turnipDef?.name ?? 'Turnip'}: Prevented Frail!`);
+    } else if (statusRes.blockedBy === 'artifact') {
+      combat.log.push(`Artifact negated Doubt's Weak!`);
+    }
   }
 
   // StS 2 Doom on Player (e.g., Soul Nexus Soul Drain): executes at end of player turn when Doom >= remaining HP!
@@ -3336,11 +6195,16 @@ export function resolveSingleEnemyTurn(
   enemy.block = 0;
 
   // Enemy Poison / Bleed tick
-  const poison = enemy.statuses.poison ?? 0;
-  if (poison > 0) {
-    applyDamageToEnemy(state, combat, enemy, poison, true, registry, rng);
-    addStatus(enemy.statuses, 'poison', -1);
-    checkCombatEnd(state, combat, registry, rng);
+  if ((enemy.statuses.poison ?? 0) > 0) {
+    const poisonTicks = 1 + Math.max(0, combat.playerStatuses.accelerant ?? 0);
+    for (let t = 0; t < poisonTicks; t++) {
+      const poison = enemy.statuses.poison ?? 0;
+      if (poison <= 0) break;
+      applyDamageToEnemy(state, combat, enemy, poison, true, registry, rng);
+      addStatus(enemy.statuses, 'poison', -1);
+      checkCombatEnd(state, combat, registry, rng);
+      if ((enemy.statuses.poison ?? 0) <= 0 || enemy.hp <= 0 || combat.result !== 'ongoing') break;
+    }
     if (enemy.hp <= 0 || combat.result !== 'ongoing') {
       state.rngState = rng.getState();
       return state;
@@ -3373,14 +6237,17 @@ export function resolveSingleEnemyTurn(
     const str = enemy.statuses.strength ?? 0;
     let perHit = Math.max(0, intent.damage + str);
     if ((enemy.statuses.weak ?? 0) > 0) {
-      perHit = Math.floor(perHit * 0.75);
+      perHit = applyEnemyWeakDamageReduction(perHit, state);
     }
     // Note: Wrath & player Vulnerable are applied inside applyDamageToPlayer
     for (let h = 0; h < hits; h++) {
       applyDamageToPlayer(state, combat, perHit, { attackerEnemy: enemy }, registry, rng);
-      if (state.hp <= 0 || enemy.hp <= 0) break;
+      if (state.hp <= 0) {
+        checkCombatEnd(state, combat, registry, rng);
+      }
+      if (combat.result !== 'ongoing' || state.hp <= 0 || enemy.hp <= 0) break;
     }
-    if (enemy.hp <= 0 || state.hp <= 0) {
+    if (enemy.hp <= 0 || combat.result !== 'ongoing') {
       checkCombatEnd(state, combat, registry, rng);
       state.rngState = rng.getState();
       return state;
@@ -3390,8 +6257,8 @@ export function resolveSingleEnemyTurn(
     if (intent.status === 'vulnerable' && (combat.playerStatuses.vulnerable ?? 0) === 0) {
       combat.playerVulnerableJustApplied = true;
     }
-    const applied = addStatus(combat.playerStatuses, intent.status, intent.statusAmount);
-    if (applied) {
+    const statusRes = applyPlayerStatus(state, combat, intent.status, intent.statusAmount);
+    if (statusRes.applied) {
       if (intent.status === 'doom') {
         pushVfx(state, combat, { kind: 'doom', targetId: 'player', value: intent.statusAmount });
       } else {
@@ -3403,6 +6270,12 @@ export function resolveSingleEnemyTurn(
         });
       }
       combat.log.push(`${enemy.name} inflicted ${intent.statusAmount} ${intent.status}.`);
+    } else if (statusRes.blockedBy === 'ginger') {
+      const gingerDef = registry.relics['ginger'];
+      combat.log.push(`${gingerDef?.name ?? 'Ginger'}: Negated ${enemy.name}'s Weak!`);
+    } else if (statusRes.blockedBy === 'turnip') {
+      const turnipDef = registry.relics['turnip'];
+      combat.log.push(`${turnipDef?.name ?? 'Turnip'}: Negated ${enemy.name}'s Frail!`);
     } else {
       combat.log.push(`Artifact negated ${enemy.name}'s ${intent.status}!`);
     }
@@ -3484,6 +6357,9 @@ export function endPlayerTurn(state: GameState, registry: ContentRegistry): Game
   if (!combat || combat.result !== 'ongoing' || combat.pendingChoice) return state;
 
   beginEnemyTurnPhase(state, registry);
+  if (combat.pendingChoice) {
+    return state;
+  }
   const livingIds = combat.enemies.filter((e) => e.hp > 0).map((e) => e.uid);
   for (const eid of livingIds) {
     if (state.combat?.result !== 'ongoing') break;

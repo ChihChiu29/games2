@@ -81,16 +81,18 @@ export function TopHud({
           if (!def) return null;
           const lvl = getRelicLevel(r.copies);
           const nextCopies = getCopiesForNextLevel(r.copies);
-          const levelNote = nextCopies !== null
-            ? `Level ${lvl} (${nextCopies - r.copies} more to next level)`
-            : `Level ${lvl} (Max)`;
+          const levelNote = def.nonScalable
+            ? 'Non-Scalable / Max Rank'
+            : nextCopies !== null
+              ? `Level ${lvl} (${nextCopies - r.copies} more to next level)`
+              : `Level ${lvl} (Max)`;
           const isProc = procRelicId === r.defId;
           return (
             <button
               type="button"
               key={r.defId}
               className={`relic-icon-btn ${isProc ? 'relic-proc-flash' : ''}`}
-              title={`${def.name} — Level ${lvl}`}
+              title={`${def.name} — ${def.nonScalable ? 'Non-Scalable / Max Rank' : `Level ${lvl}`}`}
               onClick={() =>
                 onInspect({
                   title: `${def.name} — ${levelNote}`,

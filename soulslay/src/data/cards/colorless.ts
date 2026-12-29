@@ -73,4 +73,5 @@ export const COLORLESS_AND_SPECIAL_CARDS: CardDef[] = [
   makeCard('regret', 'Regret', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. At end of turn, lose HP equal to cards in hand.', [], { unplayable: true }),
   makeCard('doubt', 'Doubt', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. At end of turn, gain 1 Weak.', [], { unplayable: true }),
   makeCard('pain', 'Pain', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. While in hand, lose 1 HP whenever you play another card.', [], { unplayable: true }),
+  makeCard('necronomicurse', 'Necronomicurse', 'curse', 'special', 'curse', 0, 'none', 'Unplayable. There is no escape from this Curse.', [], { unplayable: true }),
 ];

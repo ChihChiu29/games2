@@ -20,6 +20,11 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'Increases attack damage dealt by +X per hit.',
     accent: '#d97736',
   },
+  vigor: {
+    title: 'Vigor',
+    body: 'Your next Attack deals +X additional damage on every hit, then Vigor is consumed.',
+    accent: '#ff8a3d',
+  },
   dexterity: {
     title: 'Dexterity',
     body: 'Increases Block gained from cards by +X.',
@@ -205,6 +210,11 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'At the end of your turn, lose X Strength.',
     accent: '#d97736',
   },
+  dexterity_down: {
+    title: 'Dexterity Down',
+    body: 'At the end of your turn, lose X Dexterity.',
+    accent: '#d97736',
+  },
   gain_strength: {
     title: 'Shackled',
     body: 'At the end of its turn, this enemy regains X Strength.',
@@ -214,6 +224,11 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     title: 'Flame Barrier',
     body: 'Until your next turn, whenever attacked by an enemy, deal X damage back.',
     accent: '#ff6b3d',
+  },
+  colossus: {
+    title: 'Colossus',
+    body: 'Until your next turn, take 50% less damage from Vulnerable enemies.',
+    accent: '#d8b46e',
   },
   rage: {
     title: 'Rage',
@@ -305,6 +320,106 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     body: 'At the start of your turn, Channel X Lightning orb(s).',
     accent: '#7cd4ff',
   },
+  rupture: {
+    title: 'Rupture',
+    body: 'Whenever you lose HP from a card, gain X Strength.',
+    accent: '#d64545',
+  },
+  brutality: {
+    title: 'Brutality',
+    body: 'At the start of your turn, lose X HP and draw X card(s).',
+    accent: '#d64545',
+  },
+  crimson_mantle: {
+    title: 'Crimson Mantle',
+    body: 'At the start of your turn, lose HP and gain X Block.',
+    accent: '#d64545',
+  },
+  crimson_mantle_stacks: {
+    title: 'Crimson Mantle (HP Loss)',
+    body: 'At the start of your turn, lose X HP from Crimson Mantle.',
+    accent: '#d64545',
+  },
+  inferno: {
+    title: 'Inferno',
+    body: 'Whenever you lose HP during your turn, deal X damage to ALL enemies.',
+    accent: '#ff7849',
+  },
+  inferno_stacks: {
+    title: 'Inferno (HP Loss)',
+    body: 'At the start of your turn, lose X HP from Inferno.',
+    accent: '#ff7849',
+  },
+  vicious: {
+    title: 'Vicious',
+    body: 'Whenever you apply Vulnerable to an enemy, draw X card(s).',
+    accent: '#ff6b6b',
+  },
+  evolve: {
+    title: 'Evolve',
+    body: 'Whenever you draw a Status card, draw X card(s).',
+    accent: '#e85d38',
+  },
+  fire_breathing: {
+    title: 'Fire Breathing',
+    body: 'Whenever you draw a Status or Curse card, deal X damage to ALL enemies.',
+    accent: '#ff6b35',
+  },
+  corruption: {
+    title: 'Corruption',
+    body: 'Skills cost 0 Energy. Whenever you play a Skill, Exhaust it.',
+    accent: '#a86bf5',
+  },
+  unmovable: {
+    title: 'Unmovable',
+    body: 'The first time you gain Block from a card each turn, double the amount gained.',
+    accent: '#7cd4ff',
+  },
+  confused: {
+    title: 'Confused',
+    body: 'Whenever you draw a card, its Energy cost is randomized (0–3).',
+    accent: '#7cd4ff',
+  },
+  well_laid_plans: {
+    title: 'Well-Laid Plans',
+    body: 'At the end of your turn, Retain up to X card(s).',
+    accent: '#7cd4ff',
+  },
+  phantasmal: {
+    title: 'Phantasmal',
+    body: 'On your next X turn(s), your Attacks deal double damage.',
+    accent: '#9b72ff',
+  },
+  double_damage: {
+    title: 'Double Damage',
+    body: 'Your Attacks deal double damage this turn.',
+    accent: '#ff6b6b',
+  },
+  a_thousand_cuts: {
+    title: 'A Thousand Cuts',
+    body: 'Whenever you play a card, deal X damage to ALL enemies.',
+    accent: '#63d297',
+  },
+  envenom: {
+    title: 'Envenom',
+    body: 'Whenever an Attack deals unblocked damage, apply X Poison.',
+    accent: '#5eb857',
+  },
+  infinite_blades: {
+    title: 'Infinite Blades',
+    body: 'At the start of your turn, add X Shiv(s) into your hand.',
+    accent: '#63d297',
+  },
+  tools_of_the_trade: {
+    title: 'Tools of the Trade',
+    body: 'At the start of your turn, draw X card(s) and discard X card(s).',
+    accent: '#5eb857',
+  },
+  accelerant: {
+    title: 'Accelerant',
+    body: 'Poison triggers X additional time(s) at the start of each enemy’s turn.',
+    accent: '#5eb857',
+  },
 };
 
 export const STANCE_GLOSSARY: Record<Exclude<StanceId, 'none'>, GlossaryEntry> = {
@@ -351,6 +466,11 @@ export const KEYWORD_GLOSSARY: Record<string, GlossaryEntry> = {
     body: 'Always starts in your Turn 1 opening hand.',
     accent: '#f2c14e',
   },
+  Sly: {
+    title: 'Sly',
+    body: 'If discarded from your hand during your turn, automatically play this card for 0 Energy.',
+    accent: '#63d297',
+  },
 };
 
 /** Extract relevant keyword/status/stance glossary entries for a focused card. */
@@ -367,6 +487,7 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
   if (def.retain) add(KEYWORD_GLOSSARY.Retain, 'retain');
   if (def.ethereal) add(KEYWORD_GLOSSARY.Ethereal, 'ethereal');
   if (def.innate) add(KEYWORD_GLOSSARY.Innate, 'innate');
+  if (def.sly) add(KEYWORD_GLOSSARY.Sly, 'sly');
 
   const scanSteps = (steps: CardDef['effects']) => {
     for (const step of steps) {
@@ -375,8 +496,12 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
         step.kind === 'double_status' ||
         step.kind === 'damage_per_status' ||
         step.kind === 'damage_if_status' ||
+        step.kind === 'damage_plus_per_status' ||
         step.kind === 'apply_status_random_bounces'
       ) {
+        add(STATUS_GLOSSARY[step.status], step.status);
+      } else if (step.kind === 'strength_per_target_status') {
+        add(STATUS_GLOSSARY.strength, 'strength');
         add(STATUS_GLOSSARY[step.status], step.status);
       } else if (step.kind === 'temp_strength_down') {
         add(STATUS_GLOSSARY.strength, 'strength');

@@ -307,7 +307,7 @@ export function App() {
   };
 
   const runSequentialEnemyTurn = useCallback(
-    async (opts?: { initialDelayMs?: number; skipClickSfx?: boolean }) => {
+    async (opts?: { initialDelayMs?: number; skipClickSfx?: boolean; skipBeginPhase?: boolean }) => {
       const initial = latestGameStateRef.current;
       if (!initial || !initial.combat || initial.combat.pendingChoice) return;
       const token = ++enemyTurnTokenRef.current;
@@ -351,12 +351,30 @@ export function App() {
         return { state: next, ended: false };
       };
 
-      // Phase D: End player turn (discard hand, Metallicize, Combust, Orbs, Burn/Regret)
-      const phaseD = await commitStepWithLethalHold((live) =>
-        beginEnemyTurnAction(live, CONTENT_REGISTRY),
-      );
-      if (phaseD.ended) return;
-      let cur = phaseD.state;
+      // Phase D: End player turn (or open Well-Laid Plans retain_from_hand prompt)
+      let cur: GameState | null = latestGameStateRef.current;
+      if (!opts?.skipBeginPhase) {
+        const phaseD = await commitStepWithLethalHold((live) =>
+          beginEnemyTurnAction(live, CONTENT_REGISTRY),
+        );
+        if (phaseD.ended) return;
+        cur = phaseD.state;
+        if (!cur) {
+          if (enemyTurnTokenRef.current === token) {
+            enemyTurnBusyRef.current = false;
+            setEnemyTurnBusy(false);
+          }
+          return;
+        }
+        if (cur.combat?.pendingChoice) {
+          // Pause sequential enemy turns until player resolves retain_from_hand
+          if (enemyTurnTokenRef.current === token) {
+            enemyTurnBusyRef.current = false;
+            setEnemyTurnBusy(false);
+          }
+          return;
+        }
+      }
       if (!cur) {
         if (enemyTurnTokenRef.current === token) {
           enemyTurnBusyRef.current = false;
@@ -417,6 +435,7 @@ export function App() {
       gameState?.screen === 'combat' &&
       gameState.combat?.result === 'ongoing' &&
       gameState.combat.forceEndTurn &&
+      !gameState.combat.pendingChoice &&
       !enemyTurnBusy
     ) {
       void runSequentialEnemyTurn({ initialDelayMs: 280, skipClickSfx: true });
@@ -528,6 +547,7 @@ export function App() {
                   if (enemyTurnBusy) return;
                   const live = latestGameStateRef.current;
                   if (!live) return;
+                  const resolvedKind = live.combat?.pendingChoice?.kind;
                   playSfx('card');
                   const next = resolveCombatChoiceAction(live, selectedUids, CONTENT_REGISTRY);
                   if (next.screen === 'reward' || next.screen === 'death') {
@@ -550,7 +570,21 @@ export function App() {
                   } else {
                     latestGameStateRef.current = next;
                     setGameState(next);
-                    if (next.screen === 'combat' && next.combat?.result === 'ongoing' && next.combat?.forceEndTurn) {
+                    if (
+                      resolvedKind === 'retain_from_hand' &&
+                      next.screen === 'combat' &&
+                      next.combat?.result === 'ongoing' &&
+                      !next.combat.pendingChoice
+                    ) {
+                      void runSequentialEnemyTurn({
+                        skipBeginPhase: true,
+                        skipClickSfx: true,
+                      });
+                    } else if (
+                      next.screen === 'combat' &&
+                      next.combat?.result === 'ongoing' &&
+                      next.combat?.forceEndTurn
+                    ) {
                       void runSequentialEnemyTurn({
                         initialDelayMs: Math.round(280 * (fastMode ? 0.5 : 1)),
                         skipClickSfx: true,
@@ -609,7 +643,7 @@ export function App() {
                 modalOpen={Boolean(showDeck || pileView || inspectEntry)}
                 onRest={() => {
                   playSfx('bonfire');
-                  setGameState((prev) => (prev ? restAtBonfire(prev) : prev));
+                  setGameState((prev) => (prev ? restAtBonfire(prev, CONTENT_REGISTRY) : prev));
                 }}
                 onLevelUp={(attr) => {
                   playSfx('levelup');
@@ -633,7 +667,9 @@ export function App() {
                 }}
                 onPurifyCard={(uid) => {
                   playSfx('click');
-                  setGameState((prev) => (prev ? purifyCardAtBonfire(prev, uid) : prev));
+                  setGameState((prev) =>
+                    prev ? purifyCardAtBonfire(prev, uid, CONTENT_REGISTRY) : prev,
+                  );
                 }}
                 onFastTravel={(bfId) => {
                   playSfx('bonfire');
@@ -652,11 +688,15 @@ export function App() {
                 registry={CONTENT_REGISTRY}
                 onClaimCard={(cid) => {
                   playSfx('card');
-                  setGameState((prev) => (prev ? claimCardReward(prev, cid) : prev));
+                  setGameState((prev) =>
+                    prev ? claimCardReward(prev, cid, CONTENT_REGISTRY) : prev,
+                  );
                 }}
-                onClaimRelic={() => {
+                onClaimRelic={(relicIndex) => {
                   playSfx('levelup');
-                  setGameState((prev) => (prev ? claimRelicReward(prev) : prev));
+                  setGameState((prev) =>
+                    prev ? claimRelicReward(prev, CONTENT_REGISTRY, relicIndex) : prev,
+                  );
                 }}
                 onFinish={() => {
                   playSfx('click');
@@ -672,11 +712,13 @@ export function App() {
                 modalOpen={Boolean(showDeck || pileView || inspectEntry)}
                 onBuy={(itemId) => {
                   playSfx('levelup');
-                  setGameState((prev) => (prev ? buyShopItem(prev, itemId) : prev));
+                  setGameState((prev) => (prev ? buyShopItem(prev, itemId, CONTENT_REGISTRY) : prev));
                 }}
                 onPurify={(cardUid) => {
                   playSfx('bonfire');
-                  setGameState((prev) => (prev ? purifyCardAtShop(prev, cardUid) : prev));
+                  setGameState((prev) =>
+                    prev ? purifyCardAtShop(prev, cardUid, CONTENT_REGISTRY) : prev,
+                  );
                 }}
                 onLeave={() => {
                   playSfx('click');

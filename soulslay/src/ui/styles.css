@@ -3611,7 +3611,7 @@ a:focus-visible,
   line-height: 1;
 }
 
-/* Card Title centered inside painted top curved scroll ribbon (5.4% - 12.2%) */
+/* Card Title centered inside painted top curved scroll ribbon */
 .illus-title {
   position: absolute;
   top: 5.4%;
@@ -3636,6 +3636,34 @@ a:focus-visible,
   text-shadow: 0 1px 2px #000;
 }
 
+.illustrated-card.type-skill .illus-title {
+  top: 5.0%;
+  height: 6.4%;
+}
+
+.illustrated-card.type-power .illus-title {
+  top: 6.6%;
+  height: 6.6%;
+}
+
+.illus-title.title-long {
+  font-size: 7.5px;
+  letter-spacing: -0.01em;
+}
+
+.illus-title.title-xlong {
+  font-size: 6.8px;
+  letter-spacing: -0.015em;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-title.title-long {
+  font-size: 7.0px;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-title.title-xlong {
+  font-size: 6.4px;
+}
+
 /* Light parchment top ribbons on Skill & Power use crisp dark ink */
 .illustrated-card.type-skill .illus-title, .illustrated-card.type-power .illus-title {
   color: #24150a;
@@ -3652,18 +3680,18 @@ a:focus-visible,
   text-shadow: 0 1px 3px #000;
 }
 
-/* Card Type label centered inside painted metallic emblem plaque (57.8% - 63.4%) */
+/* Card Type label strictly centered inside painted metallic center plaque (~34%..66%) */
 .illus-type-label {
   position: absolute;
-  top: 57.8%;
-  left: 18%;
-  right: 18%;
+  top: 58.0%;
+  left: 34%;
+  right: 34%;
   height: 5.6%;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2.5px;
+  text-align: center;
   font-family: var(--font-display);
   font-size: 7px;
   font-weight: 800;
@@ -3676,9 +3704,29 @@ a:focus-visible,
   pointer-events: none;
 }
 
-.illus-type-label.has-tags {
-  font-size: 6.2px;
-  letter-spacing: 0.02em;
+.illustrated-card.type-skill .illus-type-label {
+  top: 59.8%;
+  height: 5.4%;
+}
+
+.illustrated-card.type-power .illus-type-label {
+  top: 59.6%;
+  height: 5.2%;
+}
+
+.illustrated-card.type-curse .illus-type-label {
+  top: 57.5%;
+  height: 5.2%;
+}
+
+.illus-type-label.label-long {
+  font-size: 5.4px;
+  letter-spacing: 0;
+}
+
+.illus-type-label.label-xlong {
+  font-size: 4.5px;
+  letter-spacing: -0.02em;
 }
 
 .illustrated-card.type-skill .illus-type-label, .illustrated-card.type-power .illus-type-label {
@@ -3686,30 +3734,35 @@ a:focus-visible,
   text-shadow: 0 1px 0 rgba(255, 244, 218, 0.65);
 }
 
+/* Compact keyword/upgrade pill tucked cleanly along bottom rim below parchment */
 .illus-tag-hint {
+  position: absolute;
+  bottom: 2.4%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(18, 12, 9, 0.9);
+  border: 1px solid rgba(212, 161, 69, 0.52);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-display);
+  font-size: 6px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: #f2c14e;
-  font-weight: 900;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
 }
 
-.illustrated-card.type-skill .illus-tag-hint, .illustrated-card.type-power .illus-tag-hint {
-  color: #7a3e00;
-}
-
-@media (max-height: 500px) {
-  .illus-type-label.has-tags {
-    left: 14%;
-    right: 14%;
-    font-size: 5.4px;
-    letter-spacing: 0;
-    gap: 1.5px;
-  }
-}
-
-/* Card Description Ink centered inside painted weathered parchment scroll (65.5% - 87.0%) */
+/* Card Description Ink centered inside painted weathered parchment scroll (68.5% - 91.0%) */
 .illus-desc {
   position: absolute;
-  top: 65.5%;
-  bottom: 13.0%;
+  top: 68.5%;
+  bottom: 9.0%;
   left: 16%;
   right: 16%;
   z-index: 3;
@@ -3718,16 +3771,55 @@ a:focus-visible,
   justify-items: center;
   text-align: center;
   box-sizing: border-box;
-  padding: 2px 3px;
+  padding: 1px 2px;
   font-family: var(--font-body);
-  font-size: 9.4px;
+  font-size: 9.2px;
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.15;
   color: #24160b;
   overflow-y: auto;
   overflow-x: hidden;
   word-break: break-word;
   scrollbar-width: none;
+}
+
+.illustrated-card.type-power .illus-desc {
+  top: 69.5%;
+}
+
+.illus-desc.desc-med {
+  font-size: 8.3px;
+  line-height: 1.11;
+}
+
+.illus-desc.desc-long {
+  font-size: 7.6px;
+  line-height: 1.08;
+}
+
+.illus-desc.desc-xlong {
+  font-size: 7.2px;
+  line-height: 1.06;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-desc {
+  font-size: 8.6px;
+  line-height: 1.12;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-med {
+  font-size: 7.7px;
+  line-height: 1.09;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-long {
+  font-size: 7.2px;
+  line-height: 1.06;
+}
+
+.hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-xlong {
+  font-size: 6.7px;
+  line-height: 1.05;
 }
 
 .illus-desc::-webkit-scrollbar {
@@ -3755,9 +3847,83 @@ a:focus-visible,
     min-width: 108px;
     height: 162px;
   }
+  .illus-cost-gem {
+    width: 28px;
+    height: 28px;
+  }
+  .illus-cost-num {
+    font-size: 13px;
+  }
+  .illus-title {
+    font-size: 7.4px;
+  }
+  .illus-title.title-long {
+    font-size: 6.1px;
+  }
+  .illus-title.title-xlong {
+    font-size: 5.5px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title {
+    font-size: 7.1px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title.title-long {
+    font-size: 5.9px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title.title-xlong {
+    font-size: 5.3px;
+  }
+  .illus-type-label,
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label {
+    font-size: 5.6px;
+    letter-spacing: 0.02em;
+  }
+  .illus-type-label.label-long,
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label.label-long {
+    font-size: 4.5px;
+    letter-spacing: 0;
+  }
+  .illus-type-label.label-xlong,
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label.label-xlong {
+    font-size: 3.8px;
+    letter-spacing: -0.02em;
+  }
+  .illus-tag-hint {
+    font-size: 5.4px;
+    padding: 0.5px 5px;
+  }
   .illus-desc {
-    font-size: 8.8px;
-    line-height: 1.14;
+    padding: 0.5px 2px;
+    font-size: 7.4px;
+    line-height: 1.09;
+  }
+  .illus-desc.desc-med {
+    font-size: 6.7px;
+    line-height: 1.06;
+  }
+  .illus-desc.desc-long {
+    font-size: 6.2px;
+    line-height: 1.05;
+  }
+  .illus-desc.desc-xlong {
+    font-size: 5.8px;
+    line-height: 1.04;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc {
+    padding: 0.5px 2px;
+    font-size: 7.1px;
+    line-height: 1.08;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-med {
+    font-size: 6.4px;
+    line-height: 1.06;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-long {
+    font-size: 5.9px;
+    line-height: 1.04;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-xlong {
+    font-size: 5.5px;
+    line-height: 1.03;
   }
 }
 
@@ -3780,11 +3946,84 @@ a:focus-visible,
     font-size: 12px;
   }
   .illus-title {
-    font-size: 8.2px;
+    font-size: 6.7px;
+  }
+  .illus-title.title-long {
+    font-size: 5.6px;
+  }
+  .illus-title.title-xlong {
+    font-size: 5.0px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title {
+    font-size: 6.1px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title.title-long {
+    font-size: 5.1px;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-title.title-xlong {
+    font-size: 4.6px;
+  }
+  .illus-type-label {
+    font-size: 5.2px;
+    letter-spacing: 0.02em;
+  }
+  .illus-type-label.label-long {
+    font-size: 4.2px;
+    letter-spacing: 0;
+  }
+  .illus-type-label.label-xlong {
+    font-size: 3.5px;
+    letter-spacing: -0.02em;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label {
+    font-size: 4.8px;
+    letter-spacing: 0.01em;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label.label-long {
+    font-size: 3.9px;
+    letter-spacing: 0;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-type-label.label-xlong {
+    font-size: 3.3px;
+    letter-spacing: -0.02em;
+  }
+  .illus-tag-hint {
+    font-size: 5.0px;
+    padding: 0.5px 4px;
   }
   .illus-desc {
-    font-size: 8.4px;
-    line-height: 1.12;
+    padding: 0 2px;
+    font-size: 6.6px;
+    line-height: 1.07;
+  }
+  .illus-desc.desc-med {
+    font-size: 6.0px;
+    line-height: 1.05;
+  }
+  .illus-desc.desc-long {
+    font-size: 5.5px;
+    line-height: 1.04;
+  }
+  .illus-desc.desc-xlong {
+    font-size: 5.2px;
+    line-height: 1.03;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc {
+    padding: 0 1.5px;
+    font-size: 6.0px;
+    line-height: 1.05;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-med {
+    font-size: 5.4px;
+    line-height: 1.03;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-long {
+    font-size: 5.0px;
+    line-height: 1.03;
+  }
+  .hand-row.compact-hand .game-card.illustrated-card .illus-desc.desc-xlong {
+    font-size: 4.7px;
+    line-height: 1.02;
   }
 }
 
@@ -3807,16 +4046,56 @@ a:focus-visible,
 }
 
 .class-fan-slot .game-card.illustrated-card .illus-title {
-  font-size: 7.4px;
+  font-size: 6.7px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-title.title-long {
+  font-size: 5.6px;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-title.title-xlong {
+  font-size: 5.0px;
 }
 
 .class-fan-slot .game-card.illustrated-card .illus-type-label {
-  font-size: 6.2px;
+  font-size: 5.2px;
+  letter-spacing: 0.02em;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-type-label.label-long {
+  font-size: 4.2px;
+  letter-spacing: 0;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-type-label.label-xlong {
+  font-size: 3.5px;
+  letter-spacing: -0.02em;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-tag-hint {
+  font-size: 5px;
+  padding: 0.5px 4px;
 }
 
 .class-fan-slot .game-card.illustrated-card .illus-desc {
-  font-size: 7.4px;
-  line-height: 1.12;
+  padding: 0 2px;
+  font-size: 6.6px;
+  line-height: 1.07;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-desc.desc-med {
+  font-size: 6.0px;
+  line-height: 1.05;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-desc.desc-long {
+  font-size: 5.5px;
+  line-height: 1.04;
+}
+
+.class-fan-slot .game-card.illustrated-card .illus-desc.desc-xlong {
+  font-size: 5.2px;
+  line-height: 1.03;
 }
 
 .class-fan-slot .game-card.illustrated-card .illus-star-cost {
@@ -3838,11 +4117,46 @@ a:focus-visible,
     font-size: 9.5px;
   }
   .class-fan-slot .game-card.illustrated-card .illus-title {
-    font-size: 6.4px;
+    font-size: 5.4px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-title.title-long {
+    font-size: 4.5px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-title.title-xlong {
+    font-size: 4.0px;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-type-label {
+    font-size: 4.2px;
+    letter-spacing: 0.01em;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-type-label.label-long {
+    font-size: 3.4px;
+    letter-spacing: 0;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-type-label.label-xlong {
+    font-size: 2.9px;
+    letter-spacing: -0.02em;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-tag-hint {
+    font-size: 4.5px;
+    padding: 0 3px;
   }
   .class-fan-slot .game-card.illustrated-card .illus-desc {
-    font-size: 6.5px;
-    line-height: 1.08;
+    padding: 0 1px;
+    font-size: 5.4px;
+    line-height: 1.04;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-desc.desc-med {
+    font-size: 4.9px;
+    line-height: 1.03;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-desc.desc-long {
+    font-size: 4.5px;
+    line-height: 1.02;
+  }
+  .class-fan-slot .game-card.illustrated-card .illus-desc.desc-xlong {
+    font-size: 4.2px;
+    line-height: 1.02;
   }
 }
 

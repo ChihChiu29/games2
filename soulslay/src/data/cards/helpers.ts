@@ -10,7 +10,7 @@ export function makeCard(
   target: TargetType,
   description: string,
   effects: EffectStep[],
-  opts?: Partial<Pick<CardDef, 'vfxStyle' | 'maxUpgrades' | 'perUpgradeDamage' | 'perUpgradeBlock' | 'upgraded' | 'exhaust' | 'ethereal' | 'innate' | 'retain' | 'unplayable' | 'isXCost' | 'requireAllAttacks' | 'requireOnlyAttackInHand' | 'requireEmptyDraw' | 'starCost'>>,
+  opts?: Partial<Pick<CardDef, 'vfxStyle' | 'maxUpgrades' | 'perUpgradeDamage' | 'perUpgradeBlock' | 'upgraded' | 'exhaust' | 'ethereal' | 'innate' | 'retain' | 'sly' | 'unplayable' | 'isXCost' | 'requireAllAttacks' | 'requireOnlyAttackInHand' | 'requireEmptyDraw' | 'costReductionPerExhaust' | 'costIncreasePerHpLoss' | 'costReductionPerSkillThisTurn' | 'excludeFromRewards' | 'starCost'>>,
 ): CardDef {
   return {
     id,

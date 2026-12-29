@@ -2,6 +2,7 @@ import { computeMaxHp, getAttributeLevelUpCost } from './attributes';
 import { canUpgradeCard, getClassArchetype, isCardInClassPool } from './cards';
 import {
   beginEnemyTurnPhase,
+  continueEnemyTurnPhase,
   endPlayerTurn,
   finishEnemyTurnPhase,
   playCardInCombat,
@@ -10,7 +11,20 @@ import {
   startCombat,
 } from './combat';
 import { generateWorldMap, REGION_GATE_BOSS, respawnMinionNodes } from './mapGen';
-import { addRelicToState, dismantleRelic, toggleEquipRelic } from './relics';
+import {
+  addRelicToState,
+  applyShopDiscount,
+  bottleRelicCard,
+  dismantleRelic,
+  getCardRewardChoiceCount,
+  getCeramicFishSouls,
+  getEquippedRelics,
+  getMealTicketHeal,
+  getRegalPillowBlock,
+  getRelicValue,
+  getSmilingMaskPurifyCost,
+  toggleEquipRelic,
+} from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
 import {
@@ -20,6 +34,7 @@ import {
   type GameState,
   type MapNode,
   type ShopItem,
+  type ShopState,
 } from './types';
 
 const cachedNodeListMap = new WeakMap<Record<string, MapNode>, MapNode[]>();
@@ -106,6 +121,7 @@ export function createNewRun(
     souls: cls.startingSouls,
     hp: maxHp,
     maxHp,
+    bonusMaxHp: 0,
     attributes: attrs,
     deck,
     relics: [
@@ -125,6 +141,8 @@ export function createNewRun(
     exploredFog: [{ x: startX, y: startY, r: FOG_LANTERN_RADIUS }],
     bloodstain: null,
     purifiesUsed: 0,
+    nextCombatBonusBlock: 0,
+    restedBonfireIds: [],
     stats: {
       battlesWon: 0,
       deaths: 0,
@@ -427,11 +445,14 @@ function openTreasureNode(
   node: import('./types').MapNode,
   registry: ContentRegistry,
 ): GameState {
-  const rng = new SeededRng(state.rngState);
+  let rng = new SeededRng(state.rngState);
   node.cleared = true;
   node.active = false;
   const rareRelics = Object.values(registry.relics).filter(
-    (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
+    (r) =>
+      (r.rarity === 'uncommon' || r.rarity === 'rare') &&
+      (!r.classId || r.classId === state.classId) &&
+      (!r.pool || r.pool === 'standard'),
   );
   const relicDropId = rareRelics.length > 0 ? rng.pick(rareRelics).id : null;
   const rareCards = Object.values(registry.cards).filter(
@@ -444,17 +465,20 @@ function openTreasureNode(
     const curseDefs = Object.values(registry.cards).filter((c) => c.type === 'curse');
     if (curseDefs.length > 0) {
       const curseDef = rng.pick(curseDefs);
-      state.uidCounter += 1;
-      state.deck.push({ uid: `card_${state.uidCounter}`, defId: curseDef.id, upgrades: 0 });
-      state.toast = `Cursed Key: ${curseDef.name} latched onto your deck!`;
+      const { soulsGained: fishSouls } = addCardToDeck(state, curseDef.id, registry);
+      state.toast =
+        fishSouls > 0
+          ? `Cursed Key: ${curseDef.name} latched onto your deck! (Ceramic Fish: +${fishSouls} Souls)`
+          : `Cursed Key: ${curseDef.name} latched onto your deck!`;
     }
   }
   state.rngState = rng.getState();
+  const cardChoiceCount = getCardRewardChoiceCount(state, registry);
   state.reward = {
     sourceNodeId: node.id,
     soulsGained: 75,
     recoveredBloodstainSouls: 0,
-    cardChoices: shuffled.slice(0, 3).map((c) => c.id),
+    cardChoices: shuffled.slice(0, cardChoiceCount).map((c) => c.id),
     cardClaimed: false,
     relicDropId,
     relicClaimed: relicDropId === null,
@@ -732,11 +756,70 @@ export function moveToNode(
   return state;
 }
 
-export function restAtBonfire(prevState: GameState): GameState {
+export function restAtBonfire(prevState: GameState, registry?: ContentRegistry): GameState {
   const state = cloneState(prevState);
+  const equippedRelics = getEquippedRelics(state);
+  if (equippedRelics.some((r) => r.defId === 'coffee_dripper')) {
+    state.toast = 'Coffee Dripper: You can no longer Rest at Bonfires.';
+    return state;
+  }
   state.hp = state.maxHp;
   respawnMinionNodes(state.map);
   state.toast = 'Rested at Bonfire. HP restored — fallen minions have risen again.';
+
+  let pillowBlock = 0;
+  const pillow = equippedRelics.find((r) => r.defId === 'regal_pillow');
+  if (pillow) {
+    const pillowDef = registry?.relics['regal_pillow'];
+    const val = pillowDef ? getRelicValue(pillowDef, pillow.copies) : getRegalPillowBlock(pillow.copies);
+    if (val > 0) {
+      state.nextCombatBonusBlock = Math.max(state.nextCombatBonusBlock ?? 0, val);
+      pillowBlock = state.nextCombatBonusBlock;
+      state.toast = `Rested at Bonfire. HP restored — Regal Pillow: +${pillowBlock} Block on your next combat.`;
+    }
+  }
+
+  const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
+  const dreamCatcher = equippedRelics.find((r) => r.defId === 'dream_catcher');
+  if (!Array.isArray(state.restedBonfireIds)) {
+    state.restedBonfireIds = [];
+  }
+  if (
+    dreamCatcher &&
+    resolvedRegistry &&
+    !state.restedBonfireIds.includes(state.currentNodeId)
+  ) {
+    const classPool = Object.values(resolvedRegistry.cards).filter(
+      (c) => isCardInClassPool(state.classId, c) && !c.excludeFromRewards,
+    );
+    if (classPool.length > 0) {
+      const rng = new SeededRng(state.rngState);
+      const cardChoiceCount = getCardRewardChoiceCount(state, resolvedRegistry);
+      const cardChoices = rng
+        .shuffle(classPool)
+        .slice(0, cardChoiceCount)
+        .map((c) => c.id);
+      state.rngState = rng.getState();
+      state.restedBonfireIds.push(state.currentNodeId);
+      state.reward = {
+        sourceNodeId: state.currentNodeId,
+        soulsGained: 0,
+        recoveredBloodstainSouls: 0,
+        cardChoices,
+        cardClaimed: false,
+        relicDropId: null,
+        relicClaimed: true,
+        relicPouchGained: false,
+        isBoss: false,
+      };
+      state.screen = 'reward';
+      state.toast =
+        pillowBlock > 0
+          ? `Rested at Bonfire. HP restored — Regal Pillow: +${pillowBlock} Block on your next combat; Dream Catcher: choose a card reward!`
+          : 'Rested at Bonfire. HP restored — Dream Catcher: choose a card reward!';
+    }
+  }
+
   return state;
 }
 
@@ -757,7 +840,7 @@ export function levelUpAttribute(
 
   const cls = registry.classes[state.classId];
   const oldMax = state.maxHp;
-  state.maxHp = computeMaxHp(cls?.baseHp ?? 60, state.attributes);
+  state.maxHp = computeMaxHp(cls?.baseHp ?? 60, state.attributes) + (state.bonusMaxHp ?? 0);
   if (state.maxHp > oldMax) {
     state.hp += state.maxHp - oldMax;
   }
@@ -769,8 +852,27 @@ export function getCardUpgradeCost(upgrades: number): number {
   return 65 + upgrades * 55;
 }
 
-export function getPurifyCost(purifiesUsed: number): number {
+export function getPurifyCost(
+  purifiesUsed: number,
+  state?: GameState,
+  registry?: ContentRegistry,
+): number {
+  if (state) {
+    const mask = getEquippedRelics(state).find((r) => r.defId === 'smiling_mask');
+    if (mask) {
+      const maskDef = registry?.relics['smiling_mask'];
+      return maskDef ? getRelicValue(maskDef, mask.copies) : getSmilingMaskPurifyCost(mask.copies);
+    }
+  }
   return 60 + purifiesUsed * 35;
+}
+
+export function getShopPurifyCost(
+  purifiesUsed: number,
+  state?: GameState,
+  registry?: ContentRegistry,
+): number {
+  return applyShopDiscount(getPurifyCost(purifiesUsed, state, registry), state, registry);
 }
 
 export function upgradeCardAtBonfire(
@@ -779,6 +881,10 @@ export function upgradeCardAtBonfire(
   registry: ContentRegistry,
 ): GameState {
   const state = cloneState(prevState);
+  if (getEquippedRelics(state).some((r) => r.defId === 'fusion_hammer')) {
+    state.toast = 'Fusion Hammer: You can no longer Reinforce cards at Bonfires.';
+    return state;
+  }
   const card = state.deck.find((c) => c.uid === cardUid);
   if (!card) return state;
   const def = registry.cards[card.defId];
@@ -795,19 +901,27 @@ export function upgradeCardAtBonfire(
   return state;
 }
 
-export function purifyCardAtBonfire(prevState: GameState, cardUid: string): GameState {
+export function purifyCardAtBonfire(
+  prevState: GameState,
+  cardUid: string,
+  registry?: ContentRegistry,
+): GameState {
   const state = cloneState(prevState);
   if (state.deck.length <= 5) {
     state.toast = 'Deck cannot go below 5 cards.';
     return state;
   }
-  const cost = getPurifyCost(state.purifiesUsed);
+  const cost = getPurifyCost(state.purifiesUsed, state, registry);
   if (state.souls < cost) {
     state.toast = `Need ${cost} Souls to purify a card.`;
     return state;
   }
   const idx = state.deck.findIndex((c) => c.uid === cardUid);
   if (idx === -1) return state;
+  if (state.deck[idx].defId === 'necronomicurse') {
+    state.toast = 'Necronomicurse cannot be purified from your deck.';
+    return state;
+  }
   state.souls -= cost;
   state.purifiesUsed += 1;
   state.deck.splice(idx, 1);
@@ -841,20 +955,44 @@ export function fastTravelToBonfire(prevState: GameState, bonfireNodeId: string)
   return state;
 }
 
-export function toggleEquipRelicAction(prevState: GameState, defId: string): GameState {
+export function toggleEquipRelicAction(
+  prevState: GameState,
+  defId: string,
+  registry?: ContentRegistry,
+): GameState {
   const state = cloneState(prevState);
-  const res = toggleEquipRelic(state, defId);
+  const res = toggleEquipRelic(state, defId, registry?.relics[defId]);
   if (!res.ok && res.reason) {
     state.toast = res.reason;
   }
   return state;
 }
 
-export function dismantleRelicAction(prevState: GameState, defId: string): GameState {
+export function dismantleRelicAction(
+  prevState: GameState,
+  defId: string,
+  registry?: ContentRegistry,
+): GameState {
   const state = cloneState(prevState);
-  const res = dismantleRelic(state, defId);
+  const res = dismantleRelic(state, defId, registry?.relics[defId]);
   if (res.ok) {
     state.toast = `Dismantled relic for +${res.soulsGained} Souls.`;
+  } else if (res.reason) {
+    state.toast = res.reason;
+  }
+  return state;
+}
+
+export function bottleRelicCardAction(
+  prevState: GameState,
+  relicDefId: string,
+  cardUid: string,
+  registry?: ContentRegistry,
+): GameState {
+  const state = cloneState(prevState);
+  const res = bottleRelicCard(state, relicDefId, cardUid, registry);
+  if (!res.ok && res.reason) {
+    state.toast = res.reason;
   }
   return state;
 }
@@ -877,6 +1015,11 @@ export function endTurnAction(prevState: GameState, registry: ContentRegistry): 
 export function beginEnemyTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
   const state = cloneState(prevState);
   return beginEnemyTurnPhase(state, registry);
+}
+
+export function continueEnemyTurnAction(prevState: GameState, registry: ContentRegistry): GameState {
+  const state = cloneState(prevState);
+  return continueEnemyTurnPhase(state, registry);
 }
 
 export function resolveEnemyStepAction(
@@ -902,32 +1045,136 @@ export function resolveCombatChoiceAction(
   return resolveCombatChoice(state, selectedUids, registry);
 }
 
-export function claimCardReward(prevState: GameState, cardDefId: string | null): GameState {
+/** Adds a card to the player's master deck and triggers equipped on-deck-add relics (e.g. Ceramic Fish, Molten Egg). */
+export function addCardToDeck(
+  state: GameState,
+  cardDefId: string,
+  registry?: ContentRegistry,
+  upgrades = 0,
+): { card: CardInstance; soulsGained: number; upgradedByEgg: boolean } {
+  const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
+  const equippedRelics = getEquippedRelics(state);
+
+  state.uidCounter += 1;
+  const card: CardInstance = {
+    uid: `card_${state.uidCounter}`,
+    defId: cardDefId,
+    upgrades,
+  };
+
+  let upgradedByEgg = false;
+  if (equippedRelics.some((r) => r.defId === 'molten_egg')) {
+    const cardDef = resolvedRegistry?.cards[cardDefId];
+    if (cardDef && cardDef.type === 'attack' && canUpgradeCard(card, cardDef)) {
+      card.upgrades += 1;
+      upgradedByEgg = true;
+    }
+  }
+  if (!upgradedByEgg && equippedRelics.some((r) => r.defId === 'toxic_egg')) {
+    const cardDef = resolvedRegistry?.cards[cardDefId];
+    if (cardDef && cardDef.type === 'skill' && canUpgradeCard(card, cardDef)) {
+      card.upgrades += 1;
+      upgradedByEgg = true;
+    }
+  }
+  if (!upgradedByEgg && equippedRelics.some((r) => r.defId === 'frozen_egg')) {
+    const cardDef = resolvedRegistry?.cards[cardDefId];
+    if (cardDef && cardDef.type === 'power' && canUpgradeCard(card, cardDef)) {
+      card.upgrades += 1;
+      upgradedByEgg = true;
+    }
+  }
+
+  state.deck.push(card);
+
+  let soulsGained = 0;
+  const fish = equippedRelics.find((r) => r.defId === 'ceramic_fish');
+  if (fish) {
+    const fishDef = resolvedRegistry?.relics['ceramic_fish'];
+    const val = fishDef ? getRelicValue(fishDef, fish.copies) : getCeramicFishSouls(fish.copies);
+    if (val > 0) {
+      state.souls += val;
+      state.stats.soulsEarned += val;
+      soulsGained += val;
+    }
+  }
+
+  return { card, soulsGained, upgradedByEgg };
+}
+
+export function claimCardReward(
+  prevState: GameState,
+  cardDefId: string | null,
+  registry?: ContentRegistry,
+): GameState {
   const state = cloneState(prevState);
   if (!state.reward || state.reward.cardClaimed) return state;
   if (cardDefId) {
-    state.uidCounter += 1;
-    state.deck.push({
-      uid: `card_${state.uidCounter}`,
-      defId: cardDefId,
-      upgrades: 0,
-    });
+    const { soulsGained, upgradedByEgg } = addCardToDeck(state, cardDefId, registry);
+    if (upgradedByEgg && soulsGained > 0) {
+      state.toast = `Egg upgraded your card! Ceramic Fish: +${soulsGained} Souls!`;
+    } else if (upgradedByEgg) {
+      state.toast = 'Egg upgraded your card upon addition!';
+    } else if (soulsGained > 0) {
+      state.toast = `Ceramic Fish: +${soulsGained} Souls!`;
+    }
   }
   state.reward.cardClaimed = true;
   return state;
 }
 
-export function claimRelicReward(prevState: GameState): GameState {
+export function claimRelicReward(
+  prevState: GameState,
+  registry: ContentRegistry,
+  relicIndex?: number,
+): GameState {
   const state = cloneState(prevState);
-  if (!state.reward || state.reward.relicClaimed || !state.reward.relicDropId) return state;
-  const res = addRelicToState(state, state.reward.relicDropId);
-  state.reward.relicClaimed = true;
-  state.reward.relicMergeInfo = {
-    merged: res.merged,
-    oldLevel: res.oldLevel,
-    newLevel: res.newLevel,
-    dismantledForSouls: res.dismantledForSouls,
-  };
+  if (!state.reward) return state;
+
+  const extraDrops = state.reward.extraRelicDrops ?? [];
+  const targetIdx =
+    typeof relicIndex === 'number'
+      ? relicIndex
+      : !state.reward.relicClaimed && state.reward.relicDropId
+        ? 0
+        : (() => {
+            const extraIdx = extraDrops.findIndex(
+              (entry) => !entry.relicClaimed && Boolean(entry.relicDropId),
+            );
+            return extraIdx !== -1 ? extraIdx + 1 : -1;
+          })();
+
+  if (targetIdx === 0) {
+    if (state.reward.relicClaimed || !state.reward.relicDropId) return state;
+    const def = registry.relics[state.reward.relicDropId];
+    if (!def) return state;
+    const res = addRelicToState(state, state.reward.relicDropId, def, registry);
+    state.reward.relicClaimed = true;
+    state.reward.relicMergeInfo = {
+      merged: res.merged,
+      oldLevel: res.oldLevel,
+      newLevel: res.newLevel,
+      dismantledForSouls: res.dismantledForSouls,
+    };
+    return state;
+  }
+
+  if (targetIdx >= 1) {
+    const extraEntry = extraDrops[targetIdx - 1];
+    if (!extraEntry || extraEntry.relicClaimed || !extraEntry.relicDropId) return state;
+    const def = registry.relics[extraEntry.relicDropId];
+    if (!def) return state;
+    const res = addRelicToState(state, extraEntry.relicDropId, def, registry);
+    extraEntry.relicClaimed = true;
+    extraEntry.relicMergeInfo = {
+      merged: res.merged,
+      oldLevel: res.oldLevel,
+      newLevel: res.newLevel,
+      dismantledForSouls: res.dismantledForSouls,
+    };
+    return state;
+  }
+
   return state;
 }
 
@@ -947,14 +1194,36 @@ export function finishReward(prevState: GameState): GameState {
   return state;
 }
 
+function getShopItemBasePrice(item: ShopItem, registry: ContentRegistry): number | null {
+  if (item.kind === 'card') {
+    const c = registry.cards[item.defId];
+    if (!c) return null;
+    return c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+  }
+  const r = registry.relics[item.defId];
+  if (!r) return null;
+  return r.rarity === 'rare' ? 210 : 145;
+}
+
+function syncShopDiscounts(shop: ShopState, state: GameState, registry: ContentRegistry): void {
+  for (const item of shop.items) {
+    if (item.sold) continue;
+    const basePrice = getShopItemBasePrice(item, registry);
+    if (basePrice !== null) {
+      item.price = applyShopDiscount(basePrice, state, registry);
+    }
+  }
+  if (!shop.purifyUsed) {
+    shop.purifyCost = getShopPurifyCost(state.purifiesUsed, state, registry);
+  }
+}
+
 function openShop(state: GameState, nodeId: string, registry: ContentRegistry): GameState {
   if (!state.shopsByNodeId) state.shopsByNodeId = {};
   const existing =
     state.shopsByNodeId[nodeId] ?? (state.shop && state.shop.nodeId === nodeId ? state.shop : null);
   if (existing) {
-    if (!existing.purifyUsed) {
-      existing.purifyCost = getPurifyCost(state.purifiesUsed);
-    }
+    syncShopDiscounts(existing, state, registry);
     state.shopsByNodeId[nodeId] = existing;
     state.shop = existing;
     state.screen = 'shop';
@@ -965,7 +1234,11 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     isCardInClassPool(state.classId, c),
   );
   const buyableRelics = Object.values(registry.relics).filter(
-    (r) => r.rarity !== 'starter' && r.rarity !== 'boss',
+    (r) =>
+      r.rarity !== 'starter' &&
+      r.rarity !== 'boss' &&
+      (!r.classId || r.classId === state.classId) &&
+      (!r.pool || r.pool === 'standard' || r.pool === 'shop'),
   );
 
   const preferredArch = getClassArchetype(state.classId);
@@ -982,12 +1255,14 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     if (!pickedCards.some((c) => c.id === fallback.id)) pickedCards.push(fallback);
   }
   for (const c of pickedCards) {
-    const price = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    const basePrice = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    const price = applyShopDiscount(basePrice, state, registry);
     items.push({ id: `shop_c_${c.id}`, kind: 'card', defId: c.id, price, sold: false });
   }
   const pickedRelics = rng.shuffle(buyableRelics).slice(0, 2);
   for (const r of pickedRelics) {
-    const price = r.rarity === 'rare' ? 210 : 145;
+    const basePrice = r.rarity === 'rare' ? 210 : 145;
+    const price = applyShopDiscount(basePrice, state, registry);
     items.push({ id: `shop_r_${r.id}`, kind: 'relic', defId: r.id, price, sold: false });
   }
 
@@ -995,7 +1270,7 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
   const createdShop = {
     nodeId,
     items,
-    purifyCost: getPurifyCost(state.purifiesUsed),
+    purifyCost: getShopPurifyCost(state.purifiesUsed, state, registry),
     purifyUsed: false,
   };
   state.shopsByNodeId[nodeId] = createdShop;
@@ -1004,7 +1279,7 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
   return state;
 }
 
-export function buyShopItem(prevState: GameState, itemId: string): GameState {
+export function buyShopItem(prevState: GameState, itemId: string, registry: ContentRegistry): GameState {
   const state = cloneState(prevState);
   if (!state.shop) return state;
   const item = state.shop.items.find((i) => i.id === itemId && !i.sold);
@@ -1013,26 +1288,57 @@ export function buyShopItem(prevState: GameState, itemId: string): GameState {
     state.toast = `Need ${item.price} Souls.`;
     return state;
   }
+  const relicDef = item.kind === 'relic' ? registry.relics[item.defId] : undefined;
+  if (item.kind === 'relic' && !relicDef) return state;
+
+  const equippedMealTicket = getEquippedRelics(state).find((r) => r.defId === 'meal_ticket');
+  const mealTicketCopies = equippedMealTicket?.copies ?? 0;
+
   state.souls -= item.price;
   item.sold = true;
   if (!state.shopsByNodeId) state.shopsByNodeId = {};
   state.shopsByNodeId[state.shop.nodeId] = state.shop;
   if (item.kind === 'card') {
-    state.uidCounter += 1;
-    state.deck.push({ uid: `card_${state.uidCounter}`, defId: item.defId, upgrades: 0 });
-    state.toast = 'Card added to your deck!';
-  } else {
-    const res = addRelicToState(state, item.defId);
+    const { soulsGained, upgradedByEgg } = addCardToDeck(state, item.defId, registry);
+    const notes: string[] = [];
+    if (upgradedByEgg) notes.push('Egg: Upgraded');
+    if (soulsGained > 0) notes.push(`Ceramic Fish: +${soulsGained} Souls`);
+    state.toast =
+      notes.length > 0
+        ? `Card added to your deck! (${notes.join(' · ')})`
+        : 'Card added to your deck!';
+  } else if (relicDef) {
+    const res = addRelicToState(state, item.defId, relicDef, registry);
+    syncShopDiscounts(state.shop, state, registry);
+    state.shopsByNodeId[state.shop.nodeId] = state.shop;
     state.toast = res.dismantledForSouls
       ? `Satchel full — auto-dismantled for +${res.dismantledForSouls} Souls!`
-      : res.merged
-        ? `Relic merged! (Lv.${res.oldLevel} → Lv.${res.newLevel})`
-        : 'Relic added to satchel!';
+      : res.consumedOnPickup
+        ? `${relicDef.name} consumed!`
+        : res.merged
+          ? `Relic merged! (Lv.${res.oldLevel} → Lv.${res.newLevel})`
+          : 'Relic added to satchel!';
+  }
+
+  if (mealTicketCopies > 0) {
+    const mtDef = registry.relics['meal_ticket'];
+    const mtHeal = mtDef ? getRelicValue(mtDef, mealTicketCopies) : getMealTicketHeal(mealTicketCopies);
+    if (mtHeal > 0 && state.hp < state.maxHp) {
+      const healed = Math.min(mtHeal, state.maxHp - state.hp);
+      state.hp += healed;
+      if (healed > 0) {
+        state.toast = `${state.toast} · Meal Ticket: +${healed} HP`;
+      }
+    }
   }
   return state;
 }
 
-export function purifyCardAtShop(prevState: GameState, cardUid: string): GameState {
+export function purifyCardAtShop(
+  prevState: GameState,
+  cardUid: string,
+  registry?: ContentRegistry,
+): GameState {
   const state = cloneState(prevState);
   if (!state.shop) return state;
   if (state.shop.purifyUsed) {
@@ -1043,18 +1349,22 @@ export function purifyCardAtShop(prevState: GameState, cardUid: string): GameSta
     state.toast = 'Deck cannot go below 5 cards.';
     return state;
   }
-  const cost = state.shop.purifyCost;
+  const cost = getShopPurifyCost(state.purifiesUsed, state, registry);
   if (state.souls < cost) {
     state.toast = `Need ${cost} Souls to purify a card.`;
     return state;
   }
   const idx = state.deck.findIndex((c) => c.uid === cardUid);
   if (idx === -1) return state;
+  if (state.deck[idx].defId === 'necronomicurse') {
+    state.toast = 'Necronomicurse cannot be purified from your deck.';
+    return state;
+  }
   state.souls -= cost;
   state.purifiesUsed += 1;
   state.deck.splice(idx, 1);
   state.shop.purifyUsed = true;
-  state.shop.purifyCost = getPurifyCost(state.purifiesUsed);
+  state.shop.purifyCost = getShopPurifyCost(state.purifiesUsed, state, registry);
   if (!state.shopsByNodeId) state.shopsByNodeId = {};
   state.shopsByNodeId[state.shop.nodeId] = state.shop;
   state.toast = 'Card purified from your deck.';
@@ -1072,7 +1382,7 @@ export function chooseEventOption(
   const opt = evDef?.options.find((o) => o.id === optionId);
   if (!evDef || !opt) return state;
 
-  const rng = new SeededRng(state.rngState);
+  let rng = new SeededRng(state.rngState);
   const node = state.map.nodes[state.event.nodeId];
   const details: import('./types').EventOutcomeDetails = {};
 
@@ -1112,7 +1422,7 @@ export function chooseEventOption(
       state.attributes[attr] += 1;
       const cls = registry.classes[state.classId];
       const oldMax = state.maxHp;
-      state.maxHp = computeMaxHp(cls?.baseHp ?? 60, state.attributes);
+      state.maxHp = computeMaxHp(cls?.baseHp ?? 60, state.attributes) + (state.bonusMaxHp ?? 0);
       if (state.maxHp > oldMax) state.hp += state.maxHp - oldMax;
       details.attributeGained = { attr, newValue: state.attributes[attr] };
       state.event.outcomeText = `A lingering echo permanently raised your ${attr.toUpperCase()} to ${state.attributes[attr]}!`;
@@ -1120,14 +1430,21 @@ export function chooseEventOption(
     }
     case 'gain_relic_curse': {
       const pool = Object.values(registry.relics).filter(
-        (r) => r.rarity === 'uncommon' || r.rarity === 'rare',
+        (r) =>
+          (r.rarity === 'uncommon' || r.rarity === 'rare') &&
+          (!r.classId || r.classId === state.classId) &&
+          (!r.pool || r.pool === 'standard' || r.pool === 'event'),
       );
       if (pool.length > 0) {
         const rel = rng.pick(pool);
-        const res = addRelicToState(state, rel.id);
-        state.uidCounter += 1;
-        const curseUid = `card_${state.uidCounter}`;
-        state.deck.push({ uid: curseUid, defId: 'hollowing_curse', upgrades: 0 });
+        state.rngState = rng.getState();
+        const res = addRelicToState(state, rel.id, rel, registry);
+        rng = new SeededRng(state.rngState);
+        const { card: curseCard, soulsGained: fishSouls } = addCardToDeck(
+          state,
+          'hollowing_curse',
+          registry,
+        );
         details.gainedRelicId = rel.id;
         details.relicMergeInfo = {
           merged: res.merged,
@@ -1136,15 +1453,18 @@ export function chooseEventOption(
           autoEquipped: res.autoEquipped,
           dismantledForSouls: res.dismantledForSouls,
         };
-        if (res.dismantledForSouls) {
-          details.soulsDelta = (details.soulsDelta ?? 0) + res.dismantledForSouls;
+        const totalSoulsDelta = (res.dismantledForSouls ?? 0) + fishSouls;
+        if (totalSoulsDelta > 0) {
+          details.soulsDelta = (details.soulsDelta ?? 0) + totalSoulsDelta;
         }
-        details.gainedCardUid = curseUid;
+        details.gainedCardUid = curseCard.uid;
         state.event.outcomeText = res.dismantledForSouls
           ? `Satchel full (${state.maxRelicStockpile}/${state.maxRelicStockpile}) — ${rel.name} was auto-dismantled for +${res.dismantledForSouls} Souls, and a Hollowing Curse clings to your deck.`
           : res.merged
             ? `Merged duplicate ${rel.name} (Lv.${res.oldLevel} → Lv.${res.newLevel}), but a Hollowing Curse clings to your deck.`
-            : `Claimed ${rel.name}${res.autoEquipped ? ' (Equipped)' : ' (In Satchel)'}, but a Hollowing Curse clings to your deck.`;
+            : res.consumedOnPickup
+              ? `Consumed ${rel.name}, but a Hollowing Curse clings to your deck.`
+              : `Claimed ${rel.name}${res.autoEquipped ? ' (Equipped)' : ' (In Satchel)'}, but a Hollowing Curse clings to your deck.`;
       }
       break;
     }
@@ -1203,6 +1523,8 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   state.shopsByNodeId = {};
   state.event = null;
   state.bloodstain = null;
+  state.nextCombatBonusBlock = 0;
+  state.restedBonfireIds = [];
   state.map = generateWorldMap(state.seed + state.ngPlus * 7919, registry);
   state.currentNodeId = state.map.startNodeId;
   state.lastBonfireNodeId = state.map.startNodeId;
@@ -1243,6 +1565,15 @@ export function deserializeSave(raw: string): GameState | null {
     }
     if (!parsed.shopsByNodeId) {
       parsed.shopsByNodeId = parsed.shop ? { [parsed.shop.nodeId]: parsed.shop } : {};
+    }
+    if (typeof parsed.nextCombatBonusBlock !== 'number') {
+      parsed.nextCombatBonusBlock = 0;
+    }
+    if (typeof parsed.bonusMaxHp !== 'number') {
+      parsed.bonusMaxHp = 0;
+    }
+    if (!Array.isArray(parsed.restedBonfireIds)) {
+      parsed.restedBonfireIds = [];
     }
     const curNode = parsed.map.nodes[parsed.currentNodeId] ?? parsed.map.nodes[parsed.map.startNodeId];
     if (typeof parsed.playerX !== 'number' || typeof parsed.playerY !== 'number') {

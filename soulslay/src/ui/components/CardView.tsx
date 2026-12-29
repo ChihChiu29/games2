@@ -40,8 +40,8 @@ export interface DescriptionSegment {
 }
 
 /**
- * Context-aware tokenizer that highlights BOTH live Damage and live Block numbers
- * (strictly next to "damage"/"dmg" or "Block") without mis-coloring unrelated counts.
+ * Context-aware tokenizer that highlights live Damage, Block, and Heal numbers
+ * (strictly next to "damage"/"dmg", "Block", or "HP") without mis-coloring unrelated counts.
  */
 export function tokenizeCardDescription(
   text: string,
@@ -67,7 +67,16 @@ export function tokenizeCardDescription(
         : 'nerf'
       : null;
 
-  if (!dmgKind && !blkKind) return [{ text }];
+  const healKind: 'boost' | 'nerf' | null =
+    metrics.liveHeal !== undefined &&
+    metrics.baseHeal !== undefined &&
+    metrics.liveHeal !== metrics.baseHeal
+      ? metrics.liveHeal > metrics.baseHeal
+        ? 'boost'
+        : 'nerf'
+      : null;
+
+  if (!dmgKind && !blkKind && !healKind) return [{ text }];
 
   const patterns: string[] = [];
   if (dmgKind && metrics.liveDamage !== undefined) {
@@ -75,6 +84,9 @@ export function tokenizeCardDescription(
   }
   if (blkKind && metrics.liveBlock !== undefined) {
     patterns.push(`(?<blk>\\b${metrics.liveBlock}\\b)(?=\\s+(?:additional\\s+)?Block\\b)`);
+  }
+  if (healKind && metrics.liveHeal !== undefined) {
+    patterns.push(`(?<heal>\\b${metrics.liveHeal}\\b)(?=\\s+HP\\b)`);
   }
   if (patterns.length === 0) return [{ text }];
 
@@ -86,7 +98,12 @@ export function tokenizeCardDescription(
     if (m.index > lastIdx) {
       out.push({ text: text.slice(lastIdx, m.index) });
     }
-    const kind = m.groups?.dmg !== undefined ? dmgKind! : blkKind!;
+    const kind =
+      m.groups?.dmg !== undefined
+        ? dmgKind!
+        : m.groups?.blk !== undefined
+          ? blkKind!
+          : healKind!;
     out.push({ text: m[0], kind });
     lastIdx = m.index + m[0].length;
   }
@@ -101,9 +118,42 @@ export function getCardTagHints(r: ReturnType<typeof resolveCard>): string[] {
   if (r.innate) tags.push('INN');
   if (r.ethereal) tags.push('ETH');
   if (r.retain) tags.push('RET');
+  if (r.sly) tags.push('SLY');
   if (r.exhaust) tags.push('EXH');
   if (r.maxUpgrades > 1) tags.push(`+${r.maxUpgrades}`);
+  if (r.ancientEmpowered) tags.push('ANC');
   return tags;
+}
+
+/**
+ * Scales down long card titles (>= 15 chars, e.g. upgraded "+" names)
+ * so they fit inside the painted top ribbon without ellipsis truncation.
+ */
+export function getCardTitleSizeClass(name: string): string {
+  if (name.length >= 18) return 'title-xlong';
+  if (name.length >= 15) return 'title-long';
+  return '';
+}
+
+/**
+ * Scales down longer card descriptions so all copy fits cleanly inside the
+ * weathered parchment scroll without clipping or colliding with the plaque tip.
+ */
+export function getCardDescSizeClass(desc: string): string {
+  if (desc.length > 95) return 'desc-xlong';
+  if (desc.length > 75) return 'desc-long';
+  if (desc.length > 55) return 'desc-med';
+  return '';
+}
+
+/**
+ * Scales down long footerOverride labels (e.g. "Added to Deck", "Upgraded!")
+ * so they stay inside the painted metallic type plaque.
+ */
+export function getCardTypeLabelSizeClass(label: string): string {
+  if (label.length >= 10) return 'label-xlong';
+  if (label.length >= 7) return 'label-long';
+  return '';
 }
 
 function renderColoredDescription(text: string, metrics?: LiveCardMetrics): ReactNode {
@@ -123,7 +173,7 @@ function renderColoredDescription(text: string, metrics?: LiveCardMetrics): Reac
 export function CardView({
   card,
   def,
-  playable = true,
+  playable,
   selected = false,
   dragging = false,
   drawIndex,
@@ -137,6 +187,7 @@ export function CardView({
   liveMetrics,
 }: CardViewProps) {
   const r = resolveCard(card, def);
+  const isPlayable = playable !== undefined ? playable : !r.unplayable;
   const artSrc = getCardArt(r.defId, r.archetype, r.type);
   const frameSrc = getCardFrameArt(r.type);
 
@@ -147,7 +198,7 @@ export function CardView({
     `arch-${r.archetype}`,
     `rarity-${r.rarity}`,
     r.upgrades > 0 ? 'card-upgraded-sheen' : '',
-    playable && !r.unplayable ? 'playable' : 'unplayable',
+    isPlayable ? 'playable' : 'unplayable',
     selected ? 'selected' : '',
     dragging ? 'dragging' : '',
     drawIndex !== undefined ? 'card-draw-in' : '',
@@ -164,6 +215,10 @@ export function CardView({
 
   const descText = liveMetrics?.description ?? descriptionOverride ?? r.description;
   const tagHint = getCardTagHints(r).join('·');
+  const titleSizeCls = getCardTitleSizeClass(r.name);
+  const descSizeCls = getCardDescSizeClass(descText);
+  const typeText = footerOverride ?? r.type;
+  const typeSizeCls = getCardTypeLabelSizeClass(typeText);
 
   return (
     <button
@@ -174,7 +229,7 @@ export function CardView({
       onPointerDown={onPointerDown}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      aria-disabled={!playable || r.unplayable}
+      aria-disabled={!isPlayable}
       disabled={!onClick && !onPointerDown && !onMouseEnter}
       data-testid={`card-${r.defId}`}
     >
@@ -200,7 +255,9 @@ export function CardView({
             className={`illus-cost-num ${
               !r.isXCost && liveMetrics?.liveCost !== undefined && liveMetrics.liveCost < r.cost
                 ? 'num-boost'
-                : ''
+                : !r.isXCost && liveMetrics?.liveCost !== undefined && liveMetrics.liveCost > r.cost
+                  ? 'num-nerf'
+                  : ''
             }`}
           >
             {r.isXCost ? 'X' : (liveMetrics?.liveCost ?? r.cost)}
@@ -214,18 +271,22 @@ export function CardView({
       )}
 
       {/* Title nestled inside the painted curved ribbon banner */}
-      <div className={`illus-title ${r.upgrades > 0 ? 'upgraded' : ''}`}>{r.name}</div>
+      <div className={['illus-title', r.upgrades > 0 ? 'upgraded' : '', titleSizeCls].filter(Boolean).join(' ')}>
+        {r.name}
+      </div>
 
-      {/* Type label nestled inside the painted metallic center plaque */}
-      <div className={`illus-type-label ${tagHint ? 'has-tags' : ''}`}>
-        <span>{footerOverride ?? r.type}</span>
-        {tagHint && <span className="illus-tag-hint">{tagHint}</span>}
+      {/* Type label centered strictly inside the painted metallic center plaque */}
+      <div className={['illus-type-label', typeSizeCls].filter(Boolean).join(' ')}>
+        <span>{typeText}</span>
       </div>
 
       {/* Description ink nestled cleanly inside the painted weathered parchment scroll */}
-      <div className="illus-desc">
+      <div className={['illus-desc', descSizeCls].filter(Boolean).join(' ')}>
         <span className="card-desc-text">{renderColoredDescription(descText, liveMetrics)}</span>
       </div>
+
+      {/* Compact keyword/upgrade pill tucked cleanly on the bottom rim below the parchment */}
+      {tagHint && <div className="illus-tag-hint">{tagHint}</div>}
     </button>
   );
 }

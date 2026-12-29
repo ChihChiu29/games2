@@ -51,6 +51,7 @@ export type StatusId =
   | 'beat_of_death'
   | 'deva'
   | 'strength_down'
+  | 'dexterity_down'
   | 'gain_strength'
   | 'flame_barrier'
   | 'rage'
@@ -70,7 +71,29 @@ export type StatusId =
   | 'berserk'
   | 'choked'
   | 'fan_of_knives'
-  | 'tesla_coil';
+  | 'tesla_coil'
+  | 'colossus'
+  | 'rupture'
+  | 'brutality'
+  | 'crimson_mantle'
+  | 'crimson_mantle_stacks'
+  | 'inferno'
+  | 'inferno_stacks'
+  | 'vicious'
+  | 'evolve'
+  | 'fire_breathing'
+  | 'corruption'
+  | 'unmovable'
+  | 'vigor'
+  | 'confused'
+  | 'well_laid_plans'
+  | 'phantasmal'
+  | 'double_damage'
+  | 'a_thousand_cuts'
+  | 'envenom'
+  | 'infinite_blades'
+  | 'tools_of_the_trade'
+  | 'accelerant';
 
 export type StatusMap = Partial<Record<StatusId, number>>;
 
@@ -122,12 +145,20 @@ export type EffectStep =
       scaleArcana?: boolean;
     }
   | { kind: 'draw'; amount: number }
+  | { kind: 'draw_until_hand_size'; targetSize: number }
   | { kind: 'gain_energy'; amount: number; ifDiscardedThisTurn?: boolean }
   | { kind: 'gain_souls'; amount: number }
   | { kind: 'heal'; amount: number }
   | { kind: 'lose_hp'; amount: number }
   | { kind: 'set_stance'; stance: StanceId }
   | { kind: 'add_card_to_hand'; cardId: string; upgraded?: number; count?: number }
+  | {
+      kind: 'add_random_card_to_hand';
+      cardType: CardType;
+      archetype?: Archetype;
+      zeroCostThisTurn?: boolean;
+      count?: number;
+    }
   | { kind: 'add_card_to_discard'; cardId: string; upgraded?: number; count?: number }
   | { kind: 'add_card_to_draw'; cardId: string; count?: number }
   | { kind: 'exhaust_random'; count: number }
@@ -143,6 +174,7 @@ export type EffectStep =
   | { kind: 'damage_sovereign_blade'; base: number }
   | { kind: 'damage_equal_block' }
   | { kind: 'damage_per_attack_played'; amount: number }
+  | { kind: 'damage_per_skill_in_hand'; amount: number }
   | { kind: 'damage_per_orb'; amount: number }
   | { kind: 'damage_claw'; base: number; scale: number }
   | { kind: 'damage_per_mark' }
@@ -163,14 +195,20 @@ export type EffectStep =
   | { kind: 'choose_discard'; count: number }
   | { kind: 'discard_random'; count: number }
   | { kind: 'choose_exhaust'; count: number }
+  | { kind: 'choose_exhume'; count: number }
+  | { kind: 'choose_dual_wield'; copies: number }
   | { kind: 'choose_put_on_draw'; count: number; from: 'hand' | 'discard' }
+  | { kind: 'choose_setup_to_draw_top'; count: number }
+  | { kind: 'choose_nightmare'; count: number }
   | { kind: 'scry'; count: number }
   | { kind: 'fetch_card'; from: 'draw' | 'discard'; count: number }
   | { kind: 'fetch_zero_cost_discard' }
   | { kind: 'storm_of_steel'; upgraded?: number }
-  | { kind: 'next_turn_energy'; amount: number }
-  | { kind: 'next_turn_draw'; amount: number }
+  | { kind: 'next_turn_energy'; amount: number; xTimes?: boolean; xBonus?: number }
+  | { kind: 'next_turn_draw'; amount: number; xTimes?: boolean; xBonus?: number }
   | { kind: 'next_turn_block'; amount: number }
+  | { kind: 'reduce_hand_cost_zero_this_turn' }
+  | { kind: 'discard_non_attacks' }
   | { kind: 'if_target_status'; status: StatusId; then: EffectStep[] }
   | { kind: 'if_enemy_attacking'; then: EffectStep[] }
   | { kind: 'if_last_card_type'; cardType: CardType; then: EffectStep[] }
@@ -194,18 +232,25 @@ export type EffectStep =
   | { kind: 'exhaust_non_attacks' }
   | { kind: 'draw_and_block_if_skill'; amount: number }
   | { kind: 'damage_if_status'; amount: number; status: StatusId }
+  | { kind: 'damage_plus_per_status'; base: number; status: StatusId; perStack: number }
+  | { kind: 'strength_per_target_status'; status: StatusId; perStack: number }
   | { kind: 'apply_status_random_bounces'; status: StatusId; amount: number; bounces: number; scaleArcana?: boolean };
 
 export type CombatChoiceKind =
   | 'discard_from_hand'
   | 'exhaust_from_hand'
+  | 'exhume_from_exhaust'
+  | 'dual_wield_from_hand'
   | 'upgrade_in_hand'
   | 'put_on_draw_from_hand'
   | 'put_on_draw_from_discard'
   | 'scry'
   | 'fetch_from_draw'
   | 'fetch_from_discard'
-  | 'wish_choice';
+  | 'wish_choice'
+  | 'retain_from_hand'
+  | 'setup_from_hand'
+  | 'nightmare_from_hand';
 
 export interface CombatChoice {
   kind: CombatChoiceKind;
@@ -215,6 +260,14 @@ export interface CombatChoice {
   minSelect: number;
   maxSelect: number;
   allowZero?: boolean;
+  /** When true on 'discard_from_hand', draws as many cards as were discarded (Gambling Chip). */
+  drawDiscardedCount?: boolean;
+  /** Number of copies to create when resolving 'dual_wield_from_hand'. */
+  dualWieldCopies?: number;
+  /** Number of copies to queue when resolving 'nightmare_from_hand'. */
+  nightmareCount?: number;
+  /** When true on 'retain_from_hand', resumes end-of-turn cleanup immediately after resolving. */
+  endTurnAfterResolve?: boolean;
   /** Remaining effect steps to resume once player confirms choice. */
   remainingSteps?: EffectStep[];
   remainingTargetType?: TargetType;
@@ -223,6 +276,7 @@ export interface CombatChoice {
   remainingXValue?: number;
   remainingCardDamageDelta?: number;
   remainingCardBlockDelta?: number;
+  remainingIsStrikeCard?: boolean;
   /** Extra duplicated plays (Echo Form / Double Tap / Burst) queued after current copy finishes. */
   remainingDuplicatePlays?: {
     remainingCopies: number;
@@ -286,6 +340,11 @@ export interface CardDef {
   requireAllAttacks?: boolean;
   requireOnlyAttackInHand?: boolean;
   requireEmptyDraw?: boolean;
+  costReductionPerExhaust?: boolean;
+  costIncreasePerHpLoss?: boolean;
+  costReductionPerSkillThisTurn?: boolean;
+  sly?: boolean;
+  excludeFromRewards?: boolean;
   artGlyph?: string;
 }
 
@@ -295,27 +354,55 @@ export interface CardInstance {
   upgrades: number;
   /** Combat-only dynamic cost modifier (Streamline, Sands of Time). */
   combatCostDelta?: number;
+  /** Turn-only cost override (Infernal Blade, Mummified Hand, Bullet Time); cleared at end of player turn. */
+  turnCostOverride?: number;
+  /** Combat-only cost override set on draw (Confused / Snecko Eye). */
+  combatCostOverride?: number;
+  /** Costs 0 until this card instance is played (Setup). */
+  freeUntilPlayed?: boolean;
+  /** Marked to be retained at the end of the current turn (Well-Laid Plans). */
+  retainThisTurn?: boolean;
   /** Combat-only dynamic damage modifier (Rampage, Glass Knife). */
   combatDamageDelta?: number;
   /** Combat-only dynamic block modifier (Steam Barrier). */
   combatBlockDelta?: number;
+  /** Permanent Ancient empowerment (Archaic Tooth): adds +6 damage/+6 Block or starter boost. */
+  ancientEmpowered?: boolean;
 }
 
 export type RelicHook =
+  | 'passive'
   | 'onBattleStart'
   | 'onTurnStart'
+  | 'onTurnEnd'
   | 'onCardPlayed'
   | 'onAttackPlayed'
   | 'onSkillPlayed'
+  | 'onPowerPlayed'
+  | 'onCardExhausted'
+  | 'onCardDiscarded'
+  | 'onDrawPileShuffled'
   | 'onEnemyKilled'
   | 'onBattleEnd'
-  | 'onTakeDamage';
+  | 'onTakeDamage'
+  | 'onHpLost'
+  | 'onCardAddedToDeck'
+  | 'onCombatCardCreated'
+  | 'onBonfireRest'
+  | 'onPickup'
+  | 'onShopPurchase';
 
 export interface RelicDef {
   id: string;
   name: string;
   rarity: Rarity;
   icon: string;
+  classId?: string;
+  pool?: 'standard' | 'shop' | 'event' | 'boss' | 'ancient';
+  replacesRelicId?: string;
+  lockedEquip?: boolean;
+  nonScalable?: boolean;
+  consumableOnPickup?: boolean;
   /** Flavor + dynamic summary template using {val}. */
   descriptionTemplate: string;
   /** Values indexed by level (1..5). */
@@ -325,39 +412,137 @@ export interface RelicDef {
   effectKind:
     | 'start_energy'
     | 'turn_start_energy'
+    | 'turn_start_energy_card_cap'
+    | 'turn_start_energy_fewer_card_choices'
+    | 'elite_boss_turn_energy'
     | 'start_block'
     | 'start_strength'
     | 'start_dexterity'
     | 'start_artifact'
+    | 'battle_start_heal'
     | 'battle_end_heal'
     | 'kill_souls_bonus'
+    | 'kill_energy_and_draw'
     | 'turn1_draw'
+    | 'turn_start_draw'
+    | 'turn_start_lose_hp_draw'
+    | 'turn2_block'
+    | 'turn3_block'
     | 'every_3_attacks_damage_all'
     | 'every_3_attacks_str'
     | 'every_3_attacks_dex'
     | 'every_3_attacks_block'
+    | 'every_3_skills_damage_all'
+    | 'every_3_turns_energy'
+    | 'every_n_turns_intangible'
+    | 'every_3_shuffles_energy'
     | 'skill_gain_block'
-    | 'take_damage_thorns'
     | 'start_poison_all'
     | 'start_vulnerable_all'
     | 'start_weak_all'
     | 'channel_lightning_start'
     | 'start_stars'
+    | 'turn_start_stars'
     | 'start_bone_armor'
+    | 'turn_start_bone_armor'
     | 'add_miracle_start'
     | 'start_energy_and_block'
-    | 'start_strength_and_dexterity'
     | 'start_regen'
     | 'start_metallicize'
     | 'start_bleed_all'
     | 'start_focus_orb'
-    | 'start_plated_armor';
+    | 'start_plated_armor'
+    | 'start_thorns'
+    | 'start_vigor'
+    | 'start_buffer'
+    | 'first_hp_loss_draw'
+    | 'hp_loss_draw'
+    | 'hp_loss_next_turn_block'
+    | 'low_hp_strength'
+    | 'end_turn_zero_block'
+    | 'end_turn_few_cards_next_turn_draw'
+    | 'end_turn_channel_frost'
+    | 'every_10_attacks_damage_mult'
+    | 'every_10_attacks_energy'
+    | 'every_10_cards_draw'
+    | 'vulnerable_damage_mult'
+    | 'player_vulnerable_damage_mult'
+    | 'weak_damage_mult'
+    | 'exhaust_damage_all'
+    | 'exhaust_add_random_card'
+    | 'vulnerable_apply_weak'
+    | 'combat_heal_mult'
+    | 'turn_start_strength_and_enemy_str'
+    | 'play_status_exhaust'
+    | 'play_curse_lose_hp_exhaust'
+    | 'x_cost_bonus'
+    | 'min_unblocked_attack_damage'
+    | 'reduce_low_unblocked_attack_damage'
+    | 'reduce_hp_loss'
+    | 'cap_turn_hp_loss'
+    | 'strike_damage_bonus'
+    | 'meat_on_the_bone_heal'
+    | 'eternal_feather_heal'
+    | 'mercury_hourglass_damage'
+    | 'power_zero_cost_hand'
+    | 'boss_battle_start_heal'
+    | 'elite_enemy_hp_reduction'
+    | 'turn_start_max_block_loss'
+    | 'conserve_energy'
+    | 'revive_on_death'
+    | 'add_card_gain_souls'
+    | 'bonfire_rest_next_combat_block'
+    | 'bonfire_rest_card_reward'
+    | 'pickup_gain_max_hp'
+    | 'pickup_gain_max_hp_full_heal'
+    | 'pickup_upgrade_skills'
+    | 'pickup_upgrade_attacks'
+    | 'pickup_transform_upgrade'
+    | 'pickup_transform_starters'
+    | 'pickup_remove_cards'
+    | 'pickup_empower_starter'
+    | 'flat_purify_cost'
+    | 'card_reward_extra_choices'
+    | 'add_attack_upgrade'
+    | 'add_skill_upgrade'
+    | 'add_power_upgrade'
+    | 'empty_hand_draw'
+    | 'power_heal'
+    | 'curse_strength'
+    | 'prevent_weak'
+    | 'prevent_frail'
+    | 'stone_calendar_damage'
+    | 'shuffle_gain_block'
+    | 'discard_gain_block'
+    | 'cleanse_debuffs_on_asp'
+    | 'shop_discount'
+    | 'played_exhaust_discard_chance'
+    | 'elite_start_strength'
+    | 'shop_purchase_heal'
+    | 'bottle_attack'
+    | 'bottle_skill'
+    | 'bottle_power'
+    | 'front_orb_extra_passive'
+    | 'attack_temp_dexterity'
+    | 'combat_colorless_or_forged_block'
+    | 'turn1_discard_draw'
+    | 'turn1_upgrade_hand'
+    | 'no_discard_end_of_turn'
+    | 'elite_double_relic'
+    | 'first_expensive_attack_double_play'
+    | 'start_temp_strength';
 }
 
 export interface RelicInstance {
   defId: string;
   copies: number;
   equipped: boolean;
+  /** Cross-combat persistent counter (e.g. Pen Nib 0..9, Happy Flower 0..2, Nunchaku 0..9, Ink Bottle 0..9, Sundial 0..2, Incense Burner 0..5). */
+  counter?: number;
+  /** True once a single-use-per-run relic (e.g. Lizard Tail) has triggered. */
+  used?: boolean;
+  /** Card UID pinned as Innate by a Bottled relic (e.g. Bottled Flame, Bottled Lightning, Bottled Tornado). */
+  bottledCardUid?: string;
 }
 
 export interface ClassDef {
@@ -528,11 +713,17 @@ export interface CombatState {
   forceExtraTurn?: boolean;
   /** Number of times the player lost HP this combat (reduces Blood for Blood cost). */
   hpLostCountThisCombat: number;
+  /** Total HP lost by the player during the current turn (capped by Beating Remnant). */
+  hpLostThisTurn: number;
+  /** Monotonic count of cards exhausted this combat (reduces Midnight cost). */
+  exhaustedCountThisCombat: number;
   /** Defect Claw combat scaling counter. */
   clawBonus: number;
   frostChanneledThisCombat: number;
   lightningChanneledThisCombat: number;
   echoFormUsedThisTurn: boolean;
+  necronomiconUsedThisTurn?: boolean;
+  firstCardBlockUsedThisTurn: boolean;
   timeEaterCounter: number;
   heartDamageThisTurn: number;
   drawPile: CardInstance[];
@@ -541,7 +732,9 @@ export interface CombatState {
   exhaustPile: CardInstance[];
   enemies: EnemyInstance[];
   attacksPlayedThisTurn: number;
+  skillsPlayedThisTurn: number;
   cardsPlayedThisTurn: number;
+  playedTypesThisTurn?: { attack: boolean; skill: boolean; power: boolean };
   discardedThisTurn: number;
   lastCardType: CardType | null;
   mantraGainedThisCombat: number;
@@ -549,11 +742,35 @@ export interface CombatState {
   nextTurnDraw: number;
   nextTurnBlock: number;
   extraDrawTriggered: boolean;
+  /** True once Centennial Puzzle has triggered its draw this combat. */
+  centennialPuzzleTriggered?: boolean;
+  /** True while Red Skull's <=50% HP Strength bonus is active this combat. */
+  redSkullActive?: boolean;
   playerVulnerableJustApplied?: boolean;
   pendingChoice?: CombatChoice | null;
+  /** Sly cards discarded during a batch discard, queued to play for free once the batch finishes. */
+  slyQueue?: CardInstance[];
+  /** Cards queued by Nightmare to be added at the start of the next player turn before drawing. */
+  nightmareQueue?: Array<{
+    defId: string;
+    upgrades: number;
+    count: number;
+    ancientEmpowered?: boolean;
+    freeUntilPlayed?: boolean;
+    combatCostOverride?: number;
+    combatDamageDelta?: number;
+  }>;
+  /** Deferred Tools of the Trade triggers waiting for Turn-1 Gambling Chip choice to resolve. */
+  pendingToolsOfTheTrade?: number;
   log: string[];
   vfxQueue: VfxEvent[];
   result: 'ongoing' | 'victory' | 'defeat';
+}
+
+export interface RewardRelicDrop {
+  relicDropId: string;
+  relicClaimed: boolean;
+  relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; dismantledForSouls?: number };
 }
 
 export interface RewardState {
@@ -565,6 +782,7 @@ export interface RewardState {
   relicDropId: string | null;
   relicClaimed: boolean;
   relicMergeInfo?: { merged: boolean; oldLevel: number; newLevel: number; dismantledForSouls?: number };
+  extraRelicDrops?: RewardRelicDrop[];
   relicPouchGained: boolean;
   regionUnlockedLabel?: string;
   isBoss: boolean;
@@ -668,6 +886,7 @@ export interface GameState {
   souls: number;
   hp: number;
   maxHp: number;
+  bonusMaxHp: number;
   attributes: Attributes;
   deck: CardInstance[];
   relics: RelicInstance[];
@@ -683,6 +902,8 @@ export interface GameState {
   exploredFog: FogCircle[];
   bloodstain: Bloodstain | null;
   purifiesUsed: number;
+  nextCombatBonusBlock?: number;
+  restedBonfireIds: string[];
   stats: RunStats;
   combat: CombatState | null;
   reward: RewardState | null;

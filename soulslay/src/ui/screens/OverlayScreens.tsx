@@ -22,7 +22,7 @@ export function RewardScreen({
   state: GameState;
   registry: ContentRegistry;
   onClaimCard: (defId: string | null) => void;
-  onClaimRelic: () => void;
+  onClaimRelic: (relicIndex?: number) => void;
   onFinish: () => void;
 }) {
   const r = state.reward;
@@ -31,8 +31,33 @@ export function RewardScreen({
   if (!r) return null;
   const sourceNode = state.map.nodes[r.sourceNodeId];
   const isChest = sourceNode?.type === 'treasure';
-  const relicDef = r.relicDropId ? registry.relics[r.relicDropId] : null;
-  const hasUnclaimed = (!r.relicClaimed && Boolean(relicDef)) || (!r.cardClaimed && r.cardChoices.length > 0);
+  const relicEntries = [
+    ...(r.relicDropId && registry.relics[r.relicDropId]
+      ? [
+          {
+            index: 0,
+            def: registry.relics[r.relicDropId],
+            claimed: r.relicClaimed,
+            mergeInfo: r.relicMergeInfo,
+          },
+        ]
+      : []),
+    ...(r.extraRelicDrops ?? []).flatMap((entry, idx) => {
+      const extraDef = registry.relics[entry.relicDropId];
+      return extraDef
+        ? [
+            {
+              index: idx + 1,
+              def: extraDef,
+              claimed: entry.relicClaimed,
+              mergeInfo: entry.relicMergeInfo,
+            },
+          ]
+        : [];
+    }),
+  ];
+  const hasUnclaimed =
+    relicEntries.some((entry) => !entry.claimed) || (!r.cardClaimed && r.cardChoices.length > 0);
   const bg = getBiomeBackdrop(state);
   const headingText = isChest ? 'Treasure Found' : r.isBoss ? 'Boss Slain' : 'Victory';
 
@@ -119,22 +144,25 @@ export function RewardScreen({
 
         <div className="spoils-loot-stage">
           {/* Gleaming Floating Relic Showcase (Unboxed — hoverable glowing treasure) */}
-          {relicDef && (() => {
+          {relicEntries.map((entry) => {
+            const relicDef = entry.def;
             const ownedRelic = state.relics.find((inst) => inst.defId === relicDef.id);
             const curLvl = ownedRelic ? getRelicLevel(ownedRelic.copies) : 0;
-            const previewCopies = r.relicClaimed
-              ? (ownedRelic ? ownedRelic.copies : 1)
-              : ownedRelic
-                ? ownedRelic.copies + 1
-                : 1;
+            const previewCopies =
+              entry.claimed || relicDef.nonScalable
+                ? (ownedRelic ? ownedRelic.copies : 1)
+                : ownedRelic
+                  ? ownedRelic.copies + 1
+                  : 1;
             const previewLvl = getRelicLevel(previewCopies);
             return (
               <button
+                key={`${relicDef.id}_${entry.index}`}
                 type="button"
-                className={`spoils-relic-medallion ${r.relicClaimed ? 'claimed' : 'unclaimed'}`}
-                disabled={r.relicClaimed}
-                onClick={onClaimRelic}
-                data-testid="btn-claim-relic"
+                className={`spoils-relic-medallion ${entry.claimed ? 'claimed' : 'unclaimed'}`}
+                disabled={entry.claimed}
+                onClick={() => onClaimRelic(entry.index)}
+                data-testid={entry.index === 0 ? 'btn-claim-relic' : `btn-claim-relic-${entry.index}`}
               >
                 <span className="spoils-relic-crest">
                   <span className="spoils-relic-halo" aria-hidden="true" />
@@ -143,35 +171,40 @@ export function RewardScreen({
                 <div className="spoils-relic-info">
                   <div className="spoils-relic-name">
                     {relicDef.name}
-                    {!r.relicClaimed && ownedRelic && (
-                      <span className="spoils-relic-merge">
-                        Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'}
+                    {!entry.claimed && ownedRelic && (
+                      <span
+                        className="spoils-relic-merge"
+                        style={relicDef.nonScalable ? { color: 'var(--gold)' } : undefined}
+                      >
+                        {relicDef.nonScalable
+                          ? '+75 Souls (Duplicate Salvage)'
+                          : `Lv.${curLvl} → ${previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'}`}
                       </span>
                     )}
-                    {!r.relicClaimed && !ownedRelic && (
+                    {!entry.claimed && !ownedRelic && (
                       <span className="spoils-relic-claim-cue">✦ Claim</span>
                     )}
-                    {r.relicClaimed && (
+                    {entry.claimed && (
                       <span className="spoils-relic-claimed-tag">✓ Claimed</span>
                     )}
                   </div>
                   <div className="spoils-relic-desc">
                     {formatRelicDescription(relicDef, previewCopies)}
                   </div>
-                  {r.relicMergeInfo?.merged && (
+                  {entry.mergeInfo?.merged && (
                     <div className="spoils-relic-merge">
-                      Lv.{r.relicMergeInfo.oldLevel} → Lv.{r.relicMergeInfo.newLevel}
+                      Lv.{entry.mergeInfo.oldLevel} → Lv.{entry.mergeInfo.newLevel}
                     </div>
                   )}
-                  {r.relicMergeInfo?.dismantledForSouls && (
+                  {entry.mergeInfo?.dismantledForSouls && (
                     <div className="spoils-relic-merge" style={{ color: 'var(--gold)' }}>
-                      +✦ {r.relicMergeInfo.dismantledForSouls}
+                      +✦ {entry.mergeInfo.dismantledForSouls}
                     </div>
                   )}
                 </div>
               </button>
             );
-          })()}
+          })}
 
           {/* 3 Fanned Tabletop Reward Cards */}
           {!r.cardClaimed && r.cardChoices.length > 0 && (
@@ -347,11 +380,12 @@ export function ShopScreen({
               if (!def) return null;
               const owned = state.relics.find((r) => r.defId === item.defId);
               const curLvl = owned ? getRelicLevel(owned.copies) : 0;
-              const previewCopies = item.sold
-                ? (owned ? owned.copies : 1)
-                : owned
-                  ? owned.copies + 1
-                  : 1;
+              const previewCopies =
+                item.sold || def.nonScalable
+                  ? (owned ? owned.copies : 1)
+                  : owned
+                    ? owned.copies + 1
+                    : 1;
               const previewLvl = getRelicLevel(previewCopies);
               const affordable = !item.sold && state.souls >= item.price;
               return (
@@ -368,7 +402,9 @@ export function ShopScreen({
                       {def.name}{' '}
                       {owned && !item.sold && (
                         <span style={{ color: 'var(--gold)', fontSize: 10.5 }}>
-                          (Lv.{curLvl} → {previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'})
+                          {def.nonScalable
+                            ? '(+75 Souls Duplicate Salvage)'
+                            : `(Lv.${curLvl} → ${previewLvl > curLvl ? `Lv.${previewLvl}` : 'Merge'})`}
                         </span>
                       )}
                     </div>
@@ -435,14 +471,15 @@ export function ShopScreen({
               {state.deck.map((card) => {
                 const def = registry.cards[card.defId];
                 if (!def) return null;
+                const isUnremovableCurse = card.defId === 'necronomicurse';
                 return (
                   <CardView
                     key={card.uid}
                     card={card}
                     def={def}
-                    playable={canPurify}
-                    footerOverride={`✦${shop.purifyCost}`}
-                    onClick={() => canPurify && setPurifyConfirm(card)}
+                    playable={canPurify && !isUnremovableCurse}
+                    footerOverride={isUnremovableCurse ? 'Bound' : `✦${shop.purifyCost}`}
+                    onClick={() => canPurify && !isUnremovableCurse && setPurifyConfirm(card)}
                   />
                 );
               })}
@@ -628,7 +665,9 @@ export function EventScreen({
                         <RelicArtIcon defId={gainedRelicDef.id} size={24} /> {gainedRelicDef.name}
                       </strong>
                       <span style={{ color: 'var(--gold)', fontSize: 11, fontWeight: 700 }}>
-                        Lv.{getRelicLevel(gainedRelicInst?.copies ?? 1)}
+                        {gainedRelicDef.nonScalable
+                          ? 'Non-Scalable'
+                          : `Lv.${getRelicLevel(gainedRelicInst?.copies ?? 1)}`}
                       </span>
                     </div>
                     <div style={{ fontSize: 12, color: '#e5dac7' }}>
@@ -637,7 +676,9 @@ export function EventScreen({
                     {details?.relicMergeInfo && (
                       <div style={{ fontSize: 11, color: details.relicMergeInfo.dismantledForSouls ? 'var(--gold)' : 'var(--soul)', fontWeight: 600 }}>
                         {details.relicMergeInfo.dismantledForSouls
-                          ? `Satchel Full — Auto-Dismantled (+✦ ${details.relicMergeInfo.dismantledForSouls} Souls)`
+                          ? gainedRelicDef.nonScalable && gainedRelicInst
+                            ? `+${details.relicMergeInfo.dismantledForSouls} Souls (Duplicate Salvage)`
+                            : `Satchel Full — Auto-Dismantled (+✦ ${details.relicMergeInfo.dismantledForSouls} Souls)`
                           : details.relicMergeInfo.merged
                             ? `Merged! Lv.${details.relicMergeInfo.oldLevel} → Lv.${details.relicMergeInfo.newLevel}`
                             : details.relicMergeInfo.autoEquipped

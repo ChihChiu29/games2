@@ -14,11 +14,15 @@ export function getClassArchetype(classId: string): Archetype {
 }
 
 export function isCardInClassPool(classId: string, card: CardDef): boolean {
+  if (card.excludeFromRewards) return false;
   if (card.rarity === 'starter' || card.rarity === 'special') return false;
   if (card.type === 'curse' || card.type === 'status') return false;
   const arch = getClassArchetype(classId);
   return card.archetype === arch || card.archetype === 'colorless';
 }
+
+export const ANCIENT_STAT_BOOST = 6;
+export const ANCIENT_UTILITY_BOOST = 3;
 
 export interface ResolvedCard {
   uid: string;
@@ -26,6 +30,7 @@ export interface ResolvedCard {
   name: string;
   upgrades: number;
   maxUpgrades: number;
+  ancientEmpowered?: boolean;
   type: CardDef['type'];
   rarity: CardDef['rarity'];
   archetype: CardDef['archetype'];
@@ -38,6 +43,7 @@ export interface ResolvedCard {
   ethereal: boolean;
   innate: boolean;
   retain: boolean;
+  sly: boolean;
   unplayable: boolean;
   isXCost: boolean;
   requireAllAttacks: boolean;
@@ -120,12 +126,70 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
 
   const suffix = upg === 0 ? '' : upg === 1 ? '+' : `+${upg}`;
 
+  if (card.ancientEmpowered) {
+    let evokedBoosted = false;
+    effects = effects.map((step) => {
+      if (step.kind === 'damage') {
+        const nextAmt = step.amount + ANCIENT_STAT_BOOST;
+        description = description.replace(
+          new RegExp(`\\b${step.amount}\\b(?=\\s+(?:(?:arcane|unblockable)\\s+)?damage)`),
+          String(nextAmt),
+        );
+        return { ...step, amount: nextAmt };
+      }
+      if (step.kind === 'block') {
+        const nextAmt = step.amount + ANCIENT_STAT_BOOST;
+        description = description.replace(
+          new RegExp(`\\b${step.amount}\\b(?=\\s+Block)`),
+          String(nextAmt),
+        );
+        return { ...step, amount: nextAmt };
+      }
+      if (step.kind === 'osty_attack') {
+        const prevBonus = step.bonus ?? 0;
+        const nextBonus = prevBonus + ANCIENT_STAT_BOOST;
+        description = description.replace(`(+${prevBonus})`, `(+${nextBonus})`);
+        return { ...step, bonus: nextBonus };
+      }
+      if (step.kind === 'summon_osty') {
+        const nextAmt = step.amount + ANCIENT_STAT_BOOST;
+        description = description.replace(`+${step.amount}`, `+${nextAmt}`);
+        return { ...step, amount: nextAmt };
+      }
+      if (step.kind === 'gain_stars') {
+        const nextAmt = step.amount + ANCIENT_UTILITY_BOOST;
+        description = description.replace(
+          new RegExp(`\\b${step.amount}\\b(?=\\s+Stars?)`),
+          String(nextAmt),
+        );
+        return { ...step, amount: nextAmt };
+      }
+      if (step.kind === 'channel_orb') {
+        const prevCount = step.count ?? 1;
+        const nextCount = prevCount + 1;
+        description = description.replace(
+          new RegExp(`\\b${prevCount}\\b(?=\\s+(?:Lightning|Frost|Dark|Plasma))`),
+          String(nextCount),
+        );
+        return { ...step, count: nextCount };
+      }
+      return step;
+    });
+
+    if (effects.some((s) => s.kind === 'evoke_orb') && !evokedBoosted) {
+      evokedBoosted = true;
+      effects = [{ kind: 'evoke_orb', count: 1, keep: true }, ...effects];
+      description = description.replace(/\btwice\b/, '3 times');
+    }
+  }
+
   return {
     uid: card.uid,
     defId: card.defId,
     name: `${def.name}${suffix}`,
     upgrades: upg,
     maxUpgrades,
+    ...(card.ancientEmpowered ? { ancientEmpowered: true } : {}),
     type: def.type,
     rarity: def.rarity,
     archetype: def.archetype,
@@ -138,6 +202,7 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     ethereal,
     innate,
     retain,
+    sly: Boolean(def.sly),
     unplayable: Boolean(def.unplayable),
     isXCost: Boolean(def.isXCost),
     requireAllAttacks: Boolean(def.requireAllAttacks),

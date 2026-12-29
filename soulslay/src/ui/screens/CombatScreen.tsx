@@ -6,6 +6,7 @@ import {
   isCardPlayableInCombat,
   previewEnemyIntentDamage,
 } from '../../engine/combat';
+import { areEnemyIntentsHidden } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
 import {
@@ -565,7 +566,7 @@ export function CombatScreen({
         e.preventDefault();
         const def = registry.cards[card.defId];
         if (!def) return;
-        const playable = isCardPlayableInCombat(combat, card, registry);
+        const playable = isCardPlayableInCombat(combat, card, registry, state);
         if (!playable) {
           setEnergyShake(true);
           playSfx('click');
@@ -594,6 +595,7 @@ export function CombatScreen({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    state,
     combat,
     modalOpen,
     enemyTurnBusy,
@@ -656,7 +658,7 @@ export function CombatScreen({
     const def = registry.cards[inst.defId];
     if (!def) return;
     const r = resolveCard(inst, def);
-    if (!isCardPlayableInCombat(combat, inst, registry)) return;
+    if (!isCardPlayableInCombat(combat, inst, registry, state)) return;
 
     if (r.target === 'single_enemy') {
       const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
@@ -687,18 +689,22 @@ export function CombatScreen({
     : null;
   const draggedCardDef = draggedCardInst ? registry.cards[draggedCardInst.defId] : null;
 
+  const intentsHidden = areEnemyIntentsHidden(state);
+
   // Total incoming damage vs current Block (Zero Mental Math!)
   let totalIncoming = 0;
-  for (const enemy of combat.enemies) {
-    if (enemy.hp <= 0) continue;
-    const p = previewEnemyIntentDamage(combat, enemy);
-    if (p) totalIncoming += p.effective * p.hits;
+  if (!intentsHidden) {
+    for (const enemy of combat.enemies) {
+      if (enemy.hp <= 0) continue;
+      const p = previewEnemyIntentDamage(combat, enemy, state);
+      if (p) totalIncoming += p.effective * p.hits;
+    }
   }
   const boneArmor = combat.playerStatuses.bone_armor ?? 0;
   const unblockedIncoming = Math.max(0, totalIncoming - combat.block - boneArmor);
 
   // Smart End Turn highlight when 0 playable cards remain
-  const hasPlayableCard = combat.hand.some((c) => isCardPlayableInCombat(combat, c, registry));
+  const hasPlayableCard = combat.hand.some((c) => isCardPlayableInCombat(combat, c, registry, state));
 
   // Focused card for keyword callouts & lethal indicator
   const focusedCardUid = drag?.cardUid ?? selectedCardUid ?? hoveredCardUid;
@@ -980,7 +986,7 @@ export function CombatScreen({
             const isDragHovered = drag?.hoveredEnemyUid === enemy.uid;
             const intent = enemy.currentIntent;
             const isDef = intent.type === 'defend' || intent.type === 'buff';
-            const dmgPreview = previewEnemyIntentDamage(combat, enemy);
+            const dmgPreview = previewEnemyIntentDamage(combat, enemy, state);
             const dmgReduced = dmgPreview ? dmgPreview.effective < dmgPreview.base : false;
             const dmgBoosted = dmgPreview ? dmgPreview.effective > dmgPreview.base : false;
             const isBig = enemy.tier === 'boss' || enemy.tier === 'elite';
@@ -996,9 +1002,9 @@ export function CombatScreen({
               !combat.forceEndTurn &&
               focusedCardInst &&
               focusedCardDef &&
-              isCardPlayableInCombat(combat, focusedCardInst, registry) &&
+              isCardPlayableInCombat(combat, focusedCardInst, registry, state) &&
               (resolveCard(focusedCardInst, focusedCardDef).target === 'all_enemies' || isActivelyPointedAt) &&
-              computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy).isLethal;
+              computeLiveCardMetrics(state, combat, focusedCardInst, focusedCardDef, enemy, registry).isLethal;
             const intentStatusId = intent.status ?? null;
             const intentSelfStatusId = intent.selfStatus ?? null;
 
@@ -1035,7 +1041,7 @@ export function CombatScreen({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   <button
                     type="button"
-                    className={`intent-badge ${isDef ? 'defend' : ''} ${dmgReduced ? 'weakened' : ''}`}
+                    className={`intent-badge ${intentsHidden ? 'hidden-intent' : `${isDef ? 'defend' : ''} ${dmgReduced ? 'weakened' : ''}`}`}
                     data-testid={`intent-${enemy.defId}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1044,7 +1050,13 @@ export function CombatScreen({
                         .filter((cdef): cdef is NonNullable<typeof cdef> =>
                           Boolean(cdef && isCardInClassPool(state.classId, cdef)),
                         );
-                      const entry = describeEnemyIntent(enemy.name, intent, dmgPreview);
+                      const entry = intentsHidden
+                        ? {
+                            title: `${enemy.name} — Hidden Intent`,
+                            body: 'Runic Dome conceals this enemy’s intent.',
+                            accent: '#b8a898',
+                          }
+                        : describeEnemyIntent(enemy.name, intent, dmgPreview);
                       onInspect({
                         ...entry,
                         enemyArt: getEnemyArt(enemy.defId),
@@ -1053,56 +1065,66 @@ export function CombatScreen({
                       });
                     }}
                   >
-                    {dmgPreview ? (
-                      <span className="intent-pair">
-                        <SwordIcon size={25} style={{ color: dmgReduced ? '#7ef0b8' : '#ff6b60' }} />
-                        <strong
-                          className="intent-num"
-                          style={{
-                            color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
-                          }}
-                        >
-                          {dmgPreview.effective}
-                          {dmgPreview.hits > 1 ? `×${dmgPreview.hits}` : ''}
+                    {intentsHidden ? (
+                      <span className="intent-pair" data-testid={`intent-hidden-${enemy.defId}`}>
+                        <strong className="intent-num" style={{ color: '#b8a898' }}>
+                          ?
                         </strong>
-                        {dmgPreview.effective !== dmgPreview.base && (
-                          <span
-                            style={{
-                              textDecoration: 'line-through',
-                              opacity: 0.65,
-                              marginLeft: 2,
-                              fontSize: 12,
-                            }}
-                          >
-                            {dmgPreview.base}
+                      </span>
+                    ) : (
+                      <>
+                        {dmgPreview ? (
+                          <span className="intent-pair">
+                            <SwordIcon size={25} style={{ color: dmgReduced ? '#7ef0b8' : '#ff6b60' }} />
+                            <strong
+                              className="intent-num"
+                              style={{
+                                color: dmgReduced ? '#7ef0b8' : dmgBoosted ? '#ff6b6b' : undefined,
+                              }}
+                            >
+                              {dmgPreview.effective}
+                              {dmgPreview.hits > 1 ? `×${dmgPreview.hits}` : ''}
+                            </strong>
+                            {dmgPreview.effective !== dmgPreview.base && (
+                              <span
+                                style={{
+                                  textDecoration: 'line-through',
+                                  opacity: 0.65,
+                                  marginLeft: 2,
+                                  fontSize: 12,
+                                }}
+                              >
+                                {dmgPreview.base}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                    ) : null}
-                    {intent.block ? (
-                      <span className="intent-pair">
-                        <ShieldIcon size={23} style={{ color: '#7cc8ff' }} />
-                        <strong className="intent-num">{intent.block}</strong>
-                      </span>
-                    ) : null}
-                    {intentStatusId ? (
-                      <span className="intent-pair">
-                        <StatusSigilIcon status={intentStatusId} size={18} />
-                      </span>
-                    ) : null}
-                    {intentSelfStatusId ? (
-                      <span className="intent-pair" data-testid={`intent-self-buff-${enemy.defId}`}>
-                        <StatusSigilIcon status={intentSelfStatusId} size={18} />
-                        {intent.selfStatusAmount ? (
-                          <strong className="intent-num" style={{ color: '#f2c14e', fontSize: 13 }}>
-                            +{intent.selfStatusAmount}
-                          </strong>
                         ) : null}
-                      </span>
-                    ) : null}
-                    {!dmgPreview && !intent.block && !intentStatusId && !intentSelfStatusId ? (
-                      <SparkIcon size={23} style={{ color: '#f2c14e' }} />
-                    ) : null}
+                        {intent.block ? (
+                          <span className="intent-pair">
+                            <ShieldIcon size={23} style={{ color: '#7cc8ff' }} />
+                            <strong className="intent-num">{intent.block}</strong>
+                          </span>
+                        ) : null}
+                        {intentStatusId ? (
+                          <span className="intent-pair">
+                            <StatusSigilIcon status={intentStatusId} size={18} />
+                          </span>
+                        ) : null}
+                        {intentSelfStatusId ? (
+                          <span className="intent-pair" data-testid={`intent-self-buff-${enemy.defId}`}>
+                            <StatusSigilIcon status={intentSelfStatusId} size={18} />
+                            {intent.selfStatusAmount ? (
+                              <strong className="intent-num" style={{ color: '#f2c14e', fontSize: 13 }}>
+                                +{intent.selfStatusAmount}
+                              </strong>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        {!dmgPreview && !intent.block && !intentStatusId && !intentSelfStatusId ? (
+                          <SparkIcon size={23} style={{ color: '#f2c14e' }} />
+                        ) : null}
+                      </>
+                    )}
                   </button>
                   {showLethal && (
                     <span className="lethal-badge" data-testid={`lethal-${enemy.defId}`}>
@@ -1289,7 +1311,7 @@ export function CombatScreen({
             const def = registry.cards[card.defId];
             if (!def) return null;
             const r = resolveCard(card, def);
-            const playable = isCardPlayableInCombat(combat, card, registry);
+            const playable = isCardPlayableInCombat(combat, card, registry, state);
             // Only apply target-specific modifiers (e.g. enemy Vulnerable) when THIS card is
             // actively pointed at an enemy (dragging onto an enemy, or selected + hovering an enemy).
             // Otherwise compute damage using ONLY player info (target = null).
@@ -1302,7 +1324,7 @@ export function CombatScreen({
             const targetEnemy = pointedEnemyId
               ? combat.enemies.find((e) => e.uid === pointedEnemyId && e.hp > 0) ?? null
               : null;
-            const liveMetrics = computeLiveCardMetrics(state, combat, card, def, targetEnemy);
+            const liveMetrics = computeLiveCardMetrics(state, combat, card, def, targetEnemy, registry);
 
             const mid = (combat.hand.length - 1) / 2;
             const offset = idx - mid;
@@ -1400,6 +1422,7 @@ export function CombatScreen({
               draggedCardInst,
               draggedCardDef,
               null,
+              registry,
             )}
           />
         </div>
@@ -1551,7 +1574,7 @@ export function CombatScreen({
                       playable
                       selected={isPicked}
                       onClick={toggleChoiceCard}
-                      liveMetrics={computeLiveCardMetrics(state, combat, card, def, activeTargetEnemy)}
+                      liveMetrics={computeLiveCardMetrics(state, combat, card, def, activeTargetEnemy, registry)}
                     />
                   </div>
                 );
@@ -1571,9 +1594,19 @@ export function CombatScreen({
                 {(() => {
                   const n = choiceSelected.length;
                   const need = pendingChoice.minSelect;
+                  if (pendingChoice.kind === 'retain_from_hand') {
+                    if (n === 0) return 'Skip';
+                    return pendingChoice.maxSelect === 1 ? 'Retain' : `Retain ${n}`;
+                  }
                   if (pendingChoice.allowZero && n === 0) return 'Keep';
                   if (n < need) return `Pick ${need - n}`;
                   const single = pendingChoice.maxSelect === 1;
+                  if (pendingChoice.kind === 'setup_from_hand') {
+                    return 'Place on Top';
+                  }
+                  if (pendingChoice.kind === 'nightmare_from_hand') {
+                    return 'Nightmare';
+                  }
                   if (
                     pendingChoice.kind === 'put_on_draw_from_hand' ||
                     pendingChoice.kind === 'put_on_draw_from_discard'
@@ -1588,6 +1621,12 @@ export function CombatScreen({
                   }
                   if (pendingChoice.kind === 'wish_choice') {
                     return 'Claim';
+                  }
+                  if (pendingChoice.kind === 'dual_wield_from_hand') {
+                    return 'Copy';
+                  }
+                  if (pendingChoice.kind === 'exhume_from_exhaust') {
+                    return single ? 'Exhume' : `Exhume ${n}`;
                   }
                   const verb =
                     pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'

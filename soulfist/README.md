@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.63:** Replaced hardcoded test/data routes in `scripts/serve_dev.sh` with a generic static file resolver (`tests/<rel>` → `<rel>` → `build_tmp/web/`) with automatic live-reload injection for any `.html` file, so new test pages, JSON indexes, and assets are picked up automatically without editing or restarting the dev server.
 - **v0.62:** Applied `principles/redesign.md` across all design docs, animation pipeline, and Batch 1 implementation:
   - **Design Docs:** Authored `design/weapon_families.md` (all 6 Weapon Families, all 16 weapons with multi-step `ComboSeq` & non-uniform 4-phase `WeaponModProfile`), `design/skills.md` (8 Universal + 12 Weapon-Family + 12 Passive skills), and `design/animations.md` (Master Manifest of all 78 animations).
   - **Validation & Live Testing:** Added `scripts/validate_anim.py` (enforces `40/46 px` equal-scale contract, grounded foot baseline, `.KTMP` palette, phase integrity, contact-sheet PNG renderer, and `data/anims_index.json` generator), `assets_src/anims/*.json` auto-packing in `scripts/pack_assets.py`, and **`/test_anim.html`** (live 60 FPS Animation & 4-Phase Pacing Sandbox with `SPR_HERO_IDLE` scale reference, hitbox overlay, and `WeaponModProfile` presets).

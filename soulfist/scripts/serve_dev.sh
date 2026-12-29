@@ -15,6 +15,7 @@ echo "=== [DEV] Press Ctrl+C to stop ==="
 
 exec python3 -u - "${PORT}" "${WEB_DIR}" <<'PY'
 import http.server
+import mimetypes
 import os
 import queue
 import socket
@@ -312,46 +313,32 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(body)
                 return
 
-        if path_clean in ("/test.html", "/test_anim.html"):
-            test_file = os.path.join("tests", os.path.basename(path_clean))
-            if os.path.isfile(test_file):
-                with open(test_file, "r", encoding="utf-8") as f:
-                    html = f.read()
-                if "</body>" in html:
-                    html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
-                else:
-                    html += LIVE_RELOAD_SNIPPET
-                body = html.encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-
-        if path_clean.startswith("/assets_src/anims/") and path_clean.endswith(".json"):
-            anim_file = os.path.join("assets_src", "anims", os.path.basename(path_clean))
-            if os.path.isfile(anim_file):
-                with open(anim_file, "rb") as f:
-                    body = f.read()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-
-        if path_clean.startswith("/data/") and path_clean.endswith(".json"):
-            data_file = os.path.join("data", os.path.basename(path_clean))
-            if os.path.isfile(data_file):
-                with open(data_file, "rb") as f:
-                    body = f.read()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
+        # Generic static resolver: serves any tests/*.html, data/*, assets_src/*, etc.
+        # without hardcoding routes or restarting the server.
+        rel = os.path.normpath(path_clean.lstrip("/"))
+        if rel and not rel.startswith("..") and not os.path.isabs(rel):
+            candidates = [os.path.join("tests", rel), rel]
+            for cand in candidates:
+                if os.path.isfile(cand):
+                    if cand.endswith(".html"):
+                        with open(cand, "r", encoding="utf-8") as f:
+                            html = f.read()
+                        if "</body>" in html:
+                            html = html.replace("</body>", LIVE_RELOAD_SNIPPET + "</body>", 1)
+                        else:
+                            html += LIVE_RELOAD_SNIPPET
+                        body = html.encode("utf-8")
+                        ctype = "text/html; charset=utf-8"
+                    else:
+                        with open(cand, "rb") as f:
+                            body = f.read()
+                        ctype = mimetypes.guess_type(cand)[0] or "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
 
         return super().do_GET()
 

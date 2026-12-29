@@ -14,7 +14,13 @@ import {
 import { PIXEL_CITY_BG_URI } from './assets/pixelThemeAssets';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
-import { NativeGradient, NativeShader, NativeSvg, PIXEL_AGSL_SHADER } from './components/ui/NativeVisuals';
+import {
+  NativeGradient,
+  NativeShader,
+  NativeSvg,
+  PIXEL_AGSL_SHADER,
+  SCREEN_RETRO_PIXEL_AGSL,
+} from './components/ui/NativeVisuals';
 import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
@@ -163,11 +169,30 @@ function PawPartyShell({
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
-  // Keep whole-window screen shader disabled so bundled Cubic 11 PixelFont text and 2px pixel
-  // borders stay 100% razor-sharp; integer-grid AGSL pixelation is applied directly to visual art
-  // layers (wallpaper, PetSprite, and PostcardView) via <NativeShader>.
+  // Apply crisp integer-grid whole-window retro 16-bit CRT pixelation + true 4x4 Bayer dithering
+  // + CRT scanlines + vignette when 'pixel' theme is active (APK v4.37+, Android 13+).
+  // Uses exact integer pixel blocks (2x2 on 720p Moto G, 3x3 on 1080p) + contrast-preserving
+  // sub-sampling so all emojis, UI, and Cubic 11 text are visibly pixelated with ZERO blur.
   useEffect(() => {
-    PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
+    if (uiTheme === 'pixel') {
+      const pixelSize = Math.max(2, Math.round(PixelRatio.get()));
+      PlatformBridge.setScreenShader({
+        enabled: true,
+        agsl: SCREEN_RETRO_PIXEL_AGSL,
+        inputName: 'content',
+        uniforms: {
+          pixelSize,
+          colorLevels: 12.0,
+          scanlineAlpha: 0.14,
+          vignetteStrength: 0.35,
+        },
+      }).catch(() => {});
+    } else {
+      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
+    }
+    return () => {
+      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
+    };
   }, [uiTheme]);
 
   const dialog = useDialog();

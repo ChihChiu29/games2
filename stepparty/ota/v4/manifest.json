@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.91",
+  "bundleVersion": "1.92",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "1b7bc57fc77b91145dad33ded99f4bad029a8a34b8670bb4fdd8899802b17cc0",
-  "changelogEn": "v1.91: Razor-sharp Pixel theme — crisp Cubic 11 font & integer-grid pixelation on sprites, postcards & wallpaper!",
-  "changelogZh": "v1.91：像素主題銳利升級！修復整體模糊，清晰像素字體搭配整數格點精靈、明信片與桌布像素化！"
+  "sha256": "7680681fda9fb076e3c00e79e84de590823fdc4766d183c0dc64f2431126620f",
+  "changelogEn": "v1.92: Crisp zero-blur whole-window retro 16-bit CRT pixel filter with true 4x4 Bayer dithering & scanlines!",
+  "changelogZh": "v1.92：全螢幕 16-bit 復古 CRT 像素濾鏡上線！整數格點零模糊、4x4 Bayer 抖色與經典掃描線！"
 }

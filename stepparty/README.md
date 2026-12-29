@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.92 (Instant OTA — Crisp Zero-Blur Whole-Window Retro 16-Bit CRT Pixel Filter!):**
+  - **Contrast-Preserving Integer-Grid Global CRT Shader (`SCREEN_RETRO_PIXEL_AGSL`):** Re-enabled the whole-window `screen.setShader` filter with strict integer pixel blocks (`2×2` on 720p, `3×3` on 1080p), contrast-preserving 2×2 sub-sampling (keeps thin Cubic 11 strokes & borders razor-sharp instead of blurring), true 4×4 Bayer ordered dithering (`12` levels/channel), visible CRT horizontal scanlines (`14%`), and subtle phosphor edge vignette.
 - **Content v1.91 (Instant OTA — Razor-Sharp Pixel Theme: Crisp Cubic 11 Typography + Integer-Grid Image Pixelation!):**
   - **Eliminated Whole-Screen Pixelation Blur:** Disabled the fractional `2.5px` whole-window downsampler that was blurring the bundled Cubic 11 `PixelFont` text and 2px pixel borders, keeping all typography and RPG dialog chrome 100% razor-sharp at native resolution.
   - **Nearest-Neighbor Integer-Grid AGSL Sampling (`PIXEL_AGSL_SHADER`):** Snapped `pixelSize` to strict integers and `sampleCoord` to exact texel centers (`floor((cell + 0.5) * ps) + 0.5`) so Skia `content.eval` performs zero bilinear blur.

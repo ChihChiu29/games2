@@ -217,24 +217,37 @@ export function SettingsTab({
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Switch between warm glass, classic, or paper journal style.',
-            '自由切換暖光玻璃、經典或手帳風介面。',
-            '웜 글래스, 클래식, 다이어리 스타일 중 선택하세요.',
+            'Pick your favorite vibe — from bright glass & journal to starry night or retro pixel!',
+            '自由切換暖光玻璃、經典、手帳風、星空秘境或掌機像素風格！',
+            '웜 글래스, 클래식, 다이어리, 별밤, 레트로 픽셀 테마 중 선택하세요!',
           )}
         </Text>
-        <View style={[styles.rowCenter, { gap: 6 }]}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {([
             {
               key: 'glass' as UiTheme,
               label: t3(lang, '✨ Glass', '✨ 暖光玻璃', '✨ 글래스'),
+              toast: t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨'),
             },
             {
               key: 'classic' as UiTheme,
               label: t3(lang, '☀️ Classic', '☀️ 經典', '☀️ 클래식'),
+              toast: t3(lang, 'Switched to Classic', '已切換至經典風格', '클래식 테마로 변경됨'),
             },
             {
               key: 'sketch' as UiTheme,
               label: t3(lang, '📓 Journal', '📓 手帳風', '📓 다이어리'),
+              toast: t3(lang, 'Switched to Paper Journal', '已切換至手帳風', '다이어리 테마로 변경됨'),
+            },
+            {
+              key: 'celestial' as UiTheme,
+              label: t3(lang, '🌌 Starry', '🌌 星空秘境', '🌌 별밤'),
+              toast: t3(lang, 'Switched to Celestial Night', '已切換至星空秘境（深色模式）', '별밤 다크 테마로 변경됨'),
+            },
+            {
+              key: 'pixel' as UiTheme,
+              label: t3(lang, '🕹️ Pixel', '🕹️ 掌機像素', '🕹️ 픽셀'),
+              toast: t3(lang, 'Switched to Retro Pixel', '已切換至掌機像素風', '레트로 픽셀 테마로 변경됨'),
             },
           ]).map(opt => {
             const active = uiTheme === opt.key;
@@ -243,19 +256,12 @@ export function SettingsTab({
                 key={opt.key}
                 style={[
                   active ? styles.primaryBtn : styles.outlineBtn,
-                  { flex: 1, paddingVertical: 9, paddingHorizontal: 4 },
+                  { minWidth: '30%', flexGrow: 1, paddingVertical: 9, paddingHorizontal: 8 },
                 ]}
                 onPress={() => {
                   if (uiTheme === opt.key) return;
                   applyUiTheme(opt.key, true);
-                  notify.toast(
-                    opt.key === 'glass'
-                      ? t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨')
-                      : opt.key === 'sketch'
-                        ? t3(lang, 'Switched to Paper Journal', '已切換至手帳風', '다이어리 테마로 변경됨')
-                        : t3(lang, 'Switched to Classic', '已切換至經典風格', '클래식 테마로 변경됨'),
-                    'info',
-                  );
+                  notify.toast(opt.toast, 'info');
                 }}
               >
                 <Text

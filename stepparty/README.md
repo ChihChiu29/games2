@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.87 (Instant OTA — 2 Brand-New SVG/Gradient Themes: 🌌 星空秘境 & 🕹️ 掌機像素!):**
+  - **🌌 星空秘境 (`celestial` — Dark Luxury Night):** Deep midnight-indigo→nebula-violet gradient + starfield constellation SVG sky (`ThemeSvgs.ts`), dark Android status/navigation bars, fine gold SVG filigree card corners, floating crescent-moon & North Star medallions, constellation section dividers, aurora-to-gold gradient progress bars, and full dark-mode contrast across cards, dialogs, bubbles, and bottom dock.
+  - **🕹️ 掌機像素 (`pixel` — Retro Pokéwalker Handheld):** Cozy sage-mint LCD gradient with pixel grain + 8-bit sky clouds, dark console bezel top/bottom bars with checkered pixel trim, chunky hard-offset RPG dialogue-box cards with stepped 8-bit corner brackets & pixel star/heart/trophy badges, dark RPG title banners with gold cursor arrows, and segmented 16-bit HP/EXP progress bars.
+  - **5-Theme Picker (`SettingsTab.tsx`):** Updated Appearance selector to a clean 5-theme grid (`✨ 暖光玻璃`, `☀️ 經典`, `📓 手帳風`, `🌌 星空秘境`, `🕹️ 掌機像素`).
 - **Content v1.86 (Instant OTA — Journal Ribbon Text Fit Polish):**
   - **Ribbon header fit (`SectionHeader.tsx`):** Added `flexShrink: 1`, `ellipsizeMode="tail"`, and extra right padding (`paddingRight: 16`) inside the hand-drawn yellow sticky-note SVG ribbon so long room titles never clip past the jagged right edge on narrow screens alongside right-hand badges.
 - **Content v1.85 (Instant OTA — Native SVG + Gradient Bullet Journal Upgrade!):**

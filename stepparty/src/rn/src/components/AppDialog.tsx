@@ -41,6 +41,8 @@ export function AppDialog({
   const uiTheme = getUiTheme();
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
+  const isCelestial = uiTheme === 'celestial';
+  const isPixel = uiTheme === 'pixel';
 
   return (
     <KeyboardAvoidingView
@@ -52,26 +54,57 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isSketch ? 14 : isClassic ? 18 : 24,
-            borderWidth: isSketch ? 2 : 1.5,
-            borderBottomWidth: isSketch ? 4 : 1.5,
-            borderColor: isSketch ? '#483D6B' : COLORS.border,
+            borderRadius: isPixel ? 5 : isSketch ? 14 : isClassic ? 18 : 24,
+            borderWidth: isPixel ? 2.5 : isSketch ? 2 : 1.5,
+            borderBottomWidth: isPixel ? 5 : isSketch ? 4 : 1.5,
+            borderColor: isPixel ? '#222639' : isSketch ? '#483D6B' : COLORS.border,
           },
         ]}
       >
-        <View style={dialogStyles.header}>
+        <View
+          style={[
+            dialogStyles.header,
+            isCelestial && {
+              backgroundColor: '#1B214A',
+              borderBottomColor: 'rgba(240, 204, 118, 0.32)',
+            },
+            isPixel && {
+              backgroundColor: '#2B3047',
+              borderBottomColor: '#222639',
+              borderBottomWidth: 2,
+            },
+          ]}
+        >
           <View style={dialogStyles.headerLeft}>
             {!!icon && (
-              <View style={dialogStyles.iconCircle}>
+              <View
+                style={[
+                  dialogStyles.iconCircle,
+                  { backgroundColor: COLORS.peach },
+                  isPixel && { borderRadius: 4, borderWidth: 1.5, borderColor: '#222639' },
+                ]}
+              >
                 <Text style={{ fontSize: 18 }}>{icon}</Text>
               </View>
             )}
             <View style={{ flex: 1 }}>
-              <Text style={dialogStyles.title} numberOfLines={2}>
+              <Text
+                style={[
+                  dialogStyles.title,
+                  { color: isPixel ? '#FFF7CC' : COLORS.espresso },
+                ]}
+                numberOfLines={2}
+              >
                 {title}
               </Text>
               {!!subtitle && (
-                <Text style={dialogStyles.subtitle} numberOfLines={2}>
+                <Text
+                  style={[
+                    dialogStyles.subtitle,
+                    { color: isPixel ? '#C5D0E6' : COLORS.muted },
+                  ]}
+                  numberOfLines={2}
+                >
                   {subtitle}
                 </Text>
               )}
@@ -81,9 +114,25 @@ export function AppDialog({
             <TouchableOpacity
               accessibilityLabel="Close"
               onPress={onClose}
-              style={dialogStyles.closeBtn}
+              style={[
+                dialogStyles.closeBtn,
+                isCelestial && { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+                isPixel && {
+                  backgroundColor: '#E84A5F',
+                  borderRadius: 3,
+                  borderWidth: 1.5,
+                  borderColor: '#222639',
+                },
+              ]}
             >
-              <Text style={dialogStyles.closeBtnText}>✕</Text>
+              <Text
+                style={[
+                  dialogStyles.closeBtnText,
+                  { color: isPixel ? '#FFF' : COLORS.muted },
+                ]}
+              >
+                ✕
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -101,7 +150,24 @@ export function AppDialog({
           {children}
         </ScrollView>
 
-        {!!footer && <View style={dialogStyles.footer}>{footer}</View>}
+        {!!footer && (
+          <View
+            style={[
+              dialogStyles.footer,
+              isCelestial && {
+                backgroundColor: '#131736',
+                borderTopColor: 'rgba(240, 204, 118, 0.28)',
+              },
+              isPixel && {
+                backgroundColor: '#EFECE0',
+                borderTopColor: '#222639',
+                borderTopWidth: 2,
+              },
+            ]}
+          >
+            {footer}
+          </View>
+        )}
       </View>
     </KeyboardAvoidingView>
   );

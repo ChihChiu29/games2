@@ -7,6 +7,7 @@ import type { PawPartyState } from '../types';
 import { PetSprite } from './PetSprite';
 import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
 import { NativeSvg } from './ui/NativeVisuals';
+import { SVG_CELESTIAL_HEADER_TRIM, SVG_PIXEL_CHECKER_TRIM } from './ui/ThemeSvgs';
 
 interface GlobalHeaderProps {
   state: PawPartyState;
@@ -21,6 +22,34 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const theme = getUiTheme();
   const isSketch = theme === 'sketch';
   const isClassic = theme === 'classic';
+  const isCelestial = theme === 'celestial';
+  const isPixel = theme === 'pixel';
+
+  const pillThemeStyle = isClassic
+    ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
+    : isSketch
+      ? {
+          backgroundColor: '#EEF4FF',
+          borderColor: '#483D6B',
+          borderBottomWidth: 2.5,
+          borderRadius: 10,
+          borderWidth: 1.75,
+        }
+      : isCelestial
+        ? {
+            backgroundColor: 'rgba(28, 33, 74, 0.90)',
+            borderColor: 'rgba(240, 204, 118, 0.56)',
+            borderWidth: 1.25,
+          }
+        : isPixel
+          ? {
+              backgroundColor: '#F8F6E8',
+              borderColor: '#222639',
+              borderWidth: 2,
+              borderBottomWidth: 3.5,
+              borderRadius: 4,
+            }
+          : null;
 
   return (
     <View
@@ -31,6 +60,21 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           backgroundColor: '#FFFFFF',
           borderBottomColor: '#483D6B',
           borderBottomWidth: 2,
+          overflow: 'visible',
+          zIndex: 10,
+        },
+        isCelestial && {
+          backgroundColor: 'rgba(13, 17, 42, 0.94)',
+          borderBottomColor: 'rgba(240, 204, 118, 0.45)',
+          borderBottomWidth: 1,
+          overflow: 'visible',
+          zIndex: 10,
+        },
+        isPixel && {
+          backgroundColor: '#2B3047',
+          borderBottomColor: '#222639',
+          borderBottomWidth: 2,
+          paddingBottom: 12,
           overflow: 'visible',
           zIndex: 10,
         },
@@ -46,6 +90,18 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderBottomWidth: 2.5,
               borderRadius: 10,
               borderWidth: 1.75,
+            },
+            isCelestial && {
+              backgroundColor: 'rgba(30, 36, 82, 0.92)',
+              borderColor: '#F0CC76',
+              borderWidth: 1.5,
+            },
+            isPixel && {
+              backgroundColor: '#F7C948',
+              borderColor: '#222639',
+              borderWidth: 2,
+              borderBottomWidth: 3.5,
+              borderRadius: 4,
             },
           ]}
         >
@@ -67,17 +123,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Language', '切換語言', '언어 전환')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[
-            headerStyles.pill,
-            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
-            isSketch && {
-              backgroundColor: '#EEF4FF',
-              borderColor: '#483D6B',
-              borderBottomWidth: 2.5,
-              borderRadius: 10,
-              borderWidth: 1.75,
-            },
-          ]}
+          style={[headerStyles.pill, pillThemeStyle]}
           onPress={() => PawPartyBridge.toggleLanguage()}
         >
           <Text style={shared.iconPillText}>{langButtonLabel(lang)}</Text>
@@ -85,35 +131,17 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Music', '切換音樂', '음악 켜기/끄기')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[
-            headerStyles.pill,
-            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
-            isSketch && {
-              backgroundColor: '#EEF4FF',
-              borderColor: '#483D6B',
-              borderBottomWidth: 2.5,
-              borderRadius: 10,
-              borderWidth: 1.75,
-            },
-          ]}
+          style={[headerStyles.pill, pillThemeStyle]}
           onPress={() => PawPartyBridge.toggleBgm()}
         >
-          <Text style={shared.iconPillText}>{state.bgmEnabled ? '🎵' : '🔇'}</Text>
+          <Text style={[shared.iconPillText, isCelestial && { fontSize: 13 }]}>
+            {isCelestial ? (state.bgmEnabled ? '♪' : '⊘') : state.bgmEnabled ? '🎵' : '🔇'}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Sync Steps', '同步步數', '걸음 동기화')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[
-            headerStyles.pill,
-            isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
-            isSketch && {
-              backgroundColor: '#EEF4FF',
-              borderColor: '#483D6B',
-              borderBottomWidth: 2.5,
-              borderRadius: 10,
-              borderWidth: 1.75,
-            },
-          ]}
+          style={[headerStyles.pill, pillThemeStyle]}
           onPress={() => PawPartyBridge.syncSteps()}
         >
           <Text style={shared.iconPillText}>{state.isSyncing ? '⏳' : '↻'}</Text>
@@ -132,6 +160,36 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           }}
         >
           <NativeSvg xml={SVG_SPIRAL_BINDER} scaleMode="stretch" style={{ width: '100%', height: 16 }} />
+        </View>
+      )}
+      {isCelestial && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -11,
+            height: 14,
+            zIndex: 4,
+          }}
+        >
+          <NativeSvg xml={SVG_CELESTIAL_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 14 }} />
+        </View>
+      )}
+      {isPixel && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -2,
+            height: 8,
+            zIndex: 4,
+          }}
+        >
+          <NativeSvg xml={SVG_PIXEL_CHECKER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 8 }} />
         </View>
       )}
     </View>

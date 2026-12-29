@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { COLORS, getUiTheme } from '../theme';
 type AppLang = 'en' | 'zh' | 'ko';
 
 interface Props {
@@ -83,9 +84,27 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
     };
   }, [lines, staggerIndex]);
 
+  const uiTheme = getUiTheme();
+  const isCelestial = uiTheme === 'celestial';
+  const isPixel = uiTheme === 'pixel';
+
   return (
-    <View style={styles.bubble}>
-      <Text style={styles.bubbleText} numberOfLines={1}>
+    <View
+      style={[
+        styles.bubble,
+        isCelestial && {
+          backgroundColor: 'rgba(14, 18, 44, 0.72)',
+          borderColor: 'rgba(240, 204, 118, 0.34)',
+        },
+        isPixel && {
+          backgroundColor: '#FFFFFF',
+          borderColor: '#222639',
+          borderWidth: 1.75,
+          borderRadius: 3,
+        },
+      ]}
+    >
+      <Text style={[styles.bubbleText, { color: COLORS.espresso }]} numberOfLines={1}>
         {lines[idx % lines.length]}
       </Text>
     </View>

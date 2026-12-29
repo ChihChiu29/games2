@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
+import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
+import { SVG_CELESTIAL_SKY, SVG_PIXEL_BG_CLOUDS } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
 import {
@@ -114,11 +116,15 @@ function PawPartyShell({
   // Sync Android system status/navigation bar colors with the active OTA theme (APK v4.36+)
   useEffect(() => {
     const barCfg =
-      uiTheme === 'sketch'
-        ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
-        : uiTheme === 'classic'
-          ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
-          : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
+      uiTheme === 'celestial'
+        ? { statusBarColor: '#0A0E24', navBarColor: '#121636', lightStatusIcons: false, lightNavIcons: false }
+        : uiTheme === 'pixel'
+          ? { statusBarColor: '#2B3047', navBarColor: '#2B3047', lightStatusIcons: false, lightNavIcons: false }
+          : uiTheme === 'sketch'
+            ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+            : uiTheme === 'classic'
+              ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+              : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
@@ -691,6 +697,70 @@ function PawPartyShell({
             source={{ uri: SKETCH_PAPER_BG_URI }}
             resizeMode="cover"
             style={{ width: '100%', height: '100%' }}
+          />
+        </View>
+      )}
+
+      {uiTheme === 'celestial' && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <NativeGradient
+            colors={['#090D22', '#15163A', '#22184C', '#0F1532']}
+            angle={155}
+            noiseAlpha={0.07}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <NativeSvg
+            xml={SVG_CELESTIAL_SKY}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260 }}
+          />
+          <NativeSvg
+            xml={SVG_CELESTIAL_SKY}
+            scaleMode="cover"
+            style={{
+              position: 'absolute',
+              bottom: 20,
+              left: 0,
+              right: 0,
+              height: 240,
+              opacity: 0.65,
+              transform: [{ scaleX: -1 }],
+            }}
+          />
+        </View>
+      )}
+
+      {uiTheme === 'pixel' && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <NativeGradient
+            colors={['#D2EAD0', '#BCDDBD', '#A5CDA7']}
+            angle={180}
+            noiseAlpha={0.11}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <NativeSvg
+            xml={SVG_PIXEL_BG_CLOUDS}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 52, left: 0, right: 0, height: 210 }}
+          />
+          <NativeSvg
+            xml={SVG_PIXEL_BG_CLOUDS}
+            scaleMode="cover"
+            style={{
+              position: 'absolute',
+              bottom: 60,
+              left: 0,
+              right: 0,
+              height: 190,
+              opacity: 0.55,
+              transform: [{ scaleX: -1 }],
+            }}
           />
         </View>
       )}

@@ -104,9 +104,24 @@ export const NativeSvg: React.FC<NativeSvgProps> = ({
     );
   }
   if (Platform.OS === 'web') {
-    const uri = `data:image/svg+xml;utf8,${encodeURIComponent(xml)}`;
-    const resizeMode = scaleMode === 'cover' ? 'cover' : scaleMode === 'stretch' ? 'stretch' : 'contain';
-    return <Image source={{ uri }} style={style as any} resizeMode={resizeMode} />;
+    const uri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+    const objectFit = scaleMode === 'cover' ? 'cover' : scaleMode === 'stretch' ? 'fill' : 'contain';
+    return (
+      <View style={style} pointerEvents={pointerEvents}>
+        {React.createElement('img', {
+          src: uri,
+          alt: '',
+          draggable: false,
+          style: {
+            width: '100%',
+            height: '100%',
+            objectFit,
+            display: 'block',
+            pointerEvents: 'none',
+          },
+        })}
+      </View>
+    );
   }
   return null;
 };

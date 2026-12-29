@@ -149,7 +149,12 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               🐾 {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(FIXED_ROOM_COOP_TARGET)}{' '}
               {t3(lang, 'raw steps', '原始步', '실제 걸음')}
             </Text>
-            <Text style={[styles.countdownText, { color: coopClaimed || coopProgress >= 1 ? '#157A5C' : '#C87A19' }]}>
+            <Text
+              style={[
+                styles.countdownText,
+                { color: coopClaimed || coopProgress >= 1 ? COLORS.mint : COLORS.coral },
+              ]}
+            >
               {Math.round(coopProgress * 100)}% {coopClaimed || coopProgress >= 1 ? '🏆' : '✨'}
             </Text>
           </View>

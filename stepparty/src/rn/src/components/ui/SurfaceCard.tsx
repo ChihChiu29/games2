@@ -10,6 +10,17 @@ import {
   SVG_TORN_TAPE_YELLOW,
 } from './JournalSvgs';
 import { NativeGradient, NativeSvg } from './NativeVisuals';
+import {
+  SVG_CRESCENT_MEDALLION,
+  SVG_GOLD_CORNER_BR,
+  SVG_GOLD_CORNER_TL,
+  SVG_NORTH_STAR,
+  SVG_PIXEL_CORNER_BR,
+  SVG_PIXEL_CORNER_TL,
+  SVG_PIXEL_HEART,
+  SVG_PIXEL_STAR,
+  SVG_PIXEL_TROPHY,
+} from './ThemeSvgs';
 
 export type SurfaceCardVariant =
   | 'default'
@@ -38,6 +49,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const isGlass = theme === 'glass';
   const isClassic = theme === 'classic';
   const isSketch = theme === 'sketch';
+  const isCelestial = theme === 'celestial';
+  const isPixel = theme === 'pixel';
 
   switch (variant) {
     case 'featured':
@@ -57,6 +70,23 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           backgroundColor: '#FFFDF8',
           borderColor: '#EBD8C3',
           borderBottomColor: '#D6BFA4',
+        };
+      }
+      if (isCelestial) {
+        return {
+          backgroundColor: 'rgba(22, 34, 68, 0.84)',
+          borderColor: 'rgba(90, 230, 196, 0.58)',
+          borderBottomColor: 'rgba(90, 230, 196, 0.36)',
+        };
+      }
+      if (isPixel) {
+        return {
+          backgroundColor: '#F6FBE8',
+          borderColor: '#222639',
+          borderBottomColor: '#222639',
+          borderRightColor: '#222639',
+          borderLeftWidth: 6,
+          borderLeftColor: '#38B764',
         };
       }
       return {
@@ -82,6 +112,23 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderBottomColor: '#7AC8A3',
         };
       }
+      if (isCelestial) {
+        return {
+          backgroundColor: 'rgba(20, 48, 66, 0.86)',
+          borderColor: '#5AE6C4',
+          borderBottomColor: 'rgba(90, 230, 196, 0.52)',
+        };
+      }
+      if (isPixel) {
+        return {
+          backgroundColor: '#E4F7DF',
+          borderColor: '#222639',
+          borderBottomColor: '#222639',
+          borderRightColor: '#222639',
+          borderLeftWidth: 6,
+          borderLeftColor: '#207A42',
+        };
+      }
       return {
         backgroundColor: '#EEFCF5',
         borderColor: '#483D6B',
@@ -105,6 +152,24 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderWidth: 1.5,
         };
       }
+      if (isCelestial) {
+        return {
+          backgroundColor: 'rgba(56, 46, 84, 0.88)',
+          borderColor: '#FFD770',
+          borderWidth: 1.75,
+        };
+      }
+      if (isPixel) {
+        return {
+          backgroundColor: '#FFF2B8',
+          borderColor: '#222639',
+          borderBottomColor: '#222639',
+          borderRightColor: '#222639',
+          borderWidth: 2.5,
+          borderLeftWidth: 6,
+          borderLeftColor: '#F7C948',
+        };
+      }
       return {
         backgroundColor: '#FFF8C7',
         borderColor: '#483D6B',
@@ -116,14 +181,46 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       };
     case 'inset':
       return {
-        backgroundColor: isSketch ? '#F2F6FF' : isClassic ? '#FAF3E9' : 'rgba(255, 252, 248, 0.54)',
-        borderColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderBottomColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderRightColor: isSketch ? '#483D6B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderWidth: isSketch ? 1.5 : 1.25,
-        borderBottomWidth: isSketch ? 2.5 : 1.25,
-        borderRightWidth: isSketch ? 1.5 : 1.25,
-        borderRadius: isSketch ? 9 : isClassic ? 14 : 16,
+        backgroundColor: isPixel
+          ? '#ECE8D6'
+          : isCelestial
+            ? 'rgba(14, 18, 44, 0.72)'
+            : isSketch
+              ? '#F2F6FF'
+              : isClassic
+                ? '#FAF3E9'
+                : 'rgba(255, 252, 248, 0.54)',
+        borderColor: isPixel
+          ? '#222639'
+          : isCelestial
+            ? 'rgba(240, 204, 118, 0.34)'
+            : isSketch
+              ? '#483D6B'
+              : isClassic
+                ? '#E9D6C0'
+                : 'rgba(255, 255, 255, 0.80)',
+        borderBottomColor: isPixel
+          ? '#222639'
+          : isCelestial
+            ? 'rgba(240, 204, 118, 0.34)'
+            : isSketch
+              ? '#483D6B'
+              : isClassic
+                ? '#E9D6C0'
+                : 'rgba(255, 255, 255, 0.80)',
+        borderRightColor: isPixel
+          ? '#222639'
+          : isCelestial
+            ? 'rgba(240, 204, 118, 0.34)'
+            : isSketch
+              ? '#483D6B'
+              : isClassic
+                ? '#E9D6C0'
+                : 'rgba(255, 255, 255, 0.80)',
+        borderWidth: isPixel ? 2 : isSketch ? 1.5 : 1.25,
+        borderBottomWidth: isPixel ? 3 : isSketch ? 2.5 : 1.25,
+        borderRightWidth: isPixel ? 2 : isSketch ? 1.5 : 1.25,
+        borderRadius: isPixel ? 3 : isSketch ? 9 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':
@@ -145,11 +242,15 @@ export function SurfaceCard({
   style,
   children,
 }: SurfaceCardProps) {
-  const isSketch = getUiTheme() === 'sketch';
+  const theme = getUiTheme();
+  const isSketch = theme === 'sketch';
+  const isCelestial = theme === 'celestial';
+  const isPixel = theme === 'pixel';
   const showTape = Boolean(tape) && isSketch;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
-  const hasCornerSticker =
-    isSketch && !noPadding && (variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone');
+  const isOrnamentVariant =
+    variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
+  const hasCornerSticker = (isSketch || isCelestial || isPixel) && !noPadding && isOrnamentVariant;
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
@@ -257,6 +358,66 @@ export function SurfaceCard({
           <NativeSvg xml={SVG_HAND_FLOWER} style={{ width: 22, height: 22 }} />
         </View>
       )}
+      {isCelestial && !noPadding && isOrnamentVariant && (
+        <>
+          {/* Fine gold filigree top-left & bottom-right tarot corner ornaments */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: 3, left: 3, width: 26, height: 26, opacity: 0.85 }}
+          >
+            <NativeSvg xml={SVG_GOLD_CORNER_TL} style={{ width: 26, height: 26 }} />
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', bottom: 3, right: 3, width: 26, height: 26, opacity: 0.78 }}
+          >
+            <NativeSvg xml={SVG_GOLD_CORNER_BR} style={{ width: 26, height: 26 }} />
+          </View>
+          {/* Floating celestial medallion at top-right */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: -11, right: 10, width: 24, height: 24, zIndex: 3 }}
+          >
+            <NativeSvg
+              xml={variant === 'goal' || variant === 'goalDone' ? SVG_NORTH_STAR : SVG_CRESCENT_MEDALLION}
+              style={{ width: 24, height: 24 }}
+            />
+          </View>
+        </>
+      )}
+      {isPixel && !noPadding && isOrnamentVariant && (
+        <>
+          {/* 8-bit stepped corner pixel brackets */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: 3, left: 3, width: 14, height: 14 }}
+          >
+            <NativeSvg xml={SVG_PIXEL_CORNER_TL} style={{ width: 14, height: 14 }} />
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', bottom: 3, right: 3, width: 14, height: 14 }}
+          >
+            <NativeSvg xml={SVG_PIXEL_CORNER_BR} style={{ width: 14, height: 14 }} />
+          </View>
+          {/* 8-bit pixel badge tucked at top-right */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: -10, right: 10, width: 20, height: 20, zIndex: 3 }}
+          >
+            <NativeSvg
+              xml={
+                variant === 'self'
+                  ? SVG_PIXEL_HEART
+                  : variant === 'goal' || variant === 'goalDone'
+                    ? SVG_PIXEL_TROPHY
+                    : SVG_PIXEL_STAR
+              }
+              style={{ width: 20, height: 20 }}
+            />
+          </View>
+        </>
+      )}
       {children}
     </>
   );
@@ -275,5 +436,7 @@ export function SurfaceCard({
 /** Helper to read theme-consistent divider color without hardcoding hex in tabs. */
 export function getDividerColor(): string {
   const theme = getUiTheme();
+  if (theme === 'celestial') return 'rgba(240, 204, 118, 0.28)';
+  if (theme === 'pixel') return '#CFCAB6';
   return theme === 'sketch' ? '#D5DFF5' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
 }

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.86",
+  "bundleVersion": "1.87",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "833d30a74ff762f35df647bfc83f0d638ab9afdd2fe3da3a6e6553d5c68424ea",
-  "changelogEn": "Journal ribbon text fit polish",
-  "changelogZh": "手帳風標題紙條文字排版微調"
+  "sha256": "9926956bb24a73c73000d86a2ad1a2b6a9022c20ef8e956dbd866d15812ae264",
+  "changelogEn": "2 new SVG/Gradient themes: Celestial Night & Retro Pixel!",
+  "changelogZh": "全新兩款 SVG＋漸層主題：🌌 星空秘境（深色模式）＆ 🕹️ 掌機像素！"
 }

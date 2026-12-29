@@ -413,8 +413,9 @@ async function selectAnim(animId, keepCombo=false) {
 }
 
 async function playWeaponR1Combo() {
-  if (!curWeapon || !curWeapon.r1) return;
-  const avail = curWeapon.r1.filter(id => !!animById[id]);
+  const r1List = curChar ? (curChar.moves && curChar.moves.r1) : (curWeapon && curWeapon.r1);
+  if (!r1List) return;
+  const avail = r1List.filter(id => !!animById[id]);
   if (!avail.length) return;
   for (const id of avail) await loadAnimData(id);
   comboQueue = avail;
@@ -569,12 +570,19 @@ function renderCharAnims(ch) {
   const listEl = document.getElementById('anim-list');
   listEl.innerHTML = '';
   const slots = [];
-  ((ch.moves && ch.moves.r1) || []).forEach((id, i) => slots.push({ slot: `R1-${i + 1}`, id }));
-  if (ch.moves && ch.moves.r2) slots.push({ slot: 'R2', id: ch.moves.r2 });
-  if (ch.moves && ch.moves.air) slots.push({ slot: 'AIR', id: ch.moves.air });
-  if (ch.moves && ch.moves.l2) slots.push({ slot: 'L2', id: ch.moves.l2 });
+  ((ch.moves && ch.moves.r1) || []).forEach((id, i) => slots.push({ slot: `R1-${i + 1}`, id, tag: 'basic' }));
+  if (ch.moves && ch.moves.r2) slots.push({ slot: 'R2', id: ch.moves.r2, tag: 'basic' });
+  if (ch.moves && ch.moves.air) slots.push({ slot: 'AIR', id: ch.moves.air, tag: 'air' });
+  ((ch.moves && ch.moves.sig) || []).forEach(id => {
+    const a = animById[id];
+    slots.push({ slot: a && a.context === 'AIR_ONLY' ? 'SIG AIR' : 'SIG', id, tag: 'sig' });
+  });
+  ((ch.moves && ch.moves.skills) || []).forEach(id => {
+    const a = animById[id];
+    slots.push({ slot: a && a.context === 'AIR_ONLY' ? 'AIR SK' : 'SKILL', id, tag: 'skill' });
+  });
   (indexData.anims || []).filter(a => a.character === ch.id && !slots.some(s => s.id === a.anim_id))
-    .forEach(a => slots.push({ slot: a.context === 'AIR_ONLY' ? 'AIR SK' : 'SKILL', id: a.anim_id }));
+    .forEach(a => slots.push({ slot: a.context === 'AIR_ONLY' ? 'AIR SK' : 'SKILL', id: a.anim_id, tag: 'skill' }));
 
   const built = slots.filter(s => !!animById[s.id]);
   document.getElementById('anim-count').textContent = `${built.length}/${slots.length} built`;
@@ -583,7 +591,8 @@ function renderCharAnims(ch) {
     const btn = document.createElement('button');
     btn.className = 'anim-btn' + (exists ? '' : ' missing');
     btn.dataset.anim = s.id;
-    btn.innerHTML = `<div class="anim-row"><span><span class="slot-badge">${s.slot}</span> ${s.id}</span><span class="scope-tag">${exists ? animById[s.id].frame_count + 'kf' : 'pending'}</span></div>`;
+    const badgeStyle = s.tag === 'sig' ? 'background:#5c3a14;color:#ffdf70;' : (s.slot.includes('AIR') ? 'background:#1c445c;color:#8ae2ff;' : '');
+    btn.innerHTML = `<div class="anim-row"><span><span class="slot-badge" style="${badgeStyle}">${s.slot}</span> ${s.id}</span><span class="scope-tag">${exists ? animById[s.id].frame_count + 'kf' : 'pending'}</span></div>`;
     if (exists) btn.onclick = () => selectAnim(s.id);
     listEl.appendChild(btn);
   });
@@ -655,8 +664,7 @@ document.getElementById('tab-legacy').onclick = () => setViewMode('legacy');
       clist.appendChild(btn);
     });
     updateActivePalette();
-    await selectFamily('FAM_1H_BLADE');
-    setViewMode('legacy');
+    setViewMode('chars');
   } catch (e) {
     document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load index JSONs</div>';
   }

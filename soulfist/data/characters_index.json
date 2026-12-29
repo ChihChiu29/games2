@@ -41,7 +41,8 @@
         "r1": ["kai_r1_jab", "kai_r1_cross", "kai_r1_uppercut"],
         "r2": "kai_r2_sidekick",
         "air": "kai_air_kick",
-        "l2": "kai_l2_dragon_fury"
+        "sig": ["kai_sig_hurricane", "kai_sig_elbow", "kai_sig_dragon_knee"],
+        "skills": ["kai_sk_blitz", "kai_sk_meteor_drop", "kai_sk_shadow_step", "kai_sk_shatter_palm", "kai_sk_gale_slide", "kai_sk_air_barrage", "kai_sk_earth_stomp"]
       },
       "palette16": {
         "K": "#0C0A14", "D": "#1A3468", "B": "#2E64C8", "L": "#6AA4F0",
@@ -63,7 +64,8 @@
         "r1": ["kuro_r1_rake", "kuro_r1_backclaw", "kuro_r1_xrend"],
         "r2": "kuro_r2_knee_crush",
         "air": "kuro_air_claw",
-        "l2": "kuro_l2_crimson_maiden"
+        "sig": ["kuro_sig_dark_hook", "kuro_sig_oni_blaze", "kuro_sig_dusk_moon"],
+        "skills": ["kuro_sk_blitz", "kuro_sk_meteor_drop", "kuro_sk_shadow_step", "kuro_sk_shatter_palm", "kuro_sk_gale_slide", "kuro_sk_air_barrage", "kuro_sk_earth_stomp"]
       },
       "palette16": {
         "K": "#0C0814", "D": "#1E1A2C", "B": "#342C4A", "L": "#5C5278",
@@ -85,7 +87,8 @@
         "r1": ["shion_r1_draw", "shion_r1_return", "shion_r1_flash_cut"],
         "r2": "shion_r2_snow_arc",
         "air": "shion_air_cut",
-        "l2": "shion_l2_six_petals"
+        "sig": ["shion_sig_swallow", "shion_sig_return_edge", "shion_sig_phantom_step"],
+        "skills": ["shion_sk_rising_fang", "shion_sk_crescent_wave", "shion_sk_guard_breaker", "shion_sk_repeating_thrust", "shion_sk_backstep_slash", "shion_sk_helm_splitter", "shion_sk_whirl_draw", "shion_sk_air_dash_cut"]
       },
       "palette16": {
         "K": "#0A0E18", "D": "#6888B0", "B": "#B4CCE6", "L": "#ECF4FF",
@@ -107,7 +110,8 @@
         "r1": ["aldric_r1_slash1", "aldric_r1_slash2", "aldric_r1_cleave"],
         "r2": "aldric_r2_thrust",
         "air": "aldric_air_slash",
-        "l2": "aldric_l2_square_off"
+        "sig": ["aldric_sig_sun_cleave", "aldric_sig_vanguard", "aldric_sig_oath_parry"],
+        "skills": ["aldric_sk_rising_fang", "aldric_sk_crescent_wave", "aldric_sk_guard_breaker", "aldric_sk_repeating_thrust", "aldric_sk_backstep_slash", "aldric_sk_helm_splitter", "aldric_sk_whirl_draw", "aldric_sk_air_dash_cut"]
       },
       "palette16": {
         "K": "#0C0C14", "D": "#1C2C54", "B": "#34508C", "L": "#6488C8",

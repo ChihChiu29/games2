@@ -30,6 +30,11 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.69:** Character-Specific Signature Skills + Quality-Over-Quantity Skill Audit + **62 bespoke 16-color animations** for `FAM_UNARMED` (**KAI** + **KURO**) and `FAM_1H_BLADE` (**SHION** + **ALDRIC**):
+  - Backed up all 36 legacy 4-color animations and v0.68 `skills.md` to `backup/v068_legacy_4c/`.
+  - Audited `design/skills.md`: cut 13 overlapping/filler family skills (down to 47 zero-overlap per-family skills) and added **12 exclusive Character-Specific Signature Skills** — **KAI** (*Hurricane Kick* 旋风腿, *Sovereign Elbow* 霸王肘, *Twin-Dragon Knee* 双龙膝袭), **KURO** (百八式·暗勾手, 百式·鬼燃烧, 二百十二式·琴月阴), **SHION** (燕返, 秘剑·回锋斩, 残像踏前斩), and **ALDRIC** (*Solar Cleave*, *Vanguard Charge*, *Oath Riposte*).
+  - Generated, validated (`62/62 [OK]`), and packed all 62 16-color indexed animations (`15` KAI, `15` KURO, `16` SHION, `16` ALDRIC) into `assets_src/anims/` and `assets_data.[ch]`.
+  - Upgraded `tests/test_anim.html` to default to the 16-color **Characters** tab with `R1` combo playback, gold `SIG` badges, cyan `AIR` badges, and live 16-color ↔ 4-color GB palette collapse.
 - **v0.68:** Architectural pivot to **Character Roster × Permanent Signature Weapons × O(100) Farmable Per-Family Skills × 16-Color Semantic Indexed Palette** (bookmarked previous era as git tag `last-gbc-dd-like`):
   - Updated `principles/redesign.md` for character-specific hand-crafted animations, 6 skill slots (`ffJ`, `duJ`, `dfJ`, `ffK`, `duK`, `dfK`), `GROUND` / `AIR_ONLY` / `BOTH` skill contexts, distinct character physics, and 16-color semantic palette with lossless 4-color GB collapse.
   - Authored `design/characters.md` & `data/characters_index.json` (8 playable fighters: **KAI** *Double Dragon*-inspired, **KURO** *Iori Yagami / 八神庵*-inspired, **SHION** *Ukyo Tachibana / 橘右京*-inspired, **ALDRIC**, **GORR**, **JIN**, **VERA**, **BROM** — each with distinct physics and 15-color semantic palettes).

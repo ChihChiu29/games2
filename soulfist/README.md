@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.75:** Eliminated canvas blur and upgraded **`tests/test_kuro_1v1.html`** visuals to match `test_dd_1v1.html`:
+  - Replaced anti-aliased `ctx.fillText()` HUD & combat callouts with a crisp 1-pixel **5×7 bitmap font** (`drawPixelText`), removed blurry `ctx.filter` & fractional `ctx.translate` shake, and used cached white flash sprites.
+  - Ported the cohesive 1990 Ashen Slums street stage from `tilemap.c` (`PAL_BANK_BG` brick-red + sunlit concrete / `GB CLASSIC` 4-shade: brick upper windows, striped awnings, specular pillars, bevelled doors, `DOJO` marquee + rolling shutter + steel drums, chain-link fence yard, and alley boulders).
 - **v0.74:** Fixed blank canvas on **`tests/test_kuro_1v1.html`**: `anims_index.json` only stores metadata + file paths (`assets_src/anims/*.json`), so the page now fetches all 15 KURO animation JSON files via `Promise.all` and surfaces any load error in the status bar.
 - **v0.73:** Enabled full **6-Slot Equippable Skill Loadout** in **`tests/test_kuro_1v1.html`**:
   - Added an interactive 6-slot loadout bar (`→→+J`, `↓↑+J`, `↓→+J`, `→→+K`, `↓↑+K`, `↓→+K`) with separate Ground and Air dropdowns so all 10 KURO skills (including `Gale Slide` and `Earth Stomp`) can be freely equipped to any motion slot.

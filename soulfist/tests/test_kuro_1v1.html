@@ -42,7 +42,10 @@
   }
   canvas#game {
     display: block; width: 100%; height: auto; aspect-ratio: 320 / 200;
-    image-rendering: pixelated; image-rendering: crisp-edges;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
     outline: none;
   }
   .hint-bar {
@@ -216,7 +219,7 @@
   let useGB4 = false;
 
   function getSpriteCanvas(rows, pal, flip) {
-    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : 'GB4');
+    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : pal === flashPal ? 'FLH' : 'GB4');
     const key = palTag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length/2)] + rows[rows.length-1];
     if (sprCache.has(key)) return sprCache.get(key);
     const h = rows.length, w = rows[0].length;
@@ -1089,40 +1092,275 @@
     }
   }
 
-  // --- Render 320x200 Arena ---
-  function drawBackground() {
-    // Night sky & city silhouette
-    ctx.fillStyle = useGB4 ? '#071820' : '#12101e';
-    ctx.fillRect(0, 0, W, 68);
-    // Distant tenement skyline
-    ctx.fillStyle = useGB4 ? '#336856' : '#1e1a2f';
-    const bldgs = [[0,26,56],[60,18,48],[114,32,62],[182,20,52],[240,28,80]];
-    for (const [bx, by, bw] of bldgs) {
-      ctx.fillRect(bx, by, bw, 68 - by);
-      ctx.fillStyle = useGB4 ? '#88c170' : '#3a2d54';
-      for (let wy = by + 6; wy < 60; wy += 10) {
-        for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
-          ctx.fillRect(wx, wy, 4, 5);
+  // --- Crisp 5x7 Pixel Bitmap Font (zero browser anti-aliasing blur!) ---
+  const FONT5X7 = {
+    'A':['01110','10001','10001','11111','10001','10001','10001'],
+    'B':['11110','10001','10001','11110','10001','10001','11110'],
+    'C':['01110','10001','10000','10000','10000','10001','01110'],
+    'D':['11100','10010','10001','10001','10001','10010','11100'],
+    'E':['11111','10000','10000','11110','10000','10000','11111'],
+    'F':['11111','10000','10000','11110','10000','10000','10000'],
+    'G':['01110','10001','10000','10111','10001','10001','01110'],
+    'H':['10001','10001','10001','11111','10001','10001','10001'],
+    'I':['01110','00100','00100','00100','00100','00100','01110'],
+    'J':['00111','00010','00010','00010','10010','10010','01100'],
+    'K':['10001','10010','10100','11000','10100','10010','10001'],
+    'L':['10000','10000','10000','10000','10000','10000','11111'],
+    'M':['10001','11011','10101','10101','10001','10001','10001'],
+    'N':['10001','11001','10101','10011','10001','10001','10001'],
+    'O':['01110','10001','10001','10001','10001','10001','01110'],
+    'P':['11110','10001','10001','11110','10000','10000','10000'],
+    'Q':['01110','10001','10001','10001','10101','10010','01101'],
+    'R':['11110','10001','10001','11110','10100','10010','10001'],
+    'S':['01111','10000','10000','01110','00001','00001','11110'],
+    'T':['11111','00100','00100','00100','00100','00100','00100'],
+    'U':['10001','10001','10001','10001','10001','10001','01110'],
+    'V':['10001','10001','10001','10001','10001','01010','00100'],
+    'W':['10001','10001','10001','10101','10101','11011','10001'],
+    'X':['10001','10001','01010','00100','01010','10001','10001'],
+    'Y':['10001','10001','01010','00100','00100','00100','00100'],
+    'Z':['11111','00001','00010','00100','01000','10000','11111'],
+    '0':['01110','10011','10101','10101','11001','10001','01110'],
+    '1':['00100','01100','00100','00100','00100','00100','01110'],
+    '2':['01110','10001','00001','00110','01000','10000','11111'],
+    '3':['11110','00001','00001','01110','00001','00001','11110'],
+    '4':['00010','00110','01010','10010','11111','00010','00010'],
+    '5':['11111','10000','11110','00001','00001','10001','01110'],
+    '6':['01110','10000','11110','10001','10001','10001','01110'],
+    '7':['11111','00001','00010','00100','01000','01000','01000'],
+    '8':['01110','10001','10001','01110','10001','10001','01110'],
+    '9':['01110','10001','10001','01111','00001','00010','01100'],
+    '!':['00100','00100','00100','00100','00100','00000','00100'],
+    ':':['00000','00100','00100','00000','00100','00100','00000'],
+    '-':['00000','00000','00000','11111','00000','00000','00000'],
+    '.':['00000','00000','00000','00000','00000','01100','01100'],
+    '(':['00010','00100','01000','01000','01000','00100','00010'],
+    ')':['01000','00100','00010','00010','00010','00100','01000'],
+    '/':['00001','00010','00010','00100','01000','01000','10000'],
+    '+':['00000','00100','00100','11111','00100','00100','00000'],
+    '°':['01100','10010','01100','00000','00000','00000','00000'],
+    '_':['00000','00000','00000','00000','00000','00000','11111'],
+    ' ':['00000','00000','00000','00000','00000','00000','00000'],
+  };
+
+  function drawPixelText(targetCtx, x, y, str, color, shadow = null) {
+    const s = String(str).toUpperCase();
+    const ox = Math.round(x), oy = Math.round(y);
+    for (let i = 0; i < s.length; i++) {
+      const g = FONT5X7[s[i]] || FONT5X7[' '];
+      const cx = ox + i * 6;
+      if (shadow) {
+        targetCtx.fillStyle = shadow;
+        for (let r = 0; r < 7; r++)
+          for (let c = 0; c < 5; c++)
+            if (g[r][c] === '1') targetCtx.fillRect(cx + c + 1, oy + r + 1, 1, 1);
+      }
+      targetCtx.fillStyle = color;
+      for (let r = 0; r < 7; r++)
+        for (let c = 0; c < 5; c++)
+          if (g[r][c] === '1') targetCtx.fillRect(cx + c, oy + r, 1, 1);
+    }
+  }
+
+  // --- Pre-rendered Crisp Ashen Slums 1990 Street Stage (matches test_dd_1v1.html!) ---
+  const bgCache = { pal16: null, gb4: null };
+
+  function buildStageCanvas(isGB4) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = PLAY_H;
+    const g = c.getContext('2d');
+    // Exact PAL_BANK_BG (16-color NES/arcade) vs GB CLASSIC 4-shade palette
+    const INK  = isGB4 ? '#071820' : '#100c18';
+    const TEAL = isGB4 ? '#336856' : '#843c34';
+    const MINT = isGB4 ? '#88c170' : '#b09070';
+    const PALE = isGB4 ? '#e1f8d0' : '#ece0c4';
+
+    const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const px   = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const rectOut = (x, y, w, h, fill, border) => {
+      rect(x, y, w, h, border);
+      if (w > 2 && h > 2) rect(x + 1, y + 1, w - 2, h - 2, fill);
+    };
+    const pillar = (x, y0, y1) => {
+      rect(x, y0, 12, y1 - y0, INK);
+      rect(x + 1, y0, 2, y1 - y0, TEAL);
+      rect(x + 3, y0, 2, y1 - y0, MINT);
+      rect(x + 5, y0, 4, y1 - y0, PALE);
+      rect(x + 9, y0, 2, y1 - y0, TEAL);
+      rect(x - 1, y0, 14, 3, INK);
+      rect(x, y0 + 1, 12, 1, PALE);
+      rect(x - 1, y1 - 4, 14, 4, INK);
+      rect(x, y1 - 3, 12, 2, PALE);
+    };
+    const stipple = (x, y, w, h) => {
+      rect(x, y, w, h, MINT);
+      rect(x, y, w, 2, INK);
+      rect(x, y + 2, w, 2, TEAL);
+      rect(x, y + h - 3, w, 3, TEAL);
+      for (let yy = y + 5; yy < y + h - 3; yy += 3)
+        for (let xx = x + ((yy & 1) ? 2 : 0); xx < x + w; xx += 5)
+          px(xx, yy, TEAL);
+    };
+    const boulder = (x, y, w, h) => {
+      rect(x + 2, y, w - 4, h, INK);
+      rect(x + 1, y + 1, w - 2, h - 2, INK);
+      rect(x, y + 2, w, h - 4, INK);
+      rect(x + 2, y + 1, w - 4, h - 2, MINT);
+      rect(x + 1, y + 2, w - 2, h - 4, MINT);
+      rect(x + 3, y + 2, w - 7, 3, PALE);
+      rect(x + 2, y + 3, 3, 4, PALE);
+      rect(x + 2, y + h - 4, w - 4, 3, TEAL);
+      for (let xx = x + 3; xx < x + w - 3; xx += 3) {
+        px(xx, y + h - 5, TEAL);
+        px(xx + 1, y + h - 6, TEAL);
+      }
+    };
+    const brickUpper = (sx, hasWin) => {
+      rect(sx, 0, 16, 26, INK);
+      if (hasWin) {
+        rectOut(sx + 1, 2, 14, 22, MINT, INK);
+        rectOut(sx + 3, 4, 10, 18, INK, TEAL);
+        for (let wy = 6; wy < 20; wy += 3) rect(sx + 4, wy, 8, 1, MINT);
+      } else {
+        for (let by = 1; by < 25; by += 5) {
+          const st = ((Math.floor(by / 5)) & 1) ? 4 : 0;
+          rect(sx + 1, by, 14, 4, TEAL);
+          rect(sx + 2, by, 5, 1, MINT);
+          rect(sx + 9, by, 5, 1, MINT);
+          rect(sx + 6 + st, by, 1, 4, INK);
         }
       }
-      ctx.fillStyle = useGB4 ? '#336856' : '#1e1a2f';
+    };
+    const awning = (sx) => {
+      rect(sx, 26, 16, 12, INK);
+      for (let s = 0; s < 2; s++) {
+        const ax = sx + s * 8;
+        rect(ax + 1, 27, 6, 9, PALE);
+        rect(ax + 4, 27, 3, 9, MINT);
+        rect(ax + 6, 28, 1, 8, TEAL);
+        rect(ax + 1, 35, 6, 2, TEAL);
+      }
+    };
+
+    // 20 cohesive 16px columns = 320px:
+    // Cols 0..3: Open Alley + Skyline + Boulders (SP_C)
+    // Cols 4..8: Double Dragon Tenement with Twin Bevelled Doors (SP_A)
+    // Cols 9..12: DOJO Street Shopfront + Shutter + Steel Drums (SP_B)
+    // Cols 13..16: Chain-Link Fence Yard + Warehouse (SP_D)
+    // Cols 17..19: Tenement Wing (SP_A)
+    const layout = [
+      ['C',0],['C',1],['C',2],['C',3],
+      ['A',0],['A',1],['A',2],['A',3],['A',4],
+      ['B',0],['B',1],['B',2],['B',3],
+      ['D',0],['D',1],['D',2],['D',3],
+      ['A',0],['A',1],['A',4]
+    ];
+
+    for (let col = 0; col < 20; col++) {
+      const sx = col * 16;
+      const [sp, sub] = layout[col];
+      if (sp === 'C') {
+        rect(sx, 0, 16, 100, TEAL);
+        const bh = [58, 74, 46, 64][sub];
+        rect(sx + 1, 100 - bh, 14, bh, INK);
+        rect(sx + 2, 100 - bh, 1, bh, TEAL);
+        for (let wy = 100 - bh + 5; wy < 92; wy += 5) {
+          rect(sx + 4, wy, 3, 2, MINT);
+          rect(sx + 9, wy, 3, 2, MINT);
+        }
+        if (sub === 0 || sub === 1) {
+          boulder(sx, 50, 16, 17); boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18);
+        } else if (sub === 2) {
+          boulder(sx, 66, 16, 17); boulder(sx, 82, 16, 18);
+        }
+      } else if (sp === 'D') {
+        rect(sx, 0, 16, 48, TEAL);
+        rect(sx, 28, 16, 72, INK);
+        rect(sx + 1, 32, 14, 24, TEAL);
+        rect(sx + 3, 36, 10, 6, MINT);
+        rect(sx, 52, 16, 2, PALE);
+        if (sub !== 2) {
+          for (let fy = 54; fy < 100; fy++)
+            for (let fx = 0; fx < 16; fx++)
+              if (((fx + fy) % 6 === 0) || ((fx - fy + 60) % 6 === 0)) px(sx + fx, fy, MINT);
+        }
+        if (sub === 0 || sub === 3) rect(sx + 6, 50, 3, 50, PALE);
+      } else if (sp === 'A') {
+        brickUpper(sx, sub === 1 || sub === 3);
+        awning(sx);
+        if (sub === 0 || sub === 4) {
+          stipple(sx, 38, 16, 62);
+          pillar(sx + 2, 38, 100);
+        } else if (sub === 2 || sub === 3) {
+          rect(sx, 38, 16, 62, INK);
+          rect(sx, 40, 16, 5, MINT);
+          rect(sx, 40, 16, 2, PALE);
+          rectOut(sx + 1, 47, 14, 53, TEAL, MINT);
+          rect(sx + 3, 49, 10, 49, INK);
+          rect(sx + 4, 51, 8, 45, TEAL);
+          px(sx + (sub === 2 ? 11 : 4), 74, PALE);
+        } else {
+          stipple(sx, 38, 16, 62);
+          rectOut(sx + 2, 48, 12, 26, INK, PALE);
+          for (let sy = 51; sy < 72; sy += 3) rect(sx + 4, sy, 8, 1, MINT);
+        }
+      } else if (sp === 'B') {
+        brickUpper(sx, sub === 1 || sub === 2);
+        awning(sx);
+        stipple(sx, 38, 16, 62);
+        if (sub === 1 || sub === 2) {
+          rect(sx, 40, 16, 11, INK);
+          rect(sx, 41, 16, 9, PALE);
+          rect(sx, 42, 16, 7, INK);
+          drawPixelText(g, sub === 1 ? sx + 4 : sx + 1, 42, sub === 1 ? 'DO' : 'JO', PALE);
+          rectOut(sx, 53, 16, 47, TEAL, INK);
+          for (let sy = 56; sy < 98; sy += 4) {
+            rect(sx + 1, sy, 14, 1, MINT);
+            rect(sx + 1, sy + 2, 14, 1, INK);
+          }
+        } else if (sub === 3) {
+          for (let b = 0; b < 2; b++) {
+            const by = 60 + b * 20;
+            rectOut(sx + 1, by, 14, 20, MINT, INK);
+            rect(sx + 2, by + 1, 4, 18, PALE);
+            rect(sx + 11, by + 1, 3, 18, TEAL);
+            rect(sx + 1, by + 6, 14, 2, INK);
+            rect(sx + 1, by + 13, 14, 2, INK);
+          }
+        } else {
+          pillar(sx + 2, 38, 100);
+        }
+      }
     }
-    // Brick alley wall
-    ctx.fillStyle = useGB4 ? '#336856' : '#2a2238';
-    ctx.fillRect(0, 68, W, 38);
-    ctx.fillStyle = useGB4 ? '#071820' : '#1b1526';
-    for (let y = 74; y < 104; y += 8) ctx.fillRect(0, y, W, 1);
-    // Sidewalk & curb
-    ctx.fillStyle = useGB4 ? '#88c170' : '#4a435c';
-    ctx.fillRect(0, 106, W, 8);
-    ctx.fillStyle = useGB4 ? '#071820' : '#181422';
-    ctx.fillRect(0, 113, W, 2);
-    // Street asphalt
-    ctx.fillStyle = useGB4 ? '#e1f8d0' : '#302b3d';
-    ctx.fillRect(0, 115, W, PLAY_H - 115);
-    // Subtle street dashes
-    ctx.fillStyle = useGB4 ? '#88c170' : '#463f58';
-    for (let x = 14; x < W; x += 36) ctx.fillRect(x, 140, 18, 2);
+
+    // Crisp Double Dragon Sidewalk & Curb (y=100..114)
+    rect(0, 100, W, 1, INK);
+    rect(0, 101, W, 9, MINT);
+    rect(0, 101, W, 2, PALE);
+    for (let x = 0; x < W; x += 24) {
+      rect(x, 101, 1, 9, TEAL);
+      rect(x + 1, 101, 1, 9, PALE);
+    }
+    rect(0, 110, W, 3, TEAL);
+    rect(0, 113, W, 2, INK);
+
+    // Sunlit Concrete Playable Street (y=115..167) with crisp pixel cracks
+    rect(0, 115, W, PLAY_H - 115, PALE);
+    rect(0, 115, W, 2, MINT);
+    for (let x = 18; x < W; x += 48) {
+      rect(x, 138, 14, 2, MINT);
+      rect(x + 2, 139, 10, 1, TEAL);
+    }
+    // Bottom curb shadow edge
+    rect(0, PLAY_H - 3, W, 2, MINT);
+    rect(0, PLAY_H - 1, W, 1, INK);
+    return c;
+  }
+
+  function drawBackground() {
+    const key = useGB4 ? 'gb4' : 'pal16';
+    if (!bgCache[key]) bgCache[key] = buildStageCanvas(useGB4);
+    ctx.drawImage(bgCache[key], 0, 0);
   }
 
   function drawShadow(x, y, z, w = 22) {
@@ -1178,8 +1416,16 @@
     }
   }
 
+  const flashPal = {
+    K: '#ffffff', D: '#ffffff', B: '#ffffff', L: '#ffffff',
+    S: '#ffffff', s: '#ffffff', H: '#ffffff', W: '#ffffff',
+    M: '#ffffff', P: '#ffffff', R: '#ffffff', r: '#ffffff',
+    O: '#ffffff', G: '#ffffff', Y: '#ffffff', T: '#ffffff'
+  };
+
   function drawEnemy() {
-    const pal = useGB4 ? gb4Pal : enemyPal16;
+    const isFlash = (E.hitFlash > 0 && tick % 2 === 0);
+    const pal = isFlash ? flashPal : (useGB4 ? gb4Pal : enemyPal16);
     drawShadow(E.x, E.y, E.z, 22);
 
     const sc = getSpriteCanvas(HERO_REF.rows, pal, E.facing < 0);
@@ -1191,10 +1437,8 @@
       // Drawn fallen horizontally on the street
       ctx.translate(Math.round(E.x), Math.round(E.y - 6));
       ctx.rotate(E.facing > 0 ? -Math.PI / 2 : Math.PI / 2);
-      ctx.drawImage(sc, -sc.width / 2, -sc.height / 2);
+      ctx.drawImage(sc, -Math.round(sc.width / 2), -Math.round(sc.height / 2));
     } else {
-      if (E.hitFlash > 0 && tick % 2 === 0) ctx.filter = 'brightness(2.4)';
-      else if (E.state === 'WINDUP') ctx.filter = 'brightness(1.5)';
       ctx.drawImage(sc, dx, dy);
     }
     ctx.restore();
@@ -1226,51 +1470,60 @@
   }
 
   function drawHUD() {
-    ctx.fillStyle = useGB4 ? '#071820' : '#0b0812';
+    const hudBg = useGB4 ? '#071820' : '#0c0c1c';
+    const borderCol = useGB4 ? '#88c170' : '#74a4e8';
+    const textMain = useGB4 ? '#e1f8d0' : '#fcf4d4';
+    const textSub  = useGB4 ? '#88c170' : '#74a4e8';
+    ctx.fillStyle = hudBg;
     ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
-    ctx.fillStyle = useGB4 ? '#88c170' : '#5c3c88';
+    ctx.fillStyle = borderCol;
     ctx.fillRect(0, PLAY_H, W, 1);
 
-    ctx.font = 'bold 8px monospace';
     // KURO (left)
-    ctx.fillStyle = '#f8b8ff';
-    ctx.fillText('KURO', 8, PLAY_H + 10);
-    // HP bar
-    ctx.fillStyle = '#281c36'; ctx.fillRect(40, PLAY_H + 4, 84, 6);
-    ctx.fillStyle = '#d82848'; ctx.fillRect(40, PLAY_H + 4, Math.round(84 * P.hp / P.maxHp), 6);
+    drawPixelText(ctx, 6, PLAY_H + 4, 'KURO', useGB4 ? textMain : '#f8b8ff');
+    // HP bar (pixel-bordered)
+    ctx.fillStyle = borderCol; ctx.fillRect(36, PLAY_H + 4, 86, 7);
+    ctx.fillStyle = '#181024'; ctx.fillRect(37, PLAY_H + 5, 84, 5);
+    ctx.fillStyle = useGB4 ? '#88c170' : '#d82848';
+    ctx.fillRect(37, PLAY_H + 5, Math.round(84 * P.hp / P.maxHp), 5);
+
     // CHI bar
-    ctx.fillStyle = '#9cb0c8'; ctx.fillText('CHI', 8, PLAY_H + 20);
-    ctx.fillStyle = '#1c1830'; ctx.fillRect(40, PLAY_H + 14, 84, 5);
-    ctx.fillStyle = '#b030e8'; ctx.fillRect(40, PLAY_H + 14, Math.round(84 * P.chi / P.maxChi), 5);
+    drawPixelText(ctx, 6, PLAY_H + 13, 'CHI', textSub);
+    ctx.fillStyle = borderCol; ctx.fillRect(36, PLAY_H + 13, 86, 6);
+    ctx.fillStyle = '#141024'; ctx.fillRect(37, PLAY_H + 14, 84, 4);
+    ctx.fillStyle = useGB4 ? '#e1f8d0' : '#b030e8';
+    ctx.fillRect(37, PLAY_H + 14, Math.round(84 * P.chi / P.maxChi), 4);
+
     // Active move name
-    ctx.fillStyle = '#8ec8ff';
-    const moveLbl = P.skill ? P.skill.name : (P.anim ? P.anim.anim_id.replace('kuro_','') : 'READY');
-    ctx.fillText(moveLbl.toUpperCase(), 8, PLAY_H + 29);
+    const moveLbl = P.skill ? P.skill.name.replace(/^\d+th:\s*/, '') : (P.anim ? P.anim.anim_id.replace('kuro_','') : 'READY');
+    drawPixelText(ctx, 6, PLAY_H + 22, moveLbl.slice(0, 20), textSub);
 
     // Combo counter (center)
     if (P.comboHits >= 2) {
-      ctx.fillStyle = '#ffea70';
-      ctx.font = 'bold 10px monospace';
-      ctx.fillText(P.comboHits + ' HIT!', 140, PLAY_H + 18);
-      ctx.font = 'bold 8px monospace';
+      const cTxt = P.comboHits + ' HIT!';
+      drawPixelText(ctx, Math.round(160 - cTxt.length * 3), PLAY_H + 12, cTxt, useGB4 ? '#e1f8d0' : '#ffea70', '#000');
     }
 
     // ENEMY (right)
-    ctx.fillStyle = '#ff8070';
-    ctx.fillText('RONIN', 194, PLAY_H + 10);
-    ctx.fillStyle = '#28181c'; ctx.fillRect(228, PLAY_H + 4, 84, 6);
-    ctx.fillStyle = '#e84838'; ctx.fillRect(228, PLAY_H + 4, Math.round(84 * E.hp / E.maxHp), 6);
-    ctx.fillStyle = '#9cb0c8'; ctx.fillText('POI', 194, PLAY_H + 20);
-    ctx.fillStyle = '#242018'; ctx.fillRect(228, PLAY_H + 14, 84, 5);
-    ctx.fillStyle = '#f0b838'; ctx.fillRect(228, PLAY_H + 14, Math.round(84 * E.poise / E.maxPoise), 5);
-    ctx.fillStyle = '#c8d4e8';
-    ctx.fillText('STATE: ' + E.state, 194, PLAY_H + 29);
+    drawPixelText(ctx, 192, PLAY_H + 4, 'RONIN', useGB4 ? textMain : '#ff8070');
+    ctx.fillStyle = borderCol; ctx.fillRect(228, PLAY_H + 4, 86, 7);
+    ctx.fillStyle = '#241418'; ctx.fillRect(229, PLAY_H + 5, 84, 5);
+    ctx.fillStyle = useGB4 ? '#88c170' : '#e84838';
+    ctx.fillRect(229, PLAY_H + 5, Math.round(84 * E.hp / E.maxHp), 5);
+
+    drawPixelText(ctx, 192, PLAY_H + 13, 'POI', textSub);
+    ctx.fillStyle = borderCol; ctx.fillRect(228, PLAY_H + 13, 86, 6);
+    ctx.fillStyle = '#201c12'; ctx.fillRect(229, PLAY_H + 14, 84, 4);
+    ctx.fillStyle = useGB4 ? '#e1f8d0' : '#f0b838';
+    ctx.fillRect(229, PLAY_H + 14, Math.round(84 * E.poise / E.maxPoise), 4);
+
+    drawPixelText(ctx, 192, PLAY_H + 22, 'AI:' + E.state, textMain);
   }
 
   function render() {
     ctx.save();
     if (shakeTimer > 0) {
-      ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+      ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 4));
     }
     drawBackground();
 
@@ -1293,13 +1546,11 @@
       ctx.fillRect(Math.round(p.x), Math.round(p.y - p.z), p.sz, p.sz);
     }
 
-    // Floating combat callouts
-    ctx.font = 'bold 7px monospace';
+    // Crisp pixel floating combat callouts
     for (const f of floats) {
-      ctx.fillStyle = '#000';
-      ctx.fillText(f.text, Math.round(f.x - f.text.length * 2) + 1, Math.round(f.y) + 1);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, Math.round(f.x - f.text.length * 2), Math.round(f.y));
+      const fx = Math.round(f.x - f.text.length * 3);
+      const fy = Math.round(f.y);
+      drawPixelText(ctx, fx, fy, f.text, f.color, '#0c0814');
     }
 
     ctx.restore();

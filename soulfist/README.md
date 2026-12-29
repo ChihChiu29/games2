@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.70:** Dramatically simplified animation system + complete ground-up 16-color pixel-art redraw of **KURO**:
+  - Removed all 4-phase boilerplate (`PHASE_STARTUP`, `PHASE_ACTIVE`, `PHASE_LOCK`, `PHASE_CANCEL`), `base_frames`, `sprite_id`, `w`/`h` redundancy, and legacy `WeaponModProfile` scaling from `scripts/validate_anim.py`, `scripts/pack_assets.py`, and `tests/test_anim.html`; frames now use simple `frames`, `active`, `cancel`, `vx`, `vz`, and `armor` flags.
+  - Archived all 62 v0.69 animations to `backup/v069_old_anims/` and focused `tests/test_anim.html` exclusively on **KURO**.
+  - Built `scripts/draw_kuro.py` and redrew all **15 KURO animations** (5 basics, 3 signatures: 百八式·暗勾手 / 百式·鬼燃烧 / 二百十二式·琴月阴, and 7 `FAM_UNARMED` family skills) with hand-pixelled 3-angle heads, articulated 3-tone directional shading, fluttering white dress-shirt coattails, continuous 3-strand violet claw-arc ribbons, and tapered curling violet flame VFX, visually verified via contact sheets.
 - **v0.69:** Character-Specific Signature Skills + Quality-Over-Quantity Skill Audit + **62 bespoke 16-color animations** for `FAM_UNARMED` (**KAI** + **KURO**) and `FAM_1H_BLADE` (**SHION** + **ALDRIC**):
   - Backed up all 36 legacy 4-color animations and v0.68 `skills.md` to `backup/v068_legacy_4c/`.
   - Audited `design/skills.md`: cut 13 overlapping/filler family skills (down to 47 zero-overlap per-family skills) and added **12 exclusive Character-Specific Signature Skills** — **KAI** (*Hurricane Kick* 旋风腿, *Sovereign Elbow* 霸王肘, *Twin-Dragon Knee* 双龙膝袭), **KURO** (百八式·暗勾手, 百式·鬼燃烧, 二百十二式·琴月阴), **SHION** (燕返, 秘剑·回锋斩, 残像踏前斩), and **ALDRIC** (*Solar Cleave*, *Vanguard Charge*, *Oath Riposte*).

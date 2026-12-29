@@ -1104,8 +1104,9 @@ def main():
         for anim_path in sorted(glob.glob(os.path.join(anims_dir, "*.json"))):
             with open(anim_path, "r", encoding="utf-8") as af:
                 adata = json.load(af)
-            for fr in adata.get("frames", []):
-                sid = fr["sprite_id"]
+            anim_id = adata.get("anim_id", os.path.splitext(os.path.basename(anim_path))[0])
+            for fidx, fr in enumerate(adata.get("frames", [])):
+                sid = fr.get("sprite_id") or f"ANIM_{anim_id.upper()}_F{fidx}"
                 spr_idx[sid] = parse_ascii(fr["rows"])
 
     spr_names = list(spr_idx.keys())

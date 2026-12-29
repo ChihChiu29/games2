@@ -22,16 +22,15 @@ Goal: Replace flat vector/CSS "officeware" controls with tactile physical craft-
 
 - [x] **2.1 Update Art Bible (`design/art_style_cardboard.md`)**
   - Documented "Dark Paperverse" UI craft rules, 4 physical cardboard UI textures, tactile lift/press physics, and combat HUD papercraft rules in `design/art_style_cardboard.md`.
-- [ ] **2.2 Generate Physical Cardboard UI Textures (`src/public/art/ui/`)**
+- [x] **2.2 Generate Physical Cardboard UI Textures (`src/public/art/ui/`)**
   - `ui_btn_cardstock_9slice.webp` — Dark charcoal/umber corrugated cardstock button plate with hand-cut edges & brass brad corners.
   - `ui_end_turn_wax_seal.webp` — Heavy embossed crimson wax-seal / die-cut cardstock token for the combat `End Turn` button.
   - `ui_back_bookmark.webp` — Folded dark kraft-paper ribbon / notched bookmark tab for top-left `Back` buttons.
   - `ui_dialog_folio.webp` — Pinned deckled parchment / dark layered folio frame for unified modals, events, rewards, and bonfire overlays.
-- [ ] **2.3 Refactor Shared UI Components & Combat HUD**
-  - Wire generated textures into `DialogPrimitives.tsx`, `styles.css`, `CombatScreen.tsx` (`End Turn`, energy orb, HP/status bars, intent badges), `BonfireScreen.tsx`, `OverlayScreens.tsx`, and `TitleScreen.tsx` (Menu).
-  - Add tactile press/hover physics (paper lift shadow on hover, depressed shadow + 1–2px settle on active press).
-- [ ] **2.4 Independent Playwright QA**
-  - Verify all screens at `1280×800` and `900×540` (zero text/brad overlaps, readable contrast, crisp edges) until **0 issues**.
+- [x] **2.3 Refactor Shared UI Components & Combat HUD**
+  - Wired all 4 textures (`ui_btn_cardstock_9slice.webp`, `ui_back_bookmark.webp`, `ui_end_turn_wax_seal.webp`, `ui_dialog_folio.webp`) into `DialogPrimitives.tsx`, `CombatHud.tsx`, and `styles.css` with 9-slice framing and tactile lift/push-down physics (`npm run build` + `834/834` vitest passed).
+- [x] **2.4 Independent Playwright QA**
+  - Verified all screens (`Title`, `Hero Select`, `Deck/Pile Modals`, `Card Inspect`, `Bonfire Hub/Forge`, `Combat Ready/Enemy Turn`) at `1280×800` and `900×540` — **VERDICT: PASS (0 issues, 0 console/page/network errors)**.
 
 ---
 
@@ -39,8 +38,8 @@ Goal: Replace flat vector/CSS "officeware" controls with tactile physical craft-
 Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realistic_v1/` · Progress: `img_repo/cardboard_progress.json`
 
 - [x] **3.0 Vertical Slice (16 assets — Approved)** — 6 Heroes, 2 Enemies, 4 Relics (`dream_catcher` wired into `RELIC_ART_IDS`), 4 Cards.
-- [~] **3.1 Wave 1 — Enemies & Bosses (37/57 done, 20 remaining)** — 29 converted in `task-2672` (`51` total assets done in `cardboard_progress.json`); paused cleanly on image quota reset (~4h32m), auto-resume timer scheduled.
-- [ ] **3.2 Wave 2 — Relics (127 remaining of 131)** — Generate & process all remaining relics, then wire all newly generated relic IDs into `RELIC_ART_IDS` in `src/ui/components/GameIcons.tsx`.
+- [x] **3.1 Wave 1 — Enemies & Bosses (57/57 done — COMPLETE)** — All 57 enemies & bosses converted to True Physical Layered Cardboard (`71` total assets done in `cardboard_progress.json`, `0` failed).
+- [~] **3.2 Wave 2 — Relics (34/131 done, 97 remaining)** — 30 converted in `task-2947` (`101` total assets done in `cardboard_progress.json`; wired `ceramic_fish`, `coffee_dripper`, `fusion_hammer` into `RELIC_ART_IDS`); paused cleanly on image quota reset (~4h29m), auto-resume timer (`task-2959`) scheduled.
 - [ ] **3.3 Wave 3 — Cards (211 remaining of 215)** — Generate 4:3 layered cardboard shadowbox dioramas (`400×300` WebP) for all remaining cards.
 - [ ] **3.4 Wave 4 — Backgrounds & Final Polish**
   - Audit remaining 13 battle backgrounds against `bg_outskirts.webp`.

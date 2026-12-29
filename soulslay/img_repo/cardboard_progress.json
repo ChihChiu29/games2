@@ -1,6 +1,25 @@
 {
   "done": [
     "boss_awakened_one.webp",
+    "boss_bronze_automaton.webp",
+    "boss_ceremonial_beast.webp",
+    "boss_corrupt_heart.webp",
+    "boss_donu_and_deca.webp",
+    "boss_doormaker.webp",
+    "boss_fog_ring.webp",
+    "boss_guardian.webp",
+    "boss_hexaghost.webp",
+    "boss_insatiable.webp",
+    "boss_kaiser_crab.webp",
+    "boss_knowledge_demon.webp",
+    "boss_queen.webp",
+    "boss_slime_boss.webp",
+    "boss_test_subject.webp",
+    "boss_the_champ.webp",
+    "boss_the_collector.webp",
+    "boss_the_kin.webp",
+    "boss_time_eater.webp",
+    "boss_vantom.webp",
     "card_ic_bash.webp",
     "card_ic_bludgeon.webp",
     "card_si_backstab.webp",
@@ -41,6 +60,7 @@
     "enemy_spire_growth.webp",
     "enemy_spire_shield_spear.webp",
     "enemy_taskmaster.webp",
+    "enemy_terror_eel.webp",
     "hero_ashen_knight.webp",
     "hero_defect.webp",
     "hero_hollow_thief.webp",
@@ -48,22 +68,48 @@
     "hero_regent.webp",
     "hero_watcher.webp",
     "relics/anchor.webp",
+    "relics/ashen_ring.webp",
+    "relics/bag_of_marbles.webp",
+    "relics/bag_of_preparation.webp",
+    "relics/blood_chalice.webp",
+    "relics/blood_vial.webp",
+    "relics/bound_phylactery.webp",
+    "relics/bronze_scales.webp",
     "relics/burning_blood.webp",
+    "relics/ceramic_fish.webp",
+    "relics/cinder_blade.webp",
+    "relics/clockwork_souvenir.webp",
+    "relics/coffee_dripper.webp",
     "relics/cracked_core.webp",
-    "relics/dream_catcher.webp"
+    "relics/divine_right.webp",
+    "relics/dream_catcher.webp",
+    "relics/ember_prism.webp",
+    "relics/fusion_hammer.webp",
+    "relics/iron_bulwark.webp",
+    "relics/kunai.webp",
+    "relics/lantern.webp",
+    "relics/oddly_smooth_stone.webp",
+    "relics/ornamental_fan.webp",
+    "relics/philosophers_stone.webp",
+    "relics/pure_water.webp",
+    "relics/red_mask.webp",
+    "relics/ring_of_the_snake.webp",
+    "relics/scholars_lens.webp",
+    "relics/serpent_idol.webp",
+    "relics/shuriken.webp",
+    "relics/thief_signet.webp",
+    "relics/thorn_crown.webp",
+    "relics/vajra.webp",
+    "relics/ward_talisman.webp"
   ],
   "failed": [
     {
-      "id": "enemy_terror_eel",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): capacity exhausted on this model; quota will reset after 4h31m54s."
+      "id": "relic_cursed_key",
+      "error": "Image generation quota/capacity exceeded (RESOURCE_EXHAUSTED, HTTP 429): You have exhausted your capacity on this model; quota resets after 4h29m10s. No image was generated."
     },
     {
-      "id": "boss_bronze_automaton",
-      "error": "Image generation failed due to quota/capacity error: RESOURCE_EXHAUSTED (HTTP 429) \u2014 image generation quota exceeded; capacity resets after 4h31m50s."
-    },
-    {
-      "id": "boss_ceremonial_beast",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): You have exhausted your capacity on this model. Quota will reset after 4h31m52s."
+      "id": "relic_runic_dome",
+      "error": "Image generation failed due to quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): You have exhausted your capacity on this model. Quota will reset after 4h29m9s."
     }
   ]
 }

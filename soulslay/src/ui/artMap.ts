@@ -139,12 +139,12 @@ export interface HeroPortraitFocus {
 }
 
 export const HERO_PORTRAIT_FOCUS: Record<string, HeroPortraitFocus> = {
-  ironclad: { x: '52%', y: '13%', w: '255%' },
-  silent: { x: '60%', y: '13%', w: '260%' },
-  defect: { x: '55%', y: '13%', w: '260%' },
-  watcher: { x: '53%', y: '11%', w: '265%' },
-  necrobinder: { x: '47%', y: '21%', w: '270%' },
-  regent: { x: '52%', y: '11.5%', w: '275%' },
+  ironclad: { x: '51%', y: '24%', w: '265%' },
+  silent: { x: '55%', y: '16.5%', w: '295%' },
+  defect: { x: '49%', y: '16.5%', w: '280%' },
+  watcher: { x: '48.5%', y: '21%', w: '245%' },
+  necrobinder: { x: '52.5%', y: '23%', w: '335%' },
+  regent: { x: '51%', y: '22.5%', w: '255%' },
 };
 
 export function getHeroPortraitFocus(classId: string): HeroPortraitFocus {

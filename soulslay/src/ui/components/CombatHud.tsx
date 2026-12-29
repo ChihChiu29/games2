@@ -39,7 +39,6 @@ interface EndTurnPlaqueProps {
 }
 
 export function EndTurnPlaque({ ready, busy, disabled, onClick }: EndTurnPlaqueProps) {
-  const uid = useId().replace(/:/g, '');
   const stateCls = busy ? 'is-busy' : ready ? 'end-turn-ready' : '';
 
   return (
@@ -50,90 +49,20 @@ export function EndTurnPlaque({ ready, busy, disabled, onClick }: EndTurnPlaqueP
       onClick={onClick}
       data-testid="btn-end-turn"
     >
-      <svg
-        className="end-turn-plaque-svg"
-        viewBox="0 0 184 54"
-        preserveAspectRatio="none"
+      <img
+        src="./art/ui/ui_end_turn_wax_seal.webp"
+        alt=""
+        className="end-turn-wax-seal-img"
+        draggable={false}
         aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`et-bg-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            {ready ? (
-              <>
-                <stop offset="0%" stopColor="#9c4214" />
-                <stop offset="48%" stopColor="#5c210b" />
-                <stop offset="100%" stopColor="#2c1007" />
-              </>
-            ) : busy ? (
-              <>
-                <stop offset="0%" stopColor="#282428" />
-                <stop offset="100%" stopColor="#141114" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="#3c2d20" />
-                <stop offset="52%" stopColor="#231912" />
-                <stop offset="100%" stopColor="#150f0b" />
-              </>
-            )}
-          </linearGradient>
-          <linearGradient id={`et-rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            {ready ? (
-              <>
-                <stop offset="0%" stopColor="#ffe599" />
-                <stop offset="50%" stopColor="#e59c38" />
-                <stop offset="100%" stopColor="#a65b1c" />
-              </>
-            ) : busy ? (
-              <>
-                <stop offset="0%" stopColor="#6c656c" />
-                <stop offset="100%" stopColor="#3c373c" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="#d4b072" />
-                <stop offset="50%" stopColor="#8d6b3b" />
-                <stop offset="100%" stopColor="#523a1e" />
-              </>
-            )}
-          </linearGradient>
-        </defs>
-
-        {/* Corrugated cardboard bottom depth layer */}
-        <path
-          d="M 14 7 L 170 7 L 181 30 L 170 53 L 14 53 L 3 30 Z"
-          fill="#0b0706"
-          opacity="0.78"
-        />
-        {/* Thick raw kraft cut-cardboard outer rim */}
-        <path
-          d="M 14 3 L 170 3 L 181 26 L 170 49 L 14 49 L 3 26 Z"
-          fill={`url(#et-rim-${uid})`}
-        />
-        {/* Matte dark charcoal / ember-scorched cardstock face */}
-        <path
-          d="M 16.5 6 L 167.5 6 L 177 26 L 167.5 46 L 16.5 46 L 7 26 Z"
-          fill={`url(#et-bg-${uid})`}
-        />
-        {/* Scored craft-paper dashed inner crease */}
-        <path
-          d="M 20 10.5 L 164 10.5 L 172 26 L 164 41.5 L 20 41.5 L 12 26 Z"
-          fill="none"
-          stroke={ready ? 'rgba(255, 224, 140, 0.5)' : 'rgba(196, 158, 96, 0.3)'}
-          strokeWidth="1.15"
-          strokeDasharray="5 3"
-        />
-        {/* Twin hammered brass paper brads */}
-        <circle cx="19" cy="26" r="2.2" fill={ready ? '#f5ca74' : busy ? '#6c656c' : '#c69b5c'} stroke="#140c09" strokeWidth="0.9" />
-        <circle cx="165" cy="26" r="2.2" fill={ready ? '#f5ca74' : busy ? '#6c656c' : '#c69b5c'} stroke="#140c09" strokeWidth="0.9" />
-      </svg>
+      />
 
       <span className="end-turn-plaque-content">
         <svg
           className={`end-turn-emblem ${busy ? 'spinning' : ''}`}
           viewBox="0 0 20 20"
-          width="16"
-          height="16"
+          width="15"
+          height="15"
           aria-hidden="true"
         >
           {/* Hourglass / Turn-Bell sigil */}
@@ -151,7 +80,19 @@ export function EndTurnPlaque({ ready, busy, disabled, onClick }: EndTurnPlaqueP
             opacity={busy ? 0.45 : 0.9}
           />
         </svg>
-        <span className="end-turn-label">{busy ? 'Enemy Turn' : 'End Turn'}</span>
+        <span className="end-turn-label">
+          {busy ? (
+            <>
+              <span>Enemy</span>
+              <span>Turn</span>
+            </>
+          ) : (
+            <>
+              <span>End</span>
+              <span>Turn</span>
+            </>
+          )}
+        </span>
       </span>
     </button>
   );

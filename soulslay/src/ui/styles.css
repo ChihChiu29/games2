@@ -134,10 +134,10 @@ a:focus-visible,
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 255%;
+  width: 265%;
   height: auto;
   max-width: none;
-  transform: translate(-52%, -13%);
+  transform: translate(-51%, -24%);
   filter: contrast(1.08) saturate(1.06);
   pointer-events: none;
 }
@@ -1538,37 +1538,69 @@ a:focus-visible,
   justify-content: flex-start;
 }
 
-/* Shared layered cut-cardstock SVG backdrop */
-.cardstock-btn-svg {
+/* Shared physical layered cardboard 9-slice backdrop (ui_btn_cardstock_9slice & ui_back_bookmark) */
+.cardstock-plate {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
   z-index: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  background: transparent;
+  transition: filter 0.16s ease;
 }
 
-/* Large dark-cardboard top-left Back button (Hub → Map, Sub-screens → Bonfire, Hero Select → Title) */
+.cardstock-plate.plate-gold,
+.cardstock-plate.plate-crimson,
+.cardstock-plate.plate-ghost {
+  border-width: 14px 20px;
+  border-image-slice: 74 82 74 82 fill;
+  border-image-repeat: stretch;
+}
+
+.cardstock-plate.plate-gold {
+  filter: brightness(1.06) sepia(0.24) saturate(1.22);
+}
+
+.cardstock-plate.plate-crimson {
+  filter: brightness(0.96) sepia(0.48) hue-rotate(-36deg) saturate(1.9);
+}
+
+.cardstock-plate.plate-ghost {
+  filter: brightness(0.84) saturate(0.55);
+}
+
+.cardstock-plate.plate-back {
+  border-width: 10px 32px 10px 34px;
+  border-image-slice: 24 115 24 110 fill;
+  border-image-repeat: stretch;
+  filter: brightness(0.98) sepia(0.14) saturate(1.1);
+}
+
+/* Large dark-cardboard top-left Back bookmark tab */
 .bonfire-back-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 9px 42px 11px 24px;
+  padding: 10px 44px 11px 36px;
   background: transparent;
   border: none;
   color: #f4dfba;
   font-family: 'Cinzel', 'Almendra', var(--font-display);
-  font-size: clamp(16px, 1.8vw, 21px);
+  font-size: clamp(15px, 1.7vw, 20px);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-shadow:
-    0 2px 8px #000,
-    0 0 14px rgba(0, 0, 0, 0.96);
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.82));
+    0 2px 6px #000,
+    0 0 12px rgba(0, 0, 0, 0.96);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.85));
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
+  transition: transform 0.14s ease, color 0.16s ease, filter 0.16s ease;
 }
 
 .bonfire-back-inner {
@@ -1576,19 +1608,24 @@ a:focus-visible,
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .bonfire-back-arrow {
-  font-size: 1.1em;
+  font-size: 1.08em;
   color: #f2be62;
   transition: transform 0.16s ease;
 }
 
 .bonfire-back-btn:hover {
-  color: #fff4d6;
-  transform: translateX(-3px);
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(242, 178, 72, 0.52));
+  color: #fff6de;
+  transform: translate(-3px, -2px);
+  filter: drop-shadow(0 9px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 12px rgba(242, 178, 72, 0.46));
+}
+
+.bonfire-back-btn:active {
+  transform: translate(-1px, 1px) scale(0.985);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92));
 }
 
 .bonfire-back-btn:hover .bonfire-back-arrow {
@@ -7611,6 +7648,17 @@ a:focus-visible,
   gap: 22px;
 }
 
+.forge-ritual-stage.folio-framed {
+  box-sizing: border-box;
+  padding: 36px 46px 38px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 34px 40px;
+  border-image-slice: 118 140 118 140 fill;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.88));
+}
+
 .forge-ritual-heading {
   font-family: 'Almendra', var(--font-display);
   font-size: clamp(28px, 3.4vw, 38px);
@@ -7980,18 +8028,23 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 156px;
+  min-width: 168px;
   background: transparent;
   border: none;
-  padding: 11px 32px 13px;
+  padding: 13px 34px 14px;
   font-family: 'Cinzel', 'Almendra', var(--font-display);
-  font-size: clamp(15px, 1.7vw, 19px);
+  font-size: clamp(14.5px, 1.65vw, 18.5px);
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   cursor: pointer;
-  filter: drop-shadow(0 7px 12px rgba(0, 0, 0, 0.85));
-  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.86));
+  transition: transform 0.14s ease, color 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+}
+
+.ritual-cta-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98) !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) !important;
 }
 
 .ritual-cta-inner {
@@ -8644,53 +8697,66 @@ a:focus-visible,
    3. Engraved Status Medallions (Buff / Debuff / Stance)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* 1. Forged War-Plaque End Turn Button */
+/* 1. Physical Die-Cut Cardboard & Embossed Crimson Wax-Seal End Turn Token */
 .end-turn-btn.end-turn-plaque {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 152px;
-  height: 46px;
-  padding: 0 22px;
+  width: clamp(82px, 9.2vw, 96px);
+  height: clamp(82px, 9.2vw, 96px);
+  min-width: 0;
+  padding: 0;
   border: none;
   clip-path: none;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
-  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.78));
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.86));
   transition: transform 0.14s ease, filter 0.18s ease, opacity 0.18s ease;
 }
 
-.end-turn-plaque-svg {
+.end-turn-wax-seal-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   pointer-events: none;
+  user-select: none;
+  transition: filter 0.18s ease;
 }
 
 .end-turn-plaque-content {
   position: relative;
   z-index: 2;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  color: #f3e2be;
+  gap: 2px;
+  color: #f7e6c4;
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: clamp(10px, 1.05vw, 11.5px);
   font-weight: 800;
-  letter-spacing: 0.1em;
+  line-height: 1.08;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.96), 0 0 8px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.end-turn-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .end-turn-emblem {
-  color: #dfb76a;
+  color: #f0ca78;
   flex-shrink: 0;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
   transition: transform 0.25s ease, color 0.2s ease;
 }
 
@@ -8704,17 +8770,18 @@ a:focus-visible,
 }
 
 .end-turn-btn.end-turn-plaque:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: drop-shadow(0 0 12px rgba(226, 178, 92, 0.48)) drop-shadow(0 7px 14px rgba(0, 0, 0, 0.85));
+  transform: translateY(-3px) scale(1.04);
+  filter: drop-shadow(0 0 14px rgba(242, 166, 62, 0.56)) drop-shadow(0 9px 15px rgba(0, 0, 0, 0.9));
 }
 
 .end-turn-btn.end-turn-plaque:hover:not(:disabled) .end-turn-emblem {
-  color: #ffe399;
+  color: #ffe8a6;
   transform: rotate(18deg);
 }
 
 .end-turn-btn.end-turn-plaque:active:not(:disabled) {
-  transform: translateY(2px) scale(0.985);
+  transform: translateY(2px) scale(0.96);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92));
 }
 
 .end-turn-btn.end-turn-plaque.end-turn-ready {
@@ -8723,9 +8790,13 @@ a:focus-visible,
   animation: end-turn-ember-breathe 2s ease-in-out infinite;
 }
 
+.end-turn-btn.end-turn-plaque.end-turn-ready .end-turn-wax-seal-img {
+  filter: brightness(1.12) saturate(1.18);
+}
+
 .end-turn-btn.end-turn-plaque.end-turn-ready .end-turn-plaque-content {
   color: #fff6dc;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 12px rgba(255, 194, 88, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 12px rgba(255, 194, 88, 0.78);
 }
 
 .end-turn-btn.end-turn-plaque.end-turn-ready .end-turn-emblem {
@@ -8734,23 +8805,28 @@ a:focus-visible,
 
 @keyframes end-turn-ember-breathe {
   0%, 100% {
-    filter: drop-shadow(0 0 9px rgba(242, 148, 44, 0.55)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.82));
+    filter: drop-shadow(0 0 10px rgba(242, 148, 44, 0.6)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85));
   }
   50% {
-    filter: drop-shadow(0 0 18px rgba(255, 186, 68, 0.9)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.86));
+    filter: drop-shadow(0 0 20px rgba(255, 186, 68, 0.95)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.88));
   }
 }
 
 .end-turn-btn.end-turn-plaque.is-busy,
 .end-turn-btn.end-turn-plaque:disabled {
   cursor: default;
-  opacity: 0.78;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
+  opacity: 0.82;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.75));
+}
+
+.end-turn-btn.end-turn-plaque.is-busy .end-turn-wax-seal-img,
+.end-turn-btn.end-turn-plaque:disabled .end-turn-wax-seal-img {
+  filter: saturate(0.24) brightness(0.66) contrast(0.95);
 }
 
 .end-turn-btn.end-turn-plaque.is-busy .end-turn-plaque-content {
-  color: #9f98a2;
-  letter-spacing: 0.08em;
+  color: #a8a0aa;
+  letter-spacing: 0.06em;
 }
 
 .end-turn-btn.end-turn-plaque.is-busy .end-turn-emblem {

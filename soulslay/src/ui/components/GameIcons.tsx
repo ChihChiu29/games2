@@ -703,6 +703,9 @@ const RELIC_ART_IDS = new Set([
   'slavers_collar',
   'black_blood',
   'dream_catcher',
+  'ceramic_fish',
+  'coffee_dripper',
+  'fusion_hammer',
 ]);
 
 /**

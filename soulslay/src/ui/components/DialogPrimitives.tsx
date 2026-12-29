@@ -1,150 +1,25 @@
-import { useEffect, useId, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { CardDef, CardInstance } from '../../engine/types';
 import { CardView } from './CardView';
 import { SwordIcon } from './GameIcons';
 
-/** Shared layered physical cut-cardstock backdrop for RitualButton & Sanctuary back tags */
+/** Shared physical layered cardboard backdrop for RitualButton & Sanctuary back tags */
 export function CardstockPlaqueSvg({
   variant,
 }: {
   variant: 'gold' | 'crimson' | 'ghost' | 'back';
 }) {
-  const uid = useId().replace(/:/g, '');
-  const palette =
-    variant === 'crimson'
-      ? {
-          rim0: '#e8a862',
-          rim1: '#8f4c24',
-          face0: '#6e2119',
-          face1: '#3a110e',
-          stitch: 'rgba(246, 198, 132, 0.42)',
-          brad: '#dfad64',
-          edgeOpacity: 0.96,
-        }
-      : variant === 'gold'
-        ? {
-            rim0: '#e2b268',
-            rim1: '#7d562c',
-            face0: '#35271d',
-            face1: '#1d140f',
-            stitch: 'rgba(236, 192, 114, 0.42)',
-            brad: '#e2b268',
-            edgeOpacity: 0.96,
-          }
-        : variant === 'back'
-          ? {
-              rim0: '#b8905a',
-              rim1: '#5c4228',
-              face0: '#271e18',
-              face1: '#16110e',
-              stitch: 'rgba(218, 178, 112, 0.34)',
-              brad: '#cfa05c',
-              edgeOpacity: 0.9,
-            }
-          : {
-              rim0: '#8a7258',
-              rim1: '#493a2c',
-              face0: '#221c19',
-              face1: '#14100f',
-              stitch: 'rgba(188, 162, 126, 0.28)',
-              brad: '#967c5c',
-              edgeOpacity: 0.82,
-            };
-
-  if (variant === 'back') {
-    return (
-      <svg
-        className="cardstock-btn-svg"
-        viewBox="0 0 180 54"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`cb-rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={palette.rim0} />
-            <stop offset="100%" stopColor={palette.rim1} />
-          </linearGradient>
-          <linearGradient id={`cb-face-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={palette.face0} />
-            <stop offset="100%" stopColor={palette.face1} />
-          </linearGradient>
-        </defs>
-        {/* Bottom thick corrugated cardboard depth edge */}
-        <path
-          d="M18 7 L175 7 L169 29 L175 51 L18 51 L4 29 Z"
-          fill="#0c0807"
-          opacity="0.72"
-        />
-        {/* Raw kraft cut rim */}
-        <path
-          d="M18 4 L175 4 L169 26 L175 48 L18 48 L4 26 Z"
-          fill={`url(#cb-rim-${uid})`}
-          opacity={palette.edgeOpacity}
-        />
-        {/* Matte charcoal cardstock face */}
-        <path
-          d="M20 7 L171 7 L165 26 L171 45 L20 45 L8 26 Z"
-          fill={`url(#cb-face-${uid})`}
-        />
-        {/* Scored craft-paper dashed crease */}
-        <path
-          d="M23 11 L166 11 L161 26 L166 41 L23 41 L13 26 Z"
-          fill="none"
-          stroke={palette.stitch}
-          strokeWidth="1.1"
-          strokeDasharray="5 3"
-        />
-        <circle cx="155" cy="26" r="2.1" fill={palette.brad} stroke="#140c09" strokeWidth="0.9" />
-      </svg>
-    );
-  }
+  const texUrl =
+    variant === 'back'
+      ? 'url("./art/ui/ui_back_bookmark.webp")'
+      : 'url("./art/ui/ui_btn_cardstock_9slice.webp")';
 
   return (
-    <svg
-      className="cardstock-btn-svg"
-      viewBox="0 0 240 58"
-      preserveAspectRatio="none"
+    <span
+      className={`cardstock-plate plate-${variant}`}
+      style={{ borderImageSource: texUrl }}
       aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`cb-rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={palette.rim0} />
-          <stop offset="100%" stopColor={palette.rim1} />
-        </linearGradient>
-        <linearGradient id={`cb-face-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={palette.face0} />
-          <stop offset="100%" stopColor={palette.face1} />
-        </linearGradient>
-      </defs>
-      {/* Thick corrugated paper depth shadow */}
-      <path
-        d="M16 7 L224 7 L237 31 L224 55 L16 55 L3 31 Z"
-        fill="#0b0706"
-        opacity="0.76"
-      />
-      {/* Raw kraft beveled cut edge */}
-      <path
-        d="M16 4 L224 4 L237 28 L224 52 L16 52 L3 28 Z"
-        fill={`url(#cb-rim-${uid})`}
-        opacity={palette.edgeOpacity}
-      />
-      {/* Matte dark cardstock face */}
-      <path
-        d="M18 7 L222 7 L233 28 L222 49 L18 49 L7 28 Z"
-        fill={`url(#cb-face-${uid})`}
-      />
-      {/* Scored craft-paper dashed inner crease */}
-      <path
-        d="M22 11.5 L218 11.5 L227 28 L218 44.5 L22 44.5 L13 28 Z"
-        fill="none"
-        stroke={palette.stitch}
-        strokeWidth="1.15"
-        strokeDasharray="6 3"
-      />
-      {/* Left & right hammered brass paper brads */}
-      <circle cx="21" cy="28" r="2.2" fill={palette.brad} stroke="#140c09" strokeWidth="0.9" />
-      <circle cx="219" cy="28" r="2.2" fill={palette.brad} stroke="#140c09" strokeWidth="0.9" />
-    </svg>
+    />
   );
 }
 
@@ -274,8 +149,11 @@ export function OverlayStage({
         children
       ) : (
         <div
-          className={`forge-ritual-stage ${stageClassName}`.trim()}
-          style={maxWidth ? { maxWidth, width: '92%' } : undefined}
+          className={`forge-ritual-stage folio-framed ${stageClassName}`.trim()}
+          style={{
+            ...(maxWidth ? { maxWidth, width: '92%' } : undefined),
+            borderImageSource: 'url("./art/ui/ui_dialog_folio.webp")',
+          }}
           onClick={(e) => e.stopPropagation()}
           data-testid={testId}
         >

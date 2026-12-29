@@ -174,15 +174,18 @@
   const statusEl = document.getElementById('status-txt');
 
   try {
-  // --- Load real KURO baked animations & character metadata ---
-  const [animsRes, charsRes] = await Promise.all([
+  // --- Load real KURO baked animations, Ronin enemy sprites & character metadata ---
+  const [animsRes, charsRes, roninRes] = await Promise.all([
     fetch('data/anims_index.json', { cache: 'no-store' }),
     fetch('data/characters_index.json', { cache: 'no-store' }),
+    fetch('data/ronin_sprites.json', { cache: 'no-store' }),
   ]);
   if (!animsRes.ok) throw new Error('Failed to fetch data/anims_index.json (' + animsRes.status + ')');
   if (!charsRes.ok) throw new Error('Failed to fetch data/characters_index.json (' + charsRes.status + ')');
+  if (!roninRes.ok) throw new Error('Failed to fetch data/ronin_sprites.json (' + roninRes.status + ')');
   const animsData = await animsRes.json();
   const charsData = await charsRes.json();
+  const RONIN = await roninRes.json();
 
   // Fetch all individual animation JSON files referenced by anims_index.json
   const kuroEntries = animsData.anims.filter(a => a.character === 'CHAR_KURO');
@@ -198,11 +201,13 @@
   const gb4Pal = charsData.palette_schema.gb4_collapse;
   const kuroPal16 = kuroChar.palette16;
   const enemyPal16 = {
-    K: '#0c0810', D: '#2a1820', B: '#58202c', L: '#9c3440',
+    K: '#100c14', D: '#2a1820', B: '#6c3038', L: '#9c3440',
     S: '#a8745c', s: '#e0aa8c', H: '#1a1620', W: '#444c5e',
-    M: '#96a4bc', P: '#f0f4fa', R: '#b82820', r: '#ff5238',
-    O: '#543824', G: '#ff9820', Y: '#fff098', T: '#58202c'
+    M: '#949c68', P: '#e8dcc0', R: '#b82820', r: '#ff5238',
+    O: '#543824', G: '#ff9820', Y: '#fff098', T: '#6c3038'
   };
+  const waveKuroPal  = { K: '#180628', T: '#7e1cc8', M: '#d868ff', P: '#fff0ff' };
+  const waveEnemyPal = { K: '#240808', T: '#c82818', M: '#ff8828', P: '#fff4a0' };
 
   const ANIMS = {};
   for (const a of loadedAnims) ANIMS[a.anim_id] = a;
@@ -219,7 +224,7 @@
   let useGB4 = false;
 
   function getSpriteCanvas(rows, pal, flip) {
-    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : pal === flashPal ? 'FLH' : 'GB4');
+    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : pal === flashPal ? 'FLH' : pal === waveKuroPal ? 'WK' : pal === waveEnemyPal ? 'WE' : 'GB4');
     const key = palTag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length/2)] + rows[rows.length-1];
     if (sprCache.has(key)) return sprCache.get(key);
     const h = rows.length, w = rows[0].length;
@@ -1426,40 +1431,34 @@
   function drawEnemy() {
     const isFlash = (E.hitFlash > 0 && tick % 2 === 0);
     const pal = isFlash ? flashPal : (useGB4 ? gb4Pal : enemyPal16);
-    drawShadow(E.x, E.y, E.z, 22);
+    drawShadow(E.x, E.y, E.z, E.state === 'DOWN' ? 32 : 22);
 
-    const sc = getSpriteCanvas(HERO_REF.rows, pal, E.facing < 0);
+    let spr = RONIN.ronin_idle;
+    if (E.state === 'DOWN') spr = RONIN.ronin_down;
+    else if (E.state === 'ATTACK') spr = RONIN.ronin_atk;
+    else if (E.state === 'WINDUP') spr = RONIN.ronin_windup;
+    else if (E.state === 'LAUNCHED') spr = RONIN.ronin_hurt_lo;
+    else if (E.state === 'HURT' || E.state === 'STUN') spr = (tick % 8 < 4) ? RONIN.ronin_hurt_hi : RONIN.ronin_hurt_lo;
+    else if (E.state === 'WALK') spr = (Math.floor(tick / 8) % 2 === 0) ? RONIN.ronin_walk : RONIN.ronin_idle;
+
+    const sc = getSpriteCanvas(spr.rows, pal, E.facing < 0);
     const dx = Math.round(E.x - sc.width / 2);
     const dy = Math.round(E.y - E.z - sc.height);
-
-    ctx.save();
-    if (E.state === 'DOWN') {
-      // Drawn fallen horizontally on the street
-      ctx.translate(Math.round(E.x), Math.round(E.y - 6));
-      ctx.rotate(E.facing > 0 ? -Math.PI / 2 : Math.PI / 2);
-      ctx.drawImage(sc, -Math.round(sc.width / 2), -Math.round(sc.height / 2));
-    } else {
-      ctx.drawImage(sc, dx, dy);
-    }
-    ctx.restore();
+    ctx.drawImage(sc, dx, dy);
 
     // Clear visual state indicators on enemy
     if (E.state === 'GUARD') {
       ctx.strokeStyle = '#7ce8ff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      const gx = E.x + E.facing * 12;
-      ctx.moveTo(gx, E.y - 34); ctx.lineTo(gx, E.y - 6);
+      const gx = Math.round(E.x + E.facing * 14);
+      ctx.moveTo(gx, Math.round(E.y - 34)); ctx.lineTo(gx, Math.round(E.y - 6));
       ctx.stroke();
       ctx.lineWidth = 1;
     } else if (E.state === 'WINDUP') {
       ctx.fillStyle = '#ffea70';
       ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 46), 3, 6);
       ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 38), 3, 2);
-    } else if (E.state === 'ATTACK') {
-      ctx.fillStyle = 'rgba(255,90,60,0.75)';
-      const ax = E.facing > 0 ? E.x + 8 : E.x - 32;
-      ctx.fillRect(Math.round(ax), Math.round(E.y - 26), 24, 7);
     } else if (E.state === 'STUN') {
       // Dizzy stars
       ctx.fillStyle = '#ffea70';
@@ -1531,13 +1530,12 @@
     if (P.y <= E.y) { drawPlayer(); drawEnemy(); }
     else { drawEnemy(); drawPlayer(); }
 
-    // Projectiles
+    // Projectiles (real baked wave sprites!)
+    const wSpr = (Math.floor(tick / 5) % 2 === 0) ? RONIN.wave_0 : RONIN.wave_1;
     for (const pr of projectiles) {
-      const py = Math.round(pr.y - pr.z - pr.h / 2);
-      ctx.fillStyle = pr.color;
-      ctx.fillRect(Math.round(pr.x - pr.w / 2), py, pr.w, pr.h);
-      ctx.fillStyle = '#fff0ff';
-      ctx.fillRect(Math.round(pr.x - pr.w / 2 + 3), py + 3, pr.w - 6, Math.max(2, pr.h - 6));
+      const wPal = useGB4 ? gb4Pal : (pr.owner === 'P' ? waveKuroPal : waveEnemyPal);
+      const wsc = getSpriteCanvas(wSpr.rows, wPal, pr.vx < 0);
+      ctx.drawImage(wsc, Math.round(pr.x - wsc.width / 2), Math.round(pr.y - pr.z - wsc.height));
     }
 
     // Particles

@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.76:** Replaced placeholder enemy attack beam & rectangles in **`tests/test_kuro_1v1.html`** with real baked Ronin & Wave sprites (`data/ronin_sprites.json` exported from `assets_data.c`): `RONIN_IDLE`, `RONIN_WALK`, `RONIN_WINDUP`, `RONIN_ATK`, `RONIN_HURT_HI`, `RONIN_HURT_LO`, `RONIN_DOWN`, and `WAVE_0`/`WAVE_1` projectiles.
 - **v0.75:** Eliminated canvas blur and upgraded **`tests/test_kuro_1v1.html`** visuals to match `test_dd_1v1.html`:
   - Replaced anti-aliased `ctx.fillText()` HUD & combat callouts with a crisp 1-pixel **5×7 bitmap font** (`drawPixelText`), removed blurry `ctx.filter` & fractional `ctx.translate` shake, and used cached white flash sprites.
   - Ported the cohesive 1990 Ashen Slums street stage from `tilemap.c` (`PAL_BANK_BG` brick-red + sunlit concrete / `GB CLASSIC` 4-shade: brick upper windows, striped awnings, specular pillars, bevelled doors, `DOJO` marquee + rolling shutter + steel drums, chain-link fence yard, and alley boulders).

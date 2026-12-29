@@ -308,6 +308,20 @@ export const SVG_UKIYOE_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" v
   </g>
 </svg>`;
 
+/** Arched Taiko-bashi (太鼓橋) wooden drum bridge silhouette for Ukiyo-e bottom navigation bar. */
+export const SVG_UKIYOE_BRIDGE_NAV = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72">
+  <!-- Arched deep indigo-lacquer bridge deck -->
+  <path d="M2,20 Q180,-2 358,20 L358,70 Q180,62 2,70 Z" fill="#132B47" fill-opacity="0.97" stroke="#142030" stroke-width="2"/>
+  <!-- Sweeping vermilion curved bridge top railing -->
+  <path d="M1,18 Q180,-4 359,18 L359,24 Q180,2 1,24 Z" fill="#C83E2B" stroke="#142030" stroke-width="1.3"/>
+  <!-- Edo-gold accent line along the arch -->
+  <path d="M6,24 Q180,3 354,24" fill="none" stroke="#D49A2A" stroke-width="1.4"/>
+  <!-- Brass Giboshi (擬宝珠) bridge post finials at left & right ends -->
+  <circle cx="9" cy="14" r="4.2" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
+  <circle cx="351" cy="14" r="4.2" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
+  <circle cx="180" cy="6" r="3.4" fill="#D49A2A" stroke="#142030" stroke-width="1.1"/>
+</svg>`;
+
 /** Delicate ivory Seigaiha wave-crest texture overlaid inside Ukiyo-e progress bar fills. */
 export const SVG_UKIYOE_BAR_WAVES = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 16" preserveAspectRatio="none">
   <g fill="none" stroke="#FAF3E3" stroke-width="1.15" stroke-opacity="0.44">

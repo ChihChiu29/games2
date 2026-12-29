@@ -40,23 +40,23 @@ export function getCardShapeMinPadding(
   }
   if (theme === 'ukiyoe') {
     if (variant === 'featured') {
-      // Shinto Shrine Torii Gate / Temple Nameboard (Hengaku) with curved Kasagi roof
-      return { paddingTop: 26, paddingBottom: 15, paddingLeft: 18, paddingRight: 18 };
+      // Open Folding Fan (Sensu) — deep convex top arc & angled tapered sides
+      return { paddingTop: 30, paddingBottom: 22, paddingLeft: 26, paddingRight: 26 };
     }
     if (variant === 'goal' || variant === 'goalDone') {
-      // Ornate Shinto Ema wooden wish plaque with pitched eaves & Shide streamers
-      return { paddingTop: 29, paddingBottom: 15, paddingLeft: 18, paddingRight: 18 };
+      // Steep upturned Pagoda-Roof Ema trapezoid with hanging Shide streamers
+      return { paddingTop: 38, paddingBottom: 16, paddingLeft: 28, paddingRight: 28 };
     }
     if (variant === 'self') {
-      // Royal Master Kakemono hanging scroll with protruding rollers & Futai wind-ribbons
-      return { paddingTop: 22, paddingBottom: 20, paddingLeft: 20, paddingRight: 20 };
+      // Monumental Katomado (Zen temple cusped bell-window) with flame-ogee arch
+      return { paddingTop: 40, paddingBottom: 18, paddingLeft: 22, paddingRight: 22 };
     }
     if (variant === 'mention') {
-      // Omamori temple lucky charm tag
-      return { paddingTop: 15, paddingBottom: 13, paddingLeft: 16, paddingRight: 16 };
+      // Asymmetric scalloped Uchiwa / Noshi origami charm
+      return { paddingTop: 15, paddingBottom: 14, paddingLeft: 18, paddingRight: 18 };
     }
-    // Default: Cloud-notched Kumo-gata Nishiki-e woodblock print sheet
-    return { paddingTop: 16, paddingBottom: 16, paddingLeft: 18, paddingRight: 18 };
+    // Default: True organic billowing Yamato-e Cloud (Kumo-gata) — zero straight lines
+    return { paddingTop: 19, paddingBottom: 19, paddingLeft: 18, paddingRight: 18 };
   }
   if (theme === 'sketch') {
     if (variant === 'goal' || variant === 'goalDone') {
@@ -127,214 +127,228 @@ export function buildCardShapeSvg(
 }
 
 // ============================================================================
-// 1. 🌊 UKIYO-E — 4 Distinct Iconic Edo Artifacts:
-//    featured -> Shinto Torii Gate / Hengaku Temple Nameboard
-//    goal     -> Ornate Ema Wish Plaque with Shide Paper Streamers
-//    self     -> Royal Master Kakemono Scroll with Futai Ribbons & Gold Kimpaku
-//    default  -> Cloud-Notched Kumo-gata Nishiki-e Woodblock Print Sheet
-//    mention  -> Omamori Lucky Charm Tag
+// 1. 🌊 UKIYO-E — 4 Genuinely Non-Rectangular Edo Silhouettes (ZERO plain boxes!):
+//    featured -> Open Folding Fan (Sensu 扇子) with sweeping top arc & tapered sides
+//    goal     -> Steep Pagoda-Roof Ema (絵馬) Trapezoid with jutting upturned eaves
+//    self     -> Monumental Katomado (火灯窓) Zen Temple Cusped Bell-Window Arch
+//    default  -> Organic Billowing Yamato-e Cloud (Kumo-gata 雲形), zero straight edges
+//    inset    -> Curved Hand-Brushed Washi Slip
+//    mention  -> Origami Noshi / Scalloped Charm
 // ============================================================================
 function buildUkiyoeShape(variant: SurfaceCardVariant, W: number, H: number): string {
   const cx = W / 2;
+  const cy = H / 2;
 
   if (variant === 'inset') {
-    // Concave Kumo washi note slip
-    const r = 6;
+    // Organic curved washi brush-ribbon slip (zero straight lines)
     const p =
-      `M ${r + 2},2 L ${W - r - 2},2 A ${r},${r} 0 0 0 ${W - 2},${r + 2} ` +
-      `L ${W - 2},${H - r - 2} A ${r},${r} 0 0 0 ${W - r - 2},${H - 2} ` +
-      `L ${r + 2},${H - 2} A ${r},${r} 0 0 0 2,${H - r - 2} ` +
-      `L 2,${r + 2} A ${r},${r} 0 0 0 ${r + 2},2 Z`;
+      `M 12,3 Q ${fmt(cx)},0 ${W - 12},3 ` +
+      `Q ${W - 1},${fmt(cy)} ${W - 12},${H - 3} ` +
+      `Q ${fmt(cx)},${H} 12,${H - 3} ` +
+      `Q 1,${fmt(cy)} 12,3 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" fill="#F7EEDB" fill-opacity="0.95" stroke="#142030" stroke-width="1.5"/>
+      <path d="${p}" fill="#F6ECD8" fill-opacity="0.94" stroke="#163A5F" stroke-width="1.35"/>
     </svg>`;
   }
 
   if (variant === 'mention') {
-    // Vermilion-lacquered Omamori (御守り) temple charm pouch silhouette
-    const cut = 14;
+    // Asymmetric scalloped origami Noshi charm pouch
     const p =
-      `M ${cut},2 L ${W - cut},2 L ${W - 2},${cut} L ${W - 2},${H - 4} ` +
-      `L ${W - 6},${H - 2} L 6,${H - 2} L 2,${H - 4} L 2,${cut} Z`;
+      `M ${fmt(cx)},2 Q ${fmt(W * 0.78)},4 ${W - 4},16 ` +
+      `Q ${W - 1},${fmt(cy)} ${W - 10},${H - 6} ` +
+      `Q ${fmt(cx)},${H - 1} 10,${H - 6} ` +
+      `Q 1,${fmt(cy)} 4,16 ` +
+      `Q ${fmt(W * 0.22)},4 ${fmt(cx)},2 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" transform="translate(2,3)" fill="#142030" fill-opacity="0.20"/>
-      <path d="${p}" fill="#FDEEE6" fill-opacity="0.97" stroke="#C83E2B" stroke-width="2"/>
-      <!-- Brocade top ribbon & knot -->
-      <line x1="${cut + 4}" y1="6.5" x2="${W - cut - 4}" y2="6.5" stroke="#D49A2A" stroke-width="1.6"/>
-      <circle cx="${cx}" cy="6.5" r="2.6" fill="#C83E2B" stroke="#F4D37A" stroke-width="1"/>
+      <path d="${p}" transform="translate(2,3)" fill="#142030" fill-opacity="0.22"/>
+      <path d="${p}" fill="#FDEEE4" fill-opacity="0.97" stroke="#C83E2B" stroke-width="2"/>
+      <path d="M 18,9 Q ${fmt(cx)},4 ${W - 18},9" fill="none" stroke="#D49A2A" stroke-width="1.6"/>
+      <circle cx="${fmt(cx)}" cy="7" r="3" fill="#C83E2B" stroke="#F4D37A" stroke-width="1.1"/>
     </svg>`;
   }
 
   if (variant === 'featured') {
-    // Shinto Shrine Torii Gate / Temple Nameboard (扁額) with curved upturned Kasagi roof beam!
-    const pillarL = 10;
-    const pillarR = W - 10;
-    const topBodyY = 17;
-    const botY = H - 5;
-    // Curved upturned Kasagi roof silhouette
-    const kasagiTop =
-      `M 1,6 Q ${cx},14 ${W - 1},6 L ${W - 4},13 Q ${cx},20 4,13 Z`;
-    const shimaki =
-      `M 3,12 Q ${cx},19 ${W - 3},12 L ${W - 6},17 Q ${cx},23 6,17 Z`;
-    const board =
-      `M ${pillarL},${topBodyY} L ${pillarR},${topBodyY} L ${pillarR},${botY - 6} ` +
-      `Q ${pillarR},${botY} ${pillarR - 6},${botY} L ${pillarL + 6},${botY} ` +
-      `Q ${pillarL},${botY} ${pillarL},${botY - 6} Z`;
+    // Giant Open Folding Fan (Sensu 扇子): deep convex top arc, angled tapered sides, concave bottom arc & bamboo ribs!
+    const topTipY = Math.min(34, Math.round(H * 0.28));
+    const topCtrlY = -Math.round(topTipY * 0.42);
+    const botInset = Math.min(28, Math.round(W * 0.082));
+    const botEdgeY = H - 11;
+    const botCtrlY = H - 25;
+    const fan =
+      `M 3,${topTipY} ` +
+      `Q ${fmt(cx)},${topCtrlY} ${W - 3},${topTipY} ` +
+      `L ${W - botInset},${botEdgeY} ` +
+      `Q ${fmt(cx)},${botCtrlY} ${botInset},${botEdgeY} Z`;
+    // Inner vermilion & gold fan rim arc
+    const innerTopArc = `M 8,${topTipY + 5} Q ${fmt(cx)},${topCtrlY + 9} ${W - 8},${topTipY + 5}`;
+    const innerGoldArc = `M 12,${topTipY + 10} Q ${fmt(cx)},${topCtrlY + 15} ${W - 12},${topTipY + 10}`;
+    // Radiating bamboo ribs (hone) from pivot below bottom center
+    const pivotY = H + 56;
+    const ribs: string[] = [];
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 10;
+      const rx = 14 + (W - 28) * t;
+      // Approximate point along top quadratic curve
+      const ry = (1 - t) * (1 - t) * topTipY + 2 * (1 - t) * t * topCtrlY + t * t * topTipY + 4;
+      // Approximate point along bottom arc
+      const bx = botInset + (W - botInset * 2) * t;
+      const by = (1 - t) * (1 - t) * botEdgeY + 2 * (1 - t) * t * botCtrlY + t * t * botEdgeY;
+      ribs.push(
+        `<line x1="${fmt(bx)}" y1="${fmt(by)}" x2="${fmt(rx)}" y2="${fmt(ry)}" stroke="#B8873B" stroke-width="0.85" stroke-opacity="0.34"/>`,
+      );
+      // Exposed bamboo rib stubs sticking below bottom arc toward pivot
+      const stubX = bx + (cx - bx) * 0.14;
+      const stubY = Math.min(H - 2, by + (pivotY - by) * 0.12);
+      ribs.push(
+        `<line x1="${fmt(bx)}" y1="${fmt(by)}" x2="${fmt(stubX)}" y2="${fmt(stubY)}" stroke="#142030" stroke-width="1.35" stroke-opacity="0.72"/>`,
+      );
+    }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <!-- Cast shadow -->
-      <path d="${board}" transform="translate(0,3.5)" fill="#142030" fill-opacity="0.24"/>
-      <!-- Main temple nameboard washi panel -->
-      <path d="${board}" fill="#FCF5E6" fill-opacity="0.97" stroke="#142030" stroke-width="2"/>
-      <!-- Twin vermilion shrine pillars along left & right edges -->
-      <rect x="${pillarL}" y="${topBodyY}" width="5" height="${botY - topBodyY}" fill="#C83E2B"/>
-      <rect x="${pillarR - 5}" y="${topBodyY}" width="5" height="${botY - topBodyY}" fill="#C83E2B"/>
-      <!-- Inner Edo-gold frame rule -->
-      <rect x="${pillarL + 8}" y="${topBodyY + 5}" width="${W - 36}" height="${botY - topBodyY - 10}" fill="none" stroke="#D49A2A" stroke-width="0.9" stroke-opacity="0.65"/>
-      <!-- Upturned Vermilion Shimaki & Black Sumi-Ink Kasagi Roof Cap -->
-      <path d="${shimaki}" fill="#C83E2B" stroke="#142030" stroke-width="1.3"/>
-      <path d="${kasagiTop}" fill="#142030" stroke="#142030" stroke-width="1"/>
-      <!-- Gold Kazarikanagu studs & central shrine crest -->
-      <circle cx="${cx}" cy="13.5" r="3" fill="#D49A2A" stroke="#142030" stroke-width="1"/>
-      <circle cx="${pillarL + 2.5}" cy="${botY - 5}" r="1.8" fill="#D49A2A"/>
-      <circle cx="${pillarR - 2.5}" cy="${botY - 5}" r="1.8" fill="#D49A2A"/>
-      <!-- Subtle dark plinth feet -->
-      <rect x="${pillarL - 2}" y="${botY - 3}" width="9" height="4" rx="1" fill="#142030"/>
-      <rect x="${pillarR - 7}" y="${botY - 3}" width="9" height="4" rx="1" fill="#142030"/>
+      <path d="${fan}" transform="translate(0,4)" fill="#142030" fill-opacity="0.26"/>
+      <path d="${fan}" fill="#FCF4E1" fill-opacity="0.97" stroke="#142030" stroke-width="2.2"/>
+      <!-- Gold-leaf fan cloud wash & vermilion sun edge -->
+      <path d="M ${fmt(W * 0.62)},${topTipY - 4} Q ${fmt(W * 0.80)},${topTipY + 4} ${W - 14},${topTipY + 22} L ${W - 22},${H - 20} Q ${fmt(W * 0.72)},${H - 26} ${fmt(W * 0.60)},${topTipY - 4} Z" fill="#E9C46A" fill-opacity="0.24"/>
+      ${ribs.join('')}
+      <!-- Bold vermilion & gold fan top rim -->
+      <path d="${innerTopArc}" fill="none" stroke="#C83E2B" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="${innerGoldArc}" fill="none" stroke="#D49A2A" stroke-width="1.2" stroke-opacity="0.85"/>
+      <!-- Outer dark bamboo guard sticks (oyabone) along angled left & right edges -->
+      <line x1="3" y1="${topTipY}" x2="${botInset}" y2="${botEdgeY}" stroke="#143559" stroke-width="3.6" stroke-linecap="round"/>
+      <line x1="${W - 3}" y1="${topTipY}" x2="${W - botInset}" y2="${botEdgeY}" stroke="#143559" stroke-width="3.6" stroke-linecap="round"/>
+      <!-- Fan pivot ornament (kaname) at bottom center -->
+      <circle cx="${fmt(cx)}" cy="${H - 6}" r="4.5" fill="#C83E2B" stroke="#142030" stroke-width="1.4"/>
+      <circle cx="${fmt(cx)}" cy="${H - 6}" r="1.8" fill="#F4D37A"/>
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // Ornate Shinto Ema (絵馬) Wooden Wish Plaque with dramatic upturned eaves & Shide paper streamers
-    const eaveY = 23;
-    const bodyX = 9;
-    const botY = H - 4;
-    const fill = variant === 'goalDone' ? '#EFF7EE' : '#FBF0D6';
-    const roofFill = variant === 'goalDone' ? '#1F635B' : '#143559';
-    const plaque =
-      `M ${cx},5 ` +
-      `Q ${cx + W * 0.25},14 ${W - 2},${eaveY - 3} ` +
-      `L ${W - bodyX},${eaveY + 3} ` +
-      `L ${W - bodyX},${botY} ` +
-      `L ${bodyX},${botY} ` +
-      `L ${bodyX},${eaveY + 3} ` +
-      `L 2,${eaveY - 3} ` +
-      `Q ${cx - W * 0.25},14 ${cx},5 Z`;
-    const inner =
-      `M ${cx},12 L ${W - bodyX - 4},${eaveY + 5} L ${W - bodyX - 4},${botY - 4} ` +
-      `L ${bodyX + 4},${botY - 4} L ${bodyX + 4},${eaveY + 5} Z`;
-    const roofBeam =
-      `M ${cx},2 ` +
-      `Q ${cx + W * 0.26},11 ${W - 1},${eaveY - 5} ` +
-      `L ${W - 3},${eaveY + 2} ` +
-      `Q ${cx + W * 0.24},17 ${cx},9.5 ` +
-      `Q ${cx - W * 0.24},17 3,${eaveY + 2} ` +
-      `L 1,${eaveY - 5} ` +
-      `Q ${cx - W * 0.26},11 ${cx},2 Z`;
+    // Steep Pagoda-Roof Ema (絵馬) Trapezoid: 34px pitched upturned eaves + tapered walls + curved wooden base!
+    const eaveY = Math.min(34, Math.round(H * 0.30));
+    const topWallX = 16;
+    const botWallX = 28;
+    const botY = H - 6;
+    const fill = variant === 'goalDone' ? '#EEF7EE' : '#FBF0D4';
+    const roofFill = variant === 'goalDone' ? '#1B5E55' : '#143559';
+
+    const body =
+      `M ${fmt(cx)},8 ` +
+      `Q ${fmt(cx + W * 0.24)},${fmt(eaveY * 0.72)} ${W - topWallX},${eaveY + 1} ` +
+      `L ${W - botWallX},${botY} ` +
+      `Q ${fmt(cx)},${botY - 8} ${botWallX},${botY} ` +
+      `L ${topWallX},${eaveY + 1} ` +
+      `Q ${fmt(cx - W * 0.24)},${fmt(eaveY * 0.72)} ${fmt(cx)},8 Z`;
+
+    // Dramatic upturned Irimoya pagoda eaves jutting out beyond the walls
+    const roof =
+      `M ${fmt(cx)},2 ` +
+      `Q ${fmt(cx + W * 0.26)},${fmt(eaveY * 0.68)} ${W - 1},${eaveY - 6} ` +
+      `Q ${W - 2},${eaveY + 3} ${W - 8},${eaveY + 4} ` +
+      `Q ${fmt(cx + W * 0.22)},${fmt(eaveY * 0.82)} ${fmt(cx)},13 ` +
+      `Q ${fmt(cx - W * 0.22)},${fmt(eaveY * 0.82)} 8,${eaveY + 4} ` +
+      `Q 2,${eaveY + 3} 1,${eaveY - 6} ` +
+      `Q ${fmt(cx - W * 0.26)},${fmt(eaveY * 0.68)} ${fmt(cx)},2 Z`;
+
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${plaque}" transform="translate(0,3.5)" fill="#142030" fill-opacity="0.22"/>
-      <path d="${plaque}" fill="${fill}" fill-opacity="0.97" stroke="#142030" stroke-width="2"/>
-      <!-- Warm Hinoki cypress wood grain wisps -->
-      <line x1="${bodyX + 10}" y1="${eaveY + 22}" x2="${W - bodyX - 10}" y2="${eaveY + 22}" stroke="#D49A2A" stroke-width="0.7" stroke-opacity="0.26"/>
-      <line x1="${bodyX + 16}" y1="${botY - 16}" x2="${W - bodyX - 16}" y2="${botY - 16}" stroke="#D49A2A" stroke-width="0.7" stroke-opacity="0.26"/>
-      <path d="${inner}" fill="none" stroke="#C83E2B" stroke-width="0.95" stroke-opacity="0.58"/>
-      <!-- Curved pagoda roof beam with gold ridge trim -->
-      <path d="${roofBeam}" fill="${roofFill}" stroke="#142030" stroke-width="1.4"/>
-      <path d="M ${cx},4 Q ${cx + W * 0.24},12 ${W - 5},${eaveY - 2} M ${cx},4 Q ${cx - W * 0.24},12 5,${eaveY - 2}" fill="none" stroke="#D49A2A" stroke-width="1" stroke-opacity="0.82"/>
-      <!-- Twin sacred white Shide (紙垂) lightning paper streamers at eaves -->
-      <polygon points="10,${eaveY + 1} 16,${eaveY + 1} 14,${eaveY + 7} 17,${eaveY + 9} 13,${eaveY + 16} 9,${eaveY + 13} 12,${eaveY + 8} 9,${eaveY + 6}" fill="#FFFFFF" stroke="#142030" stroke-width="0.9"/>
-      <polygon points="${W - 10},${eaveY + 1} ${W - 16},${eaveY + 1} ${W - 14},${eaveY + 7} ${W - 17},${eaveY + 9} ${W - 13},${eaveY + 16} ${W - 9},${eaveY + 13} ${W - 12},${eaveY + 8} ${W - 9},${eaveY + 6}" fill="#FFFFFF" stroke="#142030" stroke-width="0.9"/>
-      <!-- Crimson & Gold Shimenawa hanging knot -->
-      <circle cx="${cx}" cy="13" r="3.6" fill="#C83E2B" stroke="#F4D37A" stroke-width="1.2"/>
-      <path d="M ${cx - 3},15.5 L ${cx - 8},22 M ${cx + 3},15.5 L ${cx + 8},22" stroke="#C83E2B" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="${body}" transform="translate(0,4)" fill="#142030" fill-opacity="0.24"/>
+      <path d="${body}" fill="${fill}" fill-opacity="0.97" stroke="#142030" stroke-width="2.1"/>
+      <!-- Subtle Hinoki cypress wood grain & vermilion inner border -->
+      <path d="M ${topWallX + 5},${eaveY + 6} L ${botWallX + 5},${botY - 6} Q ${fmt(cx)},${botY - 13} ${W - botWallX - 5},${botY - 6} L ${W - topWallX - 5},${eaveY + 6}" fill="none" stroke="#C83E2B" stroke-width="1" stroke-opacity="0.55"/>
+      <!-- Dramatic upturned pagoda roof -->
+      <path d="${roof}" fill="${roofFill}" stroke="#142030" stroke-width="1.6"/>
+      <path d="M ${fmt(cx)},5.5 Q ${fmt(cx + W * 0.24)},${fmt(eaveY * 0.70)} ${W - 4},${eaveY - 1} M ${fmt(cx)},5.5 Q ${fmt(cx - W * 0.24)},${fmt(eaveY * 0.70)} 4,${eaveY - 1}" fill="none" stroke="#D49A2A" stroke-width="1.3"/>
+      <!-- Twin sacred white Shide (紙垂) streamers hanging in open air off eaves -->
+      <polygon points="7,${eaveY + 3} 14,${eaveY + 3} 11,${eaveY + 11} 15,${eaveY + 13} 10,${eaveY + 23} 5,${eaveY + 19} 9,${eaveY + 12} 5,${eaveY + 10}" fill="#FFFFFF" stroke="#142030" stroke-width="1"/>
+      <polygon points="${W - 7},${eaveY + 3} ${W - 14},${eaveY + 3} ${W - 11},${eaveY + 11} ${W - 15},${eaveY + 13} ${W - 10},${eaveY + 23} ${W - 5},${eaveY + 19} ${W - 9},${eaveY + 12} ${W - 5},${eaveY + 10}" fill="#FFFFFF" stroke="#142030" stroke-width="1"/>
+      <!-- Crimson & gold Shimenawa knot & tassels at apex -->
+      <circle cx="${fmt(cx)}" cy="17" r="4.5" fill="#C83E2B" stroke="#F4D37A" stroke-width="1.3"/>
+      <path d="M ${fmt(cx - 3.5)},20 L ${fmt(cx - 10)},28 M ${fmt(cx + 3.5)},20 L ${fmt(cx + 10)},28" stroke="#C83E2B" stroke-width="2" stroke-linecap="round"/>
     </svg>`;
   }
 
   if (variant === 'self') {
-    // Royal Master Kakemono (掛軸) Hanging Silk Scroll with Futai Wind-Ribbons & Gold Kimpaku Leaf!
-    const paperX = 10;
-    const paperW = W - 20;
-    const topRollerY = 2;
-    const botRollerY = H - 12;
-    const rollerH = 10;
-    const capW = 10;
+    // Monumental Katomado (火灯窓 — Zen Temple Cusped Bell-Window):
+    // Pointed flame-ogee lotus arch at top, cusped shoulders, gracefully flared bell-walls & temple plinth!
+    const archH = Math.min(44, Math.round(H * 0.24));
+    const shX = 18;
+    const baseY = H - 10;
+    const bell =
+      `M ${fmt(cx)},4 ` +
+      `C ${fmt(cx + 14)},22 ${fmt(W - shX - 18)},16 ${W - shX},${archH} ` +
+      `C ${W - 6},${fmt(archH + (baseY - archH) * 0.35)} ${W - 4},${fmt(baseY - 22)} ${W - 3},${baseY} ` +
+      `L ${W - 1},${H - 4} L 1,${H - 4} L 3,${baseY} ` +
+      `C 4,${fmt(baseY - 22)} 6,${fmt(archH + (baseY - archH) * 0.35)} ${shX},${archH} ` +
+      `C ${fmt(shX + 18)},16 ${fmt(cx - 14)},22 ${fmt(cx)},4 Z`;
+
+    const innerBell =
+      `M ${fmt(cx)},12 ` +
+      `C ${fmt(cx + 12)},28 ${fmt(W - shX - 20)},22 ${W - shX - 5},${archH + 4} ` +
+      `C ${W - 12},${fmt(archH + (baseY - archH) * 0.38)} ${W - 10},${fmt(baseY - 22)} ${W - 10},${baseY - 3} ` +
+      `L 10,${baseY - 3} ` +
+      `C 10,${fmt(baseY - 22)} 12,${fmt(archH + (baseY - archH) * 0.38)} ${shX + 5},${archH + 4} ` +
+      `C ${fmt(shX + 20)},22 ${fmt(cx - 12)},28 ${fmt(cx)},12 Z`;
+
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <!-- Cast scroll shadow -->
-      <rect x="${paperX + 2}" y="12" width="${paperW}" height="${H - 22}" rx="1" fill="#142030" fill-opacity="0.22"/>
-      <rect x="2" y="${botRollerY + 3}" width="${W - 4}" height="${rollerH}" rx="4" fill="#142030" fill-opacity="0.28"/>
-
-      <!-- Warm gilded washi scroll body -->
-      <rect x="${paperX}" y="11" width="${paperW}" height="${H - 22}" fill="#FFF9EB" fill-opacity="0.98" stroke="#142030" stroke-width="1.9"/>
-
-      <!-- Shimmering Edo gold-leaf Kimpaku (金箔) square patches in corners -->
-      <rect x="${paperX + 4}" y="20" width="22" height="18" fill="#E9C46A" fill-opacity="0.22"/>
-      <rect x="${paperX + 18}" y="28" width="14" height="12" fill="#E9C46A" fill-opacity="0.16"/>
-      <rect x="${W - paperX - 28}" y="${H - 42}" width="24" height="20" fill="#E9C46A" fill-opacity="0.24"/>
-      <rect x="${W - paperX - 42}" y="${H - 34}" width="16" height="12" fill="#E9C46A" fill-opacity="0.16"/>
-
-      <!-- Subtle sumi-ink wave flourish watermark in lower-right corner -->
-      <path d="M ${W - 76},${H - 22} Q ${W - 56},${H - 36} ${W - 36},${H - 24} Q ${W - 24},${H - 18} ${W - 16},${H - 26}" fill="none" stroke="#163A5F" stroke-width="1.3" stroke-opacity="0.18"/>
-
-      <!-- Rich Vermilion Silk Brocade Mounting Bands (Hyogu 表具) -->
-      <rect x="${paperX + 1}" y="11" width="${paperW - 2}" height="6" fill="#C83E2B"/>
-      <line x1="${paperX + 1}" y1="17.5" x2="${W - paperX - 1}" y2="17.5" stroke="#D49A2A" stroke-width="1.3"/>
-      <rect x="${paperX + 1}" y="${H - 17}" width="${paperW - 2}" height="6" fill="#C83E2B"/>
-      <line x1="${paperX + 1}" y1="${H - 17.5}" x2="${W - paperX - 1}" y2="${H - 17.5}" stroke="#D49A2A" stroke-width="1.3"/>
-
-      <!-- Twin hanging silk Futai (風帯) wind-ribbons draped from top roller -->
-      <path d="M ${cx - 42},11 L ${cx - 34},11 L ${cx - 34},23 L ${cx - 38},20 L ${cx - 42},23 Z" fill="#143559" stroke="#D49A2A" stroke-width="0.9"/>
-      <path d="M ${cx + 34},11 L ${cx + 42},11 L ${cx + 42},23 L ${cx + 38},20 L ${cx + 34},23 Z" fill="#143559" stroke="#D49A2A" stroke-width="0.9"/>
-
-      <!-- Inner ink margin -->
-      <rect x="${paperX + 4.5}" y="20" width="${paperW - 9}" height="${H - 40}" fill="none" stroke="#142030" stroke-width="0.7" stroke-opacity="0.28"/>
-
-      <!-- Top & Bottom lacquered scroll rollers with stepped Edo-gold end-caps -->
-      <rect x="${capW}" y="${topRollerY}" width="${W - capW * 2}" height="${rollerH}" fill="#143559" stroke="#142030" stroke-width="1.5"/>
-      <line x1="${capW + 2}" y1="${topRollerY + 2.8}" x2="${W - capW - 2}" y2="${topRollerY + 2.8}" stroke="#6AA0CE" stroke-width="1.3" stroke-opacity="0.72"/>
-      <rect x="1" y="${topRollerY + 0.5}" width="${capW}" height="${rollerH - 1}" rx="3" fill="#D49A2A" stroke="#142030" stroke-width="1.4"/>
-      <rect x="${W - capW - 1}" y="${topRollerY + 0.5}" width="${capW}" height="${rollerH - 1}" rx="3" fill="#D49A2A" stroke="#142030" stroke-width="1.4"/>
-
-      <rect x="${capW}" y="${botRollerY}" width="${W - capW * 2}" height="${rollerH}" fill="#143559" stroke="#142030" stroke-width="1.5"/>
-      <line x1="${capW + 2}" y1="${botRollerY + 2.8}" x2="${W - capW - 2}" y2="${botRollerY + 2.8}" stroke="#6AA0CE" stroke-width="1.3" stroke-opacity="0.72"/>
-      <rect x="1" y="${botRollerY + 0.5}" width="${capW}" height="${rollerH - 1}" rx="3" fill="#D49A2A" stroke="#142030" stroke-width="1.4"/>
-      <rect x="${W - capW - 1}" y="${botRollerY + 0.5}" width="${capW}" height="${rollerH - 1}" rx="3" fill="#D49A2A" stroke="#142030" stroke-width="1.4"/>
+      <path d="${bell}" transform="translate(0,4)" fill="#142030" fill-opacity="0.28"/>
+      <!-- Deep vermilion & indigo outer lacquered temple frame -->
+      <path d="${bell}" fill="#C83E2B" stroke="#142030" stroke-width="2.2"/>
+      <!-- Warm gilded washi inner bell-window sanctuary -->
+      <path d="${innerBell}" fill="#FFF9EB" fill-opacity="0.97" stroke="#D49A2A" stroke-width="1.5"/>
+      <!-- Shimmering Edo gold-leaf Kimpaku cloud wash -->
+      <ellipse cx="${fmt(cx)}" cy="${archH + 6}" rx="${fmt(W * 0.24)}" ry="14" fill="#E9C46A" fill-opacity="0.20"/>
+      <path d="M ${W - 84},${baseY - 10} Q ${W - 56},${baseY - 28} ${W - 32},${baseY - 12} Q ${W - 22},${baseY - 6} ${W - 14},${baseY - 14}" fill="none" stroke="#163A5F" stroke-width="1.4" stroke-opacity="0.22"/>
+      <!-- Golden lotus finial (hoju) crowning the flame-ogee peak -->
+      <circle cx="${fmt(cx)}" cy="14" r="4" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
+      <circle cx="${fmt(cx)}" cy="14" r="1.6" fill="#FFF9EB"/>
+      <!-- Dark lacquered temple sill along flared base -->
+      <rect x="1" y="${H - 9}" width="${W - 2}" height="5.5" rx="1.5" fill="#143559" stroke="#142030" stroke-width="1.2"/>
+      <line x1="12" y1="${H - 6.5}" x2="${W - 12}" y2="${H - 6.5}" stroke="#D49A2A" stroke-width="1.1"/>
     </svg>`;
   }
 
-  // Default: Cloud-Notched Kumo-gata Nishiki-e Woodblock Print Sheet (浮世絵版画)
-  const r = 12;
-  const outer =
-    `M ${r + 2},2 L ${W - r - 2},2 ` +
-    `A ${r},${r} 0 0 0 ${W - 2},${r + 2} ` +
-    `L ${W - 2},${H - r - 2} ` +
-    `A ${r},${r} 0 0 0 ${W - r - 2},${H - 2} ` +
-    `L ${r + 2},${H - 2} ` +
-    `A ${r},${r} 0 0 0 2,${H - r - 2} ` +
-    `L 2,${r + 2} ` +
-    `A ${r},${r} 0 0 0 ${r + 2},2 Z`;
-  const r2 = 9;
-  const inner =
-    `M ${r2 + 6},6 L ${W - r2 - 6},6 ` +
-    `A ${r2},${r2} 0 0 0 ${W - 6},${r2 + 6} ` +
-    `L ${W - 6},${H - r2 - 6} ` +
-    `A ${r2},${r2} 0 0 0 ${W - r2 - 6},${H - 6} ` +
-    `L ${r2 + 6},${H - 6} ` +
-    `A ${r2},${r2} 0 0 0 6,${H - r2 - 6} ` +
-    `L 6,${r2 + 6} ` +
-    `A ${r2},${r2} 0 0 0 ${r2 + 6},6 Z`;
+  // Default: True Organic Billowing Yamato-e Cloud Silhouette (Kumo-gata 雲形) — ZERO straight lines!
+  const cX = 14;
+  const cY = 16;
+  const cloud =
+    `M ${cX},${cY} ` +
+    // Top edge: 3 asymmetrical billowing cloud domes
+    `Q ${fmt(W * 0.18)},1 ${fmt(W * 0.33)},12 ` +
+    `Q ${fmt(W * 0.53)},-2 ${fmt(W * 0.72)},12 ` +
+    `Q ${fmt(W * 0.87)},2 ${W - cX},${cY} ` +
+    // Right edge: 2 organic cloud puffs
+    `Q ${W}, ${fmt(H * 0.33)} ${W - 11},${fmt(H * 0.52)} ` +
+    `Q ${W - 1},${fmt(H * 0.75)} ${W - cX},${H - cY} ` +
+    // Bottom edge: 3 billowing cloud undersides
+    `Q ${fmt(W * 0.83)},${H - 1} ${fmt(W * 0.66)},${H - 12} ` +
+    `Q ${fmt(W * 0.46)},${H + 1} ${fmt(W * 0.27)},${H - 11} ` +
+    `Q ${fmt(W * 0.13)},${H - 2} ${cX},${H - cY} ` +
+    // Left edge: 2 organic cloud puffs
+    `Q 1,${fmt(H * 0.70)} 11,${fmt(H * 0.48)} ` +
+    `Q 0,${fmt(H * 0.27)} ${cX},${cY} Z`;
+
+  const innerCloud =
+    `M ${cX + 5},${cY + 4} ` +
+    `Q ${fmt(W * 0.18)},7 ${fmt(W * 0.33)},17 ` +
+    `Q ${fmt(W * 0.53)},5 ${fmt(W * 0.72)},17 ` +
+    `Q ${fmt(W * 0.87)},8 ${W - cX - 5},${cY + 4} ` +
+    `Q ${W - 6},${fmt(H * 0.33)} ${W - 16},${fmt(H * 0.52)} ` +
+    `Q ${W - 7},${fmt(H * 0.75)} ${W - cX - 5},${H - cY - 4} ` +
+    `Q ${fmt(W * 0.83)},${H - 7} ${fmt(W * 0.66)},${H - 17} ` +
+    `Q ${fmt(W * 0.46)},${H - 6} ${fmt(W * 0.27)},${H - 16} ` +
+    `Q ${fmt(W * 0.13)},${H - 8} ${cX + 5},${H - cY - 4} ` +
+    `Q 7,${fmt(H * 0.70)} 16,${fmt(H * 0.48)} ` +
+    `Q 6,${fmt(H * 0.27)} ${cX + 5},${cY + 4} Z`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${outer}" transform="translate(2,3)" fill="#142030" fill-opacity="0.22"/>
-    <path d="${outer}" fill="#FCF6EA" fill-opacity="0.96" stroke="#142030" stroke-width="2"/>
-    <!-- Edo gold suyarigasumi corner accents -->
-    <rect x="16" y="6" width="38" height="3.5" rx="1.5" fill="#D49A2A" fill-opacity="0.48"/>
-    <rect x="${W - 54}" y="${H - 9.5}" width="38" height="3.5" rx="1.5" fill="#D49A2A" fill-opacity="0.48"/>
-    <!-- Inner woodblock print frame -->
-    <path d="${inner}" fill="none" stroke="#163A5F" stroke-width="0.9" stroke-opacity="0.42"/>
-    <!-- Tiny vermilion woodblock Kento registration pips in concave cutouts -->
-    <circle cx="5.5" cy="5.5" r="2.1" fill="#C83E2B"/>
-    <circle cx="${W - 5.5}" cy="5.5" r="2.1" fill="#C83E2B"/>
-    <circle cx="5.5" cy="${H - 5.5}" r="2.1" fill="#C83E2B"/>
-    <circle cx="${W - 5.5}" cy="${H - 5.5}" r="2.1" fill="#C83E2B"/>
+    <path d="${cloud}" transform="translate(2,4)" fill="#142030" fill-opacity="0.22"/>
+    <path d="${cloud}" fill="#FCF5E6" fill-opacity="0.96" stroke="#142030" stroke-width="2.1"/>
+    <!-- Warm Edo gold-leaf suyarigasumi cloud streaks inside the billowing domes -->
+    <path d="M ${fmt(W * 0.08)},14 Q ${fmt(W * 0.20)},6 ${fmt(W * 0.30)},15" fill="none" stroke="#D49A2A" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.42"/>
+    <path d="M ${fmt(W * 0.68)},${H - 14} Q ${fmt(W * 0.82)},${H - 6} ${fmt(W * 0.91)},${H - 15}" fill="none" stroke="#D49A2A" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.42"/>
+    <!-- Nested inner woodblock cloud contour -->
+    <path d="${innerCloud}" fill="none" stroke="#163A5F" stroke-width="0.9" stroke-opacity="0.38"/>
+    <!-- Tiny vermilion cloud-crest accents in upper-right & lower-left puffs -->
+    <circle cx="${fmt(W * 0.84)}" cy="10" r="2.2" fill="#C83E2B" fill-opacity="0.85"/>
+    <circle cx="${fmt(W * 0.16)}" cy="${H - 10}" r="2.2" fill="#C83E2B" fill-opacity="0.85"/>
   </svg>`;
 }
 

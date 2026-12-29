@@ -27,6 +27,9 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.97 (Instant OTA — Truly Non-Rectangular Ukiyo-e Silhouettes: Open Folding Fan, Steep Pagoda Ema, Katōmado Bell-Window, Organic Billowing Clouds & Arched Taiko-bashi Bridge Nav!):**
+  - Replaced all box-shaped Ukiyo-e card backgrounds in `CardShapes.ts` with genuinely non-rectangular Edo silhouettes: `featured` → **Open Folding Fan (*Sensu* 扇子)** with sweeping convex top arc, angled tapered sides, concave bottom arc, bamboo ribs, and brass *kaname* pivot; `goal`/`goalDone` → **Steep Pagoda-Roof *Ema* Trapezoid** with dramatic upturned *Irimoya* eaves, tapered walls, curved wooden base, and free-hanging *Shide* streamers; `self` → **Monumental *Katōmado* (火灯窓) Zen Temple Cusped Bell-Window** with pointed flame-ogee lotus arch and flared plinth; `default` → **True Organic Billowing *Yamato-e* Cloud (*Kumo-gata* 雲形)** with zero straight edges; `inset` → curved hand-brushed washi slip; `mention` → scalloped origami *Noshi* pouch.
+  - Replaced the flat rectangular Ukiyo-e bottom navigation bar with an arched vermilion & indigo ***Taiko-bashi* (太鼓橋) Wooden Drum Bridge** (`SVG_UKIYOE_BRIDGE_NAV`), and removed the overlapping corner *hanko* stamp on SVG-shaped cards.
 - **Content v1.96 (Instant OTA — Gallery-Grade Ukiyo-e Overhaul: 4 Distinct Edo Artifact Cards & Hiroshige Bokashi Sunset!):**
   - **4 Distinct Edo Artifact Card Silhouettes (`CardShapes.ts`):** Every card tier in `🌊 浮世繪` now renders as a distinct traditional Japanese physical object:
     - `featured` → **Shinto Shrine *Torii* Gate / Temple Nameboard (*Hengaku* 扁額)** with curved upturned vermilion *Kasagi* roof beam, sumi-ink ridge cap, twin vermilion pillars & gold studs.

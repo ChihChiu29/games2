@@ -17,6 +17,7 @@ import {
   SVG_STAINED_BG,
   SVG_UKIYOE_BG_TOP,
   SVG_UKIYOE_BG_WAVE,
+  SVG_UKIYOE_BRIDGE_NAV,
 } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
@@ -851,7 +852,33 @@ function PawPartyShell({
         enabled={!!(local.initialized && local.profile?.setupComplete)}
         onTick={() => tryFlushOutbox.current(true)}
       />
-      <View style={styles.bottomBar}>
+      <View
+        style={[
+          styles.bottomBar,
+          uiTheme === 'ukiyoe' && {
+            backgroundColor: 'transparent',
+            borderWidth: 0,
+            borderTopWidth: 0,
+            borderBottomWidth: 0,
+            borderColor: 'transparent',
+            elevation: 0,
+            paddingTop: 14,
+            overflow: 'visible',
+          },
+        ]}
+      >
+        {uiTheme === 'ukiyoe' && (
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: -8, left: -4, right: -4, bottom: -2 }}
+          >
+            <NativeSvg
+              xml={SVG_UKIYOE_BRIDGE_NAV}
+              scaleMode="stretch"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          </View>
+        )}
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
           { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: activeAvailableTickets },

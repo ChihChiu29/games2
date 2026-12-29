@@ -555,8 +555,8 @@ export function SurfaceCard({
               </View>
             </>
           )}
-          {/* Carved vermilion Hanko seal (落款印) stamped cleanly on scroll or Torii corner */}
-          {variant !== 'goal' && variant !== 'goalDone' && (
+          {/* Carved vermilion Hanko seal (落款印) only for fallback non-SVG cards */}
+          {!useSvgShape && variant !== 'goal' && variant !== 'goalDone' && (
             <View
               pointerEvents="none"
               style={{

@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.96",
+  "bundleVersion": "1.97",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "04b68ceba54743ffe15a5a1ac59262add17eeb9d9b6ba7125d2f46791f1b0a43",
-  "changelogEn": "Gallery-grade Ukiyo-e overhaul: Torii Gate nameboards, Shide-draped Ema plaques, Futai Master Kakemono scrolls, cloud-notched woodblock prints, Hiroshige Bokashi sunset sky & wave-crest progress bars!",
-  "changelogZh": "浮世繪主題全面昇華：鳥居扁額、紙垂繪馬、風帶金箔掛軸、雲角版畫卡片、廣重暈染夕陽天空與青海波進度條！"
+  "sha256": "5e2b0305a6499a563f67f2fc02ca0059fe81dea225cf58d812bce912159e4e3b",
+  "changelogEn": "Truly non-rectangular Ukiyo-e silhouettes: Folding Fan, Pagoda Ema, Katomado Bell-Window, Billowing Clouds & Taiko-bashi Bridge",
+  "changelogZh": "浮世繪全面去矩形化：展開摺扇、飛簷繪馬、禪寺火燈窗、雲形卡片與太鼓橋導覽列"
 }

@@ -395,6 +395,33 @@ export const PlatformBridge = {
     }
   },
 
+  /**
+   * v4.37+ whole-window AGSL RuntimeShader post-process effect (Android 13+ / API 33+).
+   * Accepts arbitrary AGSL source + float/vec uniforms from OTA JS; graceful no-op on older APKs/OS.
+   */
+  async setScreenShader(opts: {
+    enabled: boolean;
+    agsl?: string;
+    inputName?: string;
+    target?: 'content' | 'decor';
+    uniforms?: Record<string, number | number[]>;
+  }): Promise<{ ok: boolean; applied: boolean; supported: boolean }> {
+    if (!this.hasRpc()) return { ok: false, applied: false, supported: false };
+    try {
+      const res = await this.call<{ ok?: boolean; applied?: boolean; supported?: boolean }>(
+        'screen.setShader',
+        opts as unknown as Record<string, unknown>,
+      );
+      return {
+        ok: Boolean(res?.ok),
+        applied: Boolean(res?.applied),
+        supported: Boolean(res?.supported),
+      };
+    } catch {
+      return { ok: false, applied: false, supported: false };
+    }
+  },
+
   async playSfx(
     tone: 'pop' | 'chime' | 'sparkle' | 'fanfare' | 'tap' | 'page' | 'heart' = 'pop',
     volume = 0.35,

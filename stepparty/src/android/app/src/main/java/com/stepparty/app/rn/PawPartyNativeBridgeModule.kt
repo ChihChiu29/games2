@@ -569,7 +569,7 @@ class PawPartyNativeBridgeModule(
     fun platformCapabilities(promise: Promise) {
         promise.resolve(
             JSONObject().apply {
-                put("version", 4)
+                put("version", 5)
                 put("rpc", true)
                 put("auth", true)
                 put("firestore", true)
@@ -592,6 +592,9 @@ class PawPartyNativeBridgeModule(
                 put("shareImage", true)
                 put("saveImage", true)
                 put("clipboardGet", true)
+                put("screenShader", android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+                put("shaderView", android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+                put("pixelFont", true)
             }.toString(),
         )
     }

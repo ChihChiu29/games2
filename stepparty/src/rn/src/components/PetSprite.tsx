@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, type AppStateStatus, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, type AppStateStatus, Image, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
+import { getUiTheme, subscribeUiTheme } from '../theme';
+import { NativeShader, PIXEL_AGSL_SHADER } from './ui/NativeVisuals';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -113,6 +115,11 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   const isSingleRemote = !isCustom && !!resolvedFrame1 && !resolvedFrame2;
   const canAnimate = animate && !isCustom && !isSingleRemote;
   const [frame, setFrame] = useState<1 | 2>(1);
+  const [isPixelTheme, setIsPixelTheme] = useState<boolean>(() => getUiTheme() === 'pixel');
+
+  useEffect(() => {
+    return subscribeUiTheme(t => setIsPixelTheme(t === 'pixel'));
+  }, []);
 
   useEffect(() => {
     if (!canAnimate) {
@@ -124,6 +131,14 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
 
   const haloColor = !silhouette && rarity ? RARITY_HALO[rarity] : undefined;
   const bounceY = canAnimate && frame === 2 ? -2 : 0;
+  const spritePixelUniforms = isPixelTheme
+    ? {
+        pixelSize: Math.max(4, Math.round(PixelRatio.get() * 1.75)),
+        colorLevels: 20.0,
+        scanlineAlpha: 0.0,
+        alphaCutoff: 0.35,
+      }
+    : undefined;
 
   const imgStyle = [
     { width: size, height: size },
@@ -134,7 +149,12 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   // For remote 2-frame pets, keep both frames mounted and toggle opacity with fadeDuration=0 so they never flicker
   if (!isCustom && resolvedFrame1 && resolvedFrame2) {
     return (
-      <View style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}>
+      <NativeShader
+        enabled={isPixelTheme}
+        agsl={PIXEL_AGSL_SHADER}
+        uniforms={spritePixelUniforms}
+        style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}
+      >
         {haloColor && (
           <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
         )}
@@ -153,7 +173,7 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
         {silhouette && (
           <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
         )}
-      </View>
+      </NativeShader>
     );
   }
 
@@ -170,7 +190,12 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   }
 
   return (
-    <View style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}>
+    <NativeShader
+      enabled={isPixelTheme}
+      agsl={PIXEL_AGSL_SHADER}
+      uniforms={spritePixelUniforms}
+      style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}
+    >
       {haloColor && (
         <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
       )}
@@ -178,7 +203,7 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
       {silhouette && (
         <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
       )}
-    </View>
+    </NativeShader>
   );
 };
 

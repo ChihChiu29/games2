@@ -1023,6 +1023,46 @@ class GenericPlatformBridge(private val appContext: Context) {
                 }
                 JSONObject().put("ok", true).toString()
             }
+            "screen.setShader" -> withContext(Dispatchers.Main) {
+                val act = activity ?: return@withContext JSONObject()
+                    .put("ok", false)
+                    .put("applied", false)
+                    .put("supported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    .put("reason", "no_activity")
+                    .toString()
+                val targetName = args.optString("target", "content").trim().lowercase(Locale.US)
+                val targetView: android.view.View? = if (targetName == "decor") {
+                    act.window?.decorView
+                } else {
+                    act.findViewById(android.R.id.content)
+                }
+                if (targetView == null) {
+                    return@withContext JSONObject()
+                        .put("ok", false)
+                        .put("applied", false)
+                        .put("supported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                        .put("reason", "no_target_view")
+                        .toString()
+                }
+                val enabled = args.optBoolean("enabled", false)
+                val agsl = args.optString("agsl", "").ifBlank { null }
+                val inputName = args.optString("inputName", "content").ifBlank { "content" }
+                val uniforms = args.optJSONObject("uniforms")
+                val res = AgslShaderHelper.applyEffect(
+                    view = targetView,
+                    enabled = enabled,
+                    agslSource = agsl,
+                    inputName = inputName,
+                    uniforms = uniforms,
+                )
+                JSONObject().apply {
+                    put("ok", res.ok)
+                    put("applied", res.applied)
+                    put("supported", res.supported)
+                    put("sdkInt", Build.VERSION.SDK_INT)
+                    if (res.error != null) put("error", res.error)
+                }.toString()
+            }
             "clipboard.get" -> withContext(Dispatchers.Main) {
                 val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }

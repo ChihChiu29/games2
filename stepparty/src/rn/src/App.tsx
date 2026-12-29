@@ -3,16 +3,18 @@ import {
   ActivityIndicator,
   AppState,
   Image,
+  PixelRatio,
   Platform,
   SafeAreaView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { PIXEL_CITY_BG_URI } from './assets/pixelThemeAssets';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
-import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
+import { NativeGradient, NativeSvg, PIXEL_AGSL_SHADER } from './components/ui/NativeVisuals';
 import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
@@ -61,6 +63,36 @@ import {
   type UiTheme,
 } from './theme';
 import type { PawPartyState } from './types';
+
+// Global pixel-font hook: when the 'pixel' theme is active, every <Text> and <TextInput>
+// automatically renders with the bundled CJK+Latin Cubic 11 pixel font ('PixelFont' on Android).
+let pixelFontPatchInstalled = false;
+function installPixelFontPatch() {
+  if (pixelFontPatchInstalled) return;
+  pixelFontPatchInstalled = true;
+  const pixelFontFamily = Platform.OS === 'web' ? '"Courier New", monospace' : 'PixelFont';
+  const patchForwardRef = (comp: unknown) => {
+    try {
+      const target = comp as { render?: (...args: any[]) => any };
+      if (!target || typeof target.render !== 'function') return;
+      const origRender = target.render;
+      target.render = function patchedRender(props: any, ref: any) {
+        if (getUiTheme() === 'pixel' && props) {
+          const nextStyle = props.style
+            ? [props.style, { fontFamily: pixelFontFamily }]
+            : { fontFamily: pixelFontFamily };
+          return origRender.call(this, { ...props, style: nextStyle }, ref);
+        }
+        return origRender.call(this, props, ref);
+      };
+    } catch {
+      // Safe no-op if Text/TextInput is frozen in a future runtime
+    }
+  };
+  patchForwardRef(Text);
+  patchForwardRef(TextInput);
+}
+installPixelFontPatch();
 
 export default function App() {
   const [state, setState] = useState<PawPartyState | null>(null);
@@ -129,6 +161,31 @@ function PawPartyShell({
                 ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
                 : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
+  }, [uiTheme]);
+
+  // Apply whole-window GPU AGSL pixelation + Bayer dither + subtle CRT scanline shader
+  // when 'pixel' theme is active (APK v4.37+, Android 13+); cleanly disabled on all other themes.
+  useEffect(() => {
+    if (uiTheme === 'pixel') {
+      const dpr = PixelRatio.get();
+      const pixelSize = Math.max(2.5, Math.round(dpr * 1.15 * 2) / 2);
+      PlatformBridge.setScreenShader({
+        enabled: true,
+        agsl: PIXEL_AGSL_SHADER,
+        inputName: 'content',
+        uniforms: {
+          pixelSize,
+          colorLevels: 28.0,
+          scanlineAlpha: 0.06,
+          alphaCutoff: 0.0,
+        },
+      }).catch(() => {});
+    } else {
+      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
+    }
+    return () => {
+      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
+    };
   }, [uiTheme]);
 
   const dialog = useDialog();

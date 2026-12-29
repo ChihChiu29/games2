@@ -45,6 +45,16 @@ type NativeBlurNativeProps = {
   pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
 };
 
+type NativeShaderNativeProps = {
+  enabled?: boolean;
+  agsl?: string;
+  inputName?: string;
+  uniformsJson?: string;
+  style?: StyleProp<ViewStyle>;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+  children?: React.ReactNode;
+};
+
 function hasNativeViewManager(name: string): boolean {
   if (Platform.OS !== 'android') return false;
   try {
@@ -58,6 +68,7 @@ function hasNativeViewManager(name: string): boolean {
 export const HAS_NATIVE_SVG = hasNativeViewManager('PawSvgView');
 export const HAS_NATIVE_GRADIENT = hasNativeViewManager('PawGradientView');
 export const HAS_NATIVE_BLUR = hasNativeViewManager('PawBlurView');
+export const HAS_NATIVE_SHADER = hasNativeViewManager('PawShaderView');
 
 const PawSvgNative =
   HAS_NATIVE_SVG && requireNativeComponentSafe
@@ -70,6 +81,10 @@ const PawGradientNative =
 const PawBlurNative =
   HAS_NATIVE_BLUR && requireNativeComponentSafe
     ? requireNativeComponentSafe<NativeBlurNativeProps>('PawBlurView')
+    : null;
+const PawShaderNative =
+  HAS_NATIVE_SHADER && requireNativeComponentSafe
+    ? requireNativeComponentSafe<NativeShaderNativeProps>('PawShaderView')
     : null;
 
 export interface NativeSvgProps {
@@ -263,5 +278,89 @@ export const NativeBlur: React.FC<NativeBlurProps> = ({
         style,
       ]}
     />
+  );
+};
+
+/**
+ * OTA-tunable AGSL pixelation + ordered 4x4 Bayer dither + CRT scanline shader
+ * for Android 13+ RuntimeShader (`screen.setShader` & `PawShaderView`).
+ */
+export const PIXEL_AGSL_SHADER = `
+uniform shader content;
+uniform float2 iResolution;
+uniform float pixelSize;
+uniform float colorLevels;
+uniform float scanlineAlpha;
+uniform float alphaCutoff;
+
+half4 main(float2 fragCoord) {
+    float ps = max(1.0, pixelSize);
+    float2 cell = floor(fragCoord / ps);
+    float2 sampleCoord = clamp((cell + 0.5) * ps, float2(0.0), max(float2(1.0), iResolution - 1.0));
+    half4 col = content.eval(sampleCoord);
+
+    if (alphaCutoff > 0.001 && float(col.a) < alphaCutoff) {
+        return half4(0.0);
+    }
+
+    if (col.a > 0.01 && colorLevels > 1.5) {
+        float3 unpremul = clamp(float3(col.rgb) / float(col.a), 0.0, 1.0);
+        float lv = colorLevels - 1.0;
+        float2 b = mod(cell, 4.0);
+        float idx = b.x + b.y * 4.0;
+        float dither = (mod(idx * 5.0 + b.y * 3.0, 16.0) / 16.0 - 0.5) / lv;
+        float3 quant = clamp(floor((unpremul + dither) * lv + 0.5) / lv, 0.0, 1.0);
+        col.rgb = half3(quant * float(col.a));
+    }
+
+    if (scanlineAlpha > 0.001) {
+        float scan = mod(cell.y, 2.0);
+        col.rgb *= half(1.0 - scan * scanlineAlpha);
+    }
+    return col;
+}
+`;
+
+export interface NativeShaderProps {
+  enabled: boolean;
+  agsl?: string;
+  inputName?: string;
+  uniforms?: Record<string, number | number[]>;
+  style?: StyleProp<ViewStyle>;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+  children?: React.ReactNode;
+}
+
+/**
+ * Per-subtree AGSL RuntimeShader wrapper (APK v4.37+, Android 13+).
+ * Gracefully renders children inside a plain View on older APKs, Android <=12, or web.
+ */
+export const NativeShader: React.FC<NativeShaderProps> = ({
+  enabled,
+  agsl,
+  inputName = 'content',
+  uniforms,
+  style,
+  pointerEvents,
+  children,
+}) => {
+  if (enabled && PawShaderNative) {
+    return (
+      <PawShaderNative
+        enabled
+        agsl={agsl ?? PIXEL_AGSL_SHADER}
+        inputName={inputName}
+        uniformsJson={uniforms ? JSON.stringify(uniforms) : undefined}
+        style={style}
+        pointerEvents={pointerEvents}
+      >
+        {children}
+      </PawShaderNative>
+    );
+  }
+  return (
+    <View style={style} pointerEvents={pointerEvents}>
+      {children}
+    </View>
   );
 };

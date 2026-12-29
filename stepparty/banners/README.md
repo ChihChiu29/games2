@@ -21,6 +21,7 @@ stepparty/banners/
 | `2026-12-pusheen-cats/` | 🐱 Chubby Tabby Party (12 Pusheen-style chubby cats) | 12 | 12 | Active (`2026-12`) |
 | `2027-01-deepspace-pals/` | 🌌 Love & Deepspace Chibi (12 Q-version chibi leads) | 12 | 12 | Early Access (`kappa2`) |
 | `2027-01-starlight-fluff/` | ✨ Starlight Fluff Party (12 kemonomimi & pet-buddy chibis with original names) | 12 | 12 | Early Access (`cato`) |
+| `2027-01-onsen-shrine/` | ⛩️ Hatsumode & Winter Onsen (12 Japanese New Year shrine & hot-spring pets) | 12 | 12 | Ready for `2027-01` |
 | `starters/` | 🐾 Starter Pets (8 always-unlocked starters) | 8 | 8 | Always active |
 
 ## Switch or Restore a Banner Live (No APK Update Needed!)

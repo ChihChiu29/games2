@@ -1,4 +1,5 @@
 import React from 'react';
+import * as RN from 'react-native';
 import {
   Image,
   Platform,
@@ -6,8 +7,11 @@ import {
   UIManager,
   View,
   ViewStyle,
-  requireNativeComponent,
 } from 'react-native';
+
+const requireNativeComponentSafe = (
+  RN as unknown as { requireNativeComponent?: <P>(name: string) => React.ComponentType<P> }
+).requireNativeComponent;
 
 type NativeSvgNativeProps = {
   xml: string;
@@ -55,15 +59,18 @@ export const HAS_NATIVE_SVG = hasNativeViewManager('PawSvgView');
 export const HAS_NATIVE_GRADIENT = hasNativeViewManager('PawGradientView');
 export const HAS_NATIVE_BLUR = hasNativeViewManager('PawBlurView');
 
-const PawSvgNative = HAS_NATIVE_SVG
-  ? requireNativeComponent<NativeSvgNativeProps>('PawSvgView')
-  : null;
-const PawGradientNative = HAS_NATIVE_GRADIENT
-  ? requireNativeComponent<NativeGradientNativeProps>('PawGradientView')
-  : null;
-const PawBlurNative = HAS_NATIVE_BLUR
-  ? requireNativeComponent<NativeBlurNativeProps>('PawBlurView')
-  : null;
+const PawSvgNative =
+  HAS_NATIVE_SVG && requireNativeComponentSafe
+    ? requireNativeComponentSafe<NativeSvgNativeProps>('PawSvgView')
+    : null;
+const PawGradientNative =
+  HAS_NATIVE_GRADIENT && requireNativeComponentSafe
+    ? requireNativeComponentSafe<NativeGradientNativeProps>('PawGradientView')
+    : null;
+const PawBlurNative =
+  HAS_NATIVE_BLUR && requireNativeComponentSafe
+    ? requireNativeComponentSafe<NativeBlurNativeProps>('PawBlurView')
+    : null;
 
 export interface NativeSvgProps {
   xml: string;

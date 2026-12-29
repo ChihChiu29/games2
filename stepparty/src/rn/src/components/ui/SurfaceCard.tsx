@@ -1,6 +1,15 @@
 import React from 'react';
-import { StyleProp, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { COLORS, getUiTheme, styles } from '../../theme';
+import {
+  SVG_HAND_FLOWER,
+  SVG_HAND_HEART,
+  SVG_HAND_STAR,
+  SVG_RAINBOW_CORNER,
+  SVG_TORN_TAPE_PINK,
+  SVG_TORN_TAPE_YELLOW,
+} from './JournalSvgs';
+import { NativeGradient, NativeSvg } from './NativeVisuals';
 
 export type SurfaceCardVariant =
   | 'default'
@@ -139,66 +148,113 @@ export function SurfaceCard({
   const isSketch = getUiTheme() === 'sketch';
   const showTape = Boolean(tape) && isSketch;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
-  const tapeColor = tape === 'right' ? '#FFB5C8' : '#FDE97A';
+  const hasCornerSticker =
+    isSketch && !noPadding && (variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone');
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
     getVariantStyle(variant),
     noPadding && { padding: 0, overflow: 'hidden' },
-    showTape && { marginTop: 8, overflow: 'visible' },
+    (showTape || hasCornerSticker) && { overflow: 'visible' },
+    showTape && { marginTop: 8 },
     style,
   ];
 
   const content = (
     <>
+      {isSketch && variant === 'inset' && (
+        <NativeGradient
+          colors={['#F6F9FF', '#EBF2FF']}
+          angle={180}
+          cornerRadius={8}
+          noiseAlpha={0.06}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {showTape && (
-        /* Kawaii pastel doodle tape strip with crisp indigo ink outline */
+        /* Hand-drawn torn-edge SVG washi tape strip */
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: -10,
+            top: -12,
             left: 0,
             right: 0,
             alignItems: 'center',
-            zIndex: 2,
+            zIndex: 3,
           }}
         >
-          <View
-            style={{
-              width: 78,
-              height: 15,
-              borderRadius: 4,
-              backgroundColor: tapeColor,
-              borderWidth: 1.75,
-              borderColor: '#483D6B',
-              transform: [{ rotate: rotateDeg }],
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-evenly',
-            }}
-          >
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
+          <View style={{ width: 92, height: 21, transform: [{ rotate: rotateDeg }] }}>
+            <NativeSvg
+              xml={tape === 'right' ? SVG_TORN_TAPE_PINK : SVG_TORN_TAPE_YELLOW}
+              scaleMode="stretch"
+              style={{ width: 92, height: 21 }}
+            />
           </View>
         </View>
       )}
       {isSketch && variant === 'featured' && !noPadding && (
-        /* Cute corner thumbtack dots inspired by bullet journal note cards */
+        <>
+          {/* Hand-inked pastel rainbow peeking in the bottom-right corner */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              right: 2,
+              bottom: 2,
+              width: 72,
+              height: 44,
+              opacity: 0.42,
+            }}
+          >
+            <NativeSvg xml={SVG_RAINBOW_CORNER} style={{ width: 72, height: 44 }} />
+          </View>
+          {/* Hand-drawn yellow star sticker tucked at top-right */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -9,
+              right: 10,
+              width: 24,
+              height: 24,
+              zIndex: 3,
+              transform: [{ rotate: '10deg' }],
+            }}
+          >
+            <NativeSvg xml={SVG_HAND_STAR} style={{ width: 24, height: 24 }} />
+          </View>
+        </>
+      )}
+      {isSketch && variant === 'self' && !noPadding && (
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: 7,
-            left: 8,
-            right: 8,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
+            top: -8,
+            right: 10,
+            width: 22,
+            height: 22,
+            zIndex: 3,
+            transform: [{ rotate: '8deg' }],
           }}
         >
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#6E6299', borderWidth: 1, borderColor: '#483D6B' }} />
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#6E6299', borderWidth: 1, borderColor: '#483D6B' }} />
+          <NativeSvg xml={SVG_HAND_HEART} style={{ width: 22, height: 22 }} />
+        </View>
+      )}
+      {isSketch && (variant === 'goal' || variant === 'goalDone') && !noPadding && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: -9,
+            right: 10,
+            width: 22,
+            height: 22,
+            zIndex: 3,
+          }}
+        >
+          <NativeSvg xml={SVG_HAND_FLOWER} style={{ width: 22, height: 22 }} />
         </View>
       )}
       {children}

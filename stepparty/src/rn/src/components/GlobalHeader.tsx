@@ -5,6 +5,8 @@ import { PawPartyBridge } from '../nativeBridge';
 import { getUiTheme, styles as shared } from '../theme';
 import type { PawPartyState } from '../types';
 import { PetSprite } from './PetSprite';
+import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
+import { NativeSvg } from './ui/NativeVisuals';
 
 interface GlobalHeaderProps {
   state: PawPartyState;
@@ -29,6 +31,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           backgroundColor: '#FFFFFF',
           borderBottomColor: '#483D6B',
           borderBottomWidth: 2,
+          overflow: 'visible',
+          zIndex: 10,
         },
       ]}
     >
@@ -115,6 +119,21 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           <Text style={shared.iconPillText}>{state.isSyncing ? '⏳' : '↻'}</Text>
         </TouchableOpacity>
       </View>
+      {isSketch && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 6,
+            right: 6,
+            bottom: -10,
+            height: 16,
+            zIndex: 4,
+          }}
+        >
+          <NativeSvg xml={SVG_SPIRAL_BINDER} scaleMode="stretch" style={{ width: '100%', height: 16 }} />
+        </View>
+      )}
     </View>
   );
 }

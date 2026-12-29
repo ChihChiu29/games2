@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { COLORS, getUiTheme } from '../../theme';
+import { NativeGradient } from './NativeVisuals';
 
 export type ProgressBarVariant = 'goal' | 'rail' | 'compact';
 
@@ -73,13 +74,22 @@ export function ProgressBar({
           style={{
             height: '100%',
             width: `${pct}%`,
-            backgroundColor: color,
+            backgroundColor: isSketch ? 'transparent' : color,
             borderRadius: Math.max(2, radius - 2),
             paddingRight: isSketch ? 1.5 : 2,
             alignItems: 'flex-end',
             justifyContent: 'center',
+            overflow: 'hidden',
           }}
         >
+          {isSketch && (
+            <NativeGradient
+              colors={fillColor ? [fillColor, '#FDE97A'] : ['#FF9EBB', '#FDE97A', '#6EE0B8']}
+              angle={90}
+              noiseAlpha={0.07}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
           {isSketch ? (
             <View
               style={{
@@ -148,12 +158,22 @@ export function ProgressBar({
         style={{
           height: Math.max(2, h - (isSketch ? 4 : 2)),
           width: `${pct}%`,
-          backgroundColor: color,
+          backgroundColor: isSketch ? 'transparent' : color,
           borderRadius: Math.max(2, radius - 2),
           borderRightWidth: isSketch && pct > 0 && pct < 100 ? 1.75 : 0,
           borderRightColor: '#483D6B',
+          overflow: 'hidden',
         }}
-      />
+      >
+        {isSketch && (
+          <NativeGradient
+            colors={isGoal ? ['#FF9EBB', '#FDE97A', '#6EE0B8'] : [color, '#FDE97A']}
+            angle={90}
+            noiseAlpha={0.08}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+      </View>
       {isSketch && (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
           <View style={{ position: 'absolute', left: '25%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(72, 61, 107, 0.22)' }} />

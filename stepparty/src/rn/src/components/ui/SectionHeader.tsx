@@ -1,6 +1,8 @@
 import React from 'react';
-import { StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { getUiTheme, styles } from '../../theme';
+import { SVG_HAND_FLOWER, SVG_HAND_STAR, SVG_RIBBON_YELLOW, SVG_SQUIGGLE_LINE } from './JournalSvgs';
+import { NativeSvg } from './NativeVisuals';
 
 interface SectionHeaderProps {
   title: string;
@@ -8,7 +10,7 @@ interface SectionHeaderProps {
   large?: boolean;
   /** Optional right-side chip, badge, or action button. */
   right?: React.ReactNode;
-  /** Show the watercolor brush-stroke underline in Paper Journal ('sketch') theme. */
+  /** Show the hand-drawn sticker ribbon in Paper Journal ('sketch') theme. */
   accent?: boolean;
   accentWidth?: number;
   titleStyle?: StyleProp<TextStyle>;
@@ -16,7 +18,7 @@ interface SectionHeaderProps {
 }
 
 /**
- * Consistent section/card header with optional Paper Journal watercolor brush underline.
+ * Consistent section/card header with hand-drawn SVG sticker ribbon in Paper Journal ('sketch') theme.
  */
 export function SectionHeader({
   title,
@@ -34,25 +36,31 @@ export function SectionHeader({
     <View style={style}>
       <View style={styles.rowBetween}>
         {showStickerTag ? (
-          /* Bright sunshine-yellow bullet-journal sticker header tag */
+          /* Hand-drawn jagged yellow sticky-note SVG ribbon ("My Goals" / "To do List" style) */
           <View
             style={{
-              backgroundColor: '#FDE97A',
-              borderWidth: 1.75,
-              borderColor: '#483D6B',
-              borderBottomWidth: 3,
-              borderRadius: 8,
-              paddingHorizontal: 9,
-              paddingVertical: 3,
+              paddingHorizontal: 14,
+              paddingVertical: 5,
               alignSelf: 'flex-start',
               flexShrink: 1,
               marginRight: right ? 8 : 0,
+              flexDirection: 'row',
+              alignItems: 'center',
             }}
           >
+            <NativeSvg
+              xml={SVG_RIBBON_YELLOW}
+              scaleMode="stretch"
+              style={StyleSheet.absoluteFill}
+            />
+            <NativeSvg
+              xml={SVG_HAND_STAR}
+              style={{ width: 15, height: 15, marginRight: 5 }}
+            />
             <Text
               style={[
                 large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 15.5 : 14, color: '#352C52' },
+                { fontSize: large ? 15 : 13.5, color: '#352C52' },
                 titleStyle,
               ]}
               numberOfLines={1}
@@ -61,29 +69,31 @@ export function SectionHeader({
             </Text>
           </View>
         ) : (
-          <View style={[styles.rowCenter, right ? { flex: 1, marginRight: 8 } : null]}>
+          <View style={[right ? { flex: 1, marginRight: 8 } : null]}>
+            <View style={styles.rowCenter}>
+              {isSketch && (
+                <NativeSvg
+                  xml={SVG_HAND_FLOWER}
+                  style={{ width: 15, height: 15, marginRight: 5 }}
+                />
+              )}
+              <Text
+                style={[
+                  large ? styles.roomTitle : styles.sectionTitle,
+                  right ? { flexShrink: 1 } : null,
+                  titleStyle,
+                ]}
+              >
+                {title}
+              </Text>
+            </View>
             {isSketch && (
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: '#FF7597',
-                  borderWidth: 1.25,
-                  borderColor: '#483D6B',
-                  marginRight: 6,
-                }}
+              <NativeSvg
+                xml={SVG_SQUIGGLE_LINE}
+                scaleMode="stretch"
+                style={{ width: accentWidth ?? 72, height: 6, marginTop: 1, marginLeft: 18 }}
               />
             )}
-            <Text
-              style={[
-                large ? styles.roomTitle : styles.sectionTitle,
-                right ? { flexShrink: 1 } : null,
-                titleStyle,
-              ]}
-            >
-              {title}
-            </Text>
           </View>
         )}
         {right}

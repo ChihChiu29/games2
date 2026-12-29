@@ -111,6 +111,17 @@ function PawPartyShell({
     return subscribeUiTheme(t => setUiTheme(t));
   }, []);
 
+  // Sync Android system status/navigation bar colors with the active OTA theme (APK v4.36+)
+  useEffect(() => {
+    const barCfg =
+      uiTheme === 'sketch'
+        ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+        : uiTheme === 'classic'
+          ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+          : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
+    PlatformBridge.setSystemBars(barCfg).catch(() => {});
+  }, [uiTheme]);
+
   const dialog = useDialog();
   const notify = useNotify();
   const { local, gacha, postcards, room, updates } = useChannels(state);

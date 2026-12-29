@@ -52,10 +52,12 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(255, 251, 241, 0.93)',
-        borderColor: '#CEB99D',
-        borderBottomColor: '#BCA485',
-        borderRightColor: '#C9B599',
+        backgroundColor: 'rgba(255, 252, 243, 0.96)',
+        borderColor: '#C9B599',
+        borderBottomColor: '#B8A080',
+        borderRightColor: '#C3AE90',
+        borderLeftWidth: 4,
+        borderLeftColor: '#7DA87E',
       };
     case 'goalDone':
       if (isGlass) {
@@ -73,10 +75,12 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(237, 248, 240, 0.94)',
+        backgroundColor: 'rgba(238, 248, 238, 0.96)',
         borderColor: '#98C4AA',
         borderBottomColor: '#78AD8E',
         borderRightColor: '#8BB99E',
+        borderLeftWidth: 4,
+        borderLeftColor: '#4E9970',
       };
     case 'mention':
       if (isGlass) {
@@ -94,21 +98,24 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         };
       }
       return {
-        backgroundColor: 'rgba(255, 249, 232, 0.95)',
+        backgroundColor: 'rgba(255, 247, 224, 0.97)',
         borderColor: '#D6A640',
         borderBottomColor: '#B88928',
+        borderRightColor: '#C79834',
         borderWidth: 1.25,
+        borderLeftWidth: 4,
+        borderLeftColor: '#C98A28',
       };
     case 'inset':
       return {
-        backgroundColor: isSketch ? '#FAF4E8' : isClassic ? '#FAF3E9' : 'rgba(255, 252, 248, 0.54)',
-        borderColor: isSketch ? '#DDD0BC' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderBottomColor: isSketch ? '#D0C1AA' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
-        borderRightColor: isSketch ? '#D5C6B0' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        backgroundColor: isSketch ? '#F4EBDA' : isClassic ? '#FAF3E9' : 'rgba(255, 252, 248, 0.54)',
+        borderColor: isSketch ? '#CDBB9E' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        borderBottomColor: isSketch ? '#BFA98B' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
+        borderRightColor: isSketch ? '#C7B396' : isClassic ? '#E9D6C0' : 'rgba(255, 255, 255, 0.80)',
         borderWidth: isSketch ? 1 : 1.25,
-        borderBottomWidth: isSketch ? 1 : 1.25,
+        borderBottomWidth: isSketch ? 1.5 : 1.25,
         borderRightWidth: isSketch ? 1 : 1.25,
-        borderRadius: isSketch ? 8 : isClassic ? 14 : 16,
+        borderRadius: isSketch ? 6 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':

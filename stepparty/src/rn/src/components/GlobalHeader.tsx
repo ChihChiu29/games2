@@ -26,9 +26,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         headerStyles.bar,
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
-          backgroundColor: 'rgba(255, 253, 248, 0.94)',
-          borderBottomColor: '#D5C6B0',
-          borderBottomWidth: 1,
+          backgroundColor: 'rgba(250, 242, 227, 0.96)',
+          borderBottomColor: '#C5B195',
+          borderBottomWidth: 1.5,
         },
       ]}
     >
@@ -37,9 +37,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           style={[
             headerStyles.appIcon,
             isSketch && {
-              backgroundColor: '#FFFDF8',
-              borderColor: '#CEBFA9',
-              borderRadius: 8,
+              backgroundColor: '#FFFDF7',
+              borderColor: '#BFA98B',
+              borderBottomWidth: 2,
+              borderRadius: 7,
               borderWidth: 1,
             },
           ]}
@@ -66,9 +67,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FAF3E6',
-              borderColor: '#D5C6B0',
-              borderRadius: 10,
+              backgroundColor: '#FFFBF2',
+              borderColor: '#C9B69A',
+              borderBottomWidth: 2,
+              borderRadius: 8,
               borderWidth: 1,
             },
           ]}
@@ -83,9 +85,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FAF3E6',
-              borderColor: '#D5C6B0',
-              borderRadius: 10,
+              backgroundColor: '#FFFBF2',
+              borderColor: '#C9B69A',
+              borderBottomWidth: 2,
+              borderRadius: 8,
               borderWidth: 1,
             },
           ]}
@@ -100,9 +103,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             headerStyles.pill,
             isClassic && { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' },
             isSketch && {
-              backgroundColor: '#FAF3E6',
-              borderColor: '#D5C6B0',
-              borderRadius: 10,
+              backgroundColor: '#FFFBF2',
+              borderColor: '#C9B69A',
+              borderBottomWidth: 2,
+              borderRadius: 8,
               borderWidth: 1,
             },
           ]}

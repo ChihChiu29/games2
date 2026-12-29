@@ -163,16 +163,6 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
 };
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#FFFDF8',
-    borderRadius: 22,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: '#E9D6C0',
-    borderBottomWidth: 4,
-    borderBottomColor: '#D7BEA2',
-    marginBottom: 10,
-  },
   rangeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

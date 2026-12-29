@@ -18,7 +18,7 @@ import {
 } from '../services/coopGoalService';
 import { useOptimisticOverlay } from '../services/optimisticSync';
 import { useOtaCheeredIds } from '../services/socialService';
-import { COLORS, fmtNum, formatResetCountdown, getUiTheme, rankBadgeBg, styles } from '../theme';
+import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
 import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
 
 interface PartyTabProps {

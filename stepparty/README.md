@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.103 (Instant OTA — Stained Glass Gothic Cathedral Overhaul: Rose-Window & Lancet-Arch Cards, Vaulted Leaded-Glass Progress Bars & 5-Arch Triforium Nav Arcade!):**
+  - Rebuilt all `stained` card silhouettes in `CardShapes.ts` with zero rectangular corners: `featured` → Cathedral Rose-Window Crowned Gothic Arch, `goal`/`goalDone` → Gothic Trefoil-Crowned Pointed Lancet Window, `self` → Grand Cathedral Choir Ogee Arch & Rose Sanctum, `default` → Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window, `inset` → Pointed Mandorla leaded plaque, `mention` → Lancet-ended stained-glass banner.
+  - Replaced flat rectangular `stained` progress bars in `ProgressBar.tsx` with a **non-flat vaulted Gothic stained-glass lancet bar** (`buildStainedGlassProgressSvg`) of 12 faceted jewel panes (cobalt, emerald, amber, ruby) culminating in a glowing 8-petal Rose-Window medallion at `pct%`.
+  - Replaced boxy `stained` speech bubbles and bottom navigation with pointed Gothic mandorla speech scrolls (`SVG_STAINED_SPEECH_LANCET`) and a 5-Arch Cathedral Triforium Arcade (`SVG_STAINED_NAV_ARCADE`).
 - **Content v1.102 (Instant OTA — Celestial Layout Polish):**
   - Tightened `celestial` `featured` horizontal padding (`14px`) so `房間 WALKGROUP` renders cleanly without ellipsis on 720p phones, and widened `CyclingSpeechBubble` horizontal padding (`26px`) so emojis sit cleanly inside the curved starlight arc.
 - **Content v1.101 (Instant OTA — Celestial Signature-Shape Overhaul: Astrolabe Domes, Star-Gate Arches, Curved Comet-Orbit Progress Bars & Zodiac Nav Dome!):**

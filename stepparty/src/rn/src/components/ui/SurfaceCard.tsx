@@ -592,8 +592,8 @@ export function SurfaceCard({
               </View>
             </>
           )}
-          {/* Floating gothic rose-window medallion at top-right */}
-          {variant !== 'goal' && variant !== 'goalDone' && (
+          {/* Floating gothic rose-window medallion only for fallback non-SVG cards */}
+          {!useSvgShape && variant !== 'goal' && variant !== 'goalDone' && (
             <View
               pointerEvents="none"
               style={{ position: 'absolute', top: -11, right: 16, width: 24, height: 24, zIndex: 3 }}

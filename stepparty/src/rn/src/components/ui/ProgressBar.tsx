@@ -188,6 +188,92 @@ function buildCelestialOrbitProgressSvg(
   </svg>`;
 }
 
+/**
+ * Generates a NON-FLAT arched Gothic stained-glass lancet progress bar for the
+ * Stained Glass theme: a vaulted leaded-glass ribbon of faceted jewel panes
+ * (cobalt -> emerald -> amber -> ruby) that light up like sunlight streaming
+ * through cathedral glass, culminating in a glowing Rose-Window medallion at `pct%`.
+ */
+function buildStainedGlassProgressSvg(pct: number, variant: ProgressBarVariant): string {
+  const W = 300;
+  const H = variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20;
+  const startX = 10;
+  const endX = 290;
+  const span = endX - startX;
+  const baseY = H * 0.64;
+  const archLift = variant === 'goal' ? 6.5 : 4.8;
+  const halfH = variant === 'goal' ? 5.0 : 4.0;
+  const lead = '#1E1A28';
+  const palette = ['#2E75B8', '#2D8F6F', '#E6A635', '#C94262'];
+
+  const archY = (x: number) => {
+    const t = Math.max(0, Math.min(1, (x - startX) / span));
+    return baseY - archLift * Math.sin(Math.PI * t);
+  };
+
+  const clampedPct = Math.max(0, Math.min(100, pct));
+  const fillX = startX + (span * clampedPct) / 100;
+  const numPanes = 12;
+  const step = span / numPanes;
+
+  let panesSvg = '';
+  for (let i = 0; i < numPanes; i++) {
+    const x0 = startX + i * step;
+    const x1 = x0 + step;
+    const xm = (x0 + x1) / 2;
+    const y0 = archY(x0);
+    const y1 = archY(x1);
+    const lit = clampedPct > 0 && (xm <= fillX || (i === 0 && clampedPct > 0));
+    const paneFill = lit ? palette[i % palette.length] : '#EAE4D8';
+    const paneOpacity = lit ? '0.88' : '0.72';
+    const pts =
+      `${x0.toFixed(1)},${(y0 - halfH).toFixed(1)} ` +
+      `${x1.toFixed(1)},${(y1 - halfH).toFixed(1)} ` +
+      `${x1.toFixed(1)},${(y1 + halfH).toFixed(1)} ` +
+      `${x0.toFixed(1)},${(y0 + halfH).toFixed(1)}`;
+    panesSvg += `<polygon points="${pts}" fill="${paneFill}" fill-opacity="${paneOpacity}" stroke="${lead}" stroke-width="1.35"/>`;
+    if (lit) {
+      // Sunlit glass highlight streak along upper facet
+      panesSvg += `<line x1="${(x0 + 2).toFixed(1)}" y1="${(y0 - halfH + 2).toFixed(1)}" x2="${(x1 - 2).toFixed(1)}" y2="${(y1 - halfH + 2).toFixed(1)}" stroke="#FFFDF5" stroke-width="1.2" stroke-opacity="0.65" stroke-linecap="round"/>`;
+    }
+  }
+
+  // Pointed Gothic lancet end-caps at left & right of the vaulted bar
+  const yStart = archY(startX);
+  const yEnd = archY(endX);
+  const leftCap = `M 2,${yStart.toFixed(1)} L ${startX},${(yStart - halfH).toFixed(1)} L ${startX},${(yStart + halfH).toFixed(1)} Z`;
+  const rightCap = `M ${W - 2},${yEnd.toFixed(1)} L ${endX},${(yEnd - halfH).toFixed(1)} L ${endX},${(yEnd + halfH).toFixed(1)} Z`;
+
+  let roseSvg = '';
+  if (clampedPct > 0) {
+    const headX = Math.max(12, Math.min(288, fillX));
+    const headY = archY(headX);
+    const R = variant === 'goal' ? 7.8 : 6.4;
+    const r = R * 0.42;
+    const starPath =
+      `M ${headX.toFixed(1)},${(headY - R * 0.85).toFixed(1)} ` +
+      `L ${(headX + r * 0.55).toFixed(1)},${(headY - r * 0.55).toFixed(1)} ` +
+      `L ${(headX + R * 0.85).toFixed(1)},${headY.toFixed(1)} ` +
+      `L ${(headX + r * 0.55).toFixed(1)},${(headY + r * 0.55).toFixed(1)} ` +
+      `L ${headX.toFixed(1)},${(headY + R * 0.85).toFixed(1)} ` +
+      `L ${(headX - r * 0.55).toFixed(1)},${(headY + r * 0.55).toFixed(1)} ` +
+      `L ${(headX - R * 0.85).toFixed(1)},${headY.toFixed(1)} ` +
+      `L ${(headX - r * 0.55).toFixed(1)},${(headY - r * 0.55).toFixed(1)} Z`;
+    roseSvg = `
+      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="${R.toFixed(1)}" fill="#2E75B8" stroke="${lead}" stroke-width="1.6"/>
+      <path d="${starPath}" fill="#C94262" stroke="${lead}" stroke-width="0.9"/>
+      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="${(R * 0.30).toFixed(1)}" fill="#F4C44E" stroke="${lead}" stroke-width="0.9"/>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+    <path d="${leftCap}" fill="${clampedPct > 0 ? '#2E75B8' : '#EAE4D8'}" stroke="${lead}" stroke-width="1.35"/>
+    <path d="${rightCap}" fill="${clampedPct >= 100 ? '#C94262' : '#EAE4D8'}" stroke="${lead}" stroke-width="1.35"/>
+    ${panesSvg}
+    ${roseSvg}
+  </svg>`;
+}
+
 interface ProgressBarProps {
   /** Normalized progress in [0, 1] (values outside are clamped). */
   progress: number;
@@ -264,6 +350,27 @@ export function ProgressBar({
         ]}
       >
         <NativeSvg xml={orbitSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
+
+  if (isStained) {
+    // NON-FLAT vaulted Gothic stained-glass lancet progress bar with rose-window head!
+    const glassH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
+    const glassSvg = buildStainedGlassProgressSvg(pct, variant);
+    return (
+      <View
+        style={[
+          {
+            height: glassH,
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            marginTop: variant === 'goal' ? 6 : 0,
+          },
+          style,
+        ]}
+      >
+        <NativeSvg xml={glassSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
       </View>
     );
   }

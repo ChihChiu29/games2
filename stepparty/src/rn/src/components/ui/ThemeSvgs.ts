@@ -550,3 +550,36 @@ export const SVG_STAINED_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" view
   <rect x="60" y="1.5" width="28" height="4" fill="#F2B830"/>
   <rect x="91" y="1.5" width="27" height="4" fill="#1E9B5B"/>
 </svg>`;
+
+/** Pointed Gothic mandorla / vesica-piscis leaded-glass speech scroll for Stained Glass. */
+export const SVG_STAINED_SPEECH_LANCET = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 34">
+  <path d="M 3,17 L 18,4 Q 120,1 222,4 L 237,17 L 222,30 Q 120,33 18,30 Z" fill="#FFFDF7" fill-opacity="0.92" stroke="#1E1A28" stroke-width="1.8"/>
+  <polygon points="3,17 18,4 22,17 18,30" fill="#2E75B8" fill-opacity="0.34" stroke="#1E1A28" stroke-width="1.1"/>
+  <polygon points="237,17 222,4 218,17 222,30" fill="#C94262" fill-opacity="0.34" stroke="#1E1A28" stroke-width="1.1"/>
+  <circle cx="13" cy="17" r="2" fill="#E6A635" stroke="#1E1A28" stroke-width="0.9"/>
+  <circle cx="227" cy="17" r="2" fill="#E6A635" stroke="#1E1A28" stroke-width="0.9"/>
+</svg>`;
+
+/** Cathedral Triforium 5-Arch Gothic Arcade for Stained Glass bottom navigation bar. */
+export const SVG_STAINED_NAV_ARCADE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 78">
+  <!-- Five pointed Gothic lancet arches spanning the 5 bottom nav tabs -->
+  <path d="M 0,78 L 0,20 Q 18,6 36,3 Q 54,6 72,20 Q 90,6 108,3 Q 126,6 144,20 Q 162,6 180,2 Q 198,6 216,20 Q 234,6 252,3 Q 270,6 288,20 Q 306,6 324,3 Q 342,6 360,20 L 360,78 Z" fill="#FCF8F0" fill-opacity="0.96" stroke="#1E1A28" stroke-width="2.2"/>
+  <!-- Translucent jewel stained-glass spandrels between the Gothic arches -->
+  <polygon points="72,20 62,11 72,6 82,11" fill="#2E75B8" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
+  <polygon points="144,20 134,11 144,6 154,11" fill="#C94262" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
+  <polygon points="216,20 206,11 216,6 226,11" fill="#2D8F6F" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
+  <polygon points="288,20 278,11 288,6 298,11" fill="#E6A635" fill-opacity="0.56" stroke="#1E1A28" stroke-width="1.1"/>
+  <!-- Tiny glowing jewel keystones crowning each of the 5 arches -->
+  <circle cx="36" cy="9" r="2.6" fill="#2E75B8" stroke="#1E1A28" stroke-width="1"/>
+  <circle cx="108" cy="9" r="2.6" fill="#C94262" stroke="#1E1A28" stroke-width="1"/>
+  <circle cx="180" cy="8.5" r="3.4" fill="#E6A635" stroke="#1E1A28" stroke-width="1.1"/>
+  <circle cx="252" cy="9" r="2.6" fill="#2D8F6F" stroke="#1E1A28" stroke-width="1"/>
+  <circle cx="324" cy="9" r="2.6" fill="#2E75B8" stroke="#1E1A28" stroke-width="1"/>
+  <!-- Subtle leaded mullion vertical ticks -->
+  <g stroke="#1E1A28" stroke-width="1" stroke-opacity="0.22">
+    <line x1="72" y1="20" x2="72" y2="74"/>
+    <line x1="144" y1="20" x2="144" y2="74"/>
+    <line x1="216" y1="20" x2="216" y2="74"/>
+    <line x1="288" y1="20" x2="288" y2="74"/>
+  </g>
+</svg>`;

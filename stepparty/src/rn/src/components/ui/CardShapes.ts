@@ -88,14 +88,23 @@ export function getCardShapeMinPadding(
     return { paddingTop: 22, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
   }
   if (theme === 'stained') {
+    if (variant === 'featured') {
+      // Cathedral Rose-Window Crowned Gothic Arch (14px side padding keeps full room title intact)
+      return { paddingTop: 32, paddingBottom: 20, paddingLeft: 14, paddingRight: 14 };
+    }
     if (variant === 'goal' || variant === 'goalDone') {
-      return { paddingTop: 25, paddingBottom: 15, paddingLeft: 17, paddingRight: 17 };
+      // Gothic Trefoil-Crowned Pointed Lancet Window
+      return { paddingTop: 30, paddingBottom: 18, paddingLeft: 18, paddingRight: 18 };
+    }
+    if (variant === 'self') {
+      // Grand Cathedral Choir Ogee Arch & Rose Sanctum
+      return { paddingTop: 34, paddingBottom: 20, paddingLeft: 20, paddingRight: 20 };
     }
     if (variant === 'mention') {
-      return { paddingTop: 13, paddingBottom: 13, paddingLeft: 15, paddingRight: 15 };
+      return { paddingTop: 14, paddingBottom: 14, paddingLeft: 18, paddingRight: 18 };
     }
-    // Cathedral chamfered leaded-glass panel
-    return { paddingTop: 15, paddingBottom: 15, paddingLeft: 18, paddingRight: 18 };
+    // Default: Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window
+    return { paddingTop: 24, paddingBottom: 20, paddingLeft: 18, paddingRight: 18 };
   }
   return { paddingTop: 12, paddingBottom: 12, paddingLeft: 14, paddingRight: 14 };
 }
@@ -627,75 +636,204 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
 }
 
 // ============================================================================
-// 4. ⛪ STAINED GLASS (Gothic Lancet Arch & Chamfered Cathedral Leaded Panel)
+// 4. ⛪ STAINED GLASS — NON-RECTANGULAR GOTHIC LANCET ARCHES & ROSE WINDOWS!
+//    featured -> Cathedral Rose-Window Crowned Gothic Arch
+//    goal     -> Gothic Trefoil-Crowned Pointed Lancet Window
+//    self     -> Grand Cathedral Choir Ogee Arch & Rose Sanctum
+//    default  -> Pointed Gothic Lancet-Arch & Trefoil-Footed Window (zero box corners)
+//    inset    -> Pointed Gothic Mandorla / Vesica-Piscis Leaded Plaque
+//    mention  -> Diamond-Ended Stained-Glass Banner
 // ============================================================================
 function buildStainedShape(variant: SurfaceCardVariant, W: number, H: number): string {
   const cx = W / 2;
-  const lead = '#231D29';
+  const cy = H / 2;
+  const lead = '#1E1A28';
+  const ruby = '#C94262';
+  const cobalt = '#2E75B8';
+  const emerald = '#2D8F6F';
+  const amber = '#E6A635';
 
-  if (variant === 'inset' || variant === 'mention') {
-    const c = 8;
-    const fill = variant === 'mention' ? '#FFF0F3' : '#FAF5EB';
-    const pts = `${c},2 ${W - c},2 ${W - 2},${c} ${W - 2},${H - c} ${W - c},${H - 2} ${c},${H - 2} 2,${H - c} 2,${c}`;
+  // Helper: 8-petal Gothic stained-glass rose-window medallion centered at (rx, ry)
+  const roseWindow = (rx: number, ry: number, R: number) => {
+    const rMid = R * 0.52;
+    const rCore = R * 0.28;
+    const star =
+      `M ${fmt(rx)},${fmt(ry - R * 0.88)} L ${fmt(rx + rMid * 0.48)},${fmt(ry - rMid * 0.48)} ` +
+      `L ${fmt(rx + R * 0.88)},${fmt(ry)} L ${fmt(rx + rMid * 0.48)},${fmt(ry + rMid * 0.48)} ` +
+      `L ${fmt(rx)},${fmt(ry + R * 0.88)} L ${fmt(rx - rMid * 0.48)},${fmt(ry + rMid * 0.48)} ` +
+      `L ${fmt(rx - R * 0.88)},${fmt(ry)} L ${fmt(rx - rMid * 0.48)},${fmt(ry - rMid * 0.48)} Z`;
+    return `
+      <circle cx="${fmt(rx)}" cy="${fmt(ry)}" r="${fmt(R)}" fill="${cobalt}" fill-opacity="0.72" stroke="${lead}" stroke-width="1.8"/>
+      <path d="${star}" fill="${ruby}" fill-opacity="0.82" stroke="${lead}" stroke-width="1.1"/>
+      <circle cx="${fmt(rx)}" cy="${fmt(ry)}" r="${fmt(rCore)}" fill="${amber}" fill-opacity="0.95" stroke="${lead}" stroke-width="1.1"/>
+    `;
+  };
+
+  if (variant === 'inset') {
+    // Pointed Gothic Mandorla / Vesica-Piscis Leaded Plaque
+    const p =
+      `M 3,${fmt(cy)} Q 12,4 ${fmt(cx)},3 Q ${W - 12},4 ${W - 3},${fmt(cy)} ` +
+      `Q ${W - 12},${H - 4} ${fmt(cx)},${H - 3} Q 12,${H - 4} 3,${fmt(cy)} Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <polygon points="${pts}" fill="${fill}" fill-opacity="0.93" stroke="${lead}" stroke-width="1.8"/>
+      <path d="${p}" transform="translate(0,2)" fill="${lead}" fill-opacity="0.16"/>
+      <path d="${p}" fill="#FCF8F0" fill-opacity="0.94" stroke="${lead}" stroke-width="1.8"/>
+      <polygon points="3,${fmt(cy)} 14,${fmt(Math.max(5, cy - 8))} 14,${fmt(Math.min(H - 5, cy + 8))}" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
+      <polygon points="${W - 3},${fmt(cy)} ${W - 14},${fmt(Math.max(5, cy - 8))} ${W - 14},${fmt(Math.min(H - 5, cy + 8))}" fill="${ruby}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
+    </svg>`;
+  }
+
+  if (variant === 'mention') {
+    // Pointed Lancet-Ended Stained-Glass Banner
+    const p =
+      `M 2,${fmt(cy)} L 14,4 Q ${fmt(cx)},1 ${W - 14},4 L ${W - 2},${fmt(cy)} ` +
+      `L ${W - 14},${H - 4} Q ${fmt(cx)},${H - 1} 14,${H - 4} Z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${p}" transform="translate(0,2)" fill="${lead}" fill-opacity="0.18"/>
+      <path d="${p}" fill="#FFF6EC" fill-opacity="0.95" stroke="${lead}" stroke-width="1.9"/>
+      <polygon points="2,${fmt(cy)} 14,4 18,${fmt(cy)} 14,${H - 4}" fill="${amber}" fill-opacity="0.46" stroke="${lead}" stroke-width="1.2"/>
+      <polygon points="${W - 2},${fmt(cy)} ${W - 14},4 ${W - 18},${fmt(cy)} ${W - 14},${H - 4}" fill="${ruby}" fill-opacity="0.38" stroke="${lead}" stroke-width="1.2"/>
+    </svg>`;
+  }
+
+  if (variant === 'featured') {
+    // Cathedral Rose-Window Crowned Gothic Arch with jewel-toned lancet spandrels & scalloped sill
+    const springY = Math.min(26, Math.max(16, H * 0.24));
+    const arch =
+      `M ${fmt(cx)},3 ` +
+      `Q ${fmt(cx + W * 0.24)},5 ${fmt(W - 14)},${fmt(springY - 6)} ` +
+      `Q ${W - 3},${fmt(springY)} ${W - 4},${fmt(springY + 12)} ` +
+      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 16} ` +
+      `Q ${W - 12},${H - 4} ${fmt(W - 28)},${H - 5} ` +
+      `Q ${fmt(cx)},${H - 1} 28,${H - 5} ` +
+      `Q 12,${H - 4} 5,${H - 16} ` +
+      `Q 2,${fmt(cy)} 4,${fmt(springY + 12)} ` +
+      `Q 3,${fmt(springY)} 14,${fmt(springY - 6)} ` +
+      `Q ${fmt(cx - W * 0.24)},5 ${fmt(cx)},3 Z`;
+    const crownLineY = fmt(springY + 2);
+    const leftSpandrel = `M 5,${crownLineY} Q 8,${fmt(springY - 6)} ${fmt(cx - 18)},8 L ${fmt(cx - 14)},${crownLineY} Z`;
+    const rightSpandrel = `M ${W - 5},${crownLineY} Q ${W - 8},${fmt(springY - 6)} ${fmt(cx + 18)},8 L ${fmt(cx + 14)},${crownLineY} Z`;
+    const innerArch =
+      `M ${fmt(cx)},10 Q ${fmt(cx + W * 0.24)},12 ${W - 10},${fmt(springY + 10)} ` +
+      `L ${W - 10},${H - 16} Q ${fmt(cx)},${H - 7} 10,${H - 16} L 10,${fmt(springY + 10)} ` +
+      `Q ${fmt(cx - W * 0.24)},12 ${fmt(cx)},10 Z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${arch}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
+      <path d="${arch}" fill="#FDF9F1" fill-opacity="0.95"/>
+      <!-- Translucent jewel stained-glass spandrels in the Gothic arch crown -->
+      <path d="${leftSpandrel}" fill="${cobalt}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
+      <path d="${rightSpandrel}" fill="${emerald}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
+      <!-- Subtle stained-glass diamond quarries at bottom corners -->
+      <polygon points="5,${H - 16} 22,${H - 5} 14,${H - 18}" fill="${ruby}" fill-opacity="0.26" stroke="${lead}" stroke-width="1.1"/>
+      <polygon points="${W - 5},${H - 16} ${W - 22},${H - 5} ${W - 14},${H - 18}" fill="${amber}" fill-opacity="0.34" stroke="${lead}" stroke-width="1.1"/>
+      <!-- Lead came crown transom & inner mullion -->
+      <path d="M 5,${crownLineY} Q ${fmt(cx)},${fmt(springY - 3)} ${W - 5},${crownLineY}" fill="none" stroke="${lead}" stroke-width="1.5"/>
+      <path d="${innerArch}" fill="none" stroke="${lead}" stroke-width="0.9" stroke-opacity="0.35"/>
+      <path d="${arch}" fill="none" stroke="${lead}" stroke-width="2.4"/>
+      <!-- Glowing stained-glass Rose-Window medallion crowning the apex -->
+      ${roseWindow(cx, 12.5, 9.5)}
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // True Cathedral Pointed Gothic Lancet Arch Window with jewel-toned crown panes
-    const springY = 20;
-    const fill = variant === 'goalDone' ? '#F1FBF3' : '#FCF7EE';
+    // Gothic Trefoil-Crowned Pointed Lancet Window
+    const springY = Math.min(26, Math.max(16, H * 0.24));
+    const fill = variant === 'goalDone' ? '#F2FBF4' : '#FDF8EE';
     const arch =
-      `M ${cx},2 ` +
-      `Q ${cx + W * 0.28},5 ${W - 3},${springY} ` +
-      `L ${W - 3},${H - 4} L 3,${H - 4} L 3,${springY} ` +
-      `Q ${cx - W * 0.28},5 ${cx},2 Z`;
+      `M ${fmt(cx)},2 ` +
+      `C ${fmt(cx + W * 0.16)},3 ${fmt(cx + W * 0.34)},8 ${W - 4},${fmt(springY)} ` +
+      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 14} ` +
+      `Q ${W - 12},${H - 4} ${fmt(W - 26)},${H - 5} ` +
+      `Q ${fmt(cx)},${H - 1} 26,${H - 5} ` +
+      `Q 12,${H - 4} 5,${H - 14} ` +
+      `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
+      `C ${fmt(cx - W * 0.34)},8 ${fmt(cx - W * 0.16)},3 ${fmt(cx)},2 Z`;
     const crownBand =
-      `M ${cx},2 ` +
-      `Q ${cx + W * 0.28},5 ${W - 3},${springY} ` +
-      `L ${W - 3},${springY + 4} L 3,${springY + 4} L 3,${springY} ` +
-      `Q ${cx - W * 0.28},5 ${cx},2 Z`;
+      `M ${fmt(cx)},2 C ${fmt(cx + W * 0.16)},3 ${fmt(cx + W * 0.34)},8 ${W - 4},${fmt(springY)} ` +
+      `L ${W - 4},${fmt(springY + 4)} Q ${fmt(cx)},${fmt(springY - 1)} 4,${fmt(springY + 4)} ` +
+      `L 4,${fmt(springY)} C ${fmt(cx - W * 0.34)},8 ${fmt(cx - W * 0.16)},3 ${fmt(cx)},2 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
       <path d="${arch}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
-      <path d="${arch}" fill="${fill}" fill-opacity="0.94"/>
-      <!-- Jewel-toned stained glass crown segments -->
-      <path d="${crownBand}" fill="#3B82C4" fill-opacity="0.26"/>
-      <polygon points="${cx},2 ${cx + 42},10 ${cx + 26},${springY + 4} ${cx - 26},${springY + 4} ${cx - 42},10" fill="#D94E6A" fill-opacity="0.24"/>
-      <polygon points="${cx},2 ${cx + 16},14 ${cx},${springY + 4} ${cx - 16},14" fill="#F2B84B" fill-opacity="0.34"/>
-      <!-- Lead came dividers in the arch crown -->
-      <line x1="3" y1="${springY + 4}" x2="${W - 3}" y2="${springY + 4}" stroke="${lead}" stroke-width="1.6"/>
-      <line x1="${cx}" y1="2" x2="${cx}" y2="${springY + 4}" stroke="${lead}" stroke-width="1.3"/>
-      <line x1="${cx - 42}" y1="10" x2="${cx - 26}" y2="${springY + 4}" stroke="${lead}" stroke-width="1.2"/>
-      <line x1="${cx + 42}" y1="10" x2="${cx + 26}" y2="${springY + 4}" stroke="${lead}" stroke-width="1.2"/>
+      <path d="${arch}" fill="${fill}" fill-opacity="0.95"/>
+      <!-- Jewel-toned Gothic trefoil stained-glass crown panes -->
+      <path d="${crownBand}" fill="${cobalt}" fill-opacity="0.26"/>
+      <polygon points="${fmt(cx)},2 ${fmt(cx + 46)},10 ${fmt(cx + 28)},${fmt(springY + 2)} ${fmt(cx - 28)},${fmt(springY + 2)} ${fmt(cx - 46)},10" fill="${ruby}" fill-opacity="0.26"/>
+      <polygon points="${fmt(cx)},2 ${fmt(cx + 18)},13 ${fmt(cx)},${fmt(springY + 2)} ${fmt(cx - 18)},13" fill="${amber}" fill-opacity="0.40"/>
+      <!-- Lead came dividers in the Gothic crown -->
+      <path d="M 4,${fmt(springY + 4)} Q ${fmt(cx)},${fmt(springY - 1)} ${W - 4},${fmt(springY + 4)}" fill="none" stroke="${lead}" stroke-width="1.6"/>
+      <line x1="${fmt(cx)}" y1="2" x2="${fmt(cx)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.3"/>
+      <line x1="${fmt(cx - 46)}" y1="10" x2="${fmt(cx - 28)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.2"/>
+      <line x1="${fmt(cx + 46)}" y1="10" x2="${fmt(cx + 28)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.2"/>
+      <!-- Trefoil emerald & gold bottom corner quarries -->
+      <polygon points="5,${H - 14} 22,${H - 5} 14,${H - 17}" fill="${emerald}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
+      <polygon points="${W - 5},${H - 14} ${W - 22},${H - 5} ${W - 14},${H - 17}" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
       <!-- Outer heavy lead came frame -->
       <path d="${arch}" fill="none" stroke="${lead}" stroke-width="2.4"/>
+      <circle cx="${fmt(cx)}" cy="12" r="4.2" fill="${amber}" stroke="${lead}" stroke-width="1.3"/>
     </svg>`;
   }
 
-  // Default / Featured / Self: Stepped-Shoulder Cathedral Leaded Glass Panel with Jewel Corner Quarries
-  const c = 14;
-  const fill = variant === 'self' ? '#FFF9EE' : '#FCF7EF';
-  const outer =
-    `M ${c},2 L ${W - c},2 L ${W - 2},${c} ` +
-    `L ${W - 2},${H - c} L ${W - c},${H - 2} ` +
-    `L ${c},${H - 2} L 2,${H - c} L 2,${c} Z`;
-  const inner =
-    `M ${c + 5},7 L ${W - c - 5},7 L ${W - 7},${c + 5} ` +
-    `L ${W - 7},${H - c - 5} L ${W - c - 5},${H - 7} ` +
-    `L ${c + 5},${H - 7} L 7,${H - c - 5} L 7,${c + 5} Z`;
+  if (variant === 'self') {
+    // Grand Cathedral Choir Ogee Arch & Rose Sanctum
+    const springY = Math.min(30, Math.max(18, H * 0.14));
+    const ogee =
+      `M ${fmt(cx)},3 ` +
+      `C ${fmt(cx + 22)},3 ${fmt(cx + 38)},14 ${fmt(cx + 68)},14 ` +
+      `Q ${fmt(W - 24)},14 ${W - 4},${fmt(springY)} ` +
+      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 16} ` +
+      `Q ${W - 14},${H - 4} ${fmt(W - 30)},${H - 5} ` +
+      `Q ${fmt(cx)},${H - 1} 30,${H - 5} ` +
+      `Q 14,${H - 4} 5,${H - 16} ` +
+      `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
+      `Q 24,14 ${fmt(cx - 68)},14 ` +
+      `C ${fmt(cx - 38)},14 ${fmt(cx - 22)},3 ${fmt(cx)},3 Z`;
+    const innerMullion =
+      `M 10,${fmt(springY + 6)} L 10,${H - 16} Q ${fmt(cx)},${H - 8} ${W - 10},${H - 16} L ${W - 10},${fmt(springY + 6)}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${ogee}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
+      <path d="${ogee}" fill="#FFFBF2" fill-opacity="0.96"/>
+      <!-- Glowing stained-glass choir shoulder panes -->
+      <path d="M 4,${fmt(springY)} Q 24,14 ${fmt(cx - 42)},14 L ${fmt(cx - 34)},${fmt(springY + 2)} L 4,${fmt(springY + 4)} Z" fill="${cobalt}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
+      <path d="M ${W - 4},${fmt(springY)} Q ${W - 24},14 ${fmt(cx + 42)},14 L ${fmt(cx + 34)},${fmt(springY + 2)} L ${W - 4},${fmt(springY + 4)} Z" fill="${ruby}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
+      <!-- Subtle stained-glass cathedral rose watermark behind the runner -->
+      <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(Math.min(W, H) * 0.28)}" fill="none" stroke="${cobalt}" stroke-width="0.9" stroke-opacity="0.12"/>
+      <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(Math.min(W, H) * 0.16)}" fill="none" stroke="${amber}" stroke-width="0.9" stroke-opacity="0.14"/>
+      <!-- Bottom jewel quarries -->
+      <polygon points="5,${H - 16} 26,${H - 5} 16,${H - 18}" fill="${emerald}" fill-opacity="0.32" stroke="${lead}" stroke-width="1.2"/>
+      <polygon points="${W - 5},${H - 16} ${W - 26},${H - 5} ${W - 16},${H - 18}" fill="${amber}" fill-opacity="0.38" stroke="${lead}" stroke-width="1.2"/>
+      <!-- Inner Gothic mullion & heavy outer lead came -->
+      <path d="${innerMullion}" fill="none" stroke="${lead}" stroke-width="1" stroke-opacity="0.34"/>
+      <path d="${ogee}" fill="none" stroke="${lead}" stroke-width="2.5"/>
+      <!-- Grand 8-petal Rose-Window Medallion at apex -->
+      ${roseWindow(cx, 13.5, 10.5)}
+    </svg>`;
+  }
+
+  // Default: Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window (ZERO box corners!)
+  const springY = Math.min(22, Math.max(14, H * 0.14));
+  const lancet =
+    `M ${fmt(cx)},3 ` +
+    `Q ${fmt(cx + W * 0.28)},5 ${W - 4},${fmt(springY)} ` +
+    `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 14} ` +
+    `Q ${W - 14},${H - 4} ${fmt(W - 26)},${H - 5} ` +
+    `Q ${fmt(cx)},${H - 1} 26,${H - 5} ` +
+    `Q 14,${H - 4} 5,${H - 14} ` +
+    `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
+    `Q ${fmt(cx - W * 0.28)},5 ${fmt(cx)},3 Z`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${outer}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.20"/>
-    <path d="${outer}" fill="${fill}" fill-opacity="0.94"/>
-    <!-- Translucent jewel-toned corner quarry panes -->
-    <polygon points="${c},2 ${c + 16},2 ${c + 5},7 7,${c + 5} 2,${c + 16} 2,${c}" fill="#C94262" fill-opacity="0.34" stroke="${lead}" stroke-width="1.2"/>
-    <polygon points="${W - c},2 ${W - c - 16},2 ${W - c - 5},7 ${W - 7},${c + 5} ${W - 2},${c + 16} ${W - 2},${c}" fill="#2E75B8" fill-opacity="0.34" stroke="${lead}" stroke-width="1.2"/>
-    <polygon points="${c},${H - 2} ${c + 16},${H - 2} ${c + 5},${H - 7} 7,${H - c - 5} 2,${H - c - 16} 2,${H - c}" fill="#2D8F6F" fill-opacity="0.32" stroke="${lead}" stroke-width="1.2"/>
-    <polygon points="${W - c},${H - 2} ${W - c - 16},${H - 2} ${W - c - 5},${H - 7} ${W - 7},${H - c - 5} ${W - 2},${H - c - 16} ${W - 2},${H - c}" fill="#E6A635" fill-opacity="0.36" stroke="${lead}" stroke-width="1.2"/>
-    <!-- Inner lead came border -->
-    <path d="${inner}" fill="none" stroke="${lead}" stroke-width="1.1" stroke-opacity="0.52"/>
-    <!-- Outer heavy lead came border -->
-    <path d="${outer}" fill="none" stroke="${lead}" stroke-width="2.3"/>
+    <path d="${lancet}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.20"/>
+    <path d="${lancet}" fill="#FDF8F0" fill-opacity="0.95"/>
+    <!-- Translucent stained-glass lancet corner panes -->
+    <path d="M 4,${fmt(springY)} Q 22,9 46,7 L 36,${fmt(springY + 2)} L 4,${fmt(springY + 4)} Z" fill="${ruby}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
+    <path d="M ${W - 4},${fmt(springY)} Q ${W - 22},9 ${W - 46},7 L ${W - 36},${fmt(springY + 2)} L ${W - 4},${fmt(springY + 4)} Z" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
+    <polygon points="5,${H - 14} 24,${H - 5} 15,${H - 17}" fill="${emerald}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
+    <polygon points="${W - 5},${H - 14} ${W - 24},${H - 5} ${W - 15},${H - 17}" fill="${amber}" fill-opacity="0.36" stroke="${lead}" stroke-width="1.2"/>
+    <!-- Subtle inner Gothic lead tracery -->
+    <path d="M 10,${fmt(springY + 6)} L 10,${H - 16} Q ${fmt(cx)},${H - 8} ${W - 10},${H - 16} L ${W - 10},${fmt(springY + 6)}" fill="none" stroke="${lead}" stroke-width="0.9" stroke-opacity="0.34"/>
+    <!-- Heavy outer lead came outline -->
+    <path d="${lancet}" fill="none" stroke="${lead}" stroke-width="2.3"/>
+    <!-- Jewel apex keystone diamond -->
+    <polygon points="${fmt(cx)},1 ${fmt(cx + 8)},7 ${fmt(cx)},13 ${fmt(cx - 8)},7" fill="${amber}" stroke="${lead}" stroke-width="1.3"/>
+    <circle cx="${fmt(cx)}" cy="7" r="2.2" fill="${ruby}"/>
   </svg>`;
 }

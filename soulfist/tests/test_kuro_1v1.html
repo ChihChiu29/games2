@@ -189,20 +189,25 @@
 
   try {
   // --- Load all baked animations for KURO, SHION, KAI + Ronin enemy sprites ---
-  const [animsRes, charsRes, roninRes, enemiesRes] = await Promise.all([
+  const [animsRes, charsRes, roninRes, enemiesRes, vfxRes] = await Promise.all([
     fetch('data/anims_index.json', { cache: 'no-store' }),
     fetch('data/characters_index.json', { cache: 'no-store' }),
     fetch('data/ronin_sprites.json', { cache: 'no-store' }),
     fetch('data/enemies_sprites.json', { cache: 'no-store' }),
+    fetch('data/vfx_sprites.json', { cache: 'no-store' }),
   ]);
   if (!animsRes.ok) throw new Error('Failed to fetch data/anims_index.json (' + animsRes.status + ')');
   if (!charsRes.ok) throw new Error('Failed to fetch data/characters_index.json (' + charsRes.status + ')');
   if (!roninRes.ok) throw new Error('Failed to fetch data/ronin_sprites.json (' + roninRes.status + ')');
   if (!enemiesRes.ok) throw new Error('Failed to fetch data/enemies_sprites.json (' + enemiesRes.status + ')');
+  if (!vfxRes.ok) throw new Error('Failed to fetch data/vfx_sprites.json (' + vfxRes.status + ')');
   const animsData = await animsRes.json();
   const charsData = await charsRes.json();
   const RONIN = await roninRes.json();
   const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
+  const VFX_DATA = await vfxRes.json();
+  const VFX_SPR = VFX_DATA.sprites;
+  const VFX_PAL = VFX_DATA.palettes;
 
   const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
   const entries = animsData.anims.filter(a => playableIds.includes(a.character));
@@ -2424,18 +2429,22 @@
     }
     drawBackground();
 
-    // Burning ground trails (Dusk Moon & MAX Eight Maidens!)
+    // Burning ground trails (2-frame animated pixel-art KOF violet flames — zero geometric ovals!)
     for (const bz of burnZones) {
       ctx.save();
-      ctx.globalAlpha = Math.min(0.85, bz.life / 24);
-      ctx.fillStyle = useGB4 ? '#88c170' : bz.color1;
-      ctx.beginPath();
-      ctx.ellipse(Math.round(bz.x), Math.round(bz.y), Math.round(bz.rx), Math.round(bz.rx * 0.28), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = useGB4 ? '#e1f8d0' : bz.color2;
-      ctx.beginPath();
-      ctx.ellipse(Math.round(bz.x), Math.round(bz.y), Math.round(bz.rx * 0.55), Math.round(bz.rx * 0.14), 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = Math.min(1, bz.life / 18);
+      const palName = (bz.color1 === '#e82838' || bz.color1 === '#ff6030') ? 'CRIMSON' : 'VIOLET';
+      const vPal = useGB4 ? gb4Pal : VFX_PAL[palName];
+      const tag = useGB4 ? 'GB4' : ('VFX_' + palName);
+      const count = Math.max(1, Math.round(bz.rx / 14));
+      for (let k = 0; k < count; k++) {
+        const frac = count === 1 ? 0 : (k / (count - 1) - 0.5) * 2;
+        const fx = Math.round(bz.x + frac * (bz.rx * 0.78));
+        const fy = Math.round(bz.y + ((k % 2 === 0) ? -2 : 3));
+        const fKey = ((Math.floor(tick / 5) + k) % 2 === 0) ? 'ground_flame_0' : 'ground_flame_1';
+        const fsc = getSpriteCanvas(VFX_SPR[fKey].rows, vPal, (k % 2 === 1), tag);
+        ctx.drawImage(fsc, Math.round(fx - fsc.width / 2), Math.round(fy - fsc.height + 4));
+      }
       ctx.restore();
     }
 
@@ -2458,25 +2467,35 @@
       else drawEnemy(a.e);
     }
 
-    // Scaled 16-Color VFX Layers (Horizon Draw beam, Oni Blaze arc, Swallow crescent, Shinku Cannon!)
+    // Pixel-Art 16-Color VFX Layers (Horizon Draw Iai wave, Oni Blaze vortex, Swallow crescent, Shinku Cannon!)
     for (const sb of slashBeams) {
       ctx.save();
-      ctx.globalAlpha = Math.min(1, sb.life / (sb.maxLife * 0.6));
-      const c1 = useGB4 ? '#88c170' : sb.c1;
-      const c2 = useGB4 ? '#e1f8d0' : sb.c2;
-      if (sb.style === 'beam' || sb.style === 'cannon') {
+      ctx.globalAlpha = Math.min(1, sb.life / (sb.maxLife * 0.55));
+      if (sb.style === 'beam') {
+        const vPal = useGB4 ? gb4Pal : VFX_PAL.CYAN;
+        const sc = getSpriteCanvas(VFX_SPR.iai_wave.rows, vPal, sb.facing < 0, useGB4 ? 'GB4' : 'VFX_CYAN');
         const bx = sb.facing > 0 ? Math.round(sb.x) : Math.round(sb.x - sb.len);
-        const by = Math.round(sb.y - sb.z - sb.h / 2);
-        ctx.fillStyle = c1; ctx.fillRect(bx, by, Math.round(sb.len), Math.round(sb.h));
-        ctx.fillStyle = c2; ctx.fillRect(bx, by + Math.round(sb.h * 0.28), Math.round(sb.len), Math.max(2, Math.round(sb.h * 0.44)));
-      } else if (sb.style === 'oni_arc' || sb.style === 'swallow') {
-        ctx.strokeStyle = c1; ctx.lineWidth = 5;
-        ctx.beginPath();
-        const cx = Math.round(sb.x), cy = Math.round(sb.y - sb.z - sb.h * 0.35);
-        ctx.ellipse(cx, cy, Math.round(sb.len * 0.55), Math.round(sb.h * 0.52), 0, sb.facing > 0 ? -1.4 : 1.7, sb.facing > 0 ? 1.2 : 4.5);
-        ctx.stroke();
-        ctx.strokeStyle = c2; ctx.lineWidth = 2;
-        ctx.stroke();
+        const by = Math.round(sb.y - sb.z - sb.h * 0.65);
+        ctx.drawImage(sc, bx, by, Math.round(sb.len), Math.round(sb.h * 1.3));
+      } else if (sb.style === 'cannon') {
+        const vPal = useGB4 ? gb4Pal : VFX_PAL.CYAN;
+        const sc = getSpriteCanvas(VFX_SPR.hadou_head_0.rows, vPal, sb.facing < 0, useGB4 ? 'GB4' : 'VFX_CYAN');
+        const bx = sb.facing > 0 ? Math.round(sb.x) : Math.round(sb.x - sb.len);
+        const by = Math.round(sb.y - sb.z - sb.h * 0.7);
+        ctx.drawImage(sc, bx, by, Math.round(sb.len), Math.round(sb.h * 1.4));
+      } else if (sb.style === 'swallow') {
+        const vPal = useGB4 ? gb4Pal : VFX_PAL.ORANGE;
+        const sc = getSpriteCanvas(VFX_SPR.swallow_arc.rows, vPal, sb.facing < 0, useGB4 ? 'GB4' : 'VFX_ORANGE');
+        const sz = Math.round(sb.len * 1.1);
+        ctx.drawImage(sc, Math.round(sb.x - sz / 2), Math.round(sb.y - sb.z - sz * 0.85), sz, sz);
+      } else if (sb.style === 'oni_arc') {
+        const palName = sb.c1 === '#38b8ff' ? 'CYAN' : sb.c1 === '#ffea70' ? 'GOLD' : sb.c1 === '#e82838' ? 'CRIMSON' : 'VIOLET';
+        const vPal = useGB4 ? gb4Pal : VFX_PAL[palName];
+        const fKey = (Math.floor(tick / 3) % 2 === 0) ? 'oni_pillar_0' : 'oni_pillar_1';
+        const sc = getSpriteCanvas(VFX_SPR[fKey].rows, vPal, sb.facing < 0, useGB4 ? 'GB4' : ('VFX_' + palName));
+        const pw = Math.round(Math.max(36, sb.len * 0.85));
+        const ph = Math.round(Math.max(52, sb.h * 1.05));
+        ctx.drawImage(sc, Math.round(sb.x + sb.facing * 12 - pw / 2), Math.round(sb.y - sb.z - ph + 6), pw, ph);
       }
       ctx.restore();
     }
@@ -2492,12 +2511,12 @@
 
     const wSpr = (Math.floor(tick / 5) % 2 === 0) ? RONIN.wave_0 : RONIN.wave_1;
     for (const pr of projectiles) {
-      if (pr.mode === 'hadou' && pr.rad > 16) {
-        // Scaled 16-color Hadou energy sphere at high level!
-        ctx.fillStyle = useGB4 ? '#88c170' : '#2898ff';
-        ctx.beginPath(); ctx.arc(Math.round(pr.x), Math.round(pr.y - pr.z), Math.round(pr.rad * 0.6), 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = useGB4 ? '#e1f8d0' : '#e8ffff';
-        ctx.beginPath(); ctx.arc(Math.round(pr.x), Math.round(pr.y - pr.z), Math.round(pr.rad * 0.34), 0, Math.PI * 2); ctx.fill();
+      if (pr.mode === 'hadou') {
+        const vPal = useGB4 ? gb4Pal : VFX_PAL.CYAN;
+        const hsc = getSpriteCanvas(VFX_SPR.hadou_head_0.rows, vPal, (pr.vx || 1) < 0, useGB4 ? 'GB4' : 'VFX_CYAN');
+        const szW = Math.round(Math.max(32, (pr.rad || 14) * 2.1));
+        const szH = Math.round(Math.max(22, (pr.rad || 14) * 1.5));
+        ctx.drawImage(hsc, Math.round(pr.x - szW / 2), Math.round(pr.y - pr.z - szH / 2), szW, szH);
       } else {
         const wPal = useGB4 ? gb4Pal : (pr.pal || waveKuroPal);
         const wsc = getSpriteCanvas(wSpr.rows, wPal, (pr.vx || 1) < 0);

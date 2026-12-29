@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.82:** Replaced all geometric canvas VFX placeholders (`burnZones` Target-logo ellipses, `Horizon Draw`/`Shinku Cannon` flat rectangles, `Oni Blaze`/`Swallow Return` strokes, `Hadou` circles) with crisp 16-color indexed pixel-art VFX sprites (`scripts/build_vfx_sprites.py` → `data/vfx_sprites.json`): 2-frame jagged KOF violet/crimson ground flames, Samurai Shodown Iai crescent wave, fiery Swallow arc, 2-frame swirling Oni flame vortex (recolored per heat tier), and crackling Shinku Hadou plasma wave.
 - **v0.81:** **Distinct Enemies + Fair Anti-Cheese Elite & Area Boss + TMNT/SOR4 Multi-Segment Map Prototype:**
   - **Enemy, Elite & Boss Design (`design/enemies_and_maps.md`):** Locked distinct combat roles for mobs (*Blink Shinobi*, *Iron Bulwark*), fair anti-stunlock towering Elites (*Oni Juggernaut* 56px), 2-phase Area Bosses (*Shogun Kurogane* 58px), and TMNT/SOR4-inspired non-flat themed maps (`SEG_STREET`, `SEG_STAIRS_UP`, `SEG_ELEVATOR`, `SEG_BRIDGE_HAZARD`, `SEG_ARENA_SANCTUM`).
   - **32 New 16-Color Arcade Enemy/Elite/Boss Sprites (`scripts/build_enemy_sprites.py` → `data/enemies_sprites.json`):** Generated 4 matching 4×2 `#00FF00` sprite sheets (`assets_src/{enemy_shinobi,enemy_bulwark,elite_oni,boss_kurogane}_sheet.jpg`), baked all 32 poses with per-enemy 16-color palettes and towering elite/boss proportions, and visually verified every pose via contact sheet.

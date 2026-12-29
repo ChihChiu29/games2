@@ -54,6 +54,40 @@
     background: #232b3e; border: 1px solid #44506e; border-radius: 3px;
     padding: 1px 5px; color: #f8b8ff; font-family: inherit; font-size: 10px;
   }
+  .loadout-panel {
+    width: 100%; max-width: 960px;
+    background: #121724; border: 1px solid #352b52; border-radius: 6px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .loadout-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px; color: #c7d2e6;
+  }
+  .loadout-head .ttl { font-weight: bold; color: #f8b8ff; letter-spacing: 0.5px; }
+  .loadout-grid {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px;
+  }
+  @media (max-width: 780px) {
+    .loadout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .slot-box {
+    background: #181f31; border: 1px solid #343f5c; border-radius: 5px;
+    padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .slot-box .slot-lbl {
+    font-size: 11px; font-weight: bold; color: #f8b8ff;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .slot-box .slot-sub { font-size: 9px; color: #7e8da8; font-weight: normal; }
+  .slot-row { display: flex; flex-direction: column; gap: 2px; }
+  .slot-row label { font-size: 9px; color: #8c9ab0; }
+  .slot-row label.air-lbl { color: #7ce8ff; }
+  .slot-row select {
+    width: 100%; background: #0f1420; color: #e8ecf4;
+    border: 1px solid #3c4a66; border-radius: 3px;
+    padding: 2px 3px; font-family: inherit; font-size: 10px; cursor: pointer;
+  }
+  .slot-row select:focus { outline: none; border-color: #b030e8; }
   .skill-deck {
     width: 100%; max-width: 960px;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 7px;
@@ -69,6 +103,7 @@
   .skill-card .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; }
   .skill-card .name { font-size: 11px; font-weight: bold; color: #f4f6fc; }
   .skill-card .key { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: #291c3d; color: #f8b8ff; border: 1px solid #7236a8; }
+  .skill-card .key.unequipped { background: #1d2332; color: #7f8ea8; border-color: #344058; }
   .skill-card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; font-size: 9px; }
   .tag { padding: 1px 4px; border-radius: 2px; background: #222a3d; color: #9db2ce; }
   .tag.sig { background: #4a1e68; color: #f8b8ff; }
@@ -108,8 +143,20 @@
 
 <div class="hint-bar">
   <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Claw / Air Claw &nbsp; <kbd>K</kbd> Knee Crush (Stun+Armor)</div>
-  <div>Motions: <kbd>&rarr;&rarr;J</kbd> Blitz/Air:SkyRend &nbsp; <kbd>&darr;&uarr;J</kbd> Oni Blaze &nbsp; <kbd>&darr;&rarr;J</kbd> Dark Crescent &nbsp; <kbd>&rarr;&rarr;K</kbd> Dusk Moon &nbsp; <kbd>&darr;&uarr;K</kbd> Shatter Palm &nbsp; <kbd>&darr;&rarr;K</kbd> Step/Air:Meteor</div>
-  <div>Quick-Cast: <kbd>1</kbd>-<kbd>0</kbd> or click any skill below!</div>
+  <div id="motion-summary"></div>
+  <div>Quick-Cast: <kbd>1</kbd>-<kbd>0</kbd> or click any skill card below</div>
+</div>
+
+<div class="loadout-panel">
+  <div class="loadout-head">
+    <span class="ttl">SKILL LOADOUT — EQUIP ANY OF KURO'S 10 SKILLS TO THE 6 MOTION SLOTS</span>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <button class="btn" id="btn-preset-default">PRESET: DEFAULT</button>
+      <button class="btn" id="btn-preset-alt">PRESET: GALE + STOMP</button>
+      <button class="btn" id="btn-preset-clear">CLEAR SLOTS</button>
+    </div>
+  </div>
+  <div class="loadout-grid" id="loadout-grid"></div>
 </div>
 
 <div class="skill-deck" id="skill-deck"></div>
@@ -240,16 +287,130 @@
     },
   ];
 
+  // --- Equippable 6-Slot Motion Loadout (Ground + Air per slot) ---
+  const SLOTS = [
+    { id: 'ffJ', label: '→→+J', desc: 'Fwd-Fwd J' },
+    { id: 'duJ', label: '↓↑+J', desc: 'Down-Up J' },
+    { id: 'dfJ', label: '↓→+J', desc: 'Down-Fwd J' },
+    { id: 'ffK', label: '→→+K', desc: 'Fwd-Fwd K' },
+    { id: 'duK', label: '↓↑+K', desc: 'Down-Up K' },
+    { id: 'dfK', label: '↓→+K', desc: 'Down-Fwd K' },
+  ];
+
+  const DEFAULT_LOADOUT = {
+    ffJ: { ground: 'kuro_sk_blitz',        air: 'kuro_sk_air_barrage' },
+    duJ: { ground: 'kuro_sig_oni_blaze',   air: '' },
+    dfJ: { ground: 'kuro_sig_dark_hook',   air: '' },
+    ffK: { ground: 'kuro_sig_dusk_moon',   air: '' },
+    duK: { ground: 'kuro_sk_shatter_palm', air: '' },
+    dfK: { ground: 'kuro_sk_shadow_step',  air: 'kuro_sk_meteor_drop' },
+  };
+
+  const ALT_LOADOUT = {
+    ffJ: { ground: 'kuro_sk_gale_slide',   air: 'kuro_sk_air_barrage' },
+    duJ: { ground: 'kuro_sig_oni_blaze',   air: 'kuro_sk_shadow_step' },
+    dfJ: { ground: 'kuro_sig_dark_hook',   air: '' },
+    ffK: { ground: 'kuro_sig_dusk_moon',   air: '' },
+    duK: { ground: 'kuro_sk_earth_stomp',  air: '' },
+    dfK: { ground: 'kuro_sk_shatter_palm', air: 'kuro_sk_meteor_drop' },
+  };
+
+  const LOADOUT_KEY = 'soulfist_kuro_1v1_loadout_v1';
+  const skillByAnim = Object.fromEntries(SKILLS.map(s => [s.anim, s]));
+
+  function cloneLoadout(src) {
+    const out = {};
+    for (const sl of SLOTS) out[sl.id] = { ground: src[sl.id]?.ground || '', air: src[sl.id]?.air || '' };
+    return out;
+  }
+
+  function loadSavedLoadout() {
+    try {
+      const raw = localStorage.getItem(LOADOUT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const out = cloneLoadout(DEFAULT_LOADOUT);
+        for (const sl of SLOTS) {
+          if (parsed[sl.id]) {
+            const g = parsed[sl.id].ground || '';
+            const a = parsed[sl.id].air || '';
+            out[sl.id] = {
+              ground: skillByAnim[g] ? g : '',
+              air: skillByAnim[a] ? a : '',
+            };
+          }
+        }
+        return out;
+      }
+    } catch (_) {}
+    return cloneLoadout(DEFAULT_LOADOUT);
+  }
+
+  let loadout = loadSavedLoadout();
+  function saveLoadout() {
+    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(loadout)); } catch (_) {}
+  }
+
+  const groundSkills = SKILLS.filter(s => s.ctx === 'GROUND' || s.ctx === 'BOTH');
+  const airSkills    = SKILLS.filter(s => s.ctx === 'AIR_ONLY' || s.ctx === 'BOTH');
+
+  // Render 6-Slot Loadout Bar
+  const loadoutGridEl = document.getElementById('loadout-grid');
+  const motionSummaryEl = document.getElementById('motion-summary');
+  const slotSelects = {};
+
+  for (const sl of SLOTS) {
+    const box = document.createElement('div');
+    box.className = 'slot-box';
+    const gOpts = ['<option value="">— None —</option>']
+      .concat(groundSkills.map(s => `<option value="${s.anim}">${s.sig ? '★ ' : ''}${s.name}</option>`))
+      .join('');
+    const aOpts = ['<option value="">— None —</option>']
+      .concat(airSkills.map(s => `<option value="${s.anim}">${s.name}</option>`))
+      .join('');
+    box.innerHTML = `
+      <div class="slot-lbl"><span>${sl.label}</span><span class="slot-sub">${sl.desc}</span></div>
+      <div class="slot-row">
+        <label>GROUND</label>
+        <select data-slot="${sl.id}" data-ctx="ground">${gOpts}</select>
+      </div>
+      <div class="slot-row">
+        <label class="air-lbl">AIR</label>
+        <select data-slot="${sl.id}" data-ctx="air">${aOpts}</select>
+      </div>
+    `;
+    const gSel = box.querySelector('select[data-ctx="ground"]');
+    const aSel = box.querySelector('select[data-ctx="air"]');
+    slotSelects[sl.id] = { ground: gSel, air: aSel };
+
+    gSel.addEventListener('change', (e) => {
+      loadout[sl.id].ground = e.target.value;
+      saveLoadout();
+      syncLoadoutUI();
+      e.target.blur();
+      canvas.focus();
+    });
+    aSel.addEventListener('change', (e) => {
+      loadout[sl.id].air = e.target.value;
+      saveLoadout();
+      syncLoadoutUI();
+      e.target.blur();
+      canvas.focus();
+    });
+    loadoutGridEl.appendChild(box);
+  }
+
   // Render skill cards
   const deckEl = document.getElementById('skill-deck');
   const cardByAnim = {};
+  const badgeByAnim = {};
   SKILLS.forEach((sk) => {
     const btn = document.createElement('button');
     btn.className = 'skill-card' + (sk.sig ? ' sig' : '');
     btn.innerHTML = `
       <div class="top">
         <span class="name">${sk.name}</span>
-        <span class="key">[${sk.key}] ${sk.slot}</span>
+        <span class="key" data-badge="${sk.anim}">[${sk.key}]</span>
       </div>
       <div class="tags">
         ${sk.sig ? '<span class="tag sig">SIG</span>' : '<span class="tag">FAM</span>'}
@@ -265,6 +426,55 @@
     });
     deckEl.appendChild(btn);
     cardByAnim[sk.anim] = btn;
+    badgeByAnim[sk.anim] = btn.querySelector('[data-badge]');
+  });
+
+  function syncLoadoutUI() {
+    // Sync dropdowns
+    for (const sl of SLOTS) {
+      slotSelects[sl.id].ground.value = loadout[sl.id].ground;
+      slotSelects[sl.id].air.value = loadout[sl.id].air;
+    }
+    // Sync skill card badges
+    for (const sk of SKILLS) {
+      const assigned = [];
+      for (const sl of SLOTS) {
+        if (loadout[sl.id].ground === sk.anim) assigned.push(sl.label);
+        if (loadout[sl.id].air === sk.anim) assigned.push(sl.label + ' Air');
+      }
+      const b = badgeByAnim[sk.anim];
+      if (assigned.length > 0) {
+        b.textContent = `[${sk.key}] ${assigned.join(', ')}`;
+        b.classList.remove('unequipped');
+      } else {
+        b.textContent = `[${sk.key}] unequipped`;
+        b.classList.add('unequipped');
+      }
+    }
+    // Sync compact motion summary in hint bar
+    const parts = [];
+    for (const sl of SLOTS) {
+      const g = skillByAnim[loadout[sl.id].ground];
+      const a = skillByAnim[loadout[sl.id].air];
+      if (!g && !a) continue;
+      const gName = g ? g.name.replace(/^\d+th:\s*/, '') : '';
+      const aName = a ? 'Air:' + a.name.replace(/^\d+th:\s*/, '') : '';
+      const txt = [gName, aName].filter(Boolean).join('/');
+      parts.push(`<kbd>${sl.label}</kbd> ${txt}`);
+    }
+    motionSummaryEl.innerHTML = parts.length ? ('Equipped: ' + parts.join(' &nbsp; ')) : 'Equipped: <em>none (use dropdowns below or 1-0 quick-cast)</em>';
+  }
+  syncLoadoutUI();
+
+  document.getElementById('btn-preset-default').addEventListener('click', () => {
+    loadout = cloneLoadout(DEFAULT_LOADOUT); saveLoadout(); syncLoadoutUI(); canvas.focus();
+  });
+  document.getElementById('btn-preset-alt').addEventListener('click', () => {
+    loadout = cloneLoadout(ALT_LOADOUT); saveLoadout(); syncLoadoutUI(); canvas.focus();
+  });
+  document.getElementById('btn-preset-clear').addEventListener('click', () => {
+    for (const sl of SLOTS) loadout[sl.id] = { ground: '', air: '' };
+    saveLoadout(); syncLoadoutUI(); canvas.focus();
   });
 
   // --- Combat state ---
@@ -405,23 +615,18 @@
     const airborne = P.z > 2;
 
     if (mot) {
-      dirHistory.length = 0;
-      if (btn === 'J') {
-        if (mot === 'ff') return startMove(airborne ? 'kuro_sk_air_barrage' : 'kuro_sk_blitz',
-                                           SKILLS.find(s => s.anim === (airborne ? 'kuro_sk_air_barrage' : 'kuro_sk_blitz')));
-        if (mot === 'du' && !airborne) return startMove('kuro_sig_oni_blaze', SKILLS[1]);
-        if (mot === 'df' && !airborne) return startMove('kuro_sig_dark_hook', SKILLS[0]);
-      } else if (btn === 'K') {
-        if (mot === 'ff' && !airborne) return startMove('kuro_sig_dusk_moon', SKILLS[2]);
-        if (mot === 'du' && !airborne) return startMove('kuro_sk_shatter_palm', SKILLS[6]);
-        if (mot === 'df') return startMove(airborne ? 'kuro_sk_meteor_drop' : 'kuro_sk_shadow_step',
-                                           SKILLS.find(s => s.anim === (airborne ? 'kuro_sk_meteor_drop' : 'kuro_sk_shadow_step')));
+      const slotId = mot + btn; // e.g. 'ffJ', 'duK'
+      const slotCfg = loadout[slotId];
+      const equippedAnim = slotCfg ? (airborne ? slotCfg.air : slotCfg.ground) : '';
+      if (equippedAnim && skillByAnim[equippedAnim]) {
+        dirHistory.length = 0;
+        return startMove(equippedAnim, skillByAnim[equippedAnim]);
       }
     }
 
     if (airborne) {
       if (btn === 'J') startMove('kuro_air_claw', null);
-      else startMove('kuro_sk_meteor_drop', SKILLS[4]);
+      else startMove('kuro_sk_meteor_drop', skillByAnim['kuro_sk_meteor_drop']);
       return;
     }
 

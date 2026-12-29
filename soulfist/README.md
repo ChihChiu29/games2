@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.73:** Enabled full **6-Slot Equippable Skill Loadout** in **`tests/test_kuro_1v1.html`**:
+  - Added an interactive 6-slot loadout bar (`→→+J`, `↓↑+J`, `↓→+J`, `→→+K`, `↓↑+K`, `↓→+K`) with separate Ground and Air dropdowns so all 10 KURO skills (including `Gale Slide` and `Earth Stomp`) can be freely equipped to any motion slot.
+  - Wired `handleAttackButton()` to dispatch directly from the live loadout (persisted in `localStorage`), synced dynamic equipped badges onto every skill card & the hint bar, and added 1-click `DEFAULT`, `GALE + STOMP`, and `CLEAR SLOTS` presets.
 - **v0.72:** Renamed legacy `test_1v1.html` → `test_dd_1v1.html` and added playable **`tests/test_kuro_1v1.html`** 1v1 combat-feel arena:
   - Playable 320×200 @ 60 FPS 2.5D arena loading KURO's baked 16-color indexed animations (`data/anims_index.json` + `data/characters_index.json`), with live 16-Color ↔ 4-Color GB palette switch, hitstop, screen-shake, and hitbox overlay.
   - All 15 KURO moves & 10 distinct skill mechanics playable live via motion inputs (`ffJ`, `duJ`, `dfJ`, `ffK`, `duK`, `dfK`) or instant `1`–`0` quick-cast: ground flame wave projectile (`Dark Crescent`), invuln-startup anti-air launch (`Oni Blaze`), armored pin-and-blast (`Dusk Moon`), 3-hit rush (`Iron Blitz`), air dive + shockwave (`Meteor Heel`), phase-through invuln dash (`Phantom Step`), projectile-deleting guard-break (`Shatter Palm`), high-ducking trip slide (`Gale Slide`), air juggle flurry (`Sky Rend`), and 360° launch ring (`Earth Stomp`).

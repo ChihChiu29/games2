@@ -31,24 +31,24 @@
     {
       "id": "CHAR_KAI",
       "name": "KAI",
-      "title": "Street Dragon Brawler",
-      "inspiration": "Double Dragon",
+      "title": "Wandering Dragon Karateka",
+      "inspiration": "Ryu (Street Fighter)",
       "family": "FAM_UNARMED",
-      "weapon": "Bare Fists & Kicks",
+      "weapon": "Karate Fists & Blue Chi",
       "height": 40,
       "physics": { "walk": 1.08, "jump_vz": 4.6, "gravity": 0.28, "hp": 100, "poise": 60, "weight": "Medium" },
       "moves": {
         "r1": ["kai_r1_jab", "kai_r1_cross", "kai_r1_uppercut"],
         "r2": "kai_r2_sidekick",
         "air": "kai_air_kick",
-        "sig": ["kai_sig_hurricane", "kai_sig_elbow", "kai_sig_dragon_knee"],
+        "sig": ["kai_sig_hadou", "kai_sig_shoryu", "kai_sig_hurricane"],
         "skills": ["kai_sk_blitz", "kai_sk_meteor_drop", "kai_sk_shadow_step", "kai_sk_shatter_palm", "kai_sk_gale_slide", "kai_sk_air_barrage", "kai_sk_earth_stomp"]
       },
       "palette16": {
-        "K": "#0C0A14", "D": "#1A3468", "B": "#2E64C8", "L": "#6AA4F0",
-        "S": "#B86B4B", "s": "#F2B482", "H": "#201A28", "W": "#485468",
-        "M": "#9CB0C8", "P": "#F8F4E8", "R": "#9E1C2C", "r": "#E83B3B",
-        "O": "#7A4828", "G": "#F0A830", "Y": "#FFF6A8", "T": "#2E64C8"
+        "K": "#0C0A14", "D": "#687890", "B": "#A8B8CC", "L": "#E4ECF6",
+        "S": "#B86B4B", "s": "#F2B482", "H": "#1C1824", "W": "#485468",
+        "M": "#9CB0C8", "P": "#FFFFFF", "R": "#9E1824", "r": "#E83038",
+        "O": "#302620", "G": "#2898FF", "Y": "#D8FFFF", "T": "#A8B8CC"
       }
     },
     {

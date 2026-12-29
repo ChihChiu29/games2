@@ -30,6 +30,15 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.77:** Aggressive player-feel overhaul of all 10 KURO skills in **`tests/test_kuro_1v1.html`** & **`design/skills.md`** so every skill has an unmistakable, dramatic combat verb:
+  - **Phantom Step:** Instant `110–150px` ninja blink snapping cleanly *behind* the enemy with 4 fading afterimages + `38f` **`2X` Backstab Crit + Stun** buff.
+  - **212th: Dusk Moon:** `95px` armored **UNBLOCKABLE** rush-grab (ignores `GUARD`) with grab-confirm explosion bounce & shockwave ring.
+  - **Gale Slide:** `115px` full-lane under-slide ducking swings/fireballs, sliding *through* foes, and tripping them flat in place (`SWEPT!`).
+  - **Shatter Palm:** **Reflects** enemy fireballs back at `2.2×` speed / `2.5×` damage + shatters `GUARD` into a `95f` dizzy stun.
+  - **108th: Dark Crescent:** Full-screen `300px` floor flame with ember trail + **hits downed enemies (OTG)**.
+  - **100th: Oni Blaze → Sky Rend → Meteor Heel:** True 3-skill anime air combo (`Oni Blaze` air-cancels at peak → `Sky Rend` magnet-pulls foes into a 5-hit air blender → `Meteor Heel` supersonic dive + `96px` full-lane crater bounce).
+  - **Iron Blitz:** `62px` hyper 6-hit flurry refunding `+30 CHI` on hit, ending in `STUN`, and skill-cancellable.
+  - **Earth Stomp:** True symmetric `120px` full-street (`dy <= 48`) 360° seismic shockwave hitting behind, above/below & downed foes (OTG).
 - **v0.76:** Replaced placeholder enemy attack beam & rectangles in **`tests/test_kuro_1v1.html`** with real baked Ronin & Wave sprites (`data/ronin_sprites.json` exported from `assets_data.c`): `RONIN_IDLE`, `RONIN_WALK`, `RONIN_WINDUP`, `RONIN_ATK`, `RONIN_HURT_HI`, `RONIN_HURT_LO`, `RONIN_DOWN`, and `WAVE_0`/`WAVE_1` projectiles.
 - **v0.75:** Eliminated canvas blur and upgraded **`tests/test_kuro_1v1.html`** visuals to match `test_dd_1v1.html`:
   - Replaced anti-aliased `ctx.fillText()` HUD & combat callouts with a crisp 1-pixel **5×7 bitmap font** (`drawPixelText`), removed blurry `ctx.filter` & fractional `ctx.translate` shake, and used cached white flash sprites.

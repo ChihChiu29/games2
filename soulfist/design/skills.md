@@ -13,19 +13,19 @@
 
 ## Part 1: Character-Specific Signature Skills (Exclusive)
 
-### KAI (`CHAR_KAI` — `FAM_UNARMED`, *Double Dragon*-inspired)
+### KAI (`CHAR_KAI` — `FAM_UNARMED`, *Street Fighter Ryu*-inspired)
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
 |---:|---|---|---|---|---|---:|---|---:|---|
-| 1 | `SIG_KAI_HURRICANE` | `kai_sig_hurricane` | **HURRICANE KICK** (旋风腿) | `BOTH` | `ffK` | 26 | `MULTI_HIT` (360°) | 36 | Iconic hovering 360° Double Dragon spinning tornado kick; lifts slightly off the floor (`z +14px`) to shred surrounding thugs. |
-| 2 | `SIG_KAI_ELBOW` | `kai_sig_elbow` | **SOVEREIGN ELBOW** (霸王肘) | `GROUND` | `ffJ` | 22 | `GUARD_BREAK` | 62 | Iconic DD armored backward-step-to-rearing elbow smash; breaks blocks & stops rushing elites dead in their tracks. |
-| 3 | `SIG_KAI_DRAGON_KNEE` | `kai_sig_dragon_knee` | **TWIN-DRAGON KNEE** (双龙膝袭) | `GROUND` | `duJ` | 28 | `LAUNCH` → `KNOCKDOWN` | 46 | Lunging invincible-startup rising knee that pops the target up, chained straight into a crashing axe-heel slam. |
+| 1 | `SIG_KAI_HADOU` | `kai_sig_hadou` | **HADOU PULSE** (波动拳) | `GROUND` | `dfJ` | 24 | `PROJECTILE` (Mid) | 26 | Classic two-handed karate chi thrust firing a fast mid-height cyan-blue energy sphere straight across the lane (clashes with & destroys enemy fireballs). |
+| 2 | `SIG_KAI_SHORYU` | `kai_sig_shoryu` | **RISING DRAGON** (升龙拳) | `GROUND` | `duJ` | 28 | `LAUNCH` (Anti-Air) | 48 | Invulnerable-startup vertical corkscrew dragon uppercut wrapped in cyan-white chi (`z +40px`); premier anti-air launcher. |
+| 3 | `SIG_KAI_HURRICANE` | `kai_sig_hurricane` | **HURRICANE KICK** (旋风腿) | `BOTH` | `ffK` | 26 | `MULTI_HIT` (360°) | 36 | Iconic hovering horizontal spinning tornado kick (`z +14px`) crossing the lane to shred crowds & pass over low attacks. |
 
 ### KURO (`CHAR_KURO` — `FAM_UNARMED`, *Iori Yagami / 八神庵*-inspired)
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
 |---:|---|---|---|---|---|---:|---|---:|---|
-| 1 | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: DARK CRESCENT** (百八式·暗勾手) | `GROUND` | `dfJ` | 24 | `PROJECTILE` | 24 | Low hunched palm-sweep launching a fast ground-crawling violet-flame wave (`120px` range) that forces foes to jump. |
-| 2 | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: ONI BLAZE** (百式·鬼燃烧) | `GROUND` | `duJ` | 28 | `LAUNCH` (Anti-Air) | 44 | Invulnerable-startup soaring arched claw uppercut wrapped in a tall crimson-violet flame pillar (`z +38px`). |
-| 3 | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: DUSK MOON** (二百十二式·琴月阴) | `GROUND` | `ffK` | 32 | `KNOCKDOWN` (Pin+Blast) | 56 | Hunched rapid dash-through → slams foe face-down into pavement → point-blank violet-flame detonation bouncing them high. |
+| 1 | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: DARK CRESCENT** (百八式·暗勾手) | `GROUND` | `dfJ` | 24 | `PROJECTILE` (OTG) | 26 | Low hunched palm-sweep launching a fast **full-screen (`300px`)** ground-crawling violet flame wave that **hits downed enemies (OTG)**. |
+| 2 | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: ONI BLAZE** (百式·鬼燃烧) | `GROUND` | `duJ` | 28 | `LAUNCH` (Air-Cancel) | 44 | `16f` invulnerable-startup soaring flame uppercut (`z +48px`), **air-skill cancellable at peak** into `Sky Rend → Meteor Heel`. |
+| 3 | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: DUSK MOON** (二百十二式·琴月阴) | `GROUND` | `ffK` | 32 | `UNBLOCKABLE GRAB` | 56 | Armored **`95px` sprint-grab that ignores `GUARD`**, slams foe into pavement, and detonates them sky-high on grab confirm. |
 
 ### SHION (`CHAR_SHION` — `FAM_1H_BLADE`, *Ukyo Tachibana / 橘右京*-inspired)
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
@@ -59,13 +59,13 @@
 
 | # | Skill ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity & Character Flavor (`KAI` vs `KURO`) |
 |---:|---|---|---|---|---:|---|---:|---|
-| 1 | `SK_U_BLITZ` | **IRON BLITZ** | `GROUND` | `ffJ` | 20 | `STUN` (3-hit Rush) | 28 | Fast advancing 3-hit combo-extender rush. **KAI:** upright 3-punch boxing blitz; **KURO:** low hunched violet-claw shred rush. |
-| 2 | `SK_U_METEOR_DROP` | **METEOR HEEL** | `AIR_ONLY` | `dfK` | 24 | `KNOCKDOWN` (AoE Dive) | 42 | Steep diagonal air-to-ground dive slam + landing shockwave. **KAI:** golden axe-heel meteor; **KURO:** violet-flame double-claw crater. |
-| 3 | `SK_U_SHADOW_STEP` | **PHANTOM STEP** | `GROUND` | `dfK` | 18 | `EVADE` + Backstab | 16 | `12f` invuln phase-through dash behind enemy + auto-flip + stun tap. **KAI:** crisp martial slip-step; **KURO:** eerie violet afterimage vanish. |
-| 4 | `SK_U_SHATTER_PALM` | **SHATTER PALM** | `GROUND` | `duK` | 30 | `GUARD_BREAK` + Anti-Proj | 65 | Short-range explosive palm that **deletes enemy projectiles** & shatters guards. **KAI:** golden shock-palm; **KURO:** violet cursed palm burst. |
-| 5 | `SK_U_GALE_SLIDE` | **GALE SLIDE** | `GROUND` | `ffK` | 18 | `KNOCKDOWN` (Low Trip) | 22 | Low-profile sliding sweep (`evade_high` ducks projectiles/high swings) tripping a line of foes. **KAI:** shin-slide; **KURO:** crouched claw-skid. |
-| 6 | `SK_U_AIR_BARRAGE` | **SKY REND** | `AIR_ONLY` | `ffJ` | 24 | `MULTI_HIT` (Air Juggle) | 26 | Stalls mid-air briefly to land 3 rapid juggle hits keeping airborne enemies aloft. **KAI:** triple mid-air snap kicks; **KURO:** wild triple violet air-claws. |
-| 7 | `SK_U_EARTH_STOMP` | **EARTH STOMP** | `GROUND` | `duJ` | 32 | `LAUNCH` (360° AoE) | 48 | Heavy armored foot stomp launching all grounded enemies within `52px`. **KAI:** temple seismic stomp; **KURO:** violet flame-ring eruption underfoot. |
+| 1 | `SK_U_BLITZ` | **IRON BLITZ** | `GROUND` | `ffJ` | 20 | `6-HIT CHI+ STUN` | 28 | Fast **`62px` hyper 6-hit rush** that **refunds `+30 CHI` on hit**, ends in standing `STUN`, and skill-cancels. **KAI:** 6-punch boxing blitz; **KURO:** violet-claw shred rush. |
+| 2 | `SK_U_METEOR_DROP` | **METEOR HEEL** | `AIR_ONLY` | `dfK` | 24 | `CRATER BOUNCE` | 42 | Supersonic diagonal air-to-ground dive slam erupting a **`96px` full-lane (`dy <= 34`) shockwave bounce**. **KAI:** golden axe-heel meteor; **KURO:** violet-flame double-claw crater. |
+| 3 | `SK_U_SHADOW_STEP` | **PHANTOM STEP** | `BOTH` | `dfK` | 18 | `BLINK + 2X CRIT` | 16 | Instant **`110–150px` ninja blink** snapping cleanly *behind* the nearest enemy + **`38f` Backstab buff** (`2× dmg + instant STUN` on next hit). **KAI:** martial slip-blink; **KURO:** violet afterimage vanish. |
+| 4 | `SK_U_SHATTER_PALM` | **SHATTER PALM** | `GROUND` | `duK` | 30 | `REFLECT + DIZZY` | 65 | Explosive armored palm that **REFLECTS enemy projectiles back at `2.5×` dmg** & shatters `GUARD` into a **`95f` dizzy stun**. **KAI:** golden shock-palm; **KURO:** violet cursed palm burst. |
+| 5 | `SK_U_GALE_SLIDE` | **GALE SLIDE** | `GROUND` | `ffK` | 18 | `115PX SWEEP` | 22 | **`115px` low-profile under-slide** (`evade_high` ducks swings & fireballs), **slides THROUGH enemies**, and **trips them flat in place** (zero knockback away). **KAI:** shin-slide; **KURO:** crouched claw-skid. |
+| 6 | `SK_U_AIR_BARRAGE` | **SKY REND** | `AIR_ONLY` | `ffJ` | 24 | `5-HIT MAGNET` | 26 | Freezes mid-air gravity and **magnet-pulls airborne foes into a 5-hit claw blender**, directly cancellable into `Meteor Heel`. **KAI:** mid-air snap kicks; **KURO:** wild violet air-claws. |
+| 7 | `SK_U_EARTH_STOMP` | **EARTH STOMP** | `GROUND` | `duJ` | 32 | `360° QUAKE OTG` | 48 | Heavy armored foot stomp sending a symmetric **`120px` full-street (`dy <= 48`) 360° seismic ring** hitting behind, above/below & **downed foes (OTG)**. **KAI:** temple seismic stomp; **KURO:** violet flame-ring eruption underfoot. |
 
 ---
 

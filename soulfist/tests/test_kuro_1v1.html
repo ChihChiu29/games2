@@ -248,62 +248,62 @@
   const SKILLS = [
     {
       key: '1', slot: 'dfJ', anim: 'kuro_sig_dark_hook', sig: true, chi: 24,
-      name: '108th: Dark Crescent', ctx: 'GROUND', outcome: 'PROJECTILE',
-      desc: 'Launches 120px ground-crawling violet flame wave. Zoners/chip from afar.',
+      name: '108th: Dark Crescent', ctx: 'GROUND', outcome: 'FULL-SCREEN OTG',
+      desc: 'Full-screen 300px floor flame that burns & bounces downed enemies (OTG)!',
       special: 'ground_wave'
     },
     {
       key: '2', slot: 'duJ', anim: 'kuro_sig_oni_blaze', sig: true, chi: 28,
-      name: '100th: Oni Blaze', ctx: 'GROUND', outcome: 'LAUNCH',
-      desc: 'Invuln startup anti-air flame uppercut. Pops enemy high for air juggles!',
+      name: '100th: Oni Blaze', ctx: 'GROUND', outcome: 'LAUNCH -> AIR',
+      desc: 'Invuln anti-air flame uppercut! Cancel at peak into Sky Rend -> Meteor Heel!',
       special: 'invuln_startup'
     },
     {
       key: '3', slot: 'ffK', anim: 'kuro_sig_dusk_moon', sig: true, chi: 32,
-      name: '212th: Dusk Moon', ctx: 'GROUND', outcome: 'KNOCKDOWN',
-      desc: 'Armored sprint-grab into pavement slam + violet explosion bounce.',
+      name: '212th: Dusk Moon', ctx: 'GROUND', outcome: 'UNBLOCK GRAB',
+      desc: '95px armored rush-grab: IGNORES GUARD, pins foe & detonates them sky-high!',
       special: 'pin_blast'
     },
     {
       key: '4', slot: 'ffJ', anim: 'kuro_sk_blitz', sig: false, chi: 20,
-      name: 'Iron Blitz', ctx: 'GROUND', outcome: 'STUN',
-      desc: 'Fast advancing 3-hit claw rush. Locks enemy in hitstun & extends combos.',
+      name: 'Iron Blitz', ctx: 'GROUND', outcome: '6-HIT CHI+',
+      desc: '62px hyper 6-hit claw flurry! Refunds +30 CHI on hit, stuns & skill-cancels!',
       special: 'multi_hit'
     },
     {
       key: '5', slot: 'dfK (Air)', anim: 'kuro_sk_meteor_drop', sig: false, chi: 24,
-      name: 'Meteor Heel', ctx: 'AIR_ONLY', outcome: 'KNOCKDOWN',
-      desc: 'Steep air-to-ground dive kick + wide landing shockwave AoE.',
+      name: 'Meteor Heel', ctx: 'AIR_ONLY', outcome: 'CRATER BOUNCE',
+      desc: 'Supersonic dive slam into a huge 96px full-lane crater shockwave bounce!',
       special: 'air_dive'
     },
     {
       key: '6', slot: 'dfK', anim: 'kuro_sk_shadow_step', sig: false, chi: 18,
-      name: 'Phantom Step', ctx: 'BOTH', outcome: 'EVADE',
-      desc: 'Full invuln dash passing THROUGH the enemy and auto-flipping behind them.',
+      name: 'Phantom Step', ctx: 'BOTH', outcome: 'BLINK + 2X CRIT',
+      desc: 'Instant 120px ninja blink BEHIND enemy + next hit deals 2X BACKSTAB STUN!',
       special: 'phase_through'
     },
     {
       key: '7', slot: 'duK', anim: 'kuro_sk_shatter_palm', sig: false, chi: 30,
-      name: 'Shatter Palm', ctx: 'GROUND', outcome: 'GUARD_BREAK',
-      desc: 'Armored palm blast: DELETES enemy projectiles & shatters blocking enemies!',
+      name: 'Shatter Palm', ctx: 'GROUND', outcome: 'REFLECT + DIZZY',
+      desc: 'REFLECTS fireballs back at 2.5X dmg & shatters GUARD into 95f dizzy stun!',
       special: 'anti_proj_guard'
     },
     {
       key: '8', slot: 'alt', anim: 'kuro_sk_gale_slide', sig: false, chi: 18,
-      name: 'Gale Slide', ctx: 'GROUND', outcome: 'TRIP',
-      desc: 'Low-profile slide: DUCKS underneath enemy high swings & fireballs + trips!',
+      name: 'Gale Slide', ctx: 'GROUND', outcome: '115PX SWEEP',
+      desc: '115px low slide: DUCKS fireballs/swings, slides THROUGH foe & trips in place!',
       special: 'evade_high'
     },
     {
       key: '9', slot: 'ffJ (Air)', anim: 'kuro_sk_air_barrage', sig: false, chi: 24,
-      name: 'Sky Rend', ctx: 'AIR_ONLY', outcome: 'JUGGLE',
-      desc: 'Mid-air stall + 3-hit claw flurry keeping launched enemies suspended.',
+      name: 'Sky Rend', ctx: 'AIR_ONLY', outcome: '5-HIT MAGNET',
+      desc: 'Freezes mid-air & pulls launched foe into 5-hit blender! Cancels to Meteor!',
       special: 'air_juggle'
     },
     {
       key: '0', slot: 'alt', anim: 'kuro_sk_earth_stomp', sig: false, chi: 32,
-      name: 'Earth Stomp', ctx: 'GROUND', outcome: 'LAUNCH 360',
-      desc: 'Armored seismic stomp: 360° violet flame ring launches all nearby foes!',
+      name: 'Earth Stomp', ctx: 'GROUND', outcome: '360° QUAKE OTG',
+      desc: '120px full-street 360° seismic ring hitting behind, above/below & downed foes!',
       special: 'aoe_360'
     },
   ];
@@ -517,6 +517,8 @@
     comboStep: 0, comboWindow: 0,
     comboHits: 0, comboTimer: 0,
     hurtTimer: 0, invulnTimer: 0, evadeHigh: false,
+    backstabTimer: 0, canAirCancel: false, canSkillCancel: false,
+    blitzHits: 0, skyRendTicks: 0, duskGrabbed: false,
     afterimages: [],
     queuedMove: null,
   };
@@ -531,9 +533,14 @@
     pinned: false,
   };
 
-  let projectiles = []; // { owner:'P'|'E', x, y, z, vx, w, h, dmg, poise, life, high, color }
+  let projectiles = []; // { owner:'P'|'E', x, y, z, vx, w, h, dmg, poise, life, high, color, otg, reflected }
+  let shockwaves = [];  // { x, y, rx, maxRx, ry, color, life, maxLife }
   let particles = [];
   let floats = []; // { x, y, text, color, life }
+
+  function spawnShockwave(x, y, maxRx, ry, color = '#f8b8ff', maxLife = 16) {
+    shockwaves.push({ x, y, rx: 10, maxRx, ry, color, life: maxLife, maxLife });
+  }
 
   function spawnFloat(x, y, text, color = '#fff') {
     floats.push({ x, y, text, color, life: 42 });
@@ -555,10 +562,12 @@
     P.anim = null; P.skill = null; P.kfIdx = 0; P.kfTick = 0;
     P.comboStep = 0; P.comboHits = 0; P.comboTimer = 0;
     P.hurtTimer = 0; P.invulnTimer = 0; P.evadeHigh = false; P.afterimages = [];
+    P.backstabTimer = 0; P.canAirCancel = false; P.canSkillCancel = false;
+    P.blitzHits = 0; P.skyRendTicks = 0; P.duskGrabbed = false;
     E.x = 224; E.y = 138; E.z = 0; E.vx = 0; E.vz = 0; E.facing = -1;
     E.hp = E.maxHp; E.poise = E.maxPoise; E.state = 'IDLE'; E.timer = 0; E.aiCd = 35; E.projCd = 80;
     E.hitFlash = 0; E.invuln = 0; E.pinned = false;
-    projectiles = []; particles = []; floats = []; hitstop = 0; shakeTimer = 0;
+    projectiles = []; shockwaves = []; particles = []; floats = []; hitstop = 0; shakeTimer = 0;
   }
 
   // --- Start an animation / skill ---
@@ -577,13 +586,45 @@
     P.kfIdx = 0;
     P.kfTick = 0;
     P.hitAppliedThisKf = false;
+    P.canAirCancel = false;
+    P.canSkillCancel = false;
+    P.blitzHits = 0;
+    P.skyRendTicks = 0;
+    P.duskGrabbed = false;
     P.evadeHigh = (skillObj && skillObj.special === 'evade_high');
     if (skillObj && skillObj.special === 'invuln_startup') {
-      P.invulnTimer = 14;
+      P.invulnTimer = 16;
       spawnFloat(P.x, P.y - P.z - 44, 'INVULN!', '#f8b8ff');
     }
     if (skillObj && skillObj.special === 'phase_through') {
-      P.invulnTimer = 14;
+      P.invulnTimer = 18;
+      // Instant 110px ninja blink — snaps cleanly BEHIND enemy if within 150px!
+      const startX = P.x;
+      const dxToE = (E.x - P.x) * P.facing;
+      let targetX;
+      if (dxToE > -10 && dxToE <= 150 && Math.abs(E.y - P.y) <= 36) {
+        targetX = E.x + P.facing * 26;
+      } else {
+        targetX = P.x + P.facing * 110;
+      }
+      targetX = Math.max(18, Math.min(W - 18, targetX));
+      // Leave 4 fading blink afterimages along the teleport line!
+      const blinkFr = a.frames[0] || KURO_DASH_FRAME;
+      for (let s = 0; s < 4; s++) {
+        const t = s / 4;
+        P.afterimages.push({
+          x: startX + (targetX - startX) * t, y: P.y, z: P.z,
+          rows: blinkFr.rows, anchor: blinkFr.anchor_x || 16,
+          facing: P.facing, life: 10 + s * 2
+        });
+      }
+      spawnBurst(startX, P.y, P.z + 18, '#b030e8', 12);
+      P.x = targetX;
+      if (Math.abs(E.y - P.y) <= 36) P.y = E.y;
+      P.facing = (E.x >= P.x) ? 1 : -1;
+      P.backstabTimer = 38;
+      spawnBurst(P.x, P.y, P.z + 18, '#f8b8ff', 14);
+      spawnFloat(P.x, P.y - P.z - 46, 'BLINK! 2X READY', '#7ce8ff');
     }
     // Highlight card
     Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
@@ -595,15 +636,17 @@
     if (P.hurtTimer > 0) return;
     // Auto-hop if player clicks/presses an AIR_ONLY quick skill while grounded
     if (sk.ctx === 'AIR_ONLY' && P.z <= 0) {
-      P.z = 22;
-      P.vz = 2.4;
+      P.z = 26;
+      P.vz = 2.6;
     }
     startMove(sk.anim, sk);
   }
 
-  function canStartAttack() {
+  function canStartAttack(isSkill = false, isAirSkill = false) {
     if (P.hurtTimer > 0) return false;
     if (!P.anim) return true;
+    if (isAirSkill && P.canAirCancel) return true;
+    if (isSkill && P.canSkillCancel) return true;
     const kf = P.anim.frames[P.kfIdx];
     return !!(kf && kf.cancel);
   }
@@ -631,7 +674,6 @@
   }
 
   function handleAttackButton(btn) {
-    if (!canStartAttack()) return;
     const mot = detectMotion();
     const airborne = P.z > 2;
 
@@ -640,17 +682,24 @@
       const slotCfg = loadout[slotId];
       const equippedAnim = slotCfg ? (airborne ? slotCfg.air : slotCfg.ground) : '';
       if (equippedAnim && skillByAnim[equippedAnim]) {
+        const sk = skillByAnim[equippedAnim];
+        if (!canStartAttack(true, sk.ctx === 'AIR_ONLY' || airborne)) return;
         dirHistory.length = 0;
-        return startMove(equippedAnim, skillByAnim[equippedAnim]);
+        return startMove(equippedAnim, sk);
       }
     }
 
     if (airborne) {
-      if (btn === 'J') startMove('kuro_air_claw', null);
-      else startMove('kuro_sk_meteor_drop', skillByAnim['kuro_sk_meteor_drop']);
+      if (btn === 'K') {
+        const diveSk = skillByAnim['kuro_sk_meteor_drop'];
+        if (canStartAttack(true, true)) return startMove('kuro_sk_meteor_drop', diveSk);
+      } else if (canStartAttack(false, true)) {
+        return startMove('kuro_air_claw', null);
+      }
       return;
     }
 
+    if (!canStartAttack(false, false)) return;
     if (btn === 'J') {
       const seq = ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'];
       const step = (P.anim && P.anim.category === 'R1') ? (P.comboStep % 3) : 0;
@@ -722,22 +771,29 @@
   document.getElementById('btn-reset').addEventListener('click', () => { resetDuel(); canvas.focus(); });
 
   // --- Damage & Hit Outcome Engine ---
-  function applyHitToEnemy(dmg, poiseDmg, outcome, hs, special, knockDir) {
-    if (E.invuln > 0) return;
+  function applyHitToEnemy(dmg, poiseDmg, outcome, hs, special, knockDir, allowOtg = false) {
+    // OTG skills (Dark Crescent, Earth Stomp) can hit downed enemies even during wake invuln!
+    if (E.invuln > 0 && !(allowOtg && E.state === 'DOWN')) return;
+    const wasDown = (E.state === 'DOWN');
 
-    // Check enemy guard
-    if (E.state === 'GUARD') {
+    // Dusk Moon is an UNBLOCKABLE Command Grab on kf 1!
+    const isUnblockableGrab = (special === 'pin_blast' && P.kfIdx === 1);
+
+    // Check enemy guard (bypassed by unblockable grab!)
+    if (E.state === 'GUARD' && !isUnblockableGrab) {
       if (outcome === 'GUARD_BREAK' || special === 'anti_proj_guard' || E.poise <= poiseDmg) {
         E.poise = E.maxPoise;
         E.state = 'STUN';
-        E.timer = 55;
-        E.hp = Math.max(1, E.hp - Math.round(dmg * 1.1));
-        E.hitFlash = 10;
-        hitstop = Math.max(hs, 8);
-        shakeTimer = 10;
-        spawnBurst(E.x, E.y, E.z + 20, '#f8b8ff', 18);
-        spawnFloat(E.x, E.y - 46, 'GUARD BREAK!', '#ffea70');
-        P.comboHits++; P.comboTimer = 90;
+        E.timer = (special === 'anti_proj_guard') ? 95 : 55;
+        const gbMult = (special === 'anti_proj_guard') ? 1.4 : 1.1;
+        E.hp = Math.max(1, E.hp - Math.round(dmg * gbMult));
+        E.hitFlash = 12;
+        hitstop = Math.max(hs, 9);
+        shakeTimer = 12;
+        spawnShockwave(E.x, E.y, 44, 16, '#ffea70', 14);
+        spawnBurst(E.x, E.y, E.z + 20, '#f8b8ff', 22);
+        spawnFloat(E.x, E.y - 46, special === 'anti_proj_guard' ? 'SHATTERED!' : 'GUARD BREAK!', '#ffea70');
+        P.comboHits++; P.comboTimer = 95;
         return;
       } else {
         // Blocked!
@@ -750,6 +806,40 @@
       }
     }
 
+    // Phantom Step BACKSTAB 2X CRIT!
+    let isBackstab = false;
+    if (P.backstabTimer > 0 && special !== 'phase_through') {
+      isBackstab = true;
+      P.backstabTimer = 0;
+      dmg = Math.round(dmg * 2.0);
+      poiseDmg = Math.round(poiseDmg * 1.8);
+      hs = Math.max(hs, 8);
+      shakeTimer = Math.max(shakeTimer, 10);
+      spawnBurst(E.x, E.y, E.z + 22, '#ffea70', 18);
+      spawnFloat(E.x, E.y - E.z - 54, 'BACKSTAB 2X!', '#ffea70');
+    }
+
+    // Dusk Moon pin-and-blast 2-stage (true grab confirm + clean damage split)
+    if (special === 'pin_blast' && P.kfIdx === 1) {
+      dmg = 10;
+      P.duskGrabbed = true;
+      E.pinned = true;
+      E.state = 'STUN';
+      E.timer = 24;
+      E.x = Math.max(20, Math.min(W - 20, P.x + P.facing * 20));
+      E.y = P.y;
+      E.z = 0;
+      E.hp -= dmg;
+      if (E.hp <= 0) { E.hp = E.maxHp; spawnFloat(E.x, E.y - 52, 'K.O.! (REFILL)', '#ff88a0'); }
+      E.hitFlash = 8;
+      hitstop = 6;
+      shakeTimer = 6;
+      P.comboHits++; P.comboTimer = 95;
+      spawnBurst(E.x, E.y, 16, '#f8b8ff', 14);
+      spawnFloat(E.x, E.y - 44, 'GRABBED!', '#f8b8ff');
+      return;
+    }
+
     // Apply damage & poise
     E.hp -= dmg;
     if (E.hp <= 0) {
@@ -759,55 +849,87 @@
     E.poise = Math.max(0, E.poise - poiseDmg);
     E.hitFlash = 8;
     hitstop = Math.max(hitstop, hs);
-    shakeTimer = Math.max(shakeTimer, Math.min(10, hs + 2));
+    shakeTimer = Math.max(shakeTimer, Math.min(14, hs + 2));
     P.comboHits++; P.comboTimer = 95;
-    P.chi = Math.min(P.maxChi, P.chi + 5);
+    P.chi = Math.min(P.maxChi, P.chi + (special === 'multi_hit' ? 5 : 4));
     spawnBurst(E.x, E.y, E.z + 20, '#b030e8', 10);
 
-    // Dusk Moon pin-and-blast 2-stage
-    if (special === 'pin_blast' && P.kfIdx === 1) {
-      E.state = 'STUN';
-      E.timer = 26;
-      E.x = P.x + P.facing * 20;
-      E.pinned = true;
-      spawnFloat(E.x, E.y - 44, 'PINNED!', '#f8b8ff');
-      return;
-    }
+    // Enable cancel chains on hit!
+    if (special === 'invuln_startup') P.canAirCancel = true;
+    if (special === 'multi_hit') P.canSkillCancel = true;
+    if (special === 'air_juggle') P.canAirCancel = true;
 
     // Outcome routing
-    if (special === 'air_juggle' && E.z > 0) {
-      E.state = 'LAUNCHED';
-      E.vz = Math.max(E.vz, 2.3);
-      E.vx = knockDir * 0.7;
-      spawnFloat(E.x, E.y - E.z - 44, 'AIR JUGGLE!', '#7ce8ff');
-    } else if (outcome === 'LAUNCH' || special === 'aoe_360') {
-      E.state = 'LAUNCHED';
-      E.vz = 4.5;
-      E.vx = knockDir * 1.2;
-      spawnFloat(E.x, E.y - E.z - 46, special === 'aoe_360' ? '360° LAUNCH!' : 'LAUNCH!', '#f8b8ff');
-    } else if (outcome === 'KNOCKDOWN' || outcome === 'TRIP') {
-      E.state = 'LAUNCHED';
-      E.vz = special === 'pin_blast' ? 4.2 : 2.6;
-      E.vx = knockDir * (special === 'pin_blast' ? 3.2 : 2.2);
-      E.pinned = false;
-      spawnFloat(E.x, E.y - E.z - 44,
-        outcome === 'TRIP' ? 'TRIPPED!' : (special === 'pin_blast' ? 'PIN BLAST!' : 'KNOCKDOWN!'),
-        '#ff90b0');
-    } else if (outcome === 'STUN' || E.poise <= 0) {
+    if (isBackstab) {
       E.state = 'STUN';
-      E.timer = 46;
-      E.poise = E.maxPoise;
+      E.timer = 60;
+      E.vx = knockDir * 1.0;
+    } else if (wasDown && allowOtg) {
+      E.invuln = 0;
+      E.state = 'LAUNCHED';
+      E.vz = (special === 'aoe_360') ? 3.8 : 2.8;
       E.vx = knockDir * 1.4;
-      spawnFloat(E.x, E.y - E.z - 44, 'STUN!', '#ffea70');
+      spawnFloat(E.x, E.y - 44, special === 'aoe_360' ? 'SEISMIC OTG!' : 'FLAME OTG!', '#ff98ff');
+    } else if (special === 'air_juggle') {
+      // Sky Rend magnet-pulls enemy right into the claw blender!
+      E.state = 'LAUNCHED';
+      E.x = E.x + ((P.x + P.facing * 24) - E.x) * 0.45;
+      E.z = Math.max(E.z, Math.max(10, P.z - 4));
+      E.vz = 2.4;
+      E.vx = knockDir * 0.4;
+      spawnFloat(E.x, E.y - E.z - 44, 'BLENDER!', '#7ce8ff');
+    } else if (special === 'evade_high') {
+      // Gale Slide: true in-place SWEEP (zero knockback away!)
+      E.state = 'DOWN';
+      E.timer = 44;
+      E.invuln = 12;
+      E.vx = 0;
+      E.vz = 0;
+      E.z = 0;
+      spawnBurst(E.x, E.y, 4, '#88f0a0', 12);
+      spawnFloat(E.x, E.y - 42, 'SWEPT!', '#88f0a0');
+    } else if (special === 'air_dive') {
+      // Meteor Heel crater bounce!
+      E.state = 'LAUNCHED';
+      E.vz = 4.0;
+      E.vx = knockDir * 1.8;
+      spawnFloat(E.x, E.y - E.z - 46, 'CRATER BOUNCE!', '#ff90ff');
+    } else if (special === 'aoe_360') {
+      // Earth Stomp: whole-street seismic quake push-bounce!
+      E.state = 'LAUNCHED';
+      E.vz = 3.6;
+      E.vx = knockDir * 3.4;
+      spawnFloat(E.x, E.y - E.z - 46, '360° QUAKE!', '#f8b8ff');
+    } else if (outcome === 'LAUNCH') {
+      E.state = 'LAUNCHED';
+      E.vz = 5.2;
+      E.vx = knockDir * 1.0;
+      spawnFloat(E.x, E.y - E.z - 46, 'LAUNCH! (AIR OK)', '#f8b8ff');
+    } else if (outcome === 'KNOCKDOWN') {
+      E.state = 'LAUNCHED';
+      E.vz = special === 'pin_blast' ? 5.0 : 2.8;
+      E.vx = knockDir * (special === 'pin_blast' ? 3.8 : 2.2);
+      E.pinned = false;
+      if (special === 'pin_blast') {
+        spawnShockwave(E.x, E.y, 58, 22, '#f8b8ff', 16);
+        spawnBurst(E.x, E.y, 18, '#ffea70', 22);
+      }
+      spawnFloat(E.x, E.y - E.z - 44, special === 'pin_blast' ? 'DUSK BLAST!' : 'KNOCKDOWN!', '#ff90b0');
+    } else if (outcome === 'STUN' || (special === 'multi_hit' && P.blitzHits >= 6) || E.poise <= 0) {
+      E.state = 'STUN';
+      E.timer = 52;
+      E.poise = E.maxPoise;
+      E.vx = knockDir * 1.2;
+      spawnFloat(E.x, E.y - E.z - 44, special === 'multi_hit' ? 'BLITZ STUN!' : 'STUN!', '#ffea70');
     } else if (E.z > 2) {
       // Juggle keep-up on airborne enemy
       E.state = 'LAUNCHED';
-      E.vz = Math.max(E.vz, 2.2);
-      E.vx = knockDir * 1.0;
+      E.vz = Math.max(E.vz, 2.3);
+      E.vx = knockDir * 0.9;
     } else {
       E.state = 'HURT';
-      E.timer = 18;
-      E.vx = knockDir * 1.2;
+      E.timer = 20;
+      E.vx = knockDir * (special === 'multi_hit' ? 0.8 : 1.2);
     }
   }
 
@@ -849,65 +971,123 @@
     if (P.comboTimer > 0) { P.comboTimer--; if (P.comboTimer === 0) P.comboHits = 0; }
     if (P.hurtTimer > 0) P.hurtTimer--;
     if (P.invulnTimer > 0) P.invulnTimer--;
+    if (P.backstabTimer > 0) P.backstabTimer--;
 
     // --- Player update ---
     if (P.anim) {
       const kf = P.anim.frames[P.kfIdx];
       const sp = P.skill ? P.skill.special : null;
 
-      // Per-frame root motion
-      if (kf.vx) P.x += P.facing * kf.vx;
-      if (kf.vz) {
-        if (P.kfTick === 0 && kf.vz > 0) P.vz = kf.vz;
-        else if (kf.vz < 0) P.vz = Math.min(P.vz, kf.vz);
-      }
-      if (sp === 'air_juggle' && P.z > 0) P.vz = Math.max(P.vz, -0.08); // Brief air stall!
+      // Aggressive skill root motion multipliers (no timid shuffles!)
+      let moveVx = kf.vx || 0;
+      if (sp === 'phase_through') moveVx = 0; // Blink already teleported!
+      else if (sp === 'pin_blast' && P.kfIdx <= 1) moveVx *= 2.8; // 95px Dusk Moon rush!
+      else if (sp === 'evade_high') moveVx *= 2.8;                // 115px Gale Slide!
+      else if (sp === 'multi_hit') moveVx *= 1.9;                 // 62px Iron Blitz rush!
+      else if (sp === 'air_dive' && P.kfIdx === 0) moveVx = 3.6;  // Supersonic dive angle!
+      if (moveVx) P.x += P.facing * moveVx;
 
-      // Afterimages for Phantom Step / Dusk Moon
-      if ((sp === 'phase_through' || (sp === 'pin_blast' && P.kfIdx === 0)) && tick % 2 === 0) {
+      if (kf.vz) {
+        if (P.kfTick === 0 && kf.vz > 0) P.vz = (sp === 'invuln_startup') ? 5.1 : kf.vz;
+        else if (kf.vz < 0) P.vz = Math.min(P.vz, (sp === 'air_dive') ? -5.4 : kf.vz);
+      }
+      if (sp === 'air_juggle' && P.z > 0) P.vz = 0.05; // True mid-air gravity freeze!
+
+      // Afterimages for fast rush / dive / slide skills
+      if ((sp === 'pin_blast' && P.kfIdx <= 1 || sp === 'evade_high' || sp === 'multi_hit' || (sp === 'air_dive' && P.kfIdx === 0)) && tick % 2 === 0) {
         P.afterimages.push({ x: P.x, y: P.y, z: P.z, rows: kf.rows, anchor: kf.anchor_x || 16, facing: P.facing, life: 10 });
       }
 
-      // Dark Crescent ground-wave projectile launch on active frame start
+      // Dark Crescent: full-screen 300px OTG floor flame!
       if (sp === 'ground_wave' && kf.active && !P.hitAppliedThisKf) {
         P.hitAppliedThisKf = true;
         projectiles.push({
           owner: 'P', x: P.x + P.facing * 20, y: P.y, z: 0,
-          vx: P.facing * 3.4, w: 18, h: 16, dmg: 16, poise: 24,
-          life: 36, high: false, color: '#b030e8'
+          vx: P.facing * 4.4, w: 20, h: 16, dmg: 18, poise: 26,
+          life: 68, high: false, otg: true, reflected: false, color: '#b030e8'
         });
-        spawnBurst(P.x + P.facing * 18, P.y, 4, '#f8b8ff', 8);
+        spawnBurst(P.x + P.facing * 18, P.y, 4, '#f8b8ff', 10);
       }
 
-      // Shatter Palm deletes enemy projectiles in front!
+      // Shatter Palm: REFLECTS enemy projectiles back at 2.2X speed & 2.5X damage!
       if (sp === 'anti_proj_guard' && kf.active) {
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const pr = projectiles[i];
-          if (pr.owner === 'E' && Math.abs(pr.y - P.y) < 18) {
+          if (pr.owner === 'E' && Math.abs(pr.y - P.y) < 22) {
             const dx = (pr.x - P.x) * P.facing;
-            if (dx >= -6 && dx <= 46) {
-              spawnBurst(pr.x, pr.y, pr.z + 10, '#f8b8ff', 12);
-              spawnFloat(pr.x, pr.y - 34, 'PROJ DELETED!', '#7ce8ff');
-              projectiles.splice(i, 1);
+            if (dx >= -10 && dx <= 54) {
+              pr.owner = 'P';
+              pr.vx = P.facing * Math.max(5.0, Math.abs(pr.vx) * 2.2);
+              pr.dmg = Math.round(pr.dmg * 2.5);
+              pr.poise = 45;
+              pr.life = 80;
+              pr.reflected = true;
+              hitstop = 6;
+              shakeTimer = 8;
+              spawnShockwave(pr.x, pr.y, 32, 12, '#7ce8ff', 12);
+              spawnBurst(pr.x, pr.y, pr.z + 10, '#7ce8ff', 16);
+              spawnFloat(pr.x, pr.y - 36, 'REFLECTED 2.5X!', '#7ce8ff');
             }
           }
         }
       }
 
-      // Active hitbox check (once per active keyframe)
+      // Earth Stomp: whole-street 120px 360° seismic ring visual on active start
+      if (sp === 'aoe_360' && kf.active && P.kfTick === 0) {
+        spawnShockwave(P.x, P.y, 64, 30, '#f8b8ff', 18);
+        spawnBurst(P.x, P.y, 4, '#f8b8ff', 18);
+        shakeTimer = 14;
+      }
+
+      // Iron Blitz (6-hit flurry) & Sky Rend (5-hit blender): allow multi-tick hits per kf!
+      let multiTickTrigger = false;
+      if (sp === 'multi_hit' && kf.active && (P.kfTick === 0 || P.kfTick === 2)) {
+        P.hitAppliedThisKf = false;
+        multiTickTrigger = true;
+      }
+      if (sp === 'air_juggle' && kf.active && (P.kfTick === 0 || P.kfTick === 2)) {
+        P.hitAppliedThisKf = false;
+        multiTickTrigger = true;
+      }
+
+      // Active hitbox check
       if (kf.active && !P.hitAppliedThisKf && sp !== 'ground_wave') {
-        const hb = kf.hitbox || P.anim.hitbox;
-        if (hb && hb.w > 0 && hb.h > 0) {
-          const hx0 = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
-          const hx1 = hx0 + hb.w;
-          const hz0 = P.z + Math.max(0, -(hb.y + hb.h));
-          const hz1 = P.z + Math.max(0, -hb.y);
-          const dy = Math.abs(E.y - P.y);
-          const ez0 = E.z, ez1 = E.z + 36;
-          if (dy <= 14 && (E.x + 10 >= hx0 && E.x - 10 <= hx1) && (ez1 >= hz0 && ez0 <= hz1)) {
-            P.hitAppliedThisKf = true;
-            const knockDir = (sp === 'aoe_360') ? (E.x >= P.x ? 1 : -1) : P.facing;
-            applyHitToEnemy(P.anim.dmg, P.anim.poise, P.anim.hit_outcome, P.anim.hitstop, sp, knockDir);
+        // Dusk Moon kf 2 only explodes if kf 1 grabbed the enemy!
+        if (sp === 'pin_blast' && P.kfIdx === 2 && !P.duskGrabbed) {
+          P.hitAppliedThisKf = true;
+        } else {
+          let hb = kf.hitbox || P.anim.hitbox;
+          let maxDy = 14;
+          let allowOtg = false;
+          if (sp === 'aoe_360') {
+            // True whole-street 120px symmetric 360° seismic shockwave!
+            hb = { x: -60, y: -26, w: 120, h: 28 };
+            maxDy = 48;
+            allowOtg = true;
+          } else if (sp === 'air_dive' && P.kfIdx === 1) {
+            // Huge 96px full-lane crater landing shockwave!
+            hb = { x: -48, y: -26, w: 96, h: 26 };
+            maxDy = 34;
+          } else if (sp === 'air_juggle') {
+            hb = { x: -4, y: -36, w: 42, h: 36 };
+            maxDy = 20;
+          }
+          if (hb && hb.w > 0 && hb.h > 0) {
+            const hx0 = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
+            const hx1 = hx0 + hb.w;
+            const hz0 = P.z + Math.max(0, -(hb.y + hb.h));
+            const hz1 = P.z + Math.max(0, -hb.y);
+            const dy = Math.abs(E.y - P.y);
+            const ez0 = E.z, ez1 = E.z + 36;
+            if (dy <= maxDy && (E.x + 10 >= hx0 && E.x - 10 <= hx1) && (ez1 >= hz0 && ez0 <= hz1)) {
+              P.hitAppliedThisKf = true;
+              if (sp === 'multi_hit') P.blitzHits++;
+              const knockDir = (sp === 'aoe_360' || (sp === 'air_dive' && P.kfIdx === 1))
+                ? (E.x >= P.x ? 1 : -1) : P.facing;
+              const hitDmg = (sp === 'multi_hit') ? 5 : (sp === 'air_juggle' ? 6 : P.anim.dmg);
+              const hitHs  = (sp === 'multi_hit' || sp === 'air_juggle') ? 2 : P.anim.hitstop;
+              applyHitToEnemy(hitDmg, P.anim.poise, P.anim.hit_outcome, hitHs, sp, knockDir, allowOtg);
+            }
           }
         }
       }
@@ -918,13 +1098,14 @@
         P.kfIdx++;
         P.hitAppliedThisKf = false;
         if (P.kfIdx >= P.anim.frames.length) {
-          // Auto-flip behind enemy after Phantom Step!
-          if (sp === 'phase_through') {
+          if (sp === 'phase_through' || sp === 'evade_high') {
             P.facing = (E.x >= P.x) ? 1 : -1;
           }
           P.anim = null;
           P.skill = null;
           P.evadeHigh = false;
+          P.canAirCancel = false;
+          P.canSkillCancel = false;
           Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
         }
       }
@@ -951,8 +1132,9 @@
           P.kfIdx = Math.min(1, P.anim.frames.length - 1);
           P.kfTick = 0;
           P.hitAppliedThisKf = false;
-          spawnBurst(P.x, P.y, 2, '#f8b8ff', 14);
-          shakeTimer = 7;
+          spawnShockwave(P.x, P.y, 54, 24, '#f8b8ff', 16);
+          spawnBurst(P.x, P.y, 2, '#f8b8ff', 20);
+          shakeTimer = 11;
         }
       }
     }
@@ -1066,9 +1248,13 @@
       const pr = projectiles[i];
       pr.x += pr.vx;
       pr.life--;
+      if (pr.owner === 'P' && tick % 3 === 0) {
+        particles.push({ x: pr.x, y: pr.y, z: pr.z + 2, vx: -pr.vx * 0.2, vz: 0.7, color: pr.reflected ? '#7ce8ff' : '#b030e8', life: 10, sz: 2 });
+      }
       if (pr.owner === 'P') {
-        if (Math.abs(pr.y - E.y) <= 14 && Math.abs(pr.x - E.x) <= 14 && E.z < 18) {
-          applyHitToEnemy(pr.dmg, pr.poise, 'FLINCH', 4, 'ground_wave', Math.sign(pr.vx));
+        const hitZ = pr.reflected ? (E.z < 34) : (E.z < 18);
+        if (Math.abs(pr.y - E.y) <= 16 && Math.abs(pr.x - E.x) <= 16 && hitZ) {
+          applyHitToEnemy(pr.dmg, pr.poise, pr.reflected ? 'KNOCKDOWN' : 'FLINCH', pr.reflected ? 8 : 4, 'ground_wave', Math.sign(pr.vx), !!pr.otg);
           projectiles.splice(i, 1);
           continue;
         }
@@ -1079,6 +1265,15 @@
         }
       }
       if (pr.life <= 0 || pr.x < -20 || pr.x > W + 20) projectiles.splice(i, 1);
+    }
+
+    // Expanding ground shockwaves
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.life--;
+      const t = 1 - sw.life / sw.maxLife;
+      sw.rx = 10 + (sw.maxRx - 10) * t;
+      if (sw.life <= 0) shockwaves.splice(i, 1);
     }
 
     // Particles, afterimages & floats
@@ -1408,6 +1603,12 @@
     ctx.drawImage(sc, dx, dy);
     ctx.restore();
 
+    // Crisp pixel indicator when Phantom Step 2X Backstab is primed!
+    if (P.backstabTimer > 0) {
+      const bx = Math.round(P.x - 6), by = Math.round(P.y - P.z - sc.height - 9);
+      drawPixelText(ctx, bx, by, '2X', (tick % 6 < 3) ? '#ffea70' : '#7ce8ff', '#0c0814');
+    }
+
     // Hitbox overlay
     if (showHitbox && P.anim) {
       const kf = P.anim.frames[P.kfIdx];
@@ -1525,6 +1726,19 @@
       ctx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 4));
     }
     drawBackground();
+
+    // Ground shockwaves (crisp pixel ellipses on the street!)
+    for (const sw of shockwaves) {
+      const alpha = Math.max(0.2, sw.life / sw.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = useGB4 ? '#e1f8d0' : sw.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sw.x), Math.round(sw.y), Math.round(sw.rx), Math.round(sw.ry * (sw.rx / sw.maxRx)), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Y-sort KURO & Enemy
     if (P.y <= E.y) { drawPlayer(); drawEnemy(); }

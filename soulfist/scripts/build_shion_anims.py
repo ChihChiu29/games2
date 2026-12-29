@@ -47,37 +47,37 @@ def main():
     for name, rows in P.items():
         print(f"  {name:8s}: {len(rows[0]):2d}x{len(rows):2d} anchor_x={body_anchor_x(rows)}")
 
-    # Pose map:
+    # Pose map (v2 Chunky 3.5-head GBA Kurogami Standard):
     # Basics:
     #   b_0_0 = Standing iai idle
-    #   b_0_1 = Walk step 1
-    #   b_0_2 = Walk step 2
-    #   b_0_3 = Quick draw horizontal slash
-    #   b_1_0 = Diagonal rising reverse slash
-    #   b_1_1 = Overhead downward cleave
-    #   b_1_2 = Mid-air jumping downward slash
-    #   b_1_3 = Hit recoil
+    #   b_0_1 = Low coiled iai draw windup (glint at hilt)
+    #   b_0_2 = J1 Quick draw horizontal cyan smear slash
+    #   b_0_3 = J2 Rising reverse diagonal cyan smear slash
+    #   b_1_0 = J3 High overhead two-handed glowing windup
+    #   b_1_1 = J3 Explosive downward overhead cleave finisher
+    #   b_1_2 = Swift forward combat walk/glide stride
+    #   b_1_3 = Mid-air jumping diagonal downward slash
     # Sigs:
-    #   g_0_0 = Low iai crouch draw (glint at hilt)
-    #   g_0_1 = Horizon Draw (横斩) wide horizontal iai cleave
-    #   g_0_2 = Tsubame Gaeshi (燕返) aerial leap
+    #   g_0_0 = Horizon Draw deep coiled iai crouch charge
+    #   g_0_1 = Horizon Draw (横斩) wide horizontal cyan cleave
+    #   g_0_2 = Tsubame Gaeshi (燕返) aerial flame leap windup
     #   g_0_3 = Tsubame Gaeshi (燕返) fiery flame-swallow dive-slash
     #   g_1_0 = Phantom Afterimage Dash startup
-    #   g_1_1 = Phantom Afterimage Dash cut finish
-    #   g_1_2 = Resheathing (Noto) flourish
+    #   g_1_1 = Phantom Afterimage Dash twin-X cut finish
+    #   g_1_2 = Resheathing (Noto) flourish with sparkle
     #   g_1_3 = Samurai blade guard
     # Skills:
-    #   s_0_0 = Calm Counter-Draw stance
-    #   s_0_1 = Rising Crescent Uppercut Slash (秘剑·回锋斩)
-    #   s_0_2 = Rapid Iai Multi-Slash Flurry
-    #   s_0_3 = Backstep Evade Slash (Sasame Yuki)
-    #   s_1_0 = Super Iai Focus Charge
-    #   s_1_1 = Super Moonlit Sever (full-extension huge crescent)
-    #   s_1_2 = Knocked down on ground
-    #   s_1_3 = Victory stance
+    #   s_0_0 = Calm Counter-Draw stance (golden-cyan ring)
+    #   s_0_1 = Rising Crescent Uppercut Slash
+    #   s_0_2 = Rapid Iai Multi-Slash Flurry (3 arcs)
+    #   s_0_3 = Backstep Evade Slash
+    #   s_1_0 = Super Moonlit Sever Focus Charge (glowing eyes + lightning)
+    #   s_1_1 = Super Moonlit Sever full-extension huge crescent
+    #   s_1_2 = Hit recoil stagger
+    #   s_1_3 = Knocked down on ground
 
     anims = [
-        # --- BASICS ---
+        # --- BASICS (Paired Coiled Windup -> Explosive Smear -> Follow-Through!) ---
         {
             "anim_id": "shion_r1_draw",
             "character": "CHAR_SHION",
@@ -90,8 +90,8 @@ def main():
             "hitstop": 3,
             "hitbox": {"x": 8, "y": -30, "w": 32, "h": 20},
             "frames": [
-                make_frame(P["g_0_0"], 3, vx=0.6),
-                make_frame(P["b_0_3"], 4, active=True, vx=1.6),
+                make_frame(P["b_0_1"], 3, vx=0.6),
+                make_frame(P["b_0_2"], 4, active=True, vx=1.6),
                 make_frame(P["b_0_0"], 4, cancel=True),
             ],
         },
@@ -108,7 +108,7 @@ def main():
             "hitbox": {"x": 8, "y": -34, "w": 32, "h": 26},
             "frames": [
                 make_frame(P["b_0_1"], 3, vx=0.8),
-                make_frame(P["b_1_0"], 4, active=True, vx=1.8),
+                make_frame(P["b_0_3"], 4, active=True, vx=1.8),
                 make_frame(P["b_0_0"], 5, cancel=True),
             ],
         },
@@ -124,7 +124,7 @@ def main():
             "hitstop": 5,
             "hitbox": {"x": 10, "y": -34, "w": 36, "h": 28},
             "frames": [
-                make_frame(P["g_0_0"], 3, vx=1.0),
+                make_frame(P["b_1_0"], 5, vx=0.8),
                 make_frame(P["b_1_1"], 5, active=True, vx=2.2),
                 make_frame(P["g_1_2"], 6, cancel=True),
             ],
@@ -142,7 +142,7 @@ def main():
             "hitbox": {"x": 8, "y": -28, "w": 32, "h": 26},
             "frames": [
                 make_frame(P["g_0_2"], 2, vx=1.0),
-                make_frame(P["b_1_2"], 7, active=True, vx=1.6),
+                make_frame(P["b_1_3"], 7, active=True, vx=1.6),
                 make_frame(P["b_0_0"], 4, cancel=True),
             ],
         },

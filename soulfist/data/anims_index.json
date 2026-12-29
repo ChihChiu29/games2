@@ -86,7 +86,7 @@
       "poise": 10,
       "hitstop": 3,
       "frame_count": 3,
-      "total_frames": 10,
+      "total_frames": 11,
       "path": "assets_src/anims/kai_r1_jab.json"
     },
     {
@@ -100,7 +100,7 @@
       "poise": 22,
       "hitstop": 6,
       "frame_count": 3,
-      "total_frames": 15,
+      "total_frames": 16,
       "path": "assets_src/anims/kai_r1_uppercut.json"
     },
     {
@@ -450,7 +450,7 @@
       "poise": 18,
       "hitstop": 5,
       "frame_count": 3,
-      "total_frames": 14,
+      "total_frames": 16,
       "path": "assets_src/anims/shion_r1_flash_cut.json"
     },
     {

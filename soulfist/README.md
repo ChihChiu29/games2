@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.86:** **SHION & KAI Complete Sprite & Animation Overhaul (Kurogami Chunky 3.5-Head GBA Standard):**
+  - Regenerated all 6 sprite sheets (`assets_src/{shion,kai}_sheet_{basics,sigs,skills}.jpg`, 48/48 poses visually verified via contact sheets) one fighter at a time, strictly following `principles/art_style.md` (chunky 3.5-head GBA proportions matching `kuro_sheet_basics.jpg`, bold 1px outlines, 2–3 tone cel shading).
+  - Rebuilt `scripts/build_shion_anims.py` and `scripts/build_kai_anims.py` so every basic combo (`J1→J2→J3`), Air attack, Special, and Ult uses dedicated coiled windup/anticipation poses + bold built-in kinetic motion smears & chi arcs (zero `IDLE`/`WALK` windup recycling), validated all 37 anims `[OK]`, and repacked `assets_data.[ch]`.
 - **v0.85:** **True Boss/Elite Super-Armor & Massive Poise Bars + Large Animation-Backed Boss Hit Regions (`tests/test_kuro_1v1.html`) + Anti-Regression Art Rules (`principles/art_style.md`):**
   - Raised `ELITE_ONI` Poise to `420` and `BOSS_SHOGUN` Poise to `650`. While `poise > 0`, Bosses & Elites NEVER flinch, launch, or stagger like minions — they eat hits with Super-Armor until their full Poise gauge shatters into a dramatic `POISE BREAK!!` punish window.
   - Expanded Boss & Elite attack hitboxes backed by matching pixel-art VFX (`BOSS_SHOGUN` 94px×28px crimson Odachi Iai Cleave + 96px Piercing Thrust; `ELITE_ONI` 92px Seismic Slam + 34px×22px Bull Charge).

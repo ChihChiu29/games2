@@ -57,40 +57,7 @@ def main():
 
     basics = load_sheet_crops("kai_sheet_basics.jpg")
     sigs = load_sheet_crops("kai_sheet_sigs.jpg")
-    # For kai_sheet_skills.jpg, s_1_1's Shinku Hadouken fireball extends past sw//2,
-    # so find the clean green valley between the fireball and knocked-down KAI (s_1_2).
-    sk_im = Image.open(os.path.join(SRC_DIR, "kai_sheet_skills.jpg")).convert("RGB")
-    y_cuts, row_x_cuts = find_split_cuts(sk_im, cols=4, rows=2, key_mode="green")
-    sw, sh = sk_im.size
-    y0, y1 = y_cuts[1], y_cuts[2]
-    skills = {}
-    for r in range(2):
-        for c in range(4):
-            if (r, c) == (1, 1):
-                # Include full Shinku Hadouken fireball extending to 58% width,
-                # while masking out knocked-down KAI's head in the lower-right corner.
-                x0, x1 = row_x_cuts[1][1], int(sw * 0.58)
-                sub = sk_im.crop((x0, y0, x1, y1)).copy()
-                spx = sub.load()
-                cut_x = int(sw * 0.50) - x0
-                cut_y = int((y1 - y0) * 0.68)
-                for yy in range(cut_y, y1 - y0):
-                    for xx in range(max(0, cut_x), x1 - x0):
-                        spx[xx, yy] = (0, 255, 0)
-                skills[(1, 1)] = extract_raw_crop(sub, (0, 0, sub.size[0], sub.size[1]), key_mode="green")
-            elif (r, c) == (1, 2):
-                # Knocked-down KAI sits in the lower half; mask out overhanging fireball above.
-                x0, x1 = int(sw * 0.50), row_x_cuts[1][3]
-                sub = sk_im.crop((x0, y0, x1, y1)).copy()
-                spx = sub.load()
-                cut_y = int((y1 - y0) * 0.62)
-                for yy in range(0, cut_y):
-                    for xx in range(0, x1 - x0):
-                        spx[xx, yy] = (0, 255, 0)
-                skills[(1, 2)] = extract_raw_crop(sub, (0, 0, sub.size[0], sub.size[1]), key_mode="green")
-            else:
-                box = (row_x_cuts[r][c], y_cuts[r], row_x_cuts[r][c + 1], y_cuts[r + 1])
-                skills[(r, c)] = extract_raw_crop(sk_im, box, key_mode="green")
+    skills = load_sheet_crops("kai_sheet_skills.jpg")
 
     idle_h = basics[(0, 0)].size[1]
     base_scale = 38.0 / float(idle_h)
@@ -112,16 +79,16 @@ def main():
     for name, rows in P.items():
         print(f"  {name:8s}: {len(rows[0]):2d}x{len(rows):2d} anchor_x={body_anchor_x(rows)}")
 
-    # Pose map:
+    # Pose map (v2 Chunky 3.5-head GBA Kurogami Standard):
     # Basics:
     #   b_0_0 = Idle stance
-    #   b_0_1 = Walk step 1
-    #   b_0_2 = Walk step 2
-    #   b_0_3 = Lead jab
-    #   b_1_0 = Heavy reverse straight punch
-    #   b_1_1 = High karate roundhouse kick
-    #   b_1_2 = Mid-air flying jump kick
-    #   b_1_3 = Hit recoil
+    #   b_0_1 = Coiled fist windup (cyan sparks)
+    #   b_0_2 = J1 Lead jab with cyan kinetic smear
+    #   b_0_3 = J2 Heavy reverse straight with golden impact burst
+    #   b_1_0 = Coiled kick windup (blue-gold leg chi)
+    #   b_1_1 = J3 Explosive high karate roundhouse crescent kick
+    #   b_1_2 = Forward combat stride
+    #   b_1_3 = Mid-air flying jump kick with wind cone smear
     # Sigs:
     #   g_0_0 = Hadouken charge crouch
     #   g_0_1 = Hadouken release
@@ -138,11 +105,11 @@ def main():
     #   s_0_3 = High-speed forward dash lunge
     #   s_1_0 = Super Chi Overcharge aura
     #   s_1_1 = Super Shinku Hadouken cannon
-    #   s_1_2 = Knocked down on ground
-    #   s_1_3 = Victory stance
+    #   s_1_2 = Hit recoil stagger
+    #   s_1_3 = Knocked down on ground
 
     anims = [
-        # --- BASICS ---
+        # --- BASICS (Paired Coiled Windup -> Explosive Smear -> Follow-Through!) ---
         {
             "anim_id": "kai_r1_jab",
             "character": "CHAR_KAI",
@@ -155,8 +122,8 @@ def main():
             "hitstop": 3,
             "hitbox": {"x": 8, "y": -30, "w": 24, "h": 18},
             "frames": [
-                make_frame(P["b_0_0"], 2, vx=0.4),
-                make_frame(P["b_0_3"], 4, active=True, vx=1.2),
+                make_frame(P["b_0_1"], 3, vx=0.5),
+                make_frame(P["b_0_2"], 4, active=True, vx=1.3),
                 make_frame(P["b_0_0"], 4, cancel=True),
             ],
         },
@@ -173,7 +140,7 @@ def main():
             "hitbox": {"x": 8, "y": -30, "w": 26, "h": 18},
             "frames": [
                 make_frame(P["b_0_1"], 3, vx=0.8),
-                make_frame(P["b_1_0"], 4, active=True, vx=1.8),
+                make_frame(P["b_0_3"], 4, active=True, vx=1.8),
                 make_frame(P["b_0_0"], 5, cancel=True),
             ],
         },
@@ -189,7 +156,7 @@ def main():
             "hitstop": 6,
             "hitbox": {"x": 8, "y": -34, "w": 28, "h": 24},
             "frames": [
-                make_frame(P["b_0_2"], 4, vx=0.6),
+                make_frame(P["b_1_0"], 5, vx=0.7),
                 make_frame(P["b_1_1"], 5, active=True, vx=2.0),
                 make_frame(P["b_0_0"], 6, cancel=True),
             ],
@@ -224,7 +191,7 @@ def main():
             "hitbox": {"x": 6, "y": -26, "w": 28, "h": 22},
             "frames": [
                 make_frame(P["g_1_0"], 2, vx=1.0),
-                make_frame(P["b_1_2"], 8, active=True, vx=1.6),
+                make_frame(P["b_1_3"], 8, active=True, vx=1.6),
                 make_frame(P["b_0_0"], 4, cancel=True),
             ],
         },

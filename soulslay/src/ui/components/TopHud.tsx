@@ -1,7 +1,7 @@
 import { formatRelicDescription, getCopiesForNextLevel, getEquippedRelics, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
-import { getHeroArt } from '../artMap';
+import { getHeroArt, getHeroPortraitFocus } from '../artMap';
 import type { GlossaryEntry } from '../glossary';
 import { BloodDropIcon, CardStackIcon, HeartIcon, HourglassSpeedIcon, LanternEyeIcon, MenuBarsIcon, RelicArtIcon, SoulFlameIcon, VolumeIcon } from './GameIcons';
 import { rectFromElement, useHoverPreview } from './HoverPreview';
@@ -22,15 +22,6 @@ interface TopHudProps {
   onGoTitle: () => void;
 }
 
-const HERO_PORTRAIT_FOCUS: Record<string, { x: string; y: string; w: string }> = {
-  ironclad: { x: '52%', y: '13%', w: '255%' },
-  silent: { x: '60%', y: '13%', w: '260%' },
-  defect: { x: '55%', y: '13%', w: '260%' },
-  watcher: { x: '53%', y: '11%', w: '265%' },
-  necrobinder: { x: '47%', y: '21%', w: '270%' },
-  regent: { x: '52%', y: '13%', w: '255%' },
-};
-
 export function TopHud({
   state,
   registry,
@@ -49,7 +40,7 @@ export function TopHud({
   const equipped = getEquippedRelics(state);
   const cls = registry.classes[state.classId];
   const heroArt = getHeroArt(state.classId);
-  const portraitFocus = HERO_PORTRAIT_FOCUS[state.classId] ?? HERO_PORTRAIT_FOCUS.ironclad;
+  const portraitFocus = getHeroPortraitFocus(state.classId);
   const hoverPreview = useHoverPreview();
 
   const hpPct = state.maxHp > 0 ? Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100)) : 0;

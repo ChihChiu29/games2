@@ -132,6 +132,25 @@ export function getBiomeBg(biomeId: string | undefined, locationId?: string): st
   return getBiomeStageSpec(biomeId, locationId).bg;
 }
 
+export interface HeroPortraitFocus {
+  x: string;
+  y: string;
+  w: string;
+}
+
+export const HERO_PORTRAIT_FOCUS: Record<string, HeroPortraitFocus> = {
+  ironclad: { x: '52%', y: '13%', w: '255%' },
+  silent: { x: '60%', y: '13%', w: '260%' },
+  defect: { x: '55%', y: '13%', w: '260%' },
+  watcher: { x: '53%', y: '11%', w: '265%' },
+  necrobinder: { x: '47%', y: '21%', w: '270%' },
+  regent: { x: '52%', y: '11.5%', w: '275%' },
+};
+
+export function getHeroPortraitFocus(classId: string): HeroPortraitFocus {
+  return HERO_PORTRAIT_FOCUS[classId] ?? HERO_PORTRAIT_FOCUS.ironclad;
+}
+
 export function getHeroArt(classId: string): string {
   switch (classId) {
     case 'silent':

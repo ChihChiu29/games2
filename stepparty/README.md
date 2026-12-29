@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.86 (Instant OTA — Journal Ribbon Text Fit Polish):**
+  - **Ribbon header fit (`SectionHeader.tsx`):** Added `flexShrink: 1`, `ellipsizeMode="tail"`, and extra right padding (`paddingRight: 16`) inside the hand-drawn yellow sticky-note SVG ribbon so long room titles never clip past the jagged right edge on narrow screens alongside right-hand badges.
 - **Content v1.85 (Instant OTA — Native SVG + Gradient Bullet Journal Upgrade!):**
   - **Hand-Drawn SVG Kawaii Bullet Journal (`📓 手帳風`, powered by APK v4.36 `PawSvgView` + `PawGradientView`):** Added handcrafted SVG vector library ([JournalSvgs.ts](src/rn/src/components/ui/JournalSvgs.ts)) and upgraded `GlobalHeader`, `SurfaceCard`, `SectionHeader`, and `ProgressBar` with hand-inked spiral notebook binder rings along the top header, torn-edge yellow/pink washi tape SVG strips, jagged yellow sticky-note SVG section ribbons, hand-drawn star/heart/flower corner stickers, subtle pastel rainbow corner doodles, hand-inked pink squiggle underlines, and pastel rainbow gradient marker progress bars with subtle paper grain.
   - **Theme-Matched Android System Bars (`App.tsx`):** Automatically tints Android status & navigation bars via `PlatformBridge.setSystemBars()` to match `📓 手帳風` (`#D4E1FC`), `🫧 溫潤玻璃` (`#F7F1E8`), and `☀️ 經典柔暖` (`#FDF8F2`).

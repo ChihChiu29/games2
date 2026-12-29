@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.85",
+  "bundleVersion": "1.86",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "f6b0879755ce99b35afb0591549671cd178cf21a6c78bead9f11c2e25ba8a4e7",
-  "changelogEn": "",
-  "changelogZh": ""
+  "sha256": "833d30a74ff762f35df647bfc83f0d638ab9afdd2fe3da3a6e6553d5c68424ea",
+  "changelogEn": "Journal ribbon text fit polish",
+  "changelogZh": "手帳風標題紙條文字排版微調"
 }

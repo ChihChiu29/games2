@@ -39,7 +39,8 @@ export function SectionHeader({
           /* Hand-drawn jagged yellow sticky-note SVG ribbon ("My Goals" / "To do List" style) */
           <View
             style={{
-              paddingHorizontal: 14,
+              paddingLeft: 12,
+              paddingRight: 16,
               paddingVertical: 5,
               alignSelf: 'flex-start',
               flexShrink: 1,
@@ -55,15 +56,16 @@ export function SectionHeader({
             />
             <NativeSvg
               xml={SVG_HAND_STAR}
-              style={{ width: 15, height: 15, marginRight: 5 }}
+              style={{ width: 15, height: 15, marginRight: 5, flexShrink: 0 }}
             />
             <Text
               style={[
                 large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 15 : 13.5, color: '#352C52' },
+                { fontSize: large ? 14.5 : 13.5, color: '#352C52', flexShrink: 1 },
                 titleStyle,
               ]}
               numberOfLines={1}
+              ellipsizeMode="tail"
             >
               {title}
             </Text>

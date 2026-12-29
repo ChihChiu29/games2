@@ -102,7 +102,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
           backgroundColor: 'transparent',
           borderColor: 'transparent',
           borderWidth: 0,
-          paddingHorizontal: 16,
+          paddingHorizontal: 26,
           paddingVertical: 6,
           overflow: 'visible',
         },

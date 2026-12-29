@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.101",
+  "bundleVersion": "1.102",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "2fd6d73093a8bf77881fa6ba6d8c4fae3109a753e986efde5ddd693b18ddf17e",
-  "changelogEn": "Celestial Signature-Shape Overhaul: Astrolabe domes, Star-Gate arches, curved shooting-comet progress orbits & zodiac nav dome!",
-  "changelogZh": "秘境星空全面去矩形化：星盤穹頂、星門拱廊、弧形彗星軌道進度條與星座天穹導覽列！"
+  "sha256": "faa71ee278018eaad06ba1ecdf1f756f7089fed0c4313f17932bd24d94a553d4",
+  "changelogEn": "Celestial layout polish: crisp full room title & centered starlight speech arc padding.",
+  "changelogZh": "秘境星空排版微調：完整顯示房間名稱並優化星光氣泡內距。"
 }

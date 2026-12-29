@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.102 (Instant OTA — Celestial Layout Polish):**
+  - Tightened `celestial` `featured` horizontal padding (`14px`) so `房間 WALKGROUP` renders cleanly without ellipsis on 720p phones, and widened `CyclingSpeechBubble` horizontal padding (`26px`) so emojis sit cleanly inside the curved starlight arc.
 - **Content v1.101 (Instant OTA — Celestial Signature-Shape Overhaul: Astrolabe Domes, Star-Gate Arches, Curved Comet-Orbit Progress Bars & Zodiac Nav Dome!):**
   - Documented the **"Signature-Shape First, Never Rectangular"** artistic theme design principle in `stepparty/AGENTS.md` (preserving `classic` and `glass` untouched).
   - Rebuilt all `celestial` card silhouettes in `CardShapes.ts` with zero straight box edges: `featured` → Waxing Crescent-Moon & Sunburst Astrolabe Dome, `goal`/`goalDone` → Pointed Zodiac Star-Gate Arch with crescent-notched base, `self` → Grand Celestial Orrery Sanctum with soaring Polaris dome & orbital rings, `default` → Bowed Crescent-Cutout Starlight Medallion, `inset` → curved starlight scroll-arc, `mention` → diamond shooting-star crest.

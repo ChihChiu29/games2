@@ -71,7 +71,7 @@ export function getCardShapeMinPadding(
   if (theme === 'celestial') {
     if (variant === 'featured') {
       // Waxing Crescent-Moon & Sunburst Astrolabe Crest
-      return { paddingTop: 30, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
+      return { paddingTop: 30, paddingBottom: 22, paddingLeft: 14, paddingRight: 14 };
     }
     if (variant === 'goal' || variant === 'goalDone') {
       // Pointed Zodiac Star-Gate Arch

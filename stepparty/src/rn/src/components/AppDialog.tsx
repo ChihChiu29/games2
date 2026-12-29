@@ -43,6 +43,8 @@ export function AppDialog({
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isPixel = uiTheme === 'pixel';
+  const isStained = uiTheme === 'stained';
+  const isDark = isCelestial || isPixel || isStained;
 
   return (
     <KeyboardAvoidingView
@@ -54,10 +56,10 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isPixel ? 5 : isSketch ? 14 : isClassic ? 18 : 24,
-            borderWidth: isPixel ? 2.5 : isSketch ? 2 : 1.5,
-            borderBottomWidth: isPixel ? 5 : isSketch ? 4 : 1.5,
-            borderColor: isPixel ? '#222639' : isSketch ? '#483D6B' : COLORS.border,
+            borderRadius: isPixel ? 4 : isStained ? 10 : isSketch ? 14 : isClassic ? 18 : 24,
+            borderWidth: isStained ? 3 : isPixel ? 2 : isSketch ? 2 : 1.5,
+            borderBottomWidth: isStained ? 5 : isPixel ? 4 : isSketch ? 4 : 1.5,
+            borderColor: isStained ? '#07070B' : isPixel ? '#53675E' : isSketch ? '#483D6B' : COLORS.border,
           },
         ]}
       >
@@ -65,13 +67,18 @@ export function AppDialog({
           style={[
             dialogStyles.header,
             isCelestial && {
-              backgroundColor: '#1B214A',
-              borderBottomColor: 'rgba(240, 204, 118, 0.32)',
+              backgroundColor: '#121116',
+              borderBottomColor: 'rgba(232, 217, 178, 0.30)',
             },
             isPixel && {
-              backgroundColor: '#2B3047',
-              borderBottomColor: '#222639',
+              backgroundColor: '#111816',
+              borderBottomColor: '#4D6057',
               borderBottomWidth: 2,
+            },
+            isStained && {
+              backgroundColor: '#1A2454',
+              borderBottomColor: '#07070B',
+              borderBottomWidth: 2.5,
             },
           ]}
         >
@@ -81,7 +88,8 @@ export function AppDialog({
                 style={[
                   dialogStyles.iconCircle,
                   { backgroundColor: COLORS.peach },
-                  isPixel && { borderRadius: 4, borderWidth: 1.5, borderColor: '#222639' },
+                  isPixel && { borderRadius: 3, borderWidth: 1.5, borderColor: '#53675E' },
+                  isStained && { borderRadius: 7, borderWidth: 2, borderColor: '#07070B' },
                 ]}
               >
                 <Text style={{ fontSize: 18 }}>{icon}</Text>
@@ -91,7 +99,7 @@ export function AppDialog({
               <Text
                 style={[
                   dialogStyles.title,
-                  { color: isPixel ? '#FFF7CC' : COLORS.espresso },
+                  { color: isPixel ? '#E8D494' : COLORS.espresso },
                 ]}
                 numberOfLines={2}
               >
@@ -101,7 +109,7 @@ export function AppDialog({
                 <Text
                   style={[
                     dialogStyles.subtitle,
-                    { color: isPixel ? '#C5D0E6' : COLORS.muted },
+                    { color: COLORS.muted },
                   ]}
                   numberOfLines={2}
                 >
@@ -116,19 +124,25 @@ export function AppDialog({
               onPress={onClose}
               style={[
                 dialogStyles.closeBtn,
-                isCelestial && { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+                isCelestial && { backgroundColor: 'rgba(232, 217, 178, 0.14)' },
                 isPixel && {
-                  backgroundColor: '#E84A5F',
+                  backgroundColor: '#C85A50',
                   borderRadius: 3,
                   borderWidth: 1.5,
-                  borderColor: '#222639',
+                  borderColor: '#0B0F0E',
+                },
+                isStained && {
+                  backgroundColor: '#D92B3A',
+                  borderRadius: 7,
+                  borderWidth: 2,
+                  borderColor: '#07070B',
                 },
               ]}
             >
               <Text
                 style={[
                   dialogStyles.closeBtnText,
-                  { color: isPixel ? '#FFF' : COLORS.muted },
+                  { color: isDark ? '#FFFDF8' : COLORS.muted },
                 ]}
               >
                 ✕
@@ -155,13 +169,18 @@ export function AppDialog({
             style={[
               dialogStyles.footer,
               isCelestial && {
-                backgroundColor: '#131736',
-                borderTopColor: 'rgba(240, 204, 118, 0.28)',
+                backgroundColor: '#0A090E',
+                borderTopColor: 'rgba(232, 217, 178, 0.24)',
               },
               isPixel && {
-                backgroundColor: '#EFECE0',
-                borderTopColor: '#222639',
+                backgroundColor: '#121917',
+                borderTopColor: '#4D6057',
                 borderTopWidth: 2,
+              },
+              isStained && {
+                backgroundColor: '#0F1328',
+                borderTopColor: '#07070B',
+                borderTopWidth: 2.5,
               },
             ]}
           >

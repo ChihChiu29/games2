@@ -20,6 +20,10 @@ import {
   SVG_PIXEL_HEART,
   SVG_PIXEL_STAR,
   SVG_PIXEL_TROPHY,
+  SVG_STAINED_CORNER_BR,
+  SVG_STAINED_CORNER_TL,
+  SVG_STAINED_CROWN,
+  SVG_STAINED_ROSE,
 } from './ThemeSvgs';
 
 export type SurfaceCardVariant =
@@ -51,6 +55,7 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isPixel = theme === 'pixel';
+  const isStained = theme === 'stained';
 
   switch (variant) {
     case 'featured':
@@ -74,19 +79,29 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isCelestial) {
         return {
-          backgroundColor: 'rgba(22, 34, 68, 0.84)',
-          borderColor: 'rgba(90, 230, 196, 0.58)',
-          borderBottomColor: 'rgba(90, 230, 196, 0.36)',
+          backgroundColor: 'rgba(13, 14, 18, 0.94)',
+          borderColor: 'rgba(232, 217, 178, 0.56)',
+          borderBottomColor: 'rgba(214, 194, 145, 0.36)',
         };
       }
       if (isPixel) {
         return {
-          backgroundColor: '#F6FBE8',
-          borderColor: '#222639',
-          borderBottomColor: '#222639',
-          borderRightColor: '#222639',
-          borderLeftWidth: 6,
-          borderLeftColor: '#38B764',
+          backgroundColor: 'rgba(22, 33, 29, 0.96)',
+          borderColor: '#53675E',
+          borderBottomColor: '#080C0B',
+          borderRightColor: '#080C0B',
+          borderLeftWidth: 5,
+          borderLeftColor: '#6EB88E',
+        };
+      }
+      if (isStained) {
+        return {
+          backgroundColor: 'rgba(15, 25, 44, 0.94)',
+          borderColor: '#07070B',
+          borderBottomColor: '#07070B',
+          borderRightColor: '#07070B',
+          borderLeftWidth: 5,
+          borderLeftColor: '#28B872',
         };
       }
       return {
@@ -114,19 +129,29 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isCelestial) {
         return {
-          backgroundColor: 'rgba(20, 48, 66, 0.86)',
-          borderColor: '#5AE6C4',
-          borderBottomColor: 'rgba(90, 230, 196, 0.52)',
+          backgroundColor: 'rgba(15, 22, 20, 0.94)',
+          borderColor: '#A9D8C9',
+          borderBottomColor: 'rgba(169, 216, 201, 0.50)',
         };
       }
       if (isPixel) {
         return {
-          backgroundColor: '#E4F7DF',
-          borderColor: '#222639',
-          borderBottomColor: '#222639',
-          borderRightColor: '#222639',
-          borderLeftWidth: 6,
-          borderLeftColor: '#207A42',
+          backgroundColor: 'rgba(22, 38, 30, 0.96)',
+          borderColor: '#6EB88E',
+          borderBottomColor: '#080C0B',
+          borderRightColor: '#080C0B',
+          borderLeftWidth: 5,
+          borderLeftColor: '#E8D494',
+        };
+      }
+      if (isStained) {
+        return {
+          backgroundColor: 'rgba(16, 36, 34, 0.94)',
+          borderColor: '#07070B',
+          borderBottomColor: '#07070B',
+          borderRightColor: '#07070B',
+          borderLeftWidth: 5,
+          borderLeftColor: '#F2B830',
         };
       }
       return {
@@ -154,20 +179,31 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isCelestial) {
         return {
-          backgroundColor: 'rgba(56, 46, 84, 0.88)',
-          borderColor: '#FFD770',
+          backgroundColor: 'rgba(26, 23, 18, 0.94)',
+          borderColor: '#EFE6CE',
           borderWidth: 1.75,
         };
       }
       if (isPixel) {
         return {
-          backgroundColor: '#FFF2B8',
-          borderColor: '#222639',
-          borderBottomColor: '#222639',
-          borderRightColor: '#222639',
+          backgroundColor: 'rgba(42, 38, 26, 0.96)',
+          borderColor: '#E8D494',
+          borderBottomColor: '#080C0B',
+          borderRightColor: '#080C0B',
+          borderWidth: 2,
+          borderLeftWidth: 5,
+          borderLeftColor: '#E8D494',
+        };
+      }
+      if (isStained) {
+        return {
+          backgroundColor: 'rgba(42, 30, 18, 0.94)',
+          borderColor: '#07070B',
+          borderBottomColor: '#07070B',
+          borderRightColor: '#07070B',
           borderWidth: 2.5,
-          borderLeftWidth: 6,
-          borderLeftColor: '#F7C948',
+          borderLeftWidth: 5,
+          borderLeftColor: '#F2B830',
         };
       }
       return {
@@ -182,45 +218,53 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
     case 'inset':
       return {
         backgroundColor: isPixel
-          ? '#ECE8D6'
-          : isCelestial
-            ? 'rgba(14, 18, 44, 0.72)'
-            : isSketch
-              ? '#F2F6FF'
-              : isClassic
-                ? '#FAF3E9'
-                : 'rgba(255, 252, 248, 0.54)',
+          ? '#121917'
+          : isStained
+            ? '#0F1328'
+            : isCelestial
+              ? 'rgba(10, 9, 13, 0.88)'
+              : isSketch
+                ? '#F2F6FF'
+                : isClassic
+                  ? '#FAF3E9'
+                  : 'rgba(255, 252, 248, 0.54)',
         borderColor: isPixel
-          ? '#222639'
-          : isCelestial
-            ? 'rgba(240, 204, 118, 0.34)'
-            : isSketch
-              ? '#483D6B'
-              : isClassic
-                ? '#E9D6C0'
-                : 'rgba(255, 255, 255, 0.80)',
+          ? '#3F5048'
+          : isStained
+            ? '#07070B'
+            : isCelestial
+              ? 'rgba(232, 217, 178, 0.30)'
+              : isSketch
+                ? '#483D6B'
+                : isClassic
+                  ? '#E9D6C0'
+                  : 'rgba(255, 255, 255, 0.80)',
         borderBottomColor: isPixel
-          ? '#222639'
-          : isCelestial
-            ? 'rgba(240, 204, 118, 0.34)'
-            : isSketch
-              ? '#483D6B'
-              : isClassic
-                ? '#E9D6C0'
-                : 'rgba(255, 255, 255, 0.80)',
+          ? '#080C0B'
+          : isStained
+            ? '#07070B'
+            : isCelestial
+              ? 'rgba(232, 217, 178, 0.30)'
+              : isSketch
+                ? '#483D6B'
+                : isClassic
+                  ? '#E9D6C0'
+                  : 'rgba(255, 255, 255, 0.80)',
         borderRightColor: isPixel
-          ? '#222639'
-          : isCelestial
-            ? 'rgba(240, 204, 118, 0.34)'
-            : isSketch
-              ? '#483D6B'
-              : isClassic
-                ? '#E9D6C0'
-                : 'rgba(255, 255, 255, 0.80)',
-        borderWidth: isPixel ? 2 : isSketch ? 1.5 : 1.25,
-        borderBottomWidth: isPixel ? 3 : isSketch ? 2.5 : 1.25,
-        borderRightWidth: isPixel ? 2 : isSketch ? 1.5 : 1.25,
-        borderRadius: isPixel ? 3 : isSketch ? 9 : isClassic ? 14 : 16,
+          ? '#080C0B'
+          : isStained
+            ? '#07070B'
+            : isCelestial
+              ? 'rgba(232, 217, 178, 0.30)'
+              : isSketch
+                ? '#483D6B'
+                : isClassic
+                  ? '#E9D6C0'
+                  : 'rgba(255, 255, 255, 0.80)',
+        borderWidth: isPixel || isStained ? 2 : isSketch ? 1.5 : 1.25,
+        borderBottomWidth: isPixel || isStained ? 3 : isSketch ? 2.5 : 1.25,
+        borderRightWidth: isPixel || isStained ? 2 : isSketch ? 1.5 : 1.25,
+        borderRadius: isPixel ? 2 : isStained ? 7 : isSketch ? 9 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':
@@ -246,11 +290,12 @@ export function SurfaceCard({
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isPixel = theme === 'pixel';
+  const isStained = theme === 'stained';
   const showTape = Boolean(tape) && isSketch;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
-  const hasCornerSticker = (isSketch || isCelestial || isPixel) && !noPadding && isOrnamentVariant;
+  const hasCornerSticker = (isSketch || isCelestial || isPixel || isStained) && !noPadding && isOrnamentVariant;
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
@@ -418,6 +463,33 @@ export function SurfaceCard({
           </View>
         </>
       )}
+      {isStained && !noPadding && isOrnamentVariant && (
+        <>
+          {/* Leaded stained-glass mosaic corners */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: 0, left: 0, width: 22, height: 22, opacity: 0.92 }}
+          >
+            <NativeSvg xml={SVG_STAINED_CORNER_TL} style={{ width: 22, height: 22 }} />
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', bottom: 0, right: 0, width: 22, height: 22, opacity: 0.92 }}
+          >
+            <NativeSvg xml={SVG_STAINED_CORNER_BR} style={{ width: 22, height: 22 }} />
+          </View>
+          {/* Floating gothic rose-window / crown medallion at top-right */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', top: -11, right: 10, width: 24, height: 24, zIndex: 3 }}
+          >
+            <NativeSvg
+              xml={variant === 'goal' || variant === 'goalDone' ? SVG_STAINED_CROWN : SVG_STAINED_ROSE}
+              style={{ width: 24, height: 24 }}
+            />
+          </View>
+        </>
+      )}
       {children}
     </>
   );
@@ -436,7 +508,8 @@ export function SurfaceCard({
 /** Helper to read theme-consistent divider color without hardcoding hex in tabs. */
 export function getDividerColor(): string {
   const theme = getUiTheme();
-  if (theme === 'celestial') return 'rgba(240, 204, 118, 0.28)';
-  if (theme === 'pixel') return '#CFCAB6';
+  if (theme === 'celestial') return 'rgba(232, 217, 178, 0.26)';
+  if (theme === 'pixel') return '#2F3E38';
+  if (theme === 'stained') return '#07070B';
   return theme === 'sketch' ? '#D5DFF5' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
 }

@@ -7,7 +7,11 @@ import type { PawPartyState } from '../types';
 import { PetSprite } from './PetSprite';
 import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
 import { NativeSvg } from './ui/NativeVisuals';
-import { SVG_CELESTIAL_HEADER_TRIM, SVG_PIXEL_CHECKER_TRIM } from './ui/ThemeSvgs';
+import {
+  SVG_CELESTIAL_HEADER_TRIM,
+  SVG_PIXEL_CHECKER_TRIM,
+  SVG_STAINED_HEADER_TRIM,
+} from './ui/ThemeSvgs';
 
 interface GlobalHeaderProps {
   state: PawPartyState;
@@ -24,6 +28,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const isClassic = theme === 'classic';
   const isCelestial = theme === 'celestial';
   const isPixel = theme === 'pixel';
+  const isStained = theme === 'stained';
+  const isDark = isCelestial || isPixel || isStained;
 
   const pillThemeStyle = isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
@@ -37,19 +43,28 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         }
       : isCelestial
         ? {
-            backgroundColor: 'rgba(28, 33, 74, 0.90)',
-            borderColor: 'rgba(240, 204, 118, 0.56)',
+            backgroundColor: '#121116',
+            borderColor: 'rgba(232, 217, 178, 0.56)',
             borderWidth: 1.25,
           }
         : isPixel
           ? {
-              backgroundColor: '#F8F6E8',
-              borderColor: '#222639',
+              backgroundColor: '#1D2925',
+              borderColor: '#53675E',
               borderWidth: 2,
-              borderBottomWidth: 3.5,
-              borderRadius: 4,
+              borderBottomColor: '#080C0B',
+              borderBottomWidth: 3,
+              borderRadius: 3,
             }
-          : null;
+          : isStained
+            ? {
+                backgroundColor: '#19234E',
+                borderColor: '#07070B',
+                borderWidth: 2,
+                borderBottomWidth: 3,
+                borderRadius: 7,
+              }
+            : null;
 
   return (
     <View
@@ -64,17 +79,25 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           zIndex: 10,
         },
         isCelestial && {
-          backgroundColor: 'rgba(13, 17, 42, 0.94)',
-          borderBottomColor: 'rgba(240, 204, 118, 0.45)',
+          backgroundColor: 'rgba(8, 7, 11, 0.96)',
+          borderBottomColor: 'rgba(232, 217, 178, 0.45)',
           borderBottomWidth: 1,
           overflow: 'visible',
           zIndex: 10,
         },
         isPixel && {
-          backgroundColor: '#2B3047',
-          borderBottomColor: '#222639',
+          backgroundColor: '#141C19',
+          borderBottomColor: '#080C0B',
           borderBottomWidth: 2,
           paddingBottom: 12,
+          overflow: 'visible',
+          zIndex: 10,
+        },
+        isStained && {
+          backgroundColor: '#10142A',
+          borderBottomColor: '#07070B',
+          borderBottomWidth: 2,
+          paddingBottom: 14,
           overflow: 'visible',
           zIndex: 10,
         },
@@ -92,16 +115,24 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderWidth: 1.75,
             },
             isCelestial && {
-              backgroundColor: 'rgba(30, 36, 82, 0.92)',
-              borderColor: '#F0CC76',
+              backgroundColor: '#141319',
+              borderColor: '#EFE6CE',
               borderWidth: 1.5,
             },
             isPixel && {
-              backgroundColor: '#F7C948',
-              borderColor: '#222639',
+              backgroundColor: '#24332D',
+              borderColor: '#E8D494',
               borderWidth: 2,
+              borderBottomColor: '#080C0B',
+              borderBottomWidth: 3,
+              borderRadius: 3,
+            },
+            isStained && {
+              backgroundColor: '#1E5FD6',
+              borderColor: '#07070B',
+              borderWidth: 2.5,
               borderBottomWidth: 3.5,
-              borderRadius: 4,
+              borderRadius: 8,
             },
           ]}
         >
@@ -134,8 +165,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           style={[headerStyles.pill, pillThemeStyle]}
           onPress={() => PawPartyBridge.toggleBgm()}
         >
-          <Text style={[shared.iconPillText, isCelestial && { fontSize: 13 }]}>
-            {isCelestial ? (state.bgmEnabled ? '♪' : '⊘') : state.bgmEnabled ? '🎵' : '🔇'}
+          <Text style={[shared.iconPillText, isDark && { fontSize: 13 }]}>
+            {isDark ? (state.bgmEnabled ? '♪' : '⊘') : state.bgmEnabled ? '🎵' : '🔇'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -190,6 +221,21 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           }}
         >
           <NativeSvg xml={SVG_PIXEL_CHECKER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 8 }} />
+        </View>
+      )}
+      {isStained && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -2,
+            height: 12,
+            zIndex: 4,
+          }}
+        >
+          <NativeSvg xml={SVG_STAINED_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 12 }} />
         </View>
       )}
     </View>

@@ -333,23 +333,38 @@ export function GroupChatPane({
   const uiTheme = getUiTheme();
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
+  const isCelestial = uiTheme === 'celestial';
+  const isPixel = uiTheme === 'pixel';
+  const isStained = uiTheme === 'stained';
 
   return (
     <View style={{ flex: 1 }}>
       {/* Top Status Composer — Theme-Aware Bulletin Board Input */}
       <View
         style={{
-          backgroundColor: isSketch
-            ? '#FFFFFF'
-            : isClassic
-              ? '#FFFDF8'
-              : 'rgba(255, 251, 247, 0.62)',
-          borderBottomWidth: isSketch ? 2 : 1.25,
-          borderBottomColor: isSketch
-            ? '#483D6B'
-            : isClassic
-              ? '#E9D6C0'
-              : 'rgba(255, 255, 255, 0.84)',
+          backgroundColor: isCelestial
+            ? 'rgba(13, 12, 17, 0.94)'
+            : isPixel
+              ? '#141C19'
+              : isStained
+                ? '#11162E'
+                : isSketch
+                  ? '#FFFFFF'
+                  : isClassic
+                    ? '#FFFDF8'
+                    : 'rgba(255, 251, 247, 0.62)',
+          borderBottomWidth: isStained ? 2.5 : isSketch || isPixel ? 2 : 1.25,
+          borderBottomColor: isCelestial
+            ? 'rgba(232, 217, 178, 0.35)'
+            : isPixel
+              ? '#4D6057'
+              : isStained
+                ? '#07070B'
+                : isSketch
+                  ? '#483D6B'
+                  : isClassic
+                    ? '#E9D6C0'
+                    : 'rgba(255, 255, 255, 0.84)',
           paddingHorizontal: 12,
           paddingTop: 8,
           paddingBottom: 9,

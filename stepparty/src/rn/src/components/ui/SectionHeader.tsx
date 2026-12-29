@@ -9,6 +9,8 @@ import {
   SVG_PIXEL_ARROW,
   SVG_PIXEL_DIAMOND,
   SVG_PIXEL_RULE,
+  SVG_STAINED_DIVIDER,
+  SVG_STAINED_GEM,
 } from './ThemeSvgs';
 
 interface SectionHeaderProps {
@@ -43,8 +45,10 @@ export function SectionHeader({
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isPixel = theme === 'pixel';
+  const isStained = theme === 'stained';
   const showStickerTag = (accent || large) && isSketch;
   const showPixelBanner = (accent || large) && isPixel;
+  const showStainedBanner = (accent || large) && isStained;
 
   return (
     <View style={style}>
@@ -85,14 +89,15 @@ export function SectionHeader({
             </Text>
           </View>
         ) : showPixelBanner ? (
-          /* Classic 16-bit handheld RPG dark-slate title banner with gold pixel cursor */
+          /* 16-bit PC-98 noir steel terminal title banner with sodium-amber pixel cursor */
           <View
             style={{
-              backgroundColor: '#2B3047',
+              backgroundColor: '#101715',
               borderWidth: 2,
-              borderColor: '#222639',
-              borderBottomWidth: 3.5,
-              borderRadius: 3,
+              borderColor: '#53675E',
+              borderBottomColor: '#080C0B',
+              borderBottomWidth: 3,
+              borderRadius: 2,
               paddingLeft: 6,
               paddingRight: 8,
               paddingVertical: 4,
@@ -110,7 +115,42 @@ export function SectionHeader({
             <Text
               style={[
                 large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 13.5 : 13, color: '#FFF7CC', flexShrink: 1 },
+                { fontSize: large ? 13.5 : 13, color: '#E8D494', flexShrink: 1 },
+                titleStyle,
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {title}
+            </Text>
+          </View>
+        ) : showStainedBanner ? (
+          /* Gothic cathedral sapphire-glass leaded title plaque */
+          <View
+            style={{
+              backgroundColor: '#1B3B8C',
+              borderWidth: 2.5,
+              borderColor: '#07070B',
+              borderBottomWidth: 3.5,
+              borderRadius: 6,
+              paddingLeft: 7,
+              paddingRight: 9,
+              paddingVertical: 4,
+              alignSelf: 'flex-start',
+              flexShrink: 1,
+              marginRight: right ? 6 : 0,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            <NativeSvg
+              xml={SVG_STAINED_GEM}
+              style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
+            />
+            <Text
+              style={[
+                large ? styles.roomTitle : styles.sectionTitle,
+                { fontSize: large ? 13.5 : 13, color: '#FFF8E6', flexShrink: 1 },
                 titleStyle,
               ]}
               numberOfLines={1}
@@ -138,6 +178,12 @@ export function SectionHeader({
                 <NativeSvg
                   xml={SVG_PIXEL_DIAMOND}
                   style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
+                />
+              )}
+              {isStained && (
+                <NativeSvg
+                  xml={SVG_STAINED_GEM}
+                  style={{ width: 14, height: 14, marginRight: 5, flexShrink: 0 }}
                 />
               )}
               <Text
@@ -169,6 +215,13 @@ export function SectionHeader({
                 xml={SVG_PIXEL_RULE}
                 scaleMode="stretch"
                 style={{ width: accentWidth ?? 88, height: 4, marginTop: 3, marginLeft: 18 }}
+              />
+            )}
+            {isStained && (
+              <NativeSvg
+                xml={SVG_STAINED_DIVIDER}
+                scaleMode="stretch"
+                style={{ width: accentWidth ?? 92, height: 6, marginTop: 3, marginLeft: 18 }}
               />
             )}
           </View>

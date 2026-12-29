@@ -222,6 +222,10 @@ export function GlobalBannerSlot() {
   const uiTheme = getUiTheme();
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
+  const isCelestial = uiTheme === 'celestial';
+  const isPixel = uiTheme === 'pixel';
+  const isStained = uiTheme === 'stained';
+  const isDark = isCelestial || isPixel || isStained;
 
   return (
     <View
@@ -241,6 +245,24 @@ export function GlobalBannerSlot() {
           borderWidth: 1.25,
           borderColor: '#A7E2C5',
         },
+        isFloatingTip && isCelestial && {
+          borderRadius: 10,
+          backgroundColor: 'rgba(13, 12, 17, 0.94)',
+          borderWidth: 1.25,
+          borderColor: 'rgba(232, 217, 178, 0.50)',
+        },
+        isFloatingTip && isPixel && {
+          borderRadius: 3,
+          backgroundColor: '#16201D',
+          borderWidth: 2,
+          borderColor: '#53675E',
+        },
+        isFloatingTip && isStained && {
+          borderRadius: 8,
+          backgroundColor: '#151B38',
+          borderWidth: 2.5,
+          borderColor: '#07070B',
+        },
         isUpdate && notifyStyles.bannerUpdate,
         isError && notifyStyles.bannerError,
         isWarn && notifyStyles.bannerWarn,
@@ -253,7 +275,7 @@ export function GlobalBannerSlot() {
       >
         {isFloatingTip ? (
           <Text
-            style={notifyStyles.bannerText}
+            style={[notifyStyles.bannerText, isDark && { color: COLORS.espresso }]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >

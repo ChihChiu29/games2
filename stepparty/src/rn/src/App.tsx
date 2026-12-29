@@ -12,7 +12,7 @@ import {
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
 import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
-import { SVG_CELESTIAL_SKY, SVG_PIXEL_BG_CLOUDS } from './components/ui/ThemeSvgs';
+import { SVG_CELESTIAL_SKY, SVG_PIXEL_BG_CLOUDS, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
 import {
@@ -117,14 +117,16 @@ function PawPartyShell({
   useEffect(() => {
     const barCfg =
       uiTheme === 'celestial'
-        ? { statusBarColor: '#0A0E24', navBarColor: '#121636', lightStatusIcons: false, lightNavIcons: false }
+        ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
         : uiTheme === 'pixel'
-          ? { statusBarColor: '#2B3047', navBarColor: '#2B3047', lightStatusIcons: false, lightNavIcons: false }
-          : uiTheme === 'sketch'
-            ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
-            : uiTheme === 'classic'
-              ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
-              : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
+          ? { statusBarColor: '#0B0F0E', navBarColor: '#121917', lightStatusIcons: false, lightNavIcons: false }
+          : uiTheme === 'stained'
+            ? { statusBarColor: '#0A0C18', navBarColor: '#10142A', lightStatusIcons: false, lightNavIcons: false }
+            : uiTheme === 'sketch'
+              ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+              : uiTheme === 'classic'
+                ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
+                : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
@@ -707,26 +709,26 @@ function PawPartyShell({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <NativeGradient
-            colors={['#090D22', '#15163A', '#22184C', '#0F1532']}
-            angle={155}
-            noiseAlpha={0.07}
+            colors={['#040406', '#0A090D', '#070609', '#040406']}
+            angle={160}
+            noiseAlpha={0.08}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
           <NativeSvg
             xml={SVG_CELESTIAL_SKY}
             scaleMode="cover"
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 260 }}
+            style={{ position: 'absolute', top: 24, left: 0, right: 0, height: 280 }}
           />
           <NativeSvg
             xml={SVG_CELESTIAL_SKY}
             scaleMode="cover"
             style={{
               position: 'absolute',
-              bottom: 20,
+              bottom: 10,
               left: 0,
               right: 0,
-              height: 240,
-              opacity: 0.65,
+              height: 260,
+              opacity: 0.72,
               transform: [{ scaleX: -1 }],
             }}
           />
@@ -739,27 +741,58 @@ function PawPartyShell({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <NativeGradient
-            colors={['#D2EAD0', '#BCDDBD', '#A5CDA7']}
+            colors={['#080B0A', '#111916', '#18241F', '#0B0F0E']}
             angle={180}
-            noiseAlpha={0.11}
+            noiseAlpha={0.10}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
           <NativeSvg
             xml={SVG_PIXEL_BG_CLOUDS}
             scaleMode="cover"
-            style={{ position: 'absolute', top: 52, left: 0, right: 0, height: 210 }}
+            style={{ position: 'absolute', top: 44, left: 0, right: 0, height: 250 }}
           />
           <NativeSvg
             xml={SVG_PIXEL_BG_CLOUDS}
             scaleMode="cover"
             style={{
               position: 'absolute',
-              bottom: 60,
+              bottom: 30,
               left: 0,
               right: 0,
-              height: 190,
-              opacity: 0.55,
+              height: 240,
+              opacity: 0.70,
               transform: [{ scaleX: -1 }],
+            }}
+          />
+        </View>
+      )}
+
+      {uiTheme === 'stained' && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <NativeGradient
+            colors={['#090C1A', '#141936', '#1A1432', '#090C1A']}
+            angle={165}
+            noiseAlpha={0.07}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <NativeSvg
+            xml={SVG_STAINED_BG}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 36, left: 0, right: 0, height: 280 }}
+          />
+          <NativeSvg
+            xml={SVG_STAINED_BG}
+            scaleMode="cover"
+            style={{
+              position: 'absolute',
+              bottom: 24,
+              left: 0,
+              right: 0,
+              height: 260,
+              opacity: 0.75,
             }}
           />
         </View>

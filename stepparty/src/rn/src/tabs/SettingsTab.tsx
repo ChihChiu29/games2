@@ -217,9 +217,9 @@ export function SettingsTab({
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Pick your favorite vibe — from bright glass & journal to starry night or retro pixel!',
-            '自由切換暖光玻璃、經典、手帳風、星空秘境或掌機像素風格！',
-            '웜 글래스, 클래식, 다이어리, 별밤, 레트로 픽셀 테마 중 선택하세요!',
+            'Pick your vibe — bright glass & journal, tarot starlight, retro PC-98 pixel, or cathedral stained glass!',
+            '自由切換暖光玻璃、經典、手帳、秘境塔羅、復古像素或彩繪玻璃風格！',
+            '웜 글래스, 클래식, 다이어리, 타로 별밤, 레트로 픽셀, 스테인드글라스 중 선택하세요!',
           )}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -241,13 +241,18 @@ export function SettingsTab({
             },
             {
               key: 'celestial' as UiTheme,
-              label: t3(lang, '🌌 Starry', '🌌 星空秘境', '🌌 별밤'),
-              toast: t3(lang, 'Switched to Celestial Night', '已切換至星空秘境（深色模式）', '별밤 다크 테마로 변경됨'),
+              label: t3(lang, '🌌 Tarot', '🌌 秘境星空', '🌌 타로별밤'),
+              toast: t3(lang, 'Switched to Tarot Starlight', '已切換至秘境星空（塔羅版畫風）', '타로 별밤 테마로 변경됨'),
             },
             {
               key: 'pixel' as UiTheme,
-              label: t3(lang, '🕹️ Pixel', '🕹️ 掌機像素', '🕹️ 픽셀'),
-              toast: t3(lang, 'Switched to Retro Pixel', '已切換至掌機像素風', '레트로 픽셀 테마로 변경됨'),
+              label: t3(lang, '🕹️ Pixel', '🕹️ 復古像素', '🕹️ 픽셀'),
+              toast: t3(lang, 'Switched to Retro PC-98 Pixel', '已切換至復古像素（PC-98 霓虹夜城）', '레트로 픽셀 테마로 변경됨'),
+            },
+            {
+              key: 'stained' as UiTheme,
+              label: t3(lang, '⛪ Stained', '⛪ 彩繪玻璃', '⛪ 스테인드'),
+              toast: t3(lang, 'Switched to Cathedral Stained Glass', '已切換至教堂彩繪玻璃風格', '스테인드글라스 테마로 변경됨'),
             },
           ]).map(opt => {
             const active = uiTheme === opt.key;

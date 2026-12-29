@@ -99,35 +99,33 @@ export function EndTurnPlaque({ ready, busy, disabled, onClick }: EndTurnPlaqueP
           </linearGradient>
         </defs>
 
-        {/* Outer forged notched iron-and-brass body */}
+        {/* Corrugated cardboard bottom depth layer */}
         <path
-          d="M 14 3 L 170 3 L 181 27 L 170 51 L 14 51 L 3 27 Z"
+          d="M 14 7 L 170 7 L 181 30 L 170 53 L 14 53 L 3 30 Z"
+          fill="#0b0706"
+          opacity="0.78"
+        />
+        {/* Thick raw kraft cut-cardboard outer rim */}
+        <path
+          d="M 14 3 L 170 3 L 181 26 L 170 49 L 14 49 L 3 26 Z"
+          fill={`url(#et-rim-${uid})`}
+        />
+        {/* Matte dark charcoal / ember-scorched cardstock face */}
+        <path
+          d="M 16.5 6 L 167.5 6 L 177 26 L 167.5 46 L 16.5 46 L 7 26 Z"
           fill={`url(#et-bg-${uid})`}
-          stroke={`url(#et-rim-${uid})`}
-          strokeWidth="2.2"
         />
-        {/* Inner engraved filigree frame */}
+        {/* Scored craft-paper dashed inner crease */}
         <path
-          d="M 17.5 7.5 L 166.5 7.5 L 175.5 27 L 166.5 46.5 L 17.5 46.5 L 8.5 27 Z"
+          d="M 20 10.5 L 164 10.5 L 172 26 L 164 41.5 L 20 41.5 L 12 26 Z"
           fill="none"
-          stroke={ready ? 'rgba(255, 224, 140, 0.45)' : 'rgba(196, 158, 96, 0.24)'}
-          strokeWidth="1"
+          stroke={ready ? 'rgba(255, 224, 140, 0.5)' : 'rgba(196, 158, 96, 0.3)'}
+          strokeWidth="1.15"
+          strokeDasharray="5 3"
         />
-        {/* Top metallic bevel sheen */}
-        <path
-          d="M 19 8.5 L 165 8.5"
-          stroke={ready ? 'rgba(255, 236, 178, 0.5)' : 'rgba(255, 236, 198, 0.16)'}
-          strokeWidth="1.2"
-          strokeLinecap="round"
-        />
-        {/* Four brass corner rivets */}
-        <circle cx="20" cy="12" r="1.8" fill={`url(#et-rim-${uid})`} />
-        <circle cx="164" cy="12" r="1.8" fill={`url(#et-rim-${uid})`} />
-        <circle cx="20" cy="42" r="1.8" fill={`url(#et-rim-${uid})`} />
-        <circle cx="164" cy="42" r="1.8" fill={`url(#et-rim-${uid})`} />
-        {/* Side finial diamonds */}
-        <polygon points="8.5,27 12.5,23.5 16.5,27 12.5,30.5" fill={`url(#et-rim-${uid})`} />
-        <polygon points="167.5,27 171.5,23.5 175.5,27 171.5,30.5" fill={`url(#et-rim-${uid})`} />
+        {/* Twin hammered brass paper brads */}
+        <circle cx="19" cy="26" r="2.2" fill={ready ? '#f5ca74' : busy ? '#6c656c' : '#c69b5c'} stroke="#140c09" strokeWidth="0.9" />
+        <circle cx="165" cy="26" r="2.2" fill={ready ? '#f5ca74' : busy ? '#6c656c' : '#c69b5c'} stroke="#140c09" strokeWidth="0.9" />
       </svg>
 
       <span className="end-turn-plaque-content">

@@ -3,8 +3,8 @@ import { computeMaxHp } from '../../engine/attributes';
 import { formatRelicDescription } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import { getHeroArt, getHeroPortraitFocus } from '../artMap';
-import { RitualButton } from '../components/DialogPrimitives';
-import { HeartIcon, RelicArtIcon } from '../components/GameIcons';
+import { CardstockPlaqueSvg } from '../components/DialogPrimitives';
+import { HeartIcon, RelicArtIcon, SwordIcon } from '../components/GameIcons';
 import { rectFromElement, useHoverPreview } from '../components/HoverPreview';
 import { TitleFireCanvas } from '../components/TitleFireCanvas';
 import type { GlossaryEntry } from '../glossary';
@@ -125,24 +125,128 @@ function CathedralEmbersCanvas() {
   return <canvas ref={canvasRef} className="title-embers-canvas" aria-hidden="true" />;
 }
 
-/** Crisp forged diamond-spear pointer for active menu items */
-function MenuPointerOrnament() {
+/** Layered physical cut-cardstock gothic pennant backdrop for Main Menu items */
+function CardstockPennantSvg({ active }: { active: boolean }) {
   return (
-    <svg className="title-v2-pointer" width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-      <path
-        d="M1 7 L7 2.5 L12 7 L7 11.5 Z"
-        fill="url(#menuGoldGrad)"
-        stroke="#24130a"
-        strokeWidth="1"
-      />
-      <path d="M12 7 L21 7" stroke="url(#menuGoldGrad)" strokeWidth="1.4" strokeLinecap="round" />
+    <svg
+      className="title-v3-pennant-svg"
+      viewBox="0 0 420 68"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <defs>
-        <linearGradient id="menuGoldGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#fff3c8" />
-          <stop offset="65%" stopColor="#e6ad54" />
-          <stop offset="100%" stopColor="#a06024" />
+        <linearGradient id="v3KraftEdge" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={active ? '#d8a65a' : '#7a6147'} />
+          <stop offset="55%" stopColor={active ? '#8f6336' : '#4f3e2e'} />
+          <stop offset="100%" stopColor={active ? '#5a3a1e' : '#2d231b'} />
+        </linearGradient>
+        <linearGradient id="v3CardFace" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor={active ? '#2b2019' : '#1b1615'} />
+          <stop offset="52%" stopColor={active ? '#211814' : '#161211'} />
+          <stop offset="100%" stopColor={active ? '#17110e' : '#110e0e'} />
+        </linearGradient>
+        <radialGradient id="v3EmberCut" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fff4c4" />
+          <stop offset="48%" stopColor="#f29b38" />
+          <stop offset="100%" stopColor="#8a2c10" />
+        </radialGradient>
+      </defs>
+      {/* Back corrugated/kraft thick cut cardstock edge */}
+      <path
+        d="M16 4 L406 4 L390 34 L406 64 L16 64 L3 34 Z"
+        fill="url(#v3KraftEdge)"
+        opacity={active ? 0.96 : 0.62}
+      />
+      {/* Main matte charcoal cardstock body */}
+      <path
+        d="M18 7 L400 7 L385 34 L400 61 L18 61 L7 34 Z"
+        fill="url(#v3CardFace)"
+      />
+      {/* Scored gothic inner crease */}
+      <path
+        d="M23 11.5 L392 11.5 L379.5 34 L392 56.5 L23 56.5 L12.5 34 Z"
+        fill="none"
+        stroke={active ? 'rgba(232, 184, 102, 0.36)' : 'rgba(164, 138, 102, 0.16)'}
+        strokeWidth="1.1"
+        strokeDasharray="6 3"
+      />
+      {/* Left backlit cut-paper diamond aperture */}
+      <polygon
+        points="28,34 38,24 48,34 38,44"
+        fill={active ? 'url(#v3EmberCut)' : '#281f1a'}
+        stroke={active ? '#f4c878' : '#6c563f'}
+        strokeWidth="1.4"
+      />
+      {/* Twin hammered brass paper brads */}
+      <circle cx="19" cy="20" r="2.2" fill={active ? '#d8a65a' : '#6b5640'} stroke="#120c09" strokeWidth="0.8" />
+      <circle cx="19" cy="48" r="2.2" fill={active ? '#d8a65a' : '#6b5640'} stroke="#120c09" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+/** Tapered hand-cut cardboard gothic flourish divider (replaces 1px CSS hairlines) */
+function CardstockFlourishDivider({ wide = false }: { wide?: boolean }) {
+  return (
+    <svg
+      className={`title-v3-flourish ${wide ? 'is-wide' : ''}`}
+      viewBox="0 0 260 14"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 7 L110 4.5 L124 7 L110 9.5 Z"
+        fill="rgba(196, 152, 86, 0.52)"
+      />
+      <polygon points="130,2 136,7 130,12 124,7" fill="#dfad5c" stroke="#1b120d" strokeWidth="1" />
+      <path
+        d="M260 7 L150 4.5 L136 7 L150 9.5 Z"
+        fill="rgba(196, 152, 86, 0.32)"
+      />
+    </svg>
+  );
+}
+
+/** Layered crimson & kraft cut-cardstock wax-sealed banner for Embark CTA */
+function EmbarkCardstockSvg() {
+  return (
+    <svg
+      className="title-v3-embark-svg"
+      viewBox="0 0 280 58"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="v3EmbarkKraft" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f0c474" />
+          <stop offset="50%" stopColor="#b07634" />
+          <stop offset="100%" stopColor="#6c421c" />
+        </linearGradient>
+        <linearGradient id="v3EmbarkFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#7c281c" />
+          <stop offset="52%" stopColor="#561913" />
+          <stop offset="100%" stopColor="#350f0c" />
         </linearGradient>
       </defs>
+      {/* Thick beveled kraft cut outer rim */}
+      <path
+        d="M18 3 L262 3 L277 29 L262 55 L18 55 L3 29 Z"
+        fill="url(#v3EmbarkKraft)"
+      />
+      {/* Deep crimson-umber cardstock body */}
+      <path
+        d="M20 6 L260 6 L273 29 L260 52 L20 52 L7 29 Z"
+        fill="url(#v3EmbarkFill)"
+      />
+      {/* Scored gold-foil inner border */}
+      <path
+        d="M24 10.5 L256 10.5 L267 29 L256 47.5 L24 47.5 L13 29 Z"
+        fill="none"
+        stroke="rgba(246, 206, 128, 0.45)"
+        strokeWidth="1.2"
+      />
+      {/* Corner brass brads */}
+      <circle cx="24" cy="29" r="2.4" fill="#e8ba6a" stroke="#240b08" strokeWidth="0.9" />
+      <circle cx="256" cy="29" r="2.4" fill="#e8ba6a" stroke="#240b08" strokeWidth="0.9" />
     </svg>
   );
 }
@@ -236,11 +340,8 @@ export function TitleScreen({
             </h1>
 
             <div className="title-v2-subtitle-row" aria-hidden="true">
-              <span className="title-v2-rule" />
-              <span className="title-v2-diamond" />
               <span className="title-v2-subtitle">A Deckbuilding Descent</span>
-              <span className="title-v2-diamond" />
-              <span className="title-v2-rule title-v2-rule-fade" />
+              <CardstockFlourishDivider />
             </div>
           </div>
 
@@ -248,17 +349,17 @@ export function TitleScreen({
             {hasSave && (
               <button
                 type="button"
-                className={`title-v2-menu-btn ${activeItem === 'continue' ? 'is-active' : ''}`}
+                className={`title-v3-pennant-btn ${activeItem === 'continue' ? 'is-active' : ''}`}
                 onClick={onContinue}
                 onMouseEnter={() => setSelected('continue')}
                 onFocus={() => setSelected('continue')}
                 data-testid="btn-continue"
               >
-                <MenuPointerOrnament />
-                <span className="title-v2-menu-copy">
+                <CardstockPennantSvg active={activeItem === 'continue'} />
+                <span className="title-v3-pennant-content">
                   <span className="title-v2-menu-label">Continue Journey</span>
                   {savedClass && (
-                    <span className="title-v2-menu-sub">{savedClass.name}</span>
+                    <span className="title-v3-saved-tag">{savedClass.name}</span>
                   )}
                 </span>
               </button>
@@ -266,16 +367,15 @@ export function TitleScreen({
 
             <button
               type="button"
-              className={`title-v2-menu-btn ${activeItem === 'new' ? 'is-active' : ''}`}
+              className={`title-v3-pennant-btn ${activeItem === 'new' ? 'is-active' : ''}`}
               onClick={() => setStage('heroes')}
               onMouseEnter={() => setSelected('new')}
               onFocus={() => setSelected('new')}
               data-testid="btn-new-journey"
             >
-              <MenuPointerOrnament />
-              <span className="title-v2-menu-copy">
+              <CardstockPennantSvg active={activeItem === 'new'} />
+              <span className="title-v3-pennant-content">
                 <span className="title-v2-menu-label">New Journey</span>
-                <span className="title-v2-menu-sub">Choose your vessel</span>
               </span>
             </button>
           </nav>
@@ -298,15 +398,19 @@ export function TitleScreen({
           <div className="title-v2-heroes-header">
             <button
               type="button"
-              className="title-v2-back-btn"
+              className="bonfire-back-btn title-v3-back-btn"
               onClick={() => setStage('main')}
               data-testid="btn-title-back"
             >
-              ← Title
+              <CardstockPlaqueSvg variant="back" />
+              <span className="bonfire-back-inner">
+                <span className="bonfire-back-arrow" aria-hidden="true">←</span>
+                <span>Title</span>
+              </span>
             </button>
             <div className="title-v2-heroes-heading">
               <span className="title-v2-kicker">Choose Your Vessel</span>
-              <span className="title-v2-header-rule" aria-hidden="true" />
+              <CardstockFlourishDivider wide />
             </div>
           </div>
 
@@ -341,7 +445,7 @@ export function TitleScreen({
                   {activeRelic && (
                     <button
                       type="button"
-                      className="title-v2-relic-btn"
+                      className="title-v3-relic-crest"
                       onMouseEnter={(e) =>
                         hoverPreview.show({
                           id: `title-relic-${activeRelic.id}`,
@@ -367,21 +471,28 @@ export function TitleScreen({
                         })
                       }
                     >
-                      <RelicArtIcon defId={activeRelic.id} size={22} />
-                      <span>{activeRelic.name}</span>
+                      <span className="title-v3-relic-halo" aria-hidden="true">
+                        <RelicArtIcon defId={activeRelic.id} size={28} />
+                      </span>
+                      <span className="title-v3-relic-name">{activeRelic.name}</span>
                     </button>
                   )}
                 </div>
 
                 <div className="title-v2-embark-row">
-                  <RitualButton
-                    variant="gold"
-                    className="title-v2-embark-btn"
+                  <button
+                    type="button"
+                    className="title-v3-embark-btn"
                     onClick={() => onNewJourney(activeClass.id)}
-                    testId="btn-embark"
+                    data-testid="btn-embark"
                   >
-                    Embark
-                  </RitualButton>
+                    <EmbarkCardstockSvg />
+                    <span className="title-v3-embark-inner">
+                      <SwordIcon size={16} className="title-v3-embark-sword" />
+                      <span>Embark</span>
+                      <SwordIcon size={16} className="title-v3-embark-sword is-mirrored" />
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>

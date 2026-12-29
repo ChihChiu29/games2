@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.100",
+  "bundleVersion": "1.101",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "85cc5243b57e74d76f1149b5db094e583aec778bc53d5b837a5b7ae3cd3ddc20",
-  "changelogEn": "Ukiyo-e Great Wave Living Ocean UI: Every card, undulating wave progress bar, speech bubble, title & nav bar is a Hokusai wave!",
-  "changelogZh": "浮世繪海浪主題全面進化：每張卡片、起伏波浪進度條、對話框、標題與導覽列皆化身葛飾北齋浮世繪海浪！"
+  "sha256": "2fd6d73093a8bf77881fa6ba6d8c4fae3109a753e986efde5ddd693b18ddf17e",
+  "changelogEn": "Celestial Signature-Shape Overhaul: Astrolabe domes, Star-Gate arches, curved shooting-comet progress orbits & zodiac nav dome!",
+  "changelogZh": "秘境星空全面去矩形化：星盤穹頂、星門拱廊、弧形彗星軌道進度條與星座天穹導覽列！"
 }

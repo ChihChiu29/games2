@@ -512,8 +512,8 @@ export function SurfaceCard({
               </View>
             </>
           )}
-          {/* Floating celestial medallion at top-right */}
-          {variant !== 'goal' && variant !== 'goalDone' && (
+          {/* Floating celestial medallion only for fallback non-SVG cards */}
+          {!useSvgShape && variant !== 'goal' && variant !== 'goalDone' && (
             <View
               pointerEvents="none"
               style={{ position: 'absolute', top: -11, right: 14, width: 24, height: 24, zIndex: 3 }}

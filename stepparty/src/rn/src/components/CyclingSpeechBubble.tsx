@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS, getUiTheme } from '../theme';
 import { NativeSvg } from './ui/NativeVisuals';
-import { SVG_UKIYOE_SPEECH_WAVE } from './ui/ThemeSvgs';
+import {
+  SVG_CELESTIAL_SPEECH_ARC,
+  SVG_UKIYOE_SPEECH_WAVE,
+} from './ui/ThemeSvgs';
 type AppLang = 'en' | 'zh' | 'ko';
 
 interface Props {
@@ -96,9 +99,12 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       style={[
         styles.bubble,
         isCelestial && {
-          backgroundColor: 'rgba(10, 9, 13, 0.78)',
-          borderColor: 'rgba(245, 233, 206, 0.42)',
-          borderRadius: 5,
+          backgroundColor: 'transparent',
+          borderColor: 'transparent',
+          borderWidth: 0,
+          paddingHorizontal: 16,
+          paddingVertical: 6,
+          overflow: 'visible',
         },
         isUkiyoe && {
           backgroundColor: 'transparent',
@@ -116,10 +122,10 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
         },
       ]}
     >
-      {isUkiyoe && (
+      {(isUkiyoe || isCelestial) && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <NativeSvg
-            xml={SVG_UKIYOE_SPEECH_WAVE}
+            xml={isUkiyoe ? SVG_UKIYOE_SPEECH_WAVE : SVG_CELESTIAL_SPEECH_ARC}
             scaleMode="stretch"
             style={StyleSheet.absoluteFill}
           />

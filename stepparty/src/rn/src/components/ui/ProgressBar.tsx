@@ -100,6 +100,94 @@ function buildUkiyoeWaveProgressSvg(
   </svg>`;
 }
 
+/**
+ * Generates a NON-FLAT curved Celestial Starlight Orbit / Shooting-Comet progress SVG:
+ * - Unfilled track is a gracefully arched celestial orbit studded with gold star waypoints
+ * - Filled progress sweeps along the curved orbit as a glowing gold-to-ivory comet tail
+ *   culminating in a radiant 8-point Polaris star & stardust flare right at `pct%`!
+ */
+function buildCelestialOrbitProgressSvg(
+  pct: number,
+  variant: ProgressBarVariant,
+): string {
+  const W = 280;
+  const H = variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20;
+  const baseY = H * 0.72;
+  const archLift = variant === 'goal' ? 9.5 : 7.5;
+  const orbitY = (x: number) => {
+    const t = x / W;
+    return baseY - 4 * t * (1 - t) * archLift;
+  };
+
+  const steps = 28;
+  const orbitPts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = 6 + ((W - 12) * i) / steps;
+    orbitPts.push(`${x.toFixed(1)},${orbitY(x).toFixed(1)}`);
+  }
+  const orbitPath = `M ${orbitPts[0]} L ${orbitPts.slice(1).join(' L ')}`;
+
+  // Faint constellation waypoint stars along the empty orbit
+  const waypoints = [0.25, 0.5, 0.75].map(frac => {
+    const wx = 6 + (W - 12) * frac;
+    const wy = orbitY(wx);
+    return `<circle cx="${wx.toFixed(1)}" cy="${wy.toFixed(1)}" r="2" fill="#E8D39B" fill-opacity="0.52"/>`;
+  }).join('');
+
+  const clampedPct = Math.max(0, Math.min(100, pct));
+  const headX = Math.max(14, Math.min(W - 12, 6 + ((W - 12) * clampedPct) / 100));
+  const headY = orbitY(headX);
+
+  let cometSvg = '';
+  if (clampedPct > 0) {
+    const fSteps = Math.max(6, Math.round((clampedPct / 100) * steps));
+    const topPts: string[] = [];
+    const botPts: string[] = [];
+    for (let i = 0; i <= fSteps; i++) {
+      const frac = i / fSteps;
+      const x = 6 + (headX - 6) * frac;
+      const y = orbitY(x);
+      // Comet tail tapers from fine starlight thread at 0% to luminous beam at headX
+      const half = 1.4 + frac * (variant === 'goal' ? 3.8 : 3.0);
+      topPts.push(`${x.toFixed(1)},${Math.max(1.5, y - half).toFixed(1)}`);
+      botPts.unshift(`${x.toFixed(1)},${Math.min(H - 1.5, y + half).toFixed(1)}`);
+    }
+    const tailPath = `M ${topPts[0]} L ${topPts.slice(1).join(' L ')} L ${botPts.join(' L ')} Z`;
+    const corePts: string[] = [];
+    for (let i = 0; i <= fSteps; i++) {
+      const x = 6 + ((headX - 6) * i) / fSteps;
+      corePts.push(`${x.toFixed(1)},${orbitY(x).toFixed(1)}`);
+    }
+    const R = variant === 'goal' ? 7.8 : 6.4;
+    const r = variant === 'goal' ? 2.2 : 1.8;
+    const starPath =
+      `M ${headX.toFixed(1)},${Math.max(1, headY - R).toFixed(1)} ` +
+      `L ${(headX + r).toFixed(1)},${(headY - r).toFixed(1)} ` +
+      `L ${(headX + R).toFixed(1)},${headY.toFixed(1)} ` +
+      `L ${(headX + r).toFixed(1)},${(headY + r).toFixed(1)} ` +
+      `L ${headX.toFixed(1)},${Math.min(H - 1, headY + R).toFixed(1)} ` +
+      `L ${(headX - r).toFixed(1)},${(headY + r).toFixed(1)} ` +
+      `L ${(headX - R).toFixed(1)},${headY.toFixed(1)} ` +
+      `L ${(headX - r).toFixed(1)},${(headY - r).toFixed(1)} Z`;
+
+    cometSvg = `
+      <path d="${tailPath}" fill="#D9B35C" fill-opacity="0.88" stroke="#FAF2DC" stroke-width="0.8" stroke-opacity="0.65"/>
+      <path d="M ${corePts[0]} L ${corePts.slice(1).join(' L ')}" fill="none" stroke="#FFF9E6" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="${(R * 0.95).toFixed(1)}" fill="#F4D582" fill-opacity="0.28"/>
+      <path d="${starPath}" fill="#FFF9E6" stroke="#D4A645" stroke-width="0.9"/>
+      <circle cx="${Math.max(3, headX - 11).toFixed(1)}" cy="${Math.max(2, headY - 5).toFixed(1)}" r="1.4" fill="#FAF2DC" fill-opacity="0.85"/>
+      <circle cx="${Math.max(3, headX - 16).toFixed(1)}" cy="${Math.min(H - 2, headY + 4).toFixed(1)}" r="1.1" fill="#F4D582" fill-opacity="0.78"/>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+    <path d="${orbitPath}" fill="none" stroke="#E8D39B" stroke-width="6.5" stroke-opacity="0.16" stroke-linecap="round"/>
+    <path d="${orbitPath}" fill="none" stroke="#E8D39B" stroke-width="1.4" stroke-opacity="0.62" stroke-dasharray="5,4"/>
+    ${waypoints}
+    ${cometSvg}
+  </svg>`;
+}
+
 interface ProgressBarProps {
   /** Normalized progress in [0, 1] (values outside are clamped). */
   progress: number;
@@ -155,6 +243,27 @@ export function ProgressBar({
         ]}
       >
         <NativeSvg xml={waveSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
+
+  if (isCelestial) {
+    // NON-FLAT curved shooting-comet celestial orbit progress meter!
+    const orbitH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
+    const orbitSvg = buildCelestialOrbitProgressSvg(pct, variant);
+    return (
+      <View
+        style={[
+          {
+            height: orbitH,
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            marginTop: variant === 'goal' ? 6 : 0,
+          },
+          style,
+        ]}
+      >
+        <NativeSvg xml={orbitSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
       </View>
     );
   }

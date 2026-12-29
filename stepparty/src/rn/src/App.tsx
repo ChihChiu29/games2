@@ -13,6 +13,7 @@ import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
 import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
 import {
+  SVG_CELESTIAL_NAV_DOME,
   SVG_CELESTIAL_SKY,
   SVG_STAINED_BG,
   SVG_UKIYOE_BG_TOP,
@@ -855,7 +856,7 @@ function PawPartyShell({
       <View
         style={[
           styles.bottomBar,
-          uiTheme === 'ukiyoe' && {
+          (uiTheme === 'ukiyoe' || uiTheme === 'celestial') && {
             backgroundColor: 'transparent',
             borderWidth: 0,
             borderTopWidth: 0,
@@ -867,13 +868,13 @@ function PawPartyShell({
           },
         ]}
       >
-        {uiTheme === 'ukiyoe' && (
+        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial') && (
           <View
             pointerEvents="none"
             style={{ position: 'absolute', top: -8, left: -4, right: -4, bottom: -2 }}
           >
             <NativeSvg
-              xml={SVG_UKIYOE_BRIDGE_NAV}
+              xml={uiTheme === 'ukiyoe' ? SVG_UKIYOE_BRIDGE_NAV : SVG_CELESTIAL_NAV_DOME}
               scaleMode="stretch"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             />

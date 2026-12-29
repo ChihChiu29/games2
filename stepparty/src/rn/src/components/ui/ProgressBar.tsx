@@ -2,9 +2,103 @@ import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { COLORS, getUiTheme } from '../../theme';
 import { NativeGradient, NativeSvg } from './NativeVisuals';
-import { SVG_UKIYOE_BAR_WAVES } from './ThemeSvgs';
 
 export type ProgressBarVariant = 'goal' | 'rail' | 'compact';
+
+/**
+ * Generates an undulating, NON-FLAT Hokusai Great Wave progress stream SVG:
+ * - Unfilled track is a rolling sine-wave sea channel (no flat rectangle!)
+ * - Filled progress surges along the wave and breaks into a curling white
+ *   Hokusai seafoam crest + flying spray droplets right at `pct%`!
+ */
+function buildUkiyoeWaveProgressSvg(
+  pct: number,
+  variant: ProgressBarVariant,
+): string {
+  const W = 280;
+  const H = variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20;
+  const midY = H * 0.56;
+  const amp = variant === 'goal' ? 4.4 : 3.4;
+  const bandHalf = variant === 'goal' ? 5.2 : 4.2;
+
+  const waveY = (x: number) => midY + Math.sin((x / W) * Math.PI * 5.0) * amp;
+
+  // Build full undulating empty sea channel (top edge forward, bottom edge backward)
+  const steps = 28;
+  const topPts: string[] = [];
+  const botPts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = (W * i) / steps;
+    const y = waveY(x);
+    topPts.push(`${x.toFixed(1)},${(y - bandHalf).toFixed(1)}`);
+    botPts.unshift(`${x.toFixed(1)},${(y + bandHalf).toFixed(1)}`);
+  }
+  const channelPath = `M ${topPts[0]} L ${topPts.slice(1).join(' L ')} L ${botPts.join(' L ')} Z`;
+
+  // Center water ripple line inside empty channel
+  const ripplePts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = (W * i) / steps;
+    ripplePts.push(`${x.toFixed(1)},${waveY(x).toFixed(1)}`);
+  }
+  const ripplePath = `M ${ripplePts[0]} L ${ripplePts.slice(1).join(' L ')}`;
+
+  const clampedPct = Math.max(0, Math.min(100, pct));
+  const fillX = Math.max(16, Math.min(W - 8, (W * clampedPct) / 100));
+
+  let fillSvg = '';
+  if (clampedPct > 0) {
+    const fSteps = Math.max(6, Math.round((fillX / W) * steps));
+    const fTop: string[] = [];
+    const fBot: string[] = [];
+    for (let i = 0; i <= fSteps; i++) {
+      const x = (fillX * i) / fSteps;
+      const y = waveY(x);
+      // Wave swells taller as it approaches the breaking head at fillX!
+      const swell = Math.pow(i / fSteps, 2.2) * (variant === 'goal' ? 6.5 : 5.0);
+      fTop.push(`${x.toFixed(1)},${Math.max(3, y - bandHalf - swell).toFixed(1)}`);
+      fBot.unshift(`${x.toFixed(1)},${Math.min(H - 1.5, y + bandHalf + 1).toFixed(1)}`);
+    }
+    const fillPath = `M ${fTop[0]} L ${fTop.slice(1).join(' L ')} L ${fBot.join(' L ')} Z`;
+
+    // Curling Hokusai white seafoam crest right at the breaking head (fillX)
+    const headY = Math.max(4, waveY(fillX) - bandHalf - (variant === 'goal' ? 6.5 : 5.0));
+    const claw =
+      `M ${(fillX - 15).toFixed(1)},${(headY + 5).toFixed(1)} ` +
+      `C ${(fillX - 8).toFixed(1)},${Math.max(1, headY - 4).toFixed(1)} ` +
+      `${(fillX + 4).toFixed(1)},${Math.max(1, headY - 4).toFixed(1)} ` +
+      `${(fillX + 9).toFixed(1)},${(headY + 4).toFixed(1)} ` +
+      `C ${(fillX + 5).toFixed(1)},${(headY + 7).toFixed(1)} ` +
+      `${(fillX + 1).toFixed(1)},${(headY + 3).toFixed(1)} ` +
+      `${(fillX - 2).toFixed(1)},${(headY + 6).toFixed(1)} ` +
+      `C ${(fillX - 6).toFixed(1)},${(headY + 4).toFixed(1)} ` +
+      `${(fillX - 10).toFixed(1)},${(headY + 7).toFixed(1)} ` +
+      `${(fillX - 15).toFixed(1)},${(headY + 5).toFixed(1)} Z`;
+
+    const fillColorMain = variant === 'goal' ? '#1E5B7A' : '#143559';
+    const fillStripe = variant === 'goal' ? '#D49A2A' : '#C83E2B';
+    const foamHighlight: string[] = [];
+    for (let i = 0; i <= fSteps; i++) {
+      const x = (fillX * i) / fSteps;
+      const y = waveY(x);
+      foamHighlight.push(`${x.toFixed(1)},${(y + 1.2).toFixed(1)}`);
+    }
+
+    fillSvg = `
+      <path d="${fillPath}" fill="${fillColorMain}" stroke="#142030" stroke-width="1.5"/>
+      <path d="M ${foamHighlight[0]} L ${foamHighlight.slice(1).join(' L ')}" fill="none" stroke="${fillStripe}" stroke-width="2" stroke-opacity="0.88" stroke-linecap="round"/>
+      <path d="${claw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.15"/>
+      <circle cx="${Math.min(W - 3, fillX + 12).toFixed(1)}" cy="${Math.max(2.5, headY + 1).toFixed(1)}" r="2.1" fill="#FFFFFF" stroke="#142030" stroke-width="0.75"/>
+      <circle cx="${Math.min(W - 2, fillX + 16).toFixed(1)}" cy="${Math.max(3, headY + 5).toFixed(1)}" r="1.4" fill="#FFFFFF" stroke="#142030" stroke-width="0.7"/>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+    <path d="${channelPath}" fill="#E6DEC9" fill-opacity="0.88" stroke="#163A5F" stroke-width="1.35" stroke-opacity="0.72"/>
+    <path d="${ripplePath}" fill="none" stroke="#2D6699" stroke-width="0.95" stroke-opacity="0.34" stroke-dasharray="6,4"/>
+    ${fillSvg}
+  </svg>`;
+}
 
 interface ProgressBarProps {
   /** Normalized progress in [0, 1] (values outside are clamped). */
@@ -43,6 +137,27 @@ export function ProgressBar({
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const floorPct = minPct ?? (variant === 'rail' ? 5 : variant === 'goal' ? 3 : 0);
   const pct = clamped <= 0 && floorPct === 0 ? 0 : Math.min(100, Math.max(floorPct, Math.round(clamped * 100)));
+
+  if (isUkiyoe) {
+    // NON-FLAT surging Hokusai ocean wave progress stream (no rectangular bar!)
+    const waveH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
+    const waveSvg = buildUkiyoeWaveProgressSvg(pct, variant);
+    return (
+      <View
+        style={[
+          {
+            height: waveH,
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            marginTop: variant === 'goal' ? 6 : 0,
+          },
+          style,
+        ]}
+      >
+        <NativeSvg xml={waveSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
 
   if (variant === 'rail') {
     const h = height ?? (isUkiyoe || isStained ? 12 : isSketch ? 11 : 10);
@@ -116,19 +231,12 @@ export function ProgressBar({
             />
           )}
           {isUkiyoe && (
-            <>
-              <NativeGradient
-                colors={fillColor ? ['#143559', fillColor, '#E3B34C'] : ['#143559', '#2A6F68', '#C83E2B', '#D49A2A']}
-                angle={90}
-                noiseAlpha={0.07}
-                style={StyleSheet.absoluteFill}
-              />
-              <NativeSvg
-                xml={SVG_UKIYOE_BAR_WAVES}
-                scaleMode="stretch"
-                style={StyleSheet.absoluteFill}
-              />
-            </>
+            <NativeGradient
+              colors={fillColor ? ['#143559', fillColor, '#E3B34C'] : ['#143559', '#2A6F68', '#C83E2B', '#D49A2A']}
+              angle={90}
+              noiseAlpha={0.07}
+              style={StyleSheet.absoluteFill}
+            />
           )}
           {isStained && (
             <NativeGradient
@@ -282,19 +390,12 @@ export function ProgressBar({
           />
         )}
         {isUkiyoe && (
-          <>
-            <NativeGradient
-              colors={isGoal ? ['#143559', '#2A6F68', '#D49A2A'] : ['#143559', '#C83E2B']}
-              angle={90}
-              noiseAlpha={0.07}
-              style={StyleSheet.absoluteFill}
-            />
-            <NativeSvg
-              xml={SVG_UKIYOE_BAR_WAVES}
-              scaleMode="stretch"
-              style={StyleSheet.absoluteFill}
-            />
-          </>
+          <NativeGradient
+            colors={isGoal ? ['#143559', '#2A6F68', '#D49A2A'] : ['#143559', '#C83E2B']}
+            angle={90}
+            noiseAlpha={0.07}
+            style={StyleSheet.absoluteFill}
+          />
         )}
         {isStained && (
           <NativeGradient

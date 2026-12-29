@@ -9,6 +9,7 @@ import {
   SVG_STAINED_DIVIDER,
   SVG_STAINED_GEM,
   SVG_UKIYOE_CREST,
+  SVG_UKIYOE_TITLE_WAVE,
   SVG_UKIYOE_WAVE_DIVIDER,
 } from './ThemeSvgs';
 
@@ -88,26 +89,27 @@ export function SectionHeader({
             </Text>
           </View>
         ) : showUkiyoeCartouche ? (
-          /* Authentic Edo woodblock title cartouche (題簽) in Prussian indigo & gold */
+          /* Sweeping Prussian-indigo brush-wave ribbon (no boxy rectangle!) */
           <View
             style={{
-              backgroundColor: '#1A3B5D',
-              borderWidth: 2,
-              borderColor: '#1A2636',
-              borderLeftWidth: 4,
-              borderLeftColor: '#C83E2B',
-              borderRadius: 3,
-              paddingLeft: 6,
-              paddingRight: 8,
-              paddingVertical: 4,
+              backgroundColor: 'transparent',
+              paddingLeft: 12,
+              paddingRight: 14,
+              paddingVertical: 5,
               alignSelf: 'flex-start',
               flex: right ? 1 : undefined,
               flexShrink: 1,
               marginRight: right ? 6 : 0,
               flexDirection: 'row',
               alignItems: 'center',
+              overflow: 'visible',
             }}
           >
+            <NativeSvg
+              xml={SVG_UKIYOE_TITLE_WAVE}
+              scaleMode="stretch"
+              style={StyleSheet.absoluteFill}
+            />
             <NativeSvg
               xml={SVG_UKIYOE_CREST}
               style={{ width: 12, height: 12, marginRight: 4, flexShrink: 0 }}

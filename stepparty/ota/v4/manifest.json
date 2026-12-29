@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.98",
+  "bundleVersion": "1.100",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "fcefc1e3137705b7c0963a366cfcd3aad3a4b0fbc6430dd4eebd43ec848386bb",
-  "changelogEn": "Fix Ukiyo-e Folding Fan title truncation on 720p screens",
-  "changelogZh": "修正浮世繪展開摺扇卡片標題在窄螢幕截斷問題"
+  "sha256": "85cc5243b57e74d76f1149b5db094e583aec778bc53d5b837a5b7ae3cd3ddc20",
+  "changelogEn": "Ukiyo-e Great Wave Living Ocean UI: Every card, undulating wave progress bar, speech bubble, title & nav bar is a Hokusai wave!",
+  "changelogZh": "浮世繪海浪主題全面進化：每張卡片、起伏波浪進度條、對話框、標題與導覽列皆化身葛飾北齋浮世繪海浪！"
 }

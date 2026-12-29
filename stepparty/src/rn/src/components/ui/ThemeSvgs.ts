@@ -308,18 +308,30 @@ export const SVG_UKIYOE_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" v
   </g>
 </svg>`;
 
-/** Arched Taiko-bashi (太鼓橋) wooden drum bridge silhouette for Ukiyo-e bottom navigation bar. */
-export const SVG_UKIYOE_BRIDGE_NAV = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72">
-  <!-- Arched deep indigo-lacquer bridge deck -->
-  <path d="M2,20 Q180,-2 358,20 L358,70 Q180,62 2,70 Z" fill="#132B47" fill-opacity="0.97" stroke="#142030" stroke-width="2"/>
-  <!-- Sweeping vermilion curved bridge top railing -->
-  <path d="M1,18 Q180,-4 359,18 L359,24 Q180,2 1,24 Z" fill="#C83E2B" stroke="#142030" stroke-width="1.3"/>
-  <!-- Edo-gold accent line along the arch -->
-  <path d="M6,24 Q180,3 354,24" fill="none" stroke="#D49A2A" stroke-width="1.4"/>
-  <!-- Brass Giboshi (擬宝珠) bridge post finials at left & right ends -->
-  <circle cx="9" cy="14" r="4.2" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
-  <circle cx="351" cy="14" r="4.2" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
-  <circle cx="180" cy="6" r="3.4" fill="#D49A2A" stroke="#142030" stroke-width="1.1"/>
+/** Surging Hokusai ocean-wave dock silhouette for Ukiyo-e bottom navigation bar. */
+export const SVG_UKIYOE_BRIDGE_NAV = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 76">
+  <!-- Rolling twin-crest Prussian-indigo ocean wave hull -->
+  <path d="M-2,24 C28,4 78,4 118,18 C154,30 198,8 248,14 C290,18 326,2 362,18 L362,76 L-2,76 Z" fill="#132D4A" fill-opacity="0.97" stroke="#142030" stroke-width="2"/>
+  <!-- Mid-tone Hiroshige blue wave swell -->
+  <path d="M-2,36 C46,16 96,22 146,34 C196,46 254,22 362,32 L362,76 L-2,76 Z" fill="#1E4B78" fill-opacity="0.62"/>
+  <!-- Sculpted white Hokusai seafoam crest lining the top wave ridge -->
+  <path d="M-2,22 C28,2 78,2 118,16 C154,28 198,6 248,12 C290,16 326,0 362,16 L362,22 C326,8 290,22 248,18 C198,12 154,34 118,22 C78,8 28,8 -2,28 Z" fill="#FAF3E3" stroke="#142030" stroke-width="1.2"/>
+  <!-- Flying seafoam spray dots -->
+  <circle cx="96" cy="7" r="2.2" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+  <circle cx="272" cy="7" r="2.4" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+</svg>`;
+
+/** Organic curling seafoam speech-wave bubble for CyclingSpeechBubble in Ukiyo-e theme. */
+export const SVG_UKIYOE_SPEECH_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 34">
+  <path d="M12,18 C4,10 14,2 38,5 Q96,1 146,7 Q204,1 254,6 C272,8 278,15 272,23 C266,31 240,32 204,28 Q144,34 86,28 Q32,33 14,26 C8,23 8,21 12,18 Z" fill="#F2E9D5" fill-opacity="0.94" stroke="#1E5280" stroke-width="1.4"/>
+  <path d="M22,9 Q56,4 86,8" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.9"/>
+</svg>`;
+
+/** Sweeping Prussian-indigo ink-wave ribbon behind SectionHeader titles in Ukiyo-e theme. */
+export const SVG_UKIYOE_TITLE_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 32">
+  <path d="M4,20 C8,6 28,2 56,5 Q116,1 174,6 C198,8 214,3 218,14 C214,26 196,29 164,27 Q108,32 48,27 C20,29 2,26 4,20 Z" fill="#143559" stroke="#142030" stroke-width="1.6"/>
+  <path d="M12,9 Q44,3 74,8" fill="none" stroke="#FAF3E3" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.88"/>
+  <path d="M150,25 Q182,28 206,20" fill="none" stroke="#D49A2A" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.85"/>
 </svg>`;
 
 /** Delicate ivory Seigaiha wave-crest texture overlaid inside Ukiyo-e progress bar fills. */

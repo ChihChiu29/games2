@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS, getUiTheme } from '../theme';
+import { NativeSvg } from './ui/NativeVisuals';
+import { SVG_UKIYOE_SPEECH_WAVE } from './ui/ThemeSvgs';
 type AppLang = 'en' | 'zh' | 'ko';
 
 interface Props {
@@ -99,10 +101,12 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
           borderRadius: 5,
         },
         isUkiyoe && {
-          backgroundColor: '#F5EBD6',
-          borderColor: '#1A3B5D',
-          borderWidth: 1.25,
-          borderRadius: 4,
+          backgroundColor: 'transparent',
+          borderColor: 'transparent',
+          borderWidth: 0,
+          paddingHorizontal: 14,
+          paddingVertical: 6,
+          overflow: 'visible',
         },
         isStained && {
           backgroundColor: 'rgba(255, 253, 248, 0.86)',
@@ -112,6 +116,15 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
         },
       ]}
     >
+      {isUkiyoe && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <NativeSvg
+            xml={SVG_UKIYOE_SPEECH_WAVE}
+            scaleMode="stretch"
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
+      )}
       <Text style={[styles.bubbleText, { color: COLORS.espresso }]} numberOfLines={1}>
         {lines[idx % lines.length]}
       </Text>

@@ -40,23 +40,23 @@ export function getCardShapeMinPadding(
   }
   if (theme === 'ukiyoe') {
     if (variant === 'featured') {
-      // Open Folding Fan (Sensu) — deep convex top arc & angled tapered sides
+      // Surging Hokusai Great Wave (crest breaking top-left -> top-right)
       return { paddingTop: 28, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
     }
     if (variant === 'goal' || variant === 'goalDone') {
-      // Steep upturned Pagoda-Roof Ema trapezoid with hanging Shide streamers
-      return { paddingTop: 38, paddingBottom: 16, paddingLeft: 28, paddingRight: 28 };
+      // Twin-crest surging tide wave
+      return { paddingTop: 28, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
     }
     if (variant === 'self') {
-      // Monumental Katomado (Zen temple cusped bell-window) with flame-ogee arch
-      return { paddingTop: 40, paddingBottom: 18, paddingLeft: 22, paddingRight: 22 };
+      // Master Hokusai Great Wave off Kanagawa (giant left-rising curling claw)
+      return { paddingTop: 32, paddingBottom: 24, paddingLeft: 22, paddingRight: 20 };
     }
     if (variant === 'mention') {
-      // Asymmetric scalloped Uchiwa / Noshi origami charm
-      return { paddingTop: 15, paddingBottom: 14, paddingLeft: 18, paddingRight: 18 };
+      // Curling vermilion-sun wave splash
+      return { paddingTop: 18, paddingBottom: 16, paddingLeft: 18, paddingRight: 18 };
     }
-    // Default: True organic billowing Yamato-e Cloud (Kumo-gata) — zero straight lines
-    return { paddingTop: 19, paddingBottom: 19, paddingLeft: 18, paddingRight: 18 };
+    // Default: Rolling cresting ocean wave (mirror swell rising toward top-right)
+    return { paddingTop: 26, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
   }
   if (theme === 'sketch') {
     if (variant === 'goal' || variant === 'goalDone') {
@@ -127,228 +127,244 @@ export function buildCardShapeSvg(
 }
 
 // ============================================================================
-// 1. 🌊 UKIYO-E — 4 Genuinely Non-Rectangular Edo Silhouettes (ZERO plain boxes!):
-//    featured -> Open Folding Fan (Sensu 扇子) with sweeping top arc & tapered sides
-//    goal     -> Steep Pagoda-Roof Ema (絵馬) Trapezoid with jutting upturned eaves
-//    self     -> Monumental Katomado (火灯窓) Zen Temple Cusped Bell-Window Arch
-//    default  -> Organic Billowing Yamato-e Cloud (Kumo-gata 雲形), zero straight edges
-//    inset    -> Curved Hand-Brushed Washi Slip
-//    mention  -> Origami Noshi / Scalloped Charm
+// 1. 🌊 UKIYO-E — EVERY CARD IS A BREAKING HOKUSAI GREAT WAVE (浮世繪海浪)!
+//    featured -> Left-rising curling Great Wave with sunlit vermilion sky peek
+//    goal     -> Twin-crest surging ocean tide wave
+//    self     -> Monumental Great Wave off Kanagawa with giant seafoam claws
+//    default  -> Mirror rolling cresting wave (surging toward top-right)
+//    inset    -> Drifting seafoam wave-wisp
+//    mention  -> Vermilion-sun curling splash
 // ============================================================================
 function buildUkiyoeShape(variant: SurfaceCardVariant, W: number, H: number): string {
   const cx = W / 2;
   const cy = H / 2;
 
   if (variant === 'inset') {
-    // Organic curved washi brush-ribbon slip (zero straight lines)
+    // Organic undulating seafoam wave-wisp
     const p =
-      `M 12,3 Q ${fmt(cx)},0 ${W - 12},3 ` +
-      `Q ${W - 1},${fmt(cy)} ${W - 12},${H - 3} ` +
-      `Q ${fmt(cx)},${H} 12,${H - 3} ` +
-      `Q 1,${fmt(cy)} 12,3 Z`;
+      `M 8,${fmt(cy)} ` +
+      `Q 10,4 ${fmt(W * 0.28)},5 ` +
+      `Q ${fmt(cx)},0 ${fmt(W * 0.74)},6 ` +
+      `Q ${W - 6},4 ${W - 6},${fmt(cy)} ` +
+      `Q ${W - 10},${H - 3} ${fmt(W * 0.72)},${H - 5} ` +
+      `Q ${fmt(cx)},${H} ${fmt(W * 0.26)},${H - 5} ` +
+      `Q 6,${H - 3} 8,${fmt(cy)} Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" fill="#F6ECD8" fill-opacity="0.94" stroke="#163A5F" stroke-width="1.35"/>
+      <path d="${p}" fill="#FAF4E6" fill-opacity="0.93" stroke="#163A5F" stroke-width="1.35"/>
     </svg>`;
   }
 
   if (variant === 'mention') {
-    // Asymmetric scalloped origami Noshi charm pouch
+    // Curling wave-crest splash with vermilion sunset accent
     const p =
-      `M ${fmt(cx)},2 Q ${fmt(W * 0.78)},4 ${W - 4},16 ` +
-      `Q ${W - 1},${fmt(cy)} ${W - 10},${H - 6} ` +
-      `Q ${fmt(cx)},${H - 1} 10,${H - 6} ` +
-      `Q 1,${fmt(cy)} 4,16 ` +
-      `Q ${fmt(W * 0.22)},4 ${fmt(cx)},2 Z`;
+      `M 10,${H - 8} ` +
+      `C 2,${fmt(H * 0.62)} 4,14 28,6 ` +
+      `Q ${fmt(W * 0.52)},1 ${fmt(W * 0.78)},12 ` +
+      `Q ${W - 4},18 ${W - 6},${fmt(H * 0.56)} ` +
+      `Q ${W - 3},${H - 6} ${fmt(W * 0.74)},${H - 4} ` +
+      `Q ${fmt(cx)},${H - 10} ${fmt(W * 0.26)},${H - 3} ` +
+      `Q 14,${H - 2} 10,${H - 8} Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
       <path d="${p}" transform="translate(2,3)" fill="#142030" fill-opacity="0.22"/>
       <path d="${p}" fill="#FDEEE4" fill-opacity="0.97" stroke="#C83E2B" stroke-width="2"/>
-      <path d="M 18,9 Q ${fmt(cx)},4 ${W - 18},9" fill="none" stroke="#D49A2A" stroke-width="1.6"/>
-      <circle cx="${fmt(cx)}" cy="7" r="3" fill="#C83E2B" stroke="#F4D37A" stroke-width="1.1"/>
+      <path d="M 16,13 Q ${fmt(W * 0.36)},4 ${fmt(W * 0.58)},11" fill="none" stroke="#143559" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="${W - 18}" cy="11" r="2.4" fill="#C83E2B"/>
     </svg>`;
   }
 
+  // Helper: rolling 3-swell ocean base from right (W-10, H-12) to left (10, H-12)
+  const waveBottomPath =
+    `Q ${fmt(W * 0.84)},${H - 1} ${fmt(W * 0.68)},${H - 12} ` +
+    `Q ${fmt(W * 0.50)},${H + 1} ${fmt(W * 0.32)},${H - 12} ` +
+    `Q ${fmt(W * 0.16)},${H - 1} 10,${H - 14}`;
+
+  const innerBottomPath =
+    `Q ${fmt(W * 0.84)},${H - 10} ${fmt(W * 0.68)},${H - 18} ` +
+    `Q ${fmt(W * 0.50)},${H - 9} ${fmt(W * 0.32)},${H - 18} ` +
+    `Q ${fmt(W * 0.16)},${H - 10} 15,${H - 18}`;
+
   if (variant === 'featured') {
-    // Giant Open Folding Fan (Sensu 扇子): deep convex top arc, angled tapered sides, concave bottom arc & bamboo ribs!
-    const topTipY = Math.min(34, Math.round(H * 0.28));
-    const topCtrlY = -Math.round(topTipY * 0.42);
-    const botInset = Math.min(28, Math.round(W * 0.082));
-    const botEdgeY = H - 11;
-    const botCtrlY = H - 25;
-    const fan =
-      `M 3,${topTipY} ` +
-      `Q ${fmt(cx)},${topCtrlY} ${W - 3},${topTipY} ` +
-      `L ${W - botInset},${botEdgeY} ` +
-      `Q ${fmt(cx)},${botCtrlY} ${botInset},${botEdgeY} Z`;
-    // Inner vermilion & gold fan rim arc
-    const innerTopArc = `M 8,${topTipY + 5} Q ${fmt(cx)},${topCtrlY + 9} ${W - 8},${topTipY + 5}`;
-    const innerGoldArc = `M 12,${topTipY + 10} Q ${fmt(cx)},${topCtrlY + 15} ${W - 12},${topTipY + 10}`;
-    // Radiating bamboo ribs (hone) from pivot below bottom center
-    const pivotY = H + 56;
-    const ribs: string[] = [];
-    for (let i = 1; i <= 9; i++) {
-      const t = i / 10;
-      const rx = 14 + (W - 28) * t;
-      // Approximate point along top quadratic curve
-      const ry = (1 - t) * (1 - t) * topTipY + 2 * (1 - t) * t * topCtrlY + t * t * topTipY + 4;
-      // Approximate point along bottom arc
-      const bx = botInset + (W - botInset * 2) * t;
-      const by = (1 - t) * (1 - t) * botEdgeY + 2 * (1 - t) * t * botCtrlY + t * t * botEdgeY;
-      ribs.push(
-        `<line x1="${fmt(bx)}" y1="${fmt(by)}" x2="${fmt(rx)}" y2="${fmt(ry)}" stroke="#B8873B" stroke-width="0.85" stroke-opacity="0.34"/>`,
-      );
-      // Exposed bamboo rib stubs sticking below bottom arc toward pivot
-      const stubX = bx + (cx - bx) * 0.14;
-      const stubY = Math.min(H - 2, by + (pivotY - by) * 0.12);
-      ribs.push(
-        `<line x1="${fmt(bx)}" y1="${fmt(by)}" x2="${fmt(stubX)}" y2="${fmt(stubY)}" stroke="#142030" stroke-width="1.35" stroke-opacity="0.72"/>`,
-      );
-    }
+    // Left-rising Great Wave crest arching across top with white seafoam claws & vermilion sun peek!
+    const waveOuter =
+      `M 10,${H - 14} ` +
+      `C 0,${fmt(H * 0.68)} 1,22 28,8 ` +
+      `C 56,-2 98,2 132,14 ` +
+      `Q ${fmt(W * 0.62)},22 ${fmt(W * 0.82)},10 ` +
+      `Q ${W - 12},4 ${W - 4},22 ` +
+      `C ${W},${fmt(H * 0.52)} ${W - 2},${fmt(H * 0.78)} ${W - 10},${H - 14} ` +
+      `${waveBottomPath} Z`;
+
+    const foamHeart =
+      `M 15,${H - 18} ` +
+      `C 10,${fmt(H * 0.66)} 11,28 30,19 ` +
+      `Q ${fmt(W * 0.36)},13 ${fmt(W * 0.64)},22 ` +
+      `Q ${fmt(W * 0.84)},16 ${W - 13},25 ` +
+      `C ${W - 9},${fmt(H * 0.52)} ${W - 10},${fmt(H * 0.76)} ${W - 15},${H - 18} ` +
+      `${innerBottomPath} Z`;
+
+    // Hokusai sculpted white seafoam claws breaking off top-left crest
+    const foamClaw =
+      `M 14,22 C 26,4 64,-2 104,6 C 122,10 136,16 146,23 ` +
+      `C 132,18 118,21 108,16 C 98,22 82,16 68,18 C 52,14 34,20 22,28 Z`;
+
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${fan}" transform="translate(0,4)" fill="#142030" fill-opacity="0.26"/>
-      <path d="${fan}" fill="#FCF4E1" fill-opacity="0.97" stroke="#142030" stroke-width="2.2"/>
-      <!-- Gold-leaf fan cloud wash & vermilion sun edge -->
-      <path d="M ${fmt(W * 0.62)},${topTipY - 4} Q ${fmt(W * 0.80)},${topTipY + 4} ${W - 14},${topTipY + 22} L ${W - 22},${H - 20} Q ${fmt(W * 0.72)},${H - 26} ${fmt(W * 0.60)},${topTipY - 4} Z" fill="#E9C46A" fill-opacity="0.24"/>
-      ${ribs.join('')}
-      <!-- Bold vermilion & gold fan top rim -->
-      <path d="${innerTopArc}" fill="none" stroke="#C83E2B" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="${innerGoldArc}" fill="none" stroke="#D49A2A" stroke-width="1.2" stroke-opacity="0.85"/>
-      <!-- Outer dark bamboo guard sticks (oyabone) along angled left & right edges -->
-      <line x1="3" y1="${topTipY}" x2="${botInset}" y2="${botEdgeY}" stroke="#143559" stroke-width="3.6" stroke-linecap="round"/>
-      <line x1="${W - 3}" y1="${topTipY}" x2="${W - botInset}" y2="${botEdgeY}" stroke="#143559" stroke-width="3.6" stroke-linecap="round"/>
-      <!-- Fan pivot ornament (kaname) at bottom center -->
-      <circle cx="${fmt(cx)}" cy="${H - 6}" r="4.5" fill="#C83E2B" stroke="#142030" stroke-width="1.4"/>
-      <circle cx="${fmt(cx)}" cy="${H - 6}" r="1.8" fill="#F4D37A"/>
+      <!-- Vermilion sun peeking behind right wave trough -->
+      <circle cx="${W - 36}" cy="16" r="14" fill="#C83E2B" fill-opacity="0.82"/>
+      <!-- Cast ocean shadow -->
+      <path d="${waveOuter}" transform="translate(0,4)" fill="#142030" fill-opacity="0.26"/>
+      <!-- Deep Prussian-indigo outer surging wave body -->
+      <path d="${waveOuter}" fill="#143559" stroke="#142030" stroke-width="2.1"/>
+      <!-- Mid-tone Hiroshige blue wave swell band along bottom -->
+      <path d="M 10,${H - 14} Q ${fmt(W * 0.25)},${H - 28} ${fmt(cx)},${H - 18} Q ${fmt(W * 0.78)},${H - 10} ${W - 10},${H - 14} ${waveBottomPath} Z" fill="#2B6290" fill-opacity="0.72"/>
+      <!-- Luminous ivory seafoam wave-heart (high contrast readable interior) -->
+      <path d="${foamHeart}" fill="#FCF6E8" fill-opacity="0.96" stroke="#2D6699" stroke-width="1.2"/>
+      <!-- Curved woodblock water striations along bottom trough -->
+      <path d="M 22,${H - 11} Q ${fmt(W * 0.34)},${H - 20} ${fmt(W * 0.54)},${H - 11} Q ${fmt(W * 0.74)},${H - 4} ${W - 22},${H - 11}" fill="none" stroke="#78AED4" stroke-width="1.4" stroke-opacity="0.85"/>
+      <!-- Sculpted Hokusai white seafoam claws cresting over top-left -->
+      <path d="${foamClaw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.3"/>
+      <!-- Flying seafoam spray droplets -->
+      <circle cx="154" cy="14" r="2.8" fill="#FFFFFF" stroke="#142030" stroke-width="0.9"/>
+      <circle cx="164" cy="19" r="2.1" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+      <circle cx="144" cy="7" r="2.0" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // Steep Pagoda-Roof Ema (絵馬) Trapezoid: 34px pitched upturned eaves + tapered walls + curved wooden base!
-    const eaveY = Math.min(34, Math.round(H * 0.30));
-    const topWallX = 16;
-    const botWallX = 28;
-    const botY = H - 6;
-    const fill = variant === 'goalDone' ? '#EEF7EE' : '#FBF0D4';
-    const roofFill = variant === 'goalDone' ? '#1B5E55' : '#143559';
+    // Twin-crest surging ocean tide wave (cresting from left & right toward center)
+    const outerFill = variant === 'goalDone' ? '#1A5E56' : '#143559';
+    const midFill = variant === 'goalDone' ? '#328A7E' : '#2B6290';
+    const heartFill = variant === 'goalDone' ? '#F0F9F4' : '#FBF3DF';
 
-    const body =
-      `M ${fmt(cx)},8 ` +
-      `Q ${fmt(cx + W * 0.24)},${fmt(eaveY * 0.72)} ${W - topWallX},${eaveY + 1} ` +
-      `L ${W - botWallX},${botY} ` +
-      `Q ${fmt(cx)},${botY - 8} ${botWallX},${botY} ` +
-      `L ${topWallX},${eaveY + 1} ` +
-      `Q ${fmt(cx - W * 0.24)},${fmt(eaveY * 0.72)} ${fmt(cx)},8 Z`;
+    const waveOuter =
+      `M 10,${H - 14} ` +
+      `C 0,${fmt(H * 0.65)} 2,20 26,8 ` +
+      `Q ${fmt(W * 0.28)},-1 ${fmt(cx)},14 ` +
+      `Q ${fmt(W * 0.72)},-1 ${W - 26},8 ` +
+      `C ${W - 2},20 ${W},${fmt(H * 0.65)} ${W - 10},${H - 14} ` +
+      `${waveBottomPath} Z`;
 
-    // Dramatic upturned Irimoya pagoda eaves jutting out beyond the walls
-    const roof =
-      `M ${fmt(cx)},2 ` +
-      `Q ${fmt(cx + W * 0.26)},${fmt(eaveY * 0.68)} ${W - 1},${eaveY - 6} ` +
-      `Q ${W - 2},${eaveY + 3} ${W - 8},${eaveY + 4} ` +
-      `Q ${fmt(cx + W * 0.22)},${fmt(eaveY * 0.82)} ${fmt(cx)},13 ` +
-      `Q ${fmt(cx - W * 0.22)},${fmt(eaveY * 0.82)} 8,${eaveY + 4} ` +
-      `Q 2,${eaveY + 3} 1,${eaveY - 6} ` +
-      `Q ${fmt(cx - W * 0.26)},${fmt(eaveY * 0.68)} ${fmt(cx)},2 Z`;
+    const foamHeart =
+      `M 15,${H - 18} ` +
+      `C 10,${fmt(H * 0.65)} 12,26 28,19 ` +
+      `Q ${fmt(W * 0.30)},13 ${fmt(cx)},21 ` +
+      `Q ${fmt(W * 0.70)},13 ${W - 28},19 ` +
+      `C ${W - 12},26 ${W - 10},${fmt(H * 0.65)} ${W - 15},${H - 18} ` +
+      `${innerBottomPath} Z`;
+
+    const leftClaw = `M 14,20 C 26,4 58,-1 92,7 C 104,10 112,15 118,19 C 104,15 92,18 82,14 C 66,18 44,14 26,24 Z`;
+    const rightClaw = `M ${W - 14},20 C ${W - 26},4 ${W - 58},-1 ${W - 92},7 C ${W - 104},10 ${W - 112},15 ${W - 118},19 C ${W - 104},15 ${W - 92},18 ${W - 82},14 C ${W - 66},18 ${W - 44},14 ${W - 26},24 Z`;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${body}" transform="translate(0,4)" fill="#142030" fill-opacity="0.24"/>
-      <path d="${body}" fill="${fill}" fill-opacity="0.97" stroke="#142030" stroke-width="2.1"/>
-      <!-- Subtle Hinoki cypress wood grain & vermilion inner border -->
-      <path d="M ${topWallX + 5},${eaveY + 6} L ${botWallX + 5},${botY - 6} Q ${fmt(cx)},${botY - 13} ${W - botWallX - 5},${botY - 6} L ${W - topWallX - 5},${eaveY + 6}" fill="none" stroke="#C83E2B" stroke-width="1" stroke-opacity="0.55"/>
-      <!-- Dramatic upturned pagoda roof -->
-      <path d="${roof}" fill="${roofFill}" stroke="#142030" stroke-width="1.6"/>
-      <path d="M ${fmt(cx)},5.5 Q ${fmt(cx + W * 0.24)},${fmt(eaveY * 0.70)} ${W - 4},${eaveY - 1} M ${fmt(cx)},5.5 Q ${fmt(cx - W * 0.24)},${fmt(eaveY * 0.70)} 4,${eaveY - 1}" fill="none" stroke="#D49A2A" stroke-width="1.3"/>
-      <!-- Twin sacred white Shide (紙垂) streamers hanging in open air off eaves -->
-      <polygon points="7,${eaveY + 3} 14,${eaveY + 3} 11,${eaveY + 11} 15,${eaveY + 13} 10,${eaveY + 23} 5,${eaveY + 19} 9,${eaveY + 12} 5,${eaveY + 10}" fill="#FFFFFF" stroke="#142030" stroke-width="1"/>
-      <polygon points="${W - 7},${eaveY + 3} ${W - 14},${eaveY + 3} ${W - 11},${eaveY + 11} ${W - 15},${eaveY + 13} ${W - 10},${eaveY + 23} ${W - 5},${eaveY + 19} ${W - 9},${eaveY + 12} ${W - 5},${eaveY + 10}" fill="#FFFFFF" stroke="#142030" stroke-width="1"/>
-      <!-- Crimson & gold Shimenawa knot & tassels at apex -->
-      <circle cx="${fmt(cx)}" cy="17" r="4.5" fill="#C83E2B" stroke="#F4D37A" stroke-width="1.3"/>
-      <path d="M ${fmt(cx - 3.5)},20 L ${fmt(cx - 10)},28 M ${fmt(cx + 3.5)},20 L ${fmt(cx + 10)},28" stroke="#C83E2B" stroke-width="2" stroke-linecap="round"/>
+      <path d="${waveOuter}" transform="translate(0,4)" fill="#142030" fill-opacity="0.25"/>
+      <path d="${waveOuter}" fill="${outerFill}" stroke="#142030" stroke-width="2.1"/>
+      <path d="M 10,${H - 14} Q ${fmt(W * 0.25)},${H - 26} ${fmt(cx)},${H - 18} Q ${fmt(W * 0.75)},${H - 10} ${W - 10},${H - 14} ${waveBottomPath} Z" fill="${midFill}" fill-opacity="0.72"/>
+      <path d="${foamHeart}" fill="${heartFill}" fill-opacity="0.96" stroke="${midFill}" stroke-width="1.2"/>
+      <!-- Twin breaking seafoam crests -->
+      <path d="${leftClaw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.25"/>
+      <path d="${rightClaw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.25"/>
+      <!-- Center spray droplets & Edo-gold tide jewel -->
+      <circle cx="${fmt(cx)}" cy="8" r="3" fill="#D49A2A" stroke="#142030" stroke-width="1"/>
+      <circle cx="${fmt(cx - 14)}" cy="11" r="2.1" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+      <circle cx="${fmt(cx + 14)}" cy="11" r="2.1" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+      <path d="M 24,${H - 11} Q ${fmt(cx)},${H - 19} ${W - 24},${H - 11}" fill="none" stroke="#85C2DF" stroke-width="1.4" stroke-opacity="0.82"/>
     </svg>`;
   }
 
   if (variant === 'self') {
-    // Monumental Katomado (火灯窓 — Zen Temple Cusped Bell-Window):
-    // Pointed flame-ogee lotus arch at top, cusped shoulders, gracefully flared bell-walls & temple plinth!
-    const archH = Math.min(44, Math.round(H * 0.24));
-    const shX = 18;
-    const baseY = H - 10;
-    const bell =
-      `M ${fmt(cx)},4 ` +
-      `C ${fmt(cx + 14)},22 ${fmt(W - shX - 18)},16 ${W - shX},${archH} ` +
-      `C ${W - 6},${fmt(archH + (baseY - archH) * 0.35)} ${W - 4},${fmt(baseY - 22)} ${W - 3},${baseY} ` +
-      `L ${W - 1},${H - 4} L 1,${H - 4} L 3,${baseY} ` +
-      `C 4,${fmt(baseY - 22)} 6,${fmt(archH + (baseY - archH) * 0.35)} ${shX},${archH} ` +
-      `C ${fmt(shX + 18)},16 ${fmt(cx - 14)},22 ${fmt(cx)},4 Z`;
+    // MONUMENTAL GREAT WAVE OFF KANAGAWA: Giant curling left-side seafoam claw + soaring wave swell!
+    const waveOuter =
+      `M 10,${H - 15} ` +
+      `C -1,${fmt(H * 0.72)} 0,${fmt(H * 0.30)} 14,18 ` +
+      `C 30,2 78,-3 128,8 ` +
+      `C 158,14 176,22 204,20 ` +
+      `Q ${fmt(W * 0.78)},16 ${W - 20},10 ` +
+      `Q ${W - 4},10 ${W - 3},30 ` +
+      `C ${W},${fmt(H * 0.58)} ${W - 1},${fmt(H * 0.80)} ${W - 10},${H - 15} ` +
+      `${waveBottomPath} Z`;
 
-    const innerBell =
-      `M ${fmt(cx)},12 ` +
-      `C ${fmt(cx + 12)},28 ${fmt(W - shX - 20)},22 ${W - shX - 5},${archH + 4} ` +
-      `C ${W - 12},${fmt(archH + (baseY - archH) * 0.38)} ${W - 10},${fmt(baseY - 22)} ${W - 10},${baseY - 3} ` +
-      `L 10,${baseY - 3} ` +
-      `C 10,${fmt(baseY - 22)} 12,${fmt(archH + (baseY - archH) * 0.38)} ${shX + 5},${archH + 4} ` +
-      `C ${fmt(shX + 20)},22 ${fmt(cx - 12)},28 ${fmt(cx)},12 Z`;
+    const foamHeart =
+      `M 17,${H - 20} ` +
+      `C 11,${fmt(H * 0.72)} 11,${fmt(H * 0.34)} 22,25 ` +
+      `Q ${fmt(W * 0.34)},18 ${fmt(W * 0.62)},26 ` +
+      `Q ${fmt(W * 0.84)},20 ${W - 13},28 ` +
+      `C ${W - 9},${fmt(H * 0.58)} ${W - 10},${fmt(H * 0.78)} ${W - 15},${H - 20} ` +
+      `${innerBottomPath} Z`;
+
+    // Iconic multi-fingered Hokusai white seafoam claw arching over top-left
+    const greatClaw =
+      `M 10,32 C 14,12 42,0 84,3 C 118,5 148,14 166,26 ` +
+      `C 152,21 138,24 128,18 C 116,25 100,19 88,22 ` +
+      `C 74,17 58,23 46,19 C 34,25 22,26 14,38 Z`;
+
+    // Secondary breaking crest at top-right
+    const rightCurl =
+      `M ${W - 76},18 Q ${W - 40},5 ${W - 12},14 Q ${W - 4},20 ${W - 8},30 ` +
+      `Q ${W - 22},20 ${W - 42},22 Q ${W - 60},18 ${W - 76},18 Z`;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${bell}" transform="translate(0,4)" fill="#142030" fill-opacity="0.28"/>
-      <!-- Deep vermilion & indigo outer lacquered temple frame -->
-      <path d="${bell}" fill="#C83E2B" stroke="#142030" stroke-width="2.2"/>
-      <!-- Warm gilded washi inner bell-window sanctuary -->
-      <path d="${innerBell}" fill="#FFF9EB" fill-opacity="0.97" stroke="#D49A2A" stroke-width="1.5"/>
-      <!-- Shimmering Edo gold-leaf Kimpaku cloud wash -->
-      <ellipse cx="${fmt(cx)}" cy="${archH + 6}" rx="${fmt(W * 0.24)}" ry="14" fill="#E9C46A" fill-opacity="0.20"/>
-      <path d="M ${W - 84},${baseY - 10} Q ${W - 56},${baseY - 28} ${W - 32},${baseY - 12} Q ${W - 22},${baseY - 6} ${W - 14},${baseY - 14}" fill="none" stroke="#163A5F" stroke-width="1.4" stroke-opacity="0.22"/>
-      <!-- Golden lotus finial (hoju) crowning the flame-ogee peak -->
-      <circle cx="${fmt(cx)}" cy="14" r="4" fill="#D49A2A" stroke="#142030" stroke-width="1.2"/>
-      <circle cx="${fmt(cx)}" cy="14" r="1.6" fill="#FFF9EB"/>
-      <!-- Dark lacquered temple sill along flared base -->
-      <rect x="1" y="${H - 9}" width="${W - 2}" height="5.5" rx="1.5" fill="#143559" stroke="#142030" stroke-width="1.2"/>
-      <line x1="12" y1="${H - 6.5}" x2="${W - 12}" y2="${H - 6.5}" stroke="#D49A2A" stroke-width="1.1"/>
+      <path d="${waveOuter}" transform="translate(0,4.5)" fill="#142030" fill-opacity="0.28"/>
+      <!-- Deep Prussian-indigo Great Wave hull -->
+      <path d="${waveOuter}" fill="#123254" stroke="#142030" stroke-width="2.2"/>
+      <!-- Sweeping Hiroshige blue outer wave bands climbing the left & bottom -->
+      <path d="M 10,${H - 15} C 2,${fmt(H * 0.72)} 3,${fmt(H * 0.45)} 14,34 L 22,42 C 13,${fmt(H * 0.56)} 14,${fmt(H * 0.76)} 26,${H - 18} Q ${fmt(cx)},${H - 8} ${W - 12},${H - 15} ${waveBottomPath} Z" fill="#275E8E" fill-opacity="0.84"/>
+      <!-- Warm sunlit ivory seafoam heart (crisp readable card interior) -->
+      <path d="${foamHeart}" fill="#FFF9EC" fill-opacity="0.97" stroke="#1E5280" stroke-width="1.35"/>
+      <!-- Delicate gold-leaf mist glow & faint wave watermark inside bottom-right -->
+      <path d="M ${W - 92},${H - 24} Q ${W - 62},${H - 42} ${W - 34},${H - 26} Q ${W - 22},${H - 18} ${W - 14},${H - 28}" fill="none" stroke="#2D6699" stroke-width="1.5" stroke-opacity="0.24"/>
+      <!-- Iconic Hokusai woodblock curved water striations on left wall & bottom trough -->
+      <path d="M 6,${fmt(H * 0.64)} C 5,${fmt(H * 0.46)} 8,${fmt(H * 0.30)} 18,22" fill="none" stroke="#7BB4DC" stroke-width="1.5" stroke-opacity="0.78"/>
+      <path d="M 22,${H - 11} Q ${fmt(W * 0.32)},${H - 21} ${fmt(W * 0.52)},${H - 11} Q ${fmt(W * 0.74)},${H - 3} ${W - 22},${H - 11}" fill="none" stroke="#7BB4DC" stroke-width="1.5" stroke-opacity="0.88"/>
+      <!-- Sculpted Hokusai white seafoam claws -->
+      <path d="${greatClaw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.4"/>
+      <path d="${rightCurl}" fill="#FFFFFF" stroke="#142030" stroke-width="1.2"/>
+      <!-- Flying seafoam spray droplets & crimson sunset spark -->
+      <circle cx="174" cy="16" r="3.2" fill="#FFFFFF" stroke="#142030" stroke-width="0.95"/>
+      <circle cx="186" cy="22" r="2.3" fill="#FFFFFF" stroke="#142030" stroke-width="0.85"/>
+      <circle cx="164" cy="8" r="2.2" fill="#FFFFFF" stroke="#142030" stroke-width="0.85"/>
+      <circle cx="196" cy="15" r="1.8" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
     </svg>`;
   }
 
-  // Default: True Organic Billowing Yamato-e Cloud Silhouette (Kumo-gata 雲形) — ZERO straight lines!
-  const cX = 14;
-  const cY = 16;
-  const cloud =
-    `M ${cX},${cY} ` +
-    // Top edge: 3 asymmetrical billowing cloud domes
-    `Q ${fmt(W * 0.18)},1 ${fmt(W * 0.33)},12 ` +
-    `Q ${fmt(W * 0.53)},-2 ${fmt(W * 0.72)},12 ` +
-    `Q ${fmt(W * 0.87)},2 ${W - cX},${cY} ` +
-    // Right edge: 2 organic cloud puffs
-    `Q ${W}, ${fmt(H * 0.33)} ${W - 11},${fmt(H * 0.52)} ` +
-    `Q ${W - 1},${fmt(H * 0.75)} ${W - cX},${H - cY} ` +
-    // Bottom edge: 3 billowing cloud undersides
-    `Q ${fmt(W * 0.83)},${H - 1} ${fmt(W * 0.66)},${H - 12} ` +
-    `Q ${fmt(W * 0.46)},${H + 1} ${fmt(W * 0.27)},${H - 11} ` +
-    `Q ${fmt(W * 0.13)},${H - 2} ${cX},${H - cY} ` +
-    // Left edge: 2 organic cloud puffs
-    `Q 1,${fmt(H * 0.70)} 11,${fmt(H * 0.48)} ` +
-    `Q 0,${fmt(H * 0.27)} ${cX},${cY} Z`;
+  // Default (Teammates, Settings, Standard Cards): Mirror Rolling Cresting Wave surging toward top-right!
+  const waveOuter =
+    `M 10,${H - 14} ` +
+    `C 1,${fmt(H * 0.72)} 2,26 16,14 ` +
+    `Q ${fmt(W * 0.24)},6 ${fmt(W * 0.46)},16 ` +
+    `C ${fmt(W * 0.64)},4 ${W - 54},-2 ${W - 22},10 ` +
+    `C ${W - 2},20 ${W},${fmt(H * 0.58)} ${W - 10},${H - 14} ` +
+    `${waveBottomPath} Z`;
 
-  const innerCloud =
-    `M ${cX + 5},${cY + 4} ` +
-    `Q ${fmt(W * 0.18)},7 ${fmt(W * 0.33)},17 ` +
-    `Q ${fmt(W * 0.53)},5 ${fmt(W * 0.72)},17 ` +
-    `Q ${fmt(W * 0.87)},8 ${W - cX - 5},${cY + 4} ` +
-    `Q ${W - 6},${fmt(H * 0.33)} ${W - 16},${fmt(H * 0.52)} ` +
-    `Q ${W - 7},${fmt(H * 0.75)} ${W - cX - 5},${H - cY - 4} ` +
-    `Q ${fmt(W * 0.83)},${H - 7} ${fmt(W * 0.66)},${H - 17} ` +
-    `Q ${fmt(W * 0.46)},${H - 6} ${fmt(W * 0.27)},${H - 16} ` +
-    `Q ${fmt(W * 0.13)},${H - 8} ${cX + 5},${H - cY - 4} ` +
-    `Q 7,${fmt(H * 0.70)} 16,${fmt(H * 0.48)} ` +
-    `Q 6,${fmt(H * 0.27)} ${cX + 5},${cY + 4} Z`;
+  const foamHeart =
+    `M 15,${H - 18} ` +
+    `C 10,${fmt(H * 0.70)} 11,30 22,22 ` +
+    `Q ${fmt(W * 0.28)},16 ${fmt(W * 0.50)},23 ` +
+    `Q ${fmt(W * 0.74)},14 ${W - 18},22 ` +
+    `C ${W - 9},32 ${W - 10},${fmt(H * 0.68)} ${W - 15},${H - 18} ` +
+    `${innerBottomPath} Z`;
+
+  const rightClaw =
+    `M ${W - 12},24 C ${W - 22},6 ${W - 58},-1 ${W - 102},7 ` +
+    `C ${W - 120},10 ${W - 134},16 ${W - 144},22 ` +
+    `C ${W - 128},17 ${W - 114},21 ${W - 104},16 ` +
+    `C ${W - 90},21 ${W - 72},15 ${W - 56},19 ` +
+    `C ${W - 40},14 ${W - 24},21 ${W - 16},29 Z`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${cloud}" transform="translate(2,4)" fill="#142030" fill-opacity="0.22"/>
-    <path d="${cloud}" fill="#FCF5E6" fill-opacity="0.96" stroke="#142030" stroke-width="2.1"/>
-    <!-- Warm Edo gold-leaf suyarigasumi cloud streaks inside the billowing domes -->
-    <path d="M ${fmt(W * 0.08)},14 Q ${fmt(W * 0.20)},6 ${fmt(W * 0.30)},15" fill="none" stroke="#D49A2A" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.42"/>
-    <path d="M ${fmt(W * 0.68)},${H - 14} Q ${fmt(W * 0.82)},${H - 6} ${fmt(W * 0.91)},${H - 15}" fill="none" stroke="#D49A2A" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.42"/>
-    <!-- Nested inner woodblock cloud contour -->
-    <path d="${innerCloud}" fill="none" stroke="#163A5F" stroke-width="0.9" stroke-opacity="0.38"/>
-    <!-- Tiny vermilion cloud-crest accents in upper-right & lower-left puffs -->
-    <circle cx="${fmt(W * 0.84)}" cy="10" r="2.2" fill="#C83E2B" fill-opacity="0.85"/>
-    <circle cx="${fmt(W * 0.16)}" cy="${H - 10}" r="2.2" fill="#C83E2B" fill-opacity="0.85"/>
+    <path d="${waveOuter}" transform="translate(0,4)" fill="#142030" fill-opacity="0.24"/>
+    <!-- Deep Prussian-indigo outer rolling wave -->
+    <path d="${waveOuter}" fill="#173D66" stroke="#142030" stroke-width="2.1"/>
+    <!-- Hiroshige blue wave swell along lower trough -->
+    <path d="M 10,${H - 14} Q ${fmt(W * 0.26)},${H - 26} ${fmt(cx)},${H - 18} Q ${fmt(W * 0.76)},${H - 10} ${W - 10},${H - 14} ${waveBottomPath} Z" fill="#2D6699" fill-opacity="0.72"/>
+    <!-- Warm luminous ivory seafoam heart -->
+    <path d="${foamHeart}" fill="#FCF6E8" fill-opacity="0.96" stroke="#2D6699" stroke-width="1.2"/>
+    <!-- Sculpted Hokusai white seafoam claw breaking at top-right -->
+    <path d="${rightClaw}" fill="#FFFFFF" stroke="#142030" stroke-width="1.3"/>
+    <!-- Flying spray droplets off the breaking crest -->
+    <circle cx="${fmt(Math.max(12, W - 152))}" cy="13" r="2.7" fill="#FFFFFF" stroke="#142030" stroke-width="0.9"/>
+    <circle cx="${fmt(Math.max(6, W - 162))}" cy="18" r="2.0" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+    <circle cx="${fmt(Math.max(18, W - 142))}" cy="6" r="1.9" fill="#FFFFFF" stroke="#142030" stroke-width="0.8"/>
+    <!-- Curved bottom water striations -->
+    <path d="M 22,${H - 11} Q ${fmt(W * 0.34)},${H - 20} ${fmt(W * 0.54)},${H - 11} Q ${fmt(W * 0.74)},${H - 4} ${W - 22},${H - 11}" fill="none" stroke="#78AED4" stroke-width="1.35" stroke-opacity="0.82"/>
   </svg>`;
 }
 

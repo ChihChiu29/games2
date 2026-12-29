@@ -30,9 +30,19 @@ Every weapon input (`J` R1, `K` R2, `I` L2, `L+J` Air) can bind a **sequence of 
 ### 2.2 Same-Family Weapons Can Use Different Movesets
 Weapons in the same Family do **not** have to share identical `J`/`K`/`I` sequences — they can pick different `SkillId`s from their Family's move pool:
 - *Example (`FAM_1H_BLADE`):*
-  - **Longsword `R1`:** `[1H_SLASH_H → 1H_CROSS_CUT → 1H_OVERHEAD_FINISHER]`
-  - **Katana `R1`:** `[1H_SLASH_H → 1H_REVERSE_CUT → 1H_QUICK_THRUST]`
+  - **Longsword `R1`:** `[1H_SLASH_1 → 1H_SLASH_2 → 1H_OVERHEAD_KNOCKDOWN]`
+  - **Katana `R1`:** `[1H_SLASH_1 → 1H_SLASH_2 → 1H_PIERCE_PUSHBACK]`
   - **Longsword `L2`:** `[1H_SQUARE_OFF]` vs **Katana `L2`:** `[1H_UNSHEATHE_ARC]`
+
+### 2.3 Feel-First Differentiation Rule (320×200 Reality Check)
+> **Rule:** Never invent fake micro-differences on paper (like `Y ±16 px` vs `Y ±20 px` between two horizontal slashes, or anti-air `Z` when enemies rarely jump). If a difference isn't unmistakably felt in 1 second of real gameplay, cut the bloat.
+
+- **Combo Rhythm vs. Gameplay Identity:**
+  - **Steps 1 & 2 of `R1`** exist as the fast *Double Dragon* stun setup — varying their sprites (`Slash 1` → `Slash 2`) is purely for crisp visual 1–2 rhythm, not fake tactical complexity.
+  - **Real mechanical differentiation** lives on **Step 3 Finishers, `K` (`R2`), `L+J` (Air), `I` (`L2`), and `ffJ`** across the **3 axes players actually feel**:
+    1. **Hit Outcome:** Stun-lock in place vs. **Launch** (juggle) vs. **Knockdown / Send Flying** vs. **Pass-Through** (*Iai Flash* behind enemy) vs. **360° Surround Clear** (hits behind your back).
+    2. **Reach (`X`) & Crowd Coverage:** Short close-up vs. long safe poke vs. wide sweeping cleave catching 2–3 clustered mobs.
+    3. **Timing, Weight & Movement:** Snappy jab vs. slow heavy windup + chunky hitstop + forward lunge vs. planted cleave.
 
 ---
 

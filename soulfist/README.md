@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.72:** Renamed legacy `test_1v1.html` → `test_dd_1v1.html` and added playable **`tests/test_kuro_1v1.html`** 1v1 combat-feel arena:
+  - Playable 320×200 @ 60 FPS 2.5D arena loading KURO's baked 16-color indexed animations (`data/anims_index.json` + `data/characters_index.json`), with live 16-Color ↔ 4-Color GB palette switch, hitstop, screen-shake, and hitbox overlay.
+  - All 15 KURO moves & 10 distinct skill mechanics playable live via motion inputs (`ffJ`, `duJ`, `dfJ`, `ffK`, `duK`, `dfK`) or instant `1`–`0` quick-cast: ground flame wave projectile (`Dark Crescent`), invuln-startup anti-air launch (`Oni Blaze`), armored pin-and-blast (`Dusk Moon`), 3-hit rush (`Iron Blitz`), air dive + shockwave (`Meteor Heel`), phase-through invuln dash (`Phantom Step`), projectile-deleting guard-break (`Shatter Palm`), high-ducking trip slide (`Gale Slide`), air juggle flurry (`Sky Rend`), and 360° launch ring (`Earth Stomp`).
+  - Sparring AI with 4 toggleable modes (`FIGHT`, `GUARD`, `PROJECTILE`, `DUMMY`) to test guard breaks, projectile deletion/ducking, anti-air invuln, and air juggles directly.
 - **v0.71:** Replaced procedural KURO sprites with genuine **16-bit arcade pixel-art sprite sheets** (same image-generated 4×2 sheet pipeline as `billy_sheet_raw.jpg`):
   - Generated 3 matching 4×2 `#00FF00` chroma-key sprite sheets (`assets_src/kuro_sheet_{basics,sigs,skills}.jpg`, 24 unique poses) in authentic chunky 16-bit arcade pixel art.
   - Added `scripts/import_sheet.py` (perceptual 16-color indexed palette quantizer + fringe removal) and `scripts/build_kuro_anims.py` (valley-aware cell splitting, uniform body-scale anchored to `SPR_HERO_IDLE` 40px so uppercuts don't shrink & crouches don't stretch, and body-only `anchor_x` shadow centering).

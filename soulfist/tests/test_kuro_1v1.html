@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOUL FIST — KURO 1v1 Combat Feel Arena</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px 14px 20px;
+    background: #0b0e14; color: #e8ecf4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .topbar {
+    width: 100%; max-width: 960px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; background: #131824; border: 1px solid #2b3348; border-radius: 6px;
+    font-size: 12px;
+  }
+  .topbar a { color: #8ec8ff; text-decoration: none; }
+  .topbar a:hover { text-decoration: underline; }
+  .title { font-weight: bold; color: #f8b8ff; letter-spacing: 1px; font-size: 14px; }
+  .controls-row {
+    width: 100%; max-width: 960px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 7px 10px; background: #131824; border: 1px solid #2b3348; border-radius: 6px;
+    font-size: 11px;
+  }
+  .controls-row .lbl { color: #8c9ab0; margin-right: 2px; }
+  button.btn {
+    background: #1c2436; color: #e0e8f5; border: 1px solid #3c4a66;
+    border-radius: 4px; padding: 4px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+  }
+  button.btn:hover { border-color: #b030e8; color: #fff; }
+  button.btn.active { background: #b030e8; border-color: #f8b8ff; color: #fff; font-weight: bold; }
+  .stage-wrap {
+    position: relative; width: 960px; max-width: 100%;
+    border: 2px solid #3c2a56; border-radius: 6px; overflow: hidden;
+    background: #08060e; box-shadow: 0 8px 32px rgba(0,0,0,0.65);
+  }
+  canvas#game {
+    display: block; width: 100%; height: auto; aspect-ratio: 320 / 200;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    outline: none;
+  }
+  .hint-bar {
+    width: 100%; max-width: 960px;
+    padding: 7px 12px; background: #111622; border: 1px solid #262e42; border-radius: 6px;
+    font-size: 11px; color: #aab6ca; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+  }
+  .hint-bar kbd {
+    background: #232b3e; border: 1px solid #44506e; border-radius: 3px;
+    padding: 1px 5px; color: #f8b8ff; font-family: inherit; font-size: 10px;
+  }
+  .skill-deck {
+    width: 100%; max-width: 960px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(182px, 1fr)); gap: 7px;
+  }
+  .skill-card {
+    background: #141a28; border: 1px solid #2c354c; border-radius: 5px;
+    padding: 7px 9px; cursor: pointer; transition: border-color .12s, background .12s;
+    text-align: left; color: inherit; font-family: inherit;
+  }
+  .skill-card:hover { border-color: #b030e8; background: #1b2134; }
+  .skill-card.sig { border-color: #6c3898; }
+  .skill-card.active-now { border-color: #f8b8ff; background: #2c1942; box-shadow: 0 0 10px rgba(176,48,232,0.5); }
+  .skill-card .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 3px; }
+  .skill-card .name { font-size: 11px; font-weight: bold; color: #f4f6fc; }
+  .skill-card .key { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: #291c3d; color: #f8b8ff; border: 1px solid #7236a8; }
+  .skill-card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; font-size: 9px; }
+  .tag { padding: 1px 4px; border-radius: 2px; background: #222a3d; color: #9db2ce; }
+  .tag.sig { background: #4a1e68; color: #f8b8ff; }
+  .tag.air { background: #143d52; color: #7ce8ff; }
+  .tag.out { background: #3b1c28; color: #ff8fa8; }
+  .skill-card .desc { font-size: 10px; color: #9aa6bc; line-height: 1.35; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <a href="test.html">&larr; HUB</a> &nbsp;|&nbsp;
+    <a href="test_anim.html">test_anim</a> &nbsp;|&nbsp;
+    <a href="test_dd_1v1.html">test_dd_1v1</a>
+  </div>
+  <div class="title">KURO 1V1 COMBAT FEEL ARENA (320&times;200 @ 60 FPS)</div>
+  <div id="status-txt" style="color:#88c170;">Loading KURO sprites...</div>
+</div>
+
+<div class="controls-row">
+  <span class="lbl">ENEMY AI:</span>
+  <button class="btn active" data-ai="fight">FIGHT (Balanced)</button>
+  <button class="btn" data-ai="guard">GUARD (Test Break)</button>
+  <button class="btn" data-ai="proj">PROJECTILE (Test Duck/Delete)</button>
+  <button class="btn" data-ai="dummy">DUMMY (Juggle Bag)</button>
+  <span style="flex:1"></span>
+  <button class="btn active" id="btn-inf-chi">INF CHI: ON</button>
+  <button class="btn" id="btn-hitbox">HITBOX: OFF</button>
+  <button class="btn" id="btn-pal">PAL: 16-COLOR</button>
+  <button class="btn" id="btn-reset">RESET DUEL (R)</button>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="game" width="320" height="200" tabindex="0"></canvas>
+</div>
+
+<div class="hint-bar">
+  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump &nbsp; <kbd>J</kbd> 3-Hit Claw / Air Claw &nbsp; <kbd>K</kbd> Knee Crush (Stun+Armor)</div>
+  <div>Motions: <kbd>&rarr;&rarr;J</kbd> Blitz/Air:SkyRend &nbsp; <kbd>&darr;&uarr;J</kbd> Oni Blaze &nbsp; <kbd>&darr;&rarr;J</kbd> Dark Crescent &nbsp; <kbd>&rarr;&rarr;K</kbd> Dusk Moon &nbsp; <kbd>&darr;&uarr;K</kbd> Shatter Palm &nbsp; <kbd>&darr;&rarr;K</kbd> Step/Air:Meteor</div>
+  <div>Quick-Cast: <kbd>1</kbd>-<kbd>0</kbd> or click any skill below!</div>
+</div>
+
+<div class="skill-deck" id="skill-deck"></div>
+
+<script>
+(async () => {
+  const W = 320, H = 200, PLAY_H = 168;
+  const ROAD_TOP = 114, ROAD_BOT = 160;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const statusEl = document.getElementById('status-txt');
+
+  // --- Load real KURO baked animations & character metadata ---
+  const [animsRes, charsRes] = await Promise.all([
+    fetch('data/anims_index.json', { cache: 'no-store' }),
+    fetch('data/characters_index.json', { cache: 'no-store' }),
+  ]);
+  const animsData = await animsRes.json();
+  const charsData = await charsRes.json();
+
+  const kuroChar = charsData.characters.find(c => c.id === 'CHAR_KURO');
+  const gb4Pal = charsData.palette_schema.gb4_collapse;
+  const kuroPal16 = kuroChar.palette16;
+  const enemyPal16 = {
+    K: '#0c0810', D: '#2a1820', B: '#58202c', L: '#9c3440',
+    S: '#a8745c', s: '#e0aa8c', H: '#1a1620', W: '#444c5e',
+    M: '#96a4bc', P: '#f0f4fa', R: '#b82820', r: '#ff5238',
+    O: '#543824', G: '#ff9820', Y: '#fff098', T: '#58202c'
+  };
+
+  const ANIMS = {};
+  for (const a of animsData.anims) ANIMS[a.anim_id] = a;
+  const HERO_REF = animsData.hero_idle_ref;
+
+  // Extract KURO's standing idle pose from kuro_r1_rake's last frame
+  const KURO_IDLE_FRAME = ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1];
+  const KURO_DASH_FRAME = ANIMS['kuro_sig_dusk_moon'].frames[0];
+  const KURO_AIR_FRAME  = ANIMS['kuro_air_claw'].frames[0];
+  const KURO_COIL_FRAME = ANIMS['kuro_r1_rake'].frames[0];
+
+  // Sprite cache (offscreen canvases per (rowsHash, paletteKey, flip))
+  const sprCache = new Map();
+  let useGB4 = false;
+
+  function getSpriteCanvas(rows, pal, flip) {
+    const palTag = (pal === kuroPal16 ? 'K16' : pal === enemyPal16 ? 'E16' : 'GB4');
+    const key = palTag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length/2)] + rows[rows.length-1];
+    if (sprCache.has(key)) return sprCache.get(key);
+    const h = rows.length, w = rows[0].length;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    for (let y = 0; y < h; y++) {
+      const line = rows[y];
+      for (let x = 0; x < w; x++) {
+        const ch = line[x];
+        if (ch === '.') continue;
+        g.fillStyle = pal[ch] || '#ff00ff';
+        g.fillRect(flip ? (w - 1 - x) : x, y, 1, 1);
+      }
+    }
+    sprCache.set(key, c);
+    return c;
+  }
+
+  // --- Skill definitions (all 10 KURO skills with real distinct mechanics!) ---
+  const SKILLS = [
+    {
+      key: '1', slot: 'dfJ', anim: 'kuro_sig_dark_hook', sig: true, chi: 24,
+      name: '108th: Dark Crescent', ctx: 'GROUND', outcome: 'PROJECTILE',
+      desc: 'Launches 120px ground-crawling violet flame wave. Zoners/chip from afar.',
+      special: 'ground_wave'
+    },
+    {
+      key: '2', slot: 'duJ', anim: 'kuro_sig_oni_blaze', sig: true, chi: 28,
+      name: '100th: Oni Blaze', ctx: 'GROUND', outcome: 'LAUNCH',
+      desc: 'Invuln startup anti-air flame uppercut. Pops enemy high for air juggles!',
+      special: 'invuln_startup'
+    },
+    {
+      key: '3', slot: 'ffK', anim: 'kuro_sig_dusk_moon', sig: true, chi: 32,
+      name: '212th: Dusk Moon', ctx: 'GROUND', outcome: 'KNOCKDOWN',
+      desc: 'Armored sprint-grab into pavement slam + violet explosion bounce.',
+      special: 'pin_blast'
+    },
+    {
+      key: '4', slot: 'ffJ', anim: 'kuro_sk_blitz', sig: false, chi: 20,
+      name: 'Iron Blitz', ctx: 'GROUND', outcome: 'STUN',
+      desc: 'Fast advancing 3-hit claw rush. Locks enemy in hitstun & extends combos.',
+      special: 'multi_hit'
+    },
+    {
+      key: '5', slot: 'dfK (Air)', anim: 'kuro_sk_meteor_drop', sig: false, chi: 24,
+      name: 'Meteor Heel', ctx: 'AIR_ONLY', outcome: 'KNOCKDOWN',
+      desc: 'Steep air-to-ground dive kick + wide landing shockwave AoE.',
+      special: 'air_dive'
+    },
+    {
+      key: '6', slot: 'dfK', anim: 'kuro_sk_shadow_step', sig: false, chi: 18,
+      name: 'Phantom Step', ctx: 'BOTH', outcome: 'EVADE',
+      desc: 'Full invuln dash passing THROUGH the enemy and auto-flipping behind them.',
+      special: 'phase_through'
+    },
+    {
+      key: '7', slot: 'duK', anim: 'kuro_sk_shatter_palm', sig: false, chi: 30,
+      name: 'Shatter Palm', ctx: 'GROUND', outcome: 'GUARD_BREAK',
+      desc: 'Armored palm blast: DELETES enemy projectiles & shatters blocking enemies!',
+      special: 'anti_proj_guard'
+    },
+    {
+      key: '8', slot: 'alt', anim: 'kuro_sk_gale_slide', sig: false, chi: 18,
+      name: 'Gale Slide', ctx: 'GROUND', outcome: 'TRIP',
+      desc: 'Low-profile slide: DUCKS underneath enemy high swings & fireballs + trips!',
+      special: 'evade_high'
+    },
+    {
+      key: '9', slot: 'ffJ (Air)', anim: 'kuro_sk_air_barrage', sig: false, chi: 24,
+      name: 'Sky Rend', ctx: 'AIR_ONLY', outcome: 'JUGGLE',
+      desc: 'Mid-air stall + 3-hit claw flurry keeping launched enemies suspended.',
+      special: 'air_juggle'
+    },
+    {
+      key: '0', slot: 'alt', anim: 'kuro_sk_earth_stomp', sig: false, chi: 32,
+      name: 'Earth Stomp', ctx: 'GROUND', outcome: 'LAUNCH 360',
+      desc: 'Armored seismic stomp: 360° violet flame ring launches all nearby foes!',
+      special: 'aoe_360'
+    },
+  ];
+
+  // Render skill cards
+  const deckEl = document.getElementById('skill-deck');
+  const cardByAnim = {};
+  SKILLS.forEach((sk) => {
+    const btn = document.createElement('button');
+    btn.className = 'skill-card' + (sk.sig ? ' sig' : '');
+    btn.innerHTML = `
+      <div class="top">
+        <span class="name">${sk.name}</span>
+        <span class="key">[${sk.key}] ${sk.slot}</span>
+      </div>
+      <div class="tags">
+        ${sk.sig ? '<span class="tag sig">SIG</span>' : '<span class="tag">FAM</span>'}
+        ${sk.ctx === 'AIR_ONLY' ? '<span class="tag air">AIR ONLY</span>' : `<span class="tag">${sk.ctx}</span>`}
+        <span class="tag out">${sk.outcome}</span>
+        <span class="tag">${sk.chi} CHI</span>
+      </div>
+      <div class="desc">${sk.desc}</div>
+    `;
+    btn.addEventListener('click', () => {
+      canvas.focus();
+      triggerQuickSkill(sk);
+    });
+    deckEl.appendChild(btn);
+    cardByAnim[sk.anim] = btn;
+  });
+
+  // --- Combat state ---
+  let aiMode = 'fight';
+  let infChi = true;
+  let showHitbox = false;
+  let hitstop = 0;
+  let shakeTimer = 0;
+  let tick = 0;
+
+  const keys = {};
+  const dirHistory = []; // { dir: 'L'|'R'|'U'|'D', t: tick }
+
+  const P = {
+    x: 96, y: 138, z: 0, vx: 0, vz: 0, facing: 1,
+    hp: 92, maxHp: 92, chi: 100, maxChi: 100, poise: 50, maxPoise: 50,
+    anim: null, skill: null, kfIdx: 0, kfTick: 0,
+    hitAppliedThisKf: false,
+    comboStep: 0, comboWindow: 0,
+    comboHits: 0, comboTimer: 0,
+    hurtTimer: 0, invulnTimer: 0, evadeHigh: false,
+    afterimages: [],
+    queuedMove: null,
+  };
+
+  const E = {
+    x: 224, y: 138, z: 0, vx: 0, vz: 0, facing: -1,
+    hp: 160, maxHp: 160, poise: 55, maxPoise: 55,
+    state: 'IDLE', // IDLE, WALK, GUARD, WINDUP, ATTACK, RECOVER, HURT, STUN, LAUNCHED, DOWN, WAKEUP
+    timer: 0, aiCd: 35, projCd: 90,
+    hitFlash: 0, invuln: 0,
+    attackDidHit: false,
+    pinned: false,
+  };
+
+  let projectiles = []; // { owner:'P'|'E', x, y, z, vx, w, h, dmg, poise, life, high, color }
+  let particles = [];
+  let floats = []; // { x, y, text, color, life }
+
+  function spawnFloat(x, y, text, color = '#fff') {
+    floats.push({ x, y, text, color, life: 42 });
+  }
+  function spawnBurst(x, y, z, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.8 + Math.random() * 2.6;
+      particles.push({
+        x, y, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp + 1.0,
+        color, life: 12 + Math.floor(Math.random() * 14), sz: Math.random() < 0.4 ? 3 : 2
+      });
+    }
+  }
+
+  function resetDuel() {
+    P.x = 96; P.y = 138; P.z = 0; P.vx = 0; P.vz = 0; P.facing = 1;
+    P.hp = P.maxHp; P.chi = P.maxChi; P.poise = P.maxPoise;
+    P.anim = null; P.skill = null; P.kfIdx = 0; P.kfTick = 0;
+    P.comboStep = 0; P.comboHits = 0; P.comboTimer = 0;
+    P.hurtTimer = 0; P.invulnTimer = 0; P.evadeHigh = false; P.afterimages = [];
+    E.x = 224; E.y = 138; E.z = 0; E.vx = 0; E.vz = 0; E.facing = -1;
+    E.hp = E.maxHp; E.poise = E.maxPoise; E.state = 'IDLE'; E.timer = 0; E.aiCd = 35; E.projCd = 80;
+    E.hitFlash = 0; E.invuln = 0; E.pinned = false;
+    projectiles = []; particles = []; floats = []; hitstop = 0; shakeTimer = 0;
+  }
+
+  // --- Start an animation / skill ---
+  function startMove(animId, skillObj = null) {
+    const a = ANIMS[animId];
+    if (!a) return false;
+    if (skillObj) {
+      if (!infChi && P.chi < skillObj.chi) {
+        spawnFloat(P.x, P.y - P.z - 42, 'LOW CHI!', '#ff7070');
+        return false;
+      }
+      if (!infChi) P.chi = Math.max(0, P.chi - skillObj.chi);
+    }
+    P.anim = a;
+    P.skill = skillObj;
+    P.kfIdx = 0;
+    P.kfTick = 0;
+    P.hitAppliedThisKf = false;
+    P.evadeHigh = (skillObj && skillObj.special === 'evade_high');
+    if (skillObj && skillObj.special === 'invuln_startup') {
+      P.invulnTimer = 14;
+      spawnFloat(P.x, P.y - P.z - 44, 'INVULN!', '#f8b8ff');
+    }
+    if (skillObj && skillObj.special === 'phase_through') {
+      P.invulnTimer = 14;
+    }
+    // Highlight card
+    Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
+    if (cardByAnim[animId]) cardByAnim[animId].classList.add('active-now');
+    return true;
+  }
+
+  function triggerQuickSkill(sk) {
+    if (P.hurtTimer > 0) return;
+    // Auto-hop if player clicks/presses an AIR_ONLY quick skill while grounded
+    if (sk.ctx === 'AIR_ONLY' && P.z <= 0) {
+      P.z = 22;
+      P.vz = 2.4;
+    }
+    startMove(sk.anim, sk);
+  }
+
+  function canStartAttack() {
+    if (P.hurtTimer > 0) return false;
+    if (!P.anim) return true;
+    const kf = P.anim.frames[P.kfIdx];
+    return !!(kf && kf.cancel);
+  }
+
+  // --- Motion detector (ff, du, df within last 16 frames) ---
+  function detectMotion() {
+    const recent = dirHistory.filter(d => tick - d.t <= 16);
+    const fwd = P.facing > 0 ? 'R' : 'L';
+    // Check df (Down -> Forward)
+    for (let i = recent.length - 1; i >= 1; i--) {
+      if (recent[i].dir === fwd && recent[i - 1].dir === 'D') return 'df';
+    }
+    // Check du (Down -> Up)
+    for (let i = recent.length - 1; i >= 1; i--) {
+      if (recent[i].dir === 'U' && recent[i - 1].dir === 'D') return 'du';
+    }
+    // Check ff (Forward -> Forward)
+    let fCount = 0;
+    for (let i = recent.length - 1; i >= 0; i--) {
+      if (recent[i].dir === fwd) fCount++;
+      else if (fCount > 0) break;
+    }
+    if (fCount >= 2) return 'ff';
+    return null;
+  }
+
+  function handleAttackButton(btn) {
+    if (!canStartAttack()) return;
+    const mot = detectMotion();
+    const airborne = P.z > 2;
+
+    if (mot) {
+      dirHistory.length = 0;
+      if (btn === 'J') {
+        if (mot === 'ff') return startMove(airborne ? 'kuro_sk_air_barrage' : 'kuro_sk_blitz',
+                                           SKILLS.find(s => s.anim === (airborne ? 'kuro_sk_air_barrage' : 'kuro_sk_blitz')));
+        if (mot === 'du' && !airborne) return startMove('kuro_sig_oni_blaze', SKILLS[1]);
+        if (mot === 'df' && !airborne) return startMove('kuro_sig_dark_hook', SKILLS[0]);
+      } else if (btn === 'K') {
+        if (mot === 'ff' && !airborne) return startMove('kuro_sig_dusk_moon', SKILLS[2]);
+        if (mot === 'du' && !airborne) return startMove('kuro_sk_shatter_palm', SKILLS[6]);
+        if (mot === 'df') return startMove(airborne ? 'kuro_sk_meteor_drop' : 'kuro_sk_shadow_step',
+                                           SKILLS.find(s => s.anim === (airborne ? 'kuro_sk_meteor_drop' : 'kuro_sk_shadow_step')));
+      }
+    }
+
+    if (airborne) {
+      if (btn === 'J') startMove('kuro_air_claw', null);
+      else startMove('kuro_sk_meteor_drop', SKILLS[4]);
+      return;
+    }
+
+    if (btn === 'J') {
+      const seq = ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'];
+      const step = (P.anim && P.anim.category === 'R1') ? (P.comboStep % 3) : 0;
+      P.comboStep = (step + 1) % 3;
+      startMove(seq[step], null);
+    } else if (btn === 'K') {
+      P.comboStep = 0;
+      startMove('kuro_r2_knee_crush', null);
+    }
+  }
+
+  // --- Input listeners ---
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) e.preventDefault();
+    const wasDown = !!keys[code];
+    keys[code] = true;
+    if (!wasDown) {
+      if (code === 'KeyA' || code === 'ArrowLeft')  dirHistory.push({ dir: 'L', t: tick });
+      if (code === 'KeyD' || code === 'ArrowRight') dirHistory.push({ dir: 'R', t: tick });
+      if (code === 'KeyW' || code === 'ArrowUp')    dirHistory.push({ dir: 'U', t: tick });
+      if (code === 'KeyS' || code === 'ArrowDown')  dirHistory.push({ dir: 'D', t: tick });
+      if (dirHistory.length > 10) dirHistory.shift();
+
+      if (code === 'KeyJ') handleAttackButton('J');
+      if (code === 'KeyK') handleAttackButton('K');
+      if ((code === 'KeyL' || code === 'Space') && P.z <= 0 && !P.anim && P.hurtTimer <= 0) {
+        P.vz = 4.8;
+      }
+      if (code === 'KeyR') resetDuel();
+      if (code >= 'Digit0' && code <= 'Digit9') {
+        const d = code.slice(5);
+        const sk = SKILLS.find(s => s.key === d);
+        if (sk) triggerQuickSkill(sk);
+      }
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // UI buttons
+  document.querySelectorAll('[data-ai]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-ai]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      aiMode = btn.dataset.ai;
+      E.state = aiMode === 'guard' ? 'GUARD' : 'IDLE';
+      E.timer = 0;
+      canvas.focus();
+    });
+  });
+  document.getElementById('btn-inf-chi').addEventListener('click', (e) => {
+    infChi = !infChi;
+    e.target.textContent = 'INF CHI: ' + (infChi ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', infChi);
+    canvas.focus();
+  });
+  document.getElementById('btn-hitbox').addEventListener('click', (e) => {
+    showHitbox = !showHitbox;
+    e.target.textContent = 'HITBOX: ' + (showHitbox ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', showHitbox);
+    canvas.focus();
+  });
+  document.getElementById('btn-pal').addEventListener('click', (e) => {
+    useGB4 = !useGB4;
+    e.target.textContent = 'PAL: ' + (useGB4 ? '4-COLOR GB' : '16-COLOR');
+    e.target.classList.toggle('active', useGB4);
+    canvas.focus();
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => { resetDuel(); canvas.focus(); });
+
+  // --- Damage & Hit Outcome Engine ---
+  function applyHitToEnemy(dmg, poiseDmg, outcome, hs, special, knockDir) {
+    if (E.invuln > 0) return;
+
+    // Check enemy guard
+    if (E.state === 'GUARD') {
+      if (outcome === 'GUARD_BREAK' || special === 'anti_proj_guard' || E.poise <= poiseDmg) {
+        E.poise = E.maxPoise;
+        E.state = 'STUN';
+        E.timer = 55;
+        E.hp = Math.max(1, E.hp - Math.round(dmg * 1.1));
+        E.hitFlash = 10;
+        hitstop = Math.max(hs, 8);
+        shakeTimer = 10;
+        spawnBurst(E.x, E.y, E.z + 20, '#f8b8ff', 18);
+        spawnFloat(E.x, E.y - 46, 'GUARD BREAK!', '#ffea70');
+        P.comboHits++; P.comboTimer = 90;
+        return;
+      } else {
+        // Blocked!
+        E.poise = Math.max(0, E.poise - Math.round(poiseDmg * 0.6));
+        E.vx = knockDir * 1.4;
+        hitstop = 3;
+        spawnBurst(E.x - knockDir * 8, E.y, 22, '#9cb0c8', 6);
+        spawnFloat(E.x, E.y - 42, 'BLOCKED!', '#9cb0c8');
+        return;
+      }
+    }
+
+    // Apply damage & poise
+    E.hp -= dmg;
+    if (E.hp <= 0) {
+      E.hp = E.maxHp; // Auto-refill in sparring arena with KO flash!
+      spawnFloat(E.x, E.y - 52, 'K.O.! (REFILL)', '#ff88a0');
+    }
+    E.poise = Math.max(0, E.poise - poiseDmg);
+    E.hitFlash = 8;
+    hitstop = Math.max(hitstop, hs);
+    shakeTimer = Math.max(shakeTimer, Math.min(10, hs + 2));
+    P.comboHits++; P.comboTimer = 95;
+    P.chi = Math.min(P.maxChi, P.chi + 5);
+    spawnBurst(E.x, E.y, E.z + 20, '#b030e8', 10);
+
+    // Dusk Moon pin-and-blast 2-stage
+    if (special === 'pin_blast' && P.kfIdx === 1) {
+      E.state = 'STUN';
+      E.timer = 26;
+      E.x = P.x + P.facing * 20;
+      E.pinned = true;
+      spawnFloat(E.x, E.y - 44, 'PINNED!', '#f8b8ff');
+      return;
+    }
+
+    // Outcome routing
+    if (special === 'air_juggle' && E.z > 0) {
+      E.state = 'LAUNCHED';
+      E.vz = Math.max(E.vz, 2.3);
+      E.vx = knockDir * 0.7;
+      spawnFloat(E.x, E.y - E.z - 44, 'AIR JUGGLE!', '#7ce8ff');
+    } else if (outcome === 'LAUNCH' || special === 'aoe_360') {
+      E.state = 'LAUNCHED';
+      E.vz = 4.5;
+      E.vx = knockDir * 1.2;
+      spawnFloat(E.x, E.y - E.z - 46, special === 'aoe_360' ? '360° LAUNCH!' : 'LAUNCH!', '#f8b8ff');
+    } else if (outcome === 'KNOCKDOWN' || outcome === 'TRIP') {
+      E.state = 'LAUNCHED';
+      E.vz = special === 'pin_blast' ? 4.2 : 2.6;
+      E.vx = knockDir * (special === 'pin_blast' ? 3.2 : 2.2);
+      E.pinned = false;
+      spawnFloat(E.x, E.y - E.z - 44,
+        outcome === 'TRIP' ? 'TRIPPED!' : (special === 'pin_blast' ? 'PIN BLAST!' : 'KNOCKDOWN!'),
+        '#ff90b0');
+    } else if (outcome === 'STUN' || E.poise <= 0) {
+      E.state = 'STUN';
+      E.timer = 46;
+      E.poise = E.maxPoise;
+      E.vx = knockDir * 1.4;
+      spawnFloat(E.x, E.y - E.z - 44, 'STUN!', '#ffea70');
+    } else if (E.z > 2) {
+      // Juggle keep-up on airborne enemy
+      E.state = 'LAUNCHED';
+      E.vz = Math.max(E.vz, 2.2);
+      E.vx = knockDir * 1.0;
+    } else {
+      E.state = 'HURT';
+      E.timer = 18;
+      E.vx = knockDir * 1.2;
+    }
+  }
+
+  function applyHitToPlayer(dmg, isHigh, knockDir) {
+    if (P.invulnTimer > 0) {
+      spawnFloat(P.x, P.y - P.z - 44, 'INVULN!', '#7ce8ff');
+      return false;
+    }
+    if (isHigh && P.evadeHigh) {
+      spawnFloat(P.x, P.y - P.z - 44, 'DUCKED!', '#88f0a0');
+      return false;
+    }
+    const kf = P.anim ? P.anim.frames[P.kfIdx] : null;
+    if (kf && kf.armor) {
+      P.hp = Math.max(1, P.hp - Math.round(dmg * 0.5));
+      spawnBurst(P.x, P.y, P.z + 20, '#ffea70', 6);
+      spawnFloat(P.x, P.y - P.z - 44, 'ARMOR!', '#ffea70');
+      return true;
+    }
+    P.hp = Math.max(1, P.hp - dmg);
+    P.hurtTimer = 16;
+    P.anim = null; P.skill = null; P.evadeHigh = false;
+    P.vx = knockDir * 2.0;
+    hitstop = 4;
+    shakeTimer = 6;
+    spawnBurst(P.x, P.y, P.z + 20, '#ff4050', 8);
+    spawnFloat(P.x, P.y - P.z - 44, '-' + dmg, '#ff6070');
+    return true;
+  }
+
+  // --- Main 60 FPS Update ---
+  function step() {
+    tick++;
+    if (hitstop > 0) { hitstop--; return; }
+    if (shakeTimer > 0) shakeTimer--;
+
+    // Slow Chi regen
+    if (tick % 16 === 0 && P.chi < P.maxChi) P.chi++;
+    if (P.comboTimer > 0) { P.comboTimer--; if (P.comboTimer === 0) P.comboHits = 0; }
+    if (P.hurtTimer > 0) P.hurtTimer--;
+    if (P.invulnTimer > 0) P.invulnTimer--;
+
+    // --- Player update ---
+    if (P.anim) {
+      const kf = P.anim.frames[P.kfIdx];
+      const sp = P.skill ? P.skill.special : null;
+
+      // Per-frame root motion
+      if (kf.vx) P.x += P.facing * kf.vx;
+      if (kf.vz) {
+        if (P.kfTick === 0 && kf.vz > 0) P.vz = kf.vz;
+        else if (kf.vz < 0) P.vz = Math.min(P.vz, kf.vz);
+      }
+      if (sp === 'air_juggle' && P.z > 0) P.vz = Math.max(P.vz, -0.08); // Brief air stall!
+
+      // Afterimages for Phantom Step / Dusk Moon
+      if ((sp === 'phase_through' || (sp === 'pin_blast' && P.kfIdx === 0)) && tick % 2 === 0) {
+        P.afterimages.push({ x: P.x, y: P.y, z: P.z, rows: kf.rows, anchor: kf.anchor_x || 16, facing: P.facing, life: 10 });
+      }
+
+      // Dark Crescent ground-wave projectile launch on active frame start
+      if (sp === 'ground_wave' && kf.active && !P.hitAppliedThisKf) {
+        P.hitAppliedThisKf = true;
+        projectiles.push({
+          owner: 'P', x: P.x + P.facing * 20, y: P.y, z: 0,
+          vx: P.facing * 3.4, w: 18, h: 16, dmg: 16, poise: 24,
+          life: 36, high: false, color: '#b030e8'
+        });
+        spawnBurst(P.x + P.facing * 18, P.y, 4, '#f8b8ff', 8);
+      }
+
+      // Shatter Palm deletes enemy projectiles in front!
+      if (sp === 'anti_proj_guard' && kf.active) {
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          if (pr.owner === 'E' && Math.abs(pr.y - P.y) < 18) {
+            const dx = (pr.x - P.x) * P.facing;
+            if (dx >= -6 && dx <= 46) {
+              spawnBurst(pr.x, pr.y, pr.z + 10, '#f8b8ff', 12);
+              spawnFloat(pr.x, pr.y - 34, 'PROJ DELETED!', '#7ce8ff');
+              projectiles.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      // Active hitbox check (once per active keyframe)
+      if (kf.active && !P.hitAppliedThisKf && sp !== 'ground_wave') {
+        const hb = kf.hitbox || P.anim.hitbox;
+        if (hb && hb.w > 0 && hb.h > 0) {
+          const hx0 = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
+          const hx1 = hx0 + hb.w;
+          const hz0 = P.z + Math.max(0, -(hb.y + hb.h));
+          const hz1 = P.z + Math.max(0, -hb.y);
+          const dy = Math.abs(E.y - P.y);
+          const ez0 = E.z, ez1 = E.z + 36;
+          if (dy <= 14 && (E.x + 10 >= hx0 && E.x - 10 <= hx1) && (ez1 >= hz0 && ez0 <= hz1)) {
+            P.hitAppliedThisKf = true;
+            const knockDir = (sp === 'aoe_360') ? (E.x >= P.x ? 1 : -1) : P.facing;
+            applyHitToEnemy(P.anim.dmg, P.anim.poise, P.anim.hit_outcome, P.anim.hitstop, sp, knockDir);
+          }
+        }
+      }
+
+      P.kfTick++;
+      if (P.kfTick >= kf.frames) {
+        P.kfTick = 0;
+        P.kfIdx++;
+        P.hitAppliedThisKf = false;
+        if (P.kfIdx >= P.anim.frames.length) {
+          // Auto-flip behind enemy after Phantom Step!
+          if (sp === 'phase_through') {
+            P.facing = (E.x >= P.x) ? 1 : -1;
+          }
+          P.anim = null;
+          P.skill = null;
+          P.evadeHigh = false;
+          Object.values(cardByAnim).forEach(el => el.classList.remove('active-now'));
+        }
+      }
+    } else if (P.hurtTimer <= 0) {
+      // Free movement (KURO walk speed = 1.16 * 1.45)
+      let mx = 0, my = 0;
+      if (keys['KeyA'] || keys['ArrowLeft'])  mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (keys['KeyW'] || keys['ArrowUp'])    my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown'])  my += 1;
+      if (mx !== 0) { P.x += mx * 1.7; P.facing = mx > 0 ? 1 : -1; }
+      if (my !== 0) P.y += my * 1.1;
+    }
+
+    // Player physics & bounds
+    P.x += P.vx; P.vx *= 0.8;
+    if (P.z > 0 || P.vz !== 0) {
+      P.z += P.vz;
+      P.vz -= 0.29;
+      if (P.z <= 0) {
+        P.z = 0; P.vz = 0;
+        // Landing shockwave if Meteor Heel was active!
+        if (P.skill && P.skill.special === 'air_dive') {
+          P.kfIdx = Math.min(1, P.anim.frames.length - 1);
+          P.kfTick = 0;
+          P.hitAppliedThisKf = false;
+          spawnBurst(P.x, P.y, 2, '#f8b8ff', 14);
+          shakeTimer = 7;
+        }
+      }
+    }
+    P.x = Math.max(18, Math.min(W - 18, P.x));
+    P.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, P.y));
+
+    // --- Enemy physics & AI ---
+    if (E.hitFlash > 0) E.hitFlash--;
+    if (E.invuln > 0) E.invuln--;
+    E.x += E.vx; E.vx *= 0.82;
+    if (E.z > 0 || E.vz !== 0) {
+      E.z += E.vz;
+      E.vz -= 0.26;
+      if (E.z <= 0) {
+        E.z = 0; E.vz = 0;
+        if (E.state === 'LAUNCHED') {
+          E.state = 'DOWN';
+          E.timer = 28;
+          E.invuln = 34;
+          spawnBurst(E.x, E.y, 2, '#9cb0c8', 6);
+        }
+      }
+    }
+    E.x = Math.max(20, Math.min(W - 20, E.x));
+    E.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y));
+
+    if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'DOWN' || E.state === 'RECOVER') {
+      E.timer--;
+      if (E.timer <= 0) {
+        E.state = (aiMode === 'guard') ? 'GUARD' : 'IDLE';
+        E.pinned = false;
+      }
+    } else if (E.state === 'WINDUP') {
+      E.timer--;
+      if (E.timer <= 0) {
+        E.state = 'ATTACK';
+        E.timer = 10;
+        E.attackDidHit = false;
+      }
+    } else if (E.state === 'ATTACK') {
+      if (!E.attackDidHit && E.timer >= 5) {
+        const dx = (P.x - E.x) * E.facing;
+        const dy = Math.abs(P.y - E.y);
+        if (dx >= 0 && dx <= 34 && dy <= 12 && P.z < 20) {
+          E.attackDidHit = true;
+          applyHitToPlayer(10, true, E.facing);
+        }
+      }
+      E.timer--;
+      if (E.timer <= 0) { E.state = 'RECOVER'; E.timer = 22; }
+    } else if (E.state === 'IDLE' || E.state === 'WALK' || E.state === 'GUARD') {
+      E.facing = (P.x >= E.x) ? 1 : -1;
+      if (aiMode === 'guard') {
+        E.state = 'GUARD';
+      } else if (aiMode === 'dummy') {
+        E.state = 'IDLE';
+      } else if (aiMode === 'proj') {
+        E.state = 'IDLE';
+        E.projCd--;
+        if (E.projCd <= 0) {
+          E.projCd = 105;
+          projectiles.push({
+            owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22,
+            vx: E.facing * 2.3, w: 12, h: 10, dmg: 12, poise: 15,
+            life: 110, high: true, color: '#ff6838'
+          });
+          spawnFloat(E.x, E.y - 44, 'HIGH FIRE!', '#ff9850');
+        }
+      } else if (aiMode === 'fight') {
+        const dx = P.x - E.x, dy = P.y - E.y;
+        const adx = Math.abs(dx), ady = Math.abs(dy);
+        if (E.aiCd > 0) E.aiCd--;
+        if (E.projCd > 0) E.projCd--;
+
+        if (E.state === 'GUARD') {
+          E.timer--;
+          if (E.timer <= 0) E.state = 'IDLE';
+        } else if (adx > 30 || ady > 8) {
+          // Double Dragon paced walk
+          E.state = 'WALK';
+          if (adx > 26) E.x += Math.sign(dx) * 0.72;
+          if (ady > 5)  E.y += Math.sign(dy) * 0.55;
+          // Occasional projectile from afar
+          if (adx > 95 && ady < 14 && E.projCd <= 0) {
+            E.projCd = 190;
+            projectiles.push({
+              owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22,
+              vx: E.facing * 2.2, w: 12, h: 10, dmg: 10, poise: 12,
+              life: 110, high: true, color: '#ff6838'
+            });
+            spawnFloat(E.x, E.y - 44, 'FIREBALL!', '#ff9850');
+          }
+        } else if (E.aiCd <= 0) {
+          if (Math.random() < 0.32) {
+            E.state = 'GUARD';
+            E.timer = 55;
+            E.aiCd = 65;
+          } else {
+            E.state = 'WINDUP';
+            E.timer = 18;
+            E.aiCd = 58;
+          }
+        } else {
+          E.state = 'IDLE';
+        }
+      }
+    }
+
+    // --- Projectiles ---
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.x += pr.vx;
+      pr.life--;
+      if (pr.owner === 'P') {
+        if (Math.abs(pr.y - E.y) <= 14 && Math.abs(pr.x - E.x) <= 14 && E.z < 18) {
+          applyHitToEnemy(pr.dmg, pr.poise, 'FLINCH', 4, 'ground_wave', Math.sign(pr.vx));
+          projectiles.splice(i, 1);
+          continue;
+        }
+      } else {
+        if (Math.abs(pr.y - P.y) <= 12 && Math.abs(pr.x - P.x) <= 12 && P.z < 28) {
+          const hit = applyHitToPlayer(pr.dmg, pr.high, Math.sign(pr.vx));
+          if (hit) { projectiles.splice(i, 1); continue; }
+        }
+      }
+      if (pr.life <= 0 || pr.x < -20 || pr.x > W + 20) projectiles.splice(i, 1);
+    }
+
+    // Particles, afterimages & floats
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.z = Math.max(0, p.z + p.vz); p.vz -= 0.14; p.life--;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = P.afterimages.length - 1; i >= 0; i--) {
+      P.afterimages[i].life--;
+      if (P.afterimages[i].life <= 0) P.afterimages.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      floats[i].y -= 0.45; floats[i].life--;
+      if (floats[i].life <= 0) floats.splice(i, 1);
+    }
+  }
+
+  // --- Render 320x200 Arena ---
+  function drawBackground() {
+    // Night sky & city silhouette
+    ctx.fillStyle = useGB4 ? '#071820' : '#12101e';
+    ctx.fillRect(0, 0, W, 68);
+    // Distant tenement skyline
+    ctx.fillStyle = useGB4 ? '#336856' : '#1e1a2f';
+    const bldgs = [[0,26,56],[60,18,48],[114,32,62],[182,20,52],[240,28,80]];
+    for (const [bx, by, bw] of bldgs) {
+      ctx.fillRect(bx, by, bw, 68 - by);
+      ctx.fillStyle = useGB4 ? '#88c170' : '#3a2d54';
+      for (let wy = by + 6; wy < 60; wy += 10) {
+        for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
+          ctx.fillRect(wx, wy, 4, 5);
+        }
+      }
+      ctx.fillStyle = useGB4 ? '#336856' : '#1e1a2f';
+    }
+    // Brick alley wall
+    ctx.fillStyle = useGB4 ? '#336856' : '#2a2238';
+    ctx.fillRect(0, 68, W, 38);
+    ctx.fillStyle = useGB4 ? '#071820' : '#1b1526';
+    for (let y = 74; y < 104; y += 8) ctx.fillRect(0, y, W, 1);
+    // Sidewalk & curb
+    ctx.fillStyle = useGB4 ? '#88c170' : '#4a435c';
+    ctx.fillRect(0, 106, W, 8);
+    ctx.fillStyle = useGB4 ? '#071820' : '#181422';
+    ctx.fillRect(0, 113, W, 2);
+    // Street asphalt
+    ctx.fillStyle = useGB4 ? '#e1f8d0' : '#302b3d';
+    ctx.fillRect(0, 115, W, PLAY_H - 115);
+    // Subtle street dashes
+    ctx.fillStyle = useGB4 ? '#88c170' : '#463f58';
+    for (let x = 14; x < W; x += 36) ctx.fillRect(x, 140, 18, 2);
+  }
+
+  function drawShadow(x, y, z, w = 22) {
+    const sw = Math.max(8, Math.round(w * (1 - Math.min(0.55, z / 85))));
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(Math.round(x - sw / 2), Math.round(y - 2), sw, 4);
+  }
+
+  function drawPlayer() {
+    const pal = useGB4 ? gb4Pal : kuroPal16;
+    // Afterimages
+    for (const ai of P.afterimages) {
+      ctx.save();
+      ctx.globalAlpha = ai.life / 16;
+      const sc = getSpriteCanvas(ai.rows, pal, ai.facing < 0);
+      const ax = ai.facing < 0 ? (sc.width - 1 - ai.anchor) : ai.anchor;
+      ctx.drawImage(sc, Math.round(ai.x - ax), Math.round(ai.y - ai.z - sc.height));
+      ctx.restore();
+    }
+
+    let fr = KURO_IDLE_FRAME;
+    if (P.anim) fr = P.anim.frames[P.kfIdx];
+    else if (P.z > 2) fr = KURO_AIR_FRAME;
+    else if (keys['KeyA'] || keys['KeyD'] || keys['KeyW'] || keys['KeyS'] ||
+             keys['ArrowLeft'] || keys['ArrowRight'] || keys['ArrowUp'] || keys['ArrowDown']) {
+      fr = (Math.floor(tick / 8) % 2 === 0) ? KURO_DASH_FRAME : KURO_COIL_FRAME;
+    }
+
+    const sc = getSpriteCanvas(fr.rows, pal, P.facing < 0);
+    const anc = fr.anchor_x || Math.floor(sc.width / 2);
+    const ax = P.facing < 0 ? (sc.width - 1 - anc) : anc;
+    const dx = Math.round(P.x - ax);
+    const dy = Math.round(P.y - P.z - sc.height);
+
+    drawShadow(P.x, P.y, P.z, 22);
+
+    ctx.save();
+    if (P.invulnTimer > 0 && tick % 2 === 0) ctx.globalAlpha = 0.65;
+    if (P.hurtTimer > 0 && tick % 3 === 0) ctx.globalAlpha = 0.45;
+    ctx.drawImage(sc, dx, dy);
+    ctx.restore();
+
+    // Hitbox overlay
+    if (showHitbox && P.anim) {
+      const kf = P.anim.frames[P.kfIdx];
+      const hb = kf.hitbox || P.anim.hitbox;
+      if (kf.active && hb && hb.w > 0) {
+        const hx = P.facing > 0 ? (P.x + hb.x) : (P.x - hb.x - hb.w);
+        const hy = P.y - P.z + hb.y;
+        ctx.strokeStyle = '#ff3860';
+        ctx.strokeRect(Math.round(hx), Math.round(hy), hb.w, hb.h);
+      }
+    }
+  }
+
+  function drawEnemy() {
+    const pal = useGB4 ? gb4Pal : enemyPal16;
+    drawShadow(E.x, E.y, E.z, 22);
+
+    const sc = getSpriteCanvas(HERO_REF.rows, pal, E.facing < 0);
+    const dx = Math.round(E.x - sc.width / 2);
+    const dy = Math.round(E.y - E.z - sc.height);
+
+    ctx.save();
+    if (E.state === 'DOWN') {
+      // Drawn fallen horizontally on the street
+      ctx.translate(Math.round(E.x), Math.round(E.y - 6));
+      ctx.rotate(E.facing > 0 ? -Math.PI / 2 : Math.PI / 2);
+      ctx.drawImage(sc, -sc.width / 2, -sc.height / 2);
+    } else {
+      if (E.hitFlash > 0 && tick % 2 === 0) ctx.filter = 'brightness(2.4)';
+      else if (E.state === 'WINDUP') ctx.filter = 'brightness(1.5)';
+      ctx.drawImage(sc, dx, dy);
+    }
+    ctx.restore();
+
+    // Clear visual state indicators on enemy
+    if (E.state === 'GUARD') {
+      ctx.strokeStyle = '#7ce8ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const gx = E.x + E.facing * 12;
+      ctx.moveTo(gx, E.y - 34); ctx.lineTo(gx, E.y - 6);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    } else if (E.state === 'WINDUP') {
+      ctx.fillStyle = '#ffea70';
+      ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 46), 3, 6);
+      ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 38), 3, 2);
+    } else if (E.state === 'ATTACK') {
+      ctx.fillStyle = 'rgba(255,90,60,0.75)';
+      const ax = E.facing > 0 ? E.x + 8 : E.x - 32;
+      ctx.fillRect(Math.round(ax), Math.round(E.y - 26), 24, 7);
+    } else if (E.state === 'STUN') {
+      // Dizzy stars
+      ctx.fillStyle = '#ffea70';
+      const ang = tick * 0.25;
+      ctx.fillRect(Math.round(E.x + Math.cos(ang) * 9), Math.round(E.y - 43), 2, 2);
+      ctx.fillRect(Math.round(E.x - Math.cos(ang) * 9), Math.round(E.y - 43), 2, 2);
+    }
+  }
+
+  function drawHUD() {
+    ctx.fillStyle = useGB4 ? '#071820' : '#0b0812';
+    ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
+    ctx.fillStyle = useGB4 ? '#88c170' : '#5c3c88';
+    ctx.fillRect(0, PLAY_H, W, 1);
+
+    ctx.font = 'bold 8px monospace';
+    // KURO (left)
+    ctx.fillStyle = '#f8b8ff';
+    ctx.fillText('KURO', 8, PLAY_H + 10);
+    // HP bar
+    ctx.fillStyle = '#281c36'; ctx.fillRect(40, PLAY_H + 4, 84, 6);
+    ctx.fillStyle = '#d82848'; ctx.fillRect(40, PLAY_H + 4, Math.round(84 * P.hp / P.maxHp), 6);
+    // CHI bar
+    ctx.fillStyle = '#9cb0c8'; ctx.fillText('CHI', 8, PLAY_H + 20);
+    ctx.fillStyle = '#1c1830'; ctx.fillRect(40, PLAY_H + 14, 84, 5);
+    ctx.fillStyle = '#b030e8'; ctx.fillRect(40, PLAY_H + 14, Math.round(84 * P.chi / P.maxChi), 5);
+    // Active move name
+    ctx.fillStyle = '#8ec8ff';
+    const moveLbl = P.skill ? P.skill.name : (P.anim ? P.anim.anim_id.replace('kuro_','') : 'READY');
+    ctx.fillText(moveLbl.toUpperCase(), 8, PLAY_H + 29);
+
+    // Combo counter (center)
+    if (P.comboHits >= 2) {
+      ctx.fillStyle = '#ffea70';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(P.comboHits + ' HIT!', 140, PLAY_H + 18);
+      ctx.font = 'bold 8px monospace';
+    }
+
+    // ENEMY (right)
+    ctx.fillStyle = '#ff8070';
+    ctx.fillText('RONIN', 194, PLAY_H + 10);
+    ctx.fillStyle = '#28181c'; ctx.fillRect(228, PLAY_H + 4, 84, 6);
+    ctx.fillStyle = '#e84838'; ctx.fillRect(228, PLAY_H + 4, Math.round(84 * E.hp / E.maxHp), 6);
+    ctx.fillStyle = '#9cb0c8'; ctx.fillText('POI', 194, PLAY_H + 20);
+    ctx.fillStyle = '#242018'; ctx.fillRect(228, PLAY_H + 14, 84, 5);
+    ctx.fillStyle = '#f0b838'; ctx.fillRect(228, PLAY_H + 14, Math.round(84 * E.poise / E.maxPoise), 5);
+    ctx.fillStyle = '#c8d4e8';
+    ctx.fillText('STATE: ' + E.state, 194, PLAY_H + 29);
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+    }
+    drawBackground();
+
+    // Y-sort KURO & Enemy
+    if (P.y <= E.y) { drawPlayer(); drawEnemy(); }
+    else { drawEnemy(); drawPlayer(); }
+
+    // Projectiles
+    for (const pr of projectiles) {
+      const py = Math.round(pr.y - pr.z - pr.h / 2);
+      ctx.fillStyle = pr.color;
+      ctx.fillRect(Math.round(pr.x - pr.w / 2), py, pr.w, pr.h);
+      ctx.fillStyle = '#fff0ff';
+      ctx.fillRect(Math.round(pr.x - pr.w / 2 + 3), py + 3, pr.w - 6, Math.max(2, pr.h - 6));
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y - p.z), p.sz, p.sz);
+    }
+
+    // Floating combat callouts
+    ctx.font = 'bold 7px monospace';
+    for (const f of floats) {
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, Math.round(f.x - f.text.length * 2) + 1, Math.round(f.y) + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, Math.round(f.x - f.text.length * 2), Math.round(f.y));
+    }
+
+    ctx.restore();
+    drawHUD();
+  }
+
+  statusEl.textContent = 'Ready — click arena & press WASD + J/K/L or 1-0!';
+  canvas.focus();
+
+  let last = performance.now(), acc = 0;
+  function loop(now) {
+    acc += Math.min(50, now - last);
+    last = now;
+    while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; }
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

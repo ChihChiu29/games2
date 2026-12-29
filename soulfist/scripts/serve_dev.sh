@@ -183,7 +183,7 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         path_clean = self.path.split("?", 1)[0]
-        if path_clean in ("/", "/index.html", "/test_1v1.html", "/test_weapon.html", "/test_enemy.html"):
+        if path_clean in ("/", "/index.html", "/test_dd_1v1.html", "/test_weapon.html", "/test_enemy.html"):
             index_path = os.path.join(WEB_DIR, "index.html")
             if os.path.isfile(index_path):
                 with open(index_path, "r", encoding="utf-8") as f:
@@ -191,9 +191,9 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 arena_mode = 0
                 title_tag = None
                 extra_panel = ""
-                if path_clean == "/test_1v1.html":
+                if path_clean == "/test_dd_1v1.html":
                     arena_mode = 1
-                    title_tag = "<title>SOUL FIST [1V1 ARENA]"
+                    title_tag = "<title>SOUL FIST [DD 1V1 ARENA]"
                 elif path_clean == "/test_weapon.html":
                     arena_mode = 2
                     title_tag = "<title>SOUL FIST [WEAPON ARENA]"

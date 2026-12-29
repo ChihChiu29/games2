@@ -19,7 +19,7 @@ import {
   NativeShader,
   NativeSvg,
   PIXEL_AGSL_SHADER,
-  SCREEN_RETRO_PIXEL_AGSL,
+  SCREEN_CRT_GRADE_AGSL,
 } from './components/ui/NativeVisuals';
 import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
@@ -169,22 +169,18 @@ function PawPartyShell({
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
-  // Apply crisp integer-grid whole-window retro 16-bit CRT pixelation + true 4x4 Bayer dithering
-  // + CRT scanlines + vignette when 'pixel' theme is active (APK v4.37+, Android 13+).
-  // Uses exact integer pixel blocks (2x2 on 720p Moto G, 3x3 on 1080p) + contrast-preserving
-  // sub-sampling so all emojis, UI, and Cubic 11 text are visibly pixelated with ZERO blur.
+  // Apply non-blurring 1:1 retro CRT phosphor grade + soft vignette when 'pixel' theme is active
+  // (APK v4.37+, Android 13+): keeps bundled Cubic 11 CJK pixel typography 100% razor-sharp while
+  // integer-grid pixelation is applied cleanly to visual art (PetSprite, PostcardView, wallpaper).
   useEffect(() => {
     if (uiTheme === 'pixel') {
-      const pixelSize = Math.max(2, Math.round(PixelRatio.get()));
       PlatformBridge.setScreenShader({
         enabled: true,
-        agsl: SCREEN_RETRO_PIXEL_AGSL,
+        agsl: SCREEN_CRT_GRADE_AGSL,
         inputName: 'content',
         uniforms: {
-          pixelSize,
-          colorLevels: 12.0,
-          scanlineAlpha: 0.14,
-          vignetteStrength: 0.35,
+          vignetteStrength: 0.32,
+          phosphorWarmth: 1.0,
         },
       }).catch(() => {});
     } else {
@@ -829,7 +825,7 @@ function PawPartyShell({
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: 'rgba(8, 12, 11, 0.34)',
+              backgroundColor: 'rgba(7, 11, 10, 0.44)',
             }}
           />
         </View>

@@ -323,76 +323,25 @@ half4 main(float2 fragCoord) {
 `;
 
 /**
- * Whole-window retro 16-bit CRT pixelation filter (strict integer pixel blocks,
- * contrast-preserving 2x2 sub-sampling so thin text/borders stay razor-sharp,
- * true 4x4 Bayer ordered dithering, CRT scanlines, and subtle phosphor vignette).
+ * Non-blurring 1:1 whole-window retro CRT color-grade shader (zero spatial downsampling so
+ * bundled Cubic 11 CJK pixel typography stays 100% razor-sharp, while applying subtle warm
+ * PC-98 phosphor grading and soft CRT edge vignette across the entire window).
  */
-export const SCREEN_RETRO_PIXEL_AGSL = `
+export const SCREEN_CRT_GRADE_AGSL = `
 uniform shader content;
 uniform float2 iResolution;
-uniform float pixelSize;
-uniform float colorLevels;
-uniform float scanlineAlpha;
 uniform float vignetteStrength;
+uniform float phosphorWarmth;
 
 half4 main(float2 fragCoord) {
-    float ps = max(2.0, floor(pixelSize + 0.5));
-    float2 cell = floor(fragCoord / ps);
-    float2 origin = cell * ps;
-    float2 maxC = max(float2(0.5), iResolution - 0.5);
-
-    float2 p0 = clamp(floor(origin + float2(0.25 * ps, 0.25 * ps)) + 0.5, float2(0.5), maxC);
-    float2 p1 = clamp(floor(origin + float2(0.75 * ps, 0.25 * ps)) + 0.5, float2(0.5), maxC);
-    float2 p2 = clamp(floor(origin + float2(0.25 * ps, 0.75 * ps)) + 0.5, float2(0.5), maxC);
-    float2 p3 = clamp(floor(origin + float2(0.75 * ps, 0.75 * ps)) + 0.5, float2(0.5), maxC);
-
-    half4 c0 = content.eval(p0);
-    half4 c1 = content.eval(p1);
-    half4 c2 = content.eval(p2);
-    half4 c3 = content.eval(p3);
-
-    float l0 = dot(float3(c0.rgb), float3(0.299, 0.587, 0.114));
-    float l1 = dot(float3(c1.rgb), float3(0.299, 0.587, 0.114));
-    float l2 = dot(float3(c2.rgb), float3(0.299, 0.587, 0.114));
-    float l3 = dot(float3(c3.rgb), float3(0.299, 0.587, 0.114));
-    float avgL = 0.25 * (l0 + l1 + l2 + l3);
-
-    half4 col = c0;
-    float bestD = abs(l0 - avgL);
-    if (abs(l1 - avgL) > bestD) { bestD = abs(l1 - avgL); col = c1; }
-    if (abs(l2 - avgL) > bestD) { bestD = abs(l2 - avgL); col = c2; }
-    if (abs(l3 - avgL) > bestD) { col = c3; }
-
-    if (col.a > 0.01 && colorLevels > 1.5) {
+    half4 col = content.eval(fragCoord);
+    if (col.a > 0.01) {
         float3 unpremul = clamp(float3(col.rgb) / float(col.a), 0.0, 1.0);
-        float lv = colorLevels - 1.0;
-        float2 b = mod(cell, 4.0);
-        float bx = b.x;
-        float by = b.y;
-        float bayer = 0.0;
-        if (by < 0.5) {
-            bayer = bx < 0.5 ? 0.0 : (bx < 1.5 ? 8.0 : (bx < 2.5 ? 2.0 : 10.0));
-        } else if (by < 1.5) {
-            bayer = bx < 0.5 ? 12.0 : (bx < 1.5 ? 4.0 : (bx < 2.5 ? 14.0 : 6.0));
-        } else if (by < 2.5) {
-            bayer = bx < 0.5 ? 3.0 : (bx < 1.5 ? 11.0 : (bx < 2.5 ? 1.0 : 9.0));
-        } else {
-            bayer = bx < 0.5 ? 15.0 : (bx < 1.5 ? 7.0 : (bx < 2.5 ? 13.0 : 5.0));
-        }
-        float dither = ((bayer + 0.5) / 16.0 - 0.5) / lv;
-        float3 quant = clamp(floor((unpremul + dither) * lv + 0.5) / lv, 0.0, 1.0);
-        col.rgb = half3(quant * float(col.a));
-    }
-
-    if (scanlineAlpha > 0.001) {
-        float scan = mod(cell.y, 2.0);
-        col.rgb *= half(1.0 - scan * scanlineAlpha);
-    }
-
-    if (vignetteStrength > 0.001) {
+        // Subtle warm PC-98 CRT phosphor balance (gently lifts warm cream & emerald highlights)
+        float3 graded = unpremul * float3(1.0 + phosphorWarmth * 0.04, 1.0 + phosphorWarmth * 0.015, 1.0 - phosphorWarmth * 0.03);
         float2 uv = fragCoord / max(float2(1.0), iResolution) - 0.5;
-        float vig = 1.0 - dot(uv, uv) * vignetteStrength;
-        col.rgb *= half(clamp(vig, 0.72, 1.0));
+        float vig = clamp(1.0 - dot(uv, uv) * vignetteStrength, 0.78, 1.0);
+        col.rgb = half3(clamp(graded * vig, 0.0, 1.0) * float(col.a));
     }
     return col;
 }

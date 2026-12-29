@@ -88,10 +88,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(15, 24, 20, 0.95)',
-          borderColor: '#5E786C',
-          borderBottomColor: '#080C0B',
-          borderRightColor: '#080C0B',
+          backgroundColor: '#15221D',
+          borderColor: '#6F8F7E',
+          borderBottomColor: '#070B0A',
+          borderRightColor: '#070B0A',
           borderLeftWidth: 5,
           borderLeftColor: '#6EB88E',
         };
@@ -138,10 +138,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(16, 32, 24, 0.95)',
+          backgroundColor: '#172B21',
           borderColor: '#6EB88E',
-          borderBottomColor: '#080C0B',
-          borderRightColor: '#080C0B',
+          borderBottomColor: '#070B0A',
+          borderRightColor: '#070B0A',
           borderLeftWidth: 5,
           borderLeftColor: '#E8D494',
         };
@@ -188,10 +188,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(34, 30, 20, 0.95)',
+          backgroundColor: '#272216',
           borderColor: '#E8D494',
-          borderBottomColor: '#080C0B',
-          borderRightColor: '#080C0B',
+          borderBottomColor: '#070B0A',
+          borderRightColor: '#070B0A',
           borderWidth: 2,
           borderLeftWidth: 5,
           borderLeftColor: '#E8D494',
@@ -457,6 +457,22 @@ export function SurfaceCard({
             />
           </View>
         </>
+      )}
+      {isPixel && variant !== 'inset' && !noPadding && (
+        /* Classic 16-bit RPG double-bevel inner pixel border */
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 3,
+            left: 3,
+            right: 3,
+            bottom: 3,
+            borderWidth: 1,
+            borderColor: 'rgba(130, 172, 152, 0.24)',
+            borderRadius: 1,
+          }}
+        />
       )}
       {isPixel && !noPadding && isOrnamentVariant && (
         <>

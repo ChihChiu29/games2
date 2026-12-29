@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.92",
+  "bundleVersion": "1.93",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "7680681fda9fb076e3c00e79e84de590823fdc4766d183c0dc64f2431126620f",
-  "changelogEn": "v1.92: Crisp zero-blur whole-window retro 16-bit CRT pixel filter with true 4x4 Bayer dithering & scanlines!",
-  "changelogZh": "v1.92：全螢幕 16-bit 復古 CRT 像素濾鏡上線！整數格點零模糊、4x4 Bayer 抖色與經典掃描線！"
+  "sha256": "8b70024bb61a684217919223ad7e02648cc1752a52f5dc6f7eb7bbfb3a07d723",
+  "changelogEn": "v1.93: Crisp 16-bit RPG pixel theme — opaque double-bevel dialog boxes, sharp Cubic 11 CJK font & warm CRT grade!",
+  "changelogZh": "v1.93：復古像素大升級！實心 RPG 雙層像素框、清晰 Cubic 11 像素字體與柔和 CRT 復古調色！"
 }

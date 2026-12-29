@@ -52,7 +52,12 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
   if (postcard.isBaked && uri) {
     if (mode === 'mini') {
       return (
-        <View style={styles.miniBakedWrap}>
+        <View
+          style={[
+            styles.miniBakedWrap,
+            isPixel && { borderRadius: 2, borderWidth: 2, borderColor: '#6F8F7E', backgroundColor: '#0F1714' },
+          ]}
+        >
           <NativeShader
             enabled={isPixel}
             agsl={PIXEL_AGSL_SHADER}
@@ -65,7 +70,12 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
       );
     }
     return (
-      <View style={styles.bakedWrap}>
+      <View
+        style={[
+          styles.bakedWrap,
+          isPixel && { borderRadius: 3, borderWidth: 2, borderColor: '#6F8F7E', backgroundColor: '#0F1714' },
+        ]}
+      >
         <NativeShader
           enabled={isPixel}
           agsl={PIXEL_AGSL_SHADER}
@@ -85,8 +95,14 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
   // Mini Showoff thumbnail (Party page) for unbaked souvenirs / legacy cards
   if (mode === 'mini') {
     return (
-      <View style={[styles.miniFrame, { borderColor: palette.border, backgroundColor: palette.bg }]}>
-        <View style={[styles.miniInner, { borderColor: palette.border }]}>
+      <View
+        style={[
+          styles.miniFrame,
+          { borderColor: isPixel ? '#6F8F7E' : palette.border, backgroundColor: isPixel ? '#0F1714' : palette.bg },
+          isPixel && { borderRadius: 2 },
+        ]}
+      >
+        <View style={[styles.miniInner, { borderColor: isPixel ? '#496155' : palette.border }, isPixel && { borderRadius: 1 }]}>
           {uri ? (
             <NativeShader
               enabled={isPixel}

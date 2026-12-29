@@ -116,11 +116,11 @@ const CELESTIAL_COLORS: typeof GLASS_COLORS = {
 
 const PIXEL_COLORS: typeof GLASS_COLORS = {
   bg: '#0B0F0E',
-  card: 'rgba(15, 22, 19, 0.94)',
-  cardSolid: '#131C19',
-  glassBorder: '#5E786C',
-  glassEdge: '#080C0B',
-  dialogSurface: '#131C19',
+  card: '#15201C',
+  cardSolid: '#15201C',
+  glassBorder: '#6F8F7E',
+  glassEdge: '#070B0A',
+  dialogSurface: '#15201C',
   peach: 'rgba(232, 212, 148, 0.18)',
   coral: '#C85A50',
   coralDark: '#7D332D',
@@ -370,7 +370,7 @@ function buildStyles(theme: UiTheme) {
   },
   roomCardHighlight: {
     backgroundColor: isPixel
-      ? 'rgba(22, 31, 27, 0.84)'
+      ? '#182420'
       : isStained
         ? 'rgba(255, 253, 248, 0.88)'
         : isCelestial
@@ -455,7 +455,7 @@ function buildStyles(theme: UiTheme) {
     backgroundColor: isStained
       ? 'rgba(255, 251, 246, 0.88)'
       : isPixel
-        ? 'rgba(26, 34, 30, 0.85)'
+        ? '#1A2621'
         : isCelestial
           ? 'rgba(14, 13, 19, 0.82)'
           : isSketch

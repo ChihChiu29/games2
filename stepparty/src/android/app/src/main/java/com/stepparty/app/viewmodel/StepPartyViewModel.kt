@@ -1163,13 +1163,18 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
                 pokeSaveJob = viewModelScope.launch {
                     delay(600L)
                     var doResync = false
+                    var snapshotToSave: GachaUserState? = null
                     gachaMutex.withLock {
                         if (hasPendingPokeSave) {
                             hasPendingPokeSave = false
-                            runCatching { repo.saveGachaUserState(_uiState.value.gachaState) }
+                            snapshotToSave = _uiState.value.gachaState
                         }
                         doResync = pendingPokeResync
                         pendingPokeResync = false
+                    }
+                    // Perform network I/O outside gachaMutex so offline timeouts never stall subsequent pokes/feeds.
+                    snapshotToSave?.let { snap ->
+                        runCatching { repo.saveGachaUserState(snap) }
                     }
                     if (doResync) {
                         syncStepsAndRefreshRoom()
@@ -2835,7 +2840,8 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    override fun onCleared() {
+    fun cancelFirestoreObservers() {
+        pokeSaveJob?.cancel()
         otaSignalObserveJob?.cancel()
         roomObserveJob?.cancel()
         bulletinObserveJob?.cancel()
@@ -2843,6 +2849,10 @@ class StepPartyViewModel(application: Application) : AndroidViewModel(applicatio
         kickNoticeObserveJob?.cancel()
         incomingPostcardsObserveJob?.cancel()
         incomingSocialObserveJob?.cancel()
+    }
+
+    override fun onCleared() {
+        cancelFirestoreObservers()
         stopSensor()
         bgmPlayer.release()
         super.onCleared()

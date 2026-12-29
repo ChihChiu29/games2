@@ -120,16 +120,16 @@ class TwTimeAndRankingTest {
         assertEquals(2, initial.availableTickets(20_000))
         assertEquals(5_400, initial.stepsIntoCurrentTicket(20_000))
 
-        // At starDust = 3 (pityThreshold), next roll MUST guarantee unowned "s2", reset dust to 0, and spend 20k steps
+        // Pure weighted RNG (stardust/pity removed): never guarantees unowned, keeps starDust at 0, and spends 20k steps
         val pityState = initial.copy(starDust = 3)
         val roll = GachaEngine.roll(season, pityState, kotlin.random.Random(42))
-        assertEquals("s2", roll.skin.id)
-        assertEquals(true, roll.isNew)
-        assertEquals(true, roll.guaranteedByPity)
+        assertEquals("s1", roll.skin.id)
+        assertEquals(false, roll.isNew)
+        assertEquals(false, roll.guaranteedByPity)
         assertEquals(0, roll.newState.starDust)
         assertEquals(40_000, roll.newState.spentSteps)
         assertEquals(25_400, roll.newState.remainingSteps)
-        assertEquals(setOf("s1", "s2"), roll.newState.unlockedSkinIds)
+        assertEquals(setOf("s1"), roll.newState.unlockedSkinIds)
 
         // Per-user promotional stepsPerDrawOverride uses ONLY remainingSteps (never retroactively re-divides spentSteps!)
         val promoUser = GachaUserState(lifetimeSteps = 52_000, spentSteps = 40_000, stepsPerDrawOverride = 5_000)

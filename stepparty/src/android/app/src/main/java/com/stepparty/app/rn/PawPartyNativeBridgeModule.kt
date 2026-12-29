@@ -569,7 +569,7 @@ class PawPartyNativeBridgeModule(
     fun platformCapabilities(promise: Promise) {
         promise.resolve(
             JSONObject().apply {
-                put("version", 3)
+                put("version", 4)
                 put("rpc", true)
                 put("auth", true)
                 put("firestore", true)
@@ -584,6 +584,14 @@ class PawPartyNativeBridgeModule(
                 put("haptics", true)
                 put("device", true)
                 put("audio", true)
+                put("svg", true)
+                put("gradient", true)
+                put("blur", true)
+                put("systemBars", true)
+                put("sfx", true)
+                put("shareImage", true)
+                put("saveImage", true)
+                put("clipboardGet", true)
             }.toString(),
         )
     }
@@ -830,7 +838,7 @@ class PawPartyNativeBridgeModule(
     @ReactMethod
     fun platformCall(op: String, argsJson: String?, promise: Promise) {
         scope.launch {
-            runCatching { platform.platformCall(op, argsJson) }
+            runCatching { platform.platformCall(op, argsJson, reactApplicationContext.currentActivity) }
                 .onSuccess { promise.resolve(it) }
                 .onFailure { promise.reject("PLATFORM_RPC_ERROR", it.message, it) }
         }

@@ -369,7 +369,7 @@ export const PlatformBridge = {
     return typeof Native?.platformCall === 'function';
   },
 
-  /** Generic RPC dispatcher to thin native SDK/OS primitives (fs.*, auth.config, net.status, diag.logTail). */
+  /** Generic RPC dispatcher to thin native SDK/OS primitives (fs.*, auth.config, net.status, diag.logTail, system.setBars, sfx.play, media.saveImage, share.image, clipboard.get). */
   async call<T = Record<string, unknown>>(
     op: string,
     args?: Record<string, unknown>,
@@ -377,5 +377,75 @@ export const PlatformBridge = {
     const fn = requireNativeMethod('platformCall');
     const raw: string = await fn(op, args ? JSON.stringify(args) : null);
     return JSON.parse(raw) as T;
+  },
+
+  /** v4.36+ UI & media helpers (graceful no-op on older APKs). */
+  async setSystemBars(opts: {
+    statusBarColor?: string;
+    navBarColor?: string;
+    lightStatusIcons?: boolean;
+    lightNavIcons?: boolean;
+  }): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('system.setBars', opts as Record<string, unknown>);
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async playSfx(
+    tone: 'pop' | 'chime' | 'sparkle' | 'fanfare' | 'tap' | 'page' | 'heart' = 'pop',
+    volume = 0.35,
+  ): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('sfx.play', { tone, volume });
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async saveImageToGallery(opts: {
+    base64?: string;
+    url?: string;
+    filename?: string;
+    mimeType?: string;
+  }): Promise<{ ok: boolean; uri?: string }> {
+    if (!this.hasRpc()) return { ok: false };
+    try {
+      const res = await this.call<{ ok?: boolean; uri?: string }>('media.saveImage', opts as Record<string, unknown>);
+      return { ok: Boolean(res?.ok), uri: res?.uri };
+    } catch {
+      return { ok: false };
+    }
+  },
+
+  async shareImage(opts: {
+    base64?: string;
+    url?: string;
+    text?: string;
+    title?: string;
+    mimeType?: string;
+  }): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('share.image', opts as Record<string, unknown>);
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async getClipboard(): Promise<string> {
+    if (!this.hasRpc()) return '';
+    try {
+      const res = await this.call<{ text?: string }>('clipboard.get');
+      return typeof res?.text === 'string' ? res.text : '';
+    } catch {
+      return '';
+    }
   },
 };

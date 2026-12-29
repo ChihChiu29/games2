@@ -10,5 +10,9 @@ class PawPartyNativePackage : ReactPackage {
         listOf(PawPartyNativeBridgeModule(reactContext))
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
-        emptyList()
+        listOf(
+            PawSvgViewManager(),
+            PawGradientViewManager(),
+            PawBlurViewManager(),
+        )
 }

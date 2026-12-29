@@ -22,12 +22,12 @@ class CoopGoalEngineTest {
     )
 
     @Test
-    fun targetStepsScalesWithRoomSizeWithMinimum() {
-        assertEquals(100_000, CoopGoalEngine.targetStepsForRoom(0))
-        assertEquals(100_000, CoopGoalEngine.targetStepsForRoom(1))
-        assertEquals(100_000, CoopGoalEngine.targetStepsForRoom(2))
+    fun targetStepsIsFixedForAllRoomSizes() {
+        assertEquals(150_000, CoopGoalEngine.targetStepsForRoom(0))
+        assertEquals(150_000, CoopGoalEngine.targetStepsForRoom(1))
+        assertEquals(150_000, CoopGoalEngine.targetStepsForRoom(2))
         assertEquals(150_000, CoopGoalEngine.targetStepsForRoom(3))
-        assertEquals(250_000, CoopGoalEngine.targetStepsForRoom(5))
+        assertEquals(150_000, CoopGoalEngine.targetStepsForRoom(5))
     }
 
     @Test

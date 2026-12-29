@@ -213,10 +213,8 @@ object BundledSkins {
 
 /**
  * Pure, unit-tested Gacha draw engine:
- * - Each 10,000 lifetime steps earns 1 gacha ticket.
- * - Rolling a duplicate awards +1 Star Dust.
- * - When Star Dust reaches pityThreshold (3) and unowned skins remain in the season,
- *   the next roll is GUARANTEED to be a NEW unowned skin and resets Star Dust to 0!
+ * - Each `season.stepsPerDraw` lifetime steps earns 1 gacha ticket (plus bonus tickets).
+ * - Pure weighted RNG across all skins in the active season (stardust/pity removed).
  */
 object GachaEngine {
     fun roll(
@@ -227,10 +225,7 @@ object GachaEngine {
         require(season.skins.isNotEmpty()) { "Season has no skins" }
         require(state.availableTickets(season.stepsPerDraw) > 0) { "Not enough gacha tickets" }
 
-        val unowned = season.skins.filter { it.id !in state.unlockedSkinIds }
-        val guaranteedByPity = state.starDust >= season.pityThreshold && unowned.isNotEmpty()
-        val pool = if (guaranteedByPity) unowned else season.skins
-
+        val pool = season.skins
         val totalWeight = pool.sumOf { it.weight.coerceAtLeast(1) }
         var pick = random.nextInt(totalWeight)
         var chosen = pool.last()
@@ -244,11 +239,6 @@ object GachaEngine {
         }
 
         val isNew = chosen.id !in state.unlockedSkinIds
-        val nextDust = when {
-            guaranteedByPity -> 0
-            isNew -> state.starDust
-            else -> (state.starDust + 1).coerceAtMost(season.pityThreshold)
-        }
         val nextUnlocked = state.unlockedSkinIds + chosen.id
         val nextMeta = state.unlockedSkinsMeta + (chosen.id to chosen)
 
@@ -260,14 +250,14 @@ object GachaEngine {
         val nextState = state.copy(
             spentSteps = nextSpentSteps,
             bonusTickets = nextBonus,
-            starDust = nextDust,
+            starDust = 0,
             unlockedSkinIds = nextUnlocked,
             unlockedSkinsMeta = nextMeta,
         )
         return GachaRollResult(
             skin = chosen,
             isNew = isNew,
-            guaranteedByPity = guaranteedByPity,
+            guaranteedByPity = false,
             newState = nextState,
         )
     }

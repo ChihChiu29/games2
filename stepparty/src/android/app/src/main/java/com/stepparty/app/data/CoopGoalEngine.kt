@@ -9,13 +9,13 @@ import kotlin.random.Random
  * and 2 random Rare/Epic pet snacks once per week.
  */
 object CoopGoalEngine {
-    const val MIN_TARGET_STEPS = 100_000
+    const val FIXED_TARGET_STEPS = 150_000
+    const val MIN_TARGET_STEPS = FIXED_TARGET_STEPS
     const val STEPS_PER_PLAYER = 50_000
     const val COOP_BONUS_TICKETS = 1
     const val COOP_BONUS_SNACKS = 2
 
-    fun targetStepsForRoom(playerCount: Int): Int =
-        maxOf(MIN_TARGET_STEPS, playerCount.coerceAtLeast(1) * STEPS_PER_PLAYER)
+    fun targetStepsForRoom(playerCount: Int): Int = FIXED_TARGET_STEPS
 
     fun totalRawSteps(players: List<RoomPlayer>): Int =
         players.sumOf { it.rawWeeklySteps.coerceAtLeast(0) }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 99
-        versionName = "4.35"
+        versionCode = 100
+        versionName = "4.36"
         val contentVer = rootProject.file("../../CONTENT_VERSION").takeIf { it.isFile }?.readText()?.trim().orEmpty().ifBlank { "1.11" }
         buildConfigField("String", "CONTENT_VERSION", "\"$contentVer\"")
         ndk {
@@ -102,6 +102,9 @@ dependencies {
     // React Native 0.78.2 + Hermes prebuilt AARs (native UI + OTA JS bundle shell)
     implementation("com.facebook.react:react-android:0.78.2")
     implementation("com.facebook.react:hermes-android:0.78.2")
+
+    // Pure-Java SVG rendering for OTA vector themes, borders, stickers & icons (~120 KB, zero NDK)
+    implementation("com.caverock:androidsvg-aar:1.4")
 
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,24 +1,40 @@
 package com.stepparty.app.rn
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
 import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
@@ -42,8 +58,11 @@ import com.stepparty.app.ui.theme.AppLanguage
 import com.stepparty.app.widget.PawPartyWidgetProvider
 import com.stepparty.app.widget.PawPartyWidgetStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -63,6 +82,7 @@ class GenericPlatformBridge(private val appContext: Context) {
 
     private val repo = FirebaseRepository(appContext)
     private val listenerLock = Any()
+    private val sfxSemaphore = Semaphore(2)
     private val fsLifecycleMutex = Mutex()
     private val listeners = HashMap<String, ListenerRegistration>()
     private val activeTokens = HashMap<String, Long>()
@@ -867,7 +887,7 @@ class GenericPlatformBridge(private val appContext: Context) {
     // Zero business logic or retry policy; OTA JS owns all orchestration.
     // -------------------------------------------------------------------------
 
-    suspend fun platformCall(op: String, argsJson: String?): String {
+    suspend fun platformCall(op: String, argsJson: String?, activity: Activity? = null): String {
         val args = if (argsJson.isNullOrBlank()) JSONObject() else JSONObject(argsJson)
         return when (op.trim()) {
             "fs.enableNetwork" -> fsLifecycleMutex.withLock {
@@ -891,6 +911,8 @@ class GenericPlatformBridge(private val appContext: Context) {
             "fs.clearPersistence" -> fsLifecycleMutex.withLock {
                 withTimeout(FS_OP_TIMEOUT_MS) {
                     fsUnlistenAll()
+                    PawPartyBridgeHolder.getViewModel()?.cancelFirestoreObservers()
+                    kotlinx.coroutines.delay(150L)
                     val db = requireDb()
                     db.terminate().await()
                     db.clearPersistence().await()
@@ -978,7 +1000,217 @@ class GenericPlatformBridge(private val appContext: Context) {
                     }.toString()
                 }
             }
+            "system.setBars" -> withContext(Dispatchers.Main) {
+                val act = activity ?: return@withContext JSONObject().put("ok", false).put("reason", "no_activity").toString()
+                val win = act.window ?: return@withContext JSONObject().put("ok", false).put("reason", "no_window").toString()
+                val statusHex = args.optString("statusBarColor", "").trim()
+                val navHex = args.optString("navBarColor", "").trim()
+                @Suppress("DEPRECATION")
+                if (statusHex.isNotEmpty()) {
+                    runCatching { win.statusBarColor = Color.parseColor(statusHex) }
+                }
+                @Suppress("DEPRECATION")
+                if (navHex.isNotEmpty()) {
+                    runCatching { win.navigationBarColor = Color.parseColor(navHex) }
+                }
+                val ctrl = WindowCompat.getInsetsController(win, win.decorView)
+                if (args.has("lightStatusIcons")) {
+                    // lightStatusIcons = true means dark icons on a light background
+                    ctrl.isAppearanceLightStatusBars = args.optBoolean("lightStatusIcons", true)
+                }
+                if (args.has("lightNavIcons")) {
+                    ctrl.isAppearanceLightNavigationBars = args.optBoolean("lightNavIcons", true)
+                }
+                JSONObject().put("ok", true).toString()
+            }
+            "clipboard.get" -> withContext(Dispatchers.Main) {
+                val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(appContext)?.toString().orEmpty()
+                JSONObject().put("text", text).toString()
+            }
+            "sfx.play" -> withContext(Dispatchers.IO) {
+                val tone = args.optString("tone", "pop").lowercase(Locale.US).trim()
+                val vol = args.optDouble("volume", 0.35).toFloat().coerceIn(0f, 1f)
+                playSynthesizedSfx(tone, vol)
+                JSONObject().put("ok", true).put("tone", tone).toString()
+            }
+            "media.saveImage" -> withContext(Dispatchers.IO) {
+                val bytes = resolveMediaBytes(args)
+                    ?: throw IllegalArgumentException("Missing valid base64 or url for media.saveImage")
+                val mime = args.optString("mimeType", "image/png").trim().ifBlank { "image/png" }
+                val ext = when {
+                    mime.contains("webp") -> "webp"
+                    mime.contains("jpeg") || mime.contains("jpg") -> "jpg"
+                    else -> "png"
+                }
+                val rawName = args.optString("filename", "pawparty_${System.currentTimeMillis()}.$ext")
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val finalName = if (rawName.contains('.')) rawName else "$rawName.$ext"
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, finalName)
+                    put(MediaStore.Images.Media.MIME_TYPE, mime)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/PawParty")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                }
+                val resolver = appContext.contentResolver
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("MediaStore insert failed")
+                try {
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: throw IllegalStateException("Failed to open MediaStore output stream")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        values.clear()
+                        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    }
+                } catch (t: Throwable) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    throw t
+                }
+                JSONObject().put("ok", true).put("uri", uri.toString()).put("filename", finalName).toString()
+            }
+            "share.image" -> withContext(Dispatchers.IO) {
+                val bytes = resolveMediaBytes(args)
+                    ?: throw IllegalArgumentException("Missing valid base64 or url for share.image")
+                val mime = args.optString("mimeType", "image/png").trim().ifBlank { "image/png" }
+                val ext = when {
+                    mime.contains("webp") -> "webp"
+                    mime.contains("jpeg") || mime.contains("jpg") -> "jpg"
+                    else -> "png"
+                }
+                val dir = File(appContext.cacheDir, "shared_media").apply { mkdirs() }
+                // Clean up stale shared files (>5 files)
+                dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
+                val file = File(dir, "share_${System.currentTimeMillis()}.$ext")
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+                val text = args.optString("text", "")
+                val title = args.optString("title", "PawParty")
+                withContext(Dispatchers.Main) {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = mime
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newRawUri("", uri)
+                        if (text.isNotBlank()) putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(intent, title).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    appContext.startActivity(chooser)
+                }
+                JSONObject().put("ok", true).toString()
+            }
             else -> throw IllegalArgumentException("Unknown platformCall op: $op")
+        }
+    }
+
+    private fun resolveMediaBytes(args: JSONObject): ByteArray? {
+        val maxBytes = 16 * 1024 * 1024
+        val b64 = args.optString("base64", "").trim()
+        if (b64.isNotEmpty()) {
+            val clean = b64.substringAfter("base64,", b64)
+            if (clean.length > (maxBytes * 4) / 3 + 16) return null
+            return runCatching { Base64.decode(clean, Base64.DEFAULT) }.getOrNull()
+        }
+        val urlStr = args.optString("url", "").trim()
+        if (urlStr.startsWith("https://") || urlStr.startsWith("http://")) {
+            return runCatching {
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8_000
+                    readTimeout = 10_000
+                    requestMethod = "GET"
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val cl = conn.contentLengthLong
+                    if (cl > maxBytes) return@runCatching null
+                    conn.inputStream.use { inp ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(16 * 1024)
+                        var total = 0
+                        while (true) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > maxBytes) return@runCatching null
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+        }
+        return null
+    }
+
+    private suspend fun playSynthesizedSfx(tone: String, volume: Float) {
+        if (volume <= 0.001f) return
+        sfxSemaphore.withPermit {
+            runCatching {
+                val sampleRate = 22050
+                val notes: List<Pair<Double, Int>> = when (tone) {
+                    "tap" -> listOf(520.0 to 35)
+                    "page" -> listOf(380.0 to 40, 560.0 to 45)
+                    "heart" -> listOf(587.33 to 55, 880.0 to 90)
+                    "chime" -> listOf(659.25 to 70, 987.77 to 110)
+                    "sparkle" -> listOf(783.99 to 55, 1046.5 to 60, 1318.5 to 95)
+                    "fanfare" -> listOf(523.25 to 75, 659.25 to 75, 783.99 to 80, 1046.5 to 170)
+                    else -> listOf(440.0 to 45, 660.0 to 65) // "pop"
+                }
+                val totalSamples = notes.sumOf { (it.second * sampleRate) / 1000 }
+                val pcm = ShortArray(totalSamples)
+                var cursor = 0
+                for ((freq, durMs) in notes) {
+                    val count = (durMs * sampleRate) / 1000
+                    for (i in 0 until count) {
+                        val t = i.toDouble() / sampleRate
+                        val env = when {
+                            i < count * 0.1 -> i / (count * 0.1)
+                            else -> (1.0 - (i - count * 0.1) / (count * 0.9)).coerceIn(0.0, 1.0)
+                        }
+                        val sample = sin(2.0 * PI * freq * t) * env * volume * Short.MAX_VALUE
+                        if (cursor < pcm.size) {
+                            pcm[cursor++] = sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        }
+                    }
+                }
+                val minBuf = AudioTrack.getMinBufferSize(
+                    sampleRate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                ).coerceAtLeast(pcm.size * 2)
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build(),
+                    )
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(minBuf)
+                    .build()
+                try {
+                    track.write(pcm, 0, pcm.size)
+                    track.play()
+                    delay((totalSamples * 1000L / sampleRate) + 40L)
+                } finally {
+                    runCatching { track.stop() }
+                    runCatching { track.release() }
+                }
+            }
         }
     }
 

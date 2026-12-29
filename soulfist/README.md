@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.64:** Fixed character shadow alignment and made `WeaponModProfile` pacing dramatically distinct in `test_anim.html` & `design/weapon_families.md`:
+  - Added per-keyframe `anchor_x` (character foot/body center X) to all Batch 1 animations and `validate_anim.py` so the ground shadow stays locked beneath the hero's feet instead of drifting with extended blades/smears.
+  - Upgraded `test_anim.html` with **Hitstop freeze + micro screen-shake + dummy target flash/recoil**, family-tagged weapon presets (`[1H]` vs `[2H]`), and dramatic non-uniform pacing curves (e.g., *Estoc* `55%/75%/55%` + `2f` hitstop vs *Katana* `65%/80%/65%` + `165%` glide vs *Odachi* `155%/75%/145%` + `7f` hitstop vs *War Hammer* `220%/65%/210%` + `11f` hitstop).
 - **v0.63:** Replaced hardcoded test/data routes in `scripts/serve_dev.sh` with a generic static file resolver (`tests/<rel>` → `<rel>` → `build_tmp/web/`) with automatic live-reload injection for any `.html` file, so new test pages, JSON indexes, and assets are picked up automatically without editing or restarting the dev server.
 - **v0.62:** Applied `principles/redesign.md` across all design docs, animation pipeline, and Batch 1 implementation:
   - **Design Docs:** Authored `design/weapon_families.md` (all 6 Weapon Families, all 16 weapons with multi-step `ComboSeq` & non-uniform 4-phase `WeaponModProfile`), `design/skills.md` (8 Universal + 12 Weapon-Family + 12 Passive skills), and `design/animations.md` (Master Manifest of all 78 animations).

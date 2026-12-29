@@ -153,6 +153,10 @@ def validate_anim_file(path):
             errors.append(f"{prefix}: h={h} violates 40px equal-size contract (must be 40 or 46)")
         if w < 24 or w > 72:
             errors.append(f"{prefix}: w={w} out of allowed 24..72 range")
+        if "anchor_x" in fr:
+            ax = fr["anchor_x"]
+            if not isinstance(ax, int) or ax < 0 or ax >= w:
+                errors.append(f"{prefix}: anchor_x={ax} must be int in 0..{w - 1}")
         if len(rows) != h:
             errors.append(f"{prefix}: len(rows)={len(rows)} != h={h}")
             continue

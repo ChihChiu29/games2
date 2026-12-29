@@ -11,12 +11,13 @@
   header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #121c26; border-bottom: 1px solid #263847; }
   header h1 { margin: 0; font-size: 15px; color: #9be08a; letter-spacing: 1.5px; }
   header a { color: #7cc4fa; text-decoration: none; }
-  .layout { display: grid; grid-template-columns: 240px 1fr 270px; height: calc(100vh - 42px); }
+  .layout { display: grid; grid-template-columns: 240px 1fr 290px; height: calc(100vh - 42px); }
   .panel { padding: 12px; overflow-y: auto; border-right: 1px solid #22303e; background: #101820; }
   .panel.right { border-right: none; border-left: 1px solid #22303e; }
   .panel h2 { margin: 0 0 8px; font-size: 12px; color: #88c170; text-transform: uppercase; letter-spacing: 1px; }
   select, button { background: #172430; color: #e1f8d0; border: 1px solid #336856; border-radius: 4px; padding: 5px 8px; font-family: inherit; font-size: 11px; cursor: pointer; }
   button:hover, button.active { background: #88c170; color: #071820; font-weight: bold; }
+  button.other-fam { opacity: 0.6; border-style: dashed; }
   .anim-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .anim-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; width: 100%; }
   .anim-btn span.tag { font-size: 10px; opacity: 0.75; }
@@ -26,10 +27,11 @@
   .timeline { width: 560px; max-width: 100%; display: flex; height: 22px; border: 1px solid #2b3c4d; border-radius: 3px; overflow: hidden; }
   .tl-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #071820; border-right: 1px solid #071820; }
   .tl-seg.cur { outline: 2px solid #fff; outline-offset: -2px; }
-  .slider-row { margin-bottom: 10px; }
+  .slider-row { margin-bottom: 9px; }
   .slider-row label { display: flex; justify-content: space-between; margin-bottom: 2px; color: #b5c7d3; }
   .slider-row input[type=range] { width: 100%; }
-  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .note { font-size: 10px; color: #8ea0ad; margin-bottom: 10px; line-height: 1.4; }
   .meta-box { background: #15212c; border: 1px solid #263847; border-radius: 4px; padding: 8px; margin-top: 10px; line-height: 1.55; }
   .empty { color: #8ea0ad; padding: 24px; text-align: center; }
 </style>
@@ -63,28 +65,32 @@
       <button id="btn-prev">&larr; Prev Frame</button>
       <button id="btn-next">Next Frame &rarr;</button>
       <button id="btn-reset">Reset Pos</button>
-      <label><input type="checkbox" id="chk-idle" checked> Show 40px IDLE Ref</label>
+      <label><input type="checkbox" id="chk-idle" checked> 40px IDLE Ref</label>
       <label><input type="checkbox" id="chk-hitbox" checked> Hitbox</label>
       <label><input type="checkbox" id="chk-motion" checked> Root Motion</label>
+      <label><input type="checkbox" id="chk-hitstop" checked> Hitstop + Dummy</label>
     </div>
     <div id="frame-status" style="color:#9be08a;">—</div>
   </div>
 
   <div class="panel right">
     <h2>WeaponModProfile Presets</h2>
-    <div class="presets">
-      <button data-preset="longsword">Longsword</button>
-      <button data-preset="katana">Katana</button>
-      <button data-preset="odachi">Odachi</button>
-      <button data-preset="claymore">Claymore</button>
-      <button data-preset="hammer">War Hammer</button>
+    <div class="presets" id="presets">
+      <button data-preset="estoc" data-fam="FAM_1H_BLADE">Estoc [1H]</button>
+      <button data-preset="katana" data-fam="FAM_1H_BLADE">Katana [1H]</button>
+      <button data-preset="longsword" data-fam="FAM_1H_BLADE" class="active">Longsword [1H]</button>
+      <button data-preset="odachi" data-fam="FAM_1H_BLADE">Odachi [1H]</button>
+      <button data-preset="claymore" data-fam="FAM_2H_HEAVY">Claymore [2H]</button>
+      <button data-preset="hammer" data-fam="FAM_2H_HEAVY">War Hammer [2H]</button>
     </div>
-    <h2>Non-Uniform Pacing</h2>
-    <div class="slider-row"><label>Startup % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="50" max="180" value="100"></div>
-    <div class="slider-row"><label>Active % <span id="v-active">100%</span></label><input id="s-active" type="range" min="50" max="150" value="100"></div>
-    <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="50" max="180" value="100"></div>
-    <div class="slider-row"><label>Cancel Window % <span id="v-cancel">100%</span></label><input id="s-cancel" type="range" min="50" max="180" value="100"></div>
-    <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="50" max="180" value="100"></div>
+    <div class="note">Solid buttons match this animation's Weapon Family. Dashed buttons are cross-family sandbox tests (e.g. War Hammer uses <code>FAM_2H_HEAVY</code> art in-game).</div>
+    <h2>Non-Uniform 4-Phase Pacing</h2>
+    <div class="slider-row"><label>Startup (Windup) % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="40" max="240" value="100"></div>
+    <div class="slider-row"><label>Active (Snap) % <span id="v-active">100%</span></label><input id="s-active" type="range" min="40" max="160" value="100"></div>
+    <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="40" max="240" value="100"></div>
+    <div class="slider-row"><label>Cancel Window % <span id="v-cancel">100%</span></label><input id="s-cancel" type="range" min="40" max="200" value="100"></div>
+    <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="40" max="200" value="100"></div>
+    <div class="slider-row"><label>Hitstop Freeze <span id="v-hitstop">4f</span></label><input id="s-hitstop" type="range" min="0" max="15" value="4"></div>
     <div class="slider-row"><label>Playback Speed <span id="v-fps">1.0x</span></label><input id="s-fps" type="range" min="10" max="100" value="100"></div>
     <div class="meta-box" id="meta-box">Select an animation to inspect its frames, poise damage, and hitbox.</div>
   </div>
@@ -99,11 +105,12 @@ const PHASE_COLOR = {
   PHASE_CANCEL:  '#5fd778',
 };
 const PRESETS = {
-  longsword: { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100 },
-  katana:    { startup: 80,  active: 90,  lock: 80,  cancel: 120, vx: 130 },
-  odachi:    { startup: 125, active: 85,  lock: 120, cancel: 90,  vx: 110 },
-  claymore:  { startup: 120, active: 85,  lock: 115, cancel: 95,  vx: 115 },
-  hammer:    { startup: 145, active: 80,  lock: 140, cancel: 80,  vx: 85  },
+  estoc:     { fam: 'FAM_1H_BLADE', startup: 55,  active: 75,  lock: 55,  cancel: 140, vx: 155, hitstop: 2  },
+  katana:    { fam: 'FAM_1H_BLADE', startup: 65,  active: 80,  lock: 65,  cancel: 135, vx: 165, hitstop: 3  },
+  longsword: { fam: 'FAM_1H_BLADE', startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, hitstop: 4  },
+  odachi:    { fam: 'FAM_1H_BLADE', startup: 155, active: 75,  lock: 145, cancel: 85,  vx: 120, hitstop: 7  },
+  claymore:  { fam: 'FAM_2H_HEAVY', startup: 175, active: 75,  lock: 165, cancel: 75,  vx: 130, hitstop: 8  },
+  hammer:    { fam: 'FAM_2H_HEAVY', startup: 220, active: 65,  lock: 210, cancel: 65,  vx: 65,  hitstop: 11 },
 };
 
 const canvas = document.getElementById('stage');
@@ -113,12 +120,15 @@ let curAnim = null;
 let playing = true;
 let kfIdx = 0;
 let tickInKf = 0;
+let hitstopLeft = 0;
+let hitTriggered = false;
+let dummyRecoil = 0;
 let accum = 0;
 let heroX = 240;
 let heroZ = 0;
 let lastTime = performance.now();
 
-const mod = { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, fps: 100 };
+const mod = { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, hitstop: 4, fps: 100 };
 
 function scaledFrames(fr) {
   let pct = 100;
@@ -129,9 +139,25 @@ function scaledFrames(fr) {
   return Math.max(1, Math.round(fr.base_frames * pct / 100));
 }
 
-function drawSprite(rows, bottomX, bottomY, scale, alpha=1.0) {
+function getAnchorX(fr) {
+  if (typeof fr.anchor_x === 'number') return fr.anchor_x;
+  const rows = fr.rows, h = rows.length, w = rows[0].length;
+  let minX = w, maxX = -1;
+  for (let y = Math.max(0, h - 5); y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (rows[y][x] !== '.') {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+  }
+  return maxX >= 0 ? Math.round((minX + maxX) / 2) : Math.round(w / 2);
+}
+
+function drawSprite(rows, bottomX, bottomY, scale, anchorX, alpha=1.0, whiteFlash=false) {
   const h = rows.length, w = rows[0].length;
-  const x0 = Math.round(bottomX - (w * scale) / 2);
+  const ax = (typeof anchorX === 'number') ? anchorX : Math.round(w / 2);
+  const x0 = Math.round(bottomX - ax * scale);
   const y0 = Math.round(bottomY - h * scale);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -140,7 +166,7 @@ function drawSprite(rows, bottomX, bottomY, scale, alpha=1.0) {
     for (let x = 0; x < w; x++) {
       const col = PAL[r[x]];
       if (col) {
-        ctx.fillStyle = col;
+        ctx.fillStyle = whiteFlash ? '#ffffff' : col;
         ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
       }
     }
@@ -161,7 +187,7 @@ function renderTimeline() {
     seg.style.background = PHASE_COLOR[fr.phase] || '#888';
     seg.textContent = `${fr.phase[6]}:${durs[i]}f`;
     seg.title = `${fr.sprite_id} (${fr.phase}, ${durs[i]}f)`;
-    seg.onclick = () => { playing = false; document.getElementById('btn-play').textContent = 'Play'; kfIdx = i; tickInKf = 0; renderTimeline(); };
+    seg.onclick = () => { playing = false; document.getElementById('btn-play').textContent = 'Play'; kfIdx = i; tickInKf = 0; hitstopLeft = 0; renderTimeline(); };
     tl.appendChild(seg);
   });
 }
@@ -169,12 +195,17 @@ function renderTimeline() {
 function drawScene() {
   const scale = 4;
   const groundY = 250;
+  const shakeX = (hitstopLeft > 0) ? ((hitstopLeft % 2 === 0 ? 1 : -1) * Math.min(6, Math.ceil(mod.hitstop * 0.6))) : 0;
+  const shakeY = (hitstopLeft > 0 && mod.hitstop >= 7) ? ((hitstopLeft % 3 === 0 ? 1 : -1) * 2) : 0;
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
   ctx.fillStyle = '#13202a';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
 
   // Floor grid & 40px height guide
   ctx.fillStyle = '#1a2c38';
-  ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+  ctx.fillRect(-10, groundY, canvas.width + 20, canvas.height - groundY + 10);
   ctx.strokeStyle = '#2d4b57';
   ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
   ctx.strokeStyle = 'rgba(136,193,112,0.22)';
@@ -185,23 +216,36 @@ function drawScene() {
   ctx.fillText('40px SPR_HERO_IDLE ceiling', 8, groundY - 40 * scale - 5);
 
   if (indexData && indexData.hero_idle_ref && document.getElementById('chk-idle').checked) {
-    drawSprite(indexData.hero_idle_ref.rows, 110, groundY, scale, 0.9);
+    drawSprite(indexData.hero_idle_ref.rows, 88, groundY, scale, 13, 0.9);
     ctx.fillStyle = '#88c170';
-    ctx.fillText('IDLE 28x40 REF', 68, groundY + 18);
+    ctx.fillText('IDLE 28x40 REF', 44, groundY + 18);
   }
 
-  if (!curAnim) return;
+  if (!curAnim) { ctx.restore(); return; }
   const fr = curAnim.frames[kfIdx];
-  const drawX = document.getElementById('chk-motion').checked ? heroX : 320;
+  const drawX = document.getElementById('chk-motion').checked ? heroX : 260;
   const drawY = groundY - heroZ * scale;
 
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath(); ctx.ellipse(drawX, groundY, 44, 10, 0, 0, Math.PI * 2); ctx.fill();
+  // Dummy target for hitstop feel check
+  if (document.getElementById('chk-hitstop').checked && indexData && indexData.hero_idle_ref) {
+    const dummyX = 395 + dummyRecoil;
+    ctx.fillStyle = 'rgba(0,0,0,0.40)';
+    ctx.beginPath(); ctx.ellipse(dummyX, groundY, 36, 9, 0, 0, Math.PI * 2); ctx.fill();
+    drawSprite(indexData.hero_idle_ref.rows, dummyX, groundY, scale, 13, 0.72, hitstopLeft > 0);
+    if (hitstopLeft > 0) {
+      ctx.fillStyle = '#ffeb70';
+      ctx.fillText(`HITSTOP ${hitstopLeft}f`, dummyX - 30, groundY - 43 * scale);
+    }
+  }
 
-  drawSprite(fr.rows, drawX, drawY, scale, 1.0);
+  // Hero shadow locked directly under character body anchor_x!
+  ctx.fillStyle = 'rgba(0,0,0,0.48)';
+  ctx.beginPath(); ctx.ellipse(drawX, groundY, 38, 9, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Hitbox overlay on active phase
+  const ax = getAnchorX(fr);
+  drawSprite(fr.rows, drawX, drawY, scale, ax, 1.0);
+
+  // Hitbox overlay on active phase (relative to character anchor_x)
   if (document.getElementById('chk-hitbox').checked && fr.phase === 'PHASE_ACTIVE' && curAnim.hitbox) {
     const hb = curAnim.hitbox;
     ctx.strokeStyle = '#ff4c4c';
@@ -213,8 +257,11 @@ function drawScene() {
     ctx.strokeRect(rx, ry, hb.w * scale, hb.h * scale);
   }
 
+  ctx.restore();
+
+  const totalF = curAnim.frames.reduce((s, f) => s + scaledFrames(f), 0);
   document.getElementById('frame-status').textContent =
-    `${curAnim.anim_id} | Keyframe ${kfIdx + 1}/${curAnim.frames.length} (${fr.sprite_id}) | ${fr.phase} | ${fr.w}x${fr.h} | tick ${tickInKf + 1}/${scaledFrames(fr)} | vx=${fr.step_vx} HA=${fr.hyper_armor}`;
+    `${curAnim.anim_id} | KF ${kfIdx + 1}/${curAnim.frames.length} (${fr.phase}) | total=${totalF}f + ${mod.hitstop}f hitstop | anchor_x=${ax}/${fr.w} | vx=${fr.step_vx}`;
 }
 
 function stepLoop(now) {
@@ -224,7 +271,18 @@ function stepLoop(now) {
     accum += dt * 60 * (mod.fps / 100);
     while (accum >= 1.0) {
       accum -= 1.0;
+      if (dummyRecoil > 0) dummyRecoil = Math.max(0, dummyRecoil - 1.5);
+      if (hitstopLeft > 0) {
+        hitstopLeft--;
+        continue;
+      }
       const fr = curAnim.frames[kfIdx];
+      if (fr.phase === 'PHASE_ACTIVE' && !hitTriggered && document.getElementById('chk-hitstop').checked && mod.hitstop > 0) {
+        hitTriggered = true;
+        hitstopLeft = mod.hitstop;
+        dummyRecoil = Math.min(26, 6 + mod.hitstop * 1.8);
+        continue;
+      }
       heroX += fr.step_vx * (mod.vx / 100) * 4;
       heroZ = Math.max(0, heroZ + fr.step_vz);
       tickInKf++;
@@ -233,8 +291,9 @@ function stepLoop(now) {
         kfIdx++;
         if (kfIdx >= curAnim.frames.length) {
           kfIdx = 0;
-          heroX = 260;
+          heroX = 240;
           heroZ = 0;
+          hitTriggered = false;
         }
         renderTimeline();
       }
@@ -244,13 +303,21 @@ function stepLoop(now) {
   requestAnimationFrame(stepLoop);
 }
 
+function syncPresetBadges() {
+  if (!curAnim) return;
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.classList.toggle('other-fam', btn.dataset.fam !== curAnim.family);
+  });
+}
+
 async function selectAnim(entry) {
   const res = await fetch(entry.path, { cache: 'no-store' });
   curAnim = await res.json();
-  kfIdx = 0; tickInKf = 0; heroX = 260; heroZ = 0;
+  kfIdx = 0; tickInKf = 0; heroX = 240; heroZ = 0; hitstopLeft = 0; hitTriggered = false; dummyRecoil = 0;
   document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === entry.anim_id));
   document.getElementById('meta-box').innerHTML =
-    `<b>${curAnim.anim_id}</b><br>Family: ${curAnim.family} (${curAnim.category})<br>Outcome: ${curAnim.hit_outcome}<br>DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg} | Hitstop: ${curAnim.hitstop}f<br>Keyframes: ${curAnim.frames.length}`;
+    `<b>${curAnim.anim_id}</b><br>Family: <b>${curAnim.family}</b> (${curAnim.category})<br>Outcome: ${curAnim.hit_outcome}<br>DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg} | Base Hitstop: ${curAnim.hitstop}f<br>Keyframes: ${curAnim.frames.length}`;
+  syncPresetBadges();
   renderTimeline();
 }
 
@@ -285,16 +352,20 @@ bindSlider('s-active',  'active',  v => v + '%');
 bindSlider('s-lock',    'lock',    v => v + '%');
 bindSlider('s-cancel',  'cancel',  v => v + '%');
 bindSlider('s-vx',      'vx',      v => v + '%');
+bindSlider('s-hitstop', 'hitstop', v => v + 'f');
 bindSlider('s-fps',     'fps',     v => (v / 100).toFixed(1) + 'x');
 
 document.querySelectorAll('[data-preset]').forEach(btn => {
   btn.onclick = () => {
+    document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
     const p = PRESETS[btn.dataset.preset];
-    for (const k of ['startup','active','lock','cancel','vx']) {
+    for (const k of ['startup','active','lock','cancel','vx','hitstop']) {
       mod[k] = p[k];
       document.getElementById('s-' + k).value = p[k];
-      document.getElementById('v-' + k).textContent = p[k] + '%';
+      document.getElementById('v-' + k).textContent = (k === 'hitstop') ? (p[k] + 'f') : (p[k] + '%');
     }
+    kfIdx = 0; tickInKf = 0; heroX = 240; hitstopLeft = 0; hitTriggered = false;
     renderTimeline();
   };
 });
@@ -307,14 +378,14 @@ document.getElementById('btn-play').onclick = () => {
 document.getElementById('btn-prev').onclick = () => {
   if (!curAnim) return;
   playing = false; document.getElementById('btn-play').textContent = 'Play';
-  kfIdx = (kfIdx - 1 + curAnim.frames.length) % curAnim.frames.length; tickInKf = 0; renderTimeline();
+  kfIdx = (kfIdx - 1 + curAnim.frames.length) % curAnim.frames.length; tickInKf = 0; hitstopLeft = 0; renderTimeline();
 };
 document.getElementById('btn-next').onclick = () => {
   if (!curAnim) return;
   playing = false; document.getElementById('btn-play').textContent = 'Play';
-  kfIdx = (kfIdx + 1) % curAnim.frames.length; tickInKf = 0; renderTimeline();
+  kfIdx = (kfIdx + 1) % curAnim.frames.length; tickInKf = 0; hitstopLeft = 0; renderTimeline();
 };
-document.getElementById('btn-reset').onclick = () => { heroX = 260; heroZ = 0; kfIdx = 0; tickInKf = 0; renderTimeline(); };
+document.getElementById('btn-reset').onclick = () => { heroX = 240; heroZ = 0; kfIdx = 0; tickInKf = 0; hitstopLeft = 0; hitTriggered = false; renderTimeline(); };
 
 (async () => {
   try {

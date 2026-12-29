@@ -1,33 +1,33 @@
 # SOUL FIST — Architecture & Design Principles (`principles/redesign.md`)
 
-> **Status:** Active Canonical Architecture (v0.79+). Replaces breakable weapons, shared farmable family scrolls, and 2-button (`J`/`K`) equip-skill menus.
-> **Core Thesis:** **Fixed Character Movesets × Single-Button `J` Arcade Motions × Condensed Chi Ults × Unlimited `Lv.1 → ∞` Skill Growth + Soul Attributes + Diablo Relics × 16-Color Indexed Sprites.**
+> **Status:** Active Canonical Architecture (v0.80+). Replaces breakable weapons, shared farmable family scrolls, `fdfJ`, and 2-button (`J`/`K`) equip-skill menus.
+> **Core Thesis:** **Archetype-First Roster × Fixed Character Movesets × Single-Button `J` Arcade Motions (`dfJ`/`duJ`/`ffJ` + `dfdfJ`/`duduJ` Ults) × Unlimited `Lv.1 → ∞` Skill Growth + Soul Attributes + Diablo Relics × 16-Color Indexed Sprites.**
 
 ---
 
 ## 1. Core Pillars
 
-### 1.1 Playable Character Roster (Permanent Signature Identity)
-- Players choose from a roster of **iconic playable characters** (`O(6–10)` fighters), each with a **permanent, unbreakable weapon/style** and **100% bespoke fixed moveset** (no generic shared filler skills).
-- Initial showcase roster:
-  - **KUROGAMI (黑神)** (`CHAR_KURO`) — *Iori Yagami / 八神庵*-inspired feral cursed-flame claw fighter (first locked prototype).
-  - **KAI** (`CHAR_KAI`) — *Street Fighter Ryu*-inspired balanced karateka (pending per-character skill-upgrade review).
-  - **SHION** (`CHAR_SHION`) — *Ukyo Tachibana / 橘右京*-inspired glass-cannon iaido ronin (pending per-character skill-upgrade review).
+### 1.1 Playable Character Roster (Archetype-First Permanent Identity)
+- **Archetype / Role First (Core Principle):** Before designing a single skill, define each character's unmistakable **combat role & place in the roster** so every fighter plays a different game:
+  - **KUROGAMI (黑神)** (`CHAR_KURO`) — ***Damage & Combo Assassin*** (*Iori Yagami*-inspired): explosive burst, aggressive forward rushdown, bullet-time combo extension, screen-nuke super.
+  - **SHION (紫苑)** (`CHAR_SHION`) — ***Long-Range Iai Cleaver & Zoner*** (*Ukyo Tachibana*-inspired): full-screen horizontal draw reach, flame-swallow arcs, phase-through afterimage cuts, resheath-detonation super.
+  - **KAI (凯)** (`CHAR_KAI`) — ***All-Rounder Bruiser & Poise Breaker*** (*Ryu*-inspired): rock-solid fundamentals, fireball/anti-air/hurricane versatility, guard-shattering pressure, beam-cannon super.
 - **Distinct Character Physics:** Each character owns their own walk speed, jump height, gravity, HP, base poise, and weight.
 
-### 1.2 Single-Button `J` Controls & Condensed Chi Ults
+### 1.2 Single-Button `J` Controls & Condensed Chi Ults (No `fdfJ`)
 - **Sacred Muscle Memory (Zero Equip-Skill Menu):** Every character has a **fixed, permanent moveset** displayed on a single **Character & Skill Sheet** — no skill-scroll farming, no slot-swapping menus.
+- **No `fdfJ` in 2.5D Belt-Scrollers:** `→↓→+J` drags characters downward off their Z-lane and is **removed globally from all characters**.
 - **Inputs (`J` Attack + Jump `L`/`Space` + D-Pad):**
   - **`J → J → J`:** 3-hit basic combo (`Air + J` default aerial strike).
-  - **Core CHI Skills (3–4 per fighter, normal slowly-regenerating CHI):**
-    - `dfJ` (`↓→+J`) — Projectile / long-range poke
-    - `fdfJ` (`→↓→+J`) — Dragon Punch / rising anti-air
-    - `ffJ` (`→→+J`) — Dash / blink / rush
-    - `duJ` (`↓↑+J`) — Command grab / tactical breaker
+  - **3 Core CHI Skills (normal slowly-regenerating CHI):**
+    - `dfJ` (`↓→+J`) — Projectile / long-range horizontal strike
+    - `duJ` (`↓↑+J`) — Rising anti-air / vertical arc
+    - `ffJ` (`→→+J`) — Forward rush / dash / spinning advance
   - **Condensed Chi Ults (1–2 per fighter, `~30f` generous input buffer):**
     - `dfdfJ` (`↓→↓→+J`, **Ult 1**) and optional `duduJ` (`↓↑↓↑+J`, **Ult 2**).
     - Fueled strictly by **Condensed Chi** (Super Gauge) accumulated *only* by landing hits or taking damage.
-  - **Optional Air Skills (`Air + dfJ / fdfJ / ffJ / duJ`):** Iconic aerial techniques for characters that have them.
+    - Cast with a classic **KOF/arcade super-freeze (screen darken + brief time pause)**.
+  - **Optional Air Skills (`Air + dfJ / duJ / ffJ`):** Included *only* when it genuinely serves the character's archetype (never filler).
 
 ### 1.3 Unlimited Progression (Shining Soul II × Diablo — 20+ Area Endless Grinding)
 1. **Unlimited Soul-Style Base Attributes:** Spend XP/Souls at Bonfires on **`VIT`** (HP/Poise), **`STR`** (Melee/Guard Break), **`AGI`** (Move/Attack Speed/Crit), and **`CHI`** (Chi Cap/Skill Power). Leaving `VIT = 1` enables true glass-cannon (`脆皮`) builds.

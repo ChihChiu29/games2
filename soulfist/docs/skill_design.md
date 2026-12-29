@@ -30,13 +30,14 @@ All skills trigger via classic arcade directional motions + **`J`**, buffered th
 | Motion | Resource | Role |
 |---|---|---|
 | `J → J → J` | Free | 3-hit character basic combo (`Air + J` default air strike) |
-| `dfJ` (`↓→ + J`) | **CHI** | Projectile / long-range slash / floor wave |
-| `fdfJ` (`→↓→ + J`) | **CHI** | Classic Dragon Punch / rising anti-air |
-| `ffJ` (`→→ + J`) | **CHI** | Blink / flash-step / dash-rush |
-| `duJ` (`↓↑ + J`) | **CHI** | Command grab / tactical guard-breaker |
-| `dfdfJ` (`↓→↓→ + J`) | **CONDENSED CHI (ULT 1)** | Signature high-impact Super (built only via dealing/taking damage) |
-| `duduJ` (`↓↑↓↑ + J`) | **CONDENSED CHI (ULT 2)** | Optional secondary Super (character-dependent) |
-| `Air + dfJ` *(etc.)* | **CHI** | Optional character-specific aerial skill |
+| `dfJ` (`↓→ + J`) | **CHI** | Projectile / long-range horizontal cleave / floor wave |
+| `duJ` (`↓↑ + J`) | **CHI** | Rising anti-air / vertical arc launcher |
+| `ffJ` (`→→ + J`) | **CHI** | Forward rush / dash-grab / spinning advance |
+| `dfdfJ` (`↓→↓→ + J`) | **CONDENSED CHI (ULT 1)** | Signature Super with screen-darken + time-pause flash (`Lv.10+` MAX evolution!) |
+| `duduJ` (`↓↑↓↑ + J`) | **CONDENSED CHI (ULT 2)** | Optional tactical/combo Super (character-dependent) |
+| `Air + dfJ / duJ` | **CHI** | Optional aerial skill only when it fits the character's archetype |
+
+> **Global Ergonomic Rule (v0.80):** `fdfJ` (`→↓→+J`) is permanently banned from all characters because it causes unintended downward Z-lane drift in a 2.5D belt-scroller.
 
 ### Motion Rules
 - **Gesture-to-Physics Coherence:** The motion MUST match what the character's body does. Never bind a stationary 360° burst to `→→`, and never bind a horizontal dash to `↓↑`.

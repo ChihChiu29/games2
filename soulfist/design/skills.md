@@ -1,44 +1,51 @@
 # SOUL FIST — Fixed Character Movesets & Unlimited Skill Growth (`design/skills.md`)
 
-> **Governing Principles:** [`principles/redesign.md`](../principles/redesign.md) & [`docs/skill_design.md`](../docs/skill_design.md) (v0.79+).
-> **Architecture:** **Fixed Character Movesets** (zero skill-scroll farming, zero equip-skill menu) + **Single-Button `J` Arcade Motions** (`dfJ`, `fdfJ`, `ffJ`, `duJ`, `dfdfJ` Ult 1, optional `duduJ` Ult 2, optional `Air+dfJ`) + **Unlimited `Lv.1 → ∞` Per-Skill Focus** + **Soul Attributes (`VIT`/`STR`/`AGI`/`CHI`)** + **Diablo Relics**.
-> **Review Rule:** Each character's skill kit & unlimited upgrade foci are reviewed and locked one character at a time before implementation.
+> **Governing Principles:** [`principles/redesign.md`](../principles/redesign.md) & [`docs/skill_design.md`](../docs/skill_design.md) (v0.80+).
+> **Architecture:** **Archetype-First Roster** + **Fixed Character Movesets** (zero skill-scroll farming, zero equip-skill menu, zero `fdfJ`) + **Single-Button `J` Arcade Motions** (`dfJ`, `duJ`, `ffJ`, `dfdfJ` Ult 1, `duduJ` Ult 2) + **Unlimited `Lv.1 → ∞` Per-Skill Focus** + **Soul Attributes (`VIT`/`STR`/`AGI`/`CHI`)** + **Diablo Relics**.
 
 ---
 
-## Part 1: Locked Character Kits (v0.79+)
+## Part 1: Locked Core Trio (v0.80)
 
-### KUROGAMI (黑神) (`CHAR_KURO` — *Iori Yagami / 八神庵*-inspired) — **LOCKED**
+### 1. KUROGAMI (黑神) (`CHAR_KURO` — *Damage & Combo Assassin*, *Iori Yagami*-inspired)
 
 | Input | Resource | Skill ID | Anim ID | Name | Combat Job | Unlimited `Lv.1 → ∞` Upgrade Focus |
 |---|---|---|---|---|---|---|
 | `J-J-J` | Free | `BASIC_KURO_CLAW` | `kuro_r1_rake/backclaw/xrend` | **Violet Claw Combo** | 3-hit bread-and-butter (`Air+J` air claw) | Scales with `STR` / `AGI` |
-| `dfJ` | **CHI** (22) | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: Dark Crescent** (百八式·暗勾手) | Full-screen ground OTG flame wave | **Wild Wave Paths & Count:** straight OTG wave → sinusoidal Z-lane weaving twin waves → outward-spiraling / circular flame waves |
-| `fdfJ` | **CHI** (26) | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: Oni Blaze** (百式·鬼燃烧) | Invuln anti-air flame uppercut | **Horizontal Sweep + Raw Damage + Flame Color Shift:** sweeps further across lane, huge damage scaling, flames burn hotter (`Violet → Crimson → White-Hot → Blue Plasma`) |
-| `ffJ` | **CHI** (20) | `SK_KURO_PHANTOM_GALE` | `kuro_sk_shadow_step` | **Phantom Gale** (屑风) | Instant behind-enemy blink + **Bullet-Time** (`0.35×` enemy speed) | **Slow-Mo Duration + Backstab Crit ×:** longer enemy slowdown window & higher backstab crit multiplier (`2× → 5×+`) + shadow decoy burst |
-| `duJ` | **CHI** (28) | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: Dusk Moon** (二百十二式·琴月阴) | Armored **UNBLOCKABLE** rush-grab → ground detonation | **Sprint Distance & Detonation AoE:** full-lane predator sprint-grab whose ground blast nukes surrounding crowds |
-| `dfdfJ` | **ULT** (100 Condensed Chi) | `ULT_KURO_EIGHT_MAIDENS` | `kuro_sk_blitz` + `kuro_sig_dusk_moon` | **1211th: Eight Maidens** (禁千二百十一式·八稚女) | Screen-crossing dash-grab slash storm + violet flame pillar nuke | **Slash Count & Final Nuke Radius:** `8 → 16 → 28+` rapid anime slashes ending in a screen-shaking violet pillar explosion |
-| `Air+dfJ` | **CHI** (22) | `AIR_KURO_LILY_HEEL` | `kuro_sk_meteor_drop` | **Lily Heel** (百合折) *(Live Feel Test)* | Mid-air cross-up dive & pavement bounce | **Crater Radius & Bounce Height:** larger impact shockwave & higher juggle bounce |
+| `dfJ` | **CHI** (22) | `SIG_KURO_DARK_HOOK` | `kuro_sig_dark_hook` | **108th: Dark Crescent** (百八式·暗勾手) | Full-screen ground OTG flame wave (**no enemy-seeking**) | **Geometric Wild Wave Paths & Count:** straight OTG wave → `Lv.3+` sinusoidal Z-lane weaving → `Lv.10+` outward-spiraling / circular flame waves |
+| `duJ` | **CHI** (26) | `SIG_KURO_ONI_BLAZE` | `kuro_sig_oni_blaze` | **100th: Oni Blaze** (百式·鬼燃烧) | Invuln rising anti-air flame uppercut | **Width + Height + Knockback Launch + Flame Heat:** scales both flame width & height, launches enemies dramatically further/higher, raw damage & color shift (`Violet → Crimson → White-Hot → Blue Plasma`) |
+| `ffJ` | **CHI** (28) | `SIG_KURO_DUSK_MOON` | `kuro_sig_dusk_moon` | **212th: Dusk Moon** (二百十二式·琴月阴) | Armored **UNBLOCKABLE** rush-grab that **hits/drags ALL enemies along the path** | **Sprint Path & Burning Ground Trail:** longer rush path + bigger crowd slam + **lingering ground-burn fire zones & burn DoT ticks** |
+| `dfdfJ` | **ULT 1** (100 Condensed Chi) | `ULT_KURO_EIGHT_MAIDENS` | `kuro_sk_blitz` + `kuro_sig_dusk_moon` | **1211th: Eight Maidens** (禁千二百十一式·八稚女) | **KOF Super-Freeze** (screen darken + time pause) dash-grab X-slash storm + pillar nuke | **Slash Count & KOF '97 MAX Evolution:** `8 → 16+` anime X-slashes; at **`Lv.10+`** upgrades to **MAX Super (rapid ground-hammering slams + massive pillar nuke)** |
+| `duduJ` | **ULT 2** (100 Condensed Chi) | `ULT_KURO_PHANTOM_GALE` | `kuro_sk_shadow_step` | **Phantom Gale** (屑风) | Instant behind-enemy blink + **Bullet-Time Slowdown (`0.32×`)** combo starter | **Bullet-Time Duration + Backstab Crit ×:** longer enemy slowdown window, higher backstab crit (`2× → 8×+`), & `Lv.5+` exploding shadow decoy |
 
 ---
 
-## Part 2: Pending Per-Character Review (KAI, SHION, Roster Archive)
+### 2. SHION (紫苑) (`CHAR_SHION` — *Long-Range Iai Cleaver & Precision Zoner*, *Ukyo Tachibana*-inspired)
 
-> *KAI (`CHAR_KAI`) and SHION (`CHAR_SHION`) will be reviewed and converted to the v0.79 `J`-only Fixed Moveset + Unlimited Focus format one by one after Kurogami is locked in.*
+| Input | Resource | Skill ID | Anim ID | Name | Combat Job | Unlimited `Lv.1 → ∞` Upgrade Focus |
+|---|---|---|---|---|---|---|
+| `J-J-J` | Free | `BASIC_SHION_IAI` | `shion_r1_draw/return/flash_cut` | **Snow-Draw Combo** | 3-hit long-reach katana combo (`Air+J` air cut) | Scales with `STR` / `AGI` |
+| `dfJ` | **CHI** (24) | `SIG_SHION_HORIZON` | `shion_sig_horizon_draw` | **Horizon Draw** (横斩) | Razor horizontal iai cleave with scaled 16-color slash-arc VFX | **Slash Beam Length (`58px → Full-Screen 320px+`):** grows a crisp 16-color horizontal slash-arc beam across the entire screen (never stretches Shion's sprite) |
+| `duJ` | **CHI** (26) | `SIG_SHION_SWALLOW` | `shion_sig_swallow` | **Swallow Return** (燕返) | Leaping fiery-gold & ice crescent arc (works Ground & Air!) | **Arc Radius & Flame-Swallow Echoes:** huge sweeping crescent + `Lv.4+` twin/triple delayed fiery swallow arcs |
+| `ffJ` | **CHI** (24) | `SIG_SHION_PHANTOM` | `shion_sig_phantom_step` | **Afterimage Step-Cut** (残像踏前斩) | Invuln phase-through dash slicing every enemy along the line | **Dash Distance & Afterimage Echo Cuts:** dashes `95 → 220px+` through crowds leaving `1 → 4+` delayed pale afterimage slashes |
+| `dfdfJ` | **ULT 1** (100 Condensed Chi) | `ULT_SHION_MOONLIT` | `shion_ult_moonlit` | **Moonlit Sever** (秘剑·月华断) | **Super-Freeze** screen-wide moonlit dimension cut + resheath detonation | **Cut Count & Screen-Wide Cleave:** `4 → 12+` crisscrossing icy-gold slash lines across the lane that all detonate when Shion clicks his katana back into the scabbard |
+| `duduJ` | **ULT 2** (100 Condensed Chi) | `ULT_SHION_MIRROR` | `shion_sk_counter` | **Mirror Stance** (无心·镜反) | Serene counter-draw stance → time-freeze riposte flurry | **Counter Flurry & Shockwave Width:** absorbing any hit triggers instant time-stop rapid iai flurry with massive scaling cleave width |
 
-### KAI (`CHAR_KAI` — `FAM_UNARMED`, *Street Fighter Ryu*-inspired) *(Legacy Reference — Pending Review)*
-| # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
-|---:|---|---|---|---|---|---:|---|---:|---|
-| 1 | `SIG_KAI_HADOU` | `kai_sig_hadou` | **HADOU PULSE** (波动拳) | `GROUND` | `dfJ` | 24 | `PROJECTILE` (Mid) | 26 | Classic two-handed karate chi thrust firing a fast mid-height cyan-blue energy sphere straight across the lane (clashes with & destroys enemy fireballs). |
-| 2 | `SIG_KAI_SHORYU` | `kai_sig_shoryu` | **RISING DRAGON** (升龙拳) | `GROUND` | `duJ` | 28 | `LAUNCH` (Anti-Air) | 48 | Invulnerable-startup vertical corkscrew dragon uppercut wrapped in cyan-white chi (`z +40px`); premier anti-air launcher. |
-| 3 | `SIG_KAI_HURRICANE` | `kai_sig_hurricane` | **HURRICANE KICK** (旋风腿) | `BOTH` | `ffK` | 26 | `MULTI_HIT` (360°) | 36 | Iconic hovering horizontal spinning tornado kick (`z +14px`) crossing the lane to shred crowds & pass over low attacks. |
+---
 
-### SHION (`CHAR_SHION` — `FAM_1H_BLADE`, *Ukyo Tachibana / 橘右京*-inspired) *(Legacy Reference — Pending Review)*
-| # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |
-|---:|---|---|---|---|---|---:|---|---:|---|
-| 1 | `SIG_SHION_SWALLOW` | `shion_sig_swallow` | **SWALLOW RETURN** (燕返) | `AIR_ONLY` | `dfJ` | 28 | `KNOCKDOWN` (Arc) | 44 | Iconic mid-air flaming-ice swallow crescent; hangs briefly in a graceful arc while carving a sweeping 180° air-to-ground slash. |
-| 2 | `SIG_SHION_RETURN_EDGE` | `shion_sig_return_edge` | **SECRET BLADE: RETURN EDGE** (秘剑·回锋斩) | `GROUND` | `duK` | 26 | `MULTI_HIT` → `GUARD_BREAK` | 52 | Whip-fast forward draw-cut that snaps immediately into a reverse-grip backhand return slash, shattering guards on the 2nd cut. |
-| 3 | `SIG_SHION_PHANTOM_STEP` | `shion_sig_phantom_step` | **AFTERIMAGE STEP-CUT** (残像踏前斩) | `GROUND` | `ffJ` | 26 | `EVADE` + `STUN` | 34 | Phases `58px` forward leaving a pale afterimage decoy (`10f` invuln) before delivering a razor horizontal iai slash through the lane. |
+### 3. KAI (凯) (`CHAR_KAI` — *All-Rounder Bruiser & Poise Breaker*, *Street Fighter Ryu*-inspired)
+
+| Input | Resource | Skill ID | Anim ID | Name | Combat Job | Unlimited `Lv.1 → ∞` Upgrade Focus |
+|---|---|---|---|---|---|---|
+| `J-J-J` | Free | `BASIC_KAI_KARATE` | `kai_r1_jab/cross/uppercut` | **Dragon Karate Combo** | 3-hit high-poise martial combo (`Air+J` flying kick) | Scales with `STR` / `AGI` |
+| `dfJ` | **CHI** (22) | `SIG_KAI_HADOU` | `kai_sig_hadou` | **Hadou Pulse** (波动拳) | Classic straight cyan energy blast (destroys enemy fireballs) | **Orb Size, Piercing & Multi-Hit Shockwave:** grows from single orb into a massive piercing multi-hit cyan energy wave |
+| `duJ` | **CHI** (26) | `SIG_KAI_SHORYU` | `kai_sig_shoryu` | **Rising Dragon** (升龙拳) | Invuln corkscrew vertical uppercut & premier poise breaker | **Height, Spiral Multi-Hits & Guard Shatter:** `1 → 3 → 6+` rising cyan-white spiral hits with massive launch & instant Elite guard-break |
+| `ffJ` | **CHI** (24) | `SIG_KAI_HURRICANE` | `kai_sig_hurricane` | **Hurricane Kick** (旋风腿) | Hovering spinning tornado kick passing over low attacks | **Spin Distance & 360° Vacuum Vortex:** travels further across the lane while pulling nearby enemies into the multi-hit tornado |
+| `dfdfJ` | **ULT 1** (100 Condensed Chi) | `ULT_KAI_SHINKU` | `kai_ult_shinku` | **Shinku Hadou Cannon** (真空波动炮) | **Super-Freeze** sustained full-screen cyan-white laser beam | **Beam Thickness & Hit Count:** `8 → 24+` blazing full-screen cannon ticks that shred crowds & push bosses across the stage |
+
+---
+
+## Part 2: Roster Archive (Future Characters)
 
 ### ALDRIC (`CHAR_ALDRIC` — `FAM_1H_BLADE`, *Iron Vanguard Knight*)
 | # | Skill ID | Anim ID | Name | Context | Default Slot | Chi | Outcome | Poise | Mechanical Identity |

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { DailyStepsChart } from '../components/DailyStepsChart';
 import { PetSprite } from '../components/PetSprite';
+import { SurfaceCard } from '../components/ui';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { COLORS, fmtNum, rankBadgeBg, styles } from '../theme';
@@ -46,15 +47,15 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
         {historySub === 0 ? (
           (state.roomHistory?.weeks ?? []).length === 0 ? (
-            <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
+            <SurfaceCard style={{ alignItems: 'center', paddingVertical: 24 }}>
               <Text style={{ fontSize: 28 }}>🏆</Text>
               <Text style={[styles.mutedText, { marginTop: 6 }]}>
                 {t3(lang, 'No past weekly rankings yet!', '目前還沒有歷史週榜紀錄喔！', '아직 지난 주간 랭킹 기록이 없어요!')}
               </Text>
-            </View>
+            </SurfaceCard>
           ) : (
             (state.roomHistory?.weeks ?? []).map(w => (
-              <View key={w.weekStart} style={[styles.card, { marginBottom: 10 }]}>
+              <SurfaceCard key={w.weekStart} style={{ marginBottom: 10 }}>
                 <Text style={styles.sectionTitle}>📅 {w.weekStart} ~ {w.weekEnd}</Text>
                 {(w.rankings ?? []).map(r => {
                   const live = players.find(p => p.userId === r.userId);
@@ -85,12 +86,12 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                     </View>
                   );
                 })}
-              </View>
+              </SurfaceCard>
             ))
           )
         ) : (
           <>
-            <View style={[styles.card, styles.rowBetween, { marginBottom: 10 }]}>
+            <SurfaceCard variant="featured" tape="left" style={[styles.rowBetween, { marginBottom: 10 }]}>
               <View style={[styles.rowCenter, { flex: 1 }]}>
                 <PetSprite
                   avatarType={state.profile.avatarType}
@@ -113,7 +114,7 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                   </View>
                 )}
               </View>
-            </View>
+            </SurfaceCard>
 
             <DailyStepsChart
               days={state.dailyHistory?.days ?? []}
@@ -126,10 +127,10 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
             />
 
             {(state.dailyHistory?.days ?? []).slice(-30).reverse().map(d => (
-              <View key={d.date} style={[styles.card, styles.rowBetween, { marginBottom: 6, paddingVertical: 10 }]}>
+              <SurfaceCard key={d.date} style={[styles.rowBetween, { marginBottom: 6, paddingVertical: 10 }]}>
                 <Text style={styles.playerName}>{d.steps >= 10_000 ? '🔥' : '🐾'} {d.date}</Text>
                 <Text style={styles.scoreText}>👣 {fmtNum(d.steps)}</Text>
-              </View>
+              </SurfaceCard>
             ))}
           </>
         )}

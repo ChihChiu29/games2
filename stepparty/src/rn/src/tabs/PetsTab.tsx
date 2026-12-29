@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
+import { ProgressBar, SurfaceCard } from '../components/ui';
 import { useDialog } from '../dialogs/DialogHost';
 import { GachaResultDialog, GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -160,7 +161,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
         <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
           {/* Exclusive Pets */}
           {exclusiveSkins.length > 0 && (
-            <View style={[styles.card, { marginBottom: 10 }]}>
+            <SurfaceCard style={{ marginBottom: 10 }}>
               <Text style={styles.sectionTitle}>
                 ✨ {t3(lang, 'Exclusive', '限定專屬', '한정 펫')} ({exclusiveSkins.length})
               </Text>
@@ -180,11 +181,11 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   />
                 ))}
               </View>
-            </View>
+            </SurfaceCard>
           )}
 
           {/* Unlocked Gacha Pets */}
-          <View style={[styles.card, { marginBottom: 10 }]}>
+          <SurfaceCard style={{ marginBottom: 10 }}>
             <Text style={styles.sectionTitle}>
               ⭐ {t3(lang, 'Unlocked Pets', '已解鎖寵物', '보유한 펫')} ({regularUnlocked.length})
             </Text>
@@ -210,10 +211,10 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 ))}
               </View>
             )}
-          </View>
+          </SurfaceCard>
 
           {/* Starter Pets + Custom Photo Avatar */}
-          <View style={styles.card}>
+          <SurfaceCard>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>🐾 {t3(lang, 'Starter Pets', '基本角色', '기본 펫')}</Text>
               <TouchableOpacity style={styles.actionPill} onPress={onPickCustomAvatar}>
@@ -253,7 +254,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 );
               })}
             </View>
-          </View>
+          </SurfaceCard>
         </ScrollView>
       )}
 
@@ -268,25 +269,14 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       {sub === 0 && (
         <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
           {/* Toy Gashapon Capsule Machine Cabinet */}
-          <View
-            style={[
-              styles.card,
-              {
-                padding: 0,
-                overflow: 'hidden',
-                backgroundColor: '#FFF8EC',
-                borderColor: '#F3B497',
-                borderBottomColor: '#DF8B68',
-              },
-            ]}
-          >
+          <SurfaceCard variant="goal" noPadding>
             {/* Festive Machine Canopy */}
             <View
               style={{
                 backgroundColor: COLORS.coral,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
-                borderBottomWidth: 3,
+                borderBottomWidth: 2,
                 borderBottomColor: COLORS.coralDark,
               }}
             >
@@ -317,16 +307,9 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
 
             {/* Capsule Dome Window + Step Meter + Chunky Crank Button */}
             <View style={{ padding: 14 }}>
-              <View
-                style={{
-                  backgroundColor: '#FFFDF9',
-                  borderRadius: 16,
-                  borderWidth: 1.5,
-                  borderColor: '#EED8C2',
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  marginBottom: 8,
-                }}
+              <SurfaceCard
+                variant="inset"
+                style={{ paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 }}
               >
                 <View style={styles.rowBetween}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.espresso }}>
@@ -336,19 +319,15 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                     {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}
                   </Text>
                 </View>
-                <View style={[styles.progressTrack, { marginTop: 6, height: 14, borderRadius: 9 }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        height: 12,
-                        width: `${Math.min(100, Math.max(3, Math.round((activeStepsIntoTicket / activeStepsPerDraw) * 100)))}%`,
-                        backgroundColor: COLORS.coral,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
+                <ProgressBar
+                  variant="compact"
+                  progress={activeStepsIntoTicket / activeStepsPerDraw}
+                  fillColor={COLORS.coral}
+                  height={14}
+                  minPct={3}
+                  style={{ marginTop: 6 }}
+                />
+              </SurfaceCard>
               <Animated.View style={{ transform: [{ scale: drawPulse }] }}>
                 <TouchableOpacity
                   disabled={activeAvailableTickets <= 0 || isDrawingAny}
@@ -365,9 +344,9 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 </TouchableOpacity>
               </Animated.View>
             </View>
-          </View>
+          </SurfaceCard>
 
-          <View style={[styles.card, { marginTop: 10 }]}>
+          <SurfaceCard style={{ marginTop: 10 }}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
                 {activeSeason.themeIcon} {t3(lang, 'Current Banner', '當期扭蛋角色', '이번 배너 펫')}
@@ -413,13 +392,13 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 );
               })}
             </View>
-          </View>
+          </SurfaceCard>
         </ScrollView>
       )}
 
       {sub === 2 && (
         <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
-          <View style={styles.card}>
+          <SurfaceCard>
             <Text style={styles.sectionTitle}>
               🎒 {t3(lang, 'Snacks Bag', '點心袋', '간식 가방')} ({totalSnacks})
             </Text>
@@ -463,7 +442,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                 })}
               </View>
             )}
-          </View>
+          </SurfaceCard>
         </ScrollView>
       )}
     </View>

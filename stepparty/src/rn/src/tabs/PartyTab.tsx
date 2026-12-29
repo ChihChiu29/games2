@@ -1,9 +1,9 @@
 import React from 'react';
-import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { SKETCH_BRUSH_RULE_URI, SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
+import { ProgressBar, SectionHeader, SurfaceCard } from '../components/ui';
 import { useDialog } from '../dialogs/DialogHost';
 import { FriendVisitDialog } from '../dialogs/FriendVisitDialog';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -80,55 +80,26 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   return (
     <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       {/* Room Card with Countdown & Step Source Pill */}
-      <View style={[styles.card, styles.roomCardHighlight, getUiTheme() === 'sketch' && { marginTop: 6, overflow: 'visible' }]}>
-        {getUiTheme() === 'sketch' && (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -11,
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <Image
-              source={{ uri: SKETCH_WASHI_TAPE_URI }}
-              resizeMode="contain"
-              style={{
-                width: 96,
-                height: 20,
-                transform: [{ rotate: '-1.8deg' }],
+      <SurfaceCard variant="featured" tape="left">
+        <SectionHeader
+          large
+          accent
+          title={`🏃 ${t3(lang, `Room ${state.profile.roomId || '—'}`, `房間 ${state.profile.roomId || '—'}`, `방 ${state.profile.roomId || '—'}`)}`}
+          right={
+            <TouchableOpacity
+              style={styles.statusChip}
+              onPress={() => {
+                if (state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION') {
+                  PawPartyBridge.requestHealthConnect();
+                } else {
+                  PawPartyBridge.syncSteps();
+                }
               }}
-            />
-          </View>
-        )}
-        <View style={styles.rowBetween}>
-          <Text style={styles.roomTitle}>
-            🏃 {t3(lang, `Room ${state.profile.roomId || '—'}`, `房間 ${state.profile.roomId || '—'}`, `방 ${state.profile.roomId || '—'}`)}
-          </Text>
-          <TouchableOpacity
-            style={styles.statusChip}
-            onPress={() => {
-              if (state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION') {
-                PawPartyBridge.requestHealthConnect();
-              } else {
-                PawPartyBridge.syncSteps();
-              }
-            }}
-          >
-            <Text style={styles.statusChipText}>{stepSourceBadge}</Text>
-          </TouchableOpacity>
-        </View>
-        {getUiTheme() === 'sketch' && (
-          <View pointerEvents="none" style={{ marginTop: 4, marginBottom: 2 }}>
-            <Image
-              source={{ uri: SKETCH_BRUSH_RULE_URI }}
-              resizeMode="stretch"
-              style={{ width: 132, height: 10, opacity: 0.72 }}
-            />
-          </View>
-        )}
+            >
+              <Text style={styles.statusChipText}>{stepSourceBadge}</Text>
+            </TouchableOpacity>
+          }
+        />
         {state.roomCurrent && (
           <View style={[styles.rowBetween, { marginTop: 6, flexWrap: 'wrap', gap: 4 }]}>
             <Text style={styles.mutedText}>
@@ -148,57 +119,31 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
             </Text>
           </TouchableOpacity>
         )}
-      </View>
+      </SurfaceCard>
 
-      {/* Weekly Room Co-op Goal — Warm Frosted Glass Treasure Trail */}
+      {/* Weekly Room Co-op Goal */}
       {state.roomCurrent && players.length > 0 && (
-        <View
-          style={[
-            styles.card,
-            {
-              marginTop: 10,
-              backgroundColor: coopClaimed || coopProgress >= 1 ? 'rgba(226, 255, 242, 0.64)' : 'rgba(255, 250, 240, 0.62)',
-              borderColor: 'rgba(255, 255, 255, 0.90)',
-              borderBottomColor: 'rgba(255, 255, 255, 0.56)',
-            },
-          ]}
+        <SurfaceCard
+          variant={coopClaimed || coopProgress >= 1 ? 'goalDone' : 'goal'}
+          style={{ marginTop: 10 }}
         >
-          <View style={styles.rowBetween}>
-            <Text style={styles.sectionTitle}>
-              🏔️ {t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}
-            </Text>
-            <View style={[styles.chip, coopClaimed && styles.chipDone]}>
-              <Text style={[styles.chipText, coopClaimed && styles.chipTextDone]}>
-                {coopClaimed
-                  ? t3(lang, '✅ Claimed!', '✅ 已領取！', '✅ 수령 완료!')
-                  : t3(lang, '🎁 +1 Pull · 2 Snacks', '🎁 +1 抽 · 2 點心', '🎁 뽑기 +1 · 간식 2')}
-              </Text>
-            </View>
-          </View>
-          <View
-            style={[
-              styles.progressTrack,
-              {
-                height: 16,
-                borderRadius: 10,
-                backgroundColor: '#F3E5CC',
-                borderColor: '#E5CFA8',
-                justifyContent: 'center',
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  height: 14,
-                  width: `${Math.min(100, Math.max(3, Math.round(coopProgress * 100)))}%`,
-                  backgroundColor: coopClaimed || coopProgress >= 1 ? COLORS.mint : COLORS.gold,
-                  borderRadius: 9,
-                },
-              ]}
-            />
-          </View>
+          <SectionHeader
+            title={`🏔️ ${t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}`}
+            right={
+              <View style={[styles.chip, coopClaimed && styles.chipDone]}>
+                <Text style={[styles.chipText, coopClaimed && styles.chipTextDone]}>
+                  {coopClaimed
+                    ? t3(lang, '✅ Claimed!', '✅ 已領取！', '✅ 수령 완료!')
+                    : t3(lang, '🎁 +1 Pull · 2 Snacks', '🎁 +1 抽 · 2 點心', '🎁 뽑기 +1 · 간식 2')}
+                </Text>
+              </View>
+            }
+          />
+          <ProgressBar
+            variant="goal"
+            progress={coopProgress}
+            fillColor={coopClaimed || coopProgress >= 1 ? COLORS.mint : COLORS.gold}
+          />
           <View style={[styles.rowBetween, { marginTop: 5 }]}>
             <Text style={[styles.mutedText, { marginTop: 0, fontWeight: '700' }]}>
               🐾 {fmtNum(state.roomCurrent.coopTotalRawSteps)} / {fmtNum(FIXED_ROOM_COOP_TARGET)}{' '}
@@ -208,19 +153,19 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
               {Math.round(coopProgress * 100)}% {coopClaimed || coopProgress >= 1 ? '🏆' : '✨'}
             </Text>
           </View>
-        </View>
+        </SurfaceCard>
       )}
 
       {/* Empty Room State */}
       {players.length === 0 && (
-        <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
+        <SurfaceCard style={{ marginTop: 10, alignItems: 'center', paddingVertical: 24 }}>
           <Text style={{ fontSize: 28 }}>🐾</Text>
           <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
             {state.profile.roomId
               ? t3(lang, 'Waiting for room players — tap ↻ to sync!', '正在載入房間成員或尚無步數紀錄，點右上角 ↻ 同步看看！', '방 멤버를 불러오는 중 — ↻를 눌러 동기화하세요!')
               : t3(lang, 'Not in a room yet — enter a Room ID in Settings.', '目前尚未加入房間，請到「設定」輸入房間代碼。', '아직 방에 참여하지 않았어요 — 설정에서 방 코드를 입력하세요.')}
           </Text>
-        </View>
+        </SurfaceCard>
       )}
 
       {/* Player Race Cards */}
@@ -242,7 +187,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
         const extraCompanions = companions.filter(c => c.id !== pl.avatarId).slice(0, 2);
 
         return (
-          <View key={pl.userId} style={[styles.card, { marginTop: 10 }, isSelf && styles.selfCard]}>
+          <SurfaceCard key={pl.userId} variant={isSelf ? 'self' : 'default'} style={{ marginTop: 10 }}>
             <View style={styles.rowBetween}>
               <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
                 <View style={[styles.rankBadge, { backgroundColor: rankBadgeBg(pl.rank) }]}>
@@ -376,40 +321,13 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     </View>
                   </View>
 
-                  {/* Slim frosted-glass progress rail directly beneath the pets' feet */}
-                  <View
-                    style={{
-                      height: 10,
-                      borderRadius: 99,
-                      backgroundColor: 'rgba(226, 212, 198, 0.55)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255, 255, 255, 0.85)',
-                      overflow: 'hidden',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <View
-                      style={{
-                        height: '100%',
-                        width: `${syncedPct}%`,
-                        backgroundColor: fillColor,
-                        borderRadius: 99,
-                        paddingRight: 2,
-                        alignItems: 'flex-end',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {/* Glossy specular dot at the runner's exact stride point */}
-                      <View
-                        style={{
-                          width: 5,
-                          height: 5,
-                          borderRadius: 3,
-                          backgroundColor: 'rgba(255, 255, 255, 0.85)',
-                        }}
-                      />
-                    </View>
-                  </View>
+                  {/* Theme-aware progress rail directly beneath the pets' feet */}
+                  <ProgressBar
+                    variant="rail"
+                    progress={syncedPct / 100}
+                    minPct={5}
+                    fillColor={fillColor}
+                  />
 
                   {/* Subtle interactive hint pill aligned cleanly below the rail */}
                   <View style={[styles.rowBetween, { marginTop: 4 }]}>
@@ -472,7 +390,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 ))}
               </ScrollView>
             )}
-          </View>
+          </SurfaceCard>
         );
       })}
     </ScrollView>

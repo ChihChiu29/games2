@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View, type TextStyle } from 'react-native';
-import { COLORS } from '../theme';
+import { COLORS, getUiTheme } from '../theme';
 
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error' | 'update';
 
@@ -219,10 +219,28 @@ export function GlobalBannerSlot() {
   const isFloatingTip = (top.priority ?? 0) < 50;
   if (isFloatingTip && keyboardVisible) return null;
 
+  const uiTheme = getUiTheme();
+  const isSketch = uiTheme === 'sketch';
+  const isClassic = uiTheme === 'classic';
+
   return (
     <View
       style={[
         isFloatingTip ? notifyStyles.floatingTipBanner : notifyStyles.banner,
+        isFloatingTip && isSketch && {
+          borderRadius: 10,
+          backgroundColor: 'rgba(238, 247, 240, 0.94)',
+          borderWidth: 1,
+          borderColor: '#A9C8B5',
+          borderBottomWidth: 1.75,
+          borderBottomColor: '#8FB79F',
+        },
+        isFloatingTip && isClassic && {
+          borderRadius: 16,
+          backgroundColor: '#E8F9F0',
+          borderWidth: 1.25,
+          borderColor: '#A7E2C5',
+        },
         isUpdate && notifyStyles.bannerUpdate,
         isError && notifyStyles.bannerError,
         isWarn && notifyStyles.bannerWarn,

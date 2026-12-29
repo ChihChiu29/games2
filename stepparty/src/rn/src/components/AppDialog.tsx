@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { COLORS } from '../theme';
+import { COLORS, getUiTheme } from '../theme';
 
 export interface AppDialogProps {
   icon?: string;
@@ -38,12 +38,25 @@ export function AppDialog({
   centerBody = false,
   scrollEnabled = true,
 }: AppDialogProps) {
+  const uiTheme = getUiTheme();
+  const isSketch = uiTheme === 'sketch';
+  const isClassic = uiTheme === 'classic';
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={dialogStyles.kav}
     >
-      <View style={dialogStyles.card}>
+      <View
+        style={[
+          dialogStyles.card,
+          {
+            backgroundColor: COLORS.dialogSurface,
+            borderRadius: isSketch ? 12 : isClassic ? 18 : 24,
+            borderColor: isSketch ? '#CEBFA9' : COLORS.border,
+          },
+        ]}
+      >
         <View style={dialogStyles.header}>
           <View style={dialogStyles.headerLeft}>
             {!!icon && (

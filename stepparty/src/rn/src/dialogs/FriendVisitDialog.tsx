@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
+import { ProgressBar } from '../components/ui';
 import { t3 } from '../i18n';
 import { useNotify } from '../notifications/NotificationCenter';
 import { OptimisticSync, useOptimisticOverlay } from '../services/optimisticSync';
@@ -201,14 +202,12 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
               `${targetPats}번 탭해 응원 보내기 (총 +0.1♥)`,
             )}
           </Text>
-          <View style={[styles.progressTrack, { width: '100%' }]}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${Math.min(100, Math.round((pats / targetPats) * 100))}%`, backgroundColor: COLORS.coral },
-              ]}
-            />
-          </View>
+          <ProgressBar
+            variant="compact"
+            progress={pats / targetPats}
+            fillColor={COLORS.coral}
+            style={{ width: '100%' }}
+          />
         </>
       )}
     </AppDialog>

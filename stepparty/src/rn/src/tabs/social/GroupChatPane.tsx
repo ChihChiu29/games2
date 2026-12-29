@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../../components/PetSprite';
 import { PostcardView } from '../../components/PostcardView';
+import { SurfaceCard } from '../../components/ui';
 import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
@@ -13,7 +14,7 @@ import { ChatService } from '../../services/chatService';
 import { recordInteractions, sortByInteractionFreq, useInteractionFreq } from '../../services/interactionFreq';
 import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
 import { PostcardService } from '../../services/postcardService';
-import { COLORS, formatRelativeTime, REACTION_EMOJIS, styles } from '../../theme';
+import { COLORS, formatRelativeTime, getUiTheme, REACTION_EMOJIS, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
 
 interface GroupChatPaneProps {
@@ -329,14 +330,26 @@ export function GroupChatPane({
     }
   };
 
+  const uiTheme = getUiTheme();
+  const isSketch = uiTheme === 'sketch';
+  const isClassic = uiTheme === 'classic';
+
   return (
     <View style={{ flex: 1 }}>
-      {/* Top Status Composer — Warm Frosted-Glass Bulletin Board Input */}
+      {/* Top Status Composer — Theme-Aware Bulletin Board Input */}
       <View
         style={{
-          backgroundColor: 'rgba(255, 251, 247, 0.62)',
-          borderBottomWidth: 1.25,
-          borderBottomColor: 'rgba(255, 255, 255, 0.84)',
+          backgroundColor: isSketch
+            ? 'rgba(255, 253, 248, 0.94)'
+            : isClassic
+              ? '#FFFDF8'
+              : 'rgba(255, 251, 247, 0.62)',
+          borderBottomWidth: isSketch ? 1 : 1.25,
+          borderBottomColor: isSketch
+            ? '#D5C6B0'
+            : isClassic
+              ? '#E9D6C0'
+              : 'rgba(255, 255, 255, 0.84)',
           paddingHorizontal: 12,
           paddingTop: 8,
           paddingBottom: 9,
@@ -530,18 +543,13 @@ export function GroupChatPane({
               null
             : null;
           return (
-            <View
+            <SurfaceCard
               key={pm.localId}
-              style={[
-                styles.card,
-                {
-                  marginTop: 8,
-                  backgroundColor: '#FFF8F0',
-                  borderColor: '#E8B898',
-                  borderStyle: 'dashed',
-                  opacity: pm.status === 'sending' ? 0.85 : 0.92,
-                },
-              ]}
+              variant="self"
+              style={{
+                marginTop: 8,
+                opacity: pm.status === 'sending' ? 0.85 : 0.92,
+              }}
             >
               <View style={styles.rowBetween}>
                 <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
@@ -629,12 +637,12 @@ export function GroupChatPane({
                   🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
                 </Text>
               ) : null}
-            </View>
+            </SurfaceCard>
           );
         })}
 
         {visibleChatMessages.length === 0 && pendingMessages.length === 0 ? (
-          <View style={[styles.card, { marginTop: 10, alignItems: 'center', paddingVertical: 24 }]}>
+          <SurfaceCard style={{ marginTop: 10, alignItems: 'center', paddingVertical: 24 }}>
             <Text style={{ fontSize: 28 }}>📌</Text>
             <Text style={[styles.mutedText, { marginTop: 6 }]}>
               {t3(
@@ -644,23 +652,16 @@ export function GroupChatPane({
                 '아직 게시물이 없어요 — 위에서 산책 상태나 엽서를 공유해 보세요!',
               )}
             </Text>
-          </View>
+          </SurfaceCard>
         ) : (
           visibleChatMessages.map(post => {
             const isSelf = post.authorUserId === state.profile.userId;
             const mentionsMe = (post.mentionedUserIds ?? []).includes(state.profile.userId);
             return (
-              <View
+              <SurfaceCard
                 key={post.id}
-                style={[
-                  styles.card,
-                  {
-                    marginTop: 8,
-                    backgroundColor: isSelf ? '#FFF4ED' : mentionsMe ? '#FFF9E6' : COLORS.card,
-                    borderColor: mentionsMe ? '#F5C451' : isSelf ? '#F7D2C2' : COLORS.border,
-                    borderWidth: mentionsMe ? 1.5 : 1,
-                  },
-                ]}
+                variant={mentionsMe ? 'mention' : isSelf ? 'self' : 'default'}
+                style={{ marginTop: 8 }}
               >
                 <View style={styles.rowBetween}>
                   <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
@@ -883,7 +884,7 @@ export function GroupChatPane({
                     </TouchableOpacity>
                   </View>
                 )}
-              </View>
+              </SurfaceCard>
             );
           })
         )}

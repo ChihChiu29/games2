@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t3 } from '../i18n';
+import { SurfaceCard } from './ui';
 
 interface DayPoint {
   date: string;
@@ -69,7 +70,7 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
   const activeBar = selectedIdx != null && selectedIdx < bars.length ? bars[selectedIdx] : bars[bars.length - 1];
 
   return (
-    <View style={styles.card}>
+    <SurfaceCard style={{ marginBottom: 10 }}>
       {/* Range Chips */}
       <View style={styles.rangeRow}>
         {RANGES.map(r => {
@@ -157,7 +158,7 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
           </View>
         </>
       )}
-    </View>
+    </SurfaceCard>
   );
 };
 

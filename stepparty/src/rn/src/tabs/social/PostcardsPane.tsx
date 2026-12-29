@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PostcardView } from '../../components/PostcardView';
+import { SurfaceCard } from '../../components/ui';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
 import { t3 } from '../../i18n';
@@ -115,7 +116,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
       </ScrollView>
 
       {visiblePostcards.length === 0 ? (
-        <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
+        <SurfaceCard style={{ alignItems: 'center', paddingVertical: 24 }}>
           <Text style={{ fontSize: 28 }}>✉️</Text>
           <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
             {filter === 'all'
@@ -132,14 +133,14 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
                   '이 분류에는 아직 엽서가 없어요.',
                 )}
           </Text>
-        </View>
+        </SurfaceCard>
       ) : (
         visiblePostcards.map(({ card: pc, inTransit }) => {
           const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
           return (
-            <TouchableOpacity
+            <SurfaceCard
               key={pc.id}
-              style={[styles.card, { marginBottom: 10 }]}
+              style={{ marginBottom: 10 }}
               onPress={() =>
                 dialog.openDialog({
                   id: `postcard_view_${pc.id}`,
@@ -168,7 +169,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
                 <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, lang)}</Text>
               </View>
               <PostcardView postcard={pc} mode="card" isZh={isZh} />
-            </TouchableOpacity>
+            </SurfaceCard>
           );
         })
       )}

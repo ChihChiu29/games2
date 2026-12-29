@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Image, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SKETCH_BRUSH_RULE_URI, SKETCH_WASHI_TAPE_URI } from '../assets/sketchThemeAssets';
+import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
+import { ProgressBar, SectionHeader, SurfaceCard } from '../components/ui';
 import { useDialog } from '../dialogs/DialogHost';
 import { HOW_TO_PLAY_DIALOG_ID, HowToPlayDialog } from '../dialogs/HowToPlayDialog';
 import {
@@ -168,8 +168,8 @@ export function SettingsTab({
   return (
     <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
       {/* Multi-page Illustrated Tutorial Dialog Launcher */}
-      <TouchableOpacity
-        style={[styles.card, { marginBottom: 10 }]}
+      <SurfaceCard
+        style={{ marginBottom: 10 }}
         onPress={() =>
           dialog.openDialog({
             id: HOW_TO_PLAY_DIALOG_ID,
@@ -206,44 +206,14 @@ export function SettingsTab({
           </View>
           <Text style={[styles.mutedText, { fontSize: 16, marginLeft: 8 }]}>›</Text>
         </View>
-      </TouchableOpacity>
+      </SurfaceCard>
 
       {/* Appearance / Theme Picker */}
-      <View style={[styles.card, { marginBottom: 10 }, uiTheme === 'sketch' && { marginTop: 6, overflow: 'visible' }]}>
-        {uiTheme === 'sketch' && (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -11,
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <Image
-              source={{ uri: SKETCH_WASHI_TAPE_URI }}
-              resizeMode="contain"
-              style={{
-                width: 96,
-                height: 20,
-                transform: [{ rotate: '1.5deg' }],
-              }}
-            />
-          </View>
-        )}
-        <Text style={styles.sectionTitle}>
-          🎨 {t3(lang, 'Appearance', '介面風格', '테마 스타일')}
-        </Text>
-        {uiTheme === 'sketch' && (
-          <View pointerEvents="none" style={{ marginTop: 3, marginBottom: 2 }}>
-            <Image
-              source={{ uri: SKETCH_BRUSH_RULE_URI }}
-              resizeMode="stretch"
-              style={{ width: 112, height: 9, opacity: 0.72 }}
-            />
-          </View>
-        )}
+      <SurfaceCard tape="right" style={{ marginBottom: 10 }}>
+        <SectionHeader
+          accent
+          title={`🎨 ${t3(lang, 'Appearance', '介面風格', '테마 스타일')}`}
+        />
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
@@ -301,10 +271,10 @@ export function SettingsTab({
             );
           })}
         </View>
-      </View>
+      </SurfaceCard>
 
       {/* Avatar & Health Connect Card */}
-      <View style={[styles.card, { marginBottom: 10 }]}>
+      <SurfaceCard style={{ marginBottom: 10 }}>
         <View style={styles.rowBetween}>
           <View style={[styles.rowCenter, { flex: 1 }]}>
             <PetSprite
@@ -345,10 +315,10 @@ export function SettingsTab({
             🛡️ {t3(lang, 'Permissions & Step Setup Checklist', '權限與步數設定檢查表', '권한 및 걸음 수 설정 체크리스트')}
           </Text>
         </TouchableOpacity>
-      </View>
+      </SurfaceCard>
 
       {/* Profile & Room (Primary Settings Card — above Updates!) */}
-      <View style={[styles.card, { marginBottom: 10 }]}>
+      <SurfaceCard style={{ marginBottom: 10 }}>
         <Text style={styles.sectionTitle}>👤 {t3(lang, 'Profile & Room', '基本設定與房間', '프로필 및 방 설정')}</Text>
         <Text style={styles.fieldLabel}>{t3(lang, 'Display Name', '暱稱', '닉네임')}</Text>
         <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder={t3(lang, 'Display Name', '暱稱', '닉네임')} maxLength={24} />
@@ -393,10 +363,10 @@ export function SettingsTab({
         <Text style={[styles.rawStepsText, { textAlign: 'center', marginTop: 10 }]}>
           ID: {state.profile.userId.slice(0, 12)}
         </Text>
-      </View>
+      </SurfaceCard>
 
       {/* Notifications Status & Quick Test */}
-      <View style={[styles.card, { marginBottom: 10 }]}>
+      <SurfaceCard style={{ marginBottom: 10 }}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>
             🔔 {t3(lang, 'Notifications', '系統通知', '알림 설정')}
@@ -463,10 +433,10 @@ export function SettingsTab({
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </SurfaceCard>
 
       {/* Background Step Sync (OTA-Controlled via Generic PlatformBridge.work) */}
-      <View style={[styles.card, { marginBottom: 10 }]}>
+      <SurfaceCard style={{ marginBottom: 10 }}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>
             🔄 {t3(lang, 'Background Step Sync', '背景自動同步', '백그라운드 동기화')}
@@ -567,10 +537,10 @@ export function SettingsTab({
             </Text>
           </TouchableOpacity>
         )}
-      </View>
+      </SurfaceCard>
 
       {/* Unified Versions & Updates Card (Secondary maintenance controls) */}
-      <View style={styles.card}>
+      <SurfaceCard>
         <Text style={styles.sectionTitle}>🔄 {t3(lang, 'Versions & Updates', '版本與更新', '버전 및 업데이트')}</Text>
 
         {/* Row 1: Content Patch */}
@@ -622,14 +592,11 @@ export function SettingsTab({
                 <Text style={styles.mutedText}>{state.nativeUpdate.releaseNotes}</Text>
               )}
               {state.isDownloadingNativeUpdate && (
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${Math.round(Math.max(0, Math.min(1, state.nativeUpdateProgress ?? 0)) * 100)}%`, backgroundColor: COLORS.coral },
-                    ]}
-                  />
-                </View>
+                <ProgressBar
+                  variant="compact"
+                  progress={state.nativeUpdateProgress ?? 0}
+                  fillColor={COLORS.coral}
+                />
               )}
               {!!state.nativeUpdateStatus && <Text style={styles.infoText}>{state.nativeUpdateStatus}</Text>}
               <TouchableOpacity
@@ -677,7 +644,7 @@ export function SettingsTab({
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      </SurfaceCard>
     </ScrollView>
   );
 }

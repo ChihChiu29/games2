@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.83:** **Canonical Art Style Bible (`principles/art_style.md`) + Normal-Attack Pushback & Post-`J3` Recovery Pause (`tests/test_kuro_1v1.html`):**
+  - Locked **chunky 3.5–4-head GBA pixel art** (anchored to `kuro_sheet_basics.jpg`) as the mandatory visual standard for all fighters, enemies, elites, bosses, and VFX (banning tall 6-head realistic proportions and geometric VFX placeholders).
+  - Added progressive normal-attack pushback (`J1`/`J2` crisp micro-recoil + attacker step-in, `J3` strong pushback scaled by enemy weight for Bulwark/Elite/Boss) and a **17-frame post-`J3` recovery pause** that prevents infinite `J` mashing while letting skills (`dfJ`/`duJ`/`ffJ`/Ults) cancel out with 0-frame delay.
 - **v0.82:** Replaced all geometric canvas VFX placeholders (`burnZones` Target-logo ellipses, `Horizon Draw`/`Shinku Cannon` flat rectangles, `Oni Blaze`/`Swallow Return` strokes, `Hadou` circles) with crisp 16-color indexed pixel-art VFX sprites (`scripts/build_vfx_sprites.py` → `data/vfx_sprites.json`): 2-frame jagged KOF violet/crimson ground flames, Samurai Shodown Iai crescent wave, fiery Swallow arc, 2-frame swirling Oni flame vortex (recolored per heat tier), and crackling Shinku Hadou plasma wave.
 - **v0.81:** **Distinct Enemies + Fair Anti-Cheese Elite & Area Boss + TMNT/SOR4 Multi-Segment Map Prototype:**
   - **Enemy, Elite & Boss Design (`design/enemies_and_maps.md`):** Locked distinct combat roles for mobs (*Blink Shinobi*, *Iron Bulwark*), fair anti-stunlock towering Elites (*Oni Juggernaut* 56px), 2-phase Area Bosses (*Shogun Kurogane* 58px), and TMNT/SOR4-inspired non-flat themed maps (`SEG_STREET`, `SEG_STAIRS_UP`, `SEG_ELEVATOR`, `SEG_BRIDGE_HAZARD`, `SEG_ARENA_SANCTUM`).

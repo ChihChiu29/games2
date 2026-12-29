@@ -1,0 +1,51 @@
+# Soul Fist — Canonical Art Style & Visual Consistency Rules
+
+Every playable fighter, enemy, elite, boss, prop, and VFX sprite in **Soul Fist** MUST obey this style guide so the entire game looks hand-crafted by one single art director on `320×200`.
+
+---
+
+## 1. Canonical Character Proportions (The "Kurogami Anchor")
+- **Visual Style Reference:** [kuro_sheet_basics.jpg](../assets_src/kuro_sheet_basics.jpg)
+- **Target Aesthetic:** **Chunky 3.5-to-4-head-tall GBA beat-'em-up / Neo Geo Pocket / River City / Double Dragon Advance pixel art.**
+- **Head-to-Body Ratio (NON-NEGOTIABLE):**
+  - Head = **~28–33% of total standing height** (big, expressive anime eyes, bold hair silhouettes, readable facial expressions even at `40px` tall).
+  - Compact, punchy torso and limbs with exaggerated hands/weapons so attacks read cleanly in motion.
+- **STRICTLY BANNED:**
+  - **NO tall, slender 6-head-tall realistic CPS2 / Street Fighter / Samurai Shodown proportions** (small heads turn into unreadable 4-pixel blobs when downscaled to `40px`).
+  - **NO inconsistent outline weights or soft painterly/airbrushed gradients.**
+
+---
+
+## 2. Sprite Scale Hierarchy (`320×200` Playfield)
+| Category | Standing Height | Max Baked Box | Notes |
+|---|---|---|---|
+| **Playable Fighters** (`KURO`, `SHION`, `KAI`) | **`40px`** | `64×48` | Identical chunky 3.5-head proportions across all fighters |
+| **Standard Mobs** (`RONIN`, `SHINOBI`) | **`40px`** | `64×48` | Same chunky proportions as fighters |
+| **Heavy Mobs** (`BULWARK`) | **`44px`** | `72×52` | Slightly broader silhouette, still chunky 3.5–4-head ratio |
+| **Towering Elites** (`ELITE_ONI`) | **`56px`** | `104×70` | Physically dwarfs players (`1.4×` height), bold chunkiness |
+| **Area Bosses** (`BOSS_KUROGANE`) | **`58px`** | `104×70` | Commanding boss presence with oversized weapon arcs |
+
+---
+
+## 3. Pixel Art & Palette Rules
+1. **16-Color Semantic Indexed Palettes** with lossless collapse to the **4-color 1990 Game Boy mint-teal palette** (`#071820`, `#336856`, `#88C170`, `#E1F8D0`).
+2. **Bold 1px Dark Outlines (`#071820`):** Every sprite and VFX must have a crisp dark silhouette outline so it pops cleanly against both bright streets and darkened Ult super-freeze frames.
+3. **2–3 Tone Cel Shading:** Flat, intentional pixel clusters (Shadow → Base → Highlight) — zero muddy dithering or blurry anti-aliasing.
+4. **Strict Pixel-Perfect Rendering:**
+   - Always `ctx.imageSmoothingEnabled = false`.
+   - Always integer `Math.round()` draw coordinates.
+   - Zero `ctx.fillText()` (use our crisp 5×7 bitmap font) and zero `ctx.filter`.
+
+---
+
+## 4. Zero Geometric VFX Placeholders
+- **NEVER** draw combat VFX (fire zones, energy beams, slashes, fireballs, pillars) with raw `ctx.ellipse()`, `ctx.fillRect()`, or `ctx.arc()`.
+- All combat VFX must be **16-color indexed pixel-art sprites** baked into `data/vfx_sprites.json` with dark outlines, multi-tone flame/plasma ramps, and 4-color GB palette collapse support.
+
+---
+
+## 5. Mandatory Sprite Generation Checklist
+Before committing ANY new `image-generator` sprite sheet:
+1. **Prompt Anchor:** Explicitly instruct: *"Chunky 3.5-head-tall GBA beat-'em-up pixel art (Double Dragon Advance / River City / Neo Geo Pocket proportions — large expressive anime head ~1/3 of body height, compact punchy body, bold dark 1px outlines, 2–3 tone cel shading). Flat `#00FF00` chroma-key green background, strict 4×2 grid with wide gutters, ZERO text/labels/borders. NOT tall realistic 6-head Street Fighter proportions."*
+2. **Side-by-Side Visual Audit:** Open the generated sheet AND the baked contact sheet via `read_file` alongside `kuro_sheet_basics.jpg`.
+3. **Reject & Regenerate** immediately if head ratio is too small, frames bleed across grid cells, or outlines break down after quantization.

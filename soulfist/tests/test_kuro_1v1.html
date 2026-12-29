@@ -660,7 +660,7 @@
     anim: null, skill: null, kfIdx: 0, kfTick: 0,
     hitAppliedThisKf: false,
     hitEnemySet: new Set(),
-    comboStep: 0, comboHits: 0, comboTimer: 0,
+    comboStep: 0, r1Step: 0, r1RecoveryTimer: 0, comboHits: 0, comboTimer: 0,
     hurtTimer: 0, invulnTimer: 0,
     backstabTimer: 0, backstabMult: 2.0,
     duskGrabbedTarget: null,
@@ -764,7 +764,7 @@
     P.x = 86; P.y = 138; P.z = 0; P.vx = 0; P.vz = 0; P.facing = 1;
     P.hp = P.maxHp; P.chi = P.maxChi; P.ult = fullUlt ? P.maxUlt : 0; P.poise = P.maxPoise;
     P.anim = null; P.skill = null; P.kfIdx = 0; P.kfTick = 0; P.hitEnemySet.clear();
-    P.comboStep = 0; P.comboHits = 0; P.comboTimer = 0;
+    P.comboStep = 0; P.r1Step = 0; P.r1RecoveryTimer = 0; P.comboHits = 0; P.comboTimer = 0;
     P.hurtTimer = 0; P.invulnTimer = 0; P.afterimages = [];
     P.backstabTimer = 0; P.duskGrabbedTarget = null; P.counterActive = 0;
     P.ultMode = null; P.ultPhase = 0; P.ultTarget = null;
@@ -955,11 +955,14 @@
 
   function triggerQuickSkill(sk) {
     if (P.hurtTimer > 0) return;
+    P.r1RecoveryTimer = 0; P.r1Step = 0;
     startMove(sk.anim, sk);
   }
 
   function canStartAttack(isSkill = false) {
     if (P.hurtTimer > 0 || P.ultMode) return false;
+    // Post-J3 recovery pause blocks raw J mashing, but skills/ults cancel out with 0-frame delay!
+    if (!isSkill && P.r1RecoveryTimer > 0) return false;
     if (!P.anim) return true;
     const kf = P.anim.frames[P.kfIdx];
     return !!(kf && (kf.cancel || (isSkill && P.anim.category === 'R1')));
@@ -999,19 +1002,21 @@
     if (mot) {
       const sk = curFighter.skills.find(s => s.motion === mot);
       if (sk && (!airborne || sk.ctx === 'BOTH' || sk.ctx === 'AIR_ONLY')) {
-        if (canStartAttack(true)) { dirHistory.length = 0; return startMove(sk.anim, sk); }
+        if (canStartAttack(true)) { dirHistory.length = 0; P.r1RecoveryTimer = 0; P.r1Step = 0; return startMove(sk.anim, sk); }
         return;
       }
     }
 
     if (airborne) {
-      if (canStartAttack(false)) return startMove(curFighter.air, null);
+      if (canStartAttack(false)) { P.r1Step = 0; return startMove(curFighter.air, null); }
       return;
     }
     if (!canStartAttack(false)) return;
     const seq = curFighter.r1;
     const step = (P.anim && P.anim.category === 'R1') ? (P.comboStep % seq.length) : 0;
+    P.r1Step = step + 1; // 1 = J1, 2 = J2, 3 = J3 finisher
     P.comboStep = (step + 1) % seq.length;
+    if (step < 2) P.vx = P.facing * (step === 0 ? 0.6 : 0.75); // Subtle forward step-in keeps J1->J2->J3 connected
     startMove(seq[step], null);
   }
 
@@ -1239,7 +1244,16 @@
     } else if (E.z > 2) {
       E.state = 'LAUNCHED'; E.vz = Math.max(E.vz, 2.5); E.vx = knockDir * 0.9;
     } else {
-      E.state = 'HURT'; E.timer = 20; E.vx = knockDir * 1.2;
+      // Progressive normal-attack pushback with enemy weight scaling:
+      // J1/J2 give crisp micro-recoil so combo stays connected; J3 pushes target back to encourage skill-cancels!
+      const weight = E.isBoss ? 0.35 : (E.isElite ? 0.45 : (E.shieldFront ? 0.55 : 1.0));
+      const isJ3 = (!special && extra.r1Step >= 3);
+      const pushVx = (!special)
+        ? (isJ3 ? 3.8 : (extra.r1Step === 2 ? 1.55 : 1.25)) * weight
+        : 1.4 * weight;
+      E.state = 'HURT';
+      E.timer = isJ3 ? 24 : 19;
+      E.vx = knockDir * pushVx;
     }
   }
 
@@ -1341,6 +1355,7 @@
 
     if (tick % 16 === 0 && P.chi < P.maxChi) P.chi++;
     if (P.comboTimer > 0) { P.comboTimer--; if (P.comboTimer === 0) P.comboHits = 0; }
+    if (P.r1RecoveryTimer > 0) P.r1RecoveryTimer--;
     if (P.hurtTimer > 0) P.hurtTimer--;
     if (P.invulnTimer > 0) P.invulnTimer--;
     if (P.backstabTimer > 0) P.backstabTimer--;
@@ -1641,7 +1656,7 @@
               let dmg = P.anim.dmg * (P.skill ? skillMult() : meleeMult());
               if (sp === 'oni_blaze') dmg = (24 * (1 + (lv - 1) * 0.22)) * skillMult();
               if (sp === 'rising_dragon') dmg = (22 * (1 + (lv - 1) * 0.20)) * skillMult();
-              applyHitToEnemy(foe, dmg, P.anim.poise * meleeMult(), P.anim.hit_outcome, P.anim.hitstop, sp, P.facing, false, { color: sp === 'oni_blaze' ? getOniHeat(lv).c1 : curFighter.accentDark });
+              applyHitToEnemy(foe, dmg, P.anim.poise * meleeMult(), P.anim.hit_outcome, P.anim.hitstop, sp, P.facing, false, { color: sp === 'oni_blaze' ? getOniHeat(lv).c1 : curFighter.accentDark, r1Step: sp ? 0 : P.r1Step });
             }
           }
         }
@@ -1656,6 +1671,12 @@
       if (P.kfTick >= kf.frames) {
         P.kfTick = 0; P.kfIdx++; P.hitAppliedThisKf = false; P.hitEnemySet.clear();
         if (P.kfIdx >= P.anim.frames.length) {
+          // Raw J3 finisher triggers a ~17f recovery pause before J1 can restart (skills bypass with 0-frame cancel!)
+          if (P.anim.category === 'R1' && P.r1Step >= curFighter.r1.length) {
+            P.r1RecoveryTimer = 17;
+            P.comboStep = 0;
+          }
+          P.r1Step = 0;
           P.anim = null; P.skill = null;
           Object.values(cardById).forEach(el => el.classList.remove('active-now'));
         }

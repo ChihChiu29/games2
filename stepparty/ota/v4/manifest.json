@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.94",
+  "bundleVersion": "1.95",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "50a23ec00b1b7bd2e1dfc0bb795b97cd2b03528aed051e6db7375ea2c31c2964",
-  "changelogEn": "New Edo Ukiyo-e Woodblock theme (Great Wave & Mount Fuji, Seigaiha header trim, vermilion hanko seals & indigo lacquer dock) replacing Pixel",
-  "changelogZh": "全新江戶浮世繪主題（浮世繪大浪與富士山背景、青海波頁首、朱紅落款印與藏青漆木底欄），取代像素風"
+  "sha256": "f28afed30d89d72eece3e7416c30f25f556d8c7d72b21e942baa833cd707b851",
+  "changelogEn": "Non-rectangular theme-shaped SVG cards: Edo Kakemono scrolls & Ema plaques, torn journal paper & ticket stubs, concave celestial tarot plaques, and Gothic stained-glass arches!",
+  "changelogZh": "非矩形主題造型 SVG 卡片上線：浮世繪掛軸與繪馬、手帳手撕便條與票券、秘境凹角塔羅牌與彩繪玻璃哥德尖拱！"
 }

@@ -1,6 +1,18 @@
-import React from 'react';
-import { StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  LayoutChangeEvent,
+  StyleProp,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { COLORS, getUiTheme, styles } from '../../theme';
+import {
+  buildCardShapeSvg,
+  getCardShapeMinPadding,
+  hasCustomCardShape,
+} from './CardShapes';
 import {
   SVG_HAND_FLOWER,
   SVG_HAND_HEART,
@@ -9,22 +21,19 @@ import {
   SVG_TORN_TAPE_PINK,
   SVG_TORN_TAPE_YELLOW,
 } from './JournalSvgs';
-import { NativeGradient, NativeSvg } from './NativeVisuals';
+import { HAS_NATIVE_SVG, NativeGradient, NativeSvg } from './NativeVisuals';
 import {
   SVG_CELESTIAL_CARD_PLATE,
   SVG_CRESCENT_MEDALLION,
   SVG_GOLD_CORNER_BR,
   SVG_GOLD_CORNER_TL,
-  SVG_NORTH_STAR,
   SVG_STAINED_CARD_GLASS,
   SVG_STAINED_CORNER_BR,
   SVG_STAINED_CORNER_TL,
-  SVG_STAINED_CROWN,
   SVG_STAINED_ROSE,
   SVG_UKIYOE_CARD_FRAME,
   SVG_UKIYOE_CORNER_BR,
   SVG_UKIYOE_CORNER_TL,
-  SVG_UKIYOE_FAN,
   SVG_UKIYOE_SEAL,
 } from './ThemeSvgs';
 
@@ -298,6 +307,53 @@ export function SurfaceCard({
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
   const hasCornerSticker = (isSketch || isCelestial || isUkiyoe || isStained) && !noPadding && isOrnamentVariant;
+  const useSvgShape = HAS_NATIVE_SVG && hasCustomCardShape(theme, noPadding);
+  const [layoutSize, setLayoutSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    const qw = Math.round(width / 2) * 2;
+    const qh = Math.round(height / 2) * 2;
+    if (qw > 0 && qh > 0) {
+      setLayoutSize(prev => (prev.w === qw && prev.h === qh ? prev : { w: qw, h: qh }));
+    }
+  }, []);
+
+  let shapeOverrideStyle: ViewStyle | null = null;
+  if (useSvgShape) {
+    const minPad = getCardShapeMinPadding(theme, variant);
+    const flatCaller = StyleSheet.flatten(style) as ViewStyle | undefined;
+    const basePad = typeof flatCaller?.padding === 'number' ? flatCaller.padding : 0;
+    const baseVert = typeof flatCaller?.paddingVertical === 'number' ? flatCaller.paddingVertical : basePad;
+    const baseHoriz = typeof flatCaller?.paddingHorizontal === 'number' ? flatCaller.paddingHorizontal : basePad;
+    const curTop = typeof flatCaller?.paddingTop === 'number' ? flatCaller.paddingTop : baseVert;
+    const curBot = typeof flatCaller?.paddingBottom === 'number' ? flatCaller.paddingBottom : baseVert;
+    const curLeft = typeof flatCaller?.paddingLeft === 'number' ? flatCaller.paddingLeft : baseHoriz;
+    const curRight = typeof flatCaller?.paddingRight === 'number' ? flatCaller.paddingRight : baseHoriz;
+
+    shapeOverrideStyle = {
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      borderTopWidth: 0,
+      borderBottomWidth: 0,
+      borderLeftWidth: 0,
+      borderRightWidth: 0,
+      borderRadius: 0,
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      elevation: 0,
+      overflow: 'visible',
+      paddingTop: Math.max(curTop, minPad.paddingTop),
+      paddingBottom: Math.max(curBot, minPad.paddingBottom),
+      paddingLeft: Math.max(curLeft, minPad.paddingLeft),
+      paddingRight: Math.max(curRight, minPad.paddingRight),
+    };
+  }
+
+  const shapeXml =
+    useSvgShape && layoutSize.w > 0 && layoutSize.h > 0
+      ? buildCardShapeSvg(theme, variant, layoutSize.w, layoutSize.h)
+      : '';
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
@@ -306,11 +362,17 @@ export function SurfaceCard({
     (showTape || hasCornerSticker) && { overflow: 'visible' },
     showTape && { marginTop: 8 },
     style,
+    shapeOverrideStyle,
   ];
 
   const content = (
     <>
-      {isSketch && variant === 'inset' && (
+      {Boolean(shapeXml) && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <NativeSvg xml={shapeXml} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+        </View>
+      )}
+      {!useSvgShape && isSketch && variant === 'inset' && (
         <NativeGradient
           colors={['#F6F9FF', '#EBF2FF']}
           angle={180}
@@ -319,7 +381,7 @@ export function SurfaceCard({
           style={StyleSheet.absoluteFill}
         />
       )}
-      {isCelestial && variant !== 'inset' && !noPadding && (
+      {!useSvgShape && isCelestial && variant !== 'inset' && !noPadding && (
         /* Engraved tarot-plate inner frame & celestial compass watermark */
         <View
           pointerEvents="none"
@@ -332,7 +394,7 @@ export function SurfaceCard({
           />
         </View>
       )}
-      {isStained && variant !== 'inset' && !noPadding && (
+      {!useSvgShape && isStained && variant !== 'inset' && !noPadding && (
         /* Sunlit low-alpha leaded stained-glass facet texture inside every card */
         <View
           pointerEvents="none"
@@ -433,32 +495,35 @@ export function SurfaceCard({
       )}
       {isCelestial && !noPadding && isOrnamentVariant && (
         <>
-          {/* Fine gold filigree top-left & bottom-right tarot corner ornaments */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: 3, left: 3, width: 26, height: 26, opacity: 0.85 }}
-          >
-            <NativeSvg xml={SVG_GOLD_CORNER_TL} style={{ width: 26, height: 26 }} />
-          </View>
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', bottom: 3, right: 3, width: 26, height: 26, opacity: 0.78 }}
-          >
-            <NativeSvg xml={SVG_GOLD_CORNER_BR} style={{ width: 26, height: 26 }} />
-          </View>
+          {!useSvgShape && (
+            <>
+              {/* Fine gold filigree top-left & bottom-right tarot corner ornaments */}
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 3, left: 3, width: 26, height: 26, opacity: 0.85 }}
+              >
+                <NativeSvg xml={SVG_GOLD_CORNER_TL} style={{ width: 26, height: 26 }} />
+              </View>
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', bottom: 3, right: 3, width: 26, height: 26, opacity: 0.78 }}
+              >
+                <NativeSvg xml={SVG_GOLD_CORNER_BR} style={{ width: 26, height: 26 }} />
+              </View>
+            </>
+          )}
           {/* Floating celestial medallion at top-right */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: -11, right: 10, width: 24, height: 24, zIndex: 3 }}
-          >
-            <NativeSvg
-              xml={variant === 'goal' || variant === 'goalDone' ? SVG_NORTH_STAR : SVG_CRESCENT_MEDALLION}
-              style={{ width: 24, height: 24 }}
-            />
-          </View>
+          {variant !== 'goal' && variant !== 'goalDone' && (
+            <View
+              pointerEvents="none"
+              style={{ position: 'absolute', top: -11, right: 14, width: 24, height: 24, zIndex: 3 }}
+            >
+              <NativeSvg xml={SVG_CRESCENT_MEDALLION} style={{ width: 24, height: 24 }} />
+            </View>
+          )}
         </>
       )}
-      {isUkiyoe && variant !== 'inset' && !noPadding && (
+      {!useSvgShape && isUkiyoe && variant !== 'inset' && !noPadding && (
         /* Authentic Edo woodblock inner print rule (版画枠) */
         <View
           pointerEvents="none"
@@ -473,56 +538,62 @@ export function SurfaceCard({
       )}
       {isUkiyoe && !noPadding && isOrnamentVariant && (
         <>
-          {/* Edo Raimon corner fretwork */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: 3, left: 3, width: 16, height: 16, opacity: 0.85 }}
-          >
-            <NativeSvg xml={SVG_UKIYOE_CORNER_TL} style={{ width: 16, height: 16 }} />
-          </View>
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', bottom: 3, right: 3, width: 16, height: 16, opacity: 0.85 }}
-          >
-            <NativeSvg xml={SVG_UKIYOE_CORNER_BR} style={{ width: 16, height: 16 }} />
-          </View>
-          {/* Carved vermilion Hanko seal (落款印) or gold folding fan (扇子) tucked at top-right */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: -11, right: 10, width: 22, height: 22, zIndex: 3 }}
-          >
-            <NativeSvg
-              xml={variant === 'goal' || variant === 'goalDone' ? SVG_UKIYOE_FAN : SVG_UKIYOE_SEAL}
-              style={{ width: 22, height: 22 }}
-            />
-          </View>
+          {!useSvgShape && (
+            <>
+              {/* Edo Raimon corner fretwork */}
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 3, left: 3, width: 16, height: 16, opacity: 0.85 }}
+              >
+                <NativeSvg xml={SVG_UKIYOE_CORNER_TL} style={{ width: 16, height: 16 }} />
+              </View>
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', bottom: 3, right: 3, width: 16, height: 16, opacity: 0.85 }}
+              >
+                <NativeSvg xml={SVG_UKIYOE_CORNER_BR} style={{ width: 16, height: 16 }} />
+              </View>
+            </>
+          )}
+          {/* Carved vermilion Hanko seal (落款印) stamped on scroll corner */}
+          {variant !== 'goal' && variant !== 'goalDone' && (
+            <View
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 8, right: 14, width: 20, height: 20, zIndex: 3 }}
+            >
+              <NativeSvg xml={SVG_UKIYOE_SEAL} style={{ width: 20, height: 20 }} />
+            </View>
+          )}
         </>
       )}
       {isStained && !noPadding && isOrnamentVariant && (
         <>
-          {/* Leaded stained-glass mosaic corners */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: 0, left: 0, width: 22, height: 22, opacity: 0.92 }}
-          >
-            <NativeSvg xml={SVG_STAINED_CORNER_TL} style={{ width: 22, height: 22 }} />
-          </View>
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', bottom: 0, right: 0, width: 22, height: 22, opacity: 0.92 }}
-          >
-            <NativeSvg xml={SVG_STAINED_CORNER_BR} style={{ width: 22, height: 22 }} />
-          </View>
-          {/* Floating gothic rose-window / crown medallion at top-right */}
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', top: -11, right: 10, width: 24, height: 24, zIndex: 3 }}
-          >
-            <NativeSvg
-              xml={variant === 'goal' || variant === 'goalDone' ? SVG_STAINED_CROWN : SVG_STAINED_ROSE}
-              style={{ width: 24, height: 24 }}
-            />
-          </View>
+          {!useSvgShape && (
+            <>
+              {/* Leaded stained-glass mosaic corners */}
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 0, left: 0, width: 22, height: 22, opacity: 0.92 }}
+              >
+                <NativeSvg xml={SVG_STAINED_CORNER_TL} style={{ width: 22, height: 22 }} />
+              </View>
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', bottom: 0, right: 0, width: 22, height: 22, opacity: 0.92 }}
+              >
+                <NativeSvg xml={SVG_STAINED_CORNER_BR} style={{ width: 22, height: 22 }} />
+              </View>
+            </>
+          )}
+          {/* Floating gothic rose-window medallion at top-right */}
+          {variant !== 'goal' && variant !== 'goalDone' && (
+            <View
+              pointerEvents="none"
+              style={{ position: 'absolute', top: -11, right: 16, width: 24, height: 24, zIndex: 3 }}
+            >
+              <NativeSvg xml={SVG_STAINED_ROSE} style={{ width: 24, height: 24 }} />
+            </View>
+          )}
         </>
       )}
       {children}
@@ -531,13 +602,22 @@ export function SurfaceCard({
 
   if (onPress) {
     return (
-      <TouchableOpacity activeOpacity={activeOpacity} onPress={onPress} style={cardStyle}>
+      <TouchableOpacity
+        activeOpacity={activeOpacity}
+        onPress={onPress}
+        onLayout={useSvgShape ? handleLayout : undefined}
+        style={cardStyle}
+      >
         {content}
       </TouchableOpacity>
     );
   }
 
-  return <View style={cardStyle}>{content}</View>;
+  return (
+    <View onLayout={useSvgShape ? handleLayout : undefined} style={cardStyle}>
+      {content}
+    </View>
+  );
 }
 
 /** Helper to read theme-consistent divider color without hardcoding hex in tabs. */

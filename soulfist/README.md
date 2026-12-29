@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.74:** Fixed blank canvas on **`tests/test_kuro_1v1.html`**: `anims_index.json` only stores metadata + file paths (`assets_src/anims/*.json`), so the page now fetches all 15 KURO animation JSON files via `Promise.all` and surfaces any load error in the status bar.
 - **v0.73:** Enabled full **6-Slot Equippable Skill Loadout** in **`tests/test_kuro_1v1.html`**:
   - Added an interactive 6-slot loadout bar (`→→+J`, `↓↑+J`, `↓→+J`, `→→+K`, `↓↑+K`, `↓→+K`) with separate Ground and Air dropdowns so all 10 KURO skills (including `Gale Slide` and `Earth Stomp`) can be freely equipped to any motion slot.
   - Wired `handleAttackButton()` to dispatch directly from the live loadout (persisted in `localStorage`), synced dynamic equipped badges onto every skill card & the hint bar, and added 1-click `DEFAULT`, `GALE + STOMP`, and `CLEAR SLOTS` presets.

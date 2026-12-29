@@ -170,13 +170,26 @@
   ctx.imageSmoothingEnabled = false;
   const statusEl = document.getElementById('status-txt');
 
+  try {
   // --- Load real KURO baked animations & character metadata ---
   const [animsRes, charsRes] = await Promise.all([
     fetch('data/anims_index.json', { cache: 'no-store' }),
     fetch('data/characters_index.json', { cache: 'no-store' }),
   ]);
+  if (!animsRes.ok) throw new Error('Failed to fetch data/anims_index.json (' + animsRes.status + ')');
+  if (!charsRes.ok) throw new Error('Failed to fetch data/characters_index.json (' + charsRes.status + ')');
   const animsData = await animsRes.json();
   const charsData = await charsRes.json();
+
+  // Fetch all individual animation JSON files referenced by anims_index.json
+  const kuroEntries = animsData.anims.filter(a => a.character === 'CHAR_KURO');
+  const loadedAnims = await Promise.all(
+    kuroEntries.map(async (meta) => {
+      const r = await fetch(meta.path, { cache: 'no-store' });
+      if (!r.ok) throw new Error('Failed to fetch ' + meta.path + ' (' + r.status + ')');
+      return r.json();
+    })
+  );
 
   const kuroChar = charsData.characters.find(c => c.id === 'CHAR_KURO');
   const gb4Pal = charsData.palette_schema.gb4_collapse;
@@ -189,7 +202,7 @@
   };
 
   const ANIMS = {};
-  for (const a of animsData.anims) ANIMS[a.anim_id] = a;
+  for (const a of loadedAnims) ANIMS[a.anim_id] = a;
   const HERO_REF = animsData.hero_idle_ref;
 
   // Extract KURO's standing idle pose from kuro_r1_rake's last frame
@@ -1305,6 +1318,11 @@
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
+  } catch (err) {
+    console.error(err);
+    statusEl.style.color = '#ff7070';
+    statusEl.textContent = 'LOAD ERROR: ' + (err && err.message ? err.message : err);
+  }
 })();
 </script>
 </body>

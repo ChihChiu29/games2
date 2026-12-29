@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SOUL FIST — 16-Weapon &amp; Animation Pacing Sandbox</title>
+<title>SOUL FIST — Weapon Family &amp; Animation Sandbox</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: monospace; background: #0b161d; color: #e1f8d0; display: flex; flex-direction: column; min-height: 100vh; }
@@ -10,34 +10,36 @@
   header h1 { margin: 0; font-size: 16px; color: #88c170; }
   header a { color: #e1f8d0; text-decoration: none; border: 1px solid #336856; padding: 4px 10px; border-radius: 3px; }
   header a:hover { background: #336856; }
-  .layout { display: grid; grid-template-columns: 245px 1fr 315px; gap: 12px; padding: 12px; flex: 1; }
+  .layout { display: grid; grid-template-columns: 280px 1fr 290px; gap: 12px; padding: 12px; flex: 1; }
   .panel { background: #10212b; border: 1px solid #336856; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-  h2 { margin: 0; font-size: 12px; color: #88c170; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #22443a; padding-bottom: 4px; }
-  .list { overflow-y: auto; max-height: 70vh; display: flex; flex-direction: column; gap: 4px; }
-  .anim-btn { text-align: left; background: #0b1921; color: #e1f8d0; border: 1px solid #24453c; padding: 6px 8px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; display: flex; justify-content: space-between; }
-  .anim-btn:hover { background: #1a3540; }
-  .anim-btn.active { background: #336856; border-color: #88c170; font-weight: bold; }
-  .tag { font-size: 10px; color: #88c170; opacity: 0.85; }
+  h2 { margin: 0; font-size: 11px; color: #88c170; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #22443a; padding-bottom: 4px; display: flex; justify-content: space-between; }
+  .step-num { color: #e1f8d0; background: #22443a; padding: 0 5px; border-radius: 2px; margin-right: 4px; }
+  .wpn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .wpn-btn { text-align: left; background: #0b1921; color: #e1f8d0; border: 1px solid #24453c; padding: 6px 7px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; display: flex; flex-direction: column; gap: 2px; }
+  .wpn-btn:hover { background: #1a3540; }
+  .wpn-btn.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
+  .wpn-sub { font-size: 9px; color: #9bc0a8; font-weight: normal; }
+  .list { overflow-y: auto; max-height: 46vh; display: flex; flex-direction: column; gap: 4px; }
+  .anim-btn { text-align: left; background: #0b1921; color: #e1f8d0; border: 1px solid #24453c; padding: 6px 8px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; display: flex; flex-direction: column; gap: 2px; }
+  .anim-btn:hover:not(.missing) { background: #1a3540; }
+  .anim-btn.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
+  .anim-btn.missing { opacity: 0.4; cursor: not-allowed; border-style: dashed; }
+  .anim-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .slot-badge { font-size: 9px; padding: 1px 4px; border-radius: 2px; background: #1c3a44; color: #e1f8d0; font-weight: bold; }
+  .scope-tag { font-size: 9px; color: #9bc0a8; }
+  .scope-tag.uniq { color: #ffdf70; }
   .stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   canvas { background: #13202a; border: 2px solid #336856; image-rendering: pixelated; width: 100%; max-width: 720px; height: auto; }
   .timeline { width: 100%; max-width: 720px; display: flex; gap: 2px; height: 24px; background: #071820; padding: 2px; border: 1px solid #336856; }
   .tl-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #071820; cursor: pointer; border-radius: 2px; }
   .tl-seg.cur { outline: 2px solid #ffffff; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; width: 100%; max-width: 720px; }
-  button, select { background: #19323d; color: #e1f8d0; border: 1px solid #336856; padding: 5px 9px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; }
-  button:hover { background: #336856; }
+  button, select { background: #19323d; color: #e1f8d0; border: 1px solid #336856; padding: 6px 9px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; }
+  button:hover:not(:disabled) { background: #336856; }
   button.primary { background: #2c6e49; border-color: #88c170; font-weight: bold; }
   .slider-row { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
   .slider-row label { display: flex; justify-content: space-between; }
   input[type=range] { width: 100%; accent-color: #88c170; }
-  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: 210px; overflow-y: auto; }
-  .presets button { font-size: 10px; padding: 5px 6px; text-align: left; display: flex; justify-content: space-between; }
-  .presets button.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
-  .presets button.other-fam { opacity: 0.72; border-style: dashed; }
-  .moveset { display: flex; flex-wrap: wrap; gap: 4px; }
-  .moveset button { font-size: 10px; padding: 4px 7px; }
-  .moveset button.missing { opacity: 0.35; cursor: not-allowed; }
-  .moveset button.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
   .meta-box { font-size: 11px; line-height: 1.45; background: #09151c; padding: 8px; border: 1px solid #24453c; border-radius: 3px; }
   .note { font-size: 10px; color: #9bc0a8; line-height: 1.35; }
   .empty { color: #88a098; font-size: 11px; padding: 8px; }
@@ -45,31 +47,35 @@
 </head>
 <body>
 <header>
-  <h1>SOUL FIST — 16-Weapon Roster &amp; 4-Phase Pacing Sandbox</h1>
+  <h1>SOUL FIST — Weapon Family &rarr; Weapon &rarr; Animations</h1>
   <a href="test.html">&larr; Test Hub</a>
 </header>
 
 <div class="layout">
   <div class="panel left">
-    <h2>Animations (<span id="count">0</span>)</h2>
-    <select id="fam-filter">
-      <option value="ALL">All Families</option>
-      <option value="FAM_1H_BLADE">FAM_1H_BLADE</option>
-      <option value="FAM_2H_HEAVY">FAM_2H_HEAVY</option>
-      <option value="FAM_UNARMED">FAM_UNARMED</option>
-      <option value="FAM_POLEARM">FAM_POLEARM</option>
-      <option value="FAM_FLEXIBLE">FAM_FLEXIBLE</option>
-      <option value="FAM_SHIELD">FAM_SHIELD</option>
-      <option value="FAM_UNIVERSAL">FAM_UNIVERSAL</option>
+    <h2><span><span class="step-num">1</span>Weapon Family</span></h2>
+    <select id="fam-select">
+      <option value="FAM_1H_BLADE">FAM_1H_BLADE (4 weapons)</option>
+      <option value="FAM_2H_HEAVY">FAM_2H_HEAVY (3 weapons)</option>
+      <option value="FAM_UNARMED">FAM_UNARMED (2 weapons)</option>
+      <option value="FAM_POLEARM">FAM_POLEARM (3 weapons)</option>
+      <option value="FAM_FLEXIBLE">FAM_FLEXIBLE (3 weapons)</option>
+      <option value="FAM_SHIELD">FAM_SHIELD (1 weapon)</option>
+      <option value="FAM_UNIVERSAL">FAM_UNIVERSAL (Skills)</option>
     </select>
-    <div class="list" id="anim-list"><div class="empty">Loading data/anims_index.json...</div></div>
+
+    <h2><span><span class="step-num">2</span>Weapon</span><span id="wpn-count" style="color:#9bc0a8;"></span></h2>
+    <div class="wpn-grid" id="wpn-list"></div>
+
+    <h2><span><span class="step-num">3</span>Animations</span><span id="anim-count" style="color:#9bc0a8;"></span></h2>
+    <button id="btn-combo-left" class="primary" style="width:100%;">&#9654; Play Full R1 Combo</button>
+    <div class="list" id="anim-list"><div class="empty">Loading...</div></div>
   </div>
 
   <div class="panel center stage-wrap">
     <canvas id="stage" width="640" height="320"></canvas>
     <div class="timeline" id="timeline"></div>
     <div class="controls">
-      <button id="btn-combo" class="primary">&#9654; Play R1 Combo</button>
       <button id="btn-play">Pause</button>
       <button id="btn-prev">&larr; Prev KF</button>
       <button id="btn-next">Next KF &rarr;</button>
@@ -83,11 +89,10 @@
   </div>
 
   <div class="panel right">
-    <h2>16 Weapons (2-3x Pacing Contrast)</h2>
-    <div class="presets" id="presets"></div>
-    <h2>Selected Weapon Moveset</h2>
-    <div class="moveset" id="moveset"></div>
-    <h2>Non-Uniform 4-Phase Pacing</h2>
+    <h2>Active Weapon Pacing</h2>
+    <div class="meta-box" id="wpn-box">Select a weapon on the left.</div>
+    <button id="btn-reset-mod" style="width:100%;">Reset to Weapon Defaults</button>
+    <h2>4-Phase Pacing Sliders</h2>
     <div class="slider-row"><label>Startup (Windup) % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="30" max="320" value="100"></div>
     <div class="slider-row"><label>Active (Snap) % <span id="v-active">100%</span></label><input id="s-active" type="range" min="35" max="180" value="100"></div>
     <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="30" max="320" value="100"></div>
@@ -95,7 +100,8 @@
     <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="30" max="250" value="100"></div>
     <div class="slider-row"><label>Hitstop Freeze <span id="v-hitstop">5f</span></label><input id="s-hitstop" type="range" min="0" max="18" value="5"></div>
     <div class="slider-row"><label>Playback Speed <span id="v-fps">1.0x</span></label><input id="s-fps" type="range" min="10" max="100" value="100"></div>
-    <div class="meta-box" id="meta-box">Select a weapon or animation to inspect frames, poise damage, and hitbox.</div>
+    <h2>Animation Details</h2>
+    <div class="meta-box" id="meta-box">—</div>
   </div>
 </div>
 
@@ -107,9 +113,13 @@ const PHASE_COLOR = {
   PHASE_LOCK:    '#eb8737',
   PHASE_CANCEL:  '#5fd778',
 };
-const FAM_SHORT = {
-  FAM_UNARMED: 'FIST', FAM_1H_BLADE: '1H', FAM_2H_HEAVY: '2H',
-  FAM_POLEARM: 'POLE', FAM_FLEXIBLE: 'FLEX', FAM_SHIELD: 'SHD', FAM_UNIVERSAL: 'UNI'
+const FAMILY_SKILLS = {
+  FAM_1H_BLADE: [ { slot: 'ffJ', id: '1h_iai_flash' }, { slot: 'dfJ', id: '1h_crescent_draw' } ],
+  FAM_2H_HEAVY: [ { slot: 'ffJ', id: '2h_shoulder_cleave' }, { slot: 'dfJ', id: '2h_golf_launch' } ],
+  FAM_UNARMED:  [ { slot: 'ffJ', id: 'unarmed_iron_blitz' }, { slot: 'dfJ', id: 'unarmed_hurricane_kick' } ],
+  FAM_POLEARM:  [ { slot: 'ffJ', id: 'pole_vault_strike' }, { slot: 'dfJ', id: 'pole_heli_sweep' } ],
+  FAM_FLEXIBLE: [ { slot: 'ffJ', id: 'flex_snare_yank' }, { slot: 'dfJ', id: 'flex_cyclone_snap' } ],
+  FAM_SHIELD:   [ { slot: 'ffJ', id: 'shd_bull_charge' }, { slot: 'dfJ', id: 'shd_shock_slam' } ],
 };
 
 const canvas = document.getElementById('stage');
@@ -118,6 +128,7 @@ let indexData = null;
 let animById = {};
 let animCache = {};
 let weaponsData = [];
+let curFamily = 'FAM_1H_BLADE';
 let curWeapon = null;
 let curAnim = null;
 let comboQueue = [];
@@ -130,7 +141,7 @@ let hitstopLeft = 0;
 let hitTriggered = false;
 let dummyRecoil = 0;
 let accum = 0;
-let heroX = 240;
+let heroX = 230;
 let heroZ = 0;
 let lastTime = performance.now();
 
@@ -222,7 +233,7 @@ function drawScene() {
 
   if (curWeapon) {
     ctx.fillStyle = '#e1f8d0';
-    ctx.fillText(`WEAPON: ${curWeapon.name} (${curWeapon.family})  |  Startup ${mod.startup}%  Active ${mod.active}%  Lock ${mod.lock}%  Hitstop ${mod.hitstop}f`, 8, 18);
+    ctx.fillText(`${curWeapon.family}  >  ${curWeapon.name}  |  Startup ${mod.startup}%  Active ${mod.active}%  Lock ${mod.lock}%  Hitstop ${mod.hitstop}f`, 8, 18);
   }
 
   if (indexData && indexData.hero_idle_ref && document.getElementById('chk-idle').checked) {
@@ -265,7 +276,7 @@ function drawScene() {
   ctx.restore();
 
   const totalF = curAnim.frames.reduce((s, f) => s + scaledFrames(f), 0);
-  const cLabel = comboQueue.length > 1 ? ` [COMBO ${comboStep + 1}/${comboQueue.length}]` : '';
+  const cLabel = comboQueue.length > 1 ? ` [R1 COMBO ${comboStep + 1}/${comboQueue.length}]` : '';
   document.getElementById('frame-status').textContent =
     `${curAnim.anim_id}${cLabel} | KF ${kfIdx + 1}/${curAnim.frames.length} (${fr.phase}) | total=${totalF}f + ${mod.hitstop}f hitstop | anchor_x=${ax}/${fr.w}`;
 }
@@ -288,6 +299,7 @@ function advanceComboOrLoop() {
     if (animCache[nextId]) {
       curAnim = animCache[nextId];
       kfIdx = 0; tickInKf = 0; hitTriggered = false;
+      highlightActiveAnim();
       updateMetaBox();
       renderTimeline();
       return;
@@ -319,11 +331,8 @@ function stepLoop(now) {
       if (tickInKf >= scaledFrames(fr)) {
         tickInKf = 0;
         kfIdx++;
-        if (kfIdx >= curAnim.frames.length) {
-          advanceComboOrLoop();
-        } else {
-          renderTimeline();
-        }
+        if (kfIdx >= curAnim.frames.length) advanceComboOrLoop();
+        else renderTimeline();
       }
     }
   }
@@ -331,17 +340,30 @@ function stepLoop(now) {
   requestAnimationFrame(stepLoop);
 }
 
-function updateMetaBox() {
+function highlightActiveAnim() {
   if (!curAnim) return;
-  document.getElementById('meta-box').innerHTML =
-    `<b>${curAnim.anim_id}</b> (${curAnim.family} / ${curAnim.category})<br>Outcome: ${curAnim.hit_outcome} | DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg}<br>Keyframes: ${curAnim.frames.length} | Base Hitstop: ${curAnim.hitstop}f`;
+  document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.anim === curAnim.anim_id));
 }
 
-function syncPresetBadges() {
-  if (!curAnim) return;
-  document.querySelectorAll('[data-wpn]').forEach(btn => {
-    btn.classList.toggle('other-fam', btn.dataset.fam !== curAnim.family);
-  });
+function updateMetaBox() {
+  if (!curAnim) { document.getElementById('meta-box').textContent = '—'; return; }
+  const users = weaponsData.filter(w => w.family === curAnim.family && (
+    (w.r1 || []).includes(curAnim.anim_id) || w.r2 === curAnim.anim_id || w.air === curAnim.anim_id || w.l2 === curAnim.anim_id
+  )).map(w => w.name);
+  const usedBy = users.length ? users.join(', ') : `All ${curAnim.family}`;
+  document.getElementById('meta-box').innerHTML =
+    `<b>${curAnim.anim_id}</b> (${curAnim.category})<br>Used by: <b>${usedBy}</b><br>Outcome: ${curAnim.hit_outcome}<br>DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg} | Keyframes: ${curAnim.frames.length}`;
+}
+
+function applyWeaponMod(w) {
+  const p = w.mod;
+  for (const k of ['startup','active','lock','cancel','vx','hitstop']) {
+    mod[k] = p[k];
+    document.getElementById('s-' + k).value = p[k];
+    document.getElementById('v-' + k).textContent = (k === 'hitstop') ? (p[k] + 'f') : (p[k] + '%');
+  }
+  document.getElementById('wpn-box').innerHTML =
+    `<b>${w.name}</b> (${w.family})<br>Startup: <b>${p.startup}%</b> | Active: <b>${p.active}%</b> | Lock: <b>${p.lock}%</b><br>Lunge: <b>${p.vx}%</b> | Hitstop: <b>${p.hitstop}f</b> | DMG: ${w.base_dmg}`;
 }
 
 async function selectAnim(animId, keepCombo=false) {
@@ -350,10 +372,8 @@ async function selectAnim(animId, keepCombo=false) {
   if (!keepCombo) { comboQueue = [animId]; comboStep = 0; }
   curAnim = data;
   kfIdx = 0; tickInKf = 0; heroX = 230; heroZ = 0; hitstopLeft = 0; hitTriggered = false; dummyRecoil = 0;
-  document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === animId));
-  document.querySelectorAll('.moveset button').forEach(b => b.classList.toggle('active', b.dataset.anim === animId));
+  highlightActiveAnim();
   updateMetaBox();
-  syncPresetBadges();
   renderTimeline();
 }
 
@@ -370,82 +390,91 @@ async function playWeaponR1Combo() {
   heroX = 210;
 }
 
-function renderMoveset(w) {
-  const box = document.getElementById('moveset');
-  box.innerHTML = '';
-  const slots = [];
-  (w.r1 || []).forEach((id, idx) => slots.push({ label: `R1-${idx + 1}`, id }));
-  if (w.r2) slots.push({ label: 'R2', id: w.r2 });
-  if (w.air) slots.push({ label: 'Air', id: w.air });
-  if (w.l2) slots.push({ label: 'L2', id: w.l2 });
-  slots.forEach(s => {
-    const b = document.createElement('button');
-    const exists = !!animById[s.id];
-    b.textContent = `${s.label}: ${s.id.replace(/^[a-z0-9]+_/, '')}`;
-    b.title = s.id + (exists ? '' : ' (not yet built)');
-    b.dataset.anim = s.id;
-    if (!exists) b.classList.add('missing');
-    else b.onclick = () => selectAnim(s.id);
-    box.appendChild(b);
-  });
+function getAnimScopeLabel(animId, fam) {
+  const famWpns = weaponsData.filter(w => w.family === fam);
+  const users = famWpns.filter(w =>
+    (w.r1 || []).includes(animId) || w.r2 === animId || w.air === animId || w.l2 === animId
+  );
+  if (!users.length) return { text: 'Family Skill (All)', uniq: false };
+  if (users.length === famWpns.length) return { text: `Shared by all ${famWpns.length} in family`, uniq: false };
+  return { text: `Only: ${users.map(u => u.name).join(' / ')}`, uniq: true };
 }
 
-async function selectWeapon(w, autoPlay=true) {
-  curWeapon = w;
-  document.querySelectorAll('[data-wpn]').forEach(b => b.classList.toggle('active', b.dataset.wpn === w.enum));
-  const p = w.mod;
-  for (const k of ['startup','active','lock','cancel','vx','hitstop']) {
-    mod[k] = p[k];
-    document.getElementById('s-' + k).value = p[k];
-    document.getElementById('v-' + k).textContent = (k === 'hitstop') ? (p[k] + 'f') : (p[k] + '%');
-  }
-  renderMoveset(w);
-  if (autoPlay) {
-    const avail = (w.r1 || []).filter(id => !!animById[id]);
-    if (avail.length) {
-      await playWeaponR1Combo();
-    } else if (w.r2 && animById[w.r2]) {
-      await selectAnim(w.r2);
-    } else {
-      renderTimeline();
-    }
-  } else {
-    renderTimeline();
-  }
-}
-
-function renderWeaponPresets() {
-  const wrap = document.getElementById('presets');
-  wrap.innerHTML = '';
-  weaponsData.forEach(w => {
-    const btn = document.createElement('button');
-    btn.dataset.wpn = w.enum;
-    btn.dataset.fam = w.family;
-    const tag = FAM_SHORT[w.family] || '';
-    btn.innerHTML = `<span>${w.name}</span><span class="tag">${tag} ${w.mod.startup}%</span>`;
-    btn.onclick = () => selectWeapon(w, true);
-    wrap.appendChild(btn);
-  });
-}
-
-function renderList() {
-  const fam = document.getElementById('fam-filter').value;
+function renderWeaponAnims(w) {
   const listEl = document.getElementById('anim-list');
-  const items = (indexData.anims || []).filter(a => fam === 'ALL' || a.family === fam);
-  document.getElementById('count').textContent = items.length;
-  if (!items.length) {
-    listEl.innerHTML = '<div class="empty">No animations implemented in this family yet.</div>';
-    return;
-  }
   listEl.innerHTML = '';
-  items.forEach(a => {
+  const slots = [];
+  (w.r1 || []).forEach((id, i) => slots.push({ slot: `R1-${i + 1}`, id }));
+  if (w.r2) slots.push({ slot: 'R2', id: w.r2 });
+  if (w.air) slots.push({ slot: 'AIR', id: w.air });
+  if (w.l2) slots.push({ slot: 'L2', id: w.l2 });
+  (FAMILY_SKILLS[w.family] || []).forEach(s => slots.push(s));
+
+  const builtCount = slots.filter(s => !!animById[s.id]).length;
+  document.getElementById('anim-count').textContent = `${builtCount}/${slots.length} built`;
+
+  slots.forEach(s => {
+    const exists = !!animById[s.id];
+    const scope = getAnimScopeLabel(s.id, w.family);
     const btn = document.createElement('button');
-    btn.className = 'anim-btn';
-    btn.dataset.id = a.anim_id;
-    btn.innerHTML = `<span>${a.anim_id}</span><span class="tag">${a.frame_count}kf/${a.total_frames}f</span>`;
-    btn.onclick = () => selectAnim(a.anim_id);
+    btn.className = 'anim-btn' + (exists ? '' : ' missing');
+    btn.dataset.anim = s.id;
+    btn.innerHTML =
+      `<div class="anim-row"><span><span class="slot-badge">${s.slot}</span> ${s.id}</span><span class="scope-tag">${exists ? animById[s.id].frame_count + 'kf' : 'todo'}</span></div>` +
+      `<div class="scope-tag ${scope.uniq ? 'uniq' : ''}">${scope.text}</div>`;
+    if (exists) btn.onclick = () => selectAnim(s.id);
     listEl.appendChild(btn);
   });
+}
+
+async function selectWeapon(w) {
+  curWeapon = w;
+  document.querySelectorAll('.wpn-btn').forEach(b => b.classList.toggle('active', b.dataset.wpn === w.enum));
+  applyWeaponMod(w);
+  renderWeaponAnims(w);
+  document.getElementById('btn-combo-left').style.display = 'block';
+  const avail = (w.r1 || []).filter(id => !!animById[id]);
+  if (avail.length) await playWeaponR1Combo();
+  else if (w.r2 && animById[w.r2]) await selectAnim(w.r2);
+}
+
+async function selectFamily(fam) {
+  curFamily = fam;
+  const wpnWrap = document.getElementById('wpn-list');
+  wpnWrap.innerHTML = '';
+
+  if (fam === 'FAM_UNIVERSAL') {
+    curWeapon = null;
+    document.getElementById('wpn-count').textContent = '0';
+    wpnWrap.innerHTML = '<div class="empty" style="grid-column:1/-1;">Universal skills work with any weapon via Spirit-Sheathe.</div>';
+    document.getElementById('btn-combo-left').style.display = 'none';
+    const items = (indexData.anims || []).filter(a => a.family === 'FAM_UNIVERSAL');
+    document.getElementById('anim-count').textContent = `${items.length} built`;
+    const listEl = document.getElementById('anim-list');
+    listEl.innerHTML = items.length ? '' : '<div class="empty">No universal skill animations built yet.</div>';
+    items.forEach(a => {
+      const btn = document.createElement('button');
+      btn.className = 'anim-btn';
+      btn.dataset.anim = a.anim_id;
+      btn.innerHTML = `<div class="anim-row"><span>${a.anim_id}</span><span class="scope-tag">${a.frame_count}kf</span></div>`;
+      btn.onclick = () => selectAnim(a.anim_id);
+      listEl.appendChild(btn);
+    });
+    if (items.length) await selectAnim(items[0].anim_id);
+    return;
+  }
+
+  const famWpns = weaponsData.filter(w => w.family === fam);
+  document.getElementById('wpn-count').textContent = `${famWpns.length}`;
+  famWpns.forEach(w => {
+    const btn = document.createElement('button');
+    btn.className = 'wpn-btn';
+    btn.dataset.wpn = w.enum;
+    btn.innerHTML = `<span>${w.name}</span><span class="wpn-sub">Windup ${w.mod.startup}% &middot; Hit ${w.mod.hitstop}f</span>`;
+    btn.onclick = () => selectWeapon(w);
+    wpnWrap.appendChild(btn);
+  });
+  if (famWpns.length) await selectWeapon(famWpns[0]);
 }
 
 function bindSlider(id, key, fmt) {
@@ -461,8 +490,9 @@ bindSlider('s-vx',      'vx',      v => v + '%');
 bindSlider('s-hitstop', 'hitstop', v => v + 'f');
 bindSlider('s-fps',     'fps',     v => (v / 100).toFixed(1) + 'x');
 
-document.getElementById('fam-filter').onchange = renderList;
-document.getElementById('btn-combo').onclick = playWeaponR1Combo;
+document.getElementById('fam-select').onchange = e => selectFamily(e.target.value);
+document.getElementById('btn-combo-left').onclick = playWeaponR1Combo;
+document.getElementById('btn-reset-mod').onclick = () => { if (curWeapon) { applyWeaponMod(curWeapon); renderTimeline(); } };
 document.getElementById('btn-play').onclick = () => {
   playing = !playing;
   document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
@@ -489,10 +519,7 @@ document.getElementById('btn-reset').onclick = () => { heroX = 230; heroZ = 0; k
     (indexData.anims || []).forEach(a => { animById[a.anim_id] = a; });
     const wJson = await wRes.json();
     weaponsData = wJson.weapons || [];
-    renderList();
-    renderWeaponPresets();
-    const defWpn = weaponsData.find(w => w.enum === 'WPN_LONGSWORD') || weaponsData[0];
-    if (defWpn) await selectWeapon(defWpn, true);
+    await selectFamily('FAM_1H_BLADE');
   } catch (e) {
     document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load index JSONs</div>';
   }

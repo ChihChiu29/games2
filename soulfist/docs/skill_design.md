@@ -18,6 +18,10 @@
    - Because earning a skill is a genuine event, every skill MUST deliver immediate visual spectacle, unmistakable audio, and a clear gameplay upgrade the first time the player fires it.
 4. **Enemy-to-Player Consistency:**
    - Whenever possible, a skill dropped by an enemy archetype should visually echo that enemy's signature move (e.g., Charger → `SK_IRON_BLITZ`, Jumper → `SK_METEOR_DROP` / `SK_HURRICANE_UP`, Guard → `SK_DRAGON_UPPER`).
+5. **Bold Player-Facing Verbs — No Timid Numbers (v0.77 Principle):**
+   - Always test skills from the **player's chair**: *"Why would I press this instead of mashing `J` or another skill?"*
+   - Never ship timid `30–40px` lunges/slides/teleports on a `320px` screen where every move feels like "step forward and poke."
+   - Push each skill's verb to an unmistakable extreme: **`100–150px` blinks** with Backstab payoff, **unblockable `95px` command grabs**, **`115px` pass-through sweeps**, **full-screen (`300px`) OTG waves**, **`2.5×` fireball reflection**, **symmetric full-street (`dy <= 48`) 360° quakes**, **Chi-positive cancel flurries**, and **true air-cancel chains** (`Launcher → Air Magnet Blender → Supersonic Crater Dive`).
 
 ---
 

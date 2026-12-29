@@ -11,7 +11,7 @@
 - Instead of one hero swapping 16 breakable weapons, players choose from a roster of **iconic playable characters** (`O(8–10)` fighters).
 - Each character carries **one permanent, unbreakable signature weapon** (or martial-arts style) that defines their silhouette, stance, and combat identity.
 - Every character belongs to one of the **6 Weapon Families**:
-  - `FAM_UNARMED` — Fist/Kick/Flame martial artists (e.g., **KAI** *Double Dragon*-inspired brawler; **KURO** *Iori Yagami / 八神庵*-inspired feral crimson-flame claw fighter)
+  - `FAM_UNARMED` — Fist/Kick/Flame martial artists (e.g., **KAI** *Street Fighter Ryu*-inspired karateka; **KURO** *Iori Yagami / 八神庵*-inspired feral crimson-flame claw fighter)
   - `FAM_1H_BLADE` — Swordsmen (e.g., **SHION** *Ukyo Tachibana / 橘右京*-inspired pale iaido ronin; **ALDRIC** armored longsword knight)
   - `FAM_2H_HEAVY` — Heavy two-handed bruisers (e.g., **GORR** war-hammer colossus)
   - `FAM_POLEARM` — Acrobatic long-reach fighters (e.g., **JIN** iron-bo temple monk)
@@ -54,6 +54,17 @@ Every combat action — Basic `J` (`R1` combo), `K` (`R2` heavy), `L+J`/`L+K` (`
 ### 2.1 Feel-First Differentiation (320×200 Reality Check)
 - Steps 1–2 of `J` (`R1`) are crisp *Double Dragon* hitstun setup.
 - Every skill in a family must pass the **Zero-Duplicate Rule**: distinct in at least 2 of `{Context (Ground/Air), Hit Outcome (Stun/Launch/Knockdown/Pull/Guard-Break/Multi-Hit), Trajectory/Reach, Risk/Armor/Chi Cost}`.
+- **Bold Player-Facing Verbs (No Timid Skills — v0.77 Lesson):**
+  - **Audit from the player's chair, never from stat tables.** A player doesn't care about `20 dmg` vs `24 dmg` — they ask *"what combat problem does this button solve that no other button solves?"*
+  - **Avoid the "step forward 1 inch & poke" trap.** On a `320px` screen (fighter width `~28px`), timid `30–40px` dashes/slides/rushes blur together with `J→J→J`. Exaggerate spatial scale so every verb is unmistakable:
+    - **Blink / Teleport (`Phantom Step`):** `100–150px` instant snap *behind* the enemy + a tangible payoff (`2× Backstab Crit + Stun`), not a tiny `39px` shuffle.
+    - **Rush-Grab (`Dusk Moon`):** `90–100px` armored sprint that **ignores `GUARD`** and only explodes on real grab confirm.
+    - **Low Under-Slide (`Gale Slide`):** `110px+` slide that ducks swings/fireballs, **passes through enemies**, and drops them flat in place (`SWEPT!`) instead of generic knockback.
+    - **Ranged Zoner (`Dark Crescent`):** Full-screen (`260–300px`) reach + OTG ground hit, not a short projectile that dies mid-screen.
+    - **Anti-Projectile / Guard-Break (`Shatter Palm`):** **Reflect** enemy fireballs back at `2.5×` damage & inflict long dizzy stagger (`90f+`) instead of merely deleting projectiles.
+    - **360° Crowd Clear (`Earth Stomp`):** True symmetric wide radius (`100–120px` X, `dy <= 44–48` full street depth) + OTG, so it never feels like a weaker single-target launcher.
+    - **Air Combos (`Oni Blaze → Sky Rend → Meteor Heel`):** Explicitly wire **peak air-cancel** + **magnet juggle** + **supersonic crater dive** so air skills chain into a real 3-step loop.
+    - **Rush Flurry (`Iron Blitz`):** Never ship a "paid `J→J→J`." Give it a unique loop role (e.g., hyper 6-hit rush that **refunds Chi on hit**, ends in `STUN`, and skill-cancels).
 
 ### 2.2 Unified Poise Gauge & Enemy Reaction Tiers
 - Both Player and Enemies use a **Unified Poise Gauge** (regens after `120f` without taking poise damage).

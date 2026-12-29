@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.78:** Codified the **Bold Player-Facing Verbs (No Timid Skills)** design principle in **`principles/redesign.md`** and **`docs/skill_design.md`** (audit from the player's chair, avoid timid `30–40px` forward-poke overlaps, and push every skill's verb—blink, unblockable grab, pass-through sweep, full-screen OTG wave, fireball reflection, full-street 360° quake, Chi-battery flurry, and air-cancel chains—to unmistakable extremes).
 - **v0.77:** Aggressive player-feel overhaul of all 10 KURO skills in **`tests/test_kuro_1v1.html`** & **`design/skills.md`** so every skill has an unmistakable, dramatic combat verb:
   - **Phantom Step:** Instant `110–150px` ninja blink snapping cleanly *behind* the enemy with 4 fading afterimages + `38f` **`2X` Backstab Crit + Stun** buff.
   - **212th: Dusk Moon:** `95px` armored **UNBLOCKABLE** rush-grab (ignores `GUARD`) with grab-confirm explosion bounce & shockwave ring.

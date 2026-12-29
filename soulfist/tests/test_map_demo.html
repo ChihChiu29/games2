@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Soul Fist v0.81 — TMNT / SOR4 Multi-Segment Map Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0f18; color: #e2e8f2;
+    font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px 24px; gap: 10px;
+  }
+  .topbar {
+    width: 100%; max-width: 960px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 12px;
+    background: #141926; border: 1px solid #2b354c; border-radius: 6px;
+    font-size: 12px;
+  }
+  .topbar a { color: #7cc4fa; text-decoration: none; }
+  .topbar a:hover { text-decoration: underline; }
+  .title { font-weight: bold; color: #ffea70; letter-spacing: 0.5px; }
+  .controls-row {
+    width: 100%; max-width: 960px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 7px 11px; background: #121724; border: 1px solid #262e42; border-radius: 6px;
+    font-size: 11px;
+  }
+  .lbl { color: #8c9ab0; font-size: 10px; text-transform: uppercase; }
+  button.btn {
+    background: #1c2438; color: #d8e2f0; border: 1px solid #394666;
+    padding: 4px 9px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 11px;
+  }
+  button.btn:hover { background: #28334e; border-color: #6b80b0; }
+  button.btn.active { background: #4a226c; color: #fff; border-color: #c864ff; }
+  button.btn.seg-btn.active { background: #1a4a6e; color: #ffea70; border-color: #60d0ff; }
+  .stage-wrap {
+    position: relative; width: 960px; max-width: 100%;
+    border: 2px solid #3c2a56; border-radius: 6px; overflow: hidden;
+    background: #08060e; box-shadow: 0 8px 32px rgba(0,0,0,0.65);
+  }
+  canvas#game {
+    display: block; width: 100%; height: auto; aspect-ratio: 320 / 200;
+    image-rendering: pixelated; image-rendering: crisp-edges; outline: none;
+  }
+  .hint-bar {
+    width: 100%; max-width: 960px;
+    padding: 7px 12px; background: #111622; border: 1px solid #262e42; border-radius: 6px;
+    font-size: 11px; color: #aab6ca; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+  }
+  .hint-bar kbd {
+    background: #232b3e; border: 1px solid #44506e; border-radius: 3px;
+    padding: 1px 5px; color: #ffea70; font-family: inherit; font-size: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <a href="test.html">&larr; HUB</a> &nbsp;|&nbsp;
+    <a href="test_kuro_1v1.html" style="color:#f8b8ff;font-weight:bold;">COMBAT ARENA</a> &nbsp;|&nbsp;
+    <a href="test_anim.html">test_anim</a>
+  </div>
+  <div class="title">SOUL FIST v0.81 — TMNT / SOR4 MULTI-SEGMENT MAP PROTOTYPE</div>
+  <div id="status-txt" style="color:#88c170;">Loading stage...</div>
+</div>
+
+<div class="controls-row">
+  <span class="lbl">FIGHTER:</span>
+  <button class="btn active" data-char="CHAR_KURO">KUROGAMI</button>
+  <button class="btn" data-char="CHAR_SHION">SHION</button>
+  <button class="btn" data-char="CHAR_KAI">KAI</button>
+  <span class="lbl" style="margin-left:6px;">THEME:</span>
+  <button class="btn active" data-theme="SLUMS">NEON SLUMS</button>
+  <button class="btn" data-theme="SHRINE">CRIMSON SHRINE</button>
+  <button class="btn" data-theme="FOUNDRY">IRON FOUNDRY</button>
+  <span style="flex:1"></span>
+  <button class="btn" id="btn-reset">RESET STAGE (R)</button>
+</div>
+
+<div class="controls-row">
+  <span class="lbl">WARP SEGMENT:</span>
+  <button class="btn seg-btn active" data-seg="0">1. FLAT ALLEY</button>
+  <button class="btn seg-btn" data-seg="1">2. STAIRS UP (&nearr;)</button>
+  <button class="btn seg-btn" data-seg="2">3. ELEVATOR (&uarr;)</button>
+  <button class="btn seg-btn" data-seg="3">4. BRIDGE GAP &amp; HAZARD</button>
+  <button class="btn seg-btn" data-seg="4">5. ROOFTOP SANCTUM (BOSS)</button>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="game" width="320" height="200" tabindex="0"></canvas>
+</div>
+
+<div class="hint-bar">
+  <div><kbd>WASD</kbd> Move &nbsp; <kbd>L</kbd>/<kbd>Space</kbd> Jump (Cross Bridge Gap!) &nbsp; <kbd>J</kbd> Attack &nbsp; <kbd>K</kbd> Signature Skill</div>
+  <div id="seg-desc" style="color:#7ce8ff;">Segment 1: Flat Alley — walk right or click any segment button above!</div>
+</div>
+
+<script>
+(async function() {
+  const statusEl = document.getElementById('status-txt');
+  const segDescEl = document.getElementById('seg-desc');
+  try {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const W = 320, H = 200, PLAY_H = 172;
+
+    const [animsRes, charsRes, enemiesRes] = await Promise.all([
+      fetch('data/anims_index.json', { cache: 'no-store' }),
+      fetch('data/characters_index.json', { cache: 'no-store' }),
+      fetch('data/enemies_sprites.json', { cache: 'no-store' }),
+    ]);
+    const animsData = await animsRes.json();
+    const charsData = await charsRes.json();
+    const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
+
+    const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
+    const charAnims = {};
+    const charPal16 = {};
+    for (const cid of playableIds) {
+      charPal16[cid] = charsData.characters.find(c => c.id === cid).palette16;
+      const entries = animsData.anims.filter(a => a.character === cid && (a.anim_id.includes('idle') || a.anim_id.includes('walk') || a.anim_id.includes('jab') || a.anim_id.includes('oni') || a.anim_id.includes('horizon') || a.anim_id.includes('rising')));
+      const loaded = await Promise.all(entries.map(m => fetch(m.path, { cache: 'no-store' }).then(r => r.json())));
+      charAnims[cid] = {};
+      for (const a of loaded) charAnims[cid][a.anim_id] = a;
+    }
+
+    const CHAR_KEYS = {
+      CHAR_KURO:  { name: 'KURO',  idle: 'kuro_idle_walk', atk: 'kuro_jab_combo',  sig: 'kuro_oni_blaze',     accent: '#f8b8ff' },
+      CHAR_SHION: { name: 'SHION', idle: 'shion_idle_walk', atk: 'shion_jab_combo', sig: 'shion_horizon_draw', accent: '#7ce8ff' },
+      CHAR_KAI:   { name: 'KAI',   idle: 'kai_idle_walk',   atk: 'kai_jab_combo',   sig: 'kai_rising_dragon',  accent: '#ffea70' },
+    };
+
+    const THEMES = {
+      SLUMS:   { name: 'NEON ASH SLUMS',    sky0: '#0b0e20', sky1: '#1d1636', moon: '#ff7090', bldg0: '#161b30', bldg1: '#232844', neon: '#c848ff', neon2: '#38d8ff', road0: '#2e3044', road1: '#222436', curb: '#545878' },
+      SHRINE:  { name: 'CRIMSON SHRINE',    sky0: '#180814', sky1: '#3a1222', moon: '#ffda68', bldg0: '#26101a', bldg1: '#3c1824', neon: '#ff3848', neon2: '#ffaa30', road0: '#3d2828', road1: '#2a1a1c', curb: '#784840' },
+      FOUNDRY: { name: 'IRON FOUNDRY',      sky0: '#121010', sky1: '#2c1c14', moon: '#ff8828', bldg0: '#242022', bldg1: '#342e30', neon: '#ff9020', neon2: '#ffe050', road0: '#34363c', road1: '#24262c', curb: '#686c78' },
+    };
+
+    // --- 5 Diverse TMNT / SOR4 Segments ---
+    const SEGMENTS = [
+      {
+        id: 0, type: 'STREET', name: '1. FLAT ALLEY', len: 480,
+        desc: 'SEG 1 (FLAT ALLEY): Classic belt-scroll street with neon parallax. Walk right -> to hit the Stairs!',
+        roadBounds: (wx) => ({ top: 112, bot: 164 }),
+        spawns: [ { kind: 'ENEMY_SHINOBI', x: 240, y: 132 }, { kind: 'ENEMY_BULWARK', x: 350, y: 146 } ],
+      },
+      {
+        id: 1, type: 'STAIRS_UP', name: '2. FIRE-ESCAPE STAIRS UP', len: 460,
+        desc: 'SEG 2 (STAIRS UP): Sloping diagonal ascent! Walkable road climbs upward (-0.18 grade) while fighting uphill!',
+        roadBounds: (wx) => {
+          const t = Math.max(0, Math.min(1, wx / 460));
+          const lift = Math.round(t * 48);
+          return { top: 132 - lift, bot: 168 - lift };
+        },
+        spawns: [ { kind: 'ENEMY_BULWARK', x: 210, y: 128 }, { kind: 'ENEMY_SHINOBI', x: 330, y: 108 } ],
+      },
+      {
+        id: 2, type: 'ELEVATOR', name: '3. FREIGHT ELEVATOR LIFT', len: 320,
+        desc: 'SEG 3 (ELEVATOR): Vertical scrolling shaft! Knock foes off the broken edges or survive until Floor 5!',
+        roadBounds: (wx) => ({ top: 106, bot: 158 }),
+        spawns: [ { kind: 'ENEMY_SHINOBI', x: 230, y: 130 }, { kind: 'ENEMY_BULWARK', x: 100, y: 142 } ],
+      },
+      {
+        id: 3, type: 'BRIDGE_HAZARD', name: '4. ROOFTOP BRIDGE & GAP', len: 500,
+        desc: 'SEG 4 (BRIDGE HAZARD): JUMP (Space/L) over the abyss gap (x=190..248) & dodge the telegraphed Laser Beam!',
+        roadBounds: (wx) => ({ top: 112, bot: 160 }),
+        gapX0: 192, gapX1: 246,
+        spawns: [ { kind: 'ENEMY_SHINOBI', x: 320, y: 134 }, { kind: 'ENEMY_BULWARK', x: 400, y: 146 } ],
+      },
+      {
+        id: 4, type: 'ARENA_SANCTUM', name: '5. ROOFTOP SANCTUM (BOSS)', len: 320,
+        desc: 'SEG 5 (BOSS SANCTUM): Grand rooftop arena! Face towering ELITE ONI & BOSS SHOGUN KUROGANE!',
+        roadBounds: (wx) => ({ top: 104, bot: 166 }),
+        spawns: [ { kind: 'ELITE_ONI', x: 215, y: 132 }, { kind: 'BOSS_KUROGANE', x: 268, y: 148 } ],
+      },
+    ];
+
+    const sprCache = new Map();
+    const flashPal = { K:'#fff',D:'#fff',B:'#fff',L:'#fff',S:'#fff',s:'#fff',H:'#fff',W:'#fff',M:'#fff',P:'#fff',R:'#fff',r:'#fff',O:'#fff',G:'#fff',Y:'#fff' };
+    function getSpriteCanvas(rows, pal, flip, tag) {
+      const key = tag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length/2)];
+      if (sprCache.has(key)) return sprCache.get(key);
+      const h = rows.length, w = rows[0].length;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      for (let y = 0; y < h; y++) {
+        const row = rows[y];
+        for (let x = 0; x < w; x++) {
+          const ch = row[x]; if (ch === '.') continue;
+          g.fillStyle = pal[ch] || '#f0f';
+          g.fillRect(flip ? (w - 1 - x) : x, y, 1, 1);
+        }
+      }
+      sprCache.set(key, c);
+      return c;
+    }
+
+    const FONT5X7 = {
+      'A':['01110','10001','10001','11111','10001','10001','10001'],'B':['11110','10001','10001','11110','10001','10001','11110'],
+      'C':['01110','10001','10000','10000','10000','10001','01110'],'D':['11100','10010','10001','10001','10001','10010','11100'],
+      'E':['11111','10000','10000','11110','10000','10000','11111'],'F':['11111','10000','10000','11110','10000','10000','10000'],
+      'G':['01110','10001','10000','10111','10001','10001','01110'],'H':['10001','10001','10001','11111','10001','10001','10001'],
+      'I':['01110','00100','00100','00100','00100','00100','01110'],'J':['00111','00010','00010','00010','10010','10010','01100'],
+      'K':['10001','10010','10100','11000','10100','10010','10001'],'L':['10000','10000','10000','10000','10000','10000','11111'],
+      'M':['10001','11011','10101','10101','10001','10001','10001'],'N':['10001','11001','10101','10011','10001','10001','10001'],
+      'O':['01110','10001','10001','10001','10001','10001','01110'],'P':['11110','10001','10001','11110','10000','10000','10000'],
+      'Q':['01110','10001','10001','10001','10101','10010','01101'],'R':['11110','10001','10001','11110','10100','10010','10001'],
+      'S':['01111','10000','10000','01110','00001','00001','11110'],'T':['11111','00100','00100','00100','00100','00100','00100'],
+      'U':['10001','10001','10001','10001','10001','10001','01110'],'V':['10001','10001','10001','10001','10001','01010','00100'],
+      'W':['10001','10001','10001','10101','10101','11011','10001'],'X':['10001','10001','01010','00100','01010','10001','10001'],
+      'Y':['10001','10001','01010','00100','00100','00100','00100'],'Z':['11111','00001','00010','00100','01000','10000','11111'],
+      '0':['01110','10011','10101','10101','11001','10001','01110'],'1':['00100','01100','00100','00100','00100','00100','01110'],
+      '2':['01110','10001','00001','00110','01000','10000','11111'],'3':['11110','00001','00001','01110','00001','00001','11110'],
+      '4':['00010','00110','01010','10010','11111','00010','00010'],'5':['11111','10000','11110','00001','00001','10001','01110'],
+      '6':['01110','10000','11110','10001','10001','10001','01110'],'7':['11111','00001','00010','00100','01000','01000','01000'],
+      '8':['01110','10001','10001','01110','10001','10001','01110'],'9':['01110','10001','10001','01111','00001','00010','01100'],
+      '!':['00100','00100','00100','00100','00100','00000','00100'],':':['00000','00100','00100','00000','00100','00100','00000'],
+      '-':['00000','00000','00000','11111','00000','00000','00000'],'.':['00000','00000','00000','00000','00000','01100','01100'],
+      '/':['00001','00010','00010','00100','01000','01000','10000'],'>':['10000','01000','00100','00010','00100','01000','10000'],
+      ' ':['00000','00000','00000','00000','00000','00000','00000'],
+    };
+    function drawText(x, y, text, col, outline = null) {
+      const s = String(text).toUpperCase();
+      let cx = Math.round(x);
+      for (const ch of s) {
+        const g = FONT5X7[ch] || FONT5X7[' '];
+        if (outline) {
+          ctx.fillStyle = outline;
+          for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '1') {
+            ctx.fillRect(cx + c - 1, y + r, 1, 1); ctx.fillRect(cx + c + 1, y + r, 1, 1);
+            ctx.fillRect(cx + c, y + r - 1, 1, 1); ctx.fillRect(cx + c, y + r + 1, 1, 1);
+          }
+        }
+        ctx.fillStyle = col;
+        for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '1') ctx.fillRect(cx + c, y + r, 1, 1);
+        cx += 6;
+      }
+    }
+
+    let curChar = 'CHAR_KURO';
+    let curTheme = 'SLUMS';
+    let segIdx = 0;
+    let camX = 0;
+    let elevScroll = 0, elevFloor = 1, elevTimer = 0;
+    let hazardTimer = 0, hazardY = 136;
+    let tick = 0, shake = 0;
+    const keys = {};
+    let foes = [], floats = [], parts = [];
+
+    const P = { x: 56, y: 138, z: 0, vx: 0, vz: 0, facing: 1, hp: 100, maxHp: 100, atkTimer: 0, sigTimer: 0, fallTimer: 0 };
+
+    function loadSegment(idx) {
+      segIdx = idx;
+      const seg = SEGMENTS[segIdx];
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.seg, 10) === idx));
+      segDescEl.textContent = seg.desc;
+      const b = seg.roadBounds(56);
+      P.x = 56; P.y = Math.round((b.top + b.bot) / 2); P.z = 0; P.vx = 0; P.vz = 0; P.facing = 1; P.atkTimer = 0; P.sigTimer = 0; P.fallTimer = 0;
+      camX = 0; elevScroll = 0; elevFloor = 1; elevTimer = 0; hazardTimer = 90;
+      foes = seg.spawns.map((s, i) => ({
+        id: i, sprId: s.kind, x: s.x, y: s.y, z: seg.type === 'ELEVATOR' ? 90 : 0, vx: 0, vz: 0, facing: -1,
+        hp: s.kind === 'BOSS_KUROGANE' ? 280 : s.kind === 'ELITE_ONI' ? 220 : 110,
+        maxHp: s.kind === 'BOSS_KUROGANE' ? 280 : s.kind === 'ELITE_ONI' ? 220 : 110,
+        hurt: 0, flash: 0, atkCd: 45 + i * 25, falling: false,
+      }));
+      floats = [{ x: 160, y: 64, txt: seg.name, col: '#ffea70', life: 80 }];
+      parts = [];
+      canvas.focus();
+    }
+
+    document.querySelectorAll('[data-char]').forEach(b => b.addEventListener('click', () => {
+      curChar = b.dataset.char;
+      document.querySelectorAll('[data-char]').forEach(x => x.classList.toggle('active', x.dataset.char === curChar));
+      canvas.focus();
+    }));
+    document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => {
+      curTheme = b.dataset.theme;
+      document.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === curTheme));
+      canvas.focus();
+    }));
+    document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => loadSegment(parseInt(b.dataset.seg, 10))));
+    document.getElementById('btn-reset').addEventListener('click', () => loadSegment(segIdx));
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+      keys[e.code] = true;
+      if (e.code === 'KeyR') loadSegment(segIdx);
+      if ((e.code === 'Space' || e.code === 'KeyL') && P.z === 0 && P.fallTimer <= 0) P.vz = 5.4;
+      if (e.code === 'KeyJ' && P.atkTimer <= 0 && P.sigTimer <= 0) { P.atkTimer = 16; doPlayerHit(44, 24, 3.2); }
+      if (e.code === 'KeyK' && P.sigTimer <= 0) { P.sigTimer = 26; doPlayerHit(76, 46, 6.0); shake = 7; }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    function doPlayerHit(reach, dmg, kb) {
+      const seg = SEGMENTS[segIdx];
+      for (const f of foes) {
+        if (f.falling || f.hp <= 0) continue;
+        const dx = (f.x - P.x) * P.facing;
+        if (dx >= -8 && dx <= reach && Math.abs(f.y - P.y) <= 20) {
+          f.hp -= dmg; f.hurt = 18; f.flash = 8; f.vx = P.facing * kb; f.vz = 2.6;
+          floats.push({ x: f.x - camX, y: f.y - 44, txt: `-${dmg}`, col: '#ffea70', life: 32 });
+          for (let i = 0; i < 8; i++) parts.push({ x: f.x, y: f.y, z: 20, vx: (Math.random()-0.5)*3, vz: Math.random()*3, col: CHAR_KEYS[curChar].accent, life: 14 });
+          if (seg.type === 'ELEVATOR' && (f.x < 44 || f.x > 276)) {
+            f.falling = true; f.hp = 0;
+            floats.push({ x: f.x - camX, y: f.y - 54, txt: 'RING OUT!!', col: '#7ce8ff', life: 50 });
+          }
+        }
+      }
+    }
+
+    function step() {
+      tick++;
+      if (shake > 0) shake--;
+      const seg = SEGMENTS[segIdx];
+
+      // Elevator vertical shaft scroll
+      if (seg.type === 'ELEVATOR') {
+        elevScroll = (elevScroll + 2.5) % 64;
+        elevTimer++;
+        if (elevTimer % 180 === 0 && elevFloor < 5) {
+          elevFloor++;
+          floats.push({ x: 160, y: 54, txt: `FLOOR ${elevFloor}!`, col: '#ffea70', life: 55 });
+          if (elevFloor < 5 && foes.filter(f => f.hp > 0).length < 2) {
+            foes.push({ id: tick, sprId: elevFloor % 2 === 0 ? 'ENEMY_SHINOBI' : 'ENEMY_BULWARK', x: 100 + Math.random() * 120, y: 120 + Math.random() * 28, z: 110, vx: 0, vz: 0, facing: -1, hp: 90, maxHp: 90, hurt: 0, flash: 0, atkCd: 50, falling: false });
+          }
+        }
+      }
+
+      // Bridge Sweeping Laser Hazard
+      if (seg.type === 'BRIDGE_HAZARD') {
+        hazardTimer--;
+        if (hazardTimer <= -28) { hazardTimer = 110; hazardY = 120 + Math.floor(Math.random() * 32); }
+        if (hazardTimer <= 0 && hazardTimer > -22) {
+          if (Math.abs(P.y - hazardY) <= 10 && P.z < 16) {
+            P.hp = Math.max(1, P.hp - 1); shake = 4;
+          }
+        }
+      }
+
+      // Player move
+      if (P.atkTimer > 0) P.atkTimer--;
+      if (P.sigTimer > 0) P.sigTimer--;
+      if (P.fallTimer > 0) {
+        P.fallTimer--; P.z -= 4;
+        if (P.fallTimer === 0) { P.x = Math.max(40, seg.gapX0 - 24); P.z = 0; P.vz = 0; floats.push({ x: P.x - camX, y: P.y - 44, txt: 'PITFALL!', col: '#ff6060', life: 45 }); }
+      } else {
+        let mx = 0, my = 0;
+        if (keys['KeyA'] || keys['ArrowLeft'])  mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (keys['KeyW'] || keys['ArrowUp'])    my -= 1;
+        if (keys['KeyS'] || keys['ArrowDown'])  my += 1;
+        if (mx !== 0) { P.x += mx * 2.3; P.facing = mx > 0 ? 1 : -1; }
+        if (my !== 0) P.y += my * 1.4;
+        if (P.z > 0 || P.vz !== 0) { P.z += P.vz; P.vz -= 0.28; if (P.z <= 0) { P.z = 0; P.vz = 0; } }
+
+        const b = seg.roadBounds(P.x);
+        P.y = Math.max(b.top, Math.min(b.bot, P.y));
+        const minX = seg.type === 'ELEVATOR' ? 36 : 16;
+        const maxX = seg.type === 'ELEVATOR' ? 284 : seg.len - 16;
+        P.x = Math.max(minX, Math.min(maxX, P.x));
+
+        // Pitfall gap check on Bridge!
+        if (seg.type === 'BRIDGE_HAZARD' && P.z === 0 && P.x > seg.gapX0 + 4 && P.x < seg.gapX1 - 4) {
+          P.fallTimer = 26;
+        }
+        // Auto-advance to next segment when walking to the right edge!
+        if (seg.type !== 'ELEVATOR' && segIdx < SEGMENTS.length - 1 && P.x >= seg.len - 22) {
+          loadSegment(segIdx + 1);
+          return;
+        }
+        if (seg.type === 'ELEVATOR' && elevFloor >= 5 && foes.every(f => f.hp <= 0)) {
+          loadSegment(3);
+          return;
+        }
+      }
+
+      camX = Math.max(0, Math.min(Math.max(0, seg.len - W), Math.round(P.x - W * 0.42)));
+
+      // Foes
+      for (const f of foes) {
+        if (f.falling) { f.z -= 4; continue; }
+        if (f.hp <= 0) continue;
+        if (f.flash > 0) f.flash--;
+        if (f.hurt > 0) f.hurt--;
+        f.x += f.vx; f.vx *= 0.82;
+        if (f.z > 0 || f.vz !== 0) { f.z += f.vz; f.vz -= 0.28; if (f.z <= 0) { f.z = 0; f.vz = 0; } }
+        if (f.hurt <= 0 && f.z === 0) {
+          const dx = P.x - f.x, dy = P.y - f.y;
+          f.facing = dx >= 0 ? 1 : -1;
+          if (Math.abs(dx) > 36) f.x += Math.sign(dx) * 0.7;
+          if (Math.abs(dy) > 8)  f.y += Math.sign(dy) * 0.5;
+        }
+        const fb = seg.roadBounds(f.x);
+        f.y = Math.max(fb.top, Math.min(fb.bot, f.y));
+        if (seg.type === 'BRIDGE_HAZARD' && f.x > seg.gapX0 && f.x < seg.gapX1) f.x = seg.gapX1 + 6;
+      }
+
+      for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.x += p.vx; p.z = Math.max(0, p.z + p.vz); p.vz -= 0.16; p.life--; if (p.life <= 0) parts.splice(i, 1); }
+      for (let i = floats.length - 1; i >= 0; i--) { floats[i].y -= 0.35; floats[i].life--; if (floats[i].life <= 0) floats.splice(i, 1); }
+    }
+
+    function render() {
+      const seg = SEGMENTS[segIdx];
+      const T = THEMES[curTheme];
+      ctx.save();
+      if (shake > 0) ctx.translate(Math.round((Math.random()-0.5)*4), Math.round((Math.random()-0.5)*4));
+
+      // Sky gradient + Moon
+      ctx.fillStyle = T.sky0; ctx.fillRect(0, 0, W, 62);
+      ctx.fillStyle = T.sky1; ctx.fillRect(0, 62, W, 56);
+      ctx.fillStyle = T.moon;
+      ctx.beginPath(); ctx.arc(seg.type === 'ARENA_SANCTUM' ? 160 : 254, 38, seg.type === 'ARENA_SANCTUM' ? 24 : 14, 0, Math.PI * 2); ctx.fill();
+
+      // Parallax skyline
+      const px0 = Math.round(camX * 0.25);
+      ctx.fillStyle = T.bldg0;
+      for (let i = -1; i < 10; i++) {
+        const bx = i * 48 - (px0 % 48);
+        const bh = 36 + ((i * 23 + 17) % 34);
+        ctx.fillRect(bx, 110 - bh, 40, bh);
+      }
+
+      // Segment-specific world geometry!
+      if (seg.type === 'ELEVATOR') {
+        // Scrolling elevator shaft pillars & girders!
+        ctx.fillStyle = '#181a24'; ctx.fillRect(0, 0, 26, PLAY_H); ctx.fillRect(W - 26, 0, 26, PLAY_H);
+        ctx.fillStyle = '#2d3242';
+        for (let y = -64 + Math.round(elevScroll); y < PLAY_H; y += 32) {
+          ctx.fillRect(0, y, W, 5);
+          ctx.fillStyle = T.neon; ctx.fillRect(6, y + 1, 14, 2); ctx.fillRect(W - 20, y + 1, 14, 2);
+          ctx.fillStyle = '#2d3242';
+        }
+        // Steel elevator deck
+        ctx.fillStyle = T.road0; ctx.fillRect(28, 102, W - 56, 60);
+        ctx.fillStyle = T.curb;  ctx.fillRect(28, 100, W - 56, 4); ctx.fillRect(28, 160, W - 56, 6);
+        // Hazard stripes on left/right edges (ring-out zones!)
+        for (let sy = 104; sy < 160; sy += 8) {
+          ctx.fillStyle = (sy % 16 === 0) ? '#ffea70' : '#181820';
+          ctx.fillRect(28, sy, 6, 4); ctx.fillRect(W - 34, sy, 6, 4);
+        }
+        drawText(130, 12, `ELEVATOR FL ${elevFloor}/5`, '#ffea70', '#000');
+      } else if (seg.type === 'STAIRS_UP') {
+        // Sloping stairs! Draw step-by-step risers
+        for (let sx = 0; sx < W; sx += 8) {
+          const wx = camX + sx;
+          const b = seg.roadBounds(wx);
+          ctx.fillStyle = T.bldg1; ctx.fillRect(sx, b.top - 26, 8, 26);
+          ctx.fillStyle = T.curb;  ctx.fillRect(sx, b.top - 3, 8, 4);
+          ctx.fillStyle = (Math.floor(wx / 12) % 2 === 0) ? T.road0 : T.road1;
+          ctx.fillRect(sx, b.top, 8, b.bot - b.top);
+          ctx.fillStyle = '#141622'; ctx.fillRect(sx, b.bot, 8, PLAY_H - b.bot);
+        }
+        // Neon diagonal rail highlight
+        ctx.strokeStyle = T.neon2; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, seg.roadBounds(camX).top - 14);
+        ctx.lineTo(W, seg.roadBounds(camX + W).top - 14);
+        ctx.stroke(); ctx.lineWidth = 1;
+      } else {
+        // Flat Alley, Bridge Hazard, or Boss Sanctum
+        for (let sx = 0; sx < W; sx += 8) {
+          const wx = camX + sx;
+          const inGap = (seg.type === 'BRIDGE_HAZARD' && wx >= seg.gapX0 && wx <= seg.gapX1);
+          if (inGap) {
+            ctx.fillStyle = '#06060e'; ctx.fillRect(sx, 108, 8, PLAY_H - 108);
+            continue;
+          }
+          ctx.fillStyle = T.bldg1; ctx.fillRect(sx, 80, 8, 32);
+          ctx.fillStyle = T.curb;  ctx.fillRect(sx, 108, 8, 4);
+          ctx.fillStyle = T.road0; ctx.fillRect(sx, 112, 8, 52);
+          ctx.fillStyle = T.road1; ctx.fillRect(sx, 164, 8, PLAY_H - 164);
+        }
+        if (seg.type === 'BRIDGE_HAZARD') {
+          const gx0 = seg.gapX0 - camX, gx1 = seg.gapX1 - camX;
+          drawText(gx0 - 6, 94, 'JUMP GAP!', '#ffea70', '#000');
+          // Telegraphed Sweeping Laser!
+          if (hazardTimer > 0 && hazardTimer < 42) {
+            ctx.fillStyle = (tick % 6 < 3) ? 'rgba(255,48,64,0.45)' : 'rgba(255,234,112,0.35)';
+            ctx.fillRect(0, hazardY - 5, W, 10);
+            drawText(104, hazardY - 14, 'WARNING: LASER!', '#ffea70', '#000');
+          } else if (hazardTimer <= 0 && hazardTimer > -24) {
+            ctx.fillStyle = '#ff2848'; ctx.fillRect(0, hazardY - 6, W, 12);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, hazardY - 2, W, 4);
+          }
+        }
+        if (seg.type === 'ARENA_SANCTUM') {
+          // Shrine lanterns
+          for (const lx of [46, 274]) {
+            ctx.fillStyle = T.neon; ctx.fillRect(lx - 4, 82, 8, 12);
+            ctx.fillStyle = '#ffea70'; ctx.fillRect(lx - 2, 85, 4, 6);
+          }
+        }
+      }
+
+      // Y-sorted actors
+      const actors = [{ isP: true, y: P.y }, ...foes.filter(f => f.hp > 0 || f.falling).map(f => ({ isP: false, y: f.y, f }))];
+      actors.sort((a, b) => a.y - b.y);
+      for (const a of actors) {
+        if (a.isP) {
+          const sx = Math.round(P.x - camX);
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.beginPath(); ctx.ellipse(sx, Math.round(P.y), 11, 4, 0, 0, Math.PI * 2); ctx.fill();
+          const ck = CHAR_KEYS[curChar];
+          const anim = charAnims[curChar][P.sigTimer > 0 ? ck.sig : P.atkTimer > 0 ? ck.atk : ck.idle];
+          const fr = anim.frames[Math.floor(tick / 6) % anim.frames.length];
+          const sc = getSpriteCanvas(fr.rows, charPal16[curChar], P.facing < 0, curChar);
+          const ax = P.facing < 0 ? (sc.width - fr.anchor_x) : fr.anchor_x;
+          ctx.drawImage(sc, Math.round(sx - ax), Math.round(P.y - P.z - sc.height));
+        } else {
+          const f = a.f;
+          const sx = Math.round(f.x - camX);
+          if (f.z > 20) {
+            ctx.strokeStyle = '#ff5040';
+            ctx.beginPath(); ctx.ellipse(sx, Math.round(f.y), 14, 5, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.beginPath(); ctx.ellipse(sx, Math.round(f.y), 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+          const eData = ENEMY_SPRITES[f.sprId];
+          const pose = f.hurt > 0 ? (eData.poses.hurt || eData.poses.crouch) : (Math.floor(tick / 10) % 2 === 0 ? eData.poses.walk : eData.poses.idle);
+          const sc = getSpriteCanvas(pose.rows, f.flash > 0 ? flashPal : eData.palette16, f.facing < 0, f.flash > 0 ? 'FLH' : f.sprId);
+          const ax = f.facing < 0 ? (sc.width - pose.anchor_x) : pose.anchor_x;
+          ctx.drawImage(sc, Math.round(sx - ax), Math.round(f.y - f.z - sc.height));
+          ctx.fillStyle = '#180c10'; ctx.fillRect(sx - 14, Math.round(f.y - f.z - sc.height - 5), 28, 3);
+          ctx.fillStyle = '#e84838'; ctx.fillRect(sx - 14, Math.round(f.y - f.z - sc.height - 5), Math.round(28 * Math.max(0, f.hp) / f.maxHp), 3);
+        }
+      }
+
+      for (const p of parts) { ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x - camX), Math.round(p.y - p.z), 2, 2); }
+      for (const fl of floats) drawText(fl.x - fl.txt.length * 3, fl.y, fl.txt, fl.col, '#000');
+
+      if (segIdx < SEGMENTS.length - 1 && seg.type !== 'ELEVATOR' && (tick % 40 < 24)) {
+        drawText(264, 24, 'GO >>>', '#ffea70', '#000');
+      }
+
+      ctx.restore();
+      // HUD
+      ctx.fillStyle = '#0c0c1c'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
+      ctx.fillStyle = '#74a4e8'; ctx.fillRect(0, PLAY_H, W, 1);
+      drawText(6, PLAY_H + 5, `${CHAR_KEYS[curChar].name} HP:${P.hp}`, CHAR_KEYS[curChar].accent);
+      drawText(6, PLAY_H + 16, seg.name, '#ffea70');
+      drawText(206, PLAY_H + 5, `THEME:${curTheme}`, '#7ce8ff');
+      drawText(206, PLAY_H + 16, `FOES:${foes.filter(f => f.hp > 0).length}`, '#ff8070');
+    }
+
+    loadSegment(0);
+    statusEl.textContent = 'Ready — Walk right or click any of the 5 TMNT/SOR4 segments!';
+    let last = performance.now(), acc = 0;
+    function loop(now) {
+      acc += Math.min(50, now - last); last = now;
+      while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; }
+      render(); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  } catch (err) {
+    console.error(err);
+    statusEl.style.color = '#ff7070';
+    statusEl.textContent = 'LOAD ERROR: ' + err.message;
+  }
+})();
+</script>
+</body>
+</html>

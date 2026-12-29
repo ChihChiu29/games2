@@ -122,9 +122,10 @@
   <div>
     <a href="test.html">&larr; HUB</a> &nbsp;|&nbsp;
     <a href="test_anim.html">test_anim</a> &nbsp;|&nbsp;
+    <a href="test_map_demo.html" style="color:#ffea70;font-weight:bold;">MAP DEMO (TMNT/SOR4)</a> &nbsp;|&nbsp;
     <a href="test_dd_1v1.html">test_dd_1v1</a>
   </div>
-  <div class="title" id="arena-title">SOUL FIST v0.80 — KUROGAMI / SHION / KAI COMBAT ARENA</div>
+  <div class="title" id="arena-title">SOUL FIST v0.81 — 3 FIGHTERS &times; DISTINCT ENEMIES / ELITE / BOSS</div>
   <div id="status-txt" style="color:#88c170;">Loading fighters...</div>
 </div>
 
@@ -133,8 +134,13 @@
   <button class="btn char-kuro active" data-char="CHAR_KURO">KUROGAMI (黑神)</button>
   <button class="btn char-shion" data-char="CHAR_SHION">SHION (紫苑)</button>
   <button class="btn char-kai" data-char="CHAR_KAI">KAI (凯)</button>
-  <span class="lbl" style="margin-left:6px;">FOES:</span>
-  <button class="btn active" id="btn-crowd">1V1</button>
+  <span class="lbl" style="margin-left:6px;">ENCOUNTER:</span>
+  <button class="btn active" data-enc="RONIN">RONIN</button>
+  <button class="btn" data-enc="SHINOBI">SHINOBI</button>
+  <button class="btn" data-enc="BULWARK">BULWARK</button>
+  <button class="btn" data-enc="ELITE_ONI" style="border-color:#d84830;color:#ffb090;">ELITE: ONI</button>
+  <button class="btn" data-enc="BOSS_SHOGUN" style="border-color:#e0a020;color:#ffea70;">BOSS: SHOGUN</button>
+  <button class="btn" data-enc="MIXED">1V3 WAVE</button>
   <span class="lbl" style="margin-left:6px;">AI:</span>
   <button class="btn active" data-ai="fight">FIGHT</button>
   <button class="btn" data-ai="guard">GUARD</button>
@@ -183,17 +189,20 @@
 
   try {
   // --- Load all baked animations for KURO, SHION, KAI + Ronin enemy sprites ---
-  const [animsRes, charsRes, roninRes] = await Promise.all([
+  const [animsRes, charsRes, roninRes, enemiesRes] = await Promise.all([
     fetch('data/anims_index.json', { cache: 'no-store' }),
     fetch('data/characters_index.json', { cache: 'no-store' }),
     fetch('data/ronin_sprites.json', { cache: 'no-store' }),
+    fetch('data/enemies_sprites.json', { cache: 'no-store' }),
   ]);
   if (!animsRes.ok) throw new Error('Failed to fetch data/anims_index.json (' + animsRes.status + ')');
   if (!charsRes.ok) throw new Error('Failed to fetch data/characters_index.json (' + charsRes.status + ')');
   if (!roninRes.ok) throw new Error('Failed to fetch data/ronin_sprites.json (' + roninRes.status + ')');
+  if (!enemiesRes.ok) throw new Error('Failed to fetch data/enemies_sprites.json (' + enemiesRes.status + ')');
   const animsData = await animsRes.json();
   const charsData = await charsRes.json();
   const RONIN = await roninRes.json();
+  const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
 
   const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
   const entries = animsData.anims.filter(a => playableIds.includes(a.character));
@@ -511,7 +520,7 @@
 
   let curCharId = 'CHAR_KURO';
   let curFighter = FIGHTERS[curCharId];
-  let crowdMode = false; // false = 1v1, true = 1v3 crowd!
+  let encounterMode = 'RONIN'; // 'RONIN' | 'SHINOBI' | 'BULWARK' | 'ELITE_ONI' | 'BOSS_SHOGUN' | 'MIXED'
 
   // --- Unlimited Base Attributes ---
   const ATTRS = { VIT: 5, STR: 5, AGI: 5, CHI: 5 };
@@ -656,16 +665,30 @@
     afterimages: [],
   };
 
-  function makeEnemy(id, x, y) {
+  const ENEMY_ARCHETYPES = {
+    RONIN:       { kind: 'RONIN',       name: 'ASH RONIN',       hp: 260,  poise: 60,  spd: 0.72, isElite: false, isBoss: false, shieldFront: false, sprId: null },
+    SHINOBI:     { kind: 'SHINOBI',     name: 'BLINK SHINOBI',   hp: 190,  poise: 42,  spd: 1.35, isElite: false, isBoss: false, shieldFront: false, sprId: 'ENEMY_SHINOBI' },
+    BULWARK:     { kind: 'BULWARK',     name: 'IRON BULWARK',    hp: 340,  poise: 95,  spd: 0.56, isElite: false, isBoss: false, shieldFront: true,  sprId: 'ENEMY_BULWARK' },
+    ELITE_ONI:   { kind: 'ELITE_ONI',   name: 'ONI JUGGERNAUT',  hp: 900,  poise: 140, spd: 0.62, isElite: true,  isBoss: false, shieldFront: false, sprId: 'ELITE_ONI' },
+    BOSS_SHOGUN: { kind: 'BOSS_SHOGUN', name: 'SHOGUN KUROGANE', hp: 1400, poise: 160, spd: 0.85, isElite: true,  isBoss: true,  shieldFront: false, sprId: 'BOSS_KUROGANE' },
+  };
+
+  function makeEnemy(id, x, y, kind = 'RONIN') {
+    const a = ENEMY_ARCHETYPES[kind] || ENEMY_ARCHETYPES.RONIN;
     return {
-      id, x, y, z: 0, vx: 0, vz: 0, facing: -1,
-      hp: 260, maxHp: 260, poise: 60, maxPoise: 60,
-      state: aiMode === 'guard' ? 'GUARD' : 'IDLE',
-      timer: 0, aiCd: 30 + id * 18, projCd: 80 + id * 35,
+      id, kind: a.kind, name: a.name, sprId: a.sprId,
+      isElite: a.isElite, isBoss: a.isBoss, shieldFront: a.shieldFront, spd: a.spd,
+      x, y, z: 0, vx: 0, vz: 0, facing: -1,
+      hp: a.hp, maxHp: a.hp, poise: a.poise, maxPoise: a.poise,
+      state: (aiMode === 'guard' || (a.shieldFront && aiMode === 'fight')) ? 'GUARD' : 'IDLE',
+      subMove: null,
+      timer: 0, aiCd: 30 + id * 18, projCd: 75 + id * 30,
       hitFlash: 0, invuln: 0, attackDidHit: false, pinned: false,
+      hitsTakenBurst: 0, burstResetTimer: 0, phase: 1,
+      telegraph: null, diveTargetX: 0, diveTargetY: 0,
     };
   }
-  let enemies = [makeEnemy(0, 224, 138)];
+  let enemies = [makeEnemy(0, 224, 138, 'RONIN')];
 
   let projectiles = []; // { owner, x, y, baseY, z, vx, dmg, poise, life, age, mode, rad, hitsLeft, otg, pal }
   let shockwaves = [];  // { x, y, rx, maxRx, ry, color, life, maxLife }
@@ -721,14 +744,14 @@
   }
 
   function spawnEnemies() {
-    if (crowdMode) {
+    if (encounterMode === 'MIXED') {
       enemies = [
-        makeEnemy(0, 184, 128),
-        makeEnemy(1, 232, 140),
-        makeEnemy(2, 272, 152),
+        makeEnemy(0, 194, 126, 'BULWARK'),
+        makeEnemy(1, 244, 140, 'SHINOBI'),
+        makeEnemy(2, 276, 154, 'RONIN'),
       ];
     } else {
-      enemies = [makeEnemy(0, 224, 138)];
+      enemies = [makeEnemy(0, 232, 138, encounterMode)];
     }
   }
 
@@ -1017,12 +1040,13 @@
   document.querySelectorAll('[data-char]').forEach(btn => {
     btn.addEventListener('click', () => selectFighter(btn.dataset.char));
   });
-  document.getElementById('btn-crowd').addEventListener('click', (e) => {
-    crowdMode = !crowdMode;
-    e.target.textContent = crowdMode ? '1V3 CROWD' : '1V1';
-    e.target.classList.toggle('active', true);
-    resetDuel();
-    canvas.focus();
+  document.querySelectorAll('[data-enc]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      encounterMode = btn.dataset.enc;
+      document.querySelectorAll('[data-enc]').forEach(b => b.classList.toggle('active', b.dataset.enc === encounterMode));
+      resetDuel();
+      canvas.focus();
+    });
   });
   document.querySelectorAll('[data-ai]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1091,23 +1115,28 @@
   function applyHitToEnemy(E, rawDmg, poiseDmg, outcome, hs, special, knockDir, allowOtg = false, extra = {}) {
     if (E.invuln > 0 && !(allowOtg && E.state === 'DOWN')) return;
     const wasDown = (E.state === 'DOWN');
-    const isUnblockable = special === 'dusk_moon' || special === 'eight_maidens' || special === 'moonlit_sever' || special === 'shinku_hadou';
+    const isUnblockable = special === 'dusk_moon' || special === 'eight_maidens' || special === 'moonlit_sever' || special === 'shinku_hadou' || special === 'echo_cut' || special === 'shion_phantom';
+    const hitFromBehind = ((P.x - E.x) * E.facing) < -4;
 
-    if (E.state === 'GUARD' && !isUnblockable) {
+    // Iron Bulwark passive frontal tower-shield block (counter by blinking behind, grab, phase-cut, or guard break!)
+    const frontalShieldUp = E.shieldFront && !hitFromBehind && !isUnblockable && ['IDLE', 'WALK', 'GUARD', 'RECOVER'].includes(E.state);
+
+    if ((E.state === 'GUARD' || frontalShieldUp) && !isUnblockable) {
       if (outcome === 'GUARD_BREAK' || special === 'rising_dragon' || E.poise <= poiseDmg) {
         E.poise = E.maxPoise;
-        E.state = 'STUN'; E.timer = 65;
+        E.state = 'STUN'; E.timer = 68; E.telegraph = null;
         E.hp = Math.max(1, E.hp - Math.round(rawDmg * 1.1));
         E.hitFlash = 10; hitstop = Math.max(hs, 7); shakeTimer = 9;
         spawnShockwave(E.x, E.y, 44, 16, '#ffea70', 14);
-        spawnFloat(E.x, E.y - 46, 'GUARD BREAK!', '#ffea70');
+        spawnFloat(E.x, E.y - 46, 'SHIELD SHATTER!', '#ffea70');
         P.comboHits++; P.comboTimer = 95; addCondensedChi(12);
         return;
       } else {
-        E.poise = Math.max(0, E.poise - Math.round(poiseDmg * 0.6));
-        E.vx = knockDir * 1.4; hitstop = 3;
-        spawnBurst(E.x - knockDir * 8, E.y, 22, '#9cb0c8', 6);
-        spawnFloat(E.x, E.y - 42, 'BLOCKED!', '#9cb0c8');
+        E.poise = Math.max(0, E.poise - Math.round(poiseDmg * 0.55));
+        E.vx = knockDir * 1.1; hitstop = 3;
+        if (E.shieldFront) { E.state = 'GUARD'; E.timer = 18; }
+        spawnBurst(E.x - knockDir * 10, E.y, 22, '#ffea70', 7);
+        spawnFloat(E.x, E.y - 44, E.shieldFront ? 'SHIELD CLANK!' : 'BLOCKED!', '#ffea70');
         addCondensedChi(4);
         return;
       }
@@ -1115,21 +1144,33 @@
 
     let dmg = Math.max(1, Math.round(rawDmg));
     let isBackstab = false;
-    if (P.backstabTimer > 0 && !['phantom_gale', 'eight_maidens', 'burn_tick'].includes(special)) {
+    if ((P.backstabTimer > 0 || (E.shieldFront && hitFromBehind)) && !['phantom_gale', 'eight_maidens', 'burn_tick'].includes(special)) {
       isBackstab = true;
+      const mult = P.backstabTimer > 0 ? P.backstabMult : 1.5;
       P.backstabTimer = 0;
-      dmg = Math.round(dmg * P.backstabMult);
+      dmg = Math.round(dmg * mult);
       poiseDmg = Math.round(poiseDmg * 1.8);
       hs = Math.max(hs, 8); shakeTimer = Math.max(shakeTimer, 10);
       spawnBurst(E.x, E.y, E.z + 22, '#ffea70', 18);
-      spawnFloat(E.x, E.y - E.z - 54, `BACKSTAB ${P.backstabMult.toFixed(1)}X!`, '#ffea70');
+      spawnFloat(E.x, E.y - E.z - 54, `BACKSTAB ${mult.toFixed(1)}X!`, '#ffea70');
     }
 
     E.hp -= dmg;
     if (E.hp <= 0) {
       E.hp = E.maxHp;
-      spawnFloat(E.x, E.y - 56, 'K.O.! (REFILL)', '#ff88a0');
+      E.phase = 1; E.hitsTakenBurst = 0;
+      spawnFloat(E.x, E.y - 58, `${E.name} K.O.! (REFILL)`, '#ff88a0');
     }
+    // Boss Shogun Phase 2 trigger at 50% HP!
+    if (E.isBoss && E.phase === 1 && E.hp <= E.maxHp * 0.5) {
+      E.phase = 2;
+      E.state = 'WINDUP'; E.subMove = 'roar'; E.timer = 22; E.invuln = 28;
+      E.telegraph = { type: 'ring', x: E.x, y: E.y, r: 78, color: '#ff3040' };
+      spawnShockwave(E.x, E.y, 82, 30, '#ff3040', 22);
+      spawnFloat(E.x, E.y - 68, 'PHASE 2: SHOGUN AURA!!', '#ffea70');
+      shakeTimer = 14;
+    }
+
     E.poise = Math.max(0, E.poise - poiseDmg);
     E.hitFlash = 7;
     if (hs > 0) hitstop = Math.max(hitstop, hs);
@@ -1138,12 +1179,29 @@
       P.comboHits++; P.comboTimer = 95;
       P.chi = Math.min(P.maxChi, P.chi + 5);
       if (!['eight_maidens', 'moonlit_sever', 'shinku_hadou'].includes(special)) addCondensedChi(special ? 11 : 7);
+      if (E.isElite) { E.hitsTakenBurst++; E.burstResetTimer = 90; }
     }
     spawnBurst(E.x, E.y, E.z + 20, extra.color || curFighter.accentDark, special === 'burn_tick' ? 4 : 10);
 
     if (special === 'burn_tick') {
       spawnFloat(E.x, E.y - E.z - 36, `BURN -${dmg}`, '#ff9850');
       return;
+    }
+
+    // Elite & Boss Fair Anti-Stunlock: Hyper-Armor during telegraphed attacks + Push-Roar after 6 rapid hits!
+    if (E.isElite) {
+      const inTelegraphedMove = (E.state === 'WINDUP' || E.state === 'ATTACK') && E.subMove !== 'roar';
+      if (E.hitsTakenBurst >= 6 && E.state !== 'WINDUP' && E.state !== 'ATTACK' && !E.pinned) {
+        E.hitsTakenBurst = 0;
+        E.state = 'WINDUP'; E.subMove = 'roar'; E.timer = 20;
+        E.telegraph = { type: 'ring', x: E.x, y: E.y, r: 66, color: '#ffae28' };
+        spawnFloat(E.x, E.y - 64, 'ARMORED ROAR!', '#ffae28');
+        return;
+      }
+      if (inTelegraphedMove && E.poise > 0) {
+        spawnFloat(E.x, E.y - 60, `ARMOR -${dmg}`, '#ffea70');
+        return;
+      }
     }
 
     if (isBackstab) {
@@ -1689,14 +1747,94 @@
       E.x = Math.max(20, Math.min(W - 20, E.x));
       E.y = Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y));
 
+      if (E.burstResetTimer > 0) { E.burstResetTimer--; if (E.burstResetTimer === 0) E.hitsTakenBurst = 0; }
       if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'DOWN' || E.state === 'RECOVER') {
+        E.telegraph = null;
         E.timer--;
-        if (E.timer <= 0) { E.state = (aiMode === 'guard') ? 'GUARD' : 'IDLE'; E.pinned = false; }
+        if (E.timer <= 0) { E.state = (aiMode === 'guard' || (E.shieldFront && aiMode === 'fight')) ? 'GUARD' : 'IDLE'; E.pinned = false; E.subMove = null; }
+      } else if (E.state === 'FLIP') {
+        // Blink Shinobi backflip evade!
+        E.timer--;
+        if (E.timer <= 0 && E.z <= 1) { E.state = 'IDLE'; E.aiCd = 20; }
       } else if (E.state === 'WINDUP') {
         E.timer--;
-        if (E.timer <= 0) { E.state = 'ATTACK'; E.timer = 10; E.attackDidHit = false; }
+        if (E.subMove === 'dive') {
+          E.z = Math.min(54, E.z + 3.2);
+          if (E.telegraph) { E.telegraph.x = E.diveTargetX; E.telegraph.y = E.diveTargetY; }
+        }
+        if (E.timer <= 0) {
+          E.state = 'ATTACK'; E.attackDidHit = false;
+          if (E.subMove === 'charge' || E.subMove === 'bash') {
+            E.timer = E.kind === 'ELITE_ONI' ? 28 : 22;
+            E.vx = E.facing * (E.kind === 'ELITE_ONI' ? 5.2 : 3.8);
+          } else if (E.subMove === 'slam') {
+            E.timer = 16;
+            const slamR = E.kind === 'ELITE_ONI' ? 76 : 48;
+            spawnShockwave(E.x + E.facing * 18, E.y, slamR, Math.round(slamR * 0.36), '#ffae28', 18);
+            spawnBurst(E.x + E.facing * 18, E.y, 6, '#ffea70', 22);
+            shakeTimer = 11;
+            const dSlam = Math.hypot(P.x - (E.x + E.facing * 18), (P.y - E.y) * 1.6);
+            if (dSlam <= slamR && P.z < 14) {
+              applyHitToPlayer(E.kind === 'ELITE_ONI' ? 20 : 14, false, P.x >= E.x ? 1 : -1, E);
+            }
+            E.attackDidHit = true;
+          } else if (E.subMove === 'roar') {
+            E.timer = 16;
+            const roarR = E.isBoss ? 80 : 68;
+            spawnShockwave(E.x, E.y, roarR, 26, E.isBoss ? '#ff3040' : '#ffae28', 18);
+            spawnBurst(E.x, E.y, 20, '#ffea70', 20);
+            shakeTimer = 10;
+            if (Math.hypot(P.x - E.x, (P.y - E.y) * 1.5) <= roarR) {
+              applyHitToPlayer(10, true, P.x >= E.x ? 1 : -1, E);
+              P.vx = (P.x >= E.x ? 1 : -1) * 5.2;
+            }
+            E.attackDidHit = true;
+          } else if (E.subMove === 'dive') {
+            E.timer = 22;
+            const ddx = E.diveTargetX - E.x, ddy = E.diveTargetY - E.y;
+            E.vx = Math.max(-5.5, Math.min(5.5, ddx / 14));
+            E.vz = -3.4;
+          } else if (E.subMove === 'cleave') {
+            E.timer = 14;
+            spawnSlashLine(E.x + E.facing * 8, E.y - 34, E.x + E.facing * 68, E.y - 12, '#ff3040', 12, 3);
+            if (E.phase >= 2) {
+              for (const dyOff of [-12, 0, 12]) {
+                projectiles.push({ owner: 'E', x: E.x + E.facing * 24, y: Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y + dyOff)), z: 16, vx: E.facing * 3.2, dmg: 14, poise: 18, life: 95, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
+              }
+            }
+          } else if (E.subMove === 'thrust') {
+            E.timer = 18;
+            E.vx = E.facing * 5.6;
+            spawnSlashLine(E.x, E.y - 24, E.x + E.facing * 72, E.y - 24, '#ffea70', 10, 2);
+          } else {
+            E.timer = 10;
+          }
+          E.telegraph = null;
+        }
       } else if (E.state === 'ATTACK') {
-        if (!E.attackDidHit && E.timer >= 5) {
+        if (E.subMove === 'charge' || E.subMove === 'bash') {
+          E.vx = E.facing * (E.kind === 'ELITE_ONI' ? 4.4 : 3.2);
+          if (tick % 3 === 0) spawnBurst(E.x - E.facing * 12, E.y, 4, '#ff9828', 3);
+          if (!E.attackDidHit && Math.abs(P.x - E.x) <= 24 && Math.abs(P.y - E.y) <= 16 && P.z < 22) {
+            E.attackDidHit = true;
+            applyHitToPlayer(E.kind === 'ELITE_ONI' ? 18 : 13, true, E.facing, E);
+          }
+        } else if (E.subMove === 'dive') {
+          if (!E.attackDidHit && Math.abs(P.x - E.x) <= 22 && Math.abs(P.y - E.y) <= 16 && Math.abs(P.z - E.z) <= 22) {
+            E.attackDidHit = true;
+            applyHitToPlayer(14, true, E.facing, E);
+          }
+          if (E.z <= 1) { E.timer = 0; spawnBurst(E.x, E.y, 4, '#ff7030', 8); }
+        } else if (E.subMove === 'cleave' || E.subMove === 'thrust') {
+          const reach = E.subMove === 'cleave' ? 62 : 58;
+          if (!E.attackDidHit && E.timer >= 5) {
+            const dx = (P.x - E.x) * E.facing, dy = Math.abs(P.y - E.y);
+            if (dx >= -4 && dx <= reach && dy <= 18 && P.z < 28) {
+              E.attackDidHit = true;
+              applyHitToPlayer(E.phase >= 2 ? 18 : 15, true, E.facing, E);
+            }
+          }
+        } else if (!E.attackDidHit && E.timer >= 5) {
           const dx = (P.x - E.x) * E.facing, dy = Math.abs(P.y - E.y);
           if (dx >= 0 && dx <= 34 && dy <= 12 && P.z < 20) {
             E.attackDidHit = true;
@@ -1704,7 +1842,13 @@
           }
         }
         E.timer--;
-        if (E.timer <= 0) { E.state = 'RECOVER'; E.timer = 22; }
+        if (E.timer <= 0) {
+          // Guaranteed fair punish windows after heavy Elite/Boss moves!
+          E.state = 'RECOVER';
+          E.timer = (E.subMove === 'slam' && E.kind === 'ELITE_ONI') ? 42 :
+                    (E.subMove === 'charge' && E.kind === 'ELITE_ONI') ? 34 :
+                    (E.isBoss && (E.subMove === 'thrust' || E.subMove === 'cleave')) ? (E.phase >= 2 ? 26 : 36) : 22;
+        }
       } else if (E.state === 'IDLE' || E.state === 'WALK' || E.state === 'GUARD') {
         E.facing = (P.x >= E.x) ? 1 : -1;
         if (aiMode === 'guard') E.state = 'GUARD';
@@ -1720,20 +1864,98 @@
           const dx = P.x - E.x, dy = P.y - E.y, adx = Math.abs(dx), ady = Math.abs(dy);
           if (E.aiCd > 0) E.aiCd--;
           if (E.projCd > 0) E.projCd--;
-          if (E.state === 'GUARD') { E.timer--; if (E.timer <= 0) E.state = 'IDLE'; }
-          else if (adx > 30 || ady > 8) {
-            E.state = 'WALK';
-            if (adx > 26) E.x += Math.sign(dx) * 0.72;
-            if (ady > 5)  E.y += Math.sign(dy) * 0.55;
-            if (adx > 95 && ady < 14 && E.projCd <= 0) {
-              E.projCd = 210;
-              projectiles.push({ owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22, vx: E.facing * 2.2, dmg: 10, poise: 12, life: 110, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
-              spawnFloat(E.x, E.y - 44, 'FIREBALL!', '#ff9850');
-            }
-          } else if (E.aiCd <= 0) {
-            if (Math.random() < 0.28) { E.state = 'GUARD'; E.timer = 55; E.aiCd = 65; }
-            else { E.state = 'WINDUP'; E.timer = 18; E.aiCd = 62; }
-          } else E.state = 'IDLE';
+
+          if (E.kind === 'ELITE_ONI') {
+            // Persistent, super-clear fair Elite cycle: Red-Lane Bull Charge OR Golden Kanabo Slam!
+            if (E.aiCd <= 0) {
+              if (adx > 75 || (adx > 48 && Math.random() < 0.55)) {
+                E.state = 'WINDUP'; E.subMove = 'charge'; E.timer = 32; E.aiCd = 74;
+                E.telegraph = { type: 'lane', x: E.x, y: E.y, x2: Math.max(20, Math.min(W - 20, E.x + E.facing * 150)), color: '#ff3030' };
+                spawnFloat(E.x, E.y - 62, 'BULL CHARGE!', '#ff5040');
+              } else {
+                E.state = 'WINDUP'; E.subMove = 'slam'; E.timer = 36; E.aiCd = 82;
+                E.telegraph = { type: 'ring', x: E.x + E.facing * 18, y: E.y, r: 76, color: '#ffea70' };
+                spawnFloat(E.x, E.y - 62, 'SEISMIC SLAM!', '#ffea70');
+              }
+            } else if (adx > 42 || ady > 10) {
+              E.state = 'WALK';
+              if (adx > 38) E.x += Math.sign(dx) * E.spd;
+              if (ady > 6)  E.y += Math.sign(dy) * (E.spd * 0.72);
+            } else E.state = 'IDLE';
+          } else if (E.kind === 'BOSS_SHOGUN') {
+            // 2-Phase Area Boss: Telegraphed Odachi Iai Cleave OR Piercing Lunge Thrust!
+            if (E.aiCd <= 0) {
+              const fast = E.phase >= 2 ? 6 : 0;
+              if (adx > 70) {
+                E.state = 'WINDUP'; E.subMove = 'thrust'; E.timer = 28 - fast; E.aiCd = 66 - fast * 2;
+                E.telegraph = { type: 'lane', x: E.x, y: E.y, x2: Math.max(20, Math.min(W - 20, E.x + E.facing * 135)), color: '#ff2848' };
+                spawnFloat(E.x, E.y - 66, 'PIERCING THRUST!', '#ff6070');
+              } else {
+                E.state = 'WINDUP'; E.subMove = 'cleave'; E.timer = 30 - fast; E.aiCd = 64 - fast * 2;
+                E.telegraph = { type: 'ring', x: E.x + E.facing * 24, y: E.y, r: 62, color: '#ff3040' };
+                spawnFloat(E.x, E.y - 66, E.phase >= 2 ? 'CRIMSON IAI!!' : 'ODACHI CLEAVE!', '#ffea70');
+              }
+            } else if (adx > 46 || ady > 10) {
+              E.state = 'WALK';
+              const sp = E.phase >= 2 ? E.spd * 1.25 : E.spd;
+              if (adx > 42) E.x += Math.sign(dx) * sp;
+              if (ady > 6)  E.y += Math.sign(dy) * (sp * 0.72);
+            } else E.state = 'IDLE';
+          } else if (E.kind === 'SHINOBI') {
+            // Blink Shinobi: Fast ninja, backflip evade, 3-kunai spread, telegraphed aerial dive-kick!
+            if (P.anim && adx < 44 && E.aiCd <= 25 && Math.random() < 0.08) {
+              E.state = 'FLIP'; E.timer = 18; E.vx = -E.facing * 3.8; E.vz = 3.8; E.invuln = 14;
+              spawnFloat(E.x, E.y - 44, 'BACKFLIP!', '#ff7050');
+            } else if (E.aiCd <= 0 && adx > 55 && adx < 145) {
+              E.state = 'WINDUP'; E.subMove = 'dive'; E.timer = 22; E.aiCd = 78;
+              E.diveTargetX = P.x; E.diveTargetY = P.y;
+              E.telegraph = { type: 'drop', x: P.x, y: P.y, r: 22, color: '#ff5030' };
+              spawnFloat(E.x, E.y - 48, 'DIVE KICK!', '#ff8850');
+            } else if (E.projCd <= 0 && adx > 75) {
+              E.projCd = 125;
+              for (const dyOff of [-10, 0, 10]) {
+                projectiles.push({ owner: 'E', x: E.x + E.facing * 14, y: Math.max(ROAD_TOP, Math.min(ROAD_BOT, E.y + dyOff)), z: 20, vx: E.facing * 3.1, dmg: 8, poise: 8, life: 85, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
+              }
+              spawnFloat(E.x, E.y - 44, 'KUNAI FAN!', '#ff7050');
+            } else if (adx > 34 || ady > 10) {
+              E.state = 'WALK';
+              if (adx > 30) E.x += Math.sign(dx) * E.spd;
+              if (ady > 6)  E.y += Math.sign(dy) * (E.spd * 0.72);
+            } else if (E.aiCd <= 0) {
+              E.state = 'WINDUP'; E.subMove = 'slash'; E.timer = 15; E.aiCd = 48;
+            } else E.state = 'IDLE';
+          } else if (E.kind === 'BULWARK') {
+            // Iron Bulwark: Advances behind 100% frontal shield, telegraphed shield bash or shock-baton slam!
+            if (E.aiCd <= 0 && adx > 46 && adx < 120) {
+              E.state = 'WINDUP'; E.subMove = 'bash'; E.timer = 26; E.aiCd = 80;
+              E.telegraph = { type: 'lane', x: E.x, y: E.y, x2: Math.max(20, Math.min(W - 20, E.x + E.facing * 95)), color: '#ffae28' };
+              spawnFloat(E.x, E.y - 48, 'SHIELD BASH!', '#ffae28');
+            } else if (E.aiCd <= 0 && adx <= 46 && ady <= 14) {
+              E.state = 'WINDUP'; E.subMove = 'slam'; E.timer = 28; E.aiCd = 78;
+              E.telegraph = { type: 'ring', x: E.x + E.facing * 16, y: E.y, r: 48, color: '#ffea70' };
+              spawnFloat(E.x, E.y - 48, 'SHOCK SLAM!', '#ffea70');
+            } else if (adx > 32 || ady > 8) {
+              E.state = 'WALK';
+              if (adx > 28) E.x += Math.sign(dx) * E.spd;
+              if (ady > 5)  E.y += Math.sign(dy) * (E.spd * 0.65);
+            } else E.state = 'GUARD';
+          } else {
+            // Ash Ronin baseline
+            if (E.state === 'GUARD') { E.timer--; if (E.timer <= 0) E.state = 'IDLE'; }
+            else if (adx > 30 || ady > 8) {
+              E.state = 'WALK';
+              if (adx > 26) E.x += Math.sign(dx) * E.spd;
+              if (ady > 5)  E.y += Math.sign(dy) * 0.55;
+              if (adx > 95 && ady < 14 && E.projCd <= 0) {
+                E.projCd = 210;
+                projectiles.push({ owner: 'E', x: E.x + E.facing * 14, y: E.y, z: 22, vx: E.facing * 2.2, dmg: 10, poise: 12, life: 110, mode: 'straight', hitsLeft: 1, pal: waveEnemyPal });
+                spawnFloat(E.x, E.y - 44, 'FIREBALL!', '#ff9850');
+              }
+            } else if (E.aiCd <= 0) {
+              if (Math.random() < 0.28) { E.state = 'GUARD'; E.timer = 55; E.aiCd = 65; }
+              else { E.state = 'WINDUP'; E.subMove = null; E.timer = 18; E.aiCd = 62; }
+            } else E.state = 'IDLE';
+          }
         }
       }
     }
@@ -2018,42 +2240,129 @@
     }
   }
 
+  function drawEnemyTelegraph(E) {
+    if (!E.telegraph) return;
+    const t = E.telegraph;
+    const pulse = (tick % 8 < 4) ? 0.45 : 0.24;
+    ctx.save();
+    if (t.type === 'lane') {
+      const lx = Math.min(t.x, t.x2), lw = Math.abs(t.x2 - t.x);
+      ctx.fillStyle = t.color; ctx.globalAlpha = pulse;
+      ctx.fillRect(Math.round(lx), Math.round(t.y - 10), Math.round(lw), 20);
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffea70'; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(lx), Math.round(t.y - 10), Math.round(lw), 20);
+    } else if (t.type === 'ring' || t.type === 'drop') {
+      ctx.fillStyle = t.color; ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(t.x), Math.round(t.y), Math.round(t.r), Math.round(t.r * 0.34), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function pickEnemyPose(E) {
+    if (!E.sprId || !ENEMY_SPRITES[E.sprId]) return null;
+    const poses = ENEMY_SPRITES[E.sprId].poses;
+    if (E.kind === 'SHINOBI') {
+      if (E.state === 'DOWN') return poses.down;
+      if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'LAUNCHED') return poses.hurt;
+      if (E.state === 'FLIP') return poses.flip;
+      if (E.state === 'WINDUP' && E.subMove === 'dive') return poses.flip;
+      if (E.state === 'ATTACK' && E.subMove === 'dive') return poses.dive;
+      if (E.state === 'ATTACK') return poses.slash;
+      if (E.state === 'WINDUP') return poses.throw;
+      if (E.state === 'WALK') return (Math.floor(tick / 6) % 2 === 0) ? poses.walk : poses.idle;
+      return poses.idle;
+    }
+    if (E.kind === 'BULWARK') {
+      if (E.state === 'DOWN') return poses.down;
+      if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'LAUNCHED') return poses.hurt;
+      if (E.state === 'GUARD') return poses.block;
+      if (E.state === 'ATTACK' && E.subMove === 'bash') return poses.charge;
+      if (E.state === 'ATTACK') return poses.slam;
+      if (E.state === 'WINDUP') return E.subMove === 'bash' ? poses.charge : poses.windup;
+      if (E.state === 'WALK') return (Math.floor(tick / 9) % 2 === 0) ? poses.walk : poses.idle;
+      return poses.idle;
+    }
+    if (E.kind === 'ELITE_ONI') {
+      if (E.state === 'DOWN' || (E.state === 'RECOVER' && E.subMove === 'slam')) return poses.down;
+      if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'LAUNCHED') return poses.crouch;
+      if (E.state === 'WINDUP' && E.subMove === 'charge') return poses.crouch;
+      if (E.state === 'ATTACK' && E.subMove === 'charge') return poses.charge;
+      if (E.state === 'WINDUP' && E.subMove === 'slam') return poses.windup;
+      if (E.state === 'ATTACK' && E.subMove === 'slam') return poses.slam;
+      if (E.subMove === 'roar' && (E.state === 'WINDUP' || E.state === 'ATTACK')) return poses.roar;
+      if (E.state === 'WALK') return (Math.floor(tick / 10) % 2 === 0) ? poses.walk : poses.idle;
+      return poses.idle;
+    }
+    if (E.kind === 'BOSS_SHOGUN') {
+      if (E.state === 'DOWN') return poses.down;
+      if (E.state === 'HURT' || E.state === 'STUN' || E.state === 'LAUNCHED') return poses.hurt;
+      if (E.subMove === 'roar' && (E.state === 'WINDUP' || E.state === 'ATTACK')) return poses.roar;
+      if (E.state === 'WINDUP') return poses.windup;
+      if (E.state === 'ATTACK' && E.subMove === 'thrust') return poses.thrust;
+      if (E.state === 'ATTACK') return poses.slash;
+      if (E.state === 'WALK') return (Math.floor(tick / 9) % 2 === 0) ? poses.walk : poses.idle;
+      return poses.idle;
+    }
+    return poses.idle;
+  }
+
   function drawEnemy(E) {
     const isFlash = (E.hitFlash > 0 && tick % 2 === 0);
-    const pal = isFlash ? flashPal : (useGB4 ? gb4Pal : enemyPal16);
-    drawShadow(E.x, E.y, E.z, E.state === 'DOWN' ? 32 : 22);
+    const customPose = pickEnemyPose(E);
+    const shadowW = E.isElite ? 34 : (E.state === 'DOWN' ? 32 : 22);
+    drawShadow(E.x, E.y, E.z, shadowW);
 
-    let spr = RONIN.ronin_idle;
-    if (E.state === 'DOWN') spr = RONIN.ronin_down;
-    else if (E.state === 'ATTACK') spr = RONIN.ronin_atk;
-    else if (E.state === 'WINDUP') spr = RONIN.ronin_windup;
-    else if (E.state === 'LAUNCHED') spr = RONIN.ronin_hurt_lo;
-    else if (E.state === 'HURT' || E.state === 'STUN') spr = (tick % 8 < 4) ? RONIN.ronin_hurt_hi : RONIN.ronin_hurt_lo;
-    else if (E.state === 'WALK') spr = (Math.floor(tick / 8) % 2 === 0) ? RONIN.ronin_walk : RONIN.ronin_idle;
+    let sc, drawX, drawY;
+    if (customPose) {
+      const eData = ENEMY_SPRITES[E.sprId];
+      const pal = isFlash ? flashPal : (useGB4 ? gb4Pal : eData.palette16);
+      const tag = isFlash ? 'FLH' : (useGB4 ? 'GB4' : E.sprId);
+      sc = getSpriteCanvas(customPose.rows, pal, E.facing < 0, tag);
+      const ax = (E.facing < 0) ? (sc.width - customPose.anchor_x) : customPose.anchor_x;
+      drawX = Math.round(E.x - ax);
+      drawY = Math.round(E.y - E.z - sc.height);
+    } else {
+      const pal = isFlash ? flashPal : (useGB4 ? gb4Pal : enemyPal16);
+      let spr = RONIN.ronin_idle;
+      if (E.state === 'DOWN') spr = RONIN.ronin_down;
+      else if (E.state === 'ATTACK') spr = RONIN.ronin_atk;
+      else if (E.state === 'WINDUP') spr = RONIN.ronin_windup;
+      else if (E.state === 'LAUNCHED') spr = RONIN.ronin_hurt_lo;
+      else if (E.state === 'HURT' || E.state === 'STUN') spr = (tick % 8 < 4) ? RONIN.ronin_hurt_hi : RONIN.ronin_hurt_lo;
+      else if (E.state === 'WALK') spr = (Math.floor(tick / 8) % 2 === 0) ? RONIN.ronin_walk : RONIN.ronin_idle;
+      sc = getSpriteCanvas(spr.rows, pal, E.facing < 0);
+      drawX = Math.round(E.x - sc.width / 2);
+      drawY = Math.round(E.y - E.z - sc.height);
+    }
+    ctx.drawImage(sc, drawX, drawY);
 
-    const sc = getSpriteCanvas(spr.rows, pal, E.facing < 0);
-    ctx.drawImage(sc, Math.round(E.x - sc.width / 2), Math.round(E.y - E.z - sc.height));
-
-    if (crowdMode) {
-      ctx.fillStyle = '#180c10'; ctx.fillRect(Math.round(E.x - 14), Math.round(E.y - E.z - 44), 28, 3);
-      ctx.fillStyle = '#e84838'; ctx.fillRect(Math.round(E.x - 14), Math.round(E.y - E.z - 44), Math.round(28 * E.hp / E.maxHp), 3);
+    const topY = Math.round(E.y - E.z - sc.height);
+    if (enemies.length > 1) {
+      ctx.fillStyle = '#180c10'; ctx.fillRect(Math.round(E.x - 14), topY - 5, 28, 3);
+      ctx.fillStyle = '#e84838'; ctx.fillRect(Math.round(E.x - 14), topY - 5, Math.round(28 * E.hp / E.maxHp), 3);
     }
 
-    if (E.state === 'GUARD') {
+    if (E.state === 'GUARD' && !E.shieldFront) {
       ctx.strokeStyle = '#7ce8ff'; ctx.lineWidth = 2;
       ctx.beginPath();
       const gx = Math.round(E.x + E.facing * 14);
       ctx.moveTo(gx, Math.round(E.y - 34)); ctx.lineTo(gx, Math.round(E.y - 6));
       ctx.stroke(); ctx.lineWidth = 1;
     } else if (E.state === 'WINDUP') {
-      ctx.fillStyle = '#ffea70';
-      ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 46), 3, 6);
-      ctx.fillRect(Math.round(E.x - 1), Math.round(E.y - 38), 3, 2);
+      ctx.fillStyle = (tick % 4 < 2) ? '#ffea70' : '#ff3040';
+      ctx.fillRect(Math.round(E.x - 1), topY - 12, 3, 7);
+      ctx.fillRect(Math.round(E.x - 1), topY - 3, 3, 2);
     } else if (E.state === 'STUN') {
       ctx.fillStyle = '#ffea70';
       const ang = tick * 0.25;
-      ctx.fillRect(Math.round(E.x + Math.cos(ang) * 9), Math.round(E.y - 43), 2, 2);
-      ctx.fillRect(Math.round(E.x - Math.cos(ang) * 9), Math.round(E.y - 43), 2, 2);
+      ctx.fillRect(Math.round(E.x + Math.cos(ang) * 9), topY - 6, 2, 2);
+      ctx.fillRect(Math.round(E.x - Math.cos(ang) * 9), topY - 6, 2, 2);
+    } else if (E.state === 'RECOVER' && E.isElite && E.timer > 8) {
+      drawPixelText(ctx, Math.round(E.x - 18), topY - 9, 'PUNISH!', '#7ce8ff', '#0c0814');
     }
   }
 
@@ -2092,10 +2401,11 @@
     }
 
     const E0 = enemies[0];
-    drawPixelText(ctx, 194, PLAY_H + 3, crowdMode ? 'FOES' : 'RONIN', useGB4 ? textMain : '#ff8070');
+    const foeLbl = enemies.length > 1 ? 'WAVE' : (E0.kind === 'ELITE_ONI' ? 'ONI' : E0.kind === 'BOSS_SHOGUN' ? 'BOSS' : E0.kind === 'BULWARK' ? 'SHLD' : E0.kind === 'SHINOBI' ? 'NINJ' : 'RONIN');
+    drawPixelText(ctx, 194, PLAY_H + 3, foeLbl, useGB4 ? textMain : (E0.isBoss ? '#ffea70' : E0.isElite ? '#ff9850' : '#ff8070'));
     ctx.fillStyle = borderCol; ctx.fillRect(230, PLAY_H + 3, 86, 7);
     ctx.fillStyle = '#241418'; ctx.fillRect(231, PLAY_H + 4, 84, 5);
-    ctx.fillStyle = useGB4 ? '#88c170' : '#e84838';
+    ctx.fillStyle = useGB4 ? '#88c170' : (E0.isBoss && E0.phase >= 2 ? '#ff2048' : '#e84838');
     ctx.fillRect(231, PLAY_H + 4, Math.round(84 * E0.hp / E0.maxHp), 5);
 
     drawPixelText(ctx, 194, PLAY_H + 12, 'POI', textSub);
@@ -2104,7 +2414,7 @@
     ctx.fillStyle = useGB4 ? '#e1f8d0' : '#f0b838';
     ctx.fillRect(231, PLAY_H + 13, Math.round(84 * E0.poise / E0.maxPoise), 4);
 
-    drawPixelText(ctx, 194, PLAY_H + 21, 'AI:' + E0.state, textMain);
+    drawPixelText(ctx, 194, PLAY_H + 21, (E0.isBoss ? 'P' + E0.phase + ':' : 'AI:') + E0.state, textMain);
   }
 
   function render() {
@@ -2136,6 +2446,9 @@
       ctx.ellipse(Math.round(sw.x), Math.round(sw.y), Math.round(sw.rx), Math.round(sw.ry * (sw.rx / sw.maxRx)), 0, 0, Math.PI * 2);
       ctx.stroke(); ctx.restore();
     }
+
+    // Persistent floor telegraphs (Red charge lanes, Golden slam rings, Dive drop reticles!)
+    for (const E of enemies) drawEnemyTelegraph(E);
 
     // Y-sorted actors (Player + all Enemies)
     const actors = [{ isP: true, y: P.y }, ...enemies.map(e => ({ isP: false, y: e.y, e }))];

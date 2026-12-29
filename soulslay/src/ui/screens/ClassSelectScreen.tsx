@@ -69,18 +69,18 @@ export function ClassSelectScreen({
             <button
               type="button"
               className="class-osty-companion"
-              aria-label="Inspect Osty companion"
-              title="Osty"
+              aria-label="Inspect Marrow companion"
+              title="Marrow"
               onClick={() =>
                 onInspect({
-                  title: 'Osty',
-                  body: 'Bone companion. Absorbs hits after Block and strikes for its HP on Osty cards.',
+                  title: 'Marrow',
+                  body: 'Bone companion. Absorbs hits after Block and strikes for its HP on Marrow cards.',
                   sigilKey: 'bone_armor',
                   accent: '#9ef0c2',
                 })
               }
             >
-              <img src="./art/osty_companion.webp" alt="Osty" draggable={false} />
+              <img src="./art/osty_companion.webp" alt="Marrow" draggable={false} />
             </button>
           )}
           {active.id === 'defect' && (

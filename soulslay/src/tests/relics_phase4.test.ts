@@ -74,7 +74,7 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
     const def = CONTENT_REGISTRY.relics['ring_of_the_serpent'];
     expect(def).toBeDefined();
     expect(def.id).toBe('ring_of_the_serpent');
-    expect(def.name).toBe('Ring of the Serpent');
+    expect(def.name).toBe('Ouroboros Signet');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBe('silent');
@@ -83,23 +83,23 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
     expect(def.effectKind).toBe('turn_start_draw');
     expect(def.valuesByLevel).toEqual([1, 1, 2, 2, 3]);
     expect(def.descriptionTemplate).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw {val} additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw {val} additional card(s).',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw 1 additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw 1 additional card(s).',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw 1 additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw 1 additional card(s).',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw 2 additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw 2 additional card(s).',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw 2 additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw 2 additional card(s).',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Replaces Ring of the Snake. At the start of your turn, draw 3 additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw 3 additional card(s).',
     );
   });
 
@@ -180,7 +180,7 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
     // Turn 1: base 5 + 1 = 6 cards
     expect(run.combat!.turn).toBe(1);
     expect(run.combat!.hand.length).toBe(6);
-    expect(run.combat!.log.some((l) => l.includes('Ring of the Serpent: Drew 1 additional card(s).'))).toBe(true);
+    expect(run.combat!.log.some((l) => l.includes('Ouroboros Signet: Drew 1 additional card(s).'))).toBe(true);
     expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ring_of_the_serpent')).toBe(true);
 
     // Turn 2: base 5 + 1 = 6 cards
@@ -249,13 +249,13 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
       e.hp = 500;
     }
     expect(runUnequipped.combat!.hand.length).toBe(5);
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Ring of the Serpent'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Ouroboros Signet'))).toBe(false);
     expect(runUnequipped.combat!.vfxQueue.some((v) => v.relicId === 'ring_of_the_serpent')).toBe(false);
 
     runUnequipped = endTurnAction(runUnequipped, CONTENT_REGISTRY);
     expect(runUnequipped.combat!.turn).toBe(2);
     expect(runUnequipped.combat!.hand.length).toBe(5);
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Ring of the Serpent'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Ouroboros Signet'))).toBe(false);
 
     // 2. Hand already full (10 cards) at start of turn 2 -> draws 0, does not emit relic_proc or log
     let runFullHand = createNewRun('silent', 41031, CONTENT_REGISTRY);
@@ -274,7 +274,7 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
     runFullHand.combat!.vfxQueue = [];
     runFullHand = endTurnAction(runFullHand, CONTENT_REGISTRY);
     expect(runFullHand.combat!.hand.length).toBe(10);
-    expect(runFullHand.combat!.log.some((l) => l.includes('Ring of the Serpent'))).toBe(false);
+    expect(runFullHand.combat!.log.some((l) => l.includes('Ouroboros Signet'))).toBe(false);
     expect(runFullHand.combat!.vfxQueue.some((v) => v.relicId === 'ring_of_the_serpent')).toBe(false);
 
     // 3. Empty draw & discard piles -> draws 0 cleanly without throwing
@@ -284,7 +284,7 @@ describe('Ring of the Serpent Relic (`ring_of_the_serpent`)', () => {
     runEmpty.relics = [{ defId: 'ring_of_the_serpent', copies: 1, equipped: true }];
     runEmpty = moveToNode(runEmpty, findAdjacentMinionNode(runEmpty), CONTENT_REGISTRY);
     expect(runEmpty.combat!.hand.length).toBe(0);
-    expect(runEmpty.combat!.log.some((l) => l.includes('Ring of the Serpent'))).toBe(false);
+    expect(runEmpty.combat!.log.some((l) => l.includes('Ouroboros Signet'))).toBe(false);
   });
 
   it('is Silent-only and Boss-only in drop pools (excluded from shops, chests, events, non-boss combat, and non-Silent bosses)', () => {
@@ -381,7 +381,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     const def = CONTENT_REGISTRY.relics['frozen_core'];
     expect(def).toBeDefined();
     expect(def.id).toBe('frozen_core');
-    expect(def.name).toBe('Frozen Core');
+    expect(def.name).toBe('Rime Dynamo');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBe('defect');
@@ -390,23 +390,23 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     expect(def.effectKind).toBe('end_turn_channel_frost');
     expect(def.valuesByLevel).toEqual([1, 1, 2, 2, 3]);
     expect(def.descriptionTemplate).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to {val} Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to {val} Frost orb(s).',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to 1 Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to 1 Frost orb(s).',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to 1 Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to 1 Frost orb(s).',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to 2 Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to 2 Frost orb(s).',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to 2 Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to 2 Frost orb(s).',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to 3 Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to 3 Frost orb(s).',
     );
   });
 
@@ -494,7 +494,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     expect(run.combat!.frostChanneledThisCombat).toBe(1);
     // Turn 2 start also auto-channels 1 Lightning orb (Defect innate core)
     expect(run.combat!.orbs.map((o) => o.type)).toEqual(['frost', 'lightning']);
-    expect(run.combat!.log.some((l) => l.includes('Frozen Core: Channeled 1 Frost orb(s).'))).toBe(true);
+    expect(run.combat!.log.some((l) => l.includes('Rime Dynamo: Channeled 1 Frost orb(s).'))).toBe(true);
     expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'frozen_core')).toBe(true);
 
     // Verify Frost passive Block occurred during Phase D (before Turn 3 resets block)
@@ -576,7 +576,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     expect(runFull.combat!.frostChanneledThisCombat).toBe(0);
     expect(runFull.combat!.orbs.map((o) => o.type)).toEqual(['dark', 'plasma', 'lightning']);
     expect(runFull.combat!.orbs[0].value).toBe(24); // Dark orb ticked +6 passively, never evoked
-    expect(runFull.combat!.log.some((l) => l.includes('Frozen Core'))).toBe(false);
+    expect(runFull.combat!.log.some((l) => l.includes('Rime Dynamo'))).toBe(false);
     expect(runFull.combat!.vfxQueue.some((v) => v.relicId === 'frozen_core')).toBe(false);
 
     // 2. Partial empty slots (Lv.5 val=3, orbSlots=3, 2 existing orbs -> only 1 Frost channeled, no evoke)
@@ -600,7 +600,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     expect(runPartial.combat!.frostChanneledThisCombat).toBe(1);
     expect(runPartial.combat!.orbs.map((o) => o.type)).toEqual(['dark', 'lightning', 'frost']);
     expect(runPartial.combat!.orbs[0].value).toBe(18);
-    expect(runPartial.combat!.log.some((l) => l.includes('Frozen Core: Channeled 1 Frost orb(s).'))).toBe(true);
+    expect(runPartial.combat!.log.some((l) => l.includes('Rime Dynamo: Channeled 1 Frost orb(s).'))).toBe(true);
 
     // 3. Zero orbSlots (e.g. non-Defect or 0 slots) -> channels 0 cleanly
     let runZeroSlots = createNewRun('ironclad', 42032, CONTENT_REGISTRY);
@@ -618,7 +618,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     runZeroSlots = endTurnAction(runZeroSlots, CONTENT_REGISTRY);
     expect(runZeroSlots.combat!.frostChanneledThisCombat).toBe(0);
     expect(runZeroSlots.combat!.orbs).toEqual([]);
-    expect(runZeroSlots.combat!.log.some((l) => l.includes('Frozen Core'))).toBe(false);
+    expect(runZeroSlots.combat!.log.some((l) => l.includes('Rime Dynamo'))).toBe(false);
 
     // 4. Unequipped non-trigger
     let runUnequipped = createNewRun('defect', 42033, CONTENT_REGISTRY);
@@ -634,7 +634,7 @@ describe('Frozen Core Relic (`frozen_core`)', () => {
     }
     runUnequipped = endTurnAction(runUnequipped, CONTENT_REGISTRY);
     expect(runUnequipped.combat!.frostChanneledThisCombat).toBe(0);
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Frozen Core'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Rime Dynamo'))).toBe(false);
     expect(runUnequipped.combat!.vfxQueue.some((v) => v.relicId === 'frozen_core')).toBe(false);
   });
 
@@ -741,23 +741,23 @@ describe('Holy Water Relic (`holy_water`)', () => {
     expect(def.effectKind).toBe('add_miracle_start');
     expect(def.valuesByLevel).toEqual([3, 4, 5, 6, 7]);
     expect(def.descriptionTemplate).toBe(
-      'Replaces Pure Water. At the start of combat, add {val} Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add {val} Miracle(s) to your hand.',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Replaces Pure Water. At the start of combat, add 3 Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add 3 Miracle(s) to your hand.',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Replaces Pure Water. At the start of combat, add 4 Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add 4 Miracle(s) to your hand.',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Replaces Pure Water. At the start of combat, add 5 Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add 5 Miracle(s) to your hand.',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Replaces Pure Water. At the start of combat, add 6 Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add 6 Miracle(s) to your hand.',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Replaces Pure Water. At the start of combat, add 7 Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add 7 Miracle(s) to your hand.',
     );
   });
 
@@ -1034,7 +1034,7 @@ describe('Phylactery Unbound Relic (`phylactery_unbound`)', () => {
     const def = CONTENT_REGISTRY.relics['phylactery_unbound'];
     expect(def).toBeDefined();
     expect(def.id).toBe('phylactery_unbound');
-    expect(def.name).toBe('Phylactery Unbound');
+    expect(def.name).toBe('Unsealed Ossuary');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBe('necrobinder');
@@ -1043,23 +1043,23 @@ describe('Phylactery Unbound Relic (`phylactery_unbound`)', () => {
     expect(def.effectKind).toBe('turn_start_bone_armor');
     expect(def.valuesByLevel).toEqual([5, 8, 11, 15, 20]);
     expect(def.descriptionTemplate).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +{val} Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +{val} Bone Armor.',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +5 Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +5 Bone Armor.',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +8 Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +8 Bone Armor.',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +11 Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +11 Bone Armor.',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +15 Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +15 Bone Armor.',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +20 Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +20 Bone Armor.',
     );
   });
 
@@ -1142,7 +1142,7 @@ describe('Phylactery Unbound Relic (`phylactery_unbound`)', () => {
     expect(run.combat!.ostyHp).toBe(15);
     expect(run.combat!.playerStatuses.bone_armor).toBe(15);
     expect(
-      run.combat!.log.some((l) => l.includes('Phylactery Unbound: Bolstered Osty (+5 Bone Armor).')),
+      run.combat!.log.some((l) => l.includes('Unsealed Ossuary: Bolstered Marrow (+5 Bone Armor).')),
     ).toBe(true);
     expect(
       run.combat!.vfxQueue.some(
@@ -1233,14 +1233,14 @@ describe('Phylactery Unbound Relic (`phylactery_unbound`)', () => {
 
     expect(run.combat!.ostyHp).toBe(10);
     expect(run.combat!.playerStatuses.bone_armor).toBe(10);
-    expect(run.combat!.log.some((l) => l.includes('Phylactery Unbound'))).toBe(false);
+    expect(run.combat!.log.some((l) => l.includes('Unsealed Ossuary'))).toBe(false);
     expect(run.combat!.vfxQueue.some((v) => v.relicId === 'phylactery_unbound')).toBe(false);
 
     run = endTurnAction(run, CONTENT_REGISTRY);
     expect(run.combat!.turn).toBe(2);
     expect(run.combat!.ostyHp).toBe(10);
     expect(run.combat!.playerStatuses.bone_armor).toBe(10);
-    expect(run.combat!.log.some((l) => l.includes('Phylactery Unbound'))).toBe(false);
+    expect(run.combat!.log.some((l) => l.includes('Unsealed Ossuary'))).toBe(false);
     expect(run.combat!.vfxQueue.some((v) => v.relicId === 'phylactery_unbound')).toBe(false);
   });
 
@@ -1338,7 +1338,7 @@ describe('Divine Destiny Relic (`divine_destiny`)', () => {
     const def = CONTENT_REGISTRY.relics['divine_destiny'];
     expect(def).toBeDefined();
     expect(def.id).toBe('divine_destiny');
-    expect(def.name).toBe('Divine Destiny');
+    expect(def.name).toBe('Sovereign Mandate');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBe('regent');
@@ -1347,23 +1347,23 @@ describe('Divine Destiny Relic (`divine_destiny`)', () => {
     expect(def.effectKind).toBe('turn_start_stars');
     expect(def.valuesByLevel).toEqual([1, 1, 2, 2, 3]);
     expect(def.descriptionTemplate).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +{val} Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +{val} Star(s).',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +1 Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +1 Star(s).',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +1 Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +1 Star(s).',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +2 Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +2 Star(s).',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +2 Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +2 Star(s).',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +3 Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +3 Star(s).',
     );
   });
 
@@ -1444,8 +1444,8 @@ describe('Divine Destiny Relic (`divine_destiny`)', () => {
     // Turn 1: 4 combat-start Stars + 1 turn-start Star = 5 Stars
     expect(run.combat!.turn).toBe(1);
     expect(run.combat!.stars).toBe(5);
-    expect(run.combat!.log.some((l) => l.includes('Divine Destiny: +4 Stars.'))).toBe(true);
-    expect(run.combat!.log.some((l) => l.includes('Divine Destiny: +1 Star(s).'))).toBe(true);
+    expect(run.combat!.log.some((l) => l.includes('Sovereign Mandate: +4 Stars.'))).toBe(true);
+    expect(run.combat!.log.some((l) => l.includes('Sovereign Mandate: +1 Star(s).'))).toBe(true);
     expect(
       run.combat!.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'divine_destiny',
@@ -1532,13 +1532,13 @@ describe('Divine Destiny Relic (`divine_destiny`)', () => {
     }
 
     expect(run.combat!.stars).toBe(0);
-    expect(run.combat!.log.some((l) => l.includes('Divine Destiny'))).toBe(false);
+    expect(run.combat!.log.some((l) => l.includes('Sovereign Mandate'))).toBe(false);
     expect(run.combat!.vfxQueue.some((v) => v.relicId === 'divine_destiny')).toBe(false);
 
     run = endTurnAction(run, CONTENT_REGISTRY);
     expect(run.combat!.turn).toBe(2);
     expect(run.combat!.stars).toBe(0);
-    expect(run.combat!.log.some((l) => l.includes('Divine Destiny'))).toBe(false);
+    expect(run.combat!.log.some((l) => l.includes('Sovereign Mandate'))).toBe(false);
     expect(run.combat!.vfxQueue.some((v) => v.relicId === 'divine_destiny')).toBe(false);
   });
 
@@ -1636,7 +1636,7 @@ describe('Bottled Flame Relic (`bottled_flame`)', () => {
     const def = CONTENT_REGISTRY.relics['bottled_flame'];
     expect(def).toBeDefined();
     expect(def.id).toBe('bottled_flame');
-    expect(def.name).toBe('Bottled Flame');
+    expect(def.name).toBe('Sealed Ember');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -1743,7 +1743,7 @@ describe('Bottled Flame Relic (`bottled_flame`)', () => {
           (v) => v.kind === 'relic_proc' && v.relicId === 'bottled_flame',
         ),
       ).toBe(true);
-      expect(run.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(true);
     }
   });
 
@@ -1782,7 +1782,7 @@ describe('Bottled Flame Relic (`bottled_flame`)', () => {
     runFullHand = moveToNode(runFullHand, findAdjacentMinionNode(runFullHand), CONTENT_REGISTRY);
     expect(runFullHand.combat!.hand.length).toBe(10);
     expect(runFullHand.combat!.hand.some((c) => c.uid === 'bottled_wa')).toBe(false);
-    expect(runFullHand.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(false);
+    expect(runFullHand.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(false);
   });
 
   it('does NOT trigger when unequipped or when bottledCardUid is no longer in deck', () => {
@@ -1801,7 +1801,7 @@ describe('Bottled Flame Relic (`bottled_flame`)', () => {
       findAdjacentMinionNode(runUnequipped),
       CONTENT_REGISTRY,
     );
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(false);
     expect(
       runUnequipped.combat!.vfxQueue.some((v) => v.relicId === 'bottled_flame'),
     ).toBe(false);
@@ -1819,7 +1819,7 @@ describe('Bottled Flame Relic (`bottled_flame`)', () => {
       CONTENT_REGISTRY,
     );
     expect(runMissingCard.combat!.hand.length).toBe(5);
-    expect(runMissingCard.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(false);
+    expect(runMissingCard.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(false);
     expect(
       runMissingCard.combat!.vfxQueue.some((v) => v.relicId === 'bottled_flame'),
     ).toBe(false);
@@ -1831,7 +1831,7 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
     const def = CONTENT_REGISTRY.relics['bottled_lightning'];
     expect(def).toBeDefined();
     expect(def.id).toBe('bottled_lightning');
-    expect(def.name).toBe('Bottled Lightning');
+    expect(def.name).toBe('Sealed Spark');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -1950,7 +1950,7 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
           (v) => v.kind === 'relic_proc' && v.relicId === 'bottled_lightning',
         ),
       ).toBe(true);
-      expect(run.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(true);
     }
   });
 
@@ -1971,8 +1971,8 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
     expect(runBoth.combat!.hand.length).toBe(5);
     expect(runBoth.combat!.hand.some((c) => c.uid === 'both_atk')).toBe(true);
     expect(runBoth.combat!.hand.some((c) => c.uid === 'both_sk')).toBe(true);
-    expect(runBoth.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(true);
-    expect(runBoth.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(true);
+    expect(runBoth.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(true);
+    expect(runBoth.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(true);
 
     // 2. Hand already full at MAX_HAND = 10 from onBattleStart Miracles -> respects MAX_HAND = 10
     let runFullHand = createNewRun('watcher', 47031, CONTENT_REGISTRY);
@@ -1989,7 +1989,7 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
     runFullHand = moveToNode(runFullHand, findAdjacentMinionNode(runFullHand), CONTENT_REGISTRY);
     expect(runFullHand.combat!.hand.length).toBe(10);
     expect(runFullHand.combat!.hand.some((c) => c.uid === 'bottled_wa_sk')).toBe(false);
-    expect(runFullHand.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(false);
+    expect(runFullHand.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(false);
   });
 
   it('does NOT trigger when unequipped or when bottledCardUid is no longer in deck', () => {
@@ -2008,7 +2008,7 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
       findAdjacentMinionNode(runUnequipped),
       CONTENT_REGISTRY,
     );
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(false);
     expect(
       runUnequipped.combat!.vfxQueue.some((v) => v.relicId === 'bottled_lightning'),
     ).toBe(false);
@@ -2026,7 +2026,7 @@ describe('Bottled Lightning Relic (`bottled_lightning`)', () => {
       CONTENT_REGISTRY,
     );
     expect(runMissingCard.combat!.hand.length).toBe(5);
-    expect(runMissingCard.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(false);
+    expect(runMissingCard.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(false);
     expect(
       runMissingCard.combat!.vfxQueue.some((v) => v.relicId === 'bottled_lightning'),
     ).toBe(false);
@@ -2039,7 +2039,7 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
     const def = CONTENT_REGISTRY.relics['bottled_tornado'];
     expect(def).toBeDefined();
     expect(def.id).toBe('bottled_tornado');
-    expect(def.name).toBe('Bottled Tornado');
+    expect(def.name).toBe('Sealed Gale');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -2159,7 +2159,7 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
           (v) => v.kind === 'relic_proc' && v.relicId === 'bottled_tornado',
         ),
       ).toBe(true);
-      expect(run.combat!.log.some((l) => l.includes('Bottled Tornado:'))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes('Sealed Gale:'))).toBe(true);
     }
   });
 
@@ -2183,9 +2183,9 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
     expect(runAllThree.combat!.hand.some((c) => c.uid === 'all3_atk')).toBe(true);
     expect(runAllThree.combat!.hand.some((c) => c.uid === 'all3_sk')).toBe(true);
     expect(runAllThree.combat!.hand.some((c) => c.uid === 'all3_pwr')).toBe(true);
-    expect(runAllThree.combat!.log.some((l) => l.includes('Bottled Flame:'))).toBe(true);
-    expect(runAllThree.combat!.log.some((l) => l.includes('Bottled Lightning:'))).toBe(true);
-    expect(runAllThree.combat!.log.some((l) => l.includes('Bottled Tornado:'))).toBe(true);
+    expect(runAllThree.combat!.log.some((l) => l.includes('Sealed Ember:'))).toBe(true);
+    expect(runAllThree.combat!.log.some((l) => l.includes('Sealed Spark:'))).toBe(true);
+    expect(runAllThree.combat!.log.some((l) => l.includes('Sealed Gale:'))).toBe(true);
 
     // 2. Hand already full at MAX_HAND = 10 from onBattleStart Miracles -> respects MAX_HAND = 10
     let runFullHand = createNewRun('watcher', 48031, CONTENT_REGISTRY);
@@ -2202,7 +2202,7 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
     runFullHand = moveToNode(runFullHand, findAdjacentMinionNode(runFullHand), CONTENT_REGISTRY);
     expect(runFullHand.combat!.hand.length).toBe(10);
     expect(runFullHand.combat!.hand.some((c) => c.uid === 'bottled_pwr_full')).toBe(false);
-    expect(runFullHand.combat!.log.some((l) => l.includes('Bottled Tornado:'))).toBe(false);
+    expect(runFullHand.combat!.log.some((l) => l.includes('Sealed Gale:'))).toBe(false);
   });
 
   it('does NOT trigger when unequipped or when bottledCardUid is no longer in deck', () => {
@@ -2221,7 +2221,7 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
       findAdjacentMinionNode(runUnequipped),
       CONTENT_REGISTRY,
     );
-    expect(runUnequipped.combat!.log.some((l) => l.includes('Bottled Tornado:'))).toBe(false);
+    expect(runUnequipped.combat!.log.some((l) => l.includes('Sealed Gale:'))).toBe(false);
     expect(
       runUnequipped.combat!.vfxQueue.some((v) => v.relicId === 'bottled_tornado'),
     ).toBe(false);
@@ -2239,7 +2239,7 @@ describe('Bottled Tornado Relic (`bottled_tornado`)', () => {
       CONTENT_REGISTRY,
     );
     expect(runMissingCard.combat!.hand.length).toBe(5);
-    expect(runMissingCard.combat!.log.some((l) => l.includes('Bottled Tornado:'))).toBe(false);
+    expect(runMissingCard.combat!.log.some((l) => l.includes('Sealed Gale:'))).toBe(false);
     expect(
       runMissingCard.combat!.vfxQueue.some((v) => v.relicId === 'bottled_tornado'),
     ).toBe(false);
@@ -2251,7 +2251,7 @@ describe('Paper Krane Relic (`paper_krane`)', () => {
     const def = CONTENT_REGISTRY.relics['paper_krane'];
     expect(def).toBeDefined();
     expect(def.id).toBe('paper_krane');
-    expect(def.name).toBe('Paper Krane');
+    expect(def.name).toBe('Folded Crane');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBe('silent');
     expect(def.nonScalable).toBeUndefined();
@@ -2491,7 +2491,7 @@ describe('Gold-Plated Cables Relic (`gold_plated_cables`)', () => {
     const def = CONTENT_REGISTRY.relics['gold_plated_cables'];
     expect(def).toBeDefined();
     expect(def.id).toBe('gold_plated_cables');
-    expect(def.name).toBe('Gold-Plated Cables');
+    expect(def.name).toBe('Gilded Filaments');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBe('defect');
     expect(def.pool).toBeUndefined();
@@ -3031,7 +3031,7 @@ describe('Regalite Relic (`regalite`)', () => {
     const def = CONTENT_REGISTRY.relics['regalite'];
     expect(def).toBeDefined();
     expect(def.id).toBe('regalite');
-    expect(def.name).toBe('Regalite');
+    expect(def.name).toBe('Crownstone');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBe('regent');
     expect(def.pool).toBeUndefined();
@@ -3298,7 +3298,7 @@ describe('Tough Bandages Relic (`tough_bandages`)', () => {
     const def = CONTENT_REGISTRY.relics['tough_bandages'];
     expect(def).toBeDefined();
     expect(def.id).toBe('tough_bandages');
-    expect(def.name).toBe('Tough Bandages');
+    expect(def.name).toBe('Linen Wrappings');
     expect(def.rarity).toBe('rare');
     expect(def.classId).toBe('silent');
     expect(def.hook).toBe('onCardDiscarded');
@@ -3581,7 +3581,7 @@ describe('Gambling Chip Relic (`gambling_chip`)', () => {
     const def = CONTENT_REGISTRY.relics['gambling_chip'];
     expect(def).toBeDefined();
     expect(def.id).toBe('gambling_chip');
-    expect(def.name).toBe('Gambling Chip');
+    expect(def.name).toBe('Ivory Wager');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -3791,7 +3791,7 @@ describe('Beating Remnant Relic (`beating_remnant`)', () => {
     const def = CONTENT_REGISTRY.relics['beating_remnant'];
     expect(def).toBeDefined();
     expect(def.id).toBe('beating_remnant');
-    expect(def.name).toBe('Beating Remnant');
+    expect(def.name).toBe('Throbbing Shard');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeFalsy();
     expect(def.hook).toBe('passive');
@@ -4206,7 +4206,7 @@ describe('Coffee Dripper Relic (`coffee_dripper`)', () => {
     const def = CONTENT_REGISTRY.relics['coffee_dripper'];
     expect(def).toBeDefined();
     expect(def.id).toBe('coffee_dripper');
-    expect(def.name).toBe('Coffee Dripper');
+    expect(def.name).toBe('Bitter Alembic');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -4354,7 +4354,7 @@ describe('Coffee Dripper Relic (`coffee_dripper`)', () => {
     expect(rested.restedBonfireIds).toEqual([]);
     expect(rested.screen).toBe('bonfire');
     expect(rested.reward).toBeNull();
-    expect(rested.toast).toBe('Coffee Dripper: You can no longer Rest at Bonfires.');
+    expect(rested.toast).toBe('Bitter Alembic: You can no longer Rest at Bonfires.');
 
     // Death respawn at bonfire still functions normally (no softlock)
     const respawned = respawnAtBonfire(rested);
@@ -4392,7 +4392,7 @@ describe('Coffee Dripper Relic (`coffee_dripper`)', () => {
     expect(reloaded.relics.find((r) => r.defId === 'coffee_dripper')?.equipped).toBe(true);
     const blockedAfterReload = restAtBonfire(reloaded, CONTENT_REGISTRY);
     expect(blockedAfterReload.hp).toBe(25);
-    expect(blockedAfterReload.toast).toContain('Coffee Dripper');
+    expect(blockedAfterReload.toast).toContain('Bitter Alembic');
   });
 
   it('is universal Boss-only in drop pools (excluded from shops, chests, events, and non-boss combat)', () => {
@@ -4458,7 +4458,7 @@ describe('Fusion Hammer Relic (`fusion_hammer`)', () => {
     const def = CONTENT_REGISTRY.relics['fusion_hammer'];
     expect(def).toBeDefined();
     expect(def.id).toBe('fusion_hammer');
-    expect(def.name).toBe('Fusion Hammer');
+    expect(def.name).toBe('Sealed Mallet');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -4600,12 +4600,12 @@ describe('Fusion Hammer Relic (`fusion_hammer`)', () => {
     const blocked = upgradeCardAtBonfire(run, targetCard.uid, CONTENT_REGISTRY);
     expect(blocked.deck.find((c) => c.uid === targetCard.uid)?.upgrades).toBe(beforeUpgrades);
     expect(blocked.souls).toBe(beforeSouls);
-    expect(blocked.toast).toBe('Fusion Hammer: You can no longer Reinforce cards at Bonfires.');
+    expect(blocked.toast).toBe('Sealed Mallet: You can no longer Reinforce cards at Bonfires.');
 
     // Even with 0 Souls, Fusion Hammer still reports the relic block message
     const zeroSoulsRun = { ...run, souls: 0 };
     const blockedZero = upgradeCardAtBonfire(zeroSoulsRun, targetCard.uid, CONTENT_REGISTRY);
-    expect(blockedZero.toast).toBe('Fusion Hammer: You can no longer Reinforce cards at Bonfires.');
+    expect(blockedZero.toast).toBe('Sealed Mallet: You can no longer Reinforce cards at Bonfires.');
 
     // Bonfire Rest and Purify still work normally
     const rested = restAtBonfire(blocked, CONTENT_REGISTRY);
@@ -4658,7 +4658,7 @@ describe('Fusion Hammer Relic (`fusion_hammer`)', () => {
     const blockedAfterReload = upgradeCardAtBonfire(reloaded, reloadCard.uid, CONTENT_REGISTRY);
     expect(blockedAfterReload.deck.find((c) => c.uid === reloadCard.uid)?.upgrades).toBe(0);
     expect(blockedAfterReload.souls).toBe(300);
-    expect(blockedAfterReload.toast).toContain('Fusion Hammer');
+    expect(blockedAfterReload.toast).toContain('Sealed Mallet');
   });
 
   it('is universal Boss-only in drop pools (excluded from shops, chests, events, and non-boss combat)', () => {
@@ -4725,7 +4725,7 @@ describe('Runic Dome Relic (`runic_dome`)', () => {
     const def = CONTENT_REGISTRY.relics['runic_dome'];
     expect(def).toBeDefined();
     expect(def.id).toBe('runic_dome');
-    expect(def.name).toBe('Runic Dome');
+    expect(def.name).toBe('Blindfold Helm');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -4945,7 +4945,7 @@ describe('Velvet Choker Relic (`velvet_choker`)', () => {
     const def = CONTENT_REGISTRY.relics['velvet_choker'];
     expect(def).toBeDefined();
     expect(def.id).toBe('velvet_choker');
-    expect(def.name).toBe('Velvet Choker');
+    expect(def.name).toBe('Iron Collar');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -5257,7 +5257,7 @@ describe('Busted Crown Relic (`busted_crown`)', () => {
     const def = CONTENT_REGISTRY.relics['busted_crown'];
     expect(def).toBeDefined();
     expect(def.id).toBe('busted_crown');
-    expect(def.name).toBe('Busted Crown');
+    expect(def.name).toBe('Shattered Diadem');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -5539,7 +5539,7 @@ describe('Snecko Eye Relic (`snecko_eye`)', () => {
     const def = CONTENT_REGISTRY.relics['snecko_eye'];
     expect(def).toBeDefined();
     expect(def.id).toBe('snecko_eye');
-    expect(def.name).toBe('Snecko Eye');
+    expect(def.name).toBe('Basilisk Lens');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -5625,7 +5625,7 @@ describe('Snecko Eye Relic (`snecko_eye`)', () => {
           (v) => v.kind === 'relic_proc' && v.relicId === 'snecko_eye',
         ),
       ).toBe(true);
-      expect(run.combat!.log.some((l) => l.includes('Snecko Eye: You are Confused!'))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes('Basilisk Lens: You are Confused!'))).toBe(true);
 
       for (const card of run.combat!.hand) {
         expect(card.combatCostOverride).toBeDefined();
@@ -5922,7 +5922,7 @@ describe('Runic Pyramid Relic (`runic_pyramid`)', () => {
     const def = CONTENT_REGISTRY.relics['runic_pyramid'];
     expect(def).toBeDefined();
     expect(def.id).toBe('runic_pyramid');
-    expect(def.name).toBe('Runic Pyramid');
+    expect(def.name).toBe('Obsidian Tetrahedron');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -6657,7 +6657,7 @@ describe('Empty Cage Relic (`empty_cage`)', () => {
     const def = CONTENT_REGISTRY.relics['empty_cage'];
     expect(def).toBeDefined();
     expect(def.id).toBe('empty_cage');
-    expect(def.name).toBe('Empty Cage');
+    expect(def.name).toBe('Broken Birdcage');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.classId).toBeUndefined();
@@ -6877,7 +6877,7 @@ describe('Black Star Relic (`black_star`)', () => {
     const def = CONTENT_REGISTRY.relics['black_star'];
     expect(def).toBeDefined();
     expect(def.id).toBe('black_star');
-    expect(def.name).toBe('Black Star');
+    expect(def.name).toBe('Eclipsed Star');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('boss');
     expect(def.nonScalable).toBe(true);
@@ -7148,7 +7148,7 @@ describe("Pael's Blood Relic (`paels_blood`)", () => {
     const def = CONTENT_REGISTRY.relics['paels_blood'];
     expect(def).toBeDefined();
     expect(def.id).toBe('paels_blood');
-    expect(def.name).toBe("Pael's Blood");
+    expect(def.name).toBe('Ashen Ichor');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('ancient');
     expect(def.classId).toBeUndefined();
@@ -7491,7 +7491,7 @@ describe('Archaic Tooth Relic (`archaic_tooth`)', () => {
     const def = CONTENT_REGISTRY.relics['archaic_tooth'];
     expect(def).toBeDefined();
     expect(def.id).toBe('archaic_tooth');
-    expect(def.name).toBe('Archaic Tooth');
+    expect(def.name).toBe('Fossil Fang');
     expect(def.rarity).toBe('boss');
     expect(def.pool).toBe('ancient');
     expect(def.classId).toBeUndefined();
@@ -7766,7 +7766,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     const curseDef = CONTENT_REGISTRY.cards['necronomicurse'];
     expect(curseDef).toBeDefined();
     expect(curseDef.id).toBe('necronomicurse');
-    expect(curseDef.name).toBe('Necronomicurse');
+    expect(curseDef.name).toBe('Ashbound Curse');
     expect(curseDef.type).toBe('curse');
     expect(curseDef.rarity).toBe('special');
     expect(curseDef.archetype).toBe('curse');
@@ -7775,7 +7775,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     const def = CONTENT_REGISTRY.relics['necronomicon'];
     expect(def).toBeDefined();
     expect(def.id).toBe('necronomicon');
-    expect(def.name).toBe('Necronomicon');
+    expect(def.name).toBe('Grimoire of Ash');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('event');
     expect(def.lockedEquip).toBe(true);
@@ -7841,7 +7841,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     expect(bonfireAttempt.deck.some((c) => c.uid === necroCard.uid)).toBe(true);
     expect(bonfireAttempt.souls).toBe(500);
     expect(bonfireAttempt.purifiesUsed).toBe(0);
-    expect(bonfireAttempt.toast).toContain('Necronomicurse');
+    expect(bonfireAttempt.toast).toContain('Ashbound Curse');
 
     // 2. Cannot purify at Shop
     const shopNode = Object.values(run.map.nodes).find((n) => n.type === 'shop')!;
@@ -7855,7 +7855,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     expect(shopAttempt.souls).toBe(500);
     expect(shopAttempt.purifiesUsed).toBe(0);
     expect(shopAttempt.shop!.purifyUsed).toBe(false);
-    expect(shopAttempt.toast).toContain('Necronomicurse');
+    expect(shopAttempt.toast).toContain('Ashbound Curse');
 
     // 3. Empty Cage also leaves Necronomicurse in deck
     const cageRun = createNewRun('ironclad', 47004, CONTENT_REGISTRY);
@@ -8157,7 +8157,7 @@ describe('Mutagenic Strength Relic (`mutagenic_strength`)', () => {
     const def = CONTENT_REGISTRY.relics['mutagenic_strength'];
     expect(def).toBeDefined();
     expect(def.id).toBe('mutagenic_strength');
-    expect(def.name).toBe('Mutagenic Strength');
+    expect(def.name).toBe('Alchemical Tonic');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('event');
     expect(def.classId).toBeUndefined();
@@ -8434,7 +8434,7 @@ describe('Odd Mushroom Relic (`odd_mushroom`)', () => {
     const def = CONTENT_REGISTRY.relics['odd_mushroom'];
     expect(def).toBeDefined();
     expect(def.id).toBe('odd_mushroom');
-    expect(def.name).toBe('Odd Mushroom');
+    expect(def.name).toBe('Pale Cap');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('event');
     expect(def.classId).toBeUndefined();

@@ -567,7 +567,7 @@ describe('Silent Section 0 Engine Foundations', () => {
       effects: [{ kind: 'block', amount: 5 }],
       sly: true,
     };
-    expect(getCardKeywords(slyDef).some((k) => k.title === 'Sly')).toBe(true);
+    expect(getCardKeywords(slyDef).some((k) => k.title === 'Sleight')).toBe(true);
     const resolved = resolveCard({ uid: 'sh1', defId: 'sly_hint_test', upgrades: 0 }, slyDef);
     expect(getCardTagHints(resolved)).toContain('SLY');
   });
@@ -710,7 +710,7 @@ describe('si_leading_strike (Leading Strike)', () => {
   it('defines canonical metadata, reward pool membership, and base/upgraded effects', () => {
     const def = CONTENT_REGISTRY.cards['si_leading_strike'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Leading Strike');
+    expect(def.name).toBe('Opening Strike');
     expect(def.type).toBe('attack');
     expect(def.rarity).toBe('common');
     expect(def.archetype).toBe('shadow');
@@ -866,12 +866,12 @@ describe('si_untouchable (Untouchable)', () => {
     expect(def.target).toBe('self');
     expect(def.sly).toBe(true);
     expect(def.unplayable).toBe(false);
-    expect(def.description).toBe('Sly. Gain 9 Block.');
+    expect(def.description).toBe('Sleight. Gain 9 Block.');
     expect(def.effects).toEqual([{ kind: 'block', amount: 9 }]);
 
     expect(isCardInClassPool('silent', def)).toBe(true);
     expect(isCardInClassPool('ironclad', def)).toBe(false);
-    expect(getCardKeywords(def).some((k) => k.title === 'Sly')).toBe(true);
+    expect(getCardKeywords(def).some((k) => k.title === 'Sleight')).toBe(true);
 
     const baseResolved = resolveCard({ uid: 'ut_b', defId: 'si_untouchable', upgrades: 0 }, def);
     expect(baseResolved.sly).toBe(true);
@@ -885,7 +885,7 @@ describe('si_untouchable (Untouchable)', () => {
     expect(upgResolved.sly).toBe(true);
     expect(upgResolved.unplayable).toBe(false);
     expect(upgResolved.cost).toBe(2);
-    expect(upgResolved.description).toBe('Sly. Gain 12 Block.');
+    expect(upgResolved.description).toBe('Sleight. Gain 12 Block.');
     expect(upgResolved.effects).toEqual([{ kind: 'block', amount: 12 }]);
     expect(getCardTagHints(upgResolved)).toContain('SLY');
   });
@@ -1098,7 +1098,7 @@ describe('si_flick_flack (Flick-Flack)', () => {
   it('defines canonical metadata, Sly flags, reward pool membership, keywords/tag hints, and base/upgraded resolution', () => {
     const def = CONTENT_REGISTRY.cards['si_flick_flack'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Flick-Flack');
+    expect(def.name).toBe('Feint & Slash');
     expect(def.type).toBe('attack');
     expect(def.rarity).toBe('common');
     expect(def.archetype).toBe('shadow');
@@ -1107,12 +1107,12 @@ describe('si_flick_flack (Flick-Flack)', () => {
     expect(def.sly).toBe(true);
     expect(def.unplayable).toBe(false);
     expect(def.vfxStyle).toBe('cleave');
-    expect(def.description).toBe('Sly. Deal 7 damage to ALL enemies.');
+    expect(def.description).toBe('Sleight. Deal 7 damage to ALL enemies.');
     expect(def.effects).toEqual([{ kind: 'damage', amount: 7 }]);
 
     expect(isCardInClassPool('silent', def)).toBe(true);
     expect(isCardInClassPool('ironclad', def)).toBe(false);
-    expect(getCardKeywords(def).some((k) => k.title === 'Sly')).toBe(true);
+    expect(getCardKeywords(def).some((k) => k.title === 'Sleight')).toBe(true);
 
     const baseResolved = resolveCard({ uid: 'ff_b', defId: 'si_flick_flack', upgrades: 0 }, def);
     expect(baseResolved.sly).toBe(true);
@@ -1127,7 +1127,7 @@ describe('si_flick_flack (Flick-Flack)', () => {
     expect(upgResolved.unplayable).toBe(false);
     expect(upgResolved.cost).toBe(1);
     expect(upgResolved.target).toBe('all_enemies');
-    expect(upgResolved.description).toBe('Sly. Deal 9 damage to ALL enemies.');
+    expect(upgResolved.description).toBe('Sleight. Deal 9 damage to ALL enemies.');
     expect(upgResolved.effects).toEqual([{ kind: 'damage', amount: 9 }]);
     expect(getCardTagHints(upgResolved)).toContain('SLY');
   });
@@ -1295,7 +1295,7 @@ describe('si_flick_flack (Flick-Flack)', () => {
     );
     expect(metrics.baseDamage).toBe(7);
     expect(metrics.liveDamage).toBe(15);
-    expect(metrics.description).toBe('Sly. Deal 15 damage to ALL enemies.');
+    expect(metrics.description).toBe('Sleight. Deal 15 damage to ALL enemies.');
     expect(metrics.isLethal).toBe(false);
     e0.hp = 15;
     const lethalMetrics = computeLiveCardMetrics(
@@ -1676,7 +1676,7 @@ describe('si_distraction (Distraction)', () => {
     expect(def.target).toBe('self');
     expect(def.exhaust).toBe(true);
     expect(def.description).toBe(
-      'Add a random Silent Skill into your hand. It costs 0 this turn. Exhaust.',
+      'Add a random Hollow Thief Skill into your hand. It costs 0 this turn. Exhaust.',
     );
     expect(def.effects).toEqual([
       {
@@ -1695,7 +1695,7 @@ describe('si_distraction (Distraction)', () => {
     expect(baseResolved.cost).toBe(1);
     expect(baseResolved.exhaust).toBe(true);
     expect(baseResolved.description).toBe(
-      'Add a random Silent Skill into your hand. It costs 0 this turn. Exhaust.',
+      'Add a random Hollow Thief Skill into your hand. It costs 0 this turn. Exhaust.',
     );
 
     const upgCard: CardInstance = { uid: 'dist_upg', defId: 'si_distraction', upgrades: 1 };
@@ -1704,7 +1704,7 @@ describe('si_distraction (Distraction)', () => {
     expect(upgResolved.cost).toBe(0);
     expect(upgResolved.exhaust).toBe(true);
     expect(upgResolved.description).toBe(
-      'Add a random Silent Skill into your hand. It costs 0 this turn. Exhaust.',
+      'Add a random Hollow Thief Skill into your hand. It costs 0 this turn. Exhaust.',
     );
     expect(upgResolved.effects).toEqual(baseResolved.effects);
 
@@ -2383,7 +2383,7 @@ describe('si_heel_hook (Heel Hook)', () => {
   it('defines canonical base/upgraded metadata, reward pool membership, and live metrics', () => {
     const def = CONTENT_REGISTRY.cards['si_heel_hook'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Heel Hook');
+    expect(def.name).toBe('Ankle Sweep');
     expect(def.type).toBe('attack');
     expect(def.rarity).toBe('uncommon');
     expect(def.archetype).toBe('shadow');
@@ -2642,7 +2642,7 @@ describe('si_infinite_blades (Infinite Blades)', () => {
   it('defines canonical metadata, reward pool membership, glossary/keywords, tag hints, and base/upgraded resolution', () => {
     const def = CONTENT_REGISTRY.cards['si_infinite_blades'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Infinite Blades');
+    expect(def.name).toBe('Endless Knives');
     expect(def.type).toBe('power');
     expect(def.rarity).toBe('uncommon');
     expect(def.archetype).toBe('shadow');
@@ -2841,7 +2841,7 @@ describe('si_masterful_stab (Masterful Stab)', () => {
   it('registers with accurate metadata, upgrade values, class pool membership, and costIncreasePerHpLoss flag', () => {
     const def = CONTENT_REGISTRY.cards['si_masterful_stab'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Masterful Stab');
+    expect(def.name).toBe('Unscathed Thrust');
     expect(def.type).toBe('attack');
     expect(def.rarity).toBe('uncommon');
     expect(def.archetype).toBe('shadow');
@@ -4025,7 +4025,7 @@ describe('si_well_laid_plans (Well-Laid Plans)', () => {
   it('defines canonical metadata, reward pool membership, glossary keyword, and base/upgraded effects', () => {
     const def = CONTENT_REGISTRY.cards['si_well_laid_plans'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Well-Laid Plans');
+    expect(def.name).toBe('Careful Scheme');
     expect(def.type).toBe('power');
     expect(def.rarity).toBe('uncommon');
     expect(def.archetype).toBe('shadow');
@@ -4639,14 +4639,14 @@ describe('si_haze (Haze)', () => {
     expect(def.sly).toBe(true);
     expect(def.unplayable).toBe(false);
     expect(def.vfxStyle).toBe('venom');
-    expect(def.description).toBe('Sly. Apply 4 Poison to ALL enemies.');
+    expect(def.description).toBe('Sleight. Apply 4 Poison to ALL enemies.');
     expect(def.effects).toEqual([
       { kind: 'apply_status', status: 'poison', amount: 4, target: 'all_enemies', scaleArcana: true },
     ]);
 
     expect(isCardInClassPool('silent', def)).toBe(true);
     expect(isCardInClassPool('ironclad', def)).toBe(false);
-    expect(getCardKeywords(def).some((k) => k.title === 'Sly')).toBe(true);
+    expect(getCardKeywords(def).some((k) => k.title === 'Sleight')).toBe(true);
     expect(getCardKeywords(def).some((k) => k.title === 'Poison')).toBe(true);
 
     const baseInst: CardInstance = { uid: 'hz_b', defId: 'si_haze', upgrades: 0 };
@@ -4668,7 +4668,7 @@ describe('si_haze (Haze)', () => {
     expect(upgResolved.unplayable).toBe(false);
     expect(upgResolved.cost).toBe(3);
     expect(upgResolved.target).toBe('all_enemies');
-    expect(upgResolved.description).toBe('Sly. Apply 6 Poison to ALL enemies.');
+    expect(upgResolved.description).toBe('Sleight. Apply 6 Poison to ALL enemies.');
     expect(upgResolved.effects).toEqual([
       { kind: 'apply_status', status: 'poison', amount: 6, target: 'all_enemies', scaleArcana: true },
     ]);
@@ -4942,7 +4942,7 @@ describe('si_a_thousand_cuts (A Thousand Cuts)', () => {
   it('defines base and upgraded A Thousand Cuts in Silent rare pool with glossary support', () => {
     const def = CONTENT_REGISTRY.cards['si_a_thousand_cuts'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('A Thousand Cuts');
+    expect(def.name).toBe('Paper Cuts');
     expect(def.type).toBe('power');
     expect(def.rarity).toBe('rare');
     expect(def.archetype).toBe('shadow');
@@ -5152,7 +5152,7 @@ describe('si_bullet_time (Bullet Time)', () => {
   it('defines canonical metadata, reward pool membership, upgrade cost reduction, and CardView rendering', () => {
     const def = CONTENT_REGISTRY.cards['si_bullet_time'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Bullet Time');
+    expect(def.name).toBe('Stopped Heartbeat');
     expect(def.type).toBe('skill');
     expect(def.rarity).toBe('rare');
     expect(def.archetype).toBe('shadow');
@@ -5178,7 +5178,7 @@ describe('si_bullet_time (Bullet Time)', () => {
     expect(baseResolved.effects).toEqual(def.effects);
 
     const upgResolved = resolveCard({ uid: 'bt_u', defId: 'si_bullet_time', upgrades: 1 }, def);
-    expect(upgResolved.name).toBe('Bullet Time+');
+    expect(upgResolved.name).toBe('Stopped Heartbeat+');
     expect(upgResolved.cost).toBe(2);
     expect(upgResolved.description).toBe(def.description);
     expect(upgResolved.effects).toEqual(def.effects);
@@ -5191,7 +5191,7 @@ describe('si_bullet_time (Bullet Time)', () => {
       }),
     );
     expect(html).toContain('data-testid="card-si_bullet_time"');
-    expect(html).toContain('Bullet Time');
+    expect(html).toContain('Stopped Heartbeat');
   });
 
   it('reduces all non-X-cost, playable-type cards in hand to 0 (including Grand Finale and expensive/modified cards) and applies no_draw', () => {
@@ -6478,7 +6478,7 @@ describe('si_phantasmal_killer (Phantasmal Killer)', () => {
   it('defines canonical metadata (Rare, cost 1 -> 0 upgraded, Skill, self, non-exhaust), reward pool, glossary, and CardView render', () => {
     const def = CONTENT_REGISTRY.cards['si_phantasmal_killer'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Phantasmal Killer');
+    expect(def.name).toBe('Lethal Shadow');
     expect(def.type).toBe('skill');
     expect(def.rarity).toBe('rare');
     expect(def.archetype).toBe('shadow');
@@ -6492,7 +6492,7 @@ describe('si_phantasmal_killer (Phantasmal Killer)', () => {
     const baseInst: CardInstance = { uid: 'pk_meta_0', defId: 'si_phantasmal_killer', upgrades: 0 };
     expect(canUpgradeCard(baseInst, def)).toBe(true);
     const resolvedBase = resolveCard(baseInst, def);
-    expect(resolvedBase.name).toBe('Phantasmal Killer');
+    expect(resolvedBase.name).toBe('Lethal Shadow');
     expect(resolvedBase.cost).toBe(1);
     expect(resolvedBase.exhaust).toBeFalsy();
     expect(resolvedBase.description).toBe('On your next turn, your Attacks deal double damage.');
@@ -6500,7 +6500,7 @@ describe('si_phantasmal_killer (Phantasmal Killer)', () => {
     const upgInst: CardInstance = { uid: 'pk_meta_1', defId: 'si_phantasmal_killer', upgrades: 1 };
     expect(canUpgradeCard(upgInst, def)).toBe(false);
     const resolvedUpg = resolveCard(upgInst, def);
-    expect(resolvedUpg.name).toBe('Phantasmal Killer+');
+    expect(resolvedUpg.name).toBe('Lethal Shadow+');
     expect(resolvedUpg.cost).toBe(0);
     expect(resolvedUpg.description).toBe('On your next turn, your Attacks deal double damage.');
     expect(resolvedUpg.effects).toEqual([
@@ -6509,7 +6509,7 @@ describe('si_phantasmal_killer (Phantasmal Killer)', () => {
 
     expect(STATUS_GLOSSARY['phantasmal']).toBeDefined();
     expect(STATUS_GLOSSARY['double_damage']).toBeDefined();
-    expect(getCardKeywords(def).some((k) => k.title === 'Phantasmal')).toBe(true);
+    expect(getCardKeywords(def).some((k) => k.title === 'Lethal Shadow')).toBe(true);
 
     const html = renderToStaticMarkup(
       createElement(CardView, {
@@ -6519,7 +6519,7 @@ describe('si_phantasmal_killer (Phantasmal Killer)', () => {
       }),
     );
     expect(html).toContain('data-testid="card-si_phantasmal_killer"');
-    expect(html).toContain('Phantasmal Killer');
+    expect(html).toContain('Lethal Shadow');
   });
 
   it('base applies phantasmal: 1 (not active same turn), activates double_damage = 1 next turn, doubles Attack preview/damage, and clears at end of turn', () => {
@@ -6726,7 +6726,7 @@ describe('si_tools_of_the_trade (Tools of the Trade)', () => {
   it('defines canonical metadata (Rare, cost 1 -> 0 upgraded, Power, self), reward pool, glossary, and CardView render', () => {
     const def = CONTENT_REGISTRY.cards['si_tools_of_the_trade'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Tools of the Trade');
+    expect(def.name).toBe("Thief's Kit");
     expect(def.type).toBe('power');
     expect(def.rarity).toBe('rare');
     expect(def.archetype).toBe('shadow');
@@ -6742,14 +6742,14 @@ describe('si_tools_of_the_trade (Tools of the Trade)', () => {
     const baseInst: CardInstance = { uid: 'tot_meta_0', defId: 'si_tools_of_the_trade', upgrades: 0 };
     expect(canUpgradeCard(baseInst, def)).toBe(true);
     const resolvedBase = resolveCard(baseInst, def);
-    expect(resolvedBase.name).toBe('Tools of the Trade');
+    expect(resolvedBase.name).toBe("Thief's Kit");
     expect(resolvedBase.cost).toBe(1);
     expect(resolvedBase.description).toBe('At the start of your turn, draw 1 card and discard 1 card.');
 
     const upgInst: CardInstance = { uid: 'tot_meta_1', defId: 'si_tools_of_the_trade', upgrades: 1 };
     expect(canUpgradeCard(upgInst, def)).toBe(false);
     const resolvedUpg = resolveCard(upgInst, def);
-    expect(resolvedUpg.name).toBe('Tools of the Trade+');
+    expect(resolvedUpg.name).toBe("Thief's Kit+");
     expect(resolvedUpg.cost).toBe(0);
     expect(resolvedUpg.description).toBe('At the start of your turn, draw 1 card and discard 1 card.');
     expect(resolvedUpg.effects).toEqual([
@@ -6757,7 +6757,7 @@ describe('si_tools_of_the_trade (Tools of the Trade)', () => {
     ]);
 
     expect(STATUS_GLOSSARY['tools_of_the_trade']).toBeDefined();
-    expect(getCardKeywords(def).some((k) => k.title === 'Tools of the Trade')).toBe(true);
+    expect(getCardKeywords(def).some((k) => k.title === "Thief's Kit")).toBe(true);
 
     const html = renderToStaticMarkup(
       createElement(CardView, {
@@ -6767,7 +6767,7 @@ describe('si_tools_of_the_trade (Tools of the Trade)', () => {
       }),
     );
     expect(html).toContain('data-testid="card-si_tools_of_the_trade"');
-    expect(html).toContain('Tools of the Trade');
+    expect(html).toContain("Thief&#x27;s Kit");
   });
 
   it('base costs 1, upgraded costs 0, runs AFTER drawCards & onTurnStart relics, and triggers discard synergies (discardedThisTurn, Tough Bandages, Reflex, Tactician, Sly)', () => {

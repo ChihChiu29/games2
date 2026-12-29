@@ -19,14 +19,14 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '⛓',
     options: [
       { id: 'take_relic', label: 'Break the Chains', description: 'Gain a random Relic (or merge a duplicate!), but add a Hollowing Curse.', effectKind: 'gain_relic_curse' },
-      { id: 'rest_shrine', label: 'Drink from the Estus Basin', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'rest_shrine', label: 'Drink from the Ember Basin', description: 'Restore your HP to full.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Walk Away', description: 'Leave the reliquary untouched.', effectKind: 'leave' },
     ],
   },
   neows_whisper: {
     id: 'neows_whisper',
-    title: "Neow's Whisper",
-    description: 'Six pale eyes open in the dark stone wall. The ancient whale offers a blessing for the long climb.',
+    title: 'Whisper of the First Ash',
+    description: 'Six pale eyes open in the dark stone wall. The primordial leviathan offers a blessing for the long climb.',
     glyph: '🐋',
     options: [
       { id: 'neow_vit', label: 'Embrace Vitality', description: 'Permanently gain +1 Vitality (+Max HP).', effectKind: 'gain_attribute_point', attribute: 'vitality' },
@@ -36,7 +36,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   living_wall: {
     id: 'living_wall',
-    title: 'Living Wall',
+    title: 'The Whispering Masonry',
     description: 'Three carved faces shift along a damp corridor, offering to reshape your deck or body.',
     glyph: '🗿',
     options: [
@@ -47,18 +47,18 @@ export const EVENTS: Record<string, EventDef> = {
   },
   golden_idol: {
     id: 'golden_idol',
-    title: 'The Golden Idol',
-    description: 'Upon a pressure-plate pedestal gleams a heavy golden effigy humming with ancient Souls.',
+    title: 'The Gilded Reliquary',
+    description: 'Upon a pressure-plate pedestal gleams a heavy gilded reliquary humming with ancient Souls.',
     glyph: '🏆',
     options: [
-      { id: 'grab_idol', label: 'Snatch the Idol (-20% HP)', description: 'Dodge the boulder (-20% HP) and claim 260 Souls.', effectKind: 'gain_souls_lose_hp', value: 260 },
+      { id: 'grab_idol', label: 'Snatch the Reliquary (-20% HP)', description: 'Dodge the boulder (-20% HP) and claim 260 Souls.', effectKind: 'gain_souls_lose_hp', value: 260 },
       { id: 'take_cursed', label: 'Pry Out the Gem Core', description: 'Claim a Relic, but suffer a Hollowing Curse.', effectKind: 'gain_relic_curse' },
       { id: 'leave', label: 'Leave It Be', description: 'Do not trigger the trap.', effectKind: 'leave' },
     ],
   },
   shining_light: {
     id: 'shining_light',
-    title: 'Shining Light',
+    title: 'Pillar of Pale Fire',
     description: 'A blinding shaft of warm ember light pierces the vault ceiling, beckoning you inside.',
     glyph: '☀',
     options: [
@@ -69,7 +69,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   scrap_ooze: {
     id: 'scrap_ooze',
-    title: 'Scrap Ooze',
+    title: 'The Rusting Mire',
     description: 'A sluggish metallic slime digests old knight armor. Something valuable glints inside its core.',
     glyph: '🟢',
     options: [
@@ -80,7 +80,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   sssserpent: {
     id: 'sssserpent',
-    title: 'The Sssserpent',
+    title: 'The Coiled Broker',
     description: 'A silver-tongued serpent coils around a ruined pillar, offering forbidden fortune.',
     glyph: '🐍',
     options: [
@@ -102,7 +102,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   forgotten_altar: {
     id: 'forgotten_altar',
-    title: 'Forgotten Altar',
+    title: 'Desecrated Chancel',
     description: 'A bloodstained obsidian dais pulses with forgotten martial oaths.',
     glyph: '🩸',
     options: [
@@ -113,7 +113,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   cursed_tome: {
     id: 'cursed_tome',
-    title: 'Cursed Tome',
+    title: 'The Chained Folio',
     description: 'An iron-bound grimoire lies open upon a lectern, its ink still wet with arcane secrets.',
     glyph: '📖',
     options: [
@@ -146,19 +146,19 @@ export const EVENTS: Record<string, EventDef> = {
   },
   mind_bloom: {
     id: 'mind_bloom',
-    title: 'Mind Bloom',
-    description: 'Your thoughts echo across the Spire walls, crystallizing into vivid power.',
+    title: 'The Waking Dream',
+    description: 'Your thoughts echo across the sanctum walls, crystallizing into vivid power.',
     glyph: '🌸',
     options: [
-      { id: 'i_am_awake', label: 'I Am Awake', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
-      { id: 'i_am_rich', label: 'I Am Rich (-20% HP)', description: 'Lose 20% Max HP, gain 320 Souls.', effectKind: 'gain_souls_lose_hp', value: 320 },
-      { id: 'i_am_healthy', label: 'I Am Healthy', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'i_am_awake', label: 'Awaken the Past', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'i_am_rich', label: 'Claim the Hoard (-20% HP)', description: 'Lose 20% Max HP, gain 320 Souls.', effectKind: 'gain_souls_lose_hp', value: 320 },
+      { id: 'i_am_healthy', label: 'Mend the Flesh', description: 'Restore your HP to full.', effectKind: 'heal_full' },
     ],
   },
   sensory_stone: {
     id: 'sensory_stone',
-    title: 'Sensory Stone',
-    description: 'A smooth obsidian monolith hums with memories of Ironclad, Silent, Defect, Watcher, Necrobinder, and Regent.',
+    title: 'The Memory Monolith',
+    description: 'A smooth obsidian monolith hums with memories of Ashen Knight, Hollow Thief, Clockwork Relic, Blind Cantor, Ossuary Binder, and Gilded Sovereign.',
     glyph: '🔮',
     options: [
       { id: 'recall_insight', label: 'Recall Clarity', description: 'Permanently gain +1 Insight.', effectKind: 'gain_attribute_point', attribute: 'insight' },
@@ -168,7 +168,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   winding_halls: {
     id: 'winding_halls',
-    title: 'Winding Halls',
+    title: 'The Paper Labyrinth',
     description: 'The corridors twist impossibly inward. Faint whispers urge you to press onward.',
     glyph: '🌀',
     options: [
@@ -179,8 +179,8 @@ export const EVENTS: Record<string, EventDef> = {
   },
   tomb_red_mask: {
     id: 'tomb_red_mask',
-    title: 'Tomb of Lord Red Mask',
-    description: 'A velvet-draped sarcophagus bears the carved grin of the Bandit King.',
+    title: 'Crypt of the Crimson Visor',
+    description: 'A velvet-draped sarcophagus bears the carved grin of the Crimson Visor.',
     glyph: '🎭',
     options: [
       { id: 'plunder', label: 'Plunder the Tomb', description: 'Gain a Relic, but add a Hollowing Curse.', effectKind: 'gain_relic_curse' },
@@ -201,7 +201,7 @@ export const EVENTS: Record<string, EventDef> = {
   },
   estus_well: {
     id: 'estus_well',
-    title: 'Sunlit Estus Well',
+    title: 'Sunlit Ember Well',
     description: 'Golden liquid shimmers at the bottom of an ancient carved well, warm as hearth-fire.',
     glyph: '✨',
     options: [

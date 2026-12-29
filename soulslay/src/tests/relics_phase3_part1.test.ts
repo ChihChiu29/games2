@@ -54,7 +54,7 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
     const def = CONTENT_REGISTRY.relics['ceramic_fish'];
     expect(def).toBeDefined();
     expect(def.id).toBe('ceramic_fish');
-    expect(def.name).toBe('Ceramic Fish');
+    expect(def.name).toBe('Porcelain Carp');
     expect(def.rarity).toBe('common');
     expect(def.pool).toBeUndefined();
     expect(def.nonScalable).toBeUndefined();
@@ -192,7 +192,7 @@ describe('Preserved Insect Relic (`preserved_insect`)', () => {
     const def = CONTENT_REGISTRY.relics['preserved_insect'];
     expect(def).toBeDefined();
     expect(def.id).toBe('preserved_insect');
-    expect(def.name).toBe('Preserved Insect');
+    expect(def.name).toBe('Amber Cicada');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBattleStart');
@@ -237,7 +237,7 @@ describe('Preserved Insect Relic (`preserved_insect`)', () => {
         expect(e.hp).toBe(Math.max(1, Math.floor(e.maxHp * (1 - expectedPcts[i] / 100))));
         expect(e.hp).toBeLessThan(e.maxHp);
       }
-      expect(run.combat!.log.some((l) => l.includes(`Preserved Insect: Elite enemies start with ${expectedPcts[i]}% less HP.`))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes(`Amber Cicada: Elite enemies start with ${expectedPcts[i]}% less HP.`))).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'preserved_insect')).toBe(true);
     }
 
@@ -249,7 +249,7 @@ describe('Preserved Insect Relic (`preserved_insect`)', () => {
     for (const e of minionRun.combat!.enemies) {
       expect(e.hp).toBe(e.maxHp);
     }
-    expect(minionRun.combat!.log.some((l) => l.includes('Preserved Insect'))).toBe(false);
+    expect(minionRun.combat!.log.some((l) => l.includes('Amber Cicada'))).toBe(false);
 
     // 3. Boss combat -> no reduction
     let bossRun = createNewRun('ironclad', 5121, reg, 0, 'dev');
@@ -273,7 +273,7 @@ describe('Preserved Insect Relic (`preserved_insect`)', () => {
     for (const e of unequippedRun.combat!.enemies) {
       expect(e.hp).toBe(e.maxHp);
     }
-    expect(unequippedRun.combat!.log.some((l) => l.includes('Preserved Insect'))).toBe(false);
+    expect(unequippedRun.combat!.log.some((l) => l.includes('Amber Cicada'))).toBe(false);
   });
 });
 
@@ -282,7 +282,7 @@ describe('Regal Pillow Relic (`regal_pillow`)', () => {
     const def = CONTENT_REGISTRY.relics['regal_pillow'];
     expect(def).toBeDefined();
     expect(def.id).toBe('regal_pillow');
-    expect(def.name).toBe('Regal Pillow');
+    expect(def.name).toBe('Velvet Bolster');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBonfireRest');
@@ -541,7 +541,7 @@ describe('Smiling Mask Relic (`smiling_mask`)', () => {
     const def = CONTENT_REGISTRY.relics['smiling_mask'];
     expect(def).toBeDefined();
     expect(def.id).toBe('smiling_mask');
-    expect(def.name).toBe('Smiling Mask');
+    expect(def.name).toBe('Gilded Grin');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('passive');
@@ -684,7 +684,7 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
     const def = CONTENT_REGISTRY.relics['eternal_feather'];
     expect(def).toBeDefined();
     expect(def.id).toBe('eternal_feather');
-    expect(def.name).toBe('Eternal Feather');
+    expect(def.name).toBe('Undying Plume');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBattleEnd');
@@ -727,7 +727,7 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
       expect(run.combat!.result).toBe('victory');
       const expectedHeal = 3 * valsPer5[i];
       expect(run.hp).toBe(40 + expectedHeal);
-      expect(run.combat!.log.some((l) => l.includes(`Eternal Feather: Healed ${expectedHeal} HP`))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes(`Undying Plume: Healed ${expectedHeal} HP`))).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'eternal_feather')).toBe(true);
     }
 
@@ -741,7 +741,7 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
     for (const e of smallRun.combat!.enemies) e.hp = 0;
     smallRun = endTurnAction(smallRun, reg);
     expect(smallRun.hp).toBe(40);
-    expect(smallRun.combat!.log.some((l) => l.includes('Eternal Feather'))).toBe(false);
+    expect(smallRun.combat!.log.some((l) => l.includes('Undying Plume'))).toBe(false);
 
     // 3. Unequipped Eternal Feather -> 0 healing
     let unequippedRun = createNewRun('ironclad', 5721, reg);
@@ -752,7 +752,7 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
     for (const e of unequippedRun.combat!.enemies) e.hp = 0;
     unequippedRun = endTurnAction(unequippedRun, reg);
     expect(unequippedRun.hp).toBe(40);
-    expect(unequippedRun.combat!.log.some((l) => l.includes('Eternal Feather'))).toBe(false);
+    expect(unequippedRun.combat!.log.some((l) => l.includes('Undying Plume'))).toBe(false);
   });
 });
 
@@ -762,7 +762,7 @@ describe('Question Card Relic (`question_card`)', () => {
     const def = reg.relics['question_card'];
     expect(def).toBeDefined();
     expect(def.id).toBe('question_card');
-    expect(def.name).toBe('Question Card');
+    expect(def.name).toBe("Riddler's Folio");
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBe(true);
     expect(def.hook).toBe('passive');
@@ -818,9 +818,9 @@ describe('Question Card Relic (`question_card`)', () => {
 describe('Egg Relics (`molten_egg`, `toxic_egg`, `frozen_egg`)', () => {
   it('all three have correct metadata and nonScalable duplicate salvage (+75 Souls)', () => {
     const specs = [
-      { id: 'molten_egg', name: 'Molten Egg', effectKind: 'add_attack_upgrade', desc: 'Attack' },
-      { id: 'toxic_egg', name: 'Toxic Egg', effectKind: 'add_skill_upgrade', desc: 'Skill' },
-      { id: 'frozen_egg', name: 'Frozen Egg', effectKind: 'add_power_upgrade', desc: 'Power' },
+      { id: 'molten_egg', name: 'Cinder Ovum', effectKind: 'add_attack_upgrade', desc: 'Attack' },
+      { id: 'toxic_egg', name: 'Blight Ovum', effectKind: 'add_skill_upgrade', desc: 'Skill' },
+      { id: 'frozen_egg', name: 'Rime Ovum', effectKind: 'add_power_upgrade', desc: 'Power' },
     ] as const;
 
     for (const spec of specs) {
@@ -957,7 +957,7 @@ describe('Unceasing Top Relic (`unceasing_top`)', () => {
     const def = reg.relics['unceasing_top'];
     expect(def).toBeDefined();
     expect(def.id).toBe('unceasing_top');
-    expect(def.name).toBe('Unceasing Top');
+    expect(def.name).toBe('Perpetual Spindle');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBe(true);
     expect(def.hook).toBe('passive');
@@ -988,7 +988,7 @@ describe('Unceasing Top Relic (`unceasing_top`)', () => {
     expect(run.combat!.hand).toHaveLength(1);
     expect(run.combat!.hand[0].uid).toBe('ut_draw');
     expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'unceasing_top')).toBe(true);
-    expect(run.combat!.log.some((l) => l.includes('Unceasing Top: Hand empty — drew 1 card(s).'))).toBe(true);
+    expect(run.combat!.log.some((l) => l.includes('Perpetual Spindle: Hand empty — drew 1 card(s).'))).toBe(true);
 
     // 2. Playing a card that exhausts the only other card in hand (True Grit+) empties hand and triggers Unceasing Top
     let choiceRun = createNewRun('ironclad', 6003, reg);
@@ -1065,7 +1065,7 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
     const def = CONTENT_REGISTRY.relics['bird_faced_urn'];
     expect(def).toBeDefined();
     expect(def.id).toBe('bird_faced_urn');
-    expect(def.name).toBe('Bird-Faced Urn');
+    expect(def.name).toBe('Raven-Beak Urn');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onPowerPlayed');
@@ -1112,7 +1112,7 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
 
       run = playCardAction(run, 'bfu_pwr', undefined, reg);
       expect(run.hp).toBe(50 + expectedHeals[i]);
-      expect(run.combat!.log.some((l) => l.includes(`Bird-Faced Urn: Healed ${expectedHeals[i]} HP.`))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes(`Raven-Beak Urn: Healed ${expectedHeals[i]} HP.`))).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'bird_faced_urn')).toBe(true);
     }
 
@@ -1134,7 +1134,7 @@ describe('Du-Vu Doll Relic (`du_vu_doll`)', () => {
     const def = CONTENT_REGISTRY.relics['du_vu_doll'];
     expect(def).toBeDefined();
     expect(def.id).toBe('du_vu_doll');
-    expect(def.name).toBe('Du-Vu Doll');
+    expect(def.name).toBe('Hexed Poppet');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBattleStart');
@@ -1169,7 +1169,7 @@ describe('Du-Vu Doll Relic (`du_vu_doll`)', () => {
     zeroRun.relics = [{ defId: 'du_vu_doll', copies: 11, equipped: true }];
     zeroRun = moveToNode(zeroRun, findAdjacentMinionNode(zeroRun), reg);
     expect(zeroRun.combat!.playerStatuses.strength ?? 0).toBe(0);
-    expect(zeroRun.combat!.log.some((l) => l.includes('Du-Vu Doll'))).toBe(false);
+    expect(zeroRun.combat!.log.some((l) => l.includes('Hexed Poppet'))).toBe(false);
 
     // 2. 3 Curses across Lv.1..Lv.5 -> 3 * val Strength
     for (let i = 0; i < valsPerCurse.length; i++) {
@@ -1184,7 +1184,7 @@ describe('Du-Vu Doll Relic (`du_vu_doll`)', () => {
       run = moveToNode(run, findAdjacentMinionNode(run), reg);
       const expectedStr = 3 * valsPerCurse[i];
       expect(run.combat!.playerStatuses.strength).toBe(expectedStr);
-      expect(run.combat!.log.some((l) => l.includes(`Du-Vu Doll: Found 3 curse(s), gained +${expectedStr} Strength.`))).toBe(true);
+      expect(run.combat!.log.some((l) => l.includes(`Hexed Poppet: Found 3 curse(s), gained +${expectedStr} Strength.`))).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'du_vu_doll')).toBe(true);
     }
 

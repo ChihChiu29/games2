@@ -84,7 +84,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#f2c14e',
   },
   metallicize: {
-    title: 'Metallicize',
+    title: 'Ironclad Skin',
     body: 'Automatically grants +X Block at the end of your turn.',
     accent: '#7cd4ff',
   },
@@ -99,13 +99,13 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#4fa8e8',
   },
   mantra: {
-    title: 'Mantra',
-    body: 'At 10 Mantra, immediately enter Divinity (+3 Energy, 3× Attack damage for this turn).',
+    title: 'Canticle',
+    body: 'At 10 Canticle, immediately enter Divinity (+3 Energy, 3× Attack damage for this turn).',
     accent: '#d89bff',
   },
   mark: {
     title: 'Mark',
-    body: 'Triggered by Pressure Points to deal unblockable HP loss equal to Mark.',
+    body: 'Triggered by Nerve Seal to deal unblockable HP loss equal to Mark.',
     accent: '#d89bff',
   },
   intangible: {
@@ -119,7 +119,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#e6b85c',
   },
   noxious: {
-    title: 'Noxious Fumes',
+    title: 'Miasma',
     body: 'At the start of your turn, apply X Poison to ALL enemies.',
     accent: '#5eb857',
   },
@@ -134,17 +134,17 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#f2c14e',
   },
   bone_armor: {
-    title: 'Osty Companion HP',
-    body: 'Necrobinder’s skeletal companion Osty: intercepts enemy attacks after Block and scales Osty attacks like Unleash.',
+    title: 'Marrow Companion HP',
+    body: 'Ossuary Binder’s skeletal companion Marrow: intercepts enemy attacks after Block and scales Marrow attacks like Unleash.',
     accent: '#4ecdc4',
   },
   forge: {
-    title: 'Sovereign Forge',
-    body: 'Adds +X bonus damage to Sovereign Blade for the rest of combat.',
+    title: 'Sunforged Power',
+    body: 'Adds +X bonus damage to Sunforged Blade for the rest of combat.',
     accent: '#f2c14e',
   },
   after_image: {
-    title: 'After Image',
+    title: 'Phantom Veil',
     body: 'Whenever you play a card, gain X Block.',
     accent: '#7ef0b8',
   },
@@ -154,12 +154,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#e87838',
   },
   feel_no_pain: {
-    title: 'Feel No Pain',
+    title: 'Numb to Ash',
     body: 'Whenever a card is Exhausted, gain X Block.',
     accent: '#b7a387',
   },
   dark_embrace: {
-    title: 'Dark Embrace',
+    title: 'Cinder Pact',
     body: 'Whenever a card is Exhausted, draw X card(s).',
     accent: '#a86bf5',
   },
@@ -174,12 +174,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#7cd4ff',
   },
   corpse_explosion: {
-    title: 'Corpse Explosion',
+    title: 'Blight Detonation',
     body: 'When this enemy dies, deal damage equal to its Max HP to ALL other enemies!',
     accent: '#5eb857',
   },
   double_tap: {
-    title: 'Double Tap',
+    title: 'Twin Strike Stance',
     body: 'Your next X Attack(s) this turn are played twice.',
     accent: '#d94c36',
   },
@@ -189,7 +189,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#5eb857',
   },
   echo_form: {
-    title: 'Echo Form',
+    title: 'Resonant Aspect',
     body: 'The first card you play each turn is played twice.',
     accent: '#4fa8e8',
   },
@@ -199,7 +199,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#ff7b5c',
   },
   talk_to_the_hand: {
-    title: 'Talk to the Hand',
+    title: 'Open Palm',
     body: 'Whenever you deal attack damage to this enemy, gain X Block.',
     accent: '#a86bf5',
   },
@@ -209,12 +209,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#ff6b6b',
   },
   beat_of_death: {
-    title: 'Beat of Death',
+    title: 'Crimson Pulse',
     body: 'Whenever you play ANY card, take X damage (blocked by Block/Bone Armor).',
     accent: '#ff4d4d',
   },
   deva: {
-    title: 'Deva Form',
+    title: 'Seraphic Aspect',
     body: 'At the start of each turn, gain +X Energy and increase X by 1.',
     accent: '#ffe27a',
   },
@@ -234,7 +234,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#4ecdc4',
   },
   flame_barrier: {
-    title: 'Flame Barrier',
+    title: 'Cinder Ward',
     body: 'Until your next turn, whenever attacked by an enemy, deal X damage back.',
     accent: '#ff6b3d',
   },
@@ -249,12 +249,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#e85d38',
   },
   bias: {
-    title: 'Biased Cognition',
+    title: 'Overdrawn Mind',
     body: 'At the start of each turn, lose X Focus.',
     accent: '#4fa8e8',
   },
   wraith_form: {
-    title: 'Wraith Form',
+    title: 'Spectral Aspect',
     body: 'At the start of each turn, lose X Dexterity.',
     accent: '#7ef0b8',
   },
@@ -274,7 +274,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#b7a387',
   },
   electro: {
-    title: 'Electrodynamics',
+    title: 'Storm Conduit',
     body: 'Your Lightning Orbs now strike ALL enemies.',
     accent: '#4fa8e8',
   },
@@ -284,22 +284,22 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#7cd4ff',
   },
   mental_fortress: {
-    title: 'Mental Fortress',
+    title: 'Bastion of Calm',
     body: 'Whenever you change Stances, gain X Block.',
     accent: '#d89bff',
   },
   like_water: {
-    title: 'Like Water',
+    title: 'Stillness Flow',
     body: 'At the end of your turn, if you are in Calm, gain X Block.',
     accent: '#4ecdc4',
   },
   devotion: {
     title: 'Devotion',
-    body: 'At the start of your turn, gain X Mantra.',
+    body: 'At the start of your turn, gain X Canticle.',
     accent: '#f2c14e',
   },
   self_repair: {
-    title: 'Self Repair',
+    title: 'Clockwork Mend',
     body: 'At the end of combat, heal X HP.',
     accent: '#7ef0b8',
   },
@@ -324,12 +324,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#9be564',
   },
   fan_of_knives: {
-    title: 'Fan of Knives',
+    title: 'Spray of Blades',
     body: 'All Shivs now strike ALL living enemies.',
     accent: '#63d297',
   },
   tesla_coil: {
-    title: 'Tesla Coil',
+    title: 'Arc Spire',
     body: 'At the start of your turn, Channel X Lightning orb(s).',
     accent: '#7cd4ff',
   },
@@ -344,13 +344,13 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#d64545',
   },
   crimson_mantle: {
-    title: 'Crimson Mantle',
+    title: 'Blood Shroud',
     body: 'At the start of your turn, lose HP and gain X Block.',
     accent: '#d64545',
   },
   crimson_mantle_stacks: {
-    title: 'Crimson Mantle (HP Loss)',
-    body: 'At the start of your turn, lose X HP from Crimson Mantle.',
+    title: 'Blood Shroud (HP Loss)',
+    body: 'At the start of your turn, lose X HP from Blood Shroud.',
     accent: '#d64545',
   },
   inferno: {
@@ -374,7 +374,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#e85d38',
   },
   fire_breathing: {
-    title: 'Fire Breathing',
+    title: 'Cinder Breath',
     body: 'Whenever you draw a Status or Curse card, deal X damage to ALL enemies.',
     accent: '#ff6b35',
   },
@@ -394,12 +394,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#7cd4ff',
   },
   well_laid_plans: {
-    title: 'Well-Laid Plans',
+    title: 'Careful Scheme',
     body: 'At the end of your turn, Retain up to X card(s).',
     accent: '#7cd4ff',
   },
   phantasmal: {
-    title: 'Phantasmal',
+    title: 'Lethal Shadow',
     body: 'On your next X turn(s), your Attacks deal double damage.',
     accent: '#9b72ff',
   },
@@ -409,7 +409,7 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#ff6b6b',
   },
   a_thousand_cuts: {
-    title: 'A Thousand Cuts',
+    title: 'Paper Cuts',
     body: 'Whenever you play a card, deal X damage to ALL enemies.',
     accent: '#63d297',
   },
@@ -419,12 +419,12 @@ export const STATUS_GLOSSARY: Record<StatusId, GlossaryEntry> = {
     accent: '#5eb857',
   },
   infinite_blades: {
-    title: 'Infinite Blades',
+    title: 'Endless Knives',
     body: 'At the start of your turn, add X Shiv(s) into your hand.',
     accent: '#63d297',
   },
   tools_of_the_trade: {
-    title: 'Tools of the Trade',
+    title: "Thief's Kit",
     body: 'At the start of your turn, draw X card(s) and discard X card(s).',
     accent: '#5eb857',
   },
@@ -480,7 +480,7 @@ export const KEYWORD_GLOSSARY: Record<string, GlossaryEntry> = {
     accent: '#f2c14e',
   },
   Sly: {
-    title: 'Sly',
+    title: 'Sleight',
     body: 'If discarded from your hand during your turn, automatically play this card for 0 Energy.',
     accent: '#63d297',
   },
@@ -516,11 +516,11 @@ const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEnt
   { re: /\bIntangible\b/i, entry: () => STATUS_GLOSSARY.intangible, sigilKey: 'intangible' },
   { re: /\bBlur\b/i, entry: () => STATUS_GLOSSARY.blur, sigilKey: 'blur' },
   { re: /\bBarricade\b/i, entry: () => STATUS_GLOSSARY.barricade, sigilKey: 'barricade' },
-  { re: /\bMetallicize\b/i, entry: () => STATUS_GLOSSARY.metallicize, sigilKey: 'metallicize' },
+  { re: /\b(Metallicize|Ironclad Skin)\b/i, entry: () => STATUS_GLOSSARY.metallicize, sigilKey: 'metallicize' },
   { re: /\bPlated Armor\b/i, entry: () => STATUS_GLOSSARY.plated_armor, sigilKey: 'plated_armor' },
   { re: /\bRegen\b/i, entry: () => STATUS_GLOSSARY.regen, sigilKey: 'regen' },
   { re: /\bFocus\b/i, entry: () => STATUS_GLOSSARY.focus_orb, sigilKey: 'focus_orb' },
-  { re: /\bMantra\b/i, entry: () => STATUS_GLOSSARY.mantra, sigilKey: 'mantra' },
+  { re: /\b(Mantra|Canticle)\b/i, entry: () => STATUS_GLOSSARY.mantra, sigilKey: 'mantra' },
   { re: /\bMark\b/i, entry: () => STATUS_GLOSSARY.mark, sigilKey: 'mark' },
   { re: /\bScry\b/i, entry: () => KEYWORD_GLOSSARY.Scry, sigilKey: 'scry' },
   { re: /\bShivs?\b/i, entry: () => KEYWORD_GLOSSARY.Shiv, sigilKey: 'shiv' },
@@ -528,7 +528,7 @@ const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEnt
   { re: /\bRetain\b/i, entry: () => KEYWORD_GLOSSARY.Retain, sigilKey: 'retain' },
   { re: /\bEthereal\b/i, entry: () => KEYWORD_GLOSSARY.Ethereal, sigilKey: 'ethereal' },
   { re: /\bInnate\b/i, entry: () => KEYWORD_GLOSSARY.Innate, sigilKey: 'innate' },
-  { re: /\bSly\b/i, entry: () => KEYWORD_GLOSSARY.Sly, sigilKey: 'sly' },
+  { re: /\b(Sly|Sleight)\b/i, entry: () => KEYWORD_GLOSSARY.Sly, sigilKey: 'sly' },
   { re: /\bUnplayable\b/i, entry: () => KEYWORD_GLOSSARY.Unplayable, sigilKey: 'unplayable' },
 ];
 

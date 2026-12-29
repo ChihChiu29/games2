@@ -58,9 +58,9 @@ describe('Black Blood Relic (Ironclad Boss Rework)', () => {
     expect(def.hook).toBe('onBattleEnd');
     expect(def.effectKind).toBe('battle_end_heal');
     expect(def.valuesByLevel).toEqual([12, 18, 25, 34, 45]);
-    expect(def.descriptionTemplate).toBe('Replaces Burning Blood. At the end of combat, heal {val} HP.');
-    expect(formatRelicDescription(def, 1)).toBe('Replaces Burning Blood. At the end of combat, heal 12 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('Replaces Burning Blood. At the end of combat, heal 45 HP.');
+    expect(def.descriptionTemplate).toBe('Replaces Ember Heart. At the end of combat, heal {val} HP.');
+    expect(formatRelicDescription(def, 1)).toBe('Replaces Ember Heart. At the end of combat, heal 12 HP.');
+    expect(formatRelicDescription(def, 11)).toBe('Replaces Ember Heart. At the end of combat, heal 45 HP.');
   });
 
   it('replaces Burning Blood when added with def via addRelicToState or claimRelicReward', () => {
@@ -766,7 +766,7 @@ describe('Centennial Puzzle Relic (Common StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['centennial_puzzle'];
     expect(def).toBeDefined();
     expect(def.id).toBe('centennial_puzzle');
-    expect(def.name).toBe('Centennial Puzzle');
+    expect(def.name).toBe('Ivory Labyrinth');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onHpLost');
@@ -1027,7 +1027,7 @@ describe('Red Skull Relic (Ironclad Common StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['red_skull'];
     expect(def).toBeDefined();
     expect(def.id).toBe('red_skull');
-    expect(def.name).toBe('Red Skull');
+    expect(def.name).toBe('Bloodstained Cranium');
     expect(def.rarity).toBe('common');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -1376,7 +1376,7 @@ describe('Pen Nib Relic (Common StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['pen_nib'];
     expect(def).toBeDefined();
     expect(def.id).toBe('pen_nib');
-    expect(def.name).toBe('Pen Nib');
+    expect(def.name).toBe('Iron Quill');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onAttackPlayed');
@@ -1691,7 +1691,7 @@ describe('Paper Phrog Relic (Ironclad Uncommon StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['paper_phrog'];
     expect(def).toBeDefined();
     expect(def.id).toBe('paper_phrog');
-    expect(def.name).toBe('Paper Phrog');
+    expect(def.name).toBe('Folded Toad');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -1911,7 +1911,7 @@ describe('Self-Forming Clay Relic (Ironclad Uncommon StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['self_forming_clay'];
     expect(def).toBeDefined();
     expect(def.id).toBe('self_forming_clay');
-    expect(def.name).toBe('Self-Forming Clay');
+    expect(def.name).toBe('Living Loam');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -2145,7 +2145,7 @@ describe("Charon's Ashes Relic (Ironclad Rare StS 1+2)", () => {
     const def = CONTENT_REGISTRY.relics['charons_ashes'];
     expect(def).toBeDefined();
     expect(def.id).toBe('charons_ashes');
-    expect(def.name).toBe("Charon's Ashes");
+    expect(def.name).toBe("Ferryman's Cinders");
     expect(def.rarity).toBe('rare');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -2392,7 +2392,7 @@ describe('Champion Belt Relic (Ironclad Rare StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['champion_belt'];
     expect(def).toBeDefined();
     expect(def.id).toBe('champion_belt');
-    expect(def.name).toBe('Champion Belt');
+    expect(def.name).toBe("Gladiator's Sash");
     expect(def.rarity).toBe('rare');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -2637,7 +2637,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['magic_flower'];
     expect(def).toBeDefined();
     expect(def.id).toBe('magic_flower');
-    expect(def.name).toBe('Magic Flower');
+    expect(def.name).toBe('Crimson Lotus');
     expect(def.rarity).toBe('rare');
     expect(def.classId).toBe('ironclad');
     expect(def.hook).toBe('passive');
@@ -3017,7 +3017,7 @@ describe('Runic Cube Relic (Ironclad Rare StS 1)', () => {
     const def = CONTENT_REGISTRY.relics['runic_cube'];
     expect(def).toBeDefined();
     expect(def.id).toBe('runic_cube');
-    expect(def.name).toBe('Runic Cube');
+    expect(def.name).toBe('Etched Die');
     expect(def.rarity).toBe('rare');
     expect(def.classId).toBe('ironclad');
     expect(def.nonScalable).toBeUndefined();
@@ -3376,7 +3376,7 @@ describe('Mark of Pain Relic (Ironclad Boss StS 1+2)', () => {
     const def = CONTENT_REGISTRY.relics['mark_of_pain'];
     expect(def).toBeDefined();
     expect(def.id).toBe('mark_of_pain');
-    expect(def.name).toBe('Mark of Pain');
+    expect(def.name).toBe('Brand of Torment');
     expect(def.rarity).toBe('boss');
     expect(def.classId).toBe('ironclad');
     expect(def.lockedEquip).toBe(true);
@@ -4203,7 +4203,7 @@ describe('Blue Candle Relic (Uncommon StS 1+2)', () => {
   it('has correct def properties, nonScalable flag, and valuesByLevel', () => {
     const def = CONTENT_REGISTRY.relics['blue_candle'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Blue Candle');
+    expect(def.name).toBe('Wraith Tallow');
     expect(def.rarity).toBe('uncommon');
     expect(def.classId).toBeUndefined();
     expect(def.nonScalable).toBe(true);
@@ -4565,7 +4565,7 @@ describe('Chemical X Relic (Rare Shop · StS 1+2)', () => {
   it('has correct def properties, pool, scaling values, and formatRelicDescription', () => {
     const def = CONTENT_REGISTRY.relics['chemical_x'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Chemical X');
+    expect(def.name).toBe("Alchemist's Reagent");
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('shop');
     expect(def.classId).toBeUndefined();

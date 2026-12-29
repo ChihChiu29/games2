@@ -911,11 +911,11 @@ export function CombatScreen({
                 type="button"
                 className="osty-companion-stage"
                 data-testid="osty-companion-standee"
-                title={`Osty Companion (${boneArmor} HP) — intercepts damage after Block & strikes on Osty cards`}
+                title={`Marrow Companion (${boneArmor} HP) — intercepts damage after Block & strikes on Marrow cards`}
                 onClick={() =>
                   onInspect({
-                    title: `Osty · Bone Companion (${boneArmor} HP)`,
-                    body: 'Your summoned skeletal hand companion. Osty intercepts incoming damage after Block and strikes enemies for its current HP when you play Osty Attack cards.',
+                    title: `Marrow · Bone Companion (${boneArmor} HP)`,
+                    body: 'Your summoned skeletal hand companion. Marrow intercepts incoming damage after Block and strikes enemies for its current HP when you play Marrow Attack cards.',
                     sigilKey: 'bone_armor',
                     accent: '#9ef0c2',
                   })
@@ -924,7 +924,7 @@ export function CombatScreen({
                 <div className="osty-ground-shadow" />
                 <img
                   src="./art/osty_companion.webp"
-                  alt="Osty Companion"
+                  alt="Marrow Companion"
                   className="osty-companion-sprite"
                   draggable={false}
                 />
@@ -1056,7 +1056,7 @@ export function CombatScreen({
                       const entry = intentsHidden
                         ? {
                             title: `${enemy.name} — Hidden Intent`,
-                            body: 'Runic Dome conceals this enemy’s intent.',
+                            body: 'Blindfold Helm conceals this enemy’s intent.',
                             accent: '#b8a898',
                           }
                         : describeEnemyIntent(enemy.name, intent, dmgPreview);
@@ -1187,7 +1187,7 @@ export function CombatScreen({
                               e.stopPropagation();
                               onInspect({
                                 title: `Time Warp (${combat.timeEaterCounter}/12)`,
-                                body: 'Every 12 cards played, Time Eater gains +2 Strength and immediately ends your turn.',
+                                body: 'Every 12 cards played, Hourglass Devourer gains +2 Strength and immediately ends your turn.',
                                 accent: '#c084fc',
                               });
                             }}
@@ -1212,7 +1212,7 @@ export function CombatScreen({
                                 e.stopPropagation();
                                 onInspect({
                                   title: `Invincible (${remainingCap}/200 left)`,
-                                  body: `The Corrupt Heart can only lose 200 HP per turn (${combat.heartDamageThisTurn}/200 dealt this turn). Resets at the start of your next turn.`,
+                                  body: `The Pulsing Core can only lose 200 HP per turn (${combat.heartDamageThisTurn}/200 dealt this turn). Resets at the start of your next turn.`,
                                   accent: '#f87171',
                                 });
                               }}

@@ -47,10 +47,10 @@ import {
 import type { RelicDef } from '../engine/types';
 
 export const RELICS: Record<string, RelicDef> = {
-  // === 6 CLASS STARTER RELICS (StS 1 + StS 2) ===
+  // === 6 CLASS STARTER RELICS ===
   burning_blood: {
     id: 'burning_blood',
-    name: 'Burning Blood',
+    name: 'Ember Heart',
     rarity: 'starter',
     icon: '🔥',
     descriptionTemplate: 'At the end of combat, heal {val} HP.',
@@ -60,7 +60,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   ring_of_the_snake: {
     id: 'ring_of_the_snake',
-    name: 'Ring of the Snake',
+    name: 'Viper Signet',
     rarity: 'starter',
     icon: '🐍',
     descriptionTemplate: 'At the start of combat, draw {val} additional card(s).',
@@ -70,7 +70,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   cracked_core: {
     id: 'cracked_core',
-    name: 'Cracked Core',
+    name: 'Fractured Dynamo',
     rarity: 'starter',
     icon: '⚡',
     descriptionTemplate: 'At the start of combat, Channel {val} Lightning orb(s).',
@@ -80,7 +80,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   pure_water: {
     id: 'pure_water',
-    name: 'Pure Water',
+    name: 'Vesper Vial',
     rarity: 'starter',
     icon: '💧',
     descriptionTemplate: 'At the start of combat, add {val} Miracle(s) to your hand.',
@@ -90,17 +90,17 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bound_phylactery: {
     id: 'bound_phylactery',
-    name: 'Bound Phylactery',
+    name: 'Chained Ossuary',
     rarity: 'starter',
     icon: '💀',
-    descriptionTemplate: 'At the start of combat, bolster Osty with +{val} Bone Armor (stacks with Necrobinder\'s 10 base Osty HP).',
+    descriptionTemplate: 'At the start of combat, bolster Marrow with +{val} Bone Armor (stacks with Ossuary Binder\'s 10 base Marrow HP).',
     valuesByLevel: [6, 10, 14, 20, 28],
     hook: 'onBattleStart',
     effectKind: 'start_bone_armor',
   },
   divine_right: {
     id: 'divine_right',
-    name: 'Divine Right',
+    name: 'Gilded Charter',
     rarity: 'starter',
     icon: '👑',
     descriptionTemplate: 'At the start of combat, gain {val} Stars.',
@@ -211,7 +211,7 @@ export const RELICS: Record<string, RelicDef> = {
     effectKind: 'start_energy_and_block',
   },
 
-  // === ICONIC StS 1 + StS 2 RELICS ===
+  // === RELICS ===
   anchor: {
     id: 'anchor',
     name: 'Anchor',
@@ -234,7 +234,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   ceramic_fish: {
     id: 'ceramic_fish',
-    name: 'Ceramic Fish',
+    name: 'Porcelain Carp',
     rarity: 'common',
     icon: '🐟',
     descriptionTemplate: 'Whenever you add a card to your deck, gain {val} Souls.',
@@ -244,7 +244,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   vajra: {
     id: 'vajra',
-    name: 'Vajra',
+    name: 'Iron Thunderbolt',
     rarity: 'common',
     icon: '⚡',
     descriptionTemplate: 'Start each combat with {val} Strength.',
@@ -254,7 +254,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   oddly_smooth_stone: {
     id: 'oddly_smooth_stone',
-    name: 'Oddly Smooth Stone',
+    name: 'River-Worn Pebble',
     rarity: 'common',
     icon: '🪨',
     descriptionTemplate: 'Start each combat with {val} Dexterity.',
@@ -264,7 +264,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bag_of_preparation: {
     id: 'bag_of_preparation',
-    name: 'Bag of Preparation',
+    name: "Pilgrim's Satchel",
     rarity: 'common',
     icon: '🎒',
     descriptionTemplate: 'At the start of each combat, draw {val} additional cards.',
@@ -274,7 +274,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bag_of_marbles: {
     id: 'bag_of_marbles',
-    name: 'Bag of Marbles',
+    name: 'Pouch of Glass Orbs',
     rarity: 'common',
     icon: '🔮',
     descriptionTemplate: 'At the start of combat, apply {val} Vulnerable to ALL enemies.',
@@ -284,7 +284,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   red_mask: {
     id: 'red_mask',
-    name: 'Red Mask',
+    name: 'Crimson Visor',
     rarity: 'common',
     icon: '🎭',
     descriptionTemplate: 'At the start of combat, apply {val} Weak to ALL enemies.',
@@ -294,7 +294,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   clockwork_souvenir: {
     id: 'clockwork_souvenir',
-    name: 'Clockwork Souvenir',
+    name: 'Brass Escapement',
     rarity: 'uncommon',
     icon: '⚙',
     descriptionTemplate: 'Start each combat with {val} Artifact.',
@@ -324,7 +324,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   ornamental_fan: {
     id: 'ornamental_fan',
-    name: 'Ornamental Fan',
+    name: 'Lacquered Fan',
     rarity: 'uncommon',
     icon: '🪭',
     descriptionTemplate: 'Every 3 Attacks played in a turn grants {val} Block.',
@@ -334,7 +334,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bronze_scales: {
     id: 'bronze_scales',
-    name: 'Bronze Scales',
+    name: 'Barbed Plates',
     rarity: 'common',
     icon: '🐉',
     descriptionTemplate: 'At the start of combat, gain {val} Thorns.',
@@ -364,7 +364,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   cursed_key: {
     id: 'cursed_key',
-    name: 'Cursed Key',
+    name: 'Hexed Skeleton Key',
     rarity: 'boss',
     icon: '🗝',
     descriptionTemplate: 'Gain +{val} Energy at the start of EVERY turn. Opening a Treasure chest adds a Curse to your deck.',
@@ -374,7 +374,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   coffee_dripper: {
     id: 'coffee_dripper',
-    name: 'Coffee Dripper',
+    name: 'Bitter Alembic',
     rarity: 'boss',
     pool: 'boss',
     icon: '☕',
@@ -388,7 +388,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   fusion_hammer: {
     id: 'fusion_hammer',
-    name: 'Fusion Hammer',
+    name: 'Sealed Mallet',
     rarity: 'boss',
     pool: 'boss',
     icon: '🔨',
@@ -402,7 +402,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   runic_dome: {
     id: 'runic_dome',
-    name: 'Runic Dome',
+    name: 'Blindfold Helm',
     rarity: 'boss',
     pool: 'boss',
     icon: '🏛️',
@@ -416,7 +416,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   velvet_choker: {
     id: 'velvet_choker',
-    name: 'Velvet Choker',
+    name: 'Iron Collar',
     rarity: 'boss',
     pool: 'boss',
     icon: '🎀',
@@ -430,7 +430,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   busted_crown: {
     id: 'busted_crown',
-    name: 'Busted Crown',
+    name: 'Shattered Diadem',
     rarity: 'boss',
     pool: 'boss',
     icon: '👑',
@@ -444,7 +444,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   snecko_eye: {
     id: 'snecko_eye',
-    name: 'Snecko Eye',
+    name: 'Basilisk Lens',
     rarity: 'boss',
     pool: 'boss',
     icon: '👁️',
@@ -458,7 +458,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   runic_pyramid: {
     id: 'runic_pyramid',
-    name: 'Runic Pyramid',
+    name: 'Obsidian Tetrahedron',
     rarity: 'boss',
     pool: 'boss',
     icon: '🔺',
@@ -496,7 +496,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   empty_cage: {
     id: 'empty_cage',
-    name: 'Empty Cage',
+    name: 'Broken Birdcage',
     rarity: 'boss',
     pool: 'boss',
     icon: '🕊️',
@@ -508,7 +508,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   black_star: {
     id: 'black_star',
-    name: 'Black Star',
+    name: 'Eclipsed Star',
     rarity: 'boss',
     pool: 'boss',
     icon: '✴️',
@@ -520,7 +520,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   paels_blood: {
     id: 'paels_blood',
-    name: "Pael's Blood",
+    name: 'Ashen Ichor',
     rarity: 'boss',
     pool: 'ancient',
     icon: '🩸',
@@ -534,7 +534,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   archaic_tooth: {
     id: 'archaic_tooth',
-    name: 'Archaic Tooth',
+    name: 'Fossil Fang',
     rarity: 'boss',
     pool: 'ancient',
     icon: '🦷',
@@ -547,7 +547,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   slavers_collar: {
     id: 'slavers_collar',
-    name: "Slaver's Collar",
+    name: "Warden's Shackle",
     rarity: 'boss',
     icon: '⛓',
     nonScalable: true,
@@ -558,40 +558,40 @@ export const RELICS: Record<string, RelicDef> = {
   },
   black_blood: {
     id: 'black_blood',
-    name: 'Black Blood',
+    name: 'Charred Heart',
     rarity: 'boss',
     icon: '🩸',
     classId: 'ironclad',
     replacesRelicId: 'burning_blood',
-    descriptionTemplate: 'Replaces Burning Blood. At the end of combat, heal {val} HP.',
+    descriptionTemplate: 'Replaces Ember Heart. At the end of combat, heal {val} HP.',
     valuesByLevel: [12, 18, 25, 34, 45],
     hook: 'onBattleEnd',
     effectKind: 'battle_end_heal',
   },
   ring_of_the_serpent: {
     id: 'ring_of_the_serpent',
-    name: 'Ring of the Serpent',
+    name: 'Ouroboros Signet',
     rarity: 'boss',
     pool: 'boss',
     icon: '🐍',
     classId: 'silent',
     replacesRelicId: 'ring_of_the_snake',
     descriptionTemplate:
-      'Replaces Ring of the Snake. At the start of your turn, draw {val} additional card(s).',
+      'Replaces Viper Signet. At the start of your turn, draw {val} additional card(s).',
     valuesByLevel: [1, 1, 2, 2, 3],
     hook: 'onTurnStart',
     effectKind: 'turn_start_draw',
   },
   frozen_core: {
     id: 'frozen_core',
-    name: 'Frozen Core',
+    name: 'Rime Dynamo',
     rarity: 'boss',
     pool: 'boss',
     icon: '❄️',
     classId: 'defect',
     replacesRelicId: 'cracked_core',
     descriptionTemplate:
-      'Replaces Cracked Core. At the end of your turn, if you have empty Orb slots, Channel up to {val} Frost orb(s).',
+      'Replaces Fractured Dynamo. At the end of your turn, if you have empty Orb slots, Channel up to {val} Frost orb(s).',
     valuesByLevel: [1, 1, 2, 2, 3],
     hook: 'onTurnEnd',
     effectKind: 'end_turn_channel_frost',
@@ -605,42 +605,42 @@ export const RELICS: Record<string, RelicDef> = {
     classId: 'watcher',
     replacesRelicId: 'pure_water',
     descriptionTemplate:
-      'Replaces Pure Water. At the start of combat, add {val} Miracle(s) to your hand.',
+      'Replaces Vesper Vial. At the start of combat, add {val} Miracle(s) to your hand.',
     valuesByLevel: [3, 4, 5, 6, 7],
     hook: 'onBattleStart',
     effectKind: 'add_miracle_start',
   },
   phylactery_unbound: {
     id: 'phylactery_unbound',
-    name: 'Phylactery Unbound',
+    name: 'Unsealed Ossuary',
     rarity: 'boss',
     pool: 'boss',
     icon: '💀',
     classId: 'necrobinder',
     replacesRelicId: 'bound_phylactery',
     descriptionTemplate:
-      'Replaces Bound Phylactery. At the start of each turn, bolster Osty with +{val} Bone Armor.',
+      'Replaces Chained Ossuary. At the start of each turn, bolster Marrow with +{val} Bone Armor.',
     valuesByLevel: [5, 8, 11, 15, 20],
     hook: 'onTurnStart',
     effectKind: 'turn_start_bone_armor',
   },
   divine_destiny: {
     id: 'divine_destiny',
-    name: 'Divine Destiny',
+    name: 'Sovereign Mandate',
     rarity: 'boss',
     pool: 'boss',
     icon: '🌟',
     classId: 'regent',
     replacesRelicId: 'divine_right',
     descriptionTemplate:
-      'Replaces Divine Right. At the start of combat, gain 4 Stars. At the start of each turn, gain +{val} Star(s).',
+      'Replaces Gilded Charter. At the start of combat, gain 4 Stars. At the start of each turn, gain +{val} Star(s).',
     valuesByLevel: [1, 1, 2, 2, 3],
     hook: 'onTurnStart',
     effectKind: 'turn_start_stars',
   },
   meat_on_the_bone: {
     id: 'meat_on_the_bone',
-    name: 'Meat on the Bone',
+    name: "Traveler's Ration",
     rarity: 'uncommon',
     icon: '🍖',
     descriptionTemplate: 'If your HP is at or below 50% of Max HP at the end of combat, heal {val} HP.',
@@ -650,7 +650,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   mercury_hourglass: {
     id: 'mercury_hourglass',
-    name: 'Mercury Hourglass',
+    name: 'Quicksilver Glass',
     rarity: 'uncommon',
     icon: '⏳',
     descriptionTemplate: 'At the start of your turn, deal {val} non-attack damage to ALL enemies.',
@@ -660,7 +660,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   akabeko: {
     id: 'akabeko',
-    name: 'Akabeko',
+    name: 'Crimson Effigy',
     rarity: 'common',
     icon: '🐂',
     descriptionTemplate: 'Your first Attack each combat deals +{val} additional damage.',
@@ -670,7 +670,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   centennial_puzzle: {
     id: 'centennial_puzzle',
-    name: 'Centennial Puzzle',
+    name: 'Ivory Labyrinth',
     rarity: 'common',
     icon: '🧩',
     descriptionTemplate: 'The first time you lose HP each combat, draw {val} cards.',
@@ -680,7 +680,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   red_skull: {
     id: 'red_skull',
-    name: 'Red Skull',
+    name: 'Bloodstained Cranium',
     rarity: 'common',
     icon: '💀',
     classId: 'ironclad',
@@ -701,7 +701,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   preserved_insect: {
     id: 'preserved_insect',
-    name: 'Preserved Insect',
+    name: 'Amber Cicada',
     rarity: 'common',
     icon: '🪲',
     descriptionTemplate: 'Enemies in Elite combats start with {val}% less HP.',
@@ -711,7 +711,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   regal_pillow: {
     id: 'regal_pillow',
-    name: 'Regal Pillow',
+    name: 'Velvet Bolster',
     rarity: 'common',
     icon: '🛏️',
     descriptionTemplate:
@@ -755,7 +755,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   smiling_mask: {
     id: 'smiling_mask',
-    name: 'Smiling Mask',
+    name: 'Gilded Grin',
     rarity: 'common',
     icon: '🎭',
     descriptionTemplate: 'Purifying a card at Bonfires or Merchants costs a flat {val} Souls.',
@@ -765,7 +765,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   meal_ticket: {
     id: 'meal_ticket',
-    name: 'Meal Ticket',
+    name: "Innkeeper's Chit",
     rarity: 'common',
     icon: '🎟️',
     descriptionTemplate: 'Whenever you purchase an item from a Merchant, heal {val} HP.',
@@ -786,7 +786,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   eternal_feather: {
     id: 'eternal_feather',
-    name: 'Eternal Feather',
+    name: 'Undying Plume',
     rarity: 'uncommon',
     icon: '🪶',
     descriptionTemplate: 'At the end of combat, heal {val} HP for every 5 cards in your deck.',
@@ -796,7 +796,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   pen_nib: {
     id: 'pen_nib',
-    name: 'Pen Nib',
+    name: 'Iron Quill',
     rarity: 'common',
     icon: '✒',
     descriptionTemplate: 'Every 10th Attack you play deals {val}% damage.',
@@ -806,7 +806,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   happy_flower: {
     id: 'happy_flower',
-    name: 'Happy Flower',
+    name: 'Sunlit Bloom',
     rarity: 'common',
     icon: '🌻',
     descriptionTemplate: 'Every 3 turns, gain +{val} Energy.',
@@ -826,7 +826,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   paper_phrog: {
     id: 'paper_phrog',
-    name: 'Paper Phrog',
+    name: 'Folded Toad',
     rarity: 'uncommon',
     icon: '🐸',
     classId: 'ironclad',
@@ -837,7 +837,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   paper_krane: {
     id: 'paper_krane',
-    name: 'Paper Krane',
+    name: 'Folded Crane',
     rarity: 'uncommon',
     icon: '🦢',
     classId: 'silent',
@@ -848,7 +848,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   self_forming_clay: {
     id: 'self_forming_clay',
-    name: 'Self-Forming Clay',
+    name: 'Living Loam',
     rarity: 'uncommon',
     icon: '🏺',
     classId: 'ironclad',
@@ -859,7 +859,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   charons_ashes: {
     id: 'charons_ashes',
-    name: "Charon's Ashes",
+    name: "Ferryman's Cinders",
     rarity: 'rare',
     icon: '⚱',
     classId: 'ironclad',
@@ -870,7 +870,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   champion_belt: {
     id: 'champion_belt',
-    name: 'Champion Belt',
+    name: "Gladiator's Sash",
     rarity: 'rare',
     icon: '🏆',
     classId: 'ironclad',
@@ -881,7 +881,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   magic_flower: {
     id: 'magic_flower',
-    name: 'Magic Flower',
+    name: 'Crimson Lotus',
     rarity: 'rare',
     icon: '🌺',
     classId: 'ironclad',
@@ -892,7 +892,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   runic_cube: {
     id: 'runic_cube',
-    name: 'Runic Cube',
+    name: 'Etched Die',
     rarity: 'rare',
     icon: '🎲',
     classId: 'ironclad',
@@ -903,7 +903,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   mark_of_pain: {
     id: 'mark_of_pain',
-    name: 'Mark of Pain',
+    name: 'Brand of Torment',
     rarity: 'boss',
     icon: '💢',
     classId: 'ironclad',
@@ -943,7 +943,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   blue_candle: {
     id: 'blue_candle',
-    name: 'Blue Candle',
+    name: 'Wraith Tallow',
     rarity: 'uncommon',
     icon: '🕯',
     nonScalable: true,
@@ -955,7 +955,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   chemical_x: {
     id: 'chemical_x',
-    name: 'Chemical X',
+    name: "Alchemist's Reagent",
     rarity: 'rare',
     pool: 'shop',
     icon: '⚗',
@@ -966,7 +966,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   the_boot: {
     id: 'the_boot',
-    name: 'The Boot',
+    name: 'Iron Sabaton',
     rarity: 'common',
     icon: '🥾',
     descriptionTemplate:
@@ -977,7 +977,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   gremlin_horn: {
     id: 'gremlin_horn',
-    name: 'Gremlin Horn',
+    name: "Imp's Trumpet",
     rarity: 'uncommon',
     icon: '📯',
     descriptionTemplate: 'Whenever an enemy dies, gain +1 Energy and draw {val} card(s).',
@@ -987,7 +987,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   horn_cleat: {
     id: 'horn_cleat',
-    name: 'Horn Cleat',
+    name: 'Brass Bollard',
     rarity: 'uncommon',
     icon: '🛡️',
     descriptionTemplate: 'At the start of your 2nd turn, gain {val} Block.',
@@ -997,7 +997,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   captains_wheel: {
     id: 'captains_wheel',
-    name: "Captain's Wheel",
+    name: "Helmsman's Wheel",
     rarity: 'rare',
     icon: '☸️',
     descriptionTemplate: 'At the start of your 3rd turn, gain {val} Block.',
@@ -1007,7 +1007,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   ink_bottle: {
     id: 'ink_bottle',
-    name: 'Ink Bottle',
+    name: "Scribe's Inkwell",
     rarity: 'uncommon',
     icon: '🫙',
     descriptionTemplate: 'Whenever you play 10 cards, draw {val} card(s).',
@@ -1017,7 +1017,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   letter_opener: {
     id: 'letter_opener',
-    name: 'Letter Opener',
+    name: 'Silver Paperknife',
     rarity: 'uncommon',
     icon: '✉️',
     descriptionTemplate: 'Every time you play 3 Skills in a single turn, deal {val} damage to ALL enemies.',
@@ -1027,7 +1027,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   mummified_hand: {
     id: 'mummified_hand',
-    name: 'Mummified Hand',
+    name: 'Embalmed Claw',
     rarity: 'uncommon',
     icon: '🖐️',
     nonScalable: true,
@@ -1048,7 +1048,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   strike_dummy: {
     id: 'strike_dummy',
-    name: 'Strike Dummy',
+    name: 'Straw Pell',
     rarity: 'uncommon',
     icon: '🎯',
     descriptionTemplate: 'Cards containing "Strike" deal +{val} additional damage.',
@@ -1069,7 +1069,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   question_card: {
     id: 'question_card',
-    name: 'Question Card',
+    name: "Riddler's Folio",
     rarity: 'uncommon',
     icon: '❓',
     nonScalable: true,
@@ -1080,7 +1080,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   molten_egg: {
     id: 'molten_egg',
-    name: 'Molten Egg',
+    name: 'Cinder Ovum',
     rarity: 'uncommon',
     icon: '🥚',
     nonScalable: true,
@@ -1091,7 +1091,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   toxic_egg: {
     id: 'toxic_egg',
-    name: 'Toxic Egg',
+    name: 'Blight Ovum',
     rarity: 'uncommon',
     icon: '🦠',
     nonScalable: true,
@@ -1102,7 +1102,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   frozen_egg: {
     id: 'frozen_egg',
-    name: 'Frozen Egg',
+    name: 'Rime Ovum',
     rarity: 'uncommon',
     icon: '🥚',
     nonScalable: true,
@@ -1123,7 +1123,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   dead_branch: {
     id: 'dead_branch',
-    name: 'Dead Branch',
+    name: 'Withered Bough',
     rarity: 'rare',
     icon: '🌿',
     nonScalable: true,
@@ -1144,7 +1144,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   fossilized_helix: {
     id: 'fossilized_helix',
-    name: 'Fossilized Helix',
+    name: 'Petrified Spiral',
     rarity: 'rare',
     icon: '🐚',
     descriptionTemplate: 'Start each combat with {val} Buffer.',
@@ -1154,7 +1154,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   ice_cream: {
     id: 'ice_cream',
-    name: 'Ice Cream',
+    name: 'Frost Chalice',
     rarity: 'rare',
     icon: '🍦',
     nonScalable: true,
@@ -1165,7 +1165,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   incense_burner: {
     id: 'incense_burner',
-    name: 'Incense Burner',
+    name: 'Thurible Censer',
     rarity: 'rare',
     icon: '🪔',
     descriptionTemplate: 'Every {val} turns, gain 1 Intangible.',
@@ -1175,7 +1175,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   lizard_tail: {
     id: 'lizard_tail',
-    name: 'Lizard Tail',
+    name: 'Shedded Tail',
     rarity: 'rare',
     icon: '🦎',
     nonScalable: true,
@@ -1209,7 +1209,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   tungsten_rod: {
     id: 'tungsten_rod',
-    name: 'Tungsten Rod',
+    name: 'Leadened Rod',
     rarity: 'rare',
     icon: '🔩',
     descriptionTemplate: 'Whenever you would lose HP, lose {val} less HP.',
@@ -1219,7 +1219,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   unceasing_top: {
     id: 'unceasing_top',
-    name: 'Unceasing Top',
+    name: 'Perpetual Spindle',
     rarity: 'rare',
     icon: '🌀',
     nonScalable: true,
@@ -1230,7 +1230,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bird_faced_urn: {
     id: 'bird_faced_urn',
-    name: 'Bird-Faced Urn',
+    name: 'Raven-Beak Urn',
     rarity: 'rare',
     icon: '🏺',
     descriptionTemplate: 'Whenever you play a Power card, heal {val} HP.',
@@ -1240,7 +1240,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   du_vu_doll: {
     id: 'du_vu_doll',
-    name: 'Du-Vu Doll',
+    name: 'Hexed Poppet',
     rarity: 'rare',
     icon: '🪆',
     descriptionTemplate: 'Start each combat with +{val} Strength for each Curse card in your deck.',
@@ -1272,7 +1272,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   stone_calendar: {
     id: 'stone_calendar',
-    name: 'Stone Calendar',
+    name: 'Carved Sundisk',
     rarity: 'rare',
     icon: '🗿',
     descriptionTemplate: 'At the end of Turn 7, deal {val} non-attack damage to ALL enemies.',
@@ -1282,7 +1282,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   the_abacus: {
     id: 'the_abacus',
-    name: 'The Abacus',
+    name: 'Bone Tally',
     rarity: 'uncommon',
     pool: 'shop',
     icon: '🧮',
@@ -1293,7 +1293,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   orange_pellets: {
     id: 'orange_pellets',
-    name: 'Orange Pellets',
+    name: 'Saffron Pastilles',
     rarity: 'rare',
     pool: 'shop',
     icon: '🍊',
@@ -1306,7 +1306,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   membership_card: {
     id: 'membership_card',
-    name: 'Membership Card',
+    name: 'Guild Seal',
     rarity: 'rare',
     pool: 'shop',
     icon: '💳',
@@ -1317,7 +1317,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   lees_waffle: {
     id: 'lees_waffle',
-    name: "Lee's Waffle",
+    name: 'Honeyed Griddlecake',
     rarity: 'rare',
     pool: 'shop',
     icon: '🧇',
@@ -1329,7 +1329,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   strange_spoon: {
     id: 'strange_spoon',
-    name: 'Strange Spoon',
+    name: 'Warped Ladle',
     rarity: 'rare',
     pool: 'shop',
     icon: '🥄',
@@ -1340,7 +1340,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   sling_of_courage: {
     id: 'sling_of_courage',
-    name: 'Sling of Courage',
+    name: "Vanguard's Sling",
     rarity: 'uncommon',
     pool: 'shop',
     icon: '🪢',
@@ -1351,7 +1351,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bottled_flame: {
     id: 'bottled_flame',
-    name: 'Bottled Flame',
+    name: 'Sealed Ember',
     rarity: 'uncommon',
     icon: '🔥',
     nonScalable: true,
@@ -1363,7 +1363,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bottled_lightning: {
     id: 'bottled_lightning',
-    name: 'Bottled Lightning',
+    name: 'Sealed Spark',
     rarity: 'uncommon',
     icon: '⚡',
     nonScalable: true,
@@ -1375,7 +1375,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   bottled_tornado: {
     id: 'bottled_tornado',
-    name: 'Bottled Tornado',
+    name: 'Sealed Gale',
     rarity: 'uncommon',
     icon: '🌪️',
     nonScalable: true,
@@ -1387,7 +1387,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   gold_plated_cables: {
     id: 'gold_plated_cables',
-    name: 'Gold-Plated Cables',
+    name: 'Gilded Filaments',
     rarity: 'uncommon',
     icon: '🔌',
     classId: 'defect',
@@ -1411,7 +1411,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   regalite: {
     id: 'regalite',
-    name: 'Regalite',
+    name: 'Crownstone',
     rarity: 'uncommon',
     icon: '💠',
     classId: 'regent',
@@ -1423,7 +1423,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   tough_bandages: {
     id: 'tough_bandages',
-    name: 'Tough Bandages',
+    name: 'Linen Wrappings',
     rarity: 'rare',
     icon: '🧣',
     classId: 'silent',
@@ -1434,7 +1434,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   gambling_chip: {
     id: 'gambling_chip',
-    name: 'Gambling Chip',
+    name: 'Ivory Wager',
     rarity: 'rare',
     icon: '🎲',
     nonScalable: true,
@@ -1446,7 +1446,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   beating_remnant: {
     id: 'beating_remnant',
-    name: 'Beating Remnant',
+    name: 'Throbbing Shard',
     rarity: 'rare',
     icon: '🫀',
     descriptionTemplate: 'You cannot lose more than {val} HP in a single turn.',
@@ -1468,21 +1468,21 @@ export const RELICS: Record<string, RelicDef> = {
   },
   necronomicon: {
     id: 'necronomicon',
-    name: 'Necronomicon',
+    name: 'Grimoire of Ash',
     rarity: 'rare',
     pool: 'event',
     icon: '📕',
     lockedEquip: true,
     nonScalable: true,
     descriptionTemplate:
-      'The first Attack you play each turn that costs {val} or more is played twice. When you obtain this relic, become Cursed (Necronomicurse).',
+      'The first Attack you play each turn that costs {val} or more is played twice. When you obtain this relic, become Cursed (Ashbound Curse).',
     valuesByLevel: [2, 2, 2, 2, 2],
     hook: 'passive',
     effectKind: 'first_expensive_attack_double_play',
   },
   mutagenic_strength: {
     id: 'mutagenic_strength',
-    name: 'Mutagenic Strength',
+    name: 'Alchemical Tonic',
     rarity: 'rare',
     pool: 'event',
     icon: '🧬',
@@ -1494,7 +1494,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
   odd_mushroom: {
     id: 'odd_mushroom',
-    name: 'Odd Mushroom',
+    name: 'Pale Cap',
     rarity: 'rare',
     pool: 'event',
     icon: '🍄',

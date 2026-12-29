@@ -1,48 +1,48 @@
 import type { BiomeDef, EnemyDef } from '../engine/types';
 
 /**
- * 6 Interconnected Macro-Areas spanning ALL of Slay the Spire 1 & Slay the Spire 2!
+ * 6 Interconnected Macro-Areas of Soulslay
  */
 export const BIOMES: BiomeDef[] = [
   {
     id: 'exordium_outskirts',
-    name: 'I. Exordium Outskirts',
-    subtitle: 'Act I (StS 1) · Guardian, Hexaghost & Slime Boss',
+    name: 'I. Ashen Outskirts',
+    subtitle: 'Region I · The Iron Bastion, Sixfold Pyre & Mire Sovereign',
     themeColor: '#c87f3a',
     bgGradient: 'linear-gradient(135deg, #2a201b 0%, #151218 100%)',
   },
   {
     id: 'overgrown_undercroft',
-    name: 'II. Overgrown Undercroft',
-    subtitle: 'Act I (StS 2) · Vantom, Ceremonial Beast & The Kin',
+    name: 'II. Bramble Catacombs',
+    subtitle: 'Region II · The Hollow Shade, Censer Beast & The Ashborn Pair',
     themeColor: '#4e9e64',
     bgGradient: 'linear-gradient(135deg, #1b2a1e 0%, #101712 100%)',
   },
   {
     id: 'sunken_city',
-    name: 'III. The Sunken City',
-    subtitle: 'Act II (StS 1) · Bronze Automaton, The Champ & Collector',
+    name: 'III. Drowned Belfry',
+    subtitle: 'Region III · Brass Colossus, The Arena Tyrant & The Reliquary Lord',
     themeColor: '#5c82b8',
     bgGradient: 'linear-gradient(135deg, #1a2130 0%, #0f1218 100%)',
   },
   {
     id: 'hive_and_gloam',
-    name: 'IV. The Hive & Gloam',
-    subtitle: 'Act II (StS 2) · The Insatiable, Knowledge Demon & Kaiser Crab',
+    name: 'IV. The Mires & Chitin',
+    subtitle: 'Region IV · The Starved Maw, Archive Fiend & Ironclad Carapace',
     themeColor: '#8d5db8',
     bgGradient: 'linear-gradient(135deg, #261930 0%, #120d18 100%)',
   },
   {
     id: 'beyond_citadel',
-    name: 'V. The Beyond Citadel',
-    subtitle: 'Act III (StS 1) · Awakened One, Time Eater & Donu/Deca',
+    name: 'V. Pale Citadel',
+    subtitle: 'Region V · The Risen Crow, Hourglass Devourer & Ring & Obelisk',
     themeColor: '#b84b4b',
     bgGradient: 'linear-gradient(135deg, #2e1717 0%, #140c0e 100%)',
   },
   {
     id: 'glory_abyssal_heart',
-    name: 'VI. Glory & Abyssal Heart',
-    subtitle: 'Act III/IV (StS 2 + Finale) · Queen, Test Subject, Doormaker & Corrupt Heart',
+    name: 'VI. The Crimson Sanctum',
+    subtitle: 'Region VI · The Pale Matriarch, Alchemical Vessel, The Threshold Weaver & The Pulsing Core',
     themeColor: '#e0a938',
     bgGradient: 'linear-gradient(135deg, #2b2112 0%, #120c0a 100%)',
   },
@@ -50,7 +50,7 @@ export const BIOMES: BiomeDef[] = [
 
 export const ENEMIES: Record<string, EnemyDef> = {
   // =========================================================================
-  // AREA I: EXORDIUM OUTSKIRTS (StS 1 Act 1)
+  // AREA I: ASHEN OUTSKIRTS
   // =========================================================================
   cultist: {
     id: 'cultist',
@@ -69,7 +69,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   jaw_worm: {
     id: 'jaw_worm',
-    name: 'Jaw Worm',
+    name: 'Maw Grub',
     tier: 'minion',
     biomeId: 'exordium_outskirts',
     maxHp: 44,
@@ -84,7 +84,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   red_louse: {
     id: 'red_louse',
-    name: 'Red Louse',
+    name: 'Cinder Mite',
     tier: 'minion',
     biomeId: 'exordium_outskirts',
     maxHp: 18,
@@ -98,7 +98,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   acid_slime: {
     id: 'acid_slime',
-    name: 'Acid Slime',
+    name: 'Bile Ooze',
     tier: 'minion',
     biomeId: 'exordium_outskirts',
     maxHp: 38,
@@ -106,14 +106,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
     glyph: '🟢',
     dropCardIds: ['si_deadly_poison', 'si_poisoned_stab', 'nb_blight_strike', 'df_ball_lightning', 'ic_cleave'],
     pattern: [
-      { type: 'attack_debuff', damage: 8, status: 'weak', statusAmount: 1, label: 'Corrosive Spit 8 + Weak' },
+      { type: 'attack_debuff', damage: 8, status: 'weak', statusAmount: 1, label: 'Acid Spit 8 + Weak' },
       { type: 'debuff', status: 'frail', statusAmount: 2, label: 'Lick (2 Frail)' },
       { type: 'attack', damage: 11, label: 'Tackle 11' },
     ],
   },
   blue_slaver: {
     id: 'blue_slaver',
-    name: 'Blue Slaver',
+    name: 'Chain Warden',
     tier: 'minion',
     biomeId: 'exordium_outskirts',
     maxHp: 46,
@@ -127,7 +127,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   gremlin_nob: {
     id: 'gremlin_nob',
-    name: 'Gremlin Nob',
+    name: 'Ash Brute',
     tier: 'elite',
     biomeId: 'exordium_outskirts',
     maxHp: 90,
@@ -142,7 +142,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   lagavulin: {
     id: 'lagavulin',
-    name: 'Lagavulin',
+    name: 'Slumbering Husk',
     tier: 'elite',
     biomeId: 'exordium_outskirts',
     maxHp: 112,
@@ -170,10 +170,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack_debuff', damage: 6, status: 'frail', statusAmount: 1, label: 'Bolt 6 + Frail' },
     ],
   },
-  // StS 1 Act 1 Bosses
+  // Region I Bosses
   boss_guardian: {
     id: 'boss_guardian',
-    name: 'The Guardian',
+    name: 'The Iron Bastion',
     tier: 'boss',
     biomeId: 'exordium_outskirts',
     maxHp: 210,
@@ -191,7 +191,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_hexaghost: {
     id: 'boss_hexaghost',
-    name: 'Hexaghost',
+    name: 'Sixfold Pyre',
     tier: 'boss',
     biomeId: 'exordium_outskirts',
     maxHp: 225,
@@ -207,7 +207,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_slime_boss: {
     id: 'boss_slime_boss',
-    name: 'Slime Boss',
+    name: 'Mire Sovereign',
     tier: 'boss',
     biomeId: 'exordium_outskirts',
     maxHp: 195,
@@ -215,18 +215,18 @@ export const ENEMIES: Record<string, EnemyDef> = {
     glyph: '👑',
     dropCardIds: ['si_corpse_explosion', 'si_catalyst', 'nb_plague_bell', 'ic_feed', 'cl_apotheosis'],
     pattern: [
-      { type: 'debuff', status: 'frail', statusAmount: 2, label: 'Goop Spray (2 Frail)' },
+      { type: 'debuff', status: 'frail', statusAmount: 2, label: 'Bile Spray (2 Frail)' },
       { type: 'buff', selfStatus: 'strength', selfStatusAmount: 2, label: 'Preparing...' },
       { type: 'attack', damage: 34, label: 'Slam 34!' },
     ],
   },
 
   // =========================================================================
-  // AREA II: OVERGROWN UNDERCROFT (StS 2 Act 1)
+  // AREA II: BRAMBLE CATACOMBS
   // =========================================================================
   shrinker_beetle: {
     id: 'shrinker_beetle',
-    name: 'Shrinker Beetle',
+    name: 'Wither Scarab',
     tier: 'minion',
     biomeId: 'overgrown_undercroft',
     maxHp: 46,
@@ -240,7 +240,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   frog_knight: {
     id: 'frog_knight',
-    name: 'Frog Knight',
+    name: 'Marsh Paladin',
     tier: 'minion',
     biomeId: 'overgrown_undercroft',
     maxHp: 56,
@@ -254,7 +254,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   living_fog: {
     id: 'living_fog',
-    name: 'Living Fog',
+    name: 'Grave Mist',
     tier: 'minion',
     biomeId: 'overgrown_undercroft',
     maxHp: 50,
@@ -268,7 +268,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   phantasmal_gardener: {
     id: 'phantasmal_gardener',
-    name: 'Phantasmal Gardener',
+    name: 'Wraith Tender',
     tier: 'elite',
     biomeId: 'overgrown_undercroft',
     maxHp: 118,
@@ -283,7 +283,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   skulking_colony: {
     id: 'skulking_colony',
-    name: 'Skulking Colony',
+    name: 'Chitin Brood',
     tier: 'elite',
     biomeId: 'overgrown_undercroft',
     maxHp: 125,
@@ -296,10 +296,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack_defend', damage: 14, block: 10, label: 'Chitin Surge 14 + 10 Blk' },
     ],
   },
-  // StS 2 Act 1 Bosses
+  // Region II Bosses
   boss_vantom: {
     id: 'boss_vantom',
-    name: 'Vantom',
+    name: 'The Hollow Shade',
     tier: 'boss',
     biomeId: 'overgrown_undercroft',
     maxHp: 235,
@@ -314,7 +314,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_ceremonial_beast: {
     id: 'boss_ceremonial_beast',
-    name: 'Ceremonial Beast',
+    name: 'Censer Beast',
     tier: 'boss',
     biomeId: 'overgrown_undercroft',
     maxHp: 250,
@@ -329,7 +329,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_the_kin: {
     id: 'boss_the_kin',
-    name: 'The Kin',
+    name: 'The Ashborn Pair',
     tier: 'boss',
     biomeId: 'overgrown_undercroft',
     maxHp: 220,
@@ -344,11 +344,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // =========================================================================
-  // AREA III: THE SUNKEN CITY (StS 1 Act 2)
+  // AREA III: DROWNED BELFRY
   // =========================================================================
   byrd: {
     id: 'byrd',
-    name: 'Byrd',
+    name: 'Carrion Crow',
     tier: 'minion',
     biomeId: 'sunken_city',
     maxHp: 42,
@@ -363,7 +363,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   snake_plant: {
     id: 'snake_plant',
-    name: 'Snake Plant',
+    name: 'Viper Bramble',
     tier: 'minion',
     biomeId: 'sunken_city',
     maxHp: 82,
@@ -377,7 +377,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   snecko: {
     id: 'snecko',
-    name: 'Snecko',
+    name: 'Gaze Basilisk',
     tier: 'minion',
     biomeId: 'sunken_city',
     maxHp: 118,
@@ -391,7 +391,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   book_of_stabbing: {
     id: 'book_of_stabbing',
-    name: 'Book of Stabbing',
+    name: 'Grimoire of Thorns',
     tier: 'elite',
     biomeId: 'sunken_city',
     maxHp: 168,
@@ -405,7 +405,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   taskmaster: {
     id: 'taskmaster',
-    name: 'Taskmaster',
+    name: 'Scourge Overseer',
     tier: 'elite',
     biomeId: 'sunken_city',
     maxHp: 155,
@@ -417,10 +417,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack', damage: 20, label: 'Iron Lash 20' },
     ],
   },
-  // StS 1 Act 2 Bosses
+  // Region III Bosses
   boss_bronze_automaton: {
     id: 'boss_bronze_automaton',
-    name: 'Bronze Automaton',
+    name: 'Brass Colossus',
     tier: 'boss',
     biomeId: 'sunken_city',
     maxHp: 310,
@@ -431,13 +431,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
     pattern: [
       { type: 'attack', damage: 10, hits: 2, label: 'Flail 10×2' },
       { type: 'defend', block: 18, selfStatus: 'strength', selfStatusAmount: 3, label: 'Boost (+18 Blk, +3 Str)' },
-      { type: 'attack', damage: 45, label: 'HYPER BEAM 45!' },
+      { type: 'attack', damage: 45, label: 'Solar Beam 45!' },
       { type: 'defend', block: 10, label: 'Recharging...' },
     ],
   },
   boss_the_champ: {
     id: 'boss_the_champ',
-    name: 'The Champ',
+    name: 'The Arena Tyrant',
     tier: 'boss',
     biomeId: 'sunken_city',
     maxHp: 360,
@@ -453,7 +453,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_the_collector: {
     id: 'boss_the_collector',
-    name: 'The Collector',
+    name: 'The Reliquary Lord',
     tier: 'boss',
     biomeId: 'sunken_city',
     maxHp: 320,
@@ -469,11 +469,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // =========================================================================
-  // AREA IV: THE HIVE & GLOAM (StS 2 Act 2)
+  // AREA IV: THE MIRES & CHITIN
   // =========================================================================
   spiny_toad: {
     id: 'spiny_toad',
-    name: 'Spiny Toad',
+    name: 'Thorn Toad',
     tier: 'minion',
     biomeId: 'hive_and_gloam',
     maxHp: 96,
@@ -487,7 +487,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   decimillipede: {
     id: 'decimillipede',
-    name: 'Decimillipede',
+    name: 'Myriad Crawler',
     tier: 'minion',
     biomeId: 'hive_and_gloam',
     maxHp: 115,
@@ -501,7 +501,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   soul_nexus: {
     id: 'soul_nexus',
-    name: 'Soul Nexus',
+    name: 'Vessel of Souls',
     tier: 'elite',
     biomeId: 'hive_and_gloam',
     maxHp: 195,
@@ -516,7 +516,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   terror_eel: {
     id: 'terror_eel',
-    name: 'Terror Eel',
+    name: 'Abyssal Lamprey',
     tier: 'elite',
     biomeId: 'hive_and_gloam',
     maxHp: 185,
@@ -528,10 +528,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack', damage: 28, label: 'Maw Crush 28' },
     ],
   },
-  // StS 2 Act 2 Bosses
+  // Region IV Bosses
   boss_insatiable: {
     id: 'boss_insatiable',
-    name: 'The Insatiable',
+    name: 'The Starved Maw',
     tier: 'boss',
     biomeId: 'hive_and_gloam',
     maxHp: 375,
@@ -546,7 +546,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_knowledge_demon: {
     id: 'boss_knowledge_demon',
-    name: 'Knowledge Demon',
+    name: 'Archive Fiend',
     tier: 'boss',
     biomeId: 'hive_and_gloam',
     maxHp: 350,
@@ -561,7 +561,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_kaiser_crab: {
     id: 'boss_kaiser_crab',
-    name: 'Kaiser Crab',
+    name: 'Ironclad Carapace',
     tier: 'boss',
     biomeId: 'hive_and_gloam',
     maxHp: 390,
@@ -576,11 +576,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // =========================================================================
-  // AREA V: THE BEYOND CITADEL (StS 1 Act 3)
+  // AREA V: PALE CITADEL
   // =========================================================================
   orb_walker: {
     id: 'orb_walker',
-    name: 'Orb Walker',
+    name: 'Cinder Strider',
     tier: 'minion',
     biomeId: 'beyond_citadel',
     maxHp: 118,
@@ -594,7 +594,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   spire_growth: {
     id: 'spire_growth',
-    name: 'Spire Growth',
+    name: 'Spindle Tendril',
     tier: 'minion',
     biomeId: 'beyond_citadel',
     maxHp: 170,
@@ -608,7 +608,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   giant_head: {
     id: 'giant_head',
-    name: 'Giant Head',
+    name: 'Stone Effigy',
     tier: 'elite',
     biomeId: 'beyond_citadel',
     maxHp: 380,
@@ -617,12 +617,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
     dropCardIds: ['ic_bludgeon', 'wa_ragnarok', 'df_meteor_strike', 'nb_times_up', 'rg_zenith'],
     pattern: [
       { type: 'attack_debuff', damage: 14, status: 'weak', statusAmount: 1, label: 'Count 14 + Weak' },
-      { type: 'attack', damage: 32, selfStatus: 'strength', selfStatusAmount: 4, label: 'It Is Time 32 (+4 Str)' },
+      { type: 'attack', damage: 32, selfStatus: 'strength', selfStatusAmount: 4, label: 'Final Toll 32 (+4 Str)' },
     ],
   },
   nemesis: {
     id: 'nemesis',
-    name: 'Nemesis',
+    name: 'Veiled Reaper',
     tier: 'elite',
     biomeId: 'beyond_citadel',
     maxHp: 215,
@@ -635,10 +635,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'defend', block: 25, label: 'Intangible Shroud (+25 Blk)' },
     ],
   },
-  // StS 1 Act 3 Bosses
+  // Region V Bosses
   boss_awakened_one: {
     id: 'boss_awakened_one',
-    name: 'Awakened One',
+    name: 'The Risen Crow',
     tier: 'boss',
     biomeId: 'beyond_citadel',
     maxHp: 440,
@@ -654,7 +654,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_time_eater: {
     id: 'boss_time_eater',
-    name: 'Time Eater',
+    name: 'Hourglass Devourer',
     tier: 'boss',
     biomeId: 'beyond_citadel',
     maxHp: 460,
@@ -669,7 +669,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_donu_and_deca: {
     id: 'boss_donu_and_deca',
-    name: 'Donu & Deca',
+    name: 'Ring & Obelisk',
     tier: 'boss',
     biomeId: 'beyond_citadel',
     maxHp: 450,
@@ -686,11 +686,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 
   // =========================================================================
-  // AREA VI: GLORY & ABYSSAL HEART (StS 2 Act 3 + StS 1 Act 4 Finale!)
+  // AREA VI: THE CRIMSON SANCTUM
   // =========================================================================
   devoted_sculptor: {
     id: 'devoted_sculptor',
-    name: 'Devoted Sculptor',
+    name: 'Chisel Zealot',
     tier: 'minion',
     biomeId: 'glory_abyssal_heart',
     maxHp: 155,
@@ -704,7 +704,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   axebot: {
     id: 'axebot',
-    name: 'Axebot',
+    name: 'Cleaver Automaton',
     tier: 'minion',
     biomeId: 'glory_abyssal_heart',
     maxHp: 145,
@@ -718,7 +718,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   spire_shield_spear: {
     id: 'spire_shield_spear',
-    name: 'Spire Shield & Spear',
+    name: 'Sanctum Aegis & Lance',
     tier: 'elite',
     biomeId: 'glory_abyssal_heart',
     maxHp: 320,
@@ -731,10 +731,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack_debuff', damage: 26, status: 'vulnerable', statusAmount: 2, label: 'Crush 26 + 2 Vuln' },
     ],
   },
-  // StS 2 Act 3 Bosses
+  // Region VI Bosses
   boss_queen: {
     id: 'boss_queen',
-    name: 'The Queen',
+    name: 'The Pale Matriarch',
     tier: 'boss',
     biomeId: 'glory_abyssal_heart',
     maxHp: 490,
@@ -749,7 +749,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_test_subject: {
     id: 'boss_test_subject',
-    name: 'Test Subject',
+    name: 'Alchemical Vessel',
     tier: 'boss',
     biomeId: 'glory_abyssal_heart',
     maxHp: 510,
@@ -764,7 +764,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   boss_doormaker: {
     id: 'boss_doormaker',
-    name: 'Doormaker',
+    name: 'The Threshold Weaver',
     tier: 'boss',
     biomeId: 'glory_abyssal_heart',
     maxHp: 520,
@@ -777,10 +777,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack_debuff', damage: 22, status: 'vulnerable', statusAmount: 2, label: 'Void Key 22 + 2 Vuln' },
     ],
   },
-  // ULTIMATE FINAL BOSS: CORRUPT HEART (StS 1 Act 4)
+  // ULTIMATE FINAL BOSS: THE PULSING CORE
   boss_corrupt_heart: {
     id: 'boss_corrupt_heart',
-    name: 'Corrupt Heart',
+    name: 'The Pulsing Core',
     tier: 'boss',
     biomeId: 'glory_abyssal_heart',
     maxHp: 750,
@@ -790,9 +790,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
     dropCardIds: ['cl_apotheosis', 'wa_wish', 'rg_supernova', 'nb_end_of_days', 'ic_bludgeon'],
     pattern: [
       { type: 'debuff', status: 'vulnerable', statusAmount: 2, label: 'Debilitate (2 Vuln)' },
-      { type: 'attack', damage: 4, hits: 12, label: 'Blood Shots 4×12!' },
+      { type: 'attack', damage: 4, hits: 12, label: 'Ichor Volley 4×12!' },
       { type: 'attack', damage: 58, label: 'Echo 58!' },
-      { type: 'buff', selfStatus: 'strength', selfStatusAmount: 4, label: 'Beat of Death (+4 Str)' },
+      { type: 'buff', selfStatus: 'strength', selfStatusAmount: 4, label: 'Crimson Pulse (+4 Str)' },
     ],
   },
 };

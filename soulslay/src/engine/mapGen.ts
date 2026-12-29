@@ -35,7 +35,7 @@ const MINION_POOLS: Record<string, string[][]> = {
  * Every node sits directly on a painted tower, ruin, aqueduct, forest clearing, peak, citadel, or cathedral.
  */
 const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
-  // === REGION I: EXORDIUM OUTSKIRTS (SW Coastal Hills) ===
+  // === REGION I: ASHEN OUTSKIRTS (SW Coastal Hills) ===
   { id: 'ex_bonfire_south', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Shrine of Embers', type: 'bonfire', x: 900, y: 2240 },
   { id: 'ex_south_ruins', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Shattered Wall', type: 'minion', x: 1180, y: 2180 },
   { id: 'ex_secret_crypt', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Illusory Coastal Vault', type: 'treasure', x: 1160, y: 2295, secret: true },
@@ -44,89 +44,89 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'ex_east_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Cinder Arch', type: 'minion', x: 1220, y: 1920 },
   { id: 'ex_strait_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Strait Watchtower Peddler', type: 'shop', x: 1340, y: 1810 },
   { id: 'ex_hill_shrine', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Weeping Ridge Shrine', type: 'event', x: 430, y: 1765 },
-  { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Slime Boss', type: 'boss', x: 580, y: 1620, enemyIds: ['boss_slime_boss'] },
+  { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Mire Sovereign', type: 'boss', x: 580, y: 1620, enemyIds: ['boss_slime_boss'] },
   { id: 'ex_ridge_pass', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ridge Pass', type: 'minion', x: 820, y: 1710 },
   { id: 'ex_bonfire_mid', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Watchtower Hearth', type: 'bonfire', x: 980, y: 1620 },
-  { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Gremlin Nob', type: 'elite', x: 1090, y: 1510, enemyIds: ['gremlin_nob'] },
-  { id: 'ex_hex_altar', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Hexaghost', type: 'boss', x: 680, y: 1430, enemyIds: ['boss_hexaghost'] },
-  { id: 'ex_guardian_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'The Guardian', type: 'boss', x: 960, y: 1350, enemyIds: ['boss_guardian'] },
+  { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ash Brute', type: 'elite', x: 1090, y: 1510, enemyIds: ['gremlin_nob'] },
+  { id: 'ex_hex_altar', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Sixfold Pyre', type: 'boss', x: 680, y: 1430, enemyIds: ['boss_hexaghost'] },
+  { id: 'ex_guardian_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'The Iron Bastion', type: 'boss', x: 960, y: 1350, enemyIds: ['boss_guardian'] },
 
-  // === REGION II: OVERGROWN UNDERCROFT (NW Forest & River Valley) ===
+  // === REGION II: BRAMBLE CATACOMBS (NW Forest & River Valley) ===
   { id: 'un_bonfire_south', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Mossy Hearth', type: 'bonfire', x: 850, y: 1180 },
   { id: 'un_west_woods', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Bramble Thicket', type: 'minion', x: 605, y: 1065 },
   { id: 'un_river_fork', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Briar River Fork', type: 'minion', x: 960, y: 1120 },
   { id: 'un_southeast_grove', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Spore Clearing Shrine', type: 'event', x: 1220, y: 1170 },
   { id: 'un_bay_islet', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Illusory Root Islet', type: 'treasure', x: 1590, y: 1260, secret: true },
   { id: 'un_central_glade', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Root-Bound Brazier', type: 'bonfire', x: 880, y: 950 },
-  { id: 'un_kin_hollow', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Kin', type: 'boss', x: 810, y: 820, enemyIds: ['boss_the_kin'] },
+  { id: 'un_kin_hollow', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Ashborn Pair', type: 'boss', x: 810, y: 820, enemyIds: ['boss_the_kin'] },
   { id: 'un_north_woods', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Ancient Canopy', type: 'minion', x: 880, y: 610 },
   { id: 'un_west_shrine', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Fungal Peddler', type: 'shop', x: 1170, y: 620 },
   { id: 'un_marsh_lake', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Lily Marsh', type: 'minion', x: 1220, y: 840 },
-  { id: 'un_beast_lair', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Ceremonial Beast', type: 'boss', x: 1500, y: 780, enemyIds: ['boss_ceremonial_beast'] },
+  { id: 'un_beast_lair', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Censer Beast', type: 'boss', x: 1500, y: 780, enemyIds: ['boss_ceremonial_beast'] },
   { id: 'un_canopy_bonfire', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Canopy Pyre', type: 'bonfire', x: 1470, y: 1020 },
-  { id: 'un_east_crossing', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Phantasmal Gardener', type: 'elite', x: 1760, y: 950, enemyIds: ['phantasmal_gardener'] },
-  { id: 'un_vantom_gate', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Vantom', type: 'boss', x: 1860, y: 740, enemyIds: ['boss_vantom'] },
+  { id: 'un_east_crossing', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Wraith Tender', type: 'elite', x: 1760, y: 950, enemyIds: ['phantasmal_gardener'] },
+  { id: 'un_vantom_gate', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Hollow Shade', type: 'boss', x: 1860, y: 740, enemyIds: ['boss_vantom'] },
 
-  // === REGION III: THE SUNKEN CITY (North Coast & Aqueducts) ===
+  // === REGION III: DROWNED BELFRY (North Coast & Aqueducts) ===
   { id: 'sc_bonfire_west', areaIndex: 2, biomeId: 'sunken_city', name: 'Aqueduct Fire', type: 'bonfire', x: 2040, y: 610 },
   { id: 'sc_north_ruins', areaIndex: 2, biomeId: 'sunken_city', name: 'Illusory Causeway Vault', type: 'treasure', x: 2050, y: 445, secret: true },
   { id: 'sc_upper_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Upper Aqueduct', type: 'minion', x: 2170, y: 730 },
   { id: 'sc_lower_aqueduct', areaIndex: 2, biomeId: 'sunken_city', name: 'Lower Aqueduct', type: 'minion', x: 2170, y: 960 },
-  { id: 'sc_bay_isles', areaIndex: 2, biomeId: 'sunken_city', name: 'The Collector', type: 'boss', x: 2430, y: 1150, enemyIds: ['boss_the_collector'] },
+  { id: 'sc_bay_isles', areaIndex: 2, biomeId: 'sunken_city', name: 'The Reliquary Lord', type: 'boss', x: 2430, y: 1150, enemyIds: ['boss_the_collector'] },
   { id: 'sc_drowned_plaza', areaIndex: 2, biomeId: 'sunken_city', name: 'Drowned Plaza', type: 'minion', x: 2420, y: 840 },
   { id: 'sc_bonfire_clock', areaIndex: 2, biomeId: 'sunken_city', name: 'Clockwork Hearth', type: 'bonfire', x: 2475, y: 705 },
   { id: 'sc_north_citadel', areaIndex: 2, biomeId: 'sunken_city', name: 'Grand Cistern Peddler', type: 'shop', x: 2665, y: 485 },
-  { id: 'sc_high_spires', areaIndex: 2, biomeId: 'sunken_city', name: 'Book of Stabbing', type: 'elite', x: 2720, y: 715, enemyIds: ['book_of_stabbing'] },
+  { id: 'sc_high_spires', areaIndex: 2, biomeId: 'sunken_city', name: 'Grimoire of Thorns', type: 'elite', x: 2720, y: 715, enemyIds: ['book_of_stabbing'] },
   { id: 'sc_south_canal', areaIndex: 2, biomeId: 'sunken_city', name: 'Gilded Sewer Shrine', type: 'event', x: 2660, y: 980 },
-  { id: 'sc_champ_arena', areaIndex: 2, biomeId: 'sunken_city', name: 'The Champ', type: 'boss', x: 2840, y: 440, enemyIds: ['boss_the_champ'] },
+  { id: 'sc_champ_arena', areaIndex: 2, biomeId: 'sunken_city', name: 'The Arena Tyrant', type: 'boss', x: 2840, y: 440, enemyIds: ['boss_the_champ'] },
   { id: 'sc_bonfire_east', areaIndex: 2, biomeId: 'sunken_city', name: 'Colosseum Brazier', type: 'bonfire', x: 2850, y: 780 },
   { id: 'sc_foundry_span', areaIndex: 2, biomeId: 'sunken_city', name: 'Foundry Cache', type: 'treasure', x: 2980, y: 920 },
-  { id: 'sc_automaton_gate', areaIndex: 2, biomeId: 'sunken_city', name: 'Bronze Automaton', type: 'boss', x: 3030, y: 680, enemyIds: ['boss_bronze_automaton'] },
+  { id: 'sc_automaton_gate', areaIndex: 2, biomeId: 'sunken_city', name: 'Brass Colossus', type: 'boss', x: 3030, y: 680, enemyIds: ['boss_bronze_automaton'] },
 
-  // === REGION IV: THE HIVE & GLOAM (NE Craggy Mountains & Chasm) ===
+  // === REGION IV: THE MIRES & CHITIN (NE Craggy Mountains & Chasm) ===
   { id: 'hg_bonfire_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Chitin Hearth', type: 'bonfire', x: 3220, y: 640 },
   { id: 'hg_north_ridge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Jagged Ridge', type: 'minion', x: 3430, y: 550 },
-  { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Knowledge Demon', type: 'boss', x: 3680, y: 460, enemyIds: ['boss_knowledge_demon'] },
+  { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Archive Fiend', type: 'boss', x: 3680, y: 460, enemyIds: ['boss_knowledge_demon'] },
   { id: 'hg_west_crag', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Dusk Crag Shrine', type: 'event', x: 3180, y: 860 },
-  { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Soul Nexus', type: 'elite', x: 3375, y: 825, enemyIds: ['soul_nexus'] },
-  { id: 'hg_spire_nest', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Kaiser Crab', type: 'boss', x: 3660, y: 740, enemyIds: ['boss_kaiser_crab'] },
+  { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Vessel of Souls', type: 'elite', x: 3375, y: 825, enemyIds: ['soul_nexus'] },
+  { id: 'hg_spire_nest', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Ironclad Carapace', type: 'boss', x: 3660, y: 740, enemyIds: ['boss_kaiser_crab'] },
   { id: 'hg_bonfire_gloam', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Gloam Lantern', type: 'bonfire', x: 3570, y: 970 },
   { id: 'hg_east_ledge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Illusory Resin Vault', type: 'treasure', x: 3910, y: 860, secret: true },
   { id: 'hg_south_chasm', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Gorge Peddler', type: 'shop', x: 3320, y: 1080 },
   { id: 'hg_west_shelf', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Tidal Chasm Cache', type: 'treasure', x: 3140, y: 1260 },
   { id: 'hg_bonfire_deep', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Nectar Fire', type: 'bonfire', x: 3580, y: 1180 },
   { id: 'hg_east_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Spore Pass Shrine', type: 'event', x: 3840, y: 1160 },
-  { id: 'hg_maw_steps', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Terror Eel', type: 'elite', x: 3660, y: 1340, enemyIds: ['terror_eel'] },
-  { id: 'hg_insatiable_gate', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'The Insatiable', type: 'boss', x: 3480, y: 1430, enemyIds: ['boss_insatiable'] },
+  { id: 'hg_maw_steps', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Lamprey', type: 'elite', x: 3660, y: 1340, enemyIds: ['terror_eel'] },
+  { id: 'hg_insatiable_gate', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'The Starved Maw', type: 'boss', x: 3480, y: 1430, enemyIds: ['boss_insatiable'] },
 
-  // === REGION V: THE BEYOND CITADEL (SE Volcanic Plateau & Obsidian Fortress) ===
+  // === REGION V: PALE CITADEL (SE Volcanic Plateau & Obsidian Fortress) ===
   { id: 'bc_bonfire_north', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Astral Bonfire', type: 'bonfire', x: 3540, y: 1620 },
   { id: 'bc_west_crater', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Cinder Rim Shrine', type: 'event', x: 3335, y: 1655 },
   { id: 'bc_rift_bridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Rift Bridge', type: 'minion', x: 3760, y: 1650 },
-  { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Awakened One', type: 'boss', x: 3980, y: 1660, enemyIds: ['boss_awakened_one'] },
+  { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'The Risen Crow', type: 'boss', x: 3980, y: 1660, enemyIds: ['boss_awakened_one'] },
   { id: 'bc_citadel_vault', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Illusory Citadel Vault', type: 'treasure', x: 4085, y: 1850, secret: true },
-  { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Giant Head', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'] },
+  { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Stone Effigy', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'] },
   { id: 'bc_bonfire_mid', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Pendulum Hearth', type: 'bonfire', x: 3440, y: 1940 },
   { id: 'bc_west_pillar', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Obsidian Peddler', type: 'shop', x: 3250, y: 2050 },
-  { id: 'bc_east_crag', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Donu & Deca', type: 'boss', x: 3860, y: 2080, enemyIds: ['boss_donu_and_deca'] },
+  { id: 'bc_east_crag', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Ring & Obelisk', type: 'boss', x: 3860, y: 2080, enemyIds: ['boss_donu_and_deca'] },
   { id: 'bc_ash_basin', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Ash Basin Cache', type: 'treasure', x: 3620, y: 2170 },
   { id: 'bc_south_ridge', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Void Balcony Shrine', type: 'event', x: 3800, y: 2320 },
   { id: 'bc_bonfire_deep', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Sanctum Flame', type: 'bonfire', x: 3395, y: 2190 },
-  { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Time Eater', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'] },
+  { id: 'bc_time_gate', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Hourglass Devourer', type: 'boss', x: 3120, y: 2080, enemyIds: ['boss_time_eater'] },
 
-  // === REGION VI: GLORY & ABYSSAL HEART (Center-South Golden Plateau Island) ===
+  // === REGION VI: THE CRIMSON SANCTUM (Center-South Golden Plateau Island) ===
   { id: 'gl_bonfire_landing', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Threshold Bonfire', type: 'bonfire', x: 2645, y: 2165 },
   { id: 'gl_east_cliffs', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Cliffs Shrine', type: 'event', x: 2530, y: 2265 },
   { id: 'gl_south_ruins', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sovereign Ruins Peddler', type: 'shop', x: 2340, y: 2300 },
-  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Queen', type: 'boss', x: 2165, y: 2255, enemyIds: ['boss_queen'] },
+  { id: 'gl_sw_watch', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Pale Matriarch', type: 'boss', x: 2165, y: 2255, enemyIds: ['boss_queen'] },
   { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 2080, y: 2160, secret: true },
   { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 2160, y: 2040 },
   { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 2380, y: 2220 },
-  { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Test Subject', type: 'boss', x: 2560, y: 2040, enemyIds: ['boss_test_subject'] },
-  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Spire Shield & Spear', type: 'elite', x: 2260, y: 2120, enemyIds: ['spire_shield_spear'] },
+  { id: 'gl_test_lab', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Alchemical Vessel', type: 'boss', x: 2560, y: 2040, enemyIds: ['boss_test_subject'] },
+  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sanctum Aegis & Lance', type: 'elite', x: 2260, y: 2120, enemyIds: ['spire_shield_spear'] },
   { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2430, y: 2125 },
-  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Doormaker', type: 'boss', x: 2425, y: 2010, enemyIds: ['boss_doormaker'] },
-  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Corrupt Heart', type: 'boss', x: 2330, y: 1975, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
+  { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Threshold Weaver', type: 'boss', x: 2425, y: 2010, enemyIds: ['boss_doormaker'] },
+  { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Pulsing Core', type: 'boss', x: 2330, y: 1975, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
 ];
 
 /**
@@ -266,12 +266,12 @@ export const REGION_GATE_BOSS: Record<number, string> = {
 };
 
 export const GATE_BOSS_UNLOCK_LABELS: Record<string, string> = {
-  ex_guardian_gate: 'Region Seal Broken: II. Overgrown Undercroft',
-  un_vantom_gate: 'Region Seal Broken: III. The Sunken City',
-  sc_automaton_gate: 'Region Seal Broken: IV. The Hive & Gloam',
-  hg_insatiable_gate: 'Region Seal Broken: V. The Beyond Citadel',
-  bc_time_gate: 'Region Seal Broken: VI. Glory & Abyssal Heart',
-  gl_doormaker_gate: 'Sanctum Unsealed: Corrupt Heart',
+  ex_guardian_gate: 'Region Seal Broken: II. Bramble Catacombs',
+  un_vantom_gate: 'Region Seal Broken: III. Drowned Belfry',
+  sc_automaton_gate: 'Region Seal Broken: IV. The Mires & Chitin',
+  hg_insatiable_gate: 'Region Seal Broken: V. Pale Citadel',
+  bc_time_gate: 'Region Seal Broken: VI. The Crimson Sanctum',
+  gl_doormaker_gate: 'Sanctum Unsealed: The Pulsing Core',
 };
 
 const AREA_GATE_LOCKS: Record<string, string> = {
@@ -396,7 +396,7 @@ function snapToWalkable(x: number, y: number): { x: number; y: number } {
 /**
  * Giant Hand-Crafted + Dense Free-Roam Overworld Map aligned directly to `world_atlas_4k.webp`
  * and its baked walkability collision mask (`worldCollisionData.ts`).
- * Includes 81 iconic landmarks (all 19 StS 1+2 bosses, 18 bonfires, 6 secret vaults)
+ * Includes 81 iconic landmarks (all 19 bosses, 18 bonfires, 6 secret vaults)
  * PLUS ~120 dense seeded overworld encounters, shrines, caches, and roaming elites (~200 POIs total).
  */
 export function generateWorldMap(seed: number, registry: ContentRegistry): WorldMap {

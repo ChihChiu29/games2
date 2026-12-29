@@ -702,6 +702,7 @@ const RELIC_ART_IDS = new Set([
   'cursed_key',
   'slavers_collar',
   'black_blood',
+  'dream_catcher',
 ]);
 
 /**

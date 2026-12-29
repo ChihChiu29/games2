@@ -51,12 +51,12 @@ const OVERVIEW_ZOOM = 0.255;
 const HERO_SPEED = 165; // world units per second (~40% slower measured exploration pace)
 
 const CONTINENT_LABELS = [
-  { idx: 0, label: 'I. Exordium', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2480 },
-  { idx: 1, label: 'II. Undercroft', short: 'II', cx: 1000, cy: 860, lx: 1020, ly: 320 },
-  { idx: 2, label: 'III. Sunken City', short: 'III', cx: 2300, cy: 740, lx: 2300, ly: 220 },
-  { idx: 3, label: 'IV. Hive & Gloam', short: 'IV', cx: 3640, cy: 860, lx: 3640, ly: 290 },
-  { idx: 4, label: 'V. Beyond Citadel', short: 'V', cx: 3740, cy: 1960, lx: 3740, ly: 2510 },
-  { idx: 5, label: 'VI. Glory & Heart', short: 'VI', cx: 2020, cy: 2060, lx: 2020, ly: 2540 },
+  { idx: 0, label: 'I. Ashen Outskirts', short: 'I', cx: 920, cy: 1980, lx: 880, ly: 2480 },
+  { idx: 1, label: 'II. Bramble Catacombs', short: 'II', cx: 1000, cy: 860, lx: 1020, ly: 320 },
+  { idx: 2, label: 'III. Drowned Belfry', short: 'III', cx: 2300, cy: 740, lx: 2300, ly: 220 },
+  { idx: 3, label: 'IV. The Mires & Chitin', short: 'IV', cx: 3640, cy: 860, lx: 3640, ly: 290 },
+  { idx: 4, label: 'V. Pale Citadel', short: 'V', cx: 3740, cy: 1960, lx: 3740, ly: 2510 },
+  { idx: 5, label: 'VI. The Crimson Sanctum', short: 'VI', cx: 2020, cy: 2060, lx: 2020, ly: 2540 },
 ];
 
 function MapNodeGlyph({ type, size, color }: { type: MapNode['type']; size: number; color: string }) {

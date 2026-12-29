@@ -41,9 +41,19 @@
 - **Format:** `16:9` widescreen `.webp` (`1344×768` or `1280×720`), framed by corrugated gothic side proscenium arches, with a clear, level miniature stone-cardboard stage floor along the lower ~18–22% of the frame.
 - **Golden Master:** `bg_outskirts.webp` (already locked). Audit remaining 13 `bg_*.webp` files to confirm consistent cardboard craft.
 
-### E. UI & Menus — *Tactile Dark Cardstock & Cut-Paper Craft*
-- **No flat CSS rectangles, no `1px` web hairlines, no generic glassmorphism.**
-- Buttons, banners, and plaques use layered dark cardstock fills with subtle paper grain, beveled kraft/gilded cut edges, physical multi-layer drop shadows, and pinned wax/brass accents.
+### E. UI & Menus — *"Dark Paperverse" Hybrid Craft (*Book of Demons* × Gothic Shadowbox)*
+- **Core Principle:** Every interactive control must feel like a **physical paper/cardboard object resting on the tabletop stage**, never a flat vector SVG or CSS rectangle. Borrow *Book of Demons*'s physical papercraft affordances while keeping Soulslay's dark gothic charcoal/kraft/crimson/amber palette.
+- **No flat CSS rectangles, no `1px` web hairlines, no smooth digital gradients, no generic glassmorphism.**
+- **Required Physical Craft Textures (`src/public/art/ui/`):**
+  1. `ui_btn_cardstock_9slice.webp` — Heavy dark charcoal/umber corrugated cardstock button plate with hand-cut slightly irregular bevel edges, visible tan kraft core, fibrous matte paper grain, and muted hammered-brass corner brads (safe inner padding so brads never overlap text).
+  2. `ui_end_turn_wax_seal.webp` — Heavy die-cut dark cardstock & embossed dried-crimson wax-seal token for the combat `End Turn` action, with warm backlit ember edge when ready and dimmed matte slate when enemy turn is active.
+  3. `ui_back_bookmark.webp` — Folded dark kraft-paper ribbon / swallowtail-notched bookmark tab anchored flush to the top-left viewport edge for all `Back` / `Return` controls.
+  4. `ui_dialog_folio.webp` — Pinned deckled parchment / dark layered folio sheet with torn/hand-cut borders and subtle crease shadows for unified modals, events, rewards, shops, and bonfire overlays.
+- **Tactile Interaction Physics:**
+  - **Rest state:** Crisp multi-layer cast shadow (`2–4px` offset) grounding the paper piece above the stage.
+  - **Hover state:** Physical "paper lift" (`translateY(-2px)`, deeper softer cast shadow, subtle warm ember rim highlight).
+  - **Active / Pressed state:** Physical "push-down" (`translateY(1px)`, tight compressed shadow, slight darken) so clicks feel like pressing a die-cut cardboard token.
+- **Combat HUD Bars & Plaques:** HP bars, Block shields, Energy orbs, and Status badges use layered cut-paper ribbons, stitched/pinned dark cardstock plates, and warm backlit cutout numerals rather than flat rounded pills.
 
 ---
 

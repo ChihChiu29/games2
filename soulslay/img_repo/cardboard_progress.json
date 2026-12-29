@@ -1,0 +1,69 @@
+{
+  "done": [
+    "boss_awakened_one.webp",
+    "card_ic_bash.webp",
+    "card_ic_bludgeon.webp",
+    "card_si_backstab.webp",
+    "card_si_neutralize.webp",
+    "enemy_acid_slime.webp",
+    "enemy_ashen_hound.webp",
+    "enemy_ashen_warden_boss.webp",
+    "enemy_axebot.webp",
+    "enemy_black_iron_sentinel.webp",
+    "enemy_blue_slaver.webp",
+    "enemy_bone_warden.webp",
+    "enemy_book_of_stabbing.webp",
+    "enemy_byrd.webp",
+    "enemy_crypt_skeleton.webp",
+    "enemy_cultist.webp",
+    "enemy_decimillipede.webp",
+    "enemy_devoted_sculptor.webp",
+    "enemy_frog_knight.webp",
+    "enemy_giant_head.webp",
+    "enemy_gremlin_nob.webp",
+    "enemy_hollow_archer.webp",
+    "enemy_hollow_soldier.webp",
+    "enemy_jaw_worm.webp",
+    "enemy_lagavulin.webp",
+    "enemy_living_fog.webp",
+    "enemy_nemesis.webp",
+    "enemy_orb_walker.webp",
+    "enemy_phantasmal_gardener.webp",
+    "enemy_plague_acolyte.webp",
+    "enemy_red_louse.webp",
+    "enemy_sentry_construct.webp",
+    "enemy_shrinker_beetle.webp",
+    "enemy_skulking_colony.webp",
+    "enemy_snake_plant.webp",
+    "enemy_snecko.webp",
+    "enemy_soul_nexus.webp",
+    "enemy_spiny_toad.webp",
+    "enemy_spire_growth.webp",
+    "enemy_spire_shield_spear.webp",
+    "enemy_taskmaster.webp",
+    "hero_ashen_knight.webp",
+    "hero_defect.webp",
+    "hero_hollow_thief.webp",
+    "hero_necrobinder.webp",
+    "hero_regent.webp",
+    "hero_watcher.webp",
+    "relics/anchor.webp",
+    "relics/burning_blood.webp",
+    "relics/cracked_core.webp",
+    "relics/dream_catcher.webp"
+  ],
+  "failed": [
+    {
+      "id": "enemy_terror_eel",
+      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): capacity exhausted on this model; quota will reset after 4h31m54s."
+    },
+    {
+      "id": "boss_bronze_automaton",
+      "error": "Image generation failed due to quota/capacity error: RESOURCE_EXHAUSTED (HTTP 429) \u2014 image generation quota exceeded; capacity resets after 4h31m50s."
+    },
+    {
+      "id": "boss_ceremonial_beast",
+      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): You have exhausted your capacity on this model. Quota will reset after 4h31m52s."
+    }
+  ]
+}

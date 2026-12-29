@@ -298,7 +298,7 @@ export function HealthGauge({
       {boneArmor > 0 ? (
         <span
           className="hp-shield-stamp hp-bone-stamp hp-bone-crest"
-          title="Osty Companion HP"
+          title="Marrow Companion HP"
           data-testid={isHero ? 'hero-bone-stamp' : undefined}
         >
           <OstySkullShieldIcon size={25} />

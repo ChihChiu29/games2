@@ -83,7 +83,7 @@ describe('Stone Calendar Relic (`stone_calendar`)', () => {
 
     state = endTurnAction(state, reg); // Ends turn 7 -> triggers Stone Calendar (52 damage) -> kills 40 HP enemies -> victory!
     expect(state.combat!.result).toBe('victory');
-    expect(state.combat!.log.some((l) => l.includes('Stone Calendar: Dealt 52 non-attack damage'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes('Carved Sundisk: Dealt 52 non-attack damage'))).toBe(true);
     expect(state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'stone_calendar')).toBe(true);
   });
 
@@ -107,7 +107,7 @@ describe('Stone Calendar Relic (`stone_calendar`)', () => {
       for (const e of state.combat!.enemies) {
         expect(e.hp).toBe(500);
       }
-      expect(state.combat!.log.some((l) => l.includes('Stone Calendar'))).toBe(false);
+      expect(state.combat!.log.some((l) => l.includes('Carved Sundisk'))).toBe(false);
     }
 
     // Turn 7 end triggers once
@@ -125,7 +125,7 @@ describe('Stone Calendar Relic (`stone_calendar`)', () => {
     for (const e of state.combat!.enemies) {
       expect(e.hp).toBe(500 - 52);
     }
-    expect(state.combat!.log.filter((l) => l.includes('Stone Calendar')).length).toBe(1);
+    expect(state.combat!.log.filter((l) => l.includes('Carved Sundisk')).length).toBe(1);
   });
 
   it('does NOT trigger when stone_calendar is unequipped', () => {
@@ -147,7 +147,7 @@ describe('Stone Calendar Relic (`stone_calendar`)', () => {
     for (const e of state.combat!.enemies) {
       expect(e.hp).toBe(500);
     }
-    expect(state.combat!.log.some((l) => l.includes('Stone Calendar'))).toBe(false);
+    expect(state.combat!.log.some((l) => l.includes('Carved Sundisk'))).toBe(false);
   });
 
   it('scales correctly across levels [52, 70, 95, 125, 160]', () => {
@@ -223,7 +223,7 @@ describe('Stone Calendar Relic (`stone_calendar`)', () => {
     // 52 non-attack damage ignores Strength(+10)/Weak(-25%)/Vulnerable(+50%), reduced by 10 Block -> 42 HP loss
     expect(state.combat!.enemies[0].hp).toBe(200 - 42);
     expect(state.combat!.enemies[1].hp).toBe(0);
-    expect(state.combat!.log.some((l) => l.includes('Stone Calendar: Dealt 52 non-attack damage'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes('Carved Sundisk: Dealt 52 non-attack damage'))).toBe(true);
   });
 
   it('persists through save/load and level-up / duplicate merging correctly', () => {
@@ -271,7 +271,7 @@ describe('The Abacus Relic (`the_abacus`)', () => {
     const def = CONTENT_REGISTRY.relics['the_abacus'];
     expect(def).toBeDefined();
     expect(def.id).toBe('the_abacus');
-    expect(def.name).toBe('The Abacus');
+    expect(def.name).toBe('Bone Tally');
     expect(def.rarity).toBe('uncommon');
     expect(def.pool).toBe('shop');
     expect(def.nonScalable).toBeUndefined();
@@ -307,7 +307,7 @@ describe('The Abacus Relic (`the_abacus`)', () => {
     ];
     state = playCardAction(state, 'ab_bt1', undefined, CONTENT_REGISTRY);
     expect(state.combat?.block).toBe(6);
-    expect(state.combat?.log.some((l) => l.includes('The Abacus: +6 Block.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Bone Tally: +6 Block.'))).toBe(true);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'the_abacus'),
     ).toBe(true);
@@ -343,7 +343,7 @@ describe('The Abacus Relic (`the_abacus`)', () => {
       state = playCardAction(state, 'ab_lvl', undefined, CONTENT_REGISTRY);
       expect(state.combat?.block).toBe(expectedBlock[i]);
       expect(
-        state.combat?.log.some((l) => l.includes(`The Abacus: +${expectedBlock[i]} Block.`)),
+        state.combat?.log.some((l) => l.includes(`Bone Tally: +${expectedBlock[i]} Block.`)),
       ).toBe(true);
     }
 
@@ -372,7 +372,7 @@ describe('The Abacus Relic (`the_abacus`)', () => {
     emptyState.combat!.hand = [{ uid: 'ab_em', defId: 'ic_battle_trance', upgrades: 0 }];
     emptyState = playCardAction(emptyState, 'ab_em', undefined, CONTENT_REGISTRY);
     expect(emptyState.combat?.block).toBe(0);
-    expect(emptyState.combat?.log.some((l) => l.includes('The Abacus'))).toBe(false);
+    expect(emptyState.combat?.log.some((l) => l.includes('Bone Tally'))).toBe(false);
 
     // 2. no_draw and MAX_HAND=10 prevent drawing before shuffling -> no Block
     let noDrawState = setupAbacusCombat(7502, 1, true);
@@ -422,7 +422,7 @@ describe('The Abacus Relic (`the_abacus`)', () => {
     unequippedState.combat!.discardPile = [{ uid: 'ab_un_d', defId: 'ic_defend', upgrades: 0 }];
     unequippedState = playCardAction(unequippedState, 'ab_un', undefined, CONTENT_REGISTRY);
     expect(unequippedState.combat?.block).toBe(0);
-    expect(unequippedState.combat?.log.some((l) => l.includes('The Abacus'))).toBe(false);
+    expect(unequippedState.combat?.log.some((l) => l.includes('Bone Tally'))).toBe(false);
     expect(
       unequippedState.combat?.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'the_abacus',
@@ -510,7 +510,7 @@ describe('Orange Pellets Relic (`orange_pellets`)', () => {
     const def = CONTENT_REGISTRY.relics['orange_pellets'];
     expect(def).toBeDefined();
     expect(def.id).toBe('orange_pellets');
-    expect(def.name).toBe('Orange Pellets');
+    expect(def.name).toBe('Saffron Pastilles');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('shop');
     expect(def.nonScalable).toBe(true);
@@ -625,7 +625,7 @@ describe('Orange Pellets Relic (`orange_pellets`)', () => {
     expect(state.combat!.playerStatuses.blasphemy).toBe(1);
     // Flags reset after triggering
     expect(state.combat!.playedTypesThisTurn).toEqual({ attack: false, skill: false, power: false });
-    expect(state.combat!.log.some((l) => l.includes('Orange Pellets: Cleansed all debuffs.'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes('Saffron Pastilles: Cleansed all debuffs.'))).toBe(true);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'orange_pellets'),
     ).toBe(true);
@@ -674,7 +674,7 @@ describe('Orange Pellets Relic (`orange_pellets`)', () => {
     expect(state.combat!.playerStatuses.strength).toBe(7);
     expect(state.combat!.playerStatuses.intangible).toBe(2);
     expect(
-      state.combat!.log.filter((l) => l.includes('Orange Pellets: Cleansed all debuffs.')).length,
+      state.combat!.log.filter((l) => l.includes('Saffron Pastilles: Cleansed all debuffs.')).length,
     ).toBe(2);
   });
 
@@ -824,7 +824,7 @@ describe('Membership Card Relic (`membership_card`)', () => {
     const def = CONTENT_REGISTRY.relics['membership_card'];
     expect(def).toBeDefined();
     expect(def.id).toBe('membership_card');
-    expect(def.name).toBe('Membership Card');
+    expect(def.name).toBe('Guild Seal');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('shop');
     expect(def.classId).toBeUndefined();
@@ -1051,7 +1051,7 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     const def = CONTENT_REGISTRY.relics['lees_waffle'];
     expect(def).toBeDefined();
     expect(def.id).toBe('lees_waffle');
-    expect(def.name).toBe("Lee's Waffle");
+    expect(def.name).toBe('Honeyed Griddlecake');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('shop');
     expect(def.classId).toBeUndefined();
@@ -1156,7 +1156,7 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     expect(shopRun.maxHp).toBe(shopMax + 7);
     expect(shopRun.hp).toBe(shopMax + 7);
     expect(shopRun.bonusMaxHp).toBe(7);
-    expect(shopRun.toast).toBe("Lee's Waffle consumed!");
+    expect(shopRun.toast).toBe('Honeyed Griddlecake consumed!');
     expect(shopRun.relics.some((r) => r.defId === 'lees_waffle')).toBe(false);
 
     // 4. Synthetic unequipped instance in satchel does NOT trigger combat or passive effects
@@ -1227,7 +1227,7 @@ describe('Strange Spoon Relic (`strange_spoon`)', () => {
     const def = CONTENT_REGISTRY.relics['strange_spoon'];
     expect(def).toBeDefined();
     expect(def.id).toBe('strange_spoon');
-    expect(def.name).toBe('Strange Spoon');
+    expect(def.name).toBe('Warped Ladle');
     expect(def.rarity).toBe('rare');
     expect(def.pool).toBe('shop');
     expect(def.hook).toBe('passive');
@@ -1289,7 +1289,7 @@ describe('Strange Spoon Relic (`strange_spoon`)', () => {
         // Impervious grants 30 Block; Feel No Pain (+4) must NOT trigger because card was not exhausted
         expect(combat.block).toBe(30);
         expect(combat.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'strange_spoon')).toBe(true);
-        expect(combat.log.some((l) => l.includes('Strange Spoon') && l.includes('Impervious'))).toBe(true);
+        expect(combat.log.some((l) => l.includes('Warped Ladle') && l.includes('Impervious'))).toBe(true);
       } else {
         sawExhaust = true;
         expect(combat.exhaustPile.some((c) => c.uid === 'ss_imp')).toBe(true);
@@ -1552,7 +1552,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
     const def = CONTENT_REGISTRY.relics['sling_of_courage'];
     expect(def).toBeDefined();
     expect(def.id).toBe('sling_of_courage');
-    expect(def.name).toBe('Sling of Courage');
+    expect(def.name).toBe("Vanguard's Sling");
     expect(def.rarity).toBe('uncommon');
     expect(def.pool).toBe('shop');
     expect(def.hook).toBe('onBattleStart');
@@ -1600,7 +1600,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
     expect(state.combat!.isElite).toBe(true);
     expect(state.combat!.isBoss).toBe(false);
     expect(state.combat!.playerStatuses.strength).toBe(2);
-    expect(state.combat!.log.some((l) => l.includes('Sling of Courage: +2 Strength.'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes("Vanguard's Sling: +2 Strength."))).toBe(true);
     expect(
       state.combat!.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'sling_of_courage',
@@ -1658,7 +1658,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
       expect(state.combat!.playerStatuses.strength).toBe(expectedStrength[i]);
       expect(
         state.combat!.log.some((l) =>
-          l.includes(`Sling of Courage: +${expectedStrength[i]} Strength.`),
+          l.includes(`Vanguard's Sling: +${expectedStrength[i]} Strength.`),
         ),
       ).toBe(true);
     }
@@ -1675,7 +1675,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
     expect(minionRun.combat!.isElite).toBe(false);
     expect(minionRun.combat!.isBoss).toBe(false);
     expect(minionRun.combat!.playerStatuses.strength ?? 0).toBe(0);
-    expect(minionRun.combat!.log.some((l) => l.includes('Sling of Courage'))).toBe(false);
+    expect(minionRun.combat!.log.some((l) => l.includes("Vanguard's Sling"))).toBe(false);
     expect(
       minionRun.combat!.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'sling_of_courage',
@@ -1693,7 +1693,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
     expect(bossRun.combat!.isBoss).toBe(true);
     expect(bossRun.combat!.isElite).toBe(false);
     expect(bossRun.combat!.playerStatuses.strength ?? 0).toBe(0);
-    expect(bossRun.combat!.log.some((l) => l.includes('Sling of Courage'))).toBe(false);
+    expect(bossRun.combat!.log.some((l) => l.includes("Vanguard's Sling"))).toBe(false);
     expect(
       bossRun.combat!.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'sling_of_courage',
@@ -1712,7 +1712,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
     unequippedRun = interactWithNodeAction(unequippedRun, eliteNode.id, reg);
     expect(unequippedRun.combat!.isElite).toBe(true);
     expect(unequippedRun.combat!.playerStatuses.strength ?? 0).toBe(0);
-    expect(unequippedRun.combat!.log.some((l) => l.includes('Sling of Courage'))).toBe(false);
+    expect(unequippedRun.combat!.log.some((l) => l.includes("Vanguard's Sling"))).toBe(false);
     expect(
       unequippedRun.combat!.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'sling_of_courage',
@@ -1777,7 +1777,7 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
     const def = CONTENT_REGISTRY.relics['meal_ticket'];
     expect(def).toBeDefined();
     expect(def.id).toBe('meal_ticket');
-    expect(def.name).toBe('Meal Ticket');
+    expect(def.name).toBe("Innkeeper's Chit");
     expect(def.rarity).toBe('common');
     expect(def.pool).toBeUndefined();
     expect(def.classId).toBeUndefined();

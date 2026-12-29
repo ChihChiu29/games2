@@ -1,29 +1,65 @@
-# Soulslay — Round 6 Master Quality & Engineering Work Log (Hostile Director Audit vs. `game_design.md`)
+# Soulslay — Upcoming Work & Roadmap (`todo.md`)
 
-> **Workflow Rule:** Address items **one by one**. Every item must pass an **independent QA agent** (`VERDICT: PASS`) before moving to the next item.
-> **Triage Note:** Dropped Critic #8 (Bonfire Level-Up `+1` delta preview) — intentionally shows plain-English CURRENT effect per explicit user preference.
-> **Status Legend:** `[done@YYYY-MM-DD HH:MM]` · `[ongoing]` · `[not started]`
-
----
-
-## S0 — Critical / Ship-Blockers
-
-- [done@2026-12-27 15:54] **1. Fix Mid-Enemy-Turn Autosave Corruption & `forceEndTurn` Reload Stranding (`App.tsx`, `game.ts`, `engine.test.ts`)** — Never persist mid-enemy-turn or pending `forceEndTurn` combat states to `localStorage` (persist only stable player-turn / screen-transition snapshots, finish/abort cleanly on `onGoTitle`, and auto-resolve `combat.forceEndTurn` in `deserializeSave`).
+> **Status Legend:** `[ ]` Not started · `[~]` In progress · `[x]` Done
+> **Workflow Rule:** Every UI/gameplay/data milestone must pass build + tests + independent QA (`VERDICT: PASS`, 0 issues) before marking `[x]`.
 
 ---
 
-## S1 — Severe
+## 1. Thorough Renaming (Commercial Launch Prep)
+Goal: Replace all distinctive Slay the Spire 1+2 IP names with original Soulslay dark-gothic / paperverse lore before commercial release. Keep generic English words (*Strike*, *Defend*, *Bash*, *Anchor*, *Cleave*, etc.).
 
-- [done@2026-12-27 15:56] **2. Display `selfStatus` Buffs (`Thorns` / `Strength`) on Combined Enemy Intent Badges (`CombatScreen.tsx`)** — Render `intent.selfStatus` sigil/amount alongside `damage` and `block` on all 22 combined enemy intents so players are never blindsided by Thorns or Strength buffs.
-- [done@2026-12-27 15:58] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)** — Emit `status_applied` VFX + combat log for enemy-applied debuffs & self-buffs in `resolveSingleEnemyTurn`, and emit `heal` VFX + log when `Regen` heals the player in `beginPlayerTurn`.
-- [done@2026-12-27 16:00] **4. Route `ignoreBlock: true` Damage to `totalUnblockableDmg` in `computeLiveCardMetrics` (`combat.ts`, `engine.test.ts`)** — Ensure `nb_spectral_lance` and `rg_radiant_lance` ignore enemy Block when computing `isLethal`.
-- [done@2026-12-27 16:02] **5. Delete Zero-Stack `strength`, `dexterity`, and `focus_orb` Entries in `addStatus` (`combat.ts`, `engine.test.ts`)** — When `next === 0`, delete the key from the status map (while still allowing negative values `< 0`) so bogus `0` status pills never linger on unit plates.
-- [done@2026-12-27 16:04] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)** — Gate `showLethal` on `isCardPlayableInCombat(combat, focusedCardInst, registry)` so 0-energy unplayable AoE/attack cards never flash false `LETHAL` badges.
-- [done@2026-12-27 16:06] **7. Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards (`CombatScreen.tsx`)** — Replace `descriptionOverride` with `liveMetrics={computeLiveCardMetrics(...)}` so dragged and choice-modal cards preserve dynamic energy costs and green/red boost/nerf highlighting.
+- [x] **1.1 Naming Audit & Glossary (`design/renaming_plan.md`)**
+  - Audited 721 player-facing entries across `src/data/`, `glossary.ts`, `mapGen.ts`, `CombatScreen.tsx`, and `attributes.ts`; produced cohesive dark-gothic replacement glossary in `design/renaming_plan.md`.
+- [x] **1.2 Apply Renames Across Data, UI & Design Docs**
+  - Renamed all classes, biomes, enemies/bosses, relics, events, statuses/keywords, cards, engine combat logs/toasts, and updated all 834 unit tests (`0` failures). Preserved Strike-synergy names (`Opening Strike`, `Starfall Strike`, `Tempest Strike`) and all internal IDs/art paths.
+- [x] **1.3 Verification**
+  - Zero leftover StS/Estus names in player-facing UI/DOM/SVG; `npm run build` clean; `vitest run` **834/834** passed; Independent Playwright QA (`1280×800` & `900×540`) **VERDICT: PASS (0 issues)**.
 
 ---
 
-## S2 — Medium / Polish
+## 2. Paper Cardboard Style for Buttons & UI (*Book of Demons* "Dark Paperverse" Hybrid)
+Goal: Replace flat vector/CSS "officeware" controls with tactile physical craft-paper & dark corrugated cardboard UI matching `bg_outskirts.webp` (borrowing *Book of Demons* physical craft principles while staying in Soulslay's dark gothic palette).
 
-- [done@2026-12-27 16:08] **8. Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`)** — Pass `modalOpen` (or use `stopImmediatePropagation` / top-modal guard) so `Escape` closes only the topmost overlay.
-- [done@2026-12-27 16:12] **9. Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop (`OverlayScreens.tsx`)** — Show owned-relic merge indicator + `formatRelicDescription(def, nextLevel)` in `RewardScreen` and `ShopScreen` before claiming/buying.
+- [x] **2.1 Update Art Bible (`design/art_style_cardboard.md`)**
+  - Documented "Dark Paperverse" UI craft rules, 4 physical cardboard UI textures, tactile lift/press physics, and combat HUD papercraft rules in `design/art_style_cardboard.md`.
+- [ ] **2.2 Generate Physical Cardboard UI Textures (`src/public/art/ui/`)**
+  - `ui_btn_cardstock_9slice.webp` — Dark charcoal/umber corrugated cardstock button plate with hand-cut edges & brass brad corners.
+  - `ui_end_turn_wax_seal.webp` — Heavy embossed crimson wax-seal / die-cut cardstock token for the combat `End Turn` button.
+  - `ui_back_bookmark.webp` — Folded dark kraft-paper ribbon / notched bookmark tab for top-left `Back` buttons.
+  - `ui_dialog_folio.webp` — Pinned deckled parchment / dark layered folio frame for unified modals, events, rewards, and bonfire overlays.
+- [ ] **2.3 Refactor Shared UI Components & Combat HUD**
+  - Wire generated textures into `DialogPrimitives.tsx`, `styles.css`, `CombatScreen.tsx` (`End Turn`, energy orb, HP/status bars, intent badges), `BonfireScreen.tsx`, `OverlayScreens.tsx`, and `TitleScreen.tsx` (Menu).
+  - Add tactile press/hover physics (paper lift shadow on hover, depressed shadow + 1–2px settle on active press).
+- [ ] **2.4 Independent Playwright QA**
+  - Verify all screens at `1280×800` and `900×540` (zero text/brad overlaps, readable contrast, crisp edges) until **0 issues**.
+
+---
+
+## 3. Full True Physical Layered Cardboard Art Conversion (Active)
+Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realistic_v1/` · Progress: `img_repo/cardboard_progress.json`
+
+- [x] **3.0 Vertical Slice (16 assets — Approved)** — 6 Heroes, 2 Enemies, 4 Relics (`dream_catcher` wired into `RELIC_ART_IDS`), 4 Cards.
+- [~] **3.1 Wave 1 — Enemies & Bosses (37/57 done, 20 remaining)** — 29 converted in `task-2672` (`51` total assets done in `cardboard_progress.json`); paused cleanly on image quota reset (~4h32m), auto-resume timer scheduled.
+- [ ] **3.2 Wave 2 — Relics (127 remaining of 131)** — Generate & process all remaining relics, then wire all newly generated relic IDs into `RELIC_ART_IDS` in `src/ui/components/GameIcons.tsx`.
+- [ ] **3.3 Wave 3 — Cards (211 remaining of 215)** — Generate 4:3 layered cardboard shadowbox dioramas (`400×300` WebP) for all remaining cards.
+- [ ] **3.4 Wave 4 — Backgrounds & Final Polish**
+  - Audit remaining 13 battle backgrounds against `bg_outskirts.webp`.
+  - Optional: polish `hero_regent.webp` lower-shin green-screen bounce tint.
+  - Contact-sheet visual QA for each wave, update `img_repo/INDEX.md`, run `npm run build` + `vitest run`, bump `VERSION`, and commit/push.
+
+---
+
+<details>
+<summary>Archive: Completed Round 6 Master Quality & Engineering Work Log (9/9 Done)</summary>
+
+- [done@2026-12-27 15:54] **1. Fix Mid-Enemy-Turn Autosave Corruption & `forceEndTurn` Reload Stranding (`App.tsx`, `game.ts`, `engine.test.ts`)**
+- [done@2026-12-27 15:56] **2. Display `selfStatus` Buffs (`Thorns` / `Strength`) on Combined Enemy Intent Badges (`CombatScreen.tsx`)**
+- [done@2026-12-27 15:58] **3. Emit Floating VFX & Combat Log on Enemy Debuffs, Enemy Self-Buffs, and Player Regen (`combat.ts`, `engine.test.ts`)**
+- [done@2026-12-27 16:00] **4. Route `ignoreBlock: true` Damage to `totalUnblockableDmg` in `computeLiveCardMetrics` (`combat.ts`, `engine.test.ts`)**
+- [done@2026-12-27 16:02] **5. Delete Zero-Stack `strength`, `dexterity`, and `focus_orb` Entries in `addStatus` (`combat.ts`, `engine.test.ts`)**
+- [done@2026-12-27 16:04] **6. Suppress `LETHAL` Badge on Unplayable Cards (`CombatScreen.tsx`)**
+- [done@2026-12-27 16:06] **7. Pass `liveMetrics` to Floating Dragged Cards & Choice Overlay Cards (`CombatScreen.tsx`)**
+- [done@2026-12-27 16:08] **8. Prevent Stacked `Escape` Handlers from Closing Two Overlays at Once (`App.tsx`, `BonfireScreen.tsx`, `OverlayScreens.tsx`)**
+- [done@2026-12-27 16:12] **9. Preview Merged Relic Level & Effect on Duplicate Drops in Reward & Shop (`OverlayScreens.tsx`)**
+
+</details>

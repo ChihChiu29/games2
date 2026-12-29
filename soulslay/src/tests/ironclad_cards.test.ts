@@ -30,7 +30,7 @@ describe('Ironclad Card: Molten Fist (ic_molten_fist) [REWORK]', () => {
   it('exists in content registry with correct base and upgraded specs', () => {
     const cardDef = CONTENT_REGISTRY.cards['ic_molten_fist'];
     expect(cardDef).toBeDefined();
-    expect(cardDef?.name).toBe('Molten Fist');
+    expect(cardDef?.name).toBe('Cinder Gauntlet');
     expect(cardDef?.cost).toBe(1);
     expect(cardDef?.type).toBe('attack');
     expect(cardDef?.rarity).toBe('common');
@@ -1487,7 +1487,7 @@ describe('Ironclad Card: Crimson Mantle (ic_crimson_mantle) [REWORK]', () => {
   it('exists in content registry with correct base and upgraded specs', () => {
     const cardDef = CONTENT_REGISTRY.cards['ic_crimson_mantle'];
     expect(cardDef).toBeDefined();
-    expect(cardDef?.name).toBe('Crimson Mantle');
+    expect(cardDef?.name).toBe('Blood Shroud');
     expect(cardDef?.cost).toBe(1);
     expect(cardDef?.type).toBe('power');
     expect(cardDef?.rarity).toBe('rare');
@@ -2607,7 +2607,7 @@ describe('Ironclad Card: Fire Breathing (ic_fire_breathing) [NEW]', () => {
   it('exists in content registry with correct base and upgraded specs', () => {
     const cardDef = CONTENT_REGISTRY.cards['ic_fire_breathing'];
     expect(cardDef).toBeDefined();
-    expect(cardDef?.name).toBe('Fire Breathing');
+    expect(cardDef?.name).toBe('Cinder Breath');
     expect(cardDef?.cost).toBe(1);
     expect(cardDef?.type).toBe('power');
     expect(cardDef?.rarity).toBe('uncommon');
@@ -2621,9 +2621,9 @@ describe('Ironclad Card: Fire Breathing (ic_fire_breathing) [NEW]', () => {
 
     const baseResolved = resolveCard({ uid: 'fb_b', defId: 'ic_fire_breathing', upgrades: 0 }, cardDef!);
     const upgResolved = resolveCard({ uid: 'fb_u', defId: 'ic_fire_breathing', upgrades: 1 }, cardDef!);
-    expect(baseResolved.name).toBe('Fire Breathing');
+    expect(baseResolved.name).toBe('Cinder Breath');
     expect(baseResolved.cost).toBe(1);
-    expect(upgResolved.name).toBe('Fire Breathing+');
+    expect(upgResolved.name).toBe('Cinder Breath+');
     expect(upgResolved.cost).toBe(1);
     expect(upgResolved.description).toBe('Whenever you draw a Status or Curse card, deal 10 damage to ALL enemies.');
     expect(upgResolved.effects).toEqual([
@@ -2633,7 +2633,7 @@ describe('Ironclad Card: Fire Breathing (ic_fire_breathing) [NEW]', () => {
     expect(canUpgradeCard({ uid: 'fb_u', defId: 'ic_fire_breathing', upgrades: 1 }, cardDef!)).toBe(false);
 
     const keywords = getCardKeywords(cardDef!).map((k) => k.title);
-    expect(keywords).toContain('Fire Breathing');
+    expect(keywords).toContain('Cinder Breath');
   });
 
   it('has semantic card art that adheres to type safety rules (no weapon art on power)', () => {
@@ -3093,7 +3093,7 @@ describe('Ironclad Card: Infernal Blade (ic_infernal_blade) [NEW]', () => {
   it('exists in content registry with correct base and upgraded specs', () => {
     const cardDef = CONTENT_REGISTRY.cards['ic_infernal_blade'];
     expect(cardDef).toBeDefined();
-    expect(cardDef?.name).toBe('Infernal Blade');
+    expect(cardDef?.name).toBe('Brimstone Edge');
     expect(cardDef?.cost).toBe(1);
     expect(cardDef?.type).toBe('skill');
     expect(cardDef?.rarity).toBe('uncommon');
@@ -3101,7 +3101,7 @@ describe('Ironclad Card: Infernal Blade (ic_infernal_blade) [NEW]', () => {
     expect(cardDef?.target).toBe('self');
     expect(cardDef?.exhaust).toBe(true);
     expect(cardDef?.description).toBe(
-      'Add a random Ironclad Attack to your hand. It costs 0 this turn. Exhaust.',
+      'Add a random Ashen Knight Attack to your hand. It costs 0 this turn. Exhaust.',
     );
     expect(cardDef?.effects).toEqual([
       { kind: 'add_random_card_to_hand', cardType: 'attack', archetype: 'vanguard', zeroCostThisTurn: true },
@@ -3112,7 +3112,7 @@ describe('Ironclad Card: Infernal Blade (ic_infernal_blade) [NEW]', () => {
     expect(upgResolved.cost).toBe(0);
     expect(upgResolved.exhaust).toBe(true);
     expect(upgResolved.description).toBe(
-      'Add a random Ironclad Attack to your hand. It costs 0 this turn. Exhaust.',
+      'Add a random Ashen Knight Attack to your hand. It costs 0 this turn. Exhaust.',
     );
     expect(upgResolved.effects).toEqual([
       { kind: 'add_random_card_to_hand', cardType: 'attack', archetype: 'vanguard', zeroCostThisTurn: true },

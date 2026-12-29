@@ -1,15 +1,15 @@
 import type { ClassDef } from '../engine/types';
 
 /**
- * Full Slay the Spire 1 + Slay the Spire 2 Playable Roster (6 Classes)
+ * Soulslay Playable Roster (6 Classes)
  */
 export const CLASSES: Record<string, ClassDef> = {
   ironclad: {
     id: 'ironclad',
-    name: 'The Ironclad',
-    title: 'Soldiers of the Dying Flame (StS 1 & 2)',
+    name: 'The Ashen Knight',
+    title: 'Ember-forged vanguard of blood, steel, and burnt oaths.',
     description:
-      'High Vitality, Endurance & Might. Masters heavy Iron strikes, Strength scaling, Exhaust pyres, and Burning Blood.',
+      'High Vitality, Endurance & Might. Masters heavy Iron strikes, Strength scaling, Exhaust pyres, and Ember Heart.',
     baseHp: 68,
     startingSouls: 60,
     startingAttributes: {
@@ -40,10 +40,10 @@ export const CLASSES: Record<string, ClassDef> = {
   },
   silent: {
     id: 'silent',
-    name: 'The Silent',
-    title: 'Huntress of the Foglands (StS 1 & 2)',
+    name: 'The Hollow Thief',
+    title: 'Shrouded cutthroat of venoms, throwing blades, and sleight of hand.',
     description:
-      'High Insight, Luck & Arcana. Wields 0-cost Shiv flurries, deadly Poison clouds, Weak debuffs, and Ring of the Snake.',
+      'High Insight, Luck & Arcana. Wields 0-cost Shiv flurries, deadly Poison clouds, Weak debuffs, and Viper Signet.',
     baseHp: 58,
     startingSouls: 75,
     startingAttributes: {
@@ -76,10 +76,10 @@ export const CLASSES: Record<string, ClassDef> = {
   },
   defect: {
     id: 'defect',
-    name: 'The Defect',
-    title: 'Awakened Automaton (StS 1 & 2)',
+    name: 'The Clockwork Relic',
+    title: 'Cracked reliquary automaton channeling tempest, frost, and void orbs.',
     description:
-      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), auto-channels 1 Lightning orb each turn (Turn 2+), and starts with Cracked Core.',
+      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), auto-channels 1 Lightning orb each turn (Turn 2+), and starts with Fractured Dynamo.',
     baseHp: 62,
     startingSouls: 65,
     startingAttributes: {
@@ -110,10 +110,10 @@ export const CLASSES: Record<string, ClassDef> = {
   },
   watcher: {
     id: 'watcher',
-    name: 'The Watcher',
-    title: 'Blind Arbiter of Stances (StS 1)',
+    name: 'The Blind Cantor',
+    title: 'Cloistered ascetic shifting stances between calm, wrath, and grace.',
     description:
-      'High Ward, Insight & Might. Flows between Calm, Wrath (2×), and Divinity (3×) via Mantra, starting with Pure Water.',
+      'High Ward, Insight & Might. Flows between Calm, Wrath (2×), and Divinity (3×) via Canticle, starting with Vesper Vial.',
     baseHp: 60,
     startingSouls: 70,
     startingAttributes: {
@@ -144,10 +144,10 @@ export const CLASSES: Record<string, ClassDef> = {
   },
   necrobinder: {
     id: 'necrobinder',
-    name: 'The Necrobinder',
-    title: 'Lich & Osty the Undying (StS 2)',
+    name: 'The Ossuary Binder',
+    title: 'Grave-warden commanding Marrow and the toll of Doom.',
     description:
-      'High Arcana & Ward. Stacks lethal Doom executions, starts combat with Osty (10 base Bone Armor), harvests Souls, and holds Bound Phylactery.',
+      'High Arcana & Ward. Stacks lethal Doom executions, starts combat with Marrow (10 base Bone Armor), harvests Souls, and holds Chained Ossuary.',
     baseHp: 56,
     startingSouls: 85,
     startingAttributes: {
@@ -178,10 +178,10 @@ export const CLASSES: Record<string, ClassDef> = {
   },
   regent: {
     id: 'regent',
-    name: 'The Regent',
-    title: 'Heir to the Astral Throne (StS 2)',
+    name: 'The Gilded Sovereign',
+    title: 'Crowned heir of fallen stars forging the Sunforged Blade.',
     description:
-      'High Focus, Might & Endurance. Gathers persistent cosmic Stars, forges the Sovereign Blade, and bears Divine Right.',
+      'High Focus, Might & Endurance. Gathers persistent cosmic Stars, forges the Sunforged Blade, and bears Gilded Charter.',
     baseHp: 64,
     startingSouls: 90,
     startingAttributes: {

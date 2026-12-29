@@ -5,7 +5,7 @@ export const REGENT_CARDS: CardDef[] = [
   // Starters (StS 2 Regent: Stars + Forge Sovereign Blade + Cosmic Authority)
   simpleAtk('rg_strike', 'Strike', 'starter', 'sovereign', 1, 6, 9, { vfx: 'oath' }),
   simpleBlock('rg_defend', 'Defend', 'starter', 'sovereign', 1, 5, 8),
-  makeCard('rg_falling_star', 'Falling Star', 'attack', 'starter', 'sovereign', 0, 'single_enemy',
+  makeCard('rg_falling_star', 'Cinder Comet', 'attack', 'starter', 'sovereign', 0, 'single_enemy',
     'Costs 2 Stars. Deal 7 damage. Apply 1 Weak and 1 Vulnerable.',
     [{ kind: 'damage', amount: 7 }, { kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }, { kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
     {
@@ -21,7 +21,7 @@ export const REGENT_CARDS: CardDef[] = [
     { upgraded: { description: 'Gain 3 Stars.', effects: [{ kind: 'gain_stars', amount: 3 }] } }),
 
   // Commons
-  makeCard('rg_gathering_light', 'Gathering Light', 'skill', 'common', 'sovereign', 1, 'self',
+  makeCard('rg_gathering_light', 'Kindling Aura', 'skill', 'common', 'sovereign', 1, 'self',
     'Gain 7 Block. Gain 1 Star.', [{ kind: 'block', amount: 7 }, { kind: 'gain_stars', amount: 1 }],
     { upgraded: { description: 'Gain 10 Block. Gain 2 Stars.', effects: [{ kind: 'block', amount: 10 }, { kind: 'gain_stars', amount: 2 }] } }),
   simpleAtk('rg_starlight_slash', 'Starlight Slash', 'common', 'sovereign', 1, 8, 11, {
@@ -29,15 +29,15 @@ export const REGENT_CARDS: CardDef[] = [
     desc: 'Deal 8 damage. Gain 1 Star.', upgDesc: 'Deal 11 damage. Gain 1 Star.',
   }),
   makeCard('rg_forge_hammer', 'Forge Hammer', 'skill', 'common', 'sovereign', 1, 'self',
-    'Forge +6 (summons/empowers Sovereign Blade).', [{ kind: 'forge_blade', amount: 6 }],
-    { upgraded: { description: 'Forge +9 Sovereign Blade.', effects: [{ kind: 'forge_blade', amount: 9 }] } }),
+    'Forge +6 (summons/empowers Sunforged Blade).', [{ kind: 'forge_blade', amount: 6 }],
+    { upgraded: { description: 'Forge +9 Sunforged Blade.', effects: [{ kind: 'forge_blade', amount: 9 }] } }),
   simpleAtk('rg_crown_strike', 'Crown Strike', 'common', 'sovereign', 1, 7, 10, {
     vfx: 'oath', extra: [{ kind: 'forge_blade', amount: 4 }],
-    desc: 'Deal 7 damage. Forge +4 Sovereign Blade.', upgDesc: 'Deal 10 damage. Forge +4 Sovereign Blade.',
+    desc: 'Deal 7 damage. Forge +4 Sunforged Blade.', upgDesc: 'Deal 10 damage. Forge +4 Sunforged Blade.',
   }),
   simpleBlock('rg_gilded_aegis', 'Gilded Aegis', 'common', 'sovereign', 1, 8, 11, {
     extra: [{ kind: 'forge_blade', amount: 3 }],
-    desc: 'Gain 8 Block. Forge +3 Sovereign Blade.', upgDesc: 'Gain 11 Block. Forge +3 Sovereign Blade.',
+    desc: 'Gain 8 Block. Forge +3 Sunforged Blade.', upgDesc: 'Gain 11 Block. Forge +3 Sunforged Blade.',
   }),
   simpleAtk('rg_solar_flare', 'Solar Flare', 'common', 'sovereign', 1, 6, 9, {
     all: true, vfx: 'fire', extra: [{ kind: 'gain_stars', amount: 1 }],
@@ -59,13 +59,13 @@ export const REGENT_CARDS: CardDef[] = [
   }),
 
   // Uncommons
-  makeCard('rg_royal_decree', 'Royal Decree', 'skill', 'uncommon', 'sovereign', 1, 'self',
+  makeCard('rg_royal_decree', 'Gilded Edict', 'skill', 'uncommon', 'sovereign', 1, 'self',
     'Gain 2 Stars. Draw 2 cards.', [{ kind: 'gain_stars', amount: 2 }, { kind: 'draw', amount: 2 }],
     { upgraded: { description: 'Gain 3 Stars. Draw 2 cards.', effects: [{ kind: 'gain_stars', amount: 3 }, { kind: 'draw', amount: 2 }] } }),
   makeCard('rg_furnace', 'Furnace', 'power', 'uncommon', 'sovereign', 1, 'self',
-    'Forge +8 Sovereign Blade. Gain 2 Strength.',
+    'Forge +8 Sunforged Blade. Gain 2 Strength.',
     [{ kind: 'forge_blade', amount: 8 }, { kind: 'apply_status', status: 'strength', amount: 2, target: 'self' }],
-    { upgraded: { description: 'Forge +12 Sovereign Blade. Gain 3 Strength.', effects: [{ kind: 'forge_blade', amount: 12 }, { kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }] } }),
+    { upgraded: { description: 'Forge +12 Sunforged Blade. Gain 3 Strength.', effects: [{ kind: 'forge_blade', amount: 12 }, { kind: 'apply_status', status: 'strength', amount: 3, target: 'self' }] } }),
   makeCard('rg_orbit', 'Orbit', 'power', 'uncommon', 'sovereign', 1, 'self',
     'Gain 3 Stars and 1 Energy.', [{ kind: 'gain_stars', amount: 3 }, { kind: 'gain_energy', amount: 1 }],
     { upgraded: { description: 'Gain 4 Stars and 2 Energy.', effects: [{ kind: 'gain_stars', amount: 4 }, { kind: 'gain_energy', amount: 2 }] } }),
@@ -76,9 +76,9 @@ export const REGENT_CARDS: CardDef[] = [
     'Deal 5 damage to a random enemy 3 times. Gain 2 Stars.',
     [{ kind: 'random_enemy_damage', amount: 5, times: 3 }, { kind: 'gain_stars', amount: 2 }],
     { vfxStyle: 'oath', upgraded: { description: 'Deal 7 damage to a random enemy 3 times. Gain 3 Stars.', effects: [{ kind: 'random_enemy_damage', amount: 7, times: 3 }, { kind: 'gain_stars', amount: 3 }] } }),
-  makeCard('rg_imperial_march', 'Imperial March', 'skill', 'uncommon', 'sovereign', 1, 'self',
-    'Gain 10 Block. Forge +6 Sovereign Blade.', [{ kind: 'block', amount: 10 }, { kind: 'forge_blade', amount: 6 }],
-    { upgraded: { description: 'Gain 14 Block. Forge +9 Sovereign Blade.', effects: [{ kind: 'block', amount: 14 }, { kind: 'forge_blade', amount: 9 }] } }),
+  makeCard('rg_imperial_march', 'Sovereign Advance', 'skill', 'uncommon', 'sovereign', 1, 'self',
+    'Gain 10 Block. Forge +6 Sunforged Blade.', [{ kind: 'block', amount: 10 }, { kind: 'forge_blade', amount: 6 }],
+    { upgraded: { description: 'Gain 14 Block. Forge +9 Sunforged Blade.', effects: [{ kind: 'block', amount: 14 }, { kind: 'forge_blade', amount: 9 }] } }),
   simpleAtk('rg_comet_crash', 'Comet Crash', 'uncommon', 'sovereign', 2, 16, 22, {
     vfx: 'fire', extra: [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'target' }],
     desc: 'Deal 16 damage. Apply 2 Vulnerable.', upgDesc: 'Deal 22 damage. Apply 2 Vulnerable.',
@@ -105,9 +105,9 @@ export const REGENT_CARDS: CardDef[] = [
     [{ kind: 'gain_stars', amount: 5 }, { kind: 'apply_status', status: 'strength', amount: 2, target: 'self' }, { kind: 'apply_status', status: 'dexterity', amount: 2, target: 'self' }],
     { upgraded: { cost: 1 } }),
   makeCard('rg_genesis', 'Genesis', 'power', 'rare', 'sovereign', 2, 'self',
-    'Forge +15 Sovereign Blade. Gain 3 Stars.',
+    'Forge +15 Sunforged Blade. Gain 3 Stars.',
     [{ kind: 'forge_blade', amount: 15 }, { kind: 'gain_stars', amount: 3 }],
-    { upgraded: { description: 'Forge +22 Sovereign Blade. Gain 4 Stars.', effects: [{ kind: 'forge_blade', amount: 22 }, { kind: 'gain_stars', amount: 4 }] } }),
+    { upgraded: { description: 'Forge +22 Sunforged Blade. Gain 4 Stars.', effects: [{ kind: 'forge_blade', amount: 22 }, { kind: 'gain_stars', amount: 4 }] } }),
   makeCard('rg_dominion', 'Dominion', 'skill', 'rare', 'sovereign', 2, 'self',
     'Gain 20 Block, 3 Stars, and draw 3 cards. Exhaust.',
     [{ kind: 'block', amount: 20 }, { kind: 'gain_stars', amount: 3 }, { kind: 'draw', amount: 3 }],

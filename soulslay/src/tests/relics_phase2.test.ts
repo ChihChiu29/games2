@@ -205,7 +205,7 @@ describe('Happy Flower Relic (`happy_flower`)', () => {
     const def = CONTENT_REGISTRY.relics['happy_flower'];
     expect(def).toBeDefined();
     expect(def.id).toBe('happy_flower');
-    expect(def.name).toBe('Happy Flower');
+    expect(def.name).toBe('Sunlit Bloom');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onTurnStart');
@@ -253,7 +253,7 @@ describe('Happy Flower Relic (`happy_flower`)', () => {
     expect(state.combat?.turn).toBe(3);
     expect(state.combat?.energy).toBe((state.combat?.maxEnergy ?? 3) + 1);
     expect(state.relics.find((r) => r.defId === 'happy_flower')?.counter).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes('Happy Flower: +1 Energy.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Sunlit Bloom: +1 Energy.'))).toBe(true);
     expect(state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'happy_flower')).toBe(true);
 
     // Turn 4: counter 0 -> 1, normal energy
@@ -287,7 +287,7 @@ describe('Happy Flower Relic (`happy_flower`)', () => {
     expect(state.combat?.turn).toBe(1);
     expect(state.relics.find((r) => r.defId === 'happy_flower')?.counter).toBe(0);
     expect(state.combat?.energy).toBe((state.combat?.maxEnergy ?? 3) + 1);
-    expect(state.combat?.log.some((l) => l.includes('Happy Flower: +1 Energy.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Sunlit Bloom: +1 Energy.'))).toBe(true);
   });
 
   it('scales Energy gain across Lv.1 to Lv.5 ([1, 1, 2, 2, 3])', () => {
@@ -303,7 +303,7 @@ describe('Happy Flower Relic (`happy_flower`)', () => {
       expect(state.combat?.energy).toBe((state.combat?.maxEnergy ?? 3) + expectedValues[i]);
       expect(state.relics.find((r) => r.defId === 'happy_flower')?.counter).toBe(0);
       expect(
-        state.combat?.log.some((l) => l.includes(`Happy Flower: +${expectedValues[i]} Energy.`)),
+        state.combat?.log.some((l) => l.includes(`Sunlit Bloom: +${expectedValues[i]} Energy.`)),
       ).toBe(true);
     }
   });
@@ -318,7 +318,7 @@ describe('Happy Flower Relic (`happy_flower`)', () => {
     state = moveToNode(state, node, CONTENT_REGISTRY);
     expect(state.combat?.energy).toBe(state.combat?.maxEnergy);
     expect(state.relics.find((r) => r.defId === 'happy_flower')?.counter).toBe(2);
-    expect(state.combat?.log.some((l) => l.includes('Happy Flower'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Sunlit Bloom'))).toBe(false);
 
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat?.energy).toBe(state.combat?.maxEnergy);
@@ -580,7 +580,7 @@ describe('The Boot Relic (`the_boot`)', () => {
     const def = CONTENT_REGISTRY.relics['the_boot'];
     expect(def).toBeDefined();
     expect(def.id).toBe('the_boot');
-    expect(def.name).toBe('The Boot');
+    expect(def.name).toBe('Iron Sabaton');
     expect(def.rarity).toBe('common');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('passive');
@@ -621,7 +621,7 @@ describe('The Boot Relic (`the_boot`)', () => {
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'the_boot'),
     ).toBe(true);
-    expect(state.combat!.log.some((l) => l.includes('The Boot'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes('Iron Sabaton'))).toBe(true);
 
     // 2. Partial block: 6 Attack damage vs 5 Block -> 1 unblocked -> increased to 5
     state.combat!.enemies[0].hp = 100;
@@ -818,7 +818,7 @@ describe('The Boot Relic (`the_boot`)', () => {
     expect(unequipped.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'the_boot')).toBe(
       false,
     );
-    expect(unequipped.combat!.log.some((l) => l.includes('The Boot'))).toBe(false);
+    expect(unequipped.combat!.log.some((l) => l.includes('Iron Sabaton'))).toBe(false);
   });
 
   it('predicts isLethal accurately in computeLiveCardMetrics for < val, partial Block, multi-hit, and Corrupt Heart cap', () => {
@@ -959,7 +959,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
     const def = CONTENT_REGISTRY.relics['gremlin_horn'];
     expect(def).toBeDefined();
     expect(def.id).toBe('gremlin_horn');
-    expect(def.name).toBe('Gremlin Horn');
+    expect(def.name).toBe("Imp's Trumpet");
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onEnemyKilled');
@@ -999,7 +999,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'gremlin_horn'),
     ).toBe(true);
     expect(
-      state.combat?.log.some((l) => l.includes('Gremlin Horn: +1 Energy, drew 1 card(s).')),
+      state.combat?.log.some((l) => l.includes("Imp's Trumpet: +1 Energy, drew 1 card(s).")),
     ).toBe(true);
   });
 
@@ -1015,7 +1015,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
       expect(state.combat?.hand.length).toBe(expectedDraws[i]);
       expect(
         state.combat?.log.some((l) =>
-          l.includes(`Gremlin Horn: +1 Energy, drew ${expectedDraws[i]} card(s).`),
+          l.includes(`Imp's Trumpet: +1 Energy, drew ${expectedDraws[i]} card(s).`),
         ),
       ).toBe(true);
     }
@@ -1041,7 +1041,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
     noDrawState = playCardAction(noDrawState, 'gh_strike', 'gh_e1', CONTENT_REGISTRY);
     expect(noDrawState.combat?.energy).toBe(3);
     expect(noDrawState.combat?.hand.length).toBe(0);
-    expect(noDrawState.combat?.log.some((l) => l.includes('Gremlin Horn: +1 Energy.'))).toBe(true);
+    expect(noDrawState.combat?.log.some((l) => l.includes("Imp's Trumpet: +1 Energy."))).toBe(true);
     expect(
       noDrawState.combat?.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'gremlin_horn',
@@ -1058,7 +1058,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
     expect(fullHandState.combat?.energy).toBe(3);
     expect(fullHandState.combat?.hand.length).toBe(10);
     expect(
-      fullHandState.combat?.log.some((l) => l.includes('Gremlin Horn: +1 Energy, drew 1 card(s).')),
+      fullHandState.combat?.log.some((l) => l.includes("Imp's Trumpet: +1 Energy, drew 1 card(s).")),
     ).toBe(true);
   });
 
@@ -1108,7 +1108,7 @@ describe('Gremlin Horn Relic (`gremlin_horn`)', () => {
     expect(unequipped.combat?.enemies[0].hp).toBe(0);
     expect(unequipped.combat?.energy).toBe(2); // 3 - 1, no +1
     expect(unequipped.combat?.hand.length).toBe(0);
-    expect(unequipped.combat?.log.some((l) => l.includes('Gremlin Horn'))).toBe(false);
+    expect(unequipped.combat?.log.some((l) => l.includes("Imp's Trumpet"))).toBe(false);
     expect(
       unequipped.combat?.vfxQueue.some(
         (v) => v.kind === 'relic_proc' && v.relicId === 'gremlin_horn',
@@ -1157,7 +1157,7 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
     const def = CONTENT_REGISTRY.relics['horn_cleat'];
     expect(def).toBeDefined();
     expect(def.id).toBe('horn_cleat');
-    expect(def.name).toBe('Horn Cleat');
+    expect(def.name).toBe('Brass Bollard');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onTurnStart');
@@ -1188,7 +1188,7 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat?.turn).toBe(2);
     expect(state.combat?.block).toBe(14);
-    expect(state.combat?.log.some((l: string) => l.includes('Horn Cleat: Gain 14 Block'))).toBe(true);
+    expect(state.combat?.log.some((l: string) => l.includes('Brass Bollard: Gain 14 Block'))).toBe(true);
     expect(
       state.combat?.vfxQueue.some((v: any) => v.kind === 'relic_proc' && v.relicId === 'horn_cleat'),
     ).toBe(true);
@@ -1202,7 +1202,7 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
     stateTurn3 = endTurnAction(stateTurn3, CONTENT_REGISTRY); // turn 3
     expect(stateTurn3.combat?.turn).toBe(3);
     expect(stateTurn3.combat?.block).toBe(0);
-    expect(stateTurn3.combat?.log.filter((l: string) => l.includes('Horn Cleat')).length).toBe(1);
+    expect(stateTurn3.combat?.log.filter((l: string) => l.includes('Brass Bollard')).length).toBe(1);
   });
 
   it('verifies Unmovable, dexterity, frail and first card block doubling edge cases', () => {
@@ -1236,13 +1236,13 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
     expect(run.combat?.turn).toBe(1);
     const combat2StartBlock = run.combat?.block ?? 0;
     expect(typeof combat2StartBlock).toBe('number');
-    expect(run.combat?.log.some((l: string) => l.includes('Horn Cleat'))).toBe(false);
+    expect(run.combat?.log.some((l: string) => l.includes('Brass Bollard'))).toBe(false);
 
     // Combat 2 Turn 2: triggers again
     run = endTurnAction(run, CONTENT_REGISTRY);
     expect(run.combat?.turn).toBe(2);
     expect(run.combat?.block).toBe(14);
-    expect(run.combat?.log.filter((l: string) => l.includes('Horn Cleat')).length).toBe(1);
+    expect(run.combat?.log.filter((l: string) => l.includes('Brass Bollard')).length).toBe(1);
   });
 
   it('scales block across Lv.1 to Lv.5 ([14, 19, 25, 32, 40]) and supports duplicate merging', () => {
@@ -1256,7 +1256,7 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
       expect(state.combat?.block).toBe(expectedBlocks[i]);
       expect(
         state.combat?.log.some((l: string) =>
-          l.includes(`Horn Cleat: Gain ${expectedBlocks[i]} Block`),
+          l.includes(`Brass Bollard: Gain ${expectedBlocks[i]} Block`),
         ),
       ).toBe(true);
     }
@@ -1280,7 +1280,7 @@ describe('Horn Cleat Relic (`horn_cleat`)', () => {
     unequipped = endTurnAction(unequipped, CONTENT_REGISTRY);
     expect(unequipped.combat?.turn).toBe(2);
     expect(unequipped.combat?.block).toBe(0);
-    expect(unequipped.combat?.log.some((l: string) => l.includes('Horn Cleat'))).toBe(false);
+    expect(unequipped.combat?.log.some((l: string) => l.includes('Brass Bollard'))).toBe(false);
     expect(
       unequipped.combat?.vfxQueue.some((v: any) => v.kind === 'relic_proc' && v.relicId === 'horn_cleat'),
     ).toBe(false);
@@ -1311,7 +1311,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
     const def = CONTENT_REGISTRY.relics['ink_bottle'];
     expect(def).toBeDefined();
     expect(def.id).toBe('ink_bottle');
-    expect(def.name).toBe('Ink Bottle');
+    expect(def.name).toBe("Scribe's Inkwell");
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onCardPlayed');
@@ -1367,7 +1367,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ink_bottle'),
     ).toBe(true);
-    expect(state.combat?.log.some((l) => l.includes('Ink Bottle: Drew 1 card(s).'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes("Scribe's Inkwell: Drew 1 card(s)."))).toBe(true);
 
     state = playCardAction(state, 'ib_11', state.combat!.enemies[0].uid, CONTENT_REGISTRY);
     expect(state.relics.find((r) => r.defId === 'ink_bottle')?.counter).toBe(1);
@@ -1414,7 +1414,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
     state = playCardAction(state, 'c2_3', undefined, CONTENT_REGISTRY);
     expect(state.relics.find((r) => r.defId === 'ink_bottle')?.counter).toBe(0);
     expect(state.combat?.hand.map((c) => c.uid)).toEqual(['c2_drawn']);
-    expect(state.combat?.log.some((l) => l.includes('Ink Bottle: Drew 1 card(s).'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes("Scribe's Inkwell: Drew 1 card(s)."))).toBe(true);
   });
 
   it('scales draw count across Lv.1 to Lv.5 ([1, 1, 2, 2, 3]) and supports duplicate merging', () => {
@@ -1428,7 +1428,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
       expect(state.relics.find((r) => r.defId === 'ink_bottle')?.counter).toBe(0);
       expect(state.combat?.hand.length).toBe(expectedDraws[i]);
       expect(
-        state.combat?.log.some((l) => l.includes(`Ink Bottle: Drew ${expectedDraws[i]} card(s).`)),
+        state.combat?.log.some((l) => l.includes(`Scribe's Inkwell: Drew ${expectedDraws[i]} card(s).`)),
       ).toBe(true);
     }
 
@@ -1468,7 +1468,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
     expect(fullHandState.relics.find((r) => r.defId === 'ink_bottle')?.counter).toBe(0);
     expect(fullHandState.combat?.hand.length).toBe(10);
     expect(
-      fullHandState.combat?.log.some((l) => l.includes('Ink Bottle: Drew 1 card(s).')),
+      fullHandState.combat?.log.some((l) => l.includes("Scribe's Inkwell: Drew 1 card(s).")),
     ).toBe(true);
 
     // 3. Undefined counter starts from 0 (undefined -> 1)
@@ -1513,7 +1513,7 @@ describe('Ink Bottle Relic (`ink_bottle`)', () => {
     expect(state.relics.find((r) => r.defId === 'ink_bottle')?.counter).toBe(9);
     expect(state.combat?.hand.length).toBe(0);
     expect(state.combat?.drawPile.length).toBe(drawPileBefore);
-    expect(state.combat?.log.some((l) => l.includes('Ink Bottle'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes("Scribe's Inkwell"))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ink_bottle'),
     ).toBe(false);
@@ -1662,7 +1662,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state.combat?.enemies[0].hp).toBe(50);
     expect(state.combat?.enemies[1].hp).toBe(0);
     expect(state.combat?.enemies[2].hp).toBe(50);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife'))).toBe(false);
 
     // Skill 3: triggers Letter Opener (5 damage to all living enemies)
     state = playCardAction(state, 'lo_sk_2', undefined, CONTENT_REGISTRY);
@@ -1670,7 +1670,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state.combat?.enemies[0].hp).toBe(45);
     expect(state.combat?.enemies[1].hp).toBe(0);
     expect(state.combat?.enemies[2].hp).toBe(45);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))).toBe(true);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'letter_opener'),
     ).toBe(true);
@@ -1705,7 +1705,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     // Only 2 skills played this turn (Strike deals 7 damage with Ironclad's +1 Strength; Inflame is Power)
     expect(state.combat?.skillsPlayedThisTurn).toBe(2);
     expect(state.combat?.enemies[0].hp).toBe(43);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife'))).toBe(false);
 
     // End turn and start Turn 2 -> skillsPlayedThisTurn resets to 0
     state.combat!.enemies[0].currentIntent = { type: 'defend', block: 0, label: 'Idle' };
@@ -1750,7 +1750,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
       expect(state.combat?.enemies[1].hp).toBe(50 - expectedDmg[i]);
       expect(
         state.combat?.log.some((l) =>
-          l.includes(`Letter Opener: Dealt ${expectedDmg[i]} damage to ALL enemies.`),
+          l.includes(`Silver Paperknife: Dealt ${expectedDmg[i]} damage to ALL enemies.`),
         ),
       ).toBe(true);
     }
@@ -1839,7 +1839,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state.combat?.skillsPlayedThisTurn).toBe(3);
     expect(state.combat?.enemies[0].hp).toBe(50);
     expect(state.combat?.enemies[1].hp).toBe(50);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife'))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'letter_opener'),
     ).toBe(false);
@@ -1857,7 +1857,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     state = playCardAction(state, 'c1_sk_0', undefined, CONTENT_REGISTRY);
     state = playCardAction(state, 'c1_sk_1', undefined, CONTENT_REGISTRY);
     expect(state.combat?.skillsPlayedThisTurn).toBe(2);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife'))).toBe(false);
 
     // Win Combat 1 via Attack
     state = playCardAction(state, 'c1_fin_atk', state.combat!.enemies[0].uid, CONTENT_REGISTRY);
@@ -1883,7 +1883,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     state = playCardAction(state, 'c2_sk_0', undefined, CONTENT_REGISTRY);
     expect(state.combat?.skillsPlayedThisTurn).toBe(1);
     expect(state.combat?.enemies[0].hp).toBe(50);
-    expect(state.combat?.log.some((l) => l.includes('Letter Opener'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Silver Paperknife'))).toBe(false);
 
     // 2nd Skill -> no proc; 3rd Skill -> triggers Letter Opener normally
     state = playCardAction(state, 'c2_sk_1', undefined, CONTENT_REGISTRY);
@@ -1894,7 +1894,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state.combat?.skillsPlayedThisTurn).toBe(3);
     expect(state.combat?.enemies[0].hp).toBe(45);
     expect(
-      state.combat?.log.filter((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))
+      state.combat?.log.filter((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))
         .length,
     ).toBe(1);
   });
@@ -1915,7 +1915,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state1.combat?.enemies[0].hp).toBe(45);
     expect(state1.combat?.enemies[1].hp).toBe(45);
     expect(
-      state1.combat?.log.filter((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))
+      state1.combat?.log.filter((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))
         .length,
     ).toBe(1);
 
@@ -1936,7 +1936,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(state2.combat?.enemies[0].hp).toBe(45);
     expect(state2.combat?.enemies[1].hp).toBe(45);
     expect(
-      state2.combat?.log.filter((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))
+      state2.combat?.log.filter((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))
         .length,
     ).toBe(1);
 
@@ -1962,7 +1962,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(choice1.combat?.enemies[0].hp).toBe(45);
     expect(choice1.combat?.enemies[1].hp).toBe(45);
     expect(
-      choice1.combat?.log.filter((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))
+      choice1.combat?.log.filter((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))
         .length,
     ).toBe(1);
 
@@ -1990,7 +1990,7 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
     expect(choice2.combat?.enemies[0].hp).toBe(45);
     expect(choice2.combat?.enemies[1].hp).toBe(45);
     expect(
-      choice2.combat?.log.filter((l) => l.includes('Letter Opener: Dealt 5 damage to ALL enemies.'))
+      choice2.combat?.log.filter((l) => l.includes('Silver Paperknife: Dealt 5 damage to ALL enemies.'))
         .length,
     ).toBe(1);
   });
@@ -2021,7 +2021,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(57); // 45 + 12
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone: Healed 12 HP.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration: Healed 12 HP.'))).toBe(true);
     expect(state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'meat_on_the_bone')).toBe(true);
   });
 
@@ -2036,7 +2036,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(60);
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
   });
 
   it('does NOT trigger when meat_on_the_bone is unequipped', () => {
@@ -2050,7 +2050,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(40);
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
   });
 
   it('scales healing across duplicate copies (Lv.1 to Lv.5: 12, 17, 23, 30, 40)', () => {
@@ -2069,7 +2069,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
       state = endTurnAction(state, CONTENT_REGISTRY);
       const expectedHeal = expectedValues[i];
       expect(state.hp).toBe(40 + expectedHeal);
-      expect(state.combat?.log.some((l) => l.includes(`Meat on the Bone: Healed ${expectedHeal} HP.`))).toBe(true);
+      expect(state.combat?.log.some((l) => l.includes(`Traveler's Ration: Healed ${expectedHeal} HP.`))).toBe(true);
     }
   });
 
@@ -2084,7 +2084,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(20); // capped at maxHp
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone: Healed 10 HP.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration: Healed 10 HP.'))).toBe(true);
   });
 
   it('tests exact 50% boundary and odd maxHp flooring (50/100 heals, 51/100 does not; 40/81 heals, 41/81 does not)', () => {
@@ -2140,7 +2140,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
   });
 
   it('verifies cross-combat persistence across multiple combats', () => {
@@ -2178,8 +2178,8 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(54); // Burning Blood healed 6, Meat on the Bone condition became false after BB
-    expect(state.combat?.log.some((l) => l.includes('Burning Blood'))).toBe(true);
-    expect(state.combat?.log.some((l) => l.includes('Meat on the Bone'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Ember Heart'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
   });
 
   it('supports duplicate merging via addRelicToState', () => {
@@ -2220,7 +2220,7 @@ describe('Mercury Hourglass Relic (`mercury_hourglass`)', () => {
     for (const e of state.combat!.enemies) {
       expect(e.hp).toBe(e.maxHp - 3);
     }
-    expect(state.combat?.log.some((l) => l.includes('Mercury Hourglass: Dealt 3 non-attack damage to ALL enemies.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Quicksilver Glass: Dealt 3 non-attack damage to ALL enemies.'))).toBe(true);
 
     // End turn 1, which ends player turn, runs enemy turn, and starts player turn 2
     state = endTurnAction(state, CONTENT_REGISTRY);
@@ -2239,7 +2239,7 @@ describe('Mercury Hourglass Relic (`mercury_hourglass`)', () => {
     for (const e of state.combat!.enemies) {
       expect(e.hp).toBe(e.maxHp);
     }
-    expect(state.combat?.log.some((l) => l.includes('Mercury Hourglass'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Quicksilver Glass'))).toBe(false);
   });
 
   it('scales damage across duplicate copies (Lv.1 to Lv.5: 3, 5, 7, 10, 14)', () => {
@@ -2256,7 +2256,7 @@ describe('Mercury Hourglass Relic (`mercury_hourglass`)', () => {
       for (const e of state.combat!.enemies) {
         expect(e.hp).toBe(e.maxHp - expectedDmg);
       }
-      expect(state.combat?.log.some((l) => l.includes(`Mercury Hourglass: Dealt ${expectedDmg} non-attack damage to ALL enemies.`))).toBe(true);
+      expect(state.combat?.log.some((l) => l.includes(`Quicksilver Glass: Dealt ${expectedDmg} non-attack damage to ALL enemies.`))).toBe(true);
     }
   });
 
@@ -2291,7 +2291,7 @@ describe('Mummified Hand Relic (`mummified_hand`)', () => {
     const def = CONTENT_REGISTRY.relics['mummified_hand'];
     expect(def).toBeDefined();
     expect(def.id).toBe('mummified_hand');
-    expect(def.name).toBe('Mummified Hand');
+    expect(def.name).toBe('Embalmed Claw');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -2343,7 +2343,7 @@ describe('Mummified Hand Relic (`mummified_hand`)', () => {
     const bludgeon = state.combat!.hand.find((c) => c.uid === 'b1')!;
     expect(bludgeon.turnCostOverride).toBe(0);
     expect(getEffectiveCardCost(state.combat!, bludgeon, CONTENT_REGISTRY.cards['ic_bludgeon'], state)).toBe(0);
-    expect(state.combat!.log.some((l) => l.includes('Mummified Hand: Bludgeon costs 0 this turn.'))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes('Embalmed Claw: Shattermaul costs 0 this turn.'))).toBe(true);
     expect(state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'mummified_hand')).toBe(true);
 
     // Now playable even with 0 Energy remaining
@@ -2421,7 +2421,7 @@ describe('Mummified Hand Relic (`mummified_hand`)', () => {
     s1.combat!.hand = [{ uid: 'p1', defId: 'ic_inflame', upgrades: 0 }];
     s1 = playCardAction(s1, 'p1', undefined, CONTENT_REGISTRY);
     expect(s1.combat!.hand.length).toBe(0);
-    expect(s1.combat!.log.some((l) => l.includes('Mummified Hand'))).toBe(false);
+    expect(s1.combat!.log.some((l) => l.includes('Embalmed Claw'))).toBe(false);
     expect(s1.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'mummified_hand')).toBe(false);
 
     // Only ineligible cards in hand
@@ -2439,7 +2439,7 @@ describe('Mummified Hand Relic (`mummified_hand`)', () => {
     for (const c of s2.combat!.hand) {
       expect(c.turnCostOverride).toBeUndefined();
     }
-    expect(s2.combat!.log.some((l) => l.includes('Mummified Hand'))).toBe(false);
+    expect(s2.combat!.log.some((l) => l.includes('Embalmed Claw'))).toBe(false);
     expect(s2.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'mummified_hand')).toBe(false);
   });
 
@@ -2662,7 +2662,7 @@ describe('Strike Dummy Relic (`strike_dummy`)', () => {
     const def = CONTENT_REGISTRY.relics['strike_dummy'];
     expect(def).toBeDefined();
     expect(def.id).toBe('strike_dummy');
-    expect(def.name).toBe('Strike Dummy');
+    expect(def.name).toBe('Straw Pell');
     expect(def.rarity).toBe('uncommon');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('passive');
@@ -3192,7 +3192,7 @@ describe('Dead Branch Relic (`dead_branch`)', () => {
     const def = CONTENT_REGISTRY.relics['dead_branch'];
     expect(def).toBeDefined();
     expect(def.id).toBe('dead_branch');
-    expect(def.name).toBe('Dead Branch');
+    expect(def.name).toBe('Withered Bough');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBe(true);
     expect(def.hook).toBe('onCardExhausted');
@@ -3241,7 +3241,7 @@ describe('Dead Branch Relic (`dead_branch`)', () => {
       expect(addedDef.type).not.toBe('curse');
       expect(addedDef.type).not.toBe('status');
 
-      expect(state.combat?.log.some((l) => l.includes(`Dead Branch: Added ${addedDef.name} to your hand.`))).toBe(true);
+      expect(state.combat?.log.some((l) => l.includes(`Withered Bough: Added ${addedDef.name} to your hand.`))).toBe(true);
       expect(
         state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'dead_branch'),
       ).toBe(true);
@@ -3275,7 +3275,7 @@ describe('Dead Branch Relic (`dead_branch`)', () => {
     state = playCardAction(state, 'db_sr_full', undefined, CONTENT_REGISTRY);
     expect(state.combat?.hand.length).toBe(10);
     expect(state.combat?.hand.some((c) => c.uid === 'db_draw_10')).toBe(true);
-    expect(state.combat?.log.some((l) => l.includes('Dead Branch'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Withered Bough'))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'dead_branch'),
     ).toBe(false);
@@ -3339,7 +3339,7 @@ describe('Dead Branch Relic (`dead_branch`)', () => {
     expect(state.combat?.turn).toBe(2);
     expect(state.combat?.exhaustPile.map((c) => c.uid)).toEqual(['db_dazed']);
     expect(state.combat?.discardPile.map((c) => c.uid)).toEqual(['db_stk']);
-    expect(state.combat?.log.some((l) => l.includes('Dead Branch: Added'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Withered Bough: Added'))).toBe(true);
     // 1 Dead Branch card retained into Turn 2 + 5 drawn at Turn 2 start = 6 cards
     expect(state.combat?.hand.length).toBe(6);
   });
@@ -3351,7 +3351,7 @@ describe('Dead Branch Relic (`dead_branch`)', () => {
 
     expect(state.combat?.exhaustPile.map((c) => c.uid)).toEqual(['db_un_sr']);
     expect(state.combat?.hand.length).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes('Dead Branch'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Withered Bough'))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'dead_branch'),
     ).toBe(false);
@@ -3550,7 +3550,7 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
     const def = CONTENT_REGISTRY.relics['captains_wheel'];
     expect(def).toBeDefined();
     expect(def.id).toBe('captains_wheel');
-    expect(def.name).toBe("Captain's Wheel");
+    expect(def.name).toBe("Helmsman's Wheel");
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onTurnStart');
@@ -3581,13 +3581,13 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat!.turn).toBe(2);
     expect(state.combat!.block).toBe(0);
-    expect(state.combat!.log.some((l) => l.includes("Captain's Wheel"))).toBe(false);
+    expect(state.combat!.log.some((l) => l.includes("Helmsman's Wheel"))).toBe(false);
 
     // End turn 2 -> start turn 3 (Captain's Wheel triggers!)
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat!.turn).toBe(3);
     expect(state.combat!.block).toBe(18);
-    expect(state.combat!.log.some((l) => l.includes("Captain's Wheel: +18 Block."))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes("Helmsman's Wheel: +18 Block."))).toBe(true);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'captains_wheel'),
     ).toBe(true);
@@ -3606,7 +3606,7 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
       expect(state.combat?.turn).toBe(3);
       expect(state.combat?.block).toBe(expectedValues[i]);
       expect(
-        state.combat?.log.some((l) => l.includes(`Captain's Wheel: +${expectedValues[i]} Block.`)),
+        state.combat?.log.some((l) => l.includes(`Helmsman's Wheel: +${expectedValues[i]} Block.`)),
       ).toBe(true);
     }
   });
@@ -3617,7 +3617,7 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat?.turn).toBe(3);
     expect(state.combat?.block).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes("Captain's Wheel"))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes("Helmsman's Wheel"))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'captains_wheel'),
     ).toBe(false);
@@ -3635,7 +3635,7 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
     state = endTurnAction(state, CONTENT_REGISTRY); // Turn 4
     expect(state.combat?.turn).toBe(4);
     expect(state.combat?.block).toBe(0);
-    expect(state.combat?.log.filter((l) => l.includes("Captain's Wheel")).length).toBe(1); // Only fired once on turn 3
+    expect(state.combat?.log.filter((l) => l.includes("Helmsman's Wheel")).length).toBe(1); // Only fired once on turn 3
   });
 
   it('persists across multiple combats correctly', () => {
@@ -3685,7 +3685,7 @@ describe("Captain's Wheel Relic (`captains_wheel`)", () => {
     expect(state.combat?.result).toBe('victory');
     // Captain's Wheel must NOT grant block or emit relic_proc after combat ended
     expect(state.combat?.block).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes("Captain's Wheel"))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes("Helmsman's Wheel"))).toBe(false);
   });
 
   it('interacts correctly with Buffer, Intangible, Juggernaut, Dex/Frail neutrality, unmovable, and duplicate merging', () => {
@@ -3743,7 +3743,7 @@ describe('Fossilized Helix Relic (`fossilized_helix`)', () => {
     const def = CONTENT_REGISTRY.relics['fossilized_helix'];
     expect(def).toBeDefined();
     expect(def.id).toBe('fossilized_helix');
-    expect(def.name).toBe('Fossilized Helix');
+    expect(def.name).toBe('Petrified Spiral');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBattleStart');
@@ -3758,14 +3758,14 @@ describe('Fossilized Helix Relic (`fossilized_helix`)', () => {
     for (let i = 0; i < copyThresholds.length; i++) {
       const state = setupFossilizedHelixCombat(42, copyThresholds[i], true);
       expect(state.combat!.playerStatuses.buffer).toBe(expectedValues[i]);
-      expect(state.combat!.log.some((l) => l.includes(`Fossilized Helix: +${expectedValues[i]} Buffer.`))).toBe(true);
+      expect(state.combat!.log.some((l) => l.includes(`Petrified Spiral: +${expectedValues[i]} Buffer.`))).toBe(true);
     }
   });
 
   it('does NOT grant Buffer when fossilized_helix is unequipped', () => {
     const state = setupFossilizedHelixCombat(42, 1, false);
     expect(state.combat!.playerStatuses.buffer ?? 0).toBe(0);
-    expect(state.combat!.log.some((l) => l.includes('Fossilized Helix'))).toBe(false);
+    expect(state.combat!.log.some((l) => l.includes('Petrified Spiral'))).toBe(false);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'fossilized_helix'),
     ).toBe(false);
@@ -3840,7 +3840,7 @@ describe('Ice Cream Relic (`ice_cream`)', () => {
     const def = CONTENT_REGISTRY.relics['ice_cream'];
     expect(def).toBeDefined();
     expect(def.id).toBe('ice_cream');
-    expect(def.name).toBe('Ice Cream');
+    expect(def.name).toBe('Frost Chalice');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([1, 1, 1, 1, 1]);
@@ -3879,7 +3879,7 @@ describe('Ice Cream Relic (`ice_cream`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat!.turn).toBe(2);
     expect(state.combat!.energy).toBe(maxEnergy * 2);
-    expect(state.combat!.log.some((l) => l.includes(`Ice Cream: Conserved ${maxEnergy} Energy.`))).toBe(true);
+    expect(state.combat!.log.some((l) => l.includes(`Frost Chalice: Conserved ${maxEnergy} Energy.`))).toBe(true);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ice_cream'),
     ).toBe(true);
@@ -3903,7 +3903,7 @@ describe('Ice Cream Relic (`ice_cream`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat!.turn).toBe(2);
     expect(state.combat!.energy).toBe(maxEnergy);
-    expect(state.combat!.log.some((l) => l.includes('Ice Cream'))).toBe(false);
+    expect(state.combat!.log.some((l) => l.includes('Frost Chalice'))).toBe(false);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ice_cream'),
     ).toBe(false);
@@ -3918,7 +3918,7 @@ describe('Ice Cream Relic (`ice_cream`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat!.turn).toBe(2);
     expect(state.combat!.energy).toBe(maxEnergy);
-    expect(state.combat!.log.some((l) => l.includes('Ice Cream'))).toBe(false);
+    expect(state.combat!.log.some((l) => l.includes('Frost Chalice'))).toBe(false);
     expect(
       state.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'ice_cream'),
     ).toBe(false);
@@ -3983,7 +3983,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
     const def = CONTENT_REGISTRY.relics['incense_burner'];
     expect(def).toBeDefined();
     expect(def.id).toBe('incense_burner');
-    expect(def.name).toBe('Incense Burner');
+    expect(def.name).toBe('Thurible Censer');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onTurnStart');
@@ -4033,7 +4033,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
     expect(state.combat?.turn).toBe(6);
     expect(state.relics.find((r) => r.defId === 'incense_burner')?.counter).toBe(0);
     expect(state.combat?.playerStatuses.intangible).toBe(1);
-    expect(state.combat?.log.some((l) => l.includes('Incense Burner: Gained 1 Intangible.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Thurible Censer: Gained 1 Intangible.'))).toBe(true);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'incense_burner'),
     ).toBe(true);
@@ -4071,7 +4071,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
     expect(state.combat?.turn).toBe(1);
     expect(state.relics.find((r) => r.defId === 'incense_burner')?.counter).toBe(0);
     expect(state.combat?.playerStatuses.intangible).toBe(1);
-    expect(state.combat?.log.some((l) => l.includes('Incense Burner: Gained 1 Intangible.'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Thurible Censer: Gained 1 Intangible.'))).toBe(true);
   });
 
   it('scales turn threshold across Lv.1 to Lv.5 ([6, 5, 5, 4, 4])', () => {
@@ -4094,7 +4094,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
       expect(state.combat?.turn).toBe(threshold);
       expect(state.relics.find((r) => r.defId === 'incense_burner')?.counter).toBe(0);
       expect(state.combat?.playerStatuses.intangible).toBe(1);
-      expect(state.combat?.log.some((l) => l.includes('Incense Burner: Gained 1 Intangible.'))).toBe(true);
+      expect(state.combat?.log.some((l) => l.includes('Thurible Censer: Gained 1 Intangible.'))).toBe(true);
     }
   });
 
@@ -4103,7 +4103,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
 
     expect(state.combat?.playerStatuses.intangible ?? 0).toBe(0);
     expect(state.relics.find((r) => r.defId === 'incense_burner')?.counter).toBe(5);
-    expect(state.combat?.log.some((l) => l.includes('Incense Burner'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Thurible Censer'))).toBe(false);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'incense_burner'),
     ).toBe(false);
@@ -4112,7 +4112,7 @@ describe('Incense Burner Relic (`incense_burner`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.combat?.playerStatuses.intangible ?? 0).toBe(0);
     expect(state.relics.find((r) => r.defId === 'incense_burner')?.counter).toBe(5);
-    expect(state.combat?.log.some((l) => l.includes('Incense Burner'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes('Thurible Censer'))).toBe(false);
   });
 
   it('handles edge cases: undefined counter, addRelicToState init/merge, threshold overshoot on upgrade, and Intangible stacking', () => {
@@ -4187,7 +4187,7 @@ describe('Lizard Tail Relic (`lizard_tail`)', () => {
     const def = CONTENT_REGISTRY.relics['lizard_tail'];
     expect(def).toBeDefined();
     expect(def.id).toBe('lizard_tail');
-    expect(def.name).toBe('Lizard Tail');
+    expect(def.name).toBe('Shedded Tail');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBe(true);
     expect(def.valuesByLevel).toEqual([50, 50, 50, 50, 50]);
@@ -4243,7 +4243,7 @@ describe('Lizard Tail Relic (`lizard_tail`)', () => {
     expect(state.stats.deaths).toBe(0);
     expect(state.bloodstain).toBeNull();
     expect(state.souls).toBe(120);
-    expect(state.combat?.log.some((l) => l.includes('Lizard Tail: Revived with 40 HP!'))).toBe(true);
+    expect(state.combat?.log.some((l) => l.includes('Shedded Tail: Revived with 40 HP!'))).toBe(true);
     expect(
       state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'lizard_tail'),
     ).toBe(true);
@@ -4501,7 +4501,7 @@ describe('Lizard Tail Relic (`lizard_tail`)', () => {
     expect(comboState.combat?.playerStatuses.strength).toBe(strBefore + 3); // Red Skull Lv.1 activated
     expect(comboState.combat?.block).toBe(3); // Self-Forming Clay onHpLost fired -> granted 3 Block on Turn 2
     expect(
-      comboState.combat?.log.some((l) => l.includes('Self-Forming Clay: Gain 3 Block next turn.')),
+      comboState.combat?.log.some((l) => l.includes('Living Loam: Gain 3 Block next turn.')),
     ).toBe(true);
     expect(comboState.combat?.enemies[0].hp).toBe(493); // Player Thorns (7) retaliated
     expect(comboState.combat?.result).toBe('ongoing');
@@ -5074,7 +5074,7 @@ describe('Tungsten Rod Relic (`tungsten_rod`)', () => {
   it('has correct metadata, rarity, description, Lv.1..Lv.5 scaling [1,1,2,2,3], and duplicate merging', () => {
     const def = CONTENT_REGISTRY.relics['tungsten_rod'];
     expect(def).toBeDefined();
-    expect(def.name).toBe('Tungsten Rod');
+    expect(def.name).toBe('Leadened Rod');
     expect(def.rarity).toBe('rare');
     expect(def.nonScalable).toBeFalsy();
     expect(def.hook).toBe('passive');
@@ -5117,7 +5117,7 @@ describe('Tungsten Rod Relic (`tungsten_rod`)', () => {
     stateFloor = endTurnAction(stateFloor, CONTENT_REGISTRY);
     expect(stateFloor.hp).toBe(100);
     expect(
-      stateFloor.combat?.log.some((l) => l.includes('Tungsten Rod: Reduced HP loss from 1 to 0.')),
+      stateFloor.combat?.log.some((l) => l.includes('Leadened Rod: Reduced HP loss from 1 to 0.')),
     ).toBe(true);
 
     // Non-attack sources in applyDamageToPlayer: Poison, Enemy Thorns, Beat of Death, Burn
@@ -5174,7 +5174,7 @@ describe('Tungsten Rod Relic (`tungsten_rod`)', () => {
     ).toBe(true);
     expect(
       stateToriiCombo.combat?.log.some((l) =>
-        l.includes('Tungsten Rod: Reduced HP loss from 1 to 0.'),
+        l.includes('Leadened Rod: Reduced HP loss from 1 to 0.'),
       ),
     ).toBe(true);
 
@@ -5211,7 +5211,7 @@ describe('Tungsten Rod Relic (`tungsten_rod`)', () => {
     expect(statePartialZero.combat?.playerStatuses.plated_armor).toBe(4);
     expect(
       statePartialZero.combat?.log.some((l) =>
-        l.includes('Tungsten Rod: Reduced HP loss from 1 to 0.'),
+        l.includes('Leadened Rod: Reduced HP loss from 1 to 0.'),
       ),
     ).toBe(true);
 
@@ -5576,7 +5576,7 @@ describe('Tungsten Rod Relic (`tungsten_rod`)', () => {
         (v) => v.kind === 'relic_proc' && v.relicId === 'tungsten_rod',
       ),
     ).toBe(false);
-    expect(stateAtk.combat?.log.some((l) => l.includes('Tungsten Rod'))).toBe(false);
+    expect(stateAtk.combat?.log.some((l) => l.includes('Leadened Rod'))).toBe(false);
 
     let stateSelf = setupTungstenCombat(502, 11, false);
     stateSelf.combat!.hand = [{ uid: 'tr_bl_un', defId: 'ic_bloodletting', upgrades: 0 }];

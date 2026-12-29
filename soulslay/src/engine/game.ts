@@ -760,7 +760,7 @@ export function restAtBonfire(prevState: GameState, registry?: ContentRegistry):
   const state = cloneState(prevState);
   const equippedRelics = getEquippedRelics(state);
   if (equippedRelics.some((r) => r.defId === 'coffee_dripper')) {
-    state.toast = 'Coffee Dripper: You can no longer Rest at Bonfires.';
+    state.toast = 'Bitter Alembic: You can no longer Rest at Bonfires.';
     return state;
   }
   state.hp = state.maxHp;
@@ -882,7 +882,7 @@ export function upgradeCardAtBonfire(
 ): GameState {
   const state = cloneState(prevState);
   if (getEquippedRelics(state).some((r) => r.defId === 'fusion_hammer')) {
-    state.toast = 'Fusion Hammer: You can no longer Reinforce cards at Bonfires.';
+    state.toast = 'Sealed Mallet: You can no longer Reinforce cards at Bonfires.';
     return state;
   }
   const card = state.deck.find((c) => c.uid === cardUid);
@@ -919,7 +919,7 @@ export function purifyCardAtBonfire(
   const idx = state.deck.findIndex((c) => c.uid === cardUid);
   if (idx === -1) return state;
   if (state.deck[idx].defId === 'necronomicurse') {
-    state.toast = 'Necronomicurse cannot be purified from your deck.';
+    state.toast = 'Ashbound Curse cannot be purified from your deck.';
     return state;
   }
   state.souls -= cost;
@@ -1357,7 +1357,7 @@ export function purifyCardAtShop(
   const idx = state.deck.findIndex((c) => c.uid === cardUid);
   if (idx === -1) return state;
   if (state.deck[idx].defId === 'necronomicurse') {
-    state.toast = 'Necronomicurse cannot be purified from your deck.';
+    state.toast = 'Ashbound Curse cannot be purified from your deck.';
     return state;
   }
   state.souls -= cost;

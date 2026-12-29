@@ -8,25 +8,25 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_zap', 'Zap', 'skill', 'starter', 'arcane', 1, 'self',
     'Channel 1 Lightning orb.', [{ kind: 'channel_orb', orb: 'lightning' }],
     { upgraded: { cost: 0 } }),
-  makeCard('df_dualcast', 'Dualcast', 'skill', 'starter', 'arcane', 1, 'self',
+  makeCard('df_dualcast', 'Twin Discharge', 'skill', 'starter', 'arcane', 1, 'self',
     'Evoke your next Orb twice.', [{ kind: 'evoke_orb', count: 1, keep: true }, { kind: 'evoke_orb', count: 1 }],
     { upgraded: { cost: 0 } }),
 
   // Commons
-  simpleAtk('df_ball_lightning', 'Ball Lightning', 'common', 'arcane', 1, 7, 10, {
+  simpleAtk('df_ball_lightning', 'Arc Sphere', 'common', 'arcane', 1, 7, 10, {
     vfx: 'oath', extra: [{ kind: 'channel_orb', orb: 'lightning' }],
     desc: 'Deal 7 damage. Channel 1 Lightning.', upgDesc: 'Deal 10 damage. Channel 1 Lightning.',
   }),
   makeCard('df_barrage', 'Barrage', 'attack', 'common', 'arcane', 1, 'single_enemy',
     'Deal 4 damage for each Channeled Orb.', [{ kind: 'damage_per_orb', amount: 4 }],
     { vfxStyle: 'oath', upgraded: { description: 'Deal 6 damage for each Channeled Orb.', effects: [{ kind: 'damage_per_orb', amount: 6 }] } }),
-  simpleAtk('df_beam_cell', 'Beam Cell', 'common', 'arcane', 0, 3, 4, {
+  simpleAtk('df_beam_cell', 'Lens Flare', 'common', 'arcane', 0, 3, 4, {
     vfx: 'oath',
     extra: [{ kind: 'apply_status', status: 'vulnerable', amount: 1, target: 'target' }],
     upgExtra: [{ kind: 'apply_status', status: 'vulnerable', amount: 2, target: 'target' }],
     desc: 'Deal 3 damage. Apply 1 Vulnerable.', upgDesc: 'Deal 4 damage. Apply 2 Vulnerable.',
   }),
-  simpleBlock('df_charge_battery', 'Charge Battery', 'common', 'arcane', 1, 7, 10, {
+  simpleBlock('df_charge_battery', 'Wind the Spring', 'common', 'arcane', 1, 7, 10, {
     extra: [{ kind: 'next_turn_energy', amount: 1 }],
     desc: 'Gain 7 Block. Next turn, gain 1 Energy.',
     upgDesc: 'Gain 10 Block. Next turn, gain 1 Energy.',
@@ -34,11 +34,11 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_claw', 'Claw', 'attack', 'common', 'arcane', 0, 'single_enemy',
     'Deal 3 damage. Increase all Claw damage by 2 this combat.', [{ kind: 'damage_claw', base: 3, scale: 2 }],
     { vfxStyle: 'pierce', upgraded: { description: 'Deal 5 damage. Increase all Claw damage by 2 this combat.', effects: [{ kind: 'damage_claw', base: 5, scale: 2 }] } }),
-  simpleAtk('df_cold_snap', 'Cold Snap', 'common', 'arcane', 1, 6, 9, {
+  simpleAtk('df_cold_snap', 'Rime Bite', 'common', 'arcane', 1, 6, 9, {
     vfx: 'oath', extra: [{ kind: 'channel_orb', orb: 'frost' }],
     desc: 'Deal 6 damage. Channel 1 Frost.', upgDesc: 'Deal 9 damage. Channel 1 Frost.',
   }),
-  simpleAtk('df_compile_driver', 'Compile Driver', 'common', 'arcane', 1, 7, 10, {
+  simpleAtk('df_compile_driver', 'Catalog Pulse', 'common', 'arcane', 1, 7, 10, {
     extra: [{ kind: 'draw_per_unique_orb' }],
     desc: 'Deal 7 damage. Draw 1 card for each unique Orb you have.',
     upgDesc: 'Deal 10 damage. Draw 1 card for each unique Orb you have.',
@@ -46,13 +46,13 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_coolheaded', 'Coolheaded', 'skill', 'common', 'arcane', 1, 'self',
     'Channel 1 Frost. Draw 1 card.', [{ kind: 'channel_orb', orb: 'frost' }, { kind: 'draw', amount: 1 }],
     { upgraded: { description: 'Channel 1 Frost. Draw 2 cards.', effects: [{ kind: 'channel_orb', orb: 'frost' }, { kind: 'draw', amount: 2 }] } }),
-  simpleAtk('df_go_for_the_eyes', 'Go for the Eyes', 'common', 'arcane', 0, 3, 4, {
+  simpleAtk('df_go_for_the_eyes', 'Blinding Spark', 'common', 'arcane', 0, 3, 4, {
     extra: [{ kind: 'if_enemy_attacking', then: [{ kind: 'apply_status', status: 'weak', amount: 1, target: 'target' }] }],
     upgExtra: [{ kind: 'if_enemy_attacking', then: [{ kind: 'apply_status', status: 'weak', amount: 2, target: 'target' }] }],
     desc: 'Deal 3 damage. If the enemy intends to attack, apply 1 Weak.',
     upgDesc: 'Deal 4 damage. If the enemy intends to attack, apply 2 Weak.',
   }),
-  makeCard('df_hologram', 'Hologram', 'skill', 'common', 'arcane', 1, 'self',
+  makeCard('df_hologram', 'Mirage Recall', 'skill', 'common', 'arcane', 1, 'self',
     'Gain 3 Block. Return a card from your discard pile to your hand. Exhaust.',
     [{ kind: 'block', amount: 3 }, { kind: 'fetch_card', from: 'discard', count: 1 }],
     { exhaust: true, upgraded: { exhaust: false, description: 'Gain 5 Block. Return a card from your discard pile to your hand.', effects: [{ kind: 'block', amount: 5 }, { kind: 'fetch_card', from: 'discard', count: 1 }] } }),
@@ -60,7 +60,7 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_recursion', 'Recursion', 'skill', 'common', 'arcane', 1, 'self',
     'Evoke your next Orb. Channel the Orb that was just Evoked.', [{ kind: 'recursion_orb' }],
     { upgraded: { cost: 0 } }),
-  simpleBlock('df_steam_barrier', 'Steam Barrier', 'common', 'arcane', 0, 6, 8, {
+  simpleBlock('df_steam_barrier', 'Venting Shield', 'common', 'arcane', 0, 6, 8, {
     desc: 'Gain 6 Block. Decrease this card\'s Block by 1 this combat.',
     upgDesc: 'Gain 8 Block. Decrease this card\'s Block by 1 this combat.',
   }),
@@ -69,24 +69,24 @@ export const DEFECT_CARDS: CardDef[] = [
     desc: 'Deal 15 damage. Reduce this card\'s cost by 1 this combat.',
     upgDesc: 'Deal 20 damage. Reduce this card\'s cost by 1 this combat.',
   }),
-  simpleAtk('df_sweeping_beam', 'Sweeping Beam', 'common', 'arcane', 1, 6, 9, {
+  simpleAtk('df_sweeping_beam', 'Arcing Ray', 'common', 'arcane', 1, 6, 9, {
     all: true, vfx: 'oath', extra: [{ kind: 'draw', amount: 1 }],
     desc: 'Deal 6 damage to ALL enemies. Draw 1 card.', upgDesc: 'Deal 9 damage to ALL enemies. Draw 1 card.',
   }),
-  makeCard('df_turbo', 'TURBO', 'skill', 'common', 'arcane', 0, 'self',
+  makeCard('df_turbo', 'Overwind', 'skill', 'common', 'arcane', 0, 'self',
     'Gain 2 Energy. Add a Void to discard.', [{ kind: 'gain_energy', amount: 2 }, { kind: 'add_card_to_discard', cardId: 'void_status' }],
     { upgraded: { description: 'Gain 3 Energy. Add a Void to discard.', effects: [{ kind: 'gain_energy', amount: 3 }, { kind: 'add_card_to_discard', cardId: 'void_status' }] } }),
 
   // Uncommons
-  makeCard('df_auto_shields', 'Auto-Shields', 'skill', 'uncommon', 'arcane', 1, 'self',
+  makeCard('df_auto_shields', 'Clockwork Ward', 'skill', 'uncommon', 'arcane', 1, 'self',
     'If you have no Block, gain 11 Block.', [{ kind: 'block_if_no_block', amount: 11 }],
     { upgraded: { description: 'If you have no Block, gain 15 Block.', effects: [{ kind: 'block_if_no_block', amount: 15 }] } }),
   makeCard('df_blizzard', 'Blizzard', 'attack', 'uncommon', 'arcane', 1, 'all_enemies',
     'Deal 2 damage to ALL enemies for each Frost Channeled this combat.',
     [{ kind: 'damage_per_frost_channeled', multiplier: 2 }],
     { vfxStyle: 'oath', upgraded: { description: 'Deal 3 damage to ALL enemies for each Frost Channeled this combat.', effects: [{ kind: 'damage_per_frost_channeled', multiplier: 3 }] } }),
-  simpleBlock('df_boot_sequence', 'Boot Sequence', 'uncommon', 'arcane', 0, 10, 13, { innate: true, exhaust: true, desc: 'Innate. Gain 10 Block. Exhaust.', upgDesc: 'Innate. Gain 13 Block. Exhaust.' }),
-  makeCard('df_capacitor', 'Capacitor', 'power', 'uncommon', 'arcane', 1, 'self',
+  simpleBlock('df_boot_sequence', 'First Chime', 'uncommon', 'arcane', 0, 10, 13, { innate: true, exhaust: true, desc: 'Innate. Gain 10 Block. Exhaust.', upgDesc: 'Innate. Gain 13 Block. Exhaust.' }),
+  makeCard('df_capacitor', 'Relic Vessel', 'power', 'uncommon', 'arcane', 1, 'self',
     'Gain 2 Orb slots.', [{ kind: 'gain_orb_slot', amount: 2 }],
     { upgraded: { description: 'Gain 3 Orb slots.', effects: [{ kind: 'gain_orb_slot', amount: 3 }] } }),
   makeCard('df_chaos', 'Chaos', 'skill', 'uncommon', 'arcane', 1, 'self',
@@ -102,10 +102,10 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_darkness', 'Darkness', 'skill', 'uncommon', 'arcane', 1, 'self',
     'Channel 1 Dark orb.', [{ kind: 'channel_orb', orb: 'dark' }],
     { upgraded: { description: 'Channel 2 Dark orbs.', effects: [{ kind: 'channel_orb', orb: 'dark', count: 2 }] } }),
-  makeCard('df_defragment', 'Defragment', 'power', 'uncommon', 'arcane', 1, 'self',
+  makeCard('df_defragment', 'Align the Gears', 'power', 'uncommon', 'arcane', 1, 'self',
     'Gain 1 Focus (boosts all Orbs).', [{ kind: 'apply_status', status: 'focus_orb', amount: 1, target: 'self' }],
     { upgraded: { description: 'Gain 2 Focus (boosts all Orbs).', effects: [{ kind: 'apply_status', status: 'focus_orb', amount: 2, target: 'self' }] } }),
-  simpleAtk('df_doom_and_gloom', 'Doom and Gloom', 'uncommon', 'arcane', 2, 10, 14, {
+  simpleAtk('df_doom_and_gloom', 'Umbral Surge', 'uncommon', 'arcane', 2, 10, 14, {
     all: true, vfx: 'doom', extra: [{ kind: 'channel_orb', orb: 'dark' }],
     desc: 'Deal 10 damage to ALL. Channel 1 Dark.', upgDesc: 'Deal 14 damage to ALL. Channel 1 Dark.',
   }),
@@ -113,7 +113,7 @@ export const DEFECT_CARDS: CardDef[] = [
     extra: [{ kind: 'apply_status', status: 'retain_hand', amount: 1, target: 'self' }],
     desc: 'Gain 13 Block. Retain your hand this turn.', upgDesc: 'Gain 16 Block. Retain your hand this turn.',
   }),
-  simpleAtk('df_ftl', 'FTL', 'uncommon', 'arcane', 0, 5, 6, {
+  simpleAtk('df_ftl', 'Flash Step', 'uncommon', 'arcane', 0, 5, 6, {
     extra: [{ kind: 'if_cards_played_lt', maxCount: 3, then: [{ kind: 'draw', amount: 1 }] }],
     upgExtra: [{ kind: 'if_cards_played_lt', maxCount: 4, then: [{ kind: 'draw', amount: 1 }] }],
     desc: 'Deal 5 damage. If you played fewer than 3 cards this turn, draw 1 card.',
@@ -129,10 +129,10 @@ export const DEFECT_CARDS: CardDef[] = [
   makeCard('df_overclock', 'Overclock', 'skill', 'uncommon', 'arcane', 0, 'self',
     'Draw 2 cards. Add a Burn to discard.', [{ kind: 'draw', amount: 2 }, { kind: 'add_card_to_discard', cardId: 'burn' }],
     { upgraded: { description: 'Draw 3 cards. Add a Burn to discard.', effects: [{ kind: 'draw', amount: 3 }, { kind: 'add_card_to_discard', cardId: 'burn' }] } }),
-  makeCard('df_rip_and_tear', 'Rip and Tear', 'attack', 'uncommon', 'arcane', 1, 'all_enemies',
+  makeCard('df_rip_and_tear', 'Rending Claws', 'attack', 'uncommon', 'arcane', 1, 'all_enemies',
     'Deal 7 damage to a random enemy twice.', [{ kind: 'random_enemy_damage', amount: 7, times: 2 }],
     { vfxStyle: 'slash', upgraded: { description: 'Deal 9 damage to a random enemy twice.', effects: [{ kind: 'random_enemy_damage', amount: 9, times: 2 }] } }),
-  makeCard('df_self_repair', 'Self Repair', 'power', 'uncommon', 'arcane', 1, 'self',
+  makeCard('df_self_repair', 'Clockwork Mend', 'power', 'uncommon', 'arcane', 1, 'self',
     'At the end of combat, heal 7 HP.', [{ kind: 'apply_status', status: 'self_repair', amount: 7, target: 'self' }],
     { upgraded: { description: 'At the end of combat, heal 10 HP.', effects: [{ kind: 'apply_status', status: 'self_repair', amount: 10, target: 'self' }] } }),
   makeCard('df_skim', 'Skim', 'skill', 'uncommon', 'arcane', 1, 'self',
@@ -146,37 +146,37 @@ export const DEFECT_CARDS: CardDef[] = [
     'Spend all Energy. Channel X Lightning orbs. Exhaust.',
     [{ kind: 'channel_orb', orb: 'lightning', xTimes: true }],
     { exhaust: true, isXCost: true, upgraded: { description: 'Spend all Energy. Channel X+1 Lightning orbs. Exhaust.', effects: [{ kind: 'channel_orb', orb: 'lightning', xTimes: true }, { kind: 'channel_orb', orb: 'lightning', count: 1 }] } }),
-  makeCard('df_reinforced_body', 'Reinforced Body', 'skill', 'uncommon', 'arcane', 0, 'self',
+  makeCard('df_reinforced_body', 'Riveted Hull', 'skill', 'uncommon', 'arcane', 0, 'self',
     'Spend all Energy. Gain 7 Block X times.',
     [{ kind: 'block', amount: 7, xTimes: true }],
     { isXCost: true, upgraded: { description: 'Spend all Energy. Gain 9 Block X times.', effects: [{ kind: 'block', amount: 9, xTimes: true }] } }),
 
   // Rares
-  simpleAtk('df_all_for_one', 'All for One', 'rare', 'arcane', 2, 10, 14, {
+  simpleAtk('df_all_for_one', 'Converge All', 'rare', 'arcane', 2, 10, 14, {
     extra: [{ kind: 'fetch_zero_cost_discard' }],
     desc: 'Deal 10 damage. Put ALL 0-cost cards from your discard pile into your hand.',
     upgDesc: 'Deal 14 damage. Put ALL 0-cost cards from your discard pile into your hand.',
   }),
-  makeCard('df_biased_cognition', 'Biased Cognition', 'power', 'rare', 'arcane', 1, 'self',
+  makeCard('df_biased_cognition', 'Overdrawn Mind', 'power', 'rare', 'arcane', 1, 'self',
     'Gain 4 Focus. At start of turn, lose 1 Focus.',
     [{ kind: 'apply_status', status: 'focus_orb', amount: 4, target: 'self' }, { kind: 'apply_status', status: 'bias', amount: 1, target: 'self' }],
     { upgraded: { description: 'Gain 5 Focus. At start of turn, lose 1 Focus.', effects: [{ kind: 'apply_status', status: 'focus_orb', amount: 5, target: 'self' }, { kind: 'apply_status', status: 'bias', amount: 1, target: 'self' }] } }),
   makeCard('df_buffer', 'Buffer', 'power', 'rare', 'arcane', 2, 'self',
     'Prevent the next time you would lose HP.', [{ kind: 'apply_status', status: 'buffer', amount: 1, target: 'self' }],
     { upgraded: { description: 'Prevent the next 2 times you would lose HP.', effects: [{ kind: 'apply_status', status: 'buffer', amount: 2, target: 'self' }] } }),
-  simpleAtk('df_core_surge', 'Core Surge', 'rare', 'arcane', 1, 11, 15, {
+  simpleAtk('df_core_surge', 'Dynamo Pulse', 'rare', 'arcane', 1, 11, 15, {
     exhaust: true, vfx: 'oath', extra: [{ kind: 'apply_status', status: 'artifact', amount: 1, target: 'self' }],
     desc: 'Deal 11 damage. Gain 1 Artifact. Exhaust.', upgDesc: 'Deal 15 damage. Gain 1 Artifact. Exhaust.',
   }),
-  makeCard('df_electrodynamics', 'Electrodynamics', 'power', 'rare', 'arcane', 2, 'self',
+  makeCard('df_electrodynamics', 'Storm Conduit', 'power', 'rare', 'arcane', 2, 'self',
     'Lightning now hits ALL enemies. Channel 2 Lightning.',
     [{ kind: 'apply_status', status: 'electro', amount: 1, target: 'self' }, { kind: 'channel_orb', orb: 'lightning', count: 2 }],
     { upgraded: { description: 'Lightning now hits ALL enemies. Channel 3 Lightning.', effects: [{ kind: 'apply_status', status: 'electro', amount: 1, target: 'self' }, { kind: 'channel_orb', orb: 'lightning', count: 3 }] } }),
-  simpleAtk('df_hyperbeam', 'Hyperbeam', 'rare', 'arcane', 2, 26, 34, {
+  simpleAtk('df_hyperbeam', 'Solar Discharge', 'rare', 'arcane', 2, 26, 34, {
     all: true, vfx: 'fire', extra: [{ kind: 'apply_status', status: 'focus_orb', amount: -3, target: 'self' }],
     desc: 'Deal 26 damage to ALL enemies. Lose 3 Focus.', upgDesc: 'Deal 34 damage to ALL enemies. Lose 3 Focus.',
   }),
-  simpleAtk('df_meteor_strike', 'Meteor Strike', 'rare', 'arcane', 5, 24, 30, {
+  simpleAtk('df_meteor_strike', 'Starfall Strike', 'rare', 'arcane', 5, 24, 30, {
     vfx: 'fire', extra: [{ kind: 'channel_orb', orb: 'plasma', count: 3 }],
     desc: 'Deal 24 damage. Channel 3 Plasma.', upgDesc: 'Deal 30 damage. Channel 3 Plasma.',
   }),
@@ -188,20 +188,20 @@ export const DEFECT_CARDS: CardDef[] = [
     'Choose a card from your draw pile and place it into your hand. Exhaust.',
     [{ kind: 'fetch_card', from: 'draw', count: 1 }],
     { exhaust: true, upgraded: { description: 'Choose 2 cards from your draw pile and place them into your hand. Exhaust.', effects: [{ kind: 'fetch_card', from: 'draw', count: 2 }] } }),
-  makeCard('df_echo_form', 'Echo Form', 'power', 'rare', 'arcane', 3, 'self',
+  makeCard('df_echo_form', 'Resonant Aspect', 'power', 'rare', 'arcane', 3, 'self',
     'Ethereal. The first card you play each turn is played twice.',
     [{ kind: 'apply_status', status: 'echo_form', amount: 1, target: 'self' }],
     { ethereal: true, upgraded: { ethereal: false, description: 'The first card you play each turn is played twice.' } }),
-  makeCard('df_thunder_strike', 'Thunder Strike', 'attack', 'rare', 'arcane', 3, 'all_enemies',
+  makeCard('df_thunder_strike', 'Tempest Strike', 'attack', 'rare', 'arcane', 3, 'all_enemies',
     'Deal 7 damage to a random enemy for each Lightning Channeled this combat.',
     [{ kind: 'damage_per_lightning_channeled', perHit: 7 }],
     { vfxStyle: 'oath', upgraded: { description: 'Deal 9 damage to a random enemy for each Lightning Channeled this combat.', effects: [{ kind: 'damage_per_lightning_channeled', perHit: 9 }] } }),
 
   // StS 2 Defect Additions
-  makeCard('df_tesla_coil', 'Tesla Coil', 'power', 'rare', 'arcane', 2, 'self',
+  makeCard('df_tesla_coil', 'Arc Spire', 'power', 'rare', 'arcane', 2, 'self',
     'At the start of your turn, Channel 1 Lightning.', [{ kind: 'apply_status', status: 'tesla_coil', amount: 1, target: 'self' }],
     { upgraded: { description: 'At the start of your turn, Channel 2 Lightning.', effects: [{ kind: 'apply_status', status: 'tesla_coil', amount: 2, target: 'self' }] } }),
-  simpleBlock('df_cryo_lock', 'Cryo Lock', 'uncommon', 'arcane', 1, 9, 13, {
+  simpleBlock('df_cryo_lock', 'Permafrost Seal', 'uncommon', 'arcane', 1, 9, 13, {
     extra: [{ kind: 'channel_orb', orb: 'frost' }],
     desc: 'Gain 9 Block. Channel 1 Frost.', upgDesc: 'Gain 13 Block. Channel 1 Frost.',
   }),

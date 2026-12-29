@@ -213,13 +213,13 @@ export const CARDS: Record<string, CardDef> = {
     archetype: 'vanguard',
     cost: 1,
     target: 'self',
-    description: 'Gain 2 Strength and 3 Metallicize (end-of-turn Block).',
+    description: 'Gain 2 Strength and 3 Ironclad Skin (end-of-turn Block).',
     effects: [
       { kind: 'apply_status', status: 'strength', amount: 2, target: 'self' },
       { kind: 'apply_status', status: 'metallicize', amount: 3, target: 'self' },
     ],
     upgraded: {
-      description: 'Gain 3 Strength and 4 Metallicize.',
+      description: 'Gain 3 Strength and 4 Ironclad Skin.',
       effects: [
         { kind: 'apply_status', status: 'strength', amount: 3, target: 'self' },
         { kind: 'apply_status', status: 'metallicize', amount: 4, target: 'self' },
@@ -583,7 +583,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   estus_sip: {
     id: 'estus_sip',
-    name: 'Estus Sip',
+    name: 'Cinder Draught',
     type: 'skill',
     rarity: 'rare',
     archetype: 'colorless',

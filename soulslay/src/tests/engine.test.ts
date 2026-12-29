@@ -1084,20 +1084,20 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const blockedWalk = updatePlayerPositionAction(run, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
     expect(blockedWalk.playerX).toBe(startX);
     expect(blockedWalk.playerY).toBe(startY);
-    expect(blockedWalk.toast).toContain('The Guardian');
+    expect(blockedWalk.toast).toContain('The Iron Bastion');
 
     // 2. Normal-mode Bonfire fast-travel & border-adjacent POI interaction across sealed borders are blocked
     const normalRun = { ...run, gameMode: 'normal' as const };
     const blockedWarp = interactWithNodeAction(normalRun, 'un_bonfire_south', CONTENT_REGISTRY);
     expect(blockedWarp.currentNodeId).toBe(run.currentNodeId);
-    expect(blockedWarp.toast).toContain('The Guardian');
+    expect(blockedWarp.toast).toContain('The Iron Bastion');
 
     const borderNormal = { ...normalRun, playerX: 1184, playerY: 1248 };
     expect(getNearbyInteractableNode(borderNormal)?.id).not.toBe('un_southeast_grove');
     const blockedEvent = interactWithNodeAction(borderNormal, 'un_southeast_grove', CONTENT_REGISTRY);
     expect(blockedEvent.screen).toBe('map');
     expect(blockedEvent.playerX).toBe(1184);
-    expect(blockedEvent.toast).toContain('The Guardian');
+    expect(blockedEvent.toast).toContain('The Iron Bastion');
 
     // Sealed bonfires across a border never auto-kindle from proximity (within POI_INTERACT_RADIUS)
     const borderBonfireRun = createNewRun('ironclad', 3770, CONTENT_REGISTRY);
@@ -1135,7 +1135,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     run.combat!.hand = [{ uid: 'kill_guard', defId: 'ic_strike', upgrades: 0 }];
     run = playCardAction(run, 'kill_guard', run.combat!.enemies[0].uid, CONTENT_REGISTRY);
     expect(run.screen).toBe('reward');
-    expect(run.reward?.regionUnlockedLabel).toContain('Overgrown Undercroft');
+    expect(run.reward?.regionUnlockedLabel).toContain('Bramble Catacombs');
     run = finishReward(run);
 
     // 4. Now walking into Region II succeeds!
@@ -2417,7 +2417,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const normalAttempt = updatePlayerPositionAction(normalRun, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);
     expect(normalAttempt.playerX).toBe(normalRun.playerX);
     expect(normalAttempt.playerY).toBe(normalRun.playerY);
-    expect(normalAttempt.toast).toContain('The Guardian');
+    expect(normalAttempt.toast).toContain('The Iron Bastion');
 
     // DEV mode bypasses Spectral Mist on foot and kindles the bonfire inside Region II
     const devWalk = updatePlayerPositionAction(devRun, reg2Bonfire.x, reg2Bonfire.y, CONTENT_REGISTRY);

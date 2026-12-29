@@ -285,10 +285,10 @@ function onCardExhausted(
     };
     if (combat.hand.length < 10) {
       combat.hand.push(copy);
-      combat.log.push('Necronomicurse returned a copy to your hand!');
+      combat.log.push('Ashbound Curse returned a copy to your hand!');
     } else {
       combat.discardPile.push(copy);
-      combat.log.push('Necronomicurse returned a copy to your discard pile (hand full)!');
+      combat.log.push('Ashbound Curse returned a copy to your discard pile (hand full)!');
     }
   }
   const fnp = combat.playerStatuses.feel_no_pain ?? 0;
@@ -326,7 +326,7 @@ function disposePlayedExhaustCard(
       combat.discardPile.push(card);
       pushVfx(state, combat, { kind: 'relic_proc', relicId: spoon.defId });
       const cardName = registry.cards[card.defId]?.name ?? card.defId;
-      combat.log.push(`${def?.name ?? 'Strange Spoon'}: ${cardName} was discarded instead of Exhausted.`);
+      combat.log.push(`${def?.name ?? 'Warped Ladle'}: ${cardName} was discarded instead of Exhausted.`);
       return;
     }
   }
@@ -1770,8 +1770,8 @@ function triggerRelics(
         addStatus(combat.playerStatuses, 'bone_armor', val);
         combat.log.push(
           def.effectKind === 'turn_start_bone_armor'
-            ? `${def.name}: Bolstered Osty (+${val} Bone Armor).`
-            : `${def.name}: Summoned Osty (+${val} HP).`,
+            ? `${def.name}: Bolstered Marrow (+${val} Bone Armor).`
+            : `${def.name}: Summoned Marrow (+${val} HP).`,
         );
         break;
       case 'add_miracle_start': {
@@ -2469,7 +2469,7 @@ function applyDamageToPlayer(
       }
       blocked += absorbed;
       dmg -= absorbed;
-      combat.log.push(`Osty intercepted ${absorbed} damage (${combat.ostyHp} Osty HP left).`);
+      combat.log.push(`Marrow intercepted ${absorbed} damage (${combat.ostyHp} Marrow HP left).`);
     }
     // Torii: reduce 2..5 unblocked Attack damage (after Block/Osty/Intangible) to 1 (before Buffer / Tungsten Rod).
     if (!isNonAttack && dmg >= 2) {
@@ -2618,7 +2618,7 @@ function checkCombatEnd(
       const def = registry.relics[lizardTail.defId];
       pushVfx(state, combat, { kind: 'relic_proc', relicId: lizardTail.defId });
       pushVfx(state, combat, { kind: 'heal', targetId: 'player', value: state.hp });
-      combat.log.push(`${def?.name ?? 'Lizard Tail'}: Revived with ${state.hp} HP!`);
+      combat.log.push(`${def?.name ?? 'Shedded Tail'}: Revived with ${state.hp} HP!`);
       syncRedSkull(state, combat, registry);
     }
   }
@@ -2934,7 +2934,7 @@ export function startCombat(
   if (getEquippedRelics(state).some((r) => r.defId === 'divine_destiny')) {
     combat.stars += 4;
     pushVfx(state, combat, { kind: 'relic_proc', relicId: 'divine_destiny' });
-    combat.log.push('Divine Destiny: +4 Stars.');
+    combat.log.push('Sovereign Mandate: +4 Stars.');
   }
 
   // Snecko Eye authentic StS Boss Relic: start each combat Confused (before Turn 1 draw!)
@@ -2947,7 +2947,7 @@ export function startCombat(
       status: 'confused',
       value: 1,
     });
-    combat.log.push('Snecko Eye: You are Confused!');
+    combat.log.push('Basilisk Lens: You are Confused!');
   }
 
   triggerRelics(state, combat, registry, rng, 'onBattleStart');
@@ -3000,7 +3000,7 @@ function beginPlayerTurn(
       if (conserved > 0) {
         const iceCreamDef = registry.relics[iceCream.defId];
         pushVfx(state, combat, { kind: 'relic_proc', relicId: iceCream.defId });
-        combat.log.push(`${iceCreamDef?.name ?? 'Ice Cream'}: Conserved ${conserved} Energy.`);
+        combat.log.push(`${iceCreamDef?.name ?? 'Frost Chalice'}: Conserved ${conserved} Energy.`);
       }
     } else {
       combat.energy = baseEnergy;
@@ -3105,7 +3105,7 @@ function beginPlayerTurn(
           }
         }
       }
-      combat.log.push('Devotion Mantra reached 10: Entered DIVINITY!');
+      combat.log.push('Devotion Canticle reached 10: Entered DIVINITY!');
     }
   }
 
@@ -3414,13 +3414,13 @@ function drainSlyQueue(
     if (resolved.isXCost) {
       combat.energy = 0;
     }
-    combat.log.push(`Sly played ${resolved.name} for free!`);
+    combat.log.push(`Sleight played ${resolved.name} for free!`);
 
     let playTimes = 1;
     if ((combat.playerStatuses.echo_form ?? 0) > 0 && !combat.echoFormUsedThisTurn) {
       combat.echoFormUsedThisTurn = true;
       playTimes = 2;
-      combat.log.push(`Echo Form duplicated ${resolved.name}!`);
+      combat.log.push(`Resonant Aspect duplicated ${resolved.name}!`);
     } else if (resolved.type === 'attack' && (combat.playerStatuses.double_tap ?? 0) > 0) {
       addStatus(combat.playerStatuses, 'double_tap', -1);
       playTimes = 2;
@@ -3652,7 +3652,7 @@ function applyCardPlayPostHooks(
           combat.timeEaterCounter = 0;
           addStatus(enemy.statuses, 'strength', 2);
           combat.forceEndTurn = true;
-          combat.log.push('TIME WARP! Time Eater gained +2 Strength and ended your turn!');
+          combat.log.push('TIME WARP! Hourglass Devourer gained +2 Strength and ended your turn!');
         }
       }
     }
@@ -3868,7 +3868,7 @@ export function playCardInCombat(
   const xValue = resolved.isXCost ? combat.energy + chemXBonus : 0;
   if (chemXBonus > 0) {
     pushVfx(state, combat, { kind: 'relic_proc', relicId: 'chemical_x' });
-    combat.log.push(`Chemical X: +${chemXBonus} to X (X = ${xValue}).`);
+    combat.log.push(`Alchemist's Reagent: +${chemXBonus} to X (X = ${xValue}).`);
   }
   const medkitStatus = isMedkitPlayableStatus(state, def, resolved);
   const blueCandleCurse = isBlueCandlePlayableCurse(state, def, resolved);
@@ -3906,7 +3906,7 @@ export function playCardInCombat(
     combat.necronomiconUsedThisTurn = true;
     playTimes = 2;
     pushVfx(state, combat, { kind: 'relic_proc', relicId: necroInst.defId });
-    combat.log.push(`${necroDef?.name ?? 'Necronomicon'}: Played ${resolved.name} twice!`);
+    combat.log.push(`${necroDef?.name ?? 'Grimoire of Ash'}: Played ${resolved.name} twice!`);
   }
 
   // Resolve effects (1 or 2 times if duplicated), firing pre/post hooks per copy and pausing cleanly if a choice opens
@@ -3922,7 +3922,7 @@ export function playCardInCombat(
   }
   if (blueCandleCurse) {
     pushVfx(state, combat, { kind: 'relic_proc', relicId: 'blue_candle' });
-    combat.log.push(`Blue Candle: Played and Exhausted ${resolved.name} (-1 HP).`);
+    combat.log.push(`Wraith Tallow: Played and Exhausted ${resolved.name} (-1 HP).`);
   }
   for (let p = 0; p < playTimes; p++) {
     if (p > 0 && isVelvetChokerCardLimitReached(combat, state, registry)) {
@@ -4130,11 +4130,11 @@ export function resolveCombatChoice(
         if (choice.drawDiscardedCount) {
           const drawn = drawCards(state, combat, registry, rng, toDiscard.length);
           if (drawn.length > 0) {
-            combat.log.push(`Gambling Chip: Drew ${drawn.length} card(s).`);
+            combat.log.push(`Ivory Wager: Drew ${drawn.length} card(s).`);
           }
         }
       } else if (choice.drawDiscardedCount) {
-        combat.log.push('Gambling Chip: Kept opening hand.');
+        combat.log.push('Ivory Wager: Kept opening hand.');
       }
       drainSlyQueue(state, combat, registry, rng);
       break;
@@ -4660,7 +4660,7 @@ function executeEffectStep(
               }
             }
           }
-          combat.log.push('Mantra reached 10: Entered DIVINITY (+3 Energy, 3× Damage)!');
+          combat.log.push('Canticle reached 10: Entered DIVINITY (+3 Energy, 3× Damage)!');
         }
       } else if (step.target === 'all_enemies') {
         for (const enemy of livingEnemies) {
@@ -4915,7 +4915,7 @@ function executeEffectStep(
     case 'summon_osty': {
       combat.ostyHp = Math.max(combat.ostyHp, combat.playerStatuses.bone_armor ?? 0) + step.amount;
       combat.playerStatuses.bone_armor = combat.ostyHp;
-      combat.log.push(`Osty grew stronger (+${step.amount} HP → ${combat.ostyHp}).`);
+      combat.log.push(`Marrow grew stronger (+${step.amount} HP → ${combat.ostyHp}).`);
       break;
     }
     case 'osty_attack': {
@@ -5560,7 +5560,7 @@ function executeEffectStep(
         combat.log.push(`Havoc played ${topResolved.name} and Exhausted it!`);
         if (topChemX > 0) {
           pushVfx(state, combat, { kind: 'relic_proc', relicId: 'chemical_x' });
-          combat.log.push(`Chemical X: +${topChemX} to X (X = ${topX}).`);
+          combat.log.push(`Alchemist's Reagent: +${topChemX} to X (X = ${topX}).`);
         }
         if (blueCandleTop) {
           pushVfx(state, combat, { kind: 'relic_proc', relicId: 'blue_candle' });

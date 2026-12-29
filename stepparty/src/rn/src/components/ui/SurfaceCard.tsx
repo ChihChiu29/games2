@@ -302,12 +302,12 @@ export function SurfaceCard({
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
-  const showTape = Boolean(tape) && isSketch;
+  const useSvgShape = HAS_NATIVE_SVG && hasCustomCardShape(theme, noPadding);
+  const showTape = Boolean(tape) && isSketch && !useSvgShape;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
   const hasCornerSticker = (isSketch || isCelestial || isUkiyoe || isStained) && !noPadding && isOrnamentVariant;
-  const useSvgShape = HAS_NATIVE_SVG && hasCustomCardShape(theme, noPadding);
   const [layoutSize, setLayoutSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
@@ -429,7 +429,7 @@ export function SurfaceCard({
           </View>
         </View>
       )}
-      {isSketch && variant === 'featured' && !noPadding && (
+      {!useSvgShape && isSketch && variant === 'featured' && !noPadding && (
         <>
           {/* Hand-inked pastel rainbow peeking in the bottom-right corner */}
           <View
@@ -462,7 +462,7 @@ export function SurfaceCard({
           </View>
         </>
       )}
-      {isSketch && variant === 'self' && !noPadding && (
+      {!useSvgShape && isSketch && variant === 'self' && !noPadding && (
         <View
           pointerEvents="none"
           style={{
@@ -478,7 +478,7 @@ export function SurfaceCard({
           <NativeSvg xml={SVG_HAND_HEART} style={{ width: 22, height: 22 }} />
         </View>
       )}
-      {isSketch && (variant === 'goal' || variant === 'goalDone') && !noPadding && (
+      {!useSvgShape && isSketch && (variant === 'goal' || variant === 'goalDone') && !noPadding && (
         <View
           pointerEvents="none"
           style={{

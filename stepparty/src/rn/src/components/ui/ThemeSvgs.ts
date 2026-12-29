@@ -583,3 +583,28 @@ export const SVG_STAINED_NAV_ARCADE = `<svg xmlns="http://www.w3.org/2000/svg" v
     <line x1="288" y1="20" x2="288" y2="74"/>
   </g>
 </svg>`;
+
+/* ============================================================================
+ * 5. PAPER JOURNAL ('sketch') — Hand-Drawn Cloud Speech & 5-Tab Index Nav Bar
+ * ========================================================================== */
+
+/** Hand-drawn scalloped doodle thought-cloud speech bubble for Paper Journal. */
+export const SVG_SKETCH_SPEECH_CLOUD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 34">
+  <path d="M 14,26 Q 4,26 4,17 Q 4,8 16,7 Q 42,2 72,6 Q 108,1 146,6 Q 186,2 222,7 Q 236,8 236,17 Q 236,27 222,27 Q 186,32 146,28 Q 108,33 72,28 Q 40,32 14,26 Z" fill="#FFFDF8" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="9.5" cy="17" r="2.2" fill="#FFB5C8"/>
+  <circle cx="230.5" cy="17" r="2.2" fill="#FDE97A"/>
+</svg>`;
+
+/** 5 Pastel Scalloped Notebook Index-Divider Tabs for Paper Journal bottom nav bar. */
+export const SVG_SKETCH_NAV_TABS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 78">
+  <!-- 5 rounded pastel notebook index tabs rising across the top edge -->
+  <path d="M 3,24 C 5,9 12,5 24,5 L 48,5 C 60,5 67,9 69,24 Z" fill="#FFB5C8" fill-opacity="0.88" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 75,24 C 77,9 84,5 96,5 L 120,5 C 132,5 139,9 141,24 Z" fill="#FDE97A" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 147,24 C 149,8 156,4 168,4 L 192,4 C 204,4 211,8 213,24 Z" fill="#8FE8C8" fill-opacity="0.88" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 219,24 C 221,9 228,5 240,5 L 264,5 C 276,5 283,9 285,24 Z" fill="#BBD8FF" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 291,24 C 293,9 300,5 312,5 L 336,5 C 348,5 355,9 357,24 Z" fill="#E3C7FF" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Cream notebook page body overlapping the tab bases -->
+  <path d="M 0,78 L 0,22 Q 90,18 180,21 Q 270,24 360,21 L 360,78 Z" fill="#FFFDF8" stroke="#483D6B" stroke-width="2"/>
+  <!-- Cute dashed fountain-pen stitch rule below the tabs -->
+  <path d="M 10,27 Q 90,23 180,26 Q 270,29 350,26" fill="none" stroke="#FF9EBB" stroke-width="1.4" stroke-dasharray="5,4" stroke-linecap="round"/>
+</svg>`;

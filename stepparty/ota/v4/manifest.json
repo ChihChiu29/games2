@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.103",
+  "bundleVersion": "1.104",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "f159591e732d7d8a2b572344cda892b09708b2f676d5c73f7de79db83ed70178",
-  "changelogEn": "Stained Glass Gothic Cathedral Overhaul: Rose-window & lancet-arch cards, vaulted leaded-glass progress bars & 5-arch triforium nav!",
-  "changelogZh": "彩繪玻璃哥德大教堂全面革新：玫瑰花窗與尖拱卡片、拱形鑲鉛彩繪玻璃進度條與五拱廊導覽列！"
+  "sha256": "b99a1aeaaa1f25f8ceeedd642005772f492595d93d27f71dae2b8a800add58ec",
+  "changelogEn": "Paper Journal scrapbook overhaul: spiral index-tab & scalloped cloud-memo cards, wavy highlighter progress trails, doodle speech clouds & 5-tab index nav!",
+  "changelogZh": "手帳風剪貼簿大改版：螺旋索引頁與花邊雲朵卡片、波浪螢光筆進度條、塗鴉雲朵對話框與五色索引底欄！"
 }

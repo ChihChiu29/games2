@@ -274,6 +274,90 @@ function buildStainedGlassProgressSvg(pct: number, variant: ProgressBarVariant):
   </svg>`;
 }
 
+/**
+ * Generates a NON-FLAT hand-drawn pastel highlighter / colored-pencil squiggle
+ * progress path for the Paper Journal ('sketch') theme:
+ * - Unfilled track is an undulating stitched pencil trail with cute hollow dots
+ * - Filled progress sweeps along the wavy ribbon in layered pastel pink/yellow/mint
+ *   marker strokes, ending in a plump hand-drawn 5-point sunshine star sticker at `pct%`!
+ */
+function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant): string {
+  const W = 280;
+  const H = variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20;
+  const startX = 10;
+  const endX = W - 10;
+  const span = endX - startX;
+  const midY = H * 0.52;
+  const amp = variant === 'goal' ? 4.2 : 3.2;
+  const ink = '#483D6B';
+
+  const waveY = (x: number) => {
+    const t = (x - startX) / span;
+    return midY + Math.sin(t * Math.PI * 4.0) * amp;
+  };
+
+  const steps = 28;
+  const trackPts: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = startX + (span * i) / steps;
+    trackPts.push(`${x.toFixed(1)},${waveY(x).toFixed(1)}`);
+  }
+  const trackPath = `M ${trackPts[0]} L ${trackPts.slice(1).join(' L ')}`;
+
+  // Tiny hollow doodle dots along empty trail
+  const dots = [0.25, 0.5, 0.75]
+    .map(f => {
+      const dx = startX + span * f;
+      const dy = waveY(dx);
+      return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="2.2" fill="#FFFDF8" stroke="${ink}" stroke-width="1.1" stroke-opacity="0.55"/>`;
+    })
+    .join('');
+
+  const clampedPct = Math.max(0, Math.min(100, pct));
+  let fillSvg = '';
+  if (clampedPct > 0) {
+    const headX = Math.max(startX + 6, Math.min(endX - 2, startX + (span * clampedPct) / 100));
+    const headY = waveY(headX);
+    const fSteps = Math.max(5, Math.round((clampedPct / 100) * steps));
+    const fPts: string[] = [];
+    for (let i = 0; i <= fSteps; i++) {
+      const x = startX + ((headX - startX) * i) / fSteps;
+      fPts.push(`${x.toFixed(1)},${waveY(x).toFixed(1)}`);
+    }
+    const fPath = `M ${fPts[0]} L ${fPts.slice(1).join(' L ')}`;
+    const strokeOuter = variant === 'goal' ? 11.5 : 9.2;
+    const strokeInner = variant === 'goal' ? 8.2 : 6.4;
+    const strokeHi = variant === 'goal' ? 3.2 : 2.5;
+    const mainColor = variant === 'goal' ? '#6EE0B8' : '#FF9EBB';
+
+    // Plump 5-point hand-drawn sunshine star sticker at headX, headY
+    const R = variant === 'goal' ? 8.2 : 6.6;
+    const r = R * 0.48;
+    const starPts: string[] = [];
+    for (let k = 0; k < 10; k++) {
+      const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+      const rad = k % 2 === 0 ? R : r;
+      const sx = Math.max(1.5, Math.min(W - 1.5, headX + Math.cos(ang) * rad));
+      const sy = Math.max(1.5, Math.min(H - 1.5, headY + Math.sin(ang) * rad));
+      starPts.push(`${sx.toFixed(1)},${sy.toFixed(1)}`);
+    }
+    fillSvg = `
+      <path d="${fPath}" fill="none" stroke="${ink}" stroke-width="${strokeOuter}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${fPath}" fill="none" stroke="${mainColor}" stroke-width="${strokeInner}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${fPath}" fill="none" stroke="#FDE97A" stroke-width="${strokeHi}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8,6"/>
+      <polygon points="${starPts.join(' ')}" fill="#FDE97A" stroke="${ink}" stroke-width="1.45" stroke-linejoin="round"/>
+      <circle cx="${Math.max(2, headX - 1.4).toFixed(1)}" cy="${Math.max(2, headY - 1.2).toFixed(1)}" r="1.2" fill="#FFFFFF"/>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+    <path d="${trackPath}" fill="none" stroke="#D6E4FF" stroke-width="${variant === 'goal' ? 9.5 : 7.5}" stroke-linecap="round"/>
+    <path d="${trackPath}" fill="none" stroke="${ink}" stroke-width="1.45" stroke-opacity="0.52" stroke-dasharray="5,4" stroke-linecap="round"/>
+    ${dots}
+    ${fillSvg}
+  </svg>`;
+}
+
 interface ProgressBarProps {
   /** Normalized progress in [0, 1] (values outside are clamped). */
   progress: number;
@@ -371,6 +455,27 @@ export function ProgressBar({
         ]}
       >
         <NativeSvg xml={glassSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
+
+  if (isSketch) {
+    // NON-FLAT hand-drawn wavy pastel highlighter squiggle progress trail with star sticker!
+    const sketchH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
+    const sketchSvg = buildSketchDoodleProgressSvg(pct, variant);
+    return (
+      <View
+        style={[
+          {
+            height: sketchH,
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            marginTop: variant === 'goal' ? 6 : 0,
+          },
+          style,
+        ]}
+      >
+        <NativeSvg xml={sketchSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
       </View>
     );
   }

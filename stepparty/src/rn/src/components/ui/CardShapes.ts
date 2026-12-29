@@ -59,14 +59,24 @@ export function getCardShapeMinPadding(
     return { paddingTop: 26, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
   }
   if (theme === 'sketch') {
+    if (variant === 'featured') {
+      // Spiral-bound journal index-tab page with torn bottom (14px side padding keeps full room title intact)
+      return { paddingTop: 28, paddingBottom: 22, paddingLeft: 14, paddingRight: 14 };
+    }
     if (variant === 'goal' || variant === 'goalDone') {
-      return { paddingTop: 14, paddingBottom: 15, paddingLeft: 18, paddingRight: 18 };
+      // Scalloped perforated vintage ticket / stamp cutout
+      return { paddingTop: 20, paddingBottom: 20, paddingLeft: 20, paddingRight: 20 };
+    }
+    if (variant === 'self') {
+      // Scalloped cloud-memo taped scrapbook card with notebook margin rule
+      return { paddingTop: 28, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
     }
     if (variant === 'mention') {
-      return { paddingTop: 13, paddingBottom: 14, paddingLeft: 14, paddingRight: 16 };
+      // Swallowtail hand-drawn ribbon pennant banner
+      return { paddingTop: 14, paddingBottom: 14, paddingLeft: 20, paddingRight: 20 };
     }
-    // Hand-torn deckled paper slip
-    return { paddingTop: 16, paddingBottom: 18, paddingLeft: 15, paddingRight: 15 };
+    // Default: Hand-torn deckled spiral-notebook slip with punched binder holes
+    return { paddingTop: 20, paddingBottom: 20, paddingLeft: 22, paddingRight: 18 };
   }
   if (theme === 'celestial') {
     if (variant === 'featured') {
@@ -387,79 +397,238 @@ function buildUkiyoeShape(variant: SurfaceCardVariant, W: number, H: number): st
 }
 
 // ============================================================================
-// 2. 📓 SKETCH / PAPER JOURNAL (Torn Deckled Paper & Perforated Ticket Stub)
+// 2. 📓 SKETCH / PAPER JOURNAL — SIGNATURE SCRAPBOOK CUTOUTS (ZERO RECTANGLES!)
+//    featured -> Spiral-bound journal page with raised pastel index-tab & torn bottom
+//    goal     -> Scalloped perforated vintage admission ticket / stamp cutout
+//    self     -> Scalloped cloud-memo scrapbook cutout with angled washi tape & margin rule
+//    default  -> Deeply hand-torn deckled spiral-notebook slip with binder holes & page curl
+//    inset    -> Bowed sticky-note cutout with folded dog-ear flap & mini washi strip
+//    mention  -> Swallowtail hand-drawn ribbon pennant banner
 // ============================================================================
 function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): string {
-  if (variant === 'inset' || variant === 'mention') {
-    // Dog-eared sticky memo note (top-right folded paper flap)
-    const fold = 13;
-    const fill = variant === 'mention' ? '#FFF1F4' : '#F4F8FF';
-    const stroke = variant === 'mention' ? '#E28BA3' : '#6A7BA6';
-    const body = `M 4,2 L ${W - fold - 2},2 L ${W - 2},${fold + 2} L ${W - 2},${H - 4} Q ${W - 2},${H - 2} ${W - 4},${H - 2} L 4,${H - 2} Q 2,${H - 2} 2,${H - 4} L 2,4 Q 2,2 4,2 Z`;
-    const flap = `M ${W - fold - 2},2 L ${W - fold - 2},${fold + 2} L ${W - 2},${fold + 2} Z`;
+  const ink = '#483D6B';
+  const cx = W / 2;
+  const cy = H / 2;
+
+  if (variant === 'inset') {
+    // Organic bowed sticky-note cutout with prominent dog-ear fold & mini top washi strip
+    const fold = Math.min(15, Math.max(10, Math.round(Math.min(W, H) * 0.22)));
+    const body =
+      `M 6,4 Q ${fmt(cx * 0.55)},1.5 ${fmt(W - fold - 3)},4 ` +
+      `L ${fmt(W - 3)},${fmt(fold + 4)} ` +
+      `Q ${fmt(W - 1)},${fmt(cy)} ${fmt(W - 4)},${fmt(H - 5)} ` +
+      `Q ${fmt(cx)},${fmt(H - 1.5)} 5,${fmt(H - 5)} ` +
+      `Q 1.5,${fmt(cy)} 6,4 Z`;
+    const flap =
+      `M ${fmt(W - fold - 3)},4 Q ${fmt(W - fold - 1)},${fmt(fold + 2)} ${fmt(W - 3)},${fmt(fold + 4)} ` +
+      `L ${fmt(W - fold - 3)},${fmt(fold + 4)} Z`;
+    const tapeW = Math.min(44, Math.max(24, W * 0.26));
+    const tapeX = cx - tapeW / 2;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${body}" transform="translate(1.5,2.5)" fill="#8B9BC2" fill-opacity="0.22"/>
-      <path d="${body}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="${flap}" fill="#DCE5F8" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="${body}" transform="translate(1.5,2.5)" fill="#6B78A6" fill-opacity="0.18"/>
+      <path d="${body}" fill="#F6F9FF" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="${flap}" fill="#D6E4FF" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M ${fmt(tapeX)},1 L ${fmt(tapeX + tapeW)},1 L ${fmt(tapeX + tapeW - 2)},7 L ${fmt(tapeX + 2)},7 Z" fill="#FDE97A" fill-opacity="0.88" stroke="${ink}" stroke-width="1"/>
+    </svg>`;
+  }
+
+  if (variant === 'mention') {
+    // Hand-drawn swallowtail ribbon pennant banner
+    const notch = 12;
+    const ribbon =
+      `M 3,4 Q ${fmt(cx)},1 ${fmt(W - 3)},4 ` +
+      `L ${fmt(W - notch)},${fmt(cy)} L ${fmt(W - 3)},${fmt(H - 4)} ` +
+      `Q ${fmt(cx)},${fmt(H - 1)} 3,${fmt(H - 4)} ` +
+      `L ${fmt(notch)},${fmt(cy)} Z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${ribbon}" transform="translate(2,3)" fill="#6B78A6" fill-opacity="0.22"/>
+      <path d="${ribbon}" fill="#FFF7C2" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M 16,7 Q ${fmt(cx)},5 ${fmt(W - 16)},7" fill="none" stroke="#FF9EBB" stroke-width="1.3" stroke-dasharray="4,3" stroke-linecap="round"/>
+      <path d="M 16,${fmt(H - 7)} Q ${fmt(cx)},${fmt(H - 5)} ${fmt(W - 16)},${fmt(H - 7)}" fill="none" stroke="#FF9EBB" stroke-width="1.3" stroke-dasharray="4,3" stroke-linecap="round"/>
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // Vintage perforated ticket stub with semicircular side notches + dashed tear rule
-    const fill = variant === 'goalDone' ? '#EFF9F0' : '#FFF8DF';
-    const stroke = variant === 'goalDone' ? '#4C8B64' : '#8C6D3F';
-    const r = 8;
+    // Scalloped vintage admission ticket / perforated postage-stamp cutout
+    const fill = variant === 'goalDone' ? '#EFFBF4' : '#FFF9E4';
+    const accent = variant === 'goalDone' ? '#58C9A4' : '#FF9EBB';
+    const r = 9;
     const midY = Math.round(H / 2);
+    // Scalloped top & bottom edges + deep semicircular side ticket notches + concave corners
+    const topSegs = Math.max(4, Math.floor((W - 32) / 30));
+    const topStep = (W - 32) / topSegs;
+    let topEdge = `M 16,5`;
+    for (let i = 0; i < topSegs; i++) {
+      const x1 = 16 + (i + 0.5) * topStep;
+      const x2 = 16 + (i + 1) * topStep;
+      topEdge += ` Q ${fmt(x1)},1.5 ${fmt(x2)},5`;
+    }
+    let botEdge = '';
+    for (let i = topSegs - 1; i >= 0; i--) {
+      const x1 = 16 + (i + 0.5) * topStep;
+      const x0 = 16 + i * topStep;
+      botEdge += ` Q ${fmt(x1)},${fmt(H - 1.5)} ${fmt(x0)},${fmt(H - 5)}`;
+    }
     const ticket =
-      `M 8,2 L ${W - 8},2 Q ${W - 2},2 ${W - 2},8 ` +
-      `L ${W - 2},${midY - r} A ${r},${r} 0 0 0 ${W - 2},${midY + r} ` +
-      `L ${W - 2},${H - 10} Q ${W - 2},${H - 4} ${W - 8},${H - 4} ` +
-      `L 8,${H - 4} Q 2,${H - 4} 2,${H - 10} ` +
-      `L 2,${midY + r} A ${r},${r} 0 0 0 2,${midY - r} ` +
-      `L 2,8 Q 2,2 8,2 Z`;
+      `${topEdge} ` +
+      `Q ${fmt(W - 10)},10 ${fmt(W - 5)},15 ` +
+      `L ${fmt(W - 5)},${fmt(Math.max(16, midY - r))} ` +
+      `A ${r},${r} 0 0 0 ${fmt(W - 5)},${fmt(Math.min(H - 16, midY + r))} ` +
+      `L ${fmt(W - 5)},${fmt(H - 15)} ` +
+      `Q ${fmt(W - 10)},${fmt(H - 10)} ${fmt(W - 16)},${fmt(H - 5)}` +
+      `${botEdge} ` +
+      `Q 10,${fmt(H - 10)} 5,${fmt(H - 15)} ` +
+      `L 5,${fmt(Math.min(H - 16, midY + r))} ` +
+      `A ${r},${r} 0 0 0 5,${fmt(Math.max(16, midY - r))} ` +
+      `L 5,15 Q 10,10 16,5 Z`;
+    const innerW = Math.max(12, W - 30);
+    const innerH = Math.max(12, H - 24);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${ticket}" transform="translate(2,3)" fill="#7A86A8" fill-opacity="0.22"/>
-      <path d="${ticket}" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
-      <rect x="9" y="7" width="${W - 18}" height="${H - 16}" rx="4" fill="none" stroke="${stroke}" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.55"/>
+      <path d="${ticket}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
+      <path d="${ticket}" fill="${fill}" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
+      <rect x="15" y="12" width="${fmt(innerW)}" height="${fmt(innerH)}" rx="7" fill="none" stroke="${accent}" stroke-width="1.35" stroke-dasharray="5,3.5" stroke-opacity="0.82"/>
+      <!-- Tiny decorative stamp flower dot at top-right -->
+      <circle cx="${fmt(W - 18)}" cy="14" r="3.4" fill="${accent}" fill-opacity="0.72" stroke="${ink}" stroke-width="1"/>
+      <circle cx="${fmt(W - 18)}" cy="14" r="1.2" fill="#FDE97A"/>
     </svg>`;
   }
 
-  // Default / Featured / Self: Hand-torn deckled notebook paper slip
-  const fill =
-    variant === 'self' ? '#FFFDF5' : variant === 'featured' ? '#FFFDF9' : '#FFFFFF';
-  const stroke = '#483D6B';
-  const seed = variant === 'self' ? 1.3 : variant === 'featured' ? 2.1 : 0.7;
-  const step = 18;
-
-  // Build organic torn top edge (x: 4 -> W-4)
-  let d = `M 4,6`;
-  for (let x = 4 + step; x < W - 4; x += step) {
-    const wave = Math.sin(x * 0.17 + seed) * 2.6 + Math.cos(x * 0.39 + seed) * 1.4;
-    const y = 5.5 + wave;
-    d += ` L ${fmt(x)},${fmt(y)}`;
+  if (variant === 'featured') {
+    // Spiral-bound journal page with raised pastel index-tab on top-left, wire rings top-right, & torn bottom!
+    const tabRight = Math.min(W * 0.56, 175);
+    // Build deeply hand-torn deckled bottom edge (x: W-6 -> 6)
+    const ripStep = 14;
+    let botRip = '';
+    for (let x = W - 6 - ripStep; x > 6; x -= ripStep) {
+      const rip = Math.sin(x * 0.25 + 1.1) * 3.8 + Math.cos(x * 0.53) * 2.2;
+      botRip += ` L ${fmt(x)},${fmt(H - 7 + rip)}`;
+    }
+    const page =
+      `M 10,16 L 16,16 C 20,5 26,3 36,3 L ${fmt(tabRight - 14)},3 ` +
+      `C ${fmt(tabRight - 4)},3 ${fmt(tabRight + 2)},6 ${fmt(tabRight + 8)},16 ` +
+      `Q ${fmt((tabRight + W) * 0.52)},13 ${fmt(W - 7)},17 ` +
+      `Q ${fmt(W - 2.5)},${fmt(cy)} ${fmt(W - 6)},${fmt(H - 7)}` +
+      `${botRip} L 6,${fmt(H - 7)} ` +
+      `Q 2.5,${fmt(cy)} 10,16 Z`;
+    // Pastel index-tab highlight fill along the raised top tab
+    const tabFill =
+      `M 16,16 C 20,5 26,3 36,3 L ${fmt(tabRight - 14)},3 ` +
+      `C ${fmt(tabRight - 4)},3 ${fmt(tabRight + 2)},6 ${fmt(tabRight + 8)},16 Z`;
+    // Spiral binder rings along the upper-right margin
+    let rings = '';
+    const ringStart = Math.round(tabRight + 24);
+    const ringEnd = Math.round(W - 24);
+    for (let rx = ringStart; rx <= ringEnd; rx += 24) {
+      rings +=
+        `<circle cx="${rx}" cy="20" r="3.2" fill="#D6E4FF" stroke="${ink}" stroke-width="1.2"/>` +
+        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="#FDE97A" stroke-width="3.4" stroke-linecap="round"/>` +
+        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${page}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
+      <path d="${page}" fill="#FFFDF8" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="${tabFill}" fill="#FDE97A" fill-opacity="0.72" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- Stitched pastel pink accent line inside index tab -->
+      <line x1="30" y1="10" x2="${fmt(Math.max(40, tabRight - 16))}" y2="10" stroke="#FF85A8" stroke-width="1.5" stroke-dasharray="4,3" stroke-linecap="round"/>
+      ${rings}
+      <!-- Faint notebook dot-rule lines -->
+      <line x1="16" y1="${fmt(H * 0.48)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.48)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.48"/>
+      <line x1="16" y1="${fmt(H * 0.72)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.72)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.48"/>
+    </svg>`;
   }
-  d += ` L ${W - 4},6`;
 
-  // Slight organic right edge
-  d += ` Q ${W - 2.2},${fmt(H * 0.5)} ${W - 4},${H - 8}`;
+  if (variant === 'self') {
+    // Scalloped cloud-memo scrapbook cutout held by two angled pastel washi tape strips!
+    const topBumps = Math.max(5, Math.floor((W - 28) / 36));
+    const topStep = (W - 28) / topBumps;
+    let d = `M 14,15`;
+    for (let i = 0; i < topBumps; i++) {
+      const mx = 14 + (i + 0.5) * topStep;
+      const ex = 14 + (i + 1) * topStep;
+      d += ` Q ${fmt(mx)},7 ${fmt(ex)},15`;
+    }
+    // Right scalloped side
+    const sideBumps = Math.max(2, Math.floor((H - 30) / 34));
+    const sideStep = (H - 30) / sideBumps;
+    for (let i = 0; i < sideBumps; i++) {
+      const my = 15 + (i + 0.5) * sideStep;
+      const ey = 15 + (i + 1) * sideStep;
+      d += ` Q ${fmt(W - 4)},${fmt(my)} ${fmt(W - 12)},${fmt(ey)}`;
+    }
+    // Bottom scalloped edge
+    for (let i = topBumps - 1; i >= 0; i--) {
+      const mx = 14 + (i + 0.5) * topStep;
+      const ex = 14 + i * topStep;
+      d += ` Q ${fmt(mx)},${fmt(H - 3)} ${fmt(ex)},${fmt(H - 13)}`;
+    }
+    // Left scalloped side
+    for (let i = sideBumps - 1; i >= 0; i--) {
+      const my = 15 + (i + 0.5) * sideStep;
+      const ey = 15 + i * sideStep;
+      d += ` Q 4,${fmt(my)} 14,${fmt(ey)}`;
+    }
+    d += ' Z';
 
-  // Build organic torn bottom edge (x: W-4 -> 4)
-  for (let x = W - 4 - step; x > 4; x -= step) {
-    const wave = Math.sin(x * 0.21 + seed * 1.7) * 2.8 + Math.cos(x * 0.43 + seed) * 1.5;
-    const y = H - 7.5 + wave;
-    d += ` L ${fmt(x)},${fmt(y)}`;
+    // Two tilted pastel washi tape strips taping the top-left & top-right corners
+    const tapeLeft = `M 18,16 L 58,2 L 64,12 L 24,26 Z`;
+    const tapeRight = `M ${fmt(W - 64)},12 L ${fmt(W - 58)},2 L ${fmt(W - 18)},16 L ${fmt(W - 24)},26 Z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <path d="${d}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
+      <path d="${d}" fill="#FFFDF4" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
+      <!-- Pink Japanese notebook margin line + faint horizontal rules -->
+      <line x1="22" y1="20" x2="22" y2="${fmt(H - 18)}" stroke="#FF9EBB" stroke-width="1.1" stroke-opacity="0.55"/>
+      <line x1="16" y1="${fmt(H * 0.42)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.42)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
+      <line x1="16" y1="${fmt(H * 0.68)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.68)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
+      <!-- Corner pastel washi tapes -->
+      <path d="${tapeLeft}" fill="#FFB5C8" fill-opacity="0.88" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="${tapeRight}" fill="#FDE97A" fill-opacity="0.90" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
+      <!-- Tiny hand-drawn heart sticker at top-center -->
+      <path d="M ${fmt(cx)},19 C ${fmt(cx)},19 ${fmt(cx - 7)},14.5 ${fmt(cx - 7)},10.5 C ${fmt(cx - 7)},8 ${fmt(cx - 4.8)},6.5 ${fmt(cx - 2.6)},6.5 C ${fmt(cx - 1.2)},6.5 ${fmt(cx - 0.3)},7.4 ${fmt(cx)},8.4 C ${fmt(cx + 0.3)},7.4 ${fmt(cx + 1.2)},6.5 ${fmt(cx + 2.6)},6.5 C ${fmt(cx + 4.8)},6.5 ${fmt(cx + 7)},8 ${fmt(cx + 7)},10.5 C ${fmt(cx + 7)},14.5 ${fmt(cx)},19 ${fmt(cx)},19 Z" fill="#FF9EBB" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>`;
   }
-  d += ` L 4,${H - 8}`;
 
-  // Slight organic left edge
-  d += ` Q 2.2,${fmt(H * 0.5)} 4,6 Z`;
+  // Default: Deeply hand-torn deckled spiral-notebook slip with 3 binder punch holes & curled bottom-right corner
+  const step = 14;
+  const curl = Math.min(16, Math.max(11, Math.round(H * 0.14)));
+  let d = `M 8,8`;
+  for (let x = 8 + step; x < W - 8; x += step) {
+    const wave = Math.sin(x * 0.22 + 0.7) * 3.8 + Math.cos(x * 0.47) * 2.0;
+    d += ` L ${fmt(x)},${fmt(7 + wave)}`;
+  }
+  d += ` L ${fmt(W - 6)},8`;
+  d += ` Q ${fmt(W - 2.5)},${fmt(cy)} ${fmt(W - 6)},${fmt(H - curl - 5)}`;
+  // Curled bottom-right paper corner
+  d += ` L ${fmt(W - curl - 6)},${fmt(H - 7)}`;
+  for (let x = W - curl - 6 - step; x > 8; x -= step) {
+    const wave = Math.sin(x * 0.25 + 1.6) * 3.8 + Math.cos(x * 0.51) * 2.1;
+    d += ` L ${fmt(x)},${fmt(H - 7.5 + wave)}`;
+  }
+  d += ` L 8,${fmt(H - 8)} Q 3.5,${fmt(cy)} 8,8 Z`;
+
+  const curlFlap =
+    `M ${fmt(W - 6)},${fmt(H - curl - 5)} ` +
+    `Q ${fmt(W - curl - 3)},${fmt(H - curl - 3)} ${fmt(W - curl - 6)},${fmt(H - 7)} ` +
+    `L ${fmt(W - curl - 6)},${fmt(H - curl - 5)} Z`;
+
+  // 3 notebook binder punch holes along the left edge
+  const holeYs = [H * 0.26, H * 0.52, H * 0.78];
+  const holes = holeYs
+    .map(
+      hy =>
+        `<circle cx="13" cy="${fmt(hy)}" r="3.1" fill="#EBF2FF" stroke="${ink}" stroke-width="1.2"/>` +
+        `<path d="M 3,${fmt(hy)} Q 7,${fmt(hy - 2.5)} 12,${fmt(hy)}" fill="none" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`,
+    )
+    .join('');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${d}" transform="translate(2,3)" fill="#6B78A6" fill-opacity="0.22"/>
-    <path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="1.65" stroke-linejoin="round"/>
+    <path d="${d}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
+    <path d="${d}" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
     <!-- Faint notebook ruled lines -->
-    <line x1="12" y1="${fmt(H * 0.38)}" x2="${W - 12}" y2="${fmt(H * 0.38)}" stroke="#BFD0F2" stroke-width="0.6" stroke-opacity="0.35"/>
-    <line x1="12" y1="${fmt(H * 0.68)}" x2="${W - 12}" y2="${fmt(H * 0.68)}" stroke="#BFD0F2" stroke-width="0.6" stroke-opacity="0.35"/>
+    <line x1="22" y1="${fmt(H * 0.36)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.36)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
+    <line x1="22" y1="${fmt(H * 0.66)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.66)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
+    <!-- Curled bottom-right page corner -->
+    <path d="${curlFlap}" fill="#FDE97A" fill-opacity="0.78" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+    ${holes}
   </svg>`;
 }
 

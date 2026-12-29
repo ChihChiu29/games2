@@ -16,6 +16,7 @@ import {
   SVG_CELESTIAL_NAV_DOME,
   SVG_CELESTIAL_SKY,
   SVG_STAINED_BG,
+  SVG_SKETCH_NAV_TABS,
   SVG_STAINED_NAV_ARCADE,
   SVG_UKIYOE_BG_TOP,
   SVG_UKIYOE_BG_WAVE,
@@ -857,7 +858,7 @@ function PawPartyShell({
       <View
         style={[
           styles.bottomBar,
-          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained') && {
+          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch') && {
             backgroundColor: 'transparent',
             borderWidth: 0,
             borderTopWidth: 0,
@@ -869,7 +870,7 @@ function PawPartyShell({
           },
         ]}
       >
-        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained') && (
+        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch') && (
           <View
             pointerEvents="none"
             style={{ position: 'absolute', top: -8, left: -4, right: -4, bottom: -2 }}
@@ -880,7 +881,9 @@ function PawPartyShell({
                   ? SVG_UKIYOE_BRIDGE_NAV
                   : uiTheme === 'celestial'
                     ? SVG_CELESTIAL_NAV_DOME
-                    : SVG_STAINED_NAV_ARCADE
+                    : uiTheme === 'stained'
+                      ? SVG_STAINED_NAV_ARCADE
+                      : SVG_SKETCH_NAV_TABS
               }
               scaleMode="stretch"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}

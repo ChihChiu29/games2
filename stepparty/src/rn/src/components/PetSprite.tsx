@@ -133,10 +133,10 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   const bounceY = canAnimate && frame === 2 ? -2 : 0;
   const spritePixelUniforms = isPixelTheme
     ? {
-        pixelSize: Math.max(4, Math.round(PixelRatio.get() * 1.75)),
-        colorLevels: 20.0,
+        pixelSize: Math.max(4, Math.round(PixelRatio.get() * 2)),
+        colorLevels: 18.0,
         scanlineAlpha: 0.0,
-        alphaCutoff: 0.35,
+        alphaCutoff: 0.4,
       }
     : undefined;
 

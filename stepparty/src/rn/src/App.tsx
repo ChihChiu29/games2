@@ -14,7 +14,7 @@ import {
 import { PIXEL_CITY_BG_URI } from './assets/pixelThemeAssets';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
-import { NativeGradient, NativeSvg, PIXEL_AGSL_SHADER } from './components/ui/NativeVisuals';
+import { NativeGradient, NativeShader, NativeSvg, PIXEL_AGSL_SHADER } from './components/ui/NativeVisuals';
 import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
@@ -163,29 +163,11 @@ function PawPartyShell({
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
-  // Apply whole-window GPU AGSL pixelation + Bayer dither + subtle CRT scanline shader
-  // when 'pixel' theme is active (APK v4.37+, Android 13+); cleanly disabled on all other themes.
+  // Keep whole-window screen shader disabled so bundled Cubic 11 PixelFont text and 2px pixel
+  // borders stay 100% razor-sharp; integer-grid AGSL pixelation is applied directly to visual art
+  // layers (wallpaper, PetSprite, and PostcardView) via <NativeShader>.
   useEffect(() => {
-    if (uiTheme === 'pixel') {
-      const dpr = PixelRatio.get();
-      const pixelSize = Math.max(2.5, Math.round(dpr * 1.15 * 2) / 2);
-      PlatformBridge.setScreenShader({
-        enabled: true,
-        agsl: PIXEL_AGSL_SHADER,
-        inputName: 'content',
-        uniforms: {
-          pixelSize,
-          colorLevels: 28.0,
-          scanlineAlpha: 0.06,
-          alphaCutoff: 0.0,
-        },
-      }).catch(() => {});
-    } else {
-      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
-    }
-    return () => {
-      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
-    };
+    PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
   }, [uiTheme]);
 
   const dialog = useDialog();
@@ -798,10 +780,32 @@ function PawPartyShell({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
-          <Image
-            source={{ uri: PIXEL_CITY_BG_URI }}
-            resizeMode="cover"
+          <NativeShader
+            enabled
+            agsl={PIXEL_AGSL_SHADER}
+            uniforms={{
+              pixelSize: Math.max(4, Math.round(PixelRatio.get() * 2.5)),
+              colorLevels: 16.0,
+              scanlineAlpha: 0.14,
+              alphaCutoff: 0.0,
+            }}
             style={{ width: '100%', height: '100%' }}
+          >
+            <Image
+              source={{ uri: PIXEL_CITY_BG_URI }}
+              resizeMode="cover"
+              style={{ width: '100%', height: '100%' }}
+            />
+          </NativeShader>
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(8, 12, 11, 0.34)',
+            }}
           />
         </View>
       )}

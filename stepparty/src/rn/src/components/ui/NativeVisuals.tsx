@@ -294,9 +294,10 @@ uniform float scanlineAlpha;
 uniform float alphaCutoff;
 
 half4 main(float2 fragCoord) {
-    float ps = max(1.0, pixelSize);
+    float ps = max(1.0, floor(pixelSize + 0.5));
     float2 cell = floor(fragCoord / ps);
-    float2 sampleCoord = clamp((cell + 0.5) * ps, float2(0.0), max(float2(1.0), iResolution - 1.0));
+    float2 rawCoord = floor((cell + 0.5) * ps) + 0.5;
+    float2 sampleCoord = clamp(rawCoord, float2(0.5), max(float2(0.5), iResolution - 0.5));
     half4 col = content.eval(sampleCoord);
 
     if (alphaCutoff > 0.001 && float(col.a) < alphaCutoff) {

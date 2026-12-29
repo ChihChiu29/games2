@@ -88,8 +88,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(18, 28, 24, 0.84)',
-          borderColor: '#5B7066',
+          backgroundColor: 'rgba(15, 24, 20, 0.95)',
+          borderColor: '#5E786C',
           borderBottomColor: '#080C0B',
           borderRightColor: '#080C0B',
           borderLeftWidth: 5,
@@ -138,7 +138,7 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(18, 34, 26, 0.86)',
+          backgroundColor: 'rgba(16, 32, 24, 0.95)',
           borderColor: '#6EB88E',
           borderBottomColor: '#080C0B',
           borderRightColor: '#080C0B',
@@ -188,7 +188,7 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isPixel) {
         return {
-          backgroundColor: 'rgba(38, 34, 22, 0.86)',
+          backgroundColor: 'rgba(34, 30, 20, 0.95)',
           borderColor: '#E8D494',
           borderBottomColor: '#080C0B',
           borderRightColor: '#080C0B',

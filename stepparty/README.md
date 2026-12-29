@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.91 (Instant OTA — Razor-Sharp Pixel Theme: Crisp Cubic 11 Typography + Integer-Grid Image Pixelation!):**
+  - **Eliminated Whole-Screen Pixelation Blur:** Disabled the fractional `2.5px` whole-window downsampler that was blurring the bundled Cubic 11 `PixelFont` text and 2px pixel borders, keeping all typography and RPG dialog chrome 100% razor-sharp at native resolution.
+  - **Nearest-Neighbor Integer-Grid AGSL Sampling (`PIXEL_AGSL_SHADER`):** Snapped `pixelSize` to strict integers and `sampleCoord` to exact texel centers (`floor((cell + 0.5) * ps) + 0.5`) so Skia `content.eval` performs zero bilinear blur.
+  - **Targeted Pixel-Art Shaders on All Visual Media:** Applied crisp integer-grid `<NativeShader>` pixelation + Bayer dithering to `PetSprite`, `PostcardView` (thumbnails, cards & modals), and the PC-98 night city wallpaper (`App.tsx` with CRT scanlines & subtle dark scrim), and raised `pixel` card surface opacity (`0.94–0.95`) for clean foreground/background separation.
 - **APK v4.37 + Content v1.90 (GPU AGSL Pixelation Shader, `PawShaderView` & Bundled CJK Pixel Font!):**
   - **Native AGSL RuntimeShader Capabilities (APK v4.37, Android 13+ / API 33+):** Added generic `screen.setShader` RPC (`PlatformBridge.setScreenShader`) for whole-window GPU post-processing and `PawShaderView` (`NativeShader`) for per-subtree GPU shaders — both accept arbitrary AGSL shader code and uniforms directly from OTA JS so pixel size, dithering, scanlines, or brand-new future shaders can be tuned 100% via OTA with zero APK rebuilds.
   - **Bundled CJK + Latin Pixel Font (`PixelFont.ttf` — Cubic 11 / 俐方體11號):** Shipped open-source SIL OFL Traditional/Simplified Chinese + Latin pixel font in `assets/fonts/PixelFont.ttf` and wired a global `<Text>`/`<TextInput>` font hook for `pixel` theme so all Chinese & English text renders as razor-sharp pixel art across every Android version (API 26–35).

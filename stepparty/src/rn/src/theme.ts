@@ -116,11 +116,11 @@ const CELESTIAL_COLORS: typeof GLASS_COLORS = {
 
 const PIXEL_COLORS: typeof GLASS_COLORS = {
   bg: '#0B0F0E',
-  card: 'rgba(18, 25, 22, 0.82)',
-  cardSolid: '#17211E',
-  glassBorder: '#5B7066',
+  card: 'rgba(15, 22, 19, 0.94)',
+  cardSolid: '#131C19',
+  glassBorder: '#5E786C',
   glassEdge: '#080C0B',
-  dialogSurface: '#151E1B',
+  dialogSurface: '#131C19',
   peach: 'rgba(232, 212, 148, 0.18)',
   coral: '#C85A50',
   coralDark: '#7D332D',

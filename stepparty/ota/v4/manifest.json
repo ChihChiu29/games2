@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.90",
+  "bundleVersion": "1.91",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "cd87be565a5aa3ce1c137b1ef94a3b2bdde46a8ba4f646c77871f4b34501a326",
-  "changelogEn": "Real-time GPU AGSL pixelation shader, pixelated pet sprites, and bundled Cubic 11 CJK pixel font for Retro Pixel theme (requires APK v4.37+)",
-  "changelogZh": "復古像素主題升級：全畫面 GPU 像素化濾鏡、像素化寵物精靈與內建俐方體11號中文像素字體（需 APK v4.37+）"
+  "sha256": "1b7bc57fc77b91145dad33ded99f4bad029a8a34b8670bb4fdd8899802b17cc0",
+  "changelogEn": "v1.91: Razor-sharp Pixel theme — crisp Cubic 11 font & integer-grid pixelation on sprites, postcards & wallpaper!",
+  "changelogZh": "v1.91：像素主題銳利升級！修復整體模糊，清晰像素字體搭配整數格點精靈、明信片與桌布像素化！"
 }

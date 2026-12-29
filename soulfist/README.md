@@ -30,6 +30,7 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.67:** Fixed `Weapon 0` empty selector in `tests/test_anim.html` — added canonical `family`, `r1`, `r2`, `air`, `l2`, and 2–3× `mod` profiles for all 16 weapons to `scripts/gen_indexes.py` and regenerated `data/weapons_index.json` so every Weapon Family populates its weapons and movesets properly.
 - **v0.66:** Reorganized `tests/test_anim.html` into a strict 3-step selector (**1. Weapon Family → 2. Weapon → 3. That Weapon's Animations**) with per-move ownership badges (`Shared by all N in family` vs `Only: <Weapon>`) so it's immediately clear which animations are shared and which are weapon-specific.
 - **v0.65:** Generated all 6 Weapon Families' core R1/R2 animations (36/78 total, covering all 16 weapons!) & widened weapon pacing contrast to 2–3×:
   - Added 31 new validated `.KTMP` animations across `FAM_1H_BLADE` (`1h_heavy_cleave`, `1h_step_thrust`, `1h_draw_chop`), `FAM_2H_HEAVY` (all 6 R1/R2), `FAM_UNARMED` (all 6 R1/R2), `FAM_POLEARM` (all 6 R1/R2), `FAM_FLEXIBLE` (all 7 R1/R2), and `FAM_SHIELD` (all 3 R1/R2); packed into `assets_data.[ch]` (`198` sprites total).

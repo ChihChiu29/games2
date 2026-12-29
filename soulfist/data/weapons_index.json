@@ -6,112 +6,380 @@
       "enum": "WPN_NONE",
       "name": "FISTS",
       "base_dmg": 0,
-      "base_dur": 0
+      "base_dur": 0,
+      "family": "FAM_UNARMED",
+      "r1": [
+        "unarmed_jab_1",
+        "unarmed_cross_2",
+        "unarmed_uppercut"
+      ],
+      "r2": "unarmed_kick_shove",
+      "air": "unarmed_air_kick",
+      "l2": "unarmed_l2_perseverance",
+      "mod": {
+        "startup": 75,
+        "active": 85,
+        "lock": 70,
+        "cancel": 140,
+        "vx": 110,
+        "hitstop": 3
+      }
     },
     {
       "id": 1,
       "enum": "WPN_LONGSWORD",
       "name": "LONGSWD",
       "base_dmg": 12,
-      "base_dur": 20
+      "base_dur": 20,
+      "family": "FAM_1H_BLADE",
+      "r1": [
+        "1h_slash_1",
+        "1h_slash_2",
+        "1h_overhead_kd"
+      ],
+      "r2": "1h_step_thrust",
+      "air": "1h_air_slash",
+      "l2": "1h_l2_square_off",
+      "mod": {
+        "startup": 100,
+        "active": 100,
+        "lock": 100,
+        "cancel": 100,
+        "vx": 100,
+        "hitstop": 5
+      }
     },
     {
       "id": 2,
       "enum": "WPN_KATANA",
       "name": "KATANA",
       "base_dmg": 13,
-      "base_dur": 15
+      "base_dur": 15,
+      "family": "FAM_1H_BLADE",
+      "r1": [
+        "1h_slash_1",
+        "1h_slash_2",
+        "1h_pierce_push"
+      ],
+      "r2": "1h_draw_chop",
+      "air": "1h_air_slash",
+      "l2": "1h_l2_unsheathe",
+      "mod": {
+        "startup": 55,
+        "active": 65,
+        "lock": 50,
+        "cancel": 155,
+        "vx": 185,
+        "hitstop": 3
+      }
     },
     {
       "id": 3,
       "enum": "WPN_ODACHI",
       "name": "ODACHI",
       "base_dmg": 16,
-      "base_dur": 18
+      "base_dur": 18,
+      "family": "FAM_1H_BLADE",
+      "r1": [
+        "1h_slash_1",
+        "1h_slash_2",
+        "1h_heavy_cleave"
+      ],
+      "r2": "1h_draw_chop",
+      "air": "1h_air_slash",
+      "l2": "1h_l2_dragon_sever",
+      "mod": {
+        "startup": 210,
+        "active": 60,
+        "lock": 195,
+        "cancel": 70,
+        "vx": 135,
+        "hitstop": 9
+      }
     },
     {
       "id": 4,
       "enum": "WPN_CLAYMORE",
       "name": "CLAYMORE",
       "base_dmg": 17,
-      "base_dur": 16
+      "base_dur": 16,
+      "family": "FAM_2H_HEAVY",
+      "r1": [
+        "2h_wide_sweep_1",
+        "2h_backhand_2",
+        "2h_overhead_crush"
+      ],
+      "r2": "2h_skewer_thrust",
+      "air": "2h_air_plunge",
+      "l2": "2h_l2_lions_claw",
+      "mod": {
+        "startup": 180,
+        "active": 65,
+        "lock": 170,
+        "cancel": 75,
+        "vx": 145,
+        "hitstop": 9
+      }
     },
     {
       "id": 5,
       "enum": "WPN_ESTOC",
       "name": "ESTOC",
       "base_dmg": 10,
-      "base_dur": 18
+      "base_dur": 18,
+      "family": "FAM_1H_BLADE",
+      "r1": [
+        "1h_slash_1",
+        "1h_slash_2",
+        "1h_pierce_push"
+      ],
+      "r2": "1h_step_thrust",
+      "air": "1h_air_slash",
+      "l2": "1h_l2_repeating_thrust",
+      "mod": {
+        "startup": 40,
+        "active": 60,
+        "lock": 40,
+        "cancel": 175,
+        "vx": 190,
+        "hitstop": 1
+      }
     },
     {
       "id": 6,
       "enum": "WPN_CLAWS",
       "name": "CLAWS",
       "base_dmg": 11,
-      "base_dur": 16
+      "base_dur": 16,
+      "family": "FAM_UNARMED",
+      "r1": [
+        "unarmed_jab_1",
+        "unarmed_cross_2",
+        "unarmed_claw_flurry"
+      ],
+      "r2": "unarmed_claw_xrend",
+      "air": "unarmed_air_kick",
+      "l2": "unarmed_l2_feral_flurry",
+      "mod": {
+        "startup": 45,
+        "active": 65,
+        "lock": 45,
+        "cancel": 175,
+        "vx": 165,
+        "hitstop": 1
+      }
     },
     {
       "id": 7,
       "enum": "WPN_TWINBLADE",
       "name": "TWINBLD",
       "base_dmg": 12,
-      "base_dur": 17
+      "base_dur": 17,
+      "family": "FAM_POLEARM",
+      "r1": [
+        "pole_poke_1",
+        "pole_spin_finish",
+        "pole_spin_finish"
+      ],
+      "r2": "pole_corkscrew",
+      "air": "pole_air_dive",
+      "l2": "pole_l2_tornado",
+      "mod": {
+        "startup": 50,
+        "active": 75,
+        "lock": 50,
+        "cancel": 165,
+        "vx": 155,
+        "hitstop": 2
+      }
     },
     {
       "id": 8,
       "enum": "WPN_IRON_BO",
       "name": "IRON BO",
       "base_dmg": 10,
-      "base_dur": 24
+      "base_dur": 24,
+      "family": "FAM_POLEARM",
+      "r1": [
+        "pole_poke_1",
+        "pole_shaft_2",
+        "pole_spin_finish"
+      ],
+      "r2": "pole_whirlwind_360",
+      "air": "pole_air_dive",
+      "l2": "pole_l2_vault_slam",
+      "mod": {
+        "startup": 95,
+        "active": 95,
+        "lock": 95,
+        "cancel": 115,
+        "vx": 110,
+        "hitstop": 4
+      }
     },
     {
       "id": 9,
       "enum": "WPN_HALBERD",
       "name": "HALBERD",
       "base_dmg": 15,
-      "base_dur": 16
+      "base_dur": 16,
+      "family": "FAM_POLEARM",
+      "r1": [
+        "pole_poke_1",
+        "pole_shaft_2",
+        "pole_spin_finish"
+      ],
+      "r2": "pole_wide_cleave",
+      "air": "pole_air_dive",
+      "l2": "pole_l2_phantom_glaive",
+      "mod": {
+        "startup": 200,
+        "active": 65,
+        "lock": 185,
+        "cancel": 70,
+        "vx": 100,
+        "hitstop": 9
+      }
     },
     {
       "id": 10,
       "enum": "WPN_GREAT_AXE",
       "name": "GRT AXE",
       "base_dmg": 19,
-      "base_dur": 13
+      "base_dur": 13,
+      "family": "FAM_2H_HEAVY",
+      "r1": [
+        "2h_wide_sweep_1",
+        "2h_overhead_crush"
+      ],
+      "r2": "2h_hook_crack",
+      "air": "2h_air_plunge",
+      "l2": "2h_l2_warcry_guillotine",
+      "mod": {
+        "startup": 240,
+        "active": 55,
+        "lock": 225,
+        "cancel": 60,
+        "vx": 90,
+        "hitstop": 12
+      }
     },
     {
       "id": 11,
       "enum": "WPN_WAR_HAMMER",
       "name": "HAMMER",
       "base_dmg": 18,
-      "base_dur": 12
+      "base_dur": 12,
+      "family": "FAM_2H_HEAVY",
+      "r1": [
+        "2h_wide_sweep_1",
+        "2h_backhand_2",
+        "2h_overhead_crush"
+      ],
+      "r2": "2h_seismic_pancake",
+      "air": "2h_air_plunge",
+      "l2": "2h_l2_earthshaker",
+      "mod": {
+        "startup": 300,
+        "active": 50,
+        "lock": 280,
+        "cancel": 55,
+        "vx": 55,
+        "hitstop": 15
+      }
     },
     {
       "id": 12,
       "enum": "WPN_SHIELD",
       "name": "BUCKLER",
       "base_dmg": 9,
-      "base_dur": 26
+      "base_dur": 26,
+      "family": "FAM_SHIELD",
+      "r1": [
+        "shd_bash_1",
+        "shd_rim_upper_2"
+      ],
+      "r2": "shd_charge",
+      "air": "shd_air_drop",
+      "l2": "shd_l2_shield_crash",
+      "mod": {
+        "startup": 110,
+        "active": 90,
+        "lock": 105,
+        "cancel": 105,
+        "vx": 140,
+        "hitstop": 7
+      }
     },
     {
       "id": 13,
       "enum": "WPN_WHIP",
       "name": "WHIP",
       "base_dmg": 11,
-      "base_dur": 15
+      "base_dur": 15,
+      "family": "FAM_FLEXIBLE",
+      "r1": [
+        "flex_lash_1",
+        "flex_snap_2",
+        "flex_yank_pull"
+      ],
+      "r2": "flex_overhead_snap",
+      "air": "flex_air_lash",
+      "l2": "flex_l2_chain_storm",
+      "mod": {
+        "startup": 135,
+        "active": 85,
+        "lock": 130,
+        "cancel": 90,
+        "vx": 75,
+        "hitstop": 6
+      }
     },
     {
       "id": 14,
       "enum": "WPN_CHAKRAM",
       "name": "CHAKRAM",
       "base_dmg": 12,
-      "base_dur": 16
+      "base_dur": 16,
+      "family": "FAM_FLEXIBLE",
+      "r1": [
+        "flex_lash_1",
+        "flex_snap_2",
+        "flex_yank_pull"
+      ],
+      "r2": "flex_boomerang",
+      "air": "flex_air_lash",
+      "l2": "flex_l2_orbit_rings",
+      "mod": {
+        "startup": 50,
+        "active": 70,
+        "lock": 50,
+        "cancel": 160,
+        "vx": 150,
+        "hitstop": 2
+      }
     },
     {
       "id": 15,
       "enum": "WPN_GOURD",
       "name": "GOURD",
       "base_dmg": 28,
-      "base_dur": 6
+      "base_dur": 6,
+      "family": "FAM_FLEXIBLE",
+      "r1": [
+        "flex_bomb_lob"
+      ],
+      "r2": "flex_bomb_roll",
+      "air": "flex_air_lash",
+      "l2": "flex_l2_chaos_storm",
+      "mod": {
+        "startup": 190,
+        "active": 90,
+        "lock": 180,
+        "cancel": 75,
+        "vx": 60,
+        "hitstop": 8
+      }
     }
   ]
 }

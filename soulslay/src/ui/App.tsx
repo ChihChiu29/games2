@@ -33,6 +33,9 @@ import {
 import type { CardInstance, GameState } from '../engine/types';
 import { isMuted, playSfx, setMuted, startBonfireAmbience, stopBonfireAmbience } from './audio';
 import { TopHud } from './components/TopHud';
+import { WhisperToast } from './components/DialogPrimitives';
+import { HoverPreviewProvider } from './components/HoverPreview';
+import { CardInspectProvider } from './components/CardInspectModal';
 import { EmberCanvas } from './EmberCanvas';
 import type { GlossaryEntry } from './glossary';
 import { BonfireScreen } from './screens/BonfireScreen';
@@ -268,11 +271,12 @@ export function App() {
     stopBonfireAmbience();
   }, [screenMode, gameState?.screen, muted]);
 
-  // Escape closes topmost overlay modal (InspectPopover -> PileModal -> DeckModal) in capture phase
+  // Escape closes topmost overlay modal (CardInspectModal -> InspectPopover -> PileModal -> DeckModal) in capture phase
   useEffect(() => {
     if (!inspectEntry && !pileView && !showDeck) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (document.querySelector('[data-testid="card-inspect-modal"]')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (inspectEntry) setInspectEntry(null);
@@ -457,7 +461,11 @@ export function App() {
         ? 'crypt'
         : 'ember';
 
+  const hoverResetKey = `${screenMode}:${gameState?.screen ?? 'none'}:${gameState?.event?.eventId ?? ''}:${gameState?.event?.resolved ? '1' : '0'}:${showDeck ? '1' : '0'}:${pileView?.title ?? ''}:${inspectEntry?.title ?? ''}`;
+
   return (
+    <HoverPreviewProvider resetKey={hoverResetKey}>
+    <CardInspectProvider resetKey={`${screenMode}:${gameState?.screen ?? 'none'}`}>
     <div className="app-shell">
       <EmberCanvas tint={emberTint} />
 
@@ -785,16 +793,13 @@ export function App() {
         <InspectPopover entry={inspectEntry} onClose={() => setInspectEntry(null)} />
       )}
       {screenMode === 'playing' && gameState?.toast && (
-        <div
-          className="toast-banner"
-          role="status"
-          aria-live="polite"
-          data-testid="toast-banner"
-          onClick={() => setGameState((prev) => (prev ? { ...prev, toast: null } : prev))}
-        >
-          {gameState.toast}
-        </div>
+        <WhisperToast
+          message={gameState.toast}
+          onDismiss={() => setGameState((prev) => (prev ? { ...prev, toast: null } : prev))}
+        />
       )}
     </div>
+    </CardInspectProvider>
+    </HoverPreviewProvider>
   );
 }

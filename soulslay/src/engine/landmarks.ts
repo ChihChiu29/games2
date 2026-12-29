@@ -18,24 +18,24 @@ export const LANDMARK_FOOTPRINT_CLEARANCE = 72;
  */
 export const CONTINENT_3D_STRUCTURES: ArchitecturalProp3D[] = [
   // Region I: Exordium Outskirts — Ruined Watchtowers & Abbey Arches
-  { id: 's3d_ex_tower_sw', x: 580, y: 1544, kind: 'watchtower', scale: 1.0 },
+  { id: 's3d_ex_tower_sw', x: 645, y: 1544, kind: 'watchtower', scale: 1.0 },
   { id: 's3d_ex_tower_se', x: 1340, y: 1734, kind: 'watchtower', scale: 0.88 },
   { id: 's3d_ex_arch_mid', x: 920, y: 1824, kind: 'ruin_arch', scale: 0.96 },
   { id: 's3d_ex_gate_n', x: 960, y: 1274, kind: 'watchtower', scale: 1.08 },
 
   // Region II: Overgrown Undercroft — Mossy Ruin Arches & Forest Spires
-  { id: 's3d_un_arch_w', x: 785, y: 716, kind: 'ruin_arch', scale: 1.05 },
+  { id: 's3d_un_arch_w', x: 805, y: 716, kind: 'ruin_arch', scale: 1.05 },
   { id: 's3d_un_arch_e', x: 1500, y: 704, kind: 'ruin_arch', scale: 0.98 },
   { id: 's3d_un_tower_e', x: 1860, y: 664, kind: 'watchtower', scale: 0.96 },
 
   // Region III: Sunken City — Twin Aqueducts & Drowned Belfries
   { id: 's3d_sc_aque_1', x: 2170, y: 654, kind: 'aqueduct', scale: 1.15 },
   { id: 's3d_sc_aque_2', x: 2170, y: 884, kind: 'aqueduct', scale: 1.05 },
-  { id: 's3d_sc_belfry', x: 2580, y: 444, kind: 'watchtower', scale: 1.0 },
+  { id: 's3d_sc_belfry', x: 2708, y: 421, kind: 'watchtower', scale: 1.0 },
   { id: 's3d_sc_auto', x: 3030, y: 604, kind: 'citadel', scale: 0.86 },
 
   // Region IV: Hive & Gloam — Crag Monoliths & Abyssal Spires
-  { id: 's3d_hg_peak', x: 3680, y: 384, kind: 'monolith', scale: 1.15 },
+  { id: 's3d_hg_peak', x: 3603, y: 448, kind: 'monolith', scale: 1.15 },
   { id: 's3d_hg_nest', x: 3660, y: 664, kind: 'monolith', scale: 1.0 },
   { id: 's3d_hg_gate', x: 3480, y: 1354, kind: 'monolith', scale: 1.1 },
 
@@ -46,6 +46,6 @@ export const CONTINENT_3D_STRUCTURES: ArchitecturalProp3D[] = [
 
   // Region VI: Glory & Abyssal Heart — Grand Gilded Cathedral on the Golden Plateau Island
   { id: 's3d_gl_cathedral', x: 2240, y: 1950, kind: 'cathedral', scale: 1.32 },
-  { id: 's3d_gl_queen', x: 2140, y: 2244, kind: 'ruin_arch', scale: 1.04 },
-  { id: 's3d_gl_landing', x: 2660, y: 2104, kind: 'watchtower', scale: 0.9 },
+  { id: 's3d_gl_queen', x: 2164, y: 2178, kind: 'ruin_arch', scale: 1.04 },
+  { id: 's3d_gl_landing', x: 2570, y: 2145, kind: 'watchtower', scale: 0.9 },
 ];

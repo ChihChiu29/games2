@@ -1,4 +1,17 @@
-import type { CardDef, EnemyIntent, StanceId, StatusId } from '../engine/types';
+import {
+  computeArcanaBonus,
+  computeBaseEnergy,
+  computeCardBlockBonus,
+  computeExtraDrawChance,
+  computeInnateStrength,
+  computeMaxHp,
+  computeMinionCardDropChance,
+  computeSoulsMultiplier,
+  computeStartingBlock,
+  computeStatusDamageReduction,
+} from '../engine/attributes';
+import type { ContentRegistry } from '../engine/registry';
+import type { AttributeKey, CardDef, EnemyIntent, GameState, StanceId, StatusId } from '../engine/types';
 
 export interface GlossaryEntry {
   title: string;
@@ -471,7 +484,104 @@ export const KEYWORD_GLOSSARY: Record<string, GlossaryEntry> = {
     body: 'If discarded from your hand during your turn, automatically play this card for 0 Energy.',
     accent: '#63d297',
   },
+  Unplayable: {
+    title: 'Unplayable',
+    body: 'Cannot be played from your hand.',
+    accent: '#d96b6b',
+  },
+  Scry: {
+    title: 'Scry',
+    body: 'Look at the top X cards of your Draw Pile and discard any number of them.',
+    accent: '#b48cff',
+  },
+  Shiv: {
+    title: 'Shiv',
+    body: '0-Cost Attack dealing 4 damage. Exhausts when played.',
+    accent: '#63d297',
+  },
 };
+
+const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEntry | undefined; sigilKey: string }> = [
+  { re: /\bVulnerable\b/i, entry: () => STATUS_GLOSSARY.vulnerable, sigilKey: 'vulnerable' },
+  { re: /\bWeak\b/i, entry: () => STATUS_GLOSSARY.weak, sigilKey: 'weak' },
+  { re: /\bFrail\b/i, entry: () => STATUS_GLOSSARY.frail, sigilKey: 'frail' },
+  { re: /\bPoison\b/i, entry: () => STATUS_GLOSSARY.poison, sigilKey: 'poison' },
+  { re: /\bBleed\b/i, entry: () => STATUS_GLOSSARY.bleed, sigilKey: 'bleed' },
+  { re: /\bDoom\b/i, entry: () => STATUS_GLOSSARY.doom, sigilKey: 'doom' },
+  { re: /\bStrength\b/i, entry: () => STATUS_GLOSSARY.strength, sigilKey: 'strength' },
+  { re: /\bDexterity\b/i, entry: () => STATUS_GLOSSARY.dexterity, sigilKey: 'dexterity' },
+  { re: /\bVigor\b/i, entry: () => STATUS_GLOSSARY.vigor, sigilKey: 'vigor' },
+  { re: /\bThorns\b/i, entry: () => STATUS_GLOSSARY.thorns, sigilKey: 'thorns' },
+  { re: /\bArtifact\b/i, entry: () => STATUS_GLOSSARY.artifact, sigilKey: 'artifact' },
+  { re: /\bIntangible\b/i, entry: () => STATUS_GLOSSARY.intangible, sigilKey: 'intangible' },
+  { re: /\bBlur\b/i, entry: () => STATUS_GLOSSARY.blur, sigilKey: 'blur' },
+  { re: /\bBarricade\b/i, entry: () => STATUS_GLOSSARY.barricade, sigilKey: 'barricade' },
+  { re: /\bMetallicize\b/i, entry: () => STATUS_GLOSSARY.metallicize, sigilKey: 'metallicize' },
+  { re: /\bPlated Armor\b/i, entry: () => STATUS_GLOSSARY.plated_armor, sigilKey: 'plated_armor' },
+  { re: /\bRegen\b/i, entry: () => STATUS_GLOSSARY.regen, sigilKey: 'regen' },
+  { re: /\bFocus\b/i, entry: () => STATUS_GLOSSARY.focus_orb, sigilKey: 'focus_orb' },
+  { re: /\bMantra\b/i, entry: () => STATUS_GLOSSARY.mantra, sigilKey: 'mantra' },
+  { re: /\bMark\b/i, entry: () => STATUS_GLOSSARY.mark, sigilKey: 'mark' },
+  { re: /\bScry\b/i, entry: () => KEYWORD_GLOSSARY.Scry, sigilKey: 'scry' },
+  { re: /\bShivs?\b/i, entry: () => KEYWORD_GLOSSARY.Shiv, sigilKey: 'shiv' },
+  { re: /\bExhausts?\b/i, entry: () => KEYWORD_GLOSSARY.Exhaust, sigilKey: 'exhaust' },
+  { re: /\bRetain\b/i, entry: () => KEYWORD_GLOSSARY.Retain, sigilKey: 'retain' },
+  { re: /\bEthereal\b/i, entry: () => KEYWORD_GLOSSARY.Ethereal, sigilKey: 'ethereal' },
+  { re: /\bInnate\b/i, entry: () => KEYWORD_GLOSSARY.Innate, sigilKey: 'innate' },
+  { re: /\bSly\b/i, entry: () => KEYWORD_GLOSSARY.Sly, sigilKey: 'sly' },
+  { re: /\bUnplayable\b/i, entry: () => KEYWORD_GLOSSARY.Unplayable, sigilKey: 'unplayable' },
+];
+
+export function getAttributeLiveEffect(
+  state: GameState,
+  registry: ContentRegistry,
+  key: AttributeKey,
+): string {
+  const cur = state.attributes;
+  const baseHp = registry.classes[state.classId]?.baseHp ?? 60;
+  switch (key) {
+    case 'vitality':
+      return `Max HP is ${computeMaxHp(baseHp, cur) + (state.bonusMaxHp ?? 0)}.`;
+    case 'endurance': {
+      const startBlk = computeStartingBlock(cur);
+      const cardBlk = computeCardBlockBonus(cur);
+      return cardBlk > 0
+        ? `Start battle with ${startBlk} Block; Block cards grant ${cardBlk} extra Block.`
+        : `Start battle with ${startBlk} Block (extra card Block at Endurance 4).`;
+    }
+    case 'might': {
+      const str = computeInnateStrength(cur);
+      return str > 0
+        ? `Start battle with ${str} Strength (attacks deal ${str} more damage).`
+        : `0 starting Strength (gain 1 Strength at Might 3).`;
+    }
+    case 'arcana': {
+      const arc = computeArcanaBonus(cur);
+      return arc > 0
+        ? `Poison, Bleed, Doom & Arcane effects gain ${arc} extra potency.`
+        : `0 Arcane potency (gain 1 potency at Arcana 3).`;
+    }
+    case 'insight': {
+      const pct = Math.round(computeExtraDrawChance(cur) * 100);
+      return `${pct}% chance to draw an extra card each turn.`;
+    }
+    case 'focus': {
+      const energy = computeBaseEnergy(cur);
+      if (cur.focus < 10) return `${energy} Energy per turn (4th Energy at Focus 10).`;
+      if (cur.focus < 22) return `${energy} Energy per turn (5th Energy at Focus 22).`;
+      return `${energy} Energy per turn (max milestone reached).`;
+    }
+    case 'ward': {
+      const pct = Math.round(computeStatusDamageReduction(cur) * 100);
+      return `Take ${pct}% less damage from Poison & Bleed.`;
+    }
+    case 'luck': {
+      const dropPct = Math.round(computeMinionCardDropChance(cur) * 100);
+      const soulsPct = Math.round((computeSoulsMultiplier(cur) - 1) * 100);
+      return `${dropPct}% minion card drop chance; earn ${soulsPct}% more Souls.`;
+    }
+  }
+}
 
 /** Extract relevant keyword/status/stance glossary entries for a focused card. */
 export function getCardKeywords(def: CardDef): GlossaryEntry[] {
@@ -483,6 +593,7 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
       found.push(sigilKey ? { ...entry, sigilKey } : entry);
     }
   };
+  if (def.unplayable) add(KEYWORD_GLOSSARY.Unplayable, 'unplayable');
   if (def.exhaust) add(KEYWORD_GLOSSARY.Exhaust, 'exhaust');
   if (def.retain) add(KEYWORD_GLOSSARY.Retain, 'retain');
   if (def.ethereal) add(KEYWORD_GLOSSARY.Ethereal, 'ethereal');
@@ -516,7 +627,15 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
     }
   };
   scanSteps(def.effects);
-  return found.slice(0, 3);
+
+  for (const matcher of DESCRIPTION_KEYWORD_MATCHERS) {
+    if (found.length >= 4) break;
+    if (matcher.re.test(def.description)) {
+      add(matcher.entry(), matcher.sigilKey);
+    }
+  }
+
+  return found.slice(0, 4);
 }
 
 export function describeEnemyIntent(

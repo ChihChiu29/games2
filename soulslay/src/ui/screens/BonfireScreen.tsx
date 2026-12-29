@@ -2,15 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ATTRIBUTE_META,
   ATTRIBUTE_ORDER,
-  computeArcanaBonus,
   computeBaseEnergy,
-  computeCardBlockBonus,
   computeExtraDrawChance,
   computeInnateStrength,
-  computeMaxHp,
-  computeMinionCardDropChance,
-  computeSoulsMultiplier,
-  computeStartingBlock,
   computeStatusDamageReduction,
   getAttributeLevelUpCost,
 } from '../../engine/attributes';
@@ -27,6 +21,7 @@ import type { ContentRegistry } from '../../engine/registry';
 import type { AttributeKey, CardInstance, GameState } from '../../engine/types';
 import { BONFIRE_BG, getHeroArt } from '../artMap';
 import { CardView } from '../components/CardView';
+import { CardConfirmRitual, SanctuaryHeader } from '../components/DialogPrimitives';
 import {
   AnvilIcon,
   FlameIcon,
@@ -34,6 +29,7 @@ import {
   RelicArtIcon,
   SoulFlameIcon,
 } from '../components/GameIcons';
+import { getAttributeLiveEffect } from '../glossary';
 
 interface BonfireScreenProps {
   state: GameState;
@@ -53,57 +49,6 @@ type BonfireMode = 'hub' | 'level' | 'relics' | 'forge' | 'warp';
 
 const LEFT_ATTRS: AttributeKey[] = ['vitality', 'endurance', 'might', 'arcana'];
 const RIGHT_ATTRS: AttributeKey[] = ['insight', 'focus', 'ward', 'luck'];
-
-function getAttrCurrentEffect(
-  state: GameState,
-  registry: ContentRegistry,
-  key: AttributeKey,
-): string {
-  const cur = state.attributes;
-  const baseHp = registry.classes[state.classId]?.baseHp ?? 60;
-  switch (key) {
-    case 'vitality':
-      return `Max HP is ${computeMaxHp(baseHp, cur) + (state.bonusMaxHp ?? 0)}.`;
-    case 'endurance': {
-      const startBlk = computeStartingBlock(cur);
-      const cardBlk = computeCardBlockBonus(cur);
-      return cardBlk > 0
-        ? `Start battle with ${startBlk} Block; Block cards grant ${cardBlk} extra Block.`
-        : `Start battle with ${startBlk} Block (extra card Block at Endurance 4).`;
-    }
-    case 'might': {
-      const str = computeInnateStrength(cur);
-      return str > 0
-        ? `Start battle with ${str} Strength (attacks deal ${str} more damage).`
-        : `0 starting Strength (gain 1 Strength at Might 3).`;
-    }
-    case 'arcana': {
-      const arc = computeArcanaBonus(cur);
-      return arc > 0
-        ? `Poison, Bleed, Doom & Arcane effects gain ${arc} extra potency.`
-        : `0 Arcane potency (gain 1 potency at Arcana 3).`;
-    }
-    case 'insight': {
-      const pct = Math.round(computeExtraDrawChance(cur) * 100);
-      return `${pct}% chance to draw an extra card each turn.`;
-    }
-    case 'focus': {
-      const energy = computeBaseEnergy(cur);
-      if (cur.focus < 10) return `${energy} Energy per turn (4th Energy at Focus 10).`;
-      if (cur.focus < 22) return `${energy} Energy per turn (5th Energy at Focus 22).`;
-      return `${energy} Energy per turn (max milestone reached).`;
-    }
-    case 'ward': {
-      const pct = Math.round(computeStatusDamageReduction(cur) * 100);
-      return `Take ${pct}% less damage from Poison & Bleed.`;
-    }
-    case 'luck': {
-      const dropPct = Math.round(computeMinionCardDropChance(cur) * 100);
-      const soulsPct = Math.round((computeSoulsMultiplier(cur) - 1) * 100);
-      return `${dropPct}% minion card drop chance; earn ${soulsPct}% more Souls.`;
-    }
-  }
-}
 
 export function BonfireScreen({
   state,
@@ -135,18 +80,6 @@ export function BonfireScreen({
       if (levelTimerRef.current !== null) window.clearTimeout(levelTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (!forgeConfirm || modalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setForgeConfirm(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [forgeConfirm, modalOpen]);
 
   const node = state.map.nodes[state.currentNodeId];
   const otherLitBonfires = Object.values(state.map.nodes).filter(
@@ -199,51 +132,25 @@ export function BonfireScreen({
             : `linear-gradient(180deg, rgba(12,9,10,0.72) 0%, rgba(12,9,10,0.88) 100%), url(${BONFIRE_BG})`,
       }}
     >
-      {/* Engraved Sanctuary Header — large top-left back navigation ONLY (Hub → Map, Sub-screens → Bonfire) */}
-      <div className={`bonfire-header ${mode === 'hub' ? 'is-hub' : ''}`}>
-        <div className="bonfire-header-left">
-          {mode === 'hub' ? (
-            <button
-              type="button"
-              className="bonfire-back-btn"
-              onClick={onLeave}
-              data-testid="btn-leave-bonfire"
-            >
-              <span className="bonfire-back-arrow" aria-hidden="true">←</span>
-              <span>Map</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="bonfire-back-btn"
-              onClick={() => setMode('hub')}
-              data-testid="btn-back-bonfire"
-            >
-              <span className="bonfire-back-arrow" aria-hidden="true">←</span>
-              <span>Bonfire</span>
-            </button>
-          )}
-        </div>
-
-        <div className="bonfire-sanctuary-crest">
-          <span className="bonfire-crest-rule" aria-hidden="true" />
-          <h2 className="bonfire-title">
-            <FlameIcon size={20} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 7 }} />
-            {mode === 'hub'
-              ? (node?.name ?? 'Bonfire')
-              : mode === 'level'
-                ? 'Level Up'
-                : mode === 'relics'
-                  ? 'Reliquary'
-                  : mode === 'forge'
-                    ? 'Ember Forge'
-                    : 'Waystones'}
-          </h2>
-          <span className="bonfire-crest-rule bonfire-crest-rule-r" aria-hidden="true" />
-        </div>
-
-        <div className="bonfire-header-right" />
-      </div>
+      {/* Shared Engraved Sanctuary Header */}
+      <SanctuaryHeader
+        isHub={mode === 'hub'}
+        backLabel={mode === 'hub' ? 'Map' : 'Bonfire'}
+        backTestId={mode === 'hub' ? 'btn-leave-bonfire' : 'btn-back-bonfire'}
+        onBack={mode === 'hub' ? onLeave : () => setMode('hub')}
+        icon={<FlameIcon size={20} style={{ color: '#e8872c', verticalAlign: '-3px', marginRight: 7 }} />}
+        title={
+          mode === 'hub'
+            ? (node?.name ?? 'Bonfire')
+            : mode === 'level'
+              ? 'Level Up'
+              : mode === 'relics'
+                ? 'Reliquary'
+                : mode === 'forge'
+                  ? 'Ember Forge'
+                  : 'Waystones'
+        }
+      />
 
       {/* HUB VIEW: Hand-painted dark-fantasy Sanctuary Offerings framing the Bonfire */}
       {mode === 'hub' ? (
@@ -402,7 +309,7 @@ export function BonfireScreen({
                       </span>
                     </span>
                     <span className="altar-attr-blessing">
-                      {getAttrCurrentEffect(state, registry, key)}
+                      {getAttributeLiveEffect(state, registry, key)}
                     </span>
                   </span>
                 </button>
@@ -481,7 +388,7 @@ export function BonfireScreen({
                       </span>
                     </span>
                     <span className="altar-attr-blessing">
-                      {getAttrCurrentEffect(state, registry, key)}
+                      {getAttributeLiveEffect(state, registry, key)}
                     </span>
                   </span>
                 </button>
@@ -674,59 +581,36 @@ export function BonfireScreen({
         </div>
       )}
 
-      {/* Open Anvil Forge Ritual Confirmation Overlay (ZERO dark SaaS modal box!) */}
+      {/* Shared Anvil Forge Ritual Confirmation Overlay */}
       {forgeConfirm && (() => {
         const def = registry.cards[forgeConfirm.card.defId];
         if (!def) return null;
         const isUpg = forgeConfirm.mode === 'upgrade';
         const cost = isUpg ? getCardUpgradeCost(forgeConfirm.card.upgrades) : purifyCost;
-        const upgradedPreview: CardInstance = {
-          ...forgeConfirm.card,
-          upgrades: forgeConfirm.card.upgrades + 1,
-        };
+        const upgradedPreview: CardInstance | undefined = isUpg
+          ? { ...forgeConfirm.card, upgrades: forgeConfirm.card.upgrades + 1 }
+          : undefined;
         return (
-          <div className="combat-choice-stage centered" onClick={() => setForgeConfirm(null)}>
-            <div className="forge-ritual-stage" onClick={(e) => e.stopPropagation()} data-testid="forge-confirm-modal">
-              <div className="forge-ritual-heading">
-                {isUpg ? 'Reinforce Card' : 'Purify Card'}
-              </div>
-              <div className="forge-ritual-cards">
-                <CardView card={forgeConfirm.card} def={def} />
-                {isUpg && (
-                  <>
-                    <svg width="52" height="32" viewBox="0 0 52 32" fill="none" aria-hidden="true" className="forge-molten-arrow">
-                      <path d="M4 16 H40 M28 5 L44 16 L28 27" stroke="#f2c14e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <CardView card={upgradedPreview} def={def} />
-                  </>
-                )}
-              </div>
-              <div className="forge-ritual-actions">
-                <button
-                  type="button"
-                  className="forge-ritual-confirm"
-                  data-testid="btn-confirm-forge"
-                  onClick={() => {
-                    if (isUpg) {
-                      onUpgradeCard(forgeConfirm.card.uid);
-                    } else {
-                      onPurifyCard(forgeConfirm.card.uid);
-                    }
-                    setForgeConfirm(null);
-                  }}
-                >
-                  {isUpg ? `Reinforce · ✦ ${cost}` : `Purify · ✦ ${cost}`}
-                </button>
-                <button
-                  type="button"
-                  className="forge-ritual-cancel"
-                  onClick={() => setForgeConfirm(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
+          <CardConfirmRitual
+            heading={isUpg ? 'Reinforce Card' : 'Purify Card'}
+            card={forgeConfirm.card}
+            def={def}
+            upgradedPreview={upgradedPreview}
+            confirmLabel={isUpg ? `Reinforce · ✦ ${cost}` : `Purify · ✦ ${cost}`}
+            confirmVariant={isUpg ? 'gold' : 'crimson'}
+            modalOpen={modalOpen}
+            testId="forge-confirm-modal"
+            confirmTestId="btn-confirm-forge"
+            onConfirm={() => {
+              if (isUpg) {
+                onUpgradeCard(forgeConfirm.card.uid);
+              } else {
+                onPurifyCard(forgeConfirm.card.uid);
+              }
+              setForgeConfirm(null);
+            }}
+            onCancel={() => setForgeConfirm(null)}
+          />
         );
       })()}
     </div>

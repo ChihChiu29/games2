@@ -21,7 +21,8 @@ import {
 } from '../engine/game';
 import type { ContentRegistry } from '../engine/registry';
 import type { CardDef, CardInstance, StatusId } from '../engine/types';
-import { CardView, getCardTagHints } from '../ui/components/CardView';
+import { CARD_ART_MAP, getCardArt } from '../ui/artMap';
+import { CardView, getCardDescSizeClass, getCardTagHints } from '../ui/components/CardView';
 import { KEYWORD_GLOSSARY, STATUS_GLOSSARY, getCardKeywords } from '../ui/glossary';
 
 function findAdjacentMinionNode(run: ReturnType<typeof createNewRun>): string {
@@ -7521,5 +7522,40 @@ describe('si_accelerant (Accelerant)', () => {
     expect(runCeSurvive.combat!.enemies[1].statuses.poison).toBe(2);
     // Only living e2 executed its intent (11 dmg), e1 did not
     expect(runCeSurvive.hp).toBe(hpCeSurviveBefore - 11);
+  });
+});
+
+describe('Silent bespoke card art mapping & CardView copy audit (all 83 cards)', () => {
+  it('maps every one of the 83 Silent si_* cards in CARD_ART_MAP to a unique bespoke ./art/card_<defId>.webp path', () => {
+    const silentCards = Object.values(CONTENT_REGISTRY.cards).filter((c) => c.id.startsWith('si_'));
+    expect(silentCards.length).toBe(83);
+
+    const resolvedPaths = new Set<string>();
+    for (const def of silentCards) {
+      const expectedPath = `./art/card_${def.id}.webp`;
+      expect(CARD_ART_MAP[def.id], `${def.id} missing from CARD_ART_MAP`).toBe(expectedPath);
+      const art = getCardArt(def.id, def.archetype, def.type);
+      expect(art, `${def.id} resolved to wrong art path`).toBe(expectedPath);
+      resolvedPaths.add(art);
+    }
+
+    expect(resolvedPaths.size).toBe(83);
+    // Regression check: si_crippling_cloud must never match Defect claw fallback
+    expect(getCardArt('si_crippling_cloud', 'shadow', 'skill')).toBe('./art/card_si_crippling_cloud.webp');
+  });
+
+  it('keeps all 83 Silent base and upgraded descriptions within CardView scroll bounds (<= 95 chars)', () => {
+    const silentCards = Object.values(CONTENT_REGISTRY.cards).filter((c) => c.id.startsWith('si_'));
+    expect(silentCards.length).toBe(83);
+
+    for (const def of silentCards) {
+      const base = resolveCard({ uid: `${def.id}_0`, defId: def.id, upgrades: 0 }, def);
+      const upg = resolveCard({ uid: `${def.id}_1`, defId: def.id, upgrades: 1 }, def);
+      expect(base.description.length, `${def.id} base description too long`).toBeLessThanOrEqual(95);
+      expect(upg.description.length, `${def.id}+ upgraded description too long`).toBeLessThanOrEqual(95);
+      // Confirm CardView size helper handles them cleanly without overflowing past desc-long
+      expect(['', 'desc-med', 'desc-long']).toContain(getCardDescSizeClass(base.description));
+      expect(['', 'desc-med', 'desc-long']).toContain(getCardDescSizeClass(upg.description));
+    }
   });
 });

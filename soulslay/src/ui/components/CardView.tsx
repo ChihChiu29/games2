@@ -1,8 +1,22 @@
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { resolveCard } from '../../engine/cards';
 import type { LiveCardMetrics } from '../../engine/combat';
 import type { CardDef, CardInstance, CardType } from '../../engine/types';
 import { getCardArt } from '../artMap';
+import { getCardKeywords } from '../glossary';
+import { useCardInspect } from './CardInspectModal';
+import { rectFromElement, useHoverPreview } from './HoverPreview';
+
+const LONG_PRESS_MS = 420;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 
 interface CardViewProps {
   card: CardInstance;
@@ -19,6 +33,8 @@ interface CardViewProps {
   footerOverride?: string;
   descriptionOverride?: string;
   liveMetrics?: LiveCardMetrics;
+  disableHoverPreview?: boolean;
+  disableInspect?: boolean;
 }
 
 function getCardFrameArt(type: CardType): string {
@@ -185,12 +201,138 @@ export function CardView({
   footerOverride,
   descriptionOverride,
   liveMetrics,
+  disableHoverPreview = false,
+  disableInspect = false,
 }: CardViewProps) {
   const r = resolveCard(card, def);
+  const hoverPreview = useHoverPreview();
+  const cardInspect = useCardInspect();
+  const hoverId = useId();
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressCleanupRef = useRef<(() => void) | null>(null);
+  const suppressClickAfterLongPressRef = useRef(false);
   const isPlayable = playable !== undefined ? playable : !r.unplayable;
   const artSrc = getCardArt(r.defId, r.archetype, r.type);
   const frameSrc = getCardFrameArt(r.type);
 
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    if (longPressCleanupRef.current) {
+      longPressCleanupRef.current();
+      longPressCleanupRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (dragging) {
+      hoverPreview.hide(hoverId);
+      clearLongPress();
+    }
+  }, [dragging, hoverId, hoverPreview]);
+
+  useEffect(() => {
+    return () => {
+      hoverPreview.hide(hoverId);
+      clearLongPress();
+    };
+  }, [hoverId, hoverPreview]);
+
+  const handleMouseEnter = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    onMouseEnter?.();
+    if (disableHoverPreview || dragging) return;
+    const keywords = getCardKeywords(def);
+    if (keywords.length > 0) {
+      hoverPreview.show({
+        id: hoverId,
+        rect: rectFromElement(e.currentTarget),
+        items: keywords.map((entry) => ({ kind: 'glossary', entry })),
+      });
+    }
+  };
+
+  const handleMouseLeave = () => {
+    onMouseLeave?.();
+    if (!disableHoverPreview) {
+      hoverPreview.hide(hoverId);
+    }
+  };
+
+  const handleContextMenu = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    if (disableInspect) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearLongPress();
+    if (!disableHoverPreview) {
+      hoverPreview.hide(hoverId);
+    }
+    cardInspect.inspectCard({ card, def, liveMetrics });
+  };
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!disableHoverPreview) {
+      hoverPreview.hide(hoverId);
+    }
+    if (!disableInspect && e.button === 0) {
+      clearLongPress();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const pid = e.pointerId;
+
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > LONG_PRESS_MOVE_TOLERANCE_PX) {
+          clearLongPress();
+        }
+      };
+      const onEnd = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        clearLongPress();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+      longPressCleanupRef.current = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+      };
+
+      longPressTimerRef.current = window.setTimeout(() => {
+        clearLongPress();
+        suppressClickAfterLongPressRef.current = true;
+        window.setTimeout(() => {
+          suppressClickAfterLongPressRef.current = false;
+        }, 450);
+        // Cancel any active combat drag cleanly before opening inspection
+        try {
+          window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: pid }));
+        } catch {
+          window.dispatchEvent(new Event('pointercancel'));
+        }
+        if (!disableHoverPreview) {
+          hoverPreview.hide(hoverId);
+        }
+        cardInspect.inspectCard({ card, def, liveMetrics });
+      }, LONG_PRESS_MS);
+    }
+    onPointerDown?.(e);
+  };
+
+  const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    if (suppressClickAfterLongPressRef.current) {
+      suppressClickAfterLongPressRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    onClick?.();
+  };
+
+  const isInteractive = Boolean(onClick || onPointerDown);
   const cls = [
     'game-card',
     'illustrated-card',
@@ -199,6 +341,7 @@ export function CardView({
     `rarity-${r.rarity}`,
     r.upgrades > 0 ? 'card-upgraded-sheen' : '',
     isPlayable ? 'playable' : 'unplayable',
+    !isInteractive ? 'card-display-only' : '',
     selected ? 'selected' : '',
     dragging ? 'dragging' : '',
     drawIndex !== undefined ? 'card-draw-in' : '',
@@ -225,12 +368,12 @@ export function CardView({
       type="button"
       className={cls}
       style={mergedStyle}
-      onClick={onClick}
-      onPointerDown={onPointerDown}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
+      onClick={handleClick}
+      onContextMenu={handleContextMenu}
+      onPointerDown={handlePointerDown}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       aria-disabled={!isPlayable}
-      disabled={!onClick && !onPointerDown && !onMouseEnter}
       data-testid={`card-${r.defId}`}
     >
       {/* Layer 1: Full-bleed card artwork peeking directly through the hand-painted frame window */}

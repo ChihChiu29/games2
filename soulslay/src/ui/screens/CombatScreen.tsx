@@ -8,7 +8,7 @@ import {
 } from '../../engine/combat';
 import { areEnemyIntentsHidden } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
-import type { AttackVfxStyle, CardInstance, GameState, StatusId, TargetType } from '../../engine/types';
+import type { AttackVfxStyle, CardInstance, GameState, TargetType } from '../../engine/types';
 import {
   getBiomeStageSpec,
   getEnemyArt,
@@ -18,12 +18,12 @@ import {
 } from '../artMap';
 import { playSfx } from '../audio';
 import { CardView } from '../components/CardView';
+import { EndTurnPlaque, HealthGauge, StatusMedallionRow } from '../components/CombatHud';
+import { OverlayStage, RitualButton } from '../components/DialogPrimitives';
 import { CardStackIcon, EnergyOrbSvg, HeartIcon, OstySkullShieldIcon, ShieldIcon, SkullIcon, SoulFlameIcon, SparkIcon, StarMedallionSvg, StatusSigilIcon, SwordIcon } from '../components/GameIcons';
 import { AttackVfxSvg, EnemyHitSlashSvg, ShieldEmblemSvg } from '../components/CombatVfxOverlay';
 import {
   describeEnemyIntent,
-  getCardKeywords,
-  STANCE_GLOSSARY,
   STATUS_GLOSSARY,
   type GlossaryEntry,
 } from '../glossary';
@@ -46,6 +46,8 @@ interface CombatScreenProps {
 interface DragState {
   cardUid: string;
   targetType: TargetType;
+  pointerId: number;
+  pointerType: string;
   /** Exact pointer down coordinates for accurate 12px drag threshold (fixes tap-on-center bug!). */
   pointerStartX: number;
   pointerStartY: number;
@@ -118,7 +120,19 @@ export function CombatScreen({
   const prevOrbsSigRef = useRef<string | null>(null);
   const enemyRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressNextClickRef = useRef<boolean>(false);
+  const lastPointerTypeRef = useRef<string>('mouse');
   const timersRef = useRef<Set<number>>(new Set());
+
+  const isTouchInteraction = useCallback((pointerType?: string) => {
+    if (pointerType === 'touch') return true;
+    if (pointerType !== undefined) return false;
+    if (lastPointerTypeRef.current === 'touch') return true;
+    if (lastPointerTypeRef.current === 'mouse') return false;
+    return (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(pointer: coarse)').matches === true
+    );
+  }, []);
 
   const scheduleTimer = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -442,12 +456,25 @@ export function CombatScreen({
       return null;
     };
 
+    const resolveSingleEnemyDrop = (x: number, y: number): string | null => {
+      const directHit = hitTestEnemy(x, y);
+      if (directHit) return directHit;
+      const living = combat.enemies.filter((en) => en.hp > 0);
+      if (living.length === 1 && y < window.innerHeight * 0.72) {
+        return living[0].uid;
+      }
+      return null;
+    };
+
     const handleMove = (e: PointerEvent) => {
+      if (e.pointerId !== drag.pointerId) return;
       const dx = e.clientX - drag.pointerStartX;
       const dy = e.clientY - drag.pointerStartY;
       const moved = drag.moved || Math.hypot(dx, dy) > 12;
       const hoveredEnemyUid =
-        drag.targetType === 'single_enemy' ? hitTestEnemy(e.clientX, e.clientY) : null;
+        moved && drag.targetType === 'single_enemy'
+          ? resolveSingleEnemyDrop(e.clientX, e.clientY)
+          : null;
       setDrag((prev) =>
         prev
           ? {
@@ -462,6 +489,7 @@ export function CombatScreen({
     };
 
     const handleUp = (e: PointerEvent) => {
+      if (e.pointerId !== drag.pointerId) return;
       const dx = e.clientX - drag.pointerStartX;
       const dy = e.clientY - drag.pointerStartY;
       const moved = drag.moved || Math.hypot(dx, dy) > 12;
@@ -473,7 +501,7 @@ export function CombatScreen({
         }, 60);
 
         if (drag.targetType === 'single_enemy') {
-          const hitId = hitTestEnemy(e.clientX, e.clientY);
+          const hitId = resolveSingleEnemyDrop(e.clientX, e.clientY);
           if (hitId) {
             onPlayCard(drag.cardUid, hitId);
             setSelectedCardUid(null);
@@ -489,13 +517,18 @@ export function CombatScreen({
       setDrag(null);
     };
 
+    const handleCancel = (e: PointerEvent) => {
+      if (e.pointerId !== drag.pointerId) return;
+      setDrag(null);
+    };
+
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-    window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
-      window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
     };
   }, [drag, combat, onPlayCard, scheduleTimer]);
 
@@ -634,12 +667,15 @@ export function CombatScreen({
     targetType: TargetType,
     playable: boolean,
   ) => {
+    lastPointerTypeRef.current = e.pointerType;
     if (enemyTurnBusy || e.button > 0) return;
     if (!playable) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setDrag({
       cardUid,
       targetType,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
       pointerStartX: e.clientX,
       pointerStartY: e.clientY,
       arrowOriginX: rect.left + rect.width / 2,
@@ -660,6 +696,13 @@ export function CombatScreen({
     const r = resolveCard(inst, def);
     if (!isCardPlayableInCombat(combat, inst, registry, state)) return;
 
+    // On touch devices, tapping a card only selects/inspects it—never auto-plays.
+    // Cards must be dragged up (into the arena) or onto an enemy to play.
+    if (isTouchInteraction()) {
+      setSelectedCardUid((cur) => (cur === cardUid ? null : cardUid));
+      return;
+    }
+
     if (r.target === 'single_enemy') {
       const livingEnemies = combat.enemies.filter((e) => e.hp > 0);
       if (livingEnemies.length === 1 || selectedCardUid === cardUid) {
@@ -677,6 +720,10 @@ export function CombatScreen({
   const handleEnemyClick = (enemyUid: string) => {
     setSelectedEnemyUid(enemyUid);
     if (selectedCardUid && !enemyTurnBusy) {
+      if (isTouchInteraction()) {
+        setSelectedCardUid(null);
+        return;
+      }
       onPlayCard(selectedCardUid, enemyUid);
       setSelectedCardUid(null);
     }
@@ -706,13 +753,12 @@ export function CombatScreen({
   // Smart End Turn highlight when 0 playable cards remain
   const hasPlayableCard = combat.hand.some((c) => isCardPlayableInCombat(combat, c, registry, state));
 
-  // Focused card for keyword callouts & lethal indicator
+  // Focused card for lethal indicator (keyword callouts now render via shared CardView HoverPreview)
   const focusedCardUid = drag?.cardUid ?? selectedCardUid ?? hoveredCardUid;
   const focusedCardInst = focusedCardUid
     ? combat.hand.find((c) => c.uid === focusedCardUid) ?? null
     : null;
   const focusedCardDef = focusedCardInst ? registry.cards[focusedCardInst.defId] : null;
-  const focusedKeywords = focusedCardDef ? getCardKeywords(focusedCardDef) : [];
 
   let arrowPath: string | null = null;
   let arrowAngle = 0;
@@ -727,7 +773,6 @@ export function CombatScreen({
     arrowAngle = (Math.atan2(ey - cy, ex - cx) * 180) / Math.PI;
   }
 
-  const playerHpPct = Math.max(0, (state.hp / state.maxHp) * 100);
   const incomingDangerHp = Math.min(state.hp, unblockedIncoming);
   const safeHpPct = Math.max(0, ((state.hp - incomingDangerHp) / state.maxHp) * 100);
   const dangerSlicePct = Math.max(0, (incomingDangerHp / state.maxHp) * 100);
@@ -752,6 +797,11 @@ export function CombatScreen({
         className={`combat-arena biome-floor-${currentBiomeId ?? 'exordium_outskirts'}`}
         style={{
           backgroundImage: `linear-gradient(180deg, rgba(10,8,9,0.22) 0%, rgba(10,8,9,0.06) 62%, rgba(12,9,10,0.34) 100%), url(${stageSpec.bg})`,
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && selectedCardUid) {
+            setSelectedCardUid(null);
+          }
         }}
       >
         {/* HERO STAGE — pinned to exact per-background groundYPercent & balanced heroXPercent */}
@@ -907,69 +957,20 @@ export function CombatScreen({
                 </span>
               )}
             </div>
-            <div className={`hp-bar-wrap ${combat.block > 0 || boneArmor > 0 ? 'armored' : ''}`}>
-              {combat.block > 0 && (
-                <span className="hp-shield-stamp" data-testid="hero-block-stamp">
-                  <ShieldIcon size={22} style={{ color: '#6ec4ff' }} />
-                  <span className="hp-shield-num">{combat.block}</span>
-                </span>
-              )}
-              {boneArmor > 0 && (
-                <span className="hp-shield-stamp hp-bone-stamp" title="Osty Companion HP" data-testid="hero-bone-stamp">
-                  <OstySkullShieldIcon size={22} />
-                  <span className="hp-shield-num">{boneArmor}</span>
-                </span>
-              )}
-              <div className={`hp-bar-track ${combat.block > 0 || boneArmor > 0 ? 'hp-bar-armored' : ''}`}>
-                <div className="hp-bar-trail" style={{ width: `${playerHpPct}%` }} />
-                <div className="hp-bar-fill" style={{ width: `${playerHpPct}%` }} />
-                {dangerSlicePct > 0 && (
-                  <div
-                    className="hp-bar-danger-slice"
-                    style={{ left: `${safeHpPct}%`, width: `${dangerSlicePct}%` }}
-                    data-testid="hp-danger-slice"
-                  />
-                )}
-                <span className="hp-bar-text">
-                  {state.hp} / {state.maxHp}
-                </span>
-              </div>
-            </div>
-            <div className="status-row">
-              {combat.stance !== 'none' && (
-                <button
-                  type="button"
-                  className="status-tag status-btn"
-                  style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}
-                  onClick={() =>
-                    onInspect(STANCE_GLOSSARY[combat.stance as Exclude<typeof combat.stance, 'none'>])
-                  }
-                >
-                  <StatusSigilIcon status={combat.stance} size={13} /> {combat.stance.toUpperCase()}
-                </button>
-              )}
-              {Object.entries(combat.playerStatuses).map(([k, v]) => {
-                const sid = k as StatusId;
-                const info = STATUS_GLOSSARY[sid];
-                return (
-                  <button
-                    type="button"
-                    key={k}
-                    className="status-tag status-btn"
-                    style={info?.accent ? { borderColor: info.accent, color: info.accent } : undefined}
-                    onClick={() =>
-                      onInspect(
-                        info
-                          ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
-                          : { title: `${k} (${v})`, body: 'Active combat status.' },
-                      )
-                    }
-                  >
-                    <StatusSigilIcon status={sid} size={13} /> {v}
-                  </button>
-                );
-              })}
-            </div>
+            <HealthGauge
+              hp={state.hp}
+              maxHp={state.maxHp}
+              block={combat.block}
+              boneArmor={boneArmor}
+              safeHpPct={safeHpPct}
+              dangerSlicePct={dangerSlicePct}
+              isHero
+            />
+            <StatusMedallionRow
+              stance={combat.stance}
+              statuses={combat.playerStatuses}
+              onInspect={onInspect}
+            />
           </div>
         </div>
 
@@ -991,7 +992,6 @@ export function CombatScreen({
             const dmgBoosted = dmgPreview ? dmgPreview.effective > dmgPreview.base : false;
             const isBig = enemy.tier === 'boss' || enemy.tier === 'elite';
             const enemyScale = getEnemySpriteScale(enemy.defId, enemy.tier);
-            const enemyHpPct = Math.max(0, (enemy.hp / enemy.maxHp) * 100);
             const isActivelyPointedAt =
               enemy.hp > 0 &&
               (drag?.hoveredEnemyUid === enemy.uid ||
@@ -1023,6 +1023,9 @@ export function CombatScreen({
                 } ${statusFlash[enemy.uid] ?? ''}`}
                 onMouseEnter={() => enemy.hp > 0 && setHoveredEnemyUid(enemy.uid)}
                 onMouseLeave={() => setHoveredEnemyUid((cur) => (cur === enemy.uid ? null : cur))}
+                onPointerDown={(e) => {
+                  lastPointerTypeRef.current = e.pointerType;
+                }}
                 onClick={() => enemy.hp > 0 && handleEnemyClick(enemy.uid)}
                 data-testid={`enemy-${enemy.defId}`}
               >
@@ -1169,116 +1172,69 @@ export function CombatScreen({
                 {/* StS Graphical Enemy Floor HP Bar */}
                 <div className="unit-plate">
                   <strong className="unit-name">{enemy.name}</strong>
-                  <div className={`hp-bar-wrap ${enemy.block > 0 ? 'armored' : ''}`}>
-                    {enemy.block > 0 && (
-                      <span className="hp-shield-stamp">
-                        <ShieldIcon size={20} style={{ color: '#6ec4ff' }} />
-                        <span className="hp-shield-num">{enemy.block}</span>
-                      </span>
-                    )}
-                    <div className={`hp-bar-track ${enemy.block > 0 ? 'hp-bar-armored' : ''}`}>
-                      <div className="hp-bar-trail" style={{ width: `${enemyHpPct}%` }} />
-                      <div className="hp-bar-fill" style={{ width: `${enemyHpPct}%` }} />
-                      <span className="hp-bar-text">
-                        {enemy.hp}/{enemy.maxHp}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="status-row">
-                    {enemy.defId === 'boss_time_eater' && enemy.hp > 0 && (
-                      <button
-                        type="button"
-                        className={`boss-mechanic-badge time-warp ${combat.timeEaterCounter >= 10 ? 'urgent' : ''}`}
-                        data-testid="boss-time-warp-badge"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspect({
-                            title: `Time Warp (${combat.timeEaterCounter}/12)`,
-                            body: 'Every 12 cards played, Time Eater gains +2 Strength and immediately ends your turn.',
-                            accent: '#c084fc',
-                          });
-                        }}
-                      >
-                        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                          <circle cx="8" cy="8" r="6.5" fill="rgba(35,18,52,0.9)" stroke="#c084fc" strokeWidth="1.5" />
-                          <line x1="8" y1="8" x2="8" y2="3.5" stroke="#f3e8ff" strokeWidth="1.5" strokeLinecap="round" transform={`rotate(${(combat.timeEaterCounter / 12) * 360} 8 8)`} />
-                          <circle cx="8" cy="8" r="1.2" fill="#f2c14e" />
-                        </svg>
-                        <span>{combat.timeEaterCounter}/12</span>
-                      </button>
-                    )}
-                    {enemy.defId === 'boss_corrupt_heart' && enemy.hp > 0 && (() => {
-                      const remainingCap = Math.max(0, 200 - combat.heartDamageThisTurn);
-                      const capPct = Math.max(0, Math.min(100, (remainingCap / 200) * 100));
-                      return (
-                        <button
-                          type="button"
-                          className={`boss-mechanic-badge invincible-cap ${remainingCap === 0 ? 'capped' : ''}`}
-                          data-testid="boss-invincible-badge"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onInspect({
-                              title: `Invincible (${remainingCap}/200 left)`,
-                              body: `The Corrupt Heart can only lose 200 HP per turn (${combat.heartDamageThisTurn}/200 dealt this turn). Resets at the start of your next turn.`,
-                              accent: '#f87171',
-                            });
-                          }}
-                        >
-                          <span className="invincible-cap-fill" style={{ width: `${capPct}%` }} />
-                          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
-                            <path d="M8 1.5L13.5 3.8V8.2C13.5 11.4 11.1 13.7 8 14.8C4.9 13.7 2.5 11.4 2.5 8.2V3.8L8 1.5Z" fill="rgba(60,12,18,0.9)" stroke="#f87171" strokeWidth="1.4" />
-                            <path d="M5.5 7.5L8 10L10.5 7.5" fill="none" stroke="#fecaca" strokeWidth="1.4" strokeLinecap="round" />
-                          </svg>
-                          <span style={{ position: 'relative', zIndex: 1 }}>{remainingCap}/200</span>
-                        </button>
-                      );
-                    })()}
-                    {Object.entries(enemy.statuses).map(([k, v]) => {
-                      const sid = k as StatusId;
-                      const info = STATUS_GLOSSARY[sid];
-                      return (
-                        <button
-                          type="button"
-                          key={k}
-                          className="status-tag status-btn"
-                          style={
-                            info?.accent ? { borderColor: info.accent, color: info.accent } : undefined
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onInspect(
-                              info
-                                ? { title: `${info.title} (${v})`, body: info.body, accent: info.accent }
-                                : { title: `${k} (${v})`, body: 'Active combat status.' },
-                            );
-                          }}
-                        >
-                          <StatusSigilIcon status={sid} size={13} /> {v}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <HealthGauge hp={enemy.hp} maxHp={enemy.maxHp} block={enemy.block} />
+                  <StatusMedallionRow
+                    statuses={enemy.statuses}
+                    onInspect={onInspect}
+                    leading={
+                      <>
+                        {enemy.defId === 'boss_time_eater' && enemy.hp > 0 && (
+                          <button
+                            type="button"
+                            className={`boss-mechanic-badge time-warp ${combat.timeEaterCounter >= 10 ? 'urgent' : ''}`}
+                            data-testid="boss-time-warp-badge"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onInspect({
+                                title: `Time Warp (${combat.timeEaterCounter}/12)`,
+                                body: 'Every 12 cards played, Time Eater gains +2 Strength and immediately ends your turn.',
+                                accent: '#c084fc',
+                              });
+                            }}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                              <circle cx="8" cy="8" r="6.5" fill="rgba(35,18,52,0.9)" stroke="#c084fc" strokeWidth="1.5" />
+                              <line x1="8" y1="8" x2="8" y2="3.5" stroke="#f3e8ff" strokeWidth="1.5" strokeLinecap="round" transform={`rotate(${(combat.timeEaterCounter / 12) * 360} 8 8)`} />
+                              <circle cx="8" cy="8" r="1.2" fill="#f2c14e" />
+                            </svg>
+                            <span>{combat.timeEaterCounter}/12</span>
+                          </button>
+                        )}
+                        {enemy.defId === 'boss_corrupt_heart' && enemy.hp > 0 && (() => {
+                          const remainingCap = Math.max(0, 200 - combat.heartDamageThisTurn);
+                          const capPct = Math.max(0, Math.min(100, (remainingCap / 200) * 100));
+                          return (
+                            <button
+                              type="button"
+                              className={`boss-mechanic-badge invincible-cap ${remainingCap === 0 ? 'capped' : ''}`}
+                              data-testid="boss-invincible-badge"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onInspect({
+                                  title: `Invincible (${remainingCap}/200 left)`,
+                                  body: `The Corrupt Heart can only lose 200 HP per turn (${combat.heartDamageThisTurn}/200 dealt this turn). Resets at the start of your next turn.`,
+                                  accent: '#f87171',
+                                });
+                              }}
+                            >
+                              <span className="invincible-cap-fill" style={{ width: `${capPct}%` }} />
+                              <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
+                                <path d="M8 1.5L13.5 3.8V8.2C13.5 11.4 11.1 13.7 8 14.8C4.9 13.7 2.5 11.4 2.5 8.2V3.8L8 1.5Z" fill="rgba(60,12,18,0.9)" stroke="#f87171" strokeWidth="1.4" />
+                                <path d="M5.5 7.5L8 10L10.5 7.5" fill="none" stroke="#fecaca" strokeWidth="1.4" strokeLinecap="round" />
+                              </svg>
+                              <span style={{ position: 'relative', zIndex: 1 }}>{remainingCap}/200</span>
+                            </button>
+                          );
+                        })()}
+                      </>
+                    }
+                  />
                 </div>
               </div>
             );
           })}
         </div>
       </div>
-
-      {/* Dynamic Keyword Callout Stack for focused card */}
-      {focusedKeywords.length > 0 && !enemyTurnBusy && (
-        <div className="keyword-callout-stack" data-testid="keyword-callouts">
-          {focusedKeywords.map((kw) => (
-            <div key={kw.title} className="keyword-callout-chip">
-              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: kw.accent }}>
-                <StatusSigilIcon status={kw.sigilKey ?? kw.title.toLowerCase()} size={13} />
-                {kw.title}
-              </strong>
-              <span>{kw.body}</span>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* BOTTOM HAND & CONTROLS (Graphical Deck Stacks — NO CSS circle wrappers!) */}
       <div className="combat-bottom">
@@ -1366,17 +1322,15 @@ export function CombatScreen({
         </div>
 
         <div className="corner-stack corner-right">
-          <button
-            className={`btn end-turn-btn ${!hasPlayableCard && !enemyTurnBusy && !pendingChoice ? 'btn-primary end-turn-ready' : ''}`}
+          <EndTurnPlaque
+            ready={!hasPlayableCard && !enemyTurnBusy && !pendingChoice}
+            busy={enemyTurnBusy}
             disabled={enemyTurnBusy || Boolean(pendingChoice)}
             onClick={() => {
               setSelectedCardUid(null);
               onEndTurn();
             }}
-            data-testid="btn-end-turn"
-          >
-            {enemyTurnBusy ? 'Enemy Turn...' : 'End Turn'}
-          </button>
+          />
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button
               type="button"
@@ -1498,147 +1452,155 @@ export function CombatScreen({
           );
         };
         return (
-          <div className="combat-choice-stage" data-testid="combat-choice-overlay">
-            <div className="combat-choice-ribbon">
-              <div className="combat-choice-title">{pendingChoice.title}</div>
-              {pipTotal > 0 && (
-                <div className="combat-choice-pips" aria-label={`${choiceSelected.length} of ${pendingChoice.maxSelect} selected`}>
-                  {Array.from({ length: pipTotal }, (_, i) => (
-                    <span
-                      key={i}
-                      className={`combat-choice-pip ${i < choiceSelected.length ? 'filled' : ''}`}
-                    />
-                  ))}
-                  {pendingChoice.maxSelect > 5 && (
-                    <span className="combat-choice-pip-count">
-                      {choiceSelected.length}/{pendingChoice.maxSelect}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className={`combat-choice-spread ${useFan ? 'fanned' : ''}`}>
-              {pendingChoice.candidates.map((card, idx) => {
-                const def = registry.cards[card.defId];
-                if (!def) return null;
-                const isPicked = choiceSelected.includes(card.uid);
-                const fanRel = useFan ? idx - fanMid : 0;
-                const fanRot = useFan ? fanRel * 2.4 : 0;
-                const fanDrop = useFan ? Math.round(fanRel * fanRel * 2.2) : 0;
-                const toggleChoiceCard = () => {
-                  playSfx('click');
-                  setChoiceSelected((prev) => {
-                    if (prev.includes(card.uid)) {
-                      return prev.filter((u) => u !== card.uid);
-                    }
-                    if (pendingChoice.maxSelect === 1) {
-                      return [card.uid];
-                    }
-                    if (prev.length >= pendingChoice.maxSelect) {
-                      return [...prev.slice(1), card.uid];
-                    }
-                    return [...prev, card.uid];
-                  });
-                };
-                const handleDoubleClick = () => {
-                  if (pendingChoice.maxSelect === 1 && pendingChoice.minSelect <= 1 && onResolveChoice) {
-                    playSfx('click');
-                    onResolveChoice([card.uid]);
-                  }
-                };
-                return (
-                  <div
-                    key={card.uid}
-                    className={`combat-choice-card-slot ${isPicked ? 'picked' : ''} ${
-                      isDiscardLike ? 'kind-discard' : isExhaustLike ? 'kind-exhaust' : ''
-                    }`}
-                    style={
-                      useFan
-                        ? ({
-                            '--fan-rot': `${fanRot}deg`,
-                            '--fan-drop': `${fanDrop}px`,
-                          } as React.CSSProperties)
-                        : undefined
-                    }
-                    onDoubleClick={handleDoubleClick}
-                  >
-                    {isPicked && (
-                      <div className="combat-choice-wax-mark" aria-hidden="true">
-                        {renderSealSvg()}
-                      </div>
+          <OverlayStage
+            dismissible={false}
+            frameless={true}
+            modalOpen={modalOpen}
+            backdropClassName="is-combat-choice"
+          >
+            <div className="combat-choice-inner" data-testid="combat-choice-overlay">
+              <div className="combat-choice-ribbon">
+                <div className="combat-choice-title">{pendingChoice.title}</div>
+                {pipTotal > 0 && (
+                  <div className="combat-choice-pips" aria-label={`${choiceSelected.length} of ${pendingChoice.maxSelect} selected`}>
+                    {Array.from({ length: pipTotal }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`combat-choice-pip ${i < choiceSelected.length ? 'filled' : ''}`}
+                      />
+                    ))}
+                    {pendingChoice.maxSelect > 5 && (
+                      <span className="combat-choice-pip-count">
+                        {choiceSelected.length}/{pendingChoice.maxSelect}
+                      </span>
                     )}
-                    <CardView
-                      card={card}
-                      def={def}
-                      playable
-                      selected={isPicked}
-                      onClick={toggleChoiceCard}
-                      liveMetrics={computeLiveCardMetrics(state, combat, card, def, activeTargetEnemy, registry)}
-                    />
                   </div>
-                );
-              })}
-            </div>
+                )}
+              </div>
 
-            <div className="combat-choice-actions">
-              <button
-                type="button"
-                className="combat-choice-confirm-btn"
-                disabled={
-                  choiceSelected.length < pendingChoice.minSelect ||
-                  choiceSelected.length > pendingChoice.maxSelect
-                }
-                onClick={() => onResolveChoice?.(choiceSelected)}
-              >
-                {(() => {
-                  const n = choiceSelected.length;
-                  const need = pendingChoice.minSelect;
-                  if (pendingChoice.kind === 'retain_from_hand') {
-                    if (n === 0) return 'Skip';
-                    return pendingChoice.maxSelect === 1 ? 'Retain' : `Retain ${n}`;
+              <div className={`combat-choice-spread ${useFan ? 'fanned' : ''}`}>
+                {pendingChoice.candidates.map((card, idx) => {
+                  const def = registry.cards[card.defId];
+                  if (!def) return null;
+                  const isPicked = choiceSelected.includes(card.uid);
+                  const fanRel = useFan ? idx - fanMid : 0;
+                  const fanRot = useFan ? fanRel * 2.4 : 0;
+                  const fanDrop = useFan ? Math.round(fanRel * fanRel * 2.2) : 0;
+                  const toggleChoiceCard = () => {
+                    playSfx('click');
+                    setChoiceSelected((prev) => {
+                      if (prev.includes(card.uid)) {
+                        return prev.filter((u) => u !== card.uid);
+                      }
+                      if (pendingChoice.maxSelect === 1) {
+                        return [card.uid];
+                      }
+                      if (prev.length >= pendingChoice.maxSelect) {
+                        return [...prev.slice(1), card.uid];
+                      }
+                      return [...prev, card.uid];
+                    });
+                  };
+                  const handleDoubleClick = () => {
+                    if (pendingChoice.maxSelect === 1 && pendingChoice.minSelect <= 1 && onResolveChoice) {
+                      playSfx('click');
+                      onResolveChoice([card.uid]);
+                    }
+                  };
+                  return (
+                    <div
+                      key={card.uid}
+                      className={`combat-choice-card-slot ${isPicked ? 'picked' : ''} ${
+                        isDiscardLike ? 'kind-discard' : isExhaustLike ? 'kind-exhaust' : ''
+                      }`}
+                      style={
+                        useFan
+                          ? ({
+                              '--fan-rot': `${fanRot}deg`,
+                              '--fan-drop': `${fanDrop}px`,
+                            } as React.CSSProperties)
+                          : undefined
+                      }
+                      onDoubleClick={handleDoubleClick}
+                    >
+                      {isPicked && (
+                        <div className="combat-choice-wax-mark" aria-hidden="true">
+                          {renderSealSvg()}
+                        </div>
+                      )}
+                      <CardView
+                        card={card}
+                        def={def}
+                        playable
+                        selected={isPicked}
+                        onClick={toggleChoiceCard}
+                        liveMetrics={computeLiveCardMetrics(state, combat, card, def, activeTargetEnemy, registry)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="combat-choice-actions">
+                <RitualButton
+                  variant={isExhaustLike ? 'crimson' : 'gold'}
+                  flanked={true}
+                  testId="btn-combat-choice-confirm"
+                  disabled={
+                    choiceSelected.length < pendingChoice.minSelect ||
+                    choiceSelected.length > pendingChoice.maxSelect
                   }
-                  if (pendingChoice.allowZero && n === 0) return 'Keep';
-                  if (n < need) return `Pick ${need - n}`;
-                  const single = pendingChoice.maxSelect === 1;
-                  if (pendingChoice.kind === 'setup_from_hand') {
-                    return 'Place on Top';
-                  }
-                  if (pendingChoice.kind === 'nightmare_from_hand') {
-                    return 'Nightmare';
-                  }
-                  if (
-                    pendingChoice.kind === 'put_on_draw_from_hand' ||
-                    pendingChoice.kind === 'put_on_draw_from_discard'
-                  ) {
-                    return single ? 'Top of Deck' : `Top ${n}`;
-                  }
-                  if (
-                    pendingChoice.kind === 'fetch_from_draw' ||
-                    pendingChoice.kind === 'fetch_from_discard'
-                  ) {
-                    return single ? 'Draw' : `Draw ${n}`;
-                  }
-                  if (pendingChoice.kind === 'wish_choice') {
-                    return 'Claim';
-                  }
-                  if (pendingChoice.kind === 'dual_wield_from_hand') {
-                    return 'Copy';
-                  }
-                  if (pendingChoice.kind === 'exhume_from_exhaust') {
-                    return single ? 'Exhume' : `Exhume ${n}`;
-                  }
-                  const verb =
-                    pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
-                      ? 'Discard'
-                      : pendingChoice.kind === 'exhaust_from_hand'
-                        ? 'Exhaust'
-                        : 'Forge';
-                  return single ? verb : `${verb} ${n}`;
-                })()}
-              </button>
+                  onClick={() => onResolveChoice?.(choiceSelected)}
+                >
+                  {(() => {
+                    const n = choiceSelected.length;
+                    const need = pendingChoice.minSelect;
+                    if (pendingChoice.kind === 'retain_from_hand') {
+                      if (n === 0) return 'Skip';
+                      return pendingChoice.maxSelect === 1 ? 'Retain' : `Retain ${n}`;
+                    }
+                    if (pendingChoice.allowZero && n === 0) return 'Keep';
+                    if (n < need) return `Pick ${need - n}`;
+                    const single = pendingChoice.maxSelect === 1;
+                    if (pendingChoice.kind === 'setup_from_hand') {
+                      return 'Place on Top';
+                    }
+                    if (pendingChoice.kind === 'nightmare_from_hand') {
+                      return 'Nightmare';
+                    }
+                    if (
+                      pendingChoice.kind === 'put_on_draw_from_hand' ||
+                      pendingChoice.kind === 'put_on_draw_from_discard'
+                    ) {
+                      return single ? 'Top of Deck' : `Top ${n}`;
+                    }
+                    if (
+                      pendingChoice.kind === 'fetch_from_draw' ||
+                      pendingChoice.kind === 'fetch_from_discard'
+                    ) {
+                      return single ? 'Draw' : `Draw ${n}`;
+                    }
+                    if (pendingChoice.kind === 'wish_choice') {
+                      return 'Claim';
+                    }
+                    if (pendingChoice.kind === 'dual_wield_from_hand') {
+                      return 'Copy';
+                    }
+                    if (pendingChoice.kind === 'exhume_from_exhaust') {
+                      return single ? 'Exhume' : `Exhume ${n}`;
+                    }
+                    const verb =
+                      pendingChoice.kind === 'discard_from_hand' || pendingChoice.kind === 'scry'
+                        ? 'Discard'
+                        : pendingChoice.kind === 'exhaust_from_hand'
+                          ? 'Exhaust'
+                          : 'Forge';
+                    return single ? verb : `${verb} ${n}`;
+                  })()}
+                </RitualButton>
+              </div>
             </div>
-          </div>
+          </OverlayStage>
         );
       })()}
     </div>

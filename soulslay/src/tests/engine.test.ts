@@ -57,7 +57,15 @@ import {
 import { REGION_GATE_BOSS } from '../engine/mapGen';
 import { addRelicToState, getRelicLevel, getRelicValue } from '../engine/relics';
 import type { GameState } from '../engine/types';
-import { isWorldPointWalkable, resolveWorldMovement } from '../engine/worldCollisionData';
+import {
+  COLLISION_MASK_H,
+  COLLISION_MASK_W,
+  isPlayerFootprintWalkable,
+  isWorldPointWalkable,
+  resolveWorldMovement,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../engine/worldCollisionData';
 
 function findAdjacentMinionNode(run: GameState): string {
   const start = run.map.nodes[run.currentNodeId];
@@ -2909,5 +2917,58 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     run.combat!.energy = 3;
     const afterPw = playCardAction(run, 'pw0', undefined, CONTENT_REGISTRY);
     expect(afterPw.combat!.enemies[0].statuses.strength).toBe(-4);
+  });
+
+  it('balanced 460x280 collision mask blocks cliffs/ocean/crater while keeping roads, plains & all landmarks reachable', () => {
+    expect(COLLISION_MASK_W).toBe(460);
+    expect(COLLISION_MASK_H).toBe(280);
+
+    // Key impassable terrain points must be strictly blocked
+    expect(isWorldPointWalkable(2360, 2440)).toBe(false); // Glory Island south vertical cliff wall
+    expect(isWorldPointWalkable(2140, 2380)).toBe(false); // Glory Island SW vertical cliff wall
+    expect(isWorldPointWalkable(3940, 1920)).toBe(false); // Beyond Citadel glowing volcanic crater
+    expect(isWorldPointWalkable(450, 2000)).toBe(false);  // Exordium SW vertical cliff wall
+    expect(isWorldPointWalkable(1280, 2460)).toBe(false); // Exordium SE coastal ocean
+    expect(isWorldPointWalkable(2000, 1550)).toBe(false); // Central ocean bay
+
+    // BFS reachability on footprint-walkable (r=14) cells from start bonfire
+    const run = createNewRun('ironclad', 7777, CONTENT_REGISTRY);
+    const start = run.map.nodes[run.map.startNodeId];
+    const sx = Math.floor((start.x / WORLD_WIDTH) * COLLISION_MASK_W);
+    const sy = Math.floor((start.y / WORLD_HEIGHT) * COLLISION_MASK_H);
+    const visited = new Uint8Array(COLLISION_MASK_W * COLLISION_MASK_H);
+    const queue: number[] = [sy * COLLISION_MASK_W + sx];
+    visited[sy * COLLISION_MASK_W + sx] = 1;
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const cx = cur % COLLISION_MASK_W;
+      const cy = Math.floor(cur / COLLISION_MASK_W);
+      const dirs = [
+        [cx - 1, cy],
+        [cx + 1, cy],
+        [cx, cy - 1],
+        [cx, cy + 1],
+      ];
+      for (const [nx, ny] of dirs) {
+        if (nx < 0 || nx >= COLLISION_MASK_W || ny < 0 || ny >= COLLISION_MASK_H) continue;
+        const ni = ny * COLLISION_MASK_W + nx;
+        if (visited[ni]) continue;
+        const wx = (nx + 0.5) * (WORLD_WIDTH / COLLISION_MASK_W);
+        const wy = (ny + 0.5) * (WORLD_HEIGHT / COLLISION_MASK_H);
+        if (isPlayerFootprintWalkable(wx, wy, 14)) {
+          visited[ni] = 1;
+          queue.push(ni);
+        }
+      }
+    }
+
+    // Every generated node (all 81 handcrafted + all dense POIs) must be footprint-walkable and reachable!
+    for (const node of Object.values(run.map.nodes)) {
+      expect(isPlayerFootprintWalkable(node.x, node.y, 14), `Node ${node.id} (${node.x},${node.y}) must be walkable`).toBe(true);
+      const gx = Math.floor((node.x / WORLD_WIDTH) * COLLISION_MASK_W);
+      const gy = Math.floor((node.y / WORLD_HEIGHT) * COLLISION_MASK_H);
+      expect(visited[gy * COLLISION_MASK_W + gx], `Node ${node.id} (${node.x},${node.y}) must be reachable`).toBe(1);
+    }
   });
 });

@@ -1083,10 +1083,10 @@ export function WorldMapScreen({
                     <g className="map-standee-25d">
                       <image
                         href={getEnemyArt(leadEnemyId)}
-                        x={node.type === 'boss' ? -36 : node.type === 'elite' ? -24 : -19}
-                        y={node.type === 'boss' ? -72 : node.type === 'elite' ? -48 : -38}
-                        width={node.type === 'boss' ? 72 : node.type === 'elite' ? 48 : 38}
-                        height={node.type === 'boss' ? 78 : node.type === 'elite' ? 54 : 42}
+                        x={node.type === 'boss' ? -37 : node.type === 'elite' ? -28 : -24}
+                        y={node.type === 'boss' ? -74 : node.type === 'elite' ? -54 : -44}
+                        width={node.type === 'boss' ? 74 : node.type === 'elite' ? 56 : 48}
+                        height={node.type === 'boss' ? 80 : node.type === 'elite' ? 60 : 50}
                         preserveAspectRatio="xMidYMax meet"
                       />
                     </g>

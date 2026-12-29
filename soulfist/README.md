@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.71:** Replaced procedural KURO sprites with genuine **16-bit arcade pixel-art sprite sheets** (same image-generated 4×2 sheet pipeline as `billy_sheet_raw.jpg`):
+  - Generated 3 matching 4×2 `#00FF00` chroma-key sprite sheets (`assets_src/kuro_sheet_{basics,sigs,skills}.jpg`, 24 unique poses) in authentic chunky 16-bit arcade pixel art.
+  - Added `scripts/import_sheet.py` (perceptual 16-color indexed palette quantizer + fringe removal) and `scripts/build_kuro_anims.py` (valley-aware cell splitting, uniform body-scale anchored to `SPR_HERO_IDLE` 40px so uppercuts don't shrink & crouches don't stretch, and body-only `anchor_x` shadow centering).
+  - Rebuilt, visually verified, validated (`15/15 [OK]`), and packed all 15 KURO animations into `assets_data.[ch]`.
 - **v0.70:** Dramatically simplified animation system + complete ground-up 16-color pixel-art redraw of **KURO**:
   - Removed all 4-phase boilerplate (`PHASE_STARTUP`, `PHASE_ACTIVE`, `PHASE_LOCK`, `PHASE_CANCEL`), `base_frames`, `sprite_id`, `w`/`h` redundancy, and legacy `WeaponModProfile` scaling from `scripts/validate_anim.py`, `scripts/pack_assets.py`, and `tests/test_anim.html`; frames now use simple `frames`, `active`, `cancel`, `vx`, `vz`, and `armor` flags.
   - Archived all 62 v0.69 animations to `backup/v069_old_anims/` and focused `tests/test_anim.html` exclusively on **KURO**.

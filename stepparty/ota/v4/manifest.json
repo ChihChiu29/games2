@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.95",
+  "bundleVersion": "1.96",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "f28afed30d89d72eece3e7416c30f25f556d8c7d72b21e942baa833cd707b851",
-  "changelogEn": "Non-rectangular theme-shaped SVG cards: Edo Kakemono scrolls & Ema plaques, torn journal paper & ticket stubs, concave celestial tarot plaques, and Gothic stained-glass arches!",
-  "changelogZh": "非矩形主題造型 SVG 卡片上線：浮世繪掛軸與繪馬、手帳手撕便條與票券、秘境凹角塔羅牌與彩繪玻璃哥德尖拱！"
+  "sha256": "04b68ceba54743ffe15a5a1ac59262add17eeb9d9b6ba7125d2f46791f1b0a43",
+  "changelogEn": "Gallery-grade Ukiyo-e overhaul: Torii Gate nameboards, Shide-draped Ema plaques, Futai Master Kakemono scrolls, cloud-notched woodblock prints, Hiroshige Bokashi sunset sky & wave-crest progress bars!",
+  "changelogZh": "浮世繪主題全面昇華：鳥居扁額、紙垂繪馬、風帶金箔掛軸、雲角版畫卡片、廣重暈染夕陽天空與青海波進度條！"
 }

@@ -751,20 +751,20 @@ function PawPartyShell({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <NativeGradient
-            colors={['#F6ECD6', '#F1E2C3', '#EAD6AE']}
-            angle={170}
-            noiseAlpha={0.08}
+            colors={['#234E76', '#6F92A6', '#E9CFA0', '#E5A276', '#DFC191']}
+            angle={180}
+            noiseAlpha={0.1}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
           <NativeSvg
             xml={SVG_UKIYOE_BG_TOP}
             scaleMode="cover"
-            style={{ position: 'absolute', top: 44, left: 0, right: 0, height: 220 }}
+            style={{ position: 'absolute', top: 40, left: 0, right: 0, height: 290 }}
           />
           <NativeSvg
             xml={SVG_UKIYOE_BG_WAVE}
             scaleMode="cover"
-            style={{ position: 'absolute', bottom: 48, left: 0, right: 0, height: 280 }}
+            style={{ position: 'absolute', bottom: 40, left: 0, right: 0, height: 360 }}
           />
         </View>
       )}

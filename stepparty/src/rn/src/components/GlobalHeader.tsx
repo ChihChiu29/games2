@@ -214,12 +214,12 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             position: 'absolute',
             left: 0,
             right: 0,
-            bottom: -1,
-            height: 12,
+            bottom: -2,
+            height: 14,
             zIndex: 4,
           }}
         >
-          <NativeSvg xml={SVG_UKIYOE_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 12 }} />
+          <NativeSvg xml={SVG_UKIYOE_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 14 }} />
         </View>
       )}
       {isStained && (

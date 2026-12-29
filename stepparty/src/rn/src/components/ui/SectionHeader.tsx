@@ -216,7 +216,7 @@ export function SectionHeader({
               <NativeSvg
                 xml={SVG_UKIYOE_WAVE_DIVIDER}
                 scaleMode="stretch"
-                style={{ width: accentWidth ?? 94, height: 7, marginTop: 2, marginLeft: 18 }}
+                style={{ width: accentWidth ?? 136, height: 8, marginTop: 2, marginLeft: 18 }}
               />
             )}
             {isStained && (

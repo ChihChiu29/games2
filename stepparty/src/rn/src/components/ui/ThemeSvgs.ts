@@ -222,66 +222,97 @@ export const SVG_CELESTIAL_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" vi
  * 2. UKIYO-E WOODBLOCK ('ukiyoe') — Edo Nishiki-e (Great Wave & Mount Fuji)
  * ========================================================================== */
 
-/** Upper Edo washi sky: vermilion sun disc, golden suyarigasumi mist clouds & cranes. */
-export const SVG_UKIYOE_BG_TOP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220">
-  <!-- Vermilion Edo sun disc with subtle woodblock halo ring -->
-  <circle cx="292" cy="74" r="36" fill="#C83E2B" fill-opacity="0.82"/>
-  <circle cx="292" cy="74" r="42" fill="none" stroke="#C83E2B" stroke-width="1" stroke-opacity="0.30"/>
-  <!-- Stylized golden-ochre suyarigasumi mist clouds (left) -->
-  <path d="M-8,34 L128,34 C140,34 140,48 128,48 L78,48 C68,48 68,60 78,60 L152,60 C164,60 164,74 152,74 L-8,74 Z" fill="#E3C483" fill-opacity="0.46" stroke="#1A2636" stroke-width="1" stroke-opacity="0.34"/>
-  <!-- Mist cloud band (right, gently crossing sun base) -->
-  <path d="M214,96 L368,96 L368,128 L236,128 C224,128 224,114 236,114 L274,114 C284,114 284,104 274,104 L214,104 C204,104 204,96 214,96 Z" fill="#E3C483" fill-opacity="0.44" stroke="#1A2636" stroke-width="1" stroke-opacity="0.30"/>
-  <!-- Subtle distant sumi-ink cranes in flight -->
-  <g fill="none" stroke="#1A2636" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.48">
-    <path d="M174,56 Q180,49 186,55 Q192,49 198,54"/>
-    <path d="M206,42 Q211,37 216,41 Q221,37 226,41"/>
-    <path d="M150,74 Q154,70 158,73 Q162,70 166,73"/>
+/** Upper Edo Bokashi sky: giant vermilion sun, golden suyarigasumi mist, pine branch & cranes. */
+export const SVG_UKIYOE_BG_TOP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 290">
+  <!-- Giant glowing Vermilion Edo Sun with concentric woodblock halo rings -->
+  <circle cx="286" cy="96" r="68" fill="#C83E2B" fill-opacity="0.14"/>
+  <circle cx="286" cy="96" r="54" fill="#C83E2B" fill-opacity="0.88"/>
+  <circle cx="286" cy="96" r="58" fill="none" stroke="#F4D37A" stroke-width="1.3" stroke-opacity="0.55"/>
+  <!-- Stylized gold-leaf suyarigasumi mist bars (upper left) -->
+  <path d="M-10,22 L156,22 C172,22 172,40 156,40 L94,40 C80,40 80,56 94,56 L194,56 C210,56 210,74 194,74 L-10,74 Z" fill="#F0D28C" fill-opacity="0.58" stroke="#142030" stroke-width="1.2" stroke-opacity="0.45"/>
+  <!-- Gold-leaf mist band crossing the lower sun disc -->
+  <path d="M188,124 L370,124 L370,164 L216,164 C200,164 200,148 216,148 L268,148 C280,148 280,136 268,136 L188,136 C174,136 174,124 188,124 Z" fill="#EFC97A" fill-opacity="0.62" stroke="#142030" stroke-width="1.2" stroke-opacity="0.42"/>
+  <!-- Lower-left soft apricot-gold mist finger -->
+  <path d="M-10,188 L128,188 C142,188 142,204 128,204 L68,204 C56,204 56,218 68,218 L148,218 C160,218 160,232 148,232 L-10,232 Z" fill="#F2D79B" fill-opacity="0.46" stroke="#142030" stroke-width="1" stroke-opacity="0.30"/>
+  <!-- Gnarled Japanese Black Pine branch sweeping from top-left -->
+  <path d="M-6,12 C28,26 56,36 86,62 C62,48 34,42 -6,34 Z" fill="#1C2B3A" fill-opacity="0.72"/>
+  <g fill="#1F594C" fill-opacity="0.76" stroke="#142030" stroke-width="0.9" stroke-opacity="0.65">
+    <path d="M18,22 Q30,6 44,18 Q32,20 18,22 Z"/>
+    <path d="M46,34 Q62,16 78,30 Q62,32 46,34 Z"/>
+    <path d="M68,54 Q88,40 100,56 Q84,58 68,54 Z"/>
+    <path d="M24,42 Q40,34 52,48 Q38,48 24,42 Z"/>
+  </g>
+  <!-- Soaring Japanese red-crowned cranes (丹頂鶴) -->
+  <g fill="none" stroke="#142030" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.68">
+    <path d="M162,92 Q170,82 178,90 Q186,82 194,89"/>
+    <path d="M198,64 Q205,56 212,62 Q219,56 226,62"/>
+    <path d="M132,116 Q138,110 144,115 Q150,110 156,115"/>
+    <path d="M226,184 Q233,176 240,182 Q247,176 254,182"/>
+  </g>
+  <!-- Subtle red crown accents on lead cranes -->
+  <circle cx="178" cy="89" r="1.4" fill="#C83E2B"/>
+  <circle cx="212" cy="61" r="1.2" fill="#C83E2B"/>
+</svg>`;
+
+/** Lower Edo woodblock panorama: Red-tinted Mount Fuji & dramatic multi-layered Hokusai Great Wave. */
+export const SVG_UKIYOE_BG_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+  <!-- Warm sunset horizon mist band -->
+  <rect x="0" y="96" width="360" height="58" fill="#E8B878" fill-opacity="0.34"/>
+  <!-- Iconic Mount Fuji in deep Prussian indigo with warm red-Fuji sunlit flank -->
+  <path d="M98,236 Q162,188 200,114 L224,114 Q262,188 328,236 Z" fill="#183F68" fill-opacity="0.86" stroke="#142030" stroke-width="1.8"/>
+  <path d="M212,114 L224,114 Q262,188 328,236 L254,236 Q230,178 212,114 Z" fill="#B84434" fill-opacity="0.36"/>
+  <!-- Fuji dramatic jagged woodblock snow cap -->
+  <path d="M200,114 L224,114 L242,150 L230,143 L222,158 L212,142 L202,157 L194,144 L182,151 Z" fill="#FAF3E3" fill-opacity="0.96" stroke="#142030" stroke-width="1.3"/>
+  <!-- Distant indigo wave trough -->
+  <path d="M0,218 Q76,184 156,226 T316,214 Q342,206 360,218 L360,360 L0,360 Z" fill="#2A5E8C" fill-opacity="0.74" stroke="#142030" stroke-width="1.5"/>
+  <!-- Sweeping Hokusai Great Wave climbing high up the left edge -->
+  <path d="M-12,360 L-12,96 C18,62 66,54 112,74 C146,88 172,118 164,146 C156,168 128,166 116,148 C108,136 116,120 132,122 C118,104 82,102 58,126 C32,150 38,198 84,218 C138,242 214,216 282,188 C318,174 344,174 372,188 L372,360 Z" fill="#123458" fill-opacity="0.90" stroke="#142030" stroke-width="2"/>
+  <!-- Woodblock curved wave striations -->
+  <g fill="none" stroke="#76A8CF" stroke-width="1.6" stroke-opacity="0.62">
+    <path d="M-4,126 C38,84 96,76 140,104"/>
+    <path d="M-4,152 C34,114 86,108 122,130"/>
+    <path d="M4,182 C42,148 70,162 84,196"/>
+    <path d="M116,256 C184,258 252,226 362,216"/>
+    <path d="M148,284 C218,278 282,254 364,248"/>
+    <path d="M188,314 C252,306 306,288 364,284"/>
+  </g>
+  <!-- Sculpted Hokusai white seafoam claws & curling crest -->
+  <path d="M44,68 C74,52 110,56 134,72 C158,88 180,116 174,142 C168,158 152,162 144,150 C154,138 152,122 138,110 C126,100 110,98 98,104 C108,90 94,80 76,80 C62,80 52,76 44,68 Z" fill="#FAF3E3" fill-opacity="0.96" stroke="#142030" stroke-width="1.5"/>
+  <!-- Flying seafoam spray droplets -->
+  <g fill="#FAF3E3" fill-opacity="0.95" stroke="#142030" stroke-width="1">
+    <circle cx="152" cy="64" r="3.8"/>
+    <circle cx="170" cy="80" r="3.2"/>
+    <circle cx="186" cy="100" r="3.6"/>
+    <circle cx="192" cy="126" r="2.6"/>
+    <circle cx="132" cy="52" r="2.5"/>
+    <circle cx="176" cy="148" r="2.4"/>
+  </g>
+  <!-- Right foreground wave curl in deep pine-teal & indigo with white foam crest -->
+  <path d="M204,360 C236,306 286,274 342,278 C354,279 364,282 372,288 L372,360 Z" fill="#1D5654" fill-opacity="0.88" stroke="#142030" stroke-width="1.8"/>
+  <path d="M222,340 C254,302 296,284 352,290" fill="none" stroke="#FAF3E3" stroke-width="2.8" stroke-linecap="round" stroke-opacity="0.90"/>
+  <path d="M248,354 C280,324 314,310 358,314" fill="none" stroke="#85B8B4" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/>
+</svg>`;
+
+/** Rich double-layered Seigaiha (青海波) Prussian-indigo & Edo-gold wave frieze for GlobalHeader. */
+export const SVG_UKIYOE_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 14">
+  <rect x="0" y="0" width="360" height="2.5" fill="#C83E2B"/>
+  <rect x="0" y="2.5" width="360" height="1.2" fill="#D49A2A"/>
+  <g fill="#FAF2E1" stroke="#143559" stroke-width="1.4">
+    <path d="M0,14 A15,10 0 0,1 30,14 M30,14 A15,10 0 0,1 60,14 M60,14 A15,10 0 0,1 90,14 M90,14 A15,10 0 0,1 120,14 M120,14 A15,10 0 0,1 150,14 M150,14 A15,10 0 0,1 180,14 M180,14 A15,10 0 0,1 210,14 M210,14 A15,10 0 0,1 240,14 M240,14 A15,10 0 0,1 270,14 M270,14 A15,10 0 0,1 300,14 M300,14 A15,10 0 0,1 330,14 M330,14 A15,10 0 0,1 360,14"/>
+  </g>
+  <g fill="none" stroke="#2D6699" stroke-width="1.1" stroke-opacity="0.82">
+    <path d="M4.5,14 A10.5,6.8 0 0,1 25.5,14 M34.5,14 A10.5,6.8 0 0,1 55.5,14 M64.5,14 A10.5,6.8 0 0,1 85.5,14 M94.5,14 A10.5,6.8 0 0,1 115.5,14 M124.5,14 A10.5,6.8 0 0,1 145.5,14 M154.5,14 A10.5,6.8 0 0,1 175.5,14 M184.5,14 A10.5,6.8 0 0,1 205.5,14 M214.5,14 A10.5,6.8 0 0,1 235.5,14 M244.5,14 A10.5,6.8 0 0,1 265.5,14 M274.5,14 A10.5,6.8 0 0,1 295.5,14 M304.5,14 A10.5,6.8 0 0,1 325.5,14 M334.5,14 A10.5,6.8 0 0,1 355.5,14"/>
+  </g>
+  <g fill="none" stroke="#D49A2A" stroke-width="0.9" stroke-opacity="0.85">
+    <path d="M9.5,14 A5.5,3.5 0 0,1 20.5,14 M39.5,14 A5.5,3.5 0 0,1 50.5,14 M69.5,14 A5.5,3.5 0 0,1 80.5,14 M99.5,14 A5.5,3.5 0 0,1 110.5,14 M129.5,14 A5.5,3.5 0 0,1 140.5,14 M159.5,14 A5.5,3.5 0 0,1 170.5,14 M189.5,14 A5.5,3.5 0 0,1 200.5,14 M219.5,14 A5.5,3.5 0 0,1 230.5,14 M249.5,14 A5.5,3.5 0 0,1 260.5,14 M279.5,14 A5.5,3.5 0 0,1 290.5,14 M309.5,14 A5.5,3.5 0 0,1 320.5,14 M339.5,14 A5.5,3.5 0 0,1 350.5,14"/>
   </g>
 </svg>`;
 
-/** Lower Edo woodblock panorama: snow-capped Mount Fuji & Hokusai Great Wave. */
-export const SVG_UKIYOE_BG_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
-  <!-- Soft golden horizon mist -->
-  <rect x="0" y="76" width="360" height="44" fill="#E6CA8E" fill-opacity="0.28"/>
-  <!-- Iconic snow-capped Mount Fuji in Prussian indigo -->
-  <path d="M126,184 Q174,148 202,94 L220,94 Q248,148 298,184 Z" fill="#1C446E" fill-opacity="0.72" stroke="#1A2636" stroke-width="1.5" stroke-opacity="0.65"/>
-  <!-- Fuji jagged woodblock snow cap -->
-  <path d="M202,94 L220,94 L234,122 L224,117 L218,128 L211,116 L204,127 L197,118 L188,123 Z" fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="1.1" stroke-opacity="0.55"/>
-  <!-- Mid-ground rolling Prussian indigo swell -->
-  <path d="M0,174 Q74,146 146,182 T304,174 Q334,166 360,178 L360,280 L0,280 Z" fill="#2B5D8C" fill-opacity="0.56" stroke="#1A2636" stroke-width="1.4" stroke-opacity="0.55"/>
-  <!-- Sweeping Hokusai Great Wave body (left-to-center curl) -->
-  <path d="M-10,280 L-10,136 C28,108 86,98 134,122 C164,136 184,162 174,186 C164,206 138,202 126,184 C118,172 126,158 140,160 C128,144 96,144 74,164 C52,184 56,222 96,236 C144,252 214,226 276,204 C314,190 342,192 368,204 L368,280 Z" fill="#163A5F" fill-opacity="0.78" stroke="#1A2636" stroke-width="1.8" stroke-opacity="0.75"/>
-  <!-- Curved internal woodblock flow striations inside wave -->
-  <g fill="none" stroke="#6FA0C7" stroke-width="1.4" stroke-opacity="0.52">
-    <path d="M4,158 C46,124 102,118 144,142"/>
-    <path d="M6,178 C42,148 92,142 128,162"/>
-    <path d="M12,202 C48,174 74,186 88,214"/>
-    <path d="M128,256 C188,258 248,230 356,222"/>
-    <path d="M168,272 C230,268 286,246 358,242"/>
-  </g>
-  <!-- Iconic Hokusai white seafoam crest & claw spray -->
-  <path d="M72,114 C96,102 126,106 146,120 C166,134 186,156 182,178 C178,192 164,196 156,186 C164,176 164,162 152,152 C142,144 128,142 118,146 C126,134 114,126 98,126 C86,126 78,122 72,114 Z" fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="1.4" stroke-opacity="0.75"/>
-  <!-- Stylized seafoam droplets -->
-  <g fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="0.9" stroke-opacity="0.65">
-    <circle cx="158" cy="112" r="3.2"/>
-    <circle cx="174" cy="126" r="2.6"/>
-    <circle cx="188" cy="144" r="3"/>
-    <circle cx="192" cy="166" r="2.2"/>
-    <circle cx="144" cy="102" r="2"/>
-  </g>
-  <!-- Right foreground wave curl in deep pine-teal & indigo -->
-  <path d="M224,280 C248,242 292,220 338,224 C350,225 360,228 368,234 L368,280 Z" fill="#235B59" fill-opacity="0.76" stroke="#1A2636" stroke-width="1.5" stroke-opacity="0.70"/>
-  <path d="M238,266 C264,238 302,226 346,232" fill="none" stroke="#FAF3E3" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.82"/>
-</svg>`;
-
-/** Traditional Seigaiha (青海波) interlocking indigo wave trim for GlobalHeader. */
-export const SVG_UKIYOE_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 12">
-  <rect x="0" y="0" width="360" height="2" fill="#C83E2B"/>
-  <g fill="#FAF2E1" stroke="#1A3B5D" stroke-width="1.3">
-    <path d="M0,12 A15,10 0 0,1 30,12 M30,12 A15,10 0 0,1 60,12 M60,12 A15,10 0 0,1 90,12 M90,12 A15,10 0 0,1 120,12 M120,12 A15,10 0 0,1 150,12 M150,12 A15,10 0 0,1 180,12 M180,12 A15,10 0 0,1 210,12 M210,12 A15,10 0 0,1 240,12 M240,12 A15,10 0 0,1 270,12 M270,12 A15,10 0 0,1 300,12 M300,12 A15,10 0 0,1 330,12 M330,12 A15,10 0 0,1 360,12"/>
-  </g>
-  <g fill="none" stroke="#2F6494" stroke-width="1" stroke-opacity="0.75">
-    <path d="M5,12 A10,6.5 0 0,1 25,12 M35,12 A10,6.5 0 0,1 55,12 M65,12 A10,6.5 0 0,1 85,12 M95,12 A10,6.5 0 0,1 115,12 M125,12 A10,6.5 0 0,1 145,12 M155,12 A10,6.5 0 0,1 175,12 M185,12 A10,6.5 0 0,1 205,12 M215,12 A10,6.5 0 0,1 235,12 M245,12 A10,6.5 0 0,1 265,12 M275,12 A10,6.5 0 0,1 295,12 M305,12 A10,6.5 0 0,1 325,12 M335,12 A10,6.5 0 0,1 355,12"/>
+/** Delicate ivory Seigaiha wave-crest texture overlaid inside Ukiyo-e progress bar fills. */
+export const SVG_UKIYOE_BAR_WAVES = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 16" preserveAspectRatio="none">
+  <g fill="none" stroke="#FAF3E3" stroke-width="1.15" stroke-opacity="0.44">
+    <path d="M0,15 Q10,6 20,15 T40,15 T60,15 T80,15 T100,15 T120,15 T140,15 T160,15 T180,15 T200,15 T220,15 T240,15"/>
+    <path d="M10,11 Q20,2 30,11 T50,11 T70,11 T90,11 T110,11 T130,11 T150,11 T170,11 T190,11 T210,11 T230,11"/>
   </g>
 </svg>`;
 

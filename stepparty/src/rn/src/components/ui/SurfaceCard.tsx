@@ -555,13 +555,20 @@ export function SurfaceCard({
               </View>
             </>
           )}
-          {/* Carved vermilion Hanko seal (落款印) stamped on scroll corner */}
+          {/* Carved vermilion Hanko seal (落款印) stamped cleanly on scroll or Torii corner */}
           {variant !== 'goal' && variant !== 'goalDone' && (
             <View
               pointerEvents="none"
-              style={{ position: 'absolute', top: 8, right: 14, width: 20, height: 20, zIndex: 3 }}
+              style={{
+                position: 'absolute',
+                top: variant === 'featured' ? 19 : 13,
+                right: 16,
+                width: 19,
+                height: 19,
+                zIndex: 3,
+              }}
             >
-              <NativeSvg xml={SVG_UKIYOE_SEAL} style={{ width: 20, height: 20 }} />
+              <NativeSvg xml={SVG_UKIYOE_SEAL} style={{ width: 19, height: 19 }} />
             </View>
           )}
         </>

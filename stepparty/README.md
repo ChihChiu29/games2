@@ -27,6 +27,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.96 (Instant OTA — Gallery-Grade Ukiyo-e Overhaul: 4 Distinct Edo Artifact Cards & Hiroshige Bokashi Sunset!):**
+  - **4 Distinct Edo Artifact Card Silhouettes (`CardShapes.ts`):** Every card tier in `🌊 浮世繪` now renders as a distinct traditional Japanese physical object:
+    - `featured` → **Shinto Shrine *Torii* Gate / Temple Nameboard (*Hengaku* 扁額)** with curved upturned vermilion *Kasagi* roof beam, sumi-ink ridge cap, twin vermilion pillars & gold studs.
+    - `goal` / `goalDone` → **Ornate Shinto *Ema* (絵馬) Wooden Wish Plaque** with dramatic upturned pagoda eaves, twin white zigzag *Shide* (紙垂) sacred paper streamers & crimson-gold *Shimenawa* knot.
+    - `self` → **Royal Master *Kakemono* (掛軸) Hanging Scroll** with protruding indigo/gold rollers, crimson silk brocade bands, hanging *Fūtai* (風帯) wind-ribbons & shimmering gold-leaf *Kimpaku* (金箔) patches.
+    - `default` → **Cloud-Notched *Kumo-gata* Nishiki-e Woodblock Print** with concave cloud corners, gold *suyarigasumi* accents & vermilion *kento* registration pips; `mention` → **Vermilion *Omamori* (御守り) Lucky Charm Tag**.
+  - **Hiroshige *Bokashi* Sunset Sky & Dramatic Great Wave (`App.tsx`, `ThemeSvgs.ts`, `ProgressBar.tsx`, `GlobalHeader.tsx`):** Upgraded the backdrop to a hand-wiped Prussian-indigo → celadon → antique-gold → sunset-apricot *Bokashi* gradient with a giant vermilion sun, black-pine branch, red-crowned cranes, taller red-flanked Mount Fuji, and soaring multi-layered Hokusai Great Wave crests; added ivory *Seigaiha* wave-crest overlays inside progress bars (`SVG_UKIYOE_BAR_WAVES`) and a triple-layered indigo/gold/vermilion *Seigaiha* header frieze.
 - **Content v1.95 (Instant OTA — Non-Rectangular Theme-Shaped SVG Cards Across 4 Themes!):**
   - **Exact-Dimension SVG Card Silhouette Engine (`CardShapes.ts` + `SurfaceCard.tsx`):** Broke cards out of standard rectangular boxes by measuring each card's live `(w, h)` layout and generating exact-aspect, memoized AndroidSVG silhouettes (`viewBox="0 0 W H"`) with zero stretching, transparent outer chrome, and shape-aware interior padding:
     - **🌊 浮世繪 (`ukiyoe`):** Hanging Silk Scrolls (*Kakemono* 掛軸) with protruding Prussian-indigo lacquered rollers, Edo-gold turned end-caps & silk brocade bands (`default`/`featured`/`self`); Shinto *Ema* (絵馬) pentagonal wooden wish plaques with upturned gable eaves & crimson knot (`goal`/`goalDone`); and concave cloud-notched *Kumo-kaku* cartouches (`mention`).

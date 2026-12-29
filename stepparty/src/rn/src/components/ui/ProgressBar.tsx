@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { COLORS, getUiTheme } from '../../theme';
-import { NativeGradient } from './NativeVisuals';
+import { NativeGradient, NativeSvg } from './NativeVisuals';
+import { SVG_UKIYOE_BAR_WAVES } from './ThemeSvgs';
 
 export type ProgressBarVariant = 'goal' | 'rail' | 'compact';
 
@@ -115,12 +116,19 @@ export function ProgressBar({
             />
           )}
           {isUkiyoe && (
-            <NativeGradient
-              colors={fillColor ? ['#1A3B5D', fillColor, '#E3B34C'] : ['#1A3B5D', '#346996', '#C83E2B']}
-              angle={90}
-              noiseAlpha={0.07}
-              style={StyleSheet.absoluteFill}
-            />
+            <>
+              <NativeGradient
+                colors={fillColor ? ['#143559', fillColor, '#E3B34C'] : ['#143559', '#2A6F68', '#C83E2B', '#D49A2A']}
+                angle={90}
+                noiseAlpha={0.07}
+                style={StyleSheet.absoluteFill}
+              />
+              <NativeSvg
+                xml={SVG_UKIYOE_BAR_WAVES}
+                scaleMode="stretch"
+                style={StyleSheet.absoluteFill}
+              />
+            </>
           )}
           {isStained && (
             <NativeGradient
@@ -274,12 +282,19 @@ export function ProgressBar({
           />
         )}
         {isUkiyoe && (
-          <NativeGradient
-            colors={isGoal ? ['#1A3B5D', '#2A6F68', '#D49A2A'] : ['#1A3B5D', '#C83E2B']}
-            angle={90}
-            noiseAlpha={0.07}
-            style={StyleSheet.absoluteFill}
-          />
+          <>
+            <NativeGradient
+              colors={isGoal ? ['#143559', '#2A6F68', '#D49A2A'] : ['#143559', '#C83E2B']}
+              angle={90}
+              noiseAlpha={0.07}
+              style={StyleSheet.absoluteFill}
+            />
+            <NativeSvg
+              xml={SVG_UKIYOE_BAR_WAVES}
+              scaleMode="stretch"
+              style={StyleSheet.absoluteFill}
+            />
+          </>
         )}
         {isStained && (
           <NativeGradient

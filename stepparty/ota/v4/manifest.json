@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.93",
+  "bundleVersion": "1.94",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "8b70024bb61a684217919223ad7e02648cc1752a52f5dc6f7eb7bbfb3a07d723",
-  "changelogEn": "v1.93: Crisp 16-bit RPG pixel theme — opaque double-bevel dialog boxes, sharp Cubic 11 CJK font & warm CRT grade!",
-  "changelogZh": "v1.93：復古像素大升級！實心 RPG 雙層像素框、清晰 Cubic 11 像素字體與柔和 CRT 復古調色！"
+  "sha256": "50a23ec00b1b7bd2e1dfc0bb795b97cd2b03528aed051e6db7375ea2c31c2964",
+  "changelogEn": "New Edo Ukiyo-e Woodblock theme (Great Wave & Mount Fuji, Seigaiha header trim, vermilion hanko seals & indigo lacquer dock) replacing Pixel",
+  "changelogZh": "全新江戶浮世繪主題（浮世繪大浪與富士山背景、青海波頁首、朱紅落款印與藏青漆木底欄），取代像素風"
 }

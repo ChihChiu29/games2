@@ -217,9 +217,9 @@ export function SettingsTab({
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Pick your vibe — bright glass & journal, tarot starlight, retro PC-98 pixel, or cathedral stained glass!',
-            '自由切換暖光玻璃、經典、手帳、秘境塔羅、復古像素或彩繪玻璃風格！',
-            '웜 글래스, 클래식, 다이어리, 타로 별밤, 레트로 픽셀, 스테인드글라스 중 선택하세요!',
+            'Pick your vibe — bright glass & journal, tarot starlight, Edo ukiyo-e woodblock, or cathedral stained glass!',
+            '自由切換暖光玻璃、經典、手帳、秘境塔羅、浮世繪或彩繪玻璃風格！',
+            '웜 글래스, 클래식, 다이어리, 타로 별밤, 우키요에, 스테인드글라스 중 선택하세요!',
           )}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -245,9 +245,9 @@ export function SettingsTab({
               toast: t3(lang, 'Switched to Tarot Starlight', '已切換至秘境星空（塔羅版畫風）', '타로 별밤 테마로 변경됨'),
             },
             {
-              key: 'pixel' as UiTheme,
-              label: t3(lang, '🕹️ Pixel', '🕹️ 復古像素', '🕹️ 픽셀'),
-              toast: t3(lang, 'Switched to Retro PC-98 Pixel', '已切換至復古像素（PC-98 霓虹夜城）', '레트로 픽셀 테마로 변경됨'),
+              key: 'ukiyoe' as UiTheme,
+              label: t3(lang, '🌊 Ukiyo-e', '🌊 浮世繪', '🌊 우키요에'),
+              toast: t3(lang, 'Switched to Edo Ukiyo-e Woodblock', '已切換至江戶浮世繪（葛飾北齋版畫風）', '에도 우키요에 테마로 변경됨'),
             },
             {
               key: 'stained' as UiTheme,

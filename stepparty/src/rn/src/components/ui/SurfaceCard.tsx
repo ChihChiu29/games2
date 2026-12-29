@@ -16,16 +16,16 @@ import {
   SVG_GOLD_CORNER_BR,
   SVG_GOLD_CORNER_TL,
   SVG_NORTH_STAR,
-  SVG_PIXEL_CORNER_BR,
-  SVG_PIXEL_CORNER_TL,
-  SVG_PIXEL_HEART,
-  SVG_PIXEL_STAR,
-  SVG_PIXEL_TROPHY,
   SVG_STAINED_CARD_GLASS,
   SVG_STAINED_CORNER_BR,
   SVG_STAINED_CORNER_TL,
   SVG_STAINED_CROWN,
   SVG_STAINED_ROSE,
+  SVG_UKIYOE_CARD_FRAME,
+  SVG_UKIYOE_CORNER_BR,
+  SVG_UKIYOE_CORNER_TL,
+  SVG_UKIYOE_FAN,
+  SVG_UKIYOE_SEAL,
 } from './ThemeSvgs';
 
 export type SurfaceCardVariant =
@@ -56,7 +56,7 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const isClassic = theme === 'classic';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
-  const isPixel = theme === 'pixel';
+  const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
 
   switch (variant) {
@@ -86,14 +86,14 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderBottomColor: 'rgba(214, 194, 145, 0.44)',
         };
       }
-      if (isPixel) {
+      if (isUkiyoe) {
         return {
-          backgroundColor: '#15221D',
-          borderColor: '#6F8F7E',
-          borderBottomColor: '#070B0A',
-          borderRightColor: '#070B0A',
+          backgroundColor: 'rgba(252, 246, 234, 0.94)',
+          borderColor: '#1A2636',
+          borderBottomColor: '#1A2636',
+          borderRightColor: '#1A2636',
           borderLeftWidth: 5,
-          borderLeftColor: '#6EB88E',
+          borderLeftColor: '#2A6F68',
         };
       }
       if (isStained) {
@@ -136,14 +136,14 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderBottomColor: 'rgba(169, 216, 201, 0.54)',
         };
       }
-      if (isPixel) {
+      if (isUkiyoe) {
         return {
-          backgroundColor: '#172B21',
-          borderColor: '#6EB88E',
-          borderBottomColor: '#070B0A',
-          borderRightColor: '#070B0A',
+          backgroundColor: 'rgba(241, 248, 243, 0.94)',
+          borderColor: '#1A2636',
+          borderBottomColor: '#1A2636',
+          borderRightColor: '#1A2636',
           borderLeftWidth: 5,
-          borderLeftColor: '#E8D494',
+          borderLeftColor: '#D49A2A',
         };
       }
       if (isStained) {
@@ -186,15 +186,15 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderWidth: 1.75,
         };
       }
-      if (isPixel) {
+      if (isUkiyoe) {
         return {
-          backgroundColor: '#272216',
-          borderColor: '#E8D494',
-          borderBottomColor: '#070B0A',
-          borderRightColor: '#070B0A',
+          backgroundColor: 'rgba(253, 243, 224, 0.96)',
+          borderColor: '#1A2636',
+          borderBottomColor: '#1A2636',
+          borderRightColor: '#1A2636',
           borderWidth: 2,
           borderLeftWidth: 5,
-          borderLeftColor: '#E8D494',
+          borderLeftColor: '#D49A2A',
         };
       }
       if (isStained) {
@@ -219,8 +219,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       };
     case 'inset':
       return {
-        backgroundColor: isPixel
-          ? 'rgba(14, 21, 18, 0.84)'
+        backgroundColor: isUkiyoe
+          ? 'rgba(244, 234, 213, 0.90)'
           : isStained
             ? 'rgba(255, 253, 248, 0.78)'
             : isCelestial
@@ -230,8 +230,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
                 : isClassic
                   ? '#FAF3E9'
                   : 'rgba(255, 252, 248, 0.54)',
-        borderColor: isPixel
-          ? '#3F5048'
+        borderColor: isUkiyoe
+          ? '#1A2636'
           : isStained
             ? '#161824'
             : isCelestial
@@ -241,8 +241,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-        borderBottomColor: isPixel
-          ? '#080C0B'
+        borderBottomColor: isUkiyoe
+          ? '#1A2636'
           : isStained
             ? '#161824'
             : isCelestial
@@ -252,8 +252,8 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-        borderRightColor: isPixel
-          ? '#080C0B'
+        borderRightColor: isUkiyoe
+          ? '#1A2636'
           : isStained
             ? '#161824'
             : isCelestial
@@ -263,10 +263,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-        borderWidth: isPixel || isStained ? 2 : isSketch ? 1.5 : 1.25,
-        borderBottomWidth: isPixel || isStained ? 3 : isSketch ? 2.5 : 1.25,
-        borderRightWidth: isPixel || isStained ? 2 : isSketch ? 1.5 : 1.25,
-        borderRadius: isPixel ? 2 : isStained ? 7 : isSketch ? 9 : isClassic ? 14 : 16,
+        borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.5 : 1.25,
+        borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : 1.25,
+        borderRightWidth: isUkiyoe || isStained ? 2 : isSketch ? 1.5 : 1.25,
+        borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 9 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':
@@ -291,13 +291,13 @@ export function SurfaceCard({
   const theme = getUiTheme();
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
-  const isPixel = theme === 'pixel';
+  const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
   const showTape = Boolean(tape) && isSketch;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
-  const hasCornerSticker = (isSketch || isCelestial || isPixel || isStained) && !noPadding && isOrnamentVariant;
+  const hasCornerSticker = (isSketch || isCelestial || isUkiyoe || isStained) && !noPadding && isOrnamentVariant;
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
@@ -458,51 +458,42 @@ export function SurfaceCard({
           </View>
         </>
       )}
-      {isPixel && variant !== 'inset' && !noPadding && (
-        /* Classic 16-bit RPG double-bevel inner pixel border */
+      {isUkiyoe && variant !== 'inset' && !noPadding && (
+        /* Authentic Edo woodblock inner print rule (版画枠) */
         <View
           pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 3,
-            left: 3,
-            right: 3,
-            bottom: 3,
-            borderWidth: 1,
-            borderColor: 'rgba(130, 172, 152, 0.24)',
-            borderRadius: 1,
-          }}
-        />
+          style={[StyleSheet.absoluteFill, { borderRadius: 4, overflow: 'hidden' }]}
+        >
+          <NativeSvg
+            xml={SVG_UKIYOE_CARD_FRAME}
+            scaleMode="stretch"
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
       )}
-      {isPixel && !noPadding && isOrnamentVariant && (
+      {isUkiyoe && !noPadding && isOrnamentVariant && (
         <>
-          {/* 8-bit stepped corner pixel brackets */}
+          {/* Edo Raimon corner fretwork */}
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', top: 3, left: 3, width: 14, height: 14 }}
+            style={{ position: 'absolute', top: 3, left: 3, width: 16, height: 16, opacity: 0.85 }}
           >
-            <NativeSvg xml={SVG_PIXEL_CORNER_TL} style={{ width: 14, height: 14 }} />
+            <NativeSvg xml={SVG_UKIYOE_CORNER_TL} style={{ width: 16, height: 16 }} />
           </View>
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', bottom: 3, right: 3, width: 14, height: 14 }}
+            style={{ position: 'absolute', bottom: 3, right: 3, width: 16, height: 16, opacity: 0.85 }}
           >
-            <NativeSvg xml={SVG_PIXEL_CORNER_BR} style={{ width: 14, height: 14 }} />
+            <NativeSvg xml={SVG_UKIYOE_CORNER_BR} style={{ width: 16, height: 16 }} />
           </View>
-          {/* 8-bit pixel badge tucked at top-right */}
+          {/* Carved vermilion Hanko seal (落款印) or gold folding fan (扇子) tucked at top-right */}
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', top: -10, right: 10, width: 20, height: 20, zIndex: 3 }}
+            style={{ position: 'absolute', top: -11, right: 10, width: 22, height: 22, zIndex: 3 }}
           >
             <NativeSvg
-              xml={
-                variant === 'self'
-                  ? SVG_PIXEL_HEART
-                  : variant === 'goal' || variant === 'goalDone'
-                    ? SVG_PIXEL_TROPHY
-                    : SVG_PIXEL_STAR
-              }
-              style={{ width: 20, height: 20 }}
+              xml={variant === 'goal' || variant === 'goalDone' ? SVG_UKIYOE_FAN : SVG_UKIYOE_SEAL}
+              style={{ width: 22, height: 22 }}
             />
           </View>
         </>
@@ -553,7 +544,7 @@ export function SurfaceCard({
 export function getDividerColor(): string {
   const theme = getUiTheme();
   if (theme === 'celestial') return 'rgba(245, 233, 206, 0.30)';
-  if (theme === 'pixel') return '#2F3E38';
+  if (theme === 'ukiyoe') return 'rgba(26, 59, 93, 0.24)';
   if (theme === 'stained') return 'rgba(22, 24, 36, 0.24)';
   return theme === 'sketch' ? '#D5DFF5' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
 }

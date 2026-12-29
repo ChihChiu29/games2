@@ -42,9 +42,9 @@ export function AppDialog({
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
-  const isPixel = uiTheme === 'pixel';
+  const isUkiyoe = uiTheme === 'ukiyoe';
   const isStained = uiTheme === 'stained';
-  const isDark = isCelestial || isPixel;
+  const isDark = isCelestial;
 
   return (
     <KeyboardAvoidingView
@@ -56,10 +56,10 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isPixel ? 4 : isStained ? 10 : isSketch ? 14 : isClassic ? 18 : 24,
-            borderWidth: isStained ? 3 : isPixel ? 2 : isSketch ? 2 : 1.5,
-            borderBottomWidth: isStained ? 5 : isPixel ? 4 : isSketch ? 4 : 1.5,
-            borderColor: isStained ? '#161824' : isPixel ? '#53675E' : isSketch ? '#483D6B' : COLORS.border,
+            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isClassic ? 18 : 24,
+            borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : 1.5,
+            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : 1.5,
+            borderColor: isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.border,
           },
         ]}
       >
@@ -70,9 +70,9 @@ export function AppDialog({
               backgroundColor: '#121116',
               borderBottomColor: 'rgba(232, 217, 178, 0.30)',
             },
-            isPixel && {
-              backgroundColor: '#111816',
-              borderBottomColor: '#4D6057',
+            isUkiyoe && {
+              backgroundColor: '#F4E8D0',
+              borderBottomColor: '#1A2636',
               borderBottomWidth: 2,
             },
             isStained && {
@@ -88,7 +88,7 @@ export function AppDialog({
                 style={[
                   dialogStyles.iconCircle,
                   { backgroundColor: COLORS.peach },
-                  isPixel && { borderRadius: 3, borderWidth: 1.5, borderColor: '#53675E' },
+                  isUkiyoe && { borderRadius: 4, borderWidth: 1.5, borderColor: '#1A2636' },
                   isStained && { borderRadius: 7, borderWidth: 2, borderColor: '#07070B' },
                 ]}
               >
@@ -99,7 +99,7 @@ export function AppDialog({
               <Text
                 style={[
                   dialogStyles.title,
-                  { color: isPixel ? '#E8D494' : COLORS.espresso },
+                  { color: isUkiyoe ? '#163A5F' : COLORS.espresso },
                 ]}
                 numberOfLines={2}
               >
@@ -125,11 +125,11 @@ export function AppDialog({
               style={[
                 dialogStyles.closeBtn,
                 isCelestial && { backgroundColor: 'rgba(232, 217, 178, 0.14)' },
-                isPixel && {
-                  backgroundColor: '#C85A50',
-                  borderRadius: 3,
+                isUkiyoe && {
+                  backgroundColor: '#C83E2B',
+                  borderRadius: 4,
                   borderWidth: 1.5,
-                  borderColor: '#0B0F0E',
+                  borderColor: '#1A2636',
                 },
                 isStained && {
                   backgroundColor: '#D62839',
@@ -142,7 +142,7 @@ export function AppDialog({
               <Text
                 style={[
                   dialogStyles.closeBtnText,
-                  { color: isDark || isStained ? '#FFFDF8' : COLORS.muted },
+                  { color: isDark || isStained || isUkiyoe ? '#FFFDF8' : COLORS.muted },
                 ]}
               >
                 ✕
@@ -172,9 +172,9 @@ export function AppDialog({
                 backgroundColor: '#0A090E',
                 borderTopColor: 'rgba(232, 217, 178, 0.24)',
               },
-              isPixel && {
-                backgroundColor: '#121917',
-                borderTopColor: '#4D6057',
+              isUkiyoe && {
+                backgroundColor: '#F4E8D0',
+                borderTopColor: '#1A2636',
                 borderTopWidth: 2,
               },
               isStained && {

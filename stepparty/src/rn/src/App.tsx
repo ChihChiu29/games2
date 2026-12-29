@@ -3,25 +3,21 @@ import {
   ActivityIndicator,
   AppState,
   Image,
-  PixelRatio,
   Platform,
   SafeAreaView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { PIXEL_CITY_BG_URI } from './assets/pixelThemeAssets';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
+import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
 import {
-  NativeGradient,
-  NativeShader,
-  NativeSvg,
-  PIXEL_AGSL_SHADER,
-  SCREEN_CRT_GRADE_AGSL,
-} from './components/ui/NativeVisuals';
-import { SVG_CELESTIAL_SKY, SVG_STAINED_BG } from './components/ui/ThemeSvgs';
+  SVG_CELESTIAL_SKY,
+  SVG_STAINED_BG,
+  SVG_UKIYOE_BG_TOP,
+  SVG_UKIYOE_BG_WAVE,
+} from './components/ui/ThemeSvgs';
 import { ConfirmDialog } from './dialogs/ConfirmDialog';
 import { DialogProvider, useDialog } from './dialogs/DialogHost';
 import {
@@ -69,36 +65,6 @@ import {
   type UiTheme,
 } from './theme';
 import type { PawPartyState } from './types';
-
-// Global pixel-font hook: when the 'pixel' theme is active, every <Text> and <TextInput>
-// automatically renders with the bundled CJK+Latin Cubic 11 pixel font ('PixelFont' on Android).
-let pixelFontPatchInstalled = false;
-function installPixelFontPatch() {
-  if (pixelFontPatchInstalled) return;
-  pixelFontPatchInstalled = true;
-  const pixelFontFamily = Platform.OS === 'web' ? '"Courier New", monospace' : 'PixelFont';
-  const patchForwardRef = (comp: unknown) => {
-    try {
-      const target = comp as { render?: (...args: any[]) => any };
-      if (!target || typeof target.render !== 'function') return;
-      const origRender = target.render;
-      target.render = function patchedRender(props: any, ref: any) {
-        if (getUiTheme() === 'pixel' && props) {
-          const nextStyle = props.style
-            ? [props.style, { fontFamily: pixelFontFamily }]
-            : { fontFamily: pixelFontFamily };
-          return origRender.call(this, { ...props, style: nextStyle }, ref);
-        }
-        return origRender.call(this, props, ref);
-      };
-    } catch {
-      // Safe no-op if Text/TextInput is frozen in a future runtime
-    }
-  };
-  patchForwardRef(Text);
-  patchForwardRef(TextInput);
-}
-installPixelFontPatch();
 
 export default function App() {
   const [state, setState] = useState<PawPartyState | null>(null);
@@ -157,8 +123,8 @@ function PawPartyShell({
     const barCfg =
       uiTheme === 'celestial'
         ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
-        : uiTheme === 'pixel'
-          ? { statusBarColor: '#0B0F0E', navBarColor: '#121917', lightStatusIcons: false, lightNavIcons: false }
+        : uiTheme === 'ukiyoe'
+          ? { statusBarColor: '#FAF2E1', navBarColor: '#162E4A', lightStatusIcons: true, lightNavIcons: false }
           : uiTheme === 'stained'
             ? { statusBarColor: '#FFFDF8', navBarColor: '#FFFDF8', lightStatusIcons: true, lightNavIcons: true }
             : uiTheme === 'sketch'
@@ -169,26 +135,9 @@ function PawPartyShell({
     PlatformBridge.setSystemBars(barCfg).catch(() => {});
   }, [uiTheme]);
 
-  // Apply non-blurring 1:1 retro CRT phosphor grade + soft vignette when 'pixel' theme is active
-  // (APK v4.37+, Android 13+): keeps bundled Cubic 11 CJK pixel typography 100% razor-sharp while
-  // integer-grid pixelation is applied cleanly to visual art (PetSprite, PostcardView, wallpaper).
+  // Ensure any previously-installed whole-screen shader (e.g. from older OTA bundles) is cleared cleanly
   useEffect(() => {
-    if (uiTheme === 'pixel') {
-      PlatformBridge.setScreenShader({
-        enabled: true,
-        agsl: SCREEN_CRT_GRADE_AGSL,
-        inputName: 'content',
-        uniforms: {
-          vignetteStrength: 0.32,
-          phosphorWarmth: 1.0,
-        },
-      }).catch(() => {});
-    } else {
-      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
-    }
-    return () => {
-      PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
-    };
+    PlatformBridge.setScreenShader({ enabled: false }).catch(() => {});
   }, [uiTheme]);
 
   const dialog = useDialog();
@@ -796,37 +745,26 @@ function PawPartyShell({
         </View>
       )}
 
-      {uiTheme === 'pixel' && (
+      {uiTheme === 'ukiyoe' && (
         <View
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
-          <NativeShader
-            enabled
-            agsl={PIXEL_AGSL_SHADER}
-            uniforms={{
-              pixelSize: Math.max(4, Math.round(PixelRatio.get() * 2.5)),
-              colorLevels: 16.0,
-              scanlineAlpha: 0.14,
-              alphaCutoff: 0.0,
-            }}
-            style={{ width: '100%', height: '100%' }}
-          >
-            <Image
-              source={{ uri: PIXEL_CITY_BG_URI }}
-              resizeMode="cover"
-              style={{ width: '100%', height: '100%' }}
-            />
-          </NativeShader>
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(7, 11, 10, 0.44)',
-            }}
+          <NativeGradient
+            colors={['#F6ECD6', '#F1E2C3', '#EAD6AE']}
+            angle={170}
+            noiseAlpha={0.08}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <NativeSvg
+            xml={SVG_UKIYOE_BG_TOP}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 44, left: 0, right: 0, height: 220 }}
+          />
+          <NativeSvg
+            xml={SVG_UKIYOE_BG_WAVE}
+            scaleMode="cover"
+            style={{ position: 'absolute', bottom: 48, left: 0, right: 0, height: 280 }}
           />
         </View>
       )}

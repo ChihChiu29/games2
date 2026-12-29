@@ -9,8 +9,8 @@ import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
 import { NativeSvg } from './ui/NativeVisuals';
 import {
   SVG_CELESTIAL_HEADER_TRIM,
-  SVG_PIXEL_CHECKER_TRIM,
   SVG_STAINED_HEADER_TRIM,
+  SVG_UKIYOE_HEADER_TRIM,
 } from './ui/ThemeSvgs';
 
 interface GlobalHeaderProps {
@@ -27,9 +27,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const isSketch = theme === 'sketch';
   const isClassic = theme === 'classic';
   const isCelestial = theme === 'celestial';
-  const isPixel = theme === 'pixel';
+  const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
-  const isDark = isCelestial || isPixel;
+  const isDark = isCelestial;
 
   const pillThemeStyle = isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
@@ -47,14 +47,13 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             borderColor: 'rgba(232, 217, 178, 0.56)',
             borderWidth: 1.25,
           }
-        : isPixel
+        : isUkiyoe
           ? {
-              backgroundColor: '#1D2925',
-              borderColor: '#53675E',
-              borderWidth: 2,
-              borderBottomColor: '#080C0B',
-              borderBottomWidth: 3,
-              borderRadius: 3,
+              backgroundColor: '#FAF2E1',
+              borderColor: '#1A2636',
+              borderWidth: 1.75,
+              borderBottomWidth: 2.5,
+              borderRadius: 4,
             }
           : isStained
             ? {
@@ -85,11 +84,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           overflow: 'visible',
           zIndex: 10,
         },
-        isPixel && {
-          backgroundColor: '#141C19',
-          borderBottomColor: '#080C0B',
-          borderBottomWidth: 2,
-          paddingBottom: 12,
+        isUkiyoe && {
+          backgroundColor: '#FAF2E1',
+          borderBottomColor: '#1A2636',
+          borderBottomWidth: 1.5,
+          paddingBottom: 14,
           overflow: 'visible',
           zIndex: 10,
         },
@@ -119,13 +118,13 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderColor: '#EFE6CE',
               borderWidth: 1.5,
             },
-            isPixel && {
-              backgroundColor: '#24332D',
-              borderColor: '#E8D494',
+            isUkiyoe && {
+              backgroundColor: '#1A3B5D',
+              borderColor: '#C83E2B',
               borderWidth: 2,
-              borderBottomColor: '#080C0B',
+              borderBottomColor: '#1A2636',
               borderBottomWidth: 3,
-              borderRadius: 3,
+              borderRadius: 5,
             },
             isStained && {
               backgroundColor: '#1E5FD6',
@@ -208,19 +207,19 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           <NativeSvg xml={SVG_CELESTIAL_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 14 }} />
         </View>
       )}
-      {isPixel && (
+      {isUkiyoe && (
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
             left: 0,
             right: 0,
-            bottom: -2,
-            height: 8,
+            bottom: -1,
+            height: 12,
             zIndex: 4,
           }}
         >
-          <NativeSvg xml={SVG_PIXEL_CHECKER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 8 }} />
+          <NativeSvg xml={SVG_UKIYOE_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 12 }} />
         </View>
       )}
       {isStained && (

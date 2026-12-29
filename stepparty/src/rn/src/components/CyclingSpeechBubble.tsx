@@ -86,7 +86,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
 
   const uiTheme = getUiTheme();
   const isCelestial = uiTheme === 'celestial';
-  const isPixel = uiTheme === 'pixel';
+  const isUkiyoe = uiTheme === 'ukiyoe';
   const isStained = uiTheme === 'stained';
 
   return (
@@ -98,11 +98,11 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
           borderColor: 'rgba(245, 233, 206, 0.42)',
           borderRadius: 5,
         },
-        isPixel && {
-          backgroundColor: 'rgba(16, 23, 20, 0.86)',
-          borderColor: '#4D6057',
-          borderWidth: 1.5,
-          borderRadius: 2,
+        isUkiyoe && {
+          backgroundColor: '#F5EBD6',
+          borderColor: '#1A3B5D',
+          borderWidth: 1.25,
+          borderRadius: 4,
         },
         isStained && {
           backgroundColor: 'rgba(255, 253, 248, 0.86)',

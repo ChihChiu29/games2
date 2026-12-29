@@ -6,11 +6,10 @@ import { NativeSvg } from './NativeVisuals';
 import {
   SVG_CELESTIAL_DIVIDER,
   SVG_GOLD_SPARKLE,
-  SVG_PIXEL_ARROW,
-  SVG_PIXEL_DIAMOND,
-  SVG_PIXEL_RULE,
   SVG_STAINED_DIVIDER,
   SVG_STAINED_GEM,
+  SVG_UKIYOE_CREST,
+  SVG_UKIYOE_WAVE_DIVIDER,
 } from './ThemeSvgs';
 
 interface SectionHeaderProps {
@@ -30,7 +29,7 @@ interface SectionHeaderProps {
  * Consistent section/card header with theme-specific SVG ornaments:
  *  - Journal ('sketch'): jagged yellow sticky-note ribbon / flower + pink squiggle
  *  - Celestial ('celestial'): gold sparkle + constellation-diamond underline
- *  - Pixel ('pixel'): dark RPG title bar with gold cursor / pixel diamond + dashed rule
+ *  - Ukiyo-e ('ukiyoe'): Prussian-indigo woodblock title cartouche (題簽) with vermilion plum crest
  */
 export function SectionHeader({
   title,
@@ -44,10 +43,10 @@ export function SectionHeader({
   const theme = getUiTheme();
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
-  const isPixel = theme === 'pixel';
+  const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
   const showStickerTag = (accent || large) && isSketch;
-  const showPixelBanner = (accent || large) && isPixel;
+  const showUkiyoeCartouche = (accent || large) && isUkiyoe;
   const showStainedBanner = (accent || large) && isStained;
 
   return (
@@ -88,18 +87,18 @@ export function SectionHeader({
               {title}
             </Text>
           </View>
-        ) : showPixelBanner ? (
-          /* 16-bit PC-98 noir steel terminal title banner with sodium-amber pixel cursor */
+        ) : showUkiyoeCartouche ? (
+          /* Authentic Edo woodblock title cartouche (題簽) in Prussian indigo & gold */
           <View
             style={{
-              backgroundColor: '#101715',
+              backgroundColor: '#1A3B5D',
               borderWidth: 2,
-              borderColor: '#53675E',
-              borderBottomColor: '#080C0B',
-              borderBottomWidth: 3,
-              borderRadius: 2,
-              paddingLeft: 6,
-              paddingRight: 8,
+              borderColor: '#1A2636',
+              borderLeftWidth: 4,
+              borderLeftColor: '#C83E2B',
+              borderRadius: 3,
+              paddingLeft: 7,
+              paddingRight: 10,
               paddingVertical: 4,
               alignSelf: 'flex-start',
               flexShrink: 1,
@@ -109,13 +108,13 @@ export function SectionHeader({
             }}
           >
             <NativeSvg
-              xml={SVG_PIXEL_ARROW}
-              style={{ width: 10, height: 10, marginRight: 4, flexShrink: 0 }}
+              xml={SVG_UKIYOE_CREST}
+              style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
             />
             <Text
               style={[
                 large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 13.5 : 13, color: '#E8D494', flexShrink: 1 },
+                { fontSize: large ? 13.5 : 13, color: '#FAF3E3', flexShrink: 1 },
                 titleStyle,
               ]}
               numberOfLines={1}
@@ -174,10 +173,10 @@ export function SectionHeader({
                   style={{ width: 15, height: 15, marginRight: 5, flexShrink: 0 }}
                 />
               )}
-              {isPixel && (
+              {isUkiyoe && (
                 <NativeSvg
-                  xml={SVG_PIXEL_DIAMOND}
-                  style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
+                  xml={SVG_UKIYOE_CREST}
+                  style={{ width: 14, height: 14, marginRight: 5, flexShrink: 0 }}
                 />
               )}
               {isStained && (
@@ -213,11 +212,11 @@ export function SectionHeader({
                 style={{ width: accentWidth ?? 96, height: 7, marginTop: 2, marginLeft: 18 }}
               />
             )}
-            {isPixel && (
+            {isUkiyoe && (
               <NativeSvg
-                xml={SVG_PIXEL_RULE}
+                xml={SVG_UKIYOE_WAVE_DIVIDER}
                 scaleMode="stretch"
-                style={{ width: accentWidth ?? 88, height: 4, marginTop: 3, marginLeft: 18 }}
+                style={{ width: accentWidth ?? 94, height: 7, marginTop: 2, marginLeft: 18 }}
               />
             )}
             {isStained && (

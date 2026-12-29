@@ -219,201 +219,123 @@ export const SVG_CELESTIAL_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" vi
 </svg>`;
 
 /* ============================================================================
- * 2. RETRO PC-98 PIXEL ('pixel') — 16-Bit Noir Rainy-Night Cyberpunk City
+ * 2. UKIYO-E WOODBLOCK ('ukiyoe') — Edo Nishiki-e (Great Wave & Mount Fuji)
  * ========================================================================== */
 
-/** 16-bit PC-98 night skyscraper skyline with sodium-amber windows, overpass & CRT scanlines. */
-export const SVG_PIXEL_BG_CLOUDS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220">
-  <!-- Distant dark-olive skyscraper silhouettes -->
-  <rect x="8" y="42" width="44" height="178" fill="#131B18"/>
-  <rect x="60" y="20" width="54" height="200" fill="#16201C"/>
-  <rect x="122" y="64" width="48" height="156" fill="#121917"/>
-  <rect x="180" y="14" width="60" height="206" fill="#18231F"/>
-  <rect x="248" y="48" width="50" height="172" fill="#141C19"/>
-  <rect x="306" y="26" width="48" height="194" fill="#1A2622"/>
-  <!-- Lit sodium-amber skyscraper window grids -->
-  <g fill="#E8D494" opacity="0.42">
-    <rect x="16" y="54" width="6" height="4"/>
-    <rect x="28" y="54" width="6" height="4"/>
-    <rect x="16" y="66" width="6" height="4"/>
-    <rect x="40" y="66" width="6" height="4"/>
-    <rect x="28" y="82" width="6" height="4"/>
-    <rect x="70" y="32" width="8" height="4"/>
-    <rect x="86" y="32" width="8" height="4"/>
-    <rect x="70" y="44" width="8" height="4"/>
-    <rect x="98" y="44" width="8" height="4"/>
-    <rect x="86" y="56" width="8" height="4"/>
-    <rect x="70" y="72" width="8" height="4"/>
-    <rect x="98" y="72" width="8" height="4"/>
-    <rect x="190" y="28" width="8" height="4"/>
-    <rect x="206" y="28" width="8" height="4"/>
-    <rect x="222" y="28" width="8" height="4"/>
-    <rect x="190" y="42" width="8" height="4"/>
-    <rect x="222" y="42" width="8" height="4"/>
-    <rect x="206" y="56" width="8" height="4"/>
-    <rect x="190" y="70" width="8" height="4"/>
-    <rect x="222" y="70" width="8" height="4"/>
-    <rect x="258" y="62" width="6" height="4"/>
-    <rect x="274" y="62" width="6" height="4"/>
-    <rect x="258" y="78" width="6" height="4"/>
-    <rect x="316" y="40" width="8" height="4"/>
-    <rect x="332" y="40" width="8" height="4"/>
-    <rect x="316" y="56" width="8" height="4"/>
-    <rect x="332" y="72" width="8" height="4"/>
-  </g>
-  <!-- Cool CRT phosphor-cyan accent windows -->
-  <g fill="#7FA89E" opacity="0.30">
-    <rect x="132" y="76" width="8" height="4"/>
-    <rect x="148" y="88" width="8" height="4"/>
-    <rect x="132" y="102" width="8" height="4"/>
-    <rect x="274" y="92" width="6" height="4"/>
-    <rect x="332" y="88" width="8" height="4"/>
-  </g>
-  <!-- Elevated monorail / overpass steel girder -->
-  <polygon points="0,164 360,118 360,130 0,176" fill="#222E29" opacity="0.72"/>
-  <polygon points="0,164 360,118 360,121 0,167" fill="#53675E" opacity="0.55"/>
-  <!-- Muted rust-red neon street signboard -->
-  <rect x="236" y="100" width="54" height="16" fill="#7D332D" opacity="0.65"/>
-  <rect x="238" y="102" width="50" height="12" fill="#C85A50" opacity="0.45"/>
-  <rect x="244" y="106" width="12" height="4" fill="#F5E6B8" opacity="0.6"/>
-  <rect x="262" y="106" width="18" height="4" fill="#F5E6B8" opacity="0.6"/>
-  <!-- Subtle horizontal CRT scanlines -->
-  <g fill="#000000" opacity="0.22">
-    <rect x="0" y="12" width="360" height="2"/>
-    <rect x="0" y="28" width="360" height="2"/>
-    <rect x="0" y="44" width="360" height="2"/>
-    <rect x="0" y="60" width="360" height="2"/>
-    <rect x="0" y="76" width="360" height="2"/>
-    <rect x="0" y="92" width="360" height="2"/>
-    <rect x="0" y="108" width="360" height="2"/>
-    <rect x="0" y="124" width="360" height="2"/>
-    <rect x="0" y="140" width="360" height="2"/>
-    <rect x="0" y="156" width="360" height="2"/>
-    <rect x="0" y="172" width="360" height="2"/>
-    <rect x="0" y="188" width="360" height="2"/>
-    <rect x="0" y="204" width="360" height="2"/>
+/** Upper Edo washi sky: vermilion sun disc, golden suyarigasumi mist clouds & cranes. */
+export const SVG_UKIYOE_BG_TOP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220">
+  <!-- Vermilion Edo sun disc with subtle woodblock halo ring -->
+  <circle cx="292" cy="74" r="36" fill="#C83E2B" fill-opacity="0.82"/>
+  <circle cx="292" cy="74" r="42" fill="none" stroke="#C83E2B" stroke-width="1" stroke-opacity="0.30"/>
+  <!-- Stylized golden-ochre suyarigasumi mist clouds (left) -->
+  <path d="M-8,34 L128,34 C140,34 140,48 128,48 L78,48 C68,48 68,60 78,60 L152,60 C164,60 164,74 152,74 L-8,74 Z" fill="#E3C483" fill-opacity="0.46" stroke="#1A2636" stroke-width="1" stroke-opacity="0.34"/>
+  <!-- Mist cloud band (right, gently crossing sun base) -->
+  <path d="M214,96 L368,96 L368,128 L236,128 C224,128 224,114 236,114 L274,114 C284,114 284,104 274,104 L214,104 C204,104 204,96 214,96 Z" fill="#E3C483" fill-opacity="0.44" stroke="#1A2636" stroke-width="1" stroke-opacity="0.30"/>
+  <!-- Subtle distant sumi-ink cranes in flight -->
+  <g fill="none" stroke="#1A2636" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.48">
+    <path d="M174,56 Q180,49 186,55 Q192,49 198,54"/>
+    <path d="M206,42 Q211,37 216,41 Q221,37 226,41"/>
+    <path d="M150,74 Q154,70 158,73 Q162,70 166,73"/>
   </g>
 </svg>`;
 
-/** PC-98 metallic console trim with dithered steel, rust-red & sodium-amber LEDs. */
-export const SVG_PIXEL_CHECKER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 8">
-  <rect x="0" y="0" width="360" height="2" fill="#53675E"/>
-  <rect x="0" y="2" width="360" height="4" fill="#0B0F0E"/>
-  <rect x="0" y="6" width="360" height="2" fill="#2A3832"/>
-  <!-- Alternating sodium-amber & rust-red pixel status ticks -->
-  <rect x="8" y="2" width="12" height="4" fill="#C85A50"/>
-  <rect x="24" y="2" width="12" height="4" fill="#E8D494"/>
-  <rect x="40" y="2" width="8" height="4" fill="#6EB88E"/>
-  <rect x="84" y="3" width="18" height="2" fill="#4D6057"/>
-  <rect x="114" y="3" width="18" height="2" fill="#4D6057"/>
-  <rect x="144" y="3" width="72" height="2" fill="#E8D494" opacity="0.75"/>
-  <rect x="228" y="3" width="18" height="2" fill="#4D6057"/>
-  <rect x="258" y="3" width="18" height="2" fill="#4D6057"/>
-  <rect x="312" y="2" width="8" height="4" fill="#6EB88E"/>
-  <rect x="324" y="2" width="12" height="4" fill="#E8D494"/>
-  <rect x="340" y="2" width="12" height="4" fill="#C85A50"/>
+/** Lower Edo woodblock panorama: snow-capped Mount Fuji & Hokusai Great Wave. */
+export const SVG_UKIYOE_BG_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
+  <!-- Soft golden horizon mist -->
+  <rect x="0" y="76" width="360" height="44" fill="#E6CA8E" fill-opacity="0.28"/>
+  <!-- Iconic snow-capped Mount Fuji in Prussian indigo -->
+  <path d="M126,184 Q174,148 202,94 L220,94 Q248,148 298,184 Z" fill="#1C446E" fill-opacity="0.72" stroke="#1A2636" stroke-width="1.5" stroke-opacity="0.65"/>
+  <!-- Fuji jagged woodblock snow cap -->
+  <path d="M202,94 L220,94 L234,122 L224,117 L218,128 L211,116 L204,127 L197,118 L188,123 Z" fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="1.1" stroke-opacity="0.55"/>
+  <!-- Mid-ground rolling Prussian indigo swell -->
+  <path d="M0,174 Q74,146 146,182 T304,174 Q334,166 360,178 L360,280 L0,280 Z" fill="#2B5D8C" fill-opacity="0.56" stroke="#1A2636" stroke-width="1.4" stroke-opacity="0.55"/>
+  <!-- Sweeping Hokusai Great Wave body (left-to-center curl) -->
+  <path d="M-10,280 L-10,136 C28,108 86,98 134,122 C164,136 184,162 174,186 C164,206 138,202 126,184 C118,172 126,158 140,160 C128,144 96,144 74,164 C52,184 56,222 96,236 C144,252 214,226 276,204 C314,190 342,192 368,204 L368,280 Z" fill="#163A5F" fill-opacity="0.78" stroke="#1A2636" stroke-width="1.8" stroke-opacity="0.75"/>
+  <!-- Curved internal woodblock flow striations inside wave -->
+  <g fill="none" stroke="#6FA0C7" stroke-width="1.4" stroke-opacity="0.52">
+    <path d="M4,158 C46,124 102,118 144,142"/>
+    <path d="M6,178 C42,148 92,142 128,162"/>
+    <path d="M12,202 C48,174 74,186 88,214"/>
+    <path d="M128,256 C188,258 248,230 356,222"/>
+    <path d="M168,272 C230,268 286,246 358,242"/>
+  </g>
+  <!-- Iconic Hokusai white seafoam crest & claw spray -->
+  <path d="M72,114 C96,102 126,106 146,120 C166,134 186,156 182,178 C178,192 164,196 156,186 C164,176 164,162 152,152 C142,144 128,142 118,146 C126,134 114,126 98,126 C86,126 78,122 72,114 Z" fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="1.4" stroke-opacity="0.75"/>
+  <!-- Stylized seafoam droplets -->
+  <g fill="#FAF3E3" fill-opacity="0.92" stroke="#1A2636" stroke-width="0.9" stroke-opacity="0.65">
+    <circle cx="158" cy="112" r="3.2"/>
+    <circle cx="174" cy="126" r="2.6"/>
+    <circle cx="188" cy="144" r="3"/>
+    <circle cx="192" cy="166" r="2.2"/>
+    <circle cx="144" cy="102" r="2"/>
+  </g>
+  <!-- Right foreground wave curl in deep pine-teal & indigo -->
+  <path d="M224,280 C248,242 292,220 338,224 C350,225 360,228 368,234 L368,280 Z" fill="#235B59" fill-opacity="0.76" stroke="#1A2636" stroke-width="1.5" stroke-opacity="0.70"/>
+  <path d="M238,266 C264,238 302,226 346,232" fill="none" stroke="#FAF3E3" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.82"/>
 </svg>`;
 
-/** Beveled 16-bit PC-98 steel corner bracket (top-left). */
-export const SVG_PIXEL_CORNER_TL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <rect x="0" y="0" width="16" height="3" fill="#6F867B"/>
-  <rect x="0" y="3" width="3" height="13" fill="#6F867B"/>
-  <rect x="3" y="3" width="4" height="4" fill="#C85A50"/>
-  <rect x="4" y="4" width="2" height="2" fill="#E8D494"/>
+/** Traditional Seigaiha (青海波) interlocking indigo wave trim for GlobalHeader. */
+export const SVG_UKIYOE_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 12">
+  <rect x="0" y="0" width="360" height="2" fill="#C83E2B"/>
+  <g fill="#FAF2E1" stroke="#1A3B5D" stroke-width="1.3">
+    <path d="M0,12 A15,10 0 0,1 30,12 M30,12 A15,10 0 0,1 60,12 M60,12 A15,10 0 0,1 90,12 M90,12 A15,10 0 0,1 120,12 M120,12 A15,10 0 0,1 150,12 M150,12 A15,10 0 0,1 180,12 M180,12 A15,10 0 0,1 210,12 M210,12 A15,10 0 0,1 240,12 M240,12 A15,10 0 0,1 270,12 M270,12 A15,10 0 0,1 300,12 M300,12 A15,10 0 0,1 330,12 M330,12 A15,10 0 0,1 360,12"/>
+  </g>
+  <g fill="none" stroke="#2F6494" stroke-width="1" stroke-opacity="0.75">
+    <path d="M5,12 A10,6.5 0 0,1 25,12 M35,12 A10,6.5 0 0,1 55,12 M65,12 A10,6.5 0 0,1 85,12 M95,12 A10,6.5 0 0,1 115,12 M125,12 A10,6.5 0 0,1 145,12 M155,12 A10,6.5 0 0,1 175,12 M185,12 A10,6.5 0 0,1 205,12 M215,12 A10,6.5 0 0,1 235,12 M245,12 A10,6.5 0 0,1 265,12 M275,12 A10,6.5 0 0,1 295,12 M305,12 A10,6.5 0 0,1 325,12 M335,12 A10,6.5 0 0,1 355,12"/>
+  </g>
 </svg>`;
 
-/** Beveled 16-bit PC-98 steel corner bracket (bottom-right). */
-export const SVG_PIXEL_CORNER_BR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <rect x="4" y="17" width="16" height="3" fill="#6F867B"/>
-  <rect x="17" y="4" width="3" height="13" fill="#6F867B"/>
-  <rect x="13" y="13" width="4" height="4" fill="#6EB88E"/>
-  <rect x="14" y="14" width="2" height="2" fill="#E8D494"/>
+/** Fine woodblock print inner frame (版画枠) with subtle gold-ochre corner ticks. */
+export const SVG_UKIYOE_CARD_FRAME = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="none">
+  <rect x="4" y="4" width="312" height="192" fill="none" stroke="#1A3B5D" stroke-width="0.9" stroke-opacity="0.24"/>
+  <rect x="7" y="7" width="306" height="186" fill="none" stroke="#C7932E" stroke-width="0.6" stroke-opacity="0.22"/>
 </svg>`;
 
-/** PC-98 rust-red & sodium-amber dithered pixel heart. */
-export const SVG_PIXEL_HEART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 16">
-  <rect x="2" y="0" width="5" height="2" fill="#0B0F0E"/>
-  <rect x="11" y="0" width="5" height="2" fill="#0B0F0E"/>
-  <rect x="0" y="2" width="2" height="6" fill="#0B0F0E"/>
-  <rect x="16" y="2" width="2" height="6" fill="#0B0F0E"/>
-  <rect x="7" y="2" width="4" height="2" fill="#0B0F0E"/>
-  <rect x="2" y="8" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="14" y="8" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="4" y="10" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="12" y="10" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="6" y="12" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="10" y="12" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="8" y="14" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="2" y="2" width="5" height="6" fill="#C85A50"/>
-  <rect x="11" y="2" width="5" height="6" fill="#C85A50"/>
-  <rect x="7" y="4" width="4" height="4" fill="#C85A50"/>
-  <rect x="4" y="8" width="10" height="2" fill="#A64139"/>
-  <rect x="6" y="10" width="6" height="2" fill="#A64139"/>
-  <rect x="8" y="12" width="2" height="2" fill="#7D332D"/>
-  <rect x="3" y="3" width="2" height="2" fill="#F5E6B8"/>
+/** Edo woodblock corner fretwork (雷文 / Raimon, top-left). */
+export const SVG_UKIYOE_CORNER_TL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M2,18 L2,2 L18,2 M2,8 L8,8 L8,2" fill="none" stroke="#1A2636" stroke-width="1.8" stroke-linecap="square"/>
+  <rect x="4" y="4" width="2.5" height="2.5" fill="#C83E2B"/>
 </svg>`;
 
-/** PC-98 sodium-amber pixel beacon star. */
-export const SVG_PIXEL_STAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18">
-  <rect x="7" y="0" width="4" height="2" fill="#0B0F0E"/>
-  <rect x="5" y="2" width="2" height="4" fill="#0B0F0E"/>
-  <rect x="11" y="2" width="2" height="4" fill="#0B0F0E"/>
-  <rect x="0" y="6" width="5" height="2" fill="#0B0F0E"/>
-  <rect x="13" y="6" width="5" height="2" fill="#0B0F0E"/>
-  <rect x="2" y="8" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="14" y="8" width="2" height="2" fill="#0B0F0E"/>
-  <rect x="4" y="10" width="2" height="4" fill="#0B0F0E"/>
-  <rect x="12" y="10" width="2" height="4" fill="#0B0F0E"/>
-  <rect x="2" y="14" width="4" height="2" fill="#0B0F0E"/>
-  <rect x="12" y="14" width="4" height="2" fill="#0B0F0E"/>
-  <rect x="6" y="12" width="6" height="2" fill="#0B0F0E"/>
-  <rect x="7" y="2" width="4" height="10" fill="#E8D494"/>
-  <rect x="4" y="8" width="10" height="2" fill="#E8D494"/>
-  <rect x="6" y="10" width="6" height="2" fill="#C4AD68"/>
-  <rect x="4" y="12" width="2" height="2" fill="#C4AD68"/>
-  <rect x="12" y="12" width="2" height="2" fill="#C4AD68"/>
-  <rect x="7" y="4" width="2" height="2" fill="#FFF9E0"/>
+/** Edo woodblock corner fretwork (雷文 / Raimon, bottom-right). */
+export const SVG_UKIYOE_CORNER_BR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M22,6 L22,22 L6,22 M22,16 L16,16 L16,22" fill="none" stroke="#1A2636" stroke-width="1.8" stroke-linecap="square"/>
+  <rect x="17.5" y="17.5" width="2.5" height="2.5" fill="#C83E2B"/>
 </svg>`;
 
-/** PC-98 phosphor-green & sodium-amber pixel trophy. */
-export const SVG_PIXEL_TROPHY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18">
-  <rect x="3" y="1" width="12" height="2" fill="#0B0F0E"/>
-  <rect x="1" y="3" width="2" height="5" fill="#0B0F0E"/>
-  <rect x="15" y="3" width="2" height="5" fill="#0B0F0E"/>
-  <rect x="3" y="3" width="12" height="7" fill="#E8D494"/>
-  <rect x="5" y="4" width="2" height="4" fill="#FFF9E0"/>
-  <rect x="5" y="10" width="8" height="2" fill="#0B0F0E"/>
-  <rect x="7" y="12" width="4" height="2" fill="#C4AD68"/>
-  <rect x="4" y="14" width="10" height="3" fill="#0B0F0E"/>
-  <rect x="5" y="15" width="8" height="1" fill="#6EB88E"/>
+/** Authentic carved vermilion Hanko artist seal (落款印) for featured/self cards. */
+export const SVG_UKIYOE_SEAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <rect x="2" y="2" width="20" height="20" rx="2.5" fill="#C83E2B" stroke="#8E2618" stroke-width="1.2"/>
+  <rect x="4.5" y="4.5" width="15" height="15" rx="1" fill="none" stroke="#FAF3E3" stroke-width="1.1"/>
+  <!-- Stylized seal-script strokes -->
+  <path d="M8,8 L16,8 M12,8 L12,16.5 M8.5,12 L15.5,12 M8.5,16 L15.5,16" stroke="#FAF3E3" stroke-width="1.4" stroke-linecap="square"/>
 </svg>`;
 
-/** PC-98 sodium-amber terminal cursor arrow. */
-export const SVG_PIXEL_ARROW = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14">
-  <rect x="2" y="1" width="3" height="12" fill="#E8D494"/>
-  <rect x="5" y="3" width="3" height="8" fill="#E8D494"/>
-  <rect x="8" y="5" width="3" height="4" fill="#C85A50"/>
-  <rect x="11" y="6" width="2" height="2" fill="#FFF9E0"/>
+/** Edo gold-leaf folding fan (扇子) with vermilion sun dot for goal cards. */
+export const SVG_UKIYOE_FAN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M12,20 L2.5,9.5 A13.5,13.5 0 0,1 21.5,9.5 Z" fill="#E3B34C" stroke="#1A2636" stroke-width="1.4" stroke-linejoin="round"/>
+  <circle cx="12" cy="10.5" r="3" fill="#C83E2B"/>
+  <line x1="12" y1="20" x2="7.5" y2="7" stroke="#1A2636" stroke-width="0.8" stroke-opacity="0.45"/>
+  <line x1="12" y1="20" x2="12" y2="5.5" stroke="#1A2636" stroke-width="0.8" stroke-opacity="0.45"/>
+  <line x1="12" y1="20" x2="16.5" y2="7" stroke="#1A2636" stroke-width="0.8" stroke-opacity="0.45"/>
+  <circle cx="12" cy="19.5" r="1.5" fill="#1A2636"/>
 </svg>`;
 
-/** PC-98 CRT phosphor-green & amber pixel pip. */
-export const SVG_PIXEL_DIAMOND = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14">
-  <rect x="5" y="1" width="4" height="12" fill="#6EB88E"/>
-  <rect x="1" y="5" width="12" height="4" fill="#6EB88E"/>
-  <rect x="3" y="3" width="8" height="8" fill="#6EB88E"/>
-  <rect x="5" y="5" width="4" height="4" fill="#E8D494"/>
+/** Edo plum-blossom / vermilion crest emblem for SectionHeader. */
+export const SVG_UKIYOE_CREST = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <circle cx="8" cy="3.6" r="2.4" fill="#C83E2B" stroke="#1A2636" stroke-width="0.8"/>
+  <circle cx="12.2" cy="6.7" r="2.4" fill="#C83E2B" stroke="#1A2636" stroke-width="0.8"/>
+  <circle cx="10.6" cy="11.6" r="2.4" fill="#C83E2B" stroke="#1A2636" stroke-width="0.8"/>
+  <circle cx="5.4" cy="11.6" r="2.4" fill="#C83E2B" stroke="#1A2636" stroke-width="0.8"/>
+  <circle cx="3.8" cy="6.7" r="2.4" fill="#C83E2B" stroke="#1A2636" stroke-width="0.8"/>
+  <circle cx="8" cy="8" r="2.2" fill="#E3B34C" stroke="#1A2636" stroke-width="0.8"/>
 </svg>`;
 
-/** PC-98 dithered steel, amber & rust-red pixel rule. */
-export const SVG_PIXEL_RULE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 4">
-  <rect x="0" y="0" width="10" height="3" fill="#53675E"/>
-  <rect x="14" y="0" width="10" height="3" fill="#6EB88E"/>
-  <rect x="28" y="0" width="10" height="3" fill="#E8D494"/>
-  <rect x="42" y="0" width="10" height="3" fill="#C85A50"/>
-  <rect x="56" y="0" width="10" height="3" fill="#53675E"/>
-  <rect x="70" y="0" width="10" height="3" fill="#6EB88E"/>
-  <rect x="84" y="0" width="10" height="3" fill="#E8D494"/>
-  <rect x="98" y="0" width="10" height="3" fill="#C85A50"/>
+/** Flowing Prussian-indigo sumi-ink wave rule with vermilion sun dot. */
+export const SVG_UKIYOE_WAVE_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 7">
+  <path d="M2,4.5 Q16,1 30,4.5 T54,4.5" fill="none" stroke="#1A3B5D" stroke-width="1.4" stroke-linecap="round"/>
+  <circle cx="60" cy="3.8" r="2.4" fill="#C83E2B"/>
+  <path d="M66,4.5 Q80,1 94,4.5 T118,4.5" fill="none" stroke="#1A3B5D" stroke-width="1.4" stroke-linecap="round"/>
 </svg>`;
 
 /* ============================================================================

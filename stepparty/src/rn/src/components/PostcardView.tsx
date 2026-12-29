@@ -1,9 +1,8 @@
 import React from 'react';
-import { Image, PixelRatio, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { getUiTheme } from '../theme';
 import type { PostcardData } from '../types';
 import { PetSprite } from './PetSprite';
-import { NativeShader, PIXEL_AGSL_SHADER } from './ui/NativeVisuals';
 
 const FRAME_PALETTE: Record<string, { border: string; bg: string; emoji: string }> = {
   pusheen: { border: '#D6B4FC', bg: '#FAF5FF', emoji: '🐱' },
@@ -35,18 +34,7 @@ interface Props {
 export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
   const uri = postcardImageUri(postcard);
   const palette = FRAME_PALETTE[postcard.frameThemeId] ?? FRAME_PALETTE.sunny;
-  const isPixel = getUiTheme() === 'pixel';
-  const pixelUniforms = isPixel
-    ? {
-        pixelSize:
-          mode === 'mini'
-            ? Math.max(3, Math.round(PixelRatio.get() * 1.6))
-            : Math.max(4, Math.round(PixelRatio.get() * 2.2)),
-        colorLevels: 18.0,
-        scanlineAlpha: 0.06,
-        alphaCutoff: 0.0,
-      }
-    : undefined;
+  const isUkiyoe = getUiTheme() === 'ukiyoe';
 
   // Standalone baked postcard: frame, stamp, messenger pet, and caption are already baked into the image!
   if (postcard.isBaked && uri) {
@@ -55,17 +43,10 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
         <View
           style={[
             styles.miniBakedWrap,
-            isPixel && { borderRadius: 2, borderWidth: 2, borderColor: '#6F8F7E', backgroundColor: '#0F1714' },
+            isUkiyoe && { borderRadius: 3, borderWidth: 1.75, borderColor: '#1A2636', backgroundColor: '#FAF2E1' },
           ]}
         >
-          <NativeShader
-            enabled={isPixel}
-            agsl={PIXEL_AGSL_SHADER}
-            uniforms={pixelUniforms}
-            style={styles.miniBakedImg}
-          >
-            <Image source={{ uri }} style={styles.miniBakedImg} resizeMode="cover" />
-          </NativeShader>
+          <Image source={{ uri }} style={styles.miniBakedImg} resizeMode="cover" />
         </View>
       );
     }
@@ -73,21 +54,14 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
       <View
         style={[
           styles.bakedWrap,
-          isPixel && { borderRadius: 3, borderWidth: 2, borderColor: '#6F8F7E', backgroundColor: '#0F1714' },
+          isUkiyoe && { borderRadius: 4, borderWidth: 2, borderColor: '#1A2636', backgroundColor: '#FAF2E1' },
         ]}
       >
-        <NativeShader
-          enabled={isPixel}
-          agsl={PIXEL_AGSL_SHADER}
-          uniforms={pixelUniforms}
+        <Image
+          source={{ uri }}
           style={[styles.bakedImg, mode === 'modal' && styles.bakedImgModal]}
-        >
-          <Image
-            source={{ uri }}
-            style={[styles.bakedImg, mode === 'modal' && styles.bakedImgModal]}
-            resizeMode="contain"
-          />
-        </NativeShader>
+          resizeMode="contain"
+        />
       </View>
     );
   }
@@ -98,20 +72,13 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
       <View
         style={[
           styles.miniFrame,
-          { borderColor: isPixel ? '#6F8F7E' : palette.border, backgroundColor: isPixel ? '#0F1714' : palette.bg },
-          isPixel && { borderRadius: 2 },
+          { borderColor: isUkiyoe ? '#1A2636' : palette.border, backgroundColor: isUkiyoe ? '#FAF2E1' : palette.bg },
+          isUkiyoe && { borderRadius: 3 },
         ]}
       >
-        <View style={[styles.miniInner, { borderColor: isPixel ? '#496155' : palette.border }, isPixel && { borderRadius: 1 }]}>
+        <View style={[styles.miniInner, { borderColor: isUkiyoe ? '#C83E2B' : palette.border }, isUkiyoe && { borderRadius: 2 }]}>
           {uri ? (
-            <NativeShader
-              enabled={isPixel}
-              agsl={PIXEL_AGSL_SHADER}
-              uniforms={pixelUniforms}
-              style={styles.fill}
-            >
-              <Image source={{ uri }} style={styles.fill} resizeMode="cover" />
-            </NativeShader>
+            <Image source={{ uri }} style={styles.fill} resizeMode="cover" />
           ) : (
             <Text style={{ fontSize: 12 }}>{palette.emoji}</Text>
           )}
@@ -136,18 +103,11 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
     <View style={[styles.cardFrame, { borderColor: palette.border, backgroundColor: palette.bg }]}>
       <View style={[styles.cardInner, { height: imgHeight, borderColor: palette.border }]}>
         {uri ? (
-          <NativeShader
-            enabled={isPixel}
-            agsl={PIXEL_AGSL_SHADER}
-            uniforms={pixelUniforms}
+          <Image
+            source={{ uri }}
             style={styles.fill}
-          >
-            <Image
-              source={{ uri }}
-              style={styles.fill}
-              resizeMode={postcard.isSouvenir ? 'cover' : 'contain'}
-            />
-          </NativeShader>
+            resizeMode={postcard.isSouvenir ? 'cover' : 'contain'}
+          />
         ) : (
           <Text style={styles.fallbackEmoji}>{palette.emoji}</Text>
         )}

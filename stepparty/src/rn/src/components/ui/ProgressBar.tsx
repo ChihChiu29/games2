@@ -36,7 +36,7 @@ export function ProgressBar({
   const isGlass = theme === 'glass';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
-  const isPixel = theme === 'pixel';
+  const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
 
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
@@ -44,10 +44,10 @@ export function ProgressBar({
   const pct = clamped <= 0 && floorPct === 0 ? 0 : Math.min(100, Math.max(floorPct, Math.round(clamped * 100)));
 
   if (variant === 'rail') {
-    const h = height ?? (isPixel || isStained ? 12 : isSketch ? 11 : 10);
-    const radius = isPixel ? 2 : isStained ? 4 : isSketch ? 6 : isGlass || isCelestial ? 99 : 8;
-    const trackBg = isPixel
-      ? '#0D1311'
+    const h = height ?? (isUkiyoe || isStained ? 12 : isSketch ? 11 : 10);
+    const radius = isUkiyoe ? 3 : isStained ? 4 : isSketch ? 6 : isGlass || isCelestial ? 99 : 8;
+    const trackBg = isUkiyoe
+      ? '#EAE0CA'
       : isStained
         ? '#F2EDE2'
         : isCelestial
@@ -57,8 +57,8 @@ export function ProgressBar({
             : isGlass
               ? 'rgba(226, 212, 198, 0.55)'
               : '#EFE3D4';
-    const trackBorder = isPixel
-      ? '#4D6057'
+    const trackBorder = isUkiyoe
+      ? '#1A2636'
       : isStained
         ? '#161824'
         : isCelestial
@@ -69,7 +69,7 @@ export function ProgressBar({
               ? 'rgba(255, 255, 255, 0.85)'
               : '#D7BEA2';
     const color = fillColor ?? COLORS.coral;
-    const useGradient = isSketch || isCelestial || isPixel || isStained;
+    const useGradient = isSketch || isCelestial || isUkiyoe || isStained;
 
     return (
       <View
@@ -78,7 +78,7 @@ export function ProgressBar({
             height: h,
             borderRadius: radius,
             backgroundColor: trackBg,
-            borderWidth: isPixel || isStained ? 2 : isSketch ? 1.75 : 1,
+            borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : 1,
             borderColor: trackBorder,
             overflow: 'hidden',
             justifyContent: 'center',
@@ -91,8 +91,8 @@ export function ProgressBar({
             height: '100%',
             width: `${pct}%`,
             backgroundColor: useGradient ? 'transparent' : color,
-            borderRadius: isPixel || isStained ? 0 : Math.max(2, radius - 2),
-            paddingRight: isSketch || isPixel || isStained ? 1.5 : 2,
+            borderRadius: isUkiyoe || isStained ? 0 : Math.max(2, radius - 2),
+            paddingRight: isSketch || isUkiyoe || isStained ? 1.5 : 2,
             alignItems: 'flex-end',
             justifyContent: 'center',
             overflow: 'hidden',
@@ -114,26 +114,13 @@ export function ProgressBar({
               style={StyleSheet.absoluteFill}
             />
           )}
-          {isPixel && (
-            <>
-              <NativeGradient
-                colors={fillColor ? ['#7D332D', fillColor, '#E8D494'] : ['#C85A50', '#D9985A', '#E8D494']}
-                angle={90}
-                style={StyleSheet.absoluteFill}
-              />
-              {/* Crisp 16-bit CRT highlight stripe */}
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 2,
-                  backgroundColor: 'rgba(255, 249, 224, 0.35)',
-                }}
-              />
-            </>
+          {isUkiyoe && (
+            <NativeGradient
+              colors={fillColor ? ['#1A3B5D', fillColor, '#E3B34C'] : ['#1A3B5D', '#346996', '#C83E2B']}
+              angle={90}
+              noiseAlpha={0.07}
+              style={StyleSheet.absoluteFill}
+            />
           )}
           {isStained && (
             <NativeGradient
@@ -152,12 +139,12 @@ export function ProgressBar({
                 backgroundColor: '#483D6B',
               }}
             />
-          ) : isPixel ? (
+          ) : isUkiyoe ? (
             <View
               style={{
                 width: 3,
                 height: h - 2,
-                backgroundColor: '#FFF9E0',
+                backgroundColor: '#FAF3E3',
               }}
             />
           ) : isStained ? (
@@ -184,13 +171,11 @@ export function ProgressBar({
             />
           )}
         </View>
-        {(isSketch || isPixel || isStained || isCelestial) && (
+        {(isSketch || isUkiyoe || isStained || isCelestial) && (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-            {(isPixel
-              ? ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%']
-              : isStained
-                ? ['16%', '33%', '50%', '66%', '83%']
-                : ['25%', '50%', '75%']
+            {(isStained
+              ? ['16%', '33%', '50%', '66%', '83%']
+              : ['25%', '50%', '75%']
             ).map(pos => (
               <View
                 key={pos}
@@ -199,11 +184,11 @@ export function ProgressBar({
                   left: pos as any,
                   top: 0,
                   bottom: 0,
-                  width: isStained ? 2.5 : isPixel ? 1.5 : 1,
+                  width: isStained ? 2.5 : isUkiyoe ? 1.5 : 1,
                   backgroundColor: isStained
                     ? '#161824'
-                    : isPixel
-                      ? 'rgba(11, 15, 14, 0.72)'
+                    : isUkiyoe
+                      ? 'rgba(26, 38, 54, 0.36)'
                       : isCelestial
                         ? 'rgba(9, 8, 13, 0.55)'
                         : 'rgba(72, 61, 107, 0.26)',
@@ -218,10 +203,10 @@ export function ProgressBar({
 
   // 'goal' or 'compact' bar
   const isGoal = variant === 'goal';
-  const h = height ?? (isPixel || isStained ? (isGoal ? 18 : 14) : isGoal ? 16 : 13);
-  const radius = isPixel ? 2 : isStained ? 5 : isSketch ? 7 : isGoal ? 10 : 9;
-  const trackBg = isPixel
-    ? '#0D1311'
+  const h = height ?? (isUkiyoe || isStained ? (isGoal ? 17 : 14) : isGoal ? 16 : 13);
+  const radius = isUkiyoe ? 3 : isStained ? 5 : isSketch ? 7 : isGoal ? 10 : 9;
+  const trackBg = isUkiyoe
+    ? '#EAE0CA'
     : isStained
       ? '#F2EDE2'
       : isCelestial
@@ -231,8 +216,8 @@ export function ProgressBar({
           : isGlass
             ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
             : (isGoal ? '#F3E5CC' : COLORS.track);
-  const trackBorder = isPixel
-    ? '#4D6057'
+  const trackBorder = isUkiyoe
+    ? '#1A2636'
     : isStained
       ? '#161824'
       : isCelestial
@@ -243,7 +228,7 @@ export function ProgressBar({
             ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
             : (isGoal ? '#E5CFA8' : '#E2D2BF');
   const color = fillColor ?? (isGoal ? COLORS.gold : COLORS.coral);
-  const useGradient = isSketch || isCelestial || isPixel || isStained;
+  const useGradient = isSketch || isCelestial || isUkiyoe || isStained;
 
   return (
     <View
@@ -252,7 +237,7 @@ export function ProgressBar({
           height: h,
           borderRadius: radius,
           backgroundColor: trackBg,
-          borderWidth: isPixel || isStained || isSketch ? 2 : 1,
+          borderWidth: isUkiyoe || isStained || isSketch ? 2 : 1,
           borderColor: trackBorder,
           overflow: 'hidden',
           justifyContent: 'center',
@@ -263,12 +248,12 @@ export function ProgressBar({
     >
       <View
         style={{
-          height: Math.max(2, h - (isPixel || isStained || isSketch ? 4 : 2)),
+          height: Math.max(2, h - (isUkiyoe || isStained || isSketch ? 4 : 2)),
           width: `${pct}%`,
           backgroundColor: useGradient ? 'transparent' : color,
-          borderRadius: isPixel || isStained ? 0 : Math.max(2, radius - 2),
-          borderRightWidth: (isSketch || isPixel || isStained) && pct > 0 && pct < 100 ? 2 : 0,
-          borderRightColor: isStained ? '#07070B' : isPixel ? '#0B0F0E' : '#483D6B',
+          borderRadius: isUkiyoe || isStained ? 0 : Math.max(2, radius - 2),
+          borderRightWidth: (isSketch || isUkiyoe || isStained) && pct > 0 && pct < 100 ? 2 : 0,
+          borderRightColor: isStained ? '#07070B' : isUkiyoe ? '#1A2636' : '#483D6B',
           overflow: 'hidden',
         }}
       >
@@ -288,25 +273,13 @@ export function ProgressBar({
             style={StyleSheet.absoluteFill}
           />
         )}
-        {isPixel && (
-          <>
-            <NativeGradient
-              colors={isGoal ? ['#3D6E52', '#6EB88E', '#E8D494'] : ['#C85A50', '#E8D494']}
-              angle={90}
-              style={StyleSheet.absoluteFill}
-            />
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 2.5,
-                backgroundColor: 'rgba(255, 249, 224, 0.35)',
-              }}
-            />
-          </>
+        {isUkiyoe && (
+          <NativeGradient
+            colors={isGoal ? ['#1A3B5D', '#2A6F68', '#D49A2A'] : ['#1A3B5D', '#C83E2B']}
+            angle={90}
+            noiseAlpha={0.07}
+            style={StyleSheet.absoluteFill}
+          />
         )}
         {isStained && (
           <NativeGradient
@@ -317,13 +290,11 @@ export function ProgressBar({
           />
         )}
       </View>
-      {(isSketch || isPixel || isStained || isCelestial) && (
+      {(isSketch || isUkiyoe || isStained || isCelestial) && (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-          {(isPixel
-            ? ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%']
-            : isStained
-              ? ['16%', '33%', '50%', '66%', '83%']
-              : ['25%', '50%', '75%']
+          {(isStained
+            ? ['16%', '33%', '50%', '66%', '83%']
+            : ['25%', '50%', '75%']
           ).map(pos => (
             <View
               key={pos}
@@ -332,11 +303,11 @@ export function ProgressBar({
                 left: pos as any,
                 top: 0,
                 bottom: 0,
-                width: isStained ? 2.5 : isPixel ? 1.5 : 1,
+                width: isStained ? 2.5 : isUkiyoe ? 1.5 : 1,
                 backgroundColor: isStained
                   ? '#161824'
-                  : isPixel
-                    ? 'rgba(11, 15, 14, 0.72)'
+                  : isUkiyoe
+                    ? 'rgba(26, 38, 54, 0.36)'
                     : isCelestial
                       ? 'rgba(9, 8, 13, 0.55)'
                       : 'rgba(72, 61, 107, 0.25)',

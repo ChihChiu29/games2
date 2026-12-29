@@ -35,7 +35,7 @@ WATCH_PATHS = [
     "scripts/gen_indexes.py",
     "VERSION",
 ]
-WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png"}
+WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png", ".json"}
 
 LIVE_RELOAD_SNIPPET = """
 <script>
@@ -108,11 +108,13 @@ def watcher_loop():
         time.sleep(0.4)
         all_touched = sorted(changed + removed)
         names = ", ".join(all_touched[:4])
-        # If only test HTML/assets changed, just reload without rebuilding WASM
-        needs_build = any(not p.startswith("tests/") for p in all_touched)
+        # If only test HTML or animation JSON changed, refresh anim index & reload without rebuilding WASM
+        needs_build = any(not (p.startswith("tests/") or p.startswith("assets_src/anims/")) for p in all_touched)
         if not needs_build:
+            if any(p.startswith("assets_src/anims/") for p in all_touched):
+                subprocess.run(["python3", "scripts/validate_anim.py", "--all", "--gen-index"])
             last = snapshot_mtimes()
-            print(f"\n[DEV] Test page updated ({names}) — reloading browsers.", flush=True)
+            print(f"\n[DEV] Test/anim asset updated ({names}) — reloading browsers.", flush=True)
             broadcast("reload", str(int(time.time())))
             continue
         print(f"\n[DEV] Change detected ({names}) — rebuilding...", flush=True)
@@ -310,7 +312,7 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(body)
                 return
 
-        if path_clean == "/test.html":
+        if path_clean in ("/test.html", "/test_anim.html"):
             test_file = os.path.join("tests", os.path.basename(path_clean))
             if os.path.isfile(test_file):
                 with open(test_file, "r", encoding="utf-8") as f:
@@ -322,6 +324,18 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
                 body = html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+        if path_clean.startswith("/assets_src/anims/") and path_clean.endswith(".json"):
+            anim_file = os.path.join("assets_src", "anims", os.path.basename(path_clean))
+            if os.path.isfile(anim_file):
+                with open(anim_file, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOUL FIST — Animation &amp; Pacing Sandbox</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c1218; color: #e6f2e8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #121c26; border-bottom: 1px solid #263847; }
+  header h1 { margin: 0; font-size: 15px; color: #9be08a; letter-spacing: 1.5px; }
+  header a { color: #7cc4fa; text-decoration: none; }
+  .layout { display: grid; grid-template-columns: 240px 1fr 270px; height: calc(100vh - 42px); }
+  .panel { padding: 12px; overflow-y: auto; border-right: 1px solid #22303e; background: #101820; }
+  .panel.right { border-right: none; border-left: 1px solid #22303e; }
+  .panel h2 { margin: 0 0 8px; font-size: 12px; color: #88c170; text-transform: uppercase; letter-spacing: 1px; }
+  select, button { background: #172430; color: #e1f8d0; border: 1px solid #336856; border-radius: 4px; padding: 5px 8px; font-family: inherit; font-size: 11px; cursor: pointer; }
+  button:hover, button.active { background: #88c170; color: #071820; font-weight: bold; }
+  .anim-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .anim-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; width: 100%; }
+  .anim-btn span.tag { font-size: 10px; opacity: 0.75; }
+  .stage-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 12px; background: #0a1016; }
+  canvas { image-rendering: pixelated; border: 2px solid #336856; background: #14222c; max-width: 100%; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .timeline { width: 560px; max-width: 100%; display: flex; height: 22px; border: 1px solid #2b3c4d; border-radius: 3px; overflow: hidden; }
+  .tl-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #071820; border-right: 1px solid #071820; }
+  .tl-seg.cur { outline: 2px solid #fff; outline-offset: -2px; }
+  .slider-row { margin-bottom: 10px; }
+  .slider-row label { display: flex; justify-content: space-between; margin-bottom: 2px; color: #b5c7d3; }
+  .slider-row input[type=range] { width: 100%; }
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .meta-box { background: #15212c; border: 1px solid #263847; border-radius: 4px; padding: 8px; margin-top: 10px; line-height: 1.55; }
+  .empty { color: #8ea0ad; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SOUL FIST // ANIMATION &amp; 4-PHASE PACING SANDBOX</h1>
+  <div><a href="test.html">&larr; Test Hub</a> &nbsp;|&nbsp; <a href="test_weapon.html">Weapon Arena</a></div>
+</header>
+<div class="layout">
+  <div class="panel">
+    <h2>Animations (<span id="count">0</span>)</h2>
+    <select id="fam-filter" style="width:100%">
+      <option value="ALL">All Families</option>
+      <option value="FAM_1H_BLADE">FAM_1H_BLADE</option>
+      <option value="FAM_2H_HEAVY">FAM_2H_HEAVY</option>
+      <option value="FAM_UNARMED">FAM_UNARMED</option>
+      <option value="FAM_POLEARM">FAM_POLEARM</option>
+      <option value="FAM_FLEXIBLE">FAM_FLEXIBLE</option>
+      <option value="FAM_SHIELD">FAM_SHIELD</option>
+      <option value="FAM_UNIVERSAL">FAM_UNIVERSAL</option>
+    </select>
+    <div class="anim-list" id="anim-list"><div class="empty">Loading...</div></div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="stage" width="560" height="320"></canvas>
+    <div class="timeline" id="timeline"></div>
+    <div class="controls">
+      <button id="btn-play" class="active">Pause</button>
+      <button id="btn-prev">&larr; Prev Frame</button>
+      <button id="btn-next">Next Frame &rarr;</button>
+      <button id="btn-reset">Reset Pos</button>
+      <label><input type="checkbox" id="chk-idle" checked> Show 40px IDLE Ref</label>
+      <label><input type="checkbox" id="chk-hitbox" checked> Hitbox</label>
+      <label><input type="checkbox" id="chk-motion" checked> Root Motion</label>
+    </div>
+    <div id="frame-status" style="color:#9be08a;">—</div>
+  </div>
+
+  <div class="panel right">
+    <h2>WeaponModProfile Presets</h2>
+    <div class="presets">
+      <button data-preset="longsword">Longsword</button>
+      <button data-preset="katana">Katana</button>
+      <button data-preset="odachi">Odachi</button>
+      <button data-preset="claymore">Claymore</button>
+      <button data-preset="hammer">War Hammer</button>
+    </div>
+    <h2>Non-Uniform Pacing</h2>
+    <div class="slider-row"><label>Startup % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="50" max="180" value="100"></div>
+    <div class="slider-row"><label>Active % <span id="v-active">100%</span></label><input id="s-active" type="range" min="50" max="150" value="100"></div>
+    <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="50" max="180" value="100"></div>
+    <div class="slider-row"><label>Cancel Window % <span id="v-cancel">100%</span></label><input id="s-cancel" type="range" min="50" max="180" value="100"></div>
+    <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="50" max="180" value="100"></div>
+    <div class="slider-row"><label>Playback Speed <span id="v-fps">1.0x</span></label><input id="s-fps" type="range" min="10" max="100" value="100"></div>
+    <div class="meta-box" id="meta-box">Select an animation to inspect its frames, poise damage, and hitbox.</div>
+  </div>
+</div>
+
+<script>
+const PAL = { '.': null, 'K': '#071820', 'T': '#336856', 'M': '#88C170', 'P': '#E1F8D0' };
+const PHASE_COLOR = {
+  PHASE_STARTUP: '#f0c83c',
+  PHASE_ACTIVE:  '#eb4646',
+  PHASE_LOCK:    '#eb8737',
+  PHASE_CANCEL:  '#5fd778',
+};
+const PRESETS = {
+  longsword: { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100 },
+  katana:    { startup: 80,  active: 90,  lock: 80,  cancel: 120, vx: 130 },
+  odachi:    { startup: 125, active: 85,  lock: 120, cancel: 90,  vx: 110 },
+  claymore:  { startup: 120, active: 85,  lock: 115, cancel: 95,  vx: 115 },
+  hammer:    { startup: 145, active: 80,  lock: 140, cancel: 80,  vx: 85  },
+};
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+let indexData = null;
+let curAnim = null;
+let playing = true;
+let kfIdx = 0;
+let tickInKf = 0;
+let accum = 0;
+let heroX = 240;
+let heroZ = 0;
+let lastTime = performance.now();
+
+const mod = { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, fps: 100 };
+
+function scaledFrames(fr) {
+  let pct = 100;
+  if (fr.phase === 'PHASE_STARTUP') pct = mod.startup;
+  else if (fr.phase === 'PHASE_ACTIVE') pct = mod.active;
+  else if (fr.phase === 'PHASE_LOCK') pct = mod.lock;
+  else if (fr.phase === 'PHASE_CANCEL') pct = mod.cancel;
+  return Math.max(1, Math.round(fr.base_frames * pct / 100));
+}
+
+function drawSprite(rows, bottomX, bottomY, scale, alpha=1.0) {
+  const h = rows.length, w = rows[0].length;
+  const x0 = Math.round(bottomX - (w * scale) / 2);
+  const y0 = Math.round(bottomY - h * scale);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  for (let y = 0; y < h; y++) {
+    const r = rows[y];
+    for (let x = 0; x < w; x++) {
+      const col = PAL[r[x]];
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.fillRect(x0 + x * scale, y0 + y * scale, scale, scale);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function renderTimeline() {
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '';
+  if (!curAnim) return;
+  const durs = curAnim.frames.map(scaledFrames);
+  const total = durs.reduce((a, b) => a + b, 0);
+  curAnim.frames.forEach((fr, i) => {
+    const seg = document.createElement('div');
+    seg.className = 'tl-seg' + (i === kfIdx ? ' cur' : '');
+    seg.style.width = (durs[i] / total * 100) + '%';
+    seg.style.background = PHASE_COLOR[fr.phase] || '#888';
+    seg.textContent = `${fr.phase[6]}:${durs[i]}f`;
+    seg.title = `${fr.sprite_id} (${fr.phase}, ${durs[i]}f)`;
+    seg.onclick = () => { playing = false; document.getElementById('btn-play').textContent = 'Play'; kfIdx = i; tickInKf = 0; renderTimeline(); };
+    tl.appendChild(seg);
+  });
+}
+
+function drawScene() {
+  const scale = 4;
+  const groundY = 250;
+  ctx.fillStyle = '#13202a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Floor grid & 40px height guide
+  ctx.fillStyle = '#1a2c38';
+  ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+  ctx.strokeStyle = '#2d4b57';
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
+  ctx.strokeStyle = 'rgba(136,193,112,0.22)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(0, groundY - 40 * scale); ctx.lineTo(canvas.width, groundY - 40 * scale); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#5f8a75';
+  ctx.fillText('40px SPR_HERO_IDLE ceiling', 8, groundY - 40 * scale - 5);
+
+  if (indexData && indexData.hero_idle_ref && document.getElementById('chk-idle').checked) {
+    drawSprite(indexData.hero_idle_ref.rows, 110, groundY, scale, 0.9);
+    ctx.fillStyle = '#88c170';
+    ctx.fillText('IDLE 28x40 REF', 68, groundY + 18);
+  }
+
+  if (!curAnim) return;
+  const fr = curAnim.frames[kfIdx];
+  const drawX = document.getElementById('chk-motion').checked ? heroX : 320;
+  const drawY = groundY - heroZ * scale;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath(); ctx.ellipse(drawX, groundY, 44, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+  drawSprite(fr.rows, drawX, drawY, scale, 1.0);
+
+  // Hitbox overlay on active phase
+  if (document.getElementById('chk-hitbox').checked && fr.phase === 'PHASE_ACTIVE' && curAnim.hitbox) {
+    const hb = curAnim.hitbox;
+    ctx.strokeStyle = '#ff4c4c';
+    ctx.fillStyle = 'rgba(255,76,76,0.22)';
+    ctx.lineWidth = 2;
+    const rx = drawX + hb.x * scale;
+    const ry = drawY + hb.y * scale;
+    ctx.fillRect(rx, ry, hb.w * scale, hb.h * scale);
+    ctx.strokeRect(rx, ry, hb.w * scale, hb.h * scale);
+  }
+
+  document.getElementById('frame-status').textContent =
+    `${curAnim.anim_id} | Keyframe ${kfIdx + 1}/${curAnim.frames.length} (${fr.sprite_id}) | ${fr.phase} | ${fr.w}x${fr.h} | tick ${tickInKf + 1}/${scaledFrames(fr)} | vx=${fr.step_vx} HA=${fr.hyper_armor}`;
+}
+
+function stepLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  if (curAnim && playing) {
+    accum += dt * 60 * (mod.fps / 100);
+    while (accum >= 1.0) {
+      accum -= 1.0;
+      const fr = curAnim.frames[kfIdx];
+      heroX += fr.step_vx * (mod.vx / 100) * 4;
+      heroZ = Math.max(0, heroZ + fr.step_vz);
+      tickInKf++;
+      if (tickInKf >= scaledFrames(fr)) {
+        tickInKf = 0;
+        kfIdx++;
+        if (kfIdx >= curAnim.frames.length) {
+          kfIdx = 0;
+          heroX = 260;
+          heroZ = 0;
+        }
+        renderTimeline();
+      }
+    }
+  }
+  drawScene();
+  requestAnimationFrame(stepLoop);
+}
+
+async function selectAnim(entry) {
+  const res = await fetch(entry.path, { cache: 'no-store' });
+  curAnim = await res.json();
+  kfIdx = 0; tickInKf = 0; heroX = 260; heroZ = 0;
+  document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === entry.anim_id));
+  document.getElementById('meta-box').innerHTML =
+    `<b>${curAnim.anim_id}</b><br>Family: ${curAnim.family} (${curAnim.category})<br>Outcome: ${curAnim.hit_outcome}<br>DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg} | Hitstop: ${curAnim.hitstop}f<br>Keyframes: ${curAnim.frames.length}`;
+  renderTimeline();
+}
+
+function renderList() {
+  const fam = document.getElementById('fam-filter').value;
+  const listEl = document.getElementById('anim-list');
+  const items = (indexData.anims || []).filter(a => fam === 'ALL' || a.family === fam);
+  document.getElementById('count').textContent = items.length;
+  if (!items.length) {
+    listEl.innerHTML = '<div class="empty">No animations implemented in this family yet.</div>';
+    return;
+  }
+  listEl.innerHTML = '';
+  items.forEach(a => {
+    const btn = document.createElement('button');
+    btn.className = 'anim-btn';
+    btn.dataset.id = a.anim_id;
+    btn.innerHTML = `<span>${a.anim_id}</span><span class="tag">${a.frame_count}kf / ${a.total_frames}f</span>`;
+    btn.onclick = () => selectAnim(a);
+    listEl.appendChild(btn);
+  });
+  if (!curAnim && items.length) selectAnim(items[0]);
+}
+
+function bindSlider(id, key, fmt) {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id.replace('s-', 'v-'));
+  el.oninput = () => { mod[key] = Number(el.value); valEl.textContent = fmt(mod[key]); renderTimeline(); };
+}
+bindSlider('s-startup', 'startup', v => v + '%');
+bindSlider('s-active',  'active',  v => v + '%');
+bindSlider('s-lock',    'lock',    v => v + '%');
+bindSlider('s-cancel',  'cancel',  v => v + '%');
+bindSlider('s-vx',      'vx',      v => v + '%');
+bindSlider('s-fps',     'fps',     v => (v / 100).toFixed(1) + 'x');
+
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.onclick = () => {
+    const p = PRESETS[btn.dataset.preset];
+    for (const k of ['startup','active','lock','cancel','vx']) {
+      mod[k] = p[k];
+      document.getElementById('s-' + k).value = p[k];
+      document.getElementById('v-' + k).textContent = p[k] + '%';
+    }
+    renderTimeline();
+  };
+});
+
+document.getElementById('fam-filter').onchange = renderList;
+document.getElementById('btn-play').onclick = () => {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
+};
+document.getElementById('btn-prev').onclick = () => {
+  if (!curAnim) return;
+  playing = false; document.getElementById('btn-play').textContent = 'Play';
+  kfIdx = (kfIdx - 1 + curAnim.frames.length) % curAnim.frames.length; tickInKf = 0; renderTimeline();
+};
+document.getElementById('btn-next').onclick = () => {
+  if (!curAnim) return;
+  playing = false; document.getElementById('btn-play').textContent = 'Play';
+  kfIdx = (kfIdx + 1) % curAnim.frames.length; tickInKf = 0; renderTimeline();
+};
+document.getElementById('btn-reset').onclick = () => { heroX = 260; heroZ = 0; kfIdx = 0; tickInKf = 0; renderTimeline(); };
+
+(async () => {
+  try {
+    const res = await fetch('data/anims_index.json', { cache: 'no-store' });
+    indexData = await res.json();
+    renderList();
+  } catch (e) {
+    document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load data/anims_index.json</div>';
+  }
+  requestAnimationFrame(stepLoop);
+})();
+</script>
+</body>
+</html>

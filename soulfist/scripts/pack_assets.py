@@ -10,6 +10,8 @@ Exact 4-shade palette indices (matching soulfist.h):
   3 = SH_MINT (#88C170)
   4 = SH_PALE (#E1F8D0)
 """
+import glob
+import json
 import os
 from collections import deque
 from PIL import Image
@@ -1075,6 +1077,16 @@ def main():
 
     for name, tup in HAND_SPRITES.items():
         spr_idx[name] = tup
+
+    # Auto-discover baked 40px skill/weapon-family animations from assets_src/anims/*.json
+    anims_dir = os.path.join(LOCAL_SRC_DIR, "anims")
+    if os.path.isdir(anims_dir):
+        for anim_path in sorted(glob.glob(os.path.join(anims_dir, "*.json"))):
+            with open(anim_path, "r", encoding="utf-8") as af:
+                adata = json.load(af)
+            for fr in adata.get("frames", []):
+                sid = fr["sprite_id"]
+                spr_idx[sid] = parse_ascii(fr["rows"])
 
     spr_names = list(spr_idx.keys())
     with open(OUT_H, "w") as f:

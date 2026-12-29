@@ -2,49 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SOUL FIST — Animation &amp; Pacing Sandbox</title>
+<title>SOUL FIST — 16-Weapon &amp; Animation Pacing Sandbox</title>
 <style>
-  :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #0c1218; color: #e6f2e8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #121c26; border-bottom: 1px solid #263847; }
-  header h1 { margin: 0; font-size: 15px; color: #9be08a; letter-spacing: 1.5px; }
-  header a { color: #7cc4fa; text-decoration: none; }
-  .layout { display: grid; grid-template-columns: 240px 1fr 290px; height: calc(100vh - 42px); }
-  .panel { padding: 12px; overflow-y: auto; border-right: 1px solid #22303e; background: #101820; }
-  .panel.right { border-right: none; border-left: 1px solid #22303e; }
-  .panel h2 { margin: 0 0 8px; font-size: 12px; color: #88c170; text-transform: uppercase; letter-spacing: 1px; }
-  select, button { background: #172430; color: #e1f8d0; border: 1px solid #336856; border-radius: 4px; padding: 5px 8px; font-family: inherit; font-size: 11px; cursor: pointer; }
-  button:hover, button.active { background: #88c170; color: #071820; font-weight: bold; }
-  button.other-fam { opacity: 0.6; border-style: dashed; }
-  .anim-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-  .anim-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; width: 100%; }
-  .anim-btn span.tag { font-size: 10px; opacity: 0.75; }
-  .stage-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 12px; background: #0a1016; }
-  canvas { image-rendering: pixelated; border: 2px solid #336856; background: #14222c; max-width: 100%; }
-  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-  .timeline { width: 560px; max-width: 100%; display: flex; height: 22px; border: 1px solid #2b3c4d; border-radius: 3px; overflow: hidden; }
-  .tl-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #071820; border-right: 1px solid #071820; }
-  .tl-seg.cur { outline: 2px solid #fff; outline-offset: -2px; }
-  .slider-row { margin-bottom: 9px; }
-  .slider-row label { display: flex; justify-content: space-between; margin-bottom: 2px; color: #b5c7d3; }
-  .slider-row input[type=range] { width: 100%; }
-  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
-  .note { font-size: 10px; color: #8ea0ad; margin-bottom: 10px; line-height: 1.4; }
-  .meta-box { background: #15212c; border: 1px solid #263847; border-radius: 4px; padding: 8px; margin-top: 10px; line-height: 1.55; }
-  .empty { color: #8ea0ad; padding: 24px; text-align: center; }
+  body { margin: 0; font-family: monospace; background: #0b161d; color: #e1f8d0; display: flex; flex-direction: column; min-height: 100vh; }
+  header { padding: 10px 16px; background: #071820; border-bottom: 2px solid #336856; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 16px; color: #88c170; }
+  header a { color: #e1f8d0; text-decoration: none; border: 1px solid #336856; padding: 4px 10px; border-radius: 3px; }
+  header a:hover { background: #336856; }
+  .layout { display: grid; grid-template-columns: 245px 1fr 315px; gap: 12px; padding: 12px; flex: 1; }
+  .panel { background: #10212b; border: 1px solid #336856; border-radius: 4px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 0; font-size: 12px; color: #88c170; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #22443a; padding-bottom: 4px; }
+  .list { overflow-y: auto; max-height: 70vh; display: flex; flex-direction: column; gap: 4px; }
+  .anim-btn { text-align: left; background: #0b1921; color: #e1f8d0; border: 1px solid #24453c; padding: 6px 8px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; display: flex; justify-content: space-between; }
+  .anim-btn:hover { background: #1a3540; }
+  .anim-btn.active { background: #336856; border-color: #88c170; font-weight: bold; }
+  .tag { font-size: 10px; color: #88c170; opacity: 0.85; }
+  .stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  canvas { background: #13202a; border: 2px solid #336856; image-rendering: pixelated; width: 100%; max-width: 720px; height: auto; }
+  .timeline { width: 100%; max-width: 720px; display: flex; gap: 2px; height: 24px; background: #071820; padding: 2px; border: 1px solid #336856; }
+  .tl-seg { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: #071820; cursor: pointer; border-radius: 2px; }
+  .tl-seg.cur { outline: 2px solid #ffffff; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; width: 100%; max-width: 720px; }
+  button, select { background: #19323d; color: #e1f8d0; border: 1px solid #336856; padding: 5px 9px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 3px; }
+  button:hover { background: #336856; }
+  button.primary { background: #2c6e49; border-color: #88c170; font-weight: bold; }
+  .slider-row { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+  .slider-row label { display: flex; justify-content: space-between; }
+  input[type=range] { width: 100%; accent-color: #88c170; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: 210px; overflow-y: auto; }
+  .presets button { font-size: 10px; padding: 5px 6px; text-align: left; display: flex; justify-content: space-between; }
+  .presets button.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
+  .presets button.other-fam { opacity: 0.72; border-style: dashed; }
+  .moveset { display: flex; flex-wrap: wrap; gap: 4px; }
+  .moveset button { font-size: 10px; padding: 4px 7px; }
+  .moveset button.missing { opacity: 0.35; cursor: not-allowed; }
+  .moveset button.active { background: #336856; border-color: #e1f8d0; font-weight: bold; }
+  .meta-box { font-size: 11px; line-height: 1.45; background: #09151c; padding: 8px; border: 1px solid #24453c; border-radius: 3px; }
+  .note { font-size: 10px; color: #9bc0a8; line-height: 1.35; }
+  .empty { color: #88a098; font-size: 11px; padding: 8px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>SOUL FIST // ANIMATION &amp; 4-PHASE PACING SANDBOX</h1>
-  <div><a href="test.html">&larr; Test Hub</a> &nbsp;|&nbsp; <a href="test_weapon.html">Weapon Arena</a></div>
+  <h1>SOUL FIST — 16-Weapon Roster &amp; 4-Phase Pacing Sandbox</h1>
+  <a href="test.html">&larr; Test Hub</a>
 </header>
+
 <div class="layout">
-  <div class="panel">
+  <div class="panel left">
     <h2>Animations (<span id="count">0</span>)</h2>
-    <select id="fam-filter" style="width:100%">
+    <select id="fam-filter">
       <option value="ALL">All Families</option>
       <option value="FAM_1H_BLADE">FAM_1H_BLADE</option>
       <option value="FAM_2H_HEAVY">FAM_2H_HEAVY</option>
@@ -54,45 +62,40 @@
       <option value="FAM_SHIELD">FAM_SHIELD</option>
       <option value="FAM_UNIVERSAL">FAM_UNIVERSAL</option>
     </select>
-    <div class="anim-list" id="anim-list"><div class="empty">Loading...</div></div>
+    <div class="list" id="anim-list"><div class="empty">Loading data/anims_index.json...</div></div>
   </div>
 
-  <div class="stage-wrap">
-    <canvas id="stage" width="560" height="320"></canvas>
+  <div class="panel center stage-wrap">
+    <canvas id="stage" width="640" height="320"></canvas>
     <div class="timeline" id="timeline"></div>
     <div class="controls">
-      <button id="btn-play" class="active">Pause</button>
-      <button id="btn-prev">&larr; Prev Frame</button>
-      <button id="btn-next">Next Frame &rarr;</button>
-      <button id="btn-reset">Reset Pos</button>
-      <label><input type="checkbox" id="chk-idle" checked> 40px IDLE Ref</label>
+      <button id="btn-combo" class="primary">&#9654; Play R1 Combo</button>
+      <button id="btn-play">Pause</button>
+      <button id="btn-prev">&larr; Prev KF</button>
+      <button id="btn-next">Next KF &rarr;</button>
+      <button id="btn-reset">Reset X</button>
+      <label><input type="checkbox" id="chk-idle" checked> IDLE Ref</label>
       <label><input type="checkbox" id="chk-hitbox" checked> Hitbox</label>
       <label><input type="checkbox" id="chk-motion" checked> Root Motion</label>
       <label><input type="checkbox" id="chk-hitstop" checked> Hitstop + Dummy</label>
     </div>
-    <div id="frame-status" style="color:#9be08a;">—</div>
+    <div id="frame-status" style="color:#9be08a; font-size:11px;">—</div>
   </div>
 
   <div class="panel right">
-    <h2>WeaponModProfile Presets</h2>
-    <div class="presets" id="presets">
-      <button data-preset="estoc" data-fam="FAM_1H_BLADE">Estoc [1H]</button>
-      <button data-preset="katana" data-fam="FAM_1H_BLADE">Katana [1H]</button>
-      <button data-preset="longsword" data-fam="FAM_1H_BLADE" class="active">Longsword [1H]</button>
-      <button data-preset="odachi" data-fam="FAM_1H_BLADE">Odachi [1H]</button>
-      <button data-preset="claymore" data-fam="FAM_2H_HEAVY">Claymore [2H]</button>
-      <button data-preset="hammer" data-fam="FAM_2H_HEAVY">War Hammer [2H]</button>
-    </div>
-    <div class="note">Solid buttons match this animation's Weapon Family. Dashed buttons are cross-family sandbox tests (e.g. War Hammer uses <code>FAM_2H_HEAVY</code> art in-game).</div>
+    <h2>16 Weapons (2-3x Pacing Contrast)</h2>
+    <div class="presets" id="presets"></div>
+    <h2>Selected Weapon Moveset</h2>
+    <div class="moveset" id="moveset"></div>
     <h2>Non-Uniform 4-Phase Pacing</h2>
-    <div class="slider-row"><label>Startup (Windup) % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="40" max="240" value="100"></div>
-    <div class="slider-row"><label>Active (Snap) % <span id="v-active">100%</span></label><input id="s-active" type="range" min="40" max="160" value="100"></div>
-    <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="40" max="240" value="100"></div>
-    <div class="slider-row"><label>Cancel Window % <span id="v-cancel">100%</span></label><input id="s-cancel" type="range" min="40" max="200" value="100"></div>
-    <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="40" max="200" value="100"></div>
-    <div class="slider-row"><label>Hitstop Freeze <span id="v-hitstop">4f</span></label><input id="s-hitstop" type="range" min="0" max="15" value="4"></div>
+    <div class="slider-row"><label>Startup (Windup) % <span id="v-startup">100%</span></label><input id="s-startup" type="range" min="30" max="320" value="100"></div>
+    <div class="slider-row"><label>Active (Snap) % <span id="v-active">100%</span></label><input id="s-active" type="range" min="35" max="180" value="100"></div>
+    <div class="slider-row"><label>Forced Lock % <span id="v-lock">100%</span></label><input id="s-lock" type="range" min="30" max="320" value="100"></div>
+    <div class="slider-row"><label>Cancel Window % <span id="v-cancel">100%</span></label><input id="s-cancel" type="range" min="40" max="220" value="100"></div>
+    <div class="slider-row"><label>Root Motion (vx) % <span id="v-vx">100%</span></label><input id="s-vx" type="range" min="30" max="250" value="100"></div>
+    <div class="slider-row"><label>Hitstop Freeze <span id="v-hitstop">5f</span></label><input id="s-hitstop" type="range" min="0" max="18" value="5"></div>
     <div class="slider-row"><label>Playback Speed <span id="v-fps">1.0x</span></label><input id="s-fps" type="range" min="10" max="100" value="100"></div>
-    <div class="meta-box" id="meta-box">Select an animation to inspect its frames, poise damage, and hitbox.</div>
+    <div class="meta-box" id="meta-box">Select a weapon or animation to inspect frames, poise damage, and hitbox.</div>
   </div>
 </div>
 
@@ -104,19 +107,22 @@ const PHASE_COLOR = {
   PHASE_LOCK:    '#eb8737',
   PHASE_CANCEL:  '#5fd778',
 };
-const PRESETS = {
-  estoc:     { fam: 'FAM_1H_BLADE', startup: 55,  active: 75,  lock: 55,  cancel: 140, vx: 155, hitstop: 2  },
-  katana:    { fam: 'FAM_1H_BLADE', startup: 65,  active: 80,  lock: 65,  cancel: 135, vx: 165, hitstop: 3  },
-  longsword: { fam: 'FAM_1H_BLADE', startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, hitstop: 4  },
-  odachi:    { fam: 'FAM_1H_BLADE', startup: 155, active: 75,  lock: 145, cancel: 85,  vx: 120, hitstop: 7  },
-  claymore:  { fam: 'FAM_2H_HEAVY', startup: 175, active: 75,  lock: 165, cancel: 75,  vx: 130, hitstop: 8  },
-  hammer:    { fam: 'FAM_2H_HEAVY', startup: 220, active: 65,  lock: 210, cancel: 65,  vx: 65,  hitstop: 11 },
+const FAM_SHORT = {
+  FAM_UNARMED: 'FIST', FAM_1H_BLADE: '1H', FAM_2H_HEAVY: '2H',
+  FAM_POLEARM: 'POLE', FAM_FLEXIBLE: 'FLEX', FAM_SHIELD: 'SHD', FAM_UNIVERSAL: 'UNI'
 };
 
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 let indexData = null;
+let animById = {};
+let animCache = {};
+let weaponsData = [];
+let curWeapon = null;
 let curAnim = null;
+let comboQueue = [];
+let comboStep = 0;
+
 let playing = true;
 let kfIdx = 0;
 let tickInKf = 0;
@@ -128,7 +134,7 @@ let heroX = 240;
 let heroZ = 0;
 let lastTime = performance.now();
 
-const mod = { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, hitstop: 4, fps: 100 };
+const mod = { startup: 100, active: 100, lock: 100, cancel: 100, vx: 100, hitstop: 5, fps: 100 };
 
 function scaledFrames(fr) {
   let pct = 100;
@@ -195,17 +201,16 @@ function renderTimeline() {
 function drawScene() {
   const scale = 4;
   const groundY = 250;
-  const shakeX = (hitstopLeft > 0) ? ((hitstopLeft % 2 === 0 ? 1 : -1) * Math.min(6, Math.ceil(mod.hitstop * 0.6))) : 0;
-  const shakeY = (hitstopLeft > 0 && mod.hitstop >= 7) ? ((hitstopLeft % 3 === 0 ? 1 : -1) * 2) : 0;
+  const shakeX = (hitstopLeft > 0) ? ((hitstopLeft % 2 === 0 ? 1 : -1) * Math.min(8, Math.ceil(mod.hitstop * 0.6))) : 0;
+  const shakeY = (hitstopLeft > 0 && mod.hitstop >= 8) ? ((hitstopLeft % 3 === 0 ? 1 : -1) * 2) : 0;
 
   ctx.save();
   ctx.translate(shakeX, shakeY);
   ctx.fillStyle = '#13202a';
-  ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+  ctx.fillRect(-12, -12, canvas.width + 24, canvas.height + 24);
 
-  // Floor grid & 40px height guide
   ctx.fillStyle = '#1a2c38';
-  ctx.fillRect(-10, groundY, canvas.width + 20, canvas.height - groundY + 10);
+  ctx.fillRect(-12, groundY, canvas.width + 24, canvas.height - groundY + 12);
   ctx.strokeStyle = '#2d4b57';
   ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
   ctx.strokeStyle = 'rgba(136,193,112,0.22)';
@@ -214,6 +219,11 @@ function drawScene() {
   ctx.setLineDash([]);
   ctx.fillStyle = '#5f8a75';
   ctx.fillText('40px SPR_HERO_IDLE ceiling', 8, groundY - 40 * scale - 5);
+
+  if (curWeapon) {
+    ctx.fillStyle = '#e1f8d0';
+    ctx.fillText(`WEAPON: ${curWeapon.name} (${curWeapon.family})  |  Startup ${mod.startup}%  Active ${mod.active}%  Lock ${mod.lock}%  Hitstop ${mod.hitstop}f`, 8, 18);
+  }
 
   if (indexData && indexData.hero_idle_ref && document.getElementById('chk-idle').checked) {
     drawSprite(indexData.hero_idle_ref.rows, 88, groundY, scale, 13, 0.9);
@@ -226,9 +236,8 @@ function drawScene() {
   const drawX = document.getElementById('chk-motion').checked ? heroX : 260;
   const drawY = groundY - heroZ * scale;
 
-  // Dummy target for hitstop feel check
   if (document.getElementById('chk-hitstop').checked && indexData && indexData.hero_idle_ref) {
-    const dummyX = 395 + dummyRecoil;
+    const dummyX = 420 + dummyRecoil;
     ctx.fillStyle = 'rgba(0,0,0,0.40)';
     ctx.beginPath(); ctx.ellipse(dummyX, groundY, 36, 9, 0, 0, Math.PI * 2); ctx.fill();
     drawSprite(indexData.hero_idle_ref.rows, dummyX, groundY, scale, 13, 0.72, hitstopLeft > 0);
@@ -238,30 +247,54 @@ function drawScene() {
     }
   }
 
-  // Hero shadow locked directly under character body anchor_x!
   ctx.fillStyle = 'rgba(0,0,0,0.48)';
   ctx.beginPath(); ctx.ellipse(drawX, groundY, 38, 9, 0, 0, Math.PI * 2); ctx.fill();
 
   const ax = getAnchorX(fr);
   drawSprite(fr.rows, drawX, drawY, scale, ax, 1.0);
 
-  // Hitbox overlay on active phase (relative to character anchor_x)
   if (document.getElementById('chk-hitbox').checked && fr.phase === 'PHASE_ACTIVE' && curAnim.hitbox) {
     const hb = curAnim.hitbox;
     ctx.strokeStyle = '#ff4c4c';
     ctx.fillStyle = 'rgba(255,76,76,0.22)';
     ctx.lineWidth = 2;
-    const rx = drawX + hb.x * scale;
-    const ry = drawY + hb.y * scale;
-    ctx.fillRect(rx, ry, hb.w * scale, hb.h * scale);
-    ctx.strokeRect(rx, ry, hb.w * scale, hb.h * scale);
+    ctx.fillRect(drawX + hb.x * scale, drawY + hb.y * scale, hb.w * scale, hb.h * scale);
+    ctx.strokeRect(drawX + hb.x * scale, drawY + hb.y * scale, hb.w * scale, hb.h * scale);
   }
 
   ctx.restore();
 
   const totalF = curAnim.frames.reduce((s, f) => s + scaledFrames(f), 0);
+  const cLabel = comboQueue.length > 1 ? ` [COMBO ${comboStep + 1}/${comboQueue.length}]` : '';
   document.getElementById('frame-status').textContent =
-    `${curAnim.anim_id} | KF ${kfIdx + 1}/${curAnim.frames.length} (${fr.phase}) | total=${totalF}f + ${mod.hitstop}f hitstop | anchor_x=${ax}/${fr.w} | vx=${fr.step_vx}`;
+    `${curAnim.anim_id}${cLabel} | KF ${kfIdx + 1}/${curAnim.frames.length} (${fr.phase}) | total=${totalF}f + ${mod.hitstop}f hitstop | anchor_x=${ax}/${fr.w}`;
+}
+
+async function loadAnimData(animId) {
+  if (animCache[animId]) return animCache[animId];
+  const entry = animById[animId];
+  if (!entry) return null;
+  const res = await fetch(entry.path, { cache: 'no-store' });
+  const data = await res.json();
+  animCache[animId] = data;
+  return data;
+}
+
+function advanceComboOrLoop() {
+  if (comboQueue.length > 1) {
+    comboStep = (comboStep + 1) % comboQueue.length;
+    if (comboStep === 0) { heroX = 210; heroZ = 0; }
+    const nextId = comboQueue[comboStep];
+    if (animCache[nextId]) {
+      curAnim = animCache[nextId];
+      kfIdx = 0; tickInKf = 0; hitTriggered = false;
+      updateMetaBox();
+      renderTimeline();
+      return;
+    }
+  }
+  kfIdx = 0; heroX = 230; heroZ = 0; hitTriggered = false;
+  renderTimeline();
 }
 
 function stepLoop(now) {
@@ -271,31 +304,26 @@ function stepLoop(now) {
     accum += dt * 60 * (mod.fps / 100);
     while (accum >= 1.0) {
       accum -= 1.0;
-      if (dummyRecoil > 0) dummyRecoil = Math.max(0, dummyRecoil - 1.5);
-      if (hitstopLeft > 0) {
-        hitstopLeft--;
-        continue;
-      }
+      if (dummyRecoil > 0) dummyRecoil = Math.max(0, dummyRecoil - 1.6);
+      if (hitstopLeft > 0) { hitstopLeft--; continue; }
       const fr = curAnim.frames[kfIdx];
       if (fr.phase === 'PHASE_ACTIVE' && !hitTriggered && document.getElementById('chk-hitstop').checked && mod.hitstop > 0) {
         hitTriggered = true;
         hitstopLeft = mod.hitstop;
-        dummyRecoil = Math.min(26, 6 + mod.hitstop * 1.8);
+        dummyRecoil = Math.min(34, 6 + mod.hitstop * 2.0);
         continue;
       }
-      heroX += fr.step_vx * (mod.vx / 100) * 4;
+      heroX = Math.min(480, Math.max(120, heroX + fr.step_vx * (mod.vx / 100) * 3.5));
       heroZ = Math.max(0, heroZ + fr.step_vz);
       tickInKf++;
       if (tickInKf >= scaledFrames(fr)) {
         tickInKf = 0;
         kfIdx++;
         if (kfIdx >= curAnim.frames.length) {
-          kfIdx = 0;
-          heroX = 240;
-          heroZ = 0;
-          hitTriggered = false;
+          advanceComboOrLoop();
+        } else {
+          renderTimeline();
         }
-        renderTimeline();
       }
     }
   }
@@ -303,22 +331,101 @@ function stepLoop(now) {
   requestAnimationFrame(stepLoop);
 }
 
+function updateMetaBox() {
+  if (!curAnim) return;
+  document.getElementById('meta-box').innerHTML =
+    `<b>${curAnim.anim_id}</b> (${curAnim.family} / ${curAnim.category})<br>Outcome: ${curAnim.hit_outcome} | DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg}<br>Keyframes: ${curAnim.frames.length} | Base Hitstop: ${curAnim.hitstop}f`;
+}
+
 function syncPresetBadges() {
   if (!curAnim) return;
-  document.querySelectorAll('[data-preset]').forEach(btn => {
+  document.querySelectorAll('[data-wpn]').forEach(btn => {
     btn.classList.toggle('other-fam', btn.dataset.fam !== curAnim.family);
   });
 }
 
-async function selectAnim(entry) {
-  const res = await fetch(entry.path, { cache: 'no-store' });
-  curAnim = await res.json();
-  kfIdx = 0; tickInKf = 0; heroX = 240; heroZ = 0; hitstopLeft = 0; hitTriggered = false; dummyRecoil = 0;
-  document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === entry.anim_id));
-  document.getElementById('meta-box').innerHTML =
-    `<b>${curAnim.anim_id}</b><br>Family: <b>${curAnim.family}</b> (${curAnim.category})<br>Outcome: ${curAnim.hit_outcome}<br>DMG: ${curAnim.base_dmg} | Poise: ${curAnim.poise_dmg} | Base Hitstop: ${curAnim.hitstop}f<br>Keyframes: ${curAnim.frames.length}`;
+async function selectAnim(animId, keepCombo=false) {
+  const data = await loadAnimData(animId);
+  if (!data) return;
+  if (!keepCombo) { comboQueue = [animId]; comboStep = 0; }
+  curAnim = data;
+  kfIdx = 0; tickInKf = 0; heroX = 230; heroZ = 0; hitstopLeft = 0; hitTriggered = false; dummyRecoil = 0;
+  document.querySelectorAll('.anim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === animId));
+  document.querySelectorAll('.moveset button').forEach(b => b.classList.toggle('active', b.dataset.anim === animId));
+  updateMetaBox();
   syncPresetBadges();
   renderTimeline();
+}
+
+async function playWeaponR1Combo() {
+  if (!curWeapon || !curWeapon.r1) return;
+  const avail = curWeapon.r1.filter(id => !!animById[id]);
+  if (!avail.length) return;
+  for (const id of avail) await loadAnimData(id);
+  comboQueue = avail;
+  comboStep = 0;
+  playing = true;
+  document.getElementById('btn-play').textContent = 'Pause';
+  await selectAnim(avail[0], true);
+  heroX = 210;
+}
+
+function renderMoveset(w) {
+  const box = document.getElementById('moveset');
+  box.innerHTML = '';
+  const slots = [];
+  (w.r1 || []).forEach((id, idx) => slots.push({ label: `R1-${idx + 1}`, id }));
+  if (w.r2) slots.push({ label: 'R2', id: w.r2 });
+  if (w.air) slots.push({ label: 'Air', id: w.air });
+  if (w.l2) slots.push({ label: 'L2', id: w.l2 });
+  slots.forEach(s => {
+    const b = document.createElement('button');
+    const exists = !!animById[s.id];
+    b.textContent = `${s.label}: ${s.id.replace(/^[a-z0-9]+_/, '')}`;
+    b.title = s.id + (exists ? '' : ' (not yet built)');
+    b.dataset.anim = s.id;
+    if (!exists) b.classList.add('missing');
+    else b.onclick = () => selectAnim(s.id);
+    box.appendChild(b);
+  });
+}
+
+async function selectWeapon(w, autoPlay=true) {
+  curWeapon = w;
+  document.querySelectorAll('[data-wpn]').forEach(b => b.classList.toggle('active', b.dataset.wpn === w.enum));
+  const p = w.mod;
+  for (const k of ['startup','active','lock','cancel','vx','hitstop']) {
+    mod[k] = p[k];
+    document.getElementById('s-' + k).value = p[k];
+    document.getElementById('v-' + k).textContent = (k === 'hitstop') ? (p[k] + 'f') : (p[k] + '%');
+  }
+  renderMoveset(w);
+  if (autoPlay) {
+    const avail = (w.r1 || []).filter(id => !!animById[id]);
+    if (avail.length) {
+      await playWeaponR1Combo();
+    } else if (w.r2 && animById[w.r2]) {
+      await selectAnim(w.r2);
+    } else {
+      renderTimeline();
+    }
+  } else {
+    renderTimeline();
+  }
+}
+
+function renderWeaponPresets() {
+  const wrap = document.getElementById('presets');
+  wrap.innerHTML = '';
+  weaponsData.forEach(w => {
+    const btn = document.createElement('button');
+    btn.dataset.wpn = w.enum;
+    btn.dataset.fam = w.family;
+    const tag = FAM_SHORT[w.family] || '';
+    btn.innerHTML = `<span>${w.name}</span><span class="tag">${tag} ${w.mod.startup}%</span>`;
+    btn.onclick = () => selectWeapon(w, true);
+    wrap.appendChild(btn);
+  });
 }
 
 function renderList() {
@@ -335,11 +442,10 @@ function renderList() {
     const btn = document.createElement('button');
     btn.className = 'anim-btn';
     btn.dataset.id = a.anim_id;
-    btn.innerHTML = `<span>${a.anim_id}</span><span class="tag">${a.frame_count}kf / ${a.total_frames}f</span>`;
-    btn.onclick = () => selectAnim(a);
+    btn.innerHTML = `<span>${a.anim_id}</span><span class="tag">${a.frame_count}kf/${a.total_frames}f</span>`;
+    btn.onclick = () => selectAnim(a.anim_id);
     listEl.appendChild(btn);
   });
-  if (!curAnim && items.length) selectAnim(items[0]);
 }
 
 function bindSlider(id, key, fmt) {
@@ -355,22 +461,8 @@ bindSlider('s-vx',      'vx',      v => v + '%');
 bindSlider('s-hitstop', 'hitstop', v => v + 'f');
 bindSlider('s-fps',     'fps',     v => (v / 100).toFixed(1) + 'x');
 
-document.querySelectorAll('[data-preset]').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    const p = PRESETS[btn.dataset.preset];
-    for (const k of ['startup','active','lock','cancel','vx','hitstop']) {
-      mod[k] = p[k];
-      document.getElementById('s-' + k).value = p[k];
-      document.getElementById('v-' + k).textContent = (k === 'hitstop') ? (p[k] + 'f') : (p[k] + '%');
-    }
-    kfIdx = 0; tickInKf = 0; heroX = 240; hitstopLeft = 0; hitTriggered = false;
-    renderTimeline();
-  };
-});
-
 document.getElementById('fam-filter').onchange = renderList;
+document.getElementById('btn-combo').onclick = playWeaponR1Combo;
 document.getElementById('btn-play').onclick = () => {
   playing = !playing;
   document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play';
@@ -385,15 +477,24 @@ document.getElementById('btn-next').onclick = () => {
   playing = false; document.getElementById('btn-play').textContent = 'Play';
   kfIdx = (kfIdx + 1) % curAnim.frames.length; tickInKf = 0; hitstopLeft = 0; renderTimeline();
 };
-document.getElementById('btn-reset').onclick = () => { heroX = 240; heroZ = 0; kfIdx = 0; tickInKf = 0; hitstopLeft = 0; hitTriggered = false; renderTimeline(); };
+document.getElementById('btn-reset').onclick = () => { heroX = 230; heroZ = 0; kfIdx = 0; tickInKf = 0; hitstopLeft = 0; hitTriggered = false; renderTimeline(); };
 
 (async () => {
   try {
-    const res = await fetch('data/anims_index.json', { cache: 'no-store' });
-    indexData = await res.json();
+    const [aRes, wRes] = await Promise.all([
+      fetch('data/anims_index.json', { cache: 'no-store' }),
+      fetch('data/weapons_index.json', { cache: 'no-store' })
+    ]);
+    indexData = await aRes.json();
+    (indexData.anims || []).forEach(a => { animById[a.anim_id] = a; });
+    const wJson = await wRes.json();
+    weaponsData = wJson.weapons || [];
     renderList();
+    renderWeaponPresets();
+    const defWpn = weaponsData.find(w => w.enum === 'WPN_LONGSWORD') || weaponsData[0];
+    if (defWpn) await selectWeapon(defWpn, true);
   } catch (e) {
-    document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load data/anims_index.json</div>';
+    document.getElementById('anim-list').innerHTML = '<div class="empty">Failed to load index JSONs</div>';
   }
   requestAnimationFrame(stepLoop);
 })();

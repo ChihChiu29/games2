@@ -51,9 +51,9 @@
 | 2 | `[x]` | `1h_slash_2` | R1-2 | 3f: `S(4f) → A(3f, +1.5vx) → C(5f)` | 44×40 | Stun | Backhand diagonal rising cut; distinct 1–2 rhythm silhouette |
 | 3 | `[x]` | `1h_overhead_kd` | R1-3 | 4f: `S(6f) → A(3f, +2.0vx) → L(5f) → C(4f)` | 46×46 | Knockdown | Longsword finisher: raised overhead chop slamming enemy to floor |
 | 4 | `[x]` | `1h_pierce_push` | R1-3 | 4f: `S(5f) → A(3f, +2.5vx) → L(4f) → C(4f)` | 50×40 | Pushback | Katana/Estoc finisher: extended level skewer lunge |
-| 5 | `[ ]` | `1h_heavy_cleave` | R1-3 | 4f: `S(8f) → A(4f, +2.0vx) → L(6f) → C(4f)` | 52×40 | Wide KD | Odachi finisher: sweeping crowd-clearing heavy arc |
-| 6 | `[ ]` | `1h_step_thrust` | R2 | 4f: `S(7f, -0.5vx) → A(4f, +3.5vx) → L(5f) → C(4f)` | 52×40 | Guard-Pierce | Longsword/Estoc R2: coiled step-back into deep lunging skewer |
-| 7 | `[ ]` | `1h_draw_chop` | R2 | 4f: `S(8f) → A(3f, +2.0vx) → L(6f) → C(4f)` | 46×46 | Poise-Break KD | Katana/Odachi R2: two-hand overhead draw-chop |
+| 5 | `[x]` | `1h_heavy_cleave` | R1-3 | 4f: `S(8f) → A(4f, +2.0vx) → L(6f) → C(4f)` | 52×40 | Wide KD | Odachi finisher: sweeping crowd-clearing heavy arc |
+| 6 | `[x]` | `1h_step_thrust` | R2 | 4f: `S(7f, -0.5vx) → A(4f, +3.5vx) → L(5f) → C(4f)` | 52×40 | Guard-Pierce | Longsword/Estoc R2: coiled step-back into deep lunging skewer |
+| 7 | `[x]` | `1h_draw_chop` | R2 | 4f: `S(8f) → A(3f, +2.0vx) → L(6f) → C(4f)` | 46×46 | Poise-Break KD | Katana/Odachi R2: two-hand overhead draw-chop |
 | 8 | `[ ]` | `1h_air_slash` | Air | 3f: `S(3f) → A(4f, +1.0vx) → C(5f)` | 44×40 | Air Stun/KD | Diagonal downward air slash during jump (`L+J`) |
 | 9 | `[ ]` | `1h_l2_square_off` | L2 | 4f: `S(8f, brace) → A(4f, +4.0vx, HA40) → L(5f) → C(4f)` | 52×40 | Guard-Break | Longsword L2: low ready stance → explosive forward slash |
 | 10 | `[ ]` | `1h_l2_unsheathe` | L2 | 4f: `S(7f, crouch) → A(3f, +3.5vx, HA30) → L(5f) → C(4f)` | 54×40 | High Stun | Katana L2: hip-sheathed crouch → blinding wide flash arc |
@@ -68,12 +68,12 @@
 
 | # | Status | `anim_id` | Cat | Frames (`S` / `A` / `L` / `C`) | Canvas | Hit Outcome | Notes |
 |---:|:---:|---|---|---|---:|---|---|
-| 15 | `[ ]` | `2h_wide_sweep_1` | R1-1 | 4f: `S(8f) → A(3f, +1.5vx, HA30) → L(6f) → C(4f)` | 52×40 | Heavy Stun | Heavy horizontal two-hand sweep; big `P` smear |
-| 16 | `[ ]` | `2h_backhand_2` | R1-2 | 4f: `S(7f) → A(3f, +1.5vx, HA30) → L(6f) → C(4f)` | 52×40 | Heavy Stun | Reverse two-hand backswing across torso |
-| 17 | `[ ]` | `2h_overhead_crush` | R1-3 | 4f: `S(10f) → A(3f, +2.0vx, HA50) → L(7f) → C(5f)` | 50×46 | Pancake KD | Colossal overhead slam burying target into belt |
-| 18 | `[ ]` | `2h_skewer_thrust` | R2 | 4f: `S(9f) → A(4f, +3.5vx, HA55) → L(7f) → C(4f)` | 56×40 | Far Knockback | Claymore R2: two-hand lunging greatsword skewer |
-| 19 | `[ ]` | `2h_hook_crack` | R2 | 4f: `S(9f) → A(4f, +1.5vx, HA60) → L(7f) → C(4f)` | 50×40 | Guard-Break | Great Axe R2: downward hook-cleave shattering guards |
-| 20 | `[ ]` | `2h_seismic_pancake` | R2 | 4f: `S(11f) → A(4f, +1.0vx, HA65) → L(8f) → C(5f)` | 52×46 | AoE Pancake | War Hammer R2: seismic ground-shatter slam with shockwave |
+| 15 | `[x]` | `2h_wide_sweep_1` | R1-1 | 4f: `S(8f) → A(3f, +1.5vx, HA30) → L(6f) → C(4f)` | 52×40 | Heavy Stun | Heavy horizontal two-hand sweep; big `P` smear |
+| 16 | `[x]` | `2h_backhand_2` | R1-2 | 4f: `S(7f) → A(3f, +1.5vx, HA30) → L(6f) → C(4f)` | 52×40 | Heavy Stun | Reverse two-hand backswing across torso |
+| 17 | `[x]` | `2h_overhead_crush` | R1-3 | 4f: `S(10f) → A(3f, +2.0vx, HA50) → L(7f) → C(5f)` | 50×46 | Pancake KD | Colossal overhead slam burying target into belt |
+| 18 | `[x]` | `2h_skewer_thrust` | R2 | 4f: `S(9f) → A(4f, +3.5vx, HA55) → L(7f) → C(4f)` | 56×40 | Far Knockback | Claymore R2: two-hand lunging greatsword skewer |
+| 19 | `[x]` | `2h_hook_crack` | R2 | 4f: `S(9f) → A(4f, +1.5vx, HA60) → L(7f) → C(4f)` | 50×40 | Guard-Break | Great Axe R2: downward hook-cleave shattering guards |
+| 20 | `[x]` | `2h_seismic_pancake` | R2 | 4f: `S(11f) → A(4f, +1.0vx, HA65) → L(8f) → C(5f)` | 52×46 | AoE Pancake | War Hammer R2: seismic ground-shatter slam with shockwave |
 | 21 | `[ ]` | `2h_air_plunge` | Air | 3f: `S(4f) → A(5f, -3.5vz, HA40) → L(5f)` | 48×46 | Plunge KD | Steep aerial plunging cleave (`L+J`) |
 | 22 | `[ ]` | `2h_l2_lions_claw` | L2 | 4f: `S(7f, hop) → A1(5f, flip) → A2(4f, slam, HA80) → L(7f)` | 52×46 | Pancake KD | Claymore L2: armored front-flip somersault crush |
 | 23 | `[ ]` | `2h_l2_warcry_guillotine` | L2 | 4f: `S(9f, roar, HA80) → A(4f, +2.5vx, HA80) → L(8f) → C(4f)` | 52×46 | Poise-Break KD | Great Axe L2: battle roar into executioner guillotine |
@@ -87,12 +87,12 @@
 
 | # | Status | `anim_id` | Cat | Frames (`S` / `A` / `L` / `C`) | Canvas | Hit Outcome | Notes |
 |---:|:---:|---|---|---|---:|---|---|
-| 27 | `[ ]` | `unarmed_jab_1` | R1-1 | 3f: `S(3f) → A(3f, +1.0vx) → C(4f)` | 38×40 | Stun | Snappy *Double Dragon* lead jab |
-| 28 | `[ ]` | `unarmed_cross_2` | R1-2 | 3f: `S(3f) → A(3f, +1.2vx) → C(4f)` | 40×40 | Stun | Rotating rear cross punch |
-| 29 | `[ ]` | `unarmed_uppercut` | R1-3 | 3f: `S(5f) → A(4f, +1.0vx) → C(5f)` | 36×46 | Launch | Rising fist uppercut launcher |
-| 30 | `[ ]` | `unarmed_claw_flurry` | R1-3 | 4f: `S(3f) → A1(3f) → A2(3f) → C(4f)` | 42×40 | Multi-Stun | Claws finisher: rapid X-cross twin-talon slash |
-| 31 | `[ ]` | `unarmed_kick_shove` | R2 | 3f: `S(5f) → A(4f, +1.5vx) → C(5f)` | 42×40 | Pushback | Fists R2: heavy side-thrust martial kick |
-| 32 | `[ ]` | `unarmed_claw_xrend` | R2 | 4f: `S(6f) → A(4f, +2.5vx) → L(5f) → C(4f)` | 44×40 | 2× Riposte | Claws R2: savage cross-claw rend (2× vs stunned) |
+| 27 | `[x]` | `unarmed_jab_1` | R1-1 | 3f: `S(3f) → A(3f, +1.0vx) → C(4f)` | 38×40 | Stun | Snappy *Double Dragon* lead jab |
+| 28 | `[x]` | `unarmed_cross_2` | R1-2 | 3f: `S(3f) → A(3f, +1.2vx) → C(4f)` | 40×40 | Stun | Rotating rear cross punch |
+| 29 | `[x]` | `unarmed_uppercut` | R1-3 | 3f: `S(5f) → A(4f, +1.0vx) → C(5f)` | 36×46 | Launch | Rising fist uppercut launcher |
+| 30 | `[x]` | `unarmed_claw_flurry` | R1-3 | 4f: `S(3f) → A1(3f) → A2(3f) → C(4f)` | 42×40 | Multi-Stun | Claws finisher: rapid X-cross twin-talon slash |
+| 31 | `[x]` | `unarmed_kick_shove` | R2 | 3f: `S(5f) → A(4f, +1.5vx) → C(5f)` | 42×40 | Pushback | Fists R2: heavy side-thrust martial kick |
+| 32 | `[x]` | `unarmed_claw_xrend` | R2 | 4f: `S(6f) → A(4f, +2.5vx) → L(5f) → C(4f)` | 44×40 | 2× Riposte | Claws R2: savage cross-claw rend (2× vs stunned) |
 | 33 | `[ ]` | `unarmed_air_kick` | Air | 2f: `A(6f, +1.5vx) → C(4f)` | 42×40 | Air KD | Classic *Double Dragon* flying jump kick |
 | 34 | `[ ]` | `unarmed_l2_perseverance` | L2 | 3f: `S(5f, HA90) → A(5f, roar-ring) → C(4f)` | 40×40 | 360° Stun | Fists L2: iron-stance Chi burst + hyper-armor buff |
 | 35 | `[ ]` | `unarmed_l2_feral_flurry` | L2 | 4f: `S(4f) → A1(3f,+2.5vx) → A2(3f,+2.5vx) → C(5f)` | 44×40 | Multi-KD | Claws L2: ferocious advancing 5-hit talon barrage |
@@ -105,12 +105,12 @@
 
 | # | Status | `anim_id` | Cat | Frames (`S` / `A` / `L` / `C`) | Canvas | Hit Outcome | Notes |
 |---:|:---:|---|---|---|---:|---|---|
-| 38 | `[ ]` | `pole_poke_1` | R1-1 | 3f: `S(4f) → A(3f, +1.0vx) → C(5f)` | 56×40 | Stun | Long-reach horizontal polearm jab |
-| 39 | `[ ]` | `pole_shaft_2` | R1-2 | 3f: `S(4f) → A(3f, +1.0vx) → C(5f)` | 54×40 | Stun | Diagonal sweeping shaft/blade whack |
-| 40 | `[ ]` | `pole_spin_finish` | R1-3 | 4f: `S(5f) → A(4f, +1.5vx) → L(5f) → C(4f)` | 56×40 | Knockback | Full-extension twirling finisher |
-| 41 | `[ ]` | `pole_whirlwind_360` | R2 | 4f: `S(6f) → A1(3f) → A2(3f) → C(5f)` | 58×40 | 360° KD | Iron Bo R2: 360° horizontal staff spin |
-| 42 | `[ ]` | `pole_wide_cleave` | R2 | 4f: `S(8f) → A(4f, +2.0vx, HA35) → L(6f) → C(4f)` | 58×40 | Wide KD | Halberd R2: delayed heavy glaive arc |
-| 43 | `[ ]` | `pole_corkscrew` | R2 | 4f: `S(5f) → A1(4f,+3vx) → A2(4f,+2vx) → C(5f)` | 56×40 | Multi-Push | Twinblade R2: advancing spinning drill thrust |
+| 38 | `[x]` | `pole_poke_1` | R1-1 | 3f: `S(4f) → A(3f, +1.0vx) → C(5f)` | 56×40 | Stun | Long-reach horizontal polearm jab |
+| 39 | `[x]` | `pole_shaft_2` | R1-2 | 3f: `S(4f) → A(3f, +1.0vx) → C(5f)` | 54×40 | Stun | Diagonal sweeping shaft/blade whack |
+| 40 | `[x]` | `pole_spin_finish` | R1-3 | 4f: `S(5f) → A(4f, +1.5vx) → L(5f) → C(4f)` | 56×40 | Knockback | Full-extension twirling finisher |
+| 41 | `[x]` | `pole_whirlwind_360` | R2 | 4f: `S(6f) → A1(3f) → A2(3f) → C(5f)` | 58×40 | 360° KD | Iron Bo R2: 360° horizontal staff spin |
+| 42 | `[x]` | `pole_wide_cleave` | R2 | 4f: `S(8f) → A(4f, +2.0vx, HA35) → L(6f) → C(4f)` | 58×40 | Wide KD | Halberd R2: delayed heavy glaive arc |
+| 43 | `[x]` | `pole_corkscrew` | R2 | 4f: `S(5f) → A1(4f,+3vx) → A2(4f,+2vx) → C(5f)` | 56×40 | Multi-Push | Twinblade R2: advancing spinning drill thrust |
 | 44 | `[ ]` | `pole_air_dive` | Air | 3f: `S(3f) → A(5f, +2vx, -2.5vz) → C(4f)` | 54×40 | Air KD | Diagonal downward diving spear/staff thrust |
 | 45 | `[ ]` | `pole_l2_vault_slam` | L2 | 4f: `S(5f, plant) → A1(5f, vault) → A2(4f, slam) → L(6f)` | 54×46 | AoE KD | Iron Bo L2: pole-vault leap into crater slam |
 | 46 | `[ ]` | `pole_l2_phantom_glaive` | L2 | 4f: `S(6f) → A1(4f,+3.5vx) → A2(4f,sweep) → L(6f)` | 58×40 | Wide Launch | Halberd L2: phantom lunge thrust + sweeping upper cleave |
@@ -124,13 +124,13 @@
 
 | # | Status | `anim_id` | Cat | Frames (`S` / `A` / `L` / `C`) | Canvas | Hit Outcome | Notes |
 |---:|:---:|---|---|---|---:|---|---|
-| 50 | `[ ]` | `flex_lash_1` | R1-1 | 3f: `S(5f) → A(4f) → C(5f)` | 60×40 | Stun | Extended horizontal whip crack / curved ring slash |
-| 51 | `[ ]` | `flex_snap_2` | R1-2 | 3f: `S(4f) → A(4f) → C(5f)` | 58×40 | Stun | Reverse flick-back lash |
-| 52 | `[ ]` | `flex_yank_pull` | R1-3 | 4f: `S(5f) → A(4f, yank) → L(5f) → C(4f)` | 62×40 | **Pull In** | Whip/Chakram finisher: snags target and yanks inward |
-| 53 | `[ ]` | `flex_bomb_lob` | R1-1 | 3f: `S(6f) → A(4f, spawn) → C(6f)` | 40×46 | Explosive AoE | Fire Gourd R1: high parabolic pyro-gourd toss |
-| 54 | `[ ]` | `flex_overhead_snap` | R2 | 4f: `S(7f) → A(4f) → L(6f) → C(4f)` | 64×46 | Far KD | Chain Whip R2: 68px overhead crack-down |
-| 55 | `[ ]` | `flex_boomerang` | R2 | 3f: `S(5f) → A(4f, throw) → C(5f)` | 44×40 | 2× Boomerang | Chakram R2: spinning returning-blade toss |
-| 56 | `[ ]` | `flex_bomb_roll` | R2 | 3f: `S(5f, crouch) → A(4f, roll) → C(5f)` | 40×40 | Delayed AoE | Fire Gourd R2: bowling-style floor roll bomb |
+| 50 | `[x]` | `flex_lash_1` | R1-1 | 3f: `S(5f) → A(4f) → C(5f)` | 60×40 | Stun | Extended horizontal whip crack / curved ring slash |
+| 51 | `[x]` | `flex_snap_2` | R1-2 | 3f: `S(4f) → A(4f) → C(5f)` | 58×40 | Stun | Reverse flick-back lash |
+| 52 | `[x]` | `flex_yank_pull` | R1-3 | 4f: `S(5f) → A(4f, yank) → L(5f) → C(4f)` | 62×40 | **Pull In** | Whip/Chakram finisher: snags target and yanks inward |
+| 53 | `[x]` | `flex_bomb_lob` | R1-1 | 3f: `S(6f) → A(4f, spawn) → C(6f)` | 40×46 | Explosive AoE | Fire Gourd R1: high parabolic pyro-gourd toss |
+| 54 | `[x]` | `flex_overhead_snap` | R2 | 4f: `S(7f) → A(4f) → L(6f) → C(4f)` | 64×46 | Far KD | Chain Whip R2: 68px overhead crack-down |
+| 55 | `[x]` | `flex_boomerang` | R2 | 3f: `S(5f) → A(4f, throw) → C(5f)` | 44×40 | 2× Boomerang | Chakram R2: spinning returning-blade toss |
+| 56 | `[x]` | `flex_bomb_roll` | R2 | 3f: `S(5f, crouch) → A(4f, roll) → C(5f)` | 40×40 | Delayed AoE | Fire Gourd R2: bowling-style floor roll bomb |
 | 57 | `[ ]` | `flex_air_lash` | Air | 3f: `S(3f) → A(4f) → C(5f)` | 56×40 | Air Stun | Diagonal downward whip/ring/gourd air attack |
 | 58 | `[ ]` | `flex_l2_chain_storm` | L2 | 4f: `S(6f) → A1(4f,360°) → A2(4f,360°) → L(5f)` | 60×40 | 360° Multi-KD | Chain Whip L2: whirling 3-tick chain vortex |
 | 59 | `[ ]` | `flex_l2_orbit_rings` | L2 | 3f: `S(6f) → A(5f, spawn 3 rings) → C(5f)` | 44×40 | Orbit Shred | Chakram L2: releases 3 orbiting chakram blades |
@@ -144,9 +144,9 @@
 
 | # | Status | `anim_id` | Cat | Frames (`S` / `A` / `L` / `C`) | Canvas | Hit Outcome | Notes |
 |---:|:---:|---|---|---|---:|---|---|
-| 63 | `[ ]` | `shd_bash_1` | R1-1 | 3f: `S(4f, HA40) → A(3f, +1.5vx, HA60) → C(5f)` | 40×40 | Stun | Snappy armored shield-face bash |
-| 64 | `[ ]` | `shd_rim_upper_2` | R1-2 | 3f: `S(4f, HA40) → A(3f, +1.5vx, HA60) → C(5f)` | 40×46 | Launch/Stun | Upward shield-rim uppercut |
-| 65 | `[ ]` | `shd_charge` | R2 | 4f: `S(6f, HA70) → A(6f, +4.0vx, HA80) → L(5f) → C(4f)` | 42×40 | Knockdown | Armored forward shield ram |
+| 63 | `[x]` | `shd_bash_1` | R1-1 | 3f: `S(4f, HA40) → A(3f, +1.5vx, HA60) → C(5f)` | 40×40 | Stun | Snappy armored shield-face bash |
+| 64 | `[x]` | `shd_rim_upper_2` | R1-2 | 3f: `S(4f, HA40) → A(3f, +1.5vx, HA60) → C(5f)` | 40×46 | Launch/Stun | Upward shield-rim uppercut |
+| 65 | `[x]` | `shd_charge` | R2 | 4f: `S(6f, HA70) → A(6f, +4.0vx, HA80) → L(5f) → C(4f)` | 42×40 | Knockdown | Armored forward shield ram |
 | 66 | `[ ]` | `shd_air_drop` | Air | 3f: `S(3f) → A(5f, -3.5vz, HA60) → L(4f)` | 40×40 | Air Pancake | Shield-first body slam from mid-air |
 | 67 | `[ ]` | `shd_l2_shield_crash` | L2 | 4f: `S(6f, HA95) → A1(6f,+5vx) → A2(4f,slam) → L(6f)` | 46×40 | Carry + KD | Unstoppable full-screen battering-ram crash |
 | 68 | `[ ]` | `shd_bull_charge` | ffJ | 4f: `S(5f, HA90) → A(8f, +4.5vx, HA90) → L(5f) → C(4f)` | 44×40 | Carry + KD | Family `ffJ`: bull-charge carrying mobs across belt |

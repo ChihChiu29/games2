@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.65:** Generated all 6 Weapon Families' core R1/R2 animations (36/78 total, covering all 16 weapons!) & widened weapon pacing contrast to 2–3×:
+  - Added 31 new validated `.KTMP` animations across `FAM_1H_BLADE` (`1h_heavy_cleave`, `1h_step_thrust`, `1h_draw_chop`), `FAM_2H_HEAVY` (all 6 R1/R2), `FAM_UNARMED` (all 6 R1/R2), `FAM_POLEARM` (all 6 R1/R2), `FAM_FLEXIBLE` (all 7 R1/R2), and `FAM_SHIELD` (all 3 R1/R2); packed into `assets_data.[ch]` (`198` sprites total).
+  - Widened `WeaponModProfile` pacing contrast in `design/weapon_families.md` and `data/weapons_index.json` to true 2–3× spreads (e.g., *Estoc* `40%` startup / `1f` hitstop, *Claws* `45%` / `1f`, *Katana* `55%` / `3f` vs *Odachi* `210%` / `9f`, *Great Axe* `240%` / `12f`, *War Hammer* `300%` startup / `50%` active snap / `15f` hitstop).
+  - Upgraded `tests/test_anim.html` with a dynamic **16-Weapon Roster Selector**, per-weapon moveset bar, and **Play R1 Combo** chain playback.
 - **v0.64:** Fixed character shadow alignment and made `WeaponModProfile` pacing dramatically distinct in `test_anim.html` & `design/weapon_families.md`:
   - Added per-keyframe `anchor_x` (character foot/body center X) to all Batch 1 animations and `validate_anim.py` so the ground shadow stays locked beneath the hero's feet instead of drifting with extended blades/smears.
   - Upgraded `test_anim.html` with **Hitstop freeze + micro screen-shake + dummy target flash/recoil**, family-tagged weapon presets (`[1H]` vs `[2H]`), and dramatic non-uniform pacing curves (e.g., *Estoc* `55%/75%/55%` + `2f` hitstop vs *Katana* `65%/80%/65%` + `165%` glide vs *Odachi* `155%/75%/145%` + `7f` hitstop vs *War Hammer* `220%/65%/210%` + `11f` hitstop).

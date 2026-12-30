@@ -132,6 +132,97 @@
       "hazards": []
     }
   ],
-  "spawns_status": "PENDING_STEP_2_REVIEW",
-  "spawns": []
+  "spawns_status": "POPULATED_STEP_2",
+  "bonfires": [
+    { "id": "bf_entry", "seg": 0, "x": 34, "y": 182, "label": "ENTRY BONFIRE" },
+    { "id": "bf_skybridge", "seg": 4, "x": 42, "y": 168, "label": "MID-STAGE BONFIRE" },
+    { "id": "bf_sanctum", "seg": 5, "x": 26, "y": 184, "label": "SANCTUM HEAL LANTERN" }
+  ],
+  "spawns": [
+    {
+      "seg": 0,
+      "wave": 1,
+      "lockX": 40,
+      "enemies": [
+        { "kind": "EN_VEND_MIMIC", "x": 225, "y": 188 },
+        { "kind": "EN_NEON_BRUISER", "x": 315, "y": 204 }
+      ]
+    },
+    {
+      "seg": 0,
+      "wave": 2,
+      "lockX": 100,
+      "enemies": [
+        { "kind": "EN_NEON_BRUISER", "x": 300, "y": 184 },
+        { "kind": "EN_RAMEN_PYRO", "x": 365, "y": 206 }
+      ]
+    },
+    {
+      "seg": 1,
+      "wave": 1,
+      "lockX": 60,
+      "enemies": [
+        { "kind": "ENEMY_SHINOBI", "x": 260, "y": 136 },
+        { "kind": "EN_NEON_BRUISER", "x": 345, "y": 116 }
+      ]
+    },
+    {
+      "seg": 1,
+      "wave": 2,
+      "lockX": 100,
+      "enemies": [
+        { "kind": "EN_RAMEN_PYRO", "x": 310, "y": 122 },
+        { "kind": "EN_DUMPSTER_HULK", "x": 368, "y": 104 }
+      ]
+    },
+    {
+      "seg": 2,
+      "wave": 1,
+      "lockX": 70,
+      "enemies": [
+        { "kind": "EN_VEND_MIMIC", "x": 250, "y": 156 },
+        { "kind": "EN_DUMPSTER_HULK", "x": 340, "y": 178 },
+        { "kind": "ENEMY_SHINOBI", "x": 382, "y": 192 }
+      ]
+    },
+    {
+      "seg": 3,
+      "wave": 1,
+      "lockX": 0,
+      "elevator_floor": 1,
+      "enemies": [
+        { "kind": "ENEMY_BULWARK", "x": 240, "y": 364 },
+        { "kind": "EN_NEON_BRUISER", "x": 274, "y": 386 }
+      ]
+    },
+    {
+      "seg": 3,
+      "wave": 2,
+      "lockX": 0,
+      "elevator_floor": 3,
+      "enemies": [
+        { "kind": "EN_RAMEN_PYRO", "x": 62, "y": 374 },
+        { "kind": "EN_DUMPSTER_HULK", "x": 262, "y": 376 }
+      ]
+    },
+    {
+      "seg": 4,
+      "wave": 1,
+      "lockX": 160,
+      "enemies": [
+        { "kind": "ELITE_ONI", "x": 365, "y": 176 },
+        { "kind": "EN_VEND_MIMIC", "x": 305, "y": 164 },
+        { "kind": "ENEMY_SHINOBI", "x": 420, "y": 190 }
+      ]
+    },
+    {
+      "seg": 5,
+      "wave": 1,
+      "lockX": 100,
+      "boss_wave": true,
+      "enemies": [
+        { "kind": "BOSS_KAZUCHI", "x": 330, "y": 194 }
+      ]
+    }
+  ]
 }

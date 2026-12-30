@@ -1,31 +1,31 @@
 # Soul Fist — Active Todo & Backlog (`todo.md`)
 
 ## Active Backlog
-- [ ] **Level 1 Panoramic 16-Bit Stage Art (`test_maps.html` → `test_level1.html`):**
-  - Replace tile-stamp spam with 6 hand-crafted 16-bit GBA scenic stage panels (`Seg 1`–`Seg 6`), seamlessly aligned in `test_maps.html` for review.
-  - Once approved: populate enemies + Bonfires into `data/level1_map.json` and build playable `test_level1.html` with live character switching.
-- [ ] **Weapon Reach & Visual Length (SHION `J` + Global Rule):**
-  - Make **SHION**'s normal `J` attacks (`J1`/`J2`/`J3` + `Air J`) visually show a noticeably longer blade/slash reach (extended blade + slash arc sprite/VFX + matching hitbox reach).
-  - **General rule:** Any weapon-wielding fighter/enemy must have clearly longer visual & mechanical attack reach than barehand fighters (`KURO`, `KAI`), so weapon silhouettes immediately communicate their range advantage.
-- [ ] **Entity Separation / Anti-Overlap Pushbox (Beat-'Em-Up Feel):**
-  - Add soft 2.5D `(x, y)` body separation between player ↔ enemies and enemy ↔ enemy so characters never stack on the same pixel, preserving individual silhouettes, clear hit-feedback, and crowd spacing (while still allowing dash-through/blink skills like `Phantom Gale` & `Afterimage Step-Cut` to phase cleanly).
+- [x] **Level 1 Panoramic 16-Bit Stage Art (`test_maps.html` → `test_level1.html`):**
+  - Replaced tile-stamp spam with 6 hand-crafted 16-bit GBA scenic stage panels (`Seg 1`–`Seg 6`), seamlessly aligned in `test_maps.html`.
+  - Populated enemies + Bonfires into `data/level1_map.json` and built playable `tests/test_level1.html` with live character switching (`Q`/buttons).
+- [x] **Weapon Reach & Visual Length (SHION `J` + Global Rule — Prototype Wired in `test_level1.html`):**
+  - Made **SHION**'s normal `J` attacks (`J1`/`J2`/`J3` + `Air J`) visibly show a noticeably longer cyan katana slash reach (`+18px` hitbox + extended `slash_wide` pixel-art arc VFX).
+  - **General rule:** Any weapon-wielding fighter/enemy (`SHION`, `EN_NEON_BRUISER`, `BOSS_KAZUCHI`) visibly & mechanically out-reaches barehand fighters (`KURO`, `KAI`).
+- [x] **Entity Separation / Anti-Overlap Pushbox (Beat-'Em-Up Feel — Wired in `test_level1.html`):**
+  - Added soft 2.5D `(x, y)` body separation between player ↔ enemies and enemy ↔ enemy so characters never stack on the same pixel, while dash-through/blink skills (`Dusk Moon`, `Step-Cut`, Ults) phase cleanly.
 - [ ] **Enemy, Elite & Boss Roster Expansion (~110 Total, Reviewed in Batches of 10):**
-  - **Current Done (5):** 3 Standard (`ENEMY_RONIN`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`), 1 Elite (`ELITE_ONI`), 1 Boss (`BOSS_KUROGANE`).
-  - **Targets:** ~50 Standard Enemies (`3/50`), ~30 Elites (`1/30`), ~30 Memorable Bosses (`1/30`).
+  - **Current Done (10):** 7 Standard (`ENEMY_RONIN`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`), 1 Elite (`ELITE_ONI`), 2 Bosses (`BOSS_KUROGANE`, `BOSS_KAZUCHI`).
+  - **Targets:** ~50 Standard Enemies (`7/50`), ~30 Elites (`1/30`), ~30 Memorable Bosses (`2/30`).
   - **Workflow:** Present 10 distinct designs → user review & approval → add approved batch to `todo.md` → generate chunky 3.5-head GBA animations one by one → next batch.
-  - [ ] **Batch 1 (Area 1: Ashen Slums — 10 WILD Standard Enemies #4–#13, Approved & Queued for Image Quota):**
-    - [ ] `#4` `EN_VEND_MIMIC` — **Vending-Machine Mimic** (spider-leg alley disguise, explosive soda-can machine gun)
-    - [ ] `#5` `EN_NEON_BRUISER` — **Neon Sign-Swinger** (`2.2×` kanji neon sign reach + live sparking wet-street puddles)
-    - [ ] `#6` `EN_DUMPSTER_HULK` — **Dumpster-Toss Hulk** (hurls rolling alley dumpster you can jump over or bat back!)
-    - [ ] `#7` `EN_RAMEN_PYRO` — **Ramen-Cart Pyro** (flaming wok-burner pushcart; backstab flips pot to burn foes & drop healing ramen)
+  - [ ] **Batch 1 (Area 1: Ashen Slums — 10 WILD Standard Enemies #4–#13, 4/10 Generated & Baked):**
+    - [x] `#4` `EN_VEND_MIMIC` — **Vending-Machine Mimic** (spider-leg alley disguise, explosive soda-can machine gun)
+    - [x] `#5` `EN_NEON_BRUISER` — **Neon Sign-Swinger** (`2.2×` kanji neon sign reach + live sparking wet-street puddles)
+    - [x] `#6` `EN_DUMPSTER_HULK` — **Dumpster-Toss Hulk** (hurls rolling alley dumpster you can jump over or bat back!)
+    - [x] `#7` `EN_RAMEN_PYRO` — **Ramen-Cart Pyro** (flaming wok-burner pushcart; backstab flips pot to burn foes & drop healing ramen)
     - [ ] `#8` `EN_PIGEON_SAGE` — **Pigeon-Swarm Rooftop Sage** (dive-bombing cursed pigeon reticles + feather-vortex shield)
     - [ ] `#9` `EN_SEWER_SNAPPER` — **Manhole Sewer-Snapper** (rattling manhole lid ambush → armored vertical chomp + belly-flop punish)
     - [ ] `#10` `EN_TURBO_BIKER` — **Bōsōzoku Turbo-Biker** (headlight-beam Z-lane telegraph; anti-air dismounts him so empty bike wrecks squad!)
     - [ ] `#11` `EN_CABLE_GRAPPLE` — **Scaffolding Cable-Grappler** (horizontal grappling tether yank/dropkick; slash taut cable to snap & stun)
     - [ ] `#12` `EN_ARCADE_PUNK` — **CRT Arcade-Head Punk** (RGB monitor visor cycles RED rush / BLUE freeze / GREEN ally-heal until cracked)
     - [ ] `#13` `EN_KASA_PUNK` — **Neon Kasa-Obake** (vinyl umbrella urban yokai: projectile deflect, suction tornado spin, stair-bouncing pinball)
-  - [ ] **Boss #1 (Area 1: Moonlit Pagoda Rooftop — Approved & Queued):**
-    - [ ] `BOSS_KAZUCHI` — **Kazuchi, The Neon Thunder-Drummer** (`60px` cyber-yakuza Raijin with 6-drum neon halo, twin mallets → Phase 2 Blackout Neon-Glaive, rooftop pylon self-stun bait, Thunder-Orb volleyball reflect, double shockwave jump-rope)
+  - [x] **Boss #1 (Area 1: Moonlit Pagoda Rooftop — Generated, Baked & Playable in `test_level1.html`):**
+    - [x] `BOSS_KAZUCHI` — **Kazuchi, The Neon Thunder-Drummer** (`58px` cyber-yakuza Raijin with 6-drum neon halo, twin mallets → Phase 2 Blackout Neon-Glaive, reflectable Thunder-Orbs, jumpable shockwave slam)
 
 ---
 

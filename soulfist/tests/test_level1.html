@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SOUL FIST v0.90 — Level 1 Playable (Panoramic 16-Bit Stage + New Enemies + Boss Kazuchi)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0e14; color: #e2e8f2;
+    font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 14px 20px; gap: 8px;
+  }
+  .topbar, .controls-row, .hint-bar {
+    width: 100%; max-width: 960px;
+    background: #131824; border: 1px solid #2b354c; border-radius: 6px;
+    padding: 7px 11px; font-size: 11px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  }
+  .topbar { justify-content: space-between; font-size: 12px; }
+  .topbar a { color: #7cc4fa; text-decoration: none; }
+  .topbar a:hover { text-decoration: underline; }
+  .title { font-weight: bold; color: #ffea70; letter-spacing: 0.5px; }
+  .lbl { color: #8c9ab0; font-size: 10px; text-transform: uppercase; margin-left: 4px; }
+  button.btn {
+    background: #1c2438; color: #d8e2f0; border: 1px solid #394666;
+    padding: 4px 8px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 11px;
+  }
+  button.btn:hover { background: #28334e; border-color: #6b80b0; color: #fff; }
+  button.btn.active { background: #6b2498; color: #fff; border-color: #f8b8ff; font-weight: bold; }
+  button.btn.seg-btn.active { background: #1a4a6e; color: #ffea70; border-color: #60d0ff; font-weight: bold; }
+  .stage-wrap {
+    position: relative; width: 960px; max-width: 100%;
+    border: 2px solid #3c2a56; border-radius: 6px; overflow: hidden;
+    background: #08060e; box-shadow: 0 8px 32px rgba(0,0,0,0.65);
+  }
+  canvas#game {
+    display: block; width: 100%; height: auto; aspect-ratio: 320 / 200;
+    image-rendering: pixelated; image-rendering: crisp-edges; outline: none;
+  }
+  .hint-bar { justify-content: space-between; color: #aab6ca; }
+  .hint-bar kbd {
+    background: #232b3e; border: 1px solid #44506e; border-radius: 3px;
+    padding: 1px 5px; color: #ffea70; font-family: inherit; font-size: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <a href="test.html">&larr; HUB</a> &nbsp;|&nbsp;
+    <a href="test_maps.html" style="color:#7ce8ff;font-weight:bold;">MAP VIEWER</a> &nbsp;|&nbsp;
+    <a href="test_kuro_1v1.html">1v1 ARENA</a>
+  </div>
+  <div class="title">SOUL FIST v0.90 — LEVEL 1: ASHEN SLUMS &rarr; BOSS KAZUCHI</div>
+  <div id="status-txt" style="color:#88c170;">Loading panoramic Level 1...</div>
+</div>
+
+<div class="controls-row">
+  <span class="lbl">FIGHTER (<kbd>Q</kbd>):</span>
+  <button class="btn active" data-char="CHAR_KURO">KUROGAMI</button>
+  <button class="btn" data-char="CHAR_SHION">SHION (LONG BLADE)</button>
+  <button class="btn" data-char="CHAR_KAI">KAI</button>
+  <span class="lbl">SKILL LV:</span>
+  <button class="btn active" id="btn-lv1">LV.1</button>
+  <button class="btn" id="btn-lv5">LV.5</button>
+  <button class="btn" id="btn-lv12">LV.12</button>
+  <button class="btn" id="btn-ult">FILL ULT</button>
+  <span style="flex:1"></span>
+  <button class="btn" id="btn-reset">RESET (R)</button>
+</div>
+
+<div class="controls-row">
+  <span class="lbl">JUMP TO SEGMENT:</span>
+  <button class="btn seg-btn active" data-seg="0">1. ALLEY</button>
+  <button class="btn seg-btn" data-seg="1">2. STAIRS UP</button>
+  <button class="btn seg-btn" data-seg="2">3. RAMP DOWN</button>
+  <button class="btn seg-btn" data-seg="3">4. ELEVATOR</button>
+  <button class="btn seg-btn" data-seg="4">5. SKYBRIDGE+ONI</button>
+  <button class="btn seg-btn" data-seg="5">6. BOSS KAZUCHI</button>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="game" width="320" height="200" tabindex="0"></canvas>
+</div>
+
+<div class="hint-bar">
+  <div>
+    <kbd>WASD</kbd> Move &nbsp;
+    <kbd>K</kbd>/<kbd>Space</kbd> Jump &nbsp;
+    <kbd>J</kbd> 3-Hit / Air-J &nbsp;
+    <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> Skills &nbsp;
+    <kbd>4</kbd> ULT &nbsp;
+    <kbd>Q</kbd> Swap Fighter
+  </div>
+  <div id="seg-desc" style="color:#7ce8ff;">Walk right through Ashen Alley — Bonfires heal &amp; save checkpoints!</div>
+</div>
+
+<script>
+(async function() {
+  const statusEl = document.getElementById('status-txt');
+  const segDescEl = document.getElementById('seg-desc');
+  try {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const W = 320, H = 200, PLAY_H = 172;
+
+    const [mapRes, animsRes, charsRes, enemiesRes, vfxRes] = await Promise.all([
+      fetch('data/level1_map.json', { cache: 'no-store' }),
+      fetch('data/anims_index.json', { cache: 'no-store' }),
+      fetch('data/characters_index.json', { cache: 'no-store' }),
+      fetch('data/enemies_sprites.json', { cache: 'no-store' }),
+      fetch('data/vfx_sprites.json', { cache: 'no-store' }),
+    ]);
+    const MAP_DATA = await mapRes.json();
+    const animsData = await animsRes.json();
+    const charsData = await charsRes.json();
+    const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
+    const VFX_DATA = await vfxRes.json();
+
+    // Load all 6 panoramic 16-bit stage panels
+    const PANEL_IMGS = {};
+    await Promise.all(MAP_DATA.segments.map(seg => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => { PANEL_IMGS[seg.id] = img; resolve(); };
+      img.onerror = () => reject(new Error('Failed to load ' + seg.image));
+      img.src = seg.image + '?v=' + Date.now();
+    })));
+
+    // Load all 3 playable fighter animation JSONs
+    const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
+    const ANIMS = {};
+    const charPal16 = {};
+    const animPromises = [];
+    for (const cid of playableIds) {
+      const cObj = charsData.characters.find(c => c.id === cid);
+      if (cObj) charPal16[cid] = cObj.palette16;
+      for (const a of animsData.anims.filter(x => x.character === cid)) {
+        animPromises.push(
+          fetch(a.path, { cache: 'no-store' })
+            .then(r => r.json())
+            .then(d => { ANIMS[a.anim_id] = d; })
+        );
+      }
+    }
+    await Promise.all(animPromises);
+
+    const flashPal = {
+      K:'#fff', D:'#fff', B:'#fff', L:'#fff', S:'#fff', s:'#fff', H:'#fff', W:'#fff',
+      M:'#fff', P:'#fff', R:'#fff', r:'#fff', O:'#fff', G:'#fff', Y:'#fff', T:'#fff'
+    };
+
+    const FIGHTERS = {
+      CHAR_KURO: {
+        name: 'KUROGAMI', accent: '#f8b8ff', accentDark: '#b030e8', vfxPal: 'VIOLET',
+        walkSpd: 1.74, jumpVz: 4.95, grav: 0.28, weaponBonusReach: 0,
+        r1: ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'],
+        air: 'kuro_air_claw',
+        idleFrame: () => ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1],
+        walkFrames: () => [ANIMS['kuro_sig_dusk_moon'].frames[0], ANIMS['kuro_r1_rake'].frames[0]],
+        skills: [
+          { id: 'dark_crescent', label: '1:DARK CRESCENT', anim: 'kuro_sig_dark_hook', chi: 20, type: 'wave' },
+          { id: 'oni_blaze',     label: '2:ONI BLAZE',     anim: 'kuro_sig_oni_blaze', chi: 24, type: 'upper' },
+          { id: 'dusk_moon',     label: '3:DUSK MOON',     anim: 'kuro_sig_dusk_moon', chi: 26, type: 'rush' },
+          { id: 'eight_maidens', label: '4:EIGHT MAIDENS', anim: 'kuro_sk_blitz',      chi: 0,  type: 'ult' },
+        ]
+      },
+      CHAR_SHION: {
+        name: 'SHION', accent: '#88e8ff', accentDark: '#2098d8', vfxPal: 'CYAN',
+        walkSpd: 1.80, jumpVz: 5.05, grav: 0.28, weaponBonusReach: 18,
+        r1: ['shion_r1_draw', 'shion_r1_flash_cut', 'shion_r1_return'],
+        air: 'shion_air_cut',
+        idleFrame: () => ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1],
+        walkFrames: () => [ANIMS['shion_r1_draw'].frames[0], ANIMS['shion_r1_return'].frames[0]],
+        skills: [
+          { id: 'horizon_draw', label: '1:HORIZON DRAW', anim: 'shion_sig_horizon_draw', chi: 20, type: 'iai' },
+          { id: 'swallow_ret',  label: '2:SWALLOW RET',  anim: 'shion_sig_swallow',      chi: 24, type: 'upper' },
+          { id: 'phantom_cut',  label: '3:STEP-CUT',     anim: 'shion_sig_phantom_step', chi: 26, type: 'dash_cut' },
+          { id: 'moonlit_sev',  label: '4:MOONLIT SEV',  anim: 'shion_ult_moonlit',      chi: 0,  type: 'ult' },
+        ]
+      },
+      CHAR_KAI: {
+        name: 'KAI', accent: '#ffd070', accentDark: '#e04828', vfxPal: 'GOLD',
+        walkSpd: 1.66, jumpVz: 4.85, grav: 0.29, weaponBonusReach: 0,
+        r1: ['kai_r1_jab', 'kai_r1_cross', 'kai_r1_uppercut'],
+        air: 'kai_air_kick',
+        idleFrame: () => ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1],
+        walkFrames: () => [ANIMS['kai_r1_jab'].frames[0], ANIMS['kai_r1_cross'].frames[0]],
+        skills: [
+          { id: 'hadou_pulse',  label: '1:HADOU PULSE',  anim: 'kai_sig_hadou',     chi: 20, type: 'hadou' },
+          { id: 'rising_drag',  label: '2:RISING DRAG',  anim: 'kai_sig_shoryu',    chi: 24, type: 'upper' },
+          { id: 'hurricane',    label: '3:HURRICANE',    anim: 'kai_sig_hurricane', chi: 26, type: 'spin' },
+          { id: 'shinku_hadou', label: '4:SHINKU BEAM',  anim: 'kai_ult_shinku',    chi: 0,  type: 'ult' },
+        ]
+      }
+    };
+
+    // Crisp sprite cache
+    const sprCache = new Map();
+    function getSpriteCanvas(rows, pal, flip, tag) {
+      const key = tag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length / 2)];
+      if (sprCache.has(key)) return sprCache.get(key);
+      const h = rows.length, w = rows[0].length;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      for (let y = 0; y < h; y++) {
+        const row = rows[y];
+        for (let x = 0; x < w; x++) {
+          const ch = row[x];
+          if (ch === '.') continue;
+          g.fillStyle = pal[ch] || '#ff00ff';
+          g.fillRect(flip ? (w - 1 - x) : x, y, 1, 1);
+        }
+      }
+      sprCache.set(key, c);
+      return c;
+    }
+
+    function drawVfxSprite(vfxName, palName, x, y, flip = false, scaleX = 1, scaleY = 1) {
+      const rows = VFX_DATA.sprites[vfxName];
+      if (!rows) return;
+      const pal = VFX_DATA.palettes[palName] || VFX_DATA.palettes.VIOLET;
+      const sc = getSpriteCanvas(rows, pal, flip, 'V_' + palName + '_' + vfxName);
+      const dw = Math.max(1, Math.round(sc.width * scaleX));
+      const dh = Math.max(1, Math.round(sc.height * scaleY));
+      ctx.drawImage(sc, Math.round(x - dw / 2), Math.round(y - dh / 2), dw, dh);
+    }
+
+    // Crisp 5x7 bitmap font (zero ctx.fillText!)
+    const FONT5X7 = {
+      'A':['01110','10001','10001','11111','10001','10001','10001'],
+      'B':['11110','10001','10001','11110','10001','10001','11110'],
+      'C':['01110','10001','10000','10000','10000','10001','01110'],
+      'D':['11110','10001','10001','10001','10001','10001','11110'],
+      'E':['11111','10000','10000','11110','10000','10000','11111'],
+      'F':['11111','10000','10000','11110','10000','10000','10000'],
+      'G':['01110','10001','10000','10111','10001','10001','01110'],
+      'H':['10001','10001','10001','11111','10001','10001','10001'],
+      'I':['11111','00100','00100','00100','00100','00100','11111'],
+      'J':['00111','00010','00010','00010','10010','10010','01100'],
+      'K':['10001','10010','10100','11000','10100','10010','10001'],
+      'L':['10000','10000','10000','10000','10000','10000','11111'],
+      'M':['10001','11011','10101','10101','10001','10001','10001'],
+      'N':['10001','11001','10101','10011','10001','10001','10001'],
+      'O':['01110','10001','10001','10001','10001','10001','01110'],
+      'P':['11110','10001','10001','11110','10000','10000','10000'],
+      'Q':['01110','10001','10001','10001','10101','10010','01101'],
+      'R':['11110','10001','10001','11110','10100','10010','10001'],
+      'S':['01111','10000','10000','01110','00001','00001','11110'],
+      'T':['11111','00100','00100','00100','00100','00100','00100'],
+      'U':['10001','10001','10001','10001','10001','10001','01110'],
+      'V':['10001','10001','10001','10001','01010','01010','00100'],
+      'W':['10001','10001','10001','10101','10101','11011','10001'],
+      'X':['10001','10001','01010','00100','01010','10001','10001'],
+      'Y':['10001','10001','01010','00100','00100','00100','00100'],
+      'Z':['11111','00001','00010','00100','01000','10000','11111'],
+      '0':['01110','10011','10101','10101','11001','10001','01110'],
+      '1':['00100','01100','00100','00100','00100','00100','01110'],
+      '2':['01110','10001','00001','00110','01000','10000','11111'],
+      '3':['11110','00001','00001','01110','00001','00001','11110'],
+      '4':['00010','00110','01010','10010','11111','00010','00010'],
+      '5':['11111','10000','11110','00001','00001','10001','01110'],
+      '6':['01110','10000','11110','10001','10001','10001','01110'],
+      '7':['11111','00001','00010','00100','01000','01000','01000'],
+      '8':['01110','10001','10001','01110','10001','10001','01110'],
+      '9':['01110','10001','10001','01111','00001','00001','01110'],
+      ' ':['00000','00000','00000','00000','00000','00000','00000'],
+      '-':['00000','00000','00000','11111','00000','00000','00000'],
+      '+':['00000','00100','00100','11111','00100','00100','00000'],
+      '!':['00100','00100','00100','00100','00100','00000','00100'],
+      ':':['00000','00100','00100','00000','00100','00100','00000'],
+      '/':['00001','00010','00100','00100','01000','10000','00000'],
+      '.':['00000','00000','00000','00000','00000','00100','00100'],
+      '>':['10000','01000','00100','00010','00100','01000','10000'],
+      '%':['11001','11010','00100','00100','01011','10011','00000'],
+    };
+    function drawText(x, y, text, color = '#fff', shadow = '#000') {
+      const s = String(text).toUpperCase();
+      let cx = Math.round(x);
+      const cy = Math.round(y);
+      for (let i = 0; i < s.length; i++) {
+        const g = FONT5X7[s[i]] || FONT5X7[' '];
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 5; c++) {
+            if (g[r][c] === '1') {
+              if (shadow) { ctx.fillStyle = shadow; ctx.fillRect(cx + c + 1, cy + r + 1, 1, 1); }
+              ctx.fillStyle = color; ctx.fillRect(cx + c, cy + r, 1, 1);
+            }
+          }
+        }
+        cx += 6;
+      }
+    }
+
+    // Enemy roster stats & pushbox radius
+    const ENEMY_DEF = {
+      EN_VEND_MIMIC:    { name: 'VEND MIMIC',  hp: 130, poise: 65,  spd: 0.95, dmg: 14, radius: 13, atkRange: 95, isRanged: true,  disguise: true  },
+      EN_NEON_BRUISER:  { name: 'NEON SWINGER',hp: 145, poise: 70,  spd: 1.05, dmg: 17, radius: 13, atkRange: 58, isRanged: false, weapon: true    },
+      EN_DUMPSTER_HULK: { name: 'DUMP HULK',   hp: 210, poise: 140, spd: 0.80, dmg: 22, radius: 16, atkRange: 105,isRanged: true,  heavy: true     },
+      EN_RAMEN_PYRO:    { name: 'RAMEN PYRO',  hp: 150, poise: 80,  spd: 0.88, dmg: 16, radius: 15, atkRange: 76, isRanged: false, dropsRamen: true},
+      ENEMY_SHINOBI:    { name: 'SHINOBI',     hp: 115, poise: 45,  spd: 1.48, dmg: 13, radius: 11, atkRange: 88, isRanged: true                   },
+      ENEMY_BULWARK:    { name: 'BULWARK',     hp: 190, poise: 130, spd: 0.78, dmg: 18, radius: 14, atkRange: 44, isRanged: false, shield: true    },
+      ELITE_ONI:        { name: 'ONI ELITE',   hp: 440, poise: 380, spd: 0.92, dmg: 28, radius: 18, atkRange: 64, isElite: true                    },
+      BOSS_KAZUCHI:     { name: 'BOSS KAZUCHI',hp: 760, poise: 460, spd: 1.04, dmg: 30, radius: 19, atkRange: 78, isBoss: true                     },
+    };
+
+    let curChar = 'CHAR_KURO';
+    let curSegIdx = 0;
+    let skillLv = 1;
+    let tick = 0, hitstop = 0, shakeT = 0, shakeMag = 0, ultFreeze = 0;
+    let bannerTxt = '', bannerT = 0, victory = false;
+    let checkpoint = { seg: 0, x: 46, y: 190 };
+    const litBonfires = new Set();
+
+    let camX = 0, camY = 0;
+    let waveLockX = null;
+    let segWaves = [], nextWaveIdx = 0;
+    let enemies = [], projectiles = [], pickups = [], vfx = [], floats = [];
+    let elevFloor = 1, elevScroll = 0, railL = 3, railR = 3;
+    let craneX = 320, craneDir = -1, craneState = 'patrol', craneT = 0;
+
+    const player = {
+      x: 46, y: 190, z: 0, vx: 0, vy: 0, vz: 0, face: 1,
+      hp: 200, maxHp: 200, chi: 80, maxChi: 100, ult: 40, maxUlt: 100,
+      state: 'idle', anim: null, fIdx: 0, fTick: 0, comboStep: 0, comboWindow: 0,
+      postJ3Pause: 0, invuln: 0, hurtT: 0, flash: 0, hitSet: new Set(),
+      skillType: null, phasing: false, radius: 12,
+      score: 0, souls: 0, comboCount: 0, comboTimer: 0
+    };
+
+    function getSeg() { return MAP_DATA.segments[curSegIdx]; }
+
+    function getRoadBounds(seg, x) {
+      const t = Math.max(0, Math.min(1, x / Math.max(1, seg.width)));
+      const top = seg.road_top_start + (seg.road_top_end - seg.road_top_start) * t;
+      return { top, bot: top + seg.lane_h };
+    }
+
+    function isOverGap(seg, x) {
+      return seg.type === 'BRIDGE_HAZARD' && x > seg.gap_x0 + 4 && x < seg.gap_x1 - 4;
+    }
+
+    function spawnFloat(x, y, text, color = '#fff') {
+      floats.push({ x, y, text, color, t: 38 });
+    }
+    function spawnBurst(x, y, pal, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 1.2 + Math.random() * 2.2;
+        vfx.push({ kind: 'spark', x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 0.8, pal, t: 14, maxT: 14 });
+      }
+    }
+
+    function makeEnemy(kind, x, y) {
+      const def = ENEMY_DEF[kind] || ENEMY_DEF.EN_NEON_BRUISER;
+      return {
+        kind, name: def.name, x, y, z: 0, vx: 0, vy: 0, vz: 0, face: -1,
+        hp: def.hp, maxHp: def.hp, poise: def.poise, maxPoise: def.poise,
+        spd: def.spd, dmg: def.dmg, radius: def.radius, atkRange: def.atkRange,
+        state: def.disguise ? 'disguise' : 'idle',
+        pose: 'idle', stateT: 0, cd: 30 + Math.floor(Math.random() * 35),
+        atkKind: 'primary', hitPlayer: false, flash: 0,
+        enraged: false, phase2: false, dead: false, deadT: 0,
+        isElite: !!def.isElite, isBoss: !!def.isBoss,
+        dropsRamen: !!def.dropsRamen, shield: !!def.shield
+      };
+    }
+
+    function loadSegment(idx, keepStats = true) {
+      curSegIdx = Math.max(0, Math.min(MAP_DATA.segments.length - 1, idx));
+      const seg = getSeg();
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.seg) === curSegIdx));
+      segDescEl.textContent = seg.name + ' — ' + seg.desc;
+
+      segWaves = MAP_DATA.spawns.filter(w => w.seg === curSegIdx).sort((a, b) => a.wave - b.wave);
+      nextWaveIdx = 0;
+      waveLockX = null;
+      enemies = [];
+      projectiles = [];
+      pickups = [];
+      vfx = [];
+      elevFloor = 1; elevScroll = 0; railL = 3; railR = 3;
+      craneX = 330; craneDir = -1; craneState = 'patrol'; craneT = 0;
+
+      player.x = seg.type === 'ELEVATOR' ? 140 : 38;
+      const rb = getRoadBounds(seg, player.x);
+      player.y = rb.top + seg.lane_h * 0.55;
+      player.z = 0; player.vx = 0; player.vy = 0; player.vz = 0; player.face = 1;
+      player.state = 'idle'; player.phasing = false;
+      if (!keepStats) {
+        player.hp = player.maxHp; player.chi = 80; player.ult = 40;
+        victory = false;
+      }
+      camX = Math.max(0, Math.min(seg.width - W, player.x - W * 0.35));
+      camY = Math.max(0, Math.min(seg.height - PLAY_H, player.y - PLAY_H * 0.72));
+      bannerTxt = seg.name;
+      bannerT = 95;
+    }
+
+    function skillScale() { return 1 + (skillLv - 1) * 0.14; }
+
+    function startNormalAttack() {
+      const f = FIGHTERS[curChar];
+      if (player.z > 2) {
+        player.state = 'air_atk';
+        player.anim = ANIMS[f.air];
+        player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
+        player.skillType = 'air';
+        return;
+      }
+      if (player.postJ3Pause > 0) return;
+      player.comboStep = (player.comboWindow > 0 && player.comboStep < 3) ? player.comboStep + 1 : 1;
+      player.comboWindow = 26;
+      player.state = 'atk';
+      player.anim = ANIMS[f.r1[player.comboStep - 1]];
+      player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
+      player.skillType = 'r1_' + player.comboStep;
+      player.vx = player.face * (player.comboStep === 3 ? 2.4 : 1.3);
+      if (curChar === 'CHAR_SHION') {
+        vfx.push({
+          kind: 'shion_slash', x: player.x + player.face * 34, y: player.y - 20,
+          face: player.face, t: 10, maxT: 10, step: player.comboStep
+        });
+      }
+    }
+
+    function startSkill(slotIdx) {
+      const f = FIGHTERS[curChar];
+      const sk = f.skills[slotIdx];
+      if (!sk) return;
+      if (sk.type === 'ult') {
+        if (player.ult < player.maxUlt) { spawnFloat(player.x, player.y - 44, 'NEED FULL ULT', '#f88'); return; }
+        player.ult = 0;
+        ultFreeze = 22;
+        shakeT = 18; shakeMag = 4;
+        bannerTxt = sk.label.slice(2) + '!';
+        bannerT = 65;
+      } else {
+        if (player.chi < sk.chi) { spawnFloat(player.x, player.y - 44, 'LOW CHI', '#7ce8ff'); return; }
+        player.chi -= sk.chi;
+      }
+      player.postJ3Pause = 0; // 0f skill-cancel!
+      player.state = 'skill';
+      player.anim = ANIMS[sk.anim];
+      player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
+      player.skillType = sk.type;
+      player.phasing = (sk.type === 'rush' || sk.type === 'dash_cut' || sk.type === 'ult');
+      if (sk.type === 'upper') { player.vz = 5.1; player.vx = player.face * 2.2; }
+      else if (sk.type === 'rush' || sk.type === 'dash_cut') { player.vx = player.face * (4.6 + skillLv * 0.14); player.invuln = 16; }
+      else if (sk.type === 'spin') { player.vx = player.face * 3.1; }
+      else if (sk.type === 'wave' || sk.type === 'hadou' || sk.type === 'iai') {
+        const sc = skillScale();
+        projectiles.push({
+          from: 'player', kind: sk.type, x: player.x + player.face * 22, y: player.y - 16,
+          vx: player.face * (sk.type === 'iai' ? 6.4 : 4.2), vy: 0,
+          dmg: Math.round(28 * sc), poiseDmg: Math.round(32 * sc),
+          radius: Math.round(16 * Math.min(2.2, 1 + (skillLv - 1) * 0.10)),
+          pal: f.vfxPal, t: 55
+        });
+      }
+    }
+
+    function applyHitToEnemy(e, dmg, poiseDmg, kbX, launchVz = 0) {
+      if (e.dead) return;
+      if (e.state === 'disguise') e.state = 'idle';
+      // Bulwark front shield mitigation
+      const hittingFront = (player.x < e.x && e.face === -1) || (player.x > e.x && e.face === 1);
+      if (e.shield && hittingFront && poiseDmg < 50) {
+        dmg = Math.max(4, Math.round(dmg * 0.35));
+        spawnFloat(e.x, e.y - 36, 'GUARD', '#9cf');
+      }
+      e.hp -= dmg;
+      e.poise -= poiseDmg;
+      e.flash = 7;
+      player.chi = Math.min(player.maxChi, player.chi + 5);
+      player.ult = Math.min(player.maxUlt, player.ult + 6);
+      player.comboCount++;
+      player.comboTimer = 95;
+      hitstop = e.isBoss || e.isElite ? 4 : 3;
+      shakeT = 5; shakeMag = e.isBoss ? 3 : 2;
+      spawnBurst(e.x, e.y - 20, FIGHTERS[curChar].vfxPal, 5);
+      spawnFloat(e.x, e.y - 38, String(dmg), e.poise <= 0 ? '#ffea70' : '#fff');
+
+      if (e.hp <= 0) {
+        e.hp = 0; e.dead = true; e.deadT = 55; e.state = 'down'; e.pose = 'down';
+        e.vx = kbX * 1.3; e.vz = 3.2;
+        player.souls += e.isBoss ? 500 : (e.isElite ? 150 : 35);
+        if (e.dropsRamen) {
+          pickups.push({ kind: 'ramen', x: e.x, y: e.y, t: 600 });
+          spawnFloat(e.x, e.y - 48, 'HEAL RAMEN!', '#88ff98');
+        }
+        if (e.isBoss) {
+          victory = true;
+          bannerTxt = 'BOSS KAZUCHI DEFEATED!';
+          bannerT = 240;
+          shakeT = 24; shakeMag = 5;
+        }
+        return;
+      }
+
+      if (e.isBoss && !e.phase2 && e.hp <= e.maxHp * 0.5) {
+        e.phase2 = true;
+        e.poise = e.maxPoise;
+        e.state = 'roar'; e.pose = 'roar'; e.stateT = 36;
+        bannerTxt = 'PHASE 2: BLACKOUT NEON-GLAIVE!';
+        bannerT = 110;
+        shakeT = 14; shakeMag = 4;
+        spawnBurst(e.x, e.y - 28, 'CYAN', 12);
+        return;
+      }
+      if (e.isElite && !e.enraged && e.hp <= e.maxHp * 0.5) {
+        e.enraged = true;
+        e.poise = e.maxPoise;
+        e.state = 'roar'; e.pose = 'roar'; e.stateT = 32;
+        spawnFloat(e.x, e.y - 52, 'ENRAGED!', '#ff6840');
+        return;
+      }
+
+      if (e.poise <= 0) {
+        e.poise = e.maxPoise;
+        e.state = 'hurt'; e.pose = 'hurt'; e.stateT = e.isBoss ? 22 : 28;
+        e.vx = kbX;
+        if (launchVz > 0 && !e.isBoss) e.vz = launchVz;
+        spawnFloat(e.x, e.y - 50, 'STAGGER!', '#ffea70');
+      } else if (!e.isBoss && !e.isElite) {
+        e.vx = kbX * 0.45; // light pushback on normal hits
+        if (e.state !== 'atk_active' && e.state !== 'atk_windup') {
+          e.state = 'hurt'; e.pose = 'hurt'; e.stateT = 14;
+        }
+      }
+    }
+
+    function applyHitToPlayer(dmg, kbX) {
+      if (player.invuln > 0 || player.state === 'down') return;
+      player.hp = Math.max(0, player.hp - dmg);
+      player.ult = Math.min(player.maxUlt, player.ult + 8);
+      player.hurtT = 16;
+      player.invuln = 34;
+      player.flash = 8;
+      player.vx = kbX;
+      player.state = 'hurt';
+      player.phasing = false;
+      shakeT = 8; shakeMag = 3;
+      spawnFloat(player.x, player.y - 42, '-' + dmg, '#ff5868');
+      if (player.hp <= 0) {
+        spawnFloat(player.x, player.y - 54, 'RESPAWN AT BONFIRE', '#ffea70');
+        loadSegment(checkpoint.seg, false);
+        player.x = checkpoint.x; player.y = checkpoint.y;
+      }
+    }
+
+    // Soft 2.5D (x, y) Entity Anti-Overlap Pushbox
+    function resolveEntitySeparation() {
+      const actors = [];
+      if (!player.phasing && player.z < 12) actors.push({ e: player, isPlayer: true });
+      for (const en of enemies) {
+        if (!en.dead && en.z < 12 && en.state !== 'disguise') actors.push({ e: en, isPlayer: false });
+      }
+      for (let i = 0; i < actors.length; i++) {
+        for (let j = i + 1; j < actors.length; j++) {
+          const A = actors[i].e, B = actors[j].e;
+          const dx = B.x - A.x;
+          const dy = B.y - A.y;
+          const minDx = (A.radius || 12) + (B.radius || 12);
+          const minDy = 9;
+          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+            const pushX = (minDx - Math.abs(dx)) * 0.22 * (dx >= 0 ? 1 : -1);
+            const pushY = (minDy - Math.abs(dy)) * 0.16 * (dy >= 0 ? 1 : -1);
+            if (!actors[i].isPlayer) { A.x -= pushX; A.y -= pushY; }
+            else { A.x -= pushX * 0.35; }
+            if (!actors[j].isPlayer) { B.x += pushX; B.y += pushY; }
+            else { B.x += pushX * 0.35; }
+          }
+        }
+      }
+    }
+
+    // Input handling
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+      if (!keys[k]) {
+        if (k === 'j') startNormalAttack();
+        else if ((k === 'k' || k === ' ') && player.z <= 0 && player.state !== 'hurt') {
+          player.vz = FIGHTERS[curChar].jumpVz;
+        }
+        else if (k === '1') startSkill(0);
+        else if (k === '2') startSkill(1);
+        else if (k === '3') startSkill(2);
+        else if (k === '4') startSkill(3);
+        else if (k === 'q') {
+          const next = playableIds[(playableIds.indexOf(curChar) + 1) % playableIds.length];
+          switchFighter(next);
+        }
+        else if (k === 'r') loadSegment(curSegIdx, false);
+      }
+      keys[k] = true;
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    function switchFighter(cid) {
+      curChar = cid;
+      document.querySelectorAll('[data-char]').forEach(b => b.classList.toggle('active', b.dataset.char === cid));
+      player.state = 'idle'; player.phasing = false;
+      spawnBurst(player.x, player.y - 20, FIGHTERS[curChar].vfxPal, 8);
+      spawnFloat(player.x, player.y - 44, FIGHTERS[curChar].name, FIGHTERS[curChar].accent);
+    }
+
+    document.querySelectorAll('[data-char]').forEach(b => b.addEventListener('click', () => switchFighter(b.dataset.char)));
+    document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => loadSegment(Number(b.dataset.seg), true)));
+    document.getElementById('btn-lv1').addEventListener('click', () => setLv(1));
+    document.getElementById('btn-lv5').addEventListener('click', () => setLv(5));
+    document.getElementById('btn-lv12').addEventListener('click', () => setLv(12));
+    document.getElementById('btn-ult').addEventListener('click', () => { player.ult = player.maxUlt; spawnFloat(player.x, player.y - 44, 'ULT FULL!', '#ffea70'); });
+    document.getElementById('btn-reset').addEventListener('click', () => loadSegment(curSegIdx, false));
+    function setLv(lv) {
+      skillLv = lv;
+      ['btn-lv1','btn-lv5','btn-lv12'].forEach(id => document.getElementById(id).classList.toggle('active', id === 'btn-lv' + lv));
+    }
+
+    function step() {
+      tick++;
+      if (bannerT > 0) bannerT--;
+      if (shakeT > 0) shakeT--;
+      if (ultFreeze > 0) { ultFreeze--; return; }
+      if (hitstop > 0) { hitstop--; return; }
+
+      const seg = getSeg();
+      const f = FIGHTERS[curChar];
+
+      // Bonfire check (walk near to kindle, heal & save checkpoint)
+      for (const bf of MAP_DATA.bonfires) {
+        if (bf.seg !== curSegIdx) continue;
+        if (Math.hypot(player.x - bf.x, player.y - bf.y) < 26) {
+          if (!litBonfires.has(bf.id)) {
+            litBonfires.add(bf.id);
+            player.hp = player.maxHp;
+            player.chi = player.maxChi;
+            checkpoint = { seg: curSegIdx, x: bf.x + 12, y: bf.y };
+            bannerTxt = bf.label + ' KINDLED!';
+            bannerT = 95;
+            spawnBurst(bf.x, bf.y - 16, 'GOLD', 10);
+            spawnFloat(bf.x, bf.y - 36, 'FULL HEAL + SAVE', '#ffea70');
+          } else if (player.hp < player.maxHp && tick % 25 === 0) {
+            player.hp = Math.min(player.maxHp, player.hp + 15);
+            spawnFloat(player.x, player.y - 40, '+15 HP', '#88ff98');
+          }
+        }
+      }
+
+      // Wave trigger check
+      if (waveLockX === null && nextWaveIdx < segWaves.length) {
+        const w = segWaves[nextWaveIdx];
+        if (camX >= w.lockX || seg.type === 'ELEVATOR') {
+          waveLockX = w.lockX;
+          for (const sp of w.enemies) {
+            const rb = getRoadBounds(seg, sp.x);
+            const sy = Math.max(rb.top + 8, Math.min(rb.bot - 6, sp.y));
+            enemies.push(makeEnemy(sp.kind, sp.x, sy));
+          }
+          nextWaveIdx++;
+          if (w.boss_wave) { bannerTxt = 'BOSS: KAZUCHI THUNDER-DRUMMER!'; bannerT = 110; }
+        }
+      }
+
+      // Unlock wave when all enemies defeated
+      if (waveLockX !== null && enemies.every(e => e.dead)) {
+        waveLockX = null;
+        if (seg.type === 'ELEVATOR' && nextWaveIdx < segWaves.length) {
+          elevFloor = Math.min(4, elevFloor + 2);
+          bannerTxt = 'ELEVATOR RISING — FLOOR ' + elevFloor;
+          bannerT = 70;
+        }
+      }
+
+      // Elevator scroll visual
+      if (seg.type === 'ELEVATOR') {
+        const targetScroll = (elevFloor - 1) * 78;
+        elevScroll += (targetScroll - elevScroll) * 0.05;
+      }
+
+      // Skybridge gantry crane hazard
+      if (seg.type === 'BRIDGE_HAZARD') {
+        if (craneState === 'patrol') {
+          craneX += craneDir * 1.1;
+          if (craneX < 245) craneDir = 1;
+          if (craneX > 430) craneDir = -1;
+          if (Math.abs(player.x - craneX) < 34 && tick % 90 === 0) { craneState = 'warn'; craneT = 40; }
+        } else if (craneState === 'warn') {
+          craneT--;
+          if (craneT <= 0) { craneState = 'slam'; craneT = 14; shakeT = 8; shakeMag = 3; }
+        } else if (craneState === 'slam') {
+          craneT--;
+          if (craneT === 10) {
+            if (Math.abs(player.x - craneX) < 26 && player.z < 18) applyHitToPlayer(20, -2.5);
+            for (const en of enemies) {
+              if (!en.dead && Math.abs(en.x - craneX) < 30) applyHitToEnemy(en, 35, 80, 2.5, 2.8);
+            }
+          }
+          if (craneT <= 0) craneState = 'patrol';
+        }
+      }
+
+      // Player timers
+      if (player.invuln > 0) player.invuln--;
+      if (player.flash > 0) player.flash--;
+      if (player.comboWindow > 0) player.comboWindow--;
+      if (player.postJ3Pause > 0) player.postJ3Pause--;
+      if (player.comboTimer > 0) { player.comboTimer--; if (player.comboTimer === 0) player.comboCount = 0; }
+      if (tick % 3 === 0) player.chi = Math.min(player.maxChi, player.chi + 0.5);
+
+      // Player movement & combat state
+      if (player.state === 'hurt') {
+        player.hurtT--;
+        player.x += player.vx; player.vx *= 0.85;
+        if (player.hurtT <= 0) player.state = 'idle';
+      } else if (player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') {
+        const anim = player.anim;
+        if (anim && anim.frames && anim.frames.length) {
+          player.fTick++;
+          const dur = Math.max(2, Math.round((anim.frames[player.fIdx].dur || 5) * 0.85));
+          if (player.fTick >= dur) {
+            player.fTick = 0;
+            player.fIdx++;
+            if (player.fIdx >= anim.frames.length) {
+              if (player.state === 'atk' && player.comboStep === 3) player.postJ3Pause = 17;
+              player.state = 'idle'; player.phasing = false;
+            }
+          }
+          // Active hit window on mid-to-late frames
+          const active = player.fIdx >= 1 && player.fIdx <= Math.max(1, anim.frames.length - 1);
+          if (active) {
+            const isSkill = player.state === 'skill';
+            const sc = isSkill ? skillScale() : 1;
+            const baseReach = isSkill ? (58 * Math.min(1.9, sc)) : (44 + f.weaponBonusReach);
+            const dmg = isSkill ? Math.round((player.skillType === 'ult' ? 75 : 34) * sc) : (player.comboStep === 3 ? 26 : 16);
+            const poiseDmg = isSkill ? Math.round((player.skillType === 'ult' ? 180 : 55) * sc) : (player.comboStep === 3 ? 40 : 18);
+            const launchVz = (player.skillType === 'upper' || player.comboStep === 3) ? 4.2 : 0;
+
+            for (const en of enemies) {
+              if (en.dead || player.hitSet.has(en)) continue;
+              const dx = (en.x - player.x) * player.face;
+              const dy = Math.abs(en.y - player.y);
+              if (dx >= -14 && dx <= baseReach && dy <= 22) {
+                player.hitSet.add(en);
+                applyHitToEnemy(en, dmg, poiseDmg, player.face * (player.comboStep === 3 || isSkill ? 3.2 : 1.4), launchVz);
+              }
+            }
+            // Reflect Boss Kazuchi thunder orbs!
+            for (const p of projectiles) {
+              if (p.from === 'enemy' && p.reflectable) {
+                const dx = (p.x - player.x) * player.face;
+                if (dx >= -10 && dx <= baseReach + 10 && Math.abs(p.y - (player.y - 16)) < 26) {
+                  p.from = 'player'; p.vx = -p.vx * 1.45; p.dmg = 55; p.poiseDmg = 140; p.pal = 'GOLD';
+                  spawnFloat(p.x, p.y - 12, 'REFLECT!', '#ffea70');
+                  hitstop = 4;
+                }
+              }
+            }
+          }
+        } else {
+          player.state = 'idle'; player.phasing = false;
+        }
+        player.x += player.vx; player.vx *= 0.84;
+      } else {
+        let mx = 0, my = 0;
+        if (keys['a'] || keys['arrowleft']) mx -= 1;
+        if (keys['d'] || keys['arrowright']) mx += 1;
+        if (keys['w'] || keys['arrowup']) my -= 1;
+        if (keys['s'] || keys['arrowdown']) my += 1;
+        if (mx !== 0) player.face = mx > 0 ? 1 : -1;
+        player.x += mx * f.walkSpd;
+        player.y += my * (f.walkSpd * 0.68);
+        player.state = (mx !== 0 || my !== 0) ? 'walk' : 'idle';
+      }
+
+      // Vertical jump physics
+      if (player.z > 0 || player.vz !== 0) {
+        player.z += player.vz;
+        player.vz -= f.grav;
+        if (player.z <= 0) { player.z = 0; player.vz = 0; }
+      }
+
+      // Skybridge chasm gap check
+      if (isOverGap(seg, player.x) && player.z <= 1) {
+        applyHitToPlayer(25, -2.5);
+        player.x = seg.gap_x0 - 14;
+        spawnFloat(player.x, player.y - 40, 'CHASM FALL!', '#ff5868');
+      }
+
+      // Clamp player to segment & wave lock
+      const minX = waveLockX !== null ? waveLockX + 12 : 12;
+      const maxX = waveLockX !== null ? Math.min(seg.width - 12, waveLockX + W - 12) : seg.width - 12;
+      player.x = Math.max(minX, Math.min(maxX, player.x));
+      const prb = getRoadBounds(seg, player.x);
+      player.y = Math.max(prb.top + 4, Math.min(prb.bot - 2, player.y));
+
+      // Advance to next segment at right edge when wave is clear
+      if (waveLockX === null && nextWaveIdx >= segWaves.length && player.x >= seg.width - 16 && curSegIdx < MAP_DATA.segments.length - 1) {
+        loadSegment(curSegIdx + 1, true);
+        return;
+      }
+
+      // Update enemies
+      for (const en of enemies) {
+        if (en.flash > 0) en.flash--;
+        if (en.z > 0 || en.vz !== 0) {
+          en.z += en.vz; en.vz -= 0.28;
+          if (en.z <= 0) { en.z = 0; en.vz = 0; }
+        }
+        if (en.dead) {
+          en.x += en.vx; en.vx *= 0.88;
+          en.deadT--;
+          continue;
+        }
+        const dx = player.x - en.x;
+        const dy = player.y - en.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (en.state === 'disguise') {
+          en.pose = 'idle';
+          if (dist < 88) {
+            en.state = 'idle';
+            spawnFloat(en.x, en.y - 44, 'MIMIC AMBUSH!', '#ffea70');
+            spawnBurst(en.x, en.y - 18, 'CYAN', 6);
+          }
+          continue;
+        }
+        if (en.state === 'hurt' || en.state === 'roar') {
+          en.x += en.vx; en.vx *= 0.84;
+          en.stateT--;
+          if (en.stateT <= 0) en.state = 'idle';
+          continue;
+        }
+        if (en.state === 'atk_windup') {
+          en.stateT--;
+          if (en.stateT <= 0) {
+            en.state = 'atk_active';
+            en.hitPlayer = false;
+            en.stateT = en.isBoss ? 20 : 16;
+            // Choose active pose & spawn projectiles if ranged/boss
+            if (en.kind === 'EN_VEND_MIMIC') {
+              if (en.atkKind === 'shoot') {
+                en.pose = 'shoot';
+                projectiles.push({ from: 'enemy', kind: 'can', x: en.x + en.face * 18, y: en.y - 16, vx: en.face * 3.1, vy: 0, dmg: 14, radius: 9, pal: 'GOLD', t: 75 });
+              } else { en.pose = 'chomp'; en.vx = en.face * 3.2; }
+            } else if (en.kind === 'EN_NEON_BRUISER') {
+              en.pose = en.atkKind === 'slam' ? 'slam' : 'swing';
+              if (en.atkKind === 'slam') spawnBurst(en.x + en.face * 24, en.y - 6, 'CYAN', 6);
+            } else if (en.kind === 'EN_DUMPSTER_HULK') {
+              if (en.atkKind === 'toss') {
+                en.pose = 'toss';
+                projectiles.push({ from: 'enemy', kind: 'dumpster', x: en.x + en.face * 20, y: en.y - 12, vx: en.face * 2.6, vy: 0, dmg: 22, radius: 14, pal: 'GOLD', t: 85, jumpable: true });
+              } else { en.pose = 'ram'; en.vx = en.face * 3.8; }
+            } else if (en.kind === 'EN_RAMEN_PYRO') {
+              en.pose = en.atkKind === 'flame' ? 'flame' : 'ladle';
+            } else if (en.kind === 'ENEMY_SHINOBI') {
+              en.pose = en.atkKind === 'throw' ? 'throw' : 'slash';
+              if (en.atkKind === 'throw') projectiles.push({ from: 'enemy', kind: 'kunai', x: en.x + en.face * 14, y: en.y - 18, vx: en.face * 3.8, vy: 0, dmg: 12, radius: 7, pal: 'GOLD', t: 65 });
+              else en.vx = en.face * 2.8;
+            } else if (en.kind === 'ENEMY_BULWARK') {
+              en.pose = 'slam'; en.vx = en.face * 2.0;
+            } else if (en.kind === 'ELITE_ONI') {
+              en.pose = en.atkKind === 'charge' ? 'charge' : 'slam';
+              if (en.atkKind === 'charge') en.vx = en.face * 4.0;
+              else { shakeT = 10; shakeMag = 3; spawnBurst(en.x + en.face * 20, en.y - 6, 'GOLD', 8); }
+            } else if (en.kind === 'BOSS_KAZUCHI') {
+              if (en.atkKind === 'roar') {
+                en.pose = 'roar';
+                projectiles.push({ from: 'enemy', kind: 'thunder_orb', x: en.x + en.face * 18, y: en.y - 24, vx: en.face * 2.7, vy: -0.25, dmg: 22, radius: 11, pal: 'CYAN', t: 95, reflectable: true });
+                projectiles.push({ from: 'enemy', kind: 'thunder_orb', x: en.x + en.face * 18, y: en.y - 14, vx: en.face * 2.7, vy: 0.25, dmg: 22, radius: 11, pal: 'CYAN', t: 95, reflectable: true });
+              } else if (en.atkKind === 'glaive') {
+                en.pose = 'glaive'; en.vx = en.face * 3.4; shakeT = 7; shakeMag = 3;
+              } else {
+                en.pose = 'slam'; shakeT = 10; shakeMag = 4;
+                projectiles.push({ from: 'enemy', kind: 'shockwave', x: en.x + en.face * 24, y: en.y - 6, vx: en.face * 3.0, vy: 0, dmg: 24, radius: 14, pal: 'CYAN', t: 65, jumpable: true });
+              }
+            }
+          }
+          continue;
+        }
+        if (en.state === 'atk_active') {
+          en.x += en.vx; en.vx *= 0.86;
+          en.stateT--;
+          const reach = en.kind === 'BOSS_KAZUCHI' ? 68 : (en.kind === 'EN_NEON_BRUISER' ? 54 : (en.kind === 'EN_RAMEN_PYRO' && en.pose === 'flame' ? 64 : 42));
+          if (!en.hitPlayer && Math.abs(player.y - en.y) < 18 && (player.x - en.x) * en.face > -8 && (player.x - en.x) * en.face < reach && player.z < 18) {
+            en.hitPlayer = true;
+            applyHitToPlayer(en.dmg, en.face * 2.8);
+          }
+          if (en.stateT <= 0) { en.state = 'idle'; en.cd = en.isBoss ? 36 : 48; }
+          continue;
+        }
+
+        // Approach & decide attack
+        en.face = dx >= 0 ? 1 : -1;
+        if (en.cd > 0) en.cd--;
+        const desiredDist = en.atkRange * 0.82;
+        if (Math.abs(dx) > desiredDist || Math.abs(dy) > 14) {
+          en.pose = (tick >> 3) & 1 ? 'walk' : 'idle';
+          en.x += Math.sign(dx) * en.spd;
+          en.y += Math.sign(dy) * (en.spd * 0.65);
+        } else {
+          en.pose = 'idle';
+          if (en.cd <= 0) {
+            en.state = 'atk_windup';
+            en.stateT = en.isBoss ? 24 : 20;
+            if (en.kind === 'BOSS_KAZUCHI') {
+              const r = Math.random();
+              en.atkKind = (en.phase2 && r < 0.45) ? 'glaive' : (r < 0.72 ? 'slam' : 'roar');
+              en.pose = en.atkKind === 'roar' ? 'roar' : 'windup';
+            } else if (en.kind === 'EN_VEND_MIMIC') {
+              en.atkKind = Math.abs(dx) > 48 ? 'shoot' : 'chomp';
+              en.pose = en.atkKind === 'shoot' ? 'windup' : 'crouch';
+            } else if (en.kind === 'EN_NEON_BRUISER') {
+              en.atkKind = Math.random() < 0.5 ? 'swing' : 'slam';
+              en.pose = en.atkKind === 'slam' ? 'lift' : 'windup';
+            } else if (en.kind === 'EN_DUMPSTER_HULK') {
+              en.atkKind = Math.abs(dx) > 52 ? 'toss' : 'ram';
+              en.pose = en.atkKind === 'toss' ? 'lift' : 'windup';
+            } else if (en.kind === 'EN_RAMEN_PYRO') {
+              en.atkKind = Math.abs(dx) > 36 ? 'flame' : 'ladle';
+              en.pose = en.atkKind === 'flame' ? 'windup' : 'ladle_up';
+            } else if (en.kind === 'ELITE_ONI') {
+              en.atkKind = Math.abs(dx) > 48 ? 'charge' : 'slam';
+              en.pose = en.atkKind === 'charge' ? 'crouch' : 'windup';
+            } else if (en.kind === 'ENEMY_SHINOBI') {
+              en.atkKind = Math.abs(dx) > 46 ? 'throw' : 'slash';
+              en.pose = en.atkKind === 'throw' ? 'flip' : 'dive';
+            } else {
+              en.atkKind = 'slam'; en.pose = 'windup';
+            }
+          }
+        }
+        // Keep enemy on road (and allow Elevator Ring-Out!)
+        const erb = getRoadBounds(seg, en.x);
+        en.y = Math.max(erb.top + 4, Math.min(erb.bot - 2, en.y));
+        if (seg.type === 'ELEVATOR' && (en.x < 26 || en.x > seg.width - 26)) {
+          if (en.x < 26 && railL > 0) { railL--; en.x = 30; spawnFloat(30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
+          else if (en.x > seg.width - 26 && railR > 0) { railR--; en.x = seg.width - 30; spawnFloat(seg.width - 30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
+          else { en.hp = 0; en.dead = true; en.deadT = 15; spawnFloat(en.x, en.y - 30, 'RING OUT!', '#ffea70'); }
+        } else {
+          en.x = Math.max(14, Math.min(seg.width - 14, en.x));
+        }
+      }
+      enemies = enemies.filter(e => !e.dead || e.deadT > 0);
+
+      // Soft 2.5D Anti-Overlap Pushbox!
+      resolveEntitySeparation();
+
+      // Projectiles
+      for (const p of projectiles) {
+        p.x += p.vx; p.y += p.vy; p.t--;
+        if (p.from === 'player') {
+          for (const en of enemies) {
+            if (!en.dead && Math.hypot(p.x - en.x, p.y - (en.y - 18)) < p.radius + en.radius) {
+              applyHitToEnemy(en, p.dmg, p.poiseDmg || 35, Math.sign(p.vx) * 2.5, 0);
+              p.t = 0;
+            }
+          }
+        } else {
+          if (Math.hypot(p.x - player.x, p.y - (player.y - 16)) < p.radius + 11) {
+            if (p.jumpable && player.z > 14) continue;
+            applyHitToPlayer(p.dmg, Math.sign(p.vx) * 2.6);
+            p.t = 0;
+          }
+        }
+      }
+      projectiles = projectiles.filter(p => p.t > 0);
+
+      // Pickups (Healing Ramen Bowl)
+      for (const pk of pickups) {
+        pk.t--;
+        if (Math.hypot(player.x - pk.x, player.y - pk.y) < 18) {
+          player.hp = Math.min(player.maxHp, player.hp + 40);
+          spawnFloat(player.x, player.y - 44, '+40 HP RAMEN!', '#88ff98');
+          pk.t = 0;
+        }
+      }
+      pickups = pickups.filter(p => p.t > 0);
+
+      // VFX & Floats
+      for (const v of vfx) {
+        if (v.vx) v.x += v.vx;
+        if (v.vy) { v.y += v.vy; v.vy += 0.12; }
+        v.t--;
+      }
+      vfx = vfx.filter(v => v.t > 0);
+      for (const fl of floats) { fl.y -= 0.45; fl.t--; }
+      floats = floats.filter(fl => fl.t > 0);
+
+      // Smooth camera tracking inside panoramic panel
+      const targetCamX = waveLockX !== null ? waveLockX : Math.max(0, Math.min(seg.width - W, player.x - W * 0.40));
+      camX += (targetCamX - camX) * 0.14;
+      const targetCamY = seg.type === 'ELEVATOR'
+        ? Math.max(0, Math.min(seg.height - PLAY_H, seg.height - PLAY_H - elevScroll))
+        : Math.max(0, Math.min(seg.height - PLAY_H, player.y - PLAY_H * 0.78));
+      camY += (targetCamY - camY) * 0.14;
+    }
+
+    function render() {
+      const seg = getSeg();
+      const sx = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
+      const sy = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
+      const ox = Math.round(camX) + sx;
+      const oy = Math.round(camY) + sy;
+
+      ctx.fillStyle = '#090b12';
+      ctx.fillRect(0, 0, W, H);
+
+      // Draw panoramic 16-bit GBA stage panel!
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, PLAY_H);
+      ctx.clip();
+
+      const panel = PANEL_IMGS[seg.id];
+      if (panel) ctx.drawImage(panel, -ox, -oy);
+
+      if (ultFreeze > 0) {
+        ctx.fillStyle = 'rgba(8, 4, 22, 0.58)';
+        ctx.fillRect(0, 0, W, PLAY_H);
+      }
+
+      // Draw Bonfire glow indicators
+      for (const bf of MAP_DATA.bonfires) {
+        if (bf.seg !== curSegIdx) continue;
+        const bx = Math.round(bf.x - ox), by = Math.round(bf.y - oy);
+        const lit = litBonfires.has(bf.id);
+        drawVfxSprite('fire_flame', lit ? 'GOLD' : 'CYAN', bx, by - 12, false, 0.55, 0.55);
+        if (!lit) drawText(bx - 18, by - 32, 'BONFIRE', '#ffea70');
+      }
+
+      // Draw Skybridge Gantry Crane warning/beam
+      if (seg.type === 'BRIDGE_HAZARD' && craneState !== 'patrol') {
+        const cx = Math.round(craneX - ox);
+        ctx.fillStyle = craneState === 'warn' ? 'rgba(255,60,60,0.35)' : 'rgba(255,210,80,0.75)';
+        ctx.fillRect(cx - 18, 0, 36, PLAY_H);
+        if (craneState === 'warn') drawText(cx - 14, 48, 'CRANE!', '#ff5858');
+      }
+
+      // Draw Pickups
+      for (const pk of pickups) {
+        const px = Math.round(pk.x - ox), py = Math.round(pk.y - oy);
+        ctx.fillStyle = '#f8f0dc'; ctx.fillRect(px - 6, py - 6, 12, 6);
+        ctx.fillStyle = '#d83030'; ctx.fillRect(px - 5, py - 3, 10, 2);
+        ctx.fillStyle = '#ffd850'; ctx.fillRect(px - 4, py - 7, 8, 2);
+      }
+
+      // Depth-sorted entities (player + enemies)
+      const drawList = [{ kind: 'player', y: player.y }];
+      for (const en of enemies) drawList.push({ kind: 'enemy', en, y: en.y });
+      drawList.sort((a, b) => a.y - b.y);
+
+      for (const item of drawList) {
+        if (item.kind === 'player') {
+          const f = FIGHTERS[curChar];
+          let frame = f.idleFrame();
+          if (player.state === 'walk') frame = f.walkFrames()[(tick >> 3) & 1];
+          else if ((player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') && player.anim) {
+            frame = player.anim.frames[Math.min(player.fIdx, player.anim.frames.length - 1)];
+          }
+          const px = Math.round(player.x - ox), py = Math.round(player.y - oy);
+          // Ground shadow locked strictly to character foot center
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(px - 10, py - 2, 20, 4);
+
+          if (frame && frame.rows) {
+            const pal = player.flash > 0 ? flashPal : charPal16[curChar];
+            const flip = player.face < 0;
+            const sc = getSpriteCanvas(frame.rows, pal, flip, 'P_' + curChar + (player.flash > 0 ? 'W' : ''));
+            const ax = flip ? (sc.width - (frame.anchor_x || Math.floor(sc.width / 2))) : (frame.anchor_x || Math.floor(sc.width / 2));
+            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z));
+          }
+        } else {
+          const en = item.en;
+          const spr = ENEMY_SPRITES[en.kind];
+          if (!spr) continue;
+          const pData = spr.poses[en.pose] || spr.poses.idle;
+          const ex = Math.round(en.x - ox), ey = Math.round(en.y - oy);
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(ex - en.radius, ey - 2, en.radius * 2, 4);
+          const pal = en.flash > 0 ? flashPal : spr.palette16;
+          const flip = en.face < 0;
+          const sc = getSpriteCanvas(pData.rows, pal, flip, 'E_' + en.kind + (en.flash > 0 ? 'W' : ''));
+          const ax = flip ? (sc.width - (pData.anchor_x || Math.floor(sc.width / 2))) : (pData.anchor_x || Math.floor(sc.width / 2));
+          ctx.drawImage(sc, Math.round(ex - ax), Math.round(ey - sc.height - en.z));
+
+          // Compact HP + Poise bar above active enemies (non-boss)
+          if (!en.dead && !en.isBoss && en.state !== 'disguise') {
+            const bw = en.isElite ? 34 : 24;
+            ctx.fillStyle = '#0a0c12'; ctx.fillRect(ex - bw / 2 - 1, ey - sc.height - 8, bw + 2, 5);
+            ctx.fillStyle = en.isElite ? '#ff7030' : '#e03848';
+            ctx.fillRect(ex - bw / 2, ey - sc.height - 7, Math.round(bw * (en.hp / en.maxHp)), 2);
+            ctx.fillStyle = '#ffea70';
+            ctx.fillRect(ex - bw / 2, ey - sc.height - 4, Math.round(bw * Math.max(0, en.poise / en.maxPoise)), 1);
+          }
+        }
+      }
+
+      // Projectiles
+      for (const p of projectiles) {
+        const px = Math.round(p.x - ox), py = Math.round(p.y - oy);
+        if (p.kind === 'dumpster') {
+          ctx.fillStyle = '#242a34'; ctx.fillRect(px - 12, py - 9, 24, 16);
+          ctx.fillStyle = '#526278'; ctx.fillRect(px - 10, py - 7, 20, 12);
+          ctx.fillStyle = '#f8c830'; ctx.fillRect(px - 9, py - 2, 18, 3);
+        } else if (p.kind === 'can') {
+          ctx.fillStyle = '#d82834'; ctx.fillRect(px - 4, py - 3, 8, 6);
+          ctx.fillStyle = '#fff080'; ctx.fillRect(px - 2, py - 2, 4, 2);
+        } else {
+          drawVfxSprite(p.kind === 'shockwave' ? 'fire_wave' : 'energy_orb', p.pal || 'CYAN', px, py, p.vx < 0, 0.75, 0.75);
+        }
+      }
+
+      // VFX (including SHION's extended katana J slash arc!)
+      for (const v of vfx) {
+        const vx = Math.round(v.x - ox), vy = Math.round(v.y - oy);
+        if (v.kind === 'shion_slash') {
+          drawVfxSprite('slash_wide', 'CYAN', vx, vy, v.face < 0, 1.15, 0.85);
+        } else {
+          drawVfxSprite('hit_spark', v.pal || 'GOLD', vx, vy, false, 0.45, 0.45);
+        }
+      }
+
+      // Floating numbers
+      for (const fl of floats) {
+        drawText(fl.x - ox - fl.text.length * 3, fl.y - oy, fl.text, fl.color);
+      }
+
+      // GO >>> arrow when wave clear
+      if (waveLockX === null && nextWaveIdx >= segWaves.length && curSegIdx < MAP_DATA.segments.length - 1 && ((tick >> 4) & 1)) {
+        drawText(W - 44, 22, 'GO>>>', '#ffea70');
+      }
+
+      // Boss HP + Poise Banner at top of screen
+      const boss = enemies.find(e => e.isBoss && !e.dead);
+      if (boss) {
+        ctx.fillStyle = 'rgba(10,12,20,0.85)'; ctx.fillRect(40, 6, 240, 18);
+        drawText(44, 8, boss.name + (boss.phase2 ? ' [P2]' : ''), '#7ce8ff');
+        ctx.fillStyle = '#241420'; ctx.fillRect(44, 16, 232, 4);
+        ctx.fillStyle = '#24d4f8'; ctx.fillRect(44, 16, Math.round(232 * (boss.hp / boss.maxHp)), 4);
+        ctx.fillStyle = '#ffea70'; ctx.fillRect(44, 21, Math.round(232 * Math.max(0, boss.poise / boss.maxPoise)), 2);
+      }
+
+      // Segment / Boss Banner
+      if (bannerT > 0) {
+        ctx.fillStyle = 'rgba(8, 10, 18, 0.78)';
+        ctx.fillRect(0, 34, W, 15);
+        drawText(Math.max(6, Math.round((W - bannerTxt.length * 6) / 2)), 38, bannerTxt, '#ffea70');
+      }
+      ctx.restore();
+
+      // Bottom 28px GBA HUD Strip
+      ctx.fillStyle = '#0e111a'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
+      ctx.fillStyle = '#2b344c'; ctx.fillRect(0, PLAY_H, W, 1);
+
+      const f = FIGHTERS[curChar];
+      drawText(6, PLAY_H + 3, f.name, f.accent);
+      // HP bar
+      ctx.fillStyle = '#26141a'; ctx.fillRect(6, PLAY_H + 12, 86, 5);
+      ctx.fillStyle = '#e83848'; ctx.fillRect(6, PLAY_H + 12, Math.round(86 * (player.hp / player.maxHp)), 5);
+      // CHI bar
+      ctx.fillStyle = '#122230'; ctx.fillRect(6, PLAY_H + 19, 86, 4);
+      ctx.fillStyle = '#40d8ff'; ctx.fillRect(6, PLAY_H + 19, Math.round(86 * (player.chi / player.maxChi)), 4);
+      // ULT bar
+      ctx.fillStyle = '#261830'; ctx.fillRect(98, PLAY_H + 12, 54, 5);
+      ctx.fillStyle = player.ult >= player.maxUlt ? '#ffea70' : '#c050ff';
+      ctx.fillRect(98, PLAY_H + 12, Math.round(54 * (player.ult / player.maxUlt)), 5);
+      drawText(98, PLAY_H + 3, player.ult >= player.maxUlt ? 'ULT RDY!' : 'ULT', '#ffea70');
+
+      drawText(162, PLAY_H + 3, 'SEG ' + (curSegIdx + 1) + '/6', '#88e8ff');
+      drawText(162, PLAY_H + 13, 'SOULS:' + player.souls, '#ffea70');
+      if (player.comboCount > 1) drawText(246, PLAY_H + 3, player.comboCount + ' HIT!', '#ff9040');
+      drawText(246, PLAY_H + 13, 'LV.' + skillLv, '#c8d4e8');
+    }
+
+    loadSegment(0, false);
+    statusEl.textContent = 'Ready — 6 panoramic panels, 8 enemy types + Boss Kazuchi!';
+    function loop() { step(); render(); requestAnimationFrame(loop); }
+    requestAnimationFrame(loop);
+  } catch (err) {
+    statusEl.style.color = '#ff6b6b';
+    statusEl.textContent = 'Error: ' + err.message;
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>

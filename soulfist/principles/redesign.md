@@ -104,3 +104,38 @@ All new animations use a **16-color indexed sprite format** (`0` = transparent, 
 - **Per-Character Palette Swaps:** Each character defines their own 15-entry RGB palette (e.g., Kuro maps `G/Y` to violet-crimson flames `#B830E8`/`#F8B8FF` and `D/B/L` to dark charcoal coat; Shion maps `D/B/L` to pale ice-white haori `#8FA8C8`/`#D8E8F8`/`#F6FAFF`).
 - **Lossless Color Reduction:** Switching to 8-color NES or 4-color GB simply swaps the 15-entry palette lookup table in `fb.c` — **zero sprite re-authoring required**.
 - **Scale & Grounding Contract (`docs/pose_design.md`):** Standard grounded height `40 px` (`46 px` overhead / `48 px` towering juggernauts like Gorr), grounded feet on `y = h-4..h-1`, and explicit `anchor_x` (character foot center X) on every keyframe so ground shadows stay rock-solid.
+
+---
+
+## Boss & Elite Design Principles (First Principles — No Hardcoded Tuning)
+
+### Boss Principles
+1. **Identity & Memory ("The 1-Sentence Test"):**
+   - A boss is memorable when a player can describe them a week later in **one vivid sentence** covering both *who they are* and *how you beat them*.
+   - A boss must **belong to its stage** — its silhouette, sound, and moves grow out of the area's theme and architecture. If you could swap its sprite with another boss and the fight feels identical, redesign it.
+2. **Fun ("Active Dialogue, Never Passive Waiting"):**
+   - Fun comes from making meaningful decisions every couple of seconds — not standing in a corner waiting out invulnerable animations.
+   - **Turn Defense Into Offense:** Always give players *active* ways to answer boss attacks (jumping a wave into an air combo, blinking behind a slam, deflecting a projectile back, baiting a charge into a hazard) — not just "walk away until it's safe."
+   - **Risk–Reward Tempo:** Let bold players steal extra hits at real risk, and pay off clean reads with unmistakably juicy punish openings.
+3. **Fair Challenge ("Every Hit Must Feel Like My Fault"):**
+   - **Learnability:** Every dangerous attack has a distinct, consistent cue (pose + sound + space) so a skilled player can theoretically clear the fight without taking a hit, even under-leveled.
+   - **Respect the Boss (Anti-Cheese):** Player grinding should feel powerful (faster clears, wilder skills), never erase the boss in 2 seconds or stunlock them into a helpless dummy.
+   - **Respect the Player:** Zero undodgeable screen-wide taxes, zero instant unseen hits, zero deceptive hitboxes that contradict the art.
+4. **Escalation ("Teach → Test → Twist"):**
+   - Every boss fight should tell a 3-beat story: **Teach** the core moves cleanly → **Test** them in tighter combinations → **Twist** the fight mid-way with a visible shift in weapon, arena, or rules (a climax, not just a longer HP bar).
+5. **Roster Joy:**
+   - Every playable archetype (combo assassin, long-range zoner, heavy bruiser) must have a distinct, valid, fun way to win — never design a boss that only one playstyle enjoys.
+
+### Boss Debugging Principles (Diagnose the Feeling First)
+When playtesting a boss feels off, trace the feeling to its root cause before touching numbers:
+- **"I felt cheated"** → Telegraph was unclear/too late, or the hitbox lied about the visual art.
+- **"I felt bored"** → Too much waiting/invulnerability, or the only answer was passive dodging.
+- **"It felt like a sponge"** → Fight lasted too long without a new twist, tempo shift, or payoff.
+- **"I just mashed and won"** → Boss lacked threat gravity or allowed mindless stunlock/burst skipping.
+- **"I forgot it 5 minutes later"** → Missing a signature visual or interactive hook.
+
+### Elite Principles (How Elites Differ From Mobs & Bosses)
+1. **Sharp Skill-Check, Not a Mini-Boss Drag:** Mobs are combo fuel; Bosses are multi-act set-pieces; Elites are **fast, high-tension skill checks** that snap the player out of autopilot.
+2. **One Unforgettable Twist:** Give an Elite **one sharp, memorable rule** rather than a sprawling boss moveset.
+3. **Crowd Chemistry:** Unlike solo Bosses, Elites share the screen with minions — great Elites **interact with the crowd** (buffing, shielding, hurling, or accidentally smashing their own squad).
+4. **Reward the Hunt:** Defeating an Elite should feel like an exciting payoff (loot/progression burst), making players eager to fight them rather than annoyed to see them.

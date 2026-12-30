@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.89:** **Level 1 Panoramic 16-Bit Stage Panels (`test_maps.html`) + First-Principles Boss & Elite Guide:**
+  - Generated, visually audited, and baked 6 bespoke 16-bit GBA panoramic stage panels (`data/level1_panels/seg1_alley.png`..`seg6_sanctum.png`), eliminating tile-stamp repetition and aligning walkable road/stair/elevator/bridge/courtyard seams in `data/level1_map.json` and `tests/test_maps.html`.
+  - Rewrote Boss & Elite first principles (Identity, Active Dialogue, Fair Challenge, Teach→Test→Twist, Roster Joy, Feeling-First Debugging, Elite Crowd Chemistry) in `principles/redesign.md`.
+  - Queued Area 1's 10 WILD enemies (`#4–#13`), Boss #1 (`BOSS_KAZUCHI`), and Entity Anti-Overlap Pushbox in `todo.md`.
 - **v0.88:** **Level 1 Full-Map Inspector (`test_maps.html`) + Saved Map Layout (`data/level1_map.json`) + 20+ Area Difficulty Scaling Design:**
   - Created `data/level1_map.json` (6 stitched segments, `3,100px` / `9.7` screens total) and `tests/test_maps.html` (pan & zoom map inspector with 320px screen rulers, Z-lane overlay, hazard & Bonfire markers, and 3-theme palette switcher — no character walking).
   - Fixed Segment 1 wave-2 `lockX` (`390 -> 250`) in `tests/test_map_demo.html` so players no longer get blocked at `~1.5` screens.

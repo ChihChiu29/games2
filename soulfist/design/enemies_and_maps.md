@@ -16,6 +16,20 @@
 | `EN_SHINOBI` | **Blink Shinobi** | Charcoal ninja, glowing crimson eyes & scarf (`38px`) | Backflips away from ground mashers, throws spread kunai, then leaps high (`22f` `!` glint) into a fast **diagonal dive-kick**. | Punishes ground-spam! Destroyed by anti-airs (**Oni Blaze**, **Swallow Return**, **Rising Dragon**). |
 | `EN_BULWARK` | **Iron Bulwark** | Heavy riot-armored brute with massive yellow-striped tower shield (`42px`) | **Blocks 100% of frontal basic hits (`CLANK!`)**. Telegraphs (`26f` orange spark) a **shield-bash charge** or **overhead shock-baton slam**. | Forces **behind-enemy blinks** (`Phantom Gale`), **unblockable grabs** (`Dusk Moon`), **phase-through cuts** (`Afterimage Step-Cut`), or **Guard-Break** (`Rising Dragon`). |
 
+#### Area 1 Approved Batch 1 — 10 WILD "Ashen Slums & Rooftops" Mobs (`#4–#13`)
+| ID | Name | Silhouette (`3.5-head GBA`) | Wild Gimmick & Counter-Play |
+|---|---|---|---|
+| `EN_VEND_MIMIC` | **Vending-Machine Mimic** | Disguised cyan street vending machine (`40px`) | Sprouts spider-legs & machine-guns exploding soda cans down the lane; punish while chute jams open. |
+| `EN_NEON_BRUISER` | **Neon Sign-Swinger** | `44px` cyber-yakuza with ripped-off pink kanji neon sign | **`2.2×` weapon reach**; heavy slams leave live sparking electric puddles on wet asphalt. |
+| `EN_DUMPSTER_HULK` | **Dumpster-Toss Hulk** | `44px` alley strongman carrying a full steel dumpster | Hurls rolling dumpster down the lane — jump over OR bat it back with a heavy skill into his own squad! |
+| `EN_RAMEN_PYRO` | **Ramen-Cart Pyro** | Wild-eyed noodle-stall cook pushing a flaming wok cart | Roaring wok-flamethrower (`24f` gas hiss); backstab flips his boiling pot to scorch foes & drop healing ramen! |
+| `EN_PIGEON_SAGE` | **Pigeon-Swarm Sage** | Tattered-coat rooftop eccentric ringed by glowing pigeons | Commands dive-bombing pigeon flocks (floor shadow reticle) + orbiting feather shield scattered by wide AoE. |
+| `EN_SEWER_SNAPPER` | **Manhole Sewer-Snapper** | Rattling street manhole lid with glowing eyes peeking out | Armored vertical chomp ambush from underground, followed by `36f` belly-flop punish window. |
+| `EN_TURBO_BIKER` | **Bōsōzoku Turbo-Biker** | Pompadour punk on flame-spitting street chopper (`52px` wide) | `30f` headlight-beam Z-lane telegraph; anti-air knocks him OFF the bike so the driverless chopper wrecks foes! |
+| `EN_CABLE_GRAPPLE` | **Scaffolding Grappler** | Rooftop acrobat with motorized steel grappling hook | Fires horizontal tether to yank himself into a dropkick or drag you toward gaps; slash taut cable to snap & stun. |
+| `EN_ARCADE_PUNK` | **CRT Arcade-Head Punk** | Delinquent wearing glowing CRT arcade helmet + joystick flails | Visor cycles RGB modes: **RED** armored rush, **BLUE** freeze pulse, **GREEN** ally heal until visor is cracked. |
+| `EN_KASA_PUNK` | **Neon Kasa-Obake** | One-eyed hopping neon vinyl umbrella yokai in geta sandals | Deflects projectiles when closed, suction-tornado spin, and bounces down fire-escape stairs like a pinball! |
+
 ### 1.2 Challenging Elite Monsters (Tough vs. Leveled Players, Yet 100% Fair!)
 **4-Pillar Anti-Cheese Fairness Contract (applies to ALL Elites & Bosses):**
 1. **Persistent, Readable Telegraphs:** Every lethal attack has a fixed `28–44f` visual + ground-zone warning (red charge lane, golden slam ring, pulsing drop reticle). A skilled `Lv.1` player can dodge every hit; a reckless `Lv.40` glass-cannon still gets wrecked if they ignore the warning.

@@ -38,6 +38,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.56 (Cut-Cardboard Combat Slash VFX & Persistent Greyed-Out Map Node Records)
+- **Physical Cut-Cardboard Slash & Combat VFX** (`CombatVfxOverlay.tsx`, `styles.css`): Replaced smooth neon-glowing SVG stroke slashes with multi-layered torn kraft/parchment cardstock blade-rip cutouts, dark ink outlines, offset paper drop-shadows (zero blur radius for faster Adreno 610 rendering), flying cut-paper scraps, and snappy stop-motion pop-up animation across all attack/shield/enemy-hit VFX.
+- **Persistent Map Records for All Cleared Nodes** (`WorldMapScreen.tsx`): Removed the filter that deleted defeated Elites and Bosses from the world map. All discovered/cleared encounters and POIs (minions, elites, bosses, events, treasures, shops, bonfires) now remain permanently on the map, staying greyed out (`opacity: 0.48`, `grayscale(1)`) with their distinct icons when inactive/unrefreshed.
+
 ### Content v4.2.55 (Viewport-Scoped Fog Fix, Zero-Flicker Mask, Two-Tap Reward/Shop Cards & Fight vs Chest Icon Sizing)
 - **Viewport-Scoped Fog Mask (`WorldMapScreen.tsx`):** Fixed messed-up fog on map resume and occasional Android WebView flickers by setting explicit `maskUnits="userSpaceOnUse"` on `#worldFogMask` and scoping both the mask and mist rects to the active camera viewport (`~50×` less GPU mask memory, eliminating Adreno 610 tile-cache eviction).
 - **Two-Tap Touch Card Rewards & Shop (`SpoilsStage.tsx`, `OverlayScreens.tsx`):** Post-battle/treasure card rewards and Hollow Peddler shop cards now require two taps on touch devices (1st tap highlights/raises with `Tap again to take` / `Tap again to buy`, 2nd tap confirms; desktop mouse stays 1-click).

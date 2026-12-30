@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Usage:
-#   ./scripts/build.sh           # Runs tests, builds OTA bundle (ota/v1/) AND stable Shell APK (release/soulslay_shell_v<VERSION>.apk)
+#   ./scripts/build.sh           # Runs tests, builds OTA bundle (ota/v1/) AND Shell APK (release/soulslay_v<SHELL>_content_v<CONTENT>.apk)
 #   ./scripts/build.sh --ota     # Runs tests, builds web bundle & updates ota/v1/ (soulslay_ota.zip + manifest.json) ONLY (no APK rebuild)
 #   ./scripts/build.sh --web-only
 
@@ -13,7 +13,7 @@ OTA_DIR="${ROOT_DIR}/ota/v1"
 SHELL_VERSION="$(tr -d '[:space:]' < "${SRC_DIR}/VERSION")"
 CONTENT_VERSION="$(tr -d '[:space:]' < "${SRC_DIR}/CONTENT_VERSION")"
 SHELL_VERSION_CODE=11
-OUT_APK="${REL_DIR}/soulslay_shell_v${SHELL_VERSION}.apk"
+OUT_APK="${REL_DIR}/soulslay_v${SHELL_VERSION}_content_v${CONTENT_VERSION}.apk"
 OTA_ZIP="${OTA_DIR}/soulslay_ota.zip"
 OTA_MANIFEST="${OTA_DIR}/manifest.json"
 MODE="${1:-all}"

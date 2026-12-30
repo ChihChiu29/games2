@@ -552,18 +552,14 @@ export function WorldMapScreen({
   const vy = camCy - vh / 2;
 
   // Filter visible POIs:
-  // - Defeated Elites & Bosses are REMOVED from the map.
-  // - Defeated Minions remain as GREYED-OUT markers (since they respawn on bonfire rest).
-  // - In normal mode, strictly show ONLY discovered POIs (zero preview icons before discovery!).
+  // - ALL discovered/visited/cleared POIs (minions, elites, bosses, events, treasures, shops, bonfires)
+  //   remain on the map as a permanent record (greyed-out when inactive/cleared).
+  // - In normal mode, strictly show ONLY discovered/visited/lit/cleared POIs (zero preview icons before discovery!).
   const visibleNodes = useMemo(() => {
     return allNodes
       .filter((n) => {
-        // Remove permanently defeated Elites & Bosses
-        if ((n.type === 'elite' || n.type === 'boss') && !n.active && n.cleared) {
-          return false;
-        }
         if (isDev) return true;
-        return Boolean(n.discovered || n.visited || n.lit);
+        return Boolean(n.discovered || n.visited || n.lit || n.cleared);
       })
       .sort((a, b) => a.y - b.y); // Y-sort for natural 2.5D depth layering!
   }, [allNodes, isDev]);
@@ -1018,9 +1014,11 @@ export function WorldMapScreen({
               }
 
               const node = item.node;
-              const isDefeatedMinion = node.type === 'minion' && !node.active;
+              const isDefeatedCombat =
+                (node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && !node.active;
               const isClearedFriendly =
                 (node.type === 'event' || node.type === 'treasure') && !node.active;
+              const isInactiveCleared = isDefeatedCombat || isClearedFriendly;
               const isLocked = Boolean(
                 node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
               );
@@ -1082,8 +1080,8 @@ export function WorldMapScreen({
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
                   style={{ cursor: 'pointer' }}
-                  opacity={isDefeatedMinion ? 0.42 : isClearedFriendly ? 0.35 : isLocked ? 0.55 : 1}
-                  filter={isDefeatedMinion ? 'grayscale(1)' : undefined}
+                  opacity={isInactiveCleared ? 0.48 : isLocked ? 0.55 : 1}
+                  filter={isInactiveCleared ? 'grayscale(1)' : undefined}
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
                   onClick={(e) => {
@@ -1139,7 +1137,7 @@ export function WorldMapScreen({
                       <MapNodeGlyph
                         type={node.type}
                         size={iconSize}
-                        color={isDefeatedMinion ? '#44413d' : NODE_INK_COLORS[node.type]}
+                        color={isDefeatedCombat ? '#44413d' : NODE_INK_COLORS[node.type]}
                       />
                     </g>
                   )}
@@ -1172,7 +1170,7 @@ export function WorldMapScreen({
                     <text
                       y={radius + (isOverview ? 26 : 16)}
                       textAnchor="middle"
-                      fill={isDefeatedMinion ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
+                      fill={isInactiveCleared ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
                       fontSize={
                         isOverview
                           ? node.type === 'boss'

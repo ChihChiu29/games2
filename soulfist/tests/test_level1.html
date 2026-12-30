@@ -162,7 +162,7 @@
         r1: ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'],
         air: 'kuro_air_claw',
         idleFrame: () => ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1],
-        walkFrames: () => [ANIMS['kuro_sig_dusk_moon'].frames[0], ANIMS['kuro_r1_rake'].frames[0]],
+        walkFrames: () => [ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1]],
         skills: [
           { id: 'dark_crescent', motion: 'df',   motionTxt: '↓→+J',   label: 'DARK CRESCENT', anim: 'kuro_sig_dark_hook', chi: 20, type: 'dark_crescent' },
           { id: 'oni_blaze',     motion: 'du',   motionTxt: '↓↑+J',   label: 'ONI BLAZE',     anim: 'kuro_sig_oni_blaze', chi: 24, type: 'oni_blaze' },
@@ -176,7 +176,7 @@
         r1: ['shion_r1_draw', 'shion_r1_flash_cut', 'shion_r1_return'],
         air: 'shion_air_cut',
         idleFrame: () => ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1],
-        walkFrames: () => [ANIMS['shion_r1_draw'].frames[0], ANIMS['shion_r1_return'].frames[0]],
+        walkFrames: () => [ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
         skills: [
           { id: 'horizon_draw',   motion: 'df',   motionTxt: '↓→+J',   label: 'HORIZON DRAW (横斩)',  anim: 'shion_sig_horizon_draw', chi: 20, type: 'horizon_draw' },
           { id: 'swallow_return', motion: 'du',   motionTxt: '↓↑+J',   label: 'SWALLOW RETURN (燕返)', anim: 'shion_sig_swallow',      chi: 24, type: 'swallow_return', airOk: true },
@@ -190,7 +190,7 @@
         r1: ['kai_r1_jab', 'kai_r1_cross', 'kai_r1_uppercut'],
         air: 'kai_air_kick',
         idleFrame: () => ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1],
-        walkFrames: () => [ANIMS['kai_r1_jab'].frames[0], ANIMS['kai_r1_cross'].frames[0]],
+        walkFrames: () => [ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1]],
         skills: [
           { id: 'hadou_pulse',    motion: 'df',   motionTxt: '↓→+J',   label: 'HADOU PULSE',   anim: 'kai_sig_hadou',     chi: 20, type: 'hadou_pulse' },
           { id: 'rising_dragon',  motion: 'du',   motionTxt: '↓↑+J',   label: 'RISING DRAGON', anim: 'kai_sig_shoryu',    chi: 24, type: 'rising_dragon' },
@@ -301,14 +301,14 @@
 
     // Enemy roster stats & pushbox radius
     const ENEMY_DEF = {
-      EN_VEND_MIMIC:    { name: 'VEND MIMIC',  hp: 130, poise: 65,  spd: 0.95, dmg: 14, radius: 13, atkRange: 95, isRanged: true,  disguise: true  },
-      EN_NEON_BRUISER:  { name: 'NEON SWINGER',hp: 145, poise: 70,  spd: 1.05, dmg: 17, radius: 13, atkRange: 58, isRanged: false, weapon: true    },
-      EN_DUMPSTER_HULK: { name: 'DUMP HULK',   hp: 210, poise: 140, spd: 0.80, dmg: 22, radius: 16, atkRange: 105,isRanged: true,  heavy: true     },
-      EN_RAMEN_PYRO:    { name: 'RAMEN PYRO',  hp: 150, poise: 80,  spd: 0.88, dmg: 16, radius: 15, atkRange: 76, isRanged: false, dropsRamen: true},
-      ENEMY_SHINOBI:    { name: 'SHINOBI',     hp: 115, poise: 45,  spd: 1.48, dmg: 13, radius: 11, atkRange: 88, isRanged: true                   },
-      ENEMY_BULWARK:    { name: 'BULWARK',     hp: 190, poise: 130, spd: 0.78, dmg: 18, radius: 14, atkRange: 44, isRanged: false, shield: true    },
-      ELITE_ONI:        { name: 'ONI ELITE',   hp: 440, poise: 380, spd: 0.92, dmg: 28, radius: 18, atkRange: 64, isElite: true                    },
-      BOSS_KAZUCHI:     { name: 'BOSS KAZUCHI',hp: 760, poise: 460, spd: 1.04, dmg: 30, radius: 19, atkRange: 78, isBoss: true                     },
+      EN_VEND_MIMIC:    { name: 'VEND MIMIC',  hp: 130,  poise: 65,  spd: 0.95, dmg: 14, radius: 13, atkRange: 95,  scale: 1.0,  isRanged: true,  disguise: true  },
+      EN_NEON_BRUISER:  { name: 'NEON SWINGER',hp: 145,  poise: 70,  spd: 1.05, dmg: 17, radius: 13, atkRange: 62,  scale: 1.0,  isRanged: false, weapon: true    },
+      EN_DUMPSTER_HULK: { name: 'DUMP HULK',   hp: 210,  poise: 140, spd: 0.80, dmg: 22, radius: 16, atkRange: 108, scale: 1.05, isRanged: true,  heavy: true     },
+      EN_RAMEN_PYRO:    { name: 'RAMEN PYRO',  hp: 150,  poise: 80,  spd: 0.88, dmg: 16, radius: 15, atkRange: 76,  scale: 1.0,  isRanged: false, dropsRamen: true},
+      ENEMY_SHINOBI:    { name: 'SHINOBI',     hp: 115,  poise: 45,  spd: 1.48, dmg: 13, radius: 11, atkRange: 88,  scale: 1.0,  isRanged: true                   },
+      ENEMY_BULWARK:    { name: 'BULWARK',     hp: 190,  poise: 130, spd: 0.78, dmg: 18, radius: 14, atkRange: 44,  scale: 1.05, isRanged: false, shield: true    },
+      ELITE_ONI:        { name: 'ONI ELITE',   hp: 600,  poise: 450, spd: 0.96, dmg: 32, radius: 22, atkRange: 84,  scale: 1.32, isElite: true                    },
+      BOSS_KAZUCHI:     { name: 'BOSS KAZUCHI',hp: 1200, poise: 720, spd: 1.08, dmg: 38, radius: 25, atkRange: 104, scale: 1.60, isBoss: true                     },
     };
 
     let curChar = 'CHAR_KURO';
@@ -367,6 +367,7 @@
         kind, name: def.name, x, y, z: 0, vx: 0, vy: 0, vz: 0, face: -1,
         hp: def.hp, maxHp: def.hp, poise: def.poise, maxPoise: def.poise,
         spd: def.spd, dmg: def.dmg, radius: def.radius, atkRange: def.atkRange,
+        scale: def.scale || 1.0,
         state: def.disguise ? 'disguise' : 'idle',
         pose: 'idle', stateT: 0, cd: 30 + Math.floor(Math.random() * 35),
         atkKind: 'primary', hitPlayer: false, flash: 0,
@@ -620,17 +621,18 @@
         return;
       }
 
+      // STRICT POISE RULE: NO enemy is EVER interrupted into hurt/stagger until poise <= 0!
       if (e.poise <= 0) {
         e.poise = e.maxPoise;
-        e.state = 'hurt'; e.pose = 'hurt'; e.stateT = e.isBoss ? 22 : 28;
-        e.vx = kbX;
+        e.state = 'hurt'; e.pose = 'hurt'; e.stateT = e.isBoss ? 28 : (e.isElite ? 32 : 34);
+        e.vx = kbX * (e.isBoss ? 0.65 : 1.0);
         if (launchVz > 0 && !e.isBoss) e.vz = launchVz;
-        spawnFloat(e.x, e.y - 50, 'STAGGER!', '#ffea70');
+        hitstop = e.isBoss || e.isElite ? 7 : 5;
+        shakeT = 8; shakeMag = e.isBoss ? 4 : 3;
+        spawnBurst(e.x, e.y - 24, 'GOLD', 10);
+        spawnFloat(e.x, e.y - 54, 'POISE BREAK!', '#ffea70');
       } else if (!e.isBoss && !e.isElite) {
-        e.vx = kbX * 0.45; // light pushback on normal hits
-        if (e.state !== 'atk_active' && e.state !== 'atk_windup') {
-          e.state = 'hurt'; e.pose = 'hurt'; e.stateT = 14;
-        }
+        e.vx += kbX * 0.16;
       }
     }
 
@@ -1148,14 +1150,23 @@
           continue;
         }
         if (en.state === 'atk_active') {
-          en.x += en.vx; en.vx *= 0.86;
+          en.x += en.vx; en.vx *= 0.88;
           en.stateT--;
-          const reach = en.kind === 'BOSS_KAZUCHI' ? 68 : (en.kind === 'EN_NEON_BRUISER' ? 54 : (en.kind === 'EN_RAMEN_PYRO' && en.pose === 'flame' ? 64 : 42));
-          if (!en.hitPlayer && Math.abs(player.y - en.y) < 18 && (player.x - en.x) * en.face > -8 && (player.x - en.x) * en.face < reach && player.z < 18) {
+          const reach = en.kind === 'BOSS_KAZUCHI' ? 98 : (en.kind === 'ELITE_ONI' ? 78 : (en.kind === 'EN_NEON_BRUISER' ? 58 : (en.kind === 'EN_RAMEN_PYRO' && en.pose === 'flame' ? 64 : 44)));
+          if (!en.hitPlayer && Math.abs(player.y - en.y) < (en.isBoss ? 24 : 18) && (player.x - en.x) * en.face > -10 && (player.x - en.x) * en.face < reach && player.z < (en.isBoss ? 24 : 18)) {
             en.hitPlayer = true;
-            applyHitToPlayer(en.dmg, en.face * 2.8);
+            applyHitToPlayer(en.dmg, en.face * (en.isBoss ? 3.8 : 2.8));
           }
-          if (en.stateT <= 0) { en.state = 'idle'; en.cd = en.isBoss ? 36 : 48; }
+          if (en.stateT <= 0) {
+            en.state = 'atk_recover';
+            en.stateT = en.isBoss ? 18 : (en.isElite ? 16 : 14);
+          }
+          continue;
+        }
+        if (en.state === 'atk_recover') {
+          en.x += en.vx; en.vx *= 0.80;
+          en.stateT--;
+          if (en.stateT <= 0) { en.state = 'idle'; en.cd = en.isBoss ? (en.phase2 ? 24 : 32) : 44; }
           continue;
         }
 
@@ -1401,7 +1412,8 @@
             const flip = player.face < 0;
             const sc = getSpriteCanvas(frame.rows, pal, flip, 'P_' + curChar + (player.flash > 0 ? 'W' : ''));
             const ax = flip ? (sc.width - (frame.anchor_x || Math.floor(sc.width / 2))) : (frame.anchor_x || Math.floor(sc.width / 2));
-            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z));
+            const runBob = player.state === 'walk' ? (Math.sin(tick * 0.45) > 0 ? -2 : 0) : 0;
+            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z + runBob));
           }
         } else {
           const en = item.en;
@@ -1409,22 +1421,30 @@
           if (!spr) continue;
           const pData = spr.poses[en.pose] || spr.poses.idle;
           const ex = Math.round(en.x - ox), ey = Math.round(en.y - oy);
-          ctx.fillStyle = 'rgba(0,0,0,0.45)';
-          ctx.fillRect(ex - en.radius, ey - 2, en.radius * 2, 4);
+          const s = en.scale || 1.0;
+          if ((en.isBoss || en.isElite) && en.state === 'atk_windup') {
+            const r = en.isBoss ? 98 : 78;
+            ctx.fillStyle = ((tick >> 2) & 1) ? 'rgba(255,55,70,0.34)' : 'rgba(255,210,60,0.22)';
+            ctx.fillRect(en.face > 0 ? ex : ex - r, ey - 10, r, 16);
+          }
+          ctx.fillStyle = en.isBoss ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.45)';
+          ctx.fillRect(ex - en.radius, ey - 3, en.radius * 2, en.isBoss ? 6 : 4);
           const pal = en.flash > 0 ? flashPal : spr.palette16;
           const flip = en.face < 0;
           const sc = getSpriteCanvas(pData.rows, pal, flip, 'E_' + en.kind + (en.flash > 0 ? 'W' : ''));
-          const ax = flip ? (sc.width - (pData.anchor_x || Math.floor(sc.width / 2))) : (pData.anchor_x || Math.floor(sc.width / 2));
-          ctx.drawImage(sc, Math.round(ex - ax), Math.round(ey - sc.height - en.z));
+          const dw = Math.round(sc.width * s), dh = Math.round(sc.height * s);
+          const rawAx = flip ? (sc.width - (pData.anchor_x || Math.floor(sc.width / 2))) : (pData.anchor_x || Math.floor(sc.width / 2));
+          const ax = Math.round(rawAx * s);
+          ctx.drawImage(sc, Math.round(ex - ax), Math.round(ey - dh - en.z), dw, dh);
 
           // Compact HP + Poise bar above active enemies (non-boss)
           if (!en.dead && !en.isBoss && en.state !== 'disguise') {
-            const bw = en.isElite ? 34 : 24;
-            ctx.fillStyle = '#0a0c12'; ctx.fillRect(ex - bw / 2 - 1, ey - sc.height - 8, bw + 2, 5);
+            const bw = en.isElite ? 42 : 26;
+            ctx.fillStyle = '#0a0c12'; ctx.fillRect(ex - bw / 2 - 1, ey - dh - 10, bw + 2, 7);
             ctx.fillStyle = en.isElite ? '#ff7030' : '#e03848';
-            ctx.fillRect(ex - bw / 2, ey - sc.height - 7, Math.round(bw * (en.hp / en.maxHp)), 2);
+            ctx.fillRect(ex - bw / 2, ey - dh - 9, Math.round(bw * (en.hp / en.maxHp)), 3);
             ctx.fillStyle = '#ffea70';
-            ctx.fillRect(ex - bw / 2, ey - sc.height - 4, Math.round(bw * Math.max(0, en.poise / en.maxPoise)), 1);
+            ctx.fillRect(ex - bw / 2, ey - dh - 5, Math.round(bw * Math.max(0, en.poise / en.maxPoise)), 2);
           }
         }
       }

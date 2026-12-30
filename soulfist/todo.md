@@ -6,6 +6,12 @@
   - **Far Layer:** 1 slow-scrolling continuous crimson-moon city skyline (`0.25×` parallax).
   - **Midground / Walkway:** Edge-anchored outpainted strips feeding the rightmost `~120px` slice of each strip into the next so alley → stairs up → rooftop ramp down → continuous elevator shaft → neon skybridge → pagoda sanctum flow seamlessly with zero hard cuts.
   - **Engine:** Refactor `test_level1.html` and `test_maps.html` to a single continuous 2D scrolling world camera (zero segment teleports).
+- [ ] **PRIORITY 2 — Dedicated 4-Frame Run Cycles for KUROGAMI, SHION, and KAI (~05:30 PST Quota):**
+  - Generate crisp 4-frame chunky GBA run-cycle sprite sheets for all 3 playable fighters (currently using clean neutral-bob placeholder after removing attack-frame walk glitch).
+- [x] **Combat Feel & Poise Integrity Fixes (v0.94 — Wired in `test_enemies.html` & `test_level1.html`):**
+  - **Strict Poise-Only Stagger:** NO enemy (mob, elite, or boss) is ever interrupted into `hurt`/stagger until `poise <= 0`.
+  - **Complete 3-Phase Enemy Attacks:** Added dedicated `atk_recover` follow-through phase (`14–18f`) after `atk_active` so attacks like Dumpster Hulk toss/ram never cut off abruptly.
+  - **Towering Formidable Bosses & Elites:** Scaled Bosses to `1.60×` (`~92px`, `1100–1200 HP`, `660–720 Poise`, `94–98px` reach, ground danger telegraphs, Phase-2 3-orb/double-shockwave patterns) and Elites to `1.32×` (`~72px`, `600 HP`, `450 Poise`, tremor shockwave).
 - [x] **Enemy Roster & Combat Lab (`tests/test_enemies.html`, v0.93):**
   - Built dedicated interactive test arena for all 9 generated enemies (`EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `ELITE_ONI`, `BOSS_KUROGANE`, `BOSS_KAZUCHI`) with 1v1 / `+ ADD` / `4× WILD SQUAD`, `ACTIVE / DUMMY / ATK LOOP` AI modes, `GOD MODE`, `HITBOXES`, and live 8-pose 2× sprite inspector strip.
 - [x] **Weapon Reach & Visual Length (SHION `J` + Global Rule — Prototype Wired in `test_level1.html`):**
@@ -13,10 +19,10 @@
   - **General rule:** Any weapon-wielding fighter/enemy (`SHION`, `EN_NEON_BRUISER`, `BOSS_KAZUCHI`) visibly & mechanically out-reaches barehand fighters (`KURO`, `KAI`).
 - [x] **Entity Separation / Anti-Overlap Pushbox (Beat-'Em-Up Feel — Wired in `test_level1.html`):**
   - Added soft 2.5D `(x, y)` body separation between player ↔ enemies and enemy ↔ enemy so characters never stack on the same pixel, while dash-through/blink skills (`Dusk Moon`, `Step-Cut`, Ults) phase cleanly.
-- [ ] **Enemy, Elite & Boss Roster Expansion (~110 Total, Reviewed in Batches of 10):**
+- [ ] **Enemy, Elite & Boss Roster Expansion (ELITE-FORWARD STRATEGY — ~100 Total):**
+  - **User Directive (v0.94):** Elites & Bosses are dramatically more fun than cannon-fodder mobs — shift roster balance to **~20 distinct utility mobs (`7/20`), ~50 memorable Elites (`1/50`), and ~30 towering formidable Bosses (`2/30`)**!
   - **Current Done (10):** 7 Standard (`ENEMY_RONIN`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`), 1 Elite (`ELITE_ONI`), 2 Bosses (`BOSS_KUROGANE`, `BOSS_KAZUCHI`).
-  - **Targets:** ~50 Standard Enemies (`7/50`), ~30 Elites (`1/30`), ~30 Memorable Bosses (`2/30`).
-  - **Workflow:** Present 10 distinct designs → user review & approval → add approved batch to `todo.md` → generate chunky 3.5-head GBA animations one by one → next batch.
+  - **Workflow:** Prioritize generating **Stage-1 Elites** (e.g., 4–5 distinct high-poise Area-1 Elites) over additional cannon-fodder mobs once Priority 1 (Coherent Level 1 Map) and Priority 2 (3-Fighter Run Cycles) are complete.
   - [ ] **Batch 1 (Area 1: Ashen Slums — 10 WILD Standard Enemies #4–#13, 4/10 Generated & Baked):**
     - [x] `#4` `EN_VEND_MIMIC` — **Vending-Machine Mimic** (spider-leg alley disguise, explosive soda-can machine gun)
     - [x] `#5` `EN_NEON_BRUISER` — **Neon Sign-Swinger** (`2.2×` kanji neon sign reach + live sparking wet-street puddles)

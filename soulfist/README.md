@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.94:** **Strict Poise-Only Stagger + Towering 1.6× Formidable Bosses & 1.32× Elites + Complete Enemy Attack Recovery:**
+  - **Fixed Poise Bug:** Removed premature pre-poise-break interruption on all enemies in `tests/test_enemies.html` and `tests/test_level1.html` — NO enemy is ever interrupted into `hurt`/stagger until its gold Poise bar reaches `0`, triggering a high-impact `POISE BREAK!` stagger burst.
+  - **Towering Formidable Bosses & Elites:** Scaled Bosses (`BOSS_KAZUCHI`, `BOSS_KUROGANE`) to `1.60×` (`~92px`, `1100–1200 HP`, `660–720 Poise`, `94–98px` reach, flashing ground danger telegraphs, Phase-2 3-orb/double-shockwave pressure) and `ELITE_ONI` to `1.32×` (`~72px`, `600 HP`, `450 Poise`, tremor shockwave).
+  - **Complete Enemy Attack Follow-Through & Clean Walk Placeholder:** Added dedicated `atk_recover` follow-through phase (`14–18f`) so attacks like Dumpster Hulk toss/ram never cut off abruptly; replaced attack-frame walk glitch with clean neutral-bob run placeholder and queued dedicated 4-frame run cycles for KURO/SHION/KAI + Elite-forward roster shift in `todo.md`.
 - **v0.93:** **Enemy Roster & Combat Lab (`tests/test_enemies.html`) + Option C Coherent Level 1 Map Queued:**
   - Built dedicated `tests/test_enemies.html` arena to duel and inspect all 9 generated enemies (`EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `ELITE_ONI`, `BOSS_KUROGANE`, `BOSS_KAZUCHI`) on the benchmark `seg1_alley.png` backdrop.
   - Added 1v1 duel selector, `+ ADD` multi-enemy stacking, `4× WILD SQUAD` brawl, `ACTIVE / DUMMY / ATK LOOP` AI modes, `GOD MODE`, `HITBOXES` overlay, full arcade motion controls (`↓→+J`, `↓↑+J`, `→→+J`, `↓→↓→+J`), and a live 8-pose 2× baked sprite inspector strip.

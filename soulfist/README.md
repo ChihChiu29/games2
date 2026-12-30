@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.93:** **Enemy Roster & Combat Lab (`tests/test_enemies.html`) + Option C Coherent Level 1 Map Queued:**
+  - Built dedicated `tests/test_enemies.html` arena to duel and inspect all 9 generated enemies (`EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `ELITE_ONI`, `BOSS_KUROGANE`, `BOSS_KAZUCHI`) on the benchmark `seg1_alley.png` backdrop.
+  - Added 1v1 duel selector, `+ ADD` multi-enemy stacking, `4× WILD SQUAD` brawl, `ACTIVE / DUMMY / ATK LOOP` AI modes, `GOD MODE`, `HITBOXES` overlay, full arcade motion controls (`↓→+J`, `↓↑+J`, `→→+J`, `↓→↓→+J`), and a live 8-pose 2× baked sprite inspector strip.
+  - Reprioritized the ~05:30 PST image quota wakeup to rebuild Level 1 as ONE coherent continuous scrolling map (Option C Hybrid: slow-scrolling crimson-moon skyline + edge-anchored seamless outpainted panoramic walkway anchored to `seg1_alley.png`) before resuming Batch 1 enemies `#8–#13`.
 - **v0.92:** **Full Arcade Motion Keystrokes + Authentic SHION/KURO/KAI Signature Skills in `test_level1.html`:**
   - Removed `1/2/3/4` skill shortcuts in `tests/test_level1.html` and wired the full arcade motion detector (`↓→+J`, `↓↑+J`, `→→+J`, `↓→↓→+J` Ult, ZERO `fdfJ`) plus a live per-fighter move-list bar.
   - Replaced placeholder skill stubs with authentic signature skills matching `test_kuro_1v1.html`: **SHION**'s scaling `58→320px` *Horizon Draw (横斩)* Iai beam, Ground & Air fiery multi-echo *Swallow Return (燕返)*, pass-through *Afterimage Step-Cut (残像踏前斩)* with delayed echo-cuts, and screen-wide *Moonlit Sever (月下断)* resheath-detonation Ult; plus **KUROGAMI**'s weaving *Dark Crescent*, heat-shifting *Oni Blaze* pillar, burning-trail *Dusk Moon*, *Eight Maidens* Ult, and **KAI**'s projectile-clashing *Hadou Pulse*, *Rising Dragon*, vacuum *Hurricane Kick*, and full-screen *Shinku Hadou Cannon*.

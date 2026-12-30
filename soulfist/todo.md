@@ -1,9 +1,13 @@
 # Soul Fist — Active Todo & Backlog (`todo.md`)
 
 ## Active Backlog
-- [x] **Level 1 Panoramic 16-Bit Stage Art (`test_maps.html` → `test_level1.html`):**
-  - Replaced tile-stamp spam with 6 hand-crafted 16-bit GBA scenic stage panels (`Seg 1`–`Seg 6`), seamlessly aligned in `test_maps.html`.
-  - Populated enemies + Bonfires into `data/level1_map.json` and built playable `tests/test_level1.html` with live character switching (`Q`/buttons).
+- [ ] **PRIORITY 1 — Coherent Continuous Level 1 Map (Option C Hybrid — Queued for ~05:30 PST Image Quota):**
+  - Replace the 6 forcibly-stitched panels with **ONE genuinely coherent, continuous scrolling Level 1 map** anchored strictly to `seg1_alley.png`'s exact palette, lighting, and perspective.
+  - **Far Layer:** 1 slow-scrolling continuous crimson-moon city skyline (`0.25×` parallax).
+  - **Midground / Walkway:** Edge-anchored outpainted strips feeding the rightmost `~120px` slice of each strip into the next so alley → stairs up → rooftop ramp down → continuous elevator shaft → neon skybridge → pagoda sanctum flow seamlessly with zero hard cuts.
+  - **Engine:** Refactor `test_level1.html` and `test_maps.html` to a single continuous 2D scrolling world camera (zero segment teleports).
+- [x] **Enemy Roster & Combat Lab (`tests/test_enemies.html`, v0.93):**
+  - Built dedicated interactive test arena for all 9 generated enemies (`EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `ELITE_ONI`, `BOSS_KUROGANE`, `BOSS_KAZUCHI`) with 1v1 / `+ ADD` / `4× WILD SQUAD`, `ACTIVE / DUMMY / ATK LOOP` AI modes, `GOD MODE`, `HITBOXES`, and live 8-pose 2× sprite inspector strip.
 - [x] **Weapon Reach & Visual Length (SHION `J` + Global Rule — Prototype Wired in `test_level1.html`):**
   - Made **SHION**'s normal `J` attacks (`J1`/`J2`/`J3` + `Air J`) visibly show a noticeably longer cyan katana slash reach (`+18px` hitbox + extended `slash_wide` pixel-art arc VFX).
   - **General rule:** Any weapon-wielding fighter/enemy (`SHION`, `EN_NEON_BRUISER`, `BOSS_KAZUCHI`) visibly & mechanically out-reaches barehand fighters (`KURO`, `KAI`).

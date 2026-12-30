@@ -1010,7 +1010,6 @@ a:focus-visible,
 .map-hero-pawn {
   transform-box: fill-box;
   transform-origin: bottom center;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
   animation: map-pawn-breathe 2.6s ease-in-out infinite;
 }
 
@@ -4698,14 +4697,12 @@ a:focus-visible,
 }
 
 .map-standee-25d {
-  filter: drop-shadow(0 4px 4px rgba(16, 10, 6, 0.62));
   transform-origin: 0 0;
 }
 
 .map-hero-walking {
   transform-box: fill-box;
   transform-origin: bottom center;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
   animation: map-hero-stride 0.34s cubic-bezier(0.35, 0.05, 0.65, 0.95) infinite;
 }
 

@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.59 (Fix Blurry Hero & Enemy Map Standees on Desktop Web)
+- **Eliminate 1× SVG Filter Rasterization Blur on Map Standees** (`styles.css`): Removed CSS `filter: drop-shadow(...)` from `.map-standee-25d`, `.map-hero-pawn`, and `.map-hero-walking` SVG `<g>` elements. On desktop Chromium/Skia, SVG `<g>` CSS filters forced `512×512` cardboard standees to rasterize into tiny 1× SVG user-space buffers (`44×48`–`72×76` px) before ~2.9× viewBox+perspective upscaling; removing the filter restores full crispness to all hero and enemy cardboard standees on the world map.
+
 ### Content v4.2.58 (3D Tabletop Standee Bases for Hero & All Enemies + Crisp Map Standee Rendering)
 - **3D Shaded Tabletop Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`)** (`WorldMapScreen.tsx`): Replaced the flat SVG-ellipse hero base with high-detail 2×-supersampled 3D cylindrical wooden/metallic tabletop standee pedestals featuring directional lighting, corrugated/lathe grain, beveled rims, chamfered cardboard-plug slots, and ambient-occlusion ground shadows.
 - **Unified Enemy Cardboard 立绘 + Base on Map** (`WorldMapScreen.tsx`, `styles.css`): Every active discovered Minion, Elite, and Boss now renders its full cardboard standee plugged into its matching 3D tabletop base (removed the `distToHero < 520` cutoff so respawning enemies always show their standee after resting), and removed `will-change: transform` from `.map-tabletop-plane` to eliminate 1× texture-cache blur on SVG standees.

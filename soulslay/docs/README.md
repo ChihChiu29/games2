@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.51 (Hero Select Dossier Stability — Locked Embark Y-Position Across All 6 Classes)
+- **Zero-Jitter Hero Dossier (`styles.css`):** Locked `.title-v2-dossier-name` and `.title-v2-dossier-stats` to single lines (`white-space: nowrap`, `flex-wrap: nowrap`), added consistent vertical slot `min-height`s for epithet/description/dossier, scaled HP & relic text properly on 20:9 phones (`11.5px`), and pinned `.title-v2-embark-row` with `margin-top: auto` so the **Embark** button stays at the exact same Y coordinate across all 6 heroes.
+
 ### Content v4.2.46 (Aggressive Anti-Officeware Overhaul: Painted Title Logo & Unboxed Standee Class Select — OTA Only)
 - **Painted `SOULSLAY` Logo & Unboxed Floating Menu (`public/art/title_logo.webp`, `TitleScreen.tsx`, `styles.css`):** Replaced the HTML `<h1>` title text with a bespoke hand-inked carved iron/gold `SOULSLAY` wordmark; removed boxed menu button chrome in favor of unboxed floating glowing serif menu calls with dual ember-sword pointers and brush-smoke hover underlines; pruned dead `.title-crest-svg` and conflicting mobile rules.
 - **Zero-Box Theatrical Class Select (`ClassSelectScreen.tsx`, `styles.css`):** Stripped all pill/tile/box wrappers from HP, Souls, Relic, Back arrow, and vessel switcher—now uses floating stats + naked clickable relic crest beside the sculpted hero name, a dynamic class-colored firelight aura under the hero standee, **6 unwrapped full-body miniature cardboard standees** along the bottom edge (dimmed silhouettes vs. glowing active hero), a naked floating `←` arrow, and a glowing carved `EMBARK →` call.

@@ -79,7 +79,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Clockwork Relic',
     title: 'Cracked automaton channeling tempest, frost, and void.',
     description:
-      'High Arcana & Focus. Commands 3 Orb Slots, channels Lightning each turn, and evokes elemental surges.',
+      'High Arcana & Focus. Commands 3 Orb Slots, auto-channels 1 Lightning each turn, and evokes orb surges.',
     baseHp: 62,
     startingSouls: 65,
     startingAttributes: {

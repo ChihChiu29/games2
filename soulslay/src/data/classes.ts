@@ -9,7 +9,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Ashen Knight',
     title: 'Ember-forged vanguard of blood, steel, and burnt oaths.',
     description:
-      'High Vitality, Endurance & Might. Masters heavy Iron strikes, Strength scaling, Exhaust pyres, and Ember Heart.',
+      'High Vitality, Endurance & Might. Masters heavy Iron strikes, Strength scaling, and blazing Exhaust pyres.',
     baseHp: 68,
     startingSouls: 60,
     startingAttributes: {
@@ -41,9 +41,9 @@ export const CLASSES: Record<string, ClassDef> = {
   silent: {
     id: 'silent',
     name: 'The Hollow Thief',
-    title: 'Shrouded cutthroat of venoms, throwing blades, and sleight of hand.',
+    title: 'Shrouded cutthroat of venoms, blades, and sleight of hand.',
     description:
-      'High Insight, Luck & Arcana. Wields 0-cost Shiv flurries, deadly Poison clouds, Weak debuffs, and Viper Signet.',
+      'High Insight, Luck & Arcana. Wields rapid 0-cost Shiv flurries, lethal Poison clouds, and Weak debuffs.',
     baseHp: 58,
     startingSouls: 75,
     startingAttributes: {
@@ -77,9 +77,9 @@ export const CLASSES: Record<string, ClassDef> = {
   defect: {
     id: 'defect',
     name: 'The Clockwork Relic',
-    title: 'Cracked reliquary automaton channeling tempest, frost, and void orbs.',
+    title: 'Cracked automaton channeling tempest, frost, and void.',
     description:
-      'High Arcana & Focus. Starts with 3 Orb Slots (others start with 1), auto-channels 1 Lightning orb each turn (Turn 2+), and starts with Fractured Dynamo.',
+      'High Arcana & Focus. Commands 3 Orb Slots, channels Lightning each turn, and evokes elemental surges.',
     baseHp: 62,
     startingSouls: 65,
     startingAttributes: {
@@ -111,9 +111,9 @@ export const CLASSES: Record<string, ClassDef> = {
   watcher: {
     id: 'watcher',
     name: 'The Blind Cantor',
-    title: 'Cloistered ascetic shifting stances between calm, wrath, and grace.',
+    title: 'Cloistered ascetic shifting through calm, wrath, and grace.',
     description:
-      'High Ward, Insight & Might. Flows between Calm, Wrath (2×), and Divinity (3×) via Canticle, starting with Vesper Vial.',
+      'High Ward, Insight & Might. Flows between Calm, Wrath (2×), and Divinity (3×) stances through Canticle.',
     baseHp: 60,
     startingSouls: 70,
     startingAttributes: {
@@ -147,7 +147,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Ossuary Binder',
     title: 'Grave-warden commanding Marrow and the toll of Doom.',
     description:
-      'High Arcana & Ward. Stacks lethal Doom executions, starts combat with Marrow (10 base Bone Armor), harvests Souls, and holds Chained Ossuary.',
+      'High Arcana & Ward. Raises Marrow with 10 Bone Armor, stacks lethal Doom executions, and harvests Souls.',
     baseHp: 56,
     startingSouls: 85,
     startingAttributes: {
@@ -181,7 +181,7 @@ export const CLASSES: Record<string, ClassDef> = {
     name: 'The Gilded Sovereign',
     title: 'Crowned heir of fallen stars forging the Sunforged Blade.',
     description:
-      'High Focus, Might & Endurance. Gathers persistent cosmic Stars, forges the Sunforged Blade, and bears Gilded Charter.',
+      'High Focus, Might & Endurance. Gathers persistent cosmic Stars and tempers the radiant Sunforged Blade.',
     baseHp: 64,
     startingSouls: 90,
     startingAttributes: {

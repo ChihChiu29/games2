@@ -9992,6 +9992,7 @@ a:focus-visible,
   .title-v2-dossier-desc {
     font-size: 11px;
     line-height: 1.28;
+    min-height: 2.6em;
   }
 
   .title-v2-dossier-stats {

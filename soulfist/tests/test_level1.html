@@ -99,8 +99,10 @@
 </div>
 <div class="hint-bar" id="movelist-bar" style="color:#d8e2f0;justify-content:flex-start;gap:14px;"></div>
 
+<script src="enemy_engine.js"></script>
 <script>
 (async function() {
+  const EE = window.SoulfistEnemyEngine;
   const statusEl = document.getElementById('status-txt');
   const segDescEl = document.getElementById('seg-desc');
   const movelistEl = document.getElementById('movelist-bar');
@@ -299,17 +301,8 @@
       }
     }
 
-    // Enemy roster stats & pushbox radius
-    const ENEMY_DEF = {
-      EN_VEND_MIMIC:    { name: 'VEND MIMIC',  hp: 130,  poise: 65,  spd: 0.95, dmg: 14, radius: 13, atkRange: 95,  scale: 1.0,  isRanged: true,  disguise: true  },
-      EN_NEON_BRUISER:  { name: 'NEON SWINGER',hp: 145,  poise: 70,  spd: 1.05, dmg: 17, radius: 13, atkRange: 62,  scale: 1.0,  isRanged: false, weapon: true    },
-      EN_DUMPSTER_HULK: { name: 'DUMP HULK',   hp: 210,  poise: 140, spd: 0.80, dmg: 22, radius: 16, atkRange: 108, scale: 1.05, isRanged: true,  heavy: true     },
-      EN_RAMEN_PYRO:    { name: 'RAMEN PYRO',  hp: 150,  poise: 80,  spd: 0.88, dmg: 16, radius: 15, atkRange: 76,  scale: 1.0,  isRanged: false, dropsRamen: true},
-      ENEMY_SHINOBI:    { name: 'SHINOBI',     hp: 115,  poise: 45,  spd: 1.48, dmg: 13, radius: 11, atkRange: 88,  scale: 1.0,  isRanged: true                   },
-      ENEMY_BULWARK:    { name: 'BULWARK',     hp: 190,  poise: 130, spd: 0.78, dmg: 18, radius: 14, atkRange: 44,  scale: 1.05, isRanged: false, shield: true    },
-      ELITE_ONI:        { name: 'ONI ELITE',   hp: 600,  poise: 450, spd: 0.96, dmg: 32, radius: 22, atkRange: 84,  scale: 1.32, isElite: true                    },
-      BOSS_KAZUCHI:     { name: 'BOSS KAZUCHI',hp: 1200, poise: 720, spd: 1.08, dmg: 38, radius: 25, atkRange: 104, scale: 1.60, isBoss: true                     },
-    };
+    // Enemy roster stats & pushbox radius (shared SoulfistEnemyEngine)
+    const ENEMY_DEF = EE.SPECS;
 
     let curChar = 'CHAR_KURO';
     let curSegIdx = 0;
@@ -362,19 +355,7 @@
     }
 
     function makeEnemy(kind, x, y) {
-      const def = ENEMY_DEF[kind] || ENEMY_DEF.EN_NEON_BRUISER;
-      return {
-        kind, name: def.name, x, y, z: 0, vx: 0, vy: 0, vz: 0, face: -1,
-        hp: def.hp, maxHp: def.hp, poise: def.poise, maxPoise: def.poise,
-        spd: def.spd, dmg: def.dmg, radius: def.radius, atkRange: def.atkRange,
-        scale: def.scale || 1.0,
-        state: def.disguise ? 'disguise' : 'idle',
-        pose: 'idle', stateT: 0, cd: 30 + Math.floor(Math.random() * 35),
-        atkKind: 'primary', hitPlayer: false, flash: 0,
-        enraged: false, phase2: false, dead: false, deadT: 0,
-        isElite: !!def.isElite, isBoss: !!def.isBoss,
-        dropsRamen: !!def.dropsRamen, shield: !!def.shield
-      };
+      return EE.createEnemy(kind, x, y, { shortName: true, cd: 30 + Math.floor(Math.random() * 35) });
     }
 
     function loadSegment(idx, keepStats = true) {
@@ -566,74 +547,29 @@
     }
 
     function applyHitToEnemy(e, dmg, poiseDmg, kbX, launchVz = 0) {
-      if (e.dead) return;
-      if (e.state === 'disguise') e.state = 'idle';
-      // Bulwark front shield mitigation
-      const hittingFront = (player.x < e.x && e.face === -1) || (player.x > e.x && e.face === 1);
-      if (e.shield && hittingFront && poiseDmg < 50) {
-        dmg = Math.max(4, Math.round(dmg * 0.35));
-        spawnFloat(e.x, e.y - 36, 'GUARD', '#9cf');
-      }
-      e.hp -= dmg;
-      e.poise -= poiseDmg;
-      e.flash = 7;
-      player.chi = Math.min(player.maxChi, player.chi + 5);
-      player.ult = Math.min(player.maxUlt, player.ult + 6);
-      player.comboCount++;
-      player.comboTimer = 95;
-      hitstop = e.isBoss || e.isElite ? 4 : 3;
-      shakeT = 5; shakeMag = e.isBoss ? 3 : 2;
-      spawnBurst(e.x, e.y - 20, FIGHTERS[curChar].vfxPal, 5);
-      spawnFloat(e.x, e.y - 38, String(dmg), e.poise <= 0 ? '#ffea70' : '#fff');
-
-      if (e.hp <= 0) {
-        e.hp = 0; e.dead = true; e.deadT = 55; e.state = 'down'; e.pose = 'down';
-        e.vx = kbX * 1.3; e.vz = 3.2;
-        player.souls += e.isBoss ? 500 : (e.isElite ? 150 : 35);
-        if (e.dropsRamen) {
-          pickups.push({ kind: 'ramen', x: e.x, y: e.y, t: 600 });
-          spawnFloat(e.x, e.y - 48, 'HEAL RAMEN!', '#88ff98');
+      EE.applyHit(e, dmg, poiseDmg, kbX, launchVz, {
+        player,
+        vfxPal: FIGHTERS[curChar].vfxPal,
+        aiMode: 'active',
+        pickups,
+        spawnFloat,
+        spawnBurst,
+        setHitstop: (v) => { hitstop = v; },
+        setShake: (t, m) => { shakeT = t; shakeMag = m; },
+        onEnemyDefeated: (en) => {
+          player.souls += en.isBoss ? 500 : (en.isElite ? 150 : 35);
+          if (en.isBoss) {
+            victory = true;
+            bannerTxt = 'BOSS KAZUCHI DEFEATED!';
+            bannerT = 240;
+            shakeT = 24; shakeMag = 5;
+          }
+        },
+        onBossPhase2: () => {
+          bannerTxt = 'PHASE 2: BLACKOUT NEON-GLAIVE!';
+          bannerT = 110;
         }
-        if (e.isBoss) {
-          victory = true;
-          bannerTxt = 'BOSS KAZUCHI DEFEATED!';
-          bannerT = 240;
-          shakeT = 24; shakeMag = 5;
-        }
-        return;
-      }
-
-      if (e.isBoss && !e.phase2 && e.hp <= e.maxHp * 0.5) {
-        e.phase2 = true;
-        e.poise = e.maxPoise;
-        e.state = 'roar'; e.pose = 'roar'; e.stateT = 36;
-        bannerTxt = 'PHASE 2: BLACKOUT NEON-GLAIVE!';
-        bannerT = 110;
-        shakeT = 14; shakeMag = 4;
-        spawnBurst(e.x, e.y - 28, 'CYAN', 12);
-        return;
-      }
-      if (e.isElite && !e.enraged && e.hp <= e.maxHp * 0.5) {
-        e.enraged = true;
-        e.poise = e.maxPoise;
-        e.state = 'roar'; e.pose = 'roar'; e.stateT = 32;
-        spawnFloat(e.x, e.y - 52, 'ENRAGED!', '#ff6840');
-        return;
-      }
-
-      // STRICT POISE RULE: NO enemy is EVER interrupted into hurt/stagger until poise <= 0!
-      if (e.poise <= 0) {
-        e.poise = e.maxPoise;
-        e.state = 'hurt'; e.pose = 'hurt'; e.stateT = e.isBoss ? 28 : (e.isElite ? 32 : 34);
-        e.vx = kbX * (e.isBoss ? 0.65 : 1.0);
-        if (launchVz > 0 && !e.isBoss) e.vz = launchVz;
-        hitstop = e.isBoss || e.isElite ? 7 : 5;
-        shakeT = 8; shakeMag = e.isBoss ? 4 : 3;
-        spawnBurst(e.x, e.y - 24, 'GOLD', 10);
-        spawnFloat(e.x, e.y - 54, 'POISE BREAK!', '#ffea70');
-      } else if (!e.isBoss && !e.isElite) {
-        e.vx += kbX * 0.16;
-      }
+      });
     }
 
     function applyHitToPlayer(dmg, kbX) {
@@ -998,7 +934,7 @@
             for (const en of enemies) {
               if (en.dead) continue;
               const d = Math.hypot(en.x - player.x, (en.y - player.y) * 1.6);
-              if (d <= pull && d > 12) { en.x += Math.sign(player.x - en.x) * 1.6; en.y += Math.sign(player.y - en.y) * 0.9; }
+              if (d <= pull && d > 12 && EE.canDisplace(en)) { en.x += Math.sign(player.x - en.x) * 1.6; en.y += Math.sign(player.y - en.y) * 0.9; }
               if (d <= 34 && tick % 6 === 0) applyHitToEnemy(en, Math.round((12 + lv * 1.4) * sc), 24, player.face * 1.8, 0);
             }
           } else if (active && !['shion_phantom', 'horizon_draw', 'swallow_return', 'dark_crescent', 'hadou_pulse', 'oni_blaze', 'dusk_moon', 'hurricane_kick'].includes(sp)) {
@@ -1071,156 +1007,27 @@
         return;
       }
 
-      // Update enemies
-      for (const en of enemies) {
-        if (en.flash > 0) en.flash--;
-        if (en.z > 0 || en.vz !== 0) {
-          en.z += en.vz; en.vz -= 0.28;
-          if (en.z <= 0) { en.z = 0; en.vz = 0; }
-        }
-        if (en.dead) {
-          en.x += en.vx; en.vx *= 0.88;
-          en.deadT--;
-          continue;
-        }
-        const dx = player.x - en.x;
-        const dy = player.y - en.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (en.state === 'disguise') {
-          en.pose = 'idle';
-          if (dist < 88) {
-            en.state = 'idle';
-            spawnFloat(en.x, en.y - 44, 'MIMIC AMBUSH!', '#ffea70');
-            spawnBurst(en.x, en.y - 18, 'CYAN', 6);
-          }
-          continue;
-        }
-        if (en.state === 'hurt' || en.state === 'roar') {
-          en.x += en.vx; en.vx *= 0.84;
-          en.stateT--;
-          if (en.stateT <= 0) en.state = 'idle';
-          continue;
-        }
-        if (en.state === 'atk_windup') {
-          en.stateT--;
-          if (en.stateT <= 0) {
-            en.state = 'atk_active';
-            en.hitPlayer = false;
-            en.stateT = en.isBoss ? 20 : 16;
-            // Choose active pose & spawn projectiles if ranged/boss
-            if (en.kind === 'EN_VEND_MIMIC') {
-              if (en.atkKind === 'shoot') {
-                en.pose = 'shoot';
-                projectiles.push({ from: 'enemy', kind: 'can', x: en.x + en.face * 18, y: en.y - 16, vx: en.face * 3.1, vy: 0, dmg: 14, radius: 9, pal: 'GOLD', t: 75 });
-              } else { en.pose = 'chomp'; en.vx = en.face * 3.2; }
-            } else if (en.kind === 'EN_NEON_BRUISER') {
-              en.pose = en.atkKind === 'slam' ? 'slam' : 'swing';
-              if (en.atkKind === 'slam') spawnBurst(en.x + en.face * 24, en.y - 6, 'CYAN', 6);
-            } else if (en.kind === 'EN_DUMPSTER_HULK') {
-              if (en.atkKind === 'toss') {
-                en.pose = 'toss';
-                projectiles.push({ from: 'enemy', kind: 'dumpster', x: en.x + en.face * 20, y: en.y - 12, vx: en.face * 2.6, vy: 0, dmg: 22, radius: 14, pal: 'GOLD', t: 85, jumpable: true });
-              } else { en.pose = 'ram'; en.vx = en.face * 3.8; }
-            } else if (en.kind === 'EN_RAMEN_PYRO') {
-              en.pose = en.atkKind === 'flame' ? 'flame' : 'ladle';
-            } else if (en.kind === 'ENEMY_SHINOBI') {
-              en.pose = en.atkKind === 'throw' ? 'throw' : 'slash';
-              if (en.atkKind === 'throw') projectiles.push({ from: 'enemy', kind: 'kunai', x: en.x + en.face * 14, y: en.y - 18, vx: en.face * 3.8, vy: 0, dmg: 12, radius: 7, pal: 'GOLD', t: 65 });
-              else en.vx = en.face * 2.8;
-            } else if (en.kind === 'ENEMY_BULWARK') {
-              en.pose = 'slam'; en.vx = en.face * 2.0;
-            } else if (en.kind === 'ELITE_ONI') {
-              en.pose = en.atkKind === 'charge' ? 'charge' : 'slam';
-              if (en.atkKind === 'charge') en.vx = en.face * 4.0;
-              else { shakeT = 10; shakeMag = 3; spawnBurst(en.x + en.face * 20, en.y - 6, 'GOLD', 8); }
-            } else if (en.kind === 'BOSS_KAZUCHI') {
-              if (en.atkKind === 'roar') {
-                en.pose = 'roar';
-                projectiles.push({ from: 'enemy', kind: 'thunder_orb', x: en.x + en.face * 18, y: en.y - 24, vx: en.face * 2.7, vy: -0.25, dmg: 22, radius: 11, pal: 'CYAN', t: 95, reflectable: true });
-                projectiles.push({ from: 'enemy', kind: 'thunder_orb', x: en.x + en.face * 18, y: en.y - 14, vx: en.face * 2.7, vy: 0.25, dmg: 22, radius: 11, pal: 'CYAN', t: 95, reflectable: true });
-              } else if (en.atkKind === 'glaive') {
-                en.pose = 'glaive'; en.vx = en.face * 3.4; shakeT = 7; shakeMag = 3;
-              } else {
-                en.pose = 'slam'; shakeT = 10; shakeMag = 4;
-                projectiles.push({ from: 'enemy', kind: 'shockwave', x: en.x + en.face * 24, y: en.y - 6, vx: en.face * 3.0, vy: 0, dmg: 24, radius: 14, pal: 'CYAN', t: 65, jumpable: true });
-              }
-            }
-          }
-          continue;
-        }
-        if (en.state === 'atk_active') {
-          en.x += en.vx; en.vx *= 0.88;
-          en.stateT--;
-          const reach = en.kind === 'BOSS_KAZUCHI' ? 98 : (en.kind === 'ELITE_ONI' ? 78 : (en.kind === 'EN_NEON_BRUISER' ? 58 : (en.kind === 'EN_RAMEN_PYRO' && en.pose === 'flame' ? 64 : 44)));
-          if (!en.hitPlayer && Math.abs(player.y - en.y) < (en.isBoss ? 24 : 18) && (player.x - en.x) * en.face > -10 && (player.x - en.x) * en.face < reach && player.z < (en.isBoss ? 24 : 18)) {
-            en.hitPlayer = true;
-            applyHitToPlayer(en.dmg, en.face * (en.isBoss ? 3.8 : 2.8));
-          }
-          if (en.stateT <= 0) {
-            en.state = 'atk_recover';
-            en.stateT = en.isBoss ? 18 : (en.isElite ? 16 : 14);
-          }
-          continue;
-        }
-        if (en.state === 'atk_recover') {
-          en.x += en.vx; en.vx *= 0.80;
-          en.stateT--;
-          if (en.stateT <= 0) { en.state = 'idle'; en.cd = en.isBoss ? (en.phase2 ? 24 : 32) : 44; }
-          continue;
-        }
-
-        // Approach & decide attack
-        en.face = dx >= 0 ? 1 : -1;
-        if (en.cd > 0) en.cd--;
-        const desiredDist = en.atkRange * 0.82;
-        if (Math.abs(dx) > desiredDist || Math.abs(dy) > 14) {
-          en.pose = (tick >> 3) & 1 ? 'walk' : 'idle';
-          en.x += Math.sign(dx) * en.spd;
-          en.y += Math.sign(dy) * (en.spd * 0.65);
-        } else {
-          en.pose = 'idle';
-          if (en.cd <= 0) {
-            en.state = 'atk_windup';
-            en.stateT = en.isBoss ? 24 : 20;
-            if (en.kind === 'BOSS_KAZUCHI') {
-              const r = Math.random();
-              en.atkKind = (en.phase2 && r < 0.45) ? 'glaive' : (r < 0.72 ? 'slam' : 'roar');
-              en.pose = en.atkKind === 'roar' ? 'roar' : 'windup';
-            } else if (en.kind === 'EN_VEND_MIMIC') {
-              en.atkKind = Math.abs(dx) > 48 ? 'shoot' : 'chomp';
-              en.pose = en.atkKind === 'shoot' ? 'windup' : 'crouch';
-            } else if (en.kind === 'EN_NEON_BRUISER') {
-              en.atkKind = Math.random() < 0.5 ? 'swing' : 'slam';
-              en.pose = en.atkKind === 'slam' ? 'lift' : 'windup';
-            } else if (en.kind === 'EN_DUMPSTER_HULK') {
-              en.atkKind = Math.abs(dx) > 52 ? 'toss' : 'ram';
-              en.pose = en.atkKind === 'toss' ? 'lift' : 'windup';
-            } else if (en.kind === 'EN_RAMEN_PYRO') {
-              en.atkKind = Math.abs(dx) > 36 ? 'flame' : 'ladle';
-              en.pose = en.atkKind === 'flame' ? 'windup' : 'ladle_up';
-            } else if (en.kind === 'ELITE_ONI') {
-              en.atkKind = Math.abs(dx) > 48 ? 'charge' : 'slam';
-              en.pose = en.atkKind === 'charge' ? 'crouch' : 'windup';
-            } else if (en.kind === 'ENEMY_SHINOBI') {
-              en.atkKind = Math.abs(dx) > 46 ? 'throw' : 'slash';
-              en.pose = en.atkKind === 'throw' ? 'flip' : 'dive';
-            } else {
-              en.atkKind = 'slam'; en.pose = 'windup';
-            }
+      // Update enemies via shared reusable SoulfistEnemyEngine
+      EE.updateAll(enemies, player, {
+        aiMode: 'active',
+        tick,
+        projectiles,
+        spawnFloat,
+        spawnBurst,
+        applyHitToPlayer,
+        setShake: (t, m) => { shakeT = t; shakeMag = m; },
+        clampEnemy: (en) => {
+          const erb = getRoadBounds(seg, en.x);
+          en.y = Math.max(erb.top + 4, Math.min(erb.bot - 2, en.y));
+          if (seg.type === 'ELEVATOR' && (en.x < 26 || en.x > seg.width - 26)) {
+            if (en.x < 26 && railL > 0) { railL--; en.x = 30; spawnFloat(30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
+            else if (en.x > seg.width - 26 && railR > 0) { railR--; en.x = seg.width - 30; spawnFloat(seg.width - 30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
+            else { en.hp = 0; en.dead = true; en.deadT = 15; spawnFloat(en.x, en.y - 30, 'RING OUT!', '#ffea70'); }
+          } else {
+            en.x = Math.max(14, Math.min(seg.width - 14, en.x));
           }
         }
-        // Keep enemy on road (and allow Elevator Ring-Out!)
-        const erb = getRoadBounds(seg, en.x);
-        en.y = Math.max(erb.top + 4, Math.min(erb.bot - 2, en.y));
-        if (seg.type === 'ELEVATOR' && (en.x < 26 || en.x > seg.width - 26)) {
-          if (en.x < 26 && railL > 0) { railL--; en.x = 30; spawnFloat(30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
-          else if (en.x > seg.width - 26 && railR > 0) { railR--; en.x = seg.width - 30; spawnFloat(seg.width - 30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
-          else { en.hp = 0; en.dead = true; en.deadT = 15; spawnFloat(en.x, en.y - 30, 'RING OUT!', '#ffea70'); }
-        } else {
-          en.x = Math.max(14, Math.min(seg.width - 14, en.x));
-        }
-      }
+      });
       enemies = enemies.filter(e => !e.dead || e.deadT > 0);
 
       // Soft 2.5D Anti-Overlap Pushbox!
@@ -1417,36 +1224,7 @@
             ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z));
           }
         } else {
-          const en = item.en;
-          const spr = ENEMY_SPRITES[en.kind];
-          if (!spr) continue;
-          const pData = spr.poses[en.pose] || spr.poses.idle;
-          const ex = Math.round(en.x - ox), ey = Math.round(en.y - oy);
-          const s = en.scale || 1.0;
-          if ((en.isBoss || en.isElite) && en.state === 'atk_windup') {
-            const r = en.isBoss ? 98 : 78;
-            ctx.fillStyle = ((tick >> 2) & 1) ? 'rgba(255,55,70,0.34)' : 'rgba(255,210,60,0.22)';
-            ctx.fillRect(en.face > 0 ? ex : ex - r, ey - 10, r, 16);
-          }
-          ctx.fillStyle = en.isBoss ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.45)';
-          ctx.fillRect(ex - en.radius, ey - 3, en.radius * 2, en.isBoss ? 6 : 4);
-          const pal = en.flash > 0 ? flashPal : spr.palette16;
-          const flip = en.face < 0;
-          const sc = getSpriteCanvas(pData.rows, pal, flip, 'E_' + en.kind + (en.flash > 0 ? 'W' : ''));
-          const dw = Math.round(sc.width * s), dh = Math.round(sc.height * s);
-          const rawAx = flip ? (sc.width - (pData.anchor_x || Math.floor(sc.width / 2))) : (pData.anchor_x || Math.floor(sc.width / 2));
-          const ax = Math.round(rawAx * s);
-          ctx.drawImage(sc, Math.round(ex - ax), Math.round(ey - dh - en.z), dw, dh);
-
-          // Compact HP + Poise bar above active enemies (non-boss)
-          if (!en.dead && !en.isBoss && en.state !== 'disguise') {
-            const bw = en.isElite ? 42 : 26;
-            ctx.fillStyle = '#0a0c12'; ctx.fillRect(ex - bw / 2 - 1, ey - dh - 10, bw + 2, 7);
-            ctx.fillStyle = en.isElite ? '#ff7030' : '#e03848';
-            ctx.fillRect(ex - bw / 2, ey - dh - 9, Math.round(bw * (en.hp / en.maxHp)), 3);
-            ctx.fillStyle = '#ffea70';
-            ctx.fillRect(ex - bw / 2, ey - dh - 5, Math.round(bw * Math.max(0, en.poise / en.maxPoise)), 2);
-          }
+          EE.drawEnemy(ctx, item.en, { enemySprites: ENEMY_SPRITES, ox, oy, tick, flashPal, getSpriteCanvas, showHitboxes: false });
         }
       }
 

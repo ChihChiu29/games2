@@ -7,7 +7,12 @@
   - **Midground / Walkway:** Edge-anchored outpainted strips feeding the rightmost `~120px` slice of each strip into the next so alley → stairs up → rooftop ramp down → continuous elevator shaft → neon skybridge → pagoda sanctum flow seamlessly with zero hard cuts.
   - **Engine:** Refactor `test_level1.html` and `test_maps.html` to a single continuous 2D scrolling world camera (zero segment teleports).
 - [ ] **PRIORITY 2 — Dedicated 4-Frame Run Cycles for KUROGAMI, SHION, and KAI (~05:30 PST Quota):**
-  - Generate crisp 4-frame chunky GBA run-cycle sprite sheets for all 3 playable fighters (currently using clean neutral-bob placeholder after removing attack-frame walk glitch).
+  - Generate crisp 4-frame chunky GBA run-cycle sprite sheets for all 3 playable fighters (no fake hopping/recycled frames).
+- [ ] **PRIORITY 2.5 — Real 16-Color Pixel Art for Enemy Projectiles & Props (~05:30 PST Quota):**
+  - Generate a dedicated 4×2 chunky GBA pixel-art sheet (`en_props_projectiles_sheet.jpg`) and bake into `data/vfx_sprites.json` to eliminate every raw `ctx.fillRect` placeholder: rolling **Dumpster** (2-frame tumble), **Explosive Soda Can**, **Steel Kunai**, **Neon Thunder-Orb**, **Ground Tremor Shockwave**, **Healing Ramen Bowl**, and **Flaming Oil Patch**.
+- [x] **Reusable Enemy Engine (`tests/enemy_engine.js`) & Strict Poise-Only Launch Rule (v0.97):**
+  - Extracted single canonical `SoulfistEnemyEngine` shared by `test_enemies.html` and `test_level1.html` (`SPECS`, `createEnemy`, `applyHit`, `canDisplace`, `updateAll`, `drawEnemy`).
+  - **Ironclad Poise Rule (ALL enemies, ALL moves):** NO move (`Oni Blaze`, `Swallow Return`, `Rising Dragon`, `J3`, `Hurricane Kick` pull) can ever knock up (`vz`), pull, or interrupt an enemy while `poise > 0`. When `poise` breaks to `0`, the Poise bar stays visibly empty/broken (`0`) for the entire stagger/juggle window and only refills after landing & recovering.
 - [x] **Combat Feel & Poise Integrity Fixes (v0.94 — Wired in `test_enemies.html` & `test_level1.html`):**
   - **Strict Poise-Only Stagger:** NO enemy (mob, elite, or boss) is ever interrupted into `hurt`/stagger until `poise <= 0`.
   - **Complete 3-Phase Enemy Attacks:** Added dedicated `atk_recover` follow-through phase (`14–18f`) after `atk_active` so attacks like Dumpster Hulk toss/ram never cut off abruptly.

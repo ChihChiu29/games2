@@ -30,6 +30,10 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.97:** **Reusable Enemy Engine (`tests/enemy_engine.js`) + Ironclad Poise-Only Launch/Pull Rule + Queued Projectile Art:**
+  - Extracted `tests/enemy_engine.js` (`window.SoulfistEnemyEngine`) as the single reusable enemy template/engine shared by `tests/test_enemies.html` and `tests/test_level1.html` (-527 lines of duplicated enemy code).
+  - Fixed poise-break refill timing: `poise` now stays visibly at `0` (flashing broken bar) for the entire stagger/juggle window instead of refilling to 100% on the break frame, and verified ZERO knockup (`vz`), pull (`canDisplace`), or stagger while `poise > 0` across all 9 enemy archetypes and all moves (`Oni Blaze`, `Swallow Return`, `Rising Dragon`, `J3`, `Hurricane Kick`).
+  - Queued **Priority 2.5** (real 16-color pixel art for Dumpster Hulk's rolling dumpster, soda can, kunai, thunder-orb, tremor shockwave, ramen bowl, and oil fire) in `todo.md` and the ~05:30 PST quota wakeup timer.
 - **v0.96:** **Fix Walk-Frame Invisible Blink Bug (`walkFrames` OOB index):**
   - Fixed `f.walkFrames()[(tick >> 3) & 1]` indexing `undefined` on 1-element `walkFrames()` in `tests/test_enemies.html` and `tests/test_level1.html` (which caused players to blink invisible every 8 frames while walking) and removed the fake vertical `runBob` hop pending real 4-frame run-cycle sprite generation.
 - **v0.95:** **Ironclad "Zero Fake or Crappy Art — Wait for Quota" Principle:**

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SOULFIST_VERSION "0.96"
+#define SOULFIST_VERSION "0.97"
 
 #define SCREEN_W    320
 #define SCREEN_H    200

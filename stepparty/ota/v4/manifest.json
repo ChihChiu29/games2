@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.105",
+  "bundleVersion": "1.106",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "ebde1f2788a6a86bba71539b9f880e6a5c6aaa293c49cfcd273496485df4d74a",
-  "changelogEn": "Added in-app system announcements",
-  "changelogZh": "新增系統公告彈窗通知"
+  "sha256": "74eae7c3ec919ab22d2279f26d6b9e7e21ea4b097ae3ad78c53670ce485af5d5",
+  "changelogEn": "Fixed invisible bundled pets on Party page",
+  "changelogZh": "修復部分寵物（如栗子饅頭）在派對頁未顯示的問題"
 }

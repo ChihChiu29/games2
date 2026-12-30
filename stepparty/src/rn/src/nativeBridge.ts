@@ -168,7 +168,19 @@ export const PawPartyBridge = {
     avatarFrame1Url?: string | null;
     avatarFrame2Url?: string | null;
     displayLabel: string;
-  }) => Native?.equipAvatar(JSON.stringify(payload)),
+  }) => {
+    // Android org.json.JSONObject.optString(key, "") returns literal "null" when JSON value is null.
+    // Coerce null/invalid values to "" so existing APK's `.ifBlank { null }` stores real null.
+    const clean = (v?: string | null) => (!v || v === 'null' || v === 'undefined' ? '' : v);
+    return Native?.equipAvatar(
+      JSON.stringify({
+        ...payload,
+        avatarBase64: clean(payload.avatarBase64),
+        avatarFrame1Url: clean(payload.avatarFrame1Url),
+        avatarFrame2Url: clean(payload.avatarFrame2Url),
+      }),
+    );
+  },
   cheerFriend: (uid: string, name: string) => Native?.cheerFriend(uid, name),
   dismissSocialInbox: () => Native?.dismissSocialInbox(),
   dismissForageDrops: () => Native?.dismissForageDrops(),
@@ -229,7 +241,14 @@ export const PawPartyBridge = {
     avatarBase64?: string | null;
     avatarFrame1Url?: string | null;
     avatarFrame2Url?: string | null;
-  }) => Native?.updateProfile(JSON.stringify(payload)),
+  }) => {
+    const clean = (v?: string | null) => (!v || v === 'null' || v === 'undefined' ? '' : v);
+    const normalized: Record<string, unknown> = { ...payload };
+    if ('avatarBase64' in payload) normalized.avatarBase64 = clean(payload.avatarBase64);
+    if ('avatarFrame1Url' in payload) normalized.avatarFrame1Url = clean(payload.avatarFrame1Url);
+    if ('avatarFrame2Url' in payload) normalized.avatarFrame2Url = clean(payload.avatarFrame2Url);
+    return Native?.updateProfile(JSON.stringify(normalized));
+  },
   checkNativeApkUpdate: async (): Promise<{
     hasUpdate: boolean;
     versionName: string;

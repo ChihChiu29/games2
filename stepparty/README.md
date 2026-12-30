@@ -27,6 +27,9 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.106 (Instant OTA — Fix Invisible Bundled Pets on Party Page):**
+  - Fixed a bug where equipping bundled pets (such as 栗子饅頭 `chii_chestnut` or starter pets like `shiba`) wrote literal `"null"` strings into `avatarFrame1Url` / `avatarFrame2Url` via Android `JSONObject.optString`, causing `<PetSprite>` to attempt loading URI `"null"` and render blank.
+  - Added `sanitizeSpriteUrl` guard in `PetSprite.tsx`, coerced null avatar URLs to `""` in `nativeBridge.ts` (`equipAvatar` / `updateProfile`) so existing APKs store real `null`, hardened `PawPartyNativeBridgeModule.kt` with `optNullableString`, and cleaned up corrupted `"null"` fields in Firestore `rooms/*/members`.
 - **Content v1.105 (Instant OTA — In-App System Announcement Dialog + Admin Broadcast CLI):**
   - Added `useSystemAnnouncement` (`src/rn/src/hooks/useSystemAnnouncement.tsx`) reading `appConfig/announcement` from Firestore on launch & foreground resume, deduplicated per announcement `id` in local KV storage, rendered in a themed `AppDialog` with optional deep-link CTA tab navigation.
   - Added `stepparty/tools/send_system_message.py` to broadcast localized EN/ZH/KO system announcements to both Firestore `appConfig/announcement` (in-app popup) and FCM high-priority push notifications.

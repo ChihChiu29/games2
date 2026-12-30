@@ -178,6 +178,11 @@ class PawPartyNativeBridgeModule(
         scope.launch { PawPartyBridgeHolder.getViewModel()?.giftSnackToFriend(foodId, toUserId, toDisplayName) }
     }
 
+    private fun JSONObject.optNullableString(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return optString(key, "").takeIf { it.isNotBlank() && it != "null" && it != "undefined" }
+    }
+
     @ReactMethod
     fun equipAvatar(payloadJson: String) {
         scope.launch {
@@ -185,9 +190,9 @@ class PawPartyNativeBridgeModule(
             PawPartyBridgeHolder.getViewModel()?.equipAvatarImmediate(
                 avatarType = obj.optString("avatarType", "preset"),
                 avatarId = obj.optString("avatarId", "shiba"),
-                avatarBase64 = obj.optString("avatarBase64", "").ifBlank { null },
-                avatarFrame1Url = obj.optString("avatarFrame1Url", "").ifBlank { null },
-                avatarFrame2Url = obj.optString("avatarFrame2Url", "").ifBlank { null },
+                avatarBase64 = obj.optNullableString("avatarBase64"),
+                avatarFrame1Url = obj.optNullableString("avatarFrame1Url"),
+                avatarFrame2Url = obj.optNullableString("avatarFrame2Url"),
                 displayLabel = obj.optString("displayLabel", ""),
             )
         }
@@ -395,7 +400,7 @@ class PawPartyNativeBridgeModule(
                 displayName = obj.optString("displayName", ""),
                 avatarType = obj.optString("avatarType", "preset"),
                 avatarId = obj.optString("avatarId", "shiba"),
-                avatarBase64 = obj.optString("avatarBase64", "").ifBlank { null },
+                avatarBase64 = obj.optNullableString("avatarBase64"),
                 customMessages = msgs,
                 roomId = obj.optString("roomId", ""),
             )
@@ -414,9 +419,9 @@ class PawPartyNativeBridgeModule(
                 displayName = obj.optString("displayName", cur.displayName),
                 avatarType = obj.optString("avatarType", "").ifBlank { cur.avatarType },
                 avatarId = obj.optString("avatarId", "").ifBlank { cur.avatarId },
-                avatarBase64 = if (obj.has("avatarBase64")) obj.optString("avatarBase64", "").ifBlank { null } else cur.avatarBase64,
-                avatarFrame1Url = if (obj.has("avatarFrame1Url")) obj.optString("avatarFrame1Url", "").ifBlank { null } else cur.avatarFrame1Url,
-                avatarFrame2Url = if (obj.has("avatarFrame2Url")) obj.optString("avatarFrame2Url", "").ifBlank { null } else cur.avatarFrame2Url,
+                avatarBase64 = if (obj.has("avatarBase64")) obj.optNullableString("avatarBase64") else cur.avatarBase64,
+                avatarFrame1Url = if (obj.has("avatarFrame1Url")) obj.optNullableString("avatarFrame1Url") else cur.avatarFrame1Url,
+                avatarFrame2Url = if (obj.has("avatarFrame2Url")) obj.optNullableString("avatarFrame2Url") else cur.avatarFrame2Url,
                 customMessages = msgs,
                 roomId = obj.optString("roomId", cur.roomId),
             )

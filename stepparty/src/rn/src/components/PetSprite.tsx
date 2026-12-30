@@ -91,6 +91,14 @@ function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
   };
 }
 
+function sanitizeSpriteUrl(url?: string | null): string | null {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return null;
+  if (!/^https?:\/\//i.test(trimmed) && !trimmed.startsWith('data:')) return null;
+  return trimmed;
+}
+
 /**
  * Native 2-frame animated running sticker using Android res/drawable (`ic_char_<id>_1/2`),
  * remote HTTPS URLs (for exclusive & monthly banner pets), or custom Base64 photos.
@@ -106,10 +114,14 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   silhouette = false,
   rarity,
 }) => {
-  const isCustom = avatarType === 'custom' && !!avatarBase64;
+  const cleanBase64 =
+    typeof avatarBase64 === 'string' && avatarBase64.trim() !== '' && avatarBase64.trim() !== 'null'
+      ? avatarBase64
+      : null;
+  const isCustom = avatarType === 'custom' && !!cleanBase64;
   const override = !isCustom && Platform.OS !== 'web' ? SPRITE_URL_OVERRIDES[avatarId] : undefined;
-  const resolvedFrame1 = override?.f1 ?? frame1Url;
-  const resolvedFrame2 = override?.f2 ?? frame2Url;
+  const resolvedFrame1 = override?.f1 ?? sanitizeSpriteUrl(frame1Url);
+  const resolvedFrame2 = override?.f2 ?? sanitizeSpriteUrl(frame2Url);
   const isSingleRemote = !isCustom && !!resolvedFrame1 && !resolvedFrame2;
   const canAnimate = animate && !isCustom && !isSingleRemote;
   const [frame, setFrame] = useState<1 | 2>(1);

@@ -17,10 +17,12 @@
 | `EN_BULWARK` | **Iron Bulwark** | Heavy riot-armored brute with massive yellow-striped tower shield (`42px`) | **Blocks 100% of frontal basic hits (`CLANK!`)**. Telegraphs (`26f` orange spark) a **shield-bash charge** or **overhead shock-baton slam**. | Forces **behind-enemy blinks** (`Phantom Gale`), **unblockable grabs** (`Dusk Moon`), **phase-through cuts** (`Afterimage Step-Cut`), or **Guard-Break** (`Rising Dragon`). |
 
 ### 1.2 Challenging Elite Monsters (Tough vs. Leveled Players, Yet 100% Fair!)
-**Anti-Cheese Fairness Contract (applies to ALL Elites & Bosses):**
-1. **Persistent, Readable Telegraphs:** Every lethal attack has a fixed `28–40f` visual + ground-zone warning (red charge lane, golden slam ring, pulsing drop reticle). A skilled `Lv.1` player can dodge every hit; a reckless `Lv.25` glass-cannon still gets wrecked if they ignore the warning.
-2. **Hyper-Armor Cycle & Burst Cap:** Elites cannot be infinitely stunlocked from `100% → 0%`. After taking a burst combo (`~22%` max HP or poise break recovery), they trigger a brief telegraphed **Armored Push-Roar** resetting neutral so their move set always gets to shine.
-3. **Clear Punish Windows:** Every big Elite attack ends in a guaranteed `34–46f` exhausted recovery window where their armor drops and full combos deal bonus damage.
+**4-Pillar Anti-Cheese Fairness Contract (applies to ALL Elites & Bosses):**
+1. **Persistent, Readable Telegraphs:** Every lethal attack has a fixed `28–44f` visual + ground-zone warning (red charge lane, golden slam ring, pulsing drop reticle). A skilled `Lv.1` player can dodge every hit; a reckless `Lv.40` glass-cannon still gets wrecked if they ignore the warning.
+2. **True Super-Armor + Poise Break Loop:** While `poise > 0` (`420` Elite / `650` Boss), Elites & Bosses NEVER flinch, launch, or stagger like minions. Breaking their full Poise bar (or landing a Condensed Chi Ult) triggers a dramatic `POISE BREAK!!` punish stun (`64–72f`).
+3. **Phase-Gate Burst Cap (Anti-1-Shot):** At phase thresholds (`50%` HP), Elites & Bosses clamp burst damage at the phase line, refresh Poise, and trigger a telegraphed **Armored Push-Roar** (zero cheap damage, resets neutral, unlocks Phase 2 attacks) — preventing over-leveled players from skipping the fight in 1 combo.
+4. **Level-Resilient `% Max HP` Threat Floor:** Telegraphed heavy slams/charges deal `max(flatDmg, 26–32% of player Max HP)` so leveling `VIT` helps survive chip hits and mobs without ever letting players face-tank telegraphed Elite/Boss slams.
+5. **Clear Punish Windows:** Every big Elite attack ends in a guaranteed `34–46f` exhausted recovery window where full combos deal bonus damage.
 
 | ID | Name | Height | Persistent 3-Move Fair Pattern |
 |---|---|---|---|

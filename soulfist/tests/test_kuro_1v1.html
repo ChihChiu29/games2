@@ -1171,13 +1171,16 @@
       E.phase = 1; E.hitsTakenBurst = 0;
       spawnFloat(E.x, E.y - 58, `${E.name} K.O.! (REFILL)`, '#ff88a0');
     }
-    // Boss Shogun Phase 2 trigger at 50% HP!
-    if (E.isBoss && E.phase === 1 && E.hp <= E.maxHp * 0.5) {
+    // Phase-Gate Burst Cap (Elites & Bosses cannot be 1-combo skipped past 50% HP!)
+    if (E.isElite && E.phase === 1 && E.hp <= E.maxHp * 0.5) {
       E.phase = 2;
+      E.hp = Math.max(Math.ceil(E.maxHp * 0.5), E.hp);
+      E.poise = E.maxPoise;
+      E.hitsTakenBurst = 0;
       E.state = 'WINDUP'; E.subMove = 'roar'; E.timer = 22; E.invuln = 28;
-      E.telegraph = { type: 'ring', x: E.x, y: E.y, r: 78, color: '#ff3040' };
-      spawnShockwave(E.x, E.y, 82, 30, '#ff3040', 22);
-      spawnFloat(E.x, E.y - 68, 'PHASE 2: SHOGUN AURA!!', '#ffea70');
+      E.telegraph = { type: 'ring', x: E.x, y: E.y, r: E.isBoss ? 86 : 74, color: '#ff3040' };
+      spawnShockwave(E.x, E.y, E.isBoss ? 86 : 74, 30, '#ff3040', 22);
+      spawnFloat(E.x, E.y - 68, E.isBoss ? 'PHASE 2: SHOGUN AURA!!' : 'PHASE 2: ONI ENRAGE!!', '#ffea70');
       shakeTimer = 14;
     }
 
@@ -1270,7 +1273,11 @@
     }
   }
 
-  function applyHitToPlayer(dmg, isHigh, knockDir, attacker = null) {
+  function applyHitToPlayer(dmg, isHigh, knockDir, attacker = null, threatFloorPct = 0) {
+    // Level-Resilient Threat Floor: telegraphed Elite/Boss heavy moves stay dangerous at any player VIT!
+    if (attacker && attacker.isElite && threatFloorPct > 0) {
+      dmg = Math.max(dmg, Math.round(P.maxHp * threatFloorPct));
+    }
     // Shion's Mirror Stance Counter-Draw!
     if (P.counterActive > 0) {
       P.counterActive = 0;
@@ -1815,7 +1822,7 @@
             shakeTimer = 13;
             const dSlam = Math.hypot(P.x - (E.x + E.facing * 20), (P.y - E.y) * 1.55);
             if (dSlam <= slamR && P.z < 16) {
-              applyHitToPlayer(E.kind === 'ELITE_ONI' ? 22 : 14, false, P.x >= E.x ? 1 : -1, E);
+              applyHitToPlayer(E.kind === 'ELITE_ONI' ? 22 : 14, false, P.x >= E.x ? 1 : -1, E, E.kind === 'ELITE_ONI' ? 0.28 : 0);
             }
             E.attackDidHit = true;
           } else if (E.subMove === 'roar') {
@@ -1864,7 +1871,7 @@
           const hitY = E.kind === 'ELITE_ONI' ? 22 : 16;
           if (!E.attackDidHit && Math.abs(P.x - E.x) <= hitW && Math.abs(P.y - E.y) <= hitY && P.z < 28) {
             E.attackDidHit = true;
-            applyHitToPlayer(E.kind === 'ELITE_ONI' ? 20 : 13, true, E.facing, E);
+            applyHitToPlayer(E.kind === 'ELITE_ONI' ? 20 : 13, true, E.facing, E, E.kind === 'ELITE_ONI' ? 0.26 : 0);
           }
         } else if (E.subMove === 'dive') {
           if (!E.attackDidHit && Math.abs(P.x - E.x) <= 22 && Math.abs(P.y - E.y) <= 16 && Math.abs(P.z - E.z) <= 22) {
@@ -1879,7 +1886,7 @@
             const dx = (P.x - E.x) * E.facing, dy = Math.abs(P.y - E.y);
             if (dx >= -6 && dx <= reach && dy <= hitDy && P.z < 36) {
               E.attackDidHit = true;
-              applyHitToPlayer(E.phase >= 2 ? 20 : 16, true, E.facing, E);
+              applyHitToPlayer(E.phase >= 2 ? 20 : 16, true, E.facing, E, E.isBoss ? 0.30 : 0);
             }
           }
         } else if (!E.attackDidHit && E.timer >= 5) {

@@ -61,6 +61,7 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 - [ ] **5.2 Cardboard Tabletop World Map Overhaul**
   - Redraw the world map as a physical layered cardboard tabletop board with a cardboard base and upright pop-up cardboard standee decorations (trees, ruins, towers, torches) standing vertically on the board.
   - Replace map node/event icons with matching upright cardboard standee (`立绘`) pieces.
+  - Upgrade the 4 tabletop standee bases (`standee_base_{hero,minion,elite,boss}.webp`) with proper AI-illustrated physical cardboard/wood-craft pedestal art once image quota returns.
 
 ---
 

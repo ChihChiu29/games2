@@ -949,49 +949,20 @@ export function WorldMapScreen({
                   className={heroPos.walking ? 'map-hero-shadow-walking' : undefined}
                 />
                 <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
-                  {/* Physical Tabletop Cardboard/Wood Standee Base (底座) */}
-                  <g className="map-hero-standee-base">
-                    <ellipse
-                      cx="0"
-                      cy={isOverview ? 7 : 3.5}
-                      rx={isOverview ? 33 : 16.5}
-                      ry={isOverview ? 12 : 6}
-                      fill="#1b120c"
-                      stroke="#0c0704"
-                      strokeWidth={isOverview ? 2.4 : 1.2}
-                    />
-                    <ellipse
-                      cx="0"
-                      cy={isOverview ? 3.5 : 1.6}
-                      rx={isOverview ? 31.5 : 15.8}
-                      ry={isOverview ? 11 : 5.4}
-                      fill="#4c3523"
-                      stroke="#c89a4b"
-                      strokeWidth={isOverview ? 2.2 : 1.15}
-                    />
-                    <ellipse
-                      cx="0"
-                      cy={isOverview ? 2.5 : 1.1}
-                      rx={isOverview ? 24 : 12}
-                      ry={isOverview ? 7.6 : 3.8}
-                      fill="#352316"
-                    />
-                    {/* Cardboard slot groove where the hero cutout plugs into the base */}
-                    <line
-                      x1={isOverview ? -19 : -9.5}
-                      y1={isOverview ? 2.5 : 1.1}
-                      x2={isOverview ? 19 : 9.5}
-                      y2={isOverview ? 2.5 : 1.1}
-                      stroke="#120a06"
-                      strokeWidth={isOverview ? 3.2 : 1.7}
-                      strokeLinecap="round"
-                    />
-                  </g>
+                  {/* 3D Tabletop Walnut & Brushed-Brass Standee Base (底座) */}
+                  <image
+                    href="./art/standee_base_hero.webp"
+                    x={isOverview ? -44 : -22}
+                    y={isOverview ? -14 : -7}
+                    width={isOverview ? 88 : 44}
+                    height={isOverview ? 44 : 22}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
                   <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
                     <image
                       href={getHeroArt(state.classId)}
                       x={isOverview ? -44 : -22}
-                      y={isOverview ? -92 : -46}
+                      y={isOverview ? -90 : -45}
                       width={isOverview ? 88 : 44}
                       height={isOverview ? 96 : 48}
                       preserveAspectRatio="xMidYMax meet"
@@ -1073,7 +1044,15 @@ export function WorldMapScreen({
               const showStandee =
                 !isOverview &&
                 node.active &&
-                (node.type === 'boss' || node.type === 'elite' || (node.type === 'minion' && distToHero < 520));
+                (node.type === 'boss' || node.type === 'elite' || node.type === 'minion');
+              const enemyBaseArt =
+                node.type === 'boss'
+                  ? './art/standee_base_boss.webp'
+                  : node.type === 'elite'
+                    ? './art/standee_base_elite.webp'
+                    : './art/standee_base_minion.webp';
+              const enemyBaseW = node.type === 'boss' ? 76 : node.type === 'elite' ? 58 : 48;
+              const enemyBaseH = enemyBaseW * 0.5;
 
               rendered.push(
                 <g
@@ -1097,8 +1076,8 @@ export function WorldMapScreen({
                     <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
                   )}
 
-                  {/* Ground Shadow Pedestal in 2.5D Gaming Mode (NO office circles!) */}
-                  {!isOverview && (
+                  {/* Ground Shadow Pedestal in 2.5D Gaming Mode (skipped for active enemy standees which include their own 3D base + AO shadow) */}
+                  {!isOverview && !(showStandee && leadEnemyId) && (
                     <ellipse
                       cx="0"
                       cy="5"
@@ -1108,15 +1087,23 @@ export function WorldMapScreen({
                     />
                   )}
 
-                  {/* 2.5D Upright Cardboard Standees for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
+                  {/* 2.5D Upright Cardboard Standees + 3D Tabletop Bases for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
                   {showStandee && leadEnemyId ? (
                     <g className="map-standee-25d">
                       <image
+                        href={enemyBaseArt}
+                        x={-enemyBaseW / 2}
+                        y={-enemyBaseH * 0.34}
+                        width={enemyBaseW}
+                        height={enemyBaseH}
+                        preserveAspectRatio="xMidYMid meet"
+                      />
+                      <image
                         href={getEnemyArt(leadEnemyId)}
-                        x={node.type === 'boss' ? -41 : node.type === 'elite' ? -33 : -29}
-                        y={node.type === 'boss' ? -82 : node.type === 'elite' ? -64 : -56}
-                        width={node.type === 'boss' ? 82 : node.type === 'elite' ? 66 : 58}
-                        height={node.type === 'boss' ? 88 : node.type === 'elite' ? 70 : 62}
+                        x={node.type === 'boss' ? -44 : node.type === 'elite' ? -36 : -31}
+                        y={node.type === 'boss' ? -88 : node.type === 'elite' ? -70 : -60}
+                        width={node.type === 'boss' ? 88 : node.type === 'elite' ? 72 : 62}
+                        height={node.type === 'boss' ? 94 : node.type === 'elite' ? 76 : 66}
                         preserveAspectRatio="xMidYMax meet"
                       />
                     </g>

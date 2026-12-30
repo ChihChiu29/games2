@@ -38,6 +38,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.58 (3D Tabletop Standee Bases for Hero & All Enemies + Crisp Map Standee Rendering)
+- **3D Shaded Tabletop Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`)** (`WorldMapScreen.tsx`): Replaced the flat SVG-ellipse hero base with high-detail 2×-supersampled 3D cylindrical wooden/metallic tabletop standee pedestals featuring directional lighting, corrugated/lathe grain, beveled rims, chamfered cardboard-plug slots, and ambient-occlusion ground shadows.
+- **Unified Enemy Cardboard 立绘 + Base on Map** (`WorldMapScreen.tsx`, `styles.css`): Every active discovered Minion, Elite, and Boss now renders its full cardboard standee plugged into its matching 3D tabletop base (removed the `distToHero < 520` cutoff so respawning enemies always show their standee after resting), and removed `will-change: transform` from `.map-tabletop-plane` to eliminate 1× texture-cache blur on SVG standees.
+
 ### Content v4.2.57 (Sweeping Paper-Cut Slash VFX Redesign)
 - **Sweeping Razor-Curved Paper-Cut Slash VFX** (`CombatVfxOverlay.tsx`, `styles.css`): Replaced blocky static polygon slashes with a 3-layer directional papercraft cut — (1) a high-velocity curved Bezier crescent blade that sweeps across the target via `clip-path` wipe (`0.26s`), (2) a momentary dark X-Acto paper-cut slit with a fine torn cream paper-pulp lip that lingers briefly after the blade passes, and (3) delicate kraft/cream paper shavings flying outward along individual trajectories with gravity.
 

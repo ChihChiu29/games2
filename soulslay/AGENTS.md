@@ -13,6 +13,11 @@ Whenever the user says **"Let the director speak"** (or asks for a Director audi
   5. Art & visual consistency issues and stale design docs (`docs/gen_ui.md`, `docs/gen_effect_order.md`, `docs/ART_AUDIT.md`).
 - Cite **exact file paths, line numbers, card/enemy/relic IDs, and concrete reproduction steps** for every finding, grouped into **S0 (Critical / Ship-Blocker)**, **S1 (Severe)**, and **S2 (Medium / Polish)**.
 
+## Art & Image Quota Principle: Wait for Quota — Never Fake Art
+- **If image-generation quota is unavailable or exhausted, DO NOT ship low-craft placeholder, procedural, or crude SVG/Python drawings to "fill in" art assets.**
+- Queue the needed illustration in `soulslay/todo.md` (with a clear prompt/spec) and **wait for image-generation quota to return** so it can be drawn properly in True Physical Layered Cardboard style (`bg_outskirts.webp` golden master).
+- Never waste the user's time reviewing cheap stand-in art; only present assets that meet full production craft standards.
+
 ## UI Rule: No Rectangular Menus (Hand-Drawn / Hand-Cut Only)
 - **No menu, modal, popover, choice button, stat plaque, or dropped-soul/bloodstain banner may be a plain rectangle** (never plain `border-radius` boxes with straight edges).
 - Every menu and interactive panel MUST feel **hand-drawn / hand-cut** on dark cardstock or aged vellum — using organic deckled/torn-parchment `clip-path` polygons, notched/pointed ribbon tips, hand-inked SVG frames, or sculpted wax seals.

@@ -4687,7 +4687,6 @@ a:focus-visible,
   height: 100%;
   transform-origin: 50% 56%;
   transition: transform 0.36s cubic-bezier(0.22, 0.8, 0.25, 1);
-  will-change: transform;
 }
 
 .map-tabletop-plane.tilted {

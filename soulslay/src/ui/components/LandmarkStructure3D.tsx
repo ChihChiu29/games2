@@ -56,7 +56,7 @@ const POI_PROP_META: Record<
   bonfire: { src: './art/prop_bonfire.webp', w: 44, h: 50 },
   shop: { src: './art/prop_shop_tent.webp', w: 54, h: 44 },
   event: { src: './art/prop_shrine.webp', w: 38, h: 48 },
-  treasure: { src: './art/prop_chest.webp', w: 34, h: 32 },
+  treasure: { src: './art/prop_chest.webp', w: 28, h: 26 },
 };
 
 /**

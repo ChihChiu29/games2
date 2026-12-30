@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { ATTRIBUTE_META } from '../../engine/attributes';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
@@ -253,8 +253,16 @@ export function ShopScreen({
   const shop = state.shop;
   const [purifyOpen, setPurifyOpen] = useState(false);
   const [purifyConfirm, setPurifyConfirm] = useState<CardInstance | null>(null);
+  const [pendingCardId, setPendingCardId] = useState<string | null>(null);
+  const lastPointerTypeRef = useRef<string | null>(null);
   const hoverPreview = useHoverPreview();
   const hoverPrefix = useId();
+
+  const isTouchMode = () => {
+    if (lastPointerTypeRef.current === 'touch') return true;
+    if (lastPointerTypeRef.current === 'mouse') return false;
+    return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+  };
 
   useEffect(() => () => hoverPreview.hide(), [hoverPreview]);
 
@@ -293,7 +301,22 @@ export function ShopScreen({
                     card={{ uid: item.id, defId: item.defId, upgrades: 0 }}
                     def={def}
                     playable={affordable}
-                    onClick={() => affordable && onBuy(item.id)}
+                    selected={pendingCardId === item.id}
+                    footerOverride={pendingCardId === item.id ? 'Tap again to buy' : undefined}
+                    onPointerDown={(e) => {
+                      lastPointerTypeRef.current = e.pointerType;
+                    }}
+                    onClick={() => {
+                      if (!affordable) return;
+                      if (isTouchMode()) {
+                        if (pendingCardId !== item.id) {
+                          setPendingCardId(item.id);
+                          return;
+                        }
+                        setPendingCardId(null);
+                      }
+                      onBuy(item.id);
+                    }}
                   />
                   {item.sold ? (
                     <span className="sold-wax-stamp">SOLD</span>

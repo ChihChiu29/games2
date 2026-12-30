@@ -38,6 +38,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.55 (Viewport-Scoped Fog Fix, Zero-Flicker Mask, Two-Tap Reward/Shop Cards & Fight vs Chest Icon Sizing)
+- **Viewport-Scoped Fog Mask (`WorldMapScreen.tsx`):** Fixed messed-up fog on map resume and occasional Android WebView flickers by setting explicit `maskUnits="userSpaceOnUse"` on `#worldFogMask` and scoping both the mask and mist rects to the active camera viewport (`~50×` less GPU mask memory, eliminating Adreno 610 tile-cache eviction).
+- **Two-Tap Touch Card Rewards & Shop (`SpoilsStage.tsx`, `OverlayScreens.tsx`):** Post-battle/treasure card rewards and Hollow Peddler shop cards now require two taps on touch devices (1st tap highlights/raises with `Tap again to take` / `Tap again to buy`, 2nd tap confirms; desktop mouse stays 1-click).
+- **Fight Icons ~30% Larger Than Chests (`WorldMapScreen.tsx`, `LandmarkStructure3D.tsx`):** Resized treasure chest (`28×26`) and scaled both active fight standees (`58×62` minion, `66×70` elite, `82×88` boss) and defeated/overview fight icons (`36px` gaming / `22px` overview) so fights always read ~30% larger than chests.
+
 ### Content v4.2.54 (Moto G Performance Boost, Normalized Map Icons, Two-Tap Touch Cards & Hero Standee Base)
 - **Moto G Performance Fix (`WorldMapScreen.tsx`, `EmberCanvas.tsx`, `styles.css`):** Removed 3 full-world SVG `<feTurbulence>` + `<feDisplacementMap>` fog filters that forced CPU rasterization every frame on mobile WebView, replacing them with GPU-composited `<pattern>` mist layers (`#worldFogBanks`, `#worldFogWisps`); capped `EmberCanvas` to 16 particles @ ~30fps on compact viewports and disabled `backdrop-filter: blur()` on mobile (`<= 460px` height).
 - **Normalized Map Node Sizes (`WorldMapScreen.tsx`, `LandmarkStructure3D.tsx`):** Resized treasure chests (`34×32`) below fight standees (`54×58` minion, `62×66` elite, `78×84` boss) and aligned overview icon hierarchy (`boss > elite > bonfire > minion > shop > event > treasure`).

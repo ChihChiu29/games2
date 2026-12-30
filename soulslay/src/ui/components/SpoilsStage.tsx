@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { CardDef, CardInstance, RelicDef } from '../../engine/types';
 import { CardView } from './CardView';
@@ -329,18 +329,29 @@ export function SpoilsCardShowcase({
   cards: SpoilsCardItem[];
   fanned?: boolean;
 }) {
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const lastPointerTypeRef = useRef<string | null>(null);
+
   if (cards.length === 0) return null;
   const mid = (cards.length - 1) / 2;
+
+  const isTouchMode = () => {
+    if (lastPointerTypeRef.current === 'touch') return true;
+    if (lastPointerTypeRef.current === 'mouse') return false;
+    return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+  };
+
   return (
     <div className="spoils-cards-wrap">
       {prompt && <div className="spoils-cards-prompt">{prompt}</div>}
       <div className={`spoils-card-fan ${fanned ? '' : 'is-flat'}`}>
         {cards.map((item, idx) => {
           const rel = fanned ? idx - mid : 0;
+          const isPending = pendingKey === item.key;
           return (
             <div
               key={item.key}
-              className="spoils-card-slot"
+              className={`spoils-card-slot ${isPending ? 'is-pending' : ''}`}
               data-testid={item.testId}
               style={
                 fanned
@@ -355,8 +366,22 @@ export function SpoilsCardShowcase({
                 card={item.card}
                 def={item.def}
                 playable={item.playable}
-                footerOverride={item.footerOverride}
-                onClick={item.onClick}
+                selected={isPending}
+                footerOverride={isPending ? 'Tap again to take' : item.footerOverride}
+                onPointerDown={(e) => {
+                  lastPointerTypeRef.current = e.pointerType;
+                }}
+                onClick={() => {
+                  if (!item.onClick) return;
+                  if (isTouchMode()) {
+                    if (pendingKey !== item.key) {
+                      setPendingKey(item.key);
+                      return;
+                    }
+                    setPendingKey(null);
+                  }
+                  item.onClick();
+                }}
               />
             </div>
           );

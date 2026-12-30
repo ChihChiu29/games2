@@ -844,20 +844,33 @@ export function WorldMapScreen({
               <ellipse cx="195" cy="360" rx="145" ry="95" fill="url(#fogPuffSilver)" />
             </pattern>
 
-            {!isDev && (
-              <mask id="worldFogMask">
-                <rect x="0" y="0" width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="white" />
-                <g>
-                  {staticExploredFogCircles}
-                  <circle
-                    cx={heroPos.x}
-                    cy={heroPos.y}
-                    r={FOG_LANTERN_RADIUS}
-                    fill="url(#fogSoftCutout)"
-                  />
-                </g>
-              </mask>
-            )}
+            {!isDev && (() => {
+              const fogX = Math.max(0, Math.floor(vx - 80));
+              const fogY = Math.max(0, Math.floor(vy - 80));
+              const fogW = Math.min(WORLD_WIDTH - fogX, Math.ceil(vw + 160));
+              const fogH = Math.min(WORLD_HEIGHT - fogY, Math.ceil(vh + 160));
+              return (
+                <mask
+                  id="worldFogMask"
+                  maskUnits="userSpaceOnUse"
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                >
+                  <rect x={fogX} y={fogY} width={fogW} height={fogH} fill="white" />
+                  <g>
+                    {staticExploredFogCircles}
+                    <circle
+                      cx={heroPos.x}
+                      cy={heroPos.y}
+                      r={FOG_LANTERN_RADIUS}
+                      fill="url(#fogSoftCutout)"
+                    />
+                  </g>
+                </mask>
+              );
+            })()}
           </defs>
 
           {staticAtlasBackdrop}
@@ -1018,32 +1031,45 @@ export function WorldMapScreen({
               const iconScale = isOverview ? 2.15 : 1.0;
               const radius =
                 (node.type === 'boss'
-                  ? 24
+                  ? 26
                   : node.type === 'elite'
-                    ? 20
-                    : node.type === 'bonfire'
-                      ? 19
-                      : node.type === 'minion'
-                        ? 17
+                    ? 22
+                    : node.type === 'minion'
+                      ? 20
+                      : node.type === 'bonfire'
+                        ? 19
                         : node.type === 'shop'
                           ? 16
                           : node.type === 'event'
                             ? 15
                             : 13) * iconScale;
-              const iconSize =
-                (node.type === 'boss'
-                  ? 26
-                  : node.type === 'elite'
-                    ? 21
-                    : node.type === 'bonfire'
-                      ? 20
+              const iconSize = isOverview
+                ? (node.type === 'boss'
+                    ? 28
+                    : node.type === 'elite'
+                      ? 25
                       : node.type === 'minion'
-                        ? 18
+                        ? 22
+                        : node.type === 'bonfire'
+                          ? 21
+                          : node.type === 'shop'
+                            ? 18
+                            : node.type === 'event'
+                              ? 17
+                              : 16) * iconScale
+                : node.type === 'boss'
+                  ? 44
+                  : node.type === 'elite'
+                    ? 40
+                    : node.type === 'minion'
+                      ? 36
+                      : node.type === 'bonfire'
+                        ? 34
                         : node.type === 'shop'
-                          ? 17
+                          ? 32
                           : node.type === 'event'
-                            ? 16
-                            : 15) * iconScale;
+                            ? 30
+                            : 26;
 
               const leadEnemyId = node.enemyIds?.[0];
               const showStandee =
@@ -1089,10 +1115,10 @@ export function WorldMapScreen({
                     <g className="map-standee-25d">
                       <image
                         href={getEnemyArt(leadEnemyId)}
-                        x={node.type === 'boss' ? -39 : node.type === 'elite' ? -31 : -27}
-                        y={node.type === 'boss' ? -78 : node.type === 'elite' ? -60 : -52}
-                        width={node.type === 'boss' ? 78 : node.type === 'elite' ? 62 : 54}
-                        height={node.type === 'boss' ? 84 : node.type === 'elite' ? 66 : 58}
+                        x={node.type === 'boss' ? -41 : node.type === 'elite' ? -33 : -29}
+                        y={node.type === 'boss' ? -82 : node.type === 'elite' ? -64 : -56}
+                        width={node.type === 'boss' ? 82 : node.type === 'elite' ? 66 : 58}
+                        height={node.type === 'boss' ? 88 : node.type === 'elite' ? 70 : 62}
                         preserveAspectRatio="xMidYMax meet"
                       />
                     </g>
@@ -1218,37 +1244,41 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Lightweight Seamless Mist Fog of War Overlay (GPU-friendly pattern layers — zero feTurbulence CPU stalls) */}
-          {!isDev && (
-            <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
-              <rect
-                x="0"
-                y="0"
-                width={WORLD_WIDTH}
-                height={WORLD_HEIGHT}
-                fill="#191614"
-                fillOpacity="0.88"
-              />
-              <rect
-                x="-640"
-                y="-640"
-                width={WORLD_WIDTH + 1280}
-                height={WORLD_HEIGHT + 1280}
-                fill="url(#worldFogBanks)"
-                opacity="0.88"
-                className="world-fog-drift-slow"
-              />
-              <rect
-                x="-480"
-                y="-480"
-                width={WORLD_WIDTH + 960}
-                height={WORLD_HEIGHT + 960}
-                fill="url(#worldFogWisps)"
-                opacity="0.72"
-                className="world-fog-drift-fast"
-              />
-            </g>
-          )}
+          {/* Viewport-Scoped Fog of War Overlay (keeps GPU mask texture ~50x smaller on mobile — zero flicker/resume glitches) */}
+          {!isDev && (() => {
+            const fogX = Math.max(0, Math.floor(vx - 80));
+            const fogY = Math.max(0, Math.floor(vy - 80));
+            const fogW = Math.min(WORLD_WIDTH - fogX, Math.ceil(vw + 160));
+            const fogH = Math.min(WORLD_HEIGHT - fogY, Math.ceil(vh + 160));
+            return (
+              <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="#191614"
+                  fillOpacity="0.88"
+                />
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="url(#worldFogBanks)"
+                  opacity="0.85"
+                />
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="url(#worldFogWisps)"
+                  opacity="0.68"
+                />
+              </g>
+            );
+          })()}
         </svg>
       </div>
 

@@ -844,65 +844,10 @@ export function WorldMapScreen({
               <ellipse cx="195" cy="360" rx="145" ry="95" fill="url(#fogPuffSilver)" />
             </pattern>
 
-            {/* Organic curling fog edge filter so the lantern cutout dissolves like rolling mist */}
-            <filter id="worldFogEdge" x="-30%" y="-30%" width="160%" height="160%">
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.014 0.018"
-                numOctaves="3"
-                seed="7"
-                result="edgeNoise"
-              />
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="edgeNoise"
-                scale="46"
-                xChannelSelector="R"
-                yChannelSelector="G"
-              />
-            </filter>
-
-            {/* Layered fractal-noise billowing mist filter for realistic swirling fog texture */}
-            <filter id="worldFogMist" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.0045 0.0065"
-                numOctaves="4"
-                seed="11"
-                result="noise"
-              />
-              <feColorMatrix
-                in="noise"
-                type="matrix"
-                values="0 0 0 0 0.72
-                        0 0 0 0 0.68
-                        0 0 0 0 0.63
-                        0.45 0.35 0.2 0 -0.22"
-              />
-            </filter>
-
-            <filter id="worldFogMistFine" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.009 0.012"
-                numOctaves="3"
-                seed="29"
-                result="noise"
-              />
-              <feColorMatrix
-                in="noise"
-                type="matrix"
-                values="0 0 0 0 0.85
-                        0 0 0 0 0.81
-                        0 0 0 0 0.75
-                        0.4 0.35 0.25 0 -0.28"
-              />
-            </filter>
-
             {!isDev && (
               <mask id="worldFogMask">
                 <rect x="0" y="0" width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="white" />
-                <g filter="url(#worldFogEdge)">
+                <g>
                   {staticExploredFogCircles}
                   <circle
                     cx={heroPos.x}
@@ -988,13 +933,52 @@ export function WorldMapScreen({
               >
                 <ellipse
                   cx="0"
-                  cy="4"
+                  cy={isOverview ? 11 : 6}
                   rx={isOverview ? 44 : 21}
-                  ry={isOverview ? 17 : 8.5}
+                  ry={isOverview ? 16 : 8}
                   fill="url(#heroGroundShadow)"
+                  className={heroPos.walking ? 'map-hero-shadow-walking' : undefined}
                 />
-                <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
-                  <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
+                <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
+                  {/* Physical Tabletop Cardboard/Wood Standee Base (底座) */}
+                  <g className="map-hero-standee-base">
+                    <ellipse
+                      cx="0"
+                      cy={isOverview ? 7 : 3.5}
+                      rx={isOverview ? 33 : 16.5}
+                      ry={isOverview ? 12 : 6}
+                      fill="#1b120c"
+                      stroke="#0c0704"
+                      strokeWidth={isOverview ? 2.4 : 1.2}
+                    />
+                    <ellipse
+                      cx="0"
+                      cy={isOverview ? 3.5 : 1.6}
+                      rx={isOverview ? 31.5 : 15.8}
+                      ry={isOverview ? 11 : 5.4}
+                      fill="#4c3523"
+                      stroke="#c89a4b"
+                      strokeWidth={isOverview ? 2.2 : 1.15}
+                    />
+                    <ellipse
+                      cx="0"
+                      cy={isOverview ? 2.5 : 1.1}
+                      rx={isOverview ? 24 : 12}
+                      ry={isOverview ? 7.6 : 3.8}
+                      fill="#352316"
+                    />
+                    {/* Cardboard slot groove where the hero cutout plugs into the base */}
+                    <line
+                      x1={isOverview ? -19 : -9.5}
+                      y1={isOverview ? 2.5 : 1.1}
+                      x2={isOverview ? 19 : 9.5}
+                      y2={isOverview ? 2.5 : 1.1}
+                      stroke="#120a06"
+                      strokeWidth={isOverview ? 3.2 : 1.7}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                  <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
                     <image
                       href={getHeroArt(state.classId)}
                       x={isOverview ? -44 : -22}
@@ -1033,11 +1017,33 @@ export function WorldMapScreen({
 
               const iconScale = isOverview ? 2.15 : 1.0;
               const radius =
-                (node.type === 'boss' ? 24 : node.type === 'bonfire' ? 20 : node.type === 'elite' ? 19 : 14) *
-                iconScale;
+                (node.type === 'boss'
+                  ? 24
+                  : node.type === 'elite'
+                    ? 20
+                    : node.type === 'bonfire'
+                      ? 19
+                      : node.type === 'minion'
+                        ? 17
+                        : node.type === 'shop'
+                          ? 16
+                          : node.type === 'event'
+                            ? 15
+                            : 13) * iconScale;
               const iconSize =
-                (node.type === 'boss' ? 26 : node.type === 'bonfire' ? 22 : node.type === 'elite' ? 20 : 16) *
-                iconScale;
+                (node.type === 'boss'
+                  ? 26
+                  : node.type === 'elite'
+                    ? 21
+                    : node.type === 'bonfire'
+                      ? 20
+                      : node.type === 'minion'
+                        ? 18
+                        : node.type === 'shop'
+                          ? 17
+                          : node.type === 'event'
+                            ? 16
+                            : 15) * iconScale;
 
               const leadEnemyId = node.enemyIds?.[0];
               const showStandee =
@@ -1083,10 +1089,10 @@ export function WorldMapScreen({
                     <g className="map-standee-25d">
                       <image
                         href={getEnemyArt(leadEnemyId)}
-                        x={node.type === 'boss' ? -37 : node.type === 'elite' ? -28 : -24}
-                        y={node.type === 'boss' ? -74 : node.type === 'elite' ? -54 : -44}
-                        width={node.type === 'boss' ? 74 : node.type === 'elite' ? 56 : 48}
-                        height={node.type === 'boss' ? 80 : node.type === 'elite' ? 60 : 50}
+                        x={node.type === 'boss' ? -39 : node.type === 'elite' ? -31 : -27}
+                        y={node.type === 'boss' ? -78 : node.type === 'elite' ? -60 : -52}
+                        width={node.type === 'boss' ? 78 : node.type === 'elite' ? 62 : 54}
+                        height={node.type === 'boss' ? 84 : node.type === 'elite' ? 66 : 58}
                         preserveAspectRatio="xMidYMax meet"
                       />
                     </g>
@@ -1212,7 +1218,7 @@ export function WorldMapScreen({
             </g>
           ))}
 
-          {/* Layered Billowing Mist Fog of War Overlay (Normal Mode ONLY — fractal-noise drifting fog) */}
+          {/* Lightweight Seamless Mist Fog of War Overlay (GPU-friendly pattern layers — zero feTurbulence CPU stalls) */}
           {!isDev && (
             <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
               <rect
@@ -1228,8 +1234,8 @@ export function WorldMapScreen({
                 y="-640"
                 width={WORLD_WIDTH + 1280}
                 height={WORLD_HEIGHT + 1280}
-                filter="url(#worldFogMist)"
-                opacity="0.72"
+                fill="url(#worldFogBanks)"
+                opacity="0.88"
                 className="world-fog-drift-slow"
               />
               <rect
@@ -1237,8 +1243,8 @@ export function WorldMapScreen({
                 y="-480"
                 width={WORLD_WIDTH + 960}
                 height={WORLD_HEIGHT + 960}
-                filter="url(#worldFogMistFine)"
-                opacity="0.52"
+                fill="url(#worldFogWisps)"
+                opacity="0.72"
                 className="world-fog-drift-fast"
               />
             </g>

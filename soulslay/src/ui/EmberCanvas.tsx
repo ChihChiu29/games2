@@ -44,7 +44,11 @@ export function EmberCanvas({ tint = 'ember' }: EmberCanvasProps) {
       maxLife: 160 + Math.random() * 200,
     });
 
-    for (let i = 0; i < 36; i++) {
+    const isCompactViewport = window.innerHeight <= 520 || window.innerWidth <= 960;
+    const particleCount = isCompactViewport ? 16 : 36;
+    const frameIntervalMs = isCompactViewport ? 33 : 0; // ~30fps cap on mobile GPUs
+
+    for (let i = 0; i < particleCount; i++) {
       const p = spawn();
       p.y = Math.random() * canvas.height;
       particles.push(p);
@@ -57,7 +61,12 @@ export function EmberCanvas({ tint = 'ember' }: EmberCanvasProps) {
           ? '185, 45, 45'
           : '232, 135, 44';
 
-    const tick = () => {
+    let lastTime = 0;
+    const tick = (now: number) => {
+      animId = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      if (frameIntervalMs > 0 && now - lastTime < frameIntervalMs) return;
+      lastTime = now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -73,7 +82,6 @@ export function EmberCanvas({ tint = 'ember' }: EmberCanvasProps) {
           particles[i] = spawn();
         }
       }
-      animId = requestAnimationFrame(tick);
     };
     animId = requestAnimationFrame(tick);
 

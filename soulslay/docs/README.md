@@ -38,6 +38,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.54 (Moto G Performance Boost, Normalized Map Icons, Two-Tap Touch Cards & Hero Standee Base)
+- **Moto G Performance Fix (`WorldMapScreen.tsx`, `EmberCanvas.tsx`, `styles.css`):** Removed 3 full-world SVG `<feTurbulence>` + `<feDisplacementMap>` fog filters that forced CPU rasterization every frame on mobile WebView, replacing them with GPU-composited `<pattern>` mist layers (`#worldFogBanks`, `#worldFogWisps`); capped `EmberCanvas` to 16 particles @ ~30fps on compact viewports and disabled `backdrop-filter: blur()` on mobile (`<= 460px` height).
+- **Normalized Map Node Sizes (`WorldMapScreen.tsx`, `LandmarkStructure3D.tsx`):** Resized treasure chests (`34×32`) below fight standees (`54×58` minion, `62×66` elite, `78×84` boss) and aligned overview icon hierarchy (`boss > elite > bonfire > minion > shop > event > treasure`).
+- **Two-Tap Touch Card Selection (`CombatScreen.tsx`):** All playable cards on touch now use two-tap confirmation (1st tap highlights/raises card, 2nd tap plays it — including single-enemy attacks, removing the drag-only restriction while keeping drag & tap-enemy targeting).
+- **Hero Tabletop Standee Base & Walk Hop (`WorldMapScreen.tsx`, `styles.css`):** Added a physical dark-wood & brass-rimmed tabletop standee base (`底座`) with card slot under the world-map hero and upgraded `.map-hero-walking` into a crisp board-game-piece hop-slide animation with synchronized ground-shadow pulse.
+
 ### Content v4.2.53 (Wave 3 Cardboard Art — +42 Ironclad Cards)
 - **True Physical Layered Cardboard Card Art (`src/public/art/card_ic_*.webp`):** Converted 42 more Ironclad cards (`blood_for_blood` through `iron_wave`) to the dark layered papercraft diorama style (`68/215` cards done, `262` total assets converted).
 

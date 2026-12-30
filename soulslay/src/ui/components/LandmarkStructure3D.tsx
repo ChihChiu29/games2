@@ -53,10 +53,10 @@ const POI_PROP_META: Record<
   'bonfire' | 'shop' | 'event' | 'treasure',
   { src: string; w: number; h: number }
 > = {
-  bonfire: { src: './art/prop_bonfire.webp', w: 48, h: 56 },
-  shop: { src: './art/prop_shop_tent.webp', w: 60, h: 48 },
-  event: { src: './art/prop_shrine.webp', w: 36, h: 50 },
-  treasure: { src: './art/prop_chest.webp', w: 48, h: 46 },
+  bonfire: { src: './art/prop_bonfire.webp', w: 44, h: 50 },
+  shop: { src: './art/prop_shop_tent.webp', w: 54, h: 44 },
+  event: { src: './art/prop_shrine.webp', w: 38, h: 48 },
+  treasure: { src: './art/prop_chest.webp', w: 34, h: 32 },
 };
 
 /**

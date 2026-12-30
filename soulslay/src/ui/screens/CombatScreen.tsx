@@ -696,10 +696,20 @@ export function CombatScreen({
     const r = resolveCard(inst, def);
     if (!isCardPlayableInCombat(combat, inst, registry, state)) return;
 
-    // On touch devices, tapping a card only selects/inspects it—never auto-plays.
-    // Cards must be dragged up (into the arena) or onto an enemy to play.
+    // On touch devices, ALL card selection is two-tap so accidental taps never fire a card:
+    // 1st tap highlights/raises the card; 2nd tap plays it (including single-enemy attacks).
+    // Dragging up or onto an enemy also continues to work.
     if (isTouchInteraction()) {
-      setSelectedCardUid((cur) => (cur === cardUid ? null : cardUid));
+      if (selectedCardUid !== cardUid) {
+        setSelectedCardUid(cardUid);
+        return;
+      }
+      if (r.target === 'single_enemy') {
+        onPlayCard(cardUid, activeTargetId);
+      } else {
+        onPlayCard(cardUid, undefined);
+      }
+      setSelectedCardUid(null);
       return;
     }
 
@@ -720,12 +730,19 @@ export function CombatScreen({
   const handleEnemyClick = (enemyUid: string) => {
     setSelectedEnemyUid(enemyUid);
     if (selectedCardUid && !enemyTurnBusy) {
-      if (isTouchInteraction()) {
+      const inst = combat.hand.find((c) => c.uid === selectedCardUid);
+      const def = inst ? registry.cards[inst.defId] : null;
+      const r = inst && def ? resolveCard(inst, def) : null;
+      if (r?.target === 'single_enemy') {
+        onPlayCard(selectedCardUid, enemyUid);
         setSelectedCardUid(null);
-        return;
+      } else if (isTouchInteraction()) {
+        // Tapping an enemy while a non-targeted card is selected just changes target & clears selection
+        setSelectedCardUid(null);
+      } else {
+        onPlayCard(selectedCardUid, enemyUid);
+        setSelectedCardUid(null);
       }
-      onPlayCard(selectedCardUid, enemyUid);
-      setSelectedCardUid(null);
     }
   };
 

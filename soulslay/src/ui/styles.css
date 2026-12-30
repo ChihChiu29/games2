@@ -4621,16 +4621,42 @@ a:focus-visible,
   transform-box: fill-box;
   transform-origin: bottom center;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
-  animation: map-hero-stride 0.36s ease-in-out infinite;
+  animation: map-hero-stride 0.34s cubic-bezier(0.35, 0.05, 0.65, 0.95) infinite;
+}
+
+.map-hero-shadow-walking {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-hero-shadow-hop 0.34s cubic-bezier(0.35, 0.05, 0.65, 0.95) infinite;
 }
 
 @keyframes map-hero-stride {
   0%,
   100% {
-    transform: rotate(-4.5deg) scaleX(1.02) scaleY(0.97);
+    transform: translateY(0px) rotate(-4deg) scaleX(1.03) scaleY(0.96);
+  }
+  25% {
+    transform: translateY(-6.5px) rotate(-1.5deg) scaleX(0.98) scaleY(1.04);
   }
   50% {
-    transform: rotate(4.5deg) scaleX(0.98) scaleY(1.03);
+    transform: translateY(0px) rotate(4deg) scaleX(1.03) scaleY(0.96);
+  }
+  75% {
+    transform: translateY(-6.5px) rotate(1.5deg) scaleX(0.98) scaleY(1.04);
+  }
+}
+
+@keyframes map-hero-shadow-hop {
+  0%,
+  50%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 0.92;
+  }
+  25%,
+  75% {
+    transform: scale(0.76, 0.76);
+    opacity: 0.56;
   }
 }
 
@@ -10325,5 +10351,19 @@ a:focus-visible,
     min-width: 150px;
     padding: 4px 24px;
     font-size: 13px;
+  }
+
+  /* ─── Mobile GPU Performance (Moto G / Adreno 610) ─── */
+  .overlay-backdrop,
+  .ritual-modal-backdrop,
+  .map-node-popover,
+  .hud-tooltip,
+  .inspect-popover {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .map-standee-25d {
+    filter: none;
   }
 }

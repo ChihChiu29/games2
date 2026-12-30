@@ -48,6 +48,34 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 
 ---
 
+## 4. App Launcher Icon (True Physical Layered Cardboard Style)
+- [ ] **4.1 Design & Generate Cardboard App Icon**
+  - Create a standout dark-paperverse layered cardboard app icon matching `bg_outskirts.webp` (clean silhouette that reads crisply at small home-screen sizes).
+  - Export compiled Android mipmap sizes (`res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` & `ic_launcher_round.png`) plus web favicon, rebuild Shell APK (`VERSION` bump), and verify on Moto G home screen.
+
+---
+
+## 5. Remaining Cardboard Art & Tabletop Map Overhaul (Needs Image Quota)
+- [ ] **5.1 Remaining Non-Card Game Images → Cardboard Style**
+  - Audit and convert all remaining non-card/non-relic/non-enemy art (bonfire scene/icon, treasure chest, merchant, event/shrine/altar illustrations, etc.) to True Physical Layered Cardboard matching `bg_outskirts.webp`.
+- [ ] **5.2 Cardboard Tabletop World Map Overhaul**
+  - Redraw the world map as a physical layered cardboard tabletop board with a cardboard base and upright pop-up cardboard standee decorations (trees, ruins, towers, torches) standing vertically on the board.
+  - Replace map node/event icons with matching upright cardboard standee (`立绘`) pieces.
+
+---
+
+## 6. Mobile UX, Polish & Moto G Performance (No Image Quota — Ready Now)
+- [x] **6.1 Moto G Performance Profiling & Optimization**
+  - Eliminated 3 full-world SVG `<feTurbulence>` / `<feDisplacementMap>` fog filters in `WorldMapScreen.tsx` (replaced with GPU-composited `<pattern>` mist), capped `EmberCanvas` to 16 particles @ ~30fps on compact viewports, and disabled `backdrop-filter: blur()` on mobile (`<= 460px`).
+- [x] **6.2 Normalize Map Node Icon Sizes**
+  - Resized treasure chests (`34×32`) below fight standees (`54×58` minion, `62×66` elite, `78×84` boss) and aligned overview icon hierarchy (`boss > elite > bonfire > minion > shop > event > treasure`).
+- [x] **6.3 Two-Tap Card Selection on Touch/Phone**
+  - All playable cards on touch now use universal two-tap confirmation (1st tap highlights/raises, 2nd tap plays — including single-enemy attacks, removing drag-only restriction while preserving drag & tap-enemy targeting).
+- [x] **6.4 Hero Tabletop Standee Base (`底座`) & Walk/Hop Animation**
+  - Added dark-wood & brass-rimmed tabletop standee base (`底座`) with card slot under world-map hero and upgraded `.map-hero-walking` to a crisp board-piece hop-slide animation with synchronized ground-shadow pulse.
+
+---
+
 <details>
 <summary>Archive: Completed Round 6 Master Quality & Engineering Work Log (9/9 Done)</summary>
 

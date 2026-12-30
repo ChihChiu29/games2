@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SOUL FIST v0.90 — Level 1 Playable (Panoramic 16-Bit Stage + New Enemies + Boss Kazuchi)</title>
+<title>SOUL FIST v0.91 — Level 1 Playable (Panoramic 16-Bit Stage + New Enemies + Boss Kazuchi)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -53,7 +53,7 @@
     <a href="test_maps.html" style="color:#7ce8ff;font-weight:bold;">MAP VIEWER</a> &nbsp;|&nbsp;
     <a href="test_kuro_1v1.html">1v1 ARENA</a>
   </div>
-  <div class="title">SOUL FIST v0.90 — LEVEL 1: ASHEN SLUMS &rarr; BOSS KAZUCHI</div>
+  <div class="title">SOUL FIST v0.91 — LEVEL 1: ASHEN SLUMS &rarr; BOSS KAZUCHI</div>
   <div id="status-txt" style="color:#88c170;">Loading panoramic Level 1...</div>
 </div>
 
@@ -220,9 +220,10 @@
     }
 
     function drawVfxSprite(vfxName, palName, x, y, flip = false, scaleX = 1, scaleY = 1) {
-      const rows = VFX_DATA.sprites[vfxName];
-      if (!rows) return;
-      const pal = VFX_DATA.palettes[palName] || VFX_DATA.palettes.VIOLET;
+      const spr = VFX_DATA.sprites[vfxName];
+      const rows = Array.isArray(spr) ? spr : (spr && spr.rows);
+      if (!rows || !rows.length) return;
+      const pal = VFX_DATA.palettes[palName] || VFX_DATA.palettes[(spr && spr.default_pal) || 'VIOLET'] || VFX_DATA.palettes.VIOLET;
       const sc = getSpriteCanvas(rows, pal, flip, 'V_' + palName + '_' + vfxName);
       const dw = Math.max(1, Math.round(sc.width * scaleX));
       const dh = Math.max(1, Math.round(sc.height * scaleY));
@@ -610,13 +611,13 @@
       spawnFloat(player.x, player.y - 44, FIGHTERS[curChar].name, FIGHTERS[curChar].accent);
     }
 
-    document.querySelectorAll('[data-char]').forEach(b => b.addEventListener('click', () => switchFighter(b.dataset.char)));
-    document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => loadSegment(Number(b.dataset.seg), true)));
-    document.getElementById('btn-lv1').addEventListener('click', () => setLv(1));
-    document.getElementById('btn-lv5').addEventListener('click', () => setLv(5));
-    document.getElementById('btn-lv12').addEventListener('click', () => setLv(12));
-    document.getElementById('btn-ult').addEventListener('click', () => { player.ult = player.maxUlt; spawnFloat(player.x, player.y - 44, 'ULT FULL!', '#ffea70'); });
-    document.getElementById('btn-reset').addEventListener('click', () => loadSegment(curSegIdx, false));
+    document.querySelectorAll('[data-char]').forEach(b => b.addEventListener('click', e => { switchFighter(b.dataset.char); e.currentTarget.blur(); }));
+    document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', e => { loadSegment(Number(b.dataset.seg), true); e.currentTarget.blur(); }));
+    document.getElementById('btn-lv1').addEventListener('click', e => { setLv(1); e.currentTarget.blur(); });
+    document.getElementById('btn-lv5').addEventListener('click', e => { setLv(5); e.currentTarget.blur(); });
+    document.getElementById('btn-lv12').addEventListener('click', e => { setLv(12); e.currentTarget.blur(); });
+    document.getElementById('btn-ult').addEventListener('click', e => { player.ult = player.maxUlt; spawnFloat(player.x, player.y - 44, 'ULT FULL!', '#ffea70'); e.currentTarget.blur(); });
+    document.getElementById('btn-reset').addEventListener('click', e => { loadSegment(curSegIdx, false); e.currentTarget.blur(); });
     function setLv(lv) {
       skillLv = lv;
       ['btn-lv1','btn-lv5','btn-lv12'].forEach(id => document.getElementById(id).classList.toggle('active', id === 'btn-lv' + lv));
@@ -722,7 +723,8 @@
         const anim = player.anim;
         if (anim && anim.frames && anim.frames.length) {
           player.fTick++;
-          const dur = Math.max(2, Math.round((anim.frames[player.fIdx].dur || 5) * 0.85));
+          const rawDur = anim.frames[player.fIdx].frames || anim.frames[player.fIdx].dur || 5;
+          const dur = Math.max(2, Math.round(rawDur * 0.85));
           if (player.fTick >= dur) {
             player.fTick = 0;
             player.fIdx++;
@@ -1030,7 +1032,8 @@
         if (bf.seg !== curSegIdx) continue;
         const bx = Math.round(bf.x - ox), by = Math.round(bf.y - oy);
         const lit = litBonfires.has(bf.id);
-        drawVfxSprite('fire_flame', lit ? 'GOLD' : 'CYAN', bx, by - 12, false, 0.55, 0.55);
+        const flameSpr = ((tick >> 3) & 1) ? 'ground_flame_1' : 'ground_flame_0';
+        drawVfxSprite(flameSpr, lit ? 'GOLD' : 'CYAN', bx, by - 12, false, 0.55, 0.55);
         if (!lit) drawText(bx - 18, by - 32, 'BONFIRE', '#ffea70');
       }
 
@@ -1112,7 +1115,10 @@
           ctx.fillStyle = '#d82834'; ctx.fillRect(px - 4, py - 3, 8, 6);
           ctx.fillStyle = '#fff080'; ctx.fillRect(px - 2, py - 2, 4, 2);
         } else {
-          drawVfxSprite(p.kind === 'shockwave' ? 'fire_wave' : 'energy_orb', p.pal || 'CYAN', px, py, p.vx < 0, 0.75, 0.75);
+          const pSpr = p.kind === 'shockwave'
+            ? (((tick >> 2) & 1) ? 'ground_flame_1' : 'ground_flame_0')
+            : (p.kind === 'iai' ? 'iai_wave' : 'hadou_head_0');
+          drawVfxSprite(pSpr, p.pal || 'CYAN', px, py, p.vx < 0, 0.75, 0.75);
         }
       }
 
@@ -1120,7 +1126,7 @@
       for (const v of vfx) {
         const vx = Math.round(v.x - ox), vy = Math.round(v.y - oy);
         if (v.kind === 'shion_slash') {
-          drawVfxSprite('slash_wide', 'CYAN', vx, vy, v.face < 0, 1.15, 0.85);
+          drawVfxSprite(v.step === 3 ? 'iai_wave' : 'swallow_arc', 'CYAN', vx, vy, v.face < 0, 1.15, 0.85);
         } else {
           drawVfxSprite('hit_spark', v.pal || 'GOLD', vx, vy, false, 0.45, 0.45);
         }

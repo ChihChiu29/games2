@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PORT="${1:-${PORT:-8080}}"
+PORT="${1:-${PORT:-18777}}"
 WEB_DIR="build_tmp/web"
 
 if [[ ! -f "${WEB_DIR}/index.html" ]]; then
@@ -41,37 +41,33 @@ WATCH_EXTS = {".c", ".h", ".html", ".css", ".js", ".py", ".jpg", ".png", ".json"
 LIVE_RELOAD_SNIPPET = """
 <script>
 (() => {
-  const es = new EventSource('/__dev_events');
-  es.addEventListener('reload', () => {
-    console.log('[soulfist-dev] Rebuilt — reloading...');
-    location.reload();
-  });
-  es.addEventListener('building', () => {
-    console.log('[soulfist-dev] Change detected — rebuilding...');
-  });
-  es.addEventListener('build_error', (e) => {
-    console.error('[soulfist-dev] Build failed:', e.data);
-  });
-  es.onerror = () => { /* auto-reconnect */ };
+  let ver = null;
+  async function poll() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/__dev_version', { cache: 'no-store' });
+      if (!r.ok) return;
+      const t = (await r.text()).trim();
+      if (ver === null) ver = t;
+      else if (t && t !== ver) {
+        console.log('[soulfist-dev] Rebuilt — reloading...');
+        location.reload();
+      }
+    } catch (_) {}
+  }
+  poll();
+  setInterval(poll, 1500);
 })();
 </script>
 """
 
-clients_lock = threading.Lock()
-clients = []
+build_version = str(int(time.time()))
 
 
 def broadcast(event, data="ok"):
-    msg = f"event: {event}\ndata: {data}\n\n".encode("utf-8")
-    with clients_lock:
-        dead = []
-        for q in clients:
-            try:
-                q.put_nowait(msg)
-            except queue.Full:
-                dead.append(q)
-        for q in dead:
-            clients.remove(q)
+    global build_version
+    if event == "reload":
+        build_version = str(data)
 
 
 def snapshot_mtimes():
@@ -151,35 +147,24 @@ class DevHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, format, *args):
-        if self.path != "/__dev_events":
+        if not self.path.startswith("/__dev_"):
             super().log_message(format, *args)
 
     def do_GET(self):
-        if self.path == "/__dev_events":
+        if self.path.startswith("/__dev_version"):
+            body = build_version.encode("utf-8")
             self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
-            self.send_header("Connection", "keep-alive")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
             self.end_headers()
-            q = queue.Queue(maxsize=16)
-            with clients_lock:
-                clients.append(q)
-            try:
-                self.wfile.write(b": connected\n\n")
-                self.wfile.flush()
-                while True:
-                    try:
-                        msg = q.get(timeout=15)
-                        self.wfile.write(msg)
-                        self.wfile.flush()
-                    except queue.Empty:
-                        self.wfile.write(b": keepalive\n\n")
-                        self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                pass
-            finally:
-                with clients_lock:
-                    if q in clients:
-                        clients.remove(q)
+            self.wfile.write(body)
+            return
+
+        if self.path.startswith("/__dev_events"):
+            self.send_response(204)
+            self.send_header("Connection", "close")
+            self.end_headers()
             return
 
         path_clean = self.path.split("?", 1)[0]

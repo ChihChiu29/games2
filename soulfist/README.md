@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.91:** **Dev Server Connection Fix (`serve_dev.sh` Port `18777` + Non-Blocking Live Reload) + `test_level1.html` Frame-1 VFX Fix:**
+  - Replaced persistent SSE `/__dev_events` in `scripts/serve_dev.sh` with lightweight `1.5s` `/__dev_version` polling (`Connection: close`, 0 persistent sockets) to eliminate Chrome's 6-connection HTTP/1.1 deadlock across multiple open tabs, and moved the default dev port from generic `8080` to `18777`.
+  - Fixed `drawVfxSprite` in `tests/test_level1.html` to unwrap `vfx_sprites.json` `{ default_pal, rows }` objects, mapped VFX names to baked sprites (`ground_flame_0/1`, `hadou_head_0`, `iai_wave`, `swallow_arc`, `hit_spark`), wired real anim `.frames` durations, and blurred toolbar buttons so `Space` jump never re-clicks them.
 - **v0.90:** **5 New Chunky GBA Stage-1 Sprites (`BOSS_KAZUCHI` + 4 WILD Mobs) + Playable Level 1 (`test_level1.html`):**
   - Generated, visually audited, and baked **Boss #1 (`BOSS_KAZUCHI` — Kazuchi, The Neon Thunder-Drummer)** and Stage-1 Batch 1 enemies `#4–#7` (`EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`) into `data/enemies_sprites.json`.
   - Populated all 9 encounter waves + 3 Bonfires into `data/level1_map.json` and built playable `tests/test_level1.html` using all 6 panoramic 16-bit stage panels, live 3-fighter switching (`Q`), soft 2.5D entity anti-overlap pushbox, SHION's extended katana `J` reach (`+18px` + `slash_wide` arc VFX), reflectable Boss Kazuchi thunder-orbs, and Phase-2 Neon-Glaive transition.

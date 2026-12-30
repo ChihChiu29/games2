@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.52 (Landscape Phone Spoils / Reward Screen Layout Fix)
+- **Side-by-Side Landscape Phone Rewards (`SpoilsStage.tsx`, `styles.css`):** Fixed vertical overlap on 20:9 phone screens (`@media (max-height: 460px)`) where Souls overlapped the `Treasure Found` heading and the `Skip` button covered the reward cards; when both non-card spoils (Souls/Relics) and Card choices appear, `.spoils-loot-stage` now uses a balanced 2-column landscape grid with crisp un-zoomed cards and compact header/actions.
+
 ### Content v4.2.51 (Hero Select Dossier Stability — Locked Embark Y-Position Across All 6 Classes)
 - **Zero-Jitter Hero Dossier (`styles.css`):** Locked `.title-v2-dossier-name` and `.title-v2-dossier-stats` to single lines (`white-space: nowrap`, `flex-wrap: nowrap`), added consistent vertical slot `min-height`s for epithet/description/dossier, scaled HP & relic text properly on 20:9 phones (`11.5px`), and pinned `.title-v2-embark-row` with `margin-top: auto` so the **Embark** button stays at the exact same Y coordinate across all 6 heroes.
 

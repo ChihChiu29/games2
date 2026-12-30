@@ -407,34 +407,36 @@ export function SpoilsStage({
   const awardNodes: ReactNode[] = [];
   if (tokens) {
     awardNodes.push(
-      <div key="award-tokens" className="spoils-award-item spoils-loot-row">
+      <div key="award-tokens" className="spoils-award-item spoils-award-tokens spoils-loot-row">
         {tokens}
       </div>,
     );
   }
   for (const item of relics) {
     awardNodes.push(
-      <div key={`award-relic-${item.key}`} className="spoils-award-item">
+      <div key={`award-relic-${item.key}`} className="spoils-award-item spoils-award-relic">
         <SpoilsRelicShowcase item={item} />
       </div>,
     );
   }
   if (cards.length > 0) {
     awardNodes.push(
-      <div key="award-cards" className="spoils-award-item">
+      <div key="award-cards" className="spoils-award-item spoils-award-cards">
         <SpoilsCardShowcase prompt={cardPrompt} cards={cards} fanned={fanCards} />
       </div>,
     );
   }
   if (extraContent) {
     awardNodes.push(
-      <div key="award-extra" className="spoils-award-item">
+      <div key="award-extra" className="spoils-award-item spoils-award-extra">
         {extraContent}
       </div>,
     );
   }
 
   const isSoloAward = awardNodes.length === 1;
+  const hasCards = cards.length > 0;
+  const hasNonCards = Boolean(tokens) || relics.length > 0;
 
   return (
     <div
@@ -460,6 +462,8 @@ export function SpoilsStage({
         <div
           className={`spoils-loot-stage ${isSoloAward ? 'is-solo-award' : ''}`}
           data-award-count={awardNodes.length}
+          data-has-cards={hasCards ? 'true' : undefined}
+          data-has-noncards={hasNonCards ? 'true' : undefined}
         >
           {awardNodes}
         </div>

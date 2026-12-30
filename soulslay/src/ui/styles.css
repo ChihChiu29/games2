@@ -10177,4 +10177,153 @@ a:focus-visible,
     max-height: 76vh;
     gap: 6px;
   }
+
+  /* Unified Spoils / Reward / Treasure / Event Stage on 20:9 Landscape Phones */
+  .spoils-stage {
+    padding: 40px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    gap: 4px;
+  }
+
+  .spoils-header-wrap {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .spoils-mist-band {
+    padding: 2px 16px 3px;
+  }
+
+  .spoils-heading {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+
+  .spoils-subtitle {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  .spoils-theater {
+    width: 100%;
+    max-width: 860px;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .spoils-loot-stage {
+    gap: 6px;
+    max-height: 100%;
+  }
+
+  /* When both non-card spoils (souls/relics) and card choices appear, arrange side-by-side */
+  .spoils-loot-stage[data-has-cards="true"][data-has-noncards="true"] {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) auto;
+    align-items: center;
+    justify-content: center;
+    column-gap: 22px;
+    row-gap: 8px;
+    width: min(780px, 100%);
+  }
+
+  .spoils-loot-stage[data-has-cards="true"][data-has-noncards="true"] .spoils-award-tokens,
+  .spoils-loot-stage[data-has-cards="true"][data-has-noncards="true"] .spoils-award-relic,
+  .spoils-loot-stage[data-has-cards="true"][data-has-noncards="true"] .spoils-award-extra {
+    grid-column: 1;
+    justify-content: center;
+  }
+
+  .spoils-loot-stage[data-has-cards="true"][data-has-noncards="true"] .spoils-award-cards {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    width: auto;
+  }
+
+  .spoils-token-soul-hero {
+    gap: 10px;
+    padding: 4px 16px 4px 12px;
+  }
+
+  .spoils-soul-crest {
+    width: 40px;
+    height: 40px;
+  }
+
+  .spoils-soul-rays {
+    inset: -16px;
+  }
+
+  .spoils-soul-amount {
+    font-size: 24px;
+  }
+
+  .spoils-soul-label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+
+  .spoils-loot-stage.is-solo-award .spoils-soul-crest {
+    width: 64px;
+    height: 64px;
+  }
+
+  .spoils-loot-stage.is-solo-award .spoils-soul-amount {
+    font-size: 36px;
+  }
+
+  .spoils-relic-medallion {
+    gap: 14px;
+    padding: 6px 14px;
+    max-width: 100%;
+  }
+
+  .spoils-relic-crest {
+    width: 54px;
+    height: 54px;
+  }
+
+  .spoils-relic-crest .spoils-relic-art {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .spoils-relic-name {
+    font-size: 18px;
+    gap: 8px;
+  }
+
+  .spoils-relic-claim-cue,
+  .spoils-relic-claimed-tag {
+    font-size: 10.5px;
+  }
+
+  .spoils-relic-desc {
+    font-size: 12px;
+    line-height: 1.28;
+    margin-top: 2px;
+  }
+
+  .spoils-cards-prompt {
+    font-size: 12.5px;
+  }
+
+  .spoils-card-fan {
+    padding: 6px 6px 4px;
+    gap: 8px;
+    zoom: 1;
+  }
+
+  .spoils-actions {
+    flex-shrink: 0;
+    gap: 16px;
+    margin-top: 0;
+  }
+
+  .spoils-actions .ritual-cta-btn {
+    min-height: 36px;
+    min-width: 150px;
+    padding: 4px 24px;
+    font-size: 13px;
+  }
 }

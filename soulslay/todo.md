@@ -39,8 +39,8 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 
 - [x] **3.0 Vertical Slice (16 assets — Approved)** — 6 Heroes, 2 Enemies, 4 Relics (`dream_catcher` wired into `RELIC_ART_IDS`), 4 Cards.
 - [x] **3.1 Wave 1 — Enemies & Bosses (57/57 done — COMPLETE)** — All 57 enemies & bosses converted to True Physical Layered Cardboard (`71` total assets done in `cardboard_progress.json`, `0` failed).
-- [~] **3.2 Wave 2 — Relics (91/131 done, 40 remaining)** — 57 more converted in `task-2976` (`158` total assets done in `cardboard_progress.json`; wired all 53 newly generated relic IDs into `RELIC_ART_IDS`, `93` total relics wired); paused cleanly on image quota reset (~4h28m), auto-resume timer (`task-2980`) scheduled.
-- [ ] **3.3 Wave 3 — Cards (211 remaining of 215)** — Generate 4:3 layered cardboard shadowbox dioramas (`400×300` WebP) for all remaining cards.
+- [x] **3.2 Wave 2 — Relics (131/131 done — COMPLETE)** — All 131 relics converted to True Physical Layered Cardboard (`198` total assets done in `cardboard_progress.json`, `0` failed) and wired into `RELIC_ART_IDS` in `GameIcons.tsx`.
+- [~] **3.3 Wave 3 — Cards (4/215 done, 211 remaining)** — Generating 4:3 layered cardboard shadowbox dioramas (`400×300` WebP) for all remaining cards (`task-3011` active).
 - [ ] **3.4 Wave 4 — Backgrounds & Final Polish**
   - Audit remaining 13 battle backgrounds against `bg_outskirts.webp`.
   - Optional: polish `hero_regent.webp` lower-shin green-screen bounce tint.

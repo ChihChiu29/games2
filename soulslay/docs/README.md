@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.53 (Wave 3 Cardboard Art — +42 Ironclad Cards)
+- **True Physical Layered Cardboard Card Art (`src/public/art/card_ic_*.webp`):** Converted 42 more Ironclad cards (`blood_for_blood` through `iron_wave`) to the dark layered papercraft diorama style (`68/215` cards done, `262` total assets converted).
+
 ### Content v4.2.52 (Landscape Phone Spoils / Reward Screen Layout Fix)
 - **Side-by-Side Landscape Phone Rewards (`SpoilsStage.tsx`, `styles.css`):** Fixed vertical overlap on 20:9 phone screens (`@media (max-height: 460px)`) where Souls overlapped the `Treasure Found` heading and the `Skip` button covered the reward cards; when both non-card spoils (Souls/Relics) and Card choices appear, `.spoils-loot-stage` now uses a balanced 2-column landscape grid with crisp un-zoomed cards and compact header/actions.
 

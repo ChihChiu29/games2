@@ -73,11 +73,11 @@
 </div>
 
 <div class="controls-row">
-  <span class="lbl">JUMP TO SEGMENT:</span>
+  <span class="lbl">WARP TO ZONE:</span>
   <button class="btn seg-btn active" data-seg="0">1. ALLEY</button>
   <button class="btn seg-btn" data-seg="1">2. STAIRS UP</button>
-  <button class="btn seg-btn" data-seg="2">3. RAMP DOWN</button>
-  <button class="btn seg-btn" data-seg="3">4. ELEVATOR</button>
+  <button class="btn seg-btn" data-seg="2">3. ROOFTOP RAMP</button>
+  <button class="btn seg-btn" data-seg="3">4. FREIGHT+GIRDER</button>
   <button class="btn seg-btn" data-seg="4">5. SKYBRIDGE+ONI</button>
   <button class="btn seg-btn" data-seg="5">6. BOSS KAZUCHI</button>
 </div>
@@ -125,16 +125,21 @@
     const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
     const VFX_DATA = await vfxRes.json();
 
-    // Load all 6 panoramic 16-bit stage panels
-    const PANEL_IMGS = {};
-    await Promise.all(MAP_DATA.segments.map(seg => new Promise((resolve, reject) => {
+    // Load ONE continuous seamless Level 1 panorama + slow-scrolling far skyline parallax
+    const loadImg = (src) => new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => { PANEL_IMGS[seg.id] = img; resolve(); };
-      img.onerror = () => reject(new Error('Failed to load ' + seg.image));
-      img.src = seg.image + '?v=' + Date.now();
-    })));
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Failed to load ' + src));
+      img.src = src + '?v=' + Date.now();
+    });
+    const [PANO_IMG, SKY_IMG] = await Promise.all([
+      loadImg(MAP_DATA.panorama),
+      loadImg(MAP_DATA.skyline)
+    ]);
+    const WORLD_W = MAP_DATA.world_w || PANO_IMG.width;
+    const WORLD_H = MAP_DATA.world_h || PANO_IMG.height;
 
-    // Load all 3 playable fighter animation JSONs
+    // Load all 3 playable fighter animation JSONs + dedicated 4-frame run cycles
     const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
     const ANIMS = {};
     const charPal16 = {};
@@ -150,6 +155,13 @@
         );
       }
     }
+    for (const runId of ['kuro_run', 'shion_run', 'kai_run']) {
+      animPromises.push(
+        fetch('assets_src/anims/' + runId + '.json', { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d) ANIMS[runId] = d; })
+      );
+    }
     await Promise.all(animPromises);
 
     const flashPal = {
@@ -164,7 +176,7 @@
         r1: ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'],
         air: 'kuro_air_claw',
         idleFrame: () => ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1],
-        walkFrames: () => [ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1]],
+        walkFrames: () => ANIMS['kuro_run'] ? ANIMS['kuro_run'].frames : [ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1]],
         skills: [
           { id: 'dark_crescent', motion: 'df',   motionTxt: '↓→+J',   label: 'DARK CRESCENT', anim: 'kuro_sig_dark_hook', chi: 20, type: 'dark_crescent' },
           { id: 'oni_blaze',     motion: 'du',   motionTxt: '↓↑+J',   label: 'ONI BLAZE',     anim: 'kuro_sig_oni_blaze', chi: 24, type: 'oni_blaze' },
@@ -178,7 +190,7 @@
         r1: ['shion_r1_draw', 'shion_r1_flash_cut', 'shion_r1_return'],
         air: 'shion_air_cut',
         idleFrame: () => ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1],
-        walkFrames: () => [ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
+        walkFrames: () => ANIMS['shion_run'] ? ANIMS['shion_run'].frames : [ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
         skills: [
           { id: 'horizon_draw',   motion: 'df',   motionTxt: '↓→+J',   label: 'HORIZON DRAW (横斩)',  anim: 'shion_sig_horizon_draw', chi: 20, type: 'horizon_draw' },
           { id: 'swallow_return', motion: 'du',   motionTxt: '↓↑+J',   label: 'SWALLOW RETURN (燕返)', anim: 'shion_sig_swallow',      chi: 24, type: 'swallow_return', airOk: true },
@@ -192,7 +204,7 @@
         r1: ['kai_r1_jab', 'kai_r1_cross', 'kai_r1_uppercut'],
         air: 'kai_air_kick',
         idleFrame: () => ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1],
-        walkFrames: () => [ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1]],
+        walkFrames: () => ANIMS['kai_run'] ? ANIMS['kai_run'].frames : [ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1]],
         skills: [
           { id: 'hadou_pulse',    motion: 'df',   motionTxt: '↓→+J',   label: 'HADOU PULSE',   anim: 'kai_sig_hadou',     chi: 20, type: 'hadou_pulse' },
           { id: 'rising_dragon',  motion: 'du',   motionTxt: '↓↑+J',   label: 'RISING DRAGON', anim: 'kai_sig_shoryu',    chi: 24, type: 'rising_dragon' },
@@ -313,13 +325,11 @@
     const litBonfires = new Set();
 
     let camX = 0, camY = 0;
-    let waveLockX = null;
-    let segWaves = [], nextWaveIdx = 0;
+    let activeWave = null;
+    const triggeredWaves = new Set();
     let enemies = [], projectiles = [], pickups = [], vfx = [], floats = [];
     let slashBeams = [], slashLines = [], echoCuts = [], burnZones = [], afterimages = [];
     const dirHistory = [];
-    let elevFloor = 1, elevScroll = 0, railL = 3, railR = 3;
-    let craneX = 320, craneDir = -1, craneState = 'patrol', craneT = 0;
 
     const player = {
       x: 46, y: 190, z: 0, vx: 0, vy: 0, vz: 0, face: 1,
@@ -331,16 +341,35 @@
       score: 0, souls: 0, comboCount: 0, comboTimer: 0
     };
 
-    function getSeg() { return MAP_DATA.segments[curSegIdx]; }
-
-    function getRoadBounds(seg, x) {
-      const t = Math.max(0, Math.min(1, x / Math.max(1, seg.width)));
-      const top = seg.road_top_start + (seg.road_top_end - seg.road_top_start) * t;
-      return { top, bot: top + seg.lane_h };
+    function getZoneAt(x) {
+      for (const z of MAP_DATA.zones) {
+        if (x >= z.x0 && x <= z.x1) return z;
+      }
+      return MAP_DATA.zones[MAP_DATA.zones.length - 1];
     }
 
-    function isOverGap(seg, x) {
-      return seg.type === 'BRIDGE_HAZARD' && x > seg.gap_x0 + 4 && x < seg.gap_x1 - 4;
+    function getRoadBounds(x) {
+      const nodes = MAP_DATA.walk_nodes;
+      if (x <= nodes[0].x) return { top: nodes[0].yTop, bot: nodes[0].yBot };
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i], b = nodes[i + 1];
+        if (x <= b.x) {
+          const t = (x - a.x) / Math.max(1, b.x - a.x);
+          return {
+            top: a.yTop + (b.yTop - a.yTop) * t,
+            bot: a.yBot + (b.yBot - a.yBot) * t
+          };
+        }
+      }
+      const last = nodes[nodes.length - 1];
+      return { top: last.yTop, bot: last.yBot };
+    }
+
+    function getGapAt(x) {
+      for (const hz of (MAP_DATA.hazards || [])) {
+        if (hz.type === 'PITFALL_GAP' && x > hz.x0 + 4 && x < hz.x1 - 4) return hz;
+      }
+      return null;
     }
 
     function spawnFloat(x, y, text, color = '#fff') {
@@ -358,36 +387,42 @@
       return EE.createEnemy(kind, x, y, { shortName: true, cd: 30 + Math.floor(Math.random() * 35) });
     }
 
-    function loadSegment(idx, keepStats = true) {
-      curSegIdx = Math.max(0, Math.min(MAP_DATA.segments.length - 1, idx));
-      const seg = getSeg();
+    function syncZoneUI(z, announce = false) {
+      if (!z) return;
+      curSegIdx = z.id;
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.seg) === curSegIdx));
-      segDescEl.textContent = seg.name + ' — ' + seg.desc;
+      segDescEl.textContent = z.name + ' — ' + z.desc;
+      if (announce) { bannerTxt = z.name; bannerT = 85; }
+    }
 
-      segWaves = MAP_DATA.spawns.filter(w => w.seg === curSegIdx).sort((a, b) => a.wave - b.wave);
-      nextWaveIdx = 0;
-      waveLockX = null;
+    function loadSegment(idx, keepStats = true) {
+      const zIdx = Math.max(0, Math.min(MAP_DATA.zones.length - 1, idx));
+      const z = MAP_DATA.zones[zIdx];
+      syncZoneUI(z, true);
+
+      activeWave = null;
+      triggeredWaves.clear();
+      // Mark earlier waves before this warp zone as already cleared so player can test any zone directly
+      for (const w of MAP_DATA.spawns) {
+        if (w.zone < zIdx) triggeredWaves.add(w.id);
+      }
       enemies = [];
       projectiles = [];
       pickups = [];
       vfx = [];
       slashBeams = []; slashLines = []; echoCuts = []; burnZones = []; afterimages = [];
-      elevFloor = 1; elevScroll = 0; railL = 3; railR = 3;
-      craneX = 330; craneDir = -1; craneState = 'patrol'; craneT = 0;
 
-      player.x = seg.type === 'ELEVATOR' ? 140 : 38;
-      const rb = getRoadBounds(seg, player.x);
-      player.y = rb.top + seg.lane_h * 0.55;
+      player.x = zIdx === 0 ? 46 : z.x0 + 28;
+      const rb = getRoadBounds(player.x);
+      player.y = (rb.top + rb.bot) * 0.55;
       player.z = 0; player.vx = 0; player.vy = 0; player.vz = 0; player.face = 1;
       player.state = 'idle'; player.phasing = false;
       if (!keepStats) {
         player.hp = player.maxHp; player.chi = 80; player.ult = 40;
         victory = false;
       }
-      camX = Math.max(0, Math.min(seg.width - W, player.x - W * 0.35));
-      camY = Math.max(0, Math.min(seg.height - PLAY_H, player.y - PLAY_H * 0.72));
-      bannerTxt = seg.name;
-      bannerT = 95;
+      camX = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.35));
+      camY = Math.max(0, Math.min(WORLD_H - PLAY_H, player.y - PLAY_H * 0.72));
     }
 
     function skillScale() { return 1 + (skillLv - 1) * 0.14; }
@@ -672,18 +707,18 @@
       if (ultFreeze > 0) { ultFreeze--; return; }
       if (hitstop > 0) { hitstop--; return; }
 
-      const seg = getSeg();
       const f = FIGHTERS[curChar];
+      const curZone = getZoneAt(player.x);
+      if (curZone && curZone.id !== curSegIdx) syncZoneUI(curZone, true);
 
-      // Bonfire check (walk near to kindle, heal & save checkpoint)
+      // Bonfire check (continuous world coordinates — walk near to kindle, heal & save)
       for (const bf of MAP_DATA.bonfires) {
-        if (bf.seg !== curSegIdx) continue;
         if (Math.hypot(player.x - bf.x, player.y - bf.y) < 26) {
           if (!litBonfires.has(bf.id)) {
             litBonfires.add(bf.id);
             player.hp = player.maxHp;
             player.chi = player.maxChi;
-            checkpoint = { seg: curSegIdx, x: bf.x + 12, y: bf.y };
+            checkpoint = { seg: curZone ? curZone.id : 0, x: bf.x + 12, y: bf.y };
             bannerTxt = bf.label + ' KINDLED!';
             bannerT = 95;
             spawnBurst(bf.x, bf.y - 16, 'GOLD', 10);
@@ -695,57 +730,26 @@
         }
       }
 
-      // Wave trigger check
-      if (waveLockX === null && nextWaveIdx < segWaves.length) {
-        const w = segWaves[nextWaveIdx];
-        if (camX >= w.lockX || seg.type === 'ELEVATOR') {
-          waveLockX = w.lockX;
-          for (const sp of w.enemies) {
-            const rb = getRoadBounds(seg, sp.x);
-            const sy = Math.max(rb.top + 8, Math.min(rb.bot - 6, sp.y));
-            enemies.push(makeEnemy(sp.kind, sp.x, sy));
+      // Continuous world wave trigger check
+      if (!activeWave) {
+        for (const w of MAP_DATA.spawns) {
+          if (!triggeredWaves.has(w.id) && player.x >= w.triggerX) {
+            triggeredWaves.add(w.id);
+            activeWave = w;
+            for (const sp of w.enemies) {
+              const rb = getRoadBounds(sp.x);
+              const sy = Math.max(rb.top + 8, Math.min(rb.bot - 6, sp.y));
+              enemies.push(makeEnemy(sp.kind, sp.x, sy));
+            }
+            if (w.boss_wave) { bannerTxt = 'BOSS: KAZUCHI THUNDER-DRUMMER!'; bannerT = 110; }
+            break;
           }
-          nextWaveIdx++;
-          if (w.boss_wave) { bannerTxt = 'BOSS: KAZUCHI THUNDER-DRUMMER!'; bannerT = 110; }
         }
       }
 
       // Unlock wave when all enemies defeated
-      if (waveLockX !== null && enemies.every(e => e.dead)) {
-        waveLockX = null;
-        if (seg.type === 'ELEVATOR' && nextWaveIdx < segWaves.length) {
-          elevFloor = Math.min(4, elevFloor + 2);
-          bannerTxt = 'ELEVATOR RISING — FLOOR ' + elevFloor;
-          bannerT = 70;
-        }
-      }
-
-      // Elevator scroll visual
-      if (seg.type === 'ELEVATOR') {
-        const targetScroll = (elevFloor - 1) * 78;
-        elevScroll += (targetScroll - elevScroll) * 0.05;
-      }
-
-      // Skybridge gantry crane hazard
-      if (seg.type === 'BRIDGE_HAZARD') {
-        if (craneState === 'patrol') {
-          craneX += craneDir * 1.1;
-          if (craneX < 245) craneDir = 1;
-          if (craneX > 430) craneDir = -1;
-          if (Math.abs(player.x - craneX) < 34 && tick % 90 === 0) { craneState = 'warn'; craneT = 40; }
-        } else if (craneState === 'warn') {
-          craneT--;
-          if (craneT <= 0) { craneState = 'slam'; craneT = 14; shakeT = 8; shakeMag = 3; }
-        } else if (craneState === 'slam') {
-          craneT--;
-          if (craneT === 10) {
-            if (Math.abs(player.x - craneX) < 26 && player.z < 18) applyHitToPlayer(20, -2.5);
-            for (const en of enemies) {
-              if (!en.dead && Math.abs(en.x - craneX) < 30) applyHitToEnemy(en, 35, 80, 2.5, 2.8);
-            }
-          }
-          if (craneT <= 0) craneState = 'patrol';
-        }
+      if (activeWave && enemies.every(e => e.dead)) {
+        activeWave = null;
       }
 
       // Player timers
@@ -987,25 +991,20 @@
         if (player.z <= 0) { player.z = 0; player.vz = 0; }
       }
 
-      // Skybridge chasm gap check
-      if (isOverGap(seg, player.x) && player.z <= 1) {
+      // Broken skybridge chasm gap check
+      const gap = getGapAt(player.x);
+      if (gap && player.z <= 1) {
         applyHitToPlayer(25, -2.5);
-        player.x = seg.gap_x0 - 14;
+        player.x = gap.x0 - 14;
         spawnFloat(player.x, player.y - 40, 'CHASM FALL!', '#ff5868');
       }
 
-      // Clamp player to segment & wave lock
-      const minX = waveLockX !== null ? waveLockX + 12 : 12;
-      const maxX = waveLockX !== null ? Math.min(seg.width - 12, waveLockX + W - 12) : seg.width - 12;
+      // Clamp player to continuous world & active encounter lock (ZERO segment teleports!)
+      const minX = activeWave ? Math.max(12, activeWave.lockMinX + 12) : 12;
+      const maxX = activeWave ? Math.min(WORLD_W - 12, activeWave.lockMaxX - 12) : WORLD_W - 12;
       player.x = Math.max(minX, Math.min(maxX, player.x));
-      const prb = getRoadBounds(seg, player.x);
+      const prb = getRoadBounds(player.x);
       player.y = Math.max(prb.top + 4, Math.min(prb.bot - 2, player.y));
-
-      // Advance to next segment at right edge when wave is clear
-      if (waveLockX === null && nextWaveIdx >= segWaves.length && player.x >= seg.width - 16 && curSegIdx < MAP_DATA.segments.length - 1) {
-        loadSegment(curSegIdx + 1, true);
-        return;
-      }
 
       // Update enemies via shared reusable SoulfistEnemyEngine
       EE.updateAll(enemies, player, {
@@ -1017,15 +1016,9 @@
         applyHitToPlayer,
         setShake: (t, m) => { shakeT = t; shakeMag = m; },
         clampEnemy: (en) => {
-          const erb = getRoadBounds(seg, en.x);
+          const erb = getRoadBounds(en.x);
           en.y = Math.max(erb.top + 4, Math.min(erb.bot - 2, en.y));
-          if (seg.type === 'ELEVATOR' && (en.x < 26 || en.x > seg.width - 26)) {
-            if (en.x < 26 && railL > 0) { railL--; en.x = 30; spawnFloat(30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
-            else if (en.x > seg.width - 26 && railR > 0) { railR--; en.x = seg.width - 30; spawnFloat(seg.width - 30, en.y - 30, 'RAIL CRACK!', '#ffea70'); }
-            else { en.hp = 0; en.dead = true; en.deadT = 15; spawnFloat(en.x, en.y - 30, 'RING OUT!', '#ffea70'); }
-          } else {
-            en.x = Math.max(14, Math.min(seg.width - 14, en.x));
-          }
+          en.x = Math.max(minX, Math.min(maxX, en.x));
         }
       });
       enemies = enemies.filter(e => !e.dead || e.deadT > 0);
@@ -1119,17 +1112,16 @@
       for (const fl of floats) { fl.y -= 0.45; fl.t--; }
       floats = floats.filter(fl => fl.t > 0);
 
-      // Smooth camera tracking inside panoramic panel
-      const targetCamX = waveLockX !== null ? waveLockX : Math.max(0, Math.min(seg.width - W, player.x - W * 0.40));
-      camX += (targetCamX - camX) * 0.14;
-      const targetCamY = seg.type === 'ELEVATOR'
-        ? Math.max(0, Math.min(seg.height - PLAY_H, seg.height - PLAY_H - elevScroll))
-        : Math.max(0, Math.min(seg.height - PLAY_H, player.y - PLAY_H * 0.78));
-      camY += (targetCamY - camY) * 0.14;
+      // Smooth continuous 2D world camera tracking across the 2055x236 panorama
+      const camMin = activeWave ? Math.max(0, activeWave.lockMinX) : 0;
+      const camMax = activeWave ? Math.max(camMin, Math.min(WORLD_W - W, activeWave.lockMaxX - W)) : (WORLD_W - W);
+      const targetCamX = Math.max(camMin, Math.min(camMax, player.x - W * 0.40));
+      camX += (targetCamX - camX) * 0.12;
+      const targetCamY = Math.max(0, Math.min(WORLD_H - PLAY_H, player.y - PLAY_H * 0.76));
+      camY += (targetCamY - camY) * 0.12;
     }
 
     function render() {
-      const seg = getSeg();
       const sx = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
       const sy = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
       const ox = Math.round(camX) + sx;
@@ -1138,14 +1130,18 @@
       ctx.fillStyle = '#090b12';
       ctx.fillRect(0, 0, W, H);
 
-      // Draw panoramic 16-bit GBA stage panel!
+      // Draw far parallax skyline + ONE continuous seamless 16-bit GBA panorama!
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, W, PLAY_H);
       ctx.clip();
 
-      const panel = PANEL_IMGS[seg.id];
-      if (panel) ctx.drawImage(panel, -ox, -oy);
+      if (SKY_IMG) {
+        const paraX = Math.round(ox * (MAP_DATA.skyline_parallax || 0.25)) % SKY_IMG.width;
+        ctx.drawImage(SKY_IMG, -paraX, -Math.round(oy * 0.35));
+        ctx.drawImage(SKY_IMG, SKY_IMG.width - paraX, -Math.round(oy * 0.35));
+      }
+      if (PANO_IMG) ctx.drawImage(PANO_IMG, -ox, -oy);
 
       if (ultFreeze > 0 || ultDarkT > 0) {
         ctx.fillStyle = ultFreeze > 0 ? 'rgba(8, 4, 22, 0.62)' : 'rgba(8, 4, 22, 0.38)';
@@ -1170,30 +1166,20 @@
         ctx.restore();
       }
 
-      // Draw Bonfire glow indicators
+      // Draw Bonfire glow indicators across continuous world
       for (const bf of MAP_DATA.bonfires) {
-        if (bf.seg !== curSegIdx) continue;
         const bx = Math.round(bf.x - ox), by = Math.round(bf.y - oy);
+        if (bx < -40 || bx > W + 40) continue;
         const lit = litBonfires.has(bf.id);
         const flameSpr = ((tick >> 3) & 1) ? 'ground_flame_1' : 'ground_flame_0';
         drawVfxSprite(flameSpr, lit ? 'GOLD' : 'CYAN', bx, by - 12, false, 0.55, 0.55);
         if (!lit) drawText(bx - 18, by - 32, 'BONFIRE', '#ffea70');
       }
 
-      // Draw Skybridge Gantry Crane warning/beam
-      if (seg.type === 'BRIDGE_HAZARD' && craneState !== 'patrol') {
-        const cx = Math.round(craneX - ox);
-        ctx.fillStyle = craneState === 'warn' ? 'rgba(255,60,60,0.35)' : 'rgba(255,210,80,0.75)';
-        ctx.fillRect(cx - 18, 0, 36, PLAY_H);
-        if (craneState === 'warn') drawText(cx - 14, 48, 'CRANE!', '#ff5858');
-      }
-
-      // Draw Pickups
+      // Draw Pickups (real 16-color pixel-art Ramen Bowl!)
+      const vfxAdapter = (name, x, y, pal, flip, sc) => drawVfxSprite(name, pal, x, y, flip, sc, sc);
       for (const pk of pickups) {
-        const px = Math.round(pk.x - ox), py = Math.round(pk.y - oy);
-        ctx.fillStyle = '#f8f0dc'; ctx.fillRect(px - 6, py - 6, 12, 6);
-        ctx.fillStyle = '#d83030'; ctx.fillRect(px - 5, py - 3, 10, 2);
-        ctx.fillStyle = '#ffd850'; ctx.fillRect(px - 4, py - 7, 8, 2);
+        EE.drawPickup(ctx, pk, { ox, oy, tick, drawVfxSprite: vfxAdapter });
       }
 
       // Depth-sorted entities (player + enemies)
@@ -1207,7 +1193,7 @@
           let frame = f.idleFrame();
           if (player.state === 'walk') {
             const wf = f.walkFrames();
-            frame = wf[(tick >> 3) % wf.length] || f.idleFrame();
+            frame = wf[Math.floor(tick / 6) % wf.length] || f.idleFrame();
           } else if ((player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') && player.anim) {
             frame = player.anim.frames[Math.min(player.fIdx, player.anim.frames.length - 1)];
           }
@@ -1228,17 +1214,11 @@
         }
       }
 
-      // Projectiles
+      // Projectiles (real 16-color pixel art — ZERO fillRect boxes!)
       for (const p of projectiles) {
         const px = Math.round(p.x - ox), py = Math.round(p.y - oy);
-        if (p.kind === 'dumpster') {
-          ctx.fillStyle = '#242a34'; ctx.fillRect(px - 12, py - 9, 24, 16);
-          ctx.fillStyle = '#526278'; ctx.fillRect(px - 10, py - 7, 20, 12);
-          ctx.fillStyle = '#f8c830'; ctx.fillRect(px - 9, py - 2, 18, 3);
-        } else if (p.kind === 'can') {
-          ctx.fillStyle = '#d82834'; ctx.fillRect(px - 4, py - 3, 8, 6);
-          ctx.fillStyle = '#fff080'; ctx.fillRect(px - 2, py - 2, 4, 2);
-        } else {
+        const handled = (p.from === 'enemy') && EE.drawProjectile(ctx, p, { ox, oy, tick, drawVfxSprite: vfxAdapter });
+        if (!handled) {
           const pSpr = (p.kind === 'shockwave' || p.kind === 'dark_crescent')
             ? (((tick >> 2) & 1) ? 'ground_flame_1' : 'ground_flame_0')
             : (p.kind === 'iai' ? 'iai_wave' : 'hadou_head_0');
@@ -1305,8 +1285,8 @@
         drawText(fl.x - ox - fl.text.length * 3, fl.y - oy, fl.text, fl.color);
       }
 
-      // GO >>> arrow when wave clear
-      if (waveLockX === null && nextWaveIdx >= segWaves.length && curSegIdx < MAP_DATA.segments.length - 1 && ((tick >> 4) & 1)) {
+      // GO >>> arrow when wave clear and more world ahead
+      if (!activeWave && player.x < WORLD_W - 140 && ((tick >> 4) & 1)) {
         drawText(W - 44, 22, 'GO>>>', '#ffea70');
       }
 
@@ -1354,7 +1334,7 @@
 
     updateMovelistBar();
     loadSegment(0, false);
-    statusEl.textContent = 'Ready — 6 panoramic panels, 8 enemy types + Boss Kazuchi!';
+    statusEl.textContent = 'Ready — Continuous 2055x236 Level 1 panorama, 4-frame run cycles, 10 enemy types (incl. Iron Girder Elite & Boss Kazuchi)!';
     function loop() { step(); render(); requestAnimationFrame(loop); }
     requestAnimationFrame(loop);
   } catch (err) {

@@ -50,6 +50,12 @@
       isRanged: false, isElite: true,
       note: 'Towering 1.32x Elite! Massive poise bar — never flinches or launches until broken! Alternates armored bull-charge & tremor shockwave; enrages at 50% HP.'
     },
+    ELITE_IRON_GIRDER: {
+      name: 'TETSUO — IRON GIRDER', shortName: 'IRON GIRDER', tier: 'AREA-1 ELITE',
+      hp: 580, poise: 400, spd: 0.92, dmg: 30, radius: 20, atkRange: 82, scale: 1.25,
+      isRanged: false, isElite: true,
+      note: 'Towering 1.25x Freight-Deck Elite! Huge steel I-Beam overhead slam unleashes a jumpable tremor shockwave, or lowers the girder for an armored battering-ram charge!'
+    },
     BOSS_KUROGANE: {
       name: 'SHOGUN KUROGANE', shortName: 'BOSS KUROGANE', tier: 'BOSS (LEGACY)',
       hp: 1100, poise: 660, spd: 1.04, dmg: 36, radius: 24, atkRange: 98, scale: 1.60,
@@ -92,6 +98,7 @@
     if (en.kind === 'BOSS_KAZUCHI') return 98;
     if (en.kind === 'BOSS_KUROGANE') return 94;
     if (en.kind === 'ELITE_ONI') return 78;
+    if (en.kind === 'ELITE_IRON_GIRDER') return 76;
     if (en.kind === 'EN_RAMEN_PYRO') return 64;
     if (en.kind === 'EN_NEON_BRUISER') return 56;
     if (en.kind === 'EN_DUMPSTER_HULK') return 54;
@@ -129,6 +136,9 @@
     } else if (en.kind === 'ELITE_ONI') {
       en.atkKind = Math.abs(dx) > 48 ? 'charge' : 'slam';
       en.pose = en.atkKind === 'charge' ? 'crouch' : 'windup';
+    } else if (en.kind === 'ELITE_IRON_GIRDER') {
+      en.atkKind = Math.abs(dx) > 54 ? 'charge' : 'slam';
+      en.pose = 'windup';
     } else if (en.kind === 'ENEMY_SHINOBI') {
       en.atkKind = Math.abs(dx) > 46 ? 'throw' : 'slash';
       en.pose = en.atkKind === 'throw' ? 'flip' : 'dive';
@@ -321,6 +331,15 @@
               env.setShake(12, 4); env.spawnBurst(en.x + en.face * 26, en.y - 6, 'GOLD', 10);
               projectiles.push({ from: 'enemy', kind: 'shockwave', x: en.x + en.face * 26, y: en.y - 6, vx: en.face * 2.9, vy: 0, dmg: 26, radius: 15, pal: 'GOLD', t: 65, jumpable: true });
             }
+          } else if (en.kind === 'ELITE_IRON_GIRDER') {
+            en.pose = en.atkKind === 'charge' ? 'charge' : 'slam';
+            if (en.atkKind === 'charge') {
+              en.vx = en.face * 4.6;
+              env.spawnBurst(en.x - en.face * 14, en.y - 4, 'GOLD', 6);
+            } else {
+              env.setShake(13, 4); env.spawnBurst(en.x + en.face * 28, en.y - 6, 'ORANGE', 10);
+              projectiles.push({ from: 'enemy', kind: 'shockwave', x: en.x + en.face * 28, y: en.y - 6, vx: en.face * 3.1, vy: 0, dmg: 28, radius: 16, pal: 'PROPS16', t: 70, jumpable: true });
+            }
           } else if (en.kind === 'BOSS_KUROGANE') {
             if (en.atkKind === 'thrust') {
               en.pose = 'thrust'; en.vx = en.face * 4.8; env.setShake(8, 3);
@@ -387,7 +406,11 @@
       } else {
         const desiredDist = en.atkRange * 0.82;
         if (Math.abs(dx) > desiredDist || Math.abs(dy) > 14) {
-          en.pose = (tick >> 3) & 1 ? 'walk' : 'idle';
+          if (en.kind === 'ELITE_IRON_GIRDER') {
+            en.pose = ((tick >> 3) & 1) ? 'walk1' : 'walk2';
+          } else {
+            en.pose = (tick >> 3) & 1 ? 'walk' : 'idle';
+          }
           en.x += Math.sign(dx) * en.spd;
           en.y += Math.sign(dy) * (en.spd * 0.65);
         } else {
@@ -461,6 +484,58 @@
     }
   }
 
+  // Shared 16-color pixel-art renderer for ALL enemy projectiles (zero fake fillRect boxes!)
+  function drawProjectile(ctx, p, env) {
+    const px = Math.round(p.x - env.ox);
+    const py = Math.round(p.y - env.oy);
+    const tick = env.tick || 0;
+    const flip = (p.vx || 0) < 0;
+    const drawVfx = env.drawVfxSprite;
+    if (!drawVfx) return false;
+
+    if (p.kind === 'dumpster') {
+      const sprName = ((tick >> 2) & 1) ? 'en_dumpster_1' : 'en_dumpster_0';
+      // Ground shadow under tumbling dumpster
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(px - 11, py + 8, 22, 4);
+      drawVfx(sprName, px, py - 2, 'PROPS16', flip, 1.0);
+      return true;
+    }
+    if (p.kind === 'can') {
+      drawVfx('en_soda_can', px, py, 'PROPS16', flip, 1.0);
+      return true;
+    }
+    if (p.kind === 'kunai') {
+      drawVfx('en_kunai', px, py, 'PROPS16', flip, 1.0);
+      return true;
+    }
+    if (p.kind === 'thunder_orb') {
+      const sc = 0.92 + 0.12 * Math.sin(tick * 0.45);
+      drawVfx('en_thunder_orb', px, py, 'PROPS16', flip, sc);
+      return true;
+    }
+    if (p.kind === 'shockwave') {
+      drawVfx('en_tremor_wave', px, py - 4, 'PROPS16', flip, 1.0);
+      return true;
+    }
+    if (p.kind === 'oil_flame') {
+      drawVfx('en_oil_flame', px, py - 4, 'PROPS16', ((tick >> 2) & 1) === 1, 1.0);
+      return true;
+    }
+    return false;
+  }
+
+  function drawPickup(ctx, pk, env) {
+    const px = Math.round(pk.x - env.ox);
+    const py = Math.round(pk.y - env.oy);
+    const bob = Math.round(Math.sin((env.tick || 0) * 0.15) * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(px - 8, py + 2, 16, 4);
+    if (env.drawVfxSprite) {
+      env.drawVfxSprite('en_ramen_bowl', px, py - 7 + bob, 'PROPS16', false, 1.0);
+    }
+  }
+
   const api = {
     SPECS,
     ORDER: Object.keys(SPECS),
@@ -470,7 +545,9 @@
     chooseAttack,
     applyHit,
     updateAll,
-    drawEnemy
+    drawEnemy,
+    drawProjectile,
+    drawPickup
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

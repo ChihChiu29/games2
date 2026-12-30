@@ -221,6 +221,10 @@
 
   const ANIMS = {};
   for (const a of loadedAnims) ANIMS[a.anim_id] = a;
+  await Promise.all(['kuro_run', 'shion_run', 'kai_run'].map(async (runId) => {
+    const r = await fetch('assets_src/anims/' + runId + '.json', { cache: 'no-store' });
+    if (r.ok) ANIMS[runId] = await r.json();
+  }));
 
   const gb4Pal = charsData.palette_schema.gb4_collapse;
   const charPal16 = {};
@@ -304,7 +308,7 @@
       r1: ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'],
       air: 'kuro_air_claw',
       idleFrame: () => ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1],
-      walkFrames: () => [ANIMS['kuro_sig_dusk_moon'].frames[0], ANIMS['kuro_r1_rake'].frames[0]],
+      walkFrames: () => ANIMS['kuro_run'] ? ANIMS['kuro_run'].frames : [ANIMS['kuro_sig_dusk_moon'].frames[0], ANIMS['kuro_r1_rake'].frames[0]],
       airFrame: () => ANIMS['kuro_air_claw'].frames[0],
       skills: [
         {
@@ -387,7 +391,7 @@
       r1: ['shion_r1_draw', 'shion_r1_return', 'shion_r1_flash_cut'],
       air: 'shion_air_cut',
       idleFrame: () => ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1],
-      walkFrames: () => [ANIMS['shion_r1_return'].frames[0], ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
+      walkFrames: () => ANIMS['shion_run'] ? ANIMS['shion_run'].frames : [ANIMS['shion_r1_return'].frames[0], ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
       airFrame: () => ANIMS['shion_air_cut'].frames[0],
       skills: [
         {
@@ -464,7 +468,7 @@
       r1: ['kai_r1_jab', 'kai_r1_cross', 'kai_r1_uppercut'],
       air: 'kai_air_kick',
       idleFrame: () => ANIMS['kai_r1_jab'].frames[0],
-      walkFrames: () => [ANIMS['kai_r1_cross'].frames[0], ANIMS['kai_r1_uppercut'].frames[0]],
+      walkFrames: () => ANIMS['kai_run'] ? ANIMS['kai_run'].frames : [ANIMS['kai_r1_cross'].frames[0], ANIMS['kai_r1_uppercut'].frames[0]],
       airFrame: () => ANIMS['kai_air_kick'].frames[0],
       skills: [
         {
@@ -2269,7 +2273,7 @@
     else if (keys['KeyA'] || keys['KeyD'] || keys['KeyW'] || keys['KeyS'] ||
              keys['ArrowLeft'] || keys['ArrowRight'] || keys['ArrowUp'] || keys['ArrowDown']) {
       const wf = curFighter.walkFrames();
-      fr = wf[Math.floor(tick / 8) % wf.length];
+      fr = wf[Math.floor(tick / 6) % wf.length];
     }
 
     const sc = getSpriteCanvas(fr.rows, pal, P.facing < 0, palTag);

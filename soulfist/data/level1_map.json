@@ -1,227 +1,113 @@
 {
   "id": "area_01_ashen_slums",
   "level": 1,
-  "name": "Area 1: Ashen Slums & Rooftop Ascent",
+  "name": "Area 1: Ashen Slums & Pagoda Ascent",
   "theme": "SLUMS",
-  "tileset": "data/tiles_slums.json",
+  "mode": "CONTINUOUS_PANORAMA",
+  "panorama": "data/level1_panels/level1_panorama.png",
+  "skyline": "data/level1_panels/skyline_far.png",
+  "skyline_parallax": 0.25,
+  "world_w": 2055,
+  "world_h": 236,
   "screen_w": 320,
   "screen_h": 200,
-  "recommended_length_note": "6 hand-crafted panoramic 16-bit GBA stage panels (~2,480px horizontal + 440px vertical elevator hoistway = ~9.1 screen-equivalents).",
-  "segments": [
-    {
-      "id": 0,
-      "type": "FLAT_STREET",
-      "name": "1. ASHEN ALLEY (FLAT)",
-      "desc": "Rain-slicked backstreet entry: wooden Entry Shrine, neon ramen shop, graffiti shutter, cyan vending machine & wet asphalt puddles.",
-      "image": "data/level1_panels/seg1_alley.png",
-      "x": 0,
-      "y": 240,
-      "width": 420,
-      "height": 236,
-      "road_top_start": 162,
-      "road_top_end": 162,
-      "lane_h": 66,
-      "props": [
-        { "type": "prop_lantern", "x": 34, "y": 166, "role": "bonfire", "label": "ENTRY BONFIRE" },
-        { "type": "prop_crate", "x": 152, "y": 182, "drop": "hp" },
-        { "type": "prop_barrel", "x": 286, "y": 196, "explosive": true, "drop": "chi" }
-      ],
-      "hazards": []
-    },
-    {
-      "id": 1,
-      "type": "STAIRS_UP",
-      "name": "2. FIRE-ESCAPE STAIRS (UP)",
-      "desc": "Continuous diagonal stone tenement staircase climbing past glowing apartment windows & vertical neon bars.",
-      "image": "data/level1_panels/seg2_stairs_up.png",
-      "x": 420,
-      "y": 232,
-      "width": 420,
-      "height": 236,
-      "road_top_start": 172,
-      "road_top_end": 68,
-      "lane_h": 42,
-      "props": [
-        { "type": "prop_barrel", "x": 210, "y": 140, "explosive": true, "drop": "chi" }
-      ],
-      "hazards": []
-    },
-    {
-      "id": 2,
-      "type": "STAIRS_DOWN",
-      "name": "3. ROOFTOP RAMP (DOWN)",
-      "desc": "Continuous descending concrete rooftop ramp overlooking the glowing city skyline, water tower & neon billboard.",
-      "image": "data/level1_panels/seg3_ramp_down.png",
-      "x": 840,
-      "y": 202,
-      "width": 420,
-      "height": 236,
-      "drop_in": false,
-      "road_top_start": 94,
-      "road_top_end": 184,
-      "lane_h": 42,
-      "props": [
-        { "type": "prop_crate", "x": 165, "y": 146, "drop": "hp" },
-        { "type": "prop_barrel", "x": 315, "y": 184, "explosive": true, "drop": "chi" }
-      ],
-      "hazards": []
-    },
-    {
-      "id": 3,
-      "type": "ELEVATOR",
-      "name": "4. FREIGHT ELEVATOR (VERTICAL UP)",
-      "desc": "Iconic TMNT/SOR4 industrial hoistway rising 4 floors! Left & right hazard railings are breakable for RING OUT knockoffs.",
-      "image": "data/level1_panels/seg4_elevator.png",
-      "x": 1260,
-      "y": 40,
-      "width": 320,
-      "height": 440,
-      "shaft_floors": 4,
-      "road_top_start": 334,
-      "road_top_end": 334,
-      "lane_h": 72,
-      "breakable_railings": true,
-      "props": [
-        { "type": "prop_crate", "x": 160, "y": 356, "drop": "hp" }
-      ],
-      "hazards": [
-        { "type": "RING_OUT_EDGE", "side": "left", "x": 32, "label": "BREAKABLE RAIL (RING OUT)" },
-        { "type": "RING_OUT_EDGE", "side": "right", "x": 288, "label": "BREAKABLE RAIL (RING OUT)" }
-      ]
-    },
-    {
-      "id": 4,
-      "type": "BRIDGE_HAZARD",
-      "name": "5. NEON SKYBRIDGE (GAP + CRANE + ELITE)",
-      "desc": "High-altitude suspension skybridge with Mid-Stage Bonfire, broken rebar chasm gap, overhead gantry crane & Elite Oni arena.",
-      "image": "data/level1_panels/seg5_skybridge.png",
-      "x": 1580,
-      "y": 20,
-      "width": 480,
-      "height": 270,
-      "road_top_start": 148,
-      "road_top_end": 148,
-      "lane_h": 54,
-      "gap_x0": 134,
-      "gap_x1": 182,
-      "props": [
-        { "type": "prop_lantern", "x": 42, "y": 156, "role": "bonfire", "label": "MID-STAGE BONFIRE" },
-        { "type": "prop_barrel", "x": 98, "y": 176, "explosive": true, "drop": "chi" }
-      ],
-      "hazards": [
-        { "type": "PITFALL_GAP", "x0": 134, "x1": 182, "label": "CHASM GAP (JUMP / RING OUT)" },
-        { "type": "WRECKING_CRANE", "x0": 230, "x1": 445, "label": "OVERHEAD GANTRY CRANE ZONE" }
-      ]
-    },
-    {
-      "id": 5,
-      "type": "ARENA_SANCTUM",
-      "name": "6. MOONLIT PAGODA SANCTUM (BOSS)",
-      "desc": "Crimson-moon rooftop dojo pavilion with flanking shrine lanterns & uncluttered stone courtyard for Boss Kazuchi.",
-      "image": "data/level1_panels/seg6_sanctum.png",
-      "x": 2060,
-      "y": 14,
-      "width": 420,
-      "height": 236,
-      "road_top_start": 164,
-      "road_top_end": 164,
-      "lane_h": 64,
-      "props": [
-        { "type": "prop_lantern", "x": 26, "y": 168, "role": "shrine_heal", "label": "SANCTUM HEAL LANTERN" }
-      ],
-      "hazards": []
-    }
+  "recommended_length_note": "ONE seamless edge-anchored continuous 16-bit nocturnal panorama (2055x236 world = ~6.4 screens) with slow-scrolling far skyline parallax and zero hard cuts or segment teleports.",
+  "walk_nodes": [
+    { "x": 0,    "yTop": 162, "yBot": 224 },
+    { "x": 455,  "yTop": 162, "yBot": 224 },
+    { "x": 475,  "yTop": 158, "yBot": 208 },
+    { "x": 645,  "yTop": 98,  "yBot": 130 },
+    { "x": 815,  "yTop": 98,  "yBot": 130 },
+    { "x": 955,  "yTop": 132, "yBot": 162 },
+    { "x": 1275, "yTop": 126, "yBot": 162 },
+    { "x": 1295, "yTop": 124, "yBot": 150 },
+    { "x": 1600, "yTop": 124, "yBot": 150 },
+    { "x": 1620, "yTop": 112, "yBot": 162 },
+    { "x": 2055, "yTop": 112, "yBot": 162 }
   ],
-  "spawns_status": "POPULATED_STEP_2",
+  "zones": [
+    { "id": 0, "name": "1. ASHEN ALLEY",           "x0": 0,    "x1": 455,  "desc": "Rain-slicked backstreet entry: wooden shrine, ramen shop, graffiti shutter & cyan vending machine." },
+    { "id": 1, "name": "2. TENEMENT STAIRS (UP)",  "x0": 455,  "x1": 650,  "desc": "Wide weathered concrete staircase climbing from alley asphalt up to the brick rooftop terrace." },
+    { "id": 2, "name": "3. ROOFTOP TERRACE & RAMP","x0": 650,  "x1": 960,  "desc": "High brick-walled terrace with water tower & billboard, descending down to the industrial loading deck." },
+    { "id": 3, "name": "4. FREIGHT GANTRY DECK",   "x0": 960,  "x1": 1285, "desc": "Elevated riveted-steel freight deck beneath an overhead hoist gantry & warm industrial work lamp." },
+    { "id": 4, "name": "5. BROKEN SKYBRIDGE",      "x0": 1285, "x1": 1610, "desc": "High-altitude steel truss skybridge spanning the nocturnal city abyss with a jumpable collapsed rebar gap." },
+    { "id": 5, "name": "6. PAGODA SANCTUM (BOSS)", "x0": 1610, "x1": 2055, "desc": "Moonlit rooftop Japanese pagoda stone courtyard flanked by glowing shrine lanterns for Boss Kazuchi." }
+  ],
+  "hazards": [
+    { "type": "PITFALL_GAP", "x0": 1442, "x1": 1480, "label": "BROKEN SKYBRIDGE CHASM (JUMP!)" }
+  ],
   "bonfires": [
-    { "id": "bf_entry", "seg": 0, "x": 34, "y": 182, "label": "ENTRY BONFIRE" },
-    { "id": "bf_skybridge", "seg": 4, "x": 42, "y": 168, "label": "MID-STAGE BONFIRE" },
-    { "id": "bf_sanctum", "seg": 5, "x": 26, "y": 184, "label": "SANCTUM HEAL LANTERN" }
+    { "id": "bf_entry",     "x": 42,   "y": 176, "label": "ENTRY BONFIRE" },
+    { "id": "bf_freight",   "x": 1150, "y": 138, "label": "FREIGHT DECK BONFIRE" },
+    { "id": "bf_sanctum",   "x": 1690, "y": 134, "label": "SANCTUM SHRINE LANTERN" }
   ],
   "spawns": [
     {
-      "seg": 0,
-      "wave": 1,
-      "lockX": 40,
+      "id": "w1_alley",
+      "zone": 0,
+      "triggerX": 140,
+      "lockMinX": 0,
+      "lockMaxX": 430,
       "enemies": [
-        { "kind": "EN_VEND_MIMIC", "x": 225, "y": 188 },
-        { "kind": "EN_NEON_BRUISER", "x": 315, "y": 204 }
+        { "kind": "EN_VEND_MIMIC",   "x": 270, "y": 184 },
+        { "kind": "EN_NEON_BRUISER", "x": 340, "y": 206 }
       ]
     },
     {
-      "seg": 0,
-      "wave": 2,
-      "lockX": 100,
+      "id": "w2_stairs",
+      "zone": 1,
+      "triggerX": 430,
+      "lockMinX": 350,
+      "lockMaxX": 760,
       "enemies": [
-        { "kind": "EN_NEON_BRUISER", "x": 300, "y": 184 },
-        { "kind": "EN_RAMEN_PYRO", "x": 365, "y": 206 }
+        { "kind": "ENEMY_SHINOBI",   "x": 555, "y": 144 },
+        { "kind": "EN_RAMEN_PYRO",   "x": 630, "y": 118 }
       ]
     },
     {
-      "seg": 1,
-      "wave": 1,
-      "lockX": 60,
+      "id": "w3_rooftop",
+      "zone": 2,
+      "triggerX": 720,
+      "lockMinX": 640,
+      "lockMaxX": 1030,
       "enemies": [
-        { "kind": "ENEMY_SHINOBI", "x": 260, "y": 136 },
-        { "kind": "EN_NEON_BRUISER", "x": 345, "y": 116 }
+        { "kind": "EN_DUMPSTER_HULK", "x": 850, "y": 122 },
+        { "kind": "EN_NEON_BRUISER",  "x": 920, "y": 144 },
+        { "kind": "ENEMY_SHINOBI",    "x": 965, "y": 152 }
       ]
     },
     {
-      "seg": 1,
-      "wave": 2,
-      "lockX": 100,
+      "id": "w4_freight_elite",
+      "zone": 3,
+      "triggerX": 1030,
+      "lockMinX": 960,
+      "lockMaxX": 1320,
       "enemies": [
-        { "kind": "EN_RAMEN_PYRO", "x": 310, "y": 122 },
-        { "kind": "EN_DUMPSTER_HULK", "x": 368, "y": 104 }
+        { "kind": "ELITE_IRON_GIRDER", "x": 1190, "y": 144 },
+        { "kind": "ENEMY_BULWARK",     "x": 1130, "y": 152 },
+        { "kind": "EN_VEND_MIMIC",     "x": 1245, "y": 140 }
       ]
     },
     {
-      "seg": 2,
-      "wave": 1,
-      "lockX": 70,
+      "id": "w5_skybridge",
+      "zone": 4,
+      "triggerX": 1330,
+      "lockMinX": 1280,
+      "lockMaxX": 1620,
       "enemies": [
-        { "kind": "EN_VEND_MIMIC", "x": 250, "y": 156 },
-        { "kind": "EN_DUMPSTER_HULK", "x": 340, "y": 178 },
-        { "kind": "ENEMY_SHINOBI", "x": 382, "y": 192 }
+        { "kind": "ELITE_ONI",        "x": 1545, "y": 138 },
+        { "kind": "EN_RAMEN_PYRO",    "x": 1585, "y": 144 }
       ]
     },
     {
-      "seg": 3,
-      "wave": 1,
-      "lockX": 0,
-      "elevator_floor": 1,
-      "enemies": [
-        { "kind": "ENEMY_BULWARK", "x": 240, "y": 364 },
-        { "kind": "EN_NEON_BRUISER", "x": 274, "y": 386 }
-      ]
-    },
-    {
-      "seg": 3,
-      "wave": 2,
-      "lockX": 0,
-      "elevator_floor": 3,
-      "enemies": [
-        { "kind": "EN_RAMEN_PYRO", "x": 62, "y": 374 },
-        { "kind": "EN_DUMPSTER_HULK", "x": 262, "y": 376 }
-      ]
-    },
-    {
-      "seg": 4,
-      "wave": 1,
-      "lockX": 160,
-      "enemies": [
-        { "kind": "ELITE_ONI", "x": 365, "y": 176 },
-        { "kind": "EN_VEND_MIMIC", "x": 305, "y": 164 },
-        { "kind": "ENEMY_SHINOBI", "x": 420, "y": 190 }
-      ]
-    },
-    {
-      "seg": 5,
-      "wave": 1,
-      "lockX": 100,
+      "id": "w6_boss_kazuchi",
+      "zone": 5,
+      "triggerX": 1700,
+      "lockMinX": 1620,
+      "lockMaxX": 2055,
       "boss_wave": true,
       "enemies": [
-        { "kind": "BOSS_KAZUCHI", "x": 330, "y": 194 }
+        { "kind": "BOSS_KAZUCHI",     "x": 1930, "y": 144 }
       ]
     }
   ]

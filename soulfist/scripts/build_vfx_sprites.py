@@ -9,6 +9,9 @@ import math
 import os
 from PIL import Image
 
+from import_sheet import hex_to_rgb
+from build_kuro_anims import load_sheet_crops, scale_and_quantize
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_JSON = os.path.join(ROOT, "data", "vfx_sprites.json")
 
@@ -20,6 +23,12 @@ PALETTES = {
     "CYAN":    {"K": "#081428", "D": "#1858b8", "B": "#38b8ff", "L": "#a8f0ff", "W": "#ffffff"},
     "ORANGE":  {"K": "#240c04", "D": "#a83410", "B": "#ff6818", "L": "#ffd048", "W": "#fffce0"},
     "DUST":    {"K": "#18141c", "D": "#585060", "B": "#988e9c", "L": "#d8d0c8", "W": "#fff8e8"},
+    "PROPS16": {
+        "K": "#12121a", "D": "#2c3442", "B": "#4e6074", "L": "#8aa0b8",
+        "W": "#f8f8ff", "R": "#d82828", "r": "#7c1418", "O": "#ff781c",
+        "Y": "#ffd840", "b": "#884a20", "d": "#4a2a16", "C": "#58d8ff",
+        "P": "#9c38e8", "p": "#4c1478", "G": "#c8b088",
+    },
 }
 
 
@@ -254,6 +263,34 @@ def main():
         "hadou_head_0":   {"default_pal": "CYAN",   "rows": make_hadou_head(0)},
         "hit_spark":      {"default_pal": "GOLD",   "rows": make_hit_spark()},
     }
+
+    # Bake real 16-color pixel-art enemy projectiles & props from en_props_projectiles_sheet.jpg
+    props_sheet = os.path.join(ROOT, "assets_src", "en_props_projectiles_sheet.jpg")
+    if os.path.exists(props_sheet):
+        crops = load_sheet_crops("en_props_projectiles_sheet.jpg")
+        pal_rgb = {k: hex_to_rgb(v) for k, v in PALETTES["PROPS16"].items()}
+        prop_specs = [
+            ("en_dumpster_0",  0, 0, 26),
+            ("en_dumpster_1",  0, 1, 26),
+            ("en_soda_can",    0, 2, 12),
+            ("en_kunai",       0, 3, 10),
+            ("en_thunder_orb", 1, 0, 22),
+            ("en_tremor_wave", 1, 1, 20),
+            ("en_ramen_bowl",  1, 2, 16),
+            ("en_oil_flame",   1, 3, 18),
+        ]
+        for sname, r, c, th in prop_specs:
+            im = crops[(r, c)]
+            sc = float(th) / float(max(1, im.size[1]))
+            rows = scale_and_quantize(im, sc, pal_rgb, max_w=40, max_h=34)
+            # Trim empty top/bottom rows so projectiles center tightly on their hitbox
+            while len(rows) > 1 and all(ch == "." for ch in rows[0]):
+                rows.pop(0)
+            while len(rows) > 1 and all(ch == "." for ch in rows[-1]):
+                rows.pop()
+            sprites[sname] = {"default_pal": "PROPS16", "rows": rows}
+            print(f"  [PROP] {sname:16s}: {len(rows[0]):2d}x{len(rows):2d}")
+
     out = {"palettes": PALETTES, "sprites": sprites}
     with open(OUT_JSON, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))

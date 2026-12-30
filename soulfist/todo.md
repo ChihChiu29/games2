@@ -1,15 +1,13 @@
 # Soul Fist — Active Todo & Backlog (`todo.md`)
 
 ## Active Backlog
-- [ ] **PRIORITY 1 — Coherent Continuous Level 1 Map (Option C Hybrid — Queued for ~05:30 PST Image Quota):**
-  - Replace the 6 forcibly-stitched panels with **ONE genuinely coherent, continuous scrolling Level 1 map** anchored strictly to `seg1_alley.png`'s exact palette, lighting, and perspective.
-  - **Far Layer:** 1 slow-scrolling continuous crimson-moon city skyline (`0.25×` parallax).
-  - **Midground / Walkway:** Edge-anchored outpainted strips feeding the rightmost `~120px` slice of each strip into the next so alley → stairs up → rooftop ramp down → continuous elevator shaft → neon skybridge → pagoda sanctum flow seamlessly with zero hard cuts.
-  - **Engine:** Refactor `test_level1.html` and `test_maps.html` to a single continuous 2D scrolling world camera (zero segment teleports).
-- [ ] **PRIORITY 2 — Dedicated 4-Frame Run Cycles for KUROGAMI, SHION, and KAI (~05:30 PST Quota):**
-  - Generate crisp 4-frame chunky GBA run-cycle sprite sheets for all 3 playable fighters (no fake hopping/recycled frames).
-- [ ] **PRIORITY 2.5 — Real 16-Color Pixel Art for Enemy Projectiles & Props (~05:30 PST Quota):**
-  - Generate a dedicated 4×2 chunky GBA pixel-art sheet (`en_props_projectiles_sheet.jpg`) and bake into `data/vfx_sprites.json` to eliminate every raw `ctx.fillRect` placeholder: rolling **Dumpster** (2-frame tumble), **Explosive Soda Can**, **Steel Kunai**, **Neon Thunder-Orb**, **Ground Tremor Shockwave**, **Healing Ramen Bowl**, and **Flaming Oil Patch**.
+- [x] **PRIORITY 1 — Coherent Continuous Level 1 Map (Option C Hybrid — Done v0.98):**
+  - Replaced the 6 disconnected panels with **ONE seamless, edge-anchored `2055×236` continuous scrolling Level 1 panorama** (`data/level1_panels/level1_panorama.png`) + `0.25×` parallax far skyline (`skyline_far.png`) anchored strictly to `seg1_alley.png`'s exact palette, lighting, and perspective (`scripts/build_level1_panorama.py`).
+  - Refactored `data/level1_map.json`, `tests/test_maps.html`, and `tests/test_level1.html` to a single continuous 2D scrolling world camera with piecewise-linear `walk_nodes` floor spline and zero segment teleports.
+- [x] **PRIORITY 2 — Dedicated 4-Frame Run Cycles for KUROGAMI, SHION, and KAI (Done v0.98):**
+  - Generated, visually audited, and baked crisp 4-frame chunky GBA run cycles (`assets_src/anims/{kuro,shion,kai}_run.json`) and wired them into `test_enemies.html`, `test_level1.html`, and `test_kuro_1v1.html`.
+- [x] **PRIORITY 2.5 — Real 16-Color Pixel Art for Enemy Projectiles & Props (Done v0.98):**
+  - Generated and baked `assets_src/en_props_projectiles_sheet.jpg` into `data/vfx_sprites.json` (`en_dumpster_0/1`, `en_soda_can`, `en_kunai`, `en_thunder_orb`, `en_tremor_wave`, `en_ramen_bowl`, `en_oil_flame`) and eliminated every raw `ctx.fillRect` projectile/pickup placeholder via `SoulfistEnemyEngine.drawProjectile` / `drawPickup`.
 - [x] **Reusable Enemy Engine (`tests/enemy_engine.js`) & Strict Poise-Only Launch Rule (v0.97):**
   - Extracted single canonical `SoulfistEnemyEngine` shared by `test_enemies.html` and `test_level1.html` (`SPECS`, `createEnemy`, `applyHit`, `canDisplace`, `updateAll`, `drawEnemy`).
   - **Ironclad Poise Rule (ALL enemies, ALL moves):** NO move (`Oni Blaze`, `Swallow Return`, `Rising Dragon`, `J3`, `Hurricane Kick` pull) can ever knock up (`vz`), pull, or interrupt an enemy while `poise > 0`. When `poise` breaks to `0`, the Poise bar stays visibly empty/broken (`0`) for the entire stagger/juggle window and only refills after landing & recovering.
@@ -25,8 +23,8 @@
 - [x] **Entity Separation / Anti-Overlap Pushbox (Beat-'Em-Up Feel — Wired in `test_level1.html`):**
   - Added soft 2.5D `(x, y)` body separation between player ↔ enemies and enemy ↔ enemy so characters never stack on the same pixel, while dash-through/blink skills (`Dusk Moon`, `Step-Cut`, Ults) phase cleanly.
 - [ ] **Enemy, Elite & Boss Roster Expansion (ELITE-FORWARD STRATEGY — ~100 Total):**
-  - **User Directive (v0.94):** Elites & Bosses are dramatically more fun than cannon-fodder mobs — shift roster balance to **~20 distinct utility mobs (`7/20`), ~50 memorable Elites (`1/50`), and ~30 towering formidable Bosses (`2/30`)**!
-  - **Current Done (10):** 7 Standard (`ENEMY_RONIN`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`), 1 Elite (`ELITE_ONI`), 2 Bosses (`BOSS_KUROGANE`, `BOSS_KAZUCHI`).
+  - **User Directive (v0.94):** Elites & Bosses are dramatically more fun than cannon-fodder mobs — shift roster balance to **~20 distinct utility mobs (`7/20`), ~50 memorable Elites (`2/50`), and ~30 towering formidable Bosses (`2/30`)**!
+  - **Current Done (11):** 7 Standard (`ENEMY_RONIN`, `ENEMY_SHINOBI`, `ENEMY_BULWARK`, `EN_VEND_MIMIC`, `EN_NEON_BRUISER`, `EN_DUMPSTER_HULK`, `EN_RAMEN_PYRO`), 2 Elites (`ELITE_ONI`, `ELITE_IRON_GIRDER`), 2 Bosses (`BOSS_KUROGANE`, `BOSS_KAZUCHI`).
   - **Workflow:** Prioritize generating **Stage-1 Elites** (e.g., 4–5 distinct high-poise Area-1 Elites) over additional cannon-fodder mobs once Priority 1 (Coherent Level 1 Map) and Priority 2 (3-Fighter Run Cycles) are complete.
   - [ ] **Batch 1 (Area 1: Ashen Slums — 10 WILD Standard Enemies #4–#13, 4/10 Generated & Baked):**
     - [x] `#4` `EN_VEND_MIMIC` — **Vending-Machine Mimic** (spider-leg alley disguise, explosive soda-can machine gun)

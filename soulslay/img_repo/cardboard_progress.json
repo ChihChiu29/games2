@@ -84,8 +84,44 @@
     "card_ic_impervious.webp",
     "card_ic_infernal_blade.webp",
     "card_ic_inferno.webp",
+    "card_ic_inflame.webp",
     "card_ic_intimidate.webp",
     "card_ic_iron_wave.webp",
+    "card_ic_juggernaut.webp",
+    "card_ic_metallicize.webp",
+    "card_ic_midnight.webp",
+    "card_ic_molten_fist.webp",
+    "card_ic_offering.webp",
+    "card_ic_perfected_strike.webp",
+    "card_ic_pommel_strike.webp",
+    "card_ic_power_through.webp",
+    "card_ic_pummel.webp",
+    "card_ic_rage.webp",
+    "card_ic_rampage.webp",
+    "card_ic_reaper.webp",
+    "card_ic_reckless_charge.webp",
+    "card_ic_rupture.webp",
+    "card_ic_searing_blow.webp",
+    "card_ic_second_wind.webp",
+    "card_ic_seeing_red.webp",
+    "card_ic_sentinel.webp",
+    "card_ic_sever_soul.webp",
+    "card_ic_shockwave.webp",
+    "card_ic_shrug_it_off.webp",
+    "card_ic_spot_weakness.webp",
+    "card_ic_stone_armor.webp",
+    "card_ic_strike.webp",
+    "card_ic_sword_boomerang.webp",
+    "card_ic_tear_asunder.webp",
+    "card_ic_thunderclap.webp",
+    "card_ic_tremble.webp",
+    "card_ic_true_grit.webp",
+    "card_ic_twin_strike.webp",
+    "card_ic_unmovable.webp",
+    "card_ic_uppercut.webp",
+    "card_ic_vicious.webp",
+    "card_ic_warcry.webp",
+    "card_ic_whirlwind.webp",
     "card_si_backstab.webp",
     "card_si_neutralize.webp",
     "enemy_acid_slime.webp",
@@ -265,12 +301,20 @@
   ],
   "failed": [
     {
-      "id": "card_ic_inflame",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): You have exhausted your capacity on this model. Your quota will reset after 4h37m54s."
+      "id": "card_ic_limit_break",
+      "error": "Failed to generate card_ic_limit_break: HTTP 503 UNAVAILABLE \u2014 No capacity available for model gemini-nano-banana-3 on the server."
     },
     {
-      "id": "card_ic_juggernaut",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): capacity exhausted on the image generation model; quota resets after 4h37m54s. Did not retry per instructions."
+      "id": "card_ic_wild_strike",
+      "error": "Image generation quota exceeded (RESOURCE_EXHAUSTED, HTTP 429): You have exhausted your capacity on this model. Quota resets after 4h33m30s."
+    },
+    {
+      "id": "card_iron_fortress",
+      "error": "image generation quota exceeded (ResourceExhausted, HTTP 429): capacity exhausted on the image generation model; quota resets after 4h33m32s."
+    },
+    {
+      "id": "card_kindled_spark",
+      "error": "Image generation failed due to model quota/capacity exhaustion (HTTP 429 RESOURCE_EXHAUSTED: quota will reset after 4h33m29s). No image file was generated."
     }
   ]
 }

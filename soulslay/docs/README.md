@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.62 (Wave 3 Cardboard Art — +36 Ironclad Cards)
+- **True Physical Layered Cardboard Card Art (`src/public/art/card_ic_*.webp`):** Converted 36 more Ironclad cards (`inflame` through `whirlwind`) to the dark layered papercraft diorama style (`104/215` cards done, `298` total assets converted, `111` remaining in Wave 3).
+
 ### Shell v1.2 / Content v4.2.61 (AI-Illustrated Physical Layered-Cardboard Standee Bases & Cardboard App Icon)
 - **Physical Layered-Cardboard Tabletop Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`, `standeeFootMetrics.ts`)**: Replaced all 4 temporary procedural standee bases with true AI-illustrated physical corrugated-cardboard tabletop pedestals matching `bg_outskirts.webp` — distinct Hero (burnished gold riveted ring), Minion (weathered slate-charcoal tiers), Elite (crimson & notched kraft gothic ring), and Boss (gothic paper-cut crown pedestal) designs with real fluted corrugated rims and recessed card slots. Recalibrated `BASE_SLOT_Y_RATIO = 0.362` and `BASE_SOLID_W_RATIO = 0.78` so all 61 heroes, enemies, and bosses plant their feet squarely inside the slot.
 - **True Layered-Cardboard App Launcher Icon (`mipmap-*/ic_launcher*.png`, `favicon.png`, `index.html`)**: Replaced the placeholder icon with a handcrafted layered-cardboard shadowbox icon featuring a coiled bonfire sword pierced into a cardboard skull with molten amber paper flames inside a gothic arch, exported across all Android mipmap densities (`#141214` adaptive background) and web favicon.

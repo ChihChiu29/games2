@@ -27,6 +27,9 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.105 (Instant OTA — In-App System Announcement Dialog + Admin Broadcast CLI):**
+  - Added `useSystemAnnouncement` (`src/rn/src/hooks/useSystemAnnouncement.tsx`) reading `appConfig/announcement` from Firestore on launch & foreground resume, deduplicated per announcement `id` in local KV storage, rendered in a themed `AppDialog` with optional deep-link CTA tab navigation.
+  - Added `stepparty/tools/send_system_message.py` to broadcast localized EN/ZH/KO system announcements to both Firestore `appConfig/announcement` (in-app popup) and FCM high-priority push notifications.
 - **Content v1.104 (Instant OTA — Paper Journal Scrapbook Signature-Shape Overhaul: Spiral Index-Tab & Scalloped Cloud-Memo Cards, Wavy Highlighter Progress Trails & 5-Tab Index Nav Bar!):**
   - Rewrote `buildSketchShape` (`CardShapes.ts`) with unmistakably non-rectangular scrapbook silhouettes: spiral-bound index-tab pages (`featured`), scalloped perforated vintage ticket/stamp cutouts (`goal`/`goalDone`), scalloped cloud-memo cutouts with angled pastel washi tape (`self`), deeply hand-torn deckled spiral-notebook slips with binder punch holes & page curl (`default`), bowed dog-ear sticky notes (`inset`), and swallowtail ribbon pennants (`mention`).
   - Replaced flat rectangular `sketch` progress bars with undulating hand-drawn pastel highlighter/colored-pencil squiggle trails (`buildSketchDoodleProgressSvg` in `ProgressBar.tsx`) culminating in a plump 5-point sunshine star sticker at `pct%`.

@@ -38,6 +38,7 @@ import {
 } from './dialogs/PermissionSetupDialog';
 import { PostcardDeliveryDialog } from './dialogs/PostcardDialogs';
 import { useRotatingTips } from './hooks/useRotatingTips';
+import { useSystemAnnouncement } from './hooks/useSystemAnnouncement';
 import { useUpdateOrchestrator } from './hooks/useUpdateOrchestrator';
 import { foodDisplayName, t3 } from './i18n';
 import { PawPartyBridge } from './nativeBridge';
@@ -177,6 +178,9 @@ function PawPartyShell({
     handleManualOtaCheck,
     handleManualShellCheck,
   } = useUpdateOrchestrator(state, updates);
+
+  // Server-driven in-app system announcements (Firestore `appConfig/announcement`)
+  useSystemAnnouncement(state, setTab);
 
   // Rotating low-priority gameplay tips banner
   useRotatingTips(Boolean(local.initialized && local.profile?.setupComplete), lang);

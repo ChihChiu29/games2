@@ -56,18 +56,58 @@ def main() -> int:
         return 0
 
     import os
-    import firebase_admin
-    from firebase_admin import credentials, firestore
-
     default_key = Path(__file__).resolve().parent.parent / "firebase" / "service-account.json"
     key_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") or (str(default_key) if default_key.is_file() else None)
-    if not firebase_admin._apps:
-        if key_path:
-            firebase_admin.initialize_app(credentials.Certificate(key_path))
-        else:
-            firebase_admin.initialize_app()
-    db = firestore.client()
-    db.collection("gachaSeasons").document(season_id).set(payload, merge=True)
+
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, firestore
+
+        if not firebase_admin._apps:
+            if key_path:
+                firebase_admin.initialize_app(credentials.Certificate(key_path))
+            else:
+                firebase_admin.initialize_app()
+        db = firestore.client()
+        db.collection("gachaSeasons").document(season_id).set(payload, merge=True)
+    except ImportError:
+        import urllib.request
+        from google.auth.transport.requests import Request
+        from google.oauth2 import service_account
+
+        assert key_path, "service-account.json not found for Firestore REST fallback"
+        sa_data = json.loads(Path(key_path).read_text(encoding="utf-8"))
+        project_id = sa_data["project_id"]
+        creds = service_account.Credentials.from_service_account_file(
+            key_path, scopes=["https://www.googleapis.com/auth/datastore"]
+        )
+        creds.refresh(Request())
+
+        def to_fs(v):
+            if isinstance(v, bool):
+                return {"booleanValue": v}
+            if isinstance(v, int):
+                return {"integerValue": str(v)}
+            if isinstance(v, float):
+                return {"doubleValue": v}
+            if isinstance(v, list):
+                return {"arrayValue": {"values": [to_fs(x) for x in v]}}
+            if isinstance(v, dict):
+                return {"mapValue": {"fields": {k: to_fs(val) for k, val in v.items()}}}
+            if v is None:
+                return {"nullValue": None}
+            return {"stringValue": str(v)}
+
+        url = f"https://firestore.googleapis.com/v1/projects/{project_id}/databases/(default)/documents/gachaSeasons/{season_id}"
+        body = json.dumps({"fields": {k: to_fs(val) for k, val in payload.items()}}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
+            method="PATCH",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            resp.read()
     print(f"Published gachaSeasons/{season_id} ({len(skins)} skins) to Firestore!")
     return 0
 

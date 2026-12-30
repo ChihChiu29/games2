@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.104",
+  "bundleVersion": "1.105",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "b99a1aeaaa1f25f8ceeedd642005772f492595d93d27f71dae2b8a800add58ec",
-  "changelogEn": "Paper Journal scrapbook overhaul: spiral index-tab & scalloped cloud-memo cards, wavy highlighter progress trails, doodle speech clouds & 5-tab index nav!",
-  "changelogZh": "手帳風剪貼簿大改版：螺旋索引頁與花邊雲朵卡片、波浪螢光筆進度條、塗鴉雲朵對話框與五色索引底欄！"
+  "sha256": "ebde1f2788a6a86bba71539b9f880e6a5c6aaa293c49cfcd273496485df4d74a",
+  "changelogEn": "Added in-app system announcements",
+  "changelogZh": "新增系統公告彈窗通知"
 }

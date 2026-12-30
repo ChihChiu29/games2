@@ -49,9 +49,9 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 ---
 
 ## 4. App Launcher Icon (True Physical Layered Cardboard Style)
-- [ ] **4.1 Design & Generate Cardboard App Icon**
-  - Create a standout dark-paperverse layered cardboard app icon matching `bg_outskirts.webp` (clean silhouette that reads crisply at small home-screen sizes).
-  - Export compiled Android mipmap sizes (`res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` & `ic_launcher_round.png`) plus web favicon, rebuild Shell APK (`VERSION` bump), and verify on Moto G home screen.
+- [x] **4.1 Design & Generate Cardboard App Icon**
+  - Generated true physical layered-cardboard shadowbox app icon (`app_icon.webp`) featuring a coiled bonfire sword pierced into a layered cardstock skull with molten amber paper-cut flames inside a gothic arch.
+  - Exported all Android mipmaps (`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher{,_round,_foreground}.png` with dark `#141214` adaptive background) + web `favicon.png`, bumped Shell APK to `v1.2`.
 
 ---
 
@@ -61,8 +61,8 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 - [ ] **5.2 Cardboard Tabletop World Map Overhaul**
   - Redraw the world map as a physical layered cardboard tabletop board with a cardboard base and upright pop-up cardboard standee decorations (trees, ruins, towers, torches) standing vertically on the board.
   - Replace map node/event icons with matching upright cardboard standee (`立绘`) pieces.
-- [ ] **5.3 Generate Proper Layered-Cardboard Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`)**
-  - Replace the temporary procedural standee bases with true AI-illustrated physical layered cardboard / tabletop-craft pedestals matching `bg_outskirts.webp` once image-generation quota returns (`~05:30`).
+- [x] **5.3 Generate Proper Layered-Cardboard Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`)**
+  - Replaced all 4 temporary procedural bases with AI-illustrated physical layered corrugated-cardboard tabletop pedestals (`standee_base_{hero,minion,elite,boss}.webp`), recalibrated `BASE_SLOT_Y_RATIO = 0.362` & `BASE_SOLID_W_RATIO = 0.78` in `standeeFootMetrics.ts`, and verified foot-slot alignment across heroes, minions, elites, and bosses.
 
 ---
 

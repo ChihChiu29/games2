@@ -38,6 +38,10 @@ cd soulslay
 
 ## Changelog
 
+### Shell v1.2 / Content v4.2.61 (AI-Illustrated Physical Layered-Cardboard Standee Bases & Cardboard App Icon)
+- **Physical Layered-Cardboard Tabletop Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`, `standeeFootMetrics.ts`)**: Replaced all 4 temporary procedural standee bases with true AI-illustrated physical corrugated-cardboard tabletop pedestals matching `bg_outskirts.webp` — distinct Hero (burnished gold riveted ring), Minion (weathered slate-charcoal tiers), Elite (crimson & notched kraft gothic ring), and Boss (gothic paper-cut crown pedestal) designs with real fluted corrugated rims and recessed card slots. Recalibrated `BASE_SLOT_Y_RATIO = 0.362` and `BASE_SOLID_W_RATIO = 0.78` so all 61 heroes, enemies, and bosses plant their feet squarely inside the slot.
+- **True Layered-Cardboard App Launcher Icon (`mipmap-*/ic_launcher*.png`, `favicon.png`, `index.html`)**: Replaced the placeholder icon with a handcrafted layered-cardboard shadowbox icon featuring a coiled bonfire sword pierced into a cardboard skull with molten amber paper flames inside a gothic arch, exported across all Android mipmap densities (`#141214` adaptive background) and web favicon.
+
 ### Content v4.2.60 (Pixel-Accurate Foot-Fitted Standee Base Placement Across All 61 Heroes, Enemies & Bosses)
 - **Full 61-Sprite Foot-Anchor Audit & Placement Engine (`standeeFootMetrics.ts`, `WorldMapScreen.tsx`)**: Measured the exact alpha-channel bottom padding, foot contact horizontal center, and foot span of all 6 Heroes, 36 Enemies, and 19 Bosses. Every standee on the world map now dynamically sizes its base to comfortably wrap its foot span (`1.38×` clearance) and plants its actual feet dead-center into the standee slot (`slotSink = 2.8`) — eliminating all floating, rim overhang, and horizontal drift (e.g., Jaw Worm `+17.2%`, Gremlin Nob/Ash Brute `+12.8%`, Red Louse `+10.8%`, and Hero left/right pivot drift).
 

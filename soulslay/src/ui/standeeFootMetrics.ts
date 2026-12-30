@@ -396,10 +396,10 @@ export interface StandeePlacement {
   spriteH: number;
 }
 
-/** Exact vertical slot-center ratio inside standee_base_*.webp (256x128). */
-const BASE_SLOT_Y_RATIO = 0.48;
-/** Solid top-disc usable width ratio inside standee_base_*.webp. */
-const BASE_SOLID_W_RATIO = 0.805;
+/** Exact vertical slot-center ratio inside AI-illustrated standee_base_*.webp (256x128). */
+const BASE_SLOT_Y_RATIO = 0.362;
+/** Solid inner top-disc usable width ratio inside standee_base_*.webp (keeps feet inside decorative rim). */
+const BASE_SOLID_W_RATIO = 0.78;
 
 /**
  * Computes pixel-accurate SVG placement anchored at (0, 0) = standee slot center.

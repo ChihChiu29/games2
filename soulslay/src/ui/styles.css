@@ -1183,53 +1183,73 @@ a:focus-visible,
 }
 
 .vfx-slash, .vfx-cleave {
-  filter: drop-shadow(3px 5px 0 rgba(16, 9, 4, 0.72));
-  animation: slash-flash 0.38s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.55));
 }
 
 .vfx-pierce {
-  filter: drop-shadow(2px 4px 0 rgba(16, 9, 4, 0.7));
-  animation: slash-flash 0.32s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.52));
 }
 
 .vfx-fire {
-  filter: drop-shadow(3px 4px 0 rgba(16, 9, 4, 0.72));
-  animation: shield-pulse 0.44s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.6));
+  animation: shield-pulse 0.42s ease-out forwards;
 }
 
 .vfx-venom {
-  filter: drop-shadow(3px 4px 0 rgba(16, 9, 4, 0.68));
-  animation: shield-pulse 0.44s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.55));
+  animation: shield-pulse 0.44s ease-out forwards;
 }
 
 .vfx-doom {
-  filter: drop-shadow(3px 5px 0 rgba(16, 9, 4, 0.72));
-  animation: shield-pulse 0.48s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.6));
+  animation: shield-pulse 0.48s ease-out forwards;
 }
 
 .vfx-oath {
-  filter: drop-shadow(3px 4px 0 rgba(16, 9, 4, 0.72));
-  animation: shield-pulse 0.44s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.58));
+  animation: shield-pulse 0.44s ease-out forwards;
 }
 
 .vfx-shield-gain {
-  filter: drop-shadow(3px 5px 0 rgba(16, 9, 4, 0.72));
-  animation: shield-pulse 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.6));
+  animation: shield-pulse 0.48s ease-out forwards;
 }
 
 .vfx-shield-break {
-  filter: drop-shadow(3px 5px 0 rgba(16, 9, 4, 0.72));
-  animation: shield-pulse 0.46s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.6));
+  animation: shield-pulse 0.46s ease-out forwards;
 }
 
 .vfx-enemy-hit {
-  filter: drop-shadow(3px 5px 0 rgba(16, 9, 4, 0.75));
-  animation: slash-flash 0.36s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  filter: drop-shadow(2px 3px 0 rgba(16, 9, 4, 0.6));
 }
 
-.vfx-scraps {
-  transform-origin: 60px 60px;
-  animation: vfx-scrap-burst 0.36s ease-out forwards;
+/* Directional razor-sweep blade reveal (bottom-left -> top-right) */
+.vfx-blade-sweep {
+  animation: vfx-blade-sweep 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reverse razor-sweep for enemy claw hits (top-right -> bottom-left) */
+.vfx-blade-sweep-rev {
+  animation: vfx-blade-sweep-rev 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Momentary dark X-Acto paper-cut slit that lingers briefly after blade passes */
+.vfx-cut-slit {
+  animation: vfx-cut-slit 0.38s ease-out forwards;
+}
+
+.vfx-delay-2 {
+  animation-delay: 0.055s;
+  opacity: 0;
+}
+
+/* Fine torn-paper shavings flying outward along individual vectors */
+.vfx-paper-chip {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: vfx-chip-fly 0.36s cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
 }
 
 .floating-drag-card {
@@ -4159,37 +4179,79 @@ a:focus-visible,
   }
 }
 
-@keyframes slash-flash {
+@keyframes vfx-blade-sweep {
   0% {
-    opacity: 0;
-    transform: scale(0.32) rotate(-15deg);
+    opacity: 0.95;
+    clip-path: inset(80% 80% 0 0);
+    transform: translate(-6px, 6px) scale(0.92);
   }
-  20% {
+  38% {
     opacity: 1;
-    transform: scale(1.12) rotate(3deg);
+    clip-path: inset(0 0 0 0);
+    transform: translate(0, 0) scale(1.04);
   }
-  44% {
-    opacity: 1;
-    transform: scale(1.02) rotate(-1deg);
+  70% {
+    opacity: 0.92;
+    clip-path: inset(0 0 38% 38%);
+    transform: translate(3px, -3px) scale(1.06);
   }
   100% {
     opacity: 0;
-    transform: scale(1.18) rotate(5deg);
+    clip-path: inset(0 0 100% 100%);
+    transform: translate(5px, -5px) scale(1.08);
   }
 }
 
-@keyframes vfx-scrap-burst {
+@keyframes vfx-blade-sweep-rev {
   0% {
-    opacity: 0;
-    transform: scale(0.5) rotate(-10deg);
+    opacity: 0.95;
+    clip-path: inset(0 0 80% 80%);
+    transform: translate(6px, -6px) scale(0.92);
   }
-  25% {
+  38% {
     opacity: 1;
-    transform: scale(1.06) rotate(4deg);
+    clip-path: inset(0 0 0 0);
+    transform: translate(0, 0) scale(1.04);
+  }
+  70% {
+    opacity: 0.92;
+    clip-path: inset(38% 38% 0 0);
+    transform: translate(-3px, 3px) scale(1.06);
   }
   100% {
     opacity: 0;
-    transform: scale(1.38) rotate(14deg);
+    clip-path: inset(100% 100% 0 0);
+    transform: translate(-5px, 5px) scale(1.08);
+  }
+}
+
+@keyframes vfx-cut-slit {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vfx-chip-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(var(--chip-dx) * 0.35), calc(var(--chip-dy) * 0.35)) rotate(calc(var(--chip-rot) * 0.35)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--chip-dx), calc(var(--chip-dy) + 10px)) rotate(var(--chip-rot)) scale(0.7);
   }
 }
 

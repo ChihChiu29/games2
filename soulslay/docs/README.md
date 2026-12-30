@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.57 (Sweeping Paper-Cut Slash VFX Redesign)
+- **Sweeping Razor-Curved Paper-Cut Slash VFX** (`CombatVfxOverlay.tsx`, `styles.css`): Replaced blocky static polygon slashes with a 3-layer directional papercraft cut — (1) a high-velocity curved Bezier crescent blade that sweeps across the target via `clip-path` wipe (`0.26s`), (2) a momentary dark X-Acto paper-cut slit with a fine torn cream paper-pulp lip that lingers briefly after the blade passes, and (3) delicate kraft/cream paper shavings flying outward along individual trajectories with gravity.
+
 ### Content v4.2.56 (Cut-Cardboard Combat Slash VFX & Persistent Greyed-Out Map Node Records)
 - **Physical Cut-Cardboard Slash & Combat VFX** (`CombatVfxOverlay.tsx`, `styles.css`): Replaced smooth neon-glowing SVG stroke slashes with multi-layered torn kraft/parchment cardstock blade-rip cutouts, dark ink outlines, offset paper drop-shadows (zero blur radius for faster Adreno 610 rendering), flying cut-paper scraps, and snappy stop-motion pop-up animation across all attack/shield/enemy-hit VFX.
 - **Persistent Map Records for All Cleared Nodes** (`WorldMapScreen.tsx`): Removed the filter that deleted defeated Elites and Bosses from the world map. All discovered/cleared encounters and POIs (minions, elites, bosses, events, treasures, shops, bonfires) now remain permanently on the map, staying greyed out (`opacity: 0.48`, `grayscale(1)`) with their distinct icons when inactive/unrefreshed.

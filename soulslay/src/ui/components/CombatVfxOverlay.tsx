@@ -1,240 +1,269 @@
+import type { CSSProperties } from 'react';
 import type { AttackVfxStyle } from '../../engine/types';
 
 /**
- * Physical Cut-Cardboard & Torn-Paper Combat VFX
- * Layered kraft/parchment cutouts, dark ink outlines, corrugated notch edges,
- * and flying torn paper scraps — zero neon glow!
+ * High-Craft Papercraft & Sumi-Ink Combat VFX
+ * Sweeping razor-tapered Bezier blade arcs that slice across the standee,
+ * leaving a momentary dark X-Acto paper-cut slit with exposed cream pulp lip
+ * and fine flying kraft-paper shavings.
  */
+interface PaperChip {
+  points: string;
+  fill: string;
+  dx: string;
+  dy: string;
+  rot: string;
+  delay?: string;
+}
+
+function PaperChips({ chips }: { chips: PaperChip[] }) {
+  return (
+    <g className="vfx-chips-layer">
+      {chips.map((c, idx) => (
+        <polygon
+          key={idx}
+          points={c.points}
+          fill={c.fill}
+          className="vfx-paper-chip"
+          style={
+            {
+              '--chip-dx': c.dx,
+              '--chip-dy': c.dy,
+              '--chip-rot': c.rot,
+              animationDelay: c.delay ?? '0.04s',
+            } as CSSProperties
+          }
+        />
+      ))}
+    </g>
+  );
+}
+
+const SLASH_CHIPS: PaperChip[] = [
+  { points: '42,66 49,62 46,68', fill: '#f5e8cc', dx: '-18px', dy: '-14px', rot: '-65deg', delay: '0.03s' },
+  { points: '62,48 70,45 66,51', fill: '#d6b078', dx: '16px', dy: '-18px', rot: '75deg', delay: '0.05s' },
+  { points: '78,34 84,30 82,36', fill: '#fff5df', dx: '20px', dy: '-8px', rot: '110deg', delay: '0.06s' },
+  { points: '52,58 58,56 54,62', fill: '#2a1a10', dx: '14px', dy: '16px', rot: '55deg', delay: '0.04s' },
+  { points: '32,78 38,75 35,81', fill: '#c89e64', dx: '-16px', dy: '12px', rot: '-85deg', delay: '0.02s' },
+  { points: '68,42 73,40 71,44', fill: '#f5e8cc', dx: '22px', dy: '6px', rot: '95deg', delay: '0.07s' },
+];
+
+const CLEAVE_CHIPS: PaperChip[] = [
+  ...SLASH_CHIPS,
+  { points: '46,42 53,39 50,45', fill: '#fff4d8', dx: '-20px', dy: '-16px', rot: '-90deg', delay: '0.08s' },
+  { points: '74,74 81,71 78,77', fill: '#d99a4e', dx: '18px', dy: '18px', rot: '80deg', delay: '0.09s' },
+];
+
+const ENEMY_HIT_CHIPS: PaperChip[] = [
+  { points: '72,42 79,39 76,45', fill: '#f5e8cc', dx: '18px', dy: '-12px', rot: '70deg', delay: '0.03s' },
+  { points: '52,62 59,59 56,65', fill: '#d94c42', dx: '-18px', dy: '-10px', rot: '-75deg', delay: '0.05s' },
+  { points: '36,78 42,75 40,81', fill: '#c89e64', dx: '-20px', dy: '14px', rot: '-105deg', delay: '0.06s' },
+  { points: '60,54 66,52 63,58', fill: '#220c0a', dx: '14px', dy: '18px', rot: '60deg', delay: '0.04s' },
+  { points: '46,70 51,68 49,73', fill: '#ffe8d8', dx: '-12px', dy: '18px', rot: '-55deg', delay: '0.07s' },
+];
+
 export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
   switch (style) {
     case 'cleave':
       return (
         <svg className="vfx-svg vfx-cleave" viewBox="0 0 120 120" aria-hidden="true">
-          {/* Cut-paper X-slash backing shadow */}
-          <g transform="translate(3, 4)" opacity="0.58">
-            <polygon points="10,96 42,58 64,42 108,12 96,34 68,58 34,90 16,106" fill="#180e08" />
-            <polygon points="18,16 54,48 84,74 108,104 88,96 58,68 28,36 12,24" fill="#180e08" />
+          {/* Cut 1: Bottom-left to top-right X-Acto paper slit + exposed pulp lip */}
+          <g className="vfx-cut-slit">
+            <path d="M 16 98 Q 56 54 104 16" fill="none" stroke="#160c06" strokeWidth="4.2" strokeLinecap="round" />
+            <path
+              d="M 19 99 Q 58 56 105 18"
+              fill="none"
+              stroke="#f2e1bc"
+              strokeWidth="1.6"
+              strokeDasharray="9 3 5 2 12 3"
+              strokeLinecap="round"
+            />
           </g>
-          {/* Main torn kraft/amber cardstock slashes */}
-          <polygon
-            points="10,96 42,58 64,42 108,12 96,34 68,58 34,90 16,106"
-            fill="#d9944a"
-            stroke="#1e120a"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
-          />
-          <polygon
-            points="18,16 54,48 84,74 108,104 88,96 58,68 28,36 12,24"
-            fill="#e6b86e"
-            stroke="#1e120a"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
-          />
-          {/* Inner cream paper-core tear */}
-          <polygon points="20,90 54,56 98,20 84,36 52,64 26,92" fill="#fff4d8" />
-          <polygon points="24,24 58,56 96,94 82,88 52,60 22,30" fill="#fff4d8" />
-          {/* Center paper-burst star cutout */}
-          <polygon
-            points="60,36 66,51 82,52 69,62 74,78 60,68 46,78 51,62 38,52 54,51"
-            fill="#f4e2bc"
-            stroke="#1e120a"
-            strokeWidth="2.2"
-            strokeLinejoin="miter"
-          />
-          {/* Flying cut-paper scraps */}
-          <g className="vfx-scraps">
-            <polygon points="26,42 35,38 32,48" fill="#e8cfa0" stroke="#1e120a" strokeWidth="1.6" />
-            <polygon points="88,46 98,40 94,52" fill="#d9944a" stroke="#1e120a" strokeWidth="1.6" />
-            <polygon points="44,94 54,88 50,100" fill="#fff0cc" stroke="#1e120a" strokeWidth="1.6" />
-            <polygon points="74,22 82,16 80,28" fill="#e6b86e" stroke="#1e120a" strokeWidth="1.6" />
+          {/* Cut 2: Top-left to bottom-right cross slit (delayed 55ms) */}
+          <g className="vfx-cut-slit vfx-delay-2">
+            <path d="M 20 20 Q 60 58 102 98" fill="none" stroke="#160c06" strokeWidth="3.8" strokeLinecap="round" />
+            <path
+              d="M 18 22 Q 58 60 100 100"
+              fill="none"
+              stroke="#f2e1bc"
+              strokeWidth="1.5"
+              strokeDasharray="8 3 6 2 10 3"
+              strokeLinecap="round"
+            />
           </g>
+          {/* Sweeping razor-tapered crescent blade 1 */}
+          <g className="vfx-blade-sweep">
+            <path
+              d="M 10 104 Q 50 48 112 10 Q 62 58 18 102 Z"
+              fill="#e8be74"
+              stroke="#1c1109"
+              strokeWidth="1.5"
+            />
+            <path d="M 18 98 Q 54 52 106 15 Q 60 56 22 97 Z" fill="#fff8e6" />
+          </g>
+          {/* Sweeping razor-tapered crescent blade 2 */}
+          <g className="vfx-blade-sweep vfx-delay-2">
+            <path
+              d="M 14 14 Q 62 50 108 104 Q 56 62 16 20 Z"
+              fill="#d9944a"
+              stroke="#1c1109"
+              strokeWidth="1.4"
+            />
+            <path d="M 20 20 Q 60 54 102 98 Q 58 60 22 24 Z" fill="#fff6e0" />
+          </g>
+          <PaperChips chips={CLEAVE_CHIPS} />
         </svg>
       );
+
     case 'pierce':
       return (
         <svg className="vfx-svg vfx-pierce" viewBox="0 0 120 120" aria-hidden="true">
-          {/* Paper spear-thrust shadow */}
-          <g transform="translate(3, 4)" opacity="0.55">
-            <polygon points="6,62 56,52 114,58 58,68 10,66" fill="#180e08" />
+          {/* Horizontal paper-puncture slit */}
+          <g className="vfx-cut-slit">
+            <path d="M 12 60 Q 60 56 108 59" fill="none" stroke="#140c07" strokeWidth="3.4" strokeLinecap="round" />
+            <path
+              d="M 14 62 Q 60 58 106 61"
+              fill="none"
+              stroke="#e8f5e8"
+              strokeWidth="1.4"
+              strokeDasharray="10 3 6 2"
+            />
           </g>
-          {/* Torn secondary paper ribbons */}
-          <polygon
-            points="14,43 60,36 104,33 66,43 18,45"
-            fill="#8ec9b8"
-            stroke="#1a1814"
-            strokeWidth="2"
-            strokeLinejoin="miter"
-          />
-          <polygon
-            points="18,80 62,75 102,78 64,84 22,84"
-            fill="#94c98e"
-            stroke="#1a1814"
-            strokeWidth="2"
-            strokeLinejoin="miter"
-          />
-          {/* Primary cut-cardstock needle lance */}
-          <polygon
-            points="6,62 56,51 115,58 58,68 10,66"
-            fill="#f5ecd6"
-            stroke="#1c120b"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
-          />
-          <polygon points="26,61 62,56 102,58 62,62" fill="#ffffff" />
-          {/* Impact paper-punch burst */}
-          <g className="vfx-scraps">
-            <polygon points="92,42 103,36 98,48" fill="#f5ecd6" stroke="#1c120b" strokeWidth="1.6" />
-            <polygon points="90,74 102,72 96,84" fill="#8ec9b8" stroke="#1c120b" strokeWidth="1.6" />
-            <polygon points="78,48 86,44 82,53" fill="#fff4d8" stroke="#1c120b" strokeWidth="1.4" />
+          {/* Sweeping needle lance */}
+          <g className="vfx-blade-sweep">
+            <path
+              d="M 6 61 Q 56 52 116 58 Q 58 66 6 61 Z"
+              fill="#d8f2e4"
+              stroke="#18201a"
+              strokeWidth="1.4"
+            />
+            <path d="M 18 60 Q 60 55 110 58 Q 60 63 18 60 Z" fill="#ffffff" />
+            <path d="M 20 44 Q 60 39 98 37 Q 62 44 20 44 Z" fill="#8ad4bc" opacity="0.85" />
+            <path d="M 22 76 Q 60 73 96 74 Q 62 79 22 76 Z" fill="#88cc94" opacity="0.8" />
           </g>
+          <PaperChips
+            chips={[
+              { points: '92,48 99,45 96,51', fill: '#f5ecd6', dx: '18px', dy: '-14px', rot: '85deg', delay: '0.04s' },
+              { points: '90,68 97,66 94,72', fill: '#94d4bc', dx: '18px', dy: '14px', rot: '65deg', delay: '0.05s' },
+              { points: '76,54 82,52 79,57', fill: '#fff8e6', dx: '22px', dy: '-4px', rot: '110deg', delay: '0.06s' },
+            ]}
+          />
         </svg>
       );
+
     case 'fire':
       return (
         <svg className="vfx-svg vfx-fire" viewBox="0 0 120 120" aria-hidden="true">
-          {/* Layered paper flame cutouts (3 stacked cardstock tiers) */}
-          <polygon
-            points="60,14 74,36 92,30 86,58 98,74 80,96 40,96 22,74 34,58 28,30 46,36"
-            fill="#c94f24"
-            stroke="#1e110a"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
+          <path
+            d="M60 16 C76 36 90 52 85 74 C80 94 40 94 35 74 C30 52 44 36 60 16 Z"
+            fill="#d45a28"
+            stroke="#1e1008"
+            strokeWidth="2"
           />
-          <polygon
-            points="60,28 72,48 82,46 78,72 68,88 52,88 42,72 38,46 48,48"
-            fill="#e88a34"
-            stroke="#1e110a"
-            strokeWidth="2.2"
-            strokeLinejoin="miter"
+          <path
+            d="M60 30 C71 46 78 58 74 74 C70 86 50 86 46 74 C42 58 49 46 60 30 Z"
+            fill="#f09c3e"
+            stroke="#1e1008"
+            strokeWidth="1.4"
           />
-          <polygon
-            points="60,44 68,60 66,80 54,80 52,60"
-            fill="#fff0c2"
-            stroke="#1e110a"
-            strokeWidth="1.8"
-            strokeLinejoin="miter"
+          <path
+            d="M60 46 C66 56 70 64 67 74 C64 81 56 81 53 74 C50 64 54 56 60 46 Z"
+            fill="#fff3cc"
           />
-          <g className="vfx-scraps">
-            <polygon points="24,42 32,36 30,46" fill="#e88a34" stroke="#1e110a" strokeWidth="1.5" />
-            <polygon points="90,38 99,32 95,44" fill="#fff0c2" stroke="#1e110a" strokeWidth="1.5" />
-          </g>
+          <PaperChips
+            chips={[
+              { points: '34,42 40,38 38,45', fill: '#f09c3e', dx: '-16px', dy: '-18px', rot: '-70deg' },
+              { points: '82,40 88,36 86,43', fill: '#fff3cc', dx: '16px', dy: '-20px', rot: '80deg' },
+              { points: '58,20 63,16 62,22', fill: '#d45a28', dx: '4px', dy: '-22px', rot: '45deg' },
+            ]}
+          />
         </svg>
       );
+
     case 'venom':
       return (
         <svg className="vfx-svg vfx-venom" viewBox="0 0 120 120" aria-hidden="true">
-          {/* Cut-paper poison splash layers */}
-          <polygon
-            points="30,74 18,52 38,30 62,34 86,24 102,48 90,72 96,90 66,100 50,88 32,94"
-            fill="#488f46"
-            stroke="#161f14"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
-          />
-          <polygon
-            points="36,52 46,38 60,44 54,60 36,60"
-            fill="#88d47a"
-            stroke="#161f14"
+          <path
+            d="M28 74 C18 52 38 28 62 32 C84 22 104 48 92 70 C98 92 68 102 52 90 C36 96 22 86 28 74 Z"
+            fill="rgba(78, 168, 72, 0.45)"
+            stroke="#1a2416"
             strokeWidth="2"
-            strokeLinejoin="miter"
           />
-          <polygon
-            points="68,48 82,42 88,58 76,68 64,58"
-            fill="#6ab85e"
-            stroke="#161f14"
-            strokeWidth="2"
-            strokeLinejoin="miter"
-          />
-          <polygon
-            points="50,68 64,64 68,80 54,86 44,76"
-            fill="#c6f5b8"
-            stroke="#161f14"
-            strokeWidth="1.8"
-            strokeLinejoin="miter"
-          />
-          <g className="vfx-scraps">
-            <polygon points="84,26 93,20 90,32" fill="#c6f5b8" stroke="#161f14" strokeWidth="1.5" />
-            <polygon points="22,36 30,30 28,41" fill="#88d47a" stroke="#161f14" strokeWidth="1.5" />
-          </g>
+          <path d="M36 50 C44 38 56 42 52 56 C48 64 32 60 36 50 Z" fill="#82dc7a" stroke="#1a2416" strokeWidth="1.4" />
+          <path d="M68 48 C78 40 90 54 80 66 C70 72 62 56 68 48 Z" fill="#58b85a" stroke="#1a2416" strokeWidth="1.4" />
+          <path d="M52 68 C62 62 72 76 62 86 C52 90 44 76 52 68 Z" fill="#c4f7b8" stroke="#1a2416" strokeWidth="1.2" />
         </svg>
       );
+
     case 'doom':
       return (
         <svg className="vfx-svg vfx-doom" viewBox="0 0 120 120" aria-hidden="true">
-          <polygon
-            points="60,12 96,28 108,60 96,92 60,108 24,92 12,60 24,28"
-            fill="rgba(78, 52, 128, 0.35)"
-            stroke="#c9a6ff"
-            strokeWidth="3"
-            strokeDasharray="10 5"
+          <circle cx="60" cy="60" r="44" fill="none" stroke="#c9a6ff" strokeWidth="3" strokeDasharray="10 5" />
+          <path
+            d="M40 78 L46 42 C48 28 72 28 74 42 L80 78 Z"
+            fill="#734eb5"
+            stroke="#1b1128"
+            strokeWidth="2.2"
           />
-          <polygon
-            points="38,80 46,38 60,26 74,38 82,80"
-            fill="#6e4ba8"
-            stroke="#1b1228"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
-          />
-          <polygon points="54,80 66,80 60,94" fill="#e8dcff" stroke="#1b1228" strokeWidth="2" />
+          <circle cx="60" cy="84" r="6.5" fill="#ede2ff" stroke="#1b1128" strokeWidth="1.6" />
         </svg>
       );
+
     case 'oath':
       return (
         <svg className="vfx-svg vfx-oath" viewBox="0 0 120 120" aria-hidden="true">
-          <polygon
-            points="60,6 72,46 112,60 72,74 60,114 48,74 8,60 48,46"
-            fill="#d9a441"
+          <path
+            d="M60 6 L70 48 L112 60 L70 72 L60 114 L50 72 L8 60 L50 48 Z"
+            fill="#e3b14a"
             stroke="#22160a"
-            strokeWidth="2.6"
-            strokeLinejoin="miter"
+            strokeWidth="1.8"
           />
-          <polygon
-            points="60,18 67,51 98,60 67,69 60,102 53,69 22,60 53,51"
-            fill="#fff3cc"
-            stroke="#22160a"
-            strokeWidth="2"
-            strokeLinejoin="miter"
-          />
+          <path d="M60 16 L66 52 L100 60 L66 68 L60 104 L54 68 L20 60 L54 52 Z" fill="#fff6d6" />
         </svg>
       );
+
     case 'slash':
     default:
       return (
         <svg className="vfx-svg vfx-slash" viewBox="0 0 120 120" aria-hidden="true">
-          {/* Offset dark kraft shadow cutout (gives physical 3D cardboard lift) */}
-          <polygon
-            points="10,98 34,68 62,42 108,10 98,32 72,56 44,82 18,106"
-            transform="translate(3.5, 4.5)"
-            fill="rgba(22, 12, 6, 0.62)"
-          />
-          {/* Outer torn kraft/parchment cardstock blade-rip */}
-          <polygon
-            points="10,98 34,68 48,58 62,42 84,28 108,10 98,32 82,44 72,56 54,68 44,82 18,106"
-            fill="#e3c084"
-            stroke="#1e120a"
-            strokeWidth="2.8"
-            strokeLinejoin="miter"
-          />
-          {/* Secondary crimson/rust ink-cut notch along the inner edge */}
-          <polygon
-            points="18,96 42,70 68,46 102,16 92,34 66,56 38,82 22,98"
-            fill="#fff3d6"
-            stroke="#3a2212"
-            strokeWidth="1.6"
-            strokeLinejoin="miter"
-          />
-          {/* Hand-inked speed-cut hatch marks */}
-          <line x1="30" y1="78" x2="40" y2="86" stroke="#1e120a" strokeWidth="2" />
-          <line x1="56" y1="54" x2="66" y2="62" stroke="#1e120a" strokeWidth="2" />
-          <line x1="80" y1="32" x2="88" y2="39" stroke="#1e120a" strokeWidth="2" />
-          {/* Flying cut-cardboard triangular scraps & paper chips */}
-          <g className="vfx-scraps">
-            <polygon points="34,46 46,40 42,52" fill="#e8cfa0" stroke="#1e120a" strokeWidth="1.8" />
-            <polygon points="74,64 86,58 82,70" fill="#d9a45b" stroke="#1e120a" strokeWidth="1.8" />
-            <polygon points="54,28 63,21 61,32" fill="#fff3d6" stroke="#1e120a" strokeWidth="1.6" />
-            <polygon points="48,88 57,83 54,94" fill="#c99552" stroke="#1e120a" strokeWidth="1.6" />
-            <polygon points="88,42 96,38 94,47" fill="#fff3d6" stroke="#1e120a" strokeWidth="1.5" />
+          {/* Layer 1: Momentary dark X-Acto paper-cut slit + torn cream paper-pulp edge */}
+          <g className="vfx-cut-slit">
+            <path
+              d="M 16 100 Q 56 54 104 16"
+              fill="none"
+              stroke="#140a05"
+              strokeWidth="4.4"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 19 101 Q 59 56 106 18"
+              fill="none"
+              stroke="#f4e4c1"
+              strokeWidth="1.7"
+              strokeDasharray="10 3 6 2 14 3"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 14 98 Q 53 51 101 14"
+              fill="none"
+              stroke="#c79e63"
+              strokeWidth="1.2"
+              strokeDasharray="7 4 9 3"
+              strokeLinecap="round"
+            />
           </g>
+          {/* Layer 2: High-velocity sweeping razor-tapered sumi-ink & parchment blade arc */}
+          <g className="vfx-blade-sweep">
+            <path
+              d="M 10 104 Q 48 48 112 10 Q 62 58 18 102 Z"
+              fill="#e6be78"
+              stroke="#1c1109"
+              strokeWidth="1.6"
+            />
+            <path d="M 18 98 Q 54 52 106 15 Q 60 56 22 97 Z" fill="#fff9e8" />
+          </g>
+          {/* Layer 3: Fine torn-paper shavings flying outward from the cut */}
+          <PaperChips chips={SLASH_CHIPS} />
         </svg>
       );
   }
@@ -244,53 +273,43 @@ export function ShieldEmblemSvg({ mode }: { mode: 'gain' | 'break' }) {
   if (mode === 'break') {
     return (
       <svg className="vfx-svg vfx-shield-break" viewBox="0 0 120 120" aria-hidden="true">
-        {/* Split cardboard shield halves */}
-        <polygon
-          points="56,20 26,32 30,70 42,90 56,102 52,62 58,44"
+        <path
+          d="M57 22 L28 34 L32 70 C36 86 48 96 57 102 L53 62 L59 44 Z"
           fill="#6fa4c9"
           stroke="#18120c"
-          strokeWidth="2.8"
-          strokeLinejoin="miter"
+          strokeWidth="2.2"
         />
-        <polygon
-          points="66,20 94,32 90,70 78,90 64,102 68,64 62,46"
+        <path
+          d="M65 22 L92 34 L88 70 C84 86 72 96 63 102 L66 64 L61 46 Z"
           fill="#6fa4c9"
           stroke="#18120c"
-          strokeWidth="2.8"
-          strokeLinejoin="miter"
+          strokeWidth="2.2"
         />
-        {/* Jagged paper-rip crack */}
-        <polyline
-          points="58,18 64,45 54,62 63,104"
-          fill="none"
-          stroke="#c9362b"
-          strokeWidth="4.2"
-          strokeLinejoin="miter"
+        <path d="M58 20 L63 45 L55 62 L62 102" fill="none" stroke="#c9362b" strokeWidth="3.6" strokeLinecap="round" />
+        <PaperChips
+          chips={[
+            { points: '48,38 54,35 52,41', fill: '#e8f6ff', dx: '-14px', dy: '-14px', rot: '-65deg' },
+            { points: '68,78 74,75 72,81', fill: '#8ec3e8', dx: '14px', dy: '14px', rot: '75deg' },
+          ]}
         />
-        <g className="vfx-scraps">
-          <polygon points="46,16 54,12 52,22" fill="#e8cfa0" stroke="#18120c" strokeWidth="1.6" />
-          <polygon points="72,96 82,92 78,103" fill="#8cc4e8" stroke="#18120c" strokeWidth="1.6" />
-        </g>
       </svg>
     );
   }
   return (
     <svg className="vfx-svg vfx-shield-gain" viewBox="0 0 120 120" aria-hidden="true">
-      <polygon
-        points="60,18 92,30 88,68 74,90 60,104 46,90 32,68 28,30"
+      <path
+        d="M60 20 L90 32 L86 68 C82 85 70 96 60 102 C50 96 38 85 34 68 L30 32 Z"
         fill="#5a8fb8"
         stroke="#18120c"
-        strokeWidth="3"
-        strokeLinejoin="miter"
+        strokeWidth="2.4"
       />
-      <polygon
-        points="60,26 84,36 80,66 70,84 60,94 50,84 40,66 36,36"
+      <path
+        d="M60 28 L82 37 L79 66 C76 79 67 88 60 93 C53 88 44 79 41 66 L38 37 Z"
         fill="#8ec3e8"
         stroke="#18120c"
-        strokeWidth="2"
-        strokeLinejoin="miter"
+        strokeWidth="1.4"
       />
-      <path d="M60 32 L60 88 M42 52 L78 52" stroke="#f5f0e2" strokeWidth="3.2" strokeLinecap="square" />
+      <path d="M60 34 L60 86 M43 53 L77 53" stroke="#f5f0e2" strokeWidth="2.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -298,34 +317,35 @@ export function ShieldEmblemSvg({ mode }: { mode: 'gain' | 'break' }) {
 export function EnemyHitSlashSvg() {
   return (
     <svg className="vfx-svg vfx-enemy-hit" viewBox="0 0 120 120" aria-hidden="true">
-      {/* Dark kraft paper backing shadow */}
-      <g transform="translate(3, 4)" opacity="0.6">
-        <polygon points="104,18 68,48 44,72 16,102 28,82 54,54 84,26" fill="#180a08" />
-        <polygon points="108,42 78,66 56,86 30,108 42,90 68,66 94,44" fill="#180a08" />
+      {/* Dark paper-cut slit + exposed cream pulp edge */}
+      <g className="vfx-cut-slit">
+        <path d="M 100 20 Q 58 54 18 98" fill="none" stroke="#180806" strokeWidth="4" strokeLinecap="round" />
+        <path
+          d="M 98 22 Q 56 56 16 100"
+          fill="none"
+          stroke="#f2dfc0"
+          strokeWidth="1.5"
+          strokeDasharray="9 3 6 2"
+        />
       </g>
-      {/* Twin crimson torn-cardstock claw/blade rips */}
-      <polygon
-        points="104,18 68,48 44,72 16,102 28,82 54,54 84,26"
-        fill="#b82924"
-        stroke="#1c0b09"
-        strokeWidth="2.6"
-        strokeLinejoin="miter"
-      />
-      <polygon
-        points="108,42 78,66 56,86 30,108 42,90 68,66 94,44"
-        fill="#d95348"
-        stroke="#1c0b09"
-        strokeWidth="2.4"
-        strokeLinejoin="miter"
-      />
-      {/* Torn cream paper core */}
-      <polygon points="96,24 62,54 26,92 38,76 66,48" fill="#ffe8d6" />
-      {/* Flying crimson & parchment paper scraps */}
-      <g className="vfx-scraps">
-        <polygon points="44,34 54,28 50,40" fill="#d95348" stroke="#1c0b09" strokeWidth="1.6" />
-        <polygon points="78,80 88,74 84,86" fill="#e8cfa0" stroke="#1c0b09" strokeWidth="1.6" />
-        <polygon points="24,64 34,58 30,70" fill="#ffe8d6" stroke="#1c0b09" strokeWidth="1.5" />
+      {/* Sweeping twin crimson-ink curved claw slashes */}
+      <g className="vfx-blade-sweep-rev">
+        <path
+          d="M 106 14 Q 62 46 12 102 Q 54 58 102 20 Z"
+          fill="#c92e28"
+          stroke="#1c0908"
+          strokeWidth="1.5"
+        />
+        <path d="M 100 20 Q 60 52 20 94 Q 56 56 96 24 Z" fill="#ffe6dc" />
+        <path
+          d="M 108 38 Q 70 64 28 106 Q 64 72 104 42 Z"
+          fill="#e0564a"
+          stroke="#1c0908"
+          strokeWidth="1.2"
+          opacity="0.92"
+        />
       </g>
+      <PaperChips chips={ENEMY_HIT_CHIPS} />
     </svg>
   );
 }

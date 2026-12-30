@@ -30,6 +30,9 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.92:** **Full Arcade Motion Keystrokes + Authentic SHION/KURO/KAI Signature Skills in `test_level1.html`:**
+  - Removed `1/2/3/4` skill shortcuts in `tests/test_level1.html` and wired the full arcade motion detector (`↓→+J`, `↓↑+J`, `→→+J`, `↓→↓→+J` Ult, ZERO `fdfJ`) plus a live per-fighter move-list bar.
+  - Replaced placeholder skill stubs with authentic signature skills matching `test_kuro_1v1.html`: **SHION**'s scaling `58→320px` *Horizon Draw (横斩)* Iai beam, Ground & Air fiery multi-echo *Swallow Return (燕返)*, pass-through *Afterimage Step-Cut (残像踏前斩)* with delayed echo-cuts, and screen-wide *Moonlit Sever (月下断)* resheath-detonation Ult; plus **KUROGAMI**'s weaving *Dark Crescent*, heat-shifting *Oni Blaze* pillar, burning-trail *Dusk Moon*, *Eight Maidens* Ult, and **KAI**'s projectile-clashing *Hadou Pulse*, *Rising Dragon*, vacuum *Hurricane Kick*, and full-screen *Shinku Hadou Cannon*.
 - **v0.91:** **Dev Server Connection Fix (`serve_dev.sh` Port `18777` + Non-Blocking Live Reload) + `test_level1.html` Frame-1 VFX Fix:**
   - Replaced persistent SSE `/__dev_events` in `scripts/serve_dev.sh` with lightweight `1.5s` `/__dev_version` polling (`Connection: close`, 0 persistent sockets) to eliminate Chrome's 6-connection HTTP/1.1 deadlock across multiple open tabs, and moved the default dev port from generic `8080` to `18777`.
   - Fixed `drawVfxSprite` in `tests/test_level1.html` to unwrap `vfx_sprites.json` `{ default_pal, rows }` objects, mapped VFX names to baked sprites (`ground_flame_0/1`, `hadou_head_0`, `iai_wave`, `swallow_arc`, `hit_spark`), wired real anim `.frames` durations, and blurred toolbar buttons so `Space` jump never re-clicks them.

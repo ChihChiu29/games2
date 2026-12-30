@@ -30,6 +30,8 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.96:** **Fix Walk-Frame Invisible Blink Bug (`walkFrames` OOB index):**
+  - Fixed `f.walkFrames()[(tick >> 3) & 1]` indexing `undefined` on 1-element `walkFrames()` in `tests/test_enemies.html` and `tests/test_level1.html` (which caused players to blink invisible every 8 frames while walking) and removed the fake vertical `runBob` hop pending real 4-frame run-cycle sprite generation.
 - **v0.95:** **Ironclad "Zero Fake or Crappy Art — Wait for Quota" Principle:**
   - Added §0 to `principles/art_style.md` and reinforced `principles/redesign.md` §1.4: NEVER substitute fake, procedural-programmer, recycled, or low-quality art for real game art; always wait for image-generation quota reset instead of settling.
 - **v0.94:** **Strict Poise-Only Stagger + Towering 1.6× Formidable Bosses & 1.32× Elites + Complete Enemy Attack Recovery:**

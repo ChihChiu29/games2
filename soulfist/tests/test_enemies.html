@@ -1374,8 +1374,10 @@
         if (item.kind === 'player') {
           const f = FIGHTERS[curChar];
           let frame = f.idleFrame();
-          if (player.state === 'walk') frame = f.walkFrames()[(tick >> 3) & 1];
-          else if ((player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') && player.anim) {
+          if (player.state === 'walk') {
+            const wf = f.walkFrames();
+            frame = wf[(tick >> 3) % wf.length] || f.idleFrame();
+          } else if ((player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') && player.anim) {
             frame = player.anim.frames[Math.min(player.fIdx, player.anim.frames.length - 1)];
           }
           const px = Math.round(player.x - ox), py = Math.round(player.y - oy);
@@ -1385,8 +1387,7 @@
             const flip = player.face < 0;
             const sc = getSpriteCanvas(frame.rows, pal, flip, 'P_' + curChar + (player.flash > 0 ? 'W' : ''));
             const ax = flip ? (sc.width - (frame.anchor_x || Math.floor(sc.width / 2))) : (frame.anchor_x || Math.floor(sc.width / 2));
-            const runBob = player.state === 'walk' ? (Math.sin(tick * 0.45) > 0 ? -2 : 0) : 0;
-            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z + runBob));
+            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z));
           }
           if (showHitboxes) {
             ctx.strokeStyle = '#60ff90';

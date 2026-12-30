@@ -30,6 +30,11 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.88:** **Level 1 Full-Map Inspector (`test_maps.html`) + Saved Map Layout (`data/level1_map.json`) + 20+ Area Difficulty Scaling Design:**
+  - Created `data/level1_map.json` (6 stitched segments, `3,100px` / `9.7` screens total) and `tests/test_maps.html` (pan & zoom map inspector with 320px screen rulers, Z-lane overlay, hazard & Bonfire markers, and 3-theme palette switcher — no character walking).
+  - Fixed Segment 1 wave-2 `lockX` (`390 -> 250`) in `tests/test_map_demo.html` so players no longer get blocked at `~1.5` screens.
+  - Added `design/difficulty_scaling.md` detailing the 4-layer 20+ Area difficulty curve (exponential area stat curve, mechanical escalation tiers, Soulslike stat soft-caps vs. unlimited wild skill scaling, Elite/Boss anti-cheese floor, and Ashen Bell NG+ intensity).
+  - Added SHION weapon-length & global weapon-reach-over-barehand rule to `todo.md` and `principles/art_style.md`.
 - **v0.87:** **Area 1 Vertical Slice — 16-Color Pixel-Art Theme Kit + 6-Segment TMNT/SOR4 Stage + Level-Resilient Elites/Bosses:**
   - Generated & visually verified the Area 1 ("Ashen Slums & Rooftops") 12-cell 16-color pixel-art tileset & prop kit (`assets_src/tiles_slums_sheet.jpg` → `scripts/build_tileset.py` → `data/tiles_slums.json`) with live 3-theme semantic palette remapping (`NEON SLUMS`, `CRIMSON SHRINE`, `IRON FOUNDRY`).
   - Upgraded `tests/test_map_demo.html` into a full playable 6-segment stage with all 3 chunky GBA fighters (`KUROGAMI`, `SHION`, `KAI`), full 3-hit `J` combo + post-`J3` pause + 0f skill-cancels, `1/2/3/4` skills & Condensed Chi Ults with `vfx_sprites.json`, destructible crates & explosive oil drums, `STAIRS_UP` (`↗`), *SOR4* drop-in `STAIRS_DOWN` (`↘`), `ELEVATOR` (`↑`) with breakable railings for `RING OUT!!`, `SKYBRIDGE` pitfall gap + swinging wrecking crane + `ELITE_ONI`, and `ROOFTOP SANCTUM` shrine heal + `BOSS_SHOGUN`.

@@ -1,4 +1,13 @@
-# Soul Fist — Skills, Poses & Weapons Iterative Design Plan (`todo.md`)
+# Soul Fist — Active Todo & Backlog (`todo.md`)
+
+## Active Backlog
+- [ ] **Weapon Reach & Visual Length (SHION `J` + Global Rule):**
+  - Make **SHION**'s normal `J` attacks (`J1`/`J2`/`J3` + `Air J`) visually show a noticeably longer blade/slash reach (extended blade + slash arc sprite/VFX + matching hitbox reach).
+  - **General rule:** Any weapon-wielding fighter/enemy must have clearly longer visual & mechanical attack reach than barehand fighters (`KURO`, `KAI`), so weapon silhouettes immediately communicate their range advantage.
+
+---
+
+## Completed — Skills, Poses & Weapons Iterative Design Plan (v0.54–v0.55)
 
 Workflow: Execute each step sequentially. After every step, launch an independent `critic` subagent to audit the result, apply all fixes, and verify before advancing.
 

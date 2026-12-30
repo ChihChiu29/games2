@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SOUL FIST — Level Map Inspector (Pan & Zoom)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #090b12; color: #e8eef6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  }
+  .topbar {
+    background: #121725; border-bottom: 1px solid #28354e;
+    padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    z-index: 10;
+  }
+  .title { font-weight: 800; color: #ffea70; letter-spacing: 1px; margin-right: 6px; font-size: 13px; }
+  .group { display: flex; gap: 4px; align-items: center; padding-right: 8px; border-right: 1px solid #253048; }
+  .group:last-child { border-right: none; }
+  .lbl { color: #7e8da8; font-size: 11px; }
+  select, button {
+    background: #1c2438; color: #dbe6f6; border: 1px solid #354666;
+    padding: 4px 8px; border-radius: 4px; font-family: inherit; font-size: 11px;
+    cursor: pointer;
+  }
+  button:hover, select:hover { border-color: #7ce8ff; color: #fff; }
+  button.active { background: #2c4a6e; border-color: #7ce8ff; color: #ffea70; font-weight: 700; }
+  .segbar {
+    background: #0e1320; border-bottom: 1px solid #202b40;
+    padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+    font-size: 11px;
+  }
+  .viewport {
+    flex: 1; position: relative; overflow: hidden; cursor: grab;
+    background: radial-gradient(circle at 50% 35%, #121828 0%, #07090f 100%);
+  }
+  .viewport.dragging { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .hud-bottom {
+    background: #101522; border-top: 1px solid #25324a;
+    padding: 6px 12px; font-size: 11px; color: #9cb0c9;
+    display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between;
+  }
+  .stat b { color: #ffea70; }
+  .legend {
+    position: absolute; right: 12px; bottom: 12px;
+    background: rgba(12, 16, 26, 0.90); border: 1px solid #2c3b56;
+    border-radius: 6px; padding: 8px 10px; font-size: 11px; line-height: 1.5;
+    pointer-events: none; max-width: 280px;
+  }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="title">SOUL FIST // MAP INSPECTOR</span>
+    <div class="group">
+      <span class="lbl">LEVEL:</span>
+      <select id="level-select">
+        <option value="data/level1_map.json">Level 1 — Ashen Slums &amp; Rooftop Ascent (6 Segs, 3100px)</option>
+        <option value="placeholder_2" disabled>Level 2 — Kurokawa Underground Subway (Planned)</option>
+        <option value="placeholder_3" disabled>Level 3 — Sunken Crimson Docks (Planned)</option>
+        <option value="placeholder_4" disabled>Level 4 — Snowbound Temple Precipice (Planned)</option>
+        <option value="placeholder_5" disabled>Level 5 — Molten Foundry Core (Planned)</option>
+      </select>
+    </div>
+    <div class="group">
+      <span class="lbl">THEME:</span>
+      <button data-theme="SLUMS" class="active">SLUMS</button>
+      <button data-theme="SHRINE">SHRINE</button>
+      <button data-theme="FOUNDRY">FOUNDRY</button>
+    </div>
+    <div class="group">
+      <span class="lbl">ZOOM:</span>
+      <button id="btn-fit">FIT ALL</button>
+      <button id="btn-z1">1x</button>
+      <button id="btn-z2">2x</button>
+      <button id="btn-z3">3x</button>
+    </div>
+    <div class="group">
+      <span class="lbl">OVERLAYS:</span>
+      <button id="tog-rulers" class="active">320px RULERS</button>
+      <button id="tog-lane" class="active">Z-LANE</button>
+      <button id="tog-labels" class="active">LABELS &amp; HAZARDS</button>
+      <button id="tog-bonfires" class="active">BONFIRES</button>
+    </div>
+  </div>
+
+  <div class="segbar" id="segbar">
+    <span class="lbl">JUMP TO SEGMENT:</span>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <canvas id="cv"></canvas>
+    <div class="legend" id="legend">
+      <div style="color:#ffea70;font-weight:700;margin-bottom:4px;">CONTROLS &amp; LEGEND</div>
+      <div><b>Drag</b> = Pan &nbsp;|&nbsp; <b>Wheel</b> = Zoom &nbsp;|&nbsp; <b>F</b> = Fit All</div>
+      <div><span class="dot" style="background:#3cf0ff;"></span>Walkable Z-Lane (sloped on stairs)</div>
+      <div><span class="dot" style="background:#ffae28;"></span>Planned Bonfire / Shrine Lantern</div>
+      <div><span class="dot" style="background:#ff3b5c;"></span>Hazard (Chasm Gap / Crane / Ring-Out Rail)</div>
+      <div><span class="dot" style="background:#9be08a;"></span>Destructible Crate / Explosive Drum</div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="stat" id="map-stats">Loading level map...</div>
+    <div class="stat" id="cursor-stats">Cursor: (0, 0) | Zoom: 1.00x</div>
+  </div>
+
+<script>
+(() => {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const vp = document.getElementById('viewport');
+
+  let MAP = null;
+  let TILES = null;
+  let curTheme = 'SLUMS';
+  const overlays = { rulers: true, lane: true, labels: true, bonfires: true };
+
+  // Camera in world pixels
+  const cam = { x: 0, y: 0, zoom: 0.5 };
+  let worldBounds = { minX: 0, minY: 0, maxX: 3100, maxY: 460 };
+  let drag = null;
+  let hoverWorld = { x: 0, y: 0 };
+
+  const THEME_SKY = {
+    SLUMS:   { sky0: '#0b0e1e', sky1: '#1c1830', moon: '#ffea98', wallBg: '#1a1524' },
+    SHRINE:  { sky0: '#100c1f', sky1: '#2a1a35', moon: '#ffd0c0', wallBg: '#221426' },
+    FOUNDRY: { sky0: '#160b0a', sky1: '#351812', moon: '#ff9a52', wallBg: '#26120c' },
+  };
+
+  const sprCache = new Map();
+  function getTileCanvas(name, flip = false) {
+    const rows = TILES.tiles[name];
+    if (!rows) return null;
+    const key = curTheme + '_' + name + (flip ? '_F' : '');
+    if (sprCache.has(key)) return sprCache.get(key);
+    const pal = TILES.palettes[curTheme] || TILES.palettes.SLUMS;
+    const h = rows.length, w = rows[0].length;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    for (let y = 0; y < h; y++) {
+      const r = rows[y];
+      for (let x = 0; x < w; x++) {
+        const ch = r[x];
+        if (ch === '.') continue;
+        g.fillStyle = pal[ch] || '#ff00ff';
+        g.fillRect(flip ? (w - 1 - x) : x, y, 1, 1);
+      }
+    }
+    sprCache.set(key, c);
+    return c;
+  }
+
+  function drawTileWorld(name, wx, wy, flip = false) {
+    const sc = getTileCanvas(name, flip);
+    if (!sc) return;
+    ctx.drawImage(sc, Math.round(wx), Math.round(wy));
+  }
+
+  function segRoadTopAt(seg, lx) {
+    if (seg.road_top_start === seg.road_top_end) return seg.road_top_start;
+    const t = Math.max(0, Math.min(1, (lx - 40) / Math.max(1, seg.width - 100)));
+    return Math.round(seg.road_top_start + t * (seg.road_top_end - seg.road_top_start));
+  }
+
+  function renderSegment(seg) {
+    const ox = seg.x, oy = seg.y, w = seg.width, h = seg.height;
+    const sky = THEME_SKY[curTheme];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox, oy, w, h);
+    ctx.clip();
+
+    // Sky & Moon
+    ctx.fillStyle = sky.sky0;
+    ctx.fillRect(ox, oy, w, Math.round(h * 0.45));
+    ctx.fillStyle = sky.sky1;
+    ctx.fillRect(ox, oy + Math.round(h * 0.45), w, h - Math.round(h * 0.45));
+
+    // Distant moon on Sanctum & Skybridge
+    if (seg.type === 'ARENA_SANCTUM' || seg.type === 'BRIDGE_HAZARD' || seg.type === 'FLAT_STREET') {
+      ctx.fillStyle = sky.moon;
+      const mx = seg.type === 'ARENA_SANCTUM' ? ox + w * 0.5 : ox + w - 90;
+      const mr = seg.type === 'ARENA_SANCTUM' ? 24 : 13;
+      ctx.beginPath(); ctx.arc(mx, oy + 34, mr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Skyline strip
+    if (seg.type !== 'ELEVATOR') {
+      for (let sx = 0; sx < w + 48; sx += 48) {
+        drawTileWorld('skyline', ox + sx, oy + 36);
+      }
+    }
+
+    // Segment geometry
+    if (seg.type === 'FLAT_STREET' || seg.type === 'ARENA_SANCTUM') {
+      for (let tx = 0; tx < w; tx += 32) {
+        const isShutter = seg.type === 'FLAT_STREET' && ((tx / 32) % 3 === 1);
+        drawTileWorld(isShutter ? 'wall_shutter' : 'wall_brick', ox + tx, oy + 76);
+        drawTileWorld('road_asphalt', ox + tx, oy + 108);
+        drawTileWorld('road_asphalt', ox + tx, oy + 140);
+        drawTileWorld('road_asphalt', ox + tx, oy + 172);
+      }
+    } else if (seg.type === 'STAIRS_UP' || seg.type === 'STAIRS_DOWN') {
+      const tileName = seg.type === 'STAIRS_UP' ? 'stairs_up' : 'stairs_down';
+      for (let tx = 0; tx < w; tx += 32) {
+        const rTop = segRoadTopAt(seg, tx + 16);
+        drawTileWorld(((tx / 32) % 4 === 1) ? 'wall_shutter' : 'wall_brick', ox + tx, oy + rTop - 32);
+        drawTileWorld(tileName, ox + tx, oy + rTop);
+        drawTileWorld('road_asphalt', ox + tx, oy + rTop + 32);
+        drawTileWorld('wall_brick', ox + tx, oy + rTop + 64);
+      }
+      if (seg.drop_in) {
+        ctx.fillStyle = '#ffea70';
+        ctx.fillRect(ox + 18, oy + 20, 4, 48);
+        ctx.beginPath();
+        ctx.moveTo(ox + 12, oy + 62); ctx.lineTo(ox + 28, oy + 62); ctx.lineTo(ox + 20, oy + 74);
+        ctx.fill();
+      }
+    } else if (seg.type === 'ELEVATOR') {
+      // Full 4-floor vertical shaft
+      ctx.fillStyle = '#111524';
+      ctx.fillRect(ox, oy, w, h);
+      for (let sy = 0; sy < h; sy += 32) {
+        drawTileWorld('wall_brick', ox, oy + sy);
+        drawTileWorld('wall_brick', ox + w - 32, oy + sy);
+        // Steel shaft beams
+        ctx.fillStyle = '#242e48';
+        ctx.fillRect(ox + 34, oy + sy + 12, w - 68, 4);
+      }
+      // Floor markers FL 4 -> FL 1
+      ctx.fillStyle = '#7ce8ff';
+      ctx.font = 'bold 10px monospace';
+      for (let f = 0; f < 4; f++) {
+        const fy = oy + 26 + f * 84;
+        ctx.fillText('FL ' + (4 - f) + '/4', ox + 42, fy);
+        ctx.strokeStyle = 'rgba(124,232,255,0.22)';
+        ctx.beginPath(); ctx.moveTo(ox + 32, fy + 6); ctx.lineTo(ox + w - 32, fy + 6); ctx.stroke();
+      }
+      // Elevator deck platform (shown at bottom boarding position)
+      const deckY = oy + seg.road_top_start - 4;
+      for (let tx = 32; tx < w - 32; tx += 32) {
+        drawTileWorld('elev_deck', ox + tx, deckY);
+        drawTileWorld('elev_deck', ox + tx, deckY + 32);
+      }
+      // Left & right breakable railings
+      ctx.fillStyle = '#ffae28';
+      ctx.fillRect(ox + 28, deckY - 14, 5, 62);
+      ctx.fillRect(ox + w - 33, deckY - 14, 5, 62);
+    } else if (seg.type === 'BRIDGE_HAZARD') {
+      // Deep chasm underneath
+      ctx.fillStyle = '#070a14';
+      ctx.fillRect(ox, oy + 108, w, h - 108);
+      for (let tx = 0; tx < w; tx += 32) {
+        if (tx + 24 > seg.gap_x0 && tx < seg.gap_x1) continue;
+        drawTileWorld('bridge_girder', ox + tx, oy + 112);
+        drawTileWorld('bridge_girder', ox + tx, oy + 144);
+      }
+      // Gap warning stripes
+      ctx.fillStyle = '#ff3b5c';
+      ctx.fillRect(ox + seg.gap_x0 - 3, oy + 112, 3, 52);
+      ctx.fillRect(ox + seg.gap_x1, oy + 112, 3, 52);
+      // Wrecking Crane prop preview
+      drawTileWorld('hazard_crane', ox + 390, oy + 72);
+    }
+
+    // Props
+    for (const pr of (seg.props || [])) {
+      const px = ox + pr.x;
+      const py = oy + pr.y;
+      const sc = getTileCanvas(pr.type);
+      if (sc) {
+        ctx.drawImage(sc, Math.round(px - sc.width / 2), Math.round(py - sc.height + 6));
+      }
+      if (overlays.bonfires && (pr.role === 'bonfire' || pr.role === 'shrine_heal')) {
+        ctx.save();
+        ctx.strokeStyle = '#ffae28';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(px, py - 10, 16, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 174, 40, 0.22)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Walkable Z-Lane overlay
+    if (overlays.lane) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(60, 240, 255, 0.14)';
+      ctx.strokeStyle = 'rgba(60, 240, 255, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (seg.type === 'ELEVATOR') {
+        ctx.rect(ox + 36, oy + seg.road_top_start, w - 72, seg.lane_h);
+      } else {
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const lx = (w * i) / steps;
+          const ly = segRoadTopAt(seg, lx);
+          if (i === 0) ctx.moveTo(ox + lx, oy + ly);
+          else ctx.lineTo(ox + lx, oy + ly);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const lx = (w * i) / steps;
+          const ly = segRoadTopAt(seg, lx) + seg.lane_h;
+          ctx.lineTo(ox + lx, oy + ly);
+        }
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hazard overlays
+    if (overlays.labels) {
+      for (const hz of (seg.hazards || [])) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 59, 92, 0.18)';
+        ctx.strokeStyle = '#ff3b5c';
+        ctx.lineWidth = 1.5;
+        if (hz.type === 'PITFALL_GAP') {
+          ctx.fillRect(ox + hz.x0, oy + 108, hz.x1 - hz.x0, 56);
+          ctx.strokeRect(ox + hz.x0, oy + 108, hz.x1 - hz.x0, 56);
+        } else if (hz.type === 'WRECKING_CRANE') {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(ox + hz.x0, oy + 114, hz.x1 - hz.x0, 42);
+        } else if (hz.type === 'RING_OUT_EDGE') {
+          ctx.fillRect(ox + hz.x - 6, oy + seg.road_top_start - 12, 12, seg.lane_h + 16);
+        }
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+
+    // Segment outer frame + header label
+    if (overlays.labels) {
+      ctx.save();
+      ctx.strokeStyle = '#4c6794';
+      ctx.lineWidth = 1.5 / cam.zoom;
+      ctx.strokeRect(ox, oy, w, h);
+
+      // Header pill above segment
+      const pillH = Math.max(18, 18 / cam.zoom);
+      ctx.fillStyle = 'rgba(15, 22, 38, 0.92)';
+      ctx.fillRect(ox, oy - pillH - 2 / cam.zoom, w, pillH);
+      ctx.strokeStyle = '#3b5278';
+      ctx.strokeRect(ox, oy - pillH - 2 / cam.zoom, w, pillH);
+
+      ctx.fillStyle = '#ffea70';
+      ctx.font = `bold ${Math.max(10, 12 / cam.zoom)}px monospace`;
+      const screens = (w / 320).toFixed(1);
+      ctx.fillText(`${seg.name}  [${w}px / ${screens} scr]`, ox + 6 / cam.zoom, oy - 6 / cam.zoom);
+
+      // Bonfire & hazard tags
+      ctx.font = `bold ${Math.max(9, 10 / cam.zoom)}px monospace`;
+      for (const pr of (seg.props || [])) {
+        if (overlays.bonfires && pr.label) {
+          ctx.fillStyle = '#ffae28';
+          ctx.fillText('★ ' + pr.label, ox + pr.x - 36 / cam.zoom, oy + pr.y - 28 / cam.zoom);
+        }
+      }
+      for (const hz of (seg.hazards || [])) {
+        if (hz.type === 'PITFALL_GAP') {
+          ctx.fillStyle = '#ff6b81';
+          ctx.fillText(hz.label, ox + hz.x0 - 20 / cam.zoom, oy + 186);
+        } else if (hz.type === 'WRECKING_CRANE') {
+          ctx.fillStyle = '#ff9848';
+          ctx.fillText(hz.label, ox + hz.x0 + 10, oy + 174);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const cw = vp.clientWidth, ch = vp.clientHeight;
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+      cv.width = Math.round(cw * dpr);
+      cv.height = Math.round(ch * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (!MAP || !TILES) return;
+
+    ctx.save();
+    ctx.translate(Math.round(cw / 2), Math.round(ch / 2));
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.x, -cam.y);
+
+    // Subtle 320px screen-width vertical rulers across the whole world
+    if (overlays.rulers) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(124, 232, 255, 0.14)';
+      ctx.lineWidth = 1 / cam.zoom;
+      ctx.fillStyle = 'rgba(124, 232, 255, 0.45)';
+      ctx.font = `${Math.max(9, 10 / cam.zoom)}px monospace`;
+      for (let gx = 0; gx <= worldBounds.maxX + 320; gx += 320) {
+        ctx.beginPath();
+        ctx.moveTo(gx, worldBounds.minY - 40);
+        ctx.lineTo(gx, worldBounds.maxY + 40);
+        ctx.stroke();
+        ctx.fillText(`SCR ${gx / 320} (${gx}px)`, gx + 4 / cam.zoom, worldBounds.maxY + 24 / cam.zoom);
+      }
+      ctx.restore();
+    }
+
+    // Connector arrows between segments
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 234, 112, 0.45)';
+    ctx.lineWidth = 2 / cam.zoom;
+    ctx.setLineDash([6 / cam.zoom, 4 / cam.zoom]);
+    for (let i = 0; i < MAP.segments.length - 1; i++) {
+      const a = MAP.segments[i], b = MAP.segments[i + 1];
+      const ax = a.x + a.width, ay = a.y + (a.type === 'ELEVATOR' ? 80 : a.road_top_end + a.lane_h / 2);
+      const bx = b.x, by = b.y + b.road_top_start + b.lane_h / 2;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    ctx.restore();
+
+    for (const seg of MAP.segments) renderSegment(seg);
+
+    ctx.restore();
+
+    document.getElementById('cursor-stats').innerHTML =
+      `Cursor World: <b>(${Math.round(hoverWorld.x)}, ${Math.round(hoverWorld.y)})</b> | Zoom: <b>${cam.zoom.toFixed(2)}x</b>`;
+  }
+
+  function computeBounds() {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of MAP.segments) {
+      minX = Math.min(minX, s.x);
+      minY = Math.min(minY, s.y);
+      maxX = Math.max(maxX, s.x + s.width);
+      maxY = Math.max(maxY, s.y + s.height);
+    }
+    worldBounds = { minX, minY, maxX, maxY };
+  }
+
+  function fitAll() {
+    const cw = vp.clientWidth, ch = vp.clientHeight;
+    const ww = (worldBounds.maxX - worldBounds.minX) + 120;
+    const wh = (worldBounds.maxY - worldBounds.minY) + 140;
+    cam.zoom = Math.max(0.18, Math.min(3.5, Math.min(cw / ww, ch / wh)));
+    cam.x = (worldBounds.minX + worldBounds.maxX) / 2;
+    cam.y = (worldBounds.minY + worldBounds.maxY) / 2;
+    render();
+  }
+
+  function focusSegment(seg) {
+    const cw = vp.clientWidth, ch = vp.clientHeight;
+    cam.zoom = Math.max(0.5, Math.min(2.5, Math.min((cw * 0.85) / seg.width, (ch * 0.72) / seg.height)));
+    cam.x = seg.x + seg.width / 2;
+    cam.y = seg.y + seg.height / 2;
+    render();
+  }
+
+  function screenToWorld(sx, sy) {
+    const cw = vp.clientWidth, ch = vp.clientHeight;
+    return {
+      x: (sx - cw / 2) / cam.zoom + cam.x,
+      y: (sy - ch / 2) / cam.zoom + cam.y
+    };
+  }
+
+  // Pan & Zoom events
+  vp.addEventListener('mousedown', e => {
+    drag = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
+    vp.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', e => {
+    const r = vp.getBoundingClientRect();
+    hoverWorld = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+    if (drag) {
+      cam.x = drag.cx - (e.clientX - drag.sx) / cam.zoom;
+      cam.y = drag.cy - (e.clientY - drag.sy) / cam.zoom;
+    }
+    render();
+  });
+  window.addEventListener('mouseup', () => { drag = null; vp.classList.remove('dragging'); });
+  vp.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = vp.getBoundingClientRect();
+    const before = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+    const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
+    cam.zoom = Math.max(0.15, Math.min(5.0, cam.zoom * factor));
+    const after = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+    cam.x += before.x - after.x;
+    cam.y += before.y - after.y;
+    render();
+  }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 'f') fitAll();
+  });
+  window.addEventListener('resize', render);
+
+  // UI buttons
+  document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => {
+    curTheme = b.dataset.theme;
+    document.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('active', x.dataset.theme === curTheme));
+    render();
+  }));
+  document.getElementById('btn-fit').addEventListener('click', fitAll);
+  document.getElementById('btn-z1').addEventListener('click', () => { cam.zoom = 1; render(); });
+  document.getElementById('btn-z2').addEventListener('click', () => { cam.zoom = 2; render(); });
+  document.getElementById('btn-z3').addEventListener('click', () => { cam.zoom = 3; render(); });
+
+  const bindToggle = (id, key) => {
+    const el = document.getElementById(id);
+    el.addEventListener('click', () => {
+      overlays[key] = !overlays[key];
+      el.classList.toggle('active', overlays[key]);
+      render();
+    });
+  };
+  bindToggle('tog-rulers', 'rulers');
+  bindToggle('tog-lane', 'lane');
+  bindToggle('tog-labels', 'labels');
+  bindToggle('tog-bonfires', 'bonfires');
+
+  async function loadLevel(url) {
+    MAP = await (await fetch(url)).json();
+    TILES = await (await fetch(MAP.tileset)).json();
+    curTheme = MAP.theme || 'SLUMS';
+    computeBounds();
+
+    const segbar = document.getElementById('segbar');
+    segbar.innerHTML = '<span class="lbl">JUMP TO SEGMENT:</span>';
+    MAP.segments.forEach(seg => {
+      const b = document.createElement('button');
+      b.textContent = seg.name;
+      b.title = seg.desc;
+      b.addEventListener('click', () => focusSegment(seg));
+      segbar.appendChild(b);
+    });
+
+    const totalW = MAP.segments.reduce((s, x) => s + x.width, 0);
+    const totalScreens = (totalW / 320).toFixed(1);
+    document.getElementById('map-stats').innerHTML =
+      `<b>${MAP.name}</b> | Segments: <b>${MAP.segments.length}</b> | Total Length: <b>${totalW}px (${totalScreens} screens)</b> | Spawns: <b>${MAP.spawns.length} (${MAP.spawns_status})</b>`;
+    fitAll();
+  }
+
+  document.getElementById('level-select').addEventListener('change', e => loadLevel(e.target.value));
+  loadLevel('data/level1_map.json');
+})();
+</script>
+</body>
+</html>

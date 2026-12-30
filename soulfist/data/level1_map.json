@@ -1,0 +1,134 @@
+{
+  "id": "area_01_ashen_slums",
+  "level": 1,
+  "name": "Area 1: Ashen Slums & Rooftop Ascent",
+  "theme": "SLUMS",
+  "tileset": "data/tiles_slums.json",
+  "screen_w": 320,
+  "screen_h": 200,
+  "recommended_length_note": "9.7 screens (~3,100px equivalent) across 6 connected segments (~3.5-5 min run with 2 Bonfires).",
+  "segments": [
+    {
+      "id": 0,
+      "type": "FLAT_STREET",
+      "name": "1. ASHEN ALLEY (FLAT)",
+      "desc": "Rain-slicked backstreet entry with Entry Bonfire, shuttered shops, destructible crates & explosive oil drums.",
+      "x": 0,
+      "y": 240,
+      "width": 640,
+      "height": 200,
+      "road_top_start": 112,
+      "road_top_end": 112,
+      "lane_h": 52,
+      "props": [
+        { "type": "prop_lantern", "x": 48, "y": 118, "role": "bonfire", "label": "ENTRY BONFIRE" },
+        { "type": "prop_crate", "x": 200, "y": 128, "drop": "hp" },
+        { "type": "prop_barrel", "x": 350, "y": 148, "explosive": true, "drop": "chi" },
+        { "type": "prop_crate", "x": 510, "y": 124, "drop": "hp" }
+      ],
+      "hazards": []
+    },
+    {
+      "id": 1,
+      "type": "STAIRS_UP",
+      "name": "2. FIRE-ESCAPE STAIRS (UP)",
+      "desc": "Sloped diagonal climb up iron fire-escape stairs — knockback tumbles foes downhill.",
+      "x": 640,
+      "y": 240,
+      "width": 520,
+      "height": 200,
+      "road_top_start": 132,
+      "road_top_end": 84,
+      "lane_h": 38,
+      "props": [
+        { "type": "prop_barrel", "x": 240, "y": 116, "explosive": true, "drop": "chi" },
+        { "type": "prop_crate", "x": 430, "y": 98, "drop": "hp" }
+      ],
+      "hazards": []
+    },
+    {
+      "id": 2,
+      "type": "STAIRS_DOWN",
+      "name": "3. DROP-IN & RAMP (DOWN)",
+      "desc": "SOR4-style drop-in landing onto a descending tenement ramp — downhill aerial combos carry further.",
+      "x": 1160,
+      "y": 192,
+      "width": 520,
+      "height": 200,
+      "drop_in": true,
+      "road_top_start": 88,
+      "road_top_end": 136,
+      "lane_h": 38,
+      "props": [
+        { "type": "prop_crate", "x": 180, "y": 110, "drop": "hp" },
+        { "type": "prop_barrel", "x": 340, "y": 132, "explosive": true, "drop": "chi" }
+      ],
+      "hazards": []
+    },
+    {
+      "id": 3,
+      "type": "ELEVATOR",
+      "name": "4. FREIGHT ELEVATOR (VERTICAL UP)",
+      "desc": "Iconic TMNT/SOR4 vertical shaft rising 4 floors! Left & right railings are breakable for RING OUT knockoffs.",
+      "x": 1680,
+      "y": 40,
+      "width": 320,
+      "height": 352,
+      "shaft_floors": 4,
+      "road_top_start": 260,
+      "road_top_end": 260,
+      "lane_h": 50,
+      "breakable_railings": true,
+      "props": [
+        { "type": "prop_crate", "x": 160, "y": 268, "drop": "hp" }
+      ],
+      "hazards": [
+        { "type": "RING_OUT_EDGE", "side": "left", "x": 28, "label": "BREAKABLE RAIL (RING OUT)" },
+        { "type": "RING_OUT_EDGE", "side": "right", "x": 292, "label": "BREAKABLE RAIL (RING OUT)" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "BRIDGE_HAZARD",
+      "name": "5. NEON SKYBRIDGE (GAP + CRANE + ELITE)",
+      "desc": "High-altitude girder bridge with Mid-Stage Bonfire, jumpable chasm pitfall, swinging Wrecking Crane, and Elite Oni Juggernaut arena.",
+      "x": 2000,
+      "y": 40,
+      "width": 720,
+      "height": 200,
+      "road_top_start": 114,
+      "road_top_end": 114,
+      "lane_h": 42,
+      "gap_x0": 210,
+      "gap_x1": 262,
+      "props": [
+        { "type": "prop_lantern", "x": 58, "y": 118, "role": "bonfire", "label": "MID-STAGE BONFIRE" },
+        { "type": "prop_barrel", "x": 160, "y": 136, "explosive": true, "drop": "chi" },
+        { "type": "prop_crate", "x": 310, "y": 124, "drop": "hp" }
+      ],
+      "hazards": [
+        { "type": "PITFALL_GAP", "x0": 210, "x1": 262, "label": "CHASM GAP (JUMP / RING OUT)" },
+        { "type": "WRECKING_CRANE", "x0": 290, "x1": 520, "label": "SWINGING CRANE ZONE" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "ARENA_SANCTUM",
+      "name": "6. MOONLIT ROOFTOP SANCTUM (BOSS)",
+      "desc": "Wide moonlit rooftop courtyard with pre-fight healing Shrine Lantern and 2-Phase Boss Shogun Kurogane.",
+      "x": 2720,
+      "y": 40,
+      "width": 380,
+      "height": 200,
+      "road_top_start": 108,
+      "road_top_end": 108,
+      "lane_h": 56,
+      "props": [
+        { "type": "prop_lantern", "x": 54, "y": 116, "role": "shrine_heal", "label": "SANCTUM HEAL LANTERN" }
+      ],
+      "hazards": []
+    }
+  ],
+  "spawns_status": "PENDING_STEP_2_REVIEW",
+  "spawns": []
+}

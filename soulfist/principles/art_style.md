@@ -54,6 +54,8 @@ Matching proportions alone is NOT enough — every fighter must match KUROGAMI's
    - Push dynamic poses: deep crouched coils, stretched lunges, dramatic hair/headband/hakama billowing, and 3-stage signature sequences (windup → apex/rush → finisher/follow-through).
 4. **Never Cannibalize Attack Slots for Locomotion:**
    - Keep `basics` focused on combat (`idle`, `windups`, `J1/J2/J3` smears, `air attack`); put `walk/hurt/guard/down` in their own dedicated sheet or non-combat slots so attacks never lose anticipation frames.
+5. **Weapon Reach > Barehand Reach (Visual & Mechanical Rule):**
+   - Any character or enemy wielding a weapon (e.g., **SHION**'s katana, future spear/axe/whip fighters) MUST visibly out-reach barehand fighters (`KURO`, `KAI`) on normal `J` attacks and skills — draw extended blade/weapon arcs (using wider horizontal sprite boxes or dedicated slash-extension VFX) that match their longer hitbox reach.
 
 ---
 

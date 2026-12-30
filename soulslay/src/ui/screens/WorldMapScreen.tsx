@@ -21,6 +21,7 @@ import {
   resolveWorldMovement,
 } from '../../engine/worldCollisionData';
 import { getEnemyArt, getHeroArt } from '../artMap';
+import { computeStandeePlacement } from '../standeeFootMetrics';
 import {
   ArchitecturalStructure3D,
   CONTINENT_3D_STRUCTURES,
@@ -933,6 +934,15 @@ export function WorldMapScreen({
               else hi = mid;
             }
             const heroInsertIdx = lo;
+            const heroArtPath = getHeroArt(state.classId);
+            const heroPlace = computeStandeePlacement(
+              heroArtPath,
+              isOverview ? 96 : 50,
+              isOverview ? 84 : 44,
+              isOverview ? 76 : 40,
+              isOverview ? 108 : 58,
+              isOverview ? 5.2 : 2.8,
+            );
             const heroEl = (
               <g
                 key="__hero__"
@@ -942,29 +952,29 @@ export function WorldMapScreen({
               >
                 <ellipse
                   cx="0"
-                  cy={isOverview ? 11 : 6}
-                  rx={isOverview ? 44 : 21}
-                  ry={isOverview ? 16 : 8}
+                  cy={isOverview ? 8 : 4}
+                  rx={heroPlace.baseW * 0.48}
+                  ry={heroPlace.baseH * 0.36}
                   fill="url(#heroGroundShadow)"
                   className={heroPos.walking ? 'map-hero-shadow-walking' : undefined}
                 />
                 <g className={heroPos.walking ? 'map-hero-walking' : 'map-hero-pawn'}>
-                  {/* 3D Tabletop Walnut & Brushed-Brass Standee Base (底座) */}
+                  {/* Tabletop Standee Base (底座) — dynamically fitted to hero foot geometry */}
                   <image
                     href="./art/standee_base_hero.webp"
-                    x={isOverview ? -44 : -22}
-                    y={isOverview ? -14 : -7}
-                    width={isOverview ? 88 : 44}
-                    height={isOverview ? 44 : 22}
+                    x={heroPlace.baseX}
+                    y={heroPlace.baseY}
+                    width={heroPlace.baseW}
+                    height={heroPlace.baseH}
                     preserveAspectRatio="xMidYMid meet"
                   />
                   <g transform={`scale(${heroPos.facingLeft ? -1 : 1}, 1)`}>
                     <image
-                      href={getHeroArt(state.classId)}
-                      x={isOverview ? -44 : -22}
-                      y={isOverview ? -90 : -45}
-                      width={isOverview ? 88 : 44}
-                      height={isOverview ? 96 : 48}
+                      href={heroArtPath}
+                      x={heroPlace.spriteX}
+                      y={heroPlace.spriteY}
+                      width={heroPlace.spriteW}
+                      height={heroPlace.spriteH}
                       preserveAspectRatio="xMidYMax meet"
                     />
                   </g>
@@ -1045,14 +1055,24 @@ export function WorldMapScreen({
                 !isOverview &&
                 node.active &&
                 (node.type === 'boss' || node.type === 'elite' || node.type === 'minion');
+              const enemyArtPath = leadEnemyId ? getEnemyArt(leadEnemyId) : '';
               const enemyBaseArt =
                 node.type === 'boss'
                   ? './art/standee_base_boss.webp'
                   : node.type === 'elite'
                     ? './art/standee_base_elite.webp'
                     : './art/standee_base_minion.webp';
-              const enemyBaseW = node.type === 'boss' ? 76 : node.type === 'elite' ? 58 : 48;
-              const enemyBaseH = enemyBaseW * 0.5;
+              const enemyPlace =
+                showStandee && enemyArtPath
+                  ? computeStandeePlacement(
+                      enemyArtPath,
+                      node.type === 'boss' ? 88 : node.type === 'elite' ? 74 : 64,
+                      node.type === 'boss' ? 72 : node.type === 'elite' ? 58 : 48,
+                      node.type === 'boss' ? 62 : node.type === 'elite' ? 50 : 42,
+                      node.type === 'boss' ? 104 : node.type === 'elite' ? 86 : 78,
+                      2.8,
+                    )
+                  : null;
 
               rendered.push(
                 <g
@@ -1087,23 +1107,23 @@ export function WorldMapScreen({
                     />
                   )}
 
-                  {/* 2.5D Upright Cardboard Standees + 3D Tabletop Bases for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
-                  {showStandee && leadEnemyId ? (
+                  {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
+                  {showStandee && enemyPlace ? (
                     <g className="map-standee-25d">
                       <image
                         href={enemyBaseArt}
-                        x={-enemyBaseW / 2}
-                        y={-enemyBaseH * 0.34}
-                        width={enemyBaseW}
-                        height={enemyBaseH}
+                        x={enemyPlace.baseX}
+                        y={enemyPlace.baseY}
+                        width={enemyPlace.baseW}
+                        height={enemyPlace.baseH}
                         preserveAspectRatio="xMidYMid meet"
                       />
                       <image
-                        href={getEnemyArt(leadEnemyId)}
-                        x={node.type === 'boss' ? -44 : node.type === 'elite' ? -36 : -31}
-                        y={node.type === 'boss' ? -88 : node.type === 'elite' ? -70 : -60}
-                        width={node.type === 'boss' ? 88 : node.type === 'elite' ? 72 : 62}
-                        height={node.type === 'boss' ? 94 : node.type === 'elite' ? 76 : 66}
+                        href={enemyArtPath}
+                        x={enemyPlace.spriteX}
+                        y={enemyPlace.spriteY}
+                        width={enemyPlace.spriteW}
+                        height={enemyPlace.spriteH}
                         preserveAspectRatio="xMidYMax meet"
                       />
                     </g>

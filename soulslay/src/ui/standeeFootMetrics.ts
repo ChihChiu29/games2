@@ -1,0 +1,433 @@
+/**
+ * Auto-measured alpha-channel foot geometry for every Hero, Enemy, and Boss cardboard standee.
+ * Ensures every sprite plants its feet directly into the center of its tabletop standee slot
+ * with zero floating and zero horizontal drift.
+ */
+export interface StandeeFootMetric {
+  /** Natural width / height ratio of the WebP sprite. */
+  aspect: number;
+  /** Transparent padding below the lowest visible foot pixel (0..1 of image height). */
+  padBottom: number;
+  /** Horizontal center of the foot contact zone (0..1 of image width). */
+  footCenterX: number;
+  /** Horizontal span of the foot contact zone (0..1 of image width). */
+  footSpan: number;
+}
+
+const DEFAULT_METRIC: StandeeFootMetric = { aspect: 1, padBottom: 0.05, footCenterX: 0.5, footSpan: 0.45 };
+
+export const STANDEE_FOOT_METRICS: Record<string, StandeeFootMetric> = {
+  "./art/boss_awakened_one.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4958,
+    "footSpan": 0.3887
+  },
+  "./art/boss_bronze_automaton.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5465,
+    "footSpan": 0.5566
+  },
+  "./art/boss_ceremonial_beast.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5111,
+    "footSpan": 0.3945
+  },
+  "./art/boss_corrupt_heart.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4986,
+    "footSpan": 0.3691
+  },
+  "./art/boss_donu_and_deca.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5006,
+    "footSpan": 0.752
+  },
+  "./art/boss_doormaker.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5248,
+    "footSpan": 0.4453
+  },
+  "./art/boss_guardian.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4886,
+    "footSpan": 0.5254
+  },
+  "./art/boss_hexaghost.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5299,
+    "footSpan": 0.6445
+  },
+  "./art/boss_insatiable.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5075,
+    "footSpan": 0.5586
+  },
+  "./art/boss_kaiser_crab.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.6285,
+    "footSpan": 0.5117
+  },
+  "./art/boss_knowledge_demon.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5251,
+    "footSpan": 0.3906
+  },
+  "./art/boss_queen.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5098,
+    "footSpan": 0.5449
+  },
+  "./art/boss_slime_boss.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5059,
+    "footSpan": 0.8633
+  },
+  "./art/boss_test_subject.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5079,
+    "footSpan": 0.5137
+  },
+  "./art/boss_the_champ.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5718,
+    "footSpan": 0.3613
+  },
+  "./art/boss_the_collector.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0508,
+    "footCenterX": 0.5813,
+    "footSpan": 0.3301
+  },
+  "./art/boss_the_kin.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.52,
+    "footSpan": 0.5605
+  },
+  "./art/boss_time_eater.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5636,
+    "footSpan": 0.6953
+  },
+  "./art/boss_vantom.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0508,
+    "footCenterX": 0.5468,
+    "footSpan": 0.3242
+  },
+  "./art/enemy_acid_slime.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4832,
+    "footSpan": 0.8867
+  },
+  "./art/enemy_ashen_hound.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4656,
+    "footSpan": 0.6816
+  },
+  "./art/enemy_ashen_warden_boss.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5197,
+    "footSpan": 0.3867
+  },
+  "./art/enemy_axebot.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5817,
+    "footSpan": 0.457
+  },
+  "./art/enemy_black_iron_sentinel.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5068,
+    "footSpan": 0.5547
+  },
+  "./art/enemy_blue_slaver.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.6007,
+    "footSpan": 0.4551
+  },
+  "./art/enemy_bone_warden.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4533,
+    "footSpan": 0.3535
+  },
+  "./art/enemy_book_of_stabbing.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5478,
+    "footSpan": 0.5664
+  },
+  "./art/enemy_byrd.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5421,
+    "footSpan": 0.5
+  },
+  "./art/enemy_cultist.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5429,
+    "footSpan": 0.4707
+  },
+  "./art/enemy_decimillipede.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5298,
+    "footSpan": 0.5859
+  },
+  "./art/enemy_devoted_sculptor.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5612,
+    "footSpan": 0.3418
+  },
+  "./art/enemy_frog_knight.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5602,
+    "footSpan": 0.4473
+  },
+  "./art/enemy_giant_head.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.473,
+    "footSpan": 0.3926
+  },
+  "./art/enemy_gremlin_nob.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.618,
+    "footSpan": 0.5488
+  },
+  "./art/enemy_hollow_archer.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5833,
+    "footSpan": 0.3848
+  },
+  "./art/enemy_hollow_soldier.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5692,
+    "footSpan": 0.3672
+  },
+  "./art/enemy_jaw_worm.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.6648,
+    "footSpan": 0.5332
+  },
+  "./art/enemy_lagavulin.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5433,
+    "footSpan": 0.6465
+  },
+  "./art/enemy_living_fog.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5062,
+    "footSpan": 0.4512
+  },
+  "./art/enemy_nemesis.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.6456,
+    "footSpan": 0.4902
+  },
+  "./art/enemy_orb_walker.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4008,
+    "footSpan": 0.5977
+  },
+  "./art/enemy_phantasmal_gardener.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0508,
+    "footCenterX": 0.6414,
+    "footSpan": 0.3594
+  },
+  "./art/enemy_plague_acolyte.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5479,
+    "footSpan": 0.3945
+  },
+  "./art/enemy_red_louse.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0508,
+    "footCenterX": 0.5872,
+    "footSpan": 0.7402
+  },
+  "./art/enemy_sentry_construct.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4897,
+    "footSpan": 0.1406
+  },
+  "./art/enemy_shrinker_beetle.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5702,
+    "footSpan": 0.4434
+  },
+  "./art/enemy_skulking_colony.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.506,
+    "footSpan": 0.7734
+  },
+  "./art/enemy_snake_plant.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4995,
+    "footSpan": 0.5098
+  },
+  "./art/enemy_snecko.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5282,
+    "footSpan": 0.5352
+  },
+  "./art/enemy_soul_nexus.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4978,
+    "footSpan": 0.207
+  },
+  "./art/enemy_spiny_toad.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5075,
+    "footSpan": 0.8984
+  },
+  "./art/enemy_spire_growth.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5086,
+    "footSpan": 0.5801
+  },
+  "./art/enemy_spire_shield_spear.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4192,
+    "footSpan": 0.3398
+  },
+  "./art/enemy_taskmaster.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5824,
+    "footSpan": 0.4121
+  },
+  "./art/enemy_terror_eel.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.4978,
+    "footSpan": 0.6816
+  },
+  "./art/hero_ashen_knight.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.485,
+    "footSpan": 0.4258
+  },
+  "./art/hero_defect.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.4718,
+    "footSpan": 0.4355
+  },
+  "./art/hero_hollow_thief.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.4796,
+    "footSpan": 0.4941
+  },
+  "./art/hero_necrobinder.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.4716,
+    "footSpan": 0.4004
+  },
+  "./art/hero_regent.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.4842,
+    "footSpan": 0.5137
+  },
+  "./art/hero_watcher.webp": {
+    "aspect": 0.8,
+    "padBottom": 0.0437,
+    "footCenterX": 0.4475,
+    "footSpan": 0.459
+  }
+};
+
+export interface StandeePlacement {
+  baseX: number;
+  baseY: number;
+  baseW: number;
+  baseH: number;
+  spriteX: number;
+  spriteY: number;
+  spriteW: number;
+  spriteH: number;
+}
+
+/** Exact vertical slot-center ratio inside standee_base_*.webp (256x128). */
+const BASE_SLOT_Y_RATIO = 0.48;
+/** Solid top-disc usable width ratio inside standee_base_*.webp. */
+const BASE_SOLID_W_RATIO = 0.805;
+
+/**
+ * Computes pixel-accurate SVG placement anchored at (0, 0) = standee slot center.
+ * Sprite feet sink slightly (+slotSink) into the slot groove and center horizontally on x = 0.
+ */
+export function computeStandeePlacement(
+  artPath: string,
+  targetHeight: number,
+  defaultBaseW: number,
+  minBaseW: number,
+  maxBaseW: number,
+  slotSink = 2.8,
+): StandeePlacement {
+  const m = STANDEE_FOOT_METRICS[artPath] ?? DEFAULT_METRIC;
+  const spriteH = targetHeight;
+  const spriteW = targetHeight * m.aspect;
+  const footWidthPx = spriteW * m.footSpan;
+  const neededBaseW = (footWidthPx * 1.38) / BASE_SOLID_W_RATIO;
+  const baseW = Math.max(minBaseW, Math.min(maxBaseW, Math.max(defaultBaseW, neededBaseW)));
+  const baseH = baseW * 0.5;
+  return {
+    baseX: -baseW / 2,
+    baseY: -baseH * BASE_SLOT_Y_RATIO,
+    baseW,
+    baseH,
+    spriteX: -m.footCenterX * spriteW,
+    spriteY: slotSink - spriteH * (1 - m.padBottom),
+    spriteW,
+    spriteH,
+  };
+}

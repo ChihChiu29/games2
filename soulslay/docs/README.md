@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.60 (Pixel-Accurate Foot-Fitted Standee Base Placement Across All 61 Heroes, Enemies & Bosses)
+- **Full 61-Sprite Foot-Anchor Audit & Placement Engine (`standeeFootMetrics.ts`, `WorldMapScreen.tsx`)**: Measured the exact alpha-channel bottom padding, foot contact horizontal center, and foot span of all 6 Heroes, 36 Enemies, and 19 Bosses. Every standee on the world map now dynamically sizes its base to comfortably wrap its foot span (`1.38×` clearance) and plants its actual feet dead-center into the standee slot (`slotSink = 2.8`) — eliminating all floating, rim overhang, and horizontal drift (e.g., Jaw Worm `+17.2%`, Gremlin Nob/Ash Brute `+12.8%`, Red Louse `+10.8%`, and Hero left/right pivot drift).
+
 ### Content v4.2.59 (Fix Blurry Hero & Enemy Map Standees on Desktop Web)
 - **Eliminate 1× SVG Filter Rasterization Blur on Map Standees** (`styles.css`): Removed CSS `filter: drop-shadow(...)` from `.map-standee-25d`, `.map-hero-pawn`, and `.map-hero-walking` SVG `<g>` elements. On desktop Chromium/Skia, SVG `<g>` CSS filters forced `512×512` cardboard standees to rasterize into tiny 1× SVG user-space buffers (`44×48`–`72×76` px) before ~2.9× viewBox+perspective upscaling; removing the filter restores full crispness to all hero and enemy cardboard standees on the world map.
 

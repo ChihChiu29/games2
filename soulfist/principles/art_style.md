@@ -1,6 +1,13 @@
 # Soul Fist — Canonical Art Style & Visual Consistency Rules
 
-Every playable fighter, enemy, elite, boss, prop, and VFX sprite in **Soul Fist** MUST obey this style guide so the entire game looks hand-crafted by one single art director on `320×200`.
+Every playable fighter, enemy, elite, boss, prop, map, and VFX sprite in **Soul Fist** MUST obey this style guide so the entire game looks hand-crafted by one single art director on `320×200`.
+
+---
+
+## 0. NEVER Use Fake or Crappy Game Art (Wait for Quota — Never Settle)
+- **NON-NEGOTIABLE ZERO-SLOP RULE:** **NEVER** substitute fake, procedural-programmer, recycled, or low-quality art for real game art — not for characters, not for run/idle/attack animations, not for enemies/elites/bosses, not for VFX, and not for maps.
+- **Wait for Quota Instead of Settling:** When `image-generator` quota is exhausted, **always wait (schedule a timer for quota reset)** rather than shipping crappy fallback sprites, raw Canvas shapes (`fillRect`/`ellipse`/`arc` pretending to be VFX/characters), mismatched stitched panels, or recycled frames masquerading as missing animations. Use the wait time for gameplay/code/design work, never for faking art.
+- **Reject & Regenerate Ruthlessly:** If a generated asset fails visual audit (wrong proportions, muddy pixels, cut-off limbs, mismatched palette/perspective, or weak silhouette), **reject it immediately** — never rationalize or ship sub-par art as "good enough."
 
 ---
 

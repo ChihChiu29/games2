@@ -38,9 +38,10 @@
 3. **Diablo-Style Relic & Charm Loot (4 Invisible Accessory Slots: `Wraps`, `Belt`, `Talisman`, `Ring`):**
    - Rolls Attributes, Move Speed, **`+1~+3 to [Specific Skill]`**, and **Legendary rule-breakers** (build twists like extra echo cuts or spread-shot reflects) without breaking character sprites.
 
-### 1.4 Character-Specific Hand-Crafted Animations
+### 1.4 Character-Specific Hand-Crafted Animations (Zero Fake/Crappy Art)
 - **Rule:** Every `(Character, Move)` pair owns its **own hand-authored 16-color sprite animation** baked from 4×2 `#00FF00` sprite sheets.
 - Because each fighter only needs **~5–7 bespoke moves** instead of `O(100)` shared scrolls, every single move gets higher animation polish and zero filler duplication.
+- **Never Settle / Wait for Quota:** **NEVER** use fake, procedural-programmer, or crappy art (no raw Canvas shapes pretending to be sprites/VFX, no recycled frames faking missing animations, no stitched mismatched maps). If image quota is exhausted, **wait for quota** (schedule a timer and work on code/design in the meantime) — never ship shitty art. See [art_style.md](art_style.md) §0.
 
 ---
 

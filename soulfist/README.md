@@ -30,6 +30,8 @@ Going forward, **iteration builds target `web` only**, while **stable releases**
 ```
 
 ## Changelog
+- **v0.95:** **Ironclad "Zero Fake or Crappy Art — Wait for Quota" Principle:**
+  - Added §0 to `principles/art_style.md` and reinforced `principles/redesign.md` §1.4: NEVER substitute fake, procedural-programmer, recycled, or low-quality art for real game art; always wait for image-generation quota reset instead of settling.
 - **v0.94:** **Strict Poise-Only Stagger + Towering 1.6× Formidable Bosses & 1.32× Elites + Complete Enemy Attack Recovery:**
   - **Fixed Poise Bug:** Removed premature pre-poise-break interruption on all enemies in `tests/test_enemies.html` and `tests/test_level1.html` — NO enemy is ever interrupted into `hurt`/stagger until its gold Poise bar reaches `0`, triggering a high-impact `POISE BREAK!` stagger burst.
   - **Towering Formidable Bosses & Elites:** Scaled Bosses (`BOSS_KAZUCHI`, `BOSS_KUROGANE`) to `1.60×` (`~92px`, `1100–1200 HP`, `660–720 Poise`, `94–98px` reach, flashing ground danger telegraphs, Phase-2 3-orb/double-shockwave pressure) and `ELITE_ONI` to `1.32×` (`~72px`, `600 HP`, `450 Poise`, tremor shockwave).

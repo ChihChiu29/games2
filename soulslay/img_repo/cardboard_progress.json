@@ -20,8 +20,30 @@
     "boss_the_kin.webp",
     "boss_time_eater.webp",
     "boss_vantom.webp",
+    "card_ash_pyre.webp",
+    "card_blood_oath.webp",
+    "card_crimson_whirlwind.webp",
+    "card_curse.webp",
+    "card_dagger_flurry.webp",
+    "card_defect_claw.webp",
+    "card_defect_frost.webp",
+    "card_defect_lightning.webp",
+    "card_df_defend.webp",
+    "card_doom.webp",
+    "card_energy_orb.webp",
+    "card_estus_sip.webp",
+    "card_grave_echo.webp",
+    "card_guard.webp",
+    "card_heavy_cleave.webp",
+    "card_ic_anger.webp",
+    "card_ic_armaments.webp",
+    "card_ic_barricade.webp",
     "card_ic_bash.webp",
+    "card_ic_battle_trance.webp",
+    "card_ic_berserk.webp",
     "card_ic_bludgeon.webp",
+    "card_ic_body_slam.webp",
+    "card_ic_brand.webp",
     "card_si_backstab.webp",
     "card_si_neutralize.webp",
     "enemy_acid_slime.webp",
@@ -199,5 +221,14 @@
     "relics/ward_talisman.webp",
     "relics/whetstone.webp"
   ],
-  "failed": []
+  "failed": [
+    {
+      "id": "card_ic_blood_for_blood",
+      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): You have exhausted your capacity on this model. Your quota will reset after 4h31m54s."
+    },
+    {
+      "id": "card_ic_bloodletting",
+      "error": "Image generation failed due to quota/capacity exhaustion (HTTP 429 RESOURCE_EXHAUSTED): quota resets in 4h31m58s."
+    }
+  ]
 }

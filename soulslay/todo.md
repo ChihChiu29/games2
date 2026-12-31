@@ -40,11 +40,8 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 - [x] **3.0 Vertical Slice (16 assets — Approved)** — 6 Heroes, 2 Enemies, 4 Relics (`dream_catcher` wired into `RELIC_ART_IDS`), 4 Cards.
 - [x] **3.1 Wave 1 — Enemies & Bosses (57/57 done — COMPLETE)** — All 57 enemies & bosses converted to True Physical Layered Cardboard (`71` total assets done in `cardboard_progress.json`, `0` failed).
 - [x] **3.2 Wave 2 — Relics (131/131 done — COMPLETE)** — All 131 relics converted to True Physical Layered Cardboard (`198` total assets done in `cardboard_progress.json`, `0` failed) and wired into `RELIC_ART_IDS` in `GameIcons.tsx`.
-- [~] **3.3 Wave 3 — Cards (213/215 done, 2 remaining)** — +53 cards converted (`card_si_flechettes` through `card_watcher_wrath`, `407` total assets done in `cardboard_progress.json`); paused cleanly on image quota reset (~4h34m) with only `card_watcher_divinity` and `card_wither_hex` left, auto-resume timer scheduled (`task-4333`) to finish Wave 3 and continue into Wave 4 / Task 5.1.
-- [ ] **3.4 Wave 4 — Backgrounds & Final Polish**
-  - Audit remaining 13 battle backgrounds against `bg_outskirts.webp`.
-  - Optional: polish `hero_regent.webp` lower-shin green-screen bounce tint.
-  - Contact-sheet visual QA for each wave, update `img_repo/INDEX.md`, run `npm run build` + `vitest run`, bump `VERSION`, and commit/push.
+- [x] **3.3 Wave 3 — Cards (215/215 done — COMPLETE)** — All 215 cards converted to True Physical Layered Cardboard (`card_watcher_divinity` & `card_wither_hex` closed out Wave 3 with 0 failures).
+- [x] **3.4 Wave 4 — Backgrounds & Final Polish (COMPLETE)** — Audited all 14 battle/title/bonfire backgrounds (`audit_bgs.png`) against `bg_outskirts.webp`; all 14 already conform to the physical layered-cardboard shadowbox style (`443` total assets in `cardboard_progress.json`).
 
 ---
 
@@ -55,12 +52,12 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 
 ---
 
-## 5. Remaining Cardboard Art & Tabletop Map Overhaul (Needs Image Quota)
-- [ ] **5.1 Remaining Non-Card Game Images → Cardboard Style**
-  - Audit and convert all remaining non-card/non-relic/non-enemy art (bonfire scene/icon, treasure chest, merchant, event/shrine/altar illustrations, etc.) to True Physical Layered Cardboard matching `bg_outskirts.webp`.
-- [ ] **5.2 Cardboard Tabletop World Map Overhaul**
-  - Redraw the world map as a physical layered cardboard tabletop board with a cardboard base and upright pop-up cardboard standee decorations (trees, ruins, towers, torches) standing vertically on the board.
-  - Replace map node/event icons with matching upright cardboard standee (`立绘`) pieces.
+## 5. Remaining Cardboard Art & Tabletop Map Overhaul (COMPLETE)
+- [x] **5.1 Remaining Non-Card Game Images → Cardboard Style**
+  - Converted all 28 remaining non-card/non-relic/non-enemy assets (`10` map props `prop_*.webp`, `5` bonfire action icons `bonfire/*.webp`, `8` attribute medallions `attrs/*.webp`, `4` combat orbs `orb_*.webp`, and `osty_companion.webp`) to True Physical Layered Cardboard with clean chroma-key cutouts and zero sticker outlines (`wave5_all_spotcheck.png`).
+- [x] **5.2 Cardboard Tabletop World Map Overhaul**
+  - Replaced the flat watercolor world atlas (`atlas_tile_0_0..1_3.webp`, backed up to `img_repo/realistic_v1/`) with a 5K (`5120×2880`) physical stacked corrugated-cardboard tabletop board matching the exact 6-biome landmass silhouette & central island with exposed fluted cliff walls and concentric dark-slate sea rings.
+  - Generated 6 new upright decorative cardboard tabletop standees (`prop_tree_dead`, `prop_pine_cluster`, `prop_tombstone`, `prop_torch_post`, `prop_boulder_cairn`, `prop_iron_fence`) and scattered 25 upright decorative standees across all 6 biomes alongside the 20 architectural landmarks and upright POI standees (`landmarks.ts`, `LandmarkStructure3D.tsx`).
 - [x] **5.3 Generate Proper Layered-Cardboard Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`)**
   - Replaced all 4 temporary procedural bases with AI-illustrated physical layered corrugated-cardboard tabletop pedestals (`standee_base_{hero,minion,elite,boss}.webp`), recalibrated `BASE_SLOT_Y_RATIO = 0.362` & `BASE_SOLID_W_RATIO = 0.78` in `standeeFootMetrics.ts`, and verified foot-slot alignment across heroes, minions, elites, and bosses.
 

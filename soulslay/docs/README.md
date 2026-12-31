@@ -38,6 +38,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.68 (100% True Physical Layered Cardboard Conversion Complete + Cardboard Tabletop World Map Overhaul)
+- **Wave 3 Cards Complete (`215/215`):** Converted the final 2 cards (`card_watcher_divinity.webp`, `card_wither_hex.webp`), completing 100% of all cards, enemies, bosses, relics, and heroes in True Physical Layered Cardboard.
+- **All 28 Non-Card Assets Converted (`prop_*.webp`, `bonfire/*.webp`, `attrs/*.webp`, `orb_*.webp`, `osty_companion.webp`):** Replaced all remaining 2D sticker-outline map props, realistic bonfire/attribute icons, combat orbs, and `osty_companion` with crisp physical layered-cardboard standees & emblems (`443` total assets tracked in `cardboard_progress.json`).
+- **Cardboard Tabletop World Map & Upright Decorative Standees (`atlas_tile_*.webp`, `landmarks.ts`, `LandmarkStructure3D.tsx`):** Replaced the flat watercolor world atlas with a 5K (`5120×2880`) stacked corrugated-cardboard tabletop continent board (exposed fluted cliffs, concentric dark-slate sea rings, 100% node-on-land alignment) and scattered 25 new upright pop-up cardboard decorative standees (`prop_tree_dead`, `prop_pine_cluster`, `prop_tombstone`, `prop_torch_post`, `prop_boulder_cairn`, `prop_iron_fence`) across all 6 biomes.
+
 ### Content v4.2.67 (Wave 3 Cardboard Art — +53 Cards: Silent, Watcher & Shared, 213/215 Done)
 - **True Physical Layered Cardboard Card Art (`src/public/art/card_*.webp`):** Converted 53 more cards (`card_si_flechettes` through `card_watcher_wrath`, including all remaining Silent, shared, and nearly all Watcher cards) to the dark layered papercraft shadowbox diorama style (`213/215` cards done, `407` total assets converted, only `card_watcher_divinity` and `card_wither_hex` remaining in Wave 3).
 

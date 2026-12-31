@@ -1,5 +1,18 @@
 {
   "done": [
+    "attrs/arcana.webp",
+    "attrs/endurance.webp",
+    "attrs/focus.webp",
+    "attrs/insight.webp",
+    "attrs/luck.webp",
+    "attrs/might.webp",
+    "attrs/vitality.webp",
+    "attrs/ward.webp",
+    "bonfire/forge.webp",
+    "bonfire/level.webp",
+    "bonfire/relics.webp",
+    "bonfire/rest.webp",
+    "bonfire/warp.webp",
     "boss_awakened_one.webp",
     "boss_bronze_automaton.webp",
     "boss_ceremonial_beast.webp",
@@ -232,7 +245,9 @@
     "card_venom.webp",
     "card_venom_shiv.webp",
     "card_wa_defend.webp",
+    "card_watcher_divinity.webp",
     "card_watcher_wrath.webp",
+    "card_wither_hex.webp",
     "enemy_acid_slime.webp",
     "enemy_ashen_hound.webp",
     "enemy_ashen_warden_boss.webp",
@@ -276,6 +291,27 @@
     "hero_necrobinder.webp",
     "hero_regent.webp",
     "hero_watcher.webp",
+    "orb_dark.webp",
+    "orb_frost.webp",
+    "orb_lightning.webp",
+    "orb_plasma.webp",
+    "osty_companion.webp",
+    "prop_aqueduct.webp",
+    "prop_bonfire.webp",
+    "prop_boulder_cairn.webp",
+    "prop_cathedral.webp",
+    "prop_chest.webp",
+    "prop_citadel.webp",
+    "prop_iron_fence.webp",
+    "prop_monolith.webp",
+    "prop_pine_cluster.webp",
+    "prop_ruin_arch.webp",
+    "prop_shop_tent.webp",
+    "prop_shrine.webp",
+    "prop_tombstone.webp",
+    "prop_torch_post.webp",
+    "prop_tree_dead.webp",
+    "prop_watchtower.webp",
     "relics/akabeko.webp",
     "relics/anchor.webp",
     "relics/archaic_tooth.webp",
@@ -408,14 +444,5 @@
     "relics/ward_talisman.webp",
     "relics/whetstone.webp"
   ],
-  "failed": [
-    {
-      "id": "card_watcher_divinity",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): capacity on the image generation model is exhausted and will reset after 4h33m30s."
-    },
-    {
-      "id": "card_wither_hex",
-      "error": "Image generation quota exceeded (HTTP 429 RESOURCE_EXHAUSTED): capacity exhausted on the image generation model; quota resets after 4h33m28s. Per instructions, did not retry."
-    }
-  ]
+  "failed": []
 }

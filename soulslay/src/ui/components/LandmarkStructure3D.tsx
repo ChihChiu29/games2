@@ -16,6 +16,12 @@ const ARCH_PROP_META: Record<
   aqueduct: { src: './art/prop_aqueduct.webp', w: 118, h: 112, shadowRx: 48 },
   ruin_arch: { src: './art/prop_ruin_arch.webp', w: 82, h: 96, shadowRx: 34 },
   monolith: { src: './art/prop_monolith.webp', w: 78, h: 110, shadowRx: 32 },
+  tree_dead: { src: './art/prop_tree_dead.webp', w: 68, h: 82, shadowRx: 26 },
+  pine_cluster: { src: './art/prop_pine_cluster.webp', w: 72, h: 84, shadowRx: 28 },
+  tombstone: { src: './art/prop_tombstone.webp', w: 54, h: 52, shadowRx: 22 },
+  torch_post: { src: './art/prop_torch_post.webp', w: 38, h: 64, shadowRx: 14 },
+  boulder_cairn: { src: './art/prop_boulder_cairn.webp', w: 62, h: 66, shadowRx: 25 },
+  iron_fence: { src: './art/prop_iron_fence.webp', w: 66, h: 48, shadowRx: 26 },
 };
 
 /** Renders a hand-painted 2D Dark Paper Cardboard cutout architectural standee with tabletop shadow. */

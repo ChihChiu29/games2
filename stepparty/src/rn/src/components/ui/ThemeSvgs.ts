@@ -847,18 +847,27 @@ export const SVG_RELIEF_PET_TILE_ACTIVE = `<svg xmlns="http://www.w3.org/2000/sv
   <circle cx="85" cy="103" r="2.8" fill="#FAF6F0" stroke="#9A6B47" stroke-width="0.95"/>
 </svg>`;
 
-/** Curvy 阳刻 sculpted white-plaster cloud-wave pedestal riding beneath PartyTab running pets. */
-export const SVG_RELIEF_PET_PEDESTAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 24">
+/** Curvy 阳刻 sculpted plaster board enclosing all PartyTab running pets. */
+export const SVG_RELIEF_PET_PEDESTAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 68">
   <defs>
     <linearGradient id="rlPedFace" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="55%" stop-color="#F6F3EC"/>
-      <stop offset="100%" stop-color="#E1DAD0"/>
+      <stop offset="52%" stop-color="#F6F2EA"/>
+      <stop offset="100%" stop-color="#DFD7CB"/>
+    </linearGradient>
+    <linearGradient id="rlPedWell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ECE6DC"/>
+      <stop offset="55%" stop-color="#F5F1E9"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
     </linearGradient>
   </defs>
-  <path d="M 12,14 C 14,6 32,4 56,7 C 78,10 98,3 108,10 C 114,14 110,20 96,20 C 74,21 44,18 22,20 C 12,21 10,18 12,14 Z" fill="#8A8175" fill-opacity="0.28" transform="translate(2.0,2.4)"/>
-  <path d="M 12,14 C 14,6 32,4 56,7 C 78,10 98,3 108,10 C 114,14 110,20 96,20 C 74,21 44,18 22,20 C 12,21 10,18 12,14 Z" fill="url(#rlPedFace)" stroke="#C6BEB2" stroke-width="0.95"/>
-  <path d="M 18,11 C 32,7 54,10 78,8 C 92,7 101,8 105,11" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 18,16 C 36,4 64,12 92,6 C 114,2 134,9 136,24 C 139,38 134,54 118,59 C 96,65 68,57 42,61 C 22,64 7,56 7,41 C 6,28 9,21 18,16 Z" fill="#786F63" fill-opacity="0.22" transform="translate(3.0,4.0)"/>
+  <path d="M 18,16 C 36,4 64,12 92,6 C 114,2 134,9 136,24 C 139,38 134,54 118,59 C 96,65 68,57 42,61 C 22,64 7,56 7,41 C 6,28 9,21 18,16 Z" fill="#8F8579" fill-opacity="0.30" transform="translate(1.4,1.9)"/>
+  <path d="M 18,16 C 36,4 64,12 92,6 C 114,2 134,9 136,24 C 139,38 134,54 118,59 C 96,65 68,57 42,61 C 22,64 7,56 7,41 C 6,28 9,21 18,16 Z" fill="url(#rlPedFace)" stroke="#BDB4A6" stroke-width="1.25"/>
+  <path d="M 22,16 C 39,7 64,14 91,8 C 109,5 124,9 130,17" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M 23,21 C 40,12 65,18 90,13 C 109,10 126,15 128,27 C 130,38 126,49 113,53 C 94,58 68,52 44,55 C 27,57 15,51 15,39 C 15,30 17,24 23,21 Z" fill="url(#rlPedWell)" stroke="#CFC7BB" stroke-opacity="0.82" stroke-width="0.95"/>
+  <path d="M 24,51 C 42,56 72,53 111,51" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="123" cy="51" r="2.2" fill="#FAF6F0" stroke="#B6AB9C" stroke-width="0.85"/>
 </svg>`;
 
 /** Curvy 阳刻 sculpted white-plaster ribbon for floating tip banners. */

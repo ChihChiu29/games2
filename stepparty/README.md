@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.113 (Instant OTA — Carved 阳刻 Board Enclosing Party Running Pets):**
+  - Replaced the flat pedestal strip underneath PartyTab running pets in `relief` mode with a full curvy 阳刻 sculpted plaster plaque (`SVG_RELIEF_PET_PEDESTAL` in `ThemeSvgs.ts`) that wraps around and encloses the player's entire running pet group inside a carved recessed well (`PartyTab.tsx`).
 - **Content v1.112 (Instant OTA — Tighter, Clearer Rarity Aura on Pet Sprites):**
   - Replaced the wide, faint flat rarity disc (`0.92×` size) in `PetSprite.tsx` with a tighter (`0.72×` inner ring + `0.84×` soft outer bloom), higher-contrast luminous rarity aura featuring a crisp rarity-colored rim (`rare` sky-blue, `epic` violet, `legend` gold) and tiny rotated diamond sparkle accents so non-common pets read clearly as special rarity auras in Park mode and across pet grids.
 - **Content v1.111 (Instant OTA — Bolder Curvy 阳刻 Contours on Every Button, Badge & Pet Icon):**

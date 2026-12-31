@@ -332,14 +332,16 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
 
             {/* Unified Frosted-Glass Running Track — pet parade synced directly to progress tip */}
             {(() => {
-              const minStartPct = extraCompanions.length >= 2 ? 30 : extraCompanions.length === 1 ? 22 : 14;
+              const minStartPct = isRelief
+                ? (extraCompanions.length >= 2 ? 38 : extraCompanions.length === 1 ? 30 : 22)
+                : (extraCompanions.length >= 2 ? 30 : extraCompanions.length === 1 ? 22 : 14);
               const runnerPct = Math.round(minStartPct + (scaledPct / 90) * (90 - minStartPct));
               const fillColor = pl.rank === 1 ? COLORS.coral : COLORS.mint;
               const trailGlow = pl.rank === 1 ? 'rgba(240, 106, 75, 0.14)' : 'rgba(56, 184, 140, 0.14)';
               return (
                 <View style={[styles.trackArea, { marginTop: 10 }]}>
                   {/* Runner row: pet parade right-aligned to runnerPct so leader sits at ~90% */}
-                  <View style={{ position: 'relative', minHeight: 50, justifyContent: 'flex-end' }}>
+                  <View style={{ position: 'relative', minHeight: isRelief ? 62 : 50, justifyContent: 'flex-end' }}>
                     <View style={{ width: `${runnerPct}%`, alignItems: 'flex-end', zIndex: 2 }}>
                       <TouchableOpacity
                         activeOpacity={0.75}
@@ -355,8 +357,34 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                           }
                         }}
                       >
-                        <View style={{ alignItems: 'center' }}>
-                          <View style={[styles.rowCenter, { alignItems: 'flex-end', marginBottom: isRelief ? -9 : -5, zIndex: 2 }]}>
+                        <View
+                          style={
+                            isRelief
+                              ? {
+                                  position: 'relative',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  paddingHorizontal: 14,
+                                  paddingTop: 7,
+                                  paddingBottom: 7,
+                                  marginBottom: 4,
+                                }
+                              : { alignItems: 'center' }
+                          }
+                        >
+                          {isRelief && (
+                            <View
+                              pointerEvents="none"
+                              style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+                            >
+                              <NativeSvg
+                                xml={SVG_RELIEF_PET_PEDESTAL}
+                                scaleMode="stretch"
+                                style={{ width: '100%', height: '100%' }}
+                              />
+                            </View>
+                          )}
+                          <View style={[styles.rowCenter, { alignItems: 'flex-end', marginBottom: isRelief ? 0 : -5, zIndex: 2 }]}>
                             {extraCompanions.map(c => (
                               <View key={c.id} style={{ marginRight: -7 }}>
                                 <PetSprite
@@ -379,23 +407,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                               animate
                             />
                           </View>
-                          {isRelief && (
-                            <View
-                              pointerEvents="none"
-                              style={{
-                                width: extraCompanions.length >= 2 ? 116 : extraCompanions.length === 1 ? 88 : 62,
-                                height: 18,
-                                marginBottom: -3,
-                                zIndex: 1,
-                              }}
-                            >
-                              <NativeSvg
-                                xml={SVG_RELIEF_PET_PEDESTAL}
-                                scaleMode="stretch"
-                                style={{ width: '100%', height: '100%' }}
-                              />
-                            </View>
-                          )}
                         </View>
                       </TouchableOpacity>
                     </View>

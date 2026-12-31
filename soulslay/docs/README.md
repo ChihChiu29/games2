@@ -38,6 +38,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.65 (Fog-Free Respawned Enemy Spotlights, 2× Sharper Standee Bases & Tighter Minion Base Proportions)
+- **Zero-Haze Respawned Enemy Spotlights (`WorldMapScreen.tsx`):** Added a crystal-clear `fogNodeClear` spotlight cutout inside `worldFogMask` centered directly on every discovered active combat node (`minion`, `elite`, `boss`), eliminating the twilight fog mist veil that previously made respawned enemies outside the Hero's immediate lantern circle look dim and blurry.
+- **2× Higher-Resolution Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`):** Re-exported all 4 AI-illustrated cardboard standee bases at `512×256` (up from `256×128`) directly from the `1344×756` originals with exact 2× bbox alignment, eliminating upscaling blur on desktop/HiDPI screens.
+- **Tighter Minion Standee Base Proportions (`WorldMapScreen.tsx`):** Tightened `maxBaseW` caps (`minion`: `0.98×`, `elite`: `1.12×`, `boss`: `1.22×`) so wide-stance critters like Red Louse sit on proportional bases instead of oversized saucers relative to the Hero.
+
 ### Content v4.2.64 (Crisp Respawned Map Enemies & Battle-Proportional Map Standee Sizing)
 - **Crisp Respawned Enemies on World Map (`WorldMapScreen.tsx`):** Removed `filter="grayscale(1)"` from the outer map-node `<g>` (applying it only to cleared friendly POI props) so respawning enemies never toggle an SVG `<g>` filter layer on/off inside the 3D-tilted tabletop plane, and clarified `fogExploredCutout` (`0.86` center clarity) so discovered/respawned enemies outside the immediate lantern stay sharp instead of washed out by twilight fog haze.
 - **Battle-Proportional Map Standee Sizing (`WorldMapScreen.tsx`):** Unified hero, minion, elite, and boss map standee sizing using the exact `getHeroSpriteScale` / `getEnemySpriteScale` battle table (`MAP_BATTLE_SCALE = 54 / 156`), so every enemy on the world map has the exact same size proportion relative to the hero as in combat.

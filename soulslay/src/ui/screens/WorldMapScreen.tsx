@@ -815,6 +815,14 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
 
+            {/* Crystal-Clear Spotlight for Discovered Active Enemy Standees (prevents twilight mist haze over respawned enemies) */}
+            <radialGradient id="fogNodeClear" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="black" stopOpacity="1" />
+              <stop offset="55%" stopColor="black" stopOpacity="0.98" />
+              <stop offset="82%" stopColor="black" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="black" stopOpacity="0" />
+            </radialGradient>
+
             {/* Seamless Billowing Mist Cloud Gradients (Every puff is strictly inside its tile — ZERO clipped rectangle seams!) */}
             <radialGradient id="fogPuffLight" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#cbc2b6" stopOpacity="0.24" />
@@ -858,6 +866,18 @@ export function WorldMapScreen({
                   <rect x={fogX} y={fogY} width={fogW} height={fogH} fill="white" />
                   <g>
                     {staticExploredFogCircles}
+                    {!isOverview &&
+                      visibleNodes.map((n) =>
+                        n.active && (n.type === 'minion' || n.type === 'elite' || n.type === 'boss') ? (
+                          <circle
+                            key={`clear_${n.id}`}
+                            cx={n.x}
+                            cy={n.y - 14}
+                            r={n.type === 'boss' ? 96 : n.type === 'elite' ? 84 : 74}
+                            fill="url(#fogNodeClear)"
+                          />
+                        ) : null,
+                      )}
                     <circle
                       cx={heroPos.x}
                       cy={heroPos.y}
@@ -1078,9 +1098,9 @@ export function WorldMapScreen({
                   ? computeStandeePlacement(
                       enemyArtPath,
                       enemyTargetH,
-                      Math.round(enemyTargetH * 0.76),
-                      Math.round(enemyTargetH * 0.66),
-                      Math.round(enemyTargetH * (node.type === 'boss' ? 1.32 : 1.24)),
+                      Math.round(enemyTargetH * 0.72),
+                      Math.round(enemyTargetH * 0.64),
+                      Math.round(enemyTargetH * (node.type === 'boss' ? 1.22 : node.type === 'elite' ? 1.12 : 0.98)),
                       2.8,
                     )
                   : null;

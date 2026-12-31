@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **v4.38 (Native APK — Happy Eyeballs IPv4/IPv6 gRPC DNS Resolver):**
+  - Added `HappyEyeballsDnsNameResolverProvider` (`com.stepparty.app.net`) registered in `PawPartyApplication.onCreate()` at gRPC `"dns"` priority `6` (wrapping gRPC's default `DnsNameResolverProvider`).
+  - Fixes permanent offline loops (`Status{code=UNAVAILABLE, description=Channel shutdownNow invoked}`) on dual-stack Wi-Fi networks/extenders where IPv6 is advertised but silently blackholed: races IPv4 and IPv6 TCP connections in parallel (2.5s timeout), caches the winning family per Android `Network` (60s TTL, invalidated immediately on network switches via `ConnectivityManager.registerDefaultNetworkCallback`), and places the winning family first while keeping single-stack IPv6-only cellular networks (`NAT64`/`DNS64`) untouched.
+  - Added unit tests in `HappyEyeballsDnsNameResolverProviderTest` covering single-stack pass-through, dual-stack reordering with attribute preservation, and per-network caching/invalidation.
 - **Content v1.108 (Instant OTA — New Carved Plaster Relief Theme `relief`):**
   - Added the **Carved Relief (`🗿 Relief / 🗿 浮雕白板 / 🗿 조각 부조`)** theme inspired by sculpted white plaster bas-relief boards: matte alabaster gallery wall with sweeping 3D bas-relief plaster waves, sculpted raised slab cards with organic corner relief ribbons & antique bronze inlays (`CardShapes.ts`), recessed carved-in inset panels & speech bubbles, chiseled plaster groove progress bars with raised bronze relief fill (`ProgressBar.tsx`), embossed/debossed carved buttons, inputs, dialogs, and navigation tabs.
 - **Content v1.107 (Instant OTA — Notification Dialog Fix, Park Flick & Calm Behaviors, Fast Social Tab, Direct Photo Postcards, All-Pet Messenger Picker, Leader-90% Party Track & Dark Night Glass Theme):**

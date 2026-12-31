@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 101
-        versionName = "4.37"
+        versionCode = 102
+        versionName = "4.38"
         val contentVer = rootProject.file("../../CONTENT_VERSION").takeIf { it.isFile }?.readText()?.trim().orEmpty().ifBlank { "1.11" }
         buildConfigField("String", "CONTENT_VERSION", "\"$contentVer\"")
         ndk {
@@ -90,6 +90,8 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-messaging")
+    // Compile-time access to gRPC NameResolverRegistry (already bundled at runtime by firebase-firestore 25.1.3)
+    implementation("io.grpc:grpc-api:1.62.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Serialization & Coroutines

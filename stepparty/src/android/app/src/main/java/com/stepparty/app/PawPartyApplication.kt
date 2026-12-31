@@ -7,6 +7,7 @@ import com.facebook.react.ReactPackage
 import com.facebook.react.shell.MainReactPackage
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
 import com.stepparty.app.ota.OtaBundleManager
 import com.stepparty.app.rn.PawPartyNativePackage
 
@@ -35,6 +36,7 @@ class PawPartyApplication : Application(), ReactApplication {
 
     override fun onCreate() {
         super.onCreate()
+        HappyEyeballsDnsNameResolverProvider.install(this)
         SoLoader.init(this, OpenSourceMergedSoMapping)
     }
 }

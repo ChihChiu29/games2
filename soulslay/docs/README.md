@@ -38,6 +38,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.64 (Crisp Respawned Map Enemies & Battle-Proportional Map Standee Sizing)
+- **Crisp Respawned Enemies on World Map (`WorldMapScreen.tsx`):** Removed `filter="grayscale(1)"` from the outer map-node `<g>` (applying it only to cleared friendly POI props) so respawning enemies never toggle an SVG `<g>` filter layer on/off inside the 3D-tilted tabletop plane, and clarified `fogExploredCutout` (`0.86` center clarity) so discovered/respawned enemies outside the immediate lantern stay sharp instead of washed out by twilight fog haze.
+- **Battle-Proportional Map Standee Sizing (`WorldMapScreen.tsx`):** Unified hero, minion, elite, and boss map standee sizing using the exact `getHeroSpriteScale` / `getEnemySpriteScale` battle table (`MAP_BATTLE_SCALE = 54 / 156`), so every enemy on the world map has the exact same size proportion relative to the hero as in combat.
+
 ### Content v4.2.63 (Wave 3 Cardboard Art — +56 Cards Across Ironclad, Necro, Regent & Silent)
 - **True Physical Layered Cardboard Card Art (`src/public/art/card_*.webp`):** Converted 56 more cards (`card_ic_limit_break`, `card_ic_wild_strike`, Necrobinder/Regent/shared cards, and Silent cards through `card_si_finisher`) to the dark layered papercraft diorama style (`160/215` cards done, `354` total assets converted, `55` remaining in Wave 3).
 

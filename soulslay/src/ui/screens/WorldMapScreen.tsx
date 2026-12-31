@@ -20,7 +20,7 @@ import {
   WORLD_WIDTH,
   resolveWorldMovement,
 } from '../../engine/worldCollisionData';
-import { getEnemyArt, getHeroArt } from '../artMap';
+import { getEnemyArt, getEnemySpriteScale, getHeroArt, getHeroSpriteScale } from '../artMap';
 import { computeStandeePlacement } from '../standeeFootMetrics';
 import {
   ArchitecturalStructure3D,
@@ -807,11 +807,11 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
 
-            {/* Twilight Veil for Previously Explored Paths (keeps terrain readable while preserving fog tension) */}
+            {/* Twilight Veil for Previously Explored Paths (keeps discovered POIs & respawned enemies crisp and legible) */}
             <radialGradient id="fogExploredCutout" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="black" stopOpacity="0.64" />
-              <stop offset="56%" stopColor="black" stopOpacity="0.54" />
-              <stop offset="82%" stopColor="black" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="black" stopOpacity="0.86" />
+              <stop offset="58%" stopColor="black" stopOpacity="0.76" />
+              <stop offset="84%" stopColor="black" stopOpacity="0.34" />
               <stop offset="100%" stopColor="black" stopOpacity="0" />
             </radialGradient>
 
@@ -935,12 +935,16 @@ export function WorldMapScreen({
             }
             const heroInsertIdx = lo;
             const heroArtPath = getHeroArt(state.classId);
+            const heroBattleScale = getHeroSpriteScale(state.classId);
+            // Unified battle-to-map scale ratio: every hero, minion, elite & boss keeps its exact battle proportion on the map!
+            const MAP_BATTLE_SCALE = 54 / 156;
+            const heroTargetH = isOverview ? 96 : Math.round(heroBattleScale.height * MAP_BATTLE_SCALE);
             const heroPlace = computeStandeePlacement(
               heroArtPath,
-              isOverview ? 96 : 50,
-              isOverview ? 84 : 44,
-              isOverview ? 76 : 40,
-              isOverview ? 108 : 58,
+              heroTargetH,
+              isOverview ? 84 : Math.round(heroTargetH * 0.82),
+              isOverview ? 76 : Math.round(heroTargetH * 0.74),
+              isOverview ? 108 : Math.round(heroTargetH * 1.12),
               isOverview ? 5.2 : 2.8,
             );
             const heroEl = (
@@ -1062,14 +1066,21 @@ export function WorldMapScreen({
                   : node.type === 'elite'
                     ? './art/standee_base_elite.webp'
                     : './art/standee_base_minion.webp';
+              const enemyBattleScale =
+                showStandee && leadEnemyId && (node.type === 'boss' || node.type === 'elite' || node.type === 'minion')
+                  ? getEnemySpriteScale(leadEnemyId, node.type)
+                  : null;
+              const enemyTargetH = enemyBattleScale
+                ? Math.round(enemyBattleScale.height * MAP_BATTLE_SCALE)
+                : 54;
               const enemyPlace =
                 showStandee && enemyArtPath
                   ? computeStandeePlacement(
                       enemyArtPath,
-                      node.type === 'boss' ? 88 : node.type === 'elite' ? 74 : 64,
-                      node.type === 'boss' ? 72 : node.type === 'elite' ? 58 : 48,
-                      node.type === 'boss' ? 62 : node.type === 'elite' ? 50 : 42,
-                      node.type === 'boss' ? 104 : node.type === 'elite' ? 86 : 78,
+                      enemyTargetH,
+                      Math.round(enemyTargetH * 0.76),
+                      Math.round(enemyTargetH * 0.66),
+                      Math.round(enemyTargetH * (node.type === 'boss' ? 1.32 : 1.24)),
                       2.8,
                     )
                   : null;
@@ -1080,7 +1091,6 @@ export function WorldMapScreen({
                   transform={`translate(${node.x}, ${node.y})`}
                   style={{ cursor: 'pointer' }}
                   opacity={isInactiveCleared ? 0.48 : isLocked ? 0.55 : 1}
-                  filter={isInactiveCleared ? 'grayscale(1)' : undefined}
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
                   onClick={(e) => {
@@ -1109,7 +1119,7 @@ export function WorldMapScreen({
 
                   {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
                   {showStandee && enemyPlace ? (
-                    <g className="map-standee-25d">
+                    <g key="standee" className="map-standee-25d">
                       <image
                         href={enemyBaseArt}
                         x={enemyPlace.baseX}
@@ -1132,7 +1142,10 @@ export function WorldMapScreen({
                       node.type === 'shop' ||
                       node.type === 'event' ||
                       node.type === 'treasure') ? (
-                    <g className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}>
+                    <g
+                      className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}
+                      filter={isInactiveCleared ? 'grayscale(1)' : undefined}
+                    >
                       <PoiStructure3D node={node} />
                     </g>
                   ) : (

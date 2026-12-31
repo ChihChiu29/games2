@@ -32,6 +32,8 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const optimistic = useOptimisticOverlay(state.profile.roomId || '');
   const pokeScale = useRef(new Animated.Value(1)).current;
   const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const animQueueCountRef = useRef(0);
+  const animRunningRef = useRef(false);
   const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -57,6 +59,8 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const targetPats = 3;
 
   const stopCheerAnimation = () => {
+    animQueueCountRef.current = 0;
+    animRunningRef.current = false;
     if (stopAnimTimerRef.current) {
       clearTimeout(stopAnimTimerRef.current);
       stopAnimTimerRef.current = null;
@@ -74,31 +78,41 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
     };
   }, []);
 
-  const triggerBounce = () => {
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-      stopAnimTimerRef.current = null;
+  const playNextCheerAnim = () => {
+    if (animQueueCountRef.current <= 0) {
+      animRunningRef.current = false;
+      return;
     }
-    if (bounceAnimRef.current) {
-      bounceAnimRef.current.stop();
-      bounceAnimRef.current = null;
-    }
+    animQueueCountRef.current -= 1;
+    animRunningRef.current = true;
     pokeScale.setValue(0.88);
     const bounce = Animated.timing(pokeScale, {
       toValue: 1,
-      duration: 150,
+      duration: 120,
       useNativeDriver: true,
     });
     bounceAnimRef.current = bounce;
     bounce.start(({ finished }) => {
       if (finished && bounceAnimRef.current === bounce) {
         bounceAnimRef.current = null;
+        playNextCheerAnim();
       }
     });
-    // Stop cheer-up animation immediately once the user stops clicking (220ms idle)
+  };
+
+  const triggerBounce = () => {
+    // Only animation is queued; pat count already updated synchronously.
+    // Once user stops clicking (200ms idle) or closes dialog, empty the queue & stop immediately.
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+    }
     stopAnimTimerRef.current = setTimeout(() => {
       stopCheerAnimation();
-    }, 220);
+    }, 200);
+    animQueueCountRef.current = Math.min(4, animQueueCountRef.current + 1);
+    if (!animRunningRef.current) {
+      playNextCheerAnim();
+    }
   };
 
   const handleClose = () => {

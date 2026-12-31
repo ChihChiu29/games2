@@ -37,8 +37,12 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const popTranslateY = useRef(new Animated.Value(0)).current;
   const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const popAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const animQueueRef = useRef<(string | undefined)[]>([]);
+  const animRunningRef = useRef(false);
+  const mountedRef = useRef(true);
   const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastHapticMsRef = useRef(0);
+  const lastToastMsRef = useRef(0);
   const [popText, setPopText] = useState<string>('');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
   usePetCareVersion();
@@ -82,6 +86,8 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   }, [selectedFoodId, ownedSnacks.length]);
 
   const stopCheerAnimation = () => {
+    animQueueRef.current.length = 0;
+    animRunningRef.current = false;
     if (stopAnimTimerRef.current) {
       clearTimeout(stopAnimTimerRef.current);
       stopAnimTimerRef.current = null;
@@ -97,56 +103,59 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
     pokeScale.setValue(1);
     popOpacity.setValue(0);
     popTranslateY.setValue(0);
-    setPopText('');
+    if (mountedRef.current) {
+      setPopText('');
+    }
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       stopCheerAnimation();
       flushPendingPokes(pet.id);
     };
   }, [pet.id]);
 
-  const triggerBounce = (floatingLabel?: string) => {
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-      stopAnimTimerRef.current = null;
+  const playNextCheerAnim = () => {
+    if (animQueueRef.current.length === 0) {
+      animRunningRef.current = false;
+      return;
     }
-    if (bounceAnimRef.current) {
-      bounceAnimRef.current.stop();
-      bounceAnimRef.current = null;
-    }
-    if (popAnimRef.current) {
-      popAnimRef.current.stop();
-      popAnimRef.current = null;
-    }
+    const floatingLabel = animQueueRef.current.shift();
+    animRunningRef.current = true;
 
     pokeScale.setValue(0.88);
     const bounce = Animated.timing(pokeScale, {
       toValue: 1,
-      duration: 150,
+      duration: 120,
       useNativeDriver: true,
     });
     bounceAnimRef.current = bounce;
     bounce.start(({ finished }) => {
       if (finished && bounceAnimRef.current === bounce) {
         bounceAnimRef.current = null;
+        playNextCheerAnim();
       }
     });
 
     if (floatingLabel) {
+      if (popAnimRef.current) {
+        popAnimRef.current.stop();
+        popAnimRef.current = null;
+      }
       setPopText(floatingLabel);
       popOpacity.setValue(1);
       popTranslateY.setValue(0);
       const pop = Animated.parallel([
         Animated.timing(popTranslateY, {
-          toValue: -24,
-          duration: 210,
+          toValue: -22,
+          duration: 165,
           useNativeDriver: true,
         }),
         Animated.timing(popOpacity, {
           toValue: 0,
-          duration: 210,
+          duration: 165,
           useNativeDriver: true,
         }),
       ]);
@@ -157,11 +166,26 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         }
       });
     }
+  };
 
-    // Stop cheer-up animation immediately once the user stops clicking (220ms idle)
+  const triggerBounce = (floatingLabel?: string) => {
+    // Only animation is queued; state already updated synchronously.
+    // Once user stops clicking (200ms idle) or closes dialog, empty the queue & stop immediately.
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+    }
     stopAnimTimerRef.current = setTimeout(() => {
       stopCheerAnimation();
-    }, 220);
+    }, 200);
+
+    if (animQueueRef.current.length < 4) {
+      animQueueRef.current.push(floatingLabel);
+    } else {
+      animQueueRef.current[animQueueRef.current.length - 1] = floatingLabel;
+    }
+    if (!animRunningRef.current) {
+      playNextCheerAnim();
+    }
   };
 
   const handleClose = () => {
@@ -273,18 +297,25 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
             );
             return;
           }
-          triggerBounce(`+${res.gained.toFixed(2)}♥`);
+          if (res.isMax || res.hitDailyCap) {
+            stopCheerAnimation();
+          } else {
+            triggerBounce(`+${res.gained.toFixed(2)}♥`);
+          }
           const nowMs = Date.now();
           if (PlatformBridge.isAvailable() && nowMs - lastHapticMsRef.current >= 90) {
             lastHapticMsRef.current = nowMs;
             PlatformBridge.haptics.trigger('light').catch(() => {});
           }
-          const cute = isZh
-            ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
-            : lang === 'ko'
-              ? ['💖 좋아해요~ (+0.02♥)', '✨ 부비부비~ (+0.02♥)', '💕 산책 좋아요! (+0.02♥)']
-              : ['💖 Yay! So happy~ (+0.02♥)', '✨ Nuzzle~ (+0.02♥)', '💕 Loves walks! (+0.02♥)'];
-          notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
+          if (nowMs - lastToastMsRef.current >= 400) {
+            lastToastMsRef.current = nowMs;
+            const cute = isZh
+              ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
+              : lang === 'ko'
+                ? ['💖 좋아해요~ (+0.02♥)', '✨ 부비부비~ (+0.02♥)', '💕 산책 좋아요! (+0.02♥)']
+                : ['💖 Yay! So happy~ (+0.02♥)', '✨ Nuzzle~ (+0.02♥)', '💕 Loves walks! (+0.02♥)'];
+            notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
+          }
         }}
       >
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>

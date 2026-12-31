@@ -62,6 +62,7 @@ import {
 import { isNetworkReachable } from './services/chatService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
 import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
+import { flushDirtyPetHearts } from './services/petCareStore';
 import { PostcardService } from './services/postcardService';
 import { mergeStructuralState } from './state/mergeState';
 import { useChannels } from './state/useChannels';
@@ -446,6 +447,9 @@ function PawPartyShell({
     OptimisticSync.flush(() => latestStateRef.current, {
       ignoreIsOfflineFlag: probeWhenOffline,
     }).catch(() => {});
+    if (cur.profile.userId) {
+      flushDirtyPetHearts(cur.profile.userId).catch(() => {});
+    }
   };
 
   useEffect(() => {

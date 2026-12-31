@@ -120,6 +120,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     const curPosRef = useRef({ x: initialX, y: initialY });
     const animRef = useRef<Animated.CompositeAnimation | null>(null);
     const bodyAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+    const hopAnimRef = useRef<Animated.CompositeAnimation | null>(null);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const mountedRef = useRef(true);
@@ -169,7 +170,12 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
         bodyScaleX.setValue(1);
         bodyScaleY.setValue(1);
       }
-    }, [bodyScaleX, bodyScaleY]);
+      if (hopAnimRef.current) {
+        hopAnimRef.current.stop();
+        hopAnimRef.current = null;
+        hopY.setValue(0);
+      }
+    }, [bodyScaleX, bodyScaleY, hopY]);
 
     const showBriefEmote = useCallback((symbol: string, ms = 1400) => {
       if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
@@ -180,7 +186,11 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     }, []);
 
     const triggerHop = useCallback((height = 14) => {
-      Animated.sequence([
+      if (hopAnimRef.current) {
+        hopAnimRef.current.stop();
+        hopAnimRef.current = null;
+      }
+      const anim = Animated.sequence([
         Animated.timing(hopY, {
           toValue: -height,
           duration: 160,
@@ -193,7 +203,13 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           easing: Easing.bounce,
           useNativeDriver: true,
         }),
-      ]).start();
+      ]);
+      hopAnimRef.current = anim;
+      anim.start(({ finished }) => {
+        if (finished && hopAnimRef.current === anim) {
+          hopAnimRef.current = null;
+        }
+      });
     }, [hopY]);
 
     const triggerStretch = useCallback(() => {

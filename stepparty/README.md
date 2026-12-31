@@ -27,6 +27,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.133 (QA Hardening for Coalesced Pet Care Sync & Animation Queue):**
+  - **Hydration & feed serialization (`petCareStore.ts`):** Shared `hydratePromise` in `ensureHydrated()` and awaited it inside `flushDirtyPetHearts()` so cold-start reconnect flushes never miss persisted `dirty: true` pokes; serialized `feedPetUnified()` behind any in-flight `inFlightSyncByPet` promise and preserved `dirty: true` on offline/failed pre-feed syncs; used exact snapshot reference comparison (`cur === snap`) when clearing `dirty`.
+  - **Unmount & cap/max polish (`PetCareDialog.tsx`):** Guarded `setPopText('')` with `mountedRef.current` during unmount cleanup and stopped cheer animation immediately on the exact tap reaching max hearts or daily cap.
+- **Content v1.132 (Animation-Only Queue + Single Coalesced Pet Heart Sync):**
+  - **Eliminated poke replay queue (`petCareStore.ts`, `App.tsx`, `bannerOverrideService.ts`):** Removed `pendingNativePokes` / `runDripStep` (which previously replayed N individual `PawPartyBridge.pokePet()` bridge calls). Pokes now update local state synchronously (0ms), persist to KV, and flush as **1 single coalesced Firestore `updateDoc`** (`petHearts.<petId>`) followed by 1 `loadGachaData()` refresh (automatically claiming 5♥ souvenirs, retrying offline pokes on reconnect/foreground, and no longer triggering native's 1.2s gacha draw settle delay).
+  - **Animation-only queue (`PetCareDialog.tsx`, `FriendVisitDialog.tsx`):** Queues strictly visual bounce/pop animations while state updates synchronously; empties the animation queue and stops immediately when the user stops tapping (200ms idle), reaches cap/max/3-pat cheer, or closes the dialog. Throttled rapid poke toasts in `PetCareDialog` (400ms).
+  - **Tracked hop animations (`PetParkPane.tsx`):** Tracked `hopAnimRef` so rapid pet taps cleanly replace any running hop animation instead of stacking overlapping `hopY` sequences.
 - **Content v1.131 (Background/Close Flush Safety for Pet Care Store):**
   - Added `AppState` background/inactive listener in `petCareStore.ts` to immediately flush any debounced KV overlay writes and undripped `pokePet()` calls (`flushPendingPokes(undefined, true)`) so rapid taps are never lost if the user backgrounds or swipes away the app right after poking.
 - **Content v1.130 (Instant Close After Rapid Pet Cheering — Eliminated Post-Tap Bridge/Render Queue):**

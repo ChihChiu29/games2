@@ -326,7 +326,8 @@ export async function drawFromBanner(
 
   drawInFlight = true;
   try {
-    // Wait for any 600ms debounced native poke/feed/pin saveGachaUserState() to flush first
+    // Wait only if a native gacha mutation (feed/gift/pin) fired in the last 1.2s;
+    // pet pokes now coalesce directly to `petHearts.*` and never block gacha draws.
     await waitForNativeGachaSettle(1200);
 
     const docPath = `users/${uid}/gacha/state`;

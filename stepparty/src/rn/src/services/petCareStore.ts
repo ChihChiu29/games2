@@ -16,6 +16,7 @@ export interface LocalPetHeartOverride {
   pokedTodayDate: string;
   pokedTodayGain: number;
   updatedAtMs: number;
+  dirty?: boolean;
 }
 
 interface LocalFoodPending {
@@ -31,93 +32,123 @@ interface PersistedOverlay {
 
 let overlay: PersistedOverlay = { pets: {}, foods: {} };
 let hydrated = false;
-let hydrating = false;
+let hydratePromise: Promise<void> | null = null;
 let version = 0;
+let lastKnownUid = '';
 const listeners = new Set<() => void>();
-const pendingNativePokes: Record<string, number> = {};
-let pokeFlushTimer: ReturnType<typeof setTimeout> | null = null;
-let pokeDripTimer: ReturnType<typeof setTimeout> | null = null;
+const inFlightSyncByPet = new Map<string, Promise<unknown>>();
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
-const POKE_NATIVE_IDLE_MS = 450;
-const POKE_DRIP_INTERVAL_MS = 40;
+const SYNC_DEBOUNCE_MS = 350;
 const PERSIST_DEBOUNCE_MS = 350;
 
-function runDripStep(): void {
-  pokeDripTimer = null;
-  const ids = Object.keys(pendingNativePokes);
-  for (const id of ids) {
-    const remaining = pendingNativePokes[id] ?? 0;
-    if (remaining <= 0) {
-      delete pendingNativePokes[id];
-      continue;
-    }
-    if (remaining === 1) {
-      delete pendingNativePokes[id];
-    } else {
-      pendingNativePokes[id] = remaining - 1;
-    }
-    PawPartyBridge.pokePet(id);
-    // Yield back to the JS event loop between native pokes so closing a dialog
-    // or tapping any button NEVER waits behind a burst of native bridge calls.
-    if (Object.keys(pendingNativePokes).length > 0) {
-      pokeDripTimer = setTimeout(runDripStep, POKE_DRIP_INTERVAL_MS);
-    }
-    return;
+/**
+ * Flush all dirty (unsynced) pet heart states as a SINGLE coalesced Firestore `updateDoc`
+ * call (never replaying N individual `pokePet` bridge calls), then refresh native's
+ * in-memory `gachaState` once via `loadGachaData()` (which also claims any 5♥ souvenir).
+ */
+export async function flushDirtyPetHearts(
+  uidOverride?: string,
+  targetPetId?: string,
+): Promise<boolean> {
+  if (syncTimer && !targetPetId) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
   }
+  const uid = (uidOverride || lastKnownUid || '').trim();
+  if (!uid || !PlatformBridge.isAvailable()) return false;
+  lastKnownUid = uid;
+
+  // Ensure any persisted `dirty: true` pokes from a prior offline/killed session are hydrated first
+  await ensureHydrated();
+
+  const dirtyEntries: [string, LocalPetHeartOverride][] = [];
+  if (targetPetId) {
+    const ov = overlay.pets[targetPetId];
+    if (ov?.dirty && !inFlightSyncByPet.has(targetPetId)) {
+      dirtyEntries.push([targetPetId, ov]);
+    }
+  } else {
+    for (const [id, ov] of Object.entries(overlay.pets)) {
+      if (ov?.dirty && !inFlightSyncByPet.has(id)) {
+        dirtyEntries.push([id, ov]);
+      }
+    }
+  }
+  if (dirtyEntries.length === 0) return false;
+
+  const nowMs = Date.now();
+  const updates: Record<string, unknown> = { updatedAt: nowMs };
+  const snapshotByPet: Record<string, LocalPetHeartOverride> = {};
+  for (const [id, ov] of dirtyEntries) {
+    snapshotByPet[id] = ov;
+    updates[`petHearts.${id}`] = {
+      hearts: ov.hearts,
+      lastUpdatedMs: ov.updatedAtMs,
+      pokedTodayDate: ov.pokedTodayDate,
+      pokedTodayGain: ov.pokedTodayGain,
+    };
+  }
+
+  let needsReschedule = false;
+  let runSync!: Promise<boolean>;
+  runSync = (async (): Promise<boolean> => {
+    try {
+      await PlatformBridge.fs.updateDoc(`users/${uid}/gacha/state`, updates);
+      const nextPets = { ...overlay.pets };
+      let changed = false;
+      for (const [id, snap] of Object.entries(snapshotByPet)) {
+        const cur = nextPets[id];
+        if (cur === snap) {
+          nextPets[id] = { ...cur, dirty: false };
+          changed = true;
+        } else if (cur?.dirty) {
+          // User tapped again while the write was in flight -> schedule one more coalesced write
+          needsReschedule = true;
+        }
+      }
+      if (changed) {
+        overlay = { ...overlay, pets: nextPets };
+        persistSoon();
+      }
+      // Refresh native in-memory gachaState ONCE (also claims 5♥ souvenirs automatically)
+      PawPartyBridge.loadGachaData();
+      return true;
+    } catch {
+      // Offline or transient network error: keep `dirty: true` in KV for reconnect flush
+      return false;
+    } finally {
+      for (const id of Object.keys(snapshotByPet)) {
+        if (inFlightSyncByPet.get(id) === runSync) {
+          inFlightSyncByPet.delete(id);
+        }
+      }
+      if (needsReschedule) {
+        scheduleCoalescedSync();
+      }
+    }
+  })();
+
+  for (const id of Object.keys(snapshotByPet)) {
+    inFlightSyncByPet.set(id, runSync);
+  }
+  return runSync;
+}
+
+function scheduleCoalescedSync(): void {
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    flushDirtyPetHearts().catch(() => {});
+  }, SYNC_DEBOUNCE_MS);
 }
 
 /**
- * Flush any queued native pokePet() calls cleanly in the background.
- * - Default (non-blocking): drips one poke per tick so UI touches (e.g. closing
- *   PetCareDialog immediately after rapid taps) are NEVER blocked.
- * - `immediate = true` (used right before feedPet for strict ordering, or on
- *   AppState background/inactive): sends synchronously for `petId` (or all pets
- *   when `petId` is omitted).
+ * Compatibility helper called on dialog unmount to immediately fire a single
+ * coalesced sync without blocking UI or replaying N bridge calls.
  */
-export function flushPendingPokes(petId?: string, immediate = false): void {
-  if (immediate) {
-    const ids = petId
-      ? pendingNativePokes[petId]
-        ? [petId]
-        : []
-      : Object.keys(pendingNativePokes);
-    for (const id of ids) {
-      const count = pendingNativePokes[id] ?? 0;
-      if (count <= 0) continue;
-      delete pendingNativePokes[id];
-      for (let i = 0; i < count; i++) {
-        PawPartyBridge.pokePet(id);
-      }
-    }
-    if (Object.keys(pendingNativePokes).length === 0) {
-      if (pokeFlushTimer) {
-        clearTimeout(pokeFlushTimer);
-        pokeFlushTimer = null;
-      }
-      if (pokeDripTimer) {
-        clearTimeout(pokeDripTimer);
-        pokeDripTimer = null;
-      }
-    }
-    return;
-  }
-  if (pokeFlushTimer) {
-    clearTimeout(pokeFlushTimer);
-    pokeFlushTimer = null;
-  }
-  if (!pokeDripTimer && Object.keys(pendingNativePokes).length > 0) {
-    pokeDripTimer = setTimeout(runDripStep, 60);
-  }
-}
-
-function schedulePokeFlush(): void {
-  if (pokeFlushTimer) clearTimeout(pokeFlushTimer);
-  pokeFlushTimer = setTimeout(() => {
-    pokeFlushTimer = null;
-    if (!pokeDripTimer && Object.keys(pendingNativePokes).length > 0) {
-      runDripStep();
-    }
-  }, POKE_NATIVE_IDLE_MS);
+export function flushPendingPokes(petId?: string): void {
+  flushDirtyPetHearts(undefined, petId).catch(() => {});
 }
 
 function notifyAll() {
@@ -179,57 +210,60 @@ function persistSoon() {
   }, PERSIST_DEBOUNCE_MS);
 }
 
-// Flush debounced KV overlay & any undripped native pokes immediately if the app
+// Flush debounced KV overlay & trigger a single coalesced Firestore write if the app
 // backgrounds or goes inactive so no rapid-tap hearts are ever lost on swipe-close.
 AppState?.addEventListener?.('change', nextState => {
   if (nextState !== 'active') {
     flushPersistNow();
-    flushPendingPokes(undefined, true);
+    flushDirtyPetHearts().catch(() => {});
   }
 });
 
-async function ensureHydrated() {
-  if (hydrated || hydrating) return;
+async function ensureHydrated(): Promise<void> {
+  if (hydrated) return;
+  if (hydratePromise) return hydratePromise;
   if (!PlatformBridge.isAvailable()) {
     hydrated = true;
     return;
   }
-  hydrating = true;
-  try {
-    const raw = await PlatformBridge.kv.get(KV_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedOverlay>;
-      const now = Date.now();
-      const nextPets: Record<string, LocalPetHeartOverride> = { ...overlay.pets };
-      if (parsed.pets && typeof parsed.pets === 'object') {
-        for (const [id, ov] of Object.entries(parsed.pets)) {
-          if (ov && typeof ov.hearts === 'number' && now - (ov.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
-            const cur = nextPets[id];
-            if (!cur || ov.hearts > cur.hearts) {
-              nextPets[id] = ov;
+  hydratePromise = (async () => {
+    try {
+      const raw = await PlatformBridge.kv.get(KV_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedOverlay>;
+        const now = Date.now();
+        const nextPets: Record<string, LocalPetHeartOverride> = { ...overlay.pets };
+        if (parsed.pets && typeof parsed.pets === 'object') {
+          for (const [id, ov] of Object.entries(parsed.pets)) {
+            if (ov && typeof ov.hearts === 'number' && now - (ov.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
+              const cur = nextPets[id];
+              if (!cur || ov.hearts > cur.hearts) {
+                nextPets[id] = ov;
+              }
             }
           }
         }
-      }
-      const nextFoods: Record<string, LocalFoodPending> = { ...overlay.foods };
-      if (parsed.foods && typeof parsed.foods === 'object') {
-        for (const [id, fp] of Object.entries(parsed.foods)) {
-          if (fp && typeof fp.consumed === 'number' && fp.consumed > 0 && now - (fp.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
-            if (!nextFoods[id]) {
-              nextFoods[id] = fp;
+        const nextFoods: Record<string, LocalFoodPending> = { ...overlay.foods };
+        if (parsed.foods && typeof parsed.foods === 'object') {
+          for (const [id, fp] of Object.entries(parsed.foods)) {
+            if (fp && typeof fp.consumed === 'number' && fp.consumed > 0 && now - (fp.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
+              if (!nextFoods[id]) {
+                nextFoods[id] = fp;
+              }
             }
           }
         }
+        overlay = { pets: nextPets, foods: nextFoods };
+        notifyAll();
       }
-      overlay = { pets: nextPets, foods: nextFoods };
-      notifyAll();
+    } catch {
+      // ignore corrupt kv
+    } finally {
+      hydrated = true;
+      hydratePromise = null;
     }
-  } catch {
-    // ignore corrupt kv
-  } finally {
-    hydrated = true;
-    hydrating = false;
-  }
+  })();
+  return hydratePromise;
 }
 
 /**
@@ -360,6 +394,10 @@ export function pokePetUnified(
   const nextHearts = Math.max(0, Math.min(MAX_HEARTS, Math.round((base + gained) * 1000) / 1000));
   const nextTodayGain = Math.round((priorTodayGain + gained) * 1000) / 1000;
 
+  const uid = (state.profile.userId || '').trim();
+  if (uid) lastKnownUid = uid;
+  const useCoalescedFs = PlatformBridge.isAvailable() && Boolean(uid);
+
   overlay = {
     ...overlay,
     pets: {
@@ -369,15 +407,20 @@ export function pokePetUnified(
         pokedTodayDate: today,
         pokedTodayGain: nextTodayGain,
         updatedAtMs: Date.now(),
+        dirty: useCoalescedFs,
       },
     },
   };
   notifyAll();
   persistSoon();
 
-  // Queue native persistence so rapid taps count 100% immediately without mid-tap bridge storms
-  pendingNativePokes[petId] = (pendingNativePokes[petId] ?? 0) + 1;
-  schedulePokeFlush();
+  // Coalesce into ONE Firestore updateDoc after tapping pauses (zero replay queue).
+  // Fallback to direct native pokePet only on legacy pre-v4.31 shells without PlatformBridge.
+  if (useCoalescedFs) {
+    scheduleCoalescedSync();
+  } else {
+    PawPartyBridge.pokePet(petId);
+  }
 
   return {
     gained,
@@ -416,15 +459,23 @@ export function feedPetUnified(
       ? prevFood.consumed + 1
       : 1;
 
+  const uid = (state.profile.userId || '').trim();
+  if (uid) lastKnownUid = uid;
+  const preFeedDirty = prevOv?.dirty ? prevOv : null;
+  const fedEntry: LocalPetHeartOverride = {
+    hearts: nextHearts,
+    pokedTodayDate: prevOv?.pokedTodayDate ?? today,
+    pokedTodayGain: prevOv?.pokedTodayDate === today ? prevOv.pokedTodayGain : 0,
+    updatedAtMs: Date.now(),
+    // Keep dirty=true if unsynced pokes existed until pre-feed sync succeeds (prevents
+    // losing poke hearts when offline or if pre-feed updateDoc fails).
+    dirty: Boolean(preFeedDirty),
+  };
+
   overlay = {
     pets: {
       ...overlay.pets,
-      [petId]: {
-        hearts: nextHearts,
-        pokedTodayDate: prevOv?.pokedTodayDate ?? today,
-        pokedTodayGain: prevOv?.pokedTodayDate === today ? prevOv.pokedTodayGain : 0,
-        updatedAtMs: Date.now(),
-      },
+      [petId]: fedEntry,
     },
     foods: {
       ...overlay.foods,
@@ -438,10 +489,49 @@ export function feedPetUnified(
   notifyAll();
   persistSoon();
 
-  // Flush any queued pokes first so native ordering matches local overlay
-  flushPendingPokes(petId, true);
-  // Fire native persistence in background (never blocks UI)
-  PawPartyBridge.feedPet(petId, foodId);
+  // Serialize behind any in-flight coalesced sync for this pet so an older updateDoc
+  // can never overwrite the post-feed heart count backwards.
+  const priorSync = inFlightSyncByPet.get(petId);
+  if (priorSync || (preFeedDirty && uid && PlatformBridge.isAvailable() && !state.isOffline)) {
+    let feedChain!: Promise<void>;
+    feedChain = (async () => {
+      if (priorSync) {
+        await priorSync.catch(() => {});
+      }
+      if (preFeedDirty && uid && PlatformBridge.isAvailable() && !state.isOffline) {
+        try {
+          await PlatformBridge.fs.updateDoc(`users/${uid}/gacha/state`, {
+            [`petHearts.${petId}`]: {
+              hearts: preFeedDirty.hearts,
+              lastUpdatedMs: preFeedDirty.updatedAtMs,
+              pokedTodayDate: preFeedDirty.pokedTodayDate,
+              pokedTodayGain: preFeedDirty.pokedTodayGain,
+            },
+            updatedAt: Date.now(),
+          });
+          if (overlay.pets[petId] === fedEntry) {
+            overlay = {
+              ...overlay,
+              pets: { ...overlay.pets, [petId]: { ...fedEntry, dirty: false } },
+            };
+            persistSoon();
+          }
+          PawPartyBridge.loadGachaData();
+        } catch {
+          // Keep dirty=true on fedEntry so reconnect flush reconciles the higher heart count
+        }
+      }
+      PawPartyBridge.feedPet(petId, foodId);
+    })().finally(() => {
+      if (inFlightSyncByPet.get(petId) === feedChain) {
+        inFlightSyncByPet.delete(petId);
+      }
+    });
+    inFlightSyncByPet.set(petId, feedChain);
+  } else {
+    // Fire native persistence in background (never blocks UI)
+    PawPartyBridge.feedPet(petId, foodId);
+  }
 
   return { nextHearts };
 }

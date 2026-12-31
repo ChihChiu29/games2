@@ -24,14 +24,21 @@ interface GlobalHeaderProps {
 export function GlobalHeader({ state }: GlobalHeaderProps) {
   const lang = state.language;
   const theme = getUiTheme();
+  const isDarkGlass = theme === 'darkglass';
   const isSketch = theme === 'sketch';
   const isClassic = theme === 'classic';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
-  const isDark = isCelestial;
+  const isDark = isCelestial || isDarkGlass;
 
-  const pillThemeStyle = isClassic
+  const pillThemeStyle = isDarkGlass
+    ? {
+        backgroundColor: 'rgba(28, 40, 68, 0.76)',
+        borderColor: 'rgba(186, 214, 255, 0.28)',
+        borderWidth: 1.25,
+      }
+    : isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
     : isSketch
       ? {
@@ -69,6 +76,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
     <View
       style={[
         headerStyles.bar,
+        isDarkGlass && {
+          backgroundColor: 'rgba(12, 18, 36, 0.84)',
+          borderBottomColor: 'rgba(186, 214, 255, 0.22)',
+          borderBottomWidth: 1.25,
+        },
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
           backgroundColor: '#FFFFFF',
@@ -106,6 +118,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <View
           style={[
             headerStyles.appIcon,
+            isDarkGlass && {
+              backgroundColor: 'rgba(30, 44, 76, 0.86)',
+              borderColor: 'rgba(186, 214, 255, 0.36)',
+              borderWidth: 1.5,
+            },
             isSketch && {
               backgroundColor: '#FDE97A',
               borderColor: '#483D6B',

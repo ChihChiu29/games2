@@ -308,14 +308,18 @@ export function WeeklyRecapDialog({
 /* ── Foraged Snacks Discovery Dialog ─────────────────────────────────────── */
 export function ForageDropsDialog({
   state,
+  drops,
   allUnlockedSkins,
   onClose,
 }: {
   state: PawPartyState;
+  drops?: PawPartyState['recentForageDrops'];
   allUnlockedSkins: GachaSkin[];
   onClose: () => void;
 }) {
   const lang = state.language;
+  const items = drops ?? state.recentForageDrops ?? [];
+  if (items.length === 0) return null;
   return (
     <AppDialog
       icon="🍓"
@@ -330,7 +334,7 @@ export function ForageDropsDialog({
         </TouchableOpacity>
       }
     >
-      {(state.recentForageDrops ?? []).map((d, idx) => {
+      {items.map((d, idx) => {
         const sk = allUnlockedSkins.find(s => s.id === d.skinId);
         const fName = foodDisplayName(lang, d);
         return (
@@ -363,12 +367,16 @@ export function ForageDropsDialog({
 /* ── Social Inbox Dialog ─────────────────────────────────────────────────── */
 export function SocialInboxDialog({
   state,
+  events,
   onClose,
 }: {
   state: PawPartyState;
+  events?: PawPartyState['incomingSocialEvents'];
   onClose: () => void;
 }) {
   const lang = state.language;
+  const items = events ?? state.incomingSocialEvents ?? [];
+  if (items.length === 0) return null;
   return (
     <AppDialog
       icon="🎉"
@@ -383,7 +391,7 @@ export function SocialInboxDialog({
         </TouchableOpacity>
       }
     >
-      {state.incomingSocialEvents.map(ev => {
+      {items.map(ev => {
         const food = ev.foodId ? state.foodCatalog.find(f => f.id === ev.foodId) : null;
         return (
           <View key={ev.id} style={styles.eventRow}>

@@ -1,6 +1,7 @@
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinComment, BulletinPost, PawPartyState, PostcardData } from '../types';
+import { readLocalFileAsBase64 } from './postcardService';
 
 const MAX_POST_LENGTH = 280;
 const MAX_POSTS_PER_ROOM = 500;
@@ -83,10 +84,24 @@ export const ChatService = {
     const effectiveCardId = attachedCard?.id ?? attachedPostcardId;
     if ((!trimmed && !effectiveCardId) || !roomId || !selfUid) return false;
 
-    // Delegate to native if: pre-v4.31 shell, newly created card not yet hydrated into JS, or local-disk WebP needs hydration
+    // If PlatformBridge is available and the card has a local-disk WebP without photoBase64,
+    // hydrate it directly in JS so we write via PlatformBridge.fs.setDoc (which has a real timeout)
+    // instead of native PawPartyBridge.postBulletin (which can hang indefinitely on a stale Firestore channel).
+    let hydratedPhotoBase64: string | null = attachedCard?.photoBase64 ?? null;
+    if (
+      PlatformBridge.isAvailable() &&
+      attachedCard &&
+      !hydratedPhotoBase64 &&
+      attachedCard.localPhotoPath
+    ) {
+      hydratedPhotoBase64 = await readLocalFileAsBase64(attachedCard.localPhotoPath);
+    }
+
+    // Delegate to native only if: pre-v4.31 shell, card metadata not yet hydrated into JS,
+    // or JS local-file read failed to hydrate a localPhotoPath card.
     const needsNativeHydration = Boolean(
       (attachedPostcardId && !attachedCard) ||
-        (attachedCard && !attachedCard.photoBase64 && attachedCard.localPhotoPath),
+        (attachedCard && !hydratedPhotoBase64 && attachedCard.localPhotoPath),
     );
     if (!PlatformBridge.isAvailable() || needsNativeHydration) {
       if (state.isOffline) {
@@ -97,7 +112,17 @@ export const ChatService = {
       if (!online) {
         throw new Error('Offline');
       }
-      return await PawPartyBridge.postBulletin(trimmed, effectiveCardId ?? null, mentionedUserIds);
+      let nativeTimer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        return await Promise.race([
+          PawPartyBridge.postBulletin(trimmed, effectiveCardId ?? null, mentionedUserIds),
+          new Promise<boolean>((_, reject) => {
+            nativeTimer = setTimeout(() => reject(new Error('Native postBulletin timeout')), 15_000);
+          }),
+        ]);
+      } finally {
+        if (nativeTimer) clearTimeout(nativeTimer);
+      }
     }
     if (state.isOffline) {
       throw new Error('Offline');
@@ -139,7 +164,7 @@ export const ChatService = {
         messengerFrame2Url: attachedCard.messengerFrame2Url ?? null,
         frameThemeId: attachedCard.frameThemeId,
         souvenirImageUrl: attachedCard.souvenirImageUrl ?? null,
-        photoBase64: attachedCard.photoBase64 ?? null,
+        photoBase64: hydratedPhotoBase64,
         message: attachedCard.message || '',
         isSouvenir: Boolean(attachedCard.isSouvenir),
         isBaked: Boolean(attachedCard.isBaked),

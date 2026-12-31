@@ -332,12 +332,14 @@ export function PostcardComposerDialog({
   state,
   allUnlockedSkins,
   mode = 'inventory',
+  initialPhotoBase64 = null,
   onMomentPostcardCreated,
   onClose,
 }: {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   mode?: 'inventory' | 'moment';
+  initialPhotoBase64?: string | null;
   onMomentPostcardCreated?: (postcardId: string) => void;
   onClose: () => void;
 }) {
@@ -345,32 +347,43 @@ export function PostcardComposerDialog({
   const isZh = lang === 'zh';
   const notify = useNotify();
 
+  // Include ALL owned pets (both Walk Squad / Lead pets and resting pets) + starters, deduped by id,
+  // with currently equipped Walk Squad pets prioritized at the front.
   const walkingIds = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
-  const rawMessengers = [
-    ...allUnlockedSkins
-      .filter(s => !walkingIds.includes(s.id))
-      .map(s => ({ id: s.id, label: petDisplayName(lang, s), frame1Url: s.frame1Url, frame2Url: s.frame2Url })),
-    ...state.starterPresets
-      .filter(s => !walkingIds.includes(s.id))
-      .map(s => ({
-        id: s.id,
-        label: lang === 'ko' ? (s.labelKo || petDisplayName('ko', { id: s.id, nameEn: s.labelEn || s.label, nameZh: s.label })) : lang === 'en' ? (s.labelEn || s.label) : s.label,
-        frame1Url: null,
-        frame2Url: null,
-      })),
+  const seenMessengerIds = new Set<string>();
+  const allCandidates: { id: string; label: string; frame1Url: string | null; frame2Url: string | null }[] = [];
+  for (const s of allUnlockedSkins) {
+    if (seenMessengerIds.has(s.id)) continue;
+    seenMessengerIds.add(s.id);
+    allCandidates.push({
+      id: s.id,
+      label: petDisplayName(lang, s),
+      frame1Url: s.frame1Url,
+      frame2Url: s.frame2Url,
+    });
+  }
+  for (const s of state.starterPresets) {
+    if (seenMessengerIds.has(s.id)) continue;
+    seenMessengerIds.add(s.id);
+    allCandidates.push({
+      id: s.id,
+      label:
+        lang === 'ko'
+          ? s.labelKo || petDisplayName('ko', { id: s.id, nameEn: s.labelEn || s.label, nameZh: s.label })
+          : lang === 'en'
+            ? s.labelEn || s.label
+            : s.label,
+      frame1Url: null,
+      frame2Url: null,
+    });
+  }
+  const messengerCandidates = [
+    ...allCandidates.filter(c => walkingIds.includes(c.id)),
+    ...allCandidates.filter(c => !walkingIds.includes(c.id)),
   ];
-  const messengerCandidates =
-    rawMessengers.length > 0
-      ? rawMessengers
-      : state.starterPresets.map(s => ({
-          id: s.id,
-          label: lang === 'ko' ? (s.labelKo || petDisplayName('ko', { id: s.id, nameEn: s.labelEn || s.label, nameZh: s.label })) : lang === 'en' ? (s.labelEn || s.label) : s.label,
-          frame1Url: null,
-          frame2Url: null,
-        }));
 
   const [messengerId, setMessengerId] = useState(messengerCandidates[0]?.id ?? 'shiba');
-  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(initialPhotoBase64);
   const [cropTransform, setCropTransform] = useState({ zoom: 1, panX: 0, panY: 0 });
   const [isDraggingCrop, setIsDraggingCrop] = useState(false);
   const [message, setMessage] = useState('');

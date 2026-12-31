@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PostcardView } from '../../components/PostcardView';
 import { SurfaceCard } from '../../components/ui';
 import { useDialog } from '../../dialogs/DialogHost';
@@ -56,66 +56,117 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
     { id: 'friends', label: t3(lang, '✉️ Friends', '✉️ 好友', '✉️ 친구'), count: counts.friends },
   ];
 
-  return (
-    <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
-      <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-        <Text style={styles.mutedText}>
-          {t3(
-            lang,
-            `${ownedPostcards.length} remaining · Tap any to send`,
-            `剩餘 ${ownedPostcards.length} 張 · 點擊可直接寄給好友`,
-            `보유 ${ownedPostcards.length}장 · 탭해서 친구에게 보내기`,
-          )}
-        </Text>
-        <TouchableOpacity
-          style={styles.smallPrimaryBtn}
+  const renderPostcardItem = useCallback(
+    ({ item: { card: pc, inTransit } }: { item: { card: PostcardData; inTransit: boolean } }) => {
+      const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
+      return (
+        <SurfaceCard
+          style={{ marginBottom: 10 }}
           onPress={() =>
             dialog.openDialog({
-              id: 'postcard_composer',
+              id: `postcard_view_${pc.id}`,
               render: (close, live) => (
-                <PostcardComposerDialog
-                  state={live ?? state}
-                  allUnlockedSkins={allUnlockedSkins}
-                  mode="inventory"
-                  onClose={close}
-                />
+                <PostcardViewerDialog card={pc} state={live ?? state} onClose={close} />
               ),
             })
           }
         >
-          <Text style={styles.primaryBtnText}>
-            ✨ {t3(lang, 'Create', '製作', '만들기')}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.playerName} numberOfLines={1}>
+              {inTransit
+                ? t3(
+                    lang,
+                    `✈️ In transit to ${pc.toDisplayName}`,
+                    `✈️ 寄送中給 ${pc.toDisplayName}`,
+                    `✈️ ${pc.toDisplayName}님께 배송 중`,
+                  )
+                : pc.isSouvenir
+                  ? t3(lang, '⭐ 5♥ Souvenir', '⭐ 5♥ 專屬紀念', '⭐ 5♥ 기념 엽서')
+                  : pc.fromUserId === myUid
+                    ? t3(lang, '🎨 Created by Me', '🎨 我的創作', '🎨 내가 만든 엽서')
+                    : `✉️ ${pc.fromDisplayName}`}
+              {isPinned ? ' 📌' : ''}
+            </Text>
+            <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, lang)}</Text>
+          </View>
+          <PostcardView postcard={pc} mode="card" isZh={isZh} />
+        </SurfaceCard>
+      );
+    },
+    [state, lang, isZh, myUid, dialog],
+  );
 
-      {/* Postcard Inventory filter bar */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginBottom: 10 }}
-        contentContainerStyle={{ gap: 6 }}
-      >
-        {filterChips.map(ch => {
-          const active = filter === ch.id;
-          return (
+  return (
+    <FlatList
+      data={visiblePostcards}
+      keyExtractor={item => item.card.id}
+      renderItem={renderPostcardItem}
+      contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}
+      initialNumToRender={5}
+      maxToRenderPerBatch={4}
+      windowSize={5}
+      removeClippedSubviews
+      ListHeaderComponent={
+        <View>
+          <View style={[styles.rowBetween, { marginBottom: 8 }]}>
+            <Text style={styles.mutedText}>
+              {t3(
+                lang,
+                `${ownedPostcards.length} remaining · Tap any to send`,
+                `剩餘 ${ownedPostcards.length} 張 · 點擊可直接寄給好友`,
+                `보유 ${ownedPostcards.length}장 · 탭해서 친구에게 보내기`,
+              )}
+            </Text>
             <TouchableOpacity
-              key={ch.id}
-              style={[
-                styles.actionPill,
-                { backgroundColor: active ? COLORS.coral : '#FFF', borderWidth: 1, borderColor: active ? COLORS.coral : COLORS.border },
-              ]}
-              onPress={() => setFilter(ch.id)}
+              style={styles.smallPrimaryBtn}
+              onPress={() =>
+                dialog.openDialog({
+                  id: 'postcard_composer',
+                  render: (close, live) => (
+                    <PostcardComposerDialog
+                      state={live ?? state}
+                      allUnlockedSkins={allUnlockedSkins}
+                      mode="inventory"
+                      onClose={close}
+                    />
+                  ),
+                })
+              }
             >
-              <Text style={[styles.actionPillText, { color: active ? '#FFF' : COLORS.muted }]}>
-                {ch.label} ({ch.count})
+              <Text style={styles.primaryBtnText}>
+                ✨ {t3(lang, 'Create', '製作', '만들기')}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+          </View>
 
-      {visiblePostcards.length === 0 ? (
+          {/* Postcard Inventory filter bar */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 10 }}
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {filterChips.map(ch => {
+              const active = filter === ch.id;
+              return (
+                <TouchableOpacity
+                  key={ch.id}
+                  style={[
+                    styles.actionPill,
+                    { backgroundColor: active ? COLORS.coral : COLORS.cardSolid, borderWidth: 1, borderColor: active ? COLORS.coral : COLORS.border },
+                  ]}
+                  onPress={() => setFilter(ch.id)}
+                >
+                  <Text style={[styles.actionPillText, { color: active ? '#FFF' : COLORS.muted }]}>
+                    {ch.label} ({ch.count})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      }
+      ListEmptyComponent={
         <SurfaceCard style={{ alignItems: 'center', paddingVertical: 24 }}>
           <Text style={{ fontSize: 28 }}>✉️</Text>
           <Text style={[styles.mutedText, { textAlign: 'center', marginTop: 6 }]}>
@@ -134,45 +185,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
                 )}
           </Text>
         </SurfaceCard>
-      ) : (
-        visiblePostcards.map(({ card: pc, inTransit }) => {
-          const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
-          return (
-            <SurfaceCard
-              key={pc.id}
-              style={{ marginBottom: 10 }}
-              onPress={() =>
-                dialog.openDialog({
-                  id: `postcard_view_${pc.id}`,
-                  render: (close, live) => (
-                    <PostcardViewerDialog card={pc} state={live ?? state} onClose={close} />
-                  ),
-                })
-              }
-            >
-              <View style={styles.rowBetween}>
-                <Text style={styles.playerName} numberOfLines={1}>
-                  {inTransit
-                    ? t3(
-                        lang,
-                        `✈️ In transit to ${pc.toDisplayName}`,
-                        `✈️ 寄送中給 ${pc.toDisplayName}`,
-                        `✈️ ${pc.toDisplayName}님께 배송 중`,
-                      )
-                    : pc.isSouvenir
-                      ? t3(lang, '⭐ 5♥ Souvenir', '⭐ 5♥ 專屬紀念', '⭐ 5♥ 기념 엽서')
-                      : pc.fromUserId === myUid
-                        ? t3(lang, '🎨 Created by Me', '🎨 我的創作', '🎨 내가 만든 엽서')
-                        : `✉️ ${pc.fromDisplayName}`}
-                  {isPinned ? ' 📌' : ''}
-                </Text>
-                <Text style={styles.rawStepsText}>{formatRelativeTime(pc.createdAtMs, lang)}</Text>
-              </View>
-              <PostcardView postcard={pc} mode="card" isZh={isZh} />
-            </SurfaceCard>
-          );
-        })
-      )}
-    </ScrollView>
+      }
+    />
   );
 }

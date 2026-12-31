@@ -387,6 +387,7 @@ export function ProgressBar({
 }: ProgressBarProps) {
   const theme = getUiTheme();
   const isGlass = theme === 'glass';
+  const isDarkGlass = theme === 'darkglass';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
@@ -482,29 +483,33 @@ export function ProgressBar({
 
   if (variant === 'rail') {
     const h = height ?? (isUkiyoe || isStained ? 12 : isSketch ? 11 : 10);
-    const radius = isUkiyoe ? 3 : isStained ? 4 : isSketch ? 6 : isGlass || isCelestial ? 99 : 8;
+    const radius = isUkiyoe ? 3 : isStained ? 4 : isSketch ? 6 : isGlass || isDarkGlass || isCelestial ? 99 : 8;
     const trackBg = isUkiyoe
       ? '#EAE0CA'
       : isStained
         ? '#F2EDE2'
         : isCelestial
           ? '#08070B'
-          : isSketch
-            ? '#FFFFFF'
-            : isGlass
-              ? 'rgba(226, 212, 198, 0.55)'
-              : '#EFE3D4';
+          : isDarkGlass
+            ? 'rgba(10, 16, 34, 0.78)'
+            : isSketch
+              ? '#FFFFFF'
+              : isGlass
+                ? 'rgba(226, 212, 198, 0.55)'
+                : '#EFE3D4';
     const trackBorder = isUkiyoe
       ? '#1A2636'
       : isStained
         ? '#161824'
         : isCelestial
           ? 'rgba(245, 233, 206, 0.58)'
-          : isSketch
-            ? '#483D6B'
-            : isGlass
-              ? 'rgba(255, 255, 255, 0.85)'
-              : '#D7BEA2';
+          : isDarkGlass
+            ? 'rgba(160, 198, 255, 0.28)'
+            : isSketch
+              ? '#483D6B'
+              : isGlass
+                ? 'rgba(255, 255, 255, 0.85)'
+                : '#D7BEA2';
     const color = fillColor ?? COLORS.coral;
     const useGradient = isSketch || isCelestial || isUkiyoe || isStained;
 
@@ -648,22 +653,26 @@ export function ProgressBar({
       ? '#F2EDE2'
       : isCelestial
         ? '#08070B'
-        : isSketch
-          ? '#FFFFFF'
-          : isGlass
-            ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
-            : (isGoal ? '#F3E5CC' : COLORS.track);
+        : isDarkGlass
+          ? 'rgba(10, 16, 34, 0.78)'
+          : isSketch
+            ? '#FFFFFF'
+            : isGlass
+              ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
+              : (isGoal ? '#F3E5CC' : COLORS.track);
   const trackBorder = isUkiyoe
     ? '#1A2636'
     : isStained
       ? '#161824'
       : isCelestial
         ? 'rgba(245, 233, 206, 0.58)'
-        : isSketch
-          ? '#483D6B'
-          : isGlass
-            ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
-            : (isGoal ? '#E5CFA8' : '#E2D2BF');
+        : isDarkGlass
+          ? 'rgba(160, 198, 255, 0.28)'
+          : isSketch
+            ? '#483D6B'
+            : isGlass
+              ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
+              : (isGoal ? '#E5CFA8' : '#E2D2BF');
   const color = fillColor ?? (isGoal ? COLORS.gold : COLORS.coral);
   const useGradient = isSketch || isCelestial || isUkiyoe || isStained;
 

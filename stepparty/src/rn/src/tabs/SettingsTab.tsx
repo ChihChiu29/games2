@@ -230,6 +230,11 @@ export function SettingsTab({
               toast: t3(lang, 'Switched to Warm Glass', '已切換至暖光玻璃風格', '웜 글래스 테마로 변경됨'),
             },
             {
+              key: 'darkglass' as UiTheme,
+              label: t3(lang, '🌙 Night Glass', '🌙 暗夜玻璃', '🌙 나이트글래스'),
+              toast: t3(lang, 'Switched to Dark Night Glass', '已切換至暗夜玻璃風格', '다크 나이트 글래스 테마로 변경됨'),
+            },
+            {
               key: 'classic' as UiTheme,
               label: t3(lang, '☀️ Classic', '☀️ 經典', '☀️ 클래식'),
               toast: t3(lang, 'Switched to Classic', '已切換至經典風格', '클래식 테마로 변경됨'),

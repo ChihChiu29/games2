@@ -319,7 +319,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               >
                 <View style={styles.rowBetween}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.espresso }}>
-                    🔴 🟡 🟢 🔵 {t3(lang, 'Next Ticket', '距離下張券', '다음 티켓')}
+                    🎟️ {t3(lang, 'Next Ticket', '距離下張券', '다음 티켓')}
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: '900', color: COLORS.coral }}>
                     {fmtNum(activeStepsIntoTicket)} / {fmtNum(activeStepsPerDraw)}

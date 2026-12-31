@@ -28,7 +28,8 @@ function kvKey(roomId: string): string {
 // Reactive per-room in-memory cache backed by PlatformBridge.kv
 const outboxByRoom = new Map<string, PendingChatMessage[]>();
 const hydrationPromises = new Map<string, Promise<PendingChatMessage[]>>();
-const flushingRooms = new Set<string>();
+const flushingRooms = new Map<string, number>();
+const FLUSH_LOCK_STALE_MS = 45_000;
 const missingCardRetriedIds = new Set<string>();
 const listeners = new Set<() => void>();
 
@@ -171,7 +172,14 @@ export const ChatOutbox = {
 
   isFlushing(roomId: string): boolean {
     const clean = normalizeRoomId(roomId);
-    return clean ? flushingRooms.has(clean) : false;
+    if (!clean) return false;
+    const startedAt = flushingRooms.get(clean);
+    if (!startedAt) return false;
+    if (Date.now() - startedAt > FLUSH_LOCK_STALE_MS) {
+      flushingRooms.delete(clean);
+      return false;
+    }
+    return true;
   },
 
   async flush(
@@ -190,10 +198,13 @@ export const ChatOutbox = {
     ) {
       return 0;
     }
-    if (flushingRooms.has(cleanRoom)) return 0;
-    flushingRooms.add(cleanRoom);
+    const existingLock = flushingRooms.get(cleanRoom);
+    if (existingLock && Date.now() - existingLock <= FLUSH_LOCK_STALE_MS) return 0;
+    const lockToken = Date.now();
+    flushingRooms.set(cleanRoom, lockToken);
 
     let sentCount = 0;
+    let bouncedFirestoreThisFlush = false;
     const consumedCardIdsThisFlush = new Set<string>();
     try {
       const initial = await hydrateRoom(cleanRoom);
@@ -302,6 +313,24 @@ export const ChatOutbox = {
           outboxByRoom.set(cleanRoom, reverted);
           notifyListeners();
           await persistRoom(cleanRoom, reverted);
+
+          // If the device actually has internet but Firestore's gRPC channel is stuck in UNAVAILABLE
+          // after an offline->online transition, bounce disableNetwork -> enableNetwork once and retry.
+          if (!bouncedFirestoreThisFlush && PlatformBridge.hasRpc()) {
+            const stillOnline = await isNetworkReachable(2500);
+            if (stillOnline) {
+              bouncedFirestoreThisFlush = true;
+              try {
+                await PlatformBridge.auth.getIdToken(true);
+                await PlatformBridge.call('fs.disableNetwork');
+                await new Promise(r => setTimeout(r, 150));
+                await PlatformBridge.call('fs.enableNetwork');
+                continue;
+              } catch {
+                // fall through and break
+              }
+            }
+          }
           break;
         }
       }
@@ -311,7 +340,9 @@ export const ChatOutbox = {
       }
       return sentCount;
     } finally {
-      flushingRooms.delete(cleanRoom);
+      if (flushingRooms.get(cleanRoom) === lockToken) {
+        flushingRooms.delete(cleanRoom);
+      }
     }
   },
 };

@@ -92,6 +92,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
   }, [lines, staggerIndex]);
 
   const uiTheme = getUiTheme();
+  const isDarkGlass = uiTheme === 'darkglass';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
   const isStained = uiTheme === 'stained';
@@ -101,6 +102,10 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
     <View
       style={[
         styles.bubble,
+        isDarkGlass && {
+          backgroundColor: 'rgba(14, 22, 42, 0.72)',
+          borderColor: 'rgba(155, 195, 255, 0.22)',
+        },
         isCelestial && {
           backgroundColor: 'transparent',
           borderColor: 'transparent',

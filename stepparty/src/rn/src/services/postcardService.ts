@@ -13,7 +13,7 @@ function normalizeRoomId(raw: string): string {
  * Reads a local app-private file (`localPhotoPath`) into raw base64 (without `data:...;base64,` prefix)
  * using React Native's built-in `fetch` + `FileReader` (100% Pure OTA, zero native bridge needed).
  */
-async function readLocalFileAsBase64(localPath: string): Promise<string | null> {
+export async function readLocalFileAsBase64(localPath: string): Promise<string | null> {
   if (!localPath || typeof fetch !== 'function' || typeof FileReader === 'undefined') {
     return null;
   }

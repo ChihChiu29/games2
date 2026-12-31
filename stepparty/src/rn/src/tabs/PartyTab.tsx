@@ -39,7 +39,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
   const coopProgress = computeRoomCoopProgress(state.roomCurrent?.coopTotalRawSteps ?? 0);
   const players = state.roomCurrent?.players ?? [];
   const leaderSteps = players.reduce((m, p) => Math.max(m, p.weeklySteps), 0);
-  const maxSteps = Math.max(10_000, Math.round(leaderSteps * 1.25));
 
   const openPetCareById = (petId: string) => {
     const found =
@@ -176,7 +175,11 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
       {/* Player Race Cards */}
       {players.map((pl, idx) => {
         const isSelf = pl.userId === state.profile.userId;
-        const pct = Math.min(100, Math.max(4, Math.round((pl.weeklySteps / maxSteps) * 100)));
+        // Scale linearly: 0 steps = 0%, best player (leader) = 90%
+        const scaledPct =
+          leaderSteps > 0
+            ? Math.min(90, Math.max(0, (pl.weeklySteps / leaderSteps) * 90))
+            : 0;
         const cheered =
           state.cheeredTodayIds.includes(pl.userId) ||
           otaCheeredIds.has(pl.userId) ||
@@ -268,15 +271,15 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
 
             {/* Unified Frosted-Glass Running Track — pet parade synced directly to progress tip */}
             {(() => {
-              const minStartPct = extraCompanions.length >= 2 ? 32 : extraCompanions.length === 1 ? 24 : 16;
-              const syncedPct = Math.round(minStartPct + ((pct / 100) * (92 - minStartPct)));
+              const minStartPct = extraCompanions.length >= 2 ? 30 : extraCompanions.length === 1 ? 22 : 14;
+              const runnerPct = Math.round(minStartPct + (scaledPct / 90) * (90 - minStartPct));
               const fillColor = pl.rank === 1 ? COLORS.coral : COLORS.mint;
               const trailGlow = pl.rank === 1 ? 'rgba(240, 106, 75, 0.14)' : 'rgba(56, 184, 140, 0.14)';
               return (
                 <View style={[styles.trackArea, { marginTop: 10 }]}>
-                  {/* Runner row: pet parade right-aligned to syncedPct so feet land on the exact bar tip */}
+                  {/* Runner row: pet parade right-aligned to runnerPct so leader sits at ~90% */}
                   <View style={{ position: 'relative', minHeight: 50, justifyContent: 'flex-end' }}>
-                    <View style={{ width: `${syncedPct}%`, alignItems: 'flex-end', zIndex: 2 }}>
+                    <View style={{ width: `${runnerPct}%`, alignItems: 'flex-end', zIndex: 2 }}>
                       <TouchableOpacity
                         activeOpacity={0.75}
                         hitSlop={{ top: 6, bottom: 8, left: 6, right: 6 }}
@@ -326,11 +329,11 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                     </View>
                   </View>
 
-                  {/* Theme-aware progress rail directly beneath the pets' feet */}
+                  {/* Theme-aware progress rail directly beneath the pets' feet (0 steps = 0%, leader = 90%) */}
                   <ProgressBar
                     variant="rail"
-                    progress={syncedPct / 100}
-                    minPct={5}
+                    progress={scaledPct / 100}
+                    minPct={0}
                     fillColor={fillColor}
                   />
 
@@ -363,9 +366,6 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                             : t3(lang, '🐾 Tap pet to visit', '🐾 點寵物互動', '🐾 펫 눌러 놀러가기')}
                       </Text>
                     </TouchableOpacity>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: COLORS.muted }}>
-                      {pct}%
-                    </Text>
                   </View>
                 </View>
               );

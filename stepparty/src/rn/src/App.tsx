@@ -126,8 +126,10 @@ function PawPartyShell({
   // Sync Android system status/navigation bar colors with the active OTA theme (APK v4.36+)
   useEffect(() => {
     const barCfg =
-      uiTheme === 'celestial'
-        ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
+      uiTheme === 'darkglass'
+        ? { statusBarColor: '#0A0F1E', navBarColor: '#0C1224', lightStatusIcons: false, lightNavIcons: false }
+        : uiTheme === 'celestial'
+          ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
         : uiTheme === 'ukiyoe'
           ? { statusBarColor: '#FAF2E1', navBarColor: '#162E4A', lightStatusIcons: true, lightNavIcons: false }
           : uiTheme === 'stained'
@@ -335,6 +337,8 @@ function PawPartyShell({
             if (PlatformBridge.hasRpc()) {
               try {
                 await PlatformBridge.auth.getIdToken(true);
+                await PlatformBridge.call('fs.disableNetwork');
+                await new Promise(r => setTimeout(r, 150));
                 await PlatformBridge.call('fs.enableNetwork');
               } catch {
                 // ignore and still trigger syncSteps
@@ -342,6 +346,9 @@ function PawPartyShell({
             }
             if (cancelled || !isForeground || myGen !== generation) return;
             PawPartyBridge.syncSteps();
+            setTimeout(() => {
+              if (!cancelled && isForeground) tryFlushOutbox.current(true);
+            }, 1500);
           } finally {
             recoveryInFlightRef.current = false;
           }
@@ -560,14 +567,24 @@ function PawPartyShell({
     });
   }, [state?.profile.setupComplete, room.weeklyRecap?.weekStart]);
 
+  const dismissedSocialIdsRef = useRef<Set<string>>(new Set());
+  const dismissedForageSigRef = useRef<string>('');
+
   useEffect(() => {
     if (!state?.profile.setupComplete || gacha.recentForageDrops.length === 0) return;
+    const sig = gacha.recentForageDrops.map(d => `${d.skinId}:${d.foodId}`).join('|');
+    if (sig === dismissedForageSigRef.current) return;
+    const snapshot = [...gacha.recentForageDrops];
     dialog.openDialog({
       id: 'sys_forage_drops',
-      onDismiss: () => PawPartyBridge.dismissForageDrops(),
+      onDismiss: () => {
+        dismissedForageSigRef.current = sig;
+        PawPartyBridge.dismissForageDrops();
+      },
       render: (close, live) => (
         <ForageDropsDialog
           state={live ?? state}
+          drops={snapshot}
           allUnlockedSkins={gacha.allUnlockedSkins}
           onClose={close}
         />
@@ -577,12 +594,48 @@ function PawPartyShell({
 
   useEffect(() => {
     if (!state?.profile.setupComplete || room.incomingSocialEvents.length === 0) return;
-    dialog.openDialog({
-      id: 'sys_social_inbox',
-      onDismiss: () => PawPartyBridge.dismissSocialInbox(),
-      render: (close, live) => <SocialInboxDialog state={live ?? state} onClose={close} />,
-    });
-  }, [state?.profile.setupComplete, room.incomingSocialEvents.length]);
+    const unseen = room.incomingSocialEvents.filter(
+      ev => !dismissedSocialIdsRef.current.has(ev.id),
+    );
+    if (unseen.length === 0) return;
+
+    let cancelled = false;
+    const snapshot = [...unseen];
+    const markAllDismissed = () => {
+      for (const ev of snapshot) dismissedSocialIdsRef.current.add(ev.id);
+      PawPartyBridge.dismissSocialInbox();
+    };
+
+    const maybeShowOrSilence = async () => {
+      // If Android OS notifications are already enabled, skip the redundant in-app dialog
+      let osNotifEnabled = state.notificationsEnabled === true;
+      try {
+        const perm = await PlatformBridge.perm.getStatus();
+        if (perm && typeof perm.notifications === 'boolean') {
+          osNotifEnabled = perm.notifications;
+        }
+      } catch {
+        // fall back to state.notificationsEnabled
+      }
+      if (cancelled) return;
+      if (osNotifEnabled) {
+        markAllDismissed();
+        return;
+      }
+      dialog.openDialog({
+        id: 'sys_social_inbox',
+        onDismiss: markAllDismissed,
+        render: (close, live) => (
+          <SocialInboxDialog state={live ?? state} events={snapshot} onClose={close} />
+        ),
+      });
+    };
+
+    maybeShowOrSilence();
+    return () => {
+      cancelled = true;
+    };
+  }, [state?.profile.setupComplete, room.incomingSocialEvents]);
 
   const handlePickCustomAvatar = async () => {
     if (state && state.nativeVersionCode < 75) {
@@ -703,6 +756,77 @@ function PawPartyShell({
             height: 280,
             borderRadius: 160,
             backgroundColor: 'rgba(255, 162, 142, 0.44)',
+          }}
+        />
+      </View>
+      )}
+
+      {uiTheme === 'darkglass' && (
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+        <NativeGradient
+          colors={['#080C1A', '#0E162D', '#0B1226', '#080C18']}
+          angle={155}
+          noiseAlpha={0.04}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+        {/* Deep indigo-violet moonlit glow (top-left) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -90,
+            left: -80,
+            width: 320,
+            height: 320,
+            borderRadius: 160,
+            backgroundColor: 'rgba(116, 98, 255, 0.30)',
+          }}
+        />
+        {/* Luminous cyan-sapphire aurora glow (upper-right) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 40,
+            right: -100,
+            width: 300,
+            height: 300,
+            borderRadius: 150,
+            backgroundColor: 'rgba(56, 178, 255, 0.24)',
+          }}
+        />
+        {/* Twilight rose-magenta mist (mid-left) */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 260,
+            left: -90,
+            width: 290,
+            height: 290,
+            borderRadius: 145,
+            backgroundColor: 'rgba(232, 98, 168, 0.20)',
+          }}
+        />
+        {/* Aurora emerald-mint breeze (mid-right) */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 180,
+            right: -85,
+            width: 290,
+            height: 290,
+            borderRadius: 145,
+            backgroundColor: 'rgba(56, 218, 176, 0.20)',
+          }}
+        />
+        {/* Soft sapphire-violet glow behind floating dark-glass bottom dock */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: -90,
+            left: 30,
+            width: 320,
+            height: 280,
+            borderRadius: 160,
+            backgroundColor: 'rgba(104, 112, 255, 0.28)',
           }}
         />
       </View>

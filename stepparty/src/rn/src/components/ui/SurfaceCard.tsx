@@ -62,6 +62,7 @@ interface SurfaceCardProps {
 function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const theme = getUiTheme();
   const isGlass = theme === 'glass';
+  const isDarkGlass = theme === 'darkglass';
   const isClassic = theme === 'classic';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
@@ -74,6 +75,13 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
     case 'self':
       return styles.selfCard;
     case 'goal':
+      if (isDarkGlass) {
+        return {
+          backgroundColor: 'rgba(26, 38, 66, 0.70)',
+          borderColor: 'rgba(196, 222, 255, 0.34)',
+          borderBottomColor: 'rgba(130, 170, 235, 0.20)',
+        };
+      }
       if (isGlass) {
         return {
           backgroundColor: 'rgba(255, 250, 240, 0.62)',
@@ -124,6 +132,13 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         borderLeftColor: '#58C9A4',
       };
     case 'goalDone':
+      if (isDarkGlass) {
+        return {
+          backgroundColor: 'rgba(18, 46, 46, 0.72)',
+          borderColor: 'rgba(76, 224, 179, 0.48)',
+          borderBottomColor: 'rgba(76, 224, 179, 0.26)',
+        };
+      }
       if (isGlass) {
         return {
           backgroundColor: 'rgba(226, 255, 242, 0.64)',
@@ -174,6 +189,13 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
         borderLeftColor: '#3EC498',
       };
     case 'mention':
+      if (isDarkGlass) {
+        return {
+          backgroundColor: 'rgba(46, 42, 26, 0.74)',
+          borderColor: 'rgba(255, 209, 102, 0.56)',
+          borderWidth: 1.5,
+        };
+      }
       if (isGlass) {
         return {
           backgroundColor: 'rgba(255, 249, 230, 0.80)',
@@ -228,41 +250,49 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       };
     case 'inset':
       return {
-        backgroundColor: isUkiyoe
-          ? 'rgba(244, 234, 213, 0.90)'
-          : isStained
-            ? 'rgba(255, 253, 248, 0.78)'
-            : isCelestial
-              ? 'rgba(8, 7, 11, 0.78)'
-              : isSketch
-                ? '#F2F6FF'
-                : isClassic
-                  ? '#FAF3E9'
-                  : 'rgba(255, 252, 248, 0.54)',
-        borderColor: isUkiyoe
-          ? '#1A2636'
-          : isStained
-            ? '#161824'
-            : isCelestial
-              ? 'rgba(245, 233, 206, 0.36)'
-              : isSketch
-                ? '#483D6B'
+        backgroundColor: isDarkGlass
+          ? 'rgba(14, 21, 40, 0.64)'
+          : isUkiyoe
+            ? 'rgba(244, 234, 213, 0.90)'
+            : isStained
+              ? 'rgba(255, 253, 248, 0.78)'
+              : isCelestial
+                ? 'rgba(8, 7, 11, 0.78)'
+                : isSketch
+                  ? '#F2F6FF'
+                  : isClassic
+                    ? '#FAF3E9'
+                    : 'rgba(255, 252, 248, 0.54)',
+        borderColor: isDarkGlass
+          ? 'rgba(186, 214, 255, 0.22)'
+          : isUkiyoe
+            ? '#1A2636'
+            : isStained
+              ? '#161824'
+              : isCelestial
+                ? 'rgba(245, 233, 206, 0.36)'
+                : isSketch
+                  ? '#483D6B'
+                  : isClassic
+                    ? '#E9D6C0'
+                    : 'rgba(255, 255, 255, 0.80)',
+        borderBottomColor: isDarkGlass
+          ? 'rgba(130, 170, 235, 0.16)'
+          : isUkiyoe
+            ? '#1A2636'
+            : isStained
+              ? '#161824'
+              : isCelestial
+                ? 'rgba(245, 233, 206, 0.36)'
+                : isSketch
+                  ? '#483D6B'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-        borderBottomColor: isUkiyoe
-          ? '#1A2636'
-          : isStained
-            ? '#161824'
-            : isCelestial
-              ? 'rgba(245, 233, 206, 0.36)'
-              : isSketch
-                ? '#483D6B'
-                : isClassic
-                  ? '#E9D6C0'
-                  : 'rgba(255, 255, 255, 0.80)',
-        borderRightColor: isUkiyoe
-          ? '#1A2636'
+        borderRightColor: isDarkGlass
+          ? 'rgba(130, 170, 235, 0.16)'
+          : isUkiyoe
+            ? '#1A2636'
           : isStained
             ? '#161824'
             : isCelestial

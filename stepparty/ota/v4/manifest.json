@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.106",
+  "bundleVersion": "1.107",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "74eae7c3ec919ab22d2279f26d6b9e7e21ea4b097ae3ad78c53670ce485af5d5",
-  "changelogEn": "Fixed invisible bundled pets on Party page",
-  "changelogZh": "修復部分寵物（如栗子饅頭）在派對頁未顯示的問題"
+  "sha256": "3d9d3efaadcef2d574f2d29482410f835043861188eafeabd43b389c0d130b8f",
+  "changelogEn": "Dark Night Glass theme, calmer interactive Pet Park with flick physics, instant Social tab, 1-tap photo postcards, all-pet messenger picker, leader-90% tracks, notification & offline auto-send fixes.",
+  "changelogZh": "新增暗夜玻璃主題、更悠閒可輕彈互動的寵物公園、極速社交頁與一鍵相片明信片、全寵物郵差選擇、進度條對齊領先者 90%、並修復通知彈窗與恢復連線後自動補發待傳動態！"
 }

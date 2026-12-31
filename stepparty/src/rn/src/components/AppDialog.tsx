@@ -39,12 +39,13 @@ export function AppDialog({
   scrollEnabled = true,
 }: AppDialogProps) {
   const uiTheme = getUiTheme();
+  const isDarkGlass = uiTheme === 'darkglass';
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
   const isStained = uiTheme === 'stained';
-  const isDark = isCelestial;
+  const isDark = isCelestial || isDarkGlass;
 
   return (
     <KeyboardAvoidingView
@@ -66,6 +67,10 @@ export function AppDialog({
         <View
           style={[
             dialogStyles.header,
+            isDarkGlass && {
+              backgroundColor: 'rgba(22, 32, 58, 0.96)',
+              borderBottomColor: 'rgba(186, 214, 255, 0.22)',
+            },
             isCelestial && {
               backgroundColor: '#121116',
               borderBottomColor: 'rgba(232, 217, 178, 0.30)',
@@ -124,6 +129,7 @@ export function AppDialog({
               onPress={onClose}
               style={[
                 dialogStyles.closeBtn,
+                isDarkGlass && { backgroundColor: 'rgba(186, 214, 255, 0.16)' },
                 isCelestial && { backgroundColor: 'rgba(232, 217, 178, 0.14)' },
                 isUkiyoe && {
                   backgroundColor: '#C83E2B',
@@ -168,6 +174,10 @@ export function AppDialog({
           <View
             style={[
               dialogStyles.footer,
+              isDarkGlass && {
+                backgroundColor: 'rgba(14, 21, 40, 0.96)',
+                borderTopColor: 'rgba(165, 200, 255, 0.20)',
+              },
               isCelestial && {
                 backgroundColor: '#0A090E',
                 borderTopColor: 'rgba(232, 217, 178, 0.24)',

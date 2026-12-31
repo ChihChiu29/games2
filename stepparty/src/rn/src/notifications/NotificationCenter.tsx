@@ -220,12 +220,13 @@ export function GlobalBannerSlot() {
   if (isFloatingTip && keyboardVisible) return null;
 
   const uiTheme = getUiTheme();
+  const isDarkGlass = uiTheme === 'darkglass';
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
   const isStained = uiTheme === 'stained';
-  const isDark = isCelestial;
+  const isDark = isCelestial || isDarkGlass;
 
   return (
     <View
@@ -244,6 +245,12 @@ export function GlobalBannerSlot() {
           backgroundColor: '#E8F9F0',
           borderWidth: 1.25,
           borderColor: '#A7E2C5',
+        },
+        isFloatingTip && isDarkGlass && {
+          borderRadius: 18,
+          backgroundColor: 'rgba(18, 28, 52, 0.92)',
+          borderWidth: 1.25,
+          borderColor: 'rgba(186, 214, 255, 0.30)',
         },
         isFloatingTip && isCelestial && {
           borderRadius: 10,

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
 import { ProgressBar, SurfaceCard } from '../components/ui';
+import { NativeSvg } from '../components/ui/NativeVisuals';
+import { SVG_RELIEF_PET_TILE, SVG_RELIEF_PILL_BRONZE, SVG_RELIEF_TITLE_RIBBON } from '../components/ui/ThemeSvgs';
 import { useDialog } from '../dialogs/DialogHost';
 import { GachaResultDialog, GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -19,7 +21,7 @@ import {
   getEffectivePetHeart,
   usePetCareVersion,
 } from '../services/petCareStore';
-import { COLORS, fmtNum, RARITY_THEME, styles } from '../theme';
+import { COLORS, fmtNum, getUiTheme, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
 
@@ -32,6 +34,7 @@ interface PetsTabProps {
 export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTabProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
+  const isRelief = getUiTheme() === 'relief';
   const dialog = useDialog();
   const notify = useNotify();
   const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
@@ -275,44 +278,68 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
       {sub === 0 && (
         <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}>
           {/* Toy Gashapon Capsule Machine Cabinet */}
-          <SurfaceCard variant="goal" noPadding>
+          <SurfaceCard variant={isRelief ? 'featured' : 'goal'} noPadding={!isRelief}>
             {/* Festive Machine Canopy */}
-            <View
-              style={{
-                backgroundColor: COLORS.coral,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderBottomWidth: 2,
-                borderBottomColor: COLORS.coralDark,
-              }}
-            >
-              <View style={styles.rowBetween}>
-                <Text style={[styles.sectionTitle, { flex: 1, color: '#FFF' }]}>
-                  {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
-                  {lang === 'zh'
-                    ? activeSeason.titleZh
-                    : lang === 'ko'
-                      ? (activeSeason.titleKo || activeSeason.titleEn)
-                      : activeSeason.titleEn}
-                </Text>
-                <View
-                  style={[
-                    styles.rankBadge,
-                    {
-                      marginRight: 0,
-                      backgroundColor: '#FFE07A',
-                      borderColor: '#E5A823',
-                      borderBottomColor: '#C98A12',
-                    },
-                  ]}
-                >
-                  <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
+            {isRelief ? (
+              <View style={[styles.rowBetween, { marginBottom: 10 }]}>
+                <View style={{ flex: 1, marginRight: 8, paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center' }}>
+                  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <NativeSvg xml={SVG_RELIEF_TITLE_RIBBON} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                  </View>
+                  <Text style={[styles.sectionTitle, { fontSize: 13.5, color: '#26211E' }]} numberOfLines={1}>
+                    {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
+                    {lang === 'zh'
+                      ? activeSeason.titleZh
+                      : lang === 'ko'
+                        ? (activeSeason.titleKo || activeSeason.titleEn)
+                        : activeSeason.titleEn}
+                  </Text>
+                </View>
+                <View style={{ paddingHorizontal: 13, paddingVertical: 7, justifyContent: 'center', alignItems: 'center' }}>
+                  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <NativeSvg xml={SVG_RELIEF_PILL_BRONZE} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                  </View>
+                  <Text style={[styles.rankText, { color: '#5E3B1E' }]}>🎟️ {activeAvailableTickets}</Text>
                 </View>
               </View>
-            </View>
+            ) : (
+              <View
+                style={{
+                  backgroundColor: COLORS.coral,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderBottomWidth: 2,
+                  borderBottomColor: COLORS.coralDark,
+                }}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.sectionTitle, { flex: 1, color: '#FFF' }]}>
+                    {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
+                    {lang === 'zh'
+                      ? activeSeason.titleZh
+                      : lang === 'ko'
+                        ? (activeSeason.titleKo || activeSeason.titleEn)
+                        : activeSeason.titleEn}
+                  </Text>
+                  <View
+                    style={[
+                      styles.rankBadge,
+                      {
+                        marginRight: 0,
+                        backgroundColor: '#FFE07A',
+                        borderColor: '#E5A823',
+                        borderBottomColor: '#C98A12',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
 
             {/* Capsule Dome Window + Step Meter + Chunky Crank Button */}
-            <View style={{ padding: 14 }}>
+            <View style={isRelief ? undefined : { padding: 14 }}>
               <SurfaceCard
                 variant="inset"
                 style={{ paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 }}
@@ -364,7 +391,25 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   </Text>
                 </View>
               ) : (
-                <View style={styles.chip}>
+                <View
+                  style={[
+                    styles.chip,
+                    isRelief && {
+                      backgroundColor: 'transparent',
+                      borderWidth: 0,
+                      borderBottomWidth: 0,
+                      borderRightWidth: 0,
+                      elevation: 0,
+                      paddingHorizontal: 14,
+                      paddingVertical: 7,
+                    },
+                  ]}
+                >
+                  {isRelief && (
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                      <NativeSvg xml={SVG_RELIEF_PILL_BRONZE} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                    </View>
+                  )}
                   <Text style={styles.chipText}>🔥 {t3(lang, 'Featured +5%', '當期 +5%', '배너 +5%')}</Text>
                 </View>
               )}
@@ -432,7 +477,17 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                   return (
                     <TouchableOpacity
                       key={f.id}
-                      style={[styles.petTile, { backgroundColor: rt.bg, borderColor: rt.border }]}
+                      style={[
+                        styles.petTile,
+                        !isRelief && { backgroundColor: rt.bg, borderColor: rt.border },
+                        isRelief && {
+                          backgroundColor: 'transparent',
+                          borderWidth: 0,
+                          borderBottomWidth: 0,
+                          paddingVertical: 9,
+                          paddingHorizontal: 5,
+                        },
+                      ]}
                       onPress={() =>
                         dialog.openDialog({
                           id: `gift_snack_${f.id}`,
@@ -440,8 +495,13 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
                         })
                       }
                     >
+                      {isRelief && (
+                        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                          <NativeSvg xml={SVG_RELIEF_PET_TILE} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                        </View>
+                      )}
                       <Text style={{ fontSize: 22 }}>{f.emoji}</Text>
-                      <Text style={[styles.tileLabel, { color: rt.text }]} numberOfLines={2}>{foodDisplayName(lang, f)}</Text>
+                      <Text style={[styles.tileLabel, { color: isRelief ? '#2A2522' : rt.text }]} numberOfLines={2}>{foodDisplayName(lang, f)}</Text>
                       <Text style={styles.heartText}>×{getEffectiveFoodCount(state, f.id)} (+{f.heartGain}♥)</Text>
                     </TouchableOpacity>
                   );

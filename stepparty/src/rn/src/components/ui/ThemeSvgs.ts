@@ -684,3 +684,106 @@ export const SVG_RELIEF_NAV_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" view
   <circle cx="180" cy="11" r="2.6" fill="#FAF8F4" stroke="#B8AFA2" stroke-width="0.7"/>
   <circle cx="179.2" cy="10.2" r="0.9" fill="#FFFFFF"/>
 </svg>`;
+
+/** Delicate sculpted 阳刻 plaster wave lip riding the bottom of GlobalHeader. */
+export const SVG_RELIEF_HEADER_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 14">
+  <path d="M 0,4 C 64,11 124,1 184,7 C 244,13 304,2 360,7" fill="none" stroke="#8C8377" stroke-opacity="0.30" stroke-width="4.2" stroke-linecap="round" transform="translate(0,2.2)"/>
+  <path d="M 0,4 C 64,11 124,1 184,7 C 244,13 304,2 360,7" fill="none" stroke="#F8F5F0" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M 0,4 C 64,11 124,1 184,7 C 244,13 304,2 360,7" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" transform="translate(0,-1.0)"/>
+</svg>`;
+
+/** Curvy organic 阳刻 sculpted alabaster pill plaque (status buttons, chips, badges). */
+export const SVG_RELIEF_PILL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 34">
+  <defs>
+    <linearGradient id="rlPillFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#F7F4EE"/>
+      <stop offset="100%" stop-color="#E4DDD3"/>
+    </linearGradient>
+  </defs>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="#857C70" fill-opacity="0.26" transform="translate(2.4,3.0)"/>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="#9A9185" fill-opacity="0.34" transform="translate(1.1,1.5)"/>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="url(#rlPillFace)" stroke="#C2B9AC" stroke-width="1.0"/>
+  <path d="M 19,10 C 30,5 52,7 76,5 C 92,4 102,6 108,10" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"/>
+</svg>`;
+
+/** Curvy organic 阳刻 warm bronze-alabaster pill plaque (claimed/active/featured status pills). */
+export const SVG_RELIEF_PILL_BRONZE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 34">
+  <defs>
+    <linearGradient id="rlPillBrFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDFBF7"/>
+      <stop offset="48%" stop-color="#F2E7D8"/>
+      <stop offset="100%" stop-color="#DECBB4"/>
+    </linearGradient>
+  </defs>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="#7C6A58" fill-opacity="0.28" transform="translate(2.4,3.0)"/>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="#927E6A" fill-opacity="0.34" transform="translate(1.1,1.5)"/>
+  <path d="M 14,17 C 10,8 22,3 48,5 C 74,7 98,2 109,8 C 118,13 116,24 105,27 C 84,32 52,27 28,29 C 14,30 10,24 14,17 Z" fill="url(#rlPillBrFace)" stroke="#B5987A" stroke-width="1.05"/>
+  <path d="M 19,10 C 30,5 52,7 76,5 C 92,4 102,6 108,10" fill="none" stroke="#FFFFFF" stroke-width="2.0" stroke-linecap="round"/>
+</svg>`;
+
+/** Curvy organic 阳刻 sculpted alabaster plaque for PetTile & Snack tiles. */
+export const SVG_RELIEF_PET_TILE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112">
+  <defs>
+    <linearGradient id="rlPetFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="48%" stop-color="#F8F5F0"/>
+      <stop offset="100%" stop-color="#E4DDD3"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft layered directional cast shadow -->
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="#7D7468" fill-opacity="0.22" transform="translate(3.0,3.8)"/>
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="#958C80" fill-opacity="0.30" transform="translate(1.4,1.9)"/>
+  <!-- Raised curvy sculpted plaster tile body -->
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="url(#rlPetFace)" stroke="#C6BEB2" stroke-width="1.1"/>
+  <!-- Sunlit upper-left specular white wave ridge -->
+  <path d="M 10,48 C 10,26 10,15 18,12 C 36,7 58,13 78,10" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Subtle inner sculpted alcove curve under the pet -->
+  <path d="M 22,64 C 38,68 58,68 74,63" fill="none" stroke="#CEC6B9" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round"/>
+</svg>`;
+
+/** Curvy organic 阳刻 sculpted bronze-rimmed alabaster plaque for equipped Walk Squad PetTiles. */
+export const SVG_RELIEF_PET_TILE_ACTIVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112">
+  <defs>
+    <linearGradient id="rlPetActFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#F6EEE3"/>
+      <stop offset="100%" stop-color="#E2D2BF"/>
+    </linearGradient>
+  </defs>
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="#6F5E4E" fill-opacity="0.28" transform="translate(3.2,4.0)"/>
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="#8C7762" fill-opacity="0.34" transform="translate(1.5,2.0)"/>
+  <path d="M 16,10 C 34,4 62,12 80,8 C 90,6 92,22 90,54 C 88,82 92,98 78,103 C 58,109 36,101 16,104 C 6,105 4,90 6,58 C 8,28 4,14 16,10 Z" fill="url(#rlPetActFace)" stroke="#9A6B47" stroke-width="1.6"/>
+  <path d="M 10,48 C 10,26 10,15 18,12 C 36,7 58,13 78,10" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Sculpted bronze-pearl crest at bottom-right -->
+  <circle cx="80" cy="96" r="2.6" fill="#FAF6F0" stroke="#9A6B47" stroke-width="0.9"/>
+</svg>`;
+
+/** Curvy 阳刻 sculpted white-plaster cloud-wave pedestal riding beneath PartyTab running pets. */
+export const SVG_RELIEF_PET_PEDESTAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 24">
+  <defs>
+    <linearGradient id="rlPedFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F6F3EC"/>
+      <stop offset="100%" stop-color="#E1DAD0"/>
+    </linearGradient>
+  </defs>
+  <path d="M 12,14 C 14,6 32,4 56,7 C 78,10 98,3 108,10 C 114,14 110,20 96,20 C 74,21 44,18 22,20 C 12,21 10,18 12,14 Z" fill="#8A8175" fill-opacity="0.28" transform="translate(2.0,2.4)"/>
+  <path d="M 12,14 C 14,6 32,4 56,7 C 78,10 98,3 108,10 C 114,14 110,20 96,20 C 74,21 44,18 22,20 C 12,21 10,18 12,14 Z" fill="url(#rlPedFace)" stroke="#C6BEB2" stroke-width="0.95"/>
+  <path d="M 18,11 C 32,7 54,10 78,8 C 92,7 101,8 105,11" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+</svg>`;
+
+/** Curvy 阳刻 sculpted white-plaster ribbon for floating tip banners. */
+export const SVG_RELIEF_TIP_RIBBON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 42">
+  <defs>
+    <linearGradient id="rlTipFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F7F4EE"/>
+      <stop offset="100%" stop-color="#E5DFD5"/>
+    </linearGradient>
+  </defs>
+  <path d="M 16,21 C 10,9 26,4 74,6 C 148,10 226,2 296,6 C 324,8 334,15 330,24 C 326,33 302,35 256,33 C 186,38 112,31 46,35 C 20,36 10,30 16,21 Z" fill="#7D7468" fill-opacity="0.26" transform="translate(2.8,3.6)"/>
+  <path d="M 16,21 C 10,9 26,4 74,6 C 148,10 226,2 296,6 C 324,8 334,15 330,24 C 326,33 302,35 256,33 C 186,38 112,31 46,35 C 20,36 10,30 16,21 Z" fill="#958C80" fill-opacity="0.34" transform="translate(1.3,1.8)"/>
+  <path d="M 16,21 C 10,9 26,4 74,6 C 148,10 226,2 296,6 C 324,8 334,15 330,24 C 326,33 302,35 256,33 C 186,38 112,31 46,35 C 20,36 10,30 16,21 Z" fill="url(#rlTipFace)" stroke="#C2B9AC" stroke-width="1.1"/>
+  <path d="M 22,12 C 56,5 128,11 206,6 C 258,4 298,6 320,11" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+</svg>`;

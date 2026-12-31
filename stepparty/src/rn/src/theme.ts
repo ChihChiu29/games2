@@ -303,7 +303,7 @@ export const rankBadgeBg = (rank: number) => {
     return rank === 1 ? '#FFD166' : rank === 2 ? '#C5D4EC' : rank === 3 ? '#F0B68A' : '#8FA3C7';
   }
   if (currentUiTheme === 'relief') {
-    return rank === 1 ? '#D8B78E' : rank === 2 ? '#D9D4CC' : rank === 3 ? '#CFAF99' : '#E3DED5';
+    return rank === 1 ? '#F6EBDC' : rank === 2 ? '#F4F1EC' : rank === 3 ? '#F3E8DE' : '#F7F4EE';
   }
   if (currentUiTheme === 'celestial') {
     return rank === 1 ? '#EFE6CE' : rank === 2 ? '#D0C8B6' : rank === 3 ? '#C8B088' : '#BDB49E';
@@ -575,61 +575,79 @@ function buildStyles(theme: UiTheme) {
   statusChip: {
     backgroundColor: isDarkGlass
       ? 'rgba(76, 224, 179, 0.14)'
-      : isUkiyoe
-        ? '#E3F0EB'
-        : isStained
-          ? '#E3F7EC'
-          : isCelestial
-            ? 'rgba(169, 216, 201, 0.14)'
-            : isSketch
-              ? '#D9F7EC'
-              : '#F4E8D8',
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : 1,
+      : isRelief
+        ? '#FAF8F4'
+        : isUkiyoe
+          ? '#E3F0EB'
+          : isStained
+            ? '#E3F7EC'
+            : isCelestial
+              ? 'rgba(169, 216, 201, 0.14)'
+              : isSketch
+                ? '#D9F7EC'
+                : '#F4E8D8',
+    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(76, 224, 179, 0.42)'
-      : isUkiyoe
-        ? '#2A6F68'
-        : isStained
-          ? '#161824'
-          : isCelestial
-            ? 'rgba(169, 216, 201, 0.56)'
-            : isSketch
-              ? '#483D6B'
-              : '#E3D0B8',
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : 12,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+      : isRelief
+        ? '#FFFFFF'
+        : isUkiyoe
+          ? '#2A6F68'
+          : isStained
+            ? '#161824'
+            : isCelestial
+              ? 'rgba(169, 216, 201, 0.56)'
+              : isSketch
+                ? '#483D6B'
+                : '#E3D0B8',
+    borderBottomWidth: isRelief ? 3 : undefined,
+    borderBottomColor: isRelief ? '#AFA699' : undefined,
+    borderRightWidth: isRelief ? 2 : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : isRelief ? 20 : 12,
+    paddingHorizontal: isRelief ? 11 : 9,
+    paddingVertical: isRelief ? 4 : 3,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   statusChipText: {
     fontSize: 10,
     fontWeight: '800',
-    color: isDarkGlass ? '#9AF0D6' : isUkiyoe ? '#1A4B46' : isStained ? '#0F613A' : isCelestial ? '#C4EBE0' : COLORS.espresso,
+    color: isDarkGlass ? '#9AF0D6' : isRelief ? '#2A2522' : isUkiyoe ? '#1A4B46' : isStained ? '#0F613A' : isCelestial ? '#C4EBE0' : COLORS.espresso,
   },
   countdownText: { fontSize: 11, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : isStained ? '#B86A00' : COLORS.coral },
   chip: {
-    backgroundColor: COLORS.peach,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : 1,
+    backgroundColor: isRelief ? '#FAF8F4' : COLORS.peach,
+    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.34)'
-      : isUkiyoe
-        ? '#C83E2B'
-        : isStained
-          ? '#161824'
-          : isCelestial
-            ? 'rgba(245, 233, 206, 0.58)'
-            : isSketch
-              ? '#483D6B'
-              : '#F6CCB4',
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : 12,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+      : isRelief
+        ? '#FFFFFF'
+        : isUkiyoe
+          ? '#C83E2B'
+          : isStained
+            ? '#161824'
+            : isCelestial
+              ? 'rgba(245, 233, 206, 0.58)'
+              : isSketch
+                ? '#483D6B'
+                : '#F6CCB4',
+    borderBottomWidth: isRelief ? 3 : undefined,
+    borderBottomColor: isRelief ? '#AFA699' : undefined,
+    borderRightWidth: isRelief ? 2 : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : isRelief ? 20 : 12,
+    paddingHorizontal: isRelief ? 11 : 9,
+    paddingVertical: isRelief ? 4 : 3,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.26, shadowRadius: 4 } : {}),
   },
   chipDone: {
-    backgroundColor: isDark ? 'rgba(110, 184, 142, 0.20)' : '#DFF7EA',
-    borderColor: isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A7E2C5',
+    backgroundColor: isRelief ? '#F6F2EA' : isDark ? 'rgba(110, 184, 142, 0.20)' : '#DFF7EA',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A7E2C5',
+    borderBottomColor: isRelief ? '#A89F92' : undefined,
+    borderRightColor: isRelief ? '#B8AFA2' : undefined,
   },
-  chipText: { fontSize: 10, fontWeight: '800', color: isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
-  chipTextDone: { color: isDark ? '#9AF0C8' : '#157A5C' },
+  chipText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#8C5937' : isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
+  chipTextDone: { color: isRelief ? '#226A54' : isDark ? '#9AF0C8' : '#157A5C' },
   progressTrack: {
     height: 13,
     backgroundColor: COLORS.track,
@@ -650,59 +668,76 @@ function buildStyles(theme: UiTheme) {
   progressFill: { height: 11, backgroundColor: COLORS.gold, borderRadius: isUkiyoe ? 2 : isSketch ? 5 : 8 },
   rankBadge: {
     backgroundColor: COLORS.gold,
-    borderWidth: isUkiyoe || isStained ? 1.75 : 1,
-    borderColor: isUkiyoe
-      ? '#1A2636'
-      : isStained
-        ? '#07070B'
-        : isCelestial
-          ? 'rgba(239, 230, 206, 0.65)'
-          : isSketch
-            ? 'rgba(62,47,38,0.22)'
-            : 'rgba(59,40,32,0.12)',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 1.25 : 2.5,
-    borderBottomColor: isUkiyoe
-      ? '#1A2636'
-      : isStained
-        ? '#07070B'
-        : isCelestial
-          ? 'rgba(120, 104, 72, 0.6)'
-          : isSketch
-            ? 'rgba(62,47,38,0.28)'
-            : 'rgba(59,40,32,0.18)',
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 7 : 11,
-    paddingHorizontal: isUkiyoe || isStained ? 6 : 8,
-    paddingVertical: 3,
+    borderWidth: isUkiyoe || isStained ? 1.75 : isRelief ? 1.5 : 1,
+    borderColor: isRelief
+      ? '#FFFFFF'
+      : isUkiyoe
+        ? '#1A2636'
+        : isStained
+          ? '#07070B'
+          : isCelestial
+            ? 'rgba(239, 230, 206, 0.65)'
+            : isSketch
+              ? 'rgba(62,47,38,0.22)'
+              : 'rgba(59,40,32,0.12)',
+    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 3 : isSketch ? 1.25 : 2.5,
+    borderBottomColor: isRelief
+      ? '#A69B8C'
+      : isUkiyoe
+        ? '#1A2636'
+        : isStained
+          ? '#07070B'
+          : isCelestial
+            ? 'rgba(120, 104, 72, 0.6)'
+            : isSketch
+              ? 'rgba(62,47,38,0.28)'
+              : 'rgba(59,40,32,0.18)',
+    borderRightWidth: isRelief ? 2 : undefined,
+    borderRightColor: isRelief ? '#B8AEA0' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 7 : isRelief ? 18 : 11,
+    paddingHorizontal: isUkiyoe || isStained ? 6 : isRelief ? 9 : 8,
+    paddingVertical: isRelief ? 4 : 3,
     marginRight: isUkiyoe || isStained ? 6 : 8,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   rankText: { fontSize: 12, fontWeight: '900', color: isDark ? '#0B0D14' : COLORS.espresso },
   playerName: { fontSize: 14, fontWeight: '800', color: COLORS.espresso },
   scoreText: { fontSize: 15, fontWeight: '900', color: COLORS.espresso },
   boostBadge: {
     marginLeft: 5,
-    backgroundColor: isDark ? 'rgba(110, 184, 142, 0.18)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
-    borderWidth: isUkiyoe || isStained ? 1.5 : 1,
-    borderColor: isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A3DFC2',
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : 9,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    backgroundColor: isRelief ? '#FAF8F4' : isDark ? 'rgba(110, 184, 142, 0.18)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
+    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.25 : 1,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A3DFC2',
+    borderBottomWidth: isRelief ? 2.5 : undefined,
+    borderBottomColor: isRelief ? '#AFA699' : undefined,
+    borderRightWidth: isRelief ? 1.5 : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : isRelief ? 16 : 9,
+    paddingHorizontal: isRelief ? 8 : 6,
+    paddingVertical: isRelief ? 3 : 2,
+    ...(isRelief ? { elevation: 3, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.24, shadowRadius: 3 } : {}),
   },
   boostNeg: {
-    backgroundColor: isDark ? 'rgba(224, 58, 69, 0.24)' : '#FDECEC',
-    borderColor: isUkiyoe ? '#C83E2B' : isStained ? '#161824' : isDark ? '#FF8FA3' : '#F5BABA',
+    backgroundColor: isRelief ? '#F8F2EE' : isDark ? 'rgba(224, 58, 69, 0.24)' : '#FDECEC',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C83E2B' : isStained ? '#161824' : isDark ? '#FF8FA3' : '#F5BABA',
   },
-  boostText: { fontSize: 10, fontWeight: '800', color: isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
+  boostText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#1F6B54' : isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
   boostTextNeg: { color: isDark ? '#FF9EB2' : '#C0392B' },
   streakBadge: {
     marginLeft: isStained ? 4 : 6,
-    backgroundColor: isDark ? 'rgba(242, 184, 48, 0.18)' : isUkiyoe ? '#FBF0D9' : '#FFF0D6',
-    borderWidth: isUkiyoe || isStained ? 1.5 : 1,
-    borderColor: isUkiyoe ? '#C7932E' : isStained ? '#161824' : isDark ? 'rgba(242, 184, 48, 0.52)' : '#F3CB8C',
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : 10,
-    paddingHorizontal: isStained ? 5 : 6,
-    paddingVertical: 2,
+    backgroundColor: isRelief ? '#FAF8F4' : isDark ? 'rgba(242, 184, 48, 0.18)' : isUkiyoe ? '#FBF0D9' : '#FFF0D6',
+    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.25 : 1,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C7932E' : isStained ? '#161824' : isDark ? 'rgba(242, 184, 48, 0.52)' : '#F3CB8C',
+    borderBottomWidth: isRelief ? 2.5 : undefined,
+    borderBottomColor: isRelief ? '#AFA699' : undefined,
+    borderRightWidth: isRelief ? 1.5 : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : isRelief ? 16 : 10,
+    paddingHorizontal: isStained ? 5 : isRelief ? 8 : 6,
+    paddingVertical: isRelief ? 3 : 2,
+    ...(isRelief ? { elevation: 3, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.24, shadowRadius: 3 } : {}),
   },
-  streakText: { fontSize: 10, fontWeight: '800', color: isDark ? '#F5DFA4' : isUkiyoe ? '#946714' : '#B84A14' },
+  streakText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#9C4E1A' : isDark ? '#F5DFA4' : isUkiyoe ? '#946714' : '#B84A14' },
   petTapHint: { fontSize: 9, fontWeight: '800', color: isUkiyoe ? '#1A3B5D' : isStained ? '#1B3B8C' : COLORS.coral, marginTop: -2 },
   reactionPill: {
     backgroundColor: isDarkGlass
@@ -808,42 +843,49 @@ function buildStyles(theme: UiTheme) {
   commentAuthor: { fontWeight: '800', color: COLORS.espresso },
   rawStepsText: { fontSize: 10.5, color: COLORS.muted },
   actionPill: {
-    backgroundColor: COLORS.peach,
-    borderWidth: isUkiyoe || isStained ? 1.5 : 1,
+    backgroundColor: isRelief ? '#FAF8F4' : COLORS.peach,
+    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.30)'
-      : isUkiyoe
-        ? '#1A2636'
-        : isStained
-          ? '#07070B'
-          : isCelestial
-            ? 'rgba(232, 217, 178, 0.52)'
-            : isSketch
-              ? '#E2B79E'
-              : '#F4C5AB',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isDarkGlass ? 1.5 : isSketch ? 1.25 : 2.5,
+      : isRelief
+        ? '#FFFFFF'
+        : isUkiyoe
+          ? '#1A2636'
+          : isStained
+            ? '#07070B'
+            : isCelestial
+              ? 'rgba(232, 217, 178, 0.52)'
+              : isSketch
+                ? '#E2B79E'
+                : '#F4C5AB',
+    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 3 : isDarkGlass ? 1.5 : isSketch ? 1.25 : 2.5,
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.22)'
-      : isUkiyoe
-        ? '#1A2636'
-        : isStained
-          ? '#07070B'
-          : isCelestial
-            ? 'rgba(232, 217, 178, 0.52)'
-            : isSketch
-              ? '#D1A084'
-              : '#E5A684',
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 8 : 13,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+      : isRelief
+        ? '#AFA699'
+        : isUkiyoe
+          ? '#1A2636'
+          : isStained
+            ? '#07070B'
+            : isCelestial
+              ? 'rgba(232, 217, 178, 0.52)'
+              : isSketch
+                ? '#D1A084'
+                : '#E5A684',
+    borderRightWidth: isRelief ? 2 : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 8 : isRelief ? 20 : 13,
+    paddingHorizontal: isRelief ? 11 : 9,
+    paddingVertical: isRelief ? 5 : 4,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   actionPillDone: {
-    backgroundColor: isDark ? 'rgba(110, 184, 142, 0.22)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
-    borderColor: isUkiyoe ? '#2A6F68' : isStained ? '#07070B' : isDark ? COLORS.mint : '#A3DFC2',
-    borderBottomColor: isUkiyoe ? '#1A4B46' : isStained ? '#07070B' : isDark ? COLORS.mintDark : '#7AC8A3',
+    backgroundColor: isRelief ? '#F4F0E8' : isDark ? 'rgba(110, 184, 142, 0.22)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#07070B' : isDark ? COLORS.mint : '#A3DFC2',
+    borderBottomColor: isRelief ? '#A89F92' : isUkiyoe ? '#1A4B46' : isStained ? '#07070B' : isDark ? COLORS.mintDark : '#7AC8A3',
   },
-  actionPillText: { fontSize: 11, fontWeight: '800', color: isDarkGlass ? '#DCE8FF' : isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
-  actionPillTextDone: { color: isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
+  actionPillText: { fontSize: 11, fontWeight: '800', color: isDarkGlass ? '#DCE8FF' : isRelief ? '#2A2522' : isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
+  actionPillTextDone: { color: isRelief ? '#226A54' : isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
   kickPill: {
     marginLeft: 5,
     backgroundColor: isDarkGlass ? 'rgba(30, 42, 70, 0.78)' : isUkiyoe ? '#EFE3CC' : isStained ? '#F4EFE5' : isCelestial ? 'rgba(30, 28, 38, 0.86)' : '#F4ECE2',

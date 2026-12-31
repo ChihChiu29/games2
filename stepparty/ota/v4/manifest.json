@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.109",
+  "bundleVersion": "1.110",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "2f8ec3d4eaf118668e8d1b15c0a3be7579a5997e4b8b429069f29fccc59213fd",
-  "changelogEn": "Reborn curvy 3D sculpted Relief theme (阳刻浮雕)",
-  "changelogZh": "全新曲面立體陽刻浮雕主題：流線白石膏浮雕卡片、波浪進度條與立體按鈕"
+  "sha256": "ad083d9c7c74bf3befd1f76735c6bbd5f2e3acb432ef104fa132b465676306f9",
+  "changelogEn": "Carved Relief theme: pets, status pills, gacha cabinet, badges, header & all controls now use curvy 3D plaster relief!",
+  "changelogZh": "浮雕白板風格全面升級：寵物卡片、狀態按鈕、扭蛋機、徽章、頂部欄與所有元件皆套用曲面陽刻浮雕！"
 }

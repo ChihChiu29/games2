@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View, type TextStyle } from 'react-native';
+import { NativeSvg } from '../components/ui/NativeVisuals';
+import { SVG_RELIEF_TIP_RIBBON } from '../components/ui/ThemeSvgs';
 import { COLORS, getUiTheme } from '../theme';
 
 export type NotifyTone = 'info' | 'success' | 'warning' | 'error' | 'update';
@@ -254,13 +256,11 @@ export function GlobalBannerSlot() {
           borderColor: 'rgba(186, 214, 255, 0.30)',
         },
         isFloatingTip && isRelief && {
-          borderRadius: 14,
-          backgroundColor: '#F3F0EA',
-          borderWidth: 1.5,
-          borderColor: '#FFFFFF',
-          borderBottomColor: '#BDB5A8',
-          borderBottomWidth: 3,
-          borderRightColor: '#C8C0B4',
+          borderRadius: 0,
+          backgroundColor: 'transparent',
+          borderWidth: 0,
+          height: 44,
+          paddingHorizontal: 18,
         },
         isFloatingTip && isCelestial && {
           borderRadius: 10,
@@ -285,6 +285,11 @@ export function GlobalBannerSlot() {
         isWarn && notifyStyles.bannerWarn,
       ]}
     >
+      {isFloatingTip && isRelief && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <NativeSvg xml={SVG_RELIEF_TIP_RIBBON} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+        </View>
+      )}
       <TouchableOpacity
         disabled={!top.onAction}
         style={{ flex: 1, alignSelf: 'stretch', overflow: 'hidden', justifyContent: 'center' }}
@@ -292,7 +297,11 @@ export function GlobalBannerSlot() {
       >
         {isFloatingTip ? (
           <Text
-            style={[notifyStyles.bannerText, isDark && { color: COLORS.espresso }]}
+            style={[
+              notifyStyles.bannerText,
+              isDark && { color: COLORS.espresso },
+              isRelief && { color: '#2B2623' },
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -316,9 +325,26 @@ export function GlobalBannerSlot() {
           style={[
             notifyStyles.bannerAction,
             isUpdate && { backgroundColor: 'rgba(255,255,255,0.22)' },
+            isFloatingTip && isRelief && {
+              backgroundColor: '#FAF8F4',
+              borderRadius: 16,
+              borderWidth: 1.25,
+              borderColor: '#FFFFFF',
+              borderBottomWidth: 2.5,
+              borderBottomColor: '#AFA699',
+              borderRightWidth: 1.5,
+              borderRightColor: '#BDB4A7',
+              elevation: 3,
+            },
           ]}
         >
-          <Text style={[notifyStyles.bannerActionText, isUpdate && { color: '#FFF' }]}>
+          <Text
+            style={[
+              notifyStyles.bannerActionText,
+              isUpdate && { color: '#FFF' },
+              isFloatingTip && isRelief && { color: '#8C5937' },
+            ]}
+          >
             {top.actionLabel}
           </Text>
         </TouchableOpacity>
@@ -336,6 +362,7 @@ export function GlobalBannerSlot() {
               notifyStyles.bannerDismiss,
               isUpdate && { color: '#FFF' },
               isError && { color: '#B02A1E' },
+              isFloatingTip && isRelief && { color: '#706860' },
             ]}
           >
             ✕

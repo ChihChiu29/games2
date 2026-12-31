@@ -9,6 +9,7 @@ import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
 import { NativeSvg } from './ui/NativeVisuals';
 import {
   SVG_CELESTIAL_HEADER_TRIM,
+  SVG_RELIEF_HEADER_WAVE,
   SVG_STAINED_HEADER_TRIM,
   SVG_UKIYOE_HEADER_TRIM,
 } from './ui/ThemeSvgs';
@@ -41,13 +42,19 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
       }
     : isRelief
       ? {
-          backgroundColor: '#F4F1EB',
+          backgroundColor: '#FAF8F4',
           borderColor: '#FFFFFF',
-          borderBottomColor: '#BEB6A9',
-          borderRightColor: '#C8C0B4',
+          borderBottomColor: '#AFA699',
+          borderRightColor: '#BDB4A7',
           borderWidth: 1.5,
-          borderBottomWidth: 2.5,
-          borderRadius: 11,
+          borderBottomWidth: 3,
+          borderRightWidth: 2,
+          borderRadius: 20,
+          elevation: 4,
+          shadowColor: '#7A7165',
+          shadowOffset: { width: 1, height: 3 },
+          shadowOpacity: 0.28,
+          shadowRadius: 4,
         }
       : isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
@@ -93,9 +100,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           borderBottomWidth: 1.25,
         },
         isRelief && {
-          backgroundColor: '#F2EFE9',
-          borderBottomColor: '#C4BCB0',
-          borderBottomWidth: 2,
+          backgroundColor: '#F4F1EB',
+          borderBottomWidth: 0,
+          paddingBottom: 12,
+          overflow: 'visible',
+          zIndex: 10,
         },
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
@@ -140,12 +149,19 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderWidth: 1.5,
             },
             isRelief && {
-              backgroundColor: '#E4DFD6',
-              borderColor: '#BDB5A8',
-              borderBottomColor: '#FFFFFF',
-              borderRightColor: '#FFFFFF',
+              backgroundColor: '#FAF8F4',
+              borderColor: '#FFFFFF',
+              borderBottomColor: '#AFA699',
+              borderRightColor: '#BDB4A7',
               borderWidth: 1.5,
-              borderRadius: 12,
+              borderBottomWidth: 3,
+              borderRightWidth: 2,
+              borderRadius: 18,
+              elevation: 4,
+              shadowColor: '#7A7165',
+              shadowOffset: { width: 1, height: 3 },
+              shadowOpacity: 0.28,
+              shadowRadius: 4,
             },
             isSketch && {
               backgroundColor: '#FDE97A',
@@ -276,6 +292,21 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           }}
         >
           <NativeSvg xml={SVG_STAINED_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 12 }} />
+        </View>
+      )}
+      {isRelief && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -5,
+            height: 14,
+            zIndex: 4,
+          }}
+        >
+          <NativeSvg xml={SVG_RELIEF_HEADER_WAVE} scaleMode="stretch" style={{ width: '100%', height: 14 }} />
         </View>
       )}
     </View>

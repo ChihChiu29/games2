@@ -63,6 +63,7 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const theme = getUiTheme();
   const isGlass = theme === 'glass';
   const isDarkGlass = theme === 'darkglass';
+  const isRelief = theme === 'relief';
   const isClassic = theme === 'classic';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
@@ -75,6 +76,18 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
     case 'self':
       return styles.selfCard;
     case 'goal':
+      if (isRelief) {
+        return {
+          backgroundColor: '#F7F4EE',
+          borderColor: '#FFFFFF',
+          borderBottomColor: '#B5ACA0',
+          borderRightColor: '#C2B9AC',
+          borderWidth: 1.5,
+          borderBottomWidth: 3.5,
+          borderRightWidth: 2.5,
+          borderRadius: 24,
+        };
+      }
       if (isDarkGlass) {
         return {
           backgroundColor: 'rgba(26, 38, 66, 0.70)',

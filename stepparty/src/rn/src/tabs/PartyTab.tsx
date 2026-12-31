@@ -1,9 +1,11 @@
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
 import { ProgressBar, SectionHeader, SurfaceCard } from '../components/ui';
+import { NativeSvg } from '../components/ui/NativeVisuals';
+import { SVG_RELIEF_PET_PEDESTAL, SVG_RELIEF_PILL, SVG_RELIEF_PILL_BRONZE } from '../components/ui/ThemeSvgs';
 import { useDialog } from '../dialogs/DialogHost';
 import { FriendVisitDialog } from '../dialogs/FriendVisitDialog';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -18,7 +20,7 @@ import {
 } from '../services/coopGoalService';
 import { useOptimisticOverlay } from '../services/optimisticSync';
 import { useOtaCheeredIds } from '../services/socialService';
-import { COLORS, fmtNum, formatResetCountdown, rankBadgeBg, styles } from '../theme';
+import { COLORS, fmtNum, formatResetCountdown, getUiTheme, rankBadgeBg, styles } from '../theme';
 import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
 
 interface PartyTabProps {
@@ -30,6 +32,7 @@ interface PartyTabProps {
 export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
+  const isRelief = getUiTheme() === 'relief';
   const dialog = useDialog();
   const notify = useNotify();
   const otaCheeredIds = useOtaCheeredIds();
@@ -86,7 +89,18 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
           title={`🏃 ${t3(lang, `Room ${state.profile.roomId || '—'}`, `房間 ${state.profile.roomId || '—'}`, `방 ${state.profile.roomId || '—'}`)}`}
           right={
             <TouchableOpacity
-              style={styles.statusChip}
+              style={[
+                styles.statusChip,
+                isRelief && {
+                  backgroundColor: 'transparent',
+                  borderWidth: 0,
+                  borderBottomWidth: 0,
+                  borderRightWidth: 0,
+                  elevation: 0,
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                },
+              ]}
               onPress={() => {
                 if (state.stepSourceStatus === 'HEALTH_CONNECT_NEEDS_PERMISSION') {
                   PawPartyBridge.requestHealthConnect();
@@ -95,6 +109,11 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 }
               }}
             >
+              {isRelief && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <NativeSvg xml={SVG_RELIEF_PILL} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                </View>
+              )}
               <Text style={styles.statusChipText}>{stepSourceBadge}</Text>
             </TouchableOpacity>
           }
@@ -129,7 +148,30 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
           <SectionHeader
             title={`🏔️ ${t3(lang, 'Weekly Room Goal', '房間每週共同目標', '주간 방 공동 목표')}`}
             right={
-              <View style={[styles.chip, coopClaimed && styles.chipDone]}>
+              <View
+                style={[
+                  styles.chip,
+                  coopClaimed && styles.chipDone,
+                  isRelief && {
+                    backgroundColor: 'transparent',
+                    borderWidth: 0,
+                    borderBottomWidth: 0,
+                    borderRightWidth: 0,
+                    elevation: 0,
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                  },
+                ]}
+              >
+                {isRelief && (
+                  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <NativeSvg
+                      xml={coopClaimed ? SVG_RELIEF_PILL : SVG_RELIEF_PILL_BRONZE}
+                      scaleMode="stretch"
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </View>
+                )}
                 <Text style={[styles.chipText, coopClaimed && styles.chipTextDone]}>
                   {coopClaimed
                     ? t3(lang, '✅ Claimed!', '✅ 已領取！', '✅ 수령 완료!')
@@ -294,28 +336,47 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                           }
                         }}
                       >
-                        <View style={[styles.rowCenter, { alignItems: 'flex-end', marginBottom: -5 }]}>
-                          {extraCompanions.map(c => (
-                            <View key={c.id} style={{ marginRight: -7 }}>
-                              <PetSprite
-                                avatarType="preset"
-                                avatarId={c.id}
-                                frame1Url={c.frame1Url}
-                                frame2Url={c.frame2Url}
-                                size={34}
-                                animate
+                        <View style={{ alignItems: 'center' }}>
+                          <View style={[styles.rowCenter, { alignItems: 'flex-end', marginBottom: isRelief ? -9 : -5, zIndex: 2 }]}>
+                            {extraCompanions.map(c => (
+                              <View key={c.id} style={{ marginRight: -7 }}>
+                                <PetSprite
+                                  avatarType="preset"
+                                  avatarId={c.id}
+                                  frame1Url={c.frame1Url}
+                                  frame2Url={c.frame2Url}
+                                  size={34}
+                                  animate
+                                />
+                              </View>
+                            ))}
+                            <PetSprite
+                              avatarType={pl.avatarType}
+                              avatarId={pl.avatarId}
+                              avatarBase64={pl.avatarBase64}
+                              frame1Url={pl.avatarFrame1Url}
+                              frame2Url={pl.avatarFrame2Url}
+                              size={48}
+                              animate
+                            />
+                          </View>
+                          {isRelief && (
+                            <View
+                              pointerEvents="none"
+                              style={{
+                                width: extraCompanions.length >= 2 ? 116 : extraCompanions.length === 1 ? 88 : 62,
+                                height: 18,
+                                marginBottom: -3,
+                                zIndex: 1,
+                              }}
+                            >
+                              <NativeSvg
+                                xml={SVG_RELIEF_PET_PEDESTAL}
+                                scaleMode="stretch"
+                                style={{ width: '100%', height: '100%' }}
                               />
                             </View>
-                          ))}
-                          <PetSprite
-                            avatarType={pl.avatarType}
-                            avatarId={pl.avatarId}
-                            avatarBase64={pl.avatarBase64}
-                            frame1Url={pl.avatarFrame1Url}
-                            frame2Url={pl.avatarFrame2Url}
-                            size={48}
-                            animate
-                          />
+                          )}
                         </View>
                       </TouchableOpacity>
                     </View>
@@ -341,12 +402,21 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                   <View style={[styles.rowBetween, { marginTop: 4 }]}>
                     <TouchableOpacity
                       activeOpacity={0.75}
-                      style={{
-                        backgroundColor: trailGlow,
-                        borderRadius: 99,
-                        paddingHorizontal: 8,
-                        paddingVertical: 2,
-                      }}
+                      style={
+                        isRelief
+                          ? {
+                              paddingHorizontal: 13,
+                              paddingVertical: 6,
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                            }
+                          : {
+                              backgroundColor: trailGlow,
+                              borderRadius: 99,
+                              paddingHorizontal: 8,
+                              paddingVertical: 2,
+                            }
+                      }
                       onPress={() => {
                         if (isSelf) {
                           if (state.profile.avatarType === 'preset') openPetCareById(state.profile.avatarId);
@@ -358,7 +428,12 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                         }
                       }}
                     >
-                      <Text style={[styles.petTapHint, { marginTop: 0, color: fillColor }]}>
+                      {isRelief && (
+                        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                          <NativeSvg xml={SVG_RELIEF_PILL} scaleMode="stretch" style={{ width: '100%', height: '100%' }} />
+                        </View>
+                      )}
+                      <Text style={[styles.petTapHint, { marginTop: 0, color: isRelief ? '#6E4B33' : fillColor }]}>
                         {isSelf
                           ? t3(lang, '✨ Tap pet to care', '✨ 點寵物照顧', '✨ 펫 눌러 돌보기')
                           : cheered

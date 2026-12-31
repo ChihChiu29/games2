@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t3 } from '../i18n';
+import { getUiTheme } from '../theme';
 import { SurfaceCard } from './ui';
 
 interface DayPoint {
@@ -26,6 +27,7 @@ const RANGES = [
 const fmtNum = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
 export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelectRange, lang }) => {
+  const isRelief = getUiTheme() === 'relief';
   const sliced = useMemo(() => days.slice(-selectedRange), [days, selectedRange]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
@@ -78,13 +80,45 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
           return (
             <TouchableOpacity
               key={r.days}
-              style={[styles.rangeChip, active && styles.rangeChipActive]}
+              style={[
+                styles.rangeChip,
+                active && styles.rangeChipActive,
+                isRelief && !active && {
+                  backgroundColor: '#FAF8F4',
+                  borderColor: '#FFFFFF',
+                  borderBottomColor: '#AFA699',
+                  borderRightColor: '#BDB4A7',
+                  borderWidth: 1.5,
+                  borderBottomWidth: 3,
+                  borderRightWidth: 2,
+                  borderRadius: 18,
+                  elevation: 3,
+                },
+                isRelief && active && {
+                  backgroundColor: '#2A2522',
+                  borderColor: '#8C6248',
+                  borderBottomColor: '#100D0B',
+                  borderRightColor: '#151210',
+                  borderWidth: 1.5,
+                  borderBottomWidth: 3,
+                  borderRightWidth: 2,
+                  borderRadius: 18,
+                  elevation: 5,
+                },
+              ]}
               onPress={() => {
                 setSelectedIdx(null);
                 onSelectRange(r.days);
               }}
             >
-              <Text style={[styles.rangeText, active && styles.rangeTextActive]}>
+              <Text
+                style={[
+                  styles.rangeText,
+                  active && styles.rangeTextActive,
+                  isRelief && !active && { color: '#2A2522' },
+                  isRelief && active && { color: '#F7F3ED' },
+                ]}
+              >
                 {t3(lang, r.en, r.zh, r.ko)}
               </Text>
             </TouchableOpacity>
@@ -94,17 +128,62 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
 
       {/* 3 Summary Stat Cards */}
       <View style={styles.statRow}>
-        <View style={styles.statBox}>
+        <View
+          style={[
+            styles.statBox,
+            isRelief && {
+              backgroundColor: '#FAF8F4',
+              borderColor: '#FFFFFF',
+              borderBottomColor: '#AFA699',
+              borderRightColor: '#BDB4A7',
+              borderWidth: 1.5,
+              borderBottomWidth: 3,
+              borderRightWidth: 2,
+              borderRadius: 18,
+              elevation: 3,
+            },
+          ]}
+        >
           <Text style={styles.statLabel}>{t3(lang, 'Total', '總步數', '총 걸음')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.total)}</Text>
         </View>
-        <View style={styles.statBox}>
+        <View
+          style={[
+            styles.statBox,
+            isRelief && {
+              backgroundColor: '#FAF8F4',
+              borderColor: '#FFFFFF',
+              borderBottomColor: '#AFA699',
+              borderRightColor: '#BDB4A7',
+              borderWidth: 1.5,
+              borderBottomWidth: 3,
+              borderRightWidth: 2,
+              borderRadius: 18,
+              elevation: 3,
+            },
+          ]}
+        >
           <Text style={styles.statLabel}>{t3(lang, 'Daily Avg', '日均', '일 평균')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.avg)}</Text>
         </View>
-        <View style={styles.statBox}>
+        <View
+          style={[
+            styles.statBox,
+            isRelief && {
+              backgroundColor: '#FAF8F4',
+              borderColor: '#FFFFFF',
+              borderBottomColor: '#AFA699',
+              borderRightColor: '#BDB4A7',
+              borderWidth: 1.5,
+              borderBottomWidth: 3,
+              borderRightWidth: 2,
+              borderRadius: 18,
+              elevation: 3,
+            },
+          ]}
+        >
           <Text style={styles.statLabel}>{t3(lang, 'Best Day', '最高單日', '최고 기록')}</Text>
-          <Text style={[styles.statVal, { color: '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
+          <Text style={[styles.statVal, { color: isRelief ? '#946240' : '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
         </View>
       </View>
 

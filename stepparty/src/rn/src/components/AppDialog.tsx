@@ -58,12 +58,13 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isRelief ? 18 : isClassic ? 18 : 24,
+            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isRelief ? 28 : isClassic ? 18 : 24,
             borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 2 : 1.5,
-            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : isRelief ? 4 : 1.5,
+            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : isRelief ? 4.5 : 1.5,
             borderColor: isRelief ? '#FFFFFF' : isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.border,
-            borderBottomColor: isRelief ? '#B8B0A3' : undefined,
-            borderRightColor: isRelief ? '#C4BCB0' : undefined,
+            borderBottomColor: isRelief ? '#AFA699' : undefined,
+            borderRightColor: isRelief ? '#BDB4A7' : undefined,
+            ...(isRelief ? { borderRightWidth: 3, elevation: 10 } : {}),
           },
         ]}
       >
@@ -103,6 +104,17 @@ export function AppDialog({
                   { backgroundColor: COLORS.peach },
                   isUkiyoe && { borderRadius: 4, borderWidth: 1.5, borderColor: '#1A2636' },
                   isStained && { borderRadius: 7, borderWidth: 2, borderColor: '#07070B' },
+                  isRelief && {
+                    backgroundColor: '#FAF8F4',
+                    borderRadius: 18,
+                    borderWidth: 1.5,
+                    borderColor: '#FFFFFF',
+                    borderBottomWidth: 3,
+                    borderBottomColor: '#AFA699',
+                    borderRightWidth: 2,
+                    borderRightColor: '#BDB4A7',
+                    elevation: 3,
+                  },
                 ]}
               >
                 <Text style={{ fontSize: 18 }}>{icon}</Text>
@@ -139,12 +151,14 @@ export function AppDialog({
                 dialogStyles.closeBtn,
                 isDarkGlass && { backgroundColor: 'rgba(186, 214, 255, 0.16)' },
                 isRelief && {
-                  backgroundColor: '#E4DFD6',
+                  backgroundColor: '#FAF8F4',
                   borderWidth: 1.25,
-                  borderTopColor: '#BDB5A8',
-                  borderLeftColor: '#C5BEB1',
-                  borderBottomColor: '#FFFFFF',
-                  borderRightColor: '#FFFFFF',
+                  borderColor: '#FFFFFF',
+                  borderBottomWidth: 2.5,
+                  borderBottomColor: '#AFA699',
+                  borderRightWidth: 1.5,
+                  borderRightColor: '#BDB4A7',
+                  elevation: 3,
                 },
                 isCelestial && { backgroundColor: 'rgba(232, 217, 178, 0.14)' },
                 isUkiyoe && {

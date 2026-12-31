@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, type AppStateStatus, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { HAS_NATIVE_SPRITE, PawSpriteNative } from './ui/NativeVisuals';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -136,7 +137,7 @@ function sanitizeSpriteUrl(url?: string | null): string | null {
  * Native 2-frame animated running sticker using Android res/drawable (`ic_char_<id>_1/2`),
  * remote HTTPS URLs (for exclusive & monthly banner pets), or custom Base64 photos.
  */
-export const PetSprite: React.FC<PetSpriteProps> = ({
+export const PetSprite: React.FC<PetSpriteProps> = React.memo(({
   avatarType,
   avatarId,
   avatarBase64,
@@ -156,7 +157,8 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
   const resolvedFrame1 = override?.f1 ?? sanitizeSpriteUrl(frame1Url);
   const resolvedFrame2 = override?.f2 ?? sanitizeSpriteUrl(frame2Url);
   const isSingleRemote = !isCustom && !!resolvedFrame1 && !resolvedFrame2;
-  const canAnimate = animate && !isCustom && !isSingleRemote;
+  const useNativeBundled = !isCustom && !resolvedFrame1 && HAS_NATIVE_SPRITE && !!PawSpriteNative;
+  const canAnimate = animate && !isCustom && !isSingleRemote && !useNativeBundled;
   const [frame, setFrame] = useState<1 | 2>(1);
 
   useEffect(() => {
@@ -272,6 +274,27 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
     );
   }
 
+  // Native Android 2-frame sprite view for bundled drawables: zero JS setState / bridge traffic on tick!
+  if (useNativeBundled && PawSpriteNative) {
+    const cleaned = (avatarId || '').replace(/[^a-zA-Z0-9_]/g, '');
+    const safeId = avatarType === 'custom' || !cleaned || cleaned === 'custom' ? 'shiba' : cleaned;
+    return (
+      <View style={[styles.wrap, { width: size, height: size }]}>
+        {renderAura()}
+        <PawSpriteNative
+          avatarId={safeId}
+          animate={animate}
+          silhouette={silhouette}
+          pointerEvents="none"
+          style={{ width: size, height: size }}
+        />
+        {silhouette && (
+          <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
+        )}
+      </View>
+    );
+  }
+
   let uri: string;
   if (isCustom && avatarBase64) {
     uri = `data:image/webp;base64,${avatarBase64}`;
@@ -295,7 +318,7 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrap: {

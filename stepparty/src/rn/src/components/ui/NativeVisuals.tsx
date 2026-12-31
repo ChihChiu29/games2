@@ -55,6 +55,14 @@ type NativeShaderNativeProps = {
   children?: React.ReactNode;
 };
 
+type NativeSpriteNativeProps = {
+  avatarId: string;
+  animate?: boolean;
+  silhouette?: boolean;
+  style?: StyleProp<ViewStyle>;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+};
+
 function hasNativeViewManager(name: string): boolean {
   if (Platform.OS !== 'android') return false;
   try {
@@ -69,6 +77,7 @@ export const HAS_NATIVE_SVG = hasNativeViewManager('PawSvgView');
 export const HAS_NATIVE_GRADIENT = hasNativeViewManager('PawGradientView');
 export const HAS_NATIVE_BLUR = hasNativeViewManager('PawBlurView');
 export const HAS_NATIVE_SHADER = hasNativeViewManager('PawShaderView');
+export const HAS_NATIVE_SPRITE = hasNativeViewManager('PawSpriteView');
 
 const PawSvgNative =
   HAS_NATIVE_SVG && requireNativeComponentSafe
@@ -85,6 +94,10 @@ const PawBlurNative =
 const PawShaderNative =
   HAS_NATIVE_SHADER && requireNativeComponentSafe
     ? requireNativeComponentSafe<NativeShaderNativeProps>('PawShaderView')
+    : null;
+export const PawSpriteNative =
+  HAS_NATIVE_SPRITE && requireNativeComponentSafe
+    ? requireNativeComponentSafe<NativeSpriteNativeProps>('PawSpriteView')
     : null;
 
 export interface NativeSvgProps {

@@ -1,7 +1,11 @@
 package com.stepparty.app.rn
 
 import android.content.Context
+import android.util.Base64
+import android.util.LruCache
 import com.stepparty.app.BuildConfig
+import java.io.File
+import java.security.MessageDigest
 import com.stepparty.app.data.BulletinPost
 import com.stepparty.app.data.BundledSkins
 import com.stepparty.app.data.CoopGoalEngine
@@ -147,7 +151,7 @@ object PawPartyBridgeHolder {
                     put("rank", pl.rank)
                     put("totalPlayers", pl.totalPlayers)
                     put("showoffPostcards", JSONArray().apply {
-                        pl.showoffPostcards.forEach { put(serializePostcardJson(it)) }
+                        pl.showoffPostcards.forEach { put(serializePostcardJson(context, it)) }
                     })
                     put("companionPets", JSONArray().apply {
                         pl.companionPets.forEach { c ->
@@ -352,20 +356,20 @@ object PawPartyBridgeHolder {
         root.put("unreadChatCount", state.unreadChatCount)
         root.put("bulletinPosts", JSONArray().apply {
             state.bulletinPosts.forEach { post ->
-                put(serializeBulletinJson(post))
+                put(serializeBulletinJson(context, post))
             }
         })
 
         // Postcards (received + sent + delivering)
         root.put("receivedPostcards", JSONArray().apply {
-            state.receivedPostcards.forEach { put(serializePostcardJson(it)) }
+            state.receivedPostcards.forEach { put(serializePostcardJson(context, it)) }
         })
         root.put("sentPostcards", JSONArray().apply {
-            state.sentPostcards.forEach { put(serializePostcardJson(it)) }
+            state.sentPostcards.forEach { put(serializePostcardJson(context, it)) }
         })
         root.put(
             "deliveringPostcard",
-            state.deliveringPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL,
+            state.deliveringPostcard?.let { serializePostcardJson(context, it) } ?: JSONObject.NULL,
         )
 
         // Room History & Daily History
@@ -431,7 +435,52 @@ object PawPartyBridgeHolder {
         put("hasBundledDrawable", BundledSkins.bundledFramesFor(sk.id) != null)
     }
 
-    private fun serializePostcardJson(pc: Postcard): JSONObject = JSONObject().apply {
+    private val base64PathCache = LruCache<String, String>(160)
+
+    /**
+     * Decodes a postcard WebP/image base64 blob once onto Android's cache directory so the
+     * RN bridge sends a tiny `file://` path instead of re-serializing 50-150KB base64 strings
+     * on every state emission.
+     */
+    private fun ensureCachedImageFile(context: Context, base64: String): String? {
+        val raw = base64.trim()
+        val trimmed = if (raw.startsWith("data:", ignoreCase = true)) {
+            raw.substringAfter("base64,", raw).trim()
+        } else {
+            raw
+        }
+        if (trimmed.isEmpty()) return null
+        val head = if (trimmed.length > 32) trimmed.substring(0, 32) else trimmed
+        val memKey = "${trimmed.length}_${trimmed.hashCode()}_${head.hashCode()}"
+        base64PathCache.get(memKey)?.let { cachedPath ->
+            if (File(cachedPath).isFile) return cachedPath
+        }
+        return runCatching {
+            val digest = MessageDigest.getInstance("SHA-256").digest(trimmed.toByteArray(Charsets.UTF_8))
+            val hex = digest.take(12).joinToString("") { "%02x".format(it) }
+            val dir = File(context.cacheDir, "paw_img_cache")
+            if (!dir.exists()) dir.mkdirs()
+            val outFile = File(dir, "$hex.webp")
+            if (!outFile.isFile || outFile.length() == 0L) {
+                val bytes = Base64.decode(trimmed, Base64.DEFAULT)
+                val tmpFile = File(dir, "$hex.tmp.${Thread.currentThread().id}")
+                tmpFile.writeBytes(bytes)
+                if (!tmpFile.renameTo(outFile)) {
+                    outFile.writeBytes(bytes)
+                    tmpFile.delete()
+                }
+            }
+            val abs = outFile.absolutePath
+            base64PathCache.put(memKey, abs)
+            abs
+        }.getOrNull()
+    }
+
+    private fun serializePostcardJson(context: Context, pc: Postcard): JSONObject = JSONObject().apply {
+        val existingLocal = pc.localPhotoPath?.takeIf { it.isNotBlank() && File(it).isFile }
+        val resolvedLocal = existingLocal
+            ?: pc.photoBase64?.takeIf { it.isNotBlank() }?.let { ensureCachedImageFile(context, it) }
+
         put("id", pc.id)
         put("fromUserId", pc.fromUserId)
         put("fromDisplayName", pc.fromDisplayName)
@@ -442,8 +491,9 @@ object PawPartyBridgeHolder {
         put("messengerFrame2Url", pc.messengerFrame2Url ?: JSONObject.NULL)
         put("frameThemeId", pc.frameThemeId)
         put("souvenirImageUrl", pc.souvenirImageUrl ?: JSONObject.NULL)
-        put("photoBase64", pc.photoBase64 ?: JSONObject.NULL)
-        put("localPhotoPath", pc.localPhotoPath ?: JSONObject.NULL)
+        // Omit large inline photoBase64 over the bridge once disk-cached; JS services hydrate on demand
+        put("photoBase64", if (resolvedLocal != null) JSONObject.NULL else (pc.photoBase64 ?: JSONObject.NULL))
+        put("localPhotoPath", resolvedLocal ?: (pc.localPhotoPath ?: JSONObject.NULL))
         put("message", pc.message)
         put("isSouvenir", pc.isSouvenir)
         put("isBaked", pc.isBaked)
@@ -451,7 +501,7 @@ object PawPartyBridgeHolder {
         put("createdAtMs", pc.createdAtMs)
     }
 
-    private fun serializeBulletinJson(post: BulletinPost): JSONObject = JSONObject().apply {
+    private fun serializeBulletinJson(context: Context, post: BulletinPost): JSONObject = JSONObject().apply {
         put("id", post.id)
         put("authorUserId", post.authorUserId)
         put("authorDisplayName", post.authorDisplayName)
@@ -461,7 +511,7 @@ object PawPartyBridgeHolder {
         put("authorFrame1Url", post.authorFrame1Url ?: JSONObject.NULL)
         put("authorFrame2Url", post.authorFrame2Url ?: JSONObject.NULL)
         put("text", post.text)
-        put("attachedPostcard", post.attachedPostcard?.let { serializePostcardJson(it) } ?: JSONObject.NULL)
+        put("attachedPostcard", post.attachedPostcard?.let { serializePostcardJson(context, it) } ?: JSONObject.NULL)
         put("likedBy", JSONArray(post.likedBy))
         put("mentionedUserIds", JSONArray(post.mentionedUserIds))
         put("reactions", JSONObject().apply {

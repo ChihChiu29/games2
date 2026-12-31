@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
 import android.view.View
 import com.caverock.androidsvg.PreserveAspectRatio
@@ -15,16 +17,20 @@ import com.caverock.androidsvg.SVG
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Native SVG ViewManager backed by AndroidSVG (pure Java/AAR, zero NDK).
  * Allows OTA JS bundles to render arbitrary inline <svg> markup: organic hand-drawn
  * borders, kawaii stickers, wavy dividers, custom icons, curved gauges, etc.
  *
- * Includes two process-wide LRU caches for smooth tab switching & scrolling:
+ * Includes two process-wide LRU caches + off-main-thread background rasterization:
  * 1) Parsed SVG cache (avoids repeated XML parsing for shared theme shapes/badges)
  * 2) Rasterized Bitmap cache keyed by (xml hash/length, width, height, scaleMode, tint)
- *    so repeated draws & scrolls blit a pre-rendered bitmap instead of re-tessellating paths.
+ *    so repeated draws & scrolls blit a pre-rendered bitmap in <0.1ms.
+ * 3) Cache misses parse & rasterize on a background worker pool and postInvalidate(),
+ *    eliminating UI-thread frame drops on cold screens and fast scrolls.
  */
 class PawSvgViewManager : SimpleViewManager<PawSvgView>() {
     override fun getName(): String = REACT_CLASS
@@ -61,7 +67,7 @@ private object PawSvgCache {
 
     private val bitmapCacheKb: Int = run {
         val maxMemKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
-        (maxMemKb / 12).coerceIn(4 * 1024, 16 * 1024)
+        (maxMemKb / 10).coerceIn(6 * 1024, 24 * 1024)
     }
 
     private val bitmapCache = object : LruCache<String, Bitmap>(bitmapCacheKb) {
@@ -69,7 +75,22 @@ private object PawSvgCache {
             (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
 
-    fun getOrParse(xml: String): SVG? {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val workerPool = Executors.newFixedThreadPool(2) { r ->
+        Thread(r, "PawSvgWorker").apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 1
+        }
+    }
+
+    // Coalesce concurrent requests for the same bitmap key so multiple cards of the
+    // same size share a single background rasterization pass.
+    private val inFlightWaiters = ConcurrentHashMap<String, MutableList<(Boolean) -> Unit>>()
+    private val inFlightParseWaiters = ConcurrentHashMap<String, MutableList<(SVG?) -> Unit>>()
+
+    fun getParsedCached(xml: String): SVG? = parsedSvgCache.get(xml)
+
+    fun getOrParseSync(xml: String): SVG? {
         parsedSvgCache.get(xml)?.let { return it }
         val parsed = runCatching { SVG.getFromString(xml) }.getOrNull() ?: return null
         parsedSvgCache.put(xml, parsed)
@@ -84,7 +105,7 @@ private object PawSvgCache {
         tintColor: Int?,
     ): String {
         val head = if (xml.length > 48) xml.substring(0, 48) else xml
-        return "${xml.hashCode()}_${head.hashCode()}_${xml.length}_${w}x${h}_${scaleMode}_${tintColor ?: 0}"
+        return "${xml.hashCode()}_${head.hashCode()}_${xml.length}_${w}x${h}_${scaleMode}_${tintColor ?: "none"}"
     }
 
     fun getBitmap(key: String): Bitmap? {
@@ -98,8 +119,120 @@ private object PawSvgCache {
         return w.toLong() * h.toLong() * 4L <= MAX_SINGLE_BITMAP_BYTES
     }
 
-    fun putBitmap(key: String, bmp: Bitmap) {
-        bitmapCache.put(key, bmp)
+    fun renderSvgOntoCanvas(
+        canvas: Canvas,
+        svg: SVG,
+        w: Float,
+        h: Float,
+        scaleMode: String,
+        tintColorInt: Int?,
+    ) {
+        val par = when (scaleMode) {
+            "cover" -> PreserveAspectRatio.FULLSCREEN
+            "stretch" -> PreserveAspectRatio.STRETCH
+            else -> PreserveAspectRatio.LETTERBOX
+        }
+        synchronized(svg) {
+            svg.setDocumentWidth(w)
+            svg.setDocumentHeight(h)
+            svg.documentPreserveAspectRatio = par
+            if (tintColorInt != null) {
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    colorFilter = PorterDuffColorFilter(tintColorInt, PorterDuff.Mode.SRC_IN)
+                }
+                val saveCount = canvas.saveLayer(RectF(0f, 0f, w, h), tp)
+                try {
+                    svg.renderToCanvas(canvas)
+                } finally {
+                    canvas.restoreToCount(saveCount)
+                }
+            } else {
+                svg.renderToCanvas(canvas)
+            }
+        }
+    }
+
+    fun rasterizeAsync(
+        key: String,
+        xml: String,
+        w: Int,
+        h: Int,
+        scaleMode: String,
+        tintColorInt: Int?,
+        onReady: (Boolean) -> Unit,
+    ) {
+        var shouldSubmit = false
+        synchronized(inFlightWaiters) {
+            val existing = inFlightWaiters[key]
+            if (existing != null) {
+                existing.add(onReady)
+            } else {
+                inFlightWaiters[key] = mutableListOf(onReady)
+                shouldSubmit = true
+            }
+        }
+        if (!shouldSubmit) return
+
+        workerPool.execute {
+            var ok = false
+            try {
+                if (getBitmap(key) != null) {
+                    ok = true
+                } else {
+                    val svg = getOrParseSync(xml)
+                    if (svg != null) {
+                        ok = runCatching {
+                            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                            val offscreen = Canvas(bmp)
+                            renderSvgOntoCanvas(offscreen, svg, w.toFloat(), h.toFloat(), scaleMode, tintColorInt)
+                            bitmapCache.put(key, bmp)
+                            true
+                        }.getOrDefault(false)
+                    }
+                }
+            } finally {
+                val callbacks = synchronized(inFlightWaiters) {
+                    inFlightWaiters.remove(key)
+                }
+                if (!callbacks.isNullOrEmpty()) {
+                    val succeeded = ok
+                    mainHandler.post {
+                        callbacks.forEach { it(succeeded) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun parseAsync(xml: String, onReady: (SVG?) -> Unit) {
+        var shouldSubmit = false
+        synchronized(inFlightParseWaiters) {
+            val existing = inFlightParseWaiters[xml]
+            if (existing != null) {
+                existing.add(onReady)
+            } else {
+                inFlightParseWaiters[xml] = mutableListOf(onReady)
+                shouldSubmit = true
+            }
+        }
+        if (!shouldSubmit) return
+
+        workerPool.execute {
+            var svg: SVG? = null
+            try {
+                svg = getOrParseSync(xml)
+            } finally {
+                val callbacks = synchronized(inFlightParseWaiters) {
+                    inFlightParseWaiters.remove(xml)
+                }
+                if (!callbacks.isNullOrEmpty()) {
+                    val result = svg
+                    mainHandler.post {
+                        callbacks.forEach { it(result) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -107,9 +240,8 @@ class PawSvgView(context: Context) : View(context) {
     private var currentXml: String? = null
     private var parsedSvg: SVG? = null
     private var tintColorInt: Int? = null
-    private var tintPaint: Paint? = null
     private var scaleMode: String = "contain"
-    private val layerRect = RectF()
+    private var lastRequestedKey: String? = null
 
     init {
         setWillNotDraw(false)
@@ -118,25 +250,32 @@ class PawSvgView(context: Context) : View(context) {
     fun setSvgXml(xml: String?) {
         if (xml == currentXml) return
         currentXml = xml
-        parsedSvg = if (xml.isNullOrBlank()) {
-            null
-        } else {
-            PawSvgCache.getOrParse(xml)
+        lastRequestedKey = null
+        if (xml.isNullOrBlank()) {
+            parsedSvg = null
+            invalidate()
+            return
         }
-        invalidate()
+        val cachedSvg = PawSvgCache.getParsedCached(xml)
+        parsedSvg = cachedSvg
+        if (cachedSvg == null && (width <= 0 || height <= 0)) {
+            // Warm the parsed SVG cache on a worker thread before layout completes
+            PawSvgCache.parseAsync(xml) { svg ->
+                if (currentXml == xml) {
+                    parsedSvg = svg
+                    invalidate()
+                }
+            }
+        } else {
+            invalidate()
+        }
     }
 
     fun setTintColorHex(colorHex: String?) {
         val parsed = parseCssOrHexColor(colorHex)
         if (parsed == tintColorInt) return
         tintColorInt = parsed
-        tintPaint = if (parsed == null) {
-            null
-        } else {
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                colorFilter = PorterDuffColorFilter(parsed, PorterDuff.Mode.SRC_IN)
-            }
-        }
+        lastRequestedKey = null
         invalidate()
     }
 
@@ -144,35 +283,27 @@ class PawSvgView(context: Context) : View(context) {
         val normalized = mode?.lowercase()?.trim().orEmpty().ifBlank { "contain" }
         if (normalized == scaleMode) return
         scaleMode = normalized
+        lastRequestedKey = null
         invalidate()
     }
 
-    private fun renderSvgDirect(canvas: Canvas, svg: SVG, w: Float, h: Float) {
-        svg.setDocumentWidth(w)
-        svg.setDocumentHeight(h)
-        svg.documentPreserveAspectRatio = when (scaleMode) {
-            "cover" -> PreserveAspectRatio.FULLSCREEN
-            "stretch" -> PreserveAspectRatio.STRETCH
-            else -> PreserveAspectRatio.LETTERBOX
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) {
+            lastRequestedKey = null
         }
+    }
 
-        val tp = tintPaint
-        if (tp != null) {
-            layerRect.set(0f, 0f, w, h)
-            val saveCount = canvas.saveLayer(layerRect, tp)
-            try {
-                svg.renderToCanvas(canvas)
-            } finally {
-                canvas.restoreToCount(saveCount)
-            }
-        } else {
-            svg.renderToCanvas(canvas)
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        lastRequestedKey = null
+        if (!currentXml.isNullOrBlank()) {
+            invalidate()
         }
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val svg = parsedSvg ?: return
         val xml = currentXml ?: return
         val wi = width
         val hi = height
@@ -186,19 +317,38 @@ class PawSvgView(context: Context) : View(context) {
                     canvas.drawBitmap(cached, 0f, 0f, null)
                     return
                 }
-                val rendered = runCatching {
-                    val bmp = Bitmap.createBitmap(wi, hi, Bitmap.Config.ARGB_8888)
-                    val offscreen = Canvas(bmp)
-                    renderSvgDirect(offscreen, svg, wi.toFloat(), hi.toFloat())
-                    PawSvgCache.putBitmap(key, bmp)
-                    bmp
-                }.getOrNull()
-                if (rendered != null) {
-                    canvas.drawBitmap(rendered, 0f, 0f, null)
-                    return
+                if (lastRequestedKey != key) {
+                    lastRequestedKey = key
+                    PawSvgCache.rasterizeAsync(key, xml, wi, hi, scaleMode, tintColorInt) { succeeded ->
+                        if (succeeded && lastRequestedKey == key) {
+                            // Clear so future LRU evictions re-rasterize cleanly
+                            lastRequestedKey = null
+                        }
+                        if (succeeded && currentXml == xml && width == wi && height == hi && isAttachedToWindow) {
+                            invalidate()
+                        }
+                    }
+                }
+                return
+            }
+
+            // Oversized SVG (>1400px or >4MB bitmap): direct render once parsed
+            val svg = parsedSvg ?: PawSvgCache.getParsedCached(xml)
+            if (svg != null) {
+                parsedSvg = svg
+                PawSvgCache.renderSvgOntoCanvas(canvas, svg, wi.toFloat(), hi.toFloat(), scaleMode, tintColorInt)
+            } else if (lastRequestedKey != xml) {
+                lastRequestedKey = xml
+                PawSvgCache.parseAsync(xml) { loaded ->
+                    if (loaded != null && lastRequestedKey == xml) {
+                        lastRequestedKey = null
+                    }
+                    if (currentXml == xml && loaded != null) {
+                        parsedSvg = loaded
+                        if (isAttachedToWindow) invalidate()
+                    }
                 }
             }
-            renderSvgDirect(canvas, svg, wi.toFloat(), hi.toFloat())
         }
     }
 }

@@ -7,7 +7,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { COLORS, getUiTheme, styles } from '../../theme';
+import { COLORS, getUiTheme, styles, type UiTheme } from '../../theme';
 import {
   buildCardShapeSvg,
   getCardShapeMinPadding,
@@ -287,6 +287,40 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
 }
 
 /**
+ * Isolated self-measuring SVG card backdrop so `onLayout` only re-renders this
+ * tiny leaf node instead of re-rendering SurfaceCard and all its children.
+ */
+const CardShapeBackdrop = React.memo(function CardShapeBackdrop({
+  theme,
+  variant,
+}: {
+  theme: UiTheme;
+  variant: SurfaceCardVariant;
+}) {
+  const [layoutSize, setLayoutSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width <= 0 || height <= 0) return;
+    const qw = Math.max(24, Math.round(width / 12) * 12);
+    const qh = Math.max(24, Math.round(height / 12) * 12);
+    setLayoutSize(prev => (prev.w === qw && prev.h === qh ? prev : { w: qw, h: qh }));
+  }, []);
+
+  const shapeXml =
+    layoutSize.w > 0 && layoutSize.h > 0
+      ? buildCardShapeSvg(theme, variant, layoutSize.w, layoutSize.h)
+      : '';
+
+  return (
+    <View pointerEvents="none" onLayout={handleLayout} style={StyleSheet.absoluteFill}>
+      {Boolean(shapeXml) && (
+        <NativeSvg xml={shapeXml} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      )}
+    </View>
+  );
+});
+
+/**
  * Unified themed card primitive used across all StepParty tabs.
  * Preserves Warm Glass & Classic 1:1 while guaranteeing Paper Journal consistency.
  */
@@ -310,16 +344,6 @@ export function SurfaceCard({
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
   const hasCornerSticker = (isSketch || isCelestial || isUkiyoe) && !noPadding && isOrnamentVariant;
-  const [layoutSize, setLayoutSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-
-  const handleLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    const qw = Math.round(width / 2) * 2;
-    const qh = Math.round(height / 2) * 2;
-    if (qw > 0 && qh > 0) {
-      setLayoutSize(prev => (prev.w === qw && prev.h === qh ? prev : { w: qw, h: qh }));
-    }
-  }, []);
 
   let shapeOverrideStyle: ViewStyle | null = null;
   if (useSvgShape) {
@@ -352,11 +376,6 @@ export function SurfaceCard({
     };
   }
 
-  const shapeXml =
-    useSvgShape && layoutSize.w > 0 && layoutSize.h > 0
-      ? buildCardShapeSvg(theme, variant, layoutSize.w, layoutSize.h)
-      : '';
-
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
     getVariantStyle(variant),
@@ -369,11 +388,7 @@ export function SurfaceCard({
 
   const content = (
     <>
-      {Boolean(shapeXml) && (
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <NativeSvg xml={shapeXml} scaleMode="stretch" style={StyleSheet.absoluteFill} />
-        </View>
-      )}
+      {useSvgShape && <CardShapeBackdrop theme={theme} variant={variant} />}
       {!useSvgShape && isSketch && variant === 'inset' && (
         <NativeGradient
           colors={['#F6F9FF', '#EBF2FF']}
@@ -584,7 +599,6 @@ export function SurfaceCard({
       <TouchableOpacity
         activeOpacity={activeOpacity}
         onPress={onPress}
-        onLayout={useSvgShape ? handleLayout : undefined}
         style={cardStyle}
       >
         {content}
@@ -593,7 +607,7 @@ export function SurfaceCard({
   }
 
   return (
-    <View onLayout={useSvgShape ? handleLayout : undefined} style={cardStyle}>
+    <View style={cardStyle}>
       {content}
     </View>
   );

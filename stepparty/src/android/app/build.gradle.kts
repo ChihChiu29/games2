@@ -18,8 +18,8 @@ android {
         applicationId = "com.stepparty.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 103
-        versionName = "4.39"
+        versionCode = 105
+        versionName = "4.41"
         val contentVer = rootProject.file("../../CONTENT_VERSION").takeIf { it.isFile }?.readText()?.trim().orEmpty().ifBlank { "1.11" }
         buildConfigField("String", "CONTENT_VERSION", "\"$contentVer\"")
         ndk {

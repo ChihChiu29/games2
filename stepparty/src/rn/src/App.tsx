@@ -57,6 +57,7 @@ import { isNetworkReachable } from './services/chatService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
 import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
 import { PostcardService } from './services/postcardService';
+import { mergeStructuralState } from './state/mergeState';
 import { useChannels } from './state/useChannels';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
@@ -83,6 +84,27 @@ export default function App() {
     </NotificationProvider>
   );
 }
+
+/**
+ * Freezes reconciliation of hidden keep-mounted tabs so native state updates
+ * only re-render the single currently visible tab instead of all 5 mounted tabs.
+ */
+const FrozenTabPane = React.memo(
+  function FrozenTabPane({
+    isActive,
+    children,
+  }: {
+    isActive: boolean;
+    children: React.ReactNode;
+  }) {
+    return (
+      <View style={{ flex: 1, display: isActive ? 'flex' : 'none' }}>
+        {children}
+      </View>
+    );
+  },
+  (prev, next) => !prev.isActive && !next.isActive,
+);
 
 const OutboxRetryManager = React.memo(function OutboxRetryManager({
   roomId,
@@ -120,6 +142,7 @@ function PawPartyShell({
   const [requestedSocialSub, setRequestedSocialSub] = useState<number | null>(null);
   const [dailyRange, setDailyRange] = useState<number>(30);
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => getUiTheme());
+  const lastTabSyncRef = useRef<Record<number, number>>({});
 
   useEffect(() => {
     setMountedTabs(prev => (prev[tab] ? prev : { ...prev, [tab]: true }));
@@ -170,9 +193,11 @@ function PawPartyShell({
   useEffect(() => {
     PawPartyBridge.markBootHealthy();
     PawPartyBridge.getState().then(initial => {
-      if (initial) setState(initial);
+      if (initial) setState(prev => mergeStructuralState(prev, initial));
     });
-    return PawPartyBridge.subscribeState(next => setState(next));
+    return PawPartyBridge.subscribeState(next =>
+      setState(prev => mergeStructuralState(prev, next)),
+    );
   }, []);
 
   // Load history data when switching to History tab
@@ -923,27 +948,27 @@ function PawPartyShell({
 
       <View style={{ flex: 1 }}>
         {mountedTabs[0] && (
-          <View style={{ flex: 1, display: tab === 0 ? 'flex' : 'none' }}>
+          <FrozenTabPane isActive={tab === 0}>
             <PartyTab
               state={state}
               allUnlockedSkins={gacha.allUnlockedSkins}
               stepSourceBadge={local.stepSourceBadge}
               isActive={tab === 0}
             />
-          </View>
+          </FrozenTabPane>
         )}
         {mountedTabs[1] && (
-          <View style={{ flex: 1, display: tab === 1 ? 'flex' : 'none' }}>
+          <FrozenTabPane isActive={tab === 1}>
             <PetsTab
               state={state}
               allUnlockedSkins={gacha.allUnlockedSkins}
               onPickCustomAvatar={handlePickCustomAvatar}
               isActive={tab === 1}
             />
-          </View>
+          </FrozenTabPane>
         )}
         {mountedTabs[2] && (
-          <View style={{ flex: 1, display: tab === 2 ? 'flex' : 'none' }}>
+          <FrozenTabPane isActive={tab === 2}>
             <SocialTab
               state={state}
               allUnlockedSkins={gacha.allUnlockedSkins}
@@ -953,15 +978,15 @@ function PawPartyShell({
               onConsumedSubTab={() => setRequestedSocialSub(null)}
               isActive={tab === 2}
             />
-          </View>
+          </FrozenTabPane>
         )}
         {mountedTabs[3] && (
-          <View style={{ flex: 1, display: tab === 3 ? 'flex' : 'none' }}>
+          <FrozenTabPane isActive={tab === 3}>
             <HistoryTab state={state} dailyRange={dailyRange} onChangeDailyRange={setDailyRange} />
-          </View>
+          </FrozenTabPane>
         )}
         {mountedTabs[4] && (
-          <View style={{ flex: 1, display: tab === 4 ? 'flex' : 'none' }}>
+          <FrozenTabPane isActive={tab === 4}>
             <SettingsTab
               state={state}
               stepSourceBadge={local.stepSourceBadge}
@@ -973,7 +998,7 @@ function PawPartyShell({
               onManualOtaCheck={handleManualOtaCheck}
               onManualShellCheck={handleManualShellCheck}
             />
-          </View>
+          </FrozenTabPane>
         )}
       </View>
 
@@ -1036,9 +1061,14 @@ function PawPartyShell({
               onPress={() => {
                 if (item.idx === tab) return;
                 setTab(item.idx);
-                if (item.idx === 0) PawPartyBridge.syncSteps();
-                if (item.idx === 1) PawPartyBridge.loadGachaData();
-                if (item.idx === 2) PawPartyBridge.loadPostcards();
+                const now = Date.now();
+                const last = lastTabSyncRef.current[item.idx] ?? 0;
+                if (now - last > 15_000) {
+                  lastTabSyncRef.current[item.idx] = now;
+                  if (item.idx === 0) PawPartyBridge.syncSteps();
+                  if (item.idx === 1) PawPartyBridge.loadGachaData();
+                  if (item.idx === 2) PawPartyBridge.loadPostcards();
+                }
               }}
             >
               {active && <ReliefBackdrop kind="plaque" />}

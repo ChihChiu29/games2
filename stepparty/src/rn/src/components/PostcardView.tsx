@@ -31,7 +31,7 @@ interface Props {
  * - Unbaked postcards (5♥ souvenirs or legacy pre-v4.3 cards): draws the matching banner frame,
  *   stamp badge, and messenger pet so every postcard always has its frame (including Party Showoff minis).
  */
-export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
+export const PostcardView: React.FC<Props> = React.memo(({ postcard, mode, isZh }) => {
   const uri = postcardImageUri(postcard);
   const palette = FRAME_PALETTE[postcard.frameThemeId] ?? FRAME_PALETTE.sunny;
   const isUkiyoe = getUiTheme() === 'ukiyoe';
@@ -148,7 +148,7 @@ export const PostcardView: React.FC<Props> = ({ postcard, mode, isZh }) => {
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },

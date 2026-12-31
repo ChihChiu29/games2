@@ -93,6 +93,260 @@ const PostReactionBar = React.memo(function PostReactionBar({
   );
 });
 
+/**
+ * Memoized single status-board post card with isolated local reply composer state.
+ * Typing a reply or toggling the reply box ONLY re-renders this single card,
+ * and typing in the top status composer never touches any post card.
+ */
+const BulletinPostCard = React.memo(function BulletinPostCard({
+  post,
+  lang,
+  isZh,
+  myUserId,
+  roomId,
+  hiddenCommentIds,
+  pendingReplies,
+  getLatestState,
+}: {
+  post: BulletinPost;
+  lang: 'en' | 'zh' | 'ko';
+  isZh: boolean;
+  myUserId: string;
+  roomId: string;
+  hiddenCommentIds: Set<string>;
+  pendingReplies?: Array<{ id: string; authorUserId: string; authorDisplayName: string; text: string; createdAtMs: number }>;
+  getLatestState: () => PawPartyState;
+}) {
+  const dialog = useDialog();
+  const notify = useNotify();
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyDraft, setReplyDraft] = useState('');
+
+  const uiTheme = getUiTheme();
+  const isDarkGlass = uiTheme === 'darkglass';
+  const isCelestial = uiTheme === 'celestial';
+  const isRelief = uiTheme === 'relief';
+  const isSelf = post.authorUserId === myUserId;
+  const mentionsMe = (post.mentionedUserIds ?? []).includes(myUserId);
+  const visibleComments = (post.comments ?? []).filter(c => !hiddenCommentIds.has(c.id));
+  const pendingReps = (pendingReplies ?? []).filter(
+    rep =>
+      !visibleComments.some(
+        c =>
+          c.authorUserId === rep.authorUserId &&
+          c.text.trim() === rep.text.trim() &&
+          Math.abs(c.createdAtMs - rep.createdAtMs) < 120_000,
+      ),
+  );
+  const totalReplies = visibleComments.length + pendingReps.length;
+
+  return (
+    <SurfaceCard
+      variant={mentionsMe ? 'mention' : isSelf ? 'self' : 'default'}
+      style={{ marginTop: 8 }}
+    >
+      <View style={styles.rowBetween}>
+        <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+          <View
+            style={
+              isRelief
+                ? { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }
+                : undefined
+            }
+          >
+            <ReliefBackdrop kind="pebble" />
+            <PetSprite
+              avatarType={post.authorAvatarType}
+              avatarId={post.authorAvatarId}
+              avatarBase64={post.authorAvatarBase64}
+              frame1Url={post.authorFrame1Url}
+              size={32}
+              animate={false}
+            />
+          </View>
+          <View style={{ marginLeft: 8, flex: 1 }}>
+            <View style={styles.rowCenter}>
+              <Text style={styles.playerName} numberOfLines={1}>
+                {isSelf
+                  ? `${post.authorDisplayName} (${t3(lang, 'You', '你', '나')})`
+                  : post.authorDisplayName}
+              </Text>
+              {mentionsMe && (
+                <View style={[styles.chip, { marginLeft: 6, paddingVertical: 1, paddingHorizontal: 6 }]}>
+                  <Text style={[styles.chipText, { fontSize: 10 }]}>
+                    @{t3(lang, 'You', '標記你', '나')}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
+          </View>
+        </View>
+        {isSelf && (
+          <TouchableOpacity
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() =>
+              dialog.openDialog({
+                id: `delete_post_${post.id}`,
+                render: close => (
+                  <ConfirmDialog
+                    icon="🗑️"
+                    title={t3(lang, 'Delete this message?', '刪除這則訊息？', '이 메시지를 삭제할까요?')}
+                    message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
+                    cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                    confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                    destructive
+                    onConfirm={() => {
+                      OptimisticSync.enqueueDeletePost(getLatestState, post);
+                      notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
+                    }}
+                    onClose={close}
+                  />
+                ),
+              })
+            }
+          >
+            <Text style={{ fontSize: 15 }}>🗑️</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
+      {post.attachedPostcard && (
+        <TouchableOpacity
+          onPress={() =>
+            dialog.openDialog({
+              id: `postcard_view_${post.attachedPostcard!.id}`,
+              render: (close, live) => (
+                <PostcardViewerDialog card={post.attachedPostcard!} state={live ?? getLatestState()} onClose={close} />
+              ),
+            })
+          }
+        >
+          <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
+        </TouchableOpacity>
+      )}
+
+      <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
+        <PostReactionBar
+          roomId={roomId}
+          postId={post.id}
+          authorUserId={post.authorUserId}
+          reactions={post.reactions}
+          likedBy={post.likedBy}
+          myUserId={myUserId}
+          getLatestState={getLatestState}
+        />
+        <TouchableOpacity
+          style={[
+            styles.reactionPill,
+            isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 12, paddingVertical: 5 }],
+          ]}
+          onPress={() => {
+            setReplyOpen(prev => !prev);
+            setReplyDraft('');
+          }}
+        >
+          <ReliefBackdrop kind="badge" />
+          <Text style={styles.reactionText}>
+            💬 {totalReplies > 0 ? totalReplies : t3(lang, 'Reply', '回覆', '답글')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {(visibleComments.length > 0 || pendingReps.length > 0) && (
+        <View style={styles.commentsBox}>
+          {visibleComments.map(c => (
+            <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
+              <Text style={[styles.commentLine, { flex: 1 }]}>
+                <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
+                {c.text}
+              </Text>
+              {c.authorUserId === myUserId && (
+                <TouchableOpacity
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                  onPress={() =>
+                    dialog.openDialog({
+                      id: `delete_comment_${c.id}`,
+                      render: close => (
+                        <ConfirmDialog
+                          icon="🗑️"
+                          title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
+                          message={c.text}
+                          cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                          confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                          destructive
+                          onConfirm={() => {
+                            OptimisticSync.enqueueDeleteReply(getLatestState, post.id, c.id);
+                          }}
+                          onClose={close}
+                        />
+                      ),
+                    })
+                  }
+                >
+                  <Text style={{ fontSize: 12 }}>✕</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+          {pendingReps.map(rep => (
+            <View key={rep.id} style={[styles.rowBetween, { marginTop: 4, opacity: 0.78 }]}>
+              <Text style={[styles.commentLine, { flex: 1 }]}>
+                <Text style={styles.commentAuthor}>{rep.authorDisplayName}: </Text>
+                {rep.text}{' '}
+                <Text style={{ fontSize: 10, color: '#C86D3B' }}>⏳</Text>
+              </Text>
+              <TouchableOpacity
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                onPress={() => OptimisticSync.enqueueDeleteReply(getLatestState, post.id, rep.id)}
+              >
+                <Text style={{ fontSize: 12, color: COLORS.muted }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {replyOpen && (
+        <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
+          <TextInput
+            style={[styles.input, { flex: 1, paddingVertical: 6, fontSize: 12 }]}
+            value={replyDraft}
+            onChangeText={setReplyDraft}
+            placeholder={t3(lang, 'Write a reply...', '寫一句回覆...', '답글 입력...')}
+            placeholderTextColor={isDarkGlass || isCelestial ? 'rgba(186, 212, 248, 0.56)' : COLORS.muted}
+            maxLength={80}
+          />
+          <TouchableOpacity
+            disabled={replyDraft.trim().length === 0}
+            style={[
+              styles.smallPrimaryBtn,
+              replyDraft.trim().length === 0 && styles.disabledBtn,
+            ]}
+            onPress={() => {
+              const ok = OptimisticSync.enqueueReply(getLatestState, post, replyDraft);
+              if (ok) {
+                if (post.authorUserId && post.authorUserId !== myUserId) {
+                  recordInteractions(roomId, [post.authorUserId], 2, myUserId).catch(() => {});
+                }
+                setReplyDraft('');
+                setReplyOpen(false);
+              }
+            }}
+          >
+            <Text style={styles.primaryBtnText}>
+              {t3(lang, 'Send', '送出', '전송')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </SurfaceCard>
+  );
+});
+
 export function GroupChatPane({
   state,
   allUnlockedSkins,
@@ -104,8 +358,6 @@ export function GroupChatPane({
   const dialog = useDialog();
   const notify = useNotify();
 
-  const [commentPostId, setCommentPostId] = useState<string | null>(null);
-  const [commentDraft, setCommentDraft] = useState('');
   const [chatDraft, setChatDraft] = useState('');
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -406,236 +658,165 @@ export function GroupChatPane({
     });
   };
 
+  const myUserId = state.profile.userId;
+  const myRoomId = state.profile.roomId || '';
   const renderBulletinItem = useCallback(
-    ({ item: post }: { item: BulletinPost }) => {
-      const curState = latestStateRef.current;
-      const isSelf = post.authorUserId === curState.profile.userId;
-      const mentionsMe = (post.mentionedUserIds ?? []).includes(curState.profile.userId);
-      const visibleComments = (post.comments ?? []).filter(
-        c => !optimistic.hiddenCommentIds.has(c.id),
-      );
-      const pendingReps = (optimistic.pendingRepliesByPost.get(post.id) ?? []).filter(
-        rep =>
-          !visibleComments.some(
-            c =>
-              c.authorUserId === rep.authorUserId &&
-              c.text.trim() === rep.text.trim() &&
-              Math.abs(c.createdAtMs - rep.createdAtMs) < 120_000,
-          ),
-      );
-      const totalReplies = visibleComments.length + pendingReps.length;
-      return (
-        <SurfaceCard
-          variant={mentionsMe ? 'mention' : isSelf ? 'self' : 'default'}
-          style={{ marginTop: 8 }}
-        >
-          <View style={styles.rowBetween}>
-            <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-              <View
-                style={
-                  getUiTheme() === 'relief'
-                    ? { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }
-                    : undefined
-                }
-              >
-                <ReliefBackdrop kind="pebble" />
-                <PetSprite
-                  avatarType={post.authorAvatarType}
-                  avatarId={post.authorAvatarId}
-                  avatarBase64={post.authorAvatarBase64}
-                  frame1Url={post.authorFrame1Url}
-                  size={32}
-                  animate={false}
-                />
-              </View>
-              <View style={{ marginLeft: 8, flex: 1 }}>
-                <View style={styles.rowCenter}>
-                  <Text style={styles.playerName} numberOfLines={1}>
-                    {isSelf
-                      ? `${post.authorDisplayName} (${t3(lang, 'You', '你', '나')})`
-                      : post.authorDisplayName}
-                  </Text>
-                  {mentionsMe && (
-                    <View style={[styles.chip, { marginLeft: 6, paddingVertical: 1, paddingHorizontal: 6 }]}>
-                      <Text style={[styles.chipText, { fontSize: 10 }]}>
-                        @{t3(lang, 'You', '標記你', '나')}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
-              </View>
-            </View>
-            {isSelf && (
-              <TouchableOpacity
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={() =>
-                  dialog.openDialog({
-                    id: `delete_post_${post.id}`,
-                    render: close => (
-                      <ConfirmDialog
-                        icon="🗑️"
-                        title={t3(lang, 'Delete this message?', '刪除這則訊息？', '이 메시지를 삭제할까요?')}
-                        message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
-                        cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                        confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                        destructive
-                        onConfirm={() => {
-                          OptimisticSync.enqueueDeletePost(getLatestState, post);
-                          notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
-                        }}
-                        onClose={close}
-                      />
-                    ),
-                  })
-                }
-              >
-                <Text style={{ fontSize: 15 }}>🗑️</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+    ({ item: post }: { item: BulletinPost }) => (
+      <BulletinPostCard
+        post={post}
+        lang={lang}
+        isZh={isZh}
+        myUserId={myUserId}
+        roomId={myRoomId}
+        hiddenCommentIds={optimistic.hiddenCommentIds}
+        pendingReplies={optimistic.pendingRepliesByPost.get(post.id)}
+        getLatestState={getLatestState}
+      />
+    ),
+    [lang, isZh, myUserId, myRoomId, optimistic.hiddenCommentIds, optimistic.pendingRepliesByPost, getLatestState],
+  );
 
-          {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
-          {post.attachedPostcard && (
-            <TouchableOpacity
-              onPress={() =>
-                dialog.openDialog({
-                  id: `postcard_view_${post.attachedPostcard!.id}`,
-                  render: (close, live) => (
-                    <PostcardViewerDialog card={post.attachedPostcard!} state={live ?? curState} onClose={close} />
-                  ),
-                })
-              }
-            >
-              <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
-            </TouchableOpacity>
+  const keyExtractor = useCallback((item: BulletinPost) => item.id, []);
+
+  const listHeader = useMemo(
+    () => (
+      <View>
+        <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 4 }]}>
+          📌{' '}
+          {t3(
+            lang,
+            `Party Status Board · Latest first (${chatMessages.length}/500)`,
+            `派對動態牆 · 最新優先（${chatMessages.length}/500 則）`,
+            `파티 상태 보드 · 최신순 (${chatMessages.length}/500)`,
           )}
+        </Text>
 
-          <View style={[styles.rowBetween, { marginTop: 8, flexWrap: 'wrap', gap: 5 }]}>
-            <PostReactionBar
-              roomId={curState.profile.roomId || ''}
-              postId={post.id}
-              authorUserId={post.authorUserId}
-              reactions={post.reactions}
-              likedBy={post.likedBy}
-              myUserId={curState.profile.userId}
-              getLatestState={getLatestState}
-            />
-            <TouchableOpacity
-              style={[
-                styles.reactionPill,
-                getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 12, paddingVertical: 5 }],
-              ]}
-              onPress={() => {
-                setCommentPostId(prev => (prev === post.id ? null : post.id));
-                setCommentDraft('');
+        {/* Pending offline queued statuses appear immediately at the top */}
+        {[...pendingMessages].reverse().map(pm => {
+          const pmCard = pm.attachedPostcardId
+            ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
+              state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
+              null
+            : null;
+          return (
+            <SurfaceCard
+              key={pm.localId}
+              variant="self"
+              style={{
+                marginTop: 8,
+                opacity: pm.status === 'sending' ? 0.85 : 0.92,
               }}
             >
-              <ReliefBackdrop kind="badge" />
-              <Text style={styles.reactionText}>
-                💬 {totalReplies > 0 ? totalReplies : t3(lang, 'Reply', '回覆', '답글')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {(visibleComments.length > 0 || pendingReps.length > 0) && (
-            <View style={styles.commentsBox}>
-              {visibleComments.map(c => (
-                <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
-                  <Text style={[styles.commentLine, { flex: 1 }]}>
-                    <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
-                    {c.text}
-                  </Text>
-                  {c.authorUserId === curState.profile.userId && (
+              <View style={styles.rowBetween}>
+                <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
+                  <PetSprite
+                    avatarType={state.profile.avatarType}
+                    avatarId={state.profile.avatarId}
+                    avatarBase64={state.profile.avatarBase64}
+                    frame1Url={state.profile.avatarFrame1Url}
+                    size={32}
+                    animate={false}
+                  />
+                  <View style={{ marginLeft: 8, flex: 1 }}>
+                    <Text style={styles.playerName} numberOfLines={1}>
+                      {state.profile.displayName} ({t3(lang, 'You', '你', '나')})
+                    </Text>
+                    <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
+                      {pm.status === 'sending'
+                        ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
+                        : t3(
+                            lang,
+                            '⏳ Pending — will send when online',
+                            '⏳ 等待連線中，恢復網路後自動發送',
+                            '⏳ 전송 대기 중 — 온라인 시 자동 전송',
+                          )}
+                    </Text>
+                  </View>
+                </View>
+                {pm.status !== 'sending' && (
+                  <View style={[styles.rowCenter, { gap: 8 }]}>
                     <TouchableOpacity
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                      onPress={() =>
-                        dialog.openDialog({
-                          id: `delete_comment_${c.id}`,
-                          render: close => (
-                            <ConfirmDialog
-                              icon="🗑️"
-                              title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
-                              message={c.text}
-                              cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                              confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                              destructive
-                              onConfirm={() => {
-                                OptimisticSync.enqueueDeleteReply(getLatestState, post.id, c.id);
-                              }}
-                              onClose={close}
-                            />
-                          ),
-                        })
-                      }
+                      onPress={() => {
+                        const roomId = latestStateRef.current.profile.roomId || '';
+                        const alreadyFlushing = ChatOutbox.isFlushing(roomId);
+                        ChatOutbox.flush(
+                          () => latestStateRef.current,
+                          count => {
+                            const latest = latestStateRef.current;
+                            if (latest.isOffline) PawPartyBridge.syncSteps();
+                            notify.toast(
+                              t3(
+                                latest.language,
+                                `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
+                                `✅ 已發送 ${count} 則待傳訊息！`,
+                                `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
+                              ),
+                              'success',
+                            );
+                          },
+                          { ignoreIsOfflineFlag: true },
+                        )
+                          .then(sent => {
+                            if (sent === 0 && !alreadyFlushing) {
+                              const l = latestStateRef.current.language;
+                              notify.toast(
+                                t3(
+                                  l,
+                                  '📡 Still offline — will retry automatically',
+                                  '📡 仍處於離線狀態，恢復網路後將自動重試',
+                                  '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
+                                ),
+                                'info',
+                              );
+                            }
+                          })
+                          .catch(() => {});
+                      }}
                     >
-                      <Text style={{ fontSize: 12 }}>✕</Text>
+                      <Text style={{ fontSize: 15 }}>↻</Text>
                     </TouchableOpacity>
-                  )}
-                </View>
-              ))}
-              {pendingReps.map(rep => (
-                <View key={rep.id} style={[styles.rowBetween, { marginTop: 4, opacity: 0.78 }]}>
-                  <Text style={[styles.commentLine, { flex: 1 }]}>
-                    <Text style={styles.commentAuthor}>{rep.authorDisplayName}: </Text>
-                    {rep.text}{' '}
-                    <Text style={{ fontSize: 10, color: '#C86D3B' }}>⏳</Text>
-                  </Text>
-                  <TouchableOpacity
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                    onPress={() => OptimisticSync.enqueueDeleteReply(getLatestState, post.id, rep.id)}
-                  >
-                    <Text style={{ fontSize: 12, color: COLORS.muted }}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {commentPostId === post.id && (
-            <View style={[styles.rowCenter, { marginTop: 8, gap: 6 }]}>
-              <TextInput
-                style={[styles.input, { flex: 1, paddingVertical: 6, fontSize: 12 }]}
-                value={commentDraft}
-                onChangeText={setCommentDraft}
-                placeholder={t3(lang, 'Write a reply...', '寫一句回覆...', '답글 입력...')}
-                placeholderTextColor={isDarkGlass || isCelestial ? 'rgba(186, 212, 248, 0.56)' : COLORS.muted}
-                maxLength={80}
-              />
-              <TouchableOpacity
-                disabled={commentDraft.trim().length === 0}
-                style={[
-                  styles.smallPrimaryBtn,
-                  commentDraft.trim().length === 0 && styles.disabledBtn,
-                ]}
-                onPress={() => {
-                  const ok = OptimisticSync.enqueueReply(getLatestState, post, commentDraft);
-                  if (ok) {
-                    if (post.authorUserId && post.authorUserId !== curState.profile.userId) {
-                      recordInteractions(
-                        curState.profile.roomId || '',
-                        [post.authorUserId],
-                        2,
-                        curState.profile.userId,
-                      ).catch(() => {});
-                    }
-                    setCommentDraft('');
-                    setCommentPostId(null);
-                  }
-                }}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {t3(lang, 'Send', '送出', '전송')}
+                    <TouchableOpacity
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}
+                    >
+                      <Text style={{ fontSize: 14, color: COLORS.muted }}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              {!!pm.text && <Text style={styles.postBody}>{pm.text}</Text>}
+              {pmCard ? (
+                <PostcardView postcard={pmCard} mode="card" isZh={isZh} />
+              ) : pm.attachedPostcardId ? (
+                <Text style={[styles.mutedText, { marginTop: 4 }]}>
+                  🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
                 </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+              ) : null}
+            </SurfaceCard>
+          );
+        })}
+      </View>
+    ),
+    [lang, isZh, chatMessages.length, pendingMessages, combinedPostcards, state.receivedPostcards, state.profile, notify],
+  );
+
+  const listEmpty = useMemo(
+    () =>
+      pendingMessages.length === 0 ? (
+        <SurfaceCard style={{ marginTop: 10, alignItems: 'center', paddingVertical: 24 }}>
+          <Text style={{ fontSize: 28 }}>📌</Text>
+          <Text style={[styles.mutedText, { marginTop: 6 }]}>
+            {t3(
+              lang,
+              'No updates yet — share a walk status or postcard above!',
+              '還沒有動態，在上方發佈今天的散步心情或明信片吧！',
+              '아직 게시물이 없어요 — 위에서 산책 상태나 엽서를 공유해 보세요!',
+            )}
+          </Text>
         </SurfaceCard>
-      );
-    },
-    [lang, isZh, commentPostId, commentDraft, optimistic.hiddenCommentIds, optimistic.pendingRepliesByPost, dialog, notify, getLatestState],
+      ) : null,
+    [lang, pendingMessages.length],
   );
 
   return (
@@ -799,7 +980,7 @@ export function GroupChatPane({
       <FlatList
         ref={chatListRef}
         data={displayedChatMessages}
-        keyExtractor={item => item.id}
+        keyExtractor={keyExtractor}
         renderItem={renderBulletinItem}
         style={{ flex: 1 }}
         contentContainerStyle={[styles.pad, { paddingTop: 10, paddingBottom: 68 }]}
@@ -809,140 +990,8 @@ export function GroupChatPane({
         updateCellsBatchingPeriod={50}
         windowSize={4}
         removeClippedSubviews
-        ListHeaderComponent={
-          <View>
-            <Text style={[styles.rawStepsText, { textAlign: 'center', marginBottom: 4 }]}>
-              📌{' '}
-              {t3(
-                lang,
-                `Party Status Board · Latest first (${chatMessages.length}/500)`,
-                `派對動態牆 · 最新優先（${chatMessages.length}/500 則）`,
-                `파티 상태 보드 · 최신순 (${chatMessages.length}/500)`,
-              )}
-            </Text>
-
-            {/* Pending offline queued statuses appear immediately at the top */}
-            {[...pendingMessages].reverse().map(pm => {
-              const pmCard = pm.attachedPostcardId
-                ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
-                  state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
-                  null
-                : null;
-              return (
-                <SurfaceCard
-                  key={pm.localId}
-                  variant="self"
-                  style={{
-                    marginTop: 8,
-                    opacity: pm.status === 'sending' ? 0.85 : 0.92,
-                  }}
-                >
-                  <View style={styles.rowBetween}>
-                    <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-                      <PetSprite
-                        avatarType={state.profile.avatarType}
-                        avatarId={state.profile.avatarId}
-                        avatarBase64={state.profile.avatarBase64}
-                        frame1Url={state.profile.avatarFrame1Url}
-                        size={32}
-                        animate={false}
-                      />
-                      <View style={{ marginLeft: 8, flex: 1 }}>
-                        <Text style={styles.playerName} numberOfLines={1}>
-                          {state.profile.displayName} ({t3(lang, 'You', '你', '나')})
-                        </Text>
-                        <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
-                          {pm.status === 'sending'
-                            ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
-                            : t3(
-                                lang,
-                                '⏳ Pending — will send when online',
-                                '⏳ 等待連線中，恢復網路後自動發送',
-                                '⏳ 전송 대기 중 — 온라인 시 자동 전송',
-                              )}
-                        </Text>
-                      </View>
-                    </View>
-                    {pm.status !== 'sending' && (
-                      <View style={[styles.rowCenter, { gap: 8 }]}>
-                        <TouchableOpacity
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          onPress={() => {
-                            const roomId = latestStateRef.current.profile.roomId || '';
-                            const alreadyFlushing = ChatOutbox.isFlushing(roomId);
-                            ChatOutbox.flush(
-                              () => latestStateRef.current,
-                              count => {
-                                const latest = latestStateRef.current;
-                                if (latest.isOffline) PawPartyBridge.syncSteps();
-                                notify.toast(
-                                  t3(
-                                    latest.language,
-                                    `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
-                                    `✅ 已發送 ${count} 則待傳訊息！`,
-                                    `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
-                                  ),
-                                  'success',
-                                );
-                              },
-                              { ignoreIsOfflineFlag: true },
-                            )
-                              .then(sent => {
-                                if (sent === 0 && !alreadyFlushing) {
-                                  const l = latestStateRef.current.language;
-                                  notify.toast(
-                                    t3(
-                                      l,
-                                      '📡 Still offline — will retry automatically',
-                                      '📡 仍處於離線狀態，恢復網路後將自動重試',
-                                      '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
-                                    ),
-                                    'info',
-                                  );
-                                }
-                              })
-                              .catch(() => {});
-                          }}
-                        >
-                          <Text style={{ fontSize: 15 }}>↻</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          onPress={() => ChatOutbox.remove(state.profile.roomId || '', pm.localId)}
-                        >
-                          <Text style={{ fontSize: 14, color: COLORS.muted }}>✕</Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
-                  {!!pm.text && <Text style={styles.postBody}>{pm.text}</Text>}
-                  {pmCard ? (
-                    <PostcardView postcard={pmCard} mode="card" isZh={isZh} />
-                  ) : pm.attachedPostcardId ? (
-                    <Text style={[styles.mutedText, { marginTop: 4 }]}>
-                      🖼️ {t3(lang, 'Attached Postcard (queued)', '已附加明信片（等待發送）', '엽서 첨부됨 (전송 대기)')}
-                    </Text>
-                  ) : null}
-                </SurfaceCard>
-              );
-            })}
-          </View>
-        }
-        ListEmptyComponent={
-          pendingMessages.length === 0 ? (
-            <SurfaceCard style={{ marginTop: 10, alignItems: 'center', paddingVertical: 24 }}>
-              <Text style={{ fontSize: 28 }}>📌</Text>
-              <Text style={[styles.mutedText, { marginTop: 6 }]}>
-                {t3(
-                  lang,
-                  'No updates yet — share a walk status or postcard above!',
-                  '還沒有動態，在上方發佈今天的散步心情或明信片吧！',
-                  '아직 게시물이 없어요 — 위에서 산책 상태나 엽서를 공유해 보세요!',
-                )}
-              </Text>
-            </SurfaceCard>
-          ) : null
-        }
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
       />
     </View>
   );

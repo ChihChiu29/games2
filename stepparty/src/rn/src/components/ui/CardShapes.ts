@@ -12,7 +12,7 @@ const SHAPE_CACHE = new Map<string, string>();
 const MAX_CACHE = 160;
 
 function q(n: number): number {
-  return Math.max(24, Math.round(n / 2) * 2);
+  return Math.max(24, Math.round(n / 12) * 12);
 }
 
 function fmt(n: number): string {

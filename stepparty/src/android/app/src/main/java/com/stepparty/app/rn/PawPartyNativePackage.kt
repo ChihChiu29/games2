@@ -15,5 +15,6 @@ class PawPartyNativePackage : ReactPackage {
             PawGradientViewManager(),
             PawBlurViewManager(),
             PawShaderViewManager(),
+            PawSpriteViewManager(),
         )
 }

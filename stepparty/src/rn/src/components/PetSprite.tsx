@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { AppState, type AppStateStatus, Image, Platform, StyleSheet, Text, View } from 'react-native';
-import { HAS_NATIVE_SPRITE, PawSpriteNative } from './ui/NativeVisuals';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, AppState, type AppStateStatus, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { HAS_NATIVE_SPRITE, NativeSvg, PawSpriteNative } from './ui/NativeVisuals';
 
 interface PetSpriteProps {
   avatarType: string;
@@ -14,42 +14,48 @@ interface PetSpriteProps {
   rarity?: 'common' | 'rare' | 'epic' | 'legend';
 }
 
-interface RarityAuraStyle {
-  fill: string;
-  border: string;
-  outer: string;
-  spark: string;
-  sparkBorder: string;
-  borderWidth: number;
-  doubleSpark?: boolean;
+interface FlowAuraConfig {
+  svg: string;
+  durationMs: number;
 }
 
-const RARITY_AURA: Record<string, RarityAuraStyle> = {
+function buildFlowAuraSvg(idPrefix: string, c1: string, c2: string, c3: string, peak1: number, peak2: number, peak3: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="${idPrefix}a" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${c1}" stop-opacity="${peak1}"/>
+      <stop offset="52%" stop-color="${c1}" stop-opacity="${(peak1 * 0.38).toFixed(2)}"/>
+      <stop offset="100%" stop-color="${c1}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${idPrefix}b" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${c2}" stop-opacity="${peak2}"/>
+      <stop offset="52%" stop-color="${c2}" stop-opacity="${(peak2 * 0.36).toFixed(2)}"/>
+      <stop offset="100%" stop-color="${c2}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${idPrefix}c" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="${c3}" stop-opacity="${peak3}"/>
+      <stop offset="52%" stop-color="${c3}" stop-opacity="${(peak3 * 0.36).toFixed(2)}"/>
+      <stop offset="100%" stop-color="${c3}" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="37" cy="39" r="33" fill="url(#${idPrefix}a)"/>
+  <circle cx="64" cy="44" r="31" fill="url(#${idPrefix}b)"/>
+  <circle cx="48" cy="65" r="30" fill="url(#${idPrefix}c)"/>
+</svg>`;
+}
+
+const FLOW_AURA: Record<'legend' | 'epic' | 'rare', FlowAuraConfig> = {
   legend: {
-    fill: 'rgba(251, 191, 36, 0.36)',
-    border: 'rgba(217, 119, 6, 0.92)',
-    outer: 'rgba(251, 191, 36, 0.22)',
-    spark: '#FEF3C7',
-    sparkBorder: '#D97706',
-    borderWidth: 2,
-    doubleSpark: true,
+    svg: buildFlowAuraSvg('fl', '#F59E0B', '#FB7185', '#FDE047', 0.68, 0.56, 0.60),
+    durationMs: 5600,
   },
   epic: {
-    fill: 'rgba(168, 85, 247, 0.30)',
-    border: 'rgba(147, 51, 234, 0.82)',
-    outer: 'rgba(168, 85, 247, 0.18)',
-    spark: '#F3E8FF',
-    sparkBorder: '#9333EA',
-    borderWidth: 1.75,
-    doubleSpark: true,
+    svg: buildFlowAuraSvg('fe', '#A855F7', '#EC4899', '#818CF8', 0.62, 0.50, 0.52),
+    durationMs: 7200,
   },
   rare: {
-    fill: 'rgba(56, 189, 248, 0.26)',
-    border: 'rgba(2, 132, 199, 0.72)',
-    outer: 'rgba(56, 189, 248, 0.16)',
-    spark: '#E0F2FE',
-    sparkBorder: '#0284C7',
-    borderWidth: 1.5,
+    svg: buildFlowAuraSvg('fr', '#38BDF8', '#2DD4BF', '#60A5FA', 0.56, 0.46, 0.48),
+    durationMs: 8800,
   },
 };
 
@@ -78,6 +84,21 @@ let sharedTimer: ReturnType<typeof setInterval> | null = null;
 let lastTickMs = 0;
 let appStateSub: { remove: () => void } | null = null;
 const frameListeners = new Set<(f: 1 | 2) => void>();
+const appActiveListeners = new Set<(active: boolean) => void>();
+let isAppCurrentlyActive = Platform.OS === 'web' || AppState.currentState === 'active';
+
+function ensureAppStateSub() {
+  if (!appStateSub && Platform.OS !== 'web') {
+    appStateSub = AppState.addEventListener('change', handleAppStateChange);
+  }
+}
+
+function maybeReleaseAppStateSub() {
+  if (frameListeners.size === 0 && appActiveListeners.size === 0) {
+    appStateSub?.remove();
+    appStateSub = null;
+  }
+}
 
 function startSharedClock() {
   if (sharedTimer || frameListeners.size === 0) return;
@@ -99,31 +120,96 @@ function stopSharedClock() {
 }
 
 function handleAppStateChange(nextState: AppStateStatus) {
-  if (nextState === 'active') {
+  const active = nextState === 'active';
+  isAppCurrentlyActive = active;
+  if (active) {
     startSharedClock();
   } else {
     stopSharedClock();
   }
+  appActiveListeners.forEach(fn => fn(active));
 }
 
 function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
   frameListeners.add(listener);
   listener(sharedFrame);
-  if (!appStateSub && Platform.OS !== 'web') {
-    appStateSub = AppState.addEventListener('change', handleAppStateChange);
-  }
-  if (Platform.OS === 'web' || AppState.currentState === 'active') {
+  ensureAppStateSub();
+  if (isAppCurrentlyActive) {
     startSharedClock();
   }
   return () => {
     frameListeners.delete(listener);
     if (frameListeners.size === 0) {
       stopSharedClock();
-      appStateSub?.remove();
-      appStateSub = null;
     }
+    maybeReleaseAppStateSub();
   };
 }
+
+function subscribeAppActive(listener: (active: boolean) => void): () => void {
+  appActiveListeners.add(listener);
+  listener(isAppCurrentlyActive);
+  ensureAppStateSub();
+  return () => {
+    appActiveListeners.delete(listener);
+    maybeReleaseAppStateSub();
+  };
+}
+
+const FlowColorAura: React.FC<{ rarity: 'rare' | 'epic' | 'legend'; size: number; animate: boolean }> = React.memo(
+  ({ rarity, size, animate }) => {
+    const cfg = FLOW_AURA[rarity];
+    const glowSize = Math.round(size * 1.18);
+    const spin = useRef(new Animated.Value(0)).current;
+    const [appActive, setAppActive] = useState(isAppCurrentlyActive);
+
+    useEffect(() => {
+      if (!animate) return;
+      return subscribeAppActive(setAppActive);
+    }, [animate]);
+
+    useEffect(() => {
+      if (!animate || !appActive) {
+        spin.stopAnimation();
+        return;
+      }
+      spin.setValue(0);
+      const loop = Animated.loop(
+        Animated.timing(spin, {
+          toValue: 1,
+          duration: cfg.durationMs,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      );
+      loop.start();
+      return () => {
+        loop.stop();
+      };
+    }, [animate, appActive, cfg.durationMs, spin]);
+
+    const rotate = spin.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['0deg', '360deg'],
+    });
+
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.flowAura,
+          {
+            width: glowSize,
+            height: glowSize,
+            transform: animate ? [{ rotate }] : undefined,
+          },
+        ]}
+      >
+        <NativeSvg xml={cfg.svg} scaleMode="contain" style={{ width: glowSize, height: glowSize }} />
+      </Animated.View>
+    );
+  },
+);
 
 function sanitizeSpriteUrl(url?: string | null): string | null {
   if (!url || typeof url !== 'string') return null;
@@ -169,77 +255,15 @@ export const PetSprite: React.FC<PetSpriteProps> = React.memo(({
     return subscribeSharedFrame(setFrame);
   }, [canAnimate]);
 
-  const aura = !silhouette && rarity ? RARITY_AURA[rarity] : undefined;
+  const flowRarity =
+    !silhouette && (rarity === 'rare' || rarity === 'epic' || rarity === 'legend')
+      ? rarity
+      : undefined;
   const bounceY = canAnimate && frame === 2 ? -2 : 0;
 
   const renderAura = () => {
-    if (!aura) return null;
-    const inner = Math.round(size * 0.72);
-    const outer = Math.round(size * 0.84);
-    const sparkSize = Math.max(4, Math.round(size * 0.1));
-    const sparkOffset = Math.round((size - inner) * 0.5);
-    return (
-      <>
-        <View
-          pointerEvents="none"
-          style={[
-            styles.halo,
-            {
-              width: outer,
-              height: outer,
-              borderRadius: outer / 2,
-              backgroundColor: aura.outer,
-            },
-          ]}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.halo,
-            {
-              width: inner,
-              height: inner,
-              borderRadius: inner / 2,
-              backgroundColor: aura.fill,
-              borderWidth: aura.borderWidth,
-              borderColor: aura.border,
-            },
-          ]}
-        />
-        {size >= 36 && (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.spark,
-              {
-                width: sparkSize,
-                height: sparkSize,
-                top: Math.max(1, sparkOffset - 1),
-                right: Math.max(1, sparkOffset - 1),
-                backgroundColor: aura.spark,
-                borderColor: aura.sparkBorder,
-              },
-            ]}
-          />
-        )}
-        {size >= 36 && aura.doubleSpark && (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.spark,
-              {
-                width: Math.max(3, sparkSize - 1),
-                height: Math.max(3, sparkSize - 1),
-                bottom: Math.max(1, sparkOffset),
-                left: Math.max(1, sparkOffset),
-                backgroundColor: aura.spark,
-                borderColor: aura.sparkBorder,
-              },
-            ]}
-          />
-        )}
-      </>
-    );
+    if (!flowRarity) return null;
+    return <FlowColorAura rarity={flowRarity} size={size} animate={animate} />;
   };
 
   const imgStyle = [
@@ -325,15 +349,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  halo: {
+  flowAura: {
     position: 'absolute',
-  },
-  spark: {
-    position: 'absolute',
-    borderWidth: 1,
-    borderRadius: 1,
-    transform: [{ rotate: '45deg' }],
-    zIndex: 2,
   },
   stacked: {
     position: 'absolute',

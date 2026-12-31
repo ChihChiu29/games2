@@ -638,12 +638,9 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
               <Text style={parkStyles.emoteText}>{emote}</Text>
             </View>
           )}
-          <View style={parkStyles.shadowOval} />
+          <View style={[parkStyles.shadowOval, selected && parkStyles.selectedShadow]} />
           <Animated.View
-            style={[
-              selected && parkStyles.selectedRing,
-              { transform: [{ scaleX: bodyScaleX }, { scaleY: bodyScaleY }] },
-            ]}
+            style={{ transform: [{ scaleX: bodyScaleX }, { scaleY: bodyScaleY }] }}
           >
             <View style={{ transform: [{ scaleX: facing }] }}>
               <PetSprite
@@ -1085,6 +1082,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
             ]}
           >
             <Text style={{ fontSize: 22 }}>{treat.emoji}</Text>
+            <View style={parkStyles.treatShadow} />
           </View>
         )}
 
@@ -1276,13 +1274,16 @@ const parkStyles = StyleSheet.create({
     position: 'absolute',
     width: 32,
     height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 5,
-    borderWidth: 1,
-    borderColor: '#F6C89F',
+  },
+  treatShadow: {
+    width: 18,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(35, 85, 35, 0.20)',
+    marginTop: -3,
   },
   petNode: {
     position: 'absolute',
@@ -1301,11 +1302,11 @@ const parkStyles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(35, 85, 35, 0.16)',
   },
-  selectedRing: {
-    borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.55)',
-    borderWidth: 2,
-    borderColor: COLORS.coral,
+  selectedShadow: {
+    width: 40,
+    height: 12,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 138, 101, 0.36)',
   },
   emoteBubble: {
     position: 'absolute',

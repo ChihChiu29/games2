@@ -116,22 +116,6 @@ export function PetTile({
           />
         </View>
       )}
-      {isRelief && unlocked && rarity !== 'common' && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 8,
-            left: 8,
-            width: 7,
-            height: 7,
-            borderRadius: 4,
-            backgroundColor: rt.border,
-            borderWidth: 1,
-            borderColor: '#FFFFFF',
-          }}
-        />
-      )}
       {inSquad && (
         <View
           style={{

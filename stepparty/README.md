@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.122 (Borderless Flowing Rarity Glow + Park & Tile Visual Cleanup):**
+  - **Flowing color rarity glow (`PetSprite.tsx`):** Replaced hard-bordered concentric rarity circles and corner diamond dots with a borderless, softly feathered 3-lobe radial aurora (`NativeSvg`, LRU-cached natively) that gently swirls around animated pets on the native UI thread (`useNativeDriver: true`, pausing when backgrounded or static).
+  - **Park mode cleanup (`PetParkPane.tsx`):** Removed the white/peach circle around tossed treats (rendered directly on the meadow with a subtle ground shadow oval) and replaced the tapped-pet white/coral bubble ring with a soft warm ground highlight under the pet's feet.
+  - **Relief pet tile cleanup (`PetTile.tsx`):** Removed the stray `7×7` corner rarity dot on `浮雕` tiles.
 - **APK v4.43 (`versionCode=107`) + Content v1.121 (QA Hardening + Instant-Stop Pet Cheering Animation):**
   - **Pet cheering & poke screens (`PetCareDialog.tsx`, `FriendVisitDialog.tsx`, `petCareStore.ts`):** All rapid/queued taps are 100% counted immediately (ref-backed pat counter in `FriendVisitDialog`, 0ms local overlay + debounced/flush-on-close native `pokePet` queue in `petCareStore` to avoid mid-tap bridge re-render storms), while the cheer-up bounce & floating heart animations stop immediately once the user stops clicking (220ms idle cutoff, completion stop on 3/3 cheer or cap/max hearts, and clean teardown on close).
   - **APK v4.42 QA fixes:** Stripped `:port` from gRPC target URIs before `NetworkPolicy.modeForHost` wildcard/exact matching (`HappyEyeballsDnsNameResolverProvider.stripPort`), switched `PawPartyNotificationHelper.resolveOtaTemplate` to `contentOrNull` so `JsonNull` never renders literal `"null"`, preserved omitted quiet-hour bounds in `sync.configure` partial patches, and used `Locale.US` for OkHttp DNS cache keys.

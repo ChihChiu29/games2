@@ -1,0 +1,10 @@
+orig/
+extracted/
+*.rar
+*.exe
+*.exe.bak
+*.dll
+*.hdll
+*.pak
+*.zip
+*.cdb

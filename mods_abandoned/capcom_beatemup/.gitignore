@@ -1,0 +1,9 @@
+original/
+work/
+release/
+__pycache__/
+*.xci
+*.nsp
+*.nsz
+*.nca
+*.zip

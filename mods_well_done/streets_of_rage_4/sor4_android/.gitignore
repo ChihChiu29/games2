@@ -1,0 +1,10 @@
+original/
+release/
+work/
+*.apk
+*.APK
+*.idsig
+*.so
+*.dex
+*.log
+__pycache__/

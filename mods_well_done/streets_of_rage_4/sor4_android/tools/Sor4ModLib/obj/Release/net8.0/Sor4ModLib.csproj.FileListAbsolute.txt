@@ -1,0 +1,6 @@
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.csproj.AssemblyReference.cache
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.GeneratedMSBuildEditorConfig.editorconfig
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.AssemblyInfoInputs.cache
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.AssemblyInfo.cs
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.csproj.CoreCompileInputs.cache
+/home/chih/Workspace/git/games2/game_mods/streets_of_rage_4/sor4_android/tools/Sor4ModLib/obj/Release/net8.0/Sor4ModLib.sourcelink.json

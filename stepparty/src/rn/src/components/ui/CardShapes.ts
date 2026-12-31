@@ -28,7 +28,6 @@ export function hasCustomCardShape(theme: UiTheme, noPadding: boolean): boolean 
     theme === 'ukiyoe' ||
     theme === 'sketch' ||
     theme === 'celestial' ||
-    theme === 'stained' ||
     theme === 'relief'
   );
 }
@@ -103,25 +102,6 @@ export function getCardShapeMinPadding(
     // Default: Sculpted Crescent-Cutout Starlight Medallion (zero straight edges)
     return { paddingTop: 22, paddingBottom: 22, paddingLeft: 20, paddingRight: 20 };
   }
-  if (theme === 'stained') {
-    if (variant === 'featured') {
-      // Cathedral Rose-Window Crowned Gothic Arch (14px side padding keeps full room title intact)
-      return { paddingTop: 32, paddingBottom: 20, paddingLeft: 14, paddingRight: 14 };
-    }
-    if (variant === 'goal' || variant === 'goalDone') {
-      // Gothic Trefoil-Crowned Pointed Lancet Window
-      return { paddingTop: 30, paddingBottom: 18, paddingLeft: 18, paddingRight: 18 };
-    }
-    if (variant === 'self') {
-      // Grand Cathedral Choir Ogee Arch & Rose Sanctum
-      return { paddingTop: 34, paddingBottom: 20, paddingLeft: 20, paddingRight: 20 };
-    }
-    if (variant === 'mention') {
-      return { paddingTop: 14, paddingBottom: 14, paddingLeft: 18, paddingRight: 18 };
-    }
-    // Default: Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window
-    return { paddingTop: 24, paddingBottom: 20, paddingLeft: 18, paddingRight: 18 };
-  }
   if (theme === 'relief') {
     if (variant === 'featured') {
       return { paddingTop: 28, paddingBottom: 24, paddingLeft: 14, paddingRight: 14 };
@@ -163,8 +143,6 @@ export function buildCardShapeSvg(
     svg = buildSketchShape(variant, W, H);
   } else if (theme === 'celestial') {
     svg = buildCelestialShape(variant, W, H);
-  } else if (theme === 'stained') {
-    svg = buildStainedShape(variant, W, H);
   } else if (theme === 'relief') {
     svg = buildReliefShape(variant, W, H);
   }
@@ -429,12 +407,37 @@ function buildUkiyoeShape(variant: SurfaceCardVariant, W: number, H: number): st
 //    mention  -> Swallowtail hand-drawn ribbon pennant banner
 // ============================================================================
 function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): string {
-  const ink = '#483D6B';
+  const ink = '#23203A';
+  const cobalt = '#2563EB';
+  const ruby = '#E11D48';
+  const amber = '#F59E0B';
+  const emerald = '#10B981';
+  const violet = '#8B5CF6';
   const cx = W / 2;
   const cy = H / 2;
 
+  // Low-alpha sunlit stained-glass mosaic facets nestled safely inside paper shapes
+  const innerGlassWash = (padX: number, padTop: number, padBot: number) => {
+    const x0 = padX;
+    const x1 = W - padX;
+    const y0 = padTop;
+    const y1 = H - padBot;
+    const xm1 = x0 + (x1 - x0) * 0.34;
+    const xm2 = x0 + (x1 - x0) * 0.68;
+    const ym = y0 + (y1 - y0) * 0.52;
+    return `
+      <g stroke="${ink}" stroke-width="0.85" stroke-opacity="0.11">
+        <polygon points="${fmt(x0)},${fmt(y0)} ${fmt(xm1)},${fmt(y0)} ${fmt(xm1 - 10)},${fmt(ym)} ${fmt(x0)},${fmt(ym - 4)}" fill="${cobalt}" fill-opacity="0.13"/>
+        <polygon points="${fmt(xm1)},${fmt(y0)} ${fmt(xm2)},${fmt(y0)} ${fmt(xm2 - 8)},${fmt(ym + 3)} ${fmt(xm1 - 10)},${fmt(ym)}" fill="${amber}" fill-opacity="0.13"/>
+        <polygon points="${fmt(xm2)},${fmt(y0)} ${fmt(x1)},${fmt(y0)} ${fmt(x1)},${fmt(ym - 2)} ${fmt(xm2 - 8)},${fmt(ym + 3)}" fill="${ruby}" fill-opacity="0.11"/>
+        <polygon points="${fmt(x0)},${fmt(ym - 4)} ${fmt(xm1 - 10)},${fmt(ym)} ${fmt(xm1 + 6)},${fmt(y1)} ${fmt(x0)},${fmt(y1)}" fill="${emerald}" fill-opacity="0.13"/>
+        <polygon points="${fmt(xm1 - 10)},${fmt(ym)} ${fmt(xm2 - 8)},${fmt(ym + 3)} ${fmt(xm2 + 8)},${fmt(y1)} ${fmt(xm1 + 6)},${fmt(y1)}" fill="${violet}" fill-opacity="0.09"/>
+        <polygon points="${fmt(xm2 - 8)},${fmt(ym + 3)} ${fmt(x1)},${fmt(ym - 2)} ${fmt(x1)},${fmt(y1)} ${fmt(xm2 + 8)},${fmt(y1)}" fill="${cobalt}" fill-opacity="0.12"/>
+      </g>`;
+  };
+
   if (variant === 'inset') {
-    // Organic bowed sticky-note cutout with prominent dog-ear fold & mini top washi strip
+    // Organic bowed sticky-note cutout with stained-glass cobalt dog-ear fold & ruby/amber washi strip
     const fold = Math.min(15, Math.max(10, Math.round(Math.min(W, H) * 0.22)));
     const body =
       `M 6,4 Q ${fmt(cx * 0.55)},1.5 ${fmt(W - fold - 3)},4 ` +
@@ -448,15 +451,16 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
     const tapeW = Math.min(44, Math.max(24, W * 0.26));
     const tapeX = cx - tapeW / 2;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${body}" transform="translate(1.5,2.5)" fill="#6B78A6" fill-opacity="0.18"/>
-      <path d="${body}" fill="#F6F9FF" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="${flap}" fill="#D6E4FF" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
-      <path d="M ${fmt(tapeX)},1 L ${fmt(tapeX + tapeW)},1 L ${fmt(tapeX + tapeW - 2)},7 L ${fmt(tapeX + 2)},7 Z" fill="#FDE97A" fill-opacity="0.88" stroke="${ink}" stroke-width="1"/>
+      <path d="${body}" transform="translate(1.5,2.5)" fill="#23203A" fill-opacity="0.16"/>
+      <path d="${body}" fill="#FFFDF8" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      ${innerGlassWash(10, 8, 8)}
+      <path d="${flap}" fill="${cobalt}" fill-opacity="0.72" stroke="${ink}" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M ${fmt(tapeX)},1 L ${fmt(tapeX + tapeW)},1 L ${fmt(tapeX + tapeW - 2)},7 L ${fmt(tapeX + 2)},7 Z" fill="${amber}" fill-opacity="0.92" stroke="${ink}" stroke-width="1.05"/>
     </svg>`;
   }
 
   if (variant === 'mention') {
-    // Hand-drawn swallowtail ribbon pennant banner
+    // Hand-drawn swallowtail ribbon pennant banner in glowing amber & jewel stitching
     const notch = 12;
     const ribbon =
       `M 3,4 Q ${fmt(cx)},1 ${fmt(W - 3)},4 ` +
@@ -464,20 +468,20 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
       `Q ${fmt(cx)},${fmt(H - 1)} 3,${fmt(H - 4)} ` +
       `L ${fmt(notch)},${fmt(cy)} Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${ribbon}" transform="translate(2,3)" fill="#6B78A6" fill-opacity="0.22"/>
-      <path d="${ribbon}" fill="#FFF7C2" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M 16,7 Q ${fmt(cx)},5 ${fmt(W - 16)},7" fill="none" stroke="#FF9EBB" stroke-width="1.3" stroke-dasharray="4,3" stroke-linecap="round"/>
-      <path d="M 16,${fmt(H - 7)} Q ${fmt(cx)},${fmt(H - 5)} ${fmt(W - 16)},${fmt(H - 7)}" fill="none" stroke="#FF9EBB" stroke-width="1.3" stroke-dasharray="4,3" stroke-linecap="round"/>
+      <path d="${ribbon}" transform="translate(2,3)" fill="#23203A" fill-opacity="0.20"/>
+      <path d="${ribbon}" fill="#FFF6D6" stroke="${ink}" stroke-width="1.85" stroke-linejoin="round"/>
+      ${innerGlassWash(16, 6, 6)}
+      <path d="M 16,7 Q ${fmt(cx)},5 ${fmt(W - 16)},7" fill="none" stroke="${ruby}" stroke-width="1.4" stroke-dasharray="4,3" stroke-linecap="round"/>
+      <path d="M 16,${fmt(H - 7)} Q ${fmt(cx)},${fmt(H - 5)} ${fmt(W - 16)},${fmt(H - 7)}" fill="none" stroke="${cobalt}" stroke-width="1.4" stroke-dasharray="4,3" stroke-linecap="round"/>
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // Scalloped vintage admission ticket / perforated postage-stamp cutout
-    const fill = variant === 'goalDone' ? '#EFFBF4' : '#FFF9E4';
-    const accent = variant === 'goalDone' ? '#58C9A4' : '#FF9EBB';
+    // Scalloped vintage admission ticket / perforated postage-stamp cutout with stained-glass jewel mosaic!
+    const fill = variant === 'goalDone' ? '#F1FBF5' : '#FFFBF0';
+    const accent = variant === 'goalDone' ? emerald : ruby;
     const r = 9;
     const midY = Math.round(H / 2);
-    // Scalloped top & bottom edges + deep semicircular side ticket notches + concave corners
     const topSegs = Math.max(4, Math.floor((W - 32) / 30));
     const topStep = (W - 32) / topSegs;
     let topEdge = `M 16,5`;
@@ -507,19 +511,22 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
     const innerW = Math.max(12, W - 30);
     const innerH = Math.max(12, H - 24);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${ticket}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
-      <path d="${ticket}" fill="${fill}" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
-      <rect x="15" y="12" width="${fmt(innerW)}" height="${fmt(innerH)}" rx="7" fill="none" stroke="${accent}" stroke-width="1.35" stroke-dasharray="5,3.5" stroke-opacity="0.82"/>
-      <!-- Tiny decorative stamp flower dot at top-right -->
-      <circle cx="${fmt(W - 18)}" cy="14" r="3.4" fill="${accent}" fill-opacity="0.72" stroke="${ink}" stroke-width="1"/>
-      <circle cx="${fmt(W - 18)}" cy="14" r="1.2" fill="#FDE97A"/>
+      <path d="${ticket}" transform="translate(2,3.5)" fill="#23203A" fill-opacity="0.20"/>
+      <path d="${ticket}" fill="${fill}" stroke="${ink}" stroke-width="1.95" stroke-linejoin="round"/>
+      ${innerGlassWash(15, 12, 12)}
+      <rect x="15" y="12" width="${fmt(innerW)}" height="${fmt(innerH)}" rx="7" fill="none" stroke="${accent}" stroke-width="1.5" stroke-dasharray="5,3.5" stroke-opacity="0.88"/>
+      <!-- Jewel-toned stained-glass corner accents inside ticket -->
+      <polygon points="15,12 31,12 15,26" fill="${cobalt}" fill-opacity="0.30"/>
+      <polygon points="${fmt(W - 15)},${fmt(H - 12)} ${fmt(W - 31)},${fmt(H - 12)} ${fmt(W - 15)},${fmt(H - 26)}" fill="${amber}" fill-opacity="0.36"/>
+      <!-- Glowing jewel stamp flower at top-right -->
+      <circle cx="${fmt(W - 18)}" cy="14" r="4.0" fill="${accent}" fill-opacity="0.88" stroke="${ink}" stroke-width="1.1"/>
+      <circle cx="${fmt(W - 18)}" cy="14" r="1.5" fill="${amber}"/>
     </svg>`;
   }
 
   if (variant === 'featured') {
-    // Spiral-bound journal page with raised pastel index-tab on top-left, wire rings top-right, & torn bottom!
+    // Spiral-bound journal page with vibrant stained-glass mosaic index tab, golden wire rings, & torn bottom!
     const tabRight = Math.min(W * 0.56, 175);
-    // Build deeply hand-torn deckled bottom edge (x: W-6 -> 6)
     const ripStep = 14;
     let botRip = '';
     for (let x = W - 6 - ripStep; x > 6; x -= ripStep) {
@@ -533,35 +540,44 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
       `Q ${fmt(W - 2.5)},${fmt(cy)} ${fmt(W - 6)},${fmt(H - 7)}` +
       `${botRip} L 6,${fmt(H - 7)} ` +
       `Q 2.5,${fmt(cy)} 10,16 Z`;
-    // Pastel index-tab highlight fill along the raised top tab
     const tabFill =
       `M 16,16 C 20,5 26,3 36,3 L ${fmt(tabRight - 14)},3 ` +
       `C ${fmt(tabRight - 4)},3 ${fmt(tabRight + 2)},6 ${fmt(tabRight + 8)},16 Z`;
-    // Spiral binder rings along the upper-right margin
+    // Multi-hue stained-glass mosaic panes inside the raised index tab
+    const tSeg = (tabRight - 22) / 4;
+    const tabMosaic =
+      `<polygon points="18,15 26,4 ${fmt(22 + tSeg)},4 ${fmt(22 + tSeg)},15" fill="${cobalt}" fill-opacity="0.86"/>` +
+      `<polygon points="${fmt(22 + tSeg)},4 ${fmt(22 + tSeg * 2)},4 ${fmt(22 + tSeg * 2)},15 ${fmt(22 + tSeg)},15" fill="${ruby}" fill-opacity="0.86"/>` +
+      `<polygon points="${fmt(22 + tSeg * 2)},4 ${fmt(22 + tSeg * 3)},4 ${fmt(22 + tSeg * 3)},15 ${fmt(22 + tSeg * 2)},15" fill="${amber}" fill-opacity="0.90"/>` +
+      `<polygon points="${fmt(22 + tSeg * 3)},4 ${fmt(tabRight - 8)},4 ${fmt(tabRight + 4)},15 ${fmt(22 + tSeg * 3)},15" fill="${emerald}" fill-opacity="0.86"/>`;
+    // Spiral binder rings along the upper-right margin in alternating jewel colors
+    const ringColors = [cobalt, ruby, amber, emerald, violet];
     let rings = '';
     const ringStart = Math.round(tabRight + 24);
     const ringEnd = Math.round(W - 24);
+    let rIdx = 0;
     for (let rx = ringStart; rx <= ringEnd; rx += 24) {
+      const rc = ringColors[rIdx++ % ringColors.length];
       rings +=
-        `<circle cx="${rx}" cy="20" r="3.2" fill="#D6E4FF" stroke="${ink}" stroke-width="1.2"/>` +
-        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="#FDE97A" stroke-width="3.4" stroke-linecap="round"/>` +
-        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>`;
+        `<circle cx="${rx}" cy="20" r="3.2" fill="#EBF2FF" stroke="${ink}" stroke-width="1.2"/>` +
+        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="${rc}" stroke-width="3.4" stroke-linecap="round"/>` +
+        `<path d="M ${rx},19 C ${rx},8 ${rx + 9},8 ${rx + 9},19" fill="none" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${page}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
-      <path d="${page}" fill="#FFFDF8" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
-      <path d="${tabFill}" fill="#FDE97A" fill-opacity="0.72" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
-      <!-- Stitched pastel pink accent line inside index tab -->
-      <line x1="30" y1="10" x2="${fmt(Math.max(40, tabRight - 16))}" y2="10" stroke="#FF85A8" stroke-width="1.5" stroke-dasharray="4,3" stroke-linecap="round"/>
+      <path d="${page}" transform="translate(2,3.5)" fill="#23203A" fill-opacity="0.20"/>
+      <path d="${page}" fill="#FFFDF8" stroke="${ink}" stroke-width="1.95" stroke-linejoin="round"/>
+      ${innerGlassWash(14, 22, 14)}
+      ${tabMosaic}
+      <path d="${tabFill}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
       ${rings}
       <!-- Faint notebook dot-rule lines -->
-      <line x1="16" y1="${fmt(H * 0.48)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.48)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.48"/>
-      <line x1="16" y1="${fmt(H * 0.72)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.72)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.48"/>
+      <line x1="16" y1="${fmt(H * 0.48)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.48)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.26"/>
+      <line x1="16" y1="${fmt(H * 0.72)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.72)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.26"/>
     </svg>`;
   }
 
   if (variant === 'self') {
-    // Scalloped cloud-memo scrapbook cutout held by two angled pastel washi tape strips!
+    // Scalloped cloud-memo scrapbook cutout held by vibrant jewel-toned cobalt & ruby washi tape strips!
     const topBumps = Math.max(5, Math.floor((W - 28) / 36));
     const topStep = (W - 28) / topBumps;
     let d = `M 14,15`;
@@ -570,7 +586,6 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
       const ex = 14 + (i + 1) * topStep;
       d += ` Q ${fmt(mx)},7 ${fmt(ex)},15`;
     }
-    // Right scalloped side
     const sideBumps = Math.max(2, Math.floor((H - 30) / 34));
     const sideStep = (H - 30) / sideBumps;
     for (let i = 0; i < sideBumps; i++) {
@@ -578,13 +593,11 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
       const ey = 15 + (i + 1) * sideStep;
       d += ` Q ${fmt(W - 4)},${fmt(my)} ${fmt(W - 12)},${fmt(ey)}`;
     }
-    // Bottom scalloped edge
     for (let i = topBumps - 1; i >= 0; i--) {
       const mx = 14 + (i + 0.5) * topStep;
       const ex = 14 + i * topStep;
       d += ` Q ${fmt(mx)},${fmt(H - 3)} ${fmt(ex)},${fmt(H - 13)}`;
     }
-    // Left scalloped side
     for (let i = sideBumps - 1; i >= 0; i--) {
       const my = 15 + (i + 0.5) * sideStep;
       const ey = 15 + i * sideStep;
@@ -592,25 +605,25 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
     }
     d += ' Z';
 
-    // Two tilted pastel washi tape strips taping the top-left & top-right corners
     const tapeLeft = `M 18,16 L 58,2 L 64,12 L 24,26 Z`;
     const tapeRight = `M ${fmt(W - 64)},12 L ${fmt(W - 58)},2 L ${fmt(W - 18)},16 L ${fmt(W - 24)},26 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${d}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
-      <path d="${d}" fill="#FFFDF4" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
-      <!-- Pink Japanese notebook margin line + faint horizontal rules -->
-      <line x1="22" y1="20" x2="22" y2="${fmt(H - 18)}" stroke="#FF9EBB" stroke-width="1.1" stroke-opacity="0.55"/>
-      <line x1="16" y1="${fmt(H * 0.42)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.42)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
-      <line x1="16" y1="${fmt(H * 0.68)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.68)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
-      <!-- Corner pastel washi tapes -->
-      <path d="${tapeLeft}" fill="#FFB5C8" fill-opacity="0.88" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
-      <path d="${tapeRight}" fill="#FDE97A" fill-opacity="0.90" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
-      <!-- Tiny hand-drawn heart sticker at top-center -->
-      <path d="M ${fmt(cx)},19 C ${fmt(cx)},19 ${fmt(cx - 7)},14.5 ${fmt(cx - 7)},10.5 C ${fmt(cx - 7)},8 ${fmt(cx - 4.8)},6.5 ${fmt(cx - 2.6)},6.5 C ${fmt(cx - 1.2)},6.5 ${fmt(cx - 0.3)},7.4 ${fmt(cx)},8.4 C ${fmt(cx + 0.3)},7.4 ${fmt(cx + 1.2)},6.5 ${fmt(cx + 2.6)},6.5 C ${fmt(cx + 4.8)},6.5 ${fmt(cx + 7)},8 ${fmt(cx + 7)},10.5 C ${fmt(cx + 7)},14.5 ${fmt(cx)},19 ${fmt(cx)},19 Z" fill="#FF9EBB" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="${d}" transform="translate(2,3.5)" fill="#23203A" fill-opacity="0.20"/>
+      <path d="${d}" fill="#FFFDF7" stroke="${ink}" stroke-width="1.95" stroke-linejoin="round"/>
+      ${innerGlassWash(16, 18, 16)}
+      <!-- Ruby Japanese notebook margin line + faint cobalt rules -->
+      <line x1="22" y1="20" x2="22" y2="${fmt(H - 18)}" stroke="${ruby}" stroke-width="1.15" stroke-opacity="0.52"/>
+      <line x1="16" y1="${fmt(H * 0.42)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.42)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.25"/>
+      <line x1="16" y1="${fmt(H * 0.68)}" x2="${fmt(W - 16)}" y2="${fmt(H * 0.68)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.25"/>
+      <!-- Corner jewel stained-glass washi tapes (sapphire & amber-gold) -->
+      <path d="${tapeLeft}" fill="${cobalt}" fill-opacity="0.82" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="${tapeRight}" fill="${amber}" fill-opacity="0.90" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
+      <!-- Glowing ruby-jewel heart sticker at top-center -->
+      <path d="M ${fmt(cx)},19 C ${fmt(cx)},19 ${fmt(cx - 7)},14.5 ${fmt(cx - 7)},10.5 C ${fmt(cx - 7)},8 ${fmt(cx - 4.8)},6.5 ${fmt(cx - 2.6)},6.5 C ${fmt(cx - 1.2)},6.5 ${fmt(cx - 0.3)},7.4 ${fmt(cx)},8.4 C ${fmt(cx + 0.3)},7.4 ${fmt(cx + 1.2)},6.5 ${fmt(cx + 2.6)},6.5 C ${fmt(cx + 4.8)},6.5 ${fmt(cx + 7)},8 ${fmt(cx + 7)},10.5 C ${fmt(cx + 7)},14.5 ${fmt(cx)},19 ${fmt(cx)},19 Z" fill="${ruby}" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
     </svg>`;
   }
 
-  // Default: Deeply hand-torn deckled spiral-notebook slip with 3 binder punch holes & curled bottom-right corner
+  // Default: Deeply hand-torn deckled spiral-notebook slip with jewel mosaic wash, 3 colored binder holes & amber curled corner
   const step = 14;
   const curl = Math.min(16, Math.max(11, Math.round(H * 0.14)));
   let d = `M 8,8`;
@@ -620,7 +633,6 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
   }
   d += ` L ${fmt(W - 6)},8`;
   d += ` Q ${fmt(W - 2.5)},${fmt(cy)} ${fmt(W - 6)},${fmt(H - curl - 5)}`;
-  // Curled bottom-right paper corner
   d += ` L ${fmt(W - curl - 6)},${fmt(H - 7)}`;
   for (let x = W - curl - 6 - step; x > 8; x -= step) {
     const wave = Math.sin(x * 0.25 + 1.6) * 3.8 + Math.cos(x * 0.51) * 2.1;
@@ -633,24 +645,26 @@ function buildSketchShape(variant: SurfaceCardVariant, W: number, H: number): st
     `Q ${fmt(W - curl - 3)},${fmt(H - curl - 3)} ${fmt(W - curl - 6)},${fmt(H - 7)} ` +
     `L ${fmt(W - curl - 6)},${fmt(H - curl - 5)} Z`;
 
-  // 3 notebook binder punch holes along the left edge
+  // 3 jewel-tinted notebook binder punch holes along the left edge
   const holeYs = [H * 0.26, H * 0.52, H * 0.78];
+  const holeColors = [cobalt, ruby, emerald];
   const holes = holeYs
     .map(
-      hy =>
-        `<circle cx="13" cy="${fmt(hy)}" r="3.1" fill="#EBF2FF" stroke="${ink}" stroke-width="1.2"/>` +
-        `<path d="M 3,${fmt(hy)} Q 7,${fmt(hy - 2.5)} 12,${fmt(hy)}" fill="none" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`,
+      (hy, i) =>
+        `<circle cx="13" cy="${fmt(hy)}" r="3.2" fill="${holeColors[i]}" fill-opacity="0.78" stroke="${ink}" stroke-width="1.2"/>` +
+        `<path d="M 3,${fmt(hy)} Q 7,${fmt(hy - 2.5)} 12,${fmt(hy)}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>`,
     )
     .join('');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${d}" transform="translate(2,3.5)" fill="#6B78A6" fill-opacity="0.22"/>
-    <path d="${d}" fill="#FFFFFF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="${d}" transform="translate(2,3.5)" fill="#23203A" fill-opacity="0.20"/>
+    <path d="${d}" fill="#FFFDF8" stroke="${ink}" stroke-width="1.85" stroke-linejoin="round"/>
+    ${innerGlassWash(20, 12, 12)}
     <!-- Faint notebook ruled lines -->
-    <line x1="22" y1="${fmt(H * 0.36)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.36)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
-    <line x1="22" y1="${fmt(H * 0.66)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.66)}" stroke="#BFD0F2" stroke-width="0.7" stroke-opacity="0.45"/>
-    <!-- Curled bottom-right page corner -->
-    <path d="${curlFlap}" fill="#FDE97A" fill-opacity="0.78" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+    <line x1="22" y1="${fmt(H * 0.36)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.36)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.24"/>
+    <line x1="22" y1="${fmt(H * 0.66)}" x2="${fmt(W - 14)}" y2="${fmt(H * 0.66)}" stroke="${cobalt}" stroke-width="0.7" stroke-opacity="0.24"/>
+    <!-- Vibrant amber-gold curled bottom-right page corner -->
+    <path d="${curlFlap}" fill="${amber}" fill-opacity="0.90" stroke="${ink}" stroke-width="1.35" stroke-linejoin="round"/>
     ${holes}
   </svg>`;
 }
@@ -824,209 +838,6 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
     <path d="${star4(W - 10, H - 10, 4.5, 1.4)}" fill="${gold}" fill-opacity="0.92"/>
     <!-- Subtle central astrolabe orbit ring -->
     <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(Math.min(W, H) * 0.30)}" fill="none" stroke="${gold}" stroke-width="0.6" stroke-opacity="0.14"/>
-  </svg>`;
-}
-
-// ============================================================================
-// 4. ⛪ STAINED GLASS — NON-RECTANGULAR GOTHIC LANCET ARCHES & ROSE WINDOWS!
-//    featured -> Cathedral Rose-Window Crowned Gothic Arch
-//    goal     -> Gothic Trefoil-Crowned Pointed Lancet Window
-//    self     -> Grand Cathedral Choir Ogee Arch & Rose Sanctum
-//    default  -> Pointed Gothic Lancet-Arch & Trefoil-Footed Window (zero box corners)
-//    inset    -> Pointed Gothic Mandorla / Vesica-Piscis Leaded Plaque
-//    mention  -> Diamond-Ended Stained-Glass Banner
-// ============================================================================
-function buildStainedShape(variant: SurfaceCardVariant, W: number, H: number): string {
-  const cx = W / 2;
-  const cy = H / 2;
-  const lead = '#1E1A28';
-  const ruby = '#C94262';
-  const cobalt = '#2E75B8';
-  const emerald = '#2D8F6F';
-  const amber = '#E6A635';
-
-  // Helper: 8-petal Gothic stained-glass rose-window medallion centered at (rx, ry)
-  const roseWindow = (rx: number, ry: number, R: number) => {
-    const rMid = R * 0.52;
-    const rCore = R * 0.28;
-    const star =
-      `M ${fmt(rx)},${fmt(ry - R * 0.88)} L ${fmt(rx + rMid * 0.48)},${fmt(ry - rMid * 0.48)} ` +
-      `L ${fmt(rx + R * 0.88)},${fmt(ry)} L ${fmt(rx + rMid * 0.48)},${fmt(ry + rMid * 0.48)} ` +
-      `L ${fmt(rx)},${fmt(ry + R * 0.88)} L ${fmt(rx - rMid * 0.48)},${fmt(ry + rMid * 0.48)} ` +
-      `L ${fmt(rx - R * 0.88)},${fmt(ry)} L ${fmt(rx - rMid * 0.48)},${fmt(ry - rMid * 0.48)} Z`;
-    return `
-      <circle cx="${fmt(rx)}" cy="${fmt(ry)}" r="${fmt(R)}" fill="${cobalt}" fill-opacity="0.72" stroke="${lead}" stroke-width="1.8"/>
-      <path d="${star}" fill="${ruby}" fill-opacity="0.82" stroke="${lead}" stroke-width="1.1"/>
-      <circle cx="${fmt(rx)}" cy="${fmt(ry)}" r="${fmt(rCore)}" fill="${amber}" fill-opacity="0.95" stroke="${lead}" stroke-width="1.1"/>
-    `;
-  };
-
-  if (variant === 'inset') {
-    // Pointed Gothic Mandorla / Vesica-Piscis Leaded Plaque
-    const p =
-      `M 3,${fmt(cy)} Q 12,4 ${fmt(cx)},3 Q ${W - 12},4 ${W - 3},${fmt(cy)} ` +
-      `Q ${W - 12},${H - 4} ${fmt(cx)},${H - 3} Q 12,${H - 4} 3,${fmt(cy)} Z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" transform="translate(0,2)" fill="${lead}" fill-opacity="0.16"/>
-      <path d="${p}" fill="#FCF8F0" fill-opacity="0.94" stroke="${lead}" stroke-width="1.8"/>
-      <polygon points="3,${fmt(cy)} 14,${fmt(Math.max(5, cy - 8))} 14,${fmt(Math.min(H - 5, cy + 8))}" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
-      <polygon points="${W - 3},${fmt(cy)} ${W - 14},${fmt(Math.max(5, cy - 8))} ${W - 14},${fmt(Math.min(H - 5, cy + 8))}" fill="${ruby}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
-    </svg>`;
-  }
-
-  if (variant === 'mention') {
-    // Pointed Lancet-Ended Stained-Glass Banner
-    const p =
-      `M 2,${fmt(cy)} L 14,4 Q ${fmt(cx)},1 ${W - 14},4 L ${W - 2},${fmt(cy)} ` +
-      `L ${W - 14},${H - 4} Q ${fmt(cx)},${H - 1} 14,${H - 4} Z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" transform="translate(0,2)" fill="${lead}" fill-opacity="0.18"/>
-      <path d="${p}" fill="#FFF6EC" fill-opacity="0.95" stroke="${lead}" stroke-width="1.9"/>
-      <polygon points="2,${fmt(cy)} 14,4 18,${fmt(cy)} 14,${H - 4}" fill="${amber}" fill-opacity="0.46" stroke="${lead}" stroke-width="1.2"/>
-      <polygon points="${W - 2},${fmt(cy)} ${W - 14},4 ${W - 18},${fmt(cy)} ${W - 14},${H - 4}" fill="${ruby}" fill-opacity="0.38" stroke="${lead}" stroke-width="1.2"/>
-    </svg>`;
-  }
-
-  if (variant === 'featured') {
-    // Cathedral Rose-Window Crowned Gothic Arch with jewel-toned lancet spandrels & scalloped sill
-    const springY = Math.min(26, Math.max(16, H * 0.24));
-    const arch =
-      `M ${fmt(cx)},3 ` +
-      `Q ${fmt(cx + W * 0.24)},5 ${fmt(W - 14)},${fmt(springY - 6)} ` +
-      `Q ${W - 3},${fmt(springY)} ${W - 4},${fmt(springY + 12)} ` +
-      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 16} ` +
-      `Q ${W - 12},${H - 4} ${fmt(W - 28)},${H - 5} ` +
-      `Q ${fmt(cx)},${H - 1} 28,${H - 5} ` +
-      `Q 12,${H - 4} 5,${H - 16} ` +
-      `Q 2,${fmt(cy)} 4,${fmt(springY + 12)} ` +
-      `Q 3,${fmt(springY)} 14,${fmt(springY - 6)} ` +
-      `Q ${fmt(cx - W * 0.24)},5 ${fmt(cx)},3 Z`;
-    const crownLineY = fmt(springY + 2);
-    const leftSpandrel = `M 5,${crownLineY} Q 8,${fmt(springY - 6)} ${fmt(cx - 18)},8 L ${fmt(cx - 14)},${crownLineY} Z`;
-    const rightSpandrel = `M ${W - 5},${crownLineY} Q ${W - 8},${fmt(springY - 6)} ${fmt(cx + 18)},8 L ${fmt(cx + 14)},${crownLineY} Z`;
-    const innerArch =
-      `M ${fmt(cx)},10 Q ${fmt(cx + W * 0.24)},12 ${W - 10},${fmt(springY + 10)} ` +
-      `L ${W - 10},${H - 16} Q ${fmt(cx)},${H - 7} 10,${H - 16} L 10,${fmt(springY + 10)} ` +
-      `Q ${fmt(cx - W * 0.24)},12 ${fmt(cx)},10 Z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${arch}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
-      <path d="${arch}" fill="#FDF9F1" fill-opacity="0.95"/>
-      <!-- Translucent jewel stained-glass spandrels in the Gothic arch crown -->
-      <path d="${leftSpandrel}" fill="${cobalt}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
-      <path d="${rightSpandrel}" fill="${emerald}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
-      <!-- Subtle stained-glass diamond quarries at bottom corners -->
-      <polygon points="5,${H - 16} 22,${H - 5} 14,${H - 18}" fill="${ruby}" fill-opacity="0.26" stroke="${lead}" stroke-width="1.1"/>
-      <polygon points="${W - 5},${H - 16} ${W - 22},${H - 5} ${W - 14},${H - 18}" fill="${amber}" fill-opacity="0.34" stroke="${lead}" stroke-width="1.1"/>
-      <!-- Lead came crown transom & inner mullion -->
-      <path d="M 5,${crownLineY} Q ${fmt(cx)},${fmt(springY - 3)} ${W - 5},${crownLineY}" fill="none" stroke="${lead}" stroke-width="1.5"/>
-      <path d="${innerArch}" fill="none" stroke="${lead}" stroke-width="0.9" stroke-opacity="0.35"/>
-      <path d="${arch}" fill="none" stroke="${lead}" stroke-width="2.4"/>
-      <!-- Glowing stained-glass Rose-Window medallion crowning the apex -->
-      ${roseWindow(cx, 12.5, 9.5)}
-    </svg>`;
-  }
-
-  if (variant === 'goal' || variant === 'goalDone') {
-    // Gothic Trefoil-Crowned Pointed Lancet Window
-    const springY = Math.min(26, Math.max(16, H * 0.24));
-    const fill = variant === 'goalDone' ? '#F2FBF4' : '#FDF8EE';
-    const arch =
-      `M ${fmt(cx)},2 ` +
-      `C ${fmt(cx + W * 0.16)},3 ${fmt(cx + W * 0.34)},8 ${W - 4},${fmt(springY)} ` +
-      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 14} ` +
-      `Q ${W - 12},${H - 4} ${fmt(W - 26)},${H - 5} ` +
-      `Q ${fmt(cx)},${H - 1} 26,${H - 5} ` +
-      `Q 12,${H - 4} 5,${H - 14} ` +
-      `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
-      `C ${fmt(cx - W * 0.34)},8 ${fmt(cx - W * 0.16)},3 ${fmt(cx)},2 Z`;
-    const crownBand =
-      `M ${fmt(cx)},2 C ${fmt(cx + W * 0.16)},3 ${fmt(cx + W * 0.34)},8 ${W - 4},${fmt(springY)} ` +
-      `L ${W - 4},${fmt(springY + 4)} Q ${fmt(cx)},${fmt(springY - 1)} 4,${fmt(springY + 4)} ` +
-      `L 4,${fmt(springY)} C ${fmt(cx - W * 0.34)},8 ${fmt(cx - W * 0.16)},3 ${fmt(cx)},2 Z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${arch}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
-      <path d="${arch}" fill="${fill}" fill-opacity="0.95"/>
-      <!-- Jewel-toned Gothic trefoil stained-glass crown panes -->
-      <path d="${crownBand}" fill="${cobalt}" fill-opacity="0.26"/>
-      <polygon points="${fmt(cx)},2 ${fmt(cx + 46)},10 ${fmt(cx + 28)},${fmt(springY + 2)} ${fmt(cx - 28)},${fmt(springY + 2)} ${fmt(cx - 46)},10" fill="${ruby}" fill-opacity="0.26"/>
-      <polygon points="${fmt(cx)},2 ${fmt(cx + 18)},13 ${fmt(cx)},${fmt(springY + 2)} ${fmt(cx - 18)},13" fill="${amber}" fill-opacity="0.40"/>
-      <!-- Lead came dividers in the Gothic crown -->
-      <path d="M 4,${fmt(springY + 4)} Q ${fmt(cx)},${fmt(springY - 1)} ${W - 4},${fmt(springY + 4)}" fill="none" stroke="${lead}" stroke-width="1.6"/>
-      <line x1="${fmt(cx)}" y1="2" x2="${fmt(cx)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.3"/>
-      <line x1="${fmt(cx - 46)}" y1="10" x2="${fmt(cx - 28)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.2"/>
-      <line x1="${fmt(cx + 46)}" y1="10" x2="${fmt(cx + 28)}" y2="${fmt(springY + 2)}" stroke="${lead}" stroke-width="1.2"/>
-      <!-- Trefoil emerald & gold bottom corner quarries -->
-      <polygon points="5,${H - 14} 22,${H - 5} 14,${H - 17}" fill="${emerald}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
-      <polygon points="${W - 5},${H - 14} ${W - 22},${H - 5} ${W - 14},${H - 17}" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.1"/>
-      <!-- Outer heavy lead came frame -->
-      <path d="${arch}" fill="none" stroke="${lead}" stroke-width="2.4"/>
-      <circle cx="${fmt(cx)}" cy="12" r="4.2" fill="${amber}" stroke="${lead}" stroke-width="1.3"/>
-    </svg>`;
-  }
-
-  if (variant === 'self') {
-    // Grand Cathedral Choir Ogee Arch & Rose Sanctum
-    const springY = Math.min(30, Math.max(18, H * 0.14));
-    const ogee =
-      `M ${fmt(cx)},3 ` +
-      `C ${fmt(cx + 22)},3 ${fmt(cx + 38)},14 ${fmt(cx + 68)},14 ` +
-      `Q ${fmt(W - 24)},14 ${W - 4},${fmt(springY)} ` +
-      `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 16} ` +
-      `Q ${W - 14},${H - 4} ${fmt(W - 30)},${H - 5} ` +
-      `Q ${fmt(cx)},${H - 1} 30,${H - 5} ` +
-      `Q 14,${H - 4} 5,${H - 16} ` +
-      `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
-      `Q 24,14 ${fmt(cx - 68)},14 ` +
-      `C ${fmt(cx - 38)},14 ${fmt(cx - 22)},3 ${fmt(cx)},3 Z`;
-    const innerMullion =
-      `M 10,${fmt(springY + 6)} L 10,${H - 16} Q ${fmt(cx)},${H - 8} ${W - 10},${H - 16} L ${W - 10},${fmt(springY + 6)}`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${ogee}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.22"/>
-      <path d="${ogee}" fill="#FFFBF2" fill-opacity="0.96"/>
-      <!-- Glowing stained-glass choir shoulder panes -->
-      <path d="M 4,${fmt(springY)} Q 24,14 ${fmt(cx - 42)},14 L ${fmt(cx - 34)},${fmt(springY + 2)} L 4,${fmt(springY + 4)} Z" fill="${cobalt}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
-      <path d="M ${W - 4},${fmt(springY)} Q ${W - 24},14 ${fmt(cx + 42)},14 L ${fmt(cx + 34)},${fmt(springY + 2)} L ${W - 4},${fmt(springY + 4)} Z" fill="${ruby}" fill-opacity="0.28" stroke="${lead}" stroke-width="1.2"/>
-      <!-- Subtle stained-glass cathedral rose watermark behind the runner -->
-      <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(Math.min(W, H) * 0.28)}" fill="none" stroke="${cobalt}" stroke-width="0.9" stroke-opacity="0.12"/>
-      <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(Math.min(W, H) * 0.16)}" fill="none" stroke="${amber}" stroke-width="0.9" stroke-opacity="0.14"/>
-      <!-- Bottom jewel quarries -->
-      <polygon points="5,${H - 16} 26,${H - 5} 16,${H - 18}" fill="${emerald}" fill-opacity="0.32" stroke="${lead}" stroke-width="1.2"/>
-      <polygon points="${W - 5},${H - 16} ${W - 26},${H - 5} ${W - 16},${H - 18}" fill="${amber}" fill-opacity="0.38" stroke="${lead}" stroke-width="1.2"/>
-      <!-- Inner Gothic mullion & heavy outer lead came -->
-      <path d="${innerMullion}" fill="none" stroke="${lead}" stroke-width="1" stroke-opacity="0.34"/>
-      <path d="${ogee}" fill="none" stroke="${lead}" stroke-width="2.5"/>
-      <!-- Grand 8-petal Rose-Window Medallion at apex -->
-      ${roseWindow(cx, 13.5, 10.5)}
-    </svg>`;
-  }
-
-  // Default: Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window (ZERO box corners!)
-  const springY = Math.min(22, Math.max(14, H * 0.14));
-  const lancet =
-    `M ${fmt(cx)},3 ` +
-    `Q ${fmt(cx + W * 0.28)},5 ${W - 4},${fmt(springY)} ` +
-    `Q ${W - 2},${fmt(cy)} ${W - 5},${H - 14} ` +
-    `Q ${W - 14},${H - 4} ${fmt(W - 26)},${H - 5} ` +
-    `Q ${fmt(cx)},${H - 1} 26,${H - 5} ` +
-    `Q 14,${H - 4} 5,${H - 14} ` +
-    `Q 2,${fmt(cy)} 4,${fmt(springY)} ` +
-    `Q ${fmt(cx - W * 0.28)},5 ${fmt(cx)},3 Z`;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${lancet}" transform="translate(0,2.5)" fill="${lead}" fill-opacity="0.20"/>
-    <path d="${lancet}" fill="#FDF8F0" fill-opacity="0.95"/>
-    <!-- Translucent stained-glass lancet corner panes -->
-    <path d="M 4,${fmt(springY)} Q 22,9 46,7 L 36,${fmt(springY + 2)} L 4,${fmt(springY + 4)} Z" fill="${ruby}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
-    <path d="M ${W - 4},${fmt(springY)} Q ${W - 22},9 ${W - 46},7 L ${W - 36},${fmt(springY + 2)} L ${W - 4},${fmt(springY + 4)} Z" fill="${cobalt}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
-    <polygon points="5,${H - 14} 24,${H - 5} 15,${H - 17}" fill="${emerald}" fill-opacity="0.30" stroke="${lead}" stroke-width="1.2"/>
-    <polygon points="${W - 5},${H - 14} ${W - 24},${H - 5} ${W - 15},${H - 17}" fill="${amber}" fill-opacity="0.36" stroke="${lead}" stroke-width="1.2"/>
-    <!-- Subtle inner Gothic lead tracery -->
-    <path d="M 10,${fmt(springY + 6)} L 10,${H - 16} Q ${fmt(cx)},${H - 8} ${W - 10},${H - 16} L ${W - 10},${fmt(springY + 6)}" fill="none" stroke="${lead}" stroke-width="0.9" stroke-opacity="0.34"/>
-    <!-- Heavy outer lead came outline -->
-    <path d="${lancet}" fill="none" stroke="${lead}" stroke-width="2.3"/>
-    <!-- Jewel apex keystone diamond -->
-    <polygon points="${fmt(cx)},1 ${fmt(cx + 8)},7 ${fmt(cx)},13 ${fmt(cx - 8)},7" fill="${amber}" stroke="${lead}" stroke-width="1.3"/>
-    <circle cx="${fmt(cx)}" cy="7" r="2.2" fill="${ruby}"/>
   </svg>`;
 }
 

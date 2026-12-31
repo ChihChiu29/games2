@@ -6,9 +6,8 @@
  *  - Retro PC-98 Pixel ('pixel'): 16-bit cyberpunk noir night skyline,
  *    sodium-amber lit skyscraper windows, CRT scanline trims, beveled metallic
  *    corners & dithered pixel badges.
- *  - Cathedral Stained Glass ('stained'): Gothic lancet & rose-window backdrops,
- *    thick black lead-came mosaic trims, Chartres ruby/sapphire/amber/emerald
- *    corner glass panes & leaded jewel dividers.
+ *  - Paper Journal ('sketch'): vibrant stained-glass jewel mosaic backdrop,
+ *    colorful scalloped cloud speech bubble & 5 jewel-toned notebook index tabs.
  *
  * Strict AndroidSVG 1.4 compatibility rules:
  *  - Valid XML with xmlns="http://www.w3.org/2000/svg" and viewBox
@@ -412,201 +411,69 @@ export const SVG_UKIYOE_WAVE_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" 
 </svg>`;
 
 /* ============================================================================
- * 3. CATHEDRAL STAINED GLASS ('stained') — Gothic Lead-Came & Jewel Tones
+ * 3. COLORFUL STAINED-GLASS PAPER JOURNAL ('sketch') — Jewel Mosaic & Scrapbook
  * ========================================================================== */
 
-/** Sunlit cathedral stained-glass rose-window & geometric mosaic backdrop. */
-export const SVG_STAINED_BG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
-  <!-- Soft backlit pastel-jewel geometric cathedral panes across entire sky -->
-  <g stroke="#181B2C" stroke-width="2" stroke-opacity="0.35">
-    <polygon points="0,0 120,0 90,70 0,54" fill="#3B82F6" fill-opacity="0.22"/>
-    <polygon points="120,0 240,0 215,62 90,70" fill="#F59E0B" fill-opacity="0.22"/>
-    <polygon points="240,0 360,0 360,56 215,62" fill="#EF4444" fill-opacity="0.20"/>
-    <polygon points="0,54 90,70 68,148 0,132" fill="#EF4444" fill-opacity="0.20"/>
-    <polygon points="90,70 215,62 242,144 68,148" fill="#FEF3C7" fill-opacity="0.32"/>
-    <polygon points="215,62 360,56 360,138 242,144" fill="#10B981" fill-opacity="0.20"/>
-    <polygon points="0,132 68,148 92,226 0,218" fill="#10B981" fill-opacity="0.22"/>
-    <polygon points="68,148 242,144 218,224 92,226" fill="#60A5FA" fill-opacity="0.18"/>
-    <polygon points="242,144 360,138 360,222 218,224" fill="#F59E0B" fill-opacity="0.22"/>
-    <polygon points="0,218 92,226 112,260 0,260" fill="#F59E0B" fill-opacity="0.22"/>
-    <polygon points="92,226 218,224 246,260 112,260" fill="#EF4444" fill-opacity="0.18"/>
-    <polygon points="218,224 360,222 360,260 246,260" fill="#3B82F6" fill-opacity="0.22"/>
+/** Sunlit jewel-toned stained-glass mosaic paper backdrop for Paper Journal ('sketch'). */
+export const SVG_SKETCH_JEWEL_BG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
+  <!-- Soft backlit stained-glass jewel mosaic collage panes across the journal desk -->
+  <g stroke="#23203A" stroke-width="1.6" stroke-opacity="0.22">
+    <polygon points="0,0 120,0 90,70 0,54" fill="#3B82F6" fill-opacity="0.26"/>
+    <polygon points="120,0 240,0 215,62 90,70" fill="#F59E0B" fill-opacity="0.26"/>
+    <polygon points="240,0 360,0 360,56 215,62" fill="#E11D48" fill-opacity="0.24"/>
+    <polygon points="0,54 90,70 68,148 0,132" fill="#E11D48" fill-opacity="0.22"/>
+    <polygon points="90,70 215,62 242,144 68,148" fill="#FEF3C7" fill-opacity="0.34"/>
+    <polygon points="215,62 360,56 360,138 242,144" fill="#10B981" fill-opacity="0.24"/>
+    <polygon points="0,132 68,148 92,226 0,218" fill="#10B981" fill-opacity="0.24"/>
+    <polygon points="68,148 242,144 218,224 92,226" fill="#60A5FA" fill-opacity="0.22"/>
+    <polygon points="242,144 360,138 360,222 218,224" fill="#F59E0B" fill-opacity="0.24"/>
+    <polygon points="0,218 92,226 112,260 0,260" fill="#8B5CF6" fill-opacity="0.22"/>
+    <polygon points="92,226 218,224 246,260 112,260" fill="#E11D48" fill-opacity="0.20"/>
+    <polygon points="218,224 360,222 360,260 246,260" fill="#2563EB" fill-opacity="0.24"/>
   </g>
-  <!-- Radiant backlit cathedral rose window centered behind upper area -->
-  <g opacity="0.38">
-    <circle cx="180" cy="78" r="64" fill="#DBEAFE" stroke="#181B2C" stroke-width="3"/>
-    <polygon points="180,78 166,18 194,18" fill="#E11D48" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 166,138 194,138" fill="#E11D48" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 120,64 120,92" fill="#2563EB" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 240,64 240,92" fill="#2563EB" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 132,32 154,22" fill="#F59E0B" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 228,32 206,22" fill="#F59E0B" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 132,124 154,134" fill="#10B981" stroke="#181B2C" stroke-width="2"/>
-    <polygon points="180,78 228,124 206,134" fill="#10B981" stroke="#181B2C" stroke-width="2"/>
-    <circle cx="180" cy="78" r="18" fill="#FBBF24" stroke="#181B2C" stroke-width="2.5"/>
-    <circle cx="180" cy="78" r="8" fill="#E11D48" stroke="#181B2C" stroke-width="1.8"/>
-  </g>
-  <!-- Left & right leaded jewel lancet borders -->
-  <g opacity="0.46" stroke="#181B2C" stroke-width="2">
-    <rect x="0" y="0" width="14" height="44" fill="#2563EB"/>
-    <rect x="0" y="44" width="14" height="44" fill="#E11D48"/>
-    <rect x="0" y="88" width="14" height="44" fill="#F59E0B"/>
-    <rect x="0" y="132" width="14" height="44" fill="#10B981"/>
-    <rect x="0" y="176" width="14" height="44" fill="#2563EB"/>
-    <rect x="0" y="220" width="14" height="40" fill="#E11D48"/>
-    <rect x="346" y="0" width="14" height="44" fill="#E11D48"/>
-    <rect x="346" y="44" width="14" height="44" fill="#2563EB"/>
-    <rect x="346" y="88" width="14" height="44" fill="#10B981"/>
-    <rect x="346" y="132" width="14" height="44" fill="#F59E0B"/>
-    <rect x="346" y="176" width="14" height="44" fill="#E11D48"/>
-    <rect x="346" y="220" width="14" height="40" fill="#2563EB"/>
+  <!-- Left & right colorful jewel-washi mosaic margin strips -->
+  <g opacity="0.48" stroke="#23203A" stroke-width="1.5">
+    <rect x="0" y="0" width="12" height="44" fill="#2563EB"/>
+    <rect x="0" y="44" width="12" height="44" fill="#E11D48"/>
+    <rect x="0" y="88" width="12" height="44" fill="#F59E0B"/>
+    <rect x="0" y="132" width="12" height="44" fill="#10B981"/>
+    <rect x="0" y="176" width="12" height="44" fill="#8B5CF6"/>
+    <rect x="0" y="220" width="12" height="40" fill="#E11D48"/>
+    <rect x="348" y="0" width="12" height="44" fill="#E11D48"/>
+    <rect x="348" y="44" width="12" height="44" fill="#2563EB"/>
+    <rect x="348" y="88" width="12" height="44" fill="#10B981"/>
+    <rect x="348" y="132" width="12" height="44" fill="#F59E0B"/>
+    <rect x="348" y="176" width="12" height="44" fill="#8B5CF6"/>
+    <rect x="348" y="220" width="12" height="40" fill="#2563EB"/>
   </g>
 </svg>`;
 
-/** Low-alpha sunlit leaded stained-glass facet texture rendered inside every Stained Glass card. */
-export const SVG_STAINED_CARD_GLASS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" preserveAspectRatio="none">
-  <!-- Delicate pastel stained-glass polygonal panes with low alpha so text stays effortlessly crisp -->
-  <g stroke="#181B2C" stroke-width="1.2" stroke-opacity="0.16">
-    <polygon points="0,0 88,0 64,62 0,48" fill="#3B82F6" fill-opacity="0.13"/>
-    <polygon points="88,0 184,0 164,54 64,62" fill="#F59E0B" fill-opacity="0.12"/>
-    <polygon points="184,0 264,0 248,58 164,54" fill="#E11D48" fill-opacity="0.11"/>
-    <polygon points="264,0 320,0 320,66 248,58" fill="#10B981" fill-opacity="0.13"/>
-    <polygon points="0,48 64,62 84,116 0,108" fill="#E11D48" fill-opacity="0.10"/>
-    <polygon points="64,62 164,54 192,112 84,116" fill="#FEF3C7" fill-opacity="0.18"/>
-    <polygon points="164,54 248,58 232,118 192,112" fill="#60A5FA" fill-opacity="0.11"/>
-    <polygon points="248,58 320,66 320,122 232,118" fill="#F59E0B" fill-opacity="0.12"/>
-    <polygon points="0,108 84,116 68,160 0,160" fill="#10B981" fill-opacity="0.12"/>
-    <polygon points="84,116 192,112 204,160 68,160" fill="#3B82F6" fill-opacity="0.10"/>
-    <polygon points="192,112 232,118 258,160 204,160" fill="#E11D48" fill-opacity="0.10"/>
-    <polygon points="232,118 320,122 320,160 258,160" fill="#10B981" fill-opacity="0.13"/>
-  </g>
-</svg>`;
-
-/** Horizontal leaded stained-glass border strip beneath the Stained Glass header. */
-export const SVG_STAINED_HEADER_TRIM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 12">
-  <rect x="0" y="0" width="360" height="12" fill="#07070B"/>
-  <!-- Alternating Chartres jewel glass panes separated by thick black lead came -->
-  <rect x="2" y="2" width="26" height="8" fill="#1E5FD6"/>
-  <rect x="31" y="2" width="26" height="8" fill="#D92B3A"/>
-  <rect x="60" y="2" width="26" height="8" fill="#F2B830"/>
-  <rect x="89" y="2" width="26" height="8" fill="#1E9B5B"/>
-  <rect x="118" y="2" width="26" height="8" fill="#1E5FD6"/>
-  <rect x="147" y="2" width="22" height="8" fill="#D92B3A"/>
-  <!-- Center backlit amber-gold rose jewel -->
-  <polygon points="180,0.5 190,6 180,11.5 170,6" fill="#F2B830" stroke="#07070B" stroke-width="2"/>
-  <circle cx="180" cy="6" r="2.2" fill="#D92B3A"/>
-  <rect x="191" y="2" width="22" height="8" fill="#D92B3A"/>
-  <rect x="216" y="2" width="26" height="8" fill="#1E5FD6"/>
-  <rect x="245" y="2" width="26" height="8" fill="#1E9B5B"/>
-  <rect x="274" y="2" width="26" height="8" fill="#F2B830"/>
-  <rect x="303" y="2" width="26" height="8" fill="#D92B3A"/>
-  <rect x="332" y="2" width="26" height="8" fill="#1E5FD6"/>
-</svg>`;
-
-/** Leaded stained-glass mosaic corner (top-left) with ruby, sapphire & amber panes. */
-export const SVG_STAINED_CORNER_TL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <polygon points="0,0 30,0 18,12 0,12" fill="#1E5FD6" stroke="#07070B" stroke-width="2.4"/>
-  <polygon points="0,12 12,12 12,18 0,30" fill="#D92B3A" stroke="#07070B" stroke-width="2.4"/>
-  <polygon points="0,0 13,0 13,13 0,13" fill="#F2B830" stroke="#07070B" stroke-width="2.4"/>
-  <circle cx="6.5" cy="6.5" r="2.5" fill="#1E9B5B" stroke="#07070B" stroke-width="1.4"/>
-</svg>`;
-
-/** Leaded stained-glass mosaic corner (bottom-right) with emerald, ruby & amber panes. */
-export const SVG_STAINED_CORNER_BR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <polygon points="32,32 2,32 14,20 32,20" fill="#1E9B5B" stroke="#07070B" stroke-width="2.4"/>
-  <polygon points="32,20 20,20 20,14 32,2" fill="#1E5FD6" stroke="#07070B" stroke-width="2.4"/>
-  <polygon points="32,32 19,32 19,19 32,19" fill="#D92B3A" stroke="#07070B" stroke-width="2.4"/>
-  <circle cx="25.5" cy="25.5" r="2.5" fill="#F2B830" stroke="#07070B" stroke-width="1.4"/>
-</svg>`;
-
-/** Gothic circular rose-window medallion for Stained Glass featured/self cards. */
-export const SVG_STAINED_ROSE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="14.5" fill="#07070B"/>
-  <circle cx="16" cy="16" r="12.5" fill="#1E5FD6"/>
-  <polygon points="16,4 19.5,12.5 28,16 19.5,19.5 16,28 12.5,19.5 4,16 12.5,12.5" fill="#D92B3A" stroke="#07070B" stroke-width="1.8"/>
-  <circle cx="16" cy="16" r="5" fill="#F2B830" stroke="#07070B" stroke-width="1.8"/>
-  <circle cx="16" cy="16" r="1.8" fill="#1E9B5B"/>
-</svg>`;
-
-/** Leaded cathedral crown/chalice medallion for Stained Glass goal cards. */
-export const SVG_STAINED_CROWN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="14.5" fill="#07070B"/>
-  <circle cx="16" cy="16" r="12.5" fill="#1E9B5B"/>
-  <polygon points="8,21 10,11 16,15 22,11 24,21" fill="#F2B830" stroke="#07070B" stroke-width="1.8"/>
-  <circle cx="16" cy="10" r="2.2" fill="#D92B3A" stroke="#07070B" stroke-width="1.4"/>
-</svg>`;
-
-/** Leaded jewel-diamond bullet for Stained Glass section headers. */
-export const SVG_STAINED_GEM = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-  <polygon points="10,1 19,10 10,19 1,10" fill="#F2B830" stroke="#07070B" stroke-width="2"/>
-  <polygon points="10,5 15,10 10,15 5,10" fill="#D92B3A" stroke="#07070B" stroke-width="1.4"/>
-</svg>`;
-
-/** Leaded stained-glass mosaic rule for Stained Glass section headers. */
-export const SVG_STAINED_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 7">
-  <rect x="0" y="0" width="120" height="7" fill="#07070B"/>
-  <rect x="2" y="1.5" width="26" height="4" fill="#1E5FD6"/>
-  <rect x="31" y="1.5" width="26" height="4" fill="#D92B3A"/>
-  <rect x="60" y="1.5" width="28" height="4" fill="#F2B830"/>
-  <rect x="91" y="1.5" width="27" height="4" fill="#1E9B5B"/>
-</svg>`;
-
-/** Pointed Gothic mandorla / vesica-piscis leaded-glass speech scroll for Stained Glass. */
-export const SVG_STAINED_SPEECH_LANCET = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 34">
-  <path d="M 3,17 L 18,4 Q 120,1 222,4 L 237,17 L 222,30 Q 120,33 18,30 Z" fill="#FFFDF7" fill-opacity="0.92" stroke="#1E1A28" stroke-width="1.8"/>
-  <polygon points="3,17 18,4 22,17 18,30" fill="#2E75B8" fill-opacity="0.34" stroke="#1E1A28" stroke-width="1.1"/>
-  <polygon points="237,17 222,4 218,17 222,30" fill="#C94262" fill-opacity="0.34" stroke="#1E1A28" stroke-width="1.1"/>
-  <circle cx="13" cy="17" r="2" fill="#E6A635" stroke="#1E1A28" stroke-width="0.9"/>
-  <circle cx="227" cy="17" r="2" fill="#E6A635" stroke="#1E1A28" stroke-width="0.9"/>
-</svg>`;
-
-/** Cathedral Triforium 5-Arch Gothic Arcade for Stained Glass bottom navigation bar. */
-export const SVG_STAINED_NAV_ARCADE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 78">
-  <!-- Five pointed Gothic lancet arches spanning the 5 bottom nav tabs -->
-  <path d="M 0,78 L 0,20 Q 18,6 36,3 Q 54,6 72,20 Q 90,6 108,3 Q 126,6 144,20 Q 162,6 180,2 Q 198,6 216,20 Q 234,6 252,3 Q 270,6 288,20 Q 306,6 324,3 Q 342,6 360,20 L 360,78 Z" fill="#FCF8F0" fill-opacity="0.96" stroke="#1E1A28" stroke-width="2.2"/>
-  <!-- Translucent jewel stained-glass spandrels between the Gothic arches -->
-  <polygon points="72,20 62,11 72,6 82,11" fill="#2E75B8" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
-  <polygon points="144,20 134,11 144,6 154,11" fill="#C94262" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
-  <polygon points="216,20 206,11 216,6 226,11" fill="#2D8F6F" fill-opacity="0.48" stroke="#1E1A28" stroke-width="1.1"/>
-  <polygon points="288,20 278,11 288,6 298,11" fill="#E6A635" fill-opacity="0.56" stroke="#1E1A28" stroke-width="1.1"/>
-  <!-- Tiny glowing jewel keystones crowning each of the 5 arches -->
-  <circle cx="36" cy="9" r="2.6" fill="#2E75B8" stroke="#1E1A28" stroke-width="1"/>
-  <circle cx="108" cy="9" r="2.6" fill="#C94262" stroke="#1E1A28" stroke-width="1"/>
-  <circle cx="180" cy="8.5" r="3.4" fill="#E6A635" stroke="#1E1A28" stroke-width="1.1"/>
-  <circle cx="252" cy="9" r="2.6" fill="#2D8F6F" stroke="#1E1A28" stroke-width="1"/>
-  <circle cx="324" cy="9" r="2.6" fill="#2E75B8" stroke="#1E1A28" stroke-width="1"/>
-  <!-- Subtle leaded mullion vertical ticks -->
-  <g stroke="#1E1A28" stroke-width="1" stroke-opacity="0.22">
-    <line x1="72" y1="20" x2="72" y2="74"/>
-    <line x1="144" y1="20" x2="144" y2="74"/>
-    <line x1="216" y1="20" x2="216" y2="74"/>
-    <line x1="288" y1="20" x2="288" y2="74"/>
-  </g>
-</svg>`;
-
-/* ============================================================================
- * 5. PAPER JOURNAL ('sketch') — Hand-Drawn Cloud Speech & 5-Tab Index Nav Bar
- * ========================================================================== */
-
-/** Hand-drawn scalloped doodle thought-cloud speech bubble for Paper Journal. */
+/** Hand-drawn scalloped doodle thought-cloud speech bubble infused with stained-glass jewel accents. */
 export const SVG_SKETCH_SPEECH_CLOUD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 34">
-  <path d="M 14,26 Q 4,26 4,17 Q 4,8 16,7 Q 42,2 72,6 Q 108,1 146,6 Q 186,2 222,7 Q 236,8 236,17 Q 236,27 222,27 Q 186,32 146,28 Q 108,33 72,28 Q 40,32 14,26 Z" fill="#FFFDF8" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
-  <circle cx="9.5" cy="17" r="2.2" fill="#FFB5C8"/>
-  <circle cx="230.5" cy="17" r="2.2" fill="#FDE97A"/>
+  <path d="M 14,26 Q 4,26 4,17 Q 4,8 16,7 Q 42,2 72,6 Q 108,1 146,6 Q 186,2 222,7 Q 236,8 236,17 Q 236,27 222,27 Q 186,32 146,28 Q 108,33 72,28 Q 40,32 14,26 Z" fill="#FFFDF8" stroke="#23203A" stroke-width="1.85" stroke-linejoin="round"/>
+  <!-- Translucent stained-glass jewel end washes -->
+  <polygon points="8,17 20,8 24,17 20,26" fill="#2563EB" fill-opacity="0.22"/>
+  <polygon points="232,17 220,8 216,17 220,26" fill="#E11D48" fill-opacity="0.22"/>
+  <circle cx="10" cy="17" r="2.6" fill="#F59E0B" stroke="#23203A" stroke-width="0.9"/>
+  <circle cx="230" cy="17" r="2.6" fill="#10B981" stroke="#23203A" stroke-width="0.9"/>
 </svg>`;
 
-/** 5 Pastel Scalloped Notebook Index-Divider Tabs for Paper Journal bottom nav bar. */
+/** 5 Jewel-Toned Stained-Glass Scalloped Notebook Index-Divider Tabs for Paper Journal bottom nav bar. */
 export const SVG_SKETCH_NAV_TABS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 78">
-  <!-- 5 rounded pastel notebook index tabs rising across the top edge -->
-  <path d="M 3,24 C 5,9 12,5 24,5 L 48,5 C 60,5 67,9 69,24 Z" fill="#FFB5C8" fill-opacity="0.88" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M 75,24 C 77,9 84,5 96,5 L 120,5 C 132,5 139,9 141,24 Z" fill="#FDE97A" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M 147,24 C 149,8 156,4 168,4 L 192,4 C 204,4 211,8 213,24 Z" fill="#8FE8C8" fill-opacity="0.88" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M 219,24 C 221,9 228,5 240,5 L 264,5 C 276,5 283,9 285,24 Z" fill="#BBD8FF" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M 291,24 C 293,9 300,5 312,5 L 336,5 C 348,5 355,9 357,24 Z" fill="#E3C7FF" fill-opacity="0.90" stroke="#483D6B" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- 5 rounded scalloped notebook index tabs painted in luminous stained-glass jewel hues -->
+  <path d="M 3,24 C 5,9 12,5 24,5 L 48,5 C 60,5 67,9 69,24 Z" fill="#2563EB" fill-opacity="0.86" stroke="#23203A" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M 75,24 C 77,9 84,5 96,5 L 120,5 C 132,5 139,9 141,24 Z" fill="#E11D48" fill-opacity="0.86" stroke="#23203A" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M 147,24 C 149,8 156,4 168,4 L 192,4 C 204,4 211,8 213,24 Z" fill="#F59E0B" fill-opacity="0.90" stroke="#23203A" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M 219,24 C 221,9 228,5 240,5 L 264,5 C 276,5 283,9 285,24 Z" fill="#10B981" fill-opacity="0.88" stroke="#23203A" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M 291,24 C 293,9 300,5 312,5 L 336,5 C 348,5 355,9 357,24 Z" fill="#8B5CF6" fill-opacity="0.88" stroke="#23203A" stroke-width="1.9" stroke-linejoin="round"/>
   <!-- Cream notebook page body overlapping the tab bases -->
-  <path d="M 0,78 L 0,22 Q 90,18 180,21 Q 270,24 360,21 L 360,78 Z" fill="#FFFDF8" stroke="#483D6B" stroke-width="2"/>
-  <!-- Cute dashed fountain-pen stitch rule below the tabs -->
-  <path d="M 10,27 Q 90,23 180,26 Q 270,29 350,26" fill="none" stroke="#FF9EBB" stroke-width="1.4" stroke-dasharray="5,4" stroke-linecap="round"/>
+  <path d="M 0,78 L 0,22 Q 90,18 180,21 Q 270,24 360,21 L 360,78 Z" fill="#FFFDF8" stroke="#23203A" stroke-width="2.1"/>
+  <!-- Jewel-colored mosaic stitch rule below the tabs -->
+  <line x1="10" y1="26" x2="72" y2="25" stroke="#2563EB" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>
+  <line x1="80" y1="25" x2="144" y2="25.5" stroke="#E11D48" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>
+  <line x1="152" y1="25.5" x2="216" y2="26.5" stroke="#F59E0B" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>
+  <line x1="224" y1="26.5" x2="288" y2="27" stroke="#10B981" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>
+  <line x1="296" y1="27" x2="350" y2="26" stroke="#8B5CF6" stroke-width="2.0" stroke-dasharray="6,4" stroke-linecap="round"/>
 </svg>`;
 
 /* ============================================================================

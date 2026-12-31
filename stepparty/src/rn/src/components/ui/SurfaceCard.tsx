@@ -28,10 +28,6 @@ import {
   SVG_DARKGLASS_CARD_GLASS,
   SVG_GOLD_CORNER_BR,
   SVG_GOLD_CORNER_TL,
-  SVG_STAINED_CARD_GLASS,
-  SVG_STAINED_CORNER_BR,
-  SVG_STAINED_CORNER_TL,
-  SVG_STAINED_ROSE,
   SVG_UKIYOE_CARD_FRAME,
   SVG_UKIYOE_CORNER_BR,
   SVG_UKIYOE_CORNER_TL,
@@ -69,7 +65,6 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
 
   switch (variant) {
     case 'featured':
@@ -128,16 +123,6 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderLeftColor: '#2A6F68',
         };
       }
-      if (isStained) {
-        return {
-          backgroundColor: 'rgba(255, 253, 248, 0.86)',
-          borderColor: '#161824',
-          borderBottomColor: '#161824',
-          borderRightColor: '#161824',
-          borderLeftWidth: 5,
-          borderLeftColor: '#18965A',
-        };
-      }
       return {
         backgroundColor: '#FFFFFF',
         borderColor: '#483D6B',
@@ -186,23 +171,13 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderLeftColor: '#D49A2A',
         };
       }
-      if (isStained) {
-        return {
-          backgroundColor: 'rgba(236, 252, 244, 0.88)',
-          borderColor: '#161824',
-          borderBottomColor: '#161824',
-          borderRightColor: '#161824',
-          borderLeftWidth: 5,
-          borderLeftColor: '#E6A817',
-        };
-      }
       return {
         backgroundColor: '#EEFCF5',
-        borderColor: '#483D6B',
-        borderBottomColor: '#483D6B',
-        borderRightColor: '#483D6B',
+        borderColor: '#23203A',
+        borderBottomColor: '#23203A',
+        borderRightColor: '#23203A',
         borderLeftWidth: 5,
-        borderLeftColor: '#3EC498',
+        borderLeftColor: '#18965A',
       };
     case 'mention':
       if (isDarkGlass) {
@@ -244,25 +219,14 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           borderLeftColor: '#D49A2A',
         };
       }
-      if (isStained) {
-        return {
-          backgroundColor: 'rgba(255, 248, 226, 0.90)',
-          borderColor: '#161824',
-          borderBottomColor: '#161824',
-          borderRightColor: '#161824',
-          borderWidth: 2.5,
-          borderLeftWidth: 5,
-          borderLeftColor: '#E6A817',
-        };
-      }
       return {
-        backgroundColor: '#FFF8C7',
-        borderColor: '#483D6B',
-        borderBottomColor: '#483D6B',
-        borderRightColor: '#483D6B',
+        backgroundColor: '#FFF6D6',
+        borderColor: '#23203A',
+        borderBottomColor: '#23203A',
+        borderRightColor: '#23203A',
         borderWidth: 2,
         borderLeftWidth: 5,
-        borderLeftColor: '#FDE058',
+        borderLeftColor: '#F2B830',
       };
     case 'inset':
       return {
@@ -270,38 +234,32 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           ? 'rgba(14, 21, 40, 0.64)'
           : isUkiyoe
             ? 'rgba(244, 234, 213, 0.90)'
-            : isStained
-              ? 'rgba(255, 253, 248, 0.78)'
-              : isCelestial
-                ? 'rgba(8, 7, 11, 0.78)'
-                : isSketch
-                  ? '#F2F6FF'
-                  : isClassic
-                    ? '#FAF3E9'
-                    : 'rgba(255, 252, 248, 0.54)',
+            : isCelestial
+              ? 'rgba(8, 7, 11, 0.78)'
+              : isSketch
+                ? '#FFFDF8'
+                : isClassic
+                  ? '#FAF3E9'
+                  : 'rgba(255, 252, 248, 0.54)',
         borderColor: isDarkGlass
           ? 'rgba(186, 214, 255, 0.22)'
           : isUkiyoe
             ? '#1A2636'
-            : isStained
-              ? '#161824'
-              : isCelestial
-                ? 'rgba(245, 233, 206, 0.36)'
-                : isSketch
-                  ? '#483D6B'
-                  : isClassic
-                    ? '#E9D6C0'
-                    : 'rgba(255, 255, 255, 0.80)',
+            : isCelestial
+              ? 'rgba(245, 233, 206, 0.36)'
+              : isSketch
+                ? '#23203A'
+                : isClassic
+                  ? '#E9D6C0'
+                  : 'rgba(255, 255, 255, 0.80)',
         borderBottomColor: isDarkGlass
           ? 'rgba(130, 170, 235, 0.16)'
           : isUkiyoe
             ? '#1A2636'
-            : isStained
-              ? '#161824'
-              : isCelestial
-                ? 'rgba(245, 233, 206, 0.36)'
-                : isSketch
-                  ? '#483D6B'
+            : isCelestial
+              ? 'rgba(245, 233, 206, 0.36)'
+              : isSketch
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
@@ -309,19 +267,17 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
           ? 'rgba(130, 170, 235, 0.16)'
           : isUkiyoe
             ? '#1A2636'
-          : isStained
-            ? '#161824'
             : isCelestial
               ? 'rgba(245, 233, 206, 0.36)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-        borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.5 : 1.25,
-        borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : 1.25,
-        borderRightWidth: isUkiyoe || isStained ? 2 : isSketch ? 1.5 : 1.25,
-        borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 9 : isClassic ? 14 : 16,
+        borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.5 : 1.25,
+        borderBottomWidth: isUkiyoe ? 2.5 : isSketch ? 2.5 : 1.25,
+        borderRightWidth: isUkiyoe ? 2 : isSketch ? 1.5 : 1.25,
+        borderRadius: isUkiyoe ? 4 : isSketch ? 9 : isClassic ? 14 : 16,
         padding: 10,
       };
     case 'default':
@@ -348,13 +304,12 @@ export function SurfaceCard({
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
   const useSvgShape = HAS_NATIVE_SVG && hasCustomCardShape(theme, noPadding);
   const showTape = Boolean(tape) && isSketch && !useSvgShape;
   const rotateDeg = tape === 'right' ? '1.8deg' : '-1.8deg';
   const isOrnamentVariant =
     variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
-  const hasCornerSticker = (isSketch || isCelestial || isUkiyoe || isStained) && !noPadding && isOrnamentVariant;
+  const hasCornerSticker = (isSketch || isCelestial || isUkiyoe) && !noPadding && isOrnamentVariant;
   const [layoutSize, setLayoutSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
@@ -449,19 +404,6 @@ export function SurfaceCard({
         >
           <NativeSvg
             xml={SVG_CELESTIAL_CARD_PLATE}
-            scaleMode="stretch"
-            style={StyleSheet.absoluteFill}
-          />
-        </View>
-      )}
-      {!useSvgShape && isStained && variant !== 'inset' && !noPadding && (
-        /* Sunlit low-alpha leaded stained-glass facet texture inside every card */
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { borderRadius: 7, overflow: 'hidden' }]}
-        >
-          <NativeSvg
-            xml={SVG_STAINED_CARD_GLASS}
             scaleMode="stretch"
             style={StyleSheet.absoluteFill}
           />
@@ -633,36 +575,6 @@ export function SurfaceCard({
           )}
         </>
       )}
-      {isStained && !noPadding && isOrnamentVariant && (
-        <>
-          {!useSvgShape && (
-            <>
-              {/* Leaded stained-glass mosaic corners */}
-              <View
-                pointerEvents="none"
-                style={{ position: 'absolute', top: 0, left: 0, width: 22, height: 22, opacity: 0.92 }}
-              >
-                <NativeSvg xml={SVG_STAINED_CORNER_TL} style={{ width: 22, height: 22 }} />
-              </View>
-              <View
-                pointerEvents="none"
-                style={{ position: 'absolute', bottom: 0, right: 0, width: 22, height: 22, opacity: 0.92 }}
-              >
-                <NativeSvg xml={SVG_STAINED_CORNER_BR} style={{ width: 22, height: 22 }} />
-              </View>
-            </>
-          )}
-          {/* Floating gothic rose-window medallion only for fallback non-SVG cards */}
-          {!useSvgShape && variant !== 'goal' && variant !== 'goalDone' && (
-            <View
-              pointerEvents="none"
-              style={{ position: 'absolute', top: -11, right: 16, width: 24, height: 24, zIndex: 3 }}
-            >
-              <NativeSvg xml={SVG_STAINED_ROSE} style={{ width: 24, height: 24 }} />
-            </View>
-          )}
-        </>
-      )}
       {children}
     </>
   );
@@ -692,6 +604,5 @@ export function getDividerColor(): string {
   const theme = getUiTheme();
   if (theme === 'celestial') return 'rgba(245, 233, 206, 0.30)';
   if (theme === 'ukiyoe') return 'rgba(26, 59, 93, 0.24)';
-  if (theme === 'stained') return 'rgba(22, 24, 36, 0.24)';
-  return theme === 'sketch' ? '#D5DFF5' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
+  return theme === 'sketch' ? 'rgba(35, 32, 58, 0.22)' : theme === 'classic' ? '#EFE3D4' : COLORS.border;
 }

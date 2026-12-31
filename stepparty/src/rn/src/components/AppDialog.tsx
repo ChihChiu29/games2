@@ -45,7 +45,6 @@ export function AppDialog({
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
-  const isStained = uiTheme === 'stained';
   const isDark = isCelestial || isDarkGlass;
 
   return (
@@ -58,10 +57,10 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isRelief ? 28 : isClassic ? 18 : 24,
-            borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 2 : 1.5,
-            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : isRelief ? 4.5 : 1.5,
-            borderColor: isRelief ? '#FFFFFF' : isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.border,
+            borderRadius: isUkiyoe ? 6 : isSketch ? 14 : isRelief ? 28 : isClassic ? 18 : 24,
+            borderWidth: isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 2 : 1.5,
+            borderBottomWidth: isUkiyoe ? 4 : isSketch ? 4 : isRelief ? 4.5 : 1.5,
+            borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.border,
             borderBottomColor: isRelief ? '#AFA699' : undefined,
             borderRightColor: isRelief ? '#BDB4A7' : undefined,
             ...(isRelief ? { borderRightWidth: 3, elevation: 10 } : {}),
@@ -89,10 +88,10 @@ export function AppDialog({
               borderBottomColor: '#1A2636',
               borderBottomWidth: 2,
             },
-            isStained && {
-              backgroundColor: '#F3F6FF',
-              borderBottomColor: '#161824',
-              borderBottomWidth: 2.5,
+            isSketch && {
+              backgroundColor: '#FFF8E6',
+              borderBottomColor: '#23203A',
+              borderBottomWidth: 2,
             },
           ]}
         >
@@ -103,7 +102,7 @@ export function AppDialog({
                   dialogStyles.iconCircle,
                   { backgroundColor: COLORS.peach },
                   isUkiyoe && { borderRadius: 4, borderWidth: 1.5, borderColor: '#1A2636' },
-                  isStained && { borderRadius: 7, borderWidth: 2, borderColor: '#07070B' },
+                  isSketch && { borderRadius: 10, borderWidth: 1.5, borderColor: '#23203A' },
                   isRelief && {
                     backgroundColor: '#FAF8F4',
                     borderRadius: 18,
@@ -167,18 +166,18 @@ export function AppDialog({
                   borderWidth: 1.5,
                   borderColor: '#1A2636',
                 },
-                isStained && {
-                  backgroundColor: '#D62839',
-                  borderRadius: 7,
-                  borderWidth: 2,
-                  borderColor: '#161824',
+                isSketch && {
+                  backgroundColor: '#D92B3A',
+                  borderRadius: 10,
+                  borderWidth: 1.5,
+                  borderColor: '#23203A',
                 },
               ]}
             >
               <Text
                 style={[
                   dialogStyles.closeBtnText,
-                  { color: isDark || isStained || isUkiyoe ? '#FFFDF8' : COLORS.muted },
+                  { color: isDark || isSketch || isUkiyoe ? '#FFFDF8' : COLORS.muted },
                 ]}
               >
                 ✕
@@ -222,10 +221,10 @@ export function AppDialog({
                 borderTopColor: '#1A2636',
                 borderTopWidth: 2,
               },
-              isStained && {
-                backgroundColor: '#FAF6EE',
-                borderTopColor: '#161824',
-                borderTopWidth: 2.5,
+              isSketch && {
+                backgroundColor: '#FFFDF6',
+                borderTopColor: '#23203A',
+                borderTopWidth: 2,
               },
             ]}
           >

@@ -217,9 +217,9 @@ export function SettingsTab({
         <Text style={[styles.mutedText, { marginTop: 2, marginBottom: 8 }]}>
           {t3(
             lang,
-            'Pick your vibe — bright glass & journal, tarot starlight, Edo ukiyo-e woodblock, or cathedral stained glass!',
-            '自由切換暖光玻璃、經典、手帳、秘境塔羅、浮世繪或彩繪玻璃風格！',
-            '웜 글래스, 클래식, 다이어리, 타로 별밤, 우키요에, 스테인드글라스 중 선택하세요!',
+            'Pick your vibe — bright glass, night glass, relief, classic, colorful journal, tarot starlight, or Edo ukiyo-e!',
+            '自由切換暖光玻璃、暗夜玻璃、浮雕白板、經典、彩繪手帳、秘境星空或江戶浮世繪風格！',
+            '웜 글래스, 나이트 글래스, 조각 부조, 클래식, 컬러 다이어리, 타로 별밤, 우키요에 중 선택하세요!',
           )}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -258,11 +258,6 @@ export function SettingsTab({
               key: 'ukiyoe' as UiTheme,
               label: t3(lang, '🌊 Ukiyo-e', '🌊 浮世繪', '🌊 우키요에'),
               toast: t3(lang, 'Switched to Edo Ukiyo-e Woodblock', '已切換至江戶浮世繪（葛飾北齋版畫風）', '에도 우키요에 테마로 변경됨'),
-            },
-            {
-              key: 'stained' as UiTheme,
-              label: t3(lang, '⛪ Stained', '⛪ 彩繪玻璃', '⛪ 스테인드'),
-              toast: t3(lang, 'Switched to Cathedral Stained Glass', '已切換至教堂彩繪玻璃風格', '스테인드글라스 테마로 변경됨'),
             },
           ]).map(opt => {
             const active = uiTheme === opt.key;

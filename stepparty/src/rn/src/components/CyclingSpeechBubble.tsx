@@ -6,7 +6,6 @@ import {
   SVG_CELESTIAL_SPEECH_ARC,
   SVG_RELIEF_SPEECH_WAVE,
   SVG_SKETCH_SPEECH_CLOUD,
-  SVG_STAINED_SPEECH_LANCET,
   SVG_UKIYOE_SPEECH_WAVE,
 } from './ui/ThemeSvgs';
 type AppLang = 'en' | 'zh' | 'ko';
@@ -97,7 +96,6 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
   const isRelief = uiTheme === 'relief';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
-  const isStained = uiTheme === 'stained';
   const isSketch = uiTheme === 'sketch';
 
   return (
@@ -132,14 +130,6 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
           paddingVertical: 6,
           overflow: 'visible',
         },
-        isStained && {
-          backgroundColor: 'transparent',
-          borderColor: 'transparent',
-          borderWidth: 0,
-          paddingHorizontal: 26,
-          paddingVertical: 6,
-          overflow: 'visible',
-        },
         isSketch && {
           backgroundColor: 'transparent',
           borderColor: 'transparent',
@@ -150,7 +140,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
         },
       ]}
     >
-      {(isUkiyoe || isCelestial || isStained || isSketch || isRelief) && (
+      {(isUkiyoe || isCelestial || isSketch || isRelief) && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <NativeSvg
             xml={
@@ -158,11 +148,9 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
                 ? SVG_UKIYOE_SPEECH_WAVE
                 : isCelestial
                   ? SVG_CELESTIAL_SPEECH_ARC
-                  : isStained
-                    ? SVG_STAINED_SPEECH_LANCET
-                    : isRelief
-                      ? SVG_RELIEF_SPEECH_WAVE
-                      : SVG_SKETCH_SPEECH_CLOUD
+                  : isRelief
+                    ? SVG_RELIEF_SPEECH_WAVE
+                    : SVG_SKETCH_SPEECH_CLOUD
             }
             scaleMode="stretch"
             style={StyleSheet.absoluteFill}

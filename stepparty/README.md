@@ -27,6 +27,9 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.117 (Instant OTA — Colorful Stained-Glass Paper Journal & Retired Stained Theme):**
+  - Merged `彩繪玻璃`'s vibrant jewel-toned stained-glass color symphony (cobalt sapphire, ruby crimson, golden amber, cathedral emerald, amethyst) into `手帳風` (`sketch`)'s organic scrapbook shape design: sunlit stained-glass mosaic desk backdrop (`SVG_SKETCH_JEWEL_BG`), low-alpha jewel mosaic facets & colorful jewel washi tape/index-tab/binder-ring accents inside every torn-paper/ticket/cloud-memo card (`CardShapes.ts`), multi-hue stained-glass wavy squiggle progress bar with amber-ruby star sticker (`ProgressBar.tsx`), 5 jewel-toned scalloped notebook index tabs (`SVG_SKETCH_NAV_TABS`), and jewel-accented cloud speech bubbles (`SVG_SKETCH_SPEECH_CLOUD`).
+  - Removed the standalone `⛪ 彩繪玻璃` (`stained`) theme from Settings and dead code across all components, with automatic migration of any existing `'stained'` preference to `'sketch'`.
 - **Content v1.116 (Instant OTA — Midnight-Aurora Dark Night Glass Progress Bars):**
   - Retuned all `darkglass` progress bars (`goal`, `rail`, and `compact` in `ProgressBar.tsx`) to deep, jewel-toned midnight-aurora liquid-glass gradients (midnight sapphire → aurora cyan-ice for goals/self, deep amethyst → nebula violet → starlight orchid for race leaders/compact bars) with top specular glass sheen and starlight stride orbs.
 - **Content v1.115 (Instant OTA — Dark Night Glass Daily Steps Chart):**

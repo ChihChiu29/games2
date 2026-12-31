@@ -9,8 +9,6 @@ import {
   SVG_RELIEF_CREST,
   SVG_RELIEF_DIVIDER,
   SVG_RELIEF_TITLE_RIBBON,
-  SVG_STAINED_DIVIDER,
-  SVG_STAINED_GEM,
   SVG_UKIYOE_CREST,
   SVG_UKIYOE_TITLE_WAVE,
   SVG_UKIYOE_WAVE_DIVIDER,
@@ -48,11 +46,9 @@ export function SectionHeader({
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
   const isRelief = theme === 'relief';
   const showStickerTag = (accent || large) && isSketch;
   const showUkiyoeCartouche = (accent || large) && isUkiyoe;
-  const showStainedBanner = (accent || large) && isStained;
   const showReliefRibbon = (accent || large) && isRelief;
 
   return (
@@ -168,41 +164,6 @@ export function SectionHeader({
               {title}
             </Text>
           </View>
-        ) : showStainedBanner ? (
-          /* Gothic cathedral sapphire-glass leaded title plaque */
-          <View
-            style={{
-              backgroundColor: '#1B3B8C',
-              borderWidth: 2.5,
-              borderColor: '#07070B',
-              borderBottomWidth: 3.5,
-              borderRadius: 6,
-              paddingLeft: 7,
-              paddingRight: 9,
-              paddingVertical: 4,
-              alignSelf: 'flex-start',
-              flexShrink: 1,
-              marginRight: right ? 6 : 0,
-              flexDirection: 'row',
-              alignItems: 'center',
-            }}
-          >
-            <NativeSvg
-              xml={SVG_STAINED_GEM}
-              style={{ width: 13, height: 13, marginRight: 5, flexShrink: 0 }}
-            />
-            <Text
-              style={[
-                large ? styles.roomTitle : styles.sectionTitle,
-                { fontSize: large ? 13.5 : 13, color: '#FFF8E6', flexShrink: 1 },
-                titleStyle,
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {title}
-            </Text>
-          </View>
         ) : (
           <View style={[right ? { flex: 1, marginRight: 8 } : null]}>
             <View style={styles.rowCenter}>
@@ -221,12 +182,6 @@ export function SectionHeader({
               {isUkiyoe && (
                 <NativeSvg
                   xml={SVG_UKIYOE_CREST}
-                  style={{ width: 14, height: 14, marginRight: 5, flexShrink: 0 }}
-                />
-              )}
-              {isStained && (
-                <NativeSvg
-                  xml={SVG_STAINED_GEM}
                   style={{ width: 14, height: 14, marginRight: 5, flexShrink: 0 }}
                 />
               )}
@@ -268,13 +223,6 @@ export function SectionHeader({
                 xml={SVG_UKIYOE_WAVE_DIVIDER}
                 scaleMode="stretch"
                 style={{ width: accentWidth ?? 136, height: 8, marginTop: 2, marginLeft: 18 }}
-              />
-            )}
-            {isStained && (
-              <NativeSvg
-                xml={SVG_STAINED_DIVIDER}
-                scaleMode="stretch"
-                style={{ width: accentWidth ?? 92, height: 6, marginTop: 3, marginLeft: 18 }}
               />
             )}
             {isRelief && (

@@ -189,97 +189,12 @@ function buildCelestialOrbitProgressSvg(
 }
 
 /**
- * Generates a NON-FLAT arched Gothic stained-glass lancet progress bar for the
- * Stained Glass theme: a vaulted leaded-glass ribbon of faceted jewel panes
- * (cobalt -> emerald -> amber -> ruby) that light up like sunlight streaming
- * through cathedral glass, culminating in a glowing Rose-Window medallion at `pct%`.
- */
-function buildStainedGlassProgressSvg(pct: number, variant: ProgressBarVariant): string {
-  const W = 300;
-  const H = variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20;
-  const startX = 10;
-  const endX = 290;
-  const span = endX - startX;
-  const baseY = H * 0.64;
-  const archLift = variant === 'goal' ? 6.5 : 4.8;
-  const halfH = variant === 'goal' ? 5.0 : 4.0;
-  const lead = '#1E1A28';
-  const palette = ['#2E75B8', '#2D8F6F', '#E6A635', '#C94262'];
-
-  const archY = (x: number) => {
-    const t = Math.max(0, Math.min(1, (x - startX) / span));
-    return baseY - archLift * Math.sin(Math.PI * t);
-  };
-
-  const clampedPct = Math.max(0, Math.min(100, pct));
-  const fillX = startX + (span * clampedPct) / 100;
-  const numPanes = 12;
-  const step = span / numPanes;
-
-  let panesSvg = '';
-  for (let i = 0; i < numPanes; i++) {
-    const x0 = startX + i * step;
-    const x1 = x0 + step;
-    const xm = (x0 + x1) / 2;
-    const y0 = archY(x0);
-    const y1 = archY(x1);
-    const lit = clampedPct > 0 && (xm <= fillX || (i === 0 && clampedPct > 0));
-    const paneFill = lit ? palette[i % palette.length] : '#EAE4D8';
-    const paneOpacity = lit ? '0.88' : '0.72';
-    const pts =
-      `${x0.toFixed(1)},${(y0 - halfH).toFixed(1)} ` +
-      `${x1.toFixed(1)},${(y1 - halfH).toFixed(1)} ` +
-      `${x1.toFixed(1)},${(y1 + halfH).toFixed(1)} ` +
-      `${x0.toFixed(1)},${(y0 + halfH).toFixed(1)}`;
-    panesSvg += `<polygon points="${pts}" fill="${paneFill}" fill-opacity="${paneOpacity}" stroke="${lead}" stroke-width="1.35"/>`;
-    if (lit) {
-      // Sunlit glass highlight streak along upper facet
-      panesSvg += `<line x1="${(x0 + 2).toFixed(1)}" y1="${(y0 - halfH + 2).toFixed(1)}" x2="${(x1 - 2).toFixed(1)}" y2="${(y1 - halfH + 2).toFixed(1)}" stroke="#FFFDF5" stroke-width="1.2" stroke-opacity="0.65" stroke-linecap="round"/>`;
-    }
-  }
-
-  // Pointed Gothic lancet end-caps at left & right of the vaulted bar
-  const yStart = archY(startX);
-  const yEnd = archY(endX);
-  const leftCap = `M 2,${yStart.toFixed(1)} L ${startX},${(yStart - halfH).toFixed(1)} L ${startX},${(yStart + halfH).toFixed(1)} Z`;
-  const rightCap = `M ${W - 2},${yEnd.toFixed(1)} L ${endX},${(yEnd - halfH).toFixed(1)} L ${endX},${(yEnd + halfH).toFixed(1)} Z`;
-
-  let roseSvg = '';
-  if (clampedPct > 0) {
-    const headX = Math.max(12, Math.min(288, fillX));
-    const headY = archY(headX);
-    const R = variant === 'goal' ? 7.8 : 6.4;
-    const r = R * 0.42;
-    const starPath =
-      `M ${headX.toFixed(1)},${(headY - R * 0.85).toFixed(1)} ` +
-      `L ${(headX + r * 0.55).toFixed(1)},${(headY - r * 0.55).toFixed(1)} ` +
-      `L ${(headX + R * 0.85).toFixed(1)},${headY.toFixed(1)} ` +
-      `L ${(headX + r * 0.55).toFixed(1)},${(headY + r * 0.55).toFixed(1)} ` +
-      `L ${headX.toFixed(1)},${(headY + R * 0.85).toFixed(1)} ` +
-      `L ${(headX - r * 0.55).toFixed(1)},${(headY + r * 0.55).toFixed(1)} ` +
-      `L ${(headX - R * 0.85).toFixed(1)},${headY.toFixed(1)} ` +
-      `L ${(headX - r * 0.55).toFixed(1)},${(headY - r * 0.55).toFixed(1)} Z`;
-    roseSvg = `
-      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="${R.toFixed(1)}" fill="#2E75B8" stroke="${lead}" stroke-width="1.6"/>
-      <path d="${starPath}" fill="#C94262" stroke="${lead}" stroke-width="0.9"/>
-      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="${(R * 0.30).toFixed(1)}" fill="#F4C44E" stroke="${lead}" stroke-width="0.9"/>
-    `;
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${leftCap}" fill="${clampedPct > 0 ? '#2E75B8' : '#EAE4D8'}" stroke="${lead}" stroke-width="1.35"/>
-    <path d="${rightCap}" fill="${clampedPct >= 100 ? '#C94262' : '#EAE4D8'}" stroke="${lead}" stroke-width="1.35"/>
-    ${panesSvg}
-    ${roseSvg}
-  </svg>`;
-}
-
-/**
- * Generates a NON-FLAT hand-drawn pastel highlighter / colored-pencil squiggle
- * progress path for the Paper Journal ('sketch') theme:
- * - Unfilled track is an undulating stitched pencil trail with cute hollow dots
- * - Filled progress sweeps along the wavy ribbon in layered pastel pink/yellow/mint
- *   marker strokes, ending in a plump hand-drawn 5-point sunshine star sticker at `pct%`!
+ * Generates a NON-FLAT hand-drawn stained-glass jewel squiggle progress path
+ * for the Paper Journal ('sketch') theme:
+ * - Unfilled track is an undulating stitched ink trail with colorful jewel dots
+ * - Filled progress sweeps along the wavy ribbon in a vibrant stained-glass
+ *   jewel spectrum (cobalt -> emerald -> amber -> ruby), ending in a plump
+ *   hand-drawn 5-point golden-amber star sticker with a ruby center at `pct%`!
  */
 function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant): string {
   const W = 280;
@@ -289,7 +204,8 @@ function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant):
   const span = endX - startX;
   const midY = H * 0.52;
   const amp = variant === 'goal' ? 4.2 : 3.2;
-  const ink = '#483D6B';
+  const ink = '#23203A';
+  const gradId = `skJewel_${variant}_${Math.round(pct)}`;
 
   const waveY = (x: number) => {
     const t = (x - startX) / span;
@@ -304,12 +220,13 @@ function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant):
   }
   const trackPath = `M ${trackPts[0]} L ${trackPts.slice(1).join(' L ')}`;
 
-  // Tiny hollow doodle dots along empty trail
+  // Colorful jewel doodle dots along empty trail
+  const dotColors = ['#2563EB', '#10B981', '#F59E0B'];
   const dots = [0.25, 0.5, 0.75]
-    .map(f => {
+    .map((f, idx) => {
       const dx = startX + span * f;
       const dy = waveY(dx);
-      return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="2.2" fill="#FFFDF8" stroke="${ink}" stroke-width="1.1" stroke-opacity="0.55"/>`;
+      return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="2.4" fill="${dotColors[idx]}" fill-opacity="0.72" stroke="${ink}" stroke-width="1.1"/>`;
     })
     .join('');
 
@@ -325,13 +242,12 @@ function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant):
       fPts.push(`${x.toFixed(1)},${waveY(x).toFixed(1)}`);
     }
     const fPath = `M ${fPts[0]} L ${fPts.slice(1).join(' L ')}`;
-    const strokeOuter = variant === 'goal' ? 11.5 : 9.2;
-    const strokeInner = variant === 'goal' ? 8.2 : 6.4;
-    const strokeHi = variant === 'goal' ? 3.2 : 2.5;
-    const mainColor = variant === 'goal' ? '#6EE0B8' : '#FF9EBB';
+    const strokeOuter = variant === 'goal' ? 12.0 : 9.6;
+    const strokeInner = variant === 'goal' ? 8.6 : 6.8;
+    const strokeHi = variant === 'goal' ? 2.6 : 2.0;
 
-    // Plump 5-point hand-drawn sunshine star sticker at headX, headY
-    const R = variant === 'goal' ? 8.2 : 6.6;
+    // Plump 5-point hand-drawn golden-amber star sticker with ruby gem center
+    const R = variant === 'goal' ? 8.4 : 6.8;
     const r = R * 0.48;
     const starPts: string[] = [];
     for (let k = 0; k < 10; k++) {
@@ -342,17 +258,25 @@ function buildSketchDoodleProgressSvg(pct: number, variant: ProgressBarVariant):
       starPts.push(`${sx.toFixed(1)},${sy.toFixed(1)}`);
     }
     fillSvg = `
+      <defs>
+        <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#1E5FD6"/>
+          <stop offset="36%" stop-color="#18965A"/>
+          <stop offset="70%" stop-color="#F2B830"/>
+          <stop offset="100%" stop-color="#D92B3A"/>
+        </linearGradient>
+      </defs>
       <path d="${fPath}" fill="none" stroke="${ink}" stroke-width="${strokeOuter}" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${fPath}" fill="none" stroke="${mainColor}" stroke-width="${strokeInner}" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${fPath}" fill="none" stroke="#FDE97A" stroke-width="${strokeHi}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8,6"/>
-      <polygon points="${starPts.join(' ')}" fill="#FDE97A" stroke="${ink}" stroke-width="1.45" stroke-linejoin="round"/>
-      <circle cx="${Math.max(2, headX - 1.4).toFixed(1)}" cy="${Math.max(2, headY - 1.2).toFixed(1)}" r="1.2" fill="#FFFFFF"/>
+      <path d="${fPath}" fill="none" stroke="url(#${gradId})" stroke-width="${strokeInner}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${fPath}" fill="none" stroke="#FFFDF5" stroke-opacity="0.68" stroke-width="${strokeHi}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8,6"/>
+      <polygon points="${starPts.join(' ')}" fill="#F2B830" stroke="${ink}" stroke-width="1.45" stroke-linejoin="round"/>
+      <circle cx="${headX.toFixed(1)}" cy="${headY.toFixed(1)}" r="2.1" fill="#D92B3A"/>
     `;
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${trackPath}" fill="none" stroke="#D6E4FF" stroke-width="${variant === 'goal' ? 9.5 : 7.5}" stroke-linecap="round"/>
-    <path d="${trackPath}" fill="none" stroke="${ink}" stroke-width="1.45" stroke-opacity="0.52" stroke-dasharray="5,4" stroke-linecap="round"/>
+    <path d="${trackPath}" fill="none" stroke="#EFECE3" stroke-width="${variant === 'goal' ? 9.5 : 7.5}" stroke-linecap="round"/>
+    <path d="${trackPath}" fill="none" stroke="${ink}" stroke-width="1.45" stroke-opacity="0.48" stroke-dasharray="5,4" stroke-linecap="round"/>
     ${dots}
     ${fillSvg}
   </svg>`;
@@ -392,7 +316,6 @@ export function ProgressBar({
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
 
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const floorPct = minPct ?? (variant === 'rail' ? 5 : variant === 'goal' ? 3 : 0);
@@ -515,29 +438,8 @@ export function ProgressBar({
     );
   }
 
-  if (isStained) {
-    // NON-FLAT vaulted Gothic stained-glass lancet progress bar with rose-window head!
-    const glassH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
-    const glassSvg = buildStainedGlassProgressSvg(pct, variant);
-    return (
-      <View
-        style={[
-          {
-            height: glassH,
-            backgroundColor: 'transparent',
-            overflow: 'visible',
-            marginTop: variant === 'goal' ? 6 : 0,
-          },
-          style,
-        ]}
-      >
-        <NativeSvg xml={glassSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
-      </View>
-    );
-  }
-
   if (isSketch) {
-    // NON-FLAT hand-drawn wavy pastel highlighter squiggle progress trail with star sticker!
+    // NON-FLAT hand-drawn wavy stained-glass jewel squiggle progress trail with star sticker!
     const sketchH = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 20);
     const sketchSvg = buildSketchDoodleProgressSvg(pct, variant);
     return (
@@ -558,36 +460,32 @@ export function ProgressBar({
   }
 
   if (variant === 'rail') {
-    const h = height ?? (isUkiyoe || isStained ? 12 : isSketch ? 11 : 10);
-    const radius = isUkiyoe ? 3 : isStained ? 4 : isSketch ? 6 : isGlass || isDarkGlass || isCelestial ? 99 : 8;
+    const h = height ?? (isUkiyoe ? 12 : isSketch ? 11 : 10);
+    const radius = isUkiyoe ? 3 : isSketch ? 6 : isGlass || isDarkGlass || isCelestial ? 99 : 8;
     const trackBg = isUkiyoe
       ? '#EAE0CA'
-      : isStained
-        ? '#F2EDE2'
-        : isCelestial
-          ? '#08070B'
-          : isDarkGlass
-            ? 'rgba(10, 16, 34, 0.78)'
-            : isSketch
-              ? '#FFFFFF'
-              : isGlass
-                ? 'rgba(226, 212, 198, 0.55)'
-                : '#EFE3D4';
+      : isCelestial
+        ? '#08070B'
+        : isDarkGlass
+          ? 'rgba(10, 16, 34, 0.78)'
+          : isSketch
+            ? '#FFFFFF'
+            : isGlass
+              ? 'rgba(226, 212, 198, 0.55)'
+              : '#EFE3D4';
     const trackBorder = isUkiyoe
       ? '#1A2636'
-      : isStained
-        ? '#161824'
-        : isCelestial
-          ? 'rgba(245, 233, 206, 0.58)'
-          : isDarkGlass
-            ? 'rgba(160, 198, 255, 0.28)'
-            : isSketch
-              ? '#483D6B'
-              : isGlass
-                ? 'rgba(255, 255, 255, 0.85)'
-                : '#D7BEA2';
+      : isCelestial
+        ? 'rgba(245, 233, 206, 0.58)'
+        : isDarkGlass
+          ? 'rgba(160, 198, 255, 0.28)'
+          : isSketch
+            ? '#23203A'
+            : isGlass
+              ? 'rgba(255, 255, 255, 0.85)'
+              : '#D7BEA2';
     const color = fillColor ?? COLORS.coral;
-    const useGradient = isSketch || isCelestial || isUkiyoe || isStained || isDarkGlass;
+    const useGradient = isSketch || isCelestial || isUkiyoe || isDarkGlass;
     const darkGlassRailGradient =
       color === COLORS.mint
         ? ['#0C3B5E', '#0D9488', '#38BDF8', '#A5F3FC']
@@ -602,7 +500,7 @@ export function ProgressBar({
             height: h,
             borderRadius: radius,
             backgroundColor: isDarkGlass ? 'rgba(6, 12, 28, 0.84)' : trackBg,
-            borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : 1,
+            borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.75 : 1,
             borderColor: isDarkGlass ? 'rgba(130, 185, 255, 0.24)' : trackBorder,
             borderTopColor: isDarkGlass ? 'rgba(205, 232, 255, 0.38)' : trackBorder,
             overflow: 'hidden',
@@ -616,8 +514,8 @@ export function ProgressBar({
             height: '100%',
             width: `${pct}%`,
             backgroundColor: useGradient ? 'transparent' : color,
-            borderRadius: isUkiyoe || isStained ? 0 : Math.max(2, radius - 2),
-            paddingRight: isSketch || isUkiyoe || isStained ? 1.5 : 2,
+            borderRadius: isUkiyoe ? 0 : Math.max(2, radius - 2),
+            paddingRight: isSketch || isUkiyoe ? 1.5 : 2,
             alignItems: 'flex-end',
             justifyContent: 'center',
             overflow: 'hidden',
@@ -669,21 +567,13 @@ export function ProgressBar({
               style={StyleSheet.absoluteFill}
             />
           )}
-          {isStained && (
-            <NativeGradient
-              colors={['#1E5FD6', '#D92B3A', '#F2B830', '#28B872']}
-              angle={90}
-              noiseAlpha={0.05}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
           {isSketch ? (
             <View
               style={{
                 width: 2.5,
                 height: h - 3,
                 borderRadius: 1,
-                backgroundColor: '#483D6B',
+                backgroundColor: '#23203A',
               }}
             />
           ) : isUkiyoe ? (
@@ -692,14 +582,6 @@ export function ProgressBar({
                 width: 3,
                 height: h - 2,
                 backgroundColor: '#FAF3E3',
-              }}
-            />
-          ) : isStained ? (
-            <View
-              style={{
-                width: 2.5,
-                height: h,
-                backgroundColor: '#07070B',
               }}
             />
           ) : (
@@ -720,12 +602,9 @@ export function ProgressBar({
             />
           )}
         </View>
-        {(isSketch || isUkiyoe || isStained || isCelestial) && (
+        {(isSketch || isUkiyoe || isCelestial) && (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-            {(isStained
-              ? ['16%', '33%', '50%', '66%', '83%']
-              : ['25%', '50%', '75%']
-            ).map(pos => (
+            {['25%', '50%', '75%'].map(pos => (
               <View
                 key={pos}
                 style={{
@@ -733,14 +612,12 @@ export function ProgressBar({
                   left: pos as any,
                   top: 0,
                   bottom: 0,
-                  width: isStained ? 2.5 : isUkiyoe ? 1.5 : 1,
-                  backgroundColor: isStained
-                    ? '#161824'
-                    : isUkiyoe
-                      ? 'rgba(26, 38, 54, 0.36)'
-                      : isCelestial
-                        ? 'rgba(9, 8, 13, 0.55)'
-                        : 'rgba(72, 61, 107, 0.26)',
+                  width: isUkiyoe ? 1.5 : 1,
+                  backgroundColor: isUkiyoe
+                    ? 'rgba(26, 38, 54, 0.36)'
+                    : isCelestial
+                      ? 'rgba(9, 8, 13, 0.55)'
+                      : 'rgba(35, 32, 58, 0.26)',
                 }}
               />
             ))}
@@ -752,36 +629,32 @@ export function ProgressBar({
 
   // 'goal' or 'compact' bar
   const isGoal = variant === 'goal';
-  const h = height ?? (isUkiyoe || isStained ? (isGoal ? 17 : 14) : isGoal ? 16 : 13);
-  const radius = isUkiyoe ? 3 : isStained ? 5 : isSketch ? 7 : isGoal ? 10 : 9;
+  const h = height ?? (isUkiyoe ? (isGoal ? 17 : 14) : isGoal ? 16 : 13);
+  const radius = isUkiyoe ? 3 : isSketch ? 7 : isGoal ? 10 : 9;
   const trackBg = isUkiyoe
     ? '#EAE0CA'
-    : isStained
-      ? '#F2EDE2'
-      : isCelestial
-        ? '#08070B'
-        : isDarkGlass
-          ? 'rgba(6, 12, 28, 0.84)'
-          : isSketch
-            ? '#FFFFFF'
-            : isGlass
-              ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
-              : (isGoal ? '#F3E5CC' : COLORS.track);
+    : isCelestial
+      ? '#08070B'
+      : isDarkGlass
+        ? 'rgba(6, 12, 28, 0.84)'
+        : isSketch
+          ? '#FFFFFF'
+          : isGlass
+            ? (isGoal ? 'rgba(243, 229, 204, 0.78)' : COLORS.track)
+            : (isGoal ? '#F3E5CC' : COLORS.track);
   const trackBorder = isUkiyoe
     ? '#1A2636'
-    : isStained
-      ? '#161824'
-      : isCelestial
-        ? 'rgba(245, 233, 206, 0.58)'
-        : isDarkGlass
-          ? 'rgba(130, 185, 255, 0.24)'
-          : isSketch
-            ? '#483D6B'
-            : isGlass
-              ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
-              : (isGoal ? '#E5CFA8' : '#E2D2BF');
+    : isCelestial
+      ? 'rgba(245, 233, 206, 0.58)'
+      : isDarkGlass
+        ? 'rgba(130, 185, 255, 0.24)'
+        : isSketch
+          ? '#23203A'
+          : isGlass
+            ? (isGoal ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.78)')
+            : (isGoal ? '#E5CFA8' : '#E2D2BF');
   const color = fillColor ?? (isGoal ? COLORS.gold : COLORS.coral);
-  const useGradient = isSketch || isCelestial || isUkiyoe || isStained || isDarkGlass;
+  const useGradient = isSketch || isCelestial || isUkiyoe || isDarkGlass;
   const darkGlassGradient = isGoal
     ? color === COLORS.mint
       ? ['#0C3B5E', '#0E7490', '#22D3EE', '#A5F3FC']
@@ -799,7 +672,7 @@ export function ProgressBar({
           height: h,
           borderRadius: radius,
           backgroundColor: trackBg,
-          borderWidth: isUkiyoe || isStained || isSketch ? 2 : 1,
+          borderWidth: isUkiyoe || isSketch ? 2 : 1,
           borderColor: trackBorder,
           borderTopColor: isDarkGlass ? 'rgba(220, 238, 255, 0.42)' : trackBorder,
           overflow: 'hidden',
@@ -811,12 +684,12 @@ export function ProgressBar({
     >
       <View
         style={{
-          height: Math.max(2, h - (isUkiyoe || isStained || isSketch ? 4 : 2)),
+          height: Math.max(2, h - (isUkiyoe || isSketch ? 4 : 2)),
           width: `${pct}%`,
           backgroundColor: useGradient ? 'transparent' : color,
-          borderRadius: isUkiyoe || isStained ? 0 : Math.max(2, radius - 2),
-          borderRightWidth: (isSketch || isUkiyoe || isStained) && pct > 0 && pct < 100 ? 2 : 0,
-          borderRightColor: isStained ? '#07070B' : isUkiyoe ? '#1A2636' : '#483D6B',
+          borderRadius: isUkiyoe ? 0 : Math.max(2, radius - 2),
+          borderRightWidth: (isSketch || isUkiyoe) && pct > 0 && pct < 100 ? 2 : 0,
+          borderRightColor: isUkiyoe ? '#1A2636' : '#23203A',
           overflow: 'hidden',
         }}
       >
@@ -866,21 +739,10 @@ export function ProgressBar({
             style={StyleSheet.absoluteFill}
           />
         )}
-        {isStained && (
-          <NativeGradient
-            colors={isGoal ? ['#1E5FD6', '#D92B3A', '#F2B830', '#28B872'] : ['#D92B3A', '#F2B830']}
-            angle={90}
-            noiseAlpha={0.05}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
       </View>
-      {(isSketch || isUkiyoe || isStained || isCelestial) && (
+      {(isSketch || isUkiyoe || isCelestial) && (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-          {(isStained
-            ? ['16%', '33%', '50%', '66%', '83%']
-            : ['25%', '50%', '75%']
-          ).map(pos => (
+          {['25%', '50%', '75%'].map(pos => (
             <View
               key={pos}
               style={{
@@ -888,14 +750,12 @@ export function ProgressBar({
                 left: pos as any,
                 top: 0,
                 bottom: 0,
-                width: isStained ? 2.5 : isUkiyoe ? 1.5 : 1,
-                backgroundColor: isStained
-                  ? '#161824'
-                  : isUkiyoe
-                    ? 'rgba(26, 38, 54, 0.36)'
-                    : isCelestial
-                      ? 'rgba(9, 8, 13, 0.55)'
-                      : 'rgba(72, 61, 107, 0.25)',
+                width: isUkiyoe ? 1.5 : 1,
+                backgroundColor: isUkiyoe
+                  ? 'rgba(26, 38, 54, 0.36)'
+                  : isCelestial
+                    ? 'rgba(9, 8, 13, 0.55)'
+                    : 'rgba(35, 32, 58, 0.25)',
               }}
             />
           ))}

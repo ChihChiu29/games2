@@ -339,7 +339,6 @@ export function GroupChatPane({
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
-  const isStained = uiTheme === 'stained';
 
   const handleDirectPhotoPostcard = async () => {
     setMentionQuery(null);
@@ -616,14 +615,12 @@ export function GroupChatPane({
               ? 'rgba(11, 10, 15, 0.88)'
               : isUkiyoe
                 ? 'rgba(250, 242, 225, 0.94)'
-                : isStained
-                  ? 'rgba(255, 253, 248, 0.92)'
-                  : isSketch
-                    ? '#FFFFFF'
-                    : isClassic
-                      ? '#FFFDF8'
-                      : 'rgba(255, 251, 247, 0.62)',
-          borderBottomWidth: isStained ? 2.5 : isSketch || isUkiyoe ? 2 : 1.25,
+                : isSketch
+                  ? '#FFFDF8'
+                  : isClassic
+                    ? '#FFFDF8'
+                    : 'rgba(255, 251, 247, 0.62)',
+          borderBottomWidth: isSketch || isUkiyoe ? 2 : 1.25,
           borderBottomColor: isDarkGlass
             ? 'rgba(186, 214, 255, 0.24)'
             : isRelief
@@ -632,13 +629,11 @@ export function GroupChatPane({
               ? 'rgba(245, 233, 206, 0.42)'
               : isUkiyoe
                 ? '#1A2636'
-                : isStained
-                  ? '#161824'
-                  : isSketch
-                    ? '#483D6B'
-                    : isClassic
-                      ? '#E9D6C0'
-                      : 'rgba(255, 255, 255, 0.84)',
+                : isSketch
+                  ? '#23203A'
+                  : isClassic
+                    ? '#E9D6C0'
+                    : 'rgba(255, 255, 255, 0.84)',
           paddingHorizontal: 12,
           paddingTop: 8,
           paddingBottom: 9,

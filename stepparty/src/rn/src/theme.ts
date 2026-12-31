@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { PlatformBridge } from './platformBridge';
 
-export type UiTheme = 'glass' | 'darkglass' | 'relief' | 'classic' | 'sketch' | 'celestial' | 'ukiyoe' | 'stained';
+export type UiTheme = 'glass' | 'darkglass' | 'relief' | 'classic' | 'sketch' | 'celestial' | 'ukiyoe';
 
 export const ALL_UI_THEMES: readonly UiTheme[] = [
   'glass',
@@ -11,7 +11,6 @@ export const ALL_UI_THEMES: readonly UiTheme[] = [
   'sketch',
   'celestial',
   'ukiyoe',
-  'stained',
 ];
 
 export function isDarkUiTheme(theme: UiTheme = currentUiTheme): boolean {
@@ -117,27 +116,27 @@ const CLASSIC_COLORS: typeof GLASS_COLORS = {
 };
 
 const SKETCH_COLORS: typeof GLASS_COLORS = {
-  bg: '#C8DCFA',
-  card: '#FFFFFF',
-  cardSolid: '#FFFFFF',
-  glassBorder: '#483D6B',
-  glassEdge: '#483D6B',
-  dialogSurface: '#FFFFFF',
-  peach: '#FFF2B2',
-  coral: '#FF7597',
-  coralDark: '#483D6B',
-  gold: '#FDE058',
-  goldDark: '#483D6B',
-  mint: '#58C9A4',
-  mintDark: '#483D6B',
-  sky: '#E3EEFF',
-  grass: '#D4F5E5',
-  grassEdge: '#483D6B',
-  espresso: '#352C52',
-  muted: '#665C85',
-  border: '#483D6B',
-  borderDeep: '#483D6B',
-  track: '#EEF3FF',
+  bg: '#F4F1EA',
+  card: '#FFFDF8',
+  cardSolid: '#FFFDF8',
+  glassBorder: '#23203A',
+  glassEdge: '#23203A',
+  dialogSurface: '#FFFDF8',
+  peach: '#FFF2CC',
+  coral: '#D92B3A',
+  coralDark: '#23203A',
+  gold: '#F2B830',
+  goldDark: '#23203A',
+  mint: '#18965A',
+  mintDark: '#23203A',
+  sky: '#E6F0FF',
+  grass: '#E3F7EC',
+  grassEdge: '#18965A',
+  espresso: '#1C1930',
+  muted: '#524B6B',
+  border: '#23203A',
+  borderDeep: '#23203A',
+  track: '#EFECE3',
 };
 
 const CELESTIAL_COLORS: typeof GLASS_COLORS = {
@@ -188,30 +187,6 @@ const UKIYOE_COLORS: typeof GLASS_COLORS = {
   track: '#EAE0CA',
 };
 
-const STAINED_COLORS: typeof GLASS_COLORS = {
-  bg: '#F4F1EA',
-  card: 'rgba(255, 252, 246, 0.86)',
-  cardSolid: '#FFFDF8',
-  glassBorder: '#161824',
-  glassEdge: '#161824',
-  dialogSurface: '#FFFDF8',
-  peach: 'rgba(242, 184, 48, 0.18)',
-  coral: '#D62839',
-  coralDark: '#8F1622',
-  gold: '#E6A817',
-  goldDark: '#9A6B0A',
-  mint: '#18965A',
-  mintDark: '#0F613A',
-  sky: '#EBF2FF',
-  grass: '#E4F7EC',
-  grassEdge: '#18965A',
-  espresso: '#161826',
-  muted: '#4B526E',
-  border: '#161824',
-  borderDeep: '#161824',
-  track: '#EFECE3',
-};
-
 export const COLORS: typeof GLASS_COLORS = { ...GLASS_COLORS };
 
 const UI_THEME_KV_KEY = 'ui_theme';
@@ -235,6 +210,9 @@ export async function hydrateUiTheme(): Promise<UiTheme> {
     if (saved === 'pixel') {
       // Seamlessly migrate retired 'pixel' theme to the new 'ukiyoe' woodblock theme
       applyUiTheme('ukiyoe', true);
+    } else if (saved === 'stained') {
+      // Seamlessly migrate merged 'stained' theme into the colorful 'sketch' journal theme
+      applyUiTheme('sketch', true);
     } else if (
       saved === 'classic' ||
       saved === 'glass' ||
@@ -242,8 +220,7 @@ export async function hydrateUiTheme(): Promise<UiTheme> {
       saved === 'relief' ||
       saved === 'sketch' ||
       saved === 'celestial' ||
-      saved === 'ukiyoe' ||
-      saved === 'stained'
+      saved === 'ukiyoe'
     ) {
       applyUiTheme(saved, false);
     }
@@ -261,8 +238,7 @@ export function applyUiTheme(next: UiTheme, persist = true): void {
     next !== 'classic' &&
     next !== 'sketch' &&
     next !== 'celestial' &&
-    next !== 'ukiyoe' &&
-    next !== 'stained'
+    next !== 'ukiyoe'
   ) {
     return;
   }
@@ -280,9 +256,7 @@ export function applyUiTheme(next: UiTheme, persist = true): void {
               ? CELESTIAL_COLORS
               : next === 'ukiyoe'
                 ? UKIYOE_COLORS
-                : next === 'stained'
-                  ? STAINED_COLORS
-                  : GLASS_COLORS;
+                : GLASS_COLORS;
   Object.assign(COLORS, palette);
   Object.assign(styles, buildStyles(next));
   themeListeners.forEach(cb => cb(next));
@@ -311,7 +285,7 @@ export const rankBadgeBg = (rank: number) => {
   if (currentUiTheme === 'ukiyoe') {
     return rank === 1 ? '#E3B34C' : rank === 2 ? '#B8CEE0' : rank === 3 ? '#E69B84' : '#E8DEC8';
   }
-  if (currentUiTheme === 'stained') {
+  if (currentUiTheme === 'sketch') {
     return rank === 1 ? '#F2B830' : rank === 2 ? '#8AB8FF' : rank === 3 ? '#F07078' : '#78D6A4';
   }
   return rank === 1 ? '#FFD166' : rank === 2 ? '#DCE2EA' : rank === 3 ? '#F2C29B' : '#EFE6DE';
@@ -353,7 +327,6 @@ function buildStyles(theme: UiTheme) {
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
   const isDark = isCelestial || isDarkGlass;
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
@@ -364,10 +337,10 @@ function buildStyles(theme: UiTheme) {
   brandCircle: {
     width: 34,
     height: 34,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : 17,
+    borderRadius: isUkiyoe ? 5 : 17,
     backgroundColor: COLORS.gold,
-    borderWidth: isUkiyoe || isStained ? 2 : 1.5,
-    borderColor: isUkiyoe ? '#1A2636' : isStained ? '#07070B' : '#E5A324',
+    borderWidth: isUkiyoe ? 2 : 1.5,
+    borderColor: isUkiyoe ? '#1A2636' : '#E5A324',
     borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
@@ -377,7 +350,7 @@ function buildStyles(theme: UiTheme) {
     fontSize: 18,
     fontWeight: '900',
     color: isUkiyoe ? '#163A5F' : COLORS.espresso,
-    letterSpacing: isCelestial ? 0.8 : isUkiyoe ? 0.6 : isStained ? 0.3 : -0.3,
+    letterSpacing: isCelestial ? 0.8 : isUkiyoe ? 0.6 : -0.3,
   },
   versionPill: {
     marginLeft: 6,
@@ -389,10 +362,8 @@ function buildStyles(theme: UiTheme) {
           ? 'rgba(245, 233, 206, 0.12)'
           : isUkiyoe
             ? '#F6E8CC'
-            : isStained
-              ? '#FFF6DF'
-              : '#FFFDF8',
-    borderWidth: isUkiyoe || isStained ? 1.5 : 1,
+            : '#FFFDF8',
+    borderWidth: isUkiyoe ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.32)'
       : isRelief
@@ -401,12 +372,10 @@ function buildStyles(theme: UiTheme) {
           ? 'rgba(245, 233, 206, 0.58)'
           : isUkiyoe
             ? '#1A3B5D'
-            : isStained
-              ? '#161824'
-              : '#E9CFAF',
+            : '#E9CFAF',
     borderBottomColor: isRelief ? '#AFA699' : undefined,
     borderRightColor: isRelief ? '#BEB5A8' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isRelief ? 16 : 10,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isRelief ? 16 : 10,
     paddingHorizontal: 7,
     paddingVertical: 2,
     ...(isRelief ? { backgroundColor: '#FAF8F4', borderColor: '#FFFFFF', borderBottomWidth: 2, elevation: 2 } : {}),
@@ -414,7 +383,7 @@ function buildStyles(theme: UiTheme) {
   versionPillText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: isDarkGlass ? '#C8DCFF' : isRelief ? '#6B452C' : isCelestial ? '#F5E9CE' : isUkiyoe ? '#C83E2B' : isStained ? '#1B3B8C' : '#B85D3B',
+    color: isDarkGlass ? '#C8DCFF' : isRelief ? '#6B452C' : isCelestial ? '#F5E9CE' : isUkiyoe ? '#C83E2B' : '#B85D3B',
   },
   iconPill: {
     backgroundColor: isDarkGlass
@@ -425,15 +394,13 @@ function buildStyles(theme: UiTheme) {
           ? 'rgba(12, 11, 16, 0.86)'
           : isUkiyoe
             ? '#FAF2E1'
-            : isStained
-              ? '#FFFDF8'
-              : '#FFFDF8',
-    borderWidth: isUkiyoe || isStained ? 1.75 : 1.5,
-    borderBottomWidth: isUkiyoe || isStained ? 3 : isDarkGlass ? 1.5 : 3,
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#1A2636' : isStained ? '#161824' : COLORS.border,
+            : '#FFFDF8',
+    borderWidth: isUkiyoe ? 1.75 : 1.5,
+    borderBottomWidth: isUkiyoe ? 3 : isDarkGlass ? 1.5 : 3,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#1A2636' : COLORS.border,
     borderBottomColor: isRelief ? '#ABA294' : undefined,
     borderRightColor: isRelief ? '#B9B0A3' : undefined,
-    borderRadius: isUkiyoe ? 4 : isCelestial ? 5 : isStained ? 8 : isRelief ? 20 : 14,
+    borderRadius: isUkiyoe ? 4 : isCelestial ? 5 : isRelief ? 20 : 14,
     paddingHorizontal: 9,
     paddingVertical: 5,
     marginLeft: 4,
@@ -442,28 +409,26 @@ function buildStyles(theme: UiTheme) {
   iconPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: isDarkGlass ? '#E6EFFF' : isRelief ? '#3D2B22' : isCelestial ? '#F5E9CE' : isUkiyoe ? '#1A3B5D' : isStained ? '#1B3B8C' : COLORS.coral,
+    color: isDarkGlass ? '#E6EFFF' : isRelief ? '#3D2B22' : isCelestial ? '#F5E9CE' : isUkiyoe ? '#1A3B5D' : COLORS.coral,
   },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: isUkiyoe ? 5 : isStained ? 10 : isSketch ? 12 : isCelestial ? 6 : isClassic ? 18 : 24,
+    borderRadius: isUkiyoe ? 5 : isSketch ? 12 : isCelestial ? 6 : isClassic ? 18 : 24,
     padding: 14,
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 2 : isSketch ? 2 : isClassic ? 1 : 1.5,
-    borderColor: isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.glassBorder,
-    borderTopColor: isDarkGlass ? 'rgba(232, 244, 255, 0.48)' : isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.glassBorder,
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3.5 : isSketch ? 4 : isClassic ? 2.5 : 1.5,
-    borderBottomColor: isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.glassEdge,
-    borderRightWidth: isStained ? 3 : isUkiyoe ? 2.5 : isSketch ? 3 : isClassic ? 1 : 1.5,
-    borderRightColor: isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.glassBorder,
+    borderWidth: isUkiyoe ? 2 : isSketch ? 2 : isClassic ? 1 : 1.5,
+    borderColor: isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.glassBorder,
+    borderTopColor: isDarkGlass ? 'rgba(232, 244, 255, 0.48)' : isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.glassBorder,
+    borderBottomWidth: isUkiyoe ? 3.5 : isSketch ? 4 : isClassic ? 2.5 : 1.5,
+    borderBottomColor: isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.glassEdge,
+    borderRightWidth: isUkiyoe ? 2.5 : isSketch ? 3 : isClassic ? 1 : 1.5,
+    borderRightColor: isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.glassBorder,
   },
   roomCardHighlight: {
     backgroundColor: isDarkGlass
       ? 'rgba(24, 38, 70, 0.58)'
       : isUkiyoe
         ? 'rgba(252, 246, 234, 0.94)'
-        : isStained
-          ? 'rgba(255, 253, 248, 0.88)'
-          : isCelestial
+        : isCelestial
             ? 'rgba(11, 10, 15, 0.80)'
             : isSketch
               ? '#FFFFFF'
@@ -472,41 +437,35 @@ function buildStyles(theme: UiTheme) {
                 : 'rgba(255, 251, 246, 0.64)',
     borderColor: isDarkGlass
       ? 'rgba(196, 222, 255, 0.34)'
-      : isStained
-        ? '#161824'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? 'rgba(245, 233, 206, 0.78)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? '#EBD8C3'
                 : 'rgba(255, 255, 255, 0.90)',
-    borderTopWidth: isStained ? 3.5 : isUkiyoe ? 3.5 : isSketch ? 2 : isClassic ? 1 : 1.5,
+    borderTopWidth: isUkiyoe ? 3.5 : isSketch ? 2 : isClassic ? 1 : 1.5,
     borderTopColor: isDarkGlass
       ? 'rgba(235, 246, 255, 0.56)'
-      : isStained
-        ? '#1E5FD6'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A3B5D'
           : isCelestial
             ? 'rgba(245, 233, 206, 0.78)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? '#EBD8C3'
                 : 'rgba(255, 255, 255, 0.90)',
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.20)'
-      : isStained
-        ? '#161824'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? 'rgba(214, 194, 145, 0.50)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? '#D6BFA4'
                 : 'rgba(255, 255, 255, 0.58)',
@@ -514,24 +473,20 @@ function buildStyles(theme: UiTheme) {
   selfCard: {
     borderColor: isDarkGlass
       ? 'rgba(255, 122, 104, 0.56)'
-      : isStained
-        ? '#161824'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? '#F5E9CE'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? COLORS.coral
                 : 'rgba(240, 118, 86, 0.62)',
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 2 : isSketch ? 2 : 1.75,
-    borderLeftWidth: isStained ? 5 : isUkiyoe ? 5 : isSketch ? 5 : 1.75,
+    borderWidth: isUkiyoe ? 2 : isSketch ? 2 : 1.75,
+    borderLeftWidth: isUkiyoe ? 5 : isSketch ? 5 : 1.75,
     borderLeftColor: isDarkGlass
       ? 'rgba(255, 122, 104, 0.65)'
-      : isStained
-        ? '#D62839'
-        : isUkiyoe
+      : isUkiyoe
           ? '#C83E2B'
           : isCelestial
             ? '#F5E9CE'
@@ -540,25 +495,21 @@ function buildStyles(theme: UiTheme) {
               : isClassic
                 ? COLORS.coral
                 : 'rgba(240, 118, 86, 0.62)',
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3.5 : isSketch ? 4 : isClassic ? 3 : 1.75,
+    borderBottomWidth: isUkiyoe ? 3.5 : isSketch ? 4 : isClassic ? 3 : 1.75,
     borderBottomColor: isDarkGlass
       ? 'rgba(255, 122, 104, 0.34)'
-      : isStained
-        ? '#161824'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? 'rgba(245, 233, 206, 0.62)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? COLORS.coralDark
                 : 'rgba(240, 118, 86, 0.42)',
     backgroundColor: isDarkGlass
       ? 'rgba(38, 34, 62, 0.72)'
-      : isStained
-        ? 'rgba(255, 251, 246, 0.88)'
-        : isUkiyoe
+      : isUkiyoe
           ? 'rgba(253, 244, 234, 0.94)'
           : isCelestial
             ? 'rgba(14, 13, 19, 0.82)'
@@ -580,32 +531,28 @@ function buildStyles(theme: UiTheme) {
         ? '#FAF8F4'
         : isUkiyoe
           ? '#E3F0EB'
-          : isStained
-            ? '#E3F7EC'
-            : isCelestial
+          : isCelestial
               ? 'rgba(169, 216, 201, 0.14)'
               : isSketch
                 ? '#D9F7EC'
                 : '#F4E8D8',
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
+    borderWidth: isUkiyoe ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(76, 224, 179, 0.42)'
       : isRelief
         ? '#FFFFFF'
         : isUkiyoe
           ? '#2A6F68'
-          : isStained
-            ? '#161824'
-            : isCelestial
+          : isCelestial
               ? 'rgba(169, 216, 201, 0.56)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : '#E3D0B8',
     borderBottomWidth: isRelief ? 3 : undefined,
     borderBottomColor: isRelief ? '#AFA699' : undefined,
     borderRightWidth: isRelief ? 2 : undefined,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : isRelief ? 20 : 12,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isSketch ? 10 : isRelief ? 20 : 12,
     paddingHorizontal: isRelief ? 11 : 9,
     paddingVertical: isRelief ? 4 : 3,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
@@ -613,52 +560,48 @@ function buildStyles(theme: UiTheme) {
   statusChipText: {
     fontSize: 10,
     fontWeight: '800',
-    color: isDarkGlass ? '#9AF0D6' : isRelief ? '#2A2522' : isUkiyoe ? '#1A4B46' : isStained ? '#0F613A' : isCelestial ? '#C4EBE0' : COLORS.espresso,
+    color: isDarkGlass ? '#9AF0D6' : isRelief ? '#2A2522' : isUkiyoe ? '#1A4B46' : isCelestial ? '#C4EBE0' : COLORS.espresso,
   },
-  countdownText: { fontSize: 11, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : isStained ? '#B86A00' : COLORS.coral },
+  countdownText: { fontSize: 11, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : COLORS.coral },
   chip: {
     backgroundColor: isRelief ? '#FAF8F4' : COLORS.peach,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
+    borderWidth: isUkiyoe ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.34)'
       : isRelief
         ? '#FFFFFF'
         : isUkiyoe
           ? '#C83E2B'
-          : isStained
-            ? '#161824'
-            : isCelestial
+          : isCelestial
               ? 'rgba(245, 233, 206, 0.58)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : '#F6CCB4',
     borderBottomWidth: isRelief ? 3 : undefined,
     borderBottomColor: isRelief ? '#AFA699' : undefined,
     borderRightWidth: isRelief ? 2 : undefined,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 10 : isRelief ? 20 : 12,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isSketch ? 10 : isRelief ? 20 : 12,
     paddingHorizontal: isRelief ? 11 : 9,
     paddingVertical: isRelief ? 4 : 3,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.26, shadowRadius: 4 } : {}),
   },
   chipDone: {
     backgroundColor: isRelief ? '#F6F2EA' : isDark ? 'rgba(110, 184, 142, 0.20)' : '#DFF7EA',
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A7E2C5',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isDark ? COLORS.mint : '#A7E2C5',
     borderBottomColor: isRelief ? '#A89F92' : undefined,
     borderRightColor: isRelief ? '#B8AFA2' : undefined,
   },
-  chipText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#8C5937' : isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
+  chipText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#8C5937' : isUkiyoe ? '#A62D1E' : COLORS.coral },
   chipTextDone: { color: isRelief ? '#226A54' : isDark ? '#9AF0C8' : '#157A5C' },
   progressTrack: {
     height: 13,
     backgroundColor: COLORS.track,
-    borderRadius: isUkiyoe ? 3 : isStained ? 4 : isSketch ? 6 : 9,
-    borderWidth: isUkiyoe || isStained ? 2 : 1,
+    borderRadius: isUkiyoe ? 3 : isSketch ? 6 : 9,
+    borderWidth: isUkiyoe ? 2 : 1,
     borderColor: isUkiyoe
       ? '#1A2636'
-      : isStained
-        ? '#07070B'
-        : isCelestial
+      : isCelestial
           ? 'rgba(232, 217, 178, 0.45)'
           : isSketch
             ? '#CBBBA4'
@@ -669,36 +612,32 @@ function buildStyles(theme: UiTheme) {
   progressFill: { height: 11, backgroundColor: COLORS.gold, borderRadius: isUkiyoe ? 2 : isSketch ? 5 : 8 },
   rankBadge: {
     backgroundColor: COLORS.gold,
-    borderWidth: isUkiyoe || isStained ? 1.75 : isRelief ? 1.5 : 1,
+    borderWidth: isUkiyoe ? 1.75 : isRelief ? 1.5 : 1,
     borderColor: isRelief
       ? '#FFFFFF'
       : isUkiyoe
         ? '#1A2636'
-        : isStained
-          ? '#07070B'
-          : isCelestial
+        : isCelestial
             ? 'rgba(239, 230, 206, 0.65)'
             : isSketch
               ? 'rgba(62,47,38,0.22)'
               : 'rgba(59,40,32,0.12)',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 3 : isSketch ? 1.25 : 2.5,
+    borderBottomWidth: isUkiyoe ? 2.5 : isRelief ? 3 : isSketch ? 1.25 : 2.5,
     borderBottomColor: isRelief
       ? '#A69B8C'
       : isUkiyoe
         ? '#1A2636'
-        : isStained
-          ? '#07070B'
-          : isCelestial
+        : isCelestial
             ? 'rgba(120, 104, 72, 0.6)'
             : isSketch
               ? 'rgba(62,47,38,0.28)'
               : 'rgba(59,40,32,0.18)',
     borderRightWidth: isRelief ? 2 : undefined,
     borderRightColor: isRelief ? '#B8AEA0' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isSketch ? 7 : isRelief ? 18 : 11,
-    paddingHorizontal: isUkiyoe || isStained ? 6 : isRelief ? 9 : 8,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isSketch ? 7 : isRelief ? 18 : 11,
+    paddingHorizontal: isUkiyoe ? 6 : isRelief ? 9 : 8,
     paddingVertical: isRelief ? 4 : 3,
-    marginRight: isUkiyoe || isStained ? 6 : 8,
+    marginRight: isUkiyoe ? 6 : 8,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   rankText: { fontSize: 12, fontWeight: '900', color: isDark ? '#0B0D14' : COLORS.espresso },
@@ -707,39 +646,39 @@ function buildStyles(theme: UiTheme) {
   boostBadge: {
     marginLeft: 5,
     backgroundColor: isRelief ? '#FAF8F4' : isDark ? 'rgba(110, 184, 142, 0.18)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
-    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.25 : 1,
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#161824' : isDark ? COLORS.mint : '#A3DFC2',
+    borderWidth: isUkiyoe ? 1.5 : isRelief ? 1.25 : 1,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isDark ? COLORS.mint : '#A3DFC2',
     borderBottomWidth: isRelief ? 2.5 : undefined,
     borderBottomColor: isRelief ? '#AFA699' : undefined,
     borderRightWidth: isRelief ? 1.5 : undefined,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : isRelief ? 16 : 9,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isRelief ? 16 : 9,
     paddingHorizontal: isRelief ? 8 : 6,
     paddingVertical: isRelief ? 3 : 2,
     ...(isRelief ? { elevation: 3, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.24, shadowRadius: 3 } : {}),
   },
   boostNeg: {
     backgroundColor: isRelief ? '#F8F2EE' : isDark ? 'rgba(224, 58, 69, 0.24)' : '#FDECEC',
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C83E2B' : isStained ? '#161824' : isDark ? '#FF8FA3' : '#F5BABA',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C83E2B' : isDark ? '#FF8FA3' : '#F5BABA',
   },
   boostText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#1F6B54' : isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
   boostTextNeg: { color: isDark ? '#FF9EB2' : '#C0392B' },
   streakBadge: {
-    marginLeft: isStained ? 4 : 6,
+    marginLeft: 6,
     backgroundColor: isRelief ? '#FAF8F4' : isDark ? 'rgba(242, 184, 48, 0.18)' : isUkiyoe ? '#FBF0D9' : '#FFF0D6',
-    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.25 : 1,
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C7932E' : isStained ? '#161824' : isDark ? 'rgba(242, 184, 48, 0.52)' : '#F3CB8C',
+    borderWidth: isUkiyoe ? 1.5 : isRelief ? 1.25 : 1,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#C7932E' : isDark ? 'rgba(242, 184, 48, 0.52)' : '#F3CB8C',
     borderBottomWidth: isRelief ? 2.5 : undefined,
     borderBottomColor: isRelief ? '#AFA699' : undefined,
     borderRightWidth: isRelief ? 1.5 : undefined,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 5 : isRelief ? 16 : 10,
-    paddingHorizontal: isStained ? 5 : isRelief ? 8 : 6,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isRelief ? 16 : 10,
+    paddingHorizontal: isRelief ? 8 : 6,
     paddingVertical: isRelief ? 3 : 2,
     ...(isRelief ? { elevation: 3, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.24, shadowRadius: 3 } : {}),
   },
   streakText: { fontSize: 10, fontWeight: '800', color: isRelief ? '#9C4E1A' : isDark ? '#F5DFA4' : isUkiyoe ? '#946714' : '#B84A14' },
-  petTapHint: { fontSize: 9, fontWeight: '800', color: isUkiyoe ? '#1A3B5D' : isStained ? '#1B3B8C' : COLORS.coral, marginTop: -2 },
+  petTapHint: { fontSize: 9, fontWeight: '800', color: isUkiyoe ? '#1A3B5D' : COLORS.coral, marginTop: -2 },
   reactionPill: {
     backgroundColor: isDarkGlass
       ? 'rgba(30, 42, 72, 0.72)'
@@ -747,28 +686,24 @@ function buildStyles(theme: UiTheme) {
         ? '#F4F1EB'
         : isUkiyoe
           ? '#FAF2E1'
-          : isStained
-            ? 'rgba(255, 253, 248, 0.90)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(20, 18, 26, 0.85)'
               : isSketch
                 ? '#FFFDF8'
                 : isClassic
                   ? '#FFFDF8'
                   : 'rgba(255, 253, 250, 0.52)',
-    borderRadius: isUkiyoe ? 4 : isStained ? 6 : isSketch ? 8 : isRelief ? 18 : 14,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 8 : isRelief ? 18 : 14,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1 : 1.25,
+    borderWidth: isUkiyoe ? 1.5 : isSketch ? 1 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.24)'
       : isRelief
         ? '#FFFFFF'
         : isUkiyoe
           ? '#1A2636'
-          : isStained
-            ? '#07070B'
-            : isCelestial
+          : isCelestial
               ? 'rgba(232, 217, 178, 0.34)'
               : isSketch
                 ? '#D5C6B0'
@@ -787,21 +722,19 @@ function buildStyles(theme: UiTheme) {
         ? '#E4DBD1'
         : isUkiyoe
           ? 'rgba(200, 62, 43, 0.16)'
-          : isStained
-            ? 'rgba(214, 40, 57, 0.14)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(245, 233, 206, 0.22)'
               : isSketch
                 ? '#FBE8DA'
                 : isClassic
                   ? '#FFE8D8'
                   : 'rgba(255, 224, 210, 0.82)',
-    borderColor: isRelief ? '#B7ABA0' : isUkiyoe ? '#C83E2B' : isStained ? '#D62839' : COLORS.coral,
+    borderColor: isRelief ? '#B7ABA0' : isUkiyoe ? '#C83E2B' : COLORS.coral,
     borderBottomColor: isRelief ? '#FFFFFF' : undefined,
     borderRightColor: isRelief ? '#FFFFFF' : undefined,
   },
   reactionText: { fontSize: 11, fontWeight: '700', color: COLORS.espresso },
-  reactionTextActive: { color: isUkiyoe ? '#C83E2B' : isStained ? '#D62839' : COLORS.coral, fontWeight: '800' },
+  reactionTextActive: { color: isUkiyoe ? '#C83E2B' : COLORS.coral, fontWeight: '800' },
   commentsBox: {
     marginTop: 8,
     backgroundColor: isDarkGlass
@@ -810,25 +743,21 @@ function buildStyles(theme: UiTheme) {
         ? '#E4DFD6'
         : isUkiyoe
           ? '#F4EAD5'
-          : isStained
-            ? 'rgba(255, 253, 248, 0.80)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(10, 9, 13, 0.78)'
               : isSketch
                 ? '#FAF4E8'
                 : isClassic
                   ? '#FAF3E9'
                   : 'rgba(255, 252, 248, 0.48)',
-    borderWidth: isUkiyoe || isStained ? 1.75 : isRelief ? 1.5 : isSketch ? 1 : 1.25,
+    borderWidth: isUkiyoe ? 1.75 : isRelief ? 1.5 : isSketch ? 1 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.20)'
       : isRelief
         ? '#BDB5A8'
         : isUkiyoe
           ? '#1A2636'
-          : isStained
-            ? '#07070B'
-            : isCelestial
+          : isCelestial
               ? 'rgba(232, 217, 178, 0.28)'
               : isSketch
                 ? '#DDD0BC'
@@ -837,7 +766,7 @@ function buildStyles(theme: UiTheme) {
                   : 'rgba(255, 255, 255, 0.78)',
     borderBottomColor: isRelief ? '#FFFFFF' : undefined,
     borderRightColor: isRelief ? '#FFFFFF' : undefined,
-    borderRadius: isUkiyoe ? 4 : isStained ? 8 : isSketch ? 8 : isRelief ? 12 : 16,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 8 : isRelief ? 12 : 16,
     padding: 9,
   },
   commentLine: { fontSize: 12, color: COLORS.espresso, lineHeight: 17 },
@@ -845,53 +774,49 @@ function buildStyles(theme: UiTheme) {
   rawStepsText: { fontSize: 10.5, color: COLORS.muted },
   actionPill: {
     backgroundColor: isRelief ? '#FAF8F4' : COLORS.peach,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isRelief ? 1.5 : 1,
+    borderWidth: isUkiyoe ? 1.5 : isRelief ? 1.5 : 1,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.30)'
       : isRelief
         ? '#FFFFFF'
         : isUkiyoe
           ? '#1A2636'
-          : isStained
-            ? '#07070B'
-            : isCelestial
+          : isCelestial
               ? 'rgba(232, 217, 178, 0.52)'
               : isSketch
                 ? '#E2B79E'
                 : '#F4C5AB',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 3 : isDarkGlass ? 1.5 : isSketch ? 1.25 : 2.5,
+    borderBottomWidth: isUkiyoe ? 2.5 : isRelief ? 3 : isDarkGlass ? 1.5 : isSketch ? 1.25 : 2.5,
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.22)'
       : isRelief
         ? '#AFA699'
         : isUkiyoe
           ? '#1A2636'
-          : isStained
-            ? '#07070B'
-            : isCelestial
+          : isCelestial
               ? 'rgba(232, 217, 178, 0.52)'
               : isSketch
                 ? '#D1A084'
                 : '#E5A684',
     borderRightWidth: isRelief ? 2 : undefined,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 8 : isRelief ? 20 : 13,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 8 : isRelief ? 20 : 13,
     paddingHorizontal: isRelief ? 11 : 9,
     paddingVertical: isRelief ? 5 : 4,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   actionPillDone: {
     backgroundColor: isRelief ? '#F4F0E8' : isDark ? 'rgba(110, 184, 142, 0.22)' : isUkiyoe ? '#E3F0EB' : '#DFF7EA',
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isStained ? '#07070B' : isDark ? COLORS.mint : '#A3DFC2',
-    borderBottomColor: isRelief ? '#A89F92' : isUkiyoe ? '#1A4B46' : isStained ? '#07070B' : isDark ? COLORS.mintDark : '#7AC8A3',
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#2A6F68' : isDark ? COLORS.mint : '#A3DFC2',
+    borderBottomColor: isRelief ? '#A89F92' : isUkiyoe ? '#1A4B46' : isDark ? COLORS.mintDark : '#7AC8A3',
   },
-  actionPillText: { fontSize: 11, fontWeight: '800', color: isDarkGlass ? '#DCE8FF' : isRelief ? '#2A2522' : isUkiyoe ? '#A62D1E' : isStained ? '#8C4E00' : COLORS.coral },
+  actionPillText: { fontSize: 11, fontWeight: '800', color: isDarkGlass ? '#DCE8FF' : isRelief ? '#2A2522' : isUkiyoe ? '#A62D1E' : COLORS.coral },
   actionPillTextDone: { color: isRelief ? '#226A54' : isDark ? '#9AF0C8' : isUkiyoe ? '#1A4B46' : '#157A5C' },
   kickPill: {
     marginLeft: 5,
-    backgroundColor: isDarkGlass ? 'rgba(30, 42, 70, 0.78)' : isUkiyoe ? '#EFE3CC' : isStained ? '#F4EFE5' : isCelestial ? 'rgba(30, 28, 38, 0.86)' : '#F4ECE2',
-    borderRadius: isUkiyoe ? 4 : isStained ? 6 : isSketch ? 8 : 12,
-    borderWidth: isUkiyoe || isStained ? 1.5 : 0,
+    backgroundColor: isDarkGlass ? 'rgba(30, 42, 70, 0.78)' : isUkiyoe ? '#EFE3CC' : isCelestial ? 'rgba(30, 28, 38, 0.86)' : '#F4ECE2',
+    borderRadius: isUkiyoe ? 4 : isSketch ? 8 : 12,
+    borderWidth: isUkiyoe ? 1.5 : 0,
     borderColor: isUkiyoe ? '#1A2636' : '#161824',
     paddingHorizontal: 7,
     paddingVertical: 4,
@@ -906,43 +831,37 @@ function buildStyles(theme: UiTheme) {
       ? 'rgba(24, 34, 60, 0.74)'
       : isUkiyoe
         ? '#FAF2E1'
-        : isStained
-          ? 'rgba(255, 253, 248, 0.88)'
-          : isCelestial
+        : isCelestial
             ? 'rgba(14, 13, 20, 0.84)'
             : isSketch
               ? '#FFFDF8'
               : isClassic
                 ? '#FFFDF8'
                 : 'rgba(255, 253, 250, 0.56)',
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 10 : 18,
+    borderRadius: isUkiyoe ? 5 : isSketch ? 10 : 18,
     padding: 6,
     alignItems: 'center',
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 1.75 : isSketch ? 1.5 : 1.25,
+    borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.5 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.24)'
-      : isStained
-        ? '#07070B'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? 'rgba(232, 217, 178, 0.40)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? '#E9D6C0'
                 : 'rgba(255, 255, 255, 0.86)',
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3 : isSketch ? 3 : 1.25,
+    borderBottomWidth: isUkiyoe ? 3 : isSketch ? 3 : 1.25,
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.16)'
-      : isStained
-        ? '#07070B'
-        : isUkiyoe
+      : isUkiyoe
           ? '#1A2636'
           : isCelestial
             ? 'rgba(232, 217, 178, 0.40)'
             : isSketch
-              ? '#483D6B'
+              ? '#23203A'
               : isClassic
                 ? '#E9D6C0'
                 : 'rgba(255, 255, 255, 0.86)',
@@ -950,7 +869,7 @@ function buildStyles(theme: UiTheme) {
   attachThumb: {
     marginRight: 8,
     padding: 4,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : 12,
+    borderRadius: isUkiyoe ? 4 : 12,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     alignItems: 'center',
@@ -960,7 +879,7 @@ function buildStyles(theme: UiTheme) {
     width: 64,
     marginRight: 6,
     padding: 5,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : 14,
+    borderRadius: isUkiyoe ? 4 : 14,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     alignItems: 'center',
@@ -976,16 +895,14 @@ function buildStyles(theme: UiTheme) {
         ? 'rgba(232, 217, 178, 0.24)'
         : isUkiyoe
           ? 'rgba(26, 59, 93, 0.22)'
-          : isStained
-            ? '#07070B'
-            : '#EFE3D4',
+          : '#EFE3D4',
   },
   eventRow: {
     width: '100%',
-    backgroundColor: isDarkGlass ? 'rgba(22, 32, 58, 0.78)' : isUkiyoe ? '#F6ECD8' : isStained ? 'rgba(255, 253, 248, 0.86)' : isCelestial ? 'rgba(15, 14, 21, 0.82)' : '#FAF2E6',
-    borderRadius: isUkiyoe ? 4 : isStained ? 8 : 14,
-    borderWidth: isUkiyoe || isStained ? 1.75 : 1,
-    borderColor: isDarkGlass ? 'rgba(186, 214, 255, 0.22)' : isUkiyoe ? '#1A2636' : isStained ? '#161824' : isCelestial ? 'rgba(245, 233, 206, 0.34)' : '#EDE0CE',
+    backgroundColor: isDarkGlass ? 'rgba(22, 32, 58, 0.78)' : isUkiyoe ? '#F6ECD8' : isCelestial ? 'rgba(15, 14, 21, 0.82)' : '#FAF2E6',
+    borderRadius: isUkiyoe ? 4 : 14,
+    borderWidth: isUkiyoe ? 1.75 : 1,
+    borderColor: isDarkGlass ? 'rgba(186, 214, 255, 0.22)' : isUkiyoe ? '#1A2636' : isCelestial ? 'rgba(245, 233, 206, 0.34)' : '#EDE0CE',
     padding: 8,
     marginTop: 8,
   },
@@ -995,41 +912,41 @@ function buildStyles(theme: UiTheme) {
   shellUpdateBox: {
     marginTop: 8,
     backgroundColor: isDark ? 'rgba(232, 212, 148, 0.14)' : '#FFF5EB',
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : 16,
+    borderRadius: isUkiyoe ? 5 : 16,
     padding: 10,
-    borderWidth: isUkiyoe || isStained ? 2 : 1.5,
+    borderWidth: isUkiyoe ? 2 : 1.5,
     borderColor: COLORS.coral,
   },
   petTileActive: {
-    borderColor: isStained ? '#F2B830' : COLORS.coral,
-    borderBottomColor: isUkiyoe ? '#8E2618' : isStained ? '#07070B' : COLORS.coralDark,
+    borderColor: COLORS.coral,
+    borderBottomColor: isUkiyoe ? '#8E2618' : COLORS.coralDark,
     borderWidth: 2,
     backgroundColor: COLORS.peach,
   },
   tileLabel: { fontSize: 10, fontWeight: '800', color: COLORS.espresso, textAlign: 'center', marginTop: 2 },
-  heartText: { fontSize: 10, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : isStained ? '#D62839' : COLORS.coral, marginTop: 2 },
+  heartText: { fontSize: 10, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : COLORS.coral, marginTop: 2 },
   primaryBtn: {
     backgroundColor: isRelief ? '#2A2522' : COLORS.coral,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 24 : 18,
+    borderRadius: isUkiyoe ? 5 : isSketch ? 12 : isRelief ? 24 : 18,
     paddingVertical: 11,
     alignItems: 'center',
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.5 : 1,
-    borderColor: isRelief ? '#8C6248' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
-    borderBottomWidth: isUkiyoe || isStained ? 3.5 : 4,
-    borderBottomColor: isRelief ? '#100D0B' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
-    borderRightWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 2.5 : 1,
-    borderRightColor: isRelief ? '#151210' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
+    borderWidth: isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.5 : 1,
+    borderColor: isRelief ? '#8C6248' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#23203A' : '#E3593B',
+    borderBottomWidth: isUkiyoe ? 3.5 : 4,
+    borderBottomColor: isRelief ? '#100D0B' : isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.coralDark,
+    borderRightWidth: isUkiyoe ? 2.5 : isRelief ? 2.5 : 1,
+    borderRightColor: isRelief ? '#151210' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#23203A' : '#E3593B',
     ...(isRelief ? { elevation: 6, shadowColor: '#5C5248', shadowOffset: { width: 2, height: 4 }, shadowOpacity: 0.36, shadowRadius: 6 } : {}),
   },
   smallPrimaryBtn: {
     backgroundColor: isRelief ? '#2A2522' : COLORS.coral,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 20 : 14,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 10 : isRelief ? 20 : 14,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : isRelief ? 1.25 : 0,
-    borderColor: isRelief ? '#8C6248' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
-    borderBottomWidth: isUkiyoe || isStained ? 3 : 3,
-    borderBottomColor: isRelief ? '#100D0B' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
+    borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.75 : isRelief ? 1.25 : 0,
+    borderColor: isRelief ? '#8C6248' : isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.coralDark,
+    borderBottomWidth: isUkiyoe ? 3 : 3,
+    borderBottomColor: isRelief ? '#100D0B' : isUkiyoe ? '#1A2636' : isSketch ? '#23203A' : COLORS.coralDark,
     ...(isRelief ? { elevation: 4, shadowColor: '#5C5248', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.32, shadowRadius: 4 } : {}),
   },
   disabledBtn: { opacity: 0.45 },
@@ -1045,75 +962,67 @@ function buildStyles(theme: UiTheme) {
         ? '#F4F1EB'
         : isUkiyoe
           ? '#FAF2E1'
-          : isStained
-            ? 'rgba(255, 253, 248, 0.88)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(16, 15, 22, 0.84)'
               : isSketch
                 ? '#FFFFFF'
                 : isClassic
                   ? '#FFFDF8'
                   : 'rgba(255, 253, 250, 0.62)',
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 1.75 : isSketch ? 1.75 : isRelief ? 1.5 : 1.25,
+    borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.75 : isRelief ? 1.5 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.28)'
       : isRelief
         ? '#FFFFFF'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#1A2636'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.48)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.88)',
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3 : isSketch ? 3 : isRelief ? 3 : 1.25,
+    borderBottomWidth: isUkiyoe ? 3 : isSketch ? 3 : isRelief ? 3 : 1.25,
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.18)'
       : isRelief
         ? '#BEB6A9'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#1A2636'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.48)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.88)',
     borderRightWidth: isRelief ? 2.5 : undefined,
     borderRightColor: isRelief ? '#B8AFA1' : undefined,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 24 : 16,
+    borderRadius: isUkiyoe ? 5 : isSketch ? 12 : isRelief ? 24 : 16,
     paddingVertical: 10,
     alignItems: 'center',
     ...(isRelief ? { elevation: 5, shadowColor: '#7A7165', shadowOffset: { width: 2, height: 4 }, shadowOpacity: 0.30, shadowRadius: 5 } : {}),
   },
   outlineBtnText: { color: COLORS.espresso, fontWeight: '800', fontSize: 13 },
   input: {
-    borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : isRelief ? 1.5 : 1.25,
+    borderWidth: isUkiyoe ? 1.75 : isSketch ? 1.75 : isRelief ? 1.5 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.28)'
       : isRelief
         ? '#BCB4A7'
         : isUkiyoe
           ? '#1A2636'
-          : isStained
-            ? '#07070B'
-            : isCelestial
+          : isCelestial
               ? 'rgba(232, 217, 178, 0.46)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.85)',
     borderBottomColor: isRelief ? '#FFFFFF' : undefined,
     borderRightColor: isRelief ? '#FFFFFF' : undefined,
-    borderRadius: isUkiyoe ? 4 : isStained ? 8 : isSketch ? 10 : isRelief ? 12 : 16,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 10 : isRelief ? 12 : 16,
     paddingHorizontal: 12,
     paddingVertical: 9,
     backgroundColor: isDarkGlass
@@ -1122,9 +1031,7 @@ function buildStyles(theme: UiTheme) {
         ? '#E3DED5'
         : isUkiyoe
           ? '#FCF6EA'
-          : isStained
-            ? '#FFFDF8'
-            : isCelestial
+          : isCelestial
               ? '#0A090E'
               : isSketch
                 ? '#FFFFFF'
@@ -1141,60 +1048,54 @@ function buildStyles(theme: UiTheme) {
         ? '#E3DED5'
         : isUkiyoe
           ? '#F4E8D0'
-          : isStained
-            ? 'rgba(255, 253, 248, 0.88)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(11, 10, 15, 0.84)'
               : isSketch
                 ? '#EEF4FF'
                 : isClassic
                   ? '#EFE3D4'
                   : 'rgba(255, 250, 246, 0.44)',
-    borderWidth: isStained ? 2.5 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.5 : 1.25,
+    borderWidth: isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.5 : 1.25,
     borderColor: isDarkGlass
       ? 'rgba(186, 214, 255, 0.24)'
       : isRelief
         ? '#BCB4A7'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#1A2636'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.44)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3.5 : isSketch ? 3.5 : isRelief ? 1.5 : 1.25,
+    borderBottomWidth: isUkiyoe ? 3.5 : isSketch ? 3.5 : isRelief ? 1.5 : 1.25,
     borderBottomColor: isDarkGlass
       ? 'rgba(130, 170, 235, 0.16)'
       : isRelief
         ? '#FFFFFF'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#1A2636'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.44)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.80)',
     borderRightColor: isRelief ? '#FFFFFF' : undefined,
     margin: 12,
     marginBottom: 4,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 22 : 20,
+    borderRadius: isUkiyoe ? 5 : isSketch ? 12 : isRelief ? 22 : 20,
     padding: 4,
   },
-  subTabBtn: { flex: 1, paddingVertical: 8, borderRadius: isUkiyoe ? 3 : isStained ? 6 : isSketch ? 8 : isRelief ? 18 : 15, alignItems: 'center' },
+  subTabBtn: { flex: 1, paddingVertical: 8, borderRadius: isUkiyoe ? 3 : isSketch ? 8 : isRelief ? 18 : 15, alignItems: 'center' },
   subTabActive: {
-    backgroundColor: isRelief ? '#FAF8F4' : isUkiyoe ? '#1A3B5D' : isStained ? '#1E5FD6' : isSketch ? '#FDE46B' : COLORS.coral,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 0,
-    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#D49A2A' : isStained ? '#07070B' : isSketch ? '#483D6B' : 'transparent',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 2,
-    borderBottomColor: isRelief ? '#AFA699' : isUkiyoe ? '#10253B' : isStained ? '#07070B' : isSketch ? '#483D6B' : COLORS.coralDark,
+    backgroundColor: isRelief ? '#FAF8F4' : isUkiyoe ? '#1A3B5D' : isSketch ? '#FDE46B' : COLORS.coral,
+    borderWidth: isUkiyoe ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 0,
+    borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#D49A2A' : isSketch ? '#23203A' : 'transparent',
+    borderBottomWidth: isUkiyoe ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 2,
+    borderBottomColor: isRelief ? '#AFA699' : isUkiyoe ? '#10253B' : isSketch ? '#23203A' : COLORS.coralDark,
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
@@ -1209,30 +1110,26 @@ function buildStyles(theme: UiTheme) {
         ? '#F2EFE9'
         : isUkiyoe
           ? 'rgba(22, 46, 74, 0.96)'
-          : isStained
-            ? 'rgba(255, 252, 246, 0.94)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(9, 8, 13, 0.92)'
               : isSketch
                 ? '#FFFFFF'
                 : isClassic
                   ? '#FFFDF8'
                   : 'rgba(255, 251, 248, 0.72)',
-    borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.75 : isClassic ? 0 : 1.5,
-    borderTopWidth: isStained ? 3 : isUkiyoe ? 2.5 : isSketch ? 2 : isRelief ? 2 : 1.5,
-    borderBottomWidth: isStained ? 4 : isUkiyoe ? 3.5 : isSketch ? 4 : isRelief ? 3.5 : isClassic ? 0 : 1.5,
+    borderWidth: isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.75 : isClassic ? 0 : 1.5,
+    borderTopWidth: isUkiyoe ? 2.5 : isSketch ? 2 : isRelief ? 2 : 1.5,
+    borderBottomWidth: isUkiyoe ? 3.5 : isSketch ? 4 : isRelief ? 3.5 : isClassic ? 0 : 1.5,
     borderColor: isDarkGlass
       ? 'rgba(196, 224, 255, 0.30)'
       : isRelief
         ? '#FFFFFF'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#D49A2A'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.52)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.90)',
@@ -1241,21 +1138,19 @@ function buildStyles(theme: UiTheme) {
       ? 'rgba(130, 170, 235, 0.18)'
       : isRelief
         ? '#BEB6A9'
-        : isStained
-          ? '#07070B'
-          : isUkiyoe
+        : isUkiyoe
             ? '#0E1F33'
             : isCelestial
               ? 'rgba(232, 217, 178, 0.38)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.90)',
     borderRightColor: isRelief ? '#C8C0B4' : undefined,
-    borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isRelief ? 16 : isClassic ? 0 : 26,
-    marginHorizontal: isUkiyoe ? 8 : isStained ? 8 : isSketch ? 10 : isRelief ? 10 : isClassic ? 0 : 10,
-    marginBottom: isUkiyoe ? 8 : isStained ? 8 : isSketch ? 8 : isRelief ? 8 : isClassic ? 0 : 8,
+    borderRadius: isUkiyoe ? 6 : isSketch ? 14 : isRelief ? 16 : isClassic ? 0 : 26,
+    marginHorizontal: isUkiyoe ? 8 : isSketch ? 10 : isRelief ? 10 : isClassic ? 0 : 10,
+    marginBottom: isUkiyoe ? 8 : isSketch ? 8 : isRelief ? 8 : isClassic ? 0 : 8,
     marginTop: isClassic ? 0 : 2,
     paddingHorizontal: 6,
     paddingVertical: 6,
@@ -1265,8 +1160,8 @@ function buildStyles(theme: UiTheme) {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 4,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 20 : 18,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1.25,
+    borderRadius: isUkiyoe ? 4 : isSketch ? 10 : isRelief ? 20 : 18,
+    borderWidth: isUkiyoe ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1.25,
     borderColor: 'transparent',
   },
   navItemActive: {
@@ -1276,9 +1171,7 @@ function buildStyles(theme: UiTheme) {
         ? '#FAF8F4'
         : isUkiyoe
           ? '#C83E2B'
-          : isStained
-            ? 'rgba(30, 95, 214, 0.16)'
-            : isCelestial
+          : isCelestial
               ? 'rgba(245, 233, 206, 0.18)'
               : isSketch
                 ? '#FDE97A'
@@ -1289,26 +1182,22 @@ function buildStyles(theme: UiTheme) {
         ? '#FFFFFF'
         : isUkiyoe
           ? '#E3B34C'
-          : isStained
-            ? '#161824'
-            : isCelestial
+          : isCelestial
               ? 'rgba(245, 233, 206, 0.72)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : 'rgba(255, 255, 255, 0.88)',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 1.25,
+    borderBottomWidth: isUkiyoe ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 1.25,
     borderBottomColor: isDarkGlass
       ? 'rgba(255, 150, 134, 0.34)'
       : isRelief
         ? '#AFA699'
         : isUkiyoe
           ? '#8E2618'
-          : isStained
-            ? '#161824'
-            : isCelestial
+          : isCelestial
               ? 'rgba(245, 233, 206, 0.72)'
               : isSketch
-                ? '#483D6B'
+                ? '#23203A'
                 : 'rgba(255, 255, 255, 0.88)',
     borderRightColor: isRelief ? '#BDB4A7' : undefined,
     ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.30, shadowRadius: 4 } : {}),
@@ -1317,9 +1206,9 @@ function buildStyles(theme: UiTheme) {
     position: 'absolute',
     top: -4,
     right: -12,
-    backgroundColor: isUkiyoe ? '#E3B34C' : isStained ? '#D62839' : COLORS.coral,
+    backgroundColor: isUkiyoe ? '#E3B34C' : COLORS.coral,
     borderWidth: 1.5,
-    borderColor: isDarkGlass ? '#0C1224' : isUkiyoe ? '#162E4A' : isStained ? '#161824' : isCelestial ? '#09080C' : '#FFFDF8',
+    borderColor: isDarkGlass ? '#0C1224' : isUkiyoe ? '#162E4A' : isCelestial ? '#09080C' : '#FFFDF8',
     borderRadius: isUkiyoe ? 3 : 9,
     minWidth: 17,
     paddingHorizontal: 4,
@@ -1333,7 +1222,7 @@ function buildStyles(theme: UiTheme) {
     marginTop: 1,
   },
   navLabelActive: {
-    color: isUkiyoe ? '#FAF3E3' : isStained ? '#1B3B8C' : COLORS.coral,
+    color: isUkiyoe ? '#FAF3E3' : COLORS.coral,
     fontWeight: '900' as const,
   },
   });

@@ -18,9 +18,8 @@ import {
   SVG_CELESTIAL_SKY,
   SVG_DARKGLASS_BACKDROP,
   SVG_RELIEF_NAV_WAVE,
-  SVG_STAINED_BG,
+  SVG_SKETCH_JEWEL_BG,
   SVG_SKETCH_NAV_TABS,
-  SVG_STAINED_NAV_ARCADE,
   SVG_UKIYOE_BG_TOP,
   SVG_UKIYOE_BG_WAVE,
   SVG_UKIYOE_BRIDGE_NAV,
@@ -137,10 +136,8 @@ function PawPartyShell({
           ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
         : uiTheme === 'ukiyoe'
           ? { statusBarColor: '#FAF2E1', navBarColor: '#162E4A', lightStatusIcons: true, lightNavIcons: false }
-          : uiTheme === 'stained'
+          : uiTheme === 'sketch'
             ? { statusBarColor: '#FFFDF8', navBarColor: '#FFFDF8', lightStatusIcons: true, lightNavIcons: true }
-            : uiTheme === 'sketch'
-              ? { statusBarColor: '#D4E1FC', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
               : uiTheme === 'classic'
                 ? { statusBarColor: '#FDF8F2', navBarColor: '#FFFFFF', lightStatusIcons: true, lightNavIcons: true }
                 : { statusBarColor: '#F7F1E8', navBarColor: '#F5EFE6', lightStatusIcons: true, lightNavIcons: true };
@@ -824,10 +821,33 @@ function PawPartyShell({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
+          <NativeGradient
+            colors={['#FAF4E8', '#EEF2FA', '#F9F2EA', '#EEF7F1']}
+            angle={165}
+            noiseAlpha={0.05}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
           <Image
             source={{ uri: SKETCH_PAPER_BG_URI }}
             resizeMode="cover"
-            style={{ width: '100%', height: '100%' }}
+            style={{ width: '100%', height: '100%', opacity: 0.34 }}
+          />
+          <NativeSvg
+            xml={SVG_SKETCH_JEWEL_BG}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 36, left: 0, right: 0, height: 280 }}
+          />
+          <NativeSvg
+            xml={SVG_SKETCH_JEWEL_BG}
+            scaleMode="cover"
+            style={{
+              position: 'absolute',
+              bottom: 24,
+              left: 0,
+              right: 0,
+              height: 260,
+              opacity: 0.88,
+            }}
           />
         </View>
       )}
@@ -888,37 +908,6 @@ function PawPartyShell({
         </View>
       )}
 
-      {uiTheme === 'stained' && (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-        >
-          <NativeGradient
-            colors={['#F8F4EC', '#EEF2FA', '#F9F2EA', '#EEF5F0']}
-            angle={165}
-            noiseAlpha={0.05}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          />
-          <NativeSvg
-            xml={SVG_STAINED_BG}
-            scaleMode="cover"
-            style={{ position: 'absolute', top: 36, left: 0, right: 0, height: 280 }}
-          />
-          <NativeSvg
-            xml={SVG_STAINED_BG}
-            scaleMode="cover"
-            style={{
-              position: 'absolute',
-              bottom: 24,
-              left: 0,
-              right: 0,
-              height: 260,
-              opacity: 0.85,
-            }}
-          />
-        </View>
-      )}
-
       <GlobalHeader state={state} />
       <GlobalBannerSlot />
 
@@ -973,7 +962,7 @@ function PawPartyShell({
       <View
         style={[
           styles.bottomBar,
-          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch' || uiTheme === 'relief') && {
+          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'sketch' || uiTheme === 'relief') && {
             backgroundColor: 'transparent',
             borderWidth: 0,
             borderTopWidth: 0,
@@ -985,7 +974,7 @@ function PawPartyShell({
           },
         ]}
       >
-        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch' || uiTheme === 'relief') && (
+        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'sketch' || uiTheme === 'relief') && (
           <View
             pointerEvents="none"
             style={{ position: 'absolute', top: -8, left: -4, right: -4, bottom: -2 }}
@@ -996,11 +985,9 @@ function PawPartyShell({
                   ? SVG_UKIYOE_BRIDGE_NAV
                   : uiTheme === 'celestial'
                     ? SVG_CELESTIAL_NAV_DOME
-                    : uiTheme === 'stained'
-                      ? SVG_STAINED_NAV_ARCADE
-                      : uiTheme === 'relief'
-                        ? SVG_RELIEF_NAV_WAVE
-                        : SVG_SKETCH_NAV_TABS
+                    : uiTheme === 'relief'
+                      ? SVG_RELIEF_NAV_WAVE
+                      : SVG_SKETCH_NAV_TABS
               }
               scaleMode="stretch"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}

@@ -11,7 +11,6 @@ import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from './ui/ReliefShape';
 import {
   SVG_CELESTIAL_HEADER_TRIM,
   SVG_RELIEF_HEADER_WAVE,
-  SVG_STAINED_HEADER_TRIM,
   SVG_UKIYOE_HEADER_TRIM,
 } from './ui/ThemeSvgs';
 
@@ -32,7 +31,6 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const isClassic = theme === 'classic';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
-  const isStained = theme === 'stained';
   const isDark = isCelestial || isDarkGlass;
 
   const pillThemeStyle = isDarkGlass
@@ -53,8 +51,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
     : isSketch
       ? {
-          backgroundColor: '#EEF4FF',
-          borderColor: '#483D6B',
+          backgroundColor: '#FFFDF8',
+          borderColor: '#23203A',
           borderBottomWidth: 2.5,
           borderRadius: 10,
           borderWidth: 1.75,
@@ -73,15 +71,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderBottomWidth: 2.5,
               borderRadius: 4,
             }
-          : isStained
-            ? {
-                backgroundColor: '#FFFDF8',
-                borderColor: '#161824',
-                borderWidth: 2,
-                borderBottomWidth: 3,
-                borderRadius: 7,
-              }
-            : null;
+          : null;
 
   return (
     <View
@@ -101,8 +91,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         },
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
-          backgroundColor: '#FFFFFF',
-          borderBottomColor: '#483D6B',
+          backgroundColor: '#FFFDF8',
+          borderBottomColor: '#23203A',
           borderBottomWidth: 2,
           overflow: 'visible',
           zIndex: 10,
@@ -118,14 +108,6 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           backgroundColor: '#FAF2E1',
           borderBottomColor: '#1A2636',
           borderBottomWidth: 1.5,
-          paddingBottom: 14,
-          overflow: 'visible',
-          zIndex: 10,
-        },
-        isStained && {
-          backgroundColor: 'rgba(255, 253, 248, 0.96)',
-          borderBottomColor: '#161824',
-          borderBottomWidth: 2,
           paddingBottom: 14,
           overflow: 'visible',
           zIndex: 10,
@@ -147,11 +129,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               height: 44,
             },
             isSketch && {
-              backgroundColor: '#FDE97A',
-              borderColor: '#483D6B',
-              borderBottomWidth: 2.5,
+              backgroundColor: '#2563EB',
+              borderColor: '#23203A',
+              borderBottomWidth: 3,
               borderRadius: 10,
-              borderWidth: 1.75,
+              borderWidth: 2,
             },
             isCelestial && {
               backgroundColor: '#141319',
@@ -165,13 +147,6 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderBottomColor: '#1A2636',
               borderBottomWidth: 3,
               borderRadius: 5,
-            },
-            isStained && {
-              backgroundColor: '#1E5FD6',
-              borderColor: '#07070B',
-              borderWidth: 2.5,
-              borderBottomWidth: 3.5,
-              borderRadius: 8,
             },
           ]}
         >
@@ -271,21 +246,6 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           }}
         >
           <NativeSvg xml={SVG_UKIYOE_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 14 }} />
-        </View>
-      )}
-      {isStained && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: -2,
-            height: 12,
-            zIndex: 4,
-          }}
-        >
-          <NativeSvg xml={SVG_STAINED_HEADER_TRIM} scaleMode="stretch" style={{ width: '100%', height: 12 }} />
         </View>
       )}
       {isRelief && (

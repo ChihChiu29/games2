@@ -228,7 +228,6 @@ export function GlobalBannerSlot() {
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
   const isUkiyoe = uiTheme === 'ukiyoe';
-  const isStained = uiTheme === 'stained';
   const isDark = isCelestial || isDarkGlass;
 
   return (
@@ -237,11 +236,11 @@ export function GlobalBannerSlot() {
         isFloatingTip ? notifyStyles.floatingTipBanner : notifyStyles.banner,
         isFloatingTip && isSketch && {
           borderRadius: 12,
-          backgroundColor: '#FFF9D6',
+          backgroundColor: '#FFF9E0',
           borderWidth: 1.75,
-          borderColor: '#483D6B',
+          borderColor: '#23203A',
           borderBottomWidth: 3,
-          borderBottomColor: '#483D6B',
+          borderBottomColor: '#23203A',
         },
         isFloatingTip && isClassic && {
           borderRadius: 16,
@@ -273,12 +272,6 @@ export function GlobalBannerSlot() {
           backgroundColor: '#FAF2E1',
           borderWidth: 1.75,
           borderColor: '#1A2636',
-        },
-        isFloatingTip && isStained && {
-          borderRadius: 8,
-          backgroundColor: 'rgba(255, 252, 244, 0.94)',
-          borderWidth: 2,
-          borderColor: '#161824',
         },
         isUpdate && notifyStyles.bannerUpdate,
         isError && notifyStyles.bannerError,

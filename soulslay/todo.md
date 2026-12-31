@@ -40,7 +40,7 @@ Golden master: `src/public/art/bg_outskirts.webp` · Archive: `img_repo/realisti
 - [x] **3.0 Vertical Slice (16 assets — Approved)** — 6 Heroes, 2 Enemies, 4 Relics (`dream_catcher` wired into `RELIC_ART_IDS`), 4 Cards.
 - [x] **3.1 Wave 1 — Enemies & Bosses (57/57 done — COMPLETE)** — All 57 enemies & bosses converted to True Physical Layered Cardboard (`71` total assets done in `cardboard_progress.json`, `0` failed).
 - [x] **3.2 Wave 2 — Relics (131/131 done — COMPLETE)** — All 131 relics converted to True Physical Layered Cardboard (`198` total assets done in `cardboard_progress.json`, `0` failed) and wired into `RELIC_ART_IDS` in `GameIcons.tsx`.
-- [~] **3.3 Wave 3 — Cards (104/215 done, 111 remaining)** — 36 more Ironclad cards converted in `task-3920` (`298` total assets done in `cardboard_progress.json`); paused cleanly on image quota reset (~4h34m), auto-resume timer scheduled.
+- [~] **3.3 Wave 3 — Cards (160/215 done, 55 remaining)** — +56 cards converted in `task-4018` (`card_ic_limit_break` through `card_si_finisher`, `354` total assets done in `cardboard_progress.json`); paused cleanly on image quota reset (~4h44m), auto-resume timer scheduled.
 - [ ] **3.4 Wave 4 — Backgrounds & Final Polish**
   - Audit remaining 13 battle backgrounds against `bg_outskirts.webp`.
   - Optional: polish `hero_regent.webp` lower-shin green-screen bounce tint.

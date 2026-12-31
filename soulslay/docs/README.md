@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.63 (Wave 3 Cardboard Art — +56 Cards Across Ironclad, Necro, Regent & Silent)
+- **True Physical Layered Cardboard Card Art (`src/public/art/card_*.webp`):** Converted 56 more cards (`card_ic_limit_break`, `card_ic_wild_strike`, Necrobinder/Regent/shared cards, and Silent cards through `card_si_finisher`) to the dark layered papercraft diorama style (`160/215` cards done, `354` total assets converted, `55` remaining in Wave 3).
+
 ### Content v4.2.62 (Wave 3 Cardboard Art — +36 Ironclad Cards)
 - **True Physical Layered Cardboard Card Art (`src/public/art/card_ic_*.webp`):** Converted 36 more Ironclad cards (`inflame` through `whirlwind`) to the dark layered papercraft diorama style (`104/215` cards done, `298` total assets converted, `111` remaining in Wave 3).
 

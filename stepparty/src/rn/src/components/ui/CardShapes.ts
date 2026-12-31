@@ -689,32 +689,32 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
     `L ${fmt(x - R)},${fmt(y)} L ${fmt(x - r)},${fmt(y - r)} Z`;
 
   if (variant === 'inset') {
-    // Whisper-light translucent starlight veil (no heavy box)
+    // Whisper-light translucent starlight veil (borderless gossamer mist)
     const p =
       `M 12,${fmt(cy)} Q 10,3 ${fmt(W * 0.25)},4 Q ${fmt(cx)},0 ${fmt(W * 0.75)},4 ` +
       `Q ${W - 10},3 ${W - 12},${fmt(cy)} Q ${W - 10},${H - 3} ${fmt(W * 0.75)},${H - 4} ` +
       `Q ${fmt(cx)},${H} ${fmt(W * 0.25)},${H - 4} Q 10,${H - 3} 12,${fmt(cy)} Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" fill="#14112B" fill-opacity="0.46" stroke="#E5CA83" stroke-width="0.7" stroke-opacity="0.22"/>
+      <path d="${p}" fill="#0D0A1E" fill-opacity="0.18" stroke="#E5CA83" stroke-width="0.55" stroke-opacity="0.14"/>
     </svg>`;
   }
 
   if (variant === 'mention') {
-    // Diamond-pointed shooting-star crest (ethereal translucent)
+    // Diamond-pointed shooting-star crest (high-transparency translucent veil)
     const p =
       `M ${fmt(cx)},2 Q ${fmt(W * 0.80)},5 ${W - 4},${fmt(cy)} ` +
       `Q ${fmt(W * 0.80)},${H - 5} ${fmt(cx)},${H - 2} ` +
       `Q ${fmt(W * 0.20)},${H - 5} 4,${fmt(cy)} ` +
       `Q ${fmt(W * 0.20)},5 ${fmt(cx)},2 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${p}" fill="#221942" fill-opacity="0.72" stroke="#F4D582" stroke-width="1.15" stroke-opacity="0.65"/>
-      <path d="${star4(13, cy, 4.0, 1.3)}" fill="#F4D582" fill-opacity="0.75"/>
-      <path d="${star4(W - 13, cy, 4.0, 1.3)}" fill="#F4D582" fill-opacity="0.75"/>
+      <path d="${p}" fill="#1A1234" fill-opacity="0.46" stroke="#F4D582" stroke-width="1.05" stroke-opacity="0.60"/>
+      <path d="${star4(13, cy, 4.0, 1.3)}" fill="#F4D582" fill-opacity="0.72"/>
+      <path d="${star4(W - 13, cy, 4.0, 1.3)}" fill="#F4D582" fill-opacity="0.72"/>
     </svg>`;
   }
 
   if (variant === 'featured') {
-    // Ethereal Waxing Crescent-Moon & Starlight Dome (single hairline filament, airy translucent veil)
+    // Ethereal Waxing Crescent-Moon & Starlight Dome (high-transparency astral veil)
     const gold = '#F4D582';
     const dome =
       `M 16,24 Q ${fmt(cx)},-4 ${W - 16},24 ` +
@@ -722,18 +722,18 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
       `Q ${fmt(cx)},${H + 2} 16,${H - 18} ` +
       `Q 1,${fmt(cy)} 16,24 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${dome}" fill="#120E24" fill-opacity="0.68" stroke="${gold}" stroke-width="1.1" stroke-opacity="0.48"/>
+      <path d="${dome}" fill="#0B091A" fill-opacity="0.34" stroke="${gold}" stroke-width="0.95" stroke-opacity="0.42"/>
       <!-- Glowing crescent moon & twin starlight crowning the dome apex -->
-      <path d="M ${fmt(cx - 5)},8 A 7,7 0 1,0 ${fmt(cx + 6)},15 A 5.2,5.2 0 1,1 ${fmt(cx - 5)},8 Z" fill="${gold}" fill-opacity="0.82"/>
-      <path d="${star4(cx + 16, 13, 3.4, 1.1)}" fill="#FAF0D2" fill-opacity="0.68"/>
-      <path d="${star4(cx - 16, 13, 3.4, 1.1)}" fill="#FAF0D2" fill-opacity="0.68"/>
-      <path d="${star4(cx, H - 10, 3.6, 1.2)}" fill="${gold}" fill-opacity="0.62"/>
+      <path d="M ${fmt(cx - 5)},8 A 7,7 0 1,0 ${fmt(cx + 6)},15 A 5.2,5.2 0 1,1 ${fmt(cx - 5)},8 Z" fill="${gold}" fill-opacity="0.80"/>
+      <path d="${star4(cx + 16, 13, 3.4, 1.1)}" fill="#FAF0D2" fill-opacity="0.64"/>
+      <path d="${star4(cx - 16, 13, 3.4, 1.1)}" fill="#FAF0D2" fill-opacity="0.64"/>
+      <path d="${star4(cx, H - 10, 3.6, 1.2)}" fill="${gold}" fill-opacity="0.58"/>
     </svg>`;
   }
 
   if (variant === 'goal' || variant === 'goalDone') {
-    // Ethereal Pointed Zodiac Star-Gate Arch (single whisper-thin filament)
-    const fill = variant === 'goalDone' ? '#10242A' : '#14102A';
+    // Ethereal Pointed Zodiac Star-Gate Arch (high-transparency astral veil)
+    const fill = variant === 'goalDone' ? '#0B1D22' : '#0C091C';
     const gold = variant === 'goalDone' ? '#8BE5C2' : '#F4D582';
     const springY = 26;
     const arch =
@@ -746,18 +746,18 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
       `Q 1,${fmt(cy + 6)} 10,${springY} ` +
       `C 40,18 ${fmt(cx - 28)},5 ${fmt(cx)},3 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${arch}" fill="${fill}" fill-opacity="0.68" stroke="${gold}" stroke-width="1.1" stroke-opacity="0.48"/>
+      <path d="${arch}" fill="${fill}" fill-opacity="0.34" stroke="${gold}" stroke-width="0.95" stroke-opacity="0.42"/>
       <!-- Soft Polaris crown star at the pointed arch apex -->
-      <path d="${star4(cx, 14, 6.5, 1.9)}" fill="${gold}" fill-opacity="0.80"/>
-      <path d="${star4(cx, 14, 3.6, 1.2)}" fill="#FFFFFF" fill-opacity="0.72"/>
+      <path d="${star4(cx, 14, 6.5, 1.9)}" fill="${gold}" fill-opacity="0.78"/>
+      <path d="${star4(cx, 14, 3.6, 1.2)}" fill="#FFFFFF" fill-opacity="0.70"/>
       <!-- Twin faint constellation stars in lower crescent cutouts -->
-      <path d="${star4(12, H - 9, 3.5, 1.1)}" fill="${gold}" fill-opacity="0.64"/>
-      <path d="${star4(W - 12, H - 9, 3.5, 1.1)}" fill="${gold}" fill-opacity="0.64"/>
+      <path d="${star4(12, H - 9, 3.5, 1.1)}" fill="${gold}" fill-opacity="0.60"/>
+      <path d="${star4(W - 12, H - 9, 3.5, 1.1)}" fill="${gold}" fill-opacity="0.60"/>
     </svg>`;
   }
 
   if (variant === 'self') {
-    // Ethereal Celestial Sanctum (translucent starlit mist + delicate single rim)
+    // Ethereal Celestial Sanctum (high-transparency starlit mist + delicate single rim)
     const gold = '#F5D88A';
     const archH = Math.min(34, Math.round(H * 0.22));
     const sanctum =
@@ -770,19 +770,19 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
       `Q 1,${fmt(cy)} 12,${archH} ` +
       `C 44,20 ${fmt(cx - 32)},6 ${fmt(cx)},3 Z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <path d="${sanctum}" fill="#171232" fill-opacity="0.72" stroke="${gold}" stroke-width="1.2" stroke-opacity="0.58"/>
+      <path d="${sanctum}" fill="#130E2A" fill-opacity="0.40" stroke="${gold}" stroke-width="1.05" stroke-opacity="0.52"/>
       <!-- Radiant Polaris star & flanking starlight dots crowning the sanctum -->
-      <path d="${star4(cx, 15, 7.2, 2.0)}" fill="${gold}" fill-opacity="0.86"/>
-      <path d="${star4(cx, 15, 3.8, 1.2)}" fill="#FFFFFF" fill-opacity="0.78"/>
-      <circle cx="${fmt(cx - 22)}" cy="16" r="1.8" fill="${gold}" fill-opacity="0.58"/>
-      <circle cx="${fmt(cx + 22)}" cy="16" r="1.8" fill="${gold}" fill-opacity="0.58"/>
+      <path d="${star4(cx, 15, 7.2, 2.0)}" fill="${gold}" fill-opacity="0.84"/>
+      <path d="${star4(cx, 15, 3.8, 1.2)}" fill="#FFFFFF" fill-opacity="0.76"/>
+      <circle cx="${fmt(cx - 22)}" cy="16" r="1.8" fill="${gold}" fill-opacity="0.54"/>
+      <circle cx="${fmt(cx + 22)}" cy="16" r="1.8" fill="${gold}" fill-opacity="0.54"/>
       <!-- Stars nestled in the deep lower crescent cutouts -->
-      <path d="${star4(13, H - 10, 4.0, 1.3)}" fill="${gold}" fill-opacity="0.68"/>
-      <path d="${star4(W - 13, H - 10, 4.0, 1.3)}" fill="${gold}" fill-opacity="0.68"/>
+      <path d="${star4(13, H - 10, 4.0, 1.3)}" fill="${gold}" fill-opacity="0.64"/>
+      <path d="${star4(W - 13, H - 10, 4.0, 1.3)}" fill="${gold}" fill-opacity="0.64"/>
     </svg>`;
   }
 
-  // Default (Teammates, Settings, Standard Cards): Ethereal Crescent-Cutout Starlight Medallion
+  // Default (Teammates, Settings, Standard Cards): High-Transparency Crescent-Cutout Starlight Medallion
   const r = 18;
   const gold = '#F2D388';
   const outer =
@@ -796,12 +796,12 @@ function buildCelestialShape(variant: SurfaceCardVariant, W: number, H: number):
     `A ${r},${r} 0 0 0 ${r + 4},8 Z`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <path d="${outer}" fill="#120E24" fill-opacity="0.66" stroke="${gold}" stroke-width="1.0" stroke-opacity="0.44"/>
+    <path d="${outer}" fill="#0B091A" fill-opacity="0.32" stroke="${gold}" stroke-width="0.9" stroke-opacity="0.38"/>
     <!-- Delicate 4-point gold stars cradled inside the 4 crescent cutouts -->
-    <path d="${star4(10, 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.66"/>
-    <path d="${star4(W - 10, 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.66"/>
-    <path d="${star4(10, H - 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.66"/>
-    <path d="${star4(W - 10, H - 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.66"/>
+    <path d="${star4(10, 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.62"/>
+    <path d="${star4(W - 10, 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.62"/>
+    <path d="${star4(10, H - 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.62"/>
+    <path d="${star4(W - 10, H - 10, 3.8, 1.2)}" fill="${gold}" fill-opacity="0.62"/>
   </svg>`;
 }
 

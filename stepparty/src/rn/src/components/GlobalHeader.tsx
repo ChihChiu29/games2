@@ -59,9 +59,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         }
       : isCelestial
         ? {
-            backgroundColor: '#121116',
-            borderColor: 'rgba(232, 217, 178, 0.56)',
-            borderWidth: 1.25,
+            backgroundColor: 'rgba(14, 12, 26, 0.38)',
+            borderColor: 'rgba(232, 217, 178, 0.28)',
+            borderWidth: 0.85,
           }
         : isUkiyoe
           ? {
@@ -98,9 +98,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           zIndex: 10,
         },
         isCelestial && {
-          backgroundColor: 'rgba(8, 7, 11, 0.96)',
-          borderBottomColor: 'rgba(232, 217, 178, 0.45)',
-          borderBottomWidth: 1,
+          backgroundColor: 'rgba(8, 7, 14, 0.72)',
+          borderBottomColor: 'rgba(232, 217, 178, 0.28)',
+          borderBottomWidth: 0.8,
           overflow: 'visible',
           zIndex: 10,
         },

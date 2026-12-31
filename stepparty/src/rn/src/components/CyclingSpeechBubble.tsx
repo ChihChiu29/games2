@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { COLORS, getUiTheme } from '../theme';
 import { NativeSvg } from './ui/NativeVisuals';
 import {
-  SVG_CELESTIAL_SPEECH_ARC,
+  SVG_CELESTIAL_DIVIDER_WIDE,
   SVG_RELIEF_SPEECH_WAVE,
   SVG_SKETCH_SPEECH_CLOUD,
   SVG_UKIYOE_SPEECH_WAVE,
@@ -100,6 +100,24 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
   const isUkiyoe = uiTheme === 'ukiyoe';
   const isSketch = uiTheme === 'sketch';
 
+  if (isCelestial) {
+    return (
+      <View style={{ flex: 1, paddingHorizontal: 2, paddingTop: 2, paddingBottom: 2 }}>
+        <Text
+          style={[styles.bubbleText, { color: COLORS.espresso, opacity: 0.92 }]}
+          numberOfLines={1}
+        >
+          {lines[idx % lines.length]}
+        </Text>
+        <NativeSvg
+          xml={SVG_CELESTIAL_DIVIDER_WIDE}
+          scaleMode="contain"
+          style={{ width: '100%', height: 8, marginTop: 4 }}
+        />
+      </View>
+    );
+  }
+
   return (
     <View
       style={[
@@ -114,14 +132,6 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
           borderWidth: 0,
           paddingHorizontal: 18,
           paddingVertical: 7,
-          overflow: 'visible',
-        },
-        isCelestial && {
-          backgroundColor: 'transparent',
-          borderColor: 'transparent',
-          borderWidth: 0,
-          paddingHorizontal: 26,
-          paddingVertical: 6,
           overflow: 'visible',
         },
         isUkiyoe && {
@@ -142,17 +152,15 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
         },
       ]}
     >
-      {(isUkiyoe || isCelestial || isSketch || isRelief) && (
+      {(isUkiyoe || isSketch || isRelief) && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <NativeSvg
             xml={
               isUkiyoe
                 ? SVG_UKIYOE_SPEECH_WAVE
-                : isCelestial
-                  ? SVG_CELESTIAL_SPEECH_ARC
-                  : isRelief
-                    ? SVG_RELIEF_SPEECH_WAVE
-                    : SVG_SKETCH_SPEECH_CLOUD
+                : isRelief
+                  ? SVG_RELIEF_SPEECH_WAVE
+                  : SVG_SKETCH_SPEECH_CLOUD
             }
             scaleMode="stretch"
             style={StyleSheet.absoluteFill}

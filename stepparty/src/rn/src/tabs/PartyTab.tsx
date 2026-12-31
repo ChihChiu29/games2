@@ -442,12 +442,18 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge, isActive = 
                               justifyContent: 'center',
                               alignItems: 'center',
                             }
-                          : {
-                              backgroundColor: trailGlow,
-                              borderRadius: 99,
-                              paddingHorizontal: 8,
-                              paddingVertical: 2,
-                            }
+                          : getUiTheme() === 'celestial'
+                            ? {
+                                backgroundColor: 'transparent',
+                                paddingHorizontal: 2,
+                                paddingVertical: 2,
+                              }
+                            : {
+                                backgroundColor: trailGlow,
+                                borderRadius: 99,
+                                paddingHorizontal: 8,
+                                paddingVertical: 2,
+                              }
                       }
                       onPress={() => {
                         if (isSelf) {

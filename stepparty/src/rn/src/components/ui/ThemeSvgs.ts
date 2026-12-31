@@ -217,6 +217,17 @@ export const SVG_CELESTIAL_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" vi
   <circle cx="117" cy="4" r="1.1" fill="#EFE6CE"/>
 </svg>`;
 
+/** Full-width ethereal "--- ◇ ---" celestial hairline rule for speech lines, comments & card sections. */
+export const SVG_CELESTIAL_DIVIDER_WIDE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 8">
+  <line x1="4" y1="4" x2="124" y2="4" stroke="#D6C291" stroke-width="0.75" stroke-opacity="0.56"/>
+  <path d="M131,1.8 A2.2,2.2 0 1,0 131,6.2 A1.6,1.6 0 1,1 131,1.8 Z" fill="#EFE6CE" fill-opacity="0.78"/>
+  <polygon points="140,1.2 143.2,4 140,6.8 136.8,4" fill="none" stroke="#EFE6CE" stroke-width="0.9" stroke-opacity="0.86"/>
+  <path d="M149,1.8 A2.2,2.2 0 1,1 149,6.2 A1.6,1.6 0 1,0 149,1.8 Z" fill="#EFE6CE" fill-opacity="0.78"/>
+  <line x1="156" y1="4" x2="276" y2="4" stroke="#D6C291" stroke-width="0.75" stroke-opacity="0.56"/>
+  <circle cx="4" cy="4" r="1.1" fill="#EFE6CE" fill-opacity="0.74"/>
+  <circle cx="276" cy="4" r="1.1" fill="#EFE6CE" fill-opacity="0.74"/>
+</svg>`;
+
 /* ============================================================================
  * 2. UKIYO-E WOODBLOCK ('ukiyoe') — Edo Nishiki-e (Great Wave & Mount Fuji)
  * ========================================================================== */
@@ -342,10 +353,10 @@ export const SVG_CELESTIAL_SPEECH_ARC = `<svg xmlns="http://www.w3.org/2000/svg"
 
 /** Arched night-sky zodiac horizon dome for Celestial bottom navigation bar. */
 export const SVG_CELESTIAL_NAV_DOME = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 76">
-  <path d="M-2,22 Q180,-2 362,22 L362,76 L-2,76 Z" fill="#0B0917" fill-opacity="0.88" stroke="#E8D39B" stroke-width="1.05" stroke-opacity="0.48"/>
-  <path d="M180,6 L181.8,10.2 L186,12 L181.8,13.8 L180,18 L178.2,13.8 L174,12 L178.2,10.2 Z" fill="#F4D582" fill-opacity="0.80"/>
-  <circle cx="24" cy="20" r="1.7" fill="#F4D582" fill-opacity="0.55"/>
-  <circle cx="336" cy="20" r="1.7" fill="#F4D582" fill-opacity="0.55"/>
+  <path d="M-2,22 Q180,-2 362,22 L362,76 L-2,76 Z" fill="#0A0816" fill-opacity="0.72" stroke="#E8D39B" stroke-width="0.9" stroke-opacity="0.38"/>
+  <path d="M180,6 L181.8,10.2 L186,12 L181.8,13.8 L180,18 L178.2,13.8 L174,12 L178.2,10.2 Z" fill="#F4D582" fill-opacity="0.76"/>
+  <circle cx="24" cy="20" r="1.5" fill="#F4D582" fill-opacity="0.48"/>
+  <circle cx="336" cy="20" r="1.5" fill="#F4D582" fill-opacity="0.48"/>
 </svg>`;
 
 /** Delicate ivory Seigaiha wave-crest texture overlaid inside Ukiyo-e progress bar fills. */

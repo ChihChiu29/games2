@@ -15,6 +15,8 @@ import {
 import { PetSprite } from '../../components/PetSprite';
 import { PostcardView } from '../../components/PostcardView';
 import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../../components/ui';
+import { NativeSvg } from '../../components/ui/NativeVisuals';
+import { SVG_CELESTIAL_DIVIDER_WIDE } from '../../components/ui/ThemeSvgs';
 import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
@@ -442,7 +444,15 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
       </View>
 
       {(visibleComments.length > 0 || pendingReps.length > 0) && (
-        <View style={styles.commentsBox}>
+        <>
+          {isCelestial && (
+            <NativeSvg
+              xml={SVG_CELESTIAL_DIVIDER_WIDE}
+              scaleMode="contain"
+              style={{ width: '100%', height: 8, marginTop: 6 }}
+            />
+          )}
+          <View style={styles.commentsBox}>
           {visibleComments.map(c => {
             const isCommentUnread = Boolean(unreadCommentSet?.has(c.id));
             return (
@@ -524,6 +534,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
             </View>
           ))}
         </View>
+        </>
       )}
 
       {replyOpen && (
@@ -1221,7 +1232,7 @@ export function GroupChatPane({
             : isRelief
               ? '#ECE8E1'
               : isCelestial
-              ? 'rgba(11, 10, 15, 0.88)'
+              ? 'rgba(10, 8, 20, 0.58)'
               : isUkiyoe
                 ? 'rgba(250, 242, 225, 0.94)'
                 : isSketch
@@ -1229,13 +1240,13 @@ export function GroupChatPane({
                   : isClassic
                     ? '#FFFDF8'
                     : 'rgba(255, 251, 247, 0.62)',
-          borderBottomWidth: isSketch || isUkiyoe ? 2 : 1.25,
+          borderBottomWidth: isSketch || isUkiyoe ? 2 : isCelestial ? 0.75 : 1.25,
           borderBottomColor: isDarkGlass
             ? 'rgba(186, 214, 255, 0.24)'
             : isRelief
               ? '#C4BCB0'
               : isCelestial
-              ? 'rgba(245, 233, 206, 0.42)'
+              ? 'rgba(245, 233, 206, 0.24)'
               : isUkiyoe
                 ? '#1A2636'
                 : isSketch

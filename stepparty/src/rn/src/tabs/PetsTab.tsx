@@ -3,7 +3,12 @@ import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '
 import { PetTile } from '../components/PetTile';
 import { ProgressBar, RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../components/ui';
 import { NativeSvg } from '../components/ui/NativeVisuals';
-import { SVG_RELIEF_PET_TILE, SVG_RELIEF_PILL_BRONZE, SVG_RELIEF_TITLE_RIBBON } from '../components/ui/ThemeSvgs';
+import {
+  SVG_CELESTIAL_DIVIDER_WIDE,
+  SVG_RELIEF_PET_TILE,
+  SVG_RELIEF_PILL_BRONZE,
+  SVG_RELIEF_TITLE_RIBBON,
+} from '../components/ui/ThemeSvgs';
 import { useDialog } from '../dialogs/DialogHost';
 import { GachaResultDialog, GiftSnackDialog } from '../dialogs/EventDialogs';
 import { PetCareDialog } from '../dialogs/PetCareDialog';
@@ -312,18 +317,39 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
                   <Text style={[styles.rankText, { color: '#5E3B1E' }]}>🎟️ {activeAvailableTickets}</Text>
                 </View>
               </View>
+            ) : getUiTheme() === 'celestial' ? (
+              <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.sectionTitle, { flex: 1, color: '#F6E6B8' }]}>
+                    {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
+                    {lang === 'zh'
+                      ? activeSeason.titleZh
+                      : lang === 'ko'
+                        ? (activeSeason.titleKo || activeSeason.titleEn)
+                        : activeSeason.titleEn}
+                  </Text>
+                  <Text style={[styles.rankText, { color: '#F4D582', marginLeft: 8 }]}>
+                    🎟️ {activeAvailableTickets}
+                  </Text>
+                </View>
+                <NativeSvg
+                  xml={SVG_CELESTIAL_DIVIDER_WIDE}
+                  scaleMode="contain"
+                  style={{ width: '100%', height: 8, marginTop: 6 }}
+                />
+              </View>
             ) : (
               <View
                 style={{
-                  backgroundColor: getUiTheme() === 'celestial' ? 'rgba(244, 213, 130, 0.14)' : COLORS.coral,
+                  backgroundColor: COLORS.coral,
                   paddingHorizontal: 14,
                   paddingVertical: 10,
-                  borderBottomWidth: getUiTheme() === 'celestial' ? 0.75 : 2,
-                  borderBottomColor: getUiTheme() === 'celestial' ? 'rgba(244, 213, 130, 0.24)' : COLORS.coralDark,
+                  borderBottomWidth: 2,
+                  borderBottomColor: COLORS.coralDark,
                 }}
               >
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.sectionTitle, { flex: 1, color: getUiTheme() === 'celestial' ? '#F6E6B8' : '#FFF' }]}>
+                  <Text style={[styles.sectionTitle, { flex: 1, color: '#FFF' }]}>
                     {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
                     {lang === 'zh'
                       ? activeSeason.titleZh

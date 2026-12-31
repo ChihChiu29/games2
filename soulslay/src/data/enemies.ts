@@ -731,12 +731,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { type: 'attack_debuff', damage: 26, status: 'vulnerable', statusAmount: 2, label: 'Crush 26 + 2 Vuln' },
     ],
   },
-  // Region VI Bosses
+  // Region IV & V Late-Game Optional Bosses + Region VI Sanctum Bosses
   boss_queen: {
     id: 'boss_queen',
     name: 'The Pale Matriarch',
     tier: 'boss',
-    biomeId: 'glory_abyssal_heart',
+    biomeId: 'hive_and_gloam',
     maxHp: 490,
     soulsReward: 520,
     glyph: '👑',
@@ -751,7 +751,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'boss_test_subject',
     name: 'Alchemical Vessel',
     tier: 'boss',
-    biomeId: 'glory_abyssal_heart',
+    biomeId: 'beyond_citadel',
     maxHp: 510,
     soulsReward: 540,
     glyph: '🧪',

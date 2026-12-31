@@ -21,6 +21,10 @@ export interface ArchitecturalProp3D {
     | 'monolith'
     | RoadsidePropKind;
   scale?: number;
+  /** Optional boss node ID this monument frames as a 1-to-1 key location backdrop. */
+  bossId?: string;
+  /** Region areaIndex (0–5) for Fog-of-War boss landmark silhouette anticipation. */
+  areaIndex?: number;
 }
 
 export type RoadsidePropBoon =
@@ -57,41 +61,43 @@ export interface RoadsidePropDef {
 export const LANDMARK_FOOTPRINT_CLEARANCE = 72;
 
 /**
- * Major Dark Paper Mario cardboard standee landmarks positioned as backdrops behind
- * iconic structures across all 6 regions of the 4K world atlas (offset -76px north of POI feet).
+ * Major Dark Paper Mario cardboard standee landmarks positioned 1-to-1 as architectural backdrops
+ * behind all 19 boss key locations across the 6 regions of the 5K cardboard continent
+ * (plus twin Drowned Belfry aqueducts), offset ~78px north of each boss's feet.
  */
 export const CONTINENT_3D_STRUCTURES: ArchitecturalProp3D[] = [
-  // Region I: Exordium Outskirts — Ruined Watchtowers & Abbey Arches
-  { id: 's3d_ex_tower_sw', x: 645, y: 1544, kind: 'watchtower', scale: 1.0 },
-  { id: 's3d_ex_tower_se', x: 1340, y: 1734, kind: 'watchtower', scale: 0.88 },
-  { id: 's3d_ex_arch_mid', x: 920, y: 1824, kind: 'ruin_arch', scale: 0.96 },
-  { id: 's3d_ex_gate_n', x: 960, y: 1274, kind: 'watchtower', scale: 1.08 },
+  // Region I: Ashen Outskirts (3 bosses)
+  { id: 's3d_ex_tower_sw', x: 460, y: 1652, kind: 'watchtower', scale: 1.04, bossId: 'ex_west_tower', areaIndex: 0 },
+  { id: 's3d_ex_pyre_se', x: 1460, y: 1952, kind: 'ruin_arch', scale: 1.02, bossId: 'ex_hex_altar', areaIndex: 0 },
+  { id: 's3d_ex_gate_n', x: 1020, y: 1262, kind: 'watchtower', scale: 1.14, bossId: 'ex_guardian_gate', areaIndex: 0 },
 
-  // Region II: Overgrown Undercroft — Mossy Ruin Arches & Forest Spires
-  { id: 's3d_un_arch_w', x: 805, y: 716, kind: 'ruin_arch', scale: 1.05 },
-  { id: 's3d_un_arch_e', x: 1500, y: 704, kind: 'ruin_arch', scale: 0.98 },
-  { id: 's3d_un_tower_e', x: 1860, y: 664, kind: 'watchtower', scale: 0.96 },
+  // Region II: Bramble Catacombs (3 bosses)
+  { id: 's3d_un_arch_w', x: 880, y: 482, kind: 'ruin_arch', scale: 1.08, bossId: 'un_kin_hollow', areaIndex: 1 },
+  { id: 's3d_un_arch_e', x: 1580, y: 1062, kind: 'ruin_arch', scale: 1.02, bossId: 'un_beast_lair', areaIndex: 1 },
+  { id: 's3d_un_tower_e', x: 1860, y: 542, kind: 'watchtower', scale: 1.06, bossId: 'un_vantom_gate', areaIndex: 1 },
 
-  // Region III: Sunken City — Twin Aqueducts & Drowned Belfries
-  { id: 's3d_sc_aque_1', x: 2170, y: 654, kind: 'aqueduct', scale: 1.15 },
-  { id: 's3d_sc_aque_2', x: 2170, y: 884, kind: 'aqueduct', scale: 1.05 },
-  { id: 's3d_sc_belfry', x: 2708, y: 421, kind: 'watchtower', scale: 1.0 },
-  { id: 's3d_sc_auto', x: 3030, y: 604, kind: 'citadel', scale: 0.86 },
+  // Region III: Drowned Belfry (3 bosses + twin aqueducts)
+  { id: 's3d_sc_aque_1', x: 2170, y: 654, kind: 'aqueduct', scale: 1.12, areaIndex: 2 },
+  { id: 's3d_sc_aque_2', x: 2170, y: 884, kind: 'aqueduct', scale: 1.04, areaIndex: 2 },
+  { id: 's3d_sc_bay_s', x: 2380, y: 1092, kind: 'aqueduct', scale: 1.08, bossId: 'sc_bay_isles', areaIndex: 2 },
+  { id: 's3d_sc_belfry', x: 2660, y: 422, kind: 'watchtower', scale: 1.06, bossId: 'sc_champ_arena', areaIndex: 2 },
+  { id: 's3d_sc_auto', x: 2960, y: 862, kind: 'citadel', scale: 0.96, bossId: 'sc_automaton_gate', areaIndex: 2 },
 
-  // Region IV: Hive & Gloam — Crag Monoliths & Abyssal Spires
-  { id: 's3d_hg_peak', x: 3603, y: 448, kind: 'monolith', scale: 1.15 },
-  { id: 's3d_hg_nest', x: 3660, y: 664, kind: 'monolith', scale: 1.0 },
-  { id: 's3d_hg_gate', x: 3480, y: 1354, kind: 'monolith', scale: 1.1 },
+  // Region IV: The Mires & Chitin (4 bosses — includes relocated Pale Matriarch on far-NE ridge)
+  { id: 's3d_hg_peak', x: 3180, y: 362, kind: 'monolith', scale: 1.16, bossId: 'hg_high_peak', areaIndex: 3 },
+  { id: 's3d_gl_queen', x: 3860, y: 442, kind: 'ruin_arch', scale: 1.1, bossId: 'gl_sw_watch', areaIndex: 3 },
+  { id: 's3d_hg_nest', x: 3920, y: 962, kind: 'monolith', scale: 1.06, bossId: 'hg_spire_nest', areaIndex: 3 },
+  { id: 's3d_hg_gate', x: 3360, y: 1262, kind: 'monolith', scale: 1.14, bossId: 'hg_insatiable_gate', areaIndex: 3 },
 
-  // Region V: Beyond Citadel — Obsidian Fortress & Volcanic Bastions
-  { id: 's3d_bc_citadel', x: 3980, y: 1584, kind: 'citadel', scale: 1.28 },
-  { id: 's3d_bc_donu', x: 3860, y: 2004, kind: 'monolith', scale: 1.02 },
-  { id: 's3d_bc_time', x: 3120, y: 2004, kind: 'watchtower', scale: 1.05 },
+  // Region V: Pale Citadel (4 bosses — includes relocated Alchemical Vessel on far-SE crater rim)
+  { id: 's3d_bc_citadel', x: 3880, y: 1502, kind: 'citadel', scale: 1.28, bossId: 'bc_obsidian_spire', areaIndex: 4 },
+  { id: 's3d_gl_lab', x: 4160, y: 1982, kind: 'monolith', scale: 1.08, bossId: 'gl_test_lab', areaIndex: 4 },
+  { id: 's3d_bc_donu', x: 3660, y: 2262, kind: 'monolith', scale: 1.06, bossId: 'bc_east_crag', areaIndex: 4 },
+  { id: 's3d_bc_time', x: 3182, y: 1954, kind: 'watchtower', scale: 1.12, bossId: 'bc_time_gate', areaIndex: 4 },
 
-  // Region VI: Glory & Abyssal Heart — Grand Gilded Cathedral on the Golden Plateau Island
-  { id: 's3d_gl_cathedral', x: 2240, y: 1950, kind: 'cathedral', scale: 1.32 },
-  { id: 's3d_gl_queen', x: 2164, y: 2178, kind: 'ruin_arch', scale: 1.04 },
-  { id: 's3d_gl_landing', x: 2570, y: 2145, kind: 'watchtower', scale: 0.9 },
+  // Region VI: The Crimson Sanctum (strictly 2 monumental bosses: Eastern Bridgehead + Western Cathedral Summit)
+  { id: 's3d_gl_landing', x: 2560, y: 2022, kind: 'watchtower', scale: 1.04, bossId: 'gl_doormaker_gate', areaIndex: 5 },
+  { id: 's3d_gl_cathedral', x: 2160, y: 2002, kind: 'cathedral', scale: 1.36, bossId: 'gl_corrupt_heart', areaIndex: 5 },
 ];
 
 /**
@@ -152,8 +158,8 @@ export const ROADSIDE_INTERACTABLE_PROPS: RoadsidePropDef[] = [
   },
   {
     id: 'dec_ex_tree_3',
-    x: 1360,
-    y: 1980,
+    x: 1240,
+    y: 2060,
     kind: 'tree_dead',
     scale: 0.9,
     name: 'Charred Ash-Oak',
@@ -303,7 +309,7 @@ export const ROADSIDE_INTERACTABLE_PROPS: RoadsidePropDef[] = [
   {
     id: 'dec_hg_cairn_2',
     x: 3920,
-    y: 640,
+    y: 720,
     kind: 'boulder_cairn',
     scale: 1.08,
     name: 'Obsidian Way-Cairn',
@@ -326,8 +332,8 @@ export const ROADSIDE_INTERACTABLE_PROPS: RoadsidePropDef[] = [
   },
   {
     id: 'dec_hg_tree_1',
-    x: 3880,
-    y: 1040,
+    x: 3720,
+    y: 960,
     kind: 'tree_dead',
     scale: 0.92,
     name: 'Petrified Chitin-Tree',
@@ -390,8 +396,8 @@ export const ROADSIDE_INTERACTABLE_PROPS: RoadsidePropDef[] = [
   // Region VI: The Crimson Sanctum
   {
     id: 'dec_gl_torch_1',
-    x: 2060,
-    y: 2060,
+    x: 2280,
+    y: 2190,
     kind: 'torch_post',
     scale: 0.9,
     name: 'Sanctum Vigil Brazier',

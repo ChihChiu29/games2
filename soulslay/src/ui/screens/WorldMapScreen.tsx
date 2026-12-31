@@ -633,6 +633,39 @@ export function WorldMapScreen({
       .map((prop) => <ArchitecturalStructure3D key={prop.id} prop={prop} />);
   }, [isOverview]);
 
+  // Entered regions for Fog-of-War boss monument silhouette anticipation (Region 0 always entered;
+  // other regions enter once their gate boss is slain or any node inside them is discovered)
+  const enteredAreas = useMemo(() => {
+    const areas = new Set<number>([0]);
+    for (const [areaStr, bossId] of Object.entries(REGION_GATE_BOSS)) {
+      if (state.map.nodes[bossId]?.cleared) areas.add(Number(areaStr));
+    }
+    for (const n of allNodes) {
+      if (n.discovered && typeof n.areaIndex === 'number') areas.add(n.areaIndex);
+    }
+    return areas;
+  }, [allNodes, state.map.nodes]);
+
+  const bossFogSilhouettes = useMemo(() => {
+    if (isOverview || isDev) return [];
+    return CONTINENT_3D_STRUCTURES.filter(
+      (prop) =>
+        prop.bossId &&
+        typeof prop.areaIndex === 'number' &&
+        enteredAreas.has(prop.areaIndex) &&
+        !state.map.nodes[prop.bossId]?.discovered,
+    )
+      .sort((a, b) => a.y - b.y)
+      .map((prop) => (
+        <ArchitecturalStructure3D key={`sil_${prop.id}`} prop={prop} opacity={0.26} />
+      ));
+  }, [enteredAreas, isDev, isOverview, state.map.nodes]);
+
+  const gateBossIdSet = useMemo(
+    () => new Set<string>([...Object.values(REGION_GATE_BOSS), 'gl_doormaker_gate']),
+    [],
+  );
+
   // Discovered interactive roadside cardboard props (hidden in overview & behind unexplored Fog of War)
   const interactedPropSet = useMemo(
     () => new Set(state.interactedPropIds ?? []),
@@ -696,8 +729,9 @@ export function WorldMapScreen({
     }
     const heartNode = state.map.nodes.gl_corrupt_heart;
     const doorBoss = heartNode?.lockedByBossId ? state.map.nodes[heartNode.lockedByBossId] : undefined;
+    const summitBonfire = state.map.nodes.gl_bonfire_summit;
     if (heartNode && doorBoss && !doorBoss.cleared) {
-      addBarrier('gate_gl_doormaker_gate', doorBoss, heartNode, doorBoss.name, 46);
+      addBarrier('gate_gl_doormaker_gate', summitBonfire ?? doorBoss, heartNode, doorBoss.name, 46);
     }
     return barriers;
   }, [state.map.nodes]);
@@ -1085,6 +1119,9 @@ export function WorldMapScreen({
             );
           })()}
 
+          {/* Faint Boss Landmark Silhouettes Looming Through Unexplored Fog in Entered Regions */}
+          {bossFogSilhouettes}
+
           {/* Unified Y-Sorted 2.5D Depth Layer ABOVE Fog of War: Discovered POIs + Interactive Roadside Props + Enemies + Hero (ZERO fog haze, ZERO group opacity saveLayer blur!) */}
           {(() => {
             const heroArtPath = getHeroArt(state.classId);
@@ -1324,6 +1361,66 @@ export function WorldMapScreen({
                       pointerEvents="none"
                     />
                   )}
+
+                  {/* Crisp Cardboard Boss Arena Dais / Courtyard Ring (distinguishes Gatekeeper vs Optional Lair vs Final Boss; zero SVG filter blur!) */}
+                  {node.type === 'boss' && (() => {
+                    const isFinal = node.id === 'gl_corrupt_heart';
+                    const isGate = gateBossIdSet.has(node.id);
+                    const rx = (isFinal ? 66 : isGate ? 56 : 48) * (isOverview ? 1.35 : 1);
+                    const ry = rx * (isOverview ? 0.85 : 0.46);
+                    const ringStroke = isFinal
+                      ? '#f5c542'
+                      : isGate
+                        ? '#c9382b'
+                        : '#b8823c';
+                    const ringFill = isFinal
+                      ? 'rgba(245, 197, 66, 0.14)'
+                      : isGate
+                        ? 'rgba(180, 38, 32, 0.12)'
+                        : 'rgba(140, 96, 48, 0.10)';
+                    const tick = isOverview ? 8 : 5;
+                    return (
+                      <g pointerEvents="none" data-testid={`boss-arena-ring-${isFinal ? 'final' : isGate ? 'gate' : 'lair'}`}>
+                        <ellipse
+                          cx="0"
+                          cy={isOverview ? 0 : 4}
+                          rx={rx}
+                          ry={ry}
+                          fill={ringFill}
+                          stroke={ringStroke}
+                          strokeWidth={isOverview ? 4 : isFinal ? 2.4 : 1.8}
+                          strokeDasharray={isGate ? '10 5' : undefined}
+                          opacity={nodeOpacity * 0.9}
+                        />
+                        {isFinal && (
+                          <ellipse
+                            cx="0"
+                            cy={isOverview ? 0 : 4}
+                            rx={rx * 0.78}
+                            ry={ry * 0.78}
+                            fill="none"
+                            stroke="#a82020"
+                            strokeWidth={isOverview ? 3 : 1.6}
+                            opacity={nodeOpacity * 0.85}
+                          />
+                        )}
+                        {(isGate || isFinal) && (
+                          <>
+                            <polygon
+                              points={`${-rx},${(isOverview ? 0 : 4) - tick} ${-rx + tick},${isOverview ? 0 : 4} ${-rx},${(isOverview ? 0 : 4) + tick} ${-rx - tick},${isOverview ? 0 : 4}`}
+                              fill={ringStroke}
+                              opacity={nodeOpacity * 0.92}
+                            />
+                            <polygon
+                              points={`${rx},${(isOverview ? 0 : 4) - tick} ${rx + tick},${isOverview ? 0 : 4} ${rx},${(isOverview ? 0 : 4) + tick} ${rx - tick},${isOverview ? 0 : 4}`}
+                              fill={ringStroke}
+                              opacity={nodeOpacity * 0.92}
+                            />
+                          </>
+                        )}
+                      </g>
+                    );
+                  })()}
 
                   {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases + AO Ground Shadows (opacity on leaf elements ONLY — zero Chromium saveLayer blur!) */}
                   {showStandee && enemyPlace ? (

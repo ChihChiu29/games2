@@ -38,6 +38,16 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.73 (World Map Boss "Key Locations" Overhaul, Arena Rings & Fog Landmark Silhouettes)
+- **Key-Location Boss Placement & Spatial Invariants (`mapGen.ts`, `landmarks.ts`, `enemies.ts`, `world_map_layout.test.ts`):**
+  - Repositioned all **19 bosses** onto unmistakable physical landmarks on the 5K Dark Cardboard Tabletop Continent (SW coastal cliff promontory, SE coastal peninsula, northern valley pass, deep forest clearing, river delta, north marsh archipelago, twin stratified mountain ridges, far-NE outer chasm ridge, volcanic caldera crater rim, southern volcanic peninsula, sea-bridge causeway, and the Region VI golden plateau).
+  - Relocated **The Pale Matriarch** (`gl_sw_watch` → Region IV far-NE outer chasm ridge) and **Alchemical Vessel** (`gl_test_lab` → Region V far-SE volcanic crater rim) so Region VI holds strictly **2 monumental bosses** (**The Threshold Weaver** at the eastern bridgehead + **The Pulsing Core** at the western Grand Gilded Cathedral summit, `400px` apart).
+  - Enforced hard automated spacing invariants (`world_map_layout.test.ts`): all 19 bosses walkable (`r=24`), mainland boss-to-boss spacing **`≥ 520px`** (`min 523.5px`), Region VI spacing **`≥ 380px`** (`400.5px`), opening journey buffer **`≥ 580px`** from `ex_bonfire_south`, pre-boss bonfire within `140–420px` of every Gatekeeper, boss courtyard sanctuary clearance raised `155px → 220px` for dense encounters (`≥ 140px` for roadside props), and full handcrafted graph connectivity.
+- **1-to-1 Architectural Monuments, Crisp Arena Rings & Fog Silhouettes (`landmarks.ts`, `LandmarkStructure3D.tsx`, `WorldMapScreen.tsx`):**
+  - Paired all 19 bosses 1-to-1 (`bossId` + `areaIndex`) with walkable architectural monuments (`watchtower`, `ruin_arch`, `aqueduct`, `monolith`, `citadel`, `cathedral`) framed cleanly behind each boss's feet.
+  - Added crisp filter-free SVG **Boss Arena Dais Rings** distinguishing **Gatekeepers** (crimson dashed ring + seal diamonds), **Optional Lairs** (bronze ring), and **The Pulsing Core** (double gilded sanctum ring + diamonds) in both Gaming and Overview modes.
+  - Added subtle **Fog-of-War Monument Silhouettes** (`opacity: 0.26`) for undiscovered boss landmarks inside entered regions, plus clean Region VI Sanctum Mist Barrier alignment in front of the Grand Cathedral.
+
 ### Content v4.2.72 (Precious One-Time Rewards, Staggered Multi-Hit Animations & Full Keyword Popups)
 - **Full Card & Relic Keyword Popup Audit (`glossary.ts`, `TopHud.tsx`, `SpoilsStage.tsx`, `OverlayScreens.tsx`, `BonfireScreen.tsx`, `glossary_audit.test.ts`):**
   - Added complete keyword glossary definitions & matchers for all mechanics across all 244 cards and 131 relics — including **Buffer** ("Prevent the next X time(s) you would lose HP"), **Confused**, **Wrath / Calm / Divinity / Penance / Stance**, **Marrow / Bone Armor / Summon**, **Channel / Evoke / Lightning / Frost / Dark / Plasma / Orb**, **Stars**, **Sunforged Blade / Forge**, **Fatal**, **Miracle**, **Insight**, **Thrown Dagger**, **Wound / Burn / Dazed / Void**, and **Transform**.

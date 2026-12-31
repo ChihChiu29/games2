@@ -28,7 +28,13 @@ const ARCH_PROP_META: Record<
 };
 
 /** Renders a True Physical Layered Cardboard cutout architectural/decorative standee slotted into a foot-fitted cardboard base. */
-export function ArchitecturalStructure3D({ prop }: { prop: ArchitecturalProp3D }) {
+export function ArchitecturalStructure3D({
+  prop,
+  opacity = 1,
+}: {
+  prop: ArchitecturalProp3D;
+  opacity?: number;
+}) {
   const s = prop.scale ?? 1;
   const meta = ARCH_PROP_META[prop.kind];
   const targetH = meta.h * s;
@@ -53,6 +59,7 @@ export function ArchitecturalStructure3D({ prop }: { prop: ArchitecturalProp3D }
         width={place.baseW}
         height={place.baseH}
         preserveAspectRatio="xMidYMid meet"
+        opacity={opacity}
       />
       <image
         href={meta.src}
@@ -61,6 +68,7 @@ export function ArchitecturalStructure3D({ prop }: { prop: ArchitecturalProp3D }
         width={place.spriteW}
         height={place.spriteH}
         preserveAspectRatio="xMidYMax meet"
+        opacity={opacity}
       />
     </g>
   );

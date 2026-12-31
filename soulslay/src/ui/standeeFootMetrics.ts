@@ -20,368 +20,470 @@ export const STANDEE_FOOT_METRICS: Record<string, StandeeFootMetric> = {
   "./art/boss_awakened_one.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4958,
+    "footCenterX": 0.4922,
     "footSpan": 0.3887
   },
   "./art/boss_bronze_automaton.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5465,
+    "footCenterX": 0.543,
     "footSpan": 0.5566
   },
   "./art/boss_ceremonial_beast.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5111,
+    "footCenterX": 0.5049,
     "footSpan": 0.3945
   },
   "./art/boss_corrupt_heart.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4986,
+    "footCenterX": 0.4941,
     "footSpan": 0.3691
   },
   "./art/boss_donu_and_deca.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5006,
+    "footCenterX": 0.5117,
     "footSpan": 0.752
   },
   "./art/boss_doormaker.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5248,
+    "footCenterX": 0.5244,
     "footSpan": 0.4453
   },
   "./art/boss_guardian.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4886,
+    "footCenterX": 0.4824,
     "footSpan": 0.5254
   },
   "./art/boss_hexaghost.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5299,
-    "footSpan": 0.6445
+    "footCenterX": 0.5137,
+    "footSpan": 0.6582
   },
   "./art/boss_insatiable.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5075,
+    "footCenterX": 0.4951,
     "footSpan": 0.5586
   },
   "./art/boss_kaiser_crab.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.6285,
-    "footSpan": 0.5117
+    "footCenterX": 0.5898,
+    "footSpan": 0.6309
   },
   "./art/boss_knowledge_demon.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5251,
+    "footCenterX": 0.5244,
     "footSpan": 0.3906
   },
   "./art/boss_queen.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5098,
-    "footSpan": 0.5449
+    "footCenterX": 0.5137,
+    "footSpan": 0.5488
   },
   "./art/boss_slime_boss.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5059,
+    "footCenterX": 0.499,
     "footSpan": 0.8633
   },
   "./art/boss_test_subject.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5079,
+    "footCenterX": 0.502,
     "footSpan": 0.5137
   },
   "./art/boss_the_champ.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5718,
+    "footCenterX": 0.5645,
     "footSpan": 0.3613
   },
   "./art/boss_the_collector.webp": {
     "aspect": 1.0,
     "padBottom": 0.0508,
-    "footCenterX": 0.5813,
-    "footSpan": 0.3301
+    "footCenterX": 0.5713,
+    "footSpan": 0.3477
   },
   "./art/boss_the_kin.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.52,
+    "footCenterX": 0.5176,
     "footSpan": 0.5605
   },
   "./art/boss_time_eater.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5636,
+    "footCenterX": 0.5635,
     "footSpan": 0.6953
   },
   "./art/boss_vantom.webp": {
     "aspect": 1.0,
     "padBottom": 0.0508,
-    "footCenterX": 0.5468,
-    "footSpan": 0.3242
+    "footCenterX": 0.54,
+    "footSpan": 0.332
   },
   "./art/enemy_acid_slime.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4832,
+    "footCenterX": 0.499,
     "footSpan": 0.8867
   },
   "./art/enemy_ashen_hound.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4656,
-    "footSpan": 0.6816
+    "footCenterX": 0.5039,
+    "footSpan": 0.6855
   },
   "./art/enemy_ashen_warden_boss.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5197,
+    "footCenterX": 0.5146,
     "footSpan": 0.3867
   },
   "./art/enemy_axebot.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5817,
+    "footCenterX": 0.5732,
     "footSpan": 0.457
   },
   "./art/enemy_black_iron_sentinel.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5068,
+    "footCenterX": 0.501,
     "footSpan": 0.5547
   },
   "./art/enemy_blue_slaver.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.6007,
+    "footCenterX": 0.5977,
     "footSpan": 0.4551
   },
   "./art/enemy_bone_warden.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4533,
+    "footCenterX": 0.4473,
     "footSpan": 0.3535
   },
   "./art/enemy_book_of_stabbing.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5478,
+    "footCenterX": 0.542,
     "footSpan": 0.5664
   },
   "./art/enemy_byrd.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5421,
+    "footCenterX": 0.542,
     "footSpan": 0.5
+  },
+  "./art/enemy_crypt_skeleton.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0488,
+    "footCenterX": 0.5615,
+    "footSpan": 0.3477
   },
   "./art/enemy_cultist.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5429,
+    "footCenterX": 0.5449,
     "footSpan": 0.4707
   },
   "./art/enemy_decimillipede.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5298,
-    "footSpan": 0.5859
+    "footCenterX": 0.5117,
+    "footSpan": 0.5879
   },
   "./art/enemy_devoted_sculptor.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5612,
+    "footCenterX": 0.5566,
     "footSpan": 0.3418
   },
   "./art/enemy_frog_knight.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5602,
+    "footCenterX": 0.5547,
     "footSpan": 0.4473
   },
   "./art/enemy_giant_head.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.473,
-    "footSpan": 0.3926
+    "footCenterX": 0.4717,
+    "footSpan": 0.3945
   },
   "./art/enemy_gremlin_nob.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.618,
+    "footCenterX": 0.6133,
     "footSpan": 0.5488
   },
   "./art/enemy_hollow_archer.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5833,
+    "footCenterX": 0.5879,
     "footSpan": 0.3848
   },
   "./art/enemy_hollow_soldier.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5692,
+    "footCenterX": 0.5635,
     "footSpan": 0.3672
   },
   "./art/enemy_jaw_worm.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.6648,
+    "footCenterX": 0.6602,
     "footSpan": 0.5332
   },
   "./art/enemy_lagavulin.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5433,
-    "footSpan": 0.6465
+    "footCenterX": 0.54,
+    "footSpan": 0.6484
   },
   "./art/enemy_living_fog.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5062,
-    "footSpan": 0.4512
+    "footCenterX": 0.5068,
+    "footSpan": 0.4531
   },
   "./art/enemy_nemesis.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.6456,
+    "footCenterX": 0.6484,
     "footSpan": 0.4902
   },
   "./art/enemy_orb_walker.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4008,
+    "footCenterX": 0.3721,
     "footSpan": 0.5977
   },
   "./art/enemy_phantasmal_gardener.webp": {
     "aspect": 1.0,
     "padBottom": 0.0508,
-    "footCenterX": 0.6414,
-    "footSpan": 0.3594
+    "footCenterX": 0.6348,
+    "footSpan": 0.3613
   },
   "./art/enemy_plague_acolyte.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5479,
+    "footCenterX": 0.5498,
     "footSpan": 0.3945
   },
   "./art/enemy_red_louse.webp": {
     "aspect": 1.0,
     "padBottom": 0.0508,
-    "footCenterX": 0.5872,
+    "footCenterX": 0.5781,
     "footSpan": 0.7402
   },
   "./art/enemy_sentry_construct.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4897,
+    "footCenterX": 0.4893,
     "footSpan": 0.1406
   },
   "./art/enemy_shrinker_beetle.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5702,
+    "footCenterX": 0.5879,
     "footSpan": 0.4434
   },
   "./art/enemy_skulking_colony.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.506,
-    "footSpan": 0.7734
+    "footCenterX": 0.501,
+    "footSpan": 0.7773
   },
   "./art/enemy_snake_plant.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4995,
+    "footCenterX": 0.4961,
     "footSpan": 0.5098
   },
   "./art/enemy_snecko.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5282,
-    "footSpan": 0.5352
+    "footCenterX": 0.5176,
+    "footSpan": 0.541
   },
   "./art/enemy_soul_nexus.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4978,
+    "footCenterX": 0.4971,
     "footSpan": 0.207
   },
   "./art/enemy_spiny_toad.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5075,
+    "footCenterX": 0.499,
     "footSpan": 0.8984
   },
   "./art/enemy_spire_growth.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5086,
+    "footCenterX": 0.5098,
     "footSpan": 0.5801
   },
   "./art/enemy_spire_shield_spear.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4192,
-    "footSpan": 0.3398
+    "footCenterX": 0.4238,
+    "footSpan": 0.3418
   },
   "./art/enemy_taskmaster.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.5824,
+    "footCenterX": 0.5762,
     "footSpan": 0.4121
   },
   "./art/enemy_terror_eel.webp": {
     "aspect": 1.0,
     "padBottom": 0.0488,
-    "footCenterX": 0.4978,
-    "footSpan": 0.6816
+    "footCenterX": 0.4883,
+    "footSpan": 0.6855
   },
   "./art/hero_ashen_knight.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.485,
+    "footCenterX": 0.4932,
     "footSpan": 0.4258
   },
   "./art/hero_defect.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.4718,
+    "footCenterX": 0.4785,
     "footSpan": 0.4355
   },
   "./art/hero_hollow_thief.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.4796,
+    "footCenterX": 0.4863,
     "footSpan": 0.4941
   },
   "./art/hero_necrobinder.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.4716,
+    "footCenterX": 0.4766,
     "footSpan": 0.4004
   },
   "./art/hero_regent.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.4842,
+    "footCenterX": 0.4902,
     "footSpan": 0.5137
   },
   "./art/hero_watcher.webp": {
     "aspect": 0.8,
     "padBottom": 0.0437,
-    "footCenterX": 0.4475,
-    "footSpan": 0.459
+    "footCenterX": 0.4424,
+    "footSpan": 0.4648
+  },
+  "./art/prop_aqueduct.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.8984
+  },
+  "./art/prop_bonfire.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.7396
+  },
+  "./art/prop_boulder_cairn.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.6719
+  },
+  "./art/prop_cathedral.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.6667
+  },
+  "./art/prop_chest.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.888
+  },
+  "./art/prop_citadel.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.8984
+  },
+  "./art/prop_iron_fence.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.888
+  },
+  "./art/prop_monolith.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.6458
+  },
+  "./art/prop_pine_cluster.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4961,
+    "footSpan": 0.6302
+  },
+  "./art/prop_ruin_arch.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.7708
+  },
+  "./art/prop_shop_tent.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4935,
+    "footSpan": 0.7969
+  },
+  "./art/prop_shrine.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.599
+  },
+  "./art/prop_tombstone.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.8984
+  },
+  "./art/prop_torch_post.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4987,
+    "footSpan": 0.1354
+  },
+  "./art/prop_tree_dead.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4818,
+    "footSpan": 0.6224
+  },
+  "./art/prop_watchtower.webp": {
+    "aspect": 1.0,
+    "padBottom": 0.0495,
+    "footCenterX": 0.4974,
+    "footSpan": 0.6224
   }
 };
 

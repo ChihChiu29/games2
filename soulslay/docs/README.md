@@ -38,6 +38,11 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.69 (Crisp Unfiltered Overworld Map Icons, Transparency for Cleared Nodes & Foot-Fitted Cardboard Bases for All Map Objects)
+- **Zero-Blur Overworld Map Icons (`WorldMapScreen.tsx`, `styles.css`):** Removed all CSS/SVG `filter` attributes (`grayscale(1)`, `.map-poi-interact-glow` `drop-shadow`, and Overview glyph `drop-shadow`) from SVG `<g>` icon wrappers inside the zoomed world map — preventing Chromium/WebView from rasterizing SVG icons at 1× user-unit resolution before scaling — and replaced the nearby-POI glow with a crisp radial-gradient floor halo (`#poiInteractHalo`) behind the standee.
+- **Transparency-Based "Done" State & Full-Clarity Fog Spotlights (`WorldMapScreen.tsx`):** Kept crisp cardboard standees for defeated enemies/elites/bosses (`showStandee` regardless of `node.active`) and used clean transparency (`opacity: 0.38`) instead of `grayscale(1)` or icon swapping to indicate cleared events, looted chests, and slain enemies; extended `fogNodeClear` spotlights to all discovered map nodes so no icon is hazed by explored twilight mist.
+- **Foot-Fitted AI Cardboard Bases for Every Map Object (`LandmarkStructure3D.tsx`, `standeeFootMetrics.ts`, `WorldMapScreen.tsx`):** Measured alpha-channel foot geometry for all 78 standees (all 6 heroes, 56 enemies/bosses, and all 16 `prop_*.webp` POIs/structures/decorations) and replaced all remaining geometry `<ellipse>` bases on `PoiStructure3D` (bonfire, shop tent, shrine, chest) and `ArchitecturalStructure3D` (cathedrals, watchtowers, trees, tombstones, etc.) with foot-fitted `standee_base_minion.webp` corrugated cardboard bases.
+
 ### Content v4.2.68 (100% True Physical Layered Cardboard Conversion Complete + Cardboard Tabletop World Map Overhaul)
 - **Wave 3 Cards Complete (`215/215`):** Converted the final 2 cards (`card_watcher_divinity.webp`, `card_wither_hex.webp`), completing 100% of all cards, enemies, bosses, relics, and heroes in True Physical Layered Cardboard.
 - **All 28 Non-Card Assets Converted (`prop_*.webp`, `bonfire/*.webp`, `attrs/*.webp`, `orb_*.webp`, `osty_companion.webp`):** Replaced all remaining 2D sticker-outline map props, realistic bonfire/attribute icons, combat orbs, and `osty_companion` with crisp physical layered-cardboard standees & emblems (`443` total assets tracked in `cardboard_progress.json`).

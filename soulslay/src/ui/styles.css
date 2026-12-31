@@ -4742,10 +4742,6 @@ a:focus-visible,
   }
 }
 
-.map-poi-interact-glow {
-  filter: drop-shadow(0 0 8px rgba(248, 198, 72, 0.92)) drop-shadow(0 4px 4px rgba(16, 10, 6, 0.62));
-}
-
 .boss-fog-vfx {
   filter: drop-shadow(0 0 8px rgba(24, 16, 12, 0.36));
 }

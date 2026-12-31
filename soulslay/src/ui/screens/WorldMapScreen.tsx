@@ -790,6 +790,13 @@ export function WorldMapScreen({
               <stop offset="100%" stopColor="rgba(232, 118, 28, 0)" />
             </radialGradient>
 
+            {/* Crisp Floor Halo for Nearby Interactable Friendly POIs (replaces CSS drop-shadow filter which blurs SVG images) */}
+            <radialGradient id="poiInteractHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(255, 214, 96, 0.78)" />
+              <stop offset="58%" stopColor="rgba(248, 186, 56, 0.34)" />
+              <stop offset="100%" stopColor="rgba(248, 186, 56, 0)" />
+            </radialGradient>
+
             {/* Soft Blurry Ground Shadow for Hero & Standees */}
             <radialGradient id="heroGroundShadow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="rgba(16, 9, 4, 0.64)" />
@@ -867,17 +874,23 @@ export function WorldMapScreen({
                   <g>
                     {staticExploredFogCircles}
                     {!isOverview &&
-                      visibleNodes.map((n) =>
-                        n.active && (n.type === 'minion' || n.type === 'elite' || n.type === 'boss') ? (
-                          <circle
-                            key={`clear_${n.id}`}
-                            cx={n.x}
-                            cy={n.y - 14}
-                            r={n.type === 'boss' ? 96 : n.type === 'elite' ? 84 : 74}
-                            fill="url(#fogNodeClear)"
-                          />
-                        ) : null,
-                      )}
+                      visibleNodes.map((n) => (
+                        <circle
+                          key={`clear_${n.id}`}
+                          cx={n.x}
+                          cy={n.y - 14}
+                          r={
+                            n.type === 'boss'
+                              ? 96
+                              : n.type === 'elite'
+                                ? 84
+                                : n.type === 'minion'
+                                  ? 74
+                                  : 62
+                          }
+                          fill="url(#fogNodeClear)"
+                        />
+                      ))}
                     <circle
                       cx={heroPos.x}
                       cy={heroPos.y}
@@ -1077,7 +1090,7 @@ export function WorldMapScreen({
               const leadEnemyId = node.enemyIds?.[0];
               const showStandee =
                 !isOverview &&
-                node.active &&
+                Boolean(leadEnemyId) &&
                 (node.type === 'boss' || node.type === 'elite' || node.type === 'minion');
               const enemyArtPath = leadEnemyId ? getEnemyArt(leadEnemyId) : '';
               const enemyBaseArt =
@@ -1110,7 +1123,7 @@ export function WorldMapScreen({
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
                   style={{ cursor: 'pointer' }}
-                  opacity={isInactiveCleared ? 0.48 : isLocked ? 0.55 : 1}
+                  opacity={isInactiveCleared ? 0.38 : isLocked ? 0.55 : 1}
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
                   onClick={(e) => {
@@ -1126,18 +1139,19 @@ export function WorldMapScreen({
                     <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
                   )}
 
-                  {/* Ground Shadow Pedestal in 2.5D Gaming Mode (skipped for active enemy standees which include their own 3D base + AO shadow) */}
-                  {!isOverview && !(showStandee && leadEnemyId) && (
+                  {/* Crisp Floor Halo for Nearby Interactable Friendly POIs (zero SVG filter blur) */}
+                  {!isOverview && isNearbyFriendly && (
                     <ellipse
                       cx="0"
-                      cy="5"
-                      rx={node.type === 'boss' ? 28 : node.type === 'elite' ? 20 : 14}
-                      ry={node.type === 'boss' ? 10 : 6}
-                      fill="rgba(24, 14, 8, 0.42)"
+                      cy="4"
+                      rx={30}
+                      ry={14}
+                      fill="url(#poiInteractHalo)"
+                      pointerEvents="none"
                     />
                   )}
 
-                  {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases for Active Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs! */}
+                  {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases for Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs (zero CSS/SVG filters — transparency indicates cleared/done) */}
                   {showStandee && enemyPlace ? (
                     <g key="standee" className="map-standee-25d">
                       <image
@@ -1162,22 +1176,16 @@ export function WorldMapScreen({
                       node.type === 'shop' ||
                       node.type === 'event' ||
                       node.type === 'treasure') ? (
-                    <g
-                      className={isNearbyFriendly ? 'map-poi-interact-glow' : undefined}
-                      filter={isInactiveCleared ? 'grayscale(1)' : undefined}
-                    >
+                    <g>
                       <PoiStructure3D node={node} />
                     </g>
                   ) : (
-                    /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode or Greyed-out Defeated Minions — NO office circles!) */
-                    <g
-                      transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}
-                      style={{ filter: 'drop-shadow(0 1px 2px rgba(244, 232, 208, 0.85))' }}
-                    >
+                    /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode — crisp vector SVG, zero filter blur!) */
+                    <g transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}>
                       <MapNodeGlyph
                         type={node.type}
                         size={iconSize}
-                        color={isDefeatedCombat ? '#44413d' : NODE_INK_COLORS[node.type]}
+                        color={NODE_INK_COLORS[node.type]}
                       />
                     </g>
                   )}

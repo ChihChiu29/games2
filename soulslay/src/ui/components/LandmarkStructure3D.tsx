@@ -3,52 +3,61 @@ import {
   CONTINENT_3D_STRUCTURES,
   type ArchitecturalProp3D,
 } from '../../engine/landmarks';
+import { computeStandeePlacement } from '../standeeFootMetrics';
 
 export { CONTINENT_3D_STRUCTURES, type ArchitecturalProp3D };
 
 const ARCH_PROP_META: Record<
   ArchitecturalProp3D['kind'],
-  { src: string; w: number; h: number; shadowRx: number }
+  { src: string; h: number }
 > = {
-  watchtower: { src: './art/prop_watchtower.webp', w: 72, h: 108, shadowRx: 30 },
-  cathedral: { src: './art/prop_cathedral.webp', w: 132, h: 146, shadowRx: 54 },
-  citadel: { src: './art/prop_citadel.webp', w: 128, h: 120, shadowRx: 52 },
-  aqueduct: { src: './art/prop_aqueduct.webp', w: 118, h: 112, shadowRx: 48 },
-  ruin_arch: { src: './art/prop_ruin_arch.webp', w: 82, h: 96, shadowRx: 34 },
-  monolith: { src: './art/prop_monolith.webp', w: 78, h: 110, shadowRx: 32 },
-  tree_dead: { src: './art/prop_tree_dead.webp', w: 68, h: 82, shadowRx: 26 },
-  pine_cluster: { src: './art/prop_pine_cluster.webp', w: 72, h: 84, shadowRx: 28 },
-  tombstone: { src: './art/prop_tombstone.webp', w: 54, h: 52, shadowRx: 22 },
-  torch_post: { src: './art/prop_torch_post.webp', w: 38, h: 64, shadowRx: 14 },
-  boulder_cairn: { src: './art/prop_boulder_cairn.webp', w: 62, h: 66, shadowRx: 25 },
-  iron_fence: { src: './art/prop_iron_fence.webp', w: 66, h: 48, shadowRx: 26 },
+  watchtower: { src: './art/prop_watchtower.webp', h: 102 },
+  cathedral: { src: './art/prop_cathedral.webp', h: 138 },
+  citadel: { src: './art/prop_citadel.webp', h: 122 },
+  aqueduct: { src: './art/prop_aqueduct.webp', h: 110 },
+  ruin_arch: { src: './art/prop_ruin_arch.webp', h: 92 },
+  monolith: { src: './art/prop_monolith.webp', h: 104 },
+  tree_dead: { src: './art/prop_tree_dead.webp', h: 78 },
+  pine_cluster: { src: './art/prop_pine_cluster.webp', h: 80 },
+  tombstone: { src: './art/prop_tombstone.webp', h: 52 },
+  torch_post: { src: './art/prop_torch_post.webp', h: 64 },
+  boulder_cairn: { src: './art/prop_boulder_cairn.webp', h: 62 },
+  iron_fence: { src: './art/prop_iron_fence.webp', h: 52 },
 };
 
-/** Renders a hand-painted 2D Dark Paper Cardboard cutout architectural standee with tabletop shadow. */
+/** Renders a True Physical Layered Cardboard cutout architectural/decorative standee slotted into a foot-fitted cardboard base. */
 export function ArchitecturalStructure3D({ prop }: { prop: ArchitecturalProp3D }) {
   const s = prop.scale ?? 1;
   const meta = ARCH_PROP_META[prop.kind];
-  const w = meta.w * s;
-  const h = meta.h * s;
+  const targetH = meta.h * s;
+  const place = computeStandeePlacement(
+    meta.src,
+    targetH,
+    targetH * 0.78,
+    targetH * 0.5,
+    targetH * 1.48,
+    2.8 * s,
+  );
   return (
     <g
       transform={`translate(${prop.x}, ${prop.y})`}
       pointerEvents="none"
       className="map-structure-3d map-standee-25d"
     >
-      <ellipse
-        cx={6 * s}
-        cy={6 * s}
-        rx={meta.shadowRx * s}
-        ry={meta.shadowRx * 0.36 * s}
-        fill="rgba(20, 12, 6, 0.44)"
+      <image
+        href="./art/standee_base_minion.webp"
+        x={place.baseX}
+        y={place.baseY}
+        width={place.baseW}
+        height={place.baseH}
+        preserveAspectRatio="xMidYMid meet"
       />
       <image
         href={meta.src}
-        x={-w / 2}
-        y={-h + 12 * s}
-        width={w}
-        height={h}
+        x={place.spriteX}
+        y={place.spriteY}
+        width={place.spriteW}
+        height={place.spriteH}
         preserveAspectRatio="xMidYMax meet"
       />
     </g>
@@ -57,16 +66,16 @@ export function ArchitecturalStructure3D({ prop }: { prop: ArchitecturalProp3D }
 
 const POI_PROP_META: Record<
   'bonfire' | 'shop' | 'event' | 'treasure',
-  { src: string; w: number; h: number }
+  { src: string; h: number; defaultBaseW: number; minBaseW: number; maxBaseW: number }
 > = {
-  bonfire: { src: './art/prop_bonfire.webp', w: 44, h: 50 },
-  shop: { src: './art/prop_shop_tent.webp', w: 54, h: 44 },
-  event: { src: './art/prop_shrine.webp', w: 38, h: 48 },
-  treasure: { src: './art/prop_chest.webp', w: 28, h: 26 },
+  bonfire: { src: './art/prop_bonfire.webp', h: 50, defaultBaseW: 48, minBaseW: 42, maxBaseW: 68 },
+  shop: { src: './art/prop_shop_tent.webp', h: 48, defaultBaseW: 52, minBaseW: 44, maxBaseW: 72 },
+  event: { src: './art/prop_shrine.webp', h: 48, defaultBaseW: 44, minBaseW: 36, maxBaseW: 60 },
+  treasure: { src: './art/prop_chest.webp', h: 32, defaultBaseW: 36, minBaseW: 30, maxBaseW: 50 },
 };
 
 /**
- * Renders a hand-painted 2D Paper Cardboard cutout standee for interactive friendly POIs
+ * Renders a True Physical Layered Cardboard cutout standee + foot-fitted cardboard base for interactive friendly POIs
  * (Bonfire, Merchant Pavilion Tent, Runic Shrine Obelisk, Gilded Treasure Chest) in Gaming Mode.
  */
 export function PoiStructure3D({ node }: { node: MapNode }) {
@@ -79,16 +88,34 @@ export function PoiStructure3D({ node }: { node: MapNode }) {
     return null;
   }
   const meta = POI_PROP_META[node.type];
+  const place = computeStandeePlacement(
+    meta.src,
+    meta.h,
+    meta.defaultBaseW,
+    meta.minBaseW,
+    meta.maxBaseW,
+    2.8,
+  );
   return (
-    <g className="map-standee-25d">
+    <g
+      className="map-standee-25d"
+      opacity={node.type === 'bonfire' && !node.lit ? 0.72 : 1}
+    >
+      <image
+        href="./art/standee_base_minion.webp"
+        x={place.baseX}
+        y={place.baseY}
+        width={place.baseW}
+        height={place.baseH}
+        preserveAspectRatio="xMidYMid meet"
+      />
       <image
         href={meta.src}
-        x={-meta.w / 2}
-        y={-meta.h + 10}
-        width={meta.w}
-        height={meta.h}
+        x={place.spriteX}
+        y={place.spriteY}
+        width={place.spriteW}
+        height={place.spriteH}
         preserveAspectRatio="xMidYMax meet"
-        opacity={node.type === 'bonfire' && !node.lit ? 0.72 : 1}
       />
     </g>
   );

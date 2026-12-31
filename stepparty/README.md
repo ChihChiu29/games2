@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.123 (Social Per-Message Unread Counter + 2s View / Tap-to-Read):**
+  - **Per-message seen tracking (`chatSeenStore.ts`):** Tracks read state individually per post (`p:<postId>`) and per reply (`c:<postId>:<commentId>`) via `PlatformBridge.kv`, seeding existing messages once on first launch so old chat doesn't create a fake backlog.
+  - **Per-card & tab unread indicators (`GroupChatPane.tsx`, `SocialTab.tsx`, `App.tsx`):** Shows per-card unread count pill (`N 新` / `N new`), highlights each individual unseen reply with a coral dot + warm tint, and sums all unseen posts + replies onto the **Group Chat (`房間群聊 (N)`)** sub-tab and bottom **Social** tab badge.
+  - **Auto-read & tap-to-read:** Cards visible ≥40% in the active Group Chat viewport for **2+ seconds** (including newly arriving replies on an already-visible card) or **tapped / reacted / replied** on are marked seen immediately; timers pause when switching tabs or backgrounding the app.
 - **Content v1.122 (Borderless Flowing Rarity Glow + Park & Tile Visual Cleanup):**
   - **Flowing color rarity glow (`PetSprite.tsx`):** Replaced hard-bordered concentric rarity circles and corner diamond dots with a borderless, softly feathered 3-lobe radial aurora (`NativeSvg`, LRU-cached natively) that gently swirls around animated pets on the native UI thread (`useNativeDriver: true`, pausing when backgrounded or static).
   - **Park mode cleanup (`PetParkPane.tsx`):** Removed the white/peach circle around tossed treats (rendered directly on the meadow with a subtle ground shadow oval) and replaced the tapped-pet white/coral bubble ring with a soft warm ground highlight under the pet's feet.

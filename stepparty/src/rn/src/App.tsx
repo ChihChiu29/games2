@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -53,6 +53,12 @@ import {
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { useActiveGachaSummary } from './services/bannerOverrideService';
 import { ChatOutbox, usePendingChatMessages } from './services/chatOutbox';
+import {
+  getTotalUnreadChatCount,
+  isRoomSeenInitialized,
+  seedInitialIfNeeded,
+  useChatSeenVersion,
+} from './services/chatSeenStore';
 import { isNetworkReachable } from './services/chatService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
 import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
@@ -706,6 +712,22 @@ function PawPartyShell({
     }
   };
 
+  const activeRoomId = state?.profile.roomId ?? '';
+  const myUserIdForSeen = state?.profile.userId ?? '';
+  const chatSeenVer = useChatSeenVersion(activeRoomId);
+  useEffect(() => {
+    if (activeRoomId && room.bulletinPosts.length > 0) {
+      seedInitialIfNeeded(activeRoomId, room.bulletinPosts);
+    }
+  }, [activeRoomId, room.bulletinPosts, chatSeenVer]);
+
+  const unreadChatMessages = useMemo(() => {
+    if (!activeRoomId || !isRoomSeenInitialized(activeRoomId)) {
+      return room.unreadChatCount;
+    }
+    return getTotalUnreadChatCount(activeRoomId, room.bulletinPosts, myUserIdForSeen);
+  }, [activeRoomId, room.bulletinPosts, room.unreadChatCount, myUserIdForSeen, chatSeenVer]);
+
   if (!state || !local.initialized) {
     return (
       <SafeAreaView style={styles.center}>
@@ -973,6 +995,7 @@ function PawPartyShell({
               state={state}
               allUnlockedSkins={gacha.allUnlockedSkins}
               combinedPostcards={postcards.combinedPostcards}
+              unreadChatMessages={unreadChatMessages}
               unreadPostcards={postcards.unreadPostcards}
               requestedSubTab={requestedSocialSub}
               onConsumedSubTab={() => setRequestedSocialSub(null)}
@@ -1045,7 +1068,7 @@ function PawPartyShell({
         {[
           { idx: 0, icon: '🏃', label: t3(lang, 'Party', '派對', '파티') },
           { idx: 1, icon: '🐾', label: t3(lang, 'Pets', '寵物', '펫'), badge: activeAvailableTickets },
-          { idx: 2, icon: '💬', label: t3(lang, 'Social', '社交', '소셜'), badge: room.unreadChatCount + postcards.unreadPostcards },
+          { idx: 2, icon: '💬', label: t3(lang, 'Social', '社交', '소셜'), badge: unreadChatMessages + postcards.unreadPostcards },
           { idx: 3, icon: '📊', label: t3(lang, 'History', '紀錄', '기록') },
           { idx: 4, icon: '⚙️', label: t3(lang, 'Settings', '設定', '설정') },
         ].map(item => {

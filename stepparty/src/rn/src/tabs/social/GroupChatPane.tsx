@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, InteractionManager, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  AppState,
+  FlatList,
+  InteractionManager,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  type ViewToken,
+} from 'react-native';
 import { PetSprite } from '../../components/PetSprite';
 import { PostcardView } from '../../components/PostcardView';
 import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../../components/ui';
@@ -10,6 +22,11 @@ import { t3 } from '../../i18n';
 import { PawPartyBridge } from '../../nativeBridge';
 import { useNotify } from '../../notifications/NotificationCenter';
 import { ChatOutbox, usePendingChatMessages } from '../../services/chatOutbox';
+import {
+  getPostUnreadInfo,
+  markPostCardSeen,
+  useChatSeenVersion,
+} from '../../services/chatSeenStore';
 import { ChatService } from '../../services/chatService';
 import { recordInteractions, sortByInteractionFreq, useInteractionFreq } from '../../services/interactionFreq';
 import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
@@ -43,6 +60,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
   likedBy,
   myUserId,
   getLatestState,
+  onInteracted,
 }: {
   roomId: string;
   postId: string;
@@ -51,6 +69,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
   likedBy: string[];
   myUserId: string;
   getLatestState: () => PawPartyState;
+  onInteracted?: () => void;
 }) {
   const overrides = usePostReactionOverrides(roomId, postId);
   const isRelief = getUiTheme() === 'relief';
@@ -75,6 +94,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
               isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 10, paddingVertical: 5 }],
             ]}
             onPress={() => {
+              onInteracted?.();
               OptimisticSync.enqueueReaction(getLatestState, postId, em, !reacted);
               if (!reacted && authorUserId && authorUserId !== myUserId) {
                 recordInteractions(roomId, [authorUserId], 1, myUserId).catch(() => {});
@@ -106,6 +126,10 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
   roomId,
   hiddenCommentIds,
   pendingReplies,
+  postUnread,
+  unreadCommentKey,
+  unreadTotal,
+  onMarkSeen,
   getLatestState,
 }: {
   post: BulletinPost;
@@ -115,12 +139,23 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
   roomId: string;
   hiddenCommentIds: Set<string>;
   pendingReplies?: Array<{ id: string; authorUserId: string; authorDisplayName: string; text: string; createdAtMs: number }>;
+  postUnread: boolean;
+  unreadCommentKey: string;
+  unreadTotal: number;
+  onMarkSeen: (post: BulletinPost) => void;
   getLatestState: () => PawPartyState;
 }) {
   const dialog = useDialog();
   const notify = useNotify();
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyDraft, setReplyDraft] = useState('');
+  const unreadCommentSet = useMemo(
+    () => (unreadCommentKey ? new Set(unreadCommentKey.split(',')) : null),
+    [unreadCommentKey],
+  );
+  const markSeenNow = useCallback(() => {
+    if (unreadTotal > 0) onMarkSeen(post);
+  }, [unreadTotal, onMarkSeen, post]);
 
   const uiTheme = getUiTheme();
   const isDarkGlass = uiTheme === 'darkglass';
@@ -145,6 +180,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
       variant={mentionsMe ? 'mention' : isSelf ? 'self' : 'default'}
       style={{ marginTop: 8 }}
     >
+      <Pressable onPress={markSeenNow}>
       <View style={styles.rowBetween}>
         <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
           <View
@@ -166,6 +202,17 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
           </View>
           <View style={{ marginLeft: 8, flex: 1 }}>
             <View style={styles.rowCenter}>
+              {postUnread && (
+                <View
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 4,
+                    backgroundColor: COLORS.coral,
+                    marginRight: 5,
+                  }}
+                />
+              )}
               <Text style={styles.playerName} numberOfLines={1}>
                 {isSelf
                   ? `${post.authorDisplayName} (${t3(lang, 'You', '你', '나')})`
@@ -182,46 +229,64 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
             <Text style={styles.rawStepsText}>{formatRelativeTime(post.createdAtMs, lang)}</Text>
           </View>
         </View>
-        {isSelf && (
-          <TouchableOpacity
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() =>
-              dialog.openDialog({
-                id: `delete_post_${post.id}`,
-                render: close => (
-                  <ConfirmDialog
-                    icon="🗑️"
-                    title={t3(lang, 'Delete this message?', '刪除這則訊息？', '이 메시지를 삭제할까요?')}
-                    message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
-                    cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                    confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                    destructive
-                    onConfirm={() => {
-                      OptimisticSync.enqueueDeletePost(getLatestState, post);
-                      notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
-                    }}
-                    onClose={close}
-                  />
-                ),
-              })
-            }
-          >
-            <Text style={{ fontSize: 15 }}>🗑️</Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.rowCenter}>
+          {unreadTotal > 0 && (
+            <View
+              style={{
+                backgroundColor: COLORS.coral,
+                borderRadius: 10,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                marginRight: isSelf ? 6 : 0,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
+                {t3(lang, `${unreadTotal} new`, `${unreadTotal} 新`, `${unreadTotal} 새`)}
+              </Text>
+            </View>
+          )}
+          {isSelf && (
+            <TouchableOpacity
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() =>
+                dialog.openDialog({
+                  id: `delete_post_${post.id}`,
+                  render: close => (
+                    <ConfirmDialog
+                      icon="🗑️"
+                      title={t3(lang, 'Delete this message?', '刪除這則訊息？', '이 메시지를 삭제할까요?')}
+                      message={t3(lang, 'This action cannot be undone.', '刪除後將無法復原喔！', '삭제 후에는 복구할 수 없습니다.')}
+                      cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                      confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                      destructive
+                      onConfirm={() => {
+                        OptimisticSync.enqueueDeletePost(getLatestState, post);
+                        notify.toast(t3(lang, 'Post deleted', '貼文已刪除', '게시물이 삭제되었습니다'), 'info');
+                      }}
+                      onClose={close}
+                    />
+                  ),
+                })
+              }
+            >
+              <Text style={{ fontSize: 15 }}>🗑️</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {!!post.text && <Text style={styles.postBody}>{post.text}</Text>}
       {post.attachedPostcard && (
         <TouchableOpacity
-          onPress={() =>
+          onPress={() => {
+            markSeenNow();
             dialog.openDialog({
               id: `postcard_view_${post.attachedPostcard!.id}`,
               render: (close, live) => (
                 <PostcardViewerDialog card={post.attachedPostcard!} state={live ?? getLatestState()} onClose={close} />
               ),
-            })
-          }
+            });
+          }}
         >
           <PostcardView postcard={post.attachedPostcard} mode="card" isZh={isZh} />
         </TouchableOpacity>
@@ -236,6 +301,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
           likedBy={post.likedBy}
           myUserId={myUserId}
           getLatestState={getLatestState}
+          onInteracted={markSeenNow}
         />
         <TouchableOpacity
           style={[
@@ -243,6 +309,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
             isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 12, paddingVertical: 5 }],
           ]}
           onPress={() => {
+            markSeenNow();
             setReplyOpen(prev => !prev);
             setReplyDraft('');
           }}
@@ -256,41 +323,70 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
 
       {(visibleComments.length > 0 || pendingReps.length > 0) && (
         <View style={styles.commentsBox}>
-          {visibleComments.map(c => (
-            <View key={c.id} style={[styles.rowBetween, { marginTop: 4 }]}>
-              <Text style={[styles.commentLine, { flex: 1 }]}>
-                <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
-                {c.text}
-              </Text>
-              {c.authorUserId === myUserId && (
-                <TouchableOpacity
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                  onPress={() =>
-                    dialog.openDialog({
-                      id: `delete_comment_${c.id}`,
-                      render: close => (
-                        <ConfirmDialog
-                          icon="🗑️"
-                          title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
-                          message={c.text}
-                          cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
-                          confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
-                          destructive
-                          onConfirm={() => {
-                            OptimisticSync.enqueueDeleteReply(getLatestState, post.id, c.id);
-                          }}
-                          onClose={close}
-                        />
-                      ),
-                    })
-                  }
-                >
-                  <Text style={{ fontSize: 12 }}>✕</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ))}
+          {visibleComments.map(c => {
+            const isCommentUnread = Boolean(unreadCommentSet?.has(c.id));
+            return (
+              <View
+                key={c.id}
+                style={[
+                  styles.rowBetween,
+                  { marginTop: 4 },
+                  isCommentUnread && {
+                    backgroundColor:
+                      isDarkGlass || isCelestial
+                        ? 'rgba(255, 138, 101, 0.18)'
+                        : 'rgba(232, 93, 63, 0.10)',
+                    borderRadius: 6,
+                    paddingHorizontal: 6,
+                    paddingVertical: 3,
+                  },
+                ]}
+              >
+                {isCommentUnread && (
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: COLORS.coral,
+                      marginRight: 5,
+                    }}
+                  />
+                )}
+                <Text style={[styles.commentLine, { flex: 1 }]}>
+                  <Text style={styles.commentAuthor}>{c.authorDisplayName}: </Text>
+                  {c.text}
+                </Text>
+                {c.authorUserId === myUserId && (
+                  <TouchableOpacity
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                    onPress={() =>
+                      dialog.openDialog({
+                        id: `delete_comment_${c.id}`,
+                        render: close => (
+                          <ConfirmDialog
+                            icon="🗑️"
+                            title={t3(lang, 'Delete this reply?', '刪除這則回覆？', '이 답글을 삭제할까요?')}
+                            message={c.text}
+                            cancelLabel={t3(lang, 'Cancel', '取消', '취소')}
+                            confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
+                            destructive
+                            onConfirm={() => {
+                              OptimisticSync.enqueueDeleteReply(getLatestState, post.id, c.id);
+                            }}
+                            onClose={close}
+                          />
+                        ),
+                      })
+                    }
+                  >
+                    <Text style={{ fontSize: 12 }}>✕</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            );
+          })}
           {pendingReps.map(rep => (
             <View key={rep.id} style={[styles.rowBetween, { marginTop: 4, opacity: 0.78 }]}>
               <Text style={[styles.commentLine, { flex: 1 }]}>
@@ -327,6 +423,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
               replyDraft.trim().length === 0 && styles.disabledBtn,
             ]}
             onPress={() => {
+              markSeenNow();
               const ok = OptimisticSync.enqueueReply(getLatestState, post, replyDraft);
               if (ok) {
                 if (post.authorUserId && post.authorUserId !== myUserId) {
@@ -343,6 +440,7 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
           </TouchableOpacity>
         </View>
       )}
+      </Pressable>
     </SurfaceCard>
   );
 });
@@ -660,20 +758,153 @@ export function GroupChatPane({
 
   const myUserId = state.profile.userId;
   const myRoomId = state.profile.roomId || '';
+  const chatSeenVer = useChatSeenVersion(myRoomId);
+  const [appActive, setAppActive] = useState(
+    Platform.OS === 'web' || AppState.currentState === 'active',
+  );
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', next => {
+      setAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+  const effectiveActive = isActive && appActive;
+
+  // Per-card 2s visibility dwell tracking (works for both scroll-in AND live incoming replies on already-visible cards)
+  const visiblePostIdsRef = useRef<Set<string>>(new Set());
+  const dwellTimersRef = useRef<Map<string, { sig: string; timer: ReturnType<typeof setTimeout> }>>(
+    new Map(),
+  );
+  const postsByIdRef = useRef<Map<string, BulletinPost>>(new Map());
+  postsByIdRef.current = useMemo(() => {
+    const map = new Map<string, BulletinPost>();
+    for (const p of visibleChatMessages) map.set(p.id, p);
+    return map;
+  }, [visibleChatMessages]);
+  const dwellCtxRef = useRef({
+    effectiveActive,
+    roomId: myRoomId,
+    myUserId,
+    hiddenCommentIds: optimistic.hiddenCommentIds,
+  });
+  dwellCtxRef.current = {
+    effectiveActive,
+    roomId: myRoomId,
+    myUserId,
+    hiddenCommentIds: optimistic.hiddenCommentIds,
+  };
+
+  const clearAllDwellTimers = useCallback(() => {
+    dwellTimersRef.current.forEach(entry => clearTimeout(entry.timer));
+    dwellTimersRef.current.clear();
+  }, []);
+
+  const syncDwellTimers = useCallback(() => {
+    const { effectiveActive: active, roomId: rId, myUserId: uId, hiddenCommentIds: hidden } = dwellCtxRef.current;
+    if (!active || !rId) {
+      clearAllDwellTimers();
+      return;
+    }
+    const vis = visiblePostIdsRef.current;
+    for (const [postId, entry] of Array.from(dwellTimersRef.current.entries())) {
+      const post = postsByIdRef.current.get(postId);
+      if (!vis.has(postId) || !post) {
+        clearTimeout(entry.timer);
+        dwellTimersRef.current.delete(postId);
+        continue;
+      }
+      const info = getPostUnreadInfo(rId, post, uId, hidden);
+      if (info.total === 0) {
+        clearTimeout(entry.timer);
+        dwellTimersRef.current.delete(postId);
+      }
+    }
+    for (const postId of vis) {
+      const post = postsByIdRef.current.get(postId);
+      if (!post) continue;
+      const info = getPostUnreadInfo(rId, post, uId, hidden);
+      if (info.total === 0) continue;
+      const sig = `${info.postUnread ? 1 : 0}|${info.unreadCommentKey}`;
+      const existing = dwellTimersRef.current.get(postId);
+      if (existing && existing.sig === sig) continue;
+      if (existing) clearTimeout(existing.timer);
+      const timer = setTimeout(() => {
+        dwellTimersRef.current.delete(postId);
+        const ctx = dwellCtxRef.current;
+        if (!ctx.effectiveActive || !visiblePostIdsRef.current.has(postId)) return;
+        const latest = postsByIdRef.current.get(postId);
+        if (latest) {
+          markPostCardSeen(ctx.roomId, latest, ctx.myUserId);
+        }
+      }, 2000);
+      dwellTimersRef.current.set(postId, { sig, timer });
+    }
+  }, [clearAllDwellTimers]);
+
+  useEffect(() => {
+    syncDwellTimers();
+  }, [effectiveActive, myRoomId, visibleChatMessages, optimistic.hiddenCommentIds, chatSeenVer, syncDwellTimers]);
+
+  useEffect(() => () => clearAllDwellTimers(), [clearAllDwellTimers]);
+
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 40 }).current;
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+      const next = new Set<string>();
+      for (const vt of viewableItems) {
+        if (vt.isViewable && vt.item && typeof (vt.item as BulletinPost).id === 'string') {
+          next.add((vt.item as BulletinPost).id);
+        }
+      }
+      visiblePostIdsRef.current = next;
+      syncDwellTimers();
+    },
+  ).current;
+
+  const handleMarkCardSeen = useCallback(
+    (post: BulletinPost) => {
+      const existing = dwellTimersRef.current.get(post.id);
+      if (existing) {
+        clearTimeout(existing.timer);
+        dwellTimersRef.current.delete(post.id);
+      }
+      markPostCardSeen(myRoomId, post, myUserId);
+    },
+    [myRoomId, myUserId],
+  );
+
   const renderBulletinItem = useCallback(
-    ({ item: post }: { item: BulletinPost }) => (
-      <BulletinPostCard
-        post={post}
-        lang={lang}
-        isZh={isZh}
-        myUserId={myUserId}
-        roomId={myRoomId}
-        hiddenCommentIds={optimistic.hiddenCommentIds}
-        pendingReplies={optimistic.pendingRepliesByPost.get(post.id)}
-        getLatestState={getLatestState}
-      />
-    ),
-    [lang, isZh, myUserId, myRoomId, optimistic.hiddenCommentIds, optimistic.pendingRepliesByPost, getLatestState],
+    ({ item: post }: { item: BulletinPost }) => {
+      const unread = getPostUnreadInfo(myRoomId, post, myUserId, optimistic.hiddenCommentIds);
+      return (
+        <BulletinPostCard
+          post={post}
+          lang={lang}
+          isZh={isZh}
+          myUserId={myUserId}
+          roomId={myRoomId}
+          hiddenCommentIds={optimistic.hiddenCommentIds}
+          pendingReplies={optimistic.pendingRepliesByPost.get(post.id)}
+          postUnread={unread.postUnread}
+          unreadCommentKey={unread.unreadCommentKey}
+          unreadTotal={unread.total}
+          onMarkSeen={handleMarkCardSeen}
+          getLatestState={getLatestState}
+        />
+      );
+    },
+    [
+      lang,
+      isZh,
+      myUserId,
+      myRoomId,
+      optimistic.hiddenCommentIds,
+      optimistic.pendingRepliesByPost,
+      chatSeenVer,
+      handleMarkCardSeen,
+      getLatestState,
+    ],
   );
 
   const keyExtractor = useCallback((item: BulletinPost) => item.id, []);
@@ -982,6 +1213,9 @@ export function GroupChatPane({
         data={displayedChatMessages}
         keyExtractor={keyExtractor}
         renderItem={renderBulletinItem}
+        extraData={chatSeenVer}
+        viewabilityConfig={viewabilityConfig}
+        onViewableItemsChanged={onViewableItemsChanged}
         style={{ flex: 1 }}
         contentContainerStyle={[styles.pad, { paddingTop: 10, paddingBottom: 68 }]}
         keyboardShouldPersistTaps="handled"

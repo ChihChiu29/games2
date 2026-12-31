@@ -12,6 +12,7 @@ interface SocialTabProps {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   combinedPostcards: { card: PostcardData; inTransit: boolean }[];
+  unreadChatMessages: number;
   unreadPostcards: number;
   requestedSubTab?: number | null;
   onConsumedSubTab?: () => void;
@@ -22,6 +23,7 @@ export function SocialTab({
   state,
   allUnlockedSkins,
   combinedPostcards,
+  unreadChatMessages,
   unreadPostcards,
   requestedSubTab,
   onConsumedSubTab,
@@ -55,6 +57,7 @@ export function SocialTab({
           {socialSub === 0 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, socialSub === 0 && styles.subTabTextActive]}>
             💬 {t3(lang, 'Group Chat', '房間群聊', '그룹 채팅')}
+            {unreadChatMessages > 0 ? ` (${unreadChatMessages})` : ''}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity

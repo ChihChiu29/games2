@@ -1,8 +1,9 @@
 {
-  "bundleVersion": "1.123",
+  "bundleVersion": "1.124",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "b5a2195ceb2c7da2ba8e403ea131f12587d7526219d496576b9c8879fd9b2de5",
+  "sha256": "276b0b46a26b1cf4f8c598559fb52990af26709659ba5b135239a0da0bf2cfe3",
   "changelogEn": "",
-  "changelogZh": ""
+  "changelogZh": "",
+  "sizeBytes": 1644275
 }

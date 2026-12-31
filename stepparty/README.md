@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.124 (Hold-to-Peek Emoji Reaction Popup):**
+  - **Hold-to-peek reactors (`GroupChatPane.tsx`):** Long-pressing (≥240ms) any emoji reaction pill with count > 0 below a post or image shows a floating non-blocking popup listing everyone who gave that emoji (including optimistic reactions), and disappears immediately upon release, scroll, or tab switch without toggling the reaction.
 - **Content v1.123 (Social Per-Message Unread Counter + 2s View / Tap-to-Read):**
   - **Per-message seen tracking (`chatSeenStore.ts`):** Tracks read state individually per post (`p:<postId>`) and per reply (`c:<postId>:<commentId>`) via `PlatformBridge.kv`, seeding existing messages once on first launch so old chat doesn't create a fake backlog.
   - **Per-card & tab unread indicators (`GroupChatPane.tsx`, `SocialTab.tsx`, `App.tsx`):** Shows per-card unread count pill (`N 新` / `N new`), highlights each individual unseen reply with a coral dot + warm tint, and sums all unseen posts + replies onto the **Group Chat (`房間群聊 (N)`)** sub-tab and bottom **Social** tab badge.

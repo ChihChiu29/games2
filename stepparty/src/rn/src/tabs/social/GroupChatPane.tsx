@@ -48,9 +48,51 @@ function buildMentionRegex(displayName: string): RegExp | null {
   return new RegExp(`(^|[^a-zA-Z0-9._+-])[@＠]${escaped}(?=$|[^a-zA-Z0-9_])`, 'i');
 }
 
+interface ReactionPeekState {
+  emoji: string;
+  names: string[];
+  anchorX: number;
+  anchorY: number;
+  anchorHeight: number;
+  containerWidth: number;
+  containerHeight: number;
+}
+
+function resolveReactorNames(live: PawPartyState, userIds: string[]): string[] {
+  const nameById = new Map<string, string>();
+  if (live.profile.userId) {
+    nameById.set(live.profile.userId, live.profile.displayName || live.profile.userId.slice(0, 8));
+  }
+  for (const p of live.roomCurrent?.players ?? []) {
+    if (p.userId && p.displayName) nameById.set(p.userId, p.displayName);
+  }
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  for (const uid of userIds) {
+    if (!uid || seen.has(uid)) continue;
+    seen.add(uid);
+    uniqueIds.push(uid);
+  }
+  const needsFallback = uniqueIds.some(uid => !nameById.has(uid));
+  if (needsFallback) {
+    for (const post of live.bulletinPosts) {
+      if (post.authorUserId && post.authorDisplayName && !nameById.has(post.authorUserId)) {
+        nameById.set(post.authorUserId, post.authorDisplayName);
+      }
+      for (const c of post.comments ?? []) {
+        if (c.authorUserId && c.authorDisplayName && !nameById.has(c.authorUserId)) {
+          nameById.set(c.authorUserId, c.authorDisplayName);
+        }
+      }
+    }
+  }
+  return uniqueIds.map(uid => nameById.get(uid) || uid.slice(0, 8));
+}
+
 /**
  * Isolated per-post reaction bar so tapping an emoji ONLY re-renders these 5 pills (~2ms)
  * instead of re-rendering every message/avatar/postcard in the ScrollView.
+ * Long-pressing an emoji with count > 0 peeks who reacted; releasing dismisses immediately.
  */
 const PostReactionBar = React.memo(function PostReactionBar({
   roomId,
@@ -61,6 +103,8 @@ const PostReactionBar = React.memo(function PostReactionBar({
   myUserId,
   getLatestState,
   onInteracted,
+  onShowPeek,
+  onHidePeek,
 }: {
   roomId: string;
   postId: string;
@@ -70,9 +114,31 @@ const PostReactionBar = React.memo(function PostReactionBar({
   myUserId: string;
   getLatestState: () => PawPartyState;
   onInteracted?: () => void;
+  onShowPeek?: (
+    emoji: string,
+    names: string[],
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => void;
+  onHidePeek?: () => void;
 }) {
   const overrides = usePostReactionOverrides(roomId, postId);
   const isRelief = getUiTheme() === 'relief';
+  const pillRefs = useRef<Record<string, View | null>>({});
+  const peekingRef = useRef(false);
+  const suppressTapRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (peekingRef.current) {
+        peekingRef.current = false;
+        onHidePeek?.();
+      }
+    };
+  }, [onHidePeek]);
+
   return (
     <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
       {REACTION_EMOJIS.map(em => {
@@ -81,19 +147,60 @@ const PostReactionBar = React.memo(function PostReactionBar({
         const reacted = Object.prototype.hasOwnProperty.call(overrides, em)
           ? overrides[em]
           : serverReacted;
-        const count = Math.max(
-          0,
-          users.length + (reacted === serverReacted ? 0 : reacted ? 1 : -1),
-        );
+        const effectiveUsers =
+          reacted === serverReacted
+            ? users
+            : reacted
+              ? serverReacted
+                ? users
+                : [...users, myUserId]
+              : users.filter(u => u !== myUserId);
+        const count = effectiveUsers.length;
         return (
-          <TouchableOpacity
+          <Pressable
             key={em}
-            style={[
+            ref={el => {
+              pillRefs.current[em] = el;
+            }}
+            collapsable={false}
+            delayLongPress={240}
+            style={({ pressed }) => [
               styles.reactionPill,
               reacted && styles.reactionPillActive,
               isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 10, paddingVertical: 5 }],
+              pressed && { opacity: 0.78 },
             ]}
+            onLongPress={() => {
+              if (count <= 0) return;
+              onInteracted?.();
+              suppressTapRef.current = em;
+              peekingRef.current = true;
+              const names = resolveReactorNames(getLatestState(), effectiveUsers);
+              const node = pillRefs.current[em];
+              if (node && onShowPeek) {
+                node.measureInWindow((x, y, w, h) => {
+                  if (peekingRef.current) {
+                    onShowPeek(em, names, x, y, w, h);
+                  }
+                });
+              }
+            }}
+            onPressOut={() => {
+              if (peekingRef.current) {
+                peekingRef.current = false;
+                onHidePeek?.();
+              }
+              if (suppressTapRef.current === em) {
+                setTimeout(() => {
+                  if (suppressTapRef.current === em) suppressTapRef.current = null;
+                }, 0);
+              }
+            }}
             onPress={() => {
+              if (suppressTapRef.current === em) {
+                suppressTapRef.current = null;
+                return;
+              }
               onInteracted?.();
               OptimisticSync.enqueueReaction(getLatestState, postId, em, !reacted);
               if (!reacted && authorUserId && authorUserId !== myUserId) {
@@ -106,7 +213,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
               {em}
               {count > 0 ? ` ${count}` : ''}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </View>
@@ -130,6 +237,8 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
   unreadCommentKey,
   unreadTotal,
   onMarkSeen,
+  onShowReactionPeek,
+  onHideReactionPeek,
   getLatestState,
 }: {
   post: BulletinPost;
@@ -143,6 +252,15 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
   unreadCommentKey: string;
   unreadTotal: number;
   onMarkSeen: (post: BulletinPost) => void;
+  onShowReactionPeek: (
+    emoji: string,
+    names: string[],
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) => void;
+  onHideReactionPeek: () => void;
   getLatestState: () => PawPartyState;
 }) {
   const dialog = useDialog();
@@ -302,6 +420,8 @@ const BulletinPostCard = React.memo(function BulletinPostCard({
           myUserId={myUserId}
           getLatestState={getLatestState}
           onInteracted={markSeenNow}
+          onShowPeek={onShowReactionPeek}
+          onHidePeek={onHideReactionPeek}
         />
         <TouchableOpacity
           style={[
@@ -874,6 +994,43 @@ export function GroupChatPane({
     [myRoomId, myUserId],
   );
 
+  const containerRef = useRef<View | null>(null);
+  const peekTokenRef = useRef(0);
+  const [reactionPeek, setReactionPeek] = useState<ReactionPeekState | null>(null);
+
+  const handleShowReactionPeek = useCallback(
+    (emoji: string, names: string[], x: number, y: number, w: number, h: number) => {
+      const token = ++peekTokenRef.current;
+      const container = containerRef.current;
+      if (!container) return;
+      container.measureInWindow((cx, cy, cw, ch) => {
+        if (peekTokenRef.current !== token) return;
+        setReactionPeek({
+          emoji,
+          names,
+          anchorX: x - cx + w / 2,
+          anchorY: y - cy,
+          anchorHeight: h,
+          containerWidth: cw || 360,
+          containerHeight: ch || 640,
+        });
+      });
+    },
+    [],
+  );
+
+  const handleHideReactionPeek = useCallback(() => {
+    peekTokenRef.current += 1;
+    setReactionPeek(null);
+  }, []);
+
+  useEffect(() => {
+    if (!isActive) {
+      peekTokenRef.current += 1;
+      setReactionPeek(null);
+    }
+  }, [isActive]);
+
   const renderBulletinItem = useCallback(
     ({ item: post }: { item: BulletinPost }) => {
       const unread = getPostUnreadInfo(myRoomId, post, myUserId, optimistic.hiddenCommentIds);
@@ -890,6 +1047,8 @@ export function GroupChatPane({
           unreadCommentKey={unread.unreadCommentKey}
           unreadTotal={unread.total}
           onMarkSeen={handleMarkCardSeen}
+          onShowReactionPeek={handleShowReactionPeek}
+          onHideReactionPeek={handleHideReactionPeek}
           getLatestState={getLatestState}
         />
       );
@@ -903,6 +1062,8 @@ export function GroupChatPane({
       optimistic.pendingRepliesByPost,
       chatSeenVer,
       handleMarkCardSeen,
+      handleShowReactionPeek,
+      handleHideReactionPeek,
       getLatestState,
     ],
   );
@@ -1051,7 +1212,7 @@ export function GroupChatPane({
   );
 
   return (
-    <View style={{ flex: 1 }}>
+    <View ref={containerRef} collapsable={false} style={{ flex: 1 }}>
       {/* Top Status Composer — Theme-Aware Bulletin Board Input */}
       <View
         style={{
@@ -1216,6 +1377,7 @@ export function GroupChatPane({
         extraData={chatSeenVer}
         viewabilityConfig={viewabilityConfig}
         onViewableItemsChanged={onViewableItemsChanged}
+        onScrollBeginDrag={handleHideReactionPeek}
         style={{ flex: 1 }}
         contentContainerStyle={[styles.pad, { paddingTop: 10, paddingBottom: 68 }]}
         keyboardShouldPersistTaps="handled"
@@ -1227,6 +1389,80 @@ export function GroupChatPane({
         ListHeaderComponent={listHeader}
         ListEmptyComponent={listEmpty}
       />
+
+      {reactionPeek && (() => {
+        const showAbove = reactionPeek.anchorY >= 64;
+        const posVertical = showAbove
+          ? { bottom: Math.max(8, reactionPeek.containerHeight - reactionPeek.anchorY + 8) }
+          : { top: reactionPeek.anchorY + reactionPeek.anchorHeight + 8 };
+        const cw = reactionPeek.containerWidth;
+        const ratio = reactionPeek.anchorX / Math.max(1, cw);
+        const posHorizontal =
+          ratio < 0.35
+            ? {
+                left: Math.max(12, reactionPeek.anchorX - 24),
+                maxWidth: Math.min(260, cw - Math.max(12, reactionPeek.anchorX - 24) - 12),
+              }
+            : ratio > 0.65
+              ? {
+                  right: Math.max(12, cw - reactionPeek.anchorX - 24),
+                  maxWidth: Math.min(260, reactionPeek.anchorX + 24 - 12),
+                }
+              : {
+                  left: 12,
+                  right: 12,
+                  alignItems: 'center' as const,
+                };
+        const isCentered = ratio >= 0.35 && ratio <= 0.65;
+        const tooltipBg =
+          isDarkGlass || isCelestial ? 'rgba(14, 22, 44, 0.95)' : 'rgba(34, 26, 22, 0.93)';
+        const tooltipBorder =
+          isDarkGlass || isCelestial ? 'rgba(186, 214, 255, 0.38)' : 'rgba(255, 240, 224, 0.22)';
+        const tooltipText =
+          isDarkGlass || isCelestial ? '#F4F8FF' : '#FFFDF8';
+        return (
+          <View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                zIndex: 999,
+                elevation: 16,
+              },
+              posVertical,
+              posHorizontal,
+            ]}
+          >
+            <View
+              style={{
+                backgroundColor: tooltipBg,
+                borderWidth: 1,
+                borderColor: tooltipBorder,
+                borderRadius: 12,
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                maxWidth: isCentered ? Math.min(260, cw - 24) : undefined,
+                shadowColor: '#000000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.28,
+                shadowRadius: 8,
+                elevation: 14,
+              }}
+            >
+              <Text
+                style={{
+                  color: tooltipText,
+                  fontSize: 12,
+                  fontWeight: '700',
+                  lineHeight: 17,
+                }}
+              >
+                {reactionPeek.emoji}  {reactionPeek.names.join(isZh ? '、' : ', ')}
+              </Text>
+            </View>
+          </View>
+        );
+      })()}
     </View>
   );
 }

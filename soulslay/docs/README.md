@@ -38,6 +38,10 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.66 (Click-Enemy Full Inspection Popover: Enemy Info, Intent & Statuses)
+- **Click Enemy Body to Inspect (`CombatScreen.tsx`):** Clicking or tapping an enemy directly (when no card is selected) now opens the unified `InspectPopover` — matching the intent badge click, while preserving card targeting when a card is selected.
+- **Unified Enemy Details (`glossary.ts`, `OverlayScreens.tsx`, `styles.css`):** Both clicking the enemy and clicking its intent badge now show the enemy's standee art, tier/HP/Block vital bar, full intent explanation, all active status effects with stacks and descriptions, and any droppable spoil cards.
+
 ### Content v4.2.65 (Fog-Free Respawned Enemy Spotlights, 2× Sharper Standee Bases & Tighter Minion Base Proportions)
 - **Zero-Haze Respawned Enemy Spotlights (`WorldMapScreen.tsx`):** Added a crystal-clear `fogNodeClear` spotlight cutout inside `worldFogMask` centered directly on every discovered active combat node (`minion`, `elite`, `boss`), eliminating the twilight fog mist veil that previously made respawned enemies outside the Hero's immediate lantern circle look dim and blurry.
 - **2× Higher-Resolution Standee Bases (`standee_base_{hero,minion,elite,boss}.webp`):** Re-exported all 4 AI-illustrated cardboard standee bases at `512×256` (up from `256×128`) directly from the `1344×756` originals with exact 2× bbox alignment, eliminating upscaling blur on desktop/HiDPI screens.

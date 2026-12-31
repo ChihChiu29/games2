@@ -23,6 +23,21 @@ export interface GlossaryEntry {
   enemyArt?: string;
   /** Optional enemy display name subtitle. */
   enemyName?: string;
+  /** Optional enemy vital stats (HP, Block, Tier) shown in InspectPopover. */
+  enemyMeta?: {
+    tier: 'minion' | 'elite' | 'boss';
+    hp: number;
+    maxHp: number;
+    block: number;
+  };
+  /** Optional active status effects on an inspected enemy. */
+  enemyStatuses?: Array<{
+    id: StatusId;
+    title: string;
+    stacks: number;
+    body: string;
+    accent?: string;
+  }>;
   /** Optional droppable cards rendered as separate illustrated game cards ("Possible Spoils"). */
   dropCards?: CardDef[];
 }

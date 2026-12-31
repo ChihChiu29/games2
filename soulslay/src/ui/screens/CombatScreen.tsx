@@ -8,7 +8,7 @@ import {
 } from '../../engine/combat';
 import { areEnemyIntentsHidden } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
-import type { AttackVfxStyle, CardInstance, GameState, TargetType } from '../../engine/types';
+import type { AttackVfxStyle, CardInstance, EnemyInstance, GameState, StatusId, TargetType } from '../../engine/types';
 import {
   getBiomeStageSpec,
   getEnemyArt,
@@ -727,6 +727,48 @@ export function CombatScreen({
     }
   };
 
+  const inspectEnemy = (enemy: EnemyInstance) => {
+    const intent = enemy.currentIntent;
+    const dmgPreview = previewEnemyIntentDamage(combat, enemy, state);
+    const dropCards = (enemy.dropCardIds ?? [])
+      .map((cid) => registry.cards[cid])
+      .filter((cdef): cdef is NonNullable<typeof cdef> =>
+        Boolean(cdef && isCardInClassPool(state.classId, cdef)),
+      );
+    const entry = intentsHidden
+      ? {
+          title: `${enemy.name} — Hidden Intent`,
+          body: 'Blindfold Helm conceals this enemy’s intent.',
+          accent: '#b8a898',
+        }
+      : describeEnemyIntent(enemy.name, intent, dmgPreview);
+    const enemyStatuses = (Object.entries(enemy.statuses) as Array<[StatusId, number]>)
+      .filter(([, amt]) => amt !== 0)
+      .map(([id, stacks]) => {
+        const info = STATUS_GLOSSARY[id];
+        return {
+          id,
+          title: info?.title ?? id,
+          stacks,
+          body: info?.body ?? '',
+          accent: info?.accent,
+        };
+      });
+    onInspect({
+      ...entry,
+      enemyArt: getEnemyArt(enemy.defId),
+      enemyName: enemy.name,
+      enemyMeta: {
+        tier: enemy.tier,
+        hp: enemy.hp,
+        maxHp: enemy.maxHp,
+        block: enemy.block,
+      },
+      enemyStatuses: enemyStatuses.length > 0 ? enemyStatuses : undefined,
+      dropCards: dropCards.length > 0 ? dropCards : undefined,
+    });
+  };
+
   const handleEnemyClick = (enemyUid: string) => {
     setSelectedEnemyUid(enemyUid);
     if (selectedCardUid && !enemyTurnBusy) {
@@ -743,6 +785,11 @@ export function CombatScreen({
         onPlayCard(selectedCardUid, enemyUid);
         setSelectedCardUid(null);
       }
+      return;
+    }
+    const enemy = combat.enemies.find((e) => e.uid === enemyUid);
+    if (enemy && enemy.hp > 0) {
+      inspectEnemy(enemy);
     }
   };
 
@@ -1065,24 +1112,7 @@ export function CombatScreen({
                     data-testid={`intent-${enemy.defId}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      const dropCards = (enemy.dropCardIds ?? [])
-                        .map((cid) => registry.cards[cid])
-                        .filter((cdef): cdef is NonNullable<typeof cdef> =>
-                          Boolean(cdef && isCardInClassPool(state.classId, cdef)),
-                        );
-                      const entry = intentsHidden
-                        ? {
-                            title: `${enemy.name} — Hidden Intent`,
-                            body: 'Blindfold Helm conceals this enemy’s intent.',
-                            accent: '#b8a898',
-                          }
-                        : describeEnemyIntent(enemy.name, intent, dmgPreview);
-                      onInspect({
-                        ...entry,
-                        enemyArt: getEnemyArt(enemy.defId),
-                        enemyName: enemy.name,
-                        dropCards: dropCards.length > 0 ? dropCards : undefined,
-                      });
+                      inspectEnemy(enemy);
                     }}
                   >
                     {intentsHidden ? (

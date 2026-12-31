@@ -1040,8 +1040,40 @@ export function InspectPopover({
             </div>
           )}
           <div className="lore-artifact-title">{entry.title}</div>
+          {entry.enemyMeta && (
+            <div className="lore-enemy-meta" data-testid="inspect-enemy-meta">
+              <span className={`lore-enemy-tier tier-${entry.enemyMeta.tier}`}>
+                {entry.enemyMeta.tier === 'boss'
+                  ? 'Boss'
+                  : entry.enemyMeta.tier === 'elite'
+                    ? 'Elite'
+                    : 'Enemy'}
+              </span>
+              <span className="lore-enemy-hp">
+                HP {entry.enemyMeta.hp}/{entry.enemyMeta.maxHp}
+              </span>
+              {entry.enemyMeta.block > 0 && (
+                <span className="lore-enemy-block">Block {entry.enemyMeta.block}</span>
+              )}
+            </div>
+          )}
           <div className="lore-artifact-slash" aria-hidden="true" />
           <p className="lore-artifact-body">{entry.body}</p>
+          {entry.enemyStatuses && entry.enemyStatuses.length > 0 && (
+            <div className="lore-enemy-statuses" data-testid="inspect-enemy-statuses">
+              {entry.enemyStatuses.map((st) => (
+                <div key={st.id} className="lore-enemy-status-row">
+                  <span
+                    className="lore-enemy-status-tag"
+                    style={st.accent ? { color: st.accent, borderColor: `${st.accent}66` } : undefined}
+                  >
+                    {st.title} {st.stacks}
+                  </span>
+                  <span className="lore-enemy-status-desc">{st.body}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {dropCards.length > 0 && (

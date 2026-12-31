@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSkin, PawPartyState } from '../types';
@@ -35,33 +36,77 @@ let version = 0;
 const listeners = new Set<() => void>();
 const pendingNativePokes: Record<string, number> = {};
 let pokeFlushTimer: ReturnType<typeof setTimeout> | null = null;
-const POKE_NATIVE_FLUSH_MS = 260;
+let pokeDripTimer: ReturnType<typeof setTimeout> | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const POKE_NATIVE_IDLE_MS = 450;
+const POKE_DRIP_INTERVAL_MS = 40;
+const PERSIST_DEBOUNCE_MS = 350;
+
+function runDripStep(): void {
+  pokeDripTimer = null;
+  const ids = Object.keys(pendingNativePokes);
+  for (const id of ids) {
+    const remaining = pendingNativePokes[id] ?? 0;
+    if (remaining <= 0) {
+      delete pendingNativePokes[id];
+      continue;
+    }
+    if (remaining === 1) {
+      delete pendingNativePokes[id];
+    } else {
+      pendingNativePokes[id] = remaining - 1;
+    }
+    PawPartyBridge.pokePet(id);
+    // Yield back to the JS event loop between native pokes so closing a dialog
+    // or tapping any button NEVER waits behind a burst of native bridge calls.
+    if (Object.keys(pendingNativePokes).length > 0) {
+      pokeDripTimer = setTimeout(runDripStep, POKE_DRIP_INTERVAL_MS);
+    }
+    return;
+  }
+}
 
 /**
- * Flush any queued native pokePet() calls so every counted tap is persisted to
- * Kotlin/Firestore without causing a full-state bridge re-render storm mid-tap.
+ * Flush any queued native pokePet() calls cleanly in the background.
+ * - Default (non-blocking): drips one poke per tick so UI touches (e.g. closing
+ *   PetCareDialog immediately after rapid taps) are NEVER blocked.
+ * - `immediate = true` (used right before feedPet for strict ordering, or on
+ *   AppState background/inactive): sends synchronously for `petId` (or all pets
+ *   when `petId` is omitted).
  */
-export function flushPendingPokes(petId?: string): void {
-  if (pokeFlushTimer && !petId) {
-    clearTimeout(pokeFlushTimer);
-    pokeFlushTimer = null;
-  }
-  const ids = petId
-    ? pendingNativePokes[petId]
-      ? [petId]
-      : []
-    : Object.keys(pendingNativePokes);
-  for (const id of ids) {
-    const count = pendingNativePokes[id] ?? 0;
-    if (count <= 0) continue;
-    delete pendingNativePokes[id];
-    for (let i = 0; i < count; i++) {
-      PawPartyBridge.pokePet(id);
+export function flushPendingPokes(petId?: string, immediate = false): void {
+  if (immediate) {
+    const ids = petId
+      ? pendingNativePokes[petId]
+        ? [petId]
+        : []
+      : Object.keys(pendingNativePokes);
+    for (const id of ids) {
+      const count = pendingNativePokes[id] ?? 0;
+      if (count <= 0) continue;
+      delete pendingNativePokes[id];
+      for (let i = 0; i < count; i++) {
+        PawPartyBridge.pokePet(id);
+      }
     }
+    if (Object.keys(pendingNativePokes).length === 0) {
+      if (pokeFlushTimer) {
+        clearTimeout(pokeFlushTimer);
+        pokeFlushTimer = null;
+      }
+      if (pokeDripTimer) {
+        clearTimeout(pokeDripTimer);
+        pokeDripTimer = null;
+      }
+    }
+    return;
   }
-  if (pokeFlushTimer && Object.keys(pendingNativePokes).length === 0) {
+  if (pokeFlushTimer) {
     clearTimeout(pokeFlushTimer);
     pokeFlushTimer = null;
+  }
+  if (!pokeDripTimer && Object.keys(pendingNativePokes).length > 0) {
+    pokeDripTimer = setTimeout(runDripStep, 60);
   }
 }
 
@@ -69,8 +114,10 @@ function schedulePokeFlush(): void {
   if (pokeFlushTimer) clearTimeout(pokeFlushTimer);
   pokeFlushTimer = setTimeout(() => {
     pokeFlushTimer = null;
-    flushPendingPokes();
-  }, POKE_NATIVE_FLUSH_MS);
+    if (!pokeDripTimer && Object.keys(pendingNativePokes).length > 0) {
+      runDripStep();
+    }
+  }, POKE_NATIVE_IDLE_MS);
 }
 
 function notifyAll() {
@@ -93,7 +140,7 @@ export function todayTwString(nowMs: number = Date.now()): string {
   return `${y}-${m}-${d}`;
 }
 
-function persistSoon() {
+function persistNow() {
   if (!PlatformBridge.isAvailable()) return;
   try {
     const now = Date.now();
@@ -115,6 +162,31 @@ function persistSoon() {
     // ignore storage errors
   }
 }
+
+function flushPersistNow() {
+  if (!persistTimer) return;
+  clearTimeout(persistTimer);
+  persistTimer = null;
+  persistNow();
+}
+
+function persistSoon() {
+  if (!PlatformBridge.isAvailable()) return;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persistNow();
+  }, PERSIST_DEBOUNCE_MS);
+}
+
+// Flush debounced KV overlay & any undripped native pokes immediately if the app
+// backgrounds or goes inactive so no rapid-tap hearts are ever lost on swipe-close.
+AppState?.addEventListener?.('change', nextState => {
+  if (nextState !== 'active') {
+    flushPersistNow();
+    flushPendingPokes(undefined, true);
+  }
+});
 
 async function ensureHydrated() {
   if (hydrated || hydrating) return;
@@ -367,7 +439,7 @@ export function feedPetUnified(
   persistSoon();
 
   // Flush any queued pokes first so native ordering matches local overlay
-  flushPendingPokes(petId);
+  flushPendingPokes(petId, true);
   // Fire native persistence in background (never blocks UI)
   PawPartyBridge.feedPet(petId, foodId);
 

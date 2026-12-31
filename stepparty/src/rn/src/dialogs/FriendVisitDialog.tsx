@@ -101,12 +101,17 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
     }, 220);
   };
 
+  const handleClose = () => {
+    stopCheerAnimation();
+    onClose();
+  };
+
   return (
     <AppDialog
       icon="🐾"
       title={t3(lang, `Visiting ${friend.displayName}'s Pet`, `拜訪 ${friend.displayName} 的夥伴`, `${friend.displayName}님의 펫 방문`)}
       subtitle={`👣 ${fmtNum(friend.weeklySteps)} ${t3(lang, 'weekly score', '本週分數', '주간 점수')}${(friend.walkStreak ?? 0) > 0 ? ` · 🔥 ${friend.walkStreak}d` : ''}`}
-      onClose={onClose}
+      onClose={handleClose}
       centerBody
       footer={
         <View style={{ gap: 8 }}>

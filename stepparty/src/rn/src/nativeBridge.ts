@@ -97,14 +97,36 @@ export const PawPartyBridge = {
   },
   subscribeState: (cb: (state: PawPartyState) => void) => {
     if (!emitter) return () => {};
-    const sub = emitter.addListener('PawPartyStateChanged', (raw: string) => {
+    // Coalesce rapid bursts of PawPartyStateChanged (e.g. queued native pokePet flushes)
+    // so only the latest snapshot is JSON.parsed & rendered per frame, keeping touch
+    // handling (like closing a dialog immediately after rapid taps) 100% responsive.
+    let pendingRaw: string | null = null;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flush = () => {
+      flushTimer = null;
+      const raw = pendingRaw;
+      pendingRaw = null;
+      if (!raw) return;
       try {
         cb(JSON.parse(raw) as PawPartyState);
       } catch {
         // ignore malformed JSON
       }
+    };
+    const sub = emitter.addListener('PawPartyStateChanged', (raw: string) => {
+      pendingRaw = raw;
+      if (!flushTimer) {
+        flushTimer = setTimeout(flush, 16);
+      }
     });
-    return () => sub.remove();
+    return () => {
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      pendingRaw = null;
+      sub.remove();
+    };
   },
   checkOtaAvailable: async (currentVersion?: string, nativeVersionCode?: number): Promise<OtaCheckResult | null> => {
     if (Native?.checkOtaAvailable) {

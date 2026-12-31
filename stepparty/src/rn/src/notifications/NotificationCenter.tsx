@@ -23,20 +23,23 @@ interface ToastItem {
   message: string;
 }
 
-interface NotificationContextValue {
-  banners: BannerItem[];
-  currentToast: ToastItem | null;
+interface NotificationActionsValue {
   toast: (message: string, tone?: NotifyTone, durationMs?: number) => void;
   setBanner: (banner: BannerItem) => void;
   dismissBanner: (id: string) => void;
 }
 
-const NotificationContext = createContext<NotificationContextValue | null>(null);
+const NotificationActionsContext = createContext<NotificationActionsValue | null>(null);
+const ToastStateContext = createContext<ToastItem | null>(null);
+const BannerStateContext = createContext<BannerItem[]>([]);
 
 /**
  * Unified In-App Notification Library (design_principle.md §4):
  * - Tier 1: Toast (`notify.toast`) — ephemeral pill above bottom tab bar
  * - Tier 2: Global Top Banner (`notify.setBanner`) — actionable bar visible on ANY tab
+ *
+ * Actions live in a stable context so calling `notify.toast()` only re-renders
+ * `<ToastOverlay />` and NEVER re-renders App, tabs, or dialogs.
  */
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const [banners, setBanners] = useState<BannerItem[]>([]);
@@ -73,15 +76,19 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setBanners(prev => prev.filter(b => b.id !== id));
   }, []);
 
-  const value = useMemo(
-    () => ({ banners, currentToast, toast, setBanner, dismissBanner }),
-    [banners, currentToast, toast, setBanner, dismissBanner],
+  const actions = useMemo(
+    () => ({ toast, setBanner, dismissBanner }),
+    [toast, setBanner, dismissBanner],
   );
 
   return (
-    <NotificationContext.Provider value={value}>
-      {children}
-    </NotificationContext.Provider>
+    <NotificationActionsContext.Provider value={actions}>
+      <BannerStateContext.Provider value={banners}>
+        <ToastStateContext.Provider value={currentToast}>
+          {children}
+        </ToastStateContext.Provider>
+      </BannerStateContext.Provider>
+    </NotificationActionsContext.Provider>
   );
 }
 
@@ -91,7 +98,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
  * behind Android's Modal window).
  */
 export function ToastOverlay({ inModal = false }: { inModal?: boolean }) {
-  const { currentToast } = useNotify();
+  const currentToast = useContext(ToastStateContext);
   if (!currentToast) return null;
   return (
     <View pointerEvents="none" style={[notifyStyles.toastWrap, inModal && { bottom: 28 }]}>
@@ -116,8 +123,8 @@ export function ToastOverlay({ inModal = false }: { inModal?: boolean }) {
   );
 }
 
-export function useNotify(): NotificationContextValue {
-  const ctx = useContext(NotificationContext);
+export function useNotify(): NotificationActionsValue {
+  const ctx = useContext(NotificationActionsContext);
   if (!ctx) throw new Error('useNotify must be used inside NotificationProvider');
   return ctx;
 }
@@ -201,7 +208,8 @@ function BannerMarqueeText({ text, style }: { text: string; style: (TextStyle | 
  *   `ellipsizeMode="tail"` so they NEVER cause a 36px full-screen layout shift or clip mid-glyph.
  */
 export function GlobalBannerSlot() {
-  const { banners, dismissBanner } = useNotify();
+  const banners = useContext(BannerStateContext);
+  const { dismissBanner } = useNotify();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {

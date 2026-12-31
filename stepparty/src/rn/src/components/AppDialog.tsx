@@ -145,6 +145,7 @@ export function AppDialog({
           {dismissible && onClose && (
             <TouchableOpacity
               accessibilityLabel="Close"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={onClose}
               style={[
                 dialogStyles.closeBtn,

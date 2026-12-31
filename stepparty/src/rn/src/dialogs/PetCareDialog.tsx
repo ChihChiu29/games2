@@ -38,6 +38,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const popAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHapticMsRef = useRef(0);
   const [popText, setPopText] = useState<string>('');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
   usePetCareVersion();
@@ -163,12 +164,17 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
     }, 220);
   };
 
+  const handleClose = () => {
+    stopCheerAnimation();
+    onClose();
+  };
+
   return (
     <AppDialog
       icon="🐾"
       title={displayName}
       subtitle={`${rarityLabel} ${pet.stars}`.trim()}
-      onClose={onClose}
+      onClose={handleClose}
       centerBody
       footer={
         <View style={{ gap: 8 }}>
@@ -268,7 +274,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
             return;
           }
           triggerBounce(`+${res.gained.toFixed(2)}♥`);
-          if (PlatformBridge.isAvailable()) {
+          const nowMs = Date.now();
+          if (PlatformBridge.isAvailable() && nowMs - lastHapticMsRef.current >= 90) {
+            lastHapticMsRef.current = nowMs;
             PlatformBridge.haptics.trigger('light').catch(() => {});
           }
           const cute = isZh

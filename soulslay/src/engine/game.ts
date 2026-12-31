@@ -1371,6 +1371,19 @@ export function purifyCardAtShop(
   return state;
 }
 
+/**
+ * Computes generous Soul rewards for Blood Offering events (~10x current attribute level-up cost,
+ * rounded cleanly to the nearest 10) so trading HP for Souls feels truly rewarding at every level.
+ */
+export function computeEventSoulReward(
+  state: Pick<GameState, 'level' | 'attributes'>,
+  opt?: { value?: number },
+): number {
+  const baseLevelCost = getAttributeLevelUpCost(state.level, 'vitality', state.attributes.vitality);
+  const scaled = Math.round((baseLevelCost * 10) / 10) * 10;
+  return Math.max(opt?.value ?? 180, scaled);
+}
+
 export function chooseEventOption(
   prevState: GameState,
   optionId: string,
@@ -1388,7 +1401,7 @@ export function chooseEventOption(
 
   switch (opt.effectKind) {
     case 'gain_souls_lose_hp': {
-      const souls = opt.value ?? 120;
+      const souls = computeEventSoulReward(state, opt);
       const loss = Math.min(state.hp - 1, Math.round(state.maxHp * 0.2));
       state.hp -= loss;
       state.souls += souls;

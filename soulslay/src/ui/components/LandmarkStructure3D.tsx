@@ -68,17 +68,18 @@ const POI_PROP_META: Record<
   'bonfire' | 'shop' | 'event' | 'treasure',
   { src: string; h: number; defaultBaseW: number; minBaseW: number; maxBaseW: number }
 > = {
-  bonfire: { src: './art/prop_bonfire.webp', h: 50, defaultBaseW: 48, minBaseW: 42, maxBaseW: 68 },
-  shop: { src: './art/prop_shop_tent.webp', h: 48, defaultBaseW: 52, minBaseW: 44, maxBaseW: 72 },
-  event: { src: './art/prop_shrine.webp', h: 48, defaultBaseW: 44, minBaseW: 36, maxBaseW: 60 },
-  treasure: { src: './art/prop_chest.webp', h: 32, defaultBaseW: 36, minBaseW: 30, maxBaseW: 50 },
+  bonfire: { src: './art/prop_bonfire.webp', h: 56, defaultBaseW: 54, minBaseW: 46, maxBaseW: 74 },
+  shop: { src: './art/prop_shop_tent.webp', h: 56, defaultBaseW: 58, minBaseW: 50, maxBaseW: 78 },
+  event: { src: './art/prop_shrine.webp', h: 58, defaultBaseW: 50, minBaseW: 42, maxBaseW: 68 },
+  treasure: { src: './art/prop_chest.webp', h: 40, defaultBaseW: 42, minBaseW: 36, maxBaseW: 58 },
 };
 
 /**
- * Renders a True Physical Layered Cardboard cutout standee + foot-fitted cardboard base for interactive friendly POIs
- * (Bonfire, Merchant Pavilion Tent, Runic Shrine Obelisk, Gilded Treasure Chest) in Gaming Mode.
+ * Renders a True Physical Layered Cardboard cutout standee + foot-fitted cardboard base + soft AO ground shadow
+ * for interactive friendly POIs (Bonfire, Merchant Pavilion Tent, Runic Shrine Obelisk, Gilded Treasure Chest).
+ * Applies opacity directly to leaf elements (NEVER parent <g>) to avoid Chromium SVG saveLayer rasterization blur.
  */
-export function PoiStructure3D({ node }: { node: MapNode }) {
+export function PoiStructure3D({ node, opacity = 1 }: { node: MapNode; opacity?: number }) {
   if (
     node.type !== 'bonfire' &&
     node.type !== 'shop' &&
@@ -96,11 +97,17 @@ export function PoiStructure3D({ node }: { node: MapNode }) {
     meta.maxBaseW,
     2.8,
   );
+  const effectiveOpacity = node.type === 'bonfire' && !node.lit ? opacity * 0.72 : opacity;
   return (
-    <g
-      className="map-standee-25d"
-      opacity={node.type === 'bonfire' && !node.lit ? 0.72 : 1}
-    >
+    <g className="map-standee-25d">
+      <ellipse
+        cx="0"
+        cy={4}
+        rx={place.baseW * 0.48}
+        ry={place.baseH * 0.36}
+        fill="url(#heroGroundShadow)"
+        opacity={effectiveOpacity}
+      />
       <image
         href="./art/standee_base_minion.webp"
         x={place.baseX}
@@ -108,6 +115,7 @@ export function PoiStructure3D({ node }: { node: MapNode }) {
         width={place.baseW}
         height={place.baseH}
         preserveAspectRatio="xMidYMid meet"
+        opacity={effectiveOpacity}
       />
       <image
         href={meta.src}
@@ -116,6 +124,7 @@ export function PoiStructure3D({ node }: { node: MapNode }) {
         width={place.spriteW}
         height={place.spriteH}
         preserveAspectRatio="xMidYMax meet"
+        opacity={effectiveOpacity}
       />
     </g>
   );

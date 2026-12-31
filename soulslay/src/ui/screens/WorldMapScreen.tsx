@@ -587,27 +587,13 @@ export function WorldMapScreen({
     [allNodes],
   );
 
-  const sortedStaticDepthItems = useMemo(() => {
-    const items: Array<
-      | { kind: 'structure'; y: number; key: string; el: React.ReactElement }
-      | { kind: 'node'; y: number; key: string; node: MapNode }
-    > = [];
-    if (!isOverview) {
-      for (const prop of CONTINENT_3D_STRUCTURES) {
-        items.push({
-          kind: 'structure',
-          y: prop.y,
-          key: prop.id,
-          el: <ArchitecturalStructure3D key={prop.id} prop={prop} />,
-        });
-      }
-    }
-    for (const node of visibleNodes) {
-      items.push({ kind: 'node', y: node.y, key: node.id, node });
-    }
-    items.sort((a, b) => a.y - b.y);
-    return items;
-  }, [isOverview, visibleNodes]);
+  // Pre-sorted monumental regional landmarks (rendered beneath Fog of War so undiscovered backdrops stay hidden)
+  const sortedLandmarkStructures = useMemo(() => {
+    if (isOverview) return [];
+    return [...CONTINENT_3D_STRUCTURES]
+      .sort((a, b) => a.y - b.y)
+      .map((prop) => <ArchitecturalStructure3D key={prop.id} prop={prop} />);
+  }, [isOverview]);
 
   // Memoize static explored Fog-of-War cutout circles (twilight veil so explored paths stay moody while live lantern glows brightly)
   const staticExploredFogCircles = useMemo(
@@ -873,24 +859,6 @@ export function WorldMapScreen({
                   <rect x={fogX} y={fogY} width={fogW} height={fogH} fill="white" />
                   <g>
                     {staticExploredFogCircles}
-                    {!isOverview &&
-                      visibleNodes.map((n) => (
-                        <circle
-                          key={`clear_${n.id}`}
-                          cx={n.x}
-                          cy={n.y - 14}
-                          r={
-                            n.type === 'boss'
-                              ? 96
-                              : n.type === 'elite'
-                                ? 84
-                                : n.type === 'minion'
-                                  ? 74
-                                  : 62
-                          }
-                          fill="url(#fogNodeClear)"
-                        />
-                      ))}
                     <circle
                       cx={heroPos.x}
                       cy={heroPos.y}
@@ -957,13 +925,99 @@ export function WorldMapScreen({
               );
             })}
 
-          {/* Unified Y-Sorted 2.5D Depth Layer: Pre-sorted Structures + POIs with O(log N) Hero insertion */}
+          {/* Monumental Regional Backdrop Architecture (beneath Fog of War so unexplored regions remain shrouded) */}
+          {sortedLandmarkStructures}
+
+          {/* Glowing Spectral Mist Barriers at Locked Region Passes */}
+          {lockedGateBarriers.map((b) => (
+            <g key={b.id} pointerEvents="none" data-testid={`mist-barrier-${b.id}`}>
+              <line
+                x1={b.x1}
+                y1={b.y1}
+                x2={b.x2}
+                y2={b.y2}
+                stroke="rgba(168, 107, 245, 0.32)"
+                strokeWidth={isOverview ? 26 : 18}
+                strokeLinecap="round"
+              />
+              <line
+                x1={b.x1}
+                y1={b.y1}
+                x2={b.x2}
+                y2={b.y2}
+                stroke="rgba(224, 200, 255, 0.78)"
+                strokeWidth={isOverview ? 8 : 5}
+                strokeDasharray="10 7"
+                strokeLinecap="round"
+              />
+              <polygon
+                points={`${b.mx},${b.my - 9} ${b.mx + 8},${b.my} ${b.mx},${b.my + 9} ${b.mx - 8},${b.my}`}
+                fill="#2b1444"
+                stroke="#e9d5ff"
+                strokeWidth="2"
+              />
+              {!isOverview && (
+                <text
+                  x={b.mx}
+                  y={b.my - 14}
+                  textAnchor="middle"
+                  fill="#f3e8ff"
+                  fontSize="10.5"
+                  fontFamily="var(--font-display)"
+                  fontWeight={800}
+                  stroke="rgba(20, 10, 32, 0.92)"
+                  strokeWidth="3"
+                  paintOrder="stroke"
+                >
+                  SEALED · {b.bossName}
+                </text>
+              )}
+            </g>
+          ))}
+
+          {/* Viewport-Scoped Fog of War Overlay (rendered BELOW discovered nodes & Hero so every discovered/respawned icon is 100% crystal clear!) */}
+          {!isDev && (() => {
+            const fogX = Math.max(0, Math.floor(vx - 80));
+            const fogY = Math.max(0, Math.floor(vy - 80));
+            const fogW = Math.min(WORLD_WIDTH - fogX, Math.ceil(vw + 160));
+            const fogH = Math.min(WORLD_HEIGHT - fogY, Math.ceil(vh + 160));
+            return (
+              <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="#191614"
+                  fillOpacity="0.88"
+                />
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="url(#worldFogBanks)"
+                  opacity="0.85"
+                />
+                <rect
+                  x={fogX}
+                  y={fogY}
+                  width={fogW}
+                  height={fogH}
+                  fill="url(#worldFogWisps)"
+                  opacity="0.68"
+                />
+              </g>
+            );
+          })()}
+
+          {/* Unified Y-Sorted 2.5D Depth Layer ABOVE Fog of War: Discovered POIs + Enemies + Hero (ZERO fog haze, ZERO group opacity saveLayer blur!) */}
           {(() => {
             let lo = 0;
-            let hi = sortedStaticDepthItems.length;
+            let hi = visibleNodes.length;
             while (lo < hi) {
               const mid = (lo + hi) >>> 1;
-              if (sortedStaticDepthItems[mid].y <= heroPos.y) lo = mid + 1;
+              if (visibleNodes[mid].y <= heroPos.y) lo = mid + 1;
               else hi = mid;
             }
             const heroInsertIdx = lo;
@@ -1020,18 +1074,12 @@ export function WorldMapScreen({
             );
 
             const rendered: React.ReactElement[] = [];
-            for (let i = 0; i <= sortedStaticDepthItems.length; i++) {
+            for (let i = 0; i <= visibleNodes.length; i++) {
               if (i === heroInsertIdx) {
                 rendered.push(heroEl);
               }
-              if (i === sortedStaticDepthItems.length) break;
-              const item = sortedStaticDepthItems[i];
-              if (item.kind === 'structure') {
-                rendered.push(item.el);
-                continue;
-              }
-
-              const node = item.node;
+              if (i === visibleNodes.length) break;
+              const node = visibleNodes[i];
               const isDefeatedCombat =
                 (node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && !node.active;
               const isClearedFriendly =
@@ -1040,6 +1088,7 @@ export function WorldMapScreen({
               const isLocked = Boolean(
                 node.lockedByBossId && !state.map.nodes[node.lockedByBossId]?.cleared,
               );
+              const nodeOpacity = isInactiveCleared ? 0.42 : isLocked ? 0.55 : 1;
               const hasBloodstain = state.bloodstain?.nodeId === node.id;
               const distToHero = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
               const isNearbyFriendly = nearbyInteractable?.id === node.id;
@@ -1123,7 +1172,6 @@ export function WorldMapScreen({
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
                   style={{ cursor: 'pointer' }}
-                  opacity={isInactiveCleared ? 0.38 : isLocked ? 0.55 : 1}
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
                   onClick={(e) => {
@@ -1136,7 +1184,12 @@ export function WorldMapScreen({
 
                   {/* Bonfire Warm Ember Aura */}
                   {node.type === 'bonfire' && node.lit && (
-                    <circle r={radius + 18 * iconScale} fill="url(#bonfireInkGlow)" className="map-bonfire-flicker" />
+                    <circle
+                      r={radius + 18 * iconScale}
+                      fill="url(#bonfireInkGlow)"
+                      className="map-bonfire-flicker"
+                      opacity={nodeOpacity}
+                    />
                   )}
 
                   {/* Crisp Floor Halo for Nearby Interactable Friendly POIs (zero SVG filter blur) */}
@@ -1144,16 +1197,24 @@ export function WorldMapScreen({
                     <ellipse
                       cx="0"
                       cy="4"
-                      rx={30}
-                      ry={14}
+                      rx={34}
+                      ry={16}
                       fill="url(#poiInteractHalo)"
                       pointerEvents="none"
                     />
                   )}
 
-                  {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases for Enemies / Elites / Bosses, AND Paper Cardboard Props for Friendly POIs (zero CSS/SVG filters — transparency indicates cleared/done) */}
+                  {/* 2.5D Upright Cardboard Standees + Foot-Fitted Tabletop Bases + AO Ground Shadows (opacity on leaf elements ONLY — zero Chromium saveLayer blur!) */}
                   {showStandee && enemyPlace ? (
                     <g key="standee" className="map-standee-25d">
+                      <ellipse
+                        cx="0"
+                        cy={4}
+                        rx={enemyPlace.baseW * 0.48}
+                        ry={enemyPlace.baseH * 0.36}
+                        fill="url(#heroGroundShadow)"
+                        opacity={nodeOpacity}
+                      />
                       <image
                         href={enemyBaseArt}
                         x={enemyPlace.baseX}
@@ -1161,6 +1222,7 @@ export function WorldMapScreen({
                         width={enemyPlace.baseW}
                         height={enemyPlace.baseH}
                         preserveAspectRatio="xMidYMid meet"
+                        opacity={nodeOpacity}
                       />
                       <image
                         href={enemyArtPath}
@@ -1169,6 +1231,7 @@ export function WorldMapScreen({
                         width={enemyPlace.spriteW}
                         height={enemyPlace.spriteH}
                         preserveAspectRatio="xMidYMax meet"
+                        opacity={nodeOpacity}
                       />
                     </g>
                   ) : !isOverview &&
@@ -1176,12 +1239,10 @@ export function WorldMapScreen({
                       node.type === 'shop' ||
                       node.type === 'event' ||
                       node.type === 'treasure') ? (
-                    <g>
-                      <PoiStructure3D node={node} />
-                    </g>
+                    <PoiStructure3D node={node} opacity={nodeOpacity} />
                   ) : (
                     /* Borderless Hand-Inked Map Icon directly on Parchment (Overview Mode — crisp vector SVG, zero filter blur!) */
-                    <g transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`}>
+                    <g transform={`translate(${-iconSize / 2}, ${-iconSize / 2})`} opacity={nodeOpacity}>
                       <MapNodeGlyph
                         type={node.type}
                         size={iconSize}
@@ -1233,6 +1294,7 @@ export function WorldMapScreen({
                       stroke="rgba(244, 232, 208, 0.85)"
                       strokeWidth={isOverview ? '4' : '2.2'}
                       paintOrder="stroke"
+                      opacity={nodeOpacity}
                     >
                       {node.name}
                     </text>
@@ -1241,89 +1303,6 @@ export function WorldMapScreen({
               );
             }
             return rendered;
-          })()}
-
-          {/* Glowing Spectral Mist Barriers at Locked Region Passes */}
-          {lockedGateBarriers.map((b) => (
-            <g key={b.id} pointerEvents="none" data-testid={`mist-barrier-${b.id}`}>
-              <line
-                x1={b.x1}
-                y1={b.y1}
-                x2={b.x2}
-                y2={b.y2}
-                stroke="rgba(168, 107, 245, 0.32)"
-                strokeWidth={isOverview ? 26 : 18}
-                strokeLinecap="round"
-              />
-              <line
-                x1={b.x1}
-                y1={b.y1}
-                x2={b.x2}
-                y2={b.y2}
-                stroke="rgba(224, 200, 255, 0.78)"
-                strokeWidth={isOverview ? 8 : 5}
-                strokeDasharray="10 7"
-                strokeLinecap="round"
-              />
-              <polygon
-                points={`${b.mx},${b.my - 9} ${b.mx + 8},${b.my} ${b.mx},${b.my + 9} ${b.mx - 8},${b.my}`}
-                fill="#2b1444"
-                stroke="#e9d5ff"
-                strokeWidth="2"
-              />
-              {!isOverview && (
-                <text
-                  x={b.mx}
-                  y={b.my - 14}
-                  textAnchor="middle"
-                  fill="#f3e8ff"
-                  fontSize="10.5"
-                  fontFamily="var(--font-display)"
-                  fontWeight={800}
-                  stroke="rgba(20, 10, 32, 0.92)"
-                  strokeWidth="3"
-                  paintOrder="stroke"
-                >
-                  SEALED · {b.bossName}
-                </text>
-              )}
-            </g>
-          ))}
-
-          {/* Viewport-Scoped Fog of War Overlay (keeps GPU mask texture ~50x smaller on mobile — zero flicker/resume glitches) */}
-          {!isDev && (() => {
-            const fogX = Math.max(0, Math.floor(vx - 80));
-            const fogY = Math.max(0, Math.floor(vy - 80));
-            const fogW = Math.min(WORLD_WIDTH - fogX, Math.ceil(vw + 160));
-            const fogH = Math.min(WORLD_HEIGHT - fogY, Math.ceil(vh + 160));
-            return (
-              <g mask="url(#worldFogMask)" pointerEvents="none" data-testid="world-fog-overlay">
-                <rect
-                  x={fogX}
-                  y={fogY}
-                  width={fogW}
-                  height={fogH}
-                  fill="#191614"
-                  fillOpacity="0.88"
-                />
-                <rect
-                  x={fogX}
-                  y={fogY}
-                  width={fogW}
-                  height={fogH}
-                  fill="url(#worldFogBanks)"
-                  opacity="0.85"
-                />
-                <rect
-                  x={fogX}
-                  y={fogY}
-                  width={fogW}
-                  height={fogH}
-                  fill="url(#worldFogWisps)"
-                  opacity="0.68"
-                />
-              </g>
-            );
           })()}
         </svg>
       </div>

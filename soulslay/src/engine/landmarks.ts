@@ -60,41 +60,4 @@ export const CONTINENT_3D_STRUCTURES: ArchitecturalProp3D[] = [
   { id: 's3d_gl_cathedral', x: 2240, y: 1950, kind: 'cathedral', scale: 1.32 },
   { id: 's3d_gl_queen', x: 2164, y: 2178, kind: 'ruin_arch', scale: 1.04 },
   { id: 's3d_gl_landing', x: 2570, y: 2145, kind: 'watchtower', scale: 0.9 },
-
-  // Upright Decorative Cardboard Tabletop Standees (立绘) scattered across all 6 biomes
-  // Outskirts
-  { id: 'dec_ex_tree_1', x: 560, y: 2220, kind: 'tree_dead', scale: 0.94 },
-  { id: 'dec_ex_tomb_1', x: 1050, y: 2340, kind: 'tombstone', scale: 0.92 },
-  { id: 'dec_ex_fence_1', x: 760, y: 2060, kind: 'iron_fence', scale: 0.9 },
-  { id: 'dec_ex_torch_1', x: 1060, y: 1980, kind: 'torch_post', scale: 0.88 },
-  { id: 'dec_ex_tree_3', x: 1360, y: 1980, kind: 'tree_dead', scale: 0.9 },
-  { id: 'dec_ex_torch_2', x: 1240, y: 1520, kind: 'torch_post', scale: 0.86 },
-
-  // Overgrown Undercroft
-  { id: 'dec_un_pine_2', x: 1120, y: 1140, kind: 'pine_cluster', scale: 1.0 },
-  { id: 'dec_un_pine_3', x: 740, y: 900, kind: 'pine_cluster', scale: 1.04 },
-  { id: 'dec_un_tree_1', x: 1360, y: 960, kind: 'tree_dead', scale: 0.95 },
-  { id: 'dec_un_pine_5', x: 1320, y: 560, kind: 'pine_cluster', scale: 0.98 },
-  { id: 'dec_un_tomb_1', x: 1640, y: 860, kind: 'tombstone', scale: 0.9 },
-  { id: 'dec_un_pine_6', x: 1720, y: 520, kind: 'pine_cluster', scale: 1.02 },
-
-  // Sunken Cloister & Marsh
-  { id: 'dec_sc_tree_1', x: 2040, y: 1040, kind: 'tree_dead', scale: 0.92 },
-  { id: 'dec_sc_fence_1', x: 2400, y: 940, kind: 'iron_fence', scale: 0.88 },
-  { id: 'dec_sc_tomb_2', x: 2540, y: 1080, kind: 'tombstone', scale: 0.86 },
-
-  // Hive & Gloam Crags
-  { id: 'dec_hg_cairn_1', x: 3320, y: 560, kind: 'boulder_cairn', scale: 1.04 },
-  { id: 'dec_hg_cairn_2', x: 3920, y: 640, kind: 'boulder_cairn', scale: 1.08 },
-  { id: 'dec_hg_cairn_3', x: 3360, y: 960, kind: 'boulder_cairn', scale: 0.98 },
-  { id: 'dec_hg_tree_1', x: 3880, y: 1040, kind: 'tree_dead', scale: 0.92 },
-  { id: 'dec_hg_torch_1', x: 3760, y: 1340, kind: 'torch_post', scale: 0.88 },
-
-  // Beyond Citadel & Volcanic Kiln
-  { id: 'dec_bc_cairn_4', x: 3380, y: 1860, kind: 'boulder_cairn', scale: 1.0 },
-  { id: 'dec_bc_torch_2', x: 3560, y: 2140, kind: 'torch_post', scale: 0.9 },
-  { id: 'dec_bc_cairn_5', x: 4040, y: 2140, kind: 'boulder_cairn', scale: 1.04 },
-
-  // Glory Plateau Island
-  { id: 'dec_gl_torch_1', x: 2060, y: 2060, kind: 'torch_post', scale: 0.9 },
 ];

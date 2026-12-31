@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { ATTRIBUTE_META } from '../../engine/attributes';
+import { computeEventSoulReward } from '../../engine/game';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { CardInstance, EventOptionDef, GameState } from '../../engine/types';
@@ -509,11 +510,12 @@ function buildEventOptionPreviewItems(
   } else if (opt.effectKind === 'gain_souls_lose_hp') {
     const hpLoss = Math.max(1, Math.floor(state.maxHp * 0.2));
     const remainHp = Math.max(1, state.hp - hpLoss);
+    const soulsReward = computeEventSoulReward(state, opt);
     items.push({
       kind: 'glossary',
       entry: {
         title: 'Blood Offering',
-        body: `Costs ${hpLoss} HP (${state.hp} → ${remainHp} HP) to claim +${opt.value ?? 180} Souls.`,
+        body: `Costs ${hpLoss} HP (${state.hp} → ${remainHp} HP) to claim +${soulsReward} Souls (10× current level-up cost).`,
         sigilKey: 'bleed',
         accent: '#ff7b7b',
       },
@@ -575,7 +577,8 @@ function getEventOptionEffectLine(opt: EventOptionDef, state: GameState): { labe
   }
   if (opt.effectKind === 'gain_souls_lose_hp') {
     const hpLoss = Math.max(1, Math.floor(state.maxHp * 0.2));
-    return { label: `-${hpLoss} HP  ·  +${opt.value ?? 180} Souls`, tone: 'blood' };
+    const soulsReward = computeEventSoulReward(state, opt);
+    return { label: `-${hpLoss} HP  ·  +${soulsReward} Souls`, tone: 'blood' };
   }
   if (opt.effectKind === 'upgrade_random_card') {
     return { label: 'Upgrade 1 Card', tone: 'gold' };

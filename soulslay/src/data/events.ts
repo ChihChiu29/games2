@@ -7,7 +7,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'A cracked stone basin leaks pale flame. A whisper promises power to those who offer blood or memory.',
     glyph: '🕯',
     options: [
-      { id: 'blood_for_souls', label: 'Offer Blood (-20% HP)', description: 'Lose 20% Max HP, gain 180 Souls.', effectKind: 'gain_souls_lose_hp', value: 180 },
+      { id: 'blood_for_souls', label: 'Offer Blood (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'temper_blade', label: 'Temper a Card', description: 'Upgrade a random card in your deck for free.', effectKind: 'upgrade_random_card' },
       { id: 'pray_focus', label: 'Meditate on Insight', description: 'Permanently gain +1 Insight.', effectKind: 'gain_attribute_point', attribute: 'insight' },
     ],
@@ -31,7 +31,7 @@ export const EVENTS: Record<string, EventDef> = {
     options: [
       { id: 'neow_vit', label: 'Embrace Vitality', description: 'Permanently gain +1 Vitality (+Max HP).', effectKind: 'gain_attribute_point', attribute: 'vitality' },
       { id: 'neow_upg', label: 'Sharpen Memory', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
-      { id: 'neow_souls', label: 'Claim Drowned Souls', description: 'Lose 20% Max HP, gain 210 Souls.', effectKind: 'gain_souls_lose_hp', value: 210 },
+      { id: 'neow_souls', label: 'Claim Drowned Souls', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
     ],
   },
   living_wall: {
@@ -51,7 +51,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'Upon a pressure-plate pedestal gleams a heavy gilded reliquary humming with ancient Souls.',
     glyph: '🏆',
     options: [
-      { id: 'grab_idol', label: 'Snatch the Reliquary (-20% HP)', description: 'Dodge the boulder (-20% HP) and claim 260 Souls.', effectKind: 'gain_souls_lose_hp', value: 260 },
+      { id: 'grab_idol', label: 'Snatch the Reliquary (-20% HP)', description: 'Dodge the boulder (-20% HP) and claim 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'take_cursed', label: 'Pry Out the Gem Core', description: 'Claim a Relic, but suffer a Hollowing Curse.', effectKind: 'gain_relic_curse' },
       { id: 'leave', label: 'Leave It Be', description: 'Do not trigger the trap.', effectKind: 'leave' },
     ],
@@ -74,7 +74,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🟢',
     options: [
       { id: 'reach_in', label: 'Reach Inside', description: 'Claim a Relic, but gain a Hollowing Curse.', effectKind: 'gain_relic_curse' },
-      { id: 'scoop_souls', label: 'Siphon Soul Residue (-20% HP)', description: 'Lose 20% Max HP, gain 190 Souls.', effectKind: 'gain_souls_lose_hp', value: 190 },
+      { id: 'scoop_souls', label: 'Siphon Soul Residue (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'leave', label: 'Step Around It', description: 'Leave the ooze alone.', effectKind: 'leave' },
     ],
   },
@@ -107,7 +107,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🩸',
     options: [
       { id: 'might_oath', label: 'Swear the Blood Oath', description: 'Permanently gain +1 Might.', effectKind: 'gain_attribute_point', attribute: 'might' },
-      { id: 'sacrifice_hp', label: 'Shed Blood (-20% HP)', description: 'Lose 20% Max HP, gain 230 Souls.', effectKind: 'gain_souls_lose_hp', value: 230 },
+      { id: 'sacrifice_hp', label: 'Shed Blood (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'leave', label: 'Desecrate Nothing', description: 'Depart quietly.', effectKind: 'leave' },
     ],
   },
@@ -139,7 +139,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'Pale figures in aristocratic rags raise chalices of ember-wine beneath a shattered archway.',
     glyph: '🍷',
     options: [
-      { id: 'drink_blood', label: 'Share the Chalice (-20% HP)', description: 'Lose 20% Max HP, gain 250 Souls.', effectKind: 'gain_souls_lose_hp', value: 250 },
+      { id: 'drink_blood', label: 'Share the Chalice (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'accept_gift', label: 'Accept a Crimson Relic', description: 'Gain a Relic, but add a Hollowing Curse.', effectKind: 'gain_relic_curse' },
       { id: 'leave', label: 'Refuse the Invitation', description: 'Step back into the mist.', effectKind: 'leave' },
     ],
@@ -151,7 +151,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🌸',
     options: [
       { id: 'i_am_awake', label: 'Awaken the Past', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
-      { id: 'i_am_rich', label: 'Claim the Hoard (-20% HP)', description: 'Lose 20% Max HP, gain 320 Souls.', effectKind: 'gain_souls_lose_hp', value: 320 },
+      { id: 'i_am_rich', label: 'Claim the Hoard (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'i_am_healthy', label: 'Mend the Flesh', description: 'Restore your HP to full.', effectKind: 'heal_full' },
     ],
   },
@@ -217,7 +217,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🌟',
     options: [
       { id: 'align_stars', label: 'Align the Spheres', description: 'Permanently gain +1 Endurance.', effectKind: 'gain_attribute_point', attribute: 'endurance' },
-      { id: 'harvest_stardust', label: 'Harvest Stardust (-20% HP)', description: 'Lose 20% Max HP, gain 240 Souls.', effectKind: 'gain_souls_lose_hp', value: 240 },
+      { id: 'harvest_stardust', label: 'Harvest Stardust (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'upgrade_card', label: 'Infuse a Card', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
     ],
   },

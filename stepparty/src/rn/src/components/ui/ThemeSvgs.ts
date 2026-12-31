@@ -608,3 +608,79 @@ export const SVG_SKETCH_NAV_TABS = `<svg xmlns="http://www.w3.org/2000/svg" view
   <!-- Cute dashed fountain-pen stitch rule below the tabs -->
   <path d="M 10,27 Q 90,23 180,26 Q 270,29 350,26" fill="none" stroke="#FF9EBB" stroke-width="1.4" stroke-dasharray="5,4" stroke-linecap="round"/>
 </svg>`;
+
+/* ============================================================================
+ * 6. CARVED RELIEF ('relief') — 阳刻 Sculpted Curvy White Plaster UI Ornaments
+ * ========================================================================== */
+
+/** 阳刻 curvy sculpted white plaster cloud-ribbon speech bubble with directional shadow. */
+export const SVG_RELIEF_SPEECH_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 36">
+  <defs>
+    <linearGradient id="rlSpFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F7F4EE"/>
+      <stop offset="100%" stop-color="#E4DED4"/>
+    </linearGradient>
+  </defs>
+  <!-- Layered directional drop shadow -->
+  <path d="M 14,19 C 8,10 18,4 46,6 C 102,10 162,2 218,6 C 244,8 254,13 250,21 C 246,29 224,31 190,28 C 138,34 86,27 42,30 C 16,32 8,27 14,19 Z" fill="#8C8377" fill-opacity="0.24" transform="translate(2.6,3.4)"/>
+  <path d="M 14,19 C 8,10 18,4 46,6 C 102,10 162,2 218,6 C 244,8 254,13 250,21 C 246,29 224,31 190,28 C 138,34 86,27 42,30 C 16,32 8,27 14,19 Z" fill="#9A9185" fill-opacity="0.34" transform="translate(1.2,1.8)"/>
+  <!-- Raised sculpted plaster bubble -->
+  <path d="M 14,19 C 8,10 18,4 46,6 C 102,10 162,2 218,6 C 244,8 254,13 250,21 C 246,29 224,31 190,28 C 138,34 86,27 42,30 C 16,32 8,27 14,19 Z" fill="url(#rlSpFace)" stroke="#C6BEB2" stroke-width="1.0"/>
+  <!-- Sunlit upper-left specular white ridge -->
+  <path d="M 18,12 C 26,6 54,6 98,9 C 148,12 192,4 234,8" fill="none" stroke="#FFFFFF" stroke-width="2.0" stroke-linecap="round" stroke-opacity="0.96"/>
+  <circle cx="11" cy="18" r="2.1" fill="#F9F7F3" stroke="#BEB6A9" stroke-width="0.6"/>
+</svg>`;
+
+/** 阳刻 curvy sculpted plaster ribbon plaque behind SectionHeader titles. */
+export const SVG_RELIEF_TITLE_RIBBON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 34">
+  <defs>
+    <linearGradient id="rlTitFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F7F4EE"/>
+      <stop offset="100%" stop-color="#E5DFD5"/>
+    </linearGradient>
+  </defs>
+  <path d="M 8,19 C 4,8 22,3 54,6 C 108,10 156,2 196,6 C 212,8 216,15 212,22 C 208,29 190,30 162,27 C 110,32 62,26 26,29 C 10,30 4,26 8,19 Z" fill="#8C8377" fill-opacity="0.24" transform="translate(2.6,3.4)"/>
+  <path d="M 8,19 C 4,8 22,3 54,6 C 108,10 156,2 196,6 C 212,8 216,15 212,22 C 208,29 190,30 162,27 C 110,32 62,26 26,29 C 10,30 4,26 8,19 Z" fill="#9A9185" fill-opacity="0.34" transform="translate(1.2,1.7)"/>
+  <path d="M 8,19 C 4,8 22,3 54,6 C 108,10 156,2 196,6 C 212,8 216,15 212,22 C 208,29 190,30 162,27 C 110,32 62,26 26,29 C 10,30 4,26 8,19 Z" fill="url(#rlTitFace)" stroke="#C5BDB0" stroke-width="1.0"/>
+  <path d="M 14,10 C 34,4 78,10 132,6 C 166,4 192,6 206,10" fill="none" stroke="#FFFFFF" stroke-width="2.0" stroke-linecap="round"/>
+  <circle cx="206" cy="17" r="2.2" fill="#946240" fill-opacity="0.72"/>
+</svg>`;
+
+/** Tiny 3D sculpted plaster swirl & bronze-pearl crest emblem for Relief headers. */
+export const SVG_RELIEF_CREST = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18">
+  <circle cx="10.2" cy="10.6" r="5.6" fill="#8C8377" fill-opacity="0.32"/>
+  <circle cx="9" cy="9" r="5.6" fill="#FAF8F4" stroke="#BEB6A8" stroke-width="1"/>
+  <path d="M 5.6,9 C 5.6,6.4 8.2,5.2 10.6,6.4 C 12.2,7.2 12.4,9.6 10.8,11 C 9.4,12.2 7.4,11.6 7.4,9.8" fill="none" stroke="#946240" stroke-width="1.35" stroke-linecap="round"/>
+  <circle cx="7.4" cy="7.0" r="1.4" fill="#FFFFFF"/>
+</svg>`;
+
+/** Sculpted 阳刻 plaster wave divider rule. */
+export const SVG_RELIEF_DIVIDER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 9">
+  <path d="M 3,5 C 24,1.5 46,8.5 70,5 C 94,1.5 116,8.5 137,5" fill="none" stroke="#9A9184" stroke-opacity="0.38" stroke-width="3.2" stroke-linecap="round" transform="translate(1,1.6)"/>
+  <path d="M 3,5 C 24,1.5 46,8.5 70,5 C 94,1.5 116,8.5 137,5" fill="none" stroke="#F8F5F0" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 3,5 C 24,1.5 46,8.5 70,5 C 94,1.5 116,8.5 137,5" fill="none" stroke="#FFFFFF" stroke-width="1.0" stroke-linecap="round" transform="translate(-0.5,-0.8)"/>
+  <circle cx="70" cy="4.8" r="2.2" fill="#946240" fill-opacity="0.72"/>
+</svg>`;
+
+/** Sweeping sculpted 阳刻 undulating white plaster wave dock for Relief bottom nav bar. */
+export const SVG_RELIEF_NAV_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80">
+  <defs>
+    <linearGradient id="rlNavFace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#F7F4EE"/>
+      <stop offset="100%" stop-color="#E6E0D6"/>
+    </linearGradient>
+  </defs>
+  <!-- Deep upward cast shadow separating the sculpted wave dock from the gallery wall -->
+  <path d="M -4,26 C 48,6 106,24 180,10 C 254,-2 312,24 364,12 L 364,80 L -4,80 Z" fill="#8A8175" fill-opacity="0.22" transform="translate(0,-3.5)"/>
+  <path d="M -4,26 C 48,6 106,24 180,10 C 254,-2 312,24 364,12 L 364,80 L -4,80 Z" fill="url(#rlNavFace)" stroke="#C8C0B4" stroke-width="1.2"/>
+  <!-- Sculpted raised plaster wave crest riding the top edge -->
+  <path d="M 4,24 C 54,7 110,24 180,11 C 250,-1 308,24 356,13" fill="none" stroke="#9B9285" stroke-opacity="0.32" stroke-width="6.5" stroke-linecap="round" transform="translate(1.5,2.6)"/>
+  <path d="M 4,24 C 54,7 110,24 180,11 C 250,-1 308,24 356,13" fill="none" stroke="#FAF8F4" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M 4,24 C 54,7 110,24 180,11 C 250,-1 308,24 356,13" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" transform="translate(-0.8,-1.3)"/>
+  <!-- Tiny sculpted 阳刻 plaster pearls along the wave crest -->
+  <circle cx="180" cy="11" r="2.6" fill="#FAF8F4" stroke="#B8AFA2" stroke-width="0.7"/>
+  <circle cx="179.2" cy="10.2" r="0.9" fill="#FFFFFF"/>
+</svg>`;

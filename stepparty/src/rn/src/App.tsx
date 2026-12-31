@@ -15,6 +15,7 @@ import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
 import {
   SVG_CELESTIAL_NAV_DOME,
   SVG_CELESTIAL_SKY,
+  SVG_RELIEF_NAV_WAVE,
   SVG_STAINED_BG,
   SVG_SKETCH_NAV_TABS,
   SVG_STAINED_NAV_ARCADE,
@@ -840,22 +841,24 @@ function PawPartyShell({
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <NativeGradient
-            colors={['#EFECE6', '#E8E3DB', '#EEEAE3', '#E4DFD6']}
+            colors={['#E2DDD4', '#D9D3C9', '#E0DBD1', '#D5CEC3']}
             angle={145}
-            noiseAlpha={0.04}
+            noiseAlpha={0.05}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
           <NativeSvg
             xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
-              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#C0B8AC" stroke-width="26" stroke-opacity="0.34" stroke-linecap="round" transform="translate(3,5)"/>
-              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#F4F1EB" stroke-width="22" stroke-linecap="round"/>
-              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-opacity="0.88" stroke-linecap="round" transform="translate(-2,-3)"/>
-              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#C4BCB0" stroke-width="18" stroke-opacity="0.28" stroke-linecap="round" transform="translate(2.5,4)"/>
-              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#F2EFE9" stroke-width="15" stroke-linecap="round"/>
-              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-opacity="0.78" stroke-linecap="round" transform="translate(-1.5,-2.5)"/>
+              <path d="M -24,46 C 52,8 118,108 202,64 C 272,26 318,86 384,42" fill="none" stroke="#9B9285" stroke-width="32" stroke-opacity="0.34" stroke-linecap="round" transform="translate(4,7)"/>
+              <path d="M -24,46 C 52,8 118,108 202,64 C 272,26 318,86 384,42" fill="none" stroke="#F4F1EB" stroke-width="26" stroke-linecap="round"/>
+              <path d="M -24,46 C 52,8 118,108 202,64 C 272,26 318,86 384,42" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-opacity="0.92" stroke-linecap="round" transform="translate(-2.5,-4)"/>
+              <path d="M -14,136 C 68,94 140,176 238,124 C 298,92 334,136 384,110" fill="none" stroke="#9F9689" stroke-width="24" stroke-opacity="0.30" stroke-linecap="round" transform="translate(3.5,5.5)"/>
+              <path d="M -14,136 C 68,94 140,176 238,124 C 298,92 334,136 384,110" fill="none" stroke="#EFECE5" stroke-width="19" stroke-linecap="round"/>
+              <path d="M -14,136 C 68,94 140,176 238,124 C 298,92 334,136 384,110" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-opacity="0.86" stroke-linecap="round" transform="translate(-2,-3)"/>
+              <circle cx="48" cy="24" r="5" fill="#F7F4EE" stroke="#BEB5A7" stroke-width="1"/>
+              <circle cx="312" cy="88" r="4" fill="#F7F4EE" stroke="#BEB5A7" stroke-width="1"/>
             </svg>`}
             scaleMode="cover"
-            style={{ position: 'absolute', top: 36, left: 0, right: 0, height: 260 }}
+            style={{ position: 'absolute', top: 30, left: 0, right: 0, height: 270 }}
           />
           <NativeSvg
             xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
@@ -1023,7 +1026,7 @@ function PawPartyShell({
       <View
         style={[
           styles.bottomBar,
-          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch') && {
+          (uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch' || uiTheme === 'relief') && {
             backgroundColor: 'transparent',
             borderWidth: 0,
             borderTopWidth: 0,
@@ -1035,7 +1038,7 @@ function PawPartyShell({
           },
         ]}
       >
-        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch') && (
+        {(uiTheme === 'ukiyoe' || uiTheme === 'celestial' || uiTheme === 'stained' || uiTheme === 'sketch' || uiTheme === 'relief') && (
           <View
             pointerEvents="none"
             style={{ position: 'absolute', top: -8, left: -4, right: -4, bottom: -2 }}
@@ -1048,7 +1051,9 @@ function PawPartyShell({
                     ? SVG_CELESTIAL_NAV_DOME
                     : uiTheme === 'stained'
                       ? SVG_STAINED_NAV_ARCADE
-                      : SVG_SKETCH_NAV_TABS
+                      : uiTheme === 'relief'
+                        ? SVG_RELIEF_NAV_WAVE
+                        : SVG_SKETCH_NAV_TABS
               }
               scaleMode="stretch"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}

@@ -404,11 +404,12 @@ function buildStyles(theme: UiTheme) {
             : isStained
               ? '#161824'
               : '#E9CFAF',
-    borderBottomColor: isRelief ? '#FFFFFF' : undefined,
-    borderRightColor: isRelief ? '#FFFFFF' : undefined,
-    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isRelief ? 8 : 10,
-    paddingHorizontal: 6,
+    borderBottomColor: isRelief ? '#AFA699' : undefined,
+    borderRightColor: isRelief ? '#BEB5A8' : undefined,
+    borderRadius: isUkiyoe ? 3 : isCelestial ? 4 : isStained ? 6 : isRelief ? 16 : 10,
+    paddingHorizontal: 7,
     paddingVertical: 2,
+    ...(isRelief ? { backgroundColor: '#FAF8F4', borderColor: '#FFFFFF', borderBottomWidth: 2, elevation: 2 } : {}),
   },
   versionPillText: {
     fontSize: 9.5,
@@ -430,12 +431,13 @@ function buildStyles(theme: UiTheme) {
     borderWidth: isUkiyoe || isStained ? 1.75 : 1.5,
     borderBottomWidth: isUkiyoe || isStained ? 3 : isDarkGlass ? 1.5 : 3,
     borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#1A2636' : isStained ? '#161824' : COLORS.border,
-    borderBottomColor: isRelief ? '#BDB5A8' : undefined,
-    borderRightColor: isRelief ? '#C9C1B5' : undefined,
-    borderRadius: isUkiyoe ? 4 : isCelestial ? 5 : isStained ? 8 : isRelief ? 11 : 14,
-    paddingHorizontal: 8,
+    borderBottomColor: isRelief ? '#ABA294' : undefined,
+    borderRightColor: isRelief ? '#B9B0A3' : undefined,
+    borderRadius: isUkiyoe ? 4 : isCelestial ? 5 : isStained ? 8 : isRelief ? 20 : 14,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     marginLeft: 4,
+    ...(isRelief ? { backgroundColor: '#FAF8F4', elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   iconPillText: {
     fontSize: 11,
@@ -718,7 +720,7 @@ function buildStyles(theme: UiTheme) {
                 : isClassic
                   ? '#FFFDF8'
                   : 'rgba(255, 253, 250, 0.52)',
-    borderRadius: isUkiyoe ? 4 : isStained ? 6 : isSketch ? 8 : isRelief ? 11 : 14,
+    borderRadius: isUkiyoe ? 4 : isStained ? 6 : isSketch ? 8 : isRelief ? 18 : 14,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1 : 1.25,
@@ -737,9 +739,10 @@ function buildStyles(theme: UiTheme) {
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.82)',
-    borderBottomColor: isRelief ? '#BDB5A8' : undefined,
-    borderRightColor: isRelief ? '#C9C1B5' : undefined,
+    borderBottomColor: isRelief ? '#ABA294' : undefined,
+    borderRightColor: isRelief ? '#B9B0A3' : undefined,
     borderBottomWidth: isRelief ? 2.5 : undefined,
+    ...(isRelief ? { backgroundColor: '#FAF8F4', elevation: 3, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 2 }, shadowOpacity: 0.24, shadowRadius: 3 } : {}),
   },
   reactionPillActive: {
     backgroundColor: isDarkGlass
@@ -963,26 +966,28 @@ function buildStyles(theme: UiTheme) {
   tileLabel: { fontSize: 10, fontWeight: '800', color: COLORS.espresso, textAlign: 'center', marginTop: 2 },
   heartText: { fontSize: 10, fontWeight: '800', color: isUkiyoe ? '#C83E2B' : isStained ? '#D62839' : COLORS.coral, marginTop: 2 },
   primaryBtn: {
-    backgroundColor: isRelief ? '#2C2623' : COLORS.coral,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 12 : 18,
+    backgroundColor: isRelief ? '#2A2522' : COLORS.coral,
+    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 24 : 18,
     paddingVertical: 11,
     alignItems: 'center',
     borderWidth: isStained ? 2.5 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 1.5 : 1,
-    borderColor: isRelief ? '#6E503D' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
+    borderColor: isRelief ? '#8C6248' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
     borderBottomWidth: isUkiyoe || isStained ? 3.5 : 4,
-    borderBottomColor: isRelief ? '#120F0D' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
-    borderRightWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 2 : 1,
-    borderRightColor: isRelief ? '#171311' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
+    borderBottomColor: isRelief ? '#100D0B' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
+    borderRightWidth: isUkiyoe || isStained ? 2.5 : isRelief ? 2.5 : 1,
+    borderRightColor: isRelief ? '#151210' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isCelestial ? '#EFE6CE' : isSketch ? '#483D6B' : '#E3593B',
+    ...(isRelief ? { elevation: 6, shadowColor: '#5C5248', shadowOffset: { width: 2, height: 4 }, shadowOpacity: 0.36, shadowRadius: 6 } : {}),
   },
   smallPrimaryBtn: {
-    backgroundColor: isRelief ? '#2C2623' : COLORS.coral,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 10 : 14,
+    backgroundColor: isRelief ? '#2A2522' : COLORS.coral,
+    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 20 : 14,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : isRelief ? 1.25 : 0,
-    borderColor: isRelief ? '#6E503D' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
+    borderColor: isRelief ? '#8C6248' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
     borderBottomWidth: isUkiyoe || isStained ? 3 : 3,
-    borderBottomColor: isRelief ? '#120F0D' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
+    borderBottomColor: isRelief ? '#100D0B' : isStained ? '#07070B' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.coralDark,
+    ...(isRelief ? { elevation: 4, shadowColor: '#5C5248', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.32, shadowRadius: 4 } : {}),
   },
   disabledBtn: { opacity: 0.45 },
   primaryBtnText: {
@@ -1038,11 +1043,12 @@ function buildStyles(theme: UiTheme) {
                 : isClassic
                   ? '#E9D6C0'
                   : 'rgba(255, 255, 255, 0.88)',
-    borderRightWidth: isRelief ? 2 : undefined,
-    borderRightColor: isRelief ? '#C8C0B4' : undefined,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 12 : 16,
+    borderRightWidth: isRelief ? 2.5 : undefined,
+    borderRightColor: isRelief ? '#B8AFA1' : undefined,
+    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 24 : 16,
     paddingVertical: 10,
     alignItems: 'center',
+    ...(isRelief ? { elevation: 5, shadowColor: '#7A7165', shadowOffset: { width: 2, height: 4 }, shadowOpacity: 0.30, shadowRadius: 5 } : {}),
   },
   outlineBtnText: { color: COLORS.espresso, fontWeight: '800', fontSize: 13 },
   input: {
@@ -1136,17 +1142,18 @@ function buildStyles(theme: UiTheme) {
     borderRightColor: isRelief ? '#FFFFFF' : undefined,
     margin: 12,
     marginBottom: 4,
-    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 14 : 20,
+    borderRadius: isUkiyoe ? 5 : isStained ? 8 : isSketch ? 12 : isRelief ? 22 : 20,
     padding: 4,
   },
-  subTabBtn: { flex: 1, paddingVertical: 8, borderRadius: isUkiyoe ? 3 : isStained ? 6 : isSketch ? 8 : isRelief ? 10 : 15, alignItems: 'center' },
+  subTabBtn: { flex: 1, paddingVertical: 8, borderRadius: isUkiyoe ? 3 : isStained ? 6 : isSketch ? 8 : isRelief ? 18 : 15, alignItems: 'center' },
   subTabActive: {
-    backgroundColor: isRelief ? '#F6F3EE' : isUkiyoe ? '#1A3B5D' : isStained ? '#1E5FD6' : isSketch ? '#FDE46B' : COLORS.coral,
-    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.25 : 0,
+    backgroundColor: isRelief ? '#FAF8F4' : isUkiyoe ? '#1A3B5D' : isStained ? '#1E5FD6' : isSketch ? '#FDE46B' : COLORS.coral,
+    borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 0,
     borderColor: isRelief ? '#FFFFFF' : isUkiyoe ? '#D49A2A' : isStained ? '#07070B' : isSketch ? '#483D6B' : 'transparent',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 2.5 : 2,
-    borderBottomColor: isRelief ? '#BDB5A8' : isUkiyoe ? '#10253B' : isStained ? '#07070B' : isSketch ? '#483D6B' : COLORS.coralDark,
-    borderRightColor: isRelief ? '#C8C0B4' : undefined,
+    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 2,
+    borderBottomColor: isRelief ? '#AFA699' : isUkiyoe ? '#10253B' : isStained ? '#07070B' : isSketch ? '#483D6B' : COLORS.coralDark,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.28, shadowRadius: 4 } : {}),
   },
   subTabText: { fontSize: 13, fontWeight: '800', color: COLORS.espresso },
   subTabTextActive: { color: isRelief ? '#231F1D' : isCelestial ? '#09080C' : isSketch ? '#352C52' : '#FAF3E3' },
@@ -1214,7 +1221,7 @@ function buildStyles(theme: UiTheme) {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 4,
-    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 11 : 18,
+    borderRadius: isUkiyoe ? 4 : isStained ? 7 : isSketch ? 10 : isRelief ? 20 : 18,
     borderWidth: isUkiyoe || isStained ? 1.5 : isSketch ? 1.5 : isRelief ? 1.5 : 1.25,
     borderColor: 'transparent',
   },
@@ -1222,7 +1229,7 @@ function buildStyles(theme: UiTheme) {
     backgroundColor: isDarkGlass
       ? 'rgba(255, 122, 104, 0.22)'
       : isRelief
-        ? '#E3DED5'
+        ? '#FAF8F4'
         : isUkiyoe
           ? '#C83E2B'
           : isStained
@@ -1235,7 +1242,7 @@ function buildStyles(theme: UiTheme) {
     borderColor: isDarkGlass
       ? 'rgba(255, 150, 134, 0.48)'
       : isRelief
-        ? '#BCB4A7'
+        ? '#FFFFFF'
         : isUkiyoe
           ? '#E3B34C'
           : isStained
@@ -1245,11 +1252,11 @@ function buildStyles(theme: UiTheme) {
               : isSketch
                 ? '#483D6B'
                 : 'rgba(255, 255, 255, 0.88)',
-    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 1.5 : 1.25,
+    borderBottomWidth: isUkiyoe || isStained ? 2.5 : isSketch ? 2.5 : isRelief ? 3 : 1.25,
     borderBottomColor: isDarkGlass
       ? 'rgba(255, 150, 134, 0.34)'
       : isRelief
-        ? '#FFFFFF'
+        ? '#AFA699'
         : isUkiyoe
           ? '#8E2618'
           : isStained
@@ -1259,7 +1266,8 @@ function buildStyles(theme: UiTheme) {
               : isSketch
                 ? '#483D6B'
                 : 'rgba(255, 255, 255, 0.88)',
-    borderRightColor: isRelief ? '#FFFFFF' : undefined,
+    borderRightColor: isRelief ? '#BDB4A7' : undefined,
+    ...(isRelief ? { elevation: 4, shadowColor: '#7A7165', shadowOffset: { width: 1, height: 3 }, shadowOpacity: 0.30, shadowRadius: 4 } : {}),
   },
   navBadge: {
     position: 'absolute',

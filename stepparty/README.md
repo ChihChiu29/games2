@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.109 (Instant OTA — Reborn Curvy 阳刻 Carved Relief Theme `relief`):**
+  - Completely redesigned the **Carved Relief (`🗿 Relief / 🗿 浮雕白板`)** theme from rectangular slabs into **curvy, organic, billowing 3D sculpted white plaster wave silhouettes** (`CardShapes.ts`) with 3-layer directional cast shadows, creamy alabaster gradients, crisp sunlit white crest rims, whipped-plaster curls, and sculpted pearl droplets across every card variant (`featured`, `self`, `goal`, `goalDone`, `default`, `mention`, `inset`).
+  - Replaced the flat progress bar with a **curvy 阳刻 sculpted plaster & burnished-bronze wave stream** (`ProgressBar.tsx`) topped by a 3D plaster pearl medallion.
+  - Added curvy 阳刻 SVG speech bubbles (`SVG_RELIEF_SPEECH_WAVE`), sculpted title ribbons & wave dividers (`SectionHeader.tsx`), an undulating sculpted plaster wave bottom nav dock (`SVG_RELIEF_NAV_WAVE`), deeper gallery-wall contrast (`App.tsx`), and raised pill-curved 阳刻 buttons, tabs, and pills with directional shadows (`theme.ts`).
 - **v4.38 (Native APK — Happy Eyeballs IPv4/IPv6 gRPC DNS Resolver):**
   - Added `HappyEyeballsDnsNameResolverProvider` (`com.stepparty.app.net`) registered in `PawPartyApplication.onCreate()` at gRPC `"dns"` priority `6` (wrapping gRPC's default `DnsNameResolverProvider`).
   - Fixes permanent offline loops (`Status{code=UNAVAILABLE, description=Channel shutdownNow invoked}`) on dual-stack Wi-Fi networks/extenders where IPv6 is advertised but silently blackholed: races IPv4 and IPv6 TCP connections in parallel (2.5s timeout), caches the winning family per Android `Network` (60s TTL, invalidated immediately on network switches via `ConnectivityManager.registerDefaultNetworkCallback`), and places the winning family first while keeping single-stack IPv6-only cellular networks (`NAT64`/`DNS64`) untouched.

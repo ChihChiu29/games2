@@ -6,6 +6,9 @@ import { NativeSvg } from './NativeVisuals';
 import {
   SVG_CELESTIAL_DIVIDER,
   SVG_GOLD_SPARKLE,
+  SVG_RELIEF_CREST,
+  SVG_RELIEF_DIVIDER,
+  SVG_RELIEF_TITLE_RIBBON,
   SVG_STAINED_DIVIDER,
   SVG_STAINED_GEM,
   SVG_UKIYOE_CREST,
@@ -46,9 +49,11 @@ export function SectionHeader({
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
   const isStained = theme === 'stained';
+  const isRelief = theme === 'relief';
   const showStickerTag = (accent || large) && isSketch;
   const showUkiyoeCartouche = (accent || large) && isUkiyoe;
   const showStainedBanner = (accent || large) && isStained;
+  const showReliefRibbon = (accent || large) && isRelief;
 
   return (
     <View style={style}>
@@ -126,6 +131,43 @@ export function SectionHeader({
               {title}
             </Text>
           </View>
+        ) : showReliefRibbon ? (
+          /* 阳刻 curvy sculpted white plaster ribbon plaque */
+          <View
+            style={{
+              backgroundColor: 'transparent',
+              paddingLeft: 10,
+              paddingRight: 13,
+              paddingVertical: 5,
+              alignSelf: 'flex-start',
+              flexShrink: 1,
+              marginRight: right ? 6 : 0,
+              flexDirection: 'row',
+              alignItems: 'center',
+              overflow: 'visible',
+            }}
+          >
+            <NativeSvg
+              xml={SVG_RELIEF_TITLE_RIBBON}
+              scaleMode="stretch"
+              style={StyleSheet.absoluteFill}
+            />
+            <NativeSvg
+              xml={SVG_RELIEF_CREST}
+              style={{ width: 13, height: 13, marginRight: 4, flexShrink: 0 }}
+            />
+            <Text
+              style={[
+                large ? styles.roomTitle : styles.sectionTitle,
+                { fontSize: large ? 13 : 13, color: '#24201E', flexShrink: 1 },
+                titleStyle,
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {title}
+            </Text>
+          </View>
         ) : showStainedBanner ? (
           /* Gothic cathedral sapphire-glass leaded title plaque */
           <View
@@ -188,6 +230,12 @@ export function SectionHeader({
                   style={{ width: 14, height: 14, marginRight: 5, flexShrink: 0 }}
                 />
               )}
+              {isRelief && (
+                <NativeSvg
+                  xml={SVG_RELIEF_CREST}
+                  style={{ width: 15, height: 15, marginRight: 5, flexShrink: 0 }}
+                />
+              )}
               <Text
                 style={[
                   large ? styles.roomTitle : styles.sectionTitle,
@@ -227,6 +275,13 @@ export function SectionHeader({
                 xml={SVG_STAINED_DIVIDER}
                 scaleMode="stretch"
                 style={{ width: accentWidth ?? 92, height: 6, marginTop: 3, marginLeft: 18 }}
+              />
+            )}
+            {isRelief && (
+              <NativeSvg
+                xml={SVG_RELIEF_DIVIDER}
+                scaleMode="stretch"
+                style={{ width: accentWidth ?? 124, height: 8, marginTop: 2, marginLeft: 18 }}
               />
             )}
           </View>

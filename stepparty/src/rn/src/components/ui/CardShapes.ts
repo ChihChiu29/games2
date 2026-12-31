@@ -123,13 +123,19 @@ export function getCardShapeMinPadding(
     return { paddingTop: 24, paddingBottom: 20, paddingLeft: 18, paddingRight: 18 };
   }
   if (theme === 'relief') {
-    if (variant === 'featured' || variant === 'self') {
-      return { paddingTop: 18, paddingBottom: 18, paddingLeft: 18, paddingRight: 18 };
+    if (variant === 'featured') {
+      return { paddingTop: 28, paddingBottom: 24, paddingLeft: 14, paddingRight: 14 };
+    }
+    if (variant === 'self') {
+      return { paddingTop: 30, paddingBottom: 24, paddingLeft: 20, paddingRight: 20 };
+    }
+    if (variant === 'goal' || variant === 'goalDone') {
+      return { paddingTop: 28, paddingBottom: 22, paddingLeft: 18, paddingRight: 18 };
     }
     if (variant === 'mention') {
-      return { paddingTop: 12, paddingBottom: 12, paddingLeft: 16, paddingRight: 16 };
+      return { paddingTop: 15, paddingBottom: 15, paddingLeft: 18, paddingRight: 18 };
     }
-    return { paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 16 };
+    return { paddingTop: 24, paddingBottom: 22, paddingLeft: 18, paddingRight: 18 };
   }
   return { paddingTop: 12, paddingBottom: 12, paddingLeft: 14, paddingRight: 14 };
 }
@@ -1025,82 +1031,215 @@ function buildStainedShape(variant: SurfaceCardVariant, W: number, H: number): s
 }
 
 // ============================================================================
-// 5. 🗿 CARVED RELIEF — SCULPTED WHITE PLASTER BAS-RELIEF BOARDS!
-//    Inspired by sculpted ivory plaster bas-relief waves with directional
-//    upper-left studio lighting, soft warm stone shadows, and antique bronze
-//    inlay accents. Raised slabs float off the gallery wall; inset panels
-//    are carved directly into the plaster board.
+// 5. 🗿 CARVED RELIEF — SCULPTED CURVY WHITE PLASTER BAS-RELIEF (阳刻浮雕)!
+//    Zero straight rectangles! Every card is a billowing, flowing 3D white
+//    plaster wave silhouette sculpted off the gallery board with multi-layer
+//    directional cast shadows, creamy alabaster gradients, crisp sunlit white
+//    crest rims, whipped-plaster curls & pearl droplets, and subtle bronze /
+//    obsidian-amethyst specular glints.
 // ============================================================================
+function reliefPlasterDefs(id: string): string {
+  return `<defs>
+    <linearGradient id="${id}Face" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="38%" stop-color="#FAF8F4"/>
+      <stop offset="78%" stop-color="#EFECE5"/>
+      <stop offset="100%" stop-color="#E3DDD3"/>
+    </linearGradient>
+    <linearGradient id="${id}Curl" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F6F3ED"/>
+      <stop offset="100%" stop-color="#DED7CC"/>
+    </linearGradient>
+    <linearGradient id="${id}Rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="48%" stop-color="#F7F4EE" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#A89F92" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>`;
+}
+
 function buildReliefShape(variant: SurfaceCardVariant, W: number, H: number): string {
-  const slabFace = '#F4F1EB';
-  const slabRecessed = '#E4DFD6';
-  const shadowDeep = '#B5ACA0';
-  const shadowMid = '#CCC4B8';
-  const highlight = '#FFFFFF';
-  const bronze = '#8C5A3C';
-  const violetGlint = '#7C68B8';
+  const id = `rl_${variant}_${W}_${H}`;
+  const bronze = '#946240';
+  const violetGlint = '#7A64B8';
+
+  // Helper: renders a 3-layer soft studio cast shadow + raised creamy plaster silhouette + sunlit rim
+  const renderRaisedBody = (d: string, shadowScale = 1): string => `
+    <path d="${d}" fill="#7C7367" fill-opacity="${(0.18 * shadowScale).toFixed(2)}" transform="translate(${fmt(5.2 * shadowScale)},${fmt(6.8 * shadowScale)})"/>
+    <path d="${d}" fill="#90877B" fill-opacity="${(0.30 * shadowScale).toFixed(2)}" transform="translate(${fmt(3.2 * shadowScale)},${fmt(4.2 * shadowScale)})"/>
+    <path d="${d}" fill="#786F63" fill-opacity="${(0.42 * shadowScale).toFixed(2)}" transform="translate(${fmt(1.6 * shadowScale)},${fmt(2.2 * shadowScale)})"/>
+    <path d="${d}" fill="url(#${id}Face)" stroke="url(#${id}Rim)" stroke-width="2.0" stroke-linejoin="round"/>`;
+
+  // Helper: renders a thick sculpted whipped-plaster wave curl (cast shadow + plump ivory body + white crest highlight)
+  const renderPlasterCurl = (d: string, width: number): string => `
+    <path d="${d}" fill="none" stroke="#7A7165" stroke-width="${fmt(width + 3.0)}" stroke-opacity="0.32" stroke-linecap="round" transform="translate(2.5,3.6)"/>
+    <path d="${d}" fill="none" stroke="#9F9689" stroke-width="${fmt(width + 1.4)}" stroke-opacity="0.46" stroke-linecap="round" transform="translate(1.2,1.8)"/>
+    <path d="${d}" fill="none" stroke="url(#${id}Curl)" stroke-width="${fmt(width)}" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${fmt(Math.max(1.8, width * 0.40))}" stroke-opacity="0.98" stroke-linecap="round" transform="translate(-1.1,-1.3)"/>`;
+
+  // Helper: tiny sculpted 3D plaster pearl droplet (阳刻 bead with shadow + specular dot)
+  const renderPearl = (cx: number, cy: number, r: number): string => `
+    <circle cx="${fmt(cx + 1.3)}" cy="${fmt(cy + 1.8)}" r="${fmt(r + 0.5)}" fill="#8C8377" fill-opacity="0.34"/>
+    <circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r)}" fill="#F9F7F3" stroke="#D2C9BC" stroke-width="0.6"/>
+    <circle cx="${fmt(cx - r * 0.32)}" cy="${fmt(cy - r * 0.32)}" r="${fmt(Math.max(0.7, r * 0.34))}" fill="#FFFFFF"/>`;
 
   if (variant === 'inset') {
-    // Carved-IN recessed pocket chiseled into the plaster board
+    // 阳刻 raised curvy plaster cushion (organic pillowy silhouette floating off the card!)
+    const d =
+      `M 10,${fmt(H * 0.34)} ` +
+      `C 8,8 26,3 ${fmt(W * 0.36)},6 ` +
+      `C ${fmt(W * 0.62)},9 ${fmt(W * 0.80)},3 ${fmt(W - 14)},9 ` +
+      `C ${fmt(W - 5)},14 ${fmt(W - 5)},${fmt(H * 0.45)} ${fmt(W - 8)},${fmt(H * 0.68)} ` +
+      `C ${fmt(W - 10)},${fmt(H - 8)} ${fmt(W - 26)},${fmt(H - 5)} ${fmt(W * 0.64)},${fmt(H - 7)} ` +
+      `C ${fmt(W * 0.38)},${fmt(H - 9)} 24,${fmt(H - 4)} 12,${fmt(H - 9)} ` +
+      `C 5,${fmt(H - 14)} 7,${fmt(H * 0.58)} 10,${fmt(H * 0.34)} Z`;
+    const highlightTop =
+      `M 14,${fmt(Math.min(18, H * 0.35))} C 14,9 30,6 ${fmt(W * 0.36)},8.5 C ${fmt(W * 0.60)},11 ${fmt(W * 0.78)},6 ${fmt(W - 18)},11`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="12" ry="12" fill="${slabRecessed}"/>
-      <!-- Upper-left deep inner carve shadow -->
-      <path d="M 3,${H - 12} L 3,14 Q 3,3 14,3 L ${W - 12},3" fill="none" stroke="${shadowDeep}" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M 5,${H - 14} L 5,15 Q 5,5 15,5 L ${W - 14},5" fill="none" stroke="${shadowMid}" stroke-width="1.4" stroke-opacity="0.7" stroke-linecap="round"/>
-      <!-- Lower-right bright specular plaster lip -->
-      <path d="M 14,${H - 2.5} L ${W - 14},${H - 2.5} Q ${W - 2.5},${H - 2.5} ${W - 2.5},${H - 14} L ${W - 2.5},14" fill="none" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round"/>
+      ${reliefPlasterDefs(id)}
+      ${renderRaisedBody(d, 0.72)}
+      <path d="${highlightTop}" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-opacity="0.95" stroke-linecap="round"/>
     </svg>`;
   }
 
   if (variant === 'mention') {
+    // Sinuous S-curved raised plaster ribbon banner
+    const d =
+      `M 12,${fmt(H * 0.52)} ` +
+      `C 6,14 20,4 50,7 ` +
+      `C ${fmt(W * 0.38)},11 ${fmt(W * 0.66)},2 ${fmt(W - 26)},7 ` +
+      `C ${fmt(W - 8)},10 ${fmt(W - 5)},${fmt(H * 0.42)} ${fmt(W - 10)},${fmt(H * 0.66)} ` +
+      `C ${fmt(W - 14)},${fmt(H - 7)} ${fmt(W - 36)},${fmt(H - 5)} ${fmt(W * 0.64)},${fmt(H - 9)} ` +
+      `C ${fmt(W * 0.36)},${fmt(H - 12)} 34,${fmt(H - 4)} 16,${fmt(H - 8)} ` +
+      `C 6,${fmt(H - 12)} 6,${fmt(H * 0.72)} 12,${fmt(H * 0.52)} Z`;
+    const curl = `M ${fmt(W - 44)},8 C ${fmt(W - 22)},7 ${fmt(W - 11)},14 ${fmt(W - 11)},${fmt(Math.min(28, H * 0.6))}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-      <rect x="4" y="4" width="${W - 6}" height="${H - 6}" rx="11" ry="11" fill="${shadowDeep}" fill-opacity="0.34"/>
-      <rect x="2" y="2" width="${W - 6}" height="${H - 6}" rx="11" ry="11" fill="${slabFace}"/>
-      <path d="M 3,${H - 14} L 3,13 Q 3,3 13,3 L ${W - 14},3" fill="none" stroke="${highlight}" stroke-width="2"/>
-      <path d="M 13,${H - 4.5} L ${W - 14},${H - 4.5} Q ${W - 4.5},${H - 4.5} ${W - 4.5},${H - 14} L ${W - 4.5},13" fill="none" stroke="${shadowDeep}" stroke-width="1.8"/>
-      <rect x="7" y="7" width="${W - 16}" height="${H - 16}" rx="7" ry="7" fill="none" stroke="${bronze}" stroke-width="1" stroke-opacity="0.55"/>
+      ${reliefPlasterDefs(id)}
+      ${renderRaisedBody(d, 0.85)}
+      ${renderPlasterCurl(curl, 4.2)}
+      ${renderPearl(15, 11, 2.2)}
+      <circle cx="${fmt(W - 17)}" cy="12" r="1.8" fill="${bronze}" fill-opacity="0.72"/>
     </svg>`;
   }
 
-  const isGrand = variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
-  const r = isGrand ? 16 : 14;
-  // Sweeping organic sculpted plaster wave ribbon along top-right & bottom-left corners
-  const topRightWave =
-    `M ${fmt(W * 0.54)},3 ` +
-    `C ${fmt(W * 0.68)},14 ${fmt(W * 0.80)},5 ${fmt(W - 16)},15 ` +
-    `C ${fmt(W - 7)},20 ${fmt(W - 6)},32 ${fmt(W - 5)},${fmt(Math.min(54, H * 0.42))}`;
-  const bottomLeftWave =
-    `M 5,${fmt(Math.max(H - 48, H * 0.58))} ` +
-    `C 9,${fmt(H - 24)} 22,${fmt(H - 15)} 44,${fmt(H - 14)} ` +
-    `C 68,${fmt(H - 13)} 82,${fmt(H - 6)} ${fmt(Math.min(W * 0.48, 155))},${fmt(H - 5)}`;
+  if (variant === 'featured') {
+    // Sweeping S-wave billowing plaster hero board (high left crest -> graceful right wave curl)
+    const d =
+      `M 10,${fmt(Math.min(36, H * 0.28))} ` +
+      `C 6,12 28,2 78,6 ` +
+      `C ${fmt(W * 0.38)},11 ${fmt(W * 0.64)},2 ${fmt(W - 38)},9 ` +
+      `C ${fmt(W - 12)},14 ${fmt(W - 5)},28 ${fmt(W - 8)},${fmt(H * 0.48)} ` +
+      `C ${fmt(W - 11)},${fmt(H * 0.74)} ${fmt(W - 6)},${fmt(H - 16)} ${fmt(W - 28)},${fmt(H - 9)} ` +
+      `C ${fmt(W * 0.74)},${fmt(H - 4)} ${fmt(W * 0.46)},${fmt(H - 14)} ${fmt(W * 0.24)},${fmt(H - 8)} ` +
+      `C 34,${fmt(H - 4)} 8,${fmt(H - 12)} 7,${fmt(H - 34)} ` +
+      `C 6,${fmt(H * 0.62)} 13,${fmt(H * 0.44)} 10,${fmt(Math.min(36, H * 0.28))} Z`;
+    const topWave =
+      `M 20,12 C ${fmt(W * 0.22)},4 ${fmt(W * 0.38)},16 ${fmt(W * 0.58)},9 ` +
+      `C ${fmt(W * 0.78)},3 ${fmt(W - 20)},12 ${fmt(W - 11)},${fmt(Math.min(48, H * 0.38))}`;
+    const bottomSwirl =
+      `M 10,${fmt(Math.max(H - 46, H * 0.62))} C 12,${fmt(H - 18)} 34,${fmt(H - 11)} 72,${fmt(H - 13)} ` +
+      `C ${fmt(W * 0.36)},${fmt(H - 15)} ${fmt(W * 0.52)},${fmt(H - 8)} ${fmt(W * 0.64)},${fmt(H - 10)}`;
+    const rightWhisp =
+      `M ${fmt(W - 12)},${fmt(H * 0.56)} C ${fmt(W - 16)},${fmt(H - 22)} ${fmt(W - 34)},${fmt(H - 12)} ${fmt(W - 64)},${fmt(H - 13)}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      ${reliefPlasterDefs(id)}
+      ${renderRaisedBody(d, 1.1)}
+      ${renderPlasterCurl(topWave, 6.2)}
+      ${renderPlasterCurl(bottomSwirl, 5.2)}
+      ${renderPlasterCurl(rightWhisp, 4.0)}
+      <!-- Subtle sculpted antique-bronze specular accent along top-left crest -->
+      <path d="M 26,11 C ${fmt(W * 0.16)},6 ${fmt(W * 0.26)},9 ${fmt(W * 0.34)},12" fill="none" stroke="${bronze}" stroke-width="1.35" stroke-opacity="0.58" stroke-linecap="round"/>
+      ${renderPearl(18, 17, 2.8)}
+      ${renderPearl(26, 22, 1.8)}
+      ${renderPearl(W - 17, Math.min(54, H * 0.42), 2.5)}
+      <circle cx="${fmt(W - 22)}" cy="16" r="2.0" fill="${violetGlint}" fill-opacity="0.52"/>
+    </svg>`;
+  }
+
+  if (variant === 'self') {
+    // Grand Sculpted Plaster Medallion Wave (lush double-billow crest + sweeping embrace swirls)
+    const d =
+      `M 10,${fmt(Math.min(40, H * 0.26))} ` +
+      `C 4,14 26,3 66,8 ` +
+      `C ${fmt(W * 0.32)},14 ${fmt(W * 0.48)},2 ${fmt(W * 0.68)},7 ` +
+      `C ${fmt(W - 36)},11 ${fmt(W - 10)},6 ${fmt(W - 7)},28 ` +
+      `C ${fmt(W - 4)},${fmt(H * 0.50)} ${fmt(W - 12)},${fmt(H * 0.76)} ${fmt(W - 9)},${fmt(H - 22)} ` +
+      `C ${fmt(W - 7)},${fmt(H - 7)} ${fmt(W - 36)},${fmt(H - 5)} ${fmt(W * 0.68)},${fmt(H - 10)} ` +
+      `C ${fmt(W * 0.42)},${fmt(H - 15)} ${fmt(W * 0.22)},${fmt(H - 4)} 22,${fmt(H - 10)} ` +
+      `C 7,${fmt(H - 14)} 6,${fmt(H - 36)} 9,${fmt(H * 0.58)} ` +
+      `C 11,${fmt(H * 0.42)} 12,${fmt(H * 0.34)} 10,${fmt(Math.min(40, H * 0.26))} Z`;
+    const crestLeft =
+      `M 14,${fmt(Math.min(54, H * 0.36))} C 10,18 28,8 68,12 C ${fmt(W * 0.34)},16 ${fmt(W * 0.50)},6 ${fmt(W * 0.68)},11`;
+    const crestRight =
+      `M ${fmt(W * 0.60)},9 C ${fmt(W * 0.78)},14 ${fmt(W - 16)},8 ${fmt(W - 11)},32 C ${fmt(W - 8)},${fmt(H * 0.52)} ${fmt(W - 16)},${fmt(H * 0.70)} ${fmt(W - 13)},${fmt(H - 24)}`;
+    const bottomEmbrace =
+      `M 12,${fmt(Math.max(H - 44, H * 0.68))} C 16,${fmt(H - 14)} 46,${fmt(H - 10)} ${fmt(W * 0.34)},${fmt(H - 14)} ` +
+      `C ${fmt(W * 0.54)},${fmt(H - 17)} ${fmt(W * 0.74)},${fmt(H - 9)} ${fmt(W - 26)},${fmt(H - 12)}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      ${reliefPlasterDefs(id)}
+      ${renderRaisedBody(d, 1.15)}
+      ${renderPlasterCurl(crestLeft, 6.4)}
+      ${renderPlasterCurl(crestRight, 5.4)}
+      ${renderPlasterCurl(bottomEmbrace, 5.4)}
+      <path d="M ${fmt(W * 0.44)},8.5 C ${fmt(W * 0.54)},5.5 ${fmt(W * 0.64)},8 ${fmt(W * 0.72)},11" fill="none" stroke="${bronze}" stroke-width="1.5" stroke-opacity="0.64" stroke-linecap="round"/>
+      ${renderPearl(17, 17, 3.0)}
+      ${renderPearl(25, 11, 1.9)}
+      ${renderPearl(W - 17, 18, 2.6)}
+      ${renderPearl(W - 22, H - 15, 2.4)}
+      <circle cx="${fmt(W - 24)}" cy="24" r="2.1" fill="${violetGlint}" fill-opacity="0.56"/>
+    </svg>`;
+  }
+
+  if (variant === 'goal' || variant === 'goalDone') {
+    // Twin-Billow Sculpted Plaster Arch Wave (symmetrical rising center swell + curled wings)
+    const d =
+      `M 9,${fmt(Math.min(34, H * 0.30))} ` +
+      `C 8,14 28,10 ${fmt(W * 0.28)},8 ` +
+      `C ${fmt(W * 0.42)},6 ${fmt(W * 0.46)},2 ${fmt(W * 0.50)},2 ` +
+      `C ${fmt(W * 0.54)},2 ${fmt(W * 0.58)},6 ${fmt(W * 0.72)},8 ` +
+      `C ${fmt(W - 28)},10 ${fmt(W - 8)},14 ${fmt(W - 9)},${fmt(Math.min(34, H * 0.30))} ` +
+      `C ${fmt(W - 11)},${fmt(H * 0.58)} ${fmt(W - 6)},${fmt(H - 16)} ${fmt(W - 24)},${fmt(H - 9)} ` +
+      `C ${fmt(W * 0.72)},${fmt(H - 5)} ${fmt(W * 0.58)},${fmt(H - 12)} ${fmt(W * 0.50)},${fmt(H - 9)} ` +
+      `C ${fmt(W * 0.42)},${fmt(H - 12)} ${fmt(W * 0.28)},${fmt(H - 5)} 24,${fmt(H - 9)} ` +
+      `C 6,${fmt(H - 16)} 11,${fmt(H * 0.58)} 9,${fmt(Math.min(34, H * 0.30))} Z`;
+    const leftWing = `M 14,${fmt(Math.min(40, H * 0.34))} C 16,14 44,12 ${fmt(W * 0.44)},6`;
+    const rightWing = `M ${fmt(W * 0.56)},6 C ${fmt(W - 44)},12 ${fmt(W - 16)},14 ${fmt(W - 14)},${fmt(Math.min(40, H * 0.34))}`;
+    const baseWave = `M 24,${fmt(H - 12)} C ${fmt(W * 0.34)},${fmt(H - 7)} ${fmt(W * 0.66)},${fmt(H - 16)} ${fmt(W - 24)},${fmt(H - 11)}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      ${reliefPlasterDefs(id)}
+      ${renderRaisedBody(d, 1.05)}
+      ${renderPlasterCurl(leftWing, 5.6)}
+      ${renderPlasterCurl(rightWing, 5.6)}
+      ${renderPlasterCurl(baseWave, 4.8)}
+      ${renderPearl(W * 0.50, 7.5, 3.0)}
+      ${renderPearl(W * 0.50 - 9, 9.5, 1.8)}
+      ${renderPearl(W * 0.50 + 9, 9.5, 1.8)}
+      ${variant === 'goalDone' ? `<circle cx="${fmt(W * 0.50)}" cy="7.5" r="1.5" fill="${bronze}" fill-opacity="0.78"/>` : ''}
+    </svg>`;
+  }
+
+  // Default: Organic Flowing Plaster Cloud-Wave (ZERO straight edges — soft billow top-left, curled wave bottom-right)
+  const d =
+    `M 9,${fmt(Math.min(34, H * 0.30))} ` +
+    `C 5,12 24,3 64,7 ` +
+    `C ${fmt(W * 0.42)},12 ${fmt(W * 0.68)},3 ${fmt(W - 30)},8 ` +
+    `C ${fmt(W - 10)},12 ${fmt(W - 5)},26 ${fmt(W - 9)},${fmt(H * 0.52)} ` +
+    `C ${fmt(W - 12)},${fmt(H * 0.78)} ${fmt(W - 6)},${fmt(H - 14)} ${fmt(W - 26)},${fmt(H - 8)} ` +
+    `C ${fmt(W * 0.70)},${fmt(H - 4)} ${fmt(W * 0.42)},${fmt(H - 13)} 42,${fmt(H - 8)} ` +
+    `C 14,${fmt(H - 5)} 5,${fmt(H - 16)} 8,${fmt(H * 0.64)} ` +
+    `C 10,${fmt(H * 0.46)} 11,${fmt(H * 0.38)} 9,${fmt(Math.min(34, H * 0.30))} Z`;
+  const topCurl =
+    `M ${fmt(W * 0.48)},9 C ${fmt(W * 0.68)},4 ${fmt(W - 18)},10 ${fmt(W - 12)},${fmt(Math.min(44, H * 0.42))}`;
+  const bottomCurl =
+    `M 11,${fmt(Math.max(H - 40, H * 0.60))} C 13,${fmt(H - 15)} 34,${fmt(H - 10)} ${fmt(Math.min(W * 0.48, 152))},${fmt(H - 12)}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
-    <!-- Soft studio cast shadow beneath the thick carved plaster board -->
-    <rect x="5" y="5.5" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${shadowDeep}" fill-opacity="0.42"/>
-    <rect x="3.5" y="4" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${shadowMid}" fill-opacity="0.55"/>
-    <!-- Main sculpted alabaster plaster board face -->
-    <rect x="2" y="2" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${slabFace}"/>
-
-    <!-- Sculpted bas-relief organic plaster waves (shadow underneath + raised plaster + crisp white crest) -->
-    <path d="${topRightWave}" fill="none" stroke="${shadowDeep}" stroke-width="5.5" stroke-opacity="0.34" stroke-linecap="round" transform="translate(1.5, 2.2)"/>
-    <path d="${topRightWave}" fill="none" stroke="#F8F6F1" stroke-width="4.2" stroke-linecap="round"/>
-    <path d="${topRightWave}" fill="none" stroke="${highlight}" stroke-width="1.6" stroke-linecap="round" transform="translate(-0.8, -0.9)"/>
-
-    <path d="${bottomLeftWave}" fill="none" stroke="${shadowDeep}" stroke-width="5" stroke-opacity="0.32" stroke-linecap="round" transform="translate(1.4, 2)"/>
-    <path d="${bottomLeftWave}" fill="none" stroke="#F8F6F1" stroke-width="3.8" stroke-linecap="round"/>
-    <path d="${bottomLeftWave}" fill="none" stroke="${highlight}" stroke-width="1.5" stroke-linecap="round" transform="translate(-0.8, -0.8)"/>
-
-    <!-- Recessed chiseled inner border groove -->
-    <rect x="8.5" y="8.5" width="${W - 20}" height="${H - 20}" rx="${r - 5}" ry="${r - 5}" fill="none" stroke="${shadowMid}" stroke-width="1.2" stroke-opacity="0.65"/>
-    <rect x="9.5" y="9.5" width="${W - 20}" height="${H - 20}" rx="${r - 5}" ry="${r - 5}" fill="none" stroke="${highlight}" stroke-width="1" stroke-opacity="0.85"/>
-
-    ${isGrand ? `<!-- Subtle antique bronze & starlight carved inlay on featured/self/goal slabs -->
-    <path d="M 18,8.5 L ${fmt(W * 0.44)},8.5" fill="none" stroke="${bronze}" stroke-width="1.35" stroke-opacity="0.58" stroke-linecap="round"/>
-    <circle cx="14" cy="8.5" r="1.8" fill="${bronze}" fill-opacity="0.68"/>
-    ${variant === 'featured' || variant === 'self' ? `<circle cx="${fmt(W - 18)}" cy="14" r="1.7" fill="${violetGlint}" fill-opacity="0.55"/>` : ''}` : ''}
-
-    <!-- Crisp upper-left sunlit bevel & lower-right sculpted edge shadow -->
-    <path d="M 2.5,${H - r - 4} L 2.5,${r + 2} Q 2.5,2.5 ${r + 2},2.5 L ${W - r - 5},2.5" fill="none" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M ${r + 2},${H - 5.5} L ${W - r - 5},${H - 5.5} Q ${W - 5.5},${H - 5.5} ${W - 5.5},${H - r - 5} L ${W - 5.5},${r + 2}" fill="none" stroke="${shadowDeep}" stroke-width="1.9" stroke-linecap="round"/>
+    ${reliefPlasterDefs(id)}
+    ${renderRaisedBody(d, 0.96)}
+    ${renderPlasterCurl(topCurl, 5.2)}
+    ${renderPlasterCurl(bottomCurl, 4.8)}
+    ${renderPearl(17, 13, 2.3)}
+    ${renderPearl(W - 17, Math.min(48, H * 0.45), 2.1)}
   </svg>`;
 }

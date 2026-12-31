@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.108",
+  "bundleVersion": "1.109",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "81a0ec26969940cc1aa36e96604096bb175072b06e550ae401c0f8daa4fc9aeb",
-  "changelogEn": "New Carved Plaster Relief theme (🗿 Relief) with sculpted bas-relief cards, chiseled grooves, and tactile carved UI elements!",
-  "changelogZh": "全新「🗿 浮雕白板」主題上線！每張卡片如立體雕刻白板，進度條、氣泡與按鈕皆具凹凸雕刻質感！"
+  "sha256": "2f8ec3d4eaf118668e8d1b15c0a3be7579a5997e4b8b429069f29fccc59213fd",
+  "changelogEn": "Reborn curvy 3D sculpted Relief theme (阳刻浮雕)",
+  "changelogZh": "全新曲面立體陽刻浮雕主題：流線白石膏浮雕卡片、波浪進度條與立體按鈕"
 }

@@ -399,30 +399,60 @@ export function ProgressBar({
   const pct = clamped <= 0 && floorPct === 0 ? 0 : Math.min(100, Math.max(floorPct, Math.round(clamped * 100)));
 
   if (isRelief) {
-    // Sculpted carved-in plaster groove + raised bronze-copper bas-relief fill bar
-    const h = height ?? (variant === 'goal' ? 18 : variant === 'rail' ? 13 : 14);
+    // NON-FLAT curvy 阳刻 sculpted white plaster & burnished-bronze wave progress stream!
+    const h = height ?? (variant === 'goal' ? 30 : variant === 'rail' ? 24 : 22);
     const W = 280;
-    const H = h;
-    const r = Math.max(4, H / 2 - 1);
-    const fillW = pct > 0 ? Math.max(r * 2 + 2, ((W - 6) * pct) / 100) : 0;
-    const fillStart = variant === 'goal' ? '#B58250' : '#9B6846';
-    const fillEnd = variant === 'goal' ? '#7E5430' : '#5E3923';
+    const H = 28;
+    const midY = 14;
+    // Graceful S-wave centerline sampled across 0..100%
+    const waveY = (x: number): number =>
+      midY + Math.sin((x / W) * Math.PI * 2.4 - 0.5) * 4.2;
+    const buildCurvePath = (endX: number): string => {
+      const steps = Math.max(4, Math.round((endX - 10) / 14));
+      let d = `M 10,${waveY(10).toFixed(1)}`;
+      for (let i = 1; i <= steps; i++) {
+        const x = 10 + ((endX - 10) * i) / steps;
+        const prevX = 10 + ((endX - 10) * (i - 1)) / steps;
+        const cx = (prevX + x) / 2;
+        const cy = waveY(cx);
+        d += ` Q ${cx.toFixed(1)},${cy.toFixed(1)} ${x.toFixed(1)},${waveY(x).toFixed(1)}`;
+      }
+      return d;
+    };
+    const fullTrack = buildCurvePath(W - 10);
+    const fillEndX = pct > 0 ? Math.max(22, 10 + ((W - 20) * pct) / 100) : 0;
+    const fillCurve = fillEndX > 0 ? buildCurvePath(fillEndX) : '';
+    const tipY = fillEndX > 0 ? waveY(fillEndX) : midY;
+    const bronzeA = variant === 'goal' ? '#C08A56' : '#A16E4A';
+    const bronzeB = variant === 'goal' ? '#865831' : '#6B4229';
+
     const reliefSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
       <defs>
-        <linearGradient id="rbFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${fillStart}"/>
-          <stop offset="100%" stop-color="${fillEnd}"/>
+        <linearGradient id="rlWaveFill" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF"/>
+          <stop offset="28%" stop-color="${bronzeA}"/>
+          <stop offset="100%" stop-color="${bronzeB}"/>
+        </linearGradient>
+        <linearGradient id="rlTrackFace" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#CFC7BA"/>
+          <stop offset="100%" stop-color="#E9E4DC"/>
         </linearGradient>
       </defs>
-      <!-- Carved recessed plaster channel -->
-      <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${r}" ry="${r}" fill="#DDD7CC"/>
-      <!-- Inner top-left carve shadow & bottom-right white plaster lip -->
-      <path d="M ${r + 1},1.8 L ${W - r - 1},1.8" stroke="#B5ACA0" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M ${r + 1},${H - 1.4} L ${W - r - 1},${H - 1.4}" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Curvy sculpted plaster base ribbon channel (阳刻 raised rail with soft shadow + sunlit rim) -->
+      <path d="${fullTrack}" fill="none" stroke="#9B9285" stroke-opacity="0.34" stroke-width="11.5" stroke-linecap="round" transform="translate(1.5,2.4)"/>
+      <path d="${fullTrack}" fill="none" stroke="url(#rlTrackFace)" stroke-width="9.5" stroke-linecap="round"/>
+      <path d="${fullTrack}" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.2" stroke-linecap="round" transform="translate(-0.7,-2.2)"/>
       ${
-        fillW > 0
-          ? `<rect x="3" y="3" width="${fillW.toFixed(1)}" height="${Math.max(4, H - 6)}" rx="${Math.max(2, r - 2)}" ry="${Math.max(2, r - 2)}" fill="url(#rbFill)"/>
-             <path d="M ${Math.max(5, r + 1)},4.2 L ${Math.max(7, fillW - r + 2).toFixed(1)},4.2" stroke="#F4DFC8" stroke-opacity="0.72" stroke-width="1.2" stroke-linecap="round"/>`
+        fillCurve
+          ? `<!-- 阳刻 raised sculpted wave crest surging along the curve -->
+             <path d="${fillCurve}" fill="none" stroke="#6E655A" stroke-opacity="0.38" stroke-width="10.2" stroke-linecap="round" transform="translate(1.8,2.8)"/>
+             <path d="${fillCurve}" fill="none" stroke="url(#rlWaveFill)" stroke-width="8.4" stroke-linecap="round"/>
+             <path d="${fillCurve}" fill="none" stroke="#FFFDF9" stroke-opacity="0.86" stroke-width="2.2" stroke-linecap="round" transform="translate(-0.9,-2.0)"/>
+             <!-- 3D sculpted 阳刻 plaster pearl medallion at the leading wave crest -->
+             <circle cx="${(fillEndX + 1.4).toFixed(1)}" cy="${(tipY + 2.1).toFixed(1)}" r="6.2" fill="#7D7468" fill-opacity="0.38"/>
+             <circle cx="${fillEndX.toFixed(1)}" cy="${tipY.toFixed(1)}" r="5.6" fill="#FAF8F4" stroke="#B8AFA2" stroke-width="1"/>
+             <circle cx="${(fillEndX - 1.5).toFixed(1)}" cy="${(tipY - 1.5).toFixed(1)}" r="2.1" fill="#FFFFFF"/>
+             <circle cx="${fillEndX.toFixed(1)}" cy="${tipY.toFixed(1)}" r="2.0" fill="${bronzeA}" fill-opacity="0.85"/>`
           : ''
       }
     </svg>`;
@@ -433,7 +463,7 @@ export function ProgressBar({
             height: h,
             backgroundColor: 'transparent',
             overflow: 'visible',
-            marginTop: variant === 'goal' ? 8 : 0,
+            marginTop: variant === 'goal' ? 6 : 0,
           },
           style,
         ]}

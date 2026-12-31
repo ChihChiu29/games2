@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, InteractionManager, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../../components/PetSprite';
 import { PostcardView } from '../../components/PostcardView';
 import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../../components/ui';
@@ -21,6 +21,7 @@ interface GroupChatPaneProps {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   combinedPostcards: { card: PostcardData; inTransit: boolean }[];
+  isActive?: boolean;
 }
 
 function buildMentionRegex(displayName: string): RegExp | null {
@@ -96,6 +97,7 @@ export function GroupChatPane({
   state,
   allUnlockedSkins,
   combinedPostcards,
+  isActive = true,
 }: GroupChatPaneProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
@@ -160,15 +162,49 @@ export function GroupChatPane({
     [attachedPostcardId, combinedPostcards, state.receivedPostcards],
   );
 
+  // Progressive first-mount hydration: render only top 3 cards on frame 1, then expand smoothly in background
+  const [renderLimit, setRenderLimit] = useState<number>(3);
   useEffect(() => {
-    PawPartyBridge.markChatRead();
+    let cancelled = false;
+    let t1: ReturnType<typeof setTimeout> | null = null;
+    let t2: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      t1 = setTimeout(() => {
+        if (cancelled) return;
+        setRenderLimit(10);
+        t2 = setTimeout(() => {
+          if (!cancelled) setRenderLimit(Number.MAX_SAFE_INTEGER);
+        }, 140);
+      }, 90);
+    });
+    return () => {
+      cancelled = true;
+      task.cancel();
+      if (t1) clearTimeout(t1);
+      if (t2) clearTimeout(t2);
+    };
   }, []);
 
+  const displayedChatMessages = useMemo(
+    () =>
+      renderLimit >= visibleChatMessages.length
+        ? visibleChatMessages
+        : visibleChatMessages.slice(0, renderLimit),
+    [visibleChatMessages, renderLimit],
+  );
+
   useEffect(() => {
-    if ((state.unreadChatCount ?? 0) > 0) {
+    if (isActive) {
       PawPartyBridge.markChatRead();
     }
-  }, [state.unreadChatCount, chatMessages.length]);
+  }, [isActive]);
+
+  useEffect(() => {
+    if (isActive && (state.unreadChatCount ?? 0) > 0) {
+      PawPartyBridge.markChatRead();
+    }
+  }, [isActive, state.unreadChatCount, chatMessages.length]);
 
   useEffect(() => {
     if (chatMessages.length === 0) return;
@@ -762,15 +798,16 @@ export function GroupChatPane({
 
       <FlatList
         ref={chatListRef}
-        data={visibleChatMessages}
+        data={displayedChatMessages}
         keyExtractor={item => item.id}
         renderItem={renderBulletinItem}
         style={{ flex: 1 }}
         contentContainerStyle={[styles.pad, { paddingTop: 10, paddingBottom: 68 }]}
         keyboardShouldPersistTaps="handled"
-        initialNumToRender={6}
-        maxToRenderPerBatch={6}
-        windowSize={5}
+        initialNumToRender={3}
+        maxToRenderPerBatch={2}
+        updateCellsBatchingPeriod={50}
+        windowSize={4}
         removeClippedSubviews
         ListHeaderComponent={
           <View>

@@ -116,9 +116,19 @@ function PawPartyShell({
   setState: React.Dispatch<React.SetStateAction<PawPartyState | null>>;
 }) {
   const [tab, setTab] = useState<number>(0); // 0=Party, 1=Pets, 2=Chat, 3=History, 4=Settings
+  const [mountedTabs, setMountedTabs] = useState<Record<number, boolean>>({ 0: true });
   const [requestedSocialSub, setRequestedSocialSub] = useState<number | null>(null);
   const [dailyRange, setDailyRange] = useState<number>(30);
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => getUiTheme());
+
+  useEffect(() => {
+    setMountedTabs(prev => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, [tab]);
+
+  // Reset off-screen mounted tabs on theme change so SVG card dimensions & styles rebuild cleanly
+  useEffect(() => {
+    setMountedTabs({ [tab]: true });
+  }, [uiTheme]);
 
   useEffect(() => {
     hydrateUiTheme().catch(() => {});
@@ -912,45 +922,58 @@ function PawPartyShell({
       <GlobalBannerSlot />
 
       <View style={{ flex: 1 }}>
-        {tab === 0 && (
-          <PartyTab
-            state={state}
-            allUnlockedSkins={gacha.allUnlockedSkins}
-            stepSourceBadge={local.stepSourceBadge}
-          />
+        {mountedTabs[0] && (
+          <View style={{ flex: 1, display: tab === 0 ? 'flex' : 'none' }}>
+            <PartyTab
+              state={state}
+              allUnlockedSkins={gacha.allUnlockedSkins}
+              stepSourceBadge={local.stepSourceBadge}
+              isActive={tab === 0}
+            />
+          </View>
         )}
-        {tab === 1 && (
-          <PetsTab
-            state={state}
-            allUnlockedSkins={gacha.allUnlockedSkins}
-            onPickCustomAvatar={handlePickCustomAvatar}
-          />
+        {mountedTabs[1] && (
+          <View style={{ flex: 1, display: tab === 1 ? 'flex' : 'none' }}>
+            <PetsTab
+              state={state}
+              allUnlockedSkins={gacha.allUnlockedSkins}
+              onPickCustomAvatar={handlePickCustomAvatar}
+              isActive={tab === 1}
+            />
+          </View>
         )}
-        {tab === 2 && (
-          <SocialTab
-            state={state}
-            allUnlockedSkins={gacha.allUnlockedSkins}
-            combinedPostcards={postcards.combinedPostcards}
-            unreadPostcards={postcards.unreadPostcards}
-            requestedSubTab={requestedSocialSub}
-            onConsumedSubTab={() => setRequestedSocialSub(null)}
-          />
+        {mountedTabs[2] && (
+          <View style={{ flex: 1, display: tab === 2 ? 'flex' : 'none' }}>
+            <SocialTab
+              state={state}
+              allUnlockedSkins={gacha.allUnlockedSkins}
+              combinedPostcards={postcards.combinedPostcards}
+              unreadPostcards={postcards.unreadPostcards}
+              requestedSubTab={requestedSocialSub}
+              onConsumedSubTab={() => setRequestedSocialSub(null)}
+              isActive={tab === 2}
+            />
+          </View>
         )}
-        {tab === 3 && (
-          <HistoryTab state={state} dailyRange={dailyRange} onChangeDailyRange={setDailyRange} />
+        {mountedTabs[3] && (
+          <View style={{ flex: 1, display: tab === 3 ? 'flex' : 'none' }}>
+            <HistoryTab state={state} dailyRange={dailyRange} onChangeDailyRange={setDailyRange} />
+          </View>
         )}
-        {tab === 4 && (
-          <SettingsTab
-            state={state}
-            stepSourceBadge={local.stepSourceBadge}
-            checkingOta={checkingOta}
-            applyingOta={applyingOta}
-            checkingShell={checkingShell}
-            fallbackApkUpdate={fallbackApkUpdate}
-            onPickCustomAvatar={handlePickCustomAvatar}
-            onManualOtaCheck={handleManualOtaCheck}
-            onManualShellCheck={handleManualShellCheck}
-          />
+        {mountedTabs[4] && (
+          <View style={{ flex: 1, display: tab === 4 ? 'flex' : 'none' }}>
+            <SettingsTab
+              state={state}
+              stepSourceBadge={local.stepSourceBadge}
+              checkingOta={checkingOta}
+              applyingOta={applyingOta}
+              checkingShell={checkingShell}
+              fallbackApkUpdate={fallbackApkUpdate}
+              onPickCustomAvatar={handlePickCustomAvatar}
+              onManualOtaCheck={handleManualOtaCheck}
+              onManualShellCheck={handleManualShellCheck}
+            />
+          </View>
         )}
       </View>
 

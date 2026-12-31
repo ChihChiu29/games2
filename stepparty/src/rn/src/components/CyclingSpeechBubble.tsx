@@ -16,6 +16,7 @@ interface Props {
   customMessages: string[];
   lang: AppLang;
   staggerIndex: number;
+  isActive?: boolean;
 }
 
 function defaultRankLines(rank: number, total: number, lang: AppLang): string[] {
@@ -55,6 +56,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
   customMessages,
   lang,
   staggerIndex,
+  isActive = true,
 }) => {
   const msgKey = (customMessages ?? []).join('\u0001');
   const lines = useMemo(() => {
@@ -78,7 +80,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
 
   useEffect(() => {
     setIdx(0);
-    if (lines.length <= 1) return;
+    if (!isActive || lines.length <= 1) return;
     let intervalId: ReturnType<typeof setInterval> | null = null;
     const delayTimer = setTimeout(() => {
       intervalId = setInterval(() => {
@@ -89,7 +91,7 @@ export const CyclingSpeechBubble: React.FC<Props> = ({
       clearTimeout(delayTimer);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [lines, staggerIndex]);
+  }, [lines, staggerIndex, isActive]);
 
   const uiTheme = getUiTheme();
   const isDarkGlass = uiTheme === 'darkglass';

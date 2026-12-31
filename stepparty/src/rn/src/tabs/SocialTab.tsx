@@ -15,6 +15,7 @@ interface SocialTabProps {
   unreadPostcards: number;
   requestedSubTab?: number | null;
   onConsumedSubTab?: () => void;
+  isActive?: boolean;
 }
 
 export function SocialTab({
@@ -24,10 +25,18 @@ export function SocialTab({
   unreadPostcards,
   requestedSubTab,
   onConsumedSubTab,
+  isActive = true,
 }: SocialTabProps) {
   const lang = state.language;
   const isRelief = getUiTheme() === 'relief';
   const [socialSub, setSocialSub] = useState<number>(requestedSubTab ?? 0); // 0=Group Chat, 1=Postcards
+  const [mountedSubs, setMountedSubs] = useState<Record<number, boolean>>({
+    [requestedSubTab ?? 0]: true,
+  });
+
+  useEffect(() => {
+    setMountedSubs(prev => (prev[socialSub] ? prev : { ...prev, [socialSub]: true }));
+  }, [socialSub]);
 
   useEffect(() => {
     if (requestedSubTab === 0 || requestedSubTab === 1) {
@@ -63,19 +72,27 @@ export function SocialTab({
         </TouchableOpacity>
       </View>
 
-      {socialSub === 0 ? (
-        <GroupChatPane
-          state={state}
-          allUnlockedSkins={allUnlockedSkins}
-          combinedPostcards={combinedPostcards}
-        />
-      ) : (
-        <PostcardsPane
-          state={state}
-          allUnlockedSkins={allUnlockedSkins}
-          combinedPostcards={combinedPostcards}
-        />
-      )}
+      <View style={{ flex: 1 }}>
+        {mountedSubs[0] && (
+          <View style={{ flex: 1, display: socialSub === 0 ? 'flex' : 'none' }}>
+            <GroupChatPane
+              state={state}
+              allUnlockedSkins={allUnlockedSkins}
+              combinedPostcards={combinedPostcards}
+              isActive={isActive && socialSub === 0}
+            />
+          </View>
+        )}
+        {mountedSubs[1] && (
+          <View style={{ flex: 1, display: socialSub === 1 ? 'flex' : 'none' }}>
+            <PostcardsPane
+              state={state}
+              allUnlockedSkins={allUnlockedSkins}
+              combinedPostcards={combinedPostcards}
+            />
+          </View>
+        )}
+      </View>
     </View>
   );
 }

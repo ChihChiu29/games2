@@ -27,9 +27,10 @@ interface PartyTabProps {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   stepSourceBadge: string;
+  isActive?: boolean;
 }
 
-export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabProps) {
+export function PartyTab({ state, allUnlockedSkins, stepSourceBadge, isActive = true }: PartyTabProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
   const isRelief = getUiTheme() === 'relief';
@@ -327,6 +328,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                 customMessages={pl.customMessages}
                 lang={lang}
                 staggerIndex={idx}
+                isActive={isActive}
               />
             </View>
 
@@ -393,7 +395,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                                   frame1Url={c.frame1Url}
                                   frame2Url={c.frame2Url}
                                   size={34}
-                                  animate
+                                  animate={isActive}
                                 />
                               </View>
                             ))}
@@ -404,7 +406,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                               frame1Url={pl.avatarFrame1Url}
                               frame2Url={pl.avatarFrame2Url}
                               size={48}
-                              animate
+                              animate={isActive}
                             />
                           </View>
                         </View>

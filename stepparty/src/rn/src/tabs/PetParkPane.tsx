@@ -39,6 +39,7 @@ interface PetParkPaneProps {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   onOpenPetCare: (skin: GachaSkin) => void;
+  isActive?: boolean;
 }
 
 type PetMood = 'walking' | 'resting' | 'napping' | 'excited';
@@ -670,7 +671,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
   },
 );
 
-export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkPaneProps) {
+export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive = true }: PetParkPaneProps) {
   const lang = state.language;
   const [mode, setMode] = useState<'mine' | 'party'>('mine');
   const [shuffleSeed, setShuffleSeed] = useState(0);
@@ -681,6 +682,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
   const [isAppActive, setIsAppActive] = useState(
     Platform.OS === 'web' || AppState.currentState === 'active',
   );
+  const effectiveActive = isAppActive && isActive;
   const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treatIdRef = useRef(1);
   const petTrackerRef = useRef<Map<string, PetMotionTrack>>(new Map());
@@ -696,7 +698,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
 
   // Lightweight 450ms pet-to-pet bump detector (pure JS interpolation — zero per-frame RN bridge traffic)
   useEffect(() => {
-    if (!isAppActive) return;
+    if (!effectiveActive) return;
     const interval = setInterval(() => {
       const entries = Array.from(petTrackerRef.current.entries());
       if (entries.length < 2) return;
@@ -739,7 +741,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
       }
     }, 450);
     return () => clearInterval(interval);
-  }, [isAppActive]);
+  }, [effectiveActive]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -1099,7 +1101,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
                 initialY={init.y}
                 treat={treat}
                 chasingTreat={treatChaserKeys.has(pet.key)}
-                isActive={isAppActive}
+                isActive={effectiveActive}
                 selected={selectedPet?.key === pet.key}
                 trackerRef={petTrackerRef}
                 onTap={handleSelectPet}

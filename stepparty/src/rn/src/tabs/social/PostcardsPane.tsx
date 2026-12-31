@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, InteractionManager, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { PostcardView } from '../../components/PostcardView';
 import { SurfaceCard } from '../../components/ui';
 import { useDialog } from '../../dialogs/DialogHost';
@@ -48,6 +48,38 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
       return !card.isSouvenir && card.fromUserId !== myUid;
     });
   }, [ownedPostcards, filter, myUid]);
+
+  // Progressive first-mount hydration: render top 3 postcards immediately, then hydrate rest in background
+  const [renderLimit, setRenderLimit] = useState<number>(3);
+  useEffect(() => {
+    let cancelled = false;
+    let t1: ReturnType<typeof setTimeout> | null = null;
+    let t2: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      t1 = setTimeout(() => {
+        if (cancelled) return;
+        setRenderLimit(10);
+        t2 = setTimeout(() => {
+          if (!cancelled) setRenderLimit(Number.MAX_SAFE_INTEGER);
+        }, 140);
+      }, 90);
+    });
+    return () => {
+      cancelled = true;
+      task.cancel();
+      if (t1) clearTimeout(t1);
+      if (t2) clearTimeout(t2);
+    };
+  }, []);
+
+  const displayedPostcards = useMemo(
+    () =>
+      renderLimit >= visiblePostcards.length
+        ? visiblePostcards
+        : visiblePostcards.slice(0, renderLimit),
+    [visiblePostcards, renderLimit],
+  );
 
   const filterChips: { id: InventoryFilter; label: string; count: number }[] = [
     { id: 'all', label: t3(lang, 'All', '全部', '전체'), count: counts.all },
@@ -98,13 +130,14 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
 
   return (
     <FlatList
-      data={visiblePostcards}
+      data={displayedPostcards}
       keyExtractor={item => item.card.id}
       renderItem={renderPostcardItem}
       contentContainerStyle={[styles.pad, { paddingBottom: 68 }]}
-      initialNumToRender={5}
-      maxToRenderPerBatch={4}
-      windowSize={5}
+      initialNumToRender={3}
+      maxToRenderPerBatch={2}
+      updateCellsBatchingPeriod={50}
+      windowSize={4}
       removeClippedSubviews
       ListHeaderComponent={
         <View>

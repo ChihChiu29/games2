@@ -29,9 +29,10 @@ interface PetsTabProps {
   state: PawPartyState;
   allUnlockedSkins: GachaSkin[];
   onPickCustomAvatar: () => void;
+  isActive?: boolean;
 }
 
-export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTabProps) {
+export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive = true }: PetsTabProps) {
   const lang = state.language;
   const isZh = lang === 'zh';
   const isRelief = getUiTheme() === 'relief';
@@ -280,6 +281,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           state={state}
           allUnlockedSkins={allUnlockedSkins}
           onOpenPetCare={openPetCare}
+          isActive={isActive}
         />
       )}
 

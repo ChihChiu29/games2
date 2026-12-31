@@ -884,3 +884,93 @@ export const SVG_RELIEF_TIP_RIBBON = `<svg xmlns="http://www.w3.org/2000/svg" vi
   <path d="M 16,21 C 10,9 26,4 74,6 C 148,10 226,2 296,6 C 324,8 334,15 330,24 C 326,33 302,35 256,33 C 186,38 112,31 46,35 C 20,36 10,30 16,21 Z" fill="url(#rlTipFace)" stroke="#C2B9AC" stroke-width="1.1"/>
   <path d="M 22,12 C 56,5 128,11 206,6 C 258,4 298,6 320,11" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
 </svg>`;
+
+/** Soft velvety radial-gradient midnight aurora backdrop for Dark Glass (zero hard circular edges). */
+export const SVG_DARKGLASS_BACKDROP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 800" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="dgOrb1" cx="14%" cy="10%" r="48%">
+      <stop offset="0%" stop-color="#6C63FF" stop-opacity="0.46"/>
+      <stop offset="45%" stop-color="#4F46E5" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dgOrb2" cx="92%" cy="22%" r="46%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#0EA5E9" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dgOrb3" cx="8%" cy="52%" r="44%">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#A855F7" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dgOrb4" cx="88%" cy="74%" r="46%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#0D9488" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dgOrb5" cx="46%" cy="96%" r="48%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.36"/>
+      <stop offset="52%" stop-color="#3B82F6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="360" height="800" fill="url(#dgOrb1)"/>
+  <rect x="0" y="0" width="360" height="800" fill="url(#dgOrb2)"/>
+  <rect x="0" y="0" width="360" height="800" fill="url(#dgOrb3)"/>
+  <rect x="0" y="0" width="360" height="800" fill="url(#dgOrb4)"/>
+  <rect x="0" y="0" width="360" height="800" fill="url(#dgOrb5)"/>
+</svg>`;
+
+/** Polished crystalline specular glass refraction overlay for Dark Glass SurfaceCards. */
+export const SVG_DARKGLASS_CARD_GLASS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="dgGlassDepth" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E6F2FF" stop-opacity="0.12"/>
+      <stop offset="28%" stop-color="#BFD9FF" stop-opacity="0.03"/>
+      <stop offset="72%" stop-color="#071024" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#030712" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="dgDiagSheen" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="24%" stop-color="#E0F2FE" stop-opacity="0.07"/>
+      <stop offset="46%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dgStreak" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#E0F2FE" stop-opacity="0.07"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="dgTopRim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="22%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="58%" stop-color="#BAE6FD" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="dgBotRim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.04"/>
+      <stop offset="65%" stop-color="#7DD3FC" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0.24"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="320" height="180" fill="url(#dgGlassDepth)"/>
+  <path d="M 0,0 L 210,0 L 96,180 L 0,180 Z" fill="url(#dgDiagSheen)"/>
+  <path d="M 185,0 L 245,0 L 130,180 L 82,180 Z" fill="url(#dgStreak)"/>
+  <rect x="10" y="0.5" width="300" height="1.5" rx="0.75" fill="url(#dgTopRim)"/>
+  <rect x="14" y="178" width="292" height="1.2" rx="0.6" fill="url(#dgBotRim)"/>
+</svg>`;
+
+/** Compact crystalline specular glass sheen for Dark Glass PetTiles. */
+export const SVG_DARKGLASS_TILE_GLASS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="dgTileSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="38%" stop-color="#E0F2FE" stop-opacity="0.06"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="100" height="120" fill="url(#dgTileSheen)"/>
+  <rect x="8" y="0.5" width="84" height="1.5" rx="0.75" fill="#FFFFFF" fill-opacity="0.52"/>
+</svg>`;

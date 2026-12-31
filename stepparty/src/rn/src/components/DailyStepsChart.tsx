@@ -27,7 +27,10 @@ const RANGES = [
 const fmtNum = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
 export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelectRange, lang }) => {
-  const isRelief = getUiTheme() === 'relief';
+  const uiTheme = getUiTheme();
+  const isRelief = uiTheme === 'relief';
+  const isDarkGlass = uiTheme === 'darkglass';
+  const isDark = isDarkGlass || uiTheme === 'celestial';
   const sliced = useMemo(() => days.slice(-selectedRange), [days, selectedRange]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
@@ -83,6 +86,8 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
               style={[
                 styles.rangeChip,
                 active && styles.rangeChipActive,
+                isDark && !active && (isDarkGlass ? styles.rangeChipDarkGlass : styles.rangeChipDark),
+                isDark && active && (isDarkGlass ? styles.rangeChipActiveDarkGlass : styles.rangeChipActiveDark),
                 isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 8 }],
               ]}
               onPress={() => {
@@ -95,6 +100,8 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
                 style={[
                   styles.rangeText,
                   active && styles.rangeTextActive,
+                  isDark && !active && { color: '#B8CBE8' },
+                  isDark && active && { color: '#F4FAFF' },
                   isRelief && !active && { color: '#2A2522' },
                   isRelief && active && { color: '#F7F3ED' },
                 ]}
@@ -111,38 +118,56 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
         <View
           style={[
             styles.statBox,
+            isDark && (isDarkGlass ? styles.statBoxDarkGlass : styles.statBoxDark),
             isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
           <ReliefBackdrop kind="plaque" />
-          <Text style={styles.statLabel}>{t3(lang, 'Total', '總步數', '총 걸음')}</Text>
-          <Text style={styles.statVal}>{fmtNum(stats.total)}</Text>
+          <Text style={[styles.statLabel, isDark && { color: '#9CB6DA' }]}>{t3(lang, 'Total', '總步數', '총 걸음')}</Text>
+          <Text style={[styles.statVal, isDark && { color: '#F0F6FF' }]}>{fmtNum(stats.total)}</Text>
         </View>
         <View
           style={[
             styles.statBox,
+            isDark && (isDarkGlass ? styles.statBoxDarkGlass : styles.statBoxDark),
             isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
           <ReliefBackdrop kind="plaque" />
-          <Text style={styles.statLabel}>{t3(lang, 'Daily Avg', '日均', '일 평균')}</Text>
-          <Text style={styles.statVal}>{fmtNum(stats.avg)}</Text>
+          <Text style={[styles.statLabel, isDark && { color: '#9CB6DA' }]}>{t3(lang, 'Daily Avg', '日均', '일 평균')}</Text>
+          <Text style={[styles.statVal, isDark && { color: '#F0F6FF' }]}>{fmtNum(stats.avg)}</Text>
         </View>
         <View
           style={[
             styles.statBox,
+            isDark && (isDarkGlass ? styles.statBoxDarkGlass : styles.statBoxDark),
             isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
           <ReliefBackdrop kind="plaque" />
-          <Text style={styles.statLabel}>{t3(lang, 'Best Day', '最高單日', '최고 기록')}</Text>
-          <Text style={[styles.statVal, { color: isRelief ? '#946240' : '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
+          <Text style={[styles.statLabel, isDark && { color: '#9CB6DA' }]}>{t3(lang, 'Best Day', '最高單日', '최고 기록')}</Text>
+          <Text
+            style={[
+              styles.statVal,
+              {
+                color: isRelief
+                  ? '#946240'
+                  : isDarkGlass
+                    ? '#60D8FF'
+                    : isDark
+                      ? '#F7C96E'
+                      : '#F06A4B',
+              },
+            ]}
+          >
+            {fmtNum(stats.best)}
+          </Text>
         </View>
       </View>
 
       {/* Interactive Bar Chart */}
       {bars.length === 0 ? (
-        <Text style={styles.emptyText}>
+        <Text style={[styles.emptyText, isDark && { color: '#A4BDDD' }]}>
           {t3(
             lang,
             'No daily step records yet — sync your steps after a walk!',
@@ -156,20 +181,32 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
             <View
               style={[
                 styles.inspectPill,
+                isDark && (isDarkGlass ? styles.inspectPillDarkGlass : styles.inspectPillDark),
                 isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 16, paddingVertical: 7 }],
               ]}
             >
               <ReliefBackdrop kind="pillBronze" />
-              <Text style={[styles.inspectText, isRelief && { color: '#2A2522' }]}>
+              <Text style={[styles.inspectText, isDark && { color: '#EAF4FF' }, isRelief && { color: '#2A2522' }]}>
                 📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)}{' '}
                 {isBucketed ? t3(lang, 'avg/day', '步/日均', '일 평균') : t3(lang, 'steps', '步', '걸음')}
               </Text>
             </View>
           )}
-          <View style={styles.chartArea}>
+          <View style={[styles.chartArea, isDark && { borderBottomColor: 'rgba(186, 222, 255, 0.20)' }]}>
             {bars.map((b, i) => {
               const hPct = Math.max(6, Math.round((b.steps / maxBar) * 100));
               const isSelected = (selectedIdx ?? bars.length - 1) === i;
+              const barBg = isDarkGlass
+                ? isSelected
+                  ? '#38BDF8'
+                  : b.steps >= 10_000
+                    ? '#34D399'
+                    : '#818CF8'
+                : isSelected
+                  ? '#F06A4B'
+                  : b.steps >= 10_000
+                    ? '#38B88C'
+                    : '#FFD166';
               return (
                 <TouchableOpacity
                   key={`${b.label}_${i}`}
@@ -182,7 +219,7 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
                       styles.barFill,
                       {
                         height: `${hPct}%`,
-                        backgroundColor: isSelected ? '#F06A4B' : b.steps >= 10_000 ? '#38B88C' : '#FFD166',
+                        backgroundColor: barBg,
                       },
                     ]}
                   />
@@ -191,8 +228,10 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
             })}
           </View>
           <View style={styles.axisRow}>
-            <Text style={styles.axisText}>{sliced[0]?.date}</Text>
-            {sliced.length > 1 && <Text style={styles.axisText}>{sliced[sliced.length - 1]?.date}</Text>}
+            <Text style={[styles.axisText, isDark && { color: '#A4BDDD' }]}>{sliced[0]?.date}</Text>
+            {sliced.length > 1 && (
+              <Text style={[styles.axisText, isDark && { color: '#A4BDDD' }]}>{sliced[sliced.length - 1]?.date}</Text>
+            )}
           </View>
         </>
       )}
@@ -306,5 +345,49 @@ const styles = StyleSheet.create({
     color: '#7B675C',
     textAlign: 'center',
     marginTop: 12,
+  },
+  rangeChipDarkGlass: {
+    backgroundColor: 'rgba(18, 30, 56, 0.56)',
+    borderColor: 'rgba(190, 224, 255, 0.24)',
+    borderTopColor: 'rgba(235, 248, 255, 0.42)',
+  },
+  rangeChipDark: {
+    backgroundColor: 'rgba(22, 28, 54, 0.72)',
+    borderColor: 'rgba(180, 198, 240, 0.24)',
+  },
+  rangeChipActiveDarkGlass: {
+    backgroundColor: 'rgba(56, 189, 248, 0.28)',
+    borderColor: 'rgba(125, 211, 252, 0.68)',
+    borderTopColor: 'rgba(224, 246, 255, 0.85)',
+    borderBottomWidth: 2,
+    borderBottomColor: 'rgba(56, 189, 248, 0.55)',
+  },
+  rangeChipActiveDark: {
+    backgroundColor: '#5B78E8',
+    borderColor: '#8CA6FF',
+    borderBottomWidth: 2,
+    borderBottomColor: '#3E57BD',
+  },
+  statBoxDarkGlass: {
+    backgroundColor: 'rgba(14, 24, 48, 0.54)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 222, 255, 0.22)',
+    borderTopColor: 'rgba(235, 248, 255, 0.46)',
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'rgba(56, 189, 248, 0.22)',
+  },
+  statBoxDark: {
+    backgroundColor: 'rgba(20, 26, 52, 0.74)',
+    borderColor: 'rgba(180, 198, 240, 0.24)',
+    borderBottomColor: 'rgba(120, 146, 216, 0.30)',
+  },
+  inspectPillDarkGlass: {
+    backgroundColor: 'rgba(20, 38, 72, 0.68)',
+    borderColor: 'rgba(125, 211, 252, 0.42)',
+    borderTopColor: 'rgba(232, 246, 255, 0.62)',
+  },
+  inspectPillDark: {
+    backgroundColor: 'rgba(30, 38, 74, 0.85)',
+    borderColor: 'rgba(165, 185, 240, 0.35)',
   },
 });

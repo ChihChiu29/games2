@@ -25,6 +25,7 @@ import { HAS_NATIVE_SVG, NativeGradient, NativeSvg } from './NativeVisuals';
 import {
   SVG_CELESTIAL_CARD_PLATE,
   SVG_CRESCENT_MEDALLION,
+  SVG_DARKGLASS_CARD_GLASS,
   SVG_GOLD_CORNER_BR,
   SVG_GOLD_CORNER_TL,
   SVG_STAINED_CARD_GLASS,
@@ -90,9 +91,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
       }
       if (isDarkGlass) {
         return {
-          backgroundColor: 'rgba(26, 38, 66, 0.70)',
-          borderColor: 'rgba(196, 222, 255, 0.34)',
-          borderBottomColor: 'rgba(130, 170, 235, 0.20)',
+          backgroundColor: 'rgba(20, 32, 60, 0.56)',
+          borderColor: 'rgba(196, 224, 255, 0.30)',
+          borderTopColor: 'rgba(232, 244, 255, 0.52)',
+          borderBottomColor: 'rgba(110, 152, 224, 0.16)',
         };
       }
       if (isGlass) {
@@ -147,9 +149,10 @@ function getVariantStyle(variant: SurfaceCardVariant): ViewStyle | null {
     case 'goalDone':
       if (isDarkGlass) {
         return {
-          backgroundColor: 'rgba(18, 46, 46, 0.72)',
-          borderColor: 'rgba(76, 224, 179, 0.48)',
-          borderBottomColor: 'rgba(76, 224, 179, 0.26)',
+          backgroundColor: 'rgba(14, 46, 52, 0.58)',
+          borderColor: 'rgba(76, 224, 179, 0.42)',
+          borderTopColor: 'rgba(167, 243, 208, 0.62)',
+          borderBottomColor: 'rgba(76, 224, 179, 0.22)',
         };
       }
       if (isGlass) {
@@ -341,6 +344,7 @@ export function SurfaceCard({
   children,
 }: SurfaceCardProps) {
   const theme = getUiTheme();
+  const isDarkGlass = theme === 'darkglass';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
@@ -423,6 +427,19 @@ export function SurfaceCard({
           noiseAlpha={0.06}
           style={StyleSheet.absoluteFill}
         />
+      )}
+      {!useSvgShape && isDarkGlass && !noPadding && (
+        /* Crystalline diagonal specular sheen & luminous top-bevel glass reflection */
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { borderRadius: variant === 'inset' ? 16 : 24, overflow: 'hidden' }]}
+        >
+          <NativeSvg
+            xml={SVG_DARKGLASS_CARD_GLASS}
+            scaleMode="stretch"
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
       )}
       {!useSvgShape && isCelestial && variant !== 'inset' && !noPadding && (
         /* Engraved tarot-plate inner frame & celestial compass watermark */

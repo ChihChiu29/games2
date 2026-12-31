@@ -37,8 +37,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
 
   const pillThemeStyle = isDarkGlass
     ? {
-        backgroundColor: 'rgba(28, 40, 68, 0.76)',
-        borderColor: 'rgba(186, 214, 255, 0.28)',
+        backgroundColor: 'rgba(22, 34, 62, 0.64)',
+        borderColor: 'rgba(196, 224, 255, 0.30)',
+        borderTopColor: 'rgba(235, 246, 255, 0.52)',
         borderWidth: 1.25,
       }
     : isRelief
@@ -87,8 +88,8 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
       style={[
         headerStyles.bar,
         isDarkGlass && {
-          backgroundColor: 'rgba(12, 18, 36, 0.84)',
-          borderBottomColor: 'rgba(186, 214, 255, 0.22)',
+          backgroundColor: 'rgba(10, 16, 34, 0.74)',
+          borderBottomColor: 'rgba(210, 232, 255, 0.30)',
           borderBottomWidth: 1.25,
         },
         isRelief && {

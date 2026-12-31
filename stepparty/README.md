@@ -27,6 +27,13 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.115 (Instant OTA — Dark Night Glass Daily Steps Chart):**
+  - Styled `DailyStepsChart` (`rangeChip`, `statBox`, `inspectPill`, bar fills, axis/empty text) with translucent smoked dark-glass surfaces, luminous top bevels, and crisp high-contrast typography in `darkglass` (and `celestial`) so the History → My Daily Steps tab seamlessly matches the rest of the theme.
+- **Content v1.114 (Instant OTA — Polished Crystalline Dark Night Glass):**
+  - Replaced hard-edged circular background blobs in `darkglass` with a velvety radial-gradient midnight aurora mesh (`SVG_DARKGLASS_BACKDROP` in `ThemeSvgs.ts` + `App.tsx`) so ambient sapphire/cyan/violet light diffuses smoothly behind frosted glass without harsh circular seams.
+  - Added crystalline diagonal specular refraction & luminous top-edge glass bevel overlays (`SVG_DARKGLASS_CARD_GLASS` in `SurfaceCard.tsx`, directional bright `borderTopColor` across `theme.ts`, `GlobalHeader.tsx`, and floating bottom dock).
+  - Upgraded `darkglass` progress bars (`ProgressBar.tsx`) to luminous liquid-glass gradient tubes with crisp top specular highlights.
+  - Fixed `darkglass` contrast bugs: converted unlocked `PetTile` cards from solid white to translucent tinted dark-glass tiles with specular sheen (`SVG_DARKGLASS_TILE_GLASS`), and fixed low-contrast `GroupChatPane` input placeholders.
 - **Content v1.113 (Instant OTA — Carved 阳刻 Board Enclosing Party Running Pets):**
   - Replaced the flat pedestal strip underneath PartyTab running pets in `relief` mode with a full curvy 阳刻 sculpted plaster plaque (`SVG_RELIEF_PET_PEDESTAL` in `ThemeSvgs.ts`) that wraps around and encloses the player's entire running pet group inside a carved recessed well (`PartyTab.tsx`).
 - **Content v1.112 (Instant OTA — Tighter, Clearer Rarity Aura on Pet Sprites):**

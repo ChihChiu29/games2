@@ -566,6 +566,7 @@ export function GroupChatPane({
                 value={commentDraft}
                 onChangeText={setCommentDraft}
                 placeholder={t3(lang, 'Write a reply...', '寫一句回覆...', '답글 입력...')}
+                placeholderTextColor={isDarkGlass || isCelestial ? 'rgba(186, 212, 248, 0.56)' : COLORS.muted}
                 maxLength={80}
               />
               <TouchableOpacity
@@ -680,6 +681,7 @@ export function GroupChatPane({
             value={chatDraft}
             onChangeText={handleChatTextChange}
             placeholder={t3(lang, 'Share a status... (@ tag)', '發佈動態...（@ 標記）', '상태 공유... (@ 태그)')}
+            placeholderTextColor={isDarkGlass || isCelestial ? 'rgba(186, 212, 248, 0.56)' : COLORS.muted}
             maxLength={240}
             returnKeyType="send"
             onSubmitEditing={handleSendChat}

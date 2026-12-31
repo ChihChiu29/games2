@@ -16,6 +16,7 @@ import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
 import {
   SVG_CELESTIAL_NAV_DOME,
   SVG_CELESTIAL_SKY,
+  SVG_DARKGLASS_BACKDROP,
   SVG_RELIEF_NAV_WAVE,
   SVG_STAINED_BG,
   SVG_SKETCH_NAV_TABS,
@@ -768,70 +769,15 @@ function PawPartyShell({
       {uiTheme === 'darkglass' && (
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
         <NativeGradient
-          colors={['#080C1A', '#0E162D', '#0B1226', '#080C18']}
-          angle={155}
-          noiseAlpha={0.04}
+          colors={['#050915', '#0B1328', '#080F22', '#050814']}
+          angle={160}
+          noiseAlpha={0.035}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         />
-        {/* Deep indigo-violet moonlit glow (top-left) */}
-        <View
-          style={{
-            position: 'absolute',
-            top: -90,
-            left: -80,
-            width: 320,
-            height: 320,
-            borderRadius: 160,
-            backgroundColor: 'rgba(116, 98, 255, 0.30)',
-          }}
-        />
-        {/* Luminous cyan-sapphire aurora glow (upper-right) */}
-        <View
-          style={{
-            position: 'absolute',
-            top: 40,
-            right: -100,
-            width: 300,
-            height: 300,
-            borderRadius: 150,
-            backgroundColor: 'rgba(56, 178, 255, 0.24)',
-          }}
-        />
-        {/* Twilight rose-magenta mist (mid-left) */}
-        <View
-          style={{
-            position: 'absolute',
-            top: 260,
-            left: -90,
-            width: 290,
-            height: 290,
-            borderRadius: 145,
-            backgroundColor: 'rgba(232, 98, 168, 0.20)',
-          }}
-        />
-        {/* Aurora emerald-mint breeze (mid-right) */}
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 180,
-            right: -85,
-            width: 290,
-            height: 290,
-            borderRadius: 145,
-            backgroundColor: 'rgba(56, 218, 176, 0.20)',
-          }}
-        />
-        {/* Soft sapphire-violet glow behind floating dark-glass bottom dock */}
-        <View
-          style={{
-            position: 'absolute',
-            bottom: -90,
-            left: 30,
-            width: 320,
-            height: 280,
-            borderRadius: 160,
-            backgroundColor: 'rgba(104, 112, 255, 0.28)',
-          }}
+        <NativeSvg
+          xml={SVG_DARKGLASS_BACKDROP}
+          scaleMode="stretch"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         />
       </View>
       )}

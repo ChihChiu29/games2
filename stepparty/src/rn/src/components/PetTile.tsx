@@ -3,7 +3,34 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, getUiTheme, RARITY_THEME, styles } from '../theme';
 import { PetSprite } from './PetSprite';
 import { NativeSvg } from './ui/NativeVisuals';
-import { SVG_RELIEF_PET_TILE, SVG_RELIEF_PET_TILE_ACTIVE } from './ui/ThemeSvgs';
+import { SVG_DARKGLASS_TILE_GLASS, SVG_RELIEF_PET_TILE, SVG_RELIEF_PET_TILE_ACTIVE } from './ui/ThemeSvgs';
+
+const DARKGLASS_RARITY_TILE: Record<string, { bg: string; border: string; topBorder: string; text: string }> = {
+  legend: {
+    bg: 'rgba(72, 52, 20, 0.62)',
+    border: 'rgba(251, 191, 36, 0.56)',
+    topBorder: 'rgba(254, 240, 138, 0.78)',
+    text: '#FDE68A',
+  },
+  epic: {
+    bg: 'rgba(54, 30, 88, 0.60)',
+    border: 'rgba(192, 132, 252, 0.52)',
+    topBorder: 'rgba(233, 213, 255, 0.74)',
+    text: '#E9D5FF',
+  },
+  rare: {
+    bg: 'rgba(20, 50, 88, 0.60)',
+    border: 'rgba(96, 165, 250, 0.52)',
+    topBorder: 'rgba(191, 219, 254, 0.74)',
+    text: '#BAE6FD',
+  },
+  common: {
+    bg: 'rgba(22, 34, 62, 0.56)',
+    border: 'rgba(186, 214, 255, 0.28)',
+    topBorder: 'rgba(232, 244, 255, 0.52)',
+    text: '#E8F0FF',
+  },
+};
 
 export interface PetTileProps {
   id: string;
@@ -37,16 +64,33 @@ export function PetTile({
   onPress,
 }: PetTileProps) {
   const rt = RARITY_THEME[rarity] ?? RARITY_THEME.common;
+  const dgt = DARKGLASS_RARITY_TILE[rarity] ?? DARKGLASS_RARITY_TILE.common;
   const borderWidth = rarity === 'legend' ? 2 : rarity === 'common' ? 1 : 1.4;
   const inSquad = equipped || (squadSlot !== undefined && squadSlot > 0);
-  const isRelief = getUiTheme() === 'relief';
+  const uiTheme = getUiTheme();
+  const isRelief = uiTheme === 'relief';
+  const isDarkGlass = uiTheme === 'darkglass';
 
   return (
     <TouchableOpacity
       style={[
         styles.petTile,
-        !isRelief && unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth },
+        !isRelief && !isDarkGlass && unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth },
+        isDarkGlass && unlocked && {
+          backgroundColor: dgt.bg,
+          borderColor: dgt.border,
+          borderTopColor: dgt.topBorder,
+          borderWidth,
+          overflow: 'hidden',
+        },
+        isDarkGlass && !unlocked && {
+          backgroundColor: 'rgba(14, 22, 42, 0.48)',
+          borderColor: 'rgba(160, 194, 245, 0.20)',
+          borderTopColor: 'rgba(210, 232, 255, 0.34)',
+          overflow: 'hidden',
+        },
         !isRelief && inSquad && styles.petTileActive,
+        isDarkGlass && inSquad && { borderTopColor: 'rgba(255, 190, 178, 0.80)' },
         isRelief && {
           backgroundColor: 'transparent',
           borderWidth: 0,
@@ -58,6 +102,11 @@ export function PetTile({
       ]}
       onPress={onPress}
     >
+      {isDarkGlass && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <NativeSvg xml={SVG_DARKGLASS_TILE_GLASS} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+        </View>
+      )}
       {isRelief && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <NativeSvg
@@ -116,7 +165,13 @@ export function PetTile({
       <Text
         style={[
           styles.tileLabel,
-          unlocked && { color: isRelief ? (rarity === 'common' ? '#2A2522' : rt.text) : rt.text },
+          unlocked && {
+            color: isDarkGlass
+              ? dgt.text
+              : isRelief
+                ? (rarity === 'common' ? '#2A2522' : rt.text)
+                : rt.text,
+          },
         ]}
         numberOfLines={2}
       >

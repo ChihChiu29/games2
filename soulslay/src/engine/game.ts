@@ -1,4 +1,5 @@
 import { computeMaxHp, getAttributeLevelUpCost } from './attributes';
+import { ROADSIDE_INTERACTABLE_PROPS, type RoadsidePropDef } from './landmarks';
 import { canUpgradeCard, getClassArchetype, isCardInClassPool } from './cards';
 import {
   beginEnemyTurnPhase,
@@ -143,6 +144,7 @@ export function createNewRun(
     purifiesUsed: 0,
     nextCombatBonusBlock: 0,
     restedBonfireIds: [],
+    interactedPropIds: [],
     stats: {
       battlesWon: 0,
       deaths: 0,
@@ -191,6 +193,77 @@ export function getNearbyInteractableNode(state: GameState): MapNode | null {
     }
   }
   return best;
+}
+
+/** Returns true if a roadside interactive prop has been unveiled by Fog of War (or in DEV mode). */
+export function isRoadsidePropDiscovered(state: GameState, prop: RoadsidePropDef): boolean {
+  if (state.gameMode === 'dev') return true;
+  for (const c of state.exploredFog) {
+    if (Math.hypot(prop.x - c.x, prop.y - c.y) <= c.r) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Returns the closest un-interacted, discovered roadside prop within interaction radius. */
+export function getNearbyInteractableProp(state: GameState): RoadsidePropDef | null {
+  const interacted = new Set(state.interactedPropIds ?? []);
+  let best: RoadsidePropDef | null = null;
+  let bestDist = Infinity;
+  for (const prop of ROADSIDE_INTERACTABLE_PROPS) {
+    if (interacted.has(prop.id)) continue;
+    if (!isRoadsidePropDiscovered(state, prop)) continue;
+    if (state.gameMode !== 'dev' && getBlockingRegionGate(state, prop.x, prop.y)) continue;
+    const d = Math.hypot(prop.x - state.playerX, prop.y - state.playerY);
+    if (d <= POI_INTERACT_RADIUS + 10 && d < bestDist) {
+      best = prop;
+      bestDist = d;
+    }
+  }
+  return best;
+}
+
+/** Triggers a one-time micro-interaction on a roadside cardboard prop (Souls, Heal, Battle Ward, or Fog-clearing Brazier). */
+export function interactWithRoadsidePropAction(prevState: GameState, propId: string): GameState {
+  const prop = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === propId);
+  if (!prop) return prevState;
+  const already = prevState.interactedPropIds ?? [];
+  if (already.includes(propId)) return prevState;
+
+  const state = cloneState(prevState);
+  state.interactedPropIds = [...already, propId];
+
+  const eff = prop.effect;
+  if (eff.type === 'souls') {
+    state.souls += eff.amount;
+    state.stats.soulsEarned += eff.amount;
+    state.toast = `${prop.name}: ${prop.lore} (+${eff.amount} Souls)`;
+  } else if (eff.type === 'heal') {
+    const before = state.hp;
+    state.hp = Math.min(state.maxHp, state.hp + eff.amount);
+    const healed = state.hp - before;
+    state.toast =
+      healed > 0
+        ? `${prop.name}: ${prop.lore} (+${healed} HP)`
+        : `${prop.name}: ${prop.lore} (HP already full)`;
+  } else if (eff.type === 'next_combat_block') {
+    state.nextCombatBonusBlock = (state.nextCombatBonusBlock ?? 0) + eff.amount;
+    state.toast = `${prop.name}: ${prop.lore} (+${eff.amount} Block next combat)`;
+  } else if (eff.type === 'reveal_fog') {
+    state.exploredFog.push({ x: prop.x, y: prop.y, r: eff.radius });
+    const bonusSouls = eff.souls ?? 0;
+    if (bonusSouls > 0) {
+      state.souls += bonusSouls;
+      state.stats.soulsEarned += bonusSouls;
+    }
+    state.toast =
+      bonusSouls > 0
+        ? `${prop.name}: ${prop.lore} (Fog cleared · +${bonusSouls} Souls)`
+        : `${prop.name}: ${prop.lore} (Fog cleared)`;
+  }
+
+  return state;
 }
 
 /**
@@ -1538,6 +1611,7 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   state.bloodstain = null;
   state.nextCombatBonusBlock = 0;
   state.restedBonfireIds = [];
+  state.interactedPropIds = [];
   state.map = generateWorldMap(state.seed + state.ngPlus * 7919, registry);
   state.currentNodeId = state.map.startNodeId;
   state.lastBonfireNodeId = state.map.startNodeId;
@@ -1587,6 +1661,9 @@ export function deserializeSave(raw: string): GameState | null {
     }
     if (!Array.isArray(parsed.restedBonfireIds)) {
       parsed.restedBonfireIds = [];
+    }
+    if (!Array.isArray(parsed.interactedPropIds)) {
+      parsed.interactedPropIds = [];
     }
     const curNode = parsed.map.nodes[parsed.currentNodeId] ?? parsed.map.nodes[parsed.map.startNodeId];
     if (typeof parsed.playerX !== 'number' || typeof parsed.playerY !== 'number') {

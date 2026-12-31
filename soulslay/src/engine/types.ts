@@ -904,6 +904,7 @@ export interface GameState {
   purifiesUsed: number;
   nextCombatBonusBlock?: number;
   restedBonfireIds: string[];
+  interactedPropIds?: string[];
   stats: RunStats;
   combat: CombatState | null;
   reward: RewardState | null;

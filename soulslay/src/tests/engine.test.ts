@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_REGISTRY } from '../data/registry';
-import { CONTINENT_3D_STRUCTURES, LANDMARK_FOOTPRINT_CLEARANCE } from '../engine/landmarks';
+import {
+  CONTINENT_3D_STRUCTURES,
+  LANDMARK_FOOTPRINT_CLEARANCE,
+  ROADSIDE_INTERACTABLE_PROPS,
+} from '../engine/landmarks';
 import type { CardInstance } from '../engine/types';
 import {
   BIOME_STAGE_VARIANTS,
@@ -33,6 +37,9 @@ import {
   finishEnemyTurnAction,
   finishReward,
   findSafePathToNode,
+  getNearbyInteractableProp,
+  interactWithRoadsidePropAction,
+  isRoadsidePropDiscovered,
   getBlockingRegionGate,
   getNearbyInteractableNode,
   interactWithNodeAction,
@@ -2970,5 +2977,62 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
       const gy = Math.floor((node.y / WORLD_HEIGHT) * COLLISION_MASK_H);
       expect(visited[gy * COLLISION_MASK_W + gx], `Node ${node.id} (${node.x},${node.y}) must be reachable`).toBe(1);
     }
+  });
+
+  it('supports interactive roadside cardboard props (Souls, Heal, Block, Brazier fog-clear, one-time guard & NG+ reset)', () => {
+    expect(ROADSIDE_INTERACTABLE_PROPS.length).toBe(24);
+    const ids = new Set(ROADSIDE_INTERACTABLE_PROPS.map((p) => p.id));
+    expect(ids.size).toBe(ROADSIDE_INTERACTABLE_PROPS.length);
+
+    let run = createNewRun('ironclad', 4271, CONTENT_REGISTRY);
+    // In normal mode, faraway props in unexplored regions stay hidden behind Fog of War
+    const farProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === 'dec_gl_torch_1')!;
+    expect(isRoadsidePropDiscovered(run, farProp)).toBe(false);
+
+    // 1. Souls prop (Rusted Parish Gate)
+    const gateProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === 'dec_ex_fence_1')!;
+    run.playerX = gateProp.x;
+    run.playerY = gateProp.y;
+    run.exploredFog.push({ x: gateProp.x, y: gateProp.y, r: 240 });
+    expect(isRoadsidePropDiscovered(run, gateProp)).toBe(true);
+    expect(getNearbyInteractableProp(run)?.id).toBe(gateProp.id);
+
+    const soulsBefore = run.souls;
+    run = interactWithRoadsidePropAction(run, gateProp.id);
+    expect(run.souls).toBe(soulsBefore + 65);
+    expect(run.interactedPropIds).toContain(gateProp.id);
+    expect(getNearbyInteractableProp(run)).toBeNull();
+
+    // One-time guard: second interaction is a no-op
+    const soulsAfterFirst = run.souls;
+    run = interactWithRoadsidePropAction(run, gateProp.id);
+    expect(run.souls).toBe(soulsAfterFirst);
+
+    // 2. Heal prop
+    const healProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'heal')!;
+    run.hp = Math.max(1, run.maxHp - 20);
+    const hpBefore = run.hp;
+    run = interactWithRoadsidePropAction(run, healProp.id);
+    expect(run.hp).toBe(hpBefore + (healProp.effect.type === 'heal' ? healProp.effect.amount : 0));
+
+    // 3. Next-combat block prop
+    const blockProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'next_combat_block')!;
+    run = interactWithRoadsidePropAction(run, blockProp.id);
+    expect(run.nextCombatBonusBlock).toBeGreaterThanOrEqual(
+      blockProp.effect.type === 'next_combat_block' ? blockProp.effect.amount : 0,
+    );
+
+    // 4. Brazier reveal_fog prop
+    const torchProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'reveal_fog')!;
+    const fogCountBefore = run.exploredFog.length;
+    const soulsBeforeTorch = run.souls;
+    run = interactWithRoadsidePropAction(run, torchProp.id);
+    expect(run.exploredFog.length).toBe(fogCountBefore + 1);
+    expect(run.exploredFog[run.exploredFog.length - 1].r).toBeGreaterThanOrEqual(440);
+    expect(run.souls).toBeGreaterThan(soulsBeforeTorch);
+
+    // 5. NG+ resets interactedPropIds
+    const ng = startNextNgPlus(run, CONTENT_REGISTRY);
+    expect(ng.interactedPropIds).toEqual([]);
   });
 });

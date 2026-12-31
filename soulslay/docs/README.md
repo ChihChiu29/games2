@@ -38,6 +38,12 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.71 (24 Interactive Roadside Cardboard Props — Trees, Iron Gates, Tombstones, Braziers, Cairns & Pines)
+- **Every Roadside Standee Is Interactive (`landmarks.ts`, `game.ts`, `types.ts`):** Restored all 24 roadside cardboard standees (`ROADSIDE_INTERACTABLE_PROPS`: `tree_dead`, `iron_fence`, `tombstone`, `torch_post`, `boulder_cairn`, `pine_cluster`) across all 6 regions as bespoke one-time micro-interactions:
+  - **Braziers (`torch_post`):** Light to push back a wide `440–480px` Fog-of-War radius and claim bonus Souls.
+  - **Iron Gates, Trees, Cairns, Tombstones & Pines:** Pry, search, forage, or read epitaphs for Soul stashes (`+55` to `+170`), minor HP heals (`+10` to `+18`), or next-combat Block wards (`+8` to `+12`), persisted in `interactedPropIds` and reset on NG+.
+- **Crisp 2.5D Tabletop Layering & Unified UX (`WorldMapScreen.tsx`, `LandmarkStructure3D.tsx`, `App.tsx`):** Rendered discovered roadside props in the Y-sorted 2.5D depth layer above `world-fog-overlay` with foot-fitted AI cardboard bases, soft AO ground shadows, leaf-level opacity (`0.44` once searched — zero `saveLayer` blur), contextual `[E]` Interact button/halo, and click-to-inspect popovers.
+
 ### Content v4.2.70 (Leaf-Opacity Sharpness, Fog-Free Discovered Nodes, 3D POI Drop Shadows, 10× Level-Up Blood Offering Souls & Clean Map Scenery)
 - **Zero Transparency Blur (`WorldMapScreen.tsx`, `LandmarkStructure3D.tsx`):** Moved `opacity` off parent SVG `<g>` wrappers onto individual leaf `<image>`/`<ellipse>`/`<text>` elements so Chromium/WebView never allocates low-res 1× SVG `saveLayer` offscreen bitmaps for transparent cleared events/enemies.
 - **100% Crystal-Clear Discovered & Respawned Enemies (`WorldMapScreen.tsx`):** Layered the `world-fog-overlay` below the Y-sorted `visibleNodes + Hero` layer (above terrain + regional landmarks) so every discovered/respawned enemy and POI is completely free of fog-of-war haze after resting.

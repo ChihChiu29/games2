@@ -11,6 +11,8 @@ import {
   POI_TRIGGER_RADIUS,
   getBlockingRegionGate,
   getNearbyInteractableNode,
+  getNearbyInteractableProp,
+  isRoadsidePropDiscovered,
 } from '../../engine/game';
 import { REGION_GATE_BOSS } from '../../engine/mapGen';
 import type { ContentRegistry } from '../../engine/registry';
@@ -26,6 +28,9 @@ import {
   ArchitecturalStructure3D,
   CONTINENT_3D_STRUCTURES,
   PoiStructure3D,
+  ROADSIDE_INTERACTABLE_PROPS,
+  RoadsidePropStructure3D,
+  type RoadsidePropDef,
 } from '../components/LandmarkStructure3D';
 import {
   ChestIcon,
@@ -45,6 +50,7 @@ interface WorldMapScreenProps {
   modalOpen?: boolean;
   onMovePosition: (x: number, y: number) => void;
   onInteractNode: (nodeId: string) => void;
+  onInteractProp?: (propId: string) => void;
 }
 
 const GAMING_ZOOM = 1.72;
@@ -111,6 +117,7 @@ export function WorldMapScreen({
   modalOpen = false,
   onMovePosition,
   onInteractNode,
+  onInteractProp,
 }: WorldMapScreenProps) {
   const isDev = state.gameMode === 'dev';
 
@@ -175,6 +182,19 @@ export function WorldMapScreen({
     [onMovePosition, onInteractNode],
   );
 
+  const triggerInteractProp = useCallback(
+    (propId: string) => {
+      if (!onInteractProp) return;
+      const cur = heroPosRef.current;
+      if (Math.hypot(cur.x - lastCommittedRef.current.x, cur.y - lastCommittedRef.current.y) > 1) {
+        lastCommittedRef.current = { x: cur.x, y: cur.y };
+        onMovePosition(cur.x, cur.y);
+      }
+      onInteractProp(propId);
+    },
+    [onMovePosition, onInteractProp],
+  );
+
   // Input state: WASD / Arrow keys + Virtual Thumbstick
   const keysRef = useRef<Set<string>>(new Set());
   const stickVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -195,6 +215,7 @@ export function WorldMapScreen({
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [inspectedPropId, setInspectedPropId] = useState<string | null>(null);
   const panRef = useRef<{ active: boolean; sx: number; sy: number; scx: number; scy: number; moved: boolean }>({
     active: false,
     sx: 0,
@@ -204,7 +225,7 @@ export function WorldMapScreen({
     moved: false,
   });
 
-  // Nearby friendly POI for contextual [E] / Interact button
+  // Nearby friendly POI or interactive roadside prop for contextual [E] / Interact button
   const nearbyInteractable = useMemo(() => {
     const virtualState: GameState = {
       ...state,
@@ -213,6 +234,16 @@ export function WorldMapScreen({
     };
     return getNearbyInteractableNode(virtualState);
   }, [state, heroPos.x, heroPos.y]);
+
+  const nearbyInteractableProp = useMemo(() => {
+    if (nearbyInteractable) return null;
+    const virtualState: GameState = {
+      ...state,
+      playerX: heroPos.x,
+      playerY: heroPos.y,
+    };
+    return getNearbyInteractableProp(virtualState);
+  }, [state, heroPos.x, heroPos.y, nearbyInteractable]);
 
   const toggleViewMode = useCallback(() => {
     setViewMode((cur) => {
@@ -263,14 +294,21 @@ export function WorldMapScreen({
         ) {
           return;
         }
-        const near = getNearbyInteractableNode({
+        const virtualForKey: GameState = {
           ...stateRef.current,
           playerX: heroPosRef.current.x,
           playerY: heroPosRef.current.y,
-        });
+        };
+        const near = getNearbyInteractableNode(virtualForKey);
         if (near) {
           e.preventDefault();
           triggerInteract(near.id);
+        } else {
+          const nearProp = getNearbyInteractableProp(virtualForKey);
+          if (nearProp) {
+            e.preventDefault();
+            triggerInteractProp(nearProp.id);
+          }
         }
       }
     };
@@ -290,7 +328,7 @@ export function WorldMapScreen({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [triggerInteract, toggleViewMode]);
+  }, [triggerInteract, triggerInteractProp, toggleViewMode]);
 
   // 60 FPS Free-Roam Movement & Collision Loop
   useEffect(() => {
@@ -595,7 +633,19 @@ export function WorldMapScreen({
       .map((prop) => <ArchitecturalStructure3D key={prop.id} prop={prop} />);
   }, [isOverview]);
 
-  // Memoize static explored Fog-of-War cutout circles (twilight veil so explored paths stay moody while live lantern glows brightly)
+  // Discovered interactive roadside cardboard props (hidden in overview & behind unexplored Fog of War)
+  const interactedPropSet = useMemo(
+    () => new Set(state.interactedPropIds ?? []),
+    [state.interactedPropIds],
+  );
+  const visibleRoadsideProps = useMemo(() => {
+    if (isOverview) return [];
+    return ROADSIDE_INTERACTABLE_PROPS.filter((p) => isRoadsidePropDiscovered(state, p)).sort(
+      (a, b) => a.y - b.y,
+    );
+  }, [isOverview, state]);
+
+  // Memoize static explored Fog-of-War cutout circles (twilight veil so explored paths stay moody while live lantern & lit braziers glow brightly)
   const staticExploredFogCircles = useMemo(
     () =>
       state.exploredFog.map((c, idx) => (
@@ -603,7 +653,7 @@ export function WorldMapScreen({
           key={idx}
           cx={c.x}
           cy={c.y}
-          r={Math.min(c.r, FOG_LANTERN_RADIUS)}
+          r={Math.min(c.r, 520)}
           fill="url(#fogExploredCutout)"
         />
       )),
@@ -721,8 +771,27 @@ export function WorldMapScreen({
     ),
   );
 
+  const inspectedProp = inspectedPropId
+    ? ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === inspectedPropId) ?? null
+    : null;
+
+  const handlePropClick = (prop: RoadsidePropDef) => {
+    if (panRef.current.moved) return;
+    const isDone = interactedPropSet.has(prop.id);
+    const dist = Math.hypot(prop.x - heroPos.x, prop.y - heroPos.y);
+    if (!isDone && (isDev || dist <= POI_INTERACT_RADIUS + 10)) {
+      setInspectedPropId(null);
+      setInspectedId(null);
+      triggerInteractProp(prop.id);
+      return;
+    }
+    setInspectedId(null);
+    setInspectedPropId((cur) => (cur === prop.id ? null : prop.id));
+  };
+
   const handleNodeClick = (node: MapNode) => {
     if (panRef.current.moved) return;
+    setInspectedPropId(null);
     const dist = Math.hypot(node.x - heroPos.x, node.y - heroPos.y);
 
     // Clicking any lit/discovered bonfire teleports immediately (right from the beginning!)
@@ -760,7 +829,12 @@ export function WorldMapScreen({
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
       onWheel={handleWheel}
-      onClick={() => !panRef.current.moved && setInspectedId(null)}
+      onClick={() => {
+        if (!panRef.current.moved) {
+          setInspectedId(null);
+          setInspectedPropId(null);
+        }
+      }}
     >
       <div className={`map-tabletop-plane ${is25D ? 'tilted' : 'flat'}`}>
         <svg
@@ -1011,16 +1085,8 @@ export function WorldMapScreen({
             );
           })()}
 
-          {/* Unified Y-Sorted 2.5D Depth Layer ABOVE Fog of War: Discovered POIs + Enemies + Hero (ZERO fog haze, ZERO group opacity saveLayer blur!) */}
+          {/* Unified Y-Sorted 2.5D Depth Layer ABOVE Fog of War: Discovered POIs + Interactive Roadside Props + Enemies + Hero (ZERO fog haze, ZERO group opacity saveLayer blur!) */}
           {(() => {
-            let lo = 0;
-            let hi = visibleNodes.length;
-            while (lo < hi) {
-              const mid = (lo + hi) >>> 1;
-              if (visibleNodes[mid].y <= heroPos.y) lo = mid + 1;
-              else hi = mid;
-            }
-            const heroInsertIdx = lo;
             const heroArtPath = getHeroArt(state.classId);
             const heroBattleScale = getHeroSpriteScale(state.classId);
             // Unified battle-to-map scale ratio: every hero, minion, elite & boss keeps its exact battle proportion on the map!
@@ -1073,13 +1139,65 @@ export function WorldMapScreen({
               </g>
             );
 
-            const rendered: React.ReactElement[] = [];
-            for (let i = 0; i <= visibleNodes.length; i++) {
-              if (i === heroInsertIdx) {
-                rendered.push(heroEl);
-              }
-              if (i === visibleNodes.length) break;
-              const node = visibleNodes[i];
+            const depthItems: Array<{ y: number; order: number; el: React.ReactElement }> = [
+              { y: heroPos.y, order: 1, el: heroEl },
+            ];
+
+            for (const prop of visibleRoadsideProps) {
+              const isDone = interactedPropSet.has(prop.id);
+              const isNearbyProp = !isDone && nearbyInteractableProp?.id === prop.id;
+              const propOpacity = isDone ? 0.44 : 1;
+              const distToProp = Math.hypot(prop.x - heroPos.x, prop.y - heroPos.y);
+              depthItems.push({
+                y: prop.y,
+                order: 0,
+                el: (
+                  <g
+                    key={prop.id}
+                    transform={`translate(${prop.x}, ${prop.y})`}
+                    style={{ cursor: 'pointer' }}
+                    onMouseEnter={() => setHoveredId(prop.id)}
+                    onMouseLeave={() => setHoveredId((cur) => (cur === prop.id ? null : cur))}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePropClick(prop);
+                    }}
+                    data-testid={`map-prop-${prop.id}`}
+                  >
+                    <circle r={34} fill="transparent" />
+                    {isNearbyProp && (
+                      <ellipse
+                        cx="0"
+                        cy="4"
+                        rx={34}
+                        ry={18}
+                        fill="url(#poiInteractHalo)"
+                        className="map-bonfire-flicker"
+                      />
+                    )}
+                    <RoadsidePropStructure3D prop={prop} opacity={propOpacity} />
+                    {(isNearbyProp || hoveredId === prop.id || distToProp < 150) && (
+                      <text
+                        y={22}
+                        textAnchor="middle"
+                        fill={isDone ? '#5c5852' : '#2a1a0d'}
+                        fontSize="10"
+                        fontFamily="var(--font-display)"
+                        fontWeight={700}
+                        stroke="rgba(244, 232, 208, 0.85)"
+                        strokeWidth="2.2"
+                        paintOrder="stroke"
+                        opacity={propOpacity}
+                      >
+                        {prop.name}
+                      </text>
+                    )}
+                  </g>
+                ),
+              });
+            }
+
+            for (const node of visibleNodes) {
               const isDefeatedCombat =
                 (node.type === 'minion' || node.type === 'elite' || node.type === 'boss') && !node.active;
               const isClearedFriendly =
@@ -1167,7 +1285,10 @@ export function WorldMapScreen({
                     )
                   : null;
 
-              rendered.push(
+              depthItems.push({
+                y: node.y,
+                order: 2,
+                el: (
                 <g
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
@@ -1299,10 +1420,12 @@ export function WorldMapScreen({
                       {node.name}
                     </text>
                   )}
-                </g>,
-              );
+                </g>
+                ),
+              });
             }
-            return rendered;
+            depthItems.sort((a, b) => a.y - b.y || a.order - b.order);
+            return depthItems.map((item) => item.el);
           })()}
         </svg>
       </div>
@@ -1346,8 +1469,8 @@ export function WorldMapScreen({
         </div>
       )}
 
-      {/* Contextual Interact Button when standing close to a Bonfire / Shop / Event / Treasure */}
-      {nearbyInteractable && (
+      {/* Contextual Interact Button when standing close to a Bonfire / Shop / Event / Treasure / Roadside Prop */}
+      {nearbyInteractable ? (
         <button
           type="button"
           className="map-interact-fab"
@@ -1361,7 +1484,27 @@ export function WorldMapScreen({
           <span>{interactLabelFor(nearbyInteractable)}</span>
           <kbd className="map-interact-kbd">E</kbd>
         </button>
-      )}
+      ) : nearbyInteractableProp ? (
+        <button
+          type="button"
+          className="map-interact-fab"
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerInteractProp(nearbyInteractableProp.id);
+          }}
+          data-testid="btn-map-interact-prop"
+        >
+          {nearbyInteractableProp.kind === 'torch_post' ? (
+            <FlameIcon size={18} style={{ color: '#f2c14e' }} />
+          ) : (
+            <CompassIcon size={18} style={{ color: '#f2c14e' }} />
+          )}
+          <span>
+            {nearbyInteractableProp.actionLabel} · {nearbyInteractableProp.name}
+          </span>
+          <kbd className="map-interact-kbd">E</kbd>
+        </button>
+      ) : null}
 
       {/* Virtual Thumbstick Controller (Mobile/Touch by default, toggleable on desktop) */}
       {showVirtualPad && (
@@ -1477,6 +1620,39 @@ export function WorldMapScreen({
             >
               −
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Roadside Prop Popover */}
+      {inspectedProp && !inspected && (
+        <div
+          className="map-node-popover"
+          style={{ right: '18px', top: '54px' }}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="map-prop-popover"
+        >
+          <div className="map-travel-title-row">
+            {inspectedProp.kind === 'torch_post' ? (
+              <FlameIcon size={18} style={{ color: '#6b3b12' }} />
+            ) : (
+              <CompassIcon size={18} style={{ color: '#6b3b12' }} />
+            )}
+            <strong className="map-travel-name">{inspectedProp.name}</strong>
+          </div>
+          <div className="map-popover-details">
+            {interactedPropSet.has(inspectedProp.id) ? (
+              <>
+                <div style={{ fontWeight: 700, opacity: 0.78 }}>{inspectedProp.doneLabel}</div>
+                <div style={{ fontSize: '11px', opacity: 0.85, marginTop: '4px' }}>
+                  {inspectedProp.lore}
+                </div>
+              </>
+            ) : (
+              <div style={{ fontSize: '11px', opacity: 0.88 }}>
+                Approach to {inspectedProp.actionLabel.toLowerCase()} [E]
+              </div>
+            )}
           </div>
         </div>
       )}

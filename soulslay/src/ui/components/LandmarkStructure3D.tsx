@@ -1,11 +1,13 @@
 import type { MapNode } from '../../engine/types';
 import {
   CONTINENT_3D_STRUCTURES,
+  ROADSIDE_INTERACTABLE_PROPS,
   type ArchitecturalProp3D,
+  type RoadsidePropDef,
 } from '../../engine/landmarks';
 import { computeStandeePlacement } from '../standeeFootMetrics';
 
-export { CONTINENT_3D_STRUCTURES, type ArchitecturalProp3D };
+export { CONTINENT_3D_STRUCTURES, ROADSIDE_INTERACTABLE_PROPS, type ArchitecturalProp3D, type RoadsidePropDef };
 
 const ARCH_PROP_META: Record<
   ArchitecturalProp3D['kind'],
@@ -125,6 +127,60 @@ export function PoiStructure3D({ node, opacity = 1 }: { node: MapNode; opacity?:
         height={place.spriteH}
         preserveAspectRatio="xMidYMax meet"
         opacity={effectiveOpacity}
+      />
+    </g>
+  );
+}
+
+/**
+ * Renders an interactive roadside cardboard standee (tree, iron gate, tombstone, brazier, cairn, pines)
+ * with soft AO ground shadow + foot-fitted AI cardboard base and leaf-level opacity (zero saveLayer blur).
+ */
+export function RoadsidePropStructure3D({
+  prop,
+  opacity = 1,
+}: {
+  prop: RoadsidePropDef;
+  opacity?: number;
+}) {
+  const s = prop.scale ?? 1;
+  const meta = ARCH_PROP_META[prop.kind];
+  const targetH = meta.h * s;
+  const place = computeStandeePlacement(
+    meta.src,
+    targetH,
+    targetH * 0.78,
+    targetH * 0.52,
+    targetH * 1.42,
+    2.8 * s,
+  );
+  return (
+    <g className="map-standee-25d">
+      <ellipse
+        cx="0"
+        cy={4}
+        rx={place.baseW * 0.48}
+        ry={place.baseH * 0.36}
+        fill="url(#heroGroundShadow)"
+        opacity={opacity}
+      />
+      <image
+        href="./art/standee_base_minion.webp"
+        x={place.baseX}
+        y={place.baseY}
+        width={place.baseW}
+        height={place.baseH}
+        preserveAspectRatio="xMidYMid meet"
+        opacity={opacity}
+      />
+      <image
+        href={meta.src}
+        x={place.spriteX}
+        y={place.spriteY}
+        width={place.spriteW}
+        height={place.spriteH}
+        preserveAspectRatio="xMidYMax meet"
+        opacity={opacity}
       />
     </g>
   );

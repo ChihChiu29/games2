@@ -14,6 +14,7 @@ import {
   finishEnemyTurnAction,
   finishReward,
   interactWithNodeAction,
+  interactWithRoadsidePropAction,
   isSafeToPersistState,
   levelUpAttribute,
   playCardAction,
@@ -167,6 +168,15 @@ export function App() {
     );
   }, []);
 
+  const handleInteractProp = useCallback((propId: string) => {
+    playSfx('bonfire');
+    setGameState((prev) =>
+      prev && prev.screen === 'map'
+        ? interactWithRoadsidePropAction(prev, propId)
+        : prev,
+    );
+  }, []);
+
   const handleRelicProc = useCallback(
     (relicId: string) => {
       setProcRelicId(relicId);
@@ -214,6 +224,7 @@ export function App() {
       gameState.gameMode,
       gameState.stats.battlesWon,
       gameState.stats.bossesSlain,
+      (gameState.interactedPropIds ?? []).length,
       gameState.bloodstain ? `${gameState.bloodstain.nodeId}:${gameState.bloodstain.souls}` : '',
     ].join('|');
 
@@ -537,6 +548,7 @@ export function App() {
                 modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
                 onMovePosition={handleMovePosition}
                 onInteractNode={handleInteractNode}
+                onInteractProp={handleInteractProp}
               />
             )}
 

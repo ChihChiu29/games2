@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { CyclingSpeechBubble } from '../components/CyclingSpeechBubble';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardView } from '../components/PostcardView';
-import { ProgressBar, SectionHeader, SurfaceCard } from '../components/ui';
+import { ProgressBar, RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SectionHeader, SurfaceCard } from '../components/ui';
 import { NativeSvg } from '../components/ui/NativeVisuals';
 import { SVG_RELIEF_PET_PEDESTAL, SVG_RELIEF_PILL, SVG_RELIEF_PILL_BRONZE } from '../components/ui/ThemeSvgs';
 import { useDialog } from '../dialogs/DialogHost';
@@ -240,14 +240,28 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
           <SurfaceCard key={pl.userId} variant={isSelf ? 'self' : 'default'} style={{ marginTop: 10 }}>
             <View style={styles.rowBetween}>
               <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-                <View style={[styles.rankBadge, { backgroundColor: rankBadgeBg(pl.rank) }]}>
+                <View
+                  style={[
+                    styles.rankBadge,
+                    isRelief
+                      ? [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 13, paddingVertical: 5, minWidth: 56, alignItems: 'center', justifyContent: 'center' }]
+                      : { backgroundColor: rankBadgeBg(pl.rank) },
+                  ]}
+                >
+                  <ReliefBackdrop kind={pl.rank === 1 ? 'badgeBronze' : 'badge'} />
                   <Text style={styles.rankText}>{rankText}</Text>
                 </View>
                 <Text style={[styles.playerName, { flexShrink: 1 }]} numberOfLines={1}>
                   {isSelf ? `${pl.displayName} (${t3(lang, 'You', '你', '나')})` : pl.displayName}
                 </Text>
                 {(pl.walkStreak ?? 0) > 0 && (
-                  <View style={styles.streakBadge}>
+                  <View
+                    style={[
+                      styles.streakBadge,
+                      isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 11, paddingVertical: 5 }],
+                    ]}
+                  >
+                    <ReliefBackdrop kind="badge" />
                     <Text style={styles.streakText}>🔥 {pl.walkStreak}d</Text>
                   </View>
                 )}
@@ -260,7 +274,11 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                   {pl.petBoostPercent !== 0 && (
                     <TouchableOpacity
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      style={[styles.boostBadge, pl.petBoostPercent < 0 && styles.boostNeg]}
+                      style={[
+                        styles.boostBadge,
+                        pl.petBoostPercent < 0 && styles.boostNeg,
+                        isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 11, paddingVertical: 5 }],
+                      ]}
                       onPress={() => {
                         const bonusDelta = pl.weeklySteps - pl.rawWeeklySteps;
                         const bonusStr = `${bonusDelta >= 0 ? '+' : '-'}${fmtNum(Math.abs(bonusDelta))}`;
@@ -277,6 +295,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge }: PartyTabP
                         );
                       }}
                     >
+                      <ReliefBackdrop kind={pl.petBoostPercent > 0 ? 'badgeBronze' : 'badge'} />
                       <Text style={[styles.boostText, pl.petBoostPercent < 0 && styles.boostTextNeg]}>
                         {pl.petBoostPercent > 0 ? `+${pl.petBoostPercent}%` : `${pl.petBoostPercent}%`}
                       </Text>

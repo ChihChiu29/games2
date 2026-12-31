@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PetTile } from '../components/PetTile';
-import { ProgressBar, SurfaceCard } from '../components/ui';
+import { ProgressBar, RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../components/ui';
 import { NativeSvg } from '../components/ui/NativeVisuals';
 import { SVG_RELIEF_PET_TILE, SVG_RELIEF_PILL_BRONZE, SVG_RELIEF_TITLE_RIBBON } from '../components/ui/ThemeSvgs';
 import { useDialog } from '../dialogs/DialogHost';
@@ -121,9 +121,10 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
     <View style={{ flex: 1 }}>
       <View style={styles.subTabRow}>
         <TouchableOpacity
-          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 0 && styles.subTabActive]}
+          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 0 && styles.subTabActive, isRelief && sub === 0 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => setSub(0)}
         >
+          {sub === 0 && <ReliefBackdrop kind="pill" />}
           <Text
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 0 && styles.subTabTextActive]}
             numberOfLines={1}
@@ -132,9 +133,10 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 1 && styles.subTabActive]}
+          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 1 && styles.subTabActive, isRelief && sub === 1 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => setSub(1)}
         >
+          {sub === 1 && <ReliefBackdrop kind="pill" />}
           <Text
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 1 && styles.subTabTextActive]}
             numberOfLines={1}
@@ -143,9 +145,10 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 2 && styles.subTabActive]}
+          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 2 && styles.subTabActive, isRelief && sub === 2 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => setSub(2)}
         >
+          {sub === 2 && <ReliefBackdrop kind="pill" />}
           <Text
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 2 && styles.subTabTextActive]}
             numberOfLines={1}
@@ -154,9 +157,10 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 3 && styles.subTabActive]}
+          style={[styles.subTabBtn, { paddingHorizontal: 2 }, sub === 3 && styles.subTabActive, isRelief && sub === 3 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => setSub(3)}
         >
+          {sub === 3 && <ReliefBackdrop kind="pill" />}
           <Text
             style={[styles.subTabText, { fontSize: 11.5, textAlign: 'center', width: '100%' }, sub === 3 && styles.subTabTextActive]}
             numberOfLines={1}
@@ -226,7 +230,11 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
           <SurfaceCard>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>🐾 {t3(lang, 'Starter Pets', '基本角色', '기본 펫')}</Text>
-              <TouchableOpacity style={styles.actionPill} onPress={onPickCustomAvatar}>
+              <TouchableOpacity
+                style={[styles.actionPill, isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 14, paddingVertical: 8 }]]}
+                onPress={onPickCustomAvatar}
+              >
+                <ReliefBackdrop kind="pill" />
                 <Text style={styles.actionPillText}>📷 {t3(lang, 'Custom Photo', '自訂頭像', '사진 아바타')}</Text>
               </TouchableOpacity>
             </View>
@@ -364,9 +372,15 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar }: PetsTab
               <Animated.View style={{ transform: [{ scale: drawPulse }] }}>
                 <TouchableOpacity
                   disabled={activeAvailableTickets <= 0 || isDrawingAny}
-                  style={[styles.primaryBtn, { marginTop: 4 }, (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn]}
+                  style={[
+                    styles.primaryBtn,
+                    { marginTop: 4 },
+                    isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 13 }],
+                    (activeAvailableTickets <= 0 || isDrawingAny) && styles.disabledBtn,
+                  ]}
                   onPress={handleDrawGacha}
                 >
+                  <ReliefBackdrop kind="pillDark" />
                   <Text style={styles.primaryBtnText}>
                     {isDrawingAny
                       ? t3(lang, '✨ Rolling Capsule…', '✨ 扭蛋轉動中…', '✨ 뽑기 진행 중…')

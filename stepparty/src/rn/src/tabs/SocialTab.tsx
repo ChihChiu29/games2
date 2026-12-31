@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from '../components/ui';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
-import { styles } from '../theme';
+import { getUiTheme, styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
 import { GroupChatPane } from './social/GroupChatPane';
 import { PostcardsPane } from './social/PostcardsPane';
@@ -25,6 +26,7 @@ export function SocialTab({
   onConsumedSubTab,
 }: SocialTabProps) {
   const lang = state.language;
+  const isRelief = getUiTheme() === 'relief';
   const [socialSub, setSocialSub] = useState<number>(requestedSubTab ?? 0); // 0=Group Chat, 1=Postcards
 
   useEffect(() => {
@@ -38,20 +40,22 @@ export function SocialTab({
     <View style={{ flex: 1 }}>
       <View style={styles.subTabRow}>
         <TouchableOpacity
-          style={[styles.subTabBtn, socialSub === 0 && styles.subTabActive]}
+          style={[styles.subTabBtn, socialSub === 0 && styles.subTabActive, isRelief && socialSub === 0 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => setSocialSub(0)}
         >
+          {socialSub === 0 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, socialSub === 0 && styles.subTabTextActive]}>
             💬 {t3(lang, 'Group Chat', '房間群聊', '그룹 채팅')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.subTabBtn, socialSub === 1 && styles.subTabActive]}
+          style={[styles.subTabBtn, socialSub === 1 && styles.subTabActive, isRelief && socialSub === 1 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => {
             setSocialSub(1);
             PawPartyBridge.loadPostcards();
           }}
         >
+          {socialSub === 1 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, socialSub === 1 && styles.subTabTextActive]}>
             ✉️ {t3(lang, 'Postcards', '明信片', '엽서')}
             {unreadPostcards > 0 ? ` (${unreadPostcards})` : ''}

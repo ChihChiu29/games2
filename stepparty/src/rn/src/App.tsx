@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SKETCH_PAPER_BG_URI } from './assets/sketchThemeAssets';
 import { GlobalHeader } from './components/GlobalHeader';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from './components/ui';
 import { NativeGradient, NativeSvg } from './components/ui/NativeVisuals';
 import {
   SVG_CELESTIAL_NAV_DOME,
@@ -1071,7 +1072,11 @@ function PawPartyShell({
           return (
             <TouchableOpacity
               key={item.idx}
-              style={[styles.navItem, active && styles.navItemActive]}
+              style={[
+                styles.navItem,
+                active && styles.navItemActive,
+                active && uiTheme === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 8, paddingVertical: 5 }],
+              ]}
               onPress={() => {
                 if (item.idx === tab) return;
                 setTab(item.idx);
@@ -1080,6 +1085,7 @@ function PawPartyShell({
                 if (item.idx === 2) PawPartyBridge.loadPostcards();
               }}
             >
+              {active && <ReliefBackdrop kind="plaque" />}
               <View>
                 <Text style={{ fontSize: 18 }}>{item.icon}</Text>
                 {!!item.badge && item.badge > 0 && (

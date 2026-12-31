@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { t3 } from '../i18n';
 import { getUiTheme } from '../theme';
-import { SurfaceCard } from './ui';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from './ui';
 
 interface DayPoint {
   date: string;
@@ -83,34 +83,14 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
               style={[
                 styles.rangeChip,
                 active && styles.rangeChipActive,
-                isRelief && !active && {
-                  backgroundColor: '#FAF8F4',
-                  borderColor: '#FFFFFF',
-                  borderBottomColor: '#AFA699',
-                  borderRightColor: '#BDB4A7',
-                  borderWidth: 1.5,
-                  borderBottomWidth: 3,
-                  borderRightWidth: 2,
-                  borderRadius: 18,
-                  elevation: 3,
-                },
-                isRelief && active && {
-                  backgroundColor: '#2A2522',
-                  borderColor: '#8C6248',
-                  borderBottomColor: '#100D0B',
-                  borderRightColor: '#151210',
-                  borderWidth: 1.5,
-                  borderBottomWidth: 3,
-                  borderRightWidth: 2,
-                  borderRadius: 18,
-                  elevation: 5,
-                },
+                isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 8 }],
               ]}
               onPress={() => {
                 setSelectedIdx(null);
                 onSelectRange(r.days);
               }}
             >
+              <ReliefBackdrop kind={active ? 'pillDark' : 'badge'} />
               <Text
                 style={[
                   styles.rangeText,
@@ -131,57 +111,30 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
         <View
           style={[
             styles.statBox,
-            isRelief && {
-              backgroundColor: '#FAF8F4',
-              borderColor: '#FFFFFF',
-              borderBottomColor: '#AFA699',
-              borderRightColor: '#BDB4A7',
-              borderWidth: 1.5,
-              borderBottomWidth: 3,
-              borderRightWidth: 2,
-              borderRadius: 18,
-              elevation: 3,
-            },
+            isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
+          <ReliefBackdrop kind="plaque" />
           <Text style={styles.statLabel}>{t3(lang, 'Total', '總步數', '총 걸음')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.total)}</Text>
         </View>
         <View
           style={[
             styles.statBox,
-            isRelief && {
-              backgroundColor: '#FAF8F4',
-              borderColor: '#FFFFFF',
-              borderBottomColor: '#AFA699',
-              borderRightColor: '#BDB4A7',
-              borderWidth: 1.5,
-              borderBottomWidth: 3,
-              borderRightWidth: 2,
-              borderRadius: 18,
-              elevation: 3,
-            },
+            isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
+          <ReliefBackdrop kind="plaque" />
           <Text style={styles.statLabel}>{t3(lang, 'Daily Avg', '日均', '일 평균')}</Text>
           <Text style={styles.statVal}>{fmtNum(stats.avg)}</Text>
         </View>
         <View
           style={[
             styles.statBox,
-            isRelief && {
-              backgroundColor: '#FAF8F4',
-              borderColor: '#FFFFFF',
-              borderBottomColor: '#AFA699',
-              borderRightColor: '#BDB4A7',
-              borderWidth: 1.5,
-              borderBottomWidth: 3,
-              borderRightWidth: 2,
-              borderRadius: 18,
-              elevation: 3,
-            },
+            isRelief && [RELIEF_TRANSPARENT_BOX, { paddingVertical: 11, paddingHorizontal: 8 }],
           ]}
         >
+          <ReliefBackdrop kind="plaque" />
           <Text style={styles.statLabel}>{t3(lang, 'Best Day', '最高單日', '최고 기록')}</Text>
           <Text style={[styles.statVal, { color: isRelief ? '#946240' : '#F06A4B' }]}>{fmtNum(stats.best)}</Text>
         </View>
@@ -200,8 +153,14 @@ export const DailyStepsChart: React.FC<Props> = ({ days, selectedRange, onSelect
       ) : (
         <>
           {activeBar && (
-            <View style={styles.inspectPill}>
-              <Text style={styles.inspectText}>
+            <View
+              style={[
+                styles.inspectPill,
+                isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 16, paddingVertical: 7 }],
+              ]}
+            >
+              <ReliefBackdrop kind="pillBronze" />
+              <Text style={[styles.inspectText, isRelief && { color: '#2A2522' }]}>
                 📅 {activeBar.label} · 👣 {fmtNum(activeBar.steps)}{' '}
                 {isBucketed ? t3(lang, 'avg/day', '步/日均', '일 평균') : t3(lang, 'steps', '步', '걸음')}
               </Text>

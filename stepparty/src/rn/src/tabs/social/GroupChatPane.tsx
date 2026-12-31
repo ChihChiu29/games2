@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../../components/PetSprite';
 import { PostcardView } from '../../components/PostcardView';
-import { SurfaceCard } from '../../components/ui';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../../components/ui';
 import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
@@ -52,6 +52,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
   getLatestState: () => PawPartyState;
 }) {
   const overrides = usePostReactionOverrides(roomId, postId);
+  const isRelief = getUiTheme() === 'relief';
   return (
     <View style={[styles.rowCenter, { flexWrap: 'wrap', gap: 5 }]}>
       {REACTION_EMOJIS.map(em => {
@@ -67,7 +68,11 @@ const PostReactionBar = React.memo(function PostReactionBar({
         return (
           <TouchableOpacity
             key={em}
-            style={[styles.reactionPill, reacted && styles.reactionPillActive]}
+            style={[
+              styles.reactionPill,
+              reacted && styles.reactionPillActive,
+              isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 10, paddingVertical: 5 }],
+            ]}
             onPress={() => {
               OptimisticSync.enqueueReaction(getLatestState, postId, em, !reacted);
               if (!reacted && authorUserId && authorUserId !== myUserId) {
@@ -75,6 +80,7 @@ const PostReactionBar = React.memo(function PostReactionBar({
               }
             }}
           >
+            <ReliefBackdrop kind={reacted ? 'badgeBronze' : 'badge'} />
             <Text style={[styles.reactionText, reacted && styles.reactionTextActive]}>
               {em}
               {count > 0 ? ` ${count}` : ''}
@@ -390,14 +396,23 @@ export function GroupChatPane({
         >
           <View style={styles.rowBetween}>
             <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-              <PetSprite
-                avatarType={post.authorAvatarType}
-                avatarId={post.authorAvatarId}
-                avatarBase64={post.authorAvatarBase64}
-                frame1Url={post.authorFrame1Url}
-                size={32}
-                animate={false}
-              />
+              <View
+                style={
+                  getUiTheme() === 'relief'
+                    ? { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }
+                    : undefined
+                }
+              >
+                <ReliefBackdrop kind="pebble" />
+                <PetSprite
+                  avatarType={post.authorAvatarType}
+                  avatarId={post.authorAvatarId}
+                  avatarBase64={post.authorAvatarBase64}
+                  frame1Url={post.authorFrame1Url}
+                  size={32}
+                  animate={false}
+                />
+              </View>
               <View style={{ marginLeft: 8, flex: 1 }}>
                 <View style={styles.rowCenter}>
                   <Text style={styles.playerName} numberOfLines={1}>
@@ -472,12 +487,16 @@ export function GroupChatPane({
               getLatestState={getLatestState}
             />
             <TouchableOpacity
-              style={styles.reactionPill}
+              style={[
+                styles.reactionPill,
+                getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 12, paddingVertical: 5 }],
+              ]}
               onPress={() => {
                 setCommentPostId(prev => (prev === post.id ? null : post.id));
                 setCommentDraft('');
               }}
             >
+              <ReliefBackdrop kind="badge" />
               <Text style={styles.reactionText}>
                 💬 {totalReplies > 0 ? totalReplies : t3(lang, 'Reply', '回覆', '답글')}
               </Text>
@@ -626,15 +645,21 @@ export function GroupChatPane({
       >
         <View style={[styles.rowCenter, { gap: 6 }]}>
           <TouchableOpacity
-            style={[styles.actionPill, !!attachedPostcardId && { backgroundColor: '#FFE1CE' }]}
+            style={[
+              styles.actionPill,
+              !!attachedPostcardId && { backgroundColor: '#FFE1CE' },
+              getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { width: 40, height: 40, paddingHorizontal: 0, paddingVertical: 0, alignItems: 'center', justifyContent: 'center' }],
+            ]}
             onPress={handleDirectPhotoPostcard}
           >
+            <ReliefBackdrop kind="pebble" />
             <Text style={styles.actionPillText}>📷</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[
               styles.actionPill,
               (showMentionBar || activeMentionIds.length > 0) && { backgroundColor: '#FFE1CE' },
+              getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { width: 40, height: 40, paddingHorizontal: 0, paddingVertical: 0, alignItems: 'center', justifyContent: 'center' }],
             ]}
             onPress={() => {
               if (showMentionBar) {
@@ -646,6 +671,7 @@ export function GroupChatPane({
               }
             }}
           >
+            <ReliefBackdrop kind="pebble" />
             <Text style={styles.actionPillText}>@</Text>
           </TouchableOpacity>
           <TextInput
@@ -660,9 +686,15 @@ export function GroupChatPane({
           />
           <TouchableOpacity
             disabled={!canSendChat}
-            style={[styles.smallPrimaryBtn, { paddingHorizontal: 14, paddingVertical: 8 }, !canSendChat && styles.disabledBtn]}
+            style={[
+              styles.smallPrimaryBtn,
+              { paddingHorizontal: 14, paddingVertical: 8 },
+              getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 16, paddingVertical: 10 }],
+              !canSendChat && styles.disabledBtn,
+            ]}
             onPress={handleSendChat}
           >
+            <ReliefBackdrop kind="pillDark" />
             <Text style={styles.primaryBtnText}>{busy ? '...' : t3(lang, 'Post', '發佈', '게시')}</Text>
           </TouchableOpacity>
         </View>

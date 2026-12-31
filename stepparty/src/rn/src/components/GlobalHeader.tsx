@@ -7,6 +7,7 @@ import type { PawPartyState } from '../types';
 import { PetSprite } from './PetSprite';
 import { SVG_SPIRAL_BINDER } from './ui/JournalSvgs';
 import { NativeSvg } from './ui/NativeVisuals';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from './ui/ReliefShape';
 import {
   SVG_CELESTIAL_HEADER_TRIM,
   SVG_RELIEF_HEADER_WAVE,
@@ -42,19 +43,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
       }
     : isRelief
       ? {
-          backgroundColor: '#FAF8F4',
-          borderColor: '#FFFFFF',
-          borderBottomColor: '#AFA699',
-          borderRightColor: '#BDB4A7',
-          borderWidth: 1.5,
-          borderBottomWidth: 3,
-          borderRightWidth: 2,
-          borderRadius: 20,
-          elevation: 4,
-          shadowColor: '#7A7165',
-          shadowOffset: { width: 1, height: 3 },
-          shadowOpacity: 0.28,
-          shadowRadius: 4,
+          ...RELIEF_TRANSPARENT_BOX,
+          paddingHorizontal: 11,
+          minWidth: 38,
+          height: 36,
         }
       : isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
@@ -149,19 +141,9 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               borderWidth: 1.5,
             },
             isRelief && {
-              backgroundColor: '#FAF8F4',
-              borderColor: '#FFFFFF',
-              borderBottomColor: '#AFA699',
-              borderRightColor: '#BDB4A7',
-              borderWidth: 1.5,
-              borderBottomWidth: 3,
-              borderRightWidth: 2,
-              borderRadius: 18,
-              elevation: 4,
-              shadowColor: '#7A7165',
-              shadowOffset: { width: 1, height: 3 },
-              shadowOpacity: 0.28,
-              shadowRadius: 4,
+              ...RELIEF_TRANSPARENT_BOX,
+              width: 44,
+              height: 44,
             },
             isSketch && {
               backgroundColor: '#FDE97A',
@@ -192,13 +174,21 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
             },
           ]}
         >
+          <ReliefBackdrop kind="pebble" />
           <PetSprite avatarType="preset" avatarId="shiba" size={30} animate={false} />
         </View>
         <View style={{ flexShrink: 1 }}>
           <Text style={[shared.brandTitle, { lineHeight: 20 }]} numberOfLines={1}>
             {t3(lang, 'PawParty', '爪步派對', '포파티')}
           </Text>
-          <View style={[shared.versionPill, { marginLeft: 0, marginTop: 2, alignSelf: 'flex-start' }]}>
+          <View
+            style={[
+              shared.versionPill,
+              { marginLeft: 0, marginTop: 2, alignSelf: 'flex-start' },
+              isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 10, paddingVertical: 4 }],
+            ]}
+          >
+            <ReliefBackdrop kind="pill" />
             <Text style={shared.versionPillText} numberOfLines={1}>
               v{state.nativeVersionName} · {state.activeJsVersion}{state.isUsingOta ? ' ⚡' : ''}
             </Text>
@@ -210,17 +200,19 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Language', '切換語言', '언어 전환')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[headerStyles.pill, pillThemeStyle]}
+          style={[headerStyles.pill, pillThemeStyle, isRelief && { paddingHorizontal: 14, minWidth: 52 }]}
           onPress={() => PawPartyBridge.toggleLanguage()}
         >
+          <ReliefBackdrop kind="badge" />
           <Text style={shared.iconPillText}>{langButtonLabel(lang)}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Toggle Music', '切換音樂', '음악 켜기/끄기')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[headerStyles.pill, pillThemeStyle]}
+          style={[headerStyles.pill, pillThemeStyle, isRelief && { width: 38, height: 38, paddingHorizontal: 0 }]}
           onPress={() => PawPartyBridge.toggleBgm()}
         >
+          <ReliefBackdrop kind="pebble" />
           <Text style={[shared.iconPillText, isDark && { fontSize: 13 }]}>
             {isDark ? (state.bgmEnabled ? '♪' : '⊘') : state.bgmEnabled ? '🎵' : '🔇'}
           </Text>
@@ -228,9 +220,10 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         <TouchableOpacity
           accessibilityLabel={t3(lang, 'Sync Steps', '同步步數', '걸음 동기화')}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          style={[headerStyles.pill, pillThemeStyle]}
+          style={[headerStyles.pill, pillThemeStyle, isRelief && { width: 38, height: 38, paddingHorizontal: 0 }]}
           onPress={() => PawPartyBridge.syncSteps()}
         >
+          <ReliefBackdrop kind="pebble" />
           <Text style={shared.iconPillText}>{state.isSyncing ? '⏳' : '↻'}</Text>
         </TouchableOpacity>
       </View>

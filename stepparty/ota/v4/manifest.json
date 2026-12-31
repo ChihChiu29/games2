@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.110",
+  "bundleVersion": "1.111",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "ad083d9c7c74bf3befd1f76735c6bbd5f2e3acb432ef104fa132b465676306f9",
-  "changelogEn": "Carved Relief theme: pets, status pills, gacha cabinet, badges, header & all controls now use curvy 3D plaster relief!",
-  "changelogZh": "浮雕白板風格全面升級：寵物卡片、狀態按鈕、扭蛋機、徽章、頂部欄與所有元件皆套用曲面陽刻浮雕！"
+  "sha256": "dbd870fc06b554b2394e011edacf5d31f9f166a45fd49cdee54481fb761db059",
+  "changelogEn": "",
+  "changelogZh": ""
 }

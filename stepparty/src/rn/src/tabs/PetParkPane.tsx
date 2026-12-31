@@ -14,10 +14,11 @@ import {
   View,
 } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from '../components/ui';
 import { petDisplayName, t3 } from '../i18n';
 import { getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
 import { PlatformBridge } from '../platformBridge';
-import { COLORS } from '../theme';
+import { COLORS, getUiTheme } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 
 export interface ParkPetItem {
@@ -228,29 +229,28 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           if (!mountedRef.current || !isActiveRef.current) return;
           const roll = Math.random();
 
-          // 12% chance: cozy nap with gentle breathing
-          if (roll < 0.12) {
+          // 14% chance: cozy nap with gentle breathing (pure body animation, no floating emoji)
+          if (roll < 0.14) {
             setMood('napping');
-            setEmote('💤');
+            setEmote(null);
             updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, true);
             const breath = Animated.loop(
               Animated.sequence([
-                Animated.timing(bodyScaleY, { toValue: 0.93, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-                Animated.timing(bodyScaleY, { toValue: 1.02, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+                Animated.timing(bodyScaleY, { toValue: 0.91, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+                Animated.timing(bodyScaleY, { toValue: 1.03, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
               ]),
             );
             bodyAnimRef.current = breath;
             breath.start();
             timerRef.current = setTimeout(() => {
               if (!mountedRef.current) return;
-              setEmote(null);
               scheduleNextAction(Math.round(randomInRange(600, 1400)));
             }, Math.round(randomInRange(3800, 6600)));
             return;
           }
 
-          // 12% chance: lazy stretch / yawn (no emoji spam)
-          if (roll < 0.24) {
+          // 14% chance: lazy stretch / yawn
+          if (roll < 0.28) {
             setMood('resting');
             setEmote(null);
             updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
@@ -260,7 +260,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           }
 
           // 12% chance: curious look-around (flips left/right)
-          if (roll < 0.36) {
+          if (roll < 0.40) {
             setMood('resting');
             setEmote(null);
             updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
@@ -273,8 +273,8 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
             return;
           }
 
-          // 10% chance: joyful little double-hop in place (no emoji)
-          if (roll < 0.46) {
+          // 11% chance: joyful little double-hop in place
+          if (roll < 0.51) {
             setMood('excited');
             setEmote(null);
             updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
@@ -288,15 +288,6 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
                 scheduleNextAction(Math.round(randomInRange(1600, 3200)));
               }, 450);
             }, 340);
-            return;
-          }
-
-          // 5% chance: rare quiet happy emote
-          if (roll < 0.51) {
-            setMood('resting');
-            updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
-            showBriefEmote(HAPPY_EMOTES[Math.floor(Math.random() * HAPPY_EMOTES.length)], 1400);
-            scheduleNextAction(Math.round(randomInRange(2000, 3600)));
             return;
           }
 
@@ -458,7 +449,6 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
           setMood('excited');
           setZRow(Math.round(ty));
           triggerHop(22);
-          showBriefEmote('💨', 950);
           updateTrack(curX, curY, tx, ty, duration, true);
 
           const anim = Animated.parallel([
@@ -553,7 +543,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
 
           setFacing(dx >= 0 ? 1 : -1);
           setMood('excited');
-          setEmote('❗');
+          setEmote(null);
           setZRow(Math.round(ty));
 
           const duration = clamp(Math.round((dist / 115) * 1000), 320, 1900);
@@ -580,7 +570,6 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
               updateTrack(tx, ty, tx, ty, 0, false);
               setMood('resting');
               triggerHop();
-              showBriefEmote('😋', 2000);
               scheduleNextAction(Math.round(randomInRange(1800, 3000)));
             }
           });
@@ -736,12 +725,8 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
             bumpedThisTick.add(b.key);
             const ux = dist > 0.5 ? dx / dist : Math.cos(Math.random() * Math.PI * 2);
             const uy = dist > 0.5 ? dy / dist : Math.sin(Math.random() * Math.PI * 2);
-            const showEmote = Math.random() < 0.25;
-            const [emA, emB] = showEmote
-              ? BUMP_EMOTE_PAIRS[Math.floor(Math.random() * BUMP_EMOTE_PAIRS.length)]
-              : [null, null];
-            a.tr.onBump(-ux, -uy, emA);
-            b.tr.onBump(ux, uy, emB);
+            a.tr.onBump(-ux, -uy, null);
+            b.tr.onBump(ux, uy, null);
             break;
           }
         }
@@ -1004,26 +989,48 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare }: PetParkP
       <View style={parkStyles.topBar}>
         <View style={parkStyles.modePills}>
           <TouchableOpacity
-            style={[parkStyles.modePill, mode === 'mine' && parkStyles.modePillActive]}
+            style={[
+              parkStyles.modePill,
+              mode === 'mine' && parkStyles.modePillActive,
+              getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 14, paddingVertical: 7 }],
+            ]}
             onPress={() => {
               setMode('mine');
               setSelectedPetKey(null);
               clearTreat();
             }}
           >
-            <Text style={[parkStyles.modePillText, mode === 'mine' && parkStyles.modePillTextActive]}>
+            <ReliefBackdrop kind={mode === 'mine' ? 'pillDark' : 'pill'} />
+            <Text
+              style={[
+                parkStyles.modePillText,
+                mode === 'mine' && parkStyles.modePillTextActive,
+                getUiTheme() === 'relief' && mode === 'mine' && { color: '#FAF8F4' },
+              ]}
+            >
               🐾 {t3(lang, 'My Pets', '我的寵物', '내 펫')} ({myPets.length})
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[parkStyles.modePill, mode === 'party' && parkStyles.modePillActive]}
+            style={[
+              parkStyles.modePill,
+              mode === 'party' && parkStyles.modePillActive,
+              getUiTheme() === 'relief' && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 14, paddingVertical: 7 }],
+            ]}
             onPress={() => {
               setMode('party');
               setSelectedPetKey(null);
               clearTreat();
             }}
           >
-            <Text style={[parkStyles.modePillText, mode === 'party' && parkStyles.modePillTextActive]}>
+            <ReliefBackdrop kind={mode === 'party' ? 'pillDark' : 'pill'} />
+            <Text
+              style={[
+                parkStyles.modePillText,
+                mode === 'party' && parkStyles.modePillTextActive,
+                getUiTheme() === 'relief' && mode === 'party' && { color: '#FAF8F4' },
+              ]}
+            >
               🎉 {t3(lang, 'Party', '派對夥伴', '파티 펫')} ({partyPets.length})
             </Text>
           </TouchableOpacity>

@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { DailyStepsChart } from '../components/DailyStepsChart';
 import { PetSprite } from '../components/PetSprite';
-import { SurfaceCard } from '../components/ui';
+import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop, SurfaceCard } from '../components/ui';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
-import { COLORS, fmtNum, rankBadgeBg, styles } from '../theme';
+import { COLORS, fmtNum, getUiTheme, rankBadgeBg, styles } from '../theme';
 import type { PawPartyState } from '../types';
 
 interface HistoryTabProps {
@@ -16,6 +16,7 @@ interface HistoryTabProps {
 
 export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTabProps) {
   const lang = state.language;
+  const isRelief = getUiTheme() === 'relief';
   const [historySub, setHistorySub] = useState<number>(1); // 1=My Daily Steps (default), 0=Weekly Ranks
   const players = state.roomCurrent?.players ?? [];
   const selfPlayer = players.find(p => p.userId === state.profile.userId);
@@ -24,20 +25,30 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
     <View style={{ flex: 1 }}>
       <View style={styles.subTabRow}>
         <TouchableOpacity
-          style={[styles.subTabBtn, historySub === 0 && styles.subTabActive]}
+          style={[
+            styles.subTabBtn,
+            historySub === 0 && styles.subTabActive,
+            isRelief && historySub === 0 && RELIEF_TRANSPARENT_BOX,
+          ]}
           onPress={() => setHistorySub(0)}
         >
+          {historySub === 0 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, historySub === 0 && styles.subTabTextActive]}>
             🏆 {t3(lang, 'Weekly Ranks', '每週排名', '주간 순위')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.subTabBtn, historySub === 1 && styles.subTabActive]}
+          style={[
+            styles.subTabBtn,
+            historySub === 1 && styles.subTabActive,
+            isRelief && historySub === 1 && RELIEF_TRANSPARENT_BOX,
+          ]}
           onPress={() => {
             setHistorySub(1);
             PawPartyBridge.loadDailyHistory(dailyRange);
           }}
         >
+          {historySub === 1 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, historySub === 1 && styles.subTabTextActive]}>
             📊 {t3(lang, 'My Daily Steps', '我的每日步數', '일일 걸음 수')}
           </Text>
@@ -64,18 +75,36 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                   return (
                     <View key={r.userId} style={[styles.rowBetween, styles.historyRow]}>
                       <View style={[styles.rowCenter, { flex: 1, marginRight: 8 }]}>
-                        <View style={[styles.rankBadge, { minWidth: 34, alignItems: 'center', backgroundColor: rankBadgeBg(r.rank) }]}>
+                        <View
+                          style={[
+                            styles.rankBadge,
+                            { minWidth: 34, alignItems: 'center', justifyContent: 'center' },
+                            isRelief
+                              ? [RELIEF_TRANSPARENT_BOX, { minWidth: 44, paddingVertical: 5, paddingHorizontal: 10 }]
+                              : { backgroundColor: rankBadgeBg(r.rank) },
+                          ]}
+                        >
+                          <ReliefBackdrop kind={r.rank === 1 ? 'badgeBronze' : 'badge'} />
                           <Text style={styles.rankText}>{medal}</Text>
                         </View>
-                        <PetSprite
-                          avatarType={live ? live.avatarType : (r.avatarType || 'preset')}
-                          avatarId={live ? live.avatarId : (r.avatarId || 'shiba')}
-                          avatarBase64={live ? live.avatarBase64 : null}
-                          frame1Url={live ? live.avatarFrame1Url : r.avatarFrame1Url}
-                          frame2Url={live ? live.avatarFrame2Url : null}
-                          size={32}
-                          animate={false}
-                        />
+                        <View
+                          style={
+                            isRelief
+                              ? { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }
+                              : undefined
+                          }
+                        >
+                          <ReliefBackdrop kind="pebble" />
+                          <PetSprite
+                            avatarType={live ? live.avatarType : (r.avatarType || 'preset')}
+                            avatarId={live ? live.avatarId : (r.avatarId || 'shiba')}
+                            avatarBase64={live ? live.avatarBase64 : null}
+                            frame1Url={live ? live.avatarFrame1Url : r.avatarFrame1Url}
+                            frame2Url={live ? live.avatarFrame2Url : null}
+                            size={32}
+                            animate={false}
+                          />
+                        </View>
                         <Text style={[styles.playerName, { marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
                           {isSelf ? `${r.displayName} (${t3(lang, 'You', '你', '나')})` : r.displayName}
                         </Text>
@@ -93,15 +122,24 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
           <>
             <SurfaceCard variant="featured" tape="left" style={[styles.rowBetween, { marginBottom: 10 }]}>
               <View style={[styles.rowCenter, { flex: 1 }]}>
-                <PetSprite
-                  avatarType={state.profile.avatarType}
-                  avatarId={state.profile.avatarId}
-                  avatarBase64={state.profile.avatarBase64}
-                  frame1Url={state.profile.avatarFrame1Url}
-                  frame2Url={state.profile.avatarFrame2Url}
-                  size={38}
-                  animate
-                />
+                <View
+                  style={
+                    isRelief
+                      ? { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' }
+                      : undefined
+                  }
+                >
+                  <ReliefBackdrop kind="pebble" />
+                  <PetSprite
+                    avatarType={state.profile.avatarType}
+                    avatarId={state.profile.avatarId}
+                    avatarBase64={state.profile.avatarBase64}
+                    frame1Url={state.profile.avatarFrame1Url}
+                    frame2Url={state.profile.avatarFrame2Url}
+                    size={38}
+                    animate
+                  />
+                </View>
                 <View style={{ marginLeft: 10, flex: 1 }}>
                   <Text style={styles.sectionTitle} numberOfLines={1}>{state.profile.displayName}</Text>
                   <Text style={styles.rawStepsText}>
@@ -109,7 +147,13 @@ export function HistoryTab({ state, dailyRange, onChangeDailyRange }: HistoryTab
                   </Text>
                 </View>
                 {selfPlayer && (
-                  <View style={styles.chip}>
+                  <View
+                    style={[
+                      styles.chip,
+                      isRelief && [RELIEF_TRANSPARENT_BOX, { paddingHorizontal: 14, paddingVertical: 7 }],
+                    ]}
+                  >
+                    <ReliefBackdrop kind="badgeBronze" />
                     <Text style={styles.chipText}>☀️ {fmtNum(selfPlayer.todaySteps)}</Text>
                   </View>
                 )}

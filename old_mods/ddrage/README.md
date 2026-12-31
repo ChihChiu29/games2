@@ -21,16 +21,28 @@ A standalone 32-bit DOS beat 'em up demake combining **Double Dragon** stages, e
 - **12 Stacking Perks (Fire + Electric + Toxic stack together!):** *Fire Blitz*, *Electric Wave* (chain lightning!), *Toxic Strikes*, *Raw Power*, *Vampiric Hits*, *Turbo Feet*, *Shadow Echo*, *Iron Skin*, *Golden Weapons*, *Dynamite Pockets*, *Combo Fury*, and *Star Master*.
 - **Stage 1 Multi-Wave Alley & Boss Abobo:** 4 waves with randomized Williams / Roper / Linda spawns, **Elite Promotions** (golden aura + super armor + guaranteed Chaos Weapon), breakable crates & explosive oil barrels, 40+ hit combo Star rewards, and endless escalating stage loops.
 
+## Source Layout (All 4 Targets Under `src/`)
+
+- `src/core/` — 100% platform-independent C99 game core (`ddrage.h`, `game.c`, `sprites.c`, `fb.c`, `input_buf.c`, `music_data.h`, `assets_data.{c,h}`).
+- `src/platform/` — thin OS/hardware backends:
+  - `plat_dos.c` — DJGPP Mode 13h + INT 9h + OPL2 FM synth (builds DOSBox-Pure `.zip` for iPad/PC).
+  - `plat_sdl.c` — Unified SDL2 backend for **Linux, Windows, and Native Android** (60 Hz fixed step, crisp nearest-neighbor scaling, 4-channel Game Boy Pulse/Triangle/Noise PCM synth, keyboard + gamepad + touch controls).
+  - `plat_headless.c` — Headless backend for automated ASan/UBSan test suites.
+- `src/android/` — Native Android NDK `CMakeLists.txt` linking `../core/*.c` + `../platform/plat_sdl.c`.
+
 ## Build
 
 ```bash
-./build.sh
+./build.sh         # Builds DOSBox-Pure release/ddrage_<VERSION>.zip (iPad/DOS)
+./build.sh linux   # Builds native Linux SDL2 test binary (build_tmp/ddrage_linux)
+./build.sh all     # Builds both DOS .zip and native Linux SDL2 binary
 ```
 
 Output: `release/ddrage_<VERSION>.zip` (drop directly into DOSBox-Pure; `DOSBOX.BAT` auto-launches `DDRAGE.EXE` + `CWSDPMI.EXE`).
 
 ## Changelog
 
+- **v1.4:** Multi-platform architecture refactor under `src/` — split 100% portable C99 core into `src/core/`, isolated thin platform backends into `src/platform/` (`plat_dos.c`, unified `plat_sdl.c` with 60 Hz pacing + 4-channel Game Boy PCM synth + touch/gamepad support for Linux/Windows/Android, and `plat_headless.c`), added `src/android/CMakeLists.txt`, and updated `build.sh` (`dos`, `linux`, `all`).
 - **v1.3:** Cleaned up residual Zone 1 upper-sky dither pixels (`yy < 30`) so the unified 4-shade GB dithered sky is 100% seamless across the Zone 1 → Zone 2 boundary in DOSBox Pure Unleashed.
 - **v1.2:** Unified the continuous 4-shade GB dithered sky across all 5 zones (`0..1600px`) to eliminate the vertical sky seam between Zone 1 (`DOJO`) and Zone 2 (`Construction`).
 - **v1.1:** Authentic Game Boy (DMG-01) monochrome overhaul & 5-zone map — converted the entire game to 4-shade Game Boy monochrome (DMG-01 green on Stage 1, GB Pocket sage on Stage 2, GB Light olive on Stage 3+), added 4-step GB LCD fade-out/fade-in screen transitions + LCD invert impact flashes + slow GB blink-in/blink-out spawn & KO animations; fixed knocked-down/corpse sprites to full 1:1 standing body length (`36–48px` wide); built a full 1600px non-repeating 5-zone GB *Double Dragon* map (`DOJO` & Parked Car → Broken Fence & Crane → Elevated Bridge & `ARCADE` → Warehouse & `DOCK 4` → Twin Iron-Gate Boss Arena with flickering pillar torches).

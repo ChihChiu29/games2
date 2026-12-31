@@ -83,7 +83,7 @@ else
 fi
 
 if [ "$BUILD_LINUX" -eq 1 ]; then
-    echo "=== Building Linux x86_64 Tiles ZIP (v$VERSION, JOBS=$JOBS) ==="
+    echo "=== Building Linux x86_64 Tiles AppImage (v$VERSION, JOBS=$JOBS) ==="
     LINUX_DIR="$TOOLS_DIR/build-linux"
     LINUX_SRC="$LINUX_DIR/crawl-ref/source"
     sync_build_tree "$LINUX_DIR"
@@ -93,12 +93,18 @@ if [ "$BUILD_LINUX" -eq 1 ]; then
         PYTHON="$PYTHON_BIN"
     cp -p "$LINUX_SRC/crawl" "$TOOLS_DIR/crawl-linux-tiles"
 
-    STAGE_NAME="dcss-chaos-${BASE_VER}-linux-x86_64"
-    STAGE_DIR="$LINUX_SRC/build-linux-pkg/$STAGE_NAME"
-    rm -rf "$LINUX_SRC/build-linux-pkg"
-    mkdir -p "$STAGE_DIR/lib"
-    cp -p "$LINUX_SRC/crawl" "$STAGE_DIR/crawl"
-    strip --strip-unneeded "$STAGE_DIR/crawl" 2>/dev/null || true
+    APPIMAGETOOL="$TOOLS_DIR/appimagetool-x86_64.AppImage"
+    if [ ! -x "$APPIMAGETOOL" ]; then
+        echo "ERROR: appimagetool not found at $APPIMAGETOOL"
+        exit 1
+    fi
+
+    PKG_DIR="$LINUX_SRC/build-linux-pkg"
+    APPDIR="$PKG_DIR/dcss-chaos.AppDir"
+    rm -rf "$PKG_DIR"
+    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
+    cp -p "$LINUX_SRC/crawl" "$APPDIR/usr/bin/crawl"
+    strip --strip-unneeded "$APPDIR/usr/bin/crawl" 2>/dev/null || true
 
     # Bundle non-core shared libraries (SDL2, SDL2_image, freetype, image codecs, etc.)
     # while keeping core system/GPU/audio/X11/Wayland/glibc libs from the host (AppImage-style)
@@ -129,40 +135,56 @@ if [ "$BUILD_LINUX" -eq 1 ]; then
         libXrandr.so.2
     )
     for libname in "${BUNDLE_LIBS[@]}"; do
-        libpath="$(ldd "$STAGE_DIR/crawl" | awk -v n="$libname" '$1 == n && $3 ~ /^\// { print $3; exit }')"
+        libpath="$(ldd "$APPDIR/usr/bin/crawl" | awk -v n="$libname" '$1 == n && $3 ~ /^\// { print $3; exit }')"
         if [ -n "$libpath" ] && [ -f "$libpath" ]; then
-            cp -L "$libpath" "$STAGE_DIR/lib/$libname"
+            cp -L "$libpath" "$APPDIR/usr/lib/$libname"
         fi
     done
     if command -v patchelf >/dev/null 2>&1; then
-        patchelf --set-rpath '$ORIGIN/lib' "$STAGE_DIR/crawl" 2>/dev/null || true
-        for so in "$STAGE_DIR/lib/"*.so*; do
+        patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/crawl" 2>/dev/null || true
+        for so in "$APPDIR/usr/lib/"*.so*; do
             patchelf --set-rpath '$ORIGIN' "$so" 2>/dev/null || true
         done
     fi
 
-    cp -r "$LINUX_SRC/dat" "$STAGE_DIR/dat"
+    cp -r "$LINUX_SRC/dat" "$APPDIR/usr/dat"
     cp -p "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" \
-          "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf" "$STAGE_DIR/dat/tiles/" 2>/dev/null || \
+          "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf" "$APPDIR/usr/dat/tiles/" 2>/dev/null || \
     cp -p "$LINUX_SRC/contrib/fonts/DejaVuSans.ttf" \
-          "$LINUX_SRC/contrib/fonts/DejaVuSansMono.ttf" "$STAGE_DIR/dat/tiles/"
-    cp -r "$LINUX_DIR/crawl-ref/settings" "$STAGE_DIR/settings"
-    cp -p "$LINUX_DIR/crawl-ref/README.txt" "$LINUX_DIR/crawl-ref/CREDITS.txt" "$STAGE_DIR/" 2>/dev/null || true
-    cat > "$STAGE_DIR/run.sh" << 'EOF'
+          "$LINUX_SRC/contrib/fonts/DejaVuSansMono.ttf" "$APPDIR/usr/dat/tiles/"
+    cp -r "$LINUX_DIR/crawl-ref/settings" "$APPDIR/usr/settings"
+    cp -p "$LINUX_DIR/crawl-ref/README.txt" "$LINUX_DIR/crawl-ref/CREDITS.txt" "$APPDIR/usr/" 2>/dev/null || true
+    cp -p "$LINUX_SRC/dat/tiles/stone_soup_icon-512x512.png" "$APPDIR/dcss-chaos.png"
+    cat > "$APPDIR/dcss-chaos.desktop" << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=DCSS Chaos Edition
+Exec=AppRun
+Icon=dcss-chaos
+Categories=Game;RolePlaying;
+Terminal=false
+EOF
+    cat > "$APPDIR/AppRun" << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-DIR="$(cd "$(dirname "$0")" && pwd)"
-export LD_LIBRARY_PATH="$DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-mkdir -p "$DIR/saves"
-cd "$DIR"
-exec "$DIR/crawl" -dir "$DIR/saves" -rc "$DIR/settings/init.txt" "$@"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dcss-chaos"
+SAVE_DIR="$DATA_DIR/saves"
+mkdir -p "$SAVE_DIR"
+cd "$HERE/usr"
+exec "$HERE/usr/bin/crawl" -dir "$SAVE_DIR" -rc "$HERE/usr/settings/init.txt" "$@"
 EOF
-    chmod +x "$STAGE_DIR/run.sh" "$STAGE_DIR/crawl"
-    OUT_LINUX_ZIP="$REL_DIR/dcss-chaos-${BASE_VER}-mod${VERSION}-linux-x86_64-tiles.zip"
-    rm -f "$OUT_LINUX_ZIP"
-    (cd "$LINUX_SRC/build-linux-pkg" && zip -6qr "$OUT_LINUX_ZIP" "$STAGE_NAME")
-    rm -rf "$LINUX_SRC/build-linux-pkg"
-    echo "Built: $OUT_LINUX_ZIP"
+    chmod +x "$APPDIR/AppRun" "$APPDIR/usr/bin/crawl"
+
+    OUT_LINUX_APPIMAGE="$REL_DIR/dcss-chaos-${BASE_VER}-mod${VERSION}-linux-x86_64-tiles.AppImage"
+    rm -f "$REL_DIR"/dcss-chaos-"${BASE_VER}"-mod*-linux-x86_64-tiles.zip \
+          "$REL_DIR"/dcss-chaos-"${BASE_VER}"-mod*-linux-x86_64-tiles.AppImage \
+          "$OUT_LINUX_APPIMAGE"
+    ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_LINUX_APPIMAGE"
+    chmod +x "$OUT_LINUX_APPIMAGE"
+    rm -rf "$PKG_DIR"
+    echo "Built: $OUT_LINUX_APPIMAGE"
 fi
 
 if [ "$BUILD_ANDROID" -eq 1 ]; then

@@ -320,8 +320,14 @@ typedef struct {
     FloatText ftexts[MAX_FTEXT];
 } Game;
 
-/* vga.c */
+/* core/fb.c + platform video hooks */
 extern uint8_t g_fb[SCREEN_W * SCREEN_H];
+extern uint8_t g_active_pal[256][3];
+void plat_vga_init(void);
+void plat_vga_upload_palette(const uint8_t pal[256][3]);
+void plat_vga_flip(void);
+void plat_vga_shutdown(void);
+
 void vga_init(void);
 void vga_set_stage_palette(int stage);
 void vga_set_gb_fade(int fade_level, int invert);
@@ -341,7 +347,8 @@ void vga_blit_sprite_outline(int x, int y, const uint8_t *px, int w, int h, int 
 void vga_save_ppm(const char *path);
 #endif
 
-/* input.c */
+/* core/input_buf.c + platform input hooks */
+void input_buf_reset(void);
 void input_init(void);
 void input_shutdown(void);
 uint16_t input_poll(void);

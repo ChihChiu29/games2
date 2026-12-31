@@ -11,8 +11,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_DIR = os.path.join(ROOT, "assets_src")
-OUT_H = os.path.join(ROOT, "src", "assets_data.h")
-OUT_C = os.path.join(ROOT, "src", "assets_data.c")
+OUT_H = os.path.join(ROOT, "src", "core", "assets_data.h")
+OUT_C = os.path.join(ROOT, "src", "core", "assets_data.c")
 
 # Fixed 48 GBC UI/HUD/VFX colors (indices 0..47, matching ddrage.h)
 FIXED_PAL = [

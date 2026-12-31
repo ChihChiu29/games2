@@ -3,15 +3,9 @@
 #include <string.h>
 #include <stdio.h>
 
-#ifdef __DJGPP__
-#include <dpmi.h>
-#include <go32.h>
-#include <pc.h>
-#include <sys/movedata.h>
-#endif
-
 uint8_t g_fb[SCREEN_W * SCREEN_H];
-static uint8_t g_active_pal[256][3];
+uint8_t g_active_pal[256][3];
+
 static uint8_t g_base_shade[256]; /* 0..3 Game Boy DMG-01 shade per palette index */
 static int g_cur_stage = 1;
 static int g_cur_fade = 0;
@@ -42,14 +36,7 @@ static void vga_upload_gb_palette(void) {
         g_active_pal[i][1] = GB_PALETTES[theme][sh][1];
         g_active_pal[i][2] = GB_PALETTES[theme][sh][2];
     }
-#ifdef __DJGPP__
-    outportb(0x3C8, 0);
-    for (int i = 0; i < 256; i++) {
-        outportb(0x3C9, g_active_pal[i][0] >> 2);
-        outportb(0x3C9, g_active_pal[i][1] >> 2);
-        outportb(0x3C9, g_active_pal[i][2] >> 2);
-    }
-#endif
+    plat_vga_upload_palette(g_active_pal);
 }
 
 static void init_gb_shades(void) {
@@ -63,7 +50,6 @@ static void init_gb_shades(void) {
         else if (lum < 192)                   g_base_shade[i] = 2;
         else                                  g_base_shade[i] = 3;
     }
-    /* Ensure key UI/HUD contrast indices stay crystal clear in 4-shade GB */
     g_base_shade[COL_BLACK]    = 0;
     g_base_shade[COL_WHITE]    = 3;
     g_base_shade[COL_CREAM]    = 3;
@@ -92,7 +78,7 @@ void vga_set_gb_fade(int fade_level, int invert) {
     }
 }
 
-/* Compact 5x5 uppercase + digit bitmap font (crisp GBC HUD style) */
+/* Compact 5x5 uppercase + digit bitmap font (crisp Game Boy HUD style) */
 static const uint8_t FONT_5X5[][5] = {
     /* ' ' */ {0,0,0,0,0},
     /* '!' */ {4,4,4,0,4},
@@ -166,12 +152,7 @@ static int glyph_idx(char c) {
 }
 
 void vga_init(void) {
-#ifdef __DJGPP__
-    __dpmi_regs r;
-    memset(&r, 0, sizeof(r));
-    r.x.ax = 0x0013; /* VGA Mode 13h: 320x200 256-color */
-    __dpmi_int(0x10, &r);
-#endif
+    plat_vga_init();
     init_gb_shades();
     g_cur_fade = 0;
     g_cur_invert = 0;
@@ -180,21 +161,11 @@ void vga_init(void) {
 }
 
 void vga_shutdown(void) {
-#ifdef __DJGPP__
-    __dpmi_regs r;
-    memset(&r, 0, sizeof(r));
-    r.x.ax = 0x0003; /* Text mode 80x25 */
-    __dpmi_int(0x10, &r);
-#endif
+    plat_vga_shutdown();
 }
 
 void vga_flip(void) {
-#ifdef __DJGPP__
-    /* Wait for VGA vertical retrace (smooth 60-70Hz, zero tearing) */
-    while (inportb(0x3DA) & 0x08) {}
-    while (!(inportb(0x3DA) & 0x08)) {}
-    dosmemput(g_fb, SCREEN_W * SCREEN_H, 0xA0000);
-#endif
+    plat_vga_flip();
 }
 
 void vga_clear(uint8_t col) {
@@ -228,7 +199,6 @@ void vga_rect_outline(int x, int y, int w, int h, uint8_t fill, uint8_t border) 
     }
 }
 
-/* Classic GBC double-lined dialog / HUD box */
 void vga_gbc_box(int x, int y, int w, int h, uint8_t bg) {
     vga_rect(x, y, w, h, COL_BLACK);
     if (w > 2 && h > 2) vga_rect(x + 1, y + 1, w - 2, h - 2, COL_CREAM);

@@ -149,6 +149,7 @@ export type EffectStep =
   | { kind: 'gain_energy'; amount: number; ifDiscardedThisTurn?: boolean }
   | { kind: 'gain_souls'; amount: number; levelScale?: number }
   | { kind: 'heal'; amount: number }
+  | { kind: 'cleanse_debuffs' }
   | { kind: 'lose_hp'; amount: number }
   | { kind: 'set_stance'; stance: StanceId }
   | { kind: 'add_card_to_hand'; cardId: string; upgraded?: number; count?: number }
@@ -631,8 +632,12 @@ export interface MapNode {
   /** Locked until a specific boss node is cleared. */
   lockedByBossId?: string;
   cleared: boolean;
-  /** Minion nodes reactivate on bonfire rest/death; one-time nodes do not. */
+  /** Minion nodes (and marked Soul-Bounty Elites) reactivate on bonfire rest/death; one-time nodes do not. */
   active: boolean;
+  /** When true, this node respawns when resting at a Bonfire or dying (used for regional Soul-Bounty Elites). */
+  respawnsOnRest?: boolean;
+  /** Multiplier of the player's current +1 level Soul requirement paid out on victory (used for Soul-Bounty Elites). */
+  soulBountyScale?: number;
   visited: boolean;
   /** True once the player has come within discovery range (shows icon on map). */
   discovered?: boolean;

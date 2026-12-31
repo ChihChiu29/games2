@@ -1545,21 +1545,24 @@ function triggerRelics(
         break;
       case 'battle_start_heal': {
         const healed = healPlayerInCombat(state, combat, val, registry);
-        if (healed > 0) {
-          combat.log.push(`${def.name}: Healed ${healed} HP.`);
-        } else {
-          fired = false;
-        }
+        gainPlayerBlock(state, combat, val, registry, rng);
+        combat.log.push(
+          healed > 0
+            ? `${def.name}: Healed ${healed} HP and gained +${val} Block.`
+            : `${def.name}: +${val} Block.`,
+        );
         break;
       }
       case 'boss_battle_start_heal': {
-        if (combat.isBoss) {
+        if (combat.isBoss || combat.isElite) {
           const healed = healPlayerInCombat(state, combat, val, registry);
-          if (healed > 0) {
-            combat.log.push(`${def.name}: Healed ${healed} HP.`);
-          } else {
-            fired = false;
-          }
+          gainPlayerBlock(state, combat, 18, registry, rng);
+          addStatus(combat.playerStatuses, 'strength', 2);
+          combat.log.push(
+            healed > 0
+              ? `${def.name}: Healed ${healed} HP, +18 Block, +2 Strength.`
+              : `${def.name}: +18 Block, +2 Strength.`,
+          );
         } else {
           fired = false;
         }
@@ -1914,7 +1917,9 @@ function triggerRelics(
         }
         break;
       case 'battle_end_heal': {
-        const healed = healPlayerInCombat(state, combat, val, registry, { syncSkull: false });
+        const pct = def.id === 'black_blood' ? 0.3 : 0.15;
+        const healAmt = Math.max(val, Math.round(state.maxHp * pct));
+        const healed = healPlayerInCombat(state, combat, healAmt, registry, { syncSkull: false });
         if (healed > 0) {
           combat.log.push(`${def.name}: Healed ${healed} HP.`);
         } else {
@@ -1924,12 +1929,14 @@ function triggerRelics(
       }
       case 'meat_on_the_bone_heal': {
         if (state.hp > 0 && state.hp <= Math.floor(state.maxHp / 2)) {
-          const healed = healPlayerInCombat(state, combat, val, registry, { syncSkull: false });
-          if (healed > 0) {
-            combat.log.push(`${def.name}: Healed ${healed} HP.`);
-          } else {
-            fired = false;
-          }
+          const healAmt = Math.max(val, Math.round(state.maxHp * 0.35));
+          const healed = healPlayerInCombat(state, combat, healAmt, registry, { syncSkull: false });
+          state.nextCombatBonusBlock = Math.max(state.nextCombatBonusBlock ?? 0, 12);
+          combat.log.push(
+            healed > 0
+              ? `${def.name}: Healed ${healed} HP and +12 Block next combat.`
+              : `${def.name}: +12 Block next combat.`,
+          );
         } else {
           fired = false;
         }
@@ -2223,11 +2230,12 @@ function triggerRelics(
           break;
         }
         const healed = healPlayerInCombat(state, combat, val, registry);
-        if (healed > 0) {
-          combat.log.push(`${def.name}: Healed ${healed} HP.`);
-        } else {
-          fired = false;
-        }
+        gainPlayerBlock(state, combat, val, registry, rng);
+        combat.log.push(
+          healed > 0
+            ? `${def.name}: Healed ${healed} HP and gained +${val} Block.`
+            : `${def.name}: +${val} Block.`,
+        );
         break;
       }
     }
@@ -2660,9 +2668,14 @@ function checkCombatEnd(
     }
 
     const node = state.map.nodes[combat.nodeId];
+    const alreadyCleared = Boolean(node?.cleared);
     const ngMult = 1 + state.ngPlus * 0.4;
     const luckMult = computeSoulsMultiplier(state.attributes);
-    const baseSouls = combat.enemies.reduce((acc, e) => acc + e.soulsReward, 0);
+    const rawEnemySouls = combat.enemies.reduce((acc, e) => acc + e.soulsReward, 0);
+    const baseSouls =
+      node?.soulBountyScale && node.soulBountyScale > 0
+        ? Math.max(rawEnemySouls, computeLevelScaledSouls(state, node.soulBountyScale, rawEnemySouls))
+        : rawEnemySouls;
     const soulsGained = Math.round(baseSouls * ngMult * luckMult);
     state.souls += soulsGained;
     state.stats.soulsEarned += soulsGained;
@@ -2733,10 +2746,18 @@ function checkCombatEnd(
         (!r.pool || r.pool === 'standard' || (combat.isBoss && r.pool === 'boss')) &&
         (!r.replacesRelicId || state.relics.some((x) => x.defId === r.replacesRelicId)),
     );
-    const relicChance =
-      combat.isBoss || combat.isElite ? 1.0 : computeMinionRelicDropChance(state.attributes);
+    const isRepeatBountyElite = combat.isElite && !combat.isBoss && alreadyCleared;
+    const relicChance = combat.isBoss
+      ? 1.0
+      : combat.isElite
+        ? isRepeatBountyElite
+          ? 0.2
+          : 1.0
+        : computeMinionRelicDropChance(state.attributes);
     const dropCount =
-      combat.isElite && !combat.isBoss ? getEliteRelicDropCount(state, registry) : 1;
+      combat.isElite && !combat.isBoss && !isRepeatBountyElite
+        ? getEliteRelicDropCount(state, registry)
+        : 1;
     let relicDropId: string | null = null;
     const extraRelicDrops: RewardRelicDrop[] = [];
     if (rng.chance(relicChance) && relicPool.length > 0) {
@@ -2956,6 +2977,27 @@ export function startCombat(
   }
 
   triggerRelics(state, combat, registry, rng, 'onBattleStart');
+  // Combat-start sustain bonuses for upgraded post-combat healing relics
+  for (const inst of getEquippedRelics(state)) {
+    const def = registry.relics[inst.defId];
+    if (!def) continue;
+    if (inst.defId === 'burning_blood') {
+      gainPlayerBlock(state, combat, 6, registry, rng);
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: inst.defId });
+      combat.log.push(`${def.name}: +6 Block.`);
+    } else if (inst.defId === 'black_blood') {
+      addStatus(combat.playerStatuses, 'strength', 2);
+      pushVfx(state, combat, { kind: 'relic_proc', relicId: inst.defId });
+      combat.log.push(`${def.name}: +2 Strength.`);
+    } else if (inst.defId === 'eternal_feather') {
+      const featherBlock = getEternalFeatherHeal(inst.copies, state.deck.length);
+      if (featherBlock > 0) {
+        gainPlayerBlock(state, combat, featherBlock, registry, rng);
+        pushVfx(state, combat, { kind: 'relic_proc', relicId: inst.defId });
+        combat.log.push(`${def.name}: +${featherBlock} Block (${state.deck.length} cards in deck).`);
+      }
+    }
+  }
   beginPlayerTurn(state, combat, registry, rng, innateCards.length);
 
   for (const inst of equippedBottledRelics) {
@@ -4256,7 +4298,7 @@ export function resolveCombatChoice(
           addStatus(combat.playerStatuses, 'strength', amt);
           combat.log.push(`Wish: Gained ${amt} Strength!`);
         } else if (picked.defId === 'wish_souls') {
-          const amt = computeLevelScaledSouls(state, upg ? 1.5 : 1.2, upg ? 80 : 65);
+          const amt = computeLevelScaledSouls(state, upg ? 4.0 : 3.0, upg ? 215 : 160);
           state.souls += amt;
           state.stats.soulsEarned += amt;
           pushVfx(state, combat, { kind: 'soul_burst', value: amt });
@@ -5064,6 +5106,13 @@ function executeEffectStep(
       pushVfx(state, combat, { kind: 'heal', value: step.amount });
       syncRedSkull(state, combat, registry);
       break;
+    case 'cleanse_debuffs': {
+      const cleansed = cleansePlayerDebuffs(combat);
+      if (cleansed.length > 0) {
+        combat.log.push(`Cleansed ${cleansed.length} debuff(s).`);
+      }
+      break;
+    }
     case 'double_block':
       if (combat.block > 0) {
         gainPlayerBlock(state, combat, combat.block, registry, rng);

@@ -117,6 +117,6 @@ export const REGENT_CARDS: CardDef[] = [
     desc: 'Deal 28 damage to ALL enemies. Gain 3 Stars.', upgDesc: 'Deal 38 damage to ALL enemies. Gain 3 Stars.',
   }),
   makeCard('rg_royal_tribute', 'Royal Tribute', 'skill', 'rare', 'sovereign', 1, 'self',
-    'Gain 45 Souls (0.8× Lv) and 3 Stars. Exhaust.', [{ kind: 'gain_souls', amount: 45, levelScale: 0.8 }, { kind: 'gain_stars', amount: 3 }],
-    { exhaust: true, upgraded: { description: 'Gain 60 Souls (1.1× Lv) and 4 Stars. Exhaust.', effects: [{ kind: 'gain_souls', amount: 60, levelScale: 1.1 }, { kind: 'gain_stars', amount: 4 }] } }),
+    'Gain 110 Souls (2× Lv) and 3 Stars. Exhaust.', [{ kind: 'gain_souls', amount: 110, levelScale: 2.0 }, { kind: 'gain_stars', amount: 3 }],
+    { exhaust: true, upgraded: { description: 'Gain 160 Souls (3× Lv) and 4 Stars. Exhaust.', effects: [{ kind: 'gain_souls', amount: 160, levelScale: 3.0 }, { kind: 'gain_stars', amount: 4 }] } }),
 ];

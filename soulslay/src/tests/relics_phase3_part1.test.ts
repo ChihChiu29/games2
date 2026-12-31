@@ -365,25 +365,25 @@ describe('Regal Pillow Relic (`regal_pillow`)', () => {
 });
 
 describe('Strawberry & Pear Relics (`strawberry`, `pear`)', () => {
-  it('both have consumableOnPickup metadata and flat Max HP scaling ([7] and [10])', () => {
+  it('both have consumableOnPickup metadata and flat Max HP scaling ([12] and [16])', () => {
     const straw = CONTENT_REGISTRY.relics['strawberry'];
     expect(straw.rarity).toBe('common');
     expect(straw.consumableOnPickup).toBe(true);
     expect(straw.hook).toBe('onPickup');
     expect(straw.effectKind).toBe('pickup_gain_max_hp');
-    expect(straw.valuesByLevel).toEqual([7, 7, 7, 7, 7]);
-    expect(formatRelicDescription(straw, 1)).toBe('Upon pickup, raise your Max HP by 7.');
+    expect(straw.valuesByLevel).toEqual([12, 12, 12, 12, 12]);
+    expect(formatRelicDescription(straw, 1)).toBe('Upon pickup, raise your Max HP by 12.');
 
     const pear = CONTENT_REGISTRY.relics['pear'];
     expect(pear.rarity).toBe('uncommon');
     expect(pear.consumableOnPickup).toBe(true);
     expect(pear.hook).toBe('onPickup');
     expect(pear.effectKind).toBe('pickup_gain_max_hp');
-    expect(pear.valuesByLevel).toEqual([10, 10, 10, 10, 10]);
-    expect(formatRelicDescription(pear, 1)).toBe('Upon pickup, raise your Max HP by 10.');
+    expect(pear.valuesByLevel).toEqual([16, 16, 16, 16, 16]);
+    expect(formatRelicDescription(pear, 1)).toBe('Upon pickup, raise your Max HP by 16.');
   });
 
-  it('consume on pickup for +7 / +10 Max HP & heal, occupy no satchel slot (even when full), persist across level-up and save/load', () => {
+  it('consume on pickup for +12 / +16 Max HP & heal, occupy no satchel slot (even when full), persist across level-up and save/load', () => {
     const reg = CONTENT_REGISTRY;
     const strawDef = reg.relics['strawberry'];
     const pearDef = reg.relics['pear'];
@@ -396,22 +396,22 @@ describe('Strawberry & Pear Relics (`strawberry`, `pear`)', () => {
     const r1 = addRelicToState(run, 'strawberry', strawDef, reg);
     expect(r1.consumedOnPickup).toBe(true);
     expect(r1.merged).toBe(false);
-    expect(run.bonusMaxHp).toBe(7);
-    expect(run.maxHp).toBe(baseMax + 7);
-    expect(run.hp).toBe(27);
+    expect(run.bonusMaxHp).toBe(12);
+    expect(run.maxHp).toBe(baseMax + 12);
+    expect(run.hp).toBe(32);
     expect(run.relics).toHaveLength(0);
 
     const r2 = addRelicToState(run, 'pear', pearDef, reg);
     expect(r2.consumedOnPickup).toBe(true);
-    expect(run.bonusMaxHp).toBe(17);
-    expect(run.maxHp).toBe(baseMax + 17);
-    expect(run.hp).toBe(37);
+    expect(run.bonusMaxHp).toBe(28);
+    expect(run.maxHp).toBe(baseMax + 28);
+    expect(run.hp).toBe(48);
     expect(run.relics).toHaveLength(0);
 
-    // Already at full HP: gains +10 Max HP and stays at 100% Max HP
+    // Already at full HP: gains +16 Max HP and stays at 100% Max HP
     run.hp = run.maxHp;
     addRelicToState(run, 'pear', pearDef, reg);
-    expect(run.maxHp).toBe(baseMax + 27);
+    expect(run.maxHp).toBe(baseMax + 44);
     expect(run.hp).toBe(run.maxHp);
 
     // Works when satchel is full via claimRelicReward without auto-salvage
@@ -432,17 +432,17 @@ describe('Strawberry & Pear Relics (`strawberry`, `pear`)', () => {
       isBoss: false,
     };
     run = claimRelicReward(run, reg);
-    expect(run.bonusMaxHp).toBe(34);
-    expect(run.maxHp).toBe(baseMax + 34);
+    expect(run.bonusMaxHp).toBe(56);
+    expect(run.maxHp).toBe(baseMax + 56);
     expect(run.relics).toHaveLength(run.maxRelicStockpile);
     expect(run.reward!.relicMergeInfo?.dismantledForSouls).toBeUndefined();
 
     // Persists across levelUpAttribute and JSON save/load
     run.souls = 1000;
     run = levelUpAttribute(run, 'vitality', reg);
-    expect(run.bonusMaxHp).toBe(34);
+    expect(run.bonusMaxHp).toBe(56);
     const restored = JSON.parse(JSON.stringify(run)) as GameState;
-    expect(restored.bonusMaxHp).toBe(34);
+    expect(restored.bonusMaxHp).toBe(56);
     expect(restored.maxHp).toBe(run.maxHp);
 
     // Synthetic unequipped instance in satchel does NOT trigger passive/combat effects
@@ -680,7 +680,7 @@ describe('Dream Catcher Relic (`dream_catcher`)', () => {
 });
 
 describe('Eternal Feather Relic (`eternal_feather`)', () => {
-  it('has correct metadata, rarity, scaling [1, 1, 2, 2, 3] per 5 cards, merge, and save/load', () => {
+  it('has correct metadata, rarity, scaling [3, 5, 7, 10, 14] per 5 cards, merge, and save/load', () => {
     const def = CONTENT_REGISTRY.relics['eternal_feather'];
     expect(def).toBeDefined();
     expect(def.id).toBe('eternal_feather');
@@ -689,14 +689,16 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onBattleEnd');
     expect(def.effectKind).toBe('eternal_feather_heal');
-    expect(def.valuesByLevel).toEqual([1, 1, 2, 2, 3]);
-    expect(def.descriptionTemplate).toBe('At the end of combat, heal {val} HP for every 5 cards in your deck.');
+    expect(def.valuesByLevel).toEqual([3, 5, 7, 10, 14]);
+    expect(def.descriptionTemplate).toBe(
+      'Start each combat with +{val} Block per 5 cards in your deck. At the end of combat, heal {val} HP per 5 cards in your deck.',
+    );
 
     expect(getEternalFeatherHeal(1, 4)).toBe(0);
-    expect(getEternalFeatherHeal(1, 5)).toBe(1);
-    expect(getEternalFeatherHeal(1, 14)).toBe(2);
-    expect(getEternalFeatherHeal(4, 15)).toBe(6); // Lv.3 -> 2 * floor(15/5)
-    expect(getEternalFeatherHeal(11, 15)).toBe(9); // Lv.5 -> 3 * floor(15/5)
+    expect(getEternalFeatherHeal(1, 5)).toBe(3);
+    expect(getEternalFeatherHeal(1, 14)).toBe(6);
+    expect(getEternalFeatherHeal(4, 15)).toBe(21); // Lv.3 -> 7 * floor(15/5)
+    expect(getEternalFeatherHeal(11, 15)).toBe(42); // Lv.5 -> 14 * floor(15/5)
 
     const run = createNewRun('ironclad', 5701, CONTENT_REGISTRY);
     run.relics = [];
@@ -707,14 +709,15 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
     expect(getRelicLevel(run.relics[0].copies)).toBe(2);
   });
 
-  it('heals floor(deck/5)*val HP at end of combat across Lv.1-Lv.5, caps at maxHp, and ignores unequipped', () => {
+  it('grants Block at combat start and heals floor(deck/5)*val HP at combat end across Lv.1-Lv.5, caps at maxHp, and ignores unequipped', () => {
     const reg = CONTENT_REGISTRY;
-    const valsPer5 = [1, 1, 2, 2, 3];
+    const valsPer5 = [3, 5, 7, 10, 14];
     const copyThresholds = [1, 2, 4, 7, 11];
 
     // 1. Scaling across Lv.1..Lv.5 with 17 cards in deck -> 3 * val
     for (let i = 0; i < valsPer5.length; i++) {
       let run = createNewRun('ironclad', 5710 + i, reg);
+      run.attributes.endurance = 0;
       run.relics = [{ defId: 'eternal_feather', copies: copyThresholds[i], equipped: true }];
       while (run.deck.length < 17) {
         run.deck.push({ uid: `ef_${run.deck.length}`, defId: 'ic_strike', upgrades: 0 });
@@ -722,33 +725,39 @@ describe('Eternal Feather Relic (`eternal_feather`)', () => {
       run.maxHp = 100;
       run.hp = 40;
       run = moveToNode(run, findAdjacentMinionNode(run), reg);
+      const expectedAmt = 3 * valsPer5[i];
+      expect(run.combat!.block).toBe(expectedAmt);
+      expect(run.combat!.log.some((l) => l.includes(`Undying Plume: +${expectedAmt} Block`))).toBe(true);
       for (const e of run.combat!.enemies) e.hp = 0;
       run = endTurnAction(run, reg);
       expect(run.combat!.result).toBe('victory');
-      const expectedHeal = 3 * valsPer5[i];
-      expect(run.hp).toBe(40 + expectedHeal);
-      expect(run.combat!.log.some((l) => l.includes(`Undying Plume: Healed ${expectedHeal} HP`))).toBe(true);
+      expect(run.hp).toBe(40 + expectedAmt);
+      expect(run.combat!.log.some((l) => l.includes(`Undying Plume: Healed ${expectedAmt} HP`))).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'eternal_feather')).toBe(true);
     }
 
-    // 2. Deck < 5 cards -> 0 healing, no log
+    // 2. Deck < 5 cards -> 0 Block & 0 healing, no log
     let smallRun = createNewRun('ironclad', 5720, reg);
+    smallRun.attributes.endurance = 0;
     smallRun.relics = [{ defId: 'eternal_feather', copies: 11, equipped: true }];
     smallRun.deck = smallRun.deck.slice(0, 4);
     smallRun.maxHp = 100;
     smallRun.hp = 40;
     smallRun = moveToNode(smallRun, findAdjacentMinionNode(smallRun), reg);
+    expect(smallRun.combat!.block).toBe(0);
     for (const e of smallRun.combat!.enemies) e.hp = 0;
     smallRun = endTurnAction(smallRun, reg);
     expect(smallRun.hp).toBe(40);
     expect(smallRun.combat!.log.some((l) => l.includes('Undying Plume'))).toBe(false);
 
-    // 3. Unequipped Eternal Feather -> 0 healing
+    // 3. Unequipped Eternal Feather -> 0 Block & 0 healing
     let unequippedRun = createNewRun('ironclad', 5721, reg);
+    unequippedRun.attributes.endurance = 0;
     unequippedRun.relics = [{ defId: 'eternal_feather', copies: 11, equipped: false }];
     unequippedRun.maxHp = 100;
     unequippedRun.hp = 40;
     unequippedRun = moveToNode(unequippedRun, findAdjacentMinionNode(unequippedRun), reg);
+    expect(unequippedRun.combat!.block).toBe(0);
     for (const e of unequippedRun.combat!.enemies) e.hp = 0;
     unequippedRun = endTurnAction(unequippedRun, reg);
     expect(unequippedRun.hp).toBe(40);
@@ -1061,7 +1070,7 @@ describe('Unceasing Top Relic (`unceasing_top`)', () => {
 });
 
 describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
-  it('has correct metadata, rarity, scaling [2, 3, 5, 7, 10], merge, and save/load', () => {
+  it('has correct metadata, rarity, scaling [5, 8, 12, 16, 22], merge, and save/load', () => {
     const def = CONTENT_REGISTRY.relics['bird_faced_urn'];
     expect(def).toBeDefined();
     expect(def.id).toBe('bird_faced_urn');
@@ -1070,14 +1079,14 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
     expect(def.nonScalable).toBeUndefined();
     expect(def.hook).toBe('onPowerPlayed');
     expect(def.effectKind).toBe('power_heal');
-    expect(def.valuesByLevel).toEqual([2, 3, 5, 7, 10]);
-    expect(def.descriptionTemplate).toBe('Whenever you play a Power card, heal {val} HP.');
+    expect(def.valuesByLevel).toEqual([5, 8, 12, 16, 22]);
+    expect(def.descriptionTemplate).toBe('Whenever you play a Power card, heal {val} HP and gain {val} Block.');
 
-    expect(formatRelicDescription(def, 1)).toBe('Whenever you play a Power card, heal 2 HP.');
-    expect(formatRelicDescription(def, 2)).toBe('Whenever you play a Power card, heal 3 HP.');
-    expect(formatRelicDescription(def, 4)).toBe('Whenever you play a Power card, heal 5 HP.');
-    expect(formatRelicDescription(def, 7)).toBe('Whenever you play a Power card, heal 7 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('Whenever you play a Power card, heal 10 HP.');
+    expect(formatRelicDescription(def, 1)).toBe('Whenever you play a Power card, heal 5 HP and gain 5 Block.');
+    expect(formatRelicDescription(def, 2)).toBe('Whenever you play a Power card, heal 8 HP and gain 8 Block.');
+    expect(formatRelicDescription(def, 4)).toBe('Whenever you play a Power card, heal 12 HP and gain 12 Block.');
+    expect(formatRelicDescription(def, 7)).toBe('Whenever you play a Power card, heal 16 HP and gain 16 Block.');
+    expect(formatRelicDescription(def, 11)).toBe('Whenever you play a Power card, heal 22 HP and gain 22 Block.');
 
     const run = createNewRun('ironclad', 6101, CONTENT_REGISTRY);
     run.relics = [];
@@ -1087,13 +1096,14 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
     expect(merge.newLevel).toBe(2);
   });
 
-  it('heals on Power plays across Lv.1-Lv.5, ignores Attacks/Skills, caps at maxHp, and ignores unequipped', () => {
+  it('heals and grants Block on Power plays across Lv.1-Lv.5, ignores Attacks/Skills, caps at maxHp, and ignores unequipped', () => {
     const reg = CONTENT_REGISTRY;
-    const expectedHeals = [2, 3, 5, 7, 10];
+    const expectedValues = [5, 8, 12, 16, 22];
     const copyThresholds = [1, 2, 4, 7, 11];
 
-    for (let i = 0; i < expectedHeals.length; i++) {
+    for (let i = 0; i < expectedValues.length; i++) {
       let run = createNewRun('ironclad', 6110 + i, reg);
+      run.attributes.endurance = 0;
       run.relics = [{ defId: 'bird_faced_urn', copies: copyThresholds[i], equipped: true }];
       run.maxHp = 100;
       run.hp = 50;
@@ -1110,14 +1120,36 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
       run = playCardAction(run, 'bfu_skl', undefined, reg);
       expect(run.hp).toBe(50);
 
+      const blockBeforePower = run.combat!.block;
       run = playCardAction(run, 'bfu_pwr', undefined, reg);
-      expect(run.hp).toBe(50 + expectedHeals[i]);
-      expect(run.combat!.log.some((l) => l.includes(`Raven-Beak Urn: Healed ${expectedHeals[i]} HP.`))).toBe(true);
+      expect(run.hp).toBe(50 + expectedValues[i]);
+      expect(run.combat!.block).toBe(blockBeforePower + expectedValues[i]);
+      expect(
+        run.combat!.log.some((l) =>
+          l.includes(`Raven-Beak Urn: Healed ${expectedValues[i]} HP and gained +${expectedValues[i]} Block.`),
+        ),
+      ).toBe(true);
       expect(run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'bird_faced_urn')).toBe(true);
     }
 
-    // Unequipped Bird-Faced Urn -> no heal
+    // Full HP still grants Block and emits relic_proc VFX
+    let fullRun = createNewRun('ironclad', 6119, reg);
+    fullRun.attributes.endurance = 0;
+    fullRun.relics = [{ defId: 'bird_faced_urn', copies: 1, equipped: true }];
+    fullRun.maxHp = 100;
+    fullRun.hp = 100;
+    fullRun = moveToNode(fullRun, findAdjacentMinionNode(fullRun), reg);
+    fullRun.combat!.energy = 5;
+    fullRun.combat!.hand = [{ uid: 'bfu_full', defId: 'ic_inflame', upgrades: 0 }];
+    fullRun = playCardAction(fullRun, 'bfu_full', undefined, reg);
+    expect(fullRun.hp).toBe(100);
+    expect(fullRun.combat!.block).toBe(5);
+    expect(fullRun.combat!.log.some((l) => l.includes('Raven-Beak Urn: +5 Block.'))).toBe(true);
+    expect(fullRun.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'bird_faced_urn')).toBe(true);
+
+    // Unequipped Bird-Faced Urn -> no heal or Block
     let unequippedRun = createNewRun('ironclad', 6120, reg);
+    unequippedRun.attributes.endurance = 0;
     unequippedRun.relics = [{ defId: 'bird_faced_urn', copies: 11, equipped: false }];
     unequippedRun.maxHp = 100;
     unequippedRun.hp = 50;
@@ -1126,6 +1158,7 @@ describe('Bird-Faced Urn Relic (`bird_faced_urn`)', () => {
     unequippedRun.combat!.hand = [{ uid: 'bfu_un', defId: 'ic_inflame', upgrades: 0 }];
     unequippedRun = playCardAction(unequippedRun, 'bfu_un', undefined, reg);
     expect(unequippedRun.hp).toBe(50);
+    expect(unequippedRun.combat!.block).toBe(0);
   });
 });
 

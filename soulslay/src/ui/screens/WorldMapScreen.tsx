@@ -1363,6 +1363,22 @@ export function WorldMapScreen({
                   )}
 
                   {/* Crisp Cardboard Boss Arena Dais / Courtyard Ring (distinguishes Gatekeeper vs Optional Lair vs Final Boss; zero SVG filter blur!) */}
+                  {/* Crisp Soul-Bounty Respawnable Elite Ring (golden-violet dashed halo, zero SVG filter blur!) */}
+                  {node.type === 'elite' && node.respawnsOnRest && (
+                    <g pointerEvents="none">
+                      <ellipse
+                        cx="0"
+                        cy={isOverview ? 0 : 4}
+                        rx={isOverview ? radius + 16 : 36}
+                        ry={isOverview ? radius + 16 : 16}
+                        fill="rgba(214, 162, 58, 0.14)"
+                        stroke="#d6a23a"
+                        strokeWidth={isOverview ? 3.5 : 1.9}
+                        strokeDasharray={isOverview ? '9 5' : '6 3.5'}
+                        opacity={nodeOpacity * 0.92}
+                      />
+                    </g>
+                  )}
                   {node.type === 'boss' && (() => {
                     const isFinal = node.id === 'gl_corrupt_heart';
                     const isGate = gateBossIdSet.has(node.id);
@@ -1491,31 +1507,58 @@ export function WorldMapScreen({
                   {/* Labels: show bosses/bonfires always, and nearby/hovered POIs in Gaming Mode */}
                   {(node.type === 'boss' ||
                     node.type === 'bonfire' ||
+                    (node.type === 'elite' && node.respawnsOnRest && !isOverview) ||
                     isNearbyFriendly ||
                     hoveredId === node.id ||
                     (!isOverview && distToHero < 260)) && (
-                    <text
-                      y={radius + (isOverview ? 26 : 16)}
-                      textAnchor="middle"
-                      fill={isInactiveCleared ? '#5c5852' : node.type === 'boss' ? '#7a1212' : '#2a1a0d'}
-                      fontSize={
-                        isOverview
-                          ? node.type === 'boss'
-                            ? '28'
-                            : '22'
-                          : node.type === 'boss'
-                            ? '13'
-                            : '10.5'
-                      }
-                      fontFamily="var(--font-display)"
-                      fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
-                      stroke="rgba(244, 232, 208, 0.85)"
-                      strokeWidth={isOverview ? '4' : '2.2'}
-                      paintOrder="stroke"
-                      opacity={nodeOpacity}
-                    >
-                      {node.name}
-                    </text>
+                    <>
+                      <text
+                        y={radius + (isOverview ? 26 : 16)}
+                        textAnchor="middle"
+                        fill={
+                          isInactiveCleared
+                            ? '#5c5852'
+                            : node.type === 'boss'
+                              ? '#7a1212'
+                              : node.type === 'elite' && node.respawnsOnRest
+                                ? '#5a3208'
+                                : '#2a1a0d'
+                        }
+                        fontSize={
+                          isOverview
+                            ? node.type === 'boss'
+                              ? '28'
+                              : '22'
+                            : node.type === 'boss'
+                              ? '13'
+                              : '10.5'
+                        }
+                        fontFamily="var(--font-display)"
+                        fontWeight={node.type === 'boss' || node.type === 'bonfire' ? 800 : 700}
+                        stroke="rgba(244, 232, 208, 0.85)"
+                        strokeWidth={isOverview ? '4' : '2.2'}
+                        paintOrder="stroke"
+                        opacity={nodeOpacity}
+                      >
+                        {node.name}
+                      </text>
+                      {node.type === 'elite' && node.respawnsOnRest && !isOverview && (
+                        <text
+                          y={radius + 27}
+                          textAnchor="middle"
+                          fill="#8a5a10"
+                          fontSize="8.5"
+                          fontFamily="var(--font-display)"
+                          fontWeight={800}
+                          stroke="rgba(244, 232, 208, 0.9)"
+                          strokeWidth="2"
+                          paintOrder="stroke"
+                          opacity={nodeOpacity}
+                        >
+                          ♻ SOUL BOUNTY ({node.soulBountyScale}× Lv)
+                        </text>
+                      )}
+                    </>
                   )}
                 </g>
                 ),

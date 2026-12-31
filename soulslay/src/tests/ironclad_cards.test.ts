@@ -1923,9 +1923,9 @@ describe('Ironclad Card: Inferno (ic_inferno) [NEW]', () => {
     expect(runBurnWin.combat!.result).toBe('victory');
     expect(runBurnWin.screen).not.toBe('combat');
     // Second Burn did NOT deal extra damage after Burn #1's Inferno won combat, and enemy never attacked
-    // (80 - 2 Burn + 6 Burning Blood post-battle heal = 84)
+    // (80 - 2 Burn + 15 Burning Blood post-battle heal = 93)
     expect(runBurnWin.combat!.hpLostCountThisCombat).toBe(hpLossesBeforeBW + 1);
-    expect(runBurnWin.hp).toBe(84);
+    expect(runBurnWin.hp).toBe(93);
 
     // 4. Thorns -> Inferno killing a thorny enemy only triggers handleEnemyDeath once
     let runThornWin = createNewRun('ironclad', 2045, CONTENT_REGISTRY);
@@ -2006,8 +2006,8 @@ describe('Ironclad Card: Inferno (ic_inferno) [NEW]', () => {
     runPB = endTurnAction(runPB, CONTENT_REGISTRY);
     expect(runPB.combat!.result).toBe('victory');
     expect(runPB.combat!.enemies[0].hp).toBe(0);
-    // 60 - 3 Poison + 6 Burning Blood post-battle heal = 63 (Bleed 10 did NOT tick after victory)
-    expect(runPB.hp).toBe(63);
+    // 60 - 3 Poison + 15 Burning Blood post-battle heal = 72 (Bleed 10 did NOT tick after victory)
+    expect(runPB.hp).toBe(72);
     expect(runPB.combat!.log.some((l) => l.includes('Bleed dealt'))).toBe(false);
 
     // 4. Multi-enemy Thorns -> Inferno victory order:
@@ -3919,8 +3919,8 @@ describe('Ironclad Card: Unmovable (ic_unmovable) [NEW]', () => {
     run.relics.push({ defId: 'ward_talisman', copies: 1, equipped: true }); // +2 Block on Skill played
     run = moveToNode(run, findAdjacentMinionNode(run), CONTENT_REGISTRY);
 
-    // Endurance starting Block (4) is not doubled and does not mark firstCardBlockUsedThisTurn
-    expect(run.combat!.block).toBe(4);
+    // Endurance (4) + Burning Blood (+6) starting Block (10) is not doubled and does not mark firstCardBlockUsedThisTurn
+    expect(run.combat!.block).toBe(10);
     expect(run.combat!.firstCardBlockUsedThisTurn).toBe(false);
 
     const cb = run.combat!;
@@ -3936,31 +3936,31 @@ describe('Ironclad Card: Unmovable (ic_unmovable) [NEW]', () => {
       e.currentIntent = { type: 'defend', block: 5, label: 'Defend' };
     }
 
-    // Entrench (double_block): 4 -> 8 (+4 from Entrench), plus +2 from Ward Talisman = 10; neither doubled, firstCardBlockUsedThisTurn still false
+    // Entrench (double_block): 10 -> 20 (+10 from Entrench), plus +2 from Ward Talisman = 22; neither doubled, firstCardBlockUsedThisTurn still false
     const entrench = { uid: 'unm_ent', defId: 'ic_entrench', upgrades: 0 };
     const seeingRed = { uid: 'unm_sr', defId: 'ic_seeing_red', upgrades: 0 };
     const defend = { uid: 'unm_def', defId: 'ic_defend', upgrades: 0 };
     cb.hand = [entrench, seeingRed, defend];
 
     run = playCardAction(run, entrench.uid, undefined, CONTENT_REGISTRY);
-    expect(run.combat!.block).toBe(10); // 4 + 4 (Entrench) + 2 (Ward Talisman)
+    expect(run.combat!.block).toBe(22); // 10 + 10 (Entrench) + 2 (Ward Talisman)
     expect(run.combat!.firstCardBlockUsedThisTurn).toBe(false);
 
     run = playCardAction(run, seeingRed.uid, undefined, CONTENT_REGISTRY);
-    expect(run.combat!.block).toBe(15); // 10 + 3 (Feel No Pain) + 2 (Ward Talisman)
+    expect(run.combat!.block).toBe(27); // 22 + 3 (Feel No Pain) + 2 (Ward Talisman)
     expect(run.combat!.firstCardBlockUsedThisTurn).toBe(false);
 
-    // Now play Defend (base 5 + 1 Endurance = 6): MUST double to 12, then +2 Ward Talisman = 14 -> 29 total!
+    // Now play Defend (base 5 + 1 Endurance = 6): MUST double to 12, then +2 Ward Talisman = 14 -> 41 total!
     run = playCardAction(run, defend.uid, undefined, CONTENT_REGISTRY);
-    expect(run.combat!.block).toBe(29);
+    expect(run.combat!.block).toBe(41);
     expect(run.combat!.firstCardBlockUsedThisTurn).toBe(true);
 
     // End turn: Metallicize (+4) is NOT doubled even though turn ends; next turn Crimson Mantle (+8) is NOT doubled and leaves firstCardBlockUsedThisTurn = false!
     run.combat!.playerStatuses.barricade = 1;
     run.combat!.drawPile = [{ uid: 'unm_t2_fill', defId: 'ic_strike', upgrades: 0 }];
     run = endTurnAction(run, CONTENT_REGISTRY);
-    // 29 + 4 (Metallicize at EOT) + 8 (Crimson Mantle at T2 start) = 41
-    expect(run.combat!.block).toBe(41);
+    // 41 + 4 (Metallicize at EOT) + 8 (Crimson Mantle at T2 start) = 53
+    expect(run.combat!.block).toBe(53);
     expect(run.combat!.firstCardBlockUsedThisTurn).toBe(false);
   });
 

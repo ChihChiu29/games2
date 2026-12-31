@@ -1029,12 +1029,12 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r3 = endTurnAction(r3, CONTENT_REGISTRY);
     expect(r3.hp).toBe(50); // Buffer prevented the 25 HP hit!
     expect(r3.combat!.playerStatuses.buffer ?? 0).toBe(0);
-    // Kill enemy -> Self Repair heals +7 HP
+    // Kill enemy -> Self Repair heals +14 HP
     r3.combat!.enemies[0].hp = 1;
     r3.combat!.hand = [{ uid: 'fin_st', defId: 'df_strike', upgrades: 0 }];
     r3 = playCardAction(r3, 'fin_st', r3.combat!.enemies[0].uid, CONTENT_REGISTRY);
     expect(r3.screen).toBe('reward');
-    expect(r3.hp).toBe(57);
+    expect(r3.hp).toBe(64);
 
     // 4. Watcher Mental Fortress (Block on stance change), Like Water (Block in Calm EOT), Devotion (+Mantra/turn), Brilliance
     let r4 = createNewRun('watcher', 3204, CONTENT_REGISTRY);
@@ -1413,7 +1413,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r5.combat!.hand = [{ uid: 'burn_lethal', defId: 'burn', upgrades: 0 }];
     r5 = endTurnAction(r5, CONTENT_REGISTRY);
     expect(r5.screen).toBe('reward');
-    expect(r5.hp).toBe(7); // 2 - 1 (Combust) + 6 (Burning Blood) — won before Burn could kill!
+    expect(r5.hp).toBe(16); // 2 - 1 (Combust) + 15 (Burning Blood 15% Max HP) — won before Burn could kill!
   });
 
   it('highlights both live Damage and live Block context-aware and preserves all card keyword tags (Task #8)', () => {
@@ -1506,13 +1506,13 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     r2c = interactWithNodeAction(r2c, Object.values(r2c.map.nodes).find((n) => n.type === 'treasure' && n.active)!.id, CONTENT_REGISTRY);
     expect(r2c.deck.length).toBe(deckBefore3);
 
-    // 2b. Ember Prism Lv.2 grants +1 Energy and +12 Block (+6 per level)
+    // 2b. Ember Prism Lv.2 grants +1 Energy and +12 Block (+6 per level), plus +6 from Burning Blood starter = 18
     let rPrism = createNewRun('ironclad', 3975, CONTENT_REGISTRY);
     addRelicToState(rPrism, 'ember_prism', CONTENT_REGISTRY.relics.ember_prism);
     addRelicToState(rPrism, 'ember_prism', CONTENT_REGISTRY.relics.ember_prism); // 2 copies => Lv.2!
     rPrism.attributes.endurance = 0; // Isolate relic Block
     rPrism = moveToNode(rPrism, findAdjacentMinionNode(rPrism), CONTENT_REGISTRY);
-    expect(rPrism.combat!.block).toBe(12);
+    expect(rPrism.combat!.block).toBe(18);
 
     // 3. Differentiated prototype relics: Ashen Ring (Regen), Iron Bulwark (Metallicize), Cinder Blade (Bleed), Scholar's Lens (Focus), Thorn Crown (Plated Armor)
     let r3 = createNewRun('ironclad', 3972, CONTENT_REGISTRY);

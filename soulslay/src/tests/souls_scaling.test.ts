@@ -25,7 +25,7 @@ function startBattle(classId: string, seed: number, level: number) {
 }
 
 describe('Level-Scaled Soul Rewards (Cards & Relics)', () => {
-  it('Gilded Grasp (cl_hand_of_greed) grants ~1x level-up Souls on Fatal at Lv.1, Lv.10, and Lv.20', () => {
+  it('Gilded Grasp (cl_hand_of_greed) grants ~2.5x level-up Souls on Fatal at Lv.1, Lv.10, and Lv.20', () => {
     for (const level of [1, 10, 20]) {
       let r = startBattle('ironclad', 4100 + level, level);
       r.souls = 0;
@@ -37,9 +37,9 @@ describe('Level-Scaled Soul Rewards (Cards & Relics)', () => {
       const card = { uid: 'hog1', defId: 'cl_hand_of_greed', upgrades: 0 };
       r.combat!.hand = [card];
 
-      const expected = computeLevelScaledSouls(r, 1.0, 55);
+      const expected = computeLevelScaledSouls(r, 2.5, 135);
       const baseLvCost = getBaseLevelUpSouls(r);
-      expect(Math.abs(expected - baseLvCost)).toBeLessThanOrEqual(5);
+      expect(Math.abs(expected - baseLvCost * 2.5)).toBeLessThanOrEqual(5);
 
       const metrics = computeLiveCardMetrics(r, r.combat!, card, CONTENT_REGISTRY.cards.cl_hand_of_greed, target, CONTENT_REGISTRY);
       expect(metrics.description).toContain(`${expected} Souls`);
@@ -49,12 +49,12 @@ describe('Level-Scaled Soul Rewards (Cards & Relics)', () => {
     }
   });
 
-  it('Gilded Grasp+ scales at 1.25x level-up Souls and updates out-of-combat description', () => {
+  it('Gilded Grasp+ scales at 3.5x level-up Souls and updates out-of-combat description', () => {
     const r = createNewRun('ironclad', 4200, CONTENT_REGISTRY);
     r.level = 15;
     const def = CONTENT_REGISTRY.cards.cl_hand_of_greed;
     const resolved = resolveCard({ uid: 'hog_u', defId: 'cl_hand_of_greed', upgrades: 1 }, def);
-    const expected = computeLevelScaledSouls(r, 1.25, 70);
+    const expected = computeLevelScaledSouls(r, 3.5, 190);
     const desc = formatCardSoulsDescription(resolved.description, resolved.effects, r);
     expect(desc).toContain(`${expected} Souls`);
     expect(expected).toBeGreaterThan(500);
@@ -72,11 +72,11 @@ describe('Level-Scaled Soul Rewards (Cards & Relics)', () => {
       { uid: 'sr1', defId: 'soul_rend', upgrades: 0 },
     ];
 
-    const expectedWish = computeLevelScaledSouls(r, 1.2, 65);
-    const expectedTribute = computeLevelScaledSouls(r, 0.8, 45);
-    const expectedTithe = computeLevelScaledSouls(r, 0.6, 35);
-    const expectedHarvest = computeLevelScaledSouls(r, 0.5, 30);
-    const expectedRend = computeLevelScaledSouls(r, 0.5, 30);
+    const expectedWish = computeLevelScaledSouls(r, 3.0, 160);
+    const expectedTribute = computeLevelScaledSouls(r, 2.0, 110);
+    const expectedTithe = computeLevelScaledSouls(r, 1.5, 80);
+    const expectedHarvest = computeLevelScaledSouls(r, 1.5, 80);
+    const expectedRend = computeLevelScaledSouls(r, 1.5, 80);
 
     r = playCardAction(r, 'w1', undefined, CONTENT_REGISTRY);
     const goldOpt = r.combat!.pendingChoice!.candidates.find((c) => c.defId === 'wish_souls')!;
@@ -100,7 +100,7 @@ describe('Level-Scaled Soul Rewards (Cards & Relics)', () => {
     let r = startBattle('ironclad', 4400, 12);
     r.relics.push({ defId: 'thief_signet', copies: 1, equipped: true });
     const desc = formatRelicDescription(CONTENT_REGISTRY.relics.thief_signet, 1, r);
-    const expectedKillBonus = computeLevelScaledSouls(r, 0.35, 20);
+    const expectedKillBonus = computeLevelScaledSouls(r, 0.75, 38);
     expect(desc).toContain(`+${expectedKillBonus} bonus Souls`);
 
     r.souls = 0;

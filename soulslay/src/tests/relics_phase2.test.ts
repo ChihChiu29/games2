@@ -48,33 +48,36 @@ function findAdjacentMinionNode(run: GameState): string {
 }
 
 describe('Blood Vial Relic (`blood_vial`)', () => {
-  it('has correct metadata, rarity, description, and level scaling [2, 4, 6, 9, 12]', () => {
+  it('has correct metadata, rarity, description, and level scaling [10, 15, 22, 30, 40]', () => {
     const def = CONTENT_REGISTRY.relics['blood_vial'];
     expect(def).toBeDefined();
     expect(def.rarity).toBe('common');
     expect(def.hook).toBe('onBattleStart');
     expect(def.effectKind).toBe('battle_start_heal');
-    expect(def.valuesByLevel).toEqual([2, 4, 6, 9, 12]);
-    expect(def.descriptionTemplate).toBe('At the start of each combat, heal {val} HP.');
+    expect(def.valuesByLevel).toEqual([10, 15, 22, 30, 40]);
+    expect(def.descriptionTemplate).toBe('At the start of each combat, heal {val} HP and gain {val} Block.');
 
-    expect(formatRelicDescription(def, 1)).toBe('At the start of each combat, heal 2 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('At the start of each combat, heal 12 HP.'); // max copies level 5
+    expect(formatRelicDescription(def, 1)).toBe('At the start of each combat, heal 10 HP and gain 10 Block.');
+    expect(formatRelicDescription(def, 11)).toBe('At the start of each combat, heal 40 HP and gain 40 Block.'); // max copies level 5
   });
 
-  it('heals player at the start of combat (Lv.1 = +2 HP) when equipped', () => {
+  it('heals player and grants Block at the start of combat (Lv.1 = +10 HP, +10 Block) when equipped', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.hp = 60;
     state.maxHp = 80;
     state.relics = [{ defId: 'blood_vial', copies: 1, equipped: true }];
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
-    expect(state.hp).toBe(62);
-    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 2 HP.'))).toBe(true);
+    expect(state.hp).toBe(70);
+    expect(state.combat?.block).toBe(10);
+    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 10 HP and gained +10 Block.'))).toBe(true);
   });
 
   it('does NOT trigger when blood_vial is unequipped', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.hp = 60;
     state.maxHp = 80;
     state.relics = [{ defId: 'blood_vial', copies: 1, equipped: false }];
@@ -82,24 +85,31 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
     expect(state.hp).toBe(60);
+    expect(state.combat?.block).toBe(0);
     expect(state.combat?.log.some((l: string) => l.includes('Blood Vial'))).toBe(false);
   });
 
-  it('scales healing across duplicate copies (Lv.1 to Lv.5: 2, 4, 6, 9, 12)', () => {
-    const expectedValues = [2, 4, 6, 9, 12];
+  it('scales healing and Block across duplicate copies (Lv.1 to Lv.5: 10, 15, 22, 30, 40)', () => {
+    const expectedValues = [10, 15, 22, 30, 40];
     const copyThresholds = [1, 2, 4, 7, 11];
 
     for (let i = 0; i < expectedValues.length; i++) {
       let state = createNewRun('ironclad', 100 + i, CONTENT_REGISTRY);
+      state.attributes.endurance = 0;
       state.hp = 40;
       state.maxHp = 100;
       state.relics = [{ defId: 'blood_vial', copies: copyThresholds[i], equipped: true }];
 
       const node = findAdjacentMinionNode(state);
       state = moveToNode(state, node, CONTENT_REGISTRY);
-      const expectedHeal = expectedValues[i];
-      expect(state.hp).toBe(40 + expectedHeal);
-      expect(state.combat?.log.some((l: string) => l.includes(`Blood Vial: Healed ${expectedHeal} HP.`))).toBe(true);
+      const expectedVal = expectedValues[i];
+      expect(state.hp).toBe(40 + expectedVal);
+      expect(state.combat?.block).toBe(expectedVal);
+      expect(
+        state.combat?.log.some((l: string) =>
+          l.includes(`Blood Vial: Healed ${expectedVal} HP and gained +${expectedVal} Block.`),
+        ),
+      ).toBe(true);
     }
   });
 
@@ -113,20 +123,23 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     expect(getRelicLevel(state.relics[0].copies)).toBe(2); // 2 copies = Level 2
   });
 
-  it('caps healing at state.maxHp', () => {
+  it('caps healing at state.maxHp while still granting full Block', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.maxHp = 80;
-    state.hp = 78; // Only 2 HP missing, but Lv.5 heals 12 HP
+    state.hp = 78; // Only 2 HP missing, but Lv.5 heals 40 HP
     state.relics = [{ defId: 'blood_vial', copies: 11, equipped: true }];
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
     expect(state.hp).toBe(80);
-    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 2 HP.'))).toBe(true);
+    expect(state.combat?.block).toBe(40);
+    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 2 HP and gained +40 Block.'))).toBe(true);
   });
 
-  it('handles full-HP no-op behavior correctly (0 HP healed, no blood vial log)', () => {
+  it('still procs Block at full HP (0 HP healed, +40 Block)', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.maxHp = 80;
     state.hp = 80; // Full HP
     state.relics = [{ defId: 'blood_vial', copies: 11, equipped: true }];
@@ -134,14 +147,17 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
     expect(state.hp).toBe(80);
-    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial'))).toBe(false);
+    expect(state.combat?.block).toBe(40);
+    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: +40 Block.'))).toBe(true);
+    expect(state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'blood_vial')).toBe(true);
   });
 
   it('routes combat healing through Magic Flower amplification (+50% healing)', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.hp = 50;
     state.maxHp = 100;
-    // Lv.1 Blood Vial heals 2 HP. With Magic Flower (+50% in StS), 2 * 1.5 = 3 HP.
+    // Lv.1 Blood Vial heals 10 HP and grants 10 Block. With Magic Flower (+50% in StS), 10 * 1.5 = 15 HP.
     state.relics = [
       { defId: 'blood_vial', copies: 1, equipped: true },
       { defId: 'magic_flower', copies: 1, equipped: true },
@@ -149,8 +165,9 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
-    expect(state.hp).toBe(53); // 50 + 3
-    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 3 HP.'))).toBe(true);
+    expect(state.hp).toBe(65); // 50 + 15
+    expect(state.combat?.block).toBe(10);
+    expect(state.combat?.log.some((l: string) => l.includes('Blood Vial: Healed 15 HP and gained +10 Block.'))).toBe(true);
   });
 
   it('persists across multiple combats in one run and does NOT retrigger on Turn 2+', () => {
@@ -162,7 +179,7 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     // Combat 1
     const node1 = findAdjacentMinionNode(state);
     state = moveToNode(state, node1, CONTENT_REGISTRY);
-    expect(state.hp).toBe(62);
+    expect(state.hp).toBe(70);
     // Win combat 1 by defeating enemies
     for (const e of state.combat!.enemies) e.hp = 0;
     // Trigger victory handling by running a combat action or checking combat end
@@ -174,7 +191,7 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     state.hp = 65;
     const node2 = findAdjacentMinionNode(state);
     state = moveToNode(state, node2, CONTENT_REGISTRY);
-    expect(state.hp).toBe(67); // 65 + 2
+    expect(state.hp).toBe(75); // 65 + 10
 
     // Advance to Turn 2 of Combat 2: Blood Vial should NOT retrigger
     const hpBeforeTurn2 = state.hp;
@@ -189,13 +206,13 @@ describe('Blood Vial Relic (`blood_vial`)', () => {
     state.hp = 45; // <= 50% HP
     state.relics = [
       { defId: 'red_skull', copies: 1, equipped: true },
-      { defId: 'blood_vial', copies: 11, equipped: true }, // Heals 12 HP at combat start
+      { defId: 'blood_vial', copies: 11, equipped: true }, // Heals 40 HP at combat start
     ];
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
-    // Starting HP was 45 (<=50%), but Blood Vial heals 12 HP at combat start -> new HP is 57 (>50%)
-    expect(state.hp).toBe(57);
+    // Starting HP was 45 (<=50%), but Blood Vial heals 40 HP at combat start -> new HP is 85 (>50%)
+    expect(state.hp).toBe(85);
     expect(state.combat?.redSkullActive).toBeFalsy();
   });
 });
@@ -1997,31 +2014,38 @@ describe('Letter Opener Relic (`letter_opener`)', () => {
 });
 
 describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
-  it('has correct metadata, rarity, description, and level scaling [12, 17, 23, 30, 40]', () => {
+  it('has correct metadata, rarity, description, and level scaling [25, 35, 48, 64, 85]', () => {
     const def = CONTENT_REGISTRY.relics['meat_on_the_bone'];
     expect(def).toBeDefined();
     expect(def.rarity).toBe('uncommon');
     expect(def.hook).toBe('onBattleEnd');
     expect(def.effectKind).toBe('meat_on_the_bone_heal');
-    expect(def.valuesByLevel).toEqual([12, 17, 23, 30, 40]);
-    expect(def.descriptionTemplate).toBe('If your HP is at or below 50% of Max HP at the end of combat, heal {val} HP.');
+    expect(def.valuesByLevel).toEqual([25, 35, 48, 64, 85]);
+    expect(def.descriptionTemplate).toBe(
+      'If your HP is at or below 50% of Max HP at the end of combat, heal 35% of Max HP (min {val}) and gain +12 Block on your next combat.',
+    );
 
-    expect(formatRelicDescription(def, 1)).toBe('If your HP is at or below 50% of Max HP at the end of combat, heal 12 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('If your HP is at or below 50% of Max HP at the end of combat, heal 40 HP.');
+    expect(formatRelicDescription(def, 1)).toBe(
+      'If your HP is at or below 50% of Max HP at the end of combat, heal 35% of Max HP (min 25) and gain +12 Block on your next combat.',
+    );
+    expect(formatRelicDescription(def, 11)).toBe(
+      'If your HP is at or below 50% of Max HP at the end of combat, heal 35% of Max HP (min 85) and gain +12 Block on your next combat.',
+    );
   });
 
-  it('heals player at the end of combat when HP <= 50% max HP (Lv.1 = +12 HP) when equipped', () => {
+  it('heals player at the end of combat when HP <= 50% max HP (Lv.1 = max(25, 35% maxHp)) and grants +12 next-combat Block', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
     state.maxHp = 100;
-    state.hp = 45; // 45 <= 50% of 100
+    state.hp = 45; // 45 <= 50% of 100; max(25, round(100 * 0.35)) = 35
     state.relics = [{ defId: 'meat_on_the_bone', copies: 1, equipped: true }];
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
-    expect(state.hp).toBe(57); // 45 + 12
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration: Healed 12 HP.'))).toBe(true);
+    expect(state.hp).toBe(80); // 45 + 35
+    expect(state.nextCombatBonusBlock).toBe(12);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration: Healed 35 HP and +12 Block next combat."))).toBe(true);
     expect(state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'meat_on_the_bone')).toBe(true);
   });
 
@@ -2036,7 +2060,8 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(60);
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
+    expect(state.nextCombatBonusBlock).toBe(0);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration"))).toBe(false);
   });
 
   it('does NOT trigger when meat_on_the_bone is unequipped', () => {
@@ -2050,26 +2075,32 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(40);
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
+    expect(state.nextCombatBonusBlock).toBe(0);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration"))).toBe(false);
   });
 
-  it('scales healing across duplicate copies (Lv.1 to Lv.5: 12, 17, 23, 30, 40)', () => {
-    const expectedValues = [12, 17, 23, 30, 40];
+  it('scales healing across duplicate copies (Lv.1 to Lv.5: min [25, 35, 48, 64, 85])', () => {
+    const expectedValues = [25, 35, 48, 64, 85];
     const copyThresholds = [1, 2, 4, 7, 11];
 
     for (let i = 0; i < expectedValues.length; i++) {
       let state = createNewRun('ironclad', 200 + i, CONTENT_REGISTRY);
       state.maxHp = 100;
-      state.hp = 40;
+      state.hp = 10;
       state.relics = [{ defId: 'meat_on_the_bone', copies: copyThresholds[i], equipped: true }];
 
       const node = findAdjacentMinionNode(state);
       state = moveToNode(state, node, CONTENT_REGISTRY);
       for (const e of state.combat!.enemies) e.hp = 0;
       state = endTurnAction(state, CONTENT_REGISTRY);
-      const expectedHeal = expectedValues[i];
-      expect(state.hp).toBe(40 + expectedHeal);
-      expect(state.combat?.log.some((l) => l.includes(`Traveler's Ration: Healed ${expectedHeal} HP.`))).toBe(true);
+      const expectedHeal = Math.max(expectedValues[i], Math.round(state.maxHp * 0.35));
+      expect(state.hp).toBe(10 + expectedHeal);
+      expect(state.nextCombatBonusBlock).toBe(12);
+      expect(
+        state.combat?.log.some((l) =>
+          l.includes(`Traveler's Ration: Healed ${expectedHeal} HP and +12 Block next combat.`),
+        ),
+      ).toBe(true);
     }
   });
 
@@ -2077,18 +2108,19 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
     state.maxHp = 20;
     state.hp = 10; // 10 <= 50% of 20
-    state.relics = [{ defId: 'meat_on_the_bone', copies: 1, equipped: true }]; // Lv.1 heals 12 HP -> 10 + 12 = 22 > 20
+    state.relics = [{ defId: 'meat_on_the_bone', copies: 1, equipped: true }]; // Lv.1 heals min 25 -> 10 + 25 = 35 > 20
 
     const node = findAdjacentMinionNode(state);
     state = moveToNode(state, node, CONTENT_REGISTRY);
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(20); // capped at maxHp
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration: Healed 10 HP.'))).toBe(true);
+    expect(state.nextCombatBonusBlock).toBe(12);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration: Healed 10 HP and +12 Block next combat."))).toBe(true);
   });
 
   it('tests exact 50% boundary and odd maxHp flooring (50/100 heals, 51/100 does not; 40/81 heals, 41/81 does not)', () => {
-    // 50/100 (50 <= floor(100/2) = 50) -> heals
+    // 50/100 (50 <= floor(100/2) = 50) -> heals max(25, 35) = 35
     let s1 = createNewRun('ironclad', 42, CONTENT_REGISTRY);
     s1.maxHp = 100;
     s1.hp = 50;
@@ -2096,7 +2128,8 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     s1 = moveToNode(s1, findAdjacentMinionNode(s1), CONTENT_REGISTRY);
     for (const e of s1.combat!.enemies) e.hp = 0;
     s1 = endTurnAction(s1, CONTENT_REGISTRY);
-    expect(s1.hp).toBe(62);
+    expect(s1.hp).toBe(85);
+    expect(s1.nextCombatBonusBlock).toBe(12);
 
     // 51/100 (51 <= floor(100/2) = 50 false) -> does not heal
     let s2 = createNewRun('ironclad', 43, CONTENT_REGISTRY);
@@ -2108,7 +2141,7 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     s2 = endTurnAction(s2, CONTENT_REGISTRY);
     expect(s2.hp).toBe(51);
 
-    // 40/81 (40 <= floor(81/2) = 40) -> heals
+    // 40/81 (40 <= floor(81/2) = 40) -> heals max(25, round(81 * 0.35) = 28) = 28
     let s3 = createNewRun('ironclad', 44, CONTENT_REGISTRY);
     s3.maxHp = 81;
     s3.hp = 40;
@@ -2116,7 +2149,8 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     s3 = moveToNode(s3, findAdjacentMinionNode(s3), CONTENT_REGISTRY);
     for (const e of s3.combat!.enemies) e.hp = 0;
     s3 = endTurnAction(s3, CONTENT_REGISTRY);
-    expect(s3.hp).toBe(52);
+    expect(s3.hp).toBe(68);
+    expect(s3.nextCombatBonusBlock).toBe(12);
 
     // 41/81 (41 <= floor(81/2) = 40 false) -> does not heal
     let s4 = createNewRun('ironclad', 45, CONTENT_REGISTRY);
@@ -2140,11 +2174,12 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(0);
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration"))).toBe(false);
   });
 
   it('verifies cross-combat persistence across multiple combats', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
     state.maxHp = 100;
     state.hp = 70; // > 50% -> no heal in combat 1
     state.relics = [{ defId: 'meat_on_the_bone', copies: 1, equipped: true }];
@@ -2155,20 +2190,21 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     state = endTurnAction(state, CONTENT_REGISTRY);
     expect(state.hp).toBe(70);
 
-    // Drop HP to 40 for combat 2
+    // Drop HP to 40 for combat 2 -> heals 35 to 75 and sets nextCombatBonusBlock = 12
     state.hp = 40;
     const node2 = findAdjacentMinionNode(state);
     state = moveToNode(state, node2, CONTENT_REGISTRY);
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
-    expect(state.hp).toBe(52); // 40 + 12
+    expect(state.hp).toBe(75); // 40 + 35
+    expect(state.nextCombatBonusBlock).toBe(12);
   });
 
   it('tests end-of-combat ordering with Burning Blood', () => {
-    // Burning Blood heals first (6 HP) from 48 to 54 (> 50% of 100), so Meat on the Bone does NOT trigger
+    // Burning Blood heals first (max(12, 15% of 100) = 15 HP) from 48 to 63 (> 50% of 100), so Meat on the Bone does NOT trigger
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
     state.maxHp = 100;
-    state.hp = 48; // <= 50% initially, but Burning Blood heals 6 -> 54 (> 50%)
+    state.hp = 48; // <= 50% initially, but Burning Blood heals 15 -> 63 (> 50%)
     state.relics = [
       { defId: 'burning_blood', copies: 1, equipped: true },
       { defId: 'meat_on_the_bone', copies: 1, equipped: true },
@@ -2177,9 +2213,9 @@ describe('Meat on the Bone Relic (`meat_on_the_bone`)', () => {
     state = moveToNode(state, node, CONTENT_REGISTRY);
     for (const e of state.combat!.enemies) e.hp = 0;
     state = endTurnAction(state, CONTENT_REGISTRY);
-    expect(state.hp).toBe(54); // Burning Blood healed 6, Meat on the Bone condition became false after BB
+    expect(state.hp).toBe(63); // Burning Blood healed 15, Meat on the Bone condition became false after BB
     expect(state.combat?.log.some((l) => l.includes('Ember Heart'))).toBe(true);
-    expect(state.combat?.log.some((l) => l.includes('Traveler\'s Ration'))).toBe(false);
+    expect(state.combat?.log.some((l) => l.includes("Traveler's Ration"))).toBe(false);
   });
 
   it('supports duplicate merging via addRelicToState', () => {
@@ -2475,21 +2511,29 @@ describe('Mummified Hand Relic (`mummified_hand`)', () => {
 });
 
 describe('Pantograph Relic (`pantograph`)', () => {
-  it('has correct metadata, rarity, description, and level scaling [25, 35, 45, 60, 75]', () => {
+  it('has correct metadata, rarity, description, and level scaling [35, 50, 70, 95, 125]', () => {
     const def = CONTENT_REGISTRY.relics['pantograph'];
     expect(def).toBeDefined();
     expect(def.rarity).toBe('uncommon');
     expect(def.hook).toBe('onBattleStart');
     expect(def.effectKind).toBe('boss_battle_start_heal');
-    expect(def.valuesByLevel).toEqual([25, 35, 45, 60, 75]);
-    expect(def.descriptionTemplate).toBe('At the start of Boss combats, heal {val} HP.');
+    expect(def.valuesByLevel).toEqual([35, 50, 70, 95, 125]);
+    expect(def.descriptionTemplate).toBe(
+      'At the start of Boss and Elite combats, heal {val} HP, gain +18 Block, and gain +2 Strength.',
+    );
 
-    expect(formatRelicDescription(def, 1)).toBe('At the start of Boss combats, heal 25 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('At the start of Boss combats, heal 75 HP.');
+    expect(formatRelicDescription(def, 1)).toBe(
+      'At the start of Boss and Elite combats, heal 35 HP, gain +18 Block, and gain +2 Strength.',
+    );
+    expect(formatRelicDescription(def, 11)).toBe(
+      'At the start of Boss and Elite combats, heal 125 HP, gain +18 Block, and gain +2 Strength.',
+    );
   });
 
-  it('heals player at the start of Boss combat (Lv.1 = +25 HP) when equipped', () => {
+  it('heals player and grants +18 Block and +2 Strength at the start of Boss combat (Lv.1 = +35 HP) when equipped', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
+    state.attributes.might = 0;
     state.hp = 40;
     state.maxHp = 80;
     state.relics = [{ defId: 'pantograph', copies: 1, equipped: true }];
@@ -2502,13 +2546,17 @@ describe('Pantograph Relic (`pantograph`)', () => {
     state = moveToNode(state, bossNode.id, CONTENT_REGISTRY);
 
     expect(state.combat?.isBoss).toBe(true);
-    expect(state.hp).toBe(65); // 40 + 25
-    expect(state.combat?.log.some((l: string) => l.includes('Pantograph: Healed 25 HP.'))).toBe(true);
+    expect(state.hp).toBe(75); // 40 + 35
+    expect(state.combat?.block).toBe(18);
+    expect(state.combat?.playerStatuses.strength).toBe(2);
+    expect(state.combat?.log.some((l: string) => l.includes('Pantograph: Healed 35 HP, +18 Block, +2 Strength.'))).toBe(true);
   });
 
-  it('does NOT trigger in minion or elite combats', () => {
-    // Minion combat
+  it('triggers in Elite combats and does NOT trigger in minion combats', () => {
+    // Minion combat: does NOT trigger
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
+    state.attributes.might = 0;
     state.hp = 40;
     state.maxHp = 80;
     state.relics = [{ defId: 'pantograph', copies: 1, equipped: true }];
@@ -2516,11 +2564,16 @@ describe('Pantograph Relic (`pantograph`)', () => {
     const minionNode = findAdjacentMinionNode(state);
     state = moveToNode(state, minionNode, CONTENT_REGISTRY);
     expect(state.combat?.isBoss).toBe(false);
+    expect(state.combat?.isElite).toBe(false);
     expect(state.hp).toBe(40);
+    expect(state.combat?.block).toBe(0);
+    expect(state.combat?.playerStatuses.strength).toBeUndefined();
     expect(state.combat?.log.some((l: string) => l.includes('Pantograph'))).toBe(false);
 
-    // Elite combat
+    // Elite combat: DOES trigger (+35 HP, +18 Block, +2 Strength)
     let state2 = createNewRun('ironclad', 43, CONTENT_REGISTRY);
+    state2.attributes.endurance = 0;
+    state2.attributes.might = 0;
     state2.hp = 40;
     state2.maxHp = 80;
     state2.relics = [{ defId: 'pantograph', copies: 1, equipped: true }];
@@ -2533,13 +2586,17 @@ describe('Pantograph Relic (`pantograph`)', () => {
     state2 = moveToNode(state2, eliteNode.id, CONTENT_REGISTRY);
     expect(state2.combat?.isElite).toBe(true);
     expect(state2.combat?.isBoss).toBe(false);
-    expect(state2.hp).toBe(40);
-    expect(state2.combat?.log.some((l: string) => l.includes('Pantograph'))).toBe(false);
-    expect(state2.combat?.vfxQueue.some((v) => v.relicId === 'pantograph')).toBe(false);
+    expect(state2.hp).toBe(75);
+    expect(state2.combat?.block).toBe(18);
+    expect(state2.combat?.playerStatuses.strength).toBe(2);
+    expect(state2.combat?.log.some((l: string) => l.includes('Pantograph: Healed 35 HP, +18 Block, +2 Strength.'))).toBe(true);
+    expect(state2.combat?.vfxQueue.some((v) => v.relicId === 'pantograph')).toBe(true);
   });
 
   it('does NOT trigger when pantograph is unequipped', () => {
     let state = createNewRun('ironclad', 42, CONTENT_REGISTRY);
+    state.attributes.endurance = 0;
+    state.attributes.might = 0;
     state.hp = 40;
     state.maxHp = 80;
     state.relics = [{ defId: 'pantograph', copies: 1, equipped: false }];
@@ -2553,17 +2610,19 @@ describe('Pantograph Relic (`pantograph`)', () => {
 
     expect(state.combat?.isBoss).toBe(true);
     expect(state.hp).toBe(40);
+    expect(state.combat?.block).toBe(0);
+    expect(state.combat?.playerStatuses.strength).toBeUndefined();
     expect(state.combat?.log.some((l: string) => l.includes('Pantograph'))).toBe(false);
   });
 
-  it('scales healing across duplicate copies (Lv.1 to Lv.5: 25, 35, 45, 60, 75)', () => {
-    const expectedValues = [25, 35, 45, 60, 75];
+  it('scales healing across duplicate copies (Lv.1 to Lv.5: 35, 50, 70, 95, 125)', () => {
+    const expectedValues = [35, 50, 70, 95, 125];
     const copyThresholds = [1, 2, 4, 7, 11];
 
     for (let i = 0; i < expectedValues.length; i++) {
       let state = createNewRun('ironclad', 200 + i, CONTENT_REGISTRY);
       state.hp = 20;
-      state.maxHp = 100;
+      state.maxHp = 200;
       state.relics = [{ defId: 'pantograph', copies: copyThresholds[i], equipped: true }];
 
       const bossNode = Object.values(state.map.nodes).find((n) => n.type === 'boss')!;
@@ -2575,13 +2634,17 @@ describe('Pantograph Relic (`pantograph`)', () => {
 
       const expectedHeal = expectedValues[i];
       expect(state.hp).toBe(20 + expectedHeal);
-      expect(state.combat?.log.some((l: string) => l.includes(`Pantograph: Healed ${expectedHeal} HP.`))).toBe(true);
+      expect(
+        state.combat?.log.some((l: string) =>
+          l.includes(`Pantograph: Healed ${expectedHeal} HP, +18 Block, +2 Strength.`),
+        ),
+      ).toBe(true);
       expect(state.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'pantograph')).toBe(true);
       expect(state.combat?.vfxQueue.some((v) => v.kind === 'heal')).toBe(true);
     }
   });
 
-  it('amplifies healing with Magic Flower, caps at maxHp, handles full-HP no-op, emits VFX, does not retrigger on Turn 2+, and supports addRelicToState merging', () => {
+  it('amplifies healing with Magic Flower, caps at maxHp, grants Block/Strength at full HP, emits VFX, does not retrigger on Turn 2+, and supports addRelicToState merging', () => {
     // 1. Magic Flower amplification (+50% healing)
     let sFlower = createNewRun('ironclad', 300, CONTENT_REGISTRY);
     sFlower.hp = 40;
@@ -2596,9 +2659,9 @@ describe('Pantograph Relic (`pantograph`)', () => {
     sFlower.currentNodeId = bossNode1.id;
     sFlower.hp = 40;
     sFlower = moveToNode(sFlower, bossNode1.id, CONTENT_REGISTRY);
-    // 25 * 1.5 = 37 HP healed -> 40 + 37 = 77
-    expect(sFlower.hp).toBe(77);
-    expect(sFlower.combat?.log.some((l) => l.includes('Pantograph: Healed 37 HP.'))).toBe(true);
+    // floor(35 * 1.5) = 52 HP healed -> 40 + 52 = 92
+    expect(sFlower.hp).toBe(92);
+    expect(sFlower.combat?.log.some((l) => l.includes('Pantograph: Healed 52 HP, +18 Block, +2 Strength.'))).toBe(true);
     expect(sFlower.combat?.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'magic_flower')).toBe(true);
 
     // 2. maxHp capping
@@ -2614,8 +2677,10 @@ describe('Pantograph Relic (`pantograph`)', () => {
     sCap = moveToNode(sCap, bossNode2.id, CONTENT_REGISTRY);
     expect(sCap.hp).toBe(80); // Capped at maxHp 80
 
-    // 3. Full-HP no-op
+    // 3. Full-HP proc: 0 HP healed, still grants +18 Block and +2 Strength
     let sFull = createNewRun('ironclad', 302, CONTENT_REGISTRY);
+    sFull.attributes.endurance = 0;
+    sFull.attributes.might = 0;
     sFull.hp = 80;
     sFull.maxHp = 80;
     sFull.relics = [{ defId: 'pantograph', copies: 1, equipped: true }];
@@ -2626,8 +2691,11 @@ describe('Pantograph Relic (`pantograph`)', () => {
     sFull.hp = 80;
     sFull = moveToNode(sFull, bossNode3.id, CONTENT_REGISTRY);
     expect(sFull.hp).toBe(80);
-    expect(sFull.combat?.log.some((l) => l.includes('Pantograph'))).toBe(false);
-    expect(sFull.combat?.vfxQueue.some((v) => v.relicId === 'pantograph' || v.kind === 'heal')).toBe(false);
+    expect(sFull.combat?.block).toBe(18);
+    expect(sFull.combat?.playerStatuses.strength).toBe(2);
+    expect(sFull.combat?.log.some((l) => l.includes('Pantograph: +18 Block, +2 Strength.'))).toBe(true);
+    expect(sFull.combat?.vfxQueue.some((v) => v.relicId === 'pantograph')).toBe(true);
+    expect(sFull.combat?.vfxQueue.some((v) => v.kind === 'heal')).toBe(false);
 
     // 4. Does not retrigger on Turn 2+ in same boss combat
     let sTurn2 = createNewRun('ironclad', 303, CONTENT_REGISTRY);
@@ -2640,11 +2708,11 @@ describe('Pantograph Relic (`pantograph`)', () => {
     sTurn2.currentNodeId = bossNode4.id;
     sTurn2.hp = 40;
     sTurn2 = moveToNode(sTurn2, bossNode4.id, CONTENT_REGISTRY);
-    expect(sTurn2.hp).toBe(65);
+    expect(sTurn2.hp).toBe(75);
     // End turn 1, start turn 2
     sTurn2 = endTurnAction(sTurn2, CONTENT_REGISTRY);
     expect(sTurn2.combat?.turn).toBe(2);
-    expect(sTurn2.hp).toBe(65); // no additional healing
+    expect(sTurn2.hp).toBe(75); // no additional healing
 
     // 5. addRelicToState duplicate merge coverage
     let sMerge = createNewRun('ironclad', 304, CONTENT_REGISTRY);

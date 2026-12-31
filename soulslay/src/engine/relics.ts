@@ -7,8 +7,8 @@ import type { CardDef, CardInstance, CardType, GameState, RelicDef, RelicInstanc
 /** Cumulative copies needed to reach Lv.1 .. Lv.5 */
 export const RELIC_LEVEL_THRESHOLDS = [1, 2, 4, 7, 11] as const;
 
-/** Eternal Feather healing per 5 cards in deck by relic level (Lv.1..Lv.5). */
-export const ETERNAL_FEATHER_VALUES_BY_LEVEL: [number, number, number, number, number] = [1, 1, 2, 2, 3];
+/** Eternal Feather healing & starting Block per 5 cards in deck by relic level (Lv.1..Lv.5). */
+export const ETERNAL_FEATHER_VALUES_BY_LEVEL: [number, number, number, number, number] = [3, 5, 7, 10, 14];
 
 export function getEternalFeatherHeal(copies: number, deckSize: number): number {
   const lvl = getRelicLevel(copies);
@@ -141,10 +141,10 @@ export function getRegalPillowBlock(copies: number): number {
 }
 
 /** Strawberry Max HP (and immediate heal) gained on pickup (non-satchel consumable). */
-export const STRAWBERRY_VALUES_BY_LEVEL: [number, number, number, number, number] = [7, 7, 7, 7, 7];
+export const STRAWBERRY_VALUES_BY_LEVEL: [number, number, number, number, number] = [12, 12, 12, 12, 12];
 
 /** Pear Max HP (and immediate heal) gained on pickup (non-satchel consumable). */
-export const PEAR_VALUES_BY_LEVEL: [number, number, number, number, number] = [10, 10, 10, 10, 10];
+export const PEAR_VALUES_BY_LEVEL: [number, number, number, number, number] = [16, 16, 16, 16, 16];
 
 /** War Paint random Skill upgrades granted on pickup (non-satchel consumable). */
 export const WAR_PAINT_VALUES_BY_LEVEL: [number, number, number, number, number] = [2, 2, 2, 2, 2];
@@ -201,8 +201,8 @@ export const FROZEN_EGG_VALUES_BY_LEVEL: [number, number, number, number, number
 /** Unceasing Top cards drawn whenever hand becomes empty during your turn (non-scalable). */
 export const UNCEASING_TOP_VALUES_BY_LEVEL: [number, number, number, number, number] = [1, 1, 1, 1, 1];
 
-/** Bird-Faced Urn healing when playing a Power card by relic level (Lv.1..Lv.5). */
-export const BIRD_FACED_URN_VALUES_BY_LEVEL: [number, number, number, number, number] = [2, 3, 5, 7, 10];
+/** Bird-Faced Urn healing & Block when playing a Power card by relic level (Lv.1..Lv.5). */
+export const BIRD_FACED_URN_VALUES_BY_LEVEL: [number, number, number, number, number] = [5, 8, 12, 16, 22];
 
 /** Du-Vu Doll starting strength per curse in deck by relic level (Lv.1..Lv.5). */
 export const DU_VU_DOLL_VALUES_BY_LEVEL: [number, number, number, number, number] = [1, 2, 2, 3, 4];
@@ -226,7 +226,7 @@ export const ORANGE_PELLETS_VALUES_BY_LEVEL: [number, number, number, number, nu
 export const MEMBERSHIP_CARD_VALUES_BY_LEVEL: [number, number, number, number, number] = [50, 55, 60, 65, 70];
 
 /** Lee's Waffle Max HP gained on pickup (and full heal to 100% Max HP; non-satchel consumable). */
-export const LEES_WAFFLE_VALUES_BY_LEVEL: [number, number, number, number, number] = [7, 7, 7, 7, 7];
+export const LEES_WAFFLE_VALUES_BY_LEVEL: [number, number, number, number, number] = [18, 18, 18, 18, 18];
 
 /** Strange Spoon discard chance percent for played cards that would Exhaust by relic level (Lv.1..Lv.5). */
 export const STRANGE_SPOON_VALUES_BY_LEVEL: [number, number, number, number, number] = [50, 60, 70, 80, 90];
@@ -234,8 +234,8 @@ export const STRANGE_SPOON_VALUES_BY_LEVEL: [number, number, number, number, num
 /** Sling of Courage starting Strength in Elite combats by relic level (Lv.1..Lv.5). */
 export const SLING_OF_COURAGE_VALUES_BY_LEVEL: [number, number, number, number, number] = [2, 3, 4, 6, 8];
 
-/** Meal Ticket HP healed whenever you purchase an item from a Merchant by relic level (Lv.1..Lv.5). */
-export const MEAL_TICKET_VALUES_BY_LEVEL: [number, number, number, number, number] = [12, 18, 25, 35, 45];
+/** Meal Ticket permanent Max HP gained (alongside 25% Max HP heal) whenever you purchase an item from a Merchant (Lv.1..Lv.5). */
+export const MEAL_TICKET_VALUES_BY_LEVEL: [number, number, number, number, number] = [4, 6, 8, 11, 15];
 
 /** Beating Remnant maximum HP loss per turn by relic level (Lv.1..Lv.5). */
 export const BEATING_REMNANT_VALUES_BY_LEVEL: [number, number, number, number, number] = [20, 17, 14, 11, 8];

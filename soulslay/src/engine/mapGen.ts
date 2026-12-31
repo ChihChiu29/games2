@@ -19,6 +19,8 @@ interface HandcraftedNodeSpec {
   enemyIds?: string[];
   secret?: boolean;
   lockedByBossId?: string;
+  respawnsOnRest?: boolean;
+  soulBountyScale?: number;
 }
 
 const MINION_POOLS: Record<string, string[][]> = {
@@ -48,7 +50,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'ex_west_tower', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Mire Sovereign', type: 'boss', x: 460, y: 1730, enemyIds: ['boss_slime_boss'] },
   { id: 'ex_ridge_pass', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ridge Pass', type: 'minion', x: 820, y: 1710 },
   { id: 'ex_bonfire_mid', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Watchtower Hearth', type: 'bonfire', x: 1000, y: 1600 },
-  { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ash Brute', type: 'elite', x: 1120, y: 1500, enemyIds: ['gremlin_nob'] },
+  { id: 'ex_hollow_spire', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Ash Brute', type: 'elite', x: 1120, y: 1500, enemyIds: ['gremlin_nob'], respawnsOnRest: true, soulBountyScale: 2.5 },
   { id: 'ex_hex_altar', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'Sixfold Pyre', type: 'boss', x: 1460, y: 2030, enemyIds: ['boss_hexaghost'] },
   { id: 'ex_guardian_gate', areaIndex: 0, biomeId: 'exordium_outskirts', name: 'The Iron Bastion', type: 'boss', x: 1020, y: 1340, enemyIds: ['boss_guardian'] },
 
@@ -65,7 +67,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'un_marsh_lake', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Lily Marsh', type: 'minion', x: 1320, y: 880 },
   { id: 'un_beast_lair', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Censer Beast', type: 'boss', x: 1580, y: 1140, enemyIds: ['boss_ceremonial_beast'] },
   { id: 'un_canopy_bonfire', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Canopy Pyre', type: 'bonfire', x: 1660, y: 820 },
-  { id: 'un_east_crossing', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Wraith Tender', type: 'elite', x: 1740, y: 950, enemyIds: ['phantasmal_gardener'] },
+  { id: 'un_east_crossing', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'Wraith Tender', type: 'elite', x: 1740, y: 950, enemyIds: ['phantasmal_gardener'], respawnsOnRest: true, soulBountyScale: 3.0 },
   { id: 'un_vantom_gate', areaIndex: 1, biomeId: 'overgrown_undercroft', name: 'The Hollow Shade', type: 'boss', x: 1860, y: 620, enemyIds: ['boss_vantom'] },
 
   // === REGION III: DROWNED BELFRY (North Marsh Archipelago — 3 bosses) ===
@@ -77,7 +79,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'sc_drowned_plaza', areaIndex: 2, biomeId: 'sunken_city', name: 'Drowned Plaza', type: 'minion', x: 2420, y: 840 },
   { id: 'sc_bonfire_clock', areaIndex: 2, biomeId: 'sunken_city', name: 'Clockwork Hearth', type: 'bonfire', x: 2475, y: 705 },
   { id: 'sc_north_citadel', areaIndex: 2, biomeId: 'sunken_city', name: 'Grand Cistern Peddler', type: 'shop', x: 2500, y: 600 },
-  { id: 'sc_high_spires', areaIndex: 2, biomeId: 'sunken_city', name: 'Grimoire of Thorns', type: 'elite', x: 2680, y: 720, enemyIds: ['book_of_stabbing'] },
+  { id: 'sc_high_spires', areaIndex: 2, biomeId: 'sunken_city', name: 'Grimoire of Thorns', type: 'elite', x: 2680, y: 720, enemyIds: ['book_of_stabbing'], respawnsOnRest: true, soulBountyScale: 3.5 },
   { id: 'sc_south_canal', areaIndex: 2, biomeId: 'sunken_city', name: 'Gilded Sewer Shrine', type: 'event', x: 2640, y: 980 },
   { id: 'sc_champ_arena', areaIndex: 2, biomeId: 'sunken_city', name: 'The Arena Tyrant', type: 'boss', x: 2660, y: 500, enemyIds: ['boss_the_champ'] },
   { id: 'sc_bonfire_east', areaIndex: 2, biomeId: 'sunken_city', name: 'Colosseum Brazier', type: 'bonfire', x: 2740, y: 860 },
@@ -90,7 +92,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'hg_high_peak', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Archive Fiend', type: 'boss', x: 3180, y: 440, enemyIds: ['boss_knowledge_demon'] },
   { id: 'gl_sw_watch', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'The Pale Matriarch', type: 'boss', x: 3860, y: 520, enemyIds: ['boss_queen'] },
   { id: 'hg_west_crag', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Dusk Crag Shrine', type: 'event', x: 3180, y: 940 },
-  { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Vessel of Souls', type: 'elite', x: 3375, y: 825, enemyIds: ['soul_nexus'] },
+  { id: 'hg_chasm_rim', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Vessel of Souls', type: 'elite', x: 3375, y: 825, enemyIds: ['soul_nexus'], respawnsOnRest: true, soulBountyScale: 4.0 },
   { id: 'hg_spire_nest', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Ironclad Carapace', type: 'boss', x: 3920, y: 1040, enemyIds: ['boss_kaiser_crab'] },
   { id: 'hg_bonfire_gloam', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Gloam Lantern', type: 'bonfire', x: 3640, y: 840 },
   { id: 'hg_east_ledge', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Illusory Resin Vault', type: 'treasure', x: 3900, y: 820, secret: true },
@@ -98,7 +100,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'hg_west_shelf', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Tidal Chasm Cache', type: 'treasure', x: 3140, y: 1240 },
   { id: 'hg_bonfire_deep', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Nectar Fire', type: 'bonfire', x: 3540, y: 1140 },
   { id: 'hg_east_pass', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Spore Pass Shrine', type: 'event', x: 3820, y: 1220 },
-  { id: 'hg_maw_steps', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Lamprey', type: 'elite', x: 3620, y: 1340, enemyIds: ['terror_eel'] },
+  { id: 'hg_maw_steps', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'Abyssal Lamprey', type: 'elite', x: 3620, y: 1340, enemyIds: ['terror_eel'], respawnsOnRest: true, soulBountyScale: 4.0 },
   { id: 'hg_insatiable_gate', areaIndex: 3, biomeId: 'hive_and_gloam', name: 'The Starved Maw', type: 'boss', x: 3360, y: 1340, enemyIds: ['boss_insatiable'] },
 
   // === REGION V: PALE CITADEL (SE Volcanic Obsidian Plateau — 4 bosses) ===
@@ -108,7 +110,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'bc_obsidian_spire', areaIndex: 4, biomeId: 'beyond_citadel', name: 'The Risen Crow', type: 'boss', x: 3880, y: 1580, enemyIds: ['boss_awakened_one'] },
   { id: 'bc_citadel_vault', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Illusory Citadel Vault', type: 'treasure', x: 4060, y: 1820, secret: true },
   { id: 'gl_test_lab', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Alchemical Vessel', type: 'boss', x: 4160, y: 2060, enemyIds: ['boss_test_subject'] },
-  { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Stone Effigy', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'] },
+  { id: 'bc_south_fissure', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Stone Effigy', type: 'elite', x: 3670, y: 1860, enemyIds: ['giant_head'], respawnsOnRest: true, soulBountyScale: 4.5 },
   { id: 'bc_bonfire_mid', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Pendulum Hearth', type: 'bonfire', x: 3440, y: 1940 },
   { id: 'bc_west_pillar', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Obsidian Peddler', type: 'shop', x: 3300, y: 2060 },
   { id: 'bc_east_crag', areaIndex: 4, biomeId: 'beyond_citadel', name: 'Ring & Obelisk', type: 'boss', x: 3660, y: 2340, enemyIds: ['boss_donu_and_deca'] },
@@ -124,7 +126,7 @@ const HANDCRAFTED_NODES: HandcraftedNodeSpec[] = [
   { id: 'gl_west_bluff', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Illusory Mirror Vault', type: 'treasure', x: 2100, y: 2200, secret: true },
   { id: 'gl_west_steps', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Marble Promenade', type: 'minion', x: 2220, y: 2240 },
   { id: 'gl_bonfire_kiln', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Gilded Kiln', type: 'bonfire', x: 2380, y: 2200 },
-  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sanctum Aegis & Lance', type: 'elite', x: 2320, y: 2020, enemyIds: ['spire_shield_spear'] },
+  { id: 'gl_shield_spear', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Sanctum Aegis & Lance', type: 'elite', x: 2320, y: 2020, enemyIds: ['spire_shield_spear'], respawnsOnRest: true, soulBountyScale: 5.0 },
   { id: 'gl_bonfire_summit', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'Kiln of the Heart', type: 'bonfire', x: 2360, y: 2120 },
   { id: 'gl_doormaker_gate', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Threshold Weaver', type: 'boss', x: 2560, y: 2100, enemyIds: ['boss_doormaker'] },
   { id: 'gl_corrupt_heart', areaIndex: 5, biomeId: 'glory_abyssal_heart', name: 'The Pulsing Core', type: 'boss', x: 2160, y: 2080, enemyIds: ['boss_corrupt_heart'], lockedByBossId: 'gl_doormaker_gate' },
@@ -428,6 +430,8 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
       connections: [],
       cleared: isStart,
       active: true,
+      respawnsOnRest: spec.respawnsOnRest,
+      soulBountyScale: spec.soulBountyScale,
       visited: isStart,
       discovered: isStart,
       lit: isStart ? true : spec.type === 'bonfire' ? false : undefined,
@@ -533,7 +537,7 @@ export function generateWorldMap(seed: number, registry: ContentRegistry): World
 
 export function respawnMinionNodes(map: WorldMap): void {
   for (const node of Object.values(map.nodes)) {
-    if (node.type === 'minion') {
+    if (node.type === 'minion' || node.respawnsOnRest) {
       node.active = true;
     }
   }

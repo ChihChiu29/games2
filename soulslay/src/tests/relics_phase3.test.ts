@@ -1047,7 +1047,7 @@ describe('Membership Card Relic (`membership_card`)', () => {
 });
 
 describe("Lee's Waffle Relic (`lees_waffle`)", () => {
-  it('has correct metadata, rarity, shop pool, consumableOnPickup, and flat [7, 7, 7, 7, 7] scaling', () => {
+  it('has correct metadata, rarity, shop pool, consumableOnPickup, and flat [18, 18, 18, 18, 18] scaling', () => {
     const def = CONTENT_REGISTRY.relics['lees_waffle'];
     expect(def).toBeDefined();
     expect(def.id).toBe('lees_waffle');
@@ -1058,20 +1058,20 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     expect(def.consumableOnPickup).toBe(true);
     expect(def.hook).toBe('onPickup');
     expect(def.effectKind).toBe('pickup_gain_max_hp_full_heal');
-    expect(def.valuesByLevel).toEqual([7, 7, 7, 7, 7]);
+    expect(def.valuesByLevel).toEqual([18, 18, 18, 18, 18]);
     expect(def.descriptionTemplate).toBe(
       'Upon pickup, raise your Max HP by {val} and heal all of your HP.',
     );
 
     for (const copies of [1, 2, 4, 7, 11]) {
-      expect(getRelicValue(def, copies)).toBe(7);
+      expect(getRelicValue(def, copies)).toBe(18);
       expect(formatRelicDescription(def, copies)).toBe(
-        'Upon pickup, raise your Max HP by 7 and heal all of your HP.',
+        'Upon pickup, raise your Max HP by 18 and heal all of your HP.',
       );
     }
   });
 
-  it('raises bonusMaxHp and maxHp by 7, heals to 100% HP, occupies no satchel slot, and persists across level-ups and save/load', () => {
+  it('raises bonusMaxHp and maxHp by 18, heals to 100% HP, occupies no satchel slot, and persists across level-ups and save/load', () => {
     const def = CONTENT_REGISTRY.relics['lees_waffle'];
     let run = createNewRun('ironclad', 8501, CONTENT_REGISTRY);
     run.relics = [];
@@ -1082,8 +1082,8 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     expect(res.consumedOnPickup).toBe(true);
     expect(res.merged).toBe(false);
     expect(res.autoEquipped).toBe(false);
-    expect(run.bonusMaxHp).toBe(7);
-    expect(run.maxHp).toBe(baseMaxHp + 7);
+    expect(run.bonusMaxHp).toBe(18);
+    expect(run.maxHp).toBe(baseMaxHp + 18);
     expect(run.hp).toBe(run.maxHp);
     expect(run.relics).toHaveLength(0);
 
@@ -1091,18 +1091,18 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     run.hp = 12;
     const res2 = addRelicToState(run, 'lees_waffle', def, CONTENT_REGISTRY);
     expect(res2.consumedOnPickup).toBe(true);
-    expect(run.bonusMaxHp).toBe(14);
-    expect(run.maxHp).toBe(baseMaxHp + 14);
+    expect(run.bonusMaxHp).toBe(36);
+    expect(run.maxHp).toBe(baseMaxHp + 36);
     expect(run.hp).toBe(run.maxHp);
     expect(run.relics).toHaveLength(0);
 
     // Preserved across attribute level-ups and save/load
     run.souls = 1000;
     run = levelUpAttribute(run, 'vitality', CONTENT_REGISTRY);
-    expect(run.bonusMaxHp).toBe(14);
-    expect(run.maxHp).toBeGreaterThanOrEqual(baseMaxHp + 14);
+    expect(run.bonusMaxHp).toBe(36);
+    expect(run.maxHp).toBeGreaterThanOrEqual(baseMaxHp + 36);
     const restored = JSON.parse(JSON.stringify(run)) as GameState;
-    expect(restored.bonusMaxHp).toBe(14);
+    expect(restored.bonusMaxHp).toBe(36);
     expect(restored.maxHp).toBe(run.maxHp);
     expect(restored.hp).toBe(run.hp);
   });
@@ -1122,19 +1122,19 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     const fullRes = addRelicToState(fullRun, 'lees_waffle', def, CONTENT_REGISTRY);
     expect(fullRes.consumedOnPickup).toBe(true);
     expect(fullRes.dismantledForSouls).toBeUndefined();
-    expect(fullRun.bonusMaxHp).toBe(7);
-    expect(fullRun.maxHp).toBe(startMax + 7);
-    expect(fullRun.hp).toBe(startMax + 7);
+    expect(fullRun.bonusMaxHp).toBe(18);
+    expect(fullRun.maxHp).toBe(startMax + 18);
+    expect(fullRun.hp).toBe(startMax + 18);
     expect(fullRun.relics).toHaveLength(fullRun.maxRelicStockpile);
 
-    // 2. Already at 100% HP: gains +7 Max HP and stays at 100% HP
+    // 2. Already at 100% HP: gains +18 Max HP and stays at 100% HP
     const healthyRun = createNewRun('defect', 8503, CONTENT_REGISTRY);
     healthyRun.relics = [];
     const healthyMax = healthyRun.maxHp;
     healthyRun.hp = healthyMax;
     addRelicToState(healthyRun, 'lees_waffle', def, CONTENT_REGISTRY);
-    expect(healthyRun.maxHp).toBe(healthyMax + 7);
-    expect(healthyRun.hp).toBe(healthyMax + 7);
+    expect(healthyRun.maxHp).toBe(healthyMax + 18);
+    expect(healthyRun.hp).toBe(healthyMax + 18);
 
     // 3. Buying from shop deducts Souls, consumes immediately, and respects Membership Card
     let shopRun = createNewRun('watcher', 8504, CONTENT_REGISTRY, 0, 'dev');
@@ -1153,9 +1153,9 @@ describe("Lee's Waffle Relic (`lees_waffle`)", () => {
     };
     shopRun = buyShopItem(shopRun, 'shop_r_lees_waffle', CONTENT_REGISTRY);
     expect(shopRun.souls).toBe(395); // 500 - floor(210 * 0.5)
-    expect(shopRun.maxHp).toBe(shopMax + 7);
-    expect(shopRun.hp).toBe(shopMax + 7);
-    expect(shopRun.bonusMaxHp).toBe(7);
+    expect(shopRun.maxHp).toBe(shopMax + 18);
+    expect(shopRun.hp).toBe(shopMax + 18);
+    expect(shopRun.bonusMaxHp).toBe(18);
     expect(shopRun.toast).toBe('Honeyed Griddlecake consumed!');
     expect(shopRun.relics.some((r) => r.defId === 'lees_waffle')).toBe(false);
 
@@ -1773,7 +1773,7 @@ describe('Sling of Courage Relic (`sling_of_courage`)', () => {
 });
 
 describe('Meal Ticket Relic (`meal_ticket`)', () => {
-  it('has correct metadata, standard universal common pool, scaling [12, 18, 25, 35, 45], and save/load persistence', () => {
+  it('has correct metadata, standard universal common pool, scaling [4, 6, 8, 11, 15], and save/load persistence', () => {
     const def = CONTENT_REGISTRY.relics['meal_ticket'];
     expect(def).toBeDefined();
     expect(def.id).toBe('meal_ticket');
@@ -1785,32 +1785,32 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
     expect(def.consumableOnPickup).toBeUndefined();
     expect(def.hook).toBe('onShopPurchase');
     expect(def.effectKind).toBe('shop_purchase_heal');
-    expect(def.valuesByLevel).toEqual([12, 18, 25, 35, 45]);
+    expect(def.valuesByLevel).toEqual([4, 6, 8, 11, 15]);
     expect(def.descriptionTemplate).toBe(
-      'Whenever you purchase an item from a Merchant, heal {val} HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +{val} Max HP and restore 25% of your Max HP.',
     );
 
     expect(formatRelicDescription(def, 1)).toBe(
-      'Whenever you purchase an item from a Merchant, heal 12 HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +4 Max HP and restore 25% of your Max HP.',
     );
     expect(formatRelicDescription(def, 2)).toBe(
-      'Whenever you purchase an item from a Merchant, heal 18 HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +6 Max HP and restore 25% of your Max HP.',
     );
     expect(formatRelicDescription(def, 4)).toBe(
-      'Whenever you purchase an item from a Merchant, heal 25 HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +8 Max HP and restore 25% of your Max HP.',
     );
     expect(formatRelicDescription(def, 7)).toBe(
-      'Whenever you purchase an item from a Merchant, heal 35 HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +11 Max HP and restore 25% of your Max HP.',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Whenever you purchase an item from a Merchant, heal 45 HP.',
+      'Whenever you purchase an item from a Merchant, permanently gain +15 Max HP and restore 25% of your Max HP.',
     );
 
-    expect(getRelicValue(def, 1)).toBe(12);
-    expect(getRelicValue(def, 2)).toBe(18);
-    expect(getRelicValue(def, 4)).toBe(25);
-    expect(getRelicValue(def, 7)).toBe(35);
-    expect(getRelicValue(def, 11)).toBe(45);
+    expect(getRelicValue(def, 1)).toBe(4);
+    expect(getRelicValue(def, 2)).toBe(6);
+    expect(getRelicValue(def, 4)).toBe(8);
+    expect(getRelicValue(def, 7)).toBe(11);
+    expect(getRelicValue(def, 11)).toBe(15);
 
     let run = createNewRun('ironclad', 10501, CONTENT_REGISTRY);
     run.relics = [];
@@ -1829,10 +1829,10 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
     ).toBe(true);
   });
 
-  it('heals on successful shop card and relic purchases, caps HP at maxHp, and scales across Lv.1 to Lv.5', () => {
+  it('raises Max HP and heals 25% Max HP on successful shop card and relic purchases, caps HP at maxHp, and scales across Lv.1 to Lv.5', () => {
     const reg = CONTENT_REGISTRY;
 
-    // 1. Base Lv.1 heal (+12 HP) on card and relic purchases, capped at maxHp
+    // 1. Base Lv.1 (+4 Max HP & 25% Max HP heal) on card and relic purchases, capped at maxHp
     let run = createNewRun('ironclad', 10502, reg, 0, 'dev');
     run.relics = [{ defId: 'meal_ticket', copies: 1, equipped: true }];
     run.souls = 1000;
@@ -1843,21 +1843,26 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
 
     const cardItem = run.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
     run = buyShopItem(run, cardItem.id, reg);
-    expect(run.hp).toBe(62); // 50 + 12
+    expect(run.maxHp).toBe(84);
+    expect(run.bonusMaxHp).toBe(4);
+    expect(run.hp).toBe(71); // 50 + round(84 * 0.25) = 50 + 21
 
     const relicItem = run.shop!.items.find((it) => it.kind === 'relic' && !it.sold)!;
     run = buyShopItem(run, relicItem.id, reg);
-    expect(run.hp).toBe(74); // 62 + 12
+    expect(run.maxHp).toBe(88);
+    expect(run.bonusMaxHp).toBe(8);
+    expect(run.hp).toBe(88); // 71 + 22 capped at 88
 
-    // Buying another card caps at maxHp (74 + 12 -> 80)
+    // Buying another card raises maxHp to 92 and heals up to 92
     const cardItem2 = run.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
     run = buyShopItem(run, cardItem2.id, reg);
-    expect(run.hp).toBe(80);
+    expect(run.maxHp).toBe(92);
+    expect(run.hp).toBe(92);
 
-    // 2. Lv.1 -> Lv.5 scaling ([12, 18, 25, 35, 45])
-    const expectedHeals = [12, 18, 25, 35, 45];
+    // 2. Lv.1 -> Lv.5 scaling ([4, 6, 8, 11, 15] Max HP + 25% Max HP heal)
+    const expectedMaxHp = [4, 6, 8, 11, 15];
     const copyThresholds = [1, 2, 4, 7, 11];
-    for (let i = 0; i < expectedHeals.length; i++) {
+    for (let i = 0; i < expectedMaxHp.length; i++) {
       let scaledRun = createNewRun('silent', 10510 + i, reg, 0, 'dev');
       scaledRun.relics = [{ defId: 'meal_ticket', copies: copyThresholds[i], equipped: true }];
       scaledRun.souls = 1000;
@@ -1867,56 +1872,70 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
       scaledRun = interactWithNodeAction(scaledRun, node.id, reg);
       const item = scaledRun.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
       scaledRun = buyShopItem(scaledRun, item.id, reg);
-      expect(scaledRun.hp).toBe(20 + expectedHeals[i]);
+      const newMax = 100 + expectedMaxHp[i];
+      const expectedHeal = Math.max(expectedMaxHp[i], Math.round(newMax * 0.25));
+      expect(scaledRun.maxHp).toBe(newMax);
+      expect(scaledRun.bonusMaxHp).toBe(expectedMaxHp[i]);
+      expect(scaledRun.hp).toBe(20 + expectedHeal);
     }
   });
 
   it('does NOT trigger when unequipped, on failed purchase, on shop purify, or when purchasing Meal Ticket itself', () => {
     const reg = CONTENT_REGISTRY;
 
-    // 1. Unequipped Meal Ticket does NOT heal
+    // 1. Unequipped Meal Ticket does NOT raise Max HP or heal
     let unequippedRun = createNewRun('defect', 10520, reg, 0, 'dev');
     unequippedRun.relics = [{ defId: 'meal_ticket', copies: 11, equipped: false }];
     unequippedRun.souls = 1000;
+    const preMax1 = unequippedRun.maxHp;
     unequippedRun.hp = 30;
     const shopNode1 = Object.values(unequippedRun.map.nodes).find((n) => n.type === 'shop')!;
     unequippedRun = interactWithNodeAction(unequippedRun, shopNode1.id, reg);
     const card1 = unequippedRun.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
     unequippedRun = buyShopItem(unequippedRun, card1.id, reg);
+    expect(unequippedRun.maxHp).toBe(preMax1);
     expect(unequippedRun.hp).toBe(30);
 
     // 2. Failed purchase (insufficient Souls, already sold item, invalid itemId) does NOT heal
     let failRun = createNewRun('watcher', 10521, reg, 0, 'dev');
     failRun.relics = [{ defId: 'meal_ticket', copies: 1, equipped: true }];
+    const preMax2 = failRun.maxHp;
     failRun.hp = 30;
     const shopNode2 = Object.values(failRun.map.nodes).find((n) => n.type === 'shop')!;
     failRun = interactWithNodeAction(failRun, shopNode2.id, reg);
     const card2 = failRun.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
     failRun.souls = card2.price - 1;
     failRun = buyShopItem(failRun, card2.id, reg);
+    expect(failRun.maxHp).toBe(preMax2);
     expect(failRun.hp).toBe(30);
     expect(failRun.toast).toBe(`Need ${card2.price} Souls.`);
 
     // Invalid item id
     failRun.souls = 1000;
     failRun = buyShopItem(failRun, 'non_existent_item', reg);
+    expect(failRun.maxHp).toBe(preMax2);
     expect(failRun.hp).toBe(30);
 
-    // Already-sold item does not heal again
+    // Already-sold item does not trigger again
     failRun = buyShopItem(failRun, card2.id, reg);
-    expect(failRun.hp).toBe(42);
+    const expectedAfterBuy = Math.min(preMax2 + 4, 30 + Math.max(4, Math.round((preMax2 + 4) * 0.25)));
+    expect(failRun.maxHp).toBe(preMax2 + 4);
+    expect(failRun.hp).toBe(expectedAfterBuy);
     failRun = buyShopItem(failRun, card2.id, reg);
-    expect(failRun.hp).toBe(42);
+    expect(failRun.maxHp).toBe(preMax2 + 4);
+    expect(failRun.hp).toBe(expectedAfterBuy);
 
     // 3. Shop purify does NOT trigger Meal Ticket
     failRun = purifyCardAtShop(failRun, failRun.deck[0].uid, reg);
-    expect(failRun.hp).toBe(42);
+    expect(failRun.maxHp).toBe(preMax2 + 4);
+    expect(failRun.hp).toBe(expectedAfterBuy);
 
-    // 4. Purchasing Meal Ticket itself when not previously equipped does NOT heal on its own purchase,
-    //    then purchasing a subsequent item heals +12 HP
+    // 4. Purchasing Meal Ticket itself when not previously equipped does NOT trigger on its own purchase,
+    //    then purchasing a subsequent item grants +4 Max HP & 25% heal
     let selfBuyRun = createNewRun('ironclad', 10522, reg, 0, 'dev');
     selfBuyRun.relics = [];
     selfBuyRun.souls = 1000;
+    const preMax3 = selfBuyRun.maxHp;
     selfBuyRun.hp = 30;
     const shopNode3 = Object.values(selfBuyRun.map.nodes).find((n) => n.type === 'shop')!;
     selfBuyRun = interactWithNodeAction(selfBuyRun, shopNode3.id, reg);
@@ -1929,10 +1948,13 @@ describe('Meal Ticket Relic (`meal_ticket`)', () => {
     };
     selfBuyRun = buyShopItem(selfBuyRun, 'shop_r_meal_ticket', reg);
     expect(selfBuyRun.relics.some((r) => r.defId === 'meal_ticket' && r.equipped)).toBe(true);
+    expect(selfBuyRun.maxHp).toBe(preMax3);
     expect(selfBuyRun.hp).toBe(30);
 
     const nextCard = selfBuyRun.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
     selfBuyRun = buyShopItem(selfBuyRun, nextCard.id, reg);
-    expect(selfBuyRun.hp).toBe(42);
+    const expectedSelfNextHp = Math.min(preMax3 + 4, 30 + Math.max(4, Math.round((preMax3 + 4) * 0.25)));
+    expect(selfBuyRun.maxHp).toBe(preMax3 + 4);
+    expect(selfBuyRun.hp).toBe(expectedSelfNextHp);
   });
 });

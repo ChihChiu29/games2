@@ -239,8 +239,8 @@ export function getCardScaledSoulReward(
       }
     }
     if (step.kind === 'wish_choice') {
-      const base = step.upgraded ? 80 : 65;
-      const levelScale = step.upgraded ? 1.5 : 1.2;
+      const base = step.upgraded ? 215 : 160;
+      const levelScale = step.upgraded ? 4.0 : 3.0;
       const scaled = state ? computeLevelScaledSouls(state, levelScale, base) : base;
       return { base, scaled, levelScale };
     }

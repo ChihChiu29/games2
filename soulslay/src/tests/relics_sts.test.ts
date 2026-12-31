@@ -57,10 +57,16 @@ describe('Black Blood Relic (Ironclad Boss Rework)', () => {
     expect(def.rarity).toBe('boss');
     expect(def.hook).toBe('onBattleEnd');
     expect(def.effectKind).toBe('battle_end_heal');
-    expect(def.valuesByLevel).toEqual([12, 18, 25, 34, 45]);
-    expect(def.descriptionTemplate).toBe('Replaces Ember Heart. At the end of combat, heal {val} HP.');
-    expect(formatRelicDescription(def, 1)).toBe('Replaces Ember Heart. At the end of combat, heal 12 HP.');
-    expect(formatRelicDescription(def, 11)).toBe('Replaces Ember Heart. At the end of combat, heal 45 HP.');
+    expect(def.valuesByLevel).toEqual([24, 34, 46, 60, 78]);
+    expect(def.descriptionTemplate).toBe(
+      'Replaces Ember Heart. Start each combat with +2 Strength. At the end of combat, heal 30% of Max HP (min {val}).',
+    );
+    expect(formatRelicDescription(def, 1)).toBe(
+      'Replaces Ember Heart. Start each combat with +2 Strength. At the end of combat, heal 30% of Max HP (min 24).',
+    );
+    expect(formatRelicDescription(def, 11)).toBe(
+      'Replaces Ember Heart. Start each combat with +2 Strength. At the end of combat, heal 30% of Max HP (min 78).',
+    );
   });
 
   it('replaces Burning Blood when added with def via addRelicToState or claimRelicReward', () => {
@@ -98,41 +104,43 @@ describe('Black Blood Relic (Ironclad Boss Rework)', () => {
   it('scales correctly from Lv.1 to Lv.5', () => {
     const def = CONTENT_REGISTRY.relics['black_blood'];
     expect(getRelicLevel(1)).toBe(1);
-    expect(getRelicValue(def, 1)).toBe(12);
+    expect(getRelicValue(def, 1)).toBe(24);
 
     expect(getRelicLevel(2)).toBe(2);
-    expect(getRelicValue(def, 2)).toBe(18);
+    expect(getRelicValue(def, 2)).toBe(34);
 
     expect(getRelicLevel(4)).toBe(3);
-    expect(getRelicValue(def, 4)).toBe(25);
+    expect(getRelicValue(def, 4)).toBe(46);
 
     expect(getRelicLevel(7)).toBe(4);
-    expect(getRelicValue(def, 7)).toBe(34);
+    expect(getRelicValue(def, 7)).toBe(60);
 
     expect(getRelicLevel(11)).toBe(5);
-    expect(getRelicValue(def, 11)).toBe(45);
+    expect(getRelicValue(def, 11)).toBe(78);
   });
 
-  it('heals player at battle end (Lv.1 = +12, Lv.5 = +45), caps at maxHp, and ignores unequipped or burning_blood', () => {
-    // 1. Equipped Black Blood (Lv.1) healing
+  it('grants +2 Strength at start and heals max(val, 30% maxHp) at battle end, caps at maxHp, and ignores unequipped', () => {
+    // 1. Equipped Black Blood (Lv.1) healing & +2 Strength
     let run = createNewRun('ironclad', 123, CONTENT_REGISTRY);
-    run.hp = 50; // Max is 80
+    run.attributes.might = 0;
+    run.hp = 50; // maxHp = 98, round(98 * 0.30) = 29 > 24
     run.relics = [{ defId: 'black_blood', copies: 1, equipped: true }];
 
     const minionNodeId = findAdjacentMinionNode(run);
     run = moveToNode(run, minionNodeId, CONTENT_REGISTRY);
     expect(run.screen).toBe('combat');
+    expect(run.combat?.playerStatuses.strength).toBe(2);
     if (run.combat) {
       for (const e of run.combat.enemies) {
         e.hp = 0;
       }
       run = endTurnAction(run, CONTENT_REGISTRY);
     }
-    expect(run.hp).toBe(62);
+    expect(run.hp).toBe(79); // 50 + max(24, round(98 * 0.30) = 29) = 79
 
     // 2. Equipped Black Blood (Lv.5, copies: 11) healing massive amount capped at maxHp
     let runLv5 = createNewRun('ironclad', 124, CONTENT_REGISTRY);
-    runLv5.hp = 70; // Max is 80
+    runLv5.hp = 70;
     runLv5.relics = [{ defId: 'black_blood', copies: 11, equipped: true }];
     const minionNodeId2 = findAdjacentMinionNode(runLv5);
     runLv5 = moveToNode(runLv5, minionNodeId2, CONTENT_REGISTRY);
@@ -144,12 +152,14 @@ describe('Black Blood Relic (Ironclad Boss Rework)', () => {
     }
     expect(runLv5.hp).toBe(runLv5.maxHp);
 
-    // 3. Unequipped Black Blood does NOT heal
+    // 3. Unequipped Black Blood does NOT heal or grant Strength
     let runUnequipped = createNewRun('ironclad', 125, CONTENT_REGISTRY);
+    runUnequipped.attributes.might = 0;
     runUnequipped.hp = 50;
     runUnequipped.relics = [{ defId: 'black_blood', copies: 1, equipped: false }];
     const minionNodeId3 = findAdjacentMinionNode(runUnequipped);
     runUnequipped = moveToNode(runUnequipped, minionNodeId3, CONTENT_REGISTRY);
+    expect(runUnequipped.combat?.playerStatuses.strength).toBeUndefined();
     if (runUnequipped.combat) {
       for (const e of runUnequipped.combat.enemies) {
         e.hp = 0;
@@ -1142,7 +1152,7 @@ describe('Red Skull Relic (Ironclad Common StS 1+2)', () => {
     // 3. Heal above 50% (Reaper lifesteal + Bandage Up) deactivates Red Skull, even if player has Artifact!
     run.combat!.playerStatuses.artifact = 1;
     const reaper = { uid: 'rs_reaper', defId: 'ic_reaper', upgrades: 0 }; // 4 + 3 = 7 damage -> heal 7 -> 37/80
-    const bandage1 = { uid: 'rs_band1', defId: 'cl_bandage_up', upgrades: 0 }; // heal 4 -> 41/80 (>40)
+    const bandage1 = { uid: 'rs_band1', defId: 'cl_bandage_up', upgrades: 0 }; // heal 10 -> 47/80 (>40)
     run.combat!.hand = [reaper, bandage1];
     run.combat!.energy = 5;
     run = playCardAction(run, reaper.uid, undefined, CONTENT_REGISTRY);
@@ -1151,7 +1161,7 @@ describe('Red Skull Relic (Ironclad Common StS 1+2)', () => {
     expect(run.combat!.playerStatuses.strength).toBe(3);
 
     run = playCardAction(run, bandage1.uid, undefined, CONTENT_REGISTRY);
-    expect(run.hp).toBe(41);
+    expect(run.hp).toBe(47);
     expect(run.combat!.redSkullActive).toBe(false);
     expect(run.combat!.playerStatuses.strength).toBeUndefined();
     // Artifact must NOT have been consumed by Red Skull deactivation
@@ -1159,7 +1169,7 @@ describe('Red Skull Relic (Ironclad Common StS 1+2)', () => {
 
     // 4. Dropping back to <=50% via enemy hit re-activates Red Skull cleanly
     run.combat!.block = 0;
-    run.combat!.enemies[0].currentIntent = { type: 'attack', damage: 5, label: 'Attack 5' };
+    run.combat!.enemies[0].currentIntent = { type: 'attack', damage: 11, label: 'Attack 11' };
     run = endTurnAction(run, CONTENT_REGISTRY);
     expect(run.hp).toBe(36);
     expect(run.combat!.redSkullActive).toBe(true);
@@ -2665,9 +2675,9 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
   });
 
   it('amplifies card heals, Reaper lifesteal (single & multi-enemy), Regen ticks, and Burning/Black Blood end-of-combat heals', () => {
-    // 1. Card heals (Bandage Up: 4 -> 6; Bandage Up+: 6 -> 9) and Red Skull sync
+    // 1. Card heals (Bandage Up: 10 -> 15; Bandage Up+: 15 -> 22) and Red Skull sync
     let run = createNewRun('ironclad', 8610, CONTENT_REGISTRY);
-    run.maxHp = 80;
+    run.maxHp = 120;
     run.hp = 30;
     run.relics = [
       { defId: 'magic_flower', copies: 1, equipped: true },
@@ -2682,14 +2692,14 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     ];
     run.combat!.energy = 5;
     run = playCardAction(run, 'mf_b1', undefined, CONTENT_REGISTRY);
-    expect(run.hp).toBe(36); // 30 + floor(4 * 1.5) = 36 (<= 40 -> Red Skull still active)
+    expect(run.hp).toBe(45); // 30 + floor(10 * 1.5) = 45 (<= 60 -> Red Skull still active)
     expect(run.combat!.redSkullActive).toBe(true);
     expect(
       run.combat!.vfxQueue.some((v) => v.kind === 'relic_proc' && v.relicId === 'magic_flower'),
     ).toBe(true);
 
     run = playCardAction(run, 'mf_b2', undefined, CONTENT_REGISTRY);
-    expect(run.hp).toBe(45); // 36 + floor(6 * 1.5) = 45 (> 40 -> deactivates Red Skull)
+    expect(run.hp).toBe(67); // 45 + floor(15 * 1.5) = 67 (> 60 -> deactivates Red Skull)
     expect(run.combat!.redSkullActive).toBe(false);
 
     // 2. Reaper lifesteal: single enemy & multi-enemy & blocked damage
@@ -2732,7 +2742,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     expect(runReap.hp).toBe(46);
     expect(runReap.combat!.playerStatuses.regen).toBe(2);
 
-    // 4. Burning Blood end-of-combat heal (6 -> floor(6 * 1.5) = 9)
+    // 4. Burning Blood end-of-combat heal (max(12, round(98 * 0.15)) = 15 -> floor(15 * 1.5) = 22)
     let runBB = createNewRun('ironclad', 8612, CONTENT_REGISTRY);
     runBB.hp = 50;
     runBB.relics = [
@@ -2742,9 +2752,9 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runBB = moveToNode(runBB, findAdjacentMinionNode(runBB), CONTENT_REGISTRY);
     for (const e of runBB.combat!.enemies) e.hp = 0;
     runBB = endTurnAction(runBB, CONTENT_REGISTRY);
-    expect(runBB.hp).toBe(59);
+    expect(runBB.hp).toBe(72);
 
-    // 5. Black Blood end-of-combat heal (12 -> floor(12 * 1.5) = 18)
+    // 5. Black Blood end-of-combat heal (max(24, round(98 * 0.30)) = 29 -> floor(29 * 1.5) = 43)
     let runBlkB = createNewRun('ironclad', 8613, CONTENT_REGISTRY);
     runBlkB.hp = 50;
     runBlkB.relics = [
@@ -2754,17 +2764,17 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runBlkB = moveToNode(runBlkB, findAdjacentMinionNode(runBlkB), CONTENT_REGISTRY);
     for (const e of runBlkB.combat!.enemies) e.hp = 0;
     runBlkB = endTurnAction(runBlkB, CONTENT_REGISTRY);
-    expect(runBlkB.hp).toBe(68);
+    expect(runBlkB.hp).toBe(93);
   });
 
   it('scales Lv.1->Lv.5 [50, 65, 80, 100, 125]% with floor rounding', () => {
     const cases: Array<[number, number, number, number]> = [
-      // [copies, expectedVal, heal10Result, bandagePlusResult]
-      [1, 50, 15, 9],
-      [2, 65, 16, 9],
-      [4, 80, 18, 10],
-      [7, 100, 20, 12],
-      [11, 125, 22, 13],
+      // [copies, expectedVal, heal10Result, bandagePlusResult (base 15)]
+      [1, 50, 15, 22],
+      [2, 65, 16, 24],
+      [4, 80, 18, 27],
+      [7, 100, 20, 30],
+      [11, 125, 22, 33],
     ];
     const def = CONTENT_REGISTRY.relics['magic_flower'];
     for (const [copies, expectedVal, expectedHeal10, expectedBandagePlus] of cases) {
@@ -2836,7 +2846,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runUq.combat!.hand = [{ uid: 'mf_uq_b', defId: 'cl_bandage_up', upgrades: 0 }];
     runUq.combat!.energy = 5;
     runUq = playCardAction(runUq, 'mf_uq_b', undefined, CONTENT_REGISTRY);
-    expect(runUq.hp).toBe(54);
+    expect(runUq.hp).toBe(60);
 
     // 5. Ironclad class restriction: excluded from non-Ironclad shops
     let runSilent = createNewRun('silent', 8634, CONTENT_REGISTRY);
@@ -2850,7 +2860,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
   });
 
   it('amplifies df_self_repair at combat end, clamps overheals without emitting relic_proc at full HP, and supports cross-combat toggle lifecycle', () => {
-    // 1. Self Repair end-of-combat heal amplification (base 7 -> floor(7 * 1.5) = 10 at Lv.1)
+    // 1. Self Repair end-of-combat heal amplification (base 14 -> floor(14 * 1.5) = 21 at Lv.1)
     let runSr = createNewRun('ironclad', 8640, CONTENT_REGISTRY);
     runSr.hp = 40;
     runSr.relics = [{ defId: 'magic_flower', copies: 1, equipped: true }];
@@ -2858,13 +2868,13 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runSr.combat!.hand = [{ uid: 'mf_sr', defId: 'df_self_repair', upgrades: 0 }];
     runSr.combat!.energy = 5;
     runSr = playCardAction(runSr, 'mf_sr', undefined, CONTENT_REGISTRY);
-    expect(runSr.combat!.playerStatuses.self_repair).toBe(7);
+    expect(runSr.combat!.playerStatuses.self_repair).toBe(14);
     for (const e of runSr.combat!.enemies) e.hp = 0;
     runSr = endTurnAction(runSr, CONTENT_REGISTRY);
     expect(runSr.screen).toBe('reward');
-    expect(runSr.hp).toBe(50); // 40 + 10 = 50
+    expect(runSr.hp).toBe(61); // 40 + 21 = 61
 
-    // Self Repair+ (10 -> floor(10 * 1.5) = 15 at Lv.1)
+    // Self Repair+ (20 -> floor(20 * 1.5) = 30 at Lv.1)
     let runSrPlus = createNewRun('ironclad', 8641, CONTENT_REGISTRY);
     runSrPlus.hp = 40;
     runSrPlus.relics = [{ defId: 'magic_flower', copies: 1, equipped: true }];
@@ -2874,7 +2884,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runSrPlus = playCardAction(runSrPlus, 'mf_sr_p', undefined, CONTENT_REGISTRY);
     for (const e of runSrPlus.combat!.enemies) e.hp = 0;
     runSrPlus = endTurnAction(runSrPlus, CONTENT_REGISTRY);
-    expect(runSrPlus.hp).toBe(55); // 40 + 15 = 55
+    expect(runSrPlus.hp).toBe(70); // 40 + 30 = 70
 
     // 2. Overheal clamping at maxHp AND no relic_proc VFX when already at full HP (healed === 0)
     let runClamp = createNewRun('ironclad', 8642, CONTENT_REGISTRY);
@@ -2882,7 +2892,7 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runClamp.relics = [{ defId: 'magic_flower', copies: 1, equipped: true }];
     runClamp = moveToNode(runClamp, findAdjacentMinionNode(runClamp), CONTENT_REGISTRY);
     const vfxBeforeClamp = runClamp.combat!.vfxQueue.length;
-    runClamp.combat!.hand = [{ uid: 'mf_clamp_b', defId: 'cl_bandage_up', upgrades: 0 }]; // 4 -> 6, clamped to 3
+    runClamp.combat!.hand = [{ uid: 'mf_clamp_b', defId: 'cl_bandage_up', upgrades: 0 }]; // 10 -> 15, clamped to 3
     runClamp.combat!.energy = 5;
     runClamp = playCardAction(runClamp, 'mf_clamp_b', undefined, CONTENT_REGISTRY);
     expect(runClamp.hp).toBe(runClamp.maxHp);
@@ -2919,13 +2929,13 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
       .map((n) => n.id);
     expect(minionIds.length).toBeGreaterThanOrEqual(3);
 
-    // Combat 1 (equipped): Bandage Up 4 -> +6
+    // Combat 1 (equipped): Bandage Up 10 -> +15
     runLife.hp = 40;
     runLife = moveToNode(runLife, minionIds[0], CONTENT_REGISTRY);
     runLife.combat!.hand = [{ uid: 'mf_l1', defId: 'cl_bandage_up', upgrades: 0 }];
     runLife.combat!.energy = 5;
     runLife = playCardAction(runLife, 'mf_l1', undefined, CONTENT_REGISTRY);
-    expect(runLife.hp).toBe(46);
+    expect(runLife.hp).toBe(55);
     for (const e of runLife.combat!.enemies) e.hp = 0;
     runLife = endTurnAction(runLife, CONTENT_REGISTRY);
     runLife = finishReward(runLife);
@@ -2935,13 +2945,13 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runLife = toggleEquipRelicAction(runLife, 'magic_flower');
     expect(runLife.relics.find((r) => r.defId === 'magic_flower')?.equipped).toBe(false);
 
-    // Combat 2 (unequipped): Bandage Up 4 -> +4
+    // Combat 2 (unequipped): Bandage Up 10 -> +10
     runLife.hp = 40;
     runLife = moveToNode(runLife, minionIds[1], CONTENT_REGISTRY);
     runLife.combat!.hand = [{ uid: 'mf_l2', defId: 'cl_bandage_up', upgrades: 0 }];
     runLife.combat!.energy = 5;
     runLife = playCardAction(runLife, 'mf_l2', undefined, CONTENT_REGISTRY);
-    expect(runLife.hp).toBe(44);
+    expect(runLife.hp).toBe(50);
     for (const e of runLife.combat!.enemies) e.hp = 0;
     runLife = endTurnAction(runLife, CONTENT_REGISTRY);
     runLife = finishReward(runLife);
@@ -2950,64 +2960,65 @@ describe('Magic Flower Relic (Rare Ironclad StS 1+2)', () => {
     runLife = toggleEquipRelicAction(runLife, 'magic_flower');
     expect(runLife.relics.find((r) => r.defId === 'magic_flower')?.equipped).toBe(true);
 
-    // Combat 3 (re-equipped): Bandage Up 4 -> +6
+    // Combat 3 (re-equipped): Bandage Up 10 -> +15
     runLife.hp = 40;
     runLife = moveToNode(runLife, minionIds[2], CONTENT_REGISTRY);
     runLife.combat!.hand = [{ uid: 'mf_l3', defId: 'cl_bandage_up', upgrades: 0 }];
     runLife.combat!.energy = 5;
     runLife = playCardAction(runLife, 'mf_l3', undefined, CONTENT_REGISTRY);
-    expect(runLife.hp).toBe(46);
+    expect(runLife.hp).toBe(55);
   });
 
   it('updates computeLiveCardMetrics and tokenizeCardDescription for heal cards while Magic Flower is equipped', () => {
     let run = createNewRun('ironclad', 8650, CONTENT_REGISTRY);
+    run.attributes.endurance = 0;
     run.relics = [{ defId: 'magic_flower', copies: 1, equipped: true }];
     run = moveToNode(run, findAdjacentMinionNode(run), CONTENT_REGISTRY);
     delete run.combat!.playerStatuses.strength;
     const enemy = run.combat!.enemies[0];
 
-    // 1. cl_bandage_up (base 4 -> live 6) & cl_bandage_up+ (base 6 -> live 9)
+    // 1. cl_bandage_up (base 10 -> live 15) & cl_bandage_up+ (base 15 -> live 22)
     const bandageInst = { uid: 'mf_p_b1', defId: 'cl_bandage_up', upgrades: 0 };
     const bandageDef = CONTENT_REGISTRY.cards['cl_bandage_up'];
     const mBandage = computeLiveCardMetrics(run, run.combat!, bandageInst, bandageDef, null);
-    expect(mBandage.baseHeal).toBe(4);
-    expect(mBandage.liveHeal).toBe(6);
-    expect(mBandage.description).toBe('Heal 6 HP. Exhaust.');
+    expect(mBandage.baseHeal).toBe(10);
+    expect(mBandage.liveHeal).toBe(15);
+    expect(mBandage.description).toBe('Heal 15 HP and gain 6 Block. Exhaust.');
     const segsBandage = tokenizeCardDescription(mBandage.description, mBandage);
-    expect(segsBandage.filter((s) => s.kind)).toEqual([{ text: '6', kind: 'boost' }]);
+    expect(segsBandage.filter((s) => s.kind)).toEqual([{ text: '15', kind: 'boost' }]);
 
     const bandagePlusInst = { uid: 'mf_p_b2', defId: 'cl_bandage_up', upgrades: 1 };
     const mBandagePlus = computeLiveCardMetrics(run, run.combat!, bandagePlusInst, bandageDef, null);
-    expect(mBandagePlus.baseHeal).toBe(6);
-    expect(mBandagePlus.liveHeal).toBe(9);
-    expect(mBandagePlus.description).toBe('Heal 9 HP. Exhaust.');
+    expect(mBandagePlus.baseHeal).toBe(15);
+    expect(mBandagePlus.liveHeal).toBe(22);
+    expect(mBandagePlus.description).toBe('Heal 22 HP and gain 9 Block. Exhaust.');
 
-    // 2. nb_siphon (Deal 8 damage. Heal 4 HP.) -> damage & heal both highlighted cleanly
+    // 2. nb_siphon (Deal 10 damage. Heal 8 HP.) -> damage & heal both highlighted cleanly
     const siphonInst = { uid: 'mf_p_s1', defId: 'nb_siphon', upgrades: 0 };
     const siphonDef = CONTENT_REGISTRY.cards['nb_siphon'];
     const mSiphon = computeLiveCardMetrics(run, run.combat!, siphonInst, siphonDef, enemy);
-    expect(mSiphon.baseDamage).toBe(8);
-    expect(mSiphon.liveDamage).toBe(8);
-    expect(mSiphon.baseHeal).toBe(4);
-    expect(mSiphon.liveHeal).toBe(6);
-    expect(mSiphon.description).toBe('Deal 8 damage. Heal 6 HP.');
+    expect(mSiphon.baseDamage).toBe(10);
+    expect(mSiphon.liveDamage).toBe(10);
+    expect(mSiphon.baseHeal).toBe(8);
+    expect(mSiphon.liveHeal).toBe(12);
+    expect(mSiphon.description).toBe('Deal 10 damage. Heal 12 HP.');
     const segsSiphon = tokenizeCardDescription(mSiphon.description, mSiphon);
-    expect(segsSiphon.filter((s) => s.kind)).toEqual([{ text: '6', kind: 'boost' }]);
+    expect(segsSiphon.filter((s) => s.kind)).toEqual([{ text: '12', kind: 'boost' }]);
 
-    // 3. estus_sip (base 10 -> live 15; Lv.5 +125% -> live 22)
+    // 3. estus_sip (base 20 -> live 30)
     const estusInst = { uid: 'mf_p_e1', defId: 'estus_sip', upgrades: 0 };
     const estusDef = CONTENT_REGISTRY.cards['estus_sip'];
     const mEstus = computeLiveCardMetrics(run, run.combat!, estusInst, estusDef, null);
-    expect(mEstus.baseHeal).toBe(10);
-    expect(mEstus.liveHeal).toBe(15);
-    expect(mEstus.description).toBe('Heal 15 HP. Retain. Exhaust.');
+    expect(mEstus.baseHeal).toBe(20);
+    expect(mEstus.liveHeal).toBe(30);
+    expect(mEstus.description).toBe('Heal 30 HP and cleanse all debuffs. Retain. Exhaust.');
 
     // 4. Unequipped Magic Flower reverts liveHeal back to baseHeal with no boost token
     run = toggleEquipRelicAction(run, 'magic_flower');
     const mUnboosted = computeLiveCardMetrics(run, run.combat!, bandageInst, bandageDef, null);
-    expect(mUnboosted.baseHeal).toBe(4);
-    expect(mUnboosted.liveHeal).toBe(4);
-    expect(mUnboosted.description).toBe('Heal 4 HP. Exhaust.');
+    expect(mUnboosted.baseHeal).toBe(10);
+    expect(mUnboosted.liveHeal).toBe(10);
+    expect(mUnboosted.description).toBe('Heal 10 HP and gain 6 Block. Exhaust.');
     expect(tokenizeCardDescription(mUnboosted.description, mUnboosted).filter((s) => s.kind)).toEqual([]);
   });
 });

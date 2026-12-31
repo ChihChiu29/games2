@@ -38,6 +38,18 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.74 (Progression Overhaul: Generous Heal/Soul Rewards & Respawnable Soul-Bounty Elites)
+- **Bonfire-Aware Healing, Max-HP & Soul Relic Overhaul (`relics.ts`, `data/relics.ts`, `combat.ts`, `game.ts`):**
+  - Replaced trivial flat-HP healing relics with immediate combat power + percentage-scaled sustain: **Ember Heart** (`+6 Block` start + `15% Max HP` min 12–48 heal), **Charred Heart** (`+2 Strength` start + `30% Max HP` min 24–78 heal), **Blood Vial** (`10–40` HP + `10–40` Block at combat start, always grants Block at full HP), **Traveler's Ration** (`35% Max HP` min 25–85 heal + `+12 Block` next combat when ≤50% HP), **Innkeeper's Chit** (`+4–15` permanent Max HP + `25% Max HP` heal on Merchant purchases), **Undying Plume** (`floor(deck/5)×3–14` Block at start + HP heal at end), **Pantograph** (triggers on **both Bosses & Elites**: `+35–125` HP, `+18 Block`, `+2 Strength`), and **Raven-Beak Urn** (`5–22` HP + Block per Power played).
+  - Buffed flat Max HP pickup relics (**Strawberry** `+12`, **Pear** `+16`, **Lee's Waffle** `+18` + Full Heal) and **Thief Signet** kill payout (`+75%` of +1 level Souls at Lv.1, up to `+280%` at Lv.5).
+- **Healing Cards, Soul Cards & One-Time Event Buffs (`types.ts`, `combat.ts`, `cards.ts`, `data/cards/*.ts`, `events.ts`, `game.ts`):**
+  - Upgraded **Cinder Draught** (`20/30` HP + cleanse all debuffs via new `cleanse_debuffs` step), **Bind Wounds** (`10/15` HP + `6/9` Block), **Clockwork Mend** (`8/12` Block + `14/20` post-combat heal), and **Siphon** (`10/14` dmg + `8/12` heal).
+  - Boosted level-scaled Soul cards (**Gilded Grasp** `2.5×/3.5× Lv`, **Wish / Souls** `3.0×/4.0× Lv`, **Royal Tribute** `2.0×/3.0× Lv`, **Soul Tithe / Harvest / Soul Rend** `1.5×/2.2× Lv`) and upgraded all 7 one-time `heal_full` Shrine/Fountain events from `+4` → **`+12 permanent Max HP & Full Heal`**.
+- **Respawnable Soul-Bounty Elites (`types.ts`, `mapGen.ts`, `combat.ts`, `game.ts`, `WorldMapScreen.tsx`, `progression_overhaul.test.ts`):**
+  - Marked all **7 handcrafted regional Elites** (`ex_hollow_spire` `2.5×`, `un_east_crossing` `3.0×`, `sc_high_spires` `3.5×`, `hg_chasm_rim` & `hg_maw_steps` `4.0×`, `bc_south_fissure` `4.5×`, `gl_shield_spear` `5.0×` of current level-up Souls) as **Respawnable Soul-Bounty Elites** (`respawnsOnRest: true`) that revive on Bonfire rest alongside fallen minions.
+  - Balanced repeat-kill economy: first clear grants 100% Relic (+ Black Star); repeat clears grant full scaled Soul Bounty + Card choice + 20% bonus Relic chance.
+  - Added crisp filter-free golden dashed **Soul-Bounty Rings** and `♻ SOUL BOUNTY (X× Lv)` labels on the World Map.
+
 ### Content v4.2.73 (World Map Boss "Key Locations" Overhaul, Arena Rings & Fog Landmark Silhouettes)
 - **Key-Location Boss Placement & Spatial Invariants (`mapGen.ts`, `landmarks.ts`, `enemies.ts`, `world_map_layout.test.ts`):**
   - Repositioned all **19 bosses** onto unmistakable physical landmarks on the 5K Dark Cardboard Tabletop Continent (SW coastal cliff promontory, SE coastal peninsula, northern valley pass, deep forest clearing, river delta, north marsh archipelago, twin stratified mountain ridges, far-NE outer chasm ridge, volcanic caldera crater rim, southern volcanic peninsula, sea-bridge causeway, and the Region VI golden plateau).

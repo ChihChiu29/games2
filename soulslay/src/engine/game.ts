@@ -946,7 +946,8 @@ export function restAtBonfire(prevState: GameState, registry?: ContentRegistry):
   }
   state.hp = state.maxHp;
   respawnMinionNodes(state.map);
-  state.toast = 'Rested at Bonfire. HP restored — fallen minions have risen again.';
+  state.toast =
+    'Rested at Bonfire. HP restored — fallen minions & Soul-Bounty Elites have risen again.';
 
   let pillowBlock = 0;
   const pillow = equippedRelics.find((r) => r.defId === 'regal_pillow');
@@ -1505,13 +1506,14 @@ export function buyShopItem(prevState: GameState, itemId: string, registry: Cont
 
   if (mealTicketCopies > 0) {
     const mtDef = registry.relics['meal_ticket'];
-    const mtHeal = mtDef ? getRelicValue(mtDef, mealTicketCopies) : getMealTicketHeal(mealTicketCopies);
-    if (mtHeal > 0 && state.hp < state.maxHp) {
-      const healed = Math.min(mtHeal, state.maxHp - state.hp);
+    const mtMaxHp = mtDef ? getRelicValue(mtDef, mealTicketCopies) : getMealTicketHeal(mealTicketCopies);
+    if (mtMaxHp > 0) {
+      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + mtMaxHp;
+      state.maxHp += mtMaxHp;
+      const healAmt = Math.max(mtMaxHp, Math.round(state.maxHp * 0.25));
+      const healed = Math.min(healAmt, state.maxHp - state.hp);
       state.hp += healed;
-      if (healed > 0) {
-        state.toast = `${state.toast} · Meal Ticket: +${healed} HP`;
-      }
+      state.toast = `${state.toast} · Innkeeper's Chit: +${mtMaxHp} Max HP${healed > 0 ? ` & +${healed} HP` : ''}`;
     }
   }
   return state;
@@ -1666,15 +1668,15 @@ export function chooseEventOption(
       break;
     }
     case 'heal_full': {
-      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 4;
-      state.maxHp += 4;
+      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 12;
+      state.maxHp += 12;
       const healed = state.maxHp - state.hp;
       state.hp = state.maxHp;
       details.hpDelta = healed;
       state.event.outcomeText =
-        healed > 4
-          ? `Warm ash mends your wounds (+${healed} HP) and permanently grants +4 Max HP.`
-          : 'Warm ash fortifies your body: +4 permanent Max HP and full HP.';
+        healed > 12
+          ? `Warm ash mends your wounds (+${healed} HP) and permanently grants +12 Max HP.`
+          : 'Warm ash fortifies your body: +12 permanent Max HP and full HP.';
       break;
     }
     case 'leave':

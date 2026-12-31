@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SOUL FIST v0.93 — Enemy Roster &amp; Combat Lab (All 9 Generated Enemies)</title>
+<title>SOUL FIST v0.107 — Enemy Roster &amp; Combat Lab</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -51,9 +51,7 @@
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
   }
   .pose-strip-wrap { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pose-grid {
-    display: flex; flex-wrap: wrap; gap: 8px; width: 100%;
-  }
+  .pose-grid { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
   .pose-card {
     background: #0d111a; border: 1px solid #2b354c; border-radius: 4px;
     padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -72,9 +70,9 @@
     <a href="test.html">&larr; HUB</a> &nbsp;|&nbsp;
     <a href="test_level1.html">LEVEL 1</a> &nbsp;|&nbsp;
     <a href="test_maps.html">MAP VIEWER</a> &nbsp;|&nbsp;
-    <a href="test_kuro_1v1.html">1v1 ARENA</a>
+    <a href="test_anim.html">ANIM LAB</a>
   </div>
-  <div class="title">SOUL FIST v0.93 — ENEMY ROSTER &amp; COMBAT LAB (9 GENERATED ENEMIES)</div>
+  <div class="title">SOUL FIST v0.107 — ENEMY ROSTER &amp; COMBAT LAB</div>
   <div id="status-txt" style="color:#88c170;">Loading enemy lab...</div>
 </div>
 
@@ -94,6 +92,7 @@
   <button class="btn" id="btn-ai-atk">ATK LOOP</button>
   <button class="btn toggle-on" id="btn-god">GOD MODE</button>
   <button class="btn" id="btn-hitbox">HITBOXES</button>
+  <button class="btn toggle-on" id="btn-sfx">SFX: ON (M)</button>
   <span style="flex:1"></span>
   <button class="btn" id="btn-reset">RESET (R)</button>
 </div>
@@ -129,12 +128,14 @@
 
 <div class="hint-bar">
   <div>
-    <kbd>WASD</kbd> Move &nbsp;
+    <kbd>WASD</kbd> Move (<kbd>&rarr;&rarr;</kbd> Sprint) &nbsp;
     <kbd>K</kbd>/<kbd>Space</kbd> Jump &nbsp;
-    <kbd>J</kbd> 3-Hit / Air-J &nbsp;
+    <kbd>J</kbd> 3-Hit / Dash-J / Air-J &nbsp;
+    <kbd>Shift</kbd>/<kbd>L</kbd> Dodge &nbsp;
     <kbd>&darr;&rarr;+J</kbd> / <kbd>&darr;&uarr;+J</kbd> / <kbd>&rarr;&rarr;+J</kbd> Skills &nbsp;
     <kbd>&darr;&rarr;&darr;&rarr;+J</kbd> ULT &nbsp;
-    <kbd>Q</kbd> Swap Fighter &nbsp;
+    <kbd>Q</kbd> Swap &nbsp;
+    <kbd>M</kbd> SFX &nbsp;
     <kbd>R</kbd> Respawn
   </div>
   <div id="arena-count" style="color:#88c170;">1v1 Duel</div>
@@ -149,10 +150,16 @@
   <div class="pose-grid" id="pose-grid"></div>
 </div>
 
-<script src="enemy_engine.js"></script>
+<script src="sfx_engine.js?v=0.112"></script>
+<script src="render_engine.js?v=0.112"></script>
+<script src="enemy_engine.js?v=0.112"></script>
+<script src="combat_engine.js?v=0.112"></script>
 <script>
 (async function() {
+  const R = window.SoulfistRenderer;
   const EE = window.SoulfistEnemyEngine;
+  const C = window.SoulfistCombat;
+
   const statusEl = document.getElementById('status-txt');
   const movelistEl = document.getElementById('movelist-bar');
   const specTitleEl = document.getElementById('spec-title');
@@ -170,241 +177,53 @@
     const ARENA_W = 420, ARENA_H = 236;
     const ROAD_TOP = 160, ROAD_BOT = 224;
 
-    const [animsRes, charsRes, enemiesRes, vfxRes] = await Promise.all([
-      fetch('data/anims_index.json', { cache: 'no-store' }),
-      fetch('data/characters_index.json', { cache: 'no-store' }),
-      fetch('data/enemies_sprites.json', { cache: 'no-store' }),
-      fetch('data/vfx_sprites.json', { cache: 'no-store' }),
+    const [assets, bgImg] = await Promise.all([
+      R.loadCoreAssets(C.PLAYABLE_IDS),
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = 'data/level1_panels/seg1_alley.png?v=' + Date.now();
+      })
     ]);
-    const animsData = await animsRes.json();
-    const charsData = await charsRes.json();
-    const ENEMY_SPRITES = (await enemiesRes.json()).enemies;
-    const VFX_DATA = await vfxRes.json();
 
-    // Use seg1_alley.png (user-approved benchmark panel) as clean test backdrop
-    const bgImg = await new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = 'data/level1_panels/seg1_alley.png?v=' + Date.now();
-    });
-
-    const playableIds = ['CHAR_KURO', 'CHAR_SHION', 'CHAR_KAI'];
-    const ANIMS = {};
-    const charPal16 = {};
-    const animPromises = [];
-    for (const cid of playableIds) {
-      const cObj = charsData.characters.find(c => c.id === cid);
-      if (cObj) charPal16[cid] = cObj.palette16;
-      for (const a of animsData.anims.filter(x => x.character === cid)) {
-        animPromises.push(
-          fetch(a.path, { cache: 'no-store' })
-            .then(r => r.json())
-            .then(d => { ANIMS[a.anim_id] = d; })
-        );
-      }
-    }
-    for (const runId of ['kuro_run', 'shion_run', 'kai_run']) {
-      animPromises.push(
-        fetch('assets_src/anims/' + runId + '.json', { cache: 'no-store' })
-          .then(r => r.ok ? r.json() : null)
-          .then(d => { if (d) ANIMS[runId] = d; })
-      );
-    }
-    await Promise.all(animPromises);
-
-    const flashPal = {
-      K:'#fff', D:'#fff', B:'#fff', L:'#fff', S:'#fff', s:'#fff', H:'#fff', W:'#fff',
-      M:'#fff', P:'#fff', R:'#fff', r:'#fff', O:'#fff', G:'#fff', Y:'#fff', T:'#fff'
-    };
-
-    const FIGHTERS = {
-      CHAR_KURO: {
-        name: 'KUROGAMI', accent: '#f8b8ff', accentDark: '#b030e8', vfxPal: 'VIOLET',
-        walkSpd: 1.74, jumpVz: 4.95, grav: 0.28, weaponBonusReach: 0,
-        r1: ['kuro_r1_rake', 'kuro_r1_backclaw', 'kuro_r1_xrend'],
-        air: 'kuro_air_claw',
-        idleFrame: () => ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1],
-        walkFrames: () => ANIMS['kuro_run'] ? ANIMS['kuro_run'].frames : [ANIMS['kuro_r1_rake'].frames[ANIMS['kuro_r1_rake'].frames.length - 1]],
-        skills: [
-          { id: 'dark_crescent', motion: 'df',   motionTxt: '↓→+J',   label: 'DARK CRESCENT', anim: 'kuro_sig_dark_hook', chi: 20, type: 'dark_crescent' },
-          { id: 'oni_blaze',     motion: 'du',   motionTxt: '↓↑+J',   label: 'ONI BLAZE',     anim: 'kuro_sig_oni_blaze', chi: 24, type: 'oni_blaze' },
-          { id: 'dusk_moon',     motion: 'ff',   motionTxt: '→→+J',   label: 'DUSK MOON',     anim: 'kuro_sig_dusk_moon', chi: 26, type: 'dusk_moon' },
-          { id: 'eight_maidens', motion: 'dfdf', motionTxt: '↓→↓→+J', label: 'EIGHT MAIDENS', anim: 'kuro_sk_blitz',      chi: 0,  type: 'eight_maidens', isUlt: true },
-        ]
-      },
-      CHAR_SHION: {
-        name: 'SHION', accent: '#88e8ff', accentDark: '#2098d8', vfxPal: 'CYAN',
-        walkSpd: 1.80, jumpVz: 5.05, grav: 0.28, weaponBonusReach: 18,
-        r1: ['shion_r1_draw', 'shion_r1_flash_cut', 'shion_r1_return'],
-        air: 'shion_air_cut',
-        idleFrame: () => ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1],
-        walkFrames: () => ANIMS['shion_run'] ? ANIMS['shion_run'].frames : [ANIMS['shion_r1_draw'].frames[ANIMS['shion_r1_draw'].frames.length - 1]],
-        skills: [
-          { id: 'horizon_draw',   motion: 'df',   motionTxt: '↓→+J',   label: 'HORIZON DRAW (横斩)',  anim: 'shion_sig_horizon_draw', chi: 20, type: 'horizon_draw' },
-          { id: 'swallow_return', motion: 'du',   motionTxt: '↓↑+J',   label: 'SWALLOW RETURN (燕返)', anim: 'shion_sig_swallow',      chi: 24, type: 'swallow_return', airOk: true },
-          { id: 'shion_phantom',  motion: 'ff',   motionTxt: '→→+J',   label: 'STEP-CUT (残像踏前斩)', anim: 'shion_sig_phantom_step', chi: 26, type: 'shion_phantom' },
-          { id: 'moonlit_sever',  motion: 'dfdf', motionTxt: '↓→↓→+J', label: 'MOONLIT SEVER (月下断)', anim: 'shion_ult_moonlit',     chi: 0,  type: 'moonlit_sever', isUlt: true },
-        ]
-      },
-      CHAR_KAI: {
-        name: 'KAI', accent: '#ffd070', accentDark: '#e04828', vfxPal: 'GOLD',
-        walkSpd: 1.66, jumpVz: 4.85, grav: 0.29, weaponBonusReach: 0,
-        r1: ['kai_r1_jab', 'kai_r1_cross', 'kai_r1_uppercut'],
-        air: 'kai_air_kick',
-        idleFrame: () => ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1],
-        walkFrames: () => ANIMS['kai_run'] ? ANIMS['kai_run'].frames : [ANIMS['kai_r1_jab'].frames[ANIMS['kai_r1_jab'].frames.length - 1]],
-        skills: [
-          { id: 'hadou_pulse',    motion: 'df',   motionTxt: '↓→+J',   label: 'HADOU PULSE',   anim: 'kai_sig_hadou',     chi: 20, type: 'hadou_pulse' },
-          { id: 'rising_dragon',  motion: 'du',   motionTxt: '↓↑+J',   label: 'RISING DRAGON', anim: 'kai_sig_shoryu',    chi: 24, type: 'rising_dragon' },
-          { id: 'hurricane_kick', motion: 'ff',   motionTxt: '→→+J',   label: 'HURRICANE',     anim: 'kai_sig_hurricane', chi: 26, type: 'hurricane_kick' },
-          { id: 'shinku_hadou',   motion: 'dfdf', motionTxt: '↓→↓→+J', label: 'SHINKU HADOU',  anim: 'kai_ult_shinku',    chi: 0,  type: 'shinku_hadou', isUlt: true },
-        ]
-      }
-    };
-
-    const ENEMY_DEF = EE.SPECS;
-
-    const sprCache = new Map();
-    function getSpriteCanvas(rows, pal, flip, tag) {
-      const key = tag + (flip ? 'F' : 'N') + rows.length + 'x' + rows[0].length + rows[Math.floor(rows.length / 2)];
-      if (sprCache.has(key)) return sprCache.get(key);
-      const h = rows.length, w = rows[0].length;
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const g = c.getContext('2d');
-      for (let y = 0; y < h; y++) {
-        const row = rows[y];
-        for (let x = 0; x < w; x++) {
-          const ch = row[x];
-          if (ch === '.') continue;
-          g.fillStyle = pal[ch] || '#ff00ff';
-          g.fillRect(flip ? (w - 1 - x) : x, y, 1, 1);
-        }
-      }
-      sprCache.set(key, c);
-      return c;
-    }
-
-    function drawVfxSprite(vfxName, palName, x, y, flip = false, scaleX = 1, scaleY = 1) {
-      const spr = VFX_DATA.sprites[vfxName];
-      const rows = Array.isArray(spr) ? spr : (spr && spr.rows);
-      if (!rows || !rows.length) return;
-      const pal = VFX_DATA.palettes[palName] || VFX_DATA.palettes[(spr && spr.default_pal) || 'VIOLET'] || VFX_DATA.palettes.VIOLET;
-      const sc = getSpriteCanvas(rows, pal, flip, 'V_' + palName + '_' + vfxName);
-      const dw = Math.max(1, Math.round(sc.width * scaleX));
-      const dh = Math.max(1, Math.round(sc.height * scaleY));
-      ctx.drawImage(sc, Math.round(x - dw / 2), Math.round(y - dh / 2), dw, dh);
-    }
-
-    const FONT5X7 = {
-      'A':['01110','10001','10001','11111','10001','10001','10001'],
-      'B':['11110','10001','10001','11110','10001','10001','11110'],
-      'C':['01110','10001','10000','10000','10000','10001','01110'],
-      'D':['11110','10001','10001','10001','10001','10001','11110'],
-      'E':['11111','10000','10000','11110','10000','10000','11111'],
-      'F':['11111','10000','10000','11110','10000','10000','10000'],
-      'G':['01110','10001','10000','10111','10001','10001','01110'],
-      'H':['10001','10001','10001','11111','10001','10001','10001'],
-      'I':['11111','00100','00100','00100','00100','00100','11111'],
-      'J':['00111','00010','00010','00010','10010','10010','01100'],
-      'K':['10001','10010','10100','11000','10100','10010','10001'],
-      'L':['10000','10000','10000','10000','10000','10000','11111'],
-      'M':['10001','11011','10101','10101','10001','10001','10001'],
-      'N':['10001','11001','10101','10011','10001','10001','10001'],
-      'O':['01110','10001','10001','10001','10001','10001','01110'],
-      'P':['11110','10001','10001','11110','10000','10000','10000'],
-      'Q':['01110','10001','10001','10001','10101','10010','01101'],
-      'R':['11110','10001','10001','11110','10100','10010','10001'],
-      'S':['01111','10000','10000','01110','00001','00001','11110'],
-      'T':['11111','00100','00100','00100','00100','00100','00100'],
-      'U':['10001','10001','10001','10001','10001','10001','01110'],
-      'V':['10001','10001','10001','10001','01010','01010','00100'],
-      'W':['10001','10001','10001','10101','10101','11011','10001'],
-      'X':['10001','10001','01010','00100','01010','10001','10001'],
-      'Y':['10001','10001','01010','00100','00100','00100','00100'],
-      'Z':['11111','00001','00010','00100','01000','10000','11111'],
-      '0':['01110','10011','10101','10101','11001','10001','01110'],
-      '1':['00100','01100','00100','00100','00100','00100','01110'],
-      '2':['01110','10001','00001','00110','01000','10000','11111'],
-      '3':['11110','00001','00001','01110','00001','00001','11110'],
-      '4':['00010','00110','01010','10010','11111','00010','00010'],
-      '5':['11111','10000','11110','00001','00001','10001','01110'],
-      '6':['01110','10000','11110','10001','10001','10001','01110'],
-      '7':['11111','00001','00010','00100','01000','01000','01000'],
-      '8':['01110','10001','10001','01110','10001','10001','01110'],
-      '9':['01110','10001','10001','01111','00001','00010','01100'],
-      ' ':['00000','00000','00000','00000','00000','00000','00000'],
-      '-':['00000','00000','00000','11111','00000','00000','00000'],
-      '+':['00000','00100','00100','11111','00100','00100','00000'],
-      ':':['00000','00100','00100','00000','00100','00100','00000'],
-      '/':['00001','00010','00010','00100','01000','01000','10000'],
-      '!':['00100','00100','00100','00100','00100','00000','00100'],
-      '.':['00000','00000','00000','00000','00000','00100','00100'],
-      '(':[ '00100','01000','10000','10000','10000','01000','00100'],
-      ')':['00100','00010','00001','00001','00001','00010','00100'],
-      '>':['10000','01000','00100','00010','00100','01000','10000'],
-      '%':['11001','11010','00100','00100','01011','10011','00000'],
-    };
-    function drawText(x, y, text, color = '#fff', shadow = '#000') {
-      const s = String(text).toUpperCase();
-      let cx = Math.round(x);
-      const cy = Math.round(y);
-      for (let i = 0; i < s.length; i++) {
-        const g = FONT5X7[s[i]] || FONT5X7[' '];
-        for (let r = 0; r < 7; r++) {
-          for (let c = 0; c < 5; c++) {
-            if (g[r][c] === '1') {
-              if (shadow) { ctx.fillStyle = shadow; ctx.fillRect(cx + c + 1, cy + r + 1, 1, 1); }
-              ctx.fillStyle = color; ctx.fillRect(cx + c, cy + r, 1, 1);
-            }
-          }
-        }
-        cx += 6;
-      }
-    }
-
-    let curChar = 'CHAR_KURO';
+    const FIGHTERS = C.buildFighters(assets.ANIMS);
+    const world = C.createWorld({ camX: 50, camY: 64, startX: 130, startY: 194, godMode: true });
     let curEnemyKind = 'EN_VEND_MIMIC';
-    let aiMode = 'active'; // 'active' | 'dummy' | 'atk_loop'
-    let godMode = true;
     let showHitboxes = false;
     let lockedDummyPose = null;
-    let skillLv = 1;
-    let tick = 0, hitstop = 0, shakeT = 0, shakeMag = 0, ultFreeze = 0, ultDarkT = 0;
-    let bannerTxt = '', bannerT = 0;
-    let camX = 50, camY = 64;
+    let respawnT = 0;
 
-    let enemies = [], projectiles = [], pickups = [], vfx = [], floats = [];
-    let slashBeams = [], slashLines = [], echoCuts = [], burnZones = [], afterimages = [];
-    const dirHistory = [];
+    const makeEnemy = (kind, x, y) => EE.createEnemy(kind, x, y, { allowDisguise: world.aiMode === 'active' });
 
-    const player = {
-      x: 130, y: 194, z: 0, vx: 0, vy: 0, vz: 0, face: 1,
-      hp: 200, maxHp: 200, chi: 100, maxChi: 100, ult: 60, maxUlt: 100,
-      state: 'idle', anim: null, fIdx: 0, fTick: 0, comboStep: 0, comboWindow: 0,
-      postJ3Pause: 0, invuln: 0, hurtT: 0, flash: 0, hitSet: new Set(),
-      skillType: null, skillTriggered: false, ultMode: null, ultPhase: 0, ultTick: 0, ultCounter: 0,
-      phasing: false, radius: 12,
-      comboCount: 0, comboTimer: 0
-    };
-
-    function spawnFloat(x, y, text, color = '#fff') { floats.push({ x, y, text, color, t: 38 }); }
-    function spawnBurst(x, y, pal, count = 6) {
-      for (let i = 0; i < count; i++) {
-        const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const spd = 1.2 + Math.random() * 2.2;
-        vfx.push({ kind: 'spark', x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 0.8, pal, t: 14, maxT: 14 });
-      }
+    function updateArenaCount() {
+      const alive = world.enemies.filter(e => !e.dead).length;
+      const status = alive === 0 && respawnT > 0 ? 'RESPAWNING...' : `${alive} active`;
+      arenaCountEl.textContent = `Arena: ${status} | AI: ${world.aiMode.toUpperCase()}${world.godMode ? ' | GOD' : ''}`;
     }
 
-    function makeEnemy(kind, x, y) {
-      return EE.createEnemy(kind, x, y, { allowDisguise: aiMode === 'active' });
+    function respawnCurrentEnemy() {
+      respawnT = 0;
+      const p = world.player;
+      const rx = p.x < ARENA_W * 0.5
+        ? Math.min(ARENA_W - 55, Math.max(220, p.x + 145))
+        : Math.max(55, Math.min(200, p.x - 145));
+      const ry = 194;
+      world.enemies = [makeEnemy(curEnemyKind, rx, ry)];
+      C.spawnBurst(world, rx, ry - 20, 'CYAN', 8);
+      C.spawnFloat(world, rx, ry - 46, 'RESPAWN', '#7ce8ff');
+      updateArenaCount();
+    }
+
+    function updateMovelistBar() {
+      const f = FIGHTERS[world.curChar];
+      movelistEl.innerHTML = `<span style="color:${f.accent};font-weight:bold;">${f.name} MOVES:</span>` +
+        f.skills.map(s => `<span><kbd>${s.motionTxt}</kbd> ${s.label}${s.airOk ? ' <small style="color:#ffea70;">(AIR OK)</small>' : ''}</span>`).join('');
     }
 
     function updateSpecAndPoseStrip(kind) {
-      const def = ENEMY_DEF[kind];
-      const spr = ENEMY_SPRITES[kind];
+      const def = EE.SPECS[kind];
+      const spr = assets.ENEMY_SPRITES[kind];
       if (!def || !spr) return;
       specTitleEl.textContent = `[${def.tier}] ${def.name} (${kind})`;
       specStatsEl.textContent = `HP ${def.hp}  |  POISE ${def.poise}  |  DMG ${def.dmg}  |  ATK RANGE ${def.atkRange}px  |  PUSHBOX r=${def.radius}`;
@@ -415,17 +234,15 @@
       for (const [poseName, pData] of Object.entries(spr.poses)) {
         const card = document.createElement('div');
         card.className = 'pose-card' + (lockedDummyPose === poseName ? ' selected' : '');
-        const sc = getSpriteCanvas(pData.rows, spr.palette16, false, 'PREV_' + kind + '_' + poseName);
+        const sc = R.getSpriteCanvas(pData.rows, spr.palette16, false, 'PREV_' + kind + '_' + poseName);
         const c = document.createElement('canvas');
-        c.width = sc.width * 2;
-        c.height = sc.height * 2;
+        c.width = sc.width * 2; c.height = sc.height * 2;
         const g = c.getContext('2d');
         g.imageSmoothingEnabled = false;
         g.drawImage(sc, 0, 0, c.width, c.height);
         const lbl = document.createElement('span');
         lbl.textContent = `${poseName} (${sc.width}×${sc.height})`;
-        card.appendChild(c);
-        card.appendChild(lbl);
+        card.appendChild(c); card.appendChild(lbl);
         card.addEventListener('click', () => {
           lockedDummyPose = (lockedDummyPose === poseName) ? null : poseName;
           if (lockedDummyPose) setAiMode('dummy');
@@ -435,796 +252,216 @@
       }
     }
 
-    function updateArenaCount() {
-      const alive = enemies.filter(e => !e.dead).length;
-      arenaCountEl.textContent = `Arena: ${alive} active | AI: ${aiMode.toUpperCase()}${godMode ? ' | GOD' : ''}`;
-    }
-
     function spawnDuel(kind) {
       curEnemyKind = kind;
       lockedDummyPose = null;
+      respawnT = 0;
       document.querySelectorAll('.en-btn').forEach(b => b.classList.toggle('active', b.dataset.enemy === kind));
-      enemies = [makeEnemy(kind, 275, 194)];
-      projectiles = []; pickups = []; vfx = [];
-      slashBeams = []; slashLines = []; echoCuts = []; burnZones = []; afterimages = [];
-      player.x = 125; player.y = 194; player.z = 0; player.vx = 0; player.vy = 0; player.vz = 0;
-      player.face = 1; player.hp = player.maxHp; player.chi = player.maxChi;
-      player.state = 'idle'; player.phasing = false; player.ultMode = null;
-      bannerTxt = ENEMY_DEF[kind].name;
-      bannerT = 75;
+      world.enemies = [makeEnemy(kind, 275, 194)];
+      world.projectiles = []; world.pickups = []; world.vfx = [];
+      world.slashBeams = []; world.slashLines = []; world.echoCuts = []; world.burnZones = []; world.afterimages = [];
+      const p = world.player;
+      p.x = 125; p.y = 194; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
+      p.face = 1; p.hp = p.maxHp; p.chi = p.maxChi;
+      p.state = 'idle'; p.phasing = false; p.ultMode = null;
+      world.bannerTxt = EE.SPECS[kind].name;
+      world.bannerT = 75;
       updateSpecAndPoseStrip(kind);
       updateArenaCount();
     }
 
     function addEnemyToArena(kind) {
-      const x = Math.max(40, Math.min(ARENA_W - 40, player.x + (Math.random() < 0.5 ? 115 : -115) + (Math.random() - 0.5) * 40));
+      respawnT = 0;
+      const x = Math.max(40, Math.min(ARENA_W - 40, world.player.x + (Math.random() < 0.5 ? 115 : -115) + (Math.random() - 0.5) * 40));
       const y = ROAD_TOP + 12 + Math.random() * (ROAD_BOT - ROAD_TOP - 20);
-      enemies.push(makeEnemy(kind, x, y));
-      spawnFloat(x, y - 42, '+' + ENEMY_DEF[kind].name, '#7ce8ff');
+      world.enemies.push(makeEnemy(kind, x, y));
+      C.spawnFloat(world, x, y - 42, '+' + EE.SPECS[kind].name, '#7ce8ff');
       updateArenaCount();
     }
 
     function spawnWildSquad() {
       lockedDummyPose = null;
-      enemies = [
+      respawnT = 0;
+      world.enemies = [
         makeEnemy('EN_VEND_MIMIC', 250, 174),
         makeEnemy('EN_NEON_BRUISER', 295, 194),
         makeEnemy('EN_DUMPSTER_HULK', 340, 212),
         makeEnemy('EN_RAMEN_PYRO', 320, 180),
       ];
-      projectiles = []; pickups = []; vfx = [];
-      player.x = 95; player.y = 194; player.face = 1;
-      player.hp = player.maxHp; player.chi = player.maxChi;
-      bannerTxt = '4X WILD AREA-1 SQUAD!';
-      bannerT = 85;
+      world.projectiles = []; world.pickups = []; world.vfx = [];
+      world.player.x = 95; world.player.y = 194; world.player.face = 1;
+      world.player.hp = world.player.maxHp; world.player.chi = world.player.maxChi;
+      world.bannerTxt = '4X WILD AREA-1 SQUAD!';
+      world.bannerT = 85;
       updateArenaCount();
     }
 
     function setAiMode(mode) {
-      aiMode = mode;
+      world.aiMode = mode;
       if (mode !== 'dummy') lockedDummyPose = null;
       document.getElementById('btn-ai-active').classList.toggle('toggle-on', mode === 'active');
       document.getElementById('btn-ai-dummy').classList.toggle('toggle-on', mode === 'dummy');
       document.getElementById('btn-ai-atk').classList.toggle('toggle-on', mode === 'atk_loop');
-      for (const e of enemies) {
+      for (const e of world.enemies) {
         if (e.state === 'disguise' && mode !== 'active') e.state = 'idle';
       }
       updateArenaCount();
     }
 
-    function skillScale() { return 1 + (skillLv - 1) * 0.14; }
-
-    function updateMovelistBar() {
-      const f = FIGHTERS[curChar];
-      movelistEl.innerHTML = `<span style="color:${f.accent};font-weight:bold;">${f.name} MOVES:</span>` +
-        f.skills.map(s => `<span><kbd>${s.motionTxt}</kbd> ${s.label}${s.airOk ? ' <small style="color:#ffea70;">(AIR OK)</small>' : ''}</span>`).join('');
-    }
-
-    function detectMotion() {
-      const fwd = player.face > 0 ? 'R' : 'L';
-      const rUlt = dirHistory.filter(d => tick - d.t <= 36).map(d => d.dir);
-      let st = 0;
-      for (const d of rUlt) { if (d === ['D', fwd, 'D', fwd][st]) { st++; if (st === 4) return 'dfdf'; } }
-      const recent = dirHistory.filter(d => tick - d.t <= 18);
-      for (let i = recent.length - 1; i >= 1; i--) {
-        if (recent[i].dir === fwd && recent[i - 1].dir === 'D') return 'df';
-      }
-      for (let i = recent.length - 1; i >= 1; i--) {
-        if (recent[i].dir === 'U' && recent[i - 1].dir === 'D') return 'du';
-      }
-      let fCount = 0;
-      for (let i = recent.length - 1; i >= 0; i--) {
-        if (recent[i].dir === fwd) fCount++;
-        else if (fCount > 0) break;
-      }
-      if (fCount >= 2) return 'ff';
-      return null;
-    }
-
-    function startNormalAttack() {
-      const f = FIGHTERS[curChar];
-      if (player.z > 2) {
-        player.state = 'air_atk';
-        player.anim = ANIMS[f.air];
-        player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
-        player.skillType = 'air';
-        return;
-      }
-      if (player.postJ3Pause > 0) return;
-      player.comboStep = (player.comboWindow > 0 && player.comboStep < 3) ? player.comboStep + 1 : 1;
-      player.comboWindow = 26;
-      player.state = 'atk';
-      player.anim = ANIMS[f.r1[player.comboStep - 1]];
-      player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
-      player.skillType = 'r1_' + player.comboStep;
-      player.vx = player.face * (player.comboStep === 3 ? 2.4 : 1.3);
-      if (curChar === 'CHAR_SHION') {
-        vfx.push({ kind: 'shion_slash', x: player.x + player.face * 34, y: player.y - 20, face: player.face, t: 10, maxT: 10, step: player.comboStep });
-      }
-    }
-
-    function handleJButton() {
-      if (player.state === 'hurt' || player.ultMode) return;
-      const f = FIGHTERS[curChar];
-      const airborne = player.z > 2;
-      const mot = detectMotion();
-      if (mot) {
-        const sk = f.skills.find(s => s.motion === mot);
-        if (sk && (!airborne || sk.airOk)) {
-          dirHistory.length = 0;
-          startSkillObj(sk);
-          return;
-        }
-      }
-      startNormalAttack();
-    }
-
-    function startSkillObj(sk) {
-      if (!sk) return;
-      const lv = skillLv, sc = skillScale();
-      if (sk.isUlt) {
-        if (player.ult < player.maxUlt) { spawnFloat(player.x, player.y - 44, 'NEED FULL ULT', '#f88'); return; }
-        player.ult = 0; ultFreeze = 16; ultDarkT = 95; shakeT = 16; shakeMag = 4;
-        bannerTxt = sk.label + '!!'; bannerT = 70;
-      } else {
-        if (player.chi < sk.chi) { spawnFloat(player.x, player.y - 44, 'LOW CHI', '#7ce8ff'); return; }
-        player.chi -= sk.chi;
-      }
-      player.postJ3Pause = 0;
-      player.state = 'skill';
-      player.anim = ANIMS[sk.anim];
-      player.fIdx = 0; player.fTick = 0; player.hitSet.clear();
-      player.skillType = sk.type;
-      player.skillTriggered = false;
-      player.phasing = (sk.type === 'dusk_moon' || sk.type === 'shion_phantom' || sk.isUlt);
-
-      if (sk.type === 'shion_phantom') {
-        player.invuln = 18;
-        const dist = Math.round(95 + Math.min(145, (lv - 1) * 7));
-        const startX = player.x;
-        const endX = Math.max(16, Math.min(ARENA_W - 16, player.x + player.face * dist));
-        const echoes = 1 + Math.min(4, Math.floor((lv - 1) / 3));
-        const cutFr = player.anim && (player.anim.frames[1] || player.anim.frames[0]);
-        for (let i = 0; i < echoes; i++) {
-          const ex = startX + (endX - startX) * ((i + 1) / (echoes + 1));
-          if (cutFr) afterimages.push({ x: ex, y: player.y, z: 0, rows: cutFr.rows, anchor: cutFr.anchor_x || 18, face: player.face, life: 22 + i * 5 });
-          echoCuts.push({ x: ex, y: player.y, face: player.face, t: 12 + i * 7, dmg: Math.round((16 + lv * 2.2) * sc), w: 46 });
-        }
-        const loX = Math.min(startX, endX) - 10, hiX = Math.max(startX, endX) + 10;
-        for (const en of enemies) {
-          if (!en.dead && en.x >= loX && en.x <= hiX && Math.abs(en.y - player.y) <= 22) {
-            applyHitToEnemy(en, Math.round((24 + lv * 2.6) * sc), 38, player.face * 2.2, 0);
-          }
-        }
-        slashLines.push({ x0: startX, y0: player.y - 18, x1: endX, y1: player.y - 18, color: '#88e8ff', life: 14, maxLife: 14, width: 3 });
-        player.x = endX;
-        spawnFloat(player.x, player.y - 46, 'STEP-CUT ' + echoes + 'X!', '#88e8ff');
-      } else if (sk.type === 'moonlit_sever') {
-        player.ultMode = 'moonlit_sever'; player.ultPhase = 1; player.ultTick = 0;
-        player.ultCounter = 5 + Math.min(14, Math.floor((lv - 1) * 0.8)); player.invuln = 110;
-      } else if (sk.type === 'eight_maidens') {
-        player.ultMode = 'eight_maidens'; player.ultPhase = 1; player.ultTick = 0;
-        player.ultCounter = 8 + Math.min(12, lv - 1); player.invuln = 110;
-      } else if (sk.type === 'shinku_hadou') {
-        player.ultMode = 'shinku_hadou'; player.ultPhase = 1; player.ultTick = 0;
-        player.ultCounter = 8 + Math.min(16, lv - 1); player.invuln = 90;
-      } else if (sk.type === 'oni_blaze') {
-        player.vz = 4.9 + Math.min(2.4, (lv - 1) * 0.12);
-        player.vx = player.face * (2.2 + Math.min(3.0, (lv - 1) * 0.12));
-        player.invuln = 14;
-      } else if (sk.type === 'rising_dragon') {
-        player.vz = 5.0 + Math.min(2.4, (lv - 1) * 0.12);
-        player.vx = player.face * 2.1; player.invuln = 18;
-        spawnBurst(player.x, player.y - 12, 'CYAN', 10);
-      } else if (sk.type === 'dusk_moon') {
-        player.vx = player.face * (4.8 + Math.min(3.2, (lv - 1) * 0.16));
-        player.invuln = 18;
-      } else if (sk.type === 'hurricane_kick') {
-        player.vx = player.face * (3.2 + Math.min(2.4, (lv - 1) * 0.12));
-      } else if (sk.type === 'swallow_return') {
-        if (player.z <= 2) player.vz = 4.2;
-        player.vx = player.face * 1.8;
-      }
-    }
-
-    function applyHitToEnemy(e, dmg, poiseDmg, kbX, launchVz = 0) {
-      EE.applyHit(e, dmg, poiseDmg, kbX, launchVz, {
-        player,
-        vfxPal: FIGHTERS[curChar].vfxPal,
-        aiMode,
-        pickups,
-        spawnFloat,
-        spawnBurst,
-        setHitstop: (v) => { hitstop = v; },
-        setShake: (t, m) => { shakeT = t; shakeMag = m; },
-        onEnemyDefeated: (en) => {
-          if (en.isBoss) { bannerTxt = en.name + ' DEFEATED!'; bannerT = 140; shakeT = 20; shakeMag = 5; }
-          updateArenaCount();
-        },
-        onBossPhase2: (en) => {
-          bannerTxt = en.kind === 'BOSS_KAZUCHI' ? 'PHASE 2: BLACKOUT NEON-GLAIVE!' : 'PHASE 2: SHOGUN UNLEASHED!';
-          bannerT = 100;
-        }
-      });
-    }
-
-    function applyHitToPlayer(dmg, kbX) {
-      if (player.invuln > 0) return;
-      player.hp = godMode ? Math.max(1, player.hp - dmg) : Math.max(0, player.hp - dmg);
-      player.ult = Math.min(player.maxUlt, player.ult + 8);
-      player.hurtT = 16; player.invuln = 34; player.flash = 8;
-      player.vx = kbX; player.state = 'hurt'; player.phasing = false;
-      shakeT = 8; shakeMag = 3;
-      spawnFloat(player.x, player.y - 42, '-' + dmg, '#ff5868');
-      if (player.hp <= 0) {
-        player.hp = player.maxHp;
-        spawnFloat(player.x, player.y - 54, 'AUTO REVIVE', '#ffea70');
-      }
-    }
-
-    function resolveEntitySeparation() {
-      const actors = [];
-      if (!player.phasing && player.z < 12) actors.push(player);
-      for (const en of enemies) {
-        if (!en.dead && en.z < 12 && en.state !== 'disguise') actors.push(en);
-      }
-      for (let i = 0; i < actors.length; i++) {
-        for (let j = i + 1; j < actors.length; j++) {
-          const a = actors[i], b = actors[j];
-          const dx = b.x - a.x;
-          const dy = (b.y - a.y) * 2.1;
-          const dist = Math.hypot(dx, dy);
-          const minD = (a.radius || 12) + (b.radius || 12);
-          if (dist < minD && dist > 0.01) {
-            const push = (minD - dist) * 0.38;
-            const nx = dx / dist, ny = dy / dist;
-            a.x -= nx * push; b.x += nx * push;
-            a.y -= (ny * push) / 2.1; b.y += (ny * push) / 2.1;
-          } else if (dist <= 0.01) {
-            a.x -= 1.2; b.x += 1.2;
-          }
-        }
-      }
-    }
-
-    function chooseEnemyAttack(en, dx) { EE.chooseAttack(en, dx); }
-    function enemyAttackReach(en) { return EE.getAttackReach(en); }
-
-    // Input handling
-    const keys = {};
-    const DIR_KEYS = { a: 'L', arrowleft: 'L', d: 'R', arrowright: 'R', w: 'U', arrowup: 'U', s: 'D', arrowdown: 'D' };
-    window.addEventListener('keydown', (e) => {
-      const k = e.key.toLowerCase();
-      if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
-      if (keys[k]) return;
-      keys[k] = true;
-      if (DIR_KEYS[k]) {
-        dirHistory.push({ dir: DIR_KEYS[k], t: tick });
-        if (dirHistory.length > 24) dirHistory.shift();
-      }
-      if (k === 'j') handleJButton();
-      if (k === 'k' || k === ' ') {
-        if (player.z <= 0 && player.state !== 'hurt' && !player.ultMode) {
-          player.vz = FIGHTERS[curChar].jumpVz;
-        }
-      }
-      if (k === 'q') {
-        const idx = (playableIds.indexOf(curChar) + 1) % playableIds.length;
-        selectChar(playableIds[idx]);
-      }
-      if (k === 'r') spawnDuel(curEnemyKind);
-    });
-    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
-
     function selectChar(cid) {
-      curChar = cid;
+      world.curChar = cid;
       document.querySelectorAll('[data-char]').forEach(b => b.classList.toggle('active', b.dataset.char === cid));
-      spawnFloat(player.x, player.y - 44, FIGHTERS[cid].name, FIGHTERS[cid].accent);
+      C.spawnFloat(world, world.player.x, world.player.y - 44, FIGHTERS[cid].name, FIGHTERS[cid].accent);
       updateMovelistBar();
     }
 
+    const SFX = window.SoulfistSFX;
+    function syncSfxBtn() {
+      const b = document.getElementById('btn-sfx');
+      const muted = SFX && SFX.isMuted();
+      b.textContent = muted ? 'SFX: OFF (M)' : 'SFX: ON (M)';
+      b.classList.toggle('toggle-on', !muted);
+    }
+
+    const combatEnv = {
+      EE, ANIMS: assets.ANIMS, sfx: SFX, W, PLAY_H, minX: 14, maxX: ARENA_W - 14,
+      get lockedDummyPose() { return lockedDummyPose; },
+      clampPlayer: (p) => {
+        p.x = Math.max(14, Math.min(ARENA_W - 14, p.x));
+        p.y = Math.max(ROAD_TOP + 4, Math.min(ROAD_BOT - 2, p.y));
+      },
+      clampEnemy: (en) => {
+        en.x = Math.max(14, Math.min(ARENA_W - 14, en.x));
+        en.y = Math.max(ROAD_TOP + 4, Math.min(ROAD_BOT - 2, en.y));
+      },
+      onEnemyDefeated: (en) => {
+        C.spawnFloat(world, en.x, en.y - 46, 'KO!', '#ffea70');
+        if (world.enemies.every(e => e.dead)) respawnT = 55;
+        updateArenaCount();
+      },
+      onBossPhase2: (en) => {
+        world.bannerTxt = en.name + ' — PHASE 2!!';
+        world.bannerT = 95;
+      },
+      onToggleMute: () => { if (SFX) SFX.toggleMute(); syncSfxBtn(); },
+      onSwapChar: selectChar,
+      onExtraKey: (k) => { if (k === 'r') spawnDuel(curEnemyKind); }
+    };
+
+    C.bindKeyboard(world, FIGHTERS, assets.ANIMS, combatEnv);
+
     function blurClick(el, fn) { el.addEventListener('click', () => { el.blur(); fn(); canvas.focus(); }); }
+    function updateLvBtns() {
+      document.getElementById('btn-lv1').classList.toggle('active', world.skillLv === 1);
+      document.getElementById('btn-lv5').classList.toggle('active', world.skillLv === 5);
+      document.getElementById('btn-lv12').classList.toggle('active', world.skillLv === 12);
+    }
     document.querySelectorAll('[data-char]').forEach(b => blurClick(b, () => selectChar(b.dataset.char)));
     document.querySelectorAll('.en-btn').forEach(b => blurClick(b, () => spawnDuel(b.dataset.enemy)));
     blurClick(document.getElementById('btn-add-one'), () => addEnemyToArena(curEnemyKind));
     blurClick(document.getElementById('btn-wild-squad'), () => spawnWildSquad());
-    blurClick(document.getElementById('btn-lv1'), () => { skillLv = 1; updateLvBtns(); });
-    blurClick(document.getElementById('btn-lv5'), () => { skillLv = 5; updateLvBtns(); });
-    blurClick(document.getElementById('btn-lv12'), () => { skillLv = 12; updateLvBtns(); });
-    blurClick(document.getElementById('btn-ult'), () => { player.ult = player.maxUlt; player.chi = player.maxChi; });
+    blurClick(document.getElementById('btn-lv1'), () => { C.setAllSkillLevels(world, 1); updateLvBtns(); });
+    blurClick(document.getElementById('btn-lv5'), () => { C.setAllSkillLevels(world, 5); updateLvBtns(); });
+    blurClick(document.getElementById('btn-lv12'), () => { C.setAllSkillLevels(world, 12); updateLvBtns(); });
+    blurClick(document.getElementById('btn-ult'), () => { world.player.ult = world.player.maxUlt; world.player.chi = world.player.maxChi; });
     blurClick(document.getElementById('btn-reset'), () => spawnDuel(curEnemyKind));
     blurClick(document.getElementById('btn-ai-active'), () => setAiMode('active'));
     blurClick(document.getElementById('btn-ai-dummy'), () => setAiMode('dummy'));
     blurClick(document.getElementById('btn-ai-atk'), () => setAiMode('atk_loop'));
     blurClick(document.getElementById('btn-god'), () => {
-      godMode = !godMode;
-      document.getElementById('btn-god').classList.toggle('toggle-on', godMode);
+      world.godMode = !world.godMode;
+      document.getElementById('btn-god').classList.toggle('toggle-on', world.godMode);
       updateArenaCount();
     });
     blurClick(document.getElementById('btn-hitbox'), () => {
       showHitboxes = !showHitboxes;
       document.getElementById('btn-hitbox').classList.toggle('toggle-on', showHitboxes);
     });
-
-    function updateLvBtns() {
-      document.getElementById('btn-lv1').classList.toggle('active', skillLv === 1);
-      document.getElementById('btn-lv5').classList.toggle('active', skillLv === 5);
-      document.getElementById('btn-lv12').classList.toggle('active', skillLv === 12);
-    }
+    blurClick(document.getElementById('btn-sfx'), () => {
+      if (SFX) SFX.toggleMute();
+      syncSfxBtn();
+    });
 
     function update() {
-      tick++;
-      if (bannerT > 0) bannerT--;
-      if (shakeT > 0) shakeT--;
-      if (ultDarkT > 0) ultDarkT--;
-      if (ultFreeze > 0) { ultFreeze--; return; }
-      if (hitstop > 0) { hitstop--; return; }
-
-      const f = FIGHTERS[curChar];
-      if (player.invuln > 0) player.invuln--;
-      if (player.flash > 0) player.flash--;
-      if (player.comboWindow > 0) player.comboWindow--;
-      if (player.postJ3Pause > 0) player.postJ3Pause--;
-      if (player.comboTimer > 0) { player.comboTimer--; if (player.comboTimer === 0) player.comboCount = 0; }
-      if (tick % 8 === 0 && player.chi < player.maxChi) player.chi = Math.min(player.maxChi, player.chi + 1);
-
-      // Update active Ultimates
-      if (player.ultMode) {
-        player.ultTick++;
-        const lv = skillLv, sc = skillScale();
-        if (player.ultMode === 'moonlit_sever') {
-          if (player.ultPhase === 1 && player.ultTick % 4 === 0) {
-            const x0 = camX + 10 + Math.random() * (W - 20);
-            const y0 = camY + 12 + Math.random() * (PLAY_H - 24);
-            const ang = (Math.random() - 0.5) * 1.4;
-            const len = 95 + Math.random() * 140;
-            slashLines.push({ x0: x0 - Math.cos(ang)*len/2, y0: y0 - Math.sin(ang)*len/2, x1: x0 + Math.cos(ang)*len/2, y1: y0 + Math.sin(ang)*len/2, color: '#a8f0ff', life: 28, maxLife: 28, width: 2 });
-            player.ultCounter--;
-            if (player.ultCounter <= 0) { player.ultPhase = 2; player.ultTick = 0; spawnFloat(player.x, player.y - 48, '*CLICK* RESHEATH!', '#ffea70'); }
-          } else if (player.ultPhase === 2 && player.ultTick === 20) {
-            shakeT = 16; shakeMag = 5;
-            for (const en of enemies) {
-              if (!en.dead) applyHitToEnemy(en, Math.round((85 + lv * 10) * sc), 240, player.face * 4.5, 4.0);
-            }
-            player.ultMode = null; player.state = 'idle'; player.phasing = false;
-          }
-        } else if (player.ultMode === 'eight_maidens') {
-          if (player.ultTick % 5 === 0) {
-            const target = enemies.find(e => !e.dead);
-            if (target) {
-              player.x = Math.max(20, Math.min(ARENA_W - 20, target.x - player.face * 20));
-              player.y = target.y;
-              applyHitToEnemy(target, Math.round((12 + lv * 1.6) * sc), 40, player.face * 1.2, 0);
-              spawnBurst(target.x, target.y - 18, 'VIOLET', 5);
-            }
-            player.ultCounter--;
-            if (player.ultCounter <= 0) {
-              if (target) applyHitToEnemy(target, Math.round((45 + lv * 6) * sc), 180, player.face * 5.0, 4.8);
-              player.ultMode = null; player.state = 'idle'; player.phasing = false;
-            }
-          }
-        } else if (player.ultMode === 'shinku_hadou') {
-          if (player.ultTick % 4 === 0) {
-            slashBeams.push({ x: player.x + player.face * 18, y: player.y - 18, z: player.z, len: 290, h: 36, face: player.face, pal: 'CYAN', life: 6, maxLife: 6, style: 'shinku' });
-            for (const en of enemies) {
-              const dx = (en.x - player.x) * player.face;
-              if (!en.dead && dx >= -10 && dx <= 300 && Math.abs(en.y - player.y) <= 28) {
-                applyHitToEnemy(en, Math.round((11 + lv * 1.5) * sc), 34, player.face * 1.8, 0);
-              }
-            }
-            player.ultCounter--;
-            if (player.ultCounter <= 0) { player.ultMode = null; player.state = 'idle'; player.phasing = false; }
-          }
-        }
-      } else if (player.state === 'hurt') {
-        player.x += player.vx; player.vx *= 0.82;
-        player.hurtT--;
-        if (player.hurtT <= 0) player.state = 'idle';
-      } else if (player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') {
-        const anim = player.anim;
-        if (anim && anim.frames && anim.frames.length) {
-          player.fTick++;
-          const curDur = (anim.frames[player.fIdx] && anim.frames[player.fIdx].duration) || 4;
-          if (player.fTick >= curDur) {
-            player.fTick = 0;
-            player.fIdx++;
-            if (player.fIdx >= anim.frames.length) {
-              if (player.state === 'atk' && player.comboStep === 3) player.postJ3Pause = 17;
-              player.state = 'idle'; player.phasing = false;
-            }
-          }
-          const active = player.fIdx >= 1 && player.fIdx <= Math.max(1, anim.frames.length - 2);
-          const isSkill = player.state === 'skill';
-          const sp = player.skillType;
-          const lv = skillLv, sc = skillScale();
-
-          if (sp === 'horizon_draw' && active && !player.skillTriggered) {
-            player.skillTriggered = true;
-            const beamLen = Math.round(58 + Math.min(262, (lv - 1) * 14));
-            const beamH = Math.round(14 + Math.min(22, (lv - 1) * 1.2));
-            slashBeams.push({ x: player.x + player.face * 16, y: player.y - 18, z: player.z, len: beamLen, h: beamH, face: player.face, pal: 'CYAN', life: 14, maxLife: 14, style: 'horizon' });
-            for (const en of enemies) {
-              const dx = (en.x - player.x) * player.face;
-              if (!en.dead && dx >= -10 && dx <= beamLen + 14 && Math.abs(en.y - player.y) <= Math.min(34, 18 + lv)) {
-                applyHitToEnemy(en, Math.round((30 + lv * 3.0) * sc), Math.round(52 * sc), player.face * 3.2, 0);
-              }
-            }
-          } else if (sp === 'swallow_return' && active && !player.skillTriggered) {
-            player.skillTriggered = true;
-            const echoes = lv >= 18 ? 3 : (lv >= 10 ? 2 : (lv >= 4 ? 1 : 0));
-            const arcR = Math.round(48 + Math.min(44, (lv - 1) * 2.4));
-            slashBeams.push({ x: player.x + player.face * 12, y: player.y - 20 - player.z, z: 0, len: arcR, h: arcR, face: player.face, pal: 'GOLD', life: 15, maxLife: 15, style: 'swallow' });
-            for (const en of enemies) {
-              const dx = (en.x - player.x) * player.face;
-              if (!en.dead && dx >= -16 && dx <= arcR + 12 && Math.abs(en.y - player.y) <= 26) {
-                applyHitToEnemy(en, Math.round((28 + lv * 2.8) * sc), Math.round(48 * sc), player.face * 2.4, 4.4);
-              }
-            }
-            for (let i = 1; i <= echoes; i++) {
-              echoCuts.push({ x: player.x + player.face * (20 + i * 16), y: player.y, face: player.face, t: i * 9, dmg: Math.round((14 + lv * 1.5) * sc), w: 38 });
-            }
-          } else if (sp === 'dark_crescent' && active && !player.skillTriggered) {
-            player.skillTriggered = true;
-            const waves = lv >= 12 ? 3 : (lv >= 5 ? 2 : 1);
-            for (let i = 0; i < waves; i++) {
-              projectiles.push({
-                from: 'player', kind: 'dark_crescent', x: player.x + player.face * (18 + i * 14),
-                y: player.y - 8, baseY: player.y - 8, weave: lv >= 3 ? Math.min(18, 6 + lv) : 0, phase: i * 1.5,
-                vx: player.face * (3.6 + Math.min(2.0, (lv - 1) * 0.12)), vy: 0,
-                dmg: Math.round((26 + lv * 2.5) * sc), poiseDmg: Math.round(38 * sc),
-                radius: 13, pal: 'VIOLET', t: 70
-              });
-            }
-          } else if (sp === 'hadou_pulse' && active && !player.skillTriggered) {
-            player.skillTriggered = true;
-            projectiles.push({
-              from: 'player', kind: 'hadou', x: player.x + player.face * 20, y: player.y - 18,
-              vx: player.face * 4.6, vy: 0, clash: true,
-              dmg: Math.round((28 + lv * 2.6) * sc), poiseDmg: Math.round(44 * sc),
-              radius: Math.round(16 + Math.min(18, (lv - 1) * 1.2)), pal: 'CYAN', t: 60
-            });
-          } else if (sp === 'oni_blaze' && active && !player.skillTriggered) {
-            player.skillTriggered = true;
-            const arcW = Math.round(44 + Math.min(120, (lv - 1) * 5.0));
-            const arcH = Math.round(56 + Math.min(84, (lv - 1) * 3.6));
-            const pal = lv >= 12 ? 'CYAN' : (lv >= 8 ? 'GOLD' : (lv >= 4 ? 'CRIMSON' : 'VIOLET'));
-            slashBeams.push({ x: player.x + player.face * 10, y: player.y, z: player.z, len: arcW, h: arcH, face: player.face, pal, life: 16, maxLife: 16, style: 'oni_arc' });
-            for (const en of enemies) {
-              const dx = (en.x - player.x) * player.face;
-              if (!en.dead && dx >= -10 && dx <= arcW && Math.abs(en.y - player.y) <= Math.min(36, 18 + lv)) {
-                applyHitToEnemy(en, Math.round((30 + lv * 3.2) * sc), Math.round(56 * sc), player.face * 2.8, 5.0);
-              }
-            }
-          } else if (sp === 'dusk_moon') {
-            if (tick % 3 === 0) {
-              const fr = anim.frames[Math.min(player.fIdx, anim.frames.length - 1)];
-              if (fr) afterimages.push({ x: player.x, y: player.y, z: player.z, rows: fr.rows, anchor: fr.anchor_x || 16, face: player.face, life: 10 });
-              burnZones.push({ x: player.x, y: player.y, rx: 16 + Math.min(18, lv), t: 65 + lv * 8, dmg: Math.round((5 + lv * 0.6) * sc), cd: 14 });
-            }
-            for (const en of enemies) {
-              if (!en.dead && !player.hitSet.has(en) && Math.abs(en.x - player.x) <= 28 && Math.abs(en.y - player.y) <= 22) {
-                player.hitSet.add(en);
-                applyHitToEnemy(en, Math.round((28 + lv * 2.8) * sc), Math.round(52 * sc), player.face * 3.4, 2.8);
-              }
-            }
-          } else if (sp === 'hurricane_kick' && active) {
-            const pull = Math.round(36 + Math.min(60, (lv - 1) * 3));
-            for (const en of enemies) {
-              if (en.dead) continue;
-              const d = Math.hypot(en.x - player.x, (en.y - player.y) * 1.6);
-              if (d <= pull && d > 12 && EE.canDisplace(en)) { en.x += Math.sign(player.x - en.x) * 1.6; en.y += Math.sign(player.y - en.y) * 0.9; }
-              if (d <= 34 && tick % 6 === 0) applyHitToEnemy(en, Math.round((12 + lv * 1.4) * sc), 24, player.face * 1.8, 0);
-            }
-          } else if (active && !['shion_phantom', 'horizon_draw', 'swallow_return', 'dark_crescent', 'hadou_pulse', 'oni_blaze', 'dusk_moon', 'hurricane_kick'].includes(sp)) {
-            const baseReach = isSkill ? (58 * Math.min(1.9, sc)) : (44 + f.weaponBonusReach);
-            const dmg = isSkill ? Math.round(34 * sc) : (player.comboStep === 3 ? 26 : 16);
-            const poiseDmg = isSkill ? Math.round(62 * sc) : (player.comboStep === 3 ? 40 : 18);
-            const launchVz = (sp === 'rising_dragon' || player.comboStep === 3) ? 4.4 : 0;
-            for (const en of enemies) {
-              if (en.dead || player.hitSet.has(en)) continue;
-              const dx = (en.x - player.x) * player.face;
-              if (dx >= -14 && dx <= baseReach && Math.abs(en.y - player.y) <= 22) {
-                player.hitSet.add(en);
-                applyHitToEnemy(en, dmg, poiseDmg, player.face * (player.comboStep === 3 || isSkill ? 3.2 : 1.4), launchVz);
-              }
-            }
-            for (const p of projectiles) {
-              if (p.from === 'enemy' && p.reflectable) {
-                const dx = (p.x - player.x) * player.face;
-                if (dx >= -10 && dx <= baseReach + 10 && Math.abs(p.y - (player.y - 16)) < 26) {
-                  p.from = 'player'; p.vx = -p.vx * 1.45; p.dmg = 55; p.poiseDmg = 140; p.pal = 'GOLD';
-                  spawnFloat(p.x, p.y - 12, 'REFLECT!', '#ffea70'); hitstop = 4;
-                }
-              }
-            }
-          }
-        } else {
-          player.state = 'idle'; player.phasing = false;
-        }
-        player.x += player.vx; player.vx *= 0.84;
-      } else {
-        let mx = 0, my = 0;
-        if (keys['a'] || keys['arrowleft']) mx -= 1;
-        if (keys['d'] || keys['arrowright']) mx += 1;
-        if (keys['w'] || keys['arrowup']) my -= 1;
-        if (keys['s'] || keys['arrowdown']) my += 1;
-        if (mx !== 0) player.face = mx > 0 ? 1 : -1;
-        player.x += mx * f.walkSpd;
-        player.y += my * (f.walkSpd * 0.68);
-        player.state = (mx !== 0 || my !== 0) ? 'walk' : 'idle';
+      if (!C.stepWorld(world, FIGHTERS, combatEnv)) return;
+      if (respawnT > 0) {
+        respawnT--;
+        if (respawnT <= 0 && world.enemies.every(e => e.dead)) respawnCurrentEnemy();
+      } else if (world.enemies.length === 0) {
+        respawnT = 25;
+        updateArenaCount();
       }
-
-      if (player.z > 0 || player.vz !== 0) {
-        player.z += player.vz; player.vz -= f.grav;
-        if (player.z <= 0) { player.z = 0; player.vz = 0; }
-      }
-      player.x = Math.max(14, Math.min(ARENA_W - 14, player.x));
-      player.y = Math.max(ROAD_TOP + 4, Math.min(ROAD_BOT - 2, player.y));
-
-      // Update enemies via shared reusable SoulfistEnemyEngine
-      EE.updateAll(enemies, player, {
-        aiMode,
-        tick,
-        projectiles,
-        lockedDummyPose,
-        spawnFloat,
-        spawnBurst,
-        applyHitToPlayer,
-        setShake: (t, m) => { shakeT = t; shakeMag = m; },
-        clampEnemy: (en) => {
-          en.x = Math.max(14, Math.min(ARENA_W - 14, en.x));
-          en.y = Math.max(ROAD_TOP + 4, Math.min(ROAD_BOT - 2, en.y));
-        }
-      });
-      enemies = enemies.filter(e => !e.dead || e.deadT > 0);
-      resolveEntitySeparation();
-
-      // Projectiles
-      for (const p of projectiles) {
-        p.x += p.vx;
-        if (p.weave) p.y = p.baseY + Math.sin(tick * 0.25 + (p.phase || 0)) * p.weave;
-        else p.y += p.vy;
-        p.t--;
-        if (p.from === 'player') {
-          if (p.clash) {
-            for (const ep of projectiles) {
-              if (ep.from === 'enemy' && ep.t > 0 && Math.hypot(p.x - ep.x, p.y - ep.y) < p.radius + ep.radius) {
-                ep.t = 0; spawnBurst(ep.x, ep.y, 'CYAN', 6);
-              }
-            }
-          }
-          for (const en of enemies) {
-            if (!en.dead && Math.hypot(p.x - en.x, p.y - (en.y - 18)) < p.radius + en.radius) {
-              applyHitToEnemy(en, p.dmg, p.poiseDmg || 35, Math.sign(p.vx) * 2.5, 0);
-              p.t = 0;
-            }
-          }
-        } else {
-          if (Math.hypot(p.x - player.x, p.y - (player.y - 16)) < p.radius + 11) {
-            if (p.jumpable && player.z > 14) continue;
-            applyHitToPlayer(p.dmg, Math.sign(p.vx) * 2.6);
-            p.t = 0;
-          }
-        }
-      }
-      projectiles = projectiles.filter(p => p.t > 0);
-
-      for (const ec of echoCuts) {
-        ec.t--;
-        if (ec.t <= 0) {
-          slashLines.push({ x0: ec.x - 18, y0: ec.y - 30, x1: ec.x + 18, y1: ec.y - 6, color: '#88e8ff', life: 12, maxLife: 12, width: 2 });
-          spawnBurst(ec.x, ec.y - 18, 'CYAN', 5);
-          for (const en of enemies) {
-            if (!en.dead && Math.abs(en.x - ec.x) <= ec.w && Math.abs(en.y - ec.y) <= 24) {
-              applyHitToEnemy(en, ec.dmg, 24, ec.face * 2.0, 0);
-            }
-          }
-        }
-      }
-      echoCuts = echoCuts.filter(ec => ec.t > 0);
-
-      for (const bz of burnZones) {
-        bz.t--; bz.cd--;
-        if (bz.cd <= 0) {
-          bz.cd = 16;
-          for (const en of enemies) {
-            if (!en.dead && Math.abs(en.x - bz.x) <= bz.rx && Math.abs(en.y - bz.y) <= 18) applyHitToEnemy(en, bz.dmg, 8, 0, 0);
-          }
-        }
-      }
-      burnZones = burnZones.filter(bz => bz.t > 0);
-      for (const sb of slashBeams) sb.life--;
-      slashBeams = slashBeams.filter(sb => sb.life > 0);
-      for (const sl of slashLines) sl.life--;
-      slashLines = slashLines.filter(sl => sl.life > 0);
-      for (const ai of afterimages) ai.life--;
-      afterimages = afterimages.filter(ai => ai.life > 0);
-
-      for (const pk of pickups) {
-        pk.t--;
-        if (Math.hypot(player.x - pk.x, player.y - pk.y) < 18) {
-          player.hp = Math.min(player.maxHp, player.hp + 40);
-          spawnFloat(player.x, player.y - 44, '+40 HP RAMEN!', '#88ff98');
-          pk.t = 0;
-        }
-      }
-      pickups = pickups.filter(p => p.t > 0);
-      for (const v of vfx) { if (v.vx) v.x += v.vx; if (v.vy) { v.y += v.vy; v.vy += 0.12; } v.t--; }
-      vfx = vfx.filter(v => v.t > 0);
-      for (const fl of floats) { fl.y -= 0.45; fl.t--; }
-      floats = floats.filter(fl => fl.t > 0);
-
-      const targetCamX = Math.max(0, Math.min(ARENA_W - W, player.x - W * 0.42));
-      camX += (targetCamX - camX) * 0.14;
-      const targetCamY = Math.max(0, Math.min(ARENA_H - PLAY_H, player.y - PLAY_H * 0.78));
-      camY += (targetCamY - camY) * 0.14;
+      const targetCamX = Math.max(0, Math.min(ARENA_W - W, world.player.x - W * 0.42));
+      world.camX += (targetCamX - world.camX) * 0.14;
+      const targetCamY = Math.max(0, Math.min(ARENA_H - PLAY_H, world.player.y - PLAY_H * 0.78));
+      world.camY += (targetCamY - world.camY) * 0.14;
     }
 
     function render() {
-      const sx = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
-      const sy = shakeT > 0 ? Math.round((Math.random() - 0.5) * shakeMag * 2) : 0;
-      const ox = Math.round(camX) + sx;
-      const oy = Math.round(camY) + sy;
+      const sx = world.shakeT > 0 ? Math.round((Math.random() - 0.5) * world.shakeMag * 2) : 0;
+      const sy = world.shakeT > 0 ? Math.round((Math.random() - 0.5) * world.shakeMag * 2) : 0;
+      const ox = Math.round(world.camX) + sx;
+      const oy = Math.round(world.camY) + sy;
 
-      ctx.fillStyle = '#090b12';
-      ctx.fillRect(0, 0, W, H);
-
+      ctx.fillStyle = '#090b12'; ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, W, PLAY_H); ctx.clip();
 
       if (bgImg) ctx.drawImage(bgImg, -ox, -oy);
-      if (ultFreeze > 0 || ultDarkT > 0) {
-        ctx.fillStyle = ultFreeze > 0 ? 'rgba(8, 4, 22, 0.62)' : 'rgba(8, 4, 22, 0.38)';
+      if (world.ultFreeze > 0 || world.ultDarkT > 0) {
+        ctx.fillStyle = world.ultFreeze > 0 ? 'rgba(8, 4, 22, 0.62)' : 'rgba(8, 4, 22, 0.38)';
         ctx.fillRect(0, 0, W, PLAY_H);
       }
-
       if (showHitboxes) {
         ctx.strokeStyle = 'rgba(120,230,255,0.35)';
         ctx.strokeRect(-ox, ROAD_TOP - oy, ARENA_W, ROAD_BOT - ROAD_TOP);
       }
 
-      for (const bz of burnZones) {
-        drawVfxSprite(((tick >> 2) & 1) ? 'ground_flame_1' : 'ground_flame_0', 'VIOLET', Math.round(bz.x - ox), Math.round(bz.y - oy) - 6, false, Math.max(0.6, bz.rx / 22), 0.7);
-      }
-      for (const ai of afterimages) {
-        if (!ai.rows) continue;
-        ctx.save(); ctx.globalAlpha = Math.min(0.65, ai.life / 18);
-        const sc = getSpriteCanvas(ai.rows, charPal16[curChar], ai.face < 0, 'AI_' + curChar);
-        const ax = ai.face < 0 ? (sc.width - ai.anchor) : ai.anchor;
-        ctx.drawImage(sc, Math.round(ai.x - ox - ax), Math.round(ai.y - oy - sc.height - (ai.z || 0)));
-        ctx.restore();
-      }
-      const vfxAdapter = (name, x, y, pal, flip, sc) => drawVfxSprite(name, pal, x, y, flip, sc, sc);
-      for (const pk of pickups) {
-        EE.drawPickup(ctx, pk, { ox, oy, tick, drawVfxSprite: vfxAdapter });
-      }
+      R.drawGroundEffects(ctx, world, assets, ox, oy, EE);
 
-      const drawList = [{ kind: 'player', y: player.y }];
-      for (const en of enemies) drawList.push({ kind: 'enemy', en, y: en.y });
+      const drawList = [{ kind: 'player', y: world.player.y }];
+      for (const en of world.enemies) drawList.push({ kind: 'enemy', en, y: en.y });
       drawList.sort((a, b) => a.y - b.y);
 
+      const f = FIGHTERS[world.curChar];
       for (const item of drawList) {
         if (item.kind === 'player') {
-          const f = FIGHTERS[curChar];
-          let frame = f.idleFrame();
-          if (player.state === 'walk') {
-            const wf = f.walkFrames();
-            frame = wf[Math.floor(tick / 6) % wf.length] || f.idleFrame();
-          } else if ((player.state === 'atk' || player.state === 'air_atk' || player.state === 'skill') && player.anim) {
-            frame = player.anim.frames[Math.min(player.fIdx, player.anim.frames.length - 1)];
-          }
-          const px = Math.round(player.x - ox), py = Math.round(player.y - oy);
-          ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(px - 10, py - 2, 20, 4);
-          if (frame && frame.rows) {
-            const pal = player.flash > 0 ? flashPal : charPal16[curChar];
-            const flip = player.face < 0;
-            const sc = getSpriteCanvas(frame.rows, pal, flip, 'P_' + curChar + (player.flash > 0 ? 'W' : ''));
-            const ax = flip ? (sc.width - (frame.anchor_x || Math.floor(sc.width / 2))) : (frame.anchor_x || Math.floor(sc.width / 2));
-            ctx.drawImage(sc, Math.round(px - ax), Math.round(py - sc.height - player.z));
-          }
-          if (showHitboxes) {
-            ctx.strokeStyle = '#60ff90';
-            ctx.strokeRect(px - player.radius, py - 6, player.radius * 2, 10);
-          }
+          R.drawPlayer(ctx, world.player, f, world.curChar, assets.charPal16, ox, oy, world.tick, showHitboxes);
         } else {
           const en = item.en;
-          EE.drawEnemy(ctx, en, { enemySprites: ENEMY_SPRITES, ox, oy, tick, flashPal, getSpriteCanvas, showHitboxes });
+          EE.drawEnemy(ctx, en, { enemySprites: assets.ENEMY_SPRITES, ox, oy, tick: world.tick, hitstop: world.hitstop, flashPal: R.FLASH_PAL, getSpriteCanvas: R.getSpriteCanvas, showHitboxes });
           if (en.state === 'atk_windup') {
-            const spr = ENEMY_SPRITES[en.kind];
+            const spr = assets.ENEMY_SPRITES[en.kind];
             if (spr) {
               const pData = spr.poses[en.pose] || spr.poses.idle;
               const dh = Math.round(pData.rows.length * (en.scale || 1.0));
-              drawText(Math.round(en.x - ox) - 4, Math.round(en.y - oy) - dh - 17, '!', '#ffea70');
+              R.drawText(ctx, Math.round(en.x - ox) - 4, Math.round(en.y - oy) - dh - 17, '!', '#ffea70');
             }
           }
         }
       }
 
-      for (const p of projectiles) {
-        const px = Math.round(p.x - ox), py = Math.round(p.y - oy);
-        const handled = (p.from === 'enemy') && EE.drawProjectile(ctx, p, { ox, oy, tick, drawVfxSprite: vfxAdapter });
-        if (!handled) {
-          const pSpr = (p.kind === 'shockwave' || p.kind === 'dark_crescent')
-            ? (((tick >> 2) & 1) ? 'ground_flame_1' : 'ground_flame_0')
-            : (p.kind === 'iai' ? 'iai_wave' : 'hadou_head_0');
-          drawVfxSprite(pSpr, p.pal || 'CYAN', px, py, p.vx < 0, 0.85, 0.85);
-        }
-        if (showHitboxes) {
-          ctx.strokeStyle = '#ffea70';
-          ctx.strokeRect(px - p.radius, py - p.radius, p.radius * 2, p.radius * 2);
-        }
-      }
+      R.drawForegroundFX(ctx, world, assets, ox, oy, EE, showHitboxes);
+      EE.drawBossHud(ctx, world.enemies, { tick: world.tick, drawText: (x, y, t, c) => R.drawText(ctx, x, y, t, c), x: 64, y: 4, w: 192 });
 
-      for (const sb of slashBeams) {
-        const bx = Math.round(sb.x - ox), by = Math.round(sb.y - oy - (sb.z || 0));
-        if (sb.style === 'horizon') {
-          const step = 22;
-          for (let d = 0; d < sb.len; d += step) drawVfxSprite('iai_wave', sb.pal, bx + sb.face * (d + 10), by, sb.face < 0, 1.0, Math.max(0.8, sb.h / 18));
-        } else if (sb.style === 'swallow') {
-          drawVfxSprite('swallow_arc', sb.pal, bx + sb.face * 18, by - 4, sb.face < 0, Math.max(1.0, sb.len / 44), Math.max(1.0, sb.h / 44));
-        } else if (sb.style === 'oni_arc') {
-          const pSpr = ((tick >> 1) & 1) ? 'oni_pillar_1' : 'oni_pillar_0';
-          drawVfxSprite(pSpr, sb.pal, bx + sb.face * 16, by - Math.round(sb.h * 0.45), sb.face < 0, Math.max(0.9, sb.len / 42), Math.max(0.9, sb.h / 48));
-        } else if (sb.style === 'shinku') {
-          for (let d = 0; d < sb.len; d += 26) drawVfxSprite('hadou_head_0', sb.pal, bx + sb.face * (d + 12), by, sb.face < 0, 1.3, 1.4);
-        }
-      }
-
-      for (const sl of slashLines) {
-        ctx.save(); ctx.globalAlpha = Math.min(1, sl.life / 10);
-        ctx.strokeStyle = sl.color || '#a8f0ff'; ctx.lineWidth = sl.width || 2;
-        ctx.beginPath(); ctx.moveTo(Math.round(sl.x0 - ox), Math.round(sl.y0 - oy)); ctx.lineTo(Math.round(sl.x1 - ox), Math.round(sl.y1 - oy)); ctx.stroke();
-        ctx.restore();
-      }
-
-      for (const v of vfx) {
-        const vx = Math.round(v.x - ox), vy = Math.round(v.y - oy);
-        if (v.kind === 'shion_slash') drawVfxSprite('iai_wave', 'CYAN', vx, vy, v.face < 0, 1.15, 0.9);
-        else drawVfxSprite('hit_spark', v.pal || 'GOLD', vx, vy, false, 0.7, 0.7);
-      }
-
-      for (const fl of floats) drawText(fl.x - ox - fl.text.length * 3, fl.y - oy, fl.text, fl.color);
-
-      // Boss HUD bar at top of playfield
-      const boss = enemies.find(e => e.isBoss && !e.dead);
-      if (boss) {
-        drawText(66, 4, boss.name + (boss.phase2 ? ' [P2]' : ''), '#ffea70');
-        ctx.fillStyle = '#090b12'; ctx.fillRect(64, 13, 192, 12);
-        ctx.fillStyle = '#d82848'; ctx.fillRect(65, 14, Math.round(190 * (boss.hp / boss.maxHp)), 6);
-        ctx.fillStyle = '#ffea70'; ctx.fillRect(65, 21, Math.round(190 * Math.max(0, boss.poise / boss.maxPoise)), 3);
-      }
-
-      if (bannerT > 0 && bannerTxt) {
+      if (world.bannerT > 0 && world.bannerTxt) {
         ctx.fillStyle = 'rgba(10, 8, 22, 0.78)';
         ctx.fillRect(14, 72, W - 28, 22);
         ctx.strokeStyle = '#ffea70'; ctx.strokeRect(14.5, 72.5, W - 29, 21);
-        drawText(Math.max(20, Math.round((W - bannerTxt.length * 6) / 2)), 79, bannerTxt, '#ffea70');
+        R.drawText(ctx, Math.max(20, Math.round((W - world.bannerTxt.length * 6) / 2)), 79, world.bannerTxt, '#ffea70');
       }
       ctx.restore();
 
-      // Bottom GBA 28px HUD Bar
-      ctx.fillStyle = '#0d111a'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H);
-      ctx.fillStyle = '#2d3752'; ctx.fillRect(0, PLAY_H, W, 1);
-      const f = FIGHTERS[curChar];
-      drawText(6, PLAY_H + 4, f.name + ' LV.' + skillLv, f.accent);
-      ctx.fillStyle = '#1b2030'; ctx.fillRect(6, PLAY_H + 13, 86, 5);
-      ctx.fillStyle = '#e03848'; ctx.fillRect(6, PLAY_H + 13, Math.round(86 * (player.hp / player.maxHp)), 5);
-      ctx.fillStyle = '#1b2030'; ctx.fillRect(6, PLAY_H + 20, 86, 4);
-      ctx.fillStyle = '#38b8ff'; ctx.fillRect(6, PLAY_H + 20, Math.round(86 * (player.chi / player.maxChi)), 4);
-
-      drawText(102, PLAY_H + 4, player.ult >= 100 ? 'ULT READY!' : 'ULT ' + Math.round(player.ult) + '%', player.ult >= 100 ? '#ffea70' : '#a8b8d0');
-      ctx.fillStyle = '#1b2030'; ctx.fillRect(102, PLAY_H + 13, 66, 5);
-      ctx.fillStyle = player.ult >= 100 ? '#ffea70' : '#b850f0';
-      ctx.fillRect(102, PLAY_H + 13, Math.round(66 * (player.ult / player.maxUlt)), 5);
-
-      drawText(180, PLAY_H + 4, 'MODE: ' + aiMode.toUpperCase(), '#7ce8ff');
-      drawText(180, PLAY_H + 14, 'FOES: ' + enemies.filter(e => !e.dead).length + (godMode ? ' [GOD]' : ''), '#c8d4e8');
-      if (player.comboCount > 1) drawText(254, PLAY_H + 14, player.comboCount + ' HIT!', '#ffea70');
+      R.drawBottomHud(ctx, world, f, {
+        W, H, PLAY_H,
+        rightTop: 'MODE: ' + world.aiMode.toUpperCase(),
+        rightBot: 'FOES: ' + world.enemies.filter(e => !e.dead).length + (world.godMode ? ' [GOD]' : '')
+      });
     }
 
     updateMovelistBar();
     spawnDuel('EN_VEND_MIMIC');
-    statusEl.textContent = 'Ready — 9 Enemies Loaded';
+    statusEl.textContent = 'Ready — ' + EE.ORDER.length + ' Enemies Loaded';
 
     function loop() { update(); render(); requestAnimationFrame(loop); }
     requestAnimationFrame(loop);

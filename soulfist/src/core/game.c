@@ -575,7 +575,6 @@ static void kill_enemy(Game *g, int idx, int dir) {
 static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knock, int dir, uint8_t mod) {
     Fighter *e = &g->enemies[idx];
     if (!e->active || e->state == ST_DEAD) return;
-    const EnemyDef *def = e->is_boss ? &BOSS_DEFS[g->area] : &ENEMY_DEFS[e->def_idx];
 
     int dmg = base_dmg;
     if (e->state == ST_STUNNED) dmg = (dmg * 165) / 100; /* Riposte bonus on stunned foes! */
@@ -648,12 +647,14 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
     if (knock) g->shake = 5;
     else if (poise_dmg >= 20) g->shake = 3;
 
-    /* Every hit drives unmistakable Double Dragon hitstop vibration & inverse silhouette flash! */
+    /* Every hit drives hitstop flash; ONLY poise-broken enemies flip facing or stagger! */
     e->hitstop_shake = (uint8_t)(g->hitstop + 2);
     e->hurt_flash = knock ? 14 : 11;
     e->hurt_pose = (poise_dmg >= 20 || knock) ? 2 : 1; /* 1=HURT_HI head-snap, 2=HURT_LO gut-hunch */
-    if (!e->is_boss || (e->state != ST_CHARGE && e->state != ST_SLAM)) {
-        e->facing = -dir;
+    if (e->poise <= 0 || e->state == ST_STUNNED || e->state == ST_KNOCKDOWN) {
+        if (!e->is_boss || (e->state != ST_CHARGE && e->state != ST_SLAM)) {
+            e->facing = -dir;
+        }
     }
 
     if (e->hp <= 0) {
@@ -668,70 +669,32 @@ static void damage_enemy(Game *g, int idx, int base_dmg, int poise_dmg, int knoc
         e->hitstop_shake = 6;
         spawn_ftext(g, e->x - 14, e->y - e->z - 46, "JUGGLE!", SH_PALE);
     } else if (e->poise <= 0) {
-        /* POISE BREAK -> full dizzy stun in doubled-over HURT_LO pose! */
+        /* POISE BREAK -> full dizzy stun / knockdown ONLY once POI is depleted! */
         e->poise = e->max_poise;
-        e->state = ST_STUNNED;
+        e->state = (knock && !e->is_boss) ? ST_KNOCKDOWN : ST_STUNNED;
         e->hurt_pose = 2;
         e->state_timer = e->is_boss ? 55 : 65;
-        e->vx = dir * (e->is_boss ? 1.0f : 1.6f);
+        e->vx = dir * (e->is_boss ? 1.0f : 1.8f);
+        if (knock && !e->is_boss) {
+            e->vz = 3.0f;
+            e->bounced = 0;
+            e->juggle_count = 0;
+        }
         if (e->ai_cd < 32) e->ai_cd = 32;
         g->hitstop = 7;
         e->hitstop_shake = 8;
         g->shake = 5;
-        spawn_ftext(g, e->x - 14, e->y - 44, "STUNNED!", SH_INK);
+        spawn_ftext(g, e->x - 14, e->y - 44, "POISE BREAK!", SH_INK);
         sound_play(SFX_PARRY);
     } else if (e->state == ST_STUNNED) {
         /* Rock stunned enemies slightly on every follow-up blow without ending stun early */
         e->vx = dir * 0.55f;
         e->hurt_pose = 2;
     } else {
-        /* Double Dragon-style hitstun scaled by enemy resistance (poise, elite, boss):
-         * Light/medium hits lock mobs in combo range with crisp reel; heavy kicks shove; finishers launch+bounce. */
-        if (!e->is_boss && !e->elite) {
-            int tough = (def->poise >= 55);
-            if (knock) {
-                e->state = ST_KNOCKDOWN;
-                e->state_timer = tough ? 40 : 44;
-                e->vx = dir * (tough ? 2.3f : 2.6f);
-                e->vz = tough ? 2.9f : 3.2f;
-                e->bounced = 0;
-                e->juggle_count = 0;
-                if (e->ai_cd < 36) e->ai_cd = 36;
-            } else {
-                int heavy = (poise_dmg >= 24);
-                e->state = ST_HURT;
-                e->state_timer = tough ? (heavy ? 30 : 24) : (heavy ? 36 : 32);
-                e->vx = dir * (heavy ? (tough ? 1.6f : 2.2f) : (tough ? 0.25f : 0.32f));
-                if (e->ai_cd < (tough ? 26 : 32)) e->ai_cd = tough ? 26 : 32;
-            }
-        } else if (e->elite) {
-            int heavy = (knock || poise_dmg >= 20);
-            if (knock && e->poise <= e->max_poise / 2) {
-                e->state = ST_KNOCKDOWN; e->state_timer = 36;
-                e->vx = dir * 2.0f; e->vz = 2.5f;
-                e->bounced = 0; e->juggle_count = 0;
-                if (e->ai_cd < 24) e->ai_cd = 24;
-            } else {
-                e->state = ST_HURT;
-                e->state_timer = heavy ? 22 : 14;
-                e->vx = dir * (heavy ? 1.3f : 0.35f);
-                if (e->ai_cd < 18) e->ai_cd = 18;
-            }
-        } else {
-            /* Boss: highest resistance — brief flinch on neutral hits, stronger stagger on heavy hits */
-            int heavy = (knock || poise_dmg >= 24);
-            if (heavy && e->state != ST_CHARGE && e->state != ST_SLAM) {
-                e->state = ST_HURT;
-                e->state_timer = 15;
-                e->vx = dir * 0.85f;
-                if (e->ai_cd < 16) e->ai_cd = 16;
-            } else if (e->state == ST_IDLE || e->state == ST_WALK || e->state == ST_HURT) {
-                e->state = ST_HURT;
-                e->state_timer = 8;
-                e->vx = dir * 0.25f;
-                if (e->ai_cd < 12) e->ai_cd = 12;
-            }
-        }
+        /* STRICT POISE INTEGRITY (ALL ENEMIES — MINIONS, ELITES & BOSSES):
+         * While e->poise > 0, ZERO interruption, ZERO ST_HURT, ZERO knockback (vx/vz),
+         * and ZERO ai_cd reset — enemy completes walk/windup/attack uninterrupted! */
+        e->armor_flash = 5;
     }
 }
 

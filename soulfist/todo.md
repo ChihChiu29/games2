@@ -1,5 +1,13 @@
 # Soul Fist — Active Todo & Backlog (`todo.md`)
 
+## Active — Beat-'Em-Up 手感 (Combat Feel) Overhaul (`v0.105` — Done!)
+- [x] **1. Arcade Web Audio SFX Engine (`tests/sfx_engine.js`):** Procedural retro arcade synth (`whiffLight`, `whiffHeavy`, `hitLight`, `hitHeavy`, `armorClank`, `poiseBreak`, `ko`, `bounce`, `dash`, `jump`, `playerHurt`, `ultFlash`, `levelUp`) + `M` mute toggle.
+- [x] **2. Combo Cadence, Input Buffer & Turn-Around (`tests/combat_engine.js`):** Prevent `J` from self-canceling mid-swing; add `10f` input buffer firing cleanly on cancel frames; allow `A`/`D` turn-around between `J1→J2→J3`; keep `0f` skill-cancels on hit/active.
+- [x] **3. Tactile Armor Feedback, Tiered Hitstop & Hit-Vibration (`tests/enemy_engine.js`, `tests/render_engine.js`):** Keep poised enemies 100% uninterruptible/immovable while adding `2f` micro-hitstop + visual-only `±1.5px` tremor + metallic contact spark + *CLANK* SFX; tier broken hitstop (`4f`/`7f`/`10f`) with `±2.5px` freeze-frame vibration and directional contact-point starbursts.
+- [x] **4. Ground-Bounce, Wall-Bounce & Crowd Bowling (`tests/enemy_engine.js`, `tests/combat_engine.js`):** Launched poise-broken enemies bounce off the floor (juggleable), wall-bounce off arena edges, and bowl into other enemies behind them.
+- [x] **5. Sprint (`→→`), Dash Strike & Quick Dodge (`Shift`/`L`) (`tests/combat_engine.js`, `tests/render_engine.js`):** Double-tap `→→`/`←←` sprint with dust puffs + lunging Dash Strike (`J` while sprinting); `Shift`/`L` snappy i-frame dodge/backstep with afterimages.
+- [x] **6. Arena Integration & Fodder-vs-Elite Poise Tuning (`test_enemies.html`, `test_level1.html`):** Wire `sfx_engine.js?v=0.105`, SFX mute button, updated hints, and verify all mechanics via Node simulation.
+
 ## Active Backlog
 - [x] **PRIORITY 1 — Coherent Continuous Level 1 Map (Option C Hybrid — Done v0.98):**
   - Replaced the 6 disconnected panels with **ONE seamless, edge-anchored `2055×236` continuous scrolling Level 1 panorama** (`data/level1_panels/level1_panorama.png`) + `0.25×` parallax far skyline (`skyline_far.png`) anchored strictly to `seg1_alley.png`'s exact palette, lighting, and perspective (`scripts/build_level1_panorama.py`).

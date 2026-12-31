@@ -2,7 +2,7 @@ import { formatRelicDescription, getCopiesForNextLevel, getEquippedRelics, getRe
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import { getHeroArt, getHeroPortraitFocus } from '../artMap';
-import type { GlossaryEntry } from '../glossary';
+import { getRelicKeywords, type GlossaryEntry } from '../glossary';
 import { BloodDropIcon, CardStackIcon, HeartIcon, HourglassSpeedIcon, LanternEyeIcon, MenuBarsIcon, RelicArtIcon, SoulFlameIcon, VolumeIcon } from './GameIcons';
 import { rectFromElement, useHoverPreview } from './HoverPreview';
 
@@ -179,11 +179,14 @@ export function TopHud({
               ? `Level ${lvl} (${nextCopies - r.copies} more to next level)`
               : `Level ${lvl} (Max)`;
           const isProc = procRelicId === r.defId;
+          const desc = formatRelicDescription(def, r.copies, state);
+          const relicKeywords = getRelicKeywords(def, desc);
           const relicEntry: GlossaryEntry = {
             title: `${def.name} — ${levelNote}`,
-            body: formatRelicDescription(def, r.copies),
+            body: desc,
             accent: '#d9a441',
             relicId: def.id,
+            keywords: relicKeywords,
           };
           return (
             <button
@@ -195,7 +198,10 @@ export function TopHud({
                 hoverPreview.show({
                   id: `hud-relic-${r.defId}`,
                   rect: rectFromElement(e.currentTarget),
-                  items: [{ kind: 'glossary', entry: relicEntry }],
+                  items: [
+                    { kind: 'glossary', entry: relicEntry },
+                    ...relicKeywords.map((kw) => ({ kind: 'glossary' as const, entry: kw })),
+                  ],
                 })
               }
               onMouseLeave={() => hoverPreview.hide(`hud-relic-${r.defId}`)}

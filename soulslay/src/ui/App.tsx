@@ -33,6 +33,7 @@ import {
 } from '../engine/game';
 import type { CardInstance, GameState } from '../engine/types';
 import { isMuted, playSfx, setMuted, startBonfireAmbience, stopBonfireAmbience } from './audio';
+import { getVfxBatchStaggerSpanMs } from './combatVfxTimeline';
 import { TopHud } from './components/TopHud';
 import { WhisperToast } from './components/DialogPrimitives';
 import { HoverPreviewProvider } from './components/HoverPreview';
@@ -172,7 +173,7 @@ export function App() {
     playSfx('bonfire');
     setGameState((prev) =>
       prev && prev.screen === 'map'
-        ? interactWithRoadsidePropAction(prev, propId)
+        ? interactWithRoadsidePropAction(prev, propId, CONTENT_REGISTRY)
         : prev,
     );
   }, []);
@@ -338,18 +339,21 @@ export function App() {
 
       const commitStepWithLethalHold = async (
         fn: (live: GameState) => GameState,
-      ): Promise<{ state: GameState | null; ended: boolean }> => {
+      ): Promise<{ state: GameState | null; ended: boolean; staggerSpanMs: number }> => {
         const live = latestGameStateRef.current;
-        if (!live) return { state: null, ended: false };
+        if (!live) return { state: null, ended: false, staggerSpanMs: 0 };
+        const prevVfxId = live.vfxCounter;
         const next = fn(live);
+        const freshVfx = next.combat?.vfxQueue.filter((v) => v.id > prevVfxId) ?? [];
+        const staggerSpanMs = getVfxBatchStaggerSpanMs(freshVfx, fastMode);
         if (next.screen === 'reward' || next.screen === 'death') {
           const finalScreen = next.screen;
           const combatHold: GameState = { ...next, screen: 'combat' };
           latestGameStateRef.current = combatHold;
           setGameState(combatHold);
           playSfx(finalScreen === 'reward' ? 'victory' : 'death');
-          await waitTracked(Math.round(400 * pace));
-          if (enemyTurnTokenRef.current !== token) return { state: null, ended: true };
+          await waitTracked(Math.round(400 * pace) + staggerSpanMs);
+          if (enemyTurnTokenRef.current !== token) return { state: null, ended: true, staggerSpanMs };
           setActingEnemyUid(null);
           setTelegraphEnemyUid(null);
           setGameState((prev) => {
@@ -359,11 +363,11 @@ export function App() {
           });
           enemyTurnBusyRef.current = false;
           setEnemyTurnBusy(false);
-          return { state: next, ended: true };
+          return { state: next, ended: true, staggerSpanMs };
         }
         latestGameStateRef.current = next;
         setGameState(next);
-        return { state: next, ended: false };
+        return { state: next, ended: false, staggerSpanMs };
       };
 
       // Phase D: End player turn (or open Well-Laid Plans retain_from_hand prompt)
@@ -422,8 +426,8 @@ export function App() {
         cur = stepRes.state;
         if (!cur) break;
 
-        // Beat 3: Readable settle beat before next enemy acts
-        await waitTracked(Math.round(460 * pace));
+        // Beat 3: Readable settle beat before next enemy acts (extended for multi-hit intents like 3x4)
+        await waitTracked(Math.round(460 * pace) + stepRes.staggerSpanMs);
       }
 
       if (enemyTurnTokenRef.current !== token) return;
@@ -476,7 +480,10 @@ export function App() {
 
   return (
     <HoverPreviewProvider resetKey={hoverResetKey}>
-    <CardInspectProvider resetKey={`${screenMode}:${gameState?.screen ?? 'none'}`}>
+    <CardInspectProvider
+      resetKey={`${screenMode}:${gameState?.screen ?? 'none'}`}
+      playerProgress={gameState ? { level: gameState.level, attributes: gameState.attributes } : null}
+    >
     <div className="app-shell">
       <EmberCanvas tint={emberTint} />
 
@@ -557,6 +564,7 @@ export function App() {
                 state={gameState}
                 registry={CONTENT_REGISTRY}
                 enemyTurnBusy={enemyTurnBusy}
+                fastMode={fastMode}
                 modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
                 actingEnemyUid={actingEnemyUid}
                 telegraphEnemyUid={telegraphEnemyUid}
@@ -618,9 +626,13 @@ export function App() {
                   if (!live) return;
                   const card = live.combat?.hand.find((c) => c.uid === uid);
                   const def = card ? CONTENT_REGISTRY.cards[card.defId] : undefined;
-                  playSfx(def?.type === 'attack' ? 'slash' : def?.type === 'skill' ? 'block' : 'card');
+                  // Attacks play per-hit escalating 'slash' SFX inside CombatScreen's VFX wave dispatcher
+                  playSfx(def?.type === 'skill' ? 'block' : 'card');
+                  const prevVfxId = live.vfxCounter;
                   const next = playCardAction(live, uid, targetId, CONTENT_REGISTRY);
-                  // Dramatic 400ms pause on lethal player hit / victory / death so final slash & numbers land!
+                  const freshVfx = next.combat?.vfxQueue.filter((v) => v.id > prevVfxId) ?? [];
+                  const staggerSpanMs = getVfxBatchStaggerSpanMs(freshVfx, fastMode);
+                  // Dramatic pause on lethal player hit / victory / death so all staggered slashes & numbers land!
                   if (next.screen === 'reward' || next.screen === 'death') {
                     const finalScreen = next.screen;
                     const token = ++enemyTurnTokenRef.current;
@@ -637,13 +649,13 @@ export function App() {
                         return committed;
                       });
                       setEnemyTurnBusy(false);
-                    }, Math.round(400 * (fastMode ? 0.5 : 1)));
+                    }, Math.round(400 * (fastMode ? 0.5 : 1)) + staggerSpanMs);
                   } else {
                     latestGameStateRef.current = next;
                     setGameState(next);
                     if (next.screen === 'combat' && next.combat?.result === 'ongoing' && next.combat?.forceEndTurn) {
                       void runSequentialEnemyTurn({
-                        initialDelayMs: Math.round(280 * (fastMode ? 0.5 : 1)),
+                        initialDelayMs: Math.round(280 * (fastMode ? 0.5 : 1)) + staggerSpanMs,
                         skipClickSfx: true,
                       });
                     }

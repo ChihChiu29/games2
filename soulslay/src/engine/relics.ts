@@ -1,3 +1,4 @@
+import { computeLevelScaledSouls } from './attributes';
 import { canUpgradeCard, getClassArchetype, isCardInClassPool, resolveCard } from './cards';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
@@ -119,12 +120,16 @@ export function getCalipersMaxBlockLoss(copies: number): number {
   return CALIPERS_VALUES_BY_LEVEL[Math.min(lvl - 1, CALIPERS_VALUES_BY_LEVEL.length - 1)];
 }
 
-/** Ceramic Fish Souls gained whenever a card is added to the deck by relic level (Lv.1..Lv.5). */
-export const CERAMIC_FISH_VALUES_BY_LEVEL: [number, number, number, number, number] = [9, 14, 20, 28, 38];
+/** Porcelain Carp (Ceramic Fish) permanent Max HP gained whenever a card is added to the deck (Lv.1..Lv.5). */
+export const CERAMIC_FISH_VALUES_BY_LEVEL: [number, number, number, number, number] = [2, 3, 4, 5, 7];
 
-export function getCeramicFishSouls(copies: number): number {
+export function getCeramicFishMaxHp(copies: number): number {
   const lvl = getRelicLevel(copies);
   return CERAMIC_FISH_VALUES_BY_LEVEL[Math.min(lvl - 1, CERAMIC_FISH_VALUES_BY_LEVEL.length - 1)];
+}
+
+export function getCeramicFishSouls(copies: number): number {
+  return getCeramicFishMaxHp(copies);
 }
 
 /** Regal Pillow starting Block granted on next combat after resting at a Bonfire (Lv.1..Lv.5). */
@@ -340,8 +345,16 @@ export function getRelicValue(def: RelicDef, copies: number): number {
   return def.valuesByLevel[Math.min(lvl - 1, def.valuesByLevel.length - 1)];
 }
 
-export function formatRelicDescription(def: RelicDef, copies: number): string {
+export function formatRelicDescription(
+  def: RelicDef,
+  copies: number,
+  state?: Pick<GameState, 'level' | 'attributes'> | null,
+): string {
   const val = getRelicValue(def, copies);
+  if (def.effectKind === 'kill_souls_bonus' && state) {
+    const scaled = computeLevelScaledSouls(state, val / 100, Math.max(20, Math.round(val * 0.5)));
+    return `Gain +${scaled} bonus Souls (${val}% of +1 Lv) whenever you slay an enemy.`;
+  }
   return def.descriptionTemplate.replace(/\{val\}/g, String(val));
 }
 
@@ -706,7 +719,7 @@ export function addRelicToState(
   const existing = state.relics.find((r) => r.defId === defId);
   if (existing) {
     if (relicDef?.nonScalable) {
-      const salvageSouls = 75;
+      const salvageSouls = state.level <= 1 ? 75 : computeLevelScaledSouls(state, 1.0, 75);
       state.souls += salvageSouls;
       state.stats.soulsEarned += salvageSouls;
       return {
@@ -729,7 +742,7 @@ export function addRelicToState(
   }
 
   if (state.relics.length >= state.maxRelicStockpile) {
-    const salvageSouls = 60;
+    const salvageSouls = state.level <= 1 ? 60 : computeLevelScaledSouls(state, 0.8, 60);
     state.souls += salvageSouls;
     state.stats.soulsEarned += salvageSouls;
     return {
@@ -773,10 +786,11 @@ export function addRelicToState(
     const fish = getEquippedRelics(state).find((r) => r.defId === 'ceramic_fish');
     if (fish) {
       const fishDef = resolvedRegistry?.relics?.['ceramic_fish'];
-      const val = fishDef ? getRelicValue(fishDef, fish.copies) : getCeramicFishSouls(fish.copies);
+      const val = fishDef ? getRelicValue(fishDef, fish.copies) : getCeramicFishMaxHp(fish.copies);
       if (val > 0) {
-        state.souls += val;
-        state.stats.soulsEarned += val;
+        state.bonusMaxHp = (state.bonusMaxHp ?? 0) + val;
+        state.maxHp += val;
+        state.hp += val;
       }
     }
   }
@@ -820,6 +834,14 @@ export function toggleEquipRelic(
   return { ok: true };
 }
 
+export function getRelicDismantleSouls(
+  state: Pick<GameState, 'level' | 'attributes'>,
+  copies: number,
+): number {
+  const perCopy = state.level <= 1 ? 45 : computeLevelScaledSouls(state, 0.65, 45);
+  return perCopy * Math.max(1, copies);
+}
+
 export function dismantleRelic(
   state: GameState,
   defId: string,
@@ -845,7 +867,7 @@ export function dismantleRelic(
     };
   }
 
-  const soulsGained = 45 * relic.copies;
+  const soulsGained = getRelicDismantleSouls(state, relic.copies);
   state.relics.splice(idx, 1);
   state.souls += soulsGained;
   state.stats.soulsEarned += soulsGained;

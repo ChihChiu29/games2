@@ -130,32 +130,33 @@ function tone(
   osc.stop(now + duration);
 }
 
-export function playSfx(kind: SfxKind): void {
+export function playSfx(kind: SfxKind, pitchScale = 1): void {
   const ctx = getCtx();
   if (!ctx) return;
+  const p = Math.max(0.75, Math.min(1.45, pitchScale));
 
   switch (kind) {
     case 'click':
-      tone(ctx, 420, 260, 0.06, 'triangle', 0.08);
+      tone(ctx, 420 * p, 260 * p, 0.06, 'triangle', 0.08);
       break;
     case 'card':
-      tone(ctx, 320, 560, 0.09, 'sine', 0.09);
+      tone(ctx, 320 * p, 560 * p, 0.09, 'sine', 0.09);
       break;
     case 'slash':
-      tone(ctx, 280, 90, 0.14, 'sawtooth', 0.12);
-      tone(ctx, 520, 140, 0.1, 'triangle', 0.08, 0.02);
+      tone(ctx, 280 * p, 90 * p, 0.14, 'sawtooth', 0.12);
+      tone(ctx, 520 * p, 140 * p, 0.1, 'triangle', 0.08, 0.02);
       break;
     case 'block':
-      tone(ctx, 180, 240, 0.14, 'square', 0.08);
-      tone(ctx, 360, 310, 0.12, 'triangle', 0.07, 0.03);
+      tone(ctx, 180 * p, 240 * p, 0.14, 'square', 0.08);
+      tone(ctx, 360 * p, 310 * p, 0.12, 'triangle', 0.07, 0.03);
       break;
     case 'block_break':
-      tone(ctx, 320, 110, 0.18, 'sawtooth', 0.12);
-      tone(ctx, 210, 85, 0.22, 'square', 0.1, 0.04);
+      tone(ctx, 320 * p, 110 * p, 0.18, 'sawtooth', 0.12);
+      tone(ctx, 210 * p, 85 * p, 0.22, 'square', 0.1, 0.04);
       break;
     case 'hit':
-      tone(ctx, 150, 58, 0.18, 'sawtooth', 0.14);
-      tone(ctx, 95, 45, 0.2, 'triangle', 0.12, 0.03);
+      tone(ctx, 150 * p, 58 * p, 0.18, 'sawtooth', 0.14);
+      tone(ctx, 95 * p, 45 * p, 0.2, 'triangle', 0.12, 0.03);
       break;
     case 'relic':
       tone(ctx, 520, 780, 0.16, 'sine', 0.09);

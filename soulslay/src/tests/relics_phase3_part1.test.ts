@@ -50,7 +50,7 @@ function findNodeByType(run: GameState, type: 'elite' | 'boss' | 'bonfire' | 'sh
 }
 
 describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
-  it('has correct metadata, rarity, scaling [9, 14, 20, 28, 38], merge, and save/load', () => {
+  it('has correct metadata, rarity, scaling [2, 3, 4, 5, 7] Max HP, merge, and save/load', () => {
     const def = CONTENT_REGISTRY.relics['ceramic_fish'];
     expect(def).toBeDefined();
     expect(def.id).toBe('ceramic_fish');
@@ -60,15 +60,15 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
     expect(def.nonScalable).toBeUndefined();
     expect(def.consumableOnPickup).toBeUndefined();
     expect(def.hook).toBe('onCardAddedToDeck');
-    expect(def.effectKind).toBe('add_card_gain_souls');
-    expect(def.valuesByLevel).toEqual([9, 14, 20, 28, 38]);
-    expect(def.descriptionTemplate).toBe('Whenever you add a card to your deck, gain {val} Souls.');
+    expect(def.effectKind).toBe('add_card_gain_max_hp');
+    expect(def.valuesByLevel).toEqual([2, 3, 4, 5, 7]);
+    expect(def.descriptionTemplate).toBe('Whenever you add a card to your deck, raise your Max HP by {val}.');
 
-    expect(formatRelicDescription(def, 1)).toBe('Whenever you add a card to your deck, gain 9 Souls.');
-    expect(formatRelicDescription(def, 2)).toBe('Whenever you add a card to your deck, gain 14 Souls.');
-    expect(formatRelicDescription(def, 4)).toBe('Whenever you add a card to your deck, gain 20 Souls.');
-    expect(formatRelicDescription(def, 7)).toBe('Whenever you add a card to your deck, gain 28 Souls.');
-    expect(formatRelicDescription(def, 11)).toBe('Whenever you add a card to your deck, gain 38 Souls.');
+    expect(formatRelicDescription(def, 1)).toBe('Whenever you add a card to your deck, raise your Max HP by 2.');
+    expect(formatRelicDescription(def, 2)).toBe('Whenever you add a card to your deck, raise your Max HP by 3.');
+    expect(formatRelicDescription(def, 4)).toBe('Whenever you add a card to your deck, raise your Max HP by 4.');
+    expect(formatRelicDescription(def, 7)).toBe('Whenever you add a card to your deck, raise your Max HP by 5.');
+    expect(formatRelicDescription(def, 11)).toBe('Whenever you add a card to your deck, raise your Max HP by 7.');
 
     let run = createNewRun('ironclad', 5001, CONTENT_REGISTRY);
     run.relics = [];
@@ -85,17 +85,17 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
     expect(restored.relics.some((r) => r.defId === 'ceramic_fish' && r.copies === 2 && r.equipped)).toBe(true);
   });
 
-  it('grants Souls when adding cards via rewards, shop purchases, Cursed Key chests, and events, scaling Lv.1-Lv.5', () => {
+  it('grants permanent Max HP when adding cards via rewards, shop purchases, Cursed Key chests, and events, scaling Lv.1-Lv.5', () => {
     const reg = CONTENT_REGISTRY;
-    const expectedSouls = [9, 14, 20, 28, 38];
+    const expectedMaxHp = [2, 3, 4, 5, 7];
     const copyThresholds = [1, 2, 4, 7, 11];
 
     // 1. Scaling across Lv.1 -> Lv.5 via claimCardReward
-    for (let i = 0; i < expectedSouls.length; i++) {
+    for (let i = 0; i < expectedMaxHp.length; i++) {
       let run = createNewRun('ironclad', 5010 + i, reg);
       run.relics = [{ defId: 'ceramic_fish', copies: copyThresholds[i], equipped: true }];
-      run.souls = 100;
-      const earnedBefore = run.stats.soulsEarned;
+      const maxHpBefore = run.maxHp;
+      const hpBefore = run.hp;
       run.reward = {
         sourceNodeId: run.currentNodeId,
         soulsGained: 0,
@@ -108,69 +108,69 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
         isBoss: false,
       };
       run = claimCardReward(run, 'ic_pommel_strike', reg);
-      expect(run.souls).toBe(100 + expectedSouls[i]);
-      expect(run.stats.soulsEarned).toBe(earnedBefore + expectedSouls[i]);
+      expect(run.maxHp).toBe(maxHpBefore + expectedMaxHp[i]);
+      expect(run.hp).toBe(hpBefore + expectedMaxHp[i]);
 
-      // Skipping reward adds no card and grants no Souls
+      // Skipping reward adds no card and grants no Max HP
       run.reward!.cardClaimed = false;
       run = claimCardReward(run, null, reg);
-      expect(run.souls).toBe(100 + expectedSouls[i]);
+      expect(run.maxHp).toBe(maxHpBefore + expectedMaxHp[i]);
     }
 
-    // 2. Shop card purchase triggers Ceramic Fish (+9), buying a relic does NOT
+    // 2. Shop card purchase triggers Porcelain Carp (+2 Max HP), buying a relic does NOT
     let shopRun = createNewRun('ironclad', 5020, reg, 0, 'dev');
     shopRun.relics = [{ defId: 'ceramic_fish', copies: 1, equipped: true }];
     shopRun.souls = 500;
     const shopNode = findNodeByType(shopRun, 'shop');
     shopRun = interactWithNodeAction(shopRun, shopNode.id, reg);
     const cardItem = shopRun.shop!.items.find((it) => it.kind === 'card' && !it.sold)!;
+    const maxHpBeforeCard = shopRun.maxHp;
     shopRun = buyShopItem(shopRun, cardItem.id, reg);
-    expect(shopRun.souls).toBe(500 - cardItem.price + 9);
+    expect(shopRun.maxHp).toBe(maxHpBeforeCard + 2);
 
     const relicItem = shopRun.shop!.items.find((it) => it.kind === 'relic' && !it.sold)!;
-    const soulsBeforeRelic = shopRun.souls;
+    const maxHpBeforeRelic = shopRun.maxHp;
     shopRun = buyShopItem(shopRun, relicItem.id, reg);
-    expect(shopRun.souls).toBe(soulsBeforeRelic - relicItem.price);
+    expect(shopRun.maxHp).toBe(maxHpBeforeRelic);
 
-    // 3. Cursed Key treasure chest curse & Event curse trigger Ceramic Fish
+    // 3. Cursed Key treasure chest curse & Event curse trigger Porcelain Carp (+2 Max HP)
     let chestRun = createNewRun('ironclad', 5021, reg, 0, 'dev');
     chestRun.relics = [
       { defId: 'ceramic_fish', copies: 1, equipped: true },
       { defId: 'cursed_key', copies: 1, equipped: true },
     ];
-    chestRun.souls = 0;
+    const chestMaxHpBefore = chestRun.maxHp;
     const treasureNode = findNodeByType(chestRun, 'treasure');
     chestRun = interactWithNodeAction(chestRun, treasureNode.id, reg);
-    expect(chestRun.souls).toBe(75 + 9); // 75 chest Souls + 9 Ceramic Fish from Cursed Key curse
+    expect(chestRun.maxHp).toBe(chestMaxHpBefore + 2 + 5); // +2 Porcelain Carp from Cursed Key curse + 5 Treasure Chest Max HP
 
     let evRun = createNewRun('ironclad', 5022, reg, 0, 'dev');
     evRun.relics = [{ defId: 'ceramic_fish', copies: 1, equipped: true }];
-    evRun.souls = 0;
+    const evMaxHpBefore = evRun.maxHp;
     const evNode = findNodeByType(evRun, 'event');
     evRun.event = { nodeId: evNode.id, eventId: 'cursed_reliquary', resolved: false, outcomeText: '' };
     evRun.screen = 'event';
     evRun = chooseEventOption(evRun, 'take_relic', reg);
-    expect(evRun.souls).toBeGreaterThanOrEqual(9);
-    expect(evRun.event?.outcomeDetails?.soulsDelta).toBeGreaterThanOrEqual(9);
+    expect(evRun.maxHp).toBeGreaterThanOrEqual(evMaxHpBefore + 2);
   });
 
   it('does NOT trigger for temporary combat cards or when unequipped', () => {
     const reg = CONTENT_REGISTRY;
 
-    // 1. Temporary in-combat card creation (Anger adds copy to discard) does NOT add to master deck or trigger Ceramic Fish
+    // 1. Temporary in-combat card creation (Anger adds copy to discard) does NOT add to master deck or trigger Porcelain Carp
     let combatRun = createNewRun('ironclad', 5030, reg);
     combatRun.relics = [{ defId: 'ceramic_fish', copies: 11, equipped: true }];
-    combatRun.souls = 100;
+    const combatMaxHpBefore = combatRun.maxHp;
     combatRun = moveToNode(combatRun, findAdjacentMinionNode(combatRun), reg);
     combatRun.combat!.energy = 3;
     combatRun.combat!.hand = [{ uid: 'cf_anger', defId: 'ic_anger', upgrades: 0 }];
     combatRun = playCardAction(combatRun, 'cf_anger', combatRun.combat!.enemies[0].uid, reg);
-    expect(combatRun.souls).toBe(100);
+    expect(combatRun.maxHp).toBe(combatMaxHpBefore);
 
-    // 2. Unequipped Ceramic Fish does NOT trigger on deck addition
+    // 2. Unequipped Porcelain Carp does NOT trigger on deck addition
     let unequippedRun = createNewRun('ironclad', 5031, reg);
     unequippedRun.relics = [{ defId: 'ceramic_fish', copies: 11, equipped: false }];
-    unequippedRun.souls = 100;
+    const unequippedMaxHpBefore = unequippedRun.maxHp;
     unequippedRun.reward = {
       sourceNodeId: unequippedRun.currentNodeId,
       soulsGained: 0,
@@ -183,7 +183,7 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
       isBoss: false,
     };
     unequippedRun = claimCardReward(unequippedRun, 'ic_pommel_strike', reg);
-    expect(unequippedRun.souls).toBe(100);
+    expect(unequippedRun.maxHp).toBe(unequippedMaxHpBefore);
   });
 });
 

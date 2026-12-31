@@ -62,11 +62,27 @@ const ENEMY_HIT_CHIPS: PaperChip[] = [
   { points: '46,70 51,68 49,73', fill: '#ffe8d8', dx: '-12px', dy: '18px', rot: '-55deg', delay: '0.07s' },
 ];
 
-export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
+const MULTI_HIT_TRANSFORMS: readonly string[] = [
+  'translate(0px, 0px) rotate(0deg)',
+  'translate(6px, -7px) scaleX(-1) rotate(-8deg)',
+  'translate(-7px, 6px) rotate(22deg)',
+  'translate(5px, 9px) scaleX(-1) rotate(18deg)',
+  'translate(-4px, -9px) rotate(-18deg)',
+];
+
+function getHitVariantStyle(hitIndex = 0): CSSProperties | undefined {
+  if (hitIndex <= 0) return undefined;
+  return {
+    transform: MULTI_HIT_TRANSFORMS[hitIndex % MULTI_HIT_TRANSFORMS.length],
+  };
+}
+
+export function AttackVfxSvg({ style, hitIndex = 0 }: { style: AttackVfxStyle; hitIndex?: number }) {
+  const variantStyle = getHitVariantStyle(hitIndex);
   switch (style) {
     case 'cleave':
       return (
-        <svg className="vfx-svg vfx-cleave" viewBox="0 0 120 120" aria-hidden="true">
+        <svg className="vfx-svg vfx-cleave" viewBox="0 0 120 120" style={variantStyle} aria-hidden="true">
           {/* Cut 1: Bottom-left to top-right X-Acto paper slit + exposed pulp lip */}
           <g className="vfx-cut-slit">
             <path d="M 16 98 Q 56 54 104 16" fill="none" stroke="#160c06" strokeWidth="4.2" strokeLinecap="round" />
@@ -117,7 +133,7 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
 
     case 'pierce':
       return (
-        <svg className="vfx-svg vfx-pierce" viewBox="0 0 120 120" aria-hidden="true">
+        <svg className="vfx-svg vfx-pierce" viewBox="0 0 120 120" style={variantStyle} aria-hidden="true">
           {/* Horizontal paper-puncture slit */}
           <g className="vfx-cut-slit">
             <path d="M 12 60 Q 60 56 108 59" fill="none" stroke="#140c07" strokeWidth="3.4" strokeLinecap="round" />
@@ -153,7 +169,7 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
 
     case 'fire':
       return (
-        <svg className="vfx-svg vfx-fire" viewBox="0 0 120 120" aria-hidden="true">
+        <svg className="vfx-svg vfx-fire" viewBox="0 0 120 120" style={variantStyle} aria-hidden="true">
           <path
             d="M60 16 C76 36 90 52 85 74 C80 94 40 94 35 74 C30 52 44 36 60 16 Z"
             fill="#d45a28"
@@ -225,7 +241,7 @@ export function AttackVfxSvg({ style }: { style: AttackVfxStyle }) {
     case 'slash':
     default:
       return (
-        <svg className="vfx-svg vfx-slash" viewBox="0 0 120 120" aria-hidden="true">
+        <svg className="vfx-svg vfx-slash" viewBox="0 0 120 120" style={variantStyle} aria-hidden="true">
           {/* Layer 1: Momentary dark X-Acto paper-cut slit + torn cream paper-pulp edge */}
           <g className="vfx-cut-slit">
             <path
@@ -314,9 +330,10 @@ export function ShieldEmblemSvg({ mode }: { mode: 'gain' | 'break' }) {
   );
 }
 
-export function EnemyHitSlashSvg() {
+export function EnemyHitSlashSvg({ hitIndex = 0 }: { hitIndex?: number }) {
+  const variantStyle = getHitVariantStyle(hitIndex);
   return (
-    <svg className="vfx-svg vfx-enemy-hit" viewBox="0 0 120 120" aria-hidden="true">
+    <svg className="vfx-svg vfx-enemy-hit" viewBox="0 0 120 120" style={variantStyle} aria-hidden="true">
       {/* Dark paper-cut slit + exposed cream pulp edge */}
       <g className="vfx-cut-slit">
         <path d="M 100 20 Q 58 54 18 98" fill="none" stroke="#180806" strokeWidth="4" strokeLinecap="round" />

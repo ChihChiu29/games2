@@ -14,6 +14,7 @@ import {
   formatRelicDescription,
   getCopiesForNextLevel,
   getEquippedRelics,
+  getRelicDismantleSouls,
   getRelicLevel,
   getRelicValue,
 } from '../../engine/relics';
@@ -29,7 +30,8 @@ import {
   RelicArtIcon,
   SoulFlameIcon,
 } from '../components/GameIcons';
-import { getAttributeLiveEffect } from '../glossary';
+import { getAttributeLiveEffect, getRelicKeywords } from '../glossary';
+import { rectFromElement, useHoverPreview } from '../components/HoverPreview';
 
 interface BonfireScreenProps {
   state: GameState;
@@ -63,6 +65,7 @@ export function BonfireScreen({
   onFastTravel,
   onLeave,
 }: BonfireScreenProps) {
+  const hoverPreview = useHoverPreview();
   const [mode, setMode] = useState<BonfireMode>('hub');
   const [forgeMode, setForgeMode] = useState<'upgrade' | 'purify'>('upgrade');
   const [forgeConfirm, setForgeConfirm] = useState<{
@@ -439,11 +442,25 @@ export function BonfireScreen({
                   const nextCopies = getCopiesForNextLevel(inst.copies);
                   const curVal = getRelicValue(def, inst.copies);
                   const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
+                  const desc = formatRelicDescription(def, inst.copies, state);
+                  const relicKeywords = getRelicKeywords(def, desc);
+                  const hoverId = `bonfire-relic-${inst.defId}`;
                   return (
                     <div
                       key={inst.defId}
                       className={`relic-plaque-card ${inst.equipped ? 'equipped' : ''}`}
                       data-testid={`relic-${inst.defId}`}
+                      onMouseEnter={(e) => {
+                        if (relicKeywords.length === 0) return;
+                        hoverPreview.show({
+                          id: hoverId,
+                          rect: rectFromElement(e.currentTarget),
+                          items: relicKeywords.map((entry) => ({ kind: 'glossary', entry })),
+                        });
+                      }}
+                      onMouseLeave={() => {
+                        if (relicKeywords.length > 0) hoverPreview.hide(hoverId);
+                      }}
                     >
                       <button
                         type="button"
@@ -470,7 +487,7 @@ export function BonfireScreen({
                       </button>
 
                       <div className="relic-pedestal-desc">
-                        {formatRelicDescription(def, inst.copies)}
+                        {desc}
                       </div>
                       <div className="relic-pedestal-progress">
                         {def.nonScalable
@@ -495,7 +512,7 @@ export function BonfireScreen({
                             className="relic-action-link danger"
                             onClick={() => onDismantleRelic(inst.defId)}
                           >
-                            Dismantle (+{45 * inst.copies})
+                            Dismantle (+{getRelicDismantleSouls(state, inst.copies)})
                           </button>
                         )}
                       </div>

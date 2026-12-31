@@ -38,6 +38,37 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.72 (Precious One-Time Rewards, Staggered Multi-Hit Animations & Full Keyword Popups)
+- **Full Card & Relic Keyword Popup Audit (`glossary.ts`, `TopHud.tsx`, `SpoilsStage.tsx`, `OverlayScreens.tsx`, `BonfireScreen.tsx`, `glossary_audit.test.ts`):**
+  - Added complete keyword glossary definitions & matchers for all mechanics across all 244 cards and 131 relics — including **Buffer** ("Prevent the next X time(s) you would lose HP"), **Confused**, **Wrath / Calm / Divinity / Penance / Stance**, **Marrow / Bone Armor / Summon**, **Channel / Evoke / Lightning / Frost / Dark / Plasma / Orb**, **Stars**, **Sunforged Blade / Forge**, **Fatal**, **Miracle**, **Insight**, **Thrown Dagger**, **Wound / Burn / Dazed / Void**, and **Transform**.
+  - Wired relic keyword popups everywhere relics appear: **Top HUD hover & tap-to-inspect**, **Reward/Chest/Event spoils hover**, **Shop relic hover**, **Bonfire Reliquary hover**, and **`InspectPopover`** (so touch/mobile players see full keyword definitions on tap).
+- **Staggered Multi-Hit Attack Animations (`combatVfxTimeline.ts`, `CombatScreen.tsx`, `CombatVfxOverlay.tsx`, `audio.ts`, `App.tsx`, `styles.css`):** Multi-hit attacks like `3×4` (both player multi-hit cards such as Pummel / Twin Strike / Riddle with Holes / Whirlwind and enemy multi-hit intents) now resolve visually as **distinct staggered strikes** (`145ms` normal / `75ms` fast mode, auto-compressed for 6+ hit barrages):
+  - **Per-hit attacker lunge & defender cardboard recoil** using alternating keyframe channels (`hit-shake` / `hit-shake-b`, `lunge-right` / `lunge-right-b`, `lunge-left` / `lunge-left-b`) so every single hit re-triggers cleanly.
+  - **Alternating criss-cross paper-cut slash angles & layered active slashes** (`AttackVfxSvg` & `EnemyHitSlashSvg` `hitIndex` transforms) so consecutive strikes slice across the standee from distinct angles.
+  - **Staggered, fanned-out floating damage numbers** (`--float-x` / `--float-y` jitter) so all 4 hits pop up in rhythm without overlapping into a single stack.
+  - **Per-hit escalating Web Audio SFX** (`playSfx(kind, pitchScale)`) for crisp strike-by-strike rhythm, plus extended enemy-turn settle & lethal-hold pauses so all hits land before transitioning.
+- **All 24 Interactive Roadside Props Upgraded (`landmarks.ts`, `game.ts`, `WorldMapScreen.tsx`):** Removed all cheap/farmable `+55..170 Souls`, minor HP heals, and temporary `+8..12 Block next battle` micro-rewards. Every one-time roadside discovery now grants a **permanent, non-farmable reward**:
+  - **Permanent Attribute Points (`+1 Might / Vitality / Endurance / Focus / Insight / Arcana / Luck / Ward`)**
+  - **Permanent Max HP (`+6` to `+12`, with full heal on Citadel Bastion Stones)**
+  - **Free Card Upgrades (`upgrade_card`) & Deck Purify (`purify_card` — removes Curses or basic Strikes/Defends)**
+  - **Upgraded Uncommon/Rare Class Cards (`gain_card`) & Hidden Relics (`gain_relic` behind Iron Gates & Kiln-Ash Cairn)**
+  - **Braziers (`torch_post`):** Clear a wide `460–520px` Fog-of-War radius **plus** a permanent blessing (`+1 Insight`, `+6 Max HP`, `+1 Focus`, or Card Upgrades).
+- **World Events & Treasure Chests (`events.ts`, `game.ts`):**
+  - Event `heal_full` shrines now also grant **+4 permanent Max HP** so one-time shrines are always valuable even at full HP.
+  - Event `upgrade_random_card` fallback (when deck is already fully forged) grants **+6 permanent Max HP** instead of `+60 Souls`.
+  - One-time Treasure Chests now grant **+5 permanent Max HP** and generous level-scaled Souls (`3×` level-up cost, min `250`) alongside their Relic and Rare/Uncommon Card choice.
+- **Relic Polish (`data/relics.ts`, `engine/relics.ts`, `game.ts`):**
+  - **Porcelain Carp (`ceramic_fish`):** Upgraded from `+9 Souls` per card added to **permanent `+2/+3/+4/+5/+7 Max HP`** (and heal) whenever you add a card to your deck.
+  - **Thief Signet (`thief_signet`):** Scales dynamically with player level (`+35% / 55% / 80% / 110% / 150%` of your `+1` level Souls per enemy slain), showing the live computed Soul value in tooltips.
+- **Level-Scaled Soul Rewards on ALL Cards & Relics (`attributes.ts`, `cards.ts`, `combat.ts`, `relics.ts`, `CardView.tsx`, `CardInspectModal.tsx`):**
+  - Added `getBaseLevelUpSouls` & `computeLevelScaledSouls` so every Soul-granting card and relic scales automatically with the player's current `+1` level Soul requirement (live-updated everywhere a card or relic is rendered — Combat, Shop, Rewards, Bonfire, Deck, and Inspect Modal):
+    - **Gilded Grasp (`cl_hand_of_greed`):** If Fatal, gain **`1×` level-up Souls** (`1.25×` upgraded).
+    - **Wish / Oath of Gold (`wa_wish` / `wish_souls`):** **`1.2×` level-up Souls** (`1.5×` upgraded).
+    - **Royal Tribute (`rg_royal_tribute`):** **`0.8×` level-up Souls** (`1.1×` upgraded).
+    - **Soul Tithe (`soul_tithe`):** **`0.6×` level-up Souls** (`0.9×` upgraded).
+    - **Harvest (`nb_harvest`) & Soul Rend (`soul_rend`):** **`0.5×` level-up Souls** (`0.7×` / `0.75×` upgraded).
+    - **Relic Dismantle & Duplicate Salvage:** Scales with player level (`0.65×` / `0.8×` / `1.0×` level-up Souls at Lv.2+).
+
 ### Content v4.2.71 (24 Interactive Roadside Cardboard Props — Trees, Iron Gates, Tombstones, Braziers, Cairns & Pines)
 - **Every Roadside Standee Is Interactive (`landmarks.ts`, `game.ts`, `types.ts`):** Restored all 24 roadside cardboard standees (`ROADSIDE_INTERACTABLE_PROPS`: `tree_dead`, `iron_fence`, `tombstone`, `torch_post`, `boulder_cairn`, `pine_cluster`) across all 6 regions as bespoke one-time micro-interactions:
   - **Braziers (`torch_post`):** Light to push back a wide `440–480px` Fog-of-War radius and claim bonus Souls.

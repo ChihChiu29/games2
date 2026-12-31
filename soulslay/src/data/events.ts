@@ -19,7 +19,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '⛓',
     options: [
       { id: 'take_relic', label: 'Break the Chains', description: 'Gain a random Relic (or merge a duplicate!), but add a Hollowing Curse.', effectKind: 'gain_relic_curse' },
-      { id: 'rest_shrine', label: 'Drink from the Ember Basin', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'rest_shrine', label: 'Drink from the Ember Basin', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Walk Away', description: 'Leave the reliquary untouched.', effectKind: 'leave' },
     ],
   },
@@ -63,7 +63,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '☀',
     options: [
       { id: 'enter_light', label: 'Step Into the Light', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
-      { id: 'bask_heal', label: 'Bask in Warmth', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'bask_heal', label: 'Bask in Warmth', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Shield Your Eyes', description: 'Move on without entering.', effectKind: 'leave' },
     ],
   },
@@ -95,7 +95,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'A blue-robed cleric tends a small brazier, offering gentle benedictions to weary travelers.',
     glyph: '⛪',
     options: [
-      { id: 'heal', label: 'Receive Healing', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'heal', label: 'Receive Healing', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'ward_blessing', label: 'Ask for Ward', description: 'Permanently gain +1 Ward.', effectKind: 'gain_attribute_point', attribute: 'ward' },
       { id: 'leave', label: 'Decline', description: 'Continue your journey.', effectKind: 'leave' },
     ],
@@ -129,7 +129,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '📚',
     options: [
       { id: 'study_focus', label: 'Meditate on Focus', description: 'Permanently gain +1 Focus.', effectKind: 'gain_attribute_point', attribute: 'focus' },
-      { id: 'sleep', label: 'Rest Among the Stacks', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'sleep', label: 'Rest Among the Stacks', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'upgrade', label: 'Annotate a Technique', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
     ],
   },
@@ -152,7 +152,7 @@ export const EVENTS: Record<string, EventDef> = {
     options: [
       { id: 'i_am_awake', label: 'Awaken the Past', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
       { id: 'i_am_rich', label: 'Claim the Hoard (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
-      { id: 'i_am_healthy', label: 'Mend the Flesh', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'i_am_healthy', label: 'Mend the Flesh', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
     ],
   },
   sensory_stone: {
@@ -173,7 +173,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🌀',
     options: [
       { id: 'embrace_madness', label: 'Embrace the Echo', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
-      { id: 'retrace', label: 'Catch Your Breath', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'retrace', label: 'Catch Your Breath', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Press Through', description: 'Continue down the hall.', effectKind: 'leave' },
     ],
   },
@@ -205,7 +205,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'Golden liquid shimmers at the bottom of an ancient carved well, warm as hearth-fire.',
     glyph: '✨',
     options: [
-      { id: 'drink_deep', label: 'Drink Deeply', description: 'Restore your HP to full.', effectKind: 'heal_full' },
+      { id: 'drink_deep', label: 'Drink Deeply', description: 'Restore your HP to full and gain +4 Max HP.', effectKind: 'heal_full' },
       { id: 'temper_will', label: 'Focus Your Will', description: 'Permanently gain +1 Focus.', effectKind: 'gain_attribute_point', attribute: 'focus' },
       { id: 'leave', label: 'Move On', description: 'Save it for another traveler.', effectKind: 'leave' },
     ],

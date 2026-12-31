@@ -11,7 +11,7 @@ import {
   computeStatusDamageReduction,
 } from '../engine/attributes';
 import type { ContentRegistry } from '../engine/registry';
-import type { AttributeKey, CardDef, EnemyIntent, GameState, StanceId, StatusId } from '../engine/types';
+import type { AttributeKey, CardDef, EnemyIntent, GameState, RelicDef, StanceId, StatusId } from '../engine/types';
 
 export interface GlossaryEntry {
   title: string;
@@ -19,6 +19,8 @@ export interface GlossaryEntry {
   sigilKey?: string;
   accent?: string;
   relicId?: string;
+  /** Optional keyword callout entries shown inside InspectPopover (e.g. Buffer on Fossilized Helix). */
+  keywords?: GlossaryEntry[];
   /** Optional enemy standee art for tactile enemy intent parchment cards. */
   enemyArt?: string;
   /** Optional enemy display name subtitle. */
@@ -510,13 +512,109 @@ export const KEYWORD_GLOSSARY: Record<string, GlossaryEntry> = {
     accent: '#b48cff',
   },
   Shiv: {
-    title: 'Shiv',
+    title: 'Thrown Dagger',
     body: '0-Cost Attack dealing 4 damage. Exhausts when played.',
     accent: '#63d297',
+  },
+  Channel: {
+    title: 'Channel',
+    body: 'Adds an Orb into your next empty slot. If all slots are full, your rightmost Orb is Evoked first.',
+    accent: '#4fa8e8',
+  },
+  Evoke: {
+    title: 'Evoke',
+    body: 'Consumes your rightmost Orb to trigger its stronger burst effect.',
+    accent: '#7cd4ff',
+  },
+  Lightning: {
+    title: 'Lightning Orb',
+    body: 'Passive: Deals 3 damage to a random enemy at end of turn. Evoke: Deals 8 damage. Scales with Focus.',
+    accent: '#6ec6ff',
+  },
+  Frost: {
+    title: 'Frost Orb',
+    body: 'Passive: Gain 2 Block at end of turn. Evoke: Gain 5 Block. Scales with Focus.',
+    accent: '#9ee6ff',
+  },
+  Dark: {
+    title: 'Dark Orb',
+    body: 'Passive: Accumulates +6 damage each turn. Evoke: Deals accumulated damage to the lowest-HP enemy.',
+    accent: '#b48cff',
+  },
+  Plasma: {
+    title: 'Plasma Orb',
+    body: 'Passive: Gain +1 Energy at start of turn. Evoke: Gain +2 Energy. Unaffected by Focus.',
+    accent: '#ffd86b',
+  },
+  Orb: {
+    title: 'Orb',
+    body: 'Channeled arcane crystals (Lightning, Frost, Dark, Plasma) with end-of-turn passive effects and stronger Evoke bursts.',
+    accent: '#4fa8e8',
+  },
+  Stance: {
+    title: 'Stance',
+    body: 'Hold one Stance at a time (Calm, Wrath, Penance, or Divinity). Entering a new Stance exits the previous one.',
+    accent: '#d89bff',
+  },
+  Stars: {
+    title: 'Stars',
+    body: 'Sovereign’s celestial resource spent by Star-cost cards. Unused Stars persist between turns in combat.',
+    accent: '#f2c14e',
+  },
+  SunforgedBlade: {
+    title: 'Sunforged Blade',
+    body: 'A 2-Cost Retain Attack created by Forge effects. Every Forge permanently increases its damage for this combat.',
+    accent: '#f2c14e',
+  },
+  Summon: {
+    title: 'Summon (Marrow)',
+    body: 'Increases Marrow’s HP (or raises Marrow if fallen). Marrow intercepts enemy attacks after Block and powers Marrow cards.',
+    accent: '#4ecdc4',
+  },
+  Fatal: {
+    title: 'Fatal',
+    body: 'Triggers its bonus effect when this Attack deals the killing blow to an enemy.',
+    accent: '#ff6b6b',
+  },
+  Miracle: {
+    title: 'Miracle',
+    body: '0-Cost Skill (Retain, Exhaust): Gain +1 Energy.',
+    accent: '#ffe27a',
+  },
+  Insight: {
+    title: 'Insight',
+    body: '0-Cost Skill (Retain, Exhaust): Draw 2 cards.',
+    accent: '#b48cff',
+  },
+  Wound: {
+    title: 'Wound',
+    body: 'Unplayable Status card that clogs your hand until discarded.',
+    accent: '#d96b6b',
+  },
+  Burn: {
+    title: 'Burn',
+    body: 'Unplayable Status card that deals 2 damage to you if still in hand at end of turn.',
+    accent: '#ff7849',
+  },
+  Dazed: {
+    title: 'Dazed',
+    body: 'Unplayable Ethereal Status card that Exhausts automatically at end of turn.',
+    accent: '#b7a387',
+  },
+  Void: {
+    title: 'Void',
+    body: 'Unplayable Ethereal Status card: lose 1 Energy whenever drawn.',
+    accent: '#9b72ff',
+  },
+  Transform: {
+    title: 'Transform',
+    body: 'Permanently replaces the card with a random card from the same pool.',
+    accent: '#c084fc',
   },
 };
 
 const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEntry | undefined; sigilKey: string }> = [
+  { re: /\bBuffer\b/i, entry: () => STATUS_GLOSSARY.buffer, sigilKey: 'buffer' },
   { re: /\bVulnerable\b/i, entry: () => STATUS_GLOSSARY.vulnerable, sigilKey: 'vulnerable' },
   { re: /\bWeak\b/i, entry: () => STATUS_GLOSSARY.weak, sigilKey: 'weak' },
   { re: /\bFrail\b/i, entry: () => STATUS_GLOSSARY.frail, sigilKey: 'frail' },
@@ -527,6 +625,7 @@ const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEnt
   { re: /\bDexterity\b/i, entry: () => STATUS_GLOSSARY.dexterity, sigilKey: 'dexterity' },
   { re: /\bVigor\b/i, entry: () => STATUS_GLOSSARY.vigor, sigilKey: 'vigor' },
   { re: /\bThorns\b/i, entry: () => STATUS_GLOSSARY.thorns, sigilKey: 'thorns' },
+  { re: /\bRitual\b/i, entry: () => STATUS_GLOSSARY.ritual, sigilKey: 'ritual' },
   { re: /\bArtifact\b/i, entry: () => STATUS_GLOSSARY.artifact, sigilKey: 'artifact' },
   { re: /\bIntangible\b/i, entry: () => STATUS_GLOSSARY.intangible, sigilKey: 'intangible' },
   { re: /\bBlur\b/i, entry: () => STATUS_GLOSSARY.blur, sigilKey: 'blur' },
@@ -534,13 +633,38 @@ const DESCRIPTION_KEYWORD_MATCHERS: Array<{ re: RegExp; entry: () => GlossaryEnt
   { re: /\b(Metallicize|Ironclad Skin)\b/i, entry: () => STATUS_GLOSSARY.metallicize, sigilKey: 'metallicize' },
   { re: /\bPlated Armor\b/i, entry: () => STATUS_GLOSSARY.plated_armor, sigilKey: 'plated_armor' },
   { re: /\bRegen\b/i, entry: () => STATUS_GLOSSARY.regen, sigilKey: 'regen' },
+  { re: /\bConfused\b/i, entry: () => STATUS_GLOSSARY.confused, sigilKey: 'confused' },
   { re: /\bFocus\b/i, entry: () => STATUS_GLOSSARY.focus_orb, sigilKey: 'focus_orb' },
   { re: /\b(Mantra|Canticle)\b/i, entry: () => STATUS_GLOSSARY.mantra, sigilKey: 'mantra' },
   { re: /\bMark\b/i, entry: () => STATUS_GLOSSARY.mark, sigilKey: 'mark' },
+  { re: /\bWrath\b/i, entry: () => STANCE_GLOSSARY.wrath, sigilKey: 'wrath' },
+  { re: /\bCalm\b/i, entry: () => STANCE_GLOSSARY.calm, sigilKey: 'calm' },
+  { re: /\bDivinity\b/i, entry: () => STANCE_GLOSSARY.divinity, sigilKey: 'divinity' },
+  { re: /\bPenance\b/i, entry: () => STANCE_GLOSSARY.penance, sigilKey: 'penance' },
+  { re: /\bStances?\b/i, entry: () => KEYWORD_GLOSSARY.Stance, sigilKey: 'stance' },
+  { re: /\b(Bone Armor|Marrow)\b/i, entry: () => STATUS_GLOSSARY.bone_armor, sigilKey: 'bone_armor' },
+  { re: /\bSummon\b/i, entry: () => KEYWORD_GLOSSARY.Summon, sigilKey: 'bone_armor' },
+  { re: /\bChannel(ed)?\b/i, entry: () => KEYWORD_GLOSSARY.Channel, sigilKey: 'focus_orb' },
+  { re: /\bEvoke[ds]?\b/i, entry: () => KEYWORD_GLOSSARY.Evoke, sigilKey: 'focus_orb' },
+  { re: /\bLightning\b/i, entry: () => KEYWORD_GLOSSARY.Lightning, sigilKey: 'focus_orb' },
+  { re: /\bFrost\b/i, entry: () => KEYWORD_GLOSSARY.Frost, sigilKey: 'focus_orb' },
+  { re: /\bDark\b/i, entry: () => KEYWORD_GLOSSARY.Dark, sigilKey: 'doom' },
+  { re: /\bPlasma\b/i, entry: () => KEYWORD_GLOSSARY.Plasma, sigilKey: 'focus_orb' },
+  { re: /\bOrbs?\b/i, entry: () => KEYWORD_GLOSSARY.Orb, sigilKey: 'focus_orb' },
+  { re: /\bStars?\b/i, entry: () => KEYWORD_GLOSSARY.Stars, sigilKey: 'stars' },
+  { re: /\b(Sunforged Blade|Forge)\b/i, entry: () => KEYWORD_GLOSSARY.SunforgedBlade, sigilKey: 'forge' },
+  { re: /\bFatal\b/i, entry: () => KEYWORD_GLOSSARY.Fatal, sigilKey: 'fatal' },
+  { re: /\bMiracle(\(s\)|s)?\b/i, entry: () => KEYWORD_GLOSSARY.Miracle, sigilKey: 'miracle' },
+  { re: /\bInsight\b/i, entry: () => KEYWORD_GLOSSARY.Insight, sigilKey: 'insight' },
   { re: /\bScry\b/i, entry: () => KEYWORD_GLOSSARY.Scry, sigilKey: 'scry' },
-  { re: /\bShivs?\b/i, entry: () => KEYWORD_GLOSSARY.Shiv, sigilKey: 'shiv' },
-  { re: /\bExhausts?\b/i, entry: () => KEYWORD_GLOSSARY.Exhaust, sigilKey: 'exhaust' },
-  { re: /\bRetain\b/i, entry: () => KEYWORD_GLOSSARY.Retain, sigilKey: 'retain' },
+  { re: /\b(Shivs?|Thrown Daggers?)\b/i, entry: () => KEYWORD_GLOSSARY.Shiv, sigilKey: 'shiv' },
+  { re: /\bWounds?\b/i, entry: () => KEYWORD_GLOSSARY.Wound, sigilKey: 'wound' },
+  { re: /\bBurns?\b/i, entry: () => KEYWORD_GLOSSARY.Burn, sigilKey: 'burn' },
+  { re: /\bDazed\b/i, entry: () => KEYWORD_GLOSSARY.Dazed, sigilKey: 'dazed' },
+  { re: /\bVoid\b/i, entry: () => KEYWORD_GLOSSARY.Void, sigilKey: 'void' },
+  { re: /\bTransform(s|ed)?\b/i, entry: () => KEYWORD_GLOSSARY.Transform, sigilKey: 'transform' },
+  { re: /\bExhaust(s|ed)?\b/i, entry: () => KEYWORD_GLOSSARY.Exhaust, sigilKey: 'exhaust' },
+  { re: /\bRetain(s|ed)?\b/i, entry: () => KEYWORD_GLOSSARY.Retain, sigilKey: 'retain' },
   { re: /\bEthereal\b/i, entry: () => KEYWORD_GLOSSARY.Ethereal, sigilKey: 'ethereal' },
   { re: /\bInnate\b/i, entry: () => KEYWORD_GLOSSARY.Innate, sigilKey: 'innate' },
   { re: /\b(Sly|Sleight)\b/i, entry: () => KEYWORD_GLOSSARY.Sly, sigilKey: 'sly' },
@@ -598,6 +722,29 @@ export function getAttributeLiveEffect(
   }
 }
 
+/** Extract keyword/status/stance glossary entries referenced in arbitrary card or relic text. */
+export function getTextKeywords(text: string, maxCount = 5): GlossaryEntry[] {
+  const found: GlossaryEntry[] = [];
+  const seen = new Set<string>();
+  for (const matcher of DESCRIPTION_KEYWORD_MATCHERS) {
+    if (found.length >= maxCount) break;
+    if (matcher.re.test(text)) {
+      const entry = matcher.entry();
+      if (entry && !seen.has(entry.title)) {
+        seen.add(entry.title);
+        found.push({ ...entry, sigilKey: matcher.sigilKey });
+      }
+    }
+  }
+  return found;
+}
+
+/** Extract relevant keyword/status/stance glossary entries for a relic. */
+export function getRelicKeywords(def: RelicDef, formattedDescription?: string): GlossaryEntry[] {
+  const text = formattedDescription ?? def.descriptionTemplate;
+  return getTextKeywords(text, 5);
+}
+
 /** Extract relevant keyword/status/stance glossary entries for a focused card. */
 export function getCardKeywords(def: CardDef): GlossaryEntry[] {
   const found: GlossaryEntry[] = [];
@@ -644,13 +791,13 @@ export function getCardKeywords(def: CardDef): GlossaryEntry[] {
   scanSteps(def.effects);
 
   for (const matcher of DESCRIPTION_KEYWORD_MATCHERS) {
-    if (found.length >= 4) break;
+    if (found.length >= 5) break;
     if (matcher.re.test(def.description)) {
       add(matcher.entry(), matcher.sigilKey);
     }
   }
 
-  return found.slice(0, 4);
+  return found.slice(0, 5);
 }
 
 export function describeEnemyIntent(

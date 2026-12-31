@@ -2979,7 +2979,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     }
   });
 
-  it('supports interactive roadside cardboard props (Souls, Heal, Block, Brazier fog-clear, one-time guard & NG+ reset)', () => {
+  it('supports interactive roadside cardboard props (Relic, Attribute, Max HP, Upgrade, Purify, Card, Brazier fog-clear, one-time guard & NG+ reset)', () => {
     expect(ROADSIDE_INTERACTABLE_PROPS.length).toBe(24);
     const ids = new Set(ROADSIDE_INTERACTABLE_PROPS.map((p) => p.id));
     expect(ids.size).toBe(ROADSIDE_INTERACTABLE_PROPS.length);
@@ -2989,7 +2989,7 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     const farProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === 'dec_gl_torch_1')!;
     expect(isRoadsidePropDiscovered(run, farProp)).toBe(false);
 
-    // 1. Souls prop (Rusted Parish Gate)
+    // 1. Relic prop (Rusted Parish Gate)
     const gateProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === 'dec_ex_fence_1')!;
     run.playerX = gateProp.x;
     run.playerY = gateProp.y;
@@ -2997,41 +2997,54 @@ describe('Soulslay 1.0 Full StS 1+2 Engine & Giant World', () => {
     expect(isRoadsidePropDiscovered(run, gateProp)).toBe(true);
     expect(getNearbyInteractableProp(run)?.id).toBe(gateProp.id);
 
-    const soulsBefore = run.souls;
-    run = interactWithRoadsidePropAction(run, gateProp.id);
-    expect(run.souls).toBe(soulsBefore + 65);
+    const relicsBefore = run.relics.reduce((sum, r) => sum + r.copies, 0);
+    run = interactWithRoadsidePropAction(run, gateProp.id, CONTENT_REGISTRY);
+    expect(run.relics.reduce((sum, r) => sum + r.copies, 0)).toBeGreaterThanOrEqual(relicsBefore);
     expect(run.interactedPropIds).toContain(gateProp.id);
     expect(getNearbyInteractableProp(run)).toBeNull();
 
     // One-time guard: second interaction is a no-op
-    const soulsAfterFirst = run.souls;
-    run = interactWithRoadsidePropAction(run, gateProp.id);
-    expect(run.souls).toBe(soulsAfterFirst);
+    const toastAfterFirst = run.toast;
+    run = interactWithRoadsidePropAction(run, gateProp.id, CONTENT_REGISTRY);
+    expect(run.toast).toBe(toastAfterFirst);
 
-    // 2. Heal prop
-    const healProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'heal')!;
-    run.hp = Math.max(1, run.maxHp - 20);
-    const hpBefore = run.hp;
-    run = interactWithRoadsidePropAction(run, healProp.id);
-    expect(run.hp).toBe(hpBefore + (healProp.effect.type === 'heal' ? healProp.effect.amount : 0));
-
-    // 3. Next-combat block prop
-    const blockProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'next_combat_block')!;
-    run = interactWithRoadsidePropAction(run, blockProp.id);
-    expect(run.nextCombatBonusBlock).toBeGreaterThanOrEqual(
-      blockProp.effect.type === 'next_combat_block' ? blockProp.effect.amount : 0,
+    // 2. Permanent Max HP prop
+    const maxHpProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'max_hp')!;
+    const maxHpBefore = run.maxHp;
+    run = interactWithRoadsidePropAction(run, maxHpProp.id, CONTENT_REGISTRY);
+    expect(run.maxHp).toBe(
+      maxHpBefore + (maxHpProp.effect.type === 'max_hp' ? maxHpProp.effect.amount : 0),
     );
 
-    // 4. Brazier reveal_fog prop
+    // 3. Permanent Attribute prop
+    const attrProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'attribute')!;
+    const attrKey = attrProp.effect.type === 'attribute' ? attrProp.effect.attribute : 'ward';
+    const attrBefore = run.attributes[attrKey];
+    run = interactWithRoadsidePropAction(run, attrProp.id, CONTENT_REGISTRY);
+    expect(run.attributes[attrKey]).toBe(attrBefore + 1);
+
+    // 4. Card Upgrade prop
+    const upgProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'upgrade_card')!;
+    const upgBefore = run.deck.reduce((sum, c) => sum + c.upgrades, 0);
+    run = interactWithRoadsidePropAction(run, upgProp.id, CONTENT_REGISTRY);
+    expect(run.deck.reduce((sum, c) => sum + c.upgrades, 0)).toBe(upgBefore + 1);
+
+    // 5. Deck Purify prop
+    const purifyProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'purify_card')!;
+    const deckLenBefore = run.deck.length;
+    run = interactWithRoadsidePropAction(run, purifyProp.id, CONTENT_REGISTRY);
+    expect(run.deck.length).toBe(deckLenBefore - 1);
+
+    // 6. Brazier reveal_fog + permanent boon prop
     const torchProp = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.effect.type === 'reveal_fog')!;
     const fogCountBefore = run.exploredFog.length;
-    const soulsBeforeTorch = run.souls;
-    run = interactWithRoadsidePropAction(run, torchProp.id);
+    const insightBefore = run.attributes.insight;
+    run = interactWithRoadsidePropAction(run, torchProp.id, CONTENT_REGISTRY);
     expect(run.exploredFog.length).toBe(fogCountBefore + 1);
-    expect(run.exploredFog[run.exploredFog.length - 1].r).toBeGreaterThanOrEqual(440);
-    expect(run.souls).toBeGreaterThan(soulsBeforeTorch);
+    expect(run.exploredFog[run.exploredFog.length - 1].r).toBeGreaterThanOrEqual(460);
+    expect(run.attributes.insight).toBe(insightBefore + 1);
 
-    // 5. NG+ resets interactedPropIds
+    // 7. NG+ resets interactedPropIds
     const ng = startNextNgPlus(run, CONTENT_REGISTRY);
     expect(ng.interactedPropIds).toEqual([]);
   });

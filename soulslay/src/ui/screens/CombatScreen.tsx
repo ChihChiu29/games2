@@ -17,6 +17,7 @@ import {
   getHeroSpriteScale,
 } from '../artMap';
 import { playSfx } from '../audio';
+import { groupVfxEventsIntoWaves } from '../combatVfxTimeline';
 import { CardView } from '../components/CardView';
 import { EndTurnPlaque, HealthGauge, StatusMedallionRow } from '../components/CombatHud';
 import { OverlayStage, RitualButton } from '../components/DialogPrimitives';
@@ -32,6 +33,7 @@ interface CombatScreenProps {
   state: GameState;
   registry: ContentRegistry;
   enemyTurnBusy?: boolean;
+  fastMode?: boolean;
   modalOpen?: boolean;
   actingEnemyUid?: string | null;
   telegraphEnemyUid?: string | null;
@@ -67,6 +69,8 @@ interface FloatingVfx {
   text: string;
   color: string;
   icon?: 'skull' | 'shield' | 'heart' | 'soul';
+  offsetX?: number;
+  offsetY?: number;
 }
 
 function FloatingVfxGlyph({ icon }: { icon?: FloatingVfx['icon'] }) {
@@ -83,6 +87,7 @@ export function CombatScreen({
   state,
   registry,
   enemyTurnBusy = false,
+  fastMode = false,
   modalOpen = false,
   actingEnemyUid = null,
   telegraphEnemyUid = null,
@@ -101,15 +106,20 @@ export function CombatScreen({
   const [energyShake, setEnergyShake] = useState(false);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [floatingVfx, setFloatingVfx] = useState<FloatingVfx[]>([]);
-  const [hitTargets, setHitTargets] = useState<Record<string, boolean>>({});
-  const [lungeTargets, setLungeTargets] = useState<Record<string, 'right' | 'left'>>({});
+  const [hitTargets, setHitTargets] = useState<Record<string, { key: number; alt: boolean }>>({});
+  const [lungeTargets, setLungeTargets] = useState<
+    Record<string, { dir: 'right' | 'left'; key: number; alt: boolean }>
+  >({});
   const [shieldTargets, setShieldTargets] = useState<Record<string, { mode: 'gain' | 'break'; key: number }>>({});
-  const [slashTargets, setSlashTargets] = useState<Record<string, { style: AttackVfxStyle; key: number }>>({});
-  const [heroHitKey, setHeroHitKey] = useState<number | null>(null);
+  const [slashTargets, setSlashTargets] = useState<
+    Record<string, Array<{ style: AttackVfxStyle; key: number; hitIndex: number }>>
+  >({});
+  const [heroHits, setHeroHits] = useState<Array<{ key: number; hitIndex: number }>>([]);
   const [statusFlash, setStatusFlash] = useState<Record<string, string>>({});
   const [turnBanner, setTurnBanner] = useState<number | null>(null);
   const [choiceSelected, setChoiceSelected] = useState<string[]>([]);
   const lastProcessedVfxId = useRef<number>(0);
+  const animSeqRef = useRef<number>(0);
 
   const pendingChoice = combat?.pendingChoice ?? null;
   useEffect(() => {
@@ -195,249 +205,305 @@ export function CombatScreen({
     }
   }, [combat, selectedEnemyUid]);
 
-  // Process newly emitted engine VFX events into animations, audio & floating callouts
+  // Process newly emitted engine VFX events into staggered multi-hit animations, audio & floating callouts
   useEffect(() => {
     if (!combat || combat.vfxQueue.length === 0) return;
     const fresh = combat.vfxQueue.filter((v) => v.id > lastProcessedVfxId.current);
     if (fresh.length === 0) return;
     lastProcessedVfxId.current = fresh[fresh.length - 1].id;
 
-    const created: FloatingVfx[] = [];
-    const shaken: string[] = [];
-    const lunges: Array<{ id: string; dir: 'right' | 'left' }> = [];
-    const shields: Array<{ id: string; mode: 'gain' | 'break'; key: number }> = [];
-    const slashes: Array<{ id: string; style: AttackVfxStyle; key: number }> = [];
-    const flashes: Array<{ id: string; cls: string }> = [];
-    let latestHeroHit: number | null = null;
+    const waves = groupVfxEventsIntoWaves(fresh, fastMode);
+    const isMultiHit = waves.length > 1;
+    const jitterXPattern = [-18, 18, -12, 14, -22, 20];
+    const jitterYPattern = [0, -10, -4, -14, -6, -12];
 
-    for (const ev of fresh) {
-      if (ev.kind === 'relic_proc' && ev.relicId) {
-        onRelicProc(ev.relicId);
-        playSfx('relic');
-      } else if (ev.kind === 'slash') {
-        created.push({
-          id: ev.id,
-          kind: 'slash',
-          targetId: ev.targetId,
-          text: `-${ev.value ?? 0}`,
-          color: '#ff944d',
-        });
-        if (ev.sourceId === 'player') lunges.push({ id: 'player', dir: 'right' });
-        if (ev.targetId) {
-          shaken.push(ev.targetId);
-          slashes.push({ id: ev.targetId, style: ev.vfxStyle ?? 'slash', key: ev.id });
+    const dispatchWave = (waveEvents: typeof fresh, hitIndex: number) => {
+      const created: FloatingVfx[] = [];
+      const shaken: string[] = [];
+      const lunges: Array<{ id: string; dir: 'right' | 'left' }> = [];
+      const shields: Array<{ id: string; mode: 'gain' | 'break'; key: number }> = [];
+      const slashes: Array<{ id: string; style: AttackVfxStyle; key: number; hitIndex: number }> = [];
+      const flashes: Array<{ id: string; cls: string }> = [];
+      const newHeroHits: Array<{ key: number; hitIndex: number }> = [];
+      let playedSlashSfx = false;
+      const pitchScale = 1 + Math.min(hitIndex, 6) * 0.055;
+      const ox = isMultiHit ? jitterXPattern[hitIndex % jitterXPattern.length] : 0;
+      const oy = isMultiHit ? jitterYPattern[hitIndex % jitterYPattern.length] : 0;
+
+      for (const ev of waveEvents) {
+        if (ev.kind === 'relic_proc' && ev.relicId) {
+          onRelicProc(ev.relicId);
+          playSfx('relic');
+        } else if (ev.kind === 'slash') {
+          if (!playedSlashSfx) {
+            playSfx('slash', pitchScale);
+            playedSlashSfx = true;
+          }
+          created.push({
+            id: ev.id,
+            kind: 'slash',
+            targetId: ev.targetId,
+            text: `-${ev.value ?? 0}`,
+            color: '#ff944d',
+            offsetX: ox,
+            offsetY: oy,
+          });
+          if (ev.sourceId === 'player') lunges.push({ id: 'player', dir: 'right' });
+          if (ev.targetId) {
+            shaken.push(ev.targetId);
+            slashes.push({ id: ev.targetId, style: ev.vfxStyle ?? 'slash', key: ev.id, hitIndex });
+          }
+        } else if (ev.kind === 'poison') {
+          playSfx('poison');
+          created.push({
+            id: ev.id,
+            kind: 'poison',
+            targetId: ev.targetId,
+            text: `+${ev.value ?? 0}`,
+            color: '#7ef08a',
+            icon: 'skull',
+          });
+          if (ev.targetId) {
+            flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
+            slashes.push({ id: ev.targetId, style: 'venom', key: ev.id, hitIndex });
+          }
+        } else if (ev.kind === 'doom') {
+          playSfx('doom');
+          created.push({
+            id: ev.id,
+            kind: 'doom',
+            targetId: ev.targetId,
+            text: `DOOM ${ev.value ?? ''}`,
+            color: '#c9a6ff',
+          });
+          if (ev.targetId) {
+            shaken.push(ev.targetId);
+            flashes.push({ id: ev.targetId, cls: 'status-flash-doom' });
+            slashes.push({ id: ev.targetId, style: 'doom', key: ev.id, hitIndex });
+          }
+        } else if (ev.kind === 'status_applied' && ev.status) {
+          const sTitle = STATUS_GLOSSARY[ev.status]?.title ?? ev.status;
+          const sColor = STATUS_GLOSSARY[ev.status]?.accent ?? '#d8ccb8';
+          const val = ev.value ?? 0;
+          created.push({
+            id: ev.id,
+            kind: 'status_applied',
+            targetId: ev.targetId,
+            text: `${val > 0 ? '+' : ''}${val} ${sTitle}`,
+            color: sColor,
+          });
+          if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-weak' });
+        } else if (ev.kind === 'block') {
+          created.push({
+            id: ev.id,
+            kind: 'block',
+            targetId: 'player',
+            text: `+${ev.value ?? 0}`,
+            color: '#8cc9ff',
+            icon: 'shield',
+          });
+          shields.push({ id: 'player', mode: 'gain', key: ev.id });
+        } else if (ev.kind === 'blocked_hit') {
+          playSfx('block', pitchScale);
+          created.push({
+            id: ev.id,
+            kind: 'blocked_hit',
+            targetId: 'player',
+            text: `Blocked ${ev.blocked ?? 0}!`,
+            color: '#7cd4ff',
+            icon: 'shield',
+            offsetX: ox,
+            offsetY: oy,
+          });
+          shields.push({ id: 'player', mode: 'gain', key: ev.id });
+          if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
+        } else if (ev.kind === 'block_break') {
+          playSfx('block_break', pitchScale);
+          created.push({
+            id: ev.id,
+            kind: 'block_break',
+            targetId: 'player',
+            text: `-${ev.blocked ?? 0}`,
+            color: '#7cd4ff',
+            icon: 'shield',
+            offsetX: ox - 10,
+            offsetY: oy - 12,
+          });
+          shields.push({ id: 'player', mode: 'break', key: ev.id });
+        } else if (ev.kind === 'enemy_block') {
+          created.push({
+            id: ev.id,
+            kind: 'enemy_block',
+            targetId: ev.targetId,
+            text: `+${ev.value ?? 0}`,
+            color: '#8cc9ff',
+            icon: 'shield',
+          });
+          if (ev.targetId) shields.push({ id: ev.targetId, mode: 'gain', key: ev.id });
+        } else if (ev.kind === 'heal') {
+          created.push({
+            id: ev.id,
+            kind: 'heal',
+            targetId: 'player',
+            text: `+${ev.value ?? 0}`,
+            color: '#7ef0b8',
+            icon: 'heart',
+          });
+        } else if (ev.kind === 'hit_player') {
+          playSfx('hit', pitchScale);
+          created.push({
+            id: ev.id,
+            kind: 'hit_player',
+            targetId: 'player',
+            text: `-${ev.value ?? 0} HP`,
+            color: '#ff5c5c',
+            offsetX: ox,
+            offsetY: oy,
+          });
+          shaken.push('player');
+          newHeroHits.push({ key: ev.id, hitIndex });
+          if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
+        } else if (ev.kind === 'soul_burst') {
+          created.push({
+            id: ev.id,
+            kind: 'soul_burst',
+            targetId: 'player',
+            text: `+${ev.value ?? 0}`,
+            color: '#4ecdc4',
+            icon: 'soul',
+          });
         }
-      } else if (ev.kind === 'poison') {
-        playSfx('poison');
-        created.push({
-          id: ev.id,
-          kind: 'poison',
-          targetId: ev.targetId,
-          text: `+${ev.value ?? 0}`,
-          color: '#7ef08a',
-          icon: 'skull',
-        });
-        if (ev.targetId) {
-          flashes.push({ id: ev.targetId, cls: 'status-flash-poison' });
-          slashes.push({ id: ev.targetId, style: 'venom', key: ev.id });
-        }
-      } else if (ev.kind === 'doom') {
-        playSfx('doom');
-        created.push({
-          id: ev.id,
-          kind: 'doom',
-          targetId: ev.targetId,
-          text: `DOOM ${ev.value ?? ''}`,
-          color: '#c9a6ff',
-        });
-        if (ev.targetId) {
-          shaken.push(ev.targetId);
-          flashes.push({ id: ev.targetId, cls: 'status-flash-doom' });
-          slashes.push({ id: ev.targetId, style: 'doom', key: ev.id });
-        }
-      } else if (ev.kind === 'status_applied' && ev.status) {
-        const sTitle = STATUS_GLOSSARY[ev.status]?.title ?? ev.status;
-        const sColor = STATUS_GLOSSARY[ev.status]?.accent ?? '#d8ccb8';
-        const val = ev.value ?? 0;
-        created.push({
-          id: ev.id,
-          kind: 'status_applied',
-          targetId: ev.targetId,
-          text: `${val > 0 ? '+' : ''}${val} ${sTitle}`,
-          color: sColor,
-        });
-        if (ev.targetId) flashes.push({ id: ev.targetId, cls: 'status-flash-weak' });
-      } else if (ev.kind === 'block') {
-        created.push({
-          id: ev.id,
-          kind: 'block',
-          targetId: 'player',
-          text: `+${ev.value ?? 0}`,
-          color: '#8cc9ff',
-          icon: 'shield',
-        });
-        shields.push({ id: 'player', mode: 'gain', key: ev.id });
-      } else if (ev.kind === 'blocked_hit') {
-        playSfx('block');
-        created.push({
-          id: ev.id,
-          kind: 'blocked_hit',
-          targetId: 'player',
-          text: `Blocked ${ev.blocked ?? 0}!`,
-          color: '#7cd4ff',
-          icon: 'shield',
-        });
-        shields.push({ id: 'player', mode: 'gain', key: ev.id });
-        if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
-      } else if (ev.kind === 'block_break') {
-        playSfx('block_break');
-        created.push({
-          id: ev.id,
-          kind: 'block_break',
-          targetId: 'player',
-          text: `-${ev.blocked ?? 0}`,
-          color: '#7cd4ff',
-          icon: 'shield',
-        });
-        shields.push({ id: 'player', mode: 'break', key: ev.id });
-      } else if (ev.kind === 'enemy_block') {
-        created.push({
-          id: ev.id,
-          kind: 'enemy_block',
-          targetId: ev.targetId,
-          text: `+${ev.value ?? 0}`,
-          color: '#8cc9ff',
-          icon: 'shield',
-        });
-        if (ev.targetId) shields.push({ id: ev.targetId, mode: 'gain', key: ev.id });
-      } else if (ev.kind === 'heal') {
-        created.push({
-          id: ev.id,
-          kind: 'heal',
-          targetId: 'player',
-          text: `+${ev.value ?? 0}`,
-          color: '#7ef0b8',
-          icon: 'heart',
-        });
-      } else if (ev.kind === 'hit_player') {
-        playSfx('hit');
-        created.push({
-          id: ev.id,
-          kind: 'hit_player',
-          targetId: 'player',
-          text: `-${ev.value ?? 0} HP`,
-          color: '#ff5c5c',
-        });
-        shaken.push('player');
-        latestHeroHit = ev.id;
-        if (ev.sourceId) lunges.push({ id: ev.sourceId, dir: 'left' });
-      } else if (ev.kind === 'soul_burst') {
-        created.push({
-          id: ev.id,
-          kind: 'soul_burst',
-          targetId: 'player',
-          text: `+${ev.value ?? 0}`,
-          color: '#4ecdc4',
-          icon: 'soul',
-        });
       }
-    }
 
-    if (latestHeroHit !== null) {
-      const hitId = latestHeroHit;
-      setHeroHitKey(hitId);
-      scheduleTimer(() => {
-        setHeroHitKey((cur) => (cur === hitId ? null : cur));
-      }, 360);
-    }
+      if (newHeroHits.length > 0) {
+        const hitKeys = new Set(newHeroHits.map((h) => h.key));
+        setHeroHits((prev) => [...prev.slice(-4), ...newHeroHits]);
+        scheduleTimer(() => {
+          setHeroHits((prev) => prev.filter((h) => !hitKeys.has(h.key)));
+        }, 380);
+      }
 
-    if (created.length > 0) {
-      setFloatingVfx((prev) => [...prev.slice(-10), ...created]);
-      const ids = new Set(created.map((c) => c.id));
-      scheduleTimer(() => {
-        setFloatingVfx((prev) => prev.filter((item) => !ids.has(item.id)));
-      }, 1100);
-    }
+      if (created.length > 0) {
+        setFloatingVfx((prev) => [...prev.slice(-14), ...created]);
+        const ids = new Set(created.map((c) => c.id));
+        scheduleTimer(() => {
+          setFloatingVfx((prev) => prev.filter((item) => !ids.has(item.id)));
+        }, 1050);
+      }
 
-    if (shaken.length > 0) {
-      setHitTargets((prev) => {
-        const next = { ...prev };
-        for (const id of shaken) next[id] = true;
-        return next;
-      });
-      scheduleTimer(() => {
+      if (shaken.length > 0) {
+        const hitTokens: Record<string, number> = {};
         setHitTargets((prev) => {
           const next = { ...prev };
-          for (const id of shaken) delete next[id];
-          return next;
-        });
-      }, 340);
-    }
-
-    if (lunges.length > 0) {
-      setLungeTargets((prev) => {
-        const next = { ...prev };
-        for (const l of lunges) next[l.id] = l.dir;
-        return next;
-      });
-      scheduleTimer(() => {
-        setLungeTargets((prev) => {
-          const next = { ...prev };
-          for (const l of lunges) delete next[l.id];
-          return next;
-        });
-      }, 320);
-    }
-
-    if (shields.length > 0) {
-      setShieldTargets((prev) => {
-        const next = { ...prev };
-        for (const s of shields) next[s.id] = { mode: s.mode, key: s.key };
-        return next;
-      });
-      scheduleTimer(() => {
-        setShieldTargets((prev) => {
-          const next = { ...prev };
-          for (const s of shields) {
-            if (next[s.id]?.key === s.key) delete next[s.id];
+          for (const id of shaken) {
+            const tok = ++animSeqRef.current;
+            hitTokens[id] = tok;
+            next[id] = { key: tok, alt: !(prev[id]?.alt ?? false) };
           }
           return next;
         });
-      }, 540);
-    }
+        scheduleTimer(() => {
+          setHitTargets((prev) => {
+            const next = { ...prev };
+            for (const id of shaken) {
+              if (next[id]?.key === hitTokens[id]) delete next[id];
+            }
+            return next;
+          });
+        }, 280);
+      }
 
-    if (slashes.length > 0) {
-      setSlashTargets((prev) => {
-        const next = { ...prev };
-        for (const s of slashes) next[s.id] = { style: s.style, key: s.key };
-        return next;
-      });
-      scheduleTimer(() => {
+      if (lunges.length > 0) {
+        const lungeTokens: Record<string, number> = {};
+        setLungeTargets((prev) => {
+          const next = { ...prev };
+          for (const l of lunges) {
+            const tok = ++animSeqRef.current;
+            lungeTokens[l.id] = tok;
+            next[l.id] = { dir: l.dir, key: tok, alt: !(prev[l.id]?.alt ?? false) };
+          }
+          return next;
+        });
+        scheduleTimer(() => {
+          setLungeTargets((prev) => {
+            const next = { ...prev };
+            for (const l of lunges) {
+              if (next[l.id]?.key === lungeTokens[l.id]) delete next[l.id];
+            }
+            return next;
+          });
+        }, 240);
+      }
+
+      if (shields.length > 0) {
+        setShieldTargets((prev) => {
+          const next = { ...prev };
+          for (const s of shields) next[s.id] = { mode: s.mode, key: s.key };
+          return next;
+        });
+        scheduleTimer(() => {
+          setShieldTargets((prev) => {
+            const next = { ...prev };
+            for (const s of shields) {
+              if (next[s.id]?.key === s.key) delete next[s.id];
+            }
+            return next;
+          });
+        }, 520);
+      }
+
+      if (slashes.length > 0) {
+        const slashKeys = new Set(slashes.map((s) => s.key));
         setSlashTargets((prev) => {
           const next = { ...prev };
           for (const s of slashes) {
-            if (next[s.id]?.key === s.key) delete next[s.id];
+            const list = next[s.id] ? [...next[s.id].slice(-4)] : [];
+            list.push({ style: s.style, key: s.key, hitIndex: s.hitIndex });
+            next[s.id] = list;
           }
           return next;
         });
-      }, 420);
-    }
+        scheduleTimer(() => {
+          setSlashTargets((prev) => {
+            const next = { ...prev };
+            for (const s of slashes) {
+              const cur = next[s.id];
+              if (!cur) continue;
+              const filtered = cur.filter((entry) => !slashKeys.has(entry.key));
+              if (filtered.length > 0) next[s.id] = filtered;
+              else delete next[s.id];
+            }
+            return next;
+          });
+        }, 420);
+      }
 
-    if (flashes.length > 0) {
-      setStatusFlash((prev) => {
-        const next = { ...prev };
-        for (const f of flashes) next[f.id] = f.cls;
-        return next;
-      });
-      scheduleTimer(() => {
+      if (flashes.length > 0) {
         setStatusFlash((prev) => {
           const next = { ...prev };
-          for (const f of flashes) delete next[f.id];
+          for (const f of flashes) next[f.id] = f.cls;
           return next;
         });
-      }, 420);
+        scheduleTimer(() => {
+          setStatusFlash((prev) => {
+            const next = { ...prev };
+            for (const f of flashes) delete next[f.id];
+            return next;
+          });
+        }, 420);
+      }
+    };
+
+    for (const wave of waves) {
+      if (wave.delayMs <= 0) {
+        dispatchWave(wave.events, wave.hitIndex);
+      } else {
+        scheduleTimer(() => {
+          dispatchWave(wave.events, wave.hitIndex);
+        }, wave.delayMs);
+      }
     }
-  }, [combat?.vfxQueue, onRelicProc, scheduleTimer]);
+  }, [combat?.vfxQueue, fastMode, onRelicProc, scheduleTimer]);
 
   // Global pointer move/up listeners while dragging a card
   useEffect(() => {
@@ -870,8 +936,14 @@ export function CombatScreen({
       >
         {/* HERO STAGE — pinned to exact per-background groundYPercent & balanced heroXPercent */}
         <div
-          className={`hero-stage ${hitTargets.player ? 'hit-shake' : ''} ${
-            lungeTargets.player === 'right' ? 'lunge-right' : ''
+          className={`hero-stage ${
+            hitTargets.player ? (hitTargets.player.alt ? 'hit-shake-b' : 'hit-shake') : ''
+          } ${
+            lungeTargets.player?.dir === 'right'
+              ? lungeTargets.player.alt
+                ? 'lunge-right-b'
+                : 'lunge-right'
+              : ''
           } ${statusFlash.player ?? ''}`}
           style={{
             left: `${stageSpec.heroXPercent}%`,
@@ -883,7 +955,17 @@ export function CombatScreen({
             {floatingVfx
               .filter((v) => v.targetId === 'player')
               .map((v) => (
-                <span key={v.id} className="floating-num" style={{ color: v.color }}>
+                <span
+                  key={v.id}
+                  className="floating-num"
+                  style={
+                    {
+                      color: v.color,
+                      '--float-x': `${v.offsetX ?? 0}px`,
+                      '--float-y': `${v.offsetY ?? 0}px`,
+                    } as React.CSSProperties
+                  }
+                >
                   <FloatingVfxGlyph icon={v.icon} />
                   {v.text}
                 </span>
@@ -946,7 +1028,9 @@ export function CombatScreen({
             {shieldTargets.player && (
               <ShieldEmblemSvg key={shieldTargets.player.key} mode={shieldTargets.player.mode} />
             )}
-            {heroHitKey !== null && <EnemyHitSlashSvg key={heroHitKey} />}
+            {heroHits.map((hit) => (
+              <EnemyHitSlashSvg key={hit.key} hitIndex={hit.hitIndex} />
+            ))}
             {(() => {
               const heroScale = getHeroSpriteScale(state.classId);
               return (
@@ -1082,8 +1166,14 @@ export function CombatScreen({
                   isDragHovered ? 'drag-hovered' : ''
                 } ${actingEnemyUid === enemy.uid ? 'acting-enemy' : ''} ${
                   telegraphEnemyUid === enemy.uid ? 'telegraphing-enemy' : ''
-                } ${enemy.hp <= 0 ? 'dead' : ''} ${hitTargets[enemy.uid] ? 'hit-shake' : ''} ${
-                  lungeTargets[enemy.uid] === 'left' ? 'lunge-left' : ''
+                } ${enemy.hp <= 0 ? 'dead' : ''} ${
+                  hitTargets[enemy.uid] ? (hitTargets[enemy.uid].alt ? 'hit-shake-b' : 'hit-shake') : ''
+                } ${
+                  lungeTargets[enemy.uid]?.dir === 'left'
+                    ? lungeTargets[enemy.uid].alt
+                      ? 'lunge-left-b'
+                      : 'lunge-left'
+                    : ''
                 } ${statusFlash[enemy.uid] ?? ''}`}
                 onMouseEnter={() => enemy.hp > 0 && setHoveredEnemyUid(enemy.uid)}
                 onMouseLeave={() => setHoveredEnemyUid((cur) => (cur === enemy.uid ? null : cur))}
@@ -1097,7 +1187,17 @@ export function CombatScreen({
                   {floatingVfx
                     .filter((v) => v.targetId === enemy.uid)
                     .map((v) => (
-                      <span key={v.id} className="floating-num" style={{ color: v.color }}>
+                      <span
+                        key={v.id}
+                        className="floating-num"
+                        style={
+                          {
+                            color: v.color,
+                            '--float-x': `${v.offsetX ?? 0}px`,
+                            '--float-y': `${v.offsetY ?? 0}px`,
+                          } as React.CSSProperties
+                        }
+                      >
                         <FloatingVfxGlyph icon={v.icon} />
                         {v.text}
                       </span>
@@ -1192,12 +1292,13 @@ export function CombatScreen({
                       mode={shieldTargets[enemy.uid].mode}
                     />
                   )}
-                  {slashTargets[enemy.uid] && (
+                  {slashTargets[enemy.uid]?.map((slash) => (
                     <AttackVfxSvg
-                      key={slashTargets[enemy.uid].key}
-                      style={slashTargets[enemy.uid].style}
+                      key={slash.key}
+                      style={slash.style}
+                      hitIndex={slash.hitIndex}
                     />
-                  )}
+                  ))}
                   <div
                     className="ground-shadow"
                     style={{ '--shadow-w': `${enemyScale.shadowWidth}px` } as React.CSSProperties}

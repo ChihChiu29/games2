@@ -224,8 +224,12 @@ export function getNearbyInteractableProp(state: GameState): RoadsidePropDef | n
   return best;
 }
 
-/** Triggers a one-time micro-interaction on a roadside cardboard prop (Souls, Heal, Battle Ward, or Fog-clearing Brazier). */
-export function interactWithRoadsidePropAction(prevState: GameState, propId: string): GameState {
+/** Triggers a one-time precious discovery on a roadside cardboard prop. */
+export function interactWithRoadsidePropAction(
+  prevState: GameState,
+  propId: string,
+  registry?: ContentRegistry,
+): GameState {
   const prop = ROADSIDE_INTERACTABLE_PROPS.find((p) => p.id === propId);
   if (!prop) return prevState;
   const already = prevState.interactedPropIds ?? [];
@@ -233,36 +237,131 @@ export function interactWithRoadsidePropAction(prevState: GameState, propId: str
 
   const state = cloneState(prevState);
   state.interactedPropIds = [...already, propId];
+  const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
+  let rng = new SeededRng(state.rngState);
+
+  const grantPermanentMaxHp = (amount: number, fullHeal = false): string => {
+    state.bonusMaxHp = (state.bonusMaxHp ?? 0) + amount;
+    state.maxHp += amount;
+    if (fullHeal) {
+      state.hp = state.maxHp;
+      return `+${amount} Max HP & Full Heal`;
+    }
+    state.hp = Math.min(state.maxHp, state.hp + amount);
+    return `+${amount} Max HP`;
+  };
+
+  const grantAttribute = (attr: import('./types').AttributeKey, amount = 1): string => {
+    state.attributes[attr] += amount;
+    const cls = resolvedRegistry?.classes?.[state.classId];
+    const oldMax = state.maxHp;
+    if (cls) {
+      state.maxHp = computeMaxHp(cls.baseHp, state.attributes) + (state.bonusMaxHp ?? 0);
+      if (state.maxHp > oldMax) state.hp += state.maxHp - oldMax;
+    } else if (attr === 'vitality') {
+      state.maxHp += 5 * amount;
+      state.hp += 5 * amount;
+    }
+    return `+${amount} ${attr.toUpperCase()}`;
+  };
+
+  const upgradeRandomCards = (count = 1): string => {
+    const upgradedNames: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const upgradable = state.deck.filter((c) => {
+        const d = resolvedRegistry?.cards?.[c.defId];
+        return d ? canUpgradeCard(c, d) : c.upgrades < 1;
+      });
+      if (upgradable.length === 0) break;
+      const chosen = rng.pick(upgradable);
+      chosen.upgrades += 1;
+      const name = resolvedRegistry?.cards?.[chosen.defId]?.name ?? chosen.defId;
+      upgradedNames.push(`${name} (+${chosen.upgrades})`);
+    }
+    if (upgradedNames.length > 0) {
+      return `Upgraded ${upgradedNames.join(', ')}`;
+    }
+    return grantPermanentMaxHp(6);
+  };
 
   const eff = prop.effect;
-  if (eff.type === 'souls') {
-    state.souls += eff.amount;
-    state.stats.soulsEarned += eff.amount;
-    state.toast = `${prop.name}: ${prop.lore} (+${eff.amount} Souls)`;
-  } else if (eff.type === 'heal') {
-    const before = state.hp;
-    state.hp = Math.min(state.maxHp, state.hp + eff.amount);
-    const healed = state.hp - before;
-    state.toast =
-      healed > 0
-        ? `${prop.name}: ${prop.lore} (+${healed} HP)`
-        : `${prop.name}: ${prop.lore} (HP already full)`;
-  } else if (eff.type === 'next_combat_block') {
-    state.nextCombatBonusBlock = (state.nextCombatBonusBlock ?? 0) + eff.amount;
-    state.toast = `${prop.name}: ${prop.lore} (+${eff.amount} Block next combat)`;
+  let rewardLabel = '';
+
+  if (eff.type === 'attribute') {
+    rewardLabel = grantAttribute(eff.attribute, eff.amount ?? 1);
+  } else if (eff.type === 'max_hp') {
+    rewardLabel = grantPermanentMaxHp(eff.amount, Boolean(eff.fullHeal));
+  } else if (eff.type === 'upgrade_card') {
+    rewardLabel = upgradeRandomCards(eff.count ?? 1);
+  } else if (eff.type === 'purify_card') {
+    const curses = state.deck.filter((c) => resolvedRegistry?.cards?.[c.defId]?.type === 'curse');
+    const starters = state.deck.filter((c) => {
+      const d = resolvedRegistry?.cards?.[c.defId];
+      return (
+        d?.rarity === 'starter' &&
+        (c.defId.endsWith('_strike') || c.defId.endsWith('_defend'))
+      );
+    });
+    const candidates = curses.length > 0 ? curses : starters;
+    if (candidates.length > 0 && state.deck.length > 5) {
+      const target = rng.pick(candidates);
+      state.deck = state.deck.filter((c) => c.uid !== target.uid);
+      const name = resolvedRegistry?.cards?.[target.defId]?.name ?? target.defId;
+      rewardLabel = `Purified ${name}`;
+    } else {
+      rewardLabel = grantPermanentMaxHp(8);
+    }
+  } else if (eff.type === 'gain_card') {
+    const pool = resolvedRegistry
+      ? Object.values(resolvedRegistry.cards).filter(
+          (c) => isCardInClassPool(state.classId, c) && c.rarity === eff.rarity,
+        )
+      : [];
+    if (pool.length > 0) {
+      const picked = rng.pick(pool);
+      const upgrades = eff.upgraded ? 1 : 0;
+      addCardToDeck(state, picked.id, resolvedRegistry, upgrades);
+      rewardLabel = `Gained ${picked.name}${upgrades > 0 ? '+' : ''}`;
+    } else {
+      rewardLabel = grantPermanentMaxHp(8);
+    }
+  } else if (eff.type === 'gain_relic') {
+    const pool = resolvedRegistry
+      ? Object.values(resolvedRegistry.relics).filter(
+          (r) =>
+            eff.rarities.includes(r.rarity as 'common' | 'uncommon' | 'rare') &&
+            (!r.classId || r.classId === state.classId) &&
+            (!r.pool || r.pool === 'standard'),
+        )
+      : [];
+    if (pool.length > 0) {
+      const rel = rng.pick(pool);
+      state.rngState = rng.getState();
+      const res = addRelicToState(state, rel.id, rel, resolvedRegistry);
+      rng = new SeededRng(state.rngState);
+      rewardLabel = res.merged
+        ? `Merged ${rel.name} (Lv.${res.oldLevel}→${res.newLevel})`
+        : res.dismantledForSouls
+          ? `${rel.name} salvaged (+${res.dismantledForSouls} Souls)`
+          : `Claimed ${rel.name}`;
+    } else {
+      rewardLabel = grantPermanentMaxHp(8);
+    }
   } else if (eff.type === 'reveal_fog') {
     state.exploredFog.push({ x: prop.x, y: prop.y, r: eff.radius });
-    const bonusSouls = eff.souls ?? 0;
-    if (bonusSouls > 0) {
-      state.souls += bonusSouls;
-      state.stats.soulsEarned += bonusSouls;
+    let boonLabel = '';
+    if (eff.boon.type === 'attribute') {
+      boonLabel = grantAttribute(eff.boon.attribute, 1);
+    } else if (eff.boon.type === 'max_hp') {
+      boonLabel = grantPermanentMaxHp(eff.boon.amount);
+    } else if (eff.boon.type === 'upgrade_card') {
+      boonLabel = upgradeRandomCards(eff.boon.count ?? 1);
     }
-    state.toast =
-      bonusSouls > 0
-        ? `${prop.name}: ${prop.lore} (Fog cleared · +${bonusSouls} Souls)`
-        : `${prop.name}: ${prop.lore} (Fog cleared)`;
+    rewardLabel = `Fog cleared · ${boonLabel}`;
   }
 
+  state.rngState = rng.getState();
+  state.toast = `${prop.name}: ${prop.lore} (${rewardLabel})`;
   return state;
 }
 
@@ -538,18 +637,24 @@ function openTreasureNode(
     const curseDefs = Object.values(registry.cards).filter((c) => c.type === 'curse');
     if (curseDefs.length > 0) {
       const curseDef = rng.pick(curseDefs);
-      const { soulsGained: fishSouls } = addCardToDeck(state, curseDef.id, registry);
+      const { maxHpGained: fishMaxHp } = addCardToDeck(state, curseDef.id, registry);
       state.toast =
-        fishSouls > 0
-          ? `Cursed Key: ${curseDef.name} latched onto your deck! (Ceramic Fish: +${fishSouls} Souls)`
+        fishMaxHp > 0
+          ? `Cursed Key: ${curseDef.name} latched onto your deck! (Porcelain Carp: +${fishMaxHp} Max HP)`
           : `Cursed Key: ${curseDef.name} latched onto your deck!`;
     }
   }
   state.rngState = rng.getState();
   const cardChoiceCount = getCardRewardChoiceCount(state, registry);
+  // One-time Treasure Chests grant permanent +5 Max HP and a generous scaling Soul hoard alongside their Relic + Card!
+  state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 5;
+  state.maxHp += 5;
+  state.hp = Math.min(state.maxHp, state.hp + 5);
+  const chestLevelCost = getAttributeLevelUpCost(state.level, 'vitality', state.attributes.vitality);
+  const chestSouls = Math.max(250, Math.round((chestLevelCost * 3) / 10) * 10);
   state.reward = {
     sourceNodeId: node.id,
-    soulsGained: 75,
+    soulsGained: chestSouls,
     recoveredBloodstainSouls: 0,
     cardChoices: shuffled.slice(0, cardChoiceCount).map((c) => c.id),
     cardClaimed: false,
@@ -558,8 +663,11 @@ function openTreasureNode(
     relicPouchGained: false,
     isBoss: false,
   };
-  state.souls += 75;
-  state.stats.soulsEarned += 75;
+  state.souls += chestSouls;
+  state.stats.soulsEarned += chestSouls;
+  if (!state.toast) {
+    state.toast = `Treasure Vault opened! (+5 Max HP & +${chestSouls} Souls)`;
+  }
   state.screen = 'reward';
   return state;
 }
@@ -1118,13 +1226,13 @@ export function resolveCombatChoiceAction(
   return resolveCombatChoice(state, selectedUids, registry);
 }
 
-/** Adds a card to the player's master deck and triggers equipped on-deck-add relics (e.g. Ceramic Fish, Molten Egg). */
+/** Adds a card to the player's master deck and triggers equipped on-deck-add relics (e.g. Porcelain Carp, Eggs). */
 export function addCardToDeck(
   state: GameState,
   cardDefId: string,
   registry?: ContentRegistry,
   upgrades = 0,
-): { card: CardInstance; soulsGained: number; upgradedByEgg: boolean } {
+): { card: CardInstance; soulsGained: number; maxHpGained: number; upgradedByEgg: boolean } {
   const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
   const equippedRelics = getEquippedRelics(state);
 
@@ -1160,19 +1268,21 @@ export function addCardToDeck(
 
   state.deck.push(card);
 
-  let soulsGained = 0;
+  const soulsGained = 0;
+  let maxHpGained = 0;
   const fish = equippedRelics.find((r) => r.defId === 'ceramic_fish');
   if (fish) {
     const fishDef = resolvedRegistry?.relics['ceramic_fish'];
     const val = fishDef ? getRelicValue(fishDef, fish.copies) : getCeramicFishSouls(fish.copies);
     if (val > 0) {
-      state.souls += val;
-      state.stats.soulsEarned += val;
-      soulsGained += val;
+      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + val;
+      state.maxHp += val;
+      state.hp += val;
+      maxHpGained += val;
     }
   }
 
-  return { card, soulsGained, upgradedByEgg };
+  return { card, soulsGained, maxHpGained, upgradedByEgg };
 }
 
 export function claimCardReward(
@@ -1183,13 +1293,13 @@ export function claimCardReward(
   const state = cloneState(prevState);
   if (!state.reward || state.reward.cardClaimed) return state;
   if (cardDefId) {
-    const { soulsGained, upgradedByEgg } = addCardToDeck(state, cardDefId, registry);
-    if (upgradedByEgg && soulsGained > 0) {
-      state.toast = `Egg upgraded your card! Ceramic Fish: +${soulsGained} Souls!`;
+    const { maxHpGained, upgradedByEgg } = addCardToDeck(state, cardDefId, registry);
+    if (upgradedByEgg && maxHpGained > 0) {
+      state.toast = `Egg upgraded your card! Porcelain Carp: +${maxHpGained} Max HP!`;
     } else if (upgradedByEgg) {
       state.toast = 'Egg upgraded your card upon addition!';
-    } else if (soulsGained > 0) {
-      state.toast = `Ceramic Fish: +${soulsGained} Souls!`;
+    } else if (maxHpGained > 0) {
+      state.toast = `Porcelain Carp: +${maxHpGained} Max HP!`;
     }
   }
   state.reward.cardClaimed = true;
@@ -1372,10 +1482,10 @@ export function buyShopItem(prevState: GameState, itemId: string, registry: Cont
   if (!state.shopsByNodeId) state.shopsByNodeId = {};
   state.shopsByNodeId[state.shop.nodeId] = state.shop;
   if (item.kind === 'card') {
-    const { soulsGained, upgradedByEgg } = addCardToDeck(state, item.defId, registry);
+    const { maxHpGained, upgradedByEgg } = addCardToDeck(state, item.defId, registry);
     const notes: string[] = [];
     if (upgradedByEgg) notes.push('Egg: Upgraded');
-    if (soulsGained > 0) notes.push(`Ceramic Fish: +${soulsGained} Souls`);
+    if (maxHpGained > 0) notes.push(`Porcelain Carp: +${maxHpGained} Max HP`);
     state.toast =
       notes.length > 0
         ? `Card added to your deck! (${notes.join(' · ')})`
@@ -1496,10 +1606,11 @@ export function chooseEventOption(
         const name = registry.cards[chosen.defId]?.name ?? chosen.defId;
         state.event.outcomeText = `A pale flame tempered your ${name} (+${chosen.upgrades})!`;
       } else {
-        state.souls += 60;
-        state.stats.soulsEarned += 60;
-        details.soulsDelta = 60;
-        state.event.outcomeText = 'Your deck is already forged; you claim 60 Souls instead.';
+        state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 6;
+        state.maxHp += 6;
+        state.hp = Math.min(state.maxHp, state.hp + 6);
+        details.hpDelta = 6;
+        state.event.outcomeText = 'Your deck is already forged; the pale flame permanently grants +6 Max HP instead!';
       }
       break;
     }
@@ -1555,13 +1666,15 @@ export function chooseEventOption(
       break;
     }
     case 'heal_full': {
+      state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 4;
+      state.maxHp += 4;
       const healed = state.maxHp - state.hp;
       state.hp = state.maxHp;
       details.hpDelta = healed;
       state.event.outcomeText =
-        healed > 0
-          ? `Warm ash mends your wounds (+${healed} HP). HP fully restored.`
-          : 'Warm ash surrounds you. Your HP is already full.';
+        healed > 4
+          ? `Warm ash mends your wounds (+${healed} HP) and permanently grants +4 Max HP.`
+          : 'Warm ash fortifies your body: +4 permanent Max HP and full HP.';
       break;
     }
     case 'leave':

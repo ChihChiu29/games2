@@ -1,8 +1,11 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { CardDef, CardInstance, RelicDef } from '../../engine/types';
+import { useCardInspect } from './CardInspectModal';
 import { CardView } from './CardView';
 import { RelicArtIcon } from './GameIcons';
+import { rectFromElement, useHoverPreview } from './HoverPreview';
+import { getRelicKeywords } from '../glossary';
 
 export interface SpoilsRelicItem {
   key: string;
@@ -248,8 +251,25 @@ export function SpoilsRelicShowcase({
 }: {
   item: SpoilsRelicItem;
 }) {
+  const hoverPreview = useHoverPreview();
+  const { playerProgress } = useCardInspect();
   const isInteractive = Boolean(item.interactive && item.onClick && !item.claimed);
   const lvl = getRelicLevel(item.copies);
+  const desc = formatRelicDescription(item.def, item.copies, playerProgress);
+  const relicKeywords = getRelicKeywords(item.def, desc);
+  const hoverId = `spoils-relic-${item.key}`;
+
+  const handleMouseEnter = (e: ReactMouseEvent<HTMLElement>) => {
+    if (relicKeywords.length === 0) return;
+    hoverPreview.show({
+      id: hoverId,
+      rect: rectFromElement(e.currentTarget),
+      items: relicKeywords.map((entry) => ({ kind: 'glossary', entry })),
+    });
+  };
+  const handleMouseLeave = () => {
+    if (relicKeywords.length > 0) hoverPreview.hide(hoverId);
+  };
 
   const content = (
     <>
@@ -282,7 +302,7 @@ export function SpoilsRelicShowcase({
           )}
         </div>
         <div className="spoils-relic-desc">
-          {formatRelicDescription(item.def, item.copies)}
+          {desc}
         </div>
         {item.statusNote && (
           <div
@@ -302,7 +322,12 @@ export function SpoilsRelicShowcase({
         type="button"
         className={`spoils-relic-medallion ${item.claimed ? 'claimed' : 'unclaimed'}`}
         disabled={!isInteractive}
-        onClick={item.onClick}
+        onClick={() => {
+          handleMouseLeave();
+          item.onClick?.();
+        }}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
         data-testid={item.testId}
       >
         {content}
@@ -313,6 +338,8 @@ export function SpoilsRelicShowcase({
   return (
     <div
       className="spoils-relic-medallion is-showcase"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       data-testid={item.testId}
     >
       {content}

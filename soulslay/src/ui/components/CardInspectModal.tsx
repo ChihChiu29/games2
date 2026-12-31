@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { resolveCard } from '../../engine/cards';
 import type { LiveCardMetrics } from '../../engine/combat';
-import type { CardDef, CardInstance } from '../../engine/types';
+import type { CardDef, CardInstance, GameState } from '../../engine/types';
 import { getCardKeywords } from '../glossary';
 import { CardView } from './CardView';
 import { OverlayStage, RitualButton } from './DialogPrimitives';
@@ -21,16 +21,20 @@ export interface CardInspectPayload {
   liveMetrics?: LiveCardMetrics;
 }
 
+export type PlayerProgressSnapshot = Pick<GameState, 'level' | 'attributes'>;
+
 interface CardInspectContextValue {
   inspectCard: (payload: CardInspectPayload) => void;
   closeInspect: () => void;
   isOpen: boolean;
+  playerProgress: PlayerProgressSnapshot | null;
 }
 
 const NOOP_CONTEXT: CardInspectContextValue = {
   inspectCard: () => {},
   closeInspect: () => {},
   isOpen: false,
+  playerProgress: null,
 };
 
 const CardInspectContext = createContext<CardInspectContextValue>(NOOP_CONTEXT);
@@ -48,9 +52,11 @@ export function useCardInspect(): CardInspectContextValue {
 export function CardInspectProvider({
   children,
   resetKey,
+  playerProgress = null,
 }: {
   children: ReactNode;
   resetKey?: string;
+  playerProgress?: PlayerProgressSnapshot | null;
 }) {
   const [payload, setPayload] = useState<CardInspectPayload | null>(null);
   const [previewUpgraded, setPreviewUpgraded] = useState(false);
@@ -96,8 +102,8 @@ export function CardInspectProvider({
   }, [payload, closeInspect]);
 
   const value = useMemo<CardInspectContextValue>(
-    () => ({ inspectCard, closeInspect, isOpen: payload !== null }),
-    [inspectCard, closeInspect, payload],
+    () => ({ inspectCard, closeInspect, isOpen: payload !== null, playerProgress }),
+    [inspectCard, closeInspect, payload, playerProgress],
   );
 
   const displayCard = useMemo<CardInstance | null>(() => {

@@ -1,4 +1,5 @@
-import type { Archetype, CardDef, CardInstance, EffectStep } from './types';
+import { computeLevelScaledSouls } from './attributes';
+import type { Archetype, CardDef, CardInstance, EffectStep, GameState } from './types';
 
 export const CLASS_ARCHETYPE_MAP: Record<string, Archetype> = {
   ironclad: 'vanguard',
@@ -210,4 +211,54 @@ export function resolveCard(card: CardInstance, def: CardDef): ResolvedCard {
     requireEmptyDraw: Boolean(def.requireEmptyDraw),
     artGlyph: def.artGlyph ?? '⚔',
   };
+}
+
+/**
+ * Finds the level-scaled Soul reward metadata for a card's resolved effect steps
+ * (handles direct `gain_souls`, Fatal `damage_on_kill.onKill`, and `wish_choice`).
+ */
+export function getCardScaledSoulReward(
+  effects: EffectStep[],
+  state?: Pick<GameState, 'level' | 'attributes'> | null,
+): { base: number; scaled: number; levelScale: number } | null {
+  for (const step of effects) {
+    if (step.kind === 'gain_souls' && step.levelScale) {
+      const scaled = state
+        ? computeLevelScaledSouls(state, step.levelScale, step.amount)
+        : step.amount;
+      return { base: step.amount, scaled, levelScale: step.levelScale };
+    }
+    if (step.kind === 'damage_on_kill' && step.onKill) {
+      for (const sub of step.onKill) {
+        if (sub.kind === 'gain_souls' && sub.levelScale) {
+          const scaled = state
+            ? computeLevelScaledSouls(state, sub.levelScale, sub.amount)
+            : sub.amount;
+          return { base: sub.amount, scaled, levelScale: sub.levelScale };
+        }
+      }
+    }
+    if (step.kind === 'wish_choice') {
+      const base = step.upgraded ? 80 : 65;
+      const levelScale = step.upgraded ? 1.5 : 1.2;
+      const scaled = state ? computeLevelScaledSouls(state, levelScale, base) : base;
+      return { base, scaled, levelScale };
+    }
+  }
+  return null;
+}
+
+/**
+ * Replaces the base Soul number in a card's description with the player's
+ * current level-scaled Soul amount (e.g., "55 Souls (1× Lv)" -> "385 Souls (1× Lv)").
+ */
+export function formatCardSoulsDescription(
+  description: string,
+  effects: EffectStep[],
+  state?: Pick<GameState, 'level' | 'attributes'> | null,
+): string {
+  if (!state) return description;
+  const info = getCardScaledSoulReward(effects, state);
+  if (!info || info.scaled === info.base) return description;
+  return description.replace(new RegExp(`\\b${info.base}\\s+Souls\\b`), `${info.scaled} Souls`);
 }

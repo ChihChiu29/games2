@@ -7800,7 +7800,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     ];
     run.maxRelicEquip = 4; // Satchel equip slots already full — lockedEquip still auto-equips!
     const deckBefore = run.deck.length;
-    const soulsBefore = run.souls;
+    const maxHpBefore = run.maxHp;
 
     const first = addRelicToState(run, 'necronomicon', def, CONTENT_REGISTRY);
     expect(first.merged).toBe(false);
@@ -7809,7 +7809,7 @@ describe('Necronomicon Relic (`necronomicon`)', () => {
     expect(run.deck.length).toBe(deckBefore + 1);
     const curses = run.deck.filter((c) => c.defId === 'necronomicurse');
     expect(curses).toHaveLength(1);
-    expect(run.souls).toBe(soulsBefore + 9); // Ceramic Fish triggers on curse added to deck
+    expect(run.maxHp).toBe(maxHpBefore + 2); // Porcelain Carp triggers (+2 Max HP) on curse added to deck
 
     // Locked equip: cannot unequip or dismantle
     const afterToggle = toggleEquipRelicAction(run, 'necronomicon', CONTENT_REGISTRY);

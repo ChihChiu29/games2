@@ -1649,9 +1649,32 @@ export function WorldMapScreen({
                 </div>
               </>
             ) : (
-              <div style={{ fontSize: '11px', opacity: 0.88 }}>
-                Approach to {inspectedProp.actionLabel.toLowerCase()} [E]
-              </div>
+              <>
+                <div style={{ fontSize: '11px', opacity: 0.92, fontWeight: 600, color: '#6b3b12' }}>
+                  {inspectedProp.effect.type === 'attribute'
+                    ? `Permanent +${inspectedProp.effect.amount ?? 1} ${inspectedProp.effect.attribute.toUpperCase()}`
+                    : inspectedProp.effect.type === 'max_hp'
+                      ? `Permanent +${inspectedProp.effect.amount} Max HP${inspectedProp.effect.fullHeal ? ' & Full Heal' : ''}`
+                      : inspectedProp.effect.type === 'upgrade_card'
+                        ? `Upgrade ${inspectedProp.effect.count ?? 1} random card${(inspectedProp.effect.count ?? 1) > 1 ? 's' : ''}`
+                        : inspectedProp.effect.type === 'purify_card'
+                          ? 'Purify a Curse or basic Strike/Defend'
+                          : inspectedProp.effect.type === 'gain_card'
+                            ? `Claim an Upgraded ${inspectedProp.effect.rarity === 'rare' ? 'Rare' : 'Uncommon'} class card`
+                            : inspectedProp.effect.type === 'gain_relic'
+                              ? 'Claim a hidden Relic'
+                              : `Clear Fog + ${
+                                  inspectedProp.effect.boon.type === 'attribute'
+                                    ? `+1 ${inspectedProp.effect.boon.attribute.toUpperCase()}`
+                                    : inspectedProp.effect.boon.type === 'max_hp'
+                                      ? `+${inspectedProp.effect.boon.amount} Max HP`
+                                      : `Upgrade ${inspectedProp.effect.boon.count ?? 1} card${(inspectedProp.effect.boon.count ?? 1) > 1 ? 's' : ''}`
+                                }`}
+                </div>
+                <div style={{ fontSize: '11px', opacity: 0.82, marginTop: '3px' }}>
+                  Approach to {inspectedProp.actionLabel.toLowerCase()} [E]
+                </div>
+              </>
             )}
           </div>
         </div>

@@ -1149,15 +1149,27 @@ a:focus-visible,
 }
 
 .hit-shake {
-  animation: hit-shake 0.3s ease-in-out;
+  animation: hit-shake 0.26s ease-in-out;
+}
+
+.hit-shake-b {
+  animation: hit-shake-b 0.26s ease-in-out;
 }
 
 .lunge-right {
-  animation: lunge-right 0.28s ease-out;
+  animation: lunge-right 0.22s ease-out;
+}
+
+.lunge-right-b {
+  animation: lunge-right-b 0.22s ease-out;
 }
 
 .lunge-left {
-  animation: lunge-left 0.28s ease-out;
+  animation: lunge-left 0.22s ease-out;
+}
+
+.lunge-left-b {
+  animation: lunge-left-b 0.22s ease-out;
 }
 
 .status-flash-poison .combat-sprite {
@@ -4127,18 +4139,35 @@ a:focus-visible,
   }
 }
 
+@keyframes hit-shake-b {
+  0%,
+  100% {
+    transform: translateX(0) perspective(320px) rotateY(0deg);
+  }
+  20% {
+    transform: translateX(8px) perspective(320px) rotateY(22deg) skewX(5deg);
+    filter: brightness(1.55) saturate(1.3);
+  }
+  52% {
+    transform: translateX(-7px) perspective(320px) rotateY(-16deg) skewX(-4deg);
+  }
+  80% {
+    transform: translateX(3px) perspective(320px) rotateY(6deg);
+  }
+}
+
 @keyframes float-up {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.8);
+    transform: translate(var(--float-x, 0px), calc(8px + var(--float-y, 0px))) scale(0.8);
   }
   18% {
     opacity: 1;
-    transform: translateY(-4px) scale(1.1);
+    transform: translate(var(--float-x, 0px), calc(-4px + var(--float-y, 0px))) scale(1.12);
   }
   100% {
     opacity: 0;
-    transform: translateY(-42px) scale(0.95);
+    transform: translate(var(--float-x, 0px), calc(-42px + var(--float-y, 0px))) scale(0.95);
   }
 }
 
@@ -4153,6 +4182,16 @@ a:focus-visible,
   }
 }
 
+@keyframes lunge-right-b {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  35% {
+    transform: translateX(26px) rotate(6deg) scale(1.05);
+  }
+}
+
 @keyframes lunge-left {
   0%,
   100% {
@@ -4160,6 +4199,16 @@ a:focus-visible,
   }
   35% {
     transform: translateX(-28px) rotate(-5deg) scale(1.05);
+  }
+}
+
+@keyframes lunge-left-b {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  35% {
+    transform: translateX(-26px) rotate(-6deg) scale(1.05);
   }
 }
 

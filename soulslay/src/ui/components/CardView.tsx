@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { resolveCard } from '../../engine/cards';
+import { formatCardSoulsDescription, resolveCard } from '../../engine/cards';
 import type { LiveCardMetrics } from '../../engine/combat';
 import type { CardDef, CardInstance, CardType } from '../../engine/types';
 import { getCardArt } from '../artMap';
@@ -356,7 +356,12 @@ export function CardView({
       : {}),
   };
 
-  const descText = liveMetrics?.description ?? descriptionOverride ?? r.description;
+  const fallbackDesc = formatCardSoulsDescription(
+    r.description,
+    r.effects,
+    cardInspect.playerProgress,
+  );
+  const descText = liveMetrics?.description ?? descriptionOverride ?? fallbackDesc;
   const tagHint = getCardTagHints(r).join('·');
   const titleSizeCls = getCardTitleSizeClass(r.name);
   const descSizeCls = getCardDescSizeClass(descText);

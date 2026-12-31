@@ -1,4 +1,4 @@
-import type { AttributeKey, Attributes } from './types';
+import type { AttributeKey, Attributes, GameState } from './types';
 
 export interface AttributeMeta {
   key: AttributeKey;
@@ -153,4 +153,34 @@ export function getAttributeLevelUpCost(
   const base = 35 + playerLevel * 18 + Math.floor(playerLevel * playerLevel * 1.4);
   const attrTax = attr === 'focus' ? currentAttrValue * 24 : currentAttrValue * 4;
   return Math.round((base + attrTax) * meta.costMultiplier);
+}
+
+/**
+ * Canonical "Souls required to +1 level" baseline for the player's current level.
+ */
+export function getBaseLevelUpSouls(
+  stateOrLevel: Pick<GameState, 'level' | 'attributes'> | number,
+): number {
+  if (typeof stateOrLevel === 'number') {
+    return getAttributeLevelUpCost(Math.max(1, stateOrLevel), 'vitality', 0);
+  }
+  return getAttributeLevelUpCost(
+    Math.max(1, stateOrLevel.level),
+    'vitality',
+    stateOrLevel.attributes?.vitality ?? 0,
+  );
+}
+
+/**
+ * Scales a Soul reward proportionally to the player's current +1 level Soul requirement,
+ * rounded cleanly to the nearest 5.
+ */
+export function computeLevelScaledSouls(
+  stateOrLevel: Pick<GameState, 'level' | 'attributes'> | number,
+  levelFraction: number,
+  minSouls = 5,
+): number {
+  const levelCost = getBaseLevelUpSouls(stateOrLevel);
+  const raw = Math.round((levelCost * levelFraction) / 5) * 5;
+  return Math.max(minSouls, raw);
 }

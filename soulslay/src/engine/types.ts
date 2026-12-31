@@ -147,7 +147,7 @@ export type EffectStep =
   | { kind: 'draw'; amount: number }
   | { kind: 'draw_until_hand_size'; targetSize: number }
   | { kind: 'gain_energy'; amount: number; ifDiscardedThisTurn?: boolean }
-  | { kind: 'gain_souls'; amount: number }
+  | { kind: 'gain_souls'; amount: number; levelScale?: number }
   | { kind: 'heal'; amount: number }
   | { kind: 'lose_hp'; amount: number }
   | { kind: 'set_stance'; stance: StanceId }
@@ -491,6 +491,7 @@ export interface RelicDef {
     | 'conserve_energy'
     | 'revive_on_death'
     | 'add_card_gain_souls'
+  | 'add_card_gain_max_hp'
     | 'bonfire_rest_next_combat_block'
     | 'bonfire_rest_card_reward'
     | 'pickup_gain_max_hp'

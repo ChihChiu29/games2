@@ -32,7 +32,7 @@ import {
   type SpoilsCardItem,
   type SpoilsRelicItem,
 } from '../components/SpoilsStage';
-import { getCardKeywords, type GlossaryEntry } from '../glossary';
+import { getCardKeywords, getRelicKeywords, getTextKeywords, type GlossaryEntry } from '../glossary';
 
 function getBiomeBackdrop(state: GameState): string {
   const nodeId = state.reward?.sourceNodeId ?? state.currentNodeId;
@@ -362,7 +362,7 @@ export function ShopScreen({
                   title={def.name}
                   effectLabel={mergeNote}
                   effectTone="gold"
-                  description={formatRelicDescription(def, previewCopies)}
+                  description={formatRelicDescription(def, previewCopies, state)}
                   price={item.price}
                   affordable={affordable}
                   soldLabel={item.sold ? 'SOLD' : undefined}
@@ -377,6 +377,8 @@ export function ShopScreen({
                     onBuy(item.id);
                   }}
                   onMouseEnter={(e) => {
+                    const relicDesc = formatRelicDescription(def, previewCopies, state);
+                    const relicKeywords = getRelicKeywords(def, relicDesc);
                     hoverPreview.show({
                       id: hoverId,
                       rect: rectFromElement(e.currentTarget),
@@ -385,10 +387,11 @@ export function ShopScreen({
                           kind: 'glossary',
                           entry: {
                             title: def.name,
-                            body: formatRelicDescription(def, previewCopies),
+                            body: relicDesc,
                             relicId: def.id,
                           },
                         },
+                        ...relicKeywords.map((kw) => ({ kind: 'glossary' as const, entry: kw })),
                       ],
                     });
                   }}
@@ -1012,6 +1015,12 @@ export function InspectPopover({
   onClose: () => void;
 }) {
   const dropCards = entry.dropCards ?? [];
+  const keywordEntries =
+    entry.keywords && entry.keywords.length > 0
+      ? entry.keywords
+      : entry.relicId
+        ? getTextKeywords(entry.body, 5)
+        : [];
   return (
     <OverlayStage
       onClose={onClose}
@@ -1062,6 +1071,21 @@ export function InspectPopover({
           )}
           <div className="lore-artifact-slash" aria-hidden="true" />
           <p className="lore-artifact-body">{entry.body}</p>
+          {keywordEntries.length > 0 && (
+            <div className="lore-enemy-statuses" data-testid="inspect-keywords">
+              {keywordEntries.map((kw) => (
+                <div key={kw.title} className="lore-enemy-status-row">
+                  <span
+                    className="lore-enemy-status-tag"
+                    style={kw.accent ? { color: kw.accent, borderColor: `${kw.accent}66` } : undefined}
+                  >
+                    {kw.title}
+                  </span>
+                  <span className="lore-enemy-status-desc">{kw.body}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {entry.enemyStatuses && entry.enemyStatuses.length > 0 && (
             <div className="lore-enemy-statuses" data-testid="inspect-enemy-statuses">
               {entry.enemyStatuses.map((st) => (

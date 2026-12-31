@@ -5,13 +5,14 @@ import {
   computeCardBlockBonus,
   computeExtraDrawChance,
   computeInnateStrength,
+  computeLevelScaledSouls,
   computeMinionCardDropChance,
   computeMinionRelicDropChance,
   computeSoulsMultiplier,
   computeStartingBlock,
   computeStatusDamageReduction,
 } from './attributes';
-import { canUpgradeCard, getClassArchetype, isCardInClassPool, resolveCard } from './cards';
+import { canUpgradeCard, formatCardSoulsDescription, getClassArchetype, isCardInClassPool, resolveCard } from './cards';
 import { GATE_BOSS_UNLOCK_LABELS } from './mapGen';
 import {
   getBeatingRemnantCap,
@@ -68,7 +69,7 @@ function nextUid(state: GameState, prefix: string): string {
 function pushVfx(state: GameState, combat: CombatState, ev: Omit<VfxEvent, 'id'>): void {
   state.vfxCounter += 1;
   combat.vfxQueue.push({ id: state.vfxCounter, ...ev });
-  if (combat.vfxQueue.length > 24) {
+  if (combat.vfxQueue.length > 64) {
     combat.vfxQueue.shift();
   }
 }
@@ -1156,6 +1157,8 @@ export function computeLiveCardMetrics(
     }
   }
 
+  desc = formatCardSoulsDescription(desc, r.effects, state);
+
   return {
     description: desc,
     baseDamage,
@@ -1946,12 +1949,14 @@ function triggerRelics(
         }
         break;
       }
-      case 'kill_souls_bonus':
-        state.souls += val;
-        state.stats.soulsEarned += val;
-        pushVfx(state, combat, { kind: 'soul_burst', value: val });
-        combat.log.push(`${def.name}: +${val} bonus Souls.`);
+      case 'kill_souls_bonus': {
+        const soulsBonus = computeLevelScaledSouls(state, val / 100, Math.max(20, Math.round(val * 0.5)));
+        state.souls += soulsBonus;
+        state.stats.soulsEarned += soulsBonus;
+        pushVfx(state, combat, { kind: 'soul_burst', value: soulsBonus });
+        combat.log.push(`${def.name}: +${soulsBonus} bonus Souls.`);
         break;
+      }
       case 'kill_energy_and_draw': {
         if (combat.result !== 'ongoing' || state.hp <= 0 || !combat.enemies.some((e) => e.hp > 0)) {
           fired = false;
@@ -4251,9 +4256,10 @@ export function resolveCombatChoice(
           addStatus(combat.playerStatuses, 'strength', amt);
           combat.log.push(`Wish: Gained ${amt} Strength!`);
         } else if (picked.defId === 'wish_souls') {
-          const amt = upg ? 30 : 25;
+          const amt = computeLevelScaledSouls(state, upg ? 1.5 : 1.2, upg ? 80 : 65);
           state.souls += amt;
           state.stats.soulsEarned += amt;
+          pushVfx(state, combat, { kind: 'soul_burst', value: amt });
           combat.log.push(`Wish: Gained ${amt} Souls!`);
         }
       }
@@ -4710,11 +4716,15 @@ function executeEffectStep(
         combat.energy += step.amount;
       }
       break;
-    case 'gain_souls':
-      state.souls += step.amount;
-      state.stats.soulsEarned += step.amount;
-      pushVfx(state, combat, { kind: 'soul_burst', value: step.amount });
+    case 'gain_souls': {
+      const amt = step.levelScale
+        ? computeLevelScaledSouls(state, step.levelScale, step.amount)
+        : step.amount;
+      state.souls += amt;
+      state.stats.soulsEarned += amt;
+      pushVfx(state, combat, { kind: 'soul_burst', value: amt });
       break;
+    }
     case 'heal': {
       healPlayerInCombat(state, combat, step.amount, registry);
       break;

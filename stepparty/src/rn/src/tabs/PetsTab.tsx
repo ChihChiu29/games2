@@ -315,15 +315,15 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
             ) : (
               <View
                 style={{
-                  backgroundColor: COLORS.coral,
+                  backgroundColor: getUiTheme() === 'celestial' ? 'rgba(244, 213, 130, 0.14)' : COLORS.coral,
                   paddingHorizontal: 14,
                   paddingVertical: 10,
-                  borderBottomWidth: 2,
-                  borderBottomColor: COLORS.coralDark,
+                  borderBottomWidth: getUiTheme() === 'celestial' ? 0.75 : 2,
+                  borderBottomColor: getUiTheme() === 'celestial' ? 'rgba(244, 213, 130, 0.24)' : COLORS.coralDark,
                 }}
               >
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.sectionTitle, { flex: 1, color: '#FFF' }]}>
+                  <Text style={[styles.sectionTitle, { flex: 1, color: getUiTheme() === 'celestial' ? '#F6E6B8' : '#FFF' }]}>
                     {activeSeason.themeIcon} {activeSeason.seasonId}{' '}
                     {lang === 'zh'
                       ? activeSeason.titleZh
@@ -342,7 +342,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
                       },
                     ]}
                   >
-                    <Text style={styles.rankText}>🎟️ {activeAvailableTickets}</Text>
+                    <Text style={[styles.rankText, { color: '#5E3B1E' }]}>🎟️ {activeAvailableTickets}</Text>
                   </View>
                 </View>
               </View>

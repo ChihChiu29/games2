@@ -333,20 +333,19 @@ export const SVG_UKIYOE_TITLE_WAVE = `<svg xmlns="http://www.w3.org/2000/svg" vi
   <path d="M150,25 Q182,28 206,20" fill="none" stroke="#D49A2A" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.85"/>
 </svg>`;
 
-/** Curved starlight scroll-arc speech bubble for CyclingSpeechBubble in Celestial theme. */
+/** Ethereal whisper-thin starlight speech veil for CyclingSpeechBubble in Celestial theme. */
 export const SVG_CELESTIAL_SPEECH_ARC = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 34">
-  <path d="M14,17 Q12,4 42,5 Q140,0 238,5 Q268,4 266,17 Q268,30 238,29 Q140,34 42,29 Q12,30 14,17 Z" fill="#120E24" fill-opacity="0.90" stroke="#E8D39B" stroke-width="1.3" stroke-opacity="0.72"/>
-  <path d="M8,17 L10,14.5 L12.5,17 L10,19.5 Z" fill="#F4D582"/>
-  <path d="M267.5,17 L270,14.5 L272.5,17 L270,19.5 Z" fill="#F4D582"/>
+  <path d="M14,17 Q12,4 42,5 Q140,0 238,5 Q268,4 266,17 Q268,30 238,29 Q140,34 42,29 Q12,30 14,17 Z" fill="#181330" fill-opacity="0.34" stroke="#E8D39B" stroke-width="0.65" stroke-opacity="0.22"/>
+  <path d="M8,17 L10,14.8 L12.2,17 L10,19.2 Z" fill="#F4D582" fill-opacity="0.55"/>
+  <path d="M267.8,17 L270,14.8 L272.2,17 L270,19.2 Z" fill="#F4D582" fill-opacity="0.55"/>
 </svg>`;
 
 /** Arched night-sky zodiac horizon dome for Celestial bottom navigation bar. */
 export const SVG_CELESTIAL_NAV_DOME = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 76">
-  <path d="M-2,22 Q180,-2 362,22 L362,76 L-2,76 Z" fill="#0B0917" fill-opacity="0.96" stroke="#E8D39B" stroke-width="1.6" stroke-opacity="0.82"/>
-  <path d="M14,27 Q180,6 346,27" fill="none" stroke="#E8D39B" stroke-width="0.9" stroke-opacity="0.45" stroke-dasharray="6,5"/>
-  <path d="M180,5 L182,10 L187,12 L182,14 L180,19 L178,14 L173,12 L178,10 Z" fill="#F4D582"/>
-  <circle cx="24" cy="20" r="2.1" fill="#F4D582" fill-opacity="0.85"/>
-  <circle cx="336" cy="20" r="2.1" fill="#F4D582" fill-opacity="0.85"/>
+  <path d="M-2,22 Q180,-2 362,22 L362,76 L-2,76 Z" fill="#0B0917" fill-opacity="0.88" stroke="#E8D39B" stroke-width="1.05" stroke-opacity="0.48"/>
+  <path d="M180,6 L181.8,10.2 L186,12 L181.8,13.8 L180,18 L178.2,13.8 L174,12 L178.2,10.2 Z" fill="#F4D582" fill-opacity="0.80"/>
+  <circle cx="24" cy="20" r="1.7" fill="#F4D582" fill-opacity="0.55"/>
+  <circle cx="336" cy="20" r="1.7" fill="#F4D582" fill-opacity="0.55"/>
 </svg>`;
 
 /** Delicate ivory Seigaiha wave-crest texture overlaid inside Ukiyo-e progress bar fills. */

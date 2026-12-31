@@ -27,6 +27,9 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.128 (Ethereal `秘境星空` / Celestial Theme Simplification):**
+  - **Weightless inner elements (`theme.ts`, `ThemeSvgs.ts`, `PetsTab.tsx`, `PetTile.tsx`):** Removed hard borders from `rankBadge`, `boostBadge`, `streakBadge`, `statusChip`, `chip`, and `eventRow` in `celestial` (using luminous translucent washes for `#1`–`#4` `rankBadgeBg` and tags); softened `reactionPill`, `actionPill`, `petTile`, `outlineBtn`, `input`, and `SVG_CELESTIAL_SPEECH_ARC` to whisper-thin starlight hairlines (`0.6–0.75px`); replaced `commentsBox`'s full box outline with a delicate top hairline divider; added dark translucent `CELESTIAL_RARITY_TILE` palette with luminous text in `PetTile.tsx` and fixed high-contrast text on the Pets tab Gacha canopy, golden ticket pill, and `inSquad` badge.
+  - **Airy starlight card silhouettes (`CardShapes.ts`):** Simplified `celestial` cards to a single delicate gold filament (`1.0–1.2px`, `0.44–0.58` opacity) with translucent midnight-violet fills (`0.66–0.72` opacity) so the starry backdrop breathes through without double-border clutter.
 - **Content v1.124 (Hold-to-Peek Emoji Reaction Popup):**
   - **Hold-to-peek reactors (`GroupChatPane.tsx`):** Long-pressing (≥240ms) any emoji reaction pill with count > 0 below a post or image shows a floating non-blocking popup listing everyone who gave that emoji (including optimistic reactions), and disappears immediately upon release, scroll, or tab switch without toggling the reaction.
 - **Content v1.123 (Social Per-Message Unread Counter + 2s View / Tap-to-Read):**

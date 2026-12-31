@@ -32,6 +32,29 @@ const DARKGLASS_RARITY_TILE: Record<string, { bg: string; border: string; topBor
   },
 };
 
+const CELESTIAL_RARITY_TILE: Record<string, { bg: string; border: string; text: string }> = {
+  legend: {
+    bg: 'rgba(64, 48, 22, 0.36)',
+    border: 'rgba(244, 213, 130, 0.38)',
+    text: '#FDE68A',
+  },
+  epic: {
+    bg: 'rgba(46, 26, 74, 0.36)',
+    border: 'rgba(206, 162, 255, 0.32)',
+    text: '#E9D5FF',
+  },
+  rare: {
+    bg: 'rgba(20, 40, 72, 0.36)',
+    border: 'rgba(130, 190, 255, 0.30)',
+    text: '#BAE6FD',
+  },
+  common: {
+    bg: 'rgba(18, 15, 34, 0.34)',
+    border: 'rgba(245, 233, 206, 0.16)',
+    text: '#F4ECE0',
+  },
+};
+
 export interface PetTileProps {
   id: string;
   label: string;
@@ -65,17 +88,33 @@ export function PetTile({
 }: PetTileProps) {
   const rt = RARITY_THEME[rarity] ?? RARITY_THEME.common;
   const dgt = DARKGLASS_RARITY_TILE[rarity] ?? DARKGLASS_RARITY_TILE.common;
+  const ct = CELESTIAL_RARITY_TILE[rarity] ?? CELESTIAL_RARITY_TILE.common;
   const borderWidth = rarity === 'legend' ? 2 : rarity === 'common' ? 1 : 1.4;
   const inSquad = equipped || (squadSlot !== undefined && squadSlot > 0);
   const uiTheme = getUiTheme();
   const isRelief = uiTheme === 'relief';
   const isDarkGlass = uiTheme === 'darkglass';
+  const isCelestial = uiTheme === 'celestial';
 
   return (
     <TouchableOpacity
       style={[
         styles.petTile,
-        !isRelief && !isDarkGlass && unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth },
+        !isRelief && !isDarkGlass && !isCelestial && unlocked && { backgroundColor: rt.bg, borderColor: rt.border, borderWidth },
+        isCelestial && unlocked && {
+          backgroundColor: ct.bg,
+          borderColor: ct.border,
+          borderBottomColor: ct.border,
+          borderWidth: rarity === 'legend' ? 1.0 : 0.7,
+          borderBottomWidth: rarity === 'legend' ? 1.0 : 0.7,
+        },
+        isCelestial && !unlocked && {
+          backgroundColor: 'rgba(14, 12, 26, 0.32)',
+          borderColor: 'rgba(245, 233, 206, 0.14)',
+          borderBottomColor: 'rgba(245, 233, 206, 0.14)',
+          borderWidth: 0.7,
+          borderBottomWidth: 0.7,
+        },
         isDarkGlass && unlocked && {
           backgroundColor: dgt.bg,
           borderColor: dgt.border,
@@ -89,7 +128,14 @@ export function PetTile({
           borderTopColor: 'rgba(210, 232, 255, 0.34)',
           overflow: 'hidden',
         },
-        !isRelief && inSquad && styles.petTileActive,
+        !isRelief && !isCelestial && inSquad && styles.petTileActive,
+        isCelestial && inSquad && {
+          backgroundColor: 'rgba(244, 213, 130, 0.16)',
+          borderColor: 'rgba(244, 213, 130, 0.56)',
+          borderBottomColor: 'rgba(244, 213, 130, 0.56)',
+          borderWidth: 1.1,
+          borderBottomWidth: 1.1,
+        },
         isDarkGlass && inSquad && { borderTopColor: 'rgba(255, 190, 178, 0.80)' },
         isRelief && {
           backgroundColor: 'transparent',
@@ -131,7 +177,7 @@ export function PetTile({
             ...(isRelief ? { elevation: 3 } : {}),
           }}
         >
-          <Text style={{ color: '#FAF8F4', fontSize: 8, fontWeight: '900' }}>
+          <Text style={{ color: isCelestial ? '#141118' : '#FAF8F4', fontSize: 8, fontWeight: '900' }}>
             {squadSlot ? `✓${squadSlot}` : '✓'}
           </Text>
         </View>
@@ -152,9 +198,11 @@ export function PetTile({
           unlocked && {
             color: isDarkGlass
               ? dgt.text
-              : isRelief
-                ? (rarity === 'common' ? '#2A2522' : rt.text)
-                : rt.text,
+              : isCelestial
+                ? ct.text
+                : isRelief
+                  ? (rarity === 'common' ? '#2A2522' : rt.text)
+                  : rt.text,
           },
         ]}
         numberOfLines={2}
